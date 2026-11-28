@@ -205,6 +205,26 @@ export class CloudinaryService {
     });
   }
 
+  /**
+   * Трек, скачанный из плейлиста (папка `christapp/music-import`), из локального файла.
+   * Как и у радио, аудио живёт как `video` (Range для перемотки). public_id детерминирован: повторная загрузка того же видео перезапишет файл.
+   */
+  async uploadImportedAudioFile(filePath: string, videoId: string): Promise<string> {
+    if (!this.ready) {
+      throw new Error('Cloudinary is not configured');
+    }
+    const result = await cloudinary.uploader.upload(filePath, {
+      folder: 'christapp/music-import',
+      public_id: `yt-${videoId}`,
+      resource_type: 'video',
+      overwrite: true,
+      unique_filename: false,
+      timeout: 120_000,
+    });
+    if (!result?.secure_url) throw new Error('Cloudinary returned no URL');
+    return result.secure_url;
+  }
+
   /** Обложка трека «Christ Radio» (папка `christapp/radio-covers`): не больше 800px по длинной стороне. */
   async uploadRadioCover(buffer: Buffer): Promise<string> {
     if (!this.ready) {

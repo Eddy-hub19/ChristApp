@@ -629,3 +629,47 @@ button.listeners {
   color: #fff;
   background: var(--accent);
 }
+
+/* Импорт плейлиста: прогресс и список недоступных треков. Заливка - transform, не width. */
+.importProgress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.importBar {
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--line-soft);
+}
+
+.importBarFill {
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left center;
+  transition: transform 0.3s ease-out;
+}
+
+.failList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  overflow-y: auto;
+  font-size: 13px;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  span {
+    color: var(--text-muted);
+  }
+}

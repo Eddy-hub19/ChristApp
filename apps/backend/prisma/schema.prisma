@@ -676,3 +676,14 @@ model RadioPlay {
 
   @@index([startedAt])
 }
+
+/// Импорт плейлистов по ссылке: уже скачанный трек (ключ - `youtube:<id видео>`). Повторно не качаем, а берём готовый audioUrl из Cloudinary.
+model ImportedTrack {
+  id            String   @id @default(uuid())
+  sourceVideoId String   @unique
+  title         String   @db.VarChar(200)
+  artist        String   @default("") @db.VarChar(200)
+  audioUrl      String
+  coverUrl      String?
+  createdAt     DateTime @default(now())
+}

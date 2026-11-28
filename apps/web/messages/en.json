@@ -2529,6 +2529,39 @@
     "error": "Couldn't play this track",
     "retry": "Retry",
     "unknownArtist": "Unknown artist",
-    "sheepAlt": "Sheep player"
+    "sheepAlt": "Sheep player",
+    "importOpen": "Import a playlist",
+    "importTitle": "Import a playlist",
+    "importRights": "Import only content you have rights to. YouTube and YouTube Music links to a playlist, album or video are supported (up to 100 tracks, each up to 20 minutes).",
+    "importUrlLabel": "Album or playlist link",
+    "importStartBtn": "Import",
+    "importRunning": "Importing…",
+    "importConnecting": "Connecting…",
+    "importReading": "Reading the playlist…",
+    "importProgress": "Downloaded {ready} of {total} tracks",
+    "importDone": "done",
+    "importSkipped": "{count, plural, one {# unavailable entry skipped} other {# unavailable entries skipped}}",
+    "importFailedTitle": "Couldn't add: {count}",
+    "importFail": {
+      "unavailable": "Video unavailable (deleted, private or restricted)",
+      "too_long_or_big": "Too long or too large (20 minutes max)",
+      "bot_check": "YouTube asks to confirm you're not a bot",
+      "download_failed": "Download failed",
+      "upload_failed": "Couldn't save the file"
+    },
+    "importError": {
+      "playlist_unavailable": "Couldn't open the playlist: check the link and its visibility",
+      "empty": "The playlist has no available tracks",
+      "bot_check": "YouTube is blocking downloads from the server (bot check). Try again later",
+      "internal": "The import stopped because of an error. Try again",
+      "connection": "No connection to the import server"
+    },
+    "importStart": {
+      "400": "A YouTube playlist, album or video link is required",
+      "409": "The previous import is still running",
+      "429": "Too often: 4 imports per hour at most",
+      "503": "Import is unavailable right now",
+      "other": "Couldn't start the import"
+    }
   }
 }
