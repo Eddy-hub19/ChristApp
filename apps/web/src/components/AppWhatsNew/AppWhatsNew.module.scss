@@ -32,11 +32,18 @@
   max-height: min(58vh, 460px);
   overflow-y: auto;
   padding-right: 6px;
-  padding-left: 18px;
+  padding-left: 0;
+  list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
   line-height: 1.4;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
 }
 
 .ok {

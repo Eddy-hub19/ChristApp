@@ -985,7 +985,8 @@
   flex-shrink: 0;
   border-radius: 50%;
   color: #1b140a;
-  background: var(--hall-gold);
+  background: var(--hall-gold, #e6bf73);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
   cursor: pointer;
 
   &:active {
@@ -1075,7 +1076,7 @@
 }
 
 .mobileProgressPlayed {
-  background: var(--hall-gold);
+  background: var(--hall-gold, #e6bf73);
 }
 
 // Показ уже йде, а глядач ще не в залі — помітний індикатор із живою точкою,
@@ -2638,7 +2639,7 @@
   height: 76px;
   border-radius: 50%;
   color: #1b140a;
-  background: var(--hall-gold);
+  background: var(--hall-gold, #e6bf73);
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   transition: transform 0.15s ease;
@@ -2834,4 +2835,27 @@
 }
 .chatText {
   font-size: calc(14px * var(--msg-scale, 1));
+}
+
+// Пауза по центру экрана: видна вместе с мобильными контролами, пока отвечает хосту (глядачу кнопки нет).
+.mobileCenterPause {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  color: #1b140a;
+  background: var(--hall-gold, #e6bf73);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+
+  &:active {
+    transform: translate(-50%, -50%) scale(0.94);
+  }
 }

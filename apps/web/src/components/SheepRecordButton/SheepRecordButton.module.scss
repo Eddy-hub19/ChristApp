@@ -22,8 +22,8 @@
 
 .micIcon {
   /* Размер глифа под иконку стикеров (24px): фиксируем, чтобы flex не сжимал SVG. */
-  width: 46px;
-  height: 46px;
+  width: 56px;
+  height: 56px;
   flex-shrink: 0;
   color: rgba(92, 64, 51, 0.65);
 
@@ -47,7 +47,7 @@
 
 @media (max-width: 640px) {
   .sheepIcon {
-    width: 20px;
+    width: 32px;
   }
 }
 

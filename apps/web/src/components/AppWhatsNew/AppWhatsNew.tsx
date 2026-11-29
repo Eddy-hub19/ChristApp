@@ -5,7 +5,8 @@ import { useLocale } from "next-intl";
 import { usePathname } from "@/i18n/navigation";
 import { AUTH_CHANGED_EVENT, getAuthToken } from "@/lib/auth";
 import { useAnnouncementGate } from "@/components/OtaraAnnouncement/announcementGate";
-import { APP_WHATS_NEW, APP_WHATS_NEW_TEXT, INTRO_VERSION, MIGRATION_DATE, type AppWhatsNewLang } from "./appWhatsNewData";
+import UpdateIcon from "@/components/AppUpdates/UpdateIcon";
+import { APP_WHATS_NEW, APP_WHATS_NEW_TEXT, DEFAULT_ICON, INTRO_VERSION, MIGRATION_DATE, type AppWhatsNewLang } from "./appWhatsNewData";
 import { markUpdatesOpened } from "@/components/AppUpdates/appUpdatesState";
 import styles from "./AppWhatsNew.module.scss";
 
@@ -61,7 +62,14 @@ export default function AppWhatsNew() {
       <div className={styles.card} role="dialog" aria-modal="true" aria-label={text.introTitle}>
         <h2 className={styles.title}>{text.introTitle}</h2>
         <ul className={styles.list}>
-          {entries.flatMap((e) => e.items.map((item, i) => <li key={`${e.version}-${i}`}>{item[lang]}</li>))}
+          {entries.flatMap((e) =>
+            e.items.map((item, i) => (
+              <li key={`${e.version}-${i}`}>
+                <UpdateIcon name={item.icon ?? DEFAULT_ICON} />
+                <span>{item[lang]}</span>
+              </li>
+            )),
+          )}
         </ul>
         <button type="button" className={styles.ok} onClick={close} autoFocus>
           {text.ok}

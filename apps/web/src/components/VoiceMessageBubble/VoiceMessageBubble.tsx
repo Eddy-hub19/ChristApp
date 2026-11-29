@@ -162,6 +162,7 @@ export default function VoiceMessageBubble({
             ref={waveRef}
             className={styles.waveform}
             role="slider"
+            data-no-swipe
             tabIndex={0}
             aria-label={t("voiceSeekAria")}
             aria-valuemin={0}

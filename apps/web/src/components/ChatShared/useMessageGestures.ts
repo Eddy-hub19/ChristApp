@@ -40,6 +40,13 @@ function vibrate(ms: number) {
 const DEFAULT_INTERACTIVE_SELECTOR =
   "button, a, input, textarea, select, audio, video, iframe, [data-bubble-control]";
 
+/** Тут палець сам тягне горизонтально (повзунки, перемотка голосового): свайп-відповідь не стартуємо. */
+const NO_SWIPE_SELECTOR = "input, textarea, select, [data-no-swipe]";
+
+function isNoSwipeTarget(target: EventTarget | null): boolean {
+  return target instanceof Element && Boolean(target.closest(NO_SWIPE_SELECTOR));
+}
+
 function defaultIsInteractive(target: EventTarget | null): boolean {
   return target instanceof Element && Boolean(target.closest(DEFAULT_INTERACTIVE_SELECTOR));
 }
@@ -113,10 +120,12 @@ export function useMessageGestures<T extends HTMLElement>({
 
   const onTouchStart = (event: TouchEvent<T>) => {
     const touch = event.touches[0];
-    if (!touch || isInteractiveTarget(event.target)) {
+    if (!touch || isNoSwipeTarget(event.target)) {
       modeRef.current = "ignored";
       return;
     }
+    // Кнопки, фото, кружки й плеєри: тап і довгий тап лишаємо їм, але свайп вправо тут теж працює.
+    const interactive = isInteractiveTarget(event.target);
     startRef.current = { x: touch.clientX, y: touch.clientY };
     modeRef.current = "pending";
     armedRef.current = false;
@@ -124,6 +133,7 @@ export function useMessageGestures<T extends HTMLElement>({
     const el = elementRef.current;
     if (el) el.style.transition = "none";
     clearTimer();
+    if (interactive) return;
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
       if (modeRef.current !== "pending") return;
@@ -191,6 +201,15 @@ export function useMessageGestures<T extends HTMLElement>({
     openMenu();
   };
 
+  /** Після свайпу, що почався на кнопці/фото/кружку, глушимо click до самої цілі (інакше відкриється фото чи заграє голосове). */
+  const onClickCapture = (event: MouseEvent<T>) => {
+    if (!suppressClickRef.current) return;
+    suppressClickRef.current = false;
+    lastTapRef.current = 0;
+    event.stopPropagation();
+    event.preventDefault();
+  };
+
   const onClick = (event: MouseEvent<T>) => {
     if (isInteractiveTarget(event.target)) return;
     if (suppressClickRef.current) {
@@ -209,6 +228,6 @@ export function useMessageGestures<T extends HTMLElement>({
 
   return {
     setElement: ref,
-    handlers: { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onContextMenu, onClick },
+    handlers: { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel, onContextMenu, onClick, onClickCapture },
   };
 }

@@ -24,6 +24,8 @@
 
 .sheepFrame {
   position: relative;
+  /* Двойной тап = смена камеры: без этого iOS зумит страницу. */
+  touch-action: manipulation;
   aspect-ratio: 1;
   border-radius: 50%;
   background: #0b0b0e;
@@ -54,8 +56,9 @@
 
 .switchCameraButton {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  /* Рамка круглая и обрезает углы: кнопку ставим на диагональ круга, а не в угол квадрата. */
+  top: 13%;
+  right: 13%;
   width: 36px;
   height: 36px;
   border-radius: 999px;
@@ -76,8 +79,11 @@
 
 .timerBar {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
+  /* По центру снизу: в углу круг обрезал таймер. */
+  left: 50%;
+  bottom: 8%;
+  transform: translateX(-50%);
+  white-space: nowrap;
   border-radius: 999px;
   padding: 6px 10px;
   display: inline-flex;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import styles from "./VideoNoteScene.module.scss";
 
 type VideoNoteSceneProps = {
@@ -36,7 +37,18 @@ export default function VideoNoteScene({
   onStop,
   onClose,
 }: VideoNoteSceneProps) {
+  const lastTapRef = useRef(0);
+
   if (!open) return null;
+
+  /** Двойной тап по кружку переключает камеру (как в Telegram); тап по кнопкам не считается. */
+  const handleFrameClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    if ((event.target as Element).closest("button")) return;
+    const now = Date.now();
+    const isDouble = now - lastTapRef.current < 300;
+    lastTapRef.current = isDouble ? 0 : now;
+    if (isDouble && !isUploading && !isSwitchingCamera) void onSwitchCamera();
+  };
 
   return (
     <div
@@ -48,6 +60,7 @@ export default function VideoNoteScene({
       <div className={styles.backdrop} onClick={() => void onClose()} />
       <div className={styles.stage}>
         <div
+          onClick={handleFrameClick}
           className={`${styles.sheepFrame}${isRecording ? ` ${styles.sheepFrameRecording}` : ""}`}
         >
           <video
