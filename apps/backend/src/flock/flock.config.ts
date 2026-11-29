@@ -705,7 +705,7 @@ export const FLOCK_CONFIG = {
 
   night: {
     /** false - нічну карту вимкнено: не випадає, адмін не може її призначити (код карти лишається). */
-    enabled: false,
+    enabled: true,
     timeZone: 'Europe/Kyiv',
     fromHour: 20,
     toHour: 6,

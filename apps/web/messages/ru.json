@@ -2346,6 +2346,7 @@
   "googleSettings": {
     "title": "Google",
     "notConnected": "Не подключено",
+    "connected": "Подключено",
     "connect": "Подключить",
     "disconnect": "Отключить",
     "working": "Подождите…",

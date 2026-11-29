@@ -20,7 +20,7 @@ import {
 import styles from "./GoogleSettingsRow.module.scss";
 import { track } from "@/lib/analytics";
 
-/** Строка «Google» в «Налаштування»: подключить / отключить, показывает подключённый email (только владельцу). */
+/** Строка «Google» в «Налаштування»: подключить / отключить, показывает статус подключения (email не показываем). */
 export default function GoogleSettingsRow() {
   const t = useTranslations("googleSettings");
   const tErr = useTranslations("authErrors");
@@ -163,7 +163,7 @@ export default function GoogleSettingsRow() {
         <span className={base.rowTitle}>{t("title")}</span>
         <span className={base.current}>
           <span className={base.currentName}>
-            {linked ? linked.email : t("notConnected")}
+            {linked ? t("connected") : t("notConnected")}
           </span>
         </span>
         <button
