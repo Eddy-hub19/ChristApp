@@ -4,6 +4,7 @@ import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
+import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -32,6 +33,7 @@ import {
   acceptWatchInvite,
   declineWatchInvite,
   deleteWatchRoom,
+  dropWatchRoomFromCache,
   leaveWatchRoom,
   watchUserName,
 } from "@/lib/queries/watchRoomsQueries";
@@ -70,6 +72,7 @@ type Dialog =
 export default function WatchHall({ roomId }: { roomId: string }) {
   const t = useTranslations("cinema");
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user } = useAuth({ redirectIfUnauthenticated: "/" });
   const me = user?.id;
 
@@ -269,6 +272,7 @@ export default function WatchHall({ roomId }: { roomId: string }) {
     setDialog(null);
     try {
       await leaveWatchRoom(roomId);
+      dropWatchRoomFromCache(queryClient, roomId);
       cinema.deactivate();
       router.replace("/cinema");
     } catch {
@@ -280,6 +284,7 @@ export default function WatchHall({ roomId }: { roomId: string }) {
     setDialog(null);
     try {
       await deleteWatchRoom(roomId);
+      dropWatchRoomFromCache(queryClient, roomId);
       cinema.deactivate();
       router.replace("/cinema");
     } catch {
