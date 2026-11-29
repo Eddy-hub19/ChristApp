@@ -12,5 +12,6 @@ import { YoutubeSearchService } from './youtube-search.service';
   imports: [PrismaModule, AuthModule, PushModule],
   controllers: [WatchPartyController],
   providers: [WatchPartyService, WatchPartyGateway, YoutubeSearchService, VideoResolverService],
+  exports: [WatchPartyService],
 })
 export class WatchPartyModule {}

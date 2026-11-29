@@ -526,6 +526,66 @@ export class WatchPartyService implements OnModuleDestroy {
     return { ok: true };
   }
 
+  /** Админка: все комнаты (только агрегаты, без сообщений и участников поимённо), новые сверху. */
+  async adminListRooms() {
+    const rows = await this.prisma.watchRoom.findMany({
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        title: true,
+        provider: true,
+        videoTitle: true,
+        thumbnailUrl: true,
+        isPlaying: true,
+        stateUpdatedAt: true,
+        createdAt: true,
+        host: { select: userPublicSelect },
+        _count: { select: { members: { where: { status: 'JOINED' } }, messages: true } },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      provider: r.provider,
+      videoTitle: r.videoTitle,
+      thumbnailUrl: r.thumbnailUrl,
+      isPlaying: r.isPlaying,
+      stateUpdatedAt: r.stateUpdatedAt.toISOString(),
+      createdAt: r.createdAt.toISOString(),
+      host: r.host,
+      members: r._count.members,
+      messages: r._count.messages,
+      online: this.presence.get(r.id)?.size ?? 0,
+    }));
+  }
+
+  /** Админка: удалить любую комнату (с очисткой рантайма и уведомлением сокетов), без проверки хоста. */
+  async adminDeleteRoom(roomId: string) {
+    const room = await this.prisma.watchRoom.findUnique({ where: { id: roomId }, select: { id: true } });
+    if (!room) throw new NotFoundException('Кімнату не знайдено');
+    await this.deleteRoomInternal(roomId);
+    return { ok: true };
+  }
+
+  /** Админка: сделать админа участником комнаты, чтобы войти в неё из обычного экрана. Другие увидят его среди участников. */
+  async adminJoinRoom(roomId: string, adminId: string) {
+    const room = await this.prisma.watchRoom.findUnique({ where: { id: roomId }, select: { id: true } });
+    if (!room) throw new NotFoundException('Кімнату не знайдено');
+    const existing = await this.prisma.watchRoomMember.findUnique({
+      where: { roomId_userId: { roomId, userId: adminId } },
+      select: { status: true },
+    });
+    if (existing?.status !== 'JOINED') {
+      await this.prisma.watchRoomMember.upsert({
+        where: { roomId_userId: { roomId, userId: adminId } },
+        create: { roomId, userId: adminId, status: 'JOINED', joinedAt: new Date() },
+        update: { status: 'JOINED', joinedAt: new Date() },
+      });
+      void this.broadcastMembers(roomId);
+    }
+    return { roomId };
+  }
+
   private async deleteRoomInternal(roomId: string) {
     const members = await this.prisma.watchRoomMember.findMany({
       where: { roomId },

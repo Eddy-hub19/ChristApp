@@ -19,13 +19,14 @@ import {
 import AdminBroadcast from "./AdminBroadcast";
 import AdminProcesses from "./AdminProcesses";
 import AdminPuzzleImages from "./AdminPuzzleImages";
+import AdminWatchRooms from "./AdminWatchRooms";
 import AdminUserCard from "./AdminUserCard";
 import styles from "./admin.module.scss";
 
-type AdminTab = "users" | "processes" | "puzzles" | "push";
+type AdminTab = "users" | "processes" | "puzzles" | "watch" | "push";
 type Filter = "all" | "new" | "active" | "muted";
 
-const TABS: AdminTab[] = ["users", "processes", "puzzles", "push"];
+const TABS: AdminTab[] = ["users", "processes", "puzzles", "watch", "push"];
 const FILTERS: Filter[] = ["all", "new", "active", "muted"];
 const EMPTY_MEMBERS: AdminMember[] = [];
 const EMPTY_MUTES: Record<string, number> = {};
@@ -173,7 +174,9 @@ export default function AdminDashboard() {
                 ? t("tabProcesses")
                 : id === "puzzles"
                   ? t("tabPuzzles")
-                  : t("tabPush")}
+                  : id === "watch"
+                    ? t("tabWatch")
+                    : t("tabPush")}
           </button>
         ))}
       </div>
@@ -181,6 +184,10 @@ export default function AdminDashboard() {
       {tab === "push" ? (
         <div id="admin-panel-push" role="tabpanel" aria-labelledby="admin-tab-push">
           <AdminBroadcast />
+        </div>
+      ) : tab === "watch" ? (
+        <div id="admin-panel-watch" role="tabpanel" aria-labelledby="admin-tab-watch">
+          <AdminWatchRooms />
         </div>
       ) : tab === "puzzles" ? (
         <div id="admin-panel-puzzles" role="tabpanel" aria-labelledby="admin-tab-puzzles">

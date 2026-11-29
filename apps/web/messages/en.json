@@ -262,6 +262,22 @@
       "copied": "Link copied",
       "hint": "One-time, valid for 1 hour. Send it to the person yourself; a new link cancels the previous one."
     },
+    "watchRooms": {
+      "hint": "All created Cinema rooms: enter any of them or delete unneeded ones (frees memory).",
+      "loadFailed": "Could not load rooms.",
+      "actionFailed": "Action failed.",
+      "loading": "Loading…",
+      "empty": "No rooms.",
+      "total": "Total rooms: {count}",
+      "host": "Host",
+      "playing": "playing",
+      "paused": "paused",
+      "activity": "Activity:",
+      "stats": "online {online} · members {members} · messages {messages}",
+      "enter": "Enter",
+      "delete": "Delete",
+      "deleteConfirm": "Delete the room “{title}” for all members?"
+    },
     "puzzleImages": {
       "tab": "Puzzles",
       "hint": "All pictures added by players (public at once, no moderation).",
@@ -414,6 +430,7 @@
     "tabUsers": "Users",
     "tabProcesses": "Processes",
     "tabPuzzles": "Puzzles",
+    "tabWatch": "Cinema",
     "tabsAria": "Admin sections",
     "procLoading": "Loading server status…",
     "procLoadFailed": "Could not load server status (HTTP {status}).",
