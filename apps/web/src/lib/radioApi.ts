@@ -35,6 +35,15 @@ export interface RadioRecent {
 
 export type RadioAdminTrack = RadioTrack & { position: number };
 
+/** Статистика трека: прослушивания, лайки и эмодзи-реакции (`mine` - поставил текущий пользователь). */
+export type RadioTrackStats = {
+  listens: number;
+  likes: number;
+  liked: boolean;
+  reactions: { type: string; count: number; mine: boolean }[];
+};
+export type RadioQueueTrack = RadioAdminTrack & RadioTrackStats;
+
 export class RadioApiError extends Error {
   constructor(
     readonly status: number,
@@ -62,7 +71,10 @@ async function call<T>(path: string, init: ApiFetchInit = {}): Promise<T> {
 
 export const fetchRadioState = () => call<RadioState>("/state");
 export const fetchRadioRecent = () => call<RadioRecent[]>("/recent");
-export const fetchRadioTracks = () => call<RadioAdminTrack[]>("/tracks");
+export const fetchRadioTracks = () => call<RadioQueueTrack[]>("/tracks");
+export const likeRadioTrack = (id: string) => call<RadioTrackStats>(`/tracks/${encodeURIComponent(id)}/like`, { method: "POST" });
+export const reactRadioTrack = (id: string, type: string) =>
+  call<RadioTrackStats>(`/tracks/${encodeURIComponent(id)}/react`, { method: "POST", body: JSON.stringify({ type }) });
 export const uploadRadioTrack = (form: FormData) => call<{ ok: true; id: string }>("/tracks", { method: "POST", body: form, timeoutMs: 120_000 });
 export const deleteRadioTrack = (id: string) => call<{ ok: true }>(`/tracks/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const moveRadioTrack = (id: string, direction: "up" | "down") =>

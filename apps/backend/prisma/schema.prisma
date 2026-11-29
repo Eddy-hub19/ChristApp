@@ -72,6 +72,8 @@ model User {
   flockStreak         FlockStreak?
   flockArtifactPurchases FlockArtifactPurchase[]
   flockTeamRewards    FlockTeamReward[]
+  radioLikes          RadioTrackLike[]     @relation("RadioLikeUser")
+  radioReactions      RadioTrackReaction[] @relation("RadioReactionUser")
 }
 
 /// Лайк аватара: кто (liker) поставил кому (target).
@@ -655,9 +657,38 @@ model RadioTrack {
   coverUrl    String?
   durationSec Int
   position    Int
+  /// Сколько раз трек послушали: +1 каждому слушателю, который в эфире на старте трека или зашёл, пока он играет.
+  listens     Int      @default(0)
   createdAt   DateTime @default(now())
+  likes       RadioTrackLike[]
+  reactions   RadioTrackReaction[]
 
   @@index([position])
+}
+
+/// Лайк трека радио: один на пользователя.
+model RadioTrackLike {
+  trackId   String
+  userId    String
+  createdAt DateTime   @default(now())
+  track     RadioTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  user      User       @relation("RadioLikeUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([trackId, userId])
+  @@index([userId])
+}
+
+/// Эмодзи-реакция на трек радио: пользователь может поставить несколько разных, каждую один раз.
+model RadioTrackReaction {
+  trackId   String
+  userId    String
+  type      String     @db.VarChar(16)
+  createdAt DateTime   @default(now())
+  track     RadioTrack @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  user      User       @relation("RadioReactionUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([trackId, userId, type])
+  @@index([userId])
 }
 
 /// «Christ Radio»: единственная строка (id = 'main') - что играет сейчас и когда началось (источник истины для всех слушателей).

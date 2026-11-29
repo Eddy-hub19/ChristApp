@@ -78,8 +78,27 @@ export class RadioController {
 
   /** Список очереди виден всем вошедшим; управлять ею (удалять, переключать) может только админ. */
   @Get('tracks')
-  tracks() {
-    return this.radio.listTracks();
+  tracks(@Req() req: { user?: { id?: string } }) {
+    return this.radio.listTracksWithStats(req.user?.id ?? '');
+  }
+
+  /** Лайк трека (повторный вызов снимает). */
+  @Post('tracks/:id/like')
+  @HttpCode(200)
+  async like(@Param('id') id: string, @Req() req: { user?: { id?: string } }) {
+    const stats = await this.radio.toggleLike(id, req.user?.id ?? '');
+    if (!stats) throw new NotFoundException('Трек не найден');
+    return stats;
+  }
+
+  /** Эмодзи-реакция на трек из общего набора чатов (повторный вызов снимает). */
+  @Post('tracks/:id/react')
+  @HttpCode(200)
+  async react(@Param('id') id: string, @Body() body: { type?: unknown }, @Req() req: { user?: { id?: string } }) {
+    if (!this.radio.isAllowedReaction(body?.type)) throw new BadRequestException('Недопустимая реакция');
+    const stats = await this.radio.toggleReaction(id, req.user?.id ?? '', body.type);
+    if (!stats) throw new NotFoundException('Трек не найден');
+    return stats;
   }
 
   /** Добавить трек может любой пользователь; удалять и управлять очередью - только админ. */

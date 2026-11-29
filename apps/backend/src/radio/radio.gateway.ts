@@ -38,6 +38,7 @@ export class RadioGateway implements OnGatewayInit, OnGatewayDisconnect, OnModul
   private readonly info = new Map<string, RadioListener>();
   private pushTimer: NodeJS.Timeout | null = null;
   private unsubscribe: (() => void) | null = null;
+  private unsubscribeTrackStart: (() => void) | null = null;
 
   constructor(
     private readonly jwt: JwtService,
@@ -67,11 +68,18 @@ export class RadioGateway implements OnGatewayInit, OnGatewayDisconnect, OnModul
       socket.emit('radio:listeners', this.listenersPayload());
     });
     this.unsubscribe = this.radio.onChange((state) => this.ns?.emit('radio:state', state));
+    // каждый, кто в эфире на старте трека, засчитывает ему прослушивание
+    this.unsubscribeTrackStart = this.radio.onTrackStart((trackId) => {
+      void this.radio
+        .addListens(trackId, this.listeners.size)
+        .catch((err) => this.log.warn(`addListens failed: ${err instanceof Error ? err.message : String(err)}`));
+    });
     this.log.log('Radio gateway ready');
   }
 
   onModuleDestroy() {
     this.unsubscribe?.();
+    this.unsubscribeTrackStart?.();
     if (this.pushTimer) clearTimeout(this.pushTimer);
   }
 
@@ -104,10 +112,14 @@ export class RadioGateway implements OnGatewayInit, OnGatewayDisconnect, OnModul
     await this.loadInfo(userId);
     // пока грузили профиль, сокет мог закрыться: не оставляем «призрака» в списке слушателей
     if (!client.connected) return { ok: false };
+    const wasListening = this.listeners.has(userId);
     const set = this.listeners.get(userId) ?? new Set<string>();
     set.add(client.id);
     this.listeners.set(userId, set);
     this.scheduleListenersPush();
+    // зашёл, пока трек играет: это прослушивание текущего трека (повторные вкладки не считаем)
+    const currentId = this.radio.getState().track?.id;
+    if (!wasListening && currentId) void this.radio.addListens(currentId, 1).catch(() => undefined);
     // свежее состояние в ответ: клиент берёт его для расчёта позиции и сдвига часов
     return { ok: true, state: this.radio.getState(), ...this.listenersPayload() };
   }
