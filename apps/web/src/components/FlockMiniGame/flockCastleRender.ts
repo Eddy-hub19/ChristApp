@@ -4,6 +4,7 @@
  */
 import { TEAM_COLOR, castleOf, decorFor, type Team } from "./flockCastles";
 import { drawBaseZone, drawCastle, drawDecor, drawLake, drawLakeMinimap, stoneSprite } from "./flockCastleArt";
+import { drawSwampMinimap, drawSwampWorld } from "./flockSwamp";
 import { drawTerracesMinimap, drawTerracesWorld, terraceDecor } from "./flockTerraces";
 import type { FlockModel, RCell } from "./flockModel";
 
@@ -16,9 +17,10 @@ const teams: Team[] = [1, 2];
 export function drawCastleWorld(ctx: CanvasRenderingContext2D, m: FlockModel, x0: number, x1: number, y0: number, y1: number, pxPerUnit: number, time: number) {
   const cfg = m.cfg.castle;
   if (!cfg) return;
-  if (cfg.kind === "terraces") {
-    // небо, острови, мости, водоспади (під усім), потім декор на островах
-    drawTerracesWorld(ctx, cfg, x0, x1, y0, y1, time);
+  if (cfg.kind === "terraces" || cfg.kind === "swamp") {
+    // острівні карти: небо чи трясовина, острови, мости (під усім), потім декор на островах
+    if (cfg.kind === "swamp") drawSwampWorld(ctx, cfg, x0, x1, y0, y1, time);
+    else drawTerracesWorld(ctx, cfg, x0, x1, y0, y1, time);
     drawDecor(ctx, terraceDecor(cfg, m.thorns, m.cfg.radiusK), cfg.seed, cfg.world, x0, x1, y0, y1, pxPerUnit);
   } else {
     drawLake(ctx, cfg, x0, x1, y0, y1, time, pxPerUnit);
@@ -221,6 +223,7 @@ export function drawCastleMinimap(ctx: CanvasRenderingContext2D, m: FlockModel, 
   if (!cfg) return;
   const k = size / cfg.world;
   if (cfg.kind === "terraces") drawTerracesMinimap(ctx, cfg, size);
+  else if (cfg.kind === "swamp") drawSwampMinimap(ctx, cfg, size);
   else drawLakeMinimap(ctx, cfg, size);
   const cs = m.castle;
   for (const t of teams) {

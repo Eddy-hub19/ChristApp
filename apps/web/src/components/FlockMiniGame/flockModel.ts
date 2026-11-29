@@ -33,7 +33,7 @@ import { clampToColiseum, parseColiseum, type ColiseumGeo, type ColiseumHud } fr
 import { createSky, onCloud as skyOnCloud, skyTime, type SkyState, type SkyWelcome } from "./flockSky";
 import type { SkyFall } from "./flockSkyRender";
 import { deathDone as animDone, skipDeath as animSkip, deathSkippable, startDeath, stepDeath, type DeathAnim, type DeathInfoIn } from "./flockDeathAnim";
-import { inWater, type CastleCfg, type CastleMsg, type Team } from "./flockCastles";
+import { inWater, terraceOnLand, type CastleCfg, type CastleMsg, type Team } from "./flockCastles";
 
 export interface FlockCfg {
   pid: number;
@@ -1222,7 +1222,9 @@ export class FlockModel {
         } else if (castle) {
           // «Замки»: однакова швидкість; вода й камінь сповільнюють, у замку під час відродження - стоїмо
           if (this.castleRespawnMs() <= 0) {
-            const v = castle.speed * (inWater(castle.river, c.x, c.y) ? 1 - castle.waterSlow : 1) * (carry ? 1 - castle.carrySlow : 1) * input.power;
+            // «Кристальні болота»: поза островами й мостами - трясовина, що сповільнює (та сама формула, що на сервері)
+            const mud = castle.kind === "swamp" && castle.terraces && !terraceOnLand(castle.terraces, c.x, c.y) ? 1 - (castle.mudSlow ?? 0) : 1;
+            const v = castle.speed * (inWater(castle.river, c.x, c.y) ? 1 - castle.waterSlow : 1) * mud * (carry ? 1 - castle.carrySlow : 1) * input.power;
             c.x = Math.min(world, Math.max(0, c.x + dx * v * dt));
             c.y = Math.min(world, Math.max(0, c.y + dy * v * dt));
           }

@@ -41,6 +41,7 @@ export const UPDATE_ICONS = {
   music: { hue: 300, lines: ["M9 17V6l9-2v11"], dots: [[7, 17, 2.2], [16, 15, 2.2]] },
   playlist: { hue: 120, lines: ["M4 7h12 M4 11h12 M4 15h6"], soft: ["M14 14v6l5-3z"] },
   videonote: { hue: 345, lines: ["M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"], soft: ["M10 9.5v5l4.5-2.5z"] },
+  crystal: { hue: 268, lines: ["M12 3l5 6-2 12H9L7 9z", "M7 9h10", "M12 3l-1.500 6L12 21l1.500-12z"], soft: ["M12 3l-5 6h10z"] },
   clapper: { hue: 30, lines: ["M4 10h16v9H4z", "M4 10l2-5 3.5.9L8 10 M10 10l2-4.1 3.5.9L14 10 M16 10l2-3.3 2 .5V10"] },
 } satisfies Record<string, Glyph>;
 

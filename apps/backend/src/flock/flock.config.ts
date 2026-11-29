@@ -584,7 +584,7 @@ export const FLOCK_CONFIG = {
       sinkMs: 2600,
       /** На скільки (частка) трясовина сповільнює клітину. */
       mudSlow: 0.55,
-      bridgeWidth: 210,
+      bridgeWidth: 180,
       /** Швидкість м'якого повернення на опору захищеної клітини (одиниць за с). */
       pushBackSpeed: 520,
       baseRadius: 330,
@@ -1433,6 +1433,8 @@ export function clientGameConfig() {
       teamSize: c.teamMode.teamSize,
       maxTeamSize: c.teamMode.maxTeamSize,
       fallMs: c.teamMode.terraces.fallMs,
+      swampSinkMs: c.teamMode.swamp.sinkMs,
+      mudSlowPct: Math.round(c.teamMode.swamp.mudSlow * 100),
       stealHoldMs: c.teamMode.stealHoldMs,
       carrySlowPct: Math.round(c.teamMode.carrySlow * 100),
       waterSlowPct: Math.round(c.teamMode.waterSlow * 100),

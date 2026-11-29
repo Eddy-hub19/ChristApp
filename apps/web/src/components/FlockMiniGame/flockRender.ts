@@ -593,7 +593,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   if (sky) drawSkyWorld(ctx, m, sky, x0, x1, y0, y1, scale * dpr, o.time);
   // пасовище: колір + сітка-трава + пучки одним готовим патерном (тайл у кеші), а не лініями щокадру
   // «Небесні тераси»: замість пасовища - небо й острови (малює drawCastleWorld)
-  const terraces = m.cfg.castle?.kind === "terraces";
+  const terraces = m.cfg.castle?.kind === "terraces" || m.cfg.castle?.kind === "swamp";
   // «Лабіринт»: печера замість пасовища, загорожі й межі світу (малює drawMazeWorld)
   const maze = m.maze;
   // набір гравців ще без сітки (seed з'являється з відліком): темна печера замість зеленого пасовища

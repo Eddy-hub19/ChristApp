@@ -18,8 +18,10 @@ export interface CastleHudData {
   carrying: boolean;
   sp: number;
   rsMs: number;
-  /** «Небесні тераси»: частка часу до падіння (0..1); 0 - стоїмо на опорі. */
+  /** «Небесні тераси»: частка часу до падіння (0..1); 0 - стоїмо на опорі. На «Кристальних болотах» - до занурення в трясовину. */
   fall?: number;
+  /** Карта «Кристальні болота»: попередження називає трясовину, а не порожнечу. */
+  swamp?: boolean;
   nums: { damage?: number; stealHoldMs?: number; carrySlowPct?: number; waterSlowPct?: number; respawnMs?: number; deliverToWin?: number; lyingReturnMs?: number; hp?: number };
 }
 
@@ -95,7 +97,7 @@ export default function FlockCastleHud({ c }: { c: CastleHudData }) {
       ) : null}
       {c.fall && c.fall > 0 ? (
         <div className={styles.fallWarn} role="alert">
-          {t("fallWarn")}
+          {t(c.swamp ? "sinkWarn" : "fallWarn")}
         </div>
       ) : null}
       {c.rsMs > 0 ? (
