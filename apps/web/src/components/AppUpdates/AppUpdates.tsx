@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Sparkles, X } from "lucide-react";
 import { useLocale } from "next-intl";
 import { APP_WHATS_NEW, APP_WHATS_NEW_TEXT, DEFAULT_ICON, latestAppVersion, type AppWhatsNewLang } from "@/components/AppWhatsNew/appWhatsNewData";
+import UpdateIcon from "./UpdateIcon";
 import { UPDATES_OPENED_EVENT, getOpenedUpdatesVersion, markUpdatesOpened } from "./appUpdatesState";
 import styles from "./AppUpdates.module.scss";
 
@@ -69,9 +70,7 @@ export default function AppUpdates({ buttonClassName }: { buttonClassName: strin
                       <ul className={styles.list}>
                         {entry.items.map((item, i) => (
                           <li key={i}>
-                            <span className={styles.icon} aria-hidden="true">
-                              {item.icon ?? DEFAULT_ICON}
-                            </span>
+                            <UpdateIcon name={item.icon ?? DEFAULT_ICON} />
                             <span>{item[lang]}</span>
                           </li>
                         ))}

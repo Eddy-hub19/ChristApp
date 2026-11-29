@@ -98,15 +98,3 @@
     gap: 10px;
   }
 }
-
-.icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  font-size: 17px;
-  line-height: 1;
-  background: color-mix(in srgb, var(--foreground) 8%, transparent);
-}
