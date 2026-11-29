@@ -22,8 +22,6 @@ export default function VideoSheep({ src }: VideoSheepProps) {
       aria-label={isMuted ? "Включить звук" : "Выключить звук"}
       title={isMuted ? "Включить звук" : "Выключить звук"}
     >
-      <span className={`${styles.ear} ${styles.earLeft}`} aria-hidden />
-      <span className={`${styles.ear} ${styles.earRight}`} aria-hidden />
       <video
         className={styles.video}
         src={src}
