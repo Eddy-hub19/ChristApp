@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OG_IMAGE } from "@/seo/global.seo";
 import { setRequestLocale } from "next-intl/server";
 import LegalPage from "@/components/LegalPage/LegalPage";
 import { termsOfService } from "@/content/legal";
@@ -21,7 +22,9 @@ export async function generateMetadata({
       title,
       description: termsOfService.description,
       url: `/${lang}/terms`,
+      images: [OG_IMAGE],
     },
+    twitter: { card: "summary_large_image", images: [OG_IMAGE.url] },
   };
 }
 

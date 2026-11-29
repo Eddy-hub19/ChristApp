@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { OG_IMAGE } from "@/seo/global.seo";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import Landing from "@/components/Landing/Landing";
 import { publicAlternates, siteOrigin } from "@/lib/siteOrigin";
@@ -22,8 +23,9 @@ export async function generateMetadata({
       title,
       description,
       url: `/${lang}/welcome`,
+      images: [OG_IMAGE],
     },
-    twitter: { card: "summary_large_image", title, description },
+    twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE.url] },
   };
 }
 

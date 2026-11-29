@@ -3,7 +3,7 @@ import SiteFooter from "@/components/Site/SiteFooter";
 import SiteHeader from "@/components/Site/SiteHeader";
 import { getTranslations } from "next-intl/server";
 import { ebGaramond } from "@/styles/fonts";
-import { globalSeo } from "@/seo/global.seo";
+import { globalSeo, OG_IMAGE } from "@/seo/global.seo";
 import { siteOrigin } from "@/lib/siteOrigin";
 import styles from "./site.module.scss";
 
@@ -12,6 +12,8 @@ export const metadata: Metadata = {
   applicationName: "Christ App",
   manifest: globalSeo.manifest,
   icons: globalSeo.icons,
+  openGraph: { type: "website", siteName: "Christ App", images: [OG_IMAGE] },
+  twitter: { card: "summary_large_image", images: [OG_IMAGE.url] },
   // Публічні сторінки мають бути індексованими без обмежень.
   robots: { index: true, follow: true },
 };
