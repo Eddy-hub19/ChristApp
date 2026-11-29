@@ -99,6 +99,17 @@ export class YtDlpService {
     }
   }
 
+  /** Длительность файла или ссылки в секундах (ffprobe из комплекта ffmpeg); null, если определить не удалось. */
+  async probeDurationSec(src: string): Promise<number | null> {
+    try {
+      const out = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', src], 30_000);
+      const sec = Math.round(Number(out.trim()));
+      return Number.isFinite(sec) && sec > 0 ? sec : null;
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * Шаг 3: скачивает аудио одного видео в `dir` и возвращает путь к файлу.
    * Слишком длинное или тяжёлое yt-dlp пропускает без ошибки (выход 0, файла нет) - это `too_long_or_big`.

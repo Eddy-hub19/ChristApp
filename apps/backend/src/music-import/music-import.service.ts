@@ -13,6 +13,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { RadioService } from 'src/radio/radio.service';
+import { RADIO_MAX_SEC, RADIO_MIN_SEC } from 'src/radio/radio.upload';
 import { MusicImportGateway } from './music-import.gateway';
 import type {
   ImportAudioTrack,
@@ -47,6 +49,8 @@ interface Job {
   total: number;
   tracks: ImportAudioTrack[];
   failures: ImportFailure[];
+  /** Последний трек этой задачи в очереди радио: следующий встаёт за ним. До первого - undefined (первый включается сразу). */
+  radioAnchorId?: string;
   errorCode?: ImportErrorEvent['code'];
 }
 
@@ -63,6 +67,7 @@ export class MusicImportService {
     private readonly cloudinary: CloudinaryService,
     private readonly ytdlp: YtDlpService,
     private readonly gateway: MusicImportGateway,
+    private readonly radio: RadioService,
   ) {}
 
   /** Валидирует запрос, создаёт фоновую задачу и сразу возвращает её id: скачивание идёт уже после ответа. */
@@ -191,9 +196,10 @@ export class MusicImportService {
       processed += 1;
       const base = { jobId: job.id, queueId: job.queueId, index: processed, total: job.total };
       try {
-        const { track, cached } = await this.importOne(job, meta);
+        const { track, cached, durationSec } = await this.importOne(job, meta);
         botChecks = 0;
         job.tracks.push(track);
+        await this.addToRadio(job, track, durationSec);
         this.emit(job, 'playlist:import:progress', { ...base, status: 'ready', cached, track } satisfies ImportProgressEvent);
       } catch (err) {
         // сбой одного видео не роняет остальной плейлист
@@ -220,8 +226,30 @@ export class MusicImportService {
     } satisfies ImportDoneEvent);
   }
 
+  /** Кладёт скачанный трек в общую очередь «Christ Radio». Сбой радио не должен ронять импорт - трек и так уже в плеере. */
+  private async addToRadio(job: Job, track: ImportAudioTrack, durationSec: number | null) {
+    if (!durationSec || durationSec < RADIO_MIN_SEC || durationSec > RADIO_MAX_SEC) {
+      this.log.warn(`import ${job.id}: ${track.id} not added to radio (duration ${durationSec ?? 'unknown'})`);
+      return;
+    }
+    try {
+      job.radioAnchorId = await this.radio.addImportedTrack(
+        {
+          title: track.title.slice(0, 120),
+          artist: (track.artist ?? '').slice(0, 120),
+          audioUrl: track.audioUrl,
+          coverUrl: track.cover ?? null,
+          durationSec,
+        },
+        job.radioAnchorId,
+      );
+    } catch (err) {
+      this.log.warn(`import ${job.id}: ${track.id} radio add failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
   /** Шаг 2 (дедупликация) + шаги 3-4 (скачать, залить): уже скачанный трек берём из БД без повторной загрузки. */
-  private async importOne(job: Job, meta: PlaylistTrackMeta): Promise<{ track: ImportAudioTrack; cached: boolean }> {
+  private async importOne(job: Job, meta: PlaylistTrackMeta): Promise<{ track: ImportAudioTrack; cached: boolean; durationSec: number | null }> {
     const sourceVideoId = `youtube:${meta.videoId}`;
     const toTrack = (row: { audioUrl: string; title: string; artist: string; coverUrl: string | null }): ImportAudioTrack => ({
       id: sourceVideoId,
@@ -233,7 +261,10 @@ export class MusicImportService {
     });
 
     const existing = await this.prisma.importedTrack.findUnique({ where: { sourceVideoId } });
-    if (existing) return { track: toTrack(existing), cached: true };
+    if (existing) {
+      const durationSec = meta.durationSec ?? (await this.ytdlp.probeDurationSec(existing.audioUrl));
+      return { track: toTrack(existing), cached: true, durationSec };
+    }
 
     const dir = await mkdtemp(join(tmpdir(), 'music-import-'));
     try {
@@ -244,12 +275,13 @@ export class MusicImportService {
       } catch (err) {
         throw new YtDlpError('upload_failed', err instanceof Error ? err.message : String(err));
       }
+      const durationSec = meta.durationSec ?? (await this.ytdlp.probeDurationSec(file));
       const row = await this.prisma.importedTrack.upsert({
         where: { sourceVideoId },
         create: { sourceVideoId, title: meta.title, artist: meta.artist, audioUrl, coverUrl: meta.coverUrl },
         update: {},
       });
-      return { track: toTrack(row), cached: false };
+      return { track: toTrack(row), cached: false, durationSec };
     } finally {
       await rm(dir, { recursive: true, force: true }).catch(() => undefined);
     }
