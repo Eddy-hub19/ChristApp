@@ -57,7 +57,10 @@ services:
       <<: *database-url
       NODE_ENV: production
       PORT: '3001'
-    volumes: [backend_uploads:/repo/apps/backend/uploads]
+    volumes:
+      - backend_uploads:/repo/apps/backend/uploads
+      # cookies YouTube для импорта плейлистов (youtube-cookies.txt); папка с правом записи, yt-dlp обновляет файл
+      - ./apps/backend/secrets:/repo/apps/backend/secrets
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
