@@ -30,6 +30,7 @@ import { ChatGateway } from 'src/chat/chat.gateway';
 import { FlockGateway } from 'src/flock/flock.gateway';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PushService } from 'src/push/push.service';
+import { WatchPartyService } from 'src/watch-party/watch-party.service';
 
 /** Пауза между рассылками «всем»: защита от двойного нажатия и случайного повтора. */
 const BROADCAST_COOLDOWN_MS = 60_000;
@@ -48,6 +49,7 @@ export class AdminController {
     private readonly puzzleImages: PuzzleUserImagesService,
     private readonly push: PushService,
     private readonly passwordReset: PasswordResetService,
+    private readonly watchParty: WatchPartyService,
   ) {}
 
   private lastBroadcastAt = 0;
@@ -340,6 +342,26 @@ export class AdminController {
     const actor = req.user as { id?: string } | undefined;
     if (!id?.trim()) throw new BadRequestException('Member id is required');
     return this.passwordReset.issue(id, actor?.id ?? 'unknown');
+  }
+
+  /** «Киношка»: все созданные комнаты (агрегаты) для чистки и входа. */
+  @Get('watch-rooms')
+  listWatchRooms() {
+    return this.watchParty.adminListRooms();
+  }
+
+  /** Удалить любую комнату «Киношки» (освобождает память рантайма, участники получат roomDeleted). */
+  @Delete('watch-rooms/:id')
+  deleteWatchRoom(@Param('id') id: string) {
+    return this.watchParty.adminDeleteRoom(id);
+  }
+
+  /** Стать участником комнаты, чтобы зайти в неё как обычный зритель. */
+  @Post('watch-rooms/:id/join')
+  joinWatchRoom(@Param('id') id: string, @Req() req: Request) {
+    const actor = req.user as { id?: string } | undefined;
+    if (!actor?.id) throw new ForbiddenException('Invalid admin session');
+    return this.watchParty.adminJoinRoom(id, actor.id);
   }
 
   @Delete('members/:id')

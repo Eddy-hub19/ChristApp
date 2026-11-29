@@ -386,6 +386,26 @@ export const deleteAdminPuzzleImage = (id: string) => adminJson<{ deleted: boole
 export const setAdminPuzzleBlock = (userId: string, blocked: boolean) =>
   adminJson<{ userId: string; blocked: boolean }>(`/puzzle-image-blocks/${userId}`, { method: "POST", body: JSON.stringify({ blocked }) });
 
+/** «Киношка»: все созданные комнаты (агрегаты) для чистки и входа. */
+export type AdminWatchRoom = {
+  id: string;
+  title: string;
+  provider: string;
+  videoTitle: string | null;
+  thumbnailUrl: string | null;
+  isPlaying: boolean;
+  stateUpdatedAt: string;
+  createdAt: string;
+  host: { id: string; username: string; nickname: string | null };
+  members: number;
+  messages: number;
+  online: number;
+};
+export const adminWatchRoomsQueryKey = () => ["admin", "watch-rooms"] as const;
+export const fetchAdminWatchRooms = () => adminJson<AdminWatchRoom[]>("/watch-rooms");
+export const deleteAdminWatchRoom = (id: string) => adminJson<{ ok: boolean }>(`/watch-rooms/${id}`, { method: "DELETE" });
+export const joinAdminWatchRoom = (id: string) => adminJson<{ roomId: string }>(`/watch-rooms/${id}/join`, { method: "POST" });
+
 /** Push-рассылка всем подписанным устройствам (вкладка «Push»). */
 export type AdminBroadcastRecipients = { enabled: boolean; devices: number; users: number };
 export type AdminBroadcastResult = { devices: number; users: number; sent: number; removed: number; failed: number };
