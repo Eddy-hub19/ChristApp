@@ -777,7 +777,7 @@ export default function ProfilePage() {
             imageClassName={styles.avatarImage}
             fallbackClassName={styles.avatarInitials}
             fallbackTag="span"
-            fallbackTint="onError"
+            fallbackTint="always"
           />
         </button>
         <div className={styles.info}>
