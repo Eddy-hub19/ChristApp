@@ -1,9 +1,33 @@
 import type { Metadata } from "next";
+import { siteOrigin } from "@/lib/siteOrigin";
 import { appleStartupImages } from "./appleSplash";
 
+/** Картинка превью ссылки (Open Graph / Twitter): 1200x630, файл public/og/christapp.jpg. Относительный url разворачивается через metadataBase. */
+export const OG_IMAGE = {
+  url: "/og/christapp.jpg",
+  width: 1200,
+  height: 630,
+  alt: "ChristApp - общение, профиль, темы и игра в одном приложении",
+  type: "image/jpeg",
+};
+
 export const globalSeo: Metadata = {
+  metadataBase: new URL(siteOrigin()),
   title: "Christ App",
   description: "Bible reader and chat with Jesus",
+  openGraph: {
+    type: "website",
+    siteName: "ChristApp",
+    title: "Christ App",
+    description: "Bible reader and chat with Jesus",
+    images: [OG_IMAGE],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Christ App",
+    description: "Bible reader and chat with Jesus",
+    images: [OG_IMAGE.url],
+  },
   applicationName: "Christ App",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
