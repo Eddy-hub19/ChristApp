@@ -100,8 +100,8 @@ type Hud = {
   race: RaceHudData | null;
 };
 
-/** Ключи названий карт (flock.mapNames) по номеру карты FLOCK_MAPS. */
-const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces"] as const;
+/** Ключи названий карт (flock.mapNames) по номеру карты FLOCK_MAPS (индекс 11 свободен: карта «Затонулые руины» удалена). */
+const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces", "terraces", "swamp"] as const;
 
 const EMPTY_HUD: Hud = { total: 0, rank: 0, alive: 0, top: [], streak: null, selfPid: 0, effects: [], arenaId: null, sprintSupported: false, sprintReady: false, sprintActive: false, circle: null, wind: null, pipeCalled: false, castle: null, coliseum: null, race: null };
 const MINIMAP_SIZE = 96;
@@ -458,8 +458,9 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
           playFlockSound("bonusEnd", { self: true });
           break;
         case "fall":
-          // «Небесні тераси»: t - команда того, хто впав
-          key = good ? "toast.fallMine" : "toast.fallEnemy";
+          // «Небесні тераси»: t - команда того, хто впав; «Кристальні болота»: той, хто потонув
+          if (clientRef.current?.model?.cfg.castle?.kind === "swamp") key = good ? "toast.sinkMine" : "toast.sinkEnemy";
+          else key = good ? "toast.fallMine" : "toast.fallEnemy";
           ok = !good;
           playFlockSound("fall", { self: true });
           break;
@@ -1235,6 +1236,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
             sp: cs?.sp ?? 0,
             rsMs: model.castleRespawnMs(now),
             fall: cs?.fl ?? 0,
+            swamp: cc.kind === "swamp",
             nums: castlesNumsRef.current,
           };
         })(),

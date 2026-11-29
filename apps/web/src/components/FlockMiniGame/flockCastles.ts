@@ -6,6 +6,8 @@
 export const CASTLES_MAP_ID = 4;
 /** «Небесні тераси»: друга карта «Замків». */
 export const TERRACES_MAP_ID = 10;
+/** «Кристальні болота»: третя карта «Замків» (острови з мостами-проходами серед трясовини, де тонуть). */
+export const SWAMP_MAP_ID = 12;
 export type Team = 1 | 2;
 /** Кольори команд: 1 - «Вівці» (синій), 2 - «Вовки» (червоний). */
 export const TEAM_COLOR: Record<Team, { main: string; dark: string; light: string }> = {
@@ -28,11 +30,13 @@ export interface CastleCfg {
   waterSlow: number;
   seed: number;
   world: number;
-  /** Вид карти: 'river' - «Ліс і озеро» (за замовчуванням), 'terraces' - «Небесні тераси» (острови з мостами). */
-  kind?: "river" | "terraces";
+  /** Вид карти: 'river' - «Ліс і озеро» (за замовчуванням), 'terraces' - «Небесні тераси» (острови з мостами), 'swamp' - «Кристальні болота» (острови з мостами серед трясовини). */
+  kind?: "river" | "terraces" | "swamp";
   terraces?: TerracesCfg;
-  /** Скільки мс над порожнечею до падіння («Небесні тераси»). */
+  /** Скільки мс над порожнечею до падіння («Небесні тераси») або в трясовині до занурення («Кристальні болота»). */
   fallMs?: number;
+  /** «Кристальні болота»: на скільки (частка) трясовина сповільнює клітину; 0 - не сповільнює. */
+  mudSlow?: number;
 }
 
 /** «Небесні тераси»: острови (кола [x, y, r]) і мости (відрізки з шириною bw); дзеркало flock.terraces.ts на сервері. */
@@ -53,6 +57,9 @@ export interface CastlesGameConfig {
   teamSize?: number;
   maxTeamSize?: number;
   fallMs?: number;
+  /** «Кристальні болота»: мс у трясовині до занурення й сповільнення в % (для довідки). */
+  swampSinkMs?: number;
+  mudSlowPct?: number;
   stealHoldMs?: number;
   carrySlowPct?: number;
   waterSlowPct?: number;

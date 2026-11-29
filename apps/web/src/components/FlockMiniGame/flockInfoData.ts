@@ -548,6 +548,17 @@ export const INFO_SECTIONS: InfoSection[] = [
         params: { fall: sec("castles.fallMs"), max: num("castles.maxTeamSize") },
       },
       {
+        id: "swamp",
+        icon: "leaf",
+        title: { ua: "«Кристальні болота» (Замки)", ru: "«Кристальные болота» (Замки)", en: "“Crystal Swamps” (Castles)" },
+        text: {
+          ua: "Третя карта режиму «Замки», яку обираєш у лобі (поки матчу нема). Острови з кристалами й дощаті мости-проходи серед трясовини; до центру ведуть кілька шляхів, а мости між островами дозволяють обійти ворога. Поза островами й мостами — трясовина: клітина йде на {mud}% повільніше й тоне; якщо пробула в багнюці довше {sink} с, тоне остаточно: камінь, що вона несла, лишається на найближчій суші, а гравець відроджується у замку. Вийшла на твердь — занурення скидається. Боти в трясовину не заходять. Команди — до {max} на {max}, вільні місця займають боти.",
+          ru: "Третья карта режима «Замки», которую выбираешь в лобби (пока матча нет). Острова с кристаллами и дощатые мосты-проходы среди трясины; к центру ведут несколько путей, а мосты между островами позволяют обойти врага. Вне островов и мостов — трясина: клетка идёт на {mud}% медленнее и тонет; если пробыла в грязи дольше {sink} с, тонет окончательно: камень, который она несла, остаётся на ближайшей суше, а игрок возрождается в замке. Вышла на твёрдое — погружение сбрасывается. Боты в трясину не заходят. Команды — до {max} на {max}, свободные места занимают боты.",
+          en: "The third “Castles” map, picked in the lobby (while no match is running). Islands with crystals and plank bridges across a bog; several routes lead to the centre and the cross bridges let you bypass an enemy. Anything outside islands and bridges is bog: a cell moves {mud}% slower and sinks; if it stays in the mud longer than {sink} s it sinks for good: the stone it carried stays on the nearest dry ground and the player respawns in their castle. Reaching solid ground resets the sinking. Bots never enter the bog. Teams are up to {max} vs {max}, empty slots are filled by bots.",
+        },
+        params: { mud: num("castles.mudSlowPct"), sink: sec("castles.swampSinkMs"), max: num("castles.maxTeamSize") },
+      },
+      {
         id: "grass",
         icon: "leaf",
         title: { ua: "Трава", ru: "Трава", en: "Grass" },

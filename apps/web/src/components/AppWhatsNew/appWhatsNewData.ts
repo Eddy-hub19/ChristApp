@@ -108,6 +108,11 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "videonote", ua: "Круглі відео-овечки в чаті", ru: "Круглые видео-овечки в чате", en: "Round video sheep in chat" },
     ],
   },
+  {
+    version: 14,
+    date: "2026-11-29",
+    items: [{ icon: "crystal", ua: "Нова карта «Кришталеві болота» в «Замках»", ru: "Новая карта «Кристальные болота» в «Замках»", en: "New “Crystal Swamps” map in “Castles”" }],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */

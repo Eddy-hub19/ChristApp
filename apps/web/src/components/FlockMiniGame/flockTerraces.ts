@@ -449,6 +449,8 @@ export function terraceDecor(cfg: CastleCfg, thorns: { x: number; y: number; mas
     if (!circleOnTerrace(g, x, y, rad + 12)) return false;
     for (const b of g.bridges) if (Math.hypot(x - b.x1, y - b.y1) < rad + 170 || Math.hypot(x - b.x2, y - b.y2) < rad + 170) return false;
     for (const k of cfg.castles) if (Math.hypot(x - k.x, y - k.y) < k.r + rad + 40) return false;
+    // кристал стоїть у центрі острова (болото): нічого не ставимо поверх нього
+    if (cfg.kind === "swamp") for (const isl of g.islands) if (Math.hypot(x - isl[0][0], y - isl[0][1] + 20) < rad + 120) return false;
     for (const t of thorns) if (Math.hypot(x - t.x, y - t.y) < radiusK * Math.sqrt(t.mass) + rad + 14) return false;
     for (const d of out) {
       if (d.kind === "flower" || d.kind === "tuft") continue;
@@ -468,10 +470,12 @@ export function terraceDecor(cfg: CastleCfg, thorns: { x: number; y: number; mas
       left--;
     }
   };
-  place("tree", 34, 40, 64);
-  place("rock", 22, 20, 38);
-  place("flower", 60, 8, 12);
-  place("tuft", 50, 10, 16);
+  // «Кристальні болота»: менше дерев, більше каміння, квітів і пучків очерету; не на кристалах посеред островів
+  const swamp = cfg.kind === "swamp";
+  place("tree", swamp ? 14 : 34, 40, 64);
+  place("rock", swamp ? 30 : 22, 20, 38);
+  place("flower", swamp ? 70 : 60, 8, 12);
+  place("tuft", swamp ? 70 : 50, 10, 16);
   decorCache.set(key, out);
   return out;
 }

@@ -915,15 +915,15 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     ],
   },
   {
-    version: 37,
-    date: "2026-11-28",
+    version: 38,
+    date: "2026-11-29",
     items: [
       {
-        icon: "trophy",
+        icon: "leaf",
         text: {
-          ua: "Новий режим «Лабіринт»",
-          ru: "Новый режим «Лабиринт»",
-          en: "New “Maze” mode",
+          ua: "Нова карта «Кришталеві болота» у «Замках»",
+          ru: "Новая карта «Кристальные болота» в «Замках»",
+          en: "New “Crystal Swamps” map in “Castles”",
         },
       },
     ],

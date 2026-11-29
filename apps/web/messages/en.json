@@ -1697,7 +1697,8 @@
       "coliseum": "Colosseum",
       "candy": "Candy Land",
       "treasure": "Treasure Island",
-      "terraces": "Sky Terraces"
+      "terraces": "Sky Terraces",
+      "swamp": "Crystal Swamps"
     },
     "hud": {
       "mass": "Mass",
@@ -1987,6 +1988,8 @@
         "castleEnemy": "Our castle is destroyed!",
         "fallMine": "A teammate fell off the island",
         "fallEnemy": "An enemy fell off the island",
+        "sinkMine": "A teammate sank in the bog",
+        "sinkEnemy": "An enemy sank in the bog",
         "throwMine": "An ally threw the stone",
         "throwEnemy": "The enemy threw the stone"
       },
@@ -2019,9 +2022,12 @@
         "lake": "Forest and Lake",
         "lakeHint": "A river and bridges",
         "terraces": "Sky Terraces",
-        "terracesHint": "Islands in the sky: fall and respawn in your castle"
+        "terracesHint": "Islands in the sky: fall and respawn in your castle",
+        "swamp": "Crystal Swamps",
+        "swampHint": "Bog: stay in the mud and you sink, use the bridges"
       },
-      "fallWarn": "You are falling — get back to the island!"
+      "fallWarn": "You are falling — get back to the island!",
+      "sinkWarn": "You're sinking — get to dry ground!"
     },
     "sky": {
       "mapSub": "Don't step off the cloud",

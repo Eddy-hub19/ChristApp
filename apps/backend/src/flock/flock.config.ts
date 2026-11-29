@@ -556,8 +556,8 @@ export const FLOCK_CONFIG = {
     /** Формат: teamSize на teamSize (боти добивають до нього); людей у команді не більше maxTeamSize (8 на 8, обидві карти). */
     teamSize: 8,
     maxTeamSize: 8,
-    /** Карти режиму (FLOCK_MAPS з team: true): 4 - «Ліс і озеро», 10 - «Небесні тераси»; гравець обирає в лобі. */
-    mapIds: [4, 10] as readonly number[],
+    /** Карти режиму (FLOCK_MAPS з team: true): 4 - «Ліс і озеро», 10 - «Небесні тераси», 12 - «Кристальні болота»; гравець обирає в лобі. */
+    mapIds: [4, 10, 12] as readonly number[],
     /** «Небесні тераси»: клітина, чий центр поза островами й мостами довше fallMs, падає й відроджується в замку (камінь, що несла, лишається лежати). */
     terraces: {
       fallMs: 1500,
@@ -572,6 +572,27 @@ export const FLOCK_CONFIG = {
       bushRadiusMin: 70,
       bushRadiusMax: 105,
       seed: 20261122,
+    },
+    /**
+     * «Кристальні болота»: острови й мости-«проходи» серед трясовини. Поза островами й мостами - трясовина: клітина там
+     * сповільнюється на mudSlow і поступово тоне; якщо пробула в багнюці довше sinkMs, тоне остаточно й відроджується в замку
+     * (камінь, що несла, лишається лежати на найближчій опорі). Вийшла на твердь - занурення відразу скидається.
+     * Боти в трясовину не заходять (їх повертає на опору). Мости ширші за теразні, шляхів до центру кілька (див. SWAMP_LAYOUT).
+     */
+    swamp: {
+      /** Скільки мс у трясовині до остаточного занурення (перебігти вузьку смугу встигаєш, зависнути - ні). */
+      sinkMs: 2600,
+      /** На скільки (частка) трясовина сповільнює клітину. */
+      mudSlow: 0.55,
+      bridgeWidth: 180,
+      /** Швидкість м'якого повернення на опору захищеної клітини (одиниць за с). */
+      pushBackSpeed: 520,
+      baseRadius: 330,
+      /** Очерет-укриття на половині карти (дзеркало дає другу). */
+      bushesPerSide: 9,
+      bushRadiusMin: 70,
+      bushRadiusMax: 105,
+      seed: 20261129,
     },
     /** Нова сторона не може випереджати іншу за людьми на balanceGap і більше. */
     balanceGap: 2,
@@ -1302,7 +1323,7 @@ export interface FlockMapDef {
   /** «Острів скарбів»: круглий острів, акули у воді, мости (див. FLOCK_CONFIG.treasure). */
   treasure?: boolean;
   /** Командна карта «Замків»: геометрія (flock.castles.ts castleMap(kind)); без поля - «Ліс і озеро» (річка). */
-  castleKind?: 'river' | 'terraces';
+  castleKind?: 'river' | 'terraces' | 'swamp';
 }
 
 /**
@@ -1332,6 +1353,8 @@ export const FLOCK_MAPS: readonly FlockMapDef[] = [
   { id: 9, name: 'treasure', layout: 'scatter', thornStyle: 'palm', thorns: { min: 10, max: 14, minGap: 520 }, weight: 1, treasure: true },
   /** «Небесні тераси»: друга карта командного режиму «Замки» (острови в повітрі з мостами); у випадковий вибір звичайних арен не входить (team). */
   { id: 10, name: 'terraces', layout: 'scatter', thornStyle: 'bush', thorns: {}, weight: 0, team: true, castleKind: 'terraces' },
+  /** «Кристальні болота»: третя карта «Замків» - острови з мостами-проходами серед трясовини (FLOCK_CONFIG.teamMode.swamp); у випадковий вибір звичайних арен не входить (team). */
+  { id: 12, name: 'swamp', layout: 'scatter', thornStyle: 'bush', thorns: {}, weight: 0, team: true, castleKind: 'swamp' },
 ];
 
 /** Чи відкрите нічне вікно (fromHour..toHour за часом night.timeZone) у момент atMs. */
@@ -1410,6 +1433,8 @@ export function clientGameConfig() {
       teamSize: c.teamMode.teamSize,
       maxTeamSize: c.teamMode.maxTeamSize,
       fallMs: c.teamMode.terraces.fallMs,
+      swampSinkMs: c.teamMode.swamp.sinkMs,
+      mudSlowPct: Math.round(c.teamMode.swamp.mudSlow * 100),
       stealHoldMs: c.teamMode.stealHoldMs,
       carrySlowPct: Math.round(c.teamMode.carrySlow * 100),
       waterSlowPct: Math.round(c.teamMode.waterSlow * 100),
