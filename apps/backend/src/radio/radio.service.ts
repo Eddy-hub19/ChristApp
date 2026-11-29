@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { EventEmitter } from 'node:events';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { CHAT_REACTIONS } from 'src/common/chat-reactions';
 import { advanceStation, nextTrackId, trackEndsAt, type RadioPosition } from './radio.schedule';
 
 const STATE_ID = 'main';
@@ -24,7 +25,14 @@ export interface RadioStateDto {
   serverNow: number;
 }
 
-type Track = RadioTrackDto & { position: number };
+type Track = RadioTrackDto & { position: number; listens: number };
+
+export interface RadioTrackStats {
+  listens: number;
+  likes: number;
+  liked: boolean;
+  reactions: { type: string; count: number; mine: boolean }[];
+}
 
 /**
  * «Christ Radio»: единый эфир. Сервер - источник истины: хранит, какой трек и с какого момента играет,
@@ -84,6 +92,88 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
 
   listTracks(): Track[] {
     return this.queue.map((t) => ({ ...t }));
+  }
+
+  /** Очередь со статистикой для пользователя: прослушивания, лайки и реакции (с пометкой «моё»). */
+  async listTracksWithStats(userId: string) {
+    const tracks = this.listTracks();
+    if (tracks.length === 0) return [];
+    const ids = tracks.map((t) => t.id);
+    const [likeCounts, myLikes, reactionCounts, myReactions] = await Promise.all([
+      this.prisma.radioTrackLike.groupBy({ by: ['trackId'], where: { trackId: { in: ids } }, _count: { _all: true } }),
+      this.prisma.radioTrackLike.findMany({ where: { userId, trackId: { in: ids } }, select: { trackId: true } }),
+      this.prisma.radioTrackReaction.groupBy({ by: ['trackId', 'type'], where: { trackId: { in: ids } }, _count: { _all: true } }),
+      this.prisma.radioTrackReaction.findMany({ where: { userId, trackId: { in: ids } }, select: { trackId: true, type: true } }),
+    ]);
+    const likes = new Map(likeCounts.map((r) => [r.trackId, r._count._all]));
+    const liked = new Set(myLikes.map((r) => r.trackId));
+    const mine = new Set(myReactions.map((r) => `${r.trackId}|${r.type}`));
+    return tracks.map((t) => ({
+      ...t,
+      likes: likes.get(t.id) ?? 0,
+      liked: liked.has(t.id),
+      reactions: reactionCounts
+        .filter((r) => r.trackId === t.id)
+        .map((r) => ({ type: r.type, count: r._count._all, mine: mine.has(`${t.id}|${r.type}`) }))
+        .sort((a, b) => b.count - a.count),
+    }));
+  }
+
+  private async statsFor(trackId: string, userId: string): Promise<RadioTrackStats> {
+    const [likes, liked, reactionCounts, myReactions, track] = await Promise.all([
+      this.prisma.radioTrackLike.count({ where: { trackId } }),
+      this.prisma.radioTrackLike.findUnique({ where: { trackId_userId: { trackId, userId } }, select: { userId: true } }),
+      this.prisma.radioTrackReaction.groupBy({ by: ['type'], where: { trackId }, _count: { _all: true } }),
+      this.prisma.radioTrackReaction.findMany({ where: { trackId, userId }, select: { type: true } }),
+      this.prisma.radioTrack.findUnique({ where: { id: trackId }, select: { listens: true } }),
+    ]);
+    const mine = new Set(myReactions.map((r) => r.type));
+    return {
+      listens: track?.listens ?? 0,
+      likes,
+      liked: Boolean(liked),
+      reactions: reactionCounts.map((r) => ({ type: r.type, count: r._count._all, mine: mine.has(r.type) })).sort((a, b) => b.count - a.count),
+    };
+  }
+
+  /** Лайк трека: повторный вызов снимает его. null - такого трека нет. */
+  async toggleLike(trackId: string, userId: string): Promise<RadioTrackStats | null> {
+    const exists = await this.prisma.radioTrack.findUnique({ where: { id: trackId }, select: { id: true } });
+    if (!exists) return null;
+    const key = { trackId_userId: { trackId, userId } };
+    const had = await this.prisma.radioTrackLike.findUnique({ where: key, select: { userId: true } });
+    if (had) await this.prisma.radioTrackLike.delete({ where: key });
+    else await this.prisma.radioTrackLike.create({ data: { trackId, userId } });
+    return this.statsFor(trackId, userId);
+  }
+
+  /** Эмодзи-реакция из общего набора чатов; повторный вызов снимает её. null - такого трека нет. */
+  async toggleReaction(trackId: string, userId: string, type: string): Promise<RadioTrackStats | null> {
+    const exists = await this.prisma.radioTrack.findUnique({ where: { id: trackId }, select: { id: true } });
+    if (!exists) return null;
+    const key = { trackId_userId_type: { trackId, userId, type } };
+    const had = await this.prisma.radioTrackReaction.findUnique({ where: key, select: { userId: true } });
+    if (had) await this.prisma.radioTrackReaction.delete({ where: key });
+    else await this.prisma.radioTrackReaction.create({ data: { trackId, userId, type } });
+    return this.statsFor(trackId, userId);
+  }
+
+  isAllowedReaction(type: unknown): type is string {
+    return typeof type === 'string' && (CHAT_REACTIONS as readonly string[]).includes(type);
+  }
+
+  /** Подписка на начало нового трека в эфире (для подсчёта прослушиваний в шлюзе). */
+  onTrackStart(listener: (trackId: string) => void) {
+    this.events.on('trackStart', listener);
+    return () => this.events.off('trackStart', listener);
+  }
+
+  /** +n прослушиваний треку (и в БД, и в копии очереди в памяти). */
+  async addListens(trackId: string, n: number) {
+    if (!Number.isInteger(n) || n <= 0) return;
+    await this.prisma.radioTrack.updateMany({ where: { id: trackId }, data: { listens: { increment: n } } });
+    const t = this.queue.find((x) => x.id === trackId);
+    if (t) t.listens += n;
   }
 
   async recent() {
@@ -226,6 +316,7 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
       audioUrl: t.audioUrl,
       durationSec: t.durationSec,
       position: t.position,
+      listens: t.listens,
     }));
     const now = Date.now();
     const current = opts.restart ? null : this.position;
@@ -250,6 +341,7 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
       await this.prisma.radioPlay.create({
         data: { trackId: track.id, title: track.title, artist: track.artist, coverUrl: track.coverUrl, startedAt: new Date(pos.startedAtMs) },
       });
+      this.events.emit('trackStart', track.id);
     }
   }
 

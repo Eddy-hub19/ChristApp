@@ -30,7 +30,12 @@ export type WatchRoomCard = {
   memberCount: number;
   presentCount: number;
   createdAt: string;
+  /** Публичная комната: любой может войти из списка «Публичные». Старый сервер поле не шлёт. */
+  isPublic?: boolean;
 };
+
+/** Публичная комната в обзоре: `joined` - пользователь уже в ней. */
+export type WatchPublicRoomCard = WatchRoomCard & { joined: boolean };
 
 export type WatchInvitationCard = WatchRoomCard & {
   invitedBy: WatchUser | null;
@@ -133,6 +138,24 @@ export function fetchWatchRooms() {
   return request<WatchRoomsList>("/watch-rooms");
 }
 
+export function fetchPublicWatchRooms() {
+  return request<WatchPublicRoomCard[]>("/watch-rooms/public");
+}
+
+export function joinPublicWatchRoom(roomId: string) {
+  return request<{ roomId: string }>(`/watch-rooms/${roomId}/join-public`, { method: "POST" });
+}
+
+export function publicWatchRoomsQueryOptions(userId: string | undefined) {
+  return {
+    queryKey: [...queryKeys.cinema.root(), "public", userId ?? "anonymous"] as const,
+    queryFn: fetchPublicWatchRooms,
+    enabled: Boolean(userId),
+    staleTime: STALE.live,
+    refetchInterval: 60_000,
+  };
+}
+
 export function checkWatchVideo(videoId: string) {
   return request<VideoCheck>(
     `/watch-rooms/video-check/${encodeURIComponent(videoId)}`,
@@ -162,6 +185,7 @@ export function createWatchRoom(input: {
   thumbnailUrl?: string;
   startSec?: number;
   inviteeIds: string[];
+  isPublic?: boolean;
 }) {
   return request<{ id: string }>("/watch-rooms", {
     method: "POST",

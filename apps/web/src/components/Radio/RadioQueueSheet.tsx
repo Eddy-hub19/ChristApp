@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import Sheet from "@/components/Cinema/Sheet";
-import { fetchRadioTracks, type RadioAdminTrack } from "@/lib/radioApi";
+import { Headphones, Heart, SmilePlus } from "lucide-react";
+import { CHAT_REACTIONS } from "@/components/ChatShared/chatReactions";
+import { fetchRadioTracks, likeRadioTrack, reactRadioTrack, type RadioQueueTrack, type RadioTrackStats } from "@/lib/radioApi";
 import { formatTime } from "@/components/SheepPlayer/SheepPlayerSheet";
 import { useRadio } from "@/providers/radioContext";
 import styles from "./Radio.module.scss";
@@ -13,7 +15,8 @@ export default function RadioQueueSheet({ open, onClose }: { open: boolean; onCl
   const t = useTranslations("radio");
   const radio = useRadio();
   const currentId = radio.state?.track?.id ?? null;
-  const [tracks, setTracks] = useState<RadioAdminTrack[] | null>(null);
+  const [tracks, setTracks] = useState<RadioQueueTrack[] | null>(null);
+  const [pickerId, setPickerId] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(() => {
@@ -29,6 +32,13 @@ export default function RadioQueueSheet({ open, onClose }: { open: boolean; onCl
   useEffect(() => {
     if (open) load();
   }, [open, load, currentId]);
+
+  /** Лайк/реакция: ответ сервера - свежая статистика одного трека, подставляем её без перезагрузки очереди. */
+  const applyStats = (id: string, call: () => Promise<RadioTrackStats>) => {
+    call()
+      .then((stats) => setTracks((rows) => rows?.map((r) => (r.id === id ? { ...r, ...stats } : r)) ?? rows))
+      .catch(() => undefined);
+  };
 
   return (
     <Sheet open={open} onClose={onClose} title={t("queueTitle")} fullscreenOnMobile>
@@ -59,6 +69,59 @@ export default function RadioQueueSheet({ open, onClose }: { open: boolean; onCl
                       {row.artist || t("unknownArtist")} · {formatTime(row.durationSec)}
                     </span>
                   </span>
+                  <span className={styles.queueStats}>
+                    <span className={styles.statListens} title={t("listensTitle")}>
+                      <Headphones size={13} aria-hidden /> {row.listens}
+                    </span>
+                    <span className={styles.statChips}>
+                      <button
+                        type="button"
+                        className={`${styles.statChip} ${row.liked ? styles.statChipMine : ""}`}
+                        aria-pressed={row.liked}
+                        aria-label={t("likeAria")}
+                        onClick={() => applyStats(row.id, () => likeRadioTrack(row.id))}
+                      >
+                        <Heart size={13} fill={row.liked ? "currentColor" : "none"} aria-hidden /> {row.likes}
+                      </button>
+                      {row.reactions.map((r) => (
+                        <button
+                          key={r.type}
+                          type="button"
+                          className={`${styles.statChip} ${r.mine ? styles.statChipMine : ""}`}
+                          aria-pressed={r.mine}
+                          onClick={() => applyStats(row.id, () => reactRadioTrack(row.id, r.type))}
+                        >
+                          {r.type} {r.count}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        className={styles.statChip}
+                        aria-label={t("reactAria")}
+                        aria-expanded={pickerId === row.id}
+                        onClick={() => setPickerId((cur) => (cur === row.id ? null : row.id))}
+                      >
+                        <SmilePlus size={14} aria-hidden />
+                      </button>
+                    </span>
+                  </span>
+                  {pickerId === row.id ? (
+                    <span className={styles.reactPicker} role="group" aria-label={t("reactAria")}>
+                      {CHAT_REACTIONS.filter((e) => e !== "❤️").map((emoji) => (
+                        <button
+                          key={emoji}
+                          type="button"
+                          className={styles.reactPickerBtn}
+                          onClick={() => {
+                            setPickerId(null);
+                            applyStats(row.id, () => reactRadioTrack(row.id, emoji));
+                          }}
+                        >
+                          {emoji}
+                        </button>
+                      ))}
+                    </span>
+                  ) : null}
                 </li>
               );
             })}

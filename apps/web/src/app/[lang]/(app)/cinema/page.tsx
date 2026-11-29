@@ -13,6 +13,8 @@ import WatchRoomCard from "@/components/Cinema/WatchRoomCard";
 import {
   acceptWatchInvite,
   declineWatchInvite,
+  joinPublicWatchRoom,
+  publicWatchRoomsQueryOptions,
   watchRoomsQueryOptions,
 } from "@/lib/queries/watchRoomsQueries";
 import styles from "@/components/Cinema/Cinema.module.scss";
@@ -26,6 +28,18 @@ export default function CinemaPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const query = useQuery(watchRoomsQueryOptions(user?.id));
+  const publicQuery = useQuery(publicWatchRoomsQueryOptions(user?.id));
+
+  const joinPublic = async (roomId: string) => {
+    setBusyId(roomId);
+    try {
+      await joinPublicWatchRoom(roomId);
+      router.push(`/cinema/${roomId}`);
+    } finally {
+      setBusyId(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cinema.root() });
+    }
+  };
 
   const respond = async (roomId: string, accept: boolean) => {
     setBusyId(roomId);
@@ -44,6 +58,8 @@ export default function CinemaPage() {
 
   const rooms = query.data?.rooms ?? [];
   const invitations = query.data?.invitations ?? [];
+  // Публичные комнаты, в которых пользователь ещё не состоит: свои уже есть в «Мои комнаты».
+  const publicRooms = (publicQuery.data ?? []).filter((room) => !room.joined);
 
   return (
     <section className={styles.page}>
@@ -121,6 +137,24 @@ export default function CinemaPage() {
             ))}
           </ul>
         )}
+
+        {publicRooms.length > 0 ? (
+          <>
+            <h2 className={styles.sectionTitle}>
+              {t("publicRooms")} <span className={styles.sectionCount}>{publicRooms.length}</span>
+            </h2>
+            <ul className={styles.cards}>
+              {publicRooms.map((room, index) => (
+                <WatchRoomCard
+                  key={room.id}
+                  room={room}
+                  index={index}
+                  publicJoin={{ busy: busyId === room.id, onJoin: () => void joinPublic(room.id) }}
+                />
+              ))}
+            </ul>
+          </>
+        ) : null}
       </div>
 
       <CreateWatchRoomSheet
