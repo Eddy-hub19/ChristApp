@@ -38,3 +38,6 @@ pnpm-debug.log*
 /backups/*
 !/backups/.gitkeep
 /.env.production
+
+# Секреты бэкенда (cookies YouTube и т.п.)
+apps/backend/secrets/

@@ -100,6 +100,32 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
+  /**
+   * Трек из импорта плейлиста. Без `placeAfterId` (первый трек задачи) встаёт сразу за текущим и тут же включается в эфир;
+   * с `placeAfterId` встаёт за этим треком (так плейлист идёт по порядку) и эфир не переключает.
+   * Тот же файл повторно не добавляется - берётся уже существующий трек. Возвращает id трека в очереди.
+   */
+  async addImportedTrack(
+    input: { title: string; artist: string; audioUrl: string; coverUrl: string | null; durationSec: number },
+    placeAfterId?: string,
+  ): Promise<string> {
+    return this.serial(async () => {
+      let id = (await this.prisma.radioTrack.findFirst({ where: { audioUrl: input.audioUrl }, select: { id: true } }))?.id;
+      if (!id) {
+        const last = await this.prisma.radioTrack.findFirst({ orderBy: { position: 'desc' }, select: { position: true } });
+        id = (await this.prisma.radioTrack.create({ data: { ...input, position: (last?.position ?? -1) + 1 } })).id;
+      }
+      const ids = (await this.ordered()).map((t) => t.id).filter((x) => x !== id);
+      const anchor = placeAfterId ?? this.position?.trackId;
+      const at = anchor ? ids.indexOf(anchor) : -1;
+      ids.splice(at >= 0 ? at + 1 : 0, 0, id);
+      await this.writeOrder(ids);
+      if (placeAfterId === undefined && this.position?.trackId !== id) await this.sync({ forceStartFrom: id, restart: true });
+      else await this.sync();
+      return id;
+    });
+  }
+
   /** Удаляет трек; если он играл - эфир сразу переходит на следующий. */
   async deleteTrack(id: string): Promise<boolean> {
     return this.serial(async () => {

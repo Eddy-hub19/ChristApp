@@ -2,6 +2,7 @@
 
 import "@/i18n/uaPluralAlias";
 
+import { MusicImportProvider } from "@/providers/MusicImportProvider";
 import { PlayerProvider } from "@/providers/PlayerProvider";
 import { RadioProvider } from "@/providers/RadioProvider";
 import { TabBarOverlayProvider } from "@/contexts/TabBarOverlayContext";
@@ -96,7 +97,9 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     >
       <TabBarOverlayProvider>
         <PlayerProvider>
-          <RadioProvider>{children}</RadioProvider>
+          <MusicImportProvider>
+            <RadioProvider>{children}</RadioProvider>
+          </MusicImportProvider>
         </PlayerProvider>
       </TabBarOverlayProvider>
       {process.env.NODE_ENV === "development" ? (

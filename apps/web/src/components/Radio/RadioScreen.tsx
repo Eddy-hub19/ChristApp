@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Headphones, Pause, Play, Plus, SkipForward, Users, Volume2 } from "lucide-react";
+import { Headphones, ListMusic, ListPlus, Pause, Play, Plus, SkipForward, Users, Volume2 } from "lucide-react";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -11,7 +11,9 @@ import { skipRadioTrack } from "@/lib/radioApi";
 import { formatTime } from "@/components/SheepPlayer/SheepPlayerSheet";
 import { usePlayer } from "@/providers/playerContext";
 import { useRadio } from "@/providers/radioContext";
+import PlaylistImportSheet from "./PlaylistImportSheet";
 import RadioAdminSheet from "./RadioAdminSheet";
+import RadioQueueSheet from "./RadioQueueSheet";
 import styles from "./Radio.module.scss";
 
 /** Высоты столбиков «волны»: статичный рисунок, оживает (scaleY) только пока играет эфир. */
@@ -31,12 +33,15 @@ function Cover({ url, className }: { url: string | null | undefined; className: 
 /** Экран «Christ Radio»: единый эфир, плеер, слушатели онлайн и «Недавно в эфире»; для админа - управление очередью. */
 export default function RadioScreen() {
   const t = useTranslations("radio");
+  const tp = useTranslations("player");
   const radio = useRadio();
   const player = usePlayer();
   const { user } = useAuth();
   const isAdmin = useIsAdmin() === true;
   const [skipping, setSkipping] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
   const [peopleOpen, setPeopleOpen] = useState(false);
   const peopleRef = useRef<HTMLDivElement | null>(null);
   const [, setTick] = useState(0);
@@ -118,6 +123,12 @@ export default function RadioScreen() {
           <h1>{t("title")}</h1>
           <p>{t("subtitle")}</p>
         </div>
+        <button type="button" className={styles.adminBtn} onClick={() => setQueueOpen(true)} aria-label={t("queueOpen")} title={t("queueOpen")}>
+          <ListMusic size={20} aria-hidden />
+        </button>
+        <button type="button" className={styles.adminBtn} onClick={() => setImportOpen(true)} aria-label={tp("importOpen")} title={tp("importOpen")}>
+          <ListPlus size={20} aria-hidden />
+        </button>
         <button type="button" className={styles.adminBtn} onClick={() => setAdminOpen(true)} aria-label={t("manage")} title={t("manage")}>
           <Plus size={20} aria-hidden />
         </button>
@@ -249,7 +260,9 @@ export default function RadioScreen() {
         </article>
       </div>
 
+      <RadioQueueSheet open={queueOpen} onClose={() => setQueueOpen(false)} />
       <RadioAdminSheet open={adminOpen} onClose={() => setAdminOpen(false)} />
+      <PlaylistImportSheet open={importOpen} onClose={() => setImportOpen(false)} />
     </section>
   );
 }

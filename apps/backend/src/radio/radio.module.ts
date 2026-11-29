@@ -10,5 +10,6 @@ import { RadioService } from './radio.service';
   imports: [AuthModule, PrismaModule, CloudinaryModule],
   controllers: [RadioController],
   providers: [RadioService, RadioGateway],
+  exports: [RadioService],
 })
 export class RadioModule {}

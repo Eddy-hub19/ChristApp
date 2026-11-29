@@ -35,6 +35,16 @@ COPY --from=build --chown=node:node /repo/apps/backend/dist ./dist
 COPY --chown=node:node apps/backend/package.json apps/backend/prisma.config.ts ./
 COPY --chown=node:node apps/backend/prisma ./prisma
 RUN mkdir -p uploads && chown node:node uploads
+# Импорт плейлистов: ffmpeg (конвертация в mp3/m4a), python3 (рантайм yt-dlp) и свежий yt-dlp.
+# Файл принадлежит node, поэтому `yt-dlp -U` работает без root (см. docs/music-import.md).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg python3 curl \
+    && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp -o /usr/local/bin/yt-dlp \
+    && chmod 755 /usr/local/bin/yt-dlp \
+    && chown node:node /usr/local/bin/yt-dlp \
+    && apt-get purge -y --auto-remove curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && yt-dlp --version
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \

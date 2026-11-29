@@ -76,8 +76,8 @@ export class RadioController {
     return this.radio.recent();
   }
 
+  /** Список очереди виден всем вошедшим; управлять ею (удалять, переключать) может только админ. */
   @Get('tracks')
-  @UseGuards(AdminGuard)
   tracks() {
     return this.radio.listTracks();
   }

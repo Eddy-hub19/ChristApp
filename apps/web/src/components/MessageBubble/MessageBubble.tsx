@@ -373,9 +373,14 @@ function MessageBubble({
     message.type === "VOICE" ||
     message.content.startsWith(VOICE_META_PREFIX);
   const stickerImagePath = stickerPayload?.path ?? null;
+  // Кружки и фото без подписи показываем без фона пузыря, как стикеры.
+  const isBareMedia =
+    message.type === "VIDEO_NOTE" ||
+    (message.type === "IMAGE" && !message.content?.trim());
+  const bareClass = stickerPayload || isBareMedia ? styles.stickerBubble : "";
   const bubble = isOwnMessage
-    ? `${styles.bubble} ${styles.myBubble} ${stickerPayload ? styles.stickerBubble : ""} ${isMediaMessage ? styles.mediaBubble : ""}`
-    : `${styles.bubble} ${stickerPayload ? styles.stickerBubble : ""} ${isMediaMessage ? styles.mediaBubble : ""}`;
+    ? `${styles.bubble} ${styles.myBubble} ${bareClass} ${isMediaMessage ? styles.mediaBubble : ""}`
+    : `${styles.bubble} ${bareClass} ${isMediaMessage ? styles.mediaBubble : ""}`;
 
   const showAvatar = Boolean(
     avatarSrc || (onAvatarClick && message.senderId && !isOwnMessage),
@@ -441,7 +446,7 @@ function MessageBubble({
 
   const bubbleClassName = `${bubble} ${flockInvite || gameInvite ? styles.inviteBubble : ""} ${sharedStyles.gestureSurface} ${isHighlighted ? styles.highlightedBubble : ""}`;
   // Стиль пузыря: только атрибуты (цвета, рамки, персонаж и края - в styles/bubbleStyles.scss); стикеры без пузыря не красим.
-  const styledBubble = bubbleStyle !== DEFAULT_BUBBLE_STYLE && !stickerPayload;
+  const styledBubble = bubbleStyle !== DEFAULT_BUBBLE_STYLE && !stickerPayload && !isBareMedia;
   const showBubbleCharacter =
     styledBubble && bubbleGroupStart && BUBBLE_STYLES_WITH_CHARACTER.has(bubbleStyle);
   const interactiveBubbleProps = {
