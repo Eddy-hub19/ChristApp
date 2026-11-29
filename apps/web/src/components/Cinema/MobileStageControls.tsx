@@ -109,6 +109,20 @@ export default function MobileStageControls({
         }
       }}
     >
+      {isHost && isPlaying && visible ? (
+        <button
+          type="button"
+          className={styles.mobileCenterPause}
+          onClick={(e) => {
+            e.stopPropagation();
+            onPause();
+          }}
+          aria-label={t("pause")}
+        >
+          <Pause size={30} fill="currentColor" />
+        </button>
+      ) : null}
+
       <div className={`${styles.mobileOverlay} ${visible ? styles.mobileOverlayVisible : ""}`}>
         {isHost ? (
           <button
