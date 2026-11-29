@@ -1,7 +1,7 @@
 import { FLOCK_CONFIG, TEAM_SHEEP, TEAM_WOLF, TEAM_FREE_SKINS, teamViewRadius } from './flock.config';
 import type { Cell, FlockWorld, Player, Rng } from './flock.engine';
 import { radiusOf } from './flock.engine';
-import { buildTerraces, circleOnIsland, islandAt, nearestLand, onLand as tOnLand, routeTerraces, type TerracesGeom } from './flock.terraces';
+import { SWAMP_LAYOUT, buildTerraces, circleOnIsland, islandAt, nearestLand, onLand as tOnLand, routeTerraces, type TerracesGeom } from './flock.terraces';
 
 const T = FLOCK_CONFIG.teamMode;
 const W = FLOCK_CONFIG.worldSize;
@@ -19,6 +19,11 @@ export interface RiverGeom {
   over: number;
 }
 
+export type CastleKind = 'river' | 'terraces' | 'swamp';
+
+/** Острівні карти (опори - острови й мости): тераси і болота. Усе поза опорами - порожнеча (падіння) або трясовина (тонуть). */
+export const isLandKind = (k: CastleKind) => k === 'terraces' || k === 'swamp';
+
 export interface CastlePos {
   team: number;
   x: number;
@@ -28,10 +33,10 @@ export interface CastlePos {
 }
 
 export interface CastleMapGeom {
-  /** Вид карти: 'river' - «Ліс і озеро» (діагональна річка), 'terraces' - «Небесні тераси» (острови з мостами). */
-  kind: 'river' | 'terraces';
+  /** Вид карти: 'river' - «Ліс і озеро» (діагональна річка), 'terraces' - «Небесні тераси» (острови з мостами над порожнечею), 'swamp' - «Кристальні болота» (острови з мостами серед трясовини). */
+  kind: CastleKind;
   river: RiverGeom;
-  /** Лише для kind 'terraces'. */
+  /** Для kind 'terraces' і 'swamp': острови й мости (граф опор). */
   terraces?: TerracesGeom;
   castles: [CastlePos, CastlePos];
   /** Радіус сховища навколо центра замка (де краде злодій). */
@@ -57,7 +62,7 @@ export const sideOf = (x: number, y: number) => (riverD(x, y) <= 0 ? TEAM_SHEEP 
 export const enemyOf = (team: number) => (team === TEAM_SHEEP ? TEAM_WOLF : TEAM_SHEEP);
 
 /** Чия територія на цій карті: на річковій - за діагоналлю, на терасах - за половиною (овечий бік знизу). */
-export const sideAt = (g: CastleMapGeom, x: number, y: number) => (g.kind === 'terraces' ? (y >= W / 2 ? TEAM_SHEEP : TEAM_WOLF) : sideOf(x, y));
+export const sideAt = (g: CastleMapGeom, x: number, y: number) => (isLandKind(g.kind) ? (y >= W / 2 ? TEAM_SHEEP : TEAM_WOLF) : sideOf(x, y));
 
 function mulberry32(seed: number): Rng {
   let a = seed >>> 0;
@@ -73,10 +78,10 @@ function mulberry32(seed: number): Rng {
 const cachedMaps = new Map<string, CastleMapGeom>();
 
 /** Геометрія карти (будується один раз на вид; детермінована за seed). Обидва боки дзеркальні відносно центра світу. */
-export function castleMap(kind: 'river' | 'terraces' = 'river'): CastleMapGeom {
+export function castleMap(kind: CastleKind = 'river'): CastleMapGeom {
   const hit = cachedMaps.get(kind);
   if (hit) return hit;
-  const made = kind === 'terraces' ? buildTerracesMap() : buildRiverMap();
+  const made = kind === 'terraces' ? buildTerracesMap() : kind === 'swamp' ? buildSwampMap() : buildRiverMap();
   cachedMaps.set(kind, made);
   return made;
 }
@@ -118,9 +123,19 @@ function buildRiverMap(): CastleMapGeom {
 }
 
 /** «Небесні тераси»: острови, мости, замки на крайніх островах і кущі-укриття на островах (одна половина + дзеркало). */
-function buildTerracesMap(seed: number = T.terraces.seed): CastleMapGeom {
-  const TT = T.terraces;
-  const g = buildTerraces(W, TT.bridgeWidth);
+function buildTerracesMap(): CastleMapGeom {
+  return buildLandMap('terraces');
+}
+
+/** «Кристальні болота»: інша розкладка островів (більше проходів) і свій набір чисел, механіка опор - та сама, що на терасах. */
+function buildSwampMap(): CastleMapGeom {
+  return buildLandMap('swamp');
+}
+
+function buildLandMap(kind: 'terraces' | 'swamp'): CastleMapGeom {
+  const TT = kind === 'swamp' ? T.swamp : T.terraces;
+  const seed = TT.seed;
+  const g = kind === 'swamp' ? buildTerraces(W, TT.bridgeWidth, SWAMP_LAYOUT) : buildTerraces(W, TT.bridgeWidth);
   const sheepIsland = g.islands[0][0];
   const sheep: CastlePos = { team: TEAM_SHEEP, x: sheepIsland[0], y: sheepIsland[1], r: TT.baseRadius };
   const wolf: CastlePos = { team: TEAM_WOLF, x: W - sheep.x, y: W - sheep.y, r: TT.baseRadius };
@@ -148,7 +163,7 @@ function buildTerracesMap(seed: number = T.terraces.seed): CastleMapGeom {
   }
   // «річки» тут нема: вироджена, щоб спільний код (вода, укриття) нічого не знаходив
   const river: RiverGeom = { hw: 0, bridges: [], bw: 0, over: 0 };
-  return { kind: 'terraces', river, terraces: g, castles: [sheep, wolf], steal: T.stealRadius, bushes, seed };
+  return { kind, river, terraces: g, castles: [sheep, wolf], steal: T.stealRadius, bushes, seed };
 }
 
 // ---------------------------------------------------------------------------
@@ -280,7 +295,7 @@ export class CastleMatch {
   constructor(
     private readonly world: FlockWorld,
     private readonly rng: Rng,
-    kind: 'river' | 'terraces' = 'river',
+    kind: CastleKind = 'river',
   ) {
     this.geom = castleMap(kind);
   }
@@ -415,6 +430,8 @@ export class CastleMatch {
     let v = T.playerSpeed;
     const c = p.cells[0];
     if (c && this.geom.kind === 'river' && inWater(this.geom.river, c.x, c.y)) v *= 1 - T.waterSlow;
+    // «Кристальні болота»: трясовина (поза островами й мостами) сповільнює
+    if (c && this.geom.kind === 'swamp' && !tOnLand(this.geom.terraces as TerracesGeom, c.x, c.y)) v *= 1 - T.swamp.mudSlow;
     if (cp.carry) v *= 1 - T.carrySlow;
     return v;
   }
@@ -435,7 +452,7 @@ export class CastleMatch {
       if (!o || !o.alive || !c) continue;
       const viewer = enemyOf(cp.team);
       let hide = cp.respawnUntil > 0;
-      if (!hide && (this.geom.kind === 'terraces' ? tOnLand(this.geom.terraces!, c.x, c.y) : !inWater(this.geom.river, c.x, c.y))) {
+      if (!hide && (isLandKind(this.geom.kind) ? tOnLand(this.geom.terraces!, c.x, c.y) : !inWater(this.geom.river, c.x, c.y))) {
         for (const t of w.thorns) {
           const tr = radiusOf(t.mass);
           if (Math.hypot(c.x - t.x, c.y - t.y) < tr) {
@@ -538,18 +555,24 @@ export class CastleMatch {
       this.updateWaves();
       this.stepPlay(dt);
     } else this.trackMovement(false);
-    if (this.geom.kind === 'terraces') this.stepTerraces(dt);
+    if (isLandKind(this.geom.kind)) this.stepTerraces(dt);
     this.computeHidden();
   }
 
+  /** Скільки мс клітина витримує поза опорами: падіння на терасах, занурення в трясовину на болотах. */
+  private fallMs() {
+    return this.geom.kind === 'swamp' ? T.swamp.sinkMs : T.terraces.fallMs;
+  }
+
   /**
-   * «Небесні тераси»: клітина, чий центр поза островами й мостами довше fallMs, падає: камінь, що вона несла, лишається лежати на найближчій
+   * Острівні карти. «Небесні тераси»: клітина, чий центр поза островами й мостами довше fallMs, падає; «Кристальні болота»: тоне в трясовині довше sinkMs (до того ще й повільно йде): камінь, що вона несла, лишається лежати на найближчій
    * опорі, а сама клітина відроджується у своєму замку (як спійманий злодій). Бот у порожнечу не потрапляє (його повертає на опору),
    * а в паузах між фазами, під щитом і на паузі гравця падіння не діє: клітину м'яко повертає на острів.
    */
   private stepTerraces(dt: number) {
     const g = this.geom.terraces as TerracesGeom;
-    const TT = T.terraces;
+    const TT = this.geom.kind === 'swamp' ? T.swamp : T.terraces;
+    const fallMs = this.fallMs();
     const w = this.world;
     for (const cp of this.cps.values()) {
       const p = w.players.get(cp.pid);
@@ -578,7 +601,7 @@ export class CastleMatch {
         continue;
       }
       cp.voidMs += dt * 1000;
-      if (cp.voidMs < TT.fallMs) continue;
+      if (cp.voidMs < fallMs) continue;
       cp.voidMs = 0;
       if (cp.carry) this.dropStone(cp, spot.x, spot.y);
       this.events.push({ k: 'fall', p: cp.pid, t: cp.team });
@@ -716,7 +739,7 @@ export class CastleMatch {
     const dy = Math.sin(a);
     const valid = (x: number, y: number) => {
       if (x < 40 || y < 40 || x > W - 40 || y > W - 40) return false;
-      return this.geom.kind === 'terraces' ? tOnLand(this.geom.terraces!, x, y) : true;
+      return isLandKind(this.geom.kind) ? tOnLand(this.geom.terraces!, x, y) : true;
     };
     let tx = c.x;
     let ty = c.y;
@@ -842,7 +865,7 @@ export class CastleMatch {
       sp: me && me.stealMs > 0 ? Math.min(1, me.stealMs / T.stealHoldMs) : 0,
       rs: me && me.respawnUntil > 0 ? Math.round(me.respawnUntil - w.now) : 0,
       /** «Небесні тераси»: частка часу до падіння (0..1), поки центр своєї клітини над порожнечею. */
-      fl: me && me.voidMs > 0 ? Math.min(1, me.voidMs / T.terraces.fallMs) : 0,
+      fl: me && me.voidMs > 0 ? Math.min(1, me.voidMs / this.fallMs()) : 0,
       ev,
     };
   }
@@ -878,10 +901,11 @@ export class CastleMatch {
       waterSlow: T.waterSlow,
       seed: g.seed,
       world: W,
-      /** Вид карти ('river' | 'terraces'); для терас - острови й мости, час до падіння. */
+      /** Вид карти ('river' | 'terraces' | 'swamp'); для острівних карт - острови й мости, час до падіння (на болоті - до занурення) і сповільнення трясовини. */
       kind: g.kind,
       terraces: g.terraces,
-      fallMs: T.terraces.fallMs,
+      fallMs: this.fallMs(),
+      mudSlow: g.kind === 'swamp' ? T.swamp.mudSlow : 0,
     };
   }
 
@@ -895,7 +919,7 @@ export class CastleMatch {
   // ---------- розумніший ШІ ----------
   /** Плацдарм команди: де збираються злодії перед хвилею (на своєму боці ближче до центру: острів посередині або берег біля середнього мосту). */
   private stagePoint(team: number): { x: number; y: number } {
-    if (this.geom.kind === 'terraces') {
+    if (isLandKind(this.geom.kind)) {
       // центральний острів, зсунутий до свого боку
       return { x: W / 2, y: W / 2 + (team === TEAM_SHEEP ? 150 : -150) };
     }
@@ -930,7 +954,7 @@ export class CastleMatch {
   /** Пости захисників: точки біля входів на острів/берег замка своєї команди (0-й захисник тримає сховище, решта - пости). */
   private guardPosts(team: number): { x: number; y: number }[] {
     const own = this.castleOf(team);
-    if (this.geom.kind === 'terraces') {
+    if (isLandKind(this.geom.kind)) {
       const g = this.geom.terraces as TerracesGeom;
       const home = islandAt(g, own.x, own.y);
       const out: { x: number; y: number }[] = [];
@@ -1078,8 +1102,8 @@ export class CastleMatch {
       dx += (flee.x / fl) * flee.w;
       dy += (flee.y / fl) * flee.w;
     }
-    // «Небесні тераси»: не заходимо в порожнечу - дивимось уперед і при потребі повертаємо до опори
-    if (this.geom.kind === 'terraces') {
+    // острівні карти: не заходимо в порожнечу чи трясовину - дивимось уперед і при потребі повертаємо до опори
+    if (isLandKind(this.geom.kind)) {
       const g = this.geom.terraces as TerracesGeom;
       const dl = Math.hypot(dx, dy) || 1;
       const ax = c.x + (dx / dl) * 120;
@@ -1096,7 +1120,7 @@ export class CastleMatch {
 
   /** Куди йти, щоб потрапити з (x, y) у (tx, ty) (через міст; на терасах - по графу островів з обходом ворогів). */
   private waypoint(x: number, y: number, tx: number, ty: number, avoid: readonly { x: number; y: number }[] = [], seed = 0) {
-    if (this.geom.kind === 'terraces') {
+    if (isLandKind(this.geom.kind)) {
       const out = { x: tx, y: ty };
       routeTerraces(this.geom.terraces as TerracesGeom, x, y, tx, ty, avoid, out, seed);
       return out;
