@@ -286,3 +286,26 @@ html[data-theme="dark"] .replyingTo {
 :global(html[data-msg-font]) .message .input {
   font-family: var(--msg-font);
 }
+
+/* Перетаскивание файлов в чат: пунктирная рамка поверх экрана, события пропускаем сквозь неё. */
+.dropOverlay {
+  position: fixed;
+  inset: 12px;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  border: 2px dashed rgba(240, 200, 120, 0.9);
+  border-radius: 24px;
+  background: rgba(10, 14, 12, 0.72);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.dropOverlayLabel {
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(240, 200, 120, 0.18);
+  color: #f8f6f2;
+  font-size: 16px;
+  font-weight: 600;
+}

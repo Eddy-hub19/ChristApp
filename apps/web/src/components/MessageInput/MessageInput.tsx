@@ -427,6 +427,11 @@ export default function MessageInput({
       ? Array.from(event.target.files)
       : [];
     event.target.value = "";
+    await handleSelectedFiles(selectedFiles);
+  };
+
+  /** Общий путь для кнопки-скрепки и drag-and-drop: файлы сразу уходят туда же, куда и при выборе через скрепку. */
+  const handleSelectedFiles = async (selectedFiles: File[]) => {
     if (!selectedFiles.length || disabled) return;
 
     if (onSelectFiles) {
@@ -451,6 +456,52 @@ export default function MessageInput({
       // onSendImage показує помилку зовні
     }
   };
+
+  const handleSelectedFilesRef = useRef(handleSelectedFiles);
+  handleSelectedFilesRef.current = handleSelectedFiles;
+  const dropEnabled = (imageEnabled || filesEnabled) && !disabled;
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+
+  // Перетаскивание файлов с компьютера в окно чата: подсветка поверх экрана и отправка при отпускании.
+  useEffect(() => {
+    if (!dropEnabled) return;
+    let depth = 0;
+    const hasFiles = (event: DragEvent) =>
+      Boolean(event.dataTransfer?.types?.includes("Files"));
+    const onDragEnter = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      depth += 1;
+      setIsDraggingFiles(true);
+    };
+    const onDragOver = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    };
+    const onDragLeave = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setIsDraggingFiles(false);
+    };
+    const onDrop = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      depth = 0;
+      setIsDraggingFiles(false);
+      void handleSelectedFilesRef.current(Array.from(event.dataTransfer?.files ?? []));
+    };
+    document.addEventListener("dragenter", onDragEnter);
+    document.addEventListener("dragover", onDragOver);
+    document.addEventListener("dragleave", onDragLeave);
+    document.addEventListener("drop", onDrop);
+    return () => {
+      document.removeEventListener("dragenter", onDragEnter);
+      document.removeEventListener("dragover", onDragOver);
+      document.removeEventListener("dragleave", onDragLeave);
+      document.removeEventListener("drop", onDrop);
+      setIsDraggingFiles(false);
+    };
+  }, [dropEnabled]);
 
   const handleStickerSelect = async (sticker: StickerItem) => {
     if (!onSendSticker || disabled) return;
@@ -534,6 +585,12 @@ export default function MessageInput({
           >
             ×
           </button>
+        </div>
+      ) : null}
+
+      {isDraggingFiles ? (
+        <div className={styles.dropOverlay} aria-hidden>
+          <span className={styles.dropOverlayLabel}>{t("dropFilesHere")}</span>
         </div>
       ) : null}
 
