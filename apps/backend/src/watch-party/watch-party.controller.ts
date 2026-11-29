@@ -38,6 +38,17 @@ export class WatchPartyController {
     return this.watchParty.listForUser(req.user.id);
   }
 
+  /** Публічні кімнати для огляду в «Кіношці» (до `:id`-маршрутів). */
+  @Get('public')
+  listPublic(@Req() req: AuthedRequest) {
+    return this.watchParty.listPublic(req.user.id);
+  }
+
+  @Post(':id/join-public')
+  joinPublic(@Req() req: AuthedRequest, @Param('id', ParseUUIDPipe) id: string) {
+    return this.watchParty.joinPublic(id, req.user.id);
+  }
+
   /** Перевірка ще до створення кімнати: чи існує відео і чи дозволено його вбудовувати. */
   @Get('video-check/:videoId')
   checkVideo(@Param('videoId') videoId: string) {

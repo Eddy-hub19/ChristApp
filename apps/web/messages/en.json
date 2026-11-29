@@ -906,6 +906,9 @@
     "subtitle": "Watch YouTube together — in sync, like in one theater",
     "createRoom": "Create room",
     "myRooms": "My rooms",
+    "publicRooms": "Public rooms",
+    "publicBadge": "Public",
+    "joinPublic": "Join",
     "invitations": "Invitations",
     "empty": "No rooms yet. Create the first one and invite your friends.",
     "loadError": "Couldn't load rooms",
@@ -926,6 +929,11 @@
       "providerManual": "Website"
     },
     "create": {
+      "visibilityLabel": "Access",
+      "private": "Private",
+      "public": "Public",
+      "privateHint": "Only by invitation or link.",
+      "publicHint": "The room shows up in Cinema for everyone, anyone can join.",
       "title": "New room",
       "nameLabel": "Room name",
       "namePlaceholder": "e.g. Evening sermon",

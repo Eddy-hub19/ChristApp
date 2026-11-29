@@ -1,6 +1,7 @@
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsNumber,
   IsOptional,
@@ -26,6 +27,11 @@ export class CreateWatchRoomDto {
   @IsOptional()
   @IsIn(WATCH_PROVIDERS)
   provider?: WatchProvider;
+
+  /** true — публічна кімната: будь-хто може знайти її в списку й увійти без запрошення. За замовчуванням закрита. */
+  @IsOptional()
+  @IsBoolean()
+  isPublic?: boolean;
 
   @IsString()
   @MaxLength(2048, { message: 'Задовге посилання' })

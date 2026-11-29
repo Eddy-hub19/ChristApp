@@ -21,6 +21,11 @@ type WatchRoomCardProps = {
     onDecline: () => void;
     busy: boolean;
   };
+  /** Публичная комната из обзора: вместо ссылки - кнопка «Войти». */
+  publicJoin?: {
+    onJoin: () => void;
+    busy: boolean;
+  };
 };
 
 /** Лише FILE/IFRAME/MANUAL зберігають у videoId повний URL — решта провайдерів лише голий id. */
@@ -36,7 +41,7 @@ function capitalize(s: string): string {
   return s.charAt(0) + s.slice(1).toLowerCase();
 }
 
-export default function WatchRoomCard({ room, index, invitation }: WatchRoomCardProps) {
+export default function WatchRoomCard({ room, index, invitation, publicJoin }: WatchRoomCardProps) {
   const t = useTranslations("cinema");
   const invitedBy = "invitedBy" in room ? room.invitedBy : null;
   // onError теж зводить до заглушки — окрема, окремо триггерована умова (не showPlaceholder
@@ -69,7 +74,14 @@ export default function WatchRoomCard({ room, index, invitation }: WatchRoomCard
         </span>
       </div>
       <div className={styles.cardInfo}>
-        <h3 className={styles.cardTitle}>{room.title}</h3>
+        <h3 className={styles.cardTitle}>
+          {room.title}
+          {room.isPublic ? (
+            <span className={styles.publicBadge}>
+              <Globe size={10} aria-hidden /> {t("publicBadge")}
+            </span>
+          ) : null}
+        </h3>
         {room.videoTitle ? <p className={styles.cardVideo}>{room.videoTitle}</p> : null}
         <p className={styles.cardMeta}>
           <span>
@@ -96,7 +108,16 @@ export default function WatchRoomCard({ room, index, invitation }: WatchRoomCard
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index, 8) * 0.05, duration: 0.3 }}
     >
-      {invitation ? (
+      {publicJoin ? (
+        <div className={styles.cardInner}>
+          {body}
+          <div className={styles.cardActions}>
+            <button type="button" className={styles.primaryButton} onClick={publicJoin.onJoin} disabled={publicJoin.busy}>
+              {t("joinPublic")}
+            </button>
+          </div>
+        </div>
+      ) : invitation ? (
         <div className={styles.cardInner}>
           {body}
           <div className={styles.cardActions}>

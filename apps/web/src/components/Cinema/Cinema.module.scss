@@ -1185,3 +1185,51 @@
     background: var(--v2-glass-bg);
   }
 }
+
+// Публичная/закрытая комната при создании и бейдж «Публичная» на карточке.
+.visibilityRow {
+  display: flex;
+  gap: 8px;
+}
+
+.visibilityOption {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 236, 205, 0.16);
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.visibilityOptionActive {
+  border-color: #e6bf73;
+  background: rgba(230, 191, 115, 0.16);
+  color: #f4eee6;
+}
+
+.fieldHint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.publicBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  vertical-align: middle;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #1b140a;
+  background: #e6bf73;
+}

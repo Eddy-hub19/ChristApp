@@ -284,6 +284,7 @@ export class WatchPartyService implements OnModuleDestroy {
             videoTitle: true,
             thumbnailUrl: true,
             isPlaying: true,
+            isPublic: true,
             stateUpdatedAt: true,
             createdAt: true,
             host: { select: userPublicSelect },
@@ -323,6 +324,7 @@ export class WatchPartyService implements OnModuleDestroy {
           ? runtime.isPlaying
           : row.room.isPlaying &&
             Date.now() - row.room.stateUpdatedAt.getTime() < STALE_PLAYING_MS,
+        isPublic: row.room.isPublic,
         host: row.room.host,
         memberCount: row.room._count.members,
         presentCount: this.presentUserIds(row.room.id).size,
@@ -365,6 +367,7 @@ export class WatchPartyService implements OnModuleDestroy {
         thumbnailUrl,
         positionSec: clampPosition(dto.startSec ?? 0),
         hostId: userId,
+        isPublic: dto.isPublic === true,
         inviteToken: this.generateInviteToken(),
         members: {
           create: [
@@ -438,26 +441,78 @@ export class WatchPartyService implements OnModuleDestroy {
       select: { id: true },
     });
     if (!room) throw new NotFoundException('Запрошення недійсне або застаріло');
+    return this.joinRoomAsMember(room.id, userId);
+  }
 
+  /** Публічні кімнати для огляду всередині «Кіношки»: нові зверху, з позначкою, чи користувач уже в кімнаті. */
+  async listPublic(userId: string) {
+    const rows = await this.prisma.watchRoom.findMany({
+      where: { isPublic: true },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        title: true,
+        provider: true,
+        videoId: true,
+        videoTitle: true,
+        thumbnailUrl: true,
+        isPlaying: true,
+        stateUpdatedAt: true,
+        createdAt: true,
+        host: { select: userPublicSelect },
+        members: { where: { userId }, select: { status: true } },
+        _count: { select: { members: { where: { status: 'JOINED' } } } },
+      },
+    });
+    return rows.map((row) => {
+      const runtime = this.runtimes.get(row.id);
+      return {
+        id: row.id,
+        title: row.title,
+        provider: runtime?.provider ?? row.provider,
+        videoId: runtime?.videoId ?? row.videoId,
+        videoTitle: runtime?.videoTitle ?? row.videoTitle,
+        thumbnailUrl: runtime?.thumbnailUrl ?? row.thumbnailUrl,
+        isPlaying: runtime
+          ? runtime.isPlaying
+          : row.isPlaying && Date.now() - row.stateUpdatedAt.getTime() < STALE_PLAYING_MS,
+        isPublic: true,
+        host: row.host,
+        memberCount: row._count.members,
+        presentCount: this.presentUserIds(row.id).size,
+        createdAt: row.createdAt.toISOString(),
+        joined: row.members[0]?.status === 'JOINED',
+      };
+    });
+  }
+
+  /** Вхід у публічну кімнату без запрошення; закриту так не відкрити. */
+  async joinPublic(roomId: string, userId: string) {
+    const room = await this.prisma.watchRoom.findUnique({
+      where: { id: roomId },
+      select: { id: true, isPublic: true },
+    });
+    if (!room) throw new NotFoundException('Кімнату не знайдено');
+    if (!room.isPublic) throw new ForbiddenException('Ця кімната закрита');
+    return this.joinRoomAsMember(roomId, userId);
+  }
+
+  /** Робить користувача учасником (JOINED); для наявних учасників joinedAt не чіпаємо, він задає чергу автопередачі керування. */
+  private async joinRoomAsMember(roomId: string, userId: string) {
     const existing = await this.prisma.watchRoomMember.findUnique({
-      where: { roomId_userId: { roomId: room.id, userId } },
+      where: { roomId_userId: { roomId, userId } },
       select: { status: true },
     });
-    if (existing?.status === 'JOINED') return { roomId: room.id };
+    if (existing?.status === 'JOINED') return { roomId };
 
-    // joinedAt задає черговість автопередачі керування, тож для наявних учасників його не чіпаємо.
     await this.prisma.watchRoomMember.upsert({
-      where: { roomId_userId: { roomId: room.id, userId } },
-      create: {
-        roomId: room.id,
-        userId,
-        status: 'JOINED',
-        joinedAt: new Date(),
-      },
+      where: { roomId_userId: { roomId, userId } },
+      create: { roomId, userId, status: 'JOINED', joinedAt: new Date() },
       update: { status: 'JOINED', joinedAt: new Date() },
     });
-    void this.broadcastMembers(room.id);
-    return { roomId: room.id };
+    void this.broadcastMembers(roomId);
+    return { roomId };
   }
 
   async getInviteToken(roomId: string, userId: string) {

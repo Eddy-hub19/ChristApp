@@ -4,6 +4,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useQueryClient } from "@tanstack/react-query";
+import { Globe, Lock } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import {
   WatchApiError,
@@ -34,6 +35,7 @@ export default function CreateWatchRoomSheet({
   const [title, setTitle] = useState("");
   const [video, setVideo] = useState<PickedVideo | null>(null);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [isPublic, setIsPublic] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showTitleError, setShowTitleError] = useState(false);
@@ -63,6 +65,7 @@ export default function CreateWatchRoomSheet({
         thumbnailUrl: video.thumbnailUrl ?? undefined,
         startSec: video.startSec || undefined,
         inviteeIds: [...selected],
+        isPublic,
       });
       void queryClient.invalidateQueries({ queryKey: queryKeys.cinema.root() });
       onClose();
@@ -133,6 +136,31 @@ export default function CreateWatchRoomSheet({
       </div>
 
       <VideoLinkField onChange={setVideo} />
+
+      <div className={styles.field}>
+        <span className={styles.fieldLabel}>{t("create.visibilityLabel")}</span>
+        <div className={styles.visibilityRow} role="radiogroup" aria-label={t("create.visibilityLabel")}>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!isPublic}
+            className={`${styles.visibilityOption} ${!isPublic ? styles.visibilityOptionActive : ""}`}
+            onClick={() => setIsPublic(false)}
+          >
+            <Lock size={15} aria-hidden /> {t("create.private")}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={isPublic}
+            className={`${styles.visibilityOption} ${isPublic ? styles.visibilityOptionActive : ""}`}
+            onClick={() => setIsPublic(true)}
+          >
+            <Globe size={15} aria-hidden /> {t("create.public")}
+          </button>
+        </div>
+        <p className={styles.fieldHint}>{isPublic ? t("create.publicHint") : t("create.privateHint")}</p>
+      </div>
 
       <div className={styles.field}>
         <span className={styles.fieldLabel}>{t("create.inviteLabel")}</span>

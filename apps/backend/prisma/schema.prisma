@@ -312,12 +312,15 @@ model WatchRoom {
   hostId         String
   /// Секрет для посилання-запрошення: будь-хто залогінений із ним стає учасником.
   inviteToken    String            @unique
+  /// Публичная комната: любой пользователь может найти её в списке «Киношки» и войти без приглашения.
+  isPublic       Boolean           @default(false)
   createdAt      DateTime          @default(now())
   host           User              @relation("WatchRoomHost", fields: [hostId], references: [id], onDelete: Cascade)
   members        WatchRoomMember[]
   messages       WatchMessage[]
 
   @@index([hostId])
+  @@index([isPublic, createdAt])
 }
 
 model WatchRoomMember {
