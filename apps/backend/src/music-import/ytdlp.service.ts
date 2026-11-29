@@ -67,7 +67,8 @@ export class YtDlpService {
   }
 
   private common(): string[] {
-    return ['--no-warnings', '--socket-timeout', '30', ...(this.cookiesPath ? ['--cookies', this.cookiesPath] : [])];
+    // YouTube требует решать JS-проверку (n challenge); по умолчанию yt-dlp ищет только deno, а в образе есть Node
+    return ['--no-warnings', '--socket-timeout', '30', '--js-runtimes', 'node', ...(this.cookiesPath ? ['--cookies', this.cookiesPath] : [])];
   }
 
   /** Шаг 1: быстрый список без скачивания (`--flat-playlist`). Приватные/удалённые отфильтрованы, максимум 100 треков. */
