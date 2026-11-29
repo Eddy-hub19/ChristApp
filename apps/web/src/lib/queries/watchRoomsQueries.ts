@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { STALE } from "@/lib/queryPolicy";
 import { getHttpApiBase } from "@/lib/apiBase";
@@ -248,6 +249,26 @@ export function leaveWatchRoom(roomId: string) {
 
 export function deleteWatchRoom(roomId: string) {
   return request<{ ok: true }>(`/watch-rooms/${roomId}`, { method: "DELETE" });
+}
+
+/**
+ * Сразу убирает комнату из закешированных списков «Киношки» (мои, приглашения, публичные) и помечает их устаревшими:
+ * после удаления или выхода список на экране обновляется мгновенно, не дожидаясь ответа сервера.
+ */
+export function dropWatchRoomFromCache(queryClient: QueryClient, roomId: string) {
+  queryClient.setQueriesData({ queryKey: queryKeys.cinema.root() }, (data: unknown) => {
+    if (Array.isArray(data)) return data.filter((r) => (r as { id?: string })?.id !== roomId);
+    if (data && typeof data === "object" && "rooms" in data) {
+      const list = data as WatchRoomsList;
+      return {
+        ...list,
+        rooms: list.rooms.filter((r) => r.id !== roomId),
+        invitations: list.invitations.filter((r) => r.id !== roomId),
+      };
+    }
+    return data;
+  });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.cinema.root() });
 }
 
 export function joinWatchRoomByToken(token: string) {

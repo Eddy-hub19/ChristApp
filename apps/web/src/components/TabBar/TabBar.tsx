@@ -35,7 +35,7 @@ import {
   useMediaQuery,
 } from "@/hooks/useMediaQuery";
 import { syncAppBadgeFromUnreadCount } from "@/lib/appBadge";
-import { watchRoomsQueryOptions } from "@/lib/queries/watchRoomsQueries";
+import { dropWatchRoomFromCache, watchRoomsQueryOptions } from "@/lib/queries/watchRoomsQueries";
 import { useChatSplit } from "@/hooks/useChatSplit";
 
 const UNREAD_REFRESH_INTERVAL_MS = 30_000;
@@ -161,10 +161,19 @@ export default function TabBar() {
     };
     socket.on("newMessage", onNewMessage);
     socket.on("watch:invited", refetchWatchRooms);
+    // Комнату удалил хост (или меня убрали из неё): список обновляем сразу, даже если я сейчас не в зале.
+    const onRoomGone = (p: { roomId?: string } | undefined) => {
+      if (p?.roomId) dropWatchRoomFromCache(queryClient, p.roomId);
+      else refetchWatchRooms();
+    };
+    socket.on("watch:roomDeleted", onRoomGone);
+    socket.on("watch:removedFromRoom", onRoomGone);
 
     return () => {
       socket.off("newMessage", onNewMessage);
       socket.off("watch:invited", refetchWatchRooms);
+      socket.off("watch:roomDeleted", onRoomGone);
+      socket.off("watch:removedFromRoom", onRoomGone);
     };
   }, [socket, refetchUnread, queryClient]);
 
