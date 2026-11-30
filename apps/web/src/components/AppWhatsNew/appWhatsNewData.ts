@@ -120,6 +120,20 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
   },
   {
     version: 16,
+    date: "2026-11-30",
+    items: [
+      { icon: "snow", ua: "Сніг по всьому застосунку", ru: "Снег по всему приложению", en: "Snow across the app" },
+      { icon: "house", ua: "Фон «Хатинка під снігом» за замовчуванням", ru: "Фон «Хижина под снегом» по умолчанию", en: "“Snowy cabin” default background" },
+      { icon: "sun", ua: "Регулювання яскравості фону", ru: "Регулировка яркости фона", en: "Background brightness" },
+      { icon: "candy", ua: "Нові види повідомлень: «Цукерка» і «Гірлянда»", ru: "Новые виды сообщений: «Конфета» и «Гирлянда»", en: "New message styles: Candy cane and Garland" },
+      { icon: "bubbles", ua: "Новорічне оформлення чатів і входу", ru: "Новогоднее оформление чатов и входа", en: "New Year look for chats and sign-in" },
+      { icon: "radio", ua: "Christ Radio на головному екрані", ru: "Christ Radio на главном экране", en: "Christ Radio on the home screen" },
+      { icon: "bell", ua: "Підключення сповіщень при вході", ru: "Подключение уведомлений при входе", en: "Notifications prompt on sign-in" },
+      { icon: "phone", ua: "Дзвінки прибрано", ru: "Звонки убраны", en: "Calls removed" },
+    ],
+  },
+  {
+    version: 17,
     date: "2026-12-01",
     items: [{ icon: "palette", ua: "Фони за смарагди", ru: "Фоны за смарагды", en: "Backgrounds for emeralds" }],
   },

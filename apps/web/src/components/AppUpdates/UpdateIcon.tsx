@@ -43,6 +43,7 @@ export const UPDATE_ICONS = {
   videonote: { hue: 345, lines: ["M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"], soft: ["M10 9.5v5l4.5-2.5z"] },
   snow: { hue: 205, lines: ["M12 3v18 M4.2 7.5l15.6 9 M19.8 7.5l-15.6 9", "M9.5 4.5L12 7l2.5-2.5 M9.5 19.5L12 17l2.5 2.5"] },
   crystal: { hue: 268, lines: ["M12 3l5 6-2 12H9L7 9z", "M7 9h10", "M12 3l-1.500 6L12 21l1.500-12z"], soft: ["M12 3l-5 6h10z"] },
+  house: { hue: 22, lines: ["M3.5 11.5L12 4l8.5 7.5", "M6 10.5V20h12v-9.5", "M10 20v-5h4v5"] },
   clapper: { hue: 30, lines: ["M4 10h16v9H4z", "M4 10l2-5 3.5.9L8 10 M10 10l2-4.1 3.5.9L14 10 M16 10l2-3.3 2 .5V10"] },
 } satisfies Record<string, Glyph>;
 
