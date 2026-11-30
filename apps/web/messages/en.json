@@ -189,6 +189,7 @@
     "off": "Off"
   },
   "designBackground": {
+    "soon": "Soon",
     "scenesTitle": "Special backgrounds",
     "title": "App background",
     "hint": "Only you see it; it is saved in this browser.",
