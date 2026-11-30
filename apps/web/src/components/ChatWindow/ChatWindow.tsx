@@ -33,6 +33,7 @@ import {
   type BubbleStyleId,
 } from "@/lib/bubbleStyles";
 import styles from "@/components/ChatWindow/ChatWindow.module.scss";
+import { anchorToBottom } from "@/lib/bottomAnchor";
 import MessageBubble from "@/components/MessageBubble/MessageBubble";
 import { audioTrackFromMessage } from "@/lib/audioFileTrack";
 import { type AudioTrack, usePlayer } from "@/providers/playerContext";
@@ -351,6 +352,18 @@ function ChatWindow({
     const container = scrollContainerRef.current;
     if (!container) return;
     container.scrollTo({ top: container.scrollHeight, behavior });
+  }, []);
+
+  /**
+   * Якорь к низу при изменении высоты списка (клавиатура открылась/закрылась, появилась плашка): держим расстояние от
+   * последнего сообщения до низа неизменным, как в Telegram, - сообщения «уезжают» вверх вместе с полем ввода, а не
+   * обрезаются снизу. Экран чата плавно меняет высоту (transition), ResizeObserver срабатывает на каждом кадре, поэтому
+   * сообщения следуют за клавиатурой без скачка.
+   */
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    return anchorToBottom(container);
   }, []);
 
   useLayoutEffect(() => {
