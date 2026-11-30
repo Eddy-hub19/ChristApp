@@ -412,6 +412,53 @@ export const FLOCK_CONFIG = {
   },
 
   /**
+   * Карта «Снежная деревня» (FLOCK_MAPS, id 13): весь мир засыпан глубоким снегом, клетки пробивают тропы (общие на всю арену, не зарастают).
+   * Снег лежит сеткой `cell` x `cell`: у каждой ячейки глубина 0..1, на клиент уходит уровень 0..levels (flock.snow.ts). Скорость клетки
+   * умножается на 1 - maxSlow * уровень / levels. Под клеткой снег убывает на clearPerSec в секунду в радиусе radius * brushK (чем больше клетка,
+   * тем шире тропа). Вокруг домиков (кустов-укрытий) снег расчищен. Домики - обычные кусты (thornStyle 'cottage'): ничего не лежит внутри.
+   * Бонус «Снежок» (ball): лежит на открытом снегу, клетка подбирает касанием и держит до maxCarry; бросок попадает во врага (-damage массы),
+   * домики блокируют бросок. Всё считает сервер.
+   */
+  snow: {
+    cell: 100,
+    levels: 7,
+    maxSlow: 0.65,
+    clearPerSec: 1.4,
+    brushK: 1.15,
+    /** Вокруг домика: расчищено до cottageClear от стены, мелкий снег (уровень cottageRingLevel) до cottageRing. */
+    cottageClear: 70,
+    cottageRing: 170,
+    cottageRingLevel: 3,
+    /** Как часто (мс) уходят клиентам изменения сетки. */
+    syncMs: 250,
+    /** Ботов на карте (стеля): по глубокому снегу они ходят медленно. */
+    maxBots: 12,
+    ball: {
+      /** Сколько снежков лежит на карте (респавн по таймеру добивает до этого числа). */
+      fieldCap: 40,
+      respawnEveryMs: 1500,
+      /** Карман: сколько снежков держит клетка. */
+      maxCarry: 3,
+      /** Пауза между бросками (защита от спама). */
+      cooldownMs: 500,
+      /** Снарядов одного игрока в полёте. */
+      maxInFlight: 2,
+      speed: 1100,
+      range: 900,
+      /** Потеря массы цели при попадании (не ниже startMass); бросающий массу не получает. */
+      damage: 50,
+      /** Запас к радиусу цели при попадании и к радиусу снежка при касании. */
+      hitPad: 10,
+      pickupReach: 18,
+      /** Автонаведение: цель в пределах aimRange и конуса aimConeDeg вокруг курсора; иначе бросок по курсору. */
+      aimRange: 800,
+      aimConeDeg: 40,
+      /** Отступ от домика и края мира при появлении снежка. */
+      spawnMargin: 70,
+    },
+  },
+
+  /**
    * Карта «Зимовий мороз» (FLOCK_MAPS, id 2): каток по центру світу. Лід тріскається під клітиною, що на ньому, і чим більша маса, тим
    * швидше вона провалюється (час = maxSec * massHalf / (massHalf + маса), не менше minSec). Зійшла з льоду - тріщини загоюються.
    * Їжа, бонуси, кущі й точки появи на катку не з'являються, боти його об'їжджають.
@@ -1291,9 +1338,9 @@ export interface QuestDef {
 export type ThornCfg = { [K in keyof typeof FLOCK_CONFIG.thorns]: number };
 
 /** Вигляд кущів карти: `bush` - зелений, `autumn` - жовте осіннє листя, `fir` - ялинка зі сніговими шапками. */
-export type ThornStyle = 'bush' | 'autumn' | 'fir' | 'charred' | 'night' | 'jelly' | 'palm';
+export type ThornStyle = 'bush' | 'autumn' | 'fir' | 'charred' | 'night' | 'jelly' | 'palm' | 'cottage';
 
-export type MapLayout = 'scatter' | 'clusters' | 'ring';
+export type MapLayout = 'scatter' | 'clusters' | 'ring' | 'village';
 
 export interface FlockMapDef {
   /** Номер карти по мережі (u8, у welcome); клієнт за ним вибирає палітру. */
@@ -1322,6 +1369,8 @@ export interface FlockMapDef {
   ice?: boolean;
   /** «Острів скарбів»: круглий острів, акули у воді, мости (див. FLOCK_CONFIG.treasure). */
   treasure?: boolean;
+  /** «Снежная деревня»: глубокий снег с общими тропами и бонус «Снежок» (FLOCK_CONFIG.snow). */
+  snow?: boolean;
   /** Командна карта «Замків»: геометрія (flock.castles.ts castleMap(kind)); без поля - «Ліс і озеро» (річка). */
   castleKind?: 'river' | 'terraces' | 'swamp';
 }
@@ -1355,6 +1404,8 @@ export const FLOCK_MAPS: readonly FlockMapDef[] = [
   { id: 10, name: 'terraces', layout: 'scatter', thornStyle: 'bush', thorns: {}, weight: 0, team: true, castleKind: 'terraces' },
   /** «Кристальні болота»: третя карта «Замків» - острови з мостами-проходами серед трясовини (FLOCK_CONFIG.teamMode.swamp); у випадковий вибір звичайних арен не входить (team). */
   { id: 12, name: 'swamp', layout: 'scatter', thornStyle: 'bush', thorns: {}, weight: 0, team: true, castleKind: 'swamp' },
+  /** «Снежная деревня»: глубокий снег с тропами, домики-укрытия (thornStyle 'cottage'), снежки (FLOCK_CONFIG.snow); в случайном выборе наравне с остальными. */
+  { id: 13, name: 'snowvillage', layout: 'village', thornStyle: 'cottage', thorns: { min: 16, max: 20, minGap: 380, massMin: 600, massMax: 1600, centerClear: 0 }, weight: 1, snow: true },
 ];
 
 /** Чи відкрите нічне вікно (fromHour..toHour за часом night.timeZone) у момент atMs. */
@@ -1467,6 +1518,14 @@ export function clientGameConfig() {
       sharkSec: Math.round((c.treasure.sharkMs / 1000) * 10) / 10,
       chestsMax: c.treasure.chests.max,
       chestLifetimeSec: Math.round(c.treasure.chests.lifetimeMs / 1000),
+    },
+    snow: {
+      slowPct: Math.round(c.snow.maxSlow * 100),
+      carry: c.snow.ball.maxCarry,
+      damage: c.snow.ball.damage,
+      cooldownMs: c.snow.ball.cooldownMs,
+      range: c.snow.ball.range,
+      fieldCap: c.snow.ball.fieldCap,
     },
     ice: { radius: c.ice.radius, maxSec: c.ice.maxSec, minSec: c.ice.minSec, massHalf: c.ice.massHalf },
     candy: {

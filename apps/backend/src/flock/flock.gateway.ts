@@ -393,6 +393,8 @@ export class FlockGateway
       ice: res.ice,
       /** «Острів скарбів»: { cx, cy, r, y0, y1, b: мости [x0, x1][], maxMass, shark, shore }; без поля - інша карта. Клієнт рахує воду й міст тими самими формулами. */
       treasure: res.treasure,
+      /** «Снежная деревня»: { g, n, lv, ms, d - сетка снега строкой цифр, balls: [id, x, y][], carry, have, range, speed }; без поля - другая карта. */
+      snow: res.snow,
       /** Зірки «Зорепаду» на момент входу: { id, x, y, fall - мс до приземлення }. */
       stars: res.stars,
       /** Карта «Небо»: { t - час світу, c - хмари, syncMs, grace }; без поля - не «Небо». Далі події `sy` (годинник, «Крильця») і `fl` (падіння). */
@@ -487,6 +489,12 @@ export class FlockGateway
   @SubscribeMessage('ar')
   arrow(@ConnectedSocket() client: FlockSocket) {
     this.manager.shoot(client.id);
+  }
+
+  /** «Снежная деревня»: бросок снежка (кнопка «Бросить» / F). Без тела. */
+  @SubscribeMessage('sb')
+  snowball(@ConnectedSocket() client: FlockSocket) {
+    this.manager.throwSnowball(client.id);
   }
 
   /** Швидка фраза: тіло - лише id (число). Невідомий id / частота / мертвий гравець - мовчки ігноруються. */

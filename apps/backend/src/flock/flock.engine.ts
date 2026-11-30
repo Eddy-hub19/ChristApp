@@ -12,6 +12,7 @@ import {
   treasureWelcome,
   type TreasureLayout,
 } from './flock.treasure';
+import { SnowGrid, segmentCircleHit, segmentClosest } from './flock.snow';
 import { iceRinkAt, iceStep, inIce, type IceRink } from './flock.ice';
 import { candyFactor, candyWelcome, generateCandy, inAnyCandy, inCurrent, inRiverBand, inSticky, onCookie, type CandyLayout } from './flock.candy';
 import type { SlowZone } from './flock.nav';
@@ -91,6 +92,14 @@ export function generateThorns(
       const a = rng() * TWO_PI;
       const d = rng() * world * 0.1;
       return { x: h.x + Math.cos(a) * d, y: h.y + Math.sin(a) * d };
+    }
+    if (layout === 'village') {
+      // половина домиков тесной деревней в центре, остальные разбросаны по краям
+      if (n % 2 === 0) {
+        const a = rng() * TWO_PI;
+        const d = Math.sqrt(rng()) * world * 0.14;
+        return { x: mid + Math.cos(a) * d, y: mid + Math.sin(a) * d };
+      }
     }
     if (layout === 'ring') {
       const a = rng() * TWO_PI;
@@ -192,6 +201,10 @@ export interface Player {
   arrows: number;
   arrowShotAt: number;
   wantArrow: boolean;
+  /** «Снежная деревня»: снежков в кармане, время последнего броска и запрос броска этого тика. */
+  snowballs: number;
+  snowballShotAt: number;
+  wantSnowball: boolean;
   /** Лише тигр: здоров'я у влученнях (hp з максимуму maxHp), хто скільки разів влучив (pid -> влучань), швидкість для упередження. */
   hp?: number;
   maxHp?: number;
@@ -473,6 +486,18 @@ export class FlockWorld {
   private bankToggle: -1 | 1 = 1;
   /** Гравці, чия клітина щойно відштовхнута від моста (їм іде підказка «Міст не витримає»). */
   readonly bridgeHints: number[] = [];
+  /** «Снежная деревня»: сетка снега с общими тропами (null - другая карта). */
+  snow: SnowGrid | null = null;
+  /** Снежки на земле, в полёте и события тика (manager рассылает: 'sba' предметы, 'sbs' броски, 'sbh' попадания, 'sbc' карман). */
+  readonly snowItems: { id: number; x: number; y: number }[] = [];
+  private readonly snowShots: { id: number; pid: number; x0: number; y0: number; vx: number; vy: number; t0: number; endT: number; lastT: number; blocked: boolean }[] = [];
+  private nextSnowId = 1;
+  private snowballTimer = 0;
+  readonly snowItemAdd: [number, number, number][] = [];
+  readonly snowItemDel: number[] = [];
+  readonly snowShotEvents: { id: number; pid: number; x: number; y: number; vx: number; vy: number; life: number }[] = [];
+  readonly snowHitEvents: { id: number; x: number; y: number; pid: number; k: 0 | 1 | 2; m: number }[] = [];
+  readonly snowCarryEvents = new Map<number, number>();
   /** Ті самі зони для ШІ: боти об'їжджають липку карамель, калюжі - слабше (flock.nav). */
   slowZones: SlowZone[] = [];
   /** Режим «Замки»: правила рушія (null - звичайна арена). Ставить менеджер до першого гравця. */
@@ -546,6 +571,7 @@ export class FlockWorld {
       // боти об'їжджають каток так само, як липку карамель
       this.slowZones = [{ x: this.ice.x, y: this.ice.y, r: this.ice.r, k: 1 }];
     }
+    if (map.snow) this.snow = new SnowGrid(C.worldSize, C.snow);
     if (map.treasure) {
       const t = (this.treasure = generateTreasure(rng, C.worldSize, C.treasure));
       this.island = { cx: t.cx, cy: t.cy, r: t.r };
@@ -586,6 +612,11 @@ export class FlockWorld {
     for (const t of generateThorns(rng, { ...C.thorns, ...map.thorns }, C.worldSize, map.layout, avoid))
       this.thorns.push({ id: this.nextThornId++, ...t });
     if (treasure) this.balanceThornsByBank(treasure);
+    if (this.snow) {
+      // вокруг домиков снег расчищен; на открытом снегу сразу лежит полный запас снежков
+      for (const t of this.thorns) this.snow.carveCottage(t.x, t.y, radiusOf(t.mass));
+      for (let i = 0; i < C.snow.ball.fieldCap; i++) this.addSnowball();
+    }
     for (let i = 0; i < this.foodCap; i++) this.spawnFood();
   }
 
@@ -715,6 +746,9 @@ export class FlockWorld {
       arrows: 0,
       arrowShotAt: -1e9,
       wantArrow: false,
+      snowballs: 0,
+      snowballShotAt: -1e9,
+      wantSnowball: false,
       ...(opts.tiger ? { hp: opts.hits ?? 1, maxHp: opts.hits ?? 1, hitsBy: new Map<number, number>(), vx: 0, vy: 0 } : {}),
       bossStart: opts.wolf || opts.tiger ? (opts.mass ?? 40) : opts.monster ? (opts.monsterMass ?? C.monsters.massMin) : (opts.bossMass ?? C.boss.startMass),
       bossDecayFrom: (opts.bossMass ?? C.boss.startMass) * C.boss.decayFromFraction,
@@ -810,6 +844,8 @@ export class FlockWorld {
     p.reviveUsed = false;
     p.arrows = 0;
     p.wantArrow = false;
+    p.snowballs = 0;
+    p.wantSnowball = false;
     p.wantSplit = p.wantThrow = false;
     p.sprintUntil = 0;
     p.sprinting = false;
@@ -946,6 +982,11 @@ export class FlockWorld {
   queueArrow(pid: number) {
     const p = this.players.get(pid);
     if (p) p.wantArrow = true;
+  }
+  /** «Снежная деревня»: запрос броска снежка (кнопка «Бросить» / F). Лимиты проверяет сервер. */
+  queueSnowball(pid: number) {
+    const p = this.players.get(pid);
+    if (p) p.wantSnowball = true;
   }
   queueThrow(pid: number) {
     const p = this.players.get(pid);
@@ -1239,6 +1280,11 @@ export class FlockWorld {
     this.fallEvents.length = 0;
     this.rainEvents.length = 0;
     this.windEvents.length = 0;
+    this.snowItemAdd.length = 0;
+    this.snowItemDel.length = 0;
+    this.snowShotEvents.length = 0;
+    this.snowHitEvents.length = 0;
+    this.snowCarryEvents.clear();
     const nowMs = this.now;
     if (this.team) {
       this.tickTeam(dt);
@@ -1276,6 +1322,7 @@ export class FlockWorld {
     this.stepBlobs(dt);
     this.stepCellVsCell();
     if (this.arena) this.stepArrows(dt);
+    if (this.snow) this.stepSnow(dt);
     this.stepFood();
     this.stepThorns();
     this.stepLava(dt);
@@ -1424,7 +1471,8 @@ export class FlockWorld {
     return (
       Math.min(speedOf(c.mass) * m, C.maxSpeedHard) *
       this.puddleFactor(c.x, c.y, this.perk(p).puddleLess) *
-      (this.candy ? candyFactor(this.candy, c.x, c.y) : 1)
+      (this.candy ? candyFactor(this.candy, c.x, c.y) : 1) *
+      (this.snow ? this.snow.factorAt(c.x, c.y) : 1)
     );
   }
 
@@ -1656,6 +1704,167 @@ export class FlockWorld {
     const vMob = victim.wolf || victim.tiger;
     if (eMob === vMob) return true; // овечка-овечка або вовк-вовк (тигр-вовк теж)
     return victim.tiger; // овечка тигра не їсть
+  }
+
+  // ---------- «Снежная деревня»: снег и снежки ----------
+  /** Снег и снежки для welcome: полная сетка, снежки на земле и карман игрока pid. */
+  snowSnapshot(pid: number) {
+    if (!this.snow) return undefined;
+    const B = C.snow.ball;
+    return {
+      ...this.snow.welcome(),
+      balls: this.snowItems.map((b) => [b.id, Math.round(b.x), Math.round(b.y)] as [number, number, number]),
+      carry: B.maxCarry,
+      have: this.players.get(pid)?.snowballs ?? 0,
+      range: B.range,
+      speed: B.speed,
+    };
+  }
+
+  /** Попадает ли точка в домик (круг куста) с запасом pad. */
+  private inCottage(x: number, y: number, pad: number): boolean {
+    for (const t of this.thorns) if (Math.hypot(t.x - x, t.y - y) < radiusOf(t.mass) + pad) return true;
+    return false;
+  }
+
+  private addSnowball() {
+    const B = C.snow.ball;
+    for (let k = 0; k < 16; k++) {
+      const x = B.spawnMargin + this.rng() * (C.worldSize - 2 * B.spawnMargin);
+      const y = B.spawnMargin + this.rng() * (C.worldSize - 2 * B.spawnMargin);
+      if (this.inCottage(x, y, B.spawnMargin)) continue;
+      const id = this.nextSnowId++ % 65535 || 1;
+      this.snowItems.push({ id, x, y });
+      this.snowItemAdd.push([id, Math.round(x), Math.round(y)]);
+      return;
+    }
+  }
+
+  /** Бросок: цель - ближайший чужой в конусе вокруг курсора, иначе по курсору; домик обрывает полёт. */
+  private fireSnowball(p: Player) {
+    const B = C.snow.ball;
+    if (!p.alive || p.paused || p.snowballs <= 0 || this.now - p.snowballShotAt < B.cooldownMs) return;
+    let inFlight = 0;
+    for (const s of this.snowShots) if (s.pid === p.id) inFlight++;
+    if (inFlight >= B.maxInFlight) return;
+    const me = this.centroid(p);
+    let ang = p.angle;
+    const cone = (B.aimConeDeg * Math.PI) / 180;
+    let bestD = Infinity;
+    for (const o of this.players.values()) {
+      if (o.id === p.id || !o.alive || o.paused) continue;
+      for (const c of o.cells) {
+        const d = Math.hypot(c.x - me.x, c.y - me.y);
+        if (d > B.aimRange || d >= bestD) continue;
+        let da = Math.atan2(c.y - me.y, c.x - me.x) - p.angle;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (Math.abs(da) > cone) continue;
+        bestD = d;
+        ang = Math.atan2(c.y - me.y, c.x - me.x);
+      }
+    }
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    // дальность: range или до первого домика на пути (домик, внутри которого стоит бросающий, не мешает)
+    let reach: number = B.range;
+    let blocked = false;
+    for (const t of this.thorns) {
+      const u = segmentCircleHit(me.x, me.y, me.x + dx * B.range, me.y + dy * B.range, t.x, t.y, radiusOf(t.mass) * 0.92);
+      if (u !== null && u * B.range < reach) {
+        reach = u * B.range;
+        blocked = true;
+      }
+    }
+    const life = Math.max(1, Math.round((reach / B.speed) * 1000));
+    const id = this.nextSnowId++ % 65535 || 1;
+    this.snowShots.push({ id, pid: p.id, x0: me.x, y0: me.y, vx: dx * B.speed, vy: dy * B.speed, t0: this.now, endT: this.now + life, lastT: this.now, blocked });
+    this.snowShotEvents.push({ id, pid: p.id, x: Math.round(me.x), y: Math.round(me.y), vx: Math.round(dx * B.speed), vy: Math.round(dy * B.speed), life });
+    p.snowballs--;
+    p.snowballShotAt = this.now;
+    this.snowCarryEvents.set(p.id, p.snowballs);
+  }
+
+  /** Снег под клетками, подбор и респавн снежков, броски и попадания (всё серверное). */
+  private stepSnow(dt: number) {
+    const B = C.snow.ball;
+    const grid = this.snow;
+    if (!grid) return;
+    // тропы: каждая живая клетка пробивает снег под собой (шире у крупных)
+    for (const p of this.players.values()) {
+      if (!p.alive || p.paused) continue;
+      for (const c of p.cells) grid.clearAround(c.x, c.y, radiusOf(c.mass), dt);
+    }
+    // респавн по таймеру: снежков всегда много
+    this.snowballTimer += dt * 1000;
+    if (this.snowballTimer >= B.respawnEveryMs) {
+      this.snowballTimer = 0;
+      for (let k = 0; k < 2 && this.snowItems.length < B.fieldCap; k++) this.addSnowball();
+    }
+    // подбор касанием (только люди: боты снежки не берут)
+    for (let i = this.snowItems.length - 1; i >= 0; i--) {
+      const it = this.snowItems[i];
+      let taker: Player | null = null;
+      this.cellGrid.query(it.x, it.y, 160, (c) => {
+        if (taker) return;
+        const o = this.players.get(c.pid);
+        if (!o || o.bot || !o.alive || o.paused || o.snowballs >= B.maxCarry) return;
+        if (Math.hypot(c.x - it.x, c.y - it.y) < radiusOf(c.mass) + B.pickupReach) taker = o;
+      });
+      if (!taker) continue;
+      const t: Player = taker;
+      t.snowballs++;
+      this.snowCarryEvents.set(t.id, t.snowballs);
+      this.snowItemDel.push(it.id);
+      this.snowItems.splice(i, 1);
+    }
+    // броски
+    for (const p of this.players.values()) {
+      if (!p.wantSnowball) continue;
+      p.wantSnowball = false;
+      if (!p.bot) this.fireSnowball(p);
+    }
+    // полёт: проверяем отрезок этого тика; первый по ходу враг получает урон (бросающий массу не получает)
+    for (let i = this.snowShots.length - 1; i >= 0; i--) {
+      const sh = this.snowShots[i];
+      const t1 = Math.min(this.now, sh.endT);
+      const ax = sh.x0 + (sh.vx * (sh.lastT - sh.t0)) / 1000;
+      const ay = sh.y0 + (sh.vy * (sh.lastT - sh.t0)) / 1000;
+      const bx = sh.x0 + (sh.vx * (t1 - sh.t0)) / 1000;
+      const by = sh.y0 + (sh.vy * (t1 - sh.t0)) / 1000;
+      let bestU = Infinity;
+      let hitP: Player | null = null;
+      let hitC: Cell | null = null;
+      for (const o of this.players.values()) {
+        if (o.id === sh.pid || !o.alive || o.paused) continue;
+        for (const c of o.cells) {
+          const { u, dist } = segmentClosest(ax, ay, bx, by, c.x, c.y);
+          if (u < bestU && dist <= radiusOf(c.mass) + B.hitPad) {
+            bestU = u;
+            hitP = o;
+            hitC = c;
+          }
+        }
+      }
+      if (hitP && hitC) {
+        const hx = Math.round(ax + (bx - ax) * bestU);
+        const hy = Math.round(ay + (by - ay) * bestU);
+        if (this.isShielded(hitP) || this.isGhost(hitP)) {
+          this.snowHitEvents.push({ id: sh.id, x: hx, y: hy, pid: hitP.id, k: 2, m: 0 });
+        } else {
+          const before = hitC.mass;
+          hitC.mass = Math.max(Math.min(before, C.startMass), before - B.damage);
+          this.snowHitEvents.push({ id: sh.id, x: hx, y: hy, pid: hitP.id, k: 1, m: Math.round(before - hitC.mass) });
+        }
+        this.snowShots.splice(i, 1);
+        continue;
+      }
+      sh.lastT = t1;
+      if (this.now >= sh.endT) {
+        // долетел до конца: разбился о домик или просто упал
+        this.snowHitEvents.push({ id: sh.id, x: Math.round(bx), y: Math.round(by), pid: 0, k: 0, m: sh.blocked ? 1 : 0 });
+        this.snowShots.splice(i, 1);
+      }
+    }
   }
 
   // ---------- «Арена»: стріли ----------
