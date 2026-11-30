@@ -227,6 +227,59 @@ html[data-theme="light"] .recentDividerLine {
   }
 }
 
+/* Новый дизайн, праздничный стиль: ледяное стекло, лёгкая снежная шапка сверху, точки цветов гирлянды. Минимально, без лишних украшений. */
+:global(html[data-design="v2"]) .typingLane {
+  position: relative;
+  border: 1.5px solid rgba(190, 215, 245, 0.7);
+  background:
+    radial-gradient(circle at 16% 0%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(164deg, rgba(44, 82, 128, 0.42), rgba(18, 38, 68, 0.5));
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 14px rgba(110, 165, 220, 0.28);
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    left: 18px;
+    width: 52px;
+    height: 9px;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='10' viewBox='0 0 44 10'%3E%3Cpath d='M0 10Q5 0 11 6Q16 1 22 6Q28 0 33 6Q39 1 44 10Z' fill='%23ffffff'/%3E%3C/svg%3E") repeat-x 0 0 / 44px 9px;
+    opacity: 0.95;
+  }
+
+  .typingLaneText {
+    color: #eef6ff;
+  }
+
+  .typingDot:nth-child(1) {
+    background: #ff6b7d;
+  }
+  .typingDot:nth-child(2) {
+    background: #ffd54a;
+  }
+  .typingDot:nth-child(3) {
+    background: #4fd6a0;
+  }
+}
+
+:global(html[data-design="v2"][data-theme="light"]) .typingLane {
+  background:
+    radial-gradient(circle at 16% 0%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(164deg, rgba(244, 250, 255, 0.7), rgba(226, 239, 251, 0.62));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 0 14px rgba(110, 165, 220, 0.3);
+
+  .typingLaneText {
+    color: var(--foreground);
+  }
+}
+
 @keyframes typingLaneIn {
   from {
     opacity: 0;
