@@ -51,8 +51,6 @@
 | `reaction_added` | поставлена реакция | — | чат |
 | `message_pinned` | закреплено сообщение | — | чат |
 | `mention_used` | в тексте есть @упоминание (текст не отправляется) | — | `trackChatMessageSent` |
-| `call_started` / `call_answered` / `call_declined` / `call_missed` | звонки | — | `CallProvider` |
-| `call_ended` | звонок завершён | `duration_s` | `CallProvider` |
 | `chat_background_change` | сохранён фон чата | `id` (id фона из каталога) | `ChatBackgroundSettings` |
 | `chat_font_change` | сохранён размер шрифта | `id` (`sm`/`md`/`lg`…) | `FontSettings` |
 | `bubble_style_change` | сохранён стиль пузырей | `id` (id стиля) | `BubbleStyleSettings` |

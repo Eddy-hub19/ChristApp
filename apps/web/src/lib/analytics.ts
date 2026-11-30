@@ -40,11 +40,6 @@ export type AnalyticsEvents = {
   reaction_added: undefined;
   message_pinned: undefined;
   mention_used: undefined;
-  call_started: undefined;
-  call_answered: undefined;
-  call_missed: undefined;
-  call_declined: undefined;
-  call_ended: { duration_s: number };
   chat_background_change: { id: string };
   chat_font_change: { id: string };
   bubble_style_change: { id: string };
@@ -120,11 +115,6 @@ const PARAM_KEYS: {
   reaction_added: [],
   message_pinned: [],
   mention_used: [],
-  call_started: [],
-  call_answered: [],
-  call_missed: [],
-  call_declined: [],
-  call_ended: ["duration_s"],
   chat_background_change: ["id"],
   chat_font_change: ["id"],
   bubble_style_change: ["id"],

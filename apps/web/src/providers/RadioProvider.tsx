@@ -185,7 +185,7 @@ export function RadioProvider({ children }: { children: ReactNode }) {
     };
   }, [ensureSocket, closeSocketIfIdle]);
 
-  /** Отключиться от эфира, не трогая карточку плеера (пауза кнопкой, звонок, игра). */
+  /** Отключиться от эфира, не трогая карточку плеера (пауза кнопкой, игра). */
   const leaveQuietly = useCallback(() => {
     if (!tunedInRef.current) return;
     setTuned(false);

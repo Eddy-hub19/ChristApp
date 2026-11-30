@@ -344,7 +344,7 @@
         cursor: pointer;
       }
 
-      /* Гра + дзвінок в особистому чаті: однакові круглі кнопки поруч. */
+      /* Кнопки в шапці особистого чату. */
       .headerActions {
         flex-shrink: 0;
         display: flex;
@@ -366,7 +366,6 @@
         display: flex;
       }
 
-      .callButton,
       .gameButton {
         position: relative;
         flex-shrink: 0;
@@ -789,7 +788,6 @@ html[data-theme="light"] .chat {
       }
 
       .participantsButton,
-      .callButton,
       .gameButton {
         border-color: color-mix(in srgb, #bb9850 42%, var(--line-soft));
         background: color-mix(in srgb, var(--surface-elevated) 86%, #f2e6cc 14%);

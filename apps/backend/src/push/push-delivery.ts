@@ -3,9 +3,6 @@ export type PushKind =
   | 'chat'
   | 'watch'
   | 'watchInvite'
-  | 'call'
-  | 'callCancel'
-  | 'callMissed'
   | 'readSync'
   | 'broadcast'
   | 'test';

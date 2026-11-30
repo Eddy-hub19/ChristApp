@@ -7,7 +7,6 @@ import AppWhatsNew from "@/components/AppWhatsNew/AppWhatsNew";
 import OtaraAnnouncement from "@/components/OtaraAnnouncement/OtaraAnnouncement";
 import AuthSessionSync from "@/components/AuthSessionSync/AuthSessionSync";
 import PresenceSocket from "@/components/PresenceSocket/PresenceSocket";
-import CallProvider from "@/components/calls/CallProvider";
 import PlayerAutoPause from "@/components/SheepPlayer/PlayerAutoPause";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt/PwaInstallPrompt";
 import PwaRegistration from "@/components/PwaRegistration/PwaRegistration";
@@ -56,20 +55,18 @@ export default function AppShellLayout({
         <PushAutoSync />
         <AppWhatsNew />
         <PresenceSocket>
-          <CallProvider>
-            <CinemaProvider>
-              <PlayerAutoPause />
-              <OtaraAnnouncement />
-              <PushEnablePrompt />
-              <HutBackgroundOffer />
-              <DesignBackdrop />
-              <SnowEffect />
-              <AppBackground />
-              <ThemeToggle />
-              <AdaptiveMain>{children}</AdaptiveMain>
-              <TabBar />
-            </CinemaProvider>
-          </CallProvider>
+          <CinemaProvider>
+            <PlayerAutoPause />
+            <OtaraAnnouncement />
+            <PushEnablePrompt />
+            <HutBackgroundOffer />
+            <DesignBackdrop />
+            <SnowEffect />
+            <AppBackground />
+            <ThemeToggle />
+            <AdaptiveMain>{children}</AdaptiveMain>
+            <TabBar />
+          </CinemaProvider>
         </PresenceSocket>
       </Providers>
     </>

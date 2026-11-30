@@ -40,7 +40,6 @@ import {
   canUserReadRoom,
 } from 'src/chat/user-may-post-to-room';
 import { MessageType } from '@prisma/client';
-import { CallSignalingService } from 'src/calls/call-signaling.service';
 import { ACCEPTED_CHAT_REACTIONS } from 'src/common/chat-reactions';
 import { PUBLIC_USER_SELECT } from 'src/common/public-user';
 
@@ -106,17 +105,6 @@ type RoomReadStatesPayload = {
     userId: string;
     lastReadAt: string;
   }>;
-};
-
-type CallUserPayload = {
-  targetUserId?: string;
-  channelName?: string;
-};
-
-type CallResponsePayload = {
-  initiatorId?: string;
-  channelName?: string;
-  accepted?: boolean;
 };
 
 type EditMessagePayload = {
@@ -281,23 +269,7 @@ export class ChatGateway
     private messagesService: MessagesService,
     private pushService: PushService,
     private puzzleImages: PuzzleUserImagesService,
-    private calls: CallSignalingService,
-  ) {
-    // Сервис звонков доставляет события по пользователю и пишет системную запись в чат через этот шлюз.
-    this.calls.setDirectory({
-      emitToUser: async (userId, event, payload, exceptSocketId) => {
-        const sockets = await this.server.in(`user:${userId}`).fetchSockets();
-        let delivered = 0;
-        for (const socket of sockets) {
-          if (socket.id === exceptSocketId) continue;
-          socket.emit(event, payload);
-          delivered += 1;
-        }
-        return delivered;
-      },
-      postMissedCallMessage: (input) => this.postMissedCallMessage(input),
-    });
-  }
+  ) {}
 
   // userId → timestamps of suspicious attempts
   private readonly suspiciousAttempts = new Map<string, number[]>();
@@ -570,7 +542,6 @@ export class ChatGateway
     // вхолосту, і пристрій лишився б у реєстрі «привидом».
     if (!client.connected) return;
     presence.connect(client.id, user.id);
-    this.calls.onUserConnected(user.id);
 
     try {
       // Підключаємо до загального чату
@@ -633,7 +604,6 @@ export class ChatGateway
     if (presence.socketCount(userId) === 0) {
       this.guessCharacter.userDisconnected(userId);
       this.puzzle.userDisconnected(userId);
-      this.calls.onUserDisconnected(userId);
     }
   }
 
@@ -2044,112 +2014,6 @@ export class ChatGateway
         socket.emit('myRooms', { rooms });
       }
     }
-  }
-
-  // ================= ЗВОНКИ =================
-  // Состояния и правила живут в CallSignalingService (в памяти, без БД на каждое событие); здесь только проводка событий.
-  @SubscribeMessage('call-user')
-  async handleCallUser(
-    @MessageBody() body: CallUserPayload,
-    @ConnectedSocket() client: SocketWithUser,
-  ) {
-    const caller = await this.resolveSocketUser(client);
-    if (!caller) {
-      client.emit('call-error', {
-        error: 'Не авторизован',
-        code: 'unauthorized',
-      });
-      return;
-    }
-    await this.calls.callUser(caller, body, (event, payload) =>
-      client.emit(event, payload),
-    );
-  }
-
-  @SubscribeMessage('call-response')
-  async handleCallResponse(
-    @MessageBody() body: CallResponsePayload,
-    @ConnectedSocket() client: SocketWithUser,
-  ) {
-    const receiver = await this.resolveSocketUser(client);
-    if (!receiver) {
-      client.emit('call-error', {
-        error: 'Не авторизован',
-        code: 'unauthorized',
-      });
-      return;
-    }
-    await this.calls.callResponse(
-      receiver,
-      body,
-      (event, payload) => client.emit(event, payload),
-      client.id,
-    );
-  }
-
-  @SubscribeMessage('call-cancel')
-  async handleCallCancel(
-    @MessageBody() body: { callId?: string },
-    @ConnectedSocket() client: SocketWithUser,
-  ) {
-    const user = await this.resolveSocketUser(client);
-    if (!user) return;
-    await this.calls.callCancel(user, body, (event, payload) =>
-      client.emit(event, payload),
-    );
-  }
-
-  @SubscribeMessage('call-end')
-  async handleCallEnd(
-    @MessageBody() body: { callId?: string },
-    @ConnectedSocket() client: SocketWithUser,
-  ) {
-    const user = await this.resolveSocketUser(client);
-    if (!user) return;
-    this.calls.callEnd(user, body);
-  }
-
-  @SubscribeMessage('call-sync')
-  async handleCallSync(
-    @MessageBody() body: { callId?: string },
-    @ConnectedSocket() client: SocketWithUser,
-  ) {
-    const user = await this.resolveSocketUser(client);
-    if (!user) return;
-    await this.calls.callSync(user, body, (event, payload) =>
-      client.emit(event, payload),
-    );
-  }
-
-  /**
-   * Системная запись «Пропущенный звонок» в личном чате: от имени звонящего (FK), без пуша и без read-receipt.
-   * Тип SYSTEM не считается непрочитанным (см. запросы в messages.service). Только для звонков нового образца.
-   */
-  private async postMissedCallMessage(input: {
-    roomId: string;
-    callerId: string;
-    callId: string;
-  }) {
-    const caller = await this.prisma.user.findUnique({
-      where: { id: input.callerId },
-      select: { username: true, nickname: true, bubbleStyle: true },
-    });
-    if (!caller) return;
-    const message = await this.messagesService.createRoomMessage({
-      type: 'SYSTEM',
-      content: 'call:missed',
-      senderId: input.callerId,
-      sender: {
-        username: caller.username,
-        nickname: caller.nickname,
-        bubbleStyle: caller.bubbleStyle,
-      },
-      roomId: input.roomId,
-      clientMessageId: `call-missed-${input.callId}`,
-    });
-    this.server
-      .to(input.roomId)
-      .emit('newMessage', this.buildNewMessagePayload(input.roomId, message));
   }
 
   // ================= ЗАПРОШЕННЯ КОРИСТУВАЧА ДО КІМНАТИ =================
