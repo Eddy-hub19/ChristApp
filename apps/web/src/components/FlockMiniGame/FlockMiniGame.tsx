@@ -2264,15 +2264,45 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
 
               </div>
 
-              <button type="button" className={lobby.colArtifacts} onClick={() => setArtifactsOpen(true)} aria-haspopup="dialog" aria-label={t("artifacts.open")}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={artifactIconSrc(artifact > 0 ? artifact : LOBBY_ARTIFACT_IDS[0]) ?? ""} alt="" width={40} height={40} decoding="async" />
-                <span className={lobby.artifactsText}>
-                  <strong>{t("artifacts.title")}</strong>
-                  <span>{artifact > 0 ? t(`artifacts.items.${artifact}.name`) : t("artifacts.none")}</span>
-                </span>
-                <ChevronRight size={18} aria-hidden />
-              </button>
+              <div className={lobby.colArtifacts}>
+                <button type="button" className={lobby.artifactsHead} onClick={() => setArtifactsOpen(true)} aria-haspopup="dialog" aria-label={t("artifacts.open")}>
+                  <span className={lobby.artifactsText}>
+                    <strong>{t("artifacts.title")}</strong>
+                    <span>{artifact > 0 ? t(`artifacts.items.${artifact}.name`) : t("artifacts.none")}</span>
+                  </span>
+                  <ChevronRight size={18} aria-hidden />
+                </button>
+                <ul className={lobby.artifactTiles}>
+                  {LOBBY_ARTIFACT_IDS.map((id) => {
+                    const owned = ownedArtifacts.includes(id);
+                    const worn = artifact === id;
+                    const name = t(`artifacts.items.${id}.name`);
+                    return (
+                      <li key={id}>
+                        <button
+                          type="button"
+                          className={`${lobby.artifactTile} ${worn ? lobby.artifactTileWorn : ""} ${owned ? "" : lobby.artifactTileLocked}`}
+                          aria-pressed={worn}
+                          aria-label={owned ? `${name}${worn ? `: ${t("artifacts.worn")}` : ""}` : `${name}: ${t("rubies.locked")}, ${t("rubies.price", { price: priceOfArtifact(id) })}`}
+                          onClick={() => setArtifactsOpen(true)}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={artifactIconSrc(id) ?? ""} alt="" width={40} height={40} loading="lazy" decoding="async" />
+                          <span className={lobby.artifactTileName}>{name}</span>
+                          {!owned ? (
+                            <span className={lobby.artifactTilePrice}>
+                              <Lock size={10} aria-hidden />
+                              {artifactCurrency(id, 10)}
+                              {priceOfArtifact(id)}
+                            </span>
+                          ) : null}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className={lobby.artifactsDesc}>{artifact > 0 ? t(`artifacts.items.${artifact}.desc`, artifactParams) : t("artifacts.hint")}</p>
+              </div>
 
               <div className={lobby.colBoard}>
                 <FlockDailyBoard initial={me?.daily} />
