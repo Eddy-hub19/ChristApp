@@ -22,6 +22,9 @@ export const queryKeys = {
     history: (roomId: string | null | undefined) =>
       ["chat", "room-history", roomId ?? "none"] as const,
   },
+  backgrounds: {
+    state: (userId: string | undefined) => ["backgrounds", userId ?? "anonymous"] as const,
+  },
   push: {
     unreadSummary: (userId: string | undefined) =>
       ["push", "unread-summary", userId ?? "anonymous"] as const,

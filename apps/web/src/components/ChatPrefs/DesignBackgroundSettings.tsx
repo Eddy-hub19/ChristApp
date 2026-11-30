@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Image as ImageIcon } from "lucide-react";
+import { EmeraldIcon } from "@/components/icons/game";
+import { BackgroundsError } from "@/lib/backgrounds";
+import { canUseBackground } from "@/lib/backgroundAccess";
+import { useBackgroundsState, useBuyBackground } from "@/lib/queries/backgroundsQueries";
 import {
   BG_BRIGHTNESS_DEFAULT,
   BG_BRIGHTNESS_MAX,
@@ -51,34 +55,67 @@ export function DesignBackgroundRow({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** Экран выбора фона приложения: сетка карточек с превью; ниже «Специальные фоны» (скоро, пока только админу). */
+/** Экран выбора фона приложения: сетка карточек с превью; ниже «Специальные фоны» за смарагды (у админа бесплатно). */
 export default function DesignBackgroundSettings({ onClose, username }: { onClose: () => void; username?: string | null }) {
   const t = useTranslations("designBackground");
   const tBg = useTranslations("chatBackground");
   const [current, choose] = useDesignBackground();
-  const isAdmin = canSeeAdminPanelNav(username);
+  const { data: bg } = useBackgroundsState();
+  const buy = useBuyBackground();
+  const admin = bg?.admin ?? canSeeAdminPanelNav(username);
+  const owned = bg?.owned ?? [];
+  const price = bg?.price ?? 10;
+  const balance = bg?.emeralds ?? 0;
+  const [pending, setPending] = useState<DesignBackgroundId | null>(null);
+  const [buyError, setBuyError] = useState<string | null>(null);
   const [brightness, setBrightness] = useState(BG_BRIGHTNESS_DEFAULT);
   useEffect(() => setBrightness(getBgBrightness()), []);
   const changeBrightness = (v: number) => {
     setBrightness(v);
     setBgBrightness(v);
   };
-  /** Иллюстрированные фоны («Скоро»): включать их может только админ, остальным карточка заблокирована. */
-  const card = (id: DesignBackgroundId, soon = false) => {
-    const locked = soon && !isAdmin;
+  const notEnough = Boolean(bg) && balance < price;
+  const closeConfirm = () => {
+    if (buy.isPending) return;
+    setPending(null);
+    setBuyError(null);
+  };
+  const confirmBuy = async () => {
+    if (!pending || buy.isPending) return;
+    setBuyError(null);
+    try {
+      await buy.mutateAsync(pending);
+      choose(pending);
+      setPending(null);
+    } catch (error) {
+      const code = error instanceof BackgroundsError ? error.code : null;
+      if (code === "already_owned") {
+        choose(pending);
+        setPending(null);
+      } else {
+        setBuyError(code === "not_enough" ? t("notEnough", { missing: price - balance > 0 ? price - balance : price }) : t("buyFailed"));
+      }
+    }
+  };
+  /** Специальные фоны: куплен или админ - включается как обычный, иначе на карточке цена, нажатие открывает покупку. */
+  const card = (id: DesignBackgroundId, scene = false) => {
+    const locked = scene && !canUseBackground(id, owned, admin);
     return (
       <button
         key={id}
         type="button"
         role="radio"
         aria-checked={current === id}
-        aria-disabled={locked}
-        disabled={locked}
         className={`${styles.card} ${current === id ? styles.cardActive : ""} ${locked ? styles.cardLocked : ""}`}
-        onClick={() => choose(id)}
+        onClick={() => (locked ? (setBuyError(null), setPending(id)) : choose(id))}
       >
         <span className={styles.preview} data-design-thumb={id} aria-hidden>
-          {soon ? <span className={styles.soon}>{t("soon")}</span> : null}
+          {locked ? (
+            <span className={styles.price}>
+              <EmeraldIcon size={13} />
+              {price}
+            </span>
+          ) : null}
         </span>
         <span className={styles.name}>{t(`items.${id}`)}</span>
       </button>
@@ -115,6 +152,27 @@ export default function DesignBackgroundSettings({ onClose, username }: { onClos
       <div className={styles.grid} role="radiogroup" aria-label={t("scenesTitle")}>
         {SCENE_BACKGROUNDS.map((id) => card(id, true))}
       </div>
+      {pending ? (
+        <div className={styles.confirmWrap} onClick={closeConfirm}>
+          <div className={styles.confirm} role="dialog" aria-modal="true" aria-label={t("buyTitle")} onClick={(e) => e.stopPropagation()}>
+            <span className={styles.confirmThumb} data-design-thumb={pending} aria-hidden />
+            <h3 className={styles.confirmTitle}>{t("buyTitle")}</h3>
+            <p className={styles.confirmText}>{t("buyText", { name: t(`items.${pending}`), price })}</p>
+            <p className={styles.confirmBalance}>
+              <EmeraldIcon size={16} /> {t("balance", { count: balance })}
+            </p>
+            {notEnough || buyError ? <p className={styles.confirmError}>{buyError ?? t("notEnough", { missing: price - balance })}</p> : null}
+            <div className={styles.confirmActions}>
+              <button type="button" className={styles.confirmCancel} onClick={closeConfirm} disabled={buy.isPending}>
+                {t("cancel")}
+              </button>
+              <button type="button" className={styles.confirmBuy} onClick={() => void confirmBuy()} disabled={buy.isPending || notEnough || !bg}>
+                {buy.isPending ? t("buying") : t("buy")}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </PrefsScreen>
   );
 }
