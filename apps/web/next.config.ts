@@ -161,12 +161,14 @@ function uploadsRemotePatterns(): NonNullable<
   return patterns;
 }
 
-/** Origins для CSP сервис-воркера (`connect-src`): fetch к API и статике аватаров. */
+/** Origins для CSP сервис-воркера (`connect-src`): fetch к API и статике аватаров (Cloudinary, Google). */
 function serviceWorkerConnectSrc(): string {
   const parts = new Set<string>([
     "'self'",
     "https://api.prayerpulse.io",
     "https://res.cloudinary.com",
+    // Аватарки Google-аккаунтов: сервис-воркер перезапрашивает картинки через fetch(), без этого CSP их блокирует.
+    "https://lh3.googleusercontent.com",
     "http://localhost:3001",
     "http://127.0.0.1:3001",
   ]);
