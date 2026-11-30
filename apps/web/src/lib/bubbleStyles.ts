@@ -8,7 +8,7 @@ import { usersDirectoryQueryKey } from "@/lib/queries/usersQueries";
  * блок переменных в styles/bubbleStyles.scss и id в backend/src/config/bubble-styles.ts.
  * "default" - обычный пузырь (без атрибута data-bubble-style).
  */
-export const BUBBLE_STYLE_IDS = ["default", "lamb", "dove", "lion", "vine", "ichthys", "light", "kingdom"] as const;
+export const BUBBLE_STYLE_IDS = ["default", "lamb", "dove", "lion", "vine", "ichthys", "light", "kingdom", "candy", "garland"] as const;
 export type BubbleStyleId = (typeof BUBBLE_STYLE_IDS)[number];
 export const DEFAULT_BUBBLE_STYLE: BubbleStyleId = "default";
 

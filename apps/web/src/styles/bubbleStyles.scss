@@ -1,6 +1,6 @@
 /*
  * Стили пузырей сообщений. Подключается в globals.scss; пузырь получает атрибуты:
- *   data-bubble-style="lamb|dove|lion|vine|ichthys|light|kingdom"  - сам стиль (default - атрибута нет)
+ *   data-bubble-style="lamb|dove|lion|vine|ichthys|light|kingdom|candy|garland"  - сам стиль (default - атрибута нет)
  *   data-bubble-own                           - свой пузырь (хвостик справа, персонаж справа)
  *   data-bubble-start                         - первое сообщение группы подряд идущих сообщений одного человека (рисуем персонажа)
  *   data-bubble-tone="dark"                   - принудительно тёмный вариант (кинозал всегда тёмный)
@@ -68,6 +68,9 @@ html:root [data-bubble-style]:not([data-bubble-own]) {
 [data-bubble-style="ichthys"]::after,
 [data-bubble-style="light"]::after,
 [data-bubble-style="kingdom"]::after,
+[data-bubble-style="candy"]::after,
+[data-bubble-style="garland"]::before,
+[data-bubble-style="garland"]::after,
 [data-bubble-style="dove"]::before,
 [data-bubble-style="dove"]::after,
 [data-bubble-style="vine"]::before,
@@ -139,6 +142,33 @@ html:root [data-bubble-style]:not([data-bubble-own]) {
   height: 38px;
   background-image: url("/bubbles/vine-br.svg");
 }
+/* Новый год: «Конфета» - леденец в углу, «Гирлянда» - лампочки по верхнему краю и ёлочный шар. */
+[data-bubble-style="candy"]::after {
+  top: -14px;
+  right: -6px;
+  width: 32px;
+  height: 32px;
+  background-image: url("/bubbles/candy-cane.svg");
+}
+[data-bubble-style="garland"]::before {
+  top: -9px;
+  right: 14px;
+  left: 14px;
+  height: 16px;
+  background: url("/bubbles/garland-top.svg") repeat-x left top / 56px 16px;
+}
+[data-bubble-style="garland"]::after {
+  bottom: -10px;
+  right: -8px;
+  width: 26px;
+  height: 26px;
+  background-image: url("/bubbles/ornament.svg");
+}
+/* «Конфета»: рамка - красно-белые полосы (леденцовая), внутри светлая/тёмная панель; толщина рамки 3px. */
+html:root [data-bubble-style="candy"][data-bubble-style] {
+  border: 3px solid transparent !important;
+  background: var(--bs-bg) !important;
+}
 /* Свой пузырь Винограда: лоза с другой стороны от персонажей не нужна, углы те же. */
 
 /* ---------- переменные стилей: светлая тема ---------- */
@@ -194,6 +224,22 @@ html:root [data-bubble-style]:not([data-bubble-own]) {
   --bs-radius: 20px;
 }
 
+[data-bubble-style="candy"] {
+  --bs-bg: linear-gradient(165deg, #fffaf6, #fdeeee) padding-box,
+    repeating-linear-gradient(45deg, #d62839 0 9px, #ffffff 9px 18px) border-box;
+  --bs-border: transparent;
+  --bs-text: #4a1820;
+  --bs-muted: #8a5560;
+  --bs-radius: 20px;
+}
+[data-bubble-style="garland"] {
+  --bs-bg: linear-gradient(165deg, #e6f6e8, #cfeed6);
+  --bs-border: #5fae7a;
+  --bs-text: #16402a;
+  --bs-muted: #4f7a60;
+  --bs-radius: 18px;
+}
+
 /* ---------- тёмная тема (и кинозал) ---------- */
 html[data-theme="dark"] [data-bubble-style="lamb"],
 [data-bubble-style="lamb"][data-bubble-tone="dark"] {
@@ -243,4 +289,18 @@ html[data-theme="dark"] [data-bubble-style="kingdom"],
   --bs-border: #5287b5;
   --bs-text: #e8f3fd;
   --bs-muted: #a6c1da;
+}
+html[data-theme="dark"] [data-bubble-style="candy"],
+[data-bubble-style="candy"][data-bubble-tone="dark"] {
+  --bs-bg: linear-gradient(165deg, #4a1822, #3a1119) padding-box,
+    repeating-linear-gradient(45deg, #e23a4c 0 9px, #f4f1ee 9px 18px) border-box;
+  --bs-text: #fff1f1;
+  --bs-muted: #e2b4ba;
+}
+html[data-theme="dark"] [data-bubble-style="garland"],
+[data-bubble-style="garland"][data-bubble-tone="dark"] {
+  --bs-bg: linear-gradient(165deg, #174a35, #103a28);
+  --bs-border: #3f8a62;
+  --bs-text: #e8f7ec;
+  --bs-muted: #a8cdb4;
 }
