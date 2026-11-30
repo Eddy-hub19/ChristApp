@@ -103,6 +103,11 @@ function ctx(light, seed, dim = 0) {
 
 const star = (c, x, y, s, o) => c.add(`<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${s.toFixed(1)}" fill="#fff" opacity="${o.toFixed(2)}"/>`);
 
+/* Тёплый огонёк-«светлячок» на сугробе (для хижины). */
+function lantern2(c, x, y) {
+  c.add(`<circle cx="${x}" cy="${y}" r="16" fill="${c.radial(x, y, 16, [[0, "#ffd27a", 0.7], [1, "#ffd27a", 0]])}"/><circle cx="${x}" cy="${y}" r="2.2" fill="#fff3c8"/>`);
+}
+
 /* ───────── Сцены ───────── */
 
 const scenes = {
@@ -265,6 +270,65 @@ const scenes = {
       c.add(`<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="9" ry="4" transform="rotate(${(c.r() * 180).toFixed(0)} ${x.toFixed(0)} ${y.toFixed(0)})" fill="${c.tone(["#e8741a", "#f4c24a", "#c4501a"][i % 3])}" opacity="0.85"/>`);
     }
     c.add(`<rect width="${W}" height="${H}" fill="${c.radial(400, 800, 1100, [[0.55, "#000", 0], [1, "#2a0e04", 0.5]])}"/>`);
+  },
+
+  /* Хижина под снегом: бревенчатый домик, сугробы со всех сторон; в тёмной теме - ночь, светящиеся окна и дымок. */
+  hut(c) {
+    const night = !c.light;
+    c.add(`<rect width="${W}" height="${H}" fill="${c.grad(night ? [[0, "#0a1422"], [0.4, "#16293e"], [0.7, "#2a4560"], [1, "#4a6a86"]] : [[0, "#6f8fae"], [0.45, "#9db8cf"], [0.75, "#c9dae8"], [1, "#e8f0f6"]])}"/>`);
+    if (night) {
+      for (let i = 0; i < 90; i++) star(c, c.r() * W, c.r() * H * 0.5, 0.6 + c.r() * 1.4, 0.3 + c.r() * 0.65);
+      c.add(`<circle cx="640" cy="${H * 0.1}" r="95" fill="${c.radial(640, H * 0.1, 95, [[0, "#dfe9ff", 0.4], [1, "#dfe9ff", 0]])}"/><circle cx="640" cy="${H * 0.1}" r="30" fill="#f3f7ff"/>`);
+    }
+    /* дальние заснеженные ёлки */
+    const pine = (x, y, sc, col, snow) => {
+      for (let k = 0; k < 4; k++) {
+        const w = (60 - k * 12) * sc;
+        const top = y - (k + 1) * 54 * sc;
+        const bot = y - k * 54 * sc + 12 * sc;
+        c.add(`<path d="M${x},${top} L${x + w},${bot} L${x - w},${bot} Z" fill="${c.tone(col)}"/><path d="M${x},${top} L${x + w * 0.6},${top + (bot - top) * 0.55} Q${x},${top + (bot - top) * 0.42} ${x - w * 0.6},${top + (bot - top) * 0.55} Z" fill="${c.tone(snow)}"/>`);
+      }
+    };
+    const ground = H * 0.66;
+    for (const [x, sc] of [[60, 0.9], [150, 0.7], [250, 0.55], [560, 0.55], [650, 0.75], [745, 1]]) pine(x, ground - 20 + (sc < 0.8 ? -10 : 0), sc, night ? "#1b3a46" : "#4a7480", night ? "#9fb4c6" : "#f2f7fa");
+    c.dune(ground - 18, 14, 0.7, c.tone(night ? "#8fa6ba" : "#e4eef5"));
+    /* домик */
+    const hx = 400;
+    const base = ground + 40;
+    const hutW = 280;
+    const hutH = 170;
+    c.add(`<ellipse cx="${hx}" cy="${base + 6}" rx="${hutW * 0.62}" ry="16" fill="#000" opacity="${night ? 0.3 : 0.12}" ${c.blur(8)}/>`);
+    c.add(`<rect x="${hx - hutW / 2}" y="${base - hutH}" width="${hutW}" height="${hutH}" fill="${c.tone(night ? "#4a2c1a" : "#8a5a38")}"/>`);
+    for (let i = 1; i < 8; i++) {
+      const y = base - hutH + i * (hutH / 8);
+      c.add(`<path d="M${hx - hutW / 2},${y} H${hx + hutW / 2}" stroke="${c.tone(night ? "#2c180c" : "#5e3a20")}" stroke-width="3"/>`);
+      c.add(`<circle cx="${hx - hutW / 2 + 5}" cy="${y - hutH / 16}" r="${hutH / 17}" fill="${c.tone(night ? "#5c3a22" : "#a06c44")}"/><circle cx="${hx + hutW / 2 - 5}" cy="${y - hutH / 16}" r="${hutH / 17}" fill="${c.tone(night ? "#5c3a22" : "#a06c44")}"/>`);
+    }
+    /* окна и дверь */
+    const win = (x) => {
+      if (night) c.add(`<circle cx="${x + 26}" cy="${base - 100}" r="80" fill="${c.radial(x + 26, base - 100, 80, [[0, "#ffd27a", 0.55], [1, "#ffb64a", 0]])}"/>`);
+      c.add(`<rect x="${x}" y="${base - 126}" width="52" height="46" rx="3" fill="${night ? "#ffd887" : "#bcdcf0"}" stroke="${c.tone("#2c180c")}" stroke-width="4"/><path d="M${x + 26},${base - 126} V${base - 80} M${x},${base - 103} H${x + 52}" stroke="${c.tone("#2c180c")}" stroke-width="3"/>`);
+    };
+    win(hx - 112);
+    win(hx + 60);
+    c.add(`<rect x="${hx - 24}" y="${base - 92}" width="48" height="92" rx="4" fill="${c.tone(night ? "#2c180c" : "#5e3a20")}"/><circle cx="${hx + 14}" cy="${base - 46}" r="3.5" fill="#ffd27a"/>`);
+    if (night) c.add(`<path d="M${hx - 60},${base} L${hx - 24},${base - 8} L${hx + 24},${base - 8} L${hx + 60},${base} Z" fill="#ffd27a" opacity="0.18"/>`);
+    /* крыша с шапкой снега */
+    c.add(`<path d="M${hx - hutW / 2 - 26},${base - hutH + 6} L${hx},${base - hutH - 92} L${hx + hutW / 2 + 26},${base - hutH + 6} Z" fill="${c.tone(night ? "#3a2018" : "#7a4a30")}"/>`);
+    c.add(`<path d="M${hx - hutW / 2 - 34},${base - hutH + 14} L${hx},${base - hutH - 104} L${hx + hutW / 2 + 34},${base - hutH + 14} Q${hx + hutW / 2 + 10},${base - hutH + 4} ${hx + hutW / 2 - 10},${base - hutH + 22} Q${hx + 60},${base - hutH + 6} ${hx + 30},${base - hutH + 26} Q${hx},${base - hutH + 8} ${hx - 30},${base - hutH + 26} Q${hx - 60},${base - hutH + 6} ${hx - hutW / 2 + 10},${base - hutH + 22} Q${hx - hutW / 2 - 10},${base - hutH + 4} ${hx - hutW / 2 - 34},${base - hutH + 14} Z" fill="${c.tone(night ? "#dbe6f0" : "#ffffff")}"/>`);
+    /* труба, снег на ней и дымок */
+    c.add(`<rect x="${hx + 52}" y="${base - hutH - 92}" width="30" height="64" fill="${c.tone(night ? "#4a3a36" : "#7a6a64")}"/><rect x="${hx + 46}" y="${base - hutH - 100}" width="42" height="14" rx="6" fill="${c.tone(night ? "#dbe6f0" : "#ffffff")}"/>`);
+    for (let i = 0; i < 5; i++) c.add(`<circle cx="${hx + 68 + i * 14 + (c.r() - 0.5) * 8}" cy="${base - hutH - 120 - i * 34}" r="${14 + i * 7}" fill="${night ? "#9fb0c2" : "#ffffff"}" opacity="${(0.5 - i * 0.08).toFixed(2)}" ${c.blur(6)}/>`);
+    /* сугробы по всей ширине, налезают на дом */
+    c.dune(base - 16, 12, 2, c.tone(night ? "#c4d4e2" : "#f4f9fc"));
+    c.dune(base + 40, 20, 4.2, c.tone(night ? "#a8bccd" : "#ebf3f8"));
+    c.dune(base + 110, 26, 1.1, c.tone(night ? "#8da5ba" : "#e0ecf4"));
+    c.dune(base + 190, 30, 3.3, c.tone(night ? "#6f8aa2" : "#d4e4ef"));
+    c.dune(base + 300, 34, 0.4, c.tone(night ? "#58728a" : "#c8dbe8"));
+    c.add(`<rect y="${base + 330}" width="${W}" height="${H}" fill="${c.tone(night ? "#46607a" : "#bdd3e2")}"/>`);
+    /* верхний сугроб-«шапка» кромки неба и снегопад */
+    for (let i = 0; i < 130; i++) star(c, c.r() * W, c.r() * H, 1 + c.r() * 2.6, 0.45 + c.r() * 0.5);
+    if (night) for (let i = 0; i < 6; i++) lantern2(c, 40 + i * 140 + c.r() * 40, base + 60 + (i % 3) * 50);
   },
 
   /* Зимний лес: ёлки ровными рядами по всей ширине; в тёмной теме - ночь и тёплые фонарики. */

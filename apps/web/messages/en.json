@@ -169,6 +169,25 @@
       "single": "Full"
     }
   },
+  "pushPrompt": {
+    "title": "Turn on notifications",
+    "subtitle": "So you never miss a thing: everything important arrives instantly.",
+    "itemMessages": "New messages in chats",
+    "itemCalls": "Incoming calls",
+    "itemGame": "Events and invites in the Flock game",
+    "yes": "Yes, turn on"
+  },
+  "hutOffer": {
+    "title": "New default background",
+    "text": "“Snowy cabin” is a cozy winter background. Set it for yourself?",
+    "apply": "Set it",
+    "keep": "Keep mine"
+  },
+  "snow": {
+    "title": "Snow",
+    "on": "On",
+    "off": "Off"
+  },
   "designBackground": {
     "scenesTitle": "Special backgrounds",
     "title": "App background",
@@ -187,7 +206,8 @@
       "scene-sea": "Sea",
       "scene-mountains": "Mountains",
       "scene-autumn": "Autumn forest",
-      "scene-winter": "Winter forest"
+      "scene-winter": "Winter forest",
+      "scene-hut": "Snowy cabin"
     }
   },
   "chatBackground": {

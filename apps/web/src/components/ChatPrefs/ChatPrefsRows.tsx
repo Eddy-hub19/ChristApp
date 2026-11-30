@@ -5,6 +5,7 @@ import { ChatBackgroundLayer, useChatBackgroundPrefs } from "@/components/ChatBa
 import { RowChevron } from "./PrefsScreen";
 import { normalizeFontPrefs } from "@/lib/chatFonts";
 import { useAuth } from "@/hooks/useAuth";
+import { setSnowEnabled, useSnowEnabled } from "@/lib/snow";
 import base from "@/components/BubbleStyleSettings/BubbleStyleSettings.module.scss";
 import styles from "./ChatPrefs.module.scss";
 
@@ -66,6 +67,25 @@ export function ProfileEditRow({ onOpen }: { onOpen: () => void }) {
         <span className={base.currentName}>{t("menuEditHint")}</span>
       </span>
       <RowChevron />
+    </button>
+  );
+}
+
+/** Строка «Снег» в «Налаштування»: включает и выключает снегопад по всему приложению. */
+export function SnowRow() {
+  const t = useTranslations("snow");
+  const on = useSnowEnabled();
+  return (
+    <button type="button" className={base.row} role="switch" aria-checked={on} onClick={() => setSnowEnabled(!on)}>
+      <span className={base.rowIcon} aria-hidden>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 2v20M4.9 6.5l14.2 11M19.1 6.5 4.9 17.5M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5" />
+        </svg>
+      </span>
+      <span className={base.rowTitle}>{t("title")}</span>
+      <span className={base.current}>
+        <span className={base.currentName}>{t(on ? "on" : "off")}</span>
+      </span>
     </button>
   );
 }

@@ -12,6 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fluritheme/fluri": "0.2.1",
+    "@fluritheme/fluri-react": "0.2.1",
     "@tanstack/react-query": "^5.94.5",
     "@tanstack/react-query-devtools": "^5.91.3",
     "@tanstack/react-query-persist-client": "^5.96.2",
