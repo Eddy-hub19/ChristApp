@@ -57,6 +57,8 @@ type MessageInputProps = {
   onStartVideoRecording?: () => void | Promise<void>;
   onStopVideoRecording?: () => void | Promise<void>;
   isVideoRecording?: boolean;
+  /** Зимний вид личного чата: скрепка отдельной круглой кнопкой, в поле «стикеры, микрофон» (порядок меняется только визуально-структурно, логика та же). */
+  winter?: boolean;
 };
 
 const MAX_MESSAGE_LENGTH = 2000;
@@ -74,7 +76,8 @@ function focusComposerTextarea(textarea: HTMLTextAreaElement | null) {
   if (!textarea || document.activeElement === textarea) return;
   textarea.focus({ preventScroll: true });
   window.setTimeout(() => {
-    if (document.activeElement !== textarea) textarea.focus({ preventScroll: true });
+    if (document.activeElement !== textarea)
+      textarea.focus({ preventScroll: true });
   }, 0);
 }
 
@@ -100,6 +103,7 @@ export default function MessageInput({
   onStartVideoRecording,
   onStopVideoRecording,
   isVideoRecording = false,
+  winter = false,
 }: MessageInputProps) {
   const t = useTranslations("chat");
   const tShared = useTranslations("chatShared");
@@ -488,7 +492,9 @@ export default function MessageInput({
       event.preventDefault();
       depth = 0;
       setIsDraggingFiles(false);
-      void handleSelectedFilesRef.current(Array.from(event.dataTransfer?.files ?? []));
+      void handleSelectedFilesRef.current(
+        Array.from(event.dataTransfer?.files ?? []),
+      );
     };
     document.addEventListener("dragenter", onDragEnter);
     document.addEventListener("dragover", onDragOver);
@@ -530,6 +536,192 @@ export default function MessageInput({
     mode === "voice" && voiceEnabled
       ? `${styles.message} ${styles.messageVoice}`
       : styles.message;
+
+  const hiddenFileInput = (
+    <input
+      ref={imageFileInputRef}
+      type="file"
+      accept={ATTACHMENT_ACCEPT}
+      multiple
+      className={styles.visuallyHidden}
+      tabIndex={-1}
+      aria-hidden
+      onChange={(event) => void handleImageFileChange(event)}
+    />
+  );
+  const clipButton = (
+    <button
+      type="button"
+      className={winter ? styles.winterRound : styles.iconButton}
+      aria-label={t("attachFileAria")}
+      title={
+        filesEnabled || imageEnabled
+          ? t("attachFileTitle")
+          : t("attachSoonTitle")
+      }
+      disabled={
+        disabled || mode === "voice" || (!imageEnabled && !filesEnabled)
+      }
+      onClick={() => imageFileInputRef.current?.click()}
+    >
+      <Image
+        src="/icon-attachment.svg"
+        alt=""
+        width={20}
+        height={20}
+        className={styles.iconGraphic}
+      />
+    </button>
+  );
+  const composerField = (
+    <>
+      {isVoiceRecordingActive ? (
+        <VoiceRecordingBar
+          stream={voiceRecorder.stream}
+          seconds={voiceRecorder.seconds}
+          isLocked={isVoiceLocked}
+          isCancelArmed={isVoiceCancelArmed}
+          cancelProgress={voiceCancelProgress}
+          onCancel={handleLockedVoiceCancel}
+          onSend={() => void handleLockedVoiceSend()}
+        />
+      ) : (
+        <textarea
+          ref={textareaRef}
+          data-chat-composer
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          onFocus={() => tabBarOverlayRef.current?.setChatComposerFocused(true)}
+          onBlur={() => tabBarOverlayRef.current?.setChatComposerFocused(false)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") {
+              return;
+            }
+            if (sendOnEnter) {
+              if (event.shiftKey) {
+                return;
+              }
+              event.preventDefault();
+              void submit();
+              return;
+            }
+            if (event.metaKey || event.ctrlKey) {
+              event.preventDefault();
+              void submit();
+            }
+          }}
+          rows={1}
+          maxLength={MAX_MESSAGE_LENGTH}
+          placeholder={composerPlaceholder}
+          className={styles.input}
+          aria-label={t("composerMessageAria")}
+          // Не readOnly під час відправки: на iOS зміна readOnly у фокусованого поля закриває
+          // клавіатуру. Повторну відправку й так блокує isSendingRef у submit().
+          readOnly={disabled}
+        />
+      )}
+    </>
+  );
+  const trailingButton = (
+    <>
+      {hasText && !isVoiceRecordingActive ? (
+        <button
+          type="button"
+          className={`${winter ? styles.winterRound : styles.iconButton}${isSending ? ` ${styles.iconButtonSending}` : ""}`}
+          aria-label={t("sendMessageAria")}
+          aria-busy={isSending || undefined}
+          onPointerDown={handleSendPointerDown}
+          onClick={() => void submit()}
+          disabled={disabled}
+        >
+          <Image
+            src="/icon-send.svg"
+            className={styles.iconGraphic}
+            alt=""
+            width={20}
+            height={20}
+          />
+        </button>
+      ) : voiceEnabled ? (
+        sheepVideoEnabled ? (
+          <SheepRecordButton
+            winter={winter}
+            mode={recordMode}
+            disabled={disabled}
+            isRecording={isVideoRecording || voiceRecorder.isRecording}
+            isLocked={isVoiceLocked}
+            onToggleMode={() => {
+              setRecordMode((prev) => (prev === "voice" ? "sheep" : "voice"));
+            }}
+            onHoldStart={() => void handleRecordHoldStart()}
+            onHoldMove={handleRecordHoldMove}
+            onHoldEnd={() => void handleRecordHoldEnd()}
+          />
+        ) : (
+          <SheepRecordButton
+            winter={winter}
+            mode="voice"
+            disabled={disabled}
+            isRecording={voiceRecorder.isRecording}
+            isLocked={isVoiceLocked}
+            onToggleMode={() => undefined}
+            onHoldStart={() => void handleRecordHoldStart()}
+            onHoldMove={handleRecordHoldMove}
+            onHoldEnd={() => void handleRecordHoldEnd()}
+          />
+        )
+      ) : (
+        <button
+          type="button"
+          className={`${winter ? styles.winterRound : styles.iconButton}${isSending ? ` ${styles.iconButtonSending}` : ""}`}
+          aria-label={t("sendMessageAria")}
+          aria-busy={isSending || undefined}
+          onPointerDown={handleSendPointerDown}
+          onClick={() => void submit()}
+          disabled={disabled || !hasText}
+        >
+          <Image
+            src="/icon-send.svg"
+            className={styles.iconGraphic}
+            alt=""
+            width={20}
+            height={20}
+          />
+        </button>
+      )}
+    </>
+  );
+  const stickerDockEl = (
+    <>
+      {stickerEnabled ? (
+        <div className={styles.stickerDock} ref={stickerDockRef}>
+          <button
+            type="button"
+            className={winter ? styles.winterRound : styles.iconButton}
+            aria-label={t("openStickersAria")}
+            title={t("stickersTitle")}
+            onClick={() => setIsStickerPickerOpen((prev) => !prev)}
+            disabled={disabled || mode === "voice"}
+          >
+            <Image
+              src="/stickers/icon-stick.png"
+              alt=""
+              width={24}
+              height={24}
+              className={styles.stickerIconGraphic}
+            />
+          </button>
+          {isStickerPickerOpen ? (
+            <div className={styles.stickerPickerWrap}>
+              <StickerPicker
+                onSelect={(sticker) => void handleStickerSelect(sticker)}
+              />
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
 
   return (
     <div className={styles.messageComposer}>
@@ -594,185 +786,27 @@ export default function MessageInput({
         </div>
       ) : null}
 
-      <div className={styles.composerRow}>
-        <div className={messageRowClass}>
-          <input
-            ref={imageFileInputRef}
-            type="file"
-            accept={ATTACHMENT_ACCEPT}
-            multiple
-            className={styles.visuallyHidden}
-            tabIndex={-1}
-            aria-hidden
-            onChange={(event) => void handleImageFileChange(event)}
-          />
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label={t("attachFileAria")}
-            title={
-              filesEnabled || imageEnabled
-                ? t("attachFileTitle")
-                : t("attachSoonTitle")
-            }
-            disabled={
-              disabled || mode === "voice" || (!imageEnabled && !filesEnabled)
-            }
-            onClick={() => imageFileInputRef.current?.click()}
-          >
-            <Image
-              src="/icon-attachment.svg"
-              alt=""
-              width={20}
-              height={20}
-              className={styles.iconGraphic}
-            />
-          </button>
-
-          {isVoiceRecordingActive ? (
-            <VoiceRecordingBar
-              stream={voiceRecorder.stream}
-              seconds={voiceRecorder.seconds}
-              isLocked={isVoiceLocked}
-              isCancelArmed={isVoiceCancelArmed}
-              cancelProgress={voiceCancelProgress}
-              onCancel={handleLockedVoiceCancel}
-              onSend={() => void handleLockedVoiceSend()}
-            />
-          ) : (
-            <textarea
-              ref={textareaRef}
-              data-chat-composer
-              value={value}
-              onChange={(event) => setValue(event.target.value)}
-              onFocus={() =>
-                tabBarOverlayRef.current?.setChatComposerFocused(true)
-              }
-              onBlur={() =>
-                tabBarOverlayRef.current?.setChatComposerFocused(false)
-              }
-              onKeyDown={(event) => {
-                if (event.key !== "Enter") {
-                  return;
-                }
-                if (sendOnEnter) {
-                  if (event.shiftKey) {
-                    return;
-                  }
-                  event.preventDefault();
-                  void submit();
-                  return;
-                }
-                if (event.metaKey || event.ctrlKey) {
-                  event.preventDefault();
-                  void submit();
-                }
-              }}
-              rows={1}
-              maxLength={MAX_MESSAGE_LENGTH}
-              placeholder={composerPlaceholder}
-              className={styles.input}
-              aria-label={t("composerMessageAria")}
-              // Не readOnly під час відправки: на iOS зміна readOnly у фокусованого поля закриває
-              // клавіатуру. Повторну відправку й так блокує isSendingRef у submit().
-              readOnly={disabled}
-            />
-          )}
-
-          {hasText && !isVoiceRecordingActive ? (
-            <button
-              type="button"
-              className={`${styles.iconButton}${isSending ? ` ${styles.iconButtonSending}` : ""}`}
-              aria-label={t("sendMessageAria")}
-              aria-busy={isSending || undefined}
-              onPointerDown={handleSendPointerDown}
-              onClick={() => void submit()}
-              disabled={disabled}
-            >
-              <Image
-                src="/icon-send.svg"
-                className={styles.iconGraphic}
-                alt=""
-                width={20}
-                height={20}
-              />
-            </button>
-          ) : voiceEnabled ? (
-            sheepVideoEnabled ? (
-              <SheepRecordButton
-                mode={recordMode}
-                disabled={disabled}
-                isRecording={isVideoRecording || voiceRecorder.isRecording}
-                isLocked={isVoiceLocked}
-                onToggleMode={() => {
-                  setRecordMode((prev) =>
-                    prev === "voice" ? "sheep" : "voice",
-                  );
-                }}
-                onHoldStart={() => void handleRecordHoldStart()}
-                onHoldMove={handleRecordHoldMove}
-                onHoldEnd={() => void handleRecordHoldEnd()}
-              />
-            ) : (
-              <SheepRecordButton
-                mode="voice"
-                disabled={disabled}
-                isRecording={voiceRecorder.isRecording}
-                isLocked={isVoiceLocked}
-                onToggleMode={() => undefined}
-                onHoldStart={() => void handleRecordHoldStart()}
-                onHoldMove={handleRecordHoldMove}
-                onHoldEnd={() => void handleRecordHoldEnd()}
-              />
-            )
-          ) : (
-            <button
-              type="button"
-              className={`${styles.iconButton}${isSending ? ` ${styles.iconButtonSending}` : ""}`}
-              aria-label={t("sendMessageAria")}
-              aria-busy={isSending || undefined}
-              onPointerDown={handleSendPointerDown}
-              onClick={() => void submit()}
-              disabled={disabled || !hasText}
-            >
-              <Image
-                src="/icon-send.svg"
-                className={styles.iconGraphic}
-                alt=""
-                width={20}
-                height={20}
-              />
-            </button>
-          )}
-        </div>
-        {stickerEnabled ? (
-          <div className={styles.stickerDock} ref={stickerDockRef}>
-            <button
-              type="button"
-              className={styles.iconButton}
-              aria-label={t("openStickersAria")}
-              title={t("stickersTitle")}
-              onClick={() => setIsStickerPickerOpen((prev) => !prev)}
-              disabled={disabled || mode === "voice"}
-            >
-              <Image
-                src="/stickers/icon-stick.png"
-                alt=""
-                width={24}
-                height={24}
-                className={styles.stickerIconGraphic}
-              />
-            </button>
-            {isStickerPickerOpen ? (
-              <div className={styles.stickerPickerWrap}>
-                <StickerPicker
-                  onSelect={(sticker) => void handleStickerSelect(sticker)}
-                />
-              </div>
-            ) : null}
+      {winter ? (
+        <div className={`${styles.composerRow} ${styles.composerRowWinter}`}>
+          {hiddenFileInput}
+          {clipButton}
+          <div className={`${messageRowClass} ${styles.messageWinter}`}>
+            {composerField}
+            {stickerDockEl}
+            {trailingButton}
           </div>
-        ) : null}
-      </div>
+        </div>
+      ) : (
+        <div className={styles.composerRow}>
+          <div className={messageRowClass}>
+            {hiddenFileInput}
+            {clipButton}
+            {composerField}
+            {trailingButton}
+          </div>
+          {stickerDockEl}
+        </div>
+      )}
     </div>
   );
 }

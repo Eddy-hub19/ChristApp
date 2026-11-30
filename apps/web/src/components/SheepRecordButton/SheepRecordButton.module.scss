@@ -32,6 +32,42 @@
   }
 }
 
+/* Зимний личный чат: круглая кнопка со снежной рамкой (общие переменные - в MessageInput.module.scss, тут свои, чтобы не зависеть от родителя). */
+.recordButtonWinter {
+  width: 36px;
+  height: 36px;
+  border: 1.5px solid rgba(214, 234, 255, 0.72);
+  background:
+    radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 60%),
+    rgba(120, 170, 220, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 0 12px rgba(150, 200, 255, 0.35);
+
+  .sheepIcon {
+    width: 28px;
+  }
+}
+
+.micIconWinter {
+  flex-shrink: 0;
+  color: #eaf5ff;
+
+  :global(html[data-theme="light"]) & {
+    color: #2b5b86;
+  }
+}
+
+:global(html[data-theme="light"]) .recordButtonWinter {
+  border-color: rgba(110, 160, 210, 0.85);
+  background:
+    radial-gradient(circle at 35% 25%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 62%),
+    rgba(255, 255, 255, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 0 10px rgba(110, 165, 220, 0.3);
+}
+
 .sheepIcon {
   width: 50px;
   height: auto;

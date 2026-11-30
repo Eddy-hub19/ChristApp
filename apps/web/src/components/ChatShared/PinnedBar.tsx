@@ -40,7 +40,7 @@ function PinnedBar({ pins, onOpen }: PinnedBarProps) {
   const step = (delta: number) => setIndex((prev) => (prev + delta + total) % total);
 
   return (
-    <div className={styles.pinnedBar} role="region" aria-label={t("pinnedMessage")}>
+    <div className={styles.pinnedBar} data-pinned-bar role="region" aria-label={t("pinnedMessage")}>
       <button
         type="button"
         className={styles.pinnedMain}
