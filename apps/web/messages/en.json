@@ -727,9 +727,9 @@
       "flockText": "Jump in and get 20 rubies, try the new game",
       "flockTextReturning": "Play on the new map",
       "flockCta": "Play",
-      "cinemaTitle": "Watch together",
-      "cinemaText": "Watch videos together, like in one room",
-      "cinemaCta": "Watch"
+      "radioTitle": "Christ Radio",
+      "radioText": "Christian music: listen together",
+      "radioCta": "Listen"
     },
     "splitEmpty": "Select a chat to start messaging",
     "globalChatTitle": "Global chat for everyone",

@@ -11,7 +11,7 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react";
 import Image from "next/image";
-import { Clapperboard, Gamepad2 } from "lucide-react";
+import { Gamepad2, Radio } from "lucide-react";
 import SkinPreview from "@/components/FlockMiniGame/FlockSkinPreview";
 import { useLocale, useTranslations } from "next-intl";
 import AppUpdates from "@/components/AppUpdates/AppUpdates";
@@ -573,13 +573,21 @@ const ChatList = ({
               </span>
               <span className={styles.promoCta}>{t("promo.flockCta")}</span>
             </Link>
-            <Link href="/cinema" className={`${styles.promoCard} ${styles.promoCinema}`}>
-              <span className={styles.promoTitle}>{t("promo.cinemaTitle")}</span>
-              <span className={styles.promoText}>{t("promo.cinemaText")}</span>
+            <Link href="/music" className={`${styles.promoCard} ${styles.promoRadio}`}>
+              <span className={styles.promoTitle}>{t("promo.radioTitle")}</span>
+              <span className={styles.promoText}>{t("promo.radioText")}</span>
               <span className={styles.promoArt} aria-hidden>
-                <Clapperboard size={40} strokeWidth={1.6} />
+                <span className={styles.radioWaves}>
+                  <Radio size={38} strokeWidth={1.7} />
+                </span>
+                <span className={styles.radioBars}>
+                  <i />
+                  <i />
+                  <i />
+                  <i />
+                </span>
               </span>
-              <span className={styles.promoCta}>{t("promo.cinemaCta")}</span>
+              <span className={styles.promoCta}>{t("promo.radioCta")}</span>
             </Link>
           </div>
         ) : null}
