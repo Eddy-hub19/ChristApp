@@ -18,8 +18,6 @@ import { useRouter } from "@/i18n/navigation";
 import { getInitials } from "@/lib/utils";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import { useAuth } from "@/hooks/useAuth";
-import { useCalls } from "@/components/calls/CallProvider";
-import { registerCallSocket } from "@/lib/calls/callSocketRegistry";
 import { AUTH_CHANGED_EVENT, getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
 import { dispatchChatUnreadChangedEvent } from "@/lib/chatUnreadEvents";
@@ -116,7 +114,7 @@ import { useVideoRecorder } from "@/hooks/useVideoRecorder";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { focusChatComposer } from "@/lib/chatComposerFocus";
 import VideoNoteScene from "@/components/VideoNoteScene/VideoNoteScene";
-import { Gamepad2, MoreVertical, Phone } from "lucide-react";
+import { Gamepad2, MoreVertical } from "lucide-react";
 import { usePublishChatBackgroundKey, useResolvedChatBackground } from "@/components/ChatBackground/ChatBackground";
 import DesignBackgroundSettings from "@/components/ChatPrefs/DesignBackgroundSettings";
 import BubbleStyleSettings from "@/components/BubbleStyleSettings/BubbleStyleSettings";
@@ -571,7 +569,6 @@ export default function ChatPageDetails() {
   const tShared = useTranslations("chatShared");
   const lang = useLocale();
   const { user, users, loading } = useAuth({ redirectIfUnauthenticated: "/" });
-  const { startCall } = useCalls();
   const queryClient = useQueryClient();
   // Runtime refs потрібні для socket callbacks, щоб уникнути stale state усередині listeners.
   const socketRef = useRef<AppSocket | null>(null);
@@ -1367,8 +1364,6 @@ export default function ChatPageDetails() {
     socketRef.current = socket;
     // «Онлайн» = застосунок видно, а не «сокет підключений» — див. presenceReporter.
     const detachPresence = attachPresenceReporter(socket);
-    // Звонки слушает глобальный CallProvider: сокет страницы чата тоже ему регистрируем.
-    const detachCallSocket = registerCallSocket(socket);
 
     const onConnect = () => {
       setIsSocketConnected(true);
@@ -2117,7 +2112,6 @@ export default function ChatPageDetails() {
       socket.off("doodle-score-updated", onDoodleScoreUpdated);
       socket.off("doodle-reset", onDoodleReset);
       socket.off("doodle-state-updated", onDoodleStateUpdated);
-      detachCallSocket();
       leaveCurrentRoom(socket);
       detachPresence();
       socket.disconnect();
@@ -3162,19 +3156,6 @@ export default function ChatPageDetails() {
     [effectiveSocketRoomId, user?.id, pendingReactions],
   );
 
-  const handleStartCall = useCallback(() => {
-    if (!directChatTargetUserId) return;
-    startCall({
-      targetUserId: directChatTargetUserId,
-      roomId: effectiveSocketRoomId ?? undefined,
-      peer: {
-        id: directChatTargetUserId,
-        name: directChatTargetUser?.nickname ?? directChatTargetUser?.username ?? t("chatFallback"),
-        avatarUrl: directChatTargetUser?.avatarUrl ?? null,
-      },
-    });
-  }, [directChatTargetUser, directChatTargetUserId, effectiveSocketRoomId, startCall, t]);
-
   const handleOpenDoodle = useCallback((options?: { join?: boolean }) => {
     if (!directChatTargetUserId || !effectiveSocketRoomId) {
       return;
@@ -3980,15 +3961,6 @@ export default function ChatPageDetails() {
                       </div>
                     ) : null}
                   </div>
-                  <button
-                    type="button"
-                    className={styles.callButton}
-                    onClick={handleStartCall}
-                    aria-label="Аудиозвонок"
-                    title="Аудиозвонок"
-                  >
-                    <Phone size={17} strokeWidth={2.1} aria-hidden />
-                  </button>
                   {chatMenu}
                 </div>
               ) : null}

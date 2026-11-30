@@ -195,7 +195,7 @@ export class MessagesService {
           fileUrl: string;
         }
       | {
-          /** Системная запись (напр. «Пропущенный звонок»): content - ключ вида `call:missed`. */
+          /** Системная запись: content - служебный ключ (раньше «Пропущенный звонок», `call:missed`). */
           roomId: string;
           senderId: string;
           type: 'SYSTEM';
