@@ -730,9 +730,9 @@
       "flockText": "Заходь і отримай 20 рубінів, спробуй нову гру",
       "flockTextReturning": "Пограйте на новій карті",
       "flockCta": "Грати",
-      "cinemaTitle": "Дивимось разом",
-      "cinemaText": "Дивіться відео разом, як в одній залі",
-      "cinemaCta": "Дивитись"
+      "radioTitle": "Christ Radio",
+      "radioText": "Християнська музика: слухаємо разом",
+      "radioCta": "Слухати"
     },
     "splitEmpty": "Оберіть чат, щоб почати листування",
     "globalChatTitle": "Загальний чат для всіх",

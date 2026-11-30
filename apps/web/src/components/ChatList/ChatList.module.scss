@@ -1336,13 +1336,20 @@ html[data-theme="light"] .chatListSection {
   }
 }
 
-/* «Киношка»: тёмный зал, лучи проектора и кинолента с перфорацией сверху и снизу. */
-:global(html[data-design="v2"]) .promoCinema {
-  border-color: rgba(232, 189, 112, 0.5);
+/* «Christ Radio»: зимний вечер - глубокий синий, тёплые огоньки гирлянды, снег и сугроб снизу, бегущие «эквалайзеры». */
+:global(html[data-design="v2"]) .promoRadio {
+  border-color: rgba(170, 205, 240, 0.5);
   background:
-    conic-gradient(from 180deg at 50% -10%, transparent 150deg, rgba(255, 226, 160, 0.22) 172deg, rgba(255, 226, 160, 0.22) 188deg, transparent 210deg),
-    radial-gradient(90% 80% at 50% 0%, rgba(214, 70, 70, 0.28), transparent 75%),
-    linear-gradient(180deg, rgba(36, 14, 20, 0.92), rgba(14, 8, 12, 0.96));
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='14' cy='20' r='1.6' opacity='.8'/%3E%3Ccircle cx='62' cy='8' r='1.1' opacity='.6'/%3E%3Ccircle cx='98' cy='34' r='2' opacity='.85'/%3E%3Ccircle cx='36' cy='62' r='1.2' opacity='.6'/%3E%3Ccircle cx='80' cy='78' r='1.6' opacity='.8'/%3E%3Ccircle cx='108' cy='104' r='1.1' opacity='.6'/%3E%3Ccircle cx='20' cy='100' r='2' opacity='.85'/%3E%3Ccircle cx='56' cy='108' r='1.2' opacity='.6'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 120px 120px,
+    radial-gradient(60% 70% at 18% 100%, rgba(255, 190, 110, 0.32), transparent 70%),
+    radial-gradient(50% 60% at 88% 10%, rgba(120, 170, 255, 0.28), transparent 70%),
+    linear-gradient(180deg, #10213f 0%, #14304f 55%, #0d2238 100%);
+
+  .promoTitle,
+  .promoText {
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(6, 18, 36, 0.75);
+  }
 
   &::before,
   &::after {
@@ -1350,23 +1357,83 @@ html[data-theme="light"] .chatListSection {
     position: absolute;
     left: 0;
     right: 0;
-    height: 12px;
     pointer-events: none;
-    background:
-      repeating-linear-gradient(90deg, rgba(255, 244, 214, 0.85) 0 6px, transparent 6px 13px) 4px 3px / 100% 6px no-repeat,
-      #0b0709;
   }
 
+  /* Гирлянда сверху. */
   &::before {
     top: 0;
+    height: 22px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='22' viewBox='0 0 72 22'%3E%3Cpath d='M0 4 Q18 12 36 4 T72 4' fill='none' stroke='%23244a3c' stroke-width='2'/%3E%3Ccircle cx='9' cy='11' r='4.2' fill='%23ff5a6e'/%3E%3Ccircle cx='27' cy='13' r='4.2' fill='%23ffd54a'/%3E%3Ccircle cx='45' cy='11' r='4.2' fill='%234fd6a0'/%3E%3Ccircle cx='63' cy='13' r='4.2' fill='%234fa8ff'/%3E%3C/svg%3E") repeat-x 0 0 / 72px 22px;
   }
 
+  /* Сугроб снизу. */
   &::after {
-    bottom: 0;
+    bottom: -1px;
+    height: 16px;
+    background:
+      radial-gradient(18px 12px at 12px 14px, #f4f9fd 98%, transparent) 0 0 / 38px 16px repeat-x,
+      radial-gradient(22px 14px at 30px 16px, #e0ecf7 98%, transparent) 0 0 / 52px 16px repeat-x;
   }
 
   &:hover {
-    border-color: rgba(246, 210, 140, 0.85);
+    border-color: rgba(200, 225, 250, 0.85);
+  }
+}
+
+:global(html[data-design="v2"]) .promoRadio .promoArt {
+  gap: 10px;
+  color: #ffe9b8;
+  filter: drop-shadow(0 0 10px rgba(255, 214, 140, 0.55));
+}
+
+.radioWaves {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+
+.radioBars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 26px;
+
+  i {
+    display: block;
+    width: 4px;
+    height: 100%;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #ffe9b8, #ff9a6e);
+    transform-origin: 50% 100%;
+    animation: radio-bar 1.1s ease-in-out infinite;
+  }
+
+  i:nth-child(2) {
+    animation-delay: -0.35s;
+  }
+  i:nth-child(3) {
+    animation-delay: -0.7s;
+  }
+  i:nth-child(4) {
+    animation-delay: -0.2s;
+  }
+}
+
+@keyframes radio-bar {
+  0%,
+  100% {
+    transform: scaleY(0.25);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radioBars i {
+    animation: none;
+    transform: scaleY(0.6);
   }
 }
 
@@ -1378,11 +1445,6 @@ html[data-theme="light"] .chatListSection {
   gap: 2px;
   margin-top: 4px;
   color: var(--v2-title);
-}
-
-:global(html[data-design="v2"]) .promoCinema .promoArt {
-  color: #f6dfb0;
-  filter: drop-shadow(0 0 10px rgba(246, 223, 176, 0.55));
 }
 
 :global(html[data-design="v2"]) .promoSheep canvas {

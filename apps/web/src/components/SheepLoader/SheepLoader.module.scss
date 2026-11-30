@@ -43,6 +43,11 @@
   letter-spacing: -0.01em;
   line-height: 1.1;
   text-align: center;
+  /* Тёмный ореол: золотая надпись не сливается со светлыми участками фона (снег, облака, песок). */
+  text-shadow:
+    0 1px 2px rgba(6, 12, 28, 0.85),
+    0 0 8px rgba(6, 12, 28, 0.7),
+    0 0 22px rgba(6, 12, 28, 0.55);
 }
 
 .wordLeft,
@@ -74,7 +79,7 @@
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   animation: draw 0.45s ease-out forwards;
-  filter: drop-shadow(0 0 6px rgba(242, 217, 166, 0.55));
+  filter: drop-shadow(0 1px 2px rgba(6, 12, 28, 0.85)) drop-shadow(0 0 8px rgba(6, 12, 28, 0.7)) drop-shadow(0 0 6px rgba(242, 217, 166, 0.45));
 }
 
 .strokeV {
@@ -143,11 +148,15 @@
 /* Светлая тема нового дизайна: тёмные надпись и крест на светлом фоне. */
 :global(html[data-design="v2"][data-theme="light"]) {
   .brand {
-    color: #6b3d1b;
+    color: #5a3216;
+    /* Светлый ореол: тёмно-коричневая надпись читается и на тёмных участках фона. */
+    text-shadow:
+      0 0 3px rgba(255, 255, 255, 0.9),
+      0 0 12px rgba(255, 255, 255, 0.75);
   }
 
   .stroke {
-    stroke: #6b3d1b;
-    filter: none;
+    stroke: #5a3216;
+    filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 8px rgba(255, 255, 255, 0.6));
   }
 }
