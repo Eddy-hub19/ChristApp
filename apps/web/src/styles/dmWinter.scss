@@ -189,3 +189,12 @@ html[data-design="v2"] [data-dm-winter] [data-msg-deco="4"]::after,
 html[data-design="v2"] [data-dm-winter] [data-msg-deco="5"]::after {
   display: none;
 }
+
+/* Карточка-приглашение в личном чате без пузыря: ни ледяной рамки, ни сугроба, ни украшений. */
+html:root[data-design="v2"] [data-dm-winter] [data-msg-bubble][data-bubble-invite] {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+html[data-design="v2"] [data-dm-winter] [data-bubble-invite] [data-msg-deco] {
+  display: none;
+}
