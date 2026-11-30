@@ -13,6 +13,8 @@ export const BUBBLE_STYLE_IDS = [
   'ichthys',
   'light',
   'kingdom',
+  'candy',
+  'garland',
 ] as const;
 export type BubbleStyleId = (typeof BUBBLE_STYLE_IDS)[number];
 export const DEFAULT_BUBBLE_STYLE: BubbleStyleId = 'default';
