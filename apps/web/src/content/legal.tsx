@@ -82,7 +82,7 @@ export const privacyPolicy: LegalDocument = {
             <>
               <strong>Activity information.</strong> Whether you are online,
               when you were last seen, which chats you have read, and
-              participation in shared video rooms and calls.
+              participation in shared video rooms.
             </>,
             <>
               <strong>Technical information.</strong> Session cookies and
@@ -104,7 +104,7 @@ export const privacyPolicy: LegalDocument = {
           items: [
             "To create your account, sign you in and keep you signed in.",
             "To display your profile to other members and to deliver your messages, reactions and game results to the people who can see them.",
-            "To provide features you use: chat, Bible reading and saved verses, notes, mini-games, shared video rooms, calls and push notifications.",
+            "To provide features you use: chat, Bible reading and saved verses, notes, mini-games, shared video rooms and push notifications.",
             "To keep the community safe: enforcing the Terms of Service, handling reports, and preventing spam and abuse.",
             "To operate, maintain and troubleshoot the app.",
           ],
@@ -150,10 +150,6 @@ export const privacyPolicy: LegalDocument = {
               images, including profile pictures.
             </>,
             <>
-              <strong>Agora</strong> — real-time audio/video infrastructure for
-              calls.
-            </>,
-            <>
               <strong>YouTube Data API and TMDB</strong> — video and movie
               search in the shared video rooms. Search terms you enter are sent
               to these services from our server.
@@ -191,7 +187,7 @@ export const privacyPolicy: LegalDocument = {
         {
           type: "ul",
           items: [
-            "anonymous usage events, such as which screen was opened, which feature or game was used, or that a message or call happened (only its type, never its content);",
+            "anonymous usage events, such as which screen was opened, which feature or game was used, or that a message was sent (only its type, never its content);",
             "technical device and browser data that Google Analytics collects automatically, such as browser, operating system, screen size and language;",
             "approximate location at the country level, derived by Google Analytics from your connection;",
             "a random identifier stored by Google Analytics in a cookie in your browser.",
