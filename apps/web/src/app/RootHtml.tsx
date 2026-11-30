@@ -2,6 +2,7 @@ import { inter, geistMono, bodoniModa } from "@/styles/fonts";
 import "@/styles/globals.scss";
 import type { ReactNode } from "react";
 import HtmlBootstrapSync from "@/components/HtmlBootstrapSync/HtmlBootstrapSync";
+import { DESIGN_BG_BASE_COLORS } from "@/lib/designBackground";
 import { getDirectApiOrigin, getHttpApiBase } from "@/lib/apiBase";
 
 /**
@@ -15,14 +16,20 @@ const THEME_BOOTSTRAP_SCRIPT = `(function(){try{var t=localStorage.getItem("them
  * `?design=off` выключает (запоминается в localStorage), `?design=v2` включает обратно. Новый дизайн всегда тёмный.
  * Выполняется до первого paint, после скрипта темы.
  */
-const DESIGN_BOOTSTRAP_SCRIPT = `(function(){try{var h=document.documentElement,q=new URLSearchParams(location.search).get("design"),on=true,v=null;try{if(q==="v2"||q==="off")localStorage.setItem("design",q);v=localStorage.getItem("design");}catch(e){}if(v==="off")on=false;if(on){h.setAttribute("data-design","v2");h.setAttribute("data-design-bg","forest");try{var g=localStorage.getItem("christapp:designBg");if(g==="plum"||g==="night"||g==="forest"||g==="desert")h.setAttribute("data-design-bg",g);}catch(e){}}}catch(e){}})();`;
+const DESIGN_BOOTSTRAP_SCRIPT = `(function(){try{var h=document.documentElement,q=new URLSearchParams(location.search).get("design"),on=true,v=null;try{if(q==="v2"||q==="off")localStorage.setItem("design",q);v=localStorage.getItem("design");}catch(e){}if(v==="off")on=false;if(on){h.setAttribute("data-design","v2");h.setAttribute("data-design-bg","forest");try{var g=localStorage.getItem("christapp:designBg");if(g==="plum"||g==="night"||g==="forest"||g==="desert"||/^scene-(forest|sunset|night|sky|lavender|desert|sea|mountains|autumn|winter)$/.test(g))h.setAttribute("data-design-bg",g);}catch(e){}}}catch(e){}})();`;
 
 /**
  * Критичний CSS, який фарбує html/body у колір теми ще до того, як завантажиться і
  * розпарситься основний stylesheet — без нього перший кадр малюється білим за замовчуванням.
  * Дублює `--background` з `globals.scss` (dark = дефолт, light — під атрибутом теми).
  */
-const CRITICAL_THEME_CSS = `html,body{background:#17151a;color-scheme:dark}html[data-theme="light"],html[data-theme="light"] body{background:#f8f2e9;color-scheme:light}html[data-design="v2"],html[data-design="v2"] body{background:#06120d;color-scheme:dark}html[data-design="v2"][data-theme="light"],html[data-design="v2"][data-theme="light"] body{background:#f6e6ee;color-scheme:light}html[data-design="v2"][data-theme="dark"][data-design-bg="plum"],html[data-design="v2"][data-theme="dark"][data-design-bg="plum"] body{background:#160e1f}html[data-design="v2"][data-theme="dark"][data-design-bg="night"],html[data-design="v2"][data-theme="dark"][data-design-bg="night"] body{background:#070b16}html[data-design="v2"][data-theme="dark"][data-design-bg="forest"],html[data-design="v2"][data-theme="dark"][data-design-bg="forest"] body{background:#06120d}html[data-design="v2"][data-theme="dark"][data-design-bg="desert"],html[data-design="v2"][data-theme="dark"][data-design-bg="desert"] body{background:#12100e}`;
+const CRITICAL_THEME_CSS = `html,body{background:#17151a;color-scheme:dark}html[data-theme="light"],html[data-theme="light"] body{background:#f8f2e9;color-scheme:light}html[data-design="v2"],html[data-design="v2"] body{background:#06120d;color-scheme:dark}html[data-design="v2"][data-theme="light"],html[data-design="v2"][data-theme="light"] body{background:#f6e6ee;color-scheme:light}html[data-design="v2"][data-theme="dark"][data-design-bg="plum"],html[data-design="v2"][data-theme="dark"][data-design-bg="plum"] body{background:#160e1f}` +
+  Object.entries(DESIGN_BG_BASE_COLORS)
+    .map(([id, [dark, light]]) => {
+      const sel = (theme: string) => `html[data-design="v2"][data-theme="${theme}"][data-design-bg="${id}"],html[data-design="v2"][data-theme="${theme}"][data-design-bg="${id}"] body`;
+      return `${sel("dark")}{background:${dark}}${sel("light")}{background:${light}}`;
+    })
+    .join("");
 
 /**
  * Health-check бекенду стартує тут, у <head>, ще до завантаження React-бандла —

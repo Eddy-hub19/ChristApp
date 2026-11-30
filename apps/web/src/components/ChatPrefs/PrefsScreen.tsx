@@ -9,11 +9,14 @@ export default function PrefsScreen({
   title,
   backLabel,
   onClose,
+  appBackground = false,
   children,
 }: {
   title: string;
   backLabel: string;
   onClose: () => void;
+  /** Рисовать выбранный фон приложения вместо плотной подложки (экран «Фон приложения»: выбор виден сразу). */
+  appBackground?: boolean;
   children: ReactNode;
 }) {
   useEffect(() => {
@@ -25,7 +28,7 @@ export default function PrefsScreen({
   }, [onClose]);
 
   return createPortal(
-    <div className={base.screen} role="dialog" aria-modal="true" aria-label={title}>
+    <div className={base.screen} role="dialog" aria-modal="true" aria-label={title} data-prefs-app-bg={appBackground ? "" : undefined}>
       <header className={base.screenHead}>
         <button type="button" className={base.back} onClick={onClose} aria-label={backLabel} autoFocus>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

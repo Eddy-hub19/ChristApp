@@ -47,6 +47,7 @@ import LanguageSwitcher from "@/components/LanguageSwitcher/LanguageSwitcher";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import BubbleStyleSettings, { BubbleStyleRow } from "@/components/BubbleStyleSettings/BubbleStyleSettings";
+import { ProfileEditRow } from "@/components/ChatPrefs/ChatPrefsRows";
 import { canUseBubbleStyles } from "@/lib/bubbleStyles";
 import ChatBackgroundSettings from "@/components/ChatPrefs/ChatBackgroundSettings";
 import ChatLayoutSettings, { ChatLayoutRow } from "@/components/ChatPrefs/ChatLayoutSettings";
@@ -88,6 +89,21 @@ export default function ProfilePage() {
   const [bubbleSettingsOpen, setBubbleSettingsOpen] = useState(false);
   const [bgSettingsOpen, setBgSettingsOpen] = useState(false);
   const [designBgOpen, setDesignBgOpen] = useState(false);
+  /* Блок «Настройки» по умолчанию свёрнут; выбор помним в этом браузере (читаем после монтирования, чтобы не ломать гидрацию). */
+  const [settingsCollapsed, setSettingsCollapsed] = useState(true);
+  useEffect(() => {
+    try {
+      setSettingsCollapsed(window.localStorage.getItem("christapp:profileSettingsCollapsed") !== "0");
+    } catch {}
+  }, []);
+  const toggleSettingsCollapsed = () => {
+    setSettingsCollapsed((v) => {
+      try {
+        window.localStorage.setItem("christapp:profileSettingsCollapsed", v ? "0" : "1");
+      } catch {}
+      return !v;
+    });
+  };
   const [chatLayoutOpen, setChatLayoutOpen] = useState(false);
   const [fontSettingsOpen, setFontSettingsOpen] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
@@ -459,9 +475,12 @@ export default function ProfilePage() {
     enabled: Boolean(user) && hydrated && Boolean(getAuthToken()),
   });
 
+  /** Строка «Редактировать профиль» в «Настройках»: открывает форму над блоком и прокручивает к ней. */
   const openProfileEditFromSettings = () => {
-    closeSettingsMenu();
     setShowProfileEdit(true);
+    window.requestAnimationFrame(() => {
+      document.getElementById("profile-edit")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
   };
 
   /** «Звонки» и «Звук звонка»: сразу применяем локально, на сервер уходит PATCH; при ошибке откатываем. */
@@ -681,16 +700,6 @@ export default function ProfilePage() {
                   type="button"
                   className={styles.menuItem}
                   role="menuitem"
-                  onClick={openProfileEditFromSettings}
-                >
-                  <span>{t("menuEdit")}</span>
-                  <span className={styles.menuHint}>{t("menuEditHint")}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={styles.menuItem}
-                  role="menuitem"
                   onClick={openNotificationsFromMenu}
                 >
                   <span>{t("menuNotifications")}</span>
@@ -805,7 +814,7 @@ export default function ProfilePage() {
       </div>
 
       {showProfileEdit ? (
-        <div className={styles.profileEdit}>
+        <div className={styles.profileEdit} id="profile-edit">
           <label className={styles.profileLabel}>
             {t("nick")}
             <input
@@ -899,7 +908,20 @@ export default function ProfilePage() {
       {/* «Налаштування»: строки всегда видны (без аккордеонов). «Вигляд повідомлень» при BUBBLE_STYLES_ACCESS = "admin" (тестовый режим) - только админу;
           «Фон чату» и «Шрифт» - всем. Каждая строка открывает свой экран с кнопкой «Назад». */}
       <section className={styles.settingsSection} aria-label={tBubbles("settingsTitle")}>
-        <h2 className={styles.settingsSectionTitle}>{tBubbles("settingsTitle")}</h2>
+        <button
+          type="button"
+          className={styles.settingsToggle}
+          onClick={toggleSettingsCollapsed}
+          aria-expanded={!settingsCollapsed}
+        >
+          <span className={styles.settingsSectionTitle}>{tBubbles("settingsTitle")}</span>
+          <svg className={`${styles.settingsChevron} ${settingsCollapsed ? styles.settingsChevronCollapsed : ""}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+        {settingsCollapsed ? null : (
+          <>
+        <ProfileEditRow onOpen={openProfileEditFromSettings} />
         {canUseBubbleStyles(user?.username) ? <BubbleStyleRow onOpen={() => setBubbleSettingsOpen(true)} /> : null}
         <DesignBackgroundRow onOpen={() => setDesignBgOpen(true)} />
         <ChatLayoutRow onOpen={() => setChatLayoutOpen(true)} />
@@ -907,10 +929,24 @@ export default function ProfilePage() {
         <FontRow onOpen={() => setFontSettingsOpen(true)} />
         <GoogleSettingsRow />
         <AnalyticsSettingsRow />
+          </>
+        )}
+      </section>
+      <section className={styles.settingsSection} aria-label={t("supportTitle")}>
+        <h2 className={styles.settingsSectionTitle}>{t("supportTitle")}</h2>
+        <a className={styles.supportLink} href="https://t.me/EEddy25" target="_blank" rel="noopener noreferrer">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M21.9 4.3 18.7 19.4c-.2 1-.8 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.8 8.8-8c.4-.3-.1-.5-.6-.2L6.6 13.2 2 11.8c-1-.3-1-1 .2-1.5L20.2 3.4c.9-.3 1.6.2 1.7.9Z" />
+          </svg>
+          <span className={styles.supportText}>
+            <span>{t("supportText")}</span>
+            <span className={styles.supportHandle}>@EEddy25</span>
+          </span>
+        </a>
       </section>
       {bubbleSettingsOpen ? <BubbleStyleSettings onClose={() => setBubbleSettingsOpen(false)} /> : null}
       {chatLayoutOpen ? <ChatLayoutSettings onClose={() => setChatLayoutOpen(false)} /> : null}
-      {designBgOpen ? <DesignBackgroundSettings onClose={() => setDesignBgOpen(false)} /> : null}
+      {designBgOpen ? <DesignBackgroundSettings onClose={() => setDesignBgOpen(false)} username={user?.username} /> : null}
       {bgSettingsOpen ? <ChatBackgroundSettings scope={{ kind: "default" }} onClose={() => setBgSettingsOpen(false)} /> : null}
       {fontSettingsOpen ? <FontSettings onClose={() => setFontSettingsOpen(false)} /> : null}
 

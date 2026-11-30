@@ -568,8 +568,8 @@ const ChatList = ({
               <span className={styles.promoTitle}>{t("promo.flockTitle")}</span>
               <span className={styles.promoText}>{t(flockEntered ? "promo.flockTextReturning" : "promo.flockText")}</span>
               <span className={`${styles.promoArt} ${styles.promoSheep}`} aria-hidden>
-                <SkinPreview skinId={0} size={46} />
-                <SkinPreview skinId={1} size={46} />
+                <SkinPreview skinId={62} size={50} />
+                <SkinPreview skinId={68} size={50} />
               </span>
               <span className={styles.promoCta}>{t("promo.flockCta")}</span>
             </Link>

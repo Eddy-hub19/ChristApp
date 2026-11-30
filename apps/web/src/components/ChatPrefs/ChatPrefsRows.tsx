@@ -49,3 +49,23 @@ export function FontRow({ onOpen }: { onOpen: () => void }) {
     </button>
   );
 }
+
+/** Строка «Редактировать профиль» в «Налаштування»: ник, @username, о себе. */
+export function ProfileEditRow({ onOpen }: { onOpen: () => void }) {
+  const t = useTranslations("profile");
+  return (
+    <button type="button" className={base.row} onClick={onOpen}>
+      <span className={base.rowIcon} aria-hidden>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 20h9" />
+          <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        </svg>
+      </span>
+      <span className={base.rowTitle}>{t("menuEdit")}</span>
+      <span className={base.current}>
+        <span className={base.currentName}>{t("menuEditHint")}</span>
+      </span>
+      <RowChevron />
+    </button>
+  );
+}

@@ -6,13 +6,13 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  height: 30px;
-  padding: 0 9px 0 6px;
+  gap: 4px;
+  height: 38px;
+  padding: 0 12px 0 7px;
   border: 1px solid transparent;
   border-radius: 999px;
   font: inherit;
-  font-size: 13px;
+  font-size: 17px;
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -31,7 +31,7 @@
   border-color: color-mix(in srgb, #ff8a1f 45%, transparent);
 
   .flame {
-    filter: drop-shadow(0 0 4px rgba(255, 138, 31, 0.65));
+    filter: drop-shadow(0 0 6px rgba(255, 120, 20, 0.75));
   }
 }
 

@@ -488,3 +488,92 @@ html[data-design="v2"] [data-bubble-style-card="dove"],
 html[data-design="v2"] [data-bubble-style-card="ichthys"] {
   display: none;
 }
+
+/* ───────── Иллюстрированные фоны (только админ) ─────────
+   Картинки лежат в public/design-bg/scene-<имя>-<dark|light>.svg (генератор: scripts/generate-design-bgs.mjs).
+   Для каждого фона: тёмная и светлая тема. Поля: тёмная база, тёмные поверхности (rgb), светлая база, текст, заголовок,
+   акцент, граница стекла (rgb), поворот оттенка для иконок в светлой теме. */
+$scene-bgs: (
+  "forest": (#06140d, "10, 34, 24", #e7f2e9, #14301f, #1f5a3a, #3f9a68, "40, 110, 70", 105),
+  "sunset": (#1a1030, "40, 22, 56", #f6e6ee, #33183f, #7a3a78, #c86a8a, "150, 70, 120", 300),
+  "night": (#070e22, "12, 24, 54", #e5edf9, #14213d, #23467a, #3a6fc4, "50, 90, 160", 185),
+  "sky": (#0e2a52, "18, 48, 92", #e6f1fb, #12294a, #1f5a9a, #3a86d4, "50, 110, 180", 190),
+  "lavender": (#1e1236, "42, 26, 70", #efe8f8, #271842, #5a3a9a, #8a64cc, "110, 80, 170", 245),
+  "desert": (#2a1a10, "58, 36, 22", #f6ebdc, #2b1c10, #7a4a1e, #c8843a, "160, 110, 60", 5),
+  "sea": (#08224a, "14, 44, 88", #e3f0fa, #0f2a4a, #1a5a96, #2f86c8, "40, 110, 170", 190),
+  "mountains": (#0c2230, "18, 48, 66", #e6f0f8, #12283a, #2a5a80, #3a86b4, "50, 100, 150", 195),
+  "autumn": (#2a1208, "62, 30, 14", #f8ebdc, #33180a, #8a3e12, #d87a24, "170, 90, 40", 355),
+  "winter": (#101c24, "24, 40, 52", #edf3f7, #16262f, #2e5a6a, #4a8aa0, "70, 110, 130", 185),
+);
+
+@each $name, $c in $scene-bgs {
+  $id: "scene-#{$name}";
+  $dark: url("/design-bg/scene-#{$name}-dark.svg") center / cover no-repeat;
+  $light: url("/design-bg/scene-#{$name}-light.svg") center / cover no-repeat;
+  $hue: nth($c, 8);
+
+  html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] {
+    background: #{nth($c, 1)};
+    --v2-base: #{nth($c, 1)};
+    --chat-column-surface: rgba(#{nth($c, 2)}, 0.5);
+    --surface: rgba(#{nth($c, 2)}, 0.62);
+    --surface-elevated: rgba(#{nth($c, 2)}, 0.5);
+    --design-bg-image: #{$dark};
+  }
+  html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] [data-design-backdrop] {
+    background: $dark;
+
+    > i {
+      display: none;
+    }
+  }
+  html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] [role="dialog"][aria-modal="true"] {
+    --surface-elevated: #{nth($c, 1)};
+  }
+
+  html[data-design="v2"][data-theme="light"][data-design-bg="#{$id}"] {
+    --v2-glass-border: rgba(#{nth($c, 7)}, 0.3);
+    --v2-glass-shadow: 0 14px 30px -18px rgba(#{nth($c, 7)}, 0.45);
+    --v2-text: #{nth($c, 4)};
+    --v2-title: #{nth($c, 5)};
+    --v2-icon-filter: brightness(0) saturate(100%) invert(22%) sepia(35%) saturate(900%) hue-rotate(#{$hue}deg);
+    --v2-nav-icon-filter: brightness(0) saturate(100%) invert(18%) sepia(25%) saturate(700%) hue-rotate(#{$hue}deg);
+    --v2-logo-filter: brightness(0) saturate(100%) invert(22%) sepia(35%) saturate(900%) hue-rotate(#{$hue}deg);
+    --foreground: #{nth($c, 4)};
+    --accent: #{nth($c, 6)};
+    --accent-soft: #{nth($c, 5)};
+    --line-soft: rgba(#{nth($c, 7)}, 0.3);
+    --text-muted: rgba(#{red(nth($c, 4))}, #{green(nth($c, 4))}, #{blue(nth($c, 4))}, 0.7);
+    --text-dim: rgba(#{red(nth($c, 4))}, #{green(nth($c, 4))}, #{blue(nth($c, 4))}, 0.55);
+    --chat-column-surface: rgba(255, 255, 255, 0.5);
+    --surface: rgba(255, 255, 255, 0.66);
+    --surface-elevated: rgba(255, 255, 255, 0.55);
+    --v2-base: #{nth($c, 3)};
+    background: #{nth($c, 3)};
+    --design-bg-image: #{$light};
+  }
+  html[data-design="v2"][data-theme="light"][data-design-bg="#{$id}"] [data-design-backdrop] {
+    background: $light;
+
+    > i {
+      display: none;
+    }
+  }
+  html[data-design="v2"][data-theme="light"][data-design-bg="#{$id}"] [role="dialog"][aria-modal="true"] {
+    --surface-elevated: #{lighten(nth($c, 3), 3%)};
+  }
+
+  /* Миниатюра в настройках: картинка под текущую тему. */
+  html[data-design="v2"][data-theme="dark"] [data-design-thumb="#{$id}"] {
+    background: $dark;
+  }
+  html[data-design="v2"][data-theme="light"] [data-design-thumb="#{$id}"] {
+    background: $light;
+  }
+}
+
+/* Экран «Фон приложения»: сам рисует выбранный фон, чтобы выбор был виден сразу (--design-bg-image меняется вместе с фоном и темой). */
+html[data-design="v2"] [role="dialog"][aria-modal="true"][data-prefs-app-bg] {
+  background: var(--design-bg-image), var(--v2-base, #06120d);
+  background-attachment: fixed;
+}

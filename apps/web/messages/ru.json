@@ -170,13 +170,24 @@
     }
   },
   "designBackground": {
+    "scenesTitle": "Специальные фоны",
     "title": "Фон приложения",
     "hint": "Фон виден только вам и хранится в этом браузере.",
     "items": {
       "plum": "Сливовый закат",
       "night": "Ночная синева",
       "forest": "Зелёный лес",
-      "desert": "Пустыня"
+      "desert": "Пустыня",
+      "scene-forest": "Зелёный лес",
+      "scene-sunset": "Закат",
+      "scene-night": "Ночная синева",
+      "scene-sky": "Небо",
+      "scene-lavender": "Лаванда",
+      "scene-desert": "Пустыня",
+      "scene-sea": "Море",
+      "scene-mountains": "Горы",
+      "scene-autumn": "Осенний лес",
+      "scene-winter": "Зимний лес"
     }
   },
   "chatBackground": {
@@ -545,6 +556,8 @@
     }
   },
   "profile": {
+    "supportTitle": "Поддержка",
+    "supportText": "Вопросы, баги или идеи — пишите в Telegram",
     "iconCredits": {
       "title": "Авторы иконок",
       "note": "часть игровых иконок взята с game-icons.net, лицензия Creative Commons Attribution 3.0."
@@ -692,7 +705,7 @@
       "badge": "Новое",
       "flockTitle": "Играй в Отару",
       "flockText": "Заходи и получи 20 рубинов, попробуй новую игру",
-      "flockTextReturning": "Заходите поиграйте с командой",
+      "flockTextReturning": "Поиграйте на новой карте",
       "flockCta": "Играть",
       "cinemaTitle": "Смотрим вместе",
       "cinemaText": "Смотрите видео вместе, как в одном зале",

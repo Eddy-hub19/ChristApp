@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect } from "react";
+import { isDesignBackgroundId } from "@/lib/designBackground";
 
 /**
  * Повторно применяет к `<html>` атрибуты темы и дизайна, которые при загрузке документа ставят blocking-скрипты
@@ -35,7 +36,7 @@ export default function HtmlBootstrapSync() {
       const bg = read("christapp:designBg");
       h.setAttribute(
         "data-design-bg",
-        bg === "plum" || bg === "night" || bg === "forest" || bg === "desert" ? bg : "forest",
+        isDesignBackgroundId(bg) ? bg : "forest",
       );
     }
   }, []);
