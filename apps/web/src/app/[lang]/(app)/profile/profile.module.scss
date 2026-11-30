@@ -815,6 +815,54 @@
       font-weight: 600;
       font-size: 14px;
     }
+
+    .settingsToggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 2px 0 6px;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .settingsChevron {
+      flex: none;
+      opacity: 0.7;
+      transition: transform 0.2s ease;
+    }
+
+    .settingsChevronCollapsed {
+      transform: rotate(-90deg);
+    }
+
+    .supportLink {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0 10px;
+      color: var(--foreground);
+      text-decoration: none;
+    }
+
+    .supportText {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--text-muted);
+    }
+
+    .supportHandle {
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--accent);
+    }
   }
 
   .savedVersesSection {
@@ -1142,8 +1190,8 @@ html[data-theme="dark"] .profile {
 
     /* Значок серии - у нижнего правого края аватара. */
     .streakCorner {
-      top: 100px;
-      left: calc(50% + 34px);
+      top: 96px;
+      left: calc(50% + 30px);
       right: auto;
     }
 

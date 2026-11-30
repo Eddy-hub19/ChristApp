@@ -4,12 +4,28 @@
  * (DESIGN_BOOTSTRAP_SCRIPT в app/layout.tsx). Стили - styles/designV2.scss.
  */
 export const DESIGN_BACKGROUNDS = ["plum", "night", "forest", "desert"] as const;
-export type DesignBackgroundId = (typeof DESIGN_BACKGROUNDS)[number];
+/** Иллюстрированные фоны: видит и выбирает только админ (позже - по рекламе). Картинки: public/design-bg, стили: designV2.scss. */
+export const SCENE_BACKGROUNDS = [
+  "scene-forest",
+  "scene-sunset",
+  "scene-night",
+  "scene-sky",
+  "scene-lavender",
+  "scene-desert",
+  "scene-sea",
+  "scene-mountains",
+  "scene-autumn",
+  "scene-winter",
+] as const;
+export type DesignBackgroundId = (typeof DESIGN_BACKGROUNDS)[number] | (typeof SCENE_BACKGROUNDS)[number];
 export const DEFAULT_DESIGN_BACKGROUND: DesignBackgroundId = "forest";
 export const DESIGN_BG_STORAGE_KEY = "christapp:designBg";
 
 export const isDesignBackgroundId = (v: unknown): v is DesignBackgroundId =>
-  typeof v === "string" && (DESIGN_BACKGROUNDS as readonly string[]).includes(v);
+  typeof v === "string" &&
+  ((DESIGN_BACKGROUNDS as readonly string[]).includes(v) || (SCENE_BACKGROUNDS as readonly string[]).includes(v));
+
+export const isSceneBackground = (v: string): boolean => (SCENE_BACKGROUNDS as readonly string[]).includes(v);
 
 export function getDesignBackground(): DesignBackgroundId {
   if (typeof document === "undefined") return DEFAULT_DESIGN_BACKGROUND;
@@ -25,3 +41,20 @@ export function setDesignBackground(id: DesignBackgroundId) {
     window.localStorage.setItem(DESIGN_BG_STORAGE_KEY, id);
   } catch {}
 }
+
+/** Базовые цвета фонов [тёмная, светлая тема] для критичного CSS первого кадра (RootHtml): без них до загрузки stylesheet виден зелёный/розовый фон по умолчанию. Дублируют designV2.scss. */
+export const DESIGN_BG_BASE_COLORS: Record<string, [string, string]> = {
+  forest: ["#06120d", "#e7f2e9"],
+  night: ["#070b16", "#e5edf9"],
+  desert: ["#12100e", "#f4ede2"],
+  "scene-forest": ["#06140d", "#e7f2e9"],
+  "scene-sunset": ["#1a1030", "#f6e6ee"],
+  "scene-night": ["#070e22", "#e5edf9"],
+  "scene-sky": ["#0e2a52", "#e6f1fb"],
+  "scene-lavender": ["#1e1236", "#efe8f8"],
+  "scene-desert": ["#2a1a10", "#f6ebdc"],
+  "scene-sea": ["#08224a", "#e3f0fa"],
+  "scene-mountains": ["#0c2230", "#e6f0f8"],
+  "scene-autumn": ["#2a1208", "#f8ebdc"],
+  "scene-winter": ["#101c24", "#edf3f7"],
+};

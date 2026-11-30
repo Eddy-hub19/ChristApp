@@ -6,10 +6,12 @@ import { Image as ImageIcon } from "lucide-react";
 import {
   DEFAULT_DESIGN_BACKGROUND,
   DESIGN_BACKGROUNDS,
+  SCENE_BACKGROUNDS,
   getDesignBackground,
   setDesignBackground,
   type DesignBackgroundId,
 } from "@/lib/designBackground";
+import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
 import PrefsScreen, { RowChevron } from "./PrefsScreen";
 import base from "@/components/BubbleStyleSettings/BubbleStyleSettings.module.scss";
 import styles from "./DesignBackgroundSettings.module.scss";
@@ -45,28 +47,38 @@ export function DesignBackgroundRow({ onOpen }: { onOpen: () => void }) {
 }
 
 /** Экран выбора фона приложения: две карточки с превью. */
-export default function DesignBackgroundSettings({ onClose }: { onClose: () => void }) {
+export default function DesignBackgroundSettings({ onClose, username }: { onClose: () => void; username?: string | null }) {
   const t = useTranslations("designBackground");
   const tBg = useTranslations("chatBackground");
   const [current, choose] = useDesignBackground();
+  const isAdmin = canSeeAdminPanelNav(username);
+  const card = (id: DesignBackgroundId) => (
+    <button
+      key={id}
+      type="button"
+      role="radio"
+      aria-checked={current === id}
+      className={`${styles.card} ${current === id ? styles.cardActive : ""}`}
+      onClick={() => choose(id)}
+    >
+      <span className={styles.preview} data-design-thumb={id} aria-hidden />
+      <span className={styles.name}>{t(`items.${id}`)}</span>
+    </button>
+  );
   return (
-    <PrefsScreen title={t("title")} backLabel={tBg("back")} onClose={onClose}>
+    <PrefsScreen title={t("title")} backLabel={tBg("back")} onClose={onClose} appBackground>
       <p className={styles.hint}>{t("hint")}</p>
       <div className={styles.grid} role="radiogroup" aria-label={t("title")}>
-        {DESIGN_BACKGROUNDS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="radio"
-            aria-checked={current === id}
-            className={`${styles.card} ${current === id ? styles.cardActive : ""}`}
-            onClick={() => choose(id)}
-          >
-            <span className={styles.preview} data-design-thumb={id} aria-hidden />
-            <span className={styles.name}>{t(`items.${id}`)}</span>
-          </button>
-        ))}
+        {DESIGN_BACKGROUNDS.map(card)}
       </div>
+      {isAdmin ? (
+        <>
+          <h3 className={styles.sectionTitle}>{t("scenesTitle")}</h3>
+          <div className={styles.grid} role="radiogroup" aria-label={t("scenesTitle")}>
+            {SCENE_BACKGROUNDS.map(card)}
+          </div>
+        </>
+      ) : null}
     </PrefsScreen>
   );
 }

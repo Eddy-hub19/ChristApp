@@ -72,28 +72,27 @@ export default function StreakBadge({ streak, countedToday, className }: StreakB
         <svg
           className={`${styles.flame} ${active && animate ? styles.flameIntro : ""}`}
           viewBox="0 0 24 24"
-          width="20"
-          height="20"
+          width="28"
+          height="28"
           aria-hidden="true"
         >
           <defs>
-            <linearGradient id={gradientId} x1="12" y1="2" x2="12" y2="22" gradientUnits="userSpaceOnUse">
-              <stop offset="0" stopColor={active ? "#ffd54a" : "#b3b3b3"} />
-              <stop offset="0.55" stopColor={active ? "#ff8a1f" : "#8f8f8f"} />
-              <stop offset="1" stopColor={active ? "#e8431a" : "#707070"} />
+            <linearGradient id={gradientId} x1="12" y1="2" x2="12" y2="23" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stopColor={active ? "#ffb300" : "#b8b8b8"} />
+              <stop offset="0.5" stopColor={active ? "#ff6a00" : "#8f8f8f"} />
+              <stop offset="1" stopColor={active ? "#e11d1d" : "#6c6c6c"} />
             </linearGradient>
           </defs>
+          {/* Внешнее пламя: классическая «капля» с язычком слева. */}
           <path
             fill={`url(#${gradientId})`}
-            d="M12.6 2.2c.5 3.1-1 4.6-2.4 6.2C8.8 10 7.5 11.7 7.5 14.2c0 1.5.6 2.9 1.6 3.8-.2-1.6.5-2.9 1.5-3.9.9-.9 1.6-1.9 1.7-3.4 2.6 1.7 4.2 4.1 4.2 6.8 0 3.2-2.5 5.5-5.5 5.5S5 20.7 5 17.4c0-2.3 1-4.2 2.3-5.8C9.2 9.3 12 7.2 12.6 2.2z"
+            d="M12.4 1.6c.3 3.2 2.4 5 4 7.1 1.5 2 2.6 4 2.6 6.6 0 4.2-3.1 7.2-7 7.2s-7-3-7-7.2c0-2.5 1.1-4.3 2.6-5.9.2 1.6.9 2.6 2 3.1-.4-3.9.6-7.6 2.8-10.9z"
           />
-          {active ? (
-            <path
-              fill="#fff3c4"
-              fillOpacity="0.85"
-              d="M12 21.3c-1.7 0-3-1.2-3-2.9 0-1.2.6-2 1.4-2.8.5 1.1 1.4 1.5 2 1.1 1.2.9 2.6 1.6 2.6 2.7 0 1.1-1.2 1.9-3 1.9z"
-            />
-          ) : null}
+          {/* Внутреннее ядро: светлый язычок. */}
+          <path
+            fill={active ? "#ffe680" : "#d4d4d4"}
+            d="M12 12.4c1.6 2 3.2 3.4 3.2 5.6 0 1.9-1.4 3.4-3.2 3.4s-3.2-1.5-3.2-3.4c0-2.2 1.6-3.6 3.2-5.6z"
+          />
         </svg>
         <span className={styles.count}>{streak}</span>
       </button>

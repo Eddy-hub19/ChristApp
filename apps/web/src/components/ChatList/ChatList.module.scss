@@ -1294,10 +1294,10 @@ html[data-theme="light"] .chatListSection {
 /* «Отара»: зелёная лужайка, трава растёт по нижнему и верхнему краю и по бокам-уголкам. */
 :global(html[data-design="v2"]) .promoFlock {
   border-color: rgba(88, 190, 118, 0.55);
-  /* Фон - карта «Небесные террасы» (public/flock/terraces-banner.svg) под тёмной вуалью, чтобы читался текст. */
+  /* Фон - карта «Остров сокровищ» (public/flock/treasure-banner.svg) под тёмной вуалью, чтобы читался текст. */
   background:
-    linear-gradient(180deg, rgba(14, 38, 66, 0.58), rgba(14, 38, 66, 0.44) 55%, rgba(14, 38, 66, 0.6)),
-    url("/flock/terraces-banner.svg") center / cover no-repeat,
+    linear-gradient(180deg, rgba(8, 28, 48, 0.5), rgba(8, 28, 48, 0.38) 55%, rgba(8, 28, 48, 0.55)),
+    url("/flock/treasure-banner.svg") center / cover no-repeat,
     var(--v2-glass-bg);
 
   .promoTitle,
@@ -1313,21 +1313,21 @@ html[data-theme="light"] .chatListSection {
     left: 0;
     right: 0;
     pointer-events: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='16' viewBox='0 0 36 16'%3E%3Cpath d='M0 16 L3 4 L6 16 M5 16 L9 1 L13 16 M12 16 L15 6 L18 16 M17 16 L22 2 L26 16 M25 16 L28 7 L31 16 M30 16 L34 3 L36 16 Z' fill='%2342a85f'/%3E%3Cpath d='M2 16 L6 7 L9 16 M14 16 L18 8 L21 16 M27 16 L31 8 L34 16 Z' fill='%232f8a4a'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='16' viewBox='0 0 48 16'%3E%3Cpath d='M0 8 Q12 -2 24 8 T48 8 V16 H0 Z' fill='%232f8fc4'/%3E%3Cpath d='M0 8 Q12 -2 24 8 T48 8' fill='none' stroke='%23e8f7ff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
     background-repeat: repeat-x;
   }
 
   &::after {
     bottom: -1px;
     height: 16px;
-    background-size: 36px 16px;
+    background-size: 48px 16px;
     background-position: 0 bottom;
   }
 
   &::before {
     top: -1px;
-    height: 9px;
-    background-size: 22px 9px;
+    height: 12px;
+    background-size: 36px 12px;
     transform: scaleY(-1);
     opacity: 0.7;
   }

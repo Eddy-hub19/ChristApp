@@ -170,13 +170,24 @@
     }
   },
   "designBackground": {
+    "scenesTitle": "Спеціальні фони",
     "title": "Фон застосунку",
     "hint": "Фон бачите лише ви, він зберігається в цьому браузері.",
     "items": {
       "plum": "Слив’яний захід",
       "night": "Нічна синь",
       "forest": "Зелений ліс",
-      "desert": "Пустеля"
+      "desert": "Пустеля",
+      "scene-forest": "Зелений ліс",
+      "scene-sunset": "Захід",
+      "scene-night": "Нічна синь",
+      "scene-sky": "Небо",
+      "scene-lavender": "Лаванда",
+      "scene-desert": "Пустеля",
+      "scene-sea": "Море",
+      "scene-mountains": "Гори",
+      "scene-autumn": "Осінній ліс",
+      "scene-winter": "Зимовий ліс"
     }
   },
   "chatBackground": {
@@ -545,6 +556,8 @@
     }
   },
   "profile": {
+    "supportTitle": "Підтримка",
+    "supportText": "Питання, баги чи ідеї — пишіть у Telegram",
     "iconCredits": {
       "title": "Автори іконок",
       "note": "частину ігрових іконок узято з game-icons.net, ліцензія Creative Commons Attribution 3.0."
@@ -692,7 +705,7 @@
       "badge": "Нове",
       "flockTitle": "Грай в Отару",
       "flockText": "Заходь і отримай 20 рубінів, спробуй нову гру",
-      "flockTextReturning": "Заходьте пограти з командою",
+      "flockTextReturning": "Пограйте на новій карті",
       "flockCta": "Грати",
       "cinemaTitle": "Дивимось разом",
       "cinemaText": "Дивіться відео разом, як в одній залі",

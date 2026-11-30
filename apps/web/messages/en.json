@@ -170,13 +170,24 @@
     }
   },
   "designBackground": {
+    "scenesTitle": "Special backgrounds",
     "title": "App background",
     "hint": "Only you see it; it is saved in this browser.",
     "items": {
       "plum": "Plum sunset",
       "night": "Midnight blue",
       "forest": "Forest green",
-      "desert": "Desert"
+      "desert": "Desert",
+      "scene-forest": "Green forest",
+      "scene-sunset": "Sunset",
+      "scene-night": "Midnight blue",
+      "scene-sky": "Sky",
+      "scene-lavender": "Lavender",
+      "scene-desert": "Desert",
+      "scene-sea": "Sea",
+      "scene-mountains": "Mountains",
+      "scene-autumn": "Autumn forest",
+      "scene-winter": "Winter forest"
     }
   },
   "chatBackground": {
@@ -545,6 +556,8 @@
     }
   },
   "profile": {
+    "supportTitle": "Support",
+    "supportText": "Questions, bugs or ideas — message me on Telegram",
     "iconCredits": {
       "title": "Icon credits",
       "note": "some game icons come from game-icons.net, licensed under Creative Commons Attribution 3.0."
@@ -692,7 +705,7 @@
       "badge": "New",
       "flockTitle": "Play Flock",
       "flockText": "Jump in and get 20 rubies, try the new game",
-      "flockTextReturning": "Come play with your team",
+      "flockTextReturning": "Play on the new map",
       "flockCta": "Play",
       "cinemaTitle": "Watch together",
       "cinemaText": "Watch videos together, like in one room",
