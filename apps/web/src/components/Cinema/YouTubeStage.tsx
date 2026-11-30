@@ -296,7 +296,7 @@ const YouTubeStage = forwardRef<YouTubeStageHandle, YouTubeStageProps>(function 
             onReady: (event) => {
               if (disposed) return;
               readyRef.current = true;
-              (event.target as unknown as { unloadModule?: (m: string) => void }).unloadModule?.("captions");
+              hideCaptions(event.target);
               const { volume: v, muted: m } = propsRef.current;
               event.target.setVolume(v);
               if (m) event.target.mute();
@@ -307,6 +307,9 @@ const YouTubeStage = forwardRef<YouTubeStageHandle, YouTubeStageProps>(function 
             onStateChange: (event) => {
               const s = event.data;
               const now = Date.now();
+              // Модуль субтитров YouTube подгружается уже при старте воспроизведения (и заново для каждого видео), а не в onReady:
+              // выгружаем его на каждом PLAYING, иначе авто-субтитры (или «всегда показывать» в аккаунте) вылезают поверх видео.
+              if (s === YT_STATE.PLAYING) hideCaptions(event.target);
 
               if (s === YT_STATE.BUFFERING) {
                 bufferingSince.current ??= now;
@@ -449,5 +452,17 @@ const YouTubeStage = forwardRef<YouTubeStageHandle, YouTubeStageProps>(function 
 
   return <div ref={mountRef} className={styles.playerMount} />;
 });
+
+/** Прячет субтитры плеера YouTube: модуль зовётся «captions» (новый) и «cc» (старый), метод недокументированный - любая ошибка игнорируется. */
+function hideCaptions(player: unknown) {
+  const p = player as { unloadModule?: (m: string) => void; setOption?: (m: string, k: string, v: unknown) => void };
+  try {
+    p.unloadModule?.("captions");
+    p.unloadModule?.("cc");
+    p.setOption?.("captions", "track", {});
+  } catch {
+    /* плеер ещё не готов или метод недоступен */
+  }
+}
 
 export default YouTubeStage;
