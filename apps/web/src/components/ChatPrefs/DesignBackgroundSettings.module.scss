@@ -87,3 +87,45 @@
   font-weight: 700;
   color: var(--foreground);
 }
+
+.brightness {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+
+.brightnessHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.brightnessValue {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.brightnessReset {
+  border: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+.slider {
+  width: 100%;
+  accent-color: #e8bd70;
+  cursor: pointer;
+}

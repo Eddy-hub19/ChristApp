@@ -59,3 +59,42 @@ export const DESIGN_BG_BASE_COLORS: Record<string, [string, string]> = {
   "scene-winter": ["#101c24", "#edf3f7"],
   "scene-hut": ["#0a1422", "#e6eef5"],
 };
+
+/**
+ * Яркость фона приложения, %: 100 - как есть, меньше - затемнение, больше - осветление. Хранится в localStorage и ставится на <html> как
+ * --design-bg-dim / --design-bg-lift (прозрачность чёрного и белого слоя поверх фона; стили - designV2.scss). Те же формулы в
+ * DESIGN_BOOTSTRAP_SCRIPT (RootHtml.tsx), чтобы значение применялось до первого paint.
+ */
+export const BG_BRIGHTNESS_KEY = "christapp:designBgBrightness";
+export const BG_BRIGHTNESS_MIN = 40;
+export const BG_BRIGHTNESS_MAX = 130;
+export const BG_BRIGHTNESS_DEFAULT = 100;
+
+export function clampBrightness(v: number): number {
+  return Math.min(BG_BRIGHTNESS_MAX, Math.max(BG_BRIGHTNESS_MIN, Math.round(v)));
+}
+
+export function getBgBrightness(): number {
+  try {
+    const n = Number(window.localStorage.getItem(BG_BRIGHTNESS_KEY));
+    return Number.isFinite(n) && n > 0 ? clampBrightness(n) : BG_BRIGHTNESS_DEFAULT;
+  } catch {
+    return BG_BRIGHTNESS_DEFAULT;
+  }
+}
+
+export function applyBgBrightness(v: number) {
+  const root = document.documentElement;
+  const dim = v < 100 ? ((100 - v) / 100) * 1.1 : 0;
+  const lift = v > 100 ? ((v - 100) / 100) * 1.2 : 0;
+  root.style.setProperty("--design-bg-dim", dim.toFixed(3));
+  root.style.setProperty("--design-bg-lift", lift.toFixed(3));
+}
+
+export function setBgBrightness(v: number) {
+  const value = clampBrightness(v);
+  applyBgBrightness(value);
+  try {
+    window.localStorage.setItem(BG_BRIGHTNESS_KEY, String(value));
+  } catch {}
+}

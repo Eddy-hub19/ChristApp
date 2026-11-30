@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect } from "react";
-import { DEFAULT_DESIGN_BACKGROUND, isDesignBackgroundId } from "@/lib/designBackground";
+import { applyBgBrightness, DEFAULT_DESIGN_BACKGROUND, getBgBrightness, isDesignBackgroundId } from "@/lib/designBackground";
 
 /**
  * Повторно применяет к `<html>` атрибуты темы и дизайна, которые при загрузке документа ставят blocking-скрипты
@@ -33,6 +33,7 @@ export default function HtmlBootstrapSync() {
 
     if (read("design") !== "off") {
       h.setAttribute("data-design", "v2");
+      applyBgBrightness(getBgBrightness());
       const bg = read("christapp:designBg");
       h.setAttribute(
         "data-design-bg",

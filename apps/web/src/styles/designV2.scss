@@ -578,3 +578,21 @@ html[data-design="v2"] [role="dialog"][aria-modal="true"][data-prefs-app-bg] {
   background: var(--design-bg-image), var(--v2-base, #06120d);
   background-attachment: fixed;
 }
+
+/* Яркость фона: слой чёрного (--design-bg-dim) или белого (--design-bg-lift) поверх фона. Значения ставит lib/designBackground.ts. */
+html[data-design="v2"] [data-design-backdrop]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(rgba(0, 0, 0, var(--design-bg-dim, 0)), rgba(0, 0, 0, var(--design-bg-dim, 0))),
+    linear-gradient(rgba(255, 255, 255, var(--design-bg-lift, 0)), rgba(255, 255, 255, var(--design-bg-lift, 0)));
+}
+html[data-design="v2"] [role="dialog"][aria-modal="true"][data-prefs-app-bg] {
+  background:
+    linear-gradient(rgba(0, 0, 0, var(--design-bg-dim, 0)), rgba(0, 0, 0, var(--design-bg-dim, 0))),
+    linear-gradient(rgba(255, 255, 255, var(--design-bg-lift, 0)), rgba(255, 255, 255, var(--design-bg-lift, 0))),
+    var(--design-bg-image),
+    var(--v2-base, #06120d);
+  background-attachment: fixed;
+}

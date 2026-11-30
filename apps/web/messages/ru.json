@@ -189,6 +189,8 @@
     "off": "Выключен"
   },
   "designBackground": {
+    "brightness": "Яркость фона",
+    "brightnessReset": "Сбросить",
     "soon": "Скоро",
     "scenesTitle": "Специальные фоны",
     "title": "Фон приложения",
