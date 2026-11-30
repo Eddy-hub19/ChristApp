@@ -191,3 +191,38 @@
     animation: none;
   }
 }
+
+/* --- Новогодний фон (новый дизайн): простой и спокойный; светлая и тёмная версии переключаются как «шёлк» и луч --- */
+.festiveLight,
+.festiveDark {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: no-repeat center bottom / cover;
+}
+.festiveLight {
+  background-image: url("/auth/newyear-light.svg");
+}
+.festiveDark {
+  background-image: url("/auth/newyear-dark.svg");
+}
+
+:global(html[data-design="v2"]) {
+  .light,
+  .dark {
+    display: none !important;
+  }
+
+  .festiveLight {
+    display: block;
+  }
+}
+:global(html[data-design="v2"][data-auth-theme="dark"]) {
+  .festiveLight {
+    display: none;
+  }
+
+  .festiveDark {
+    display: block;
+  }
+}
