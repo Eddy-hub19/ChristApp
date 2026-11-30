@@ -1,4 +1,5 @@
 import { drawPalmBush } from "./flockTreasure";
+import { drawCottage } from "./flockSnow";
 import { drawJellyBush, isJellyKind, type JellyKind } from "./flockCandy";
 import { TIGER_SKIN } from "./flockColiseum";
 import { drawTigerCached } from "./flockTiger";
@@ -407,7 +408,7 @@ const THORN_COLORS = {
   night: ["#050813", "#0b1224", "#1a2848", "#5f86e6"],
 } as const;
 /** Вид «куста» карты: bush - зеленый, autumn - желтая осенняя листва, fir - елочка со снежными шапками. */
-export type ThornKind = keyof typeof THORN_COLORS | JellyKind | "palm";
+export type ThornKind = keyof typeof THORN_COLORS | JellyKind | "palm" | "cottage";
 
 /** Осенний куст: поверх тела - мелкие листочки (желтые, золотисто-оранжевые, редкие красно-коричневые). */
 function drawAutumnLeaves(c: CanvasRenderingContext2D, r: number) {
@@ -500,6 +501,17 @@ export function thornSprite(kind: ThornKind = "green") {
     }
     thornCvs[kind] = jv;
     return jv;
+  }
+  if (kind === "cottage") {
+    // «Снежная деревня»: домик-укрытие (вид сверху)
+    const hv = makeCanvas(THORN_PX, THORN_PX);
+    const hc = hv.getContext("2d");
+    if (hc) {
+      hc.translate(THORN_PX / 2, THORN_PX / 2);
+      drawCottage(hc, THORN_PX * 0.47);
+    }
+    thornCvs[kind] = hv;
+    return hv;
   }
   if (kind === "palm") {
     // «Острів скарбів»: пальма-укриття (вид зверху)

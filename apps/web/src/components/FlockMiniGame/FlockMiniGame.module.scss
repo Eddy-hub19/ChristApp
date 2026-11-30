@@ -367,6 +367,19 @@
   }
 }
 
+.snowBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-color: color-mix(in srgb, #7fb4f0 60%, var(--line-soft));
+  background: color-mix(in srgb, #7fb4f0 24%, var(--surface-elevated));
+
+  &:disabled {
+    opacity: 0.55;
+  }
+}
+
 /* «Звужуване коло»: стан кола вгорі по центру (під шапкою), число живих поруч. */
 .circleBanner {
   position: absolute;

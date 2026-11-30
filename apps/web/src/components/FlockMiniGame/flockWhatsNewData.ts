@@ -928,6 +928,28 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    version: 39,
+    date: "2026-11-30",
+    items: [
+      {
+        icon: "leaf",
+        text: {
+          ua: "Нова карта «Засніжене село»",
+          ru: "Новая карта «Снежная деревня»",
+          en: "New “Snow Village” map",
+        },
+      },
+      {
+        icon: "starfall",
+        text: {
+          ua: "Сніжки: збирай і кидай у ворогів",
+          ru: "Снежки: собирай и бросай во врагов",
+          en: "Snowballs: pick up and throw at enemies",
+        },
+      },
+    ],
+  },
 ];
 
 /** Короткие правила для тех, кто заходит в «Отару» впервые. */

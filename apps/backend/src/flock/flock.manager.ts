@@ -170,6 +170,8 @@ class Arena {
   /** «Небо»: останнє розсилання годинника хмар (час світу) і набір pid із «Крильцями». */
   private skySyncAt = -1e9;
   private skyWingsKey = '';
+  /** «Снежная деревня»: когда в последний раз ушла пачка изменений сетки снега. */
+  private snowSyncAt = -1e9;
   /** Високе навантаження: чудовиськ прибрано (першими, до ботів), повертаються після спокійних оцінок. */
   private monstersShed = false;
   private monstersLowStreak = 0;
@@ -329,6 +331,7 @@ class Arena {
     if (this.race) return Math.max(0, Math.min(C.maze.bots.max, C.race.maxParticipants - this.race.humansRacing()));
     if (this.mode === 'circle') return circleBotsForHumans(this.humans);
     const n = botsForHumans(this.humans);
+    if (this.world.snow) return Math.min(n, C.snow.maxBots);
     return this.world.treasure ? Math.min(n, C.treasure.maxBots) : n;
   }
 
@@ -1150,6 +1153,15 @@ class Arena {
         skyMsg = { t: Math.round(w.now), w: wingPids };
       }
     }
+    // «Снежная деревня»: изменения сетки снега пачкой раз в syncMs; снежки на земле, броски и попадания - малыми сообщениями
+    let snowDelta: { c: number[] } | null = null;
+    if (w.snow && w.snow.hasDirty() && w.now - this.snowSyncAt >= C.snow.syncMs) {
+      this.snowSyncAt = w.now;
+      snowDelta = { c: w.snow.drain() };
+    }
+    const sbItemsMsg = w.snowItemAdd.length || w.snowItemDel.length ? { a: w.snowItemAdd, d: w.snowItemDel } : null;
+    const sbShotsMsg = w.snowShotEvents.length ? w.snowShotEvents : null;
+    const sbHitsMsg = w.snowHitEvents.length ? w.snowHitEvents : null;
     const revived = new Set(w.reviveEvents);
     const bossMsgs = this.bossMsgs;
     for (const s of this.sessions.values()) {
@@ -1177,6 +1189,12 @@ class Arena {
       if (windMsg) send(key, 'wd', windMsg);
       if (lavaMsg) send(key, 'lv', lavaMsg);
       if (fallMsg) send(key, 'fl', fallMsg);
+      if (snowDelta) send(key, 'sn', snowDelta);
+      if (sbItemsMsg) send(key, 'sba', sbItemsMsg);
+      if (sbShotsMsg) send(key, 'sbs', sbShotsMsg);
+      if (sbHitsMsg) send(key, 'sbh', sbHitsMsg);
+      const sbCarry = w.snowCarryEvents.get(s.pid);
+      if (sbCarry !== undefined) send(key, 'sbc', { n: sbCarry });
       // «Острів скарбів»: підказка «Міст не витримає» лише тому, чию клітину відштовхнуло
       if (w.bridgeHints.length && w.bridgeHints.includes(s.pid)) send(key, 'br', {});
       if (skyMsg) send(key, 'sy', skyMsg);
@@ -1540,6 +1558,8 @@ export interface JoinResult {
   ice?: { x: number; y: number; r: number; maxSec: number; minSec: number; mh: number; rec: number };
   /** «Острів скарбів»: { cx, cy, r, y0, y1, b: мости [x0, x1][], maxMass, shark, shore }; без поля - інша карта. */
   treasure?: ReturnType<FlockWorld['treasureSnapshot']>;
+  /** «Снежная деревня»: сетка снега ({ g, n, lv, ms, d }), снежки на земле, запас и дальность броска; без поля - другая карта. */
+  snow?: ReturnType<FlockWorld['snowSnapshot']>;
   /** Зірки «Зорепаду», що вже падають або лежать (для того, хто зайшов посеред події). */
   stars?: { id: number; x: number; y: number; fall: number }[];
   /** «Дощ» на момент входу (l - лишилось дощу, y - підсихання після нього, d - повне підсихання, p - калюжі). */
@@ -1766,6 +1786,7 @@ export class FlockManager {
       candy: s.arena.world.candySnapshot(),
       ice: s.arena.world.iceSnapshot(),
       treasure: s.arena.world.treasureSnapshot(),
+      snow: s.arena.world.snowSnapshot(s.pid),
       stars: s.arena.world.starsSnapshot(),
       rain: s.arena.world.rainSnapshot(),
       wind: s.arena.world.windSnapshot(),
@@ -1922,6 +1943,20 @@ export class FlockManager {
 
   /** Ввід: тільки напрямок/сила/кнопки. Не більше ~40 повідомлень/с на гравця. */
   /** Постріл стрілою: лише «Арена», звичайний ліміт частоти вводу; решту перевіряє рушій. */
+  /** «Снежная деревня»: бросок снежка (кнопка «Бросить» / F). Без тела; кулдаун, запас и снарядов в полёте проверяет сервер. */
+  throwSnowball(connKey: string) {
+    const s = this.byConn.get(connKey);
+    if (!s || !s.arena.world.snow) return;
+    const t = this.now();
+    if (t - s.inputWindowStart >= 1000) {
+      s.inputWindowStart = t;
+      s.inputCount = 0;
+    }
+    if (++s.inputCount > 40) return;
+    s.lastInputAt = t;
+    s.arena.world.queueSnowball(s.pid);
+  }
+
   shoot(connKey: string) {
     const s = this.byConn.get(connKey);
     if (!s || !s.arena.world.arena) return;
