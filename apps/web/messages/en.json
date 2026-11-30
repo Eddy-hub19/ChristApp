@@ -189,6 +189,8 @@
     "off": "Off"
   },
   "designBackground": {
+    "brightness": "Background brightness",
+    "brightnessReset": "Reset",
     "soon": "Soon",
     "scenesTitle": "Special backgrounds",
     "title": "App background",

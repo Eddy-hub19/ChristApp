@@ -189,6 +189,8 @@
     "off": "Вимкнено"
   },
   "designBackground": {
+    "brightness": "Яскравість фону",
+    "brightnessReset": "Скинути",
     "soon": "Скоро",
     "scenesTitle": "Спеціальні фони",
     "title": "Фон застосунку",

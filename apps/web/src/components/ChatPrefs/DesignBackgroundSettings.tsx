@@ -4,7 +4,12 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Image as ImageIcon } from "lucide-react";
 import {
+  BG_BRIGHTNESS_DEFAULT,
+  BG_BRIGHTNESS_MAX,
+  BG_BRIGHTNESS_MIN,
   DEFAULT_DESIGN_BACKGROUND,
+  getBgBrightness,
+  setBgBrightness,
   DESIGN_BACKGROUNDS,
   SCENE_BACKGROUNDS,
   getDesignBackground,
@@ -52,6 +57,12 @@ export default function DesignBackgroundSettings({ onClose, username }: { onClos
   const tBg = useTranslations("chatBackground");
   const [current, choose] = useDesignBackground();
   const isAdmin = canSeeAdminPanelNav(username);
+  const [brightness, setBrightness] = useState(BG_BRIGHTNESS_DEFAULT);
+  useEffect(() => setBrightness(getBgBrightness()), []);
+  const changeBrightness = (v: number) => {
+    setBrightness(v);
+    setBgBrightness(v);
+  };
   /** Иллюстрированные фоны («Скоро»): включать их может только админ, остальным карточка заблокирована. */
   const card = (id: DesignBackgroundId, soon = false) => {
     const locked = soon && !isAdmin;
@@ -76,6 +87,27 @@ export default function DesignBackgroundSettings({ onClose, username }: { onClos
   return (
     <PrefsScreen title={t("title")} backLabel={tBg("back")} onClose={onClose} appBackground>
       <p className={styles.hint}>{t("hint")}</p>
+      <div className={styles.brightness}>
+        <div className={styles.brightnessHead}>
+          <label htmlFor="design-bg-brightness">{t("brightness")}</label>
+          <span className={styles.brightnessValue}>{brightness}%</span>
+          {brightness !== BG_BRIGHTNESS_DEFAULT ? (
+            <button type="button" className={styles.brightnessReset} onClick={() => changeBrightness(BG_BRIGHTNESS_DEFAULT)}>
+              {t("brightnessReset")}
+            </button>
+          ) : null}
+        </div>
+        <input
+          id="design-bg-brightness"
+          type="range"
+          className={styles.slider}
+          min={BG_BRIGHTNESS_MIN}
+          max={BG_BRIGHTNESS_MAX}
+          step={5}
+          value={brightness}
+          onChange={(e) => changeBrightness(Number(e.target.value))}
+        />
+      </div>
       <div className={styles.grid} role="radiogroup" aria-label={t("title")}>
         {DESIGN_BACKGROUNDS.map((id) => card(id))}
       </div>
