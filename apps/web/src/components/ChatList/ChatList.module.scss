@@ -1240,6 +1240,62 @@ html[data-theme="light"] .chatListSection {
   }
 }
 
+
+/* Новогодние украшения логотипа (новый дизайн): шапочка Деда Мороза на овечке, снежная шапка и гирлянда на надписи. */
+.chatListSection .header .logoWrap {
+  display: none;
+}
+:global(html[data-design="v2"]) .chatListSection .header {
+  .logoWrap {
+    position: relative;
+    display: block;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+  }
+
+  .santaHat {
+    position: absolute;
+    top: -13px;
+    left: 9px;
+    width: 30px;
+    height: 27px;
+    transform: rotate(-9deg);
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 36'%3E%3Cpath d='M6 25C7 12 15 5 26 6C31 7 34 10 34 15L34 24C25 28 14 28 6 25Z' fill='%23d62839'/%3E%3Cpath d='M11 14C13 9 18 7 24 7' fill='none' stroke='%23ff7a88' stroke-width='2' stroke-linecap='round' opacity='.7'/%3E%3Cpath d='M3 24Q20 31 37 23Q38 29 33 31Q20 34 6 31Q2 29 3 24Z' fill='%23ffffff'/%3E%3Ccircle cx='33' cy='9' r='4.6' fill='%23ffffff'/%3E%3C/svg%3E") no-repeat center / contain;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+  }
+
+  .brandTitle {
+    position: relative;
+
+    /* Снег на буквах. */
+    &::before {
+      content: "";
+      position: absolute;
+      top: -4px;
+      left: 1px;
+      right: 1px;
+      height: 8px;
+      pointer-events: none;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='9' viewBox='0 0 26 9'%3E%3Cpath d='M0 9Q3 1 7 5Q10 0 14 4Q18 0 21 5Q24 2 26 9Z' fill='%23ffffff'/%3E%3C/svg%3E") repeat-x 0 0 / 26px 9px;
+      opacity: 0.95;
+    }
+
+    /* Гирлянда под надписью. */
+    &::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -9px;
+      height: 12px;
+      pointer-events: none;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='12' viewBox='0 0 40 12'%3E%3Cpath d='M0 2Q10 8 20 2T40 2' fill='none' stroke='%23244a3c' stroke-width='1.4'/%3E%3Ccircle cx='6' cy='7' r='2.6' fill='%23ff5a6e'/%3E%3Ccircle cx='16' cy='8' r='2.6' fill='%23ffd54a'/%3E%3Ccircle cx='26' cy='7' r='2.6' fill='%234fd6a0'/%3E%3Ccircle cx='36' cy='8' r='2.6' fill='%234fa8ff'/%3E%3C/svg%3E") repeat-x 0 0 / 40px 12px;
+    }
+  }
+}
+
 /* Две небольшие плашки-приглашения над списком чатов (новая игра и «Киношка»): значок + название, под ними короткий текст. Только в новом дизайне. */
 .promoGrid {
   display: none;

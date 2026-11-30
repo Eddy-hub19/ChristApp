@@ -3806,11 +3806,8 @@ export default function ChatPageDetails() {
     />
   );
 
-  /** Личный чат (не общий, не «Уголок», не заметки себе): зимнее оформление со снежными рамками и украшениями. */
-  const isDmWinter =
-    roomId !== GLOBAL_ROOM_ID &&
-    routeRoomId !== SHARE_WITH_JESUS_SLUG &&
-    routeRoomId !== user?.id;
+  /** Все чаты, кроме заметок себе (личные, общий, «Уголок»): зимнее оформление со снежными рамками и украшениями. */
+  const isDmWinter = routeRoomId !== user?.id;
 
   return (
     <div className={styles.chatScene} data-dm-winter={isDmWinter ? "" : undefined}>

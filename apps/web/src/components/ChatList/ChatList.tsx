@@ -506,15 +506,18 @@ const ChatList = ({
       <div className={styles.chatListWrapper}>
         <div className={styles.header}>
           <div className={styles.titleGroup}>
-            <Image
-              src="/christ-app-sheep-logo.svg"
-              alt=""
-              width={44}
-              height={44}
-              className={styles.sheepLogo}
-              aria-hidden
-            />
-            <h2>ChristApp</h2>
+            <span className={styles.logoWrap}>
+              <Image
+                src="/christ-app-sheep-logo.svg"
+                alt=""
+                width={44}
+                height={44}
+                className={styles.sheepLogo}
+                aria-hidden
+              />
+              <span className={styles.santaHat} aria-hidden />
+            </span>
+            <h2 className={styles.brandTitle}>ChristApp</h2>
           </div>
           <div className={styles.headerActions}>
             <Link
