@@ -4,6 +4,9 @@
  * в *.module.scss под `:global(html[data-design="v2"])`. Тёмная тема по умолчанию, светлая - лампочкой в профиле.
  */
 
+@use "sass:color";
+@use "sass:list";
+
 [data-design-backdrop] {
   display: none;
 }
@@ -511,14 +514,14 @@ $scene-bgs: (
   $id: "scene-#{$name}";
   $dark: url("/design-bg/scene-#{$name}-dark.svg") center / cover no-repeat;
   $light: url("/design-bg/scene-#{$name}-light.svg") center / cover no-repeat;
-  $hue: nth($c, 8);
+  $hue: list.nth($c, 8);
 
   html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] {
-    background: #{nth($c, 1)};
-    --v2-base: #{nth($c, 1)};
-    --chat-column-surface: rgba(#{nth($c, 2)}, 0.5);
-    --surface: rgba(#{nth($c, 2)}, 0.62);
-    --surface-elevated: rgba(#{nth($c, 2)}, 0.5);
+    background: #{list.nth($c, 1)};
+    --v2-base: #{list.nth($c, 1)};
+    --chat-column-surface: rgba(#{list.nth($c, 2)}, 0.5);
+    --surface: rgba(#{list.nth($c, 2)}, 0.62);
+    --surface-elevated: rgba(#{list.nth($c, 2)}, 0.5);
     --design-bg-image: #{$dark};
   }
   html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] [data-design-backdrop] {
@@ -529,28 +532,28 @@ $scene-bgs: (
     }
   }
   html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] [role="dialog"][aria-modal="true"] {
-    --surface-elevated: #{nth($c, 1)};
+    --surface-elevated: #{list.nth($c, 1)};
   }
 
   html[data-design="v2"][data-theme="light"][data-design-bg="#{$id}"] {
-    --v2-glass-border: rgba(#{nth($c, 7)}, 0.3);
-    --v2-glass-shadow: 0 14px 30px -18px rgba(#{nth($c, 7)}, 0.45);
-    --v2-text: #{nth($c, 4)};
-    --v2-title: #{nth($c, 5)};
+    --v2-glass-border: rgba(#{list.nth($c, 7)}, 0.3);
+    --v2-glass-shadow: 0 14px 30px -18px rgba(#{list.nth($c, 7)}, 0.45);
+    --v2-text: #{list.nth($c, 4)};
+    --v2-title: #{list.nth($c, 5)};
     --v2-icon-filter: brightness(0) saturate(100%) invert(22%) sepia(35%) saturate(900%) hue-rotate(#{$hue}deg);
     --v2-nav-icon-filter: brightness(0) saturate(100%) invert(18%) sepia(25%) saturate(700%) hue-rotate(#{$hue}deg);
     --v2-logo-filter: brightness(0) saturate(100%) invert(22%) sepia(35%) saturate(900%) hue-rotate(#{$hue}deg);
-    --foreground: #{nth($c, 4)};
-    --accent: #{nth($c, 6)};
-    --accent-soft: #{nth($c, 5)};
-    --line-soft: rgba(#{nth($c, 7)}, 0.3);
-    --text-muted: rgba(#{red(nth($c, 4))}, #{green(nth($c, 4))}, #{blue(nth($c, 4))}, 0.7);
-    --text-dim: rgba(#{red(nth($c, 4))}, #{green(nth($c, 4))}, #{blue(nth($c, 4))}, 0.55);
+    --foreground: #{list.nth($c, 4)};
+    --accent: #{list.nth($c, 6)};
+    --accent-soft: #{list.nth($c, 5)};
+    --line-soft: rgba(#{list.nth($c, 7)}, 0.3);
+    --text-muted: rgba(#{color.channel(list.nth($c, 4), "red", $space: rgb)}, #{color.channel(list.nth($c, 4), "green", $space: rgb)}, #{color.channel(list.nth($c, 4), "blue", $space: rgb)}, 0.7);
+    --text-dim: rgba(#{color.channel(list.nth($c, 4), "red", $space: rgb)}, #{color.channel(list.nth($c, 4), "green", $space: rgb)}, #{color.channel(list.nth($c, 4), "blue", $space: rgb)}, 0.55);
     --chat-column-surface: rgba(255, 255, 255, 0.5);
     --surface: rgba(255, 255, 255, 0.66);
     --surface-elevated: rgba(255, 255, 255, 0.55);
-    --v2-base: #{nth($c, 3)};
-    background: #{nth($c, 3)};
+    --v2-base: #{list.nth($c, 3)};
+    background: #{list.nth($c, 3)};
     --design-bg-image: #{$light};
   }
   html[data-design="v2"][data-theme="light"][data-design-bg="#{$id}"] [data-design-backdrop] {
@@ -561,7 +564,7 @@ $scene-bgs: (
     }
   }
   html[data-design="v2"][data-theme="light"][data-design-bg="#{$id}"] [role="dialog"][aria-modal="true"] {
-    --surface-elevated: #{lighten(nth($c, 3), 3%)};
+    --surface-elevated: #{color.adjust(list.nth($c, 3), $lightness: 3%)};
   }
 
   /* Миниатюра в настройках: картинка под текущую тему. */
