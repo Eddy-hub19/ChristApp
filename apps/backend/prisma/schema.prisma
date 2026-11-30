@@ -71,6 +71,7 @@ model User {
   flockDailyRecords   FlockDailyRecord[]
   flockStreak         FlockStreak?
   flockArtifactPurchases FlockArtifactPurchase[]
+  backgroundPurchases BackgroundPurchase[]
   flockTeamRewards    FlockTeamReward[]
   radioLikes          RadioTrackLike[]     @relation("RadioLikeUser")
   radioReactions      RadioTrackReaction[] @relation("RadioReactionUser")
@@ -438,6 +439,7 @@ enum EmeraldReason {
   ADMIN_ADJUST
   ACHIEVEMENT_STREAK_EMERALD
   ACHIEVEMENT_EMERALD
+  BACKGROUND_PURCHASE_EMERALD
 }
 
 /// Журнал смарагдів: тільки додавання рядків.
@@ -549,6 +551,17 @@ model FlockTeamReward {
 
   @@id([matchId, userId])
   @@index([userId, createdAt])
+}
+
+/// Куплені за смарагди спеціальні фони застосунку (scene-*), по одному рядку на (гравець, фон). Безкоштовні фони й адмін тут не потрібні.
+model BackgroundPurchase {
+  userId       String
+  backgroundId String
+  price        Int
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, backgroundId])
 }
 
 /// Куплені артефакти «Отари» (як FlockSkinPurchase).

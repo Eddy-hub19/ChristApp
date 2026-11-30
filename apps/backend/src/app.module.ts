@@ -15,6 +15,7 @@ import { WatchPartyModule } from './watch-party/watch-party.module';
 import { FlockModule } from './flock/flock.module';
 import { RadioModule } from './radio/radio.module';
 import { MusicImportModule } from './music-import/music-import.module';
+import { BackgroundsModule } from './backgrounds/backgrounds.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { MusicImportModule } from './music-import/music-import.module';
     FlockModule,
     RadioModule,
     MusicImportModule,
+    BackgroundsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

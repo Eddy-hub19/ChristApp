@@ -49,22 +49,24 @@
   overflow: hidden;
 }
 
-.soon {
+.price {
   position: absolute;
   top: 6px;
   right: 6px;
-  padding: 2px 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px 2px 5px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.02em;
-  color: #3a2300;
-  background: linear-gradient(180deg, #ffe08a, #f0a92a);
+  color: #e9fff3;
+  background: rgba(8, 40, 28, 0.78);
+  border: 1px solid rgba(80, 220, 150, 0.55);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
 .cardLocked {
-  cursor: not-allowed;
 
   .preview {
     filter: saturate(0.7) brightness(0.85);
@@ -128,4 +130,99 @@
   width: 100%;
   accent-color: #e8bd70;
   cursor: pointer;
+}
+
+/* Подтверждение покупки фона за смарагды. */
+.confirmWrap {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 10, 24, 0.6);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.confirm {
+  width: min(340px, 100%);
+  padding: 18px 18px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: 22px;
+  background: var(--surface-elevated);
+  color: var(--foreground);
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.confirmThumb {
+  display: block;
+  width: 92px;
+  aspect-ratio: 3 / 4;
+  margin: 0 auto 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line-soft);
+}
+
+.confirmTitle {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.confirmText {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.confirmBalance {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.confirmError {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ff8a8a;
+}
+
+.confirmActions {
+  display: flex;
+  gap: 8px;
+}
+
+.confirmCancel,
+.confirmBuy {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 14px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.confirmCancel {
+  color: inherit;
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+
+.confirmBuy {
+  color: #06281a;
+  background: linear-gradient(180deg, #7df0b8, #2fc07f);
 }
