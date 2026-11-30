@@ -47,7 +47,7 @@ import LanguageSwitcher from "@/components/LanguageSwitcher/LanguageSwitcher";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import BubbleStyleSettings, { BubbleStyleRow } from "@/components/BubbleStyleSettings/BubbleStyleSettings";
-import { ProfileEditRow } from "@/components/ChatPrefs/ChatPrefsRows";
+import { ProfileEditRow, SnowRow } from "@/components/ChatPrefs/ChatPrefsRows";
 import { canUseBubbleStyles } from "@/lib/bubbleStyles";
 import ChatBackgroundSettings from "@/components/ChatPrefs/ChatBackgroundSettings";
 import ChatLayoutSettings, { ChatLayoutRow } from "@/components/ChatPrefs/ChatLayoutSettings";
@@ -923,6 +923,7 @@ export default function ProfilePage() {
           <>
         <ProfileEditRow onOpen={openProfileEditFromSettings} />
         {canUseBubbleStyles(user?.username) ? <BubbleStyleRow onOpen={() => setBubbleSettingsOpen(true)} /> : null}
+        <SnowRow />
         <DesignBackgroundRow onOpen={() => setDesignBgOpen(true)} />
         <ChatLayoutRow onOpen={() => setChatLayoutOpen(true)} />
         <ChatBackgroundRow onOpen={() => setBgSettingsOpen(true)} />

@@ -1,9 +1,9 @@
 /**
- * Фон приложения в новом дизайне (html[data-design="v2"]): «Зелёный лес» (по умолчанию), «Сливовый закат», «Ночная синева» или «Пустыня» (серо-песочный).
+ * Фон приложения в новом дизайне (html[data-design="v2"]): «Хижина под снегом» (по умолчанию), «Сливовый закат», «Ночная синева» или «Пустыня» (серо-песочный).
  * Выбор хранится в localStorage этого браузера и ставится на <html data-design-bg> до первого paint
  * (DESIGN_BOOTSTRAP_SCRIPT в app/layout.tsx). Стили - styles/designV2.scss.
  */
-export const DESIGN_BACKGROUNDS = ["plum", "night", "forest", "desert"] as const;
+export const DESIGN_BACKGROUNDS = ["scene-hut", "plum", "night", "forest", "desert"] as const;
 /** Иллюстрированные фоны: видит и выбирает только админ (позже - по рекламе). Картинки: public/design-bg, стили: designV2.scss. */
 export const SCENE_BACKGROUNDS = [
   "scene-forest",
@@ -18,7 +18,7 @@ export const SCENE_BACKGROUNDS = [
   "scene-winter",
 ] as const;
 export type DesignBackgroundId = (typeof DESIGN_BACKGROUNDS)[number] | (typeof SCENE_BACKGROUNDS)[number];
-export const DEFAULT_DESIGN_BACKGROUND: DesignBackgroundId = "forest";
+export const DEFAULT_DESIGN_BACKGROUND: DesignBackgroundId = "scene-hut";
 export const DESIGN_BG_STORAGE_KEY = "christapp:designBg";
 
 export const isDesignBackgroundId = (v: unknown): v is DesignBackgroundId =>
@@ -35,7 +35,7 @@ export function getDesignBackground(): DesignBackgroundId {
 
 export function setDesignBackground(id: DesignBackgroundId) {
   const root = document.documentElement;
-  /* Атрибут ставим всегда, в т.ч. для «plum»: без него по умолчанию подставляется «forest». */
+  /* Атрибут ставим всегда, в т.ч. для «plum»: без него подставляется фон по умолчанию. */
   root.setAttribute("data-design-bg", id);
   try {
     window.localStorage.setItem(DESIGN_BG_STORAGE_KEY, id);
@@ -57,4 +57,5 @@ export const DESIGN_BG_BASE_COLORS: Record<string, [string, string]> = {
   "scene-mountains": ["#0c2230", "#e6f0f8"],
   "scene-autumn": ["#2a1208", "#f8ebdc"],
   "scene-winter": ["#101c24", "#edf3f7"],
+  "scene-hut": ["#0a1422", "#e6eef5"],
 };
