@@ -185,7 +185,10 @@ $quote-bg: var(--cs-quote-bg, color-mix(in srgb, var(--accent, #c9a24b) 16%, tra
   flex-direction: column;
   gap: 1px;
   width: 100%;
-  min-width: 0;
+  /* Цитата не растягивает пузырь: ширину задаёт сам ответ (contain: inline-size даёт ей нулевую собственную ширину),
+     длинный текст оригинала обрезается многоточием. Нижняя граница - чтобы у короткого ответа ("Ага") цитата не схлопывалась. */
+  contain: inline-size;
+  min-width: 120px;
   max-width: 100%;
   overflow: hidden;
   padding: 4px 8px;
