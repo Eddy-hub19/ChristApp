@@ -1,11 +1,14 @@
 "use client";
 
-import Image from "next/image";
 import { Gamepad2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { flockInvitePath } from "@/lib/flockInviteMessage";
+import SkinPreview from "./FlockSkinPreview";
 import styles from "./FlockInviteCard.module.scss";
+
+/** Овечка-«Новый год» (премиум-ряд 2) для новогодней карточки. */
+const NEW_YEAR_SKIN = 44;
 
 type Props = {
   senderName: string;
@@ -13,7 +16,7 @@ type Props = {
   isOwn: boolean;
 };
 
-/** Карточка-приглашение в чате: овечка с геймпадом на зелёной панели, «Ед зовёт в Отару» и «Играть» (открывает игру на этой арене). */
+/** Карточка-приглашение в чате: новогодняя овечка на красной панели со снегом и гирляндой, «Ед зовёт в Отару» и «Играть» (открывает игру на этой арене). */
 export default function FlockInviteCard({ senderName, arenaId, isOwn }: Props) {
   const t = useTranslations("flock.card");
   // Язык нужен браузеру для переноса слов с дефисом («дру-зей»); у нас код украинского «ua», а в HTML он «uk».
@@ -22,24 +25,10 @@ export default function FlockInviteCard({ senderName, arenaId, isOwn }: Props) {
   return (
     <div className={styles.card}>
       <div className={styles.panel}>
-        <Image
-          className={styles.grass}
-          src="/flock/invite-grass.png"
-          alt=""
-          width={368}
-          height={34}
-          unoptimized
-          aria-hidden
-        />
-        <Image
-          className={styles.art}
-          src="/flock/invite-sheep.png"
-          alt=""
-          width={244}
-          height={200}
-          unoptimized
-          aria-hidden
-        />
+        <span className={styles.snow} aria-hidden />
+        <span className={styles.art} aria-hidden>
+          <SkinPreview skinId={NEW_YEAR_SKIN} size={104} />
+        </span>
         <span className={styles.body}>
           <span className={styles.title} lang={lang}>{isOwn ? t("titleOwn") : t("title", { name: senderName })}</span>
           <span className={styles.sub}>{t("sub")}</span>
