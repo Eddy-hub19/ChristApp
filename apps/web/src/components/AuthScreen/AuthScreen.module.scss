@@ -555,3 +555,85 @@
     filter: drop-shadow(0 4px 18px var(--auth-logo-glow));
   }
 }
+
+/* Новогоднее настроение экрана входа (новый дизайн): гирлянда сверху, сугроб снизу, шапочка на овечке, снег и гирлянда на названии. Всё статичное. */
+.garlandTop,
+.snowBottom {
+  display: none;
+}
+.sheepWrap {
+  display: none;
+}
+
+:global(html[data-design="v2"]) {
+  .garlandTop {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    height: 26px;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='26' viewBox='0 0 72 26'%3E%3Cpath d='M0 3Q18 14 36 3T72 3' fill='none' stroke='%23244a3c' stroke-width='1.8'/%3E%3Cg stroke='%23244a3c' stroke-width='1.3'%3E%3Cpath d='M9 8.4v2.6M27 10.4v2.6M45 8.4v2.6M63 10.4v2.6'/%3E%3C/g%3E%3Ccircle cx='9' cy='15' r='4.2' fill='%23ff5a6e'/%3E%3Ccircle cx='27' cy='17' r='4.2' fill='%23ffd54a'/%3E%3Ccircle cx='45' cy='15' r='4.2' fill='%234fd6a0'/%3E%3Ccircle cx='63' cy='17' r='4.2' fill='%234fa8ff'/%3E%3C/svg%3E") repeat-x 0 0 / 72px 26px;
+  }
+
+  .snowBottom {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    height: 40px;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='40' viewBox='0 0 160 40'%3E%3Cpath d='M0 40V22Q20 6 44 18Q66 8 90 20Q116 4 140 18Q152 12 160 20V40Z' fill='%23ffffff'/%3E%3Cpath d='M0 40V30Q30 20 60 30Q96 18 130 30Q148 24 160 30V40Z' fill='%23e3edf8'/%3E%3C/svg%3E") repeat-x 0 bottom / 160px 40px;
+    filter: drop-shadow(0 -2px 6px rgba(120, 160, 210, 0.25));
+  }
+
+  .sheepWrap {
+    position: relative;
+    display: block;
+    width: 76px;
+    height: 76px;
+  }
+
+  .santaHat {
+    position: absolute;
+    top: -22px;
+    left: 15px;
+    width: 52px;
+    height: 47px;
+    transform: rotate(-9deg);
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 36'%3E%3Cpath d='M6 25C7 12 15 5 26 6C31 7 34 10 34 15L34 24C25 28 14 28 6 25Z' fill='%23d62839'/%3E%3Cpath d='M11 14C13 9 18 7 24 7' fill='none' stroke='%23ff7a88' stroke-width='2' stroke-linecap='round' opacity='.7'/%3E%3Cpath d='M3 24Q20 31 37 23Q38 29 33 31Q20 34 6 31Q2 29 3 24Z' fill='%23ffffff'/%3E%3Ccircle cx='33' cy='9' r='4.6' fill='%23ffffff'/%3E%3C/svg%3E") no-repeat center / contain;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.3));
+  }
+
+  .brand {
+    gap: 12px;
+  }
+
+  .brandName {
+    position: relative;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: -5px;
+      left: 4px;
+      right: 4px;
+      height: 9px;
+      pointer-events: none;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='10' viewBox='0 0 30 10'%3E%3Cpath d='M0 10Q3 1 8 5Q12 0 16 4Q20 0 24 5Q28 2 30 10Z' fill='%23ffffff'/%3E%3C/svg%3E") repeat-x 0 0 / 30px 10px;
+    }
+  }
+
+  .primaryBtn {
+    background: linear-gradient(180deg, #d83a4a 0%, #a8212f 100%);
+    color: #fff;
+    box-shadow:
+      0 8px 22px rgba(168, 33, 47, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+}

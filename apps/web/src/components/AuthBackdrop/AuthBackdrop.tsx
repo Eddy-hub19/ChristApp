@@ -13,6 +13,9 @@ export default function AuthBackdrop({
 }) {
   return (
     <div className={styles.root} aria-hidden="true">
+      {/* Новый дизайн: минималистичный новогодний фон (светлый и тёмный), старые «шёлк» и луч скрыты CSS. */}
+      <div className={styles.festiveLight} />
+      <div className={styles.festiveDark} />
       <div className={styles.light}>
         <svg
           className={styles.svg}

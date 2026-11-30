@@ -317,6 +317,8 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
       onFocusCapture={handleFocusCapture}
     >
       <AuthBackdrop />
+      <div className={styles.garlandTop} aria-hidden />
+      <div className={styles.snowBottom} aria-hidden />
       <div className={styles.inner}>
         <header className={styles.brand}>
           <Image
@@ -327,14 +329,17 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
             priority
             className={styles.logo}
           />
-          <Image
-            src="/christ-app-sheep-logo.svg"
-            width={76}
-            height={76}
-            alt=""
-            priority
-            className={styles.sheepLogo}
-          />
+          <span className={styles.sheepWrap}>
+            <Image
+              src="/christ-app-sheep-logo.svg"
+              width={76}
+              height={76}
+              alt=""
+              priority
+              className={styles.sheepLogo}
+            />
+            <span className={styles.santaHat} aria-hidden />
+          </span>
           <h1 className={styles.brandName}>{tLogin("title")}</h1>
           <p className={styles.tagline}>{t("tagline")}</p>
         </header>
