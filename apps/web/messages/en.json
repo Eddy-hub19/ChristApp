@@ -1566,6 +1566,7 @@
     },
     "premium": "Premium",
     "special": "Special",
+    "festive": "Festive",
     "legendary": "Legendary",
     "maze": {
       "live": "In the arena now: {n} of {max}",
@@ -1872,7 +1873,19 @@
       "65": "Maple",
       "66": "Amethyst",
       "67": "Sky blue",
-      "68": "Lilies"
+      "68": "Lilies",
+      "69": "Christmas tree",
+      "71": "Gingerbread sheep",
+      "72": "Candy cane sheep",
+      "73": "Gift",
+      "74": "Ice sheep",
+      "75": "Holly and bell",
+      "76": "Reindeer",
+      "77": "Golden star",
+      "78": "Angel",
+      "79": "Night sky",
+      "80": "Christmas wreath",
+      "81": "Snowman"
     },
     "rubies": {
       "name": "Rubies",
@@ -2111,6 +2124,8 @@
       "statTop1": "Top 1",
       "statsToggle": "Show or hide stats",
       "legendaryShort": "Legend.",
+      "festiveShort": "Festive",
+      "festivePay": "Pay with rubies or emeralds",
       "priceLabel": "Price:",
       "owned": "Owned",
       "buy": "Buy",

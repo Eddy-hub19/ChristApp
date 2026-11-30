@@ -1,9 +1,10 @@
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient, RubyReason } from '@prisma/client';
+import { EmeraldReason, PrismaClient, RubyReason } from '@prisma/client';
 import { Pool } from 'pg';
 import {
   FLOCK_CONFIG as C,
   HIDDEN_SKINS,
+  FESTIVE_SKIN_IDS,
   FREE_SKINS,
   LEGENDARY_SKIN_IDS,
   NUM_SKINS,
@@ -154,6 +155,26 @@ d('FlockRubiesService (БД)', () => {
       response: { code: 'already_owned' },
     });
     expect((await svc.getMe(u.id)).rubies).toBe(C.rubies.skinPrice);
+  });
+
+  it('«Святкові»: рубіни (100) або смарагди (5) на вибір; решта скінів за смарагди не продається', async () => {
+    const u = await makeUser();
+    const [a, b] = [FESTIVE_SKIN_IDS[0], FESTIVE_SKIN_IDS[1]];
+    // за рубіни: списується festive.rubyPrice, смарагди не чіпаємо
+    await giveRubies('admin', u.id, C.festive.rubyPrice);
+    const byRuby = await svc.buySkin(u.id, a);
+    expect(byRuby).toMatchObject({ rubies: 0, skinId: a });
+    // за смарагди: списується festive.emeraldPrice, рубіни не чіпаємо
+    await svc.adminAdjustEmeralds('admin', u.id, C.festive.emeraldPrice, 'test');
+    const byEmerald = await svc.buySkin(u.id, b, 'emerald');
+    expect(byEmerald).toMatchObject({ emeralds: 0, skinId: b });
+    const tx = await prisma.emeraldTransaction.findFirst({ where: { userId: u.id, skinId: b, reason: EmeraldReason.SKIN_PURCHASE_EMERALD } });
+    expect(tx).toMatchObject({ delta: -C.festive.emeraldPrice });
+    expect((await svc.getMe(u.id)).ownedSkins).toEqual([a, b].sort((x, y) => x - y));
+    // не вистачає смарагдів - not_enough; повторна покупка - already_owned; чужий скін за смарагди - currency_not_supported
+    await expect(svc.buySkin(u.id, FESTIVE_SKIN_IDS[2], 'emerald')).rejects.toMatchObject({ response: { code: 'not_enough' } });
+    await expect(svc.buySkin(u.id, b, 'emerald')).rejects.toMatchObject({ response: { code: 'already_owned' } });
+    await expect(svc.buySkin(u.id, FREE_SKINS, 'emerald')).rejects.toMatchObject({ response: { code: 'currency_not_supported' } });
   });
 
   it('подвійне натискання (паралельно): одна покупка, баланс не йде в мінус', async () => {

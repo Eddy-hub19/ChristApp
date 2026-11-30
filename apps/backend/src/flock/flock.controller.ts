@@ -104,11 +104,17 @@ export class FlockController {
   }
 
   @Post('skins/:id/buy')
-  async buy(@Req() req: Request, @Param('id', ParseIntPipe) id: number) {
+  async buy(
+    @Req() req: Request,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body?: { currency?: unknown },
+  ) {
     const userId = this.uid(req);
-    const res = await this.rubies.buySkin(userId, id);
-    // завдання «купити скін»: лише реальна покупка гравцем за рубіни (адмінська видача й нагороди сюди не доходять; легендарні - за смарагди, не рахуються)
-    const kind = isLegendarySkin(id) ? null : isSpecialSkin(id) || isPremiumSkin(id) ? 'buy_skin_special' : 'buy_skin_regular';
+    // валюта лише для «Святкових» (рубіни за замовчуванням або смарагди); для решти сервер відхилить смарагди
+    const currency = body?.currency === 'emerald' ? 'emerald' : 'ruby';
+    const res = await this.rubies.buySkin(userId, id, currency);
+    // завдання «купити скін»: лише реальна покупка гравцем за рубіни (адмінська видача й нагороди сюди не доходять; легендарні й покупки за смарагди не рахуються)
+    const kind = isLegendarySkin(id) || currency === 'emerald' ? null : isSpecialSkin(id) || isPremiumSkin(id) ? 'buy_skin_special' : 'buy_skin_regular';
     if (kind) void this.quests.credit(userId, [{ kind, n: 1, mode: 'add' }]).then(() => this.quests.flushUser(userId)).catch(() => undefined);
     return res;
   }

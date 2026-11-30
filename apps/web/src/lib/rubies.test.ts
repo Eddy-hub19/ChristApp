@@ -3,7 +3,7 @@ import { IntlMessageFormat } from "intl-messageformat";
 import en from "../../messages/en.json";
 import ru from "../../messages/ru.json";
 import ua from "../../messages/ua.json";
-import { FREE_SKINS, FREE_SKIN_IDS, FREE_SKIN_ROWS, isPaidSkin, isPremiumSkin, isSpecialSkin, PAID_SKIN_IDS, PREMIUM_FROM, PREMIUM_SKIN_IDS, SPECIAL_FROM, SPECIAL_SKIN_IDS, TOTAL_SKINS } from "./rubies";
+import { FESTIVE_SKIN_IDS, FREE_SKINS, FREE_SKIN_IDS, FREE_SKIN_ROWS, isPaidSkin, isPremiumSkin, isSpecialSkin, PAID_SKIN_IDS, PREMIUM_FROM, PREMIUM_SKIN_IDS, SPECIAL_FROM, SPECIAL_SKIN_IDS, TOTAL_SKINS } from "./rubies";
 import { SKINS } from "@/components/FlockMiniGame/flockSkins";
 
 const fmt = (msg: string, locale: string, values: Record<string, unknown>) =>
@@ -74,7 +74,7 @@ describe("скіни: платні 12..17, преміум 18..23 і особли
 
   it("особливі 24..33: номери в межах u8 без зміни протоколу, видимі (не в прихованих), статичні, назви в трьох мовах", () => {
     expect(SPECIAL_FROM).toBe(24);
-    expect(TOTAL_SKINS).toBe(69);
+    expect(TOTAL_SKINS).toBe(82);
     expect(TOTAL_SKINS).toBeLessThanOrEqual(256);
     expect(SPECIAL_SKIN_IDS).toEqual([24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 48, 49, 53, 54, 55]);
     expect(isSpecialSkin(23)).toBe(false);
@@ -92,6 +92,17 @@ describe("скіни: платні 12..17, преміум 18..23 і особли
     }
     expect(decos.size).toBe(15);
     for (const m of [ua, ru, en]) expect(m.flock.special).toBeTruthy();
+  });
+
+  it("«Святкові»: назви й підписи категорії в трьох мовах, кнопка вибору оплати", () => {
+    for (const id of FESTIVE_SKIN_IDS) {
+      for (const m of [ua, ru, en]) expect((m.flock.skins as Record<string, string>)[String(id)]).toBeTruthy();
+    }
+    for (const m of [ua, ru, en]) {
+      expect(m.flock.festive).toBeTruthy();
+      expect(m.flock.lobby.festiveShort).toBeTruthy();
+      expect(m.flock.lobby.festivePay).toBeTruthy();
+    }
   });
 
   it("«Купити за 40»: ціна особливого береться з параметрів", () => {

@@ -949,6 +949,15 @@ export const FLOCK_CONFIG = {
     emeraldDailyCap: 3,
   },
 
+  /**
+   * «Святкові» скіни (FESTIVE_SKIN_IDS): ціна на вибір гравця - рубіни АБО смарагди (один скін, одна покупка, одна валюта).
+   * Єдине місце цін: клієнт бере їх із config.festiveSkinPrice / config.festiveEmeraldPrice.
+   */
+  festive: {
+    rubyPrice: 100,
+    emeraldPrice: 5,
+  },
+
   // --- «Складні досягнення»: ЄДИНЕ джерело смарагдів (разом з покупкою/видачею адміном) ---
   achievements: {
     enabled: true,
@@ -1678,10 +1687,17 @@ export const BONUS_KINDS = Object.keys(
 /**
  * Номери скінів (u8 по мережі). Нумерація існуючих НЕ міняється, нові додаються в кінець:
  * 0-11 безкоштовні (старі), 12-17 платні, 18-23 преміум, 24-33 особливі, 34-35 платні (звичайні),
- * 36 - «Вожак» (поза вибором), 37-40 нові безкоштовні вовки, 41-46 другий ряд преміум (анімовані). Групи задано явними списками.
+ * 36 - «Вожак» (поза вибором), 37-40 нові безкоштовні вовки, 41-46 другий ряд преміум (анімовані), 69 і 71-81 святкові (70 - тигр «Арени»). Групи задано явними списками.
  */
 export const EXTRA_PAID_FROM = 34;
-export const NUM_SKINS = 69;
+export const NUM_SKINS = 82;
+/**
+ * «Святкові» скіни (12 штук, статичні, за рубіни (festive.rubyPrice) або смарагди (festive.emeraldPrice)): ялинка, пряник, льодяник, подарунок, крижинка, омела з дзвіночком,
+ * олень, зірка, ангел, нічне небо, вінок, сніговик. Номер 70 зарезервований за тигром-босом «Арени» (coliseum.tigerSkin, поза вибором),
+ * тому набір іде 69, 71-81 (явний список).
+ */
+export const FESTIVE_SKIN_IDS: readonly number[] = [69, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81];
+export const isFestiveSkin = (id: number) => FESTIVE_SKIN_IDS.includes(id);
 /** «Легендарні» скіни: 12 штук у кінці нумерації (два ряди по 6 у лобі після «Преміум»), статичні, без бонусів. */
 export const LEGENDARY_SKIN_IDS: readonly number[] = [57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68];
 export const isLegendarySkin = (id: number) => LEGENDARY_SKIN_IDS.includes(id);
@@ -1740,6 +1756,7 @@ export const isSelectableSkin = (id: number) =>
   id >= 0 &&
   id < NUM_SKINS &&
   id !== MONSTER_SKIN &&
+  id !== FLOCK_CONFIG.coliseum.tigerSkin &&
   !isBossSkin(id) &&
   !isRemovedSkin(id);
 export const isPaidSkin = (id: number) => isSelectableSkin(id) && !isFreeSkin(id);
@@ -1752,10 +1769,12 @@ export const SPECIAL_FROM = FLOCK_CONFIG.rubies.specialFrom;
 export const isPremiumSkin = (id: number) => PREMIUM_SKIN_IDS.includes(id);
 export const isSpecialSkin = (id: number) =>
   (id >= SPECIAL_FROM && id < EXTRA_PAID_FROM) || NEW_SPECIAL_SKIN_IDS.includes(id);
-/** Ціна платного скіна в рубінах (для легендарних - ціна в СМАРАГДАХ, legendaryEmeraldPrice: за рубіни вони не продаються) (звичайний - skinPrice, преміум - premiumSkinPrice, особливий - specialSkinPrice). */
+/** Ціна платного скіна в рубінах (для легендарних - ціна в СМАРАГДАХ, legendaryEmeraldPrice: за рубіни вони не продаються) (звичайний - skinPrice, преміум - premiumSkinPrice, особливий - specialSkinPrice, святковий - festive.rubyPrice; за смарагди - festive.emeraldPrice). */
 export const skinPriceOf = (id: number) =>
   isLegendarySkin(id)
     ? FLOCK_CONFIG.emeralds.legendaryEmeraldPrice
+    : isFestiveSkin(id)
+    ? FLOCK_CONFIG.festive.rubyPrice
     : isSpecialSkin(id)
     ? FLOCK_CONFIG.rubies.specialSkinPrice
     : isPremiumSkin(id)

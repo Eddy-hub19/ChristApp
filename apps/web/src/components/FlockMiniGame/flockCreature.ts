@@ -1,4 +1,5 @@
 import type { Skin } from "./flockSkins";
+import { drawFestiveBody, drawFestiveEars, isFestiveDeco } from "./flockFestiveDeco";
 import { drawLegendaryBody, drawLegendaryEars, isLegendaryDeco } from "./flockLegendaryDeco";
 import { drawSpecialBehind, drawSpecialFront } from "./flockSpecialDeco";
 
@@ -1020,7 +1021,10 @@ export function drawCreature(
   // «Веселкова вівця»: вовну (а не смугу збоку) малює шар позаду - тіло лишає лише мордочку й вуха
   const rainbowWool = skin.deco === "rainbow" && (bodyOnly || layerMask !== 0);
   // «Легендарні»: вовну з візерунком малює окремий модуль, звичайні кулі й диск не потрібні
-  const legend = isLegendaryDeco(skin.deco);
+  const legendary = isLegendaryDeco(skin.deco);
+  // «Святкові» скіни (flockFestiveDeco.ts) малюються так само: вовна з прикрасами - окремим модулем
+  const festive = isFestiveDeco(skin.deco);
+  const legend = legendary || festive;
   if (layerMask & LAYER_BEHIND) drawLayerRotated(c, skin, r, ang, frame, LAYER_BEHIND);
 
   if (skin.kind === "wolf" || skin.kind === "dog") {
@@ -1076,7 +1080,8 @@ export function drawCreature(
     const bumps = skin.kind === "lamb" ? 9 : 11;
     const br = r * (skin.kind === "lamb" ? 0.3 : 0.27);
     drawSpecialBehind(c, skin, r, ang);
-    if (legend) drawLegendaryBody(c, skin, r, ang);
+    if (legendary) drawLegendaryBody(c, skin, r, ang);
+    else if (festive) drawFestiveBody(c, skin, r, ang);
     if (!rainbowWool && !legend) {
       c.fillStyle = dark;
       circle(c, r * 0.05, r * 0.07, r * 0.98);
@@ -1121,7 +1126,8 @@ export function drawCreature(
       c.ellipse(Math.cos(a) * r * 0.78, Math.sin(a) * r * 0.78, r * 0.22, r * 0.12, a, 0, TAU);
       c.fill();
     }
-    if (legend) drawLegendaryEars(c, skin, r, ang);
+    if (legendary) drawLegendaryEars(c, skin, r, ang);
+    else if (festive) drawFestiveEars(c, skin, r, ang);
     // мордочка
     c.fillStyle = skin.face;
     c.beginPath();

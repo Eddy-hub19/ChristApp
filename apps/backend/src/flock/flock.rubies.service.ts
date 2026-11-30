@@ -10,7 +10,9 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import {
   FLOCK_CONFIG,
   clientGameConfig,
+  FESTIVE_SKIN_IDS,
   FREE_SKIN_IDS,
+  isFestiveSkin,
   NUM_SKINS,
   NUM_ARTIFACTS,
   ARTIFACT,
@@ -38,6 +40,7 @@ export type FlockErrorCode =
   | 'invalid_version'
   | 'skin_hidden'
   | 'skin_not_for_sale'
+  | 'currency_not_supported'
   | 'invalid_skin'
   | 'invalid_artifact'
   | 'skin_free'
@@ -299,6 +302,8 @@ export class FlockRubiesService {
         skinPrice: R.skinPrice,
         premiumSkinPrice: R.premiumSkinPrice,
         specialSkinPrice: R.specialSkinPrice,
+        festiveSkinPrice: FLOCK_CONFIG.festive.rubyPrice,
+        festiveEmeraldPrice: FLOCK_CONFIG.festive.emeraldPrice,
         legendaryForSale: R.legendaryForSale,
         legendaryEmeraldPrice: EM.legendaryEmeraldPrice,
         legendaryEmeraldSale: EM.legendaryEmeraldSale,
@@ -309,6 +314,7 @@ export class FlockRubiesService {
         totalArtifacts: NUM_ARTIFACTS,
         freeSkinIds: [...FREE_SKIN_IDS],
         premiumSkinIds: [...PREMIUM_SKIN_IDS],
+        festiveSkinIds: [...FESTIVE_SKIN_IDS],
         specialFrom: SPECIAL_FROM,
         hiddenSkins: [...HIDDEN_SKINS],
         totalSkins: NUM_SKINS,
@@ -593,7 +599,7 @@ export class FlockRubiesService {
   }
 
   /** Покупка: перевірка балансу, списання, запис покупки й журналу - атомарно. */
-  async buySkin(userId: string, skinId: number) {
+  async buySkin(userId: string, skinId: number, currency: 'ruby' | 'emerald' = 'ruby') {
     if (!isSelectableSkin(skinId))
       throw fail(BadRequestException, 'invalid_skin');
     if (!isPaidSkin(skinId)) throw fail(BadRequestException, 'skin_free');
@@ -601,6 +607,11 @@ export class FlockRubiesService {
     if (isHiddenSkin(skinId)) throw fail(BadRequestException, 'skin_hidden');
     // «Легендарні»: лише за смарагди, і лише коли відкрито продаж (EM.legendaryEmeraldSale); перевірка саме тут, у єдиній точці покупки
     if (isLegendarySkin(skinId)) return this.buyLegendarySkin(userId, skinId);
+    // «Святкові»: на вибір гравця рубіни або смарагди; решта скінів за смарагди не продаються
+    if (currency === 'emerald') {
+      if (!isFestiveSkin(skinId)) throw fail(BadRequestException, 'currency_not_supported');
+      return this.buyFestiveSkinWithEmeralds(userId, skinId);
+    }
     return this.prisma.$transaction(async (tx) => {
       const balance = await this.lockProfile(tx, userId);
       const owned = await tx.flockSkinPurchase.findUnique({
@@ -631,6 +642,21 @@ export class FlockRubiesService {
         skinId,
         ...(bonus.amount > 0 ? { premiumCollection: bonus.amount } : {}),
       };
+    });
+  }
+
+  /** «Святковий» скін за смарагди (festive.emeraldPrice): баланс, списання, запис покупки й журналу - в одній транзакції (як у легендарних, без прапора продажу). */
+  private async buyFestiveSkinWithEmeralds(userId: string, skinId: number) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockProfile(tx, userId);
+      const balance = await this.emeraldBalance(tx, userId);
+      const owned = await tx.flockSkinPurchase.findUnique({ where: { userId_skinId: { userId, skinId } } });
+      if (owned) throw fail(ConflictException, 'already_owned');
+      const price = FLOCK_CONFIG.festive.emeraldPrice;
+      if (balance < price) throw fail(BadRequestException, 'not_enough', { missing: price - balance });
+      await tx.flockSkinPurchase.create({ data: { userId, skinId, price } });
+      const next = await this.applyEmerald(tx, userId, balance, { delta: -price, reason: EmeraldReason.SKIN_PURCHASE_EMERALD, skinId });
+      return { emeralds: next, skinId };
     });
   }
 

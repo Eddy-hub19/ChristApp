@@ -8,7 +8,7 @@ import { ChevronDown, ChevronRight, Crown, Info, Lock, MoreVertical, Play, Sword
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import { EmeraldIcon, QuestScrollIcon, SnowballIcon } from "@/components/icons/game";
 import { BONUS_ICON_COMPONENTS, BonusIcon, EagleEyeIcon, FirefliesJarIcon, LanternIcon, PipeIcon, StarfallIcon, WindIcon, WingsIcon } from "@/components/icons/game";
-import { TOTAL_SKINS, HIDDEN_SKIN_IDS, isLegendarySkin, isLobbySelectableSkin, LEGENDARY_SKIN_ROWS, LOBBY_FREE_SKIN_ROWS, isPaidSkin, isPremiumSkin, isSpecialSkin, PAID_SKIN_IDS, PREMIUM_SKIN_IDS, SPECIAL_SKIN_IDS } from "@/lib/rubies";
+import { TOTAL_SKINS, HIDDEN_SKIN_IDS, FESTIVE_SKIN_ROWS, isFestiveSkin, isLegendarySkin, isLobbySelectableSkin, LEGENDARY_SKIN_ROWS, LOBBY_FREE_SKIN_ROWS, isPaidSkin, isPremiumSkin, isSpecialSkin, PAID_SKIN_IDS, PREMIUM_SKIN_IDS, SPECIAL_SKIN_IDS } from "@/lib/rubies";
 import { visibleSkinIds } from "./flockSkinVisibility";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
@@ -218,6 +218,8 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   const [confirming, setConfirming] = useState(false);
   const [buying, setBuying] = useState(false);
   const [buyError, setBuyError] = useState<string | null>(null);
+  /** Чим платимо за «Святковий» скін (рубіни чи смарагди); для решти скінів завжди рубіни (легендарні - смарагди). */
+  const [buyCurrency, setBuyCurrency] = useState<"ruby" | "emerald">("ruby");
   /** Напис «Зорепад!» (id - щоб анімація стартувала знову при повторі події). */
   const [zorepad, setZorepad] = useState<number | null>(null);
   /** «Острів скарбів»: підказка «Міст не витримає» (мітка часу; гасне через 2 с). */
@@ -874,18 +876,18 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     track("otara_skin_selected", { category: skinCategory(i) });
   };
 
-  const buy = async (i: number) => {
+  const buy = async (i: number, currency: "ruby" | "emerald" = "ruby") => {
     setBuying(true);
     setBuyError(null);
     try {
-      const res = await buyFlockSkin(i);
+      const res = await buyFlockSkin(i, currency);
       setMe((m) => (m ? { ...m, rubies: res.rubies ?? m.rubies, emeralds: res.emeralds ?? m.emeralds, ownedSkins: [...m.ownedSkins, i].sort((a, b) => a - b), premiumCollectionClaimed: m.premiumCollectionClaimed || Boolean(res.premiumCollection) } : m));
       if (res.premiumCollection) setCollectionAward({ amount: res.premiumCollection, fromBuy: true });
       skinTouchedRef.current = true;
       setSkin(i);
       saveSkin(i, userId);
       playFlockSound("coins", { self: true });
-      track("otara_skin_purchased", { category: skinCategory(i), currency: skinCurrency(i), price: priceOf(i) });
+      track("otara_skin_purchased", { category: skinCategory(i), currency: currency === "emerald" ? "emerald" : skinCurrency(i), price: currency === "emerald" ? festiveEmeraldPrice : priceOf(i) });
       setPreviewSkin(null);
       setConfirming(false);
     } catch (e) {
@@ -955,7 +957,9 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   const priceOf = (i: number) =>
     isLegendarySkin(i)
       ? (me?.config.legendaryEmeraldPrice ?? 80)
-      : isSpecialSkin(i) ? (me?.config.specialSkinPrice ?? 150) : isPremiumSkin(i) ? (me?.config.premiumSkinPrice ?? 200) : (me?.config.skinPrice ?? 50);
+      : isFestiveSkin(i) ? (me?.config.festiveSkinPrice ?? 100) : isSpecialSkin(i) ? (me?.config.specialSkinPrice ?? 150) : isPremiumSkin(i) ? (me?.config.premiumSkinPrice ?? 200) : (me?.config.skinPrice ?? 50);
+  /** «Святкові» можна купити і за смарагди: їхня ціна (config.festiveEmeraldPrice). */
+  const festiveEmeraldPrice = me?.config.festiveEmeraldPrice ?? 5;
 
   /** Строки бонуса скина с иконкой («+10% радіус підбору»). */
   const perkLines = (id: number) => {
@@ -977,6 +981,57 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   /** Іконка валюти ціни скіна. */
   const priceIcon = (i: number, size: number) => (isLegendarySkin(i) ? <EmeraldIcon size={size} /> : <RubyIcon size={size} />);
 
+  /** Блок покупки «Святкового» скіна: на вибір рубіни або смарагди (дві кнопки з цінами), підтвердження, нестача по кожній валюті. */
+  const festiveBuyBlock = (id: number) => {
+    const rubyPrice = priceOf(id);
+    const emeraldPrice = festiveEmeraldPrice;
+    const rubies = me?.rubies ?? 0;
+    const emeralds = me?.emeralds ?? 0;
+    const rubyMissing = Math.max(0, rubyPrice - rubies);
+    const emeraldMissing = Math.max(0, emeraldPrice - emeralds);
+    const price = buyCurrency === "emerald" ? emeraldPrice : rubyPrice;
+    const choose = (currency: "ruby" | "emerald") => {
+      track("otara_skin_purchase_click", { category: skinCategory(id) });
+      setBuyCurrency(currency);
+      setConfirming(true);
+    };
+    return (
+      <>
+        {confirming ? (
+          <>
+            <span>{t(buyCurrency === "emerald" ? "emeralds.confirmText" : "rubies.confirmText", { name: t(`skins.${id}`), price })}</span>
+            <div className={styles.buyButtons}>
+              <button type="button" className={styles.primary} disabled={buying} onClick={() => void buy(id, buyCurrency)}>
+                {buying ? t("rubies.buying") : t("rubies.confirm")}
+              </button>
+              <button type="button" className={styles.secondary} disabled={buying} onClick={() => setConfirming(false)}>
+                {t("rubies.cancel")}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <span>{t("lobby.festivePay")}</span>
+            <div className={styles.buyButtons}>
+              <button type="button" className={styles.primary} disabled={rubyMissing > 0 || !me} onClick={() => choose("ruby")}>
+                {t("rubies.buy", { price: rubyPrice })} <RubyIcon size={14} />
+              </button>
+              <button type="button" className={styles.primary} disabled={emeraldMissing > 0 || !me} onClick={() => choose("emerald")}>
+                {t("rubies.buy", { price: emeraldPrice })} <EmeraldIcon size={14} />
+              </button>
+              <button type="button" className={styles.secondary} onClick={() => setPreviewSkin(null)}>
+                {t("rubies.cancel")}
+              </button>
+            </div>
+            {me && rubyMissing > 0 ? <span className={styles.missing}>{t("rubies.missing", { count: rubyMissing })}</span> : null}
+            {me && emeraldMissing > 0 ? <span className={styles.missing}>{t("emeralds.progress", { have: Math.min(emeralds, emeraldPrice), need: emeraldPrice })}</span> : null}
+          </>
+        )}
+        {buyError ? <span className={styles.error}>{buyError === "not_enough" && buyCurrency === "emerald" ? t("emeralds.notEnough") : t(`rubies.errors.${buyError}`)}</span> : null}
+      </>
+    );
+  };
+
   /** Блок покупки скина id в карточке облика: цена, подтверждение, «Скоро» для закрытых легендарных, ошибки. */
   const buyBlock = (id: number) => {
     if (notForSale(id)) {
@@ -991,6 +1046,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         </>
       );
     }
+    if (isFestiveSkin(id)) return festiveBuyBlock(id);
     const price = priceOf(id);
     const wallet = isLegendarySkin(id) ? (me?.emeralds ?? 0) : (me?.rubies ?? 0);
     const missing = Math.max(0, price - wallet);
@@ -1033,6 +1089,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
 
   const lobbyTabs = [
     { key: "regular" as const, ids: [...LOBBY_FREE_SKIN_ROWS.flat(), ...paidIds] },
+    { key: "festive" as const, ids: FESTIVE_SKIN_ROWS.flat() },
     { key: "special" as const, ids: specialIds },
     { key: "premium" as const, ids: visibleSkinIds(PREMIUM_SKIN_IDS, hiddenSkins, ownedSkins) },
     { key: "legendary" as const, ids: LEGENDARY_SKIN_ROWS.flat() },
@@ -1049,7 +1106,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         aria-checked={grid ? grid.focused : skin === i}
         aria-label={locked ? `${t(`skins.${i}`)}: ${t("rubies.locked")}, ${notForSale(i) ? t("rubies.soon") : t("rubies.price", { price: priceOf(i) })}` : t(`skins.${i}`)}
         title={t(`skins.${i}`)}
-        className={`${styles.skin} ${isPremiumSkin(i) ? styles.skinPremium : ""} ${isSpecialSkin(i) ? styles.skinSpecial : ""} ${(grid ? grid.focused : (previewSkin ?? skin) === i) ? styles.skinActive : ""} ${locked ? styles.skinLocked : ""}`}
+        className={`${styles.skin} ${isPremiumSkin(i) ? styles.skinPremium : ""} ${isSpecialSkin(i) ? styles.skinSpecial : ""} ${isFestiveSkin(i) ? styles.skinFestive : ""} ${(grid ? grid.focused : (previewSkin ?? skin) === i) ? styles.skinActive : ""} ${locked ? styles.skinLocked : ""}`}
         onClick={grid ? grid.onPick : () => openSkin(i)}
       >
         <SkinPreview skinId={i} />
@@ -2221,12 +2278,22 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                 previewSkin={previewSkin}
                 isLocked={(id) => isPaidSkin(id) && !me?.ownedSkins.includes(id)}
                 isSoon={notForSale}
-                priceNode={(id) => (
-                  <span className={lobby.priceInline}>
-                    {priceIcon(id, 14)}
-                    {priceOf(id)}
-                  </span>
-                )}
+                priceNode={(id) =>
+                  isFestiveSkin(id) ? (
+                    <span className={lobby.priceInline}>
+                      <RubyIcon size={14} />
+                      {priceOf(id)}
+                      <span aria-hidden>/</span>
+                      <EmeraldIcon size={14} />
+                      {festiveEmeraldPrice}
+                    </span>
+                  ) : (
+                    <span className={lobby.priceInline}>
+                      {priceIcon(id, 14)}
+                      {priceOf(id)}
+                    </span>
+                  )
+                }
                 renderTile={skinButton}
                 perks={perkLines}
                 buyBlock={buyBlock}

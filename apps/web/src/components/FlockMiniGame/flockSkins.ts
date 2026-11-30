@@ -22,7 +22,10 @@ export type SkinDeco = "wreath" | "bell" | "cloud" | "gold" | "wolfwool" | "star
   | "magma"
   // «Легендарні» (12 скінів у кінці нумерації), статичні; малюються в flockLegendaryDeco.ts
   | "lgShell" | "lgOrigami" | "lgPorcelain" | "lgMaple" | "lgAmethyst" | "lgGlass"
-  | "lgAngel" | "lgSky" | "lgGate" | "lgRays" | "lgPrism" | "lgLily";
+  | "lgAngel" | "lgSky" | "lgGate" | "lgRays" | "lgPrism" | "lgLily"
+  // «Святкові» (69, 71-81), статичні; малюються в flockFestiveDeco.ts
+  | "fvTree" | "fvGinger" | "fvCandy" | "fvGift" | "fvIce" | "fvHolly"
+  | "fvDeer" | "fvStar" | "fvAngel" | "fvNight" | "fvWreath" | "fvSnow";
 
 /** Легка анімація преміум-скіна: кілька готових кадрів шару-спрайта (без обчислень на кадр). */
 export interface SkinAnim {
@@ -133,6 +136,20 @@ export const SKINS: Skin[] = [
   { kind: "sheep", deco: "lgAmethyst", fur: "#7a559f", light: "#c8a6f2", face: "#17110f", accent: "#f6a6b8" },
   { kind: "sheep", deco: "lgSky", fur: "#1d6fd8", light: "#fbf4e6", face: "#17110f", accent: "#f6a6b8" },
   { kind: "sheep", deco: "lgLily", fur: "#6a9be6", light: "#fff8ea", face: "#17110f", accent: "#f6a6b8" },
+  // --- «Святкові» (69, 71-81), по 60 рубінів, статичні; 70 - тигр «Арени» (малюється окремо), тут запасне місце ---
+  { kind: "sheep", deco: "fvTree", fur: "#3f9a4a", light: "#7ccf83", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "wolf", fur: "#f08a24", light: "#ffb355", face: "#fff1d9", accent: "#ffd23a" },
+  { kind: "sheep", deco: "fvGinger", fur: "#c98a4b", light: "#e5b27a", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "fvCandy", fur: "#f4e6dc", light: "#ffffff", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "fvGift", fur: "#d93a2f", light: "#f26b5c", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "fvIce", fur: "#bfe0f7", light: "#f1f9ff", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "fvHolly", fur: "#f4cf45", light: "#ffe98a", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "fvDeer", fur: "#a8683a", light: "#cf9361", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "fvStar", fur: "#fff1d9", light: "#ffffff", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "fvAngel", fur: "#ffffff", light: "#ffffff", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "fvNight", fur: "#27337a", light: "#4350a8", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "fvWreath", fur: "#3c8f45", light: "#6cc072", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "fvSnow", fur: "#eaf3fb", light: "#ffffff", face: "#17110f", accent: "#f6a6b8" },
 ];
 
 export const SKIN_COUNT = SKINS.length;

@@ -944,6 +944,9 @@ $emerald: #1fb572;
 .sheetKind_premium .sheetSectionTitle {
   color: color-mix(in srgb, #d9a21b 85%, var(--foreground));
 }
+.sheetKind_festive .sheetSectionTitle {
+  color: color-mix(in srgb, #d6342c 80%, var(--foreground));
+}
 .sheetKind_special .sheetSectionTitle {
   color: color-mix(in srgb, #7a5cd6 80%, var(--foreground));
 }
