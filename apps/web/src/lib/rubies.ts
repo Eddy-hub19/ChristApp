@@ -10,7 +10,16 @@ export const EXTRA_PAID_FROM = 34;
 /** Скін «Вожака» (36): зарезервований, не продається й не обирається. */
 export const BOSS_SKIN_ID = 36;
 /** Усього номерів (у межах - і зарезервований «Вожак»). */
-export const TOTAL_SKINS = 69;
+export const TOTAL_SKINS = 82;
+/** Скін тигра-боса «Арени» (70): зарезервований, поза вибором і продажу; номер лишається порожнім у нумерації (дзеркало coliseum.tigerSkin на сервері). */
+export const TIGER_SKIN_ID = 70;
+/** «Святкові» скіни (12 штук, статичні, за рубіни): ряди лобі по 6. Набір 69, 71-81 (70 - тигр). Дзеркало FESTIVE_SKIN_IDS на сервері. */
+export const FESTIVE_SKIN_ROWS: readonly (readonly number[])[] = [
+  [69, 71, 72, 73, 74, 75],
+  [76, 77, 78, 79, 80, 81],
+];
+export const FESTIVE_SKIN_IDS: readonly number[] = FESTIVE_SKIN_ROWS.flat();
+export const isFestiveSkin = (id: number) => FESTIVE_SKIN_IDS.includes(id);
 /** Скін «Лавового чудовиська» (47): зарезервований (дзеркало MONSTER_SKIN на сервері). */
 export const MONSTER_SKIN_ID = 47;
 /** Скіни «Вожака» за картою арени (36 луг, 50 гай, 51 мороз, 52 вулкан): зарезервовані, поза TOTAL_SKINS. */
@@ -31,7 +40,7 @@ export const LOBBY_HIDDEN_SKIN_IDS: readonly number[] = [8, 9, 37, 38, 39, 40];
 export const LOBBY_FREE_SKIN_ROWS: readonly (readonly number[])[] = FREE_SKIN_ROWS.map((row) => row.filter((id) => !LOBBY_HIDDEN_SKIN_IDS.includes(id))).filter((row) => row.length > 0);
 /** Скін, який можна обрати (не «Вожак», у межах нумерації). */
 export const isSelectableSkin = (id: number) =>
-  Number.isInteger(id) && id >= 0 && id < TOTAL_SKINS && id !== MONSTER_SKIN_ID && !BOSS_SKIN_IDS.includes(id) && !REMOVED_SKIN_IDS.includes(id);
+  Number.isInteger(id) && id >= 0 && id < TOTAL_SKINS && id !== MONSTER_SKIN_ID && id !== TIGER_SKIN_ID && !BOSS_SKIN_IDS.includes(id) && !REMOVED_SKIN_IDS.includes(id);
 /** Скін, який гравець може обрати у звичайних аренах (без схованих у лобі вовків). */
 export const isLobbySelectableSkin = (id: number) => isSelectableSkin(id) && !LOBBY_HIDDEN_SKIN_IDS.includes(id);
 export const isPaidSkin = (id: number) => isSelectableSkin(id) && !FREE_SKIN_IDS.includes(id);

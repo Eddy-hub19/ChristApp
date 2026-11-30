@@ -950,6 +950,20 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    version: 40,
+    date: "2026-11-30",
+    items: [
+      {
+        icon: "skins",
+        text: {
+          ua: "Нові святкові скіни",
+          ru: "Новые праздничные скины",
+          en: "New festive skins",
+        },
+      },
+    ],
+  },
 ];
 
 /** Короткие правила для тех, кто заходит в «Отару» впервые. */

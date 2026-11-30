@@ -1,3 +1,4 @@
+import { festiveExtent, FESTIVE_DECOS, isFestiveDeco } from "./flockFestiveDeco";
 import type { Skin, SkinDeco } from "./flockSkins";
 
 /**
@@ -8,10 +9,12 @@ import type { Skin, SkinDeco } from "./flockSkins";
  */
 export const SPECIAL_DECOS: readonly SkinDeco[] = ["crystal", "cactus", "mushroom", "lava", "galaxy", "storm", "robot", "sushi", "leaves", "candy", "honey", "sky", "berry", "winter", "cocoa"];
 
-export const isSpecialDeco = (d: SkinDeco | undefined): boolean => !!d && SPECIAL_DECOS.includes(d);
+/** «Особливі» й «Святкові» прикраси виступають за тіло: превʼю й спрайти малюють їх дрібнішими. */
+export const isSpecialDeco = (d: SkinDeco | undefined): boolean => !!d && (SPECIAL_DECOS.includes(d) || FESTIVE_DECOS.includes(d));
 
 /** Половина сторони спрайта в радіусах тіла (виступи: кристали, капелюшок, антена, полум'я). */
 export function specialExtent(skin: Skin): number {
+  if (isFestiveDeco(skin.deco)) return festiveExtent(skin);
   switch (skin.deco) {
     case "crystal":
       return 1.6;

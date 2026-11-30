@@ -31,7 +31,7 @@ const REF_ANG = Math.PI / 4;
 
 // ---------- загальні примітиви (одиниці = радіус тіла) ----------
 
-interface FluffOpts {
+export interface FluffOpts {
   n?: number;
   ring?: number;
   br?: number;
@@ -40,7 +40,7 @@ interface FluffOpts {
 }
 
 /** Контур кучерявої вовни: кільце куль + диск; усе в одному шляху (об'єднання - для заливки й кліпа). */
-function fluffPath(c: CanvasRenderingContext2D, grow = 0, o: FluffOpts = {}) {
+export function fluffPath(c: CanvasRenderingContext2D, grow = 0, o: FluffOpts = {}) {
   const n = o.n ?? 11;
   const ring = o.ring ?? 0.74;
   const br = (o.br ?? 0.27) + grow;
@@ -58,7 +58,7 @@ function fluffPath(c: CanvasRenderingContext2D, grow = 0, o: FluffOpts = {}) {
   c.arc(0, 0, disc, 0, TAU);
 }
 
-function fluff(c: CanvasRenderingContext2D, fill: string | CanvasGradient, rim?: string, rimW = 0.05, o: FluffOpts = {}) {
+export function fluff(c: CanvasRenderingContext2D, fill: string | CanvasGradient, rim?: string, rimW = 0.05, o: FluffOpts = {}) {
   if (rim) {
     fluffPath(c, rimW, o);
     c.fillStyle = rim;
@@ -69,26 +69,26 @@ function fluff(c: CanvasRenderingContext2D, fill: string | CanvasGradient, rim?:
   c.fill();
 }
 
-function lin(c: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, stops: [number, string][]) {
+export function lin(c: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, stops: [number, string][]) {
   const g = c.createLinearGradient(x0, y0, x1, y1);
   for (const [t, col] of stops) g.addColorStop(t, col);
   return g;
 }
 
-function rad(c: CanvasRenderingContext2D, x: number, y: number, r0: number, r1: number, stops: [number, string][]) {
+export function rad(c: CanvasRenderingContext2D, x: number, y: number, r0: number, r1: number, stops: [number, string][]) {
   const g = c.createRadialGradient(x, y, r0, x, y, r1);
   for (const [t, col] of stops) g.addColorStop(t, col);
   return g;
 }
 
-function disc(c: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string | CanvasGradient) {
+export function disc(c: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string | CanvasGradient) {
   c.beginPath();
   c.arc(x, y, r, 0, TAU);
   c.fillStyle = fill;
   c.fill();
 }
 
-function poly(c: CanvasRenderingContext2D, pts: ArrayLike<readonly [number, number]>) {
+export function poly(c: CanvasRenderingContext2D, pts: ArrayLike<readonly [number, number]>) {
   c.beginPath();
   for (let i = 0; i < pts.length; i++) {
     if (i) c.lineTo(pts[i][0], pts[i][1]);
@@ -98,7 +98,7 @@ function poly(c: CanvasRenderingContext2D, pts: ArrayLike<readonly [number, numb
 }
 
 /** Чотирикутна іскра з увігнутими боками. */
-function sparkle(c: CanvasRenderingContext2D, x: number, y: number, s: number, fill: string, stroke?: string) {
+export function sparkle(c: CanvasRenderingContext2D, x: number, y: number, s: number, fill: string, stroke?: string) {
   const k = s * 0.16;
   c.beginPath();
   c.moveTo(x, y - s);

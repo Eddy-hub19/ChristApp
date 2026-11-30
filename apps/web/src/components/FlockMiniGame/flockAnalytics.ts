@@ -4,13 +4,14 @@
  */
 import { track } from "@/lib/analytics";
 import { secondsSince } from "@/lib/analyticsEvents";
-import { isLegendarySkin, isPremiumSkin, isSpecialSkin, isPaidSkin } from "@/lib/rubies";
+import { isFestiveSkin, isLegendarySkin, isPremiumSkin, isSpecialSkin, isPaidSkin } from "@/lib/rubies";
 import type { FlockStatus } from "./flockClient";
 
-export type SkinCategory = "legendary" | "premium" | "special" | "paid" | "free";
+export type SkinCategory = "legendary" | "festive" | "premium" | "special" | "paid" | "free";
 
 export function skinCategory(id: number): SkinCategory {
   if (isLegendarySkin(id)) return "legendary";
+  if (isFestiveSkin(id)) return "festive";
   if (isPremiumSkin(id)) return "premium";
   if (isSpecialSkin(id)) return "special";
   return isPaidSkin(id) ? "paid" : "free";

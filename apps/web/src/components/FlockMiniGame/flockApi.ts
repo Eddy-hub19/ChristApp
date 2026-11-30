@@ -44,7 +44,7 @@ export interface FlockMe {
   stats: FlockStats;
   /** «Арена»: засчитані перемоги над тигром, кроку до скіна (perSkin) і прогрес поточного кола. */
   coliseum?: { wins: number; perSkin: number; toSkin: number };
-  config: { skinPrice: number; premiumSkinPrice?: number; specialSkinPrice?: number; legendaryForSale?: boolean; legendaryEmeraldPrice?: number; legendaryEmeraldSale?: boolean; emeraldCap?: number; shieldPrice?: number; premiumCollectionReward?: number; artifactPrice?: number; freeSkinIds?: number[]; premiumSkinIds?: number[]; specialFrom?: number; hiddenSkins?: number[]; totalSkins: number; top1Reward: number; top1MassThreshold: number; game?: FlockGameConfig };
+  config: { skinPrice: number; premiumSkinPrice?: number; specialSkinPrice?: number; festiveSkinPrice?: number; festiveEmeraldPrice?: number; legendaryForSale?: boolean; legendaryEmeraldPrice?: number; legendaryEmeraldSale?: boolean; emeraldCap?: number; shieldPrice?: number; premiumCollectionReward?: number; artifactPrice?: number; freeSkinIds?: number[]; premiumSkinIds?: number[]; festiveSkinIds?: number[]; specialFrom?: number; hiddenSkins?: number[]; totalSkins: number; top1Reward: number; top1MassThreshold: number; game?: FlockGameConfig };
 }
 
 /** Помилка від сервера з машинним кодом (`not_enough`, `already_owned`, ...). */
@@ -74,7 +74,9 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const fetchFlockMe = () => call<FlockMe>("/me");
 export const fetchFlockDaily = () => call<FlockDailyBoard>("/daily");
-export const buyFlockSkin = (skinId: number) => call<{ rubies?: number; emeralds?: number; skinId: number; premiumCollection?: number }>(`/skins/${skinId}/buy`, { method: "POST" });
+/** Покупка скіна; `currency` лише для «Святкових» (рубіни за замовчуванням або смарагди), решта скінів за смарагди не продається. */
+export const buyFlockSkin = (skinId: number, currency: "ruby" | "emerald" = "ruby") =>
+  call<{ rubies?: number; emeralds?: number; skinId: number; premiumCollection?: number }>(`/skins/${skinId}/buy`, { method: "POST", body: JSON.stringify({ currency }) });
 export const selectFlockSkin = (skin: number) => call<{ ok: true }>("/skin", { method: "PUT", body: JSON.stringify({ skin }) });
 export const buyFlockArtifact = (artifactId: number) => call<{ rubies?: number; emeralds?: number; artifactId: number }>(`/artifacts/${artifactId}/buy`, { method: "POST" });
 export const selectFlockArtifact = (artifact: number) => call<{ ok: true }>("/artifact", { method: "PUT", body: JSON.stringify({ artifact }) });

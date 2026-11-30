@@ -1196,6 +1196,15 @@
   border-color: var(--accent);
 }
 
+/* --- ряд «святкових» скінів --- */
+.skinFestive {
+  border-color: color-mix(in srgb, #d6342c 40%, transparent);
+  background: color-mix(in srgb, #2f9a52 9%, transparent);
+}
+.skinFestive.skinActive {
+  border-color: var(--accent);
+}
+
 .scissorsBanner {
   position: absolute;
   left: 50%;

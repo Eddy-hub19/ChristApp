@@ -6,7 +6,7 @@ import { Check, ChevronRight, X } from "lucide-react";
 import SkinPreview from "./FlockSkinPreview";
 import styles from "./FlockLobby.module.scss";
 
-export type SkinTabKey = "regular" | "special" | "premium" | "legendary";
+export type SkinTabKey = "regular" | "special" | "festive" | "premium" | "legendary";
 
 /** Состояние плитки в шторке «Усі обліки»: выбрана ли (рамка) и что делает нажатие. */
 export type GridTile = { focused: boolean; onPick: () => void };
@@ -130,6 +130,7 @@ export default function FlockLobbySkins(p: Props) {
 function labelOf(t: any, key: SkinTabKey, short = false): string {
   if (key === "regular") return t("lobby.regular");
   if (key === "legendary" && short) return t("lobby.legendaryShort");
+  if (key === "festive" && short) return t("lobby.festiveShort");
   return t(key);
 }
 
