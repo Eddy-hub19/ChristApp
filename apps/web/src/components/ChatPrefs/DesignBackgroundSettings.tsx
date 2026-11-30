@@ -46,39 +46,43 @@ export function DesignBackgroundRow({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** Экран выбора фона приложения: две карточки с превью. */
+/** Экран выбора фона приложения: сетка карточек с превью; ниже «Специальные фоны» (скоро, пока только админу). */
 export default function DesignBackgroundSettings({ onClose, username }: { onClose: () => void; username?: string | null }) {
   const t = useTranslations("designBackground");
   const tBg = useTranslations("chatBackground");
   const [current, choose] = useDesignBackground();
   const isAdmin = canSeeAdminPanelNav(username);
-  const card = (id: DesignBackgroundId) => (
-    <button
-      key={id}
-      type="button"
-      role="radio"
-      aria-checked={current === id}
-      className={`${styles.card} ${current === id ? styles.cardActive : ""}`}
-      onClick={() => choose(id)}
-    >
-      <span className={styles.preview} data-design-thumb={id} aria-hidden />
-      <span className={styles.name}>{t(`items.${id}`)}</span>
-    </button>
-  );
+  /** Иллюстрированные фоны («Скоро»): включать их может только админ, остальным карточка заблокирована. */
+  const card = (id: DesignBackgroundId, soon = false) => {
+    const locked = soon && !isAdmin;
+    return (
+      <button
+        key={id}
+        type="button"
+        role="radio"
+        aria-checked={current === id}
+        aria-disabled={locked}
+        disabled={locked}
+        className={`${styles.card} ${current === id ? styles.cardActive : ""} ${locked ? styles.cardLocked : ""}`}
+        onClick={() => choose(id)}
+      >
+        <span className={styles.preview} data-design-thumb={id} aria-hidden>
+          {soon ? <span className={styles.soon}>{t("soon")}</span> : null}
+        </span>
+        <span className={styles.name}>{t(`items.${id}`)}</span>
+      </button>
+    );
+  };
   return (
     <PrefsScreen title={t("title")} backLabel={tBg("back")} onClose={onClose} appBackground>
       <p className={styles.hint}>{t("hint")}</p>
       <div className={styles.grid} role="radiogroup" aria-label={t("title")}>
-        {DESIGN_BACKGROUNDS.map(card)}
+        {DESIGN_BACKGROUNDS.map((id) => card(id))}
       </div>
-      {isAdmin ? (
-        <>
-          <h3 className={styles.sectionTitle}>{t("scenesTitle")}</h3>
-          <div className={styles.grid} role="radiogroup" aria-label={t("scenesTitle")}>
-            {SCENE_BACKGROUNDS.map(card)}
-          </div>
-        </>
-      ) : null}
+      <h3 className={styles.sectionTitle}>{t("scenesTitle")}</h3>
+      <div className={styles.grid} role="radiogroup" aria-label={t("scenesTitle")}>
+        {SCENE_BACKGROUNDS.map((id) => card(id, true))}
+      </div>
     </PrefsScreen>
   );
 }
