@@ -395,6 +395,67 @@ html[data-design="v2"][data-theme="light"][data-design-bg="desert"] [role="dialo
   --surface-elevated: #fbf6ec;
 }
 
+/* ───────── Фон приложения как переменная ─────────
+   Тот же градиент, что рисует [data-design-backdrop], но доступный любому окну: полноэкранные шторки поверх приложения
+   (например «Все облики» в «Отаре») берут его, чтобы выглядеть как сам фон, а не как сливовая подложка. Градиенты дублируют правила выше:
+   меняя фон, правь оба места. */
+html[data-design="v2"] {
+  --design-bg-image:
+    radial-gradient(70% 45% at 12% 8%, rgba(120, 60, 140, 0.45) 0%, transparent 70%),
+    radial-gradient(80% 50% at 95% 102%, rgba(236, 120, 104, 0.5) 0%, transparent 68%),
+    radial-gradient(60% 35% at 0% 100%, rgba(150, 70, 110, 0.35) 0%, transparent 70%),
+    linear-gradient(180deg, var(--v2-plum-0) 0%, var(--v2-plum-1) 42%, var(--v2-plum-2) 78%, #5a2a3e 100%);
+}
+html[data-design="v2"][data-theme="light"] {
+  --design-bg-image:
+    radial-gradient(70% 45% at 10% 6%, rgba(200, 160, 235, 0.45) 0%, transparent 70%),
+    radial-gradient(80% 50% at 95% 102%, rgba(255, 168, 138, 0.55) 0%, transparent 68%),
+    radial-gradient(60% 35% at 0% 100%, rgba(240, 150, 175, 0.4) 0%, transparent 70%),
+    linear-gradient(180deg, #f8eef6 0%, #f5e1ec 45%, #f8d9d2 100%);
+}
+html[data-design="v2"][data-theme="dark"][data-design-bg="night"] {
+  --design-bg-image:
+    radial-gradient(60% 40% at 8% 14%, rgba(36, 76, 168, 0.5) 0%, transparent 70%),
+    radial-gradient(55% 40% at 96% 94%, rgba(28, 58, 140, 0.45) 0%, transparent 70%),
+    radial-gradient(40% 30% at 70% 8%, rgba(70, 110, 200, 0.14) 0%, transparent 70%),
+    linear-gradient(180deg, #0a1226 0%, #070b18 55%, #05080f 100%);
+}
+html[data-design="v2"][data-theme="dark"][data-design-bg="forest"] {
+  --design-bg-image:
+    radial-gradient(60% 40% at 8% 14%, rgba(38, 148, 98, 0.45) 0%, transparent 70%),
+    radial-gradient(55% 40% at 96% 94%, rgba(24, 112, 76, 0.42) 0%, transparent 70%),
+    radial-gradient(40% 30% at 70% 8%, rgba(90, 190, 140, 0.12) 0%, transparent 70%),
+    linear-gradient(180deg, #0a1f16 0%, #07150f 55%, #040b08 100%);
+}
+html[data-design="v2"][data-theme="dark"][data-design-bg="desert"] {
+  --design-bg-image:
+    radial-gradient(60% 40% at 8% 14%, rgba(196, 168, 128, 0.34) 0%, transparent 70%),
+    radial-gradient(55% 40% at 96% 94%, rgba(160, 144, 128, 0.3) 0%, transparent 70%),
+    radial-gradient(40% 30% at 70% 8%, rgba(230, 210, 175, 0.1) 0%, transparent 70%),
+    linear-gradient(180deg, #221e1a 0%, #171410 55%, #0e0c0a 100%);
+}
+html[data-design="v2"][data-theme="light"][data-design-bg="forest"] {
+  --design-bg-image:
+    radial-gradient(70% 45% at 10% 6%, rgba(150, 214, 172, 0.45) 0%, transparent 70%),
+    radial-gradient(80% 50% at 95% 102%, rgba(190, 228, 172, 0.5) 0%, transparent 68%),
+    radial-gradient(60% 35% at 0% 100%, rgba(140, 206, 186, 0.35) 0%, transparent 70%),
+    linear-gradient(180deg, #eff8f0 0%, #e1efe4 50%, #d6eadb 100%);
+}
+html[data-design="v2"][data-theme="light"][data-design-bg="night"] {
+  --design-bg-image:
+    radial-gradient(70% 45% at 10% 6%, rgba(150, 186, 242, 0.45) 0%, transparent 70%),
+    radial-gradient(80% 50% at 95% 102%, rgba(170, 202, 246, 0.5) 0%, transparent 68%),
+    radial-gradient(60% 35% at 0% 100%, rgba(130, 172, 228, 0.35) 0%, transparent 70%),
+    linear-gradient(180deg, #eff4fc 0%, #dee9f7 50%, #d4e2f4 100%);
+}
+html[data-design="v2"][data-theme="light"][data-design-bg="desert"] {
+  --design-bg-image:
+    radial-gradient(70% 45% at 10% 6%, rgba(228, 202, 162, 0.45) 0%, transparent 70%),
+    radial-gradient(80% 50% at 95% 102%, rgba(216, 198, 172, 0.5) 0%, transparent 68%),
+    radial-gradient(60% 35% at 0% 100%, rgba(202, 182, 152, 0.35) 0%, transparent 70%),
+    linear-gradient(180deg, #f9f4eb 0%, #f0e7d9 50%, #e9ddca 100%);
+}
+
 /* Чат на ПК в две колонки (chat/layout.tsx ставит html[data-chat-split]): колонка шире, навбар под списком слева. */
 html[data-chat-split] main {
   max-width: none !important;

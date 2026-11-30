@@ -885,6 +885,12 @@ $emerald: #1fb572;
 }
 :global(html[data-design="v2"]) .sheet {
   --sheet-solid-bg: #1c0f26;
+  /* Фон шторки - тот же, что выбран для всего приложения («Зелёный лес», «Ночь», «Пустыня», сливовый; светлая/тёмная тема). */
+  background: var(--design-bg-image, var(--sheet-solid-bg));
+}
+/* «Фон приложения» выключен в настройках - шторка тоже без градиента. */
+:global(html[data-design="v2"][data-app-bg-off]) .sheet {
+  background: var(--sheet-solid-bg);
 }
 :global(html[data-design="v2"][data-theme="light"]) .sheet {
   --sheet-solid-bg: #f6e6ee;
@@ -1219,24 +1225,108 @@ $emerald: #1fb572;
     grid-column: 2;
     grid-row: 5;
     display: flex;
-    align-items: center;
+    flex-direction: column;
     gap: 12px;
-    padding: 12px 14px;
+    padding: 14px;
     border-radius: 16px;
     border: 1px solid color-mix(in srgb, var(--line-soft) 65%, transparent);
     background: color-mix(in srgb, var(--foreground) 4%, transparent);
+    color: inherit;
+    min-height: 0;
+  }
+  .artifactsHead {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+    border: 0;
+    background: transparent;
     color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
 
+    &:hover .artifactsText strong {
+      color: var(--accent);
+    }
+  }
+  /* Плитки всех артефактов: надет - в рамке акцента, не куплен - приглушён и с ценой. */
+  .artifactTiles {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    align-content: start;
+    gap: 8px;
+  }
+  .artifactTile {
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 10px 6px 8px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
+    background: color-mix(in srgb, var(--foreground) 6%, transparent);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    transition:
+      transform 0.15s ease,
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+
     img {
       flex: none;
       object-fit: contain;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
     }
     &:hover {
-      background: color-mix(in srgb, var(--foreground) 8%, transparent);
+      transform: translateY(-2px);
+      background: color-mix(in srgb, var(--foreground) 11%, transparent);
     }
+    &:active {
+      transform: none;
+    }
+  }
+  .artifactTileWorn {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  .artifactTileLocked img {
+    opacity: 0.5;
+    filter: grayscale(0.7) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.35));
+  }
+  .artifactTileName {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .artifactTilePrice {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    opacity: 0.8;
+  }
+  .artifactsDesc {
+    /* описание надетого прижато к низу блока: пустого места между плитками и низом не остаётся */
+    margin: auto 0 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--foreground) 5%, transparent);
+    font-size: 13px;
+    line-height: 1.4;
+    opacity: 0.85;
   }
   .artifactsText {
     flex: 1 1 auto;
