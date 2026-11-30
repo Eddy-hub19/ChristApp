@@ -304,3 +304,15 @@ html[data-theme="dark"] [data-bubble-style="garland"],
   --bs-text: #e8f7ec;
   --bs-muted: #a8cdb4;
 }
+
+/* Карточка-приглашение («Отара», игры) живёт без пузыря: вид сообщений (цвет, рамка, украшения) на неё не действует. */
+html:root [data-bubble-style][data-bubble-style][data-bubble-invite] {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+[data-bubble-invite][data-bubble-style]::before,
+[data-bubble-invite][data-bubble-style]::after,
+[data-bubble-invite] > [data-bs-char] {
+  display: none !important;
+}

@@ -461,6 +461,8 @@ function MessageBubble({
     ...(!stickerPayload && !isBareMedia
       ? { "data-msg-bubble": "", "data-msg-own": isOwnMessage ? "" : undefined }
       : null),
+    // Карточка-приглашение показывается без пузыря: глобальные стили видов сообщений и зимний вид личных чатов её не красят.
+    ...(flockInvite || gameInvite ? { "data-bubble-invite": "" } : null),
     ...(styledBubble
       ? {
           "data-bubble-style": bubbleStyle,
