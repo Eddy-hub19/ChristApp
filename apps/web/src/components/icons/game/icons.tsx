@@ -400,6 +400,21 @@ export function WingsIcon(props: ColorIconProps) {
   );
 }
 
+/** Бонус «Снежок» (карта «Снежная деревня»): белый снежный шар с голубой тенью и бликом. */
+export function SnowballIcon(props: ColorIconProps) {
+  const g = useGradient("#ffffff", "#a9c8ec");
+  return (
+    <ColorIconSvg {...props}>
+      <defs>{g.def}</defs>
+      <circle cx="12" cy="12.4" r="8.4" fill={g.fill} {...stroke} />
+      <path d="M7.4 9.6a5.6 4.2 -28 013.8-3.4" stroke="#fff" strokeOpacity=".9" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+      <path d="M8 16.4c1.6 1.6 4.4 2.2 6.6 1.2" stroke="#7fa6d6" strokeWidth="1.3" strokeLinecap="round" fill="none" />
+      <circle cx="15.6" cy="9.4" r="0.9" fill="#fff" />
+      <circle cx="18.4" cy="4.6" r="1" fill="#cfe4ff" {...stroke} />
+    </ColorIconSvg>
+  );
+}
+
 /** Бонус «Магніт»: червоний підкова-магніт зі світлими кінцями. */
 export function MagnetIcon(props: ColorIconProps) {
   const g = useGradient("#ff8a8a", "#e23c3c");

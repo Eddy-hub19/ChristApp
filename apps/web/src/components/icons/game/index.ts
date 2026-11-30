@@ -7,6 +7,7 @@ export {
   MegaphoneIcon,
   RubyIcon,
   SnowflakeIcon,
+  SnowballIcon,
   BoltIcon,
   NameTagIcon,
   ScissorsIcon,

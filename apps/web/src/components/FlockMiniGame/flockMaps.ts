@@ -16,6 +16,8 @@ export { CASTLES_MAP_ID } from "./flockCastles";
 export { CANDY_MAP_ID } from "./flockCandy";
 /** «Острів скарбів»: пісок, вода, акули; палітра однакова на обидві теми застосунку. */
 export { TREASURE_MAP_ID } from "./flockTreasure";
+/** «Снежная деревня»: глубокий снег с общими тропами и снежки. */
+export { SNOW_MAP_ID } from "./flockSnow";
 
 const AUTUMN: Partial<Theme> = { bg: "#b98a52", bgOut: "#6b4624", grid: "rgba(90,50,20,0.14)", tuft: "rgba(90,50,20,0.2)" };
 const SNOW: Partial<Theme> = { bg: "#e8f1fa", bgOut: "#a7bbd0", grid: "rgba(120,160,205,0.16)", tuft: "rgba(255,255,255,0.7)" };
@@ -30,6 +32,8 @@ const TREASURE: Partial<Theme> = { bg: "#ecdcab", bgOut: "#0b3558", grid: "rgba(
 const TERRACES: Partial<Theme> = { bg: "#9fd0f5", bgOut: "#7fc4f4", grid: "rgba(255,255,255,0.0)", tuft: "rgba(255,255,255,0.0)" };
 // «Кристальні болота»: трясовина за краєм островів (палітра не залежить від теми застосунку; землю й багнюку малює drawSwampWorld)
 const SWAMP: Partial<Theme> = { bg: "#276058", bgOut: "#1c4a45", grid: "rgba(255,255,255,0.0)", tuft: "rgba(255,255,255,0.0)" };
+// «Снежная деревня»: глубокий голубовато-белый снег (палитра не зависит от темы приложения; тропы и сугробы рисует drawSnowField)
+const SNOWVILLAGE: Partial<Theme> = { bg: "#e6eff9", bgOut: "#9fb6cf", grid: "rgba(120,160,205,0.10)", tuft: "rgba(255,255,255,0.7)" };
 const VOLCANO: Partial<Theme> = { bg: "#2b2124", bgOut: "#1d1415", grid: "rgba(255,120,50,0.07)", tuft: "rgba(255,150,60,0.2)" };
 
 /** Для карт 1-3 палитра одна на обидві теми застосунку: вигляд карти не залежить від світлої/темної теми. */
@@ -54,6 +58,8 @@ export const MAP_PALETTES: Record<number, { light: Partial<Theme>; dark: Partial
   12: { light: SWAMP, dark: SWAMP },
   // 9: «Острів скарбів»: пісок і глибока вода, не залежить від теми застосунку
   9: { light: TREASURE, dark: TREASURE },
+  // 13: «Снежная деревня»: снег, домики и тропы
+  13: { light: SNOWVILLAGE, dark: SNOWVILLAGE },
   // 4: «Ліс і озеро» (режим «Замки»): соковита трава, одна палітра на обидві теми
   4: { light: LAKE, dark: LAKE },
 };

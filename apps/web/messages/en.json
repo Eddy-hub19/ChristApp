@@ -1670,7 +1670,8 @@
       "throw": "Throw",
       "sprint": "Sprint",
       "keys": "Mouse — move · Space — split · W — throw · Shift — sprint · T — phrases",
-      "arrow": "Arrow ({n})"
+      "arrow": "Arrow ({n})",
+      "snowball": "Snowball ({n})"
     },
     "phrases": {
       "open": "Quick phrases",
@@ -1719,6 +1720,9 @@
       "mapSub": "The bridge holds {n} mass",
       "bridgeNo": "The bridge won't hold"
     },
+    "snowvillage": {
+      "mapSub": "Snow slows you, trails stay. Throw snowballs: up to {n} in your pocket, F"
+    },
     "mapNames": {
       "meadow": "Summer meadow",
       "grove": "Autumn grove",
@@ -1731,7 +1735,8 @@
       "candy": "Candy Land",
       "treasure": "Treasure Island",
       "terraces": "Sky Terraces",
-      "swamp": "Crystal Swamps"
+      "swamp": "Crystal Swamps",
+      "snowvillage": "Snow Village"
     },
     "hud": {
       "mass": "Mass",

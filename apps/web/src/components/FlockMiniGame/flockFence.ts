@@ -19,6 +19,8 @@ export function fenceStyleOf(map: number | undefined): FenceStyle {
       return "night";
     case 8:
       return "candy";
+    case 13:
+      return "snow";
     default:
       return "wood";
   }

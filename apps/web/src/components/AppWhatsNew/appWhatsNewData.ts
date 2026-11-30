@@ -113,6 +113,11 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
     date: "2026-11-29",
     items: [{ icon: "crystal", ua: "Нова карта «Кришталеві болота» в «Замках»", ru: "Новая карта «Кристальные болота» в «Замках»", en: "New “Crystal Swamps” map in “Castles”" }],
   },
+  {
+    version: 15,
+    date: "2026-11-30",
+    items: [{ icon: "snow", ua: "Нова карта «Засніжене село»", ru: "Новая карта «Снежная деревня»", en: "New “Snow Village” map" }],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */

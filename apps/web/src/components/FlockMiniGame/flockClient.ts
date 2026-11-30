@@ -293,6 +293,7 @@ export class FlockClient {
         if (cfg.castle) this.team = cfg.castle.team;
         this.model.initSky(cfg.sky, performance.now());
         this.model.initColiseum(cfg.coliseum);
+        this.model.initSnow(cfg.snow);
         this.model.applyStarsSnapshot(cfg.stars, performance.now());
         this.model.applyCandyRainSnapshot(performance.now());
         this.model.applyRain(cfg.rain, performance.now());
@@ -346,7 +347,10 @@ export class FlockClient {
     });
     socket.on("d", (info: DeathInfo) => {
       this.later(() => {
-        if (this.model) this.model.carry = 0; // запас стріл губиться зі смертю (сервер теж його скидає)
+        if (this.model) {
+          this.model.carry = 0; // запас стріл губиться зі смертю (сервер теж його скидає)
+          this.model.snowCarry = 0;
+        }
         // смерть = сесії більше нема: після неї відновлювати нічого
         this.wantPlay = false;
         this.stopHeartbeat();
@@ -523,6 +527,33 @@ export class FlockClient {
     socket.on("ac", (m: { n?: number }) => {
       this.later(() => {
         if (this.model && typeof m?.n === "number") this.model.carry = m.n;
+      });
+    });
+    // «Снежная деревня»: сетка снега пачкой, снежки на земле, броски, попадания и карман (рідкісні повідомлення)
+    socket.on("sn", (msg: { c?: number[] }) => {
+      this.later(() => this.model?.applySnow(msg));
+    });
+    socket.on("sba", (msg: { a?: [number, number, number][]; d?: number[] }) => {
+      this.later(() => this.model?.applySnowItems(msg));
+    });
+    socket.on("sbs", (list: { id: number; pid: number; x: number; y: number; vx: number; vy: number; life: number }[]) => {
+      this.later(() => {
+        this.model?.applySnowShots(list);
+        if (this.model && list?.some((s) => s.pid === this.model!.cfg.pid)) playFlockSound("throw", { self: true });
+      });
+    });
+    socket.on("sbh", (list: { id: number; x: number; y: number; pid: number; k: 0 | 1 | 2; m: number }[]) => {
+      this.later(() => {
+        if (!this.model) return;
+        const mine = this.model.applySnowHits(list);
+        if (mine) playFlockSound("starWarn", { self: true });
+      });
+    });
+    socket.on("sbc", (m: { n?: number }) => {
+      this.later(() => {
+        if (!this.model || typeof m?.n !== "number") return;
+        if (m.n > this.model.snowCarry) playFlockSound("starPick", { self: true });
+        this.model.snowCarry = m.n;
       });
     });
     socket.on("tw", (res: TigerResult) => {
@@ -714,6 +745,13 @@ export class FlockClient {
     const s = this.socket;
     if (!s?.connected || this.status !== "playing" || this.pendingDeath || !this.model?.coliseum || this.model.carry <= 0) return;
     s.emit("ar");
+  }
+
+  /** «Снежная деревня»: бросок снежка (кнопка «Бросить» / F); запас и перезарядку проверяет сервер, без тела. */
+  sendSnowball() {
+    const s = this.socket;
+    if (!s?.connected || this.status !== "playing" || this.pendingDeath || !this.model?.snow || this.model.snowCarry <= 0) return;
+    s.emit("sb");
   }
 
   /** Швидка фраза: по мережі лише id (сервер перевіряє список і ліміт частоти). */

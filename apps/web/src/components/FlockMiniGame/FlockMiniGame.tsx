@@ -6,7 +6,7 @@ import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, ChevronRight, Crown, Info, Lock, MoreVertical, Play, Swords, Volume2, X } from "lucide-react";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
-import { EmeraldIcon, QuestScrollIcon } from "@/components/icons/game";
+import { EmeraldIcon, QuestScrollIcon, SnowballIcon } from "@/components/icons/game";
 import { BONUS_ICON_COMPONENTS, BonusIcon, EagleEyeIcon, FirefliesJarIcon, LanternIcon, PipeIcon, StarfallIcon, WindIcon, WingsIcon } from "@/components/icons/game";
 import { TOTAL_SKINS, HIDDEN_SKIN_IDS, isLegendarySkin, isLobbySelectableSkin, LEGENDARY_SKIN_ROWS, LOBBY_FREE_SKIN_ROWS, isPaidSkin, isPremiumSkin, isSpecialSkin, PAID_SKIN_IDS, PREMIUM_SKIN_IDS, SPECIAL_SKIN_IDS } from "@/lib/rubies";
 import { visibleSkinIds } from "./flockSkinVisibility";
@@ -96,14 +96,16 @@ type Hud = {
   castle: CastleHudData | null;
   /** Карта «Арена»: HUD хвиль (з таймером паузи, що тікає локально); null - інша карта. */
   coliseum: { hud: ColiseumHud; nextMs: number; leftMs: number | null; carry: number; carryMax: number } | null;
+  /** «Снежная деревня»: снежки в кармане (null - другая карта). */
+  snow: { carry: number; carryMax: number } | null;
   /** «Лабіринт»: HUD гонки (null - інший режим). */
   race: RaceHudData | null;
 };
 
 /** Ключи названий карт (flock.mapNames) по номеру карты FLOCK_MAPS (индекс 11 свободен: карта «Затонулые руины» удалена). */
-const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces", "terraces", "swamp"] as const;
+const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces", "terraces", "swamp", "snowvillage"] as const;
 
-const EMPTY_HUD: Hud = { total: 0, rank: 0, alive: 0, top: [], streak: null, selfPid: 0, effects: [], arenaId: null, sprintSupported: false, sprintReady: false, sprintActive: false, circle: null, wind: null, pipeCalled: false, castle: null, coliseum: null, race: null };
+const EMPTY_HUD: Hud = { total: 0, rank: 0, alive: 0, top: [], streak: null, selfPid: 0, effects: [], arenaId: null, sprintSupported: false, sprintReady: false, sprintActive: false, circle: null, wind: null, pipeCalled: false, castle: null, coliseum: null, snow: null, race: null };
 const MINIMAP_SIZE = 96;
 /** Максимум пікселів буфера ігрового канвасу (≈1080p): вище - зменшуємо ефективний DPR, вигляд майже не змінюється. */
 const MAX_CANVAS_PX = 2_400_000;
@@ -1217,6 +1219,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         })(),
         pipeCalled: performance.now() - model.pipeCalledAt < 1500,
         coliseum: model.coliseum && model.coliseumHud ? { hud: model.coliseumHud, nextMs: Math.max(0, (model.coliseumHud.next ?? 0) - (performance.now() - model.coliseumHudAt)), carry: model.carry, carryMax: model.carryMax, leftMs: model.coliseumHud.tl === undefined ? null : Math.max(0, model.coliseumHud.tl - (performance.now() - model.coliseumHudAt)) } : null,
+        snow: model.snow ? { carry: model.snowCarry, carryMax: model.snowCarryMax } : null,
         race: model.race ? hudOf(model.race, performance.now()) : null,
         castle: (() => {
           const cs = model.castle;
@@ -1290,8 +1293,9 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         if (clientRef.current?.model?.race) sprintHeldRef.current = true;
         else if (!e.repeat) splitQueuedRef.current = true;
       } else if (e.code === "KeyF" && playing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        // «Арена»: постріл стрілою
+        // «Арена»: постріл стрілою; «Снежная деревня»: бросок снежка (каждая кнопка работает только на своей карте)
         clientRef.current?.sendArrow();
+        clientRef.current?.sendSnowball();
       } else if (e.code === "KeyW") {
         throwHeldRef.current = true;
       } else if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
@@ -1556,6 +1560,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
               {mapToast === "sky" ? <small className={styles.mapToastSub}>{t("sky.mapSub")}</small> : null}
               {mapToast === "candy" ? <small className={styles.mapToastSub}>{t("candy.mapSub")}</small> : null}
               {mapToast === "treasure" ? <small className={styles.mapToastSub}>{t("treasure.mapSub", { n: (me?.config.game?.treasure as { bridgeMaxMass?: number } | undefined)?.bridgeMaxMass ?? 1000 })}</small> : null}
+              {mapToast === "snowvillage" ? <small className={styles.mapToastSub}>{t("snowvillage.mapSub", { n: (me?.config.game?.snow as { carry?: number } | undefined)?.carry ?? 3 })}</small> : null}
               {mapToast === "coliseum" ? <small className={styles.mapToastSub}>{t("coliseum.mapSub", { n: (me?.config.game?.coliseum as { arrowHitsRequired?: number } | undefined)?.arrowHitsRequired ?? 3 })}</small> : null}
             </div>
           ) : null}
@@ -1776,6 +1781,22 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                 onContextMenu={(e) => e.preventDefault()}
               >
                 {t("controls.arrow", { n: hud.coliseum.carry })}
+              </button>
+            ) : null}
+            {hud.snow ? (
+              <button
+                type="button"
+                className={[styles.actionBtn, styles.snowBtn].join(" ")}
+                disabled={hud.snow.carry <= 0}
+                aria-label={t("controls.snowball", { n: hud.snow.carry })}
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  clientRef.current?.sendSnowball();
+                }}
+                onContextMenu={(e) => e.preventDefault()}
+              >
+                <SnowballIcon size={18} />
+                {t("controls.snowball", { n: hud.snow.carry })}
               </button>
             ) : null}
             {hud.sprintSupported ? (

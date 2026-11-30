@@ -17,6 +17,7 @@ import {
 } from "./flockRaceNet";
 import { iceStep, type IceCfg } from "./flockIce";
 import { twBridgeAdjust, type TreasureCfg } from "./flockTreasure";
+import { SnowField, snowFactorOf, type SnowBall, type SnowFx, type SnowShot, type SnowWelcome } from "./flockSnow";
 import { candyFactorOf, riverDriftAt, riverExitDepthAt, type CandyCfg } from "./flockCandy";
 import {
   decodeBoard,
@@ -76,7 +77,9 @@ export interface FlockCfg {
   /** Вид карти арени (палітра, flockMaps.ts). Без поля - 0 (старий сервер). */
   map?: number;
   /** Вид кустов карты (bush | autumn | fir); без поля (старый сервер) - по номеру карты. */
-  thornStyle?: "bush" | "autumn" | "fir" | "charred" | "night" | "jelly" | "palm";
+  thornStyle?: "bush" | "autumn" | "fir" | "charred" | "night" | "jelly" | "palm" | "cottage";
+  /** «Снежная деревня»: сетка снега, снежки на земле, карман и дальность броска (welcome.snow); без поля - другая карта. Формула - flockSnow.ts (дзеркало сервера). */
+  snow?: SnowWelcome;
   /** «Цукеркова країна»: зони карамелі (p - калюжі, s - липка карамель) і частка уповільнення; без поля - інша карта. Формула - candyFactorOf (дзеркало сервера). */
   candy?: CandyCfg;
   /** «Зимовий мороз»: каток і параметри тріщин (welcome.ice); без поля - інша карта. Формула - flockIce.ts (дзеркало сервера). */
@@ -323,6 +326,13 @@ export class FlockModel {
   readonly splitFx: { x: number; y: number; r: number; at: number }[] = [];
   carry = 0;
   carryMax = 6;
+  /** «Снежная деревня»: уровни снега (null - другая карта), снежки на земле и в полёте, эффекты попаданий, карман. */
+  snow: SnowField | null = null;
+  readonly snowBalls = new Map<number, SnowBall>();
+  readonly snowShots = new Map<number, SnowShot>();
+  readonly snowFx: SnowFx[] = [];
+  snowCarry = 0;
+  snowCarryMax = 3;
   sky: SkyState | null = null;
   /** «Лабіринт»: сітка й стан раунду (null - інший режим). Наповнюється склейкою з welcome (див. flockMaze.createMazeView). */
   maze: MazeView | null = null;
@@ -849,6 +859,45 @@ export class FlockModel {
     return msg.e;
   }
 
+  /** «Снежная деревня»: сетка снега, снежки на земле и карман из welcome. */
+  initSnow(w: SnowWelcome | undefined) {
+    this.snow = w ? new SnowField(w) : null;
+    this.snowBalls.clear();
+    this.snowShots.clear();
+    this.snowFx.length = 0;
+    this.snowCarry = w?.have ?? 0;
+    if (w) this.snowCarryMax = w.carry;
+    for (const b of w?.balls ?? []) this.snowBalls.set(b[0], { id: b[0], x: b[1], y: b[2] });
+  }
+
+  /** Событие `sn`: пачка изменений уровней снега (idx * 8 + уровень). */
+  applySnow(msg: { c?: number[] } | undefined) {
+    this.snow?.apply(msg?.c);
+  }
+
+  /** Событие `sba`: снежки на земле появились (a: [id, x, y]) или исчезли (d: id). */
+  applySnowItems(msg: { a?: [number, number, number][]; d?: number[] } | undefined) {
+    for (const id of msg?.d ?? []) this.snowBalls.delete(id);
+    for (const a of msg?.a ?? []) this.snowBalls.set(a[0], { id: a[0], x: a[1], y: a[2] });
+  }
+
+  /** Событие `sbs`: броски. Позиция - прямая от (x, y) со скоростью (vx, vy) за `life` мс от прихода сообщения. */
+  applySnowShots(list: { id: number; pid: number; x: number; y: number; vx: number; vy: number; life: number }[] | undefined, nowMs: number = typeof performance !== "undefined" ? performance.now() : 0) {
+    for (const s of list ?? []) this.snowShots.set(s.id, { id: s.id, pid: s.pid, x0: s.x, y0: s.y, vx: s.vx, vy: s.vy, at: nowMs, life: s.life });
+  }
+
+  /** Событие `sbh`: снежок упал, попал или отражён. Возвращает true, если попали в нас (для звука). */
+  applySnowHits(list: { id: number; x: number; y: number; pid: number; k: 0 | 1 | 2; m: number }[] | undefined, nowMs: number = typeof performance !== "undefined" ? performance.now() : 0): boolean {
+    let mine = false;
+    for (const h of list ?? []) {
+      this.snowShots.delete(h.id);
+      if (this.snowFx.length >= 24) this.snowFx.shift();
+      this.snowFx.push({ x: h.x, y: h.y, at: nowMs, k: h.k, m: h.m });
+      if (h.k === 1 && h.pid === this.cfg.pid) mine = true;
+    }
+    return mine;
+  }
+
   /** Подія `ra`: стріли на землі з'явились (a: [id, x, y, ttlMs]) або зникли (d: id). */
   applyArrowItems(msg: { a?: [number, number, number, number][]; d?: number[] }, nowMs: number = typeof performance !== "undefined" ? performance.now() : 0) {
     for (const id of msg?.d ?? []) this.arrowItems.delete(id);
@@ -1229,7 +1278,7 @@ export class FlockModel {
             c.y = Math.min(world, Math.max(0, c.y + dy * v * dt));
           }
         } else if (!frozen) {
-          const v = this.speedOf(c.mass, boosted, startFactor, sprinting) * input.power * this.puddleFactor(c.x, c.y) * candyFactorOf(this.cfg.candy, c.x, c.y);
+          const v = this.speedOf(c.mass, boosted, startFactor, sprinting) * input.power * this.puddleFactor(c.x, c.y) * candyFactorOf(this.cfg.candy, c.x, c.y) * snowFactorOf(this.snow, c.x, c.y);
           // у руслі шоколадної ріки краю світу нема: можна зайти за межу (сервер віднесе клітину)
           const exit = riverExitDepthAt(this.cfg.candy, c.y);
           c.x = Math.min(world + exit, Math.max(-exit, c.x + dx * v * dt));

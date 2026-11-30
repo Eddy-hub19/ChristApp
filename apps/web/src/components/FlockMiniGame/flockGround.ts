@@ -10,7 +10,7 @@ export type Ground = "meadow" | "autumn" | "snow" | "volcano" | "lake" | "night"
 
 const TAU = Math.PI * 2;
 
-/** Вид землі за номером карти (FLOCK_MAPS на сервері): 0 луг, 1 гай, 2 мороз, 3 вулкан, 4 озеро, 5 ніч, 7 арена, 8 цукеркова країна, 9 острів скарбів. */
+/** Вид землі за номером карти (FLOCK_MAPS на сервері): 0 луг, 1 гай, 2 мороз, 3 вулкан, 4 озеро, 5 ніч, 7 арена, 8 цукеркова країна, 9 острів скарбів, 13 снежная деревня (сніг). */
 export function groundOf(map: number | undefined): Ground {
   switch (map) {
     case 1:
@@ -29,6 +29,8 @@ export function groundOf(map: number | undefined): Ground {
       return "candy";
     case 9:
       return "treasure";
+    case 13:
+      return "snow";
     default:
       return "meadow";
   }

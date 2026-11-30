@@ -12,6 +12,7 @@ import { drawBurns, drawLava, drawLavaGlow, drawLavaMinimap, drawLavaWarning, la
 import { drawFence, fenceMiniColor, fenceStyleOf } from "./flockFence";
 import { isBossSkin, MONSTER_SKIN } from "./flockSkins";
 import { drawPipeEffects, drawWindOverlay } from "./flockWeather";
+import { SNOW_FX_MS, drawCottageSmoke, drawSnowBalls, drawSnowField, drawSnowFx, drawSnowMinimap, drawSnowShots, drawSnowfall } from "./flockSnow";
 import { drawTreasureDecor, drawTreasureMinimap, drawTreasureWorld, drawSharkFin, drawWaterGlow, drawWaterWarning, twDistanceToWater, twInWater } from "./flockTreasure";
 import { drawIceMinimap, paintIceCracks, paintIceRink } from "./flockIce";
 import { CANDY_MAP_ID, JELLY_KINDS, drawCandyMinimap, drawRiverMinimap, paintChocolateTile, paintGiantCandy, paintCandyZone, paintCookie } from "./flockCandy";
@@ -515,6 +516,9 @@ function drawRainOverlay(ctx: CanvasRenderingContext2D, m: FlockModel, W: number
   ctx.globalAlpha = 1;
 }
 
+/** Радиус снежка на экране игры (мировые единицы): чуть меньше самой мелкой клетки. */
+const SNOW_BALL_R = 15;
+
 /** Скільки CSS px має шрифт хмаринки фрази на екрані (розмір не залежить від масштабу камери). */
 const BUBBLE_FONT_PX = 14;
 /** Найбільша ширина хмаринки зі своїм текстом (CSS px). */
@@ -638,6 +642,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   drawIceRink(ctx, m, x0, x1, y0, y1, o.time);
   if (m.cfg.candy?.river) drawChocolateRiver(ctx, m.cfg.candy.river, x0, x1, y0, y1, world, o.time);
   if (m.cfg.candy) drawCandyZones(ctx, m.cfg.candy, x0, x1, y0, y1);
+  // «Снежная деревня»: глубокий снег и общие тропы лежат на земле под едой и клетками
+  if (m.snow) drawSnowField(ctx, m.snow, x0, x1, y0, y1, scale);
   // калюжі «Дощу» лежать на землі під їжею й клітинами
   drawPuddles(ctx, m, x0, x1, y0, y1);
   drawCircleZone(ctx, m, world, scale, o.time);
@@ -657,6 +663,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     const sz = f.kind === 3 ? s * 1.5 : f.kind === 4 ? s * 1.7 : f.kind === 5 ? s * 2.2 : s;
     ctx.drawImage(sprites[f.kind] ?? sprites[0], f.x - sz / 2, f.y - sz / 2, sz, sz);
   }
+  // «Снежная деревня»: снежки на земле (подбираются касанием)
+  if (m.snow) drawSnowBalls(ctx, m.snowBalls.values(), o.time, x0, x1, y0, y1, SNOW_BALL_R);
   // кинута маса
   ctx.fillStyle = theme.dark ? "#d8f09a" : "#8ab83a";
   for (const b of m.blobs.values()) {
@@ -786,7 +794,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   };
   // вид берем у сервера (welcome.thornStyle); старый сервер без поля - по номеру карты
   const style = m.cfg.thornStyle;
-  const thornKind: ThornKind = style === "palm" ? "palm" : style === "night" ? "night" : style === "charred" ? "charred" : style === "fir" ? "fir" : style === "autumn" || (!style && m.cfg.map === AUTUMN_MAP_ID) ? "autumn" : "green";
+  const thornKind: ThornKind = style === "cottage" ? "cottage" : style === "palm" ? "palm" : style === "night" ? "night" : style === "charred" ? "charred" : style === "fir" ? "fir" : style === "autumn" || (!style && m.cfg.map === AUTUMN_MAP_ID) ? "autumn" : "green";
   // «Сопілка пастуха»: хвилі, ноти й лінії до притягнутих лежать на землі під клітинами
   drawPipeEffects(ctx, m, VISIBLE, o.time, scale, prefersReducedMotion());
   const drawnUnder: boolean[] = [];
@@ -810,11 +818,19 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     }
     ctx.save();
     ctx.translate(t.x, t.y);
-    ctx.rotate(Math.sin(o.time * 0.8 + t.x) * 0.04);
+    // домики стоят неподвижно, кусты покачиваются
+    if (kindOf !== "cottage") ctx.rotate(Math.sin(o.time * 0.8 + t.x) * 0.04);
     ctx.drawImage(thornSprite(kindOf), -sz, -sz, sz * 2, sz * 2);
     ctx.restore();
   }
   for (let i = 0; i < VISIBLE.length; i++) if (!drawnUnder[i]) drawCell(ctx, m, VISIBLE[i], o, scale);
+  // «Снежная деревня»: дымок из труб, снежки в полёте и брызги попаданий поверх клеток
+  if (m.snow) {
+    drawCottageSmoke(ctx, m.thorns, (mass) => m.radiusOf(mass), o.time, x0, x1, y0, y1);
+    drawSnowShots(ctx, m.snowShots.values(), m.localNow, SNOW_BALL_R);
+    drawSnowFx(ctx, m.snowFx, m.localNow, SNOW_BALL_R);
+    while (m.snowFx.length && m.localNow - m.snowFx[0].at > SNOW_FX_MS) m.snowFx.shift();
+  }
   if (castleMode) {
     drawTeamMarkers(ctx, m, VISIBLE, scale, o.time);
     drawFallWarning(ctx, m, scale, o.time);
@@ -911,6 +927,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   if (maze) drawMazeFinishArrow(ctx, maze, W, H, scale, m.camX, m.camY, o.time);
   drawRainOverlay(ctx, m, W, H, o.time, prefersReducedMotion());
   drawWindOverlay(ctx, m, W, H, o.time, prefersReducedMotion());
+  // «Снежная деревня»: падающий снег (только картинка)
+  if (m.snow && !prefersReducedMotion()) drawSnowfall(ctx, W, H, o.time);
   // червоне світіння біля краю екрана, коли гравець наближається до лави
   if (m.cfg.lava) {
     let near = Infinity;
@@ -1054,6 +1072,7 @@ export function drawMinimap(ctx: CanvasRenderingContext2D, m: FlockModel, size: 
   const k = size / 256;
   if (m.cfg.ice) drawIceMinimap(ctx, m.cfg.ice, size, m.cfg.world);
   if (m.cfg.treasure) drawTreasureMinimap(ctx, m.cfg.treasure, size, m.cfg.world);
+  if (m.snow) drawSnowMinimap(ctx, m.thorns, (mass) => m.radiusOf(mass), size, m.cfg.world);
   if (m.cfg.candy?.river) drawRiverMinimap(ctx, m.cfg.candy.river, size, m.cfg.world);
   if (m.cfg.candy || m.cfg.map === CANDY_MAP_ID) drawCandyMinimap(ctx, m.cfg.candy, m.thorns, (mass) => m.radiusOf(mass), size, m.cfg.world);
   let boss: (typeof m.board.map)[number] | null = null;
