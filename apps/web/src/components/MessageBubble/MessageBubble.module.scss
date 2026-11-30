@@ -662,7 +662,18 @@ html[data-theme="dark"] .senderCompact {
   width: min(300px, 85%);
   max-width: 85%;
   min-width: 0;
-  padding: 6px;
+  padding: 0;
+  /* Приглашение показываем без фона и рамки пузыря: только сама карточка. */
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+
+  &::before,
+  &::after {
+    display: none !important;
+  }
 }
 
 /* --- стили пузырей (styles/bubbleStyles.scss): внутренние тексты берут цвета стиля --- */

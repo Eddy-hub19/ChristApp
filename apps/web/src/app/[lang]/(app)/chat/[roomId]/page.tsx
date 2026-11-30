@@ -3825,10 +3825,16 @@ export default function ChatPageDetails() {
     />
   );
 
+  /** Личный чат (не общий, не «Уголок», не заметки себе): зимнее оформление со снежными рамками и украшениями. */
+  const isDmWinter =
+    roomId !== GLOBAL_ROOM_ID &&
+    routeRoomId !== SHARE_WITH_JESUS_SLUG &&
+    routeRoomId !== user?.id;
+
   return (
-    <div className={styles.chatScene}>
+    <div className={styles.chatScene} data-dm-winter={isDmWinter ? "" : undefined}>
       <section className={`${styles.chat} container`} data-has-chat-bg={chatBg.id !== "default" ? "" : undefined}>
-        <div className={styles.headerGlass}>
+        <div className={styles.headerGlass} data-dm-header={isDmWinter ? "" : undefined}>
           <div className={styles.header}>
             <div
               className={`${styles.headerContent} ${headerPresenceClass} ${globalOnlineStatusHighlight ? styles.globalOnlineStatus : ""}`}
@@ -4032,8 +4038,9 @@ export default function ChatPageDetails() {
         )}
 
         <div className={styles.composerDock}>
-          <div className={styles.composerGlass}>
+          <div className={styles.composerGlass} data-dm-composer={isDmWinter ? "" : undefined}>
             <MessageInput
+              winter={isDmWinter}
               onSend={handleSend}
               onSaveEdit={handleSaveEditedMessage}
               editingMessage={editingMessage}

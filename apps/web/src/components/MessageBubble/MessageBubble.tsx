@@ -449,9 +449,18 @@ function MessageBubble({
   const styledBubble = bubbleStyle !== DEFAULT_BUBBLE_STYLE && !stickerPayload && !isBareMedia;
   const showBubbleCharacter =
     styledBubble && bubbleGroupStart && BUBBLE_STYLES_WITH_CHARACTER.has(bubbleStyle);
+  /** Зимний личный чат (стили - styles/dmWinter.scss): метка пузыря и вариант украшения (0 остролист, 1 шар, 2 леденец, 3 снежинка, 4-5 без украшения), стабильный по id сообщения. */
+  const winterDecoVariant = (() => {
+    let h = 0;
+    for (let i = 0; i < message.id.length; i += 1) h = (h * 31 + message.id.charCodeAt(i)) | 0;
+    return Math.abs(h) % 6;
+  })();
   const interactiveBubbleProps = {
     ref: gestures.setElement,
     ...gestures.handlers,
+    ...(!stickerPayload && !isBareMedia
+      ? { "data-msg-bubble": "", "data-msg-own": isOwnMessage ? "" : undefined }
+      : null),
     ...(styledBubble
       ? {
           "data-bubble-style": bubbleStyle,
@@ -464,6 +473,7 @@ function MessageBubble({
   const bubbleBody = (
     <>
       {showBubbleCharacter ? <span data-bs-char aria-hidden /> : null}
+      {!stickerPayload && !isBareMedia ? <span data-msg-deco={winterDecoVariant} aria-hidden /> : null}
       {message.replyTo ? (
         <ReplyQuote
           username={message.replyTo.username}
