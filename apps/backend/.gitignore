@@ -60,3 +60,6 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # User uploads (avatars)
 /uploads
+
+# Lopukhin parser output (generated JSON)
+data/lopukhin/

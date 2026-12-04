@@ -16,6 +16,7 @@ import { FlockModule } from './flock/flock.module';
 import { RadioModule } from './radio/radio.module';
 import { MusicImportModule } from './music-import/music-import.module';
 import { BackgroundsModule } from './backgrounds/backgrounds.module';
+import { LopukhinParserModule } from './parser/lopukhin/lopukhin-parser.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { BackgroundsModule } from './backgrounds/backgrounds.module';
     RadioModule,
     MusicImportModule,
     BackgroundsModule,
+    LopukhinParserModule,
   ],
   controllers: [AppController],
   providers: [AppService],
