@@ -22,7 +22,7 @@ import { useTranslations } from "next-intl";
 import { savedVersesQueryKey } from "@/lib/queries/versesQueries";
 
 const selectedVersesClipboardStore = new Map<string, string>();
-const colors = ["#e92441", "#C4A265", "#64B5F6", "#81C784", "#BA68C8"];
+const colors = ["#e92441", "#FF8A3D", "#C4A265", "#64B5F6", "#81C784", "#BA68C8"];
 
 function parseVerseKeyForSave(
   verseKey: string,

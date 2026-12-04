@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { verseCommentaryQueryOptions } from "@/lib/queries/commentaryQueries";
@@ -36,6 +36,63 @@ export default function VerseCommentarySheet({
     verseCommentaryQueryOptions(bookNumber, chapter, target),
   );
 
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(copiedTimer.current), []);
+
+  /** Текст для копирования и «Поделиться»: заголовок, цитата стиха, толкование, источник. */
+  const buildText = () => {
+    if (!data?.items.length) return "";
+    const blocks = data.items.map((item) =>
+      [item.reference, item.quote ? `«${item.quote}»` : "", ...item.paragraphs, item.sourceUrl]
+        .filter(Boolean)
+        .join("\n\n"),
+    );
+    return `${title}\n${t("commentaryAuthor")}\n\n${blocks.join("\n\n———\n\n")}`;
+  };
+
+  const copyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        document.execCommand("copy");
+      } finally {
+        area.remove();
+      }
+    }
+    setCopied(true);
+    clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopied(false), 1600);
+  };
+
+  const handleCopy = () => {
+    const text = buildText();
+    if (text) void copyText(text);
+  };
+
+  const handleShare = async () => {
+    const text = buildText();
+    if (!text) return;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title, text });
+        return;
+      } catch (e) {
+        if ((e as { name?: string }).name === "AbortError") return;
+      }
+    }
+    void copyText(text);
+  };
+
+  const canExport = Boolean(data?.items.length);
+
   const title = showIntro
     ? `${bookName} ${chapter} · ${t("commentaryIntro")}`
     : `${bookName} ${chapter}:${verse}`;
@@ -55,14 +112,50 @@ export default function VerseCommentarySheet({
             <span className={styles.kicker}>{t("commentaryAuthor")}</span>
             <h3 className={styles.title}>{title}</h3>
           </div>
-          <button
-            type="button"
-            className={styles.close}
-            onClick={onClose}
-            aria-label={t("close")}
-          >
-            ✕
-          </button>
+          <div className={styles.actions}>
+            <button
+              type="button"
+              className={`${styles.iconBtn} ${copied ? styles.iconBtnDone : ""}`}
+              onClick={handleCopy}
+              disabled={!canExport}
+              aria-label={t("commentaryCopy")}
+              title={copied ? t("commentaryCopied") : t("commentaryCopy")}
+            >
+              {copied ? (
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+                  <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              ) : (
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+                  <rect x="9" y="9" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="M15 9V6.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 6.5 15H9" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                </svg>
+              )}
+            </button>
+            <button
+              type="button"
+              className={styles.iconBtn}
+              onClick={() => void handleShare()}
+              disabled={!canExport}
+              aria-label={t("commentaryShare")}
+              title={t("commentaryShare")}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+                <circle cx="18" cy="5.5" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                <circle cx="6" cy="12" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                <circle cx="18" cy="18.5" r="2.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                <path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1" stroke="currentColor" strokeWidth="1.8" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={styles.close}
+              onClick={onClose}
+              aria-label={t("close")}
+            >
+              ✕
+            </button>
+          </div>
         </header>
 
         {hasIntro && (

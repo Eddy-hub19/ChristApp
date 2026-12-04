@@ -171,7 +171,9 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
-      width: min(440px, calc(100vw - 16px));
+      /* 100%, а не 100vw: предок (main с overflow-x: hidden) обрезает панель, если она шире его самого - на телефоне были видны только середина плиток и цветов. */
+      width: min(440px, calc(100% - 16px));
+      box-sizing: border-box;
       padding: 10px 12px 12px;
       border-radius: 20px;
       border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
@@ -309,8 +311,9 @@
       .colorRow {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 6px;
+        justify-content: flex-start;
+        gap: 8px 10px;
+        flex-wrap: wrap;
         padding: 8px 6px 0;
         border-top: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
       }
