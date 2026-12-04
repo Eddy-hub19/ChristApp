@@ -107,6 +107,31 @@
         box-sizing: border-box;
       }
 
+      .markers {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: 6px;
+        vertical-align: middle;
+      }
+
+      .markerBookmark {
+        color: var(--accent, #c4a265);
+      }
+
+      .markerNote {
+        display: inline-flex;
+        padding: 2px;
+        border: none;
+        background: transparent;
+        color: color-mix(in srgb, var(--foreground) 55%, transparent);
+        cursor: pointer;
+
+        &:hover {
+          color: var(--accent, #c4a265);
+        }
+      }
+
       .copied {
         animation: verse-copied-fade 900ms ease-out;
       }

@@ -72,7 +72,22 @@ import {
   type BibleReaderSettings,
 } from "@/lib/bibleReaderSettings";
 import { track } from "@/lib/analytics";
-import { foldText, isOldTestamentBook } from "@/lib/bibleBooks";
+import { foldText, isOldTestamentBook, resolveBookId } from "@/lib/bibleBooks";
+import { scripturePlainText } from "@/lib/sanitizeScriptureHtml";
+import {
+  deleteSavedVerse,
+  saveVerse,
+  setVerseHighlights,
+  updateSavedVerseNote,
+  type SavedVerseRow,
+  type VerseHighlightRow,
+} from "@/lib/versesApi";
+import {
+  fetchSavedVersesForQuery,
+  fetchVerseHighlightsForQuery,
+  savedVersesQueryKey,
+  verseHighlightsQueryKey,
+} from "@/lib/queries/versesQueries";
 
 type VerseType = {
   pk: number;
@@ -86,7 +101,13 @@ type BookType = {
   chapters: number;
 };
 
-type ModalStep = "testament" | "books" | "chapters" | "search" | "translation";
+type ModalStep =
+  | "testament"
+  | "books"
+  | "chapters"
+  | "search"
+  | "translation"
+  | "saved";
 
 const SHOW_VERSE_ACTIONS = true;
 const SESSION_HIGHLIGHTS_KEY = "bible-reader-highlights";
@@ -508,16 +529,112 @@ export default function BibleReader({
     ...bibleStaticQueryOptions,
   });
 
+  // ===== ПОДСВЕТКА И ЗАКЛАДКИ (на сервере, общие для всех устройств) =====
+  const { data: highlightRows } = useQuery({
+    queryKey: verseHighlightsQueryKey(),
+    queryFn: fetchVerseHighlightsForQuery,
+    enabled: isMounted && Boolean(user),
+    staleTime: 5 * 60 * 1000,
+  });
+  const { data: savedRows = [] } = useQuery<SavedVerseRow[]>({
+    queryKey: savedVersesQueryKey(),
+    queryFn: fetchSavedVersesForQuery,
+    enabled: isMounted && Boolean(user),
+    staleTime: 60 * 1000,
+  });
+
+  const verseRefKey = (bookId: string, chapter: number, verse: number) =>
+    `${bookId}|${chapter}|${verse}`;
+
+  const highlightMap = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const r of highlightRows ?? []) {
+      m.set(verseRefKey(r.bookId, r.chapter, r.verse), r.color);
+    }
+    return m;
+  }, [highlightRows]);
+
+  /** Закладки по «книга|глава|стих» (название книги из любой локали приводится к коду). */
+  const savedIndex = useMemo(() => {
+    const m = new Map<string, SavedVerseRow[]>();
+    for (const r of savedRows) {
+      const id = resolveBookId(r.book);
+      if (!id) continue;
+      const k = verseRefKey(id, r.chapter, r.verse);
+      const list = m.get(k);
+      if (list) list.push(r);
+      else m.set(k, [r]);
+    }
+    return m;
+  }, [savedRows]);
+
+  /** Разовый перенос старой подсветки из localStorage на сервер. */
+  useEffect(() => {
+    if (!user || highlightRows === undefined) return;
+    const flagKey = `verse-highlights-migrated-v1:${user.id}`;
+    try {
+      if (window.localStorage.getItem(flagKey)) return;
+      const raw = window.localStorage.getItem(VERSE_HIGHLIGHT_STORAGE_KEY);
+      const parsed = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+      const groups = new Map<
+        string,
+        { bookId: string; chapter: number; color: string; verses: number[] }
+      >();
+      for (const [key, color] of Object.entries(parsed)) {
+        const parts = key.split("|");
+        if (parts.length < 4 || !isValidHighlightHex(color)) continue;
+        const bookId = resolveBookId(parts[0]);
+        const chapter = Number(parts[1]);
+        const verse = Number(parts[2]);
+        if (!bookId || !Number.isInteger(chapter) || !Number.isInteger(verse)) continue;
+        const gk = `${bookId}|${chapter}|${color.toLowerCase()}`;
+        const g = groups.get(gk) ?? { bookId, chapter, color, verses: [] };
+        g.verses.push(verse);
+        groups.set(gk, g);
+      }
+      const serverKeys = new Set(
+        highlightRows.map((r) => verseRefKey(r.bookId, r.chapter, r.verse)),
+      );
+      const jobs = Array.from(groups.values())
+        .map((g) => ({
+          ...g,
+          verses: g.verses.filter(
+            (v) => !serverKeys.has(verseRefKey(g.bookId, g.chapter, v)),
+          ),
+        }))
+        .filter((g) => g.verses.length > 0);
+      void Promise.all(
+        jobs.map((g) => setVerseHighlights(g.bookId, g.chapter, g.verses, g.color)),
+      )
+        .then(() => {
+          window.localStorage.setItem(flagKey, "1");
+          if (jobs.length > 0) {
+            void queryClient.invalidateQueries({ queryKey: verseHighlightsQueryKey() });
+          }
+        })
+        .catch(() => undefined);
+    } catch {
+      // localStorage недоступен - переносить нечего
+    }
+  }, [user, highlightRows, queryClient]);
+
   const memomizedVerses = useMemo(() => {
     if (!currentBook || !verses) return [];
 
-    return verses.map((v: any) => ({
-      ...v,
-      selected: highlights.has(
-        getHighlightKey(currentBook.id, currentChapter, v.verse),
-      ),
-    }));
-  }, [verses, highlights, currentBook, currentChapter]);
+    return verses.map((v: any) => {
+      const refKey = verseRefKey(currentBook.id, currentChapter, v.verse);
+      const saved = savedIndex.get(refKey);
+      return {
+        ...v,
+        selected: highlights.has(
+          getHighlightKey(currentBook.id, currentChapter, v.verse),
+        ),
+        color: highlightMap.get(refKey) ?? null,
+        bookmarked: Boolean(saved?.length),
+        note: saved?.find((r) => r.note)?.note ?? null,
+      };
+    });
+  }, [verses, highlights, currentBook, currentChapter, highlightMap, savedIndex]);
 
   const applyHighlightColorToSelection = useCallback(
     (color: string | null, options?: { closeToolbar?: boolean }) => {
@@ -526,11 +643,6 @@ export default function BibleReader({
       }
 
       const closeToolbar = options?.closeToolbar !== false;
-
-      const rows = verses ?? [];
-      if (!rows.length) {
-        return;
-      }
 
       const targetVerseNums = new Set<number>();
       for (const k of highlights) {
@@ -552,42 +664,103 @@ export default function BibleReader({
           }
         }
       }
+      if (targetVerseNums.size === 0) return;
 
-      try {
-        const rawValue = window.localStorage.getItem(
-          VERSE_HIGHLIGHT_STORAGE_KEY,
-        );
-        const parsed = rawValue
-          ? (JSON.parse(rawValue) as Record<string, string>)
-          : {};
+      const value = color && isValidHighlightHex(color) ? color.toLowerCase() : null;
+      const nums = Array.from(targetVerseNums);
+      const bookId = currentBook.id;
+      const chapter = currentChapter;
 
-        for (const row of rows as VerseType[]) {
-          if (!targetVerseNums.has(row.verse)) {
-            continue;
-          }
-          const storageKey = `${currentBook.name}|${currentChapter}|${row.verse}|${row.text}`;
-          if (color && isValidHighlightHex(color)) {
-            parsed[storageKey] = color;
-          } else {
-            delete parsed[storageKey];
-          }
-        }
+      // Мгновенно показываем цвет, затем подтверждаем на сервере.
+      queryClient.setQueryData<VerseHighlightRow[]>(
+        verseHighlightsQueryKey(),
+        (prev = []) => {
+          const rest = prev.filter(
+            (r) =>
+              !(r.bookId === bookId && r.chapter === chapter && targetVerseNums.has(r.verse)),
+          );
+          return value
+            ? [...rest, ...nums.map((verse) => ({ bookId, chapter, verse, color: value }))]
+            : rest;
+        },
+      );
+      void setVerseHighlights(bookId, chapter, nums, value).catch(() => {
+        void queryClient.invalidateQueries({ queryKey: verseHighlightsQueryKey() });
+      });
 
-        window.localStorage.setItem(
-          VERSE_HIGHLIGHT_STORAGE_KEY,
-          JSON.stringify(parsed),
-        );
-        setHighlightStorageEpoch((e) => e + 1);
-        if (closeToolbar) {
-          setHighlights(new Set());
-          setActiveActionsVerseKey(null);
-          clearVerseSelectionClipboard();
-        }
-      } catch {
-        // ігноруємо помилки localStorage
+      if (closeToolbar) {
+        setHighlights(new Set());
+        setActiveActionsVerseKey(null);
+        clearVerseSelectionClipboard();
       }
     },
-    [activeActionsVerseKey, currentBook, currentChapter, verses, highlights],
+    [activeActionsVerseKey, currentBook, currentChapter, highlights, queryClient],
+  );
+
+  // ===== ЗАКЛАДКИ И ЗАМЕТКИ =====
+  const [noteTarget, setNoteTarget] = useState<{ verse: number; text: string } | null>(null);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [noteSaving, setNoteSaving] = useState(false);
+
+  /** Свежие значения для колбэков Verse (он мемоизирован и не перерисовывается из-за новых функций). */
+  const bookmarkCtx = useRef({ currentBook, currentChapter, savedIndex, verses, translation });
+  bookmarkCtx.current = { currentBook, currentChapter, savedIndex, verses, translation };
+
+  const removeBookmark = useCallback(
+    (verseNum: number) => {
+      const { currentBook: book, currentChapter: ch, savedIndex: idx } = bookmarkCtx.current;
+      if (!book) return;
+      const rows = idx.get(verseRefKey(book.id, ch, verseNum)) ?? [];
+      if (!rows.length) return;
+      const ids = new Set(rows.map((r) => r.id));
+      queryClient.setQueryData<SavedVerseRow[]>(savedVersesQueryKey(), (prev = []) =>
+        prev.filter((r) => !ids.has(r.id)),
+      );
+      void Promise.all(rows.map((r) => deleteSavedVerse(r.id)))
+        .catch(() => undefined)
+        .finally(() => {
+          void queryClient.invalidateQueries({ queryKey: savedVersesQueryKey() });
+        });
+    },
+    [queryClient],
+  );
+
+  const openNote = useCallback((verseNum: number) => {
+    const { currentBook: book, currentChapter: ch, savedIndex: idx, verses: vs } = bookmarkCtx.current;
+    if (!book) return;
+    const row = (vs as VerseType[] | undefined)?.find((x) => x.verse === verseNum);
+    if (!row) return;
+    const existing = idx.get(verseRefKey(book.id, ch, verseNum))?.find((r) => r.note);
+    setNoteDraft(existing?.note ?? "");
+    setNoteTarget({ verse: verseNum, text: row.text });
+    setActiveActionsVerseKey(null);
+  }, []);
+
+  const submitNote = useCallback(
+    async (note: string) => {
+      const { currentBook: book, currentChapter: ch, savedIndex: idx, translation: tr } =
+        bookmarkCtx.current;
+      if (!book || !noteTarget || noteSaving) return;
+      setNoteSaving(true);
+      try {
+        const rows = idx.get(verseRefKey(book.id, ch, noteTarget.verse)) ?? [];
+        const target = rows.find((r) => r.translation === tr) ?? rows[0];
+        if (target) {
+          await updateSavedVerseNote(target.id, note);
+        } else if (note.trim()) {
+          // Заметка к ещё не сохранённому стиху - сначала кладём его в закладки.
+          const created = (await saveVerse(book.name, ch, noteTarget.verse, noteTarget.text, tr)) as SavedVerseRow;
+          await updateSavedVerseNote(created.id, note);
+        }
+        await queryClient.invalidateQueries({ queryKey: savedVersesQueryKey() });
+        setNoteTarget(null);
+      } catch {
+        // оставляем окно открытым, чтобы текст не потерялся
+      } finally {
+        setNoteSaving(false);
+      }
+    },
+    [noteTarget, noteSaving, queryClient],
   );
 
   const hasVersesData = verses !== undefined;
@@ -878,11 +1051,13 @@ export default function BibleReader({
           ? tSearch("tabSearch")
           : modalStep === "translation"
             ? tSearch("changeTranslation")
-            : tSearch("chooseTestament");
+            : modalStep === "saved"
+              ? tSearch("tabBookmarks")
+              : tSearch("chooseTestament");
 
   const goBackInPicker = () => {
     if (modalStep === "chapters") setModalStep("books");
-    else if (modalStep === "books" || modalStep === "search")
+    else if (modalStep === "books" || modalStep === "search" || modalStep === "saved")
       setModalStep("testament");
     else if (modalStep === "translation") closePicker();
   };
@@ -1101,6 +1276,44 @@ export default function BibleReader({
               </button>
             </div>
 
+            {modalStep !== "translation" && (
+              <div className={styles.pickerTabs} role="tablist">
+                {(
+                  [
+                    ["books", tSearch("tabBooks")],
+                    ["search", tSearch("tabSearch")],
+                    ["saved", tSearch("tabBookmarks")],
+                  ] as const
+                ).map(([key, label]) => {
+                  const active =
+                    key === "books"
+                      ? modalStep === "testament" || modalStep === "books" || modalStep === "chapters"
+                      : modalStep === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      className={`${styles.pickerTab} ${active ? styles.pickerTabActive : ""}`}
+                      onClick={() => {
+                        if (key === "books") {
+                          if (!active) setModalStep(pickerBook ? "chapters" : "testament");
+                        } else {
+                          setModalStep(key);
+                        }
+                      }}
+                    >
+                      {label}
+                      {key === "saved" && savedRows.length > 0 && (
+                        <span className={styles.tabCount}>{savedRows.length}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {modalStep === "testament" && (
               <div className={styles.modalBody}>
                 <div className={styles.testamentGrid}>
@@ -1129,17 +1342,6 @@ export default function BibleReader({
                     </button>
                   ))}
                 </div>
-                <button
-                  type="button"
-                  className={styles.searchCard}
-                  onClick={() => setModalStep("search")}
-                >
-                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
-                    <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
-                    <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
-                  {tSearch("tabSearch")}
-                </button>
                 <p className={styles.progressNote}>
                   {tSearch("chaptersRead", { read: readKeys.size, total: totalChapters })}
                 </p>
@@ -1172,6 +1374,59 @@ export default function BibleReader({
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {modalStep === "saved" && (
+              <div className={styles.modalBody}>
+                {savedRows.length === 0 ? (
+                  <p className={styles.emptyNote}>{tSearch("bookmarksEmpty")}</p>
+                ) : (
+                  <ul className={styles.savedList}>
+                    {savedRows.map((r) => {
+                      const bookId = resolveBookId(r.book);
+                      return (
+                        <li key={r.id} className={styles.savedItem}>
+                          <button
+                            type="button"
+                            className={styles.savedOpen}
+                            disabled={!bookId}
+                            aria-label={`${tSearch("openBookmark")}: ${r.book} ${r.chapter}:${r.verse}`}
+                            onClick={() => {
+                              if (bookId) openFromSearch(bookId, r.chapter, r.verse);
+                            }}
+                          >
+                            <span className={styles.savedRef}>
+                              {r.book} {r.chapter}:{r.verse}
+                              <span className={styles.savedTranslation}>{r.translation}</span>
+                            </span>
+                            <span className={styles.savedText}>{scripturePlainText(r.text)}</span>
+                            {r.note && <span className={styles.savedNote}>{r.note}</span>}
+                          </button>
+                          <button
+                            type="button"
+                            className={styles.savedRemove}
+                            aria-label={tSearch("removeBookmark")}
+                            title={tSearch("removeBookmark")}
+                            onClick={() => {
+                              queryClient.setQueryData<SavedVerseRow[]>(
+                                savedVersesQueryKey(),
+                                (prev = []) => prev.filter((x) => x.id !== r.id),
+                              );
+                              void deleteSavedVerse(r.id)
+                                .catch(() => undefined)
+                                .finally(() => {
+                                  void queryClient.invalidateQueries({ queryKey: savedVersesQueryKey() });
+                                });
+                            }}
+                          >
+                            ✕
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
             )}
 
@@ -1315,6 +1570,11 @@ export default function BibleReader({
             onShareClick={handleOpenShare}
             highlightStorageEpoch={highlightStorageEpoch}
             onApplyHighlightColorToSelection={applyHighlightColorToSelection}
+            highlightColor={user ? v.color : undefined}
+            bookmarked={v.bookmarked}
+            note={v.note}
+            onRemoveBookmark={() => removeBookmark(v.verse)}
+            onNoteClick={user ? () => openNote(v.verse) : undefined}
           />
         ))}
 
@@ -1352,6 +1612,63 @@ export default function BibleReader({
           aria-hidden
         />
       </section>
+      {noteTarget && (
+        <div className={styles.modalBackdrop} onClick={() => setNoteTarget(null)}>
+          <div
+            className={styles.noteSheet}
+            role="dialog"
+            aria-modal="true"
+            aria-label={tSearch("noteTitle")}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.noteHeader}>
+              <div className={styles.noteRef}>
+                {currentBook.name} {currentChapter}:{noteTarget.verse}
+              </div>
+              <button
+                type="button"
+                className={styles.closeModalButton}
+                onClick={() => setNoteTarget(null)}
+                aria-label={tSearch("close")}
+              >
+                ✕
+              </button>
+            </div>
+            <p className={styles.noteQuote}>{scripturePlainText(noteTarget.text)}</p>
+            <textarea
+              className={styles.noteInput}
+              value={noteDraft}
+              onChange={(e) => setNoteDraft(e.target.value)}
+              placeholder={tSearch("notePlaceholder")}
+              maxLength={2000}
+              rows={5}
+              autoFocus
+            />
+            <div className={styles.noteActions}>
+              {(savedIndex.get(verseRefKey(currentBook.id, currentChapter, noteTarget.verse)) ?? []).some(
+                  (r) => r.note,
+                ) && (
+                  <button
+                    type="button"
+                    className={styles.noteDelete}
+                    disabled={noteSaving}
+                    onClick={() => void submitNote("")}
+                  >
+                    {tSearch("noteDelete")}
+                  </button>
+                )}
+              <button
+                type="button"
+                className={styles.noteSave}
+                disabled={noteSaving}
+                onClick={() => void submitNote(noteDraft)}
+              >
+                {tSearch("noteSave")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <ShareToChatModal
         open={isShareModalOpen}
         targets={shareTargets}

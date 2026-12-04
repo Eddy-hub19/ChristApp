@@ -43,6 +43,7 @@ model User {
   memberships       RoomMember[]
   roomReadStates    RoomReadState[]
   savedVerses       SavedVerse[]
+  verseHighlights   VerseHighlight[]
   reactions         Reaction[]
   messagePins       MessagePin[]      @relation("MessagePinnedBy")
   refreshSessions   RefreshSession[]
@@ -243,11 +244,27 @@ model SavedVerse {
   verse       Int
   text        String
   translation String
+  note        String?
   savedAt     DateTime @default(now())
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, book, chapter, verse, translation])
   @@index([userId, savedAt])
+}
+
+/// Цвет подсветки стиха. Ключ - код книги (USFM), глава, стих: подсветка общая для всех переводов.
+model VerseHighlight {
+  id        String   @id @default(uuid())
+  userId    String
+  bookId    String   @db.VarChar(8)
+  chapter   Int
+  verse     Int
+  color     String   @db.VarChar(7)
+  updatedAt DateTime @default(now()) @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId, chapter, verse])
+  @@index([userId, bookId, chapter])
 }
 
 model RoomReadState {

@@ -19,6 +19,7 @@ import {
 } from "@/lib/verseHighlightStorage";
 import Image from "next/image";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import { savedVersesQueryKey } from "@/lib/queries/versesQueries";
 
 const selectedVersesClipboardStore = new Map<string, string>();
@@ -81,6 +82,14 @@ type VerseProps = {
     color: string | null,
     options?: { closeToolbar?: boolean },
   ) => void;
+  /** Цвет с сервера. undefined - старый режим (localStorage), null - без подсветки. */
+  highlightColor?: string | null;
+  /** Стих в закладках (любой перевод). */
+  bookmarked?: boolean;
+  /** Текст заметки к закладке. */
+  note?: string | null;
+  onRemoveBookmark?: () => void;
+  onNoteClick?: () => void;
 };
 
 function Verse({
@@ -100,10 +109,17 @@ function Verse({
   onShareClick,
   highlightStorageEpoch = 0,
   onApplyHighlightColorToSelection,
+  highlightColor,
+  bookmarked = false,
+  note = null,
+  onRemoveBookmark,
+  onNoteClick,
 }: VerseProps) {
+  const t = useTranslations("bibleSection");
   const queryClient = useQueryClient();
   const [isClicked, setIsClicked] = useState(false);
-  const [selectedColor, setSelectedColor] = useState<string | null>(null);
+  const [localColor, setSelectedColor] = useState<string | null>(null);
+  const selectedColor = highlightColor !== undefined ? highlightColor : localColor;
 
   const isSelected = typeof selected === "boolean" ? selected : isClicked;
   const verseKey = `${bookName ?? ""}|${chapter ?? 0}|${verse}|${text}`;
@@ -216,6 +232,11 @@ function Verse({
 
     if (!bookName || !chapter) {
       console.error("Missing book or chapter information");
+      return;
+    }
+
+    if (bookmarked && selectedVersesClipboardStore.size <= 1 && onRemoveBookmark) {
+      onRemoveBookmark();
       return;
     }
 
@@ -392,6 +413,31 @@ function Verse({
               {verse}
             </sup>
             <ScriptureText as="span" html={text} className={styles.verseText} />
+            {bookmarked || note ? (
+              <span className={styles.markers}>
+                {bookmarked ? (
+                  <svg viewBox="0 0 24 24" width="14" height="14" role="img" aria-label={t("bookmarkMarker")} className={styles.markerBookmark}>
+                    <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z" fill="currentColor" />
+                  </svg>
+                ) : null}
+                {note ? (
+                  <button
+                    type="button"
+                    className={styles.markerNote}
+                    aria-label={t("hasNote")}
+                    title={note}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onNoteClick?.();
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden>
+                      <path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z" fill="currentColor" />
+                    </svg>
+                  </button>
+                ) : null}
+              </span>
+            ) : null}
           </span>
         </p>
 
@@ -404,8 +450,14 @@ function Verse({
               disabled={isSaving}
             >
               <div className={styles.flexCenter}>
-                <Image src="/icon-save.svg" alt="Save" width={12} height={12} />
-                {isSaving ? "Saving..." : isSaved ? "Saved" : "Save"}
+                <Image src="/icon-save.svg" alt="" width={12} height={12} />
+                {isSaving
+                  ? "…"
+                  : isSaved
+                    ? t("actionSaved")
+                    : bookmarked
+                      ? t("actionRemove")
+                      : t("actionSave")}
               </div>
             </button>
             <button
@@ -414,13 +466,8 @@ function Verse({
               onClick={handleShare}
             >
               <div className={styles.flexCenter}>
-                <Image
-                  src="/icon-share.svg"
-                  alt="Share"
-                  width={12}
-                  height={12}
-                />
-                Share
+                <Image src="/icon-share.svg" alt="" width={12} height={12} />
+                {t("actionShare")}
               </div>
             </button>
             <button
@@ -429,10 +476,27 @@ function Verse({
               onClick={handleCopy}
             >
               <div className={styles.flexCenter}>
-                <Image src="/icon-copy.svg" alt="Copy" width={12} height={12} />
-                {isCopied ? "Copied" : "Copy"}
+                <Image src="/icon-copy.svg" alt="" width={12} height={12} />
+                {isCopied ? t("actionCopied") : t("actionCopy")}
               </div>
             </button>
+            {onNoteClick ? (
+              <button
+                type="button"
+                className={styles.inlineActionButton}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onNoteClick();
+                }}
+              >
+                <div className={styles.flexCenter}>
+                  <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden>
+                    <path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+                  </svg>
+                  {t("actionNote")}
+                </div>
+              </button>
+            ) : null}
 
             <div className={styles.colorPalette}>
               {colors.map((color) => (
@@ -471,6 +535,9 @@ export default memo(Verse, (prev, next) => {
     prev.selected === next.selected &&
     prev.text === next.text &&
     prev.highlightStorageEpoch === next.highlightStorageEpoch &&
+    prev.highlightColor === next.highlightColor &&
+    prev.bookmarked === next.bookmarked &&
+    prev.note === next.note &&
     prev.activeActionsVerseKey === next.activeActionsVerseKey
   );
 });
