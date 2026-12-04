@@ -512,7 +512,7 @@ const ChatList = ({
       )}
 
       <div className={styles.chatListWrapper}>
-        <div className={styles.header}>
+        <div className={styles.header} data-weather-ignore>
           <div className={styles.titleGroup}>
             <span className={styles.logoWrap}>
               <Image
