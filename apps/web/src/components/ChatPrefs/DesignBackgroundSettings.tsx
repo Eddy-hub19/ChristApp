@@ -8,11 +8,16 @@ import { BackgroundsError } from "@/lib/backgrounds";
 import { canUseBackground } from "@/lib/backgroundAccess";
 import { useBackgroundsState, useBuyBackground } from "@/lib/queries/backgroundsQueries";
 import {
+  BG_BLUR_DEFAULT,
+  BG_BLUR_MAX,
+  BG_BLUR_MIN,
   BG_BRIGHTNESS_DEFAULT,
   BG_BRIGHTNESS_MAX,
   BG_BRIGHTNESS_MIN,
   DEFAULT_DESIGN_BACKGROUND,
+  getBgBlur,
   getBgBrightness,
+  setBgBlur,
   setBgBrightness,
   DESIGN_BACKGROUNDS,
   SCENE_BACKGROUNDS,
@@ -73,6 +78,12 @@ export default function DesignBackgroundSettings({ onClose, username }: { onClos
   const changeBrightness = (v: number) => {
     setBrightness(v);
     setBgBrightness(v);
+  };
+  const [blur, setBlur] = useState(BG_BLUR_DEFAULT);
+  useEffect(() => setBlur(getBgBlur()), []);
+  const changeBlur = (v: number) => {
+    setBlur(v);
+    setBgBlur(v);
   };
   const notEnough = Boolean(bg) && balance < price;
   const closeConfirm = () => {
@@ -143,6 +154,27 @@ export default function DesignBackgroundSettings({ onClose, username }: { onClos
           step={5}
           value={brightness}
           onChange={(e) => changeBrightness(Number(e.target.value))}
+        />
+      </div>
+      <div className={styles.brightness}>
+        <div className={styles.brightnessHead}>
+          <label htmlFor="design-bg-blur">{t("blur")}</label>
+          <span className={styles.brightnessValue}>{blur}</span>
+          {blur !== BG_BLUR_DEFAULT ? (
+            <button type="button" className={styles.brightnessReset} onClick={() => changeBlur(BG_BLUR_DEFAULT)}>
+              {t("brightnessReset")}
+            </button>
+          ) : null}
+        </div>
+        <input
+          id="design-bg-blur"
+          type="range"
+          className={styles.slider}
+          min={BG_BLUR_MIN}
+          max={BG_BLUR_MAX}
+          step={2}
+          value={blur}
+          onChange={(e) => changeBlur(Number(e.target.value))}
         />
       </div>
       <div className={styles.grid} role="radiogroup" aria-label={t("title")}>

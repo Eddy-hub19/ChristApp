@@ -98,3 +98,40 @@ export function setBgBrightness(v: number) {
     window.localStorage.setItem(BG_BRIGHTNESS_KEY, String(value));
   } catch {}
 }
+
+/**
+ * Размытие фона приложения, px (0 - выключено): чтобы текст не сливался с яркими картинками. Хранится в localStorage и ставится на <html>
+ * как --design-bg-blur (backdrop-filter слоя поверх фона, стили - designV2.scss). Применяется и до первого paint (RootHtml.tsx).
+ */
+export const BG_BLUR_KEY = "christapp:designBgBlur";
+export const BG_BLUR_MIN = 0;
+export const BG_BLUR_MAX = 24;
+export const BG_BLUR_DEFAULT = 0;
+
+export function clampBlur(v: number): number {
+  return Math.min(BG_BLUR_MAX, Math.max(BG_BLUR_MIN, Math.round(v)));
+}
+
+export function getBgBlur(): number {
+  try {
+    const n = Number(window.localStorage.getItem(BG_BLUR_KEY));
+    return Number.isFinite(n) ? clampBlur(n) : BG_BLUR_DEFAULT;
+  } catch {
+    return BG_BLUR_DEFAULT;
+  }
+}
+
+export function applyBgBlur(v: number) {
+  const style = document.documentElement.style;
+  /* При 0 переменную убираем совсем: тогда backdrop-filter не создаётся и анимация снега не тормозит. */
+  if (v > 0) style.setProperty("--design-bg-blur", `blur(${v}px)`);
+  else style.removeProperty("--design-bg-blur");
+}
+
+export function setBgBlur(v: number) {
+  const value = clampBlur(v);
+  applyBgBlur(value);
+  try {
+    window.localStorage.setItem(BG_BLUR_KEY, String(value));
+  } catch {}
+}
