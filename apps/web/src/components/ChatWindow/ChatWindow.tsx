@@ -366,17 +366,34 @@ function ChatWindow({
     return anchorToBottom(container);
   }, []);
 
+  const lastMessageIdRef = useRef<string | number | undefined>(undefined);
+
   useLayoutEffect(() => {
     if (!didInitialScrollRef.current) {
       scrollListToBottom("auto");
       didInitialScrollRef.current = true;
       shouldFollowBottomRef.current = true;
+      lastMessageIdRef.current = messages[messages.length - 1]?.id;
+      return;
+    }
+
+    // Своё новое сообщение всегда тянет вниз (только у отправителя), чужие - только если мы у низа.
+    const last = messages[messages.length - 1];
+    const lastId = last?.id;
+    const appended = lastId !== undefined && lastId !== lastMessageIdRef.current;
+    lastMessageIdRef.current = lastId;
+    const ownAppended =
+      appended && last && (currentUser ? isMessageFromCurrentUser(last, currentUser) : last.sender === "me");
+    if (ownAppended) {
+      shouldFollowBottomRef.current = true;
+      scrollListToBottom("smooth");
       return;
     }
 
     if (shouldFollowBottomRef.current) {
       scrollListToBottom("smooth");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages.length, typingStatusesKey, gameActivityKey, systemNotesKey, scrollListToBottom]);
 
   const estimateScrollDownThresholdPx = useCallback(() => {

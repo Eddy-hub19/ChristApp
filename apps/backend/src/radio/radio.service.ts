@@ -31,8 +31,15 @@ export interface RadioTrackStats {
   listens: number;
   likes: number;
   liked: boolean;
+  /** Последние лайкнувшие (до 3), для маленьких аватарок рядом с сердцем. */
+  likers: { id: string; label: string; avatarUrl: string | null }[];
   reactions: { type: string; count: number; mine: boolean }[];
 }
+
+const LIKERS_PREVIEW = 3;
+const LIKER_SELECT = { createdAt: true, user: { select: { id: true, username: true, nickname: true, avatarUrl: true } } } as const;
+type LikerRow = { user: { id: string; username: string; nickname: string | null; avatarUrl: string | null } };
+const toLiker = (r: LikerRow) => ({ id: r.user.id, label: r.user.nickname || r.user.username, avatarUrl: r.user.avatarUrl });
 
 /**
  * «Christ Radio»: единый эфир. Сервер - источник истины: хранит, какой трек и с какого момента играет,
@@ -99,12 +106,19 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
     const tracks = this.listTracks();
     if (tracks.length === 0) return [];
     const ids = tracks.map((t) => t.id);
-    const [likeCounts, myLikes, reactionCounts, myReactions] = await Promise.all([
+    const [likeCounts, myLikes, reactionCounts, myReactions, recentLikes] = await Promise.all([
       this.prisma.radioTrackLike.groupBy({ by: ['trackId'], where: { trackId: { in: ids } }, _count: { _all: true } }),
       this.prisma.radioTrackLike.findMany({ where: { userId, trackId: { in: ids } }, select: { trackId: true } }),
       this.prisma.radioTrackReaction.groupBy({ by: ['trackId', 'type'], where: { trackId: { in: ids } }, _count: { _all: true } }),
       this.prisma.radioTrackReaction.findMany({ where: { userId, trackId: { in: ids } }, select: { trackId: true, type: true } }),
+      this.prisma.radioTrackLike.findMany({ where: { trackId: { in: ids } }, orderBy: { createdAt: 'desc' }, select: { trackId: true, ...LIKER_SELECT } }),
     ]);
+    const likers = new Map<string, ReturnType<typeof toLiker>[]>();
+    for (const r of recentLikes) {
+      const list = likers.get(r.trackId) ?? [];
+      if (list.length < LIKERS_PREVIEW) list.push(toLiker(r));
+      likers.set(r.trackId, list);
+    }
     const likes = new Map(likeCounts.map((r) => [r.trackId, r._count._all]));
     const liked = new Set(myLikes.map((r) => r.trackId));
     const mine = new Set(myReactions.map((r) => `${r.trackId}|${r.type}`));
@@ -112,6 +126,7 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
       ...t,
       likes: likes.get(t.id) ?? 0,
       liked: liked.has(t.id),
+      likers: likers.get(t.id) ?? [],
       reactions: reactionCounts
         .filter((r) => r.trackId === t.id)
         .map((r) => ({ type: r.type, count: r._count._all, mine: mine.has(`${t.id}|${r.type}`) }))
@@ -120,18 +135,20 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async statsFor(trackId: string, userId: string): Promise<RadioTrackStats> {
-    const [likes, liked, reactionCounts, myReactions, track] = await Promise.all([
+    const [likes, liked, reactionCounts, myReactions, track, recent] = await Promise.all([
       this.prisma.radioTrackLike.count({ where: { trackId } }),
       this.prisma.radioTrackLike.findUnique({ where: { trackId_userId: { trackId, userId } }, select: { userId: true } }),
       this.prisma.radioTrackReaction.groupBy({ by: ['type'], where: { trackId }, _count: { _all: true } }),
       this.prisma.radioTrackReaction.findMany({ where: { trackId, userId }, select: { type: true } }),
       this.prisma.radioTrack.findUnique({ where: { id: trackId }, select: { listens: true } }),
+      this.prisma.radioTrackLike.findMany({ where: { trackId }, orderBy: { createdAt: 'desc' }, take: LIKERS_PREVIEW, select: LIKER_SELECT }),
     ]);
     const mine = new Set(myReactions.map((r) => r.type));
     return {
       listens: track?.listens ?? 0,
       likes,
       liked: Boolean(liked),
+      likers: recent.map(toLiker),
       reactions: reactionCounts.map((r) => ({ type: r.type, count: r._count._all, mine: mine.has(r.type) })).sort((a, b) => b.count - a.count),
     };
   }

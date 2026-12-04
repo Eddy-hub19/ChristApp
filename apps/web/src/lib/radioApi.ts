@@ -40,6 +40,7 @@ export type RadioTrackStats = {
   listens: number;
   likes: number;
   liked: boolean;
+  likers: { id: string; label: string; avatarUrl: string | null }[];
   reactions: { type: string; count: number; mine: boolean }[];
 };
 export type RadioQueueTrack = RadioAdminTrack & RadioTrackStats;

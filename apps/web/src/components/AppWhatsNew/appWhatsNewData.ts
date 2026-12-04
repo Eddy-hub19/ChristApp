@@ -137,6 +137,19 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
     date: "2026-12-01",
     items: [{ icon: "palette", ua: "Фони за смарагди", ru: "Фоны за смарагды", en: "Backgrounds for emeralds" }],
   },
+  {
+    version: 18,
+    date: "2026-12-05",
+    items: [
+      { icon: "sparkle", ua: "Нова Біблія: зручніше читати", ru: "Новая Библия: удобнее читать", en: "New Bible: easier reading" },
+      { icon: "list", ua: "Вибір перекладу", ru: "Выбор перевода", en: "Translation picker" },
+      { icon: "pin", ua: "Закладки та нотатки до віршів", ru: "Закладки и заметки к стихам", en: "Verse bookmarks and notes" },
+      { icon: "palette", ua: "Виділення віршів кольором", ru: "Выделение стихов цветом", en: "Verse highlights" },
+      { icon: "sun", ua: "Вірш дня", ru: "Стих дня", en: "Verse of the day" },
+      { icon: "bubbles", ua: "Тлумачення Лопухіна до кожного вірша", ru: "Толкования Лопухина к каждому стиху", en: "Lopukhin commentary for each verse" },
+      { icon: "gift", ua: "Біблія на головному екрані, святкові вівці", ru: "Библия на главном экране, праздничные овечки", en: "Bible on the home screen, festive sheep" },
+    ],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */
