@@ -86,7 +86,7 @@ type BookType = {
   chapters: number;
 };
 
-type ModalStep = "testament" | "books" | "chapters" | "search";
+type ModalStep = "testament" | "books" | "chapters" | "search" | "translation";
 
 const SHOW_VERSE_ACTIONS = true;
 const SESSION_HIGHLIGHTS_KEY = "bible-reader-highlights";
@@ -876,12 +876,15 @@ export default function BibleReader({
           : tSearch("filterNew")
         : modalStep === "search"
           ? tSearch("tabSearch")
-          : tSearch("chooseTestament");
+          : modalStep === "translation"
+            ? tSearch("changeTranslation")
+            : tSearch("chooseTestament");
 
   const goBackInPicker = () => {
     if (modalStep === "chapters") setModalStep("books");
     else if (modalStep === "books" || modalStep === "search")
       setModalStep("testament");
+    else if (modalStep === "translation") closePicker();
   };
 
   return (
@@ -940,22 +943,18 @@ export default function BibleReader({
               </svg>
             </button>
 
-            <select
-              className={styles.translationSelect}
+            <button
+              type="button"
+              className={styles.translationButton}
               aria-label={tSearch("changeTranslation")}
-              value={translation}
-              onChange={(e) => {
-                setTranslation(e.target.value);
-                saveTranslation(lang, e.target.value);
-                track("bible_translation_change", { translation: e.target.value });
-              }}
+              aria-haspopup="dialog"
+              onClick={() => openPicker("translation")}
             >
-              {filterAllowedTranslations(translations).map((t) => (
-                <option key={t.short_name} value={t.short_name}>
-                  {t.short_name} ({t.language})
-                </option>
-              ))}
-            </select>
+              {translation}
+              <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden className={styles.chevron}>
+                <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
 
             <button
               type="button"
@@ -1144,6 +1143,35 @@ export default function BibleReader({
                 <p className={styles.progressNote}>
                   {tSearch("chaptersRead", { read: readKeys.size, total: totalChapters })}
                 </p>
+              </div>
+            )}
+
+            {modalStep === "translation" && (
+              <div className={styles.modalBody}>
+                <div className={styles.translationList}>
+                  {filterAllowedTranslations(translations).map((t) => (
+                    <button
+                      type="button"
+                      key={t.short_name}
+                      className={`${styles.translationCard} ${translation === t.short_name ? styles.active : ""}`}
+                      onClick={() => {
+                        setTranslation(t.short_name);
+                        saveTranslation(lang, t.short_name);
+                        track("bible_translation_change", { translation: t.short_name });
+                        closePicker();
+                      }}
+                    >
+                      <span className={styles.translationCode}>{t.short_name}</span>
+                      <span className={styles.translationInfo}>
+                        <span className={styles.translationFull}>{t.full_name}</span>
+                        <span className={styles.bookMeta}>{t.language}</span>
+                      </span>
+                      {translation === t.short_name && (
+                        <span className={styles.translationCheck} aria-hidden>✓</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 

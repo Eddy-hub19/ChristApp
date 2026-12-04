@@ -179,30 +179,39 @@
         opacity: 0.6;
     }
 
-    .translationSelect {
+    .translationButton {
         flex: 0 0 auto;
-        width: auto;
-        max-width: 112px;
         height: 42px;
-        padding: 0 10px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 12px;
         border: 1px solid var(--login-card-border);
         border-radius: 999px;
         background: color-mix(in srgb, var(--surface-elevated) 70%, transparent);
         color: var(--foreground);
+        font-family: inherit;
         font-size: 14px;
-        font-weight: 600;
+        font-weight: 700;
+        letter-spacing: 0.02em;
         cursor: pointer;
-        outline: none;
-        text-overflow: ellipsis;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        transition: border-color 0.15s ease, transform 0.12s ease;
+
+        &:active {
+            transform: scale(0.96);
+        }
 
         &:focus-visible {
             outline: 2px solid var(--accent);
             outline-offset: 2px;
         }
 
-        @media (max-width: 520px) {
-            max-width: 72px;
-            padding: 0 6px;
+        @media (hover: hover) {
+            &:hover {
+                border-color: var(--accent);
+            }
         }
     }
 
@@ -217,7 +226,7 @@
         }
 
         .titlePill,
-        .translationSelect {
+        .translationButton {
             height: 40px;
         }
     }
@@ -576,6 +585,76 @@
             background: var(--accent);
             border-radius: 4px;
         }
+    }
+
+    .translationList {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .translationCard {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 16px;
+        border: 1px solid var(--login-card-border);
+        border-radius: 14px;
+        background: var(--login-input-bg);
+        color: var(--foreground);
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+
+        &:active {
+            transform: scale(0.98);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        @media (hover: hover) {
+            &:hover {
+                border-color: var(--accent);
+            }
+        }
+
+        &.active {
+            border-color: var(--accent);
+            background: color-mix(in srgb, var(--accent) 16%, var(--login-input-bg));
+        }
+    }
+
+    .translationCode {
+        flex: 0 0 auto;
+        min-width: 56px;
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--accent);
+    }
+
+    .translationInfo {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .translationFull {
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .translationCheck {
+        flex: 0 0 auto;
+        font-weight: 700;
+        color: var(--accent);
     }
 
     .progressNote,
