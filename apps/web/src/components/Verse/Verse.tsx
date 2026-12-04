@@ -17,7 +17,6 @@ import {
   VERSE_HIGHLIGHT_STORAGE_KEY,
   isValidHighlightHex,
 } from "@/lib/verseHighlightStorage";
-import Image from "next/image";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { savedVersesQueryKey } from "@/lib/queries/versesQueries";
@@ -90,6 +89,11 @@ type VerseProps = {
   note?: string | null;
   onRemoveBookmark?: () => void;
   onNoteClick?: () => void;
+  /** У стиха есть толкование (текст подгружается только по клику). */
+  hasCommentary?: boolean;
+  onCommentaryClick?: () => void;
+  /** Закрыть панель действий и снять выделение. */
+  onDismissActions?: () => void;
 };
 
 function Verse({
@@ -114,6 +118,9 @@ function Verse({
   note = null,
   onRemoveBookmark,
   onNoteClick,
+  hasCommentary = false,
+  onCommentaryClick,
+  onDismissActions,
 }: VerseProps) {
   const t = useTranslations("bibleSection");
   const queryClient = useQueryClient();
@@ -285,6 +292,17 @@ function Verse({
     }
   };
 
+  const handleDismiss = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    setIsActionsVisible(false);
+    if (onDismissActions) {
+      onDismissActions();
+    } else {
+      setIsClicked(false);
+      selectedVersesClipboardStore.delete(verseKey);
+    }
+  };
+
   const handleShare = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     onShareClick?.();
@@ -413,8 +431,24 @@ function Verse({
               {verse}
             </sup>
             <ScriptureText as="span" html={text} className={styles.verseText} />
-            {bookmarked || note ? (
+            {bookmarked || note || hasCommentary ? (
               <span className={styles.markers}>
+                {hasCommentary ? (
+                  <button
+                    type="button"
+                    className={styles.markerCommentary}
+                    aria-label={t("commentaryMarker")}
+                    title={t("commentaryMarker")}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onCommentaryClick?.();
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden>
+                      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5v-15Zm16 0A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5v-15Z" fill="currentColor" />
+                    </svg>
+                  </button>
+                ) : null}
                 {bookmarked ? (
                   <svg viewBox="0 0 24 24" width="14" height="14" role="img" aria-label={t("bookmarkMarker")} className={styles.markerBookmark}>
                     <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z" fill="currentColor" />
@@ -442,63 +476,103 @@ function Verse({
         </p>
 
         {showActionBar ? (
-          <div className={styles.inlineActions}>
-            <button
-              type="button"
-              className={`${styles.inlineActionButton} ${isSaved ? styles.saved : ""}`}
-              onClick={handleSave}
-              disabled={isSaving}
-            >
-              <div className={styles.flexCenter}>
-                <Image src="/icon-save.svg" alt="" width={12} height={12} />
-                {isSaving
-                  ? "…"
-                  : isSaved
-                    ? t("actionSaved")
-                    : bookmarked
-                      ? t("actionRemove")
-                      : t("actionSave")}
-              </div>
-            </button>
-            <button
-              type="button"
-              className={styles.inlineActionButton}
-              onClick={handleShare}
-            >
-              <div className={styles.flexCenter}>
-                <Image src="/icon-share.svg" alt="" width={12} height={12} />
-                {t("actionShare")}
-              </div>
-            </button>
-            <button
-              type="button"
-              className={styles.inlineActionButton}
-              onClick={handleCopy}
-            >
-              <div className={styles.flexCenter}>
-                <Image src="/icon-copy.svg" alt="" width={12} height={12} />
-                {isCopied ? t("actionCopied") : t("actionCopy")}
-              </div>
-            </button>
-            {onNoteClick ? (
+          <div
+            className={styles.inlineActions}
+            role="toolbar"
+            aria-label={verseReference}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className={styles.barHeader}>
+              <span className={styles.barTitle}>
+                {selectedVersesClipboardStore.size > 1
+                  ? t("selectedVerses", { count: selectedVersesClipboardStore.size })
+                  : verseReference}
+              </span>
               <button
                 type="button"
-                className={styles.inlineActionButton}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onNoteClick();
-                }}
+                className={styles.barClose}
+                aria-label={t("close")}
+                onClick={handleDismiss}
               >
-                <div className={styles.flexCenter}>
-                  <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden>
-                    <path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-                  </svg>
-                  {t("actionNote")}
-                </div>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
+                  <path d="m6 6 12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                </svg>
               </button>
-            ) : null}
+            </div>
 
-            <div className={styles.colorPalette}>
+            <div className={styles.actionRow}>
+              <button
+                type="button"
+                className={`${styles.actionTile} ${bookmarked || isSaved ? styles.tileActive : ""}`}
+                onClick={handleSave}
+                disabled={isSaving}
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                  <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z" fill={bookmarked || isSaved ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                </svg>
+                <span>
+                  {isSaving
+                    ? "…"
+                    : isSaved
+                      ? t("actionSaved")
+                      : bookmarked
+                        ? t("actionRemove")
+                        : t("actionSave")}
+                </span>
+              </button>
+              <button type="button" className={styles.actionTile} onClick={handleShare}>
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                  <circle cx="6" cy="12" r="2.4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                  <circle cx="17.5" cy="6" r="2.4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                  <circle cx="17.5" cy="18" r="2.4" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                  <path d="m8.1 10.9 7.3-3.8M8.1 13.1l7.3 3.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
+                <span>{t("actionShare")}</span>
+              </button>
+              <button
+                type="button"
+                className={`${styles.actionTile} ${isCopied ? styles.tileActive : ""}`}
+                onClick={handleCopy}
+              >
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                  {isCopied ? (
+                    <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                  ) : (
+                    <>
+                      <rect x="8.5" y="8.5" width="11" height="11" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                      <path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                    </>
+                  )}
+                </svg>
+                <span>{isCopied ? t("actionCopied") : t("actionCopy")}</span>
+              </button>
+              {hasCommentary && onCommentaryClick ? (
+                <button
+                  type="button"
+                  className={styles.actionTile}
+                  onClick={() => onCommentaryClick()}
+                >
+                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                    <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5v-15Zm16 0A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5v-15Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                  </svg>
+                  <span>{t("commentaryAction")}</span>
+                </button>
+              ) : null}
+              {onNoteClick ? (
+                <button
+                  type="button"
+                  className={`${styles.actionTile} ${note ? styles.tileActive : ""}`}
+                  onClick={() => onNoteClick()}
+                >
+                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                    <path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                  </svg>
+                  <span>{t("actionNote")}</span>
+                </button>
+              ) : null}
+            </div>
+
+            <div className={styles.colorRow} role="group" aria-label={t("highlightColor")}>
               {colors.map((color) => (
                 <button
                   key={color}
@@ -506,13 +580,19 @@ function Verse({
                   className={`${styles.colorDot} ${selectedColor === color ? styles.colorDotActive : ""}`}
                   style={{ backgroundColor: color }}
                   onClick={(event) => handleHighlightColorSelect(event, color)}
-                  aria-label={`Select highlight color ${color}`}
+                  aria-label={`${t("highlightColor")} ${color}`}
                   aria-pressed={selectedColor === color}
                 />
               ))}
               <label
-                className={`${styles.customColorInputWrap} ${selectedColor && !selectedFromPreset ? styles.customColorInputWrapActive : ""}`}
-                aria-label="Выбрать свой цвет подсветки"
+                className={`${styles.customColor} ${selectedColor && !selectedFromPreset ? styles.customColorActive : ""}`}
+                style={
+                  selectedColor && !selectedFromPreset
+                    ? { backgroundColor: selectedColor, backgroundImage: "none" }
+                    : undefined
+                }
+                title={t("highlightCustom")}
+                aria-label={t("highlightCustom")}
               >
                 <input
                   type="color"
@@ -522,6 +602,20 @@ function Verse({
                   onChange={handleCustomColorInput}
                 />
               </label>
+              {selectedColor ? (
+                <button
+                  type="button"
+                  className={styles.colorClear}
+                  onClick={(event) => handleHighlightColorSelect(event, selectedColor)}
+                  aria-label={t("highlightRemove")}
+                  title={t("highlightRemove")}
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden>
+                    <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.8" />
+                    <path d="m6.5 17.5 11-11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
+                </button>
+              ) : null}
             </div>
           </div>
         ) : null}
@@ -538,6 +632,7 @@ export default memo(Verse, (prev, next) => {
     prev.highlightColor === next.highlightColor &&
     prev.bookmarked === next.bookmarked &&
     prev.note === next.note &&
+    prev.hasCommentary === next.hasCommentary &&
     prev.activeActionsVerseKey === next.activeActionsVerseKey
   );
 });

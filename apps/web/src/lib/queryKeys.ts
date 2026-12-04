@@ -48,6 +48,12 @@ export const queryKeys = {
     saved: () => ["verses", "saved"] as const,
     highlights: () => ["verses", "highlights"] as const,
   },
+  commentary: {
+    chapter: (book: number, chapter: number) =>
+      ["commentary", "chapter", book, chapter] as const,
+    verse: (book: number, chapter: number, verse: number) =>
+      ["commentary", "verse", book, chapter, verse] as const,
+  },
   bible: {
     translations: () => ["bible", "translations"] as const,
     books: (translation: string) => ["bible", "books", translation] as const,

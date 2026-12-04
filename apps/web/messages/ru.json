@@ -2395,7 +2395,21 @@
     "openBookmark": "Открыть стих",
     "votdTitle": "Стих дня",
     "votdRead": "Читать главу",
-    "votdHide": "Скрыть на сегодня"
+    "votdHide": "Скрыть на сегодня",
+    "commentaryTitle": "Толкование",
+    "commentaryAuthor": "Толковая Библия А. П. Лопухина",
+    "commentaryAction": "Толкование",
+    "commentaryMarker": "Есть толкование Лопухина",
+    "commentaryIntro": "Введение к главе",
+    "commentaryLoading": "Загружаем толкование…",
+    "commentaryError": "Не удалось загрузить толкование",
+    "commentaryNone": "К этому стиху толкования нет",
+    "commentarySource": "Источник: azbyka.ru",
+    "commentaryBackToVerse": "К толкованию стиха",
+    "selectedVerses": "Выбрано стихов: {count}",
+    "highlightColor": "Цвет подсветки",
+    "highlightCustom": "Свой цвет",
+    "highlightRemove": "Убрать подсветку"
   },
   "auth": {
     "tagline": "Читайте. Делитесь. Оставайтесь на связи.",

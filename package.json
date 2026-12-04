@@ -18,6 +18,7 @@
     "dev": "concurrently -n backend,web -c yellow,cyan \"npm run dev:backend\" \"npm run dev:web\"",
     "dev:backend": "npm run start:dev -w @christapp/backend",
     "dev:web": "npm run dev -w @christapp/web",
+    "lopukhin:import": "npm run lopukhin:import -w @christapp/backend --",
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",

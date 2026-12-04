@@ -79,7 +79,14 @@ import {
   type BibleReaderSettings,
 } from "@/lib/bibleReaderSettings";
 import { track } from "@/lib/analytics";
-import { foldText, isOldTestamentBook, resolveBookId } from "@/lib/bibleBooks";
+import {
+  foldText,
+  getBookInfo,
+  isOldTestamentBook,
+  resolveBookId,
+} from "@/lib/bibleBooks";
+import VerseCommentarySheet from "./VerseCommentarySheet";
+import { commentaryChapterQueryOptions } from "@/lib/queries/commentaryQueries";
 import { scripturePlainText } from "@/lib/sanitizeScriptureHtml";
 import {
   deleteSavedVerse,
@@ -576,6 +583,31 @@ export default function BibleReader({
     staleTime: 60 * 1000,
   });
 
+  // Толкование Лопухина: заранее грузим только список стихов с толкованием, текст - по клику.
+  const bookNumber = currentBook ? getBookInfo(currentBook.id)?.num : undefined;
+  const { data: commentaryIndex } = useQuery({
+    ...commentaryChapterQueryOptions(bookNumber ?? 0, currentChapter),
+    enabled: isMounted && Boolean(user) && bookNumber !== undefined,
+  });
+  const commentaryVerses = useMemo(() => {
+    const set = new Set<number>();
+    for (const [from, to] of commentaryIndex?.ranges ?? []) {
+      for (let v = from; v <= to; v++) set.add(v);
+    }
+    return set;
+  }, [commentaryIndex]);
+  const [commentaryVerse, setCommentaryVerse] = useState<number | null>(null);
+  /** Закрыть панель действий у стиха и снять выделение. */
+  const dismissVerseActions = useCallback(() => {
+    setHighlights(new Set());
+    setActiveActionsVerseKey(null);
+    clearVerseSelectionClipboard();
+  }, []);
+  const openCommentary = useCallback((verseNum: number) => {
+    setCommentaryVerse(verseNum);
+    setActiveActionsVerseKey(null);
+  }, []);
+
   const verseRefKey = (bookId: string, chapter: number, verse: number) =>
     `${bookId}|${chapter}|${verse}`;
 
@@ -664,10 +696,11 @@ export default function BibleReader({
         ),
         color: highlightMap.get(refKey) ?? null,
         bookmarked: Boolean(saved?.length),
+        hasCommentary: commentaryVerses.has(v.verse),
         note: saved?.find((r) => r.note)?.note ?? null,
       };
     });
-  }, [verses, highlights, currentBook, currentChapter, highlightMap, savedIndex]);
+  }, [verses, highlights, currentBook, currentChapter, highlightMap, savedIndex, commentaryVerses]);
 
   const applyHighlightColorToSelection = useCallback(
     (color: string | null, options?: { closeToolbar?: boolean }) => {
@@ -984,11 +1017,12 @@ export default function BibleReader({
           el.tagName === "SELECT" ||
           el.isContentEditable);
       if (e.key === "Escape") {
-        if (isSelectorOpen) closePicker();
+        if (commentaryVerse !== null) setCommentaryVerse(null);
+        else if (isSelectorOpen) closePicker();
         else if (isSettingsOpen) setIsSettingsOpen(false);
         return;
       }
-      if (typing || isSelectorOpen || isShareModalOpen) return;
+      if (typing || isSelectorOpen || isShareModalOpen || commentaryVerse !== null) return;
       if (e.key === "ArrowLeft") goPrev();
       else if (e.key === "ArrowRight") goNext();
       else if (e.key === "/") {
@@ -1000,6 +1034,7 @@ export default function BibleReader({
     return () => window.removeEventListener("keydown", onKey);
   }, [
     closePicker,
+    commentaryVerse,
     goNext,
     goPrev,
     isSelectorOpen,
@@ -1637,6 +1672,9 @@ export default function BibleReader({
             note={v.note}
             onRemoveBookmark={() => removeBookmark(v.verse)}
             onNoteClick={user ? () => openNote(v.verse) : undefined}
+            hasCommentary={v.hasCommentary}
+            onCommentaryClick={() => openCommentary(v.verse)}
+            onDismissActions={dismissVerseActions}
           />
         ))}
 
@@ -1674,6 +1712,16 @@ export default function BibleReader({
           aria-hidden
         />
       </section>
+      {commentaryVerse !== null && bookNumber !== undefined && (
+        <VerseCommentarySheet
+          bookNumber={bookNumber}
+          bookName={currentBook.name}
+          chapter={currentChapter}
+          verse={commentaryVerse}
+          hasIntro={Boolean(commentaryIndex?.hasIntro)}
+          onClose={() => setCommentaryVerse(null)}
+        />
+      )}
       {noteTarget && (
         <div className={styles.modalBackdrop} onClick={() => setNoteTarget(null)}>
           <div
