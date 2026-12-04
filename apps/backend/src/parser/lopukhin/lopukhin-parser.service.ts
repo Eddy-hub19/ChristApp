@@ -378,7 +378,7 @@ export class LopukhinParserService {
   /** Атомарная запись: сначала временный файл, потом rename - прерывание не оставит битый JSON. */
   private async writeJsonAtomic(path: string, data: unknown): Promise<void> {
     const tmp = `${path}.tmp`;
-    await writeFile(tmp, JSON.stringify(data, null, 2), 'utf8');
+    await writeFile(tmp, JSON.stringify(data), 'utf8');
     await rename(tmp, path);
   }
 
