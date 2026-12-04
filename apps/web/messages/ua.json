@@ -193,6 +193,7 @@
   "designBackground": {
     "brightness": "Яскравість фону",
     "brightnessReset": "Скинути",
+    "blur": "Розмиття фону",
     "buyTitle": "Купити фон?",
     "buyText": "«{name}» за {price} смарагдів",
     "balance": "У вас: {count}",

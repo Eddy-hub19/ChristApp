@@ -193,6 +193,7 @@
   "designBackground": {
     "brightness": "Background brightness",
     "brightnessReset": "Reset",
+    "blur": "Background blur",
     "buyTitle": "Buy this background?",
     "buyText": "“{name}” for {price} emeralds",
     "balance": "You have: {count}",
