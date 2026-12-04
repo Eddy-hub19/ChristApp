@@ -109,6 +109,34 @@ export class MessagesController {
     return this.messagesService.getRoomMessages(rid, parsedLimit, parsedSkip);
   }
 
+  /** Пошук по текстових повідомленнях однієї кімнати. */
+  @UseGuards(JwtAuthGuard)
+  @Get('room/search')
+  async searchRoomMessages(
+    @Req() req: AuthenticatedRequest,
+    @Query('roomId') roomId?: string,
+    @Query('q') q?: string,
+    @Query('beforeId') beforeId?: string,
+    @Query('limit') limit?: string,
+  ) {
+    const userId = req.user?.id;
+    if (!userId) {
+      throw new UnauthorizedException();
+    }
+    const rid = (roomId ?? '').trim();
+    if (!rid) {
+      throw new BadRequestException('roomId обязателен');
+    }
+    const mayAccess = await this.messagesService.userCanReadRoom(userId, rid);
+    if (!mayAccess) {
+      throw new ForbiddenException('Нет доступа к комнате');
+    }
+    return this.messagesService.searchRoomMessages(rid, (q ?? '').slice(0, 100), {
+      limit: parseInt(limit ?? '30', 10) || 30,
+      beforeId: (beforeId ?? '').trim() || undefined,
+    });
+  }
+
   /** Старша історія кімнати (для переходу до цитати, якої ще немає в завантаженому списку). */
   @UseGuards(JwtAuthGuard)
   @Get('room/older')
