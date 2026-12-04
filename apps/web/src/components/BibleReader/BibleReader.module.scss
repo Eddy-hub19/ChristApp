@@ -270,8 +270,13 @@
         padding: 16px;
         border-radius: 18px;
         border: 1px solid var(--login-card-border);
-        background: var(--surface-elevated, var(--background));
-        box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.45);
+        /* Непрозрачная подложка: текст главы не просвечивает сквозь панель. */
+        background:
+            linear-gradient(color-mix(in srgb, var(--foreground) 6%, transparent), color-mix(in srgb, var(--foreground) 6%, transparent)),
+            var(--background);
+        -webkit-backdrop-filter: blur(18px);
+        backdrop-filter: blur(18px);
+        box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.55);
         animation: popIn 0.16s ease-out;
 
         @media (prefers-reduced-motion: reduce) {
@@ -281,14 +286,15 @@
 
     .settingsRow {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 8px 12px;
     }
 
     .settingsLabel {
         font-size: 13px;
-        color: var(--text-dim);
+        color: color-mix(in srgb, var(--foreground) 75%, transparent);
     }
 
     .stepper,
@@ -303,6 +309,7 @@
             min-width: 44px;
             height: 38px;
             padding: 0 12px;
+            white-space: nowrap;
             display: flex;
             align-items: center;
             justify-content: center;
