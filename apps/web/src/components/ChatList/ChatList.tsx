@@ -11,7 +11,7 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react";
 import Image from "next/image";
-import { BookOpen, Gamepad2 } from "lucide-react";
+import { BookOpen, Gamepad2, Headphones } from "lucide-react";
 import SkinPreview from "@/components/FlockMiniGame/FlockSkinPreview";
 import { FESTIVE_SKIN_IDS } from "@/lib/rubies";
 import { useLocale, useTranslations } from "next-intl";
@@ -535,6 +535,15 @@ const ChatList = ({
               title={t("gamesTitle")}
             >
               <Gamepad2 size={20} strokeWidth={2.1} aria-hidden />
+            </Link>
+            <Link
+              href="/music"
+              className={styles.musicButton}
+              aria-label={t("musicAria")}
+              title={t("musicTitle")}
+              prefetch={false}
+            >
+              <Headphones size={20} strokeWidth={2.1} aria-hidden />
             </Link>
             {adminDashboardVisible ? (
               <Link
