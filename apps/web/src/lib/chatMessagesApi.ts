@@ -99,3 +99,39 @@ export async function fetchOlderRoomMessages({
     hasMore: Boolean(parsed.hasMore),
   };
 }
+
+export type RoomSearchHit = {
+  id: string;
+  content: string;
+  createdAt: string;
+  senderId: string;
+  senderName: string;
+};
+
+/** Пошук по текстових повідомленнях кімнати (найновіші першими); `beforeId` - наступна сторінка. */
+export async function searchRoomMessages({
+  token,
+  roomId,
+  query,
+  beforeId,
+}: {
+  token: string;
+  roomId: string;
+  query: string;
+  beforeId?: string;
+}) {
+  const params = new URLSearchParams({ roomId, q: query });
+  if (beforeId) params.set("beforeId", beforeId);
+  const response = await apiFetch(`${API_URL}/messages/room/search?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    throw new Error(`Поиск не удался (${response.status})`);
+  }
+  const parsed = (await response.json()) as { messages?: RoomSearchHit[]; hasMore?: boolean };
+  return {
+    messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+    hasMore: Boolean(parsed.hasMore),
+  };
+}

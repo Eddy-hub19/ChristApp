@@ -726,6 +726,17 @@
   },
   "chat": {
     "peerFallback": "Chat partner",
+    "messageSearch": {
+      "menuItem": "Search messages",
+      "title": "Search messages",
+      "placeholder": "Search this chat",
+      "hint": "Type at least 2 characters",
+      "empty": "Nothing found",
+      "error": "Search failed",
+      "retry": "Retry",
+      "loading": "Searching…",
+      "more": "Show more"
+    },
     "promo": {
       "badge": "New",
       "flockTitle": "Play Flock",

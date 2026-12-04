@@ -48,6 +48,7 @@ import { buildStickerMessagePayload } from "@/lib/stickerMessage";
 import { formatLastSeenRelative } from "@/lib/chatLastSeenFormat";
 import { type StickerItem } from "@/components/StickerPicker/StickerPicker";
 import { fetchOlderRoomMessages } from "@/lib/chatMessagesApi";
+import ChatMessageSearch from "@/components/ChatMessageSearch/ChatMessageSearch";
 import { loadRoomHistoryWithCache } from "@/lib/chatHistorySync";
 import { chatRoomHistoryQueryKey } from "@/lib/chatQueryKeys";
 import { reconcileMessages } from "@/lib/chatReconcile";
@@ -3697,6 +3698,7 @@ export default function ChatPageDetails() {
       window.removeEventListener("keydown", onEscape);
     };
   }, [isChatMenuOpen]);
+  const [isMessageSearchOpen, setIsMessageSearchOpen] = useState(false);
   const chatMenu = chatBgKey ? (
     <div className={styles.gameMenuWrap}>
       <button
@@ -3715,6 +3717,17 @@ export default function ChatPageDetails() {
       </button>
       {isChatMenuOpen ? (
         <div className={styles.gameMenu} role="menu" onClick={(event) => event.stopPropagation()}>
+          <button
+            type="button"
+            className={styles.gameMenuItem}
+            role="menuitem"
+            onClick={() => {
+              setIsChatMenuOpen(false);
+              setIsMessageSearchOpen(true);
+            }}
+          >
+            <span>{t("messageSearch.menuItem")}</span>
+          </button>
           {canUseBubbleStyles(user?.username) ? (
             <button
               type="button"
@@ -3975,6 +3988,13 @@ export default function ChatPageDetails() {
         </div>
 
         {!authError ? <SheepPlayer /> : null}
+
+        <ChatMessageSearch
+          open={isMessageSearchOpen}
+          roomId={(isMessageSearchOpen ? joinedRoomRef.current : undefined) ?? roomId}
+          onClose={() => setIsMessageSearchOpen(false)}
+          onPick={(messageId) => jumpToMessageRef.current?.(messageId)}
+        />
 
         {!authError && !isHistoryLoading && pins.length > 0 ? (
           <PinnedBar pins={pins} onOpen={(messageId) => jumpToMessageRef.current?.(messageId)} />

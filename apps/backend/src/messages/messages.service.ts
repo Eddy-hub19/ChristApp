@@ -386,6 +386,52 @@ export class MessagesService {
   }
 
   /**
+   * Пошук текстових повідомлень кімнати (без урахування регістру), найновіші першими.
+   * `beforeId` - продовження: лише повідомлення старіші за нього. Службові символи LIKE екрануються самим Prisma.
+   */
+  async searchRoomMessages(
+    roomId: string,
+    query: string,
+    options: { limit?: number; beforeId?: string } = {},
+  ) {
+    const q = query.trim();
+    if (q.length < 2) return { messages: [], hasMore: false };
+    const limit = Math.min(Math.max(options.limit ?? 30, 1), 100);
+    const before = options.beforeId
+      ? await this.prisma.message.findFirst({
+          where: { id: options.beforeId, roomId },
+          select: { createdAt: true },
+        })
+      : null;
+    const rows = await this.prisma.message.findMany({
+      where: {
+        roomId,
+        type: 'TEXT',
+        content: { contains: q, mode: 'insensitive' },
+        ...(before ? { createdAt: { lt: before.createdAt } } : {}),
+      },
+      select: {
+        id: true,
+        content: true,
+        createdAt: true,
+        sender: { select: { id: true, username: true, nickname: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: limit + 1,
+    });
+    return {
+      messages: rows.slice(0, limit).map((r) => ({
+        id: r.id,
+        content: r.content ?? '',
+        createdAt: r.createdAt,
+        senderId: r.sender.id,
+        senderName: r.sender.nickname || r.sender.username,
+      })),
+      hasMore: rows.length > limit,
+    };
+  }
+
+  /**
    * Останні `limit` повідомлень кімнати (хронологічно: старі → нові).
    * Раніше використовувався order asc + take — поверталися найстаріші N повідомлень,
    * через що при великій історії нові зникали після перезавантаження.
