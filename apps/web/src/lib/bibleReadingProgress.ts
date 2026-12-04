@@ -53,6 +53,11 @@ function readChapterKeysFromStorage(): string[] {
   }
 }
 
+/** Набор «книга|глава» прочитанных глав. */
+export function getReadChapterKeySet(): Set<string> {
+  return new Set(readChapterKeysFromStorage());
+}
+
 export function getReadChaptersCount(): number {
   return readChapterKeysFromStorage().length;
 }

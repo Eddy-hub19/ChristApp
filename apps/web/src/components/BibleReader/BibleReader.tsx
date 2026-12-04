@@ -19,12 +19,10 @@ import type { QueryClient } from "@tanstack/react-query";
 import {
   bibleBooksQueryKey,
   bibleChapterTextQueryKey,
-  bibleChaptersQueryKey,
   bibleStaticQueryOptions,
   bibleTranslationsQueryKey,
   fetchBibleBooksForQuery,
   fetchBibleChapterTextForQuery,
-  fetchBibleChaptersForQuery,
   fetchBibleTranslationsForQuery,
   type BibleTranslationItem,
 } from "@/lib/queries/bibleQueries";
@@ -59,10 +57,22 @@ import {
 } from "@/lib/verseHighlightStorage";
 import {
   BIBLE_LAST_READ_STORAGE_KEY,
+  BIBLE_READING_PROGRESS_CHANGED_EVENT,
+  chapterProgressKey,
+  getReadChapterKeySet,
   markBibleChapterCompleted,
 } from "@/lib/bibleReadingProgress";
+import {
+  BIBLE_FONT_MAX,
+  BIBLE_FONT_MIN,
+  BIBLE_LINE_HEIGHTS,
+  DEFAULT_BIBLE_READER_SETTINGS,
+  readBibleReaderSettings,
+  saveBibleReaderSettings,
+  type BibleReaderSettings,
+} from "@/lib/bibleReaderSettings";
 import { track } from "@/lib/analytics";
-import { isOldTestamentBook } from "@/lib/bibleBooks";
+import { foldText, isOldTestamentBook } from "@/lib/bibleBooks";
 
 type VerseType = {
   pk: number;
@@ -164,6 +174,32 @@ export default function BibleReader({
   const [selectedTestament, setSelectedTestament] = useState<"old" | "new">(
     "old",
   );
+  /** Книга, выбранная в окне навигации (не меняет читалку, пока не выбрана глава). */
+  const [pickerBook, setPickerBook] = useState<BookType | null>(null);
+  const [bookFilter, setBookFilter] = useState("");
+  const [readKeys, setReadKeys] = useState<Set<string>>(new Set());
+  const [settings, setSettings] = useState<BibleReaderSettings>(
+    DEFAULT_BIBLE_READER_SETTINGS,
+  );
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const progressBarRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setSettings(readBibleReaderSettings());
+    const sync = () => setReadKeys(getReadChapterKeySet());
+    sync();
+    window.addEventListener(BIBLE_READING_PROGRESS_CHANGED_EVENT, sync);
+    return () =>
+      window.removeEventListener(BIBLE_READING_PROGRESS_CHANGED_EVENT, sync);
+  }, []);
+
+  const updateSettings = useCallback((patch: Partial<BibleReaderSettings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      saveBibleReaderSettings(next);
+      return next;
+    });
+  }, []);
 
   const touchStartX = useRef(0);
   const versesSectionRef = useRef<HTMLDivElement | null>(null);
@@ -278,93 +314,53 @@ export default function BibleReader({
   }, [queryClient, translation, books]);
 
   // ===== ФІЛЬТР ЗАПОВІТУ =====
-  const oldTestamentBooks = books.filter((b) => {
-    // ID перших 39 книг – Старий Завіт (GEN…MAL)
-    const oldIds = [
-      "GEN",
-      "EXO",
-      "LEV",
-      "NUM",
-      "DEU",
-      "JOS",
-      "JDG",
-      "RUT",
-      "1SA",
-      "2SA",
-      "1KI",
-      "2KI",
-      "1CH",
-      "2CH",
-      "EZR",
-      "NEH",
-      "EST",
-      "JOB",
-      "PSA",
-      "PRO",
-      "ECC",
-      "SNG",
-      "ISA",
-      "JER",
-      "LAM",
-      "EZK",
-      "DAN",
-      "HOS",
-      "JOL",
-      "AMO",
-      "OBA",
-      "JON",
-      "MIC",
-      "NAM",
-      "HAB",
-      "ZEP",
-      "HAG",
-      "ZEC",
-      "MAL",
-    ];
-    return oldIds.includes(b.id);
-  });
-
-  const newTestamentBooks = books.filter((b) => !oldTestamentBooks.includes(b));
+  const oldTestamentBooks = useMemo(
+    () => books.filter((b) => isOldTestamentBook(b.id)),
+    [books],
+  );
+  const newTestamentBooks = useMemo(
+    () => books.filter((b) => !isOldTestamentBook(b.id)),
+    [books],
+  );
   const testamentBooks =
     selectedTestament === "old" ? oldTestamentBooks : newTestamentBooks;
 
   // ===== НАВІГАЦІЯ =====
   const isFirstChapter = currentBook
-    ? currentChapter === 1 && oldTestamentBooks.indexOf(currentBook) === 0
+    ? currentChapter === 1 && books[0]?.id === currentBook.id
     : false;
   const isLastChapter = currentBook
     ? currentChapter === currentBook.chapters
     : false;
   const isLastBook = currentBook
-    ? newTestamentBooks.indexOf(currentBook) !== -1 &&
-      currentBook.id === newTestamentBooks[newTestamentBooks.length - 1].id
+    ? books[books.length - 1]?.id === currentBook.id
     : false;
 
-  const goNext = useCallback(() => {
-    if (!currentBook) return;
-    if (currentChapter < currentBook.chapters) {
-      loadChapter(currentBook, currentChapter + 1);
-    } else {
-      const currentBookIndex = books.findIndex((b) => b.id === currentBook.id);
-      const nextBook = books[currentBookIndex + 1];
-      if (nextBook) {
-        loadChapter(nextBook, 1);
+  /** Соседняя глава (для подписей «Дальше · Иоанна 4» и стрелок). */
+  const adjacent = useCallback(
+    (dir: 1 | -1): { book: BookType; chapter: number } | null => {
+      if (!currentBook) return null;
+      const next = currentChapter + dir;
+      if (next >= 1 && next <= currentBook.chapters) {
+        return { book: currentBook, chapter: next };
       }
-    }
-  }, [currentBook, currentChapter, books, loadChapter]);
+      const idx = books.findIndex((b) => b.id === currentBook.id);
+      const other = books[idx + dir];
+      if (!other) return null;
+      return { book: other, chapter: dir === 1 ? 1 : other.chapters };
+    },
+    [currentBook, currentChapter, books],
+  );
+
+  const goNext = useCallback(() => {
+    const t = adjacent(1);
+    if (t) loadChapter(t.book, t.chapter);
+  }, [adjacent, loadChapter]);
 
   const goPrev = useCallback(() => {
-    if (!currentBook) return;
-    if (currentChapter > 1) {
-      loadChapter(currentBook, currentChapter - 1);
-    } else {
-      const currentBookIndex = books.findIndex((b) => b.id === currentBook.id);
-      const prevBook = books[currentBookIndex - 1];
-      if (prevBook) {
-        loadChapter(prevBook, prevBook.chapters);
-      }
-    }
-  }, [currentBook, currentChapter, books, loadChapter]);
+    const t = adjacent(-1);
+    if (t) loadChapter(t.book, t.chapter);
+  }, [adjacent, loadChapter]);
 
   const getHighlightKey = (bookId: string, chapter: number, verse: number) =>
     `${bookId}|${chapter}|${verse}`;
@@ -477,20 +473,20 @@ export default function BibleReader({
     [socket, currentBook, highlights, currentChapter, activeActionsVerseKey],
   );
 
-  const handleTouchStart = (e: React.TouchEvent) =>
-    (touchStartX.current = e.touches[0].clientX);
-  const handleTouchEnd = (e: React.TouchEvent) => {
-    const diff = e.changedTouches[0].clientX - touchStartX.current;
-    if (diff > 70) goPrev();
-    if (diff < -70) goNext();
+  const touchStartY = useRef(0);
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
   };
-
-  const { data: chapters = [] } = useQuery({
-    queryKey: bibleChaptersQueryKey(translation, currentBook?.id ?? ""),
-    queryFn: () => fetchBibleChaptersForQuery(translation, currentBook!.id),
-    enabled: isMounted && Boolean(currentBook),
-    ...bibleStaticQueryOptions,
-  });
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (isSelectorOpen || isSettingsOpen) return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    const dy = e.changedTouches[0].clientY - touchStartY.current;
+    // Только горизонтальный свайп: вертикальная прокрутка не листает главы.
+    if (Math.abs(dx) < 80 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
+    if (dx > 0) goPrev();
+    else goNext();
+  };
 
   const versesQueryKey = bibleChapterTextQueryKey(
     translation,
@@ -750,6 +746,97 @@ export default function BibleReader({
     };
   }, [currentBook, currentChapter, versesIsLoading, hasVersesData]);
 
+  const closePicker = useCallback(() => {
+    setIsSelectorOpen(false);
+    setBookFilter("");
+  }, []);
+
+  /** Открыть окно навигации: сразу на главах текущей книги (одно касание до нужной главы). */
+  const openPicker = useCallback(
+    (step: ModalStep = "chapters") => {
+      if (currentBook) {
+        setPickerBook(currentBook);
+        setSelectedTestament(isOldTestamentBook(currentBook.id) ? "old" : "new");
+      }
+      setReadKeys(getReadChapterKeySet());
+      setBookFilter("");
+      setModalStep(currentBook ? step : "testament");
+      setIsSelectorOpen(true);
+    },
+    [currentBook],
+  );
+
+  /** Клавиатура на ПК: ←/→ главы, / поиск, Esc закрывает окна. */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      const typing =
+        !!el &&
+        (el.tagName === "INPUT" ||
+          el.tagName === "TEXTAREA" ||
+          el.tagName === "SELECT" ||
+          el.isContentEditable);
+      if (e.key === "Escape") {
+        if (isSelectorOpen) closePicker();
+        else if (isSettingsOpen) setIsSettingsOpen(false);
+        return;
+      }
+      if (typing || isSelectorOpen || isShareModalOpen) return;
+      if (e.key === "ArrowLeft") goPrev();
+      else if (e.key === "ArrowRight") goNext();
+      else if (e.key === "/") {
+        e.preventDefault();
+        openPicker("search");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [
+    closePicker,
+    goNext,
+    goPrev,
+    isSelectorOpen,
+    isSettingsOpen,
+    isShareModalOpen,
+    openPicker,
+  ]);
+
+  /** Тонкая полоса прогресса чтения главы - без перерисовок React. */
+  useEffect(() => {
+    const root = versesSectionRef.current;
+    const bar = progressBarRef.current;
+    if (!root || !bar) return;
+    const update = () => {
+      const max = root.scrollHeight - root.clientHeight;
+      const ratio = max > 0 ? Math.min(1, Math.max(0, root.scrollTop / max)) : 0;
+      bar.style.transform = `scaleX(${ratio})`;
+    };
+    update();
+    root.addEventListener("scroll", update, { passive: true });
+    return () => root.removeEventListener("scroll", update);
+  }, [showReaderSkeleton, currentBook?.id, currentChapter, memomizedVerses.length]);
+
+  const chapterIsRead = currentBook
+    ? readKeys.has(chapterProgressKey(currentBook.id, currentChapter))
+    : false;
+  const nextTarget = adjacent(1);
+  const prevTarget = adjacent(-1);
+
+  /** Читалка: сколько глав прочитано в книге / разделе. */
+  const readInBook = (b: BookType) => {
+    let n = 0;
+    for (let c = 1; c <= b.chapters; c++) {
+      if (readKeys.has(chapterProgressKey(b.id, c))) n++;
+    }
+    return n;
+  };
+
+  const filterFolded = foldText(bookFilter.trim());
+  const pickerBooks = filterFolded
+    ? books.filter((b) => foldText(b.name).includes(filterFolded))
+    : testamentBooks;
+
   if (showReaderSkeleton) {
     return (
       <div className={styles.loadingState}>
@@ -758,23 +845,67 @@ export default function BibleReader({
     );
   }
 
+  const settingsStyle = {
+    "--bible-fs": `${settings.fontSize}px`,
+    "--bible-lh": String(settings.lineHeight),
+    "--bible-ff":
+      settings.fontFamily === "serif"
+        ? 'var(--reading-font, Georgia, "Iowan Old Style", "Times New Roman", serif)'
+        : "var(--ui-font)",
+  } as React.CSSProperties;
+
+  const totalChapters = books.reduce((n, b) => n + b.chapters, 0);
+  const testamentProgress = (list: BookType[]) => {
+    let read = 0;
+    let total = 0;
+    for (const b of list) {
+      total += b.chapters;
+      read += readInBook(b);
+    }
+    return { read, total };
+  };
+  const oldProgress = testamentProgress(oldTestamentBooks);
+  const newProgress = testamentProgress(newTestamentBooks);
+
+  const modalTitle =
+    modalStep === "chapters" && pickerBook
+      ? pickerBook.name
+      : modalStep === "books"
+        ? selectedTestament === "old"
+          ? tSearch("filterOld")
+          : tSearch("filterNew")
+        : modalStep === "search"
+          ? tSearch("tabSearch")
+          : tSearch("chooseTestament");
+
+  const goBackInPicker = () => {
+    if (modalStep === "chapters") setModalStep("books");
+    else if (modalStep === "books" || modalStep === "search")
+      setModalStep("testament");
+  };
+
   return (
     <section
       className={styles.bibleReader}
+      style={settingsStyle}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
+      <div className={styles.scrollProgress} aria-hidden>
+        <div ref={progressBarRef} className={styles.scrollProgressBar} />
+      </div>
+
       {/* HEADER */}
       <div
         className={`${styles.headerCollapse} ${floatingNavScrolledAway ? styles.headerCollapseHidden : ""}`}
         inert={floatingNavScrolledAway}
       >
-      <div className={styles.headerCollapseInner}>
+        <div className={styles.headerCollapseInner}>
           <div className={styles.headerBar}>
             {/* Лише телефон: навбар прихований, тож виходимо в чат цією кнопкою. */}
             <Link
               href="/chat"
-              className={styles.backToChat}
+              className={`${styles.iconButton} ${styles.backToChat}`}
               aria-label={tSearch("backToChat")}
             >
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
@@ -788,14 +919,30 @@ export default function BibleReader({
                 />
               </svg>
             </Link>
-            <h2
-              className={styles.clickable}
-              onClick={() => setIsSelectorOpen(true)}
+
+            <button
+              type="button"
+              className={styles.titlePill}
+              onClick={() => openPicker("chapters")}
+              aria-label={tSearch("openPicker")}
+              aria-haspopup="dialog"
             >
-              {currentBook.name} {currentChapter}
-            </h2>
+              <span className={styles.titleText}>
+                {currentBook.name} <b>{currentChapter}</b>
+              </span>
+              {chapterIsRead && (
+                <span className={styles.readBadge} title={tSearch("chapterDone")}>
+                  ✓
+                </span>
+              )}
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden className={styles.chevron}>
+                <path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
 
             <select
+              className={styles.translationSelect}
+              aria-label={tSearch("changeTranslation")}
               value={translation}
               onChange={(e) => {
                 setTranslation(e.target.value);
@@ -812,12 +959,21 @@ export default function BibleReader({
 
             <button
               type="button"
-              className={styles.searchButton}
+              className={`${styles.iconButton} ${isSettingsOpen ? styles.iconButtonActive : ""}`}
+              aria-label={tSearch("readerSettings")}
+              aria-expanded={isSettingsOpen}
+              onClick={() => setIsSettingsOpen((v) => !v)}
+            >
+              <span className={styles.aaIcon} aria-hidden>
+                A<small>a</small>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className={styles.iconButton}
               aria-label={tSearch("searchLabel")}
-              onClick={() => {
-                setModalStep("search");
-                setIsSelectorOpen(true);
-              }}
+              onClick={() => openPicker("search")}
             >
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
                 <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -825,36 +981,122 @@ export default function BibleReader({
               </svg>
             </button>
           </div>
+        </div>
       </div>
-      </div>
+
+      {/* НАСТРОЙКИ ЧТЕНИЯ */}
+      {isSettingsOpen && (
+        <>
+          <div
+            className={styles.popoverBackdrop}
+            onClick={() => setIsSettingsOpen(false)}
+          />
+          <div
+            className={styles.settingsPopover}
+            role="dialog"
+            aria-label={tSearch("readerSettings")}
+          >
+            <div className={styles.settingsRow}>
+              <span className={styles.settingsLabel}>{tSearch("fontSize")}</span>
+              <div className={styles.stepper}>
+                <button
+                  type="button"
+                  aria-label="−"
+                  disabled={settings.fontSize <= BIBLE_FONT_MIN}
+                  onClick={() => updateSettings({ fontSize: settings.fontSize - 1 })}
+                >
+                  <span style={{ fontSize: 13 }}>A</span>
+                </button>
+                <output>{settings.fontSize}</output>
+                <button
+                  type="button"
+                  aria-label="+"
+                  disabled={settings.fontSize >= BIBLE_FONT_MAX}
+                  onClick={() => updateSettings({ fontSize: settings.fontSize + 1 })}
+                >
+                  <span style={{ fontSize: 20 }}>A</span>
+                </button>
+              </div>
+            </div>
+            <div className={styles.settingsRow}>
+              <span className={styles.settingsLabel}>{tSearch("lineHeight")}</span>
+              <div className={styles.segmented}>
+                {BIBLE_LINE_HEIGHTS.map((lh, i) => (
+                  <button
+                    key={lh}
+                    type="button"
+                    aria-pressed={settings.lineHeight === lh}
+                    className={settings.lineHeight === lh ? styles.segmentActive : ""}
+                    onClick={() => updateSettings({ lineHeight: lh })}
+                  >
+                    <svg viewBox="0 0 20 16" width="20" height="16" aria-hidden>
+                      {[0, 1, 2].map((n) => (
+                        <path key={n} d={`M2 ${3 + n * (3 + i * 1.6)}h16`} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                      ))}
+                    </svg>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className={styles.settingsRow}>
+              <span className={styles.settingsLabel}>{tSearch("fontFamily")}</span>
+              <div className={styles.segmented}>
+                <button
+                  type="button"
+                  aria-pressed={settings.fontFamily === "serif"}
+                  className={`${styles.fontSerif} ${settings.fontFamily === "serif" ? styles.segmentActive : ""}`}
+                  onClick={() => updateSettings({ fontFamily: "serif" })}
+                >
+                  {tSearch("serif")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={settings.fontFamily === "sans"}
+                  className={settings.fontFamily === "sans" ? styles.segmentActive : ""}
+                  onClick={() => updateSettings({ fontFamily: "sans" })}
+                >
+                  {tSearch("sans")}
+                </button>
+              </div>
+            </div>
+            <button
+              type="button"
+              className={styles.resetButton}
+              onClick={() => updateSettings(DEFAULT_BIBLE_READER_SETTINGS)}
+            >
+              {tSearch("reset")}
+            </button>
+          </div>
+        </>
+      )}
 
       {/* MODAL */}
       {isSelectorOpen && (
-        <div
-          className={styles.modalBackdrop}
-          onClick={() => setIsSelectorOpen(false)}
-        >
+        <div className={styles.modalBackdrop} onClick={closePicker}>
           <div
             className={styles.modalSheet}
             role="dialog"
             aria-modal="true"
+            aria-label={modalTitle}
             onClick={(e) => e.stopPropagation()}
           >
+            <div className={styles.sheetGrabber} aria-hidden />
             <div className={styles.modalHeader}>
               <button
+                type="button"
                 className={styles.backButton}
-                onClick={() => {
-                  if (modalStep === "books" || modalStep === "search")
-                    setModalStep("testament");
-                  else if (modalStep === "chapters") setModalStep("books");
-                }}
+                onClick={goBackInPicker}
                 disabled={modalStep === "testament"}
+                aria-label={tSearch("back")}
               >
-                ← Назад
+                ← <span>{tSearch("back")}</span>
               </button>
+              <div className={styles.modalTitle}>{modalTitle}</div>
               <button
+                type="button"
                 className={styles.closeModalButton}
-                onClick={() => setIsSelectorOpen(false)}
+                onClick={closePicker}
+                aria-label={tSearch("close")}
               >
                 ✕
               </button>
@@ -862,90 +1104,130 @@ export default function BibleReader({
 
             {modalStep === "testament" && (
               <div className={styles.modalBody}>
-                <h3>Выбери завет</h3>
                 <div className={styles.testamentGrid}>
-                  <button
-                    className={`${styles.testamentButton} ${selectedTestament === "old" ? styles.active : ""}`}
-                    onClick={() => {
-                      setSelectedTestament("old");
-                      setModalStep("books");
-                    }}
-                  >
-                    Ветхий Завет
-                  </button>
-
-                  <button
-                    className={`${styles.testamentButton} ${selectedTestament === "new" ? styles.active : ""}`}
-                    onClick={() => {
-                      setSelectedTestament("new");
-                      setModalStep("books");
-                    }}
-                  >
-                    Новый Завет
-                  </button>
-                  <button
-                    className={`${styles.testamentButton} ${styles.testamentButtonWide}`}
-                    onClick={() => setModalStep("search")}
-                  >
-                    {tSearch("tabSearch")}
-                  </button>
+                  {(
+                    [
+                      ["old", tSearch("filterOld"), oldTestamentBooks.length, oldProgress],
+                      ["new", tSearch("filterNew"), newTestamentBooks.length, newProgress],
+                    ] as const
+                  ).map(([key, label, count, prog]) => (
+                    <button
+                      type="button"
+                      key={key}
+                      className={`${styles.testamentCard} ${selectedTestament === key ? styles.active : ""}`}
+                      onClick={() => {
+                        setSelectedTestament(key);
+                        setModalStep("books");
+                      }}
+                    >
+                      <span className={styles.testamentName}>{label}</span>
+                      <span className={styles.testamentMeta}>
+                        {count} · {prog.read}/{prog.total}
+                      </span>
+                      <span className={styles.miniBar} aria-hidden>
+                        <span style={{ width: `${prog.total ? (prog.read / prog.total) * 100 : 0}%` }} />
+                      </span>
+                    </button>
+                  ))}
                 </div>
+                <button
+                  type="button"
+                  className={styles.searchCard}
+                  onClick={() => setModalStep("search")}
+                >
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+                    <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+                    <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
+                  {tSearch("tabSearch")}
+                </button>
+                <p className={styles.progressNote}>
+                  {tSearch("chaptersRead", { read: readKeys.size, total: totalChapters })}
+                </p>
               </div>
             )}
 
             {modalStep === "search" && (
               <div className={styles.modalBody}>
-                <h3>{tSearch("tabSearch")}</h3>
                 <BibleSearchTab
                   translation={translation}
                   ready={translations.length > 0}
                   lang={lang}
                   books={books}
-                  onOpen={openFromSearch}
+                  onOpen={(...args) => {
+                    openFromSearch(...args);
+                    setBookFilter("");
+                  }}
                 />
               </div>
             )}
 
             {modalStep === "books" && (
               <div className={styles.modalBody}>
-                <h3>
-                  {selectedTestament === "old" ? "Ветхий Завет" : "Новый Завет"}
-                </h3>
-                <div className={styles.booksList}>
-                  {testamentBooks.map((b) => (
-                    <button
-                      className={`${styles.bookButton} ${currentBook.id === b.id ? styles.active : ""}`}
-                      key={b.id}
-                      onClick={() => {
-                        setCurrentBook(b);
-                        setModalStep("chapters");
-                      }}
-                    >
-                      {b.name}
-                    </button>
-                  ))}
-                </div>
+                <input
+                  type="search"
+                  className={styles.bookFilter}
+                  placeholder={tSearch("bookFilterPlaceholder")}
+                  value={bookFilter}
+                  onChange={(e) => setBookFilter(e.target.value)}
+                  autoComplete="off"
+                />
+                {pickerBooks.length === 0 ? (
+                  <p className={styles.emptyNote}>{tSearch("noBooks")}</p>
+                ) : (
+                  <div className={styles.booksList}>
+                    {pickerBooks.map((b) => {
+                      const read = readInBook(b);
+                      return (
+                        <button
+                          type="button"
+                          className={`${styles.bookButton} ${currentBook.id === b.id ? styles.active : ""}`}
+                          key={b.id}
+                          onClick={() => {
+                            setPickerBook(b);
+                            setBookFilter("");
+                            setModalStep("chapters");
+                          }}
+                        >
+                          <span className={styles.bookName}>{b.name}</span>
+                          <span className={styles.bookMeta}>
+                            {read > 0 ? `${read}/${b.chapters}` : b.chapters}
+                          </span>
+                          <span className={styles.miniBar} aria-hidden>
+                            <span style={{ width: `${(read / b.chapters) * 100}%` }} />
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
-            {modalStep === "chapters" && (
+            {modalStep === "chapters" && pickerBook && (
               <div className={styles.modalBody}>
-                <h3>{currentBook.name}</h3>
+                <p className={styles.progressNote}>
+                  {tSearch("chooseChapter")} · {readInBook(pickerBook)}/{pickerBook.chapters}
+                </p>
                 <div className={styles.chaptersList}>
-                  {chapters.map((c) => (
-                    <button
-                      type="button"
-                      className={`${styles.chapterButton} ${currentChapter === c ? styles.active : ""}`}
-                      key={c}
-                      onClick={() => {
-                        loadChapter(currentBook, c);
-                        setIsSelectorOpen(false);
-                        setModalStep("testament");
-                      }}
-                    >
-                      {c}
-                    </button>
-                  ))}
+                  {Array.from({ length: pickerBook.chapters }, (_, i) => i + 1).map((c) => {
+                    const isCurrent =
+                      currentBook.id === pickerBook.id && currentChapter === c;
+                    const isRead = readKeys.has(chapterProgressKey(pickerBook.id, c));
+                    return (
+                      <button
+                        type="button"
+                        className={`${styles.chapterButton} ${isCurrent ? styles.active : ""} ${isRead ? styles.read : ""}`}
+                        key={c}
+                        onClick={() => {
+                          loadChapter(pickerBook, c);
+                          closePicker();
+                        }}
+                      >
+                        {c}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -960,32 +1242,24 @@ export default function BibleReader({
       >
         <div className={styles.floatingNavLeft}>
           <button
-            aria-label="previous chapter"
+            aria-label={tSearch("prevChapter")}
+            title={tSearch("prevChapter")}
             onClick={goPrev}
             className={styles.navButton}
             disabled={isFirstChapter}
           >
-            <Image
-              src="/icon-arrow-left.svg"
-              alt="Previous Chapter"
-              width={24}
-              height={24}
-            />
+            <Image src="/icon-arrow-left.svg" alt="" width={24} height={24} />
           </button>
         </div>
         <div className={styles.floatingNavRight}>
           <button
-            aria-label="next chapter"
+            aria-label={tSearch("nextChapter")}
+            title={tSearch("nextChapter")}
             onClick={goNext}
             className={styles.navButton}
             disabled={isLastBook && isLastChapter}
           >
-            <Image
-              src="/icon-arrow-right.svg"
-              alt="Next Chapter"
-              width={24}
-              height={24}
-            />
+            <Image src="/icon-arrow-right.svg" alt="" width={24} height={24} />
           </button>
         </div>
       </div>
@@ -994,13 +1268,7 @@ export default function BibleReader({
       <section ref={versesSectionRef} className={styles.versesSection}>
         <h3 className={styles.chapterHeading}>
           <span className={styles.chapterHeadingBook}>{currentBook!.name}</span>
-          <span className={styles.chapterHeadingSep} aria-hidden>
-            {" "}
-            ·{" "}
-          </span>
-          <span className={styles.chapterHeadingChapter}>
-            Глава {currentChapter}
-          </span>
+          <span className={styles.chapterHeadingChapter}>{currentChapter}</span>
         </h3>
         {memomizedVerses.map((v: any) => (
           <Verse
@@ -1021,6 +1289,35 @@ export default function BibleReader({
             onApplyHighlightColorToSelection={applyHighlightColorToSelection}
           />
         ))}
+
+        <nav className={styles.chapterFooter}>
+          {prevTarget && (
+            <button
+              type="button"
+              className={styles.footerPrev}
+              onClick={goPrev}
+            >
+              <span className={styles.footerLabel}>← {tSearch("prevChapter")}</span>
+              <span className={styles.footerTarget}>
+                {prevTarget.book.name} {prevTarget.chapter}
+              </span>
+            </button>
+          )}
+          {nextTarget ? (
+            <button
+              type="button"
+              className={styles.footerNext}
+              onClick={goNext}
+            >
+              <span className={styles.footerLabel}>{tSearch("nextUp")} →</span>
+              <span className={styles.footerTarget}>
+                {nextTarget.book.name} {nextTarget.chapter}
+              </span>
+            </button>
+          ) : (
+            <p className={styles.endNote}>{tSearch("endOfBible")}</p>
+          )}
+        </nav>
         <div
           ref={chapterReadSentinelRef}
           className={styles.chapterReadSentinel}
