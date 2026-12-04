@@ -173,8 +173,16 @@
       padding: 6px;
       border-radius: 14px;
       border: 1px solid var(--line-soft);
-      background: color-mix(in srgb, var(--surface-elevated) 90%, var(--surface) 10%);
-      box-shadow: 0 12px 32px -16px rgba(0, 0, 0, 0.35);
+      /* Непрозрачная подложка: текст стиха под панелью не просвечивает. */
+      background:
+        linear-gradient(color-mix(in srgb, var(--foreground) 7%, transparent), color-mix(in srgb, var(--foreground) 7%, transparent)),
+        var(--background);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 14px 36px -12px rgba(0, 0, 0, 0.55);
+      max-width: calc(100vw - 16px);
+      flex-wrap: wrap;
+      justify-content: center;
       animation: inline-actions-slide-up 220ms ease-out;
 
       .inlineActionButton {
