@@ -311,8 +311,9 @@
       .colorRow {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 6px;
+        justify-content: flex-start;
+        gap: 8px 10px;
+        flex-wrap: wrap;
         padding: 8px 6px 0;
         border-top: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
       }
