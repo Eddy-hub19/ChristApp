@@ -2390,7 +2390,10 @@
     "actionNote": "Заметка",
     "bookmarkMarker": "В закладках",
     "hasNote": "Есть заметка",
-    "openBookmark": "Открыть стих"
+    "openBookmark": "Открыть стих",
+    "votdTitle": "Стих дня",
+    "votdRead": "Читать главу",
+    "votdHide": "Скрыть на сегодня"
   },
   "auth": {
     "tagline": "Читайте. Делитесь. Оставайтесь на связи.",

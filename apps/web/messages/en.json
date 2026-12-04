@@ -2390,7 +2390,10 @@
     "actionNote": "Note",
     "bookmarkMarker": "Bookmarked",
     "hasNote": "Has a note",
-    "openBookmark": "Open verse"
+    "openBookmark": "Open verse",
+    "votdTitle": "Verse of the day",
+    "votdRead": "Read chapter",
+    "votdHide": "Hide for today"
   },
   "auth": {
     "tagline": "Read. Share. Stay connected.",
