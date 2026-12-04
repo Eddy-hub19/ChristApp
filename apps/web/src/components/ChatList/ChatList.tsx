@@ -11,8 +11,9 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react";
 import Image from "next/image";
-import { Gamepad2, Radio } from "lucide-react";
+import { BookOpen, Gamepad2 } from "lucide-react";
 import SkinPreview from "@/components/FlockMiniGame/FlockSkinPreview";
+import { FESTIVE_SKIN_IDS } from "@/lib/rubies";
 import { useLocale, useTranslations } from "next-intl";
 import AppUpdates from "@/components/AppUpdates/AppUpdates";
 import { Link } from "@/i18n/navigation";
@@ -115,6 +116,13 @@ const ChatList = ({
   const t = useTranslations("chat");
   const list: ChatListItem[] = items;
   const [nowMs, setNowMs] = useState(() => Date.now());
+  // Две случайные праздничные овечки в плашке «Отара»; выбор после монтирования, чтобы не ломать гидрацию.
+  const [promoSkins, setPromoSkins] = useState<[number, number]>([FESTIVE_SKIN_IDS[0], FESTIVE_SKIN_IDS[1]]);
+  useEffect(() => {
+    const pool = [...FESTIVE_SKIN_IDS];
+    const pick = () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    setPromoSkins([pick(), pick()]);
+  }, []);
   const [isUserPickerOpen, setIsUserPickerOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -571,26 +579,20 @@ const ChatList = ({
               <span className={styles.promoTitle}>{t("promo.flockTitle")}</span>
               <span className={styles.promoText}>{t(flockEntered ? "promo.flockTextReturning" : "promo.flockText")}</span>
               <span className={`${styles.promoArt} ${styles.promoSheep}`} aria-hidden>
-                <SkinPreview skinId={62} size={50} />
-                <SkinPreview skinId={68} size={50} />
+                <SkinPreview skinId={promoSkins[0]} size={50} />
+                <SkinPreview skinId={promoSkins[1]} size={50} />
               </span>
               <span className={styles.promoCta}>{t("promo.flockCta")}</span>
             </Link>
-            <Link href="/music" className={`${styles.promoCard} ${styles.promoRadio}`}>
-              <span className={styles.promoTitle}>{t("promo.radioTitle")}</span>
-              <span className={styles.promoText}>{t("promo.radioText")}</span>
+            <Link href="/bible" className={`${styles.promoCard} ${styles.promoRadio}`}>
+              <span className={styles.promoTitle}>{t("promo.bibleTitle")}</span>
+              <span className={styles.promoText}>{t("promo.bibleText")}</span>
               <span className={styles.promoArt} aria-hidden>
                 <span className={styles.radioWaves}>
-                  <Radio size={38} strokeWidth={1.7} />
-                </span>
-                <span className={styles.radioBars}>
-                  <i />
-                  <i />
-                  <i />
-                  <i />
+                  <BookOpen size={38} strokeWidth={1.7} />
                 </span>
               </span>
-              <span className={styles.promoCta}>{t("promo.radioCta")}</span>
+              <span className={styles.promoCta}>{t("promo.bibleCta")}</span>
             </Link>
           </div>
         ) : null}

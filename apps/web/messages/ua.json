@@ -732,9 +732,9 @@
       "flockText": "Заходь і отримай 20 рубінів, спробуй нову гру",
       "flockTextReturning": "Пограйте на новій карті",
       "flockCta": "Грати",
-      "radioTitle": "Christ Radio",
-      "radioText": "Християнська музика: слухаємо разом",
-      "radioCta": "Слухати"
+      "bibleTitle": "Біблія",
+      "bibleText": "Читай і шукай вірші",
+      "bibleCta": "Читати"
     },
     "splitEmpty": "Оберіть чат, щоб почати листування",
     "globalChatTitle": "Загальний чат для всіх",
