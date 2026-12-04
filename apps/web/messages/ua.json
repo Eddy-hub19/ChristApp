@@ -2393,7 +2393,17 @@
     "openBookmark": "Відкрити вірш",
     "votdTitle": "Вірш дня",
     "votdRead": "Читати розділ",
-    "votdHide": "Сховати на сьогодні"
+    "votdHide": "Сховати на сьогодні",
+    "commentaryTitle": "Тлумачення",
+    "commentaryAuthor": "Тлумачна Біблія О. П. Лопухіна",
+    "commentaryAction": "Тлумачення",
+    "commentaryMarker": "Є тлумачення Лопухіна",
+    "commentaryIntro": "Вступ до розділу",
+    "commentaryLoading": "Завантажуємо тлумачення…",
+    "commentaryError": "Не вдалося завантажити тлумачення",
+    "commentaryNone": "До цього вірша тлумачення немає",
+    "commentarySource": "Джерело: azbyka.ru",
+    "commentaryBackToVerse": "До тлумачення вірша"
   },
   "auth": {
     "tagline": "Читайте. Діліться. Залишайтеся на зв'язку.",

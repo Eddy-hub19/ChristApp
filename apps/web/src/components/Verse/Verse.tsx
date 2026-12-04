@@ -90,6 +90,9 @@ type VerseProps = {
   note?: string | null;
   onRemoveBookmark?: () => void;
   onNoteClick?: () => void;
+  /** У стиха есть толкование (текст подгружается только по клику). */
+  hasCommentary?: boolean;
+  onCommentaryClick?: () => void;
 };
 
 function Verse({
@@ -114,6 +117,8 @@ function Verse({
   note = null,
   onRemoveBookmark,
   onNoteClick,
+  hasCommentary = false,
+  onCommentaryClick,
 }: VerseProps) {
   const t = useTranslations("bibleSection");
   const queryClient = useQueryClient();
@@ -413,8 +418,24 @@ function Verse({
               {verse}
             </sup>
             <ScriptureText as="span" html={text} className={styles.verseText} />
-            {bookmarked || note ? (
+            {bookmarked || note || hasCommentary ? (
               <span className={styles.markers}>
+                {hasCommentary ? (
+                  <button
+                    type="button"
+                    className={styles.markerCommentary}
+                    aria-label={t("commentaryMarker")}
+                    title={t("commentaryMarker")}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onCommentaryClick?.();
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden>
+                      <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5v-15Zm16 0A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5v-15Z" fill="currentColor" />
+                    </svg>
+                  </button>
+                ) : null}
                 {bookmarked ? (
                   <svg viewBox="0 0 24 24" width="14" height="14" role="img" aria-label={t("bookmarkMarker")} className={styles.markerBookmark}>
                     <path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z" fill="currentColor" />
@@ -480,6 +501,23 @@ function Verse({
                 {isCopied ? t("actionCopied") : t("actionCopy")}
               </div>
             </button>
+            {hasCommentary && onCommentaryClick ? (
+              <button
+                type="button"
+                className={styles.inlineActionButton}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onCommentaryClick();
+                }}
+              >
+                <div className={styles.flexCenter}>
+                  <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden>
+                    <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5v-15Zm16 0A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5v-15Z" fill="currentColor" />
+                  </svg>
+                  {t("commentaryAction")}
+                </div>
+              </button>
+            ) : null}
             {onNoteClick ? (
               <button
                 type="button"
@@ -538,6 +576,7 @@ export default memo(Verse, (prev, next) => {
     prev.highlightColor === next.highlightColor &&
     prev.bookmarked === next.bookmarked &&
     prev.note === next.note &&
+    prev.hasCommentary === next.hasCommentary &&
     prev.activeActionsVerseKey === next.activeActionsVerseKey
   );
 });

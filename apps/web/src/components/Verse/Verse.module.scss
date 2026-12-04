@@ -119,6 +119,29 @@
         color: var(--accent, #c4a265);
       }
 
+      .markerCommentary {
+        display: inline-flex;
+        padding: 2px;
+        border: none;
+        background: transparent;
+        color: color-mix(in srgb, var(--accent, #c4a265) 85%, transparent);
+        cursor: pointer;
+        transition: transform 0.12s ease, color 0.15s ease;
+
+        &:hover {
+          color: var(--accent, #c4a265);
+        }
+
+        &:active {
+          transform: scale(0.88);
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--accent, #c4a265);
+          border-radius: 4px;
+        }
+      }
+
       .markerNote {
         display: inline-flex;
         padding: 2px;

@@ -1,0 +1,293 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  animation: fadeIn 0.2s ease-out;
+
+  @media (min-width: 900px) {
+    align-items: stretch;
+    justify-content: flex-end;
+  }
+}
+
+/* Телефон - шторка снизу; ПК - боковая панель справа, чтобы читать стих и толкование рядом. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: min(86dvh, 100%);
+  border-radius: 22px 22px 0 0;
+  background: var(--background);
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  animation: slideUp 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+
+  @media (min-width: 900px) {
+    width: min(480px, 42vw);
+    height: 100%;
+    border-radius: 0;
+    border-left: 1px solid var(--login-card-border);
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.35);
+    padding-bottom: 0;
+    animation: slideIn 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+.grabber {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 4px;
+  margin: 8px auto 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--foreground) 25%, transparent);
+
+  @media (min-width: 900px) {
+    display: none;
+  }
+}
+
+.header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--login-card-border);
+}
+
+.headings {
+  min-width: 0;
+}
+
+.kicker {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.title {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.close {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  margin: -4px -6px 0 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 18px;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+}
+
+.switcher {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  padding: 10px 16px 0;
+
+  button {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid var(--login-card-border);
+    border-radius: 999px;
+    background: transparent;
+    color: color-mix(in srgb, var(--foreground) 75%, transparent);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+
+  .switchActive {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--foreground);
+  }
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reference {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.quote {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  font-family: var(--reading-font, Georgia, "Iowan Old Style", serif);
+  font-size: 15px;
+  font-style: italic;
+  line-height: 1.55;
+  color: color-mix(in srgb, var(--foreground) 80%, transparent);
+}
+
+.paragraph {
+  margin: 0;
+  font-family: var(--reading-font, Georgia, "Iowan Old Style", serif);
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.source {
+  align-self: flex-start;
+  font-size: 12px;
+  color: var(--text-dim);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  &:hover {
+    color: var(--foreground);
+  }
+}
+
+.state {
+  margin: 0;
+  padding: 32px 0;
+  text-align: center;
+  color: var(--text-dim);
+
+  button {
+    margin-top: 8px;
+    height: 38px;
+    padding: 0 18px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--foreground);
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  span {
+    display: block;
+    height: 14px;
+    border-radius: 7px;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--foreground) 8%, transparent) 25%,
+      color-mix(in srgb, var(--foreground) 16%, transparent) 50%,
+      color-mix(in srgb, var(--foreground) 8%, transparent) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.2s infinite linear;
+
+    &:nth-child(2) {
+      width: 92%;
+    }
+
+    &:nth-child(3) {
+      width: 97%;
+    }
+
+    &:nth-child(4) {
+      width: 60%;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: none;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}

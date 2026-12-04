@@ -2393,7 +2393,17 @@
     "openBookmark": "Open verse",
     "votdTitle": "Verse of the day",
     "votdRead": "Read chapter",
-    "votdHide": "Hide for today"
+    "votdHide": "Hide for today",
+    "commentaryTitle": "Commentary",
+    "commentaryAuthor": "Lopukhin's Explanatory Bible (Russian)",
+    "commentaryAction": "Commentary",
+    "commentaryMarker": "Lopukhin commentary available",
+    "commentaryIntro": "Chapter introduction",
+    "commentaryLoading": "Loading commentary…",
+    "commentaryError": "Could not load the commentary",
+    "commentaryNone": "No commentary for this verse",
+    "commentarySource": "Source: azbyka.ru",
+    "commentaryBackToVerse": "Back to verse commentary"
   },
   "auth": {
     "tagline": "Read. Share. Stay connected.",
