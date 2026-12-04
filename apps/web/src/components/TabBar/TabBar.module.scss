@@ -185,8 +185,3 @@ html[data-theme="light"] .tabLink img {
     opacity: 1;
   }
 }
-
-/* Вкладка «Библия» временно скрыта в новом дизайне (вернём позже). */
-:global(html[data-design="v2"]) .tabLink[data-tab="bible"] {
-  display: none;
-}
