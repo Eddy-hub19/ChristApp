@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { siteOrigin } from "@/lib/siteOrigin";
 import { appleStartupImages } from "./appleSplash";
 
-/** Картинка превью ссылки (Open Graph / Twitter): 1200x630, файл public/og/christapp.jpg. Относительный url разворачивается через metadataBase. */
+/** Картинка превью ссылки (Open Graph / Twitter): 1600x900, файл public/og/christapp.jpg. Относительный url разворачивается через metadataBase. */
 export const OG_IMAGE = {
   url: "/og/christapp.jpg",
-  width: 1200,
-  height: 630,
-  alt: "ChristApp - общение, профиль, темы и игра в одном приложении",
+  width: 1600,
+  height: 900,
+  alt: "ChristApp - всё христианское сообщество в одном приложении: общение, Christ Radio, Киношка и игра Отари",
   type: "image/jpeg",
 };
 
