@@ -734,3 +734,22 @@ model ImportedTrack {
   coverUrl      String?
   createdAt     DateTime @default(now())
 }
+
+/// Толкование А. П. Лопухина (azbyka.ru). verseStart = 0 - вводное к главе; verseEnd = 0 - толкование к одному стиху.
+model LopukhinCommentary {
+  id          String   @id @default(uuid())
+  bookSlug    String   @db.VarChar(16)
+  bookName    String   @db.VarChar(64)
+  bookNumber  Int
+  chapter     Int
+  verseStart  Int
+  verseEnd    Int      @default(0)
+  reference   String?  @db.VarChar(64)
+  quote       String?
+  text        String
+  sourceUrl   String
+  createdAt   DateTime @default(now())
+
+  @@unique([bookSlug, chapter, verseStart, verseEnd])
+  @@index([bookNumber, chapter])
+}
