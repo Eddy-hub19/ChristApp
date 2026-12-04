@@ -1,5 +1,5 @@
 import { queryKeys } from "@/lib/queryKeys";
-import { getSavedVerses } from "@/lib/versesApi";
+import { getSavedVerses, getVerseHighlights } from "@/lib/versesApi";
 
 export function savedVersesQueryKey() {
   return queryKeys.verses.saved();
@@ -7,4 +7,12 @@ export function savedVersesQueryKey() {
 
 export function fetchSavedVersesForQuery() {
   return getSavedVerses();
+}
+
+export function verseHighlightsQueryKey() {
+  return queryKeys.verses.highlights();
+}
+
+export function fetchVerseHighlightsForQuery() {
+  return getVerseHighlights();
 }

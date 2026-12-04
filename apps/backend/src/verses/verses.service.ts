@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   NotFoundException,
   ConflictException,
@@ -98,5 +99,73 @@ export class VersesService {
     });
 
     return !!savedVerse;
+  }
+
+  // Заметка к сохранённому стиху (пустая строка - удалить заметку)
+  async updateNote(userId: string, verseId: string, note: string | null) {
+    const verse = await this.prisma.savedVerse.findUnique({
+      where: { id: verseId },
+    });
+    if (!verse || verse.userId !== userId) {
+      throw new NotFoundException('Стих не найден');
+    }
+    const clean = (note ?? '').trim().slice(0, 2000);
+    return this.prisma.savedVerse.update({
+      where: { id: verseId },
+      data: { note: clean || null },
+    });
+  }
+
+  // Вся подсветка пользователя (лёгкие строки: книга, глава, стих, цвет)
+  async getHighlights(userId: string) {
+    return this.prisma.verseHighlight.findMany({
+      where: { userId },
+      select: { bookId: true, chapter: true, verse: true, color: true },
+    });
+  }
+
+  // Задать цвет (или снять, если color = null) сразу для нескольких стихов одной главы
+  async setHighlights(
+    userId: string,
+    bookId: string,
+    chapter: number,
+    verses: number[],
+    color: string | null,
+  ) {
+    if (!/^[A-Z0-9]{3}$/.test(bookId)) {
+      throw new BadRequestException('Неверный код книги');
+    }
+    if (!Number.isInteger(chapter) || chapter < 1 || chapter > 200) {
+      throw new BadRequestException('Неверная глава');
+    }
+    const unique = Array.from(new Set(verses)).filter(
+      (v) => Number.isInteger(v) && v >= 1 && v <= 200,
+    );
+    if (unique.length === 0 || unique.length > 200) {
+      throw new BadRequestException('Неверный список стихов');
+    }
+    if (color !== null && !/^#[0-9A-Fa-f]{6}$/.test(color)) {
+      throw new BadRequestException('Неверный цвет');
+    }
+
+    if (color === null) {
+      await this.prisma.verseHighlight.deleteMany({
+        where: { userId, bookId, chapter, verse: { in: unique } },
+      });
+    } else {
+      const value = color.toLowerCase();
+      await this.prisma.$transaction(
+        unique.map((verse) =>
+          this.prisma.verseHighlight.upsert({
+            where: {
+              userId_bookId_chapter_verse: { userId, bookId, chapter, verse },
+            },
+            create: { userId, bookId, chapter, verse, color: value },
+            update: { color: value },
+          }),
+        ),
+      );
+    }
+    return { ok: true };
   }
 }

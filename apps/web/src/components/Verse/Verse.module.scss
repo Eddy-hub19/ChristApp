@@ -53,11 +53,15 @@
       }
 
       .verseSup {
-        font-size: 12px;
+        font-size: 0.62em;
+        font-weight: 600;
+        vertical-align: super;
+        font-family: var(--ui-font);
       }
 
       .verseSupLarge {
-        font-size: 24px;
+        font-size: 1.5em;
+        font-weight: 700;
       }
 
       .verseText {
@@ -101,6 +105,31 @@
           inset 0 0 0 1px color-mix(in srgb, var(--painted-border-color, var(--accent, #c4a265)) 28%, transparent),
           0 1px 0 color-mix(in srgb, var(--foreground) 6%, transparent);
         box-sizing: border-box;
+      }
+
+      .markers {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-left: 6px;
+        vertical-align: middle;
+      }
+
+      .markerBookmark {
+        color: var(--accent, #c4a265);
+      }
+
+      .markerNote {
+        display: inline-flex;
+        padding: 2px;
+        border: none;
+        background: transparent;
+        color: color-mix(in srgb, var(--foreground) 55%, transparent);
+        cursor: pointer;
+
+        &:hover {
+          color: var(--accent, #c4a265);
+        }
       }
 
       .copied {

@@ -3,6 +3,8 @@ import {
   Post,
   Get,
   Delete,
+  Patch,
+  Put,
   Body,
   Param,
   Query,
@@ -71,6 +73,40 @@ export class VersesController {
       parseInt(query.verse),
       query.translation,
     );
+  }
+
+  @Get('highlights')
+  getHighlights(@Req() req) {
+    return this.versesService.getHighlights(req.user.id);
+  }
+
+  @Put('highlights')
+  setHighlights(
+    @Req() req,
+    @Body()
+    dto: {
+      bookId: string;
+      chapter: number;
+      verses: number[];
+      color: string | null;
+    },
+  ) {
+    return this.versesService.setHighlights(
+      req.user.id,
+      String(dto.bookId ?? ''),
+      Number(dto.chapter),
+      Array.isArray(dto.verses) ? dto.verses.map(Number) : [],
+      dto.color ?? null,
+    );
+  }
+
+  @Patch(':verseId/note')
+  updateNote(
+    @Req() req,
+    @Param('verseId') verseId: string,
+    @Body() dto: { note?: string | null },
+  ) {
+    return this.versesService.updateNote(req.user.id, verseId, dto.note ?? null);
   }
 
   @Delete(':verseId')

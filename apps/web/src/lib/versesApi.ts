@@ -147,3 +147,68 @@ export async function deleteSavedVerse(verseId: string) {
 
   return res.json();
 }
+
+export type VerseHighlightRow = {
+  bookId: string;
+  chapter: number;
+  verse: number;
+  color: string;
+};
+
+export type SavedVerseRow = {
+  id: string;
+  book: string;
+  chapter: number;
+  verse: number;
+  text: string;
+  translation: string;
+  note: string | null;
+  savedAt: string;
+};
+
+export async function getVerseHighlights(): Promise<VerseHighlightRow[]> {
+  const token = getAuthToken();
+  if (!token) return [];
+  const res = await apiFetch(`${API_URL}/verses/highlights`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error("Failed to load highlights");
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
+}
+
+/** color = null снимает подсветку. */
+export async function setVerseHighlights(
+  bookId: string,
+  chapter: number,
+  verses: number[],
+  color: string | null,
+) {
+  const token = getAuthToken();
+  if (!token) throw new Error("Not authenticated");
+  const res = await apiFetch(`${API_URL}/verses/highlights`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ bookId, chapter, verses, color }),
+  });
+  if (!res.ok) throw new Error("Failed to save highlight");
+  return res.json();
+}
+
+export async function updateSavedVerseNote(verseId: string, note: string) {
+  const token = getAuthToken();
+  if (!token) throw new Error("Not authenticated");
+  const res = await apiFetch(`${API_URL}/verses/${verseId}/note`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ note }),
+  });
+  if (!res.ok) throw new Error("Failed to save note");
+  return res.json();
+}
