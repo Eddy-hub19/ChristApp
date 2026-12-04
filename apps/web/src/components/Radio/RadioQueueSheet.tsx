@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import Sheet from "@/components/Cinema/Sheet";
 import { Headphones, Heart, SmilePlus } from "lucide-react";
 import { CHAT_REACTIONS } from "@/components/ChatShared/chatReactions";
+import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
 import { fetchRadioTracks, likeRadioTrack, reactRadioTrack, type RadioQueueTrack, type RadioTrackStats } from "@/lib/radioApi";
 import { formatTime } from "@/components/SheepPlayer/SheepPlayerSheet";
 import { useRadio } from "@/providers/radioContext";
@@ -74,6 +75,25 @@ export default function RadioQueueSheet({ open, onClose }: { open: boolean; onCl
                       <Headphones size={13} aria-hidden /> {row.listens}
                     </span>
                     <span className={styles.statChips}>
+                      {row.likers?.length ? (
+                        <span className={styles.likers} aria-hidden>
+                          {row.likers.map((u) => (
+                            <span key={u.id} className={styles.liker} title={u.label}>
+                              <AvatarWithFallback
+                                src={u.avatarUrl}
+                                initials={u.label.slice(0, 1).toUpperCase()}
+                                colorSeed={u.id}
+                                width={18}
+                                height={18}
+                                imageClassName={styles.likerImg}
+                                fallbackClassName={styles.likerFallback}
+                                fallbackTag="span"
+                                fallbackTint="always"
+                              />
+                            </span>
+                          ))}
+                        </span>
+                      ) : null}
                       <button
                         type="button"
                         className={`${styles.statChip} ${row.liked ? styles.statChipMine : ""}`}

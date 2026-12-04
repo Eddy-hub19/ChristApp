@@ -12,5 +12,5 @@ export default function SnowEffect() {
   const enabled = useSnowEnabled();
   const pathname = usePathname();
   if (!enabled || NO_SNOW_PATHS.has(pathname) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
-  return <Fluri options={{ preset: "gentle-snow" }} />;
+  return <Fluri options={{ preset: "gentle-snow", snow: { gravity: 65 } }} />;
 }
