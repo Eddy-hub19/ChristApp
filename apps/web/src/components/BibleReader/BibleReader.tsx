@@ -40,6 +40,13 @@ import { Link } from "@/i18n/navigation";
 import BibleSearchTab from "@/components/BibleSearch/BibleSearchTab";
 import BibleReadingSkeleton from "@/components/BibleReadingSkeleton/BibleReadingSkeleton";
 import { useAuth } from "@/hooks/useAuth";
+import VerseOfTheDay from "@/components/VerseOfTheDay/VerseOfTheDay";
+import {
+  dismissVerseOfTheDayForToday,
+  getVerseOfTheDay,
+  isVerseOfTheDayDismissedToday,
+  type VerseOfTheDayRef,
+} from "@/lib/verseOfTheDay";
 import { usePresenceSocket } from "@/components/PresenceSocket/PresenceSocket";
 import {
   createShareTargetsFromRooms,
@@ -228,8 +235,16 @@ export default function BibleReader({
   /** Щоб не перезаписувати книгу/главу при кожному новому reference `books` з useQuery. */
   const readerLayoutTranslationRef = useRef<string | null>(null);
 
+  /** «Стих дня» показывается при входе в Библию; уходит при переходе на другую главу или по крестику (до завтра). */
+  const [votdEntry, setVotdEntry] = useState<VerseOfTheDayRef | null>(null);
+  const [votdShareText, setVotdShareText] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isVerseOfTheDayDismissedToday()) setVotdEntry(getVerseOfTheDay());
+  }, []);
+
   // ===== ЗАВАНТАЖЕННЯ ГЛАВИ =====
   const loadChapter = useCallback((book: BookType, chapter: number) => {
+    setVotdEntry(null);
     setCurrentBook(book);
     setCurrentChapter(chapter);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -439,6 +454,24 @@ export default function BibleReader({
       socket.off("myRooms", onMyRooms);
     };
   }, [socket, tChat, user?.id, users]);
+
+  const handleShareVotd = useCallback(
+    (target: ShareTarget): boolean => {
+      if (!socket?.connected || !votdShareText || !votdEntry) return false;
+      const bookName =
+        books.find((b) => b.id === votdEntry.bookId)?.name ?? votdEntry.bookId;
+      const content = serializeVerseSharePayload({
+        bookName,
+        bookId: votdEntry.bookId,
+        chapter: votdEntry.chapter,
+        verses: [votdEntry.verse],
+        text: votdShareText,
+      });
+      socket.emit("sendMessage", { roomId: target.roomId, content });
+      return true;
+    },
+    [socket, votdShareText, votdEntry, books],
+  );
 
   const handleOpenShare = useCallback(() => {
     requestShareTargets();
@@ -1549,6 +1582,35 @@ export default function BibleReader({
 
       {/* VERSES */}
       <section ref={versesSectionRef} className={styles.versesSection}>
+        {votdEntry && (
+          <VerseOfTheDay
+            entry={votdEntry}
+            translation={translation}
+            bookName={books.find((b) => b.id === votdEntry.bookId)?.name ?? votdEntry.bookId}
+            saved={savedIndex.has(verseRefKey(votdEntry.bookId, votdEntry.chapter, votdEntry.verse))}
+            onRead={() => {
+              dismissVerseOfTheDayForToday();
+              openFromSearch(votdEntry.bookId, votdEntry.chapter, votdEntry.verse);
+            }}
+            onShare={(text) => {
+              setVotdShareText(text);
+              handleOpenShare();
+            }}
+            onSave={(rawText) => {
+              const name = books.find((b) => b.id === votdEntry.bookId)?.name;
+              if (!name) return;
+              void saveVerse(name, votdEntry.chapter, votdEntry.verse, rawText, translation)
+                .catch(() => undefined)
+                .finally(() => {
+                  void queryClient.invalidateQueries({ queryKey: savedVersesQueryKey() });
+                });
+            }}
+            onClose={() => {
+              dismissVerseOfTheDayForToday();
+              setVotdEntry(null);
+            }}
+          />
+        )}
         <h3 className={styles.chapterHeading}>
           <span className={styles.chapterHeadingBook}>{currentBook!.name}</span>
           <span className={styles.chapterHeadingChapter}>{currentChapter}</span>
@@ -1672,8 +1734,11 @@ export default function BibleReader({
       <ShareToChatModal
         open={isShareModalOpen}
         targets={shareTargets}
-        onClose={() => setIsShareModalOpen(false)}
-        onSelectTarget={handleShareToTarget}
+        onClose={() => {
+          setIsShareModalOpen(false);
+          setVotdShareText(null);
+        }}
+        onSelectTarget={votdShareText ? handleShareVotd : handleShareToTarget}
       />
     </section>
   );

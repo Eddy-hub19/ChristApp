@@ -2390,7 +2390,10 @@
     "actionNote": "Нотатка",
     "bookmarkMarker": "У закладках",
     "hasNote": "Є нотатка",
-    "openBookmark": "Відкрити вірш"
+    "openBookmark": "Відкрити вірш",
+    "votdTitle": "Вірш дня",
+    "votdRead": "Читати розділ",
+    "votdHide": "Сховати на сьогодні"
   },
   "auth": {
     "tagline": "Читайте. Діліться. Залишайтеся на зв'язку.",
