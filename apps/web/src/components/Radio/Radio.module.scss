@@ -737,3 +737,44 @@ button.listeners {
   font-size: 20px;
   cursor: pointer;
 }
+
+/* Маленькие аватарки тех, кто лайкнул трек: стопкой, перед сердцем. */
+.likers {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 2px;
+}
+
+.liker {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  margin-left: -6px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid var(--surface, #1d1915);
+  box-sizing: content-box;
+
+  &:first-child {
+    margin-left: 0;
+  }
+}
+
+.likerImg {
+  width: 18px;
+  height: 18px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.likerFallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #fff;
+  border-radius: 50%;
+}
