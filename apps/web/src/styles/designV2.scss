@@ -591,8 +591,8 @@ html[data-design="v2"] [data-design-backdrop]::after {
   background: linear-gradient(rgba(0, 0, 0, var(--design-bg-dim, 0)), rgba(0, 0, 0, var(--design-bg-dim, 0))),
     linear-gradient(rgba(255, 255, 255, var(--design-bg-lift, 0)), rgba(255, 255, 255, var(--design-bg-lift, 0)));
   /* Размытие фона (ползунок «Размытие фона»): размывает картинку под слоем, текст на ней читается лучше. */
-  backdrop-filter: blur(var(--design-bg-blur, 0px));
-  -webkit-backdrop-filter: blur(var(--design-bg-blur, 0px));
+  backdrop-filter: var(--design-bg-blur, none);
+  -webkit-backdrop-filter: var(--design-bg-blur, none);
 }
 html[data-design="v2"] [role="dialog"][aria-modal="true"][data-prefs-app-bg] {
   background:

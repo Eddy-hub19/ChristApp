@@ -122,7 +122,10 @@ export function getBgBlur(): number {
 }
 
 export function applyBgBlur(v: number) {
-  document.documentElement.style.setProperty("--design-bg-blur", `${v}px`);
+  const style = document.documentElement.style;
+  /* При 0 переменную убираем совсем: тогда backdrop-filter не создаётся и анимация снега не тормозит. */
+  if (v > 0) style.setProperty("--design-bg-blur", `blur(${v}px)`);
+  else style.removeProperty("--design-bg-blur");
 }
 
 export function setBgBlur(v: number) {
