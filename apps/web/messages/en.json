@@ -2403,7 +2403,11 @@
     "commentaryError": "Could not load the commentary",
     "commentaryNone": "No commentary for this verse",
     "commentarySource": "Source: azbyka.ru",
-    "commentaryBackToVerse": "Back to verse commentary"
+    "commentaryBackToVerse": "Back to verse commentary",
+    "selectedVerses": "{count} verses selected",
+    "highlightColor": "Highlight color",
+    "highlightCustom": "Custom color",
+    "highlightRemove": "Remove highlight"
   },
   "auth": {
     "tagline": "Read. Share. Stay connected.",

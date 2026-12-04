@@ -2403,7 +2403,11 @@
     "commentaryError": "Не удалось загрузить толкование",
     "commentaryNone": "К этому стиху толкования нет",
     "commentarySource": "Источник: azbyka.ru",
-    "commentaryBackToVerse": "К толкованию стиха"
+    "commentaryBackToVerse": "К толкованию стиха",
+    "selectedVerses": "Выбрано стихов: {count}",
+    "highlightColor": "Цвет подсветки",
+    "highlightCustom": "Свой цвет",
+    "highlightRemove": "Убрать подсветку"
   },
   "auth": {
     "tagline": "Читайте. Делитесь. Оставайтесь на связи.",

@@ -2403,7 +2403,11 @@
     "commentaryError": "Не вдалося завантажити тлумачення",
     "commentaryNone": "До цього вірша тлумачення немає",
     "commentarySource": "Джерело: azbyka.ru",
-    "commentaryBackToVerse": "До тлумачення вірша"
+    "commentaryBackToVerse": "До тлумачення вірша",
+    "selectedVerses": "Обрано віршів: {count}",
+    "highlightColor": "Колір підсвічування",
+    "highlightCustom": "Свій колір",
+    "highlightRemove": "Прибрати підсвічування"
   },
   "auth": {
     "tagline": "Читайте. Діліться. Залишайтеся на зв'язку.",

@@ -597,6 +597,12 @@ export default function BibleReader({
     return set;
   }, [commentaryIndex]);
   const [commentaryVerse, setCommentaryVerse] = useState<number | null>(null);
+  /** Закрыть панель действий у стиха и снять выделение. */
+  const dismissVerseActions = useCallback(() => {
+    setHighlights(new Set());
+    setActiveActionsVerseKey(null);
+    clearVerseSelectionClipboard();
+  }, []);
   const openCommentary = useCallback((verseNum: number) => {
     setCommentaryVerse(verseNum);
     setActiveActionsVerseKey(null);
@@ -1668,6 +1674,7 @@ export default function BibleReader({
             onNoteClick={user ? () => openNote(v.verse) : undefined}
             hasCommentary={v.hasCommentary}
             onCommentaryClick={() => openCommentary(v.verse)}
+            onDismissActions={dismissVerseActions}
           />
         ))}
 
