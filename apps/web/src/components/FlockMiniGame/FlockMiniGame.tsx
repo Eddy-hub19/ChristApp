@@ -1805,7 +1805,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
           ) : null}
           </div>
 
-          {!hud.castle && !hud.race ? (
+          {isTouch && !hud.castle && !hud.race ? (
           <div className={styles.actions}>
             <button
               type="button"
