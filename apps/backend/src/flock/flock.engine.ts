@@ -277,6 +277,10 @@ export interface Player {
   zorepadCount: number;
   /** «Хрест»: «Друге життя» у цьому житті вже використане. */
   reviveUsed: boolean;
+  /** Игрок печатает в чате игры: пока now < typingUntil, его не едят (см. C.typing). */
+  typingUntil: number;
+  typingSince: number;
+  typingBlockUntil: number;
   /** Швидка фраза над овечкою (id з FLOCK_CONFIG.phrases.ids; until - мс світового часу). Скидається смертю й народженням. */
   phrase: { id: number; until: number; /** Свій текст (id = 0). */ text?: string } | null;
   /** Довільні дані ШІ. */
@@ -796,6 +800,9 @@ export class FlockWorld {
       phrase: null,
       zorepadCount: 0,
       reviveUsed: false,
+      typingUntil: 0,
+      typingSince: 0,
+      typingBlockUntil: 0,
     };
     this.players.set(id, player);
     this.respawn(player);
@@ -845,6 +852,9 @@ export class FlockWorld {
     p.phrase = null;
     p.zorepadCount = 0;
     p.reviveUsed = false;
+    p.typingUntil = 0;
+    p.typingSince = 0;
+    p.typingBlockUntil = 0;
     p.arrows = 0;
     p.wantArrow = false;
     p.snowballs = 0;
@@ -1086,6 +1096,29 @@ export class FlockWorld {
 
   isShielded(p: Player) {
     return (p.effects.shield ?? 0) > this.now;
+  }
+  /** Клиент сообщает «печатаю» (on) / «закончил» (!on). Защита держится graceMs после последнего сигнала, не дольше maxMs подряд, затем пауза cooldownMs. */
+  setTyping(pid: number, on: boolean) {
+    const p = this.players.get(pid);
+    if (!p || !p.alive) return;
+    if (!on) {
+      p.typingUntil = 0;
+      p.typingSince = 0;
+      return;
+    }
+    if (this.now < p.typingBlockUntil) return;
+    if (this.now >= p.typingUntil) p.typingSince = this.now;
+    p.typingUntil = this.now + C.typing.graceMs;
+  }
+  isTyping(p: Player) {
+    if (this.now >= p.typingUntil) return false;
+    if (this.now - p.typingSince >= C.typing.maxMs) {
+      p.typingUntil = 0;
+      p.typingSince = 0;
+      p.typingBlockUntil = this.now + C.typing.cooldownMs;
+      return false;
+    }
+    return true;
   }
   isGhost(p: Player) {
     return (p.effects.ghost ?? 0) > this.now;
@@ -1708,7 +1741,7 @@ export class FlockWorld {
             this.now - victim.spawnedAt < C.botGraceMs
           )
             return;
-          if (this.isShielded(victim) || this.isGhost(victim)) return;
+          if (this.isShielded(victim) || this.isGhost(victim) || this.isTyping(victim)) return;
           const rb = radiusOf(b.mass);
           if (Math.hypot(a.x - b.x, a.y - b.y) >= ra - rb * C.eatOverlap)
             return;

@@ -155,6 +155,7 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
     items: [
       { icon: "gift", ua: "Нові бонуси в Отарі: Серце, Подарунок, Льодяник", ru: "Новые бонусы в Отаре: Сердце, Подарок, Леденец", en: "New Flock bonuses: Heart, Gift, Lollipop" },
       { icon: "snow", ua: "Сніжки б'ють залежно від маси", ru: "Снежки бьют в зависимости от массы", en: "Snowballs hit by mass share" },
+      { icon: "bubbles", ua: "Овечку не з'їдять, поки вона пише в чат Отари", ru: "Овечку не съедят, пока она пишет в чат Отары", en: "Sheep can't be eaten while typing in Flock chat" },
       { icon: "palette", ua: "Нові кольорові іконки", ru: "Новые цветные иконки", en: "New colourful icons" },
     ],
   },

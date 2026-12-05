@@ -92,3 +92,60 @@ describe('Бонусы «Сердце», «Подарок», «Леденец»'
     expect(L.count * L.mass).toBe(400);
   });
 });
+
+describe('Защита при печати в чате', () => {
+  const mk = () => {
+    const w = new FlockWorld(seeded(9), 0);
+    for (const m of w.foodChunks) m.clear();
+    w.foodById.clear();
+    w.thorns.length = 0;
+    const mkp = (mass: number) => {
+      const p = w.addPlayer({ name: `p${w.players.size}`, skin: 0 });
+      p.power = 0;
+      p.spawnedAt = -1e9;
+      p.effects = {};
+      const c = p.cells[0];
+      c.mergeAt = 0;
+      c.mass = mass;
+      c.x = 1500;
+      c.y = 1500;
+      p.total = mass;
+      return p;
+    };
+    return { w, big: mkp(900), small: mkp(100) };
+  };
+
+  it('печатающую овечку не едят; закончила - съедают', () => {
+    const { w, big, small } = mk();
+    w.setTyping(small.id, true);
+    for (let i = 0; i < 10; i++) w.tick(0.05);
+    expect(small.alive).toBe(true);
+    w.setTyping(small.id, false);
+    for (let i = 0; i < 10; i++) w.tick(0.05);
+    expect(small.alive).toBe(false);
+    expect(big.alive).toBe(true);
+  });
+
+  it('без повторного сигнала защита гаснет через graceMs', () => {
+    const { w, small } = mk();
+    w.setTyping(small.id, true);
+    expect(w.isTyping(small)).toBe(true);
+    w.now += FLOCK_CONFIG.typing.graceMs + 1;
+    expect(w.isTyping(small)).toBe(false);
+  });
+
+  it('дольше maxMs подряд нельзя: потом пауза cooldownMs', () => {
+    const { w, small } = mk();
+    const T = FLOCK_CONFIG.typing;
+    for (let t = 0; t < T.maxMs + 500; t += 1000) {
+      w.setTyping(small.id, true);
+      w.now += 1000;
+    }
+    expect(w.isTyping(small)).toBe(false);
+    w.setTyping(small.id, true);
+    expect(w.isTyping(small)).toBe(false);
+    w.now += T.cooldownMs + 1;
+    w.setTyping(small.id, true);
+    expect(w.isTyping(small)).toBe(true);
+  });
+});

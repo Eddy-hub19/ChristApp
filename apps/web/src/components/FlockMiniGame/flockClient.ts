@@ -754,6 +754,13 @@ export class FlockClient {
     s.emit("sb");
   }
 
+  /** Печатаю в чате игры: сервер на это время не даёт съесть овечку (сигнал надо повторять, пока идёт ввод). */
+  sendTyping(on: boolean) {
+    const s = this.socket;
+    if (!s?.connected || this.status !== "playing") return;
+    s.emit("t", on ? 1 : 0);
+  }
+
   /** Швидка фраза: по мережі лише id (сервер перевіряє список і ліміт частоти). */
   sendPhrase(id: number) {
     const s = this.socket;
