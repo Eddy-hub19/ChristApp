@@ -148,7 +148,8 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "bubbles", ua: "Тлумачення Лопухіна до кожного вірша", ru: "Толкования Лопухина к каждому стиху", en: "Lopukhin commentary for each verse" },
       { icon: "gift", ua: "Біблія на головному екрані, святкові вівці", ru: "Библия на главном экране, праздничные овечки", en: "Bible on the home screen, festive sheep" },
     ],
-  }  {
+  },
+  {
     version: 19,
     date: "2026-12-05",
     items: [
