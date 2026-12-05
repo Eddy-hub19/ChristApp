@@ -643,6 +643,9 @@
       "defaultBody": "Jump into Flock: “Snow Village” and “Winter Frost” are waiting. Play, grow and collect rubies!"
     }
   },
+  "announcementBanner": {
+    "close": "Dismiss announcement"
+  },
   "profileCollection": {
     "title": "Added",
     "verses": "Verses",

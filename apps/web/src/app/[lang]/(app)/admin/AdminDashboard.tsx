@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { Activity, Bell, Clapperboard, Puzzle, Search, Users, X, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Bell, Clapperboard, Puzzle, Search, Users, X, type LucideIcon } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -32,7 +32,7 @@ type Sort = "new" | "seen" | "name";
 const TABS: AdminTab[] = ["users", "stats", "processes", "puzzles", "watch", "push"];
 const FILTERS: Filter[] = ["all", "new", "active", "muted"];
 const SORTS: Sort[] = ["new", "seen", "name"];
-const TAB_ICONS: Record<AdminTab, LucideIcon> = { users: Users, processes: Activity, puzzles: Puzzle, watch: Clapperboard, push: Bell };
+const TAB_ICONS: Record<AdminTab, LucideIcon> = { users: Users, stats: BarChart3, processes: Activity, puzzles: Puzzle, watch: Clapperboard, push: Bell };
 const TAB_STORAGE_KEY = "christapp:adminTab";
 const EMPTY_MEMBERS: AdminMember[] = [];
 const EMPTY_MUTES: Record<string, number> = {};
@@ -211,7 +211,9 @@ export default function AdminDashboard() {
             <span className={styles.segmentLabel}>
               {id === "users"
                 ? t("tabUsers")
-                : id === "processes"
+                : id === "stats"
+                  ? t("tabStats")
+                  : id === "processes"
                   ? t("tabProcesses")
                   : id === "puzzles"
                     ? t("tabPuzzles")

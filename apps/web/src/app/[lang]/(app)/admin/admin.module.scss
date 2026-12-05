@@ -1006,3 +1006,64 @@
     display: none;
   }
 }
+
+/* --- Статистика: столбчатые диаграммы --- */
+.statHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 150px;
+  padding: 18px 10px 0;
+  border-radius: 12px;
+  background: var(--surface-elevated);
+  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
+}
+
+.barCol {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  max-width: 22px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 95%, #fff), color-mix(in srgb, var(--accent) 55%, transparent));
+  transition: height 0.25s ease;
+}
+
+.barCol:hover .bar {
+  filter: brightness(1.2);
+}
+
+.barValue {
+  position: absolute;
+  top: -14px;
+  font-size: 9px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.barLabel {
+  height: 16px;
+  margin-top: 2px;
+  font-size: 9px;
+  line-height: 16px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
