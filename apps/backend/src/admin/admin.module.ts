@@ -10,6 +10,7 @@ import { PuzzleUserImagesModule } from 'src/chat/puzzle/user-images/puzzle-user-
 import { ServerMetricsService } from './server-metrics.service';
 import { CpuBenchmarkService } from './cpu-benchmark.service';
 import { DbLatencyService } from './db-latency.service';
+import { AnnouncementsModule } from 'src/announcements/announcements.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { DbLatencyService } from './db-latency.service';
     PuzzleUserImagesModule,
     PushModule,
     WatchPartyModule,
+    AnnouncementsModule,
   ],
   controllers: [AdminController],
   providers: [

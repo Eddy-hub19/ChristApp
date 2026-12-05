@@ -782,3 +782,23 @@ model LopukhinCommentary {
   @@unique([bookSlug, chapter, verseStart, verseEnd])
   @@index([bookNumber, chapter])
 }
+
+/// Объявление-баннер от админа: показывается всем в приложении, пока не истекло (expiresAt) и не закрыто админом.
+model Announcement {
+  id        String   @id @default(uuid())
+  text      String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  createdBy String?
+
+  @@index([expiresAt])
+}
+
+/// Анонимный счётчик прочтений глав Библии по дням и книгам (без привязки к пользователю) - для статистики в админке.
+model BibleReadDaily {
+  day    DateTime @db.Date
+  bookId String   @db.VarChar(3)
+  reads  Int      @default(0)
+
+  @@id([day, bookId])
+}

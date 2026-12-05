@@ -10,6 +10,7 @@ import { ChatModule } from './chat/chat.module';
 import { VersesModule } from './verses/verses.module';
 import { PushModule } from './push/push.module';
 import { AdminModule } from './admin/admin.module';
+import { AnnouncementsModule } from './announcements/announcements.module';
 import { PuzzleUserImagesModule } from './chat/puzzle/user-images/puzzle-user-images.module';
 import { WatchPartyModule } from './watch-party/watch-party.module';
 import { FlockModule } from './flock/flock.module';
@@ -31,6 +32,7 @@ import { LopukhinParserModule } from './parser/lopukhin/lopukhin-parser.module';
     VersesModule,
     PushModule,
     AdminModule,
+    AnnouncementsModule,
     PuzzleUserImagesModule,
     WatchPartyModule,
     FlockModule,

@@ -1,6 +1,6 @@
 import {
   describeDatabaseUrl,
-  describeServerRegion,
+  describeServerLocation,
   resolvePoolSettings,
 } from './db-info';
 
@@ -21,6 +21,7 @@ describe('describeDatabaseUrl', () => {
       vendor: 'postgres',
       region: null,
       pooled: null,
+      local: false,
     });
     expect(JSON.stringify(info)).not.toContain('secret');
   });
@@ -31,7 +32,10 @@ describe('describeDatabaseUrl', () => {
       vendor: 'postgres',
       region: null,
       pooled: null,
+      local: true,
     });
+    // имя сервиса docker-compose (как `db` на проде) - база на этом же сервере
+    expect(describeDatabaseUrl('postgresql://u@db:5432/app')?.local).toBe(true);
     expect(describeDatabaseUrl('nonsense')).toBeNull();
     expect(describeDatabaseUrl('')).toBeNull();
   });
@@ -50,16 +54,12 @@ describe('describeDatabaseUrl', () => {
   });
 });
 
-describe('describeServerRegion', () => {
-  it('maps a Render region name to its AWS region', () => {
-    expect(describeServerRegion('Frankfurt')).toEqual({
-      renderRegion: 'frankfurt',
-      awsRegion: 'eu-central-1',
-    });
-    expect(describeServerRegion(undefined)).toEqual({
-      renderRegion: null,
-      awsRegion: null,
-    });
+describe('describeServerLocation', () => {
+  it('defaults to hetzner and reads SERVER_REGION', () => {
+    expect(describeServerLocation({})).toEqual({ provider: 'hetzner', region: null });
+    expect(
+      describeServerLocation({ SERVER_PROVIDER: 'Hetzner', SERVER_REGION: ' FSN1 ' }),
+    ).toEqual({ provider: 'hetzner', region: 'fsn1' });
   });
 });
 

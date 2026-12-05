@@ -10,6 +10,7 @@ import {
   NotFoundException,
   Param,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -25,15 +26,21 @@ import { activeMemberWhere, isRecentlyActive } from './member-activity';
 import { ServerMetricsService } from './server-metrics.service';
 import { CpuBenchmarkService } from './cpu-benchmark.service';
 import { DbLatencyService } from './db-latency.service';
-import { describeDatabaseUrl, describeServerRegion } from 'src/prisma/db-info';
+import { describeDatabaseUrl, describeServerLocation } from 'src/prisma/db-info';
 import { ChatGateway } from 'src/chat/chat.gateway';
 import { FlockGateway } from 'src/flock/flock.gateway';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PushService } from 'src/push/push.service';
 import { WatchPartyService } from 'src/watch-party/watch-party.service';
+import { AdminStatsService } from './admin-stats.service';
+import { AdminAnnouncementsService } from './admin-announcements.service';
+import { resolveGlobalRoomId } from 'src/config/global-room';
+import { PUBLIC_USER_SELECT } from 'src/common/public-user';
 
 /** Пауза между рассылками «всем»: защита от двойного нажатия и случайного повтора. */
 const BROADCAST_COOLDOWN_MS = 60_000;
+/** Пауза между объявлениями: защита от двойного нажатия. */
+const ANNOUNCEMENT_COOLDOWN_MS = 5_000;
 
 @Controller('admin')
 @UseGuards(JwtAuthGuard, AdminGuard)
@@ -50,9 +57,12 @@ export class AdminController {
     private readonly push: PushService,
     private readonly passwordReset: PasswordResetService,
     private readonly watchParty: WatchPartyService,
+    private readonly stats: AdminStatsService,
+    private readonly announcements: AdminAnnouncementsService,
   ) {}
 
   private lastBroadcastAt = 0;
+  private lastAnnouncementAt = 0;
 
   private normalizeUsername(value: string | null | undefined): string {
     return value?.trim().toLowerCase() ?? '';
@@ -88,10 +98,10 @@ export class AdminController {
         },
         /** Запити до БД за 5 хвилин: графік (запитів/с по 5 с) і топ-5 найчастіших. */
         queries: this.prisma.queryStats.snapshot(),
-        /** Де база (регіон з хоста DATABASE_URL, пулер) і де сервер (RENDER_REGION; Render регіон у env не віддає). */
+        /** Де база (хост з DATABASE_URL: на цьому ж сервері чи ні) і де сервер (SERVER_PROVIDER / SERVER_REGION, за замовчуванням Hetzner). */
         location: {
           database: describeDatabaseUrl(),
-          server: describeServerRegion(),
+          server: describeServerLocation(),
         },
         /** Чистий RTT до БД (SELECT 1 x50); null - ще не мірили. */
         latency: this.dbLatency.latest(),
@@ -243,6 +253,69 @@ export class AdminController {
     if (body?.retire === true) this.flockGateway.retireArenas();
     if (body?.recreateEmpty === true) this.flockGateway.recreateEmptyArenas();
     return this.flockGateway.mapAdmin();
+  }
+
+  /** Статистика: регистрации по дням, активность по часам, самые читаемые книги. */
+  @Get('stats')
+  getStats(@Query('days') days?: string) {
+    return this.stats.getStats(Number(days) || 30);
+  }
+
+  /** Объявления: последние баннеры (и какой показывается сейчас). */
+  @Get('announcements')
+  listAnnouncements() {
+    return this.announcements.list();
+  }
+
+  /**
+   * Объявление: баннер в приложении (на `hours` часов) и/или сообщение в общий чат от имени админа.
+   * Оба канала необязательны по отдельности, но хотя бы один должен быть включён.
+   */
+  @Post('announcements')
+  async createAnnouncement(
+    @Body() body: { text?: unknown; banner?: unknown; chat?: unknown; hours?: unknown },
+    @Req() req: Request,
+  ) {
+    const text = typeof body?.text === 'string' ? body.text.trim() : '';
+    if (!text || text.length > 500) throw new BadRequestException('invalid_text');
+    const banner = body?.banner === true;
+    const chat = body?.chat === true;
+    if (!banner && !chat) throw new BadRequestException('no_channel');
+    const hours = banner ? Math.round(Number(body?.hours ?? 24)) : 0;
+    if (banner && !(hours >= 1 && hours <= 168)) throw new BadRequestException('invalid_hours');
+
+    const actor = (req as Request & { user?: { id?: string; username?: string } }).user;
+    if (!actor?.id) throw new ForbiddenException('Admin only');
+
+    const now = Date.now();
+    if (now - this.lastAnnouncementAt < ANNOUNCEMENT_COOLDOWN_MS) {
+      throw new HttpException('broadcast_cooldown', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    this.lastAnnouncementAt = now;
+
+    let bannerId: string | null = null;
+    if (banner) {
+      bannerId = (await this.announcements.createBanner(text, hours, actor.id)).id;
+    }
+    let messageId: string | null = null;
+    if (chat) {
+      const roomId = resolveGlobalRoomId();
+      const message = await this.prisma.message.create({
+        data: { type: 'TEXT', content: text, senderId: actor.id, roomId },
+        include: { sender: { select: PUBLIC_USER_SELECT } },
+      });
+      await this.chatGateway.broadcastNewChatMessage(roomId, message);
+      messageId = message.id;
+    }
+    // eslint-disable-next-line no-console
+    console.log(`admin announcement by ${actor.username ?? 'unknown'}: banner=${bannerId ?? '-'} chat=${messageId ?? '-'}`);
+    return { bannerId, messageId };
+  }
+
+  /** Снять баннер досрочно. */
+  @Delete('announcements/:id')
+  stopAnnouncement(@Param('id') id: string) {
+    return this.announcements.stop(id);
   }
 
   /** Push-рассылка: сколько устройств и пользователей получат уведомление. */

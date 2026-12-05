@@ -1,0 +1,56 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
+
+const HOUR_MS = 60 * 60 * 1000;
+
+@Injectable()
+export class AdminAnnouncementsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Новый баннер: виден всем `hours` часов. Предыдущие активные закрываем - одновременно показываем только один. */
+  async createBanner(text: string, hours: number, createdBy: string | null) {
+    const now = new Date();
+    await this.prisma.announcement.updateMany({
+      where: { expiresAt: { gt: now } },
+      data: { expiresAt: now },
+    });
+    return this.prisma.announcement.create({
+      data: { text, createdBy, expiresAt: new Date(now.getTime() + hours * HOUR_MS) },
+    });
+  }
+
+  /** Последние объявления с признаком «сейчас показывается». */
+  async list() {
+    const now = Date.now();
+    const rows = await this.prisma.announcement.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 15,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      text: r.text,
+      createdAt: r.createdAt,
+      expiresAt: r.expiresAt,
+      active: r.expiresAt.getTime() > now,
+    }));
+  }
+
+  /** Снять баннер досрочно. */
+  async stop(id: string) {
+    await this.prisma.announcement.updateMany({
+      where: { id, expiresAt: { gt: new Date() } },
+      data: { expiresAt: new Date() },
+    });
+    return { ok: true };
+  }
+
+  /** Баннер, который сейчас видят пользователи (или null). */
+  async active() {
+    const row = await this.prisma.announcement.findFirst({
+      where: { expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, text: true, createdAt: true, expiresAt: true },
+    });
+    return row ?? null;
+  }
+}

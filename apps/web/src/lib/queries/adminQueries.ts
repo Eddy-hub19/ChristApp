@@ -184,9 +184,10 @@ export type AdminServerStatus = {
     /** Відсутнє у старих версіях бекенду. */
     queries?: AdminDbQueries;
     location?: {
-      database: { host: string; vendor: string; region: string | null; pooled: boolean | null } | null;
-      /** Регіон сервера з RENDER_REGION (Render не віддає його у змінних середовища). */
-      server: { renderRegion: string | null; awsRegion: string | null };
+      /** `local` - база на цьому ж сервері (localhost або сервіс docker). Відсутнє у старих версіях бекенду. */
+      database: { host: string; vendor: string; region: string | null; pooled: boolean | null; local?: boolean } | null;
+      /** Хостинг (SERVER_PROVIDER, за замовчуванням hetzner) і площадка (SERVER_REGION). */
+      server: { provider: string; region: string | null };
     };
     latency?: AdminDbLatency | null;
   };
@@ -413,3 +414,35 @@ export const adminBroadcastQueryKey = () => ["admin", "push-broadcast"] as const
 export const fetchAdminBroadcastRecipients = () => adminJson<AdminBroadcastRecipients>("/push/broadcast");
 export const sendAdminBroadcast = (body: { title: string; body: string; url?: string }) =>
   adminJson<AdminBroadcastResult>("/push/broadcast", { method: "POST", body: JSON.stringify(body) });
+
+/** Статистика для админки: регистрации по дням, активность по часам, самые читаемые книги. */
+export type AdminStats = {
+  days: number;
+  totals: { users: number; new7d: number; new30d: number };
+  registrations: Array<{ day: string; count: number }>;
+  hourly: Array<{ hour: number; messages: number; senders: number }>;
+  books: Array<{ bookId: string; reads: number }>;
+  tz: string;
+};
+
+export const fetchAdminStats = (days: number) => adminJson<AdminStats>(`/stats?days=${days}`);
+
+export type AdminAnnouncement = {
+  id: string;
+  text: string;
+  createdAt: string;
+  expiresAt: string;
+  active: boolean;
+};
+
+export const fetchAdminAnnouncements = () => adminJson<AdminAnnouncement[]>("/announcements");
+
+/** Баннер в приложении (на `hours` часов) и/или сообщение в общий чат от имени админа. */
+export const sendAdminAnnouncement = (body: { text: string; banner: boolean; chat: boolean; hours: number }) =>
+  adminJson<{ bannerId: string | null; messageId: string | null }>("/announcements", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+
+export const stopAdminAnnouncement = (id: string) =>
+  adminJson<{ ok: boolean }>(`/announcements/${encodeURIComponent(id)}`, { method: "DELETE" });
