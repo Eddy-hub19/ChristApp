@@ -163,6 +163,9 @@ function formatDuration(ms: number) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+/** Показывать ли «Легендарные» облики в лобби (пока скрыты). */
+const SHOW_LEGENDARY_SKINS = false;
+
 export default function FlockMiniGame({ open, userId, arenaId = null, onClose }: Props) {
   // Навбар і лампочка теми не потрібні на арені — ні на маршруті /games/flock, ні в модалці з чату.
   useFullscreenMode(open);
@@ -1092,7 +1095,8 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     { key: "festive" as const, ids: FESTIVE_SKIN_ROWS.flat() },
     { key: "special" as const, ids: specialIds },
     { key: "premium" as const, ids: visibleSkinIds(PREMIUM_SKIN_IDS, hiddenSkins, ownedSkins) },
-    { key: "legendary" as const, ids: LEGENDARY_SKIN_ROWS.flat() },
+    /* «Легендарные» пока скрыты из лобби (вернуть: SHOW_LEGENDARY_SKINS = true). */
+    { key: "legendary" as const, ids: SHOW_LEGENDARY_SKINS ? LEGENDARY_SKIN_ROWS.flat() : [] },
   ].filter((x) => x.ids.length > 0);
 
   const skinButton = (i: number, grid?: GridTile) => {
