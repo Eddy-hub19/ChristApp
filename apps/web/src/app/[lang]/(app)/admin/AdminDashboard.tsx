@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { Search } from "lucide-react";
+import { Activity, Bell, Clapperboard, Puzzle, Search, Users, X, type LucideIcon } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -25,9 +25,13 @@ import styles from "./admin.module.scss";
 
 type AdminTab = "users" | "processes" | "puzzles" | "watch" | "push";
 type Filter = "all" | "new" | "active" | "muted";
+type Sort = "new" | "seen" | "name";
 
 const TABS: AdminTab[] = ["users", "processes", "puzzles", "watch", "push"];
 const FILTERS: Filter[] = ["all", "new", "active", "muted"];
+const SORTS: Sort[] = ["new", "seen", "name"];
+const TAB_ICONS: Record<AdminTab, LucideIcon> = { users: Users, processes: Activity, puzzles: Puzzle, watch: Clapperboard, push: Bell };
+const TAB_STORAGE_KEY = "christapp:adminTab";
 const EMPTY_MEMBERS: AdminMember[] = [];
 const EMPTY_MUTES: Record<string, number> = {};
 const NEW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -38,7 +42,23 @@ const PAGE_SIZE = 30;
 export default function AdminDashboard() {
   const t = useTranslations("admin");
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<AdminTab>("users");
+  const [tab, setTabState] = useState<AdminTab>("users");
+  const [sort, setSort] = useState<Sort>("new");
+  /* Открытую вкладку помним (после монтирования - чтобы не ломать гидрацию): обновление страницы не сбрасывает на «Пользователи». */
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(TAB_STORAGE_KEY) as AdminTab | null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- читаем localStorage только после монтирования (гидрация)
+      if (saved && TABS.includes(saved)) setTabState(saved);
+    } catch {}
+  }, []);
+  const setTab = useCallback((next: AdminTab) => {
+    setTabState(next);
+    try {
+      window.localStorage.setItem(TAB_STORAGE_KEY, next);
+    } catch {}
+    window.scrollTo?.({ top: 0 });
+  }, []);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -96,9 +116,23 @@ export default function AdminDashboard() {
     return () => window.clearInterval(id);
   }, []);
 
-  const sorted = useMemo(
-    () => [...members].sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt)),
-    [members],
+  const sorted = useMemo(() => {
+    const seen = (m: AdminMember) => (m.lastSeenAt ? +new Date(m.lastSeenAt) : 0);
+    const label = (m: AdminMember) => (m.nickname ?? m.username).toLowerCase();
+    const byNew = (a: AdminMember, b: AdminMember) => +new Date(b.createdAt) - +new Date(a.createdAt);
+    return [...members].sort(
+      sort === "seen" ? (a, b) => seen(b) - seen(a) || byNew(a, b) : sort === "name" ? (a, b) => label(a).localeCompare(label(b)) : byNew,
+    );
+  }, [members, sort]);
+
+  const stats = useMemo(
+    () => ({
+      all: members.length,
+      new: members.filter((m) => now - new Date(m.createdAt).getTime() < NEW_MS).length,
+      active: members.filter((m) => m.isActive).length,
+      muted: members.filter((m) => m.id in mutes).length,
+    }),
+    [members, mutes, now],
   );
 
   const filtered = useMemo(() => {
@@ -168,15 +202,21 @@ export default function AdminDashboard() {
             onClick={() => setTab(id)}
             onKeyDown={onTabKey}
           >
-            {id === "users"
-              ? t("tabUsers")
-              : id === "processes"
-                ? t("tabProcesses")
-                : id === "puzzles"
-                  ? t("tabPuzzles")
-                  : id === "watch"
-                    ? t("tabWatch")
-                    : t("tabPush")}
+            {(() => {
+              const Icon = TAB_ICONS[id];
+              return <Icon size={16} aria-hidden className={styles.segmentIcon} />;
+            })()}
+            <span className={styles.segmentLabel}>
+              {id === "users"
+                ? t("tabUsers")
+                : id === "processes"
+                  ? t("tabProcesses")
+                  : id === "puzzles"
+                    ? t("tabPuzzles")
+                    : id === "watch"
+                      ? t("tabWatch")
+                      : t("tabPush")}
+            </span>
           </button>
         ))}
       </div>
@@ -199,6 +239,23 @@ export default function AdminDashboard() {
         </div>
       ) : (
         <div id="admin-panel-users" role="tabpanel" aria-labelledby="admin-tab-users" className={styles.usersPanel}>
+          <div className={styles.statTiles}>
+            {FILTERS.map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={filter === id}
+                className={`${styles.statTile} ${filter === id ? styles.statTileActive : ""}`}
+                onClick={() => setFilter(id)}
+              >
+                <span className={styles.statTileValue}>{stats[id]}</span>
+                <span className={styles.statTileLabel}>
+                  {t(id === "all" ? "statTotal" : id === "new" ? "statNew" : id === "active" ? "statActive" : "statMuted")}
+                </span>
+              </button>
+            ))}
+          </div>
+
           <label className={styles.search}>
             <Search size={16} aria-hidden />
             <input
@@ -210,20 +267,21 @@ export default function AdminDashboard() {
               autoComplete="off"
               spellCheck={false}
             />
+            {search ? (
+              <button type="button" className={styles.searchClear} onClick={() => setSearch("")} aria-label={t("clearSearch")}>
+                <X size={16} aria-hidden />
+              </button>
+            ) : null}
+            <select className={styles.sortSelect} value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label={t("sortLabel")}>
+              {SORTS.map((id) => (
+                <option key={id} value={id}>
+                  {t(`sort_${id}`)}
+                </option>
+              ))}
+            </select>
           </label>
 
-          <div className={styles.filters} role="group" aria-label={t("filtersAria")}>
-            {FILTERS.map((id) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={filter === id}
-                className={`${styles.filterPill} ${filter === id ? styles.filterPillActive : ""}`}
-                onClick={() => setFilter(id)}
-              >
-                {t(`filter_${id}`)}
-              </button>
-            ))}
+          <div className={styles.filters}>
             <span className={styles.count} role="status" aria-live="polite">
               {t("found", { count: filtered.length })}
             </span>

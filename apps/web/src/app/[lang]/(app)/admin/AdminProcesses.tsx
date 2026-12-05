@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { ChevronDown, Pause, Play, RefreshCw } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import {
@@ -25,33 +26,62 @@ function formatUptime(totalSec: number): string {
   return `${m}м ${totalSec % 60}с`;
 }
 
-/** Мини-график по ряду значений (inline SVG, без библиотек). */
+/** Мини-график по ряду значений (inline SVG, без библиотек): линия с мягкой заливкой под ней. */
 function Sparkline({ values }: { values: number[] }) {
+  const gid = useId();
   if (values.length < 2) return <div className={styles.sparkEmpty} />;
   const max = Math.max(...values, 1);
   const w = 100;
-  const h = 28;
-  const points = values
-    .map(
-      (v, i) =>
-        `${((i / (values.length - 1)) * w).toFixed(2)},${(h - (v / max) * (h - 2) - 1).toFixed(2)}`,
-    )
-    .join(" ");
+  const h = 36;
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * w, h - (v / max) * (h - 3) - 1.5] as const);
+  const line = pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
+  const [lx, ly] = pts[pts.length - 1];
   return (
-    <svg
-      className={styles.spark}
-      viewBox={`0 0 ${w} ${h}`}
-      preserveAspectRatio="none"
-      aria-hidden
-    >
-      <polyline
-        points={points}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        vectorEffect="non-scaling-stroke"
-      />
+    <svg className={styles.spark} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden>
+      <defs>
+        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="currentColor" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <polygon points={`0,${h} ${line} ${w},${h}`} fill={`url(#${gid})`} />
+      <polyline points={line} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <circle cx={lx} cy={ly} r="1.6" fill="currentColor" vectorEffect="non-scaling-stroke" />
     </svg>
+  );
+}
+
+const COLLAPSED_KEY = "christapp:adminProcCollapsed";
+
+/** Секция вкладки «Процессы»: заголовок сворачивает её, выбор помним (длинная вкладка не заставляет скроллить мимо ненужного). */
+function ProcSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(COLLAPSED_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- читаем localStorage только после монтирования (гидрация)
+      if (raw && (JSON.parse(raw) as string[]).includes(id)) setCollapsed(true);
+    } catch {}
+  }, [id]);
+  const toggle = () =>
+    setCollapsed((v) => {
+      try {
+        const raw = window.localStorage.getItem(COLLAPSED_KEY);
+        const set = new Set<string>(raw ? (JSON.parse(raw) as string[]) : []);
+        if (v) set.delete(id);
+        else set.add(id);
+        window.localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...set]));
+      } catch {}
+      return !v;
+    });
+  return (
+    <section className={styles.procSection}>
+      <button type="button" className={styles.procToggle} onClick={toggle} aria-expanded={!collapsed}>
+        <h2 className={styles.procHeading}>{title}</h2>
+        <ChevronDown size={16} aria-hidden className={`${styles.procChevron} ${collapsed ? styles.procChevronCollapsed : ""}`} />
+      </button>
+      {collapsed ? null : children}
+    </section>
   );
 }
 
@@ -122,8 +152,7 @@ function FlockSection({ arenas, says, maps }: { arenas: AdminFlockArena[]; says:
   const t = useTranslations("admin");
   const ms = (v: number) => t("procFlockMs", { value: v.toFixed(1) });
   return (
-    <section className={styles.procSection}>
-      <h2 className={styles.procHeading}>{t("procSecFlock")}</h2>
+    <ProcSection id="flock" title={t("procSecFlock")}>
       <FlockMapControl arenas={arenas} maps={maps} />
       {arenas.length === 0 ? <p className={styles.metaSmall}>{t("procFlockNone")}</p> : null}
       {arenas.map((a) => (
@@ -167,7 +196,7 @@ function FlockSection({ arenas, says, maps }: { arenas: AdminFlockArena[]; says:
         </div>
       ))}
       <FlockSays says={says} />
-    </section>
+    </ProcSection>
   );
 }
 
@@ -254,8 +283,7 @@ function CpuBenchmark({ active }: { active: boolean }) {
   const result = run.data ?? latest.data ?? null;
 
   return (
-    <section className={styles.procSection}>
-      <h2 className={styles.procHeading}>{t("procSecBench")}</h2>
+    <ProcSection id="bench" title={t("procSecBench")}>
       <div className={styles.benchRow}>
         <button type="button" className={styles.benchBtn} onClick={() => run.mutate()} disabled={run.isPending}>
           {run.isPending ? t("procBenchRunning") : t("procBenchButton")}
@@ -297,14 +325,15 @@ function CpuBenchmark({ active }: { active: boolean }) {
       ) : (
         <p className={styles.metaSmall}>{latest.isLoading ? t("procLoading") : t("procBenchNone")}</p>
       )}
-    </section>
+    </ProcSection>
   );
 }
 
 export default function AdminProcesses({ active }: { active: boolean }) {
   const t = useTranslations("admin");
   const queryClient = useQueryClient();
-  const query = useQuery(adminServerQueryOptions(active));
+  const [paused, setPaused] = useState(false);
+  const query = useQuery(adminServerQueryOptions(active && !paused));
   const latencyRun = useMutation({
     mutationFn: runAdminDbLatency,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.server() }),
@@ -339,7 +368,7 @@ export default function AdminProcesses({ active }: { active: boolean }) {
 
   return (
     <div className={styles.procRoot}>
-      <div className={styles.healthBar}>
+      <div className={`${styles.healthBar} ${styles[`healthBar_${health.overall}`]}`}>
         <Dot level={health.overall} />
         <strong>
           {health.overall === "ok"
@@ -351,16 +380,26 @@ export default function AdminProcesses({ active }: { active: boolean }) {
         <span className={styles.meta}>
           {t("procUptime")}: {formatUptime(data.process.uptimeSec)}
         </span>
+        <span className={styles.healthTools}>
+          <button type="button" className={styles.iconBtn} onClick={() => setPaused((v) => !v)} aria-pressed={paused} title={paused ? t("procResume") : t("procPause")}>
+            {paused ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />}
+            <span>{paused ? t("procResume") : t("procPause")}</span>
+          </button>
+          <button type="button" className={styles.iconBtn} onClick={() => void query.refetch()} disabled={query.isFetching} title={t("procRefresh")}>
+            <RefreshCw size={15} aria-hidden className={query.isFetching ? styles.spin : undefined} />
+            <span>{t("procRefresh")}</span>
+          </button>
+        </span>
       </div>
       <p className={styles.meta}>
         {t("procUpdated", {
           time: new Date(data.generatedAt).toLocaleTimeString(),
-        })}
+        })}{" "}
+        · {paused ? t("procPaused") : t("procLive")}
         {query.error ? ` · ${t("procLoadFailedGeneric")}` : ""}
       </p>
 
-      <section className={styles.procSection}>
-        <h2 className={styles.procHeading}>{t("procSecProcess")}</h2>
+      <ProcSection id="process" title={t("procSecProcess")}>
         <div className={styles.statGrid}>
           <Stat
             label={t("procCpu")}
@@ -392,10 +431,9 @@ export default function AdminProcesses({ active }: { active: boolean }) {
           />
         </div>
         <p className={styles.metaSmall}>{t("procHistoryHint")}</p>
-      </section>
+      </ProcSection>
 
-      <section className={styles.procSection}>
-        <h2 className={styles.procHeading}>{t("procSecDb")}</h2>
+      <ProcSection id="db" title={t("procSecDb")}>
         <div className={styles.statGrid}>
           <Stat
             label={t("procDbPing")}
@@ -477,7 +515,7 @@ export default function AdminProcesses({ active }: { active: boolean }) {
             <h3 className={styles.procSubheading}>{t("procDbTop")}</h3>
             <ol className={styles.topList}>
               {queries.top.map((q) => (
-                <li key={q.label} className={styles.topRow}>
+                <li key={q.label} className={styles.topRow} style={{ ["--share" as string]: `${Math.round((q.count / Math.max(...queries.top.map((x) => x.count), 1)) * 100)}%` }}>
                   <span className={styles.topLabel}>{q.label}</span>
                   <span className={styles.topValue}>
                     {t("procDbTopValue", { count: q.count, perSec: q.perSec, ms: q.avgMs })}
@@ -488,10 +526,9 @@ export default function AdminProcesses({ active }: { active: boolean }) {
           </>
         ) : null}
         <p className={styles.metaSmall}>{t("procHistoryHint")}</p>
-      </section>
+      </ProcSection>
 
-      <section className={styles.procSection}>
-        <h2 className={styles.procHeading}>{t("procSecRealtime")}</h2>
+      <ProcSection id="realtime" title={t("procSecRealtime")}>
         <div className={styles.statGrid}>
           <Stat
             label={t("procSockets")}
@@ -513,14 +550,13 @@ export default function AdminProcesses({ active }: { active: boolean }) {
             })}
           />
         </div>
-      </section>
+      </ProcSection>
 
       <FlockSection arenas={data.flock?.arenas ?? []} says={data.flock?.says ?? []} maps={data.flock?.maps} />
 
       <CpuBenchmark active={active} />
 
-      <section className={styles.procSection}>
-        <h2 className={styles.procHeading}>{t("procSecHost")}</h2>
+      <ProcSection id="host" title={t("procSecHost")}>
         <div className={styles.statGrid}>
           <Stat
             label={t("procLoad")}
@@ -538,7 +574,7 @@ export default function AdminProcesses({ active }: { active: boolean }) {
             sub={`${t("procPid")} ${data.process.pid}`}
           />
         </div>
-      </section>
+      </ProcSection>
     </div>
   );
 }

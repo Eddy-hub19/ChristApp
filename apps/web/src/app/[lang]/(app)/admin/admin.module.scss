@@ -6,6 +6,13 @@
   width: 100%;
   max-width: 720px;
   margin: 0 auto;
+
+  /* На широком экране панель растягивается: метрики и карточки не жмутся в узкую колонку. */
+  @media (min-width: 900px) {
+    max-width: 1080px;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
   padding: max(8px, env(safe-area-inset-top, 0px)) 12px calc(20px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
   color: var(--foreground);
@@ -64,8 +71,11 @@
   color: var(--text-muted);
 }
 
-/* Сегмент-перемикач */
+/* Сегмент-перемикач: липкий, чтобы вкладки были под рукой при прокрутке длинных списков. */
 .segment {
+  position: sticky;
+  top: 52px;
+  z-index: 4;
   display: flex;
   gap: 4px;
   margin: 0 0 12px;
@@ -77,6 +87,11 @@
 
 .segmentBtn {
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
   min-height: 38px;
   font-family: var(--ui-font);
   font-size: 14px;
@@ -93,6 +108,21 @@
   &:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: -2px;
+  }
+}
+
+.segmentIcon {
+  flex-shrink: 0;
+}
+
+/* На узком телефоне подписи вкладок прячем (остаётся иконка); у активной вкладки подпись видна всегда. */
+@media (max-width: 520px) {
+  .segmentBtn {
+    padding: 0 6px;
+    font-size: 13px;
+  }
+  .segmentBtn:not(.segmentBtnActive) .segmentLabel {
+    display: none;
   }
 }
 
@@ -613,7 +643,7 @@
 .spark,
 .sparkEmpty {
   width: 100%;
-  height: 28px;
+  height: 40px;
   margin-top: 4px;
   color: color-mix(in srgb, var(--accent) 85%, var(--foreground));
 }
@@ -641,6 +671,8 @@
 }
 
 .topRow {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -650,6 +682,18 @@
   background: var(--surface-elevated);
   border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
   font-size: 13px;
+}
+
+/* Доля запроса от самого частого - тонкая полоса под строкой. */
+.topRow::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: var(--share, 0);
+  background: color-mix(in srgb, var(--accent) 70%, transparent);
+  border-radius: 0 3px 3px 0;
 }
 
 .topLabel {
@@ -773,4 +817,192 @@
 .minus {
   color: #e5484d;
   font-weight: 700;
+}
+
+/* --- Пользователи: плитки-статистика (они же фильтры) и сортировка --- */
+.statTiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+
+  @media (max-width: 520px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.statTile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: flex-start;
+  min-height: 60px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
+  background: var(--surface-elevated);
+  color: var(--foreground);
+  font-family: var(--ui-font);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line-soft));
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.statTileActive {
+  border-color: color-mix(in srgb, var(--accent) 65%, var(--line-soft));
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface-elevated));
+}
+
+.statTileValue {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.statTileLabel {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.searchClear {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--foreground);
+  }
+}
+
+.sortSelect {
+  flex-shrink: 0;
+  max-width: 150px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* --- Процессы: сворачиваемые секции, статус и управление обновлением --- */
+.procToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+.procChevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 0.18s ease;
+}
+
+.procChevronCollapsed {
+  transform: rotate(-90deg);
+}
+
+.healthBar_ok {
+  border-color: color-mix(in srgb, #22c55e 40%, var(--line-soft));
+  background: color-mix(in srgb, #22c55e 9%, var(--surface-elevated));
+}
+.healthBar_warn {
+  border-color: color-mix(in srgb, #f59e0b 50%, var(--line-soft));
+  background: color-mix(in srgb, #f59e0b 12%, var(--surface-elevated));
+}
+.healthBar_bad {
+  border-color: color-mix(in srgb, #ef4444 55%, var(--line-soft));
+  background: color-mix(in srgb, #ef4444 14%, var(--surface-elevated));
+}
+
+.healthTools {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: var(--ui-font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  &[aria-pressed="true"] {
+    border-color: color-mix(in srgb, var(--accent) 60%, var(--line-soft));
+    background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.spin {
+  animation: adminSpin 0.9s linear infinite;
+}
+
+@keyframes adminSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+/* На телефоне кнопки управления - только иконки. */
+@media (max-width: 520px) {
+  .iconBtn span {
+    display: none;
+  }
 }
