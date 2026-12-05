@@ -1899,6 +1899,9 @@
       "streakAwardSum": "#1 streak reward: +{count} rubies"
     },
     "bonuses": {
+      "heart": "Heart",
+      "gift": "Gift",
+      "candy": "Lollipop",
       "wings": "Wings",
       "pipe": "Shepherd's pipe",
       "speed": "Speed boost",

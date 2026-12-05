@@ -16,7 +16,7 @@ import { SNOW_FX_MS, drawCottageSmoke, drawSnowBalls, drawSnowField, drawSnowFx,
 import { drawTreasureDecor, drawTreasureMinimap, drawTreasureWorld, drawSharkFin, drawWaterGlow, drawWaterWarning, twDistanceToWater, twInWater } from "./flockTreasure";
 import { drawIceMinimap, paintIceCracks, paintIceRink } from "./flockIce";
 import { CANDY_MAP_ID, JELLY_KINDS, drawCandyMinimap, drawRiverMinimap, paintChocolateTile, paintGiantCandy, paintCandyZone, paintCookie } from "./flockCandy";
-import { BONUS_WORLD_SIZE, BOSS_MARK_COLOR, THORN_SPRITE_FILL, bonusFullSprite, drawCreatureCached, drawDigits, nameSprite, pastureTile, sunlightPattern, prefersReducedMotion, phraseBubbleSprite, STAR_WORLD_R, starShadowSprite, starSprite, starTailSprite, thornSprite, type ThornKind } from "./flockSprites";
+import { BONUS_WORLD_SIZE, BOSS_MARK_COLOR, THORN_SPRITE_FILL, bonusFullSprite, drawCreatureCached, drawDigits, nameSprite, pastureTile, sunlightPattern, prefersReducedMotion, phraseBubbleSprite, STAR_WORLD_R, lollipopSprite, starShadowSprite, starSprite, starTailSprite, thornSprite, type ThornKind } from "./flockSprites";
 
 export { drawCreature };
 import { viewScale } from "./flockModel";
@@ -68,6 +68,9 @@ const BONUS_STYLE: Record<string, { color: string; icon: string }> = {
   jar: { color: "#8dffb0", icon: "✨" },
   boost: { color: "#ff9f43", icon: "🚀" },
   wings: { color: "#9fd2ff", icon: "🪽" },
+  heart: { color: "#ff4d6d", icon: "❤️" },
+  gift: { color: "#b36bff", icon: "🎁" },
+  candy: { color: "#ff5c7a", icon: "🍭" },
 };
 export const BONUS_ICON: Record<string, string> = Object.fromEntries(Object.entries(BONUS_STYLE).map(([k, v]) => [k, v.icon]));
 export const BONUS_COLOR: Record<string, string> = Object.fromEntries(Object.entries(BONUS_STYLE).map(([k, v]) => [k, v.color]));
@@ -559,12 +562,16 @@ function drawStars(ctx: CanvasRenderingContext2D, m: FlockModel, time: number, x
       ctx.globalAlpha = Math.min(1, p * 4);
       // хвіст: короткий, вкорочується біля землі
       const tail = R * (1 + 2.4 * (1 - p));
-      ctx.drawImage(starTailSprite(), s.x - R * 0.55, s.y - rise - R * 0.4 - tail, R * 1.1, tail);
-      ctx.drawImage(starSprite(s.id), s.x - R * 1.6, s.y - rise - R * 1.6, R * 3.2, R * 3.2);
+      if (s.k === 1) {
+        ctx.drawImage(lollipopSprite(), s.x - R * 1.6, s.y - rise - R * 1.6, R * 3.2, R * 3.2);
+      } else {
+        ctx.drawImage(starTailSprite(), s.x - R * 0.55, s.y - rise - R * 0.4 - tail, R * 1.1, tail);
+        ctx.drawImage(starSprite(s.id), s.x - R * 1.6, s.y - rise - R * 1.6, R * 3.2, R * 3.2);
+      }
       ctx.globalAlpha = 1;
     } else {
       const sz = R * 3.2 * (1 + Math.sin(time * 5 + s.id) * 0.06);
-      ctx.drawImage(starSprite(s.id), s.x - sz / 2, s.y - sz / 2, sz, sz);
+      ctx.drawImage(s.k === 1 ? lollipopSprite() : starSprite(s.id), s.x - sz / 2, s.y - sz / 2, sz, sz);
     }
   }
 }

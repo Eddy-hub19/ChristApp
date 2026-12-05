@@ -624,3 +624,46 @@ export function MazeIcon(props: ColorIconProps) {
     </ColorIconSvg>
   );
 }
+
+/** Бонус «Серце» (друге життя): глянцеве червоне серце. */
+export function HeartIcon(props: ColorIconProps) {
+  const g = useGradient("#ff7a9a", "#d6244f");
+  return (
+    <ColorIconSvg {...props}>
+      <defs>{g.def}</defs>
+      <path d="M12 21C5 15.6 2.8 12 2.8 8.6A4.9 4.9 0 0112 6.4a4.9 4.9 0 019.2 2.2C21.2 12 19 15.6 12 21z" fill={g.fill} {...stroke} />
+      <path d="M6 8.4a2.7 2.7 0 012.4-2" stroke="#fff" strokeOpacity=".8" strokeWidth="1.5" strokeLinecap="round" fill="none" />
+    </ColorIconSvg>
+  );
+}
+
+/** Бонус «Подарунок»: святкова коробка з бантом, зірочкою й конфеті. */
+export function GiftIcon(props: ColorIconProps) {
+  const g = useGradient("#9be07a", "#34a853");
+  return (
+    <ColorIconSvg {...props}>
+      <defs>{g.def}</defs>
+      <path d="M4 10.5h16V20.5H4z" fill={g.fill} {...stroke} />
+      <path d="M3 7.5h18v3.2H3z" fill="#ff5c8a" {...stroke} />
+      <path d="M10.6 7.5h2.8v13h-2.8z" fill="#ffd24a" {...stroke} />
+      <path d="M12 7.4C10.2 3.6 6.6 4 7.2 6.1c.4 1.3 2.6 1.4 4.8 1.3zM12 7.4c1.8-3.8 5.4-3.4 4.8-1.3-.4 1.3-2.6 1.4-4.8 1.3z" fill="#ff5c8a" {...stroke} />
+      <circle cx="20.6" cy="3.6" r=".9" fill="#5cb8ff" />
+      <circle cx="3.2" cy="4.2" r=".8" fill="#ffd24a" />
+      <path d="M21 14.2l.5 1.1 1.1.5-1.1.5-.5 1.1-.5-1.1-1.1-.5 1.1-.5z" fill="#ffd24a" />
+    </ColorIconSvg>
+  );
+}
+
+/** Бонус «Льодяник»: біло-червоний круглий льодяник на паличці. */
+export function CandyIcon(props: ColorIconProps) {
+  return (
+    <ColorIconSvg {...props}>
+      <path d="M12.6 13.4L18.8 21" stroke="#f4eadf" strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M12.6 13.4L18.8 21" stroke={INK} strokeWidth=".6" strokeLinecap="round" strokeOpacity=".5" />
+      <circle cx="10" cy="9.6" r="7.2" fill="#fff" {...stroke} />
+      <path d="M10 9.6L10 2.4a7.2 7.2 0 014.6 1.7zM10 9.6l6.4 3.7a7.2 7.2 0 01-4.9 3.3zM10 9.6L5.6 15.4a7.2 7.2 0 01-2.6-5.6zM10 9.6L3.6 6A7.2 7.2 0 018 2.9z" fill="#e8344e" />
+      <circle cx="10" cy="9.6" r="7.2" fill="none" {...stroke} />
+      <circle cx="10" cy="9.6" r="1.3" fill="#fff" stroke={INK} strokeWidth=".8" />
+    </ColorIconSvg>
+  );
+}

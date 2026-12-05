@@ -197,7 +197,7 @@ describe('Снежная деревня: арена', () => {
     const aMass = a.cells[0].mass;
     w.queueSnowball(a.id);
     run(w, 1);
-    expect(b.cells[0].mass).toBeCloseTo(200 - S.ball.damage, 3);
+    expect(b.cells[0].mass).toBeCloseTo(200 - Math.max(S.ball.damageMin, 200 * S.ball.damagePct), 3);
     expect(a.cells[0].mass).toBeCloseTo(aMass, 3);
     expect(a.snowballs).toBe(1);
     const hit = w.snowHitEvents.length ? w.snowHitEvents : [];
@@ -214,7 +214,7 @@ describe('Снежная деревня: арена', () => {
     }
     const hit = events.find((e) => e.k === 1)!;
     expect(hit.pid).toBe(b.id);
-    expect(hit.m).toBe(S.ball.damage);
+    expect(hit.m).toBe(Math.max(S.ball.damageMin, 200 * S.ball.damagePct));
   });
 
   it('масса не падает ниже минимальной (startMass): остаток маленькой клетки сохраняется', () => {
@@ -229,7 +229,7 @@ describe('Снежная деревня: арена', () => {
     a.angle = 0.3; // курсор чуть выше цели, цель в конусе
     w.queueSnowball(a.id);
     run(w, 1);
-    expect(b.cells[0].mass).toBeCloseTo(200 - S.ball.damage, 3);
+    expect(b.cells[0].mass).toBeCloseTo(200 - Math.max(S.ball.damageMin, 200 * S.ball.damagePct), 3);
   });
 
   it('вне конуса и дальности бросок идёт по курсору и не попадает', () => {
@@ -311,5 +311,18 @@ describe('Снежная деревня: арена', () => {
     expect(snap.balls.length).toBe(S.ball.fieldCap);
     expect(snap.carry).toBe(S.ball.maxCarry);
     expect(new FlockWorld(seeded(2), 0).snowSnapshot(1)).toBeUndefined();
+  });
+
+  it('урон пропорционален массе: большая овечка теряет больше, маленькая меньше', () => {
+    const big = duel(1000);
+    big.w.queueSnowball(big.a.id);
+    run(big.w, 1);
+    const small = duel(100);
+    small.w.queueSnowball(small.a.id);
+    run(small.w, 1);
+    const lostBig = 1000 - big.b.cells[0].mass;
+    const lostSmall = 100 - small.b.cells[0].mass;
+    expect(lostBig).toBeGreaterThan(lostSmall);
+    expect(Math.abs(lostBig - 1000 * S.ball.damagePct)).toBeLessThan(10);
   });
 });
