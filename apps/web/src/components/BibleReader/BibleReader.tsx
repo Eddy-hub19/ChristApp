@@ -245,6 +245,8 @@ export default function BibleReader({
   /** «Стих дня» показывается при входе в Библию; уходит при переходе на другую главу или по крестику (до завтра). */
   const [votdEntry, setVotdEntry] = useState<VerseOfTheDayRef | null>(null);
   const [votdShareText, setVotdShareText] = useState<string | null>(null);
+  /** Текст толкования, который отправляем в чат кнопкой «Поделиться» в окне толкования. */
+  const [commentaryShareText, setCommentaryShareText] = useState<string | null>(null);
   useEffect(() => {
     if (!isVerseOfTheDayDismissedToday()) setVotdEntry(getVerseOfTheDay());
   }, []);
@@ -478,6 +480,15 @@ export default function BibleReader({
       return true;
     },
     [socket, votdShareText, votdEntry, books],
+  );
+
+  const handleShareCommentary = useCallback(
+    (target: ShareTarget): boolean => {
+      if (!socket?.connected || !commentaryShareText) return false;
+      socket.emit("sendMessage", { roomId: target.roomId, content: commentaryShareText });
+      return true;
+    },
+    [socket, commentaryShareText],
   );
 
   const handleOpenShare = useCallback(() => {
@@ -1720,6 +1731,11 @@ export default function BibleReader({
           verse={commentaryVerse}
           hasIntro={Boolean(commentaryIndex?.hasIntro)}
           onClose={() => setCommentaryVerse(null)}
+          onShareToChat={(text) => {
+            requestShareTargets();
+            setCommentaryShareText(text);
+            setIsShareModalOpen(true);
+          }}
         />
       )}
       {noteTarget && (
@@ -1785,8 +1801,11 @@ export default function BibleReader({
         onClose={() => {
           setIsShareModalOpen(false);
           setVotdShareText(null);
+          setCommentaryShareText(null);
         }}
-        onSelectTarget={votdShareText ? handleShareVotd : handleShareToTarget}
+        onSelectTarget={
+          commentaryShareText ? handleShareCommentary : votdShareText ? handleShareVotd : handleShareToTarget
+        }
       />
     </section>
   );
