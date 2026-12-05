@@ -7,6 +7,15 @@ import { track } from "@/lib/analytics";
 const VERSE_SHARE_META_PREFIX = "[[verse-share:";
 const VERSE_SHARE_META_SUFFIX = "]]";
 
+/** Максимум символов в тексте уведомления (как на сервере, push-text.ts): длинные сообщения не растягивают баннер. */
+export const NOTIFICATION_BODY_MAX_LEN = 220;
+
+function limitNotificationBody(text: string) {
+  return text.length <= NOTIFICATION_BODY_MAX_LEN
+    ? text
+    : `${text.slice(0, NOTIFICATION_BODY_MAX_LEN - 1).trimEnd()}…`;
+}
+
 type ChatNotificationPayload = {
   title: string;
   body: string;
@@ -15,6 +24,10 @@ type ChatNotificationPayload = {
 };
 
 export function normalizeNotificationBody(rawBody: string) {
+  return limitNotificationBody(buildNotificationBody(rawBody));
+}
+
+function buildNotificationBody(rawBody: string) {
   const withoutReply = stripLegacyReplyPrefix(String(rawBody ?? ""));
   if (parseFlockInvite(withoutReply)) return "🐑 Запрошення в Отару";
   if (withoutReply.startsWith(VERSE_SHARE_META_PREFIX)) {
