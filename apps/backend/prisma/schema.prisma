@@ -43,6 +43,7 @@ model User {
   memberships       RoomMember[]
   roomReadStates    RoomReadState[]
   savedVerses       SavedVerse[]
+  profileNotes      ProfileNote[]
   verseHighlights   VerseHighlight[]
   reactions         Reaction[]
   messagePins       MessagePin[]      @relation("MessagePinnedBy")
@@ -250,6 +251,17 @@ model SavedVerse {
 
   @@unique([userId, book, chapter, verse, translation])
   @@index([userId, savedAt])
+}
+
+/// Личная заметка в профиле (не привязана к стиху). Видна всем, кто открывает профиль.
+model ProfileNote {
+  id        String   @id @default(uuid())
+  userId    String
+  text      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 /// Цвет подсветки стиха. Ключ - код книги (USFM), глава, стих: подсветка общая для всех переводов.

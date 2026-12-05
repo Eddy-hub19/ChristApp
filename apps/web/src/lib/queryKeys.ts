@@ -47,6 +47,7 @@ export const queryKeys = {
   verses: {
     saved: () => ["verses", "saved"] as const,
     highlights: () => ["verses", "highlights"] as const,
+    collection: (userId: string) => ["verses", "collection", userId] as const,
   },
   commentary: {
     chapter: (book: number, chapter: number) =>

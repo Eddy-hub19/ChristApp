@@ -168,4 +168,55 @@ export class VersesService {
     }
     return { ok: true };
   }
+
+  // Заметки профиля (свободный текст)
+  async getNotes(userId: string) {
+    return this.prisma.profileNote.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, text: true, createdAt: true },
+    });
+  }
+
+  async addNote(userId: string, text: string) {
+    const clean = (text ?? '').trim().slice(0, 2000);
+    if (!clean) throw new BadRequestException('Пустая заметка');
+    const count = await this.prisma.profileNote.count({ where: { userId } });
+    if (count >= 200) throw new BadRequestException('Слишком много заметок');
+    return this.prisma.profileNote.create({
+      data: { userId, text: clean },
+      select: { id: true, text: true, createdAt: true },
+    });
+  }
+
+  async deleteNote(userId: string, noteId: string) {
+    const res = await this.prisma.profileNote.deleteMany({
+      where: { id: noteId, userId },
+    });
+    if (res.count === 0) throw new NotFoundException('Заметка не найдена');
+    return { ok: true };
+  }
+
+  // Публичная часть профиля: что человек добавил себе (стихи с заметками и свободные заметки)
+  async getPublicCollection(userId: string) {
+    const [verses, notes] = await Promise.all([
+      this.prisma.savedVerse.findMany({
+        where: { userId },
+        orderBy: { savedAt: 'desc' },
+        take: 200,
+        select: {
+          id: true,
+          book: true,
+          chapter: true,
+          verse: true,
+          text: true,
+          translation: true,
+          note: true,
+          savedAt: true,
+        },
+      }),
+      this.getNotes(userId),
+    ]);
+    return { verses, notes };
+  }
 }

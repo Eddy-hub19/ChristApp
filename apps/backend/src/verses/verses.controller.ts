@@ -100,6 +100,26 @@ export class VersesController {
     );
   }
 
+  @Get('notes')
+  getNotes(@Req() req) {
+    return this.versesService.getNotes(req.user.id);
+  }
+
+  @Post('notes')
+  addNote(@Req() req, @Body() dto: { text?: string }) {
+    return this.versesService.addNote(req.user.id, String(dto.text ?? ''));
+  }
+
+  @Delete('notes/:noteId')
+  deleteNote(@Req() req, @Param('noteId') noteId: string) {
+    return this.versesService.deleteNote(req.user.id, noteId);
+  }
+
+  @Get('user/:userId')
+  getUserCollection(@Param('userId') userId: string) {
+    return this.versesService.getPublicCollection(userId);
+  }
+
   @Patch(':verseId/note')
   updateNote(
     @Req() req,
