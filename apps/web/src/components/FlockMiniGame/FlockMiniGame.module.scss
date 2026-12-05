@@ -612,8 +612,15 @@
   bottom: max(10px, env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   margin: 0;
-  font-size: 12px;
-  opacity: 0.6;
+  padding: 6px 14px;
+  border-radius: 999px;
+  /* Плашка с тёмной подложкой: на светлых картах (снег) прежний полупрозрачный текст терялся. */
+  background: rgba(14, 18, 26, 0.72);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
   pointer-events: none;
 }
 
