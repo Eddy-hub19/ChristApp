@@ -588,6 +588,27 @@
       "defaultBody": "We moved: https://christapp.ddns.net. This site will stop working soon. Please switch to the new one!"
     }
   },
+  "profileCollection": {
+    "title": "Added",
+    "verses": "Verses",
+    "notes": "Notes",
+    "addVerse": "Add a verse",
+    "addVerseHint": "The Bible opens: pick a verse and tap “Save”.",
+    "addNote": "Note",
+    "notePlaceholder": "A thought, a prayer, a reading plan…",
+    "add": "Add",
+    "cancel": "Cancel",
+    "emptyOwn": "Nothing yet. Add a verse from the Bible or your own note.",
+    "emptyOther": "Nothing added yet.",
+    "remove": "Delete",
+    "viewTitle": "Profile",
+    "back": "Back",
+    "notFound": "Profile not found",
+    "openProfile": "Open profile",
+    "verseNote": "My note",
+    "settingsClose": "Close settings",
+    "memberSince": "In the app since {date}"
+  },
   "profile": {
     "supportTitle": "Support",
     "supportText": "Questions, bugs or ideas — message me on Telegram",

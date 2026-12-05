@@ -19,7 +19,7 @@
 .rowTitle {
   flex: 1;
   min-width: 0;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -28,7 +28,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
@@ -299,7 +299,7 @@
 }
 
 :global(html[data-design="v2"]) .rowTitle {
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
 }
 

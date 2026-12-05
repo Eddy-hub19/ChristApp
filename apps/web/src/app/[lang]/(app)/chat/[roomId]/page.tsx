@@ -566,6 +566,7 @@ function findDirectRoomByUserId(
 
 export default function ChatPageDetails() {
   const t = useTranslations("chat");
+  const tCollection = useTranslations("profileCollection");
   const tGuess = useTranslations("guessCharacter");
   const tPuzzle = useTranslations("puzzle");
   const tFlock = useTranslations("flock");
@@ -4293,6 +4294,19 @@ export default function ChatPageDetails() {
                   onClick={handleProfileModalWrite}
                 >
                   {t("profileWriteMessage")}
+                </button>
+              ) : null}
+              {profileModalUser.id && profileModalUser.id !== user?.id ? (
+                <button
+                  type="button"
+                  className={styles.profilePreviewWriteButton}
+                  onClick={() => {
+                    const id = profileModalUser.id;
+                    closeUserProfileModal();
+                    router.push(`/profile/${id}`);
+                  }}
+                >
+                  {tCollection("openProfile")}
                 </button>
               ) : null}
             </div>

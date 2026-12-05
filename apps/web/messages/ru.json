@@ -588,6 +588,27 @@
       "defaultBody": "Мы переехали: https://christapp.ddns.net. Этот сайт скоро перестанет работать. Переходите на новый!"
     }
   },
+  "profileCollection": {
+    "title": "Добавлено",
+    "verses": "Стихи",
+    "notes": "Заметки",
+    "addVerse": "Добавить стих",
+    "addVerseHint": "Откроется Библия: выберите стих и нажмите «Сохранить».",
+    "addNote": "Заметка",
+    "notePlaceholder": "Мысль, молитва, план чтения…",
+    "add": "Добавить",
+    "cancel": "Отмена",
+    "emptyOwn": "Пока пусто. Добавьте стих из Библии или свою заметку.",
+    "emptyOther": "Пока ничего не добавлено.",
+    "remove": "Удалить",
+    "viewTitle": "Профиль",
+    "back": "Назад",
+    "notFound": "Профиль не найден",
+    "openProfile": "Открыть профиль",
+    "verseNote": "Моя заметка",
+    "settingsClose": "Закрыть настройки",
+    "memberSince": "В приложении с {date}"
+  },
   "profile": {
     "supportTitle": "Поддержка",
     "supportText": "Вопросы, баги или идеи — пишите в Telegram",

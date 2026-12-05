@@ -75,6 +75,11 @@
       }
     }
 
+    .settingsIcon {
+        transform: rotate(45deg) scale(1.03);
+      }
+    }
+
     .settingsMenu {
       position: absolute;
       top: calc(100% + 10px);
@@ -799,72 +804,6 @@
     }
   }
 
-  .settingsSection {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 12px 12px 6px;
-    border: 1px solid var(--line-soft);
-    border-radius: 14px;
-    background: var(--surface-elevated);
-    color: var(--foreground);
-
-    .settingsSectionTitle {
-      margin: 0;
-      color: var(--foreground);
-      font-weight: 600;
-      font-size: 14px;
-    }
-
-    .settingsToggle {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      padding: 2px 0 6px;
-      border: 0;
-      background: none;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      cursor: pointer;
-    }
-
-    .settingsChevron {
-      flex: none;
-      opacity: 0.7;
-      transition: transform 0.2s ease;
-    }
-
-    .settingsChevronCollapsed {
-      transform: rotate(-90deg);
-    }
-
-    .supportLink {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 8px 0 10px;
-      color: var(--foreground);
-      text-decoration: none;
-    }
-
-    .supportText {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      font-size: 13px;
-      line-height: 1.35;
-      color: var(--text-muted);
-    }
-
-    .supportHandle {
-      font-weight: 700;
-      font-size: 14px;
-      color: var(--accent);
-    }
-  }
-
   .savedVersesSection {
     display: flex;
     flex-direction: column;
@@ -1238,7 +1177,6 @@ html[data-theme="dark"] .profile {
   }
 
   .savedVersesSection,
-  .settingsSection,
   .profileEdit {
     border: 1px solid var(--v2-glass-border);
     border-radius: 24px;
@@ -1263,17 +1201,6 @@ html[data-theme="dark"] .profile {
       background: rgba(255, 255, 255, 0.05);
       border-color: var(--v2-glass-border);
       border-radius: 14px;
-    }
-  }
-
-  .settingsSection {
-    padding: 14px 18px 8px;
-    gap: 2px;
-
-    .settingsSectionTitle {
-      color: color-mix(in srgb, var(--v2-text) 72%, transparent);
-      font-size: 15px;
-      font-weight: 600;
     }
   }
 
@@ -1312,4 +1239,139 @@ html[data-theme="dark"] .profile {
 /* Поле «Цвет фона» убрано из редактирования профиля в новом дизайне: фон выбирается в настройках («Фон приложения»). */
 :global(html[data-design="v2"]) .profile .bgColorField {
   display: none;
+}
+
+/* Настройки: отдельная модалка поверх профиля (выше нижнего навбара; вложенные экраны настроек лежат ещё выше, z-index 200). */
+.settingsModal {
+  position: fixed;
+  inset: 0;
+  z-index: 190;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-elevated);
+  color: var(--foreground);
+  padding-top: env(safe-area-inset-top, 0px);
+  animation: settingsModalIn 200ms ease-out;
+}
+
+@keyframes settingsModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.settingsModalHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.settingsModalBack {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.settingsModalTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.settingsModalBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 12px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.settingsModalInner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.settingsGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-elevated) 88%, var(--background));
+}
+
+.menuItem {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.menuHint {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: right;
+}
+
+.menuItemDanger {
+  color: color-mix(in srgb, #d64045 80%, var(--foreground));
+}
+
+.supportLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  color: var(--foreground);
+  text-decoration: none;
+}
+
+.supportText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.supportHandle {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--accent);
 }

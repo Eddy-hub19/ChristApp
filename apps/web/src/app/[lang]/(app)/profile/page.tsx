@@ -44,6 +44,8 @@ import {
 import { useHydrated } from "@/hooks/useHydrated";
 import LanguageSwitcher from "@/components/LanguageSwitcher/LanguageSwitcher";
 import Image from "next/image";
+import { createPortal } from "react-dom";
+import ProfileCollection from "@/components/ProfileCollection/ProfileCollection";
 import { useLocale, useTranslations } from "next-intl";
 import BubbleStyleSettings, { BubbleStyleRow } from "@/components/BubbleStyleSettings/BubbleStyleSettings";
 import { ProfileEditRow, SnowRow } from "@/components/ChatPrefs/ChatPrefsRows";
@@ -76,6 +78,7 @@ function effectiveThemeForegroundHex(
 export default function ProfilePage() {
   const t = useTranslations("profile");
   const tBubbles = useTranslations("bubbleStyles");
+  const tCollection = useTranslations("profileCollection");
   const lang = useLocale();
   const dateLangTag =
     lang === "ua" ? "uk-UA" : lang === "en" ? "en-US" : "ru-RU";
@@ -88,21 +91,6 @@ export default function ProfilePage() {
   const [bubbleSettingsOpen, setBubbleSettingsOpen] = useState(false);
   const [bgSettingsOpen, setBgSettingsOpen] = useState(false);
   const [designBgOpen, setDesignBgOpen] = useState(false);
-  /* Блок «Настройки» по умолчанию свёрнут; выбор помним в этом браузере (читаем после монтирования, чтобы не ломать гидрацию). */
-  const [settingsCollapsed, setSettingsCollapsed] = useState(true);
-  useEffect(() => {
-    try {
-      setSettingsCollapsed(window.localStorage.getItem("christapp:profileSettingsCollapsed") !== "0");
-    } catch {}
-  }, []);
-  const toggleSettingsCollapsed = () => {
-    setSettingsCollapsed((v) => {
-      try {
-        window.localStorage.setItem("christapp:profileSettingsCollapsed", v ? "0" : "1");
-      } catch {}
-      return !v;
-    });
-  };
   const [chatLayoutOpen, setChatLayoutOpen] = useState(false);
   const [fontSettingsOpen, setFontSettingsOpen] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
@@ -112,7 +100,6 @@ export default function ProfilePage() {
   const [pushSyncErrorMessage, setPushSyncErrorMessage] = useState<
     string | null
   >(null);
-  const settingsRef = useRef<HTMLDivElement | null>(null);
   const avatarFileRef = useRef<HTMLInputElement | null>(null);
   const [isAvatarUploading, setIsAvatarUploading] = useState(false);
   const [nickEdit, setNickEdit] = useState("");
@@ -167,6 +154,9 @@ export default function ProfilePage() {
     };
   }, [user]);
 
+  const subScreenOpenRef = useRef(false);
+  subScreenOpenRef.current = bubbleSettingsOpen || chatLayoutOpen || designBgOpen || bgSettingsOpen || fontSettingsOpen;
+
   const pushStatusQuery = useQuery({
     queryKey: pushStatusQueryKey(user?.id),
     queryFn: fetchPushStatusForQuery,
@@ -202,27 +192,12 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (!isSettingsOpen) return;
-
-    const handleOutsideClick = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (settingsRef.current && !settingsRef.current.contains(target)) {
-        setIsSettingsOpen(false);
-      }
-    };
-
+    /* Esc закрывает модалку настроек, но не вложенные экраны (у них свой слой и свой Esc). */
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsSettingsOpen(false);
-      }
+      if (event.key === "Escape" && !subScreenOpenRef.current) setIsSettingsOpen(false);
     };
-
-    document.addEventListener("mousedown", handleOutsideClick);
     document.addEventListener("keydown", handleEscape);
-
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-      document.removeEventListener("keydown", handleEscape);
-    };
+    return () => document.removeEventListener("keydown", handleEscape);
   }, [isSettingsOpen]);
 
   const refreshPushState = useCallback(async () => {
@@ -482,7 +457,7 @@ export default function ProfilePage() {
     });
   };
 
-  const toggleSettingsMenu = () => setIsSettingsOpen((prev) => !prev);
+  const openSettingsModal = () => setIsSettingsOpen(true);
 
   const closeSettingsMenu = () => setIsSettingsOpen(false);
 
@@ -654,66 +629,23 @@ export default function ProfilePage() {
           <h1>{t("title")}</h1>
           <div className={styles.headerActions}>
             <LanguageSwitcher variant="inline" />
-            <div className={styles.settingsColumn} ref={settingsRef}>
-              <button
-                className={`${styles.settingsBtn} ${isSettingsOpen ? styles.settingsBtnActive : ""}`}
-                id="settings"
-                aria-label={t("settingsAria")}
-                aria-haspopup="menu"
-                aria-expanded={isSettingsOpen}
-                aria-controls="settings-menu"
-                onClick={toggleSettingsMenu}
-                type="button"
-              >
-                <Image
-                  className={styles.settingsIcon}
-                  src={"/icon-settings.svg"}
-                  alt={t("settingsAlt")}
-                  width={24}
-                  height={24}
-                />
-              </button>
-
-              <div
-                className={`${styles.settingsMenu} ${isSettingsOpen ? styles.show : ""}`}
-                id="settings-menu"
-                role="menu"
-              >
-                <p className={styles.menuTitle}>{t("menuQuick")}</p>
-
-                <button
-                  type="button"
-                  className={styles.menuItem}
-                  role="menuitem"
-                  onClick={openNotificationsFromMenu}
-                >
-                  <span>{t("menuNotifications")}</span>
-                  <span className={styles.menuHint}>{pushHint}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={styles.menuItem}
-                  role="menuitem"
-                  disabled={isClearingCache}
-                  onClick={() => void handleClearCacheFromMenu()}
-                >
-                  <span>
-                    {isClearingCache ? t("menuClearCacheBusy") : t("menuClearCache")}
-                  </span>
-                  <span className={styles.menuHint}>{t("menuClearCacheHint")}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`${styles.menuItem} ${styles.menuItemDanger}`}
-                  role="menuitem"
-                  onClick={handleLogoutFromMenu}
-                >
-                  <span>{t("menuLogout")}</span>
-                </button>
-              </div>
-            </div>
+            <button
+              className={styles.settingsBtn}
+              id="settings"
+              aria-label={t("settingsAria")}
+              aria-haspopup="dialog"
+              aria-expanded={isSettingsOpen}
+              onClick={openSettingsModal}
+              type="button"
+            >
+              <Image
+                className={styles.settingsIcon}
+                src={"/icon-settings.svg"}
+                alt={t("settingsAlt")}
+                width={24}
+                height={24}
+              />
+            </button>
           </div>
         </div>
       </div>
@@ -863,46 +795,75 @@ export default function ProfilePage() {
         </div>
       ) : null}
 
-      {/* «Налаштування»: строки всегда видны (без аккордеонов). «Вигляд повідомлень» при BUBBLE_STYLES_ACCESS = "admin" (тестовый режим) - только админу;
-          «Фон чату» и «Шрифт» - всем. Каждая строка открывает свой экран с кнопкой «Назад». */}
-      <section className={styles.settingsSection} aria-label={tBubbles("settingsTitle")}>
-        <button
-          type="button"
-          className={styles.settingsToggle}
-          onClick={toggleSettingsCollapsed}
-          aria-expanded={!settingsCollapsed}
-        >
-          <span className={styles.settingsSectionTitle}>{tBubbles("settingsTitle")}</span>
-          <svg className={`${styles.settingsChevron} ${settingsCollapsed ? styles.settingsChevronCollapsed : ""}`} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
-        {settingsCollapsed ? null : (
-          <>
-        <ProfileEditRow onOpen={openProfileEditFromSettings} />
-        {canUseBubbleStyles(user?.username) ? <BubbleStyleRow onOpen={() => setBubbleSettingsOpen(true)} /> : null}
-        <SnowRow />
-        <DesignBackgroundRow onOpen={() => setDesignBgOpen(true)} />
-        <ChatLayoutRow onOpen={() => setChatLayoutOpen(true)} />
-        <ChatBackgroundRow onOpen={() => setBgSettingsOpen(true)} />
-        <FontRow onOpen={() => setFontSettingsOpen(true)} />
-        <GoogleSettingsRow />
-        <AnalyticsSettingsRow />
-          </>
-        )}
-      </section>
-      <section className={styles.settingsSection} aria-label={t("supportTitle")}>
-        <h2 className={styles.settingsSectionTitle}>{t("supportTitle")}</h2>
-        <a className={styles.supportLink} href="https://t.me/EEddy25" target="_blank" rel="noopener noreferrer">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M21.9 4.3 18.7 19.4c-.2 1-.8 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.8 8.8-8c.4-.3-.1-.5-.6-.2L6.6 13.2 2 11.8c-1-.3-1-1 .2-1.5L20.2 3.4c.9-.3 1.6.2 1.7.9Z" />
-          </svg>
-          <span className={styles.supportText}>
-            <span>{t("supportText")}</span>
-            <span className={styles.supportHandle}>@EEddy25</span>
-          </span>
-        </a>
-      </section>
+      {user ? <ProfileCollection userId={user.id} editable /> : null}
+
+      {isSettingsOpen && hydrated
+        ? createPortal(
+            <div className={styles.settingsModal} role="dialog" aria-modal="true" aria-label={tBubbles("settingsTitle")}>
+              <header className={styles.settingsModalHead}>
+                <button
+                  type="button"
+                  className={styles.settingsModalBack}
+                  onClick={closeSettingsMenu}
+                  aria-label={tCollection("settingsClose")}
+                  autoFocus
+                >
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m15 6-6 6 6 6" />
+                  </svg>
+                </button>
+                <h2 className={styles.settingsModalTitle}>{tBubbles("settingsTitle")}</h2>
+              </header>
+              <div className={styles.settingsModalBody}>
+                <div className={styles.settingsModalInner}>
+                  <section className={styles.settingsGroup}>
+                    <ProfileEditRow
+                      onOpen={() => {
+                        closeSettingsMenu();
+                        openProfileEditFromSettings();
+                      }}
+                    />
+                    {canUseBubbleStyles(user?.username) ? <BubbleStyleRow onOpen={() => setBubbleSettingsOpen(true)} /> : null}
+                    <SnowRow />
+                    <DesignBackgroundRow onOpen={() => setDesignBgOpen(true)} />
+                    <ChatLayoutRow onOpen={() => setChatLayoutOpen(true)} />
+                    <ChatBackgroundRow onOpen={() => setBgSettingsOpen(true)} />
+                    <FontRow onOpen={() => setFontSettingsOpen(true)} />
+                    <GoogleSettingsRow />
+                    <AnalyticsSettingsRow />
+                  </section>
+
+                  <section className={styles.settingsGroup}>
+                    <button type="button" className={styles.menuItem} onClick={openNotificationsFromMenu}>
+                      <span>{t("menuNotifications")}</span>
+                      <span className={styles.menuHint}>{pushHint}</span>
+                    </button>
+                    <button type="button" className={styles.menuItem} disabled={isClearingCache} onClick={() => void handleClearCacheFromMenu()}>
+                      <span>{isClearingCache ? t("menuClearCacheBusy") : t("menuClearCache")}</span>
+                      <span className={styles.menuHint}>{t("menuClearCacheHint")}</span>
+                    </button>
+                    <button type="button" className={`${styles.menuItem} ${styles.menuItemDanger}`} onClick={handleLogoutFromMenu}>
+                      <span>{t("menuLogout")}</span>
+                    </button>
+                  </section>
+
+                  <section className={styles.settingsGroup} aria-label={t("supportTitle")}>
+                    <a className={styles.supportLink} href="https://t.me/EEddy25" target="_blank" rel="noopener noreferrer">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M21.9 4.3 18.7 19.4c-.2 1-.8 1.3-1.7.8l-4.7-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.8 8.8-8c.4-.3-.1-.5-.6-.2L6.6 13.2 2 11.8c-1-.3-1-1 .2-1.5L20.2 3.4c.9-.3 1.6.2 1.7.9Z" />
+                      </svg>
+                      <span className={styles.supportText}>
+                        <span>{t("supportText")}</span>
+                        <span className={styles.supportHandle}>@EEddy25</span>
+                      </span>
+                    </a>
+                  </section>
+                </div>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
       {bubbleSettingsOpen ? <BubbleStyleSettings onClose={() => setBubbleSettingsOpen(false)} /> : null}
       {chatLayoutOpen ? <ChatLayoutSettings onClose={() => setChatLayoutOpen(false)} /> : null}
       {designBgOpen ? <DesignBackgroundSettings onClose={() => setDesignBgOpen(false)} username={user?.username} /> : null}

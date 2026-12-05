@@ -588,6 +588,27 @@
       "defaultBody": "Ми переїхали: https://christapp.ddns.net. Цей сайт скоро перестане працювати. Переходьте на новий!"
     }
   },
+  "profileCollection": {
+    "title": "Додано",
+    "verses": "Вірші",
+    "notes": "Нотатки",
+    "addVerse": "Додати вірш",
+    "addVerseHint": "Відкриється Біблія: оберіть вірш і натисніть «Зберегти».",
+    "addNote": "Нотатка",
+    "notePlaceholder": "Думка, молитва, план читання…",
+    "add": "Додати",
+    "cancel": "Скасувати",
+    "emptyOwn": "Поки порожньо. Додайте вірш із Біблії або свою нотатку.",
+    "emptyOther": "Поки нічого не додано.",
+    "remove": "Видалити",
+    "viewTitle": "Профіль",
+    "back": "Назад",
+    "notFound": "Профіль не знайдено",
+    "openProfile": "Відкрити профіль",
+    "verseNote": "Моя нотатка",
+    "settingsClose": "Закрити налаштування",
+    "memberSince": "У застосунку з {date}"
+  },
   "profile": {
     "supportTitle": "Підтримка",
     "supportText": "Питання, баги чи ідеї — пишіть у Telegram",

@@ -212,3 +212,48 @@ export async function updateSavedVerseNote(verseId: string, note: string) {
   if (!res.ok) throw new Error("Failed to save note");
   return res.json();
 }
+
+export type ProfileNoteRow = { id: string; text: string; createdAt: string };
+
+export type UserCollection = {
+  verses: SavedVerseRow[];
+  notes: ProfileNoteRow[];
+};
+
+/** Что человек добавил себе в профиль: сохранённые стихи и свободные заметки (видно всем). */
+export async function getUserCollection(userId: string): Promise<UserCollection> {
+  const token = getAuthToken();
+  if (!token) return { verses: [], notes: [] };
+  const res = await apiFetch(`${API_URL}/verses/user/${encodeURIComponent(userId)}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error("Failed to load collection");
+  const data = await res.json();
+  return {
+    verses: Array.isArray(data?.verses) ? data.verses : [],
+    notes: Array.isArray(data?.notes) ? data.notes : [],
+  };
+}
+
+export async function addProfileNote(text: string): Promise<ProfileNoteRow> {
+  const token = getAuthToken();
+  if (!token) throw new Error("Not authenticated");
+  const res = await apiFetch(`${API_URL}/verses/notes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ text }),
+  });
+  if (!res.ok) throw new Error("Failed to add note");
+  return res.json();
+}
+
+export async function deleteProfileNote(noteId: string) {
+  const token = getAuthToken();
+  if (!token) throw new Error("Not authenticated");
+  const res = await apiFetch(`${API_URL}/verses/notes/${encodeURIComponent(noteId)}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error("Failed to delete note");
+  return res.json();
+}
