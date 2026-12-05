@@ -277,6 +277,10 @@ export interface Player {
   zorepadCount: number;
   /** «Хрест»: «Друге життя» у цьому житті вже використане. */
   reviveUsed: boolean;
+  /** Игрок печатает в чате игры: пока now < typingUntil, его не едят (см. C.typing). */
+  typingUntil: number;
+  typingSince: number;
+  typingBlockUntil: number;
   /** Швидка фраза над овечкою (id з FLOCK_CONFIG.phrases.ids; until - мс світового часу). Скидається смертю й народженням. */
   phrase: { id: number; until: number; /** Свій текст (id = 0). */ text?: string } | null;
   /** Довільні дані ШІ. */
@@ -344,6 +348,9 @@ export interface Star {
   y: number;
   landAt: number;
   expiresAt: number;
+  /** 0 - зірка «Зорепаду», 1 - льодяник з бонуса «Льодяник». */
+  kind?: number;
+  mass?: number;
 }
 /** «Цукерковий дощ»: велика цукерка, що вже підсвічена й ще падає (landAt - мить удару). */
 export interface RainCandy {
@@ -355,7 +362,7 @@ export interface RainCandy {
 /** Подія для клієнтів: [0, тривалість] старт; [1, id, x, y, fallMs] зірка з'явилась; [2, id, pid] з'їдена (pid 0 - зникла сама). */
 export type StarEvent =
   | [0, number]
-  | [1, number, number, number, number]
+  | [1, number, number, number, number, number?]
   | [2, number, number];
 
 export const FOOD_ADD = 1;
@@ -386,7 +393,7 @@ export interface DeathEvent {
 
 /** Бонуси, що з'являються як звичайні (без рідкісних «Ножиць»: їх спавнить окремий шанс). */
 const REGULAR_BONUS_KINDS = BONUS_KINDS.filter(
-  (k) => k !== 'scissors' && k !== 'eagle' && k !== 'pipe' && k !== 'lantern' && k !== 'jar' && k !== 'wings',
+  (k) => k !== 'scissors' && k !== 'eagle' && k !== 'pipe' && k !== 'lantern' && k !== 'jar' && k !== 'wings' && k !== 'heart' && k !== 'gift' && k !== 'candy',
 );
 
 /** Вид їжі «Веселка» (0-2 - трава й квіти; 3 - шерсть після «Ножиць»; 4 - лише карта «Небо»). */
@@ -793,6 +800,9 @@ export class FlockWorld {
       phrase: null,
       zorepadCount: 0,
       reviveUsed: false,
+      typingUntil: 0,
+      typingSince: 0,
+      typingBlockUntil: 0,
     };
     this.players.set(id, player);
     this.respawn(player);
@@ -842,6 +852,9 @@ export class FlockWorld {
     p.phrase = null;
     p.zorepadCount = 0;
     p.reviveUsed = false;
+    p.typingUntil = 0;
+    p.typingSince = 0;
+    p.typingBlockUntil = 0;
     p.arrows = 0;
     p.wantArrow = false;
     p.snowballs = 0;
@@ -1089,6 +1102,29 @@ export class FlockWorld {
   isShielded(p: Player) {
     return (p.effects.shield ?? 0) > this.now;
   }
+  /** Клиент сообщает «печатаю» (on) / «закончил» (!on). Защита держится graceMs после последнего сигнала, не дольше maxMs подряд, затем пауза cooldownMs. */
+  setTyping(pid: number, on: boolean) {
+    const p = this.players.get(pid);
+    if (!p || !p.alive) return;
+    if (!on) {
+      p.typingUntil = 0;
+      p.typingSince = 0;
+      return;
+    }
+    if (this.now < p.typingBlockUntil) return;
+    if (this.now >= p.typingUntil) p.typingSince = this.now;
+    p.typingUntil = this.now + C.typing.graceMs;
+  }
+  isTyping(p: Player) {
+    if (this.now >= p.typingUntil) return false;
+    if (this.now - p.typingSince >= C.typing.maxMs) {
+      p.typingUntil = 0;
+      p.typingSince = 0;
+      p.typingBlockUntil = this.now + C.typing.cooldownMs;
+      return false;
+    }
+    return true;
+  }
   isGhost(p: Player) {
     return (p.effects.ghost ?? 0) > this.now;
   }
@@ -1194,7 +1230,20 @@ export class FlockWorld {
     // «Крильця»: лише «Небо», рідкісні, на полі не більше одних
     const wings =
       !!this.sky && !scissors && !eagle && !pipe && !this.bonuses.some((b) => b.kind === 'wings') && this.rng() < C.sky.wings.spawnChance;
-    const kind = wings
+    // «Серце», «Подарунок», «Льодяник»: рідкісні, на полі не більше одного кожного
+    const special = !scissors && !eagle && !pipe && !wings && !lantern && !jar;
+    const rare = (k: BonusKind, chance: number) =>
+      special && !this.bonuses.some((b) => b.kind === k) && this.rng() < chance;
+    const heart = rare('heart', C.heart.spawnChance);
+    const gift = !heart && rare('gift', C.gift.spawnChance);
+    const candy = !heart && !gift && rare('candy', C.lollipop.spawnChance);
+    const kind: BonusKind = heart
+      ? 'heart'
+      : gift
+      ? 'gift'
+      : candy
+      ? 'candy'
+      : wings
       ? 'wings'
       : lantern
       ? 'lantern'
@@ -1697,7 +1746,7 @@ export class FlockWorld {
             this.now - victim.spawnedAt < C.botGraceMs
           )
             return;
-          if (this.isShielded(victim) || this.isGhost(victim)) return;
+          if (this.isShielded(victim) || this.isGhost(victim) || this.isTyping(victim)) return;
           const rb = radiusOf(b.mass);
           if (Math.hypot(a.x - b.x, a.y - b.y) >= ra - rb * C.eatOverlap)
             return;
@@ -1867,7 +1916,8 @@ export class FlockWorld {
           this.snowHitEvents.push({ id: sh.id, x: hx, y: hy, pid: hitP.id, k: 2, m: 0 });
         } else {
           const before = hitC.mass;
-          hitC.mass = Math.max(Math.min(before, C.startMass), before - B.damage);
+          const dmg = Math.max(B.damageMin, before * B.damagePct);
+          hitC.mass = Math.max(Math.min(before, C.startMass), before - dmg);
           this.snowHitEvents.push({ id: sh.id, x: hx, y: hy, pid: hitP.id, k: 1, m: Math.round(before - hitC.mass) });
         }
         this.snowShots.splice(i, 1);
@@ -2200,6 +2250,7 @@ export class FlockWorld {
    * з reviveMassFraction маси (за останнім відомим totalом) і коротким щитом, щоб його не з'їли знову в ту ж мить.
    */
   private tryRevive(victim: Player, last: Cell): boolean {
+    if (this.hasEffect(victim, 'heart')) return this.reviveByHeart(victim, last);
     if (victim.reviveUsed || !this.hasArtifact(victim, ARTIFACT.cross)) return false;
     const A = C.artifacts;
     victim.reviveUsed = true;
@@ -2214,6 +2265,21 @@ export class FlockWorld {
       this.now + A.reviveShieldMs,
     );
     victim.lavaSafeUntil = Math.max(victim.lavaSafeUntil, this.now + A.reviveShieldMs);
+    this.reviveEvents.push(victim.id);
+    return true;
+  }
+
+  /** «Серце»: одноразове воскресіння на тому ж місці з частиною маси й коротким щитом; бонус зникає. */
+  private reviveByHeart(victim: Player, last: Cell): boolean {
+    const H = C.heart;
+    delete victim.effects.heart;
+    victim.zorepadCount = 0;
+    const mass = Math.max(C.startMass, victim.total * H.reviveMassFraction);
+    const cell = this.addCell(victim, last.x, last.y, mass);
+    cell.thornImmuneUntil = this.now + H.reviveShieldMs;
+    victim.total = mass;
+    victim.effects.shield = Math.max(victim.effects.shield ?? 0, this.now + H.reviveShieldMs);
+    victim.lavaSafeUntil = Math.max(victim.lavaSafeUntil, this.now + H.reviveShieldMs);
     this.reviveEvents.push(victim.id);
     return true;
   }
@@ -2673,7 +2739,7 @@ export class FlockWorld {
         if (taker) return;
         const pl = this.players.get(c.pid);
         if (!pl || pl.paused || pl.wolf || pl.tiger) return; // у паузі й вовкам з тигром бонуси не діставаються
-        if (b.kind === 'wings' && pl.bot) return; // «Крильця» ботам не діставаються
+        if ((b.kind === 'wings' || b.kind === 'heart' || b.kind === 'gift' || b.kind === 'candy') && pl.bot) return; // ботам не діставаються
         if (Math.hypot(c.x - b.x, c.y - b.y) < radiusOf(c.mass) + C.bonusReach) {
           taker = pl;
           takerCell = c;
@@ -2686,6 +2752,14 @@ export class FlockWorld {
   }
 
   applyBonus(p: Player, cell: Cell, kind: BonusKind) {
+    if (kind === 'gift') {
+      const pool = C.gift.pool;
+      kind = pool[Math.floor(this.rng() * pool.length)] as BonusKind;
+    }
+    if (kind === 'candy') {
+      this.dropLollipops(cell.x, cell.y);
+      return;
+    }
     if (kind === 'golden') {
       let big = cell;
       for (const c of p.cells) if (c.mass > big.mass) big = c;
@@ -3061,11 +3135,12 @@ export class FlockWorld {
       x: Math.round(s.x),
       y: Math.round(s.y),
       fall: Math.max(0, Math.round(s.landAt - this.now)),
+      ...(s.kind ? { k: s.kind } : {}),
     }));
   }
 
-  private stepZorepad() {
-    if (this.arena || this.candy) return; // на «Арені» й у «Цукерковій країні» (там цукерковий дощ) «Зорепаду» нема
+  /** Падіння/підбір зірок і льодяників; працює завжди (льодяники падають з бонуса на будь-якій карті). */
+  private stepStars() {
     const Z = C.zorepad;
     // підбір приземлених зірок і зникання старих
     for (let i = this.stars.length - 1; i >= 0; i--) {
@@ -3082,17 +3157,22 @@ export class FlockWorld {
         if (taker) return;
         const pl = this.players.get(c.pid);
         if (!pl || !pl.alive || pl.paused || this.isGhost(pl)) return;
-        if (Math.hypot(c.x - s.x, c.y - s.y) < radiusOf(c.mass) + Z.pickupReach) {
+        if (Math.hypot(c.x - s.x, c.y - s.y) < radiusOf(c.mass) + (s.kind === 1 ? C.lollipop.pickupReach : Z.pickupReach)) {
           taker = pl;
           takerCell = c;
         }
       });
       if (!taker || !takerCell) continue;
       this.stars.splice(i, 1);
-      (takerCell as Cell).mass += Z.starMass;
+      (takerCell as Cell).mass += s.mass ?? Z.starMass;
       this.starEvents.push([2, s.id, (taker as Player).id]);
     }
+  }
 
+  private stepZorepad() {
+    this.stepStars();
+    if (this.arena || this.candy) return; // на «Арені» й у «Цукерковій країні» (там цукерковий дощ) «Зорепаду» нема
+    const Z = C.zorepad;
     if (!this.zActive) {
       const starter = this.now >= this.zNextStartAt ? this.zorepadStarter() : null;
       if (starter) {
@@ -3200,9 +3280,26 @@ export class FlockWorld {
     });
   }
 
+  /** «Льодяник»: count льодяників падають навколо точки по черзі, кожен несе mass маси. */
+  private dropLollipops(cx: number, cy: number) {
+    const L = C.lollipop;
+    for (let i = 0; i < L.count; i++) {
+      const id = this.nextId(this.nextStarId, (n) => this.stars.some((s) => s.id === n));
+      this.nextStarId = id + 1;
+      const ang = this.rng() * Math.PI * 2;
+      const r = L.minRadius + this.rng() * (L.radius - L.minRadius);
+      const x = Math.min(C.worldSize - 40, Math.max(40, cx + Math.cos(ang) * r));
+      const y = Math.min(C.worldSize - 40, Math.max(40, cy + Math.sin(ang) * r));
+      const fall = L.fallMs + i * L.staggerMs;
+      const landAt = this.now + fall;
+      this.stars.push({ id, x, y, landAt, expiresAt: landAt + L.lifetimeMs, kind: 1, mass: L.mass });
+      this.starEvents.push([1, id, Math.round(x), Math.round(y), fall, 1]);
+    }
+  }
+
   private spawnStar() {
     const Z = C.zorepad;
-    if (this.stars.length >= Z.maxStars) return;
+    if (this.stars.filter((s) => !s.kind).length >= Z.maxStars) return;
     const pos = this.pickStarPos();
     if (!pos) return;
     const id = this.nextId(this.nextStarId, (i) =>

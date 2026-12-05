@@ -219,7 +219,24 @@ export const FLOCK_CONFIG = {
     jar: 45_000,
     /** Лише карта «Небо»: «Крильця» (клітина летить і не падає в просвіти). */
     wings: 15_000,
+    /** «Серце»: тримається до першої смерті (практично без таймера). */
+    heart: 3_600_000,
+    /** «Подарунок» і «Льодяники» миттєві. */
+    gift: 0,
+    candy: 0,
   },
+  /**
+   * Бонус «Серце» (kind heart): одноразова «друга життя». Коли гравця з'їли, він одразу оживає на тому ж місці
+   * з reviveMassFraction маси й коротким щитом, і бонус зникає. spawnChance - шанс, що черговий бонус на полі - «Серце».
+   */
+  heart: { spawnChance: 0.06, reviveMassFraction: 0.5, reviveShieldMs: 3000 },
+  /** Бонус «Подарунок» (kind gift): миттєво дає випадковий ефект із pool. */
+  gift: { spawnChance: 0.07, pool: ['speed', 'magnet', 'shield', 'ghost', 'double', 'freeze', 'golden', 'heart', 'candy'] as const },
+  /**
+   * Бонус «Льодяник» (kind candy): з неба падають count льодяників навколо того, хто підібрав; кожен дає mass маси
+   * (разом count × mass). Падають по черзі (staggerMs), лежать lifetimeMs.
+   */
+  lollipop: { spawnChance: 0.06, count: 8, mass: 50, radius: 380, minRadius: 110, fallMs: 900, staggerMs: 130, lifetimeMs: 25_000, pickupReach: 30 },
   /**
    * Бонус «Сопілка пастуха» (kind pipe): поки діє, усі клітини гравців і ботів у радіусі radiusCells × радіус клітини
    * власника, що МЕНШІ за його клітину, плавно тягнуться до нього зі швидкістю pullFraction × їхньої власної швидкості
@@ -451,8 +468,9 @@ export const FLOCK_CONFIG = {
       maxInFlight: 2,
       speed: 1100,
       range: 900,
-      /** Потеря массы цели при попадании (не ниже startMass); бросающий массу не получает. */
-      damage: 50,
+      /** Потеря массы цели при попадании: damagePct от её массы, но не меньше damageMin (и не ниже startMass); бросающий массу не получает. */
+      damagePct: 0.2,
+      damageMin: 20,
       /** Запас к радиусу цели при попадании и к радиусу снежка при касании. */
       hitPad: 10,
       pickupReach: 18,
@@ -1132,6 +1150,8 @@ export const FLOCK_CONFIG = {
   },
 
   // --- Швидкі фрази (хмаринка над овечкою; тексти й емодзі - на клієнті, по мережі лише id) ---
+  /** Защита, пока игрок печатает в чате игры: его не съедают. graceMs - сколько держится после последнего сигнала клиента, maxMs - максимум подряд, cooldownMs - пауза до следующей защиты. */
+  typing: { graceMs: 3000, maxMs: 15_000, cooldownMs: 10_000 },
   phrases: {
     /** Допустимі id фраз. Нова фраза = дописати id сюди й запис у клієнтський flockPhrases.ts. */
     ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as readonly number[],
@@ -1444,6 +1464,8 @@ export function clientGameConfig() {
   return {
     bonusDurations: { ...c.bonusDurations },
     lava: { riverFraction: c.lava.riverFraction, bridgesMin: c.lava.bridgesMin, bridgesMax: c.lava.bridgesMax, bridgeWidth: c.lava.bridgeWidth },
+    heart: { revivePct: Math.round(c.heart.reviveMassFraction * 100), shieldSec: Math.round(c.heart.reviveShieldMs / 1000) },
+    lollipop: { count: c.lollipop.count, mass: c.lollipop.mass, total: c.lollipop.count * c.lollipop.mass },
     eagle: { zoom: c.eagle.zoom, zoomPct: Math.round((c.eagle.zoom - 1) * 100), viewMultiplier: c.eagle.viewMultiplier, spawnChance: c.eagle.spawnChance },
     speedMultiplier: c.speedMultiplier,
     goldenMassFraction: c.goldenMassFraction,
@@ -1539,7 +1561,8 @@ export function clientGameConfig() {
     snow: {
       slowPct: Math.round(c.snow.maxSlow * 100),
       carry: c.snow.ball.maxCarry,
-      damage: c.snow.ball.damage,
+      damagePct: Math.round(c.snow.ball.damagePct * 100),
+      damageMin: c.snow.ball.damageMin,
       cooldownMs: c.snow.ball.cooldownMs,
       range: c.snow.ball.range,
       fieldCap: c.snow.ball.fieldCap,

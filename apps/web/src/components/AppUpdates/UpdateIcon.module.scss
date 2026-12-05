@@ -1,12 +1,19 @@
+/* Тёмная «каменная» плитка с мягким объёмом: под цветные иконки в стиле игры. */
 .tile {
   flex: none;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 11px;
-  background: linear-gradient(135deg, hsl(var(--ui-hue) 78% 62%), hsl(calc(var(--ui-hue) + 28) 74% 42%));
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #3c3556 0%, #231e36 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 2px 6px hsl(var(--ui-hue) 70% 30% / 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.3),
+    0 3px 8px rgba(20, 12, 40, 0.35);
+
+  svg {
+    filter: drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.35));
+  }
 }

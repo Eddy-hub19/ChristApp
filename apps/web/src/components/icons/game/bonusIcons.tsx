@@ -2,11 +2,14 @@ import type { ComponentType } from "react";
 import type { ColorIconProps } from "./GameIconBase";
 import {
   BoltIcon,
+  CandyIcon,
   DoubleIcon,
   EagleEyeIcon,
   FirefliesJarIcon,
   GhostIcon,
+  GiftIcon,
   GoldenFleeceIcon,
+  HeartIcon,
   LanternIcon,
   MagnetIcon,
   PipeIcon,
@@ -23,6 +26,9 @@ import {
  */
 export const BONUS_ICON_COMPONENTS: Record<string, ComponentType<ColorIconProps>> = {
   speed: BoltIcon,
+  heart: HeartIcon,
+  gift: GiftIcon,
+  candy: CandyIcon,
   magnet: MagnetIcon,
   shield: ShieldIcon,
   ghost: GhostIcon,

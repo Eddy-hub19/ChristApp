@@ -87,7 +87,7 @@ export interface FlockCfg {
   /** «Острів скарбів»: острів, річка, мости й правила (welcome.treasure); без поля - інша карта. Формули - flockTreasure.ts (дзеркало сервера). */
   treasure?: TreasureCfg;
   /** Зірки «Зорепаду», що вже падають або лежать на момент входу (fall - мс до приземлення). */
-  stars?: { id: number; x: number; y: number; fall: number }[];
+  stars?: { id: number; x: number; y: number; fall: number; k?: number }[];
   /** Режим арени (без поля - звичайна) і коло «Звужуване коло» на момент входу. */
   mode?: "normal" | "circle" | "castles" | "maze";
   /** «Лабіринт»: усе про раунд і формули (docs/flock-maze.md); без поля - інший режим. */
@@ -168,6 +168,8 @@ export interface RStar {
   y: number;
   t0: number;
   fall: number;
+  /** 1 - льодяник з бонуса «Льодяник»; інакше зірка «Зорепаду». */
+  k?: number;
 }
 
 /** Цукерка «Цукеркового дощу»: падає fall мс від t0 (локальний час), далі коротко лишається на місці удару. */
@@ -766,8 +768,8 @@ export class FlockModel {
   }
 
   /** Зірки, що вже були на арені, коли ми зайшли (з welcome). */
-  applyStarsSnapshot(list: { id: number; x: number; y: number; fall: number }[] | undefined, recvMs: number) {
-    for (const s of list ?? []) this.stars.set(s.id, { id: s.id, x: s.x, y: s.y, t0: recvMs, fall: Math.max(1, s.fall) });
+  applyStarsSnapshot(list: { id: number; x: number; y: number; fall: number; k?: number }[] | undefined, recvMs: number) {
+    for (const s of list ?? []) this.stars.set(s.id, { id: s.id, x: s.x, y: s.y, t0: recvMs, fall: Math.max(1, s.fall), k: s.k });
   }
 
   /** Цукерки, що вже падали, коли ми зайшли (welcome.candy.rain.pending). */
@@ -801,7 +803,7 @@ export class FlockModel {
       if (e[0] === 0) started = Number(e[1]) || 1;
       else if (e[0] === 1) {
         const fall = Math.max(1, Number(e[4]) || 1000);
-        this.stars.set(e[1], { id: e[1], x: e[2], y: e[3], t0: recvMs, fall });
+        this.stars.set(e[1], { id: e[1], x: e[2], y: e[3], t0: recvMs, fall, k: Number(e[5]) || 0 });
         this.sound?.("starFall", e[2], e[3], false, Math.max(0, fall - 420));
       } else if (e[0] === 2) {
         const st = this.stars.get(e[1]);

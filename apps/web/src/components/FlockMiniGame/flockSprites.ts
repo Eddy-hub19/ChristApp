@@ -274,6 +274,57 @@ const STAR_LOOKS: [number, number, number, string, string][] = [
 ];
 export const STAR_VARIANTS = STAR_LOOKS.length;
 /** Спрайт зірки: золото з білим блиском, заокруглені промені, тонка темна обводка; кеш по варіантах. */
+let lollipopCv: HTMLCanvasElement | null = null;
+/** Льодяник із бонуса «Льодяник»: біло-червоний завиток на паличці, з теплим світінням (кешований спрайт). */
+export function lollipopSprite() {
+  if (lollipopCv) return lollipopCv;
+  const cv = makeCanvas(STAR_PX, STAR_PX);
+  const c = cv.getContext("2d");
+  if (c) {
+    const m = STAR_PX / 2;
+    const glow = c.createRadialGradient(m, m, 0, m, m, m);
+    glow.addColorStop(0, "rgba(255,170,190,0.7)");
+    glow.addColorStop(1, "rgba(255,170,190,0)");
+    c.fillStyle = glow;
+    c.fillRect(0, 0, STAR_PX, STAR_PX);
+    c.translate(m, m);
+    c.lineCap = "round";
+    // паличка
+    c.strokeStyle = "#7a5a46";
+    c.lineWidth = m * 0.2;
+    c.beginPath();
+    c.moveTo(m * 0.12, m * 0.12);
+    c.lineTo(m * 0.62, m * 0.66);
+    c.stroke();
+    c.strokeStyle = "#f4eadf";
+    c.lineWidth = m * 0.13;
+    c.stroke();
+    // голова: 8 секторів червоний/білий
+    const cx = -m * 0.1;
+    const cy = -m * 0.12;
+    const r = m * 0.46;
+    for (let i = 0; i < 8; i++) {
+      c.fillStyle = i % 2 ? "#ffffff" : "#e8344e";
+      c.beginPath();
+      c.moveTo(cx, cy);
+      c.arc(cx, cy, r, -Math.PI / 2 + (i / 8) * TAU, -Math.PI / 2 + ((i + 1) / 8) * TAU);
+      c.closePath();
+      c.fill();
+    }
+    c.strokeStyle = "#7a2234";
+    c.lineWidth = m * 0.05;
+    c.beginPath();
+    c.arc(cx, cy, r, 0, TAU);
+    c.stroke();
+    c.fillStyle = "rgba(255,255,255,0.55)";
+    c.beginPath();
+    c.ellipse(cx - r * 0.38, cy - r * 0.42, r * 0.22, r * 0.12, -0.7, 0, TAU);
+    c.fill();
+  }
+  lollipopCv = cv;
+  return cv;
+}
+
 export function starSprite(variant = 0) {
   const v = ((variant % STAR_VARIANTS) + STAR_VARIANTS) % STAR_VARIANTS;
   const hit = starCvs[v];

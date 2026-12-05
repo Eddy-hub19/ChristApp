@@ -1944,6 +1944,19 @@ export class FlockManager {
   /** Ввід: тільки напрямок/сила/кнопки. Не більше ~40 повідомлень/с на гравця. */
   /** Постріл стрілою: лише «Арена», звичайний ліміт частоти вводу; решту перевіряє рушій. */
   /** «Снежная деревня»: бросок снежка (кнопка «Бросить» / F). Без тела; кулдаун, запас и снарядов в полёте проверяет сервер. */
+  /** «Печатаю в чате»: сервер на время ввода не даёт съесть овечку (лимит на частоту, как у ввода). */
+  setTyping(connKey: string, on: boolean) {
+    const s = this.byConn.get(connKey);
+    if (!s) return;
+    const t = this.now();
+    if (t - s.inputWindowStart >= 1000) {
+      s.inputWindowStart = t;
+      s.inputCount = 0;
+    }
+    if (++s.inputCount > 40) return;
+    s.arena.world.setTyping(s.pid, on);
+  }
+
   throwSnowball(connKey: string) {
     const s = this.byConn.get(connKey);
     if (!s || !s.arena.world.snow) return;

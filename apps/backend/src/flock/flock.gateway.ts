@@ -493,6 +493,12 @@ export class FlockGateway
     this.manager.shoot(client.id);
   }
 
+  /** Печатаю в чате игры: 1 - печатает, 0 - закончил. */
+  @SubscribeMessage('t')
+  typing(@ConnectedSocket() client: FlockSocket, @MessageBody() body: unknown) {
+    this.manager.setTyping(client.id, body === 1 || body === true);
+  }
+
   /** «Снежная деревня»: бросок снежка (кнопка «Бросить» / F). Без тела. */
   @SubscribeMessage('sb')
   snowball(@ConnectedSocket() client: FlockSocket) {

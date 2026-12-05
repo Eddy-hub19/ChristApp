@@ -379,6 +379,38 @@ export const INFO_SECTIONS: InfoSection[] = [
         params: { sec: sec("night.lanternSec"), mul: { path: "night.lanternMul", as: "x" } },
       },
       {
+        id: "heart",
+        icon: "bonus:heart",
+        title: { ua: "Серце", ru: "Сердце", en: "Heart" },
+        text: {
+          ua: "Рідкісний, на полі не більше одного. Одноразовий «другий шанс»: тримається до першої смерті. Якщо тебе з'їли, ти одразу оживаєш на тому ж місці з {pct}% маси й коротким щитом ({shield} с), а серце зникає. Ботам не дістається.",
+          ru: "Редкий, на поле не больше одного. Одноразовый «второй шанс»: держится до первой смерти. Если тебя съели, ты сразу оживаешь на том же месте с {pct}% массы и коротким щитом ({shield} с), а сердце пропадает. Ботам не достаётся.",
+          en: "Rare, at most one on the field. A one-time second chance that lasts until your first death. If you get eaten, you instantly respawn on the same spot with {pct}% of your mass and a short shield ({shield} s), and the heart is used up. Bots can't get it.",
+        },
+        params: { pct: num("heart.revivePct"), shield: num("heart.shieldSec") },
+      },
+      {
+        id: "gift",
+        icon: "bonus:gift",
+        title: { ua: "Подарунок", ru: "Подарок", en: "Gift" },
+        text: {
+          ua: "Рідкісний, на полі не більше одного. Святкова коробка: при підборі дає випадковий ефект з інших бонусів (прискорення, магніт, щит, привид, ×2, заморозка, золоте руно, серце чи льодяники). Ботам не дістається.",
+          ru: "Редкий, на поле не больше одного. Праздничная коробка: при подборе даёт случайный эффект из других бонусов (ускорение, магнит, щит, призрак, ×2, заморозка, золотое руно, сердце или леденцы). Ботам не достаётся.",
+          en: "Rare, at most one on the field. A festive box: picking it up gives a random effect from the other bonuses (speed, magnet, shield, ghost, x2, freeze, golden fleece, heart or lollipops). Bots can't get it.",
+        },
+      },
+      {
+        id: "candy",
+        icon: "bonus:candy",
+        title: { ua: "Льодяник", ru: "Леденец", en: "Lollipop" },
+        text: {
+          ua: "Біло-червона цукерка, рідкісна, на полі не більше однієї. Коли береш її, з неба навколо падає {count} льодяників; кожен, якого з'їси, дає {mass} маси (разом до {total}). Льодяники може підібрати й хтось інший, тож поспішай. Ботам цукерка не дістається.",
+          ru: "Бело-красная конфета, редкая, на поле не больше одной. Когда берёшь её, с неба вокруг падают {count} леденцов; каждый, которого съешь, даёт {mass} массы (всего до {total}). Леденцы может подобрать и кто-то другой, так что спеши. Ботам конфета не достаётся.",
+          en: "A red-and-white candy, rare, at most one on the field. When you take it, {count} lollipops fall from the sky around you; each one you eat gives {mass} mass (up to {total} in total). Others can grab them too, so hurry. Bots can't take the candy.",
+        },
+        params: { count: num("lollipop.count"), mass: num("lollipop.mass"), total: num("lollipop.total") },
+      },
+      {
         id: "wings",
         icon: "bonus:wings",
         title: { ua: "Крильця", ru: "Крылышки", en: "Wings" },
@@ -749,11 +781,11 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "leaf",
         title: { ua: "Засніжене село", ru: "Снежная деревня", en: "Snow Village" },
         text: {
-          ua: "Усю карту засипано глибоким снігом. Будиночки працюють як кущі: усе менше ховається, більша клітина розривається. По карті лежить багато сніжків: торкнись, щоб підібрати (до {carry} у кишені), і кинь кнопкою «Сніжок» або клавішею F. Сніжок летить у найближчого ворога біля курсора, влучання забирає {damage} маси (не нижче мінімальної), кидальник маси не отримує. Будиночок зупиняє сніжок, щит і привид відбивають його; пауза між кидками — {cd} с.",
-          ru: "Вся карта засыпана глубоким снегом. Домики работают как кусты: всё меньшее прячется, большая клетка разрывается. По карте лежит много снежков: коснись, чтобы подобрать (до {carry} в кармане), и брось кнопкой «Снежок» или клавишей F. Снежок летит в ближайшего врага у курсора, попадание отнимает {damage} массы (не ниже минимальной), бросающий массу не получает. Домик останавливает снежок, щит и призрак отражают его; пауза между бросками — {cd} с.",
-          en: "The whole map is buried in deep snow. Cottages work like bushes: anything smaller hides, a bigger cell bursts. Lots of snowballs lie around: touch one to pick it up (up to {carry} in your pocket) and throw it with the Snowball button or the F key. It flies at the nearest enemy near your cursor; a hit takes {damage} mass (never below the minimum) and the thrower gains none. A cottage stops a snowball, Shield and Ghost deflect it; throws are {cd} s apart.",
+          ua: "Усю карту засипано глибоким снігом. Будиночки працюють як кущі: усе менше ховається, більша клітина розривається. По карті лежить багато сніжків: торкнись, щоб підібрати (до {carry} у кишені), і кинь кнопкою «Сніжок» або клавішею F. Сніжок летить у найближчого ворога біля курсора, влучання забирає {damage}% маси цілі (мінімум {dmin}; більша вівця втрачає більше, не нижче мінімальної маси), кидальник маси не отримує. Будиночок зупиняє сніжок, щит і привид відбивають його; пауза між кидками — {cd} с.",
+          ru: "Вся карта засыпана глубоким снегом. Домики работают как кусты: всё меньшее прячется, большая клетка разрывается. По карте лежит много снежков: коснись, чтобы подобрать (до {carry} в кармане), и брось кнопкой «Снежок» или клавишей F. Снежок летит в ближайшего врага у курсора, попадание отнимает {damage}% массы цели (минимум {dmin}; большая овечка теряет больше, не ниже минимальной массы), бросающий массу не получает. Домик останавливает снежок, щит и призрак отражают его; пауза между бросками — {cd} с.",
+          en: "The whole map is buried in deep snow. Cottages work like bushes: anything smaller hides, a bigger cell bursts. Lots of snowballs lie around: touch one to pick it up (up to {carry} in your pocket) and throw it with the Snowball button or the F key. It flies at the nearest enemy near your cursor; a hit takes {damage}% of the target's mass (at least {dmin}; bigger sheep lose more, never below the minimum mass) and the thrower gains none. A cottage stops a snowball, Shield and Ghost deflect it; throws are {cd} s apart.",
         },
-        params: { carry: num("snow.carry"), damage: num("snow.damage"), cd: sec("snow.cooldownMs") },
+        params: { carry: num("snow.carry"), damage: num("snow.damagePct"), dmin: num("snow.damageMin"), cd: sec("snow.cooldownMs") },
       },
       {
         id: "candy",

@@ -145,9 +145,18 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "list", ua: "Вибір перекладу", ru: "Выбор перевода", en: "Translation picker" },
       { icon: "pin", ua: "Закладки та нотатки до віршів", ru: "Закладки и заметки к стихам", en: "Verse bookmarks and notes" },
       { icon: "palette", ua: "Виділення віршів кольором", ru: "Выделение стихов цветом", en: "Verse highlights" },
-      { icon: "sun", ua: "Вірш дня", ru: "Стих дня", en: "Verse of the day" },
       { icon: "bubbles", ua: "Тлумачення Лопухіна до кожного вірша", ru: "Толкования Лопухина к каждому стиху", en: "Lopukhin commentary for each verse" },
       { icon: "gift", ua: "Біблія на головному екрані, святкові вівці", ru: "Библия на главном экране, праздничные овечки", en: "Bible on the home screen, festive sheep" },
+    ],
+  },
+  {
+    version: 19,
+    date: "2026-12-05",
+    items: [
+      { icon: "gift", ua: "Нові бонуси в Отарі: Серце, Подарунок, Льодяник", ru: "Новые бонусы в Отаре: Сердце, Подарок, Леденец", en: "New Flock bonuses: Heart, Gift, Lollipop" },
+      { icon: "snow", ua: "Сніжки б'ють залежно від маси", ru: "Снежки бьют в зависимости от массы", en: "Snowballs hit by mass share" },
+      { icon: "bubbles", ua: "Овечку не з'їдять, поки вона пише в чат Отари", ru: "Овечку не съедят, пока она пишет в чат Отары", en: "Sheep can't be eaten while typing in Flock chat" },
+      { icon: "palette", ua: "Нові кольорові іконки", ru: "Новые цветные иконки", en: "New colourful icons" },
     ],
   },
 ];

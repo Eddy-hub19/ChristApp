@@ -1419,6 +1419,18 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     if (!playing) setPhrasesOpen(false);
   }, [playing]);
 
+  // пока идёт ввод в чате игры, повторяем сигнал «печатаю»: сервер на это время не даёт съесть овечку
+  useEffect(() => {
+    if (!phrasesOpen) return;
+    const id = window.setInterval(() => {
+      if (typingRef.current) clientRef.current?.sendTyping(true);
+    }, 1500);
+    return () => {
+      window.clearInterval(id);
+      clientRef.current?.sendTyping(false);
+    };
+  }, [phrasesOpen]);
+
   // клавіатура на телефоні: панель стоїть над нею (visualViewport), керування вимкнене, поки поле у фокусі
   useEffect(() => {
     if (!phrasesOpen) {
@@ -1904,15 +1916,20 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                   className={styles.customInput}
                   value={customText}
                   maxLength={CUSTOM_MAX_LEN}
-                  onChange={(e) => setCustomText(e.target.value.slice(0, CUSTOM_MAX_LEN))}
+                  onChange={(e) => {
+                    setCustomText(e.target.value.slice(0, CUSTOM_MAX_LEN));
+                    clientRef.current?.sendTyping(true);
+                  }}
                   onFocus={() => {
                     typingRef.current = true;
+                    clientRef.current?.sendTyping(true);
                     stickRef.current = null;
                     dirRef.current = { angle: dirRef.current.angle, power: 0 };
                     if (stickBaseRef.current) stickBaseRef.current.style.display = "none";
                   }}
                   onBlur={() => {
                     typingRef.current = false;
+                    clientRef.current?.sendTyping(false);
                   }}
                   placeholder={t("phrases.customPlaceholder")}
                   aria-label={t("phrases.customLabel")}
