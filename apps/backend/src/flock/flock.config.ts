@@ -27,6 +27,8 @@ export interface SkinPerk {
   freezeLess?: number;
   /** Калюжі «Дощу» уповільнюють слабше. */
   puddleLess?: number;
+  /** «Снігове село»: скільки снігових куль у кишені більше за C.snow.ball.maxCarry. */
+  snowCarry?: number;
 }
 
 export const FLOCK_CONFIG = {
@@ -1302,6 +1304,8 @@ export const FLOCK_CONFIG = {
     54: { freezeLess: 0.25 },
     /** 55 «Какао»: калюжі «Дощу» уповільнюють удвічі слабше. */
     55: { puddleLess: 0.5 },
+    /** 81 «Сніговик» (святковий): у кишені на 3 снігові кулі більше (на «Сніговому селі»). */
+    81: { snowCarry: 3 },
   } as Record<number, SkinPerk>,
 
   // --- артефакти (надягаються поверх скіна, купуються за рубіни, 1 надітий; бонус рахує сервер за надітим) ---

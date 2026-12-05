@@ -168,6 +168,24 @@ describe('Снежная деревня: арена', () => {
     expect(w.snowItemDel.length).toBe(S.ball.maxCarry);
   });
 
+  it('«Снеговик» (скин 81) носит в кармане на 3 снежка больше, остальные скины - обычный лимит', () => {
+    const w = setup();
+    w.thorns.length = 0;
+    w.snowItems.length = 0;
+    const p = player(w, 1500, 1500, 200);
+    p.skin = 81;
+    for (let i = 0; i < 9; i++) w.snowItems.push({ id: 100 + i, x: 1500 + i, y: 1500 });
+    w.tick(0.1);
+    expect(p.snowballs).toBe(S.ball.maxCarry + 3);
+    expect(w.snowSnapshot(p.id)!.carry).toBe(S.ball.maxCarry + 3);
+
+    const q = player(w, 2500, 2500, 200);
+    q.skin = 0;
+    for (let i = 0; i < 9; i++) w.snowItems.push({ id: 200 + i, x: 2500 + i, y: 2500 });
+    w.tick(0.1);
+    expect(q.snowballs).toBe(S.ball.maxCarry);
+  });
+
   it('респавн по таймеру возвращает снежки до fieldCap', () => {
     const w = setup();
     w.thorns.length = 0;

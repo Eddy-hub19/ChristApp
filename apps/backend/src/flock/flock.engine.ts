@@ -1044,6 +1044,11 @@ export class FlockWorld {
     return p.bot || this.team ? NO_PERK : (skinPerkOf(p.skin) ?? NO_PERK);
   }
 
+  /** Скільки снігових куль гравець носить у кишені: база карти + бонус скіна (напр. «Сніговик»). */
+  snowCapOf(p: Player) {
+    return C.snow.ball.maxCarry + (this.perk(p).snowCarry ?? 0);
+  }
+
   /** Тривалість стартового щита гравця (з бонусом скіна). */
   spawnShieldMsOf(p: Player) {
     return C.spawnShieldMs + (this.perk(p).shieldBonusMs ?? 0);
@@ -1724,7 +1729,7 @@ export class FlockWorld {
     return {
       ...this.snow.welcome(),
       balls: this.snowItems.map((b) => [b.id, Math.round(b.x), Math.round(b.y)] as [number, number, number]),
-      carry: B.maxCarry,
+      carry: this.players.get(pid) ? this.snowCapOf(this.players.get(pid)!) : B.maxCarry,
       have: this.players.get(pid)?.snowballs ?? 0,
       range: B.range,
       speed: B.speed,
@@ -1817,7 +1822,7 @@ export class FlockWorld {
       this.cellGrid.query(it.x, it.y, 160, (c) => {
         if (taker) return;
         const o = this.players.get(c.pid);
-        if (!o || o.bot || !o.alive || o.paused || o.snowballs >= B.maxCarry) return;
+        if (!o || o.bot || !o.alive || o.paused || o.snowballs >= this.snowCapOf(o)) return;
         if (Math.hypot(c.x - it.x, c.y - it.y) < radiusOf(c.mass) + B.pickupReach) taker = o;
       });
       if (!taker) continue;

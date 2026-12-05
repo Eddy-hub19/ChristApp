@@ -14,6 +14,7 @@ export const PERK_KEYS = [
   "sprintBurnLess",
   "freezeLess",
   "puddleLess",
+  "snowCarry",
 ] as const;
 export type PerkKey = (typeof PERK_KEYS)[number];
 
@@ -31,6 +32,7 @@ export const PERK_ICON: Record<PerkKey, string> = {
   sprintBurnLess: "💨",
   freezeLess: "❄️",
   puddleLess: "☔",
+  snowCarry: "⛄",
 };
 
 /** Бонусы скина из конфига игры (пусто - у скина нет бонуса). */
@@ -41,6 +43,7 @@ export function perksOf(game: Record<string, unknown> | undefined, skin: number)
 
 /** Значение для подписи: доли - проценты, миллисекунды - секунды. */
 export function perkValue(key: PerkKey, v: number): number {
+  if (key === "snowCarry") return Math.round(v);
   return key === "spawnBoostMs" || key === "shieldBonusMs" ? Math.round(v / 100) / 10 : Math.round(v * 100);
 }
 
