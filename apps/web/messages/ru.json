@@ -947,7 +947,13 @@
     "musicAria": "Christ Radio",
     "musicTitle": "Christ Radio",
     "gamesTitle": "Игры",
-    "gameConnecting": "Соединение с игрой…"
+    "gameConnecting": "Соединение с игрой…",
+    "userActivity": {
+      "game": "играет",
+      "flock": "играет в «Отару»",
+      "cinema": "смотрит кино",
+      "radio": "слушает радио"
+    }
   },
   "randomVerse": {
     "cardLabel": "Стих для вас",

@@ -947,7 +947,13 @@
     "musicAria": "Christ Radio",
     "musicTitle": "Christ Radio",
     "gamesTitle": "Games",
-    "gameConnecting": "Connecting to the game…"
+    "gameConnecting": "Connecting to the game…",
+    "userActivity": {
+      "game": "playing",
+      "flock": "playing Flock",
+      "cinema": "watching a movie",
+      "radio": "listening to radio"
+    }
   },
   "randomVerse": {
     "cardLabel": "Verse for you",

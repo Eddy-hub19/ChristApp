@@ -61,6 +61,8 @@ export type ChatListItem = {
   unread?: boolean | number;
   href?: string;
   isOnline?: boolean;
+  /** Чем занят собеседник в приложении («играет», «смотрит кино», «слушает радио»); показываем под ником. */
+  activity?: string;
   /** ISO час останньої активності в мережі (співрозмовник у приватному чаті). */
   lastSeenAt?: string | null;
   /** Моё последнее сообщение в чате: «sent» - одна галочка, «read» - две (его прочитал хотя бы один собеседник). */
@@ -750,7 +752,11 @@ const ChatList = ({
                               {chatTimeLabel}
                             </span>
                           </div>
-                          {presenceSubtitle ? (
+                          {chat.activity ? (
+                            <p className={`${styles.presenceSubtitle} ${styles.activitySubtitle}`}>
+                              {chat.activity}
+                            </p>
+                          ) : presenceSubtitle ? (
                             <p className={styles.presenceSubtitle}>
                               {presenceSubtitle}
                             </p>

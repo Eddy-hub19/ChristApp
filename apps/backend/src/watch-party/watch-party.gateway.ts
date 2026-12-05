@@ -1,3 +1,4 @@
+import { userActivity } from 'src/chat/activity.registry';
 import { JwtService } from '@nestjs/jwt';
 import {
   ConnectedSocket,
@@ -123,6 +124,7 @@ export class WatchPartyGateway
     for (const roomId of client.data.watchRooms ?? []) {
       this.watchParty.leaveHall(roomId, userId, client.id);
     }
+    userActivity.remove(userId, client.id, { kind: 'cinema' });
   }
 
   /** NTP-подібна синхронізація годинника: клієнт міряє RTT і зсув відносно сервера. */
@@ -145,6 +147,7 @@ export class WatchPartyGateway
     if (result.ok) {
       await client.join(watchSocketRoom(roomId));
       client.data.watchRooms?.add(roomId);
+      userActivity.add(userId, client.id, { kind: 'cinema' });
     }
     return result;
   }
@@ -161,6 +164,7 @@ export class WatchPartyGateway
     roomViews.setViewing(client.id, userId, WATCH_VIEW_KEY(roomId), false);
     await client.leave(watchSocketRoom(roomId));
     this.watchParty.leaveHall(roomId, userId, client.id);
+    if (!client.data.watchRooms?.size) userActivity.remove(userId, client.id, { kind: 'cinema' });
     return { ok: true };
   }
 
@@ -180,6 +184,7 @@ export class WatchPartyGateway
     roomViews.setViewing(client.id, userId, WATCH_VIEW_KEY(roomId), false);
     await client.leave(watchSocketRoom(roomId));
     this.watchParty.leaveHall(roomId, userId, client.id, true);
+    if (!client.data.watchRooms?.size) userActivity.remove(userId, client.id, { kind: 'cinema' });
     return { ok: true };
   }
 

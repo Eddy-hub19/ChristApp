@@ -28,6 +28,7 @@ import { FlockAchievementsService } from './flock.achievements.service';
 import { FlockQuestsService } from './flock.quests.service';
 import { createSender } from './flock.transport';
 import { decodeInput } from './protocol';
+import { userActivity } from 'src/chat/activity.registry';
 
 interface FlockSocket extends Socket {
   data: { userId?: string; name?: string };
@@ -367,6 +368,7 @@ export class FlockGateway
       client.emit('e', { code: res.error, resumeFailed: !!res.resumeFailed, waitMs: res.waitMs });
       return;
     }
+    userActivity.add(userId, client.id, { kind: 'game', game: 'flock' });
     // обраний скін запам'ятовуємо в профілі (усі пристрої; безкоштовні теж), не блокуючи вхід
     if (!castles && !maze) void this.rubies.rememberSelectedSkin(userId, wanted).catch(() => undefined);
     client.emit('w', {
@@ -527,11 +529,13 @@ export class FlockGateway
   @SubscribeMessage('x')
   leave(@ConnectedSocket() client: FlockSocket) {
     this.manager.leave(client.id);
+    if (client.data.userId) userActivity.remove(client.data.userId, client.id, { kind: 'game', game: 'flock' });
   }
 
   /** Розрив зʼєднання не з волі гравця: овечка лишається в паузі (явний вихід іде через `x`). */
   handleDisconnect(client: FlockSocket) {
     this.manager.disconnect(client.id);
+    if (client.data.userId) userActivity.removeSocket(client.data.userId, client.id);
   }
 
   /** Чи є зараз живі гравці (для статусу "грає в Отару"). */

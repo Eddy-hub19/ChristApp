@@ -52,6 +52,8 @@ type ChatWindowProps = {
   currentUser?: { id: string; username: string; nickname?: string } | null;
   /** Аватарки співрозмовників (наприклад, у загальному чаті). */
   withSenderAvatars?: boolean;
+  /** Чем занят автор сообщения в приложении («играет», «смотрит кино»…): показываем рядом с ником. */
+  senderActivityLabel?: (senderId: string) => string | undefined;
   resolveAvatarUrl?: (senderId: string) => string | undefined;
   onAvatarClick?: (message: Message) => void;
   onReplyMessage?: (message: Message) => void;
@@ -122,6 +124,7 @@ function ChatWindow({
   currentUsername,
   currentUser,
   withSenderAvatars = false,
+  senderActivityLabel,
   resolveAvatarUrl,
   onAvatarClick,
   onReplyMessage,
@@ -780,6 +783,7 @@ function ChatWindow({
                 : undefined
             }
             onAvatarClick={withSenderAvatars ? onAvatarClick : undefined}
+            activityLabel={message.senderId ? senderActivityLabel?.(message.senderId) : undefined}
             onPlayGameInvite={onJoinGame ? handlePlayGameInvite : undefined}
             onReply={onReplyMessage}
             onReplyPreviewClick={navigateToReferencedMessage}

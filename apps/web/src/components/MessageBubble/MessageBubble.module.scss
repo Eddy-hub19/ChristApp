@@ -376,6 +376,16 @@
   line-height: 1.15;
 }
 
+.senderActivity {
+  margin-left: 6px;
+  font-family: var(--ui-font);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--accent, #c4a265);
+  white-space: nowrap;
+}
+
 .verseShareCard {
   position: relative;
   overflow: hidden;

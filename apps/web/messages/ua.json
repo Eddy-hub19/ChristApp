@@ -947,7 +947,13 @@
     "musicAria": "Christ Radio",
     "musicTitle": "Christ Radio",
     "gamesTitle": "Ігри",
-    "gameConnecting": "З’єднання з грою…"
+    "gameConnecting": "З’єднання з грою…",
+    "userActivity": {
+      "game": "грає",
+      "flock": "грає в «Отару»",
+      "cinema": "дивиться кіно",
+      "radio": "слухає радіо"
+    }
   },
   "randomVerse": {
     "cardLabel": "Вірш для вас",
