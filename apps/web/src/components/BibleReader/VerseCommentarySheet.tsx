@@ -13,6 +13,8 @@ type Props = {
   verse: number;
   hasIntro: boolean;
   onClose: () => void;
+  /** «Поделиться»: отправить текст толкования в чат (открывает выбор чата). Без него - системное окно «Поделиться». */
+  onShareToChat?: (text: string) => void;
 };
 
 /** Толкование Лопухина к стиху. Текст запрашивается только при открытии и затем кешируется. */
@@ -23,6 +25,7 @@ export default function VerseCommentarySheet({
   verse,
   hasIntro,
   onClose,
+  onShareToChat,
 }: Props) {
   const t = useTranslations("bibleSection");
   const [showIntro, setShowIntro] = useState(false);
@@ -80,6 +83,10 @@ export default function VerseCommentarySheet({
   const handleShare = async () => {
     const text = buildText();
     if (!text) return;
+    if (onShareToChat) {
+      onShareToChat(text);
+      return;
+    }
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title, text });
