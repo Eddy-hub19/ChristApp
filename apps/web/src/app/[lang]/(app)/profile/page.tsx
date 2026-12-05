@@ -641,7 +641,7 @@ export default function ProfilePage() {
 
   return (
     <section className={styles.profile}>
-      <div className={styles.header}>
+      <div className={styles.header} data-weather-ignore>
         <div className={styles.profileHeaderBar}>
           <Image
             src="/christ-app-sheep-outline.svg"
