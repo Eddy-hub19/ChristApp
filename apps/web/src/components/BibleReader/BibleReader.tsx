@@ -95,6 +95,7 @@ import {
   updateSavedVerseNote,
   type SavedVerseRow,
   type VerseHighlightRow,
+  trackBibleRead,
 } from "@/lib/versesApi";
 import {
   fetchSavedVersesForQuery,
@@ -396,6 +397,14 @@ export default function BibleReader({
     },
     [currentBook, currentChapter, books],
   );
+
+  // Админ-статистика «самые читаемые книги»: глава считается прочитанной, если её держат открытой хотя бы 6 секунд.
+  const readBookId = currentBook?.id;
+  useEffect(() => {
+    if (!readBookId) return;
+    const timer = window.setTimeout(() => trackBibleRead(readBookId, currentChapter), 6000);
+    return () => window.clearTimeout(timer);
+  }, [readBookId, currentChapter]);
 
   const goNext = useCallback(() => {
     const t = adjacent(1);

@@ -43,6 +43,11 @@ export const queryKeys = {
     members: () => ["admin", "members"] as const,
     server: () => ["admin", "server"] as const,
     cpuBenchmark: () => ["admin", "cpu-benchmark"] as const,
+    stats: (days: number) => ["admin", "stats", days] as const,
+    announcements: () => ["admin", "announcements"] as const,
+  },
+  announcements: {
+    active: () => ["announcements", "active"] as const,
   },
   verses: {
     saved: () => ["verses", "saved"] as const,

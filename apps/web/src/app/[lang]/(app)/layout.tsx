@@ -4,6 +4,7 @@ import AppBackground from "@/components/ChatBackground/ChatBackground";
 import AdaptiveMain from "@/components/AdaptiveMain/AdaptiveMain";
 import CinemaProvider from "@/components/Cinema/CinemaProvider";
 import AppWhatsNew from "@/components/AppWhatsNew/AppWhatsNew";
+import AnnouncementBanner from "@/components/AnnouncementBanner/AnnouncementBanner";
 import OtaraAnnouncement from "@/components/OtaraAnnouncement/OtaraAnnouncement";
 import AuthSessionSync from "@/components/AuthSessionSync/AuthSessionSync";
 import PresenceSocket from "@/components/PresenceSocket/PresenceSocket";
@@ -59,6 +60,7 @@ export default function AppShellLayout({
           <CinemaProvider>
             <PlayerAutoPause />
             <OtaraAnnouncement />
+            <AnnouncementBanner />
             <PushEnablePrompt />
             <HutBackgroundOffer />
             <DesignBackdrop />

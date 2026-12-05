@@ -21,7 +21,7 @@ export default function AdminBroadcast() {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState(t("defaultTitle"));
   const [body, setBody] = useState(t("defaultBody"));
-  const [url, setUrl] = useState("/chat");
+  const [url, setUrl] = useState("/games");
   const [result, setResult] = useState<AdminBroadcastResult | null>(null);
 
   const recipients = useQuery({
@@ -99,7 +99,7 @@ export default function AdminBroadcast() {
             value={url}
             maxLength={200}
             onChange={(e) => setUrl(e.target.value)}
-            placeholder="/chat"
+            placeholder="/games"
             autoCapitalize="off"
             spellCheck={false}
           />

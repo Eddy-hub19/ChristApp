@@ -3,10 +3,12 @@ export type DbLocation = {
   host: string;
   /** Сейчас всегда `postgres`. */
   vendor: string;
-  /** Регіон хмари, напр. `us-east-1` (null, якщо в хості його нема). */
+  /** Регіон хмари, якщо його видно з хоста (для власного сервера - null). */
   region: string | null;
   /** Через пулер ли идёт подключение; null - неизвестно. */
   pooled: boolean | null;
+  /** База на этом же сервере: localhost или имя сервиса docker (хост без точки, например `db`). */
+  local: boolean;
 };
 
 /** Хост з DATABASE_URL (без логіна й пароля). */
@@ -19,30 +21,24 @@ export function describeDatabaseUrl(
   } catch {
     return null;
   }
-  return { host, vendor: 'postgres', region: null, pooled: null };
+  const local =
+    host === 'localhost' || host === '127.0.0.1' || host === '::1' || !host.includes('.');
+  return { host, vendor: 'postgres', region: null, pooled: null, local };
 }
 
-/** Регіони Render -> регіон AWS, у якому вони розміщені (для порівняння з регіоном бази). */
-export const RENDER_REGION_TO_AWS: Record<string, string> = {
-  oregon: 'us-west-2',
-  ohio: 'us-east-2',
-  virginia: 'us-east-1',
-  frankfurt: 'eu-central-1',
-  singapore: 'ap-southeast-1',
-};
-
 export type ServerLocation = {
-  /** З `RENDER_REGION` (задається вручну: Render не віддає регіон у змінних середовища); null - не задано. */
-  renderRegion: string | null;
-  awsRegion: string | null;
+  /** Хостинг: `SERVER_PROVIDER` (по умолчанию hetzner). */
+  provider: string;
+  /** Площадка из `SERVER_REGION` (например fsn1, nbg1, hel1); null - не задана. */
+  region: string | null;
 };
 
-export function describeServerRegion(
-  raw: string | undefined = process.env.RENDER_REGION,
+export function describeServerLocation(
+  env: NodeJS.ProcessEnv = process.env,
 ): ServerLocation {
-  const key = raw?.trim().toLowerCase() ?? '';
-  if (!key) return { renderRegion: null, awsRegion: null };
-  return { renderRegion: key, awsRegion: RENDER_REGION_TO_AWS[key] ?? null };
+  const provider = env.SERVER_PROVIDER?.trim().toLowerCase() || 'hetzner';
+  const region = env.SERVER_REGION?.trim().toLowerCase() || null;
+  return { provider, region };
 }
 
 /** Налаштування пулу pg (Prisma 7 + driver adapter ігнорує connection_limit / pool_timeout з URL - діють лише ці). */

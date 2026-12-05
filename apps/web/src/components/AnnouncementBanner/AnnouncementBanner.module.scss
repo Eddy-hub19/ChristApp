@@ -1,0 +1,78 @@
+.wrap {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: 0;
+  right: 0;
+  z-index: 180;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.banner {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(560px, 100%);
+  padding: 10px 10px 10px 14px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line-soft));
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-elevated));
+  color: var(--foreground);
+  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(10px);
+  animation: bannerIn 0.25s ease-out both;
+}
+
+@keyframes bannerIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.icon {
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.close {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--foreground);
+    background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .banner {
+    animation: none;
+  }
+}

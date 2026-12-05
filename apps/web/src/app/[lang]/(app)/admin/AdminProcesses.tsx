@@ -363,7 +363,6 @@ export default function AdminProcesses({ active }: { active: boolean }) {
   const latency = data.db.latency ?? null;
   const dbLoc = data.db.location?.database ?? null;
   const serverLoc = data.db.location?.server ?? null;
-  const regionMismatch = Boolean(dbLoc?.region && serverLoc?.awsRegion && dbLoc.region !== serverLoc.awsRegion);
   const memUsedPct = Math.round(
     ((data.host.totalMemMb - data.host.freeMemMb) / data.host.totalMemMb) * 100,
   );
@@ -465,9 +464,8 @@ export default function AdminProcesses({ active }: { active: boolean }) {
         </div>
         <div className={styles.statGrid}>
           <Stat
-            label={t("procDbRegion")}
-            level={regionMismatch ? "warn" : undefined}
-            value={dbLoc?.region ?? "—"}
+            label={t("procDbPlace")}
+            value={dbLoc ? (dbLoc.local ? t("procDbLocal") : dbLoc.host) : "—"}
             sub={
               dbLoc
                 ? `${dbLoc.vendor}${dbLoc.pooled === null ? "" : dbLoc.pooled ? ` · ${t("procDbPooled")}` : ` · ${t("procDbDirect")}`}`
@@ -475,16 +473,9 @@ export default function AdminProcesses({ active }: { active: boolean }) {
             }
           />
           <Stat
-            label={t("procServerRegion")}
-            level={regionMismatch ? "warn" : undefined}
-            value={serverLoc?.renderRegion ?? t("procServerRegionUnknown")}
-            sub={
-              regionMismatch
-                ? t("procRegionMismatch")
-                : serverLoc?.renderRegion
-                  ? serverLoc.awsRegion ?? undefined
-                  : t("procServerRegionHint")
-            }
+            label={t("procServerPlace")}
+            value={serverLoc ? `${serverLoc.provider.charAt(0).toUpperCase()}${serverLoc.provider.slice(1)}${serverLoc.region ? ` · ${serverLoc.region.toUpperCase()}` : ""}` : "—"}
+            sub={serverLoc && !serverLoc.region ? t("procServerRegionHint") : undefined}
           />
           <Stat
             label={t("procDbRtt")}

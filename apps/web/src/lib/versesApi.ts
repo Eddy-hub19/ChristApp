@@ -257,3 +257,18 @@ export async function deleteProfileNote(noteId: string) {
   if (!res.ok) throw new Error("Failed to delete note");
   return res.json();
 }
+
+const readCounted = new Set<string>();
+
+/** Анонимный счётчик для админ-статистики: человек открыл главу (раз за сессию на главу, без текста и без привязки к человеку). */
+export function trackBibleRead(bookId: string, chapter: number) {
+  const token = getAuthToken();
+  const key = `${bookId}:${chapter}`;
+  if (!token || readCounted.has(key)) return;
+  readCounted.add(key);
+  void apiFetch(`${API_URL}/stats/bible-read`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ bookId }),
+  }).catch(() => undefined);
+}
