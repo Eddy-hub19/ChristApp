@@ -1515,6 +1515,16 @@ export class FlockWorld {
             this.mergeInto(p, a, b);
             j--;
             // a могла змінити масу - повторно перевіряємо з тим самим i
+          } else if (this.now >= Math.max(a.mergeAt, b.mergeAt) + C.autoGatherDelayMs) {
+            // авто-сбор: части сами подтягиваются друг к другу (лёгкая движется больше), пока не сольются
+            const step = Math.min(C.autoGatherSpeed * dt, d - Math.max(ra, rb) * 0.8);
+            if (step > 0) {
+              const wa = b.mass / (a.mass + b.mass);
+              a.x += (dx / d) * step * wa;
+              a.y += (dy / d) * step * wa;
+              b.x -= (dx / d) * step * (1 - wa);
+              b.y -= (dy / d) * step * (1 - wa);
+            }
           }
         } else if (d < ra + rb) {
           const push = ((ra + rb - d) / 2) * Math.min(1, dt * 12);

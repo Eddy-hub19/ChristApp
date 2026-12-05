@@ -175,6 +175,9 @@ export const FLOCK_CONFIG = {
   throwImpulse: 640,
   impulseFriction: 4.2,
   mergeDelayMs: 9000,
+  /** Авто-сбор: когда части уже могут слиться (mergeDelayMs) и прошло ещё столько мс, они сами тянутся друг к другу со скоростью autoGatherSpeed (ед/с). */
+  autoGatherDelayMs: 6000,
+  autoGatherSpeed: 240,
   splitCooldownMs: 250,
   throwCooldownMs: 90,
   /** Ліміт швидкості поверх будь-якого вводу (античіт). */
