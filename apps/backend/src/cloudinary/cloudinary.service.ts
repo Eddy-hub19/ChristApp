@@ -334,4 +334,52 @@ export class CloudinaryService {
       this.logger.warn(`Cloudinary destroy failed for ${publicId}: ${String(err)}`);
     }
   }
+
+  /**
+   * Удалить файл по его secure_url (только из наших папок `christapp/`). Тип ресурса и public_id берутся из URL;
+   * для `video` и `image` расширение не входит в public_id, для `raw` входит. Ошибки только логируем.
+   */
+  async destroyByUrl(url: string | null | undefined): Promise<void> {
+    if (!this.ready || !url) return;
+    const m = /\/(image|video|raw)\/upload\/(?:[^/]+\/)*?(?:v\d+\/)?(christapp\/[^?#]+)$/.exec(url);
+    if (!m) return;
+    const resourceType = m[1] as 'image' | 'video' | 'raw';
+    let publicId = decodeURIComponent(m[2]);
+    if (resourceType !== 'raw') publicId = publicId.replace(/\.[^./]+$/, '');
+    try {
+      await cloudinary.uploader.destroy(publicId, { resource_type: resourceType, invalidate: true });
+    } catch (err) {
+      this.logger.warn(`Cloudinary destroy failed for ${publicId}: ${String(err)}`);
+    }
+  }
+
+  /**
+   * Какие из `urls` (аудио `christapp/...`, тип video) уже удалены в Cloudinary (например, руками в Media Library).
+   * Спрашиваем Admin API пачками; при любой ошибке возвращаем пусто - удалять по сомнению нельзя.
+   */
+  async findMissingVideoUrls(urls: string[]): Promise<Set<string>> {
+    const missing = new Set<string>();
+    if (!this.ready) return missing;
+    const byId = new Map<string, string>();
+    for (const url of urls) {
+      const m = /\/video\/upload\/(?:[^/]+\/)*?(?:v\d+\/)?(christapp\/[^?#]+)$/.exec(url);
+      if (m) byId.set(decodeURIComponent(m[1]).replace(/\.[^./]+$/, ''), url);
+    }
+    const ids = [...byId.keys()];
+    try {
+      for (let i = 0; i < ids.length; i += 100) {
+        const chunk = ids.slice(i, i + 100);
+        const res = (await cloudinary.api.resources_by_ids(chunk, { resource_type: 'video' })) as {
+          resources?: { public_id: string }[];
+        };
+        if (!Array.isArray(res?.resources)) return new Set();
+        const found = new Set(res.resources.map((r) => r.public_id));
+        for (const id of chunk) if (!found.has(id)) missing.add(byId.get(id)!);
+      }
+    } catch (err) {
+      this.logger.warn(`Cloudinary existence check failed: ${String(err)}`);
+      return new Set();
+    }
+    return missing;
+  }
 }
