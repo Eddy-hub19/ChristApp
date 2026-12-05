@@ -1049,8 +1049,20 @@ $emerald: #1fb572;
 }
 
 @media (min-width: 1000px) {
+  /* ПК: лобби на весь экран, без рамки и отступов */
+  .lobbyWrap {
+    padding: 0;
+  }
   .lobbyCard {
-    width: min(1000px, 100%);
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .scroll {
+    border-radius: 0;
+    padding-inline: clamp(20px, 3vw, 56px);
   }
   .scroll {
     display: grid;

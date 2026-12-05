@@ -422,8 +422,9 @@ export const FLOCK_CONFIG = {
   snow: {
     cell: 100,
     levels: 7,
-    maxSlow: 0.65,
-    clearPerSec: 1.4,
+    /** Снег только для вида: не замедляет и не тает под клеткой (тропы отключены). */
+    maxSlow: 0,
+    clearPerSec: 0,
     brushK: 1.15,
     /** Вокруг домика: расчищено до cottageClear от стены, мелкий снег (уровень cottageRingLevel) до cottageRing. */
     cottageClear: 70,
@@ -599,12 +600,12 @@ export const FLOCK_CONFIG = {
     /** Скільки арен режиму одночасно (окремо від maxArenas звичайних). */
     maxArenas: 1,
     /** Номер карти режиму (FLOCK_MAPS, поза випадковим вибором звичайної арени). */
-    mapId: 4,
+    mapId: 10,
     /** Формат: teamSize на teamSize (боти добивають до нього); людей у команді не більше maxTeamSize (8 на 8, обидві карти). */
     teamSize: 8,
     maxTeamSize: 8,
-    /** Карти режиму (FLOCK_MAPS з team: true): 4 - «Ліс і озеро», 10 - «Небесні тераси», 12 - «Кристальні болота»; гравець обирає в лобі. */
-    mapIds: [4, 10, 12] as readonly number[],
+    /** Карти режиму (FLOCK_MAPS з team: true), гравець обирає в лобі. Лишились лише 10 - «Небесні тераси»; 4 - «Ліс і озеро» і 12 - «Кристальні болота» вимкнені. */
+    mapIds: [10] as readonly number[],
     /** «Небесні тераси»: клітина, чий центр поза островами й мостами довше fallMs, падає й відроджується в замку (камінь, що несла, лишається лежати). */
     terraces: {
       fallMs: 1500,
@@ -1389,15 +1390,15 @@ export interface FlockMapDef {
  * + палітра з таким id на клієнті (flockMaps.ts).
  */
 export const FLOCK_MAPS: readonly FlockMapDef[] = [
-  { id: 0, name: 'meadow', layout: 'scatter', thornStyle: 'bush', thorns: {}, weight: 1 },
-  { id: 1, name: 'grove', layout: 'scatter', thornStyle: 'autumn', thorns: {}, weight: 1 },
-  /** «Зимовий мороз»: каток по центру (FLOCK_CONFIG.ice): лід тріскається, і важка клітина провалюється швидше. */
-  { id: 2, name: 'frost', layout: 'scatter', thornStyle: 'fir', thorns: {}, weight: 1, ice: true },
-  { id: 3, name: 'volcano', layout: 'scatter', thornStyle: 'charred', thorns: {}, weight: 1, lava: true },
+  { id: 0, name: 'meadow', layout: 'scatter', thornStyle: 'bush', thorns: {}, weight: 0 },
+  { id: 1, name: 'grove', layout: 'scatter', thornStyle: 'autumn', thorns: {}, weight: 0 },
+  /** «Зимовий мороз»: просто заснеженное поле, каток убран (FLOCK_CONFIG.ice): лід тріскається, і важка клітина провалюється швидше. */
+  { id: 2, name: 'frost', layout: 'scatter', thornStyle: 'fir', thorns: {}, weight: 1 },
+  { id: 3, name: 'volcano', layout: 'scatter', thornStyle: 'charred', thorns: {}, weight: 0, lava: true },
   /** «Ліс і озеро»: лише режим «Замки» (кущі й річка задаються flock.castles.ts). */
   { id: 4, name: 'lake', layout: 'scatter', thornStyle: 'bush', thorns: {}, weight: 0, team: true },
   /** «Ніч»: у випадковому виборі лише вночі (isNightOpen), вага x night.weightMultiplier. */
-  { id: 5, name: 'night', layout: 'clusters', thornStyle: 'night', thorns: {}, weight: 1, night: true },
+  { id: 5, name: 'night', layout: 'clusters', thornStyle: 'night', thorns: {}, weight: 0, night: true },
   /** «Небо»: хмари над порожнечею. Вимкнена (weight 0: не випадає й адмін її не вибере); щоб повернути - поставте weight: 1. */
   { id: 6, name: 'sky', layout: 'scatter', thornStyle: 'bush', thorns: {}, weight: 0, sky: true },
   /** «Арена» (колізей): овечки заодно проти хвиль вовків і тигра. Вимкнена (weight 0: не випадає й адмін її не вибере); щоб повернути - поставте weight: 1. */
@@ -1406,9 +1407,9 @@ export const FLOCK_MAPS: readonly FlockMapDef[] = [
    * «Цукеркова країна»: пастельна земля, карамельні калюжі й липка карамель (FLOCK_CONFIG.candy), мармеладні зарості замість кущів
    * (звичайні кущі: ховають меншу клітину, розривають більшу; кількість і розмір - тут, у thorns). Вітер, дощ, лава й падіння вимкнені.
    */
-  { id: 8, name: 'candy', layout: 'scatter', thornStyle: 'jelly', thorns: { min: 10, max: 14, minGap: 520, massMin: 90, massMax: 900 }, weight: 1, candy: true },
+  { id: 8, name: 'candy', layout: 'scatter', thornStyle: 'jelly', thorns: { min: 10, max: 14, minGap: 520, massMin: 90, massMax: 900 }, weight: 0, candy: true },
   /** «Острів скарбів»: круглий острів із річкою й мостами (FLOCK_CONFIG.treasure); кущі-укриття тут - пальми (thornStyle 'palm', механіка як у кущів). У кінці списку, у випадковому виборі наравні з іншими. */
-  { id: 9, name: 'treasure', layout: 'scatter', thornStyle: 'palm', thorns: { min: 10, max: 14, minGap: 520 }, weight: 1, treasure: true },
+  { id: 9, name: 'treasure', layout: 'scatter', thornStyle: 'palm', thorns: { min: 10, max: 14, minGap: 520 }, weight: 0, treasure: true },
   /** «Небесні тераси»: друга карта командного режиму «Замки» (острови в повітрі з мостами); у випадковий вибір звичайних арен не входить (team). */
   { id: 10, name: 'terraces', layout: 'scatter', thornStyle: 'bush', thorns: {}, weight: 0, team: true, castleKind: 'terraces' },
   /** «Кристальні болота»: третя карта «Замків» - острови з мостами-проходами серед трясовини (FLOCK_CONFIG.teamMode.swamp); у випадковий вибір звичайних арен не входить (team). */

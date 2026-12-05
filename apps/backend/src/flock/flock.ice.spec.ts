@@ -48,21 +48,12 @@ describe('Зимовий мороз: каток', () => {
     return { w, p, c };
   };
 
-  it('на катку важка клітина провалюється швидше за легку; остання клітина - смерть (iced)', () => {
-    const fall = (mass: number) => {
-      const { w, p } = setup(mass);
-      let t = 0;
-      while (p.alive && t < 40) {
-        w.tick(0.05);
-        t += 0.05;
-      }
-      expect(p.iced).toBe(true);
-      return t;
-    };
-    const light = fall(60);
-    const heavy = fall(3000);
-    expect(heavy).toBeLessThan(light);
-    expect(heavy).toBeGreaterThanOrEqual(I.minSec - 0.2);
+  it('карта «Зимовий мороз» без катка: в центре карты никто не проваливается', () => {
+    const { w, p } = setup(3000);
+    for (let i = 0; i < 400; i++) w.tick(0.05);
+    expect(w.ice).toBeNull();
+    expect(p.alive).toBe(true);
+    expect(p.iced).toBe(false);
   });
 
   it('поза катком тріщин нема, під стартовим щитом лід не тріскається', () => {

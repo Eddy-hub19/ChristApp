@@ -749,22 +749,11 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "leaf",
         title: { ua: "Засніжене село", ru: "Снежная деревня", en: "Snow Village" },
         text: {
-          ua: "Усю карту засипано глибоким снігом: у ньому клітина йде на {slow}% повільніше. Клітини самі пробивають стежки (чим більша клітина, тим ширша стежка), стежки спільні для всіх на арені й не заростають; біля будиночків сніг розчищено. Будиночки працюють як кущі: усе менше ховається, більша клітина розривається. По карті лежить багато сніжків: торкнись, щоб підібрати (до {carry} у кишені), і кинь кнопкою «Сніжок» або клавішею F. Сніжок летить у найближчого ворога біля курсора, влучання забирає {damage} маси (не нижче мінімальної), кидальник маси не отримує. Будиночок зупиняє сніжок, щит і привид відбивають його; пауза між кидками — {cd} с.",
-          ru: "Вся карта засыпана глубоким снегом: в нём клетка идёт на {slow}% медленнее. Клетки сами пробивают тропы (чем крупнее клетка, тем шире тропа), тропы общие для всех на арене и не зарастают; у домиков снег расчищен. Домики работают как кусты: всё меньшее прячется, большая клетка разрывается. По карте лежит много снежков: коснись, чтобы подобрать (до {carry} в кармане), и брось кнопкой «Снежок» или клавишей F. Снежок летит в ближайшего врага у курсора, попадание отнимает {damage} массы (не ниже минимальной), бросающий массу не получает. Домик останавливает снежок, щит и призрак отражают его; пауза между бросками — {cd} с.",
-          en: "The whole map is buried in deep snow: a cell moves {slow}% slower in it. Cells punch trails through it on their own (the bigger the cell, the wider the trail); trails are shared by everyone in the arena and never grow back; snow is cleared around the cottages. Cottages work like bushes: anything smaller hides, a bigger cell bursts. Lots of snowballs lie around: touch one to pick it up (up to {carry} in your pocket) and throw it with the Snowball button or the F key. It flies at the nearest enemy near your cursor; a hit takes {damage} mass (never below the minimum) and the thrower gains none. A cottage stops a snowball, Shield and Ghost deflect it; throws are {cd} s apart.",
+          ua: "Усю карту засипано глибоким снігом. Будиночки працюють як кущі: усе менше ховається, більша клітина розривається. По карті лежить багато сніжків: торкнись, щоб підібрати (до {carry} у кишені), і кинь кнопкою «Сніжок» або клавішею F. Сніжок летить у найближчого ворога біля курсора, влучання забирає {damage} маси (не нижче мінімальної), кидальник маси не отримує. Будиночок зупиняє сніжок, щит і привид відбивають його; пауза між кидками — {cd} с.",
+          ru: "Вся карта засыпана глубоким снегом. Домики работают как кусты: всё меньшее прячется, большая клетка разрывается. По карте лежит много снежков: коснись, чтобы подобрать (до {carry} в кармане), и брось кнопкой «Снежок» или клавишей F. Снежок летит в ближайшего врага у курсора, попадание отнимает {damage} массы (не ниже минимальной), бросающий массу не получает. Домик останавливает снежок, щит и призрак отражают его; пауза между бросками — {cd} с.",
+          en: "The whole map is buried in deep snow. Cottages work like bushes: anything smaller hides, a bigger cell bursts. Lots of snowballs lie around: touch one to pick it up (up to {carry} in your pocket) and throw it with the Snowball button or the F key. It flies at the nearest enemy near your cursor; a hit takes {damage} mass (never below the minimum) and the thrower gains none. A cottage stops a snowball, Shield and Ghost deflect it; throws are {cd} s apart.",
         },
-        params: { slow: num("snow.slowPct"), carry: num("snow.carry"), damage: num("snow.damage"), cd: sec("snow.cooldownMs") },
-      },
-      {
-        id: "ice",
-        icon: "leaf",
-        title: { ua: "Ковзанка («Зимовий мороз»)", ru: "Каток («Зимний мороз»)", en: "Ice rink (Winter frost)" },
-        text: {
-          ua: "По центру карти — ковзанка радіусом {r}. Лід тріскається під клітиною, що на ньому стоїть: найлегшу витримує {max} с, а чим більша маса, тим швидше він ламається (не менше {min} с). Зійшла з льоду — тріщини загоюються. Клітина, що провалилась, зникає; остання клітина — це смерть. Їжа, бонуси й кущі на ковзанці не з'являються, боти її об'їжджають.",
-          ru: "По центру карты — каток радиусом {r}. Лёд трескается под клеткой, которая на нём стоит: самую лёгкую он держит {max} с, а чем больше масса, тем быстрее ломается (не меньше {min} с). Сошла со льда — трещины затягиваются. Провалившаяся клетка исчезает; последняя клетка — это смерть. Еда, бонусы и кусты на катке не появляются, боты его объезжают.",
-          en: "There is a rink of radius {r} in the middle of the map. The ice cracks under a cell standing on it: the lightest one lasts {max} s, and the heavier you are the faster it breaks (never faster than {min} s). Step off and the cracks heal. A cell that falls through disappears; your last cell is death. Food, bonuses and bushes never appear on the rink and bots steer around it.",
-        },
-        params: { r: num("ice.radius"), max: num("ice.maxSec"), min: num("ice.minSec") },
+        params: { carry: num("snow.carry"), damage: num("snow.damage"), cd: sec("snow.cooldownMs") },
       },
       {
         id: "candy",

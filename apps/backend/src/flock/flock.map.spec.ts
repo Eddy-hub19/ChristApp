@@ -216,14 +216,14 @@ describe('Кусты передаются один раз', () => {
 });
 
 describe('Карта: виды карт', () => {
-  it('в случайном выборе: луг, роща, мороз, вулкан, «Цукеркова країна» (id 8), «Острів скарбів» (id 9), «Снежная деревня» (id 13); «Небо» (id 6) и «Арена» (id 7) выключены, 4 - «Замки», 5 - «Ночь»', () => {
-    expect(FLOCK_MAPS.map((m) => m.id)).toEqual([0, 1, 2, 3, 8, 9, 13]);
+  it('в случайном выборе только зимние карты: мороз (id 2) и «Снежная деревня» (id 13); остальные выключены (weight 0), 4 - «Замки»', () => {
+    expect(FLOCK_MAPS.map((m) => m.id)).toEqual([2, 13]);
     expect(REGULAR_MAPS.map((m) => m.id)).toEqual([0, 1, 2, 3, 6, 7, 8, 9, 13]);
   });
 
   it('pickMapId никогда не отдаёт выключенные карты', () => {
     const rng = lcg(5);
-    for (let i = 0; i < 3000; i++) expect([6, 7]).not.toContain(pickMapId(rng, undefined, NOON));
+    for (let i = 0; i < 3000; i++) expect([0, 1, 3, 5, 6, 7, 8, 9]).not.toContain(pickMapId(rng, undefined, NOON));
   });
 
   it('pickMapId выбирает все виды с равной вероятностью', () => {

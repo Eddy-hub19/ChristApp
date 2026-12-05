@@ -7,7 +7,8 @@ function seeded(seed: number) {
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 }
 
-const S = FLOCK_CONFIG.snow;
+/** Параметры снега с включёнными тропами: проверяем механику сетки (в игре тропы отключены: maxSlow и clearPerSec = 0). */
+const S = { ...FLOCK_CONFIG.snow, maxSlow: 0.65, clearPerSec: 1.4 };
 const W = FLOCK_CONFIG.worldSize;
 const MAP = FLOCK_MAPS.find((m) => m.snow)!.id;
 
@@ -138,37 +139,20 @@ describe('Снежная деревня: арена', () => {
     expect(new FlockWorld(seeded(1), 9).snow).toBeNull();
   });
 
-  it('в глубоком снегу клетка медленнее, чем на расчищенном месте; тропа остаётся после ухода', () => {
+  it('снег не тает под клеткой и не замедляет: тропы на карте отключены', () => {
+    expect(FLOCK_CONFIG.snow.clearPerSec).toBe(0);
+    expect(FLOCK_CONFIG.snow.maxSlow).toBe(0);
     const w = setup();
     w.thorns.length = 0;
     const [sx, sy] = deepSpot(w);
-    const p = player(w, sx, sy);
-    const deep = speedOf(w, p);
-    for (let i = 0; i < 40; i++) w.snow!.clearAround(sx, sy, 60, 0.1);
-    const cleared = speedOf(w, p);
-    expect(cleared / deep).toBeCloseTo(1 / (1 - S.maxSlow), 1);
-    // тропа общая и вечная: тик за тиком мир идёт, а расчищенная ячейка не зарастает
-    p.cells[0].x = 3000;
-    p.cells[0].y = 3000;
+    const p = player(w, sx, sy, 200);
+    p.power = 1;
+    p.angle = 0;
+    const before = w.snow!.level.slice();
     for (let i = 0; i < 100; i++) w.tick(0.1);
-    expect(w.snow!.levelAt(sx, sy)).toBe(0);
-  });
-
-  it('идущая клетка пробивает тропу, и вторая клетка по ней идёт быстрее', () => {
-    const w = setup();
-    w.thorns.length = 0;
-    const [sx, sy] = deepSpot(w);
-    const a = player(w, sx, sy, 200);
-    a.power = 1;
-    a.angle = 0;
-    for (let i = 0; i < 100; i++) w.tick(0.1);
-    const ax = a.cells[0].x;
-    expect(ax).toBeGreaterThan(sx + 60);
-    const b = player(w, sx + 20, sy, 200);
-    const onTrail = speedOf(w, b);
-    const [ox, oy] = deepSpot(w, 0, sy + 600);
-    const off = player(w, ox, oy, 200);
-    expect(onTrail).toBeGreaterThan(speedOf(w, off) * 1.5);
+    expect(p.cells[0].x).toBeGreaterThan(sx + 60);
+    expect(w.snow!.level).toEqual(before);
+    expect(w.snow!.factorAt(sx, sy)).toBe(1);
   });
 
   it('клетка подбирает снежок касанием, карман не больше maxCarry; подобранный исчезает с земли', () => {
