@@ -253,6 +253,28 @@ describe('FlockWorld: розділення, злиття, кидок', () => {
     expect(p.cells[0].mass).toBeCloseTo(200, 0);
   });
 
+  it('авто-сбор: далёкие части сами сходятся и сливаются после mergeDelay + autoGatherDelay', () => {
+    const w = emptyWorld();
+    const p = player(w, 1000, 1000, 200);
+    w.queueSplit(p.id);
+    step(w, 2);
+    expect(p.cells).toHaveLength(2);
+    p.cells[1].x = p.cells[0].x + 400;
+    p.cells[1].y = p.cells[0].y;
+    p.cells[1].vx = p.cells[1].vy = 0;
+    // до срока авто-сбора расстояние не сокращается
+    w.now += C.mergeDelayMs + 100;
+    const d0 = Math.abs(p.cells[1].x - p.cells[0].x);
+    step(w, 3);
+    expect(p.cells).toHaveLength(2);
+    expect(Math.abs(p.cells[1].x - p.cells[0].x)).toBeGreaterThan(d0 - 50);
+    // после срока части подтягиваются и сливаются в одну
+    w.now += C.autoGatherDelayMs + 100;
+    step(w, 120);
+    expect(p.cells).toHaveLength(1);
+    expect(p.cells[0].mass).toBeCloseTo(200, 0);
+  });
+
   it("кидок: маса зменшується, з'являється згусток, його можуть з'їсти", () => {
     const w = emptyWorld();
     const a = player(w, 1000, 1000, 100);
