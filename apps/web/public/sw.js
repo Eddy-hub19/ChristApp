@@ -487,8 +487,13 @@ self.addEventListener("push", (event) => {
 
   event.waitUntil(
     (async () => {
+      // Страховка: длинный текст (например, толкование) не должен растягивать уведомление.
+      const body =
+        payload.body.length > 220
+          ? `${payload.body.slice(0, 219).trimEnd()}…`
+          : payload.body;
       await registration.showNotification(payload.title, {
-        body: payload.body,
+        body,
         icon: "/icon-192x192.png",
         badge: "/icon-192x192.png",
         tag,
