@@ -1743,17 +1743,20 @@ export const isFreeSkin = (id: number) => FREE_SKIN_IDS.includes(id);
  */
 export const LOBBY_HIDDEN_SKINS: readonly number[] = [8, 9, 37, 38, 39, 40];
 export const isLobbyHiddenSkin = (id: number) => LOBBY_HIDDEN_SKINS.includes(id);
-/** Режим «Замки»: безкоштовні скіни сторін (1 - «Вівці», 2 - «Вовки»); платні, особливі й артефакти там вимкнені. */
+/**
+ * Режим «Замки»: скіни сторін (1 - «Вівці», 2 - «Вовки»). Відкриті всі «Звичайні» скіни: безкоштовні + звичайні платні (12, 14, 15, 17, 34, 35;
+ * 13 і 16 зняті з продажу), без покупки. Особливі, преміум, святкові, легендарні скіни й артефакти там вимкнені.
+ */
 export const TEAM_SHEEP = 1;
 export const TEAM_WOLF = 2;
 export const TEAM_FREE_SKINS: Record<number, readonly number[]> = {
-  [TEAM_SHEEP]: [0, 1, 2, 3, 4, 5],
+  [TEAM_SHEEP]: [0, 1, 2, 3, 4, 5, 12, 14, 15, 17, 34, 35],
   [TEAM_WOLF]: [8, 9, 37, 38, 39, 40],
 };
 /** Радіус огляду в «Замках» (однаковий для всіх, не залежить від маси). */
 export const teamViewRadius = () => Math.round(FLOCK_CONFIG.teamMode.viewBase / FLOCK_CONFIG.teamMode.cameraZoom);
 export const teamSkinAllowed = (team: number, skin: number) =>
-  (TEAM_FREE_SKINS[team] ?? []).includes(skin) && isFreeSkin(skin);
+  (TEAM_FREE_SKINS[team] ?? []).includes(skin) && !isRemovedSkin(skin);
 /** Скін, який гравець узагалі може обрати (не «Вожак», у межах нумерації). */
 export const isSelectableSkin = (id: number) =>
   Number.isInteger(id) &&

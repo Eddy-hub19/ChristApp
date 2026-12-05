@@ -14,8 +14,8 @@ export const TEAM_COLOR: Record<Team, { main: string; dark: string; light: strin
   1: { main: "#3b82f6", dark: "#1d4ed8", light: "#93c5fd" },
   2: { main: "#ef4444", dark: "#b91c1c", light: "#fca5a5" },
 };
-/** Безкоштовні скіни сторін (дзеркало серверних списків). */
-export const SHEEP_SIDE_SKINS: readonly number[] = [0, 1, 2, 3, 4, 5];
+/** Скіни сторін (дзеркало серверних списків): вівці - усі «Звичайні» (6 безкоштовних + 12, 14, 15, 17, 34, 35 без покупки). */
+export const SHEEP_SIDE_SKINS: readonly number[] = [0, 1, 2, 3, 4, 5, 12, 14, 15, 17, 34, 35];
 export const WOLF_SIDE_SKINS: readonly number[] = [8, 9, 37, 38, 39, 40];
 export const sideSkins = (team: Team) => (team === 1 ? SHEEP_SIDE_SKINS : WOLF_SIDE_SKINS);
 
