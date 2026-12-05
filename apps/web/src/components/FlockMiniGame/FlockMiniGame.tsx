@@ -1101,7 +1101,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
 
   const skinButton = (i: number, grid?: GridTile) => {
     const locked = isPaidSkin(i) && !me?.ownedSkins.includes(i);
-    const hasPerk = isSpecialSkin(i) && perkList(me?.config.game, i).length > 0;
+    const hasPerk = perkList(me?.config.game, i).length > 0;
     return (
       <button
         key={i}

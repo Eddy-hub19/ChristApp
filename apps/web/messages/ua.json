@@ -2096,7 +2096,8 @@
       "shieldBonusMs": "Щит після входу на {v} с довший",
       "sprintBurnLess": "Прискорення горить на {v}% менше",
       "freezeLess": "Заморозка на тебе на {v}% коротша",
-      "puddleLess": "Калюжі сповільнюють на {v}% менше"
+      "puddleLess": "Калюжі сповільнюють на {v}% менше",
+      "snowCarry": "+{v} сніжки в кишені"
     },
     "premiumCollection": {
       "collectHint": "Збери всі: +{count} рубінів",

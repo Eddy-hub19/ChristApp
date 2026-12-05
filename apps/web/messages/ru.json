@@ -2096,7 +2096,8 @@
       "shieldBonusMs": "Защита после входа на {v} с дольше",
       "sprintBurnLess": "Ускорение сгорает на {v}% меньше",
       "freezeLess": "Заморозка на тебя на {v}% короче",
-      "puddleLess": "Лужи замедляют на {v}% слабее"
+      "puddleLess": "Лужи замедляют на {v}% слабее",
+      "snowCarry": "+{v} снежка в кармане"
     },
     "premiumCollection": {
       "collectHint": "Собери все: +{count} рубинов",
