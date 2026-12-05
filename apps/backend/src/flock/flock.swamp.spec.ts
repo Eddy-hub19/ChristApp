@@ -173,7 +173,8 @@ describe('swamp match', () => {
     expect(isLandKind('swamp')).toBe(true);
     expect(castleMap('swamp').kind).toBe('swamp');
     expect(C.teamMode.swamp.sinkMs).toBeGreaterThan(C.teamMode.terraces.fallMs);
-    expect(C.teamMode.mapIds).toContain(12);
+    // карта вимкнена в лобі «Замків», але геометрія лишається
+    expect(C.teamMode.mapIds).not.toContain(12);
   });
 
   it('у трясовині швидкість нижча на mudSlow, на твердій землі - повна', () => {

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import FlockSheet from "./FlockSheet";
 import { fetchCastlesLobby } from "./flockApi";
-import { CASTLES_MAP_ID, SWAMP_MAP_ID, TERRACES_MAP_ID, sideSkins, type CastlesLobby, type Team } from "./flockCastles";
+import { SWAMP_MAP_ID, TERRACES_MAP_ID, sideSkins, type CastlesLobby, type Team } from "./flockCastles";
 import { drawCreature } from "./flockRender";
 import { skinOf } from "./flockSkins";
 import styles from "./FlockInfo.module.scss";
@@ -68,7 +68,7 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose }: P
   /** Карта, яку обирає гравець, поки матчу нема (інакше грають на карті матчу). */
   const [castleMap, setCastleMap] = useState<number>(() => {
     const v = loadNum(MAP_KEY);
-    return v === TERRACES_MAP_ID || v === CASTLES_MAP_ID || v === SWAMP_MAP_ID ? v : CASTLES_MAP_ID;
+    return v === TERRACES_MAP_ID ? v : TERRACES_MAP_ID;
   });
 
   useEffect(() => {
@@ -105,7 +105,7 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose }: P
 
   const sideName = (tm: Team) => t(tm === 1 ? "sheep" : "wolves");
   const liveMap = lobby?.map ?? null;
-  const maps = lobby?.maps?.length ? lobby.maps : [CASTLES_MAP_ID, TERRACES_MAP_ID, SWAMP_MAP_ID];
+  const maps = lobby?.maps?.length ? lobby.maps : [TERRACES_MAP_ID];
   const mapKey = (id: number) => (id === SWAMP_MAP_ID ? "swamp" : id === TERRACES_MAP_ID ? "terraces" : "lake");
   const mapChosen = liveMap ?? castleMap;
   const disabled = !canPlay || !team || blocked(team) || lobby?.enabled === false;
@@ -114,10 +114,10 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose }: P
     <FlockSheet title={t("lobbyTitle")} closeLabel={t("close")} onClose={onClose} testId="flock-castles-lobby">
       {() => (
         <>
-          <p className={styles.modeText}>{t("mapStep")}</p>
+          {maps.length > 1 || liveMap !== null ? <p className={styles.modeText}>{t("mapStep")}</p> : null}
           {liveMap !== null ? (
             <p className={styles.modeHint}>{t("mapLive", { name: t(`maps.${mapKey(liveMap)}`) })}</p>
-          ) : (
+          ) : maps.length > 1 ? (
             <div className={styles.sideRow}>
               {maps.map((id) => (
                 <button
@@ -135,7 +135,7 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose }: P
                 </button>
               ))}
             </div>
-          )}
+          ) : null}
           <p className={styles.modeText}>{t("step1")}</p>
           <div className={styles.sideRow}>
             {([1, 2] as Team[]).map((tm) => (
