@@ -222,7 +222,7 @@ export function bonusFullSprite(kind: string, color: string, icon: string, dark:
   const c = cv.getContext("2d");
   if (c) {
     const s = BONUS_SPRITE;
-    const k = s / 100; // 100 одиниць сітки = весь спрайт (радіус свічення 41, диск 21.2: +10 світових px до діаметра диска)
+    const k = s / 100; // 100 одиниць сітки = весь спрайт (радіус свічення 41, диск 18: білий фон компактний, іконка майже на весь диск)
     c.translate(s / 2, s / 2);
     const g = c.createRadialGradient(0, 0, 4 * k, 0, 0, 41 * k);
     g.addColorStop(0, color);
@@ -232,15 +232,15 @@ export function bonusFullSprite(kind: string, color: string, icon: string, dark:
     circle(c, 0, 0, 41 * k);
     c.fill();
     c.fillStyle = dark ? "#f2f5ea" : "#ffffff";
-    circle(c, 0, 0, 21.2 * k);
+    circle(c, 0, 0, 18 * k);
     c.fill();
     c.strokeStyle = color;
-    c.lineWidth = 2.2 * k;
+    c.lineWidth = 2 * k;
     c.stroke();
     if (img && img !== "fail") {
-      c.drawImage(img, -14.3 * k, -14.3 * k, 28.6 * k, 28.6 * k);
+      c.drawImage(img, -16.5 * k, -16.5 * k, 33 * k, 33 * k);
     } else {
-    c.font = `${(icon.length > 1 && icon[0] === "✖" ? 18.7 : 25) * k}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+    c.font = `${(icon.length > 1 && icon[0] === "✖" ? 21 : 28) * k}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillStyle = "#1b2a14";
