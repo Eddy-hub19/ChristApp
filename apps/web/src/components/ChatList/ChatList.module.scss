@@ -806,6 +806,11 @@
             color: var(--text-muted);
           }
 
+          .activitySubtitle {
+            color: var(--accent, #c4a265);
+            font-weight: 600;
+          }
+
           .chatInlineSkeletonTitle,
           .chatInlineSkeletonPreview {
             position: relative;

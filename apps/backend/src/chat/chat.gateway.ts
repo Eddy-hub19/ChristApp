@@ -26,6 +26,7 @@ import {
 } from 'src/chat/room-access.util';
 import { CHAT_VIEW_KEY, roomViews } from 'src/push/room-view.registry';
 import { presence, type PresenceChange } from './presence.registry';
+import { userActivity } from './activity.registry';
 import { LastSeenWriter } from './last-seen-writer';
 import { RoomAccessCache } from './room-access.cache';
 import {
@@ -281,6 +282,7 @@ export class ChatGateway
   private readonly flockInviteLimiter = new FlockInviteLimiter();
 
   private unsubscribePresence: (() => void) | null = null;
+  private unsubscribeActivity: (() => void) | null = null;
 
   /** true після onModuleDestroy — щоб відкладені задачі (напр. sweeper ігрової активності) не запускались знову. */
   private destroyed = false;
@@ -295,12 +297,18 @@ export class ChatGateway
       this.publishPresenceChange(change),
     );
     presence.start();
+    // «Играет / смотрит кино / слушает радио»: изменение уходит всем сразу (шапка чата, список чатов)
+    this.unsubscribeActivity = userActivity.onChange((change) =>
+      this.server.emit('userActivityChanged', change),
+    );
   }
 
   onModuleDestroy() {
     this.destroyed = true;
     this.unsubscribePresence?.();
     this.unsubscribePresence = null;
+    this.unsubscribeActivity?.();
+    this.unsubscribeActivity = null;
     presence.stop();
     this.lastSeen.dispose();
     for (const timer of this.pendingReadSync.values()) clearTimeout(timer);
@@ -339,7 +347,7 @@ export class ChatGateway
 
   private onlinePresencePayload() {
     const userIds = presence.onlineUserIds();
-    return { userIds, count: userIds.length };
+    return { userIds, count: userIds.length, activities: userActivity.snapshot() };
   }
 
   private emitOnlinePresence(

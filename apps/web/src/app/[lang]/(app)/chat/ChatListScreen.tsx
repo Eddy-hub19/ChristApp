@@ -29,6 +29,8 @@ import {
 import { chatMyRoomsQueryKey } from "@/lib/chatRoomsQuery";
 import { usePresenceSocket } from "@/components/PresenceSocket/PresenceSocket";
 import { useGameActivityFeed } from "@/hooks/useGameActivity";
+import { useUserActivities } from "@/hooks/useUserActivities";
+import { userActivityKey } from "@/lib/userActivity";
 import { chatMessagePreview } from "@/lib/chatMessagePreview";
 import {
   normalizeNotificationBody,
@@ -408,6 +410,7 @@ export default function ChatListScreen() {
   const { user, users, loading } = useAuth();
   const { socket } = usePresenceSocket();
   const gameActivityByRoom = useGameActivityFeed(socket, user?.id);
+  const userActivities = useUserActivities(socket);
   const queryClient = useQueryClient();
   const globalChatTitle = t("globalChatTitle");
   const shareWithJesusTitle = t("shareWithJesusTitle");
@@ -1636,8 +1639,13 @@ export default function ChatListScreen() {
       const dmRoomId = directUserIdToRoomIdRef.current.get(normalizedRoom.id);
       const playing = dmRoomId ? gameActivityByRoom.get(dmRoomId)?.[0] : undefined;
 
+      const peerActivity = userActivities.get(normalizedRoom.id);
+
       return {
         ...normalizedRoom,
+        ...(peerActivity && normalizedRoom.id !== GLOBAL_ROOM_ID && normalizedRoom.id !== SHARE_WITH_JESUS_CHAT_ID
+          ? { activity: t(`userActivity.${userActivityKey(peerActivity)}`) }
+          : null),
         ...(playing
           ? {
               preview: t("gameActivity.previewPlaying", {
@@ -1651,7 +1659,7 @@ export default function ChatListScreen() {
           Boolean(normalizedRoom.href),
       };
     });
-  }, [gameActivityByRoom, globalChatTitle, rooms, t]);
+  }, [gameActivityByRoom, globalChatTitle, rooms, t, userActivities]);
 
   /** Список показано: у фоні (в простої) підвантажуємо історію кількох верхніх чатів — перехід у них миттєвий. */
   const autoPrefetchedKeyRef = useRef("");

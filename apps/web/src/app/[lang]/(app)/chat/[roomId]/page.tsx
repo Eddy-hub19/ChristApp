@@ -127,6 +127,8 @@ import {
   useGameActivityFeed,
 } from "@/hooks/useGameActivity";
 import { isGameActivityRoom } from "@/lib/games/gameActivity";
+import { useUserActivities } from "@/hooks/useUserActivities";
+import { userActivityKey } from "@/lib/userActivity";
 import type { GameId } from "@/lib/games/gameRegistry";
 /** Мини-игры тянем только при открытии (и монтируем только пока открыты) — чат без них не парсит их код. */
 const DoodleMiniGame = dynamic(
@@ -883,6 +885,7 @@ export default function ChatPageDetails() {
     openGameId,
   );
   const gameActivityByRoom = useGameActivityFeed(activitySocket, user?.id);
+  const userActivities = useUserActivities(activitySocket);
   useEffect(() => {
     if (!isGameOpen || !isSocketConnected) {
       setGamePingMs(null);
@@ -2626,6 +2629,9 @@ export default function ChatPageDetails() {
   const directPeerGameActivity = directChatTargetUserId
     ? visibleGameActivities.find((a) => a.userId === directChatTargetUserId)
     : undefined;
+  const directPeerAppActivity = directChatTargetUserId
+    ? userActivities.get(directChatTargetUserId)
+    : undefined;
   const voiceRecordingStatusLine = (() => {
     for (const value of typingUsers.values()) {
       if (value.activity === "voice") {
@@ -2669,6 +2675,8 @@ export default function ChatPageDetails() {
               ? t("gameActivity.statusPlaying", {
                   game: t(`gameActivity.games.${directPeerGameActivity.game}`),
                 })
+              : directChatTargetUser && directPeerAppActivity
+                ? t(`userActivity.${userActivityKey(directPeerAppActivity)}`)
               : directChatTargetUser
               ? isDirectTargetOnline
                 ? t("onlineShort")
@@ -3780,6 +3788,10 @@ export default function ChatPageDetails() {
       currentUsername={user?.username}
       currentUser={user}
       withSenderAvatars
+      senderActivityLabel={(senderId) => {
+        const activity = userActivities.get(senderId);
+        return activity ? t(`userActivity.${userActivityKey(activity)}`) : undefined;
+      }}
       resolveAvatarUrl={(senderId) =>
         resolvePublicAvatarUrl(
           users.find((existingUser) => existingUser.id === senderId)?.avatarUrl,

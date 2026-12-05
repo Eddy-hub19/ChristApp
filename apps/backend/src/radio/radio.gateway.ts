@@ -11,6 +11,7 @@ import type { Namespace, Socket } from 'socket.io';
 import { authUserCache } from 'src/auth/auth-user-cache';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { RadioService } from './radio.service';
+import { userActivity } from 'src/chat/activity.registry';
 
 type RadioSocket = Socket<any, any, any, { userId?: string }>;
 
@@ -116,6 +117,7 @@ export class RadioGateway implements OnGatewayInit, OnGatewayDisconnect, OnModul
     const set = this.listeners.get(userId) ?? new Set<string>();
     set.add(client.id);
     this.listeners.set(userId, set);
+    userActivity.add(userId, client.id, { kind: 'radio' });
     this.scheduleListenersPush();
     // зашёл, пока трек играет: это прослушивание текущего трека (повторные вкладки не считаем)
     const currentId = this.radio.getState().track?.id;
@@ -140,6 +142,7 @@ export class RadioGateway implements OnGatewayInit, OnGatewayDisconnect, OnModul
     const set = this.listeners.get(userId);
     if (!set) return;
     set.delete(client.id);
+    userActivity.remove(userId, client.id, { kind: 'radio' });
     if (set.size === 0) {
       this.listeners.delete(userId);
       this.info.delete(userId);

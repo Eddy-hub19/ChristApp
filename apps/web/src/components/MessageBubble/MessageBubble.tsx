@@ -86,6 +86,8 @@ type MessageBubbleProps = {
   resolveReactionUserLabel?: (userId: string) => string | undefined;
   isHighlighted?: boolean;
   hideSenderName?: boolean;
+  /** Чем занят автор в приложении (рядом с ником). */
+  activityLabel?: string;
   hideOwnSenderName?: boolean;
   senderNameMode?: "inline" | "compact-above";
   /** Стиль пузыря отправителя (уже с учётом доступа и настройки зрителя); default - обычный. */
@@ -308,9 +310,23 @@ function AudioFileBubble({ track, filename }: { track: AudioTrack; filename: str
   );
 }
 
-function SenderName({ name, as }: { name: string; as: "strong" | "span" }) {
+function SenderName({
+  name,
+  as,
+  activity,
+}: {
+  name: string;
+  as: "strong" | "span";
+  /** «играет», «смотрит кино»…: маленькая пометка рядом с ником. */
+  activity?: string;
+}) {
   const Tag = as;
-  return <Tag>{name}</Tag>;
+  return (
+    <>
+      <Tag>{name}</Tag>
+      {activity ? <span className={styles.senderActivity}>{activity}</span> : null}
+    </>
+  );
 }
 
 function MessageBubble({
@@ -342,6 +358,7 @@ function MessageBubble({
   resolveReactionUserLabel,
   isHighlighted = false,
   hideSenderName = false,
+  activityLabel,
   hideOwnSenderName = false,
   senderNameMode = "inline",
   bubbleStyle = DEFAULT_BUBBLE_STYLE,
@@ -545,12 +562,12 @@ function MessageBubble({
             <div className={styles.imageMessage}>
               {showCompactSender ? (
                 <p className={styles.senderCompact}>
-                  <SenderName name={senderName} as="span" />
+                  <SenderName name={senderName} activity={activityLabel} as="span" />
                 </p>
               ) : null}
               {canShowSenderName && !showCompactSender ? (
                 <p className={styles.imageMessageMeta}>
-                  <SenderName name={senderName} as="strong" />
+                  <SenderName name={senderName} activity={activityLabel} as="strong" />
                   <span> — {tChat("videoNoteLabel")}</span>
                 </p>
               ) : null}
@@ -564,12 +581,12 @@ function MessageBubble({
             <div className={styles.imageMessage}>
               {showCompactSender ? (
                 <p className={styles.senderCompact}>
-                  <SenderName name={senderName} as="span" />
+                  <SenderName name={senderName} activity={activityLabel} as="span" />
                 </p>
               ) : null}
               {canShowSenderName && !showCompactSender ? (
                 <p className={styles.imageMessageMeta}>
-                  <SenderName name={senderName} as="strong" />
+                  <SenderName name={senderName} activity={activityLabel} as="strong" />
                   <span> — {tChat("photoLabel")}</span>
                 </p>
               ) : null}
@@ -612,13 +629,13 @@ function MessageBubble({
               <div className={styles.fileMessage}>
                 {showCompactSender ? (
                   <p className={styles.senderCompact}>
-                    <SenderName name={senderName} as="span" />
+                    <SenderName name={senderName} activity={activityLabel} as="span" />
                   </p>
                 ) : null}
                 {canShowSenderName && !showCompactSender ? (
                   <p className={styles.fileMessageMeta}>
                     <SenderName
-                      name={senderName}
+                      name={senderName} activity={activityLabel}
                       as="strong"
                     />
                     <span> — {tChat("musicLabel")}</span>
@@ -637,13 +654,13 @@ function MessageBubble({
               <div className={styles.fileMessage}>
                 {showCompactSender ? (
                   <p className={styles.senderCompact}>
-                    <SenderName name={senderName} as="span" />
+                    <SenderName name={senderName} activity={activityLabel} as="span" />
                   </p>
                 ) : null}
                 {canShowSenderName && !showCompactSender ? (
                   <p className={styles.fileMessageMeta}>
                     <SenderName
-                      name={senderName}
+                      name={senderName} activity={activityLabel}
                       as="strong"
                     />
                     <span> — {tChat("bookLabel")}</span>
@@ -663,12 +680,12 @@ function MessageBubble({
             <div className={styles.fileMessage}>
               {showCompactSender ? (
                 <p className={styles.senderCompact}>
-                  <SenderName name={senderName} as="span" />
+                  <SenderName name={senderName} activity={activityLabel} as="span" />
                 </p>
               ) : null}
               {canShowSenderName && !showCompactSender ? (
                 <p className={styles.fileMessageMeta}>
-                  <SenderName name={senderName} as="strong" />
+                  <SenderName name={senderName} activity={activityLabel} as="strong" />
                   <span> — {tChat("fileLabel")}</span>
                 </p>
               ) : null}
@@ -726,14 +743,14 @@ function MessageBubble({
             <>
               {showCompactSender ? (
                 <p className={styles.senderCompact}>
-                  <SenderName name={senderName} as="span" />
+                  <SenderName name={senderName} activity={activityLabel} as="span" />
                 </p>
               ) : null}
               <p className={styles.messageContent}>
                 {showInlineAuthor ? (
                   <>
                     <SenderName
-                      name={senderName}
+                      name={senderName} activity={activityLabel}
                       as="strong"
                     />
                     <span>:</span>
@@ -773,7 +790,7 @@ function MessageBubble({
           <>
             {showCompactSender ? (
               <p className={styles.senderCompact}>
-                <SenderName name={senderName} as="span" />
+                <SenderName name={senderName} activity={activityLabel} as="span" />
               </p>
             ) : null}
             {verseShare.payload.bookId ? (
@@ -783,7 +800,7 @@ function MessageBubble({
               >
                 {canShowSenderName && !showCompactSender ? (
                   <p className={styles.verseShareAuthor}>
-                    <SenderName name={senderName} as="span" />{" "}
+                    <SenderName name={senderName} activity={activityLabel} as="span" />{" "}
                     поделился стихом
                   </p>
                 ) : null}
@@ -799,7 +816,7 @@ function MessageBubble({
               <div className={styles.verseShareCard}>
                 {canShowSenderName && !showCompactSender ? (
                   <p className={styles.verseShareAuthor}>
-                    <SenderName name={senderName} as="span" />{" "}
+                    <SenderName name={senderName} activity={activityLabel} as="span" />{" "}
                     поделился стихом
                   </p>
                 ) : null}
