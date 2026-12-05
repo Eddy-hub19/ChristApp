@@ -39,7 +39,7 @@ export default function GamesPage() {
 
   return (
     <section className={styles.page}>
-      <header className={styles.header}>
+      <header className={styles.header} data-weather-ignore>
         <Link href="/chat" className={styles.back} aria-label={t("back")} title={t("back")}>
           <ArrowLeft size={20} aria-hidden />
         </Link>

@@ -115,7 +115,7 @@ export default function RadioScreen() {
 
   return (
     <section className={styles.page}>
-      <header className={styles.header}>
+      <header className={styles.header} data-weather-ignore>
         <span className={styles.headerIcon} aria-hidden>
           <Headphones size={22} />
         </span>

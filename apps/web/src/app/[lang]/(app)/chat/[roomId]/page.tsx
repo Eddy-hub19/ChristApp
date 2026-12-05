@@ -3826,7 +3826,7 @@ export default function ChatPageDetails() {
     <div className={styles.chatScene} data-dm-winter={isDmWinter ? "" : undefined}>
       <section className={`${styles.chat} container`} data-has-chat-bg={chatBg.id !== "default" ? "" : undefined}>
         <div className={styles.headerGlass} data-dm-header={isDmWinter ? "" : undefined}>
-          <div className={styles.header}>
+          <div className={styles.header} data-weather-ignore>
             <div
               className={`${styles.headerContent} ${headerPresenceClass} ${globalOnlineStatusHighlight ? styles.globalOnlineStatus : ""}`}
             >

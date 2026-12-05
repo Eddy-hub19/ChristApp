@@ -98,7 +98,7 @@ export default function DashboardPage() {
         <RandomVerseWidget />
       </section>
 
-      <header className={styles.header}>
+      <header className={styles.header} data-weather-ignore>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>{t("streak")}</span>
           <div className={styles.statValueRow}>

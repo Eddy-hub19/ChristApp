@@ -91,7 +91,7 @@ export default function ChapterPage({ params }: Props) {
         </div>
       )}
       <div>
-        <div className={styles.header}>
+        <div className={styles.header} data-weather-ignore>
           <div className={styles.headerChapterData}>
             <h1 className={styles.headerBookTitle}>{selectedBook.BookName}</h1>
             <h1 className={styles.headerChapterTitle}>
