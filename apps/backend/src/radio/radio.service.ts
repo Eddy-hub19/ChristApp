@@ -1,11 +1,14 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { EventEmitter } from 'node:events';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 import { CHAT_REACTIONS } from 'src/common/chat-reactions';
 import { advanceStation, nextTrackId, trackEndsAt, type RadioPosition } from './radio.schedule';
 
 const STATE_ID = 'main';
 const RECENT_LIMIT = 10;
+/** Как часто сверяем очередь с Cloudinary. */
+const CLOUDINARY_SYNC_MS = 60 * 60_000;
 
 export interface RadioTrackDto {
   id: string;
@@ -53,9 +56,13 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
   private queue: Track[] = [];
   private position: RadioPosition | null = null;
   private timer: NodeJS.Timeout | null = null;
+  private syncTimer: NodeJS.Timeout | null = null;
   private busy: Promise<void> = Promise.resolve();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cloudinary: CloudinaryService,
+  ) {}
 
   async onModuleInit() {
     try {
@@ -64,10 +71,31 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
       // таблицы ещё не созданы (миграция не применена) - приложение должно подняться, эфир будет офлайн
       this.log.warn(`Radio disabled until DB is ready: ${err instanceof Error ? err.message : String(err)}`);
     }
+    if (this.cloudinary.isReady()) {
+      setTimeout(() => void this.dropMissingFiles(), 15_000).unref();
+      this.syncTimer = setInterval(() => void this.dropMissingFiles(), CLOUDINARY_SYNC_MS);
+      this.syncTimer.unref();
+    }
+  }
+
+  /** Убирает из очереди треки, чьё аудио удалили в Cloudinary (иначе в эфире тишина и ошибка загрузки). */
+  async dropMissingFiles(): Promise<number> {
+    try {
+      const rows = await this.prisma.radioTrack.findMany({ select: { id: true, audioUrl: true } });
+      const missing = await this.cloudinary.findMissingVideoUrls(rows.map((r) => r.audioUrl));
+      const gone = rows.filter((r) => missing.has(r.audioUrl));
+      for (const r of gone) await this.deleteTrack(r.id);
+      if (gone.length) this.log.log(`radio: removed ${gone.length} track(s) deleted from Cloudinary`);
+      return gone.length;
+    } catch (err) {
+      this.log.warn(`radio: cloudinary sync failed: ${String(err)}`);
+      return 0;
+    }
   }
 
   onModuleDestroy() {
     if (this.timer) clearTimeout(this.timer);
+    if (this.syncTimer) clearInterval(this.syncTimer);
     this.events.removeAllListeners();
   }
 
@@ -236,15 +264,39 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
   /** Удаляет трек; если он играл - эфир сразу переходит на следующий. */
   async deleteTrack(id: string): Promise<boolean> {
     return this.serial(async () => {
-      const exists = await this.prisma.radioTrack.findUnique({ where: { id }, select: { id: true } });
+      const exists = await this.prisma.radioTrack.findUnique({ where: { id }, select: { id: true, audioUrl: true, coverUrl: true } });
       if (!exists) return false;
       const wasCurrent = this.position?.trackId === id;
       const next = wasCurrent ? nextTrackId(this.asQueue(), id) : null;
       await this.prisma.radioTrack.delete({ where: { id } });
       await this.normalizePositions();
       await this.sync({ forceStartFrom: wasCurrent ? (next === id ? null : next) : undefined, restart: wasCurrent });
+      await this.purgeFiles(exists.audioUrl, exists.coverUrl);
       return true;
     });
+  }
+
+  /**
+   * Чистит Cloudinary после удаления трека: аудио, обложку и кэш импорта (иначе повторный импорт взял бы мёртвую ссылку).
+   * Файл, который ещё нужен другому треку очереди, не трогаем. Сбой Cloudinary удаление трека не ломает.
+   */
+  private async purgeFiles(audioUrl: string, coverUrl: string | null) {
+    try {
+      const [audioShared, coverShared] = await Promise.all([
+        this.prisma.radioTrack.count({ where: { audioUrl } }),
+        coverUrl ? this.prisma.radioTrack.count({ where: { coverUrl } }) : 0,
+      ]);
+      if (audioShared === 0) {
+        await this.prisma.importedTrack.deleteMany({ where: { audioUrl } });
+        await this.cloudinary.destroyByUrl(audioUrl);
+      }
+      if (coverUrl && coverShared === 0) {
+        const cachedCover = await this.prisma.importedTrack.count({ where: { coverUrl } });
+        if (cachedCover === 0) await this.cloudinary.destroyByUrl(coverUrl);
+      }
+    } catch (err) {
+      this.log.warn(`radio: cloudinary cleanup failed: ${String(err)}`);
+    }
   }
 
   async move(id: string, direction: 'up' | 'down'): Promise<boolean> {
