@@ -11,12 +11,11 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react";
 import Image from "next/image";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Gamepad2, Headphones } from "lucide-react";
 import SkinPreview from "@/components/FlockMiniGame/FlockSkinPreview";
 import { FESTIVE_SKIN_IDS } from "@/lib/rubies";
 import { useLocale, useTranslations } from "next-intl";
 import AppUpdates from "@/components/AppUpdates/AppUpdates";
-import UpdateIcon from "@/components/AppUpdates/UpdateIcon";
 import { Link } from "@/i18n/navigation";
 import styles from "@/components/ChatList/ChatList.module.scss";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
@@ -537,7 +536,7 @@ const ChatList = ({
               aria-label={t("gamesAria")}
               title={t("gamesTitle")}
             >
-              <UpdateIcon name="target" bare size={28} />
+              <Gamepad2 size={20} strokeWidth={2.1} aria-hidden />
             </Link>
             <Link
               href="/music"
@@ -546,7 +545,7 @@ const ChatList = ({
               title={t("musicTitle")}
               prefetch={false}
             >
-              <UpdateIcon name="headphones" bare size={28} />
+              <Headphones size={20} strokeWidth={2.1} aria-hidden />
             </Link>
             {adminDashboardVisible ? (
               <Link
@@ -555,7 +554,9 @@ const ChatList = ({
                 aria-label={t("adminDashboardAria")}
                 title={t("adminDashboardTitle")}
               >
-                <UpdateIcon name="gear" bare size={28} />
+                <span className={styles.adminButtonGlyph} aria-hidden>
+                  A
+                </span>
               </Link>
             ) : null}
             <AppUpdates buttonClassName={styles.updatesButton} />
@@ -566,7 +567,13 @@ const ChatList = ({
               aria-label={t("newChatAria")}
               title={t("newChatTitle")}
             >
-              <UpdateIcon name="bubbles" bare size={28} />
+              <Image
+                src="/icon-newChat.svg"
+                alt={t("newChatImageAlt")}
+                width={24}
+                height={24}
+                className={styles.newChatIcon}
+              />
             </button>
           </div>
         </div>
