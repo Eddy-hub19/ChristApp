@@ -590,8 +590,8 @@ const ChatList = ({
               <span className={styles.promoTitle}>{t("promo.flockTitle")}</span>
               <span className={styles.promoText}>{t(flockEntered ? "promo.flockTextReturning" : "promo.flockText")}</span>
               <span className={`${styles.promoArt} ${styles.promoSheep}`} aria-hidden>
-                <SkinPreview skinId={promoSkins[0]} size={50} />
-                <SkinPreview skinId={promoSkins[1]} size={50} />
+                <SkinPreview skinId={promoSkins[0]} size={40} />
+                <SkinPreview skinId={promoSkins[1]} size={40} />
               </span>
               <span className={styles.promoCta}>{t("promo.flockCta")}</span>
             </Link>
@@ -600,7 +600,7 @@ const ChatList = ({
               <span className={styles.promoText}>{t("promo.bibleText")}</span>
               <span className={styles.promoArt} aria-hidden>
                 <span className={styles.radioWaves}>
-                  <BookOpen size={38} strokeWidth={1.7} />
+                  <BookOpen size={30} strokeWidth={1.7} />
                 </span>
               </span>
               <span className={styles.promoCta}>{t("promo.bibleCta")}</span>
