@@ -221,7 +221,7 @@ html[data-theme="light"] .activeIcon img {
   box-shadow: none;
 }
 :global(html[data-design="v2"]) .nav.gamesNav {
-  width: min(340px, calc(100vw - 32px));
+  width: min(384px, calc(100vw - 24px));
 }
 
 /* «Отара» в навбаре игр: тот же арт, что на карточке, уменьшенный до плитки.

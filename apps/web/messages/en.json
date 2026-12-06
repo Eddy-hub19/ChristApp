@@ -2384,7 +2384,12 @@
     "solo": "Play solo",
     "invite": "Invite a friend",
     "connecting": "Connecting…",
-    "fail": "Couldn't start the game. Please try again."
+    "fail": "Couldn't start the game. Please try again.",
+    "quiz": {
+      "title": "Quiz",
+      "desc": "Test your Bible knowledge: 10 multiple-choice questions",
+      "cta": "Play"
+    }
   },
   "globalGames": {
     "guessSolo": "Guess the character (solo)",
@@ -2797,5 +2802,16 @@
       "503": "Import is unavailable right now",
       "other": "Couldn't start the import"
     }
+  },
+  "quiz": {
+    "title": "Quiz",
+    "progress": "Question {current} of {total}",
+    "done": "Done",
+    "best": "Best: {score}/{total}",
+    "again": "Play again",
+    "close": "Close",
+    "resultTop": "Excellent knowledge of Scripture!",
+    "resultGood": "Good result!",
+    "resultTry": "Give it another try"
   }
 }

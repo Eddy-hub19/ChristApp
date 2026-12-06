@@ -9,7 +9,7 @@ function Sparkle({ x, y, s = 1 }: { x: number; y: number; s?: number }): ReactNo
   return <path d="M0-4.6C.6-1.6 1.6-.6 4.6 0 1.6.6.6 1.6 0 4.6-.6 1.6-1.6.6-4.6 0-1.6-.6-.6-1.6 0-4.6z" transform={`translate(${x} ${y}) scale(${s})`} fill="#ffd45a" />;
 }
 
-export default function GamesNavTile({ game, size = 40 }: { game: Exclude<GameId, "flock">; size?: number }): ReactNode {
+export default function GamesNavTile({ game, size = 40 }: { game: Exclude<GameId, "flock"> | "quiz"; size?: number }): ReactNode {
   const uid = useId().replace(/:/g, "");
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden style={{ display: "block", borderRadius: 12, boxShadow: "0 2px 8px rgba(0,0,0,0.35)" }}>
@@ -43,6 +43,15 @@ export default function GamesNavTile({ game, size = 40 }: { game: Exclude<GameId
             <path d="M6 14h9a3.2 3.2 0 1 1 6.4 0H30v8.6a3.2 3.2 0 1 0 0 6.4V37H6z" transform="translate(0 -2)" fill="#f08a3c" stroke="#a9511c" strokeWidth="1.1" strokeLinejoin="round" />
             <path d="M24 24h8.6a3.2 3.2 0 1 1 6.4 0H43v9.6a3.2 3.2 0 1 0 0 6.4V43H24z" transform="translate(-2 -1)" fill="#f2c24e" stroke="#9e7414" strokeWidth="1.1" strokeLinejoin="round" />
             <path d="M9 14.5h7" stroke="#ffc58a" strokeWidth="1.4" strokeLinecap="round" />
+          </>
+        ) : game === "quiz" ? (
+          <>
+            <Sparkle x={9} y={9} s={0.9} />
+            <Sparkle x={41} y={10} s={0.8} />
+            <path d="M5 15c6-2.600 12-2 19 1.500V41c-7-3.500-13-4-19-1.500z" fill="#8d63e0" stroke="#4c2f94" strokeWidth="1" strokeLinejoin="round" />
+            <path d="M43 15c-6-2.600-12-2-19 1.500V41c7-3.500 13-4 19-1.500z" fill="#fff0cf" stroke="#b79a5a" strokeWidth="1" strokeLinejoin="round" />
+            <path d="M29 23h9M29 28h9M29 33h6" stroke="#a89260" strokeWidth="1.6" strokeLinecap="round" />
+            <path d="M24 3.500l2 4.200 4.600.6-3.300 3.200.8 4.600-4.100-2.200-4.100 2.200.8-4.600-3.300-3.200 4.600-.6z" fill="#ffd45a" stroke="#b98a2a" strokeWidth="0.9" strokeLinejoin="round" />
           </>
         ) : (
           <>

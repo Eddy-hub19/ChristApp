@@ -13,13 +13,16 @@ import SoloPuzzleHost from "./SoloPuzzleHost";
 import SoloGuessHost from "./SoloGuessHost";
 import { GAMES_PLAY_EVENT } from "@/lib/games/gamesPlayEvent";
 import GameIcon from "@/lib/games/gameIcons";
+import QuizIcon from "@/components/BibleQuiz/QuizIcon";
 import styles from "./games.module.scss";
 
+const BibleQuiz = dynamic(() => import("@/components/BibleQuiz/BibleQuiz"), { ssr: false });
 const DoodleMiniGame = dynamic(() => import("@/components/DoodleMiniGame/DoodleMiniGame"), { ssr: false });
 
 /** Ігри, що запускаються одразу з цієї сторінки без співрозмовника. */
-type SoloGame = "doodle" | "puzzle" | "guess";
-const isSoloGame = (v: unknown): v is SoloGame => v === "doodle" || v === "puzzle" || v === "guess";
+type SoloGame = "doodle" | "puzzle" | "guess" | "quiz";
+const isSoloGame = (v: unknown): v is SoloGame =>
+  v === "doodle" || v === "puzzle" || v === "guess" || v === "quiz";
 
 export default function GamesPage() {
   const t = useTranslations("games");
@@ -93,8 +96,19 @@ export default function GamesPage() {
           </span>
           <span className={styles.cta}>{t("guess.ctaSolo")}</span>
         </button>
+        <button type="button" className={styles.card} onClick={() => setSoloGame("quiz")}>
+          <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
+            <QuizIcon size={72} />
+          </span>
+          <span className={styles.cardBody}>
+            <span className={styles.cardTitle}>{t("quiz.title")}</span>
+            <span className={styles.cardDesc}>{t("quiz.desc")}</span>
+          </span>
+          <span className={styles.cta}>{t("quiz.cta")}</span>
+        </button>
       </div>
 
+      {soloGame === "quiz" ? <BibleQuiz open onClose={closeSolo} /> : null}
       {soloGame === "doodle" ? (
         <DoodleMiniGame
           key={doodleKey}
