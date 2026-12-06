@@ -3,36 +3,35 @@
   inset: 0;
   z-index: 90;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  /* Поля з урахуванням вирізів і смужки «додому». */
-  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
-    max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-  background: rgba(10, 10, 10, 0.68);
-  backdrop-filter: blur(4px);
+  /* Игра на весь экран: своя основа + корневые фоны приложения, страница под игрой не просвечивает. */
+  background: var(--v2-base, #14110f);
+  isolation: isolate;
 }
 
 .card {
-  width: min(520px, 96vw);
-  /* Видима область (dvh), а не 100vh: на iOS vh більший за екран із панелями Safari. */
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  /* --gc-vvh задає visualViewport (iOS-клавіатура): картка не виходить за видиму область. */
-  max-height: min(
-    calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)),
-    calc(var(--gc-vvh, 100dvh) - 32px)
-  );
+  position: relative;
+  width: min(560px, 100vw);
+  /* --gc-vvh задаёт visualViewport (iOS-клавиатура): карточка не выходит за видимую область. */
+  height: min(100dvh, var(--gc-vvh, 100dvh));
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--line-soft) 72%, transparent);
-  background: color-mix(in srgb, var(--surface-elevated) 95%, var(--background));
-  box-shadow: 0 20px 45px -30px rgba(0, 0, 0, 0.65);
-  padding: 12px;
+  border-radius: 0;
+  border: 0;
+  background: linear-gradient(180deg, rgba(10, 14, 26, 0.5), rgba(10, 14, 26, 0.72));
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  padding: max(12px, env(safe-area-inset-top, 0px)) 14px max(16px, env(safe-area-inset-bottom, 0px));
   color: var(--foreground);
   display: flex;
   flex-direction: column;
   gap: 10px;
+
+  /* Контент выше экрана прокручивается, а не сжимает элементы (раньше вкладки категорий схлопывались до полоски). */
+  > * {
+    flex-shrink: 0;
+  }
 }
 
 .topRow {
@@ -470,6 +469,7 @@
 
 .tabs {
   display: flex;
+  flex-shrink: 0;
   gap: 6px;
   overflow-x: auto;
   padding-bottom: 2px;
