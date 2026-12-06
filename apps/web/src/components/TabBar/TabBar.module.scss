@@ -192,3 +192,23 @@ html[data-theme="light"] .activeIcon img {
     opacity: 0.95;
   }
 }
+
+/* Навбар страницы игр: стрелка назад + иконки игр; шире обычного, чтобы вошло пять значков. */
+.gamesNav {
+  color: var(--foreground);
+}
+.gamesNav button.tabLink {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.gamesNav .tabLink svg {
+  display: block;
+}
+.gamesNav .iconWrap {
+  width: 40px;
+  height: 40px;
+}
+:global(html[data-design="v2"]) .nav.gamesNav {
+  width: min(320px, calc(100vw - 32px));
+}

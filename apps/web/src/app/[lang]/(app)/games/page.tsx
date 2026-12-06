@@ -10,13 +10,16 @@ import { useAuth } from "@/hooks/useAuth";
 import FlockResumeBanner from "@/components/FlockMiniGame/FlockResumeBanner";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import SoloPuzzleHost from "./SoloPuzzleHost";
+import SoloGuessHost from "./SoloGuessHost";
+import { GAMES_PLAY_EVENT } from "@/lib/games/gamesPlayEvent";
+import GameIcon from "@/lib/games/gameIcons";
 import styles from "./games.module.scss";
 
 const DoodleMiniGame = dynamic(() => import("@/components/DoodleMiniGame/DoodleMiniGame"), { ssr: false });
 
 /** Ігри, що запускаються одразу з цієї сторінки без співрозмовника. */
-type SoloGame = "doodle" | "puzzle";
-const isSoloGame = (v: unknown): v is SoloGame => v === "doodle" || v === "puzzle";
+type SoloGame = "doodle" | "puzzle" | "guess";
+const isSoloGame = (v: unknown): v is SoloGame => v === "doodle" || v === "puzzle" || v === "guess";
 
 export default function GamesPage() {
   const t = useTranslations("games");
@@ -33,6 +36,16 @@ export default function GamesPage() {
     const timer = setTimeout(() => setSoloGame(play), 0);
     window.history.replaceState(window.history.state, "", window.location.pathname);
     return () => clearTimeout(timer);
+  }, []);
+
+  // Иконки игр в навбаре (на этой странице) запускают одиночную игру событием.
+  useEffect(() => {
+    const onPlay = (event: Event) => {
+      const game = (event as CustomEvent<unknown>).detail;
+      if (isSoloGame(game)) setSoloGame(game);
+    };
+    window.addEventListener(GAMES_PLAY_EVENT, onPlay);
+    return () => window.removeEventListener(GAMES_PLAY_EVENT, onPlay);
   }, []);
 
   const closeSolo = useCallback(() => setSoloGame(null), []);
@@ -70,6 +83,16 @@ export default function GamesPage() {
           </span>
           <span className={styles.cta}>{t("flock.cta")}</span>
         </Link>
+        <button type="button" className={styles.card} onClick={() => setSoloGame("guess")}>
+          <span className={styles.art} aria-hidden>
+            <GameIcon game="guess" size={72} />
+          </span>
+          <span className={styles.cardBody}>
+            <span className={styles.cardTitle}>{t("guess.title")}</span>
+            <span className={styles.cardDesc}>{t("guess.descSolo")}</span>
+          </span>
+          <span className={styles.cta}>{t("guess.ctaSolo")}</span>
+        </button>
       </div>
 
       {soloGame === "doodle" ? (
@@ -82,6 +105,16 @@ export default function GamesPage() {
           peerState={null}
           onClose={closeSolo}
           onScoreChange={setDoodleScore}
+        />
+      ) : null}
+      {soloGame === "guess" && user ? (
+        <SoloGuessHost
+          userId={user.id}
+          onClose={closeSolo}
+          onFail={() => {
+            setSoloGame(null);
+            setNotice(t("fail"));
+          }}
         />
       ) : null}
       {soloGame === "puzzle" && user ? (

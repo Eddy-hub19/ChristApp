@@ -2372,7 +2372,9 @@
     "guess": {
       "title": "Guess the Character",
       "desc": "Guess a Bible hero by asking questions",
-      "cta": "Invite"
+      "cta": "Invite",
+      "descSolo": "Guess the Bible hero by asking questions — play solo",
+      "ctaSolo": "Play"
     },
     "puzzle": {
       "title": "Puzzles",
