@@ -37,7 +37,7 @@ import {
 import { syncAppBadgeFromUnreadCount } from "@/lib/appBadge";
 import { dropWatchRoomFromCache, watchRoomsQueryOptions } from "@/lib/queries/watchRoomsQueries";
 import { useChatSplit } from "@/hooks/useChatSplit";
-import GamesNavIcon from "@/components/TabBar/GamesNavIcon";
+import GamesNavTile from "@/components/TabBar/GamesNavTile";
 import type { GameId } from "@/lib/games/gameRegistry";
 import { ArrowLeft } from "lucide-react";
 import { requestSoloGame } from "@/lib/games/gamesPlayEvent";
@@ -234,7 +234,7 @@ export default function TabBar() {
             onClick={() => requestSoloGame(id)}
           >
             <span className={styles.iconWrap}>
-              <GamesNavIcon game={id} />
+              <GamesNavTile game={id} />
             </span>
           </button>
         ))}
