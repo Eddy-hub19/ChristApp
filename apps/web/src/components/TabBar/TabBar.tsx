@@ -218,8 +218,8 @@ export default function TabBar() {
               className={styles.flockArt}
               src="/flock/invite-sheep.png"
               alt=""
-              width={40}
-              height={40}
+              width={48}
+              height={48}
               unoptimized
             />
           </span>
@@ -234,7 +234,7 @@ export default function TabBar() {
             onClick={() => requestSoloGame(id)}
           >
             <span className={styles.iconWrap}>
-              <GamesNavTile game={id} />
+              <GamesNavTile game={id} size={48} />
             </span>
           </button>
         ))}
