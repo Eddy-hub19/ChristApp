@@ -214,7 +214,14 @@ export default function TabBar() {
           title={tGames("flock.title")}
         >
           <span className={styles.iconWrap}>
-            <GamesNavIcon game="flock" />
+            <Image
+              className={styles.flockArt}
+              src="/flock/invite-sheep.png"
+              alt=""
+              width={40}
+              height={40}
+              unoptimized
+            />
           </span>
         </Link>
         {soloGames.map((id) => (

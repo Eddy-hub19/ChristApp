@@ -212,3 +212,14 @@ html[data-theme="light"] .activeIcon img {
 :global(html[data-design="v2"]) .nav.gamesNav {
   width: min(320px, calc(100vw - 32px));
 }
+
+/* «Отара» в навбаре игр: тот же арт, что на карточке, уменьшенный до плитки. */
+.gamesNav .flockArt {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  object-fit: cover;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  filter: none;
+  opacity: 1;
+}
