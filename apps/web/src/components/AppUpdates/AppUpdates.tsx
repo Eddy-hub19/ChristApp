@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Sparkles, X } from "lucide-react";
+import { Gift, X } from "lucide-react";
 import { useLocale } from "next-intl";
 import { APP_WHATS_NEW, APP_WHATS_NEW_TEXT, DEFAULT_ICON, latestAppVersion, type AppWhatsNewLang } from "@/components/AppWhatsNew/appWhatsNewData";
 import UpdateIcon from "./UpdateIcon";
@@ -50,7 +50,7 @@ export default function AppUpdates({ buttonClassName }: { buttonClassName: strin
   return (
     <>
       <button type="button" className={buttonClassName} onClick={openSheet} aria-label={text.open} title={text.open} aria-haspopup="dialog">
-        <Sparkles size={19} strokeWidth={2.1} aria-hidden />
+        <Gift size={19} strokeWidth={2.1} aria-hidden />
         {unread ? <span className={styles.dot} aria-hidden /> : null}
       </button>
       {open && typeof document !== "undefined"
