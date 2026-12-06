@@ -84,8 +84,8 @@ export default function GamesPage() {
           <span className={styles.cta}>{t("flock.cta")}</span>
         </Link>
         <button type="button" className={styles.card} onClick={() => setSoloGame("guess")}>
-          <span className={styles.art} aria-hidden>
-            <GameIcon game="guess" size={72} />
+          <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
+            <GameIcon game="guess" size={96} />
           </span>
           <span className={styles.cardBody}>
             <span className={styles.cardTitle}>{t("guess.title")}</span>
