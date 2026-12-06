@@ -103,6 +103,8 @@ function toRenderText(value: unknown, fallback = ""): string {
   return fallback;
 }
 
+const SHOW_CHAT_LIST_SEARCH = false;
+
 const ChatList = ({
   items,
   onCreateChat,
@@ -563,9 +565,12 @@ const ChatList = ({
             </button>
           </div>
         </div>
-        <div className={styles.searchBar}>
-          {renderSearchField("chat-list-search")}
-        </div>
+        {/* Поиск по списку чатов временно скрыт: чтобы вернуть, поставьте SHOW_CHAT_LIST_SEARCH = true. */}
+        {SHOW_CHAT_LIST_SEARCH ? (
+          <div className={styles.searchBar}>
+            {renderSearchField("chat-list-search")}
+          </div>
+        ) : null}
 
         <FlockResumeBanner />
 
