@@ -16,34 +16,12 @@
 }
 
 .title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-}
-
-/* Переключатель «Стихи / Заметки» стоит сразу после заголовка: только текст, активный подчёркнут. */
-.tabs {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.tab {
-  padding: 2px 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.tabActive {
-  border-bottom-color: var(--accent);
-  color: var(--accent);
 }
 
 .count {
@@ -69,7 +47,6 @@
   cursor: pointer;
 }
 
-.hint,
 .empty {
   margin: 0;
   font-size: 12px;
@@ -79,57 +56,6 @@
 .empty {
   padding: 4px 0 2px;
   text-align: center;
-}
-
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.textarea {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  background: var(--background);
-  color: var(--foreground);
-  font: inherit;
-  font-size: 13px;
-  resize: vertical;
-}
-
-.formActions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.ghost,
-.primary {
-  padding: 7px 14px;
-  border-radius: 10px;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.ghost {
-  border: 1px solid var(--line-soft);
-  background: transparent;
-  color: var(--text-muted);
-}
-
-.primary {
-  border: 0;
-  background: var(--accent);
-  color: var(--accent-contrast, #fff);
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
 }
 
 .list {

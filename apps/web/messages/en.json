@@ -649,13 +649,7 @@
   "profileCollection": {
     "title": "Added",
     "verses": "Verses",
-    "notes": "Notes",
     "addVerse": "Verse",
-    "addVerseHint": "The Bible opens: pick a verse and tap “Save”.",
-    "addNote": "Note",
-    "notePlaceholder": "A thought, a prayer, a reading plan…",
-    "add": "Add",
-    "cancel": "Cancel",
     "emptyOwn": "Nothing yet",
     "emptyOther": "Nothing added yet.",
     "remove": "Delete",
