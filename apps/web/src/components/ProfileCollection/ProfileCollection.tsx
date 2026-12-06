@@ -69,30 +69,32 @@ export default function ProfileCollection({ userId, editable = false }: { userId
     <section className={styles.root} aria-label={t("title")}>
       <div className={styles.head}>
         <h2 className={styles.title}>{t("title")}</h2>
+        <div className={styles.tabs} role="tablist">
+          {(["verses", "notes"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={tab === k}
+              className={`${styles.tab} ${tab === k ? styles.tabActive : ""}`}
+              onClick={() => setTab(k)}
+            >
+              {t(k)}
+              <span className={styles.count}>{k === "verses" ? verses.length : notes.length}</span>
+            </button>
+          ))}
+        </div>
         {editable ? (
           <button
             type="button"
             className={styles.addBtn}
+            aria-label={tab === "verses" ? t("addVerse") : t("addNote")}
+            title={tab === "verses" ? t("addVerse") : t("addNote")}
             onClick={() => (tab === "verses" ? router.push("/bible") : setAdding((v) => !v))}
           >
-            + {tab === "verses" ? t("addVerse") : t("addNote")}
+            +
           </button>
         ) : null}
-      </div>
-
-      <div className={styles.tabs} role="tablist">
-        {(["verses", "notes"] as const).map((k) => (
-          <button
-            key={k}
-            type="button"
-            role="tab"
-            aria-selected={tab === k}
-            className={`${styles.tab} ${tab === k ? styles.tabActive : ""}`}
-            onClick={() => setTab(k)}
-          >
-            {t(k)} <span className={styles.count}>{k === "verses" ? verses.length : notes.length}</span>
-          </button>
-        ))}
       </div>
 
       {editable && tab === "notes" && adding ? (

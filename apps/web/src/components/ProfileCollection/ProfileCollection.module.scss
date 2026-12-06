@@ -12,8 +12,7 @@
 .head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
 
 .title {
@@ -22,27 +21,18 @@
   font-weight: 600;
 }
 
-.addBtn {
-  padding: 6px 12px;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line-soft));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
+/* Переключатель «Стихи / Заметки» стоит сразу после заголовка: только текст, активный подчёркнут. */
 .tabs {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .tab {
-  padding: 6px 12px;
-  border: 1px solid var(--line-soft);
-  border-radius: 999px;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
@@ -52,14 +42,31 @@
 }
 
 .tabActive {
-  border-color: var(--accent);
+  border-bottom-color: var(--accent);
   color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .count {
-  opacity: 0.7;
-  margin-left: 2px;
+  margin-left: 3px;
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+.addBtn {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line-soft));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
 }
 
 .hint,
