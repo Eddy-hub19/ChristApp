@@ -15,7 +15,7 @@
     0 4px 8px 0 rgba(0, 0, 0, 0.1),
     0 6px 20px 0 rgba(0, 0, 0, 0.1);
   background: color-mix(in srgb, var(--surface-elevated) 88%, transparent);
-  min-height: 80px;
+  min-height: 60px;
   box-sizing: border-box;
 
   @media (min-width: 768px) {
@@ -107,20 +107,21 @@
 
 .activeIcon {
   display: flex;
-  width: 60px;
-  height: 60px;
-  padding: 17px;
+  width: 62px;
+  height: 44px;
+  padding: 11px 19px;
   justify-content: center;
   align-items: center;
   flex-shrink: 0;
   border-radius: 9999px;
-  background: var(--accent);
+  /* Активная вкладка: тёмное стекло. */
+  background: linear-gradient(180deg, rgba(48, 56, 78, 0.62), rgba(28, 34, 52, 0.74));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   box-shadow:
-    0 4px 6px -4px rgba(196, 162, 101, 0.4),
-    0 10px 15px -3px rgba(196, 162, 101, 0.4),
-    0 0 0 0 rgba(0, 0, 0, 0),
-    0 0 0 0 rgba(0, 0, 0, 0);
-  transform: translateY(-1px);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 4px 12px -4px rgba(0, 0, 0, 0.55);
 }
 
 html[data-theme="dark"] .tabLink img {
@@ -139,15 +140,19 @@ html[data-theme="light"] .tabLink img {
   filter: brightness(0) saturate(100%) invert(14%);
 }
 
+html[data-theme="light"] .activeIcon img {
+  filter: brightness(0) saturate(100%) invert(100%);
+}
+
 /* ───────── Новый дизайн (html[data-design="v2"]): стеклянная «таблетка» с золотой кнопкой активной вкладки ───────── */
 :global(html[data-design="v2"]) .nav {
   /* Три вкладки: компактная «таблетка» по центру, а не на всю ширину. */
   left: 50%;
   right: auto;
   transform: translateX(-50%);
-  width: min(320px, calc(100vw - 48px));
-  min-height: 76px;
-  padding-inline: 10px;
+  width: min(240px, calc(100vw - 48px));
+  min-height: 56px;
+  padding-inline: 8px;
   border-radius: 999px;
   /* Без золотой рамки и золотого ореола: только стекло и мягкая тень. */
   border: 0;
@@ -160,8 +165,8 @@ html[data-theme="light"] .tabLink img {
 }
 
 :global(html[data-design="v2"]) .iconWrap {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
 }
 
 :global(html[data-design="v2"]) .iconWrap img {
@@ -170,18 +175,20 @@ html[data-theme="light"] .tabLink img {
 }
 
 :global(html[data-design="v2"]) .activeIcon {
-  width: 64px;
-  height: 64px;
-  padding: 18px;
-  background: radial-gradient(circle at 35% 25%, #f6dfb0 0%, #e8bd70 55%, #c98f4d 100%);
+  width: 62px;
+  height: 42px;
+  padding: 10px 19px;
+  background: linear-gradient(180deg, rgba(48, 56, 78, 0.62), rgba(28, 34, 52, 0.74));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   box-shadow:
-    0 0 26px 2px rgba(232, 189, 112, 0.45),
-    0 10px 20px -8px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 6px 14px -6px rgba(0, 0, 0, 0.6);
   transform: none;
 
   img {
-    filter: brightness(0) saturate(100%) opacity(0.78);
-    opacity: 1;
+    filter: brightness(0) saturate(100%) invert(100%);
+    opacity: 0.95;
   }
 }
