@@ -107,9 +107,9 @@
 
 .activeIcon {
   display: flex;
-  width: 44px;
+  width: 62px;
   height: 44px;
-  padding: 11px;
+  padding: 11px 19px;
   justify-content: center;
   align-items: center;
   flex-shrink: 0;
@@ -150,7 +150,7 @@ html[data-theme="light"] .activeIcon img {
   left: 50%;
   right: auto;
   transform: translateX(-50%);
-  width: min(284px, calc(100vw - 48px));
+  width: min(240px, calc(100vw - 48px));
   min-height: 56px;
   padding-inline: 8px;
   border-radius: 999px;
@@ -175,9 +175,9 @@ html[data-theme="light"] .activeIcon img {
 }
 
 :global(html[data-design="v2"]) .activeIcon {
-  width: 42px;
+  width: 62px;
   height: 42px;
-  padding: 10px;
+  padding: 10px 19px;
   background: linear-gradient(180deg, rgba(48, 56, 78, 0.62), rgba(28, 34, 52, 0.74));
   border: 1px solid rgba(255, 255, 255, 0.16);
   -webkit-backdrop-filter: blur(10px);
