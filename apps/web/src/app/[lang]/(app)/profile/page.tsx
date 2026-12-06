@@ -30,10 +30,6 @@ import { BUILD_DATE } from "@/lib/buildInfo";
 import { currentUserQueryKey } from "@/lib/queries/authQueries";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  avatarLikesMeQueryKey,
-  fetchMyAvatarLikesReceived,
-} from "@/lib/queries/avatarLikesQueries";
-import {
   useCallback,
   useEffect,
   useMemo,
@@ -49,7 +45,7 @@ import { ShieldCheck } from "lucide-react";
 import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
 import { createPortal } from "react-dom";
 import ProfileCollection from "@/components/ProfileCollection/ProfileCollection";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import BubbleStyleSettings, { BubbleStyleRow } from "@/components/BubbleStyleSettings/BubbleStyleSettings";
 import { ProfileEditRow, SnowRow } from "@/components/ChatPrefs/ChatPrefsRows";
 import { canUseBubbleStyles } from "@/lib/bubbleStyles";
@@ -83,9 +79,6 @@ export default function ProfilePage() {
   const tBubbles = useTranslations("bubbleStyles");
   const tAdmin = useTranslations("chat");
   const tCollection = useTranslations("profileCollection");
-  const lang = useLocale();
-  const dateLangTag =
-    lang === "ua" ? "uk-UA" : lang === "en" ? "en-US" : "ru-RU";
   const hydrated = useHydrated();
   const queryClient = useQueryClient();
   const { user, logout, refreshSession, patchUser, replaceUser } = useAuth({
@@ -235,21 +228,6 @@ export default function ProfilePage() {
     void refreshPushState();
   }, [isSettingsOpen, refreshPushState]);
 
-  const formattedDate = useMemo(() => {
-    if (!user?.createdAt) {
-      return "";
-    }
-    const date = new Date(user.createdAt);
-    if (Number.isNaN(date.getTime())) {
-      return "";
-    }
-    return date.toLocaleDateString(dateLangTag, {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      timeZone: "UTC",
-    });
-  }, [user?.createdAt, dateLangTag]);
   const initials = getInitials(user?.nickname ?? user?.username);
   const avatarPhotoSrc = useMemo(() => {
     if (avatarPreviewUrl) {
@@ -446,12 +424,6 @@ export default function ProfilePage() {
 
   const profileSaving = saveProfileMutation.isPending;
   const appearanceSaving = resetAppearanceMutation.isPending;
-
-  const { data: myAvatarLikes } = useQuery({
-    queryKey: avatarLikesMeQueryKey,
-    queryFn: fetchMyAvatarLikesReceived,
-    enabled: Boolean(user) && hydrated && Boolean(getAuthToken()),
-  });
 
   /** Строка «Редактировать профиль» в «Настройках»: открывает форму над блоком и прокручивает к ней. */
   const openProfileEditFromSettings = () => {
@@ -701,14 +673,6 @@ export default function ProfilePage() {
           {user?.bio?.trim() ? (
             <p className={styles.userBio}>{user.bio.trim()}</p>
           ) : null}
-          <div className={styles.metaRow}>
-            <span>{t("memberSince", { date: formattedDate })}</span>
-            <span className={styles.avatarLikesLine}>
-              {t("avatarLikesReceived", {
-                count: myAvatarLikes?.receivedCount ?? 0,
-              })}
-            </span>
-          </div>
         </div>
         <StreakBadge
           className={styles.streakCorner}

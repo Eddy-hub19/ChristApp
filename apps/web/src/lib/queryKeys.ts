@@ -11,9 +11,6 @@ export const queryKeys = {
   },
   user: {
     directory: () => ["users", "directory"] as const,
-    avatarLikesMe: () => ["users", "me", "avatar-likes"] as const,
-    avatarLikes: (userId: string) =>
-      ["users", userId, "avatar-likes"] as const,
   },
   chat: {
     /** Список кімнат поточного користувача (наповнюється сокетом `myRooms`). */

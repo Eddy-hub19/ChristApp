@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useEffect } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/hooks/useAuth";
@@ -35,7 +35,6 @@ async function fetchPublicProfile(id: string): Promise<PublicProfile> {
 export default function UserProfilePage({ params }: { params: Promise<{ userId: string }> }) {
   const { userId } = use(params);
   const t = useTranslations("profileCollection");
-  const lang = useLocale();
   const router = useRouter();
   const { user } = useAuth({ redirectIfUnauthenticated: "/" });
 
@@ -52,15 +51,6 @@ export default function UserProfilePage({ params }: { params: Promise<{ userId: 
   });
 
   const name = data?.nickname ?? data?.username ?? "";
-  const since = data?.createdAt
-    ? new Date(data.createdAt).toLocaleDateString(lang === "ua" ? "uk-UA" : lang === "en" ? "en-US" : "ru-RU", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-        timeZone: "UTC",
-      })
-    : "";
-
   return (
     <section className={styles.page}>
       <header className={styles.bar}>
@@ -91,7 +81,6 @@ export default function UserProfilePage({ params }: { params: Promise<{ userId: 
               <span className={styles.name}>{name}</span>
               <span className={styles.handle}>@{data.username}</span>
               {data.bio?.trim() ? <p className={styles.bio}>{data.bio.trim()}</p> : null}
-              {since ? <span className={styles.since}>{t("memberSince", { date: since })}</span> : null}
             </div>
           </div>
           <ProfileCollection userId={data.id} />
