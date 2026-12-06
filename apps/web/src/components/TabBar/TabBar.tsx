@@ -198,7 +198,7 @@ export default function TabBar() {
 
   /** На странице игр навбар временно показывает иконки игр; со страницы вышли - снова обычные вкладки. */
   if (pathname.replace(/\/+$/, "") === "/games") {
-    const soloGames: GameId[] = ["guess", "puzzle", "doodle"];
+    const soloGames: Exclude<GameId, "flock">[] = ["guess", "puzzle", "doodle"];
     return (
       <nav className={`${styles.nav} ${styles.gamesNav}`}>
         <Link className={styles.tabLink} href="/chat" prefetch aria-label={t("chat")} title={t("chat")}>
