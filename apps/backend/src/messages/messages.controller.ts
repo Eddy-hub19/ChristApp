@@ -400,6 +400,7 @@ export class MessagesController {
     try {
       const secureUrl = await this.cloudinaryService.uploadVideoNote(
         file.buffer,
+        mime,
       );
       return { secure_url: secureUrl };
     } catch (err) {

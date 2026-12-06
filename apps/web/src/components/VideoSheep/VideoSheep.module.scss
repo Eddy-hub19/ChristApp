@@ -19,16 +19,17 @@
   border: 3px solid var(--surface);
 }
 
-.soundBadge {
+.playBadge {
   position: absolute;
-  right: 14px;
-  bottom: 14px;
-  width: 30px;
-  height: 30px;
+  inset: 0;
+  margin: auto;
+  width: 52px;
+  height: 52px;
   border-radius: 999px;
-  background: rgb(47 46 49 / 82%);
+  background: rgb(47 46 49 / 72%);
+  color: #fff;
   display: grid;
   place-items: center;
-  font-size: 14px;
   z-index: 3;
+  pointer-events: none;
 }
