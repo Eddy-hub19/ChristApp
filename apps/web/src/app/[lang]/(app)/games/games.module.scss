@@ -47,9 +47,9 @@
 .card {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
   width: 100%;
-  padding: 22px 20px;
+  padding: 14px 16px;
   text-align: left;
   border-radius: 18px;
   border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
@@ -73,11 +73,11 @@
 
 .art {
   display: block;
-  width: 150px;
+  width: 110px;
   flex: none;
 }
 .artCentered {
-  /* Иконка без фона: центрируем в той же рамке, что занимает арт «Отары» (150 × ~123). */
+  /* Иконка без фона: центрируем в той же рамке, что занимает арт «Отары» (110 × ~90). */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -102,24 +102,24 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 22px;
+  font-size: 18px;
   font-weight: 800;
 }
 .cardIcon {
   flex: none;
 }
 .cardDesc {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 .cta {
   flex: none;
-  padding: 11px 20px;
-  border-radius: 14px;
+  padding: 9px 16px;
+  border-radius: 12px;
   background: var(--accent);
   color: #fff;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .cardWrap {
@@ -160,10 +160,10 @@
 @media (max-width: 520px) {
   .card {
     flex-wrap: wrap;
-    padding: 18px 16px;
+    padding: 12px 14px;
   }
   .art {
-    width: 120px;
+    width: 96px;
   }
   .cta {
     width: 100%;
