@@ -4,9 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Gamepad2 } from "lucide-react";
+import { ArrowLeft, Gamepad2, User, Users } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/hooks/useAuth";
+import Sheet from "@/components/Cinema/Sheet";
+import GameInvitePicker from "@/components/GlobalGamesMenu/GameInvitePicker";
+import { usePeopleDirectory } from "@/components/Cinema/usePeopleDirectory";
 import FlockResumeBanner from "@/components/FlockMiniGame/FlockResumeBanner";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import SoloPuzzleHost from "./SoloPuzzleHost";
@@ -31,6 +34,9 @@ export default function GamesPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [doodleScore, setDoodleScore] = useState(0);
   const [doodleKey] = useState(0);
+  const [guessChoice, setGuessChoice] = useState(false);
+  const [inviteGuess, setInviteGuess] = useState(false);
+  const { people, isLoading: peopleLoading } = usePeopleDirectory(user?.id);
 
   // Перехід із меню ігор загального чату: /games?play=puzzle одразу запускає гру.
   useEffect(() => {
@@ -45,7 +51,8 @@ export default function GamesPage() {
   useEffect(() => {
     const onPlay = (event: Event) => {
       const game = (event as CustomEvent<unknown>).detail;
-      if (isSoloGame(game)) setSoloGame(game);
+      if (game === "guess") setGuessChoice(true);
+      else if (isSoloGame(game)) setSoloGame(game);
     };
     window.addEventListener(GAMES_PLAY_EVENT, onPlay);
     return () => window.removeEventListener(GAMES_PLAY_EVENT, onPlay);
@@ -86,7 +93,7 @@ export default function GamesPage() {
           </span>
           <span className={styles.cta}>{t("flock.cta")}</span>
         </Link>
-        <button type="button" className={styles.card} onClick={() => setSoloGame("guess")}>
+        <button type="button" className={styles.card} onClick={() => setGuessChoice(true)}>
           <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
             <GameIcon game="guess" size={72} />
           </span>
@@ -107,6 +114,47 @@ export default function GamesPage() {
           <span className={styles.cta}>{t("quiz.cta")}</span>
         </button>
       </div>
+
+      <Sheet open={guessChoice} onClose={() => setGuessChoice(false)} title={t("guess.chooseTitle")}>
+        <div className={styles.modeList}>
+          <button
+            type="button"
+            className={styles.modeBtn}
+            onClick={() => {
+              setGuessChoice(false);
+              setSoloGame("guess");
+            }}
+          >
+            <User size={22} aria-hidden />
+            <span>
+              <strong>{t("guess.modeSolo")}</strong>
+              <small>{t("guess.modeSoloDesc")}</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className={styles.modeBtn}
+            onClick={() => {
+              setGuessChoice(false);
+              setInviteGuess(true);
+            }}
+          >
+            <Users size={22} aria-hidden />
+            <span>
+              <strong>{t("guess.modeFriend")}</strong>
+              <small>{t("guess.modeFriendDesc")}</small>
+            </span>
+          </button>
+        </div>
+      </Sheet>
+      <GameInvitePicker
+        game={inviteGuess ? "guess" : null}
+        onClose={() => setInviteGuess(false)}
+        currentUserId={user?.id}
+        participants={people}
+        peopleLoading={peopleLoading}
+        onNotice={setNotice}
+      />
 
       {soloGame === "quiz" ? <BibleQuiz open onClose={closeSolo} /> : null}
       {soloGame === "doodle" ? (

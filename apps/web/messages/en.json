@@ -2367,7 +2367,12 @@
       "desc": "Guess a Bible hero by asking questions",
       "cta": "Invite",
       "descSolo": "Guess the Bible hero by asking questions — play solo",
-      "ctaSolo": "Play"
+      "ctaSolo": "Play",
+      "chooseTitle": "How do you want to play?",
+      "modeSolo": "Solo",
+      "modeSoloDesc": "Guess the hero on your own",
+      "modeFriend": "With a friend",
+      "modeFriendDesc": "We'll invite them in a personal chat — play together"
     },
     "puzzle": {
       "title": "Puzzles",
