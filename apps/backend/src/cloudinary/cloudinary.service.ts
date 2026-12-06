@@ -104,21 +104,30 @@ export class CloudinaryService {
     });
   }
 
-  /** Видеозаметка в чат (папка `christapp/chat-video-notes`) с квадратным кадрированием по лицу. */
-  async uploadVideoNote(buffer: Buffer): Promise<string> {
+  /**
+   * Видеозаметка в чат (папка `christapp/chat-video-notes`). Клиент уже пишет кадр 480x480,
+   * поэтому синхронного перекодирования нет: загрузка возвращается сразу.
+   * webm (Chrome/Android) не играет на iOS: для него в фоне (eager_async) готовится mp4/h264,
+   * и в чат уходит ссылка на него. mp4 (Safari) отдаётся как есть.
+   */
+  async uploadVideoNote(buffer: Buffer, mime?: string): Promise<string> {
     if (!this.ready) {
       throw new Error('Cloudinary is not configured');
     }
+    const needsMp4 = !mime?.includes('mp4') && !mime?.includes('quicktime');
+    const mp4Transformation = [{ video_codec: 'h264', audio_codec: 'aac' }];
 
     return new Promise((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
         {
           folder: 'christapp/chat-video-notes',
           resource_type: 'video',
-          transformation: [
-            { width: 400, height: 400, crop: 'fill', gravity: 'center' },
-            { fetch_format: 'mp4', quality: 'auto' },
-          ],
+          ...(needsMp4
+            ? {
+                eager: [{ format: 'mp4', transformation: mp4Transformation }],
+                eager_async: true,
+              }
+            : {}),
         },
         (err, result) => {
           if (err) {
@@ -130,7 +139,20 @@ export class CloudinaryService {
             reject(new Error('Cloudinary returned no URL'));
             return;
           }
-          resolve(url);
+          if (!needsMp4) {
+            resolve(url);
+            return;
+          }
+          resolve(
+            cloudinary.url(result.public_id, {
+              resource_type: 'video',
+              type: 'upload',
+              secure: true,
+              version: result.version,
+              format: 'mp4',
+              transformation: mp4Transformation,
+            }),
+          );
         },
       );
 
