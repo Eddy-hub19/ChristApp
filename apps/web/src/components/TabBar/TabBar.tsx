@@ -37,7 +37,7 @@ import {
 import { syncAppBadgeFromUnreadCount } from "@/lib/appBadge";
 import { dropWatchRoomFromCache, watchRoomsQueryOptions } from "@/lib/queries/watchRoomsQueries";
 import { useChatSplit } from "@/hooks/useChatSplit";
-import GameIcon from "@/lib/games/gameIcons";
+import GamesNavIcon from "@/components/TabBar/GamesNavIcon";
 import type { GameId } from "@/lib/games/gameRegistry";
 import { ArrowLeft } from "lucide-react";
 import { requestSoloGame } from "@/lib/games/gamesPlayEvent";
@@ -214,7 +214,7 @@ export default function TabBar() {
           title={tGames("flock.title")}
         >
           <span className={styles.iconWrap}>
-            <GameIcon game="flock" size={26} />
+            <GamesNavIcon game="flock" />
           </span>
         </Link>
         {soloGames.map((id) => (
@@ -227,7 +227,7 @@ export default function TabBar() {
             onClick={() => requestSoloGame(id)}
           >
             <span className={styles.iconWrap}>
-              <GameIcon game={id} size={26} />
+              <GamesNavIcon game={id} />
             </span>
           </button>
         ))}
