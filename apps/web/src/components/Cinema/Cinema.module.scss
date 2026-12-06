@@ -1140,9 +1140,13 @@
   .primaryButton,
   .createButton {
     min-height: 44px;
-    background: radial-gradient(circle at 35% 25%, #f6dfb0 0%, #e8bd70 55%, #c98f4d 100%);
+    background: linear-gradient(180deg, #f1d598 0%, #e0b061 100%);
     color: var(--c-accent-ink);
-    box-shadow: 0 0 22px -4px rgba(232, 189, 112, 0.5);
+    border: 1px solid rgba(255, 236, 200, 0.55);
+    /* Тень компактная: широкое свечение обрезалось шапкой и давало светлый прямоугольник за кнопкой. */
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 3px 8px rgba(0, 0, 0, 0.28);
   }
 
   .ghostButton {
