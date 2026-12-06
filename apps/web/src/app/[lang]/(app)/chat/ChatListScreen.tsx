@@ -37,7 +37,6 @@ import {
   showChatNotification,
 } from "@/lib/notifications";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
-import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
 import {
   GLOBAL_CHAT_AVATAR_SRC,
   GLOBAL_CHAT_TITLE,
@@ -1703,10 +1702,6 @@ export default function ChatListScreen() {
     };
   }, [chatItems, user?.id, queryClient, resolveRoomIdForListItem]);
 
-  const adminDashboardVisible = useMemo(
-    () => canSeeAdminPanelNav(user?.username),
-    [user?.username],
-  );
   const isChatListLoading = loading || !hasReceivedMyRooms;
 
   return (
@@ -1716,7 +1711,6 @@ export default function ChatListScreen() {
       chatCandidates={chatCreateCandidates}
       onDeleteChat={handleDeleteChat}
       onPrefetchChat={handlePrefetchChat}
-      adminDashboardVisible={adminDashboardVisible}
       flockEntered={Boolean(user?.flockEntered)}
       isLoading={isChatListLoading}
     />

@@ -44,6 +44,9 @@ import {
 import { useHydrated } from "@/hooks/useHydrated";
 import LanguageSwitcher from "@/components/LanguageSwitcher/LanguageSwitcher";
 import Image from "next/image";
+import { Link } from "@/i18n/navigation";
+import { ShieldCheck } from "lucide-react";
+import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
 import { createPortal } from "react-dom";
 import ProfileCollection from "@/components/ProfileCollection/ProfileCollection";
 import { useLocale, useTranslations } from "next-intl";
@@ -78,6 +81,7 @@ function effectiveThemeForegroundHex(
 export default function ProfilePage() {
   const t = useTranslations("profile");
   const tBubbles = useTranslations("bubbleStyles");
+  const tAdmin = useTranslations("chat");
   const tCollection = useTranslations("profileCollection");
   const lang = useLocale();
   const dateLangTag =
@@ -629,6 +633,16 @@ export default function ProfilePage() {
           <h1>{t("title")}</h1>
           <div className={styles.headerActions}>
             <LanguageSwitcher variant="inline" />
+            {canSeeAdminPanelNav(user?.username) ? (
+              <Link
+                href="/admin"
+                className={styles.settingsBtn}
+                aria-label={tAdmin("adminDashboardAria")}
+                title={tAdmin("adminDashboardTitle")}
+              >
+                <ShieldCheck size={22} strokeWidth={2} aria-hidden />
+              </Link>
+            ) : null}
             <button
               className={styles.settingsBtn}
               id="settings"

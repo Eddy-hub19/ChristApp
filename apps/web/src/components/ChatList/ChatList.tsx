@@ -88,7 +88,6 @@ type ChatListProps = {
   chatCandidates?: ChatCreateCandidate[];
   onDeleteChat?: (listItemId: string) => void;
   onPrefetchChat?: (listItemId: string) => void;
-  adminDashboardVisible?: boolean;
   /** Игрок уже заходил в «Отару» (получил 20 рубинов за первый вход): промо зовёт на новую карту, а не за рубинами. */
   flockEntered?: boolean;
   isLoading?: boolean;
@@ -110,7 +109,6 @@ const ChatList = ({
   chatCandidates = [],
   onDeleteChat,
   onPrefetchChat,
-  adminDashboardVisible = false,
   flockEntered = false,
   isLoading = false,
 }: ChatListProps) => {
@@ -547,18 +545,6 @@ const ChatList = ({
             >
               <Headphones size={20} strokeWidth={2.1} aria-hidden />
             </Link>
-            {adminDashboardVisible ? (
-              <Link
-                href="/admin"
-                className={styles.adminButton}
-                aria-label={t("adminDashboardAria")}
-                title={t("adminDashboardTitle")}
-              >
-                <span className={styles.adminButtonGlyph} aria-hidden>
-                  A
-                </span>
-              </Link>
-            ) : null}
             <AppUpdates buttonClassName={styles.updatesButton} />
             <button
               className={styles.newChatButton}
