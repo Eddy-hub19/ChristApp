@@ -134,6 +134,8 @@ function Verse({
 
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  /** Все выбранные стихи уже были сохранены раньше: об этом говорим явно, а не просто «Сохранено». */
+  const [wasAlreadySaved, setWasAlreadySaved] = useState(false);
 
   const [isCopied, setIsCopied] = useState(false);
   const [isActionsVisible, setIsActionsVisible] = useState(false);
@@ -259,6 +261,7 @@ function Verse({
 
     try {
       setIsSaving(true);
+      let newlySaved = 0;
       for (const row of targets) {
         try {
           await saveVerse(
@@ -268,6 +271,7 @@ function Verse({
             row.text,
             translation,
           );
+          newlySaved += 1;
         } catch (error) {
           const catchError = error as Error & { message: string };
           if (!catchError.message?.includes?.("already")) {
@@ -276,12 +280,14 @@ function Verse({
           }
         }
       }
+      setWasAlreadySaved(newlySaved === 0);
       setIsSaved(true);
       void queryClient.invalidateQueries({ queryKey: savedVersesQueryKey() });
 
       // Скинути стан збереження через 2 секунди
       setTimeout(() => {
         setIsSaved(false);
+        setWasAlreadySaved(false);
       }, 2000);
     } catch (error) {
       const catchError = error as Error & { message: string };
@@ -487,6 +493,9 @@ function Verse({
                 {selectedVersesClipboardStore.size > 1
                   ? t("selectedVerses", { count: selectedVersesClipboardStore.size })
                   : verseReference}
+                {bookmarked && selectedVersesClipboardStore.size <= 1 ? (
+                  <span className={styles.savedTag}>{t("alreadySavedTag")}</span>
+                ) : null}
               </span>
               <button
                 type="button"
@@ -514,7 +523,9 @@ function Verse({
                   {isSaving
                     ? "…"
                     : isSaved
-                      ? t("actionSaved")
+                      ? wasAlreadySaved
+                        ? t("actionAlreadySaved")
+                        : t("actionSaved")
                       : bookmarked
                         ? t("actionRemove")
                         : t("actionSave")}

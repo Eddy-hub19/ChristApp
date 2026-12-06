@@ -3,27 +3,19 @@
   inset: 0;
   z-index: 90;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  /* Поля з урахуванням вирізів і смужки «додому». */
-  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
-    max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-  background: rgba(10, 10, 10, 0.68);
-  backdrop-filter: blur(4px);
+  /* Своя непрозрачная основа + те же корневые фоны приложения (DesignBackdrop / фон чата), чтобы страница под игрой не просвечивала. */
+  background: var(--v2-base, #14110f);
+  isolation: isolate;
 }
 
 .card {
-  width: min(360px, 96vw);
-  /* Видима область (dvh), а не 100vh: на iOS vh більший за екран із панелями Safari. */
-  max-height: calc(100vh - 32px);
-  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--line-soft) 72%, transparent);
-  background: color-mix(in srgb, var(--surface-elevated) 95%, var(--background));
-  box-shadow: 0 20px 45px -30px rgba(0, 0, 0, 0.65);
-  padding: 12px;
+  position: relative;
+  width: min(480px, 100vw);
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
 }
 
 .topRow {
@@ -51,7 +43,8 @@
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: var(--foreground);
+  color: #fff;
+  pointer-events: auto;
   cursor: pointer;
   font-size: 24px;
   line-height: 1;
@@ -82,16 +75,53 @@
 .canvas {
   display: block;
   width: 100%;
-  height: auto;
-  margin-top: 10px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--line-soft) 80%, transparent);
+  height: 100%;
   touch-action: none;
 }
 
 .canvasWrap {
-  position: relative;
-  margin-top: 10px;
+  position: absolute;
+  inset: 0;
+}
+
+.hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: max(10px, env(safe-area-inset-top, 0px)) 12px 10px 14px;
+  background: linear-gradient(180deg, rgba(8, 10, 20, 0.55), rgba(8, 10, 20, 0));
+  pointer-events: none;
+  z-index: 2;
+}
+
+.hudText {
+  min-width: 0;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+
+  .scoreLine,
+  .bestLine {
+    color: rgba(255, 255, 255, 0.82);
+  }
+}
+
+.hintFloat {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .startOverlay {
@@ -99,8 +129,8 @@
   inset: 0;
   display: grid;
   place-items: center;
-  border-radius: 12px;
-  background: rgba(12, 10, 8, 0.62);
+  z-index: 3;
+  background: rgba(8, 10, 20, 0.5);
 }
 
 .startButton {
@@ -117,18 +147,24 @@
 }
 
 .mobileControls {
-  margin-top: 8px;
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
 
 .controlButton {
-  height: 44px;
-  border: 1px solid color-mix(in srgb, var(--line-soft) 74%, transparent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--surface-elevated) 86%, var(--accent-soft) 14%);
-  color: var(--foreground);
+  height: 52px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
   font-size: 22px;
   font-weight: 700;
   cursor: pointer;

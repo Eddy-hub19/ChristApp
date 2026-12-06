@@ -41,6 +41,11 @@ export const STICKER_PACKS: StickerPack[] = [
     stickers: makeStickers("kawaii", "/stickers/kawaii/kawaii", "svg", 12),
   },
   {
+    id: "dino",
+    label: "Діно",
+    stickers: makeStickers("dino", "/stickers/dino/dino", "webp", 24),
+  },
+  {
     id: "minions",
     label: "Міньйони",
     stickers: makeStickers("minions", "/stickers/minions/minions", "svg", 12),

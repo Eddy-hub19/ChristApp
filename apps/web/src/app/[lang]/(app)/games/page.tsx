@@ -4,19 +4,28 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Gamepad2 } from "lucide-react";
+import { ArrowLeft, Gamepad2, User, Users } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/hooks/useAuth";
+import Sheet from "@/components/Cinema/Sheet";
+import GameInvitePicker from "@/components/GlobalGamesMenu/GameInvitePicker";
+import { usePeopleDirectory } from "@/components/Cinema/usePeopleDirectory";
 import FlockResumeBanner from "@/components/FlockMiniGame/FlockResumeBanner";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import SoloPuzzleHost from "./SoloPuzzleHost";
+import SoloGuessHost from "./SoloGuessHost";
+import { GAMES_PLAY_EVENT } from "@/lib/games/gamesPlayEvent";
+import GameIcon from "@/lib/games/gameIcons";
+import QuizIcon from "@/components/BibleQuiz/QuizIcon";
 import styles from "./games.module.scss";
 
+const BibleQuiz = dynamic(() => import("@/components/BibleQuiz/BibleQuiz"), { ssr: false });
 const DoodleMiniGame = dynamic(() => import("@/components/DoodleMiniGame/DoodleMiniGame"), { ssr: false });
 
 /** Ігри, що запускаються одразу з цієї сторінки без співрозмовника. */
-type SoloGame = "doodle" | "puzzle";
-const isSoloGame = (v: unknown): v is SoloGame => v === "doodle" || v === "puzzle";
+type SoloGame = "doodle" | "puzzle" | "guess" | "quiz";
+const isSoloGame = (v: unknown): v is SoloGame =>
+  v === "doodle" || v === "puzzle" || v === "guess" || v === "quiz";
 
 export default function GamesPage() {
   const t = useTranslations("games");
@@ -25,6 +34,9 @@ export default function GamesPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [doodleScore, setDoodleScore] = useState(0);
   const [doodleKey] = useState(0);
+  const [guessChoice, setGuessChoice] = useState(false);
+  const [inviteGuess, setInviteGuess] = useState(false);
+  const { people, isLoading: peopleLoading } = usePeopleDirectory(user?.id);
 
   // Перехід із меню ігор загального чату: /games?play=puzzle одразу запускає гру.
   useEffect(() => {
@@ -33,6 +45,17 @@ export default function GamesPage() {
     const timer = setTimeout(() => setSoloGame(play), 0);
     window.history.replaceState(window.history.state, "", window.location.pathname);
     return () => clearTimeout(timer);
+  }, []);
+
+  // Иконки игр в навбаре (на этой странице) запускают одиночную игру событием.
+  useEffect(() => {
+    const onPlay = (event: Event) => {
+      const game = (event as CustomEvent<unknown>).detail;
+      if (game === "guess") setGuessChoice(true);
+      else if (isSoloGame(game)) setSoloGame(game);
+    };
+    window.addEventListener(GAMES_PLAY_EVENT, onPlay);
+    return () => window.removeEventListener(GAMES_PLAY_EVENT, onPlay);
   }, []);
 
   const closeSolo = useCallback(() => setSoloGame(null), []);
@@ -70,8 +93,70 @@ export default function GamesPage() {
           </span>
           <span className={styles.cta}>{t("flock.cta")}</span>
         </Link>
+        <button type="button" className={styles.card} onClick={() => setGuessChoice(true)}>
+          <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
+            <GameIcon game="guess" size={72} />
+          </span>
+          <span className={styles.cardBody}>
+            <span className={styles.cardTitle}>{t("guess.title")}</span>
+            <span className={styles.cardDesc}>{t("guess.descSolo")}</span>
+          </span>
+          <span className={styles.cta}>{t("guess.ctaSolo")}</span>
+        </button>
+        <button type="button" className={styles.card} onClick={() => setSoloGame("quiz")}>
+          <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
+            <QuizIcon size={72} />
+          </span>
+          <span className={styles.cardBody}>
+            <span className={styles.cardTitle}>{t("quiz.title")}</span>
+            <span className={styles.cardDesc}>{t("quiz.desc")}</span>
+          </span>
+          <span className={styles.cta}>{t("quiz.cta")}</span>
+        </button>
       </div>
 
+      <Sheet open={guessChoice} onClose={() => setGuessChoice(false)} title={t("guess.chooseTitle")}>
+        <div className={styles.modeList}>
+          <button
+            type="button"
+            className={styles.modeBtn}
+            onClick={() => {
+              setGuessChoice(false);
+              setSoloGame("guess");
+            }}
+          >
+            <User size={22} aria-hidden />
+            <span>
+              <strong>{t("guess.modeSolo")}</strong>
+              <small>{t("guess.modeSoloDesc")}</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className={styles.modeBtn}
+            onClick={() => {
+              setGuessChoice(false);
+              setInviteGuess(true);
+            }}
+          >
+            <Users size={22} aria-hidden />
+            <span>
+              <strong>{t("guess.modeFriend")}</strong>
+              <small>{t("guess.modeFriendDesc")}</small>
+            </span>
+          </button>
+        </div>
+      </Sheet>
+      <GameInvitePicker
+        game={inviteGuess ? "guess" : null}
+        onClose={() => setInviteGuess(false)}
+        currentUserId={user?.id}
+        participants={people}
+        peopleLoading={peopleLoading}
+        onNotice={setNotice}
+      />
+
+      {soloGame === "quiz" ? <BibleQuiz open onClose={closeSolo} /> : null}
       {soloGame === "doodle" ? (
         <DoodleMiniGame
           key={doodleKey}
@@ -82,6 +167,16 @@ export default function GamesPage() {
           peerState={null}
           onClose={closeSolo}
           onScoreChange={setDoodleScore}
+        />
+      ) : null}
+      {soloGame === "guess" && user ? (
+        <SoloGuessHost
+          userId={user.id}
+          onClose={closeSolo}
+          onFail={() => {
+            setSoloGame(null);
+            setNotice(t("fail"));
+          }}
         />
       ) : null}
       {soloGame === "puzzle" && user ? (

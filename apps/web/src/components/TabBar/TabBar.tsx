@@ -37,11 +37,16 @@ import {
 import { syncAppBadgeFromUnreadCount } from "@/lib/appBadge";
 import { dropWatchRoomFromCache, watchRoomsQueryOptions } from "@/lib/queries/watchRoomsQueries";
 import { useChatSplit } from "@/hooks/useChatSplit";
+import GamesNavTile from "@/components/TabBar/GamesNavTile";
+import type { GameId } from "@/lib/games/gameRegistry";
+import { ArrowLeft } from "lucide-react";
+import { requestSoloGame } from "@/lib/games/gamesPlayEvent";
 
 const UNREAD_REFRESH_INTERVAL_MS = 30_000;
 
 export default function TabBar() {
   const t = useTranslations("nav");
+  const tGames = useTranslations("games");
   const pathname = usePathname();
   const queryClient = useQueryClient();
   const { socket } = usePresenceSocket();
@@ -189,6 +194,52 @@ export default function TabBar() {
 
   if (shouldHideTabBar || hideForChatComposer || hideForFullscreen) {
     return null;
+  }
+
+  /** На странице игр навбар временно показывает иконки игр; со страницы вышли - снова обычные вкладки. */
+  if (pathname.replace(/\/+$/, "") === "/games") {
+    const soloGames: (Exclude<GameId, "flock"> | "quiz")[] = ["guess", "quiz", "puzzle", "doodle"];
+    return (
+      <nav className={`${styles.nav} ${styles.gamesNav}`}>
+        <Link className={styles.tabLink} href="/chat" prefetch aria-label={t("chat")} title={t("chat")}>
+          <span className={styles.iconWrap}>
+            <ArrowLeft size={22} strokeWidth={2.1} aria-hidden />
+          </span>
+        </Link>
+        <Link
+          className={styles.tabLink}
+          href="/games/flock"
+          prefetch={false}
+          aria-label={tGames("flock.title")}
+          title={tGames("flock.title")}
+        >
+          <span className={styles.iconWrap}>
+            <Image
+              className={styles.flockArt}
+              src="/flock/invite-sheep.png"
+              alt=""
+              width={48}
+              height={48}
+              unoptimized
+            />
+          </span>
+        </Link>
+        {soloGames.map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={styles.tabLink}
+            aria-label={tGames(`${id}.title`)}
+            title={tGames(`${id}.title`)}
+            onClick={() => requestSoloGame(id)}
+          >
+            <span className={styles.iconWrap}>
+              <GamesNavTile game={id} size={48} />
+            </span>
+          </button>
+        ))}
+      </nav>
+    );
   }
 
   return (

@@ -27,7 +27,7 @@ export type DoodleTheme = {
 };
 
 export const DOODLE_THEMES: readonly DoodleTheme[] = [
-  { key: "warm", minScore: 0, top: "#2f2a22", bottom: "#1c1914", lines: 1, stars: 0, shootingStars: false, glow: 0, rays: 0, clouds: 0, cloudAlpha: 0, contrast: 0 },
+  { key: "warm", minScore: 0, top: "#2f2a22", bottom: "#1c1914", lines: 0, stars: 0, shootingStars: false, glow: 0, rays: 0, clouds: 0, cloudAlpha: 0, contrast: 0 },
   { key: "dawn", minScore: 500, top: "#1f2a5c", bottom: "#f2b48a", labelKey: "themeDawn", lines: 0, stars: 0.25, shootingStars: false, glow: 0, rays: 0, clouds: 3, cloudAlpha: 0.5, contrast: 0.55 },
   { key: "day", minScore: 1000, top: "#3f9be6", bottom: "#c4e6fb", labelKey: "themeDay", lines: 0, stars: 0, shootingStars: false, glow: 0, rays: 0, clouds: 7, cloudAlpha: 0.92, contrast: 1 },
   { key: "night", minScore: 2000, top: "#0b0f33", bottom: "#41256b", labelKey: "themeNight", lines: 0, stars: 1, shootingStars: true, glow: 0, rays: 0, clouds: 0, cloudAlpha: 0, contrast: 0.2 },
@@ -91,7 +91,9 @@ export class DoodleBackground {
   // Текущие (сглаженные) значения.
   private top: Rgb;
   private bottom: Rgb;
-  private lines = 1;
+  private lines = 0;
+  /** Непрозрачность «неба»: на стартовой теме 0 - виден обычный фон приложения, выше по счёту небо плавно закрывает его. */
+  private sky = 0;
   private stars = 0;
   private glow = 0;
   private rays = 0;
@@ -159,6 +161,7 @@ export class DoodleBackground {
       this.top[i] = lerp(this.top[i], colors.top[i], k);
       this.bottom[i] = lerp(this.bottom[i], colors.bottom[i], k);
     }
+    this.sky = lerp(this.sky, this.target === 0 ? 0 : 1, k);
     this.lines = lerp(this.lines, theme.lines, k);
     this.stars = lerp(this.stars, theme.stars, k);
     this.glow = lerp(this.glow, theme.glow, k);
@@ -209,8 +212,12 @@ export class DoodleBackground {
     const gradient = ctx.createLinearGradient(0, 0, 0, height);
     gradient.addColorStop(0, this.rgbString(this.top));
     gradient.addColorStop(1, this.rgbString(this.bottom));
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height);
+    if (this.sky > 0.01) {
+      ctx.globalAlpha = this.sky;
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalAlpha = 1;
+    }
 
     if (this.glow > 0.01) {
       const glow = ctx.createRadialGradient(width / 2, -20, 10, width / 2, -20, height * 0.9);

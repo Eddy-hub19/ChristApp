@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import {
   DOODLE_THEMES,
@@ -9,6 +9,10 @@ import {
 } from "./doodleBackground";
 import styles from "./DoodleMiniGame.module.scss";
 import { useGameAnalytics } from "@/hooks/useGameAnalytics";
+import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
+import DesignBackdrop from "@/components/DesignBackdrop/DesignBackdrop";
+import { ChatBackgroundLayer, useResolvedChatBackground } from "@/components/ChatBackground/ChatBackground";
+import { getActiveChatBackgroundKey, subscribeActiveChatBackgroundKey } from "@/lib/appBackgroundStore";
 
 type Platform = {
   x: number;
@@ -49,8 +53,20 @@ type DoodleMiniGameProps = {
   onStateChange?: (state: DoodleRuntimeState) => void;
 };
 
+/** Логическая ширина мира; высота подбирается под экран (игра на весь экран), см. computeWorld. */
 const WORLD_W = 320;
-const WORLD_H = 480;
+const DEFAULT_WORLD_H = 480;
+const MIN_WORLD_H = 420;
+const MAX_WORLD_H = 900;
+/** Игровая колонка на широких экранах: не шире этого значения (px). */
+const MAX_COLUMN_PX = 480;
+
+function computeWorld(): { w: number; h: number } {
+  if (typeof window === "undefined") return { w: WORLD_W, h: DEFAULT_WORLD_H };
+  const colW = Math.min(window.innerWidth, MAX_COLUMN_PX);
+  const h = Math.round((WORLD_W * window.innerHeight) / Math.max(1, colW));
+  return { w: WORLD_W, h: Math.max(MIN_WORLD_H, Math.min(MAX_WORLD_H, h)) };
+}
 const PLAYER_W = 24;
 const PLAYER_H = 24;
 const MOBILE_GRAVITY = 0.28;
@@ -103,6 +119,11 @@ export default function DoodleMiniGame({
   onStateChange,
 }: DoodleMiniGameProps) {
   useGameAnalytics("doodle", open);
+  useFullscreenMode(open);
+  const bgKey = useSyncExternalStore(subscribeActiveChatBackgroundKey, getActiveChatBackgroundKey, () => null);
+  const appBg = useResolvedChatBackground(bgKey);
+  // Размер мира фиксируется при открытии игры: смена ориентации посреди партии её не ломает.
+  const world = useMemo(() => (open ? computeWorld() : { w: WORLD_W, h: DEFAULT_WORLD_H }), [open]);
   const t = useTranslations("doodle");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -177,6 +198,7 @@ export default function DoodleMiniGame({
       return;
     }
 
+    const WORLD_H = world.h;
     const dpr = Math.min(MAX_DPR, Math.max(1, window.devicePixelRatio || 1));
     canvas.width = Math.round(WORLD_W * dpr);
     canvas.height = Math.round(WORLD_H * dpr);
@@ -226,7 +248,9 @@ export default function DoodleMiniGame({
       breakT: 0,
       lastHitFrame: -Infinity,
     });
-    for (let i = 1; i < 9; i += 1) {
+    // Платформ столько, чтобы их плотность не зависела от высоты мира (на 480 это ровно 9, как раньше).
+    const platformCount = Math.ceil((WORLD_H + 90) / 64);
+    for (let i = 1; i < platformCount; i += 1) {
       platforms.push({
         x: Math.random() * (WORLD_W - 72),
         y: basePlatformY - i * 64,
@@ -594,10 +618,12 @@ export default function DoodleMiniGame({
         ctx.fillStyle = "rgba(0,0,0,0.62)";
         ctx.fillRect(0, 0, WORLD_W, WORLD_H);
         ctx.fillStyle = "#fff1cf";
+        ctx.textAlign = "center";
         ctx.font = "700 20px Inter, sans-serif";
-        ctx.fillText(tRef.current("gameOver"), 84, 208);
+        ctx.fillText(tRef.current("gameOver"), WORLD_W / 2, WORLD_H / 2 - 32);
         ctx.font = "600 14px Inter, sans-serif";
-        ctx.fillText(tRef.current("score", { score }), 126, 238);
+        ctx.fillText(tRef.current("score", { score }), WORLD_W / 2, WORLD_H / 2 - 2);
+        ctx.textAlign = "start";
         return;
       }
 
@@ -614,7 +640,7 @@ export default function DoodleMiniGame({
         frameRef.current = null;
       }
     };
-  }, [gravity, isStarted, jumpVelocity, open]);
+  }, [gravity, isStarted, jumpVelocity, open, world.h]);
 
   useEffect(() => {
     if (!open) return;
@@ -652,6 +678,8 @@ export default function DoodleMiniGame({
 
   return (
     <div className={styles.overlay} onClick={onClose}>
+      <DesignBackdrop />
+      <ChatBackgroundLayer id={appBg.id} dim={appBg.dim} fixed />
       <div
         className={styles.card}
         role="dialog"
@@ -659,32 +687,12 @@ export default function DoodleMiniGame({
         aria-label={t("title")}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className={styles.topRow}>
-          <p className={styles.title}>{t("title")}</p>
-          <button
-            type="button"
-            className={styles.close}
-            onClick={onClose}
-            aria-label={t("close")}
-          >
-            ×
-          </button>
-        </div>
-        <p className={styles.scoreLine}>
-          {t("me")}: {myScore} {isMyWinner ? "👑" : ""} · {peerName}: {peerScore}{" "}
-          {isPeerWinner ? "👑" : ""}
-        </p>
-        <p className={styles.bestLine}>{t("best", { score: bestScore })}</p>
-        <p className={styles.bestLine}>
-          {t("ping")}: {pingMs != null ? t("pingValue", { ms: pingMs }) : "—"}
-        </p>
-        {hintDismissed ? null : <p className={styles.hint}>{t("hint")}</p>}
         <div className={styles.canvasWrap}>
           <canvas
             ref={canvasRef}
             className={styles.canvas}
             width={WORLD_W}
-            height={WORLD_H}
+            height={world.h}
             onTouchStart={(e) => {
               touchXRef.current = e.touches[0]?.clientX ?? null;
             }}
@@ -702,6 +710,23 @@ export default function DoodleMiniGame({
               touchXRef.current = null;
             }}
           />
+          <div className={styles.hud} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.hudText}>
+              <p className={styles.title}>{t("title")}</p>
+              <p className={styles.scoreLine}>
+                {t("me")}: {myScore} {isMyWinner ? "👑" : ""}
+                {peerName ? <> · {peerName}: {peerScore} {isPeerWinner ? "👑" : ""}</> : null}
+              </p>
+              <p className={styles.bestLine}>
+                {t("best", { score: bestScore })}
+                {pingMs != null ? <> · {t("ping")}: {t("pingValue", { ms: pingMs })}</> : null}
+              </p>
+            </div>
+            <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
+              ×
+            </button>
+          </div>
+          {hintDismissed ? null : <p className={styles.hintFloat}>{t("hint")}</p>}
           {themeToast ? (
             <div key={themeToast.key} className={styles.themeToast} aria-live="polite">
               {themeToast.label}
@@ -723,9 +748,8 @@ export default function DoodleMiniGame({
               </button>
             </div>
           ) : null}
-        </div>
-        <div className={styles.mobileControls}>
-          <button
+          <div className={styles.mobileControls}>
+            <button
             type="button"
             className={styles.controlButton}
             aria-label={t("moveLeft")}
@@ -738,7 +762,7 @@ export default function DoodleMiniGame({
           >
             ←
           </button>
-          <button
+            <button
             type="button"
             className={styles.controlButton}
             aria-label={t("moveRight")}
@@ -751,6 +775,7 @@ export default function DoodleMiniGame({
           >
             →
           </button>
+        </div>
         </div>
       </div>
     </div>

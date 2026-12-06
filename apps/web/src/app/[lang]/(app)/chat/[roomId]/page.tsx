@@ -10,7 +10,7 @@ import {
   type MessageReply,
 } from "@/types/message";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import createSocket from "socket.io-client";
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -147,14 +147,6 @@ const PuzzleMiniGame = dynamic(
   () => import("@/components/PuzzleMiniGame/PuzzleMiniGame"),
   { ssr: false },
 );
-import {
-  avatarLikesForUserQueryKey,
-  avatarLikesMeQueryKey,
-  fetchAvatarLikesForUser,
-  optimisticAvatarLikeToggle,
-  toggleAvatarLikeForUser,
-  type AvatarLikesUserResponse,
-} from "@/lib/queries/avatarLikesQueries";
 import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
 import { attachBubbleStyleListener, canUseBubbleStyles } from "@/lib/bubbleStyles";
 
@@ -2481,66 +2473,6 @@ export default function ChatPageDetails() {
     roomId !== GLOBAL_ROOM_ID &&
     !isShareWithJesusView;
 
-  const avatarLikesQueryEnabled =
-    Boolean(directChatTargetUserId) &&
-    roomId !== GLOBAL_ROOM_ID &&
-    !isShareWithJesusView &&
-    Boolean(getAuthToken());
-
-  const { data: peerAvatarLikes } = useQuery({
-    queryKey: avatarLikesForUserQueryKey(directChatTargetUserId ?? ""),
-    queryFn: () => fetchAvatarLikesForUser(directChatTargetUserId!),
-    enabled: avatarLikesQueryEnabled,
-    staleTime: STALE.slow,
-  });
-
-  const isPeerSelf = Boolean(user?.id && directChatTargetUserId === user.id);
-  const avatarLikeCount = peerAvatarLikes?.receivedCount ?? 0;
-  const isAvatarLiked = peerAvatarLikes?.likedByMe ?? false;
-
-  /** Лайк аватара: інтерфейс реагує одразу (оптимістично), при помилці — відкат до попереднього значення. */
-  const toggleAvatarLikeMutation = useMutation({
-    mutationFn: async () => {
-      if (!directChatTargetUserId) {
-        throw new Error("no peer");
-      }
-      return toggleAvatarLikeForUser(directChatTargetUserId);
-    },
-    onMutate: async () => {
-      if (!directChatTargetUserId) return undefined;
-      const key = avatarLikesForUserQueryKey(directChatTargetUserId);
-      await queryClient.cancelQueries({ queryKey: key });
-      const previous = queryClient.getQueryData<AvatarLikesUserResponse>(key);
-      queryClient.setQueryData<AvatarLikesUserResponse>(
-        key,
-        optimisticAvatarLikeToggle(previous),
-      );
-      return { key, previous };
-    },
-    onError: (_error, _vars, context) => {
-      if (context) queryClient.setQueryData(context.key, context.previous);
-    },
-    onSuccess: (serverState) => {
-      if (directChatTargetUserId) {
-        queryClient.setQueryData(
-          avatarLikesForUserQueryKey(directChatTargetUserId),
-          serverState,
-        );
-      }
-      // «Мої» лічильники змінюються лише при лайку власного аватара.
-      if (user?.id && directChatTargetUserId === user.id) {
-        void queryClient.invalidateQueries({ queryKey: avatarLikesMeQueryKey });
-      }
-    },
-  });
-
-  const handleToggleAvatarLike = useCallback(() => {
-    if (!directChatTargetUserId || isPeerSelf) {
-      return;
-    }
-    toggleAvatarLikeMutation.mutate();
-  }, [directChatTargetUserId, isPeerSelf, toggleAvatarLikeMutation]);
-
   const profileModalUser =
     peekProfileUserId != null
       ? peekProfileUser
@@ -4162,17 +4094,6 @@ export default function ChatPageDetails() {
                 loading="eager"
                 fallbackTint="onError"
               />
-              <button
-                type="button"
-                className={`${styles.avatarLikeButton} ${isAvatarLiked ? styles.avatarLikeButtonActive : ""}`}
-                onClick={handleToggleAvatarLike}
-                disabled={isPeerSelf || toggleAvatarLikeMutation.isPending}
-                aria-label="Лайкнуть аватар"
-                title="Лайк"
-              >
-                <span aria-hidden>❤</span>
-                <span>{avatarLikeCount}</span>
-              </button>
             </div>
           </div>
         ) : null}

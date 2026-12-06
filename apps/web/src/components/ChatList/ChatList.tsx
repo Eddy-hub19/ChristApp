@@ -103,6 +103,8 @@ function toRenderText(value: unknown, fallback = ""): string {
   return fallback;
 }
 
+const SHOW_CHAT_LIST_SEARCH = false;
+
 const ChatList = ({
   items,
   onCreateChat,
@@ -563,9 +565,12 @@ const ChatList = ({
             </button>
           </div>
         </div>
-        <div className={styles.searchBar}>
-          {renderSearchField("chat-list-search")}
-        </div>
+        {/* Поиск по списку чатов временно скрыт: чтобы вернуть, поставьте SHOW_CHAT_LIST_SEARCH = true. */}
+        {SHOW_CHAT_LIST_SEARCH ? (
+          <div className={styles.searchBar}>
+            {renderSearchField("chat-list-search")}
+          </div>
+        ) : null}
 
         <FlockResumeBanner />
 
@@ -890,21 +895,6 @@ const ChatList = ({
                   >
                     <span className={styles.recentDividerLine} aria-hidden />
                     <span className={styles.recentDividerLabel}>
-                      <svg
-                        className={styles.recentDividerIcon}
-                        viewBox="0 0 24 24"
-                        width="13"
-                        height="13"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden
-                      >
-                        <circle cx="12" cy="12" r="9" />
-                        <path d="M12 7v5l3 2" />
-                      </svg>
                       {t("recentDividerLabel")}
                     </span>
                     <span className={styles.recentDividerLine} aria-hidden />

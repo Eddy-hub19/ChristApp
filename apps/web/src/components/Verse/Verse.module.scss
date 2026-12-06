@@ -170,12 +170,12 @@
       z-index: 160;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 6px;
       /* 100%, а не 100vw: предок (main с overflow-x: hidden) обрезает панель, если она шире его самого - на телефоне были видны только середина плиток и цветов. */
-      width: min(440px, calc(100% - 16px));
+      width: min(340px, calc(100% - 16px));
       box-sizing: border-box;
-      padding: 10px 12px 12px;
-      border-radius: 20px;
+      padding: 6px 8px 8px;
+      border-radius: 16px;
       border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
       /* Непрозрачная подложка: текст стиха под панелью не просвечивает. */
       background:
@@ -200,12 +200,12 @@
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        min-height: 28px;
+        min-height: 22px;
       }
 
       .barTitle {
         padding-left: 4px;
-        font-size: 13px;
+        font-size: 12px;
         font-weight: 700;
         color: var(--accent, #c4a265);
         overflow: hidden;
@@ -213,10 +213,21 @@
         text-overflow: ellipsis;
       }
 
+      .savedTag {
+        margin-left: 8px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 700;
+        color: #fff;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+      }
+
       .barClose {
         flex: 0 0 auto;
-        width: 32px;
-        height: 32px;
+        width: 26px;
+        height: 26px;
         display: grid;
         place-items: center;
         border: none;
@@ -240,21 +251,21 @@
         display: grid;
         grid-auto-flow: column;
         grid-auto-columns: 1fr;
-        gap: 6px;
+        gap: 4px;
       }
 
       /* Плитка: иконка над подписью, зона касания не меньше 56x56. */
       .actionTile {
         min-width: 0;
-        min-height: 58px;
+        min-height: 44px;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 5px;
-        padding: 8px 4px;
+        gap: 3px;
+        padding: 5px 2px;
         border: 1px solid transparent;
-        border-radius: 14px;
+        border-radius: 11px;
         background: color-mix(in srgb, var(--foreground) 7%, transparent);
         color: var(--foreground);
         font-family: inherit;
@@ -268,6 +279,8 @@
 
         svg {
           flex: 0 0 auto;
+          width: 17px;
+          height: 17px;
         }
 
         span {
@@ -275,7 +288,7 @@
           overflow: hidden;
           white-space: nowrap;
           text-overflow: ellipsis;
-          font-size: 11px;
+          font-size: 10px;
           font-weight: 600;
           line-height: 1.1;
         }
@@ -312,17 +325,17 @@
         display: flex;
         align-items: center;
         justify-content: flex-start;
-        gap: 8px 10px;
+        gap: 6px 8px;
         flex-wrap: wrap;
-        padding: 8px 6px 0;
+        padding: 6px 4px 0;
         border-top: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
       }
 
       .colorDot {
         position: relative;
         flex: 0 0 auto;
-        width: 30px;
-        height: 30px;
+        width: 24px;
+        height: 24px;
         border-radius: 50%;
         border: 2px solid color-mix(in srgb, var(--foreground) 14%, transparent);
         padding: 0;
@@ -361,8 +374,8 @@
       .customColor {
         position: relative;
         flex: 0 0 auto;
-        width: 30px;
-        height: 30px;
+        width: 24px;
+        height: 24px;
         border-radius: 50%;
         overflow: hidden;
         background: conic-gradient(#e92441, #f2b134, #81c784, #64b5f6, #ba68c8, #e92441);
@@ -392,7 +405,7 @@
           display: grid;
           place-items: center;
           color: #fff;
-          font-size: 18px;
+          font-size: 15px;
           font-weight: 700;
           text-shadow: 0 0 3px rgba(0, 0, 0, 0.7);
           line-height: 1;
@@ -417,8 +430,8 @@
 
       .colorClear {
         flex: 0 0 auto;
-        width: 32px;
-        height: 32px;
+        width: 26px;
+        height: 26px;
         display: grid;
         place-items: center;
         border: none;

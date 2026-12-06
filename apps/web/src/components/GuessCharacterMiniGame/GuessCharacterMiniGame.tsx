@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { CSSProperties } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -25,6 +25,10 @@ import type {
 import { useGuessSession } from "./useGuessSession";
 import styles from "./GuessCharacterMiniGame.module.scss";
 import { useGameAnalytics } from "@/hooks/useGameAnalytics";
+import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
+import DesignBackdrop from "@/components/DesignBackdrop/DesignBackdrop";
+import { ChatBackgroundLayer, useResolvedChatBackground } from "@/components/ChatBackground/ChatBackground";
+import { getActiveChatBackgroundKey, subscribeActiveChatBackgroundKey } from "@/lib/appBackgroundStore";
 
 type Props = {
   open: boolean;
@@ -155,6 +159,9 @@ function CharacterPicker({ characters, lang, excludeIds = NO_IDS, confirmLabel, 
 
 export default function GuessCharacterMiniGame({ open, roomId, socket, userId, peerName, soloOnly = false, onClose }: Props) {
   useGameAnalytics("guess", open);
+  useFullscreenMode(open);
+  const bgKey = useSyncExternalStore(subscribeActiveChatBackgroundKey, getActiveChatBackgroundKey, () => null);
+  const appBg = useResolvedChatBackground(bgKey);
   const t = useTranslations("guessCharacter");
   const locale = useLocale();
   const lang: GuessLang = locale === "ru" || locale === "en" ? locale : "ua";
@@ -674,6 +681,8 @@ export default function GuessCharacterMiniGame({ open, roomId, socket, userId, p
 
   return (
     <div className={styles.overlay} onClick={onClose}>
+      <DesignBackdrop />
+      <ChatBackgroundLayer id={appBg.id} dim={appBg.dim} fixed />
       <div
         className={styles.card}
         style={viewportHeight ? ({ "--gc-vvh": `${viewportHeight}px` } as CSSProperties) : undefined}

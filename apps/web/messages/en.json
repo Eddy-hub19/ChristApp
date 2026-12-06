@@ -649,14 +649,8 @@
   "profileCollection": {
     "title": "Added",
     "verses": "Verses",
-    "notes": "Notes",
-    "addVerse": "Add a verse",
-    "addVerseHint": "The Bible opens: pick a verse and tap “Save”.",
-    "addNote": "Note",
-    "notePlaceholder": "A thought, a prayer, a reading plan…",
-    "add": "Add",
-    "cancel": "Cancel",
-    "emptyOwn": "Nothing yet. Add a verse from the Bible or your own note.",
+    "addVerse": "Verse",
+    "emptyOwn": "Nothing yet",
     "emptyOther": "Nothing added yet.",
     "remove": "Delete",
     "viewTitle": "Profile",
@@ -676,7 +670,6 @@
     },
     "title": "Profile",
     "memberSince": "With us since {date}",
-    "avatarLikesReceived": "❤ Avatar likes received: {count}",
     "settingsAria": "Settings",
     "settingsAlt": "Settings",
     "menuQuick": "Quick settings",
@@ -2372,7 +2365,14 @@
     "guess": {
       "title": "Guess the Character",
       "desc": "Guess a Bible hero by asking questions",
-      "cta": "Invite"
+      "cta": "Invite",
+      "descSolo": "Guess the Bible hero by asking questions — play solo",
+      "ctaSolo": "Play",
+      "chooseTitle": "How do you want to play?",
+      "modeSolo": "Solo",
+      "modeSoloDesc": "Guess the hero on your own",
+      "modeFriend": "With a friend",
+      "modeFriendDesc": "We'll invite them in a personal chat — play together"
     },
     "puzzle": {
       "title": "Puzzles",
@@ -2382,7 +2382,12 @@
     "solo": "Play solo",
     "invite": "Invite a friend",
     "connecting": "Connecting…",
-    "fail": "Couldn't start the game. Please try again."
+    "fail": "Couldn't start the game. Please try again.",
+    "quiz": {
+      "title": "Quiz",
+      "desc": "Test your Bible knowledge: 10 multiple-choice questions",
+      "cta": "Play"
+    }
   },
   "globalGames": {
     "guessSolo": "Guess the character (solo)",
@@ -2510,7 +2515,9 @@
     "selectedVerses": "{count} verses selected",
     "highlightColor": "Highlight color",
     "highlightCustom": "Custom color",
-    "highlightRemove": "Remove highlight"
+    "highlightRemove": "Remove highlight",
+    "alreadySavedTag": "Already saved",
+    "actionAlreadySaved": "Already saved"
   },
   "auth": {
     "tagline": "Read. Share. Stay connected.",
@@ -2795,5 +2802,16 @@
       "503": "Import is unavailable right now",
       "other": "Couldn't start the import"
     }
+  },
+  "quiz": {
+    "title": "Quiz",
+    "progress": "Question {current} of {total}",
+    "done": "Done",
+    "best": "Best: {score}/{total}",
+    "again": "Play again",
+    "close": "Close",
+    "resultTop": "Excellent knowledge of Scripture!",
+    "resultGood": "Good result!",
+    "resultTry": "Give it another try"
   }
 }

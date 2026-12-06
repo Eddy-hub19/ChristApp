@@ -56,6 +56,10 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+  /* В паке больше 12 стикеров (например «Діно»): сетка прокручивается, панель не растёт. */
+  max-height: 232px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .item {

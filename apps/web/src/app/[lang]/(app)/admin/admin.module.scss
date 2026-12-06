@@ -93,8 +93,8 @@
   color: var(--foreground);
   cursor: pointer;
   border-radius: 14px;
-  background: var(--surface-elevated);
-  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
+  background: color-mix(in srgb, var(--v2-base, #17151a) 92%, #ffffff 8%);
+  border: 1px solid color-mix(in srgb, var(--line-soft) 80%, #ffffff 12%);
 
   &:focus-visible {
     outline: 2px solid var(--accent);
@@ -134,9 +134,11 @@
   padding: 6px;
   list-style: none;
   border-radius: 16px;
-  background: var(--surface-elevated);
-  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  /* Непрозрачная подложка: иначе контент страницы просвечивает сквозь меню и сливается с ним. */
+  background: color-mix(in srgb, var(--v2-base, #17151a) 92%, #ffffff 8%);
+  border: 1px solid color-mix(in srgb, var(--line-soft) 80%, #ffffff 12%);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6);
+  z-index: 5;
 }
 
 .categoryItem {
