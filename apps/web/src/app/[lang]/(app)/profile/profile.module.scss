@@ -984,8 +984,8 @@ html[data-theme="dark"] .profile {
     background: transparent;
 
     .avatarButton {
-      width: 124px;
-      height: 124px;
+      width: 100px;
+      height: 100px;
       border: 3px solid var(--v2-gold);
       background: rgba(255, 255, 255, 0.08);
       box-shadow:
@@ -1009,8 +1009,8 @@ html[data-theme="dark"] .profile {
 
     /* Значок серии - у нижнего правого края аватара. */
     .streakCorner {
-      top: 96px;
-      left: calc(50% + 30px);
+      top: 74px;
+      left: calc(50% + 24px);
       right: auto;
     }
 

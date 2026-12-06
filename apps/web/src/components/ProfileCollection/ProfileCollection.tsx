@@ -95,8 +95,6 @@ export default function ProfileCollection({ userId, editable = false }: { userId
         ))}
       </div>
 
-      {editable && tab === "verses" ? <p className={styles.hint}>{t("addVerseHint")}</p> : null}
-
       {editable && tab === "notes" && adding ? (
         <form
           className={styles.form}
