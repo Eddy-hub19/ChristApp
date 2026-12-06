@@ -2517,7 +2517,9 @@
     "selectedVerses": "Обрано віршів: {count}",
     "highlightColor": "Колір підсвічування",
     "highlightCustom": "Свій колір",
-    "highlightRemove": "Прибрати підсвічування"
+    "highlightRemove": "Прибрати підсвічування",
+    "alreadySavedTag": "Уже збережено",
+    "actionAlreadySaved": "Уже є"
   },
   "auth": {
     "tagline": "Читайте. Діліться. Залишайтеся на зв'язку.",

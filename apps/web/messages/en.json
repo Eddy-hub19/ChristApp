@@ -2517,7 +2517,9 @@
     "selectedVerses": "{count} verses selected",
     "highlightColor": "Highlight color",
     "highlightCustom": "Custom color",
-    "highlightRemove": "Remove highlight"
+    "highlightRemove": "Remove highlight",
+    "alreadySavedTag": "Already saved",
+    "actionAlreadySaved": "Already saved"
   },
   "auth": {
     "tagline": "Read. Share. Stay connected.",

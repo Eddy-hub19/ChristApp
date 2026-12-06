@@ -213,6 +213,17 @@
         text-overflow: ellipsis;
       }
 
+      .savedTag {
+        margin-left: 8px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 700;
+        color: #fff;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+      }
+
       .barClose {
         flex: 0 0 auto;
         width: 26px;

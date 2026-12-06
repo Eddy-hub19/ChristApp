@@ -2517,7 +2517,9 @@
     "selectedVerses": "Выбрано стихов: {count}",
     "highlightColor": "Цвет подсветки",
     "highlightCustom": "Свой цвет",
-    "highlightRemove": "Убрать подсветку"
+    "highlightRemove": "Убрать подсветку",
+    "alreadySavedTag": "Уже сохранён",
+    "actionAlreadySaved": "Уже есть"
   },
   "auth": {
     "tagline": "Читайте. Делитесь. Оставайтесь на связи.",
