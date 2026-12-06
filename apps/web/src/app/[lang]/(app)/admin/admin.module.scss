@@ -72,61 +72,95 @@
 }
 
 /* Сегмент-перемикач: липкий, чтобы вкладки были под рукой при прокрутке длинных списков. */
-.segment {
+/* Выбор категории: одна кнопка, по нажатию открывается список разделов. */
+.categoryPicker {
   position: sticky;
   top: 52px;
   z-index: 4;
-  display: flex;
-  gap: 4px;
   margin: 0 0 12px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--surface-elevated);
-  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
 }
 
-.segmentBtn {
-  flex: 1;
-  display: inline-flex;
+.categoryBtn {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  white-space: nowrap;
-  min-height: 38px;
+  gap: 10px;
+  padding: 0 14px;
   font-family: var(--ui-font);
-  font-size: 14px;
-  font-weight: 600;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--foreground);
   cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
+  border-radius: 14px;
+  background: var(--surface-elevated);
+  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
 
   &:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: -2px;
+    outline-offset: 2px;
   }
+}
+
+.categoryLabel {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .segmentIcon {
   flex-shrink: 0;
 }
 
-/* На узком телефоне подписи вкладок прячем (остаётся иконка); у активной вкладки подпись видна всегда. */
-@media (max-width: 520px) {
-  .segmentBtn {
-    padding: 0 6px;
-    font-size: 13px;
-  }
-  .segmentBtn:not(.segmentBtnActive) .segmentLabel {
-    display: none;
+.categoryChevron {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  transition: transform 0.18s ease;
+}
+
+.categoryChevronOpen {
+  transform: rotate(180deg);
+}
+
+.categoryMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 16px;
+  background: var(--surface-elevated);
+  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+}
+
+.categoryItem {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--ui-font);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
   }
 }
 
-.segmentBtnActive {
+.categoryItemActive {
   background: color-mix(in srgb, var(--accent) 22%, var(--surface));
   color: var(--foreground);
 }

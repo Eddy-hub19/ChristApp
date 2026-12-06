@@ -88,7 +88,6 @@ type ChatListProps = {
   chatCandidates?: ChatCreateCandidate[];
   onDeleteChat?: (listItemId: string) => void;
   onPrefetchChat?: (listItemId: string) => void;
-  adminDashboardVisible?: boolean;
   /** Игрок уже заходил в «Отару» (получил 20 рубинов за первый вход): промо зовёт на новую карту, а не за рубинами. */
   flockEntered?: boolean;
   isLoading?: boolean;
@@ -110,7 +109,6 @@ const ChatList = ({
   chatCandidates = [],
   onDeleteChat,
   onPrefetchChat,
-  adminDashboardVisible = false,
   flockEntered = false,
   isLoading = false,
 }: ChatListProps) => {
@@ -547,18 +545,6 @@ const ChatList = ({
             >
               <Headphones size={20} strokeWidth={2.1} aria-hidden />
             </Link>
-            {adminDashboardVisible ? (
-              <Link
-                href="/admin"
-                className={styles.adminButton}
-                aria-label={t("adminDashboardAria")}
-                title={t("adminDashboardTitle")}
-              >
-                <span className={styles.adminButtonGlyph} aria-hidden>
-                  A
-                </span>
-              </Link>
-            ) : null}
             <AppUpdates buttonClassName={styles.updatesButton} />
             <button
               className={styles.newChatButton}
@@ -590,8 +576,8 @@ const ChatList = ({
               <span className={styles.promoTitle}>{t("promo.flockTitle")}</span>
               <span className={styles.promoText}>{t(flockEntered ? "promo.flockTextReturning" : "promo.flockText")}</span>
               <span className={`${styles.promoArt} ${styles.promoSheep}`} aria-hidden>
-                <SkinPreview skinId={promoSkins[0]} size={50} />
-                <SkinPreview skinId={promoSkins[1]} size={50} />
+                <SkinPreview skinId={promoSkins[0]} size={40} />
+                <SkinPreview skinId={promoSkins[1]} size={40} />
               </span>
               <span className={styles.promoCta}>{t("promo.flockCta")}</span>
             </Link>
@@ -600,7 +586,7 @@ const ChatList = ({
               <span className={styles.promoText}>{t("promo.bibleText")}</span>
               <span className={styles.promoArt} aria-hidden>
                 <span className={styles.radioWaves}>
-                  <BookOpen size={38} strokeWidth={1.7} />
+                  <BookOpen size={30} strokeWidth={1.7} />
                 </span>
               </span>
               <span className={styles.promoCta}>{t("promo.bibleCta")}</span>

@@ -9,6 +9,7 @@ import { Clapperboard, Plus } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import CreateWatchRoomSheet from "@/components/Cinema/CreateWatchRoomSheet";
+import UpdateIcon from "@/components/AppUpdates/UpdateIcon";
 import WatchRoomCard from "@/components/Cinema/WatchRoomCard";
 import {
   acceptWatchInvite,
@@ -124,7 +125,9 @@ export default function CinemaPage() {
           </div>
         ) : rooms.length === 0 ? (
           <div className={styles.empty}>
-            <span className={styles.emptyIcon} aria-hidden>🎬</span>
+            <span className={styles.emptyIcon} aria-hidden>
+              <UpdateIcon name="clapper" bare size={64} />
+            </span>
             <p>{t("empty")}</p>
             <button type="button" className={styles.primaryButton} onClick={() => setCreateOpen(true)}>
               {t("createRoom")}

@@ -305,13 +305,14 @@ export function isUpdateIcon(name: string | undefined): name is UpdateIconName {
   return Boolean(name && name in DRAW);
 }
 
-export default function UpdateIcon({ name, className }: { name: UpdateIconName; className?: string }): ReactNode {
+/** `bare` - без тёмной плитки, `size` - сторона иконки в px (по умолчанию 30). */
+export default function UpdateIcon({ name, className, bare = false, size = 30 }: { name: UpdateIconName; className?: string; bare?: boolean; size?: number }): ReactNode {
   const uid = useId().replace(/:/g, "");
   const g = {} as G;
   for (const t of Object.keys(PALETTE) as Tone[]) g[t] = `url(#${uid}${t})`;
   return (
-    <span className={`${styles.tile}${className ? ` ${className}` : ""}`} aria-hidden="true">
-      <svg viewBox="0 0 48 48" width="30" height="30">
+    <span className={`${bare ? "" : styles.tile}${className ? ` ${className}` : ""}`.trim() || undefined} aria-hidden="true" style={bare ? { display: "inline-flex" } : undefined}>
+      <svg viewBox="0 0 48 48" width={size} height={size}>
         <defs>
           {(Object.keys(PALETTE) as Tone[]).map((t) => (
             <linearGradient key={t} id={`${uid}${t}`} x1="0" y1="0" x2="0" y2="1">
