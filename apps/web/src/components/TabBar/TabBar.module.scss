@@ -213,13 +213,16 @@ html[data-theme="light"] .activeIcon img {
   width: min(320px, calc(100vw - 32px));
 }
 
-/* «Отара» в навбаре игр: тот же арт, что на карточке, уменьшенный до плитки. */
-.gamesNav .flockArt {
+/* «Отара» в навбаре игр: тот же арт, что на карточке, уменьшенный до плитки.
+   Общие правила навбара красят любую img в белый силуэт (filter), здесь это отключаем. */
+.gamesNav .tabLink .iconWrap img.flockArt {
+  flex: none;
   width: 40px;
   height: 40px;
+  min-width: 40px;
   border-radius: 12px;
   object-fit: cover;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  filter: none;
-  opacity: 1;
+  filter: none !important;
+  opacity: 1 !important;
 }
