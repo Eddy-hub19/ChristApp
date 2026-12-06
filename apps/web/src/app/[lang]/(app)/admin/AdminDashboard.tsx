@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { Activity, BarChart3, Bell, Clapperboard, Puzzle, Search, Users, X, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Bell, Check, ChevronDown, Clapperboard, Puzzle, Search, Users, X, type LucideIcon } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -170,13 +170,39 @@ export default function AdminDashboard() {
     return () => io.disconnect();
   }, [hasMore, visible]);
 
-  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-    e.preventDefault();
-    const next = TABS[(TABS.indexOf(tab) + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
-    setTab(next);
-    document.getElementById(`admin-tab-${next}`)?.focus();
-  };
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("touchstart", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("touchstart", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
+  const tabLabel = (id: AdminTab) =>
+    id === "users"
+      ? t("tabUsers")
+      : id === "stats"
+        ? t("tabStats")
+        : id === "processes"
+          ? t("tabProcesses")
+          : id === "puzzles"
+            ? t("tabPuzzles")
+            : id === "watch"
+              ? t("tabWatch")
+              : t("tabPush");
+  const CurrentIcon = TAB_ICONS[tab];
 
   return (
     <div className={styles.page}>
@@ -190,39 +216,46 @@ export default function AdminDashboard() {
         </div>
       </header>
 
-      <div className={styles.segment} role="tablist" aria-label={t("tabsAria")}>
-        {TABS.map((id) => (
-          <button
-            key={id}
-            id={`admin-tab-${id}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            aria-controls={`admin-panel-${id}`}
-            tabIndex={tab === id ? 0 : -1}
-            className={`${styles.segmentBtn} ${tab === id ? styles.segmentBtnActive : ""}`}
-            onClick={() => setTab(id)}
-            onKeyDown={onTabKey}
-          >
-            {(() => {
+      <div className={styles.categoryPicker} ref={menuRef}>
+        <button
+          type="button"
+          id={`admin-tab-${tab}`}
+          className={styles.categoryBtn}
+          aria-haspopup="listbox"
+          aria-expanded={menuOpen}
+          aria-label={t("tabsAria")}
+          onClick={() => setMenuOpen((v) => !v)}
+        >
+          <CurrentIcon size={18} aria-hidden className={styles.segmentIcon} />
+          <span className={styles.categoryLabel}>{tabLabel(tab)}</span>
+          <ChevronDown size={18} aria-hidden className={`${styles.categoryChevron} ${menuOpen ? styles.categoryChevronOpen : ""}`} />
+        </button>
+        {menuOpen ? (
+          <ul className={styles.categoryMenu} role="listbox" aria-label={t("tabsAria")}>
+            {TABS.map((id) => {
               const Icon = TAB_ICONS[id];
-              return <Icon size={16} aria-hidden className={styles.segmentIcon} />;
-            })()}
-            <span className={styles.segmentLabel}>
-              {id === "users"
-                ? t("tabUsers")
-                : id === "stats"
-                  ? t("tabStats")
-                  : id === "processes"
-                  ? t("tabProcesses")
-                  : id === "puzzles"
-                    ? t("tabPuzzles")
-                    : id === "watch"
-                      ? t("tabWatch")
-                      : t("tabPush")}
-            </span>
-          </button>
-        ))}
+              return (
+                <li key={id} role="presentation">
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={tab === id}
+                    aria-controls={`admin-panel-${id}`}
+                    className={`${styles.categoryItem} ${tab === id ? styles.categoryItemActive : ""}`}
+                    onClick={() => {
+                      setTab(id);
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <Icon size={18} aria-hidden className={styles.segmentIcon} />
+                    <span className={styles.categoryLabel}>{tabLabel(id)}</span>
+                    {tab === id ? <Check size={16} aria-hidden /> : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
       </div>
 
       {tab === "push" ? (
