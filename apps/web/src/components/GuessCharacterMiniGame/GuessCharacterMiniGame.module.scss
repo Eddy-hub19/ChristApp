@@ -12,7 +12,7 @@
 
 .card {
   position: relative;
-  width: min(560px, 100vw);
+  width: 100vw;
   /* --gc-vvh задаёт visualViewport (iOS-клавиатура): карточка не выходит за видимую область. */
   height: min(100dvh, var(--gc-vvh, 100dvh));
   overflow-y: auto;

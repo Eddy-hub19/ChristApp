@@ -44,7 +44,7 @@ import FlockLobbySkins, { type GridTile } from "./FlockLobbySkins";
 import FlockLobbyQuests from "./FlockLobbyQuests";
 import lobby from "./FlockLobby.module.scss";
 import FlockSoundSettings, { FlockSoundButton } from "./FlockSoundSettings";
-import { installFlockSoundUnlock, playFlockSound, setFlockMusic, setFlockSoundPaused, setFlockSoundRunning } from "./flockSound";
+import { installFlockSoundUnlock, playFlockSound, setFlockSoundPaused, setFlockSoundRunning } from "./flockSound";
 import { resetFlockSoundLoops, tickFlockSound } from "./flockSoundDirector";
 import FlockWhatsNew from "./FlockWhatsNew";
 import { createMatchTracker, questDifficulty, skinCategory, skinCurrency } from "./flockAnalytics";
@@ -77,6 +77,8 @@ type Hud = {
   rank: number;
   alive: number;
   top: { pid: number; mass: number; name: string; bot?: boolean }[];
+  /** pid друзей на арене (подсветка в таблице лидеров). */
+  friends: ReadonlySet<number>;
   /** Держатель серії днів на 1-му місці (pid на арені) і скільки днів. */
   streak: { pid: number; days: number } | null;
   selfPid: number;
@@ -103,9 +105,9 @@ type Hud = {
 };
 
 /** Ключи названий карт (flock.mapNames) по номеру карты FLOCK_MAPS (индекс 11 свободен: карта «Затонулые руины» удалена). */
-const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces", "terraces", "swamp", "snowvillage"] as const;
+const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces", "terraces", "swamp", "snowvillage", "bethlehem", "snowfight"] as const;
 
-const EMPTY_HUD: Hud = { total: 0, rank: 0, alive: 0, top: [], streak: null, selfPid: 0, effects: [], arenaId: null, sprintSupported: false, sprintReady: false, sprintActive: false, circle: null, wind: null, pipeCalled: false, castle: null, coliseum: null, snow: null, race: null };
+const EMPTY_HUD: Hud = { total: 0, rank: 0, alive: 0, top: [], friends: new Set(), streak: null, selfPid: 0, effects: [], arenaId: null, sprintSupported: false, sprintReady: false, sprintActive: false, circle: null, wind: null, pipeCalled: false, castle: null, coliseum: null, snow: null, race: null };
 const MINIMAP_SIZE = 96;
 /** Максимум пікселів буфера ігрового канвасу (≈1080p): вище - зменшуємо ефективний DPR, вигляд майже не змінюється. */
 const MAX_CANVAS_PX = 2_400_000;
@@ -249,6 +251,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   const [circleEnd, setCircleEnd] = useState<(CircleEndInfo & { at: number }) | null>(null);
   /** «Замки»: лобі режиму, підсумок матчу, нагорода, напис події, помилка входу. */
   const [castlesOpen, setCastlesOpen] = useState(false);
+  const [snowOpen, setSnowOpen] = useState(false);
   const [mazeOpen, setMazeOpen] = useState(false);
   /** «Лабіринт»: підсумок раунду (картка), тости про поїдання, помилка сітки. */
   const [raceResults, setRaceResults] = useState<RaceResults | null>(null);
@@ -436,10 +439,25 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   };
   const handleCastleEventsRef = useRef<(events: CastleEvent[], team: Team | 0, pid: number) => void>(() => undefined);
   handleCastleEventsRef.current = (events, team, pid) => {
+    const fight = Boolean(clientRef.current?.model?.cfg.castle?.fight);
     for (const e of events) {
       const good = e.t === team;
       let key: string | null = null;
       let ok = good;
+      if (fight) {
+        // «Снежки»: бросок (звук только своего), потеря кусочка замка, бонус
+        if (e.k === "throw") {
+          if (e.p === pid) playFlockSound("throw", { self: true });
+        } else if (e.k === "castle") {
+          // t - команда, чей кусочек замка отколот (овцу выбили)
+          setCastleToast({ id: Date.now() + Math.random(), text: t(good ? "snowfight.toast.pieceMine" : "snowfight.toast.pieceEnemy"), good: !good });
+          playFlockSound(good ? "death" : "revive", { self: true });
+        } else if (e.k === "bonus" && e.p === pid) {
+          setCastleToast({ id: Date.now() + Math.random(), text: t(`snowfight.bonus.${["rapid", "speed", "triple", "shield", "heal"][e.t] ?? "rapid"}`), good: true });
+          playFlockSound("bonus", { self: true });
+        }
+        continue;
+      }
       switch (e.k) {
         case "steal":
           key = good ? "toast.stealMine" : "toast.stealEnemy";
@@ -682,9 +700,9 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   }, [skin, artifact, me, userId]);
 
   /** «Замки»: вхід у матч за обраними стороною й скіном (платні скіни й артефакти в режимі не діють). */
-  const playCastles = useCallback((team: Team, skinId: number, castleMap?: number) => {
+  const playCastles = useCallback((team: Team, skinId: number, castleMap?: number, snow = false) => {
     maxTotalRef.current = 0;
-    matchModeRef.current = "castles";
+    matchModeRef.current = snow ? "snow" : "castles";
     track("otara_play_click");
     setDeath(null);
     setReward(null);
@@ -694,8 +712,9 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     setCastleReward(null);
     setModesOpen(false);
     setCastlesOpen(false);
+    setSnowOpen(false);
     setMazeOpen(false);
-    clientRef.current?.join(skinId, 0, "castles", {}, team, castleMap);
+    clientRef.current?.join(skinId, 0, snow ? "snow" : "castles", {}, team, castleMap);
   }, []);
 
   /** «Лабіринт»: вхід в окрему арену режиму; скін будь-який (лише вигляд), бонуси й артефакти вимкнені. */
@@ -713,6 +732,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     setRaceError(false);
     setModesOpen(false);
     setCastlesOpen(false);
+    setSnowOpen(false);
     setMazeOpen(false);
     clientRef.current?.join(skin, 0, "maze", {});
   }, [skin]);
@@ -1143,11 +1163,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   useEffect(() => {
     setFlockSoundPaused(reconnecting);
   }, [reconnecting]);
-  // музыка играет при входе в «Отару» (лобби, экран после смерти) и затихает, пока идёт сама игра
-  useEffect(() => {
-    setFlockMusic(open && !playing);
-    return () => setFlockMusic(false);
-  }, [open, playing]);
+  // музыка в лобби отключена (по просьбе): мелодии карт в самой игре не затронуты
 
   useEffect(() => {
     if (!reconnecting) return;
@@ -1266,6 +1282,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         rank: model.rank(),
         alive: model.board.alive,
         top: model.board.top,
+        friends: model.friends,
         streak: model.streak,
         selfPid: model.cfg.pid,
         arenaId: model.cfg.arenaId,
@@ -1301,6 +1318,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
             rsMs: model.castleRespawnMs(now),
             fall: cs?.fl ?? 0,
             swamp: cc.kind === "swamp",
+            fight: cc.fight ? { hits: cc.fight.hits, mine: model.castle?.ht ?? 0, bf: model.castle?.bf ?? [0, 0, 0] } : undefined,
             nums: castlesNumsRef.current,
           };
         })(),
@@ -1633,6 +1651,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
               {mapToast === "sky" ? <small className={styles.mapToastSub}>{t("sky.mapSub")}</small> : null}
               {mapToast === "candy" ? <small className={styles.mapToastSub}>{t("candy.mapSub")}</small> : null}
               {mapToast === "treasure" ? <small className={styles.mapToastSub}>{t("treasure.mapSub", { n: (me?.config.game?.treasure as { bridgeMaxMass?: number } | undefined)?.bridgeMaxMass ?? 1000 })}</small> : null}
+              {mapToast === "bethlehem" ? <small className={styles.mapToastSub}>{t("bethlehem.mapSub")}</small> : null}
               {mapToast === "snowvillage" ? <small className={styles.mapToastSub}>{t("snowvillage.mapSub", { n: (me?.config.game?.snow as { carry?: number } | undefined)?.carry ?? 3 })}</small> : null}
               {mapToast === "coliseum" ? <small className={styles.mapToastSub}>{t("coliseum.mapSub", { n: (me?.config.game?.coliseum as { arrowHitsRequired?: number } | undefined)?.arrowHitsRequired ?? 3 })}</small> : null}
             </div>
@@ -1704,7 +1723,23 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
           {hud.castle ? (
             <>
               <FlockCastleHud c={hud.castle} />
-              {hud.castle.carrying && hud.castle.ph === 2 ? (
+              {hud.castle.fight && hud.castle.ph === 2 ? (
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    className={[styles.actionBtn, styles.snowBtn].join(" ")}
+                    aria-label={t("snowfight.throw")}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      clientRef.current?.sendSnowball();
+                    }}
+                    onContextMenu={(e) => e.preventDefault()}
+                  >
+                    <SnowballIcon size={18} />
+                    {t("snowfight.throw")}
+                  </button>
+                </div>
+              ) : hud.castle.carrying && hud.castle.ph === 2 ? (
                 <div className={styles.actions}>
                   <button
                     type="button"
@@ -1762,9 +1797,9 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
             {boardCollapsed ? null : (
             <span className={styles.boardRows}>
               {hud.top.map((p, i) => (
-                <span key={p.pid} className={`${styles.boardRow} ${p.bot ? styles.boardBot : styles.boardHuman} ${p.pid === hud.selfPid ? styles.me : ""}`}>
+                <span key={p.pid} className={`${styles.boardRow} ${p.bot ? styles.boardBot : styles.boardHuman} ${p.pid === hud.selfPid ? styles.me : ""} ${hud.friends.has(p.pid) ? styles.boardFriend : ""}`}>
                   <span className={styles.boardPos}>{i + 1}.</span>
-                  <span className={styles.boardName}>{p.name}</span>
+                  <span className={styles.boardName}>{hud.friends.has(p.pid) ? `♥ ${p.name}` : p.name}</span>
                   {hud.streak && hud.streak.pid === p.pid ? (
                     <span className={styles.boardStreak} title={t("hud.streakTitle", { days: hud.streak.days })}>
                       <Crown size={11} aria-hidden /> {t("hud.streakDays", { days: hud.streak.days })}
@@ -2031,7 +2066,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
 
       {status === "playing" && castleEnd && hud.castle ? (
         <div onClickCapture={lobbyClickSound}>
-          <CastleEndCard info={castleEnd} reward={castleReward} onClose={handleClose} onAgain={() => setCastleEnd(null)} />
+          <CastleEndCard info={castleEnd} reward={castleReward} fight={Boolean(hud.castle.fight)} onClose={handleClose} onAgain={() => setCastleEnd(null)} />
         </div>
       ) : null}
 
@@ -2207,7 +2242,10 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         }} onPlayMaze={MAZE_MODE_READY ? () => {
           track("otara_mode_selected", { mode: "maze" });
           setMazeOpen(true);
-        } : undefined} onClose={() => setModesOpen(false)} />
+        } : undefined} onPlaySnow={() => {
+          track("otara_mode_selected", { mode: "snow" });
+          setSnowOpen(true);
+        }} onClose={() => setModesOpen(false)} />
       ) : null}
       {mazeOpen && showLobby ? (
         <FlockMazeLobby
@@ -2223,6 +2261,15 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
           error={notice === "teamUnbalanced" ? t("castles.errUnbalanced") : notice === "teamFull" ? t("castles.errFull") : notice === "skinSide" ? t("castles.errSkin") : notice === "castlesOff" ? t("castles.off") : status === "full" ? t("status.full") : null}
           onJoin={playCastles}
           onClose={() => setCastlesOpen(false)}
+        />
+      ) : null}
+      {snowOpen && showLobby ? (
+        <FlockCastlesLobby
+          variant="snow"
+          canPlay={status === "ready"}
+          error={notice === "teamUnbalanced" ? t("castles.errUnbalanced") : notice === "teamFull" ? t("castles.errFull") : notice === "skinSide" ? t("castles.errSkin") : notice === "castlesOff" ? t("castles.off") : status === "full" ? t("status.full") : null}
+          onJoin={(team, skinId, map) => playCastles(team, skinId, map, true)}
+          onClose={() => setSnowOpen(false)}
         />
       ) : null}
       {soundOpen ? <FlockSoundSettings onClose={() => setSoundOpen(false)} /> : null}
@@ -2445,6 +2492,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
               </div>
             </div>
 
+            <p className={lobby.modesHint}>{t("modesHint")}</p>
             <div className={lobby.dock}>
               {status === "error" || status === "afk" || status === "full" || status === "taken" ? (
                 <button type="button" className={lobby.play} onClick={() => setAttempt((n) => n + 1)}>
@@ -2456,8 +2504,9 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                   {status === "ready" ? t("play") : status === "resuming" ? t("resuming") : t("connecting")}
                 </button>
               )}
-              <button type="button" className={lobby.dockIcon} onClick={() => setModesOpen(true)} aria-haspopup="dialog" aria-label={t("modes.open")} title={t("modes.open")}>
-                <Swords size={22} aria-hidden />
+              <button type="button" className={lobby.dockModes} onClick={() => setModesOpen(true)} aria-haspopup="dialog" aria-label={t("modes.open")} title={t("modesHint")}>
+                <Swords size={20} aria-hidden />
+                {t("modes.label")}
               </button>
               <FlockInvite arenaId={arenaId} className={lobby.dockInvite} direction="up" align="right" iconOnly />
             </div>

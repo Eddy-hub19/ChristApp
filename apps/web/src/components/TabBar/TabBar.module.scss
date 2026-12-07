@@ -151,7 +151,7 @@ html[data-theme="light"] .activeIcon img {
   right: auto;
   transform: translateX(-50%);
   width: min(240px, calc(100vw - 48px));
-  min-height: 56px;
+  min-height: 68px;
   padding-inline: 8px;
   border-radius: 999px;
   /* Без золотой рамки и золотого ореола: только стекло и мягкая тень. */
@@ -176,8 +176,8 @@ html[data-theme="light"] .activeIcon img {
 
 :global(html[data-design="v2"]) .activeIcon {
   width: 62px;
-  height: 42px;
-  padding: 10px 19px;
+  height: 52px;
+  padding: 14px 19px;
   background: linear-gradient(180deg, rgba(48, 56, 78, 0.62), rgba(28, 34, 52, 0.74));
   border: 1px solid rgba(255, 255, 255, 0.16);
   -webkit-backdrop-filter: blur(10px);
@@ -193,7 +193,7 @@ html[data-theme="light"] .activeIcon img {
   }
 }
 
-/* Навбар страницы игр: стрелка назад + иконки игр; шире обычного, чтобы вошло пять значков. */
+/* Навбар страницы игр: стрелка назад + иконки игр (сейчас три значка, поэтому узкий). */
 .gamesNav {
   color: var(--foreground);
 }
@@ -221,7 +221,8 @@ html[data-theme="light"] .activeIcon img {
   box-shadow: none;
 }
 :global(html[data-design="v2"]) .nav.gamesNav {
-  width: min(384px, calc(100vw - 24px));
+  width: min(248px, calc(100vw - 24px));
+  justify-content: space-evenly;
 }
 
 /* «Отара» в навбаре игр: тот же арт, что на карточке, уменьшенный до плитки.

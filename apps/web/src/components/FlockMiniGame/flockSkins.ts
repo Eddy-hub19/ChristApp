@@ -20,6 +20,8 @@ export type SkinDeco = "wreath" | "bell" | "cloud" | "gold" | "wolfwool" | "star
   | "alphaGrove" | "alphaFrost" | "alphaVolcano"
   // «Лавове чудовисько» (47): орда карты «Вулкан», тоже вне NUM_SKINS
   | "magma"
+  // «Пастух» (82): охоронець карти «Снежный Вифлеем», вне TOTAL_SKINS
+  | "shepherd"
   // «Легендарні» (12 скінів у кінці нумерації), статичні; малюються в flockLegendaryDeco.ts
   | "lgShell" | "lgOrigami" | "lgPorcelain" | "lgMaple" | "lgAmethyst" | "lgGlass"
   | "lgAngel" | "lgSky" | "lgGate" | "lgRays" | "lgPrism" | "lgLily"
@@ -163,6 +165,9 @@ export const BOSS_SKINS: readonly number[] = [BOSS_SKIN, 50, 51, 52];
 export const isBossSkin = (id: number) => BOSS_SKINS.includes(id);
 
 /** Скін тигра-боса «Арени» (70, поза нумерацією SKINS): малюється окремо (flockTiger.ts); тут лише запасні кольори. */
+/** Скин «Пастуха» (карта «Снежный Вифлеем»); дзеркало SHEPHERD_SKIN на сервере, в лобби его нет. */
+export const SHEPHERD_SKIN = 82;
+const SHEPHERD_DEF: Skin = { kind: "sheep", deco: "shepherd", fur: "#8a5a34", light: "#b98152", face: "#2b1a10", accent: "#e8c07a" };
 const TIGER_DEF: Skin = { kind: "wolf", fur: "#f08a24", light: "#ffb355", face: "#fff1d9", accent: "#ffd23a" };
 
 const warnedSkins = new Set<number>();
@@ -174,6 +179,7 @@ if (isDev && SKINS.length !== TOTAL_SKINS) console.error(`[flock] SKINS.length (
 /** Скін за номером. Номер без спрайта: запасний скін 0 і одне dev-попередження на номер (раніше брався id % довжина: чужий вигляд мовчки). */
 export function skinOf(id: number): Skin {
   if (id === TIGER_SKIN_ID) return TIGER_DEF;
+  if (id === SHEPHERD_SKIN) return SHEPHERD_DEF;
   const skin = Number.isInteger(id) ? SKINS[id] : undefined;
   if (skin) return skin;
   if (isDev && !warnedSkins.has(id)) {

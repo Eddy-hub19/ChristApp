@@ -6,6 +6,7 @@ import { TEAM_COLOR, castleOf, decorFor, type Team } from "./flockCastles";
 import { drawBaseZone, drawCastle, drawDecor, drawLake, drawLakeMinimap, stoneSprite } from "./flockCastleArt";
 import { drawSwampMinimap, drawSwampWorld } from "./flockSwamp";
 import { drawTerracesMinimap, drawTerracesWorld, terraceDecor } from "./flockTerraces";
+import { SNOW_BONUS_STYLE, drawSnowBonuses, drawSnowFightMinimap, drawSnowFightWorld } from "./flockSnowFight";
 import type { FlockModel, RCell } from "./flockModel";
 
 const TAU = Math.PI * 2;
@@ -17,6 +18,12 @@ const teams: Team[] = [1, 2];
 export function drawCastleWorld(ctx: CanvasRenderingContext2D, m: FlockModel, x0: number, x1: number, y0: number, y1: number, pxPerUnit: number, time: number) {
   const cfg = m.cfg.castle;
   if (!cfg) return;
+  if (cfg.kind === "snow") {
+    // «Снежки»: сугробы, линия фронта, ледяные замки из кусочков (hp = целые кусочки), бонусы на поле
+    drawSnowFightWorld(ctx, cfg, m.castle?.hp, x0, x1, y0, y1, time);
+    drawSnowBonuses(ctx, m.castle?.bn, m.castle ? m.localNow - m.castle.t0 : 0, time, x0, x1, y0, y1);
+    return;
+  }
   if (cfg.kind === "terraces" || cfg.kind === "swamp") {
     // острівні карти: небо чи трясовина, острови, мости (під усім), потім декор на островах
     if (cfg.kind === "swamp") drawSwampWorld(ctx, cfg, x0, x1, y0, y1, time);
@@ -222,7 +229,8 @@ export function drawCastleMinimap(ctx: CanvasRenderingContext2D, m: FlockModel, 
   const cfg = m.cfg.castle;
   if (!cfg) return;
   const k = size / cfg.world;
-  if (cfg.kind === "terraces") drawTerracesMinimap(ctx, cfg, size);
+  if (cfg.kind === "snow") drawSnowFightMinimap(ctx, cfg, size);
+  else if (cfg.kind === "terraces") drawTerracesMinimap(ctx, cfg, size);
   else if (cfg.kind === "swamp") drawSwampMinimap(ctx, cfg, size);
   else drawLakeMinimap(ctx, cfg, size);
   const cs = m.castle;
@@ -245,6 +253,12 @@ export function drawCastleMinimap(ctx: CanvasRenderingContext2D, m: FlockModel, 
     for (const [, x, y] of cs.al) {
       ctx.beginPath();
       ctx.arc(x * k, y * k, 2.2, 0, TAU);
+      ctx.fill();
+    }
+    for (const [, x, y, kind] of cs.bn ?? []) {
+      ctx.fillStyle = SNOW_BONUS_STYLE[kind]?.color ?? "#fbbf24";
+      ctx.beginPath();
+      ctx.arc(x * k, y * k, 2.6, 0, TAU);
       ctx.fill();
     }
     for (const [, x, y, owner] of cs.ls) ctx.drawImage(stoneSprite(owner === 2 ? 2 : 1), x * k - 4, y * k - 4, 8, 8);

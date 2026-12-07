@@ -61,6 +61,9 @@ export function DesignBackgroundRow({ onOpen }: { onOpen: () => void }) {
 }
 
 /** Экран выбора фона приложения: сетка карточек с превью; ниже «Специальные фоны» за смарагды (у админа бесплатно). */
+/** «Специальные фоны» временно скрыты из выбора (вернуть - поставить true). Уже выбранный фон продолжает работать. */
+const SHOW_SCENE_BACKGROUNDS = false;
+
 export default function DesignBackgroundSettings({ onClose, username }: { onClose: () => void; username?: string | null }) {
   const t = useTranslations("designBackground");
   const tBg = useTranslations("chatBackground");
@@ -180,10 +183,14 @@ export default function DesignBackgroundSettings({ onClose, username }: { onClos
       <div className={styles.grid} role="radiogroup" aria-label={t("title")}>
         {DESIGN_BACKGROUNDS.map((id) => card(id))}
       </div>
-      <h3 className={styles.sectionTitle}>{t("scenesTitle")}</h3>
-      <div className={styles.grid} role="radiogroup" aria-label={t("scenesTitle")}>
-        {SCENE_BACKGROUNDS.map((id) => card(id, true))}
-      </div>
+      {SHOW_SCENE_BACKGROUNDS ? (
+        <>
+          <h3 className={styles.sectionTitle}>{t("scenesTitle")}</h3>
+          <div className={styles.grid} role="radiogroup" aria-label={t("scenesTitle")}>
+            {SCENE_BACKGROUNDS.map((id) => card(id, true))}
+          </div>
+        </>
+      ) : null}
       {pending ? (
         <div className={styles.confirmWrap} onClick={closeConfirm}>
           <div className={styles.confirm} role="dialog" aria-modal="true" aria-label={t("buyTitle")} onClick={(e) => e.stopPropagation()}>

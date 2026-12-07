@@ -32,6 +32,7 @@ export const NT: CharacterDef[] = [
       'egypt',
       'siblings',
       'childOfHero',
+      'unusualBirth',
     ],
     unknown: ['prison', 'vision', 'earlyChurch'],
   },
@@ -91,6 +92,7 @@ export const NT: CharacterDef[] = [
       'prophet',
       'prison',
       'violentDeath',
+      'unusualBirth',
     ],
     unknown: ['priest', 'vision', 'childOfHero'],
   },
@@ -408,7 +410,7 @@ export const NT: CharacterDef[] = [
       { book: 40, chapter: 27, verses: '11-26' },
       { book: 43, chapter: 18, verses: '28-40' },
     ],
-    yes: ['male', 'nt', 'jesusTime', 'official', 'foreigner'],
+    yes: ['male', 'nt', 'jesusTime', 'official', 'foreigner', 'killed'],
     unknown: ['warrior', 'opponent'],
   },
   {
@@ -421,7 +423,7 @@ export const NT: CharacterDef[] = [
       en: 'The king of Judea when Jesus was born. When the magi told him of a newborn King, he feared for his throne and ordered the killing of the infants of Bethlehem.',
     },
     refs: [{ book: 40, chapter: 2, verses: '1-18' }],
-    yes: ['male', 'nt', 'jesusTime', 'king', 'opponent', 'children'],
+    yes: ['male', 'nt', 'jesusTime', 'king', 'opponent', 'children', 'killed'],
     unknown: ['foreigner'],
   },
   {

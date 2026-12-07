@@ -483,6 +483,39 @@ export const FLOCK_CONFIG = {
   },
 
   /**
+   * Карта «Снежный Вифлеем» (FLOCK_MAPS, id 14): рождественская ночная карта. Темно, как на «Ночи» (світло навколо гравця, заряд світла від їжі;
+   * радіус - FLOCK_CONFIG.night), але їжа тут - «огоньки», розкидані по вулицях. Вулички - сітка доріг (lanes: частки світу по обох осях;
+   * домики-укриття стоять уздовж них), у центрі - печера з яслями (caveRadius: кущів там нема), над нею горить Зірка (її видно крізь темряву).
+   * Пастухи охороняють стадо: shepherds штук стоять на постах по колу навколо печери (postRadius), нападають на гравця, що наблизився на
+   * aggroRadius, і женуться за ним не далі leash від поста, потім повертаються. Це «чудовиська» (monster): з'їсти пастуха не можна ні в кого,
+   * вони не потрапляють до таблиці лідерів, а загиблого відроджують на посту через respawnMs. Усе рахує сервер.
+   */
+  bethlehem: {
+    enabled: true,
+    /** Дороги: частки світу; однакові по x й по y (3 вулиці в кожну сторону, середні проходять через печеру). */
+    lanes: [0.25, 0.5, 0.75] as readonly number[],
+    /** Півширина дороги й відступ домика від краю дороги. */
+    laneHalf: 110,
+    houseGap: 40,
+    /** Печера з яслями в центрі світу: радіус світла/«святої зони» навколо (кущів нема, пастухи тримаються поруч). */
+    caveRadius: 330,
+    shepherds: {
+      count: 5,
+      name: 'Пастух',
+      /** Пости рівномірно по колу навколо печери. */
+      postRadius: 560,
+      /** Нападає на гравця, що наблизився до поста ближче за це. */
+      aggroRadius: 460,
+      /** Погоня не далі від поста: далі - повертається. */
+      leash: 760,
+      /** Маса появи (стеля - monsters.ceilMass). */
+      mass: 110,
+      respawnMs: 15_000,
+      thinkEvery: 6,
+    },
+  },
+
+  /**
    * Карта «Зимовий мороз» (FLOCK_MAPS, id 2): каток по центру світу. Лід тріскається під клітиною, що на ньому, і чим більша маса, тим
    * швидше вона провалюється (час = maxSec * massHalf / (massHalf + маса), не менше minSec). Зійшла з льоду - тріщини загоюються.
    * Їжа, бонуси, кущі й точки появи на катку не з'являються, боти його об'їжджають.
@@ -753,6 +786,60 @@ export const FLOCK_CONFIG = {
     /** Для 'lifetime': перемоги проти ботів рахуються лише з цієї дати (YYYY-MM-DD, початок за UTC), попередні не враховуються (м'яке впровадження). */
     botOnlyCountFrom: '2026-11-10',
     botOnlyEnemyHumanMs: 60_000,
+  },
+
+  /**
+   * Режим «Снежки» (окрема арена, кнопка «Режими»): 5 на 5 на засніженому полі. У кожної команди крижаний замок із pieces шматків;
+   * кожен раз, коли гине вівця команди, замок втрачає один шматок (усі впали - команда програла). Кожна вівця витримує hitsToKill
+   * влучань сніжками (маса зменшується з кожним), далі відроджується в замку. Боти теж кидають сніжки. Бонуси з'являються випадково.
+   * Нагороди, лобі, відлік і підсумки - за правилами teamMode (reward, minMatchMs...).
+   */
+  snowFight: {
+    enabled: true,
+    maxArenas: 1,
+    mapId: 15,
+    teamSize: 5,
+    maxTeamSize: 5,
+    countdownMs: 15_000,
+    matchMs: 6 * 60_000,
+    endHoldMs: 12_000,
+    /** Скільки влучань витримує вівця і на скільки (частка стартової маси) зменшується маса після кожного. */
+    hitsToKill: 3,
+    massStep: 0.22,
+    /** Шматків у крижаному замку. */
+    pieces: 6,
+    respawnMs: 3500,
+    respawnShieldMs: 2000,
+    playerMass: 30,
+    playerSpeed: 215,
+    /** Сніжок: швидкість (од/с), дальність, перезарядка, запас на влучання, конус автонаведення (рад) для людей. */
+    ball: { speed: 980, range: 640, cooldownMs: 600, hitPad: 8, aimCone: 0.3 },
+    /** Замок: центр овечого (вовчий - дзеркально через центр світу) і радіус бази. */
+    castle: { x: 460, y: 2940, r: 300 },
+    bonuses: {
+      everyMs: 6500,
+      max: 5,
+      lifetimeMs: 24_000,
+      pickupReach: 34,
+      /** Тривалість ефектів (мс): rapid - вдвічі частіше кидки, speed - +35%, triple - три сніжки віялом, shield - непробивність. */
+      effectMs: 8000,
+      shieldMs: 5000,
+      speedMul: 1.35,
+      tripleSpread: 0.2,
+      kinds: ['rapid', 'speed', 'triple', 'shield', 'heal'] as readonly string[],
+    },
+    bots: {
+      aimRange: 520,
+      fireCooldownMs: 950,
+      aimJitter: 0.16,
+      /** Скільки ботів команди лишаються захищати замок. */
+      guards: 1,
+      guardRadius: 480,
+      keepDistance: 300,
+      bonusSeek: 620,
+    },
+    /** Укриття: ялинки в снігу (дзеркальна розкладка), що рвуть політ сніжка. */
+    coverSeed: 20261207,
   },
 
   /**
@@ -1154,7 +1241,7 @@ export const FLOCK_CONFIG = {
   typing: { graceMs: 3000, maxMs: 15_000, cooldownMs: 10_000 },
   phrases: {
     /** Допустимі id фраз. Нова фраза = дописати id сюди й запис у клієнтський flockPhrases.ts. */
-    ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as readonly number[],
+    ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] as readonly number[],
     /** Скільки висить хмаринка (мс); не більше 30 с (див. PHRASE_MAX_MS). */
     durationMs: 30_000,
     /** Не частіше однієї фрази на гравця за цей час (мс). */
@@ -1166,6 +1253,11 @@ export const FLOCK_CONFIG = {
     customPerMinute: 10,
     /** Скільки останніх своїх текстів тримає пам'ять сервера для адмінки (без БД; після перезапуску порожньо). */
     customLogSize: 100,
+  },
+
+  /** Друзья на арене: как часто (с) сервер пересчитывает, какие овечки арены - друзья каждого игрока. */
+  friends: {
+    syncEverySec: 1,
   },
 
   // --- «Рекорди дня» і нагорода за серію днів на 1-му місці (доба за rubies.dailyTimeZone) ---
@@ -1377,7 +1469,7 @@ export type ThornCfg = { [K in keyof typeof FLOCK_CONFIG.thorns]: number };
 /** Вигляд кущів карти: `bush` - зелений, `autumn` - жовте осіннє листя, `fir` - ялинка зі сніговими шапками. */
 export type ThornStyle = 'bush' | 'autumn' | 'fir' | 'charred' | 'night' | 'jelly' | 'palm' | 'cottage';
 
-export type MapLayout = 'scatter' | 'clusters' | 'ring' | 'village';
+export type MapLayout = 'scatter' | 'clusters' | 'ring' | 'village' | 'bethlehem';
 
 export interface FlockMapDef {
   /** Номер карти по мережі (u8, у welcome); клієнт за ним вибирає палітру. */
@@ -1408,8 +1500,10 @@ export interface FlockMapDef {
   treasure?: boolean;
   /** «Снежная деревня»: глубокий снег с общими тропами и бонус «Снежок» (FLOCK_CONFIG.snow). */
   snow?: boolean;
+  /** «Снежный Вифлеем»: ночь, огоньки, улочки, печера з яслями, пастухи-охоронці (FLOCK_CONFIG.bethlehem). */
+  bethlehem?: boolean;
   /** Командна карта «Замків»: геометрія (flock.castles.ts castleMap(kind)); без поля - «Ліс і озеро» (річка). */
-  castleKind?: 'river' | 'terraces' | 'swamp';
+  castleKind?: 'river' | 'terraces' | 'swamp' | 'snow';
 }
 
 /**
@@ -1443,6 +1537,10 @@ export const FLOCK_MAPS: readonly FlockMapDef[] = [
   { id: 12, name: 'swamp', layout: 'scatter', thornStyle: 'bush', thorns: {}, weight: 0, team: true, castleKind: 'swamp' },
   /** «Снежная деревня»: глубокий снег с тропами, домики-укрытия (thornStyle 'cottage'), снежки (FLOCK_CONFIG.snow); в случайном выборе наравне с остальными. */
   { id: 13, name: 'snowvillage', layout: 'village', thornStyle: 'cottage', thorns: { min: 16, max: 20, minGap: 380, massMin: 600, massMax: 1600, centerClear: 0 }, weight: 1, snow: true },
+  /** «Снежный Вифлеем»: ночь, улочки, печера з яслями й Зірка, огоньки замість їжі, пастухи (FLOCK_CONFIG.bethlehem); у випадковому виборі наравні з іншими. */
+  { id: 14, name: 'bethlehem', layout: 'bethlehem', thornStyle: 'cottage', thorns: { min: 26, max: 32, minGap: 300, massMin: 500, massMax: 1300, centerClear: 380 }, weight: 1, bethlehem: true },
+  /** «Снежки»: командна карта режиму «Снежки» (FLOCK_CONFIG.snowFight): засніжене поле, крижані замки, ялинки-укриття; у випадковий вибір звичайних арен не входить (team). */
+  { id: 15, name: 'snowfight', layout: 'scatter', thornStyle: 'fir', thorns: {}, weight: 0, team: true, castleKind: 'snow' },
 ];
 
 /** Чи відкрите нічне вікно (fromHour..toHour за часом night.timeZone) у момент atMs. */
@@ -1513,6 +1611,17 @@ export function clientGameConfig() {
       lanternChance: Math.round(c.night.lanternChance * 100),
       jarChance: Math.round(c.night.jarChance * 100),
     },
+    snowfight: {
+      hits: c.snowFight.hitsToKill,
+      pieces: c.snowFight.pieces,
+      teamSize: c.snowFight.teamSize,
+      matchMs: c.snowFight.matchMs,
+      countdownMs: c.snowFight.countdownMs,
+      respawnMs: c.snowFight.respawnMs,
+      cooldownMs: c.snowFight.ball.cooldownMs,
+      bonusMs: c.snowFight.bonuses.effectMs,
+      reward: c.teamMode.reward,
+    },
     castles: {
       hp: c.teamMode.castleHp,
       damage: c.teamMode.damagePerStone,
@@ -1557,6 +1666,12 @@ export function clientGameConfig() {
       sharkSec: Math.round((c.treasure.sharkMs / 1000) * 10) / 10,
       chestsMax: c.treasure.chests.max,
       chestLifetimeSec: Math.round(c.treasure.chests.lifetimeMs / 1000),
+    },
+    bethlehem: {
+      shepherds: c.bethlehem.shepherds.count,
+      lanes: [...c.bethlehem.lanes],
+      laneHalf: c.bethlehem.laneHalf,
+      caveRadius: c.bethlehem.caveRadius,
     },
     snow: {
       slowPct: Math.round(c.snow.maxSlow * 100),
@@ -1740,6 +1855,8 @@ export const NEW_SPECIAL_SKIN_IDS: readonly number[] = [48, 49, 53, 54, 55];
 export const BOSS_SKIN = 36;
 /** Скін «Лавового чудовиська»: поза NUM_SKINS, гравець його вибрати не може (клієнт малює темне створіння з вогняними тріщинами). */
 export const MONSTER_SKIN = 47;
+/** Скін «Пастуха» (охоронець карти «Снежный Вифлеем»): поза нумерацією NUM_SKINS, у лобі його нема (дзеркало на клієнті: flockSkins.ts). */
+export const SHEPHERD_SKIN = 82;
 /**
  * Скіни «Вожака» за картою арени (поза NUM_SKINS, у лобі й випадкових пулах їх нема; по мережі валідні):
  * 36 - луг (map 0), 50 - гай (1), 51 - мороз (2), 52 - вулкан (3).

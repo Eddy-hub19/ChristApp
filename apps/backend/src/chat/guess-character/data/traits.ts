@@ -58,12 +58,14 @@ export const TRAITS = [
   { id: 'captive', group: 'events' },
   { id: 'egypt', group: 'events' },
   { id: 'renamed', group: 'events' },
+  { id: 'killed', group: 'events' },
   // Родина і зв'язки
   { id: 'siblings', group: 'family' },
   { id: 'married', group: 'family' },
   { id: 'children', group: 'family' },
   { id: 'parentOfHero', group: 'family' },
   { id: 'childOfHero', group: 'family' },
+  { id: 'unusualBirth', group: 'family' },
 ] as const satisfies ReadonlyArray<{ id: string; group: TraitGroup }>;
 
 export type TraitId = (typeof TRAITS)[number]['id'];

@@ -198,30 +198,12 @@ export default function TabBar() {
 
   /** На странице игр навбар временно показывает иконки игр; со страницы вышли - снова обычные вкладки. */
   if (pathname.replace(/\/+$/, "") === "/games") {
-    const soloGames: (Exclude<GameId, "flock"> | "quiz")[] = ["guess", "quiz", "puzzle", "doodle"];
+    const soloGames: (Exclude<GameId, "flock"> | "quiz")[] = ["puzzle", "doodle"];
     return (
       <nav className={`${styles.nav} ${styles.gamesNav}`}>
         <Link className={styles.tabLink} href="/chat" prefetch aria-label={t("chat")} title={t("chat")}>
           <span className={styles.iconWrap}>
             <ArrowLeft size={22} strokeWidth={2.1} aria-hidden />
-          </span>
-        </Link>
-        <Link
-          className={styles.tabLink}
-          href="/games/flock"
-          prefetch={false}
-          aria-label={tGames("flock.title")}
-          title={tGames("flock.title")}
-        >
-          <span className={styles.iconWrap}>
-            <Image
-              className={styles.flockArt}
-              src="/flock/invite-sheep.png"
-              alt=""
-              width={48}
-              height={48}
-              unoptimized
-            />
           </span>
         </Link>
         {soloGames.map((id) => (

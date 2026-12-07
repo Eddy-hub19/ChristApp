@@ -3,9 +3,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { UsersService } from './users.service';
+import { FriendsService } from 'src/friends/friends.service';
 
 describe('UsersService', () => {
   let service: UsersService;
+  let module: TestingModule;
   let prisma: {
     user: {
       findFirst: jest.Mock;
@@ -27,12 +29,21 @@ describe('UsersService', () => {
       refreshSession: { groupBy: jest.fn() },
     };
 
-    const module: TestingModule = await Test.createTestingModule({
+    module = await Test.createTestingModule({
       providers: [
         UsersService,
         {
           provide: PrismaService,
           useValue: prisma,
+        },
+        {
+          provide: FriendsService,
+          useValue: {
+            friendIds: jest
+              .fn()
+              .mockResolvedValue(new Set(['a', 'b', 'c', 'd'])),
+            areFriends: jest.fn().mockResolvedValue(false),
+          },
         },
       ],
     }).compile();
@@ -63,13 +74,32 @@ describe('UsersService', () => {
         { userId: 'b', _max: { createdAt: d('2026-01-02T00:00:00Z') } },
       ]);
 
-      const result = await service.getAllUsers();
+      const result = await service.getAllUsers('viewer');
       const byId = Object.fromEntries(result.map((u) => [u.id, u.lastSeenAt]));
 
       expect(byId.a).toEqual(d('2026-01-04T00:00:00Z'));
       expect(byId.b).toEqual(d('2026-01-05T00:00:00Z'));
       expect(byId.c).toEqual(d('2026-01-03T00:00:00Z'));
       expect(byId.d).toBeNull();
+    });
+
+    it('hides lastSeenAt from people who are not friends', async () => {
+      const friends = module.get(FriendsService);
+      (friends.friendIds as jest.Mock).mockResolvedValue(new Set(['a']));
+      prisma.user.findMany.mockResolvedValue([
+        { id: 'a', lastSeenAt: d('2026-01-05T00:00:00Z') },
+        { id: 'b', lastSeenAt: d('2026-01-05T00:00:00Z') },
+        { id: 'viewer', lastSeenAt: d('2026-01-05T00:00:00Z') },
+      ]);
+      prisma.message.groupBy.mockResolvedValue([]);
+      prisma.refreshSession.groupBy.mockResolvedValue([]);
+
+      const result = await service.getAllUsers('viewer');
+      const byId = Object.fromEntries(result.map((u) => [u.id, u.lastSeenAt]));
+
+      expect(byId.a).toEqual(d('2026-01-05T00:00:00Z'));
+      expect(byId.b).toBeNull();
+      expect(byId.viewer).toEqual(d('2026-01-05T00:00:00Z'));
     });
   });
 

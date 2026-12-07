@@ -20,6 +20,7 @@ export const GAME_ACTIVITY_REGISTRY: Record<string, GameActivityDef> = {
   doodle: { id: 'doodle', joinable: true, maxPlayers: 2 },
   guess: { id: 'guess', joinable: true, maxPlayers: 2 },
   puzzle: { id: 'puzzle', joinable: true, maxPlayers: 2 },
+  quiz: { id: 'quiz', joinable: true, maxPlayers: 2 },
   // Спільна арена: у DM «приєднатися» веде на ту саму арену, місця рахує сама арена.
   flock: { id: 'flock', joinable: true, maxPlayers: 2 },
 };

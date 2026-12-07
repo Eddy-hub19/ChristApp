@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import RandomVerseWidget from "@/components/RandomVerseWidget/RandomVerseWidget";
-import { getAppStreak } from "@/lib/appStreak";
+import { APP_STREAK_CHANGED_EVENT, getAppStreak } from "@/lib/appStreak";
 import {
   BIBLE_READING_PROGRESS_CHANGED_EVENT,
   readBibleLastReadFromStorage,
@@ -26,6 +26,7 @@ export default function DashboardPage() {
   const t = useTranslations("dashboard");
   const router = useRouter();
   const { user, loading } = useAuth();
+  const userId = user?.id;
   const [streak, setStreak] = useState(0);
   const [lastRead, setLastRead] = useState<BibleLastRead | null>(null);
 
@@ -38,7 +39,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const sync = () => {
-      setStreak(getAppStreak());
+      setStreak(getAppStreak(userId));
       setLastRead(readBibleLastReadFromStorage());
     };
     sync();
@@ -48,6 +49,7 @@ export default function DashboardPage() {
     const onBibleProgress = () => sync();
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("focus", sync);
+    window.addEventListener(APP_STREAK_CHANGED_EVENT, sync);
     window.addEventListener(
       BIBLE_READING_PROGRESS_CHANGED_EVENT,
       onBibleProgress,
@@ -55,12 +57,13 @@ export default function DashboardPage() {
     return () => {
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("focus", sync);
+      window.removeEventListener(APP_STREAK_CHANGED_EVENT, sync);
       window.removeEventListener(
         BIBLE_READING_PROGRESS_CHANGED_EVENT,
         onBibleProgress,
       );
     };
-  }, []);
+  }, [userId]);
 
   const lastReadLabel = useMemo(() => {
     if (!lastRead) {

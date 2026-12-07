@@ -158,6 +158,27 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "bubbles", ua: "Овечку не з'їдять, поки вона пише в чат Отари", ru: "Овечку не съедят, пока она пишет в чат Отары", en: "Sheep can't be eaten while typing in Flock chat" },
       { icon: "palette", ua: "Нові кольорові іконки", ru: "Новые цветные иконки", en: "New colourful icons" },
     ],
+  },  {
+    version: 20,
+    date: "2026-12-06",
+    items: [
+      { icon: "smile", ua: "Друзі", ru: "Друзья", en: "Friends" },
+      { icon: "target", ua: "Друг на карті Отари і стрілка «Я тут»", ru: "Друг на карте Отары и стрелка «Я тут»", en: "Friend on the Flock map and an “I'm here” arrow" },
+    ],
+  },  {
+    version: 21,
+    date: "2026-12-07",
+    items: [
+      { icon: "bell", ua: "Мережа й статус видно лише друзям", ru: "Сеть и статус видны только друзьям", en: "Online and status visible to friends only" },
+      { icon: "smile", ua: "Овечки-лайки в чаті", ru: "Овечки-лайки в чате", en: "Like sheep in chat" },
+    ],
+  },
+  {
+    version: 22,
+    date: "2026-12-07",
+    items: [
+      { icon: "target", ua: "Вікторина з другом на швидкість і складні запитання", ru: "Викторина с другом на скорость и сложные вопросы", en: "Quiz race with a friend and hard questions" },
+    ],
   },
 ];
 

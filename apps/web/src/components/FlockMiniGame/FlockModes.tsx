@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { CastleIcon, MazeIcon } from "@/components/icons/game";
+import { CastleIcon, MazeIcon, SnowballIcon } from "@/components/icons/game";
 import FlockSheet from "./FlockSheet";
 import { configValue } from "./flockInfoData";
 import { MAZE_UI } from "./flockMaze";
@@ -12,6 +12,8 @@ type Props = {
   canPlay: boolean;
   /** Открыть лобби режима «Замки» (выбор стороны и скина). */
   onPlayCastles: () => void;
+  /** Открыть лобби режима «Снежки». */
+  onPlaySnow?: () => void;
   /** Открыть шторку режима «Лабіринт»; без пропса (режим не подключён к серверу) карточка не показывается. */
   onPlayMaze?: () => void;
   onClose: () => void;
@@ -21,8 +23,10 @@ type Props = {
  * Окно «Режимы» в лобби: выбор режима. «Замки» открывают выбор стороны, вторая карточка закрыта («Скоро»).
  * Режимы идут на отдельных аренах, обычная арена не меняется.
  */
-export default function FlockModes({ game, canPlay, onPlayCastles, onPlayMaze, onClose }: Props) {
+export default function FlockModes({ game, canPlay, onPlayCastles, onPlaySnow, onPlayMaze, onClose }: Props) {
   const t = useTranslations("flock.modes");
+  const snowSize = configValue(game, "snowfight.teamSize");
+  const snowHits = configValue(game, "snowfight.hits");
   const num = (path: string) => configValue(game, `castles.${path}`);
   const size = num("teamSize");
   const matchMs = num("matchMs");
@@ -48,6 +52,15 @@ export default function FlockModes({ game, canPlay, onPlayCastles, onPlayMaze, o
             <span className={styles.modeBtnTitle}>{t("castlesTitle")}</span>
             <span className={styles.modeBtnSub}>{canPlay ? sub : t("connecting")}</span>
           </button>
+          {onPlaySnow ? (
+            <button type="button" className={`${styles.modeBtn} ${styles.modeBtnCastles}`} onClick={onPlaySnow} disabled={!canPlay}>
+              <span className={styles.modeBtnIcon}>
+                <SnowballIcon size={34} />
+              </span>
+              <span className={styles.modeBtnTitle}>{t("snowTitle")}</span>
+              <span className={styles.modeBtnSub}>{canPlay ? t("snowSub", { size: String(snowSize ?? 5), hits: String(snowHits ?? 3) }) : t("connecting")}</span>
+            </button>
+          ) : null}
           {onPlayMaze ? (
             <button type="button" className={`${styles.modeBtn} ${styles.modeBtnCastles}`} onClick={onPlayMaze} disabled={!canPlay}>
               <span className={styles.modeBtnIcon}>

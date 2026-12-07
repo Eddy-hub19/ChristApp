@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import FlockSheet from "./FlockSheet";
-import { fetchCastlesLobby } from "./flockApi";
-import { SWAMP_MAP_ID, TERRACES_MAP_ID, sideSkins, type CastlesLobby, type Team } from "./flockCastles";
+import { fetchCastlesLobby, fetchSnowLobby } from "./flockApi";
+import { SNOWFIGHT_MAP_ID, SWAMP_MAP_ID, TERRACES_MAP_ID, sideSkins, type CastlesLobby, type Team } from "./flockCastles";
 import { drawCreature } from "./flockRender";
 import { skinOf } from "./flockSkins";
+import { FESTIVE_SKIN_IDS } from "@/lib/rubies";
 import styles from "./FlockInfo.module.scss";
 
 type Props = {
@@ -15,6 +16,8 @@ type Props = {
   error?: string | null;
   onJoin: (team: Team, skin: number, castleMap?: number) => void;
   onClose: () => void;
+  /** «snow» - лобі режиму «Снежки» (одна карта, свій заголовок і пояснення). */
+  variant?: "castles" | "snow";
 };
 
 const SIDE_KEY = "christapp:flock:castles:side";
@@ -57,8 +60,10 @@ function Preview({ skinId }: { skinId: number }) {
  * Лобі режиму «Замки»: спершу сторона («Вівці» / «Вовки», видно скільки людей уже на кожній; сервер не дає зайняти сторону,
  * де людей більше на 2+), потім безкоштовний скін цієї сторони. Платні, особливі скіни й артефакти в режимі вимкнені.
  */
-export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose }: Props) {
+export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose, variant = "castles" }: Props) {
   const t = useTranslations("flock.castles");
+  const ts = useTranslations("flock.snowfight");
+  const snow = variant === "snow";
   const [lobby, setLobby] = useState<CastlesLobby | null>(null);
   const [team, setTeam] = useState<Team | null>(() => {
     const v = loadNum(SIDE_KEY);
@@ -74,7 +79,7 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose }: P
   useEffect(() => {
     let alive = true;
     const tick = () => {
-      fetchCastlesLobby()
+      (snow ? fetchSnowLobby : fetchCastlesLobby)()
         .then((l) => alive && setLobby(l))
         .catch(() => undefined);
     };
@@ -84,7 +89,7 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose }: P
       alive = false;
       clearInterval(id);
     };
-  }, []);
+  }, [snow]);
 
   const count = (tm: Team) => (lobby ? (tm === 1 ? lobby.sheep : lobby.wolves) : 0);
   /** Сторона недоступна: там людей на 2+ більше, ніж на іншій (або команда повна). */
@@ -94,7 +99,7 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose }: P
     return count(tm) - other >= 2 || count(tm) >= lobby.maxTeamSize;
   };
 
-  const skins = team ? sideSkins(team) : [];
+  const skins: readonly number[] = team ? (snow ? FESTIVE_SKIN_IDS : sideSkins(team)) : [];
   const picked = team && skins.includes(skin) ? skin : team ? (skins.includes(loadNum(SKIN_KEY)) ? loadNum(SKIN_KEY) : skins[0]) : 0;
 
   const choose = (tm: Team) => {
@@ -107,15 +112,16 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose }: P
   const liveMap = lobby?.map ?? null;
   const maps = lobby?.maps?.length ? lobby.maps : [TERRACES_MAP_ID];
   const mapKey = (id: number) => (id === SWAMP_MAP_ID ? "swamp" : id === TERRACES_MAP_ID ? "terraces" : "lake");
-  const mapChosen = liveMap ?? castleMap;
+  const mapChosen = snow ? SNOWFIGHT_MAP_ID : (liveMap ?? castleMap);
   const disabled = !canPlay || !team || blocked(team) || lobby?.enabled === false;
 
   return (
-    <FlockSheet title={t("lobbyTitle")} closeLabel={t("close")} onClose={onClose} testId="flock-castles-lobby">
+    <FlockSheet title={snow ? ts("lobbyTitle") : t("lobbyTitle")} closeLabel={t("close")} onClose={onClose} testId={snow ? "flock-snow-lobby" : "flock-castles-lobby"}>
       {() => (
         <>
-          {maps.length > 1 || liveMap !== null ? <p className={styles.modeText}>{t("mapStep")}</p> : null}
-          {liveMap !== null ? (
+          {snow ? <p className={styles.modeText}>{ts("intro", { size: lobby?.teamSize ?? 5 })}</p> : null}
+          {!snow && (maps.length > 1 || liveMap !== null) ? <p className={styles.modeText}>{t("mapStep")}</p> : null}
+          {snow ? null : liveMap !== null ? (
             <p className={styles.modeHint}>{t("mapLive", { name: t(`maps.${mapKey(liveMap)}`) })}</p>
           ) : maps.length > 1 ? (
             <div className={styles.sideRow}>
@@ -147,7 +153,7 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose }: P
                 aria-pressed={team === tm}
                 onClick={() => choose(tm)}
               >
-                <strong>{sideName(tm)}</strong>
+                <strong>{snow ? ts(tm === 1 ? "sheep" : "wolves") : sideName(tm)}</strong>
                 <span>{t("people", { n: count(tm) })}</span>
                 {blocked(tm) ? <em>{t("sideBlocked")}</em> : null}
               </button>
@@ -155,7 +161,7 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose }: P
           </div>
           {team ? (
             <>
-              <p className={styles.modeText}>{t("step2")}</p>
+              <p className={styles.modeText}>{snow ? ts("step2") : t("step2")}</p>
               <div className={styles.skinRow}>
                 {skins.map((id) => (
                   <button
@@ -172,7 +178,7 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose }: P
                   </button>
                 ))}
               </div>
-              <p className={styles.modeHint}>{t("skinsNote")}</p>
+              <p className={styles.modeHint}>{snow ? ts("skinsNote") : t("skinsNote")}</p>
             </>
           ) : null}
           {lobby?.enabled === false ? <p className={styles.modeHint}>{t("off")}</p> : null}

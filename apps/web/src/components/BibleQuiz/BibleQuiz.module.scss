@@ -202,3 +202,48 @@
   background: transparent;
   box-shadow: none;
 }
+
+.scoreRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.85);
+
+  b {
+    font-size: 18px;
+    color: #fff;
+  }
+}
+
+.timer {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #7be0a0, #ffd36b 60%, #ff7a6b);
+    transition: width 0.1s linear;
+  }
+}
+
+.picked {
+  border-color: rgba(255, 229, 144, 0.95);
+  background: linear-gradient(180deg, rgba(255, 229, 144, 0.4), rgba(228, 154, 20, 0.28));
+}
+
+.hardBadge {
+  align-self: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #3a2300;
+  background: linear-gradient(180deg, #ffe590, #e49a14);
+}

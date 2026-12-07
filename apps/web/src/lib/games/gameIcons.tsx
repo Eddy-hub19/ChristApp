@@ -1,11 +1,15 @@
 import type { ComponentType } from "react";
 import { DoodleIcon, FlockIcon, GuessIcon, PuzzleIcon, type ColorIconProps } from "@/components/icons/game";
+import QuizIcon from "@/components/BibleQuiz/QuizIcon";
 import type { GameId } from "./gameRegistry";
+
+const QuizGameIcon = ({ size }: ColorIconProps) => <QuizIcon size={typeof size === "number" ? size : 18} />;
 
 const GAME_ICONS: Record<GameId, ComponentType<ColorIconProps>> = {
   doodle: DoodleIcon,
   guess: GuessIcon,
   puzzle: PuzzleIcon,
+  quiz: QuizGameIcon,
   flock: FlockIcon,
 };
 

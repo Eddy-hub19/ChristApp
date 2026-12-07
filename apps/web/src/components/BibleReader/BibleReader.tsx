@@ -61,6 +61,7 @@ import {
   chapterProgressKey,
   getReadChapterKeySet,
   markBibleChapterCompleted,
+  syncBibleProgressToServer,
 } from "@/lib/bibleReadingProgress";
 import {
   BIBLE_FONT_MAX,
@@ -953,6 +954,7 @@ export default function BibleReader({
           if (timer === undefined) {
             timer = window.setTimeout(() => {
               markBibleChapterCompleted(bookId, chapter);
+              syncBibleProgressToServer();
               track("bible_chapter_view", {
                 testament: isOldTestamentBook(bookId) ? "old" : "new",
               });

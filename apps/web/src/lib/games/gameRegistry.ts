@@ -9,6 +9,7 @@ export const GAME_REGISTRY = {
   doodle: { id: "doodle", emoji: "🦘" },
   guess: { id: "guess", emoji: "🕵️" },
   puzzle: { id: "puzzle", emoji: "🧩" },
+  quiz: { id: "quiz", emoji: "📖" },
   flock: { id: "flock", emoji: "🐑" },
 } as const;
 

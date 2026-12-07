@@ -26,6 +26,7 @@ export const OT_LATE: CharacterDef[] = [
       'wroteBook',
       'angel',
       'renamed',
+      'killed',
     ],
     unknown: ['egypt'],
   },
@@ -95,6 +96,7 @@ export const OT_LATE: CharacterDef[] = [
       'siblings',
       'married',
       'children',
+      'killed',
     ],
   },
   {
@@ -121,6 +123,8 @@ export const OT_LATE: CharacterDef[] = [
       'captive',
       'violentDeath',
       'married',
+      'unusualBirth',
+      'killed',
     ],
     unknown: ['miracles'],
   },
@@ -196,6 +200,8 @@ export const OT_LATE: CharacterDef[] = [
       'miracles',
       'siblings',
       'children',
+      'unusualBirth',
+      'killed',
     ],
     unknown: ['wroteBook', 'raised'],
   },
@@ -223,6 +229,7 @@ export const OT_LATE: CharacterDef[] = [
       'married',
       'children',
       'parentOfHero',
+      'killed',
     ],
     unknown: ['prophet'],
   },
@@ -257,6 +264,7 @@ export const OT_LATE: CharacterDef[] = [
       'married',
       'children',
       'parentOfHero',
+      'killed',
     ],
   },
   {
@@ -323,6 +331,7 @@ export const OT_LATE: CharacterDef[] = [
       'married',
       'children',
       'childOfHero',
+      'killed',
     ],
   },
   {
@@ -347,6 +356,7 @@ export const OT_LATE: CharacterDef[] = [
       'miracles',
       'raised',
       'noDeath',
+      'killed',
     ],
   },
   {
@@ -363,7 +373,7 @@ export const OT_LATE: CharacterDef[] = [
       { book: 12, chapter: 4 },
     ],
     yes: ['male', 'ot', 'kings', 'prophet', 'miracles', 'raised'],
-    unknown: ['angel', 'vision'],
+    unknown: ['angel', 'vision', 'killed'],
   },
   {
     id: 'jezebel',
@@ -389,6 +399,7 @@ export const OT_LATE: CharacterDef[] = [
       'violentDeath',
       'married',
       'children',
+      'killed',
     ],
   },
   {
@@ -402,6 +413,7 @@ export const OT_LATE: CharacterDef[] = [
     },
     refs: [{ book: 12, chapter: 5 }],
     yes: ['male', 'ot', 'kings', 'warrior', 'official', 'foreigner', 'married'],
+    unknown: ['killed'],
   },
   {
     id: 'isaiah',

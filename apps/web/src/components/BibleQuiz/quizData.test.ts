@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { QUIZ_QUESTIONS, QUIZ_ROUND_SIZE, buildQuizRound, type QuizLang } from "./quizData";
+import { QUIZ_QUESTIONS, QUIZ_ROUND_HARD, QUIZ_ROUND_SIZE, buildQuizRound, type QuizLang } from "./quizData";
 
 const LANGS: QuizLang[] = ["ru", "ua", "en"];
 
@@ -14,6 +14,11 @@ describe("quizData", () => {
         expect(new Set(item.options[lang]).size).toBe(4);
       }
     }
+  });
+
+  it("has hard questions and each round mixes them in", () => {
+    expect(QUIZ_QUESTIONS.filter((item) => item.d === 2).length).toBeGreaterThanOrEqual(QUIZ_ROUND_HARD);
+    for (const lang of LANGS) expect(buildQuizRound(lang).filter((r) => r.hard)).toHaveLength(QUIZ_ROUND_HARD);
   });
 
   it("builds a round with unique questions and the correct answer kept after shuffling", () => {

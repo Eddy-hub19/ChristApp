@@ -92,6 +92,9 @@ export const markAnnouncementSeen = (version: number) => call<{ seen: number }>(
 /** Лобі режиму «Замки»: скільки людей на кожній стороні (без входу в арену). */
 export const fetchCastlesLobby = () => call<import("./flockCastles").CastlesLobby>("/castles/lobby");
 
+/** Лобі режиму «Снежки»: те саме, що «Замки» (без входу в арену). */
+export const fetchSnowLobby = () => call<import("./flockCastles").CastlesLobby>("/snow/lobby");
+
 /** Лобі режиму «Лабіринт»: чи ввімкнено, фаза раунду (0 набір, 1 відлік, 2 гонка, 3 підсумки) і скільки людей (без входу в арену). */
 export interface MazeLobbyInfo {
   enabled: boolean;

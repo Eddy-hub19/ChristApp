@@ -11,7 +11,7 @@ import { useSyncExternalStore } from "react";
 import { QUIZ_ROUND_SIZE, buildQuizRound, type QuizLang } from "./quizData";
 import styles from "./BibleQuiz.module.scss";
 
-const BEST_KEY = "christapp:quiz:best";
+const BEST_KEY = "christapp:quiz:best:20";
 const NEXT_DELAY_MS = 1100;
 
 function readBest(): number {
@@ -118,6 +118,7 @@ export default function BibleQuiz({ open, onClose }: Props) {
 
         {current ? (
           <div className={styles.body}>
+            {current.hard ? <span className={styles.hardBadge}>{t("hardLabel")}</span> : null}
             <p className={styles.question}>{current.q}</p>
             <div className={styles.options}>
               {current.options.map((option, i) => {
@@ -137,7 +138,7 @@ export default function BibleQuiz({ open, onClose }: Props) {
               {correct}
               <span> / {round.length}</span>
             </p>
-            <p className={styles.resultText}>{t(correct >= 9 ? "resultTop" : correct >= 6 ? "resultGood" : "resultTry")}</p>
+            <p className={styles.resultText}>{t(correct >= QUIZ_ROUND_SIZE * 0.9 ? "resultTop" : correct >= QUIZ_ROUND_SIZE * 0.6 ? "resultGood" : "resultTry")}</p>
             <div className={styles.resultActions}>
               <button type="button" className={styles.primary} onClick={restart}>
                 {t("again")}

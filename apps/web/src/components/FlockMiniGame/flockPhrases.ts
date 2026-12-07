@@ -23,9 +23,16 @@ export const PHRASES: readonly PhraseDef[] = [
   { id: 10, text: { ua: "Не їж мене", ru: "Не ешь меня", en: "Don't eat me" } },
   { id: 11, text: { ua: "Давай разом", ru: "Давай вместе", en: "Let's team up" } },
   { id: 12, text: { ua: "Вибач", ru: "Прости", en: "Sorry" } },
+  /** Друг, увидев её, получает стрелку к тебе (FRIEND_HERE_ID; сервер: flock.config.ts phrases.ids). */
+  { id: 13, text: { ua: "Я тут", ru: "Я тут", en: "I'm here" } },
 ];
 
 /** Свій текст: максимум символів і пауза між повідомленнями (дзеркало flock.config phrases.custom*; ліміт тримає сервер). */
+/** Фраза «Я тут»: друзья по ней получают стрелку-указатель. */
+export const FRIEND_HERE_ID = 13;
+/** Сколько (мс) стрелка к другу висит после «Я тут». */
+export const FRIEND_PING_MS = 20_000;
+
 export const CUSTOM_MAX_LEN = 40;
 export const CUSTOM_COOLDOWN_MS = 5000;
 

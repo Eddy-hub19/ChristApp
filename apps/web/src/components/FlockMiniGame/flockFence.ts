@@ -20,6 +20,7 @@ export function fenceStyleOf(map: number | undefined): FenceStyle {
     case 8:
       return "candy";
     case 13:
+    case 14:
       return "snow";
     default:
       return "wood";

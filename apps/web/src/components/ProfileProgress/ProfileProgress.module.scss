@@ -1,0 +1,91 @@
+.card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--line-soft) 78%, transparent);
+  background: color-mix(in srgb, var(--surface-elevated) 82%, transparent);
+  font-family: var(--ui-font);
+  color: var(--foreground);
+}
+
+.skeleton {
+  min-height: 188px;
+  opacity: 0.5;
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+.icon {
+  display: inline-flex;
+  color: var(--text-muted);
+}
+
+.value {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.barRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.muted {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #e8c77a, #c9a14a);
+    transition: width 0.4s ease;
+  }
+}
+
+.flock {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}

@@ -978,6 +978,28 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    version: 42,
+    date: "2026-12-07",
+    items: [
+      {
+        icon: "leaf",
+        text: {
+          ua: "Нова карта: Засніжений Вифлеєм",
+          ru: "Новая карта: Снежный Вифлеем",
+          en: "New map: Snowy Bethlehem",
+        },
+      },
+      {
+        icon: "trophy",
+        text: {
+          ua: "Новий режим: Сніжки",
+          ru: "Новый режим: Снежки",
+          en: "New mode: Snowballs",
+        },
+      },
+    ],
+  },
 ];
 
 /** Короткие правила для тех, кто заходит в «Отару» впервые. */

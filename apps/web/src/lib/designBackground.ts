@@ -3,7 +3,7 @@
  * Выбор хранится в localStorage этого браузера и ставится на <html data-design-bg> до первого paint
  * (DESIGN_BOOTSTRAP_SCRIPT в app/layout.tsx). Стили - styles/designV2.scss.
  */
-export const DESIGN_BACKGROUNDS = ["scene-hut", "plum", "night", "forest", "desert"] as const;
+export const DESIGN_BACKGROUNDS = ["scene-hut", "plum", "night", "forest", "desert", "aurora"] as const;
 /** Иллюстрированные фоны: видит и выбирает только админ (позже - по рекламе). Картинки: public/design-bg, стили: designV2.scss. */
 export const SCENE_BACKGROUNDS = [
   "scene-forest",
@@ -47,6 +47,7 @@ export const DESIGN_BG_BASE_COLORS: Record<string, [string, string]> = {
   forest: ["#06120d", "#e7f2e9"],
   night: ["#070b16", "#e5edf9"],
   desert: ["#12100e", "#f4ede2"],
+  aurora: ["#050d1f", "#e6f3f1"],
   "scene-forest": ["#06140d", "#e7f2e9"],
   "scene-sunset": ["#1a1030", "#f6e6ee"],
   "scene-night": ["#070e22", "#e5edf9"],

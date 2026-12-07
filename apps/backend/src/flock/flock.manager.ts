@@ -6,10 +6,11 @@ import {
   bossSkinForMap,
   FLOCK_MAPS,
   type ThornStyle,
-  FREE_SKIN_IDS,
+  FESTIVE_SKIN_IDS,
   isPhraseId,
   phraseDurationMs,
   isNightOpen,
+  SHEPHERD_SKIN,
 } from './flock.config';
 import {
   CHUNKS_PER_SIDE,
@@ -21,12 +22,13 @@ import {
 } from './flock.engine';
 import { initBot, pickBotName, thinkBot } from './flock.bots';
 import { initBoss, thinkBoss } from './flock.boss';
-import { initMonster, thinkMonster } from './flock.monsters';
+import { initMonster, initShepherd, thinkMonster, thinkShepherd } from './flock.monsters';
 import { CircleRound, type CircleMsg } from './flock.circle';
 import { QuestTracker, type QuestEmit } from './flock.quest-tracker';
 import { ColiseumDirector, thinkMob } from './flock.coliseum';
 import { coliseumGeometry } from './flock.coliseum.geo';
 import { CastleMatch, type TeamSettlement } from './flock.castles';
+import { SnowMatch, type TeamMatch } from './flock.snowfight';
 import { RaceMatch, type RaceSettlement } from './flock.race';
 import { MazeCourse } from './flock.maze';
 import { sanitizeSay, type SayReject } from './flock.say';
@@ -105,11 +107,18 @@ interface Session {
   /** Свій текст: коли востаннє (годинник менеджера) і часи за останню хвилину - ліміти суворіші за готові фрази. */
   lastCustomAt: number;
   customTimes: number[];
+  /** Какие pid в арене - друзья этого игрока: ключ последней отправленной клиенту подсветки друзей (событие `fr`). */
+  friendsSent: string;
   /** Старий клієнт (до v2) не знає про кущі з `welcome` - йому кущі йдуть у кожному пакеті стану. */
   thornsInState: boolean;
 }
 
 export interface FlockHooks {
+  /**
+   * Друзья игрока (id пользователей) из кэша в памяти; undefined - ещё не загружены. Нужны синхронно: по ним арена раз в секунду
+   * сообщает клиенту, какие овечки на арене - друзья (подсветка и стрелка «Я тут»). Сеть и БД тут не трогаем.
+   */
+  getFriendIds?: (userId: string) => ReadonlySet<string> | undefined;
   /** Гравець посів 1-ше місце в «Топ-10» з масою від порога (раз за життя). */
   onTop1?: (userId: string, connKey: string | null) => void;
   /** Гравець з'їв «Вожака» (лише людина з сесією). */
@@ -140,7 +149,10 @@ export interface FlockHooks {
 }
 
 /** normal - звичайна арена; circle - режим «Звужуване коло» (окрема арена). */
-export type ArenaMode = 'normal' | 'circle' | 'castles' | 'maze';
+export type ArenaMode = 'normal' | 'circle' | 'castles' | 'snow' | 'maze';
+
+/** Командні режими: «Замки» і «Снежки» (спільне лобі сторін, боти, відлік, підсумки). */
+export const isTeamMode = (m: ArenaMode) => m === 'castles' || m === 'snow';
 
 class Arena {
   readonly world: FlockWorld;
@@ -150,7 +162,7 @@ class Arena {
   readonly coliseum: ColiseumDirector | null;
   private coliseumHudAt = -1e9;
   /** Режим «Замки»: матч команд (null - інші режими). */
-  readonly castle: CastleMatch | null = null;
+  readonly castle: TeamMatch | null = null;
   /** Режим «Лабіринт»: гоночний матч (null - інші режими). Світ (world) тут лише тримає pid-заглушки й не тікає. */
   readonly race: RaceMatch | null = null;
   /** «Звужуване коло»: поточний раунд і його стан (running - іде, ended - показуємо підсумки до roundEndAt). */
@@ -167,6 +179,9 @@ class Arena {
   /** «Лавові чудовиська» (лише карта з лавою): не боти за ліміти й таблицю лідерів, свій регулятор. */
   readonly monsters = new Set<number>();
   private monsterRespawn = new Map<number, number>();
+  /** «Снежный Вифлеем»: пастухи (pid) і їхні відродження. */
+  readonly shepherds = new Set<number>();
+  private shepherdRespawn = new Map<number, number>();
   /** «Небо»: останнє розсилання годинника хмар (час світу) і набір pid із «Крильцями». */
   private skySyncAt = -1e9;
   private skyWingsKey = '';
@@ -190,6 +205,7 @@ class Arena {
   packets = 0;
   private expectedAt = 0;
   private lastBoardAt = -Infinity;
+  private lastFriendsAt = -Infinity;
   /** Спільне для всіх глядачів у цьому тіку: рахуємо один раз, а не по разу на кожного гравця. */
   private shared: {
     fx: Map<number, number>;
@@ -250,16 +266,18 @@ class Arena {
       mapOverride ??
       (mode === 'castles'
         ? C.teamMode.mapId
-        : mode === 'circle'
+        : mode === 'snow'
+          ? C.snowFight.mapId
+          : mode === 'circle'
           ? C.circle.maps[Math.floor(rng() * C.circle.maps.length)]
           : mode === 'maze'
             ? 0
             : pickMapId(rng));
     this.world = new FlockWorld(rng, this.mapId);
     this.coliseum = this.world.arena ? new ColiseumDirector(this.world, rng) : null;
-    this.quests = mode !== 'castles' && mode !== 'maze' && hooks.onQuest ? new QuestTracker(hooks.onQuest, this.mapId) : null;
-    if (mode === 'castles') {
-      this.castle = new CastleMatch(this.world, rng, FLOCK_MAPS.find((m) => m.id === this.mapId)?.castleKind ?? 'river');
+    this.quests = !isTeamMode(mode) && mode !== 'maze' && hooks.onQuest ? new QuestTracker(hooks.onQuest, this.mapId) : null;
+    if (isTeamMode(mode)) {
+      this.castle = mode === 'snow' ? new SnowMatch(this.world, rng) : new CastleMatch(this.world, rng, FLOCK_MAPS.find((m) => m.id === this.mapId)?.castleKind ?? 'river');
       this.world.team = this.castle.rules;
     }
     if (mode === 'maze') {
@@ -351,7 +369,7 @@ class Arena {
     );
     const p = this.world.addPlayer({
       name,
-      skin: FREE_SKIN_IDS[Math.floor(this.rng() * FREE_SKIN_IDS.length)],
+      skin: FESTIVE_SKIN_IDS[Math.floor(this.rng() * FESTIVE_SKIN_IDS.length)],
       bot: true,
     });
     initBot(p, this.rng);
@@ -548,6 +566,61 @@ class Arena {
     }
   }
 
+  // ---------- «Снежный Вифлеем»: пастухи ----------
+  /** Пост пастуха №i: рівно по колу навколо печери в центрі світу. */
+  private shepherdPost(i: number) {
+    const S = C.bethlehem.shepherds;
+    const a = (i / S.count) * Math.PI * 2 + Math.PI / 4;
+    const mid = C.worldSize / 2;
+    return { x: mid + Math.cos(a) * S.postRadius, y: mid + Math.sin(a) * S.postRadius };
+  }
+
+  /** Пастухів ставимо, поки на арені є жива людина; під навантаженням (monstersShed) прибираємо разом із чудовиськами. */
+  private stepShepherds() {
+    const w = this.world;
+    const S = C.bethlehem.shepherds;
+    if (!w.bethlehem || !C.bethlehem.enabled) return;
+    const want = this.monstersShed || !this.hasLiveHuman() ? 0 : S.count;
+    if (this.shepherds.size > want) {
+      for (const id of [...this.shepherds]) {
+        w.removePlayer(id);
+        this.shepherds.delete(id);
+        this.shepherdRespawn.delete(id);
+      }
+    }
+    for (let i = this.shepherds.size; i < want; i++) {
+      const post = this.shepherdPost(i);
+      const p = w.addPlayer({
+        name: S.name,
+        skin: 0,
+        bot: true,
+        monster: true,
+        monsterMass: S.mass,
+        monsterSkin: SHEPHERD_SKIN,
+        at: post,
+      });
+      initShepherd(p, this.rng, post);
+      this.shepherds.add(p.id);
+    }
+    for (const id of this.shepherds) {
+      const p = w.players.get(id);
+      if (!p) {
+        this.shepherds.delete(id);
+        continue;
+      }
+      if (!p.alive) {
+        const at = this.shepherdRespawn.get(id) ?? w.now + S.respawnMs;
+        this.shepherdRespawn.set(id, at);
+        if (w.now >= at) {
+          this.shepherdRespawn.delete(id);
+          w.respawn(p);
+        }
+        continue;
+      }
+      thinkShepherd(w, p);
+    }
+  }
+
   /**
    * Регулятор навантаження для чудовиськ: при високому їх прибирають ПЕРШИМИ (ботів у цю оцінку не чіпаємо), повертають
    * після lowEvalsToReturn спокійних оцінок поспіль, коли боти вже не обмежені. Повертає true, якщо цю оцінку витратили на них.
@@ -646,7 +719,7 @@ class Arena {
     const open = race.phase === 0 || race.phase === 1;
     while (have < want && open && race.racerSlotsFree() > 0) {
       const name = pickBotName(this.rng, [...this.world.players.values()].map((p) => p.name));
-      const skin = FREE_SKIN_IDS[Math.floor(this.rng() * FREE_SKIN_IDS.length)];
+      const skin = FESTIVE_SKIN_IDS[Math.floor(this.rng() * FESTIVE_SKIN_IDS.length)];
       const p = this.world.addPlayer({ name, skin, bot: true });
       this.bots.add(p.id);
       race.add(race.newEntrant(p.id, { userId: null, name, skin, botLevel: have % 2 === 0 ? 1 : 2 }));
@@ -713,7 +786,7 @@ class Arena {
 
   /** «Замки»: боти добивають команди до teamSize; загалом не більше, ніж дозволяє регулятор навантаження; зайвих прибираємо одразу. */
   private syncTeamBots() {
-    const cm = this.castle as CastleMatch;
+    const cm = this.castle as TeamMatch;
     const want: Record<number, number> = { 1: cm.wantedBots(1), 2: cm.wantedBots(2) };
     const allowed = this.governor.limit(want[1] + want[2]);
     while (want[1] + want[2] > allowed) {
@@ -728,7 +801,7 @@ class Arena {
   }
 
   private addTeamBot(team: number) {
-    const cm = this.castle as CastleMatch;
+    const cm = this.castle as TeamMatch;
     const name = pickBotName(this.rng, [...this.world.players.values()].map((p) => p.name));
     const p = this.world.addPlayer({ name, skin: cm.botSkin(team), bot: true, team });
     cm.add(p, team, null);
@@ -1057,6 +1130,7 @@ class Arena {
     if (this.coliseum) for (const id of this.coliseum.mobIds()) { const m = w.players.get(id); if (m) thinkMob(w, m); }
     this.stepRoundPre();
     this.stepMonsters();
+    this.stepShepherds();
     this.stepBossPre();
     this.leaderBeforeTick = w.leaderPid;
     const tB = performance.now();
@@ -1084,6 +1158,7 @@ class Arena {
       sentMs += performance.now() - ts;
       this.packets++;
     };
+    this.syncFriends(send);
     // Таблиця лідерів + мінікарта - одна на всіх, кодується раз і рідко (boardEverySec).
     this.prepareShared();
     const castle = this.castle;
@@ -1255,6 +1330,40 @@ class Arena {
     this.roundMsgs = [];
     this.phase.send += sentMs;
     this.phase.encode += performance.now() - t0 - sentMs;
+  }
+
+  /**
+   * Подсветка друзей: раз в `friends.syncEverySec` каждому игроку шлём список pid его друзей на этой арене (`fr`), но только
+   * если список изменился. Цена - O(min(друзей, игроков арены)) на игрока, без БД; у игроков без друзей - один пустой цикл.
+   * Сам pid друга ничего не раскрывает: имя и позицию клиент и так получает штатно (имя в состоянии, позицию - с мини-карты).
+   */
+  private syncFriends(send: (key: string, ev: string, payload: object) => void) {
+    const getIds = this.hooks.getFriendIds;
+    if (!getIds) return;
+    const nowMs = this.world.now;
+    if (nowMs - this.lastFriendsAt < C.friends.syncEverySec * 1000) return;
+    this.lastFriendsAt = nowMs;
+    for (const s of this.sessions.values()) {
+      if (!s.connKey) continue;
+      const ids = getIds(s.userId);
+      if (!ids) continue; // кэш друзей ещё грузится: оставляем, что клиент уже знает
+      const pids: number[] = [];
+      if (ids.size > 0) {
+        if (ids.size <= this.sessions.size) {
+          for (const id of ids) {
+            const o = this.sessions.get(id);
+            if (o) pids.push(o.pid);
+          }
+        } else {
+          for (const o of this.sessions.values()) if (o !== s && ids.has(o.userId)) pids.push(o.pid);
+        }
+        pids.sort((a, b) => a - b);
+      }
+      const key = pids.join(',');
+      if (key === s.friendsSent) continue;
+      s.friendsSent = key;
+      send(s.connKey, 'fr', { p: pids });
+    }
   }
 
   /** 1-ше місце + маса від порога + ще не нагороджений у цьому житті -> хук (рубіни нараховує лише сервер). */
@@ -1569,7 +1678,7 @@ export interface JoinResult {
   night?: boolean;
   circle?: CircleMsg;
   /** «Замки»: твоя команда й геометрія карти. */
-  castle?: ReturnType<CastleMatch['welcome']>;
+  castle?: ReturnType<TeamMatch['welcome']>;
   /** «Лабіринт»: усе для клієнта (фаза, seed, формули, склад учасників); без поля - інший режим. */
   race?: ReturnType<RaceMatch['welcome']>;
   rain?: { l: number; y: number; d: number; p: [number, number, number, number][] };
@@ -1675,10 +1784,10 @@ export class FlockManager {
 
     const mode = opts.mode ?? 'normal';
     const team = opts.team ?? 0;
-    if (mode === 'castles') {
-      if (!C.teamMode.enabled) return { ok: false, error: 'castles_off', resumeFailed };
+    if (isTeamMode(mode)) {
+      if (!(mode === 'snow' ? C.snowFight.enabled : C.teamMode.enabled)) return { ok: false, error: 'castles_off', resumeFailed };
       if (team !== 1 && team !== 2) return { ok: false, error: 'bad_team', resumeFailed };
-      const live = this.castlesArena();
+      const live = mode === 'snow' ? this.snowArena() : this.castlesArena();
       const verdict = live?.castle?.canJoin(team) ?? 'ok';
       if (verdict !== 'ok') return { ok: false, error: verdict, resumeFailed };
     }
@@ -1688,8 +1797,8 @@ export class FlockManager {
     const player = arena.world.addPlayer({
       name: name.slice(0, 24) || 'Овечка',
       skin,
-      artifact: mode === 'castles' || mode === 'maze' ? 0 : opts.artifact,
-      ...(mode === 'castles' ? { team } : {}),
+      artifact: isTeamMode(mode) || mode === 'maze' ? 0 : opts.artifact,
+      ...(isTeamMode(mode) ? { team } : {}),
     });
     arena.castle?.add(player, team, userId);
     arena.race?.add(arena.race.newEntrant(player.id, { userId, name: player.name, skin }));
@@ -1717,6 +1826,7 @@ export class FlockManager {
       lastCustomAt: -Infinity,
       customTimes: [],
       phraseSent: new Map(),
+      friendsSent: '',
     };
     arena.sessions.set(userId, session);
     this.byConn.set(connKey, session);
@@ -1730,6 +1840,24 @@ export class FlockManager {
   private castlesArena() {
     for (const a of this.arenas.values()) if (a.mode === 'castles') return a;
     return undefined;
+  }
+
+  private snowArena() {
+    for (const a of this.arenas.values()) if (a.mode === 'snow') return a;
+    return undefined;
+  }
+
+  /** Лобі режиму «Снежки»: скільки людей на кожній стороні (HTTP, до входу). */
+  snowLobby() {
+    const c = this.snowArena()?.castle;
+    return {
+      enabled: C.snowFight.enabled,
+      ...(c?.lobby() ?? { sheep: 0, wolves: 0, phase: 0, leftMs: 0 }),
+      map: C.snowFight.mapId,
+      maps: [C.snowFight.mapId],
+      teamSize: C.snowFight.teamSize,
+      maxTeamSize: C.snowFight.maxTeamSize,
+    };
   }
 
   /** Лобі режиму «Замки»: скільки людей на кожній стороні (HTTP, до входу). */
@@ -1872,7 +2000,7 @@ export class FlockManager {
 
   /** Арена для нового гравця: запрошена (якщо є місце) → будь-яка з місцем → нова (до ліміту). */
   private pickArena(requested?: number, mode: ArenaMode = 'normal', castleMap?: number): Arena | null {
-    const cap = mode === 'castles' ? 2 * C.teamMode.maxTeamSize : mode === 'maze' ? C.race.maxParticipants : C.maxHumansPerArena;
+    const cap = mode === 'castles' ? 2 * C.teamMode.maxTeamSize : mode === 'snow' ? 2 * C.snowFight.maxTeamSize : mode === 'maze' ? C.race.maxParticipants : C.maxHumansPerArena;
     const roomy = (a: Arena) => a.mode === mode && a.humans < cap;
     const fresh = (a: Arena) => roomy(a) && !this.mapExpired(a);
     const wanted = requested ? this.arenas.get(requested) : undefined;
@@ -1887,7 +2015,9 @@ export class FlockManager {
     const atLimit =
       mode === 'castles'
         ? !C.teamMode.enabled || sameMode >= C.teamMode.maxArenas
-        : mode === 'maze'
+        : mode === 'snow'
+          ? !C.snowFight.enabled || sameMode >= C.snowFight.maxArenas
+          : mode === 'maze'
           ? !C.maze.enabled || sameMode >= C.maze.maxArenas
           : mode === 'circle'
           ? !C.circle.enabled || sameMode >= C.circle.maxArenas
@@ -1907,7 +2037,9 @@ export class FlockManager {
       mode,
       mode === 'normal'
         ? this.nextMapId()
-        : mode === 'castles'
+        : mode === 'snow'
+          ? C.snowFight.mapId
+          : mode === 'castles'
           ? castleMap !== undefined && C.teamMode.mapIds.includes(castleMap)
             ? castleMap
             : C.teamMode.mapId
@@ -1933,6 +2065,7 @@ export class FlockManager {
     s.knownChunks.clear();
     s.knownPlayers.clear();
     s.phraseSent.clear();
+    s.friendsSent = '\0'; // новый сокет: подсветку друзей шлём заново, даже если пустая
     const p = s.arena.world.players.get(s.pid);
     if (p && !p.alive) s.deadSent = false;
     s.arena.race?.setConnected(s.pid, true);
@@ -1959,7 +2092,7 @@ export class FlockManager {
 
   throwSnowball(connKey: string) {
     const s = this.byConn.get(connKey);
-    if (!s || !s.arena.world.snow) return;
+    if (!s || !(s.arena.world.snow || s.arena.castle?.fight)) return;
     const t = this.now();
     if (t - s.inputWindowStart >= 1000) {
       s.inputWindowStart = t;
@@ -1967,7 +2100,8 @@ export class FlockManager {
     }
     if (++s.inputCount > 40) return;
     s.lastInputAt = t;
-    s.arena.world.queueSnowball(s.pid);
+    if (s.arena.castle?.fight) s.arena.castle.throwStone(s.pid);
+    else s.arena.world.queueSnowball(s.pid);
   }
 
   shoot(connKey: string) {

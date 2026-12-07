@@ -17,6 +17,7 @@ import {
   isLobbyHiddenSkin,
   isRemovedSkin,
   teamSkinAllowed,
+  isFestiveSkin,
   teamViewRadius,
 } from './flock.config';
 import { speedOf } from './flock.engine';
@@ -29,6 +30,7 @@ import { FlockQuestsService } from './flock.quests.service';
 import { createSender } from './flock.transport';
 import { decodeInput } from './protocol';
 import { userActivity } from 'src/chat/activity.registry';
+import { FriendsService } from 'src/friends/friends.service';
 
 interface FlockSocket extends Socket {
   data: { userId?: string; name?: string };
@@ -48,6 +50,7 @@ export class FlockGateway
   private readonly log = new Logger(FlockGateway.name);
   private ns!: Namespace;
   private manager: FlockManager;
+  private unsubscribeFriends: (() => void) | null = null;
 
   constructor(
     private readonly jwt: JwtService,
@@ -56,6 +59,7 @@ export class FlockGateway
     private readonly daily: FlockDailyService,
     private readonly quests: FlockQuestsService,
     private readonly achievements: FlockAchievementsService,
+    private readonly friends: FriendsService,
   ) {
     this.manager = new FlockManager(
       createSender((key) => this.ns?.sockets.get(key)),
@@ -82,6 +86,7 @@ export class FlockGateway
         onTigerDown: (win) => void this.settleTiger(win),
         onMass: (userId, mass) => void this.daily.recordMass(userId, mass),
         getStreak: () => this.daily.streakHolder,
+        getFriendIds: (userId) => this.friends.peekFriendIds(userId),
         onDeath: (userId, run) =>
           void this.rubies
             .recordRun(userId, run)
@@ -89,6 +94,10 @@ export class FlockGateway
       },
     );
     this.daily.onStreakChange(() => this.manager.streakChanged());
+    // дружба поменялась: кэш сброшен - грузим заново, пока арена не пересчитала подсветку (до тех пор она ничего не шлёт)
+    this.unsubscribeFriends = this.friends.onChange((ids) => {
+      for (const id of ids) void this.friends.friendIds(id).catch(() => undefined);
+    });
   }
 
   /** Нагорода за 1-ше місце: сервер пише в БД і лише потім повідомляє клієнта (подія `r`). */
@@ -228,6 +237,10 @@ export class FlockGateway
     return this.manager.castlesLobby();
   }
 
+  snowLobby() {
+    return this.manager.snowLobby();
+  }
+
   /** Лобі режиму «Лабіринт» (HTTP): фаза раунду й скільки людей. */
   mazeLobby() {
     return this.manager.mazeLobby();
@@ -309,7 +322,10 @@ export class FlockGateway
         ? body.arena
         : undefined;
     const userId = client.data.userId!;
-    const castles = body?.mode === 'castles';
+    // друзья нужны арене синхронно: прогреваем кэш до входа (обычно уже тёплый)
+    await this.friends.friendIds(userId).catch(() => undefined);
+    const snowFight = body?.mode === 'snow';
+    const castles = body?.mode === 'castles' || snowFight;
     const maze = body?.mode === 'maze';
     // Скін ніколи не підміняється мовчки: недоступний (знятий, схований у лобі вовк, поза нумерацією) - явна помилка `skin_unavailable`.
     // Без поля skin (старий клієнт) беремо обраний у профілі.
@@ -328,7 +344,8 @@ export class FlockGateway
     // Перевіряємо завжди, навіть із resume: токен міг не підійти, і тоді створюється нова овечка з цим скіном.
     const team = typeof body?.team === 'number' ? Math.floor(body.team) : 0;
     // «Замки»: лише безкоштовні скіни своєї сторони, без артефактів
-    if (castles && !resume && !teamSkinAllowed(team, wanted)) {
+    // «Снежки»: только праздничные скины (в режиме они бесплатны); «Замки»: безкоштовные скины своей стороны
+    if (castles && !resume && !(snowFight ? isFestiveSkin(wanted) : teamSkinAllowed(team, wanted))) {
       client.emit('e', { code: 'skin_side' });
       return;
     }
@@ -358,7 +375,7 @@ export class FlockGateway
         resume,
         arena,
         resumeOnly: body?.resumeOnly === true,
-        mode: body?.mode === 'circle' ? 'circle' : castles ? 'castles' : maze ? 'maze' : 'normal',
+        mode: body?.mode === 'circle' ? 'circle' : snowFight ? 'snow' : castles ? 'castles' : maze ? 'maze' : 'normal',
         team,
         castleMap: typeof body?.castleMap === 'number' ? Math.floor(body.castleMap) : undefined,
         legacyThorns: !(typeof body?.v === 'number' && body.v >= 2),
@@ -584,6 +601,7 @@ export class FlockGateway
   }
 
   onModuleDestroy() {
+    this.unsubscribeFriends?.();
     this.manager.dispose();
     this.log.log('flock arenas disposed');
   }

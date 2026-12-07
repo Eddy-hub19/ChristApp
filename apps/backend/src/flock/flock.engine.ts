@@ -101,6 +101,14 @@ export function generateThorns(
         return { x: mid + Math.cos(a) * d, y: mid + Math.sin(a) * d };
       }
     }
+    if (layout === 'bethlehem') {
+      // домики вдоль улиц: точка на случайной дороге (по x или по y), с отступом от её края в сторону
+      const B = C.bethlehem;
+      const lane = world * B.lanes[Math.floor(rng() * B.lanes.length)];
+      const along = cfg.edgeMargin + rng() * span;
+      const off = (rng() < 0.5 ? -1 : 1) * (B.laneHalf + B.houseGap + Math.sqrt(cfg.massMax) * 2.2 * rng());
+      return rng() < 0.5 ? { x: lane + off, y: along } : { x: along, y: lane + off };
+    }
     if (layout === 'ring') {
       const a = rng() * TWO_PI;
       const d = world * 0.3 + (rng() - 0.5) * world * 0.08;
@@ -511,6 +519,8 @@ export class FlockWorld {
   team: TeamRules | null = null;
   /** Карта «Ніч»: темно, гравець бачить лише в радіусі світла (lightRadius). */
   readonly night: boolean;
+  /** «Снежный Вифлеем»: пастухи, печера, огоньки (FLOCK_CONFIG.bethlehem). */
+  readonly bethlehem: boolean;
 
   private readonly cellGrid = new SpatialGrid<Cell>(220);
   private nextPid = 1;
@@ -549,7 +559,8 @@ export class FlockWorld {
     readonly mapId: number = 0,
   ) {
     const map = FLOCK_MAPS.find((m) => m.id === mapId) ?? FLOCK_MAPS[0];
-    this.night = !!map.night;
+    this.night = !!(map.night || map.bethlehem);
+    this.bethlehem = !!map.bethlehem;
     if (map.coliseum) this.arena = { cx: C.worldSize / 2, cy: C.worldSize / 2, r: C.coliseum.radius };
     this.foodCap = map.coliseum ? C.coliseum.maxFood : C.maxFood;
     if (C.rain.maps.includes(mapId)) this.rainNextAt = this.rollRainDelay();
@@ -716,6 +727,8 @@ export class FlockWorld {
     /** «Лавове чудовисько»: скін MONSTER_SKIN, маса появи monsterMass (у bossStart), без щита й артефакта. */
     monster?: boolean;
     monsterMass?: number;
+    /** Скин «чудовиська» (пастух «Вифлеема»); без поля - MONSTER_SKIN. */
+    monsterSkin?: number;
     /** «Арена»: вовк або тигр з масою появи `mass` у точці `at`. */
     wolf?: boolean;
     tiger?: boolean;
@@ -736,7 +749,7 @@ export class FlockWorld {
       skin: opts.boss
         ? bossSkinForMap(this.mapId)
         : opts.monster
-          ? MONSTER_SKIN
+          ? (opts.monsterSkin ?? MONSTER_SKIN)
           : opts.tiger
             ? C.coliseum.tigerSkin
             : opts.wolf
@@ -1461,6 +1474,7 @@ export class FlockWorld {
       }
       p.total = rules.mass;
     }
+    if (rules.fight) this.stepSnowShots();
     this.leaderPid = 0;
   }
 
@@ -1804,6 +1818,28 @@ export class FlockWorld {
     }
   }
 
+  /** «Снежки»: бросок без запаса снежков (кулдаун и правила - в матче). Домик-сугроб обрывает полёт. Возвращает false, если бросать нечем. */
+  fireFightShot(p: Player, ang: number, speed: number, range: number): boolean {
+    const c = p.cells[0];
+    if (!c || !p.alive || p.paused) return false;
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    let reach = range;
+    let blocked = false;
+    for (const t of this.thorns) {
+      const u = segmentCircleHit(c.x, c.y, c.x + dx * range, c.y + dy * range, t.x, t.y, radiusOf(t.mass) * 0.92);
+      if (u !== null && u * range < reach) {
+        reach = u * range;
+        blocked = true;
+      }
+    }
+    const life = Math.max(1, Math.round((reach / speed) * 1000));
+    const id = this.nextSnowId++ % 65535 || 1;
+    this.snowShots.push({ id, pid: p.id, x0: c.x, y0: c.y, vx: dx * speed, vy: dy * speed, t0: this.now, endT: this.now + life, lastT: this.now, blocked });
+    this.snowShotEvents.push({ id, pid: p.id, x: Math.round(c.x), y: Math.round(c.y), vx: Math.round(dx * speed), vy: Math.round(dy * speed), life });
+    return true;
+  }
+
   /** Бросок: цель - ближайший чужой в конусе вокруг курсора, иначе по курсору; домик обрывает полёт. */
   private fireSnowball(p: Player) {
     const B = C.snow.ball;
@@ -1887,7 +1923,13 @@ export class FlockWorld {
       p.wantSnowball = false;
       if (!p.bot) this.fireSnowball(p);
     }
-    // полёт: проверяем отрезок этого тика; первый по ходу враг получает урон (бросающий массу не получает)
+    this.stepSnowShots();
+  }
+
+  /** Полёт снежков: проверяем отрезок этого тика; первый по ходу враг получает урон (бросающий массу не получает). «Снежки»: попадание решает правило матча (fight). */
+  private stepSnowShots() {
+    const B = C.snow.ball;
+    const fight = this.team?.fight;
     for (let i = this.snowShots.length - 1; i >= 0; i--) {
       const sh = this.snowShots[i];
       const t1 = Math.min(this.now, sh.endT);
@@ -1900,9 +1942,10 @@ export class FlockWorld {
       let hitC: Cell | null = null;
       for (const o of this.players.values()) {
         if (o.id === sh.pid || !o.alive || o.paused) continue;
+        if (fight && !fight.canHit(sh.pid, o)) continue;
         for (const c of o.cells) {
           const { u, dist } = segmentClosest(ax, ay, bx, by, c.x, c.y);
-          if (u < bestU && dist <= radiusOf(c.mass) + B.hitPad) {
+          if (u < bestU && dist <= radiusOf(c.mass) + (fight ? fight.hitPad : B.hitPad)) {
             bestU = u;
             hitP = o;
             hitC = c;
@@ -1912,7 +1955,9 @@ export class FlockWorld {
       if (hitP && hitC) {
         const hx = Math.round(ax + (bx - ax) * bestU);
         const hy = Math.round(ay + (by - ay) * bestU);
-        if (this.isShielded(hitP) || this.isGhost(hitP)) {
+        if (fight) {
+          this.snowHitEvents.push({ id: sh.id, x: hx, y: hy, pid: hitP.id, k: fight.onHit(sh.pid, hitP) ? 1 : 2, m: 0 });
+        } else if (this.isShielded(hitP) || this.isGhost(hitP)) {
           this.snowHitEvents.push({ id: sh.id, x: hx, y: hy, pid: hitP.id, k: 2, m: 0 });
         } else {
           const before = hitC.mass;

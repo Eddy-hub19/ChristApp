@@ -28,7 +28,7 @@ import {
   type DecodedBoard,
   type DecodedState,
 } from "./flockProtocol";
-import { PHRASE_MAX_MS } from "./flockPhrases";
+import { FRIEND_PING_MS, PHRASE_MAX_MS } from "./flockPhrases";
 import type { LavaBurn, LavaGeom } from "./flockLava";
 import { clampToColiseum, parseColiseum, type ColiseumGeo, type ColiseumHud } from "./flockColiseum";
 import { createSky, onCloud as skyOnCloud, skyTime, type SkyState, type SkyWelcome } from "./flockSky";
@@ -89,7 +89,7 @@ export interface FlockCfg {
   /** Зірки «Зорепаду», що вже падають або лежать на момент входу (fall - мс до приземлення). */
   stars?: { id: number; x: number; y: number; fall: number; k?: number }[];
   /** Режим арени (без поля - звичайна) і коло «Звужуване коло» на момент входу. */
-  mode?: "normal" | "circle" | "castles" | "maze";
+  mode?: "normal" | "circle" | "castles" | "snow" | "maze";
   /** «Лабіринт»: усе про раунд і формули (docs/flock-maze.md); без поля - інший режим. */
   race?: RaceWelcomeMsg;
   circle?: CircleMsgIn;
@@ -347,6 +347,10 @@ export class FlockModel {
   death: DeathAnim | null = null;
   effects: ActiveEffect[] = [];
   /** pid -> активна швидка фраза: id і локальний час (годинник кадру) її кінця. Прибирається, коли гравець зник із зони. */
+  /** pid овечек на арене, которые являются друзьями игрока (шлёт сервер, событие `fr`; Set заменяется целиком). */
+  friends: ReadonlySet<number> = new Set();
+  /** pid друга -> «Я тут»: имя и локальный конец показа стрелки. Только для друзей. */
+  readonly friendPings = new Map<number, { name: string; end: number }>();
   readonly phrases = new Map<number, { id: number; end: number; /** Свій текст (id = 0). */ text?: string }>();
   /** pid -> локальний час (Date.now), коли пауза гравця спливе. */
   readonly pausedUntil = new Map<number, number>();
@@ -426,6 +430,14 @@ export class FlockModel {
     this.castle = { ...msg, cr: msg.cr ?? [], ls: msg.ls ?? [], al: msg.al ?? [], tm: msg.tm ?? [], t0: recvMs, hpMax };
     for (const [pid, t] of this.castle.tm) if (t === 1 || t === 2) this.teams.set(pid, t);
     return msg.ev;
+  }
+
+  /** «Снежки»: множитель скорости от бонуса «Скорость» (тот же, что на сервере; 1 - бонуса нет). */
+  private fightSpeedMul(): number {
+    const f = this.cfg.castle?.fight;
+    const cs = this.castle;
+    if (!f || !cs) return 1;
+    return (cs.bf?.[1] ?? 0) - (this.localNow - cs.t0) > 0 ? (f.speedMul ?? 1.35) : 1;
   }
 
   /** Моя команда в режимі «Замки» (0 - режиму нема). */
@@ -992,6 +1004,33 @@ export class FlockModel {
     this.soundPhrase(e.p);
   }
 
+  /** Событие `fr`: какие pid арены - друзья. Стрелки к тем, кто перестал быть другом (или вышел с арены), гасим. */
+  applyFriends(msg: unknown) {
+    const list = (msg as { p?: unknown } | null)?.p;
+    if (!Array.isArray(list)) return;
+    const next = new Set<number>();
+    for (const v of list) if (typeof v === "number" && Number.isInteger(v)) next.add(v);
+    this.friends = next;
+    for (const pid of this.friendPings.keys()) if (!next.has(pid)) this.friendPings.delete(pid);
+  }
+
+  /** Друг сказал «Я тут» (лента `qf`, её получают все на арене): показываем стрелку к нему. Не-друзья игнорируются. */
+  applyFriendHere(pid: number, name: string, recvMs: number = this.localNow) {
+    if (!this.friends.has(pid) || pid === this.cfg.pid) return;
+    this.friendPings.set(pid, { name, end: recvMs + FRIEND_PING_MS });
+  }
+
+  /** Где сейчас друг: живая клетка, если она в зоне видимости, иначе точка с мини-карты (раз в ~1.5 с). null - позиция неизвестна. */
+  friendPosition(pid: number): { x: number; y: number } | null {
+    let best: RCell | null = null;
+    for (const c of this.cells.values()) if (c.pid === pid && (!best || c.mass > best.mass)) best = c;
+    if (best) return { x: best.x, y: best.y };
+    const e = this.board.map.find((m) => m.pid === pid);
+    if (!e) return null;
+    const cell = this.cfg.world / 256;
+    return { x: e.x * cell + cell / 2, y: e.y * cell + cell / 2 };
+  }
+
   /** Подія `qt` (свій текст): ({p: pid, x: текст, t: кінець у часі сервера}). Замінює попередню хмаринку гравця. */
   applyText(msg: unknown, recvMs: number = this.localNow) {
     const e = msg as { p?: unknown; x?: unknown; t?: unknown } | null;
@@ -1275,7 +1314,7 @@ export class FlockModel {
           if (this.castleRespawnMs() <= 0) {
             // «Кристальні болота»: поза островами й мостами - трясовина, що сповільнює (та сама формула, що на сервері)
             const mud = castle.kind === "swamp" && castle.terraces && !terraceOnLand(castle.terraces, c.x, c.y) ? 1 - (castle.mudSlow ?? 0) : 1;
-            const v = castle.speed * (inWater(castle.river, c.x, c.y) ? 1 - castle.waterSlow : 1) * mud * (carry ? 1 - castle.carrySlow : 1) * input.power;
+            const v = castle.speed * (inWater(castle.river, c.x, c.y) ? 1 - castle.waterSlow : 1) * mud * (carry ? 1 - castle.carrySlow : 1) * this.fightSpeedMul() * input.power;
             c.x = Math.min(world, Math.max(0, c.x + dx * v * dt));
             c.y = Math.min(world, Math.max(0, c.y + dy * v * dt));
           }

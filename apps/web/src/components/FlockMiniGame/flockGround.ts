@@ -5,8 +5,9 @@
 
 import { drawCandyFood, paintCandyGround } from "./flockCandy";
 import { drawTreasureFood, paintTreasureGround } from "./flockTreasure";
+import { drawLightFood } from "./flockBethlehem";
 
-export type Ground = "meadow" | "autumn" | "snow" | "volcano" | "lake" | "night" | "arena" | "candy" | "treasure";
+export type Ground = "meadow" | "autumn" | "snow" | "volcano" | "lake" | "night" | "arena" | "candy" | "treasure" | "bethlehem";
 
 const TAU = Math.PI * 2;
 
@@ -30,6 +31,10 @@ export function groundOf(map: number | undefined): Ground {
     case 9:
       return "treasure";
     case 13:
+      return "snow";
+    case 14:
+      return "bethlehem";
+    case 15:
       return "snow";
     default:
       return "meadow";
@@ -100,7 +105,7 @@ export function paintGround(c: CanvasRenderingContext2D, span: number, ground: G
     c.lineTo(span, i * cell);
   }
   c.stroke();
-  const r = rng(ground === "snow" ? 11 : ground === "autumn" ? 29 : ground === "meadow" ? 71 : ground === "lake" ? 83 : ground === "night" ? 97 : ground === "candy" ? 53 : ground === "treasure" ? 59 : 47);
+  const r = rng(ground === "snow" || ground === "bethlehem" ? 11 : ground === "autumn" ? 29 : ground === "meadow" ? 71 : ground === "lake" ? 83 : ground === "night" ? 97 : ground === "candy" ? 53 : ground === "treasure" ? 59 : 47);
   if (ground === "treasure") {
     paintTreasureGround(c, span, r);
   } else if (ground === "candy") {
@@ -156,7 +161,7 @@ export function paintGround(c: CanvasRenderingContext2D, span: number, ground: G
         c.fill();
       });
     }
-  } else if (ground === "snow") {
+  } else if (ground === "snow" || ground === "bethlehem") {
     // замети: світлі пагорбки з блакитною тінню знизу
     for (let i = 0; i < 26; i++) {
       const x = r() * span;
@@ -420,6 +425,10 @@ export function drawGroundFood(c: CanvasRenderingContext2D, kind: number, ground
   c.lineJoin = "round";
   if (ground === "candy") {
     drawCandyFood(c, kind);
+    return;
+  }
+  if (ground === "bethlehem") {
+    drawLightFood(c, kind);
     return;
   }
   if (ground === "treasure") {

@@ -81,7 +81,7 @@ import {
 } from "@/lib/chatOutgoing";
 import { isPairGame } from "@/lib/gameInviteMessage";
 import { laterIso } from "@/lib/memberActivity";
-import GameIcon from "@/lib/games/gameIcons";
+import GameMenuIcon from "@/lib/games/GameMenuIcon";
 import GlobalGamesMenu from "@/components/GlobalGamesMenu/GlobalGamesMenu";
 import { PendingReactions } from "@/lib/chatReactionsPending";
 import ReadersSheet from "@/components/ChatShared/ReadersSheet";
@@ -137,6 +137,13 @@ const DoodleMiniGame = dynamic(
 );
 const GuessCharacterMiniGame = dynamic(
   () => import("@/components/GuessCharacterMiniGame/GuessCharacterMiniGame"),
+  { ssr: false },
+);
+import { bookDisplayName } from "@/lib/bibleBooks";
+import ProfileProgress from "@/components/ProfileProgress/ProfileProgress";
+import { useUserStats } from "@/hooks/useUserStats";
+const BibleQuizDuel = dynamic(
+  () => import("@/components/BibleQuiz/BibleQuizDuel"),
   { ssr: false },
 );
 const FlockMiniGame = dynamic(
@@ -561,6 +568,8 @@ export default function ChatPageDetails() {
   const tCollection = useTranslations("profileCollection");
   const tGuess = useTranslations("guessCharacter");
   const tPuzzle = useTranslations("puzzle");
+  const tQuiz = useTranslations("quiz");
+  const tProgress = useTranslations("profileProgress");
   const tFlock = useTranslations("flock");
   const tShared = useTranslations("chatShared");
   const lang = useLocale();
@@ -634,6 +643,7 @@ export default function ChatPageDetails() {
   const [isDoodleOpen, setIsDoodleOpen] = useState(false);
   const [isGuessOpen, setIsGuessOpen] = useState(false);
   const [isPuzzleOpen, setIsPuzzleOpen] = useState(false);
+  const [isQuizOpen, setIsQuizOpen] = useState(false);
   const [isFlockOpen, setIsFlockOpen] = useState(false);
   const [isGameMenuOpen, setIsGameMenuOpen] = useState(false);
   const [myDoodleScore, setMyDoodleScore] = useState(0);
@@ -644,6 +654,8 @@ export default function ChatPageDetails() {
   const [gamePingMs, setGamePingMs] = useState<number | null>(null);
   const [socketAuthEpoch, setSocketAuthEpoch] = useState(0);
   const userIdRef = useRef<string | undefined>(undefined);
+  /** Мои сообщения, на которые поставили реакцию, пока я не посмотрел (старые первыми): «лайк-овечки» справа снизу. */
+  const [likeAlerts, setLikeAlerts] = useState<string[]>([]);
   /** Собеседник в личном чате: от его RoomReadState строится отметка «Переглянуто». */
   const directChatTargetUserIdRef = useRef<string | undefined>(undefined);
   /** Применяет данные о прочтении с сервера или из кеша: карта «кто когда дочитал» и, в личном чате, время прочтения собеседником. */
@@ -867,6 +879,8 @@ export default function ChatPageDetails() {
       ? "guess"
       : isPuzzleOpen
         ? "puzzle"
+        : isQuizOpen
+          ? "quiz"
         : isFlockOpen
           ? "flock"
           : null;
@@ -1302,6 +1316,7 @@ export default function ChatPageDetails() {
     setIsDoodleOpen(false);
     setIsGuessOpen(false);
     setIsPuzzleOpen(false);
+    setIsQuizOpen(false);
     setIsFlockOpen(false);
     setMyDoodleScore(0);
     setPeerDoodleScore(0);
@@ -1953,6 +1968,18 @@ export default function ChatPageDetails() {
         .filter(Boolean) as NonNullable<Message["reactions"]>;
 
       pendingReactions.confirm(payload.messageId);
+      // Чужая реакция на моё сообщение: копим «лайк-овечки» (клик по ним ведёт к таким сообщениям)
+      const reactedMessage = messagesRef.current.find((m) => m.id === payload.messageId);
+      const me = userIdRef.current;
+      if (reactedMessage && me && (reactedMessage.senderId === me || reactedMessage.sender === "me")) {
+        const before = new Set((reactedMessage.reactions ?? []).map((r) => r.id));
+        const fresh = normalizedReactions.some((r) => r.userId !== me && !before.has(r.id));
+        const stillLiked = normalizedReactions.some((r) => r.userId !== me);
+        const id = payload.messageId;
+        setLikeAlerts((prev) =>
+          fresh ? (prev.includes(id) ? prev : [...prev, id]) : !stillLiked && prev.includes(id) ? prev.filter((x) => x !== id) : prev,
+        );
+      }
       rawHistoryRef.current = patchRawMessage(
         rawHistoryRef.current,
         payload.messageId,
@@ -2521,6 +2548,12 @@ export default function ChatPageDetails() {
     return t("profileDaysInApp", { count: daysInApp });
   }, [profileModalUser?.createdAt, nowTs, t]);
 
+  const profileStatsQuery = useUserStats(showUserProfileModal ? (profileModalUser?.id ?? null) : null);
+  const profileModalLastRead = useMemo(() => {
+    const last = profileStatsQuery.data?.bibleLast;
+    return last ? tProgress("last", { book: bookDisplayName(last.book, lang), chapter: last.chapter }) : null;
+  }, [profileStatsQuery.data?.bibleLast, lang, tProgress]);
+
   const profileModalTitle =
     profileModalUser?.nickname?.trim() ||
     profileModalUser?.username?.trim() ||
@@ -2783,6 +2816,18 @@ export default function ChatPageDetails() {
    */
   const olderLoadAttemptedRef = useRef<Set<string>>(new Set());
   const messagesRef = useRef<Message[]>([]);
+  // другая комната - свои «лайки» там не показываем
+  useEffect(() => {
+    setLikeAlerts([]);
+  }, [roomId]);
+  /** Клик по сердечку: к самому старому непросмотренному лайку, он снимается со списка (дальше - следующий). */
+  const openNextLike = useCallback(() => {
+    setLikeAlerts((prev) => {
+      const [first, ...rest] = prev;
+      if (first) window.setTimeout(() => jumpToMessageRef.current?.(first), 0);
+      return rest;
+    });
+  }, []);
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
@@ -3108,6 +3153,7 @@ export default function ChatPageDetails() {
     }
     setIsGuessOpen(false);
     setIsPuzzleOpen(false);
+    setIsQuizOpen(false);
     setIsFlockOpen(false);
     setIsGameMenuOpen(false);
     setIsDoodleOpen(true);
@@ -3166,6 +3212,7 @@ export default function ChatPageDetails() {
     setIsDoodleOpen(false);
     setIsGameMenuOpen(false);
     setIsPuzzleOpen(false);
+    setIsQuizOpen(false);
     setIsFlockOpen(false);
     setIsGuessOpen(true);
   }, [directChatTargetUserId, effectiveSocketRoomId, roomId]);
@@ -3178,7 +3225,21 @@ export default function ChatPageDetails() {
     setIsDoodleOpen(false);
     setIsGuessOpen(false);
     setIsGameMenuOpen(false);
+    setIsQuizOpen(false);
     setIsPuzzleOpen(true);
+  }, [directChatTargetUserId, effectiveSocketRoomId]);
+
+  /** Дуель вікторини на швидкість: лише в особистому чаті, стан живе на сервері. */
+  const handleOpenQuiz = useCallback(() => {
+    if (!directChatTargetUserId || !effectiveSocketRoomId) {
+      return;
+    }
+    setIsDoodleOpen(false);
+    setIsGuessOpen(false);
+    setIsPuzzleOpen(false);
+    setIsFlockOpen(false);
+    setIsGameMenuOpen(false);
+    setIsQuizOpen(true);
   }, [directChatTargetUserId, effectiveSocketRoomId]);
 
   /** Арена спільна для всіх: стан живе на сервері, відкриття нічого не скидає. */
@@ -3189,6 +3250,7 @@ export default function ChatPageDetails() {
     setIsDoodleOpen(false);
     setIsGuessOpen(false);
     setIsPuzzleOpen(false);
+    setIsQuizOpen(false);
     setIsGameMenuOpen(false);
     setIsFlockOpen(true);
   }, [directChatTargetUserId, effectiveSocketRoomId]);
@@ -3198,9 +3260,10 @@ export default function ChatPageDetails() {
       if (game === "doodle") handleOpenDoodle({ join: true });
       else if (game === "guess") handleOpenGuess();
       else if (game === "puzzle") handleOpenPuzzle();
+      else if (game === "quiz") handleOpenQuiz();
       else if (game === "flock") handleOpenFlock();
     },
-    [handleOpenDoodle, handleOpenGuess, handleOpenPuzzle, handleOpenFlock],
+    [handleOpenDoodle, handleOpenGuess, handleOpenPuzzle, handleOpenQuiz, handleOpenFlock],
   );
 
   /**
@@ -3240,6 +3303,7 @@ export default function ChatPageDetails() {
     );
     if (game === "doodle") handleOpenDoodle();
     else if (game === "guess") handleOpenGuess();
+    else if (game === "quiz") handleOpenQuiz();
     else handleOpenPuzzle();
   }, [
     directChatTargetUserId,
@@ -3248,6 +3312,7 @@ export default function ChatPageDetails() {
     handleOpenDoodle,
     handleOpenGuess,
     handleOpenPuzzle,
+    handleOpenQuiz,
   ]);
 
   async function handleSend(text: string, replyTarget?: Message | null) {
@@ -3761,6 +3826,8 @@ export default function ChatPageDetails() {
         useCompactSenderNamesInGlobal ? "compact-above" : "inline"
       }
       jumpToMessageRef={jumpToMessageRef}
+      likeAlertCount={likeAlerts.length}
+      onOpenLikeAlert={openNextLike}
     />
   );
 
@@ -3889,7 +3956,7 @@ export default function ChatPageDetails() {
                           role="menuitem"
                           onClick={() => handleOpenDoodle()}
                         >
-                          <GameIcon game="doodle" className={styles.gameMenuIcon} />
+                          <GameMenuIcon game="doodle" className={styles.gameMenuIcon} />
                           <span>Doodle</span>
                         </button>
                         <button
@@ -3898,7 +3965,7 @@ export default function ChatPageDetails() {
                           role="menuitem"
                           onClick={handleOpenGuess}
                         >
-                          <GameIcon game="guess" className={styles.gameMenuIcon} />
+                          <GameMenuIcon game="guess" className={styles.gameMenuIcon} />
                           <span>{tGuess("title")}</span>
                         </button>
                         <button
@@ -3907,8 +3974,17 @@ export default function ChatPageDetails() {
                           role="menuitem"
                           onClick={handleOpenPuzzle}
                         >
-                          <GameIcon game="puzzle" className={styles.gameMenuIcon} />
+                          <GameMenuIcon game="puzzle" className={styles.gameMenuIcon} />
                           <span>{tPuzzle("title")}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.gameMenuItem}
+                          role="menuitem"
+                          onClick={handleOpenQuiz}
+                        >
+                          <GameMenuIcon game="quiz" className={styles.gameMenuIcon} />
+                          <span>{tQuiz("title")}</span>
                         </button>
                         <button
                           type="button"
@@ -3916,7 +3992,7 @@ export default function ChatPageDetails() {
                           role="menuitem"
                           onClick={handleOpenFlock}
                         >
-                          <GameIcon game="flock" className={styles.gameMenuIcon} />
+                          <GameMenuIcon game="flock" className={styles.gameMenuIcon} />
                           <span>{tFlock("title")}</span>
                         </button>
                       </div>
@@ -4202,11 +4278,22 @@ export default function ChatPageDetails() {
                   <span className={styles.profilePreviewFactLabel}>
                     {t("profileLastRead")}
                   </span>
-                  <span className={styles.profilePreviewFactValueMuted}>
-                    {t("profileNoData")}
+                  <span
+                    className={
+                      profileModalLastRead
+                        ? styles.profilePreviewFactValue
+                        : styles.profilePreviewFactValueMuted
+                    }
+                  >
+                    {profileModalLastRead ?? t("profileNoData")}
                   </span>
                 </div>
               </div>
+
+              <ProfileProgress
+                stats={profileStatsQuery.data}
+                loading={profileStatsQuery.isLoading}
+              />
 
               {peekProfileUserId ? (
                 <button
@@ -4264,6 +4351,21 @@ export default function ChatPageDetails() {
             }
             soloOnly={roomId === GLOBAL_ROOM_ID}
             onClose={() => setIsGuessOpen(false)}
+          />
+        ) : null}
+        {isQuizOpen ? (
+          <BibleQuizDuel
+            open
+            roomId={effectiveSocketRoomId}
+            // eslint-disable-next-line react-hooks/refs -- як і Doodle: підписуємось на поточний живий сокет кімнати
+            socket={isSocketConnected ? socketRef.current : null}
+            userId={user?.id ?? ""}
+            peerName={
+              directChatTargetUser?.nickname ??
+              directChatTargetUser?.username ??
+              t("peerFallback")
+            }
+            onClose={() => setIsQuizOpen(false)}
           />
         ) : null}
         {isPuzzleOpen ? (
