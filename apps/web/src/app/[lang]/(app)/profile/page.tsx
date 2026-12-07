@@ -45,6 +45,7 @@ import { ShieldCheck } from "lucide-react";
 import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
 import { createPortal } from "react-dom";
 import ProfileCollection from "@/components/ProfileCollection/ProfileCollection";
+import FriendsSection from "@/components/Friends/FriendsSection";
 import { useTranslations } from "next-intl";
 import BubbleStyleSettings, { BubbleStyleRow } from "@/components/BubbleStyleSettings/BubbleStyleSettings";
 import { ProfileEditRow, SnowRow } from "@/components/ChatPrefs/ChatPrefsRows";
@@ -772,6 +773,8 @@ export default function ProfilePage() {
           </div>
         </div>
       ) : null}
+
+      {user ? <FriendsSection /> : null}
 
       {user ? <ProfileCollection userId={user.id} editable /> : null}
 

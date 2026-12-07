@@ -117,6 +117,11 @@ describe('ChatGateway', () => {
       messagesService as never,
       pushService as never,
       { ensureLoaded: jest.fn() } as never,
+      {
+        friendIds: jest.fn().mockResolvedValue(new Set()),
+        peekFriendIds: jest.fn().mockReturnValue(new Set()),
+        onChange: jest.fn(),
+      } as never,
     );
 
     roomEmit = jest.fn();

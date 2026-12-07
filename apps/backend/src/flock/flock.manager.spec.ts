@@ -551,4 +551,54 @@ describe('FlockManager', () => {
       });
     });
   });
+
+  describe('друзья на арене', () => {
+    const withFriends = (friends: Record<string, string[]>) => {
+      const sent: { key: string; event: string; payload: any }[] = [];
+      const mgr = new FlockManager(
+        (key, event, payload) => sent.push({ key, event, payload }),
+        Math.random,
+        () => 1_000_000,
+        { getFriendIds: (id) => (friends[id] ? new Set(friends[id]) : undefined) },
+      );
+      return { mgr, sent };
+    };
+    const stepFor = (mgr: FlockManager, ticks: number) => {
+      const arena = mgr._arena(1)!;
+      for (let i = 0; i < ticks; i++) arena.step();
+    };
+
+    it('шлёт каждому pid его друзей на арене только при изменении; чужим и без друзей - ничего', () => {
+      const { mgr, sent } = withFriends({ u1: ['u2', 'ghost'], u2: ['u1'], u3: [] });
+      const r1 = mgr.join('c1', 'u1', 'A', 1);
+      const r2 = mgr.join('c2', 'u2', 'B', 1);
+      mgr.join('c3', 'u3', 'C', 1);
+      if (!r1.ok || !r2.ok) throw new Error('join');
+      stepFor(mgr, C.tickHz * 3);
+      const fr = (key: string) => sent.filter((m) => m.key === key && m.event === 'fr');
+      expect(fr('c1')).toEqual([{ key: 'c1', event: 'fr', payload: { p: [r2.pid] } }]);
+      expect(fr('c2')).toEqual([{ key: 'c2', event: 'fr', payload: { p: [r1.pid] } }]);
+      expect(fr('c3')).toHaveLength(0);
+      mgr.dispose();
+    });
+
+    it('друг вышел - приходит пустой список; кэш друзей ещё не загружен - молчим', () => {
+      const { mgr, sent } = withFriends({ u1: ['u2'], u2: ['u1'] });
+      mgr.join('c1', 'u1', 'A', 1);
+      mgr.join('c2', 'u2', 'B', 1);
+      stepFor(mgr, C.tickHz * 3);
+      sent.length = 0;
+      mgr.leave('c2');
+      stepFor(mgr, C.tickHz * 3);
+      expect(sent.filter((m) => m.key === 'c1' && m.event === 'fr')).toEqual([{ key: 'c1', event: 'fr', payload: { p: [] } }]);
+      mgr.dispose();
+    });
+
+    it('«Я тут» (id 13) принимается как обычная фраза', () => {
+      const { mgr } = withFriends({});
+      mgr.join('c1', 'u1', 'A', 1);
+      expect(mgr.say('c1', 13)).toBe(true);
+      mgr.dispose();
+    });
+  });
 });

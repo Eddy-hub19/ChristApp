@@ -43,6 +43,7 @@ import {
 import { MessageType } from '@prisma/client';
 import { ACCEPTED_CHAT_REACTIONS } from 'src/common/chat-reactions';
 import { PUBLIC_USER_SELECT } from 'src/common/public-user';
+import { FriendsService } from 'src/friends/friends.service';
 
 const SOCKET_USER_SELECT = {
   ...PUBLIC_USER_SELECT,
@@ -270,6 +271,7 @@ export class ChatGateway
     private messagesService: MessagesService,
     private pushService: PushService,
     private puzzleImages: PuzzleUserImagesService,
+    private friends: FriendsService,
   ) {}
 
   // userId → timestamps of suspicious attempts
@@ -283,6 +285,7 @@ export class ChatGateway
 
   private unsubscribePresence: (() => void) | null = null;
   private unsubscribeActivity: (() => void) | null = null;
+  private unsubscribeFriends: (() => void) | null = null;
 
   /** true після onModuleDestroy — щоб відкладені задачі (напр. sweeper ігрової активності) не запускались знову. */
   private destroyed = false;
@@ -297,9 +300,13 @@ export class ChatGateway
       this.publishPresenceChange(change),
     );
     presence.start();
-    // «Играет / смотрит кино / слушает радио»: изменение уходит всем сразу (шапка чата, список чатов)
+    // «Играет / смотрит кино / слушает радио»: изменение видят только друзья (шапка чата, список чатов)
     this.unsubscribeActivity = userActivity.onChange((change) =>
-      this.server.emit('userActivityChanged', change),
+      this.emitToFriends(change.userId, 'userActivityChanged', change),
+    );
+    // Дружба изменилась: затронутым людям сразу пересылаем, кого они теперь видят в сети, и просим клиент обновить список
+    this.unsubscribeFriends = this.friends.onChange((ids) =>
+      this.publishFriendsChanged(ids),
     );
   }
 
@@ -309,6 +316,8 @@ export class ChatGateway
     this.unsubscribePresence = null;
     this.unsubscribeActivity?.();
     this.unsubscribeActivity = null;
+    this.unsubscribeFriends?.();
+    this.unsubscribeFriends = null;
     presence.stop();
     this.lastSeen.dispose();
     for (const timer of this.pendingReadSync.values()) clearTimeout(timer);
@@ -331,32 +340,72 @@ export class ChatGateway
     this.server.emit('userBubbleStyleChanged', { userId, bubbleStyle });
   }
 
-  /** Зміна онлайну розсилається всім одразу: шапка чату, список чатів, учасники кінотеатру, панель учасників. */
+  /**
+   * Сеть и статус видят только друзья: событие уходит в персональные комнаты `user:<id>` друзей человека (одним вызовом, без
+   * перебора всех сокетов). Всем остальным уходит лишь общий счётчик «онлайн».
+   */
   private publishPresenceChange(change: PresenceChange) {
     if (!change.isOnline) {
       // Пишемо лише при переході в офлайн і не частіше за раз на 15 с на людину (швидке «згорнув-розгорнув»).
       this.lastSeen.schedule(change.userId, change.lastSeenAt ?? new Date());
     }
-    this.server.emit('userPresenceChanged', {
+    this.server.emit('onlineCount', presence.onlineUserIds().length);
+    this.emitToFriends(change.userId, 'userPresenceChanged', {
       userId: change.userId,
       isOnline: change.isOnline,
       lastSeenAt: change.lastSeenAt?.toISOString() ?? null,
     });
-    this.emitOnlinePresence();
   }
 
-  private onlinePresencePayload() {
-    const userIds = presence.onlineUserIds();
-    return { userIds, count: userIds.length, activities: userActivity.snapshot() };
+  /** Событие всем друзьям человека (кэш друзей в памяти; ошибка БД не должна ронять обработчик присутствия). */
+  private emitToFriends(userId: string, event: string, payload: unknown) {
+    const peek = this.friends.peekFriendIds(userId);
+    const send = (ids: ReadonlySet<string>) => {
+      if (ids.size === 0) return;
+      const rooms: string[] = [];
+      for (const id of ids) rooms.push(`user:${id}`);
+      this.server.to(rooms).emit(event, payload);
+    };
+    if (peek) return send(peek);
+    void this.friends
+      .friendIds(userId)
+      .then(send)
+      .catch((err) =>
+        console.error('[WS] emitToFriends failed:', err instanceof Error ? err.message : err),
+      );
   }
 
-  private emitOnlinePresence(
-    target: { emit: (event: string, ...args: unknown[]) => unknown } = this
-      .server,
+  /**
+   * Снимок для одного человека: кто из ЕГО друзей в сети и чем заняты. `count` - общий онлайн (одно число, не список).
+   * Идём по друзьям, а не по всем онлайн: цена зависит от числа друзей.
+   */
+  private async emitOnlinePresence(
+    target: { emit: (event: string, ...args: unknown[]) => unknown },
+    userId: string,
   ) {
-    const payload = this.onlinePresencePayload();
-    target.emit('onlineCount', payload.count);
-    target.emit('onlineUsers', payload);
+    try {
+      const friends = await this.friends.friendIds(userId);
+      const userIds: string[] = [];
+      const activities: Record<string, unknown> = {};
+      for (const id of friends) {
+        if (presence.isOnline(id)) userIds.push(id);
+        const activity = userActivity.get(id);
+        if (activity) activities[id] = activity;
+      }
+      const count = presence.onlineUserIds().length;
+      target.emit('onlineCount', count);
+      target.emit('onlineUsers', { userIds, count, activities });
+    } catch (err) {
+      console.error('[WS] emitOnlinePresence failed:', err instanceof Error ? err.message : err);
+    }
+  }
+
+  private publishFriendsChanged(userIds: string[]) {
+    for (const id of userIds) {
+      const room = this.server.to(`user:${id}`);
+      room.emit('friends:changed', {});
+      void this.emitOnlinePresence(room, id);
+    }
   }
 
   private isAttackPayload(content: string): boolean {
@@ -561,7 +610,7 @@ export class ChatGateway
 
       // Сокет не рахується онлайном, поки клієнт не пришле `presence:state` (застосунок видно); новому
       // клієнту одразу віддаємо поточний список, далі зміни приходять розсилкою.
-      this.emitOnlinePresence(client);
+      void this.emitOnlinePresence(client, user.id);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       console.error('[WS] Post-connect initialization error:', reason);
@@ -2149,7 +2198,7 @@ export class ChatGateway
       client.emit('error', 'Не авторизован');
       return;
     }
-    this.emitOnlinePresence(client);
+    await this.emitOnlinePresence(client, user.id);
   }
 
   // ================= МОЇ КІМНАТИ =================
@@ -2821,6 +2870,7 @@ export class ChatGateway
         },
       });
 
+      const friendIds = await this.friends.friendIds(userId);
       return rooms
         .filter(
           (room) =>
@@ -2848,7 +2898,10 @@ export class ChatGateway
                     username: directPeer.username,
                     nickname: directPeer.nickname,
                     avatarUrl: directPeer.avatarUrl,
-                    lastSeenAt: directPeer.lastSeenAt?.toISOString() ?? null,
+                    // «был в сети» видят только друзья
+                    lastSeenAt: friendIds.has(directPeer.id)
+                      ? (directPeer.lastSeenAt?.toISOString() ?? null)
+                      : null,
                   },
                 }
               : {}),

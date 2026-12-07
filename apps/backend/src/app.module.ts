@@ -13,6 +13,7 @@ import { AdminModule } from './admin/admin.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { PuzzleUserImagesModule } from './chat/puzzle/user-images/puzzle-user-images.module';
 import { WatchPartyModule } from './watch-party/watch-party.module';
+import { FriendsModule } from './friends/friends.module';
 import { FlockModule } from './flock/flock.module';
 import { RadioModule } from './radio/radio.module';
 import { MusicImportModule } from './music-import/music-import.module';
@@ -36,6 +37,7 @@ import { LopukhinParserModule } from './parser/lopukhin/lopukhin-parser.module';
     PuzzleUserImagesModule,
     WatchPartyModule,
     FlockModule,
+    FriendsModule,
     RadioModule,
     MusicImportModule,
     BackgroundsModule,

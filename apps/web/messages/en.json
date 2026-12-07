@@ -2813,5 +2813,21 @@
     "resultTop": "Excellent knowledge of Scripture!",
     "resultGood": "Good result!",
     "resultTry": "Give it another try"
+  },
+  "friends": {
+    "title": "Friends",
+    "add": "Add friend",
+    "requestSent": "Request sent",
+    "cancel": "Cancel",
+    "accept": "Accept",
+    "decline": "Decline",
+    "friends": "Friends",
+    "remove": "Remove friend",
+    "removeConfirm": "Remove",
+    "keep": "Keep",
+    "incoming": "Friend requests",
+    "outgoing": "Sent requests",
+    "empty": "No friends yet. Open a person's profile and tap “Add friend”.",
+    "onlineCount": "{count} online"
   }
 }

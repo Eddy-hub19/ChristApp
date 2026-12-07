@@ -28,7 +28,7 @@ import {
   type DecodedBoard,
   type DecodedState,
 } from "./flockProtocol";
-import { PHRASE_MAX_MS } from "./flockPhrases";
+import { FRIEND_PING_MS, PHRASE_MAX_MS } from "./flockPhrases";
 import type { LavaBurn, LavaGeom } from "./flockLava";
 import { clampToColiseum, parseColiseum, type ColiseumGeo, type ColiseumHud } from "./flockColiseum";
 import { createSky, onCloud as skyOnCloud, skyTime, type SkyState, type SkyWelcome } from "./flockSky";
@@ -347,6 +347,10 @@ export class FlockModel {
   death: DeathAnim | null = null;
   effects: ActiveEffect[] = [];
   /** pid -> активна швидка фраза: id і локальний час (годинник кадру) її кінця. Прибирається, коли гравець зник із зони. */
+  /** pid овечек на арене, которые являются друзьями игрока (шлёт сервер, событие `fr`; Set заменяется целиком). */
+  friends: ReadonlySet<number> = new Set();
+  /** pid друга -> «Я тут»: имя и локальный конец показа стрелки. Только для друзей. */
+  readonly friendPings = new Map<number, { name: string; end: number }>();
   readonly phrases = new Map<number, { id: number; end: number; /** Свій текст (id = 0). */ text?: string }>();
   /** pid -> локальний час (Date.now), коли пауза гравця спливе. */
   readonly pausedUntil = new Map<number, number>();
@@ -990,6 +994,33 @@ export class FlockModel {
     if (end <= recvMs) return;
     this.phrases.set(e.p, { id: e.i, end: Math.min(end, cap) });
     this.soundPhrase(e.p);
+  }
+
+  /** Событие `fr`: какие pid арены - друзья. Стрелки к тем, кто перестал быть другом (или вышел с арены), гасим. */
+  applyFriends(msg: unknown) {
+    const list = (msg as { p?: unknown } | null)?.p;
+    if (!Array.isArray(list)) return;
+    const next = new Set<number>();
+    for (const v of list) if (typeof v === "number" && Number.isInteger(v)) next.add(v);
+    this.friends = next;
+    for (const pid of this.friendPings.keys()) if (!next.has(pid)) this.friendPings.delete(pid);
+  }
+
+  /** Друг сказал «Я тут» (лента `qf`, её получают все на арене): показываем стрелку к нему. Не-друзья игнорируются. */
+  applyFriendHere(pid: number, name: string, recvMs: number = this.localNow) {
+    if (!this.friends.has(pid) || pid === this.cfg.pid) return;
+    this.friendPings.set(pid, { name, end: recvMs + FRIEND_PING_MS });
+  }
+
+  /** Где сейчас друг: живая клетка, если она в зоне видимости, иначе точка с мини-карты (раз в ~1.5 с). null - позиция неизвестна. */
+  friendPosition(pid: number): { x: number; y: number } | null {
+    let best: RCell | null = null;
+    for (const c of this.cells.values()) if (c.pid === pid && (!best || c.mass > best.mass)) best = c;
+    if (best) return { x: best.x, y: best.y };
+    const e = this.board.map.find((m) => m.pid === pid);
+    if (!e) return null;
+    const cell = this.cfg.world / 256;
+    return { x: e.x * cell + cell / 2, y: e.y * cell + cell / 2 };
   }
 
   /** Подія `qt` (свій текст): ({p: pid, x: текст, t: кінець у часі сервера}). Замінює попередню хмаринку гравця. */

@@ -17,9 +17,18 @@ export function usePresenceOnline(enabled = true) {
     const onOnline = (payload: OnlinePayload) => {
       setOnlineIds(new Set(Array.isArray(payload?.userIds) ? payload.userIds : []));
     };
+    // Сервер шлёт снимок лишь при подключении и смене дружбы, дальше - события по друзьям: применяем их по одному.
     const onChanged = (payload: PresencePayload) => {
       const { userId, isOnline, lastSeenAt } = payload ?? {};
-      if (!userId || isOnline || !lastSeenAt) return;
+      if (!userId) return;
+      setOnlineIds((prev) => {
+        if (prev.has(userId) === Boolean(isOnline)) return prev;
+        const next = new Set(prev);
+        if (isOnline) next.add(userId);
+        else next.delete(userId);
+        return next;
+      });
+      if (isOnline || !lastSeenAt) return;
       setLastSeenById((prev) => new Map(prev).set(userId, lastSeenAt));
     };
     socket.on("onlineUsers", onOnline);

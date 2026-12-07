@@ -222,4 +222,30 @@ describe("FlockModel", () => {
       expect(r.steps.filter((x) => x === 0).length).toBeLessThan(40); // завмирання лише на час самої затримки
     });
   });
+
+  it("друзья: «Я тут» даёт стрелку только друзьям, позиция - живая клетка или точка с мини-карты", () => {
+    const m = new FlockModel(cfg);
+    m.applyState(base());
+    m.applyFriendHere(7, "Ann", 1000);
+    expect(m.friendPings.size).toBe(0); // 7 пока не друг
+
+    m.applyFriends({ p: [7, 8, "x"] });
+    expect([...m.friends].sort()).toEqual([7, 8]);
+    m.applyFriendHere(7, "Ann", 1000);
+    m.applyFriendHere(1, "me", 1000); // себя не указываем
+    expect([...m.friendPings.keys()]).toEqual([7]);
+
+    // не в зоне видимости: берём ячейку мини-карты (256 ячеек на мир 3200 -> 12.5 на ячейку, центр ячейки)
+    m.board = { top: [], alive: 2, map: [{ pid: 7, x: 128, y: 64, size: 10 }] };
+    expect(m.friendPosition(7)).toEqual({ x: 128 * 12.5 + 6.25, y: 64 * 12.5 + 6.25 });
+    expect(m.friendPosition(99)).toBeNull();
+
+    // клетка в зоне видимости точнее мини-карты
+    m.applyState(base({ players: [{ pid: 1, skin: 0, bot: false, name: "me" }, { pid: 7, skin: 1, bot: false, name: "Ann" }], cells: [{ id: 1, pid: 1, x: 500, y: 500, mass: 30, fx: 0 }, { id: 2, pid: 7, x: 800, y: 900, mass: 40, fx: 0 }] }));
+    expect(m.friendPosition(7)).toEqual({ x: 800, y: 900 });
+
+    // перестал быть другом: стрелка исчезает
+    m.applyFriends({ p: [8] });
+    expect(m.friendPings.size).toBe(0);
+  });
 });

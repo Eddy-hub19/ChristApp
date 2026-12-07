@@ -77,6 +77,8 @@ type Hud = {
   rank: number;
   alive: number;
   top: { pid: number; mass: number; name: string; bot?: boolean }[];
+  /** pid друзей на арене (подсветка в таблице лидеров). */
+  friends: ReadonlySet<number>;
   /** Держатель серії днів на 1-му місці (pid на арені) і скільки днів. */
   streak: { pid: number; days: number } | null;
   selfPid: number;
@@ -105,7 +107,7 @@ type Hud = {
 /** Ключи названий карт (flock.mapNames) по номеру карты FLOCK_MAPS (индекс 11 свободен: карта «Затонулые руины» удалена). */
 const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces", "terraces", "swamp", "snowvillage"] as const;
 
-const EMPTY_HUD: Hud = { total: 0, rank: 0, alive: 0, top: [], streak: null, selfPid: 0, effects: [], arenaId: null, sprintSupported: false, sprintReady: false, sprintActive: false, circle: null, wind: null, pipeCalled: false, castle: null, coliseum: null, snow: null, race: null };
+const EMPTY_HUD: Hud = { total: 0, rank: 0, alive: 0, top: [], friends: new Set(), streak: null, selfPid: 0, effects: [], arenaId: null, sprintSupported: false, sprintReady: false, sprintActive: false, circle: null, wind: null, pipeCalled: false, castle: null, coliseum: null, snow: null, race: null };
 const MINIMAP_SIZE = 96;
 /** Максимум пікселів буфера ігрового канвасу (≈1080p): вище - зменшуємо ефективний DPR, вигляд майже не змінюється. */
 const MAX_CANVAS_PX = 2_400_000;
@@ -1266,6 +1268,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         rank: model.rank(),
         alive: model.board.alive,
         top: model.board.top,
+        friends: model.friends,
         streak: model.streak,
         selfPid: model.cfg.pid,
         arenaId: model.cfg.arenaId,
@@ -1762,9 +1765,9 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
             {boardCollapsed ? null : (
             <span className={styles.boardRows}>
               {hud.top.map((p, i) => (
-                <span key={p.pid} className={`${styles.boardRow} ${p.bot ? styles.boardBot : styles.boardHuman} ${p.pid === hud.selfPid ? styles.me : ""}`}>
+                <span key={p.pid} className={`${styles.boardRow} ${p.bot ? styles.boardBot : styles.boardHuman} ${p.pid === hud.selfPid ? styles.me : ""} ${hud.friends.has(p.pid) ? styles.boardFriend : ""}`}>
                   <span className={styles.boardPos}>{i + 1}.</span>
-                  <span className={styles.boardName}>{p.name}</span>
+                  <span className={styles.boardName}>{hud.friends.has(p.pid) ? `♥ ${p.name}` : p.name}</span>
                   {hud.streak && hud.streak.pid === p.pid ? (
                     <span className={styles.boardStreak} title={t("hud.streakTitle", { days: hud.streak.days })}>
                       <Crown size={11} aria-hidden /> {t("hud.streakDays", { days: hud.streak.days })}

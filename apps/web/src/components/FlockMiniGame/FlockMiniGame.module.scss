@@ -182,6 +182,11 @@
   .boardBot .boardName {
     color: rgba(255, 255, 255, 0.5);
   }
+  /* друг - зелёным (как кольцо и точка на карте) */
+  .boardFriend .boardName {
+    color: #3fd17a;
+    font-weight: 700;
+  }
   .boardPos {
     width: 18px;
     flex: none;

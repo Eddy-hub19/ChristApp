@@ -873,12 +873,13 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     for (let i = 0; i < VISIBLE.length; i++) {
       const c = VISIBLE[i];
       const r = m.radiusOf(c.mass);
-      if (r * scale < 16) continue;
+      const friend = m.friends.has(c.pid);
+      if (friend) drawFriendRing(ctx, c.x, c.y, r, scale, o.time);
       const meta = m.players.get(c.pid);
-      if (!meta) continue;
+      if (r * scale < 16 || !meta) continue;
       const size = Math.max(11 / scale, Math.min(r * 0.42, 26));
       const boss = isBossSkin(meta.skin);
-      const spr = nameSprite(boss ? `👑 ${meta.name}` : meta.name, meta.bot && meta.skin !== MONSTER_SKIN, size * scale * dpr, theme, boss);
+      const spr = nameSprite(boss ? `👑 ${meta.name}` : friend ? `♥ ${meta.name}` : meta.name, meta.bot && meta.skin !== MONSTER_SKIN, size * scale * dpr, theme, boss);
       const f = size / spr.px;
       const ty = c.y - r * 0.05;
       ctx.drawImage(spr.cv, c.x - spr.centerX * f, ty - (spr.cv.height * f) / 2, spr.cv.width * f, spr.cv.height * f);
@@ -930,6 +931,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     drawNightTop(ctx, m, VISIBLE, scale, o.time, reduce, (pid) => isBossSkin(m.players.get(pid)?.skin ?? -1), (c) => drawCell(ctx, m, c, o, scale));
     ctx.restore();
   }
+  if (m.friendPings.size && !maze) drawFriendArrows(ctx, m, W, H, scale, o.time);
   if (castleMode) drawCastleScreenArrows(ctx, m, W, H, scale, o.time);
   if (maze) drawMazeFinishArrow(ctx, maze, W, H, scale, m.camX, m.camY, o.time);
   drawRainOverlay(ctx, m, W, H, o.time, prefersReducedMotion());
@@ -1060,6 +1062,85 @@ function drawPauseBadge(ctx: CanvasRenderingContext2D, m: FlockModel, c: RCell, 
   }
 }
 
+const FRIEND_COLOR = "#3fd17a";
+
+/** Тонкое зелёное кольцо вокруг овечки друга (видно и поверх кустов/скинов, не меняет размер клетки). */
+function drawFriendRing(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, scale: number, time: number) {
+  const pulse = prefersReducedMotion() ? 0 : Math.sin(time * 3) * 0.02;
+  ctx.save();
+  ctx.lineWidth = Math.max(2 / scale, r * 0.07);
+  ctx.strokeStyle = "rgba(255,255,255,0.85)";
+  ctx.beginPath();
+  ctx.arc(x, y, r * (1.1 + pulse) + ctx.lineWidth, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = FRIEND_COLOR;
+  ctx.beginPath();
+  ctx.arc(x, y, r * (1.1 + pulse), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Стрелка к другу, который написал «Я тут»: у края экрана в сторону друга, с именем. Позицию берём живую (клетка в зоне
+ * видимости) или с мини-карты. Когда друг уже на экране - стрелка не нужна (над ним и так облачко и кольцо); в «Ночи» позиций нет.
+ * Последние секунды тает; по истечении записи убираются.
+ */
+function drawFriendArrows(ctx: CanvasRenderingContext2D, m: FlockModel, W: number, H: number, scale: number, time: number) {
+  const pad = 44;
+  for (const [pid, ping] of m.friendPings) {
+    const left = ping.end - m.localNow;
+    if (left <= 0) {
+      m.friendPings.delete(pid);
+      continue;
+    }
+    const pos = m.friendPosition(pid);
+    if (!pos) continue;
+    const sx = W / 2 + (pos.x - m.camX) * scale;
+    const sy = H / 2 + (pos.y - m.camY) * scale;
+    if (sx > pad && sx < W - pad && sy > pad && sy < H - pad) continue;
+    const ang = Math.atan2(pos.y - m.camY, pos.x - m.camX);
+    // точка на краю экрана по лучу из центра (а не просто зажатые координаты: стрелка смотрит точно на друга)
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    const t = Math.min(dx === 0 ? Infinity : (W / 2 - pad) / Math.abs(dx), dy === 0 ? Infinity : (H / 2 - pad) / Math.abs(dy));
+    const ex = W / 2 + dx * t;
+    const ey = H / 2 + dy * t;
+    const bob = prefersReducedMotion() ? 0 : Math.sin(time * 6) * 3;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, left / 2000);
+    ctx.translate(ex, ey);
+    ctx.save();
+    ctx.rotate(ang);
+    ctx.translate(bob, 0);
+    ctx.fillStyle = FRIEND_COLOR;
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(18, 0);
+    ctx.lineTo(-12, -13);
+    ctx.lineTo(-5, 0);
+    ctx.lineTo(-12, 13);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.fill();
+    ctx.restore();
+    // подпись внутрь экрана от стрелки: «♥ имя»
+    ctx.font = '700 13px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(0,0,0,0.65)";
+    ctx.fillStyle = "#fff";
+    const label = `♥ ${ping.name}`;
+    const lw = ctx.measureText(label).width;
+    const lx = Math.max(-ex + 6, Math.min(W - ex - lw - 6, -lw / 2 - dx * (lw / 2 + 22)));
+    const ly = -dy * 26;
+    ctx.strokeText(label, lx, ly);
+    ctx.fillText(label, lx, ly);
+    ctx.restore();
+  }
+}
+
 /** Мінікарта: світ у квадраті `size` px; гравці - точки за масою, ти - з обідком. */
 export function drawMinimap(ctx: CanvasRenderingContext2D, m: FlockModel, size: number, dpr: number, baseTheme: Theme) {
   const theme = mapTheme(baseTheme, m.cfg.map);
@@ -1083,10 +1164,15 @@ export function drawMinimap(ctx: CanvasRenderingContext2D, m: FlockModel, size: 
   if (m.cfg.candy?.river) drawRiverMinimap(ctx, m.cfg.candy.river, size, m.cfg.world);
   if (m.cfg.candy || m.cfg.map === CANDY_MAP_ID) drawCandyMinimap(ctx, m.cfg.candy, m.thorns, (mass) => m.radiusOf(mass), size, m.cfg.world);
   let boss: (typeof m.board.map)[number] | null = null;
+  let friendDots: (typeof m.board.map)[number][] | null = null;
   if (m.cfg.castle) drawCastleMinimap(ctx, m, size);
   for (const p of m.cfg.castle || m.cfg.night ? [] : m.board.map) {
     const own = p.pid === m.cfg.pid;
     if (own) continue; // свою точку малюємо нижче з живих координат, а не з 1-секундного знімка
+    if (m.friends.has(p.pid)) {
+      (friendDots ??= []).push(p); // друзей рисуем поверх остальных своим цветом
+      continue;
+    }
     const meta = m.players.get(p.pid);
     if (meta && isBossSkin(meta.skin)) {
       boss = p; // Вожака рисуем последним и крупнее, чтобы он не терялся среди ботов
@@ -1096,6 +1182,27 @@ export function drawMinimap(ctx: CanvasRenderingContext2D, m: FlockModel, size: 
     ctx.fillStyle = meta?.bot ? "rgba(120,130,125,0.8)" : "rgba(235,120,120,0.9)";
     circle(ctx, p.x * k, p.y * k, r);
     ctx.fill();
+  }
+  if (friendDots) {
+    for (const p of friendDots) {
+      const fx = p.x * k;
+      const fy = p.y * k;
+      const pinged = m.friendPings.has(p.pid);
+      if (pinged) {
+        // «Я тут»: расходящееся кольцо вокруг точки друга
+        const ph = (m.localNow / 900) % 1;
+        ctx.strokeStyle = `rgba(63,209,122,${(1 - ph) * 0.9})`;
+        ctx.lineWidth = 1.4;
+        circle(ctx, fx, fy, 4 + ph * 7);
+        ctx.stroke();
+      }
+      ctx.fillStyle = FRIEND_COLOR;
+      circle(ctx, fx, fy, Math.max(3, Math.min(6.5, p.size / 14 + 1)));
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
   }
   if (boss) {
     ctx.fillStyle = BOSS_MARK_COLOR;

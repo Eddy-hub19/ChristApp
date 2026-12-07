@@ -17,6 +17,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { normalizeUsernameHandle } from './username.util';
 import { PUBLIC_USER_PROFILE_SELECT } from '../common/public-user';
+import { FriendsService } from '../friends/friends.service';
 import { canUseBubbleStyles } from '../config/bubble-styles';
 
 const ACTIVITY_CACHE_MS = 60_000;
@@ -46,23 +47,30 @@ const profileSelect = {
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private friends: FriendsService,
+  ) {}
 
-  // Отримати всіх користувачів
-  async getAllUsers() {
-    const [users, activity] = await Promise.all([
+  // Отримати всіх користувачів. «Був у мережі» бачать лише друзі (і сам користувач): в решти lastSeenAt = null.
+  async getAllUsers(viewerId: string) {
+    const [users, activity, friendIds] = await Promise.all([
       this.prisma.user.findMany({
         // справочник виден всем: без email и прочего приватного
         select: PUBLIC_USER_PROFILE_SELECT,
         orderBy: { createdAt: 'asc' },
       }),
       this.getLastActivityByUser(),
+      this.friends.friendIds(viewerId),
     ]);
     // `lastSeenAt` пишеться лише при відключенні сокета; у кого його ще немає, відновлюємо
     // з останнього повідомлення чи входу — щоб список учасників мав чесний порядок.
     return users.map((user) => ({
       ...user,
-      lastSeenAt: latestDate(user.lastSeenAt, activity.get(user.id)) ?? null,
+      lastSeenAt:
+        user.id === viewerId || friendIds.has(user.id)
+          ? (latestDate(user.lastSeenAt, activity.get(user.id)) ?? null)
+          : null,
     }));
   }
 
@@ -98,7 +106,7 @@ export class UsersService {
   }
 
   // Отримати одного користувача за id
-  async getUserById(id: string) {
+  async getUserById(id: string, viewerId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id },
       select: PUBLIC_USER_PROFILE_SELECT,
@@ -106,6 +114,10 @@ export class UsersService {
 
     if (!user) throw new NotFoundException('Пользователь не найден');
 
+    // «Был в сети» - только друзьям и самому пользователю
+    if (id !== viewerId && !(await this.friends.areFriends(viewerId, id))) {
+      return { ...user, lastSeenAt: null };
+    }
     return user;
   }
 

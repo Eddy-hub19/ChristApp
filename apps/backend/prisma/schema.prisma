@@ -55,6 +55,8 @@ model User {
   voiceListens      VoiceMessageListen[] @relation("VoiceListens")
   avatarLikesReceived AvatarLike[] @relation("AvatarLikeTarget")
   avatarLikesGiven    AvatarLike[] @relation("AvatarLikeLiker")
+  friendshipsSent     Friendship[] @relation("FriendshipRequester")
+  friendshipsReceived Friendship[] @relation("FriendshipAddressee")
   hostedWatchRooms    WatchRoom[]       @relation("WatchRoomHost")
   watchMemberships    WatchRoomMember[] @relation("WatchRoomMemberUser")
   watchMessages       WatchMessage[]
@@ -90,6 +92,24 @@ model AvatarLike {
 
   @@unique([targetUserId, likerUserId])
   @@index([targetUserId])
+}
+
+/// Дружба: заявка (accepted = false) от requester к addressee; после принятия accepted = true.
+/// Пара уникальна в одну сторону; обратную заявку сервис превращает в принятие, поэтому дублей A->B и B->A нет.
+/// Друзья видят друг у друга «в сети» и статус (чем занят), друг на карте «Отары» подсвечивается.
+model Friendship {
+  id          String   @id @default(uuid())
+  requesterId String
+  addresseeId String
+  accepted    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  acceptedAt  DateTime?
+  requester   User     @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee   User     @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, accepted])
+  @@index([requesterId, accepted])
 }
 
 /// Внешний способ входа (сейчас только Google). `providerId` = Google `sub`; email показываем лишь владельцу.

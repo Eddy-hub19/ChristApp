@@ -17,6 +17,7 @@ import { AUTH_CHANGED_EVENT, getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
 import { attachPresenceReporter } from "@/lib/presenceReporter";
 import { attachBubbleStyleListener } from "@/lib/bubbleStyles";
+import { attachFriendsListener } from "@/lib/friendsSocket";
 import { usePathname } from "@/i18n/navigation";
 import { getCinemaSessionActive, subscribeCinemaSession } from "@/lib/cinemaSessionStore";
 import { track } from "@/lib/analytics";
@@ -58,6 +59,7 @@ const PresenceSocketProvider = ({ children }: PresenceSocketProviderProps) => {
   const currentTokenRef = useRef<string | null>(null);
   const detachPresenceRef = useRef<(() => void) | null>(null);
   const detachBubbleRef = useRef<(() => void) | null>(null);
+  const detachFriendsRef = useRef<(() => void) | null>(null);
   const [socket, setSocket] = useState<PresenceSocket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
 
@@ -67,6 +69,8 @@ const PresenceSocketProvider = ({ children }: PresenceSocketProviderProps) => {
       detachPresenceRef.current = null;
       detachBubbleRef.current?.();
       detachBubbleRef.current = null;
+      detachFriendsRef.current?.();
+      detachFriendsRef.current = null;
     };
 
     const disconnectSocket = () => {
@@ -134,6 +138,7 @@ const PresenceSocketProvider = ({ children }: PresenceSocketProviderProps) => {
       // «Онлайн» = застосунок видно, а не «сокет підключений» — див. presenceReporter.
       detachPresenceRef.current = attachPresenceReporter(nextSocket);
       detachBubbleRef.current = attachBubbleStyleListener(nextSocket, queryClient);
+      detachFriendsRef.current = attachFriendsListener(nextSocket, queryClient);
 
       socketRef.current = nextSocket;
       setSocket(nextSocket);

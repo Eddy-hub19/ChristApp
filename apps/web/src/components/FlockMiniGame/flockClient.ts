@@ -9,6 +9,7 @@ import type { Dir } from "./flockInputMath";
 import { resultsOf, type RaceEventMsg, type RaceFrameMsg, type RaceResultsMsg, type RaceRewardMsg, type RaceRoundMsg, type RaceRosterMsg } from "./flockRaceNet";
 import type { RaceResults } from "./flockRace";
 import { playFlockSound } from "./flockSound";
+import { FRIEND_HERE_ID } from "./flockPhrases";
 import { attachFlockSounds } from "./flockSoundDirector";
 import {
   clearFlockSession,
@@ -475,8 +476,18 @@ export class FlockClient {
         if (typeof rw?.rubies === "number") this.opts.onRaceReward?.(rw);
       });
     });
+    // сервер: какие овечки арены - друзья этого игрока (приходит при изменении, не в каждом пакете)
+    socket.on("fr", (msg: unknown) => {
+      this.later(() => this.model?.applyFriends(msg));
+    });
     socket.on("qf", (msg: Partial<FeedMsg> | null) => {
       if (!msg || typeof msg.p !== "number" || typeof msg.n !== "string" || typeof msg.i !== "number") return;
+      // «Я тут» от друга: стрелка к нему (не-друзья модель игнорирует)
+      if (msg.i === FRIEND_HERE_ID) {
+        const pid = msg.p;
+        const name = msg.n.slice(0, 32);
+        this.later(() => this.model?.applyFriendHere(pid, name, performance.now()));
+      }
       this.opts.onFeed?.({ p: msg.p, n: msg.n.slice(0, 32), i: msg.i, x: typeof msg.x === "string" ? msg.x.slice(0, 80) : undefined, k: typeof msg.k === "number" ? msg.k : 0 });
     });
     socket.on("q", (msg: unknown) => {

@@ -28,6 +28,10 @@ export const queryKeys = {
     status: (userId: string | undefined) =>
       ["push", "status", userId ?? "anonymous"] as const,
   },
+  friends: {
+    list: () => ["friends", "list"] as const,
+    relation: (userId: string) => ["friends", "relation", userId] as const,
+  },
   cinema: {
     root: () => ["watch-rooms"] as const,
     rooms: (userId: string | undefined) =>

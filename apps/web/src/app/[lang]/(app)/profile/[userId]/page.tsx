@@ -12,6 +12,10 @@ import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import { getInitials } from "@/lib/utils";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
 import ProfileCollection from "@/components/ProfileCollection/ProfileCollection";
+import FriendButton from "@/components/Friends/FriendButton";
+import { useFriendPresence } from "@/components/Friends/useFriendPresence";
+import { useFriendRelation } from "@/hooks/useFriends";
+import friendStyles from "@/components/Friends/Friends.module.scss";
 import styles from "./userProfile.module.scss";
 
 type PublicProfile = {
@@ -21,6 +25,8 @@ type PublicProfile = {
   avatarUrl: string | null;
   bio: string | null;
   createdAt: string;
+  /** Только если вы друзья (иначе сервер отдаёт null). */
+  lastSeenAt?: string | null;
 };
 
 async function fetchPublicProfile(id: string): Promise<PublicProfile> {
@@ -50,6 +56,10 @@ export default function UserProfilePage({ params }: { params: Promise<{ userId: 
     retry: false,
   });
 
+  const { data: relation } = useFriendRelation(userId, Boolean(user) && user?.id !== userId);
+  const { isOnline, statusLine } = useFriendPresence();
+  // «в сети» и чем занят человек видят только друзья
+  const status = relation === "friends" && data ? statusLine(data.id, data.lastSeenAt) : "";
   const name = data?.nickname ?? data?.username ?? "";
   return (
     <section className={styles.page}>
@@ -80,7 +90,11 @@ export default function UserProfilePage({ params }: { params: Promise<{ userId: 
             <div className={styles.info}>
               <span className={styles.name}>{name}</span>
               <span className={styles.handle}>@{data.username}</span>
+              {status ? (
+                <span className={`${friendStyles.status} ${isOnline(data.id) ? friendStyles.statusOn : ""}`}>{status}</span>
+              ) : null}
               {data.bio?.trim() ? <p className={styles.bio}>{data.bio.trim()}</p> : null}
+              <FriendButton userId={data.id} />
             </div>
           </div>
           <ProfileCollection userId={data.id} />

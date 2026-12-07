@@ -105,8 +105,8 @@ export class UsersController {
 
   @UseGuards(JwtAuthGuard)
   @Get()
-  getAllUsers() {
-    return this.usersService.getAllUsers();
+  getAllUsers(@Req() req: { user: { id: string } }) {
+    return this.usersService.getAllUsers(req.user.id);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -130,7 +130,10 @@ export class UsersController {
 
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  getUserById(@Param('id') id: string) {
-    return this.usersService.getUserById(id);
+  getUserById(
+    @Param('id') id: string,
+    @Req() req: { user: { id: string } },
+  ) {
+    return this.usersService.getUserById(id, req.user.id);
   }
 }

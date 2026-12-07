@@ -105,11 +105,18 @@ interface Session {
   /** Свій текст: коли востаннє (годинник менеджера) і часи за останню хвилину - ліміти суворіші за готові фрази. */
   lastCustomAt: number;
   customTimes: number[];
+  /** Какие pid в арене - друзья этого игрока: ключ последней отправленной клиенту подсветки друзей (событие `fr`). */
+  friendsSent: string;
   /** Старий клієнт (до v2) не знає про кущі з `welcome` - йому кущі йдуть у кожному пакеті стану. */
   thornsInState: boolean;
 }
 
 export interface FlockHooks {
+  /**
+   * Друзья игрока (id пользователей) из кэша в памяти; undefined - ещё не загружены. Нужны синхронно: по ним арена раз в секунду
+   * сообщает клиенту, какие овечки на арене - друзья (подсветка и стрелка «Я тут»). Сеть и БД тут не трогаем.
+   */
+  getFriendIds?: (userId: string) => ReadonlySet<string> | undefined;
   /** Гравець посів 1-ше місце в «Топ-10» з масою від порога (раз за життя). */
   onTop1?: (userId: string, connKey: string | null) => void;
   /** Гравець з'їв «Вожака» (лише людина з сесією). */
@@ -190,6 +197,7 @@ class Arena {
   packets = 0;
   private expectedAt = 0;
   private lastBoardAt = -Infinity;
+  private lastFriendsAt = -Infinity;
   /** Спільне для всіх глядачів у цьому тіку: рахуємо один раз, а не по разу на кожного гравця. */
   private shared: {
     fx: Map<number, number>;
@@ -1084,6 +1092,7 @@ class Arena {
       sentMs += performance.now() - ts;
       this.packets++;
     };
+    this.syncFriends(send);
     // Таблиця лідерів + мінікарта - одна на всіх, кодується раз і рідко (boardEverySec).
     this.prepareShared();
     const castle = this.castle;
@@ -1255,6 +1264,40 @@ class Arena {
     this.roundMsgs = [];
     this.phase.send += sentMs;
     this.phase.encode += performance.now() - t0 - sentMs;
+  }
+
+  /**
+   * Подсветка друзей: раз в `friends.syncEverySec` каждому игроку шлём список pid его друзей на этой арене (`fr`), но только
+   * если список изменился. Цена - O(min(друзей, игроков арены)) на игрока, без БД; у игроков без друзей - один пустой цикл.
+   * Сам pid друга ничего не раскрывает: имя и позицию клиент и так получает штатно (имя в состоянии, позицию - с мини-карты).
+   */
+  private syncFriends(send: (key: string, ev: string, payload: object) => void) {
+    const getIds = this.hooks.getFriendIds;
+    if (!getIds) return;
+    const nowMs = this.world.now;
+    if (nowMs - this.lastFriendsAt < C.friends.syncEverySec * 1000) return;
+    this.lastFriendsAt = nowMs;
+    for (const s of this.sessions.values()) {
+      if (!s.connKey) continue;
+      const ids = getIds(s.userId);
+      if (!ids) continue; // кэш друзей ещё грузится: оставляем, что клиент уже знает
+      const pids: number[] = [];
+      if (ids.size > 0) {
+        if (ids.size <= this.sessions.size) {
+          for (const id of ids) {
+            const o = this.sessions.get(id);
+            if (o) pids.push(o.pid);
+          }
+        } else {
+          for (const o of this.sessions.values()) if (o !== s && ids.has(o.userId)) pids.push(o.pid);
+        }
+        pids.sort((a, b) => a - b);
+      }
+      const key = pids.join(',');
+      if (key === s.friendsSent) continue;
+      s.friendsSent = key;
+      send(s.connKey, 'fr', { p: pids });
+    }
   }
 
   /** 1-ше місце + маса від порога + ще не нагороджений у цьому житті -> хук (рубіни нараховує лише сервер). */
@@ -1717,6 +1760,7 @@ export class FlockManager {
       lastCustomAt: -Infinity,
       customTimes: [],
       phraseSent: new Map(),
+      friendsSent: '',
     };
     arena.sessions.set(userId, session);
     this.byConn.set(connKey, session);
@@ -1933,6 +1977,7 @@ export class FlockManager {
     s.knownChunks.clear();
     s.knownPlayers.clear();
     s.phraseSent.clear();
+    s.friendsSent = '\0'; // новый сокет: подсветку друзей шлём заново, даже если пустая
     const p = s.arena.world.players.get(s.pid);
     if (p && !p.alive) s.deadSent = false;
     s.arena.race?.setConnected(s.pid, true);
