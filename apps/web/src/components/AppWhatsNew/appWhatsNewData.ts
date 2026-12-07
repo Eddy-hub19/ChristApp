@@ -165,6 +165,13 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "smile", ua: "Друзі", ru: "Друзья", en: "Friends" },
       { icon: "target", ua: "Друг на карті Отари і стрілка «Я тут»", ru: "Друг на карте Отары и стрелка «Я тут»", en: "Friend on the Flock map and an “I'm here” arrow" },
     ],
+  },  {
+    version: 21,
+    date: "2026-12-07",
+    items: [
+      { icon: "bell", ua: "Мережа й статус видно лише друзям", ru: "Сеть и статус видны только друзьям", en: "Online and status visible to friends only" },
+      { icon: "smile", ua: "Овечки-лайки в чаті", ru: "Овечки-лайки в чате", en: "Like sheep in chat" },
+    ],
   },
 ];
 

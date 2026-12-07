@@ -28,6 +28,9 @@ model User {
   lastSeenAt        DateTime?
   /// Короткий опис у профілі (видно в чаті / списку).
   bio               String?   @db.VarChar(500)
+  /// Серия дней подряд (огонёк в профиле): последний засчитанный день (YYYY-MM-DD по календарю клиента) и длина серии.
+  streakLastYmd     String?   @db.VarChar(10)
+  streakCount       Int       @default(0)
   /// Стиль пузырей сообщений отправителя (id из config/bubble-styles.ts), по умолчанию "default".
   bubbleStyle       String    @default("default") @db.VarChar(24)
   /// Личные фоны чата: { v, def: {id, dim}, rooms: { [roomKey]: {id, dim} } } (config/chat-prefs.ts). Видны только владельцу.

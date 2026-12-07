@@ -66,6 +66,9 @@ type ChatWindowProps = {
   canModerateMessages?: boolean;
   /** Прокрутка до повідомлення (наприклад, з прев'ю відповіді). */
   jumpToMessageRef?: MutableRefObject<((messageId: string) => void) | null>;
+  /** Сколько моих сообщений получили реакцию (овечки справа снизу) и обработчик клика по сердечку. */
+  likeAlertCount?: number;
+  onOpenLikeAlert?: () => void;
   /** Медіа, що ще вантажиться або не відправилось (прогрес, скасування, повтор). */
   pendingUploads?: PendingUpload[];
   onCancelUpload?: (localId: string) => void;
@@ -156,6 +159,8 @@ function ChatWindow({
   hideOwnSenderName = false,
   senderNameMode = "inline",
   jumpToMessageRef,
+  likeAlertCount = 0,
+  onOpenLikeAlert,
   pendingUploads,
   onCancelUpload,
   onRetryUpload,
@@ -876,6 +881,26 @@ function ChatWindow({
           onIndexChange={(next) => setViewerImageId(galleryImages[next]?.id ?? null)}
           onClose={() => setViewerImageId(null)}
         />
+      ) : null}
+
+      {likeAlertCount > 0 && onOpenLikeAlert ? (
+        <button
+          type="button"
+          className={`${styles.likeSheep} ${showScrollDown ? styles.likeSheepRaised : ""}`}
+          onClick={onOpenLikeAlert}
+          aria-label={t("likeSheepAria", { count: likeAlertCount })}
+          title={t("likeSheepAria", { count: likeAlertCount })}
+        >
+          <span className={styles.likeSheepStack} aria-hidden>
+            {Array.from({ length: Math.min(3, likeAlertCount) }, (_, i) => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={i} src="/sheep-bubble.webp" alt="" className={styles.likeSheepImg} style={{ left: i * 12, zIndex: i }} draggable={false} />
+            ))}
+          </span>
+          <span className={styles.likeHeart} aria-hidden>
+            ♥<b>{likeAlertCount > 99 ? "99+" : likeAlertCount}</b>
+          </span>
+        </button>
       ) : null}
 
       {showScrollDown ? (

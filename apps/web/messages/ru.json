@@ -930,6 +930,7 @@
     "recentDividerLabel": "Недавние",
     "scrollToLatest": "К новым",
     "scrollToLatestAria": "Прокрутить к новым сообщениям",
+    "likeSheepAria": "Реакции на ваши сообщения: {count}",
     "typingVoiceStatus": "{name} записывает голосовое",
     "typingTextStatus": "{name} печатает",
     "typingTwo": "{first} и {second} печатают",

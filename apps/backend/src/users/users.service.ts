@@ -18,6 +18,7 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { normalizeUsernameHandle } from './username.util';
 import { PUBLIC_USER_PROFILE_SELECT } from '../common/public-user';
 import { FriendsService } from '../friends/friends.service';
+import { applyVisit, effectiveStreak, isPlausibleYmd, sanitizeSeed } from './day-streak';
 import { canUseBubbleStyles } from '../config/bubble-styles';
 
 const ACTIVITY_CACHE_MS = 60_000;
@@ -119,6 +120,30 @@ export class UsersService {
       return { ...user, lastSeenAt: null };
     }
     return user;
+  }
+
+  /**
+   * Засчитывает сегодняшний визит (день - по календарю клиента) и возвращает серию. Идемпотентно в пределах дня.
+   * `seed` - одноразовый перенос серии из старого localStorage: берётся лишь если на сервере серии ещё не было.
+   * Запись условная (compare-and-swap по прежнему дню): две вкладки не засчитают один день дважды.
+   */
+  async recordStreakVisit(userId: string, ymd: unknown, seed?: unknown) {
+    if (!isPlausibleYmd(ymd, Date.now())) throw new BadRequestException('Некорректная дата');
+    const row = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { streakLastYmd: true, streakCount: true },
+    });
+    if (!row) throw new NotFoundException('Пользователь не найден');
+    let prev = { lastYmd: row.streakLastYmd, count: row.streakCount };
+    if (!prev.lastYmd) prev = sanitizeSeed(seed, ymd) ?? prev;
+    const next = applyVisit(prev, ymd);
+    if (next.lastYmd !== row.streakLastYmd || next.count !== row.streakCount) {
+      await this.prisma.user.updateMany({
+        where: { id: userId, streakLastYmd: row.streakLastYmd },
+        data: { streakLastYmd: next.lastYmd, streakCount: next.count },
+      });
+    }
+    return { streak: effectiveStreak(next, ymd), countedToday: next.lastYmd === ymd };
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {

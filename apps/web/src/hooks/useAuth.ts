@@ -162,7 +162,7 @@ export function useAuth(options?: UseAuthOptions) {
       setAuthToken(data.access_token);
       if (data.user) {
         setAuthenticatedUser(data.user);
-        recordDailyVisit();
+        void recordDailyVisit(data.user.id);
       }
       void fetchUsers();
     },
@@ -182,7 +182,7 @@ export function useAuth(options?: UseAuthOptions) {
       }
 
       setAuthenticatedUser(snapshot.user);
-      recordDailyVisit();
+      void recordDailyVisit(snapshot.user.id);
     } catch {
       clearAuthenticatedUser();
     }
@@ -197,7 +197,7 @@ export function useAuth(options?: UseAuthOptions) {
     await refreshToken();
     const me = await fetchCurrentUser();
     replaceUser(me);
-    recordDailyVisit();
+    void recordDailyVisit(me.id);
     void fetchUsers();
   }, [fetchUsers, replaceUser]);
 
@@ -222,7 +222,7 @@ export function useAuth(options?: UseAuthOptions) {
       });
       if (data.user) {
         setAuthenticatedUser(data.user);
-        recordDailyVisit();
+        void recordDailyVisit(data.user.id);
       } else {
         await refreshSession();
       }
@@ -267,7 +267,7 @@ export function useAuth(options?: UseAuthOptions) {
       });
       if (data.user) {
         setAuthenticatedUser(data.user);
-        recordDailyVisit();
+        void recordDailyVisit(data.user.id);
       } else {
         await refreshSession();
       }

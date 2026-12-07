@@ -83,6 +83,63 @@
   }
 }
 
+/* «Лайк-овечки»: кто-то отреагировал на мои сообщения; клик по сердечку ведёт к ним по очереди */
+.likeSheep {
+  position: absolute;
+  right: 14px;
+  bottom: 16px;
+  z-index: 9;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  animation: scrollDownIn 0.22s ease-out;
+  transition: bottom 0.2s;
+}
+
+.likeSheepRaised {
+  bottom: 66px;
+}
+
+.likeSheepStack {
+  position: relative;
+  display: block;
+  width: 70px;
+  height: 46px;
+}
+
+.likeSheepImg {
+  position: absolute;
+  bottom: 0;
+  width: 46px;
+  height: auto;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+  pointer-events: none;
+}
+
+.likeHeart {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #ff4d6d;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 4px 12px -4px rgba(255, 77, 109, 0.7);
+
+  b {
+    font-size: 11px;
+  }
+}
+
 @media (max-width: 720px) {
   .scrollDownButton {
     right: 10px;

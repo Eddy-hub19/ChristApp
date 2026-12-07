@@ -930,6 +930,7 @@
     "recentDividerLabel": "Recent",
     "scrollToLatest": "To latest",
     "scrollToLatestAria": "Scroll to latest messages",
+    "likeSheepAria": "Reactions to your messages: {count}",
     "typingVoiceStatus": "{name} is recording a voice message",
     "typingTextStatus": "{name} is typing",
     "typingTwo": "{first} and {second} are typing",

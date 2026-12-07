@@ -9,7 +9,7 @@ import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
 import { GLOBAL_ROOM_ID } from "@/lib/chatRooms";
 import { buildFlockInviteMessage } from "@/lib/flockInviteMessage";
-import GameIcon from "@/lib/games/gameIcons";
+import GameMenuIcon from "@/lib/games/GameMenuIcon";
 import { openQuickInvite, type QuickInviteClient } from "@/lib/quickInvite";
 import styles from "./GlobalGamesMenu.module.scss";
 
@@ -119,7 +119,7 @@ export default function GlobalGamesMenu({
       {menuOpen ? (
         <div className={menuClassName} role="menu" onClick={(event) => event.stopPropagation()}>
           <button type="button" className={itemClassName} role="menuitem" onClick={openFlock}>
-            <GameIcon game="flock" className={iconClassName} />
+            <GameMenuIcon game="flock" className={iconClassName} />
             <span>{t("flock")}</span>
           </button>
           <button type="button" className={`${itemClassName} ${styles.sub}`} role="menuitem" onClick={callEveryone}>
@@ -127,7 +127,7 @@ export default function GlobalGamesMenu({
             <span>{t("flockCallAll")}</span>
           </button>
           <button type="button" className={itemClassName} role="menuitem" onClick={startGuessSolo}>
-            <GameIcon game="guess" className={iconClassName} />
+            <GameMenuIcon game="guess" className={iconClassName} />
             <span>{t("guessSolo")}</span>
           </button>
         </div>

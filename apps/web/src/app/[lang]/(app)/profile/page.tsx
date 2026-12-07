@@ -8,7 +8,7 @@ import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallba
 import GoogleSettingsRow from "@/components/GoogleSettings/GoogleSettingsRow";
 import AnalyticsSettingsRow from "@/components/AnalyticsSettings/AnalyticsSettingsRow";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
-import { getAppStreak, hasVisitedToday } from "@/lib/appStreak";
+import { APP_STREAK_CHANGED_EVENT, getAppStreak, hasVisitedToday } from "@/lib/appStreak";
 import StreakBadge from "@/components/StreakBadge/StreakBadge";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { USERNAME_REGEX } from "@/lib/formValidation";
@@ -127,8 +127,8 @@ export default function ProfilePage() {
     if (!user) {
       return;
     }
-    setDayStreak(getAppStreak());
-    setStreakCountedToday(hasVisitedToday());
+    setDayStreak(getAppStreak(user.id));
+    setStreakCountedToday(hasVisitedToday(user.id));
   }, [user]);
 
   useEffect(() => {
@@ -136,8 +136,8 @@ export default function ProfilePage() {
       return;
     }
     const sync = () => {
-      setDayStreak(getAppStreak());
-      setStreakCountedToday(hasVisitedToday());
+      setDayStreak(getAppStreak(user.id));
+      setStreakCountedToday(hasVisitedToday(user.id));
     };
     const onVis = () => {
       if (document.visibilityState === "visible") {
@@ -145,9 +145,11 @@ export default function ProfilePage() {
       }
     };
     window.addEventListener("focus", sync);
+    window.addEventListener(APP_STREAK_CHANGED_EVENT, sync);
     document.addEventListener("visibilitychange", onVis);
     return () => {
       window.removeEventListener("focus", sync);
+      window.removeEventListener(APP_STREAK_CHANGED_EVENT, sync);
       document.removeEventListener("visibilitychange", onVis);
     };
   }, [user]);

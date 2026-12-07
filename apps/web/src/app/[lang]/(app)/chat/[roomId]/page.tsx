@@ -81,7 +81,7 @@ import {
 } from "@/lib/chatOutgoing";
 import { isPairGame } from "@/lib/gameInviteMessage";
 import { laterIso } from "@/lib/memberActivity";
-import GameIcon from "@/lib/games/gameIcons";
+import GameMenuIcon from "@/lib/games/GameMenuIcon";
 import GlobalGamesMenu from "@/components/GlobalGamesMenu/GlobalGamesMenu";
 import { PendingReactions } from "@/lib/chatReactionsPending";
 import ReadersSheet from "@/components/ChatShared/ReadersSheet";
@@ -644,6 +644,8 @@ export default function ChatPageDetails() {
   const [gamePingMs, setGamePingMs] = useState<number | null>(null);
   const [socketAuthEpoch, setSocketAuthEpoch] = useState(0);
   const userIdRef = useRef<string | undefined>(undefined);
+  /** Мои сообщения, на которые поставили реакцию, пока я не посмотрел (старые первыми): «лайк-овечки» справа снизу. */
+  const [likeAlerts, setLikeAlerts] = useState<string[]>([]);
   /** Собеседник в личном чате: от его RoomReadState строится отметка «Переглянуто». */
   const directChatTargetUserIdRef = useRef<string | undefined>(undefined);
   /** Применяет данные о прочтении с сервера или из кеша: карта «кто когда дочитал» и, в личном чате, время прочтения собеседником. */
@@ -1953,6 +1955,18 @@ export default function ChatPageDetails() {
         .filter(Boolean) as NonNullable<Message["reactions"]>;
 
       pendingReactions.confirm(payload.messageId);
+      // Чужая реакция на моё сообщение: копим «лайк-овечки» (клик по ним ведёт к таким сообщениям)
+      const reactedMessage = messagesRef.current.find((m) => m.id === payload.messageId);
+      const me = userIdRef.current;
+      if (reactedMessage && me && (reactedMessage.senderId === me || reactedMessage.sender === "me")) {
+        const before = new Set((reactedMessage.reactions ?? []).map((r) => r.id));
+        const fresh = normalizedReactions.some((r) => r.userId !== me && !before.has(r.id));
+        const stillLiked = normalizedReactions.some((r) => r.userId !== me);
+        const id = payload.messageId;
+        setLikeAlerts((prev) =>
+          fresh ? (prev.includes(id) ? prev : [...prev, id]) : !stillLiked && prev.includes(id) ? prev.filter((x) => x !== id) : prev,
+        );
+      }
       rawHistoryRef.current = patchRawMessage(
         rawHistoryRef.current,
         payload.messageId,
@@ -2783,6 +2797,18 @@ export default function ChatPageDetails() {
    */
   const olderLoadAttemptedRef = useRef<Set<string>>(new Set());
   const messagesRef = useRef<Message[]>([]);
+  // другая комната - свои «лайки» там не показываем
+  useEffect(() => {
+    setLikeAlerts([]);
+  }, [roomId]);
+  /** Клик по сердечку: к самому старому непросмотренному лайку, он снимается со списка (дальше - следующий). */
+  const openNextLike = useCallback(() => {
+    setLikeAlerts((prev) => {
+      const [first, ...rest] = prev;
+      if (first) window.setTimeout(() => jumpToMessageRef.current?.(first), 0);
+      return rest;
+    });
+  }, []);
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
@@ -3761,6 +3787,8 @@ export default function ChatPageDetails() {
         useCompactSenderNamesInGlobal ? "compact-above" : "inline"
       }
       jumpToMessageRef={jumpToMessageRef}
+      likeAlertCount={likeAlerts.length}
+      onOpenLikeAlert={openNextLike}
     />
   );
 
@@ -3889,7 +3917,7 @@ export default function ChatPageDetails() {
                           role="menuitem"
                           onClick={() => handleOpenDoodle()}
                         >
-                          <GameIcon game="doodle" className={styles.gameMenuIcon} />
+                          <GameMenuIcon game="doodle" className={styles.gameMenuIcon} />
                           <span>Doodle</span>
                         </button>
                         <button
@@ -3898,7 +3926,7 @@ export default function ChatPageDetails() {
                           role="menuitem"
                           onClick={handleOpenGuess}
                         >
-                          <GameIcon game="guess" className={styles.gameMenuIcon} />
+                          <GameMenuIcon game="guess" className={styles.gameMenuIcon} />
                           <span>{tGuess("title")}</span>
                         </button>
                         <button
@@ -3907,7 +3935,7 @@ export default function ChatPageDetails() {
                           role="menuitem"
                           onClick={handleOpenPuzzle}
                         >
-                          <GameIcon game="puzzle" className={styles.gameMenuIcon} />
+                          <GameMenuIcon game="puzzle" className={styles.gameMenuIcon} />
                           <span>{tPuzzle("title")}</span>
                         </button>
                         <button
@@ -3916,7 +3944,7 @@ export default function ChatPageDetails() {
                           role="menuitem"
                           onClick={handleOpenFlock}
                         >
-                          <GameIcon game="flock" className={styles.gameMenuIcon} />
+                          <GameMenuIcon game="flock" className={styles.gameMenuIcon} />
                           <span>{tFlock("title")}</span>
                         </button>
                       </div>

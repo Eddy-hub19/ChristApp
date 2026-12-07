@@ -97,6 +97,17 @@ export class UsersController {
     return updated;
   }
 
+  /** Засчитать визит за сегодня (дата клиента) и получить серию дней; `seed` - разовый перенос из localStorage. */
+  @UseGuards(JwtAuthGuard)
+  @Post('me/streak')
+  @HttpCode(200)
+  recordStreak(
+    @Req() req: { user: { id: string } },
+    @Body() body: { ymd?: unknown; seed?: unknown },
+  ) {
+    return this.usersService.recordStreakVisit(req.user.id, body?.ymd, body?.seed);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('me/avatar-likes')
   getMyAvatarLikes(@Req() req: { user: { id: string } }) {

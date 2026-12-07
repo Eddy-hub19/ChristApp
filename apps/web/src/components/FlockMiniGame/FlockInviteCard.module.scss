@@ -1,3 +1,25 @@
+// Оформление меняется случайно при каждой загрузке страницы (тема выбирается в FlockInviteCard.tsx): классическая красная, ёлка, иней,
+// ночь, пряник, леденец. Тема - класс на .panel, он переопределяет фон, гирлянду, сугроб и цвет кнопки.
+
+@use "sass:meta";
+@use "sass:string";
+
+@function enc($c) {
+  @return "%23" + string.slice(meta.inspect($c), 2);
+}
+
+@mixin panel-bg($gradient) {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='110'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='12' cy='18' r='1.6' opacity='.8'/%3E%3Ccircle cx='58' cy='8' r='1.1' opacity='.6'/%3E%3Ccircle cx='92' cy='30' r='2' opacity='.85'/%3E%3Ccircle cx='34' cy='58' r='1.2' opacity='.6'/%3E%3Ccircle cx='76' cy='72' r='1.6' opacity='.8'/%3E%3Ccircle cx='100' cy='98' r='1.1' opacity='.6'/%3E%3Ccircle cx='18' cy='94' r='2' opacity='.85'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 110px 110px,
+    $gradient;
+}
+
+@mixin garland($wire, $c1, $c2, $c3, $c4) {
+  &::before {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='20' viewBox='0 0 72 20'%3E%3Cpath d='M0 3 Q18 11 36 3 T72 3' fill='none' stroke='#{enc($wire)}' stroke-width='2'/%3E%3Ccircle cx='9' cy='10' r='4' fill='#{enc($c1)}'/%3E%3Ccircle cx='27' cy='12' r='4' fill='#{enc($c2)}'/%3E%3Ccircle cx='45' cy='10' r='4' fill='#{enc($c3)}'/%3E%3Ccircle cx='63' cy='12' r='4' fill='#{enc($c4)}'/%3E%3C/svg%3E") repeat-x 0 0 / 72px 20px;
+  }
+}
+
 // Карточка-приглашение в «Отару» (пузырь вокруг неё убран): новогодняя красная панель с гирляндой сверху, снегом и сугробом,
 // овечка «Новый год» слева, текст посередине и золотая кнопка «Играть» справа.
 // Ширина строго по пузырю (container query): на узкой ширине кнопка уходит под текст на всю ширину.
@@ -24,9 +46,7 @@
   overflow: hidden;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.45);
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='110'%3E%3Cg fill='%23fff'%3E%3Ccircle cx='12' cy='18' r='1.6' opacity='.8'/%3E%3Ccircle cx='58' cy='8' r='1.1' opacity='.6'/%3E%3Ccircle cx='92' cy='30' r='2' opacity='.85'/%3E%3Ccircle cx='34' cy='58' r='1.2' opacity='.6'/%3E%3Ccircle cx='76' cy='72' r='1.6' opacity='.8'/%3E%3Ccircle cx='100' cy='98' r='1.1' opacity='.6'/%3E%3Ccircle cx='18' cy='94' r='2' opacity='.85'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 110px 110px,
-    radial-gradient(120% 150% at 22% 38%, #b32035 0%, #8c1a2c 52%, #5e1020 100%);
+  @include panel-bg(radial-gradient(120% 150% at 22% 38%, #b32035 0%, #8c1a2c 52%, #5e1020 100%));
   box-shadow:
     inset 0 0 22px rgba(40, 0, 10, 0.35),
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
@@ -41,8 +61,8 @@
     right: 0;
     height: 20px;
     pointer-events: none;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='20' viewBox='0 0 72 20'%3E%3Cpath d='M0 3 Q18 11 36 3 T72 3' fill='none' stroke='%23163a2c' stroke-width='2'/%3E%3Ccircle cx='9' cy='10' r='4' fill='%23ffd54a'/%3E%3Ccircle cx='27' cy='12' r='4' fill='%234fd6a0'/%3E%3Ccircle cx='45' cy='10' r='4' fill='%23ffffff'/%3E%3Ccircle cx='63' cy='12' r='4' fill='%234fa8ff'/%3E%3C/svg%3E") repeat-x 0 0 / 72px 20px;
   }
+  @include garland(#163a2c, #ffd54a, #4fd6a0, #ffffff, #4fa8ff);
   color: #f3f1e4;
 }
 
@@ -140,6 +160,33 @@
     transform: translateY(1px);
   }
 }
+
+// --- Темы ---
+.themePine {
+  @include panel-bg(radial-gradient(120% 150% at 22% 38%, #1f7a4a 0%, #14583a 52%, #0b3a26 100%));
+  @include garland(#3a2410, #ff5a5a, #ffd54a, #ffffff, #ff9f45);
+}
+
+.themeFrost {
+  @include panel-bg(radial-gradient(120% 150% at 22% 38%, #3b86c9 0%, #285f9e 52%, #173d6e 100%));
+  @include garland(#1d3a5c, #ffffff, #9fd8ff, #ffd54a, #c7b6ff);
+}
+
+.themeNight {
+  @include panel-bg(radial-gradient(120% 150% at 22% 38%, #4b3a8f 0%, #31276a 52%, #1b1540 100%));
+  @include garland(#241b4d, #ffd54a, #ff8fd0, #8fd9ff, #ffffff);
+}
+
+.themeGinger {
+  @include panel-bg(radial-gradient(120% 150% at 22% 38%, #b86a2c 0%, #8a4a1c 52%, #5a2c0e 100%));
+  @include garland(#3a1f0c, #ffffff, #ff6b6b, #ffd54a, #6fe0a0);
+}
+
+.themeCandy {
+  @include panel-bg(radial-gradient(120% 150% at 22% 38%, #d8528a 0%, #b03470 52%, #7c1f4e 100%));
+  @include garland(#5a1a3a, #ffffff, #ffe08a, #8fe6d0, #9fc8ff);
+}
+
 
 // Узкий пузырь: овечка и текст в первой строке, кнопка под ними на всю ширину.
 @container (max-width: 420px) {
