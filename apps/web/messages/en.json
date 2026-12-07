@@ -210,6 +210,7 @@
       "night": "Midnight blue",
       "forest": "Forest green",
       "desert": "Desert",
+      "aurora": "Aurora",
       "scene-forest": "Green forest",
       "scene-sunset": "Sunset",
       "scene-night": "Midnight blue",
@@ -1013,7 +1014,8 @@
         "doodle": "Doodle",
         "guess": "Guess the Character",
         "puzzle": "Puzzles",
-        "flock": "Flock"
+        "flock": "Flock",
+        "quiz": "in the Quiz"
       }
     },
     "gamesAria": "Games",
@@ -1318,7 +1320,8 @@
       "games": {
         "doodle": "Doodle",
         "guess": "Guess the Character",
-        "puzzle": "Puzzles"
+        "puzzle": "Puzzles",
+        "quiz": "Quiz"
       },
       "expired": "Expired"
     },
@@ -1496,7 +1499,9 @@
       "married": "Does the Bible mention a husband or wife?",
       "children": "Does the Bible mention their children?",
       "parentOfHero": "Was the parent of a well-known Bible character?",
-      "childOfHero": "Was the child of a well-known Bible character?"
+      "childOfHero": "Was the child of a well-known Bible character?",
+      "killed": "Killed someone or ordered a killing?",
+      "unusualBirth": "Born by a miracle: after parents' barrenness, or without parents?"
     },
     "retry": "Retry",
     "connectFailed": "Could not connect to the game.",
@@ -1748,7 +1753,10 @@
       "keyCastles3": "Win: {reward} rubies",
       "playCastles": "Play: Castles",
       "footballTitle": "Football",
-      "soon": "Coming soon"
+      "soon": "Coming soon",
+      "snowTitle": "Snowballs",
+      "snowSub": "{size} vs {size}, {hits} hits knock a sheep out, ice castles",
+      "label": "Modes"
     },
     "circle": {
       "warmup": "The circle starts shrinking in {s} s",
@@ -1819,6 +1827,9 @@
       "mapSub": "The bridge holds {n} mass",
       "bridgeNo": "The bridge won't hold"
     },
+    "bethlehem": {
+      "mapSub": "Collect the lights, shepherds guard the manger"
+    },
     "snowvillage": {
       "mapSub": "Snow slows you, trails stay. Throw snowballs: up to {n} in your pocket, F"
     },
@@ -1835,7 +1846,9 @@
       "treasure": "Treasure Island",
       "terraces": "Sky Terraces",
       "swamp": "Crystal Swamps",
-      "snowvillage": "Snow Village"
+      "bethlehem": "Snowy Bethlehem",
+      "snowvillage": "Snow Village",
+      "snowfight": "Snowballs"
     },
     "hud": {
       "mass": "Mass",
@@ -2347,7 +2360,36 @@
       "roundReset": "Time is up: the round was reset with no rewards",
       "roundLeft": "Round resets in {time}",
       "arrows": "Arrows: {n}/{max}"
-    }
+    },
+    "snowfight": {
+      "lobbyTitle": "Snowballs",
+      "intro": "Snowball battle, {size} vs {size}: throw snowballs at the enemy! Three hits knock a sheep out and it respawns in its own ice castle. Bots throw snowballs too.",
+      "sheep": "Sheep",
+      "wolves": "Wolves",
+      "hint1": "Throw with the “Throw” button (on PC: F or W). {hits} hits knock a sheep out; it shrinks with every hit.",
+      "hint2": "Each team has an ice castle made of {pieces} pieces. Whenever a sheep of your team is knocked out, the castle loses one piece.",
+      "hint3": "No pieces left — the team loses. On the timer, the team with more intact pieces wins.",
+      "hint4": "Bonuses appear at random: ⚡ rapid throws, 👟 speed, ❄️ triple snowball, 🛡️ shield, ❤️ heal. Fir trees shield you from snowballs.",
+      "throw": "Throw",
+      "piecesTitle": "Ice castle pieces",
+      "piecesLeft": "Intact pieces: {n}",
+      "livesTitle": "Lives",
+      "colKos": "Knockouts",
+      "colHits": "Hits",
+      "colBonuses": "Bonuses",
+      "toast": {
+        "pieceMine": "Our sheep was knocked out — castle lost a piece",
+        "pieceEnemy": "Enemy knocked out — their castle lost a piece"
+      },
+      "bonus": {
+        "rapid": "⚡ Rapid throws",
+        "speed": "👟 Speed",
+        "triple": "❄️ Triple snowball",
+        "shield": "🛡️ Shield",
+        "heal": "❤️ Heal"
+      }
+    },
+    "modesHint": "There are other modes too: Castles, Snowballs, Maze — tap “Modes”."
   },
   "games": {
     "title": "Games",
@@ -2386,8 +2428,13 @@
     "fail": "Couldn't start the game. Please try again.",
     "quiz": {
       "title": "Quiz",
-      "desc": "Test your Bible knowledge: 10 multiple-choice questions",
-      "cta": "Play"
+      "desc": "Test your Bible knowledge — solo or race a friend",
+      "cta": "Play",
+      "modeSolo": "Solo",
+      "modeSoloDesc": "20 questions, including hard ones",
+      "modeFriend": "Race a friend",
+      "modeFriendDesc": "Same questions for both: the more accurate and faster one wins",
+      "chooseTitle": "How do we play?"
     }
   },
   "globalGames": {
@@ -2813,7 +2860,31 @@
     "close": "Close",
     "resultTop": "Excellent knowledge of Scripture!",
     "resultGood": "Good result!",
-    "resultTry": "Give it another try"
+    "resultTry": "Give it another try",
+    "duelTitle": "Speed quiz",
+    "lobbyHint": "Waiting for your opponent: once both press “Ready”, a {total}-question round starts. The faster the right answer, the more points.",
+    "ready": "I'm ready",
+    "readyWait": "Waiting for {name}…",
+    "peerHere": "{name} is in the game",
+    "peerAway": "{name} isn't in the game yet",
+    "you": "You",
+    "points": "points",
+    "fast": "+{n}",
+    "timeUp": "Time's up",
+    "answered": "Answered",
+    "thinking": "Thinking…",
+    "win": "You win!",
+    "lose": "{name} was faster this time",
+    "draw": "It's a draw!",
+    "final": "Result",
+    "correctOf": "Correct: {n} of {total}",
+    "rematch": "Rematch",
+    "motivWin": "Great knowledge of Scripture! Keep it up!",
+    "motivLose": "No worries: Scripture isn't learned in a day. Rematch, and you'll get it!",
+    "motivDraw": "Evenly matched! A rematch will settle it.",
+    "motivSolo9": "Great knowledge of Scripture!",
+    "hardLabel": "Hard",
+    "connecting": "Connecting…"
   },
   "friends": {
     "title": "Friends",
@@ -2830,5 +2901,15 @@
     "outgoing": "Sent requests",
     "empty": "No friends yet. Open a person's profile and tap “Add friend”.",
     "onlineCount": "{count} online"
+  },
+  "profileProgress": {
+    "title": "Progress",
+    "chapters": "Chapters read",
+    "verses": "Verses saved",
+    "streak": "Day streak",
+    "games": "Flock games",
+    "bible": "Bible study",
+    "flockBest": "In Flock: best mass {mass}, eaten {eaten}",
+    "last": "{book} {chapter}"
   }
 }

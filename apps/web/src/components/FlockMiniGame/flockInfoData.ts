@@ -552,6 +552,17 @@ export const INFO_SECTIONS: InfoSection[] = [
         },
       },
       {
+        id: "snowfight",
+        icon: "trophy",
+        title: { ua: "Режим «Сніжки»", ru: "Режим «Снежки»", en: "“Snowballs” mode" },
+        text: {
+          ua: "Снігова битва {size} на {size} на окремій арені (лобі → «Режими»). Кидай сніжки у ворогів (кнопка «Кинути», на ПК — F або W): {hits} влучання вибивають вівцю — з кожним вона меншає, а потім відроджується у своєму замку. У кожної команди крижаний замок із {pieces} шматків; щоразу, коли вибито вівцю команди, замок руйнується на один шматок. Шматків нема — команда програла, за таймером перемагає та, де шматків більше. Боти теж кидають сніжки, вільні місця займають вони. На полі випадково зʼявляються бонуси: швидкі кидки, швидкість, потрійний сніжок, щит, лікування; ялинки закривають від сніжків.",
+          ru: "Снежная битва {size} на {size} на отдельной арене (лобби → «Режимы»). Бросай снежки во врагов (кнопка «Бросить», на ПК — F или W): {hits} попадания выбивают овечку — с каждым она уменьшается, а потом возрождается в своём замке. У каждой команды ледяной замок из {pieces} кусочков; каждый раз, когда выбита овечка команды, замок разрушается на один кусочек. Кусочков нет — команда проиграла, по таймеру побеждает та, где кусочков больше. Боты тоже бросают снежки, свободные места занимают они. На поле случайно появляются бонусы: быстрые броски, скорость, тройной снежок, щит, лечение; ёлки закрывают от снежков.",
+          en: "A snowball battle, {size} vs {size}, on a separate arena (lobby → “Modes”). Throw snowballs at enemies (the “Throw” button, F or W on PC): {hits} hits knock a sheep out — it shrinks with each hit, then respawns in its castle. Each team has an ice castle of {pieces} pieces; every time a sheep of the team is knocked out, the castle loses one piece. No pieces left — the team loses; on the timer the team with more pieces wins. Bots throw snowballs too and fill empty slots. Bonuses appear at random: rapid throws, speed, triple snowball, shield, heal; fir trees shield you from snowballs.",
+        },
+        params: { size: num("snowfight.teamSize"), hits: num("snowfight.hits"), pieces: num("snowfight.pieces") },
+      },
+      {
         id: "maze",
         icon: "trophy",
         title: { ua: "Режим «Лабіринт»", ru: "Режим «Лабиринт»", en: "“Maze” mode" },
@@ -775,6 +786,17 @@ export const INFO_SECTIONS: InfoSection[] = [
           en: "A round island: water beyond the shore and a river {rw} wide in the middle. The water is impassable: a cell is pushed back to the shore. You cross by two bridges: a bridge holds a cell of up to {max} mass; a heavier one cannot step on it (“The bridge won't hold”), while lighter pieces after a split cross freely. Food, bonuses, palm-tree hideouts and stars are spread over both shores equally (a palm works like a bush: anything smaller hides, a bigger cell bursts). Up to {chests} treasure chests lie at once for {life} s each: their mass counts for your record and the top, but not for “eat food” quests, daily records or the 1st-place streak; no rubies or emeralds for them.",
         },
         params: { rw: num("treasure.riverWidth"), max: num("treasure.bridgeMaxMass"), chests: num("treasure.chestsMax"), life: num("treasure.chestLifetimeSec") },
+      },
+      {
+        id: "bethlehem",
+        icon: "leaf",
+        title: { ua: "Засніжений Вифлеєм", ru: "Снежный Вифлеем", en: "Snowy Bethlehem" },
+        text: {
+          ua: "Різдвяна нічна карта: бачиш лише поблизу себе. Замість трави по карті розкидані «вогники» — збирай їх, щоб рости й світити яскравіше. Будиночки вздовж вуличок працюють як кущі: усе менше ховається, більша клітина розривається. У центрі — печера з яслями, над нею сяє Зірка. Навколо печери стоять {n} пастухів-охоронців: щойно підійдеш занадто близько до поста, пастух кинеться за тобою, але далеко від поста не піде. Пастуха можна з'їсти, якщо ти більший; нагород і місця в топі в нього нема.",
+          ru: "Рождественская ночная карта: видно только рядом с собой. Вместо травы по карте разбросаны «огоньки» — собирай их, чтобы расти и светить ярче. Домики вдоль улочек работают как кусты: всё меньшее прячется, большая клетка разрывается. В центре — пещера с яслями, над ней сияет Звезда. Вокруг пещеры стоят {n} пастухов-охранников: стоит подойти слишком близко к посту, и пастух бросится за тобой, но далеко от поста не уйдёт. Пастуха можно съесть, если ты больше; наград и места в топе у него нет.",
+          en: "A Christmas night map: you only see close around you. Instead of grass, little “lights” are scattered around: collect them to grow and glow brighter. Cottages along the streets work like bushes: anything smaller hides, a bigger cell bursts. In the centre is a cave with a manger and a Star shining above it. {n} shepherds guard the cave: come too close to a post and the shepherd chases you, but never strays far from it. A shepherd can be eaten if you are bigger; it has no rewards and no place in the top.",
+        },
+        params: { n: num("bethlehem.shepherds") },
       },
       {
         id: "snowvillage",

@@ -1,6 +1,7 @@
 import { getHttpApiBase } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { apiFetch } from "@/lib/apiFetch";
+import { syncBibleProgressToServer } from "@/lib/bibleReadingProgress";
 
 /**
  * Серия дней подряд. Источник правды - сервер (`POST /users/me/streak`); здесь только запись визита и локальный кэш, чтобы огонёк
@@ -64,6 +65,8 @@ let inFlight: Promise<number> | null = null;
  */
 export function recordDailyVisit(userId: string): Promise<number> {
   if (typeof window === "undefined") return Promise.resolve(0);
+  // заодно (редко и дёшево) сообщаем серверу прогресс чтения Библии для профиля
+  syncBibleProgressToServer(8000);
   const today = getLocalYmd();
   const cached = readCache(userId);
   if (cached && cached.ymd === today && cached.countedToday) return Promise.resolve(cached.streak);

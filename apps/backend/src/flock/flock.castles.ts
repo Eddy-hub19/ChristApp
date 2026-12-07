@@ -19,7 +19,7 @@ export interface RiverGeom {
   over: number;
 }
 
-export type CastleKind = 'river' | 'terraces' | 'swamp';
+export type CastleKind = 'river' | 'terraces' | 'swamp' | 'snow';
 
 /** Острівні карти (опори - острови й мости): тераси і болота. Усе поза опорами - порожнеча (падіння) або трясовина (тонуть). */
 export const isLandKind = (k: CastleKind) => k === 'terraces' || k === 'swamp';
@@ -81,7 +81,7 @@ const cachedMaps = new Map<string, CastleMapGeom>();
 export function castleMap(kind: CastleKind = 'river'): CastleMapGeom {
   const hit = cachedMaps.get(kind);
   if (hit) return hit;
-  const made = kind === 'terraces' ? buildTerracesMap() : kind === 'swamp' ? buildSwampMap() : buildRiverMap();
+  const made = kind === 'terraces' ? buildTerracesMap() : kind === 'swamp' ? buildSwampMap() : kind === 'snow' ? buildSnowMap() : buildRiverMap();
   cachedMaps.set(kind, made);
   return made;
 }
@@ -120,6 +120,33 @@ function buildRiverMap(): CastleMapGeom {
     bushes.push({ x: Math.round(W - b.x), y: Math.round(W - b.y), mass });
   }
   return { kind: 'river', river, castles: [sheep, wolf], steal: T.stealRadius, bushes, seed: M.seed };
+}
+
+/** «Снежки»: відкрите засніжене поле, ялинки-укриття (одна половина + дзеркало), крижані замки в протилежних кутах. */
+function buildSnowMap(): CastleMapGeom {
+  const S = FLOCK_CONFIG.snowFight;
+  const sheep: CastlePos = { team: TEAM_SHEEP, x: S.castle.x, y: S.castle.y, r: S.castle.r };
+  const wolf: CastlePos = { team: TEAM_WOLF, x: W - sheep.x, y: W - sheep.y, r: S.castle.r };
+  const rng = mulberry32(S.coverSeed);
+  const half: { x: number; y: number; r: number }[] = [];
+  for (let tries = 0; half.length < 11 && tries < 6000; tries++) {
+    const r = 78 + rng() * 40;
+    const x = 220 + rng() * (W - 440);
+    const y = W / 2 + 60 + rng() * (W / 2 - 280);
+    if (Math.hypot(x - sheep.x, y - sheep.y) < sheep.r + 150 + r) continue;
+    if (half.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + r + 190)) continue;
+    // не впритул до свого дзеркала через центр
+    if (Math.hypot(x - (W - x), y - (W - y)) < 2 * r + 220) continue;
+    half.push({ x, y, r });
+  }
+  const bushes: CastleMapGeom['bushes'] = [];
+  for (const b of half) {
+    const mass = Math.round((b.r / FLOCK_CONFIG.radiusK) ** 2);
+    bushes.push({ x: Math.round(b.x), y: Math.round(b.y), mass });
+    bushes.push({ x: Math.round(W - b.x), y: Math.round(W - b.y), mass });
+  }
+  const river: RiverGeom = { hw: 0, bridges: [], bw: 0, over: 0 };
+  return { kind: 'snow', river, castles: [sheep, wolf], steal: 0, bushes, seed: S.coverSeed };
 }
 
 /** «Небесні тераси»: острови, мости, замки на крайніх островах і кущі-укриття на островах (одна половина + дзеркало). */
@@ -175,6 +202,12 @@ export interface TeamRules {
   viewRadius: number;
   spawnPoint(p: Player): { x: number; y: number };
   speed(p: Player, c: Cell): number;
+  /** «Снежки»: попадания снежков решает матч (иначе снежков нет). onHit возвращает true, если попадание засчитано (не щит/респавн). */
+  fight?: {
+    hitPad: number;
+    canHit(shooterPid: number, victim: Player): boolean;
+    onHit(shooterPid: number, victim: Player): boolean;
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -227,7 +260,7 @@ interface Stone {
 }
 
 export interface TeamEvent {
-  k: 'steal' | 'deliver' | 'drop' | 'return' | 'castle' | 'fall' | 'throw';
+  k: 'steal' | 'deliver' | 'drop' | 'return' | 'castle' | 'fall' | 'throw' | 'bonus';
   p: number;
   t: number;
 }
@@ -268,6 +301,7 @@ export interface TeamSettlement {
 const STONE_R = 28;
 
 export class CastleMatch {
+  readonly fight = false;
   readonly geom: CastleMapGeom;
   phase: TeamPhase = 0;
   readonly hp: [number, number] = [T.castleHp, T.castleHp];

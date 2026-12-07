@@ -72,3 +72,55 @@ export function thinkMonster(world: FlockWorld, p: Player, _rng: Rng) {
   p.angle = Math.atan2(ty - me.y, tx - me.x);
   p.power = 1;
 }
+
+// ---------- «Снежный Вифлеем»: пастухи-охоронці ----------
+interface ShepherdBrain {
+  offset: number;
+  /** Пост, до якого пастух повертається, і його «повідець». */
+  post: { x: number; y: number };
+}
+
+export function initShepherd(p: Player, rng: Rng, post: { x: number; y: number }) {
+  const brain: ShepherdBrain = { offset: Math.floor(rng() * C.bethlehem.shepherds.thinkEvery), post };
+  p.brain = brain;
+}
+
+/**
+ * Охоронець: найближчий гравець, на якого можна напасти, у радіусі aggroRadius ВІД ПОСТА (не від себе: інакше погоня стягує пастуха
+ * з посту), і сам пастух не далі leash від поста - женеться за ним; інакше повертається на пост і стоїть. Дешевий: раз на thinkEvery тіків,
+ * одне сканування просторової сітки навколо поста.
+ */
+export function thinkShepherd(world: FlockWorld, p: Player) {
+  const brain = p.brain as ShepherdBrain | undefined;
+  const S = C.bethlehem.shepherds;
+  if (!brain || (world.tickNo + brain.offset) % S.thinkEvery !== 0) return;
+  const me = world.centroid(p);
+  const homeD = Math.hypot(me.x - brain.post.x, me.y - brain.post.y);
+  let tx = 0;
+  let ty = 0;
+  let best = Infinity;
+  if (homeD <= S.leash) {
+    world.queryCells(brain.post.x, brain.post.y, S.aggroRadius, (c) => {
+      const owner = world.players.get(c.pid);
+      if (!attackable(world, owner)) return;
+      const d = Math.hypot(c.x - me.x, c.y - me.y) - radiusOf(c.mass);
+      if (d < best) {
+        best = d;
+        tx = c.x;
+        ty = c.y;
+      }
+    });
+  }
+  if (best === Infinity) {
+    // нікого поруч (або занадто далеко від поста): назад на пост і стоїмо
+    if (homeD < 40) {
+      p.power = 0;
+      return;
+    }
+    p.angle = Math.atan2(brain.post.y - me.y, brain.post.x - me.x);
+    p.power = 1;
+    return;
+  }
+  p.angle = Math.atan2(ty - me.y, tx - me.x);
+  p.power = 1;
+}

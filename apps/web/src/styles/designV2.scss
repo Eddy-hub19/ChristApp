@@ -274,6 +274,41 @@ html[data-design="v2"][data-theme="dark"][data-design-bg="desert"] [data-design-
   }
 }
 
+/* «Северное сияние»: тёмное небо с зелёно-бирюзовыми и фиолетовыми лентами света. */
+html[data-design="v2"] [data-design-thumb="aurora"] {
+  background:
+    radial-gradient(90% 26% at 26% 22%, rgba(56, 240, 170, 0.38) 0%, transparent 72%),
+    radial-gradient(80% 24% at 78% 34%, rgba(124, 92, 255, 0.34) 0%, transparent 72%),
+    radial-gradient(70% 20% at 18% 54%, rgba(40, 204, 226, 0.22) 0%, transparent 72%),
+    radial-gradient(60% 18% at 86% 70%, rgba(80, 255, 190, 0.14) 0%, transparent 72%),
+    linear-gradient(180deg, #050d1f 0%, #07142a 55%, #04101a 100%);
+}
+html[data-design="v2"][data-theme="dark"][data-design-bg="aurora"] {
+  background: #050d1f;
+  --v2-base: #050d1f;
+  --chat-column-surface: rgba(8, 24, 40, 0.55);
+  --surface: rgba(12, 32, 52, 0.72);
+  --surface-elevated: rgba(16, 42, 66, 0.62);
+  --design-bg-image:
+    radial-gradient(90% 26% at 26% 22%, rgba(56, 240, 170, 0.38) 0%, transparent 72%),
+    radial-gradient(80% 24% at 78% 34%, rgba(124, 92, 255, 0.34) 0%, transparent 72%),
+    radial-gradient(70% 20% at 18% 54%, rgba(40, 204, 226, 0.22) 0%, transparent 72%),
+    radial-gradient(60% 18% at 86% 70%, rgba(80, 255, 190, 0.14) 0%, transparent 72%),
+    linear-gradient(180deg, #050d1f 0%, #07142a 55%, #04101a 100%);
+}
+html[data-design="v2"][data-theme="dark"][data-design-bg="aurora"] [data-design-backdrop] {
+  background:
+    radial-gradient(90% 26% at 26% 22%, rgba(56, 240, 170, 0.38) 0%, transparent 72%),
+    radial-gradient(80% 24% at 78% 34%, rgba(124, 92, 255, 0.34) 0%, transparent 72%),
+    radial-gradient(70% 20% at 18% 54%, rgba(40, 204, 226, 0.22) 0%, transparent 72%),
+    radial-gradient(60% 18% at 86% 70%, rgba(80, 255, 190, 0.14) 0%, transparent 72%),
+    linear-gradient(180deg, #050d1f 0%, #07142a 55%, #04101a 100%);
+
+  > i {
+    display: none;
+  }
+}
+
 /* Экраны настроек поверх приложения: плотный фон, чтобы не просвечивало содержимое. */
 html[data-design="v2"] [role="dialog"][aria-modal="true"] {
   --surface-elevated: #1d1028;
@@ -286,6 +321,9 @@ html[data-design="v2"][data-theme="dark"][data-design-bg="forest"] [role="dialog
 }
 html[data-design="v2"][data-theme="dark"][data-design-bg="desert"] [role="dialog"][aria-modal="true"] {
   --surface-elevated: #1c1815;
+}
+html[data-design="v2"][data-theme="dark"][data-design-bg="aurora"] [role="dialog"][aria-modal="true"] {
+  --surface-elevated: #0b1c2e;
 }
 
 /* ───────── Светлая тема для каждого фона: те же токены, что у сливовой, но в цвет фона ───────── */
@@ -396,6 +434,47 @@ html[data-design="v2"][data-theme="light"][data-design-bg="desert"] [data-design
 }
 html[data-design="v2"][data-theme="light"][data-design-bg="desert"] [role="dialog"][aria-modal="true"] {
   --surface-elevated: #fbf6ec;
+}
+
+/* Северное сияние светлый: фон приложения «aurora» при светлой теме. */
+html[data-design="v2"][data-theme="light"][data-design-bg="aurora"] {
+  --v2-glass-border: rgba(40, 130, 130, 0.3);
+  --v2-glass-shadow: 0 14px 30px -18px rgba(30, 90, 100, 0.4);
+  --v2-text: #12302f;
+  --v2-title: #1f6a66;
+  --v2-icon-filter: brightness(0) saturate(100%) invert(26%) sepia(40%) saturate(900%) hue-rotate(140deg);
+  --v2-nav-icon-filter: brightness(0) saturate(100%) invert(20%) sepia(30%) saturate(700%) hue-rotate(140deg);
+  --v2-logo-filter: brightness(0) saturate(100%) invert(26%) sepia(40%) saturate(900%) hue-rotate(140deg);
+  --foreground: #12302f;
+  --accent: #2f9a8e;
+  --accent-soft: #1f6a66;
+  --line-soft: rgba(40, 130, 130, 0.3);
+  --text-muted: rgba(18, 48, 47, 0.7);
+  --text-dim: rgba(18, 48, 47, 0.55);
+  --chat-column-surface: rgba(250, 255, 254, 0.6);
+  --surface: rgba(250, 255, 254, 0.78);
+  --surface-elevated: rgba(250, 255, 254, 0.66);
+  --v2-base: #e6f3f1;
+  background: #e6f3f1;
+  --design-bg-image:
+    radial-gradient(90% 26% at 26% 18%, rgba(140, 236, 200, 0.55) 0%, transparent 72%),
+    radial-gradient(80% 24% at 78% 32%, rgba(190, 170, 255, 0.5) 0%, transparent 72%),
+    radial-gradient(70% 20% at 18% 56%, rgba(150, 224, 236, 0.4) 0%, transparent 72%),
+    linear-gradient(180deg, #eef8f6 0%, #e3f1ef 50%, #dcecf1 100%);
+}
+html[data-design="v2"][data-theme="light"][data-design-bg="aurora"] [data-design-backdrop] {
+  background:
+    radial-gradient(90% 26% at 26% 18%, rgba(140, 236, 200, 0.55) 0%, transparent 72%),
+    radial-gradient(80% 24% at 78% 32%, rgba(190, 170, 255, 0.5) 0%, transparent 72%),
+    radial-gradient(70% 20% at 18% 56%, rgba(150, 224, 236, 0.4) 0%, transparent 72%),
+    linear-gradient(180deg, #eef8f6 0%, #e3f1ef 50%, #dcecf1 100%);
+
+  > i {
+    display: none;
+  }
+}
+html[data-design="v2"][data-theme="light"][data-design-bg="aurora"] [role="dialog"][aria-modal="true"] {
+  --surface-elevated: #f2fbfa;
 }
 
 /* ───────── Фон приложения как переменная ─────────
@@ -601,4 +680,16 @@ html[data-design="v2"] [role="dialog"][aria-modal="true"][data-prefs-app-bg] {
     var(--design-bg-image),
     var(--v2-base, #06120d);
   background-attachment: fixed;
+}
+
+/* «Хижина под снегом» в тёмной теме: сама картинка чуть приглушена (слой чёрного поверх), независимо от ползунка яркости. */
+$hut-dark-dimmed: linear-gradient(rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.24)), url("/design-bg/scene-hut-dark.svg") center / cover no-repeat;
+html[data-design="v2"][data-theme="dark"][data-design-bg="scene-hut"] {
+  --design-bg-image: #{$hut-dark-dimmed};
+}
+html[data-design="v2"][data-theme="dark"][data-design-bg="scene-hut"] [data-design-backdrop] {
+  background: $hut-dark-dimmed;
+}
+html[data-design="v2"][data-theme="dark"] [data-design-thumb="scene-hut"] {
+  background: $hut-dark-dimmed;
 }

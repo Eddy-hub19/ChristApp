@@ -38,7 +38,7 @@ export type FlockStatus =
 export type FlockNotice = "expired" | "skinLocked" | "skinUnavailable" | "artifactLocked" | "roundRunning" | "teamUnbalanced" | "teamFull" | "skinSide" | "castlesOff" | "mazeOff" | null;
 
 /** Режим арени: звичайна або «Звужуване коло». */
-export type FlockMode = "normal" | "circle" | "castles" | "maze";
+export type FlockMode = "normal" | "circle" | "castles" | "snow" | "maze";
 
 /** Підсумок раунду «Звужуване коло» (подія `ce`; you - особисто для цього гравця). */
 export interface CircleEndInfo {
@@ -290,7 +290,7 @@ export class FlockClient {
         attachFlockSounds(this.model);
         this.model.selfPerks = this.perks;
         // повтор входу ("Грати знову") лишається в тому ж режимі, у якому ми зараз
-        this.mode = cfg.mode === "circle" ? "circle" : cfg.mode === "castles" ? "castles" : cfg.mode === "maze" ? "maze" : "normal";
+        this.mode = cfg.mode === "circle" ? "circle" : cfg.mode === "castles" ? "castles" : cfg.mode === "snow" ? "snow" : cfg.mode === "maze" ? "maze" : "normal";
         if (cfg.castle) this.team = cfg.castle.team;
         this.model.initSky(cfg.sky, performance.now());
         this.model.initColiseum(cfg.coliseum);
@@ -359,7 +359,7 @@ export class FlockClient {
         this.stored = null;
         playFlockSound(info?.burned ? "burn" : info?.fell || info?.swept || info?.iced || info?.shark ? "fall" : "death", { self: true });
         // «Замки» і клієнт без моделі: без показу смерті, одразу підсумки як раніше
-        if (!this.model || this.mode === "castles" || this.mode === "maze" || this.pendingDeath) {
+        if (!this.model || this.mode === "castles" || this.mode === "snow" || this.mode === "maze" || this.pendingDeath) {
           this.setStatus("dead");
           this.opts.onDeath(info);
           return;
@@ -701,10 +701,10 @@ export class FlockClient {
 
   /** Увійти в арену (або відродитись після "Тебе з'їли"). */
   join(skin: number, artifact = 0, mode: FlockMode = this.mode, perks: { speed?: number; spawnBoostBonus?: number; spawnBoostMs?: number } = {}, team?: Team, castleMap?: number) {
-    this.perks = mode === "castles" || mode === "maze" ? {} : perks;
+    this.perks = mode === "castles" || mode === "snow" || mode === "maze" ? {} : perks;
     if (team) this.team = team;
     if (castleMap !== undefined) this.castleMap = castleMap;
-    if (mode === "castles" || mode === "maze") artifact = 0;
+    if (mode === "castles" || mode === "snow" || mode === "maze") artifact = 0;
     this.mode = mode;
     this.skin = skin;
     this.artifact = artifact;
@@ -720,6 +720,7 @@ export class FlockClient {
   private modeFields() {
     if (this.mode === "circle") return { mode: "circle" };
     if (this.mode === "castles") return { mode: "castles", team: this.team, ...(this.castleMap ? { castleMap: this.castleMap } : {}) };
+    if (this.mode === "snow") return { mode: "snow", team: this.team };
     if (this.mode === "maze") return { mode: "maze" };
     return {};
   }
@@ -761,7 +762,7 @@ export class FlockClient {
   /** «Снежная деревня»: бросок снежка (кнопка «Бросить» / F); запас и перезарядку проверяет сервер, без тела. */
   sendSnowball() {
     const s = this.socket;
-    if (!s?.connected || this.status !== "playing" || this.pendingDeath || !this.model?.snow || this.model.snowCarry <= 0) return;
+    if (!s?.connected || this.status !== "playing" || this.pendingDeath || !(this.model?.snow || this.model?.cfg.castle?.fight) || (this.model.snow && this.model.snowCarry <= 0)) return;
     s.emit("sb");
   }
 

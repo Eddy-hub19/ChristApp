@@ -36,6 +36,8 @@ export default function GamesPage() {
   const [doodleKey] = useState(0);
   const [guessChoice, setGuessChoice] = useState(false);
   const [inviteGuess, setInviteGuess] = useState(false);
+  const [quizChoice, setQuizChoice] = useState(false);
+  const [inviteQuiz, setInviteQuiz] = useState(false);
   const { people, isLoading: peopleLoading } = usePeopleDirectory(user?.id);
 
   // Перехід із меню ігор загального чату: /games?play=puzzle одразу запускає гру.
@@ -52,6 +54,7 @@ export default function GamesPage() {
     const onPlay = (event: Event) => {
       const game = (event as CustomEvent<unknown>).detail;
       if (game === "guess") setGuessChoice(true);
+      else if (game === "quiz") setQuizChoice(true);
       else if (isSoloGame(game)) setSoloGame(game);
     };
     window.addEventListener(GAMES_PLAY_EVENT, onPlay);
@@ -103,7 +106,7 @@ export default function GamesPage() {
           </span>
           <span className={styles.cta}>{t("guess.ctaSolo")}</span>
         </button>
-        <button type="button" className={styles.card} onClick={() => setSoloGame("quiz")}>
+        <button type="button" className={styles.card} onClick={() => setQuizChoice(true)}>
           <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
             <QuizIcon size={72} />
           </span>
@@ -147,9 +150,44 @@ export default function GamesPage() {
           </button>
         </div>
       </Sheet>
+      <Sheet open={quizChoice} onClose={() => setQuizChoice(false)} title={t("quiz.chooseTitle")}>
+        <div className={styles.modeList}>
+          <button
+            type="button"
+            className={styles.modeBtn}
+            onClick={() => {
+              setQuizChoice(false);
+              setSoloGame("quiz");
+            }}
+          >
+            <User size={22} aria-hidden />
+            <span>
+              <strong>{t("quiz.modeSolo")}</strong>
+              <small>{t("quiz.modeSoloDesc")}</small>
+            </span>
+          </button>
+          <button
+            type="button"
+            className={styles.modeBtn}
+            onClick={() => {
+              setQuizChoice(false);
+              setInviteQuiz(true);
+            }}
+          >
+            <Users size={22} aria-hidden />
+            <span>
+              <strong>{t("quiz.modeFriend")}</strong>
+              <small>{t("quiz.modeFriendDesc")}</small>
+            </span>
+          </button>
+        </div>
+      </Sheet>
       <GameInvitePicker
-        game={inviteGuess ? "guess" : null}
-        onClose={() => setInviteGuess(false)}
+        game={inviteGuess ? "guess" : inviteQuiz ? "quiz" : null}
+        onClose={() => {
+          setInviteGuess(false);
+          setInviteQuiz(false);
+        }}
         currentUserId={user?.id}
         participants={people}
         peopleLoading={peopleLoading}

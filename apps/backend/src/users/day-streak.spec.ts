@@ -1,4 +1,9 @@
-import { applyVisit, effectiveStreak, isPlausibleYmd, sanitizeSeed } from './day-streak';
+import {
+  applyVisit,
+  effectiveStreak,
+  isPlausibleYmd,
+  sanitizeSeed,
+} from './day-streak';
 
 describe('day streak', () => {
   it('first visit, same day, next day, gap', () => {
@@ -12,8 +17,12 @@ describe('day streak', () => {
   });
 
   it('month and year boundaries count as consecutive days', () => {
-    expect(applyVisit({ lastYmd: '2026-12-31', count: 4 }, '2027-01-01').count).toBe(5);
-    expect(applyVisit({ lastYmd: '2028-02-28', count: 2 }, '2028-02-29').count).toBe(3);
+    expect(
+      applyVisit({ lastYmd: '2026-12-31', count: 4 }, '2027-01-01').count,
+    ).toBe(5);
+    expect(
+      applyVisit({ lastYmd: '2028-02-28', count: 2 }, '2028-02-29').count,
+    ).toBe(3);
   });
 
   it('a date in the past does not touch the streak', () => {
@@ -39,10 +48,19 @@ describe('day streak', () => {
   });
 
   it('sanitizes the one-time seed', () => {
-    expect(sanitizeSeed({ lastYmd: '2026-12-06', count: 9 }, '2026-12-07')).toEqual({ lastYmd: '2026-12-06', count: 9 });
-    expect(sanitizeSeed({ lastYmd: '2026-12-08', count: 9 }, '2026-12-07')).toBeNull();
-    expect(sanitizeSeed({ lastYmd: '2026-12-06', count: 999999 }, '2026-12-07')?.count).toBe(3650);
-    expect(sanitizeSeed({ lastYmd: '2026-12-06', count: -1 }, '2026-12-07')).toBeNull();
+    expect(
+      sanitizeSeed({ lastYmd: '2026-12-06', count: 9 }, '2026-12-07'),
+    ).toEqual({ lastYmd: '2026-12-06', count: 9 });
+    expect(
+      sanitizeSeed({ lastYmd: '2026-12-08', count: 9 }, '2026-12-07'),
+    ).toBeNull();
+    expect(
+      sanitizeSeed({ lastYmd: '2026-12-06', count: 999999 }, '2026-12-07')
+        ?.count,
+    ).toBe(3650);
+    expect(
+      sanitizeSeed({ lastYmd: '2026-12-06', count: -1 }, '2026-12-07'),
+    ).toBeNull();
     expect(sanitizeSeed('x', '2026-12-07')).toBeNull();
   });
 });

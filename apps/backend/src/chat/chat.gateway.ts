@@ -33,6 +33,7 @@ import {
   GuessCharacterManager,
   guessCatalog,
 } from './guess-character/guess-character.manager';
+import { QuizManager } from './quiz/quiz.manager';
 import { PuzzleManager, puzzleCatalog } from './puzzle/puzzle.manager';
 import { PuzzleUserImagesService } from './puzzle/user-images/puzzle-user-images.service';
 import { GameActivityService } from './game-activity/game-activity.service';
@@ -216,6 +217,11 @@ export class ChatGateway
     },
   );
 
+  /** «Біблійна вікторина» на швидкість для двох: сесія в пам'яті сервера, знімки йдуть кожному гравцеві окремо (`user:<id>`). */
+  private readonly quiz = new QuizManager((userId, event, payload) => {
+    this.server?.to(`user:${userId}`).emit(event, payload);
+  });
+
   /** «Пазли»: сесія в пам'яті сервера, переживає вихід гравців; знімки йдуть кожному гравцеві окремо (`user:<id>`). */
   private readonly puzzle = new PuzzleManager((userId, event, payload) => {
     this.server?.to(`user:${userId}`).emit(event, payload);
@@ -323,6 +329,7 @@ export class ChatGateway
     for (const timer of this.pendingReadSync.values()) clearTimeout(timer);
     this.pendingReadSync.clear();
     this.guessCharacter.disposeAll();
+    this.quiz.disposeAll();
     this.puzzle.disposeAll();
     if (this.gameActivitySweeper) clearInterval(this.gameActivitySweeper);
     this.gameActivitySweeper = null;
@@ -371,7 +378,10 @@ export class ChatGateway
       .friendIds(userId)
       .then(send)
       .catch((err) =>
-        console.error('[WS] emitToFriends failed:', err instanceof Error ? err.message : err),
+        console.error(
+          '[WS] emitToFriends failed:',
+          err instanceof Error ? err.message : err,
+        ),
       );
   }
 
@@ -396,7 +406,10 @@ export class ChatGateway
       target.emit('onlineCount', count);
       target.emit('onlineUsers', { userIds, count, activities });
     } catch (err) {
-      console.error('[WS] emitOnlinePresence failed:', err instanceof Error ? err.message : err);
+      console.error(
+        '[WS] emitOnlinePresence failed:',
+        err instanceof Error ? err.message : err,
+      );
     }
   }
 
@@ -660,6 +673,7 @@ export class ChatGateway
     // Остання вкладка користувача закрилась: ігри ставляться на паузу (5 с на повернення).
     if (presence.socketCount(userId) === 0) {
       this.guessCharacter.userDisconnected(userId);
+      this.quiz.userDisconnected(userId);
       this.puzzle.userDisconnected(userId);
     }
   }
@@ -926,6 +940,7 @@ export class ChatGateway
     this.gameActivitySweeper = setInterval(() => {
       void this.broadcastGameActivity(this.gameActivity.sweep(Date.now()));
       this.guessCharacter.sweepIdle();
+      this.quiz.sweepIdle();
       this.puzzle.sweepIdle();
     }, 5_000);
     this.gameActivitySweeper.unref?.();
@@ -1331,6 +1346,59 @@ export class ChatGateway
     }
     if (solo) return { userId: user.id, roomId, players: [user.id, user.id] };
     return null;
+  }
+
+  // ───────────── «Біблійна вікторина» (дуель) ─────────────
+
+  @SubscribeMessage('quiz-sync')
+  async handleQuizSync(
+    @MessageBody() body: { roomId?: string },
+    @ConnectedSocket() client: SocketWithUser,
+  ) {
+    const ctx = await this.pairGameContext(client, body?.roomId);
+    if (!ctx) return;
+    await client.join(ctx.roomId);
+    this.quiz.sync(ctx.roomId, ctx.players, ctx.userId);
+  }
+
+  @SubscribeMessage('quiz-presence')
+  async handleQuizPresence(
+    @MessageBody() body: { roomId?: string; present?: boolean },
+    @ConnectedSocket() client: SocketWithUser,
+  ) {
+    const ctx = await this.pairGameContext(client, body?.roomId);
+    if (!ctx) return;
+    this.quiz.setPresence(
+      ctx.roomId,
+      ctx.players,
+      ctx.userId,
+      Boolean(body?.present),
+    );
+  }
+
+  @SubscribeMessage('quiz-ready')
+  async handleQuizReady(
+    @MessageBody() body: { roomId?: string; ready?: boolean },
+    @ConnectedSocket() client: SocketWithUser,
+  ) {
+    const ctx = await this.pairGameContext(client, body?.roomId);
+    if (!ctx) return;
+    this.quiz.setReady(
+      ctx.roomId,
+      ctx.players,
+      ctx.userId,
+      Boolean(body?.ready),
+    );
+  }
+
+  @SubscribeMessage('quiz-answer')
+  async handleQuizAnswer(
+    @MessageBody() body: { roomId?: string; choice?: number },
+    @ConnectedSocket() client: SocketWithUser,
+  ) {
+    const ctx = await this.pairGameContext(client, body?.roomId);
+    if (!ctx) return;
+    this.quiz.answer(ctx.roomId, ctx.players, ctx.userId, body?.choice);
   }
 
   // ───────────── «Вгадай персонажа» ─────────────

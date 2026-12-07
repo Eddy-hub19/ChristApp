@@ -3,7 +3,7 @@ import { backgroundOrDefault, canUseBackground, isPaidBackground } from "./backg
 
 describe("backgroundAccess", () => {
   it("бесплатные фоны доступны всем", () => {
-    for (const id of ["scene-hut", "plum", "night", "forest", "desert"]) {
+    for (const id of ["scene-hut", "plum", "night", "forest", "desert", "aurora"]) {
       expect(isPaidBackground(id)).toBe(false);
       expect(canUseBackground(id, [], false)).toBe(true);
     }

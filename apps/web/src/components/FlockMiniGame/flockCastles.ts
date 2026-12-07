@@ -8,6 +8,8 @@ export const CASTLES_MAP_ID = 4;
 export const TERRACES_MAP_ID = 10;
 /** «Кристальні болота»: третя карта «Замків» (острови з мостами-проходами серед трясовини, де тонуть). */
 export const SWAMP_MAP_ID = 12;
+/** «Снежки»: командная карта режима «Снежки» (5 на 5 сніжками, крижані замки). */
+export const SNOWFIGHT_MAP_ID = 15;
 export type Team = 1 | 2;
 /** Кольори команд: 1 - «Вівці» (синій), 2 - «Вовки» (червоний). */
 export const TEAM_COLOR: Record<Team, { main: string; dark: string; light: string }> = {
@@ -31,8 +33,10 @@ export interface CastleCfg {
   seed: number;
   world: number;
   /** Вид карти: 'river' - «Ліс і озеро» (за замовчуванням), 'terraces' - «Небесні тераси» (острови з мостами), 'swamp' - «Кристальні болота» (острови з мостами серед трясовини). */
-  kind?: "river" | "terraces" | "swamp";
+  kind?: "river" | "terraces" | "swamp" | "snow";
   terraces?: TerracesCfg;
+  /** «Снежки»: влучань до загибелі, шматків крижаного замку, види бонусів (порядок = індекс у `cm.bn`). */
+  fight?: { hits: number; pieces: number; bonuses: string[]; speedMul?: number };
   /** Скільки мс над порожнечею до падіння («Небесні тераси») або в трясовині до занурення («Кристальні болота»). */
   fallMs?: number;
   /** «Кристальні болота»: на скільки (частка) трясовина сповільнює клітину; 0 - не сповільнює. */
@@ -92,7 +96,11 @@ export interface CastleMsg {
   rs: number;
   /** «Небесні тераси»: частка часу до падіння (0..1), поки своя клітина над порожнечею. */
   fl?: number;
-  ev?: { k: "steal" | "deliver" | "drop" | "return" | "castle" | "fall" | "throw" | "win" | "lose"; p: number; t: number }[];
+  /** «Снежки»: бонуси на полі [id, x, y, вид, мс до зникнення], мої влучання, мс дії бонусів [rapid, speed, triple]. */
+  bn?: [number, number, number, number, number][];
+  ht?: number;
+  bf?: [number, number, number];
+  ev?: { k: "steal" | "deliver" | "drop" | "return" | "castle" | "fall" | "throw" | "bonus" | "win" | "lose" | "draw"; p: number; t: number }[];
 }
 
 export type CastleEvent = NonNullable<CastleMsg["ev"]>[number];

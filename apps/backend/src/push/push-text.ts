@@ -25,6 +25,7 @@ const GAME_PUSH_NAMES: Record<string, string> = {
   doodle: 'Doodle',
   guess: 'Guess the Character',
   puzzle: 'Puzzle',
+  quiz: 'Bible Quiz',
 };
 
 const STICKER_META_PREFIX = '[[sticker:';

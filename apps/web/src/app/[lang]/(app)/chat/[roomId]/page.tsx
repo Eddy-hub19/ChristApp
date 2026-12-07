@@ -139,6 +139,13 @@ const GuessCharacterMiniGame = dynamic(
   () => import("@/components/GuessCharacterMiniGame/GuessCharacterMiniGame"),
   { ssr: false },
 );
+import { bookDisplayName } from "@/lib/bibleBooks";
+import ProfileProgress from "@/components/ProfileProgress/ProfileProgress";
+import { useUserStats } from "@/hooks/useUserStats";
+const BibleQuizDuel = dynamic(
+  () => import("@/components/BibleQuiz/BibleQuizDuel"),
+  { ssr: false },
+);
 const FlockMiniGame = dynamic(
   () => import("@/components/FlockMiniGame/FlockMiniGame"),
   { ssr: false },
@@ -561,6 +568,8 @@ export default function ChatPageDetails() {
   const tCollection = useTranslations("profileCollection");
   const tGuess = useTranslations("guessCharacter");
   const tPuzzle = useTranslations("puzzle");
+  const tQuiz = useTranslations("quiz");
+  const tProgress = useTranslations("profileProgress");
   const tFlock = useTranslations("flock");
   const tShared = useTranslations("chatShared");
   const lang = useLocale();
@@ -634,6 +643,7 @@ export default function ChatPageDetails() {
   const [isDoodleOpen, setIsDoodleOpen] = useState(false);
   const [isGuessOpen, setIsGuessOpen] = useState(false);
   const [isPuzzleOpen, setIsPuzzleOpen] = useState(false);
+  const [isQuizOpen, setIsQuizOpen] = useState(false);
   const [isFlockOpen, setIsFlockOpen] = useState(false);
   const [isGameMenuOpen, setIsGameMenuOpen] = useState(false);
   const [myDoodleScore, setMyDoodleScore] = useState(0);
@@ -869,6 +879,8 @@ export default function ChatPageDetails() {
       ? "guess"
       : isPuzzleOpen
         ? "puzzle"
+        : isQuizOpen
+          ? "quiz"
         : isFlockOpen
           ? "flock"
           : null;
@@ -1304,6 +1316,7 @@ export default function ChatPageDetails() {
     setIsDoodleOpen(false);
     setIsGuessOpen(false);
     setIsPuzzleOpen(false);
+    setIsQuizOpen(false);
     setIsFlockOpen(false);
     setMyDoodleScore(0);
     setPeerDoodleScore(0);
@@ -2535,6 +2548,12 @@ export default function ChatPageDetails() {
     return t("profileDaysInApp", { count: daysInApp });
   }, [profileModalUser?.createdAt, nowTs, t]);
 
+  const profileStatsQuery = useUserStats(showUserProfileModal ? (profileModalUser?.id ?? null) : null);
+  const profileModalLastRead = useMemo(() => {
+    const last = profileStatsQuery.data?.bibleLast;
+    return last ? tProgress("last", { book: bookDisplayName(last.book, lang), chapter: last.chapter }) : null;
+  }, [profileStatsQuery.data?.bibleLast, lang, tProgress]);
+
   const profileModalTitle =
     profileModalUser?.nickname?.trim() ||
     profileModalUser?.username?.trim() ||
@@ -3134,6 +3153,7 @@ export default function ChatPageDetails() {
     }
     setIsGuessOpen(false);
     setIsPuzzleOpen(false);
+    setIsQuizOpen(false);
     setIsFlockOpen(false);
     setIsGameMenuOpen(false);
     setIsDoodleOpen(true);
@@ -3192,6 +3212,7 @@ export default function ChatPageDetails() {
     setIsDoodleOpen(false);
     setIsGameMenuOpen(false);
     setIsPuzzleOpen(false);
+    setIsQuizOpen(false);
     setIsFlockOpen(false);
     setIsGuessOpen(true);
   }, [directChatTargetUserId, effectiveSocketRoomId, roomId]);
@@ -3204,7 +3225,21 @@ export default function ChatPageDetails() {
     setIsDoodleOpen(false);
     setIsGuessOpen(false);
     setIsGameMenuOpen(false);
+    setIsQuizOpen(false);
     setIsPuzzleOpen(true);
+  }, [directChatTargetUserId, effectiveSocketRoomId]);
+
+  /** Дуель вікторини на швидкість: лише в особистому чаті, стан живе на сервері. */
+  const handleOpenQuiz = useCallback(() => {
+    if (!directChatTargetUserId || !effectiveSocketRoomId) {
+      return;
+    }
+    setIsDoodleOpen(false);
+    setIsGuessOpen(false);
+    setIsPuzzleOpen(false);
+    setIsFlockOpen(false);
+    setIsGameMenuOpen(false);
+    setIsQuizOpen(true);
   }, [directChatTargetUserId, effectiveSocketRoomId]);
 
   /** Арена спільна для всіх: стан живе на сервері, відкриття нічого не скидає. */
@@ -3215,6 +3250,7 @@ export default function ChatPageDetails() {
     setIsDoodleOpen(false);
     setIsGuessOpen(false);
     setIsPuzzleOpen(false);
+    setIsQuizOpen(false);
     setIsGameMenuOpen(false);
     setIsFlockOpen(true);
   }, [directChatTargetUserId, effectiveSocketRoomId]);
@@ -3224,9 +3260,10 @@ export default function ChatPageDetails() {
       if (game === "doodle") handleOpenDoodle({ join: true });
       else if (game === "guess") handleOpenGuess();
       else if (game === "puzzle") handleOpenPuzzle();
+      else if (game === "quiz") handleOpenQuiz();
       else if (game === "flock") handleOpenFlock();
     },
-    [handleOpenDoodle, handleOpenGuess, handleOpenPuzzle, handleOpenFlock],
+    [handleOpenDoodle, handleOpenGuess, handleOpenPuzzle, handleOpenQuiz, handleOpenFlock],
   );
 
   /**
@@ -3266,6 +3303,7 @@ export default function ChatPageDetails() {
     );
     if (game === "doodle") handleOpenDoodle();
     else if (game === "guess") handleOpenGuess();
+    else if (game === "quiz") handleOpenQuiz();
     else handleOpenPuzzle();
   }, [
     directChatTargetUserId,
@@ -3274,6 +3312,7 @@ export default function ChatPageDetails() {
     handleOpenDoodle,
     handleOpenGuess,
     handleOpenPuzzle,
+    handleOpenQuiz,
   ]);
 
   async function handleSend(text: string, replyTarget?: Message | null) {
@@ -3942,6 +3981,15 @@ export default function ChatPageDetails() {
                           type="button"
                           className={styles.gameMenuItem}
                           role="menuitem"
+                          onClick={handleOpenQuiz}
+                        >
+                          <GameMenuIcon game="quiz" className={styles.gameMenuIcon} />
+                          <span>{tQuiz("title")}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.gameMenuItem}
+                          role="menuitem"
                           onClick={handleOpenFlock}
                         >
                           <GameMenuIcon game="flock" className={styles.gameMenuIcon} />
@@ -4230,11 +4278,22 @@ export default function ChatPageDetails() {
                   <span className={styles.profilePreviewFactLabel}>
                     {t("profileLastRead")}
                   </span>
-                  <span className={styles.profilePreviewFactValueMuted}>
-                    {t("profileNoData")}
+                  <span
+                    className={
+                      profileModalLastRead
+                        ? styles.profilePreviewFactValue
+                        : styles.profilePreviewFactValueMuted
+                    }
+                  >
+                    {profileModalLastRead ?? t("profileNoData")}
                   </span>
                 </div>
               </div>
+
+              <ProfileProgress
+                stats={profileStatsQuery.data}
+                loading={profileStatsQuery.isLoading}
+              />
 
               {peekProfileUserId ? (
                 <button
@@ -4292,6 +4351,21 @@ export default function ChatPageDetails() {
             }
             soloOnly={roomId === GLOBAL_ROOM_ID}
             onClose={() => setIsGuessOpen(false)}
+          />
+        ) : null}
+        {isQuizOpen ? (
+          <BibleQuizDuel
+            open
+            roomId={effectiveSocketRoomId}
+            // eslint-disable-next-line react-hooks/refs -- як і Doodle: підписуємось на поточний живий сокет кімнати
+            socket={isSocketConnected ? socketRef.current : null}
+            userId={user?.id ?? ""}
+            peerName={
+              directChatTargetUser?.nickname ??
+              directChatTargetUser?.username ??
+              t("peerFallback")
+            }
+            onClose={() => setIsQuizOpen(false)}
           />
         ) : null}
         {isPuzzleOpen ? (

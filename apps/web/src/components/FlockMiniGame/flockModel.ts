@@ -89,7 +89,7 @@ export interface FlockCfg {
   /** Зірки «Зорепаду», що вже падають або лежать на момент входу (fall - мс до приземлення). */
   stars?: { id: number; x: number; y: number; fall: number; k?: number }[];
   /** Режим арени (без поля - звичайна) і коло «Звужуване коло» на момент входу. */
-  mode?: "normal" | "circle" | "castles" | "maze";
+  mode?: "normal" | "circle" | "castles" | "snow" | "maze";
   /** «Лабіринт»: усе про раунд і формули (docs/flock-maze.md); без поля - інший режим. */
   race?: RaceWelcomeMsg;
   circle?: CircleMsgIn;
@@ -430,6 +430,14 @@ export class FlockModel {
     this.castle = { ...msg, cr: msg.cr ?? [], ls: msg.ls ?? [], al: msg.al ?? [], tm: msg.tm ?? [], t0: recvMs, hpMax };
     for (const [pid, t] of this.castle.tm) if (t === 1 || t === 2) this.teams.set(pid, t);
     return msg.ev;
+  }
+
+  /** «Снежки»: множитель скорости от бонуса «Скорость» (тот же, что на сервере; 1 - бонуса нет). */
+  private fightSpeedMul(): number {
+    const f = this.cfg.castle?.fight;
+    const cs = this.castle;
+    if (!f || !cs) return 1;
+    return (cs.bf?.[1] ?? 0) - (this.localNow - cs.t0) > 0 ? (f.speedMul ?? 1.35) : 1;
   }
 
   /** Моя команда в режимі «Замки» (0 - режиму нема). */
@@ -1306,7 +1314,7 @@ export class FlockModel {
           if (this.castleRespawnMs() <= 0) {
             // «Кристальні болота»: поза островами й мостами - трясовина, що сповільнює (та сама формула, що на сервері)
             const mud = castle.kind === "swamp" && castle.terraces && !terraceOnLand(castle.terraces, c.x, c.y) ? 1 - (castle.mudSlow ?? 0) : 1;
-            const v = castle.speed * (inWater(castle.river, c.x, c.y) ? 1 - castle.waterSlow : 1) * mud * (carry ? 1 - castle.carrySlow : 1) * input.power;
+            const v = castle.speed * (inWater(castle.river, c.x, c.y) ? 1 - castle.waterSlow : 1) * mud * (carry ? 1 - castle.carrySlow : 1) * this.fightSpeedMul() * input.power;
             c.x = Math.min(world, Math.max(0, c.x + dx * v * dt));
             c.y = Math.min(world, Math.max(0, c.y + dy * v * dt));
           }

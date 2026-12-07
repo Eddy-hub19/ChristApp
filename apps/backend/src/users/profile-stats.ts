@@ -1,0 +1,101 @@
+/** Всего глав в протестантском каноне: потолок для присланного клиентом прогресса. */
+export const MAX_BIBLE_CHAPTERS = 1189;
+const BOOK_RE = /^[A-Z0-9]{3}$/;
+
+export type BibleProgressInput = {
+  chapters: number;
+  lastBook: string | null;
+  lastChapter: number | null;
+};
+
+/** Проверка тела `POST /users/me/bible-progress`; null - некорректно. Число глав - целое 0..1189, место - код USFM + глава 1..200. */
+export function parseBibleProgress(body: unknown): BibleProgressInput | null {
+  if (!body || typeof body !== 'object') return null;
+  const { chapters, lastBook, lastChapter } = body as Record<string, unknown>;
+  if (
+    typeof chapters !== 'number' ||
+    !Number.isInteger(chapters) ||
+    chapters < 0 ||
+    chapters > MAX_BIBLE_CHAPTERS
+  ) {
+    return null;
+  }
+  if (lastBook === undefined || lastBook === null) {
+    return { chapters, lastBook: null, lastChapter: null };
+  }
+  const book =
+    typeof lastBook === 'string' ? lastBook.trim().toUpperCase() : '';
+  if (!BOOK_RE.test(book)) return null;
+  if (
+    typeof lastChapter !== 'number' ||
+    !Number.isInteger(lastChapter) ||
+    lastChapter < 1 ||
+    lastChapter > 200
+  ) {
+    return null;
+  }
+  return { chapters, lastBook: book, lastChapter };
+}
+
+export type ProfileStats = {
+  streak: number;
+  bibleChapters: number;
+  bibleTotal: number;
+  bibleLast: { book: string; chapter: number; at: string } | null;
+  savedVerses: number;
+  friends: number;
+  flock: {
+    games: number;
+    bestMass: number;
+    eaten: number;
+    coliseumWins: number;
+  };
+};
+
+type StatsRow = {
+  bibleChaptersRead: number;
+  bibleLastBook: string | null;
+  bibleLastChapter: number | null;
+  bibleLastReadAt: Date | null;
+  flockProfile: {
+    games: number;
+    bestMass: number;
+    eaten: number;
+    coliseumWins: number;
+  } | null;
+};
+
+/** Публичная сводка профиля из строки пользователя и посчитанных отдельно серии, стихов и друзей. */
+export function buildProfileStats(
+  row: StatsRow,
+  streak: number,
+  savedVerses: number,
+  friends: number,
+): ProfileStats {
+  const last =
+    row.bibleLastBook && row.bibleLastChapter && row.bibleLastReadAt
+      ? {
+          book: row.bibleLastBook,
+          chapter: row.bibleLastChapter,
+          at: row.bibleLastReadAt.toISOString(),
+        }
+      : null;
+  const f = row.flockProfile;
+  return {
+    streak,
+    bibleChapters: Math.min(
+      MAX_BIBLE_CHAPTERS,
+      Math.max(0, row.bibleChaptersRead),
+    ),
+    bibleTotal: MAX_BIBLE_CHAPTERS,
+    bibleLast: last,
+    savedVerses,
+    friends,
+    flock: {
+      games: f?.games ?? 0,
+      bestMass: f?.bestMass ?? 0,
+      eaten: f?.eaten ?? 0,
+      coliseumWins: f?.coliseumWins ?? 0,
+    },
+  };
+}

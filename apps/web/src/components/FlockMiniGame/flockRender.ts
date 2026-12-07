@@ -6,7 +6,7 @@ import { drawCloudBorder, drawFalls, drawSkyMinimap, drawSkyWorld, drawVoidRing,
 import type { FlockModel, RCell } from "./flockModel";
 import { FX_FROZEN, FX_GHOST, FX_PAUSED, FX_SHIELD, FX_SPEED, FX_SPRINT } from "./flockProtocol";
 import { circle, drawCreature } from "./flockCreature";
-import { AUTUMN_MAP_ID, mapTheme } from "./flockMaps";
+import { AUTUMN_MAP_ID, BETHLEHEM_MAP_ID, mapTheme } from "./flockMaps";
 import { drawGroundFood, groundOf, type Ground } from "./flockGround";
 import { drawBurns, drawLava, drawLavaGlow, drawLavaMinimap, drawLavaWarning, lavaDistance } from "./flockLava";
 import { drawFence, fenceMiniColor, fenceStyleOf } from "./flockFence";
@@ -21,6 +21,7 @@ import { BONUS_WORLD_SIZE, BOSS_MARK_COLOR, THORN_SPRITE_FILL, bonusFullSprite, 
 export { drawCreature };
 import { viewScale } from "./flockModel";
 import { drawDarkness, drawNightTop } from "./flockNight";
+import { drawBethlehemGround, drawBethlehemMinimap, drawBethlehemTop } from "./flockBethlehem";
 import { drawMazeDissolve, drawMazeFinishArrow, drawMazeMinimap, drawMazeShield, drawMazeWorld } from "./flockMazeArt";
 import { drawFallWarning, drawCastleMinimap, drawCastleScreenArrows, drawCastleWorld, drawTeamMarkers, drawTeamNames, drawTeamRings } from "./flockCastleRender";
 import { PHRASE_FADE_MS, phraseById, type PhraseLang } from "./flockPhrases";
@@ -651,6 +652,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   if (m.cfg.candy) drawCandyZones(ctx, m.cfg.candy, x0, x1, y0, y1);
   // «Снежная деревня»: глубокий снег и общие тропы лежат на земле под едой и клетками
   if (m.snow) drawSnowField(ctx, m.snow, x0, x1, y0, y1, scale);
+  // «Снежный Вифлеем»: улочки и пещера с яслями лежат на земле под огоньками и клетками
+  if (m.cfg.map === BETHLEHEM_MAP_ID) drawBethlehemGround(ctx, world, x0, x1, y0, y1);
   // калюжі «Дощу» лежать на землі під їжею й клітинами
   drawPuddles(ctx, m, x0, x1, y0, y1);
   drawCircleZone(ctx, m, world, scale, o.time);
@@ -832,6 +835,11 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   }
   for (let i = 0; i < VISIBLE.length; i++) if (!drawnUnder[i]) drawCell(ctx, m, VISIBLE[i], o, scale);
   // «Снежная деревня»: дымок из труб, снежки в полёте и брызги попаданий поверх клеток
+  if (m.cfg.castle?.fight) {
+    drawSnowShots(ctx, m.snowShots.values(), m.localNow, SNOW_BALL_R);
+    drawSnowFx(ctx, m.snowFx, m.localNow, SNOW_BALL_R);
+    while (m.snowFx.length && m.localNow - m.snowFx[0].at > SNOW_FX_MS) m.snowFx.shift();
+  }
   if (m.snow) {
     drawCottageSmoke(ctx, m.thorns, (mass) => m.radiusOf(mass), o.time, x0, x1, y0, y1);
     drawSnowShots(ctx, m.snowShots.values(), m.localNow, SNOW_BALL_R);
@@ -928,6 +936,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     ctx.scale(scale, scale);
     ctx.translate(-m.camX, -m.camY);
     drawStars(ctx, m, o.time, x0, x1, y0, y1);
+    if (m.cfg.map === BETHLEHEM_MAP_ID) drawBethlehemTop(ctx, m, x0, x1, y0, y1, o.time, reduce);
     drawNightTop(ctx, m, VISIBLE, scale, o.time, reduce, (pid) => isBossSkin(m.players.get(pid)?.skin ?? -1), (c) => drawCell(ctx, m, c, o, scale));
     ctx.restore();
   }
@@ -1160,6 +1169,7 @@ export function drawMinimap(ctx: CanvasRenderingContext2D, m: FlockModel, size: 
   const k = size / 256;
   if (m.cfg.ice) drawIceMinimap(ctx, m.cfg.ice, size, m.cfg.world);
   if (m.cfg.treasure) drawTreasureMinimap(ctx, m.cfg.treasure, size, m.cfg.world);
+  if (m.cfg.map === BETHLEHEM_MAP_ID) drawBethlehemMinimap(ctx, size, m.cfg.world);
   if (m.snow) drawSnowMinimap(ctx, m.thorns, (mass) => m.radiusOf(mass), size, m.cfg.world);
   if (m.cfg.candy?.river) drawRiverMinimap(ctx, m.cfg.candy.river, size, m.cfg.world);
   if (m.cfg.candy || m.cfg.map === CANDY_MAP_ID) drawCandyMinimap(ctx, m.cfg.candy, m.thorns, (mass) => m.radiusOf(mass), size, m.cfg.world);

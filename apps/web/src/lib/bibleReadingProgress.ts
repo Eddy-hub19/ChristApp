@@ -1,3 +1,7 @@
+import { getHttpApiBase } from "@/lib/apiBase";
+import { getAuthToken } from "@/lib/auth";
+import { apiFetch } from "@/lib/apiFetch";
+
 /** Синхронно з BibleReader / prefetch таба «Біблія». */
 export const BIBLE_LAST_READ_STORAGE_KEY = "lastRead";
 
@@ -66,6 +70,41 @@ export function getBibleReadingProgressFraction(): number {
   const n = getReadChaptersCount();
   if (n <= 0) return 0;
   return Math.min(1, n / TOTAL_BIBLE_CHAPTERS);
+}
+
+let lastSyncedSig = "";
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Отправляет серверу свой прогресс чтения (число глав и последнее место) для профиля: с задержкой, одним запросом и только если
+ * что-то изменилось. Ошибки сети молча игнорируются: следующая отправка повторит.
+ */
+export function syncBibleProgressToServer(delayMs = 3000): void {
+  if (typeof window === "undefined") return;
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(async () => {
+    syncTimer = null;
+    const chapters = getReadChaptersCount();
+    const last = readBibleLastReadFromStorage();
+    const body = {
+      chapters: Math.min(TOTAL_BIBLE_CHAPTERS, chapters),
+      ...(last && /^[A-Za-z0-9]{3}$/.test(last.bookId) && last.chapter >= 1 ? { lastBook: last.bookId, lastChapter: last.chapter } : {}),
+    };
+    const sig = JSON.stringify(body);
+    if (sig === lastSyncedSig || (chapters === 0 && !last)) return;
+    try {
+      const token = getAuthToken();
+      if (!token) return;
+      const res = await apiFetch(`${getHttpApiBase()}/users/me/bible-progress`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) lastSyncedSig = sig;
+    } catch {
+      // оффлайн: отправим при следующем изменении или входе
+    }
+  }, delayMs);
 }
 
 export function chapterProgressKey(bookId: string, chapter: number): string {

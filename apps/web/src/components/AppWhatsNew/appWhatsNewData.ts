@@ -173,6 +173,13 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "smile", ua: "Овечки-лайки в чаті", ru: "Овечки-лайки в чате", en: "Like sheep in chat" },
     ],
   },
+  {
+    version: 22,
+    date: "2026-12-07",
+    items: [
+      { icon: "target", ua: "Вікторина з другом на швидкість і складні запитання", ru: "Викторина с другом на скорость и сложные вопросы", en: "Quiz race with a friend and hard questions" },
+    ],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */

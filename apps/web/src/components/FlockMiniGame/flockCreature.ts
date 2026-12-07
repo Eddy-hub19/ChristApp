@@ -298,6 +298,47 @@ function drawDeco(c: CanvasRenderingContext2D, skin: Skin, r: number, ang: numbe
       c.stroke();
       break;
     }
+    case "shepherd": {
+      // «Пастух»: полосатый платок на голове с жгутом и посох-крюк сбоку
+      const cx = -fwdX * r * 0.28;
+      const cy = -fwdY * r * 0.28;
+      c.fillStyle = "#f1e3c3";
+      circle(c, cx, cy, r * 0.62);
+      c.fill();
+      c.save();
+      c.beginPath();
+      c.arc(cx, cy, r * 0.62, 0, TAU);
+      c.clip();
+      c.strokeStyle = "#b5472f";
+      c.lineWidth = Math.max(1.5, r * 0.09);
+      for (let k = -3; k <= 3; k++) {
+        const ox = -fwdY * k * r * 0.17;
+        const oy = fwdX * k * r * 0.17;
+        c.beginPath();
+        c.moveTo(cx + ox - fwdX * r, cy + oy - fwdY * r);
+        c.lineTo(cx + ox + fwdX * r, cy + oy + fwdY * r);
+        c.stroke();
+      }
+      c.restore();
+      c.strokeStyle = "#5a3a1c";
+      c.lineWidth = Math.max(2, r * 0.12);
+      circle(c, cx, cy, r * 0.62);
+      c.stroke();
+      // посох
+      const sx = -fwdY * r * 1.02;
+      const sy = fwdX * r * 1.02;
+      c.strokeStyle = "#6b4423";
+      c.lineWidth = Math.max(2, r * 0.1);
+      c.lineCap = "round";
+      c.beginPath();
+      c.moveTo(sx - fwdX * r * 0.7, sy - fwdY * r * 0.7);
+      c.lineTo(sx + fwdX * r * 0.75, sy + fwdY * r * 0.75);
+      c.stroke();
+      c.beginPath();
+      c.arc(sx + fwdX * r * 0.75 - fwdY * r * 0.12, sy + fwdY * r * 0.75 + fwdX * r * 0.12, r * 0.14, ang - 1.2, ang + 3.2);
+      c.stroke();
+      break;
+    }
     case "alpha": {
       // «Вожак»: золотое кольцо по краю (заметен издалека) и корона на макушке
       c.strokeStyle = "#f2b61c";

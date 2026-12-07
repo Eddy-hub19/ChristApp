@@ -39,7 +39,9 @@ describe('UsersService', () => {
         {
           provide: FriendsService,
           useValue: {
-            friendIds: jest.fn().mockResolvedValue(new Set(['a', 'b', 'c', 'd'])),
+            friendIds: jest
+              .fn()
+              .mockResolvedValue(new Set(['a', 'b', 'c', 'd'])),
             areFriends: jest.fn().mockResolvedValue(false),
           },
         },

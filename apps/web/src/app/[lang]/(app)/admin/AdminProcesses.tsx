@@ -89,10 +89,10 @@ const flockLevelDot: Record<AdminFlockDecision["level"], HealthLevel> = { low: "
 
 /** Арены «Отари»: сколько людей и ботов, нагрузка арены и решения регулятора (кого убрали/вернули и почему). */
 /** Номер = id карты на сервере; «lake» (4), «terraces» (10) и «swamp» (12) - карты режима «Замки», «sky» (6) и «coliseum» (7) вимкнены на сервере (weight 0): в выборе следующей арены их нет. */
-const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces", "terraces", "swamp", "snowvillage"] as const;
+const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces", "terraces", "swamp", "snowvillage", "bethlehem", "snowfight"] as const;
 const NIGHT_ID = 5;
 /** Только зимние карты (как в игре: weight > 0 в FLOCK_MAPS на сервере): «Зимний мороз» (2) и «Снежная деревня» (13). Остальные скрыты, как и в лобби. */
-const WINTER_MAP_IDS = new Set([2, 13]);
+const WINTER_MAP_IDS = new Set([2, 13, 14]);
 const PICKABLE_MAPS = MAP_KEYS.map((k, id) => ({ k, id })).filter((m) => WINTER_MAP_IDS.has(m.id));
 
 /** Карта «Отари»: текущая карта арен, когда она сменится для новых игроков, и принудительный выбор карты следующей арены (сервер проверяет права). */

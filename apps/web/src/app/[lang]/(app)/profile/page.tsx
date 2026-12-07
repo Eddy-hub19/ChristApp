@@ -782,7 +782,7 @@ export default function ProfilePage() {
 
       {isSettingsOpen && hydrated
         ? createPortal(
-            <div className={styles.settingsModal} role="dialog" aria-modal="true" aria-label={tBubbles("settingsTitle")}>
+            <div className={styles.settingsModal} role="dialog" aria-modal="true" aria-label={tBubbles("settingsTitle")} data-prefs-app-bg>
               <header className={styles.settingsModalHead}>
                 <button
                   type="button"

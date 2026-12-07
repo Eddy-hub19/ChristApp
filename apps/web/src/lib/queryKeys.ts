@@ -28,6 +28,9 @@ export const queryKeys = {
     status: (userId: string | undefined) =>
       ["push", "status", userId ?? "anonymous"] as const,
   },
+  userStats: {
+    byId: (userId: string) => ["user-stats", userId] as const,
+  },
   friends: {
     list: () => ["friends", "list"] as const,
     relation: (userId: string) => ["friends", "relation", userId] as const,

@@ -18,6 +18,8 @@ export { CANDY_MAP_ID } from "./flockCandy";
 export { TREASURE_MAP_ID } from "./flockTreasure";
 /** «Снежная деревня»: глубокий снег с общими тропами и снежки. */
 export { SNOW_MAP_ID } from "./flockSnow";
+/** «Снежный Вифлеем»: ночь, улочки, пещера с яслями и Звезда; палитра одна на обе темы приложения. */
+export const BETHLEHEM_MAP_ID = 14;
 
 const AUTUMN: Partial<Theme> = { bg: "#b98a52", bgOut: "#6b4624", grid: "rgba(90,50,20,0.14)", tuft: "rgba(90,50,20,0.2)" };
 const SNOW: Partial<Theme> = { bg: "#e8f1fa", bgOut: "#a7bbd0", grid: "rgba(120,160,205,0.16)", tuft: "rgba(255,255,255,0.7)" };
@@ -34,6 +36,10 @@ const TERRACES: Partial<Theme> = { bg: "#9fd0f5", bgOut: "#7fc4f4", grid: "rgba(
 const SWAMP: Partial<Theme> = { bg: "#276058", bgOut: "#1c4a45", grid: "rgba(255,255,255,0.0)", tuft: "rgba(255,255,255,0.0)" };
 // «Снежная деревня»: глубокий голубовато-белый снег (палитра не зависит от темы приложения; тропы и сугробы рисует drawSnowField)
 const SNOWVILLAGE: Partial<Theme> = { bg: "#e6eff9", bgOut: "#9fb6cf", grid: "rgba(120,160,205,0.10)", tuft: "rgba(255,255,255,0.7)" };
+// «Снежный Вифлеем»: синяя снежная ночь (улочки, пещеру и Звезду рисует flockBethlehem.ts)
+const BETHLEHEM: Partial<Theme> = { bg: "#dfe9f6", bgOut: "#0a1228", grid: "rgba(110,150,210,0.08)", tuft: "rgba(255,255,255,0.65)" };
+// «Снежки»: белый снег с голубой тенью (ледяные замки и сугробы рисует flockSnowFight.ts)
+const SNOWFIGHT: Partial<Theme> = { bg: "#eaf3fc", bgOut: "#9db8d4", grid: "rgba(120,160,205,0.12)", tuft: "rgba(255,255,255,0.75)" };
 const VOLCANO: Partial<Theme> = { bg: "#2b2124", bgOut: "#1d1415", grid: "rgba(255,120,50,0.07)", tuft: "rgba(255,150,60,0.2)" };
 
 /** Для карт 1-3 палитра одна на обидві теми застосунку: вигляд карти не залежить від світлої/темної теми. */
@@ -60,6 +66,10 @@ export const MAP_PALETTES: Record<number, { light: Partial<Theme>; dark: Partial
   9: { light: TREASURE, dark: TREASURE },
   // 13: «Снежная деревня»: снег, домики и тропы
   13: { light: SNOWVILLAGE, dark: SNOWVILLAGE },
+  // 14: «Снежный Вифлеем»
+  14: { light: BETHLEHEM, dark: BETHLEHEM },
+  // 15: «Снежки» (режим «Снежки»)
+  15: { light: SNOWFIGHT, dark: SNOWFIGHT },
   // 4: «Ліс і озеро» (режим «Замки»): соковита трава, одна палітра на обидві теми
   4: { light: LAKE, dark: LAKE },
 };

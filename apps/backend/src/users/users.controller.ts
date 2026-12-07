@@ -92,7 +92,10 @@ export class UsersController {
   ) {
     const updated = await this.usersService.updateProfile(req.user.id, dto);
     if (dto.bubbleStyle !== undefined) {
-      this.chatGateway.notifyBubbleStyleChanged(req.user.id, updated.bubbleStyle);
+      this.chatGateway.notifyBubbleStyleChanged(
+        req.user.id,
+        updated.bubbleStyle,
+      );
     }
     return updated;
   }
@@ -105,7 +108,28 @@ export class UsersController {
     @Req() req: { user: { id: string } },
     @Body() body: { ymd?: unknown; seed?: unknown },
   ) {
-    return this.usersService.recordStreakVisit(req.user.id, body?.ymd, body?.seed);
+    return this.usersService.recordStreakVisit(
+      req.user.id,
+      body?.ymd,
+      body?.seed,
+    );
+  }
+
+  /** Свой прогресс чтения Библии (число прочитанных глав и последнее место) для профиля. */
+  @UseGuards(JwtAuthGuard)
+  @Post('me/bible-progress')
+  @HttpCode(200)
+  recordBibleProgress(
+    @Req() req: { user: { id: string } },
+    @Body() body: unknown,
+  ) {
+    return this.usersService.recordBibleProgress(req.user.id, body);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get(':id/stats')
+  getUserStats(@Param('id') id: string) {
+    return this.usersService.getUserStats(id);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -141,10 +165,7 @@ export class UsersController {
 
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  getUserById(
-    @Param('id') id: string,
-    @Req() req: { user: { id: string } },
-  ) {
+  getUserById(@Param('id') id: string, @Req() req: { user: { id: string } }) {
     return this.usersService.getUserById(id, req.user.id);
   }
 }

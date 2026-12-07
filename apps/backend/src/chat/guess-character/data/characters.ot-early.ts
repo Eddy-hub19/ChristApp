@@ -23,6 +23,7 @@ export const OT_EARLY: CharacterDef[] = [
       'married',
       'children',
       'parentOfHero',
+      'unusualBirth',
     ],
   },
   {
@@ -38,7 +39,15 @@ export const OT_EARLY: CharacterDef[] = [
       { book: 1, chapter: 3 },
       { book: 1, chapter: 4, verses: '1-2,25' },
     ],
-    yes: ['female', 'ot', 'beforeFlood', 'married', 'children', 'parentOfHero'],
+    yes: [
+      'female',
+      'ot',
+      'beforeFlood',
+      'married',
+      'children',
+      'parentOfHero',
+      'unusualBirth',
+    ],
   },
   {
     id: 'cain',
@@ -58,6 +67,7 @@ export const OT_EARLY: CharacterDef[] = [
       'married',
       'children',
       'childOfHero',
+      'killed',
     ],
     unknown: ['craftsman'],
   },
@@ -241,6 +251,7 @@ export const OT_EARLY: CharacterDef[] = [
       'children',
       'parentOfHero',
       'childOfHero',
+      'unusualBirth',
     ],
   },
   {
@@ -296,6 +307,7 @@ export const OT_EARLY: CharacterDef[] = [
       'children',
       'parentOfHero',
       'childOfHero',
+      'unusualBirth',
     ],
   },
   {
@@ -328,6 +340,7 @@ export const OT_EARLY: CharacterDef[] = [
       'married',
       'children',
       'childOfHero',
+      'unusualBirth',
     ],
     unknown: ['prophet', 'parentOfHero'],
   },
@@ -360,6 +373,7 @@ export const OT_EARLY: CharacterDef[] = [
       'siblings',
       'married',
       'children',
+      'killed',
     ],
     unknown: ['warrior', 'vision'],
   },
@@ -433,6 +447,7 @@ export const OT_EARLY: CharacterDef[] = [
       'foreigner',
       'violentDeath',
       'children',
+      'killed',
     ],
   },
 ];

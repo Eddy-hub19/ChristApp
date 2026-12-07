@@ -18,7 +18,13 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { normalizeUsernameHandle } from './username.util';
 import { PUBLIC_USER_PROFILE_SELECT } from '../common/public-user';
 import { FriendsService } from '../friends/friends.service';
-import { applyVisit, effectiveStreak, isPlausibleYmd, sanitizeSeed } from './day-streak';
+import { buildProfileStats, parseBibleProgress } from './profile-stats';
+import {
+  applyVisit,
+  effectiveStreak,
+  isPlausibleYmd,
+  sanitizeSeed,
+} from './day-streak';
 import { canUseBubbleStyles } from '../config/bubble-styles';
 
 const ACTIVITY_CACHE_MS = 60_000;
@@ -122,13 +128,71 @@ export class UsersService {
     return user;
   }
 
+  /** Публичная сводка профиля: серия, чтение Библии, сохранённые стихи, друзья и статистика «Отары». */
+  async getUserStats(id: string) {
+    const row = await this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        streakLastYmd: true,
+        streakCount: true,
+        bibleChaptersRead: true,
+        bibleLastBook: true,
+        bibleLastChapter: true,
+        bibleLastReadAt: true,
+        flockProfile: {
+          select: {
+            games: true,
+            bestMass: true,
+            eaten: true,
+            coliseumWins: true,
+          },
+        },
+        _count: { select: { savedVerses: true } },
+      },
+    });
+    if (!row) throw new NotFoundException('Пользователь не найден');
+    const today = new Date().toISOString().slice(0, 10);
+    const streak = effectiveStreak(
+      { lastYmd: row.streakLastYmd, count: row.streakCount },
+      today,
+    );
+    const friends = (await this.friends.friendIds(id)).size;
+    return buildProfileStats(row, streak, row._count.savedVerses, friends);
+  }
+
+  /** Клиент присылает свой прогресс чтения: число глав только растёт, последнее место перезаписывается. */
+  async recordBibleProgress(userId: string, body: unknown) {
+    const input = parseBibleProgress(body);
+    if (!input) throw new BadRequestException('Некорректный прогресс');
+    const row = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { bibleChaptersRead: true },
+    });
+    if (!row) throw new NotFoundException('Пользователь не найден');
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        bibleChaptersRead: Math.max(row.bibleChaptersRead, input.chapters),
+        ...(input.lastBook
+          ? {
+              bibleLastBook: input.lastBook,
+              bibleLastChapter: input.lastChapter,
+              bibleLastReadAt: new Date(),
+            }
+          : {}),
+      },
+    });
+    return { ok: true };
+  }
+
   /**
    * Засчитывает сегодняшний визит (день - по календарю клиента) и возвращает серию. Идемпотентно в пределах дня.
    * `seed` - одноразовый перенос серии из старого localStorage: берётся лишь если на сервере серии ещё не было.
    * Запись условная (compare-and-swap по прежнему дню): две вкладки не засчитают один день дважды.
    */
   async recordStreakVisit(userId: string, ymd: unknown, seed?: unknown) {
-    if (!isPlausibleYmd(ymd, Date.now())) throw new BadRequestException('Некорректная дата');
+    if (!isPlausibleYmd(ymd, Date.now()))
+      throw new BadRequestException('Некорректная дата');
     const row = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { streakLastYmd: true, streakCount: true },
@@ -143,7 +207,10 @@ export class UsersService {
         data: { streakLastYmd: next.lastYmd, streakCount: next.count },
       });
     }
-    return { streak: effectiveStreak(next, ymd), countedToday: next.lastYmd === ymd };
+    return {
+      streak: effectiveStreak(next, ymd),
+      countedToday: next.lastYmd === ymd,
+    };
   }
 
   async updateProfile(userId: string, dto: UpdateProfileDto) {
@@ -218,7 +285,8 @@ export class UsersService {
 
     // личные фоны и шрифты: размер ограничен, значения чистятся по спискам (config/chat-prefs.ts); null - сброс
     if (
-      (hasChatBackgrounds && jsonBytes(dto.chatBackgrounds) > CHAT_PREFS_MAX_BYTES) ||
+      (hasChatBackgrounds &&
+        jsonBytes(dto.chatBackgrounds) > CHAT_PREFS_MAX_BYTES) ||
       (hasFontPrefs && jsonBytes(dto.fontPrefs) > CHAT_PREFS_MAX_BYTES)
     ) {
       throw new BadRequestException('Слишком большие настройки чата');

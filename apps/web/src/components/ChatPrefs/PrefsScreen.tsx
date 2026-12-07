@@ -9,13 +9,13 @@ export default function PrefsScreen({
   title,
   backLabel,
   onClose,
-  appBackground = false,
+  appBackground = true,
   children,
 }: {
   title: string;
   backLabel: string;
   onClose: () => void;
-  /** Рисовать выбранный фон приложения вместо плотной подложки (экран «Фон приложения»: выбор виден сразу). */
+  /** Рисовать выбранный фон приложения (по умолчанию да: экраны настроек в одном фоне с приложением); false - плотная подложка. */
   appBackground?: boolean;
   children: ReactNode;
 }) {

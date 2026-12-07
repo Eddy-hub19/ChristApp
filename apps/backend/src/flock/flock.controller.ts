@@ -73,6 +73,11 @@ export class FlockController {
     return this.gateway.castlesLobby();
   }
 
+  @Get('snow/lobby')
+  snowLobby() {
+    return this.gateway.snowLobby();
+  }
+
   /** Лобі режиму «Лабіринт»: фаза раунду й скільки людей. */
   @Get('maze/lobby')
   mazeLobby() {

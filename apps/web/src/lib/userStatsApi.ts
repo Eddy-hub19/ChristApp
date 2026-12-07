@@ -1,0 +1,22 @@
+import { getHttpApiBase } from "@/lib/apiBase";
+import { getAuthToken } from "@/lib/auth";
+import { apiFetch } from "@/lib/apiFetch";
+
+/** Публичная сводка профиля (backend: users/profile-stats.ts). */
+export type UserStats = {
+  streak: number;
+  bibleChapters: number;
+  bibleTotal: number;
+  bibleLast: { book: string; chapter: number; at: string } | null;
+  savedVerses: number;
+  friends: number;
+  flock: { games: number; bestMass: number; eaten: number; coliseumWins: number };
+};
+
+export async function fetchUserStats(userId: string): Promise<UserStats> {
+  const res = await apiFetch(`${getHttpApiBase()}/users/${encodeURIComponent(userId)}/stats`, {
+    headers: { Authorization: `Bearer ${getAuthToken() ?? ""}` },
+  });
+  if (!res.ok) throw new Error(String(res.status));
+  return res.json() as Promise<UserStats>;
+}

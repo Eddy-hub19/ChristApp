@@ -9,7 +9,7 @@ export const GAME_INVITE_PREFIX = "[[game-invite:";
 export const GAME_INVITE_SUFFIX = "]]";
 
 /** Парні ігри, у які можна кликати з загального чату («Отара» — спільна арена). */
-export const PAIR_GAMES = ["doodle", "guess", "puzzle"] as const satisfies readonly GameId[];
+export const PAIR_GAMES = ["doodle", "guess", "puzzle", "quiz"] as const satisfies readonly GameId[];
 export type PairGameId = (typeof PAIR_GAMES)[number];
 
 export function isPairGame(value: unknown): value is PairGameId {

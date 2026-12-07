@@ -22,7 +22,8 @@ export function dayDiff(a: string, b: string): number {
 export function isPlausibleYmd(ymd: unknown, nowMs: number): ymd is string {
   if (typeof ymd !== 'string' || !YMD_RE.test(ymd)) return false;
   const ms = toUtcMs(ymd);
-  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== ymd) return false;
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== ymd)
+    return false;
   return Math.abs(ms - Math.floor(nowMs / DAY_MS) * DAY_MS) <= DAY_MS;
 }
 
@@ -30,7 +31,8 @@ export type StreakState = { lastYmd: string | null; count: number };
 
 /** Засчитывает визит в день `today`: тот же день - без изменений, вчера - +1, пропуск - заново с 1. */
 export function applyVisit(prev: StreakState, today: string): StreakState {
-  if (prev.lastYmd === today) return { lastYmd: today, count: Math.max(1, prev.count) };
+  if (prev.lastYmd === today)
+    return { lastYmd: today, count: Math.max(1, prev.count) };
   // дата назад (клиент сменил пояс/часы): серию не трогаем
   if (prev.lastYmd && dayDiff(today, prev.lastYmd) < 0) return prev;
   if (prev.lastYmd && dayDiff(today, prev.lastYmd) === 1) {
@@ -51,7 +53,8 @@ export function sanitizeSeed(seed: unknown, today: string): StreakState | null {
   if (!seed || typeof seed !== 'object') return null;
   const { lastYmd, count } = seed as { lastYmd?: unknown; count?: unknown };
   if (typeof lastYmd !== 'string' || !YMD_RE.test(lastYmd)) return null;
-  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1) return null;
+  if (typeof count !== 'number' || !Number.isInteger(count) || count < 1)
+    return null;
   const diff = dayDiff(today, lastYmd);
   if (!Number.isFinite(diff) || diff < 0) return null;
   return { lastYmd, count: Math.min(count, MAX_SEED_STREAK) };

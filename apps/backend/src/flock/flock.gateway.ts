@@ -236,6 +236,10 @@ export class FlockGateway
     return this.manager.castlesLobby();
   }
 
+  snowLobby() {
+    return this.manager.snowLobby();
+  }
+
   /** Лобі режиму «Лабіринт» (HTTP): фаза раунду й скільки людей. */
   mazeLobby() {
     return this.manager.mazeLobby();
@@ -319,7 +323,8 @@ export class FlockGateway
     const userId = client.data.userId!;
     // друзья нужны арене синхронно: прогреваем кэш до входа (обычно уже тёплый)
     await this.friends.friendIds(userId).catch(() => undefined);
-    const castles = body?.mode === 'castles';
+    const snowFight = body?.mode === 'snow';
+    const castles = body?.mode === 'castles' || snowFight;
     const maze = body?.mode === 'maze';
     // Скін ніколи не підміняється мовчки: недоступний (знятий, схований у лобі вовк, поза нумерацією) - явна помилка `skin_unavailable`.
     // Без поля skin (старий клієнт) беремо обраний у профілі.
@@ -368,7 +373,7 @@ export class FlockGateway
         resume,
         arena,
         resumeOnly: body?.resumeOnly === true,
-        mode: body?.mode === 'circle' ? 'circle' : castles ? 'castles' : maze ? 'maze' : 'normal',
+        mode: body?.mode === 'circle' ? 'circle' : snowFight ? 'snow' : castles ? 'castles' : maze ? 'maze' : 'normal',
         team,
         castleMap: typeof body?.castleMap === 'number' ? Math.floor(body.castleMap) : undefined,
         legacyThorns: !(typeof body?.v === 'number' && body.v >= 2),
