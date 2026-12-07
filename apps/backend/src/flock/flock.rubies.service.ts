@@ -213,6 +213,34 @@ export class FlockRubiesService {
     return { amount, balance: next };
   }
 
+  /** Doodle: рубины за собранные в игре кристаллы; не больше DOODLE_RUBY_DAILY_CAP за сутки (за Киевом), поверх ничего не нарахуем. */
+  async awardDoodleRubies(userId: string, amount: number, dailyCap: number, now: Date = new Date()): Promise<{ rubies: number; balance: number }> {
+    if (amount <= 0) return { rubies: 0, balance: 0 };
+    return this.prisma.$transaction(async (tx) => {
+      const balance = await this.lockProfile(tx, userId);
+      const agg = await tx.rubyTransaction.aggregate({
+        _sum: { delta: true },
+        where: { userId, reason: RubyReason.DOODLE, delta: { gt: 0 }, createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) } },
+      });
+      const give = Math.min(amount, Math.max(0, dailyCap - (agg._sum.delta ?? 0)));
+      if (give <= 0) return { rubies: 0, balance };
+      const next = await this.apply(tx, userId, balance, { delta: give, reason: RubyReason.DOODLE, note: 'doodle' });
+      return { rubies: give, balance: next };
+    });
+  }
+
+  /** Doodle: изумруды за достижение выигрышного счёта; не больше одного раза за сутки (note = дата за Киевом). */
+  async awardDoodleWin(userId: string, emeralds: number, now: Date = new Date()): Promise<{ emeralds: number }> {
+    const dayKey = `doodle-win:${dayStartInZone(now, R.dailyTimeZone).toISOString().slice(0, 10)}`;
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockProfile(tx, userId);
+      const done = await tx.emeraldTransaction.findFirst({ where: { userId, reason: EmeraldReason.DOODLE_WIN, note: dayKey } });
+      if (done) return { emeralds: 0 };
+      const r = await this.grantEmeraldsInTx(tx, userId, emeralds, EmeraldReason.DOODLE_WIN, dayKey, now);
+      return { emeralds: r.amount };
+    });
+  }
+
   async ownedSkins(userId: string): Promise<number[]> {
     const rows = await this.prisma.flockSkinPurchase.findMany({
       where: { userId },

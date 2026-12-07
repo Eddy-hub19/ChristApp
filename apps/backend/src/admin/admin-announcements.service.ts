@@ -44,6 +44,22 @@ export class AdminAnnouncementsService {
     return { ok: true };
   }
 
+  /** Показывать ли пользователям окно «Что нового» при запуске (по умолчанию да). */
+  async whatsNewPopupEnabled(): Promise<boolean> {
+    const row = await this.prisma.appSetting.findUnique({ where: { key: 'whatsNewPopup' } });
+    return row ? row.value !== 'off' : true;
+  }
+
+  async setWhatsNewPopup(enabled: boolean) {
+    const value = enabled ? 'on' : 'off';
+    await this.prisma.appSetting.upsert({
+      where: { key: 'whatsNewPopup' },
+      create: { key: 'whatsNewPopup', value },
+      update: { value },
+    });
+    return { enabled };
+  }
+
   /** Баннер, который сейчас видят пользователи (или null). */
   async active() {
     const row = await this.prisma.announcement.findFirst({
