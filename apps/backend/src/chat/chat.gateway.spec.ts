@@ -122,6 +122,7 @@ describe('ChatGateway', () => {
         peekFriendIds: jest.fn().mockReturnValue(new Set()),
         onChange: jest.fn(),
       } as never,
+      {} as never,
     );
 
     roomEmit = jest.fn();

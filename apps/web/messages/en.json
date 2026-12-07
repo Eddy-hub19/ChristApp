@@ -642,6 +642,13 @@
       "result": "Delivered to push services: {sent} of {devices}. Expired subscriptions removed: {removed}. Errors: {failed}.",
       "defaultTitle": "Winter maps in Flock ❄️",
       "defaultBody": "Jump into Flock: “Snow Village” and “Winter Frost” are waiting. Play, grow and collect rubies!"
+    },
+    "whatsNewPopup": {
+      "title": "“What's new” window",
+      "hint": "Whether users see the latest-updates window when the app starts. Off — updates are only visible in the updates list (header icon in chats).",
+      "on": "On: window is shown",
+      "off": "Off: window is hidden",
+      "error": "Could not save"
     }
   },
   "announcementBanner": {
@@ -796,7 +803,12 @@
     "themeDawn": "Dawn",
     "themeDay": "Sky",
     "themeNight": "Stars",
-    "themeHeaven": "Heavens"
+    "themeHeaven": "Heavens",
+    "level": "Level {n}",
+    "levelShort": "Lv {n}",
+    "winToast": "50,000! You win!",
+    "rewardEmeralds": "🏆 You win! +{n} emeralds",
+    "rewardRubies": "+{n} ruby(ies) for gems"
   },
   "chat": {
     "peerFallback": "Chat partner",

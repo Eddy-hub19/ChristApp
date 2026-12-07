@@ -261,6 +261,18 @@ export class AdminController {
     return this.stats.getStats(Number(days) || 30);
   }
 
+  /** Переключатель: показывать ли пользователям окно «Что нового» при запуске. */
+  @Get('whats-new-popup')
+  async getWhatsNewPopup() {
+    return { enabled: await this.announcements.whatsNewPopupEnabled() };
+  }
+
+  @Post('whats-new-popup')
+  setWhatsNewPopup(@Body() body: { enabled?: unknown }) {
+    if (typeof body?.enabled !== 'boolean') throw new BadRequestException('invalid_enabled');
+    return this.announcements.setWhatsNewPopup(body.enabled);
+  }
+
   /** Объявления: последние баннеры (и какой показывается сейчас). */
   @Get('announcements')
   listAnnouncements() {

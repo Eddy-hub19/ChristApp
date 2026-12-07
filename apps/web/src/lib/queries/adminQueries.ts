@@ -427,6 +427,11 @@ export type AdminStats = {
 
 export const fetchAdminStats = (days: number) => adminJson<AdminStats>(`/stats?days=${days}`);
 
+/** Переключатель: показывать ли пользователям окно «Что нового» при запуске. */
+export const fetchAdminWhatsNewPopup = () => adminJson<{ enabled: boolean }>("/whats-new-popup");
+export const setAdminWhatsNewPopup = (enabled: boolean) =>
+  adminJson<{ enabled: boolean }>("/whats-new-popup", { method: "POST", body: JSON.stringify({ enabled }) });
+
 export type AdminAnnouncement = {
   id: string;
   text: string;

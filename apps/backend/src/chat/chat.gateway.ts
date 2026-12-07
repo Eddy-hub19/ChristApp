@@ -45,6 +45,8 @@ import { MessageType } from '@prisma/client';
 import { ACCEPTED_CHAT_REACTIONS } from 'src/common/chat-reactions';
 import { PUBLIC_USER_SELECT } from 'src/common/public-user';
 import { FriendsService } from 'src/friends/friends.service';
+import { FlockRubiesService } from 'src/flock/flock.rubies.service';
+import { DOODLE_RUBY_DAILY_CAP, DOODLE_WIN_EMERALDS, DoodleRunTracker } from './doodle-rewards';
 
 const SOCKET_USER_SELECT = {
   ...PUBLIC_USER_SELECT,
@@ -132,6 +134,7 @@ type DoodleStatePayload = {
     cameraY?: number;
     score?: number;
     alive?: boolean;
+    rubies?: number;
     emittedAt?: number;
   };
 };
@@ -278,7 +281,11 @@ export class ChatGateway
     private pushService: PushService,
     private puzzleImages: PuzzleUserImagesService,
     private friends: FriendsService,
+    private flockRubies: FlockRubiesService,
   ) {}
+
+  /** Doodle: проверка наград (рубины за кристаллы, изумруды за 50 000). */
+  private readonly doodleRuns = new DoodleRunTracker();
 
   // userId → timestamps of suspicious attempts
   private readonly suspiciousAttempts = new Map<string, number[]>();
@@ -1300,6 +1307,26 @@ export class ChatGateway
     }
 
     const scoreSession = this.recordGameScore(roomId, 'doodle', user.id, score);
+
+    // награды: рубины за кристаллы и изумруды за 50 000 (темп и число кристаллов проверяет сервер)
+    const verdict = this.doodleRuns.update(
+      user.id,
+      Math.max(0, Math.floor(score)),
+      Number(state.rubies),
+      Boolean(state.alive),
+      Date.now(),
+    );
+    if (verdict.newRubies > 0 || verdict.win) {
+      void (async () => {
+        try {
+          const r = verdict.newRubies > 0 ? await this.flockRubies.awardDoodleRubies(user.id, verdict.newRubies, DOODLE_RUBY_DAILY_CAP) : { rubies: 0 };
+          const w = verdict.win ? await this.flockRubies.awardDoodleWin(user.id, DOODLE_WIN_EMERALDS) : { emeralds: 0 };
+          if (r.rubies > 0 || w.emeralds > 0) client.emit('doodle-reward', { rubies: r.rubies, emeralds: w.emeralds });
+        } catch (e) {
+          this.logger?.error?.(`doodle reward: ${String(e)}`);
+        }
+      })();
+    }
 
     this.server.to(roomId).emit('doodle-state-updated', {
       roomId,

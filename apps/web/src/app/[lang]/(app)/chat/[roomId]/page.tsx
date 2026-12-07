@@ -121,7 +121,8 @@ import DesignBackgroundSettings from "@/components/ChatPrefs/DesignBackgroundSet
 import BubbleStyleSettings from "@/components/BubbleStyleSettings/BubbleStyleSettings";
 import { chatRoomBackgroundKey } from "@/lib/chatBackgrounds";
 import dynamic from "next/dynamic";
-import type { DoodleRuntimeState } from "@/components/DoodleMiniGame/DoodleMiniGame";
+import type { DoodleRewardInfo, DoodleRuntimeState } from "@/components/DoodleMiniGame/DoodleMiniGame";
+import { matchSeed } from "@/components/DoodleMiniGame/doodleLevel";
 import {
   useGameActivityBroadcast,
   useGameActivityFeed,
@@ -647,6 +648,9 @@ export default function ChatPageDetails() {
   const [isFlockOpen, setIsFlockOpen] = useState(false);
   const [isGameMenuOpen, setIsGameMenuOpen] = useState(false);
   const [myDoodleScore, setMyDoodleScore] = useState(0);
+  /** Общий seed карты Дудла: у обоих игроков партии одна и та же карта (из сессии на сервере). */
+  const [doodleSeed, setDoodleSeed] = useState<number | null>(null);
+  const [doodleReward, setDoodleReward] = useState<DoodleRewardInfo | null>(null);
   const [peerDoodleScore, setPeerDoodleScore] = useState(0);
   const [peerDoodleState, setPeerDoodleState] =
     useState<DoodleRuntimeState | null>(null);
@@ -2014,6 +2018,14 @@ export default function ChatPageDetails() {
         return;
       }
 
+      if (
+        (payload.game === undefined || payload.game === "doodle") &&
+        typeof payload.round === "number" &&
+        typeof payload.startedAt === "number"
+      ) {
+        setDoodleSeed(matchSeed(joinedId, payload.round, payload.startedAt));
+      }
+
       const myId = userIdRef.current;
       const scores = payload.scores ?? {};
       let mine = 0;
@@ -2105,6 +2117,13 @@ export default function ChatPageDetails() {
     };
     socket.on("doodle-state-updated", onDoodleStateUpdated);
 
+    const onDoodleReward = (payload: { rubies?: number; emeralds?: number }) => {
+      const rubies = Math.max(0, Math.floor(Number(payload?.rubies) || 0));
+      const emeralds = Math.max(0, Math.floor(Number(payload?.emeralds) || 0));
+      if (rubies + emeralds > 0) setDoodleReward({ key: Date.now(), rubies, emeralds });
+    };
+    socket.on("doodle-reward", onDoodleReward);
+
     return () => {
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
@@ -2136,6 +2155,7 @@ export default function ChatPageDetails() {
       socket.off("doodle-score-updated", onDoodleScoreUpdated);
       socket.off("doodle-reset", onDoodleReset);
       socket.off("doodle-state-updated", onDoodleStateUpdated);
+      socket.off("doodle-reward", onDoodleReward);
       leaveCurrentRoom(socket);
       detachPresence();
       socket.disconnect();
@@ -4331,6 +4351,8 @@ export default function ChatPageDetails() {
               t("peerFallback")
             }
             peerState={peerDoodleState}
+            seed={doodleSeed}
+            reward={doodleReward}
             pingMs={gamePingMs}
             onClose={() => setIsDoodleOpen(false)}
             onScoreChange={handleDoodleScoreChange}

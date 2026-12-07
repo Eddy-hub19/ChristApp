@@ -49,9 +49,11 @@ export const queryKeys = {
     cpuBenchmark: () => ["admin", "cpu-benchmark"] as const,
     stats: (days: number) => ["admin", "stats", days] as const,
     announcements: () => ["admin", "announcements"] as const,
+    whatsNewPopup: () => ["admin", "whatsNewPopup"] as const,
   },
   announcements: {
     active: () => ["announcements", "active"] as const,
+    whatsNewPopup: () => ["announcements", "whatsNewPopup"] as const,
   },
   verses: {
     saved: () => ["verses", "saved"] as const,

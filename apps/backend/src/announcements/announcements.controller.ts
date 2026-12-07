@@ -31,6 +31,12 @@ export class AnnouncementsController {
     return this.announcements.active();
   }
 
+  /** Показывать ли окно «Что нового» при запуске (переключатель в админке). */
+  @Get('app/whats-new-popup')
+  async whatsNewPopup() {
+    return { enabled: await this.announcements.whatsNewPopupEnabled() };
+  }
+
   /** Анонимный учёт: человек открыл главу книги (код USFM, например GEN). */
   @Post('stats/bible-read')
   @HttpCode(204)

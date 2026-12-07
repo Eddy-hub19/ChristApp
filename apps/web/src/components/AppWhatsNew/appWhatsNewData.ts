@@ -180,6 +180,14 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "target", ua: "Вікторина з другом на швидкість і складні запитання", ru: "Викторина с другом на скорость и сложные вопросы", en: "Quiz race with a friend and hard questions" },
     ],
   },
+  {
+    version: 23,
+    date: "2026-12-08",
+    items: [
+      { icon: "target", ua: "Дудл: одна карта з другом, пружини, рубіни, рівні", ru: "Дудл: одна карта с другом, пружины, рубины, уровни", en: "Doodle: shared map with a friend, springs, rubies, levels" },
+      { icon: "sparkle", ua: "Нова гра Сніжки в Отарі", ru: "Новая игра Снежки в Отаре", en: "New Snowballs mode in Flock" },
+    ],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */

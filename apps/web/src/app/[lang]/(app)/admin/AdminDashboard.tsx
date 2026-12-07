@@ -17,6 +17,7 @@ import {
   type AdminMember,
 } from "@/lib/queries/adminQueries";
 import AdminAnnouncements from "./AdminAnnouncements";
+import AdminWhatsNewToggle from "./AdminWhatsNewToggle";
 import AdminBroadcast from "./AdminBroadcast";
 import AdminStats from "./AdminStats";
 import AdminProcesses from "./AdminProcesses";
@@ -261,6 +262,7 @@ export default function AdminDashboard() {
       {tab === "push" ? (
         <div id="admin-panel-push" role="tabpanel" aria-labelledby="admin-tab-push">
           <div className={styles.usersPanel}>
+            <AdminWhatsNewToggle />
             <AdminAnnouncements />
             <AdminBroadcast />
           </div>

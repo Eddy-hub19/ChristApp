@@ -485,6 +485,7 @@ enum RubyReason {
   ARENA_COLISEUM
   ARENA_COLISEUM_SKIN
   RACE_WIN
+  DOODLE
 }
 
 enum EmeraldReason {
@@ -497,6 +498,7 @@ enum EmeraldReason {
   ACHIEVEMENT_STREAK_EMERALD
   ACHIEVEMENT_EMERALD
   BACKGROUND_PURCHASE_EMERALD
+  DOODLE_WIN
 }
 
 /// Журнал смарагдів: тільки додавання рядків.
@@ -829,4 +831,11 @@ model BibleReadDaily {
   reads  Int      @default(0)
 
   @@id([day, bookId])
+}
+
+/// Простые настройки приложения (ключ-значение), которыми админ управляет из панели (например, показывать ли окно «Что нового»).
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }
