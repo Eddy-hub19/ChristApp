@@ -1,4 +1,4 @@
-import { FLOCK_CONFIG as C, FREE_SKIN_IDS } from './flock.config';
+import { FLOCK_CONFIG as C, FESTIVE_SKIN_IDS } from './flock.config';
 import { FlockManager } from './flock.manager';
 import { botsForHumans } from './flock.bot-governor';
 import {
@@ -45,12 +45,12 @@ describe('FlockManager', () => {
     expect(ctx.mgr._arena(1)).toBeUndefined();
   });
 
-  it('боти беруть лише безкоштовні скіни зі списку FREE_SKIN_IDS', () => {
+  it('боти беруть лише святкові скіни зі списку FESTIVE_SKIN_IDS', () => {
     ctx.mgr.join('c1', 'u1', 'Аня', 1);
     const seen = new Set<number>();
     for (const p of ctx.mgr._arena(1)!.world.players.values()) {
       if (p.bot) {
-        expect(FREE_SKIN_IDS).toContain(p.skin);
+        expect(FESTIVE_SKIN_IDS).toContain(p.skin);
         seen.add(p.skin);
       }
     }

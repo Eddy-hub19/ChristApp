@@ -7,6 +7,7 @@ import { fetchCastlesLobby, fetchSnowLobby } from "./flockApi";
 import { SNOWFIGHT_MAP_ID, SWAMP_MAP_ID, TERRACES_MAP_ID, sideSkins, type CastlesLobby, type Team } from "./flockCastles";
 import { drawCreature } from "./flockRender";
 import { skinOf } from "./flockSkins";
+import { FESTIVE_SKIN_IDS } from "@/lib/rubies";
 import styles from "./FlockInfo.module.scss";
 
 type Props = {
@@ -98,7 +99,7 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose, var
     return count(tm) - other >= 2 || count(tm) >= lobby.maxTeamSize;
   };
 
-  const skins = team ? sideSkins(team) : [];
+  const skins: readonly number[] = team ? (snow ? FESTIVE_SKIN_IDS : sideSkins(team)) : [];
   const picked = team && skins.includes(skin) ? skin : team ? (skins.includes(loadNum(SKIN_KEY)) ? loadNum(SKIN_KEY) : skins[0]) : 0;
 
   const choose = (tm: Team) => {
@@ -160,7 +161,7 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose, var
           </div>
           {team ? (
             <>
-              <p className={styles.modeText}>{t("step2")}</p>
+              <p className={styles.modeText}>{snow ? ts("step2") : t("step2")}</p>
               <div className={styles.skinRow}>
                 {skins.map((id) => (
                   <button
@@ -177,7 +178,7 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose, var
                   </button>
                 ))}
               </div>
-              <p className={styles.modeHint}>{t("skinsNote")}</p>
+              <p className={styles.modeHint}>{snow ? ts("skinsNote") : t("skinsNote")}</p>
             </>
           ) : null}
           {lobby?.enabled === false ? <p className={styles.modeHint}>{t("off")}</p> : null}

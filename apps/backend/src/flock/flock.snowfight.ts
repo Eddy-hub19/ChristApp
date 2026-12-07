@@ -1,4 +1,4 @@
-import { FLOCK_CONFIG, TEAM_SHEEP, TEAM_WOLF, TEAM_FREE_SKINS, teamViewRadius } from './flock.config';
+import { FESTIVE_SKIN_IDS, FLOCK_CONFIG, TEAM_SHEEP, TEAM_WOLF, teamViewRadius } from './flock.config';
 import type { FlockWorld, Player, Rng } from './flock.engine';
 import { radiusOf } from './flock.engine';
 import { castleMap, enemyOf, type CastleMapGeom, type TeamEvent, type TeamPhase, type TeamRules, type TeamSettlement, type TeamSummary, type TeamSummaryRow } from './flock.castles';
@@ -204,9 +204,9 @@ export class SnowMatch implements TeamMatch {
     return false;
   }
 
-  botSkin(team: number) {
-    const list = TEAM_FREE_SKINS[team];
-    return list[Math.floor(this.rng() * list.length)];
+  /** Боти «Снежков» - только в праздничных скинах. */
+  botSkin(_team: number) {
+    return FESTIVE_SKIN_IDS[Math.floor(this.rng() * FESTIVE_SKIN_IDS.length)];
   }
 
   // ---------- геометрія й правила ----------

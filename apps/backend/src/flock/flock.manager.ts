@@ -6,7 +6,7 @@ import {
   bossSkinForMap,
   FLOCK_MAPS,
   type ThornStyle,
-  FREE_SKIN_IDS,
+  FESTIVE_SKIN_IDS,
   isPhraseId,
   phraseDurationMs,
   isNightOpen,
@@ -369,7 +369,7 @@ class Arena {
     );
     const p = this.world.addPlayer({
       name,
-      skin: FREE_SKIN_IDS[Math.floor(this.rng() * FREE_SKIN_IDS.length)],
+      skin: FESTIVE_SKIN_IDS[Math.floor(this.rng() * FESTIVE_SKIN_IDS.length)],
       bot: true,
     });
     initBot(p, this.rng);
@@ -719,7 +719,7 @@ class Arena {
     const open = race.phase === 0 || race.phase === 1;
     while (have < want && open && race.racerSlotsFree() > 0) {
       const name = pickBotName(this.rng, [...this.world.players.values()].map((p) => p.name));
-      const skin = FREE_SKIN_IDS[Math.floor(this.rng() * FREE_SKIN_IDS.length)];
+      const skin = FESTIVE_SKIN_IDS[Math.floor(this.rng() * FESTIVE_SKIN_IDS.length)];
       const p = this.world.addPlayer({ name, skin, bot: true });
       this.bots.add(p.id);
       race.add(race.newEntrant(p.id, { userId: null, name, skin, botLevel: have % 2 === 0 ? 1 : 2 }));

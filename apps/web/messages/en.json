@@ -2387,7 +2387,9 @@
         "triple": "❄️ Triple snowball",
         "shield": "🛡️ Shield",
         "heal": "❤️ Heal"
-      }
+      },
+      "step2": "2. Choose a festive skin",
+      "skinsNote": "Only festive skins are allowed in Snowballs (they are free in this mode); bots wear festive skins too."
     },
     "modesHint": "There are other modes too: Castles, Snowballs, Maze — tap “Modes”."
   },

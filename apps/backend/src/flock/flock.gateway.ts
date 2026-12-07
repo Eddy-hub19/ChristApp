@@ -17,6 +17,7 @@ import {
   isLobbyHiddenSkin,
   isRemovedSkin,
   teamSkinAllowed,
+  isFestiveSkin,
   teamViewRadius,
 } from './flock.config';
 import { speedOf } from './flock.engine';
@@ -343,7 +344,8 @@ export class FlockGateway
     // Перевіряємо завжди, навіть із resume: токен міг не підійти, і тоді створюється нова овечка з цим скіном.
     const team = typeof body?.team === 'number' ? Math.floor(body.team) : 0;
     // «Замки»: лише безкоштовні скіни своєї сторони, без артефактів
-    if (castles && !resume && !teamSkinAllowed(team, wanted)) {
+    // «Снежки»: только праздничные скины (в режиме они бесплатны); «Замки»: безкоштовные скины своей стороны
+    if (castles && !resume && !(snowFight ? isFestiveSkin(wanted) : teamSkinAllowed(team, wanted))) {
       client.emit('e', { code: 'skin_side' });
       return;
     }
