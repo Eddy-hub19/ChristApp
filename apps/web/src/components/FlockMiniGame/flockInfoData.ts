@@ -10,15 +10,18 @@
 import { LOBBY_FREE_SKIN_ROWS } from "@/lib/rubies";
 import { FEED_MAX } from "./flockFeedStore";
 import { PHRASES } from "./flockPhrases";
+import { FLOCK_KEY_LABELS } from "./flockKeys";
 import type { WhatsNewIcon } from "./flockWhatsNewData";
 
 export type InfoLang = "ua" | "ru" | "en";
 export type L = Record<InfoLang, string>;
-export type ParamFormat = "sec" | "pct" | "pct1" | "min" | "x" | "num" | "maps";
+export type ParamFormat = "sec" | "pct" | "pct1" | "min" | "x" | "num" | "maps" | "key" | "flag";
 
 export interface InfoParam {
   path: string;
   as?: ParamFormat;
+  /** Для `as: "flag"`: слова для true / false по языкам. */
+  words?: Record<InfoLang, [string, string]>;
 }
 
 export interface InfoEntry {
@@ -65,33 +68,33 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "boost",
         title: { ua: "Керування", ru: "Управление", en: "Controls" },
         text: {
-          ua: "ПК: овечка біжить за мишею, телефон: джойстик. Кнопка «Розділитися» (на ПК Пробіл) ділить овечку навпіл для ривка, частини зливаються через {merge} с. Кнопка «Кинути» (на ПК W) викидає шматок маси ({throw}).",
-          ru: "ПК: овечка бежит за мышью, телефон: джойстик. Кнопка «Разделиться» (на ПК Пробел) делит овечку пополам для рывка, части сливаются через {merge} с. Кнопка «Бросить» (на ПК W) выбрасывает кусок массы ({throw}).",
-          en: "Desktop: the sheep follows the mouse; phone: joystick. Button “Split” (desktop Space) halves your sheep for a dash; parts merge after {merge} s. Button “Throw” (desktop W) tosses a chunk of mass ({throw}).",
+          ua: "ПК: овечка біжить за мишею, телефон: джойстик. Кнопка «Розділитися» (на ПК {kSplit}) ділить овечку навпіл для ривка, частини зливаються через {merge} с. Кнопка «Кинути» (на ПК {kThrow}) викидає шматок маси ({throw}).",
+          ru: "ПК: овечка бежит за мышью, телефон: джойстик. Кнопка «Разделиться» (на ПК {kSplit}) делит овечку пополам для рывка, части сливаются через {merge} с. Кнопка «Бросить» (на ПК {kThrow}) выбрасывает кусок массы ({throw}).",
+          en: "Desktop: the sheep follows the mouse; phone: joystick. Button “Split” (desktop {kSplit}) halves your sheep for a dash; parts merge after {merge} s. Button “Throw” (desktop {kThrow}) tosses a chunk of mass ({throw}).",
         },
-        params: { merge: { path: "mergeDelayMs", as: "sec" }, throw: { path: "throwMass" } },
+        params: { kSplit: { path: "client.keys.split", as: "key" }, kThrow: { path: "client.keys.throw", as: "key" }, merge: { path: "mergeDelayMs", as: "sec" }, throw: { path: "throwMass" } },
       },
       {
         id: "sprint",
         icon: "boost",
         title: { ua: "Прискорення", ru: "Ускорение", en: "Sprint" },
         text: {
-          ua: "Кнопка «Прискорення» (на ПК Shift): поки тримаєш, швидкість +{pct}%, але щосекунди згорає {burn}% маси. Працює від маси {min}. Стеля швидкості з будь-якими бонусами ×{cap}.",
-          ru: "Кнопка «Ускорение» (на ПК Shift): пока держишь, скорость +{pct}%, но каждую секунду сгорает {burn}% массы. Работает от массы {min}. Потолок скорости с любыми бонусами ×{cap}.",
-          en: "Button “Sprint” (desktop Shift): while held, speed +{pct}%, but {burn}% of your mass burns every second. Works from mass {min}. Speed cap with any bonuses is ×{cap}.",
+          ua: "Кнопка «Прискорення» (на ПК {kSprint}): поки тримаєш, швидкість +{pct}%, але щосекунди згорає {burn}% маси. Працює від маси {min}. Стеля швидкості з будь-якими бонусами ×{cap}.",
+          ru: "Кнопка «Ускорение» (на ПК {kSprint}): пока держишь, скорость +{pct}%, но каждую секунду сгорает {burn}% массы. Работает от массы {min}. Потолок скорости с любыми бонусами ×{cap}.",
+          en: "Button “Sprint” (desktop {kSprint}): while held, speed +{pct}%, but {burn}% of your mass burns every second. Works from mass {min}. Speed cap with any bonuses is ×{cap}.",
         },
-        params: { pct: { path: "sprint.speedBonus", as: "pct" }, burn: { path: "sprint.burnPerSec", as: "pct1" }, min: { path: "sprint.minTotalMass" }, cap: { path: "sprint.maxSpeedMultiplier" } },
+        params: { kSprint: { path: "client.keys.sprint", as: "key" }, pct: { path: "sprint.speedBonus", as: "pct" }, burn: { path: "sprint.burnPerSec", as: "pct1" }, min: { path: "sprint.minTotalMass" }, cap: { path: "sprint.maxSpeedMultiplier" } },
       },
       {
         id: "phrases",
         icon: "names",
         title: { ua: "Швидкі фрази", ru: "Быстрые фразы", en: "Quick phrases" },
         text: {
-          ua: "Кнопка чату ліворуч унизу (на ПК T): {phrases} готових фраз або своя до {len} символів. Хмаринка над овечкою {sec} с. Готова фраза раз на {cd} с, своя раз на {ccd} с і не більше {cpm} на хвилину. Посилання, пошта, телефони й лайка блокуються. Чужі фрази можна сховати. Повідомлення арени (останні {feed}) — у плашці «Чат».",
-          ru: "Кнопка чата слева внизу (на ПК T): {phrases} готовых фраз или своя до {len} символов. Облачко над овечкой видно {sec} с. Готовая фраза раз в {cd} с, своя раз в {ccd} с и не больше {cpm} в минуту. Ссылки, почта, телефоны и брань блокируются. Чужие фразы можно скрыть. Сообщения арены (последние {feed}) — в плашке «Чат».",
-          en: "Chat button bottom left (desktop T): {phrases} ready phrases or your own up to {len} characters. Bubble shows {sec} s. Ready phrase every {cd} s, your own every {ccd} s, max {cpm} a minute. Links, emails, phones and profanity are blocked. Others' phrases can be hidden. Arena messages (last {feed}) are in the “Chat” panel.",
+          ua: "Кнопка чату ліворуч унизу (на ПК {kChat}): {phrases} готових фраз або своя до {len} символів. Хмаринка над овечкою {sec} с. Готова фраза раз на {cd} с, своя раз на {ccd} с і не більше {cpm} на хвилину. Посилання, пошта, телефони й лайка блокуються. Чужі фрази можна сховати. Повідомлення арени (останні {feed}) — у плашці «Чат».",
+          ru: "Кнопка чата слева внизу (на ПК {kChat}): {phrases} готовых фраз или своя до {len} символов. Облачко над овечкой видно {sec} с. Готовая фраза раз в {cd} с, своя раз в {ccd} с и не больше {cpm} в минуту. Ссылки, почта, телефоны и брань блокируются. Чужие фразы можно скрыть. Сообщения арены (последние {feed}) — в плашке «Чат».",
+          en: "Chat button bottom left (desktop {kChat}): {phrases} ready phrases or your own up to {len} characters. Bubble shows {sec} s. Ready phrase every {cd} s, your own every {ccd} s, max {cpm} a minute. Links, emails, phones and profanity are blocked. Others' phrases can be hidden. Arena messages (last {feed}) are in the “Chat” panel.",
         },
-        params: { phrases: { path: "client.phrases" }, len: { path: "phrases.customMaxLen" }, sec: { path: "phrases.durationMs", as: "sec" }, cd: { path: "phrases.cooldownMs", as: "sec" }, ccd: { path: "phrases.customCooldownMs", as: "sec" }, cpm: { path: "phrases.customPerMinute" }, feed: { path: "client.feed" } },
+        params: { kChat: { path: "client.keys.chat", as: "key" }, phrases: { path: "client.phrases" }, len: { path: "phrases.customMaxLen" }, sec: { path: "phrases.durationMs", as: "sec" }, cd: { path: "phrases.cooldownMs", as: "sec" }, ccd: { path: "phrases.customCooldownMs", as: "sec" }, cpm: { path: "phrases.customPerMinute" }, feed: { path: "client.feed" } },
       },
       {
         id: "sound",
@@ -147,11 +150,15 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "skins",
         title: { ua: "«Легендарні» скіни", ru: "«Легендарные» скины", en: "“Legendary” skins" },
         text: {
-          ua: "12 скінів без бонусів, лише вигляд. Ціна {price} смарагдів, за рубіни не продаються. Продаж поки закритий.",
-          ru: "12 скинов без бонусов, только внешний вид. Цена {price} изумрудов, за рубины не продаются. Продажа пока закрыта.",
-          en: "12 skins with no bonuses, looks only. Price {price} emeralds, not sold for rubies. Sale is closed for now.",
+          ua: "12 скінів без бонусів, лише вигляд. За смарагди ({price}): {em}. За рубіни: {rub}.",
+          ru: "12 скинов без бонусов, только внешний вид. За изумруды ({price}): {em}. За рубины: {rub}.",
+          en: "12 skins with no bonuses, looks only. For emeralds ({price}): {em}. For rubies: {rub}.",
         },
-        params: { price: { path: "emeralds.legendaryEmeraldPrice" } },
+        params: {
+          price: { path: "emeralds.legendaryEmeraldPrice" },
+          em: { path: "emeralds.legendaryEmeraldSale", as: "flag", words: { ua: ["продаються", "продаж поки закритий"], ru: ["продаются", "продажа пока закрыта"], en: ["on sale", "sale is closed for now"] } },
+          rub: { path: "rubies.legendaryForSale", as: "flag", words: { ua: ["продаються", "не продаються"], ru: ["продаются", "не продаются"], en: ["on sale", "not for sale"] } },
+        },
       },
       {
         id: "skins",
@@ -180,11 +187,22 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "star",
         title: { ua: "Бонуси особливих скінів", ru: "Бонусы особенных скинов", en: "Special skin bonuses" },
         text: {
-          ua: "Бонус працює й у тих, хто купив раніше, на ботів не діє. Кришталева: радіус збору їжі +{crystal}%. Кактус: маса тане на {cactus}% повільніше. Лавова: швидкість +{lava}%. Галактична: бонуси довше на {galaxy}%. Грозова: розгін на старті +{stormPp} п.п. і на {stormSec} с довше. Осіння: +{autumn}% маси від їжі. Цукерка: +{candy}% маси від трави й квітів. Медова: радіус збору +{honeyReach}%, маса тане на {honeyDecay}% повільніше. Небесна: захист на старті довший на {skySec} с. Ягідна: «Прискорення» згорає на {berry}% менше. Зимова: заморозка коротша на {winter}%.",
-          ru: "Бонус работает и у купивших раньше, на ботов не действует. Кристальная: радиус подбора еды +{crystal}%. Кактус: масса тает на {cactus}% медленнее. Лавовая: скорость +{lava}%. Галактическая: бонусы дольше на {galaxy}%. Грозовая: разгон на старте +{stormPp} п.п. и на {stormSec} с дольше. Осенняя: +{autumn}% массы от еды. Конфетка: +{candy}% массы от травы и цветов. Медовая: радиус подбора +{honeyReach}%, масса тает на {honeyDecay}% медленнее. Небесная: защита на старте дольше на {skySec} с. Ягодная: «Ускорение» сгорает на {berry}% меньше. Зимняя: заморозка короче на {winter}%.",
-          en: "The perk also works for earlier buyers; bots don't get it. Crystal: food pickup radius +{crystal}%. Cactus: mass decays {cactus}% slower. Lava: speed +{lava}%. Galaxy: bonuses last {galaxy}% longer. Storm: start boost +{stormPp} pp and {stormSec} s longer. Autumn: +{autumn}% mass from food. Candy: +{candy}% mass from grass and flowers. Honey: pickup radius +{honeyReach}%, mass decays {honeyDecay}% slower. Sky: start protection {skySec} s longer. Berry: Sprint burns {berry}% less. Winter: freeze is {winter}% shorter.",
+          ua: "Працює й у тих, хто купив раніше; ботам ні. Кришталева: збір їжі +{crystal}%. Кактус: маса тане на {cactus}% повільніше. Лавова: швидкість +{lava}%. Осіння: +{autumn}% маси від їжі. Цукерка: +{candy}% від трави й квітів. Медова: збір +{honeyReach}%, маса тане на {honeyDecay}% повільніше.",
+          ru: "Работает и у купивших раньше; у ботов нет. Кристальная: подбор еды +{crystal}%. Кактус: масса тает на {cactus}% медленнее. Лавовая: скорость +{lava}%. Осенняя: +{autumn}% массы от еды. Конфетка: +{candy}% от травы и цветов. Медовая: подбор +{honeyReach}%, масса тает на {honeyDecay}% медленнее.",
+          en: "Works for earlier buyers too; bots don't get it. Crystal: pickup radius +{crystal}%. Cactus: mass decays {cactus}% slower. Lava: speed +{lava}%. Autumn: +{autumn}% mass from food. Candy: +{candy}% from grass and flowers. Honey: pickup +{honeyReach}%, decay {honeyDecay}% slower.",
         },
-        params: { crystal: { path: "skinPerks.24.foodReach", as: "pct" }, cactus: { path: "skinPerks.25.decaySlow", as: "pct" }, lava: { path: "skinPerks.27.speed", as: "pct" }, galaxy: { path: "skinPerks.28.bonusDuration", as: "pct" }, stormPp: { path: "skinPerks.29.spawnBoostBonus", as: "pct" }, stormSec: { path: "skinPerks.29.spawnBoostMs", as: "sec" }, autumn: { path: "skinPerks.32.foodMass", as: "pct" }, candy: { path: "skinPerks.33.grassFlowerMass", as: "pct" }, honeyReach: { path: "skinPerks.48.foodReach", as: "pct" }, honeyDecay: { path: "skinPerks.48.decaySlow", as: "pct" }, skySec: { path: "skinPerks.49.shieldBonusMs", as: "sec" }, berry: { path: "skinPerks.53.sprintBurnLess", as: "pct" }, winter: { path: "skinPerks.54.freezeLess", as: "pct" } },
+        params: { crystal: { path: "skinPerks.24.foodReach", as: "pct" }, cactus: { path: "skinPerks.25.decaySlow", as: "pct" }, lava: { path: "skinPerks.27.speed", as: "pct" }, autumn: { path: "skinPerks.32.foodMass", as: "pct" }, candy: { path: "skinPerks.33.grassFlowerMass", as: "pct" }, honeyReach: { path: "skinPerks.48.foodReach", as: "pct" }, honeyDecay: { path: "skinPerks.48.decaySlow", as: "pct" } },
+      },
+      {
+        id: "perks2",
+        icon: "star",
+        title: { ua: "Бонуси особливих скінів: ще", ru: "Бонусы особенных скинов: ещё", en: "Special skin bonuses: more" },
+        text: {
+          ua: "Галактична: бонуси довше на {galaxy}%. Грозова: розгін на старті +{stormPp} п.п. і на {stormSec} с довше. Небесна: захист на старті +{skySec} с. Ягідна: «Прискорення» згорає на {berry}% менше. Зимова: заморозка коротша на {winter}%.",
+          ru: "Галактическая: бонусы дольше на {galaxy}%. Грозовая: разгон на старте +{stormPp} п.п. и на {stormSec} с дольше. Небесная: защита на старте +{skySec} с. Ягодная: «Ускорение» сгорает на {berry}% меньше. Зимняя: заморозка короче на {winter}%.",
+          en: "Galaxy: bonuses last {galaxy}% longer. Storm: start boost +{stormPp} pp and {stormSec} s longer. Sky: start protection +{skySec} s. Berry: Sprint burns {berry}% less. Winter: freeze is {winter}% shorter.",
+        },
+        params: { galaxy: { path: "skinPerks.28.bonusDuration", as: "pct" }, stormPp: { path: "skinPerks.29.spawnBoostBonus", as: "pct" }, stormSec: { path: "skinPerks.29.spawnBoostMs", as: "sec" }, skySec: { path: "skinPerks.49.shieldBonusMs", as: "sec" }, berry: { path: "skinPerks.53.sprintBurnLess", as: "pct" }, winter: { path: "skinPerks.54.freezeLess", as: "pct" } },
       },
     ],
   },
@@ -456,9 +474,9 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "trophy",
         title: { ua: "Режим «Замки»", ru: "Режим «Замки»", en: "“Castles” mode" },
         text: {
-          ua: "Лобі → «Режими». Вівці проти Вовків, {size} на {size} (до {max}), матч до {minutes} хв, боти добивають склад. У замку {hp} HP. Постій {hold} с біля ворожого сховища, щоб украсти камінь (з ним повільніше на {carry}%). Доставка: замку −{damage} HP, команді +1; {win} доставок або більша шкода до таймера виграють. Захисник біля злодія змушує його впустити камінь. Нагорода переможцям: {reward} рубінів (до {dailyLimit} перемог на добу, проти самих ботів лише {botLimit}).",
-          ru: "Лобби → «Режимы». Овцы против Волков, {size} на {size} (до {max}), матч до {minutes} мин, боты добивают состав. У замка {hp} HP. Постой {hold} с у вражеского хранилища, чтобы украсть камень (с ним медленнее на {carry}%). Доставка: замку −{damage} HP, команде +1; {win} доставок или больший урон к таймеру выигрывают. Защитник у вора заставляет его уронить камень. Награда победителям: {reward} рубинов (до {dailyLimit} побед в сутки, против одних ботов только {botLimit}).",
-          en: "Lobby → “Modes”. Sheep vs Wolves, {size} vs {size} (up to {max}), match up to {minutes} min, bots fill the teams. A castle has {hp} HP. Stand {hold} s at the enemy vault to steal the stone (you're {carry}% slower). Delivery: castle −{damage} HP, team +1; {win} deliveries or more damage at the timer wins. A defender touching the thief makes them drop the stone. Winners get {reward} rubies (up to {dailyLimit} wins a day, only {botLimit} against bots alone).",
+          ua: "Лобі → «Режими». Вівці проти Вовків, {size} на {size} (до {max}), матч до {minutes} хв, боти добирають склад. У замку {hp} HP. Постій {hold} с біля чужого сховища й вкради камінь (повільніше на {carry}%). Доставка: замку −{damage} HP; {win} доставок або більша шкода до таймера виграють. Перемога: {reward} рубінів (до {dailyLimit} на добу, проти ботів {botLimit}).",
+          ru: "Лобби → «Режимы». Овцы против Волков, {size} на {size} (до {max}), матч до {minutes} мин, боты добирают состав. У замка {hp} HP. Постой {hold} с у чужого хранилища и укради камень (медленнее на {carry}%). Доставка: замку −{damage} HP; {win} доставок или больший урон к таймеру выигрывают. Победа: {reward} рубинов (до {dailyLimit} в сутки, против ботов {botLimit}).",
+          en: "Lobby → “Modes”. Sheep vs Wolves, {size} vs {size} (up to {max}), up to {minutes} min, bots fill teams. A castle has {hp} HP. Stand {hold} s at the enemy vault to steal the stone ({carry}% slower). Delivery: castle −{damage} HP; {win} deliveries or more damage at the timer wins. Win: {reward} rubies (up to {dailyLimit} a day, {botLimit} vs bots).",
         },
         params: { size: { path: "castles.teamSize" }, max: { path: "castles.maxTeamSize" }, minutes: { path: "castles.matchMs", as: "min" }, hp: { path: "castles.hp" }, hold: { path: "castles.stealHoldMs", as: "sec" }, carry: { path: "castles.carrySlowPct" }, damage: { path: "castles.damage" }, win: { path: "castles.deliverToWin" }, reward: { path: "castles.reward" }, dailyLimit: { path: "castles.dailyWinLimit" }, botLimit: { path: "castles.botOnlyRewardLimit" } },
         show: "modes.castles",
@@ -468,11 +486,11 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "trophy",
         title: { ua: "Режим «Сніжки»", ru: "Режим «Снежки»", en: "“Snowballs” mode" },
         text: {
-          ua: "Лобі → «Режими». Снігова битва {size} на {size}. Кидай сніжки у ворогів (кнопка «Кинути», на ПК F або W): {hits} влучання вибивають овечку. Крижаний замок команди з {pieces} шматочків втрачає по одному, коли вибита її овечка. Немає шматочків — поразка, за таймером перемагає команда з більшою кількістю. На полі бонуси, ялинки захищають від сніжок, місця займають боти.",
-          ru: "Лобби → «Режимы». Снежная битва {size} на {size}. Бросай снежки во врагов (кнопка «Бросить», на ПК F или W): {hits} попадания выбивают овечку. Ледяной замок команды из {pieces} кусочков теряет по одному, когда выбита её овечка. Нет кусочков — проигрыш, по таймеру побеждает команда с большим числом. На поле бонусы, ёлки закрывают от снежков, места занимают боты.",
-          en: "Lobby → “Modes”. Snow battle {size} vs {size}. Throw snowballs at enemies (button “Throw”, desktop F or W): {hits} hits knock a sheep out. A team's ice castle of {pieces} pieces loses one each time its sheep is knocked out. No pieces left means defeat; at the timer the team with more pieces wins. Bonuses appear on the field, fir trees block snowballs, bots fill free spots.",
+          ua: "Лобі → «Режими». Снігова битва {size} на {size}. Кидай сніжки у ворогів (кнопка «Кинути», на ПК {kSnow} або {kThrow}): {hits} влучання вибивають овечку. У команди крижаний замок з {pieces} шматочків: вибили овечку — мінус шматочок. Немає шматочків — поразка, за таймером перемагає команда з більшою кількістю. Ялинки захищають від сніжок.",
+          ru: "Лобби → «Режимы». Снежная битва {size} на {size}. Бросай снежки во врагов (кнопка «Бросить», на ПК {kSnow} или {kThrow}): {hits} попадания выбивают овечку. У команды ледяной замок из {pieces} кусочков: выбили овечку — минус кусочек. Нет кусочков — проигрыш, по таймеру побеждает команда с большим числом. Ёлки защищают от снежков.",
+          en: "Lobby → “Modes”. Snow battle {size} vs {size}. Throw snowballs at enemies (button “Throw”, desktop {kSnow} or {kThrow}): {hits} hits knock a sheep out. Each team has an ice castle of {pieces} pieces: a knocked-out sheep costs one. No pieces left is defeat; at the timer the team with more wins. Fir trees block snowballs.",
         },
-        params: { size: { path: "snowfight.teamSize" }, hits: { path: "snowfight.hits" }, pieces: { path: "snowfight.pieces" } },
+        params: { kSnow: { path: "client.keys.snow", as: "key" }, kThrow: { path: "client.keys.throw", as: "key" }, size: { path: "snowfight.teamSize" }, hits: { path: "snowfight.hits" }, pieces: { path: "snowfight.pieces" } },
         show: "modes.snowfight",
       },
       {
@@ -480,11 +498,11 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "trophy",
         title: { ua: "Режим «Лабіринт»", ru: "Режим «Лабиринт»", en: "“Maze” mode" },
         text: {
-          ua: "Лобі → «Режими». Перегони до {max} гравців, раунд до {sec} с. Пройди {cp} смолоскипи по порядку й першим торкнись кристала. Їжа в глухих кутах робить більшим, але повільнішим; менших можна з'їсти, з'їдений відроджується на старті. Ривок (Пробіл) раз на {dash} с. Бонуси й артефакти вимкнені. Переможець отримує {reward} рубінів (до {limit} перемог на добу в усіх перегонах, потрібно 2+ живих гравці).",
-          ru: "Лобби → «Режимы». Гонка до {max} игроков, раунд до {sec} с. Пройди {cp} факела по порядку и первым коснись кристалла. Еда в тупиках делает больше, но медленнее; меньших можно съесть, съеденный возрождается на старте. Рывок (Пробел) раз в {dash} с. Бонусы и артефакты отключены. Победитель получает {reward} рубинов (до {limit} побед в сутки во всех гонках, нужно 2+ живых игрока).",
-          en: "Lobby → “Modes”. Race for up to {max} players, round up to {sec} s. Pass {cp} torches in order and touch the crystal first. Food in dead ends makes you bigger but slower; smaller players can be eaten and respawn at the start. Dash (Space) every {dash} s. Bonuses and artifacts are off. The winner gets {reward} rubies (up to {limit} wins a day across all races, needs 2+ live players).",
+          ua: "Лобі → «Режими». Перегони до {max} гравців, раунд до {sec} с: пройди {cp} смолоскипи по порядку й першим торкнись кристала. Їжа в глухих кутах робить більшим, але повільнішим; менших можна з'їсти. Ривок ({kSplit}) раз на {dash} с. Без бонусів і артефактів. Перемога: {reward} рубінів (до {limit} на добу, потрібно 2+ живих гравці).",
+          ru: "Лобби → «Режимы». Гонка до {max} игроков, раунд до {sec} с: пройди {cp} факела по порядку и первым коснись кристалла. Еда в тупиках делает больше, но медленнее; меньших можно съесть. Рывок ({kSplit}) раз в {dash} с. Без бонусов и артефактов. Победа: {reward} рубинов (до {limit} в сутки, нужно 2+ живых игрока).",
+          en: "Lobby → “Modes”. Race for up to {max} players, round up to {sec} s: pass {cp} torches in order and touch the crystal first. Food in dead ends makes you bigger but slower; smaller players can be eaten. Dash ({kSplit}) every {dash} s. No bonuses or artifacts. Win: {reward} rubies (up to {limit} a day, needs 2+ live players).",
         },
-        params: { max: { path: "race.maxParticipants" }, sec: { path: "maze.maxDurationMs", as: "sec" }, cp: { path: "maze.checkpoints" }, dash: { path: "race.dash.cooldownMs", as: "sec" }, reward: { path: "race.reward.rubies" }, limit: { path: "race.reward.dailyWinLimit" } },
+        params: { kSplit: { path: "client.keys.split", as: "key" }, max: { path: "race.maxParticipants" }, sec: { path: "maze.maxDurationMs", as: "sec" }, cp: { path: "maze.checkpoints" }, dash: { path: "race.dash.cooldownMs", as: "sec" }, reward: { path: "race.reward.rubies" }, limit: { path: "race.reward.dailyWinLimit" } },
         show: "modes.maze",
       },
     ],
@@ -583,9 +601,9 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "quest",
         title: { ua: "Щоденні завдання", ru: "Ежедневные задания", en: "Daily quests" },
         text: {
-          ua: "Два легких завдання на день за рубіни: {r1} і {r2}. Кнопка зі сувоєм поруч з «i» показує прогрес і таймер (північ за Києвом). Не взяте не накопичується. Рахується жива овечка в русі, не на паузі й не в «Замках». Нагороду забираєш кнопкою «Забрати», в добовий ліміт вона не входить.",
-          ru: "Два лёгких задания в день за рубины: {r1} и {r2}. Кнопка со свитком рядом с «i» показывает прогресс и таймер (полночь по Киеву). Невзятое не копится. Считается живая овечка в движении, не на паузе и не в «Замках». Награду забираешь кнопкой «Забрати», в суточный лимит она не входит.",
-          en: "Two easy quests a day for rubies: {r1} and {r2}. The scroll button next to “i” shows progress and a timer (midnight Kyiv time). Unclaimed rewards don't pile up. Counts only a live, moving sheep, not paused and not in “Castles”. Claim with the “Claim” button; it's outside the daily limit.",
+          ua: "Два легких завдання на день за рубіни: {r1} і {r2}. Кнопка зі сувоєм поруч з «i» показує прогрес і таймер (північ за Києвом). Не взяте не накопичується. Рахується жива овечка в русі, не на паузі й не в «Замках». Нагороду забираєш кнопкою, в добовий ліміт вона не входить.",
+          ru: "Два лёгких задания в день за рубины: {r1} и {r2}. Кнопка со свитком рядом с «i» показывает прогресс и таймер (полночь по Киеву). Невзятое не копится. Считается живая овечка в движении, не на паузе и не в «Замках». Награду забираешь кнопкой, в суточный лимит она не входит.",
+          en: "Two easy quests a day for rubies: {r1} and {r2}. The scroll button next to “i” shows progress and a timer (midnight Kyiv time). Unclaimed ones don't pile up. Counts a live, moving sheep, not paused and not in “Castles”. Claim with the button; it's outside the daily limit.",
         },
         params: { r1: { path: "quests.simpleRubies.0" }, r2: { path: "quests.simpleRubies.1" } },
       },
@@ -657,9 +675,9 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "bonus:wings",
         title: { ua: "Карта «Небо»", ru: "Карта «Небо»", en: "“Sky” map" },
         text: {
-          ua: "{clouds} хмар-платформ над порожнечею. Центр клітини довго над просвітом: падаєш і гинеш, маса нікому не дістається (новачків і паузу повертає на хмару). Їжа, кущі й бонуси лише на хмарах. «Веселка»: цінна їжа із зарядом прискорення {boost} с (до {max} одночасно).",
-          ru: "{clouds} облаков-платформ над пустотой. Центр клетки долго над просветом: падаешь и погибаешь, масса никому не достаётся (новичков и паузу возвращает на облако). Еда, кусты и бонусы только на облаках. «Радуга»: ценная еда с зарядом ускорения {boost} с (до {max} сразу).",
-          en: "{clouds} cloud platforms over the void. If your cell's center stays over a gap you fall and die, and your mass goes to nobody (newcomers and paused players are put back on a cloud). Food, bushes and bonuses are on clouds only. “Rainbow”: valuable food with a {boost} s speed charge (up to {max} at once).",
+          ua: "{clouds} хмар-платформ над порожнечею. Центр клітини довго над просвітом — падаєш і гинеш, маса нікому не дістається. Їжа, кущі й бонуси лише на хмарах. «Веселка»: цінна їжа із зарядом прискорення {boost} с (до {max} одночасно).",
+          ru: "{clouds} облаков-платформ над пустотой. Центр клетки долго над просветом — падаешь и погибаешь, масса никому не достаётся. Еда, кусты и бонусы только на облаках. «Радуга»: ценная еда с зарядом ускорения {boost} с (до {max} сразу).",
+          en: "{clouds} cloud platforms over the void. If your cell's center stays over a gap you fall and die; the mass goes to nobody. Food, bushes and bonuses are on clouds only. “Rainbow”: valuable food with a {boost} s speed charge (up to {max} at once).",
         },
         params: { clouds: { path: "sky.clouds" }, boost: { path: "sky.rainbowBoostSec" }, max: { path: "sky.rainbowMax" } },
         show: "maps.sky",
@@ -669,11 +687,11 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "trophy",
         title: { ua: "Карта «Арена»", ru: "Карта «Арена»", en: "“Colosseum” map" },
         text: {
-          ua: "Усі гравці — одна команда, одне одного не їдять. З воріт ідуть хвилі вовків (пауза {pause} с), після {waves} хвиль виходить тигр. Підбирай стріли (до {carry}), стріляй клавішею F або кнопкою «Стріла». Нагорода: {rubies} рубінів (до {limit} перемог на добу) тим, хто влучив у тигра щонайменше {hits} рази. Кожні {per} перемог скін, а якщо всі є — {fbRubies} рубінів.",
-          ru: "Все игроки — одна команда, друг друга не едят. Из ворот идут волны волков (пауза {pause} с), после {waves} волн выходит тигр. Подбирай стрелы (до {carry}), стреляй клавишей F или кнопкой «Стріла». Награда: {rubies} рубинов (до {limit} побед в сутки) тем, кто попал в тигра минимум {hits} раза. Каждые {per} побед скин, а если все есть — {fbRubies} рубинов.",
-          en: "All players are one team and don't eat each other. Wolf waves come from the gates ({pause} s between), a tiger appears after {waves} waves. Pick up arrows (up to {carry}) and shoot with F or the “Arrow” button. Reward: {rubies} rubies (up to {limit} wins a day) for those who hit the tiger at least {hits} times. Every {per} wins a skin, or {fbRubies} rubies if you own them all.",
+          ua: "Усі гравці — одна команда. З воріт ідуть хвилі вовків (пауза {pause} с), після {waves} хвиль виходить тигр. Підбирай стріли (до {carry}), стріляй ({kSnow} або «Стріла»). Нагорода: {rubies} рубінів (до {limit} на добу) за щонайменше {hits} влучання в тигра. Кожні {per} перемог скін, а якщо всі є — {fbRubies} рубінів.",
+          ru: "Все игроки — одна команда. Из ворот идут волны волков (пауза {pause} с), после {waves} волн выходит тигр. Подбирай стрелы (до {carry}), стреляй ({kSnow} или «Стрела»). Награда: {rubies} рубинов (до {limit} в сутки) за минимум {hits} попадания в тигра. Каждые {per} побед скин, а если все есть — {fbRubies} рубинов.",
+          en: "All players are one team. Wolf waves come from the gates ({pause} s between), a tiger appears after {waves} waves. Pick up arrows (up to {carry}) and shoot ({kSnow} or “Arrow”). Reward: {rubies} rubies (up to {limit} a day) for at least {hits} tiger hits. Every {per} wins a skin, or {fbRubies} rubies if you own them all.",
         },
-        params: { pause: { path: "coliseum.wavePauseSec" }, waves: { path: "coliseum.wavesBeforeTiger" }, carry: { path: "coliseum.arrowMaxCarry" }, rubies: { path: "coliseum.rubies" }, limit: { path: "coliseum.dailyWinLimit" }, hits: { path: "coliseum.arrowHitsRequired" }, per: { path: "coliseum.winsPerSkin" }, fbRubies: { path: "coliseum.fallbackRubies" } },
+        params: { kSnow: { path: "client.keys.snow", as: "key" }, pause: { path: "coliseum.wavePauseSec" }, waves: { path: "coliseum.wavesBeforeTiger" }, carry: { path: "coliseum.arrowMaxCarry" }, rubies: { path: "coliseum.rubies" }, limit: { path: "coliseum.dailyWinLimit" }, hits: { path: "coliseum.arrowHitsRequired" }, per: { path: "coliseum.winsPerSkin" }, fbRubies: { path: "coliseum.fallbackRubies" } },
         show: "maps.coliseum",
       },
       {
@@ -693,9 +711,9 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "leaf",
         title: { ua: "Острів скарбів", ru: "Остров сокровищ", en: "Treasure Island" },
         text: {
-          ua: "Круглий острів із річкою {rw} посередині. Вода непрохідна, переправа двома мостами: важча за {max} маси клітина не пройде, легкі частини після ділення проходять. Пальми працюють як кущі. До {chests} скринь лежать по {life} с: маса йде в рекорд і топ, але не в завдання, рекорди дня й серію.",
-          ru: "Круглый остров с рекой {rw} посередине. Вода непроходима, переправа двумя мостами: тяжелее {max} массы клетка не пройдёт, лёгкие части после деления проходят. Пальмы работают как кусты. До {chests} сундуков лежат по {life} с: масса идёт в рекорд и топ, но не в задания, рекорды дня и серию.",
-          en: "A round island with a river {rw} wide in the middle. Water is impassable; cross by two bridges: a cell heavier than {max} mass can't, light parts after a split can. Palms act as bushes. Up to {chests} chests lie for {life} s: their mass counts for the record and top, not for quests, daily records or the streak.",
+          ua: "Круглий острів із річкою {rw} посередині, перехід двома мостами: клітина важча за {max} не пройде, легкі частини після ділення проходять. Пальми як кущі. До {chests} скринь лежать по {life} с: маса йде в рекорд і топ, але не в завдання, рекорди дня й серію.",
+          ru: "Круглый остров с рекой {rw} посередине, переход двумя мостами: клетка тяжелее {max} не пройдёт, лёгкие части после деления проходят. Пальмы как кусты. До {chests} сундуков лежат по {life} с: масса идёт в рекорд и топ, но не в задания, рекорды дня и серию.",
+          en: "A round island with a river {rw} wide; two bridges: a cell heavier than {max} can't cross, light parts after a split can. Palms act as bushes. Up to {chests} chests lie for {life} s: their mass counts for the record and top, not for quests, daily records or the streak.",
         },
         params: { rw: { path: "treasure.riverWidth" }, max: { path: "treasure.bridgeMaxMass" }, chests: { path: "treasure.chestsMax" }, life: { path: "treasure.chestLifetimeSec" } },
         show: "maps.treasure",
@@ -705,9 +723,9 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "leaf",
         title: { ua: "Засніжений Вифлеєм", ru: "Снежный Вифлеем", en: "Snowy Bethlehem" },
         text: {
-          ua: "Різдвяна ніч, видно лише поруч. Замість трави «вогники»: збирай, щоб рости й світити яскравіше. Будиночки працюють як кущі. У центрі печера з яслами й Зірка, навколо {n} пастухів-охоронців: підійдеш занадто близько, і пастух кинеться за тобою. Його можна з'їсти, якщо ти більший.",
-          ru: "Рождественская ночь, видно только рядом. Вместо травы «огоньки»: собирай, чтобы расти и светить ярче. Домики работают как кусты. В центре пещера с яслями и Звезда, вокруг {n} пастухов-охранников: подойдёшь слишком близко, и пастух бросится за тобой. Его можно съесть, если ты больше.",
-          en: "Christmas night, you see only nearby. “Lights” replace grass: collect them to grow and shine brighter. Cottages act as bushes. A cave with a manger and a Star are in the center, guarded by {n} shepherds: get too close and one chases you. A shepherd can be eaten if you're bigger.",
+          ua: "Різдвяна ніч, видно лише поруч. Замість трави «вогники»: збирай, щоб рости й світити яскравіше. Будиночки як кущі. У центрі печера з яслами й Зірка, навколо {n} пастухів-охоронців: підійдеш близько — кинеться за тобою. Його можна з'їсти, якщо ти більший.",
+          ru: "Рождественская ночь, видно только рядом. Вместо травы «огоньки»: собирай, чтобы расти и светить ярче. Домики как кусты. В центре пещера с яслями и Звезда, вокруг {n} пастухов-охранников: подойдёшь близко — бросится за тобой. Его можно съесть, если ты больше.",
+          en: "Christmas night, you see only nearby. “Lights” replace grass: collect them to grow and shine brighter. Cottages act as bushes. A cave with a manger and a Star are in the center, guarded by {n} shepherds: get close and one chases you. You can eat a shepherd if you're bigger.",
         },
         params: { n: { path: "bethlehem.shepherds" } },
         show: "maps.bethlehem",
@@ -717,11 +735,11 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "leaf",
         title: { ua: "Засніжене село", ru: "Снежная деревня", en: "Snow Village" },
         text: {
-          ua: "Глибокий сніг і будиночки-кущі. Сніжки лежать на карті: торкнись, щоб узяти (до {carry}), кинь кнопкою «Сніжок» або F. Влучання забирає {damage}% маси цілі (мінімум {dmin}), тобі вона не дістається. Будиночок зупиняє сніжок, щит і привид відбивають. Пауза між кидками {cd} с.",
-          ru: "Глубокий снег и домики-кусты. Снежки лежат на карте: коснись, чтобы взять (до {carry}), брось кнопкой «Снежок» или F. Попадание отнимает {damage}% массы цели (минимум {dmin}), тебе она не достаётся. Домик останавливает снежок, щит и призрак отражают. Пауза между бросками {cd} с.",
-          en: "Deep snow and cottage bushes. Snowballs lie around: touch to pick up (up to {carry}), throw with “Snowball” or F. A hit takes {damage}% of the target's mass (at least {dmin}); you don't get it. A cottage stops a snowball; Shield and Ghost reflect it. {cd} s between throws.",
+          ua: "Глибокий сніг і будиночки-кущі. Сніжки лежать на карті: торкнись, щоб узяти (до {carry}), кинь кнопкою «Сніжок» або {kSnow}. Влучання забирає {damage}% маси цілі (мінімум {dmin}), тобі вона не дістається. Будиночок зупиняє сніжок, щит і привид відбивають. Пауза {cd} с.",
+          ru: "Глубокий снег и домики-кусты. Снежки лежат на карте: коснись, чтобы взять (до {carry}), брось кнопкой «Снежок» или {kSnow}. Попадание отнимает {damage}% массы цели (минимум {dmin}), тебе она не достаётся. Домик останавливает снежок, щит и призрак отражают. Пауза {cd} с.",
+          en: "Deep snow and cottage bushes. Snowballs lie around: touch to pick up (up to {carry}), throw with “Snowball” or {kSnow}. A hit takes {damage}% of the target's mass (at least {dmin}); you don't get it. A cottage stops a snowball; Shield and Ghost reflect it. {cd} s between throws.",
         },
-        params: { carry: { path: "snow.carry" }, damage: { path: "snow.damagePct" }, dmin: { path: "snow.damageMin" }, cd: { path: "snow.cooldownMs", as: "sec" } },
+        params: { kSnow: { path: "client.keys.snow", as: "key" }, carry: { path: "snow.carry" }, damage: { path: "snow.damagePct" }, dmin: { path: "snow.damageMin" }, cd: { path: "snow.cooldownMs", as: "sec" } },
         show: "maps.snowvillage",
       },
       {
@@ -729,9 +747,9 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "leaf",
         title: { ua: "Карамель і мармелад («Цукеркова країна»)", ru: "Карамель и мармелад («Конфетная страна»)", en: "Caramel and jelly (Candy Land)" },
         text: {
-          ua: "{pmin}–{pmax} калюж карамелі уповільнюють на {pslow}%, {smin}–{smax} зон липкої карамелі на {sslow}%. Мармеладні зарості ({bmin}–{bmax}) працюють як кущі. Шоколадна ріка ({rw}) зносить до {rs}% стартової швидкості, на печивках-плотах течії нема, біля краю світу знесена клітина гине. Раз на {rain} хв замість Зорепаду цукерковий дощ: за {warn} с видно, куди впадуть цукерки, удар розкидає овечок.",
-          ru: "{pmin}–{pmax} луж карамели замедляют на {pslow}%, {smin}–{smax} зон липкой карамели на {sslow}%. Мармеладные заросли ({bmin}–{bmax}) работают как кусты. Шоколадная река ({rw}) сносит до {rs}% стартовой скорости, на печеньках-плотах течения нет, у края мира унесённая клетка гибнет. Раз в {rain} мин вместо Зорепада конфетный дождь: за {warn} с видно, куда упадут конфеты, удар разбрасывает овечек.",
-          en: "{pmin}–{pmax} caramel puddles slow you by {pslow}%, {smin}–{smax} sticky caramel zones by {sslow}%. Marmalade thickets ({bmin}–{bmax}) act as bushes. The chocolate river ({rw}) pushes up to {rs}% of start speed; cookie rafts have no current; a cell swept off the world's edge dies. Every {rain} min a candy rain replaces Starfall: {warn} s ahead you see where candies land, and a hit scatters sheep.",
+          ua: "{pmin}–{pmax} калюж карамелі уповільнюють на {pslow}%, {smin}–{smax} зон липкої карамелі на {sslow}%. Мармеладні зарості ({bmin}–{bmax}) як кущі. Шоколадна ріка ({rw}) зносить до {rs}% швидкості, на печивках-плотах течії нема. Раз на {rain} хв цукерковий дощ: за {warn} с видно, куди впадуть цукерки.",
+          ru: "{pmin}–{pmax} луж карамели замедляют на {pslow}%, {smin}–{smax} зон липкой карамели на {sslow}%. Мармеладные заросли ({bmin}–{bmax}) как кусты. Шоколадная река ({rw}) сносит до {rs}% скорости, на печеньках-плотах течения нет. Раз в {rain} мин конфетный дождь: за {warn} с видно, куда упадут конфеты.",
+          en: "{pmin}–{pmax} caramel puddles slow you by {pslow}%, {smin}–{smax} sticky zones by {sslow}%. Marmalade thickets ({bmin}–{bmax}) act as bushes. The chocolate river ({rw}) pushes up to {rs}% of speed; cookie rafts have no current. Every {rain} min a candy rain: {warn} s ahead you see where candies land.",
         },
         params: { rain: { path: "candy.rainEveryMin" }, warn: { path: "candy.rainWarnSec" }, rw: { path: "candy.riverWidth" }, rs: { path: "candy.riverStrengthPct" }, pmin: { path: "candy.puddlesMin" }, pmax: { path: "candy.puddlesMax" }, pslow: { path: "candy.puddleSlowPct" }, smin: { path: "candy.stickyMin" }, smax: { path: "candy.stickyMax" }, sslow: { path: "candy.stickySlowPct" }, bmin: { path: "candy.bushesMin" }, bmax: { path: "candy.bushesMax" } },
         show: "maps.candy",
@@ -810,15 +828,21 @@ export function configValue(game: Record<string, unknown> | undefined, path: str
   return typeof cur === "number" && Number.isFinite(cur) ? cur : undefined;
 }
 
-function format(value: number, as: ParamFormat | undefined): string {
-  const round = (n: number) => String(Math.round(n * 100) / 100);
+/** Дробные числа по локали: в ru и ua запятая («1,25»), в en точка. */
+function localize(n: number, lang: InfoLang): string {
+  const s = String(n);
+  return lang === "en" ? s : s.replace(".", ",");
+}
+
+function format(value: number, as: ParamFormat | undefined, lang: InfoLang = "ru"): string {
+  const round = (n: number) => localize(Math.round(n * 100) / 100, lang);
   switch (as) {
     case "sec":
       return round(value / 1000);
     case "pct":
       return String(Math.round(value * 100));
     case "pct1":
-      return String(Math.round(value * 1000) / 10);
+      return localize(Math.round(value * 1000) / 10, lang);
     case "min":
       return round(value / 60_000);
     case "x":
@@ -829,10 +853,10 @@ function format(value: number, as: ParamFormat | undefined): string {
 }
 
 /** Числа для описаний артефактов (flock.artifacts.items.N.desc): из config.game, пока профиль не загружен - «…». */
-export function artifactDescParams(game: Record<string, unknown> | undefined): Record<string, string> {
+export function artifactDescParams(game: Record<string, unknown> | undefined, lang: InfoLang = "ru"): Record<string, string> {
   const get = (path: string, as?: ParamFormat) => {
     const v = configValue(game, path);
-    return v === undefined ? "…" : format(v, as);
+    return v === undefined ? "…" : format(v, as, lang);
   };
   return {
     hatFree: get("artifacts.priestHatFreeMs", "sec"),
@@ -885,6 +909,8 @@ export function infoConfig(game: Record<string, unknown> | undefined): Record<st
       phrases: PHRASES.length,
       /** Сколько последних сообщений хранит плашка «Чат» (flockFeedStore). */
       feed: FEED_MAX,
+      /** Клавиши ПК для подсказок (flockKeys). */
+      keys: FLOCK_KEY_LABELS,
       /** Бесплатные скины, видимые в лобби. */
       freeSkins: LOBBY_FREE_SKIN_ROWS.flat().length,
     },
@@ -900,6 +926,7 @@ export function fillInfoText(
   params: Record<string, InfoParam> | undefined,
   game: Record<string, unknown> | undefined,
   mapName: (name: string) => string = (n) => n,
+  lang: InfoLang = "ru",
 ): string {
   return text.replace(/\{(\w+)\}/g, (_m, name: string) => {
     const spec = params?.[name];
@@ -908,8 +935,16 @@ export function fillInfoText(
       const list = configList(game, spec.path);
       return list && list.length ? list.map((n) => `«${mapName(n)}»`).join(", ") : "…";
     }
+    if (spec.as === "key") {
+      const k = rawValue(game, spec.path) as Partial<Record<InfoLang, string>> | undefined;
+      return k?.[lang] ?? "…";
+    }
+    if (spec.as === "flag") {
+      const f = rawValue(game, spec.path);
+      return typeof f === "boolean" && spec.words ? spec.words[lang][f ? 0 : 1] : "…";
+    }
     const v = configValue(game, spec.path);
-    return v === undefined ? "…" : format(v, spec.as);
+    return v === undefined ? "…" : format(v, spec.as, lang);
   });
 }
 
