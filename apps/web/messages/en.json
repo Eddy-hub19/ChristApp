@@ -2965,6 +2965,11 @@
     "flockEmpty": "Hasn't played Flock yet",
     "unitH": "h",
     "unitM": "min",
-    "unitS": "s"
+    "unitS": "s",
+    "rubies": "Rubies",
+    "quiz": "Bible quiz",
+    "quizWins": "Wins",
+    "quizGames": "Games",
+    "quizEmpty": "Hasn't played the quiz yet"
   }
 }

@@ -142,6 +142,7 @@ const GuessCharacterMiniGame = dynamic(
   { ssr: false },
 );
 import { bookDisplayName } from "@/lib/bibleBooks";
+import { queryKeys } from "@/lib/queryKeys";
 import ProfileProgress from "@/components/ProfileProgress/ProfileProgress";
 import { useUserStats } from "@/hooks/useUserStats";
 const BibleQuizDuel = dynamic(
@@ -2133,7 +2134,10 @@ export default function ChatPageDetails() {
     const onDoodleReward = (payload: { rubies?: number; emeralds?: number }) => {
       const rubies = Math.max(0, Math.floor(Number(payload?.rubies) || 0));
       const emeralds = Math.max(0, Math.floor(Number(payload?.emeralds) || 0));
-      if (rubies + emeralds > 0) setDoodleReward({ key: Date.now(), rubies, emeralds });
+      if (rubies + emeralds > 0) {
+        setDoodleReward({ key: Date.now(), rubies, emeralds });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.wallet.me() });
+      }
     };
     socket.on("doodle-reward", onDoodleReward);
 

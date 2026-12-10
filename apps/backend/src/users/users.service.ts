@@ -139,8 +139,11 @@ export class UsersService {
         bibleLastBook: true,
         bibleLastChapter: true,
         bibleLastReadAt: true,
+        quizGames: true,
+        quizWins: true,
         flockProfile: {
           select: {
+            rubies: true,
             games: true,
             bestMass: true,
             eaten: true,

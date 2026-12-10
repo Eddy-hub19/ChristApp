@@ -778,7 +778,7 @@ export default function ProfilePage() {
         </div>
       ) : null}
 
-      {user ? <ProfileStats userId={user.id} /> : null}
+      {user ? <ProfileStats userId={user.id} own /> : null}
 
       {user ? <ProfileCollection userId={user.id} editable /> : null}
 

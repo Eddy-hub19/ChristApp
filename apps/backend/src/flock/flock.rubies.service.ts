@@ -100,12 +100,25 @@ export class FlockRubiesService {
    * Скільки ще можна отримати за добу (за Києвом) з ігрових джерел разом (ARENA_TOP1, ARENA_BOSS, TEAM_WIN, RACE_WIN, ARENA_COLISEUM, ARENA_COLISEUM_SKIN; щоденні завдання сюди НЕ входять): rubies.dailyEarnCap
    * мінус уже зароблене сьогодні. Разові (вхід, колекція), серія й адмінські правки сюди не входять.
    */
-  private async earnCapLeft(tx: Tx | PrismaService, userId: string, now: Date): Promise<number> {
+  private async earnCapLeft(
+    tx: Tx | PrismaService,
+    userId: string,
+    now: Date,
+  ): Promise<number> {
     const agg = await tx.rubyTransaction.aggregate({
       _sum: { delta: true },
       where: {
         userId,
-        reason: { in: [RubyReason.ARENA_TOP1, RubyReason.ARENA_BOSS, RubyReason.TEAM_WIN, RubyReason.RACE_WIN, RubyReason.ARENA_COLISEUM, RubyReason.ARENA_COLISEUM_SKIN] },
+        reason: {
+          in: [
+            RubyReason.ARENA_TOP1,
+            RubyReason.ARENA_BOSS,
+            RubyReason.TEAM_WIN,
+            RubyReason.RACE_WIN,
+            RubyReason.ARENA_COLISEUM,
+            RubyReason.ARENA_COLISEUM_SKIN,
+          ],
+        },
         delta: { gt: 0 },
         createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) },
       },
@@ -152,7 +165,10 @@ export class FlockRubiesService {
 
   /** Баланс смарагдів (рядок профілю вже заблоковано lockProfile). */
   private async emeraldBalance(tx: Tx, userId: string): Promise<number> {
-    const p = await tx.flockProfile.findUniqueOrThrow({ where: { userId }, select: { emeralds: true } });
+    const p = await tx.flockProfile.findUniqueOrThrow({
+      where: { userId },
+      select: { emeralds: true },
+    });
     return p.emeralds;
   }
 
@@ -161,11 +177,23 @@ export class FlockRubiesService {
     tx: Tx,
     userId: string,
     balance: number,
-    entry: { delta: number; reason: EmeraldReason; note?: string; skinId?: number; artifactId?: number; actorId?: string },
+    entry: {
+      delta: number;
+      reason: EmeraldReason;
+      note?: string;
+      skinId?: number;
+      artifactId?: number;
+      actorId?: string;
+    },
   ): Promise<number> {
     const next = balance + entry.delta;
-    await tx.flockProfile.update({ where: { userId }, data: { emeralds: next } });
-    await tx.emeraldTransaction.create({ data: { userId, balanceAfter: next, ...entry } });
+    await tx.flockProfile.update({
+      where: { userId },
+      data: { emeralds: next },
+    });
+    await tx.emeraldTransaction.create({
+      data: { userId, balanceAfter: next, ...entry },
+    });
     return next;
   }
 
@@ -181,7 +209,11 @@ export class FlockRubiesService {
     reason: EmeraldReason,
     note?: string,
     now: Date = new Date(),
-  ): Promise<{ amount: number; balance: number; limited?: 'daily' | 'balance' }> {
+  ): Promise<{
+    amount: number;
+    balance: number;
+    limited?: 'daily' | 'balance';
+  }> {
     await this.lockProfile(tx, userId);
     const balance = await this.emeraldBalance(tx, userId);
     let room = amount;
@@ -189,7 +221,12 @@ export class FlockRubiesService {
     if (EMERALD_CAPPED_REASONS.includes(reason)) {
       const agg = await tx.emeraldTransaction.aggregate({
         _sum: { delta: true },
-        where: { userId, delta: { gt: 0 }, reason: { in: [...EMERALD_CAPPED_REASONS] }, createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) } },
+        where: {
+          userId,
+          delta: { gt: 0 },
+          reason: { in: [...EMERALD_CAPPED_REASONS] },
+          createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) },
+        },
       });
       const left = Math.max(0, EM.emeraldDailyCap - (agg._sum.delta ?? 0));
       if (left < room) {
@@ -204,41 +241,84 @@ export class FlockRubiesService {
     }
     const give = Math.max(0, room);
     if (give <= 0) return { amount: 0, balance, limited };
-    const next = await this.applyEmerald(tx, userId, balance, { delta: give, reason, ...(note ? { note } : {}) });
+    const next = await this.applyEmerald(tx, userId, balance, {
+      delta: give,
+      reason,
+      ...(note ? { note } : {}),
+    });
     return { amount: give, balance: next, ...(limited ? { limited } : {}) };
   }
 
   /** Рубіни за завдання в зовнішній транзакції: поза добовим потолком ігрових джерел (dailyEarnCap), своя фіксована сума. */
-  async grantQuestRubiesInTx(tx: Tx, userId: string, amount: number, note: string): Promise<{ amount: number; balance: number }> {
+  async grantQuestRubiesInTx(
+    tx: Tx,
+    userId: string,
+    amount: number,
+    note: string,
+  ): Promise<{ amount: number; balance: number }> {
     const balance = await this.lockProfile(tx, userId);
-    const next = await this.apply(tx, userId, balance, { delta: amount, reason: RubyReason.DAILY_QUEST, note });
+    const next = await this.apply(tx, userId, balance, {
+      delta: amount,
+      reason: RubyReason.DAILY_QUEST,
+      note,
+    });
     return { amount, balance: next };
   }
 
   /** Doodle: рубины за собранные в игре кристаллы; не больше DOODLE_RUBY_DAILY_CAP за сутки (за Киевом), поверх ничего не нарахуем. */
-  async awardDoodleRubies(userId: string, amount: number, dailyCap: number, now: Date = new Date()): Promise<{ rubies: number; balance: number }> {
+  async awardDoodleRubies(
+    userId: string,
+    amount: number,
+    dailyCap: number,
+    now: Date = new Date(),
+  ): Promise<{ rubies: number; balance: number }> {
     if (amount <= 0) return { rubies: 0, balance: 0 };
     return this.prisma.$transaction(async (tx) => {
       const balance = await this.lockProfile(tx, userId);
       const agg = await tx.rubyTransaction.aggregate({
         _sum: { delta: true },
-        where: { userId, reason: RubyReason.DOODLE, delta: { gt: 0 }, createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) } },
+        where: {
+          userId,
+          reason: RubyReason.DOODLE,
+          delta: { gt: 0 },
+          createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) },
+        },
       });
-      const give = Math.min(amount, Math.max(0, dailyCap - (agg._sum.delta ?? 0)));
+      const give = Math.min(
+        amount,
+        Math.max(0, dailyCap - (agg._sum.delta ?? 0)),
+      );
       if (give <= 0) return { rubies: 0, balance };
-      const next = await this.apply(tx, userId, balance, { delta: give, reason: RubyReason.DOODLE, note: 'doodle' });
+      const next = await this.apply(tx, userId, balance, {
+        delta: give,
+        reason: RubyReason.DOODLE,
+        note: 'doodle',
+      });
       return { rubies: give, balance: next };
     });
   }
 
   /** Doodle: изумруды за достижение выигрышного счёта; не больше одного раза за сутки (note = дата за Киевом). */
-  async awardDoodleWin(userId: string, emeralds: number, now: Date = new Date()): Promise<{ emeralds: number }> {
+  async awardDoodleWin(
+    userId: string,
+    emeralds: number,
+    now: Date = new Date(),
+  ): Promise<{ emeralds: number }> {
     const dayKey = `doodle-win:${dayStartInZone(now, R.dailyTimeZone).toISOString().slice(0, 10)}`;
     return this.prisma.$transaction(async (tx) => {
       await this.lockProfile(tx, userId);
-      const done = await tx.emeraldTransaction.findFirst({ where: { userId, reason: EmeraldReason.DOODLE_WIN, note: dayKey } });
+      const done = await tx.emeraldTransaction.findFirst({
+        where: { userId, reason: EmeraldReason.DOODLE_WIN, note: dayKey },
+      });
       if (done) return { emeralds: 0 };
-      const r = await this.grantEmeraldsInTx(tx, userId, emeralds, EmeraldReason.DOODLE_WIN, dayKey, now);
+      const r = await this.grantEmeraldsInTx(
+        tx,
+        userId,
+        emeralds,
+        EmeraldReason.DOODLE_WIN,
+        dayKey,
+        now,
+      );
       return { emeralds: r.amount };
     });
   }
@@ -246,20 +326,40 @@ export class FlockRubiesService {
   /** Купленные скины овечки в «Дудле» и баланс рубинов. */
   async doodleSkins(userId: string) {
     const [rows, profile] = await Promise.all([
-      this.prisma.doodleSkinPurchase.findMany({ where: { userId }, select: { skinKey: true } }),
-      this.prisma.flockProfile.findUnique({ where: { userId }, select: { rubies: true } }),
+      this.prisma.doodleSkinPurchase.findMany({
+        where: { userId },
+        select: { skinKey: true },
+      }),
+      this.prisma.flockProfile.findUnique({
+        where: { userId },
+        select: { rubies: true },
+      }),
     ]);
-    return { rubies: profile?.rubies ?? 0, owned: rows.map((r) => r.skinKey), price: DOODLE_SKIN_PRICE };
+    return {
+      rubies: profile?.rubies ?? 0,
+      owned: rows.map((r) => r.skinKey),
+      price: DOODLE_SKIN_PRICE,
+    };
   }
 
-  private readonly doodleOwnedCache = new Map<string, { at: number; keys: string[] }>();
+  private readonly doodleOwnedCache = new Map<
+    string,
+    { at: number; keys: string[] }
+  >();
 
   /** Скин, который можно показать сопернику: только купленный (иначе 'default'). Ответ кэшируется на минуту: проверка идёт на каждом тике состояния игры. */
-  async doodleSkinToShow(userId: string, skin: unknown, now = Date.now()): Promise<string> {
+  async doodleSkinToShow(
+    userId: string,
+    skin: unknown,
+    now = Date.now(),
+  ): Promise<string> {
     if (!isDoodleSkinKey(skin)) return 'default';
     let hit = this.doodleOwnedCache.get(userId);
     if (!hit || now - hit.at > 60_000) {
-      const rows = await this.prisma.doodleSkinPurchase.findMany({ where: { userId }, select: { skinKey: true } });
+      const rows = await this.prisma.doodleSkinPurchase.findMany({
+        where: { userId },
+        select: { skinKey: true },
+      });
       hit = { at: now, keys: rows.map((r) => r.skinKey) };
       if (this.doodleOwnedCache.size > 2000) this.doodleOwnedCache.clear();
       this.doodleOwnedCache.set(userId, hit);
@@ -269,14 +369,26 @@ export class FlockRubiesService {
 
   /** Покупка скина «Дудла» за DOODLE_SKIN_PRICE рубинов: баланс, запись покупки и журнал - в одной транзакции под блокировкой профиля. */
   async buyDoodleSkin(userId: string, skinKey: unknown) {
-    if (!isDoodleSkinKey(skinKey)) throw fail(BadRequestException, 'invalid_doodle_skin');
+    if (!isDoodleSkinKey(skinKey))
+      throw fail(BadRequestException, 'invalid_doodle_skin');
     return this.prisma.$transaction(async (tx) => {
       const balance = await this.lockProfile(tx, userId);
-      const owned = await tx.doodleSkinPurchase.findUnique({ where: { userId_skinKey: { userId, skinKey } } });
+      const owned = await tx.doodleSkinPurchase.findUnique({
+        where: { userId_skinKey: { userId, skinKey } },
+      });
       if (owned) throw fail(ConflictException, 'already_owned');
-      if (balance < DOODLE_SKIN_PRICE) throw fail(BadRequestException, 'not_enough', { missing: DOODLE_SKIN_PRICE - balance });
-      await tx.doodleSkinPurchase.create({ data: { userId, skinKey, price: DOODLE_SKIN_PRICE } });
-      const next = await this.apply(tx, userId, balance, { delta: -DOODLE_SKIN_PRICE, reason: RubyReason.DOODLE_SKIN, note: `doodle-skin:${skinKey}` });
+      if (balance < DOODLE_SKIN_PRICE)
+        throw fail(BadRequestException, 'not_enough', {
+          missing: DOODLE_SKIN_PRICE - balance,
+        });
+      await tx.doodleSkinPurchase.create({
+        data: { userId, skinKey, price: DOODLE_SKIN_PRICE },
+      });
+      const next = await this.apply(tx, userId, balance, {
+        delta: -DOODLE_SKIN_PRICE,
+        reason: RubyReason.DOODLE_SKIN,
+        note: `doodle-skin:${skinKey}`,
+      });
       this.doodleOwnedCache.delete(userId);
       return { rubies: next, skinKey };
     });
@@ -337,6 +449,15 @@ export class FlockRubiesService {
       return (await this.canUseArtifact(userId, sel)) ? sel : 0;
     }
     return (await this.canUseArtifact(userId, requested)) ? requested : null;
+  }
+
+  /** Лише баланс рубінів і смарагдів (без бонусів і побічних ефектів): для показу валюти по всьому застосунку. */
+  async getWallet(userId: string) {
+    const profile = await this.prisma.flockProfile.findUnique({
+      where: { userId },
+      select: { rubies: true, emeralds: true },
+    });
+    return { rubies: profile?.rubies ?? 0, emeralds: profile?.emeralds ?? 0 };
   }
 
   async getMe(userId: string) {
@@ -417,20 +538,32 @@ export class FlockRubiesService {
    */
   async getAnnouncement(userId: string) {
     const [profile, chats] = await Promise.all([
-      this.prisma.flockProfile.findUnique({ where: { userId }, select: { announcementSeen: true, whatsNewSeen: true } }),
+      this.prisma.flockProfile.findUnique({
+        where: { userId },
+        select: { announcementSeen: true, whatsNewSeen: true },
+      }),
       this.prisma.roomMember.count({ where: { userId } }),
     ]);
-    return { seen: profile?.announcementSeen ?? 0, gameSeen: profile?.whatsNewSeen ?? 0, hasChats: chats > 0 };
+    return {
+      seen: profile?.announcementSeen ?? 0,
+      gameSeen: profile?.whatsNewSeen ?? 0,
+      hasChats: chats > 0,
+    };
   }
 
   /** Позначає оголошення переглянутим: лише вперед (максимум), значення обмежене. */
   async markAnnouncementSeen(userId: string, version: unknown) {
     const v =
-      typeof version === 'number' && Number.isFinite(version) && version > 0 ? Math.min(1000, Math.floor(version)) : 0;
+      typeof version === 'number' && Number.isFinite(version) && version > 0
+        ? Math.min(1000, Math.floor(version))
+        : 0;
     if (v === 0) throw fail(BadRequestException, 'invalid_version');
     await this.prisma.$transaction(async (tx) => {
       await this.lockProfile(tx, userId);
-      await tx.flockProfile.updateMany({ where: { userId, announcementSeen: { lt: v } }, data: { announcementSeen: v } });
+      await tx.flockProfile.updateMany({
+        where: { userId, announcementSeen: { lt: v } },
+        data: { announcementSeen: v },
+      });
     });
     return { seen: v };
   }
@@ -440,7 +573,10 @@ export class FlockRubiesService {
    * Добу рахуємо за часом Києва.
    */
   /** Перемога в режимі «Звужуване коло»: та сама добова межа арени, що й за 1-ше місце (причина ARENA_TOP1), інша сума. */
-  async awardCircleWin(userId: string, now = new Date()): Promise<AwardResult | null> {
+  async awardCircleWin(
+    userId: string,
+    now = new Date(),
+  ): Promise<AwardResult | null> {
     return this.awardTop1(userId, now, FLOCK_CONFIG.circle.winReward);
   }
 
@@ -453,7 +589,12 @@ export class FlockRubiesService {
         botOnly: true,
         amount: { gt: 0 },
         // 'lifetime' рахується лише з botOnlyCountFrom (м'яке впровадження: попередні перемоги не враховуються)
-        createdAt: { gte: T.botOnlyRewardPeriod === 'day' ? dayStartInZone(now, R.dailyTimeZone) : new Date(`${T.botOnlyCountFrom}T00:00:00Z`) },
+        createdAt: {
+          gte:
+            T.botOnlyRewardPeriod === 'day'
+              ? dayStartInZone(now, R.dailyTimeZone)
+              : new Date(`${T.botOnlyCountFrom}T00:00:00Z`),
+        },
       },
     });
   }
@@ -461,7 +602,10 @@ export class FlockRubiesService {
   /** Лише залишок нагород проти ботів (для картки тих, кому нагорода не належить). */
   async botOnlyLeft(userId: string, now = new Date()): Promise<number> {
     const T = FLOCK_CONFIG.teamMode;
-    return Math.max(0, T.botOnlyRewardLimit - (await this.botOnlyUsed(this.prisma, userId, now)));
+    return Math.max(
+      0,
+      T.botOnlyRewardLimit - (await this.botOnlyUsed(this.prisma, userId, now)),
+    );
   }
 
   /**
@@ -474,23 +618,40 @@ export class FlockRubiesService {
     userId: string,
     roundKey: string,
     now = new Date(),
-  ): Promise<{ rubies: number; balance: number; reason?: 'daily' | 'cap'; duplicate?: boolean }> {
+  ): Promise<{
+    rubies: number;
+    balance: number;
+    reason?: 'daily' | 'cap';
+    duplicate?: boolean;
+  }> {
     const Rw = FLOCK_CONFIG.race.reward;
     return this.prisma.$transaction(async (tx) => {
       const balance = await this.lockProfile(tx, userId);
-      const done = await tx.rubyTransaction.findFirst({ where: { userId, reason: RubyReason.RACE_WIN, note: roundKey } });
+      const done = await tx.rubyTransaction.findFirst({
+        where: { userId, reason: RubyReason.RACE_WIN, note: roundKey },
+      });
       if (done) return { rubies: done.delta, balance, duplicate: true };
       const paidToday = await tx.rubyTransaction.count({
-        where: { userId, reason: RubyReason.RACE_WIN, delta: { gt: 0 }, createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) } },
+        where: {
+          userId,
+          reason: RubyReason.RACE_WIN,
+          delta: { gt: 0 },
+          createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) },
+        },
       });
-      if (paidToday >= Rw.dailyWinLimit) return { rubies: 0, balance, reason: 'daily' as const };
+      if (paidToday >= Rw.dailyWinLimit)
+        return { rubies: 0, balance, reason: 'daily' as const };
       const capLeft = await this.earnCapLeft(tx, userId, now);
       if (capLeft <= 0) {
         this.log.log(`daily earn cap reached: RACE_WIN ${Rw.rubies} cut to 0`);
         return { rubies: 0, balance, reason: 'cap' as const };
       }
       const amount = Math.min(Rw.rubies, capLeft);
-      const next = await this.apply(tx, userId, balance, { delta: amount, reason: RubyReason.RACE_WIN, note: roundKey });
+      const next = await this.apply(tx, userId, balance, {
+        delta: amount,
+        reason: RubyReason.RACE_WIN,
+        note: roundKey,
+      });
       return { rubies: amount, balance: next };
     });
   }
@@ -505,19 +666,32 @@ export class FlockRubiesService {
     matchId: string,
     botOnly: boolean,
     now = new Date(),
-  ): Promise<{ rubies: number; balance: number; reason?: 'daily' | 'botLimit'; botLeft: number }> {
+  ): Promise<{
+    rubies: number;
+    balance: number;
+    reason?: 'daily' | 'botLimit';
+    botLeft: number;
+  }> {
     const T = FLOCK_CONFIG.teamMode;
     return this.prisma.$transaction(async (tx) => {
       const balance = await this.lockProfile(tx, userId);
       const used = await this.botOnlyUsed(tx, userId, now);
       const botLeft = Math.max(0, T.botOnlyRewardLimit - used);
-      const done = await tx.flockTeamReward.findUnique({ where: { matchId_userId: { matchId, userId } } });
+      const done = await tx.flockTeamReward.findUnique({
+        where: { matchId_userId: { matchId, userId } },
+      });
       if (done) return { rubies: done.amount, balance, botLeft };
       const paidToday = await tx.flockTeamReward.count({
-        where: { userId, amount: { gt: 0 }, createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) } },
+        where: {
+          userId,
+          amount: { gt: 0 },
+          createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) },
+        },
       });
-      if (paidToday >= T.dailyWinLimit) return { rubies: 0, balance, reason: 'daily', botLeft };
-      if (botOnly && botLeft <= 0) return { rubies: 0, balance, reason: 'botLimit', botLeft: 0 };
+      if (paidToday >= T.dailyWinLimit)
+        return { rubies: 0, balance, reason: 'daily', botLeft };
+      if (botOnly && botLeft <= 0)
+        return { rubies: 0, balance, reason: 'botLimit', botLeft: 0 };
       // общий дневной потолок на ігрові джерела: виплата обрізається до залишку, при нулі - без нагороди (слот перемоги не витрачається)
       const capLeft = await this.earnCapLeft(tx, userId, now);
       if (capLeft <= 0) {
@@ -525,14 +699,21 @@ export class FlockRubiesService {
         return { rubies: 0, balance, reason: 'daily', botLeft };
       }
       const amount = Math.min(T.reward, capLeft);
-      if (amount < T.reward) this.log.log(`daily earn cap: TEAM_WIN ${T.reward} cut to ${amount}`);
+      if (amount < T.reward)
+        this.log.log(`daily earn cap: TEAM_WIN ${T.reward} cut to ${amount}`);
       const next = await this.apply(tx, userId, balance, {
         delta: amount,
         reason: RubyReason.TEAM_WIN,
         note: matchId,
       });
-      await tx.flockTeamReward.create({ data: { matchId, userId, botOnly, amount } });
-      return { rubies: amount, balance: next, botLeft: botOnly ? botLeft - 1 : botLeft };
+      await tx.flockTeamReward.create({
+        data: { matchId, userId, botOnly, amount },
+      });
+      return {
+        rubies: amount,
+        balance: next,
+        botLeft: botOnly ? botLeft - 1 : botLeft,
+      };
     });
   }
 
@@ -555,7 +736,10 @@ export class FlockRubiesService {
       const left = R.dailyLimit - (agg._sum.delta ?? 0);
       const capLeft = await this.earnCapLeft(tx, userId, now);
       const amount = Math.min(reward, left, capLeft);
-      if (amount < reward) this.log.log(`daily limit: ARENA_TOP1 ${reward} cut to ${Math.max(0, amount)} (arena left ${left}, earn cap left ${capLeft})`);
+      if (amount < reward)
+        this.log.log(
+          `daily limit: ARENA_TOP1 ${reward} cut to ${Math.max(0, amount)} (arena left ${left}, earn cap left ${capLeft})`,
+        );
       if (amount <= 0) return null;
       const next = await this.apply(tx, userId, balance, {
         delta: amount,
@@ -566,12 +750,7 @@ export class FlockRubiesService {
   }
 
   /** Нагорода за серію днів на 1-му місці: у транзакції закриття доби, поза добовим лімітом арени. */
-  async grantStreakInTx(
-    tx: Tx,
-    userId: string,
-    amount: number,
-    note?: string,
-  ) {
+  async grantStreakInTx(tx: Tx, userId: string, amount: number, note?: string) {
     const balance = await this.lockProfile(tx, userId);
     return this.apply(tx, userId, balance, {
       delta: amount,
@@ -581,19 +760,29 @@ export class FlockRubiesService {
   }
 
   /** Нагорода за перемогу над «Вожаком»: фіксована, не входить у добовий ліміт. */
-  async awardBossKill(userId: string, now = new Date()): Promise<AwardResult | null> {
+  async awardBossKill(
+    userId: string,
+    now = new Date(),
+  ): Promise<AwardResult | null> {
     if (R.bossKillReward <= 0) return null;
     return this.prisma.$transaction(async (tx) => {
       const balance = await this.lockProfile(tx, userId);
       // ліміт за Вожака на добу (bossKillDailyLimit) і спільний добовий потолок (dailyEarnCap): виплата обрізається до залишку
       const agg = await tx.rubyTransaction.aggregate({
         _sum: { delta: true },
-        where: { userId, reason: RubyReason.ARENA_BOSS, createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) } },
+        where: {
+          userId,
+          reason: RubyReason.ARENA_BOSS,
+          createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) },
+        },
       });
       const bossLeft = R.bossKillDailyLimit - (agg._sum.delta ?? 0);
       const capLeft = await this.earnCapLeft(tx, userId, now);
       const amount = Math.min(R.bossKillReward, bossLeft, capLeft);
-      if (amount < R.bossKillReward) this.log.log(`daily limit: ARENA_BOSS ${R.bossKillReward} cut to ${Math.max(0, amount)} (boss left ${bossLeft}, earn cap left ${capLeft})`);
+      if (amount < R.bossKillReward)
+        this.log.log(
+          `daily limit: ARENA_BOSS ${R.bossKillReward} cut to ${Math.max(0, amount)} (boss left ${bossLeft}, earn cap left ${capLeft})`,
+        );
       if (amount <= 0) return null;
       const next = await this.apply(tx, userId, balance, {
         delta: amount,
@@ -633,7 +822,11 @@ export class FlockRubiesService {
    * транзакції, що й покупка; поза добовим лімітом арени. Повторно не нараховується (premiumCollectionAt).
    * Повертає суму або 0.
    */
-  private async claimPremiumCollectionInTx(tx: Tx, userId: string, balance: number): Promise<{ amount: number; balance: number }> {
+  private async claimPremiumCollectionInTx(
+    tx: Tx,
+    userId: string,
+    balance: number,
+  ): Promise<{ amount: number; balance: number }> {
     const reward = R.premiumCollectionReward;
     if (reward <= 0) return { amount: 0, balance };
     const profile = await tx.flockProfile.findUniqueOrThrow({
@@ -668,7 +861,11 @@ export class FlockRubiesService {
   }
 
   /** Покупка: перевірка балансу, списання, запис покупки й журналу - атомарно. */
-  async buySkin(userId: string, skinId: number, currency: 'ruby' | 'emerald' = 'ruby') {
+  async buySkin(
+    userId: string,
+    skinId: number,
+    currency: 'ruby' | 'emerald' = 'ruby',
+  ) {
     if (!isSelectableSkin(skinId))
       throw fail(BadRequestException, 'invalid_skin');
     if (!isPaidSkin(skinId)) throw fail(BadRequestException, 'skin_free');
@@ -678,7 +875,8 @@ export class FlockRubiesService {
     if (isLegendarySkin(skinId)) return this.buyLegendarySkin(userId, skinId);
     // «Святкові»: на вибір гравця рубіни або смарагди; решта скінів за смарагди не продаються
     if (currency === 'emerald') {
-      if (!isFestiveSkin(skinId)) throw fail(BadRequestException, 'currency_not_supported');
+      if (!isFestiveSkin(skinId))
+        throw fail(BadRequestException, 'currency_not_supported');
       return this.buyFestiveSkinWithEmeralds(userId, skinId);
     }
     return this.prisma.$transaction(async (tx) => {
@@ -719,28 +917,47 @@ export class FlockRubiesService {
     return this.prisma.$transaction(async (tx) => {
       await this.lockProfile(tx, userId);
       const balance = await this.emeraldBalance(tx, userId);
-      const owned = await tx.flockSkinPurchase.findUnique({ where: { userId_skinId: { userId, skinId } } });
+      const owned = await tx.flockSkinPurchase.findUnique({
+        where: { userId_skinId: { userId, skinId } },
+      });
       if (owned) throw fail(ConflictException, 'already_owned');
       const price = FLOCK_CONFIG.festive.emeraldPrice;
-      if (balance < price) throw fail(BadRequestException, 'not_enough', { missing: price - balance });
+      if (balance < price)
+        throw fail(BadRequestException, 'not_enough', {
+          missing: price - balance,
+        });
       await tx.flockSkinPurchase.create({ data: { userId, skinId, price } });
-      const next = await this.applyEmerald(tx, userId, balance, { delta: -price, reason: EmeraldReason.SKIN_PURCHASE_EMERALD, skinId });
+      const next = await this.applyEmerald(tx, userId, balance, {
+        delta: -price,
+        reason: EmeraldReason.SKIN_PURCHASE_EMERALD,
+        skinId,
+      });
       return { emeralds: next, skinId };
     });
   }
 
   /** «Легендарний» скін за смарагди: прапор продажу, баланс, списання, запис покупки й журналу - в одній транзакції. */
   private async buyLegendarySkin(userId: string, skinId: number) {
-    if (!EM.legendaryEmeraldSale) throw fail(BadRequestException, 'skin_not_for_sale');
+    if (!EM.legendaryEmeraldSale)
+      throw fail(BadRequestException, 'skin_not_for_sale');
     return this.prisma.$transaction(async (tx) => {
       await this.lockProfile(tx, userId);
       const balance = await this.emeraldBalance(tx, userId);
-      const owned = await tx.flockSkinPurchase.findUnique({ where: { userId_skinId: { userId, skinId } } });
+      const owned = await tx.flockSkinPurchase.findUnique({
+        where: { userId_skinId: { userId, skinId } },
+      });
       if (owned) throw fail(ConflictException, 'already_owned');
       const price = EM.legendaryEmeraldPrice;
-      if (balance < price) throw fail(BadRequestException, 'not_enough', { missing: price - balance });
+      if (balance < price)
+        throw fail(BadRequestException, 'not_enough', {
+          missing: price - balance,
+        });
       await tx.flockSkinPurchase.create({ data: { userId, skinId, price } });
-      const next = await this.applyEmerald(tx, userId, balance, { delta: -price, reason: EmeraldReason.SKIN_PURCHASE_EMERALD, skinId });
+      const next = await this.applyEmerald(tx, userId, balance, {
+        delta: -price,
+        reason: EmeraldReason.SKIN_PURCHASE_EMERALD,
+        skinId,
+      });
       return { emeralds: next, skinId };
     });
   }
@@ -779,12 +996,23 @@ export class FlockRubiesService {
     return this.prisma.$transaction(async (tx) => {
       await this.lockProfile(tx, userId);
       const balance = await this.emeraldBalance(tx, userId);
-      const owned = await tx.flockArtifactPurchase.findUnique({ where: { userId_artifactId: { userId, artifactId } } });
+      const owned = await tx.flockArtifactPurchase.findUnique({
+        where: { userId_artifactId: { userId, artifactId } },
+      });
       if (owned) throw fail(ConflictException, 'already_owned');
       const price = FLOCK_CONFIG.artifacts.shieldEmeraldPrice;
-      if (balance < price) throw fail(BadRequestException, 'not_enough', { missing: price - balance });
-      await tx.flockArtifactPurchase.create({ data: { userId, artifactId, price } });
-      const next = await this.applyEmerald(tx, userId, balance, { delta: -price, reason: EmeraldReason.ARTIFACT_PURCHASE_EMERALD, artifactId });
+      if (balance < price)
+        throw fail(BadRequestException, 'not_enough', {
+          missing: price - balance,
+        });
+      await tx.flockArtifactPurchase.create({
+        data: { userId, artifactId, price },
+      });
+      const next = await this.applyEmerald(tx, userId, balance, {
+        delta: -price,
+        reason: EmeraldReason.ARTIFACT_PURCHASE_EMERALD,
+        artifactId,
+      });
       return { emeralds: next, artifactId };
     });
   }
@@ -882,18 +1110,31 @@ export class FlockRubiesService {
   }
 
   /** Адмін: нарахувати або списати смарагди (delta ≠ 0), причина обов'язкова, баланс між 0 і стелею, запис у журналі EmeraldTransaction. */
-  async adminAdjustEmeralds(actorId: string, userId: string, delta: number, note: string) {
+  async adminAdjustEmeralds(
+    actorId: string,
+    userId: string,
+    delta: number,
+    note: string,
+  ) {
     const reason = typeof note === 'string' ? note.trim() : '';
     if (!reason) throw fail(BadRequestException, 'reason_required');
     if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 1_000_000)
       throw fail(BadRequestException, 'invalid_amount');
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
     if (!user) throw fail(NotFoundException, 'user_not_found');
     return this.prisma.$transaction(async (tx) => {
       await this.lockProfile(tx, userId);
       const balance = await this.emeraldBalance(tx, userId);
-      if (balance + delta < 0) throw fail(BadRequestException, 'insufficient_balance', { balance });
-      if (balance + delta > EM.cap) throw fail(BadRequestException, 'emerald_cap', { balance, cap: EM.cap });
+      if (balance + delta < 0)
+        throw fail(BadRequestException, 'insufficient_balance', { balance });
+      if (balance + delta > EM.cap)
+        throw fail(BadRequestException, 'emerald_cap', {
+          balance,
+          cap: EM.cap,
+        });
       const next = await this.applyEmerald(tx, userId, balance, {
         delta,
         reason: EmeraldReason.ADMIN_ADJUST,
@@ -910,12 +1151,22 @@ export class FlockRubiesService {
    * (не більше emeraldDailyLimit на добу, у межах стелі), лічильник перемог і кожна winsPerSkin-та перемога - скін другого ряду
    * «Легендарних» (запис покупки з ціною 0) або, коли всі вже є, смарагди/рубіни.
    */
-  async settleColiseumWin(userId: string, winId: string, now = new Date(), rng: () => number = Math.random): Promise<ColiseumWinResult> {
+  async settleColiseumWin(
+    userId: string,
+    winId: string,
+    now = new Date(),
+    rng: () => number = Math.random,
+  ): Promise<ColiseumWinResult> {
     const K = FLOCK_CONFIG.coliseum;
     return this.prisma.$transaction(async (tx) => {
       const balance = await this.lockProfile(tx, userId);
-      const profile = await tx.flockProfile.findUniqueOrThrow({ where: { userId }, select: { coliseumWins: true } });
-      const done = await tx.flockColiseumWin.findUnique({ where: { winId_userId: { winId, userId } } });
+      const profile = await tx.flockProfile.findUniqueOrThrow({
+        where: { userId },
+        select: { coliseumWins: true },
+      });
+      const done = await tx.flockColiseumWin.findUnique({
+        where: { winId_userId: { winId, userId } },
+      });
       if (done) {
         return {
           counted: done.counted,
@@ -928,43 +1179,90 @@ export class FlockRubiesService {
         };
       }
       const since = dayStartInZone(now, R.dailyTimeZone);
-      const countedToday = await tx.flockColiseumWin.count({ where: { userId, counted: true, createdAt: { gte: since } } });
+      const countedToday = await tx.flockColiseumWin.count({
+        where: { userId, counted: true, createdAt: { gte: since } },
+      });
       if (countedToday >= K.reward.dailyWinLimit) {
-        await tx.flockColiseumWin.create({ data: { winId, userId, counted: false } });
-        return { counted: false, reason: 'daily' as const, rubies: 0, emeralds: 0, ...coliseumProgress(profile.coliseumWins) };
+        await tx.flockColiseumWin.create({
+          data: { winId, userId, counted: false },
+        });
+        return {
+          counted: false,
+          reason: 'daily' as const,
+          rubies: 0,
+          emeralds: 0,
+          ...coliseumProgress(profile.coliseumWins),
+        };
       }
       let bal = balance;
       // рубіни: у межах спільного добового потолка
       const capLeft = await this.earnCapLeft(tx, userId, now);
-      const rubies = Math.max(0, Math.min(K.reward.rubies + K.reward.tigerBonusRubies, capLeft));
-      if (rubies > 0) bal = await this.apply(tx, userId, bal, { delta: rubies, reason: RubyReason.ARENA_COLISEUM, note: winId });
+      const rubies = Math.max(
+        0,
+        Math.min(K.reward.rubies + K.reward.tigerBonusRubies, capLeft),
+      );
+      if (rubies > 0)
+        bal = await this.apply(tx, userId, bal, {
+          delta: rubies,
+          reason: RubyReason.ARENA_COLISEUM,
+          note: winId,
+        });
       // смарагд: за кожну засчитану перемогу emeraldPerWin, не більше emeraldDailyLimit на добу, у межах стелі накопичення
       let emeralds = 0;
       if (K.reward.emeraldDropEnabled) {
-        const dropsToday = await tx.flockColiseumWin.count({ where: { userId, emeralds: { gt: 0 }, createdAt: { gte: since } } });
+        const dropsToday = await tx.flockColiseumWin.count({
+          where: { userId, emeralds: { gt: 0 }, createdAt: { gte: since } },
+        });
         if (dropsToday < K.reward.emeraldDailyLimit) {
-          const r = await this.grantEmeraldsInTx(tx, userId, K.reward.emeraldPerWin, EmeraldReason.ARENA_TIGER_DROP, winId);
+          const r = await this.grantEmeraldsInTx(
+            tx,
+            userId,
+            K.reward.emeraldPerWin,
+            EmeraldReason.ARENA_TIGER_DROP,
+            winId,
+          );
           emeralds = r.amount;
         }
       }
       const wins = profile.coliseumWins + 1;
-      await tx.flockProfile.update({ where: { userId }, data: { coliseumWins: wins } });
+      await tx.flockProfile.update({
+        where: { userId },
+        data: { coliseumWins: wins },
+      });
       // кожна winsPerSkin-та перемога: скін (або запасна нагорода)
       let skinId: number | undefined;
       let fallback: { emeralds?: number; rubies?: number } | undefined;
       if (wins % K.skins.winsPerSkin === 0) {
         const owned = new Set(
-          (await tx.flockSkinPurchase.findMany({ where: { userId, skinId: { in: [...K.skins.ids] } }, select: { skinId: true } })).map((r) => r.skinId),
+          (
+            await tx.flockSkinPurchase.findMany({
+              where: { userId, skinId: { in: [...K.skins.ids] } },
+              select: { skinId: true },
+            })
+          ).map((r) => r.skinId),
         );
         const left = K.skins.ids.filter((id) => !owned.has(id));
         if (left.length > 0) {
           skinId = left[Math.floor(rng() * left.length)];
-          await tx.flockSkinPurchase.create({ data: { userId, skinId, price: 0 } });
-          bal = await this.apply(tx, userId, bal, { delta: 0, reason: RubyReason.ARENA_COLISEUM_SKIN, skinId, note: winId });
+          await tx.flockSkinPurchase.create({
+            data: { userId, skinId, price: 0 },
+          });
+          bal = await this.apply(tx, userId, bal, {
+            delta: 0,
+            reason: RubyReason.ARENA_COLISEUM_SKIN,
+            skinId,
+            note: winId,
+          });
         } else {
           // запасні смарагди вимкнено (смарагди лише з досягнень): одразу рубіни
           const e = K.skins.fallbackEmeraldsEnabled
-            ? await this.grantEmeraldsInTx(tx, userId, K.skins.fallbackEmeralds, EmeraldReason.ARENA_COLISEUM_SKIN_FALLBACK, winId)
+            ? await this.grantEmeraldsInTx(
+                tx,
+                userId,
+                K.skins.fallbackEmeralds,
+                EmeraldReason.ARENA_COLISEUM_SKIN_FALLBACK,
+                winId,
+              )
             : { amount: 0, balance: bal };
           if (e.amount > 0) {
             fallback = { emeralds: e.amount };
@@ -973,14 +1271,27 @@ export class FlockRubiesService {
             const left2 = await this.earnCapLeft(tx, userId, now);
             const give = Math.max(0, Math.min(K.skins.fallbackRubies, left2));
             if (give > 0) {
-              bal = await this.apply(tx, userId, bal, { delta: give, reason: RubyReason.ARENA_COLISEUM_SKIN, note: winId });
+              bal = await this.apply(tx, userId, bal, {
+                delta: give,
+                reason: RubyReason.ARENA_COLISEUM_SKIN,
+                note: winId,
+              });
               fallback = { rubies: give };
             }
           }
         }
       }
       const totalRubies = rubies + (fallback?.rubies ?? 0);
-      await tx.flockColiseumWin.create({ data: { winId, userId, counted: true, rubies: totalRubies, emeralds, skinId: skinId ?? null } });
+      await tx.flockColiseumWin.create({
+        data: {
+          winId,
+          userId,
+          counted: true,
+          rubies: totalRubies,
+          emeralds,
+          skinId: skinId ?? null,
+        },
+      });
       return {
         counted: true,
         rubies: totalRubies,
@@ -995,23 +1306,49 @@ export class FlockRubiesService {
 
   /** Прогрес лічильника «Арени» (для картки тих, кому нагорода не належить). */
   async coliseumProgressOf(userId: string) {
-    const p = await this.prisma.flockProfile.findUnique({ where: { userId }, select: { coliseumWins: true } });
+    const p = await this.prisma.flockProfile.findUnique({
+      where: { userId },
+      select: { coliseumWins: true },
+    });
     return coliseumProgress(p?.coliseumWins ?? 0);
   }
 
   /** Адмін: скоригувати лічильник перемог над тигром (з причиною, запис у журналі); виданих скінів це не змінює. */
-  async adminAdjustColiseumWins(actorId: string, userId: string, delta: number, note: string) {
+  async adminAdjustColiseumWins(
+    actorId: string,
+    userId: string,
+    delta: number,
+    note: string,
+  ) {
     const reason = typeof note === 'string' ? note.trim() : '';
     if (!reason) throw fail(BadRequestException, 'reason_required');
-    if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 100_000) throw fail(BadRequestException, 'invalid_amount');
-    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 100_000)
+      throw fail(BadRequestException, 'invalid_amount');
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
     if (!user) throw fail(NotFoundException, 'user_not_found');
     return this.prisma.$transaction(async (tx) => {
       await this.lockProfile(tx, userId);
-      const p = await tx.flockProfile.findUniqueOrThrow({ where: { userId }, select: { coliseumWins: true } });
+      const p = await tx.flockProfile.findUniqueOrThrow({
+        where: { userId },
+        select: { coliseumWins: true },
+      });
       const wins = Math.max(0, p.coliseumWins + delta);
-      await tx.flockProfile.update({ where: { userId }, data: { coliseumWins: wins } });
-      await tx.flockColiseumLog.create({ data: { userId, delta: wins - p.coliseumWins, winsAfter: wins, note: reason.slice(0, 300), actorId } });
+      await tx.flockProfile.update({
+        where: { userId },
+        data: { coliseumWins: wins },
+      });
+      await tx.flockColiseumLog.create({
+        data: {
+          userId,
+          delta: wins - p.coliseumWins,
+          winsAfter: wins,
+          note: reason.slice(0, 300),
+          actorId,
+        },
+      });
       return coliseumProgress(wins);
     });
   }

@@ -14,7 +14,9 @@ const A = 'a';
 const B = 'b';
 const PAIR: [string, string] = [A, B];
 
-function setup() {
+function setup(
+  onFinish?: (r: { players: string[]; winner: string | null }) => void,
+) {
   jest.useFakeTimers();
   let t = 1_000;
   const events: { to: string; event: string; payload: any }[] = [];
@@ -22,6 +24,7 @@ function setup() {
     (to, event, payload) => events.push({ to, event, payload }),
     () => 0.3,
     () => t,
+    onFinish,
   );
   const last = (to: string) =>
     [...events].reverse().find((e) => e.to === to)!.payload;
@@ -113,6 +116,25 @@ describe('QuizManager duel', () => {
     if (end.correct[A] === end.correct[B] && end.correct[A] > 0) {
       expect(end.winner).toBe(A);
     }
+  });
+
+  it('reports the finished game exactly once with the winner', () => {
+    const results: { players: string[]; winner: string | null }[] = [];
+    const { m, last, advance } = setup((r) => results.push(r));
+    m.sync('r', PAIR, A);
+    m.sync('r', PAIR, B);
+    m.setReady('r', PAIR, A, true);
+    m.setReady('r', PAIR, B, true);
+    for (let i = 0; i < DUEL_QUESTIONS; i += 1) {
+      advance(1000);
+      m.answer('r', PAIR, A, 0);
+      advance(3000);
+      m.answer('r', PAIR, B, 0);
+      advance(REVEAL_MS);
+    }
+    expect(results).toHaveLength(1);
+    expect(results[0].players).toEqual([A, B]);
+    expect(results[0].winner).toBe(last(A).winner);
   });
 
   it('ignores a second answer and moves on by timeout', () => {

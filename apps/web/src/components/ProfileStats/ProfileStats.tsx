@@ -1,17 +1,21 @@
 "use client";
 
-import { BookOpen, Bookmark, Crown, Flame, Gamepad2, Swords, Timer, Trophy, Users, Utensils } from "lucide-react";
+import { BookOpen, Bookmark, Crown, Flame, Gamepad2, HelpCircle, Swords, Timer, Trophy, Users, Utensils } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useUserStats } from "@/hooks/useUserStats";
+import { useWallet } from "@/hooks/useWallet";
+import { RubyPill } from "@/components/RubyBalance/RubyBalance";
 import { bookDisplayName } from "@/lib/bibleBooks";
 import { formatDuration } from "./formatTop";
 import styles from "./ProfileStats.module.scss";
 
 /** Наполнение профиля: плитки (серия, главы, стихи, друзья), чтение Библии и карточка «Отара». Данные - публичная сводка человека. */
-export default function ProfileStats({ userId }: { userId: string }) {
+export default function ProfileStats({ userId, own = false }: { userId: string; own?: boolean }) {
   const t = useTranslations("profileStats");
   const locale = useLocale();
   const { data: stats, isLoading } = useUserStats(userId);
+  // Свои рубины берём из общего кошелька: он обновляется сразу после покупок и наград в играх.
+  const { data: wallet } = useWallet(own);
 
   if (!stats) {
     return isLoading ? <div className={`${styles.skeleton}`} aria-hidden /> : null;
@@ -25,6 +29,7 @@ export default function ProfileStats({ userId }: { userId: string }) {
     { key: "friends", icon: <Users size={18} aria-hidden />, value: stats.friends, label: t("friends"), tone: styles.toneFriend },
   ];
   const f = stats.flock;
+  const quiz = stats.quiz ?? { games: 0, wins: 0 };
   const played = f.games > 0;
   const flockItems = [
     { icon: <Gamepad2 size={16} aria-hidden />, value: f.games, label: t("games") },
@@ -34,8 +39,15 @@ export default function ProfileStats({ userId }: { userId: string }) {
     { icon: <Swords size={16} aria-hidden />, value: f.coliseumWins, label: t("wins") },
   ];
 
+  const rubies = own && wallet ? wallet.rubies : stats.rubies;
+
   return (
     <div className={styles.wrap}>
+      <section className={styles.rubyCard} aria-label={t("rubies")}>
+        <span className={styles.rubyLabel}>{t("rubies")}</span>
+        <RubyPill value={rubies} size="lg" />
+      </section>
+
       <section className={styles.tiles} aria-label={t("title")}>
         {tiles.map((tile) => (
           <div key={tile.key} className={`${styles.tile} ${tile.tone}`}>
@@ -68,6 +80,28 @@ export default function ProfileStats({ userId }: { userId: string }) {
         <p className={styles.hint}>
           {stats.bibleLast ? t("lastRead", { place: `${bookDisplayName(stats.bibleLast.book, locale)} ${stats.bibleLast.chapter}` }) : t("noReading")}
         </p>
+      </section>
+
+      <section className={styles.card} aria-label={t("quiz")}>
+        <div className={styles.cardHead}>
+          <h2 className={styles.cardTitle}>
+            <HelpCircle size={17} aria-hidden /> {t("quiz")}
+          </h2>
+        </div>
+        {quiz.games > 0 ? (
+          <div className={styles.flockGrid}>
+            <div className={styles.flockItem}>
+              <strong className={styles.flockValue}>{quiz.wins}</strong>
+              <span className={styles.flockLabel}>{t("quizWins")}</span>
+            </div>
+            <div className={styles.flockItem}>
+              <strong className={styles.flockValue}>{quiz.games}</strong>
+              <span className={styles.flockLabel}>{t("quizGames")}</span>
+            </div>
+          </div>
+        ) : (
+          <p className={styles.hint}>{t("quizEmpty")}</p>
+        )}
       </section>
 
       <section className={`${styles.card} ${styles.flockCard}`} aria-label={t("flock")}>

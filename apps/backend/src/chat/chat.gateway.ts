@@ -46,7 +46,11 @@ import { ACCEPTED_CHAT_REACTIONS } from 'src/common/chat-reactions';
 import { PUBLIC_USER_SELECT } from 'src/common/public-user';
 import { FriendsService } from 'src/friends/friends.service';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
-import { DOODLE_RUBY_DAILY_CAP, DOODLE_WIN_EMERALDS, DoodleRunTracker } from './doodle-rewards';
+import {
+  DOODLE_RUBY_DAILY_CAP,
+  DOODLE_WIN_EMERALDS,
+  DoodleRunTracker,
+} from './doodle-rewards';
 
 const SOCKET_USER_SELECT = {
   ...PUBLIC_USER_SELECT,
@@ -222,9 +226,32 @@ export class ChatGateway
   );
 
   /** «Біблійна вікторина» на швидкість для двох: сесія в пам'яті сервера, знімки йдуть кожному гравцеві окремо (`user:<id>`). */
-  private readonly quiz = new QuizManager((userId, event, payload) => {
-    this.server?.to(`user:${userId}`).emit(event, payload);
-  });
+  private readonly quiz = new QuizManager(
+    (userId, event, payload) => {
+      this.server?.to(`user:${userId}`).emit(event, payload);
+    },
+    Math.random,
+    Date.now,
+    ({ players, winner }) => {
+      // счётчики партий и побед для профиля; ничья - только партия
+      void this.prisma
+        .$transaction([
+          this.prisma.user.updateMany({
+            where: { id: { in: players } },
+            data: { quizGames: { increment: 1 } },
+          }),
+          ...(winner
+            ? [
+                this.prisma.user.update({
+                  where: { id: winner },
+                  data: { quizWins: { increment: 1 } },
+                }),
+              ]
+            : []),
+        ])
+        .catch(() => undefined);
+    },
+  );
 
   /** «Пазли»: сесія в пам'яті сервера, переживає вихід гравців; знімки йдуть кожному гравцеві окремо (`user:<id>`). */
   private readonly puzzle = new PuzzleManager((userId, event, payload) => {
@@ -1334,16 +1361,34 @@ export class ChatGateway
     if (verdict.newRubies > 0 || verdict.win) {
       void (async () => {
         try {
-          const r = verdict.newRubies > 0 ? await this.flockRubies.awardDoodleRubies(user.id, verdict.newRubies, DOODLE_RUBY_DAILY_CAP) : { rubies: 0 };
-          const w = verdict.win ? await this.flockRubies.awardDoodleWin(user.id, DOODLE_WIN_EMERALDS) : { emeralds: 0 };
-          if (r.rubies > 0 || w.emeralds > 0) client.emit('doodle-reward', { rubies: r.rubies, emeralds: w.emeralds });
+          const r =
+            verdict.newRubies > 0
+              ? await this.flockRubies.awardDoodleRubies(
+                  user.id,
+                  verdict.newRubies,
+                  DOODLE_RUBY_DAILY_CAP,
+                )
+              : { rubies: 0 };
+          const w = verdict.win
+            ? await this.flockRubies.awardDoodleWin(
+                user.id,
+                DOODLE_WIN_EMERALDS,
+              )
+            : { emeralds: 0 };
+          if (r.rubies > 0 || w.emeralds > 0)
+            client.emit('doodle-reward', {
+              rubies: r.rubies,
+              emeralds: w.emeralds,
+            });
         } catch (e) {
           this.logger?.error?.(`doodle reward: ${String(e)}`);
         }
       })();
     }
 
-    const skin = await this.flockRubies.doodleSkinToShow(user.id, state.skin).catch(() => 'default');
+    const skin = await this.flockRubies
+      .doodleSkinToShow(user.id, state.skin)
+      .catch(() => 'default');
     this.server.to(roomId).emit('doodle-state-updated', {
       roomId,
       userId: user.id,
