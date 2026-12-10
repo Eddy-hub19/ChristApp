@@ -262,6 +262,26 @@
   border-radius: 8px;
 }
 
+.previewFallback {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px dashed var(--line-soft);
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+}
+
 .countRow {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
