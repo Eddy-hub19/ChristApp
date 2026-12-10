@@ -584,6 +584,9 @@
     "procBenchArenaSub": "≈ {ms} ms CPU/s",
     "procBenchHint": "Share of the budget (one Node core ≈ {ms} ms CPU/s). Below ~75% is comfortable; above 100% the arena does not fit, lower maxHumansPerArena. The budget comes from CPU_BUDGET_MS on the server (old name RENDER_CPU_BUDGET_MS also works). The result is kept until the server restarts.",
     "tabPush": "Broadcast",
+    "tabFlock": "Flock",
+    "flockChatTitle": "Player messages in Flock",
+    "flockChatHint": "New ones are added at the top automatically (every 3 s). In the feed: {count}. The server keeps the last 100; the feed keeps accumulating while the tab is open.",
     "stats": {
       "loading": "Crunching the numbers…",
       "failed": "Could not load statistics.",
