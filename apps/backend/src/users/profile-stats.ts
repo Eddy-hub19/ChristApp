@@ -49,6 +49,8 @@ export type ProfileStats = {
     bestMass: number;
     eaten: number;
     coliseumWins: number;
+    /** Сколько миллисекунд человек провёл на вершине арены за всё время. */
+    topMs: number;
   };
 };
 
@@ -62,6 +64,7 @@ type StatsRow = {
     bestMass: number;
     eaten: number;
     coliseumWins: number;
+    topMs: bigint | number;
   } | null;
 };
 
@@ -96,6 +99,7 @@ export function buildProfileStats(
       bestMass: f?.bestMass ?? 0,
       eaten: f?.eaten ?? 0,
       coliseumWins: f?.coliseumWins ?? 0,
+      topMs: Number(f?.topMs ?? 0),
     },
   };
 }

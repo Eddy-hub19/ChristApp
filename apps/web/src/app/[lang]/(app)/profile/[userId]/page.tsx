@@ -11,6 +11,7 @@ import { getHttpApiBase } from "@/lib/apiBase";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import { getInitials } from "@/lib/utils";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
+import ProfileStats from "@/components/ProfileStats/ProfileStats";
 import ProfileCollection from "@/components/ProfileCollection/ProfileCollection";
 import FriendButton from "@/components/Friends/FriendButton";
 import { useFriendPresence } from "@/components/Friends/useFriendPresence";
@@ -97,6 +98,7 @@ export default function UserProfilePage({ params }: { params: Promise<{ userId: 
               <FriendButton userId={data.id} />
             </div>
           </div>
+          <ProfileStats userId={data.id} />
           <ProfileCollection userId={data.id} />
         </>
       ) : null}

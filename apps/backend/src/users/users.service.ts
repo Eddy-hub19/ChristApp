@@ -145,6 +145,7 @@ export class UsersService {
             bestMass: true,
             eaten: true,
             coliseumWins: true,
+            topMs: true,
           },
         },
         _count: { select: { savedVerses: true } },

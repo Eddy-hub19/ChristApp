@@ -661,7 +661,9 @@
     "openProfile": "Відкрити профіль",
     "verseNote": "Моя нотатка",
     "settingsClose": "Закрити налаштування",
-    "memberSince": "У застосунку з {date}"
+    "memberSince": "У застосунку з {date}",
+    "showAll": "Показати всі ({count})",
+    "showLess": "Згорнути"
   },
   "profile": {
     "supportTitle": "Підтримка",
@@ -2932,7 +2934,8 @@
     "incoming": "Заявки в друзі",
     "outgoing": "Надіслані заявки",
     "empty": "Поки немає друзів. Відкрийте профіль людини й натисніть «Додати в друзі».",
-    "onlineCount": "{count} в мережі"
+    "onlineCount": "{count} в мережі",
+    "close": "Закрити"
   },
   "profileProgress": {
     "title": "Прогрес",
@@ -2943,5 +2946,25 @@
     "bible": "Вивчення Біблії",
     "flockBest": "В Отарі: рекорд {mass}, з'їдено {eaten}",
     "last": "{book} {chapter}"
+  },
+  "profileStats": {
+    "title": "Статистика",
+    "streak": "Днів поспіль",
+    "chapters": "Розділів",
+    "verses": "Віршів",
+    "friends": "Друзів",
+    "bible": "Читання Біблії",
+    "lastRead": "Останнє: {place}",
+    "noReading": "Поки нічого не читали",
+    "flock": "Отара",
+    "games": "Ігор",
+    "bestMass": "Рекорд маси",
+    "eaten": "З'їдено",
+    "topTime": "На вершині",
+    "wins": "Перемог на Арені",
+    "flockEmpty": "Ще не грали в Отару",
+    "unitH": "год",
+    "unitM": "хв",
+    "unitS": "с"
   }
 }

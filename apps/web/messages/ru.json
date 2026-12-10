@@ -661,7 +661,9 @@
     "openProfile": "Открыть профиль",
     "verseNote": "Моя заметка",
     "settingsClose": "Закрыть настройки",
-    "memberSince": "В приложении с {date}"
+    "memberSince": "В приложении с {date}",
+    "showAll": "Показать все ({count})",
+    "showLess": "Свернуть"
   },
   "profile": {
     "supportTitle": "Поддержка",
@@ -2932,7 +2934,8 @@
     "incoming": "Заявки в друзья",
     "outgoing": "Отправленные заявки",
     "empty": "Пока нет друзей. Откройте профиль человека и нажмите «Добавить в друзья».",
-    "onlineCount": "{count} в сети"
+    "onlineCount": "{count} в сети",
+    "close": "Закрыть"
   },
   "profileProgress": {
     "title": "Прогресс",
@@ -2943,5 +2946,25 @@
     "bible": "Изучение Библии",
     "flockBest": "В Отаре: рекорд {mass}, съедено {eaten}",
     "last": "{book} {chapter}"
+  },
+  "profileStats": {
+    "title": "Статистика",
+    "streak": "Дней подряд",
+    "chapters": "Глав",
+    "verses": "Стихов",
+    "friends": "Друзей",
+    "bible": "Чтение Библии",
+    "lastRead": "Последнее: {place}",
+    "noReading": "Пока не читали",
+    "flock": "Отара",
+    "games": "Игр",
+    "bestMass": "Рекорд массы",
+    "eaten": "Съедено",
+    "topTime": "На вершине",
+    "wins": "Побед на Арене",
+    "flockEmpty": "Ещё не играли в Отару",
+    "unitH": "ч",
+    "unitM": "мин",
+    "unitS": "с"
   }
 }

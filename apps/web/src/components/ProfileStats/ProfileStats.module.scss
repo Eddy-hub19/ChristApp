@@ -1,0 +1,172 @@
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-family: var(--ui-font);
+  color: var(--foreground);
+}
+
+.skeleton {
+  min-height: 220px;
+  border-radius: 18px;
+  background: var(--surface-elevated);
+  opacity: 0.5;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tile {
+  --tone: var(--accent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--line-soft));
+  border-radius: 16px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 14%, var(--surface-elevated)), var(--surface-elevated));
+  text-align: center;
+}
+
+.toneFire {
+  --tone: #f08a24;
+}
+.toneBook {
+  --tone: #4c8bf5;
+}
+.toneVerse {
+  --tone: #c9a14a;
+}
+.toneFriend {
+  --tone: #3fb26b;
+}
+
+.tileIcon {
+  display: inline-flex;
+  color: var(--tone);
+}
+
+.tileValue {
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.tileLabel {
+  max-width: 100%;
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 18px;
+  background: var(--surface-elevated);
+}
+
+.flockCard {
+  border-color: color-mix(in srgb, #c9a14a 40%, var(--line-soft));
+  background: linear-gradient(160deg, color-mix(in srgb, #c9a14a 13%, var(--surface-elevated)), var(--surface-elevated) 60%);
+}
+
+.cardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cardTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.cardMeta {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.bar {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #e8c77a, #c9a14a);
+    transition: width 0.4s ease;
+  }
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.flockGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.flockItem:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.flockItem {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+
+.flockIcon {
+  display: inline-flex;
+  color: #c9a14a;
+}
+
+.flockValue {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flockLabel {
+  font-size: 11px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

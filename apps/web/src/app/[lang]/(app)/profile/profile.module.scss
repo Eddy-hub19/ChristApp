@@ -40,6 +40,18 @@
       flex-shrink: 0;
     }
 
+    /* Узкий экран: до пяти кнопок в шапке (язык, друзья, админка, настройки) - прячем логотип и сжимаем зазоры. */
+    @media (max-width: 420px) {
+      .profileHeaderBar {
+        gap: 8px;
+        padding: 10px;
+      }
+
+      .headerActions {
+        gap: 6px;
+      }
+    }
+
     .settingsBtn {
       display: flex;
       align-items: center;
@@ -1088,6 +1100,11 @@ html[data-theme="dark"] .profile {
     height: 44px;
     flex-shrink: 0;
     filter: var(--v2-logo-filter) drop-shadow(0 0 12px rgba(255, 170, 130, 0.4));
+  }
+}
+@media (max-width: 420px) {
+  :global(html[data-design="v2"]) .profile .header .sheepLogo {
+    display: none;
   }
 }
 

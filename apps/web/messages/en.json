@@ -661,7 +661,9 @@
     "openProfile": "Open profile",
     "verseNote": "My note",
     "settingsClose": "Close settings",
-    "memberSince": "In the app since {date}"
+    "memberSince": "In the app since {date}",
+    "showAll": "Show all ({count})",
+    "showLess": "Show less"
   },
   "profile": {
     "supportTitle": "Support",
@@ -2932,7 +2934,8 @@
     "incoming": "Friend requests",
     "outgoing": "Sent requests",
     "empty": "No friends yet. Open a person's profile and tap “Add friend”.",
-    "onlineCount": "{count} online"
+    "onlineCount": "{count} online",
+    "close": "Close"
   },
   "profileProgress": {
     "title": "Progress",
@@ -2943,5 +2946,25 @@
     "bible": "Bible study",
     "flockBest": "In Flock: best mass {mass}, eaten {eaten}",
     "last": "{book} {chapter}"
+  },
+  "profileStats": {
+    "title": "Stats",
+    "streak": "Day streak",
+    "chapters": "Chapters",
+    "verses": "Verses",
+    "friends": "Friends",
+    "bible": "Bible reading",
+    "lastRead": "Last: {place}",
+    "noReading": "Nothing read yet",
+    "flock": "Flock",
+    "games": "Games",
+    "bestMass": "Best mass",
+    "eaten": "Eaten",
+    "topTime": "At the top",
+    "wins": "Arena wins",
+    "flockEmpty": "Hasn't played Flock yet",
+    "unitH": "h",
+    "unitM": "min",
+    "unitS": "s"
   }
 }
