@@ -38,7 +38,7 @@ describe("fetchBibleUpstream", () => {
   });
 
   it("при таймауте основного идёт в запасной, а следующие запросы минуту не ждут основной", async () => {
-    let t = 1_000;
+    const t = 1_000;
     const get = vi.fn(async (url: string) => {
       if (url.startsWith("https://api.prayerpulse.io")) throw new Error("timeout");
       return ok([{ pk: 1, verse: 1, text: "x" }]);
