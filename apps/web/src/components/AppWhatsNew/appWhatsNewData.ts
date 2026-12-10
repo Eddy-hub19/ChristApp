@@ -188,6 +188,11 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "sparkle", ua: "Нова гра Сніжки в Отарі", ru: "Новая игра Снежки в Отаре", en: "New Snowballs mode in Flock" },
     ],
   },
+  {
+    version: 24,
+    date: "2026-12-10",
+    items: [{ icon: "target", ua: "У вікторині нова гра «Знайди пару»", ru: "В викторине новая игра «Найди пару»", en: "New “Match the pair” game in the quiz" }],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */
