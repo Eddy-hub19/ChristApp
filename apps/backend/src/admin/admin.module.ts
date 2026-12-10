@@ -10,6 +10,9 @@ import { PuzzleUserImagesModule } from 'src/chat/puzzle/user-images/puzzle-user-
 import { ServerMetricsService } from './server-metrics.service';
 import { CpuBenchmarkService } from './cpu-benchmark.service';
 import { DbLatencyService } from './db-latency.service';
+import { APP_FILTER } from '@nestjs/core';
+import { AdminOverviewService } from './admin-overview.service';
+import { ErrorLogFilter } from './error-log';
 import { AnnouncementsModule } from 'src/announcements/announcements.module';
 
 @Module({
@@ -27,6 +30,8 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
   providers: [
     ServerMetricsService,
     DbLatencyService,
+    AdminOverviewService,
+    { provide: APP_FILTER, useClass: ErrorLogFilter },
     {
       provide: CpuBenchmarkService,
       useFactory: () => new CpuBenchmarkService(),

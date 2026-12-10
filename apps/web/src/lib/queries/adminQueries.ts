@@ -211,6 +211,62 @@ export async function fetchAdminServerStatus(): Promise<AdminServerStatus> {
   return (await res.json()) as AdminServerStatus;
 }
 
+/** Источник недоступен: причина показывается вместо значения. */
+export type AdminUnavailable = { available: false; reason: string };
+export type AdminMaybe<T> = (T & { available: true }) | AdminUnavailable;
+export type AdminLevel = "ok" | "warn" | "bad";
+export type AdminQueryRow = { label: string; count: number; perSec: number; avgMs: number; totalMs?: number };
+
+/** Ответ `GET /admin/overview`: вердикт и показатели сервера, БД, пушей, ошибок и копий (только чтение, кэш на сервере). */
+export type AdminOverview = {
+  generatedAt: string;
+  verdict: { level: AdminLevel; headline: string; reasons: { level: AdminLevel; text: string }[] };
+  server: {
+    cpu: { loadPct: number; load1: number; cores: number; processPct: number | null };
+    memory: { usedMb: number; totalMb: number; usedPct: number | null; processRssMb: number; heapUsedMb: number; scope: "container" | "host" };
+    disk: AdminMaybe<{ totalGb: number; usedGb: number; usedPct: number }>;
+    net: AdminMaybe<{ rxKbps: number; txKbps: number; rxTotalMb: number; txTotalMb: number }>;
+    uptimeSec: number;
+    nodeVersion: string;
+    loopLagP99Ms: number | null;
+    app: { version: string | null; commit: string | null; builtAt: string | null; startedAt: string };
+  };
+  db: {
+    ok: boolean;
+    pool: { total: number; idle: number; waiting: number; max: number };
+    connections: AdminMaybe<{ used: number; max: number; usedPct: number }>;
+    size: AdminMaybe<{ mb: number }>;
+    tables: AdminMaybe<{ items: { name: string; mb: number }[] }>;
+    cacheHitPct: number | AdminUnavailable;
+    activity: AdminMaybe<{ longQueries: number; blockedQueries: number }>;
+    pgStatStatements: boolean | AdminUnavailable;
+    qps: number;
+    queries: { windowSec: number; byCount: AdminQueryRow[]; byTime: AdminQueryRow[] };
+    rtt: { medianMs: number; p95Ms: number; samples: number } | null;
+  };
+  push: { stats: Record<string, { sent: number; failed: number; removed: number; retried: number; errors: Record<string, number> }>; subscriptions: AdminMaybe<{ total: number }> };
+  tasks: AdminUnavailable;
+  errors: { lastHour: number; last24h: number; recent: { at: number; status: number; route: string; kind: string }[] };
+  backups: { checked: false; reason: string } | { checked: true; found: false } | { checked: true; found: true; ageHours: number; sizeMb: number; at: string };
+  thresholds: Record<string, { warn: number; bad: number }>;
+};
+
+export const fetchAdminOverview = () => adminJson<AdminOverview>("/overview");
+
+/** Обзор: пока открыта вкладка, раз в 20 с (сервер всё равно кэширует 15/60 с). */
+export function adminOverviewQueryOptions(enabled: boolean) {
+  return {
+    queryKey: ["admin", "overview"] as const,
+    queryFn: fetchAdminOverview,
+    enabled,
+    staleTime: 0,
+    gcTime: 30_000,
+    refetchInterval: 20_000,
+    refetchIntervalInBackground: false,
+    placeholderData: (prev: AdminOverview | undefined) => prev,
+  };
+}
+
 /** Живые метрики: без кеша, опрос раз в 5 с только пока вкладка «Процессы» открыта и видна. */
 export function adminServerQueryOptions(enabled: boolean) {
   return {
@@ -410,14 +466,6 @@ export const adminWatchRoomsQueryKey = () => ["admin", "watch-rooms"] as const;
 export const fetchAdminWatchRooms = () => adminJson<AdminWatchRoom[]>("/watch-rooms");
 export const deleteAdminWatchRoom = (id: string) => adminJson<{ ok: boolean }>(`/watch-rooms/${id}`, { method: "DELETE" });
 export const joinAdminWatchRoom = (id: string) => adminJson<{ roomId: string }>(`/watch-rooms/${id}/join`, { method: "POST" });
-
-/** Push-рассылка всем подписанным устройствам (вкладка «Push»). */
-export type AdminBroadcastRecipients = { enabled: boolean; devices: number; users: number };
-export type AdminBroadcastResult = { devices: number; users: number; sent: number; removed: number; failed: number };
-export const adminBroadcastQueryKey = () => ["admin", "push-broadcast"] as const;
-export const fetchAdminBroadcastRecipients = () => adminJson<AdminBroadcastRecipients>("/push/broadcast");
-export const sendAdminBroadcast = (body: { title: string; body: string; url?: string }) =>
-  adminJson<AdminBroadcastResult>("/push/broadcast", { method: "POST", body: JSON.stringify(body) });
 
 /** Статистика для админки: регистрации по дням, активность по часам, самые читаемые книги. */
 export type AdminStats = {

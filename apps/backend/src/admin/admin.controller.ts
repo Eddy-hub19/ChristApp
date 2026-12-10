@@ -33,6 +33,7 @@ import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PushService } from 'src/push/push.service';
 import { WatchPartyService } from 'src/watch-party/watch-party.service';
 import { AdminStatsService } from './admin-stats.service';
+import { AdminOverviewService } from './admin-overview.service';
 import { AdminAnnouncementsService } from './admin-announcements.service';
 import { resolveGlobalRoomId } from 'src/config/global-room';
 import { PUBLIC_USER_SELECT } from 'src/common/public-user';
@@ -59,6 +60,7 @@ export class AdminController {
     private readonly watchParty: WatchPartyService,
     private readonly stats: AdminStatsService,
     private readonly announcements: AdminAnnouncementsService,
+    private readonly overviewService: AdminOverviewService,
   ) {}
 
   private lastBroadcastAt = 0;
@@ -66,6 +68,15 @@ export class AdminController {
 
   private normalizeUsername(value: string | null | undefined): string {
     return value?.trim().toLowerCase() ?? '';
+  }
+
+  /** Полная картина для вкладки «Обзор»: вердикт, сервер, БД, пуши, ошибки, копии. Только чтение; кэш 15/60 с; не чаще 30 раз в минуту. */
+  @Get('overview')
+  async overview() {
+    if (this.overviewService.tooMany()) {
+      throw new HttpException('overview_rate_limited', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    return this.overviewService.overview();
   }
 
   /** Стан сервера для вкладки «Процеси»: процес, хост, БД, реалтайм. */

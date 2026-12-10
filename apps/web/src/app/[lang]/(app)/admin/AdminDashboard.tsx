@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { Activity, BarChart3, Bell, Check, ChevronDown, Clapperboard, MessageSquare, Puzzle, Search, Users, X, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Bell, Check, ChevronDown, Clapperboard, Gauge, MessageSquare, Puzzle, Search, Users, X, type LucideIcon } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -18,23 +18,25 @@ import {
 } from "@/lib/queries/adminQueries";
 import AdminAnnouncements from "./AdminAnnouncements";
 import AdminWhatsNewToggle from "./AdminWhatsNewToggle";
-import AdminBroadcast from "./AdminBroadcast";
 import AdminStats from "./AdminStats";
 import AdminProcesses from "./AdminProcesses";
 import AdminFlockChat from "./AdminFlockChat";
+import dynamic from "next/dynamic";
+
+const AdminOverviewPanel = dynamic(() => import("./AdminOverview"), { ssr: false });
 import AdminPuzzleImages from "./AdminPuzzleImages";
 import AdminWatchRooms from "./AdminWatchRooms";
 import AdminUserCard from "./AdminUserCard";
 import styles from "./admin.module.scss";
 
-type AdminTab = "users" | "stats" | "processes" | "flock" | "puzzles" | "watch" | "push";
+type AdminTab = "users" | "overview" | "stats" | "processes" | "flock" | "puzzles" | "watch" | "push";
 type Filter = "all" | "new" | "active" | "muted";
 type Sort = "new" | "seen" | "name";
 
-const TABS: AdminTab[] = ["users", "stats", "processes", "flock", "puzzles", "watch", "push"];
+const TABS: AdminTab[] = ["users", "overview", "stats", "processes", "flock", "puzzles", "watch", "push"];
 const FILTERS: Filter[] = ["all", "new", "active", "muted"];
 const SORTS: Sort[] = ["new", "seen", "name"];
-const TAB_ICONS: Record<AdminTab, LucideIcon> = { users: Users, stats: BarChart3, processes: Activity, flock: MessageSquare, puzzles: Puzzle, watch: Clapperboard, push: Bell };
+const TAB_ICONS: Record<AdminTab, LucideIcon> = { users: Users, stats: BarChart3, overview: Gauge, processes: Activity, flock: MessageSquare, puzzles: Puzzle, watch: Clapperboard, push: Bell };
 const TAB_STORAGE_KEY = "christapp:adminTab";
 const EMPTY_MEMBERS: AdminMember[] = [];
 const EMPTY_MUTES: Record<string, number> = {};
@@ -195,6 +197,8 @@ export default function AdminDashboard() {
   const tabLabel = (id: AdminTab) =>
     id === "users"
       ? t("tabUsers")
+      : id === "overview"
+        ? t("tabOverview")
       : id === "stats"
         ? t("tabStats")
         : id === "processes"
@@ -267,7 +271,6 @@ export default function AdminDashboard() {
           <div className={styles.usersPanel}>
             <AdminWhatsNewToggle />
             <AdminAnnouncements />
-            <AdminBroadcast />
           </div>
         </div>
       ) : tab === "watch" ? (
@@ -281,6 +284,10 @@ export default function AdminDashboard() {
       ) : tab === "stats" ? (
         <div id="admin-panel-stats" role="tabpanel" aria-labelledby="admin-tab-stats">
           <AdminStats active />
+        </div>
+      ) : tab === "overview" ? (
+        <div id="admin-panel-overview" role="tabpanel" aria-labelledby="admin-tab-overview">
+          <AdminOverviewPanel active />
         </div>
       ) : tab === "flock" ? (
         <div id="admin-panel-flock" role="tabpanel" aria-labelledby="admin-tab-flock">

@@ -582,8 +582,9 @@
     "procBenchArena": "Flock arena, {count} players",
     "procBenchArenaSub": "≈ {ms} ms CPU/s",
     "procBenchHint": "Share of the budget (one Node core ≈ {ms} ms CPU/s). Below ~75% is comfortable; above 100% the arena does not fit, lower maxHumansPerArena. The budget comes from CPU_BUDGET_MS on the server (old name RENDER_CPU_BUDGET_MS also works). The result is kept until the server restarts.",
-    "tabPush": "Broadcast",
+    "tabPush": "Announcements",
     "tabFlock": "Flock",
+    "tabOverview": "Overview",
     "flockChatTitle": "Player messages in Flock",
     "flockChatHint": "New ones are added at the top automatically (every 3 s). In the feed: {count}. The server keeps the last 100; the feed keeps accumulating while the tab is open.",
     "stats": {
@@ -625,25 +626,6 @@
       "until": "until {time}",
       "stop": "Stop",
       "defaultText": "Winter maps are open in Flock: “Snow Village” and “Winter Frost”. Come and play! ❄️🐑"
-    },
-    "broadcast": {
-      "title": "Notify everyone",
-      "hint": "Sends a push notification to every device with notifications enabled. It cannot be recalled.",
-      "loading": "Counting recipients…",
-      "recipientsFailed": "Could not load the recipients count.",
-      "notConfigured": "Web Push is not configured on the server (VAPID keys are missing).",
-      "recipients": "Recipients: {devices} devices, {users} users.",
-      "labelTitle": "Title",
-      "labelBody": "Text",
-      "labelUrl": "Page to open on tap (path in the app)",
-      "send": "Send to everyone",
-      "sending": "Sending…",
-      "confirm": "Send this notification to {devices} devices ({users} users)? It cannot be undone.",
-      "errorCooldown": "Too soon after the previous broadcast. Wait a minute.",
-      "errorGeneric": "Could not send the notification.",
-      "result": "Delivered to push services: {sent} of {devices}. Expired subscriptions removed: {removed}. Errors: {failed}.",
-      "defaultTitle": "Winter maps in Flock ❄️",
-      "defaultBody": "Jump into Flock: “Snow Village” and “Winter Frost” are waiting. Play, grow and collect rubies!"
     },
     "whatsNewPopup": {
       "title": "“What's new” window",
