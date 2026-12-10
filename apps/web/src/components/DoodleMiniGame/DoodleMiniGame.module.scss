@@ -16,6 +16,11 @@
   height: 100%;
   overflow: hidden;
   touch-action: none;
+
+  /* ПК: колонка шире (значение MAX_COLUMN_DESKTOP_PX в DoodleMiniGame.tsx) */
+  @media (min-width: 1024px) and (pointer: fine) {
+    width: min(640px, 100vw);
+  }
 }
 
 .topRow {
@@ -127,8 +132,11 @@
 .startOverlay {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
   z-index: 3;
   background: rgba(8, 10, 20, 0.5);
 }
@@ -144,6 +152,32 @@
   font-size: 14px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.result {
+  text-align: center;
+  color: #fff1cf;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.resultTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.resultScore {
+  margin: 4px 0 0;
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.resultBest {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.85;
 }
 
 .mobileControls {
@@ -172,6 +206,17 @@
 
   &:active {
     transform: translateY(1px);
+  }
+}
+
+/* Кнопки ← → только для телефона: на ПК управление клавишами */
+@media (hover: hover) and (pointer: fine) {
+  .mobileControls {
+    display: none;
+  }
+
+  .hintFloat {
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
   }
 }
 

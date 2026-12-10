@@ -789,6 +789,7 @@
   "doodle": {
     "title": "Doodle",
     "gameOver": "Game over",
+    "newBest": "New best!",
     "score": "Score: {score}",
     "close": "Close",
     "me": "Me",
