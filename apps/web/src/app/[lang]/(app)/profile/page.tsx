@@ -5,7 +5,9 @@ import styles from "@/app/[lang]/(app)/profile/profile.module.scss";
 import { useAuth, type AuthUser } from "@/hooks/useAuth";
 import { getInitials } from "@/lib/utils";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
+import dynamic from "next/dynamic";
 import GoogleSettingsRow from "@/components/GoogleSettings/GoogleSettingsRow";
+import OnboardingSettingsRow from "@/components/Onboarding/OnboardingSettingsRow";
 import AnalyticsSettingsRow from "@/components/AnalyticsSettings/AnalyticsSettingsRow";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import { APP_STREAK_CHANGED_EVENT, getAppStreak, hasVisitedToday } from "@/lib/appStreak";
@@ -76,6 +78,8 @@ function effectiveThemeForegroundHex(
     : SUGGESTED_THEME_FOREGROUND.toLowerCase();
 }
 
+const OnboardingSettings = dynamic(() => import("@/components/Onboarding/OnboardingSettings"), { ssr: false });
+
 export default function ProfilePage() {
   const t = useTranslations("profile");
   const tBubbles = useTranslations("bubbleStyles");
@@ -92,6 +96,7 @@ export default function ProfilePage() {
   const [designBgOpen, setDesignBgOpen] = useState(false);
   const [chatLayoutOpen, setChatLayoutOpen] = useState(false);
   const [fontSettingsOpen, setFontSettingsOpen] = useState(false);
+  const [howOpen, setHowOpen] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [pushPermission, setPushPermission] =
@@ -156,7 +161,7 @@ export default function ProfilePage() {
   }, [user]);
 
   const subScreenOpenRef = useRef(false);
-  subScreenOpenRef.current = bubbleSettingsOpen || chatLayoutOpen || designBgOpen || bgSettingsOpen || fontSettingsOpen;
+  subScreenOpenRef.current = bubbleSettingsOpen || chatLayoutOpen || designBgOpen || bgSettingsOpen || fontSettingsOpen || howOpen;
 
   const pushStatusQuery = useQuery({
     queryKey: pushStatusQueryKey(user?.id),
@@ -623,6 +628,7 @@ export default function ProfilePage() {
             <button
               className={styles.settingsBtn}
               id="settings"
+              data-onboard="profile-settings"
               aria-label={t("settingsAria")}
               aria-haspopup="dialog"
               aria-expanded={isSettingsOpen}
@@ -816,6 +822,7 @@ export default function ProfilePage() {
                     <FontRow onOpen={() => setFontSettingsOpen(true)} />
                     <GoogleSettingsRow />
                     <AnalyticsSettingsRow />
+                    <OnboardingSettingsRow onOpen={() => setHowOpen(true)} />
                   </section>
 
                   <section className={styles.settingsGroup}>
@@ -854,6 +861,7 @@ export default function ProfilePage() {
       {designBgOpen ? <DesignBackgroundSettings onClose={() => setDesignBgOpen(false)} username={user?.username} /> : null}
       {bgSettingsOpen ? <ChatBackgroundSettings scope={{ kind: "default" }} onClose={() => setBgSettingsOpen(false)} /> : null}
       {fontSettingsOpen ? <FontSettings onClose={() => setFontSettingsOpen(false)} /> : null}
+      {howOpen ? <OnboardingSettings onClose={() => setHowOpen(false)} closeSettings={closeSettingsMenu} /> : null}
 
       {isNotificationsOpen ? (
         <div className={styles.notificationsPanel}>

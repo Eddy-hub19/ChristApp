@@ -1,0 +1,112 @@
+.mascot {
+  display: block;
+  overflow: visible;
+  --wool: #fffaf0;
+  --ink: #3a2a1c;
+  --face: #5b4636;
+}
+
+.wool circle {
+  fill: var(--wool);
+  stroke: var(--ink);
+  stroke-width: 3.5;
+}
+
+.legs {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.ear {
+  fill: var(--face);
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.face {
+  fill: var(--face);
+  stroke: var(--ink);
+  stroke-width: 3.5;
+}
+
+.cheek {
+  fill: #ff9fb2;
+  opacity: 0.75;
+}
+
+.eye {
+  fill: #fff;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.glint {
+  fill: var(--ink);
+}
+
+.lash,
+.smile {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.mouth {
+  fill: #ff8aa0;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.mouthO {
+  fill: #2a1a14;
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.curl {
+  fill: var(--wool);
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.animate {
+  animation: pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+
+  .bob {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: bob 2.6s ease-in-out 0.5s infinite;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate,
+  .animate .bob {
+    animation: none;
+  }
+}

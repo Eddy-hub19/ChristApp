@@ -553,6 +553,7 @@ const ChatList = ({
               className={styles.newChatButton}
               onClick={openUserPicker}
               type="button"
+              data-onboard="chat-new"
               aria-label={t("newChatAria")}
               title={t("newChatTitle")}
             >

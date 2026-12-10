@@ -9,6 +9,7 @@ import { apiFetch } from "@/lib/apiFetch";
 import { getHttpApiBase } from "@/lib/apiBase";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAnnouncementGate } from "@/components/OtaraAnnouncement/announcementGate";
+import { useOnboardingBusy } from "@/components/Onboarding/onboardingBus";
 import UpdateIcon from "@/components/AppUpdates/UpdateIcon";
 import { APP_WHATS_NEW, APP_WHATS_NEW_TEXT, DEFAULT_ICON, MIGRATION_DATE, latestAppVersion, type AppWhatsNewLang } from "./appWhatsNewData";
 import { markUpdatesOpened } from "@/components/AppUpdates/appUpdatesState";
@@ -48,6 +49,7 @@ export default function AppWhatsNew() {
   const [closed, setClosed] = useState(false);
   const pathname = usePathname();
   const gate = useAnnouncementGate();
+  const onboardingBusy = useOnboardingBusy();
 
   useEffect(() => {
     const check = () => setAuthed(Boolean(getAuthToken()));
@@ -71,7 +73,7 @@ export default function AppWhatsNew() {
     .slice(0, MAX_ENTRIES);
 
   // не перекрываем экран выбора ника; объявление «Отари» приоритетнее (не больше одного окна за запуск)
-  if (closed || !authed || popup.data !== true || entries.length === 0 || pathname === "/choose-nickname" || gate !== "none") return null;
+  if (closed || !authed || popup.data !== true || entries.length === 0 || pathname === "/choose-nickname" || gate !== "none" || onboardingBusy) return null;
 
   const text = APP_WHATS_NEW_TEXT[lang];
 

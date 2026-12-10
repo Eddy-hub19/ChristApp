@@ -698,6 +698,7 @@ export default function MessageInput({
           <button
             type="button"
             className={winter ? styles.winterRound : styles.iconButton}
+            data-onboard="chat-sticker"
             aria-label={t("openStickersAria")}
             title={t("stickersTitle")}
             onClick={() => setIsStickerPickerOpen((prev) => !prev)}

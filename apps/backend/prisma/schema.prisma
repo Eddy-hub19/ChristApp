@@ -47,6 +47,7 @@ model User {
   /// Играть мелодию звонка (исходящий гудок и входящий рингтон), пока приложение открыто.
   callRingtone      Boolean   @default(true)
   chatBackgrounds   Json?
+  onboarding        OnboardingState?
   /// Личные шрифты: { v, ui, msg, size } (config/chat-prefs.ts). Видны только владельцу.
   fontPrefs         Json?
   messages          Message[]
@@ -493,6 +494,7 @@ enum RubyReason {
   DOODLE_SKIN
   FRIEND_GIFT_SENT
   FRIEND_GIFT_RECEIVED
+  ONBOARDING
 }
 
 enum EmeraldReason {
@@ -860,4 +862,29 @@ model AppSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+/// Прогресс знакомства с приложением (плашка, тур, подсказки). Одна строка на пользователя; создаётся при первом обращении.
+/// kind: 'new' - зарегистрировался после появления онбординга (плашка и тур), 'legacy' - уже был (только мягкое предложение).
+model OnboardingState {
+  userId          String    @id
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind            String    @default("new") @db.VarChar(8)
+  /// Плашка «Вас приветствует Christ App» показана и закрыта (кнопкой «Начать» или «Пропустить»).
+  welcomeDoneAt   DateTime?
+  /// «Пропустить»: плашка, тур и подсказки больше не навязываются.
+  skippedAt       DateTime?
+  /// Последний показанный шаг тура (0 - не начат) и время завершения.
+  tourStep        Int       @default(0)
+  tourDoneAt      DateTime?
+  /// Какие контекстные подсказки уже закрыты (id вида `chat.list`).
+  hintsSeen       String[]  @default([])
+  /// Версия обучения, которую человек уже видел: при росте версии показываются только новые карточки.
+  version         Int       @default(0)
+  /// Награда за тур выдана (один раз на аккаунт).
+  rewardClaimedAt DateTime?
+  /// Мягкая кнопка «Посмотреть, что нового» для существующих: показана / нажата.
+  legacyOfferAt   DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }
