@@ -43,4 +43,16 @@ describe('doodle skins', () => {
     await expect(rich.svc.buyDoodleSkin('u1', 'nope')).rejects.toMatchObject({ response: { code: 'invalid_doodle_skin' } });
     expect(rich.state.rubies).toBe(100);
   });
+
+  it('shows the opponent only owned skins; unowned or unknown become default; result is cached', async () => {
+    const findMany = jest.fn().mockResolvedValue([{ skinKey: 'royal' }]);
+    const svc = new FlockRubiesService({ doodleSkinPurchase: { findMany } } as never);
+    expect(await svc.doodleSkinToShow('u1', 'royal', 1000)).toBe('royal');
+    expect(await svc.doodleSkinToShow('u1', 'galaxy', 2000)).toBe('default');
+    expect(await svc.doodleSkinToShow('u1', 'hack', 2000)).toBe('default');
+    expect(await svc.doodleSkinToShow('u1', undefined, 2000)).toBe('default');
+    expect(findMany).toHaveBeenCalledTimes(1);
+    await svc.doodleSkinToShow('u1', 'royal', 70_000);
+    expect(findMany).toHaveBeenCalledTimes(2);
+  });
 });

@@ -252,6 +252,21 @@ export class FlockRubiesService {
     return { rubies: profile?.rubies ?? 0, owned: rows.map((r) => r.skinKey), price: DOODLE_SKIN_PRICE };
   }
 
+  private readonly doodleOwnedCache = new Map<string, { at: number; keys: string[] }>();
+
+  /** Скин, который можно показать сопернику: только купленный (иначе 'default'). Ответ кэшируется на минуту: проверка идёт на каждом тике состояния игры. */
+  async doodleSkinToShow(userId: string, skin: unknown, now = Date.now()): Promise<string> {
+    if (!isDoodleSkinKey(skin)) return 'default';
+    let hit = this.doodleOwnedCache.get(userId);
+    if (!hit || now - hit.at > 60_000) {
+      const rows = await this.prisma.doodleSkinPurchase.findMany({ where: { userId }, select: { skinKey: true } });
+      hit = { at: now, keys: rows.map((r) => r.skinKey) };
+      if (this.doodleOwnedCache.size > 2000) this.doodleOwnedCache.clear();
+      this.doodleOwnedCache.set(userId, hit);
+    }
+    return hit.keys.includes(skin) ? skin : 'default';
+  }
+
   /** Покупка скина «Дудла» за DOODLE_SKIN_PRICE рубинов: баланс, запись покупки и журнал - в одной транзакции под блокировкой профиля. */
   async buyDoodleSkin(userId: string, skinKey: unknown) {
     if (!isDoodleSkinKey(skinKey)) throw fail(BadRequestException, 'invalid_doodle_skin');
@@ -262,6 +277,7 @@ export class FlockRubiesService {
       if (balance < DOODLE_SKIN_PRICE) throw fail(BadRequestException, 'not_enough', { missing: DOODLE_SKIN_PRICE - balance });
       await tx.doodleSkinPurchase.create({ data: { userId, skinKey, price: DOODLE_SKIN_PRICE } });
       const next = await this.apply(tx, userId, balance, { delta: -DOODLE_SKIN_PRICE, reason: RubyReason.DOODLE_SKIN, note: `doodle-skin:${skinKey}` });
+      this.doodleOwnedCache.delete(userId);
       return { rubies: next, skinKey };
     });
   }

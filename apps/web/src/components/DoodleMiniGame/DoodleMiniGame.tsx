@@ -55,6 +55,8 @@ export type DoodleRuntimeState = {
   /** Сколько рубинов собрано в этом забеге (сервер проверяет и выдаёт). */
   rubies?: number;
   emittedAt?: number;
+  /** Скин овечки (ключ из doodleSheep.ts): соперник видит его у «призрака». Сервер подменяет некупленный на default. */
+  skin?: string;
 };
 
 export type DoodleRewardInfo = { key: number; rubies: number; emeralds: number };
@@ -380,7 +382,17 @@ export default function DoodleMiniGame({
     };
 
     const mySheep = makeSheepSprite(specFor(skinRef.current));
-    const peerSheep = makeSheepSprite(PEER_SPEC);
+    // Овечка соперника: его скин приходит в состоянии; спрайты кэшируем по ключу.
+    const peerSprites = new Map<string, HTMLCanvasElement>();
+    const peerSpriteFor = (key: string | undefined) => {
+      const k = parseDoodleSkin(key);
+      let sprite = peerSprites.get(k);
+      if (!sprite) {
+        sprite = makeSheepSprite(k === "default" ? PEER_SPEC : specFor(k));
+        peerSprites.set(k, sprite);
+      }
+      return sprite;
+    };
     const ghost = {
       x: 0,
       y: 0,
@@ -581,7 +593,7 @@ export default function DoodleMiniGame({
 
       if (canDrawPeer && peerY != null) {
         ctx.globalAlpha = 0.9;
-        ctx.drawImage(peerSheep, ghost.x, peerY, PLAYER_W, PLAYER_H);
+        ctx.drawImage(peerSpriteFor(peerStateRef.current?.skin), ghost.x, peerY, PLAYER_W, PLAYER_H);
         ctx.globalAlpha = 1;
       }
 
@@ -757,6 +769,7 @@ export default function DoodleMiniGame({
         score,
         alive,
         rubies: collected,
+        skin: skinRef.current,
       });
     };
 
