@@ -101,6 +101,28 @@ export class PushService implements OnModuleDestroy {
     );
   }
 
+  /** «Последняя отправка» нужна только для списка устройств: пишем не чаще раза в сутки на подписку (раньше - UPDATE после каждого пуша). */
+  private static readonly LAST_USED_WRITE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+  private readonly lastUsedWrittenAt = new Map<string, number>();
+
+  private touchLastUsed(subscriptionId: string) {
+    const now = Date.now();
+    const last = this.lastUsedWrittenAt.get(subscriptionId);
+    if (last !== undefined && now - last < PushService.LAST_USED_WRITE_INTERVAL_MS) return;
+    if (this.lastUsedWrittenAt.size > 50_000) this.lastUsedWrittenAt.clear();
+    this.lastUsedWrittenAt.set(subscriptionId, now);
+    // условный UPDATE: после перезапуска сервера свежую отметку из БД не перезаписываем
+    void this.prisma.pushSubscription
+      .updateMany({
+        where: {
+          id: subscriptionId,
+          OR: [{ lastUsedAt: null }, { lastUsedAt: { lt: new Date(now - PushService.LAST_USED_WRITE_INTERVAL_MS) } }],
+        },
+        data: { lastUsedAt: new Date(now) },
+      })
+      .catch(() => undefined);
+  }
+
   private statsTimer: ReturnType<typeof setInterval> | null = null;
   private lastLoggedStats = '';
 
@@ -206,6 +228,24 @@ export class PushService implements OnModuleDestroy {
 
     if (!endpoint || !p256dh || !auth) {
       throw new BadRequestException('Некорректная push-подписка');
+    }
+
+    const expirationTime = typeof dto.expirationTime === 'number' ? String(dto.expirationTime) : null;
+    const ua = userAgent?.trim() || null;
+    // Повторная регистрация того же устройства (клиент синхронизируется при фокусе/открытии) - без записи, если ничего не изменилось
+    const existing = await this.prisma.pushSubscription.findUnique({
+      where: { endpoint },
+      select: { id: true, userId: true, p256dh: true, auth: true, expirationTime: true, userAgent: true },
+    });
+    if (
+      existing &&
+      existing.userId === userId &&
+      existing.p256dh === p256dh &&
+      existing.auth === auth &&
+      existing.expirationTime === expirationTime &&
+      existing.userAgent === ua
+    ) {
+      return { ok: true, subscriptionId: existing.id };
     }
 
     const subscription = await this.prisma.pushSubscription.upsert({
@@ -502,9 +542,7 @@ export class PushService implements OnModuleDestroy {
         await webPush.sendNotification(pushSubscription, payloadString, options);
         const ok: PushSendResult = { ok: true };
         this.deliveryStats.record(kind, ok, retried);
-        void this.prisma.pushSubscription
-          .update({ where: { id: subscription.id }, data: { lastUsedAt: new Date() } })
-          .catch(() => undefined);
+        this.touchLastUsed(subscription.id);
         return ok;
       } catch (error: unknown) {
         const statusCode = this.extractPushHttpStatus(error);
