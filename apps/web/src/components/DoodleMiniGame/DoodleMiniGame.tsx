@@ -21,6 +21,8 @@ import { useGameAnalytics } from "@/hooks/useGameAnalytics";
 import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
 import DesignBackdrop from "@/components/DesignBackdrop/DesignBackdrop";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
+import { buyDoodleSkin, fetchDoodleSkins, FlockApiError } from "@/components/FlockMiniGame/flockApi";
+import { DOODLE_SKIN_KEYS, DOODLE_SKIN_PRICE, PAID_DOODLE_SKINS, PEER_SPEC, PLAYER_H, PLAYER_W, makeSheepSprite, parseDoodleSkin, specFor, usableSkin, type DoodleSkinKey } from "./doodleSheep";
 import { ChatBackgroundLayer, useResolvedChatBackground } from "@/components/ChatBackground/ChatBackground";
 import { getActiveChatBackgroundKey, subscribeActiveChatBackgroundKey } from "@/lib/appBackgroundStore";
 
@@ -93,83 +95,7 @@ function computeWorld(): { w: number; h: number } {
   const h = Math.round((WORLD_W * window.innerHeight) / Math.max(1, colW));
   return { w: WORLD_W, h: Math.max(MIN_WORLD_H, Math.min(MAX_WORLD_H, h)) };
 }
-const PLAYER_W = 24;
-const PLAYER_H = 24;
 
-/** Овечка-игрок: кудрявая шерсть, тёмная мордочка с глазками, ушки и копытца. Рисуется один раз в спрайт 4x. */
-function makeSheepSprite(wool: string, woolShade: string, skin: string): HTMLCanvasElement {
-  const S = 4;
-  const c = document.createElement("canvas");
-  c.width = PLAYER_W * S;
-  c.height = PLAYER_H * S;
-  const g = c.getContext("2d")!;
-  g.scale(S, S);
-  const outline = "rgba(40, 30, 15, 0.9)";
-  g.lineWidth = 0.9;
-  g.strokeStyle = outline;
-  // копытца
-  g.fillStyle = skin;
-  for (const x of [7.5, 13.5]) {
-    g.beginPath();
-    g.roundRect(x, 19.5, 3, 4, 1);
-    g.fill();
-    g.stroke();
-  }
-  // ушки
-  g.fillStyle = skin;
-  for (const [x, rot] of [[4.2, -0.5], [19.8, 0.5]] as const) {
-    g.save();
-    g.translate(x, 14.5);
-    g.rotate(rot);
-    g.beginPath();
-    g.ellipse(0, 0, 3, 1.6, 0, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-    g.restore();
-  }
-  // шерсть: облако из кружков
-  const puffs: [number, number, number][] = [[12, 9, 6.2], [6.5, 11, 4.6], [17.5, 11, 4.6], [8.5, 6, 4.2], [15.5, 6, 4.2], [12, 14.5, 5.2], [5.5, 15.5, 3.4], [18.5, 15.5, 3.4]];
-  g.fillStyle = wool;
-  for (const [x, y, r] of puffs) {
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-  }
-  // закрасить внутренние контуры, оставив внешний
-  for (const [x, y, r] of puffs) {
-    g.beginPath();
-    g.arc(x, y, Math.max(0, r - 0.5), 0, Math.PI * 2);
-    g.fill();
-  }
-  g.fillStyle = woolShade;
-  g.beginPath();
-  g.ellipse(12, 5.6, 3.6, 1.6, 0, 0, Math.PI * 2);
-  g.fill();
-  // мордочка
-  g.fillStyle = skin;
-  g.beginPath();
-  g.ellipse(12, 15, 4.6, 5, 0, 0, Math.PI * 2);
-  g.fill();
-  g.stroke();
-  // глазки и носик
-  g.fillStyle = "#fff";
-  for (const x of [10.2, 13.8]) {
-    g.beginPath();
-    g.arc(x, 13.6, 1.35, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.fillStyle = "#1c1410";
-  for (const x of [10.2, 13.8]) {
-    g.beginPath();
-    g.arc(x, 13.8, 0.7, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.beginPath();
-  g.ellipse(12, 16.8, 1.1, 0.75, 0, 0, Math.PI * 2);
-  g.fill();
-  return c;
-}
 const MOBILE_GRAVITY = 0.28;
 const MOBILE_JUMP_VELOCITY = -8.2;
 const DESKTOP_GRAVITY = 0.22;
@@ -192,6 +118,7 @@ const EMIT_INTERVAL_MS = 66;
 const EMIT_SCORE_DELTA = 5;
 const MAX_DPR = 2;
 const BEST_KEY = "christapp:doodle:best";
+const SKIN_KEY = "christapp:doodle:skin";
 /** Запас генерации платформ над верхом экрана. */
 const GEN_AHEAD = 160;
 
@@ -264,6 +191,18 @@ export default function DoodleMiniGame({
   onStateChangeRef.current = onStateChange;
   seedRef.current = seed ?? null;
 
+  // Скин овечки: выбор помним на устройстве, купленные скины приходят с сервера (покупка за 20 рубинов).
+  const [skin, setSkin] = useState<DoodleSkinKey>("default");
+  const [ownedSkins, setOwnedSkins] = useState<string[]>([]);
+  const [skinRubies, setSkinRubies] = useState<number | null>(null);
+  const [confirmSkin, setConfirmSkin] = useState<DoodleSkinKey | null>(null);
+  const [skinMsg, setSkinMsg] = useState<string | null>(null);
+  const [buying, setBuying] = useState(false);
+  const [previews, setPreviews] = useState<Partial<Record<DoodleSkinKey, string>>>({});
+  const activeSkin = usableSkin(skin, ownedSkins);
+  const skinRef = useRef<DoodleSkinKey>("default");
+  skinRef.current = activeSkin;
+
   const [bestScore, setBestScore] = useState(0);
   const [isStarted, setIsStarted] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
@@ -290,7 +229,67 @@ export default function DoodleMiniGame({
 
   useEffect(() => {
     setBestScore(readBest());
+    try {
+      setSkin(parseDoodleSkin(window.localStorage.getItem(SKIN_KEY)));
+    } catch {}
   }, []);
+
+  // Список купленных скинов и баланс: при открытии игры и перед каждым стартом (после проигрыша рубины могли прибавиться).
+  useEffect(() => {
+    if (!open || isStarted) return;
+    let cancelled = false;
+    fetchDoodleSkins()
+      .then((r) => {
+        if (cancelled) return;
+        setOwnedSkins(r.owned);
+        setSkinRubies(r.rubies);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [open, isStarted]);
+
+  // Превью скинов для выбора: рисуем те же спрайты, что в игре.
+  useEffect(() => {
+    if (!open) return;
+    setPreviews(Object.fromEntries(DOODLE_SKIN_KEYS.map((k) => [k, makeSheepSprite(specFor(k)).toDataURL()])));
+  }, [open]);
+
+  const chooseSkin = (key: DoodleSkinKey) => {
+    setSkinMsg(null);
+    if (key === "default" || ownedSkins.includes(key)) {
+      setSkin(key);
+      setConfirmSkin(null);
+      try {
+        window.localStorage.setItem(SKIN_KEY, key);
+      } catch {}
+      return;
+    }
+    setConfirmSkin(key);
+  };
+
+  const buySkin = async (key: DoodleSkinKey) => {
+    setBuying(true);
+    setSkinMsg(null);
+    try {
+      const r = await buyDoodleSkin(key);
+      setOwnedSkins((prev) => (prev.includes(key) ? prev : [...prev, key]));
+      setSkinRubies(r.rubies);
+      setConfirmSkin(null);
+      setSkin(key);
+      try {
+        window.localStorage.setItem(SKIN_KEY, key);
+      } catch {}
+    } catch (e) {
+      const code = e instanceof FlockApiError ? e.code : null;
+      const missing = e instanceof FlockApiError && typeof e.details.missing === "number" ? e.details.missing : null;
+      setSkinMsg(code === "not_enough" && missing ? tRef.current("skinNotEnough", { n: missing }) : code === "already_owned" ? tRef.current("skinOwned") : tRef.current("skinError"));
+      if (code === "already_owned") setOwnedSkins((prev) => (prev.includes(key) ? prev : [...prev, key]));
+    } finally {
+      setBuying(false);
+    }
+  };
 
   useEffect(() => {
     peerStateRef.current = peerState;
@@ -380,8 +379,8 @@ export default function DoodleMiniGame({
       vy: 0,
     };
 
-    const mySheep = makeSheepSprite("#f7f0e0", "#e4d8bd", "#5a4636");
-    const peerSheep = makeSheepSprite("#bfe4ff", "#98cdf2", "#34556e");
+    const mySheep = makeSheepSprite(specFor(skinRef.current));
+    const peerSheep = makeSheepSprite(PEER_SPEC);
     const ghost = {
       x: 0,
       y: 0,
@@ -915,6 +914,60 @@ export default function DoodleMiniGame({
                   </p>
                 </div>
               ) : null}
+              <div className={styles.skinPicker} role="radiogroup" aria-label={t("skinTitle")}>
+                <p className={styles.skinHead}>
+                  {t("skinTitle")}
+                  {skinRubies !== null ? (
+                    <span className={styles.skinBalance}>
+                      <RubyIcon size={13} /> {skinRubies}
+                    </span>
+                  ) : null}
+                </p>
+                <div className={styles.skinRow}>
+                  {DOODLE_SKIN_KEYS.map((key) => {
+                    const locked = key !== "default" && !ownedSkins.includes(key);
+                    const selected = activeSkin === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        aria-label={`${t(`skin_${key}`)}${locked ? `, ${t("skinPriceAria", { n: DOODLE_SKIN_PRICE })}` : ""}`}
+                        className={`${styles.skinCard} ${selected ? styles.skinCardActive : ""}`}
+                        onClick={() => chooseSkin(key)}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element -- превью спрайта из canvas (data URL) */}
+                        {previews[key] ? <img src={previews[key]} alt="" width={40} height={40} className={styles.skinImg} /> : <span className={styles.skinImg} />}
+                        <span className={styles.skinName}>{t(`skin_${key}`)}</span>
+                        {locked ? (
+                          <span className={styles.skinPrice}>
+                            <RubyIcon size={12} /> {DOODLE_SKIN_PRICE}
+                          </span>
+                        ) : (
+                          <span className={styles.skinPriceFree}>{selected ? t("skinSelected") : "\u00a0"}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                {confirmSkin ? (
+                  <div className={styles.skinConfirm} role="group" aria-label={t("skinConfirm", { name: t(`skin_${confirmSkin}`), n: DOODLE_SKIN_PRICE })}>
+                    <span>{t("skinConfirm", { name: t(`skin_${confirmSkin}`), n: DOODLE_SKIN_PRICE })}</span>
+                    <button type="button" className={styles.skinYes} disabled={buying} onClick={() => void buySkin(confirmSkin)}>
+                      {t("skinYes")}
+                    </button>
+                    <button type="button" className={styles.skinNo} disabled={buying} onClick={() => setConfirmSkin(null)}>
+                      {t("skinCancel")}
+                    </button>
+                  </div>
+                ) : null}
+                {skinMsg ? (
+                  <p className={styles.skinMsg} role="alert">
+                    {skinMsg}
+                  </p>
+                ) : null}
+              </div>
               <button
                 type="button"
                 className={styles.startButton}

@@ -108,6 +108,17 @@ export class FlockController {
     return this.achievements.claim(this.uid(req), key);
   }
 
+  /** Скины овечки в «Дудле»: баланс рубинов, купленные ключи и цена. */
+  @Get('doodle/skins')
+  doodleSkins(@Req() req: Request) {
+    return this.rubies.doodleSkins(this.uid(req));
+  }
+
+  @Post('doodle/skins/:key/buy')
+  buyDoodleSkin(@Req() req: Request, @Param('key') key: string) {
+    return this.rubies.buyDoodleSkin(this.uid(req), key);
+  }
+
   @Post('skins/:id/buy')
   async buy(
     @Req() req: Request,

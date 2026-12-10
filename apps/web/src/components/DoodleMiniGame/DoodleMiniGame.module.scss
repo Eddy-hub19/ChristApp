@@ -142,6 +142,127 @@
   background: rgba(8, 10, 20, 0.5);
 }
 
+.skinPicker {
+  width: min(320px, calc(100% - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skinHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff1cf;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.skinBalance {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.skinRow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.skinCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 6px 2px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(20, 24, 40, 0.62);
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.skinCardActive {
+  border-color: #ffd36b;
+  background: rgba(120, 90, 20, 0.55);
+}
+
+.skinImg {
+  width: 40px;
+  height: 40px;
+  image-rendering: auto;
+}
+
+.skinName {
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.skinPrice,
+.skinPriceFree {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffd36b;
+  min-height: 14px;
+}
+
+.skinPriceFree {
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.skinConfirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(20, 24, 40, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-size: 12px;
+}
+
+.skinYes,
+.skinNo {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: transparent;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.skinYes {
+  background: #d9a441;
+  border-color: #d9a441;
+  color: #1a1408;
+}
+
+.skinMsg {
+  margin: 0;
+  font-size: 12px;
+  color: #ffb4b4;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
 .startButton {
   min-width: 120px;
   min-height: 44px;

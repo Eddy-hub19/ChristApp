@@ -80,6 +80,7 @@ model User {
   puzzleImages        UserPuzzleImage[]
   puzzleUploadBlock   PuzzleUploadBlock?
   flockSkinPurchases  FlockSkinPurchase[]
+  doodleSkinPurchases DoodleSkinPurchase[]
   flockDailyRecords   FlockDailyRecord[]
   flockStreak         FlockStreak?
   flockArtifactPurchases FlockArtifactPurchase[]
@@ -486,6 +487,7 @@ enum RubyReason {
   ARENA_COLISEUM_SKIN
   RACE_WIN
   DOODLE
+  DOODLE_SKIN
 }
 
 enum EmeraldReason {
@@ -596,6 +598,17 @@ model FlockSkinPurchase {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, skinId])
+}
+
+/// Куплені скіни овечки в «Дудлі» (ключ скіна з doodle-skins.ts; ціна в рубінах на момент покупки).
+model DoodleSkinPurchase {
+  userId    String
+  skinKey   String
+  price     Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, skinKey])
 }
 
 /// Нагороди режиму «Замки»: один рядок на (матч, гравець) - захист від повторного нарахування й лічильник лімітів.
