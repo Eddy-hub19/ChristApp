@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { Activity, BarChart3, Bell, Check, ChevronDown, Clapperboard, Puzzle, Search, Users, X, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Bell, Check, ChevronDown, Clapperboard, MessageSquare, Puzzle, Search, Users, X, type LucideIcon } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -21,19 +21,20 @@ import AdminWhatsNewToggle from "./AdminWhatsNewToggle";
 import AdminBroadcast from "./AdminBroadcast";
 import AdminStats from "./AdminStats";
 import AdminProcesses from "./AdminProcesses";
+import AdminFlockChat from "./AdminFlockChat";
 import AdminPuzzleImages from "./AdminPuzzleImages";
 import AdminWatchRooms from "./AdminWatchRooms";
 import AdminUserCard from "./AdminUserCard";
 import styles from "./admin.module.scss";
 
-type AdminTab = "users" | "stats" | "processes" | "puzzles" | "watch" | "push";
+type AdminTab = "users" | "stats" | "processes" | "flock" | "puzzles" | "watch" | "push";
 type Filter = "all" | "new" | "active" | "muted";
 type Sort = "new" | "seen" | "name";
 
-const TABS: AdminTab[] = ["users", "stats", "processes", "puzzles", "watch", "push"];
+const TABS: AdminTab[] = ["users", "stats", "processes", "flock", "puzzles", "watch", "push"];
 const FILTERS: Filter[] = ["all", "new", "active", "muted"];
 const SORTS: Sort[] = ["new", "seen", "name"];
-const TAB_ICONS: Record<AdminTab, LucideIcon> = { users: Users, stats: BarChart3, processes: Activity, puzzles: Puzzle, watch: Clapperboard, push: Bell };
+const TAB_ICONS: Record<AdminTab, LucideIcon> = { users: Users, stats: BarChart3, processes: Activity, flock: MessageSquare, puzzles: Puzzle, watch: Clapperboard, push: Bell };
 const TAB_STORAGE_KEY = "christapp:adminTab";
 const EMPTY_MEMBERS: AdminMember[] = [];
 const EMPTY_MUTES: Record<string, number> = {};
@@ -198,6 +199,8 @@ export default function AdminDashboard() {
         ? t("tabStats")
         : id === "processes"
           ? t("tabProcesses")
+          : id === "flock"
+            ? t("tabFlock")
           : id === "puzzles"
             ? t("tabPuzzles")
             : id === "watch"
@@ -278,6 +281,10 @@ export default function AdminDashboard() {
       ) : tab === "stats" ? (
         <div id="admin-panel-stats" role="tabpanel" aria-labelledby="admin-tab-stats">
           <AdminStats active />
+        </div>
+      ) : tab === "flock" ? (
+        <div id="admin-panel-flock" role="tabpanel" aria-labelledby="admin-tab-flock">
+          <AdminFlockChat active />
         </div>
       ) : tab === "processes" ? (
         <div id="admin-panel-processes" role="tabpanel" aria-labelledby="admin-tab-processes">

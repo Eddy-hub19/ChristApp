@@ -360,6 +360,10 @@ export const setAdminFlockMute = (memberId: string, minutes: number) =>
     body: JSON.stringify({ minutes }),
   });
 
+/** Лента своїх текстів «Отари» (нові першими, пам'ять сервера). */
+export const adminFlockSaysQueryKey = () => ["admin", "flock-says"] as const;
+export const fetchAdminFlockSays = () => adminJson<{ says: AdminFlockSay[] }>("/flock-says");
+
 /** Усі чинні муті «Отари» одним запитом (userId -> until): фільтр «Заглушені» й значок у картці. */
 export const adminFlockMutesQueryKey = () => ["admin", "flock-mutes"] as const;
 export const fetchAdminFlockMutes = () => adminJson<{ mutes: Record<string, number> }>("/flock-mutes");

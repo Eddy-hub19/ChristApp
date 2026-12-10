@@ -401,6 +401,12 @@ export class AdminController {
     return this.puzzleImages.setBlocked(userId, body?.blocked !== false);
   }
 
+  /** Лента своїх текстів гравців «Отари» (нові першими; пам'ять процесу): вкладка «Отара» в адмінці. */
+  @Get('flock-says')
+  flockSays() {
+    return { says: this.flockGateway.recentSays() };
+  }
+
   /** Усі чинні муті «Отари» (userId -> until): для фільтра «Заглушені». Маршрут окремий від `members/:id/...`. */
   @Get('flock-mutes')
   flockMutes() {
