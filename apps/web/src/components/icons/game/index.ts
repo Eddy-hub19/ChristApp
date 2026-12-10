@@ -35,5 +35,6 @@ export {
   EmeraldIcon,
   ArtifactShieldIcon,
   QuestScrollIcon,
+  ChatBubbleIcon,
 } from "./icons";
 export { BonusIcon, BONUS_ICON_COMPONENTS } from "./bonusIcons";

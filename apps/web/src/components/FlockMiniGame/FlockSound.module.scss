@@ -1,24 +1,17 @@
+@use "./flockGlass" as *;
+
 .hudBtn {
+  @include flock-glass(50%);
   position: absolute;
   left: calc(max(12px, env(safe-area-inset-left, 0px)) + 52px);
   bottom: max(12px, env(safe-area-inset-bottom, 0px));
   z-index: 3;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
-  background: color-mix(in srgb, var(--surface-elevated) 88%, transparent);
-  color: var(--foreground);
-  backdrop-filter: blur(6px);
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   padding: 0;
   cursor: pointer;
-  touch-action: manipulation;
-
-  &:active {
-    transform: scale(0.94);
-  }
 }
 
 .lobbyBtn {

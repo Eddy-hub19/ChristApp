@@ -1,7 +1,8 @@
 "use client";
 
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ChevronDown, MessageCircle } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { ChatBubbleIcon } from "@/components/icons/game";
 import { useTranslations } from "next-intl";
 import { phraseById, type PhraseLang } from "./flockPhrases";
 import { feedStore, FEED_MAX } from "./flockFeedStore";
@@ -102,7 +103,7 @@ function FlockChatFeed({ selfPid, lang, hideOthers }: Props) {
   return (
     <section className={styles.feed} aria-label={t("title")}>
       <button type="button" className={styles.head} aria-expanded={!collapsed} onClick={toggle} title={t("toggle")}>
-        <MessageCircle size={14} aria-hidden />
+        <ChatBubbleIcon size={16} />
         <span className={styles.title}>{t("title")}</span>
         {unread > 0 ? (
           <span className={styles.badge} aria-label={t("unread", { n: unread })}>

@@ -2,7 +2,7 @@
 
 import { memo, useState, type Ref } from "react";
 import { useTranslations } from "next-intl";
-import { CUSTOM_MAX_LEN } from "./flockPhrases";
+import { clipCustom, CUSTOM_MAX_LEN, customLen } from "./flockPhrases";
 import styles from "./FlockMiniGame.module.scss";
 
 type Props = {
@@ -23,7 +23,7 @@ function FlockCustomInput({ inputRef, cooldown, onSend, onFocusInput, onBlurInpu
   const [text, setText] = useState("");
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = text.replace(/\s+/g, " ").trim();
+    const clean = clipCustom(text.replace(/\s+/g, " ").trim());
     if (!clean || cooldown) return;
     setText("");
     onSend(clean);
@@ -35,8 +35,7 @@ function FlockCustomInput({ inputRef, cooldown, onSend, onFocusInput, onBlurInpu
           ref={inputRef}
           className={styles.customInput}
           value={text}
-          maxLength={CUSTOM_MAX_LEN}
-          onChange={(e) => setText(e.target.value.slice(0, CUSTOM_MAX_LEN))}
+          onChange={(e) => setText(clipCustom(e.target.value))}
           onFocus={onFocusInput}
           onBlur={onBlurInput}
           placeholder={t("customPlaceholder")}
@@ -51,7 +50,7 @@ function FlockCustomInput({ inputRef, cooldown, onSend, onFocusInput, onBlurInpu
         </button>
       </form>
       <div className={styles.customCount} aria-live="off">
-        {text.length}/{CUSTOM_MAX_LEN}
+        {customLen(text)}/{CUSTOM_MAX_LEN}
         {cooldown ? ` · ${t("customWait")}` : ""}
       </div>
     </>

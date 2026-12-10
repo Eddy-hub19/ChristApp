@@ -111,7 +111,8 @@ export function cleanText(raw: string): string {
 export function sanitizeSay(raw: unknown): SayResult {
   if (typeof raw !== 'string') return { ok: false, reason: 'type' };
   // не обробляємо величезні рядки: з усього береться голова з запасом на видалені фрагменти
-  const text = cleanText(raw.slice(0, FLOCK_CONFIG.phrases.customMaxLen * 8));
+  // голова з запасом на видалені фрагменти; обрізаний навпіл сурогат на кінці відкидаємо
+  const text = cleanText(raw.slice(0, FLOCK_CONFIG.phrases.customMaxLen * 8).replace(/[\uD800-\uDBFF]$/, ''));
   if (!text) return { ok: false, reason: 'empty' };
   if (hasProfanity(text)) return { ok: false, reason: 'profanity' };
   return { ok: true, text };

@@ -1,3 +1,5 @@
+@use "./flockGlass" as *;
+
 .dying > :not(canvas):not(.closeBtn) {
   opacity: 0.22;
   pointer-events: none;
@@ -50,7 +52,6 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-  backdrop-filter: blur(6px);
 }
 
 /* Верхній ряд HUD: хрестик, праворуч від нього «Маса» з місцем у таблиці, у правому куті - «Топ-10». */
@@ -71,7 +72,6 @@
   padding: 4px 16px 5px 14px;
   border-radius: 12px;
   background: color-mix(in srgb, var(--surface-elevated) 82%, transparent);
-  backdrop-filter: blur(6px);
   pointer-events: none;
 
   .massLabel {
@@ -111,10 +111,8 @@
   flex-direction: column;
   width: min(190px, 44vw);
   padding: 8px 10px;
-  border: 0;
+  @include flock-glass-panel(82%);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--surface-elevated) 82%, transparent);
-  backdrop-filter: blur(6px);
   color: var(--foreground);
   font: inherit;
   font-size: 12px;
@@ -162,7 +160,7 @@
     display: flex;
     flex-direction: column;
     margin-top: 4px;
-    /* 15 рядків: на низьких екранах таблиця гортається, а не лізе під кнопки */
+    /* 5 рядків + свій: на низьких екранах таблиця гортається, а не лізе під кнопки */
     max-height: min(64vh, 520px);
     overflow-y: auto;
     animation: flockBoardIn 0.16s ease-out;
@@ -213,6 +211,12 @@
     font-weight: 700;
     color: #e0a41f;
     white-space: nowrap;
+  }
+  /* свій рядок поза топом: відокремлений тонкою рискою */
+  .boardSelf {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
   }
   .me {
     font-weight: 800;
@@ -355,21 +359,16 @@
 }
 
 .actionBtn {
-  min-width: 96px;
-  height: 52px;
-  padding: 0 14px;
-  border-radius: 26px;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line-soft));
-  background: color-mix(in srgb, var(--accent) 22%, var(--surface-elevated));
-  color: var(--foreground);
-  font-size: 14px;
+  @include flock-glass(22px);
+  min-width: 100px;
+  min-height: 44px;
+  height: 48px;
+  padding: 0 10px;
+  font-size: 13px;
   font-weight: 700;
-  touch-action: none;
+  line-height: 1.1;
+  white-space: nowrap;
   cursor: pointer;
-
-  &:active {
-    transform: scale(0.96);
-  }
 }
 
 .snowBtn {
@@ -377,8 +376,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-color: color-mix(in srgb, #7fb4f0 60%, var(--line-soft));
-  background: color-mix(in srgb, #7fb4f0 24%, var(--surface-elevated));
+  --glass-tint: 36, 78, 130;
+  border-color: rgba(170, 215, 255, 0.55);
 
   &:disabled {
     opacity: 0.55;
@@ -439,41 +438,34 @@
   user-select: none;
   -webkit-touch-callout: none;
 
-  &:disabled {
+  &:disabled,
+  &[aria-disabled="true"] {
     opacity: 0.45;
     cursor: default;
   }
 }
 .sprintBtnActive {
+  --glass-tint: 120, 78, 10;
   border-color: #ffb02e;
-  background: color-mix(in srgb, #ffb02e 38%, var(--surface-elevated));
   box-shadow:
-    0 0 0 2px rgba(255, 176, 46, 0.55),
-    0 0 14px rgba(255, 150, 40, 0.6);
+    inset 0 1px 0 rgba(255, 235, 190, 0.6),
+    0 0 0 1px rgba(255, 176, 46, 0.7),
+    0 0 10px rgba(255, 150, 40, 0.5);
 }
 
 /* Швидкі фрази: кругла кнопка зліва внизу (джойстик плаваючий і з'являється під пальцем, «Розділитися»/«Кинути» і мінікарта - праворуч). */
 .phrasesBtn {
+  @include flock-glass(50%);
   position: absolute;
   left: max(12px, env(safe-area-inset-left, 0px));
   bottom: max(12px, env(safe-area-inset-bottom, 0px));
   z-index: 3;
   width: 44px;
   height: 44px;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
-  background: color-mix(in srgb, var(--surface-elevated) 88%, transparent);
-  backdrop-filter: blur(6px);
-  font-size: 22px;
-  line-height: 1;
+  padding: 0;
   display: grid;
   place-items: center;
   cursor: pointer;
-  touch-action: manipulation;
-
-  &:active {
-    transform: scale(0.94);
-  }
 }
 
 .phrasesBackdrop {
@@ -491,11 +483,8 @@
   max-height: calc(100% - 140px);
   overflow-y: auto;
   padding: 8px;
+  @include flock-glass-panel(94%);
   border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
-  background: color-mix(in srgb, var(--surface-elevated) 94%, transparent);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
 }
 
 .phrasesGrid {
@@ -579,6 +568,48 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* «<імʼя> приєднався»: під таблицею лідерів, праворуч; вужче за ліву колонку HUD, не ловить дотики */
+.joinToast {
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 150px);
+  right: max(12px, env(safe-area-inset-right, 0px));
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(240px, calc(100vw - 190px));
+  padding: 4px 12px 4px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(20, 30, 50, 0.72);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  animation: flockJoinIn 0.2s ease-out;
+}
+.joinToastText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes flockJoinIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .joinToast {
+    animation: none;
+  }
+}
+
 .sayNotice {
   position: absolute;
   left: 50%;
@@ -625,7 +656,6 @@
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-  backdrop-filter: blur(6px);
   pointer-events: none;
 }
 
@@ -661,8 +691,7 @@
   justify-content: center;
   /* Зверху лишаємо місце під хрестик (12px + 40px + 12px) з урахуванням safe-area — картка його не перекриває. */
   padding: calc(max(12px, env(safe-area-inset-top, 0px)) + 52px) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-  background: color-mix(in srgb, var(--background) 62%, transparent);
-  backdrop-filter: blur(5px);
+  background: color-mix(in srgb, var(--background) 72%, transparent);
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;

@@ -9,7 +9,7 @@ import type { Dir } from "./flockInputMath";
 import { resultsOf, type RaceEventMsg, type RaceFrameMsg, type RaceResultsMsg, type RaceRewardMsg, type RaceRoundMsg, type RaceRosterMsg } from "./flockRaceNet";
 import type { RaceResults } from "./flockRace";
 import { playFlockSound } from "./flockSound";
-import { FRIEND_HERE_ID } from "./flockPhrases";
+import { clipCustom, FRIEND_HERE_ID } from "./flockPhrases";
 import { attachFlockSounds } from "./flockSoundDirector";
 import {
   clearFlockSession,
@@ -146,6 +146,8 @@ export interface FlockClientOptions {
   onScissors?: (r: { taker: boolean; victim: boolean; count: number; gain: number }) => void;
   /** «Хрест»: нас з'їли, але «Друге життя» одразу повернуло овечку. */
   onRevive?: () => void;
+  /** До кімнати зайшов живий гравець (боти подію не шлють): імʼя й скін. */
+  onPlayerJoined?: (e: { name: string; skin: number }) => void;
 }
 
 /** Підсумок поразки тигра (`tw`, лише цьому гравцеві). Нагороду пише сервер; reason - чому її нема. */
@@ -455,6 +457,12 @@ export class FlockClient {
         const r = this.model.applyScissors(msg, performance.now());
         if (r && (r.taker || r.victim)) this.opts.onScissors?.(r);
       });
+    });
+    socket.on("pj", (msg: { n?: unknown; k?: unknown } | null) => {
+      if (!msg || typeof msg.n !== "string" || !msg.n) return;
+      const name = msg.n.slice(0, 24);
+      const skin = typeof msg.k === "number" ? msg.k : 0;
+      this.later(() => this.opts.onPlayerJoined?.({ name, skin }));
     });
     socket.on("sk", (msg: unknown) => {
       this.later(() => this.model?.applyStreak(msg));
@@ -815,11 +823,11 @@ export class FlockClient {
     s.emit("q", id);
   }
 
-  /** Свій текст у хмаринку (сервер очищає, фільтрує й обмежує частоту); ліміт довжини - 40 символів. */
+  /** Свій текст у хмаринку (сервер очищає, фільтрує й обмежує частоту); ліміт довжини - CUSTOM_MAX_LEN (flockPhrases.ts), 77 символів. */
   sendText(text: string) {
     const s = this.socket;
     if (!s?.connected || this.status !== "playing") return;
-    s.emit("q", text.slice(0, 40));
+    s.emit("q", clipCustom(text));
   }
 
   /** Явний вихід (хрестик): сервер одразу прибирає овечку, без паузи; токен забуваємо. */

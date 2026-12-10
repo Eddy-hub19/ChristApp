@@ -381,9 +381,9 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       {
         icon: "names",
         text: {
-          ua: "Можна написати своє повідомлення в хмаринку: до 40 символів, не частіше 1 разу за 5 секунд. Лайка й посилання відсікаються",
-          ru: "Можно написать своё сообщение в облачко: до 40 символов, не чаще 1 раза в 5 секунд. Брань и ссылки отсекаются",
-          en: "You can write your own message in the bubble: up to 40 characters, once per 5 seconds. Swearing and links are blocked",
+          ua: "Можна написати своє повідомлення в хмаринку: до 77 символів, не частіше 1 разу за 5 секунд. Лайка й посилання відсікаються",
+          ru: "Можно написать своё сообщение в облачко: до 77 символов, не чаще 1 раза в 5 секунд. Брань и ссылки отсекаются",
+          en: "You can write your own message in the bubble: up to 77 characters, once per 5 seconds. Swearing and links are blocked",
         },
       },
     ],
