@@ -52,7 +52,6 @@
   display: grid;
   place-items: center;
   cursor: pointer;
-  backdrop-filter: blur(6px);
 }
 
 /* Верхній ряд HUD: хрестик, праворуч від нього «Маса» з місцем у таблиці, у правому куті - «Топ-10». */
@@ -73,7 +72,6 @@
   padding: 4px 16px 5px 14px;
   border-radius: 12px;
   background: color-mix(in srgb, var(--surface-elevated) 82%, transparent);
-  backdrop-filter: blur(6px);
   pointer-events: none;
 
   .massLabel {
@@ -113,10 +111,8 @@
   flex-direction: column;
   width: min(190px, 44vw);
   padding: 8px 10px;
-  border: 0;
+  @include flock-glass-panel(82%);
   border-radius: 12px;
-  background: color-mix(in srgb, var(--surface-elevated) 82%, transparent);
-  backdrop-filter: blur(6px);
   color: var(--foreground);
   font: inherit;
   font-size: 12px;
@@ -487,11 +483,8 @@
   max-height: calc(100% - 140px);
   overflow-y: auto;
   padding: 8px;
+  @include flock-glass-panel(94%);
   border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
-  background: color-mix(in srgb, var(--surface-elevated) 94%, transparent);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
 }
 
 .phrasesGrid {
@@ -663,7 +656,6 @@
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-  backdrop-filter: blur(6px);
   pointer-events: none;
 }
 
@@ -699,8 +691,7 @@
   justify-content: center;
   /* Зверху лишаємо місце під хрестик (12px + 40px + 12px) з урахуванням safe-area — картка його не перекриває. */
   padding: calc(max(12px, env(safe-area-inset-top, 0px)) + 52px) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
-  background: color-mix(in srgb, var(--background) 62%, transparent);
-  backdrop-filter: blur(5px);
+  background: color-mix(in srgb, var(--background) 72%, transparent);
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;

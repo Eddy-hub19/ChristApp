@@ -8,7 +8,6 @@
   padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
     max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   background: rgba(10, 10, 10, 0.68);
-  backdrop-filter: blur(4px);
 }
 
 .modal {
@@ -610,7 +609,6 @@
     max(16px, env(safe-area-inset-left, 0px));
   border-radius: 18px 18px 0 0;
   background: rgba(20, 22, 27, 0.95);
-  backdrop-filter: blur(6px);
   display: flex;
   flex-direction: column;
   gap: 10px;

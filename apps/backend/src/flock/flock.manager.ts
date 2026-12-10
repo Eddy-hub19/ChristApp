@@ -58,6 +58,9 @@ import {
   type StateInput,
 } from './protocol';
 
+/** Скільки місць таблиці лідерів шле сервер. Місце й масу самого гравця клієнт бере з порядку `map` (усі гравці за масою) і власної маси. */
+const BOARD_TOP = 5;
+
 const C = FLOCK_CONFIG;
 
 /** Поразка тигра на «Арені»: кожній людині - чи може бути нагорода (reason - чому ні); нарахування й ліміти - на сервері БД. */
@@ -1183,11 +1186,11 @@ class Arena {
           [...ranked].filter((r) => !r.bot && !r.boss).sort((a, b) => b.total - b.chestMass - (a.total - a.chestMass))[0],
         );
       boardBuf = encodeBoard({
-        top: ranked.slice(0, 15).map((t) => ({
+        top: ranked.slice(0, BOARD_TOP).map((t) => ({
           pid: t.id,
           mass: t.total,
           bot: t.bot || t.boss || undefined,
-          // Вожак лишається в Топ-15 з короною
+          // Вожак лишається в топі з короною
           name: t.boss ? `👑 ${t.name}` : t.name,
         })),
         alive: ranked.length,

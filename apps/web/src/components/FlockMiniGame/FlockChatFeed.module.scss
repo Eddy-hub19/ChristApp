@@ -1,11 +1,12 @@
+@use "./flockGlass" as *;
+
 /* Стрічка повідомлень арени: ліва колонка під індикаторами бонусів, у стилі «Топ-10». */
 .feed {
   display: flex;
   flex-direction: column;
   width: min(168px, calc(56vw - 28px));
   border-radius: 12px;
-  background: color-mix(in srgb, var(--surface-elevated) 82%, transparent);
-  backdrop-filter: blur(6px);
+  @include flock-glass-panel(82%);
   color: var(--foreground);
   pointer-events: auto;
 }
