@@ -1,4 +1,3 @@
-import { clipCustom } from "./flockPhrases";
 import type { ColiseumHud } from "./flockColiseum";
 import { prefersReducedMotion } from "./flockSprites";
 import createSocket from "socket.io-client";
@@ -10,7 +9,7 @@ import type { Dir } from "./flockInputMath";
 import { resultsOf, type RaceEventMsg, type RaceFrameMsg, type RaceResultsMsg, type RaceRewardMsg, type RaceRoundMsg, type RaceRosterMsg } from "./flockRaceNet";
 import type { RaceResults } from "./flockRace";
 import { playFlockSound } from "./flockSound";
-import { FRIEND_HERE_ID } from "./flockPhrases";
+import { clipCustom, FRIEND_HERE_ID } from "./flockPhrases";
 import { attachFlockSounds } from "./flockSoundDirector";
 import {
   clearFlockSession,
