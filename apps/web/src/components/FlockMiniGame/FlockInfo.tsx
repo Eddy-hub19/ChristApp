@@ -74,9 +74,9 @@ export default function FlockInfo({ game, coliseum, seenBefore, onUpdatesViewed,
   const entryView = (sec: InfoSection, e: InfoEntry) => {
     if (sec.artifacts) {
       const n = Number(e.icon.slice(9));
-      return { title: t(`artifacts.items.${n}.name`), text: String(t(`artifacts.items.${n}.desc`, artifactDescParams(game))) };
+      return { title: t(`artifacts.items.${n}.name`), text: String(t(`artifacts.items.${n}.desc`, artifactDescParams(game, lang))) };
     }
-    return { title: e.title[lang], text: fillInfoText(e.text[lang], e.params, cfg, mapName) };
+    return { title: e.title[lang], text: fillInfoText(e.text[lang], e.params, cfg, mapName, lang) };
   };
 
   const renderEntry = (sec: InfoSection, e: InfoEntry, tag?: string) => {
@@ -130,7 +130,7 @@ export default function FlockInfo({ game, coliseum, seenBefore, onUpdatesViewed,
             <span className={styles.detailIcon}>{ICONS[meta?.icon ?? "star"]({ size: 26 })}</span>
             <h3 className={styles.detailTitle}>{current.title[lang]}</h3>
           </div>
-          {current.intro ? <p className={styles.intro}>{fillInfoText(current.intro.text[lang], current.intro.params, cfg, mapName)}</p> : null}
+          {current.intro ? <p className={styles.intro}>{fillInfoText(current.intro.text[lang], current.intro.params, cfg, mapName, lang)}</p> : null}
           <ul className={styles.list}>{visibleEntries(current).map((e) => renderEntry(current, e))}</ul>
         </div>
       );
@@ -191,7 +191,10 @@ export default function FlockInfo({ game, coliseum, seenBefore, onUpdatesViewed,
                   {renderAbout()}
                 </>
               )
-            : entries.map((e) => {
+            : (
+                <>
+                  <p className={styles.updatesNote}>{t("info.updatesNote")}</p>
+                  {entries.map((e) => {
                 const open = openVersions.has(e.version);
                 const fresh = e.version > seenBefore;
                 return (
@@ -226,6 +229,8 @@ export default function FlockInfo({ game, coliseum, seenBefore, onUpdatesViewed,
                   </section>
                 );
               })}
+                </>
+              )}
         </>
       )}
     </FlockSheet>
