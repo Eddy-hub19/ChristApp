@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Link, usePathname } from "@/i18n/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AUTH_CHANGED_EVENT, getAuthToken } from "@/lib/auth";
+import { useFriendsList } from "@/hooks/useFriends";
 import { CHAT_UNREAD_CHANGED_EVENT } from "@/lib/chatUnreadEvents";
 import {
   pushUnreadSummaryQueryKey,
@@ -68,6 +69,10 @@ export default function TabBar() {
    * При выходе из игры эффект по pathname обновит устаревшие данные.
    */
   const inFullscreenGame = isFullscreenPath(pathname);
+
+  /** Входящие заявки в друзья: красный бейдж на вкладке «Профиль» (список обновляется по сокету friends:changed). */
+  const friendsQuery = useFriendsList(Boolean(userId));
+  const friendRequests = friendsQuery.data?.incoming.length ?? 0;
 
   const unreadQuery = useQuery({
     ...unreadSummaryQueryOptions(userId),
@@ -320,6 +325,14 @@ export default function TabBar() {
             width={24}
             height={24}
           />
+          {friendRequests > 0 ? (
+            <span
+              className={styles.unreadBadge}
+              aria-label={t("friendRequests", { count: friendRequests })}
+            >
+              {friendRequests > 9 ? "9+" : friendRequests}
+            </span>
+          ) : null}
         </span>
       </Link>
     </nav>
