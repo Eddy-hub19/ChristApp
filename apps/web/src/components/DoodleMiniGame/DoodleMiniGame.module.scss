@@ -101,7 +101,8 @@
   padding: max(10px, env(safe-area-inset-top, 0px)) 12px 10px 14px;
   background: linear-gradient(180deg, rgba(8, 10, 20, 0.55), rgba(8, 10, 20, 0));
   pointer-events: none;
-  z-index: 2;
+  /* выше .startOverlay (z-index 3), иначе крестик на экране «Старт» не нажимается */
+  z-index: 5;
 }
 
 .hudText {

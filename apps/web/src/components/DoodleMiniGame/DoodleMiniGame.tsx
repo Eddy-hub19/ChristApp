@@ -95,6 +95,81 @@ function computeWorld(): { w: number; h: number } {
 }
 const PLAYER_W = 24;
 const PLAYER_H = 24;
+
+/** Овечка-игрок: кудрявая шерсть, тёмная мордочка с глазками, ушки и копытца. Рисуется один раз в спрайт 4x. */
+function makeSheepSprite(wool: string, woolShade: string, skin: string): HTMLCanvasElement {
+  const S = 4;
+  const c = document.createElement("canvas");
+  c.width = PLAYER_W * S;
+  c.height = PLAYER_H * S;
+  const g = c.getContext("2d")!;
+  g.scale(S, S);
+  const outline = "rgba(40, 30, 15, 0.9)";
+  g.lineWidth = 0.9;
+  g.strokeStyle = outline;
+  // копытца
+  g.fillStyle = skin;
+  for (const x of [7.5, 13.5]) {
+    g.beginPath();
+    g.roundRect(x, 19.5, 3, 4, 1);
+    g.fill();
+    g.stroke();
+  }
+  // ушки
+  g.fillStyle = skin;
+  for (const [x, rot] of [[4.2, -0.5], [19.8, 0.5]] as const) {
+    g.save();
+    g.translate(x, 14.5);
+    g.rotate(rot);
+    g.beginPath();
+    g.ellipse(0, 0, 3, 1.6, 0, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    g.restore();
+  }
+  // шерсть: облако из кружков
+  const puffs: [number, number, number][] = [[12, 9, 6.2], [6.5, 11, 4.6], [17.5, 11, 4.6], [8.5, 6, 4.2], [15.5, 6, 4.2], [12, 14.5, 5.2], [5.5, 15.5, 3.4], [18.5, 15.5, 3.4]];
+  g.fillStyle = wool;
+  for (const [x, y, r] of puffs) {
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+  }
+  // закрасить внутренние контуры, оставив внешний
+  for (const [x, y, r] of puffs) {
+    g.beginPath();
+    g.arc(x, y, Math.max(0, r - 0.5), 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = woolShade;
+  g.beginPath();
+  g.ellipse(12, 5.6, 3.6, 1.6, 0, 0, Math.PI * 2);
+  g.fill();
+  // мордочка
+  g.fillStyle = skin;
+  g.beginPath();
+  g.ellipse(12, 15, 4.6, 5, 0, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  // глазки и носик
+  g.fillStyle = "#fff";
+  for (const x of [10.2, 13.8]) {
+    g.beginPath();
+    g.arc(x, 13.6, 1.35, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = "#1c1410";
+  for (const x of [10.2, 13.8]) {
+    g.beginPath();
+    g.arc(x, 13.8, 0.7, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.beginPath();
+  g.ellipse(12, 16.8, 1.1, 0.75, 0, 0, Math.PI * 2);
+  g.fill();
+  return c;
+}
 const MOBILE_GRAVITY = 0.28;
 const MOBILE_JUMP_VELOCITY = -8.2;
 const DESKTOP_GRAVITY = 0.22;
@@ -305,6 +380,8 @@ export default function DoodleMiniGame({
       vy: 0,
     };
 
+    const mySheep = makeSheepSprite("#f7f0e0", "#e4d8bd", "#5a4636");
+    const peerSheep = makeSheepSprite("#bfe4ff", "#98cdf2", "#34556e");
     const ghost = {
       x: 0,
       y: 0,
@@ -504,17 +581,12 @@ export default function DoodleMiniGame({
         ghost.initialized && ghost.alive && peerY != null && peerY > -PLAYER_H - 8 && peerY < WORLD_H + PLAYER_H + 8;
 
       if (canDrawPeer && peerY != null) {
-        ctx.fillStyle = "rgba(100, 195, 255, 0.85)";
-        ctx.fillRect(ghost.x, peerY, PLAYER_W, PLAYER_H);
+        ctx.globalAlpha = 0.9;
+        ctx.drawImage(peerSheep, ghost.x, peerY, PLAYER_W, PLAYER_H);
+        ctx.globalAlpha = 1;
       }
 
-      ctx.fillStyle = "#f0e6d0";
-      ctx.fillRect(player.x, player.y - cameraY, PLAYER_W, PLAYER_H);
-      if (contrast > 0.05) {
-        ctx.strokeStyle = `rgba(40, 30, 15, ${0.85 * contrast})`;
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(player.x, player.y - cameraY, PLAYER_W, PLAYER_H);
-      }
+      ctx.drawImage(mySheep, player.x, player.y - cameraY, PLAYER_W, PLAYER_H);
 
       if (canDrawPeer && peerY != null) {
         ctx.fillStyle = "rgba(163, 222, 255, 0.95)";
