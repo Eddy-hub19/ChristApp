@@ -64,6 +64,7 @@ import {
   type FlockStats,
 } from "./flockStats";
 import styles from "./FlockMiniGame.module.scss";
+import { MAX_DPR, dprFromUrl, fpsMeter, disposeFpsMeter } from "./flockFps";
 
 /** Скільки місць показує таблиця в матчі; гравець поза ними бачить свій рядок окремо під списком. */
 const BOARD_SIZE = 5;
@@ -1223,18 +1224,26 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     let w = 0;
     let h = 0;
     let dpr = 1;
+    const forcedDpr = dprFromUrl(window.location.search);
+    const meter = fpsMeter();
     const resize = () => {
       const r = cv.getBoundingClientRect();
       w = Math.max(1, Math.round(r.width));
       h = Math.max(1, Math.round(r.height));
       // на ПК канвас великий (Retina 1440x900 при DPR 2 = 5 млн px, 2560x1440 = 15 млн): ліміт пікселів буфера, інакше заливка землі в кадрі впирається в fill-rate
-      dpr = Math.max(0.75, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(MAX_CANVAS_PX / (w * h))));
+      // ?dpr=1|2|3 задаёт разрешение вручную (для сравнения), иначе: не выше MAX_DPR и бюджета пикселей
+      dpr = forcedDpr ?? Math.max(0.75, Math.min(MAX_DPR, window.devicePixelRatio || 1, Math.sqrt(MAX_CANVAS_PX / (w * h))));
       aspectRef.current = w / h;
       const bw = Math.round(w * dpr);
       const bh = Math.round(h * dpr);
       if (cv.width !== bw || cv.height !== bh) {
         cv.width = bw;
         cv.height = bh;
+      }
+      if (meter) {
+        meter.canvasW = cv.width;
+        meter.canvasH = cv.height;
+        meter.dpr = dpr;
       }
     };
     resize();
@@ -1251,6 +1260,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
       if (!model) return;
       const dt = (now - last) / 1000;
       last = now;
+      meter?.frame(now, dt * 1000);
       model.aspect = aspectRef.current;
       const stepInput = stepInputRef.current;
       stepInput.angle = dirRef.current.angle;
@@ -1274,6 +1284,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         phraseLang: phraseLangRef.current,
         hideOthersPhrases: hideOthersPhrasesRef.current,
         deathLabel: deathLabelRef.current,
+        stats: meter?.stats,
       });
       if (mctx && now - lastMini > 120) {
         lastMini = now;
@@ -1362,6 +1373,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
       ro.disconnect();
       clearInterval(hudTimer);
       clearInterval(sendTimer);
+      disposeFpsMeter();
     };
   }, [open, playing]);
 

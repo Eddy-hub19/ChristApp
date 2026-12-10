@@ -1,3 +1,4 @@
+import type { FrameStats } from "./flockFps";
 import { deathDim, drawDeath, drawDeathDim } from "./flockDeathAnim";
 import { drawColiseumBack } from "./flockColiseumRender";
 import { drawColiseumMinimap } from "./flockColiseum";
@@ -531,6 +532,8 @@ const BUBBLE_MAX_CSS_PX = 220;
 const BUBBLE_MIN_SHEEP_PX = 8;
 
 export interface DrawOpts {
+  /** Счётчики кадра для оверлея ?fps=1; без поля drawScene ничего не считает. */
+  stats?: FrameStats;
   width: number;
   height: number;
   dpr: number;
@@ -579,6 +582,11 @@ function drawStars(ctx: CanvasRenderingContext2D, m: FlockModel, time: number, x
 
 export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawOpts) {
   const { width: W, height: H, dpr } = o;
+  if (o.stats) {
+    o.stats.foods = 0;
+    o.stats.players = m.players.size;
+    o.stats.shots = m.snowShots.size + m.snowBalls.size;
+  }
   const theme = mapTheme(o.theme, m.cfg.map);
   const scale = viewScale(W, H, m.camR);
   const world = m.cfg.world;
@@ -672,6 +680,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     // шерсть трохи більша за траву: це зрізана маса, її видно
     const sz = f.kind === 3 ? s * 1.5 : f.kind === 4 ? s * 1.7 : f.kind === 5 ? s * 2.2 : s;
     ctx.drawImage(sprites[f.kind] ?? sprites[0], f.x - sz / 2, f.y - sz / 2, sz, sz);
+    if (o.stats) o.stats.foods++;
   }
   // «Снежная деревня»: снежки на земле (подбираются касанием)
   if (m.snow) drawSnowBalls(ctx, m.snowBalls.values(), o.time, x0, x1, y0, y1, SNOW_BALL_R);
@@ -793,6 +802,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     VISIBLE.push(c);
   }
   VISIBLE.sort(byMass);
+  if (o.stats) o.stats.cells = VISIBLE.length;
   LARGEST.clear();
   for (let i = 0; i < VISIBLE.length; i++) LARGEST.set(VISIBLE[i].pid, VISIBLE[i].id); // по возрастанию массы: последняя - самая большая
   // клетка под кустом: легкая, либо целиком влезшая в более широкий куст
