@@ -134,6 +134,374 @@
       "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tissot_Sarai_Is_Taken_to_Pharaoh%27s_Palace.jpg",
       "width": 1600,
       "height": 1089
+    },
+    {
+      "id": "joseph-1",
+      "characterIds": [
+        "joseph"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925567/christapp/puzzles/joseph-1-joseph-makes-himself-known-to-his-brethr.webp",
+      "cloudinaryId": "christapp/puzzles/joseph-1-joseph-makes-himself-known-to-his-brethr",
+      "title": "Joseph Makes Himself Known to His Brethren",
+      "author": "James Tissot",
+      "year": 1896,
+      "dateLabel": "1896–1902",
+      "source": "The Jewish Museum, New York",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Tissot Joseph Makes Himself Known to His Brethren.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tissot_Joseph_Makes_Himself_Known_to_His_Brethren.jpg",
+      "width": 1600,
+      "height": 1239
+    },
+    {
+      "id": "joseph-2",
+      "characterIds": [
+        "joseph"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925569/christapp/puzzles/joseph-2-the-glory-of-joseph.webp",
+      "cloudinaryId": "christapp/puzzles/joseph-2-the-glory-of-joseph",
+      "title": "The Glory of Joseph",
+      "author": "James Tissot",
+      "year": 1896,
+      "dateLabel": "1896–1902",
+      "source": "The Jewish Museum, New York",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Tissot The Glory of Joseph.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tissot_The_Glory_of_Joseph.jpg",
+      "width": 1343,
+      "height": 1600
+    },
+    {
+      "id": "moses-1",
+      "characterIds": [
+        "moses"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925571/christapp/puzzles/moses-1-moses-with-the-ten-commandments.webp",
+      "cloudinaryId": "christapp/puzzles/moses-1-moses-with-the-ten-commandments",
+      "title": "Moses with the Ten Commandments",
+      "author": "Rembrandt van Rijn",
+      "year": 1659,
+      "source": "Gemäldegalerie, Berlin",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Rembrandt - Moses with the Ten Commandments - Google Art Project.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rembrandt_-_Moses_with_the_Ten_Commandments_-_Google_Art_Project.jpg",
+      "width": 1283,
+      "height": 1600
+    },
+    {
+      "id": "moses-2",
+      "characterIds": [
+        "moses"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925573/christapp/puzzles/moses-2-moses-speaks-to-pharaoh.webp",
+      "cloudinaryId": "christapp/puzzles/moses-2-moses-speaks-to-pharaoh",
+      "title": "Moses Speaks to Pharaoh",
+      "author": "James Tissot",
+      "year": 1896,
+      "dateLabel": "1896–1902",
+      "source": "The Jewish Museum, New York",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Moses Speaks to Pharaoh, by James Tissot.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Moses_Speaks_to_Pharaoh,_by_James_Tissot.jpg",
+      "width": 1600,
+      "height": 1062
+    },
+    {
+      "id": "ruth-1",
+      "characterIds": [
+        "ruth"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925575/christapp/puzzles/ruth-1-ruth-and-naomi.webp",
+      "cloudinaryId": "christapp/puzzles/ruth-1-ruth-and-naomi",
+      "title": "Ruth and Naomi",
+      "author": "Jan Victors",
+      "year": 1653,
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:'Ruth and Naomi' by Jan Victors, 1653.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:%27Ruth_and_Naomi%27_by_Jan_Victors,_1653.jpg",
+      "width": 1156,
+      "height": 931
+    },
+    {
+      "id": "ruth-2",
+      "characterIds": [
+        "ruth"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925577/christapp/puzzles/ruth-2-ruth-and-boaz.webp",
+      "cloudinaryId": "christapp/puzzles/ruth-2-ruth-and-boaz",
+      "title": "Ruth and Boaz",
+      "author": "Eduard Holbein",
+      "year": 1830,
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Eduard Carl Friedrich Holbein - Ruth and Boaz, 1830.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Eduard_Carl_Friedrich_Holbein_-_Ruth_and_Boaz,_1830.jpg",
+      "width": 1600,
+      "height": 1261
+    },
+    {
+      "id": "david-1",
+      "characterIds": [
+        "david"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925579/christapp/puzzles/david-1-saul-and-david.webp",
+      "cloudinaryId": "christapp/puzzles/david-1-saul-and-david",
+      "title": "Saul and David",
+      "author": "Rembrandt van Rijn",
+      "year": 1651,
+      "dateLabel": "1651–1658",
+      "source": "Mauritshuis",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Rembrandt van Rijn - Saul and David - 621 - Mauritshuis.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rembrandt_van_Rijn_-_Saul_and_David_-_621_-_Mauritshuis.jpg",
+      "width": 1600,
+      "height": 1263
+    },
+    {
+      "id": "david-2",
+      "characterIds": [
+        "david"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925581/christapp/puzzles/david-2-david-with-the-head-of-goliath.webp",
+      "cloudinaryId": "christapp/puzzles/david-2-david-with-the-head-of-goliath",
+      "title": "David with the Head of Goliath",
+      "author": "Caravaggio",
+      "year": 1600,
+      "dateLabel": "1600–1601",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:CaravaggioDavidGoliathVienna.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:CaravaggioDavidGoliathVienna.jpg",
+      "width": 1600,
+      "height": 1238
+    },
+    {
+      "id": "goliath-1",
+      "characterIds": [
+        "goliath"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925583/christapp/puzzles/goliath-1-david-slaying-goliath.webp",
+      "cloudinaryId": "christapp/puzzles/goliath-1-david-slaying-goliath",
+      "title": "David Slaying Goliath",
+      "author": "Peter Paul Rubens",
+      "year": 1616,
+      "source": "Norton Simon Museum",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Peter Paul Rubens David Slaying Goliath.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Peter_Paul_Rubens_David_Slaying_Goliath.jpg",
+      "width": 1284,
+      "height": 1600
+    },
+    {
+      "id": "goliath-2",
+      "characterIds": [
+        "goliath"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925586/christapp/puzzles/goliath-2-david-and-goliath.webp",
+      "cloudinaryId": "christapp/puzzles/goliath-2-david-and-goliath",
+      "title": "David and Goliath",
+      "author": "Caravaggio",
+      "year": 1600,
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:David and Goliath by Caravaggio.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:David_and_Goliath_by_Caravaggio.jpg",
+      "width": 1419,
+      "height": 1600
+    },
+    {
+      "id": "solomon-1",
+      "characterIds": [
+        "solomon"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925588/christapp/puzzles/solomon-1-the-judgement-of-solomon.webp",
+      "cloudinaryId": "christapp/puzzles/solomon-1-the-judgement-of-solomon",
+      "title": "The Judgement of Solomon",
+      "author": "Peter Paul Rubens",
+      "year": 1617,
+      "source": "Statens Museum for Kunst",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Peter Paul Rubens - The Judgement of Solomon - Google Art Project.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Peter_Paul_Rubens_-_The_Judgement_of_Solomon_-_Google_Art_Project.jpg",
+      "width": 1600,
+      "height": 1278
+    },
+    {
+      "id": "solomon-2",
+      "characterIds": [
+        "solomon"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925590/christapp/puzzles/solomon-2-the-wisdom-of-solomon.webp",
+      "cloudinaryId": "christapp/puzzles/solomon-2-the-wisdom-of-solomon",
+      "title": "The Wisdom of Solomon",
+      "author": "James Tissot",
+      "year": 1896,
+      "dateLabel": "1896–1902",
+      "source": "The Jewish Museum, New York",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Tissot The Wisdom of Solomon.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tissot_The_Wisdom_of_Solomon.jpg",
+      "width": 1000,
+      "height": 715
+    },
+    {
+      "id": "daniel-1",
+      "characterIds": [
+        "daniel"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925592/christapp/puzzles/daniel-1-belshazzar-s-feast.webp",
+      "cloudinaryId": "christapp/puzzles/daniel-1-belshazzar-s-feast",
+      "title": "Belshazzar's Feast",
+      "author": "Rembrandt van Rijn",
+      "year": 1636,
+      "source": "National Gallery, London",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Belshazzar's Feast.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Belshazzar%27s_Feast.jpg",
+      "width": 1600,
+      "height": 1281
+    },
+    {
+      "id": "daniel-2",
+      "characterIds": [
+        "daniel"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925594/christapp/puzzles/daniel-2-daniel-and-cyrus-before-the-idol-bel.webp",
+      "cloudinaryId": "christapp/puzzles/daniel-2-daniel-and-cyrus-before-the-idol-bel",
+      "title": "Daniel and Cyrus before the Idol Bel",
+      "author": "Rembrandt van Rijn",
+      "year": 1633,
+      "source": "J. Paul Getty Museum",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Rembrandt - Daniel and Cyrus before the Idol Bel, 1633.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rembrandt_-_Daniel_and_Cyrus_before_the_Idol_Bel,_1633.jpg",
+      "width": 1600,
+      "height": 1223
+    },
+    {
+      "id": "esther-1",
+      "characterIds": [
+        "esther"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925596/christapp/puzzles/esther-1-ahasuerus-haman-and-esther.webp",
+      "cloudinaryId": "christapp/puzzles/esther-1-ahasuerus-haman-and-esther",
+      "title": "Ahasuerus, Haman and Esther",
+      "author": "Rembrandt van Rijn",
+      "year": 1660,
+      "source": "Pushkin Museum, Moscow",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Rembrandt Harmensz van Rijn - Ahasuerus, Haman and Esther - Google Art Project.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rembrandt_Harmensz_van_Rijn_-_Ahasuerus,_Haman_and_Esther_-_Google_Art_Project.jpg",
+      "width": 1600,
+      "height": 1219
+    },
+    {
+      "id": "esther-2",
+      "characterIds": [
+        "esther"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925597/christapp/puzzles/esther-2-haman-begs-esther-for-his-life.webp",
+      "cloudinaryId": "christapp/puzzles/esther-2-haman-begs-esther-for-his-life",
+      "title": "Haman Begs Esther for His Life",
+      "author": "Rembrandt van Rijn (studio)",
+      "year": 1660,
+      "source": "National Museum of Art of Romania",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Haman begs Esther for his life, Rembrandt studio, 1660s, National Museum of Art of Romania.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Haman_begs_Esther_for_his_life,_Rembrandt_studio,_1660s,_National_Museum_of_Art_of_Romania.jpg",
+      "width": 1257,
+      "height": 1600
+    },
+    {
+      "id": "jonah-1",
+      "characterIds": [
+        "jonah"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925599/christapp/puzzles/jonah-1-jonah-and-the-whale.webp",
+      "cloudinaryId": "christapp/puzzles/jonah-1-jonah-and-the-whale",
+      "title": "Jonah and the Whale",
+      "author": "Pieter Lastman",
+      "year": 1621,
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Pieter Lastman - Jonah and the Whale - Google Art Project.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pieter_Lastman_-_Jonah_and_the_Whale_-_Google_Art_Project.jpg",
+      "width": 1600,
+      "height": 1083
+    },
+    {
+      "id": "jonah-2",
+      "characterIds": [
+        "jonah"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925601/christapp/puzzles/jonah-2-jonah-leaves-the-whale-s-belly.webp",
+      "cloudinaryId": "christapp/puzzles/jonah-2-jonah-leaves-the-whale-s-belly",
+      "title": "Jonah Leaves the Whale's Belly",
+      "author": "Jacopo Tintoretto",
+      "year": 1577,
+      "dateLabel": "1577–1578",
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Jacopo Tintoretto - Jonah Leaves the Whale's Belly - WGA22543.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Jacopo_Tintoretto_-_Jonah_Leaves_the_Whale%27s_Belly_-_WGA22543.jpg",
+      "width": 1262,
+      "height": 900
+    },
+    {
+      "id": "samson-1",
+      "characterIds": [
+        "samson"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925604/christapp/puzzles/samson-1-samson-and-delilah.webp",
+      "cloudinaryId": "christapp/puzzles/samson-1-samson-and-delilah",
+      "title": "Samson and Delilah",
+      "author": "Peter Paul Rubens",
+      "year": 1609,
+      "dateLabel": "1609–1610",
+      "source": "National Gallery, London",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Peter Paul Rubens - Samson and Delilah - Google Art Project.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Peter_Paul_Rubens_-_Samson_and_Delilah_-_Google_Art_Project.jpg",
+      "width": 1559,
+      "height": 1600
+    },
+    {
+      "id": "samson-2",
+      "characterIds": [
+        "samson"
+      ],
+      "url": "https://res.cloudinary.com/dfuu5idjp/image/upload/v1796925607/christapp/puzzles/samson-2-the-blinding-of-samson.webp",
+      "cloudinaryId": "christapp/puzzles/samson-2-the-blinding-of-samson",
+      "title": "The Blinding of Samson",
+      "author": "Rembrandt van Rijn",
+      "year": 1636,
+      "source": "Wikimedia Commons",
+      "license": "Public domain",
+      "licenseUrl": null,
+      "commonsTitle": "File:Rembrandt - The Blinding of Samson - WGA19097.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rembrandt_-_The_Blinding_of_Samson_-_WGA19097.jpg",
+      "width": 1276,
+      "height": 957
     }
   ]
 }
