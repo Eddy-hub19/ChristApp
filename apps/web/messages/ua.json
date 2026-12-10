@@ -7,7 +7,8 @@
     "dashboard": "Огляд",
     "unreadMessages": "Непрочитаних повідомлень: {count}",
     "cinema": "Кіношка",
-    "cinemaInvites": "Запрошень у Кіношку: {count}"
+    "cinemaInvites": "Запрошень у Кіношку: {count}",
+    "friendRequests": "Заявок у друзі: {count}"
   },
   "radio": {
     "title": "Christ Radio",
