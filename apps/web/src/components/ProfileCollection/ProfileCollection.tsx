@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { BookMarked, ChevronDown, Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@/i18n/navigation";
@@ -10,14 +10,16 @@ import { scripturePlainText } from "@/lib/sanitizeScriptureHtml";
 import { deleteSavedVerse, getUserCollection, type UserCollection } from "@/lib/versesApi";
 import styles from "./ProfileCollection.module.scss";
 
-/** «Стихи» в профиле (выпадающий блок): сохранённые стихи (заметка к стиху показывается под ним). editable - у себя (добавить/удалить), иначе только чтение у другого человека. */
+const PREVIEW_COUNT = 3;
+
+/** «Стихи» в профиле (карточки, первые три + «Показать все»): сохранённые стихи (заметка к стиху показывается под ним). editable - у себя (добавить/удалить), иначе только чтение у другого человека. */
 export default function ProfileCollection({ userId, editable = false }: { userId: string; editable?: boolean }) {
   const t = useTranslations("profileCollection");
   const router = useRouter();
   const queryClient = useQueryClient();
   const key = queryKeys.verses.collection(userId);
-  /** Блок «Стихи» - выпадающий: по умолчанию закрыт, открывается по нажатию на заголовок. */
-  const [open, setOpen] = useState(false);
+  /** Сначала показываем несколько стихов, остальные - по кнопке «Показать все». */
+  const [expanded, setExpanded] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: key,
@@ -39,53 +41,54 @@ export default function ProfileCollection({ userId, editable = false }: { userId
     onSettled: refresh,
   });
 
+  const shown = expanded ? verses : verses.slice(0, PREVIEW_COUNT);
+
   return (
     <section className={styles.root} aria-label={t("verses")}>
       <div className={styles.head}>
-        <h2 className={styles.titleWrap}>
-          <button type="button" className={styles.toggle} aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-            <span className={styles.title}>
-              {t("verses")}
-              <span className={styles.count}>{verses.length}</span>
-            </span>
-            <ChevronDown size={18} aria-hidden className={`${styles.chevron} ${open ? styles.chevronOpen : ""}`} />
-          </button>
+        <h2 className={styles.title}>
+          <BookMarked size={18} aria-hidden className={styles.titleIcon} />
+          {t("verses")}
+          <span className={styles.count}>{verses.length}</span>
         </h2>
         {editable ? (
-          <button
-            type="button"
-            className={styles.addBtn}
-            aria-label={t("addVerse")}
-            title={t("addVerse")}
-            onClick={() => router.push("/bible")}
-          >
-            +
+          <button type="button" className={styles.addBtn} aria-label={t("addVerse")} title={t("addVerse")} onClick={() => router.push("/bible")}>
+            <Plus size={16} aria-hidden />
+            {t("addVerse")}
           </button>
         ) : null}
       </div>
 
-      {!open || isLoading ? null : verses.length === 0 ? (
+      {isLoading ? null : verses.length === 0 ? (
         <p className={styles.empty}>{editable ? t("emptyOwn") : t("emptyOther")}</p>
       ) : (
-        <ul className={styles.list}>
-          {verses.map((v) => (
-                <li key={v.id} className={styles.item}>
-                  <div className={styles.itemBody}>
-                    <span className={styles.ref}>
-                      {v.book} {v.chapter}:{v.verse}
-                      <span className={styles.badge}>{v.translation}</span>
-                    </span>
-                    <p className={styles.text}>{scripturePlainText(v.text)}</p>
-                    {v.note ? <p className={styles.note}>{v.note}</p> : null}
-                  </div>
-                  {editable ? (
-                    <button type="button" className={styles.remove} aria-label={t("remove")} title={t("remove")} onClick={() => removeVerse.mutate(v.id)}>
-                      ×
-                    </button>
-                  ) : null}
-                </li>
-              ))}
-        </ul>
+        <>
+          <ul className={styles.list}>
+            {shown.map((v) => (
+              <li key={v.id} className={styles.item}>
+                <div className={styles.itemBody}>
+                  <span className={styles.ref}>
+                    {v.book} {v.chapter}:{v.verse}
+                    <span className={styles.badge}>{v.translation}</span>
+                  </span>
+                  <p className={styles.text}>{scripturePlainText(v.text)}</p>
+                  {v.note ? <p className={styles.note}>{v.note}</p> : null}
+                </div>
+                {editable ? (
+                  <button type="button" className={styles.remove} aria-label={t("remove")} title={t("remove")} onClick={() => removeVerse.mutate(v.id)}>
+                    <X size={16} aria-hidden />
+                  </button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          {verses.length > PREVIEW_COUNT ? (
+            <button type="button" className={styles.more} aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+              {expanded ? t("showLess") : t("showAll", { count: verses.length })}
+              <ChevronDown size={16} aria-hidden className={expanded ? styles.moreOpen : undefined} />
+            </button>
+          ) : null}
+        </>
       )}
     </section>
   );

@@ -10,7 +10,11 @@ export type UserStats = {
   bibleLast: { book: string; chapter: number; at: string } | null;
   savedVerses: number;
   friends: number;
-  flock: { games: number; bestMass: number; eaten: number; coliseumWins: number };
+  /** Баланс рубинов. */
+  rubies: number;
+  /** «Библейская викторина»: доигранных партий и побед. */
+  quiz: { games: number; wins: number };
+  flock: { games: number; bestMass: number; eaten: number; coliseumWins: number; topMs: number };
 };
 
 export async function fetchUserStats(userId: string): Promise<UserStats> {

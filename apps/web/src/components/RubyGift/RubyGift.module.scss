@@ -1,0 +1,45 @@
+.wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px 0 12px;
+  border: 1px solid color-mix(in srgb, #e5484d 45%, var(--line-soft));
+  border-radius: 999px;
+  background: color-mix(in srgb, #e5484d 14%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.hint,
+.ok,
+.err {
+  font-size: 12px;
+}
+
+.hint {
+  color: var(--text-muted);
+}
+
+.ok {
+  color: #3fb26b;
+}
+
+.err {
+  color: #e5484d;
+}

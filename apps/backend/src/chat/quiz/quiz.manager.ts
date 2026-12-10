@@ -99,6 +99,11 @@ export class QuizManager {
     private readonly emit: Emit,
     private readonly rng: () => number = Math.random,
     private readonly now: () => number = Date.now,
+    /** Партия доиграна до конца (один раз за партию): для статистики побед в профиле. */
+    private readonly onFinish?: (result: {
+      players: string[];
+      winner: string | null;
+    }) => void,
   ) {}
 
   private find(roomId: string, players: [string, string], userId: string) {
@@ -268,6 +273,14 @@ export class QuizManager {
         s.revealing = false;
         s.timer = null;
         for (const p of s.players) s.ready[p] = false;
+        try {
+          this.onFinish?.({
+            players: [...s.players],
+            winner: this.winnerOf(s),
+          });
+        } catch {
+          // статистика не должна ломать игру
+        }
         this.broadcast(s);
       } else {
         s.index += 1;

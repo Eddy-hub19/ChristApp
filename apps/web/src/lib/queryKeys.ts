@@ -28,6 +28,9 @@ export const queryKeys = {
     status: (userId: string | undefined) =>
       ["push", "status", userId ?? "anonymous"] as const,
   },
+  wallet: {
+    me: () => ["wallet", "me"] as const,
+  },
   userStats: {
     byId: (userId: string) => ["user-stats", userId] as const,
   },

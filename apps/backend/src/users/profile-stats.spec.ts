@@ -34,6 +34,8 @@ describe('parseBibleProgress', () => {
 describe('buildProfileStats', () => {
   const base = {
     bibleChaptersRead: 24,
+    quizGames: 9,
+    quizWins: 4,
     bibleLastBook: null,
     bibleLastChapter: null,
     bibleLastReadAt: null,
@@ -48,13 +50,36 @@ describe('buildProfileStats', () => {
       bibleLast: null,
       savedVerses: 12,
       friends: 3,
+      rubies: 0,
+      quiz: { games: 9, wins: 4 },
     });
     expect(s.flock).toEqual({
       games: 0,
       bestMass: 0,
       eaten: 0,
       coliseumWins: 0,
+      topMs: 0,
     });
+  });
+  it('converts bigint topMs to a number', () => {
+    const s = buildProfileStats(
+      {
+        ...base,
+        flockProfile: {
+          rubies: 42,
+          games: 2,
+          bestMass: 9,
+          eaten: 4,
+          coliseumWins: 1,
+          topMs: BigInt(65000),
+        },
+      },
+      0,
+      0,
+      0,
+    );
+    expect(s.flock.topMs).toBe(65000);
+    expect(s.rubies).toBe(42);
   });
   it('exposes the last reading place', () => {
     const at = new Date('2026-12-07T10:00:00Z');

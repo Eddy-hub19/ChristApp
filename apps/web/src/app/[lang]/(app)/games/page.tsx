@@ -12,6 +12,7 @@ import GameInvitePicker from "@/components/GlobalGamesMenu/GameInvitePicker";
 import { usePeopleDirectory } from "@/components/Cinema/usePeopleDirectory";
 import FlockResumeBanner from "@/components/FlockMiniGame/FlockResumeBanner";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
+import RubyBalance from "@/components/RubyBalance/RubyBalance";
 import SoloPuzzleHost from "./SoloPuzzleHost";
 import SoloGuessHost from "./SoloGuessHost";
 import { GAMES_PLAY_EVENT } from "@/lib/games/gamesPlayEvent";
@@ -75,6 +76,7 @@ export default function GamesPage() {
           </h1>
           <p>{t("subtitle")}</p>
         </div>
+        <RubyBalance size="sm" className={styles.wallet} />
       </header>
 
       <div className={styles.cards}>

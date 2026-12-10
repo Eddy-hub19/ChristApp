@@ -44,24 +44,34 @@ export type ProfileStats = {
   bibleLast: { book: string; chapter: number; at: string } | null;
   savedVerses: number;
   friends: number;
+  /** Баланс рубінів: показується в профілі кожного. */
+  rubies: number;
+  /** «Библейская викторина»: доигранных партий и побед. */
+  quiz: { games: number; wins: number };
   flock: {
     games: number;
     bestMass: number;
     eaten: number;
     coliseumWins: number;
+    /** Сколько миллисекунд человек провёл на вершине арены за всё время. */
+    topMs: number;
   };
 };
 
 type StatsRow = {
+  quizGames: number;
+  quizWins: number;
   bibleChaptersRead: number;
   bibleLastBook: string | null;
   bibleLastChapter: number | null;
   bibleLastReadAt: Date | null;
   flockProfile: {
+    rubies: number;
     games: number;
     bestMass: number;
     eaten: number;
     coliseumWins: number;
+    topMs: bigint | number;
   } | null;
 };
 
@@ -91,11 +101,17 @@ export function buildProfileStats(
     bibleLast: last,
     savedVerses,
     friends,
+    rubies: Math.max(0, f?.rubies ?? 0),
+    quiz: {
+      games: Math.max(0, row.quizGames),
+      wins: Math.max(0, row.quizWins),
+    },
     flock: {
       games: f?.games ?? 0,
       bestMass: f?.bestMass ?? 0,
       eaten: f?.eaten ?? 0,
       coliseumWins: f?.coliseumWins ?? 0,
+      topMs: Number(f?.topMs ?? 0),
     },
   };
 }

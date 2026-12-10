@@ -21,6 +21,7 @@ import { useGameAnalytics } from "@/hooks/useGameAnalytics";
 import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
 import DesignBackdrop from "@/components/DesignBackdrop/DesignBackdrop";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
+import { useSetWalletRubies } from "@/hooks/useWallet";
 import { buyDoodleSkin, fetchDoodleSkins, FlockApiError } from "@/components/FlockMiniGame/flockApi";
 import { DOODLE_SKIN_KEYS, DOODLE_SKIN_PRICE, PAID_DOODLE_SKINS, PEER_SPEC, PLAYER_H, PLAYER_W, makeSheepSprite, parseDoodleSkin, specFor, usableSkin, type DoodleSkinKey } from "./doodleSheep";
 import { ChatBackgroundLayer, useResolvedChatBackground } from "@/components/ChatBackground/ChatBackground";
@@ -197,6 +198,10 @@ export default function DoodleMiniGame({
   const [skin, setSkin] = useState<DoodleSkinKey>("default");
   const [ownedSkins, setOwnedSkins] = useState<string[]>([]);
   const [skinRubies, setSkinRubies] = useState<number | null>(null);
+  const setWalletRubies = useSetWalletRubies();
+  useEffect(() => {
+    if (skinRubies !== null) setWalletRubies(skinRubies);
+  }, [skinRubies, setWalletRubies]);
   const [confirmSkin, setConfirmSkin] = useState<DoodleSkinKey | null>(null);
   const [skinMsg, setSkinMsg] = useState<string | null>(null);
   const [buying, setBuying] = useState(false);

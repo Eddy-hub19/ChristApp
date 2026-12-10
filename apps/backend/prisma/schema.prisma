@@ -33,6 +33,9 @@ model User {
   streakCount       Int       @default(0)
   /// Прогресс чтения Библии (клиент присылает число прочитанных глав и последнее место): виден в профиле. Только растёт.
   bibleChaptersRead Int       @default(0)
+  /// Партий «Библейской викторины», доигранных до конца, и побед в них (для профиля).
+  quizGames         Int       @default(0)
+  quizWins          Int       @default(0)
   bibleLastBook     String?   @db.VarChar(3)
   bibleLastChapter  Int?
   bibleLastReadAt   DateTime?
@@ -488,6 +491,8 @@ enum RubyReason {
   RACE_WIN
   DOODLE
   DOODLE_SKIN
+  FRIEND_GIFT_SENT
+  FRIEND_GIFT_RECEIVED
 }
 
 enum EmeraldReason {

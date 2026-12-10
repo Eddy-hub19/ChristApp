@@ -17,6 +17,7 @@ import { FlockQuestsService } from './flock.quests.service';
 import { FlockAchievementsService } from './flock.achievements.service';
 import { isLegendarySkin, isPremiumSkin, isSpecialSkin } from './flock.config';
 import { FlockGateway } from './flock.gateway';
+import { FriendsService } from 'src/friends/friends.service';
 
 @Controller('flock')
 @UseGuards(JwtAuthGuard)
@@ -27,10 +28,25 @@ export class FlockController {
     private readonly gateway: FlockGateway,
     private readonly quests: FlockQuestsService,
     private readonly achievements: FlockAchievementsService,
+    private readonly friends: FriendsService,
   ) {}
 
   private uid(req: Request) {
     return (req.user as { id: string }).id;
+  }
+
+  /** Баланс рубінів/смарагдів для індикатора по всьому застосунку (на відміну від `me`, нічого не нараховує). */
+  @Get('wallet')
+  wallet(@Req() req: Request) {
+    return this.rubies.getWallet(this.uid(req));
+  }
+
+  /** Подарить другу 1 рубин (из своего баланса), не чаще раза в сутки. */
+  @Post('gift/:userId')
+  async gift(@Req() req: Request, @Param('userId') toId: string) {
+    const fromId = this.uid(req);
+    const friends = await this.friends.areFriends(fromId, toId);
+    return this.rubies.giftRuby(fromId, toId, friends);
   }
 
   @Get('me')
@@ -44,7 +60,12 @@ export class FlockController {
       this.rubies.getMe(userId),
       this.daily.getBoard(userId),
       // крапка на кнопці «Завдання»: невзяті щоденні + складні досягнення
-      Promise.all([this.quests.claimable(userId), this.achievements.claimable(userId)]).then(([a, b]) => a + b).catch(() => 0),
+      Promise.all([
+        this.quests.claimable(userId),
+        this.achievements.claimable(userId),
+      ])
+        .then(([a, b]) => a + b)
+        .catch(() => 0),
     ]);
     return {
       ...me,
@@ -130,8 +151,17 @@ export class FlockController {
     const currency = body?.currency === 'emerald' ? 'emerald' : 'ruby';
     const res = await this.rubies.buySkin(userId, id, currency);
     // завдання «купити скін»: лише реальна покупка гравцем за рубіни (адмінська видача й нагороди сюди не доходять; легендарні й покупки за смарагди не рахуються)
-    const kind = isLegendarySkin(id) || currency === 'emerald' ? null : isSpecialSkin(id) || isPremiumSkin(id) ? 'buy_skin_special' : 'buy_skin_regular';
-    if (kind) void this.quests.credit(userId, [{ kind, n: 1, mode: 'add' }]).then(() => this.quests.flushUser(userId)).catch(() => undefined);
+    const kind =
+      isLegendarySkin(id) || currency === 'emerald'
+        ? null
+        : isSpecialSkin(id) || isPremiumSkin(id)
+          ? 'buy_skin_special'
+          : 'buy_skin_regular';
+    if (kind)
+      void this.quests
+        .credit(userId, [{ kind, n: 1, mode: 'add' }])
+        .then(() => this.quests.flushUser(userId))
+        .catch(() => undefined);
     return res;
   }
 

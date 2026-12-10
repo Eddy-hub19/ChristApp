@@ -46,6 +46,7 @@ import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
 import { createPortal } from "react-dom";
 import ProfileCollection from "@/components/ProfileCollection/ProfileCollection";
 import FriendsSection from "@/components/Friends/FriendsSection";
+import ProfileStats from "@/components/ProfileStats/ProfileStats";
 import { useTranslations } from "next-intl";
 import BubbleStyleSettings, { BubbleStyleRow } from "@/components/BubbleStyleSettings/BubbleStyleSettings";
 import { ProfileEditRow, SnowRow } from "@/components/ChatPrefs/ChatPrefsRows";
@@ -608,6 +609,7 @@ export default function ProfilePage() {
           <h1>{t("title")}</h1>
           <div className={styles.headerActions}>
             <LanguageSwitcher variant="inline" />
+            {user ? <FriendsSection /> : null}
             {canSeeAdminPanelNav(user?.username) ? (
               <Link
                 href="/admin"
@@ -776,7 +778,7 @@ export default function ProfilePage() {
         </div>
       ) : null}
 
-      {user ? <FriendsSection /> : null}
+      {user ? <ProfileStats userId={user.id} own /> : null}
 
       {user ? <ProfileCollection userId={user.id} editable /> : null}
 

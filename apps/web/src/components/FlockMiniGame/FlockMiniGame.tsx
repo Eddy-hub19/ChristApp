@@ -14,6 +14,7 @@ import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
 import { FlockClient, type CircleEndInfo, type DeathInfo, type FlockMode, type FlockNotice, type FlockStatus, type RewardInfo } from "./flockClient";
+import { useSetWalletRubies } from "@/hooks/useWallet";
 import { buyFlockArtifact, buyFlockSkin, fetchFlockMe, FlockApiError, importFlockStats, markWhatsNewSeen, selectFlockArtifact, selectFlockSkin, type FlockMe } from "./flockApi";
 import { LOBBY_ARTIFACT_IDS, LOBBY_HIDDEN_ARTIFACT_IDS, artifactIconSrc, isEmeraldArtifact } from "./flockArtifacts";
 import { artifactDescParams } from "./flockInfoData";
@@ -220,6 +221,12 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   const skinServerAppliedRef = useRef(false);
   const [stats, setStats] = useState<FlockStats>(EMPTY_FLOCK_STATS);
   const [me, setMe] = useState<FlockMe | null>(null);
+  const setWalletRubies = useSetWalletRubies();
+  // Общий баланс рубинов приложения (профиль, шапки) повторяет баланс игры.
+  const meRubies = me?.rubies;
+  useEffect(() => {
+    if (typeof meRubies === "number") setWalletRubies(meRubies);
+  }, [meRubies, setWalletRubies]);
   const [previewSkin, setPreviewSkin] = useState<number | null>(null);
   /** Надетый артефакт (0 - нет): хранится на сервере, выбирается независимо от скина. */
   const [artifact, setArtifact] = useState(0);

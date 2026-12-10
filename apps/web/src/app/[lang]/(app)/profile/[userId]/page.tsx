@@ -11,7 +11,9 @@ import { getHttpApiBase } from "@/lib/apiBase";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import { getInitials } from "@/lib/utils";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
+import ProfileStats from "@/components/ProfileStats/ProfileStats";
 import ProfileCollection from "@/components/ProfileCollection/ProfileCollection";
+import GiftRubyButton from "@/components/RubyGift/GiftRubyButton";
 import FriendButton from "@/components/Friends/FriendButton";
 import { useFriendPresence } from "@/components/Friends/useFriendPresence";
 import { useFriendRelation } from "@/hooks/useFriends";
@@ -95,8 +97,10 @@ export default function UserProfilePage({ params }: { params: Promise<{ userId: 
               ) : null}
               {data.bio?.trim() ? <p className={styles.bio}>{data.bio.trim()}</p> : null}
               <FriendButton userId={data.id} />
+              {relation === "friends" ? <GiftRubyButton userId={data.id} /> : null}
             </div>
           </div>
+          <ProfileStats userId={data.id} />
           <ProfileCollection userId={data.id} />
         </>
       ) : null}
