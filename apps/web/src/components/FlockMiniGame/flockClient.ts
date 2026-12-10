@@ -1,3 +1,4 @@
+import { fpsMeter } from "./flockFps";
 import type { ColiseumHud } from "./flockColiseum";
 import { prefersReducedMotion } from "./flockSprites";
 import createSocket from "socket.io-client";
@@ -367,7 +368,10 @@ export class FlockClient {
         if (!this.model || packetType(buf) !== PKT_STATE) return;
         // Виняток у обробнику socket.io-client трактує як "parse error" і РВЕ зʼєднання - тож ловимо самі.
         try {
+          const meter = fpsMeter();
+          const t0 = meter ? performance.now() : 0;
           this.model.applyState(buf, performance.now());
+          if (meter) meter.packet(performance.now() - t0);
         } catch (e) {
           console.error("flock: bad state packet", e);
         }
