@@ -331,7 +331,6 @@ describe('ChatGateway', () => {
       messageType: MessageType.TEXT,
       fileUrl: null,
       createdAt: savedMessage.createdAt,
-      excludeUserIds: [],
     });
   });
 

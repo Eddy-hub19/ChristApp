@@ -1,8 +1,7 @@
 /** Види подій, що відправляють пуш; по них ведеться лог і лічильники. */
 export type PushKind =
   | 'chat'
-  | 'watch'
-  | 'watchInvite'
+  | 'flockInvite'
   | 'readSync'
   | 'broadcast'
   | 'test';

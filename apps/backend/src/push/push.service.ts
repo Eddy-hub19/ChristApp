@@ -11,6 +11,13 @@ import { MessagesService } from 'src/messages/messages.service';
 import { resolveGlobalRoomId } from 'src/config/global-room';
 import { AsyncLimiter, mapWithConcurrency } from './async-limiter';
 import { userMayAccessRoomByTitle } from 'src/chat/room-access.util';
+import { presence } from 'src/chat/presence.registry';
+import { CHAT_VIEW_KEY, roomViews } from './room-view.registry';
+import {
+  DM_PUSH_DELAY_MS,
+  FLOCK_INVITE_PUSH_COOLDOWN_MS,
+  newMessagesLabel,
+} from './push-policy';
 import { RegisterPushSubscriptionDto } from './dto/push-subscription.dto';
 import { MessageType, Prisma } from '@prisma/client';
 import {
@@ -26,7 +33,6 @@ import {
   buildPushDisplay,
   isFlockInvitePush,
   pushMessageText,
-  truncatePushText,
 } from './push-text';
 
 type ChatPushNotificationInput = {
@@ -38,8 +44,6 @@ type ChatPushNotificationInput = {
   createdAt: Date;
   messageType?: MessageType;
   fileUrl?: string | null;
-  /** Користувачі, у яких ця кімната зараз відкрита на екрані — їм пуш не потрібен. */
-  excludeUserIds?: string[];
   /** Автор повідомлення, на яке це відповідь: йому пуш приходить у вигляді "<імʼя> відповів(ла) вам: …". */
   repliedToUserId?: string;
 };
@@ -310,168 +314,198 @@ export class PushService implements OnModuleDestroy {
     return this.chatPushLimiter.run(() => this.dispatchChatMessagePush(input));
   }
 
+  /**
+   * Пуши чатов сведены к двум случаям: (A) непрочитанное личное сообщение и (B) приглашение в «Отару» в личном чате.
+   * Общий чат и любые групповые комнаты ничего не отправляют (и даже не делают запросов в БД).
+   */
   private async dispatchChatMessagePush(input: ChatPushNotificationInput) {
-    if (!this.isConfigured) {
-      return;
-    }
+    if (!this.isConfigured) return;
+    if (input.roomId === this.GLOBAL_ROOM) return;
 
     const text = pushMessageText(input.messageType, input.content);
-    if (!text) {
-      return;
-    }
+    if (!text) return;
 
-    // Приглашение в «Отару» шлём только тем, кто уже открывал игру (есть игровой профиль): остальным оно не нужно,
-    // а для Global это ещё и меньше подписок, бейджей и отправок.
-    const { recipientUserIds, roomTitle } = await this.resolveRecipientUserIds(
-      input.roomId,
-      input.senderId,
-      isFlockInvitePush(input.content),
+    const room = await this.prisma.room.findUnique({
+      where: { id: input.roomId },
+      select: { title: true },
+    });
+    const roomTitle = room?.title ?? null;
+    if (!roomTitle?.startsWith('dm:')) return;
+
+    const members = await this.prisma.roomMember.findMany({
+      where: { roomId: input.roomId, userId: { not: input.senderId } },
+      select: { userId: true },
+    });
+    const recipientIds = [...new Set(members.map((m) => m.userId))].filter((uid) =>
+      userMayAccessRoomByTitle(uid, roomTitle),
     );
 
-    // Пуш не шлемо ЛИШЕ тим, хто просто зараз дивиться цей чат (застосунок видимий, кімната на екрані).
-    const excluded = new Set(input.excludeUserIds ?? []);
-    const deliverableUserIds = recipientUserIds.filter(
-      (userId) => !excluded.has(userId),
-    );
+    for (const recipientId of recipientIds) {
+      if (isFlockInvitePush(input.content)) {
+        await this.sendFlockInvitePush(input, recipientId, text, roomTitle);
+      } else {
+        this.queueDmPush(input, recipientId, text, roomTitle);
+      }
+    }
+  }
 
-    if (!deliverableUserIds.length) {
+  /** Ожидающие пуши личных сообщений: ключ `${roomId}:${recipientId}`. Только в памяти процесса. */
+  private readonly pendingDm = new Map<
+    string,
+    {
+      roomId: string;
+      roomTitle: string;
+      recipientId: string;
+      senderId: string;
+      senderName: string;
+      msgs: { id: string; createdAt: Date; text: string; replyToMe: boolean }[];
+      timer: ReturnType<typeof setTimeout>;
+    }
+  >();
+
+  /**
+   * (A) Личное сообщение: пуш не сразу, а через DM_PUSH_DELAY_MS, и только если к этому моменту оно не прочитано
+   * и получатель не смотрит этот чат. Сообщения за окно объединяются в один пуш.
+   */
+  private queueDmPush(
+    input: ChatPushNotificationInput,
+    recipientId: string,
+    text: string,
+    roomTitle: string,
+  ) {
+    const key = `${input.roomId}:${recipientId}`;
+    const msg = {
+      id: input.messageId,
+      createdAt: input.createdAt,
+      text,
+      replyToMe: recipientId === input.repliedToUserId,
+    };
+    const pending = this.pendingDm.get(key);
+    if (pending) {
+      if (pending.msgs.some((m) => m.id === msg.id)) return; // то же событие дважды - один пуш
+      pending.msgs.push(msg);
+      pending.senderName = input.senderUsername;
       return;
     }
+    const timer = setTimeout(() => {
+      void this.chatPushLimiter.run(() => this.flushDmPush(key)).catch((error: unknown) => {
+        const reason = error instanceof Error ? error.message : String(error);
+        this.logger.warn(`DM push failed: ${reason}`);
+      });
+    }, DM_PUSH_DELAY_MS);
+    timer.unref?.();
+    this.pendingDm.set(key, {
+      roomId: input.roomId,
+      roomTitle,
+      recipientId,
+      senderId: input.senderId,
+      senderName: input.senderUsername,
+      msgs: [msg],
+      timer,
+    });
+  }
+
+  private async flushDmPush(key: string) {
+    const pending = this.pendingDm.get(key);
+    if (!pending) return;
+    this.pendingDm.delete(key);
+    const { roomId, roomTitle, recipientId, senderId } = pending;
+
+    // получатель прямо сейчас смотрит этот чат - он всё видит
+    if (roomViews.isViewing(recipientId, CHAT_VIEW_KEY(roomId))) return;
+
+    // повторная проверка «прочитано» перед отправкой
+    const read = await this.prisma.roomReadState.findUnique({
+      where: { roomId_userId: { roomId, userId: recipientId } },
+      select: { lastReadAt: true },
+    });
+    const unread = pending.msgs.filter((m) => !read || m.createdAt.getTime() > read.lastReadAt.getTime());
+    if (!unread.length) return;
 
     const subscriptions = await this.prisma.pushSubscription.findMany({
-      where: {
-        userId: { in: deliverableUserIds },
-      },
-      select: {
-        id: true,
-        userId: true,
-        endpoint: true,
-        p256dh: true,
-        auth: true,
-      },
+      where: { userId: recipientId },
+      select: { id: true, userId: true, endpoint: true, p256dh: true, auth: true },
     });
+    if (!subscriptions.length) return;
 
-    if (!subscriptions.length) {
-      return;
-    }
-
-    const roomKind: 'dm' | 'group' | 'global' =
-      input.roomId === this.GLOBAL_ROOM
-        ? 'global'
-        : roomTitle?.startsWith('dm:')
-          ? 'dm'
-          : 'group';
-
-    const uniqueRecipientIds = [
-      ...new Set(subscriptions.map((sub) => sub.userId)),
-    ];
-
-    // Лічильник для бейджа рахує сервер — одним запитом на всіх отримувачів одразу.
-    let badgeByUserId = new Map<string, number>();
+    let badgeCount: number | undefined;
     try {
-      badgeByUserId =
-        await this.getCombinedUnreadBadgeCounts(uniqueRecipientIds);
+      badgeCount = (await this.getCombinedUnreadBadgeCounts([recipientId])).get(recipientId);
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.message : String(error);
       this.logger.warn(`Не удалось посчитать badge для push: ${reason}`);
     }
 
-    const results = await mapWithConcurrency(
-      subscriptions,
-      CHAT_PUSH_CONCURRENCY,
-      (subscription) => {
-        const { title, body } = buildPushDisplay({
-          kind: roomKind,
-          senderName: input.senderUsername,
-          roomTitle,
-          text,
-          isReplyToRecipient: subscription.userId === input.repliedToUserId,
-        });
+    const last = unread[unread.length - 1];
+    const { title, body } =
+      unread.length === 1
+        ? buildPushDisplay({ kind: 'dm', senderName: pending.senderName, text: last.text, isReplyToRecipient: last.replyToMe })
+        : { title: pending.senderName.trim() || 'ChristApp', body: newMessagesLabel(unread.length) };
 
-        return this.sendToSubscription(
-          subscription,
-          {
-            title,
-            body,
-            targetUrl: this.resolveTargetUrl(
-              roomTitle ?? undefined,
-              input.roomId,
-              input.senderId,
-              subscription.userId,
-            ),
-            roomId: input.roomId,
-            senderId: input.senderId,
-            createdAt: input.createdAt.toISOString(),
-            messageId: input.messageId,
-            badgeCount: badgeByUserId.get(subscription.userId),
-          },
-          'chat',
-        );
-      },
-    );
-    this.logger.log(
-      summarizeDispatch(
+    const results = await mapWithConcurrency(subscriptions, CHAT_PUSH_CONCURRENCY, (subscription) =>
+      this.sendToSubscription(
+        subscription,
+        {
+          title,
+          body,
+          targetUrl: this.resolveTargetUrl(roomTitle, roomId, senderId, recipientId),
+          roomId,
+          senderId,
+          createdAt: last.createdAt.toISOString(),
+          // одинаковый messageId -> одинаковый tag в sw.js: новый пуш этого чата заменяет предыдущий, а не копится
+          messageId: `dm-${roomId}`,
+          badgeCount,
+        },
         'chat',
-        `room=${input.roomId} type=${input.messageType ?? 'TEXT'}`,
-        uniqueRecipientIds.length,
-        results,
       ),
     );
+    this.logger.log(summarizeDispatch('chat', `dm room=${roomId} msgs=${unread.length}`, 1, results));
   }
 
-  private async resolveRecipientUserIds(
-    roomId: string,
-    senderId: string,
-    flockPlayersOnly = false,
-  ): Promise<{ recipientUserIds: string[]; roomTitle: string | null }> {
-    const playedFlock = flockPlayersOnly
-      ? { flockProfile: { isNot: null } }
-      : {};
-    if (roomId === this.GLOBAL_ROOM) {
-      const users = await this.prisma.user.findMany({
-        where: {
-          id: {
-            not: senderId,
-          },
-          isActive: true,
-          ...playedFlock,
-        },
-        select: {
-          id: true,
-        },
-      });
+  /** Недавние приглашения в «Отару»: `${отправитель}:${получатель}` -> время последнего пуша. */
+  private readonly flockInvitePushAt = new Map<string, number>();
 
-      return {
-        recipientUserIds: users.map((user) => user.id),
-        roomTitle: null,
-      };
-    }
+  /**
+   * (B) Приглашение в «Отару» в личном чате: пуш только приглашённому, не чаще раза в FLOCK_INVITE_PUSH_COOLDOWN_MS
+   * от одного пригласившего. Если приглашённый сейчас в приложении, он видит карточку приглашения в чате (сокет) - пуш не нужен.
+   */
+  private async sendFlockInvitePush(
+    input: ChatPushNotificationInput,
+    recipientId: string,
+    text: string,
+    roomTitle: string,
+  ) {
+    if (presence.hasVisibleDevice(recipientId)) return;
+    const key = `${input.senderId}:${recipientId}`;
+    const now = Date.now();
+    const last = this.flockInvitePushAt.get(key);
+    if (last !== undefined && now - last < FLOCK_INVITE_PUSH_COOLDOWN_MS) return;
+    if (this.flockInvitePushAt.size > 5_000) this.flockInvitePushAt.clear();
+    this.flockInvitePushAt.set(key, now);
 
-    const room = await this.prisma.room.findUnique({
-      where: { id: roomId },
-      select: { title: true },
+    const subscriptions = await this.prisma.pushSubscription.findMany({
+      where: { userId: recipientId },
+      select: { id: true, userId: true, endpoint: true, p256dh: true, auth: true },
     });
-    const title = room?.title ?? '';
+    if (!subscriptions.length) return;
 
-    const members = await this.prisma.roomMember.findMany({
-      where: {
-        roomId,
-        userId: {
-          not: senderId,
+    const { title, body } = buildPushDisplay({ kind: 'dm', senderName: input.senderUsername, text });
+    const results = await mapWithConcurrency(subscriptions, CHAT_PUSH_CONCURRENCY, (subscription) =>
+      this.sendToSubscription(
+        subscription,
+        {
+          title,
+          body,
+          targetUrl: this.resolveTargetUrl(roomTitle, input.roomId, input.senderId, recipientId),
+          roomId: input.roomId,
+          senderId: input.senderId,
+          createdAt: input.createdAt.toISOString(),
+          messageId: input.messageId,
         },
-        ...(flockPlayersOnly ? { user: playedFlock } : {}),
-      },
-      select: {
-        userId: true,
-      },
-    });
-
-    const rawIds = Array.from(new Set(members.map((member) => member.userId)));
-    const recipientUserIds = rawIds.filter((uid) =>
-      userMayAccessRoomByTitle(uid, title),
+        'flockInvite',
+      ),
     );
-
-    return { recipientUserIds, roomTitle: room?.title ?? null };
+    this.logger.log(summarizeDispatch('flockInvite', `room=${input.roomId}`, 1, results));
   }
 
   private resolveTargetUrl(
@@ -669,6 +703,15 @@ export class PushService implements OnModuleDestroy {
       return;
     }
 
+    // Обычные пуши остались только у личных чатов: для остальных комнат чистить на других устройствах нечего.
+    const room = await this.prisma.room.findUnique({
+      where: { id: input.roomId },
+      select: { title: true },
+    });
+    if (!room?.title?.startsWith('dm:')) {
+      return;
+    }
+
     const subscriptions = await this.prisma.pushSubscription.findMany({
       where: { userId: input.userId },
       select: {
@@ -721,65 +764,6 @@ export class PushService implements OnModuleDestroy {
     );
     this.logger.debug(
       summarizeDispatch('readSync', `room=${input.roomId}`, 1, results),
-    );
-  }
-
-  /** Запрошення до «Киношки»: клік відкриває список кімнат, де чекає «Прийняти». */
-  async sendWatchInvitePush(input: {
-    targetUserIds: string[];
-    inviterName: string;
-    roomTitle: string;
-    roomId: string;
-  }) {
-    if (!this.isConfigured || !input.targetUserIds.length) {
-      return;
-    }
-
-    const subscriptions = await this.prisma.pushSubscription.findMany({
-      where: { userId: { in: input.targetUserIds } },
-      select: {
-        id: true,
-        userId: true,
-        endpoint: true,
-        p256dh: true,
-        auth: true,
-      },
-    });
-
-    if (!subscriptions.length) {
-      return;
-    }
-
-    const createdAt = new Date().toISOString();
-    const body = truncatePushText(
-      `${input.inviterName || 'Хтось'} кличе на перегляд «${input.roomTitle}»`,
-    );
-    const recipientIds = [...new Set(subscriptions.map((sub) => sub.userId))];
-    const badges = await this.getCombinedUnreadBadgeCounts(recipientIds).catch(
-      () => new Map<string, number>(),
-    );
-
-    const results = await Promise.all(
-      subscriptions.map((sub) =>
-        this.sendToSubscription(
-          sub,
-          {
-            title: '🎬 Киношка',
-            body,
-            targetUrl: '/cinema',
-            roomId: `watch-${input.roomId}`,
-            senderId: '',
-            createdAt,
-            // Унікальний id: запрошення не повинні підміняти ні одне одного, ні повідомлення чату зали.
-            messageId: `invite-${input.roomId}-${Date.now()}`,
-            badgeCount: badges.get(sub.userId),
-          },
-          'watchInvite',
-        ),
-      ),
-    );
-    this.logger.log(
-      summarizeDispatch('watchInvite', `room=${input.roomId}`, recipientIds.length, results),
     );
   }
 
@@ -846,114 +830,6 @@ export class PushService implements OnModuleDestroy {
     return totals;
   }
 
-  /**
-   * Нове повідомлення в чаті кімнати Киношки — пуш усім учасникам (крім автора й тих, хто зараз ДИВИТЬСЯ
-   * на залу: сторінка зали відкрита й видима). Мініплеєр і згорнутий застосунок «переглядом» не є.
-   */
-  async sendWatchMessagePush(input: {
-    messageId: string;
-    roomId: string;
-    roomTitle: string;
-    senderId: string;
-    senderName: string;
-    content: string;
-    createdAt: Date;
-    /** Учасники, які просто зараз дивляться на залу — їм пуш не потрібен. */
-    excludeUserIds?: string[];
-    /** Автор повідомлення, на яке це відповідь: йому пуш приходить як "<імʼя> відповів(ла) вам: …". */
-    repliedToUserId?: string;
-  }) {
-    if (!this.isConfigured) {
-      return;
-    }
-
-    const text = pushMessageText('TEXT', input.content);
-    if (!text) {
-      return;
-    }
-
-    const members = await this.prisma.watchRoomMember.findMany({
-      where: {
-        roomId: input.roomId,
-        userId: { not: input.senderId },
-        status: 'JOINED',
-        notificationsMuted: false,
-      },
-      select: { userId: true },
-    });
-
-    const excluded = new Set(input.excludeUserIds ?? []);
-    const deliverableUserIds = members
-      .map((member) => member.userId)
-      .filter((userId) => !excluded.has(userId));
-
-    if (!deliverableUserIds.length) {
-      return;
-    }
-
-    const subscriptions = await this.prisma.pushSubscription.findMany({
-      where: { userId: { in: deliverableUserIds } },
-      select: {
-        id: true,
-        userId: true,
-        endpoint: true,
-        p256dh: true,
-        auth: true,
-      },
-    });
-
-    if (!subscriptions.length) {
-      return;
-    }
-
-    const uniqueRecipientIds = [
-      ...new Set(subscriptions.map((sub) => sub.userId)),
-    ];
-
-    let badgeByUserId = new Map<string, number>();
-    try {
-      badgeByUserId =
-        await this.getCombinedUnreadBadgeCounts(uniqueRecipientIds);
-    } catch (error: unknown) {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.logger.warn(
-        `Не удалось посчитать badge для push Киношки: ${reason}`,
-      );
-    }
-
-    const createdAt = input.createdAt.toISOString();
-    const roomId = `watch-${input.roomId}`;
-
-    const results = await Promise.all(
-      subscriptions.map((subscription) => {
-        const { title, body } = buildPushDisplay({
-          kind: 'watch',
-          senderName: input.senderName,
-          roomTitle: input.roomTitle,
-          text,
-          isReplyToRecipient: subscription.userId === input.repliedToUserId,
-        });
-        return this.sendToSubscription(
-          subscription,
-          {
-            title,
-            body,
-            targetUrl: `/cinema/${input.roomId}`,
-            roomId,
-            senderId: input.senderId,
-            createdAt,
-            messageId: input.messageId,
-            badgeCount: badgeByUserId.get(subscription.userId),
-          },
-          'watch',
-        );
-      }),
-    );
-    this.logger.log(
-      summarizeDispatch('watch', `room=${input.roomId}`, uniqueRecipientIds.length, results),
-    );
-  }
-
   private async removeInvalidPushSubscription(
     subscription: PushSubscriptionRecord,
     httpStatus: number,
@@ -990,6 +866,10 @@ export class PushService implements OnModuleDestroy {
    * Формат полезной нагрузки тот же, что ждёт sw.js; недействительные подписки (404/410) удаляются как обычно.
    */
   async broadcast(input: { title: string; body: string; targetUrl: string }) {
+    // Рассылка «всем» отключена вместе с остальными видами пушей; включается только явным PUSH_ADMIN_BROADCAST=true
+    if (this.configService.get<string>('PUSH_ADMIN_BROADCAST') !== 'true') {
+      throw new BadRequestException('push_broadcast_disabled');
+    }
     if (!this.isConfigured) {
       throw new BadRequestException('push_not_configured');
     }

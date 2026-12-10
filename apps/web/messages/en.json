@@ -174,9 +174,8 @@
   "pushPrompt": {
     "title": "Turn on notifications",
     "subtitle": "So you never miss a thing: everything important arrives instantly.",
-    "itemMessages": "New messages in chats",
-    "itemCalls": "Incoming calls",
-    "itemGame": "Events and invites in the Flock game",
+    "itemMessages": "Direct messages",
+    "itemGame": "Invites to the Flock game",
     "yes": "Yes, turn on"
   },
   "hutOffer": {

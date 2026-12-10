@@ -1041,12 +1041,6 @@ export class ChatGateway
     }
   }
 
-  // ================= ХТО ЗАРАЗ ДИВИТЬСЯ КІМНАТУ =================
-
-  private getActiveRoomViewerIds(roomId: string): string[] {
-    return roomViews.viewerIds(CHAT_VIEW_KEY(roomId));
-  }
-
   /**
    * Читання кімнати → тихий пуш на інші пристрої (прибрати сповіщення, оновити бейдж). Не частіше за
    * READ_SYNC_THROTTLE_MS на кімнату, але БЕЗ втрат: якщо подія потрапила у вікно, одна відкладена
@@ -2879,7 +2873,6 @@ export class ChatGateway
         messageType: message.type,
         fileUrl: message.fileUrl,
         createdAt: message.createdAt,
-        excludeUserIds: this.getActiveRoomViewerIds(roomId),
         repliedToUserId: options.repliedToUserId,
       })
       .catch((error: unknown) => {
