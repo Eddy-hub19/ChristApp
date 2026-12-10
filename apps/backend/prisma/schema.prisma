@@ -491,6 +491,8 @@ enum RubyReason {
   RACE_WIN
   DOODLE
   DOODLE_SKIN
+  FRIEND_GIFT_SENT
+  FRIEND_GIFT_RECEIVED
 }
 
 enum EmeraldReason {

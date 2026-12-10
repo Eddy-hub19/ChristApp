@@ -2,6 +2,7 @@ import { DOODLE_SKIN_PRICE, isDoodleSkinKey } from './doodle-skins';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -59,7 +60,10 @@ export type FlockErrorCode =
   | 'invalid_quest'
   | 'quest_not_done'
   | 'quest_claimed'
-  | 'user_not_found';
+  | 'user_not_found'
+  | 'gift_limit'
+  | 'gift_self'
+  | 'not_friends';
 
 const fail = (
   Ex: typeof BadRequestException,
@@ -452,12 +456,77 @@ export class FlockRubiesService {
   }
 
   /** Лише баланс рубінів і смарагдів (без бонусів і побічних ефектів): для показу валюти по всьому застосунку. */
-  async getWallet(userId: string) {
-    const profile = await this.prisma.flockProfile.findUnique({
-      where: { userId },
-      select: { rubies: true, emeralds: true },
+  async getWallet(userId: string, now = new Date()) {
+    const [profile, giftedToday] = await Promise.all([
+      this.prisma.flockProfile.findUnique({
+        where: { userId },
+        select: { rubies: true, emeralds: true },
+      }),
+      this.giftedToday(this.prisma, userId, now),
+    ]);
+    return {
+      rubies: profile?.rubies ?? 0,
+      emeralds: profile?.emeralds ?? 0,
+      giftedToday,
+    };
+  }
+
+  /** Уже дарил рубин сегодня (доба за rubies.dailyTimeZone): лимит - один подарок в день. */
+  private async giftedToday(
+    db: Tx | PrismaService,
+    userId: string,
+    now: Date,
+  ): Promise<boolean> {
+    const n = await db.rubyTransaction.count({
+      where: {
+        userId,
+        reason: RubyReason.FRIEND_GIFT_SENT,
+        createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) },
+      },
     });
-    return { rubies: profile?.rubies ?? 0, emeralds: profile?.emeralds ?? 0 };
+    return n > 0;
+  }
+
+  /**
+   * Подарок другу: 1 рубин из баланса дарителя, не чаще раза в сутки. Дружбу проверяет вызывающий (`areFriends`).
+   * Оба профиля блокируются в порядке id (без взаимной блокировки), две записи журнала - в одной транзакции.
+   * Подарок не входит в добовий потолок заработка: рубин переходит от человека к человеку, новых не появляется.
+   */
+  async giftRuby(
+    fromId: string,
+    toId: string,
+    areFriends: boolean,
+    now = new Date(),
+  ): Promise<{ rubies: number; giftedToday: true }> {
+    if (fromId === toId) throw fail(BadRequestException, 'gift_self');
+    if (!areFriends) throw fail(ForbiddenException, 'not_friends');
+    return this.prisma.$transaction(async (tx) => {
+      const target = await tx.user.findUnique({
+        where: { id: toId },
+        select: { id: true },
+      });
+      if (!target) throw fail(NotFoundException, 'user_not_found');
+      const [first, second] = fromId < toId ? [fromId, toId] : [toId, fromId];
+      const balances = new Map<string, number>();
+      balances.set(first, await this.lockProfile(tx, first));
+      balances.set(second, await this.lockProfile(tx, second));
+      if (await this.giftedToday(tx, fromId, now))
+        throw fail(ConflictException, 'gift_limit');
+      const mine = balances.get(fromId) ?? 0;
+      if (mine < 1) throw fail(BadRequestException, 'not_enough');
+      const next = await this.apply(tx, fromId, mine, {
+        delta: -1,
+        reason: RubyReason.FRIEND_GIFT_SENT,
+        note: `gift-to:${toId}`,
+      });
+      await this.apply(tx, toId, balances.get(toId) ?? 0, {
+        delta: 1,
+        reason: RubyReason.FRIEND_GIFT_RECEIVED,
+        note: `gift-from:${fromId}`,
+        actorId: fromId,
+      });
+      return { rubies: next, giftedToday: true as const };
+    });
   }
 
   async getMe(userId: string) {

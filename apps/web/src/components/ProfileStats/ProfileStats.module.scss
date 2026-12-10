@@ -168,3 +168,14 @@
   }
 }
 
+
+.tileButton {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+
+  &:active {
+    transform: scale(0.97);
+  }
+}

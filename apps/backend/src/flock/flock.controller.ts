@@ -17,6 +17,7 @@ import { FlockQuestsService } from './flock.quests.service';
 import { FlockAchievementsService } from './flock.achievements.service';
 import { isLegendarySkin, isPremiumSkin, isSpecialSkin } from './flock.config';
 import { FlockGateway } from './flock.gateway';
+import { FriendsService } from 'src/friends/friends.service';
 
 @Controller('flock')
 @UseGuards(JwtAuthGuard)
@@ -27,6 +28,7 @@ export class FlockController {
     private readonly gateway: FlockGateway,
     private readonly quests: FlockQuestsService,
     private readonly achievements: FlockAchievementsService,
+    private readonly friends: FriendsService,
   ) {}
 
   private uid(req: Request) {
@@ -37,6 +39,14 @@ export class FlockController {
   @Get('wallet')
   wallet(@Req() req: Request) {
     return this.rubies.getWallet(this.uid(req));
+  }
+
+  /** Подарить другу 1 рубин (из своего баланса), не чаще раза в сутки. */
+  @Post('gift/:userId')
+  async gift(@Req() req: Request, @Param('userId') toId: string) {
+    const fromId = this.uid(req);
+    const friends = await this.friends.areFriends(fromId, toId);
+    return this.rubies.giftRuby(fromId, toId, friends);
   }
 
   @Get('me')

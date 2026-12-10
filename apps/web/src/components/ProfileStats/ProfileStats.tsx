@@ -2,6 +2,8 @@
 
 import { BookOpen, Bookmark, Crown, Flame, Gamepad2, HelpCircle, Timer, Trophy } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useState } from "react";
+import RubyEarnSheet from "@/components/RubyGift/RubyEarnSheet";
 import { useUserStats } from "@/hooks/useUserStats";
 import { useWallet } from "@/hooks/useWallet";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
@@ -16,6 +18,7 @@ export default function ProfileStats({ userId, own = false }: { userId: string; 
   const { data: stats, isLoading } = useUserStats(userId);
   // Свои рубины берём из общего кошелька: он обновляется сразу после покупок и наград в играх.
   const { data: wallet } = useWallet(own);
+  const [earnOpen, setEarnOpen] = useState(false);
 
   if (!stats) {
     return isLoading ? <div className={`${styles.skeleton}`} aria-hidden /> : null;
@@ -40,14 +43,27 @@ export default function ProfileStats({ userId, own = false }: { userId: string; 
 
   return (
     <div className={styles.wrap}>
+      {earnOpen ? <RubyEarnSheet onClose={() => setEarnOpen(false)} /> : null}
       <section className={styles.tiles} aria-label={t("title")}>
-        {tiles.map((tile) => (
-          <div key={tile.key} className={`${styles.tile} ${tile.tone}`}>
-            <span className={styles.tileIcon}>{tile.icon}</span>
-            <strong className={styles.tileValue}>{tile.value}</strong>
-            <span className={styles.tileLabel}>{tile.label}</span>
-          </div>
-        ))}
+        {tiles.map((tile) => {
+          const inner = (
+            <>
+              <span className={styles.tileIcon}>{tile.icon}</span>
+              <strong className={styles.tileValue}>{tile.value}</strong>
+              <span className={styles.tileLabel}>{tile.label}</span>
+            </>
+          );
+          // Рубины - кнопка: открывает плашку «Как заработать рубины».
+          return tile.key === "rubies" ? (
+            <button key={tile.key} type="button" className={`${styles.tile} ${styles.tileButton} ${tile.tone}`} aria-haspopup="dialog" onClick={() => setEarnOpen(true)}>
+              {inner}
+            </button>
+          ) : (
+            <div key={tile.key} className={`${styles.tile} ${tile.tone}`}>
+              {inner}
+            </div>
+          );
+        })}
       </section>
 
       <section className={styles.card} aria-label={t("bible")}>

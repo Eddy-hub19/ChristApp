@@ -404,7 +404,9 @@
         "ARENA_TIGER_DROP": "Emerald for defeating the tiger",
         "ARENA_COLISEUM_SKIN_FALLBACK": "Reward instead of a skin for Colosseum wins",
         "ARENA_COLISEUM": "Tiger defeated on the Colosseum",
-        "ARENA_COLISEUM_SKIN": "Skin or reward for Colosseum wins"
+        "ARENA_COLISEUM_SKIN": "Skin or reward for Colosseum wins",
+        "FRIEND_GIFT_SENT": "Ruby gift to a friend",
+        "FRIEND_GIFT_RECEIVED": "Ruby gift from a friend"
       },
       "notes": {
         "adminGrant": "Granted by an admin",
@@ -2971,5 +2973,30 @@
     "quizWins": "Wins",
     "quizGames": "Games",
     "quizEmpty": "Hasn't played the quiz yet"
+  },
+  "rubyEarn": {
+    "title": "How to earn rubies",
+    "intro": "Rubies come from playing and being active:",
+    "items": {
+      "0": "First visit to Flock: a one-time bonus",
+      "1": "Daily quests in Flock: three a day",
+      "2": "Arena: first place, beating the Leader and the tiger",
+      "3": "Castles and races: winning a match",
+      "4": "Daily records: a streak of days in first place",
+      "5": "Doodle: rubies on platforms and duel wins",
+      "6": "Friends: every day a friend can gift you 1 ruby"
+    },
+    "spend": "Spend them on skins and artifacts in Flock and skins in Doodle.",
+    "close": "Close",
+    "gift": "Gift a ruby",
+    "gifted": "Gifted today",
+    "giftHint": "1 ruby a day from your balance",
+    "giftOk": "Ruby gifted",
+    "giftErr": {
+      "not_enough": "You have no rubies",
+      "gift_limit": "You already gifted a ruby today",
+      "not_friends": "You can only gift friends",
+      "generic": "Couldn't gift the ruby"
+    }
   }
 }
