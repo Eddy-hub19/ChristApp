@@ -2121,6 +2121,7 @@ export default function ChatPageDetails() {
         cameraY: state.cameraY,
         score: Math.max(0, Math.floor(state.score)),
         alive: Boolean(state.alive),
+        skin: typeof state.skin === "string" ? state.skin : undefined,
         emittedAt: Number.isFinite(state.emittedAt)
           ? Number(state.emittedAt)
           : undefined,

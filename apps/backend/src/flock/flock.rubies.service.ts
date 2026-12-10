@@ -1,3 +1,4 @@
+import { DOODLE_SKIN_PRICE, isDoodleSkinKey } from './doodle-skins';
 import {
   BadRequestException,
   ConflictException,
@@ -45,6 +46,7 @@ export type FlockErrorCode =
   | 'invalid_artifact'
   | 'skin_free'
   | 'already_owned'
+  | 'invalid_doodle_skin'
   | 'not_enough'
   | 'reason_required'
   | 'invalid_amount'
@@ -238,6 +240,45 @@ export class FlockRubiesService {
       if (done) return { emeralds: 0 };
       const r = await this.grantEmeraldsInTx(tx, userId, emeralds, EmeraldReason.DOODLE_WIN, dayKey, now);
       return { emeralds: r.amount };
+    });
+  }
+
+  /** Купленные скины овечки в «Дудле» и баланс рубинов. */
+  async doodleSkins(userId: string) {
+    const [rows, profile] = await Promise.all([
+      this.prisma.doodleSkinPurchase.findMany({ where: { userId }, select: { skinKey: true } }),
+      this.prisma.flockProfile.findUnique({ where: { userId }, select: { rubies: true } }),
+    ]);
+    return { rubies: profile?.rubies ?? 0, owned: rows.map((r) => r.skinKey), price: DOODLE_SKIN_PRICE };
+  }
+
+  private readonly doodleOwnedCache = new Map<string, { at: number; keys: string[] }>();
+
+  /** Скин, который можно показать сопернику: только купленный (иначе 'default'). Ответ кэшируется на минуту: проверка идёт на каждом тике состояния игры. */
+  async doodleSkinToShow(userId: string, skin: unknown, now = Date.now()): Promise<string> {
+    if (!isDoodleSkinKey(skin)) return 'default';
+    let hit = this.doodleOwnedCache.get(userId);
+    if (!hit || now - hit.at > 60_000) {
+      const rows = await this.prisma.doodleSkinPurchase.findMany({ where: { userId }, select: { skinKey: true } });
+      hit = { at: now, keys: rows.map((r) => r.skinKey) };
+      if (this.doodleOwnedCache.size > 2000) this.doodleOwnedCache.clear();
+      this.doodleOwnedCache.set(userId, hit);
+    }
+    return hit.keys.includes(skin) ? skin : 'default';
+  }
+
+  /** Покупка скина «Дудла» за DOODLE_SKIN_PRICE рубинов: баланс, запись покупки и журнал - в одной транзакции под блокировкой профиля. */
+  async buyDoodleSkin(userId: string, skinKey: unknown) {
+    if (!isDoodleSkinKey(skinKey)) throw fail(BadRequestException, 'invalid_doodle_skin');
+    return this.prisma.$transaction(async (tx) => {
+      const balance = await this.lockProfile(tx, userId);
+      const owned = await tx.doodleSkinPurchase.findUnique({ where: { userId_skinKey: { userId, skinKey } } });
+      if (owned) throw fail(ConflictException, 'already_owned');
+      if (balance < DOODLE_SKIN_PRICE) throw fail(BadRequestException, 'not_enough', { missing: DOODLE_SKIN_PRICE - balance });
+      await tx.doodleSkinPurchase.create({ data: { userId, skinKey, price: DOODLE_SKIN_PRICE } });
+      const next = await this.apply(tx, userId, balance, { delta: -DOODLE_SKIN_PRICE, reason: RubyReason.DOODLE_SKIN, note: `doodle-skin:${skinKey}` });
+      this.doodleOwnedCache.delete(userId);
+      return { rubies: next, skinKey };
     });
   }
 

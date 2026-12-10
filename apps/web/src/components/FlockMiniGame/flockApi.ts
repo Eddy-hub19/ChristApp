@@ -73,6 +73,10 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const fetchFlockMe = () => call<FlockMe>("/me");
+
+/** Скины овечки в «Дудле» (баланс рубинов, купленные ключи, цена). */
+export const fetchDoodleSkins = () => call<{ rubies: number; owned: string[]; price: number }>("/doodle/skins");
+export const buyDoodleSkin = (key: string) => call<{ rubies: number; skinKey: string }>(`/doodle/skins/${encodeURIComponent(key)}/buy`, { method: "POST" });
 export const fetchFlockDaily = () => call<FlockDailyBoard>("/daily");
 /** Покупка скіна; `currency` лише для «Святкових» (рубіни за замовчуванням або смарагди), решта скінів за смарагди не продається. */
 export const buyFlockSkin = (skinId: number, currency: "ruby" | "emerald" = "ruby") =>

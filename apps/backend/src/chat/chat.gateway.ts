@@ -136,6 +136,7 @@ type DoodleStatePayload = {
     alive?: boolean;
     rubies?: number;
     emittedAt?: number;
+    skin?: unknown;
   };
 };
 
@@ -1342,10 +1343,12 @@ export class ChatGateway
       })();
     }
 
+    const skin = await this.flockRubies.doodleSkinToShow(user.id, state.skin).catch(() => 'default');
     this.server.to(roomId).emit('doodle-state-updated', {
       roomId,
       userId: user.id,
       state: {
+        skin,
         x,
         y,
         cameraY,
