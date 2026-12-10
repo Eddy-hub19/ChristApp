@@ -3,13 +3,13 @@
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
 import { getInitials } from "@/lib/utils";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
-import { formatLastSeenRelative } from "@/lib/chatLastSeenFormat";
+import { formatLastSeenExact, formatLastSeenRelative } from "@/lib/chatLastSeenFormat";
 import { activitySectionOf, sortByActivity, type ActivitySection } from "@/lib/memberActivity";
 import { useSettledOrder } from "@/hooks/useSettledOrder";
 import { isTesterUsername } from "@/lib/testerUsers";
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "framer-motion";
 import { Search, X } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import styles from "./OnlineUsersDrawer.module.scss";
@@ -29,6 +29,8 @@ type OnlineUsersDrawerProps = {
   open?: boolean;
   title?: string;
   participants: DrawerUser[];
+  /** Личный чат: «был(а) в сети сегодня в 14:30» вместо «3 ч назад». */
+  exactLastSeen?: boolean;
   onClose?: () => void;
   onParticipantClick?: (participant: DrawerUser) => void;
 };
@@ -54,10 +56,12 @@ export default function OnlineUsersDrawer({
   open,
   title = "Участники",
   participants,
+  exactLastSeen = false,
   onClose,
   onParticipantClick,
 }: OnlineUsersDrawerProps) {
   const t = useTranslations("chat");
+  const locale = useLocale();
   const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState("");
   /** «Був у мережі N хв тому» — оновлюємо раз на хвилину, а не на кожен рендер. */
@@ -122,6 +126,14 @@ export default function OnlineUsersDrawer({
   const statusText = (participant: DrawerUser) => {
     if (participant.isOnline) return t("onlineShort");
     if (!participant.lastSeenAt) return t("lastSeenLongAgo");
+    if (exactLastSeen) {
+      return formatLastSeenExact(participant.lastSeenAt, nowMs, locale, {
+        justNow: () => t("lastSeenJustNow"),
+        today: (time) => t("lastSeenExactToday", { time }),
+        yesterday: (time) => t("lastSeenExactYesterday", { time }),
+        onDate: (date, time) => t("lastSeenExactDate", { date, time }),
+      });
+    }
     return formatLastSeenRelative(participant.lastSeenAt, nowMs, {
       justNow: () => t("lastSeenJustNow"),
       minutes: (count) => t("lastSeenMinutes", { count }),

@@ -45,7 +45,8 @@ import {
   stripLegacyReplyPrefix,
 } from "@/lib/legacyReplyPrefix";
 import { buildStickerMessagePayload } from "@/lib/stickerMessage";
-import { formatLastSeenRelative } from "@/lib/chatLastSeenFormat";
+import { formatLastSeenExact } from "@/lib/chatLastSeenFormat";
+import { isTesterUsername } from "@/lib/testerUsers";
 import { type StickerItem } from "@/components/StickerPicker/StickerPicker";
 import { fetchOlderRoomMessages } from "@/lib/chatMessagesApi";
 import ChatMessageSearch from "@/components/ChatMessageSearch/ChatMessageSearch";
@@ -621,6 +622,8 @@ export default function ChatPageDetails() {
     useState(false);
   const [onlineCount, setOnlineCount] = useState(0);
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
+  /** Все, кто сейчас в сети (не только друзья): для общего чата. */
+  const [globalOnlineIds, setGlobalOnlineIds] = useState<Set<string>>(new Set());
   const [lastSeenByUserId, setLastSeenByUserId] = useState<Map<string, string>>(
     () => new Map(),
   );
@@ -1822,6 +1825,15 @@ export default function ChatPageDetails() {
     };
     socket.on("onlineUsers", onOnlineUsers);
 
+    const onGlobalOnlineIds = (payload: { ids?: unknown }) => {
+      const ids = Array.isArray(payload?.ids)
+        ? payload.ids.filter((x): x is string => typeof x === "string")
+        : [];
+      const next = new Set(ids);
+      setGlobalOnlineIds((prev) => (areSetsEqual(prev, next) ? prev : next));
+    };
+    socket.on("globalOnlineIds", onGlobalOnlineIds);
+
     const onUserPresenceChanged = (payload: UserPresencePayload) => {
       if (!payload?.userId) return;
 
@@ -2140,6 +2152,7 @@ export default function ChatPageDetails() {
       socket.off("userInvitedToRoom", onInvitedToRoom);
       socket.off("onlineCount", onOnlineCount);
       socket.off("onlineUsers", onOnlineUsers);
+      socket.off("globalOnlineIds", onGlobalOnlineIds);
       socket.off("userPresenceChanged", onUserPresenceChanged);
       detachBubbleStyles();
       socket.off("userTyping", onUserTyping);
@@ -2473,7 +2486,11 @@ export default function ChatPageDetails() {
     if (roomId === GLOBAL_ROOM_ID) {
       return users.map((item) => ({
         ...item,
-        isOnline: onlineUserIds.has(item.id),
+        // общий чат: в сети все, кто онлайн (не только друзья); сам я - всегда в сети, пока страница открыта
+        isOnline:
+          onlineUserIds.has(item.id) ||
+          globalOnlineIds.has(item.id) ||
+          item.id === user?.id,
         lastSeenAt: laterIso(item.lastSeenAt, lastSeenByUserId.get(item.id)),
       }));
     }
@@ -2493,7 +2510,7 @@ export default function ChatPageDetails() {
       isOnline: onlineUserIds.has(item.id),
       lastSeenAt: laterIso(item.lastSeenAt, lastSeenByUserId.get(item.id)),
     }));
-  }, [directChatTargetUser, lastSeenByUserId, onlineUserIds, roomId, user, users]);
+  }, [directChatTargetUser, globalOnlineIds, lastSeenByUserId, onlineUserIds, roomId, user, users]);
   const headerAvatarSrc = useMemo(() => {
     if (isShareWithJesusView) {
       return "/jesus-say.svg";
@@ -2594,7 +2611,9 @@ export default function ChatPageDetails() {
   const isDirectTargetOnline = Boolean(
     directChatTargetUserId && onlineUserIds.has(directChatTargetUserId),
   );
-  const globalOnlineCount = onlineCount;
+  // «1/120 в сети»: онлайн из всех участников общего чата (без тестовых аккаунтов, как в списке участников)
+  const globalMembersTotal = users.filter((u) => !isTesterUsername(u.username)).length;
+  const globalOnlineCount = Math.max(onlineCount, globalOnlineIds.size);
   const directTargetLastSeenAt = directChatTargetUserId
     ? (lastSeenByUserId.get(directChatTargetUserId) ??
       directChatTargetUser?.lastSeenAt ??
@@ -2632,11 +2651,12 @@ export default function ChatPageDetails() {
       return t("offline");
     }
 
-    const formatted = formatLastSeenRelative(lastSeenIso, nowTs, {
+    // личка: друг видит, КОГДА именно собеседник был в сети («сегодня в 14:30»)
+    const formatted = formatLastSeenExact(lastSeenIso, nowTs, lang, {
       justNow: () => t("lastSeenJustNow"),
-      minutes: (count) => t("lastSeenMinutes", { count }),
-      hours: (count) => t("lastSeenHours", { count }),
-      days: (count) => t("lastSeenDays", { count }),
+      today: (time) => t("lastSeenExactToday", { time }),
+      yesterday: (time) => t("lastSeenExactYesterday", { time }),
+      onDate: (date, time) => t("lastSeenExactDate", { date, time }),
     });
 
     if (!formatted) {
@@ -2653,7 +2673,9 @@ export default function ChatPageDetails() {
       : voiceRecordingStatusLine
         ? voiceRecordingStatusLine
         : roomId === GLOBAL_ROOM_ID
-          ? t("usersOnlineCount", { count: globalOnlineCount })
+          ? globalMembersTotal > 0
+            ? t("usersOnlineOfTotal", { online: Math.min(globalOnlineCount, globalMembersTotal), total: globalMembersTotal })
+            : t("usersOnlineCount", { count: globalOnlineCount })
           : routeRoomId === SHARE_WITH_JESUS_SLUG ||
               roomRawTitle.startsWith(SHARE_WITH_JESUS_ROOM_PREFIX)
             ? t("shareJesusNotesHint")
@@ -4058,6 +4080,7 @@ export default function ChatPageDetails() {
                 open
                 onClose={() => setIsParticipantsDrawerOpen(false)}
                 participants={participants}
+                exactLastSeen={roomId !== GLOBAL_ROOM_ID}
                 title={t("participantsTitle")}
                 onParticipantClick={handleParticipantClick}
               />
@@ -4156,6 +4179,7 @@ export default function ChatPageDetails() {
           open={participantsOverlayOpen}
           onClose={() => setIsParticipantsDrawerOpen(false)}
           participants={participants}
+          exactLastSeen={roomId !== GLOBAL_ROOM_ID}
           title={t("participantsTitle")}
           onParticipantClick={handleParticipantClick}
         />
