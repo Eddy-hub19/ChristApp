@@ -35,7 +35,9 @@ import FlockRaceHud, { RaceResultsCard } from "./FlockRaceHud";
 import type { RaceHudData, RaceResults, RaceToast } from "./flockRace";
 import { applyReward, hudOf, type RaceEventMsg } from "./flockRaceNet";
 import FlockCastlesLobby from "./FlockCastlesLobby";
-import FlockChatFeed, { FEED_MAX, type FeedItem } from "./FlockChatFeed";
+import FlockChatFeed from "./FlockChatFeed";
+import FlockCustomInput from "./FlockCustomInput";
+import { feedStore } from "./flockFeedStore";
 import FlockCastleHud, { CastleEndCard, type CastleHudData } from "./FlockCastleHud";
 import type { CastleEndInfo, CastleEvent, CastleRewardInfo, CastlesGameConfig, Team } from "./flockCastles";
 import castleStyles from "./FlockCastles.module.scss";
@@ -289,10 +291,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   const [phraseCooldown, setPhraseCooldown] = useState(false);
   const [hideOthersPhrases, setHideOthersPhrases] = useState(false);
   /** Стрічка повідомлень арени (останні FEED_MAX; лише пам'ять клієнта). */
-  const [feed, setFeed] = useState<FeedItem[]>([]);
-  const feedIdRef = useRef(0);
   /** Свій текст: поле вводу, пауза між повідомленнями, відмова сервера й висота клавіатури (visualViewport). */
-  const [customText, setCustomText] = useState("");
   const [customCooldown, setCustomCooldown] = useState(false);
   const [sayNotice, setSayNotice] = useState<string | null>(null);
   const [kbInset, setKbInset] = useState(0);
@@ -326,7 +325,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
       seenBeforeRef.current = null;
       setAnnouncement(null);
       setInfoOpen(false);
-      setFeed([]);
+      feedStore.clear();
       setArtifactsOpen(false);
       setSoundOpen(false);
       return;
@@ -629,8 +628,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         onZorepad: () => setZorepad(Date.now()),
         onBridgeBlocked: () => setBridgeHint(Date.now()),
         onFeed: (m) => {
-          const id = ++feedIdRef.current;
-          setFeed((prev) => [...prev.slice(-(FEED_MAX - 1)), { id, pid: m.p, name: m.n, team: m.k, phrase: m.i, text: m.x, at: Date.now() }]);
+          feedStore.push({ pid: m.p, name: m.n, team: m.k, phrase: m.i, text: m.x, at: Date.now() });
         },
         onSayRejected: (reason) => setSayNotice(t(`phrases.rejected.${reason}`)),
         onBoss: (e) => setBossMsg({ id: Date.now(), kind: e.kind, name: e.name }),
@@ -1403,6 +1401,17 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     const release = () => {
       sprintHeldRef.current = false;
     };
+    // приложение свёрнуто: pointerup/keyup не придут - отпускаем джойстик и кнопки, иначе овечка «едет» сама, пока игрок в другом приложении
+    const onHidden = () => {
+      if (document.visibilityState !== "hidden") return;
+      sprintHeldRef.current = false;
+      throwHeldRef.current = false;
+      stickRef.current = null;
+      dirRef.current = { angle: dirRef.current.angle, power: 0 };
+      if (stickBaseRef.current) stickBaseRef.current.style.display = "none";
+    };
+    document.addEventListener("visibilitychange", onHidden);
+    window.addEventListener("pagehide", onHidden);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     const releasePointer = (e: PointerEvent) => {
@@ -1420,6 +1429,8 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", release);
+      document.removeEventListener("visibilitychange", onHidden);
+      window.removeEventListener("pagehide", onHidden);
       sprintHeldRef.current = false;
     };
   }, [open, playing, handleClose]);
@@ -1475,19 +1486,27 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     return () => clearTimeout(id);
   }, [sayNotice]);
 
-  const submitCustom = (e: React.FormEvent) => {
-    e.preventDefault();
-    const text = customText.replace(/\s+/g, " ").trim();
-    if (!text || customCooldown) return;
+  // обработчики стабильны (useCallback), чтобы поле ввода (memo) не перерисовывалось вместе с игрой
+  const sendCustom = useCallback((text: string) => {
     clientRef.current?.sendText(text);
-    setCustomText("");
     setCustomCooldown(true);
     setTimeout(() => setCustomCooldown(false), CUSTOM_COOLDOWN_MS);
     // після відправки панель закривається, клавіатура ховається, керування повертається
     customInputRef.current?.blur();
     typingRef.current = false;
     setPhrasesOpen(false);
-  };
+  }, []);
+  const onCustomFocus = useCallback(() => {
+    typingRef.current = true;
+    clientRef.current?.sendTyping(true);
+    stickRef.current = null;
+    dirRef.current = { angle: dirRef.current.angle, power: 0 };
+    if (stickBaseRef.current) stickBaseRef.current.style.display = "none";
+  }, []);
+  const onCustomBlur = useCallback(() => {
+    typingRef.current = false;
+    clientRef.current?.sendTyping(false);
+  }, []);
 
   const sendPhrase = (id: number) => {
     setPhrasesOpen(false);
@@ -1831,7 +1850,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
           <canvas ref={miniRef} className={styles.minimap} style={{ width: MINIMAP_SIZE, height: MINIMAP_SIZE }} aria-hidden />
 
           <div className={`${styles.leftStack} ${hud.circle ? styles.leftStackBelowBanner : ""}`}>
-          <FlockChatFeed items={feed} selfPid={hud.selfPid} lang={toPhraseLang(locale)} hideOthers={hideOthersPhrases} />
+          <FlockChatFeed selfPid={hud.selfPid} lang={toPhraseLang(locale)} hideOthers={hideOthersPhrases} />
           {hud.effects.length > 0 ? (
             <ul className={styles.effects}>
               {hud.effects.map((e) => (
@@ -1945,42 +1964,13 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                   </button>
                 ))}
               </div>
-              <form className={styles.customRow} onSubmit={submitCustom}>
-                <input
-                  ref={customInputRef}
-                  className={styles.customInput}
-                  value={customText}
-                  maxLength={CUSTOM_MAX_LEN}
-                  onChange={(e) => {
-                    setCustomText(e.target.value.slice(0, CUSTOM_MAX_LEN));
-                    clientRef.current?.sendTyping(true);
-                  }}
-                  onFocus={() => {
-                    typingRef.current = true;
-                    clientRef.current?.sendTyping(true);
-                    stickRef.current = null;
-                    dirRef.current = { angle: dirRef.current.angle, power: 0 };
-                    if (stickBaseRef.current) stickBaseRef.current.style.display = "none";
-                  }}
-                  onBlur={() => {
-                    typingRef.current = false;
-                    clientRef.current?.sendTyping(false);
-                  }}
-                  placeholder={t("phrases.customPlaceholder")}
-                  aria-label={t("phrases.customLabel")}
-                  enterKeyHint="send"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  spellCheck={false}
-                />
-                <button type="submit" className={styles.customSend} disabled={!customText.trim() || customCooldown} aria-label={t("phrases.customSend")} title={t("phrases.customSend")}>
-                  {t("phrases.customSend")}
-                </button>
-              </form>
-              <div className={styles.customCount} aria-live="off">
-                {customText.length}/{CUSTOM_MAX_LEN}
-                {customCooldown ? ` · ${t("phrases.customWait")}` : ""}
-              </div>
+              <FlockCustomInput
+                inputRef={customInputRef}
+                cooldown={customCooldown}
+                onSend={sendCustom}
+                onFocusInput={onCustomFocus}
+                onBlurInput={onCustomBlur}
+              />
               <label className={styles.phrasesToggle}>
                 <input type="checkbox" checked={hideOthersPhrases} onChange={(e) => toggleHidePhrases(e.target.checked)} />
                 <span>{t("phrases.hideOthers")}</span>

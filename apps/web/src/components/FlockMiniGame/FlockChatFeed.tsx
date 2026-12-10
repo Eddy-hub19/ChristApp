@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronDown, MessageCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { phraseById, type PhraseLang } from "./flockPhrases";
+import { feedStore, FEED_MAX } from "./flockFeedStore";
 import styles from "./FlockChatFeed.module.scss";
 
 /** Одне повідомлення стрічки: id готової фрази (phrase > 0) або свій текст; team - колір ніка в «Замках». */
@@ -17,8 +18,8 @@ export interface FeedItem {
   at: number;
 }
 
-/** Скільки останніх повідомлень тримає клієнт. */
-export const FEED_MAX = 30;
+/** Скільки останніх повідомлень тримає клієнт: див. flockFeedStore. */
+export { FEED_MAX };
 const COLLAPSED_KEY = "christapp:flockFeedCollapsed";
 const TICK_MS = 5000;
 
@@ -30,7 +31,6 @@ const shortName = (name: string) => {
 };
 
 type Props = {
-  items: FeedItem[];
   selfPid: number;
   lang: PhraseLang;
   /** «Ховати чужі фрази»: чужі повідомлення в стрічці теж ховаються. */
@@ -41,7 +41,8 @@ type Props = {
  * Сворачиваемая стрічка повідомлень арени під індикаторами бонусів: згорнута - «Чат» з лічильником нових, розгорнута -
  * останні повідомлення (ник, текст, час), що прокручуються. Стан згортання - у localStorage (за замовчуванням згорнута).
  */
-export default function FlockChatFeed({ items, selfPid, lang, hideOthers }: Props) {
+function FlockChatFeed({ selfPid, lang, hideOthers }: Props) {
+  const items = useSyncExternalStore(feedStore.subscribe, feedStore.getSnapshot, feedStore.getServerSnapshot);
   const t = useTranslations("flock.feed");
   const [collapsed, setCollapsed] = useState(true);
   const [seen, setSeen] = useState(0);
@@ -129,3 +130,6 @@ export default function FlockChatFeed({ items, selfPid, lang, hideOthers }: Prop
     </section>
   );
 }
+
+/** memo: родитель (вся игра) перерисовывается 4 раза в секунду, а лента от этого - нет (пропсы примитивны). */
+export default memo(FlockChatFeed);

@@ -203,6 +203,8 @@ class Arena {
   readonly phase = { think: 0, world: 0, encode: 0, send: 0 };
   readonly lateness = { sum: 0, max: 0, over50: 0, n: 0 };
   packets = 0;
+  /** Скільки разів обробка бота кидала помилку (захист від каскаду). */
+  botErrors = 0;
   private expectedAt = 0;
   private lastBoardAt = -Infinity;
   private lastFriendsAt = -Infinity;
@@ -1104,6 +1106,7 @@ class Arena {
       this.syncBots();
     }
     for (const id of this.bots) {
+      try {
       const p = w.players.get(id);
       if (!p) continue;
       if (this.castle) {
@@ -1126,6 +1129,11 @@ class Arena {
         continue;
       }
       thinkBot(w, p, this.rng);
+      } catch (e) {
+        // помилка в одному боті не валить тік і нікого не видаляє
+        this.botErrors++;
+        if (this.botErrors <= 3 || this.botErrors % 1000 === 0) console.error(`flock: bot ${id} think failed (${this.botErrors}): ${String(e)}`);
+      }
     }
     if (this.coliseum) for (const id of this.coliseum.mobIds()) { const m = w.players.get(id); if (m) thinkMob(w, m); }
     this.stepRoundPre();
@@ -1242,6 +1250,7 @@ class Arena {
     for (const s of this.sessions.values()) {
       const key = s.connKey;
       if (!key) continue; // у паузі: нікуди слати
+      if (s.pausedUntil !== null) continue; // клієнт «пішов» (згорнув застосунок): зайвих даних не шлемо, повний знімок прийде з `back`
       const p = w.players.get(s.pid);
       if (!p) continue;
       // рекорди дня й серія першого місця не враховують масу зі скринь («Острів скарбів»)
@@ -2134,6 +2143,7 @@ export class FlockManager {
       s.inputCount = 0;
     }
     if (++s.inputCount > 40) return;
+    if (s.pausedUntil !== null) return; // пізній ввід від клієнта, що вже «пішов»
     s.lastInputAt = t;
     if (Number.isFinite(aspect)) {
       s.aspect = Math.max(C.aspectMin, Math.min(C.aspectMax, aspect));
@@ -2281,6 +2291,36 @@ export class FlockManager {
     s.connKey = null;
     s.pausedUntil = this.now() + C.resumePauseMs;
     s.arena.world.pausePlayer(s.pid);
+  }
+
+  /**
+   * Клієнт згорнув застосунок/вкладку, але сокет ще живий (iOS і Android рвуть його не одразу). Овечку ставимо на паузу
+   * одразу (її не можна з'їсти, поки гравця нема), стан більше не шлемо. Сесія живе resumePauseMs, як при розриві.
+   * Мертвих і гонку не чіпаємо.
+   */
+  away(connKey: string) {
+    const s = this.byConn.get(connKey);
+    if (!s || s.pausedUntil !== null || s.arena.race) return;
+    const p = s.arena.world.players.get(s.pid);
+    if (!p || !p.alive || C.resumePauseMs <= 0) return;
+    s.pausedUntil = this.now() + C.resumePauseMs;
+    s.arena.world.pausePlayer(s.pid);
+  }
+
+  /** Клієнт повернувся на цьому ж сокеті: знімаємо паузу, шлемо свіжий повний знімок (без відтворення пропущеного). */
+  back(connKey: string): boolean {
+    const s = this.byConn.get(connKey);
+    if (!s || s.pausedUntil === null || s.connKey !== connKey) return false;
+    s.pausedUntil = null;
+    s.lastInputAt = this.now();
+    s.inputWindowStart = this.now();
+    s.inputCount = 0;
+    s.knownChunks.clear();
+    s.knownPlayers.clear();
+    s.phraseSent.clear();
+    s.friendsSent = '\0';
+    s.arena.world.resumePlayer(s.pid, C.resumeShieldMs);
+    return true;
   }
 
   /** Явний вихід (хрестик): одразу, без паузи. */
