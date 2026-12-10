@@ -2471,7 +2471,9 @@
       "modeSoloDesc": "20 questions, including hard ones",
       "modeFriend": "Race a friend",
       "modeFriendDesc": "Same questions for both: the more accurate and faster one wins",
-      "chooseTitle": "How do we play?"
+      "chooseTitle": "How do we play?",
+      "modePairs": "Match the pair",
+      "modePairsDesc": "Match characters with books of the Bible"
     }
   },
   "globalGames": {
@@ -2899,6 +2901,22 @@
     "resultTop": "Excellent knowledge of Scripture!",
     "resultGood": "Good result!",
     "resultTry": "Give it another try",
+    "pairs": {
+      "title": "Match the pair",
+      "hint": "Match the character with the right book",
+      "colLeft": "Character",
+      "colRight": "Book",
+      "progress": "{found}/{total}",
+      "wrong": "Wrong pair",
+      "right": "Correct",
+      "rightSr": "correct",
+      "wrongSr": "wrong",
+      "restart": "Start over",
+      "again": "Play again",
+      "doneTitle": "All pairs found!",
+      "mistakes": "Mistakes: {count}",
+      "time": "Time: {time}"
+    },
     "duelTitle": "Speed quiz",
     "lobbyHint": "Waiting for your opponent: once both press “Ready”, a {total}-question round starts. The faster the right answer, the more points.",
     "ready": "I'm ready",

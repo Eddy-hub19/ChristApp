@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Gamepad2, User, Users } from "lucide-react";
+import { ArrowLeft, Gamepad2, Link2, User, Users } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import Sheet from "@/components/Cinema/Sheet";
@@ -21,6 +21,7 @@ import QuizIcon from "@/components/BibleQuiz/QuizIcon";
 import styles from "./games.module.scss";
 
 const BibleQuiz = dynamic(() => import("@/components/BibleQuiz/BibleQuiz"), { ssr: false });
+const BibleQuizPairs = dynamic(() => import("@/components/BibleQuiz/BibleQuizPairs"), { ssr: false });
 const DoodleMiniGame = dynamic(() => import("@/components/DoodleMiniGame/DoodleMiniGame"), { ssr: false });
 
 /** Ігри, що запускаються одразу з цієї сторінки без співрозмовника. */
@@ -39,6 +40,7 @@ export default function GamesPage() {
   const [inviteGuess, setInviteGuess] = useState(false);
   const [quizChoice, setQuizChoice] = useState(false);
   const [inviteQuiz, setInviteQuiz] = useState(false);
+  const [quizPairsOpen, setQuizPairsOpen] = useState(false);
   const { people, isLoading: peopleLoading } = usePeopleDirectory(user?.id);
 
   // Перехід із меню ігор загального чату: /games?play=puzzle одразу запускає гру.
@@ -182,6 +184,20 @@ export default function GamesPage() {
               <small>{t("quiz.modeFriendDesc")}</small>
             </span>
           </button>
+          <button
+            type="button"
+            className={styles.modeBtn}
+            onClick={() => {
+              setQuizChoice(false);
+              setQuizPairsOpen(true);
+            }}
+          >
+            <Link2 size={22} aria-hidden />
+            <span>
+              <strong>{t("quiz.modePairs")}</strong>
+              <small>{t("quiz.modePairsDesc")}</small>
+            </span>
+          </button>
         </div>
       </Sheet>
       <GameInvitePicker
@@ -197,6 +213,7 @@ export default function GamesPage() {
       />
 
       {soloGame === "quiz" ? <BibleQuiz open onClose={closeSolo} /> : null}
+      {quizPairsOpen ? <BibleQuizPairs open onClose={() => setQuizPairsOpen(false)} /> : null}
       {soloGame === "doodle" ? (
         <DoodleMiniGame
           key={doodleKey}
