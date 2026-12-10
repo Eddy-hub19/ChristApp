@@ -273,23 +273,44 @@ export function drawCottageSmoke(ctx: CanvasRenderingContext2D, thorns: readonly
 }
 
 // ---------- снежки ----------
+/** Видимость снежка на белом снегу: тёмно-синий контур и мягкая тень (всё запекается в спрайт, в кадре только drawImage). */
+export const SNOW_BALL_OUTLINE = "rgba(38,76,140,0.95)";
+export const SNOW_BALL_OUTLINE_W = 3.5;
+export const SNOW_BALL_SHADOW = "rgba(40,70,120,0.5)";
+/** Хвост полёта: число копий и шаг по времени (с). */
+export const SNOW_TRAIL_STEPS = 3;
+export const SNOW_TRAIL_DT = 0.024;
+
 const ballSprite = () =>
   sprite("snowball", 64, 64, (c) => {
     c.translate(32, 32);
-    c.fillStyle = "rgba(90,120,170,0.35)";
+    c.fillStyle = SNOW_BALL_SHADOW;
     c.beginPath();
-    c.ellipse(3, 20, 18, 7, 0, 0, TAU);
+    c.ellipse(3, 19, 17, 7, 0, 0, TAU);
     c.fill();
     const g = c.createRadialGradient(-6, -8, 2, 0, 0, 22);
     g.addColorStop(0, "#ffffff");
-    g.addColorStop(0.6, "#eaf3ff");
-    g.addColorStop(1, "#b9d2ee");
+    g.addColorStop(0.6, "#e6f0ff");
+    g.addColorStop(1, "#a9c6ea");
     c.fillStyle = g;
     c.beginPath();
-    c.arc(0, 0, 21, 0, TAU);
+    c.arc(0, 0, 20, 0, TAU);
     c.fill();
-    c.strokeStyle = "rgba(120,160,210,0.7)";
-    c.lineWidth = 2;
+    c.strokeStyle = SNOW_BALL_OUTLINE;
+    c.lineWidth = SNOW_BALL_OUTLINE_W;
+    c.stroke();
+  });
+
+/** Хвост: голубоватый кружок с тёмным контуром, чтобы след читался и на белом. */
+const trailSprite = () =>
+  sprite("snowball-trail", 64, 64, (c) => {
+    c.translate(32, 32);
+    c.fillStyle = "rgba(120,170,235,0.9)";
+    c.beginPath();
+    c.arc(0, 0, 18, 0, TAU);
+    c.fill();
+    c.strokeStyle = "rgba(38,76,140,0.9)";
+    c.lineWidth = 3;
     c.stroke();
   });
 
@@ -344,14 +365,15 @@ export function drawSnowBalls(ctx: CanvasRenderingContext2D, balls: Iterable<Sno
 /** Снежки в полёте: прямая от точки броска; за ними короткий след. */
 export function drawSnowShots(ctx: CanvasRenderingContext2D, shots: Iterable<SnowShot>, nowMs: number, radius: number) {
   const img = ballSprite();
+  const tr = trailSprite();
   for (const s of shots) {
     const t = Math.min((nowMs - s.at) / 1000, s.life / 1000);
     if (t < 0) continue;
-    for (let k = 4; k >= 1; k--) {
-      const tt = Math.max(0, t - k * 0.018);
-      ctx.globalAlpha = 0.14 * (5 - k);
-      const r = radius * (1 - k * 0.12);
-      ctx.drawImage(img, s.x0 + s.vx * tt - r, s.y0 + s.vy * tt - r, r * 2, r * 2);
+    for (let k = SNOW_TRAIL_STEPS; k >= 1; k--) {
+      const tt = Math.max(0, t - k * SNOW_TRAIL_DT);
+      ctx.globalAlpha = 0.16 * (SNOW_TRAIL_STEPS + 1 - k);
+      const r = radius * (1 - k * 0.16);
+      ctx.drawImage(tr, s.x0 + s.vx * tt - r, s.y0 + s.vy * tt - r, r * 2, r * 2);
     }
     ctx.globalAlpha = 1;
     ctx.drawImage(img, s.x0 + s.vx * t - radius, s.y0 + s.vy * t - radius, radius * 2, radius * 2);

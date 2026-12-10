@@ -521,7 +521,7 @@ function drawRainOverlay(ctx: CanvasRenderingContext2D, m: FlockModel, W: number
 }
 
 /** Радиус снежка на экране игры (мировые единицы): чуть меньше самой мелкой клетки. */
-const SNOW_BALL_R = 15;
+const SNOW_BALL_R = 17;
 
 /** Скільки CSS px має шрифт хмаринки фрази на екрані (розмір не залежить від масштабу камери). */
 const BUBBLE_FONT_PX = 14;
