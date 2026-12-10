@@ -35,6 +35,7 @@ import { WatchPartyService } from 'src/watch-party/watch-party.service';
 import { AdminStatsService } from './admin-stats.service';
 import { AdminOverviewService } from './admin-overview.service';
 import { AdminAnnouncementsService } from './admin-announcements.service';
+import { normalizeAnnouncementHref, normalizeAnnouncementTitle } from './announcement-fields';
 import { resolveGlobalRoomId } from 'src/config/global-room';
 import { PUBLIC_USER_SELECT } from 'src/common/public-user';
 
@@ -296,11 +297,15 @@ export class AdminController {
    */
   @Post('announcements')
   async createAnnouncement(
-    @Body() body: { text?: unknown; banner?: unknown; chat?: unknown; hours?: unknown },
+    @Body() body: { text?: unknown; title?: unknown; actionHref?: unknown; banner?: unknown; chat?: unknown; hours?: unknown },
     @Req() req: Request,
   ) {
     const text = typeof body?.text === 'string' ? body.text.trim() : '';
     if (!text || text.length > 500) throw new BadRequestException('invalid_text');
+    const title = normalizeAnnouncementTitle(body?.title);
+    if (!title.ok) throw new BadRequestException('invalid_title');
+    const actionHref = normalizeAnnouncementHref(body?.actionHref);
+    if (!actionHref.ok) throw new BadRequestException('invalid_action_href');
     const banner = body?.banner === true;
     const chat = body?.chat === true;
     if (!banner && !chat) throw new BadRequestException('no_channel');
@@ -318,7 +323,7 @@ export class AdminController {
 
     let bannerId: string | null = null;
     if (banner) {
-      bannerId = (await this.announcements.createBanner(text, hours, actor.id)).id;
+      bannerId = (await this.announcements.createBanner(text, hours, actor.id, title.value, actionHref.value)).id;
     }
     let messageId: string | null = null;
     if (chat) {

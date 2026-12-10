@@ -817,6 +817,10 @@ model LopukhinCommentary {
 model Announcement {
   id        String   @id @default(uuid())
   text      String
+  /// Короткий заголовок плашки (необязательный; у старых объявлений его нет).
+  title     String?
+  /// Внутренний путь приложения для кнопки действия, например /games/flock (необязательный).
+  actionHref String?
   createdAt DateTime @default(now())
   expiresAt DateTime
   createdBy String?

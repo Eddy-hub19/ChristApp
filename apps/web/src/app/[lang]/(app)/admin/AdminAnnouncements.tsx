@@ -14,6 +14,14 @@ import styles from "./admin.module.scss";
 
 const TEXT_MAX = 500;
 const HOURS = [1, 6, 24, 72, 168] as const;
+const TITLE_MAX = 60;
+/** Внутренние маршруты для кнопки на плашке (подписи - в messages: admin.announce.action*). */
+const ACTIONS = [
+  { href: "", key: "actionNone" },
+  { href: "/games/flock", key: "actionFlock" },
+  { href: "/bible", key: "actionBible" },
+  { href: "/music", key: "actionMusic" },
+] as const;
 
 /** Объявление для всех: баннер вверху приложения (на выбранный срок) и/или сообщение в общий чат от имени админа. */
 export default function AdminAnnouncements() {
@@ -21,6 +29,8 @@ export default function AdminAnnouncements() {
   const lang = useLocale();
   const queryClient = useQueryClient();
   const [text, setText] = useState(t("defaultText"));
+  const [title, setTitle] = useState("");
+  const [actionHref, setActionHref] = useState("");
   const [banner, setBanner] = useState(true);
   const [chat, setChat] = useState(false);
   const [hours, setHours] = useState<number>(24);
@@ -33,7 +43,7 @@ export default function AdminAnnouncements() {
   };
 
   const send = useMutation({
-    mutationFn: () => sendAdminAnnouncement({ text: text.trim(), banner, chat, hours }),
+    mutationFn: () => sendAdminAnnouncement({ text: text.trim(), banner, chat, hours, ...(banner && title.trim() ? { title: title.trim() } : {}), ...(banner && actionHref ? { actionHref } : {}) }),
     onSuccess: () => {
       setDone(true);
       refresh();
@@ -50,6 +60,20 @@ export default function AdminAnnouncements() {
     <section className={styles.section}>
       <h3 className={styles.sectionTitle}>{t("title")}</h3>
       <p className={styles.meta}>{t("hint")}</p>
+
+      <label className={styles.section}>
+        <span className={styles.sectionState}>{t("titleLabel")}</span>
+        <input
+          className={styles.field}
+          style={{ padding: "0 12px", minHeight: 44 }}
+          value={title}
+          maxLength={TITLE_MAX}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            setDone(false);
+          }}
+        />
+      </label>
 
       <label className={styles.section}>
         <span className={styles.sectionState}>{t("text")}</span>
@@ -76,6 +100,17 @@ export default function AdminAnnouncements() {
           {t("channelChat")}
         </button>
       </div>
+
+      {banner ? (
+        <div className={styles.pills} role="group" aria-label={t("actionLabel")}>
+          <span className={styles.sectionState}>{t("actionLabel")}:</span>
+          {ACTIONS.map((a) => (
+            <button key={a.key} type="button" aria-pressed={actionHref === a.href} className={`${styles.filterPill} ${actionHref === a.href ? styles.filterPillActive : ""}`} onClick={() => setActionHref(a.href)}>
+              {t(a.key)}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {banner ? (
         <div className={styles.pills} role="group" aria-label={t("hours")}>
@@ -115,7 +150,7 @@ export default function AdminAnnouncements() {
       <ul className={styles.topList}>
         {(list.data ?? []).map((a) => (
           <li key={a.id} className={styles.topRow}>
-            <span className={styles.topLabel}>{a.text}</span>
+            <span className={styles.topLabel}>{a.title ? `${a.title}: ` : ""}{a.text}</span>
             <span className={styles.topValue}>
               {a.active ? `${t("activeNow")} · ${t("until", { time: timeFmt(a.expiresAt) })}` : timeFmt(a.createdAt)}
               {a.active ? (
