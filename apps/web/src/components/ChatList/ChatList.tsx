@@ -20,6 +20,7 @@ import { Link } from "@/i18n/navigation";
 import styles from "@/components/ChatList/ChatList.module.scss";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
 import FlockResumeBanner from "@/components/FlockMiniGame/FlockResumeBanner";
+import AnnouncementBanner from "@/components/AnnouncementBanner/AnnouncementBanner";
 import { GLOBAL_ROOM_ID, SHARE_WITH_JESUS_CHAT_ID } from "@/lib/chatRooms";
 import { getInitials } from "@/lib/utils";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
@@ -571,6 +572,8 @@ const ChatList = ({
             {renderSearchField("chat-list-search")}
           </div>
         ) : null}
+
+        <AnnouncementBanner />
 
         <FlockResumeBanner />
 

@@ -610,6 +610,12 @@
       "title": "Announcement",
       "hint": "A banner at the top of the app and/or a message in the global chat from your account.",
       "text": "Announcement text",
+      "titleLabel": "Title (optional)",
+      "actionLabel": "Button",
+      "actionNone": "No button",
+      "actionFlock": "Play Flock",
+      "actionBible": "Open the Bible",
+      "actionMusic": "Open music",
       "channelBanner": "Banner in the app",
       "channelChat": "Message in the global chat",
       "hours": "Show the banner for",
@@ -636,7 +642,11 @@
     }
   },
   "announcementBanner": {
-    "close": "Dismiss announcement"
+    "close": "Close announcement",
+    "expand": "Show the full announcement",
+    "collapse": "Collapse the announcement",
+    "actionPlay": "Play",
+    "actionOpen": "Open"
   },
   "profileCollection": {
     "title": "Added",

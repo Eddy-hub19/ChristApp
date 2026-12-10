@@ -501,6 +501,7 @@ export const setAdminWhatsNewPopup = (enabled: boolean) =>
 export type AdminAnnouncement = {
   id: string;
   text: string;
+  title: string | null;
   createdAt: string;
   expiresAt: string;
   active: boolean;
@@ -509,7 +510,7 @@ export type AdminAnnouncement = {
 export const fetchAdminAnnouncements = () => adminJson<AdminAnnouncement[]>("/announcements");
 
 /** Баннер в приложении (на `hours` часов) и/или сообщение в общий чат от имени админа. */
-export const sendAdminAnnouncement = (body: { text: string; banner: boolean; chat: boolean; hours: number }) =>
+export const sendAdminAnnouncement = (body: { text: string; title?: string; actionHref?: string; banner: boolean; chat: boolean; hours: number }) =>
   adminJson<{ bannerId: string | null; messageId: string | null }>("/announcements", {
     method: "POST",
     body: JSON.stringify(body),

@@ -8,14 +8,14 @@ export class AdminAnnouncementsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Новый баннер: виден всем `hours` часов. Предыдущие активные закрываем - одновременно показываем только один. */
-  async createBanner(text: string, hours: number, createdBy: string | null) {
+  async createBanner(text: string, hours: number, createdBy: string | null, title: string | null = null, actionHref: string | null = null) {
     const now = new Date();
     await this.prisma.announcement.updateMany({
       where: { expiresAt: { gt: now } },
       data: { expiresAt: now },
     });
     return this.prisma.announcement.create({
-      data: { text, createdBy, expiresAt: new Date(now.getTime() + hours * HOUR_MS) },
+      data: { text, title, actionHref, createdBy, expiresAt: new Date(now.getTime() + hours * HOUR_MS) },
     });
   }
 
@@ -29,6 +29,7 @@ export class AdminAnnouncementsService {
     return rows.map((r) => ({
       id: r.id,
       text: r.text,
+      title: r.title,
       createdAt: r.createdAt,
       expiresAt: r.expiresAt,
       active: r.expiresAt.getTime() > now,
@@ -65,7 +66,7 @@ export class AdminAnnouncementsService {
     const row = await this.prisma.announcement.findFirst({
       where: { expiresAt: { gt: new Date() } },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, text: true, createdAt: true, expiresAt: true },
+      select: { id: true, text: true, title: true, actionHref: true, createdAt: true, expiresAt: true },
     });
     return row ?? null;
   }
