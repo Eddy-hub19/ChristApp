@@ -80,10 +80,16 @@ const MIN_WORLD_H = 420;
 const MAX_WORLD_H = 900;
 /** Игровая колонка на широких экранах: не шире этого значения (px). */
 const MAX_COLUMN_PX = 480;
+/** На ПК (мышь, экран от 1024 px) колонка шире; то же значение в DoodleMiniGame.module.scss (.card). */
+const MAX_COLUMN_DESKTOP_PX = 640;
+
+function maxColumnPx(): number {
+  return window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches ? MAX_COLUMN_DESKTOP_PX : MAX_COLUMN_PX;
+}
 
 function computeWorld(): { w: number; h: number } {
   if (typeof window === "undefined") return { w: WORLD_W, h: DEFAULT_WORLD_H };
-  const colW = Math.min(window.innerWidth, MAX_COLUMN_PX);
+  const colW = Math.min(window.innerWidth, maxColumnPx());
   const h = Math.round((WORLD_W * window.innerHeight) / Math.max(1, colW));
   return { w: WORLD_W, h: Math.max(MIN_WORLD_H, Math.min(MAX_WORLD_H, h)) };
 }
@@ -171,6 +177,7 @@ export default function DoodleMiniGame({
   const keyLeftRef = useRef(false);
   const keyRightRef = useRef(false);
   const touchXRef = useRef<number | null>(null);
+  const [finalScore, setFinalScore] = useState(0);
   const peerStateRef = useRef<DoodleRuntimeState | null>(peerState);
   const peerNameRef = useRef(peerName);
   const seedRef = useRef<number | null>(seed ?? null);
@@ -260,7 +267,7 @@ export default function DoodleMiniGame({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Фон — на весь экран (шире игровой колонки): тот же масштаб, что у игры, но по ширине окна; рисуется в dpr 1 — он мягкий.
-    const colW = Math.min(window.innerWidth, MAX_COLUMN_PX);
+    const colW = Math.min(window.innerWidth, maxColumnPx());
     const bgScale = colW / WORLD_W;
     const bgW = Math.ceil(window.innerWidth / bgScale);
     const bgH = Math.ceil(window.innerHeight / bgScale);
@@ -707,17 +714,9 @@ export default function DoodleMiniGame({
           }
           return prev;
         });
+        setFinalScore(score);
         setIsGameOver(true);
         setIsStarted(false);
-        ctx.fillStyle = "rgba(0,0,0,0.62)";
-        ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-        ctx.fillStyle = "#fff1cf";
-        ctx.textAlign = "center";
-        ctx.font = "700 20px Inter, sans-serif";
-        ctx.fillText(tRef.current("gameOver"), WORLD_W / 2, WORLD_H / 2 - 32);
-        ctx.font = "600 14px Inter, sans-serif";
-        ctx.fillText(tRef.current("score", { score }), WORLD_W / 2, WORLD_H / 2 - 2);
-        ctx.textAlign = "start";
         return;
       }
 
@@ -835,6 +834,15 @@ export default function DoodleMiniGame({
           ) : null}
           {!isStarted ? (
             <div className={styles.startOverlay}>
+              {isGameOver ? (
+                <div className={styles.result} role="status">
+                  <p className={styles.resultTitle}>{t("gameOver")}</p>
+                  <p className={styles.resultScore}>{finalScore}</p>
+                  <p className={styles.resultBest}>
+                    {finalScore >= bestScore && finalScore > 0 ? t("newBest") : t("best", { score: bestScore })}
+                  </p>
+                </div>
+              ) : null}
               <button
                 type="button"
                 className={styles.startButton}
@@ -849,7 +857,7 @@ export default function DoodleMiniGame({
               </button>
             </div>
           ) : null}
-          <div className={styles.mobileControls}>
+          <div className={styles.mobileControls} data-touch-controls>
             <button
             type="button"
             className={styles.controlButton}
