@@ -6,7 +6,7 @@ import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, ChevronRight, Crown, Info, Lock, MoreVertical, Play, Swords, Volume2, X } from "lucide-react";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
-import { EmeraldIcon, QuestScrollIcon, SnowballIcon } from "@/components/icons/game";
+import { ChatBubbleIcon, EmeraldIcon, QuestScrollIcon, SnowballIcon } from "@/components/icons/game";
 import { BONUS_ICON_COMPONENTS, BonusIcon, EagleEyeIcon, FirefliesJarIcon, LanternIcon, PipeIcon, StarfallIcon, WindIcon, WingsIcon } from "@/components/icons/game";
 import { TOTAL_SKINS, HIDDEN_SKIN_IDS, FESTIVE_SKIN_ROWS, isFestiveSkin, isLegendarySkin, isLobbySelectableSkin, LEGENDARY_SKIN_ROWS, LOBBY_FREE_SKIN_ROWS, isPaidSkin, isPremiumSkin, isSpecialSkin, PAID_SKIN_IDS, PREMIUM_SKIN_IDS, SPECIAL_SKIN_IDS } from "@/lib/rubies";
 import { visibleSkinIds } from "./flockSkinVisibility";
@@ -19,7 +19,7 @@ import { LOBBY_ARTIFACT_IDS, LOBBY_HIDDEN_ARTIFACT_IDS, artifactIconSrc, isEmera
 import { artifactDescParams } from "./flockInfoData";
 import { PERK_ICON, perkList, perksOf } from "./flockSkinPerks";
 import FlockInvite from "./FlockInvite";
-import { CUSTOM_COOLDOWN_MS, CUSTOM_MAX_LEN, loadHidePhrases, PHRASES, saveHidePhrases, toPhraseLang } from "./flockPhrases";
+import { clipCustom, CUSTOM_COOLDOWN_MS, CUSTOM_MAX_LEN, customLen, loadHidePhrases, PHRASES, saveHidePhrases, toPhraseLang } from "./flockPhrases";
 import { isResumable, loadFlockSession } from "./flockSession";
 import FlockDailyBoard from "./FlockDailyBoard";
 import FlockInfo from "./FlockInfo";
@@ -56,6 +56,7 @@ import { joystickDir, inputChanged, pointerDir, type Dir } from "./flockInputMat
 import { useAuth } from "@/hooks/useAuth";
 import { drawMinimap, drawScene, THEMES, BONUS_ICON, type Theme } from "./flockRender";
 import SkinPreview from "./FlockSkinPreview";
+import { createHoldTracker } from "./flockHold";
 import {
   clearLegacyFlockStats,
   EMPTY_FLOCK_STATS,
@@ -64,6 +65,8 @@ import {
 } from "./flockStats";
 import styles from "./FlockMiniGame.module.scss";
 
+/** Скільки місць показує таблиця в матчі; гравець поза ними бачить свій рядок окремо під списком. */
+const BOARD_SIZE = 5;
 const BOARD_COLLAPSED_KEY = "christapp:flockBoardCollapsed";
 
 type Props = {
@@ -191,7 +194,8 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   const stepInputRef = useRef({ angle: 0, power: 0, sprint: false });
   const sprintSentRef = useRef(false);
   /** Палец, держащий кнопку «Прискорення»: кнопка может стать неактивной (мало массы) и не получить pointerup - отпускаем по окну. */
-  const sprintPointerRef = useRef<number | null>(null);
+  const sprintHoldRef = useRef(createHoldTracker());
+  const throwHoldRef = useRef(createHoldTracker());
   const lastSentRef = useRef<{ dir: Dir; at: number } | null>(null);
   const themeRef = useRef<Theme>(currentTheme());
   const stickRef = useRef<{ id: number; bx: number; by: number } | null>(null);
@@ -267,7 +271,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   /** Текущее время для секунд на карточке итогов и подсказке «раунд ещё идёт» (обновляется таймером, не при рендере). */
   const [nowMs, setNowMs] = useState(0);
   const [isTouch, setIsTouch] = useState(false);
-  /** «Топ-10» згорнуто в плашку: вибір зберігається локально, за замовчуванням - згорнуто на телефоні й розгорнуто на ПК. */
+  /** «Топ-5» згорнуто в плашку: вибір зберігається локально, за замовчуванням - згорнуто на телефоні й розгорнуто на ПК. */
   const [boardCollapsed, setBoardCollapsed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState<FlockNotice>(null);
@@ -294,6 +298,8 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   /** Свій текст: поле вводу, пауза між повідомленнями, відмова сервера й висота клавіатури (visualViewport). */
   const [customCooldown, setCustomCooldown] = useState(false);
   const [sayNotice, setSayNotice] = useState<string | null>(null);
+  const [joinToast, setJoinToast] = useState<{ id: number; name: string; skin: number; top: number | null } | null>(null);
+  const boardElRef = useRef<HTMLButtonElement | null>(null);
   const [kbInset, setKbInset] = useState(0);
   const typingRef = useRef(false);
   const customInputRef = useRef<HTMLInputElement | null>(null);
@@ -634,6 +640,11 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         onBoss: (e) => setBossMsg({ id: Date.now(), kind: e.kind, name: e.name }),
         onScissors: (r) => setScissorsMsg({ id: Date.now(), taker: r.taker, count: r.count, gain: r.gain }),
         onRevive: () => setReviveMsg(Date.now()),
+        onPlayerJoined: (e) => {
+          // одне сповіщення за раз: нове замінює старе; під таблицею лідерів (її висота лише в момент показу)
+          const board = boardElRef.current;
+          setJoinToast({ id: Date.now(), name: e.name, skin: e.skin, top: board ? board.offsetTop + board.offsetHeight + 8 : null });
+        },
         onColiseumNotice: (kind) => setColNotice({ id: Date.now(), kind }),
         onTigerResult: (res) => {
           setTigerResult({ ...res, id: Date.now() });
@@ -1397,9 +1408,17 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
       if (e.code === "KeyW") throwHeldRef.current = false;
       if (e.code === "ShiftLeft" || e.code === "ShiftRight") sprintHeldRef.current = false;
     };
-    // окно потеряло фокус - keyup может не прийти: отпускаем рывок
+    // окно потеряло фокус / приложение свёрнуто / вкладка скрыта - keyup и pointerup могут не прийти: отпускаем всё зажатое
+    const sprintHold = sprintHoldRef.current;
+    const throwHold = throwHoldRef.current;
     const release = () => {
+      sprintHold.releaseAll();
+      throwHold.releaseAll();
       sprintHeldRef.current = false;
+      throwHeldRef.current = false;
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") release();
     };
     // приложение свёрнуто: pointerup/keyup не придут - отпускаем джойстик и кнопки, иначе овечка «едет» сама, пока игрок в другом приложении
     const onHidden = () => {
@@ -1415,12 +1434,14 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     const releasePointer = (e: PointerEvent) => {
-      if (e.pointerId === sprintPointerRef.current) {
-        sprintPointerRef.current = null;
-        sprintHeldRef.current = false;
-      }
+      sprintHold.release(e.pointerId);
+      throwHold.release(e.pointerId);
+      sprintHeldRef.current = sprintHold.held;
+      throwHeldRef.current = throwHold.held;
     };
     window.addEventListener("blur", release);
+    window.addEventListener("pagehide", release);
+    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pointerup", releasePointer);
     window.addEventListener("pointercancel", releasePointer);
     return () => {
@@ -1431,6 +1452,10 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
       window.removeEventListener("blur", release);
       document.removeEventListener("visibilitychange", onHidden);
       window.removeEventListener("pagehide", onHidden);
+      window.removeEventListener("pagehide", release);
+      document.removeEventListener("visibilitychange", onVisibility);
+      sprintHold.releaseAll();
+      throwHold.releaseAll();
       sprintHeldRef.current = false;
     };
   }, [open, playing, handleClose]);
@@ -1479,6 +1504,12 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
       vv.removeEventListener("scroll", update);
     };
   }, [phrasesOpen]);
+
+  useEffect(() => {
+    if (!joinToast) return;
+    const id = setTimeout(() => setJoinToast(null), 4000);
+    return () => clearTimeout(id);
+  }, [joinToast]);
 
   useEffect(() => {
     if (sayNotice === null) return;
@@ -1585,6 +1616,33 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
 
   if (!open) return null;
 
+  /**
+   * Обработчики кнопки с удержанием. Палец «захватывается» кнопкой (setPointerCapture): уход пальца с неё, второй палец
+   * на джойстике и смена элемента под пальцем не рвут нажатие; отпускание ловим по up/cancel/lostpointercapture.
+   * Контекстное меню и выделение при долгом нажатии гасим.
+   */
+  const holdHandlers = (tracker: ReturnType<typeof createHoldTracker>, flag: { current: boolean }, enabled: boolean) => {
+    const release = (e: React.PointerEvent<HTMLButtonElement>) => {
+      tracker.release(e.pointerId);
+      flag.current = tracker.held;
+    };
+    return {
+      onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+        e.preventDefault();
+        try {
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        } catch {
+          /* указатель уже исчез */
+        }
+        if (tracker.press(e.pointerId, enabled)) flag.current = true;
+      },
+      onPointerUp: release,
+      onPointerCancel: release,
+      onLostPointerCapture: release,
+      onContextMenu: (e: React.SyntheticEvent) => e.preventDefault(),
+    };
+  };
+
   const rank = hud.rank > 0 ? `#${hud.rank}/${hud.alive}` : "—";
   const showLobby =
     status === "ready" ||
@@ -1628,6 +1686,18 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
           {sayNotice ? (
             <div className={styles.sayNotice} role="status">
               {sayNotice}
+            </div>
+          ) : null}
+          {joinToast ? (
+            <div
+              key={joinToast.id}
+              className={styles.joinToast}
+              role="status"
+              aria-live="polite"
+              style={joinToast.top !== null ? { top: joinToast.top } : undefined}
+            >
+              <SkinPreview skinId={joinToast.skin} size={28} />
+              <span className={styles.joinToastText}>{t("hud.joined", { name: joinToast.name })}</span>
             </div>
           ) : null}
           {eagleHint !== null ? (
@@ -1793,6 +1863,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
           {!hud.castle && !hud.race ? (
           <button
             type="button"
+            ref={boardElRef}
             className={`${styles.board} ${boardCollapsed ? styles.boardCollapsed : ""}`}
             aria-expanded={!boardCollapsed}
             title={t("hud.boardToggle")}
@@ -1815,7 +1886,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
             </span>
             {boardCollapsed ? null : (
             <span className={styles.boardRows}>
-              {hud.top.map((p, i) => (
+              {hud.top.slice(0, BOARD_SIZE).map((p, i) => (
                 <span key={p.pid} className={`${styles.boardRow} ${p.bot ? styles.boardBot : styles.boardHuman} ${p.pid === hud.selfPid ? styles.me : ""} ${hud.friends.has(p.pid) ? styles.boardFriend : ""}`}>
                   <span className={styles.boardPos}>{i + 1}.</span>
                   <span className={styles.boardName}>{hud.friends.has(p.pid) ? `♥ ${p.name}` : p.name}</span>
@@ -1827,6 +1898,13 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                   <span className={styles.boardMass}>{Math.round(p.mass)}</span>
                 </span>
               ))}
+              {hud.rank > BOARD_SIZE && hud.total > 0 ? (
+                <span className={`${styles.boardRow} ${styles.boardSelf} ${styles.me}`}>
+                  <span className={styles.boardPos}>{hud.rank}.</span>
+                  <span className={styles.boardName}>{t("hud.boardYou")}</span>
+                  <span className={styles.boardMass}>{Math.round(hud.total)}</span>
+                </span>
+              ) : null}
             </span>
             )}
           </button>
@@ -1886,13 +1964,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
             <button
               type="button"
               className={styles.actionBtn}
-              onPointerDown={(e) => {
-                e.preventDefault();
-                throwHeldRef.current = true;
-              }}
-              onPointerUp={() => (throwHeldRef.current = false)}
-              onPointerLeave={() => (throwHeldRef.current = false)}
-              onPointerCancel={() => (throwHeldRef.current = false)}
+              {...holdHandlers(throwHoldRef.current, throwHeldRef, true)}
             >
               {t("controls.throw")}
             </button>
@@ -1930,17 +2002,10 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
               <button
                 type="button"
                 className={[styles.actionBtn, styles.sprintBtn, hud.sprintActive ? styles.sprintBtnActive : ""].filter(Boolean).join(" ")}
-                disabled={!hud.sprintReady && !hud.sprintActive}
+                // не disabled: отключённая посреди зажатия кнопка не получает pointerup и «залипала»; недоступность - вид и игнор нажатия
+                aria-disabled={!hud.sprintReady && !hud.sprintActive}
                 aria-pressed={hud.sprintActive}
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  sprintPointerRef.current = e.pointerId;
-                  sprintHeldRef.current = true;
-                }}
-                onPointerUp={() => (sprintHeldRef.current = false)}
-                onPointerLeave={() => (sprintHeldRef.current = false)}
-                onPointerCancel={() => (sprintHeldRef.current = false)}
-                onContextMenu={(e) => e.preventDefault()}
+                {...holdHandlers(sprintHoldRef.current, sprintHeldRef, hud.sprintReady || hud.sprintActive)}
               >
                 {t("controls.sprint")}
               </button>
@@ -1989,7 +2054,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
               setPhrasesOpen((v) => !v);
             }}
           >
-            <span aria-hidden>💬</span>
+            <ChatBubbleIcon size={28} />
           </button>
           <FlockSoundButton variant="hud" onOpen={() => setSoundOpen(true)} />
           {!isTouch && !hud.castle && !hud.race ? <p className={styles.keyHint}>{t("controls.keys")}</p> : null}

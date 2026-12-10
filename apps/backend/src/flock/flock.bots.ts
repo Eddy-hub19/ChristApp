@@ -1,4 +1,4 @@
-import { BOT_NAMES } from './flock.bot-names';
+import { BOT_NAMES, normalizeBotName } from './flock.bot-names';
 import { ARTIFACT, FLOCK_CONFIG } from './flock.config';
 import { inHazard, navBlocked, navCenter, navPush, navRayHits, navRoute, navSlide } from './flock.nav';
 import {
@@ -115,16 +115,18 @@ const push = { x: 0, y: 0 };
 const route = { x: 0, y: 0 };
 
 /**
- * Ім'я бота, якого ще немає на арені. Вільні базові імена беруться випадково; коли всі зайняті —
- * випадкове базове з найменшим вільним номером: «Пушистик 2», «Пушистик 3» …
+ * Ім'я бота, якого ще немає на арені (у тому числі серед живих гравців). Порівняння без регістру і без
+ * різниці «и/і», «е/э/є». Вільні базові імена беруться випадково; коли всі зайняті -
+ * випадкове базове з найменшим вільним номером: «Джон 2», «Джон 3» ...
  */
 export function pickBotName(rng: Rng, taken: Iterable<string>): string {
-  const used = new Set(taken);
-  const free = BOT_NAMES.filter((n) => !used.has(n));
+  const used = new Set<string>();
+  for (const t of taken) used.add(normalizeBotName(t));
+  const free = BOT_NAMES.filter((n) => !used.has(normalizeBotName(n)));
   if (free.length > 0) return free[Math.floor(rng() * free.length)];
   const base = BOT_NAMES[Math.floor(rng() * BOT_NAMES.length)];
   let n = 2;
-  while (used.has(`${base}${n}`)) n += 1;
+  while (used.has(normalizeBotName(`${base}${n}`))) n += 1;
   return `${base}${n}`;
 }
 

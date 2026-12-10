@@ -667,3 +667,18 @@ export function CandyIcon(props: ColorIconProps) {
     </ColorIconSvg>
   );
 }
+
+/** Чат / повідомлення: глянцева блакитна хмарка-бульбашка з хвостиком і трьома крапками (кнопка чату в «Отарі»). */
+export function ChatBubbleIcon(props: ColorIconProps) {
+  const g = useGradient("#8fd0ff", "#3d8fe6");
+  return (
+    <ColorIconSvg {...props}>
+      <defs>{g.def}</defs>
+      <path d="M12 3.4c5.3 0 9.4 3.4 9.4 7.7s-4.1 7.7-9.4 7.7c-.9 0-1.8-.1-2.6-.3L5 21l1.1-3.9C4 15.7 2.6 13.5 2.6 11.1 2.6 6.8 6.7 3.4 12 3.4z" fill={g.fill} {...stroke} />
+      <path d="M5.6 9.2c.8-2.1 2.9-3.6 5.4-3.9" stroke="#fff" strokeOpacity=".8" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+      <circle cx="8" cy="11.2" r="1.15" fill="#fff" stroke={INK} strokeWidth=".6" />
+      <circle cx="12" cy="11.2" r="1.15" fill="#fff" stroke={INK} strokeWidth=".6" />
+      <circle cx="16" cy="11.2" r="1.15" fill="#fff" stroke={INK} strokeWidth=".6" />
+    </ColorIconSvg>
+  );
+}

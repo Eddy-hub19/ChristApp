@@ -1843,6 +1843,7 @@ export class FlockManager {
     arena.syncBots();
     arena.start();
     if (this.hooks.getStreak?.()?.userId === userId) this.pushStreak(arena);
+    this.pushJoined(arena, session, player.name, skin);
     return { ...this.joined(session), resumeFailed };
   }
 
@@ -1948,6 +1949,13 @@ export class FlockManager {
     const m = this.streakInfo(arena) ?? { p: 0, d: 0 };
     for (const s of arena.sessions.values()) {
       if (s.connKey) this.send(s.connKey, 'sk', m);
+    }
+  }
+
+  /** Подія `pj`: на арену зайшов живий гравець (боти сюди не потрапляють, вони не мають сесій) - решта бачить сповіщення. */
+  private pushJoined(arena: Arena, joined: Session, name: string, skin: number) {
+    for (const s of arena.sessions.values()) {
+      if (s !== joined && s.connKey) this.send(s.connKey, 'pj', { n: name, k: skin });
     }
   }
 

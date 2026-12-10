@@ -33,7 +33,16 @@ export const FRIEND_HERE_ID = 13;
 /** Сколько (мс) стрелка к другу висит после «Я тут». */
 export const FRIEND_PING_MS = 20_000;
 
-export const CUSTOM_MAX_LEN = 40;
+export const CUSTOM_MAX_LEN = 77;
+
+/** Довжина в символах (кодових точках): кирилиця й емодзі/сурогатні пари рахуються так само, як на сервері. */
+export const customLen = (s: string): number => Array.from(s).length;
+
+/** Обрізає до CUSTOM_MAX_LEN символів, не ламаючи сурогатні пари (ввід, вставка). */
+export const clipCustom = (s: string): string => {
+  const chars = Array.from(s);
+  return chars.length <= CUSTOM_MAX_LEN ? s : chars.slice(0, CUSTOM_MAX_LEN).join("");
+};
 export const CUSTOM_COOLDOWN_MS = 5000;
 
 export const phraseById = (id: number): PhraseDef | undefined => PHRASES.find((p) => p.id === id);

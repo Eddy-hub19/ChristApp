@@ -1864,8 +1864,10 @@
     },
     "hud": {
       "mass": "Mass",
-      "leaderboard": "Top 15",
-      "boardToggle": "Collapse or expand “Top 15”",
+      "leaderboard": "Top 5",
+      "boardToggle": "Collapse or expand “Top 5”",
+      "boardYou": "You",
+      "joined": "{name} joined",
       "streakDays": "{days} d",
       "streakTitle": "1st-place streak: {days} days in a row"
     },

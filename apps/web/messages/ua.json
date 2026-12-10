@@ -1864,8 +1864,10 @@
     },
     "hud": {
       "mass": "Маса",
-      "leaderboard": "Топ-15",
-      "boardToggle": "Згорнути або розгорнути «Топ-15»",
+      "leaderboard": "Топ-5",
+      "boardToggle": "Згорнути або розгорнути «Топ-5»",
+      "boardYou": "Ви",
+      "joined": "{name} приєднався",
       "streakDays": "{days} дн.",
       "streakTitle": "Серія першого місця: {days} дн. поспіль"
     },

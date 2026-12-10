@@ -1248,7 +1248,7 @@ export const FLOCK_CONFIG = {
     cooldownMs: 3_000,
     /** Свій текст: вимикач цілком (true - працює), довжина, і ліміти суворіші за готові фрази: пауза між і за хвилину. */
     customEnabled: true,
-    customMaxLen: 40,
+    customMaxLen: 77,
     customCooldownMs: 5_000,
     customPerMinute: 10,
     /** Скільки останніх своїх текстів тримає пам'ять сервера для адмінки (без БД; після перезапуску порожньо). */
