@@ -338,6 +338,7 @@ export class ChatGateway
     this.guessCharacter.disposeAll();
     this.quiz.disposeAll();
     this.puzzle.disposeAll();
+    if (this.globalIdsTimer) clearTimeout(this.globalIdsTimer);
     if (this.gameActivitySweeper) clearInterval(this.gameActivitySweeper);
     this.gameActivitySweeper = null;
   }
@@ -364,11 +365,29 @@ export class ChatGateway
       this.lastSeen.schedule(change.userId, change.lastSeenAt ?? new Date());
     }
     this.server.emit('onlineCount', presence.onlineUserIds().length);
+    this.scheduleGlobalOnlineIds();
     this.emitToFriends(change.userId, 'userPresenceChanged', {
       userId: change.userId,
       isOnline: change.isOnline,
       lastSeenAt: change.lastSeenAt?.toISOString() ?? null,
     });
+  }
+
+  private globalIdsTimer: NodeJS.Timeout | null = null;
+
+  /**
+   * Список всех, кто сейчас в сети, - для общего чата («1/120 в сети», раздел «В сети»). Не чаще раза в 2 с: пачка входов/выходов
+   * схлопывается в одну рассылку. Один массив id (десятки-сотни коротких строк), без профилей.
+   */
+  private scheduleGlobalOnlineIds() {
+    if (this.globalIdsTimer) return;
+    this.globalIdsTimer = setTimeout(() => {
+      this.globalIdsTimer = null;
+      this.server
+        .to(this.GLOBAL_ROOM)
+        .emit('globalOnlineIds', { ids: presence.onlineUserIds() });
+    }, 2000);
+    this.globalIdsTimer.unref?.();
   }
 
   /** Событие всем друзьям человека (кэш друзей в памяти; ошибка БД не должна ронять обработчик присутствия). */
@@ -412,6 +431,7 @@ export class ChatGateway
       const count = presence.onlineUserIds().length;
       target.emit('onlineCount', count);
       target.emit('onlineUsers', { userIds, count, activities });
+      target.emit('globalOnlineIds', { ids: presence.onlineUserIds() });
     } catch (err) {
       console.error(
         '[WS] emitOnlinePresence failed:',
