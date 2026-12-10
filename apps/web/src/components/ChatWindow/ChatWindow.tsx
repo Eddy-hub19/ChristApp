@@ -1,5 +1,6 @@
 "use client";
 
+import LikeSheep from "./LikeSheep";
 import ImageViewer, { type ViewerImage } from "@/components/ImageViewer/ImageViewer";
 import PendingUploadBubble from "@/components/PendingUploadBubble/PendingUploadBubble";
 import type { PendingUpload } from "@/hooks/useChatUploads";
@@ -883,24 +884,8 @@ function ChatWindow({
         />
       ) : null}
 
-      {likeAlertCount > 0 && onOpenLikeAlert ? (
-        <button
-          type="button"
-          className={`${styles.likeSheep} ${showScrollDown ? styles.likeSheepRaised : ""}`}
-          onClick={onOpenLikeAlert}
-          aria-label={t("likeSheepAria", { count: likeAlertCount })}
-          title={t("likeSheepAria", { count: likeAlertCount })}
-        >
-          <span className={styles.likeSheepStack} aria-hidden>
-            {Array.from({ length: Math.min(3, likeAlertCount) }, (_, i) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={i} src="/sheep-bubble.webp" alt="" className={styles.likeSheepImg} style={{ left: i * 12, zIndex: i }} draggable={false} />
-            ))}
-          </span>
-          <span className={styles.likeHeart} aria-hidden>
-            ♥<b>{likeAlertCount > 99 ? "99+" : likeAlertCount}</b>
-          </span>
-        </button>
+      {onOpenLikeAlert ? (
+        <LikeSheep count={likeAlertCount} raised={showScrollDown} label={t("likeSheepAria", { count: likeAlertCount })} onOpen={onOpenLikeAlert} />
       ) : null}
 
       {showScrollDown ? (
