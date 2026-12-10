@@ -504,6 +504,18 @@ export class FlockGateway
     );
   }
 
+  /** Клієнт згорнув застосунок: пауза овечки, без зайвого трафіку (див. FlockManager.away). */
+  @SubscribeMessage('aw')
+  away(@ConnectedSocket() client: FlockSocket) {
+    this.manager.away(client.id);
+  }
+
+  /** Клієнт повернувся на тому ж сокеті: зняти паузу й надіслати свіжий знімок (див. FlockManager.back). */
+  @SubscribeMessage('bk')
+  back(@ConnectedSocket() client: FlockSocket) {
+    this.manager.back(client.id);
+  }
+
   /** «Арена»: постріл стрілою (кнопка «Стріла» / F). Без тіла; ліміти (запас, перезарядка, стріл у польоті) перевіряє сервер. */
   @SubscribeMessage('ar')
   arrow(@ConnectedSocket() client: FlockSocket) {

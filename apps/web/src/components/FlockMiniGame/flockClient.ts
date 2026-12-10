@@ -195,11 +195,45 @@ export class FlockClient {
   private stored: StoredFlockSession | null = null;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private readonly lag: number;
+  /** Клиент свёрнут: сервер поставил овечку на паузу и ничего не шлёт, ввод мы тоже не шлём. */
+  private away = false;
   private readonly onVisible = () => {
-    if (document.visibilityState === "visible") this.nudge();
+    if (document.visibilityState === "hidden") this.goAway();
+    else this.comeBack();
   };
-  private readonly onOnline = () => this.nudge();
-  private readonly onPageHide = () => this.persist(false);
+  private readonly onOnline = () => this.comeBack();
+  private readonly onPageHide = () => {
+    this.goAway();
+    this.persist(false);
+  };
+
+  /** Свернули приложение/вкладку: говорим серверу (пауза овечки, без трафика). Если сокет уже мёртв - сервер сам поставит паузу. */
+  private goAway() {
+    if (this.away || this.disposed) return;
+    if (this.status !== "playing") return;
+    this.away = true;
+    if (this.socket?.connected) this.socket.emit("aw");
+  }
+
+  /**
+   * Вернулись: если сокет жив - просим свежий полный снимок (`bk`) и сбрасываем интерполяцию, пропущенное не воспроизводим;
+   * если нет - обычное переподключение с resume (backoff и джиттер даёт socket.io).
+   */
+  private comeBack() {
+    if (this.disposed) return;
+    const wasAway = this.away;
+    this.away = false;
+    const s = this.socket;
+    if (!s) return;
+    if (s.connected) {
+      if (wasAway && this.status === "playing") {
+        this.model?.resync();
+        s.emit("bk");
+      }
+      return;
+    }
+    this.nudge();
+  }
 
   constructor(private readonly opts: FlockClientOptions) {
     this.lag = Math.max(0, opts.lagMs ?? 0);
@@ -320,6 +354,7 @@ export class FlockClient {
         };
         this.persist(true);
         this.startHeartbeat();
+        if (this.away) this.socket?.emit("aw"); // переподключились, пока приложение свёрнуто: овечка снова на паузу
         this.arenaId = null; // запрошена арена діє лише для першого входу
         this.opts.onNotice?.(null);
         this.setStatus("playing");
@@ -744,7 +779,7 @@ export class FlockClient {
 
   sendInput(dir: Dir, split: boolean, thr: boolean, aspect = 1, sprint = false) {
     const s = this.socket;
-    if (!s?.connected || this.status !== "playing" || this.pendingDeath) return;
+    if (!s?.connected || this.status !== "playing" || this.pendingDeath || this.away) return;
     // одне число = один текстовий кадр socket.io (бінарне вкладення коштує вдвічі більше на сервері)
     const packed = encodeInputPacked(dir.angle, dir.power, (split ? BTN_SPLIT : 0) | (thr ? BTN_THROW : 0) | (sprint ? BTN_SPRINT : 0), aspect);
     const send = () => s.emit("i", packed);

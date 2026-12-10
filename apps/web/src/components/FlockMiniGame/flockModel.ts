@@ -417,6 +417,12 @@ export class FlockModel {
     return Boolean(sp) && this.alive && this.total >= sp!.minTotalMass && this.total > sp!.floorMass;
   }
 
+  /** Возврат из фона: часы и точка интерполяции пересчитываются по свежим пакетам, пропущенное не догоняем. */
+  resync() {
+    this.clockBase = null;
+    this.renderT = null;
+  }
+
   /** Коло з welcome / події `cz`: далі радіус рахується за локальним часом (circleRadius). */
   applyCircle(msg: CircleMsgIn | null | undefined, recvMs: number = this.localNow) {
     if (!msg || !Number.isFinite(msg.x) || !Number.isFinite(msg.r0)) return;
