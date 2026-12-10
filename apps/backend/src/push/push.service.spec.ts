@@ -43,6 +43,8 @@ type PrismaMock = {
     deleteMany: jest.Mock;
     findMany: jest.Mock;
     update: jest.Mock;
+    updateMany: jest.Mock;
+    findUnique: jest.Mock;
     delete: jest.Mock;
   };
   watchRoomMember: {
@@ -70,6 +72,8 @@ function createPrismaMock(): PrismaMock {
       deleteMany: jest.fn(),
       findMany: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      findUnique: jest.fn().mockResolvedValue(null),
       delete: jest.fn(),
     },
     watchRoomMember: {
