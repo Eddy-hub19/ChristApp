@@ -13,6 +13,8 @@ import { suggestCharacters } from "./puzzleSearch";
 import { formatDuration, placedCount } from "./puzzleView";
 import type { PieceCount, PuzzleLang, PuzzleMode, PuzzleSocket } from "./puzzleTypes";
 import { usePuzzleSession } from "./usePuzzleSession";
+import PuzzlePreviewImage from "./PuzzlePreviewImage";
+import { canStartWith, nextRandomStep } from "./puzzleImageHealth";
 import styles from "./PuzzleMiniGame.module.scss";
 import { useGameAnalytics } from "@/hooks/useGameAnalytics";
 
@@ -131,6 +133,10 @@ export default function PuzzleMiniGame({
   const [query, setQuery] = useState("");
   const [pickTab, setPickTab] = useState<"random" | "byName">("random");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  // Картины, которые не загрузились (удалены из хранилища и т.п): их не показываем как рабочие и с ними не стартуем.
+  const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set());
+  const failedInRow = useRef(0);
+  const [randomGaveUp, setRandomGaveUp] = useState(false);
 
   const toggleSound = useCallback(() => {
     setSoundOn((prev) => {
@@ -191,6 +197,24 @@ export default function PuzzleMiniGame({
   );
 
   if (!open) return null;
+
+  const onPreviewLoaded = () => {
+    failedInRow.current = 0;
+    setRandomGaveUp(false);
+  };
+  /** Превью не загрузилось: для «Случайной» выбираем другую (несколько попыток), иначе показываем заглушку и сообщение. */
+  const onPreviewFailed = (url: string) => {
+    setFailedUrls((prev) => new Set(prev).add(url));
+    if (session?.selection?.mode !== "random") return;
+    failedInRow.current += 1;
+    if (nextRandomStep(failedInRow.current) === "retry") select("random");
+    else setRandomGaveUp(true);
+  };
+  const pickRandom = () => {
+    failedInRow.current = 0;
+    setRandomGaveUp(false);
+    select("random");
+  };
 
   const solo = mode === "solo";
   const peerId = session?.players.find((id) => id !== userId) ?? null;
@@ -298,7 +322,7 @@ export default function PuzzleMiniGame({
               </button>
             </div>
             {pickTab === "random" ? (
-              <button type="button" className={styles.secondaryButton} onClick={() => select("random")}>
+              <button type="button" className={styles.secondaryButton} onClick={pickRandom}>
                 {selection?.mode === "random" ? t("randomAgain") : t("randomPick")}
               </button>
             ) : (
@@ -349,8 +373,7 @@ export default function PuzzleMiniGame({
 
         {selectedImage?.userMade ? (
           <figure className={styles.preview}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- прев'ю картинки користувача */}
-            <img src={selectedImage.url} alt={t("custom.previewAlt")} className={styles.previewImage} />
+            <PuzzlePreviewImage src={selectedImage.url} alt={t("custom.previewAlt")} fallbackLabel={t("imageUnavailable")} onLoaded={onPreviewLoaded} onFailed={onPreviewFailed} />
             <figcaption>
               {selection?.mode === "random" && isNewUserImage(selectedImage) ? (
                 <span className={styles.newBadge}>
@@ -365,8 +388,7 @@ export default function PuzzleMiniGame({
 
         {selectedImage && selectedCharacter ? (
           <figure className={styles.preview}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- прев'ю власного WebP: оптимізатор next/image тут зайвий */}
-            <img src={selectedImage.url} alt={selectedCharacter.name[lang]} className={styles.previewImage} />
+            <PuzzlePreviewImage src={selectedImage.url} alt={selectedCharacter.name[lang]} fallbackLabel={t("imageUnavailable")} onLoaded={onPreviewLoaded} onFailed={onPreviewFailed} />
             <figcaption>
               <strong>{selectedCharacter.name[lang]}</strong>
               <span className={styles.muted}>{imageCaption(selectedImage)}</span>
@@ -381,6 +403,12 @@ export default function PuzzleMiniGame({
               ) : null}
             </figcaption>
           </figure>
+        ) : null}
+
+        {randomGaveUp ? (
+          <p className={styles.muted} role="alert">
+            {t("randomFailed")}
+          </p>
         ) : null}
 
         <p className={styles.lobbyTitle}>{t("piecesTitle")}</p>
@@ -402,7 +430,7 @@ export default function PuzzleMiniGame({
 
         {canPick ? (
           <div className={styles.actions}>
-            <button type="button" className={styles.primaryButton} disabled={!selection} onClick={start}>
+            <button type="button" className={styles.primaryButton} disabled={!selection || !canStartWith(selectedImage?.url, failedUrls)} onClick={() => canStartWith(selectedImage?.url, failedUrls) && start()}>
               {t("start")}
             </button>
           </div>

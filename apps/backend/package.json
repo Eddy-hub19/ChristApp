@@ -25,7 +25,8 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "db:migrate-legacy-replies": "ts-node scripts/migrate-legacy-replies.ts",
-    "lopukhin:import": "ts-node -r tsconfig-paths/register scripts/lopukhin-import.ts"
+    "lopukhin:import": "ts-node -r tsconfig-paths/register scripts/lopukhin-import.ts",
+    "puzzle:check-links": "node scripts/puzzle-images/check-links.mjs"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.1",

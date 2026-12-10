@@ -45,7 +45,8 @@
     "docker:prod:migrate": "npm run -s docker:prod:compose -- run --rm migrate",
     "docker:prod:psql": "npm run -s docker:prod:compose -- exec db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"'",
     "docker:prod:dump": "COMPOSE_SCRIPT=docker:prod:compose sh scripts/docker/db-dump.sh",
-    "docker:prod:restore": "COMPOSE_SCRIPT=docker:prod:compose sh scripts/docker/db-restore.sh"
+    "docker:prod:restore": "COMPOSE_SCRIPT=docker:prod:compose sh scripts/docker/db-restore.sh",
+    "puzzle:check-links": "npm run puzzle:check-links -w @christapp/backend --"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

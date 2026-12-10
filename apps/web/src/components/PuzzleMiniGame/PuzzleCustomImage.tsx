@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Camera, ImagePlus, Images, Trash2, X } from "lucide-react";
+import { Camera, ImageOff, ImagePlus, Images, Trash2, X } from "lucide-react";
 import type { PieceCount } from "./puzzleTypes";
 import {
   PuzzleImageError,
@@ -45,6 +45,7 @@ function errorKey(err: unknown): string {
 /** Вікно «Своя картинка» (вибір фото, квадратна обрізка, прев'ю) і «Мої картинки» (список, видалення, ім'я автора). */
 export default function PuzzleCustomImage({ mode, onClose, onUploaded, canPlay, onPlay }: Props) {
   const t = useTranslations("puzzle.custom");
+  const [brokenIds, setBrokenIds] = useState<ReadonlySet<string>>(() => new Set());
   const [view, setView] = useState<"upload" | "mine">(mode);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -344,8 +345,7 @@ export default function PuzzleCustomImage({ mode, onClose, onUploaded, canPlay, 
             <ul className={styles.list}>
               {mine?.map((img) => (
                 <li key={img.id} className={styles.item}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- мініатюра власної картинки */}
-                  <img src={img.url} alt="" width={56} height={56} loading="lazy" />
+                  <MineThumb url={img.url} unavailableLabel={t("unavailable")} onBroken={(broken) => setBrokenIds((prev) => (prev.has(img.id) === broken ? prev : new Set(prev).add(img.id)))} />
                   <div className={styles.itemMain}>
                     <span className={styles.hint}>{new Date(img.createdAt).toLocaleDateString()}</span>
                     <label className={styles.check}>
@@ -353,6 +353,7 @@ export default function PuzzleCustomImage({ mode, onClose, onUploaded, canPlay, 
                       {t("showAuthor")}
                     </label>
                   </div>
+                  {brokenIds.has(img.id) ? null : (
                   <button
                     type="button"
                     className={styles.assemble}
@@ -365,6 +366,7 @@ export default function PuzzleCustomImage({ mode, onClose, onUploaded, canPlay, 
                   >
                     {t("assemble")}
                   </button>
+                  )}
                   {pendingDelete === img.id ? (
                     <span className={styles.confirm} role="group" aria-label={t("deleteConfirm")}>
                       <button type="button" className={styles.danger} onClick={() => void remove(img.id)}>
@@ -375,8 +377,9 @@ export default function PuzzleCustomImage({ mode, onClose, onUploaded, canPlay, 
                       </button>
                     </span>
                   ) : (
-                    <button type="button" className={styles.danger} onClick={() => setPendingDelete(img.id)} aria-label={t("delete")} title={t("delete")}>
+                    <button type="button" className={styles.danger} onClick={() => setPendingDelete(img.id)} aria-label={brokenIds.has(img.id) ? t("removeFromList") : t("delete")} title={brokenIds.has(img.id) ? t("removeFromList") : t("delete")}>
                       <Trash2 size={16} aria-hidden />
+                      {brokenIds.has(img.id) ? <span>{t("removeFromList")}</span> : null}
                     </button>
                   )}
                 </li>
@@ -387,5 +390,31 @@ export default function PuzzleCustomImage({ mode, onClose, onUploaded, canPlay, 
         )}
       </div>
     </div>
+  );
+}
+
+/** Миниатюра своей картинки: если файл недоступен, вместо сломанного значка показываем заглушку (картинку не удаляем сами). */
+export function MineThumb({ url, unavailableLabel, onBroken }: { url: string; unavailableLabel: string; onBroken: (broken: boolean) => void }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <span className={styles.thumbFallback} role="img" aria-label={unavailableLabel} title={unavailableLabel}>
+        <ImageOff size={20} aria-hidden />
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- мініатюра власної картинки
+    <img
+      src={url}
+      alt=""
+      width={56}
+      height={56}
+      loading="lazy"
+      onError={() => {
+        setFailed(true);
+        onBroken(true);
+      }}
+    />
   );
 }

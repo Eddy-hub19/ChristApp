@@ -163,9 +163,9 @@ describe('PuzzleManager — вибір картини', () => {
     expect(view(A).phase).toBe('lobby');
   });
 
-  it('каталог містить щонайменше 30 персонажів, і в кожного є картина', () => {
+  it('каталог містить щонайменше 5 персонажів (поріг знижено після видалення мертвих картин), і в кожного є картина', () => {
     const catalog = puzzleCatalog();
-    expect(catalog.characters.length).toBeGreaterThanOrEqual(30);
+    expect(catalog.characters.length).toBeGreaterThanOrEqual(5);
     for (const c of catalog.characters)
       expect(c.imageIds.length).toBeGreaterThan(0);
   });

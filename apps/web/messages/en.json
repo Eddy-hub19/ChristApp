@@ -1570,6 +1570,8 @@
       "byAuthor": "By {author}",
       "anonymous": "A player's picture",
       "previewAlt": "A player's picture",
+      "unavailable": "Image unavailable",
+      "removeFromList": "Remove from list",
       "adminDelete": "Delete (admin)",
       "errors": {
         "unsupported_type": "Only JPEG, PNG and WebP are supported",
@@ -1599,6 +1601,8 @@
     "waitingPick": "{name} is choosing a picture…",
     "loadingImage": "Loading the picture…",
     "imageFailed": "Could not load the picture. Go back and pick another one.",
+    "imageUnavailable": "Image unavailable",
+    "randomFailed": "Couldn't load the picture, try another one",
     "progress": "{placed} of {total} placed",
     "timeLabel": "Play time",
     "peerAway": "{name} left the game. The puzzle is saved — you can continue later.",

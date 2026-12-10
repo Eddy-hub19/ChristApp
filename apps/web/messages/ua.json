@@ -1570,6 +1570,8 @@
       "byAuthor": "Автор: {author}",
       "anonymous": "Картинка гравця",
       "previewAlt": "Картинка гравця",
+      "unavailable": "Картинка недоступна",
+      "removeFromList": "Прибрати зі списку",
       "adminDelete": "Видалити (адмін)",
       "errors": {
         "unsupported_type": "Підтримуються лише JPEG, PNG і WebP",
@@ -1599,6 +1601,8 @@
     "waitingPick": "{name} обирає картинку…",
     "loadingImage": "Завантаження картини…",
     "imageFailed": "Не вдалося завантажити картину. Поверніться до вибору та оберіть іншу.",
+    "imageUnavailable": "Картинка недоступна",
+    "randomFailed": "Не вдалося завантажити картинку, спробуйте іншу",
     "progress": "Зібрано {placed} із {total}",
     "timeLabel": "Час гри",
     "peerAway": "{name} вийшов(-ла) з гри. Пазл збережено — можна продовжити пізніше.",
