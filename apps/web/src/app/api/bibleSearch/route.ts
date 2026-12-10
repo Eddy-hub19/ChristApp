@@ -1,4 +1,4 @@
-import axios from "axios";
+import { fetchBibleUpstream } from "@/lib/bibleUpstream";
 import { NextRequest, NextResponse } from "next/server";
 import { BIBLE_BOOKS, canonicalChapterCount } from "@/lib/bibleBooks";
 import {
@@ -28,21 +28,12 @@ const inflight = new Map<string, Promise<BibleSearchHit[]>>();
 
 const BOOK_ID_BY_NUM = new Map(BIBLE_BOOKS.map((b) => [b.num, b.id]));
 
-function upstreamBase() {
-  return (
-    process.env.NEXT_PUBLIC_BIBLE_API_URL || "https://api.prayerpulse.io"
-  ).replace(/\/$/, "");
-}
-
 async function loadHits(translation: string, q: string): Promise<BibleSearchHit[]> {
   const parsed = parseSearchQuery(q);
-  const url = `${upstreamBase()}/bible/search/${encodeURIComponent(translation)}?search=${encodeURIComponent(upstreamQuery(parsed))}`;
-  const res = await axios.get<unknown>(url, {
-    validateStatus: () => true,
-    timeout: 20_000,
-    maxRedirects: 3,
-    headers: { Accept: "application/json" },
-  });
+  const res = await fetchBibleUpstream(
+    `/bible/search/${encodeURIComponent(translation)}`,
+    `?search=${encodeURIComponent(upstreamQuery(parsed))}`,
+  );
   if (res.status < 200 || res.status >= 300 || !Array.isArray(res.data)) {
     if (res.status === 400) return [];
     throw new Error(`upstream ${res.status}`);
