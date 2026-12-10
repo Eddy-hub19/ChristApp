@@ -4,7 +4,7 @@ import { getAuthToken } from "@/lib/auth";
 import type { FlockStats } from "./flockStats";
 
 /** Числа из flock.config.ts для экрана «Про гру» (приходят в /flock/me, config.game): путь вида `bonusDurations.speed`. */
-export type FlockGameConfig = { [key: string]: number | FlockGameConfig };
+export type FlockGameConfig = { [key: string]: number | boolean | string[] | FlockGameConfig };
 
 export interface FlockDailyBoard {
   top: { rank: number; name: string; avatarUrl: string | null; mass: number; me: boolean; /** Дні серії №1 у держателя серії (0/немає - не держатель). */ streakDays?: number }[];
