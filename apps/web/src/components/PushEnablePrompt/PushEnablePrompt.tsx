@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Bell, MessageCircle, Phone, Gamepad2 } from "lucide-react";
+import { Bell, MessageCircle, Gamepad2 } from "lucide-react";
 import { usePathname } from "@/i18n/navigation";
 import { AUTH_CHANGED_EVENT, getAuthToken } from "@/lib/auth";
 import { requestNotificationPermissionIfNeeded } from "@/lib/notifications";
@@ -104,12 +104,6 @@ export default function PushEnablePrompt() {
               <MessageCircle size={20} />
             </span>
             {t("itemMessages")}
-          </li>
-          <li className={styles.item}>
-            <span className={styles.itemIcon} aria-hidden>
-              <Phone size={20} />
-            </span>
-            {t("itemCalls")}
           </li>
           <li className={styles.item}>
             <span className={styles.itemIcon} aria-hidden>

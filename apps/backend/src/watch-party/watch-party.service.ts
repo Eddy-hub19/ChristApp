@@ -36,7 +36,6 @@ import {
   type WatchProvider,
 } from './watch-party.state';
 import type { CreateWatchRoomDto } from './dto/watch-room.dto';
-import { WATCH_VIEW_KEY, roomViews } from 'src/push/room-view.registry';
 import {
   PresenceNotices,
   type PresenceEvent,
@@ -1001,25 +1000,6 @@ export class WatchPartyService implements OnModuleDestroy {
     };
     this.server?.to(watchSocketRoom(roomId)).emit('watch:message', payload);
 
-    const senderName = message.user.nickname?.trim() || message.user.username;
-    this.pushService
-      .sendWatchMessagePush({
-        messageId: message.id,
-        roomId,
-        roomTitle: message.room.title,
-        senderId: userId,
-        senderName,
-        content,
-        createdAt: message.createdAt,
-        // Не «присутні в залі» (це й мініплеєр, і згорнутий застосунок із живим сокетом), а саме «дивляться на залу».
-        excludeUserIds: roomViews.viewerIds(WATCH_VIEW_KEY(roomId)),
-        repliedToUserId: replyTarget?.userId,
-      })
-      .catch((error: unknown) => {
-        const reason = error instanceof Error ? error.message : String(error);
-        this.logger.warn(`Не вдалося надіслати push чату Киношки: ${reason}`);
-      });
-
     return { ok: true as const };
   }
 
@@ -1755,12 +1735,6 @@ export class WatchPartyService implements OnModuleDestroy {
         ?.to(userIds.map(userSocketRoom))
         .emit('watch:invited', { roomId, roomTitle, inviterName });
 
-      await this.pushService.sendWatchInvitePush({
-        targetUserIds: userIds,
-        inviterName,
-        roomTitle,
-        roomId,
-      });
     } catch (error: unknown) {
       this.logger.warn(
         `notifyInvited(${roomId}) failed: ${error instanceof Error ? error.message : String(error)}`,
