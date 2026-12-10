@@ -86,7 +86,7 @@ export default function GamesPage() {
           </p>
         ) : null}
         <FlockResumeBanner />
-        <Link href="/games/flock" className={styles.card} prefetch={false}>
+        <Link href="/games/flock" className={styles.card} data-onboard="games-flock" prefetch={false}>
           <span className={styles.art} aria-hidden>
             <Image className={styles.artImg} src="/flock/invite-sheep.png" alt="" width={244} height={200} unoptimized />
           </span>
@@ -108,7 +108,7 @@ export default function GamesPage() {
           </span>
           <span className={styles.cta}>{t("guess.ctaSolo")}</span>
         </button>
-        <button type="button" className={styles.card} onClick={() => setQuizChoice(true)}>
+        <button type="button" className={styles.card} data-onboard="games-quiz" onClick={() => setQuizChoice(true)}>
           <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
             <QuizIcon size={72} />
           </span>

@@ -1,0 +1,132 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 380;
+  pointer-events: none;
+}
+
+.dim {
+  position: fixed;
+  background: rgba(8, 6, 4, 0.62);
+  pointer-events: none;
+}
+
+.ring {
+  position: fixed;
+  border-radius: 14px;
+  border: 3px solid var(--accent, #ddb468);
+  pointer-events: none;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.card {
+  position: fixed;
+  width: min(300px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 12px;
+  border-radius: 20px;
+  border: 3px solid color-mix(in srgb, var(--accent, #ddb468) 70%, var(--line-soft));
+  background: var(--surface-elevated, #232128);
+  color: var(--foreground, #fff);
+  pointer-events: auto;
+  animation: pop 0.22s ease both;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  color: var(--text-muted, #bdb8b8);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--foreground, #fff);
+  }
+}
+
+.text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text-muted, #bdb8b8);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.count {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dim, rgba(241, 239, 239, 0.6));
+}
+
+.next {
+  min-height: 44px;
+  padding: 0 18px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  color: #2b1f0a;
+  background: var(--accent, #ddb468);
+  border: 0;
+  border-bottom: 4px solid color-mix(in srgb, var(--accent, #ddb468) 55%, #000);
+  border-radius: 14px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 3px solid var(--foreground, #fff);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .ring {
+    animation: none;
+  }
+}

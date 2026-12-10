@@ -2890,6 +2890,237 @@
       "other": "Couldn't start the import"
     }
   },
+  "onboarding": {
+    "welcome": {
+      "title": "Welcome to Christ App",
+      "text": "Chat, read Scripture and play together with friends",
+      "start": "Start the tour",
+      "skip": "Skip",
+      "chips": {
+        "chat": "Chats and messages",
+        "bible": "Bible and notes",
+        "flock": "Flock",
+        "games": "Games and quiz",
+        "media": "Cinema and radio"
+      },
+      "chipsAria": "What's inside"
+    },
+    "tour": {
+      "next": "Next",
+      "skip": "Skip",
+      "step": "Step {current} of {total}",
+      "aria": "Christ App tour",
+      "steps": {
+        "chat": {
+          "title": "Talk",
+          "text": "A chat for everyone and private messages. Stickers, photos, voice and your own chat backgrounds."
+        },
+        "word": {
+          "title": "Read the Word",
+          "text": "The Bible with verse search. Save verses with notes, and keep personal notes in the “Corner”."
+        },
+        "flock": {
+          "title": "Play Flock",
+          "text": "A shared arena: eat grass, grow and hide from wolves. The bigger the sheep, the higher in the top."
+        },
+        "rewards": {
+          "title": "Earn rewards",
+          "text": "Play and finish quests to earn rubies and emeralds. Spend them on skins and artifacts for your sheep."
+        },
+        "fun": {
+          "title": "Relax together",
+          "text": "Mini-games, a quiz, cinema with friends and Christian radio."
+        },
+        "profile": {
+          "title": "Make it yours",
+          "text": "In your profile pick the language, theme and background. You can install the app on your screen and turn on notifications in settings."
+        }
+      }
+    },
+    "win": {
+      "title": "All set!",
+      "text": "Tour complete. Come on in, we're glad you're here.",
+      "reward": "Reward: {count} rubies",
+      "button": "Open the app"
+    },
+    "offer": {
+      "text": "Want a quick look at what Christ App offers?",
+      "cta": "See what's new",
+      "later": "Not now"
+    },
+    "hint": {
+      "next": "Next",
+      "done": "Got it",
+      "close": "Close hint",
+      "step": "{current}/{total}",
+      "aria": "Hint"
+    },
+    "settings": {
+      "title": "How it works",
+      "hint": "App tour and hints for each section",
+      "replay": "Replay the tour",
+      "resetHints": "Show all hints again",
+      "show": "Show",
+      "close": "Close",
+      "sections": "Hints by section",
+      "names": {
+        "chat_list": "Chat list",
+        "chat_room": "Chat",
+        "bible": "Bible",
+        "cinema": "Cinema",
+        "music": "Radio",
+        "games": "Games",
+        "profile": "Profile",
+        "flock_lobby": "Flock: lobby",
+        "flock_play": "Flock: controls",
+        "flock_mode_castles": "Flock: Castles",
+        "flock_mode_snow": "Flock: Snowballs",
+        "flock_mode_maze": "Flock: Maze"
+      }
+    },
+    "hints": {
+      "chat_list": {
+        "s1": {
+          "title": "New chat",
+          "text": "Tap to message someone privately."
+        },
+        "s2": {
+          "title": "Everyone's chat",
+          "text": "The shared chat is open to everyone: say hello."
+        }
+      },
+      "chat_room": {
+        "s1": {
+          "title": "Stickers",
+          "text": "The stickers button sits next to the message box."
+        },
+        "s2": {
+          "title": "Photos and voice",
+          "text": "Next to the message box you can send a photo or record a voice message."
+        }
+      },
+      "bible": {
+        "s1": {
+          "title": "Book and chapter",
+          "text": "Pick a testament, book and chapter. You can continue where you stopped."
+        },
+        "s2": {
+          "title": "Search",
+          "text": "Find a verse by reference or by words."
+        },
+        "s3": {
+          "title": "Saved verses",
+          "text": "Verses can be saved, highlighted and given notes. Saved ones appear in your profile."
+        }
+      },
+      "cinema": {
+        "s1": {
+          "title": "Create a room",
+          "text": "Create a room and invite friends: you watch YouTube in sync."
+        },
+        "s2": {
+          "title": "Public rooms",
+          "text": "You can join a public room."
+        }
+      },
+      "music": {
+        "s1": {
+          "title": "Christ Radio",
+          "text": "Christian music, everyone listens together."
+        },
+        "s2": {
+          "title": "Listen together",
+          "text": "Tap the live card to tune in; the sound keeps playing in other sections."
+        }
+      },
+      "games": {
+        "s1": {
+          "title": "Flock",
+          "text": "The main game: a shared arena with other players."
+        },
+        "s2": {
+          "title": "Quiz",
+          "text": "Test your Bible knowledge: solo, a speed duel with a friend, or match pairs."
+        },
+        "s3": {
+          "title": "Mini-games",
+          "text": "Doodle, puzzles and “Guess the character” for a break."
+        }
+      },
+      "profile": {
+        "s1": {
+          "title": "Settings",
+          "text": "Language, theme, backgrounds, fonts and notifications."
+        },
+        "s2": {
+          "title": "Day streak",
+          "text": "Visit every day to keep your streak flame growing."
+        }
+      },
+      "flock_lobby": {
+        "s1": {
+          "title": "Play",
+          "text": "Tap to enter the arena."
+        },
+        "s2": {
+          "title": "About",
+          "text": "Rules, maps and rewards are here."
+        },
+        "s3": {
+          "title": "Quests",
+          "text": "Daily quests give rubies."
+        },
+        "s4": {
+          "title": "Rubies and emeralds",
+          "text": "Spend them on skins and artifacts."
+        }
+      },
+      "flock_play": {
+        "s1": {
+          "title": "Controls",
+          "text": "Steer with the mouse, or the joystick on a phone."
+        },
+        "s2": {
+          "title": "Grow",
+          "text": "Eat grass and anyone smaller than you. Avoid bigger ones."
+        },
+        "s3": {
+          "title": "Buttons",
+          "text": "“Sprint” (desktop {sprint}) burns mass, “Split” (desktop {split}) halves your sheep for a dash."
+        }
+      },
+      "flock_mode_castles": {
+        "s1": {
+          "title": "Castles",
+          "text": "Two teams. Steal a stone at the enemy vault and deliver it to damage a castle."
+        },
+        "s2": {
+          "title": "Winning",
+          "text": "The team that deals more damage, or reaches the needed deliveries first, wins."
+        }
+      },
+      "flock_mode_snow": {
+        "s1": {
+          "title": "Snowballs",
+          "text": "Pick snowballs up and throw them at enemies: a few hits knock a sheep out."
+        },
+        "s2": {
+          "title": "Ice castle",
+          "text": "Each knock-out costs the team a piece of its ice castle. The team with more pieces wins."
+        }
+      },
+      "flock_mode_maze": {
+        "s1": {
+          "title": "Maze",
+          "text": "A race: pass the torches in order and touch the crystal first."
+        },
+        "s2": {
+          "title": "Dash",
+          "text": "Dash on {split} helps in dead ends, but not often."
+        }
+      }
+    }
+  },
   "quiz": {
     "title": "Quiz",
     "progress": "Question {current} of {total}",

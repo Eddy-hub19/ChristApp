@@ -80,7 +80,7 @@ export default function CinemaPage() {
           <h1 className={styles.pageTitle}>{t("title")}</h1>
           <p className={styles.pageSubtitle}>{t("subtitle")}</p>
         </div>
-        <button type="button" className={styles.createButton} onClick={() => setCreateOpen(true)}>
+        <button type="button" className={styles.createButton} data-onboard="cinema-create" onClick={() => setCreateOpen(true)}>
           <Plus size={18} aria-hidden />
           <span>{t("createRoom")}</span>
         </button>

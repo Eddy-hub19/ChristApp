@@ -30,6 +30,7 @@ import type { ColiseumHud } from "./flockColiseum";
 import type { TigerResult } from "./flockClient";
 import FlockQuests from "./FlockQuests";
 import FlockModes from "./FlockModes";
+import { requestOnboardingHint } from "@/components/Onboarding/onboardingBus";
 import FlockMazeLobby from "./FlockMazeLobby";
 import { MAZE_MODE_READY, mazeAdapter } from "./flockMazeAdapter";
 import FlockRaceHud, { RaceResultsCard } from "./FlockRaceHud";
@@ -707,6 +708,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     maxTotalRef.current = 0;
     matchModeRef.current = mode ?? "normal";
     track("otara_play_click");
+    requestOnboardingHint("flock.play");
     setDeath(null);
     setReward(null);
     if (isPaidSkin(skin)) void selectFlockSkin(skin).catch(() => undefined);
@@ -721,6 +723,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     maxTotalRef.current = 0;
     matchModeRef.current = snow ? "snow" : "castles";
     track("otara_play_click");
+    requestOnboardingHint(snow ? "flock.mode.snow" : "flock.mode.castles");
     setDeath(null);
     setReward(null);
     setCircleEnd(null);
@@ -2325,7 +2328,10 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         <FlockMazeLobby
           canPlay={status === "ready"}
           error={notice === "mazeOff" ? t("maze.off") : undefined}
-          onPlay={() => mazeAdapter.join?.()}
+          onPlay={() => {
+            requestOnboardingHint("flock.mode.maze");
+            mazeAdapter.join?.();
+          }}
           onClose={() => setMazeOpen(false)}
         />
       ) : null}
@@ -2360,7 +2366,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                 </button>
                 <h2 className={lobby.headTitle}>{t("title")}</h2>
                 <div className={lobby.headTools}>
-                  <button type="button" className={`${styles.infoBtn} ${lobby.toolInline}`} onClick={() => setInfoOpen(true)} aria-label={t("info.open")} title={t("info.open")} aria-haspopup="dialog">
+                  <button type="button" data-onboard="flock-info" className={`${styles.infoBtn} ${lobby.toolInline}`} onClick={() => setInfoOpen(true)} aria-label={t("info.open")} title={t("info.open")} aria-haspopup="dialog">
                     i
                   </button>
                   <button type="button" className={`${styles.infoBtn} ${styles.artifactsBtn} ${lobby.toolInline}`} onClick={() => setArtifactsOpen(true)} aria-label={t("artifacts.open")} title={t("artifacts.title")} aria-haspopup="dialog">
@@ -2368,7 +2374,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                     <img src={artifactIconSrc(artifact > 0 ? artifact : LOBBY_ARTIFACT_IDS[0]) ?? ""} alt="" width={18} height={18} decoding="async" />
                     {artifact > 0 ? <span className={styles.wornDot} aria-hidden /> : null}
                   </button>
-                  <button type="button" className={`${styles.infoBtn} ${styles.questsBtn}`} onClick={() => setQuestsOpen(true)} aria-label={t("quests.open")} title={t("quests.title")} aria-haspopup="dialog">
+                  <button type="button" data-onboard="flock-quests" className={`${styles.infoBtn} ${styles.questsBtn}`} onClick={() => setQuestsOpen(true)} aria-label={t("quests.open")} title={t("quests.title")} aria-haspopup="dialog">
                     <QuestScrollIcon size={18} />
                     {(me?.questsClaimable ?? 0) > 0 ? <span className={styles.wornDot} aria-hidden /> : null}
                   </button>
@@ -2396,7 +2402,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                     ) : null}
                   </div>
                 </div>
-                <div className={lobby.balances}>
+                <div className={lobby.balances} data-onboard="flock-balances">
                   <div className={`${styles.balance} ${lobby.chip}`} aria-label={t("rubies.balance", { count: me?.rubies ?? 0 })} title={t("rubies.name")}>
                     <RubyIcon size={16} />
                     <span>{me?.rubies ?? 0}</span>
@@ -2573,7 +2579,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                   {t("retry")}
                 </button>
               ) : (
-                <button type="button" className={lobby.play} onClick={() => play("normal")} disabled={status !== "ready"}>
+                <button type="button" data-onboard="flock-play" className={lobby.play} onClick={() => play("normal")} disabled={status !== "ready"}>
                   {status === "ready" ? <Play size={20} fill="currentColor" aria-hidden /> : null}
                   {status === "ready" ? t("play") : status === "resuming" ? t("resuming") : t("connecting")}
                 </button>

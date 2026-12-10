@@ -887,6 +887,31 @@ export class FlockRubiesService {
   }
 
   /**
+   * Нагорода за проходження знайомства з додатком: один раз на акаунт (під блокуванням профілю, тож паралельні запити не нарахують
+   * двічі), лише після завершеного туру. Повертає null, якщо вже отримано, тур не завершено або нагороди нема.
+   */
+  async claimOnboardingReward(userId: string, amount: number): Promise<AwardResult | null> {
+    if (amount <= 0) return null;
+    return this.prisma.$transaction(async (tx) => {
+      const balance = await this.lockProfile(tx, userId);
+      const st = await tx.onboardingState.findUnique({
+        where: { userId },
+        select: { tourDoneAt: true, rewardClaimedAt: true },
+      });
+      if (!st || !st.tourDoneAt || st.rewardClaimedAt) return null;
+      const next = await this.apply(tx, userId, balance, {
+        delta: amount,
+        reason: RubyReason.ONBOARDING,
+      });
+      await tx.onboardingState.update({
+        where: { userId },
+        data: { rewardClaimedAt: new Date() },
+      });
+      return { amount, balance: next };
+    });
+  }
+
+  /**
    * Разова нагорода за повну колекцію преміум-скінів у продажу (без прихованих): під блокуванням профілю, у тій самій
    * транзакції, що й покупка; поза добовим лімітом арени. Повторно не нараховується (premiumCollectionAt).
    * Повертає суму або 0.

@@ -1229,6 +1229,7 @@ export default function BibleReader({
             <button
               type="button"
               className={styles.iconButton}
+              data-onboard="bible-search"
               aria-label={tSearch("searchLabel")}
               onClick={() => openPicker("search")}
             >

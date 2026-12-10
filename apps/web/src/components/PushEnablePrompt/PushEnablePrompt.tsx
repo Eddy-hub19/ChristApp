@@ -8,6 +8,7 @@ import { AUTH_CHANGED_EVENT, getAuthToken } from "@/lib/auth";
 import { requestNotificationPermissionIfNeeded } from "@/lib/notifications";
 import { isPushSupportedInBrowser, syncBrowserPushSubscription } from "@/lib/push";
 import { useAnnouncementGate } from "@/components/OtaraAnnouncement/announcementGate";
+import { useOnboardingBusy } from "@/components/Onboarding/onboardingBus";
 import styles from "./PushEnablePrompt.module.scss";
 
 /** Главные экраны (не комнаты, не чтение, не игра, не вход). */
@@ -24,6 +25,7 @@ export default function PushEnablePrompt() {
   const t = useTranslations("pushPrompt");
   const pathname = usePathname();
   const gate = useAnnouncementGate();
+  const onboardingBusy = useOnboardingBusy();
   const [token, setToken] = useState<string | null>(null);
   const [eligible, setEligible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,7 +48,7 @@ export default function PushEnablePrompt() {
     );
   }, [token, pathname]);
 
-  const open = eligible && gate !== "pending" && gate !== "show";
+  const open = eligible && gate !== "pending" && gate !== "show" && !onboardingBusy;
 
   useEffect(() => {
     if (!open) return;

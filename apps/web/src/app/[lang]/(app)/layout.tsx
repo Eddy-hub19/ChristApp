@@ -5,6 +5,7 @@ import AdaptiveMain from "@/components/AdaptiveMain/AdaptiveMain";
 import CinemaProvider from "@/components/Cinema/CinemaProvider";
 import AppWhatsNew from "@/components/AppWhatsNew/AppWhatsNew";
 import OtaraAnnouncement from "@/components/OtaraAnnouncement/OtaraAnnouncement";
+import OnboardingGate from "@/components/Onboarding/OnboardingGate";
 import AuthSessionSync from "@/components/AuthSessionSync/AuthSessionSync";
 import PresenceSocket from "@/components/PresenceSocket/PresenceSocket";
 import PlayerAutoPause from "@/components/SheepPlayer/PlayerAutoPause";
@@ -66,6 +67,7 @@ export default function AppShellLayout({
             <BackgroundGuard />
             <AppBackground />
             <ThemeToggle />
+            <OnboardingGate />
             <AdaptiveMain>{children}</AdaptiveMain>
             <TabBar />
           </CinemaProvider>
