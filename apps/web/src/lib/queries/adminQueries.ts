@@ -254,6 +254,20 @@ export type AdminOverview = {
 export const fetchAdminOverview = () => adminJson<AdminOverview>("/overview");
 
 /** Обзор: пока открыта вкладка, раз в 20 с (сервер всё равно кэширует 15/60 с). */
+/** Фоновый запрос для красной точки на вкладке «Обзор»: тот же ключ, что у вкладки, но не чаще раза в минуту. */
+export function adminOverviewBadgeQueryOptions() {
+  return {
+    queryKey: ["admin", "overview"] as const,
+    queryFn: fetchAdminOverview,
+    staleTime: 30_000,
+    gcTime: 30_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
+    select: (o: AdminOverview) => o.verdict.level,
+  };
+}
+
 export function adminOverviewQueryOptions(enabled: boolean) {
   return {
     queryKey: ["admin", "overview"] as const,
