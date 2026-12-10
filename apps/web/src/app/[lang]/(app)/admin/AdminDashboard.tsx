@@ -18,7 +18,6 @@ import {
 } from "@/lib/queries/adminQueries";
 import AdminAnnouncements from "./AdminAnnouncements";
 import AdminWhatsNewToggle from "./AdminWhatsNewToggle";
-import AdminBroadcast from "./AdminBroadcast";
 import AdminStats from "./AdminStats";
 import AdminProcesses from "./AdminProcesses";
 import AdminFlockChat from "./AdminFlockChat";
@@ -272,7 +271,6 @@ export default function AdminDashboard() {
           <div className={styles.usersPanel}>
             <AdminWhatsNewToggle />
             <AdminAnnouncements />
-            <AdminBroadcast />
           </div>
         </div>
       ) : tab === "watch" ? (

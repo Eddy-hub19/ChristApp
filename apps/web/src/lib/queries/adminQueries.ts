@@ -467,14 +467,6 @@ export const fetchAdminWatchRooms = () => adminJson<AdminWatchRoom[]>("/watch-ro
 export const deleteAdminWatchRoom = (id: string) => adminJson<{ ok: boolean }>(`/watch-rooms/${id}`, { method: "DELETE" });
 export const joinAdminWatchRoom = (id: string) => adminJson<{ roomId: string }>(`/watch-rooms/${id}/join`, { method: "POST" });
 
-/** Push-рассылка всем подписанным устройствам (вкладка «Push»). */
-export type AdminBroadcastRecipients = { enabled: boolean; devices: number; users: number };
-export type AdminBroadcastResult = { devices: number; users: number; sent: number; removed: number; failed: number };
-export const adminBroadcastQueryKey = () => ["admin", "push-broadcast"] as const;
-export const fetchAdminBroadcastRecipients = () => adminJson<AdminBroadcastRecipients>("/push/broadcast");
-export const sendAdminBroadcast = (body: { title: string; body: string; url?: string }) =>
-  adminJson<AdminBroadcastResult>("/push/broadcast", { method: "POST", body: JSON.stringify(body) });
-
 /** Статистика для админки: регистрации по дням, активность по часам, самые читаемые книги. */
 export type AdminStats = {
   days: number;
