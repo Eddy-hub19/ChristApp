@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
-import { Activity, BarChart3, Bell, Check, ChevronDown, Clapperboard, Gauge, MessageSquare, Puzzle, Search, Users, X, type LucideIcon } from "lucide-react";
+import { Search, X } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -12,6 +13,7 @@ import {
   adminFlockMutesQueryKey,
   adminMembersQueryKey,
   adminMembersQueryOptions,
+  adminOverviewBadgeQueryOptions,
   deleteAdminMember,
   fetchAdminFlockMutes,
   type AdminMember,
@@ -27,17 +29,15 @@ const AdminOverviewPanel = dynamic(() => import("./AdminOverview"), { ssr: false
 import AdminPuzzleImages from "./AdminPuzzleImages";
 import AdminWatchRooms from "./AdminWatchRooms";
 import AdminUserCard from "./AdminUserCard";
+import { ADMIN_TABS, ADMIN_TAB_ICONS, ADMIN_TAB_PARAM, ADMIN_TAB_SUBTITLES, adminTabHref, nextTabIndex, parseAdminTab, type AdminTab } from "./adminNav";
 import styles from "./admin.module.scss";
 
-type AdminTab = "users" | "overview" | "stats" | "processes" | "flock" | "puzzles" | "watch" | "push";
 type Filter = "all" | "new" | "active" | "muted";
 type Sort = "new" | "seen" | "name";
 
-const TABS: AdminTab[] = ["users", "overview", "stats", "processes", "flock", "puzzles", "watch", "push"];
 const FILTERS: Filter[] = ["all", "new", "active", "muted"];
 const SORTS: Sort[] = ["new", "seen", "name"];
-const TAB_ICONS: Record<AdminTab, LucideIcon> = { users: Users, stats: BarChart3, overview: Gauge, processes: Activity, flock: MessageSquare, puzzles: Puzzle, watch: Clapperboard, push: Bell };
-const TAB_STORAGE_KEY = "christapp:adminTab";
+const DAY_MS = 24 * 60 * 60 * 1000;
 const EMPTY_MEMBERS: AdminMember[] = [];
 const EMPTY_MUTES: Record<string, number> = {};
 const NEW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -48,21 +48,13 @@ const PAGE_SIZE = 30;
 export default function AdminDashboard() {
   const t = useTranslations("admin");
   const queryClient = useQueryClient();
-  const [tab, setTabState] = useState<AdminTab>("users");
+  // Раздел живёт в адресе (?tab=...): обновление, «Назад» и прямая ссылка возвращают в тот же раздел.
+  const searchParams = useSearchParams();
+  const tab = parseAdminTab(searchParams.get(ADMIN_TAB_PARAM));
   const [sort, setSort] = useState<Sort>("new");
-  /* Открытую вкладку помним (после монтирования - чтобы не ломать гидрацию): обновление страницы не сбрасывает на «Пользователи». */
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(TAB_STORAGE_KEY) as AdminTab | null;
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- читаем localStorage только после монтирования (гидрация)
-      if (saved && TABS.includes(saved)) setTabState(saved);
-    } catch {}
-  }, []);
   const setTab = useCallback((next: AdminTab) => {
-    setTabState(next);
-    try {
-      window.localStorage.setItem(TAB_STORAGE_KEY, next);
-    } catch {}
+    const { pathname, search } = window.location;
+    window.history.pushState(null, "", adminTabHref(pathname, search, next));
     window.scrollTo?.({ top: 0 });
   }, []);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -174,26 +166,6 @@ export default function AdminDashboard() {
     return () => io.disconnect();
   }, [hasMore, visible]);
 
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (e: MouseEvent | TouchEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
-    };
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
-
   const tabLabel = (id: AdminTab) =>
     id === "users"
       ? t("tabUsers")
@@ -210,7 +182,15 @@ export default function AdminDashboard() {
             : id === "watch"
               ? t("tabWatch")
               : t("tabPush");
-  const CurrentIcon = TAB_ICONS[tab];
+  const overviewLevel = useQuery(adminOverviewBadgeQueryOptions()).data;
+  /* Счётчик берём только из уже загруженного списка участников: отдельный запрос ради него не делаем. */
+  const newToday = useQuery(adminMembersQueryOptions(false)).data?.filter((m) => now - new Date(m.createdAt).getTime() < DAY_MS).length ?? 0;
+  const badge = (id: AdminTab): { kind: "dot" | "count"; label: string } | null =>
+    id === "overview" && overviewLevel === "bad"
+      ? { kind: "dot", label: "Есть проблема" }
+      : id === "users" && newToday > 0
+        ? { kind: "count", label: String(newToday) }
+        : null;
 
   return (
     <div className={styles.page}>
@@ -220,52 +200,13 @@ export default function AdminDashboard() {
         </Link>
         <div className={styles.heading}>
           <h1 className={styles.title}>{t("title")}</h1>
-          <p className={styles.subtitle}>{t("subtitle")}</p>
+          <p className={styles.subtitle}>{ADMIN_TAB_SUBTITLES[tab]}</p>
         </div>
       </header>
 
-      <div className={styles.categoryPicker} ref={menuRef}>
-        <button
-          type="button"
-          id={`admin-tab-${tab}`}
-          className={styles.categoryBtn}
-          aria-haspopup="listbox"
-          aria-expanded={menuOpen}
-          aria-label={t("tabsAria")}
-          onClick={() => setMenuOpen((v) => !v)}
-        >
-          <CurrentIcon size={18} aria-hidden className={styles.segmentIcon} />
-          <span className={styles.categoryLabel}>{tabLabel(tab)}</span>
-          <ChevronDown size={18} aria-hidden className={`${styles.categoryChevron} ${menuOpen ? styles.categoryChevronOpen : ""}`} />
-        </button>
-        {menuOpen ? (
-          <ul className={styles.categoryMenu} role="listbox" aria-label={t("tabsAria")}>
-            {TABS.map((id) => {
-              const Icon = TAB_ICONS[id];
-              return (
-                <li key={id} role="presentation">
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={tab === id}
-                    aria-controls={`admin-panel-${id}`}
-                    className={`${styles.categoryItem} ${tab === id ? styles.categoryItemActive : ""}`}
-                    onClick={() => {
-                      setTab(id);
-                      setMenuOpen(false);
-                    }}
-                  >
-                    <Icon size={18} aria-hidden className={styles.segmentIcon} />
-                    <span className={styles.categoryLabel}>{tabLabel(id)}</span>
-                    {tab === id ? <Check size={16} aria-hidden /> : null}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-      </div>
-
+      <div className={styles.layout}>
+        <AdminTabList tab={tab} onSelect={setTab} label={tabLabel} badge={badge} ariaLabel={t("tabsAria")} />
+        <div className={styles.panelCol}>
       {tab === "push" ? (
         <div id="admin-panel-push" role="tabpanel" aria-labelledby="admin-tab-push">
           <div className={styles.usersPanel}>
@@ -369,6 +310,63 @@ export default function AdminDashboard() {
           </ul>
         </div>
       )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type Badge = { kind: "dot" | "count"; label: string } | null;
+
+/** Панель вкладок: на телефоне - прокручиваемая полоса под шапкой, на широком экране - колонка слева. Стрелки и Home/End переключают вкладки. */
+function AdminTabList({ tab, onSelect, label, badge, ariaLabel }: { tab: AdminTab; onSelect: (t: AdminTab) => void; label: (t: AdminTab) => string; badge: (t: AdminTab) => Badge; ariaLabel: string }) {
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  // Активная вкладка сама показывается в видимой области полосы (без прокрутки всей страницы).
+  useEffect(() => {
+    const list = listRef.current;
+    const el = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!list || !el || list.scrollWidth <= list.clientWidth) return;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    list.scrollTo({ left: el.offsetLeft - (list.clientWidth - el.offsetWidth) / 2, behavior: reduce ? "auto" : "smooth" });
+  }, [tab]);
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const to = nextTabIndex(e.key, ADMIN_TABS.indexOf(tab), ADMIN_TABS.length);
+    if (to === null) return;
+    e.preventDefault();
+    const next = ADMIN_TABS[to];
+    onSelect(next);
+    requestAnimationFrame(() => document.getElementById(`admin-tab-${next}`)?.focus());
+  };
+
+  return (
+    <div className={styles.tabsWrap}>
+      <div ref={listRef} role="tablist" aria-label={ariaLabel} className={styles.tabs} onKeyDown={onKeyDown}>
+        {ADMIN_TABS.map((id) => {
+          const Icon = ADMIN_TAB_ICONS[id];
+          const b = badge(id);
+          const selected = tab === id;
+          return (
+            <button
+              key={id}
+              id={`admin-tab-${id}`}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              aria-controls={`admin-panel-${id}`}
+              tabIndex={selected ? 0 : -1}
+              className={`${styles.tabBtn} ${selected ? styles.tabBtnActive : ""}`}
+              onClick={() => onSelect(id)}
+            >
+              <Icon size={18} aria-hidden className={styles.segmentIcon} />
+              <span className={styles.tabText}>{label(id)}</span>
+              {b?.kind === "dot" ? <span className={styles.tabDot} role="img" aria-label={b.label} /> : null}
+              {b?.kind === "count" ? <span className={styles.tabCount} aria-label={`Новых за сутки: ${b.label}`}>{b.label}</span> : null}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
