@@ -9,6 +9,16 @@ import {
   useState,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { Settings } from "lucide-react";
+import {
+  BG_BLUR_MAX,
+  DESIGN_BACKGROUNDS,
+  getBgBlur,
+  getDesignBackground,
+  setBgBlur,
+  setDesignBackground,
+  type DesignBackgroundId,
+} from "@/lib/designBackground";
 import Verse from "@/components/Verse/Verse";
 import ShareToChatModal from "@/components/Verse/ShareToChatModal";
 import styles from "./BibleReader.module.scss";
@@ -173,6 +183,7 @@ export default function BibleReader({
 }: BibleReaderProps = {}) {
   const tChat = useTranslations("chat");
   const tSearch = useTranslations("bibleSection");
+  const tBg = useTranslations("designBackground");
   const lang = useLocale();
   const { user, users } = useAuth();
   const { socket } = usePresenceSocket();
@@ -212,6 +223,22 @@ export default function BibleReader({
     DEFAULT_BIBLE_READER_SETTINGS,
   );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  /** Фон и размытие меняются прямо в настройках чтения (те же значения, что в «Настройках» приложения). */
+  const [bgBlur, setBgBlurState] = useState(0);
+  const [bgId, setBgId] = useState<DesignBackgroundId | null>(null);
+  useEffect(() => {
+    if (!isSettingsOpen) return;
+    setBgBlurState(getBgBlur());
+    setBgId(getDesignBackground());
+  }, [isSettingsOpen]);
+  const changeBgBlur = (v: number) => {
+    setBgBlurState(v);
+    setBgBlur(v);
+  };
+  const chooseBg = (id: DesignBackgroundId) => {
+    setBgId(id);
+    setDesignBackground(id);
+  };
   const progressBarRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -1196,9 +1223,7 @@ export default function BibleReader({
               aria-expanded={isSettingsOpen}
               onClick={() => setIsSettingsOpen((v) => !v)}
             >
-              <span className={styles.aaIcon} aria-hidden>
-                A<small>a</small>
-              </span>
+              <Settings size={20} strokeWidth={2} aria-hidden />
             </button>
 
             <button
@@ -1289,6 +1314,49 @@ export default function BibleReader({
                 >
                   {tSearch("sans")}
                 </button>
+              </div>
+            </div>
+            <div className={styles.settingsBlock} data-v2-only>
+              <div className={styles.settingsRow}>
+                <span className={styles.settingsLabel}>{tBg("blur")}</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={bgBlur > 0}
+                  aria-label={tBg("blur")}
+                  className={`${styles.switch} ${bgBlur > 0 ? styles.switchOn : ""}`}
+                  onClick={() => changeBgBlur(bgBlur > 0 ? 0 : 12)}
+                >
+                  <span className={styles.switchKnob} />
+                </button>
+              </div>
+              {bgBlur > 0 ? (
+                <input
+                  type="range"
+                  className={styles.blurSlider}
+                  aria-label={tBg("blur")}
+                  min={2}
+                  max={BG_BLUR_MAX}
+                  step={2}
+                  value={bgBlur}
+                  onChange={(e) => changeBgBlur(Number(e.target.value))}
+                />
+              ) : null}
+              <span className={styles.settingsLabel}>{tSearch("background")}</span>
+              <div className={styles.bgStrip} role="radiogroup" aria-label={tSearch("background")}>
+                {DESIGN_BACKGROUNDS.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={bgId === id}
+                    aria-label={tBg(`items.${id}`)}
+                    title={tBg(`items.${id}`)}
+                    className={`${styles.bgThumb} ${bgId === id ? styles.bgThumbActive : ""}`}
+                    data-design-thumb={id}
+                    onClick={() => chooseBg(id)}
+                  />
+                ))}
               </div>
             </div>
             <button

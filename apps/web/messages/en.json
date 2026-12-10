@@ -2597,7 +2597,8 @@
     "highlightCustom": "Custom color",
     "highlightRemove": "Remove highlight",
     "alreadySavedTag": "Already saved",
-    "actionAlreadySaved": "Already saved"
+    "actionAlreadySaved": "Already saved",
+    "background": "Background"
   },
   "auth": {
     "tagline": "Read. Share. Stay connected.",

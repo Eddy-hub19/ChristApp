@@ -2597,7 +2597,8 @@
     "highlightCustom": "Свій колір",
     "highlightRemove": "Прибрати підсвічування",
     "alreadySavedTag": "Уже збережено",
-    "actionAlreadySaved": "Уже є"
+    "actionAlreadySaved": "Уже є",
+    "background": "Фон"
   },
   "auth": {
     "tagline": "Читайте. Діліться. Залишайтеся на зв'язку.",

@@ -2597,7 +2597,8 @@
     "highlightCustom": "Свой цвет",
     "highlightRemove": "Убрать подсветку",
     "alreadySavedTag": "Уже сохранён",
-    "actionAlreadySaved": "Уже есть"
+    "actionAlreadySaved": "Уже есть",
+    "background": "Фон"
   },
   "auth": {
     "tagline": "Читайте. Делитесь. Оставайтесь на связи.",
