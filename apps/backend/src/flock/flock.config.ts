@@ -1554,6 +1554,38 @@ export function isNightOpen(atMs: number = Date.now()): boolean {
 }
 
 /**
+ * Карты, доступные игрокам сейчас, - по тем же правилам, что выбор карты арены (pickMapId, weight > 0) и карт режимов (teamMode.mapIds, snowFight.mapId).
+ * Единый источник правды для экрана «Про гру»: описания карт, событий и режимов показываются только для того, что здесь есть.
+ */
+export function availableMaps(): { regular: string[]; team: string[] } {
+  const C = FLOCK_CONFIG;
+  const regular = FLOCK_MAPS.filter((m) => !m.team && m.weight > 0 && (!m.night || C.night.enabled)).map((m) => m.name);
+  const team = FLOCK_MAPS.filter(
+    (m) => m.team && ((C.teamMode.enabled && C.teamMode.mapIds.includes(m.id)) || (C.snowFight.enabled && C.snowFight.mapId === m.id)),
+  ).map((m) => m.name);
+  return { regular, team };
+}
+
+function mapsForInfo() {
+  const c = FLOCK_CONFIG;
+  const { regular, team } = availableMaps();
+  const on = new Set([...regular, ...team]);
+  const maps: Record<string, boolean> = {};
+  for (const m of FLOCK_MAPS) maps[m.name] = on.has(m.name);
+  const idsOn = (ids: readonly number[]) => FLOCK_MAPS.filter((m) => ids.includes(m.id) && on.has(m.name)).map((m) => m.name);
+  const windMaps = idsOn(c.wind.maps);
+  const rainMaps = idsOn(c.rain.maps);
+  return {
+    /** Карта -> доступна ли игрокам сейчас (все FLOCK_MAPS). */
+    maps,
+    /** Карты обычной арены (из них выбирается следующая) - для карточки «Смена карт». */
+    regularMaps: regular,
+    events: { wind: windMaps.length > 0, windMaps, rain: rainMaps.length > 0, rainMaps },
+    modes: { castles: c.teamMode.enabled, snowfight: c.snowFight.enabled, maze: c.maze.enabled && c.race.enabled },
+  };
+}
+
+/**
  * Числа для экрана «Про гру» в лобби: уходят клиенту в ответе /flock/me (config.game), чтобы тексты не расходились с игрой.
  * Новое число для описания - дописать сюда и сослаться на него путём из flockInfoData.ts на клиенте.
  */
@@ -1717,6 +1749,7 @@ export function clientGameConfig() {
       strengthPct: Math.round(c.wind.strength * 100),
     },
     mapRotation: { rotateMin: Math.round(c.mapRotation.rotateMs / 60_000) },
+    ...mapsForInfo(),
     spawnShieldMs: c.spawnShieldMs,
     resumePauseMs: c.resumePauseMs,
     resumeShieldMs: c.resumeShieldMs,
@@ -1813,6 +1846,9 @@ export function clientGameConfig() {
       magnetPullBonus: c.artifacts.magnetPullBonus,
       reviveMassFraction: c.artifacts.reviveMassFraction,
       censerRadius: c.artifacts.censerRadius,
+      shoesSpeedBonus: c.artifacts.shoesSpeedBonus,
+      crownFoodBonus: c.artifacts.crownFoodBonus,
+      hourglassDurationBonus: c.artifacts.hourglassDurationBonus,
     },
     phrases: {
       durationMs: phraseDurationMs(),

@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { BONUS_ICON_COMPONENTS, BonusIcon } from "@/components/icons/game";
 import { artifactIconSrc } from "./flockArtifacts";
 import { BONUS_ICON } from "./flockRender";
 import type { FlockGameConfig } from "./flockApi";
-import { artifactDescParams, fillInfoText, isInfoEntryVisible, INFO_SECTIONS, INFO_SECTION_META, type InfoEntry, type InfoLang, type InfoSection } from "./flockInfoData";
+import { artifactDescParams, fillInfoText, infoConfig, isInfoEntryVisible, INFO_SECTIONS, INFO_SECTION_META, type InfoEntry, type InfoLang, type InfoSection } from "./flockInfoData";
 import { ICONS } from "./FlockWhatsNew";
 import { WHATS_NEW } from "./flockWhatsNewData";
 import { latestVersion } from "./flockWhatsNewLogic";
@@ -50,6 +50,9 @@ export default function FlockInfo({ game, coliseum, seenBefore, onUpdatesViewed,
   const [section, setSection] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const reportedRef = useRef(false);
+  /** Числа сервера + клиентские константы; карты, события и режимы берутся из реестра карт сервера (config.game.maps/events/modes). */
+  const cfg = useMemo(() => infoConfig(game), [game]);
+  const mapName = (name: string) => t(`mapNames.${name}`);
 
   useEffect(() => {
     if (tab !== "updates" || reportedRef.current) return;
@@ -65,7 +68,7 @@ export default function FlockInfo({ game, coliseum, seenBefore, onUpdatesViewed,
       return next;
     });
 
-  const visibleEntries = (sec: InfoSection) => sec.entries.filter((e) => isInfoEntryVisible(e, game));
+  const visibleEntries = (sec: InfoSection) => sec.entries.filter((e) => isInfoEntryVisible(e, cfg));
 
   /** Название и текст записи (у артефактов - из переводов). */
   const entryView = (sec: InfoSection, e: InfoEntry) => {
@@ -73,7 +76,7 @@ export default function FlockInfo({ game, coliseum, seenBefore, onUpdatesViewed,
       const n = Number(e.icon.slice(9));
       return { title: t(`artifacts.items.${n}.name`), text: String(t(`artifacts.items.${n}.desc`, artifactDescParams(game))) };
     }
-    return { title: e.title[lang], text: fillInfoText(e.text[lang], e.params, game) };
+    return { title: e.title[lang], text: fillInfoText(e.text[lang], e.params, cfg, mapName) };
   };
 
   const renderEntry = (sec: InfoSection, e: InfoEntry, tag?: string) => {
@@ -127,7 +130,7 @@ export default function FlockInfo({ game, coliseum, seenBefore, onUpdatesViewed,
             <span className={styles.detailIcon}>{ICONS[meta?.icon ?? "star"]({ size: 26 })}</span>
             <h3 className={styles.detailTitle}>{current.title[lang]}</h3>
           </div>
-          {current.intro ? <p className={styles.intro}>{fillInfoText(current.intro.text[lang], current.intro.params, game)}</p> : null}
+          {current.intro ? <p className={styles.intro}>{fillInfoText(current.intro.text[lang], current.intro.params, cfg, mapName)}</p> : null}
           <ul className={styles.list}>{visibleEntries(current).map((e) => renderEntry(current, e))}</ul>
         </div>
       );

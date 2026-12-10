@@ -1670,15 +1670,15 @@
       "items": {
         "1": {
           "name": "Winged Sandals",
-          "desc": "+8% speed"
+          "desc": "+{shoesPct}% speed"
         },
         "2": {
           "name": "Priest's Hat",
-          "desc": "Mass doesn't fade for the first minute of life and the first minute of every {hatPeriod} min"
+          "desc": "Mass doesn't fade for the first {hatFree} s of life and the first {hatFree} s of every {hatPeriod} min"
         },
         "3": {
           "name": "Royal Crown",
-          "desc": "+10% mass from food"
+          "desc": "+{crownPct}% mass from food"
         },
         "4": {
           "name": "Magnet",
@@ -1686,7 +1686,7 @@
         },
         "5": {
           "name": "Hourglass",
-          "desc": "Pickups last 30% longer"
+          "desc": "Pickups last {hourglassPct}% longer"
         },
         "6": {
           "name": "Cross",
