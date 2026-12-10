@@ -1773,6 +1773,8 @@ export class FlockManager {
         sameConn.arena.world.setArtifact(p, opts.artifact ?? 0);
         // скін, обраний у лобі після смерті, діє на новому житті (раніше лишався скін минулого життя)
         sameConn.arena.world.setSkin(p, skin);
+        // другие зрители уже получили этого игрока (со старым скином) в players[] - пошлём заново, иначе у них останется старый скин
+        for (const v of sameConn.arena.sessions.values()) v.knownPlayers.delete(sameConn.pid);
         sameConn.arena.world.respawn(p);
         sameConn.deadSent = false;
         sameConn.rewardedThisLife = false;

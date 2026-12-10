@@ -945,9 +945,12 @@ export class CastleMatch {
 
   // ---------- ШІ ботів ----------
   /** Скін бота: випадковий безкоштовний своєї сторони. */
+  private readonly botSkinN: number[] = [];
+  /** По кругу со случайным стартом (отдельно на сторону): боты одной стороны не повторяют скин, пока набор не кончится. */
   botSkin(team: number) {
     const list = TEAM_FREE_SKINS[team];
-    return list[Math.floor(this.rng() * list.length)];
+    if (this.botSkinN[team] === undefined) this.botSkinN[team] = Math.floor(this.rng() * list.length);
+    return list[this.botSkinN[team]++ % list.length];
   }
 
   // ---------- розумніший ШІ ----------
