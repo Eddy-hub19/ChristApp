@@ -110,6 +110,5 @@ export function chatRoomBackgroundKey(opts: { routeRoomId: string | undefined; d
 /** Рекомендованный фон для стиля пузырей (только подсказка, сам фон не меняется). */
 export const RECOMMENDED_BACKGROUND: Partial<Record<BubbleStyleId, ChatBackgroundId>> = {
   lamb: "pasture",
-  vine: "vineyard",
   ichthys: "waves",
 };

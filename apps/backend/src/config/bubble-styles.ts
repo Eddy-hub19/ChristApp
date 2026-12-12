@@ -9,12 +9,12 @@ export const BUBBLE_STYLE_IDS = [
   'lamb',
   'dove',
   'lion',
-  'vine',
   'ichthys',
-  'light',
   'kingdom',
   'candy',
   'garland',
+  'frost',
+  'santa',
 ] as const;
 export type BubbleStyleId = (typeof BUBBLE_STYLE_IDS)[number];
 export const DEFAULT_BUBBLE_STYLE: BubbleStyleId = 'default';
