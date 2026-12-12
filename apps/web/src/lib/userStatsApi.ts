@@ -9,6 +9,8 @@ export type UserStats = {
   bibleTotal: number;
   bibleLast: { book: string; chapter: number; at: string } | null;
   savedVerses: number;
+  /** Выучено стихов (старый сервер поле не присылает). */
+  memorizedVerses?: number;
   friends: number;
   /** Баланс рубинов. */
   rubies: number;

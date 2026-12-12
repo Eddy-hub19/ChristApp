@@ -93,6 +93,8 @@ model User {
   radioLikes          RadioTrackLike[]     @relation("RadioLikeUser")
   radioReactions      RadioTrackReaction[] @relation("RadioReactionUser")
   userStickers        UserSticker[]
+  memorizeVerses      MemorizeVerse[]
+  memorizeStats       MemorizeStats?
 }
 
 /// Лайк аватара: кто (liker) поставил кому (target).
@@ -903,4 +905,55 @@ model UserSticker {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+}
+
+/// «Запоминание стихов»: выбранный стих или диапазон (до 5 стихов) и прогресс интервального повторения.
+/// Текст стиха не хранится: берётся из источника Библии по ссылке (перевод, книга USFM, глава, стихи).
+model MemorizeVerse {
+  id             String    @id @default(uuid())
+  userId         String
+  translation    String    @db.VarChar(12)
+  bookId         String    @db.VarChar(8)
+  chapter        Int
+  verseStart     Int
+  verseEnd       Int
+  /// 0 - новый, 1..6 - ступени интервалов, выучен: learnedAt != null.
+  level          Int       @default(0)
+  /// Когда стих нужно повторить (null - выучен).
+  dueAt          DateTime?
+  successes      Int       @default(0)
+  failures       Int       @default(0)
+  lastAnswerAt   DateTime?
+  learnedAt      DateTime?
+  /// Награда за выученный стих уже выдана (идемпотентность; в первой версии награды отключены).
+  rewardGrantedAt DateTime?
+  createdAt      DateTime  @default(now())
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  answers        MemorizeAnswer[]
+
+  @@unique([userId, translation, bookId, chapter, verseStart, verseEnd], map: "MemorizeVerse_ref_key")
+  @@index([userId, dueAt])
+}
+
+/// Принятые ответы (по ним повторная отправка того же answerId не двигает уровень второй раз).
+model MemorizeAnswer {
+  userId    String
+  answerId  String   @db.VarChar(64)
+  verseId   String
+  correct   Boolean
+  task      String   @db.VarChar(16)
+  createdAt DateTime @default(now())
+  verse     MemorizeVerse @relation(fields: [verseId], references: [id], onDelete: Cascade)
+
+  @@id([userId, answerId])
+  @@index([verseId])
+}
+
+/// Серия дней заучивания (отдельно от серии чтения Библии). lastDay - дата YYYY-MM-DD в часовом поясе пользователя.
+model MemorizeStats {
+  userId     String   @id
+  streak     Int      @default(0)
+  bestStreak Int      @default(0)
+  lastDay    String?  @db.VarChar(10)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

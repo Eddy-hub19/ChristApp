@@ -806,6 +806,7 @@
     .savedItem {
         position: relative;
         display: flex;
+        flex-wrap: wrap;
         border: 1px solid var(--login-card-border);
         border-radius: 14px;
         background: var(--login-input-bg);
@@ -818,8 +819,56 @@
         }
     }
 
+    .savedMemorize {
+        margin: -6px 14px 12px auto;
+        min-height: 40px;
+        padding: 0 16px;
+        border: 1px solid var(--login-card-border);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--foreground);
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        touch-action: manipulation;
+
+        &:focus-visible {
+            outline: 2px solid var(--accent);
+        }
+    }
+
+    .memorizeNotice {
+        position: fixed;
+        left: 50%;
+        bottom: calc(88px + env(safe-area-inset-bottom));
+        z-index: 2300;
+        max-width: min(92vw, 420px);
+        padding: 12px 18px;
+        border-radius: 16px;
+        background: #2a2230;
+        color: #fff;
+        font-size: 14px;
+        text-align: center;
+        transform: translateX(-50%);
+        animation: memorizeNoticeIn 0.18s ease-out;
+    }
+
+    @keyframes memorizeNoticeIn {
+        from {
+            opacity: 0;
+            transform: translate(-50%, 8px);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .memorizeNotice {
+            animation: none;
+        }
+    }
+
     .savedOpen {
-        flex: 1 1 auto;
+        flex: 1 1 100%;
         min-width: 0;
         display: flex;
         flex-direction: column;

@@ -1,0 +1,596 @@
+/* Заучивание стихов. Без backdrop-filter и тяжёлых теней; анимации только transform/opacity. */
+
+$ok: #3f9d6b;
+$near: #d9a13b;
+$bad: #d4564f;
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hint {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 12px;
+  text-align: center;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.statsRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border: 1px solid var(--login-card-border);
+  border-radius: 16px;
+  background: var(--login-input-bg);
+
+  b {
+    font-size: 20px;
+    color: var(--foreground);
+  }
+
+  span {
+    font-size: 12px;
+    text-align: center;
+    color: var(--text-dim);
+  }
+}
+
+.dueCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--accent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--login-input-bg));
+}
+
+.dueText {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.taskPicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--text-dim);
+
+  select {
+    min-height: 44px;
+    max-width: 60%;
+    padding: 0 12px;
+    border: 1px solid var(--login-card-border);
+    border-radius: 12px;
+    background: var(--login-input-bg);
+    color: var(--foreground);
+    font: inherit;
+  }
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--login-card-border);
+  border-radius: 16px;
+  background: var(--login-input-bg);
+}
+
+.rowMain {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rowRef {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.rowTranslation {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.rowMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+
+.badge_learning {
+  background: color-mix(in srgb, $near 28%, transparent);
+}
+
+.badge_learned {
+  background: color-mix(in srgb, $ok 30%, transparent);
+}
+
+.rowAction {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--login-card-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.rowRemove {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.limitInfo {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* кнопки */
+.primary,
+.secondary {
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--accent) 70%, #fff);
+    outline-offset: 2px;
+  }
+}
+
+.primary {
+  border: none;
+  background: var(--accent);
+  color: #2a2230;
+}
+
+.secondary {
+  border: 1px solid var(--login-card-border);
+  background: transparent;
+  color: var(--foreground);
+}
+
+/* сессия */
+.sessionRoot {
+  --mem-vh: 100dvh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--mem-vh);
+  z-index: 2200;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: var(--background, #1b1620);
+  animation: memFade 0.18s ease-out;
+}
+
+.sessionPanel {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sessionClose {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.sessionScroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+}
+
+.sessionTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-right: 44px;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.taskName {
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.progressBar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+    transform-origin: left center;
+    transition: transform 0.25s ease;
+  }
+}
+
+.refTitle {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--foreground);
+}
+
+.task {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.verseCard {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--login-card-border);
+  border-radius: 22px;
+  background: var(--login-input-bg);
+  color: var(--foreground);
+  font-size: 19px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.letters {
+  letter-spacing: 0.04em;
+}
+
+.answerZone {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 8px;
+  min-height: 96px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.chip {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--login-card-border);
+  border-radius: 14px;
+  background: var(--login-input-bg);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 17px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+
+  &:active:not(:disabled) {
+    transform: scale(0.96);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
+.chipPicked {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--login-input-bg));
+
+  &:disabled {
+    opacity: 1;
+  }
+}
+
+.blank {
+  display: inline-block;
+  min-width: 64px;
+  min-height: 40px;
+  margin: 2px 2px;
+  padding: 0 10px;
+  border: 2px dashed var(--login-card-border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.blankNext {
+  border-color: var(--accent);
+}
+
+.blankFilled {
+  border-style: solid;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.textarea {
+  width: 100%;
+  min-height: 140px;
+  padding: 14px;
+  border: 2px solid var(--login-card-border);
+  border-radius: 18px;
+  background: var(--login-input-bg);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 17px; /* не меньше 16px: iOS не приближает страницу при фокусе */
+  line-height: 1.5;
+  resize: none;
+
+  &:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+}
+
+.twoButtons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.question {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.optionGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.option {
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--login-card-border);
+  border-radius: 16px;
+  background: var(--login-input-bg);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+.liveRegion {
+  display: flex;
+  flex-direction: column;
+}
+
+.feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 20px;
+  border: 2px solid transparent;
+  color: var(--foreground);
+  animation: memRise 0.2s ease-out;
+
+  strong {
+    font-size: 18px;
+  }
+}
+
+.fb_correct {
+  border-color: $ok;
+  background: color-mix(in srgb, $ok 16%, var(--login-input-bg));
+}
+
+.fb_near {
+  border-color: $near;
+  background: color-mix(in srgb, $near 16%, var(--login-input-bg));
+}
+
+.fb_wrong {
+  border-color: $bad;
+  background: color-mix(in srgb, $bad 14%, var(--login-input-bg));
+}
+
+.correctText {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+
+  > span:first-child {
+    font-weight: 700;
+  }
+}
+
+.missed {
+  font-weight: 700;
+  text-decoration: underline wavy $bad;
+  text-underline-offset: 3px;
+}
+
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--login-card-border);
+  border-radius: 18px;
+  background: var(--login-input-bg);
+  color: var(--foreground);
+
+  p {
+    margin: 0;
+  }
+}
+
+.doneBox {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+
+  .primary {
+    align-self: stretch;
+  }
+}
+
+.doneTitle {
+  margin: 0;
+  font-size: 24px;
+  color: var(--foreground);
+}
+
+.doneText {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+@keyframes memFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes memRise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sessionRoot,
+  .feedback {
+    animation: none;
+  }
+
+  .primary,
+  .secondary,
+  .chip,
+  .progressBar span {
+    transition: none;
+  }
+}

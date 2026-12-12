@@ -19,6 +19,7 @@ import { OnboardingModule } from './onboarding/onboarding.module';
 import { RadioModule } from './radio/radio.module';
 import { MusicImportModule } from './music-import/music-import.module';
 import { BackgroundsModule } from './backgrounds/backgrounds.module';
+import { MemorizeModule } from './memorize/memorize.module';
 import { StickersModule } from './stickers/stickers.module';
 import { CommentaryModule } from './commentary/commentary.module';
 import { LopukhinParserModule } from './parser/lopukhin/lopukhin-parser.module';
@@ -47,6 +48,7 @@ import { LopukhinParserModule } from './parser/lopukhin/lopukhin-parser.module';
     LopukhinParserModule,
     CommentaryModule,
     StickersModule,
+    MemorizeModule,
   ],
   controllers: [AppController],
   providers: [AppService],

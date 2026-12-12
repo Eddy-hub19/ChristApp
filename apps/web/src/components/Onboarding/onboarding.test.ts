@@ -63,12 +63,12 @@ describe("тур", () => {
 });
 
 describe("подсказки по разделам", () => {
-  it("id подходят под правило сервера, описаны в данных и в переводах, карточек 2-4", () => {
+  it("id подходят под правило сервера, описаны в данных и в переводах, карточек 1-4", () => {
     expect([...HINT_IDS].sort()).toEqual(Object.keys(HINT_STEPS).sort());
     for (const id of HINT_IDS) {
       expect(isHintId(id), id).toBe(true);
       const steps = HINT_STEPS[id];
-      expect(steps.length, id).toBeGreaterThanOrEqual(2);
+      expect(steps.length, id).toBeGreaterThanOrEqual(1);
       expect(steps.length, id).toBeLessThanOrEqual(4);
       for (const l of LANGS) {
         const group = (MESSAGES[l] as unknown as { hints: Record<string, Record<string, { title: string; text: string }>> }).hints[hintKey(id)];
@@ -106,6 +106,9 @@ describe("подсказки по разделам", () => {
     expect(hintForPath("/games", [])?.id).toBe("games");
     expect(hintForPath("/games/flock", [])?.id).toBe("flock.lobby");
     expect(hintForPath("/bible/gen/1", [])?.id).toBe("bible");
+    // новая карточка про заучивание показывается после основной подсказки Библии, один раз
+    expect(hintForPath("/bible/gen/1", ["bible"])?.id).toBe("bible.memorize");
+    expect(hintForPath("/bible/gen/1", ["bible", "bible.memorize"])).toBeNull();
     expect(hintForPath("/chat", ["chat.list"])).toBeNull();
     expect(hintForPath("/login", [])).toBeNull();
     expect(hintForPath("/chat-else", [])).toBeNull();

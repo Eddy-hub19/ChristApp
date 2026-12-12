@@ -171,7 +171,12 @@ export class UsersService {
       today,
     );
     const friends = (await this.friends.friendIds(id)).size;
-    return buildProfileStats(row, streak, row._count.savedVerses, friends);
+    const learned = await this.prisma.memorizeVerse.findMany({
+      where: { userId: id, learnedAt: { not: null } },
+      select: { verseStart: true, verseEnd: true },
+    });
+    const memorized = learned.reduce((n, r) => n + (r.verseEnd - r.verseStart + 1), 0);
+    return buildProfileStats(row, streak, row._count.savedVerses, friends, memorized);
   }
 
   /** Клиент присылает свой прогресс чтения: число глав только растёт, последнее место перезаписывается. */

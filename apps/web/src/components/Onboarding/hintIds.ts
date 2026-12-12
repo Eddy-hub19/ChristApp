@@ -8,6 +8,7 @@ export const HINTS: readonly HintMeta[] = [
   { id: "chat.list", route: "/chat", exact: true },
   { id: "chat.room", route: "/chat/" },
   { id: "bible", route: "/bible" },
+  { id: "bible.memorize", route: "/bible" },
   { id: "cinema", route: "/cinema" },
   { id: "music", route: "/music" },
   { id: "games", route: "/games", exact: true },

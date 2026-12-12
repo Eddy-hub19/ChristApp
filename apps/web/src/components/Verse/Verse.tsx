@@ -89,6 +89,8 @@ type VerseProps = {
   note?: string | null;
   onRemoveBookmark?: () => void;
   onNoteClick?: () => void;
+  /** Добавить выбранные стихи в заучивание (только для вошедших). */
+  onMemorizeClick?: () => void;
   /** У стиха есть толкование (текст подгружается только по клику). */
   hasCommentary?: boolean;
   onCommentaryClick?: () => void;
@@ -118,6 +120,7 @@ function Verse({
   note = null,
   onRemoveBookmark,
   onNoteClick,
+  onMemorizeClick,
   hasCommentary = false,
   onCommentaryClick,
   onDismissActions,
@@ -579,6 +582,14 @@ function Verse({
                     <path d="M4 20h4L19 9a2.1 2.1 0 0 0-4-4L4 16v4Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
                   </svg>
                   <span>{t("actionNote")}</span>
+                </button>
+              ) : null}
+              {onMemorizeClick ? (
+                <button type="button" className={styles.actionTile} onClick={() => onMemorizeClick()}>
+                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+                    <path d="M12 3.5 14.4 9l5.6.5-4.2 3.8 1.3 5.7L12 16l-5.1 3 1.3-5.7L4 9.5 9.6 9 12 3.5Z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+                  </svg>
+                  <span>{t("actionMemorize")}</span>
                 </button>
               ) : null}
             </div>
