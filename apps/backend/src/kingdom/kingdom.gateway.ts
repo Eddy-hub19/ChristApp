@@ -1,0 +1,143 @@
+import { Logger, type OnModuleDestroy } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import {
+  ConnectedSocket,
+  MessageBody,
+  OnGatewayDisconnect,
+  OnGatewayInit,
+  SubscribeMessage,
+  WebSocketGateway,
+} from '@nestjs/websockets';
+import type { Namespace, Socket } from 'socket.io';
+import { authUserCache } from 'src/auth/auth-user-cache';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { NUM_SKINS, isLobbyHiddenSkin, isRemovedSkin } from 'src/flock/flock.config';
+import { FlockRubiesService } from 'src/flock/flock.rubies.service';
+import { KingdomManager } from './kingdom.manager';
+import { PrismaKingdomStore } from './kingdom.store';
+
+interface KingdomSocket extends Socket {
+  data: { userId?: string; name?: string };
+}
+
+/**
+ * Namespace `/kingdom`: окремо від `/flock` і чатів, підключається лише при відкритій грі. Та сама авторизація (JWT + кеш користувача).
+ * Події: `kc` (своє королівство), `kk` (продовжити останнє), `kj {code}` (за запрошенням), `i [кут, сила]`, `x`.
+ */
+@WebSocketGateway({ namespace: '/kingdom', cors: { origin: '*' } })
+export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnModuleDestroy {
+  private readonly log = new Logger(KingdomGateway.name);
+  private ns!: Namespace;
+  readonly manager: KingdomManager;
+
+  constructor(
+    private readonly jwt: JwtService,
+    private readonly prisma: PrismaService,
+    private readonly rubies: FlockRubiesService,
+    store: PrismaKingdomStore,
+  ) {
+    this.manager = new KingdomManager({
+      store,
+      send: (key, event, payload) => this.ns?.sockets.get(key)?.emit(event, payload),
+      reward: (userId, chapter, amount) => this.rubies.awardKingdomChapter(userId, chapter, amount),
+      log: (m) => this.log.error(m),
+    });
+  }
+
+  afterInit(ns: Namespace) {
+    this.ns = ns;
+    ns.use(async (socket: KingdomSocket, next) => {
+      try {
+        const raw = socket.handshake.auth?.token || socket.handshake.headers?.authorization || '';
+        const token = typeof raw === 'string' ? raw.replace(/^Bearer\s+/i, '').trim() : '';
+        if (!token) return next(new Error('unauthorized'));
+        const payload = this.jwt.verify(token);
+        const cached = authUserCache.get(payload.sub) as
+          | { id: string; username: string; nickname: string | null }
+          | undefined;
+        const user =
+          cached ??
+          (await this.prisma.user.findUnique({
+            where: { id: payload.sub },
+            select: { id: true, username: true, nickname: true },
+          }));
+        if (!user) return next(new Error('unauthorized'));
+        socket.data.userId = user.id;
+        socket.data.name = user.nickname ?? user.username;
+        next();
+      } catch {
+        next(new Error('unauthorized'));
+      }
+    });
+  }
+
+  private async enter(
+    client: KingdomSocket,
+    body: { skin?: unknown; code?: unknown } | undefined,
+    mode: 'own' | 'continue' | 'code',
+  ) {
+    const userId = client.data.userId!;
+    const code = mode === 'code' && typeof body?.code === 'string' ? body.code.trim().toUpperCase() : undefined;
+    if (mode === 'code' && !(code && /^[A-Z2-9]{6}$/.test(code))) {
+      client.emit('e', { code: 'notfound' });
+      return;
+    }
+    // Скін: просимо в клієнта, перевіряє сервер (той самий canUseSkin, що й в «Отарі»); без поля - обраний у профілі.
+    const raw = typeof body?.skin === 'number' ? Math.floor(body.skin) : undefined;
+    const skin = raw ?? (await this.rubies.selectedSkinOf(userId));
+    if (!Number.isInteger(skin) || skin < 0 || skin >= NUM_SKINS || isRemovedSkin(skin) || isLobbyHiddenSkin(skin) || !(await this.rubies.canUseSkin(userId, skin))) {
+      client.emit('e', { code: 'skin' });
+      return;
+    }
+    if (!client.connected) return;
+    const res = await this.manager.enter(client.id, userId, client.data.name ?? 'Овечка', skin, {
+      code,
+      mode: mode === 'continue' ? 'continue' : 'own',
+    });
+    if (!client.connected) {
+      this.manager.leave(client.id);
+      return;
+    }
+    if (!res.ok) client.emit('e', { code: res.error });
+    else client.emit('w', res.welcome);
+  }
+
+  @SubscribeMessage('kc')
+  create(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown }) {
+    return this.enter(c, b, 'own');
+  }
+
+  @SubscribeMessage('kk')
+  continueGame(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown }) {
+    return this.enter(c, b, 'continue');
+  }
+
+  @SubscribeMessage('kj')
+  join(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown; code?: unknown }) {
+    return this.enter(c, b, 'code');
+  }
+
+  /** Намір руху: `[кут (рад), сила 0..1]`. Усе інше сервер вирішує сам. */
+  @SubscribeMessage('i')
+  input(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    if (Array.isArray(b)) this.manager.input(c.id, b[0], b[1]);
+  }
+
+  @SubscribeMessage('x')
+  leave(@ConnectedSocket() c: KingdomSocket) {
+    this.manager.leave(c.id);
+  }
+
+  handleDisconnect(c: KingdomSocket) {
+    this.manager.leave(c.id);
+  }
+
+  getStats() {
+    return this.manager.stats();
+  }
+
+  async onModuleDestroy() {
+    await this.manager.dispose();
+    this.log.log('kingdom rooms saved');
+  }
+}

@@ -738,6 +738,33 @@ export class FlockRubiesService {
   }
 
   /**
+   * «Королівство»: разова нагорода за главу. Ключ `chapter:N` унікальний на гравця (PK KingdomReward) і пишеться в тій же транзакції,
+   * що й баланс, під блокуванням профілю: повторний виклик (перезапуск, нова кімната, гонка) нічого не нараховує вдруге.
+   * Поза добовим потолком арени (разова). За звичайне добування ресурсів гра рубінів не дає.
+   */
+  async awardKingdomChapter(
+    userId: string,
+    chapter: number,
+    amount: number,
+  ): Promise<{ rubies: number; balance: number; duplicate: boolean }> {
+    const key = `chapter:${chapter}`;
+    return this.prisma.$transaction(async (tx) => {
+      const balance = await this.lockProfile(tx, userId);
+      const done = await tx.kingdomReward.findUnique({
+        where: { userId_key: { userId, key } },
+      });
+      if (done || amount <= 0) return { rubies: 0, balance, duplicate: true };
+      await tx.kingdomReward.create({ data: { userId, key, amount } });
+      const next = await this.apply(tx, userId, balance, {
+        delta: amount,
+        reason: RubyReason.KINGDOM_CHAPTER,
+        note: key,
+      });
+      return { rubies: amount, balance: next, duplicate: false };
+    });
+  }
+
+  /**
    * Нагорода переможцю матчу «Замки»: журнал TEAM_WIN, поза добовим лімітом арени. Рядок (matchId, userId) пишеться в тій же
    * транзакції, що й баланс, тож повторний розрахунок не нараховує вдруге. Ліміти: оплачуваних перемог на добу (за Києвом) і,
    * для матчів проти ботів, botOnlyRewardLimit за період (ці перемоги теж входять у добовий ліміт).

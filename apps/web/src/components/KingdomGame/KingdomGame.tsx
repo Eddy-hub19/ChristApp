@@ -1,0 +1,566 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { BookOpen, Check, Link2, Lock, Share2, Backpack, X, Users } from "lucide-react";
+import { getDirectApiOrigin } from "@/lib/apiBase";
+import { getAuthToken } from "@/lib/auth";
+import { ensureAccessToken } from "@/lib/authSession";
+import { canUseWebShare, copyText, shareInvite } from "@/lib/flockInviteShare";
+import { useRefreshWallet } from "@/hooks/useWallet";
+import RubyBalance from "@/components/RubyBalance/RubyBalance";
+import RubyIcon from "@/components/RubyIcon/RubyIcon";
+import SkinPreview from "../FlockMiniGame/FlockSkinPreview";
+import { joystickDir } from "../FlockMiniGame/flockInputMath";
+import { fetchKingdomSkins, fetchMyKingdom, kingdomInviteUrl, parseKingdomCode, type MyKingdom } from "./kingdomApi";
+import { KingdomClient, type KingdomErrorCode } from "./kingdomClient";
+import { SITES, screenToWorldAngle } from "./kingdomMap";
+import { KingdomRenderer } from "./kingdomRender";
+import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
+import styles from "./KingdomGame.module.scss";
+
+type Screen = "lobby" | "world" | "chapters";
+type Phase = "idle" | "joining" | "playing";
+
+const CHAPTERS = [
+  { id: 1, rubies: 5, ready: true },
+  { id: 2, rubies: 8, ready: false },
+  { id: 3, rubies: 10, ready: false },
+  { id: 4, rubies: 12, ready: false },
+  { id: 5, rubies: 15, ready: false },
+  { id: 6, rubies: 25, ready: false },
+] as const;
+
+const JOY_RADIUS = 56;
+const KEYS: Record<string, [number, number]> = {
+  KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
+};
+
+interface Hud {
+  carried: number;
+  cap: number;
+  partnerOnline: boolean;
+  partnerName: string;
+  chapter: number;
+  houseHave: number;
+  houseNeed: number;
+  houseBuilt: boolean;
+  storageBuilt: boolean;
+  storageWood: number;
+  storageStone: number;
+}
+
+const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, houseHave: 0, houseNeed: 8, houseBuilt: false, storageBuilt: false, storageWood: 0, storageStone: 0 };
+
+function hudOf(w: KingdomWorld): Hud {
+  const partner = w.players.find((p) => p && p.slot !== w.you);
+  const h = w.sites[0];
+  const s = w.sites[1];
+  return {
+    carried: w.carried,
+    cap: w.cap,
+    partnerOnline: !!partner?.online,
+    partnerName: partner?.name ?? "",
+    chapter: w.chapter,
+    houseHave: h.have.w ?? 0,
+    houseNeed: SITES[0].cost.w ?? 8,
+    houseBuilt: h.built,
+    storageBuilt: s.built,
+    storageWood: s.have.w ?? 0,
+    storageStone: s.have.s ?? 0,
+  };
+}
+
+export default function KingdomGame({ inviteCode, onClose }: { inviteCode: string | null; onClose: () => void }) {
+  const t = useTranslations("kingdom");
+  const locale = useLocale();
+  const refreshWallet = useRefreshWallet();
+
+  const [screen, setScreen] = useState<Screen>("lobby");
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [mine, setMine] = useState<MyKingdom["room"]>(null);
+  const [skins, setSkins] = useState<number[]>([0]);
+  const [skin, setSkin] = useState(0);
+  const [codeInput, setCodeInput] = useState(inviteCode ?? "");
+  const [error, setError] = useState<KingdomErrorCode | null>(null);
+  const [roomCode, setRoomCode] = useState<string>("");
+  const [hud, setHud] = useState<Hud>(HUD0);
+  const [link, setLink] = useState(true);
+  const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [joy, setJoy] = useState<{ bx: number; by: number; kx: number; ky: number } | null>(null);
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const clientRef = useRef<KingdomClient | null>(null);
+  const worldRef = useRef<KingdomWorld | null>(null);
+  const rendererRef = useRef<KingdomRenderer | null>(null);
+  const skinRef = useRef(0);
+  const keysRef = useRef(new Set<string>());
+  const joyRef = useRef<{ id: number; bx: number; by: number } | null>(null);
+  const toastId = useRef(0);
+  const autoJoined = useRef(false);
+
+  const say = useCallback((text: string) => setToast({ text, id: ++toastId.current }), []);
+  useEffect(() => {
+    if (!toast) return;
+    const h = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(h);
+  }, [toast]);
+  useEffect(() => {
+    skinRef.current = skin;
+  }, [skin]);
+
+  // лобби: облики и своё королевство (без побочных эффектов на экономику «Отары»)
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.allSettled([fetchKingdomSkins(), fetchMyKingdom()]).then(([s, m]) => {
+      if (cancelled) return;
+      if (s.status === "fulfilled") {
+        setSkins(s.value.skins.length ? s.value.skins : [0]);
+        setSkin(s.value.skins.includes(s.value.selected) ? s.value.selected : (s.value.skins[0] ?? 0));
+      }
+      if (m.status === "fulfilled") setMine(m.value.room);
+      setLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const onNote = useCallback(
+    (n: Note) => {
+      if (n.kind === "built") say(t(n.site === 0 ? "toast.houseBuilt" : "toast.storageBuilt"));
+      else if (n.kind === "chapter") say(t("toast.chapterDone", { n: n.chapter - 1 }));
+      else if (n.kind === "bite") say(t("toast.bite"));
+      else if (n.kind === "wolfDown") say(t("toast.wolfDown"));
+    },
+    [say, t],
+  );
+
+  const startClient = useCallback(
+    async (action: (c: KingdomClient) => void) => {
+      setError(null);
+      setPhase("joining");
+      let token = getAuthToken();
+      if (!token) {
+        try {
+          token = await ensureAccessToken();
+        } catch {
+          token = null;
+        }
+      }
+      if (!token) {
+        setError("connect");
+        setPhase("idle");
+        return;
+      }
+      clientRef.current?.dispose();
+      const c = new KingdomClient({
+        url: `${getDirectApiOrigin()}/kingdom`,
+        token,
+        onWelcome: (w: WelcomeMsg, re: boolean) => {
+          const world = new KingdomWorld(w, performance.now());
+          world.onNote = onNote;
+          worldRef.current = world;
+          setRoomCode(w.code);
+          setHud(hudOf(world));
+          setPhase("playing");
+          setScreen("world");
+          if (re) say(t("toast.reconnected"));
+        },
+        onSnapshot: (s: SnapshotMsg) => worldRef.current?.applySnapshot(s, performance.now()),
+        onPartner: (m) => {
+          const w = worldRef.current;
+          if (!w) return;
+          w.applyPartner(m);
+          if (m.online) say(t("toast.partnerIn", { name: w.players[m.i]?.name ?? "" }));
+          else say(t("toast.partnerOut"));
+        },
+        onReward: (r) => {
+          say(t("toast.reward", { n: r.rubies }));
+          refreshWallet();
+        },
+        onError: (code) => {
+          if (code === "connect") return; // socket.io сам переподключается
+          setError(code);
+          if (code === "taken") {
+            clientRef.current = null;
+            worldRef.current = null;
+          }
+          setPhase("idle");
+          setScreen("lobby");
+        },
+        onLink: (up) => setLink(up),
+      });
+      clientRef.current = c;
+      action(c);
+    },
+    [onNote, refreshWallet, say, t],
+  );
+
+  const create = () => void startClient((c) => c.create(skinRef.current));
+  const resume = () => void startClient((c) => c.resume(skinRef.current));
+  const join = useCallback((code: string) => void startClient((c) => c.join(code, skinRef.current)), [startClient]);
+
+  // приглашение по ссылке: входим сразу, как только загрузились облики
+  useEffect(() => {
+    if (!loaded || autoJoined.current) return;
+    const code = parseKingdomCode(inviteCode);
+    if (!code) return;
+    autoJoined.current = true;
+    join(code);
+  }, [loaded, inviteCode, join]);
+
+  const leave = useCallback(() => {
+    clientRef.current?.leave();
+    clientRef.current?.dispose();
+    clientRef.current = null;
+    worldRef.current = null;
+    setPhase("idle");
+    setScreen("lobby");
+    void fetchMyKingdom().then((m) => setMine(m.room)).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clientRef.current?.dispose();
+      clientRef.current = null;
+    };
+  }, []);
+
+  // --- игровой цикл ---
+  useEffect(() => {
+    if (phase !== "playing") return;
+    const cv = canvasRef.current;
+    if (!cv) return;
+    const renderer = new KingdomRenderer(cv);
+    rendererRef.current = renderer;
+    const fit = () => renderer.resize(window.innerWidth, window.innerHeight, Math.min(2, window.devicePixelRatio || 1));
+    fit();
+    window.addEventListener("resize", fit);
+    let raf = 0;
+    let lastHud = 0;
+    const loop = (now: number) => {
+      const w = worldRef.current;
+      if (w) {
+        w.update(now);
+        renderer.draw(w, now, { hint: true, dark: false });
+        if (now - lastHud > 200) {
+          lastHud = now;
+          const next = hudOf(w);
+          setHud((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+        }
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", fit);
+    };
+  }, [phase]);
+
+  // --- ввод: джойстик и WASD ---
+  const applyInput = useCallback((dx: number, dy: number, power: number) => {
+    const w = worldRef.current;
+    const c = clientRef.current;
+    if (!w || !c) return;
+    const ang = power > 0 ? screenToWorldAngle(dx, dy) : w.inputAng;
+    if (w.setInput(ang, power)) c.sendInput(w.inputAng, w.inputPw, true);
+  }, []);
+
+  const recomputeKeys = useCallback(() => {
+    let dx = 0;
+    let dy = 0;
+    for (const code of keysRef.current) {
+      const v = KEYS[code];
+      if (v) {
+        dx += v[0];
+        dy += v[1];
+      }
+    }
+    if (dx === 0 && dy === 0) applyInput(0, 0, 0);
+    else applyInput(dx, dy, 1);
+  }, [applyInput]);
+
+  useEffect(() => {
+    if (screen !== "world" || phase !== "playing") return;
+    const down = (e: KeyboardEvent) => {
+      if (!(e.code in KEYS)) return;
+      e.preventDefault();
+      if (keysRef.current.has(e.code)) return;
+      keysRef.current.add(e.code);
+      recomputeKeys();
+    };
+    const up = (e: KeyboardEvent) => {
+      if (keysRef.current.delete(e.code)) recomputeKeys();
+    };
+    const hidden = () => {
+      if (document.hidden) {
+        keysRef.current.clear();
+        joyRef.current = null;
+        setJoy(null);
+        applyInput(0, 0, 0);
+      }
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("blur", hidden);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("blur", hidden);
+    };
+  }, [screen, phase, recomputeKeys, applyInput]);
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (joyRef.current) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    joyRef.current = { id: e.pointerId, bx: e.clientX, by: e.clientY };
+    setJoy({ bx: e.clientX, by: e.clientY, kx: e.clientX, ky: e.clientY });
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const j = joyRef.current;
+    if (!j || j.id !== e.pointerId) return;
+    const d = joystickDir(e.clientX, e.clientY, j.bx, j.by, JOY_RADIUS);
+    const k = Math.min(JOY_RADIUS, Math.hypot(e.clientX - j.bx, e.clientY - j.by));
+    setJoy({ bx: j.bx, by: j.by, kx: j.bx + Math.cos(d.angle) * k, ky: j.by + Math.sin(d.angle) * k });
+    applyInput(Math.cos(d.angle), Math.sin(d.angle), d.power);
+  };
+  const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    const j = joyRef.current;
+    if (!j || j.id !== e.pointerId) return;
+    joyRef.current = null;
+    setJoy(null);
+    applyInput(0, 0, 0);
+  };
+
+  // --- приглашение ---
+  const inviteUrl = roomCode || mine?.code ? kingdomInviteUrl(typeof window === "undefined" ? "" : window.location.origin, locale, roomCode || mine!.code) : "";
+  const doShare = async () => {
+    if (!inviteUrl) return;
+    const r = await shareInvite({ url: inviteUrl, title: t("share.title"), text: t("share.text") });
+    if (r === "copied") flashCopied();
+    else if (r === "failed") say(t("share.failed"));
+  };
+  const doCopy = async () => {
+    if (!inviteUrl) return;
+    if (await copyText(inviteUrl)) flashCopied();
+    else say(t("share.failed"));
+  };
+  const flashCopied = () => {
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  const errorText = error ? t(`error.${error}`) : null;
+  const chapterNow = screen === "world" ? hud.chapter : (mine?.chapter ?? 1);
+
+  const task = useMemo(() => {
+    if (!hud.houseBuilt) return { title: t("task.house"), sub: t("task.houseSub"), have: hud.houseHave, need: hud.houseNeed };
+    if (!hud.storageBuilt) {
+      return { title: t("task.storage"), sub: t("task.storageSub", { w: hud.storageWood, s: hud.storageStone }), have: hud.storageWood + hud.storageStone, need: (SITES[1].cost.w ?? 0) + (SITES[1].cost.s ?? 0) };
+    }
+    return { title: t("task.done"), sub: t("task.doneSub"), have: 1, need: 1 };
+  }, [hud, t]);
+
+  const partnerMissing = screen === "world" && !hud.partnerOnline;
+
+  // ---------------- экраны ----------------
+  const lobby = (
+    <div className={styles.lobbyWrap}>
+      <div className={styles.lobbyCard}>
+        <div className={styles.lobbyHead}>
+          <div>
+            <h2>{t("title")}</h2>
+            <p className={styles.tagline}>{t("tagline")}</p>
+          </div>
+          <button type="button" className={styles.iconBtn} onClick={onClose} aria-label={t("close")}>
+            <X size={20} />
+          </button>
+        </div>
+
+        <div className={styles.scroll}>
+          <div className={styles.hero}>
+            <SkinPreview skinId={skin} size={112} />
+          </div>
+          <p className={styles.label}>{t("chooseSheep")}</p>
+          <div className={styles.skinRow} role="radiogroup" aria-label={t("chooseSheep")}>
+            {skins.map((id) => (
+              <button key={id} type="button" role="radio" aria-checked={id === skin} className={`${styles.skin} ${id === skin ? styles.skinOn : ""}`} onClick={() => setSkin(id)}>
+                <SkinPreview skinId={id} size={48} />
+              </button>
+            ))}
+          </div>
+
+          {errorText ? (
+            <p className={styles.error} role="alert">
+              {errorText}
+            </p>
+          ) : null}
+
+          {mine ? (
+            <div className={styles.mine}>
+              <div>
+                <b>{t("lobby.yourKingdom")}</b>
+                <span>{mine.partner ? t("lobby.withPartner", { name: mine.partner }) : t("lobby.alone")} · {t("lobby.chapter", { n: mine.chapter })}</span>
+              </div>
+              <button type="button" className={styles.primary} disabled={phase === "joining"} onClick={resume}>
+                {phase === "joining" ? t("connecting") : t("lobby.continue")}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className={styles.primary} disabled={phase === "joining" || !loaded} onClick={create}>
+              {phase === "joining" ? t("connecting") : t("lobby.create")}
+            </button>
+          )}
+
+          <div className={styles.joinRow}>
+            <input
+              className={styles.input}
+              value={codeInput}
+              onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
+              placeholder={t("lobby.codePlaceholder")}
+              aria-label={t("lobby.codePlaceholder")}
+              inputMode="text"
+              autoCapitalize="characters"
+              maxLength={6}
+            />
+            <button type="button" className={styles.secondary} disabled={!parseKingdomCode(codeInput) || phase === "joining"} onClick={() => join(parseKingdomCode(codeInput)!)}>
+              {t("lobby.join")}
+            </button>
+          </div>
+
+          {mine ? (
+            <div className={styles.inviteBox}>
+              <p className={styles.label}>
+                <Users size={14} /> {t("lobby.invite")} · <b className={styles.code}>{mine.code}</b>
+              </p>
+              <div className={styles.inviteBtns}>
+                <button type="button" className={styles.secondary} onClick={doCopy}>
+                  {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? t("share.copied") : t("share.copy")}
+                </button>
+                {canUseWebShare() ? (
+                  <button type="button" className={styles.secondary} onClick={doShare}>
+                    <Share2 size={16} /> {t("share.share")}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          <button type="button" className={styles.linkBtn} onClick={() => setScreen("chapters")}>
+            <BookOpen size={16} /> {t("chapters.open")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  const chapters = (
+    <div className={styles.lobbyWrap}>
+      <div className={styles.lobbyCard}>
+        <div className={styles.lobbyHead}>
+          <div>
+            <h2>{t("chapters.title")}</h2>
+            <p className={styles.tagline}>{t("chapters.sub")}</p>
+          </div>
+          <button type="button" className={styles.iconBtn} onClick={() => setScreen(phase === "playing" ? "world" : "lobby")} aria-label={t("back")}>
+            <X size={20} />
+          </button>
+        </div>
+        <ol className={styles.chapterList}>
+          {CHAPTERS.map((c) => {
+            const done = c.id < chapterNow;
+            const current = c.id === chapterNow;
+            const state = done ? "done" : current ? "current" : "locked";
+            return (
+              <li key={c.id} className={`${styles.chapter} ${styles[`ch_${state}`]}`}>
+                <span className={styles.chNum}>{done ? <Check size={16} /> : state === "locked" ? <Lock size={14} /> : c.id}</span>
+                <div className={styles.chBody}>
+                  <b>{t(`chapters.list.${c.id}.title`)}</b>
+                  <span>{t(`chapters.list.${c.id}.goal`)}</span>
+                  {!c.ready && state !== "locked" ? <em>{t("chapters.partial")}</em> : null}
+                  {!c.ready && state === "locked" ? <em>{t("chapters.soon")}</em> : null}
+                </div>
+                <span className={styles.chReward}>
+                  <RubyIcon size="1em" />+{c.rubies}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <p className={styles.note}>{t("chapters.after")}</p>
+      </div>
+    </div>
+  );
+
+  const world = (
+    <div className={styles.world}>
+      <canvas ref={canvasRef} className={styles.canvas} />
+      <div className={styles.touch} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} />
+      {joy ? (
+        <div className={styles.joyBase} style={{ left: joy.bx, top: joy.by }} aria-hidden>
+          <div className={styles.joyKnob} style={{ transform: `translate(${joy.kx - joy.bx}px, ${joy.ky - joy.by}px)` }} />
+        </div>
+      ) : null}
+
+      <button type="button" className={`${styles.hudBtn} ${styles.close}`} onClick={leave} aria-label={t("leave")}>
+        <X size={20} />
+      </button>
+
+      <div className={styles.task} role="status">
+        <span className={styles.taskTitle}>{task.title}</span>
+        <span className={styles.taskSub}>{task.sub}</span>
+        <span className={styles.bar}>
+          <span style={{ width: `${Math.round((100 * Math.min(task.have, task.need)) / Math.max(1, task.need))}%` }} />
+        </span>
+      </div>
+
+      <div className={styles.topRight}>
+        <RubyBalance size="sm" />
+        <span className={`${styles.pill} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")}>
+          <Backpack size={14} /> {hud.carried}/{hud.cap}
+        </span>
+        <button type="button" className={styles.hudBtn} onClick={() => setScreen("chapters")} aria-label={t("chapters.open")}>
+          <BookOpen size={18} />
+        </button>
+      </div>
+
+      {partnerMissing ? (
+        <div className={styles.waiting}>
+          <b>{hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}</b>
+          <span>{t("hud.waitingSub")}</span>
+          <div className={styles.inviteBtns}>
+            <b className={styles.code}>{roomCode}</b>
+            <button type="button" className={styles.secondary} onClick={doCopy}>
+              {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? t("share.copied") : t("share.copy")}
+            </button>
+            {canUseWebShare() ? (
+              <button type="button" className={styles.secondary} onClick={doShare}>
+                <Share2 size={16} /> {t("share.share")}
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {!link ? <div className={styles.reconnect}>{t("reconnecting")}</div> : null}
+      {toast ? (
+        <div key={toast.id} className={styles.toast} role="status">
+          {toast.text}
+        </div>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <div className={styles.overlay}>
+      {phase === "playing" ? world : null}
+      {screen === "lobby" ? lobby : null}
+      {screen === "chapters" ? chapters : null}
+    </div>
+  );
+}
