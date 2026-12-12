@@ -2498,6 +2498,11 @@
       "chooseTitle": "How do we play?",
       "modePairs": "Match the pair",
       "modePairsDesc": "Match characters with books of the Bible"
+    },
+    "kingdom": {
+      "title": "Sheep Kingdom",
+      "desc": "Build a kingdom together: gather, carry, build, and fend off the wolves",
+      "cta": "Play"
     }
   },
   "globalGames": {
@@ -3374,5 +3379,106 @@
     "doneNone": "Nothing left to review today.",
     "doneAgain": "Again",
     "saveFailed": "Your answer wasn't saved. Check your connection."
+  },
+  "kingdom": {
+    "title": "Sheep Kingdom",
+    "tagline": "Build a kingdom together: gather, carry, build, and fend off the wolves",
+    "close": "Close",
+    "back": "Back",
+    "leave": "Back to lobby",
+    "connecting": "Connecting…",
+    "reconnecting": "Connection lost, reconnecting…",
+    "chooseSheep": "Your sheep",
+    "lobby": {
+      "create": "Create a kingdom",
+      "continue": "Continue",
+      "yourKingdom": "Your kingdom",
+      "withPartner": "with {name}",
+      "alone": "on your own for now",
+      "chapter": "chapter {n}",
+      "codePlaceholder": "Friend's code",
+      "join": "Join",
+      "invite": "Invite a friend"
+    },
+    "share": {
+      "title": "Sheep Kingdom",
+      "text": "Help me build a kingdom of sheep: it's more fun together!",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "share": "Share",
+      "failed": "Couldn't share"
+    },
+    "hud": {
+      "backpack": "Backpack",
+      "waiting": "Waiting for a friend",
+      "waitingSub": "Send the link or code: the kingdom is built by two, but you can start alone.",
+      "partnerAway": "{name} is away"
+    },
+    "task": {
+      "house": "Build the first house",
+      "houseSub": "Walk up to trees: your sheep chops and carries the wood. Bring it to the building site.",
+      "storage": "Build a storage",
+      "storageSub": "Needs wood and stone: {w}/6 wood, {s}/4 stone",
+      "done": "The kingdom is growing!",
+      "doneSub": "New buildings and chapters are coming soon. Keep the flock safe from wolves."
+    },
+    "toast": {
+      "houseBuilt": "House built!",
+      "storageBuilt": "Storage built: bigger backpack!",
+      "chapterDone": "Chapter {n} complete!",
+      "bite": "A wolf bit you! Some cargo was lost",
+      "wolfDown": "Wolf defeated!",
+      "partnerIn": "{name} joined the kingdom",
+      "partnerOut": "Your friend left, the kingdom waits",
+      "reward": "Chapter reward: +{n} rubies",
+      "reconnected": "Connection restored"
+    },
+    "error": {
+      "full": "This kingdom already has two players",
+      "busy": "Lots of players right now, try again in a bit",
+      "notfound": "Kingdom not found",
+      "skin": "This look isn't available",
+      "taken": "The game is open in another window",
+      "error": "Something went wrong, please try again",
+      "connect": "No connection to the server"
+    },
+    "chapters": {
+      "open": "Chapters",
+      "title": "Chapters",
+      "sub": "Six stages of the kingdom's growth",
+      "partial": "Partly available",
+      "soon": "Coming soon",
+      "after": "After the last chapter you can keep growing the kingdom.",
+      "list": {
+        "1": {
+          "title": "A New Beginning",
+          "goal": "Gather wood and build the first house"
+        },
+        "2": {
+          "title": "Forest Settlement",
+          "goal": "Storage, sawmill and first villagers"
+        },
+        "3": {
+          "title": "Fertile Lands",
+          "goal": "Farm and bakery"
+        },
+        "4": {
+          "title": "Stone Valley",
+          "goal": "A new territory, forge and better tools"
+        },
+        "5": {
+          "title": "Wolf Threat",
+          "goal": "Towers and a joint defense"
+        },
+        "6": {
+          "title": "Kingdom of the Flock",
+          "goal": "The castle and the final battle"
+        }
+      }
+    },
+    "og": {
+      "title": "Sheep Kingdom",
+      "description": "A two-player co-op: build a kingdom of sheep together with a friend."
+    }
   }
 }

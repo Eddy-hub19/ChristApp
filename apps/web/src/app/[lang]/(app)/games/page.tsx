@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Gamepad2, Link2, User, Users } from "lucide-react";
+import { ArrowLeft, Castle, Gamepad2, Link2, User, Users } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import Sheet from "@/components/Cinema/Sheet";
@@ -99,6 +99,16 @@ export default function GamesPage() {
             <span className={styles.cardDesc}>{t("flock.desc")}</span>
           </span>
           <span className={styles.cta}>{t("flock.cta")}</span>
+        </Link>
+        <Link href="/games/kingdom" className={styles.card} prefetch={false}>
+          <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
+            <Castle size={64} strokeWidth={1.6} />
+          </span>
+          <span className={styles.cardBody}>
+            <span className={styles.cardTitle}>{t("kingdom.title")}</span>
+            <span className={styles.cardDesc}>{t("kingdom.desc")}</span>
+          </span>
+          <span className={styles.cta}>{t("kingdom.cta")}</span>
         </Link>
         <button type="button" className={styles.card} onClick={() => setGuessChoice(true)}>
           <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
