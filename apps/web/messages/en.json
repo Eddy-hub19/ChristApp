@@ -810,6 +810,8 @@
     "skinOwned": "You already own this skin",
     "skinError": "Couldn't buy the skin",
     "moveLeft": "Move left",
+    "hideControls": "Hide buttons",
+    "showControls": "Show buttons",
     "moveRight": "Move right",
     "ping": "Ping",
     "pingValue": "{ms} ms",
