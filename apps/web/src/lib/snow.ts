@@ -1,6 +1,24 @@
 import { useSyncExternalStore } from "react";
 
-/** Снег по всему приложению: включён по умолчанию, выбор хранится в этом браузере. */
+/**
+ * БЕЛЫЙ СПИСОК страниц со снегом (пути без локали). Всё, чего здесь нет, - без снега: ни канваса, ни частиц, ни таймеров.
+ * `exact: true` - только этот путь, иначе и все вложенные (`/bible` -> `/bible/john/3`).
+ * Чтобы добавить или убрать страницу, правьте только этот список.
+ */
+export const SNOW_ROUTES: readonly { path: string; exact?: boolean }[] = [
+  { path: "/chat", exact: true }, // главная: список чатов (экран после входа); комнаты /chat/[roomId] - без снега
+  { path: "/profile" }, // свой и чужой профиль (/profile/[userId])
+  { path: "/bible" }, // список книг, книга, глава, закладки и заметки
+];
+
+/** Рисуется ли снег на этом пути (usePathname из @/i18n/navigation: без префикса локали). */
+export function snowAllowedOnPath(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  const p = pathname.replace(/\/+$/, "") || "/";
+  return SNOW_ROUTES.some((r) => (r.exact ? p === r.path : p === r.path || p.startsWith(`${r.path}/`)));
+}
+
+/** Снег: включён по умолчанию, выбор хранится в этом браузере. */
 export const SNOW_STORAGE_KEY = "christapp:snow";
 const EVENT = "christapp:snow-change";
 
