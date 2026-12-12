@@ -42,6 +42,11 @@ export default function OnboardingGate() {
   const allowed = authed && isMainPath(pathname);
   const q = useQuery({ queryKey: onboardingKey, queryFn: fetchOnboarding, enabled: allowed, staleTime: Infinity, retry: false });
   const view = q.data;
+  const hintsEnabledRef = useRef(false);
+  const hintsEnabled = Boolean(view?.flags.hintsEnabled);
+  useEffect(() => {
+    hintsEnabledRef.current = hintsEnabled;
+  }, [hintsEnabled]);
 
   const send = useCallback(
     async (action: OnboardingAction) => {
@@ -74,6 +79,8 @@ export default function OnboardingGate() {
   useEffect(() => {
     const onHint = (e: Event) => {
       const d = (e as CustomEvent<{ id: string; force?: boolean }>).detail;
+      // отказавшемуся (или ещё не согласившемуся) ничего не показываем и даже не грузим чанк; явный запрос (force) - можно
+      if (!d.force && !hintsEnabledRef.current) return;
       setWake((prev) => prev ?? { id: d.id, force: Boolean(d.force) });
     };
     window.addEventListener(ONBOARDING_HINT_EVENT, onHint);

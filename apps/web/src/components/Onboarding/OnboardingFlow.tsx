@@ -68,12 +68,16 @@ export default function OnboardingFlow({ view, send, onClose }: Props) {
   }, [phase, view.config.rewardRubies, view.state.rewardClaimed]);
 
   const closeOffer = (accept: boolean) => {
-    void send({ type: "legacy_offer_shown" }).catch(() => undefined);
     if (accept) {
+      void send({ type: "legacy_offer_shown" }).catch(() => undefined);
       void send({ type: "replay" }).then(() => {
         setPhase("welcome");
       }).catch(() => onClose());
-    } else onClose();
+    } else {
+      // отказ от предложения = отказ от всех инструкций (сервер ставит флаг и считает предложение показанным)
+      void send({ type: "skip" }).catch(() => undefined);
+      onClose();
+    }
   };
 
   // фокус внутрь, ловушка Tab, Escape = пропустить (на победе и предложении - просто закрыть)

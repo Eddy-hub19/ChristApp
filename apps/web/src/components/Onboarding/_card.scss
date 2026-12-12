@@ -1,0 +1,14 @@
+/*
+ * Карточки онбординга (плашка, тур, победа, предложение, облачки подсказок): почти непрозрачные, чтобы текст читался
+ * поверх снега, игры и чата. Прозрачность - одно значение: --ob-card-alpha. Без backdrop-filter и теней.
+ */
+@mixin ob-card {
+  --ob-card-alpha: 0.96;
+  --ob-card-base: #2a2230;
+  background: color-mix(in srgb, var(--ob-card-base) calc(var(--ob-card-alpha) * 100%), transparent);
+  color: var(--foreground, #fff);
+
+  :global(html[data-theme="light"]) & {
+    --ob-card-base: #fbf3ea;
+  }
+}

@@ -886,6 +886,8 @@ model OnboardingState {
   rewardClaimedAt DateTime?
   /// Мягкая кнопка «Посмотреть, что нового» для существующих: показана / нажата.
   legacyOfferAt   DateTime?
+  /// Явное «Показывать все подсказки снова»: подсказки включены, даже если человек раньше отказался. Без него подсказки только после пройденного тура.
+  hintsOnAt       DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 }

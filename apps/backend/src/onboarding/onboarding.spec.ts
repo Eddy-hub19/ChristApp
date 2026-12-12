@@ -14,6 +14,7 @@ const base = (over: Partial<OnboardingRow> = {}): OnboardingRow => ({
   version: 0,
   rewardClaimedAt: null,
   legacyOfferAt: null,
+  hintsOnAt: null,
   ...over,
 });
 const apply = (row: OnboardingRow, patch: ReturnType<typeof planAction>): OnboardingRow => ({ ...row, ...(patch ?? {}) });
@@ -29,9 +30,49 @@ describe('onboarding flags', () => {
 
   it('existing users are not forced into the welcome card or the tour, only a soft offer once', () => {
     const legacy = base({ kind: 'legacy' });
-    expect(onboardingFlags(legacy)).toMatchObject({ showWelcome: false, showTour: false, showLegacyOffer: true, hintsEnabled: true });
+    expect(onboardingFlags(legacy)).toMatchObject({ showWelcome: false, showTour: false, showLegacyOffer: true, hintsEnabled: false });
     const shown = apply(legacy, planAction(legacy, { type: 'legacy_offer_shown' }, NOW));
     expect(onboardingFlags(shown).showLegacyOffer).toBe(false);
+  });
+
+  it('legacy without consent gets no hints; declining the offer sets the refusal flag', () => {
+    const legacy = base({ kind: 'legacy' });
+    expect(onboardingFlags(legacy).hintsEnabled).toBe(false);
+    const declined = apply(legacy, planAction(legacy, { type: 'skip' }, NOW));
+    expect(declined.skippedAt).toEqual(NOW);
+    expect(onboardingFlags(declined)).toMatchObject({ showLegacyOffer: false, hintsEnabled: false });
+    // принял предложение и дошёл до конца тура - подсказки есть
+    let accepted = apply(legacy, planAction(legacy, { type: 'replay' }, NOW));
+    accepted = apply(accepted, planAction(accepted, { type: 'welcome_done' }, NOW));
+    expect(onboardingFlags(accepted).hintsEnabled).toBe(false);
+    accepted = apply(accepted, planAction(accepted, { type: 'tour_done' }, NOW));
+    expect(onboardingFlags(accepted).hintsEnabled).toBe(true);
+  });
+
+  it('refusal at any tour step turns everything off, late requests do not revive it, only explicit actions do', () => {
+    for (let step = 0; step <= ONBOARDING_CONFIG.tourSteps - 1; step += 1) {
+      let row = apply(base(), planAction(base(), { type: 'welcome_done' }, NOW));
+      if (step > 0) row = apply(row, planAction(row, { type: 'tour_step', step }, NOW));
+      row = apply(row, planAction(row, { type: 'skip' }, NOW));
+      expect(onboardingFlags(row)).toMatchObject({ showWelcome: false, showTour: false, showLegacyOffer: false, hintsEnabled: false, rewardAvailable: false });
+      // запоздалые запросы не снимают отказ и не дают награду
+      expect(planAction(row, { type: 'tour_done' }, NOW)).toEqual({});
+      expect(planAction(row, { type: 'tour_step', step: 5 }, NOW)).toEqual({});
+      expect(planAction(row, { type: 'welcome_done' }, NOW)).toEqual({});
+      // «Показывать все подсказки снова» включает подсказки, но не возвращает плашку и тур
+      const resumed = apply(row, planAction(row, { type: 'hints_reset' }, NOW));
+      expect(onboardingFlags(resumed)).toMatchObject({ hintsEnabled: true, showWelcome: false, showTour: false });
+      // «Пройти знакомство заново» снимает отказ; подсказки появятся после конца тура
+      const replayed = apply(row, planAction(row, { type: 'replay' }, NOW));
+      expect(onboardingFlags(replayed)).toMatchObject({ showWelcome: true, hintsEnabled: false });
+    }
+  });
+
+  it('a user who finished the tour keeps hints; an app update (tutorialVersion) does not re-enable a refusal', () => {
+    const done = base({ welcomeDoneAt: NOW, tourDoneAt: NOW, version: 1 });
+    expect(onboardingFlags(done).hintsEnabled).toBe(true);
+    const refused = base({ skippedAt: NOW, welcomeDoneAt: NOW, version: 0 });
+    expect(onboardingFlags(refused)).toMatchObject({ hintsEnabled: false, showWelcome: false, showTour: false, showLegacyOffer: false });
   });
 
   it('skip is remembered: no welcome, no tour, no hints, no offer', () => {

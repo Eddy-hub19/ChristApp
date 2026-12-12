@@ -3,7 +3,9 @@
   overflow: visible;
   --wool: #fffaf0;
   --ink: #3a2a1c;
-  --face: #5b4636;
+  /* светлая мордочка: тёплый кремовый тон, темнее шерсти, чтобы читалась и в светлой, и в тёмной теме; черты тёмные */
+  --face: #f3d9b1;
+  --ear: #e6c18c;
 }
 
 .wool circle {
@@ -20,7 +22,7 @@
 }
 
 .ear {
-  fill: var(--face);
+  fill: var(--ear);
   stroke: var(--ink);
   stroke-width: 3;
 }
@@ -37,33 +39,31 @@
 }
 
 .eye {
-  fill: #fff;
-  stroke: var(--ink);
-  stroke-width: 2;
+  fill: var(--ink);
 }
 
 .glint {
-  fill: var(--ink);
+  fill: #fff;
 }
 
 .lash,
 .smile {
   fill: none;
-  stroke: #fff;
+  stroke: var(--ink);
   stroke-width: 3;
   stroke-linecap: round;
 }
 
 .mouth {
-  fill: #ff8aa0;
-  stroke: #fff;
+  fill: #e0566f;
+  stroke: var(--ink);
   stroke-width: 2;
   stroke-linejoin: round;
 }
 
 .mouthO {
-  fill: #2a1a14;
-  stroke: #fff;
+  fill: var(--ink);
+  stroke: var(--ink);
   stroke-width: 2;
 }
 

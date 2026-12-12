@@ -115,3 +115,43 @@ describe("подсказки по разделам", () => {
     expect(HINTS.filter((h) => !h.route).map((h) => h.id).sort()).toEqual(["flock.mode.castles", "flock.mode.maze", "flock.mode.snow", "flock.play"]);
   });
 });
+
+describe("отказ: все кнопки отказа ставят флаг, подсказки не грузятся без согласия", () => {
+  const read = (f: string) => fs.readFileSync(path.resolve(__dirname, f), "utf8");
+
+  it("плашка, каждый шаг тура, Esc и мягкое предложение отправляют skip", () => {
+    const flow = read("OnboardingFlow.tsx");
+    // welcome «Не сейчас», «Пропустить» в туре и Esc идут через skip()
+    expect((flow.match(/onClick=\{skip\}/g) ?? []).length).toBe(2);
+    expect(flow).toMatch(/else skip\(\);/);
+    // отказ от предложения: skip, а не просто закрытие
+    const decline = flow.slice(flow.indexOf("const closeOffer"), flow.indexOf("// фокус внутрь"));
+    expect(decline).toContain('send({ type: "skip" })');
+  });
+
+  it("загрузчик не будит и не грузит подсказки без согласия (кроме явного запроса force)", () => {
+    const gate = read("OnboardingGate.tsx");
+    expect(gate).toContain("!d.force && !hintsEnabledRef.current");
+    expect(gate).toContain("view.flags.hintsEnabled || Boolean(wake?.force)");
+  });
+
+  it("HintHost перепроверяет согласие и для подсказок по маршруту, и для событий (игра, Отара и режимы)", () => {
+    const host = read("HintHost.tsx");
+    expect(host).toContain("if (!enabled) return;");
+    expect(host).toContain("if (!force && (!enabled || seen.includes(id))) return;");
+  });
+
+  it("все запуски подсказок идут через requestOnboardingHint (загрузчик), других показов нет", () => {
+    const root = path.resolve(__dirname, "../..");
+    const hits: string[] = [];
+    const walk = (d: string) => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (/\.tsx?$/.test(e.name) && !p.includes("/Onboarding/") && /ONBOARDING_HINT_EVENT|HintHost/.test(fs.readFileSync(p, "utf8"))) hits.push(p);
+      }
+    };
+    walk(root);
+    expect(hits).toEqual([]);
+  });
+});

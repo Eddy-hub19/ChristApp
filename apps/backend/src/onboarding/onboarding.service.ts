@@ -14,6 +14,7 @@ const SELECT = {
   version: true,
   rewardClaimedAt: true,
   legacyOfferAt: true,
+  hintsOnAt: true,
 } as const;
 
 export function onboardingView(row: OnboardingRow) {
