@@ -67,6 +67,7 @@ import {
 } from "./flockStats";
 import styles from "./FlockMiniGame.module.scss";
 import { MAX_DPR, dprFromUrl, fpsMeter, disposeFpsMeter } from "./flockFps";
+import { AdaptiveDpr, budgetForDevice } from "./flockAdaptiveDpr";
 
 /** Скільки місць показує таблиця в матчі; гравець поза ними бачить свій рядок окремо під списком. */
 const BOARD_SIZE = 5;
@@ -1236,13 +1237,15 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     let dpr = 1;
     const forcedDpr = dprFromUrl(window.location.search);
     const meter = fpsMeter();
+    // авто-разрешение: кадры не укладываются в бюджет -> внутренний DPR плавно ниже, есть запас -> возвращается (?dpr= отключает)
+    const adaptive = forcedDpr ? null : new AdaptiveDpr({ budgetMs: budgetForDevice(window.matchMedia("(pointer: coarse)").matches) });
     const resize = () => {
       const r = cv.getBoundingClientRect();
       w = Math.max(1, Math.round(r.width));
       h = Math.max(1, Math.round(r.height));
       // на ПК канвас великий (Retina 1440x900 при DPR 2 = 5 млн px, 2560x1440 = 15 млн): ліміт пікселів буфера, інакше заливка землі в кадрі впирається в fill-rate
       // ?dpr=1|2|3 задаёт разрешение вручную (для сравнения), иначе: не выше MAX_DPR и бюджета пикселей
-      dpr = forcedDpr ?? Math.max(0.75, Math.min(MAX_DPR, window.devicePixelRatio || 1, Math.sqrt(MAX_CANVAS_PX / (w * h))));
+      dpr = forcedDpr ?? Math.max(0.75, Math.min(MAX_DPR, window.devicePixelRatio || 1, Math.sqrt(MAX_CANVAS_PX / (w * h))) * (adaptive?.scale ?? 1));
       aspectRef.current = w / h;
       const bw = Math.round(w * dpr);
       const bh = Math.round(h * dpr);
@@ -1254,6 +1257,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         meter.canvasW = cv.width;
         meter.canvasH = cv.height;
         meter.dpr = dpr;
+        meter.adaptiveScale = adaptive?.scale ?? 1;
       }
     };
     resize();
@@ -1270,6 +1274,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
       if (!model) return;
       const dt = (now - last) / 1000;
       last = now;
+      const workStart = performance.now();
       meter?.frame(now, dt * 1000);
       model.aspect = aspectRef.current;
       const stepInput = stepInputRef.current;
@@ -1295,7 +1300,10 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         hideOthersPhrases: hideOthersPhrasesRef.current,
         deathLabel: deathLabelRef.current,
         stats: meter?.stats,
+        lowFx: adaptive?.lowFx ?? false,
       });
+      if (adaptive && adaptive.frame(now, dt * 1000, performance.now() - workStart)) resize();
+      if (meter) meter.lowFx = adaptive?.lowFx ?? false;
       if (mctx && now - lastMini > 120) {
         lastMini = now;
         drawMinimap(mctx, model, MINIMAP_SIZE, Math.min(2, window.devicePixelRatio || 1), themeRef.current);

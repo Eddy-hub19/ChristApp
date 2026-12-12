@@ -63,6 +63,9 @@ const BOARD_TOP = 5;
 
 const C = FLOCK_CONFIG;
 
+/** Как часто повторять состав команд в `cm`, даже если он не менялся (страховка от потерянного/пропущенного пакета). */
+const TM_REFRESH_MS = 5000;
+
 /** Поразка тигра на «Арені»: кожній людині - чи може бути нагорода (reason - чому ні); нарахування й ліміти - на сервері БД. */
 export interface TigerWin {
   winId: string;
@@ -87,6 +90,9 @@ interface Session {
   arena: Arena;
   knownChunks: Set<number>;
   knownPlayers: Set<number>;
+  /** Подпись состава команд, уже отправленного этому клиенту в `cm.tm` (пусто - клиент состава ещё не видел). */
+  tmSig: string;
+  tmSentAt: number;
   lastInputAt: number;
   /** Коли гравець зайшов на арену (годинник менеджера). */
   joinedAt: number;
@@ -440,6 +446,7 @@ class Arena {
       s.rewardedThisLife = false;
       s.knownChunks.clear();
       s.knownPlayers.clear();
+      s.tmSig = '';
       s.phraseSent.clear();
     }
     this.botRespawn.clear();
@@ -1267,7 +1274,7 @@ class Arena {
         if (this.mode === 'normal' && !this.coliseum) this.hooks.onMass?.(s.userId, mm);
       }
       if (castle) {
-        if (cmSend) send(key, 'cm', castle.state(s.pid));
+        if (cmSend) send(key, 'cm', this.castleStateFor(s, castle));
         if (endInfo) send(key, 'te', { ...endInfo.summary, you: { team: castle.teamOf(s.pid), pid: s.pid } });
       }
       if (starMsg) send(key, 'z', starMsg);
@@ -1342,6 +1349,27 @@ class Arena {
     this.roundMsgs = [];
     this.phase.send += sentMs;
     this.phase.encode += performance.now() - t0 - sentMs;
+  }
+
+  /**
+   * `cm` для клиента. Состав команд `tm` (pid -> сторона) почти не меняется, но занимал ~40% каждого сообщения (5 раз в секунду
+   * каждому). Шлём его, когда состав изменился, клиент его ещё не видел (вход/возврат) и раз в TM_REFRESH_MS на случай потери.
+   * Совместимо со старым клиентом: он делает `tm ?? []` и только дописывает команды в карту, не стирая прежние.
+   */
+  private castleStateFor(s: Session, castle: NonNullable<Arena['castle']>): object {
+    const st = castle.state(s.pid) as { tm?: [number, number][] };
+    const tm = st.tm;
+    if (!tm) return st;
+    let sig = '';
+    for (let i = 0; i < tm.length; i++) sig += `${tm[i][0]}:${tm[i][1]},`;
+    const now = this.now();
+    if (sig === s.tmSig && now - s.tmSentAt < TM_REFRESH_MS) {
+      delete st.tm;
+    } else {
+      s.tmSig = sig;
+      s.tmSentAt = now;
+    }
+    return st;
   }
 
   /**
@@ -1780,6 +1808,7 @@ export class FlockManager {
         sameConn.rewardedThisLife = false;
         sameConn.knownChunks.clear();
         sameConn.knownPlayers.clear();
+        sameConn.tmSig = '';
         sameConn.phraseSent.clear();
         sameConn.lastInputAt = this.now();
       }
@@ -1825,6 +1854,8 @@ export class FlockManager {
       arena,
       knownChunks: new Set(),
       knownPlayers: new Set(),
+      tmSig: '',
+      tmSentAt: 0,
       lastInputAt: this.now(),
       joinedAt: this.now(),
       inputWindowStart: this.now(),
@@ -2086,6 +2117,7 @@ export class FlockManager {
     s.inputCount = 0;
     s.knownChunks.clear();
     s.knownPlayers.clear();
+      s.tmSig = '';
     s.phraseSent.clear();
     s.friendsSent = '\0'; // новый сокет: подсветку друзей шлём заново, даже если пустая
     const p = s.arena.world.players.get(s.pid);
@@ -2330,6 +2362,7 @@ export class FlockManager {
     s.inputCount = 0;
     s.knownChunks.clear();
     s.knownPlayers.clear();
+      s.tmSig = '';
     s.phraseSent.clear();
     s.friendsSent = '\0';
     s.arena.world.resumePlayer(s.pid, C.resumeShieldMs);
