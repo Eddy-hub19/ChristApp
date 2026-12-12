@@ -1089,8 +1089,9 @@ $emerald: #1fb572;
   }
   .scroll {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto 1fr auto;
+    /* облики шире, «Рекорды дня» уже; строка артефактов auto (а не 1fr): высоту панелей задаёт содержимое, лишнее место делится между строками */
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) minmax(0, 0.62fr);
+    grid-template-rows: auto auto auto auto auto auto;
     align-items: stretch;
     column-gap: 14px;
     row-gap: 14px;
@@ -1164,7 +1165,8 @@ $emerald: #1fb572;
   }
   .colSkins .rail {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* столько плиток в ряд, сколько влезает при ширине от 88 px: широкая панель - ниже, узкая - 4 в ряд */
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
     gap: 6px;
     padding: 2px;
     overflow: visible;
