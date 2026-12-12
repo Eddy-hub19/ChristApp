@@ -1,21 +1,26 @@
 import { useSyncExternalStore } from "react";
 
-/**
- * БЕЛЫЙ СПИСОК страниц со снегом (пути без локали). Всё, чего здесь нет, - без снега: ни канваса, ни частиц, ни таймеров.
- * `exact: true` - только этот путь, иначе и все вложенные (`/bible` -> `/bible/john/3`).
- * Чтобы добавить или убрать страницу, правьте только этот список.
- */
-export const SNOW_ROUTES: readonly { path: string; exact?: boolean }[] = [
-  { path: "/chat", exact: true }, // главная: список чатов (экран после входа); комнаты /chat/[roomId] - без снега
-  { path: "/profile" }, // свой и чужой профиль (/profile/[userId])
-  { path: "/bible" }, // список книг, книга, глава, закладки и заметки
-];
+/** Экраны входа и регистрации: снега там нет (всё остальное в приложении - со снегом, как раньше). */
+export const NO_SNOW_PATHS: ReadonlySet<string> = new Set(["/", "/register", "/choose-nickname", "/offline"]);
 
 /** Рисуется ли снег на этом пути (usePathname из @/i18n/navigation: без префикса локали). */
 export function snowAllowedOnPath(pathname: string | null | undefined): boolean {
-  if (!pathname) return false;
-  const p = pathname.replace(/\/+$/, "") || "/";
-  return SNOW_ROUTES.some((r) => (r.exact ? p === r.path : p === r.path || p.startsWith(`${r.path}/`)));
+  return !!pathname && !NO_SNOW_PATHS.has(pathname.replace(/\/+$/, "") || "/");
+}
+
+/**
+ * Настройки Fluri: вид прежний (gentle-snow, осадка на элементах), но дешевле: меньше частиц на телефонах и слабых
+ * устройствах, DPR холста не выше 1.5, потолок числа отслеживаемых поверхностей ниже, не следим за мутациями DOM.
+ */
+export function fluriOptions(env: { width: number; cores: number; memory: number }) {
+  const weak = env.cores <= 4 || env.memory <= 4;
+  const particleCount = env.width < 600 ? (weak ? 90 : 110) : weak ? 120 : 150;
+  return {
+    preset: "gentle-snow",
+    snow: { gravity: 85, particleCount, intensity: 0.25 },
+    dom: { maxSurfaces: 48, observeMutations: false },
+    performance: { adaptive: true, maxFPS: 60, preferredQuality: "auto", maxDPR: 1.5 },
+  } as const;
 }
 
 /** Снег: включён по умолчанию, выбор хранится в этом браузере. */
