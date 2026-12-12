@@ -340,7 +340,7 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
     },
   },
   death: {
-    file: "/sounds/flock/death",
+    file: "/sounds/flock/game-over",
     gain: 0.85,
     minGapMs: 300,
     synth: (e) => {
@@ -450,7 +450,7 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
   },
   bossHorn: {
     file: "/sounds/flock/boss-horn",
-    gain: 0.85,
+    gain: 0.55,
     minGapMs: 800,
     synth: (e) => {
       const f = e.ctx.createBiquadFilter();

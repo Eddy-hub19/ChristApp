@@ -2535,7 +2535,7 @@ export default function ChatPageDetails() {
 
     return list.map((item) => ({
       ...item,
-      isOnline: onlineUserIds.has(item.id),
+      isOnline: onlineUserIds.has(item.id) || globalOnlineIds.has(item.id),
       lastSeenAt: laterIso(item.lastSeenAt, lastSeenByUserId.get(item.id)),
     }));
   }, [directChatTargetUser, globalOnlineIds, lastSeenByUserId, onlineUserIds, roomId, user, users]);
@@ -2636,8 +2636,11 @@ export default function ChatPageDetails() {
     Boolean(profileModalUser?.id) &&
     profileModalUser?.id === directChatTargetUserId;
 
+  // В чате показываем «в сети» для любого собеседника (не только друга); точное «был(а)» - только друзьям и админу.
   const isDirectTargetOnline = Boolean(
-    directChatTargetUserId && onlineUserIds.has(directChatTargetUserId),
+    directChatTargetUserId &&
+      (onlineUserIds.has(directChatTargetUserId) ||
+        globalOnlineIds.has(directChatTargetUserId)),
   );
   // «1/120 в сети»: онлайн из всех участников общего чата (без тестовых аккаунтов, как в списке участников)
   const globalMembersTotal = users.filter((u) => !isTesterUsername(u.username)).length;
@@ -2675,8 +2678,9 @@ export default function ChatPageDetails() {
   })();
 
   const formatLastSeenAgo = (lastSeenIso: string | undefined) => {
+    // Нет даты: «был в сети» скрыт (не друг) или человека ещё не видели - показываем «был(а) недавно».
     if (!lastSeenIso) {
-      return t("offline");
+      return t("lastSeenRecently");
     }
 
     // личка: друг видит, КОГДА именно собеседник был в сети («сегодня в 14:30»)
@@ -2688,7 +2692,7 @@ export default function ChatPageDetails() {
     });
 
     if (!formatted) {
-      return t("offline");
+      return t("lastSeenRecently");
     }
 
     return formatted;

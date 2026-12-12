@@ -394,11 +394,22 @@ export class ChatGateway
     }
     this.server.emit('onlineCount', presence.onlineUserIds().length);
     this.scheduleGlobalOnlineIds();
-    this.emitToFriends(change.userId, 'userPresenceChanged', {
+    const presencePayload = {
       userId: change.userId,
       isOnline: change.isOnline,
       lastSeenAt: change.lastSeenAt?.toISOString() ?? null,
-    });
+    };
+    this.emitToFriends(change.userId, 'userPresenceChanged', presencePayload);
+    this.server.to(this.ADMINS_ROOM).emit('userPresenceChanged', presencePayload);
+  }
+
+  private readonly ADMINS_ROOM = 'admins';
+
+  /** Админы с открытым сокетом (по username из подключения). */
+  private readonly adminUserIds = new Set<string>();
+
+  private isAdminUserId(userId: string): boolean {
+    return this.adminUserIds.has(userId);
   }
 
   private globalIdsTimer: NodeJS.Timeout | null = null;
@@ -451,8 +462,11 @@ export class ChatGateway
       const friends = await this.friends.friendIds(userId);
       const userIds: string[] = [];
       const activities: Record<string, unknown> = {};
+      const sawAll = this.isAdminUserId(userId);
+      // Админу - все, кто в сети; остальным - только их друзья.
+      if (sawAll) userIds.push(...presence.onlineUserIds());
       for (const id of friends) {
-        if (presence.isOnline(id)) userIds.push(id);
+        if (!sawAll && presence.isOnline(id)) userIds.push(id);
         const activity = userActivity.get(id);
         if (activity) activities[id] = activity;
       }
@@ -673,6 +687,11 @@ export class ChatGateway
       client.join(this.GLOBAL_ROOM);
       // Персональна кімната: сюди йдуть події, потрібні й екрану зі списком чатів (він не входить у кімнати).
       client.join(`user:${user.id}`);
+      // Админ видит сеть и «был в сети» всех: ему уходят те же события присутствия, что друзьям человека.
+      if (isAdminDashboardUsername(user.username)) {
+        client.join(this.ADMINS_ROOM);
+        this.adminUserIds.add(user.id);
+      }
 
       await this.emitMyRooms(client, user.id);
 
@@ -727,6 +746,7 @@ export class ChatGateway
     presence.disconnect(client.id);
     // Остання вкладка користувача закрилась: ігри ставляться на паузу (5 с на повернення).
     if (presence.socketCount(userId) === 0) {
+      this.adminUserIds.delete(userId);
       this.guessCharacter.userDisconnected(userId);
       this.quiz.userDisconnected(userId);
       this.puzzle.userDisconnected(userId);

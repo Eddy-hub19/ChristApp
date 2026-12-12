@@ -902,6 +902,7 @@
     "lastSeenHours": "был(а) в сети {count} ч назад",
     "lastSeenDays": "был(а) в сети {count} дн назад",
     "lastSeenLongAgo": "был(а) давно",
+    "lastSeenRecently": "был(а) недавно",
     "usersOnlineOfTotal": "{online}/{total} в сети",
     "lastSeenExactToday": "был(а) в сети сегодня в {time}",
     "lastSeenExactYesterday": "был(а) в сети вчера в {time}",

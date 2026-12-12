@@ -18,6 +18,7 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { normalizeUsernameHandle } from './username.util';
 import { PUBLIC_USER_PROFILE_SELECT } from '../common/public-user';
 import { FriendsService } from '../friends/friends.service';
+import { isAdminDashboardUsername } from '../config/admin-dashboard';
 import { buildProfileStats, parseBibleProgress } from './profile-stats';
 import {
   applyVisit,
@@ -70,12 +71,16 @@ export class UsersService {
       this.getLastActivityByUser(),
       this.friends.friendIds(viewerId),
     ]);
+    // Админ видит «был в сети» у всех.
+    const viewerIsAdmin = isAdminDashboardUsername(
+      users.find((u) => u.id === viewerId)?.username,
+    );
     // `lastSeenAt` пишеться лише при відключенні сокета; у кого його ще немає, відновлюємо
     // з останнього повідомлення чи входу — щоб список учасників мав чесний порядок.
     return users.map((user) => ({
       ...user,
       lastSeenAt:
-        user.id === viewerId || friendIds.has(user.id)
+        viewerIsAdmin || user.id === viewerId || friendIds.has(user.id)
           ? (latestDate(user.lastSeenAt, activity.get(user.id)) ?? null)
           : null,
     }));
@@ -121,8 +126,13 @@ export class UsersService {
 
     if (!user) throw new NotFoundException('Пользователь не найден');
 
-    // «Был в сети» - только друзьям и самому пользователю
+    // «Был в сети» - друзьям, самому пользователю и админу
     if (id !== viewerId && !(await this.friends.areFriends(viewerId, id))) {
+      const viewer = await this.prisma.user.findUnique({
+        where: { id: viewerId },
+        select: { username: true },
+      });
+      if (isAdminDashboardUsername(viewer?.username)) return user;
       return { ...user, lastSeenAt: null };
     }
     return user;

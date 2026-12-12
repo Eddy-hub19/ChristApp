@@ -902,6 +902,7 @@
     "lastSeenHours": "last seen {count}h ago",
     "lastSeenDays": "last seen {count}d ago",
     "lastSeenLongAgo": "last seen long ago",
+    "lastSeenRecently": "last seen recently",
     "usersOnlineOfTotal": "{online}/{total} online",
     "lastSeenExactToday": "last seen today at {time}",
     "lastSeenExactYesterday": "last seen yesterday at {time}",

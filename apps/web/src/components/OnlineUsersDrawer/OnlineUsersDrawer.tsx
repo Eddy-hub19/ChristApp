@@ -125,7 +125,7 @@ export default function OnlineUsersDrawer({
 
   const statusText = (participant: DrawerUser) => {
     if (participant.isOnline) return t("onlineShort");
-    if (!participant.lastSeenAt) return t("lastSeenLongAgo");
+    if (!participant.lastSeenAt) return t("lastSeenRecently");
     if (exactLastSeen) {
       return formatLastSeenExact(participant.lastSeenAt, nowMs, locale, {
         justNow: () => t("lastSeenJustNow"),
