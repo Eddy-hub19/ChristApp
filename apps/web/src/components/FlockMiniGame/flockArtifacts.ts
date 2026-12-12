@@ -16,7 +16,12 @@ export const EMERALD_ARTIFACT_IDS: readonly number[] = [8];
 export const isEmeraldArtifact = (id: number) => EMERALD_ARTIFACT_IDS.includes(id);
 /** Артефакти, прибрані з лобі (7 «Кадило»): не показуються, не надягаються; у грі, в БД і в адмінці лишаються. */
 export const LOBBY_HIDDEN_ARTIFACT_IDS: readonly number[] = [7];
-export const LOBBY_ARTIFACT_IDS: readonly number[] = ARTIFACT_IDS.filter((id) => !LOBBY_HIDDEN_ARTIFACT_IDS.includes(id));
+/** Святкові (зимові) артефакти: у лобі йдуть першими. */
+export const FESTIVE_ARTIFACT_IDS: readonly number[] = [9, 10, 11, 12, 13];
+export const LOBBY_ARTIFACT_IDS: readonly number[] = [
+  ...FESTIVE_ARTIFACT_IDS,
+  ...ARTIFACT_IDS.filter((id) => !LOBBY_HIDDEN_ARTIFACT_IDS.includes(id) && !FESTIVE_ARTIFACT_IDS.includes(id)),
+];
 export const NUM_ARTIFACTS = ARTIFACT_KEYS.length;
 export const isArtifactId = (id: unknown): id is number => typeof id === "number" && Number.isInteger(id) && id >= 1 && id <= NUM_ARTIFACTS;
 export const artifactKey = (id: number): ArtifactKey | null => (isArtifactId(id) ? ARTIFACT_KEYS[id - 1] : null);
