@@ -6,17 +6,22 @@ import { specialExtent } from "./flockSpecialDeco";
  * 0 - нічого не надіто. Тут же - спрощена відрисовка для овечки (без свічення, іскор і диму: на малому розмірі це каша
  * і зайве навантаження) і точки кріплення для кожного виду істоти.
  */
-export type ArtifactKey = "shoes" | "priestHat" | "crown" | "magnet" | "hourglass" | "cross" | "censer" | "shield";
+export type ArtifactKey = "shoes" | "priestHat" | "crown" | "magnet" | "hourglass" | "cross" | "censer" | "shield" | "santaHat" | "iceCleats" | "gift" | "snowflake" | "star";
 
 /** Індекс = номер артефакта - 1. Порядок збігається з backend ARTIFACT. */
-export const ARTIFACT_KEYS: readonly ArtifactKey[] = ["shoes", "priestHat", "crown", "magnet", "hourglass", "cross", "censer", "shield"];
+export const ARTIFACT_KEYS: readonly ArtifactKey[] = ["shoes", "priestHat", "crown", "magnet", "hourglass", "cross", "censer", "shield", "santaHat", "iceCleats", "gift", "snowflake", "star"];
 export const ARTIFACT_IDS: readonly number[] = ARTIFACT_KEYS.map((_, i) => i + 1);
 /** Артефакти, що купуються за смарагди (решта - за рубіни): дзеркало backend ARTIFACT.shield. */
 export const EMERALD_ARTIFACT_IDS: readonly number[] = [8];
 export const isEmeraldArtifact = (id: number) => EMERALD_ARTIFACT_IDS.includes(id);
 /** Артефакти, прибрані з лобі (7 «Кадило»): не показуються, не надягаються; у грі, в БД і в адмінці лишаються. */
 export const LOBBY_HIDDEN_ARTIFACT_IDS: readonly number[] = [7];
-export const LOBBY_ARTIFACT_IDS: readonly number[] = ARTIFACT_IDS.filter((id) => !LOBBY_HIDDEN_ARTIFACT_IDS.includes(id));
+/** Святкові (зимові) артефакти: у лобі йдуть першими. */
+export const FESTIVE_ARTIFACT_IDS: readonly number[] = [9, 10, 11, 12, 13];
+export const LOBBY_ARTIFACT_IDS: readonly number[] = [
+  ...FESTIVE_ARTIFACT_IDS,
+  ...ARTIFACT_IDS.filter((id) => !LOBBY_HIDDEN_ARTIFACT_IDS.includes(id) && !FESTIVE_ARTIFACT_IDS.includes(id)),
+];
 export const NUM_ARTIFACTS = ARTIFACT_KEYS.length;
 export const isArtifactId = (id: unknown): id is number => typeof id === "number" && Number.isInteger(id) && id >= 1 && id <= NUM_ARTIFACTS;
 export const artifactKey = (id: number): ArtifactKey | null => (isArtifactId(id) ? ARTIFACT_KEYS[id - 1] : null);
@@ -31,6 +36,11 @@ const ICON_FILE: Record<ArtifactKey, string> = {
   cross: "cross",
   censer: "censer",
   shield: "shield",
+  santaHat: "santa-hat",
+  iceCleats: "ice-cleats",
+  gift: "gift",
+  snowflake: "snowflake",
+  star: "star",
 };
 export const artifactIconSrc = (id: number): string | null => {
   const k = artifactKey(id);
@@ -426,6 +436,144 @@ function drawShield(c: CanvasRenderingContext2D, r: number, a: ArtifactAnchor) {
   });
 }
 
+function drawSantaHat(c: CanvasRenderingContext2D, r: number, a: ArtifactAnchor) {
+  const x = a.headX * r;
+  const s = a.headS;
+  c.save();
+  c.translate(x, 0);
+  c.scale(s, s);
+  // червоний ковпак, що падає назад
+  c.fillStyle = "#d62a2a";
+  c.strokeStyle = "rgba(70,0,0,0.5)";
+  c.lineWidth = Math.max(1, r * 0.04);
+  c.beginPath();
+  c.moveTo(r * 0.22, -r * 0.34);
+  c.quadraticCurveTo(-r * 0.1, -r * 0.5, -r * 0.62, -r * 0.2);
+  c.lineTo(-r * 0.5, r * 0.22);
+  c.quadraticCurveTo(-r * 0.1, r * 0.5, r * 0.22, r * 0.34);
+  c.closePath();
+  c.fill();
+  c.stroke();
+  // біле хутро по краю
+  c.fillStyle = "#ffffff";
+  c.beginPath();
+  c.ellipse(r * 0.2, 0, r * 0.14, r * 0.38, 0, 0, TAU);
+  c.fill();
+  c.stroke();
+  // помпон
+  disc(c, -r * 0.62, 0, r * 0.12);
+  c.fill();
+  c.stroke();
+  c.restore();
+}
+
+function drawIceCleats(c: CanvasRenderingContext2D, r: number, a: ArtifactAnchor) {
+  const lw = Math.max(1, r * 0.04);
+  for (const side of [-1, 1]) {
+    c.save();
+    c.translate(a.feetX * r, side * a.feetY * r);
+    c.scale(a.feetS, a.feetS);
+    // синій чобіток із шипами й білим хутром
+    c.fillStyle = "#2f6fd6";
+    c.strokeStyle = "rgba(10,30,80,0.55)";
+    c.lineWidth = lw;
+    c.beginPath();
+    c.ellipse(0, 0, r * 0.25, r * 0.15, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#8fc2ff";
+    c.beginPath();
+    c.ellipse(r * 0.07, -r * 0.03, r * 0.12, r * 0.06, 0, 0, TAU);
+    c.fill();
+    c.fillStyle = "#ffffff";
+    c.beginPath();
+    c.ellipse(-r * 0.14, 0, r * 0.07, r * 0.15, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#e8f6ff";
+    for (const dy of [-0.09, 0, 0.09]) {
+      c.beginPath();
+      c.moveTo(r * 0.24, r * dy - r * 0.025);
+      c.lineTo(r * 0.33, r * dy);
+      c.lineTo(r * 0.24, r * dy + r * 0.025);
+      c.closePath();
+      c.fill();
+    }
+    c.restore();
+  }
+}
+
+function drawGift(c: CanvasRenderingContext2D, r: number, a: ArtifactAnchor) {
+  atSide(c, r, a, 1, (s) => {
+    const w = r * 0.26 * s;
+    c.fillStyle = "#d62a2a";
+    c.strokeStyle = "rgba(70,0,0,0.5)";
+    c.lineWidth = Math.max(1, r * 0.04);
+    c.beginPath();
+    c.rect(-w, -w, w * 2, w * 2);
+    c.fill();
+    c.stroke();
+    c.fillStyle = GOLD;
+    c.fillRect(-w * 0.2, -w, w * 0.4, w * 2);
+    c.fillRect(-w, -w * 0.2, w * 2, w * 0.4);
+    for (const dir of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(dir * w * 0.45, -w * 1.1, w * 0.4, w * 0.25, dir * 0.5, 0, TAU);
+      c.fill();
+      c.stroke();
+    }
+  });
+}
+
+function drawSnowflake(c: CanvasRenderingContext2D, r: number, a: ArtifactAnchor) {
+  atSide(c, r, a, 1, (s) => {
+    const L = r * 0.3 * s;
+    c.strokeStyle = "#bfe4ff";
+    c.lineCap = "round";
+    c.lineWidth = Math.max(1.2, r * 0.07);
+    for (let i = 0; i < 6; i++) {
+      c.save();
+      c.rotate((i * TAU) / 6);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(L, 0);
+      c.moveTo(L * 0.6, 0);
+      c.lineTo(L * 0.8, L * 0.2);
+      c.moveTo(L * 0.6, 0);
+      c.lineTo(L * 0.8, -L * 0.2);
+      c.stroke();
+      c.restore();
+    }
+    c.fillStyle = "#ffffff";
+    disc(c, 0, 0, L * 0.18);
+    c.fill();
+  });
+}
+
+function drawStar(c: CanvasRenderingContext2D, r: number, a: ArtifactAnchor) {
+  const x = a.headX * r;
+  const R = r * 0.4 * a.headS;
+  c.save();
+  c.translate(x, 0);
+  c.rotate(-Math.PI / 2);
+  c.fillStyle = GOLD;
+  c.strokeStyle = OUTLINE;
+  c.lineWidth = Math.max(1, r * 0.04);
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rad = i % 2 === 0 ? R : R * 0.45;
+    const ang = (i * Math.PI) / 5;
+    c.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+  }
+  c.closePath();
+  c.fill();
+  c.stroke();
+  c.fillStyle = GOLD_LIGHT;
+  disc(c, 0, 0, R * 0.25);
+  c.fill();
+  c.restore();
+}
+
 /** Малює артефакт у системі істоти (початок - центр тіла, +x - вперед). Контекст уже повернутий за напрямком. */
 export function drawArtifactShape(c: CanvasRenderingContext2D, id: number, r: number, a: ArtifactAnchor) {
   c.save();
@@ -454,6 +602,21 @@ export function drawArtifactShape(c: CanvasRenderingContext2D, id: number, r: nu
       break;
     case "shield":
       drawShield(c, r, a);
+      break;
+    case "santaHat":
+      drawSantaHat(c, r, a);
+      break;
+    case "iceCleats":
+      drawIceCleats(c, r, a);
+      break;
+    case "gift":
+      drawGift(c, r, a);
+      break;
+    case "snowflake":
+      drawSnowflake(c, r, a);
+      break;
+    case "star":
+      drawStar(c, r, a);
       break;
   }
   c.restore();

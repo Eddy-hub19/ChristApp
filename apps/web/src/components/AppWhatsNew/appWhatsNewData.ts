@@ -193,6 +193,15 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
     date: "2026-12-10",
     items: [{ icon: "target", ua: "У вікторині нова гра «Знайди пару»", ru: "В викторине новая игра «Найди пару»", en: "New “Match the pair” game in the quiz" }],
   },
+  {
+    version: 25,
+    date: "2026-12-12",
+    items: [
+      { icon: "snow", ua: "Нові зимові артефакти в Отарі", ru: "Новые зимние артефакты в Отаре", en: "New winter artifacts in Flock" },
+      { icon: "gift", ua: "Бонуси для святкових скінів", ru: "Бонусы для праздничных скинов", en: "Perks for festive skins" },
+      { icon: "music", ua: "Різдвяна музика на зимових картах", ru: "Рождественская музыка на зимних картах", en: "Christmas music on winter maps" },
+    ],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */

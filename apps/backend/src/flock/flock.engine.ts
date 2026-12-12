@@ -268,6 +268,9 @@ export interface Player {
   lastSplitAt: number;
   lastThrowAt: number;
   spawnedAt: number;
+  /** Зимние артефакты: когда в следующий раз сработает «Шапка Санты» / «Подарок» (0 - не заведено, ставится лениво). */
+  artSantaAt: number;
+  artGiftAt: number;
   /** Пауза після розриву зʼєднання: стоїть, недоторкана, нікого не їсть, ефекти не тікають. */
   paused: boolean;
   pausedAt: number;
@@ -804,6 +807,8 @@ export class FlockWorld {
       lastSplitAt: -1e9,
       lastThrowAt: -1e9,
       spawnedAt: this.now,
+      artSantaAt: 0,
+      artGiftAt: 0,
       paused: false,
       pausedAt: 0,
       diedAt: 0,
@@ -858,6 +863,7 @@ export class FlockWorld {
     p.frozenUntil = 0;
     p.boostUntil = this.now + this.spawnBoostDurationMs(p);
     p.spawnedAt = this.now;
+    p.artSantaAt = p.artGiftAt = 0;
     p.paused = false;
     p.light = 0;
     const start = p.boss || p.monster || p.wolf || p.tiger ? p.bossStart : C.startMass;
@@ -1056,6 +1062,8 @@ export class FlockWorld {
         if (c.thornImmuneUntil > p.pausedAt) c.thornImmuneUntil += delta;
       }
       p.spawnedAt += delta;
+      if (p.artSantaAt > 0) p.artSantaAt += delta;
+      if (p.artGiftAt > 0) p.artGiftAt += delta;
       p.paused = false;
     }
     p.effects.shield = Math.max(
@@ -1067,7 +1075,9 @@ export class FlockWorld {
 
   /** Артефакт гравця (боти - завжди 0, навіть якщо поле підмінили). */
   hasArtifact(p: Player, a: number) {
-    return !this.team && !p.bot && p.artifact === a;
+    if (this.team || p.bot || p.artifact !== a) return false;
+    // зимние артефакты (9-13) действуют только на зимних картах
+    return a < ARTIFACT.santaHat || C.artifacts.winterMaps.includes(this.mapId);
   }
 
   /** Бонус обраного скіна (боти й гравці без бонусного скіна - порожньо). */
@@ -1077,7 +1087,8 @@ export class FlockWorld {
 
   /** Скільки снігових куль гравець носить у кишені: база карти + бонус скіна (напр. «Сніговик»). */
   snowCapOf(p: Player) {
-    return C.snow.ball.maxCarry + (this.perk(p).snowCarry ?? 0);
+    const cleats = this.hasArtifact(p, ARTIFACT.iceCleats) ? C.artifacts.cleatsSnowCarry : 0;
+    return Math.max(C.snow.ball.maxCarry + (this.perk(p).snowCarry ?? 0), cleats);
   }
 
   /** Тривалість стартового щита гравця (з бонусом скіна). */
@@ -1380,6 +1391,7 @@ export class FlockWorld {
       this.mergeOwn(p, dt);
     }
 
+    this.stepWinterArtifacts();
     this.stepWind(dt);
     this.stepRiver(dt);
 
@@ -1538,6 +1550,8 @@ export class FlockWorld {
     if (this.hasEffect(p, 'speed')) m *= C.speedMultiplier;
     if (this.hasEffect(p, 'wings')) m *= C.sky.wings.speedMultiplier;
     if (this.hasArtifact(p, ARTIFACT.shoes)) m *= 1 + C.artifacts.shoesSpeedBonus;
+    if (this.hasArtifact(p, ARTIFACT.iceCleats)) m *= 1 + C.artifacts.cleatsSpeedBonus;
+    if (this.snowflakers.length) m *= this.snowflakeFactor(p, c);
     const perkSpeed = this.perk(p).speed;
     if (perkSpeed) m *= 1 + perkSpeed;
     if (p.sprinting) m = sprintedMultiplier(m);
@@ -2824,6 +2838,7 @@ export class FlockWorld {
       const near: { p: Player; d: number }[] = [];
       for (const o of this.players.values()) {
         if (o === p || !o.alive || o.paused) continue;
+        if (this.hasArtifact(o, ARTIFACT.iceCleats)) continue; // «Ледоступы»: заморозка не берёт
         if (this.arena && !p.wolf && !p.tiger && !o.wolf && !o.tiger) continue; // «Арена»: своїх не морозить
         const cc = this.centroid(o);
         const d = Math.hypot(cc.x - cell.x, cc.y - cell.y);
@@ -2838,9 +2853,66 @@ export class FlockWorld {
     p.effects[kind] = this.now + this.bonusMs(p, C.bonusDurations[kind]);
   }
 
+  /** Носители «Снежинки» этого тика (обновляется в stepWinterArtifacts): соперники рядом двигаются медленнее. */
+  private snowflakers: { p: Player; x: number; y: number }[] = [];
+
+  private snowflakeFactor(p: Player, c: Cell): number {
+    const R = C.artifacts.snowflakeRadius;
+    for (const s of this.snowflakers) {
+      if (s.p === p) continue;
+      if (Math.hypot(c.x - s.x, c.y - s.y) <= R) return 1 - C.artifacts.snowflakeSlow;
+    }
+    return 1;
+  }
+
+  /** Зимние артефакты: «Шапка Санты» (случайный бонус раз в santaPeriodMs), «Подарок» (еда рядом раз в giftPeriodMs), список «Снежинок». */
+  private stepWinterArtifacts() {
+    this.snowflakers.length = 0;
+    if (this.team || !C.artifacts.winterMaps.includes(this.mapId)) return;
+    const A = C.artifacts;
+    for (const p of this.players.values()) {
+      if (p.bot || !p.alive || p.paused || p.artifact < ARTIFACT.santaHat) continue;
+      const big = p.cells.reduce<Cell | null>((b, c) => (!b || c.mass > b.mass ? c : b), null);
+      if (!big) continue;
+      if (p.artifact === ARTIFACT.snowflake) this.snowflakers.push({ p, x: big.x, y: big.y });
+      if (p.artifact === ARTIFACT.santaHat) {
+        if (p.artSantaAt === 0) p.artSantaAt = this.now + A.santaPeriodMs;
+        else if (this.now >= p.artSantaAt) {
+          p.artSantaAt = this.now + A.santaPeriodMs;
+          this.applyBonus(p, big, REGULAR_BONUS_KINDS[Math.floor(this.rng() * REGULAR_BONUS_KINDS.length)]);
+        }
+      } else if (p.artifact === ARTIFACT.gift) {
+        if (p.artGiftAt === 0) p.artGiftAt = this.now + A.giftPeriodMs;
+        else if (this.now >= p.artGiftAt) {
+          p.artGiftAt = this.now + A.giftPeriodMs;
+          this.spawnFoodNear(big.x, big.y, A.giftFoodCount, A.giftRadius);
+        }
+      }
+    }
+  }
+
+  /** Еда рядом с точкой (подарок): в границах мира, не в лаве; лимит foodCap не превышается. */
+  private spawnFoodNear(x: number, y: number, n: number, radius: number) {
+    for (let i = 0; i < n; i++) {
+      if (this.foodById.size >= this.foodCap + n) return;
+      const ang = this.rng() * Math.PI * 2;
+      const d = radius * (0.35 + 0.65 * this.rng());
+      const fx = Math.min(C.worldSize - 20, Math.max(20, x + Math.cos(ang) * d));
+      const fy = Math.min(C.worldSize - 20, Math.max(20, y + Math.sin(ang) * d));
+      if (this.lavaBlockedAt(fx, fy, C.lava.clearMargin + C.foodRadius)) continue;
+      const id = this.nextId(this.nextFoodId, (k) => this.foodById.has(k));
+      this.nextFoodId = id + 1;
+      const food: Food = { id, x: fx, y: fy, kind: Math.floor(this.rng() * 3) };
+      this.foodById.set(id, food);
+      const chunk = chunkIndexOf(food.x, food.y);
+      this.foodChunks[chunk].set(id, food);
+      this.foodEvents.push({ op: FOOD_ADD, food, chunk, oldChunk: chunk });
+    }
+  }
+
   /** Тривалість підібраного бонуса з «Пісочним годинником» (+30%). */
   private bonusMs(p: Player, ms: number) {
-    const art = this.hasArtifact(p, ARTIFACT.hourglass) ? 1 + C.artifacts.hourglassDurationBonus : 1;
+    const art = (this.hasArtifact(p, ARTIFACT.hourglass) ? 1 + C.artifacts.hourglassDurationBonus : 1) * (this.hasArtifact(p, ARTIFACT.star) ? 1 + C.artifacts.starDurationBonus : 1);
     return ms * art * (1 + (this.perk(p).bonusDuration ?? 0));
   }
 

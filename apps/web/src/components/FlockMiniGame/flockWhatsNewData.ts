@@ -1000,6 +1000,44 @@ export const WHATS_NEW: WhatsNewEntry[] = [
       },
     ],
   },
+  {
+    version: 43,
+    date: "2026-12-12",
+    items: [
+      {
+        icon: "artifactShield",
+        text: {
+          ua: "Нові зимові артефакти",
+          ru: "Новые зимние артефакты",
+          en: "New winter artifacts",
+        },
+      },
+      {
+        icon: "skins",
+        text: {
+          ua: "Бонуси для святкових скінів",
+          ru: "Бонусы для праздничных скинов",
+          en: "Perks for festive skins",
+        },
+      },
+      {
+        icon: "sound",
+        text: {
+          ua: "Різдвяна музика на зимових картах",
+          ru: "Рождественская музыка на зимних картах",
+          en: "Christmas music on winter maps",
+        },
+      },
+      {
+        icon: "trophy",
+        text: {
+          ua: "Кнопка «Зіграти ще раз» у командних іграх",
+          ru: "Кнопка «Сыграть ещё раз» в командных играх",
+          en: "“Play again” button in team games",
+        },
+      },
+    ],
+  },
 ];
 
 /** Короткие правила для тех, кто заходит в «Отару» впервые. */

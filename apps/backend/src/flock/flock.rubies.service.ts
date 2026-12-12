@@ -17,6 +17,7 @@ import {
   isFestiveSkin,
   NUM_SKINS,
   NUM_ARTIFACTS,
+  artifactPriceOf,
   ARTIFACT,
   HIDDEN_SKINS,
   isArtifactId,
@@ -1068,7 +1069,7 @@ export class FlockRubiesService {
         where: { userId_artifactId: { userId, artifactId } },
       });
       if (owned) throw fail(ConflictException, 'already_owned');
-      const price = FLOCK_CONFIG.artifacts.price;
+      const price = artifactPriceOf(artifactId);
       if (balance < price)
         throw fail(BadRequestException, 'not_enough', {
           missing: price - balance,
