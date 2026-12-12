@@ -28,6 +28,7 @@ export const HINT_STEPS: Record<string, readonly HintStep[]> = {
   "chat.list": [{ anchor: "chat-new" }, {}],
   "chat.room": [{ anchor: "chat-sticker" }, {}],
   bible: [{}, { anchor: "bible-search" }, {}],
+  "bible.memorize": [{}],
   cinema: [{ anchor: "cinema-create" }, {}],
   music: [{}, {}],
   games: [{ anchor: "games-flock" }, { anchor: "games-quiz" }, {}],

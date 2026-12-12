@@ -1446,44 +1446,7 @@ export default function ChatListScreen() {
         directUserIdToRoomIdRef.current.set(canonPeer, payload.roomId);
       }
 
-      const targetUserId = payload?.targetUserId;
-      const peerListId = targetUserId
-        ? canonicalChatUuidKey(targetUserId)
-        : undefined;
-      if (peerListId && peerListId !== canonicalChatUuidKey(user?.id ?? "")) {
-        const targetUser =
-          usersRef.current.find(
-            (existingUser) => existingUser.id === targetUserId,
-          ) ??
-          usersRef.current.find(
-            (existingUser) =>
-              canonicalChatUuidKey(existingUser.id) === peerListId,
-          );
-        const directTitle =
-          targetUser?.nickname ??
-          targetUser?.username ??
-          payload?.targetUsername ??
-          "";
-        const titleLoading = !targetUser && !payload?.targetUsername;
-
-        setRooms((prev) =>
-          prependDirectRoomIfMissing(
-            prev,
-            {
-              userId: peerListId,
-              title: directTitle,
-              titleLoading,
-              isOnline:
-                onlineUserIdsRef.current.has(targetUserId ?? "") ||
-                Boolean(peerListId && onlineUserIdsRef.current.has(peerListId)),
-              avatarUrl: targetUser?.avatarUrl,
-            },
-            chatI18nRef.current.globalTitle,
-            chatI18nRef.current.shareTitle,
-            chatI18nRef.current.sortLang,
-          ),
-        );
-      }
+      // Пустой личный чат в списке не добавляем: он появится по `myRooms` после первого сообщения (сервер шлёт обоим).
 
       if (payload?.targetUserId) {
         router.push(`/chat/${canonicalChatUuidKey(payload.targetUserId)}`);
@@ -1557,24 +1520,8 @@ export default function ChatListScreen() {
         return;
       }
 
+      // В список чат не добавляем, пока нет сообщения (придёт по `myRooms` после первого).
       const peerId = canonicalChatUuidKey(targetUser.id);
-      const i18n = chatI18nRef.current;
-      setRooms((prev) =>
-        prependDirectRoomIfMissing(
-          prev,
-          {
-            userId: peerId,
-            title: targetUser.nickname ?? targetUser.username,
-            isOnline:
-              onlineUserIdsRef.current.has(targetUser.id) ||
-              onlineUserIdsRef.current.has(peerId),
-            avatarUrl: targetUser.avatarUrl,
-          },
-          i18n.globalTitle,
-          i18n.shareTitle,
-          i18n.sortLang,
-        ),
-      );
 
       router.push(`/chat/${peerId}`);
       socket.emit("openDirectRoom", { targetUserId: targetUser.id });

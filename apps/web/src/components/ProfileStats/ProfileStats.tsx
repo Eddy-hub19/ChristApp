@@ -88,6 +88,7 @@ export default function ProfileStats({ userId, own = false }: { userId: string; 
         <p className={styles.hint}>
           {stats.bibleLast ? t("lastRead", { place: `${bookDisplayName(stats.bibleLast.book, locale)} ${stats.bibleLast.chapter}` }) : t("noReading")}
         </p>
+        {stats.memorizedVerses ? <p className={styles.hint}>{t("memorized", { count: stats.memorizedVerses })}</p> : null}
       </section>
 
       <section className={styles.card} aria-label={t("quiz")}>

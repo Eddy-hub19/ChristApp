@@ -93,3 +93,75 @@
   height: 40px;
   object-fit: contain;
 }
+
+/* «Мои стикеры»: добавление листа, прогресс нарезки, удаление. */
+.addTile {
+  border: 1px dashed var(--line-soft);
+  font-size: 22px;
+  color: var(--text-muted);
+}
+
+.mineCell {
+  position: relative;
+  display: inline-flex;
+}
+
+.removeBadge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #d62839;
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.progressBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 6px;
+}
+
+.progressText {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.progressBar {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line-soft) 70%, transparent);
+  overflow: hidden;
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.manageBtn {
+  align-self: flex-start;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 0;
+}

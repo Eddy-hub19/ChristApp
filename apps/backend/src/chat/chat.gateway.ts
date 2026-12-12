@@ -394,11 +394,22 @@ export class ChatGateway
     }
     this.server.emit('onlineCount', presence.onlineUserIds().length);
     this.scheduleGlobalOnlineIds();
-    this.emitToFriends(change.userId, 'userPresenceChanged', {
+    const presencePayload = {
       userId: change.userId,
       isOnline: change.isOnline,
       lastSeenAt: change.lastSeenAt?.toISOString() ?? null,
-    });
+    };
+    this.emitToFriends(change.userId, 'userPresenceChanged', presencePayload);
+    this.server.to(this.ADMINS_ROOM).emit('userPresenceChanged', presencePayload);
+  }
+
+  private readonly ADMINS_ROOM = 'admins';
+
+  /** Админы с открытым сокетом (по username из подключения). */
+  private readonly adminUserIds = new Set<string>();
+
+  private isAdminUserId(userId: string): boolean {
+    return this.adminUserIds.has(userId);
   }
 
   private globalIdsTimer: NodeJS.Timeout | null = null;
@@ -451,8 +462,11 @@ export class ChatGateway
       const friends = await this.friends.friendIds(userId);
       const userIds: string[] = [];
       const activities: Record<string, unknown> = {};
+      const sawAll = this.isAdminUserId(userId);
+      // Админу - все, кто в сети; остальным - только их друзья.
+      if (sawAll) userIds.push(...presence.onlineUserIds());
       for (const id of friends) {
-        if (presence.isOnline(id)) userIds.push(id);
+        if (!sawAll && presence.isOnline(id)) userIds.push(id);
         const activity = userActivity.get(id);
         if (activity) activities[id] = activity;
       }
@@ -673,6 +687,11 @@ export class ChatGateway
       client.join(this.GLOBAL_ROOM);
       // Персональна кімната: сюди йдуть події, потрібні й екрану зі списком чатів (він не входить у кімнати).
       client.join(`user:${user.id}`);
+      // Админ видит сеть и «был в сети» всех: ему уходят те же события присутствия, что друзьям человека.
+      if (isAdminDashboardUsername(user.username)) {
+        client.join(this.ADMINS_ROOM);
+        this.adminUserIds.add(user.id);
+      }
 
       await this.emitMyRooms(client, user.id);
 
@@ -727,6 +746,7 @@ export class ChatGateway
     presence.disconnect(client.id);
     // Остання вкладка користувача закрилась: ігри ставляться на паузу (5 с на повернення).
     if (presence.socketCount(userId) === 0) {
+      this.adminUserIds.delete(userId);
       this.guessCharacter.userDisconnected(userId);
       this.quiz.userDisconnected(userId);
       this.puzzle.userDisconnected(userId);
@@ -2537,6 +2557,7 @@ export class ChatGateway
       await this.broadcastNewChatMessage(roomId, message, {
         repliedToUserId: replyTarget?.senderId,
       });
+      void this.refreshListsAfterFirstDirectMessage(roomId);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       console.error('[WS] sendMessage failed:', {
@@ -2977,6 +2998,34 @@ export class ChatGateway
   }
 
   /** `withLastMessageAt` — для списків «Надіслати в чат» (сортування за активністю); звичайний виклик лишається без зайвих підзапитів. */
+  /** Личные чаты, где сообщение уже есть: пустой чат в списке не показываем, а после первого сообщения - добавляем обоим. */
+  private readonly nonEmptyDirectRooms = new Set<string>();
+
+  private async refreshListsAfterFirstDirectMessage(roomId: string) {
+    if (this.nonEmptyDirectRooms.has(roomId)) return;
+    try {
+      const room = await this.prisma.room.findUnique({
+        where: { id: roomId },
+        select: { title: true, _count: { select: { messages: true } } },
+      });
+      if (!room || !room.title.startsWith('dm:')) return;
+      if (this.nonEmptyDirectRooms.size > 20_000) this.nonEmptyDirectRooms.clear();
+      this.nonEmptyDirectRooms.add(roomId);
+      if (room._count.messages !== 1) return;
+      const [, idA, idB] = room.title.split(':');
+      for (const id of [idA, idB]) {
+        if (!id) continue;
+        const rooms = await this.getMyRoomsForUser(id);
+        this.server.to(`user:${id}`).emit('myRooms', { rooms });
+      }
+    } catch (err) {
+      console.error(
+        '[WS] refreshListsAfterFirstDirectMessage failed:',
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+
   private async getMyRoomsForUser(
     userId: string,
     opts?: { withLastMessageAt?: boolean },
@@ -3001,6 +3050,8 @@ export class ChatGateway
           id: true,
           title: true,
           createdAt: true,
+          // Личный чат без единого сообщения в списке не показываем (открыли профиль -> «Написать» -> вышли).
+          _count: { select: { messages: true } },
           ...(opts?.withLastMessageAt
             ? {
                 messages: {
@@ -3031,7 +3082,8 @@ export class ChatGateway
         .filter(
           (room) =>
             room.id === this.GLOBAL_ROOM ||
-            userMayAccessRoomByTitle(userId, room.title),
+            (userMayAccessRoomByTitle(userId, room.title) &&
+              !(room.title.startsWith('dm:') && room._count.messages === 0)),
         )
         .map((room) => {
           const directPeer = room.members[0]?.user;

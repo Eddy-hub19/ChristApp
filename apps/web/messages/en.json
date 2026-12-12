@@ -146,12 +146,12 @@
       "lamb": "Lamb",
       "dove": "Dove of peace",
       "lion": "Lion of Judah",
-      "vine": "Grapevine",
       "ichthys": "Ichthys",
-      "light": "Light of the world",
       "kingdom": "Kingdom of God",
       "candy": "Candy cane",
-      "garland": "Garland"
+      "garland": "Garland",
+      "frost": "Snowy",
+      "santa": "Santa"
     },
     "exampleOther": "Peace be with you! How was your day?",
     "exampleOwn": "Thank God, all good"
@@ -902,6 +902,7 @@
     "lastSeenHours": "last seen {count}h ago",
     "lastSeenDays": "last seen {count}d ago",
     "lastSeenLongAgo": "last seen long ago",
+    "lastSeenRecently": "last seen recently",
     "usersOnlineOfTotal": "{online}/{total} online",
     "lastSeenExactToday": "last seen today at {time}",
     "lastSeenExactYesterday": "last seen yesterday at {time}",
@@ -2628,7 +2629,9 @@
     "highlightRemove": "Remove highlight",
     "alreadySavedTag": "Already saved",
     "actionAlreadySaved": "Already saved",
-    "background": "Background"
+    "background": "Background",
+    "tabMemorize": "Memorize",
+    "actionMemorize": "Memorize"
   },
   "auth": {
     "tagline": "Read. Share. Stay connected.",
@@ -2919,7 +2922,7 @@
       "title": "Welcome to Christ App",
       "text": "Chat, read Scripture and play together with friends",
       "start": "Start the tour",
-      "skip": "Skip",
+      "skip": "Not now",
       "chips": {
         "chat": "Chats and messages",
         "bible": "Bible and notes",
@@ -2941,7 +2944,7 @@
         },
         "word": {
           "title": "Read the Word",
-          "text": "The Bible with verse search. Save verses with notes, and keep personal notes in the “Corner”."
+          "text": "The Bible with verse search. Save verses with notes, memorize them step by step, and keep personal notes in the “Corner”."
         },
         "flock": {
           "title": "Play Flock",
@@ -2999,7 +3002,8 @@
         "flock_play": "Flock: controls",
         "flock_mode_castles": "Flock: Castles",
         "flock_mode_snow": "Flock: Snowballs",
-        "flock_mode_maze": "Flock: Maze"
+        "flock_mode_maze": "Flock: Maze",
+        "bible_memorize": "Memorize"
       }
     },
     "hints": {
@@ -3034,7 +3038,7 @@
         },
         "s3": {
           "title": "Saved verses",
-          "text": "Verses can be saved, highlighted and given notes. Saved ones appear in your profile."
+          "text": "You can save and highlight verses, add notes and memorize them. Saved verses show in your profile."
         }
       },
       "cinema": {
@@ -3142,6 +3146,12 @@
           "title": "Dash",
           "text": "Dash on {split} helps in dead ends, but not often."
         }
+      },
+      "bible_memorize": {
+        "s1": {
+          "title": "Memorize verses",
+          "text": "Pick a verse and tap “Memorize”. Tasks and reminders are in the “Memorize” tab next to bookmarks."
+        }
       }
     }
   },
@@ -3246,7 +3256,8 @@
     "quiz": "Bible quiz",
     "quizWins": "Wins",
     "quizGames": "Games",
-    "quizEmpty": "Hasn't played the quiz yet"
+    "quizEmpty": "Hasn't played the quiz yet",
+    "memorized": "Verses learned: {count}"
   },
   "rubyEarn": {
     "title": "How to earn rubies",
@@ -3272,5 +3283,96 @@
       "not_friends": "You can only gift friends",
       "generic": "Couldn't gift the ruby"
     }
+  },
+  "stickers": {
+    "mine": "My stickers",
+    "add": "Add stickers",
+    "send": "Send sticker",
+    "remove": "Delete sticker",
+    "processing": "Processing… {percent}%",
+    "added": "Stickers added: {count}",
+    "hint": "Upload an image with stickers — they are cut out automatically. Only you can see this pack",
+    "loading": "Loading…",
+    "edit": "Edit",
+    "done": "Done",
+    "errNone": "No stickers found in the image. Try another one",
+    "errFull": "The pack is full",
+    "errGeneric": "Something went wrong. Try again"
+  },
+  "memorize": {
+    "title": "Memorize",
+    "lead": "Learn verses step by step. We'll remind you when it's time to review.",
+    "emptyTitle": "Your verses will live here",
+    "emptyText": "Pick a verse in Scripture and tap “Memorize”. You can add several in a row, up to {max}.",
+    "statusNew": "New",
+    "statusLearning": "Learning",
+    "statusLearned": "Learned",
+    "due": "Due today: {count}",
+    "dueNone": "All reviewed for today",
+    "repeatToday": "Review today",
+    "repeatCount": "Review today ({count})",
+    "remove": "Remove from memorizing",
+    "stepOf": "Step {level} of {max}",
+    "statsStreak": "Day streak",
+    "statsLearned": "Verses learned",
+    "statsActive": "In progress",
+    "limitInfo": "{count} of {max} in progress",
+    "practice": "Practice",
+    "chooseTask": "Task",
+    "taskAuto": "By step",
+    "added": "Added to memorizing",
+    "addedOpen": "Open",
+    "adding": "Adding…",
+    "errDuplicate": "This verse is already being memorized",
+    "errLimit": "You already have {max} verses in progress. Learn or remove some first.",
+    "errRange": "You can pick up to {max} verses in a row",
+    "errNotContiguous": "Pick one verse or several in a row",
+    "errLogin": "Sign in to memorize verses",
+    "errGeneric": "That didn't work. Please try again.",
+    "errRate": "Too fast. Wait a moment.",
+    "loadError": "Couldn't load the list. Try again later.",
+    "retry": "Try again",
+    "unavailable": "Couldn't load the verse text. Your progress is safe - try again later.",
+    "sessionOf": "{current} of {total}",
+    "check": "Check",
+    "next": "Next",
+    "finish": "Done",
+    "close": "Close",
+    "correct": "Correct!",
+    "near": "Almost right",
+    "wrong": "Not yet",
+    "correctAnswer": "As in Scripture:",
+    "skipUnavailable": "Skip",
+    "tasks": {
+      "read": "Read and repeat",
+      "cloze": "Fill the gaps",
+      "firstLetters": "First letters",
+      "order": "Put in order",
+      "write": "Write from memory",
+      "guessRef": "Guess the reference"
+    },
+    "readHint": "Read it aloud two or three times.",
+    "remembered": "Got it",
+    "clozeHint": "Tap words to fill the gaps in order.",
+    "blank": "gap",
+    "lettersHint": "Recall the verse from the first letters.",
+    "reveal": "Show verse",
+    "iKnew": "I knew it",
+    "iDidnt": "I didn't",
+    "orderHint": "Tap the words in the right order.",
+    "orderUndo": "Undo last",
+    "orderClear": "Start over",
+    "writeHint": "Write the verse from memory. Case and punctuation don't matter.",
+    "writePlaceholder": "Start typing…",
+    "guessHint": "Where is this verse from?",
+    "guessBook": "Which book?",
+    "guessChapter": "Which chapter?",
+    "guessVerse": "Which verse?",
+    "yourRef": "Correct reference:",
+    "doneTitle": "Nice work!",
+    "doneText": "Verses reviewed: {count}. See you tomorrow.",
+    "doneNone": "Nothing left to review today.",
+    "doneAgain": "Again",
+    "saveFailed": "Your answer wasn't saved. Check your connection."
   }
 }

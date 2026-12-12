@@ -43,6 +43,8 @@ export type ProfileStats = {
   bibleTotal: number;
   bibleLast: { book: string; chapter: number; at: string } | null;
   savedVerses: number;
+  /** Выучено стихов (карточки заучивания в статусе «выучен», диапазон считается по числу стихов). */
+  memorizedVerses: number;
   friends: number;
   /** Баланс рубінів: показується в профілі кожного. */
   rubies: number;
@@ -81,6 +83,7 @@ export function buildProfileStats(
   streak: number,
   savedVerses: number,
   friends: number,
+  memorizedVerses = 0,
 ): ProfileStats {
   const last =
     row.bibleLastBook && row.bibleLastChapter && row.bibleLastReadAt
@@ -100,6 +103,7 @@ export function buildProfileStats(
     bibleTotal: MAX_BIBLE_CHAPTERS,
     bibleLast: last,
     savedVerses,
+    memorizedVerses: Math.max(0, memorizedVerses),
     friends,
     rubies: Math.max(0, f?.rubies ?? 0),
     quiz: {

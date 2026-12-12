@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { fetchMemorizeOverview, memorizeQueryKey } from "@/lib/memorize/api";
 import {
   useCallback,
   useEffect,
@@ -126,7 +128,11 @@ type ModalStep =
   | "chapters"
   | "search"
   | "translation"
-  | "saved";
+  | "saved"
+  | "memorize";
+
+/** Раздел «Заучивание» грузится только при открытии вкладки: основной чанк Библии не растёт. */
+const MemorizeSection = dynamic(() => import("@/components/Memorize/MemorizeSection"), { ssr: false });
 
 const SHOW_VERSE_ACTIONS = true;
 const SESSION_HIGHLIGHTS_KEY = "bible-reader-highlights";
@@ -818,6 +824,81 @@ export default function BibleReader({
     setActiveActionsVerseKey(null);
   }, []);
 
+  // ===== ЗАУЧИВАНИЕ =====
+  const tMem = useTranslations("memorize");
+  const memorizeOverview = useQuery({
+    queryKey: memorizeQueryKey(),
+    queryFn: fetchMemorizeOverview,
+    enabled: !!user,
+    staleTime: 60_000,
+  });
+  const memorizeDue = memorizeOverview.data?.dueCount ?? 0;
+  const [memorizeNotice, setMemorizeNotice] = useState<string | null>(null);
+  const memorizeNoticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showMemorizeNotice = useCallback((text: string) => {
+    setMemorizeNotice(text);
+    if (memorizeNoticeTimer.current) clearTimeout(memorizeNoticeTimer.current);
+    memorizeNoticeTimer.current = setTimeout(() => setMemorizeNotice(null), 4000);
+  }, []);
+  useEffect(() => () => {
+    if (memorizeNoticeTimer.current) clearTimeout(memorizeNoticeTimer.current);
+  }, []);
+
+  /** Добавляет стих или несколько подряд (до 5) в заучивание. Модуль с запросами грузится только по нажатию. */
+  const memorizeVerses = useCallback(
+    async (bookId: string, chapter: number, verseNums: number[], tr: string) => {
+      const nums = [...new Set(verseNums)].sort((a, b) => a - b);
+      if (nums.length === 0) return;
+      const max = 5;
+      if (nums.length > max) return showMemorizeNotice(tMem("errRange", { max }));
+      if (nums[nums.length - 1] - nums[0] + 1 !== nums.length) return showMemorizeNotice(tMem("errNotContiguous"));
+      showMemorizeNotice(tMem("adding"));
+      try {
+        const { addMemorizeVerse } = await import("@/lib/memorize/api");
+        await addMemorizeVerse({ translation: tr, bookId, chapter, verseStart: nums[0], verseEnd: nums[nums.length - 1] });
+        void queryClient.invalidateQueries({ queryKey: memorizeQueryKey() });
+        showMemorizeNotice(tMem("added"));
+      } catch (e) {
+        const code = (e as { code?: string | null; status?: number }).code;
+        const status = (e as { status?: number }).status;
+        showMemorizeNotice(
+          code === "duplicate"
+            ? tMem("errDuplicate")
+            : code === "limit_reached"
+              ? tMem("errLimit", { max: 50 })
+              : code === "range_too_long"
+                ? tMem("errRange", { max })
+                : status === 429
+                  ? tMem("errRate")
+                  : status === 401
+                    ? tMem("errLogin")
+                    : tMem("errGeneric"),
+        );
+      }
+      dismissVerseActions();
+    },
+    [queryClient, showMemorizeNotice, tMem, dismissVerseActions],
+  );
+
+  const memorizeCtx = useRef({ highlights, activeActionsVerseKey });
+  memorizeCtx.current = { highlights, activeActionsVerseKey };
+  /** Кнопка «Заучивать» в панели стиха: выбранные стихи главы (или тот, на котором открыта панель). */
+  const memorizeSelection = useCallback(() => {
+    const { currentBook: book, currentChapter: ch, translation: tr } = bookmarkCtx.current;
+    if (!book) return;
+    const { highlights: hl, activeActionsVerseKey: active } = memorizeCtx.current;
+    const nums: number[] = [];
+    for (const k of hl) {
+      const [b, c, v] = k.split("|");
+      if (b === book.id && Number(c) === ch && Number.isFinite(Number(v))) nums.push(Number(v));
+    }
+    if (nums.length === 0 && active) {
+      const parts = active.split("|");
+      if (parts.length >= 3 && Number(parts[1]) === ch && Number.isFinite(Number(parts[2]))) nums.push(Number(parts[2]));
+    }
+    void memorizeVerses(book.id, ch, nums, tr);
+  }, [memorizeVerses]);
+
   const submitNote = useCallback(
     async (note: string) => {
       const { currentBook: book, currentChapter: ch, savedIndex: idx, translation: tr } =
@@ -1138,11 +1219,13 @@ export default function BibleReader({
             ? tSearch("changeTranslation")
             : modalStep === "saved"
               ? tSearch("tabBookmarks")
-              : tSearch("chooseTestament");
+              : modalStep === "memorize"
+                ? tSearch("tabMemorize")
+                : tSearch("chooseTestament");
 
   const goBackInPicker = () => {
     if (modalStep === "chapters") setModalStep("books");
-    else if (modalStep === "books" || modalStep === "search" || modalStep === "saved")
+    else if (modalStep === "books" || modalStep === "search" || modalStep === "saved" || modalStep === "memorize")
       setModalStep("testament");
     else if (modalStep === "translation") closePicker();
   };
@@ -1410,6 +1493,7 @@ export default function BibleReader({
                     ["books", tSearch("tabBooks")],
                     ["search", tSearch("tabSearch")],
                     ["saved", tSearch("tabBookmarks")],
+                    ...(user ? ([["memorize", tSearch("tabMemorize")]] as const) : []),
                   ] as const
                 ).map(([key, label]) => {
                   const active =
@@ -1432,6 +1516,11 @@ export default function BibleReader({
                       }}
                     >
                       {label}
+                      {key === "memorize" && memorizeDue > 0 && (
+                        <span className={styles.tabCount} aria-label={tMem("due", { count: memorizeDue })}>
+                          {memorizeDue}
+                        </span>
+                      )}
                       {key === "saved" && savedRows.length > 0 && (
                         <span className={styles.tabCount}>{savedRows.length}</span>
                       )}
@@ -1530,6 +1619,15 @@ export default function BibleReader({
                             <span className={styles.savedText}>{scripturePlainText(r.text)}</span>
                             {r.note && <span className={styles.savedNote}>{r.note}</span>}
                           </button>
+                          {bookId && user ? (
+                            <button
+                              type="button"
+                              className={styles.savedMemorize}
+                              onClick={() => void memorizeVerses(bookId, r.chapter, [r.verse], r.translation)}
+                            >
+                              {tSearch("actionMemorize")}
+                            </button>
+                          ) : null}
                           <button
                             type="button"
                             className={styles.savedRemove}
@@ -1554,6 +1652,12 @@ export default function BibleReader({
                     })}
                   </ul>
                 )}
+              </div>
+            )}
+
+            {modalStep === "memorize" && user && (
+              <div className={styles.modalBody}>
+                <MemorizeSection />
               </div>
             )}
 
@@ -1702,6 +1806,7 @@ export default function BibleReader({
             note={v.note}
             onRemoveBookmark={() => removeBookmark(v.verse)}
             onNoteClick={user ? () => openNote(v.verse) : undefined}
+            onMemorizeClick={user ? memorizeSelection : undefined}
             hasCommentary={v.hasCommentary}
             onCommentaryClick={() => openCommentary(v.verse)}
             onDismissActions={dismissVerseActions}
@@ -1814,6 +1919,11 @@ export default function BibleReader({
           </div>
         </div>
       )}
+      {memorizeNotice ? (
+        <div className={styles.memorizeNotice} role="status" aria-live="polite">
+          {memorizeNotice}
+        </div>
+      ) : null}
       <ShareToChatModal
         open={isShareModalOpen}
         targets={shareTargets}

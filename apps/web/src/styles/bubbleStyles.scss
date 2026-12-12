@@ -1,6 +1,6 @@
 /*
  * Стили пузырей сообщений. Подключается в globals.scss; пузырь получает атрибуты:
- *   data-bubble-style="lamb|dove|lion|vine|ichthys|light|kingdom|candy|garland"  - сам стиль (default - атрибута нет)
+ *   data-bubble-style="lamb|dove|lion|ichthys|kingdom|candy|garland|frost|santa"  - сам стиль (default - атрибута нет)
  *   data-bubble-own                           - свой пузырь (хвостик справа, персонаж справа)
  *   data-bubble-start                         - первое сообщение группы подряд идущих сообщений одного человека (рисуем персонажа)
  *   data-bubble-tone="dark"                   - принудительно тёмный вариант (кинозал всегда тёмный)
@@ -56,9 +56,6 @@ html:root [data-bubble-style]:not([data-bubble-own]) {
 [data-bubble-style="ichthys"] > [data-bs-char] {
   background-image: url("/bubbles/ichthys.svg");
 }
-[data-bubble-style="light"] > [data-bs-char] {
-  background-image: url("/bubbles/light.svg");
-}
 [data-bubble-style="kingdom"] > [data-bs-char] {
   background-image: url("/bubbles/kingdom.svg");
 }
@@ -66,15 +63,15 @@ html:root [data-bubble-style]:not([data-bubble-own]) {
 /* Лёгкие края: по одному фону-SVG на псевдоэлемент (за текстом, поверх фона пузыря). */
 [data-bubble-style="lamb"]::after,
 [data-bubble-style="ichthys"]::after,
-[data-bubble-style="light"]::after,
 [data-bubble-style="kingdom"]::after,
 [data-bubble-style="candy"]::after,
 [data-bubble-style="garland"]::before,
 [data-bubble-style="garland"]::after,
 [data-bubble-style="dove"]::before,
 [data-bubble-style="dove"]::after,
-[data-bubble-style="vine"]::before,
-[data-bubble-style="vine"]::after {
+[data-bubble-style="frost"]::before,
+[data-bubble-style="frost"]::after,
+[data-bubble-style="santa"]::after {
   content: "";
   position: absolute;
   z-index: -1;
@@ -99,14 +96,7 @@ html:root [data-bubble-style]:not([data-bubble-own]) {
   height: 20px;
   background-image: url("/bubbles/spark.svg");
 }
-/* Свет мира: оливковая веточка в верхнем углу; Царство Божье: маленькое облачко внизу справа. */
-[data-bubble-style="light"]::after {
-  top: -14px;
-  right: -6px;
-  width: 30px;
-  height: 30px;
-  background-image: url("/bubbles/olive.svg");
-}
+/* Царство Божье: маленькое облачко внизу справа. */
 [data-bubble-style="kingdom"]::after {
   bottom: -8px;
   right: 10px;
@@ -127,20 +117,6 @@ html:root [data-bubble-style]:not([data-bubble-own]) {
   width: 28px;
   height: 17px;
   background-image: url("/bubbles/cloud.svg");
-}
-[data-bubble-style="vine"]::before {
-  top: -12px;
-  left: -13px;
-  width: 38px;
-  height: 38px;
-  background-image: url("/bubbles/vine-tl.svg");
-}
-[data-bubble-style="vine"]::after {
-  bottom: -12px;
-  right: -13px;
-  width: 38px;
-  height: 38px;
-  background-image: url("/bubbles/vine-br.svg");
 }
 /* Новый год: «Конфета» - леденец в углу, «Гирлянда» - лампочки по верхнему краю и ёлочный шар. */
 [data-bubble-style="candy"]::after {
@@ -164,12 +140,37 @@ html:root [data-bubble-style]:not([data-bubble-own]) {
   height: 26px;
   background-image: url("/bubbles/ornament.svg");
 }
+/* «Снежный»: снежинки в углах; «Дед Мороз»: колпак на верхнем углу, белая меховая рамка. */
+[data-bubble-style="frost"]::before {
+  top: -12px;
+  right: -8px;
+  width: 30px;
+  height: 30px;
+  background-image: url("/bubbles/snowflake.svg");
+}
+[data-bubble-style="frost"]::after {
+  bottom: -9px;
+  left: 8px;
+  width: 20px;
+  height: 20px;
+  background-image: url("/bubbles/snowflake.svg");
+  opacity: 0.8;
+}
+[data-bubble-style="santa"]::after {
+  top: -17px;
+  right: -8px;
+  width: 36px;
+  height: 36px;
+  background-image: url("/bubbles/santa-hat.svg");
+}
+html:root [data-bubble-style="santa"][data-bubble-style] {
+  border-width: 3px !important;
+}
 /* «Конфета»: рамка - красно-белые полосы (леденцовая), внутри светлая/тёмная панель; толщина рамки 3px. */
 html:root [data-bubble-style="candy"][data-bubble-style] {
   border: 3px solid transparent !important;
   background: var(--bs-bg) !important;
 }
-/* Свой пузырь Винограда: лоза с другой стороны от персонажей не нужна, углы те же. */
 
 /* ---------- переменные стилей: светлая тема ---------- */
 [data-bubble-style="lamb"] {
@@ -193,14 +194,6 @@ html:root [data-bubble-style="candy"][data-bubble-style] {
   --bs-muted: #7f5520;
   --bs-radius: 14px;
 }
-[data-bubble-style="vine"] {
-  --bs-bg: linear-gradient(165deg, #e8f4d8, #d4e9bd);
-  --bs-border: #86b45c;
-  --bs-text: #25401a;
-  --bs-muted: #4e6c3a;
-  --bs-radius: 16px;
-}
-
 [data-bubble-style="ichthys"] {
   --bs-bg: linear-gradient(165deg, #fbf1df, #f4e2c4);
   --bs-border: #d0a24e;
@@ -209,13 +202,6 @@ html:root [data-bubble-style="candy"][data-bubble-style] {
   --bs-radius: 18px;
 }
 
-[data-bubble-style="light"] {
-  --bs-bg: linear-gradient(165deg, #f1f4e6, #e2e9d2);
-  --bs-border: #a9b78d;
-  --bs-text: #34402a;
-  --bs-muted: #66745a;
-  --bs-radius: 20px;
-}
 [data-bubble-style="kingdom"] {
   --bs-bg: linear-gradient(165deg, #eaf4fe, #d9eafa);
   --bs-border: #98c2e8;
@@ -237,6 +223,20 @@ html:root [data-bubble-style="candy"][data-bubble-style] {
   --bs-border: #5fae7a;
   --bs-text: #16402a;
   --bs-muted: #4f7a60;
+  --bs-radius: 18px;
+}
+[data-bubble-style="frost"] {
+  --bs-bg: linear-gradient(165deg, #eef7ff, #d9ecfb);
+  --bs-border: #9fc8e6;
+  --bs-text: #1d3955;
+  --bs-muted: #4f6f8c;
+  --bs-radius: 20px;
+}
+[data-bubble-style="santa"] {
+  --bs-bg: linear-gradient(165deg, #e23a45, #c42232);
+  --bs-border: #ffffff;
+  --bs-text: #fff6f6;
+  --bs-muted: #ffd3d6;
   --bs-radius: 18px;
 }
 
@@ -262,26 +262,12 @@ html[data-theme="dark"] [data-bubble-style="lion"],
   --bs-text: #fbe9c9;
   --bs-muted: #d2b383;
 }
-html[data-theme="dark"] [data-bubble-style="vine"],
-[data-bubble-style="vine"][data-bubble-tone="dark"] {
-  --bs-bg: linear-gradient(165deg, #2a3d20, #223319);
-  --bs-border: #5d8a3e;
-  --bs-text: #e5f2d6;
-  --bs-muted: #a9c48f;
-}
 html[data-theme="dark"] [data-bubble-style="ichthys"],
 [data-bubble-style="ichthys"][data-bubble-tone="dark"] {
   --bs-bg: linear-gradient(165deg, #403420, #352b1a);
   --bs-border: #a98638;
   --bs-text: #f7ecd5;
   --bs-muted: #cdb98c;
-}
-html[data-theme="dark"] [data-bubble-style="light"],
-[data-bubble-style="light"][data-bubble-tone="dark"] {
-  --bs-bg: linear-gradient(165deg, #2f3826, #272f1f);
-  --bs-border: #77875a;
-  --bs-text: #eef3e0;
-  --bs-muted: #b4c29a;
 }
 html[data-theme="dark"] [data-bubble-style="kingdom"],
 [data-bubble-style="kingdom"][data-bubble-tone="dark"] {
@@ -303,6 +289,20 @@ html[data-theme="dark"] [data-bubble-style="garland"],
   --bs-border: #3f8a62;
   --bs-text: #e8f7ec;
   --bs-muted: #a8cdb4;
+}
+html[data-theme="dark"] [data-bubble-style="frost"],
+[data-bubble-style="frost"][data-bubble-tone="dark"] {
+  --bs-bg: linear-gradient(165deg, #22384f, #1a2d42);
+  --bs-border: #5b8fb8;
+  --bs-text: #e8f3fd;
+  --bs-muted: #a6c1da;
+}
+html[data-theme="dark"] [data-bubble-style="santa"],
+[data-bubble-style="santa"][data-bubble-tone="dark"] {
+  --bs-bg: linear-gradient(165deg, #b71f2e, #8f1523);
+  --bs-border: #f1f1f1;
+  --bs-text: #fff6f6;
+  --bs-muted: #f2bcc0;
 }
 
 /* Карточка-приглашение («Отара», игры) живёт без пузыря: вид сообщений (цвет, рамка, украшения) на неё не действует. */

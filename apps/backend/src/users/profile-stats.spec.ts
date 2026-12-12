@@ -61,6 +61,11 @@ describe('buildProfileStats', () => {
       topMs: 0,
     });
   });
+  it('reports memorized verses, never negative, zero by default', () => {
+    expect(buildProfileStats(base, 0, 0, 0).memorizedVerses).toBe(0);
+    expect(buildProfileStats(base, 0, 0, 0, 7).memorizedVerses).toBe(7);
+    expect(buildProfileStats(base, 0, 0, 0, -3).memorizedVerses).toBe(0);
+  });
   it('converts bigint topMs to a number', () => {
     const s = buildProfileStats(
       {

@@ -176,7 +176,7 @@ export default function GameInvitePicker({
 
   const statusFor = (p: GamePeer) => {
     if (p.isOnline) return t("online");
-    if (!p.lastSeenAt) return tChat("lastSeenLongAgo");
+    if (!p.lastSeenAt) return tChat("lastSeenRecently");
     return formatLastSeenRelative(p.lastSeenAt, nowMs, {
       justNow: () => tChat("lastSeenJustNow"),
       minutes: (count) => tChat("lastSeenMinutes", { count }),

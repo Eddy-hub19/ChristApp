@@ -23,7 +23,7 @@ All files are CC0 (public domain dedication) from OpenGameArt unless noted. Deta
 | star-warn | starWarn | provided by project owner | owner | - | no license required (per owner; not verified) | owner's own file (mp3 only), trimmed/normalised | 14.7 KB | 2026-10-31 |
 | star-pick | starPick | provided by project owner | owner | - | no license required (per owner; not verified) | owner's own file (mp3 only), trimmed/normalised | 9.0 KB | 2026-10-31 |
 | boss-horn | bossHorn | provided by project owner | owner | - | no license required (per owner; not verified) | owner's own file (mp3 only), trimmed/normalised | 16.4 KB | 2026-10-31 |
-| death | death | provided by project owner | owner | - | no license required (per owner; not verified) | owner's own file (mp3 only), trimmed/normalised | 14.7 KB | 2026-10-31 |
+| game-over | death | generated in-house (synthesized marimba-like descending notes) | project | - | original work, no third-party material | synthesized with Python, encoded to mp3 | 23.5 KB | 2026-12-13 |
 | revive | revive | Level up, power up, Coin get (13 Sounds) | wobbleboxx | https://opengameart.org/content/level-up-power-up-coin-get-13-sounds | CC0 | SoundPack01/Upper01.aif (first 1.6 s) | 26.1 KB | 2026-10-30 |
 | wind | wind | wind1 | Luke.RUSTLTD | https://opengameart.org/content/wind1 | CC0 | wind1.wav (12 s, seamless loop by crossfade) | 72.3 KB | 2026-10-30 |
 | rain | rain | Rain (loopable) | Ylmir | https://opengameart.org/content/rain-loopable | CC0 | Rain OGG/1.ogg (10 s, seamless loop by crossfade) | 64.1 KB | 2026-10-30 |

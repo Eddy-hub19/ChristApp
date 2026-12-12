@@ -1,3 +1,5 @@
+@use "card" as *;
+
 .layer {
   position: fixed;
   inset: 0;
@@ -28,8 +30,7 @@
   padding: 12px 14px 12px;
   border-radius: 20px;
   border: 3px solid color-mix(in srgb, var(--accent, #ddb468) 70%, var(--line-soft));
-  background: var(--surface-elevated, #232128);
-  color: var(--foreground, #fff);
+  @include ob-card;
   pointer-events: auto;
   animation: pop 0.22s ease both;
 }
