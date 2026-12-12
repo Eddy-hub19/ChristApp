@@ -2118,6 +2118,20 @@ export class FlockManager {
     s.arena.world.setTyping(s.pid, on);
   }
 
+  /** «Зіграти ще раз» в командному матчі: одразу новий матч. Лише для людей, що сидять в такій арені; ліміт - як у кидка. */
+  playAgain(connKey: string) {
+    const s = this.byConn.get(connKey);
+    const castle = s?.arena.castle;
+    if (!s || !castle) return;
+    const t = this.now();
+    if (t - s.inputWindowStart >= 1000) {
+      s.inputWindowStart = t;
+      s.inputCount = 0;
+    }
+    if (++s.inputCount > 40) return;
+    castle.playAgain(s.pid);
+  }
+
   throwSnowball(connKey: string) {
     const s = this.byConn.get(connKey);
     if (!s || !(s.arena.world.snow || s.arena.castle?.fight)) return;

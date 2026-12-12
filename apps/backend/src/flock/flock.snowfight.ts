@@ -6,6 +6,8 @@ import { castleMap, enemyOf, type CastleMapGeom, type TeamEvent, type TeamPhase,
 const S = FLOCK_CONFIG.snowFight;
 const W = FLOCK_CONFIG.worldSize;
 const BONUS_KINDS = S.bonuses.kinds;
+/** Відлік до нового матчу після «Зіграти ще раз». */
+const AGAIN_COUNTDOWN_MS = 3000;
 
 /** Спільний інтерфейс командного матчу для менеджера: «Замки» (CastleMatch) і «Снежки» (SnowMatch). */
 export interface TeamMatch {
@@ -32,6 +34,8 @@ export interface TeamMatch {
   botSkin(team: number): number;
   thinkBot(p: Player): void;
   throwStone(pid: number): void;
+  /** «Зіграти ще раз» після кінця матчу: одразу новий матч (короткий відлік) без очікування паузи підсумків. */
+  playAgain(pid: number): void;
 }
 
 type BonusKind = 'rapid' | 'speed' | 'triple' | 'shield' | 'heal';
@@ -393,6 +397,17 @@ export class SnowMatch implements TeamMatch {
   private setMass(sp: SP) {
     const c = this.world.players.get(sp.pid)?.cells[0];
     if (c) c.mass = this.massFor(sp);
+  }
+
+  /** Кнопка «Зіграти ще раз»: з підсумків (3) або очікування (0/1) - свіжий матч за AGAIN_COUNTDOWN_MS. Під час гри ігнорується. */
+  playAgain(pid: number) {
+    if (!this.sps.has(pid) || this.phase === 2) return;
+    const now = this.world.now;
+    if (this.phase === 3) this.resetMatch();
+    if (this.phase === 3 || this.phase === 0) {
+      this.phase = 1;
+      this.countAt = now + AGAIN_COUNTDOWN_MS;
+    } else this.countAt = Math.min(this.countAt, now + AGAIN_COUNTDOWN_MS);
   }
 
   // ---------- бій ----------
