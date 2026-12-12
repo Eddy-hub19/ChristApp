@@ -73,6 +73,8 @@ export type SendFn = (
   connKey: string,
   event: string,
   payload: Uint8Array | object,
+  /** true: пакет нельзя терять (в кадре состояния есть новые игроки: скин/имя/бот приходят только один раз). */
+  reliable?: boolean,
 ) => void;
 
 interface Session {
@@ -279,6 +281,7 @@ class Arena {
             ? 0
             : pickMapId(rng));
     this.world = new FlockWorld(rng, this.mapId);
+    this.world.keepShotEvents = true; // события бросков живут до рассылки (см. FlockWorld.keepShotEvents)
     this.coliseum = this.world.arena ? new ColiseumDirector(this.world, rng) : null;
     this.quests = !isTeamMode(mode) && mode !== 'maze' && hooks.onQuest ? new QuestTracker(hooks.onQuest, this.mapId) : null;
     if (isTeamMode(mode)) {
@@ -1155,6 +1158,7 @@ class Arena {
     this.phase.think += tB - tA;
     this.phase.world += tC - tB;
     this.broadcast();
+    w.snowShotEvents.length = 0;
     this.cpuMs += Number(process.hrtime.bigint() - t0) / 1e6;
     this.ticks++;
   }
@@ -1163,9 +1167,9 @@ class Arena {
     const w = this.world;
     const t0 = performance.now();
     let sentMs = 0;
-    const send = (key: string, ev: string, payload: Uint8Array | object) => {
+    const send = (key: string, ev: string, payload: Uint8Array | object, reliable?: boolean) => {
       const ts = performance.now();
-      this.send(key, ev, payload);
+      this.send(key, ev, payload, reliable);
       sentMs += performance.now() - ts;
       this.packets++;
     };
@@ -1322,9 +1326,11 @@ class Arena {
       }
       // загиблому ще deathViewMs шлемо світ навколо місця загибелі (анімація смерті на клієнті); сервер нічого не чекає
       if (!p.alive && (!s.lastCen || w.now - p.diedAt > C.deathViewMs)) continue;
-      const buf = encodeState(this.buildState(s, p));
+      const st = this.buildState(s, p);
+      const buf = encodeState(st);
       this.bytesOut += buf.length;
-      send(key, 's', buf);
+      // новые игроки (скин, имя) уходят в кадре один раз: такой кадр не теряем
+      send(key, 's', buf, st.players.length > 0);
       this.sendPhrases(s, key, send);
       if (boardBuf) {
         this.bytesOut += boardBuf.length;

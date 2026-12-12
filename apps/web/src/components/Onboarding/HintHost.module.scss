@@ -34,6 +34,14 @@
   animation: pop 0.22s ease both;
 }
 
+/* внутри матча: карточка не ловит касания (джойстик и «Бросить» работают под ней), кликабельны только её кнопки */
+.cardGame {
+  pointer-events: none;
+}
+.cardGame button {
+  pointer-events: auto;
+}
+
 .head {
   display: flex;
   align-items: center;

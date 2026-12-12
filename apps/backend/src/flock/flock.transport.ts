@@ -8,6 +8,13 @@ import type { Socket } from 'socket.io';
  */
 export const SEND_SOFT_LIMIT_BYTES = 256 * 1024;
 export const SEND_HARD_LIMIT_BYTES = 1024 * 1024;
+/**
+ * Кадр стану `s` шлём надёжно, пока очередь клиента мала. Раньше он был всегда volatile: socket.io выбрасывает volatile-пакет,
+ * если транспорт в этот момент занят записью, а перед `s` в том же тике уходят надёжные события (cm, sbs, sbh, sn...).
+ * Итог: до 60% кадров состояния терялось (в «Снежках» ~4 из 10 в секунду), а с ними пропадал и разовый список игроков (скины).
+ * При очереди больше STATE_STALE_BYTES (клиент отстаёт) возвращаемся к volatile: застарелый кадр не копим.
+ */
+export const STATE_STALE_BYTES = 16 * 1024;
 /** Події, які можна пропустити для повільного клієнта (наступна версія прийде за секунду-дві). */
 const SKIPPABLE = new Set(['l', 'z', 'cr', 'rn', 'wd', 'lv', 'sn', 'sk', 'fr', 'qf']);
 
@@ -33,6 +40,7 @@ export function createSender(
     connKey: string,
     event: string,
     payload: Uint8Array | object,
+    reliable = false,
   ): void => {
     try {
       const sock = getSocket(connKey);
@@ -49,7 +57,7 @@ export function createSender(
           payload.byteOffset,
           payload.byteLength,
         );
-        if (event === 's') sock.volatile.emit(event, data);
+        if (event === 's' && !reliable && pending > STATE_STALE_BYTES) sock.volatile.emit(event, data);
         else sock.emit(event, data);
       } else {
         // стан гоночного режиму - як `s`: застарілий кадр не накопичується для повільного клієнта
