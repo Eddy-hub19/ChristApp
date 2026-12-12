@@ -1,6 +1,29 @@
 import { useSyncExternalStore } from "react";
 
-/** Снег по всему приложению: включён по умолчанию, выбор хранится в этом браузере. */
+/** Экраны входа и регистрации: снега там нет (всё остальное в приложении - со снегом, как раньше). */
+export const NO_SNOW_PATHS: ReadonlySet<string> = new Set(["/", "/register", "/choose-nickname", "/offline"]);
+
+/** Рисуется ли снег на этом пути (usePathname из @/i18n/navigation: без префикса локали). */
+export function snowAllowedOnPath(pathname: string | null | undefined): boolean {
+  return !!pathname && !NO_SNOW_PATHS.has(pathname.replace(/\/+$/, "") || "/");
+}
+
+/**
+ * Настройки Fluri: вид прежний (gentle-snow, осадка на элементах), но дешевле: меньше частиц на телефонах и слабых
+ * устройствах, DPR холста не выше 1.5, потолок числа отслеживаемых поверхностей ниже, не следим за мутациями DOM.
+ */
+export function fluriOptions(env: { width: number; cores: number; memory: number }) {
+  const weak = env.cores <= 4 || env.memory <= 4;
+  const particleCount = env.width < 600 ? (weak ? 90 : 110) : weak ? 120 : 150;
+  return {
+    preset: "gentle-snow",
+    snow: { gravity: 85, particleCount, intensity: 0.25 },
+    dom: { maxSurfaces: 48, observeMutations: false },
+    performance: { adaptive: true, maxFPS: 60, preferredQuality: "auto", maxDPR: 1.5 },
+  } as const;
+}
+
+/** Снег: включён по умолчанию, выбор хранится в этом браузере. */
 export const SNOW_STORAGE_KEY = "christapp:snow";
 const EVENT = "christapp:snow-change";
 
