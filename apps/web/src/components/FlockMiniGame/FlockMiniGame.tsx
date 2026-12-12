@@ -947,8 +947,9 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
 
   const ownedArtifacts = me?.ownedArtifacts ?? [];
   const artifactRubyPrice = me?.config.artifactPrice ?? 350;
+  const artifactPriceOverrides = me?.config.game?.artifactPrices as Record<string, number> | undefined;
   /** Ціна артефакта: «Щит» - у смарагдах (config.shieldPrice), решта - у рубінах. */
-  const priceOfArtifact = (id: number) => (isEmeraldArtifact(id) ? (me?.config.shieldPrice ?? 100) : artifactRubyPrice);
+  const priceOfArtifact = (id: number) => (isEmeraldArtifact(id) ? (me?.config.shieldPrice ?? 100) : (artifactPriceOverrides?.[String(id)] ?? artifactRubyPrice));
   const walletOfArtifact = (id: number) => (isEmeraldArtifact(id) ? (me?.emeralds ?? 0) : (me?.rubies ?? 0));
   const artifactCurrency = (id: number, size: number) => (isEmeraldArtifact(id) ? <EmeraldIcon size={size} /> : <RubyIcon size={size} />);
   const artifactParams = artifactDescParams(me?.config.game);

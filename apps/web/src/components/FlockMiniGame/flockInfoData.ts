@@ -870,6 +870,12 @@ export function artifactDescParams(game: Record<string, unknown> | undefined, la
     shoesPct: get("artifacts.shoesSpeedBonus", "pct"),
     crownPct: get("artifacts.crownFoodBonus", "pct"),
     hourglassPct: get("artifacts.hourglassDurationBonus", "pct"),
+    santaMin: get("artifacts.santaPeriodMs", "min"),
+    cleatsPct: get("artifacts.cleatsSpeedBonus", "pct"),
+    cleatsSnow: get("artifacts.cleatsSnowCarry"),
+    giftSec: get("artifacts.giftPeriodMs", "sec"),
+    snowflakePct: get("artifacts.snowflakeSlow", "pct"),
+    starPct: get("artifacts.starDurationBonus", "pct"),
   };
 }
 

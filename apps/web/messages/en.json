@@ -1699,6 +1699,26 @@
         "8": {
           "name": "Shield",
           "desc": "Thorn bushes and firs can’t tear you. Bought with emeralds"
+        },
+        "9": {
+          "name": "Santa Hat",
+          "desc": "Every {santaMin} min grants a random bonus. Winter maps only"
+        },
+        "10": {
+          "name": "Ice Cleats",
+          "desc": "+{cleatsPct}% speed on snow and ice, immune to freezing, carry up to {cleatsSnow} snowballs. Winter maps only"
+        },
+        "11": {
+          "name": "Gift",
+          "desc": "Every {giftSec} s food appears nearby. Winter maps only"
+        },
+        "12": {
+          "name": "Snowflake",
+          "desc": "Slows nearby rivals by {snowflakePct}%. Winter maps only"
+        },
+        "13": {
+          "name": "Christmas Star",
+          "desc": "Bonuses last {starPct}% longer. Winter maps only"
         }
       }
     },

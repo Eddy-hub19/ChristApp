@@ -1470,6 +1470,24 @@ export const FLOCK_CONFIG = {
     censerRadius: 500,
     /** 8 «Щит»: колючі кущі й ялинки не рвуть клітину (ховатися під кущем може лише менша за нього). Купується лише за смарагди. */
     shieldEmeraldPrice: 100,
+    // --- «Зимние» артефакты 9-13: работают только на зимних картах без команд (winterMaps) и только у людей ---
+    winterMaps: [2, 13, 14] as readonly number[],
+    /** Цена «Ледоступов» (самый дорогой артефакт); остальные зимние - обычная price. */
+    iceCleatsPrice: 500,
+    /** 9 «Шапка Санты»: каждые santaPeriodMs жизни дарит случайный обычный бонус. */
+    santaPeriodMs: 240_000,
+    /** 10 «Ледоступы» («снегоход»): +6% скорости, заморозка не действует вообще, в кармане до cleatsSnowCarry снежков. */
+    cleatsSpeedBonus: 0.06,
+    cleatsSnowCarry: 8,
+    /** 11 «Подарок»: раз в giftPeriodMs рядом появляется giftFoodCount порций еды (в радиусе giftRadius). */
+    giftPeriodMs: 90_000,
+    giftFoodCount: 5,
+    giftRadius: 160,
+    /** 12 «Снежинка»: соперники в snowflakeRadius двигаются на snowflakeSlow медленнее. */
+    snowflakeRadius: 260,
+    snowflakeSlow: 0.1,
+    /** 13 «Ёлочная звезда»: подобранные бонусы действуют на starDurationBonus дольше. */
+    starDurationBonus: 0.2,
   },
 } as const;
 
@@ -1872,7 +1890,15 @@ export function clientGameConfig() {
       shoesSpeedBonus: c.artifacts.shoesSpeedBonus,
       crownFoodBonus: c.artifacts.crownFoodBonus,
       hourglassDurationBonus: c.artifacts.hourglassDurationBonus,
+      winterMaps: [...c.artifacts.winterMaps],
+      santaPeriodMs: c.artifacts.santaPeriodMs,
+      cleatsSpeedBonus: c.artifacts.cleatsSpeedBonus,
+      cleatsSnowCarry: c.artifacts.cleatsSnowCarry,
+      giftPeriodMs: c.artifacts.giftPeriodMs,
+      snowflakeSlow: c.artifacts.snowflakeSlow,
+      starDurationBonus: c.artifacts.starDurationBonus,
     },
+    artifactPrices: artifactPrices(),
     phrases: {
       durationMs: phraseDurationMs(),
       cooldownMs: c.phrases.cooldownMs,
@@ -2013,8 +2039,18 @@ export const ARTIFACT = {
   cross: 6,
   censer: 7,
   shield: 8,
+  // зимние (только зимние карты без команд)
+  santaHat: 9,
+  iceCleats: 10,
+  gift: 11,
+  snowflake: 12,
+  star: 13,
 } as const;
-export const NUM_ARTIFACTS = 8;
+export const NUM_ARTIFACTS = 13;
+/** Цена артефакта в рубинах (щит - в изумрудах, см. artifacts.shieldEmeraldPrice). */
+export const artifactPriceOf = (id: number): number =>
+  id === ARTIFACT.iceCleats ? FLOCK_CONFIG.artifacts.iceCleatsPrice : FLOCK_CONFIG.artifacts.price;
+export const artifactPrices = (): Record<number, number> => ({ [ARTIFACT.iceCleats]: FLOCK_CONFIG.artifacts.iceCleatsPrice });
 /** Стеля тривалості хмаринки: значення в конфігу не може її перевищити. */
 export const PHRASE_MAX_MS = 30_000;
 export const phraseDurationMs = () =>
