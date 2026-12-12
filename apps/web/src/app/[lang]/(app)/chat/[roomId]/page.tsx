@@ -658,6 +658,29 @@ export default function ChatPageDetails() {
   const [peerDoodleScore, setPeerDoodleScore] = useState(0);
   const [peerDoodleState, setPeerDoodleState] =
     useState<DoodleRuntimeState | null>(null);
+  /** Живая позиция соперника в Дудле: ref, чтобы сообщения ~13 раз/с не перерисовывали всю страницу чата. */
+  const peerDoodleStateRef = useRef<DoodleRuntimeState | null>(null);
+  const peerDoodleScoreGate = useRef<{ at: number; timer: number | null; latest: number }>({ at: 0, timer: null, latest: 0 });
+  /** Счёт соперника в шапке: не чаще ~4 раз/с, последнее значение долетает по таймеру. */
+  const pushPeerDoodleScore = useCallback((value: number) => {
+    const gate = peerDoodleScoreGate.current;
+    gate.latest = value;
+    const now = Date.now();
+    if (now - gate.at >= 250) {
+      gate.at = now;
+      if (gate.timer !== null) {
+        window.clearTimeout(gate.timer);
+        gate.timer = null;
+      }
+      setPeerDoodleScore(value);
+    } else if (gate.timer === null) {
+      gate.timer = window.setTimeout(() => {
+        gate.timer = null;
+        gate.at = Date.now();
+        setPeerDoodleScore(gate.latest);
+      }, 250 - (now - gate.at));
+    }
+  }, []);
   /** Реальный RTT до сервера (ack сокета), а не разница часов двух устройств. */
   const [gamePingMs, setGamePingMs] = useState<number | null>(null);
   const [socketAuthEpoch, setSocketAuthEpoch] = useState(0);
@@ -1152,6 +1175,7 @@ export default function ChatPageDetails() {
     setIsHistoryLoading(false);
     awaitingRoomHistoryRef.current = false;
   }, [
+    pushPeerDoodleScore,
     applyServerHistory,
     effectiveSocketRoomId,
     roomHistoryQuery.data,
@@ -1328,6 +1352,7 @@ export default function ChatPageDetails() {
     setIsFlockOpen(false);
     setMyDoodleScore(0);
     setPeerDoodleScore(0);
+    peerDoodleStateRef.current = null;
     setPeerDoodleState(null);
   }, [roomId, routeRoomId, effectiveSocketRoomId]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -2071,11 +2096,8 @@ export default function ChatPageDetails() {
         return;
       }
       const normalized = Math.max(0, Math.floor(nextScore));
-      if (payload.userId === userIdRef.current) {
-        setMyDoodleScore(normalized);
-      } else {
-        setPeerDoodleScore(normalized);
-      }
+      // Свой счёт ведёт сама игра (иначе страница чата перерисовывается на каждый прыжок).
+      if (payload.userId !== userIdRef.current) pushPeerDoodleScore(normalized);
     };
     socket.on("doodle-score-updated", onDoodleScoreUpdated);
 
@@ -2086,7 +2108,8 @@ export default function ChatPageDetails() {
       }
       setMyDoodleScore(0);
       setPeerDoodleScore(0);
-      setPeerDoodleState(null);
+      peerDoodleStateRef.current = null;
+    setPeerDoodleState(null);
     };
     socket.on("doodle-reset", onDoodleReset);
 
@@ -2110,13 +2133,10 @@ export default function ChatPageDetails() {
         return;
       }
 
-      if (payload.userId === userIdRef.current) {
-        setMyDoodleScore(Math.max(0, Math.floor(state.score)));
-        return;
-      }
+      if (payload.userId === userIdRef.current) return;
 
 
-      setPeerDoodleState({
+      const nextPeerState = {
         x: state.x,
         y: state.y,
         cameraY: state.cameraY,
@@ -2126,8 +2146,11 @@ export default function ChatPageDetails() {
         emittedAt: Number.isFinite(state.emittedAt)
           ? Number(state.emittedAt)
           : undefined,
-      });
-      setPeerDoodleScore(Math.max(0, Math.floor(state.score)));
+      };
+      // Позиция соперника идёт в ref (читается игровым циклом); состояние страницы трогаем лишь при первом сообщении.
+      peerDoodleStateRef.current = nextPeerState;
+      setPeerDoodleState((prev) => prev ?? nextPeerState);
+      pushPeerDoodleScore(Math.max(0, Math.floor(state.score)));
     };
     socket.on("doodle-state-updated", onDoodleStateUpdated);
 
@@ -3206,6 +3229,7 @@ export default function ChatPageDetails() {
     setIsDoodleOpen(true);
     setMyDoodleScore(0);
     setPeerDoodleScore(0);
+    peerDoodleStateRef.current = null;
     setPeerDoodleState(null);
     // «Приєднатися» не скидає партію, яку співрозмовник уже почав.
     if (!options?.join) {
@@ -3215,7 +3239,6 @@ export default function ChatPageDetails() {
   }, [directChatTargetUserId, effectiveSocketRoomId]);
 
   const handleDoodleScoreChange = useCallback((score: number) => {
-    setMyDoodleScore(score);
     const socket = socketRef.current;
     const joinedId = joinedRoomRef.current;
     if (!socket?.connected || !joinedId) {
@@ -4380,6 +4403,7 @@ export default function ChatPageDetails() {
               t("peerFallback")
             }
             peerState={peerDoodleState}
+            peerStateSource={peerDoodleStateRef}
             seed={doodleSeed}
             reward={doodleReward}
             pingMs={gamePingMs}

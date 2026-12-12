@@ -810,6 +810,8 @@
     "skinOwned": "Цей скін уже куплено",
     "skinError": "Не вдалося купити скін",
     "moveLeft": "Рухатись ліворуч",
+    "hideControls": "Сховати кнопки",
+    "showControls": "Показати кнопки",
     "moveRight": "Рухатись праворуч",
     "ping": "Пінг",
     "pingValue": "{ms} мс",

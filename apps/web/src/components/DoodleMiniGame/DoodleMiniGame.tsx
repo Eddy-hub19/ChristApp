@@ -68,6 +68,8 @@ type DoodleMiniGameProps = {
   peerScore: number;
   peerName: string;
   peerState: DoodleRuntimeState | null;
+  /** Живое состояние соперника без перерисовки страницы: если задан, игровой цикл читает его отсюда (peerState остаётся для совместимости). */
+  peerStateSource?: { current: DoodleRuntimeState | null };
   /** Общий seed карты партии (от сервера): у обоих игроков одна и та же карта. null — одиночная карта. */
   seed?: number | null;
   /** Последняя награда с сервера (рубины за сбор, изумруды за 50 000). */
@@ -122,6 +124,7 @@ const EMIT_SCORE_DELTA = 5;
 const MAX_DPR = 2;
 const BEST_KEY = "christapp:doodle:best";
 const SKIN_KEY = "christapp:doodle:skin";
+const CONTROLS_HIDDEN_KEY = "christapp:doodle:controlsHidden";
 /** Запас генерации платформ над верхом экрана. */
 const GEN_AHEAD = 160;
 
@@ -162,6 +165,7 @@ export default function DoodleMiniGame({
   peerScore,
   peerName,
   peerState,
+  peerStateSource,
   seed,
   reward,
   pingMs,
@@ -213,6 +217,29 @@ export default function DoodleMiniGame({
   const [bestScore, setBestScore] = useState(0);
   const [isStarted, setIsStarted] = useState(false);
   const [hintDismissed, setHintDismissed] = useState(false);
+  /** Экранные кнопки ←/→ можно скрыть: руление остаётся жестом по полю (и клавишами на ПК). Выбор помним. */
+  /** Свой счёт в шапке считаем здесь (редко, не чаще ~8 раз/с), а не через состояние страницы чата. */
+  const [liveScore, setLiveScore] = useState(0);
+  const [controlsHidden, setControlsHidden] = useState(false);
+  useEffect(() => {
+    try {
+      setControlsHidden(window.localStorage.getItem(CONTROLS_HIDDEN_KEY) === "1");
+    } catch {
+      /* приватный режим */
+    }
+  }, []);
+  const toggleControls = () => {
+    setMoveDirection(null);
+    setControlsHidden((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(CONTROLS_HIDDEN_KEY, next ? "1" : "0");
+      } catch {
+        /* приватный режим */
+      }
+      return next;
+    });
+  };
   const [isGameOver, setIsGameOver] = useState(false);
   const [rubies, setRubies] = useState(0);
   const [level, setLevel] = useState(1);
@@ -225,8 +252,9 @@ export default function DoodleMiniGame({
     keyRightRef.current = direction === "right";
   };
 
-  const isMyWinner = useMemo(() => myScore > peerScore, [myScore, peerScore]);
-  const isPeerWinner = useMemo(() => peerScore > myScore, [myScore, peerScore]);
+  const shownScore = isStarted || isGameOver ? liveScore : myScore;
+  const isMyWinner = useMemo(() => shownScore > peerScore, [shownScore, peerScore]);
+  const isPeerWinner = useMemo(() => peerScore > shownScore, [shownScore, peerScore]);
   const isDesktop = useMemo(() => {
     if (typeof window === "undefined") return false;
     return window.matchMedia("(min-width: 1024px) and (pointer: fine)").matches;
@@ -367,6 +395,9 @@ export default function DoodleMiniGame({
     setThemeToast(null);
     setRubies(0);
     setLevel(1);
+    setLiveScore(0);
+    let scoreUiTs = -Infinity;
+    let scoreUiDirty = false;
 
     let alive = true;
     // Пространство уровня: стартовая платформа на y = 0, камера стартует так, чтобы она была у низа экрана.
@@ -598,7 +629,7 @@ export default function DoodleMiniGame({
 
       if (canDrawPeer && peerY != null) {
         ctx.globalAlpha = 0.9;
-        ctx.drawImage(peerSpriteFor(peerStateRef.current?.skin), ghost.x, peerY, PLAYER_W, PLAYER_H);
+        ctx.drawImage(peerSpriteFor((peerStateSource ? peerStateSource.current : peerStateRef.current)?.skin), ghost.x, peerY, PLAYER_W, PLAYER_H);
         ctx.globalAlpha = 1;
       }
 
@@ -614,7 +645,7 @@ export default function DoodleMiniGame({
     const step = () => {
       frame += 1;
 
-      const targetPeer = peerStateRef.current;
+      const targetPeer = peerStateSource ? peerStateSource.current : peerStateRef.current;
       if (targetPeer) {
         if (!ghost.initialized) {
           ghost.x = targetPeer.x;
@@ -727,6 +758,7 @@ export default function DoodleMiniGame({
       const nextScore = Math.max(0, Math.floor(cameraStart - cameraY));
       if (nextScore !== score) {
         score = nextScore;
+        scoreUiDirty = true;
         const lv = levelIndexForScore(score);
         if (lv !== curLevel) {
           curLevel = lv;
@@ -793,6 +825,12 @@ export default function DoodleMiniGame({
       }
 
       draw();
+
+      if (scoreUiDirty && (ts - scoreUiTs >= 120 || !alive)) {
+        scoreUiDirty = false;
+        scoreUiTs = ts;
+        setLiveScore(score);
+      }
 
       if (!alive) {
         emit(ts, true);
@@ -898,7 +936,7 @@ export default function DoodleMiniGame({
             <div className={styles.hudText}>
               <p className={styles.title}>{t("title")}</p>
               <p className={styles.scoreLine}>
-                {t("me")}: {myScore} {isMyWinner ? "👑" : ""} · <RubyIcon size={13} /> {rubies} · {t("levelShort", { n: level })}
+                {t("me")}: {shownScore} {isMyWinner ? "👑" : ""} · <RubyIcon size={13} /> {rubies} · {t("levelShort", { n: level })}
                 {peerName ? <> · {peerName}: {peerScore} {isPeerWinner ? "👑" : ""}</> : null}
               </p>
               <p className={styles.bestLine}>
@@ -906,6 +944,16 @@ export default function DoodleMiniGame({
                 {pingMs != null ? <> · {t("ping")}: {t("pingValue", { ms: pingMs })}</> : null}
               </p>
             </div>
+            <button
+              type="button"
+              className={`${styles.close} ${styles.controlsToggle} ${controlsHidden ? styles.controlsToggleOff : ""}`}
+              onClick={toggleControls}
+              aria-pressed={!controlsHidden}
+              aria-label={t(controlsHidden ? "showControls" : "hideControls")}
+              title={t(controlsHidden ? "showControls" : "hideControls")}
+            >
+              ⇄
+            </button>
             <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
               ×
             </button>
@@ -1000,7 +1048,7 @@ export default function DoodleMiniGame({
               </button>
             </div>
           ) : null}
-          <div className={styles.mobileControls} data-touch-controls>
+          {controlsHidden ? null : <div className={styles.mobileControls} data-touch-controls>
             <button
             type="button"
             className={styles.controlButton}
@@ -1027,7 +1075,7 @@ export default function DoodleMiniGame({
           >
             →
           </button>
-        </div>
+        </div>}
         </div>
       </div>
     </div>
