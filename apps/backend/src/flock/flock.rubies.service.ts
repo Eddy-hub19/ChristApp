@@ -94,6 +94,9 @@ const EMERALD_CAPPED_REASONS: readonly EmeraldReason[] = [
   EmeraldReason.ARENA_COLISEUM_SKIN_FALLBACK,
 ];
 
+/** Префикс примечания записи журнала подарка: после него - id получателя. */
+const GIFT_TO_PREFIX = 'gift-to:';
+
 /** Усі зміни рубінів: баланс + рядок журналу в одній транзакції, під блокуванням профілю. */
 @Injectable()
 export class FlockRubiesService {
@@ -458,38 +461,46 @@ export class FlockRubiesService {
 
   /** Лише баланс рубінів і смарагдів (без бонусів і побічних ефектів): для показу валюти по всьому застосунку. */
   async getWallet(userId: string, now = new Date()) {
-    const [profile, giftedToday] = await Promise.all([
+    const [profile, giftedTo] = await Promise.all([
       this.prisma.flockProfile.findUnique({
         where: { userId },
         select: { rubies: true, emeralds: true },
       }),
-      this.giftedToday(this.prisma, userId, now),
+      this.giftedToIds(this.prisma, userId, now),
     ]);
     return {
       rubies: profile?.rubies ?? 0,
       emeralds: profile?.emeralds ?? 0,
-      giftedToday,
+      // giftedToday - для старых клиентов (дарил хоть кому-то); giftedTo - кому именно уже подарено сегодня
+      giftedToday: giftedTo.length > 0,
+      giftedTo,
     };
   }
 
-  /** Уже дарил рубин сегодня (доба за rubies.dailyTimeZone): лимит - один подарок в день. */
-  private async giftedToday(
+  /** Кому уже дарил рубин сегодня (доба за rubies.dailyTimeZone): лимит - один подарок в день каждому другу. */
+  private async giftedToIds(
     db: Tx | PrismaService,
     userId: string,
     now: Date,
-  ): Promise<boolean> {
-    const n = await db.rubyTransaction.count({
+  ): Promise<string[]> {
+    const rows = await db.rubyTransaction.findMany({
       where: {
         userId,
         reason: RubyReason.FRIEND_GIFT_SENT,
         createdAt: { gte: dayStartInZone(now, R.dailyTimeZone) },
       },
+      select: { note: true },
     });
-    return n > 0;
+    const ids = new Set<string>();
+    for (const r of rows) {
+      if (r.note?.startsWith(GIFT_TO_PREFIX))
+        ids.add(r.note.slice(GIFT_TO_PREFIX.length));
+    }
+    return [...ids];
   }
 
   /**
-   * Подарок другу: 1 рубин из баланса дарителя, не чаще раза в сутки. Дружбу проверяет вызывающий (`areFriends`).
+   * Подарок другу: 1 рубин из баланса дарителя, не чаще раза в сутки одному и тому же другу (разным друзьям - по рубину каждому). Дружбу проверяет вызывающий (`areFriends`).
    * Оба профиля блокируются в порядке id (без взаимной блокировки), две записи журнала - в одной транзакции.
    * Подарок не входит в добовий потолок заработка: рубин переходит от человека к человеку, новых не появляется.
    */
@@ -511,14 +522,14 @@ export class FlockRubiesService {
       const balances = new Map<string, number>();
       balances.set(first, await this.lockProfile(tx, first));
       balances.set(second, await this.lockProfile(tx, second));
-      if (await this.giftedToday(tx, fromId, now))
+      if ((await this.giftedToIds(tx, fromId, now)).includes(toId))
         throw fail(ConflictException, 'gift_limit');
       const mine = balances.get(fromId) ?? 0;
       if (mine < 1) throw fail(BadRequestException, 'not_enough');
       const next = await this.apply(tx, fromId, mine, {
         delta: -1,
         reason: RubyReason.FRIEND_GIFT_SENT,
-        note: `gift-to:${toId}`,
+        note: `${GIFT_TO_PREFIX}${toId}`,
       });
       await this.apply(tx, toId, balances.get(toId) ?? 0, {
         delta: 1,
