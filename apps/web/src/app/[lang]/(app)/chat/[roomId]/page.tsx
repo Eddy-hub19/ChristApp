@@ -4258,7 +4258,7 @@ export default function ChatPageDetails() {
         />
         {showUserProfileModal && profileModalUser ? (
           <div
-            className={styles.avatarPreviewOverlay}
+            className={`${styles.avatarPreviewOverlay} ${styles.profilePreviewOverlay}`}
             onClick={closeUserProfileModal}
           >
             <div

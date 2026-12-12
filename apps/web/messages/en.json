@@ -3264,7 +3264,7 @@
     "close": "Close",
     "gift": "Gift a ruby",
     "gifted": "Gifted today",
-    "giftHint": "1 ruby a day from your balance",
+    "giftHint": "1 ruby a day to each friend, from your balance",
     "giftOk": "Ruby gifted",
     "giftErr": {
       "not_enough": "You have no rubies",

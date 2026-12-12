@@ -3,7 +3,7 @@ import { FlockRubiesService } from './flock.rubies.service';
 /** Фейковая БД: баланс по userId, журнал, число подарков отправителя сегодня. */
 function fake(
   balances: Record<string, number>,
-  giftsToday = 0,
+  giftsToday: string[] = [],
   userExists = true,
 ) {
   const state = {
@@ -31,7 +31,8 @@ function fake(
     rubyTransaction: {
       create: async ({ data }: { data: Record<string, unknown> }) =>
         void state.log.push(data),
-      count: async () => giftsToday,
+      findMany: async () =>
+        giftsToday.map((to) => ({ note: `gift-to:${to}` })),
     },
   };
   const prisma = {
@@ -82,18 +83,18 @@ describe('friend ruby gift', () => {
       response: { code: 'not_enough' },
     });
     expect(poor.state.log).toHaveLength(0);
-    const again = fake({ a: 5, b: 1 }, 1);
+    const again = fake({ a: 5, b: 1 }, ['b']);
     await expect(again.svc.giftRuby('a', 'b', true)).rejects.toMatchObject({
       response: { code: 'gift_limit' },
     });
     expect(again.state.balances).toEqual({ a: 5, b: 1 });
     await expect(
-      fake({ a: 5 }, 0, false).svc.giftRuby('a', 'zz', true),
+      fake({ a: 5 }, [], false).svc.giftRuby('a', 'zz', true),
     ).rejects.toMatchObject({ response: { code: 'user_not_found' } });
   });
 
   it('wallet reports whether a gift was already sent today', async () => {
-    const { svc } = fake({ a: 3 }, 1);
+    const { svc } = fake({ a: 3 }, ['b', 'c']);
     // getWallet читает профиль напрямую через prisma
     (
       svc as unknown as { prisma: Record<string, unknown> }
@@ -104,6 +105,15 @@ describe('friend ruby gift', () => {
       rubies: 3,
       emeralds: 1,
       giftedToday: true,
+      giftedTo: ['b', 'c'],
     });
+  });
+
+  it('allows a gift to another friend the same day, blocks a repeat to the same one', async () => {
+    const other = fake({ a: 5, c: 0 }, ['b']);
+    await expect(other.svc.giftRuby('a', 'c', true)).resolves.toMatchObject({
+      rubies: 4,
+    });
+    expect(other.state.balances).toEqual({ a: 4, c: 1 });
   });
 });

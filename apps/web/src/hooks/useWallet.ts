@@ -19,7 +19,7 @@ export function useWallet(enabled = true) {
 /** Записать актуальный баланс (из ответа сервера) в общий кэш без запроса. */
 export function writeWalletRubies(queryClient: QueryClient, rubies: number): void {
   const value = Math.max(0, Math.floor(rubies));
-  queryClient.setQueryData<Wallet>(queryKeys.wallet.me(), (prev) => ({ emeralds: prev?.emeralds ?? 0, giftedToday: prev?.giftedToday ?? false, rubies: value }));
+  queryClient.setQueryData<Wallet>(queryKeys.wallet.me(), (prev) => ({ emeralds: prev?.emeralds ?? 0, giftedToday: prev?.giftedToday ?? false, giftedTo: prev?.giftedTo ?? [], rubies: value }));
 }
 
 /** То же, но хук-обёртка со стабильной ссылкой - удобно вызывать из эффектов игр. */

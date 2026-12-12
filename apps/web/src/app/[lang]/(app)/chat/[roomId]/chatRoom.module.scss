@@ -543,6 +543,35 @@
     -webkit-backdrop-filter: blur(5px);
   }
 
+  /* Телефон: профиль собеседника - на весь экран (карточка без рамок, прокрутка внутри). */
+  @media (max-width: 767px) {
+    .profilePreviewOverlay {
+      padding: 0;
+      align-items: stretch;
+      background: var(--surface);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    .profilePreviewOverlay .profilePreviewCard {
+      width: 100%;
+      max-width: none;
+      height: 100%;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      justify-content: flex-start;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: calc(env(safe-area-inset-top, 0px) + 28px) 18px calc(env(safe-area-inset-bottom, 0px) + 22px);
+    }
+
+    .profilePreviewOverlay .avatarPreviewClose {
+      top: calc(env(safe-area-inset-top, 0px) + 10px);
+      right: 14px;
+    }
+  }
+
   .avatarPreviewCard {
     position: relative;
     width: min(320px, 92vw);
