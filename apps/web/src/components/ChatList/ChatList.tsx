@@ -11,10 +11,12 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react";
 import Image from "next/image";
-import { BookOpen, Gamepad2, Headphones } from "lucide-react";
+import { BookOpen, Gamepad2, Headphones, ShieldCheck } from "lucide-react";
 import SkinPreview from "@/components/FlockMiniGame/FlockSkinPreview";
 import { FESTIVE_SKIN_IDS } from "@/lib/rubies";
 import { useLocale, useTranslations } from "next-intl";
+import { useAuth } from "@/hooks/useAuth";
+import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
 import AppUpdates from "@/components/AppUpdates/AppUpdates";
 import { Link } from "@/i18n/navigation";
 import styles from "@/components/ChatList/ChatList.module.scss";
@@ -117,6 +119,8 @@ const ChatList = ({
 }: ChatListProps) => {
   const locale = useLocale();
   const t = useTranslations("chat");
+  const { user: authUser } = useAuth();
+  const showAdminButton = canSeeAdminPanelNav(authUser?.username);
   const list: ChatListItem[] = items;
   const [nowMs, setNowMs] = useState(() => Date.now());
   // Две случайные праздничные овечки в плашке «Отара»; выбор после монтирования, чтобы не ломать гидрацию.
@@ -548,6 +552,17 @@ const ChatList = ({
             >
               <Headphones size={20} strokeWidth={2.1} aria-hidden />
             </Link>
+            {showAdminButton ? (
+              <Link
+                href="/admin"
+                className={styles.adminButton}
+                aria-label={t("adminDashboardAria")}
+                title={t("adminDashboardTitle")}
+                prefetch={false}
+              >
+                <ShieldCheck size={20} strokeWidth={2.1} aria-hidden />
+              </Link>
+            ) : null}
             <AppUpdates buttonClassName={styles.updatesButton} />
             <button
               className={styles.newChatButton}

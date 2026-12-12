@@ -42,9 +42,6 @@ import {
 import { useHydrated } from "@/hooks/useHydrated";
 import LanguageSwitcher from "@/components/LanguageSwitcher/LanguageSwitcher";
 import Image from "next/image";
-import { Link } from "@/i18n/navigation";
-import { ShieldCheck } from "lucide-react";
-import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
 import { createPortal } from "react-dom";
 import ProfileCollection from "@/components/ProfileCollection/ProfileCollection";
 import FriendsSection from "@/components/Friends/FriendsSection";
@@ -83,7 +80,6 @@ const OnboardingSettings = dynamic(() => import("@/components/Onboarding/Onboard
 export default function ProfilePage() {
   const t = useTranslations("profile");
   const tBubbles = useTranslations("bubbleStyles");
-  const tAdmin = useTranslations("chat");
   const tCollection = useTranslations("profileCollection");
   const hydrated = useHydrated();
   const queryClient = useQueryClient();
@@ -615,16 +611,6 @@ export default function ProfilePage() {
           <div className={styles.headerActions}>
             <LanguageSwitcher variant="inline" />
             {user ? <FriendsSection /> : null}
-            {canSeeAdminPanelNav(user?.username) ? (
-              <Link
-                href="/admin"
-                className={styles.settingsBtn}
-                aria-label={tAdmin("adminDashboardAria")}
-                title={tAdmin("adminDashboardTitle")}
-              >
-                <ShieldCheck size={22} strokeWidth={2} aria-hidden />
-              </Link>
-            ) : null}
             <button
               className={styles.settingsBtn}
               id="settings"
