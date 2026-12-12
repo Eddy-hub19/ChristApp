@@ -108,6 +108,13 @@
   object-fit: contain;
 }
 
+/* Только эмодзи: без пузыря (через stickerBubble) и заметно крупнее обычного текста. */
+.messageContent.emojiOnly {
+  font-size: calc(2.6em * var(--msg-scale, 1));
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
 .stickerFallback {
   font-size: 48px;
   line-height: 1;

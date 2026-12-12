@@ -34,6 +34,7 @@ import {
 import { Link } from "@/i18n/navigation";
 import { VOICE_META_PREFIX, VOICE_META_SUFFIX } from "@/lib/voiceMessage";
 import { parseStickerMessagePayload } from "@/lib/stickerMessage";
+import { isEmojiOnly } from "@/lib/emojiOnly";
 import { parseFlockInvite } from "@/lib/flockInviteMessage";
 import FlockInviteCard from "@/components/FlockMiniGame/FlockInviteCard";
 import GameInviteCard from "@/components/FlockMiniGame/GameInviteCard";
@@ -391,9 +392,18 @@ function MessageBubble({
     message.content.startsWith(VOICE_META_PREFIX);
   const stickerImagePath = stickerPayload?.path ?? null;
   // Кружки и фото без подписи показываем без фона пузыря, как стикеры.
+  // Сообщение из одних эмодзи (1-5, без ответа) - тоже без пузыря и крупнее.
+  const isEmojiMessage =
+    (!message.type || message.type === "TEXT") &&
+    !message.replyTo &&
+    !stickerPayload &&
+    !flockInvite &&
+    !gameInvite &&
+    isEmojiOnly(message.content);
   const isBareMedia =
     message.type === "VIDEO_NOTE" ||
-    (message.type === "IMAGE" && !message.content?.trim());
+    (message.type === "IMAGE" && !message.content?.trim()) ||
+    isEmojiMessage;
   const bareClass = stickerPayload || isBareMedia ? styles.stickerBubble : "";
   const bubble = isOwnMessage
     ? `${styles.bubble} ${styles.myBubble} ${bareClass} ${isMediaMessage ? styles.mediaBubble : ""}`
@@ -746,7 +756,7 @@ function MessageBubble({
                   <SenderName name={senderName} activity={activityLabel} as="span" />
                 </p>
               ) : null}
-              <p className={styles.messageContent}>
+              <p className={`${styles.messageContent} ${isEmojiMessage ? styles.emojiOnly : ""}`}>
                 {showInlineAuthor ? (
                   <>
                     <SenderName
