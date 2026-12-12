@@ -193,7 +193,7 @@ export class PushService implements OnModuleDestroy {
     if (!subscriptions.length) {
       return { ok: false as const, code: 'NO_SUBSCRIPTION' as const, results: [] };
     }
-    const badge = (await this.getCombinedUnreadBadgeCounts([userId]).catch(() => null))?.get(userId);
+    const badge = await this.badgeFields(userId);
     const createdAt = new Date().toISOString();
     const results = await Promise.all(
       subscriptions.map((sub) =>
@@ -207,7 +207,7 @@ export class PushService implements OnModuleDestroy {
             senderId: '',
             createdAt,
             messageId: `test-${Date.now()}`,
-            badgeCount: badge,
+            ...badge,
           },
           'test',
         ),
@@ -428,13 +428,7 @@ export class PushService implements OnModuleDestroy {
     });
     if (!subscriptions.length) return;
 
-    let badgeCount: number | undefined;
-    try {
-      badgeCount = (await this.getCombinedUnreadBadgeCounts([recipientId])).get(recipientId);
-    } catch (error: unknown) {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`Не удалось посчитать badge для push: ${reason}`);
-    }
+    const badge = await this.badgeFields(recipientId);
 
     const last = unread[unread.length - 1];
     const { title, body } =
@@ -454,7 +448,7 @@ export class PushService implements OnModuleDestroy {
           createdAt: last.createdAt.toISOString(),
           // одинаковый messageId -> одинаковый tag в sw.js: новый пуш этого чата заменяет предыдущий, а не копится
           messageId: `dm-${roomId}`,
-          badgeCount,
+          ...badge,
         },
         'chat',
       ),
@@ -490,6 +484,7 @@ export class PushService implements OnModuleDestroy {
     if (!subscriptions.length) return;
 
     const { title, body } = buildPushDisplay({ kind: 'dm', senderName: input.senderUsername, text });
+    const badge = await this.badgeFields(recipientId);
     const results = await mapWithConcurrency(subscriptions, CHAT_PUSH_CONCURRENCY, (subscription) =>
       this.sendToSubscription(
         subscription,
@@ -501,6 +496,7 @@ export class PushService implements OnModuleDestroy {
           senderId: input.senderId,
           createdAt: input.createdAt.toISOString(),
           messageId: input.messageId,
+          ...badge,
         },
         'flockInvite',
       ),
@@ -539,7 +535,12 @@ export class PushService implements OnModuleDestroy {
       senderId: string;
       createdAt: string;
       messageId: string;
+      /** Лічильник для бейджа (legacy-поле; нові клієнти читають unreadCount + badgeVersion). */
       badgeCount?: number;
+      unreadCount?: number;
+      /** Монотонна версія лічильника: SW ігнорує пуш зі старішою версією, ніж уже застосована. */
+      badgeVersion?: number;
+      badgeUserId?: string;
       /**
        * 'read-sync' — службовий пуш: нічого не показувати, лише прибрати сповіщення.
        */
@@ -660,6 +661,15 @@ export class PushService implements OnModuleDestroy {
         ...(typeof working.badgeCount === 'number'
           ? { badgeCount: working.badgeCount }
           : {}),
+        ...(typeof working.unreadCount === 'number'
+          ? { unreadCount: working.unreadCount }
+          : {}),
+        ...(typeof working.badgeVersion === 'number'
+          ? { badgeVersion: working.badgeVersion }
+          : {}),
+        ...(typeof working.badgeUserId === 'string'
+          ? { badgeUserId: working.badgeUserId }
+          : {}),
         // Службовий пуш не можна «обрізати» до звичайного — SW показав би порожнє сповіщення.
         ...(working.kind ? { kind: working.kind } : {}),
         ...(working.readRoomId ? { readRoomId: working.readRoomId } : {}),
@@ -703,12 +713,27 @@ export class PushService implements OnModuleDestroy {
       return;
     }
 
-    // Обычные пуши остались только у личных чатов: для остальных комнат чистить на других устройствах нечего.
+    // Обычные пуши остались только у личных чатов. Тихий пуш (без уведомления) не только в Safari, но и в
+    // Chrome/Edge (генерик «сайт обновлён в фоне», если нет видимого окна) и Firefox (квота) небезопасен,
+    // поэтому используем его только там, где уже есть что чистить. Для Киношки (`watch-…`) комнаты в Room нет.
+    if (input.roomId.startsWith('watch-')) {
+      return;
+    }
     const room = await this.prisma.room.findUnique({
       where: { id: input.roomId },
       select: { title: true },
     });
     if (!room?.title?.startsWith('dm:')) {
+      return;
+    }
+
+    // Лічильник рахуємо першим: якщо він не змінився відносно того, що пристрої вже отримали,
+    // тихий пуш не потрібен (кожен «порожній» пуш — ризик для iOS, див. isSilentPushUnsafe).
+    const snapshot = await this.getBadgeSnapshot(input.userId);
+    if (!snapshot) {
+      return;
+    }
+    if (this.lastBadgePushed.get(input.userId)?.unreadCount === snapshot.unreadCount) {
       return;
     }
 
@@ -723,20 +748,16 @@ export class PushService implements OnModuleDestroy {
       },
     });
 
+    // WebKit (iOS/macOS Safari) вимагає показати сповіщення на кожен пуш, інакше після кількох «тихих»
+    // скасовує підписку цілком. Таким пристроям read-sync не шлемо: їхній бейдж виправиться
+    // при відкритті застосунку або з наступним видимим пушем (в ньому вже актуальний лічильник).
     const targets = subscriptions.filter(
-      (sub) => sub.endpoint !== input.excludeEndpoint,
+      (sub) =>
+        sub.endpoint !== input.excludeEndpoint &&
+        !PushService.isSilentPushUnsafe(sub.endpoint),
     );
+    this.rememberBadge(input.userId, snapshot);
     if (!targets.length) {
-      return;
-    }
-
-    let badgeCount = 0;
-    try {
-      const totals = await this.getCombinedUnreadBadgeCounts([input.userId]);
-      badgeCount = totals.get(input.userId) ?? 0;
-    } catch (error: unknown) {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`Не удалось посчитать badge для read-sync: ${reason}`);
       return;
     }
 
@@ -754,7 +775,7 @@ export class PushService implements OnModuleDestroy {
             senderId: input.userId,
             createdAt,
             messageId: '',
-            badgeCount,
+            ...PushService.badgePayload(snapshot, input.userId),
             kind: 'read-sync',
             readRoomId: input.roomId,
           },
@@ -763,8 +784,90 @@ export class PushService implements OnModuleDestroy {
       ),
     );
     this.logger.debug(
-      summarizeDispatch('readSync', `room=${input.roomId}`, 1, results),
+      summarizeDispatch('readSync', `room=${input.roomId} unread=${snapshot.unreadCount} v=${snapshot.version}`, 1, results),
     );
+  }
+
+  /** Apple Web Push (iOS і macOS Safari): тихі пуші без сповіщення призводять до скасування підписки. */
+  private static isSilentPushUnsafe(endpoint: string): boolean {
+    try {
+      return new URL(endpoint).hostname.endsWith('push.apple.com');
+    } catch {
+      return false;
+    }
+  }
+
+  /** Що ми востаннє віддали пристроям користувача (в памʼяті процесу): дозволяє не слати read-sync без зміни. */
+  private readonly lastBadgePushed = new Map<string, { unreadCount: number; version: number }>();
+
+  private rememberBadge(userId: string, snap: { unreadCount: number; version: number }) {
+    const prev = this.lastBadgePushed.get(userId);
+    if (prev && prev.version > snap.version) return;
+    if (this.lastBadgePushed.size > 10_000) this.lastBadgePushed.clear();
+    this.lastBadgePushed.set(userId, snap);
+  }
+
+  private static badgePayload(
+    snap: { unreadCount: number; version: number },
+    userId: string,
+  ) {
+    return {
+      /** Одержувач: клієнт ігнорує бейдж, якщо зараз у системі інший акаунт. */
+      badgeUserId: userId,
+      badgeCount: snap.unreadCount,
+      unreadCount: snap.unreadCount,
+      badgeVersion: snap.version,
+    };
+  }
+
+  /**
+   * Єдине джерело правди для бейджа: кількість непрочитаного з БД + версія знімка.
+   * Версія — час ПОЧАТКУ підрахунку (мс): знімок, що почався пізніше, не може бути «старішим» за попередній,
+   * тож клієнт (SW і сторінка) просто відкидає все, що менше вже застосованої версії.
+   * Повертає null, якщо порахувати не вдалося — тоді бейдж на пристрої не чіпаємо (краще лишити старий, ніж хибний нуль).
+   */
+  async getBadgeSnapshot(
+    userId: string,
+  ): Promise<{ unreadCount: number; version: number } | null> {
+    // Знімки одного користувача виконуємо послідовно: тоді порядок версій збігається з порядком читання БД.
+    const prev = this.snapshotChain.get(userId) ?? Promise.resolve();
+    const run = prev.then(() => this.takeBadgeSnapshot(userId));
+    const tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.snapshotChain.set(userId, tail);
+    void tail.then(() => {
+      if (this.snapshotChain.get(userId) === tail) this.snapshotChain.delete(userId);
+    });
+    return run;
+  }
+
+  private readonly snapshotChain = new Map<string, Promise<void>>();
+  /** Остання видана версія: гарантує строгу унікальність і зростання навіть у межах однієї мілісекунди. */
+  private lastBadgeVersion = 0;
+
+  private async takeBadgeSnapshot(
+    userId: string,
+  ): Promise<{ unreadCount: number; version: number } | null> {
+    this.lastBadgeVersion = Math.max(Date.now(), this.lastBadgeVersion + 1);
+    const version = this.lastBadgeVersion;
+    try {
+      const totals = await this.getCombinedUnreadBadgeCounts([userId]);
+      return { unreadCount: totals.get(userId) ?? 0, version };
+    } catch (error: unknown) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Не удалось посчитать badge (user=${userId}): ${reason}`);
+      return null;
+    }
+  }
+
+  /** Поля бейджа для payload пуша (порожньо, якщо підрахунок не вдався). */
+  private async badgeFields(userId: string) {
+    const snap = await this.getBadgeSnapshot(userId);
+    if (!snap) return {};
+    this.rememberBadge(userId, snap);
+    return PushService.badgePayload(snap, userId);
   }
 
   /**
