@@ -43,6 +43,9 @@ export type UnreadSummaryRoom = {
 
 export type UnreadSummaryResponse = {
   totalUnread: number;
+  /** Лічильник для бейджа іконки (чати + Киношка) і версія знімка: те саме, що в push payload. */
+  badgeCount?: number;
+  badgeVersion?: number;
   rooms: UnreadSummaryRoom[];
 };
 
@@ -92,6 +95,26 @@ export async function getLocalPushEndpoint(): Promise<string | null> {
     return (await registration.pushManager.getSubscription())?.endpoint ?? null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Вихід із акаунта: знімаємо з сервера підписку ЦЬОГО пристрою, щоб push попереднього акаунта не приходили
+ * після logout (та не міняли бейдж наступного). Підписка браузера лишається: при наступному вході
+ * PushAutoSync зареєструє її на новий акаунт. Best-effort, без винятків.
+ */
+export async function unregisterPushOnServer(token: string): Promise<void> {
+  try {
+    const endpoint = await getLocalPushEndpoint();
+    if (!endpoint) return;
+    await apiFetch(`${API_URL}/push/unsubscribe`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ endpoint }),
+      keepalive: true,
+    });
+  } catch {
+    // мережі нема - підписку перепише наступний вхід (endpoint унікальний)
   }
 }
 

@@ -91,12 +91,29 @@ describe('PushService: политика пушей', () => {
       expect(webPush.sendNotification).not.toHaveBeenCalled();
     });
 
-    it('тихий read-sync уходит только для личных чатов', async () => {
+    it('тихий read-sync: только при изменении счётчика, не на Apple-подписки, с версией', async () => {
+      prisma.pushSubscription.findMany.mockResolvedValue([
+        { id: 's-bob', userId: 'bob', endpoint: 'https://fcm.googleapis.com/bob', p256dh: 'p', auth: 'a' },
+        { id: 's-ios', userId: 'bob', endpoint: 'https://web.push.apple.com/ios', p256dh: 'p', auth: 'a' },
+      ]);
       await service.sendReadSyncPush({ userId: 'bob', roomId: 'room-group' });
+      await service.sendReadSyncPush({ userId: 'bob', roomId: 'watch-123' });
       expect(webPush.sendNotification).not.toHaveBeenCalled();
       await service.sendReadSyncPush({ userId: 'bob', roomId: DM_ROOM });
       expect(sent()).toHaveLength(1);
-      expect(sent()[0].payload.kind).toBe('read-sync');
+      expect(sent()[0].endpoint).toBe('https://fcm.googleapis.com/bob');
+      expect(sent()[0].payload).toMatchObject({ kind: 'read-sync', unreadCount: 3, badgeCount: 3, badgeUserId: 'bob' });
+      expect(typeof sent()[0].payload.badgeVersion).toBe('number');
+      // счётчик не менялся - второй тихий пуш не нужен
+      await service.sendReadSyncPush({ userId: 'bob', roomId: DM_ROOM });
+      expect(sent()).toHaveLength(1);
+    });
+
+    it('версии бейджа строго растут даже в одну миллисекунду', async () => {
+      const snaps = await Promise.all(Array.from({ length: 20 }, () => service.getBadgeSnapshot('bob')));
+      const v = snaps.map((x) => x!.version);
+      expect(new Set(v).size).toBe(20);
+      expect([...v].sort((a, b) => a - b)).toEqual(v);
     });
   });
 
@@ -109,7 +126,8 @@ describe('PushService: политика пушей', () => {
       const out = sent();
       expect(out).toHaveLength(1);
       expect(out[0].endpoint).toBe('https://e/bob');
-      expect(out[0].payload).toMatchObject({ title: 'Alice', body: 'привет, как дела?', targetUrl: '/chat/alice', roomId: DM_ROOM, badgeCount: 3 });
+      expect(out[0].payload).toMatchObject({ title: 'Alice', body: 'привет, как дела?', targetUrl: '/chat/alice', roomId: DM_ROOM, badgeCount: 3, unreadCount: 3 });
+      expect(typeof out[0].payload.badgeVersion).toBe('number');
       expect(prisma.roomMember.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { roomId: DM_ROOM, userId: { not: 'alice' } } }));
     });
 

@@ -82,7 +82,18 @@ export class PushController {
   @Get('unread-summary')
   async getUnreadSummary(@Req() req: AuthenticatedRequest) {
     const userId = this.resolveUserId(req);
-    return this.messagesService.getUnreadSummary(userId);
+    // Версію знімка беремо ДО підрахунку: так вона не може випередити реальний стан БД.
+    const [summary, badge] = await Promise.all([
+      this.messagesService.getUnreadSummary(userId),
+      this.pushService.getBadgeSnapshot(userId),
+    ]);
+    // badgeCount/badgeVersion — той самий лічильник і версія, що йдуть у push payload (єдине джерело правди).
+    return {
+      ...summary,
+      ...(badge
+        ? { badgeCount: badge.unreadCount, badgeVersion: badge.version }
+        : {}),
+    };
   }
 
   @Post('subscribe')

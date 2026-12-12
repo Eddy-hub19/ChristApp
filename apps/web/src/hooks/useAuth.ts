@@ -4,6 +4,7 @@ import { useCallback, useEffect, useSyncExternalStore, useState } from "react";
 import { useRouter } from "@/i18n/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { clearAppBadgeIfSupported } from "@/lib/appBadge";
+import { unregisterPushOnServer } from "@/lib/push";
 import {
   AUTH_ME_QUERY_ROOT,
   currentUserQueryKey,
@@ -12,7 +13,7 @@ import {
   usersDirectoryQueryKey,
   usersDirectoryQueryOptions,
 } from "@/lib/queries/usersQueries";
-import { setAuthToken } from "@/lib/auth";
+import { getAuthToken, setAuthToken } from "@/lib/auth";
 import { saveRecentAuthIdentity } from "@/lib/authAutocomplete";
 import {
   getNetworkFailureHint,
@@ -297,7 +298,15 @@ export function useAuth(options?: UseAuthOptions) {
 
   const logout = async () => {
     track("logout");
-    void clearAppBadgeIfSupported();
+    const pushToken = getAuthToken();
+    if (pushToken) {
+      // не блокуємо вихід довше 1.5 с, навіть якщо мережа повільна
+      await Promise.race([
+        unregisterPushOnServer(pushToken),
+        new Promise((resolve) => setTimeout(resolve, 1500)),
+      ]);
+    }
+    await clearAppBadgeIfSupported();
     queryClient.clear();
     applyUserAppearanceToDocument(null);
     await performLogout({ redirectTo: "/" });

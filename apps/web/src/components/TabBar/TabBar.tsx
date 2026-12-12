@@ -35,7 +35,7 @@ import {
   chatComposerTabLayoutMediaQuery,
   useMediaQuery,
 } from "@/hooks/useMediaQuery";
-import { syncAppBadgeFromUnreadCount } from "@/lib/appBadge";
+import { syncAppBadge } from "@/lib/appBadge";
 import { dropWatchRoomFromCache, watchRoomsQueryOptions } from "@/lib/queries/watchRoomsQueries";
 import { useChatSplit } from "@/hooks/useChatSplit";
 import GamesNavTile from "@/components/TabBar/GamesNavTile";
@@ -85,15 +85,36 @@ export default function TabBar() {
   const watchRoomsQuery = useQuery(watchRoomsQueryOptions(userId));
   const watchInvitesCount = watchRoomsQuery.data?.invitations.length ?? 0;
 
+  /**
+   * Бейдж іконки = серверний знімок (badgeCount + badgeVersion). Застосовуємо при КОЖНОМУ оновленні зведення
+   * (а не лише при зміні числа): так бейдж вирівнюється і після пропущених пушів, і після відновлення мережі.
+   * Старішу версію, ніж уже застосував пуш, syncAppBadge відкидає.
+   */
+  const badgeCount = unreadQuery.data?.badgeCount;
+  const badgeVersion = unreadQuery.data?.badgeVersion;
+  const unreadUpdatedAt = unreadQuery.dataUpdatedAt;
   useEffect(() => {
-    void syncAppBadgeFromUnreadCount(unreadCount);
-  }, [unreadCount]);
+    if (userId && typeof badgeCount === "number" && typeof badgeVersion === "number") {
+      void syncAppBadge(userId, badgeCount, badgeVersion);
+    }
+  }, [userId, badgeCount, badgeVersion, unreadUpdatedAt]);
 
   /** Серія подій (focus, visibility, newMessage, зміна маршруту) зливається в один запит. */
   const refetchUnread = useCallback(() => {
     if (inFullscreenGame) return;
     requestUnreadSummaryRefresh(queryClient, userId);
   }, [queryClient, userId, inFullscreenGame]);
+
+  /** Service Worker застосував пуш — звіряємо зведення з сервером (бейдж і список чатів). */
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === "UNREAD_CHANGED") refetchUnread();
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () =>
+      navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [refetchUnread]);
 
   const hiddenRoutes = [
     "/",
@@ -148,9 +169,11 @@ export default function TabBar() {
     };
 
     window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
+      window.removeEventListener("online", onFocus);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
     };
@@ -170,6 +193,8 @@ export default function TabBar() {
       appendToCachedHistory(queryClient, message?.roomId, message);
     };
     socket.on("newMessage", onNewMessage);
+    // Після відновлення сокета могли пропустити події — звіряємо лічильник із сервером.
+    socket.on("connect", refetchUnread);
     socket.on("watch:invited", refetchWatchRooms);
     // Комнату удалил хост (или меня убрали из неё): список обновляем сразу, даже если я сейчас не в зале.
     const onRoomGone = (p: { roomId?: string } | undefined) => {
@@ -181,6 +206,7 @@ export default function TabBar() {
 
     return () => {
       socket.off("newMessage", onNewMessage);
+      socket.off("connect", refetchUnread);
       socket.off("watch:invited", refetchWatchRooms);
       socket.off("watch:roomDeleted", onRoomGone);
       socket.off("watch:removedFromRoom", onRoomGone);
