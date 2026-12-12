@@ -35,6 +35,9 @@ class FpsMeter {
   canvasW = 0;
   canvasH = 0;
   dpr = 1;
+  /** Множитель авто-разрешения (1 = полное) и режим «низкое качество»: показываются в оверлее. */
+  adaptiveScale = 1;
+  lowFx = false;
 
   /** Один раз за кадр: `now` - метка requestAnimationFrame, `dtMs` - время с прошлого кадра. */
   frame(now: number, dtMs: number) {
@@ -75,7 +78,7 @@ class FpsMeter {
     if (!this.el) this.el = this.mount();
     this.el.textContent =
       `FPS ${fps.toFixed(0)}  p95 ${p95.toFixed(1)} мс\n` +
-      `DPR ${window.devicePixelRatio} → ${this.dpr.toFixed(2)}  ${this.canvasW}×${this.canvasH}\n` +
+      `DPR ${window.devicePixelRatio} → ${this.dpr.toFixed(2)} (авто ×${this.adaptiveScale})${this.lowFx ? " LOW-FX" : ""}  ${this.canvasW}×${this.canvasH}\n` +
       `клетки ${s.cells}  еда ${s.foods}  игроков ${s.players}  снежков ${s.shots}\n` +
       `пакет ${pk.toFixed(2)} мс`;
   }

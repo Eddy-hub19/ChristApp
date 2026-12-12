@@ -547,6 +547,8 @@ export interface DrawOpts {
   phraseLang?: PhraseLang;
   /** «Ховати чужі фрази»: свою показуємо все одно. */
   hideOthersPhrases?: boolean;
+  /** Авто-режим «низкое качество»: отключает чисто декоративные эффекты (снегопад, дождь, ветер); на игру не влияет. */
+  lowFx?: boolean;
   /** Подпись показа смерти («Тебя съел …»); без поля - без подписи. */
   deathLabel?: string | null;
 }
@@ -953,10 +955,12 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   if (m.friendPings.size && !maze) drawFriendArrows(ctx, m, W, H, scale, o.time);
   if (castleMode) drawCastleScreenArrows(ctx, m, W, H, scale, o.time);
   if (maze) drawMazeFinishArrow(ctx, maze, W, H, scale, m.camX, m.camY, o.time);
-  drawRainOverlay(ctx, m, W, H, o.time, prefersReducedMotion());
-  drawWindOverlay(ctx, m, W, H, o.time, prefersReducedMotion());
-  // «Снежная деревня»: падающий снег (только картинка)
-  if (m.snow && !prefersReducedMotion()) drawSnowfall(ctx, W, H, o.time);
+  if (!o.lowFx) {
+    drawRainOverlay(ctx, m, W, H, o.time, prefersReducedMotion());
+    drawWindOverlay(ctx, m, W, H, o.time, prefersReducedMotion());
+    // «Снежная деревня»: падающий снег (только картинка)
+    if (m.snow && !prefersReducedMotion()) drawSnowfall(ctx, W, H, o.time);
+  }
   // червоне світіння біля краю екрана, коли гравець наближається до лави
   if (m.cfg.lava) {
     let near = Infinity;

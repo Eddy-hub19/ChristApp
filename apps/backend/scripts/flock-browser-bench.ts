@@ -36,7 +36,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 
-class Cdp {
+export class Cdp {
   private id = 0;
   private pending = new Map<
     number,
@@ -69,7 +69,7 @@ class Cdp {
   }
 }
 
-async function connect(port: number): Promise<Cdp> {
+export async function connect(port: number): Promise<Cdp> {
   for (let i = 0; i < 40; i++) {
     try {
       const res = await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, {
