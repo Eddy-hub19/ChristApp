@@ -2557,6 +2557,7 @@ export class ChatGateway
       await this.broadcastNewChatMessage(roomId, message, {
         repliedToUserId: replyTarget?.senderId,
       });
+      void this.refreshListsAfterFirstDirectMessage(roomId);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       console.error('[WS] sendMessage failed:', {
@@ -2997,6 +2998,34 @@ export class ChatGateway
   }
 
   /** `withLastMessageAt` — для списків «Надіслати в чат» (сортування за активністю); звичайний виклик лишається без зайвих підзапитів. */
+  /** Личные чаты, где сообщение уже есть: пустой чат в списке не показываем, а после первого сообщения - добавляем обоим. */
+  private readonly nonEmptyDirectRooms = new Set<string>();
+
+  private async refreshListsAfterFirstDirectMessage(roomId: string) {
+    if (this.nonEmptyDirectRooms.has(roomId)) return;
+    try {
+      const room = await this.prisma.room.findUnique({
+        where: { id: roomId },
+        select: { title: true, _count: { select: { messages: true } } },
+      });
+      if (!room || !room.title.startsWith('dm:')) return;
+      if (this.nonEmptyDirectRooms.size > 20_000) this.nonEmptyDirectRooms.clear();
+      this.nonEmptyDirectRooms.add(roomId);
+      if (room._count.messages !== 1) return;
+      const [, idA, idB] = room.title.split(':');
+      for (const id of [idA, idB]) {
+        if (!id) continue;
+        const rooms = await this.getMyRoomsForUser(id);
+        this.server.to(`user:${id}`).emit('myRooms', { rooms });
+      }
+    } catch (err) {
+      console.error(
+        '[WS] refreshListsAfterFirstDirectMessage failed:',
+        err instanceof Error ? err.message : err,
+      );
+    }
+  }
+
   private async getMyRoomsForUser(
     userId: string,
     opts?: { withLastMessageAt?: boolean },
@@ -3021,6 +3050,8 @@ export class ChatGateway
           id: true,
           title: true,
           createdAt: true,
+          // Личный чат без единого сообщения в списке не показываем (открыли профиль -> «Написать» -> вышли).
+          _count: { select: { messages: true } },
           ...(opts?.withLastMessageAt
             ? {
                 messages: {
@@ -3051,7 +3082,8 @@ export class ChatGateway
         .filter(
           (room) =>
             room.id === this.GLOBAL_ROOM ||
-            userMayAccessRoomByTitle(userId, room.title),
+            (userMayAccessRoomByTitle(userId, room.title) &&
+              !(room.title.startsWith('dm:') && room._count.messages === 0)),
         )
         .map((room) => {
           const directPeer = room.members[0]?.user;
