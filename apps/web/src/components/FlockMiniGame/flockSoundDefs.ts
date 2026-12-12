@@ -231,6 +231,8 @@ export type SoundId =
   | "groveMelody"
   | "lobbyIntro"
   | "frostMelody"
+  | "xmasMelody"
+  | "bethlehemMelody"
   // карта «Небо» (синтез у рушії, файлів нема: нічого не вантажиться)
   | "skyAmbient"
   | "skyEnter"
@@ -588,6 +590,9 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
   candyMelody: { file: "/sounds/flock/map-candy", gain: 0.45, music: true, lazy: true, synth: () => 0 },
   groveMelody: { file: "/sounds/flock/map-grove", gain: 0.45, music: true, lazy: true, synth: () => 0 },
   frostMelody: { file: "/sounds/flock/map-frost", gain: 0.45, music: true, lazy: true, synth: () => 0 },
+  // рождественская музыка зимних карт (народные колядки, синтез колокольчиков): «Снежная деревня» и «Снежки» / «Снежный Вифлеем»
+  xmasMelody: { file: "/sounds/flock/map-xmas", gain: 0.45, music: true, lazy: true, synth: () => 0 },
+  bethlehemMelody: { file: "/sounds/flock/map-bethlehem", gain: 0.45, music: true, lazy: true, synth: () => 0 },
   // музыка лобби: сначала один раз «Core Theme» (Yoiyami, CC0), затем петлёй прежняя melody
   lobbyIntro: { file: "/sounds/flock/lobby-intro", gain: 0.5, music: true, synth: () => 0 },
   melody: {

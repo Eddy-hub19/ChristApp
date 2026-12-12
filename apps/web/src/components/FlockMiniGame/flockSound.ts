@@ -256,8 +256,8 @@ function syncMusic() {
 }
 
 /** Музыка обычных карт (луг, роща, мороз, конфетная страна, остров сокровищ, лабиринт): файл грузится лениво; играет, если включены звук и «Музыка». */
-export type MapMusicId = "meadowMelody" | "treasureMelody" | "mazeMelody" | "candyMelody" | "groveMelody" | "frostMelody";
-const MAP_MUSIC: MapMusicId[] = ["meadowMelody", "treasureMelody", "mazeMelody", "candyMelody", "groveMelody", "frostMelody"];
+export type MapMusicId = "meadowMelody" | "treasureMelody" | "mazeMelody" | "candyMelody" | "groveMelody" | "frostMelody" | "xmasMelody" | "bethlehemMelody";
+const MAP_MUSIC: MapMusicId[] = ["meadowMelody", "treasureMelody", "mazeMelody", "candyMelody", "groveMelody", "frostMelody", "xmasMelody", "bethlehemMelody"];
 let mapMusicWanted: MapMusicId | null = null;
 
 export function setFlockMapMusic(id: MapMusicId | null) {

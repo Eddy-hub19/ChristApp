@@ -82,7 +82,9 @@ export function tickFlockSound(model: FlockModel, now: number) {
     ? "mazeMelody"
     : model.cfg.treasure
       ? "treasureMelody"
-      : model.sky !== null || model.cfg.castle
+      : mapId === 15
+        ? "xmasMelody" // «Снежки» (командная карта): рождественская музыка
+        : model.sky !== null || model.cfg.castle
         ? null
         : mapId === 0
           ? "meadowMelody"
@@ -92,7 +94,11 @@ export function tickFlockSound(model: FlockModel, now: number) {
               ? "frostMelody"
               : mapId === 8
                 ? "candyMelody"
-                : null;
+                : mapId === 13
+                  ? "xmasMelody"
+                  : mapId === 14
+                    ? "bethlehemMelody"
+                    : null;
   setFlockMapMusic(mapMusic);
 
   const rain = Math.round(model.rainStrength(now) * 5) / 5;
