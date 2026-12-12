@@ -118,6 +118,26 @@ describe('«Снежки»', () => {
     expect(end?.summary.win).toBe(1);
   });
 
+  it('«Зіграти ще раз» після підсумків: одразу свіжий матч за 3 с, не чекаючи паузу підсумків', () => {
+    const { w, m, a, b } = arena();
+    (m as unknown as { startMatch(): void }).startMatch();
+    m.hp[1] = 1;
+    for (let i = 0; i < 3; i++) (m as unknown as { hit(s: number, v: typeof b): boolean }).hit(a.id, b);
+    run(w, m, 200);
+    expect(m.phase).toBe(3);
+    m.playAgain(a.id);
+    expect(m.phase).toBe(1);
+    expect(m.hp[0]).toBe(S.pieces);
+    expect(m.hp[1]).toBe(S.pieces);
+    run(w, m, 3200);
+    expect(m.phase).toBe(2);
+    // під час гри ігнорується
+    const at = (m as unknown as { matchStart: number }).matchStart;
+    m.playAgain(a.id);
+    expect(m.phase).toBe(2);
+    expect((m as unknown as { matchStart: number }).matchStart).toBe(at);
+  });
+
   it('бонуси з\'являються випадково й підбираються; heal лікує', () => {
     const { w, m, a } = arena();
     (m as unknown as { startMatch(): void }).startMatch();

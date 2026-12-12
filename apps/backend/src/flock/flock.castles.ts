@@ -4,6 +4,8 @@ import { radiusOf } from './flock.engine';
 import { SWAMP_LAYOUT, buildTerraces, circleOnIsland, islandAt, nearestLand, onLand as tOnLand, routeTerraces, type TerracesGeom } from './flock.terraces';
 
 const T = FLOCK_CONFIG.teamMode;
+/** Відлік до нового матчу після «Зіграти ще раз». */
+const AGAIN_COUNTDOWN_MS = 3000;
 const W = FLOCK_CONFIG.worldSize;
 const SQ2 = Math.SQRT2;
 
@@ -756,6 +758,17 @@ export class CastleMatch {
       const dmg2 = T.castleHp - this.hp[0];
       this.endMatch(dmg1 > dmg2 ? TEAM_SHEEP : dmg2 > dmg1 ? TEAM_WOLF : 0);
     }
+  }
+
+  /** Кнопка «Зіграти ще раз»: з підсумків (3) або очікування (0/1) - свіжий матч за AGAIN_COUNTDOWN_MS. Під час гри ігнорується. */
+  playAgain(pid: number) {
+    if (!this.cps.has(pid) || this.phase === 2) return;
+    const now = this.world.now;
+    if (this.phase === 3) this.resetMatch();
+    if (this.phase === 3 || this.phase === 0) {
+      this.phase = 1;
+      this.countAt = now + AGAIN_COUNTDOWN_MS;
+    } else this.countAt = Math.min(this.countAt, now + AGAIN_COUNTDOWN_MS);
   }
 
   /**

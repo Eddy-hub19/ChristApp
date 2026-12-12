@@ -2148,7 +2148,10 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
 
       {status === "playing" && castleEnd && hud.castle ? (
         <div onClickCapture={lobbyClickSound}>
-          <CastleEndCard info={castleEnd} reward={castleReward} fight={Boolean(hud.castle.fight)} onClose={handleClose} onAgain={() => setCastleEnd(null)} />
+          <CastleEndCard info={castleEnd} reward={castleReward} fight={Boolean(hud.castle.fight)} onClose={handleClose} onAgain={() => {
+              clientRef.current?.sendPlayAgain();
+              setCastleEnd(null);
+            }} />
         </div>
       ) : null}
 

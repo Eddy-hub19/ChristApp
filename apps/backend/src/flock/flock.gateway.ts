@@ -534,6 +534,12 @@ export class FlockGateway
     this.manager.throwSnowball(client.id);
   }
 
+  /** Командні режими: «Зіграти ще раз» після підсумків - одразу новий матч. Без тіла. */
+  @SubscribeMessage('pa')
+  playAgain(@ConnectedSocket() client: FlockSocket) {
+    this.manager.playAgain(client.id);
+  }
+
   /** Швидка фраза: тіло - лише id (число). Невідомий id / частота / мертвий гравець - мовчки ігноруються. */
   @SubscribeMessage('q')
   phrase(@ConnectedSocket() client: FlockSocket, @MessageBody() body: unknown) {

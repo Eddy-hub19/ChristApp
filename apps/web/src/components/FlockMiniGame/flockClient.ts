@@ -813,6 +813,13 @@ export class FlockClient {
     s.emit("sb");
   }
 
+  /** Командные режимы: «Сыграть ещё раз» после итогов - сервер сразу начинает новый матч (короткий отсчёт). Старый сервер событие игнорирует. */
+  sendPlayAgain() {
+    const s = this.socket;
+    if (!s?.connected || this.status !== "playing" || !this.model?.cfg.castle) return;
+    s.emit("pa");
+  }
+
   /** Печатаю в чате игры: сервер на это время не даёт съесть овечку (сигнал надо повторять, пока идёт ввод). */
   sendTyping(on: boolean) {
     const s = this.socket;
