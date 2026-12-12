@@ -92,6 +92,7 @@ model User {
   flockTeamRewards    FlockTeamReward[]
   radioLikes          RadioTrackLike[]     @relation("RadioLikeUser")
   radioReactions      RadioTrackReaction[] @relation("RadioReactionUser")
+  userStickers        UserSticker[]
 }
 
 /// Лайк аватара: кто (liker) поставил кому (target).
@@ -887,4 +888,17 @@ model OnboardingState {
   legacyOfferAt   DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
+}
+
+/// Личный (закрытый) пак стикеров: стикеры, нарезанные из загруженной картинки. Список видит только владелец; ссылка на картинку уходит получателям в сообщении.
+model UserSticker {
+  id        String   @id @default(uuid())
+  userId    String
+  url       String
+  width     Int
+  height    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

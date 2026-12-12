@@ -202,6 +202,15 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "music", ua: "Різдвяна музика на зимових картах", ru: "Рождественская музыка на зимних картах", en: "Christmas music on winter maps" },
     ],
   },
+  {
+    version: 26,
+    date: "2026-12-13",
+    items: [
+      { icon: "sticker", ua: "Свій пак стікерів", ru: "Свой пак стикеров", en: "Your own sticker pack" },
+      { icon: "bubbles", ua: "Нові новорічні стилі повідомлень", ru: "Новые новогодние стили сообщений", en: "New New Year message styles" },
+      { icon: "smile", ua: "Емодзі без фону і більші", ru: "Эмодзи без фона и крупнее", en: "Bigger emoji without a bubble" },
+    ],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */

@@ -104,6 +104,43 @@ export class CloudinaryService {
     });
   }
 
+  /** Личный стикер (PNG с прозрачностью, до 512 px): отдельная папка, без «quality:auto», чтобы не портить альфу. */
+  async uploadUserSticker(
+    buffer: Buffer,
+    userId: string,
+  ): Promise<{ url: string; width: number; height: number }> {
+    if (!this.ready) {
+      throw new Error('Cloudinary is not configured');
+    }
+    return new Promise((resolve, reject) => {
+      const uploadStream = cloudinary.uploader.upload_stream(
+        {
+          folder: `christapp/user-stickers/${userId}`,
+          resource_type: 'image',
+          format: 'png',
+          transformation: [{ width: 512, height: 512, crop: 'limit' }],
+        },
+        (err, result) => {
+          if (err) {
+            reject(err);
+            return;
+          }
+          const url = result?.secure_url;
+          if (!url) {
+            reject(new Error('Cloudinary returned no URL'));
+            return;
+          }
+          resolve({
+            url,
+            width: result?.width ?? 0,
+            height: result?.height ?? 0,
+          });
+        },
+      );
+      Readable.from(buffer).pipe(uploadStream);
+    });
+  }
+
   /**
    * Видеозаметка в чат (папка `christapp/chat-video-notes`). Клиент уже пишет кадр 480x480,
    * поэтому синхронного перекодирования нет: загрузка возвращается сразу.

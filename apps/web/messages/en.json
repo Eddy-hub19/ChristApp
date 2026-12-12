@@ -3273,5 +3273,20 @@
       "not_friends": "You can only gift friends",
       "generic": "Couldn't gift the ruby"
     }
+  },
+  "stickers": {
+    "mine": "My stickers",
+    "add": "Add stickers",
+    "send": "Send sticker",
+    "remove": "Delete sticker",
+    "processing": "Processing… {percent}%",
+    "added": "Stickers added: {count}",
+    "hint": "Upload an image with stickers — they are cut out automatically. Only you can see this pack",
+    "loading": "Loading…",
+    "edit": "Edit",
+    "done": "Done",
+    "errNone": "No stickers found in the image. Try another one",
+    "errFull": "The pack is full",
+    "errGeneric": "Something went wrong. Try again"
   }
 }
