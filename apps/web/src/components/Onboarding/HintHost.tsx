@@ -194,6 +194,9 @@ export default function HintHost({ pathname, seen, enabled, onSeen, pending }: P
   } else {
     cardStyle = { left: 0, right: 0, marginInline: "auto", bottom: "calc(92px + env(safe-area-inset-bottom, 0px))" };
   }
+  // подсказки внутри матча: не перекрывают справа кнопки «Бросить»/«Рывок» (колонка ~130 px) и не перехватывают ввод игры
+  const inGame = !hintForPathId(active.id);
+  if (inGame && !rect) cardStyle = { left: 12, bottom: "calc(92px + env(safe-area-inset-bottom, 0px))", width: "min(300px, calc(100vw - 24px - 130px))" };
 
   return (
     <div className={styles.layer}>
@@ -206,7 +209,7 @@ export default function HintHost({ pathname, seen, enabled, onSeen, pending }: P
           <i className={styles.ring} style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }} />
         </>
       ) : null}
-      <div className={styles.card} ref={cardRef} style={cardStyle} role="region" aria-label={t("hint.aria")}>
+      <div className={`${styles.card} ${inGame ? styles.cardGame : ""}`} ref={cardRef} style={cardStyle} role="region" aria-label={t("hint.aria")}>
         <div className={styles.head}>
           <Mascot mood={index % 2 === 0 ? "joy" : "wink"} size={38} animate={false} />
           <strong className={styles.title}>{title}</strong>

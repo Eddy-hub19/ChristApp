@@ -510,6 +510,11 @@ export class FlockWorld {
   private snowballTimer = 0;
   readonly snowItemAdd: [number, number, number][] = [];
   readonly snowItemDel: number[] = [];
+  /**
+   * true: события бросков не стираются в начале тика, их очищает менеджер после рассылки. Бросок «Снежков» (кнопка, боты) происходит
+   * ДО world.tick: раньше событие стиралось в начале тика, `sbs` не уходил и клиенты не видели полёт снежка (видели только попадание).
+   */
+  keepShotEvents = false;
   readonly snowShotEvents: { id: number; pid: number; x: number; y: number; vx: number; vy: number; life: number }[] = [];
   readonly snowHitEvents: { id: number; x: number; y: number; pid: number; k: 0 | 1 | 2; m: number }[] = [];
   readonly snowCarryEvents = new Map<number, number>();
@@ -1349,7 +1354,7 @@ export class FlockWorld {
     this.windEvents.length = 0;
     this.snowItemAdd.length = 0;
     this.snowItemDel.length = 0;
-    this.snowShotEvents.length = 0;
+    if (!this.keepShotEvents) this.snowShotEvents.length = 0;
     this.snowHitEvents.length = 0;
     this.snowCarryEvents.clear();
     const nowMs = this.now;

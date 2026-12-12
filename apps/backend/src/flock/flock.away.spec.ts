@@ -1,7 +1,7 @@
 import { FLOCK_CONFIG as C } from './flock.config';
 import { FlockManager } from './flock.manager';
 import * as botsModule from './flock.bots';
-import { createSender, SEND_HARD_LIMIT_BYTES, SEND_SOFT_LIMIT_BYTES } from './flock.transport';
+import { createSender, SEND_HARD_LIMIT_BYTES, SEND_SOFT_LIMIT_BYTES, STATE_STALE_BYTES } from './flock.transport';
 import { packetType, PKT_STATE } from './protocol';
 
 function setup() {
@@ -148,7 +148,45 @@ describe('лимит очереди отправки на клиента', () =>
     const send = createSender(() => sock);
     send('k', 's', new Uint8Array(4));
     send('k', 'l', new Uint8Array(4));
-    expect(emitted).toEqual(['v:s', 'l']);
+    expect(emitted).toEqual(['s', 'l']);
+  });
+
+  it('кадр состояния не теряется: надёжно при малой очереди и всегда, если несёт новых игроков (скины)', () => {
+    const calm = fake(0);
+    createSender(() => calm.sock)('k', 's', new Uint8Array(4));
+    expect(calm.emitted).toEqual(['s']);
+    const lag = fake(STATE_STALE_BYTES + 1);
+    const send = createSender(() => lag.sock);
+    send('k', 's', new Uint8Array(4));
+    send('k', 's', new Uint8Array(4), true);
+    expect(lag.emitted).toEqual(['v:s', 's']);
+  });
+
+  it('реальный socket.io: кадр s доходит после надёжных событий в том же тике', async () => {
+    // регрессия: volatile `s` выбрасывался, если перед ним в тике уходили cm/sbs/sbh (терялось до 60% кадров и разовый список игроков)
+    // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+    const { Server } = require('socket.io');
+    // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+    const { io: connect } = require('socket.io-client');
+    const srv = new Server(0, { transports: ['websocket'] });
+    const port = (srv.httpServer.address() as { port: number }).port;
+    const got = { s: 0 };
+    const cli = connect(`http://127.0.0.1:${port}`, { transports: ['websocket'] });
+    cli.on('s', () => got.s++);
+    const sockP = new Promise<any>((r) => srv.on('connection', r));
+    await new Promise<void>((r) => cli.on('connect', () => r()));
+    const sock = await sockP;
+    const send = createSender(() => sock);
+    for (let i = 0; i < 100; i++) {
+      send(sock.id, 'cm', { n: i });
+      send(sock.id, 'sbs', { n: i });
+      send(sock.id, 's', new Uint8Array(40));
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    await new Promise((r) => setTimeout(r, 200));
+    cli.close();
+    await new Promise<void>((r) => srv.close(() => r()));
+    expect(got.s).toBe(100);
   });
 
   it('выше мягкого предела необязательное (таблица) пропускается, состояние и важное идут', () => {

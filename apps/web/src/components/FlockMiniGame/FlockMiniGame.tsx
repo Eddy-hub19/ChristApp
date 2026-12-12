@@ -191,6 +191,8 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   const clientRef = useRef<FlockClient | null>(null);
   const dirRef = useRef<Dir>({ angle: 0, power: 0 });
   const throwHeldRef = useRef(false);
+  /** Короткий тап W (< такта отправки 100 мс) не должен теряться: нажатие «защёлкивается» до ближайшей отправки. */
+  const throwPulseRef = useRef(false);
   const splitQueuedRef = useRef(false);
   /** Кнопка / Shift «Прискорення» утримується. */
   const sprintHeldRef = useRef(false);
@@ -1361,7 +1363,8 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
       if (!client) return;
       const dir = dirRef.current;
       const split = splitQueuedRef.current;
-      const thr = throwHeldRef.current;
+      const thr = throwHeldRef.current || throwPulseRef.current;
+      throwPulseRef.current = false;
       splitQueuedRef.current = false;
       const nowMs = performance.now();
       const prev = lastSentRef.current;
@@ -1408,6 +1411,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         clientRef.current?.sendSnowball();
       } else if (e.code === "KeyW") {
         throwHeldRef.current = true;
+        throwPulseRef.current = true;
       } else if (e.code === "ShiftLeft" || e.code === "ShiftRight") {
         sprintHeldRef.current = true;
       } else if (e.code === "KeyT" && playing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
