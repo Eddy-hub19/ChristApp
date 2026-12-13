@@ -14,7 +14,9 @@ export const TREE_RES = 5;
 export const ROCK_RES = 6;
 
 export type ResCode = "w" | "s" | "f" | "i";
-export type BuildingType = "house" | "storage";
+export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle";
+/** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра). */
+export const CAMPAIGN_DONE = 7;
 
 export interface SiteDef {
   id: number;
@@ -23,12 +25,35 @@ export interface SiteDef {
   y: number;
   cost: Partial<Record<ResCode, number>>;
   chapter: number;
+  territory: number;
 }
 
+/** Зеркало SITES сервера: id и порядок неизменны (сохранённые королевства). */
 export const SITES: readonly SiteDef[] = [
-  { id: 0, type: "house", x: 690, y: 760, cost: { w: 8 }, chapter: 1 },
-  { id: 1, type: "storage", x: 900, y: 880, cost: { w: 6, s: 4 }, chapter: 2 },
+  { id: 0, type: "house", x: 690, y: 760, cost: { w: 8 }, chapter: 1, territory: 0 },
+  { id: 1, type: "storage", x: 900, y: 880, cost: { w: 6, s: 4 }, chapter: 2, territory: 0 },
+  { id: 2, type: "sawmill", x: 2000, y: 540, cost: { w: 10, s: 6 }, chapter: 2, territory: 1 },
+  { id: 3, type: "house", x: 560, y: 880, cost: { w: 12, s: 4 }, chapter: 2, territory: 0 },
+  { id: 4, type: "farm", x: 700, y: 2040, cost: { w: 14, s: 4 }, chapter: 3, territory: 2 },
+  { id: 5, type: "bakery", x: 920, y: 2040, cost: { w: 10, s: 8, f: 4 }, chapter: 3, territory: 2 },
+  { id: 6, type: "forge", x: 2000, y: 1280, cost: { w: 8, s: 16 }, chapter: 4, territory: 3 },
+  { id: 7, type: "tower", x: 1040, y: 690, cost: { s: 10, w: 6, i: 4 }, chapter: 5, territory: 0 },
+  { id: 8, type: "tower", x: 620, y: 1070, cost: { s: 10, w: 6, i: 4 }, chapter: 5, territory: 0 },
+  { id: 9, type: "castle", x: 800, y: 520, cost: { w: 20, s: 24, i: 10, f: 8 }, chapter: 6, territory: 0 },
 ];
+
+export const MAX_LEVEL = 3;
+export const STOCK_CAP = 8;
+export const MAX_VILLAGERS = 10;
+export const TOWER = { range: 280, everyMs: 1400 } as const;
+export const BOSS = { hp: 24, radius: 36 } as const;
+export const WOLF_HP = 4;
+export const STORAGE_BONUS = 4;
+
+/** Цена перехода на уровень `level` (2..3). */
+export function upgradeCost(def: SiteDef, level: number): [ResCode, number][] {
+  return (Object.entries(def.cost) as [ResCode, number][]).map(([t, n]) => [t, Math.ceil(n * 0.6 * level)]);
+}
 
 export const WOLF_SPAWNS: readonly { x: number; y: number }[] = [
   { x: 120, y: 120 },
@@ -37,11 +62,61 @@ export const WOLF_SPAWNS: readonly { x: number; y: number }[] = [
   { x: 1480, y: 1480 },
 ];
 
-export type NodeKind = "tree" | "rock";
+export interface Rect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export interface TerritoryDef {
+  id: number;
+  chapter: number;
+  rect: Rect;
+  bridge?: { rect: Rect; axis: "x" | "y"; from: number };
+}
+
+/** Зеркало TERRITORIES сервера. */
+export const TERRITORIES: readonly TerritoryDef[] = [
+  { id: 0, chapter: 1, rect: { x0: 0, y0: 0, x1: 1600, y1: 1600 } },
+  { id: 1, chapter: 2, rect: { x0: 1760, y0: 220, x1: 2360, y1: 820 }, bridge: { rect: { x0: 1600, y0: 480, x1: 1760, y1: 600 }, axis: "x", from: 0 } },
+  { id: 2, chapter: 3, rect: { x0: 500, y0: 1760, x1: 1100, y1: 2360 }, bridge: { rect: { x0: 700, y0: 1600, x1: 820, y1: 1760 }, axis: "y", from: 0 } },
+  { id: 3, chapter: 4, rect: { x0: 1760, y0: 980, x1: 2360, y1: 1580 }, bridge: { rect: { x0: 1940, y0: 820, x1: 2060, y1: 980 }, axis: "y", from: 1 } },
+];
+
+export type GoalDef =
+  | { kind: "build"; site: number }
+  | { kind: "gather"; res: "f" | "i"; need: number }
+  | { kind: "kills"; need: number }
+  | { kind: "boss" };
+
+export interface ChapterDef {
+  id: number;
+  rubies: number;
+  goals: readonly GoalDef[];
+}
+
+/** Зеркало CHAPTERS сервера (цели и награды). */
+export const CHAPTERS: readonly ChapterDef[] = [
+  { id: 1, rubies: 5, goals: [{ kind: "build", site: 0 }] },
+  { id: 2, rubies: 8, goals: [{ kind: "build", site: 1 }, { kind: "build", site: 2 }, { kind: "build", site: 3 }] },
+  { id: 3, rubies: 10, goals: [{ kind: "build", site: 4 }, { kind: "build", site: 5 }, { kind: "gather", res: "f", need: 10 }] },
+  { id: 4, rubies: 12, goals: [{ kind: "build", site: 6 }, { kind: "gather", res: "i", need: 8 }] },
+  { id: 5, rubies: 15, goals: [{ kind: "build", site: 7 }, { kind: "build", site: 8 }, { kind: "kills", need: 6 }] },
+  { id: 6, rubies: 25, goals: [{ kind: "build", site: 9 }, { kind: "boss" }] },
+];
+
+/** Территории, открытые в главе (для окна завершения главы: «что нового»). */
+export const territoriesOfChapter = (chapter: number) => TERRITORIES.filter((t) => t.chapter === chapter && t.id > 0);
+export const sitesOfChapter = (chapter: number) => SITES.filter((s) => s.chapter === chapter);
+
+export type NodeKind = "tree" | "rock" | "bush" | "ore";
 export interface MapNode {
   kind: NodeKind;
   x: number;
   y: number;
+  t: number;
+  cleared?: boolean;
 }
 export interface GameMap {
   seed: number;
@@ -63,13 +138,28 @@ const MARGIN = 90;
 const TREES = 44;
 const ROCKS = 14;
 
+/** Нова територія: подалі від майданчиків, кінця мосту й інших вузлів. */
+function farNew(x: number, y: number, nodes: MapNode[], terr: number): boolean {
+  for (const s of SITES) if (s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
+  const T = TERRITORIES[terr];
+  if (T.bridge) {
+    const b = T.bridge.rect;
+    if (x > b.x0 - 100 && x < b.x1 + 100 && y > b.y0 - 100 && y < b.y1 + 100) return false;
+  }
+  for (const n of nodes) if (n.t === terr && Math.hypot(x - n.x, y - n.y) < 48) return false;
+  return true;
+}
+
 function far(x: number, y: number, nodes: MapNode[], minNode: number): boolean {
   if (Math.hypot(x - SPAWN.x, y - SPAWN.y) < 130) return false;
-  for (const s of SITES) if (Math.hypot(x - s.x, y - s.y) < 120) return false;
+  // ТОЛЬКО два площадки из MVP: иначе изменится уже сгенерированная карта сохранённых королевств
+  for (const s of SITES.slice(0, 2)) if (Math.hypot(x - s.x, y - s.y) < 120) return false;
   for (const w of WOLF_SPAWNS) if (Math.hypot(x - w.x, y - w.y) < 110) return false;
   for (const n of nodes) if (Math.hypot(x - n.x, y - n.y) < minNode) return false;
   return true;
 }
+
+export const LEGACY_NODE_COUNT = 58;
 
 export function generateMap(seed: number): GameMap {
   const r = rng(seed ^ 0x9e3779b9);
@@ -84,7 +174,7 @@ export function generateMap(seed: number): GameMap {
       const y = Math.round(c.y + Math.sin(a) * d);
       if (x < MARGIN || y < MARGIN || x > WORLD - MARGIN || y > WORLD - MARGIN) continue;
       if (!far(x, y, nodes, minGap)) continue;
-      nodes.push({ kind, x, y });
+      nodes.push({ kind, x, y, t: 0 });
       count--;
     }
   };
@@ -99,12 +189,36 @@ export function generateMap(seed: number): GameMap {
   };
   place("tree", TREES, centers(6, 230, 560), 150, 46);
   place("rock", ROCKS, centers(3, 330, 600), 90, 52);
+  for (const n of nodes) {
+    for (const s of SITES.slice(2)) {
+      if (s.territory === 0 && Math.hypot(n.x - s.x, n.y - s.y) < 110) n.cleared = true;
+    }
+  }
+  const NODE_PLAN: Record<number, [NodeKind, number][]> = {
+    1: [["tree", 22]],
+    2: [["bush", 14], ["tree", 6]],
+    3: [["rock", 11], ["ore", 10]],
+  };
+  for (const terr of TERRITORIES.slice(1)) {
+    const rr = rng(seed ^ (0x1000 + terr.id * 7919));
+    for (const [kind, count] of NODE_PLAN[terr.id] ?? []) {
+      let left = count;
+      let guard = 0;
+      while (left > 0 && guard++ < 4000) {
+        const x = Math.round(terr.rect.x0 + 70 + rr() * (terr.rect.x1 - terr.rect.x0 - 140));
+        const y = Math.round(terr.rect.y0 + 70 + rr() * (terr.rect.y1 - terr.rect.y0 - 140));
+        if (!farNew(x, y, nodes, terr.id)) continue;
+        nodes.push({ kind, x, y, t: terr.id });
+        left--;
+      }
+    }
+  }
   return { seed, nodes };
 }
 
-export function mapHash(m: GameMap): number {
+export function mapHash(m: GameMap, count = m.nodes.length): number {
   let h = 2166136261;
-  for (const n of m.nodes) {
+  for (const n of m.nodes.slice(0, count)) {
     for (const v of [n.kind === "tree" ? 1 : 2, n.x, n.y]) {
       h = Math.imul(h ^ (v & 0xffff), 16777619) >>> 0;
     }
@@ -112,8 +226,53 @@ export function mapHash(m: GameMap): number {
   return h >>> 0;
 }
 
+/** Прямоугольники, где можно ходить на открытых территориях (зеркало walkRects сервера). */
+export function walkRects(chapter: number): Rect[] {
+  const out: Rect[] = [];
+  for (const t of TERRITORIES) {
+    if (t.chapter > chapter) continue;
+    out.push({ x0: t.rect.x0 + PLAYER_BORDER, y0: t.rect.y0 + PLAYER_BORDER, x1: t.rect.x1 - PLAYER_BORDER, y1: t.rect.y1 - PLAYER_BORDER });
+    if (t.bridge) {
+      const r = t.bridge.rect;
+      const along = 60;
+      const cross = 24;
+      out.push(t.bridge.axis === "x" ? { x0: r.x0 - along, x1: r.x1 + along, y0: r.y0 + cross, y1: r.y1 - cross } : { y0: r.y0 - along, y1: r.y1 + along, x0: r.x0 + cross, x1: r.x1 - cross });
+    }
+  }
+  return out;
+}
+
+export function insideRects(x: number, y: number, rects: Rect[]): boolean {
+  for (const r of rects) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return true;
+  return false;
+}
+
+/** Движение в границах открытой территории: целиком, скольжение вдоль оси, иначе стоим. */
+export function moveWithin(rects: Rect[], x: number, y: number, nx: number, ny: number): [number, number] {
+  if (insideRects(nx, ny, rects)) return [nx, ny];
+  if (insideRects(nx, y, rects)) return [nx, y];
+  if (insideRects(x, ny, rects)) return [x, ny];
+  return [x, y];
+}
+
+/** Узел доступен: территория открыта и узел не убран. */
+export function nodeActive(n: MapNode, chapter: number): boolean {
+  return !n.cleared && TERRITORIES[n.t].chapter <= chapter;
+}
+
+/** Жители: (1 + уровень) на каждый построенный дом, +2 за замок, не больше 10. Те же числа на сервере (скорость производства). */
+export function villagersOf(levels: { type: BuildingType; built: boolean; level: number }[]): number {
+  let n = 0;
+  for (const s of levels) {
+    if (!s.built) continue;
+    if (s.type === "house") n += 1 + s.level;
+    if (s.type === "castle") n += 2;
+  }
+  return Math.min(MAX_VILLAGERS, n);
+}
+
 export function nodeMax(kind: NodeKind): number {
-  return kind === "tree" ? TREE_RES : ROCK_RES;
+  return kind === "tree" ? TREE_RES : kind === "rock" ? ROCK_RES : kind === "bush" ? 4 : 5;
 }
 
 /** Ізометрія: світ (x, y) -> екран (до зуму й камери). */

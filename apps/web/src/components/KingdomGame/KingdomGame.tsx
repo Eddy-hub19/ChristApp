@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, Check, Link2, Lock, Share2, Backpack, X, Users } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, Share2, Backpack, X, Users } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
@@ -14,7 +14,7 @@ import SkinPreview from "../FlockMiniGame/FlockSkinPreview";
 import { joystickDir } from "../FlockMiniGame/flockInputMath";
 import { fetchKingdomSkins, fetchMyKingdom, kingdomInviteUrl, parseKingdomCode, type MyKingdom } from "./kingdomApi";
 import { KingdomClient, type KingdomErrorCode } from "./kingdomClient";
-import { SITES, screenToWorldAngle } from "./kingdomMap";
+import { CAMPAIGN_DONE, CHAPTERS, SITES, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import styles from "./KingdomGame.module.scss";
@@ -22,19 +22,16 @@ import styles from "./KingdomGame.module.scss";
 type Screen = "lobby" | "world" | "chapters";
 type Phase = "idle" | "joining" | "playing";
 
-const CHAPTERS = [
-  { id: 1, rubies: 5, ready: true },
-  { id: 2, rubies: 8, ready: false },
-  { id: 3, rubies: 10, ready: false },
-  { id: 4, rubies: 12, ready: false },
-  { id: 5, rubies: 15, ready: false },
-  { id: 6, rubies: 25, ready: false },
-] as const;
-
 const JOY_RADIUS = 56;
 const KEYS: Record<string, [number, number]> = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
+
+interface GoalView {
+  have: number;
+  need: number;
+  done: boolean;
+}
 
 interface Hud {
   carried: number;
@@ -42,33 +39,21 @@ interface Hud {
   partnerOnline: boolean;
   partnerName: string;
   chapter: number;
-  houseHave: number;
-  houseNeed: number;
-  houseBuilt: boolean;
-  storageBuilt: boolean;
-  storageWood: number;
-  storageStone: number;
+  goals: GoalView[];
 }
 
-const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, houseHave: 0, houseNeed: 8, houseBuilt: false, storageBuilt: false, storageWood: 0, storageStone: 0 };
+const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [] };
 
 function hudOf(w: KingdomWorld): Hud {
   const partner = w.players.find((p) => p && p.slot !== w.you);
-  const h = w.sites[0];
-  const s = w.sites[1];
-  return {
-    carried: w.carried,
-    cap: w.cap,
-    partnerOnline: !!partner?.online,
-    partnerName: partner?.name ?? "",
-    chapter: w.chapter,
-    houseHave: h.have.w ?? 0,
-    houseNeed: SITES[0].cost.w ?? 8,
-    houseBuilt: h.built,
-    storageBuilt: s.built,
-    storageWood: s.have.w ?? 0,
-    storageStone: s.have.s ?? 0,
-  };
+  const goals = (CHAPTERS[w.chapter - 1]?.goals ?? []).map((g) => w.goalProgress(g));
+  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals };
+}
+
+interface DoneInfo {
+  /** Пройденная глава. */
+  chapter: number;
+  rubies: number;
 }
 
 export default function KingdomGame({ inviteCode, onClose }: { inviteCode: string | null; onClose: () => void }) {
@@ -88,6 +73,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [link, setLink] = useState(true);
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [taskOpen, setTaskOpen] = useState(true);
+  const [partnerOpen, setPartnerOpen] = useState(false);
+  const [done, setDone] = useState<DoneInfo | null>(null);
+  const paidRef = useRef(new Map<number, number>());
   const [loaded, setLoaded] = useState(false);
   const [joy, setJoy] = useState<{ bx: number; by: number; kx: number; ky: number } | null>(null);
 
@@ -129,9 +118,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   }, []);
   const onNote = useCallback(
     (n: Note) => {
-      if (n.kind === "built") say(t(n.site === 0 ? "toast.houseBuilt" : "toast.storageBuilt"));
-      else if (n.kind === "chapter") say(t("toast.chapterDone", { n: n.chapter - 1 }));
-      else if (n.kind === "bite") say(t("toast.bite"));
+      if (n.kind === "built") say(t("toast.built", { name: t(`buildings.${SITES[n.site].type}`) }));
+      else if (n.kind === "upgraded") say(t("toast.upgraded", { name: t(`buildings.${SITES[n.site].type}`), level: n.level }));
+      else if (n.kind === "territory") say(t("toast.territory"));
+      else if (n.kind === "bossDown") say(t("toast.bossDown"));
+      else if (n.kind === "chapter") {
+        const finished = Math.min(n.chapter - 1, CAMPAIGN_DONE - 1);
+        setDone({ chapter: finished, rubies: paidRef.current.get(finished) ?? CHAPTERS[finished - 1]?.rubies ?? 0 });
+      } else if (n.kind === "bite") say(t("toast.bite"));
       else if (n.kind === "wolfDown") say(t("toast.wolfDown"));
     },
     [say, t],
@@ -177,7 +171,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           else say(t("toast.partnerOut"));
         },
         onReward: (r) => {
-          say(t("toast.reward", { n: r.rubies }));
+          paidRef.current.set(r.chapter, r.rubies);
+          setDone((d) => (d && d.chapter === r.chapter ? { ...d, rubies: r.rubies } : d));
           refreshWallet();
         },
         onError: (code) => {
@@ -358,13 +353,59 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const errorText = error ? t(`error.${error}`) : null;
   const chapterNow = screen === "world" ? hud.chapter : (mine?.chapter ?? 1);
 
-  const task = useMemo(() => {
-    if (!hud.houseBuilt) return { title: t("task.house"), sub: t("task.houseSub"), have: hud.houseHave, need: hud.houseNeed };
-    if (!hud.storageBuilt) {
-      return { title: t("task.storage"), sub: t("task.storageSub", { w: hud.storageWood, s: hud.storageStone }), have: hud.storageWood + hud.storageStone, need: (SITES[1].cost.w ?? 0) + (SITES[1].cost.s ?? 0) };
-    }
-    return { title: t("task.done"), sub: t("task.doneSub"), have: 1, need: 1 };
-  }, [hud, t]);
+  const chapterDef = CHAPTERS[Math.min(hud.chapter, CAMPAIGN_DONE) - 1];
+  const campaignDone = hud.chapter >= CAMPAIGN_DONE;
+  const goalLabel = useCallback(
+    (g: GoalDef) => {
+      if (g.kind === "build") return t("goal.build", { name: t(`buildings.${SITES[g.site].type}`) });
+      if (g.kind === "gather") return t(g.res === "f" ? "goal.gatherf" : "goal.gatheri");
+      return t(g.kind === "boss" ? "goal.boss" : "goal.kills");
+    },
+    [t],
+  );
+  const goalKey = (g: GoalDef) => (g.kind === "build" ? "build" : g.kind === "gather" ? (g.res === "f" ? "gatherf" : "gatheri") : g.kind);
+  const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;
+  const doneCount = hud.goals.filter((g) => g.done).length;
+
+  const renderDone = (d: DoneInfo) => {
+    const next = d.chapter + 1;
+    const last = next >= CAMPAIGN_DONE;
+    const lands = territoriesOfChapter(next);
+    const sites = sitesOfChapter(next);
+    const goals = CHAPTERS[next - 1]?.goals ?? [];
+    return (
+      <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("done.title", { n: d.chapter })}>
+        <div className={styles.modal}>
+          <div className={styles.modalGlow} aria-hidden />
+          <p className={styles.modalEyebrow}>{last ? t("done.campaignTitle") : t("done.title", { n: d.chapter })}</p>
+          <h3>{t(`chapters.list.${d.chapter}.title`)}</h3>
+          <div className={styles.reward}>
+            <span>{t("done.reward")}</span>
+            <b>
+              <RubyIcon size="1.3em" /> +{d.rubies}
+            </b>
+          </div>
+          {last ? (
+            <p className={styles.modalText}>{t("done.campaignText")}</p>
+          ) : (
+            <div className={styles.news}>
+              <p className={styles.modalText}>{t("done.next", { n: next, name: t(`chapters.list.${next}.title`) })}</p>
+              <ul>
+                {lands.map((l) => (
+                  <li key={`t${l.id}`}>🌿 {t("done.newLand")}: {t(`territories.${l.id}`)}</li>
+                ))}
+                {sites.length ? <li>🏗 {t("done.newSites")}: {sites.map((x) => t(`buildings.${x.type}`)).join(", ")}</li> : null}
+                {goals.length ? <li>🎯 {t("done.newGoals")}: {goals.length}</li> : null}
+              </ul>
+            </div>
+          )}
+          <button type="button" className={styles.primary} onClick={() => setDone(null)}>
+            {t("done.continue")}
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   const partnerMissing = screen === "world" && !hud.partnerOnline;
 
@@ -473,17 +514,26 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         </div>
         <ol className={styles.chapterList}>
           {CHAPTERS.map((c) => {
-            const done = c.id < chapterNow;
+            const isDone = c.id < chapterNow;
             const current = c.id === chapterNow;
-            const state = done ? "done" : current ? "current" : "locked";
+            const state = isDone ? "done" : current ? "current" : "locked";
             return (
               <li key={c.id} className={`${styles.chapter} ${styles[`ch_${state}`]}`}>
-                <span className={styles.chNum}>{done ? <Check size={16} /> : state === "locked" ? <Lock size={14} /> : c.id}</span>
+                <span className={styles.chNum}>{isDone ? <Check size={16} /> : state === "locked" ? <Lock size={14} /> : c.id}</span>
                 <div className={styles.chBody}>
                   <b>{t(`chapters.list.${c.id}.title`)}</b>
                   <span>{t(`chapters.list.${c.id}.goal`)}</span>
-                  {!c.ready && state !== "locked" ? <em>{t("chapters.partial")}</em> : null}
-                  {!c.ready && state === "locked" ? <em>{t("chapters.soon")}</em> : null}
+                  {state === "done" ? <em>{t("chapters.doneMark")}</em> : null}
+                  {state === "locked" ? <em>{t("chapters.locked")}</em> : null}
+                  {state === "current" && screen === "chapters" && phase === "playing" ? (
+                    <ul className={styles.chGoals}>
+                      {c.goals.map((g, i) => (
+                        <li key={i} className={hud.goals[i]?.done ? styles.goalDone : ""}>
+                          {hud.goals[i]?.done ? <Check size={12} /> : <span className={styles.dot} />} {goalLabel(g)} · {hud.goals[i]?.have ?? 0}/{hud.goals[i]?.need ?? 0}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
                 <span className={styles.chReward}>
                   <RubyIcon size="1em" />+{c.rubies}
@@ -512,11 +562,41 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       </button>
 
       <div className={styles.task} role="status">
-        <span className={styles.taskTitle}>{task.title}</span>
-        <span className={styles.taskSub}>{task.sub}</span>
-        <span className={styles.bar}>
-          <span style={{ width: `${Math.round((100 * Math.min(task.have, task.need)) / Math.max(1, task.need))}%` }} />
-        </span>
+        <button type="button" className={styles.taskHead} onClick={() => setTaskOpen((v) => !v)} aria-expanded={taskOpen} aria-label={taskOpen ? t("hudCollapse") : t("hudExpand")}>
+          <span className={styles.taskTitle}>
+            {campaignDone ? t("allDone") : `${t("chapters.list." + hud.chapter + ".title")} · ${doneCount}/${hud.goals.length}`}
+          </span>
+          {taskOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        </button>
+        {campaignDone ? (
+          taskOpen ? <span className={styles.taskSub}>{t("allDoneSub")}</span> : null
+        ) : taskOpen ? (
+          <>
+            <ul className={styles.goalList}>
+              {chapterDef?.goals.map((g, i) => {
+                const pr = hud.goals[i];
+                const pct = pr ? Math.round((100 * pr.have) / Math.max(1, pr.need)) : 0;
+                return (
+                  <li key={i} className={`${styles.goal} ${pr?.done ? styles.goalDone : ""}`}>
+                    <span className={styles.goalRow}>
+                      {pr?.done ? <Check size={13} /> : <span className={styles.dot} />}
+                      <span className={styles.goalText}>{goalLabel(g)}</span>
+                      <span className={styles.goalNum}>{g.kind === "boss" ? (pr?.done ? "✓" : "") : `${pr?.have ?? 0}/${pr?.need ?? 0}`}</span>
+                    </span>
+                    <span className={styles.bar}>
+                      <span style={{ width: `${pct}%` }} />
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            {firstOpen >= 0 && chapterDef ? <span className={styles.taskSub}>{t(`hint.${goalKey(chapterDef.goals[firstOpen])}`)}</span> : null}
+          </>
+        ) : (
+          <span className={styles.bar}>
+            <span style={{ width: `${Math.round((100 * doneCount) / Math.max(1, hud.goals.length))}%` }} />
+          </span>
+        )}
       </div>
 
       <div className={styles.topRight}>
@@ -530,22 +610,35 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       </div>
 
       {partnerMissing ? (
-        <div className={styles.waiting}>
-          <b>{hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}</b>
-          <span>{t("hud.waitingSub")}</span>
-          <div className={styles.inviteBtns}>
-            <b className={styles.code}>{roomCode}</b>
-            <button type="button" className={styles.secondary} onClick={doCopy}>
-              {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? t("share.copied") : t("share.copy")}
-            </button>
-            {canUseWebShare() ? (
-              <button type="button" className={styles.secondary} onClick={doShare}>
-                <Share2 size={16} /> {t("share.share")}
+        partnerOpen ? (
+          <div className={styles.waiting}>
+            <div className={styles.waitHead}>
+              <b>{hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}</b>
+              <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerOpen(false)} aria-label={t("partner.hide")}>
+                <ChevronDown size={16} />
               </button>
-            ) : null}
+            </div>
+            <span>{t("hud.waitingSub")}</span>
+            <div className={styles.inviteBtns}>
+              <b className={styles.code}>{roomCode}</b>
+              <button type="button" className={styles.secondary} onClick={doCopy}>
+                {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? t("share.copied") : t("share.copy")}
+              </button>
+              {canUseWebShare() ? (
+                <button type="button" className={styles.secondary} onClick={doShare}>
+                  <Share2 size={16} /> {t("share.share")}
+                </button>
+              ) : null}
+            </div>
           </div>
-        </div>
+        ) : (
+          <button type="button" className={styles.waitPill} onClick={() => setPartnerOpen(true)} aria-label={t("partner.show")}>
+            <Users size={14} /> {hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")} <ChevronUp size={14} />
+          </button>
+        )
       ) : null}
+
+      {done ? renderDone(done) : null}
 
       {!link ? <div className={styles.reconnect}>{t("reconnecting")}</div> : null}
       {toast ? (

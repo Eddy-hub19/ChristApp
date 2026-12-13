@@ -3431,7 +3431,11 @@
       "partnerIn": "{name} joined the kingdom",
       "partnerOut": "Your friend left, the kingdom waits",
       "reward": "Chapter reward: +{n} rubies",
-      "reconnected": "Connection restored"
+      "reconnected": "Connection restored",
+      "upgraded": "{name}: level {level}",
+      "territory": "New territory unlocked!",
+      "bossDown": "Wolf leader defeated!",
+      "built": "{name} built!"
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3445,9 +3449,7 @@
     "chapters": {
       "open": "Chapters",
       "title": "Chapters",
-      "sub": "Six stages of the kingdom's growth",
-      "partial": "Partly available",
-      "soon": "Coming soon",
+      "sub": "Six stages of growing the kingdom",
       "after": "After the last chapter you can keep growing the kingdom.",
       "list": {
         "1": {
@@ -3474,11 +3476,65 @@
           "title": "Kingdom of the Flock",
           "goal": "The castle and the final battle"
         }
-      }
+      },
+      "goals": "Chapter tasks",
+      "locked": "Unlocks after the previous chapter",
+      "doneMark": "Completed"
     },
     "og": {
       "title": "Sheep Kingdom",
       "description": "A two-player co-op: build a kingdom of sheep together with a friend."
-    }
+    },
+    "buildings": {
+      "house": "House",
+      "storage": "Storage",
+      "sawmill": "Sawmill",
+      "farm": "Farm",
+      "bakery": "Bakery",
+      "forge": "Forge",
+      "tower": "Watchtower",
+      "castle": "Castle"
+    },
+    "territories": {
+      "1": "Forest island",
+      "2": "Fertile lands",
+      "3": "Stone valley"
+    },
+    "goal": {
+      "build": "Build: {name}",
+      "gatherf": "Gather food",
+      "gatheri": "Mine iron",
+      "kills": "Defeat wolves",
+      "boss": "Defeat the wolf leader"
+    },
+    "hudTitle": "Tasks",
+    "hudCollapse": "Collapse",
+    "hudExpand": "Expand",
+    "hint": {
+      "build": "Carry resources to the pulsing site: your sheep gathers and delivers on its own.",
+      "gatherf": "Berries grow on the fertile lands across the bridge.",
+      "gatheri": "Ore lies in the stone valley; it can be mined once the forge is built.",
+      "kills": "Walk up to a wolf: your sheep butts on its own. Towers help.",
+      "boss": "The leader is strong: fight it together and stay near the towers."
+    },
+    "done": {
+      "title": "Chapter {n} complete!",
+      "reward": "Reward",
+      "continue": "Continue",
+      "newLand": "New territory",
+      "newSites": "New building sites",
+      "newGoals": "New tasks",
+      "campaignTitle": "Kingdom built!",
+      "campaignText": "You finished every chapter. Keep growing the kingdom: upgrade buildings and hold off the wolves.",
+      "next": "Chapter {n} unlocked: {name}"
+    },
+    "partner": {
+      "show": "Partner is away",
+      "hide": "Collapse",
+      "code": "Code"
+    },
+    "campaign": "Campaign complete",
+    "allDone": "All chapters complete",
+    "allDoneSub": "Keep growing the kingdom: upgrade buildings and fend off wolves."
   }
 }

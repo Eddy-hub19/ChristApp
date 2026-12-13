@@ -1,14 +1,21 @@
 import {
-  PLAYER_BORDER,
   PLAYER_SPEED,
   SITES,
-  SOLID_R,
-  WORLD,
+  TERRITORIES,
   generateMap,
+  moveWithin,
+  nodeActive,
   nodeMax,
+  villagersOf,
+  walkRects,
   type GameMap,
+  type GoalDef,
+  type Rect,
   type ResCode,
 } from "./kingdomMap";
+
+/** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
+export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96 };
 
 /** Кадр інтерполяції: клієнт малює позицію, що доганяє останній знімок за один інтервал тіка. */
 const TICK_MS = 100;
@@ -29,8 +36,11 @@ export interface WelcomeMsg {
   code: string;
   players: { i: number; name: string; skin: number; online: boolean }[];
   nodes: [number, number][];
-  sites: { id: number; have: Partial<Record<string, number>>; built: boolean }[];
+  sites: { id: number; have: Partial<Record<string, number>>; built: boolean; level?: number; stock?: number }[];
+  /** [w, s, f, i, kills, boss]: счётчики для целей глав. */
+  stats?: number[];
   snap: Row[];
+  /** [id, x, y, hp, boss] */
   wolves: number[][];
 }
 
@@ -66,6 +76,7 @@ export interface PlayerView {
 
 export interface WolfView {
   id: number;
+  boss: boolean;
   x: number;
   y: number;
   fx: number;
@@ -82,13 +93,17 @@ export interface WolfView {
 export interface SiteView {
   have: Partial<Record<ResCode, number>>;
   built: boolean;
+  /** Уровень здания 1..3 (у недостроенного 1). */
+  level: number;
+  /** Накопленная продукция здания, ждёт, пока овечка заберёт. */
+  stock: number;
   /** Коли побудовано під час гри (для анімації появи), 0 - було раніше. */
   builtAt: number;
 }
 
 /** Короткоживучі ефекти (частинки, плаваючі значки). Кількість обмежена. */
 export interface Fx {
-  kind: "chip" | "pop" | "ring" | "star" | "fly";
+  kind: "chip" | "pop" | "ring" | "star" | "fly" | "shot";
   x: number;
   y: number;
   /** Для fly: куди летить (світові координати). */
@@ -101,8 +116,9 @@ export interface Fx {
   code?: string;
 }
 
-export type Note = { kind: "built"; site: number } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" };
+export type Note = { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" };
 
+const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
 const MAX_FX = 140;
 
@@ -136,24 +152,75 @@ export class KingdomWorld {
   /** Лічильник кадрів для чергування. */
   lastNow = 0;
   onNote?: (n: Note) => void;
+  /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
+  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0 };
+  /** Зона ходьбы для текущей главы (пересчитывается при смене главы). */
+  private walk: Rect[];
+  /** Когда территория открылась (для анимации появления): id -> время. */
+  territoryAt = new Map<number, number>();
 
   constructor(w: WelcomeMsg, now: number) {
     this.map = generateMap(w.seed);
     this.res = this.map.nodes.map((n) => nodeMax(n.kind));
     for (const [i, left] of w.nodes) if (i >= 0 && i < this.res.length) this.res[i] = left;
-    this.sites = SITES.map(() => ({ have: {}, built: false, builtAt: 0 }));
+    this.sites = SITES.map(() => ({ have: {}, built: false, level: 1, stock: 0, builtAt: 0 }));
     for (const s of w.sites) {
-      if (this.sites[s.id]) this.sites[s.id] = { have: normalizeHave(s.have), built: s.built, builtAt: 0 };
+      if (this.sites[s.id]) this.sites[s.id] = { have: normalizeHave(s.have), built: s.built, level: Math.max(1, s.level ?? 1), stock: s.stock ?? 0, builtAt: 0 };
     }
+    if (w.stats) this.setStats(w.stats);
     this.you = w.you;
     this.chapter = w.chapter;
     this.cap = w.cap;
     this.code = w.code;
     this.speed = w.speed || PLAYER_SPEED;
+    this.walk = walkRects(this.chapter);
     for (const p of w.players) this.ensurePlayer(p.i, p.name, p.skin, p.online);
     for (const r of w.snap) this.applyPlayerRow(r, now, true);
     this.applyWolves(w.wolves, now);
     this.lastNow = now;
+  }
+
+  private setStats(a: number[]) {
+    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0 };
+  }
+
+  /** Сколько жителей живёт в королевстве (по формуле сервера). */
+  get villagers(): number {
+    return villagersOf(SITES.map((d, i) => ({ type: d.type, built: this.sites[i].built, level: this.sites[i].level })));
+  }
+
+  /** Прогресс цели текущей главы: [есть, нужно]. Для стройки - доставленные ресурсы / вся стоимость (плавная полоска). */
+  goalProgress(g: GoalDef): { have: number; need: number; done: boolean } {
+    if (g.kind === "build") {
+      const def = SITES[g.site];
+      const st = this.sites[g.site];
+      const costs = Object.entries(def.cost) as [ResCode, number][];
+      const need = costs.reduce((n, [, v]) => n + v, 0);
+      if (st.built) return { have: need, need, done: true };
+      const have = costs.reduce((n, [k, v]) => n + Math.min(v, st.have[k] ?? 0), 0);
+      return { have, need, done: false };
+    }
+    if (g.kind === "gather") {
+      const have = this.stats[g.res];
+      return { have: Math.min(have, g.need), need: g.need, done: have >= g.need };
+    }
+    if (g.kind === "kills") return { have: Math.min(this.stats.kills, g.need), need: g.need, done: this.stats.kills >= g.need };
+    return { have: this.stats.boss ? 1 : 0, need: 1, done: !!this.stats.boss };
+  }
+
+  /** Вместимость рюкзака по правилам сервера (для подсказок до прихода welcome с новым cap). */
+  get capacity(): number {
+    return this.cap;
+  }
+
+  /** Территория открыта в текущей главе. */
+  territoryOpen(id: number): boolean {
+    return TERRITORIES[id].chapter <= this.chapter;
+  }
+
+  /** Узел виден и доступен (территория открыта, не убран). */
+  nodeAlive(i: number): boolean {
+    return nodeActive(this.map.nodes[i], this.chapter);
   }
 
   private ensurePlayer(slot: number, name: string, skin: number, online: boolean): PlayerView {
@@ -223,11 +290,11 @@ export class KingdomWorld {
 
   private applyWolves(list: number[][], now: number) {
     const seen = new Set<number>();
-    for (const [id, x, y, hp] of list) {
+    for (const [id, x, y, hp, boss] of list) {
       seen.add(id);
       let w = this.wolves.get(id);
       if (!w) {
-        w = { id, x, y, fx: x, fy: y, tx: x, ty: y, t0: now, hp, ang: 0, hurtUntil: 0 };
+        w = { id, boss: boss === 1, x, y, fx: x, fy: y, tx: x, ty: y, t0: now, hp, ang: 0, hurtUntil: 0 };
         this.wolves.set(id, w);
       } else {
         w.fx = w.x;
@@ -268,11 +335,12 @@ export class KingdomWorld {
         if (!n) return;
         this.res[idx] = left;
         this.shake.set(idx, now + 260);
+        const code = RES_OF_KIND[n.kind];
         for (let k = 0; k < 3; k++) {
-          this.pushFx({ kind: "chip", x: n.x, y: n.y, vx: (Math.random() - 0.5) * 90, vy: (Math.random() - 0.5) * 90, born: now, life: 500, code: n.kind === "tree" ? "w" : "s" });
+          this.pushFx({ kind: "chip", x: n.x, y: n.y, vx: (Math.random() - 0.5) * 90, vy: (Math.random() - 0.5) * 90, born: now, life: 500, code });
         }
         const p = this.players[slot];
-        if (p) this.pushFx({ kind: "fly", x: n.x, y: n.y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now, life: 320, code: n.kind === "tree" ? "w" : "s" });
+        if (p) this.pushFx({ kind: "fly", x: n.x, y: n.y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now, life: 320, code });
         break;
       }
       case "n":
@@ -291,6 +359,8 @@ export class KingdomWorld {
         const st = this.sites[id];
         if (st) {
           st.built = true;
+          st.level = 1;
+          st.have = {};
           st.builtAt = now;
         }
         if (SITES[id]) {
@@ -303,10 +373,54 @@ export class KingdomWorld {
         this.onNote?.({ kind: "built", site: id });
         break;
       }
-      case "C":
+      case "U": {
+        const id = e[1] as number;
+        const st = this.sites[id];
+        if (st) {
+          st.level = e[2] as number;
+          st.have = {};
+          st.builtAt = now;
+        }
+        if (SITES[id]) {
+          this.pushFx({ kind: "ring", x: SITES[id].x, y: SITES[id].y, vx: 0, vy: 0, born: now, life: 800 });
+          for (let k = 0; k < 6; k++) this.pushFx({ kind: "star", x: SITES[id].x + (k - 2.5) * 16, y: SITES[id].y, vx: 0, vy: -70, born: now, life: 700 });
+        }
+        this.onNote?.({ kind: "upgraded", site: id, level: e[2] as number });
+        break;
+      }
+      case "P": {
+        const st = this.sites[e[1] as number];
+        if (st) st.stock = e[2] as number;
+        break;
+      }
+      case "T": {
+        const [, slot, id, code] = e as [string, number, number, string];
+        const p = this.players[slot];
+        if (p && SITES[id]) this.pushFx({ kind: "fly", x: SITES[id].x, y: SITES[id].y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now, life: 380, code });
+        break;
+      }
+      case "S":
+        this.setStats((e as number[]).slice(1));
+        break;
+      case "t": {
+        const [, id, wid] = e as number[];
+        const w = this.wolves.get(wid);
+        if (w && SITES[id]) this.pushFx({ kind: "shot", x: SITES[id].x, y: SITES[id].y, x2: w.x, y2: w.y, vx: 0, vy: 0, born: now, life: 240 });
+        break;
+      }
+      case "C": {
+        const prev = this.chapter;
         this.chapter = e[1] as number;
+        this.walk = walkRects(this.chapter);
+        for (const t of TERRITORIES) {
+          if (t.chapter > prev && t.chapter <= this.chapter) {
+            this.territoryAt.set(t.id, now);
+            this.onNote?.({ kind: "territory", id: t.id });
+          }
+        }
         this.onNote?.({ kind: "chapter", chapter: e[1] as number });
         break;
+      }
       case "a": {
         const w = this.wolves.get(e[2] as number);
         if (w) {
@@ -318,8 +432,8 @@ export class KingdomWorld {
       case "k": {
         const w = this.wolves.get(e[1] as number);
         if (w && e[2] === 1) {
-          this.pushFx({ kind: "ring", x: w.x, y: w.y, vx: 0, vy: 0, born: now, life: 600 });
-          this.onNote?.({ kind: "wolfDown" });
+          this.pushFx({ kind: "ring", x: w.x, y: w.y, vx: 0, vy: 0, born: now, life: w.boss ? 1200 : 600 });
+          this.onNote?.({ kind: w.boss ? "bossDown" : "wolfDown" });
         }
         this.wolves.delete(e[1] as number);
         break;
@@ -332,18 +446,17 @@ export class KingdomWorld {
     }
   }
 
-  /** Побудований будинок твердий, як на сервері (виштовхуємо). */
+  /** Построенное здание твёрдое, как на сервере (выталкиваем). */
   private collide(p: PlayerView) {
-    p.x = Math.max(PLAYER_BORDER, Math.min(WORLD - PLAYER_BORDER, p.x));
-    p.y = Math.max(PLAYER_BORDER, Math.min(WORLD - PLAYER_BORDER, p.y));
     for (let i = 0; i < SITES.length; i++) {
       if (!this.sites[i].built) continue;
+      const R = SOLID_RADIUS[SITES[i].type] ?? 64;
       const dx = p.x - SITES[i].x;
       const dy = p.y - SITES[i].y;
       const d = Math.hypot(dx, dy) || 1;
-      if (d < SOLID_R) {
-        p.x = SITES[i].x + (dx / d) * SOLID_R;
-        p.y = SITES[i].y + (dy / d) * SOLID_R;
+      if (d < R) {
+        p.x = SITES[i].x + (dx / d) * R;
+        p.y = SITES[i].y + (dy / d) * R;
       }
     }
   }
@@ -356,8 +469,9 @@ export class KingdomWorld {
       if (!p) continue;
       if (p.slot === this.you) {
         if (p.online && !p.stunned && this.inputPw > 0) {
-          p.x += Math.cos(this.inputAng) * this.speed * this.inputPw * dt;
-          p.y += Math.sin(this.inputAng) * this.speed * this.inputPw * dt;
+          const nx = p.x + Math.cos(this.inputAng) * this.speed * this.inputPw * dt;
+          const ny = p.y + Math.sin(this.inputAng) * this.speed * this.inputPw * dt;
+          [p.x, p.y] = moveWithin(this.walk, p.x, p.y, nx, ny);
           p.ang = this.inputAng;
           p.moving = true;
           this.collide(p);

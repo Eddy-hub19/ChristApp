@@ -180,6 +180,20 @@ describe('KingdomManager', () => {
     await m.dispose();
   });
 
+  it('глава 2+: награды каждой главы обоим ровно по разу (каскад)', async () => {
+    const { m, rewards } = make();
+    const a: any = await m.enter('ca', 'A', 'A', 0, { mode: 'own' });
+    await m.enter('cb', 'B', 'B', 0, { code: a.welcome.code });
+    const live = (m as any).rooms.get(a.welcome.code);
+    for (const id of [0, 1, 2, 3]) Object.assign(live.room.sites[id], { built: true, level: 1 });
+    jest.advanceTimersByTime(1000);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(live.room.chapter).toBe(3);
+    expect(rewards.sort()).toEqual(['A:1', 'A:2', 'B:1', 'B:2']);
+    await m.dispose();
+  });
+
   it('второе окно забирает место, старое получает taken', async () => {
     const { m, sent } = make();
     await m.enter('c1', 'A', 'A', 0, { mode: 'own' });

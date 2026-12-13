@@ -215,7 +215,7 @@ describe('KingdomRoom', () => {
     const s2 = r.snapshot()!;
     expect(s2.e?.some((e) => e[0] === 'h')).toBe(true);
     r.step(DT);
-    expect(r.snapshot()?.e).toBeUndefined();
+    expect((r.snapshot()?.e ?? []).filter((e) => e[0] !== 'S')).toHaveLength(0);
   });
 
   it('офлайн-гравець не рухається й не добуває', () => {
