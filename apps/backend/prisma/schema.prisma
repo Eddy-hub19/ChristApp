@@ -971,12 +971,19 @@ model KingdomRoom {
   seed      Int
   chapter   Int      @default(1)
   state     Json
+  /// Назва королівства (порожня - клієнт показує стандартну).
+  name      String   @default("")
+  /// Режим: solo | coop. Старі королівства - coop.
+  mode      String   @default("coop")
+  /// Запит на видалення/скидання, що чекає згоди партнера: 'delete' | 'reset'.
+  pendingAction String?
+  pendingBy     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   owner     User     @relation("KingdomOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   guest     User?    @relation("KingdomGuest", fields: [guestId], references: [id], onDelete: SetNull)
 
-  @@unique([ownerId])
+  @@index([ownerId])
   @@index([guestId])
 }
 

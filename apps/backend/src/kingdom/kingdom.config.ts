@@ -8,6 +8,10 @@ export const KINGDOM = {
   /** Скільки кімнат одночасно в памʼяті, далі - `busy` (захист решти сервісів). */
   maxRooms: 60,
   autosaveMs: 60_000,
+  /** Скільки збережених королівств може мати користувач (власних і де він гість). */
+  maxKingdomsPerUser: 10,
+  /** Максимальна довжина назви королівства. */
+  nameMax: 24,
   /** Скільки кімната живе в памʼяті після виходу обох (мережа блимнула - повертаються без перезавантаження з БД). */
   unloadGraceMs: 30_000,
   /** Знімок без змін усе одно шлемо раз на стільки мс (клієнт розуміє, що звʼязок живий). */
@@ -18,6 +22,8 @@ export const KINGDOM = {
     /** Ввід без оновлення довше за стільки мс вважається покинутим (вкладку згорнули): овечка зупиняється. Клієнт шле keepalive частіше. */
     inputTimeoutMs: 1500,
     radius: 18,
+    /** Отступ от края острова: ближе овечки не заходят (по краю стоит забор). Дзеркало: PLAYER_BORDER на клиенте. */
+    border: 46,
     /** Початкова місткість рюкзака. */
     capacity: 12,
     gatherRange: 52,
@@ -28,9 +34,21 @@ export const KINGDOM = {
     attackRange: 58,
     attackMs: 700,
     attackDamage: 1,
+    /** Меч: ручний змах (кнопка) б'є всіх вовків у секторі; перезарядка спільна з автоударом. */
+    swingRange: 88,
+    swingMs: 450,
+    swingArc: 2.1,
     /** Скільки одиниць падає з рюкзака після укусу вовка. */
     biteLoss: 3,
     biteStunMs: 1200,
+    /** Здоров'я в половинках сердець (5 сердець = 10): кожне зіткнення з вовком віднімає biteDamage. */
+    maxHp: 10,
+    biteDamage: 1,
+    /** Смерть: через стільки мс овечка оживає на точці появи без ресурсів, зі збитим hp = max. */
+    respawnMs: 3000,
+    /** Повільне відновлення: після regenCalmMs без укусів +1 половинка кожні regenMs. */
+    regenCalmMs: 10000,
+    regenMs: 15000,
     biteKnockback: 46,
   },
 
@@ -39,6 +57,10 @@ export const KINGDOM = {
     rockRes: 6,
     treeRegenMs: 45_000,
     rockRegenMs: 60_000,
+    bushRes: 4,
+    oreRes: 5,
+    bushRegenMs: 40_000,
+    oreRegenMs: 70_000,
   },
 
   wolf: {
@@ -54,39 +76,69 @@ export const KINGDOM = {
     firstSpawnMs: 25_000,
     lifetimeMs: 70_000,
     aggroRange: 700,
+    /** Хвилі за главою: до глави 5 як у MVP (3 вовки раз на 20 с); глави 5-6 - хвилі по 2 вовки до 6 одночасно; після кампанії рідше. */
+    waves: [
+      { fromChapter: 1, max: 3, everyMs: 20_000, count: 1 },
+      { fromChapter: 5, max: 6, everyMs: 28_000, count: 2 },
+      { fromChapter: 7, max: 4, everyMs: 40_000, count: 1 },
+    ],
   },
 
-  /** Бонус до місткості рюкзака від побудованого складу. */
+  /** Місткість рюкзака: +storageCapacityBonus за побудований склад і за кожен його наступний рівень. */
   storageCapacityBonus: 4,
+  /** Кузня: інтервал добування множиться на forgeGatherMul (рівень 1) і ще на forgeLevelMul за кожен наступний рівень; шкода +1 з кузнею і ще +1 на 3-му рівні. */
+  forgeGatherMul: 0.8,
+  forgeLevelMul: 0.88,
 } as const;
 
 export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle';
 
 export interface SiteDef {
   id: number;
   type: BuildingType;
   x: number;
   y: number;
-  /** Скільки яких ресурсів треба здати. */
+  /** Скільки яких ресурсів треба здати для першого рівня. */
   cost: Partial<Record<ResType, number>>;
-  /** З якої глави майданчик відкритий. */
+  /** З якої глави майданчик відкритий (територія майданчика відкривається тоді ж). */
   chapter: number;
+  /** Територія, де стоїть майданчик. */
+  territory: number;
 }
 
-/** Фіксовані будівельні майданчики (рівні для обох гравців, не залежать від seed). */
+/**
+ * Фіксовані будівельні майданчики. Порядок і id НЕЗМІННІ: у збережених королівствах стан лежить за id (0 і 1 були в MVP).
+ * Нові - лише в кінець.
+ */
 export const SITES: readonly SiteDef[] = [
-  { id: 0, type: 'house', x: 690, y: 760, cost: { wood: 8 }, chapter: 1 },
-  { id: 1, type: 'storage', x: 900, y: 880, cost: { wood: 6, stone: 4 }, chapter: 2 },
+  { id: 0, type: 'house', x: 690, y: 760, cost: { wood: 8 }, chapter: 1, territory: 0 },
+  { id: 1, type: 'storage', x: 900, y: 880, cost: { wood: 6, stone: 4 }, chapter: 2, territory: 0 },
+  { id: 2, type: 'sawmill', x: 2000, y: 540, cost: { wood: 10, stone: 6 }, chapter: 2, territory: 1 },
+  { id: 3, type: 'house', x: 560, y: 880, cost: { wood: 12, stone: 4 }, chapter: 2, territory: 0 },
+  { id: 4, type: 'farm', x: 700, y: 2040, cost: { wood: 14, stone: 4 }, chapter: 3, territory: 2 },
+  { id: 5, type: 'bakery', x: 920, y: 2040, cost: { wood: 10, stone: 8, food: 4 }, chapter: 3, territory: 2 },
+  { id: 6, type: 'forge', x: 2000, y: 1280, cost: { wood: 8, stone: 16 }, chapter: 4, territory: 3 },
+  { id: 7, type: 'tower', x: 1040, y: 690, cost: { stone: 10, wood: 6, iron: 4 }, chapter: 5, territory: 0 },
+  { id: 8, type: 'tower', x: 620, y: 1070, cost: { stone: 10, wood: 6, iron: 4 }, chapter: 5, territory: 0 },
+  { id: 9, type: 'castle', x: 800, y: 520, cost: { wood: 20, stone: 24, iron: 10, food: 8 }, chapter: 6, territory: 0 },
 ];
+
+/** Максимум рівня будівлі. */
+export const MAX_LEVEL = 3;
+
+/** Ціна переходу на рівень `level` (2..3): від ціни першого рівня. */
+export function upgradeCost(def: SiteDef, level: number): [ResType, number][] {
+  return (Object.entries(def.cost) as [ResType, number][]).map(([t, n]) => [t, Math.ceil(n * 0.6 * level)]);
+}
 
 /** Точка появи двох овечок. */
 export const SPAWN = { x: 800, y: 820 } as const;
 
-/** Звідки приходять вовки (краї світу, усередині меж). */
+/** Звідки приходять вовки на базовому острові (краї світу, усередині меж). */
 export const WOLF_SPAWNS: readonly { x: number; y: number }[] = [
   { x: 120, y: 120 },
   { x: 1480, y: 140 },
@@ -94,19 +146,112 @@ export const WOLF_SPAWNS: readonly { x: number; y: number }[] = [
   { x: 1480, y: 1480 },
 ];
 
+export interface Rect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export interface TerritoryDef {
+  id: number;
+  /** З якої глави територія відкрита. */
+  chapter: number;
+  rect: Rect;
+  /** Міст до території: настил (візуальний прямокутник) і з якої території він іде. */
+  bridge?: { rect: Rect; axis: 'x' | 'y'; from: number };
+  /** Звідки приходять вовки, коли гравці на цій території. */
+  spawns: readonly { x: number; y: number }[];
+}
+
+/**
+ * Території. 0 - початковий острів (як у MVP, координати не міняти!), далі - маленькі острови з мостами; відкриваються з главою.
+ * Нові - лише в кінець.
+ */
+export const TERRITORIES: readonly TerritoryDef[] = [
+  { id: 0, chapter: 1, rect: { x0: 0, y0: 0, x1: 1600, y1: 1600 }, spawns: WOLF_SPAWNS },
+  {
+    id: 1,
+    chapter: 2,
+    rect: { x0: 1760, y0: 220, x1: 2360, y1: 820 },
+    bridge: { rect: { x0: 1600, y0: 480, x1: 1760, y1: 600 }, axis: 'x', from: 0 },
+    spawns: [{ x: 2300, y: 280 }, { x: 2300, y: 760 }],
+  },
+  {
+    id: 2,
+    chapter: 3,
+    rect: { x0: 500, y0: 1760, x1: 1100, y1: 2360 },
+    bridge: { rect: { x0: 700, y0: 1600, x1: 820, y1: 1760 }, axis: 'y', from: 0 },
+    spawns: [{ x: 560, y: 2300 }, { x: 1040, y: 2300 }],
+  },
+  {
+    id: 3,
+    chapter: 4,
+    rect: { x0: 1760, y0: 980, x1: 2360, y1: 1580 },
+    bridge: { rect: { x0: 1940, y0: 820, x1: 2060, y1: 980 }, axis: 'y', from: 1 },
+    spawns: [{ x: 2300, y: 1040 }, { x: 2300, y: 1520 }],
+  },
+];
+
+/** Цілі глав. build - побудувати майданчик, gather - сумарно добути/забрати ресурс, kills - вбити вовків, boss - вбити вожака. */
+export type GoalDef =
+  | { kind: 'build'; site: number }
+  | { kind: 'gather'; res: 'f' | 'i'; need: number }
+  | { kind: 'kills'; need: number }
+  | { kind: 'boss' };
+
 export interface ChapterDef {
   id: number;
   /** Нагорода кожному гравцю за завершення (рубіни), раз на (гравець, глава). */
   rubies: number;
-  /** Чи глава реалізована в цій версії. */
-  ready: boolean;
+  goals: readonly GoalDef[];
 }
 
+/** Глави 1-6. Глава `CHAPTERS.length + 1` означає «кампанію пройдено» (вільна гра). */
 export const CHAPTERS: readonly ChapterDef[] = [
-  { id: 1, rubies: 5, ready: true },
-  { id: 2, rubies: 8, ready: false },
-  { id: 3, rubies: 10, ready: false },
-  { id: 4, rubies: 12, ready: false },
-  { id: 5, rubies: 15, ready: false },
-  { id: 6, rubies: 25, ready: false },
+  { id: 1, rubies: 5, goals: [{ kind: 'build', site: 0 }] },
+  { id: 2, rubies: 8, goals: [{ kind: 'build', site: 1 }, { kind: 'build', site: 2 }, { kind: 'build', site: 3 }] },
+  { id: 3, rubies: 10, goals: [{ kind: 'build', site: 4 }, { kind: 'build', site: 5 }, { kind: 'gather', res: 'f', need: 10 }] },
+  { id: 4, rubies: 12, goals: [{ kind: 'build', site: 6 }, { kind: 'gather', res: 'i', need: 8 }] },
+  { id: 5, rubies: 15, goals: [{ kind: 'build', site: 7 }, { kind: 'build', site: 8 }, { kind: 'kills', need: 6 }] },
+  { id: 6, rubies: 25, goals: [{ kind: 'build', site: 9 }, { kind: 'boss' }] },
 ];
+
+/** Виробництво: будівля раз на interval мс кладе 1 одиницю у свій склад (до stockCap); швидше з жителями й рівнем. */
+export const PRODUCTION: Partial<Record<BuildingType, { res: ResType; everyMs: number }>> = {
+  sawmill: { res: 'wood', everyMs: 12_000 },
+  farm: { res: 'food', everyMs: 14_000 },
+  bakery: { res: 'food', everyMs: 20_000 },
+};
+
+export const STOCK_CAP = 8;
+export const MAX_VILLAGERS = 10;
+
+/** Вежа: дальність, інтервал пострілу (мс), шкода = 1 + (рівень - 1). */
+export const TOWER = { range: 280, everyMs: 1400 } as const;
+
+/** Вожак фіналу. */
+export const BOSS = { hp: 24, speed: 58, radius: 36, biteRange: 46, escorts: 2 } as const;
+
+/** Радіус «твердості» збудованої будівлі: овечки не заходять ближче (клієнт рахує так само). */
+export const SOLID_RADIUS: Record<BuildingType, number> = {
+  house: 64,
+  storage: 72,
+  sawmill: 70,
+  farm: 70,
+  bakery: 64,
+  forge: 64,
+  tower: 40,
+  castle: 96,
+};
+
+/** Режим гри: одиночна (один гравець) або кооператив (двоє). */
+export type KingdomMode = 'solo' | 'coop';
+
+/** Підлаштування під одного гравця: дешевше будувати, менше вовків, слабший вожак. Нагороди (рубіни) не змінюються. */
+export const SOLO = { costMul: 0.6, needMul: 0.6, wolfMaxMul: 0.6, wolfEveryMul: 1.25, bossHpMul: 0.65, bossEscorts: 1 } as const;
+
+/** Кількість (ціна, ціль «збери/вбий N») з урахуванням режиму: у соло 60% з округленням угору, не менше 1. */
+export function scaled(n: number, solo: boolean): number {
+  return solo ? Math.max(1, Math.ceil(n * SOLO.costMul)) : n;
+}

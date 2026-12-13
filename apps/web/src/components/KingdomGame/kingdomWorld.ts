@@ -1,19 +1,99 @@
 import {
-  PLAYER_RADIUS,
   PLAYER_SPEED,
   SITES,
-  SOLID_R,
-  WORLD,
+  TERRITORIES,
   generateMap,
+  moveWithin,
+  nodeActive,
   nodeMax,
+  scaled,
+  siteCost,
+  villagersOf,
+  walkRects,
   type GameMap,
+  type GoalDef,
+  type KingdomMode,
+  type Rect,
   type ResCode,
 } from "./kingdomMap";
 
-/** Кадр інтерполяції: клієнт малює позицію, що доганяє останній знімок за один інтервал тіка. */
+/** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
+export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96 };
+
+/** Серверний тік (10 Hz): шкала часу знімків. Клієнт малює чужих із невеликою затримкою за цією шкалою, а не «доганяє» останній знімок. */
 const TICK_MS = 100;
-/** Якщо власна овечка розійшлась із сервером більше ніж на стільки - прикріплюємо до сервера. */
-const SNAP_DIST = 100;
+/** Власна овечка: розбіжність, після якої прикріплюємо до сервера (наприклад, відкидання від укусу). */
+const SNAP_DIST = 220;
+/** Власна овечка: розбіжність, після якої плавно підтягуємо до сервера, навіть якщо ми ще рухаємось (сервер зупинився: стіна/будівля). */
+const PULL_DIST = 40;
+const MAX_EXTRAPOLATE_MS = 80;
+/** Перезарядка меча (зеркало KINGDOM.player.swingMs). */
+export const SWING_COOLDOWN_MS = 450;
+/** После старта движения «сервер стоит» не считаем расхождением: команда ещё летит к серверу. */
+const STILL_GRACE_MS = 700;
+/** Постоянная времени лёгкого сглаживания чужих (сек): гасит остаточные скачки джиттера. */
+const REMOTE_SMOOTH = 0.05;
+
+/** Короткий буфер знімків однієї сутності на серверній шкалі часу: позиція в довільний момент - лінійна між сусідніми знімками. */
+export class Track {
+  private t: number[] = [];
+  private x: number[] = [];
+  private y: number[] = [];
+  private mv: boolean[] = [];
+  /** Результат останнього `at`. */
+  rx = 0;
+  ry = 0;
+  rmoving = false;
+
+  push(t: number, x: number, y: number, moving: boolean) {
+    const n = this.t.length;
+    if (n && t <= this.t[n - 1]) return;
+    this.t.push(t);
+    this.x.push(x);
+    this.y.push(y);
+    this.mv.push(moving);
+    if (this.t.length > 8) {
+      this.t.shift();
+      this.x.shift();
+      this.y.shift();
+      this.mv.shift();
+    }
+  }
+
+  at(rt: number) {
+    const n = this.t.length;
+    if (!n) return;
+    if (rt <= this.t[0]) {
+      this.rx = this.x[0];
+      this.ry = this.y[0];
+      this.rmoving = false;
+      return;
+    }
+    const last = n - 1;
+    if (rt >= this.t[last]) {
+      this.rx = this.x[last];
+      this.ry = this.y[last];
+      this.rmoving = false;
+      // знімок запізнюється, а сутність рухалась: трохи продовжуємо за швидкістю останнього відрізка (без надлишку при зупинці)
+      if (n >= 2 && this.mv[last]) {
+        const dt = this.t[last] - this.t[last - 1];
+        const ext = Math.min(rt - this.t[last], MAX_EXTRAPOLATE_MS);
+        if (dt > 0) {
+          this.rx += ((this.x[last] - this.x[last - 1]) / dt) * ext;
+          this.ry += ((this.y[last] - this.y[last - 1]) / dt) * ext;
+          this.rmoving = true;
+        }
+      }
+      return;
+    }
+    let i = last - 1;
+    while (i > 0 && this.t[i] > rt) i--;
+    const k = (rt - this.t[i]) / (this.t[i + 1] - this.t[i]);
+    this.rx = this.x[i] + (this.x[i + 1] - this.x[i]) * k;
+    this.ry = this.y[i] + (this.y[i + 1] - this.y[i]) * k;
+    this.rmoving = Math.abs(this.x[i + 1] - this.x[i]) + Math.abs(this.y[i + 1] - this.y[i]) > 0.5;
+  }
+}
 
 export type Row = (number | string)[];
 
@@ -27,10 +107,17 @@ export interface WelcomeMsg {
   cap: number;
   speed: number;
   code: string;
+  mode?: KingdomMode;
+  name?: string;
+  /** Главы, за которые этот игрок уже получал рубины (повторно не платим). */
+  claimed?: number[];
   players: { i: number; name: string; skin: number; online: boolean }[];
   nodes: [number, number][];
-  sites: { id: number; have: Partial<Record<string, number>>; built: boolean }[];
+  sites: { id: number; have: Partial<Record<string, number>>; built: boolean; level?: number; stock?: number }[];
+  /** [w, s, f, i, kills, boss]: счётчики для целей глав. */
+  stats?: number[];
   snap: Row[];
+  /** [id, x, y, hp, boss] */
   wolves: number[][];
 }
 
@@ -49,12 +136,13 @@ export interface PlayerView {
   /** Позиція для малювання. */
   x: number;
   y: number;
-  /** Звідки й куди інтерполюємо. */
-  fx: number;
-  fy: number;
+  /** Своя овечка: останній стан сервера (для плавної поправки). */
   tx: number;
   ty: number;
-  t0: number;
+  /** Сервер вважає, що овечка стоїть (знімок зі `moving=0`). */
+  srvStill: boolean;
+  /** Чужа: буфер знімків для інтерполяції. */
+  track: Track;
   /** Кут (рад) і чи рухається. */
   ang: number;
   moving: boolean;
@@ -62,17 +150,23 @@ export interface PlayerView {
   stunned: boolean;
   /** Фаза кроку для покачування. */
   phase: number;
+  /** Змах мечем: коли і куди (світовий кут). */
+  swingAt: number;
+  swingAng: number;
+  /** Меч в руке. */
+  armed: boolean;
+  /** Здоровье в половинках сердец (10 = 5 сердец), 0 - погибла и ждёт возрождения. */
+  hp: number;
+  /** Когда игрок сам переключил меч (локально, до ответа сервера). */
+  armedAt: number;
 }
 
 export interface WolfView {
   id: number;
+  boss: boolean;
   x: number;
   y: number;
-  fx: number;
-  fy: number;
-  tx: number;
-  ty: number;
-  t0: number;
+  track: Track;
   hp: number;
   ang: number;
   /** Мигання при ударі (до якого моменту). */
@@ -82,13 +176,17 @@ export interface WolfView {
 export interface SiteView {
   have: Partial<Record<ResCode, number>>;
   built: boolean;
+  /** Уровень здания 1..3 (у недостроенного 1). */
+  level: number;
+  /** Накопленная продукция здания, ждёт, пока овечка заберёт. */
+  stock: number;
   /** Коли побудовано під час гри (для анімації появи), 0 - було раніше. */
   builtAt: number;
 }
 
 /** Короткоживучі ефекти (частинки, плаваючі значки). Кількість обмежена. */
 export interface Fx {
-  kind: "chip" | "pop" | "ring" | "star" | "fly";
+  kind: "chip" | "pop" | "ring" | "star" | "fly" | "shot";
   x: number;
   y: number;
   /** Для fly: куди летить (світові координати). */
@@ -101,8 +199,11 @@ export interface Fx {
   code?: string;
 }
 
-export type Note = { kind: "built"; site: number } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" };
+export const MAX_HP = 10;
 
+export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" };
+
+const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
 const MAX_FX = 140;
 
@@ -129,6 +230,9 @@ export class KingdomWorld {
   chapter: number;
   cap: number;
   code: string;
+  mode: KingdomMode;
+  name: string;
+  claimed: Set<number>;
   speed: number;
   /** Намір руху (світовий кут, сила): його шлемо серверу і за ним передбачаємо. */
   inputAng = 0;
@@ -136,31 +240,104 @@ export class KingdomWorld {
   /** Лічильник кадрів для чергування. */
   lastNow = 0;
   onNote?: (n: Note) => void;
+  /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
+  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0 };
+  /** Серверная шкала времени: смещение (локальное время - tick*100), оценка джиттера и текущая задержка показа. */
+  private off: number | null = null;
+  private jit = 0;
+  private delay = 0;
+  private lastT = -1;
+  private moveSince = 0;
+  /** Зона ходьбы для текущей главы (пересчитывается при смене главы). */
+  private walk: Rect[];
+  /** Когда территория открылась (для анимации появления): id -> время. */
+  territoryAt = new Map<number, number>();
 
   constructor(w: WelcomeMsg, now: number) {
     this.map = generateMap(w.seed);
     this.res = this.map.nodes.map((n) => nodeMax(n.kind));
     for (const [i, left] of w.nodes) if (i >= 0 && i < this.res.length) this.res[i] = left;
-    this.sites = SITES.map(() => ({ have: {}, built: false, builtAt: 0 }));
+    this.sites = SITES.map(() => ({ have: {}, built: false, level: 1, stock: 0, builtAt: 0 }));
     for (const s of w.sites) {
-      if (this.sites[s.id]) this.sites[s.id] = { have: normalizeHave(s.have), built: s.built, builtAt: 0 };
+      if (this.sites[s.id]) this.sites[s.id] = { have: normalizeHave(s.have), built: s.built, level: Math.max(1, s.level ?? 1), stock: s.stock ?? 0, builtAt: 0 };
     }
+    if (w.stats) this.setStats(w.stats);
     this.you = w.you;
     this.chapter = w.chapter;
     this.cap = w.cap;
     this.code = w.code;
+    this.mode = w.mode ?? "coop";
+    this.name = w.name ?? "";
+    this.claimed = new Set(w.claimed ?? []);
     this.speed = w.speed || PLAYER_SPEED;
+    this.walk = walkRects(this.chapter);
     for (const p of w.players) this.ensurePlayer(p.i, p.name, p.skin, p.online);
-    for (const r of w.snap) this.applyPlayerRow(r, now, true);
-    this.applyWolves(w.wolves, now);
+    for (const r of w.snap) this.applyPlayerRow(r, null);
+    this.applyWolves(w.wolves, null);
     this.lastNow = now;
+  }
+
+  private setStats(a: number[]) {
+    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0 };
+  }
+
+  /** Сколько жителей живёт в королевстве (по формуле сервера). */
+  get villagers(): number {
+    return villagersOf(SITES.map((d, i) => ({ type: d.type, built: this.sites[i].built, level: this.sites[i].level })));
+  }
+
+  /** Прогресс цели текущей главы: [есть, нужно]. Для стройки - доставленные ресурсы / вся стоимость (плавная полоска). */
+  goalProgress(g: GoalDef): { have: number; need: number; done: boolean } {
+    if (g.kind === "build") {
+      const def = SITES[g.site];
+      const st = this.sites[g.site];
+      const costs = siteCost(def, this.solo);
+      const need = costs.reduce((n, [, v]) => n + v, 0);
+      if (st.built) return { have: need, need, done: true };
+      const have = costs.reduce((n, [k, v]) => n + Math.min(v, st.have[k] ?? 0), 0);
+      return { have, need, done: false };
+    }
+    if (g.kind === "gather") {
+      const have = this.stats[g.res];
+      const need = scaled(g.need, this.solo);
+      return { have: Math.min(have, need), need, done: have >= need };
+    }
+    if (g.kind === "kills") {
+      const need = scaled(g.need, this.solo);
+      return { have: Math.min(this.stats.kills, need), need, done: this.stats.kills >= need };
+    }
+    return { have: this.stats.boss ? 1 : 0, need: 1, done: !!this.stats.boss };
+  }
+
+  get solo(): boolean {
+    return this.mode === "solo";
+  }
+
+  /** Стоимость постройки с учётом режима (кэшировать не нужно: считается на лету, вызовов мало). */
+  costOf(id: number): [ResCode, number][] {
+    return siteCost(SITES[id], this.solo);
+  }
+
+  /** Вместимость рюкзака по правилам сервера (для подсказок до прихода welcome с новым cap). */
+  get capacity(): number {
+    return this.cap;
+  }
+
+  /** Территория открыта в текущей главе. */
+  territoryOpen(id: number): boolean {
+    return TERRITORIES[id].chapter <= this.chapter;
+  }
+
+  /** Узел виден и доступен (территория открыта, не убран). */
+  nodeAlive(i: number): boolean {
+    return nodeActive(this.map.nodes[i], this.chapter);
   }
 
   private ensurePlayer(slot: number, name: string, skin: number, online: boolean): PlayerView {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, online, x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, t0: 0, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, online, x: 0, y: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -186,69 +363,86 @@ export class KingdomWorld {
     return this.players[this.you];
   }
 
-  private applyPlayerRow(r: Row, now: number, first = false) {
+  /** `st` - серверное время знімка (tick*100) или null для welcome. */
+  private applyPlayerRow(r: Row, st: number | null) {
     const slot = r[0] as number;
     const p = this.players[slot];
     if (!p) return;
     const x = r[1] as number;
     const y = r[2] as number;
     p.ang = (((r[3] as number) * Math.PI) / 180) % (Math.PI * 2);
-    p.moving = r[4] === 1;
+    const moving = r[4] === 1;
     p.online = r[5] === 1;
     p.carry = String(r[6] ?? "");
     p.stunned = r[7] === 1;
+    // меч: у своей овечки локальное переключение главнее ответа сервера в течение секунды
+    if (slot !== this.you || this.lastNow - p.armedAt > 1000) p.armed = r[8] !== 0;
+    p.hp = typeof r[9] === "number" ? r[9] : MAX_HP;
     if (slot === this.you) {
-      // своя овечка: передбачення; сервер лише поправляє
-      const err = Math.hypot(x - p.x, y - p.y);
-      if (first || p.stunned || err > SNAP_DIST) {
-        p.x = p.fx = p.tx = x;
-        p.y = p.fy = p.ty = y;
-      } else if (this.inputPw === 0) {
-        p.tx = x;
-        p.ty = y;
+      // своя овечка: сервер лишь поправляет; ang/moving ведёт локальный ввод
+      p.tx = x;
+      p.ty = y;
+      p.srvStill = !moving;
+      if (st === null || p.stunned) {
+        p.x = x;
+        p.y = y;
+      } else if (Math.hypot(x - p.x, y - p.y) > SNAP_DIST) {
+        p.x = x;
+        p.y = y;
       }
       return;
     }
-    if (first) {
-      p.x = p.fx = p.tx = x;
-      p.y = p.fy = p.ty = y;
-    } else {
-      p.fx = p.x;
-      p.fy = p.y;
-      p.tx = x;
-      p.ty = y;
-    }
-    p.t0 = now;
+    p.moving = moving;
+    if (st === null) {
+      p.x = x;
+      p.y = y;
+      p.track.push(-1e12, x, y, false);
+    } else p.track.push(st, x, y, moving);
   }
 
-  private applyWolves(list: number[][], now: number) {
-    const seen = new Set<number>();
-    for (const [id, x, y, hp] of list) {
+  private applyWolves(list: number[][], st: number | null) {
+    const seen = this.seenIds;
+    seen.clear();
+    for (const [id, x, y, hp, boss] of list) {
       seen.add(id);
       let w = this.wolves.get(id);
       if (!w) {
-        w = { id, x, y, fx: x, fy: y, tx: x, ty: y, t0: now, hp, ang: 0, hurtUntil: 0 };
+        w = { id, boss: boss === 1, x, y, track: new Track(), hp, ang: 0, hurtUntil: 0 };
+        w.track.push(-1e12, x, y, false);
         this.wolves.set(id, w);
       } else {
-        w.fx = w.x;
-        w.fy = w.y;
-        w.tx = x;
-        w.ty = y;
-        w.t0 = now;
+        const prev = w.track;
+        if (st !== null) {
+          prev.push(st, x, y, false);
+          const dx = x - w.x;
+          const dy = y - w.y;
+          if (Math.hypot(dx, dy) > 0.5) w.ang = Math.atan2(dy, dx);
+        }
         w.hp = hp;
       }
-      const dx = w.tx - w.fx;
-      const dy = w.ty - w.fy;
-      if (Math.hypot(dx, dy) > 0.5) w.ang = Math.atan2(dy, dx);
     }
-    for (const id of [...this.wolves.keys()]) if (!seen.has(id)) this.wolves.delete(id);
+    if (this.wolves.size !== seen.size) for (const id of this.wolves.keys()) if (!seen.has(id)) this.wolves.delete(id);
   }
+  private seenIds = new Set<number>();
 
+  /** Знімок сервера. Позиції беремо лише з новіших за вже застосований (дублі/перестановки ігноруємо), події (ідемпотентні) - завжди. */
   applySnapshot(s: SnapshotMsg, now: number) {
-    for (const r of s.p) this.applyPlayerRow(r, now);
+    let st: number | null = null;
+    if (s.t > this.lastT) {
+      this.lastT = s.t;
+      st = s.t * TICK_MS;
+      const cand = now - st;
+      if (this.off === null) {
+        this.off = cand;
+        this.jit = 0;
+      } else if (cand < this.off) this.off = cand;
+      else this.off += (cand - this.off) * 0.005;
+      this.jit = Math.max(cand - this.off, this.jit * 0.97);
+    }
+    if (st !== null) for (const r of s.p) this.applyPlayerRow(r, st);
     // события раньше списка волков: `k` должен найти волка, которого в этом же кадре уже нет в списке
     if (s.e) for (const e of s.e) this.applyEvent(e, now);
-    this.applyWolves(s.w, now);
+    if (st !== null) this.applyWolves(s.w, st);
   }
 
   private nodePos(i: number) {
@@ -268,11 +462,12 @@ export class KingdomWorld {
         if (!n) return;
         this.res[idx] = left;
         this.shake.set(idx, now + 260);
+        const code = RES_OF_KIND[n.kind];
         for (let k = 0; k < 3; k++) {
-          this.pushFx({ kind: "chip", x: n.x, y: n.y, vx: (Math.random() - 0.5) * 90, vy: (Math.random() - 0.5) * 90, born: now, life: 500, code: n.kind === "tree" ? "w" : "s" });
+          this.pushFx({ kind: "chip", x: n.x, y: n.y, vx: (Math.random() - 0.5) * 90, vy: (Math.random() - 0.5) * 90, born: now, life: 500, code });
         }
         const p = this.players[slot];
-        if (p) this.pushFx({ kind: "fly", x: n.x, y: n.y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now, life: 320, code: n.kind === "tree" ? "w" : "s" });
+        if (p) this.pushFx({ kind: "fly", x: n.x, y: n.y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now, life: 320, code });
         break;
       }
       case "n":
@@ -291,6 +486,8 @@ export class KingdomWorld {
         const st = this.sites[id];
         if (st) {
           st.built = true;
+          st.level = 1;
+          st.have = {};
           st.builtAt = now;
         }
         if (SITES[id]) {
@@ -303,10 +500,63 @@ export class KingdomWorld {
         this.onNote?.({ kind: "built", site: id });
         break;
       }
-      case "C":
+      case "U": {
+        const id = e[1] as number;
+        const st = this.sites[id];
+        if (st) {
+          st.level = e[2] as number;
+          st.have = {};
+          st.builtAt = now;
+        }
+        if (SITES[id]) {
+          this.pushFx({ kind: "ring", x: SITES[id].x, y: SITES[id].y, vx: 0, vy: 0, born: now, life: 800 });
+          for (let k = 0; k < 6; k++) this.pushFx({ kind: "star", x: SITES[id].x + (k - 2.5) * 16, y: SITES[id].y, vx: 0, vy: -70, born: now, life: 700 });
+        }
+        this.onNote?.({ kind: "upgraded", site: id, level: e[2] as number });
+        break;
+      }
+      case "P": {
+        const st = this.sites[e[1] as number];
+        if (st) st.stock = e[2] as number;
+        break;
+      }
+      case "T": {
+        const [, slot, id, code] = e as [string, number, number, string];
+        const p = this.players[slot];
+        if (p && SITES[id]) this.pushFx({ kind: "fly", x: SITES[id].x, y: SITES[id].y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now, life: 380, code });
+        break;
+      }
+      case "S":
+        this.setStats((e as number[]).slice(1));
+        break;
+      case "t": {
+        const [, id, wid] = e as number[];
+        const w = this.wolves.get(wid);
+        if (w && SITES[id]) this.pushFx({ kind: "shot", x: SITES[id].x, y: SITES[id].y, x2: w.x, y2: w.y, vx: 0, vy: 0, born: now, life: 240 });
+        break;
+      }
+      case "C": {
+        const prev = this.chapter;
         this.chapter = e[1] as number;
+        this.walk = walkRects(this.chapter);
+        for (const t of TERRITORIES) {
+          if (t.chapter > prev && t.chapter <= this.chapter) {
+            this.territoryAt.set(t.id, now);
+            this.onNote?.({ kind: "territory", id: t.id });
+          }
+        }
         this.onNote?.({ kind: "chapter", chapter: e[1] as number });
         break;
+      }
+      case "z": {
+        const p = this.players[e[1] as number];
+        // свой замах уже показан сразу по нажатию
+        if (p && !(p.slot === this.you && now - p.swingAt < 350)) {
+          p.swingAt = now;
+          p.swingAng = e[2] as number;
+        }
+        break;
+      }
       case "a": {
         const w = this.wolves.get(e[2] as number);
         if (w) {
@@ -318,10 +568,28 @@ export class KingdomWorld {
       case "k": {
         const w = this.wolves.get(e[1] as number);
         if (w && e[2] === 1) {
-          this.pushFx({ kind: "ring", x: w.x, y: w.y, vx: 0, vy: 0, born: now, life: 600 });
-          this.onNote?.({ kind: "wolfDown" });
+          this.pushFx({ kind: "ring", x: w.x, y: w.y, vx: 0, vy: 0, born: now, life: w.boss ? 1200 : 600 });
+          this.onNote?.({ kind: w.boss ? "bossDown" : "wolfDown" });
         }
         this.wolves.delete(e[1] as number);
+        break;
+      }
+      case "D": {
+        const p = this.players[e[1] as number];
+        if (p) {
+          p.hp = 0;
+          this.pushFx({ kind: "ring", x: p.x, y: p.y, vx: 0, vy: 0, born: now, life: 900 });
+        }
+        this.onNote?.({ kind: "died", slot: e[1] as number });
+        break;
+      }
+      case "R": {
+        const p = this.players[e[1] as number];
+        if (p) {
+          p.hp = MAX_HP;
+          this.pushFx({ kind: "ring", x: p.x, y: p.y, vx: 0, vy: 0, born: now, life: 800 });
+        }
+        this.onNote?.({ kind: "respawn", slot: e[1] as number });
         break;
       }
       case "b":
@@ -332,55 +600,117 @@ export class KingdomWorld {
     }
   }
 
-  /** Побудований будинок твердий, як на сервері (виштовхуємо). */
+  /** Построенное здание твёрдое, как на сервере (выталкиваем). */
   private collide(p: PlayerView) {
-    p.x = Math.max(PLAYER_RADIUS, Math.min(WORLD - PLAYER_RADIUS, p.x));
-    p.y = Math.max(PLAYER_RADIUS, Math.min(WORLD - PLAYER_RADIUS, p.y));
     for (let i = 0; i < SITES.length; i++) {
       if (!this.sites[i].built) continue;
+      const R = SOLID_RADIUS[SITES[i].type] ?? 64;
       const dx = p.x - SITES[i].x;
       const dy = p.y - SITES[i].y;
       const d = Math.hypot(dx, dy) || 1;
-      if (d < SOLID_R) {
-        p.x = SITES[i].x + (dx / d) * SOLID_R;
-        p.y = SITES[i].y + (dy / d) * SOLID_R;
+      if (d < R) {
+        p.x = SITES[i].x + (dx / d) * R;
+        p.y = SITES[i].y + (dy / d) * R;
       }
     }
   }
 
-  /** Кадр: передбачення свого руху, інтерполяція решти, старіння ефектів. */
+  /** Лёгкое экспоненциальное сглаживание к цели (с учётом dt); большой разрыв - сразу. */
+  private follow(o: { x: number; y: number }, tx: number, ty: number, dt: number) {
+    const dx = tx - o.x;
+    const dy = ty - o.y;
+    if (dx * dx + dy * dy > 90000) {
+      o.x = tx;
+      o.y = ty;
+      return;
+    }
+    const k = 1 - Math.exp(-dt / REMOTE_SMOOTH);
+    o.x += dx * k;
+    o.y += dy * k;
+  }
+
+  /** Кадр: передбачення свого руху, інтерполяція решти за серверною шкалою часу, старіння ефектів. Усе за dt, без залежності від частоти кадрів. */
   update(now: number) {
-    const dt = Math.min(0.1, Math.max(0, (now - this.lastNow) / 1000));
+    const dtMs = Math.min(100, Math.max(0, now - this.lastNow));
+    const dt = dtMs / 1000;
     this.lastNow = now;
+    // затримка показу чужих: тік + джиттер; змінюється плавно, щоб не «тягнути» час
+    if (this.off !== null) {
+      const target = Math.min(320, Math.max(TICK_MS + 10, TICK_MS + this.jit + 10));
+      if (this.delay === 0) this.delay = target;
+      else {
+        const d = target - this.delay;
+        this.delay += Math.max(-0.1 * dtMs, Math.min(0.5 * dtMs, d));
+      }
+    }
+    const rt = this.off === null ? 0 : now - this.off - this.delay;
     for (const p of this.players) {
       if (!p) continue;
       if (p.slot === this.you) {
-        if (p.online && !p.stunned && this.inputPw > 0) {
-          p.x += Math.cos(this.inputAng) * this.speed * this.inputPw * dt;
-          p.y += Math.sin(this.inputAng) * this.speed * this.inputPw * dt;
+        if (p.online && !p.stunned && p.hp > 0 && this.inputPw > 0) {
+          const nx = p.x + Math.cos(this.inputAng) * this.speed * this.inputPw * dt;
+          const ny = p.y + Math.sin(this.inputAng) * this.speed * this.inputPw * dt;
+          [p.x, p.y] = moveWithin(this.walk, p.x, p.y, nx, ny);
           p.ang = this.inputAng;
           p.moving = true;
           this.collide(p);
+          // сервер уже стоїть, а ми ще йдемо (стіна/будівля на його боці): м'яко підтягуємо, не телепортуємо
+          if (p.srvStill && now - this.moveSince > STILL_GRACE_MS) {
+            const ex = p.tx - p.x;
+            const ey = p.ty - p.y;
+            if (Math.hypot(ex, ey) > PULL_DIST) {
+              const k = 1 - Math.exp(-dt * 4);
+              p.x += ex * k;
+              p.y += ey * k;
+            }
+          }
         } else {
           p.moving = false;
-          // зупинились: плавно сходимось із сервером
-          p.x += (p.tx - p.x) * Math.min(1, dt * 8);
-          p.y += (p.ty - p.y) * Math.min(1, dt * 8);
+          // зупинились: плавно сходимось із сервером, але лише коли він сам стоїть (інакше його позиція ще «в дорозі»)
+          if (p.srvStill) {
+            const k = 1 - Math.exp(-dt * 8);
+            p.x += (p.tx - p.x) * k;
+            p.y += (p.ty - p.y) * k;
+          }
         }
-      } else {
-        const k = Math.min(1.15, (now - p.t0) / TICK_MS);
-        p.x = p.fx + (p.tx - p.fx) * k;
-        p.y = p.fy + (p.ty - p.fy) * k;
+      } else if (this.off !== null) {
+        p.track.at(rt);
+        this.follow(p, p.track.rx, p.track.ry, dt);
+        p.moving = p.online && p.track.rmoving;
       }
       if (p.moving) p.phase += dt * 9;
     }
     for (const w of this.wolves.values()) {
-      const k = Math.min(1.15, (now - w.t0) / TICK_MS);
-      w.x = w.fx + (w.tx - w.fx) * k;
-      w.y = w.fy + (w.ty - w.fy) * k;
+      if (this.off === null) break;
+      w.track.at(rt);
+      const dx = w.track.rx - w.x;
+      const dy = w.track.ry - w.y;
+      if (dx * dx + dy * dy > 1) w.ang = Math.atan2(dy, dx);
+      this.follow(w, w.track.rx, w.track.ry, dt);
     }
-    this.fx = this.fx.filter((f) => now - f.born < f.life);
-    for (const [i, until] of this.shake) if (now > until) this.shake.delete(i);
+    // эффекты и тряска без создания массивов в каждом кадре
+    let j = 0;
+    for (let i = 0; i < this.fx.length; i++) if (now - this.fx[i].born < this.fx[i].life) this.fx[j++] = this.fx[i];
+    this.fx.length = j;
+    if (this.shake.size) for (const [i, until] of this.shake) if (now > until) this.shake.delete(i);
+  }
+
+  /** Достать/убрать свой меч сразу по нажатию; возвращает новое состояние. */
+  toggleArmed(now: number): boolean {
+    const p = this.me;
+    if (!p) return true;
+    p.armed = !p.armed;
+    p.armedAt = now;
+    return p.armed;
+  }
+
+  /** Свой замах мечом сразу по нажатию (без ожидания сервера); false - ещё перезаряжается. */
+  swing(now: number): boolean {
+    const p = this.me;
+    if (!p || !p.armed || !p.online || p.stunned || now - p.swingAt < SWING_COOLDOWN_MS) return false;
+    p.swingAt = now;
+    p.swingAng = p.ang;
+    return true;
   }
 
   /** Новий намір руху від джойстика/клавіатури. true - змінився суттєво (треба слати). */
@@ -389,6 +719,7 @@ export class KingdomWorld {
     if (da > Math.PI) da = Math.PI * 2 - da;
     const changed = Math.abs(pw - this.inputPw) > 0.04 || (pw > 0 && da > 0.04);
     if (changed) {
+      if (this.inputPw === 0 && pw > 0) this.moveSince = this.lastNow;
       this.inputAng = ang;
       this.inputPw = pw;
     }

@@ -2,7 +2,8 @@ import createSocket from "socket.io-client";
 import { getSocketPath } from "@/lib/apiBase";
 import type { SnapshotMsg, WelcomeMsg } from "./kingdomWorld";
 
-export type KingdomErrorCode = "full" | "busy" | "notfound" | "skin" | "taken" | "error" | "connect";
+export type KingdomErrorCode = "full" | "busy" | "notfound" | "skin" | "taken" | "error" | "connect" | "limit";
+export type KingdomClosedReason = "deleted" | "reset" | "left";
 type Sock = ReturnType<typeof createSocket>;
 
 export interface KingdomClientOpts {
@@ -15,9 +16,11 @@ export interface KingdomClientOpts {
   onError: (code: KingdomErrorCode) => void;
   /** Связь оборвалась/вернулась: UI показывает «Переподключаемся…». */
   onLink: (up: boolean) => void;
+  /** Королевство закрыто сервером (удалено/сброшено/вы вышли): вернуться в лобби. */
+  onClosed: (reason: KingdomClosedReason) => void;
 }
 
-type Entry = { ev: "kc" | "kk" | "kj"; body: { skin: number; code?: string } };
+type Entry = { ev: "kc" | "kk" | "kj"; body: { skin: number; code?: string; mode?: "solo" | "coop"; name?: string } };
 
 /** Тонкий клиент `/kingdom`: вход, ввод [угол, сила] (с keepalive), автоповтор входа после обрыва. Состояние мира - в KingdomWorld. */
 export class KingdomClient {
@@ -54,14 +57,20 @@ export class KingdomClient {
     s.on("s", (m: SnapshotMsg) => o.onSnapshot(m));
     s.on("pj", (m: Parameters<KingdomClientOpts["onPartner"]>[0]) => o.onPartner(m));
     s.on("r", (m: Parameters<KingdomClientOpts["onReward"]>[0]) => o.onReward(m));
-    s.on("e", (m: { code?: string }) => {
+    s.on("e", (m: { code?: string; reason?: KingdomClosedReason }) => {
+      if (m?.code === "closed") {
+        this.entry = null;
+        this.joined = false;
+        o.onClosed(m.reason ?? "deleted");
+        return;
+      }
       const code = (m?.code ?? "error") as KingdomErrorCode;
       if (code === "taken") this.dispose();
       o.onError(code);
     });
     this.keepalive = setInterval(() => {
       // пока тянем джойстик - повторяем намерение, иначе сервер сочтёт ввод брошенным
-      if (this.lastSent.pw > 0 && Date.now() - this.lastSent.at > 400) this.sendInput(this.lastSent.ang, this.lastSent.pw, true);
+      if (this.lastSent.pw > 0 && Date.now() - this.lastSent.at > 400) this.sendInput(this.lastSent.ang, this.lastSent.pw);
     }, 400);
   }
 
@@ -70,23 +79,66 @@ export class KingdomClient {
     this.socket.emit(e.ev, e.body);
   }
 
-  create(skin: number) {
-    this.enter({ ev: "kc", body: { skin } });
+  /** Новое королевство выбранного режима. */
+  create(skin: number, mode: "solo" | "coop", name: string) {
+    this.enter({ ev: "kc", body: { skin, mode, name } });
   }
-  resume(skin: number) {
-    this.enter({ ev: "kk", body: { skin } });
+  /** Продолжить конкретное сохранение. */
+  open(code: string, skin: number) {
+    this.enter({ ev: "kk", body: { skin, code } });
   }
   join(code: string, skin: number) {
     this.enter({ ev: "kj", body: { skin, code } });
   }
 
-  /** Намерение движения. Шлём при изменении (не чаще ~20/с) и как keepalive. */
-  sendInput(ang: number, pw: number, force = false) {
+  private pending: { ang: number; pw: number } | null = null;
+  private pendingTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Намерение движения. Старт/стоп уходят сразу; изменения направления при движении - не чаще раза в 50 мс
+   * (последнее значение не теряется: уходит отложенно). Так палец, ведущий джойстик на 60-120 Гц, не заваливает сокет.
+   */
+  sendInput(ang: number, pw: number) {
     if (!this.socket.connected || !this.joined) return;
     const now = Date.now();
-    if (!force && now - this.lastSent.at < 50) return;
+    const urgent = pw === 0 || this.lastSent.pw === 0;
+    const wait = 50 - (now - this.lastSent.at);
+    if (!urgent && wait > 0) {
+      this.queue(ang, pw, wait);
+      return;
+    }
+    this.emitInput(ang, pw, now);
+  }
+
+  private queue(ang: number, pw: number, wait: number) {
+    this.pending = { ang, pw };
+    if (this.pendingTimer) return;
+    this.pendingTimer = setTimeout(() => {
+      this.pendingTimer = null;
+      const p = this.pending;
+      this.pending = null;
+      if (p && this.socket.connected && this.joined) this.emitInput(p.ang, p.pw, Date.now());
+    }, wait);
+  }
+
+  private emitInput(ang: number, pw: number, now: number) {
+    this.pending = null;
+    if (this.pendingTimer) {
+      clearTimeout(this.pendingTimer);
+      this.pendingTimer = null;
+    }
     this.lastSent = { ang, pw, at: now };
     this.socket.emit("i", [Math.round(ang * 1000) / 1000, Math.round(pw * 100) / 100]);
+  }
+
+  /** Достать/убрать меч. */
+  equip(armed: boolean) {
+    if (this.socket.connected && this.joined) this.socket.emit("q", armed);
+  }
+
+  /** Змах мечем (кнопка/пробіл). Кулдаун рахує сервер. */
+  swing() {
+    if (this.socket.connected && this.joined) this.socket.emit("z");
   }
 
   leave() {
@@ -99,6 +151,7 @@ export class KingdomClient {
     if (this.disposed) return;
     this.disposed = true;
     if (this.keepalive) clearInterval(this.keepalive);
+    if (this.pendingTimer) clearTimeout(this.pendingTimer);
     this.socket.emit("x");
     this.socket.disconnect();
   }

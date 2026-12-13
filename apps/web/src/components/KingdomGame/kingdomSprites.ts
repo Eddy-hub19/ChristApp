@@ -1,4 +1,4 @@
-import { ISO_X, ISO_Y, WORLD, rng } from "./kingdomMap";
+import { ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
 
 /**
  * Процедурні спрайти «Королівства»: деревʼя, пеньки, каміння, будинки, острів-земля. Усе малюється один раз у offscreen-canvas
@@ -149,7 +149,8 @@ interface HouseStyle {
 }
 
 /** Ізометричний будинок: основа - ромб (півширина a, піввисота b), дві стіни, двосхилий дах-піраміда. */
-function house(style: HouseStyle, extra: (g: CanvasRenderingContext2D, cx: number, by: number, s: HouseStyle) => void): Sprite {
+type Hook = (g: CanvasRenderingContext2D, cx: number, by: number, s: HouseStyle) => void;
+function house(style: HouseStyle, extra: Hook, over?: Hook): Sprite {
   const { a, b, h, roofH } = style;
   const W = a * 2 + 30;
   const H = h + roofH + b * 2 + 30;
@@ -209,6 +210,7 @@ function house(style: HouseStyle, extra: (g: CanvasRenderingContext2D, cx: numbe
   g.moveTo(Bw[0], Bw[1]);
   g.lineTo(apex[0], apex[1]);
   g.stroke();
+  over?.(g, cx, by, style);
   return { cv, ax: cx, ay: by + b * 0.55, k: 1 / SS };
 }
 
@@ -329,60 +331,453 @@ export function resIcon(code: string): Sprite {
   return { cv, ax: 10, ay: 8, k: 1 / SS };
 }
 
+/** Ягодный куст: зелёный холмик с ягодами (еда). */
+export function bushSprite(variant: number): Sprite {
+  const { cv, g } = make(70, 56);
+  shadow(g, 35, 46, 26, 8);
+  const berry = ["#d9363e", "#8a4fd1", "#e8892b"][variant % 3];
+  for (const [x, y, r] of [[22, 34, 15], [48, 34, 15], [35, 26, 18]] as [number, number, number][]) blob(g, x, y, r, "#3f8f4a", "#7ccb6a");
+  g.fillStyle = berry;
+  for (const [x, y] of [[26, 30], [40, 22], [48, 34], [32, 38], [20, 38], [44, 28]]) {
+    g.beginPath();
+    g.arc(x, y, 3.4, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "rgba(255,255,255,0.55)";
+    g.fillRect(x - 1.2, y - 1.6, 1.4, 1.4);
+    g.fillStyle = berry;
+  }
+  return { cv, ax: 35, ay: 46, k: 1 / SS };
+}
+
+export function bushStubSprite(): Sprite {
+  const { cv, g } = make(50, 36);
+  shadow(g, 25, 28, 16, 5, 0.16);
+  g.strokeStyle = "#7a5a34";
+  g.lineWidth = 2;
+  for (const [x, y] of [[18, 22], [25, 18], [32, 22]]) {
+    g.beginPath();
+    g.moveTo(25, 28);
+    g.lineTo(x, y);
+    g.stroke();
+  }
+  return { cv, ax: 25, ay: 28, k: 1 / SS };
+}
+
+/** Железная руда: тёмная порода с рыжими/голубыми прожилками. */
+export function oreSprite(variant: number): Sprite {
+  const { cv, g } = make(80, 64);
+  shadow(g, 40, 54, 28, 9);
+  const p: [number, number][][] = [
+    [[12, 50], [10, 32], [24, 16], [44, 12], [62, 22], [70, 40], [62, 52]],
+    [[10, 50], [16, 28], [32, 14], [54, 16], [68, 30], [72, 48], [58, 54]],
+  ];
+  const q = p[variant % 2];
+  const grd = g.createLinearGradient(20, 10, 64, 54);
+  grd.addColorStop(0, "#6b727d");
+  grd.addColorStop(1, "#383d46");
+  g.fillStyle = grd;
+  g.beginPath();
+  g.moveTo(q[0][0], q[0][1]);
+  for (const [x, y] of q.slice(1)) g.lineTo(x, y);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = "rgba(20,25,30,0.5)";
+  g.lineWidth = 1.5;
+  g.stroke();
+  for (const [x, y, c] of [[30, 28, "#e8a24c"], [46, 22, "#7fc6f0"], [50, 38, "#e8a24c"], [26, 42, "#7fc6f0"]] as [number, number, string][]) {
+    g.fillStyle = c;
+    g.beginPath();
+    g.moveTo(x, y - 6);
+    g.lineTo(x + 5, y);
+    g.lineTo(x, y + 6);
+    g.lineTo(x - 5, y);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "rgba(255,255,255,0.5)";
+    g.fillRect(x - 1, y - 3, 2, 2);
+  }
+  return { cv, ax: 40, ay: 54, k: 1 / SS };
+}
+
+const wood = (g: CanvasRenderingContext2D, x: number, y: number, n: number) => {
+  // штабель брёвен
+  for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / 3);
+    const col = i % 3;
+    g.fillStyle = "#9a6a3c";
+    g.beginPath();
+    g.roundRect(x + col * 11 - (row % 2) * 5, y - row * 8, 18, 8, 4);
+    g.fill();
+    g.fillStyle = "#d9b27c";
+    g.beginPath();
+    g.ellipse(x + col * 11 - (row % 2) * 5 + 16, y - row * 8 + 4, 2.4, 3.8, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+};
+
+export function sawmillSprite(): Sprite {
+  return house(
+    { a: 72, b: 36, h: 32, roofH: 30, wallL: "#c8a06a", wallR: "#b08850", roofL: "#6f8c5a", roofR: "#587547" },
+    (g, cx, by, s) => {
+      // открытый проём и циркулярная пила на правой стене
+      g.fillStyle = "#4b3018";
+      g.beginPath();
+      g.moveTo(cx + 12, by + s.b * 0.85);
+      g.lineTo(cx + 46, by + s.b * 0.45);
+      g.lineTo(cx + 46, by + s.b * 0.45 - 22);
+      g.lineTo(cx + 12, by + s.b * 0.85 - 22);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "#c9d0d8";
+      g.beginPath();
+      g.arc(cx + 56, by + 2, 13, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = "#7d8590";
+      g.lineWidth = 1.5;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(cx + 56 + Math.cos(a) * 5, by + 2 + Math.sin(a) * 5);
+        g.lineTo(cx + 56 + Math.cos(a) * 13, by + 2 + Math.sin(a) * 13);
+        g.stroke();
+      }
+      wood(g, cx - 78, by + 30, 6);
+    },
+  );
+}
+
+export function farmSprite(): Sprite {
+  return house(
+    { a: 66, b: 33, h: 42, roofH: 42, wallL: "#d7584a", wallR: "#b8453a", roofL: "#8c6a44", roofR: "#755634" },
+    (g, cx, by, s) => {
+      // двустворчатые ворота сарая и белый крест
+      g.fillStyle = "#f4e9d6";
+      g.beginPath();
+      g.moveTo(cx + 10, by + s.b * 0.8);
+      g.lineTo(cx + 42, by + s.b * 0.42);
+      g.lineTo(cx + 42, by + s.b * 0.42 - 26);
+      g.lineTo(cx + 10, by + s.b * 0.8 - 26);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = "#b8453a";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(cx + 10, by + s.b * 0.8);
+      g.lineTo(cx + 42, by + s.b * 0.42 - 26);
+      g.moveTo(cx + 42, by + s.b * 0.42);
+      g.lineTo(cx + 10, by + s.b * 0.8 - 26);
+      g.stroke();
+      // тюки сена
+      for (const [x, y] of [[-70, 26], [-56, 30]]) {
+        g.fillStyle = "#e6c15a";
+        g.beginPath();
+        g.roundRect(cx + x, by + y, 20, 14, 4);
+        g.fill();
+        g.strokeStyle = "#b8923a";
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(cx + x + 7, by + y);
+        g.lineTo(cx + x + 7, by + y + 14);
+        g.moveTo(cx + x + 14, by + y);
+        g.lineTo(cx + x + 14, by + y + 14);
+        g.stroke();
+      }
+    },
+  );
+}
+
+export function bakerySprite(): Sprite {
+  return house(
+    { a: 62, b: 31, h: 40, roofH: 34, wallL: "#f6e7cf", wallR: "#e5cfa6", roofL: "#d9843a", roofR: "#b86b2b" },
+    (g, cx, by, s) => {
+      // арочное окно-прилавок и вывеска-булка
+      g.fillStyle = "#f6c76a";
+      g.beginPath();
+      g.moveTo(cx + 12, by + s.b * 0.78);
+      g.lineTo(cx + 40, by + s.b * 0.46);
+      g.lineTo(cx + 40, by + s.b * 0.46 - 22);
+      g.lineTo(cx + 12, by + s.b * 0.78 - 22);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "#c58a3a";
+      g.beginPath();
+      g.ellipse(cx - 28, by - 2, 12, 8, -0.4, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#e7b36b";
+      g.beginPath();
+      g.ellipse(cx - 28, by - 4, 10, 6, -0.4, 0, Math.PI * 2);
+      g.fill();
+    },
+    (g, cx, by, s) => {
+      // труба
+      g.fillStyle = "#8a6a55";
+      g.fillRect(cx + 18, by - s.h - s.roofH * 0.9 - 8, 12, 22);
+      g.fillStyle = "#6b5040";
+      g.fillRect(cx + 16, by - s.h - s.roofH * 0.9 - 11, 16, 5);
+    },
+  );
+}
+
+export function forgeSprite(): Sprite {
+  return house(
+    { a: 66, b: 33, h: 38, roofH: 26, wallL: "#7d8590", wallR: "#656c76", roofL: "#454b54", roofR: "#383d45" },
+    (g, cx, by, s) => {
+      // пылающий зев горна
+      const grd = g.createRadialGradient(cx + 28, by + 6, 2, cx + 28, by + 6, 24);
+      grd.addColorStop(0, "#fff3b0");
+      grd.addColorStop(0.5, "#f08a2c");
+      grd.addColorStop(1, "#7a2a10");
+      g.fillStyle = grd;
+      g.beginPath();
+      g.moveTo(cx + 12, by + s.b * 0.8);
+      g.lineTo(cx + 44, by + s.b * 0.44);
+      g.lineTo(cx + 44, by + s.b * 0.44 - 24);
+      g.lineTo(cx + 12, by + s.b * 0.8 - 24);
+      g.closePath();
+      g.fill();
+      // наковальня
+      g.fillStyle = "#2f343b";
+      g.beginPath();
+      g.roundRect(cx - 62, by + 26, 22, 8, 2);
+      g.fill();
+      g.fillRect(cx - 54, by + 32, 6, 8);
+    },
+    (g, cx, by, s) => {
+      g.fillStyle = "#4b5059";
+      g.fillRect(cx - 26, by - s.h - s.roofH * 0.8 - 12, 12, 26);
+      g.fillStyle = "#2f343b";
+      g.fillRect(cx - 28, by - s.h - s.roofH * 0.8 - 15, 16, 5);
+    },
+  );
+}
+
+export function towerSprite(): Sprite {
+  return house(
+    { a: 34, b: 17, h: 92, roofH: 38, wallL: "#d3d6dc", wallR: "#b4b8c0", roofL: "#4f7fb8", roofR: "#3d6a9e" },
+    (g, cx, by, s) => {
+      // бойница и каменная кладка
+      g.fillStyle = "#3a3f47";
+      g.fillRect(cx + 10, by - 56, 6, 16);
+      g.strokeStyle = "rgba(0,0,0,0.14)";
+      g.lineWidth = 1;
+      for (let i = 1; i < 6; i++) {
+        g.beginPath();
+        g.moveTo(cx - 34, by - i * 15 + 4);
+        g.lineTo(cx, by + s.b - i * 15 + 4);
+        g.lineTo(cx + 34, by - i * 15 + 4);
+        g.stroke();
+      }
+    },
+    (g, cx, by, s) => {
+      // флажок на шпиле
+      const ty = by - s.h - s.roofH;
+      g.strokeStyle = "#5a3a20";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(cx, ty);
+      g.lineTo(cx, ty - 22);
+      g.stroke();
+      g.fillStyle = "#e5534b";
+      g.beginPath();
+      g.moveTo(cx, ty - 22);
+      g.lineTo(cx + 16, ty - 17);
+      g.lineTo(cx, ty - 12);
+      g.closePath();
+      g.fill();
+    },
+  );
+}
+
+export function castleSprite(): Sprite {
+  return house(
+    { a: 100, b: 50, h: 62, roofH: 58, wallL: "#e4e0d6", wallR: "#c9c4b6", roofL: "#4a74b0", roofR: "#3b5f94" },
+    (g, cx, by, s) => {
+      // ворота-арка и бойницы
+      g.fillStyle = "#6b4526";
+      g.beginPath();
+      g.moveTo(cx + 18, by + s.b * 0.86);
+      g.lineTo(cx + 62, by + s.b * 0.42);
+      g.lineTo(cx + 62, by + s.b * 0.42 - 34);
+      g.lineTo(cx + 18, by + s.b * 0.86 - 34);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = "#3a2410";
+      g.lineWidth = 1.4;
+      for (let i = 1; i < 5; i++) {
+        const t = i / 5;
+        g.beginPath();
+        g.moveTo(cx + 18 + 44 * t, by + s.b * 0.86 - 44 * t * 0.5 * 1.0);
+        g.lineTo(cx + 18 + 44 * t, by + s.b * 0.86 - 34 - 44 * t * 0.5 * 1.0);
+        g.stroke();
+      }
+      g.fillStyle = "#3a3f47";
+      for (const x of [-60, -36, -12]) g.fillRect(cx + x, by - 32 + (x + 60) * 0.3, 6, 14);
+      // боковые башенки
+      for (const sx of [-1, 1]) {
+        const tx = cx + sx * (s.a + 6);
+        g.fillStyle = sx < 0 ? "#e4e0d6" : "#c9c4b6";
+        g.fillRect(tx - 14, by - 74, 28, 74);
+        g.fillStyle = "#4a74b0";
+        g.beginPath();
+        g.moveTo(tx - 18, by - 74);
+        g.lineTo(tx, by - 112);
+        g.lineTo(tx + 18, by - 74);
+        g.closePath();
+        g.fill();
+      }
+    },
+    (g, cx, by, s) => {
+      const ty = by - s.h - s.roofH;
+      g.strokeStyle = "#5a3a20";
+      g.lineWidth = 2.4;
+      g.beginPath();
+      g.moveTo(cx, ty);
+      g.lineTo(cx, ty - 30);
+      g.stroke();
+      g.fillStyle = "#e0112b";
+      g.beginPath();
+      g.moveTo(cx, ty - 30);
+      g.lineTo(cx + 22, ty - 23);
+      g.lineTo(cx, ty - 16);
+      g.closePath();
+      g.fill();
+    },
+  );
+}
+
+/* ---------------------------------------------------------------- острова ---- */
+
+export interface Layer {
+  cv: HTMLCanvasElement;
+  /** Isо-координаты левого верхнего угла полотна и масштаб (пиксель полотна -> iso-единицы). */
+  sx0: number;
+  sy0: number;
+  k: number;
+}
+
+const GS = 0.7;
+const FENCE_IN = 26;
+const P = (x: number, y: number): [number, number] => [(x - y) * ISO_X, (x + y) * ISO_Y];
+
+/** Проёмы забора острова: где к нему подходят мосты (с обеих сторон моста). Интервалы вдоль края в мировых координатах. */
+export function fenceGaps(terr: number): { edge: "n" | "s" | "e" | "w"; a: number; b: number }[] {
+  const out: { edge: "n" | "s" | "e" | "w"; a: number; b: number }[] = [];
+  for (const t of TERRITORIES) {
+    if (!t.bridge) continue;
+    const r = t.bridge.rect;
+    const from = TERRITORIES[t.bridge.from].rect;
+    if (t.bridge.axis === "x") {
+      if (t.id === terr) out.push({ edge: "w", a: r.y0 - 12, b: r.y1 + 12 });
+      if (t.bridge.from === terr) out.push({ edge: "e", a: r.y0 - 12, b: r.y1 + 12 });
+    } else {
+      if (t.id === terr) out.push({ edge: "n", a: r.x0 - 12, b: r.x1 + 12 });
+      if (t.bridge.from === terr) out.push({ edge: "s", a: r.x0 - 12, b: r.x1 + 12 });
+    }
+    void from;
+  }
+  return out;
+}
+
+function fenceEdge(g: CanvasRenderingContext2D, pts: (t: number) => [number, number], len: number, gaps: [number, number][]) {
+  // участки забора без проёмов
+  const cuts: [number, number][] = [];
+  let cur = 0;
+  for (const [a, b] of [...gaps].sort((x, y) => x[0] - y[0])) {
+    if (a > cur) cuts.push([cur, a]);
+    cur = Math.max(cur, b);
+  }
+  if (cur < len) cuts.push([cur, len]);
+  g.lineCap = "round";
+  for (const [a, b] of cuts) {
+    const n = Math.max(1, Math.round((b - a) / 50));
+    const pp: [number, number][] = [];
+    for (let i = 0; i <= n; i++) pp.push(pts(a + ((b - a) * i) / n));
+    g.strokeStyle = "rgba(60,35,15,0.28)";
+    g.lineWidth = 5;
+    g.beginPath();
+    pp.forEach(([x, y], i) => (i ? g.lineTo(x, y + 3) : g.moveTo(x, y + 3)));
+    g.stroke();
+    for (const h of [10, 20]) {
+      g.strokeStyle = h === 20 ? "#c99a62" : "#b0824d";
+      g.lineWidth = 4;
+      g.beginPath();
+      pp.forEach(([x, y], i) => (i ? g.lineTo(x, y - h) : g.moveTo(x, y - h)));
+      g.stroke();
+    }
+    for (const [x, y] of pp) {
+      g.strokeStyle = "#8a5d33";
+      g.lineWidth = 6;
+      g.beginPath();
+      g.moveTo(x, y + 2);
+      g.lineTo(x, y - 26);
+      g.stroke();
+      g.strokeStyle = "#d9b27c";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(x - 0.5, y - 25);
+      g.lineTo(x - 0.5, y - 26);
+      g.stroke();
+    }
+  }
+}
+
 /**
- * Земля острова одним offscreen-полотном: «пливучий острів» (земляний бік), трава з клітинками й травинками, квіти, плями, площа
- * по центру. Малюється за seed, тому в обох гравців однакова (але лише декор: ігрових обʼєктів тут нема).
+ * Остров территории одним offscreen-полотном: земляной бок, трава с клеточками, пятна, площадки под здания, травинки и цветы, забор по
+ * краю с проёмами под мосты. Для территории 0 - площадь у точки появления. Декор зависит от seed и номера острова.
  */
-export function groundSprite(seed: number): { cv: HTMLCanvasElement; ox: number; oy: number; k: number } {
-  const GS = 0.7;
-  const wPx = WORLD * 2 * ISO_X; // 2560
-  const hPx = WORLD * 2 * ISO_Y; // 1280
+export function islandSprite(terr: number, seed: number): Layer {
+  const R = TERRITORIES[terr].rect;
   const thick = 46;
   const pad = 30;
+  const padTop = 44;
+  const corners = [P(R.x0, R.y0), P(R.x1, R.y0), P(R.x1, R.y1), P(R.x0, R.y1)];
+  const minSx = Math.min(...corners.map((c) => c[0])) - pad;
+  const maxSx = Math.max(...corners.map((c) => c[0])) + pad;
+  const minSy = Math.min(...corners.map((c) => c[1])) - padTop;
+  const maxSy = Math.max(...corners.map((c) => c[1])) + thick + pad;
   const cv = document.createElement("canvas");
-  cv.width = Math.ceil((wPx + pad * 2) * GS);
-  cv.height = Math.ceil((hPx + thick + pad * 2) * GS);
+  cv.width = Math.ceil((maxSx - minSx) * GS);
+  cv.height = Math.ceil((maxSy - minSy) * GS);
   const g = cv.getContext("2d")!;
   g.scale(GS, GS);
-  g.translate(wPx / 2 + pad, pad); // iso sx=0 -> центр, sy=0 -> верх
-  const P = (x: number, y: number): [number, number] => [(x - y) * ISO_X, (x + y) * ISO_Y];
+  g.translate(-minSx, -minSy);
   const diamond = (dy = 0) => {
     g.beginPath();
-    const pts = [P(0, 0), P(WORLD, 0), P(WORLD, WORLD), P(0, WORLD)];
+    const pts = [P(R.x0, R.y0), P(R.x1, R.y0), P(R.x1, R.y1), P(R.x0, R.y1)];
     g.moveTo(pts[0][0], pts[0][1] + dy);
     for (const p of pts.slice(1)) g.lineTo(p[0], p[1] + dy);
     g.closePath();
   };
-  // земляний бік
-  const earth = g.createLinearGradient(0, hPx / 2, 0, hPx + thick);
+  // земляной бок
+  const ll = P(R.x0, R.y1);
+  const bb = P(R.x1, R.y1);
+  const rr = P(R.x1, R.y0);
+  const tl = P(R.x0, R.y0);
+  const earth = g.createLinearGradient(0, ll[1], 0, bb[1] + thick);
   earth.addColorStop(0, "#8b6a45");
   earth.addColorStop(1, "#5d452c");
   g.fillStyle = earth;
   g.beginPath();
-  const bl = P(0, WORLD);
-  const br = P(WORLD, WORLD);
-  const rr = P(WORLD, 0);
-  const ll = P(0, 0);
-  g.moveTo(ll[0], ll[1]);
-  g.lineTo(bl[0], bl[1]);
-  g.lineTo(br[0], br[1]);
+  g.moveTo(tl[0], tl[1]);
+  g.lineTo(ll[0], ll[1]);
+  g.lineTo(bb[0], bb[1]);
   g.lineTo(rr[0], rr[1]);
   g.lineTo(rr[0], rr[1] + thick);
-  g.lineTo(br[0], br[1] + thick);
-  g.lineTo(bl[0], bl[1] + thick);
+  g.lineTo(bb[0], bb[1] + thick);
   g.lineTo(ll[0], ll[1] + thick);
+  g.lineTo(tl[0], tl[1] + thick);
   g.closePath();
   g.fill();
-  g.fillStyle = "rgba(0,0,0,0.18)"; // правий бік темніший
+  g.fillStyle = "rgba(0,0,0,0.18)";
   g.beginPath();
-  g.moveTo(br[0], br[1]);
+  g.moveTo(bb[0], bb[1]);
   g.lineTo(rr[0], rr[1]);
   g.lineTo(rr[0], rr[1] + thick);
-  g.lineTo(br[0], br[1] + thick);
+  g.lineTo(bb[0], bb[1] + thick);
   g.closePath();
   g.fill();
   // трава
-  const grass = g.createLinearGradient(0, 0, 0, hPx);
+  const grass = g.createLinearGradient(0, tl[1], 0, bb[1]);
   grass.addColorStop(0, "#8fd16a");
   grass.addColorStop(1, "#6bbd55");
   diamond();
@@ -391,15 +786,16 @@ export function groundSprite(seed: number): { cv: HTMLCanvasElement; ox: number;
   g.save();
   diamond();
   g.clip();
-  // клітинки (дуже ніжні)
   const cell = 100;
-  for (let ix = 0; ix < WORLD / cell; ix++) {
-    for (let iy = 0; iy < WORLD / cell; iy++) {
+  for (let ix = 0; ix < Math.ceil((R.x1 - R.x0) / cell); ix++) {
+    for (let iy = 0; iy < Math.ceil((R.y1 - R.y0) / cell); iy++) {
       if ((ix + iy) % 2) continue;
-      const a = P(ix * cell, iy * cell);
-      const b = P((ix + 1) * cell, iy * cell);
-      const c = P((ix + 1) * cell, (iy + 1) * cell);
-      const d = P(ix * cell, (iy + 1) * cell);
+      const x = R.x0 + ix * cell;
+      const y = R.y0 + iy * cell;
+      const a = P(x, y);
+      const b = P(x + cell, y);
+      const c = P(x + cell, y + cell);
+      const d = P(x, y + cell);
       g.fillStyle = "rgba(255,255,255,0.05)";
       g.beginPath();
       g.moveTo(a[0], a[1]);
@@ -410,33 +806,40 @@ export function groundSprite(seed: number): { cv: HTMLCanvasElement; ox: number;
       g.fill();
     }
   }
-  const r = rng(seed ^ 0x51ed270b);
-  // великі м'які плями світла/тіні
-  for (let i = 0; i < 26; i++) {
-    const [x, y] = P(r() * WORLD, r() * WORLD);
+  const r = rng(seed ^ 0x51ed270b ^ (terr * 0x9e37));
+  const w = R.x1 - R.x0;
+  const h = R.y1 - R.y0;
+  const rx = () => R.x0 + r() * w;
+  const ry = () => R.y0 + r() * h;
+  const blobs = Math.round((26 * w * h) / (1600 * 1600)) + 6;
+  for (let i = 0; i < blobs; i++) {
+    const [x, y] = P(rx(), ry());
     const rad = 90 + r() * 160;
     const gr = g.createRadialGradient(x, y, 0, x, y, rad);
-    const dark = r() < 0.5;
-    gr.addColorStop(0, dark ? "rgba(40,110,50,0.16)" : "rgba(220,255,160,0.18)");
+    gr.addColorStop(0, r() < 0.5 ? "rgba(40,110,50,0.16)" : "rgba(220,255,160,0.18)");
     gr.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = gr;
     g.beginPath();
     g.ellipse(x, y, rad, rad * 0.5, 0, 0, Math.PI * 2);
     g.fill();
   }
-  // стежка-площа в центрі
-  const [px, py] = P(800, 820);
-  const sq = g.createRadialGradient(px, py, 10, px, py, 230);
-  sq.addColorStop(0, "rgba(231,205,150,0.95)");
-  sq.addColorStop(0.7, "rgba(222,196,142,0.8)");
-  sq.addColorStop(1, "rgba(222,196,142,0)");
-  g.fillStyle = sq;
-  g.beginPath();
-  g.ellipse(px, py, 230, 115, 0, 0, Math.PI * 2);
-  g.fill();
-  // травинки й квіти
-  for (let i = 0; i < 900; i++) {
-    const [x, y] = P(r() * WORLD, r() * WORLD);
+  // площадка-«площадь» (начальный остров) и земляные пятна под будущие здания
+  const dirt = (wx: number, wy: number, rad: number) => {
+    const [px, py] = P(wx, wy);
+    const sq = g.createRadialGradient(px, py, 6, px, py, rad);
+    sq.addColorStop(0, "rgba(231,205,150,0.95)");
+    sq.addColorStop(0.7, "rgba(222,196,142,0.75)");
+    sq.addColorStop(1, "rgba(222,196,142,0)");
+    g.fillStyle = sq;
+    g.beginPath();
+    g.ellipse(px, py, rad, rad / 2, 0, 0, Math.PI * 2);
+    g.fill();
+  };
+  if (terr === 0) dirt(SPAWN.x, SPAWN.y, 230);
+  for (const s of SITES) if (s.territory === terr && s.id > 1) dirt(s.x, s.y, s.type === "castle" ? 190 : 120);
+  const tufts = Math.round((900 * w * h) / (1600 * 1600)) + 80;
+  for (let i = 0; i < tufts; i++) {
+    const [x, y] = P(rx(), ry());
     g.strokeStyle = r() < 0.5 ? "rgba(40,120,40,0.35)" : "rgba(200,255,140,0.4)";
     g.lineWidth = 1.4;
     g.beginPath();
@@ -447,8 +850,9 @@ export function groundSprite(seed: number): { cv: HTMLCanvasElement; ox: number;
     g.stroke();
   }
   const flowers = ["#fff3b0", "#ffd0e0", "#ffffff", "#ffc8a0"];
-  for (let i = 0; i < 130; i++) {
-    const [x, y] = P(r() * WORLD, r() * WORLD);
+  const nf = Math.round((130 * w * h) / (1600 * 1600)) + 20;
+  for (let i = 0; i < nf; i++) {
+    const [x, y] = P(rx(), ry());
     g.fillStyle = flowers[Math.floor(r() * flowers.length)];
     g.beginPath();
     g.arc(x, y, 2.6, 0, Math.PI * 2);
@@ -459,10 +863,93 @@ export function groundSprite(seed: number): { cv: HTMLCanvasElement; ox: number;
     g.fill();
   }
   g.restore();
-  // світла кромка
   diamond();
   g.strokeStyle = "rgba(255,255,255,0.4)";
   g.lineWidth = 3;
   g.stroke();
-  return { cv, ox: wPx / 2 + pad, oy: pad, k: 1 / GS };
+  // забор по периметру (чёткая граница, за неё не выйти) с проёмами под мосты
+  const gaps = fenceGaps(terr);
+  const IN = FENCE_IN;
+  const gapsOf = (edge: string) => gaps.filter((x) => x.edge === edge);
+  const edge = (e: "n" | "e" | "s" | "w", from: [number, number], to: [number, number], base: number) => {
+    const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const cut = gapsOf(e).map((x) => [x.a - base, x.b - base] as [number, number]);
+    fenceEdge(g, (t) => P(from[0] + ((to[0] - from[0]) * t) / len, from[1] + ((to[1] - from[1]) * t) / len), len, cut);
+  };
+  edge("n", [R.x0 + IN, R.y0 + IN], [R.x1 - IN, R.y0 + IN], R.x0 + IN);
+  edge("w", [R.x0 + IN, R.y0 + IN], [R.x0 + IN, R.y1 - IN], R.y0 + IN);
+  edge("e", [R.x1 - IN, R.y0 + IN], [R.x1 - IN, R.y1 - IN], R.y0 + IN);
+  edge("s", [R.x0 + IN, R.y1 - IN], [R.x1 - IN, R.y1 - IN], R.x0 + IN);
+  return { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
+}
+
+/** Деревянный мост между островами. */
+export function bridgeSprite(terr: number): Layer {
+  const t = TERRITORIES[terr];
+  const r: Rect = t.bridge!.rect;
+  const corners = [P(r.x0, r.y0), P(r.x1, r.y0), P(r.x1, r.y1), P(r.x0, r.y1)];
+  const pad = 20;
+  const minSx = Math.min(...corners.map((c) => c[0])) - pad;
+  const maxSx = Math.max(...corners.map((c) => c[0])) + pad;
+  const minSy = Math.min(...corners.map((c) => c[1])) - pad - 20;
+  const maxSy = Math.max(...corners.map((c) => c[1])) + pad + 20;
+  const cv = document.createElement("canvas");
+  cv.width = Math.ceil((maxSx - minSx) * GS);
+  cv.height = Math.ceil((maxSy - minSy) * GS);
+  const g = cv.getContext("2d")!;
+  g.scale(GS, GS);
+  g.translate(-minSx, -minSy);
+  const quad = (dy: number, fill: string) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(corners[0][0], corners[0][1] + dy);
+    for (const c of corners.slice(1)) g.lineTo(c[0], c[1] + dy);
+    g.closePath();
+    g.fill();
+  };
+  quad(14, "#5d452c"); // боковая плоскость настила
+  quad(0, "#c99a62");
+  // доски поперёк движения
+  g.strokeStyle = "rgba(90,58,30,0.55)";
+  g.lineWidth = 1.5;
+  const along = t.bridge!.axis === "x" ? r.x1 - r.x0 : r.y1 - r.y0;
+  const n = Math.round(along / 18);
+  for (let i = 1; i < n; i++) {
+    const f = i / n;
+    const a = t.bridge!.axis === "x" ? P(r.x0 + along * f, r.y0) : P(r.x0, r.y0 + along * f);
+    const b = t.bridge!.axis === "x" ? P(r.x0 + along * f, r.y1) : P(r.x1, r.y0 + along * f);
+    g.beginPath();
+    g.moveTo(a[0], a[1]);
+    g.lineTo(b[0], b[1]);
+    g.stroke();
+  }
+  // перила по обеим длинным сторонам
+  const rail = (a: [number, number], b: [number, number]) => {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const m = Math.max(2, Math.round(len / 40));
+    for (let i = 0; i <= m; i++) {
+      const x = a[0] + ((b[0] - a[0]) * i) / m;
+      const y = a[1] + ((b[1] - a[1]) * i) / m;
+      g.strokeStyle = "#8a5d33";
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x, y - 14);
+      g.stroke();
+    }
+    g.strokeStyle = "#b0824d";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(a[0], a[1] - 14);
+    g.lineTo(b[0], b[1] - 14);
+    g.stroke();
+  };
+  if (t.bridge!.axis === "x") {
+    rail(P(r.x0, r.y0), P(r.x1, r.y0));
+    rail(P(r.x0, r.y1), P(r.x1, r.y1));
+  } else {
+    rail(P(r.x0, r.y0), P(r.x0, r.y1));
+    rail(P(r.x1, r.y0), P(r.x1, r.y1));
+  }
+  return { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
 }

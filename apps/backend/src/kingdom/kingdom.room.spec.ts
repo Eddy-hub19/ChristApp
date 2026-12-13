@@ -1,4 +1,4 @@
-import { KINGDOM, SITES } from './kingdom.config';
+import { KINGDOM, SITES, SPAWN } from './kingdom.config';
 import { KingdomRoom } from './kingdom.room';
 
 const DT = 1000 / KINGDOM.tickHz;
@@ -130,6 +130,74 @@ describe('KingdomRoom', () => {
     expect(r.wolves.some((x) => x.id === wid)).toBe(false);
   });
 
+  it('меч: змах б\'є вовків у секторі (автонаведення), має перезарядку, ззаду не влучає', () => {
+    const r = setup();
+    const a = r.players[0];
+    a.x = 300;
+    a.y = 300;
+    a.ang = 0;
+    const add = (x: number, y: number) => (r as unknown as { addWolf(x: number, y: number, T: number, boss: boolean): { id: number; hp: number } }).addWolf(x, y, r.time, false);
+    const front = add(a.x + 60, a.y);
+    const behind = add(a.x - 60, a.y);
+    const hp0 = front.hp;
+    r.swing('a');
+    expect(front.hp).toBe(hp0 - r.damage());
+    expect(behind.hp).toBe(hp0); // позаду сектора - не влучає
+    r.swing('a'); // перезарядка
+    expect(front.hp).toBe(hp0 - r.damage());
+  });
+
+  it('меч можна убрать и достать: без меча не бьёт ни кнопкой, ни автоударом', () => {
+    const r = setup();
+    const a = r.players[0];
+    a.x = 300;
+    a.y = 300;
+    const w = (r as unknown as { addWolf(x: number, y: number, T: number, boss: boolean): { hp: number } }).addWolf(a.x + 40, a.y, r.time, false);
+    r.setArmed('a', false);
+    expect(a.armed).toBe(false);
+    r.swing('a');
+    expect(w.hp).toBe(KINGDOM.wolf.hp);
+    r.setArmed('a'); // переключатель
+    expect(a.armed).toBe(true);
+    r.swing('a');
+    expect(w.hp).toBeLessThan(KINGDOM.wolf.hp);
+  });
+
+  it('здоров\'я: кожен укус забирає півсерця, на нулі смерть без ресурсів і оживання на точці появи', () => {
+    const r = setup();
+    const a = r.players[0];
+    const max = KINGDOM.player.maxHp;
+    expect(max).toBe(10); // 5 сердець по півсерця
+    a.x = 300;
+    a.y = 300;
+    a.carry = Array(6).fill('w');
+    a.armed = false; // не відбиваємось
+    r.players[1].online = false;
+    const wolf = (r as unknown as { addWolf(x: number, y: number, T: number, boss: boolean): { x: number; y: number; bitesAt: number } }).addWolf(a.x + 5, a.y, r.time, false);
+    wolf.bitesAt = 0;
+    r.step(DT);
+    expect(a.hp).toBe(max - KINGDOM.player.biteDamage);
+    for (let t = 0; t < 40_000 && a.deadUntil === 0; t += DT) {
+      wolf.x = a.x + 5;
+      wolf.y = a.y;
+      r.step(DT);
+    }
+    expect(a.hp).toBe(0);
+    expect(a.carry.length).toBe(0);
+    expect(a.deadUntil).toBeGreaterThan(r.time);
+    // мертву не кусають і вона не рухається
+    const diedAt = r.time;
+    r.setInput('a', 0, 1);
+    for (let t = 0; t < KINGDOM.player.respawnMs - 200; t += DT) r.step(DT);
+    expect(a.hp).toBe(0);
+    for (let t = 0; t < 600; t += DT) r.step(DT);
+    expect(r.time - diedAt).toBeGreaterThan(KINGDOM.player.respawnMs);
+    expect(a.deadUntil).toBe(0);
+    expect(a.hp).toBe(max);
+    expect(a.carry.length).toBe(0);
+    expect(Math.hypot(a.x - SPAWN.x, a.y - SPAWN.y)).toBeLessThan(60);
+  });
+
   it('вовків ніколи не більше ліміту', () => {
     const r = setup();
     for (let t = 0; t < 10 * 60_000; t += DT) {
@@ -175,7 +243,12 @@ describe('KingdomRoom', () => {
     r.players[0].y = 30;
     r.setInput('a', Math.PI, 1);
     run(r, 3000);
-    expect(r.players[0].x).toBeGreaterThanOrEqual(KINGDOM.player.radius);
+    expect(r.players[0].x).toBe(KINGDOM.player.border);
+    r.players[0].x = KINGDOM.world - 30;
+    r.players[0].y = KINGDOM.world - 30;
+    r.setInput('a', 0, 1);
+    run(r, 2000);
+    expect(r.players[0].x).toBe(KINGDOM.world - KINGDOM.player.border);
   });
 
   it('serialize/restore зберігає прогрес, не зберігає вовків і не роздуває JSON', () => {
@@ -210,7 +283,7 @@ describe('KingdomRoom', () => {
     const s2 = r.snapshot()!;
     expect(s2.e?.some((e) => e[0] === 'h')).toBe(true);
     r.step(DT);
-    expect(r.snapshot()?.e).toBeUndefined();
+    expect((r.snapshot()?.e ?? []).filter((e) => e[0] !== 'S')).toHaveLength(0);
   });
 
   it('офлайн-гравець не рухається й не добуває', () => {

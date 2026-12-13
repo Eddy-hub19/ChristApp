@@ -1,14 +1,46 @@
-import { CHAPTERS, KINGDOM } from './kingdom.config';
+import { CHAPTERS, KINGDOM, type KingdomMode } from './kingdom.config';
 import { KingdomRoom, type PersistedRoom } from './kingdom.room';
-import type { KingdomRow, KingdomStore } from './kingdom.store';
+import type { KingdomRow, KingdomStore, PendingAction } from './kingdom.store';
 
-export type EnterError = 'full' | 'busy' | 'notfound' | 'error';
+export type EnterError = 'full' | 'busy' | 'notfound' | 'limit' | 'error';
+
+/** Как войти: создать новое, открыть своё (участник), принять приглашение, последнее (совместимость). */
+export type EnterOpts =
+  | { action: 'create'; mode?: unknown; name?: unknown }
+  | { action: 'open'; code: string }
+  | { action: 'join'; code: string }
+  | { action: 'latest' };
+
+export type OpError = 'forbidden' | 'notfound';
+export type OpResult = { ok: true; status: 'done' | 'pending' } | { ok: false; error: OpError };
+
+export interface KingdomListItem {
+  code: string;
+  name: string;
+  mode: KingdomMode;
+  owner: boolean;
+  chapter: number;
+  partner: string | null;
+  updatedAt: number;
+  pending: null | { action: PendingAction; by: 'me' | 'partner' };
+}
+
+/** Название: без управляющих символов, схлопнутые пробелы, не длиннее nameMax. */
+export function cleanName(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  // eslint-disable-next-line no-control-regex
+  return raw.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, KINGDOM.nameMax);
+}
 
 export interface KingdomDeps {
   store: KingdomStore;
   send: (connKey: string, event: string, payload: unknown) => void;
   /** Атомарна разова нагорода за главу (див. FlockRubiesService.awardKingdomChapter). */
   reward: (userId: string, chapter: number, amount: number) => Promise<{ rubies: number; balance: number; duplicate: boolean }>;
+  /** Главы, за которые пользователь уже получил награду (история наград не зависит от удаления королевств). */
+  claimed: (userId: string) => Promise<number[]>;
+  /** Отображаемое имя пользователя (для списка королевств). */
+  nameOf: (userId: string) => Promise<string | null>;
   now?: () => number;
   rand?: () => number;
   log?: (msg: string) => void;
@@ -16,6 +48,11 @@ export interface KingdomDeps {
 
 interface Live {
   id: string;
+  name: string;
+  /** Закрыта (удаление/сброс): больше ничего не сохраняем, чтобы старое состояние не перезаписало новое. */
+  closed: boolean;
+  /** Награды, уже запрошенные в этой загруженной комнате (userId:глава); в БД дубль всё равно невозможен. */
+  tried: Set<string>;
   room: KingdomRoom;
   /** userId -> ключ сокета (лише онлайн). */
   conns: Map<string, string>;
@@ -37,7 +74,6 @@ export class KingdomManager {
   private byConn = new Map<string, { live: Live; uid: string }>();
   private tickTimer: ReturnType<typeof setInterval> | null = null;
   private houseTimer: ReturnType<typeof setInterval> | null = null;
-  private rewardTried = new Set<string>();
   private readonly now: () => number;
   private readonly rand: () => number;
 
@@ -69,37 +105,44 @@ export class KingdomManager {
   }
 
   /**
-   * Вхід у королівство. `code` - зайти за кодом (запрошення); без коду: `mode` 'own' - своє (створити, якщо нема),
-   * 'continue' - останнє, де гравець бував (власне чи чуже).
+   * Вход в королевство: `create` - новое (лимит на пользователя), `open` - своё (владелец/гость), `join` - по приглашению
+   * (только кооператив, свободное гостевое место), `latest` - последнее, где игрок бывал.
    */
   async enter(
     connKey: string,
     uid: string,
     name: string,
     skin: number,
-    opts: { code?: string; mode?: 'own' | 'continue' },
+    opts: EnterOpts,
   ): Promise<{ ok: true; welcome: object } | { ok: false; error: EnterError }> {
     try {
-      let row: KingdomRow | null;
-      if (opts.code) {
-        row = await this.d.store.find(opts.code);
-        if (!row) return { ok: false, error: 'notfound' };
-        if (row.ownerId !== uid && row.guestId !== uid) {
-          if (row.guestId) return { ok: false, error: 'full' };
-        }
-      } else if (opts.mode === 'continue') {
+      // тот же сокет переходит в другое королевство: сначала выходим из прежнего
+      if (this.byConn.has(connKey)) this.leave(connKey);
+      let row: KingdomRow | null = null;
+      if (opts.action === 'create') {
+        if ((await this.d.store.countForUser(uid)) >= KINGDOM.maxKingdomsPerUser) return { ok: false, error: 'limit' };
+        row = await this.createNew(uid, opts.mode === 'solo' ? 'solo' : 'coop', cleanName(opts.name));
+      } else if (opts.action === 'latest') {
         row = await this.d.store.findForUser(uid);
         if (!row) return { ok: false, error: 'notfound' };
       } else {
-        row = (await this.d.store.findOwned(uid)) ?? (await this.createOwned(uid));
+        row = await this.d.store.find(opts.code);
+        if (!row) return { ok: false, error: 'notfound' };
+        const member = row.ownerId === uid || row.guestId === uid;
+        if (opts.action === 'open' && !member) return { ok: false, error: 'notfound' };
+        if (opts.action === 'join' && !member) {
+          if (row.mode === 'solo') return { ok: false, error: 'notfound' };
+          if (row.guestId) return { ok: false, error: 'full' };
+          if ((await this.d.store.countForUser(uid)) >= KINGDOM.maxKingdomsPerUser) return { ok: false, error: 'limit' };
+        }
       }
       let live = this.rooms.get(row.id);
       if (!live) {
         if (this.rooms.size >= KINGDOM.maxRooms) return { ok: false, error: 'busy' };
-        // повторна перевірка після await: поки читали БД, інший вхід міг уже завантажити кімнату
+        // повторная проверка после await: пока читали БД, другой вход мог уже загрузить комнату
         live = this.rooms.get(row.id) ?? this.load(row);
       }
-      // гість: займаємо місце в БД до входу (вільне, інакше - повна)
+      // гость: занимаем место в БД до входа (свободное, иначе - полная)
       if (row.ownerId !== uid && row.guestId !== uid) {
         if (live.room.players.length >= 2 && live.room.slotOf(uid) < 0) return { ok: false, error: 'full' };
         await this.d.store.setGuest(row.id, uid);
@@ -108,7 +151,7 @@ export class KingdomManager {
       }
       const slot = live.room.addPlayer(uid, name, skin);
       if (slot < 0) return { ok: false, error: 'full' };
-      // той самий гравець у другому вікні забирає місце
+      // тот же игрок во втором окне забирает место
       const old = live.conns.get(uid);
       if (old && old !== connKey) {
         this.byConn.delete(old);
@@ -120,22 +163,23 @@ export class KingdomManager {
       live.emptyAt = null;
       live.lastTickAt = this.now();
       this.startTimers();
-      // повідомити партнера
+      // сообщить партнёру
       for (const [otherUid, key] of live.conns) {
         if (otherUid !== uid) this.d.send(key, 'pj', { i: slot, name, skin, online: true });
       }
       void this.retryRewards(live, uid);
-      return { ok: true, welcome: { ...live.room.welcome(uid), code: live.id } };
+      const claimed = await this.d.claimed(uid).catch(() => [] as number[]);
+      return { ok: true, welcome: { ...live.room.welcome(uid), code: live.id, name: live.name, mode: live.room.mode, claimed } };
     } catch (e) {
       this.log(`enter: ${String(e)}`);
       return { ok: false, error: 'error' };
     }
   }
 
-  private async createOwned(uid: string): Promise<KingdomRow> {
-    for (let attempt = 0; attempt < 6; attempt++) {
+  private async createNew(uid: string, mode: KingdomMode, name: string): Promise<KingdomRow> {
+    for (let attempt = 0; ; attempt++) {
       const seed = Math.floor(this.rand() * 0x7fffffff);
-      const room = new KingdomRoom(seed, this.rand);
+      const room = new KingdomRoom(seed, this.rand, mode);
       try {
         return await this.d.store.create({
           id: this.newCode(),
@@ -144,22 +188,28 @@ export class KingdomManager {
           seed,
           chapter: 1,
           state: room.serialize(),
+          name,
+          mode,
+          pendingAction: null,
+          pendingBy: null,
         });
       } catch (e) {
-        // зіткнення коду - пробуємо інший; інша помилка (наприклад, гонка за власника) - перечитуємо
-        const again = await this.d.store.findOwned(uid);
-        if (again) return again;
-        if (attempt === 5) throw e;
+        // столкновение кода - пробуем другой
+        if (attempt >= 5) throw e;
       }
     }
-    throw new Error('kingdom create failed');
   }
 
   private load(row: KingdomRow): Live {
-    const state: PersistedRoom = row.state && typeof row.state === 'object' && row.state.v === 1 ? row.state : (new KingdomRoom(row.seed).serialize());
+    const state: PersistedRoom =
+      row.state && typeof row.state === 'object' && row.state.v === 1 ? row.state : new KingdomRoom(row.seed, this.rand, row.mode).serialize();
     const live: Live = {
       id: row.id,
-      room: KingdomRoom.restore({ ...state, seed: row.seed }, this.rand),
+      name: row.name,
+      closed: false,
+      tried: new Set(),
+      // режим берём из строки (источник истины); в старых состояниях его нет - это кооператив
+      room: KingdomRoom.restore({ ...state, seed: row.seed, mode: row.mode }, this.rand),
       conns: new Map(),
       savedAt: this.now(),
       emptyAt: null,
@@ -174,6 +224,18 @@ export class KingdomManager {
     const c = this.byConn.get(connKey);
     if (!c || typeof ang !== 'number' || typeof pw !== 'number') return;
     c.live.room.setInput(c.uid, ang, pw);
+  }
+
+  /** Достать/убрать меч. */
+  equip(connKey: string, armed?: unknown) {
+    const c = this.byConn.get(connKey);
+    if (c) c.live.room.setArmed(c.uid, typeof armed === 'boolean' ? armed : undefined);
+  }
+
+  /** Змах мечем. */
+  swing(connKey: string) {
+    const c = this.byConn.get(connKey);
+    if (c) c.live.room.swing(c.uid);
   }
 
   /** Гравець вийшов (хрестик або розрив): овечка стоїть, місце зберігається; обоє вийшли - симуляція зупиняється. */
@@ -191,6 +253,134 @@ export class KingdomManager {
       live.emptyAt = this.now();
       void this.saveLive(live);
     }
+  }
+
+  /**
+   * Остановить живую комнату (удаление, сброс, выход участника): подключённым уходит `e {code:'closed', reason}`, комната выгружается.
+   * deleted/reset: без сохранения (комната закрыта, ожидаем уже идущую запись). left: состояние сохраняется.
+   * `onlyUid` - выгнать только его; комната остаётся, пока в ней есть другие.
+   */
+  async evict(id: string, reason: 'deleted' | 'reset' | 'left', onlyUid?: string): Promise<void> {
+    const live = this.rooms.get(id);
+    if (!live) return;
+    const targets = onlyUid ? [...live.conns].filter(([u]) => u === onlyUid) : [...live.conns];
+    for (const [uid, key] of targets) {
+      this.d.send(key, 'e', { code: 'closed', reason });
+      if (this.byConn.get(key)?.live === live) this.byConn.delete(key);
+      live.conns.delete(uid);
+      live.room.setOnline(uid, false);
+    }
+    if (onlyUid && live.conns.size > 0) return;
+    if (reason === 'left') {
+      await this.saveLive(live);
+    } else {
+      live.closed = true;
+      await live.saving;
+    }
+    if (this.rooms.get(id) === live) this.rooms.delete(id);
+  }
+
+  /** Список королевств игрока из БД (в памяти не держим). */
+  async list(userId: string): Promise<{ limit: number; rooms: KingdomListItem[] }> {
+    const rows = await this.d.store.listForUser(userId);
+    const rooms = await Promise.all(
+      rows.map(async (r): Promise<KingdomListItem> => {
+        const pid = r.ownerId === userId ? r.guestId : r.ownerId;
+        return {
+          code: r.id,
+          name: r.name,
+          mode: r.mode,
+          owner: r.ownerId === userId,
+          chapter: r.chapter,
+          partner: pid ? await this.d.nameOf(pid).catch(() => null) : null,
+          updatedAt: r.updatedAt ?? 0,
+          pending: r.pendingAction ? { action: r.pendingAction, by: r.pendingBy === userId ? 'me' : 'partner' } : null,
+        };
+      }),
+    );
+    return { limit: KINGDOM.maxKingdomsPerUser, rooms };
+  }
+
+  private async memberRow(userId: string, code: string): Promise<{ row: KingdomRow } | { error: OpError }> {
+    const row = await this.d.store.find(code);
+    if (!row) return { error: 'notfound' };
+    if (row.ownerId !== userId && row.guestId !== userId) return { error: 'forbidden' };
+    return { row };
+  }
+
+  async rename(userId: string, code: string, name: unknown): Promise<OpResult> {
+    const r = await this.memberRow(userId, code);
+    if ('error' in r) return { ok: false, error: r.error };
+    const clean = cleanName(name);
+    await this.d.store.rename(code, clean);
+    const live = this.rooms.get(code);
+    if (live) live.name = clean;
+    return { ok: true, status: 'done' };
+  }
+
+  /**
+   * Удаление/сброс. Соло и кооператив без партнёра - решает владелец; кооператив с партнёром - нужно согласие обоих:
+   * первый запрос ставит `pending`, второй участник тем же действием подтверждает.
+   */
+  async requestRemove(userId: string, code: string, action: PendingAction): Promise<OpResult> {
+    const r = await this.memberRow(userId, code);
+    if ('error' in r) return { ok: false, error: r.error };
+    const row = r.row;
+    const owner = row.ownerId === userId;
+    const alone = row.mode === 'solo' || !row.guestId;
+    if (alone) {
+      if (!owner) return { ok: false, error: 'forbidden' };
+      await this.perform(row, action);
+      return { ok: true, status: 'done' };
+    }
+    if (row.pendingAction === action && row.pendingBy && row.pendingBy !== userId) {
+      await this.perform(row, action);
+      return { ok: true, status: 'done' };
+    }
+    if (row.pendingAction === action && row.pendingBy === userId) return { ok: true, status: 'pending' };
+    await this.d.store.setPending(code, action, userId);
+    return { ok: true, status: 'pending' };
+  }
+
+  private async perform(row: KingdomRow, action: PendingAction) {
+    if (action === 'delete') {
+      await this.evict(row.id, 'deleted');
+      await this.d.store.remove(row.id);
+    } else {
+      await this.evict(row.id, 'reset');
+      await this.d.store.reset(row.id, new KingdomRoom(row.seed, this.rand, row.mode).serialize());
+    }
+  }
+
+  async cancelPending(userId: string, code: string): Promise<OpResult> {
+    const r = await this.memberRow(userId, code);
+    if ('error' in r) return { ok: false, error: r.error };
+    await this.d.store.setPending(code, null, null);
+    return { ok: true, status: 'done' };
+  }
+
+  /** Покинуть кооперативное королевство, не уничтожая прогресс партнёра (владелец передаёт владение гостю). */
+  async leaveKingdom(userId: string, code: string): Promise<OpResult> {
+    const r = await this.memberRow(userId, code);
+    if ('error' in r) return { ok: false, error: r.error };
+    const row = r.row;
+    const owner = row.ownerId === userId;
+    if (row.mode === 'solo' || (owner && !row.guestId)) return { ok: false, error: 'forbidden' };
+    const live = this.rooms.get(code);
+    if (live) {
+      // слоты пересобираем чисто: игрока убираем, состояние сохраняем, комнату выгружаем (партнёр заходит заново)
+      live.room.setOnline(userId, false);
+      live.room.removePlayer(userId);
+      await this.evict(code, 'left');
+    } else {
+      const st = row.state;
+      if (st && typeof st === 'object' && Array.isArray(st.players)) {
+        await this.d.store.save(code, { ...st, players: st.players.filter((p) => p.uid !== userId) }, row.chapter);
+      }
+    }
+    if (owner) await this.d.store.transferOwner(code, row.guestId!);
+    else await this.d.store.leaveGuest(code);
+    return { ok: true, status: 'done' };
   }
 
   private startTimers() {
@@ -240,15 +430,19 @@ export class KingdomManager {
     await Promise.all(uids.map((u) => this.giveReward(live, u, chapter)));
   }
 
-  private async giveReward(live: Live, uid: string, chapter: number) {
+  /**
+   * Награда за главу: в БД ключ (пользователь, глава) уникален глобально, поэтому пересоздание/сброс королевства не даёт рубины повторно.
+   * `notify` - всегда сообщать клиенту (rubies = 0 при повторе), иначе только когда реально начислено.
+   */
+  private async giveReward(live: Live, uid: string, chapter: number, notify = true) {
     const k = `${uid}:${chapter}`;
-    if (this.rewardTried.has(k)) return;
+    if (live.tried.has(k)) return;
     try {
       const def = CHAPTERS.find((c) => c.id === chapter);
       const res = await this.d.reward(uid, chapter, def?.rubies ?? 0);
-      this.rewardTried.add(k);
+      live.tried.add(k);
       const key = live.conns.get(uid);
-      if (res.rubies > 0 && key) this.d.send(key, 'r', { chapter, rubies: res.rubies, balance: res.balance });
+      if (key && (notify || res.rubies > 0)) this.d.send(key, 'r', { chapter, rubies: res.rubies, balance: res.balance });
     } catch (e) {
       this.log(`reward ${k}: ${String(e)}`);
     }
@@ -257,14 +451,14 @@ export class KingdomManager {
   /** Нагорода, що не дійшла (збій БД в момент глави): при наступному вході повторюємо - ключ в БД не дасть видати двічі. */
   private async retryRewards(live: Live, uid: string) {
     for (const ch of live.room.done) {
-      if ((live.room.rewardees[ch] ?? []).includes(uid)) await this.giveReward(live, uid, ch);
+      if ((live.room.rewardees[ch] ?? []).includes(uid)) await this.giveReward(live, uid, ch, false);
     }
   }
 
   /** Збереження в БД; послідовне, щоб не обганяти попереднє. Помилка повертає прапорці, щоб спробувати ще раз. */
   private saveLive(live: Live): Promise<void> {
     const room = live.room;
-    if (!room.dirty && !room.posDirty) return live.saving;
+    if (live.closed || (!room.dirty && !room.posDirty)) return live.saving;
     const wasDirty = room.dirty;
     const wasPos = room.posDirty;
     room.dirty = false;

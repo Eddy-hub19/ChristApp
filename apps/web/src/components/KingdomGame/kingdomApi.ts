@@ -10,11 +10,42 @@ async function call<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-export interface MyKingdom {
-  room: { code: string; owner: boolean; chapter: number; partner: string | null } | null;
+export interface KingdomListItem {
+  code: string;
+  name: string;
+  mode: "solo" | "coop";
+  owner: boolean;
+  chapter: number;
+  partner: string | null;
+  updatedAt: string;
+  /** Запрос на удаление/сброс, ждущий согласия: `by` - кто просит. */
+  pending: { action: "delete" | "reset"; by: "me" | "partner" } | null;
+}
+export interface KingdomList {
+  limit: number;
+  rooms: KingdomListItem[];
 }
 
-export const fetchMyKingdom = () => call<MyKingdom>("/mine");
+export const fetchKingdomList = () => call<KingdomList>("/list");
+
+async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const token = getAuthToken();
+  if (!token) throw new Error("unauthorized");
+  const res = await apiFetch(`${getHttpApiBase()}/kingdom${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`kingdom ${res.status}`);
+  return (await res.json()) as T;
+}
+
+export type RemoveStatus = { status: "done" | "pending" };
+export const renameKingdom = (code: string, name: string) => send<{ ok: boolean }>("PATCH", `/${code}`, { name });
+export const deleteKingdom = (code: string) => send<RemoveStatus>("POST", `/${code}/delete`);
+export const resetKingdom = (code: string) => send<RemoveStatus>("POST", `/${code}/reset`);
+export const cancelKingdomRequest = (code: string) => send<{ ok: boolean }>("POST", `/${code}/cancel`);
+export const leaveKingdom = (code: string) => send<RemoveStatus>("POST", `/${code}/leave`);
 /** Доступные облики (бесплатные + купленные в «Отаре») и выбранный. Не трогает экономику «Отары» (в отличие от /flock/me). */
 export const fetchKingdomSkins = () => call<{ skins: number[]; selected: number }>("/skins");
 

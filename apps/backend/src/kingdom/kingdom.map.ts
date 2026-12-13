@@ -1,15 +1,22 @@
-import { KINGDOM, SITES, SPAWN, WOLF_SPAWNS } from './kingdom.config';
+import { KINGDOM, SITES, SPAWN, TERRITORIES, WOLF_SPAWNS, type Rect } from './kingdom.config';
 
 /**
  * Детермінована карта за seed. ВАЖЛИВО: файл дзеркальний до `apps/web/src/components/KingdomGame/kingdomMap.ts`,
  * обидва мають однаковий золотий хеш у тестах. Лише цілі операції й `Math.imul`, жодного `Math.random`.
  */
-export type NodeKind = 'tree' | 'rock';
+export type NodeKind = 'tree' | 'rock' | 'bush' | 'ore';
+
+/** Скільки вузлів початкового острова було в MVP: їхні індекси й координати НЕЗМІННІ (збережені королівства посилаються на індекс). */
+export const LEGACY_NODE_COUNT = 58;
 
 export interface MapNode {
   kind: NodeKind;
   x: number;
   y: number;
+  /** Територія вузла (0 - початковий острів). Вузол чужої, ще закритої території недоступний. */
+  t: number;
+  /** Вузол прибрано: він стоїть біля майданчика, доданого після MVP (дерево/камінь там не росте). */
+  cleared?: boolean;
 }
 
 export interface GameMap {
@@ -33,9 +40,22 @@ const MARGIN = 90;
 const TREES = 44;
 const ROCKS = 14;
 
+/** Нова територія: подалі від майданчиків, кінця мосту й інших вузлів. */
+function farNew(x: number, y: number, nodes: MapNode[], terr: number): boolean {
+  for (const s of SITES) if (s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
+  const T = TERRITORIES[terr];
+  if (T.bridge) {
+    const b = T.bridge.rect;
+    if (x > b.x0 - 100 && x < b.x1 + 100 && y > b.y0 - 100 && y < b.y1 + 100) return false;
+  }
+  for (const n of nodes) if (n.t === terr && Math.hypot(x - n.x, y - n.y) < 48) return false;
+  return true;
+}
+
 function far(x: number, y: number, nodes: MapNode[], minNode: number): boolean {
   if (Math.hypot(x - SPAWN.x, y - SPAWN.y) < 130) return false;
-  for (const s of SITES) if (Math.hypot(x - s.x, y - s.y) < 120) return false;
+  // ТІЛЬКИ два майданчики з MVP: інакше зміниться вже згенерована карта збережених королівств
+  for (const s of SITES.slice(0, 2)) if (Math.hypot(x - s.x, y - s.y) < 120) return false;
   for (const w of WOLF_SPAWNS) if (Math.hypot(x - w.x, y - w.y) < 110) return false;
   for (const n of nodes) if (Math.hypot(x - n.x, y - n.y) < minNode) return false;
   return true;
@@ -56,7 +76,7 @@ export function generateMap(seed: number): GameMap {
       const y = Math.round(c.y + Math.sin(a) * d);
       if (x < MARGIN || y < MARGIN || x > W - MARGIN || y > W - MARGIN) continue;
       if (!far(x, y, nodes, minGap)) continue;
-      nodes.push({ kind, x, y });
+      nodes.push({ kind, x, y, t: 0 });
       count--;
     }
   };
@@ -71,16 +91,90 @@ export function generateMap(seed: number): GameMap {
   };
   place('tree', TREES, centers(6, 230, 560), 150, 46);
   place('rock', ROCKS, centers(3, 330, 600), 90, 52);
+  // старі вузли біля нових майданчиків початкового острова прибираємо (дерево не повинно стояти на будівлі)
+  for (const n of nodes) {
+    for (const s of SITES.slice(2)) {
+      if (s.territory === 0 && Math.hypot(n.x - s.x, n.y - s.y) < 110) n.cleared = true;
+    }
+  }
+  // нові території: окремий потік випадкових чисел на територію, додаємо ПІСЛЯ старих вузлів (індекси старих не рухаються)
+  const NODE_PLAN: Record<number, [NodeKind, number][]> = {
+    1: [['tree', 22]],
+    2: [['bush', 14], ['tree', 6]],
+    3: [['rock', 11], ['ore', 10]],
+  };
+  for (const terr of TERRITORIES.slice(1)) {
+    const rr = rng(seed ^ (0x1000 + terr.id * 7919));
+    for (const [kind, count] of NODE_PLAN[terr.id] ?? []) {
+      let left = count;
+      let guard = 0;
+      while (left > 0 && guard++ < 4000) {
+        const x = Math.round(terr.rect.x0 + 70 + rr() * (terr.rect.x1 - terr.rect.x0 - 140));
+        const y = Math.round(terr.rect.y0 + 70 + rr() * (terr.rect.y1 - terr.rect.y0 - 140));
+        if (!farNew(x, y, nodes, terr.id)) continue;
+        nodes.push({ kind, x, y, t: terr.id });
+        left--;
+      }
+    }
+  }
   return { seed, nodes };
 }
 
 /** Контрольна сума карти (для золотого тесту: сервер і клієнт повинні збігатись). */
-export function mapHash(m: GameMap): number {
+export function mapHash(m: GameMap, count = m.nodes.length): number {
   let h = 2166136261;
-  for (const n of m.nodes) {
+  for (const n of m.nodes.slice(0, count)) {
     for (const v of [n.kind === 'tree' ? 1 : 2, n.x, n.y]) {
       h = Math.imul(h ^ (v & 0xffff), 16777619) >>> 0;
     }
   }
   return h >>> 0;
+}
+
+/** Прямокутники, де можна ходити на відкритих територіях (острів - з відступом від краю, міст - вузька смуга з перекриттям). */
+export function walkRects(chapter: number): Rect[] {
+  const B = KINGDOM.player.border;
+  const out: Rect[] = [];
+  for (const t of TERRITORIES) {
+    if (t.chapter > chapter) continue;
+    out.push({ x0: t.rect.x0 + B, y0: t.rect.y0 + B, x1: t.rect.x1 - B, y1: t.rect.y1 - B });
+    if (t.bridge) {
+      const r = t.bridge.rect;
+      const along = 60;
+      const cross = 24;
+      out.push(
+        t.bridge.axis === 'x'
+          ? { x0: r.x0 - along, x1: r.x1 + along, y0: r.y0 + cross, y1: r.y1 - cross }
+          : { y0: r.y0 - along, y1: r.y1 + along, x0: r.x0 + cross, x1: r.x1 - cross },
+      );
+    }
+  }
+  return out;
+}
+
+export function insideRects(x: number, y: number, rects: Rect[]): boolean {
+  for (const r of rects) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return true;
+  return false;
+}
+
+/** Рух у межах відкритої території: спершу повністю, потім ковзання вздовж осі, інакше стоїмо. Те саме рахує клієнт. */
+export function moveWithin(rects: Rect[], x: number, y: number, nx: number, ny: number): [number, number] {
+  if (insideRects(nx, ny, rects)) return [nx, ny];
+  if (insideRects(nx, y, rects)) return [nx, y];
+  if (insideRects(x, ny, rects)) return [x, ny];
+  return [x, y];
+}
+
+/** Територія за точкою (острів або міст, що веде до острова); 0, якщо поза всім. */
+export function territoryAt(x: number, y: number): number {
+  for (const t of TERRITORIES) {
+    const r = t.rect;
+    if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return t.id;
+  }
+  return 0;
+}
+
+/** Вузол доступний у цій главі: його територія відкрита, вузол не прибраний. */
+export function nodeActive(n: MapNode, chapter: number): boolean {
+  return !n.cleared && TERRITORIES[n.t].chapter <= chapter;
 }

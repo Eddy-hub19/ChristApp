@@ -1,8 +1,38 @@
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { ISO_X, ISO_Y, PLAYER_RADIUS, SITES, WORLD, nodeMax, toIso, type ResCode } from "./kingdomMap";
-import { groundSprite, houseSprite, resIcon, rockSprite, storageSprite, stumpSprite, treeSprite, type Sprite } from "./kingdomSprites";
-import type { KingdomWorld, PlayerView } from "./kingdomWorld";
+import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, MAX_LEVEL, PLAYER_RADIUS, SITES, TERRITORIES, WORLD, WOLF_HP, nodeMax, upgradeCost, type BuildingType, type ResCode } from "./kingdomMap";
+import {
+  bakerySprite,
+  bridgeSprite,
+  bushSprite,
+  bushStubSprite,
+  castleSprite,
+  farmSprite,
+  forgeSprite,
+  houseSprite,
+  islandSprite,
+  oreSprite,
+  resIcon,
+  rockSprite,
+  sawmillSprite,
+  storageSprite,
+  stumpSprite,
+  towerSprite,
+  treeSprite,
+  type Layer,
+  type Sprite,
+} from "./kingdomSprites";
+import { MAX_HP, type KingdomWorld, type PlayerView, type WolfView } from "./kingdomWorld";
+
+interface DrawItem {
+  d: number;
+  k: number;
+  i: number;
+  o: PlayerView | WolfView | null;
+  vx: number;
+  vy: number;
+  va: number;
+}
 
 /** Скільки екранних одиниць займає овечка (до зуму камери): трохи більша за логічний радіус, щоб читалась. */
 const SHEEP_R = PLAYER_RADIUS * 1.35;
@@ -12,12 +42,15 @@ const MAX_BAG_PER_LAYER = 3;
 
 interface Assets {
   seed: number;
-  ground: ReturnType<typeof groundSprite>;
+  islands: (Layer | null)[];
+  bridges: (Layer | null)[];
   trees: Sprite[];
   stump: Sprite;
   rocks: Sprite[];
-  house: Sprite;
-  storage: Sprite;
+  bushes: Sprite[];
+  bushStub: Sprite;
+  ores: Sprite[];
+  buildings: Record<BuildingType, Sprite>;
   icons: Record<string, Sprite>;
 }
 
@@ -37,6 +70,9 @@ export class KingdomRenderer {
   private zoom = 1;
   private cam = { sx: 0, sy: 0, init: false };
   private lastDraw = 0;
+  private frameNo = 0;
+  private obj: { x: number; y: number } | null = null;
+  private objAt = -1e9;
   private bg: CanvasGradient | null = null;
   /** Подписи поверх всего (чипы стоимости): рисуются после сортировки по глубине, чтобы овечки их не перекрывали. */
   private overlays: (() => void)[] = [];
@@ -63,21 +99,44 @@ export class KingdomRenderer {
     if (this.assets && this.assets.seed === seed) return this.assets;
     this.assets = {
       seed,
-      ground: groundSprite(seed),
+      islands: TERRITORIES.map(() => null),
+      bridges: TERRITORIES.map((t) => (t.bridge ? bridgeSprite(t.id) : null)),
       trees: [0, 1, 2].map(treeSprite),
       stump: stumpSprite(),
       rocks: [0, 1].map(rockSprite),
-      house: houseSprite(),
-      storage: storageSprite(),
+      bushes: [0, 1, 2].map(bushSprite),
+      bushStub: bushStubSprite(),
+      ores: [0, 1].map(oreSprite),
+      buildings: {
+        house: houseSprite(),
+        storage: storageSprite(),
+        sawmill: sawmillSprite(),
+        farm: farmSprite(),
+        bakery: bakerySprite(),
+        forge: forgeSprite(),
+        tower: towerSprite(),
+        castle: castleSprite(),
+      },
       icons: { w: resIcon("w"), s: resIcon("s"), f: resIcon("f"), i: resIcon("i") },
     };
     return this.assets;
   }
 
-  /** Мировые координаты -> пиксели экрана (css). */
+  /** Результат последнего `scr` (без создания объекта в каждом вызове: их тысячи за кадр). */
+  X = 0;
+  Y = 0;
+
+  /** Мировые координаты -> пиксели экрана (css). Пишет в this.X/this.Y и возвращает this: `const { X, Y } = this.scr(..)` читать сразу. */
   private scr(x: number, y: number) {
-    const { sx, sy } = toIso(x, y);
-    return { X: (sx - this.cam.sx) * this.zoom + this.W / 2, Y: (sy - this.cam.sy) * this.zoom + this.H / 2 };
+    this.X = ((x - y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+    this.Y = ((x + y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+    return this;
+  }
+
+  /** Отдельный объект - когда нужны две точки одновременно (редкие случаи). */
+  private scrPt(x: number, y: number) {
+    this.scr(x, y);
+    return { X: this.X, Y: this.Y };
   }
 
   private sprite(s: Sprite, x: number, y: number, scale = 1, alpha = 1) {
@@ -98,77 +157,153 @@ export class KingdomRenderer {
     // камера: плавно за своєю овечкою
     const me = world.me;
     if (me) {
-      const t = toIso(me.x, me.y);
+      // камера следует за визуальной (предсказанной и сглаженной) позицией своей овечки, не за серверными координатами
+      const tsx = (me.x - me.y) * ISO_X;
+      const tsy = (me.x + me.y) * ISO_Y;
       if (!this.cam.init) {
-        this.cam.sx = t.sx;
-        this.cam.sy = t.sy;
+        this.cam.sx = tsx;
+        this.cam.sy = tsy;
         this.cam.init = true;
       }
       const k = 1 - Math.pow(0.0008, dt);
-      this.cam.sx += (t.sx - this.cam.sx) * k;
-      this.cam.sy += (t.sy - this.cam.sy) * k;
+      this.cam.sx += (tsx - this.cam.sx) * k;
+      this.cam.sy += (tsy - this.cam.sy) * k;
     }
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.fillStyle = this.bg ?? "#bfe6f7";
     c.fillRect(0, 0, this.W, this.H);
     this.clouds(now);
 
-    // земля
-    {
-      const g = A.ground;
-      const k = g.k * this.zoom;
-      const { X, Y } = { X: (0 - this.cam.sx) * this.zoom + this.W / 2, Y: (0 - this.cam.sy) * this.zoom + this.H / 2 };
-      c.drawImage(g.cv, X - g.ox * k, Y - g.oy * k, g.cv.width * k, g.cv.height * k);
+    // острова и мосты (только открытые; новые появляются плавно). Острова строятся лениво: открытые сразу,
+    // закрытые - по одному раз в ~1.5 с в фоне, чтобы смена главы не вызывала паузу.
+    this.frameNo++;
+    for (let t = 0; t < TERRITORIES.length; t++) {
+      if (!world.territoryOpen(t)) continue;
+      if (!A.islands[t]) A.islands[t] = islandSprite(t, A.seed);
+      const born = world.territoryAt.get(t);
+      const alpha = born ? Math.min(1, (now - born) / 1400) : 1;
+      if (A.bridges[t]) this.layer(A.bridges[t]!, alpha);
+      this.layer(A.islands[t]!, alpha);
     }
+    if (this.frameNo % 90 === 0) {
+      const next = TERRITORIES.findIndex((t, i) => !A.islands[i] && t.chapter <= world.chapter + 1);
+      if (next >= 0) A.islands[next] = islandSprite(next, A.seed);
+    }
+    this.gates(world, now);
 
-    // предметы по глубине (x + y): дальше - раньше
-    type Item = { d: number; f: () => void };
-    const items: Item[] = [];
+    // предметы по глубине (x + y): дальше - раньше. Список переиспользуется между кадрами (без замыканий и новых объектов).
+    this.cn = 0;
+    this.cw = world;
+    this.ca = A;
+    this.cnow = now;
     const nodes = world.map.nodes;
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
-      const { X, Y } = this.scr(n.x, n.y);
+      if (!world.nodeAlive(i)) continue;
+      const X = ((n.x - n.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+      const Y = ((n.x + n.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
       if (X < -120 || Y < -160 || X > this.W + 120 || Y > this.H + 120) continue;
-      items.push({
-        d: n.x + n.y,
-        f: () => {
-          const alive = world.res[i] > 0;
-          const sh = world.shake.get(i);
-          const wob = sh ? Math.sin((sh - now) * 0.07) * 2.2 : 0;
-          if (n.kind === "tree") {
-            if (alive) {
-              const full = world.res[i] / nodeMax("tree");
-              this.sprite(A.trees[i % 3], n.x + wob, n.y, 0.78 + 0.22 * full);
-            } else this.sprite(A.stump, n.x, n.y, 0.9);
-          } else if (alive) this.sprite(A.rocks[i % 2], n.x + wob, n.y, 0.5 + (0.5 * world.res[i]) / nodeMax("rock"));
-          else this.rubble(n.x, n.y);
-        },
-      });
+      this.add(n.x + n.y, 0, i, null);
     }
     for (let id = 0; id < SITES.length; id++) {
       const def = SITES[id];
-      const st = world.sites[id];
-      items.push({ d: def.x + def.y + 1, f: () => this.site(world, A, id, now, st.built) });
+      if (!world.territoryOpen(def.territory)) continue;
+      const X = ((def.x - def.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+      const Y = ((def.x + def.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+      if (X < -320 || Y < -380 || X > this.W + 320 || Y > this.H + 320) continue;
+      this.add(def.x + def.y + 1, 1, id, null);
     }
     for (const p of world.players) {
       if (!p || !p.online) continue;
-      items.push({ d: p.x + p.y + 2, f: () => this.sheep(A, p, p.slot === world.you, now) });
+      this.add(p.x + p.y + 2, 2, p.slot, p);
     }
-    for (const w of world.wolves.values()) {
-      items.push({ d: w.x + w.y + 2, f: () => this.wolf(w, now) });
-    }
-    if (world.sites[0].built) {
-      const vx = SITES[0].x + 70 + Math.cos(Date.now() / 3500) * 60;
-      const vy = SITES[0].y + 60 + Math.sin(Date.now() / 2300) * 40;
-      items.push({ d: vx + vy + 2, f: () => this.villager(vx, vy, now) });
+    for (const w of world.wolves.values()) this.add(w.x + w.y + 2, 3, w.id, w);
+    this.villagerSig(world);
+    for (let v = 0; v < this.nv; v++) {
+      if (this.villagerPos(world, v, now)) this.add(this.vp.x + this.vp.y + 2, 4, v, null, this.vp.x, this.vp.y, this.vp.a);
     }
     this.overlays.length = 0;
-    items.sort((a, b) => a.d - b.d);
-    for (const it of items) it.f();
+    // вставками: узлы уже идут почти по порядку, динамических предметов мало
+    const pool = this.pool;
+    for (let i = 1; i < this.cn; i++) {
+      const it = pool[i];
+      let j = i - 1;
+      while (j >= 0 && pool[j].d > it.d) {
+        pool[j + 1] = pool[j];
+        j--;
+      }
+      pool[j + 1] = it;
+    }
+    for (let i = 0; i < this.cn; i++) this.drawItem(pool[i]);
     for (const o of this.overlays) o();
 
     this.effects(world, A, now);
     if (opts.hint) this.hint(world, now);
+    this.cw = null;
+    this.ca = null;
+  }
+
+  private pool: DrawItem[] = [];
+  private cn = 0;
+  private cw: KingdomWorld | null = null;
+  private ca: Assets | null = null;
+  private cnow = 0;
+
+  private add(d: number, k: number, i: number, o: PlayerView | WolfView | null, vx = 0, vy = 0, va = 0) {
+    let it = this.pool[this.cn];
+    if (!it) {
+      it = { d: 0, k: 0, i: 0, o: null, vx: 0, vy: 0, va: 0 };
+      this.pool[this.cn] = it;
+    }
+    it.d = d;
+    it.k = k;
+    it.i = i;
+    it.o = o;
+    it.vx = vx;
+    it.vy = vy;
+    it.va = va;
+    this.cn++;
+  }
+
+  private drawItem(it: DrawItem) {
+    const world = this.cw!;
+    const A = this.ca!;
+    const now = this.cnow;
+    switch (it.k) {
+      case 0: {
+        const i = it.i;
+        const n = world.map.nodes[i];
+        const alive = world.res[i] > 0;
+        const sh = world.shake.size ? world.shake.get(i) : undefined;
+        const wob = sh ? Math.sin((sh - now) * 0.07) * 2.2 : 0;
+        const full = world.res[i] / nodeMax(n.kind);
+        if (n.kind === "tree") {
+          if (alive) this.sprite(A.trees[i % 3], n.x + wob, n.y, 0.78 + 0.22 * full);
+          else this.sprite(A.stump, n.x, n.y, 0.9);
+        } else if (n.kind === "rock") {
+          if (alive) this.sprite(A.rocks[i % 2], n.x + wob, n.y, 0.5 + 0.5 * full);
+          else this.rubble(n.x, n.y);
+        } else if (n.kind === "bush") {
+          if (alive) this.sprite(A.bushes[i % 3], n.x + wob, n.y, 0.7 + 0.3 * full);
+          else this.sprite(A.bushStub, n.x, n.y, 0.9);
+        } else if (alive) this.sprite(A.ores[i % 2], n.x + wob, n.y, 0.55 + 0.45 * full);
+        else this.rubble(n.x, n.y);
+        break;
+      }
+      case 1:
+        this.site(world, A, it.i, now, world.sites[it.i].built);
+        break;
+      case 2: {
+        const p = it.o as PlayerView;
+        this.sheep(A, p, p.slot === world.you, now);
+        break;
+      }
+      case 3:
+        this.wolf(it.o as WolfView, now);
+        break;
+      default:
+        this.villager(it.vx, it.vy, it.va, now);
+    }
   }
 
   private clouds(now: number) {
@@ -195,22 +330,111 @@ export class KingdomRenderer {
     }
   }
 
+  /** Слой-картинка в iso-координатах (остров, мост) с общей прозрачностью. Рисуем только видимый кусок (дешевле на больших полотнах, особенно в Safari). */
+  private layer(L: Layer, alpha: number) {
+    const c = this.ctx;
+    const k = L.k * this.zoom;
+    const X = (L.sx0 - this.cam.sx) * this.zoom + this.W / 2;
+    const Y = (L.sy0 - this.cam.sy) * this.zoom + this.H / 2;
+    const w = L.cv.width * k;
+    const h = L.cv.height * k;
+    if (X > this.W || Y > this.H || X + w < 0 || Y + h < 0) return;
+    // видимая часть в пикселях полотна (с запасом 2 px против щелей)
+    const sx = Math.max(0, Math.floor(-X / k) - 2);
+    const sy = Math.max(0, Math.floor(-Y / k) - 2);
+    const ex = Math.min(L.cv.width, Math.ceil((this.W - X) / k) + 2);
+    const ey = Math.min(L.cv.height, Math.ceil((this.H - Y) / k) + 2);
+    if (ex <= sx || ey <= sy) return;
+    if (alpha < 1) c.globalAlpha = alpha;
+    c.drawImage(L.cv, sx, sy, ex - sx, ey - sy, X + sx * k, Y + sy * k, (ex - sx) * k, (ey - sy) * k);
+    if (alpha < 1) c.globalAlpha = 1;
+  }
+
+  /** Закрытые мосты: у края открытого острова стоит ворота-заграждение с замком. */
+  private gates(world: KingdomWorld, now: number) {
+    const c = this.ctx;
+    const z = this.zoom;
+    for (const t of TERRITORIES) {
+      if (!t.bridge || world.territoryOpen(t.id) || !world.territoryOpen(t.bridge.from)) continue;
+      const r = t.bridge.rect;
+      const horiz = t.bridge.axis === "x";
+      const a = horiz ? this.scrPt(r.x0 - 12, r.y0 - 10) : this.scrPt(r.x0 - 10, r.y0 - 12);
+      const b = horiz ? this.scrPt(r.x0 - 12, r.y1 + 10) : this.scrPt(r.x1 + 10, r.y0 - 12);
+      c.lineCap = "round";
+      for (const [h, col, w] of [[0, "#8a5d33", 6], [14, "#b0824d", 5], [28, "#c99a62", 5]] as [number, string, number][]) {
+        c.strokeStyle = col;
+        c.lineWidth = w * z;
+        c.beginPath();
+        c.moveTo(a.X, a.Y - h * z);
+        c.lineTo(b.X, b.Y - h * z);
+        c.stroke();
+      }
+      c.strokeStyle = "#8a5d33";
+      c.lineWidth = 7 * z;
+      for (const q of [a, b]) {
+        c.beginPath();
+        c.moveTo(q.X, q.Y + 3 * z);
+        c.lineTo(q.X, q.Y - 36 * z);
+        c.stroke();
+      }
+      this.lock((a.X + b.X) / 2, (a.Y + b.Y) / 2 - 30 * z + Math.sin(now / 500) * 1.5);
+    }
+  }
+
+  private spriteOfSite(A: Assets, type: BuildingType): Sprite {
+    return A.buildings[type];
+  }
+
   private site(world: KingdomWorld, A: Assets, id: number, now: number, built: boolean) {
     const def = SITES[id];
     const st = world.sites[id];
-    const spr = def.type === "house" ? A.house : A.storage;
+    const spr = this.spriteOfSite(A, def.type);
     const open = def.chapter <= world.chapter;
+    const c = this.ctx;
+    const z = this.zoom;
+    const { X, Y } = this.scr(def.x, def.y);
+    const top = (def.type === "castle" ? 200 : def.type === "tower" ? 170 : def.type === "house" ? 112 : 96) * z;
     if (built) {
       const age = now - st.builtAt;
       const pop = st.builtAt && age < 600 ? 1 + 0.18 * Math.sin((age / 600) * Math.PI) : 1;
       this.sprite(spr, def.x, def.y, pop);
+      const me = world.me;
+      const near = !!me && Math.hypot(me.x - def.x, me.y - def.y) < 150;
+      this.overlays.push(() => {
+        if (X < -100 || X > this.W + 100 || Y < -60 || Y > this.H + 260) return;
+        // уровень звёздочками
+        if (st.level > 1 || near) {
+          c.fillStyle = "#ffd24a";
+          c.strokeStyle = "rgba(120,80,0,0.6)";
+          c.lineWidth = 1;
+          for (let k = 0; k < MAX_LEVEL; k++) {
+            const sx = X + (k - (MAX_LEVEL - 1) / 2) * 14 * z;
+            c.globalAlpha = k < st.level ? 1 : 0.28;
+            this.star(sx, Y - top - 8 * z, 6 * z);
+          }
+          c.globalAlpha = 1;
+        }
+        // запас продукции, готовый к сбору
+        if (st.stock > 0) {
+          const f = def.type === "sawmill" ? "w" : "f";
+          this.chip(X - 24 * z, Y - top - 32 * z, f, st.stock, st.stock, A, true);
+        }
+        // улучшение: показываем стоимость, когда рядом и можно улучшать
+        if (near && world.chapter > def.chapter && st.level < MAX_LEVEL) {
+          const costs = upgradeCost(def, st.level + 1, world.solo);
+          let cx = X - ((costs.length * 54 - 6) / 2) * z;
+          const cy = Y - top - 58 * z;
+          for (const [code, need] of costs) {
+            this.chip(cx, cy, code, Math.min(need, st.have[code] ?? 0), need, A);
+            cx += 54 * z;
+          }
+        }
+      });
       return;
     }
-    const c = this.ctx;
-    const { X, Y } = this.scr(def.x, def.y);
-    const a = (def.type === "house" ? 64 : 80) * this.zoom;
+    const a = (def.type === "castle" ? 110 : def.type === "tower" ? 44 : def.type === "house" ? 64 : 80) * z;
     const b = a / 2;
-    const costs = Object.entries(def.cost) as [ResCode, number][];
+    const costs = world.costOf(id);
     const total = costs.reduce((n, [, v]) => n + v, 0);
     const have = costs.reduce((n, [k, v]) => n + Math.min(v, st.have[k] ?? 0), 0);
     const p = total ? have / total : 0;
@@ -225,30 +449,29 @@ export class KingdomRenderer {
     c.closePath();
     c.fillStyle = open ? `rgba(255,255,255,${0.16 + 0.12 * p})` : "rgba(80,80,80,0.1)";
     c.fill();
-    c.setLineDash([8 * this.zoom, 6 * this.zoom]);
+    c.setLineDash([8 * z, 6 * z]);
     c.lineDashOffset = -now / 60;
-    c.lineWidth = 2.5 * this.zoom;
+    c.lineWidth = 2.5 * z;
     c.strokeStyle = `rgba(255,255,255,${pulse + 0.2})`;
     c.stroke();
     c.restore();
     if (!open) {
-      this.lock(X, Y - 10 * this.zoom);
+      this.lock(X, Y - 10 * z);
       return;
     }
     // «чертёж»: призрак здания проявляется по мере доставки
     if (p > 0) this.sprite(spr, def.x, def.y, 1, 0.18 + 0.5 * p);
-    // чипы стоимости
     this.overlays.push(() => {
-      let cx = X - ((costs.length * 54 - 6) / 2) * this.zoom;
-      const cy = Y - (def.type === "house" ? 112 : 92) * this.zoom;
+      let cx = X - ((costs.length * 54 - 6) / 2) * z;
+      const cy = Y - top * 0.85;
       for (const [code, need] of costs) {
         this.chip(cx, cy, code, Math.min(need, st.have[code] ?? 0), need, A);
-        cx += 54 * this.zoom;
+        cx += 54 * z;
       }
     });
   }
 
-  private chip(x: number, y: number, code: string, have: number, need: number, A: Assets) {
+  private chip(x: number, y: number, code: string, have: number, need: number, A: Assets, plain = false) {
     const c = this.ctx;
     const z = this.zoom;
     const w = 48 * z;
@@ -264,7 +487,7 @@ export class KingdomRenderer {
     c.font = `700 ${Math.round(12 * z)}px system-ui, -apple-system, sans-serif`;
     c.textBaseline = "middle";
     c.textAlign = "left";
-    c.fillText(`${have}/${need}`, x + 23 * z, y + h / 2 + 0.5);
+    c.fillText(plain ? `+${have}` : `${have}/${need}`, x + 23 * z, y + h / 2 + 0.5);
   }
 
   private lock(x: number, y: number) {
@@ -301,13 +524,24 @@ export class KingdomRenderer {
     const r = SHEEP_R * z;
     this.shadowAt(X, Y, r);
     const ang = this.screenAngle(p.ang);
+    const dead = p.hp <= 0;
     c.save();
-    if (p.stunned) c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 60);
+    if (dead) c.globalAlpha = 0.28;
+    else if (p.stunned) c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 60);
     // 2.5D: овечка чуть приплюснута по вертикали
     c.translate(X, Y);
     c.scale(1, 0.86);
     drawCreatureCached(c, p.skin, 0, 0, r, ang, p.phase, p.moving ? 1 : 0.25, 1, this.dpr, now / 1000);
     c.restore();
+    if (dead) {
+      // призрак: только бледная овечка и подпись, без меча и рюкзака
+      c.font = `700 ${Math.round(11 * z)}px system-ui, -apple-system, sans-serif`;
+      c.textAlign = "center";
+      c.fillStyle = "rgba(255,255,255,0.85)";
+      c.fillText("✝", X, Y - r - 8 * z);
+      return;
+    }
+    this.sword(p, X, Y, r, now);
     this.bag(A, p, X, Y, r, now);
     // имя
     const label = mine ? p.name : p.name;
@@ -322,9 +556,110 @@ export class KingdomRenderer {
     c.fill();
     c.fillStyle = "#2c3b2a";
     c.fillText(label, X, ty + 0.5);
+    if (p.hp < MAX_HP) this.hearts(p.hp, X, ty - 17 * z, z);
+  }
+
+  /** Маленькие сердечки над раненой овечкой: 5 штук, по половинкам. */
+  private hearts(hp: number, X: number, Y: number, z: number) {
+    const c = this.ctx;
+    const s = 5.5 * z;
+    const gap = 13 * z;
+    const x0 = X - gap * 2;
+    for (let i = 0; i < 5; i++) {
+      const full = hp >= i * 2 + 2;
+      const half = !full && hp === i * 2 + 1;
+      const x = x0 + i * gap;
+      this.heartPath(x, Y, s);
+      c.fillStyle = "rgba(40,20,20,0.45)";
+      c.fill();
+      if (full || half) {
+        c.save();
+        if (half) {
+          c.beginPath();
+          c.rect(x - s * 1.2, Y - s * 1.2, s * 1.2, s * 2.6);
+          c.clip();
+        }
+        this.heartPath(x, Y, s);
+        c.fillStyle = "#e5384b";
+        c.fill();
+        c.restore();
+      }
+    }
+  }
+
+  private heartPath(x: number, y: number, s: number) {
+    const c = this.ctx;
+    c.beginPath();
+    c.moveTo(x, y + s * 0.9);
+    c.bezierCurveTo(x - s * 1.5, y - s * 0.1, x - s * 0.9, y - s * 1.1, x, y - s * 0.35);
+    c.bezierCurveTo(x + s * 0.9, y - s * 1.1, x + s * 1.5, y - s * 0.1, x, y + s * 0.9);
+    c.closePath();
   }
 
   /** Ресурсы визуально лежат стопкой на спине: слои по 3 колоды/камня, чуть покачиваются при ходьбе. */
+  /** Меч: в покое висит сбоку, при замахе рубит дугой по направлению удара. Клинок: дерево -> сталь (кузница) -> золото (кузница 3 ур.). */
+  private sword(p: PlayerView, X: number, Y: number, r: number, now: number) {
+    if (!p.armed) return;
+    const c = this.ctx;
+    const f = this.cw?.sites[6];
+    const tier = f?.built ? (f.level >= 3 ? 2 : 1) : 0;
+    const blade = ["#d2ad74", "#e3eaf2", "#ffd75a"][tier];
+    const edge = ["#8a6a3c", "#9aa6b4", "#d49a1c"][tier];
+    const t = (now - p.swingAt) / 260;
+    const swinging = t >= 0 && t < 1;
+    const sa = this.screenAngle(swinging ? p.swingAng : p.ang);
+    const e = swinging ? t * t * (3 - 2 * t) : 0;
+    const a = swinging ? sa - 1.15 + 2.3 * e : sa + 1.05 + Math.sin(now / 420 + p.slot) * 0.06;
+    const L = r * 2.1;
+    c.save();
+    c.translate(X, Y - r * 0.15);
+    c.scale(1, 0.86);
+    if (swinging) {
+      // след удара
+      c.strokeStyle = `rgba(255,255,255,${0.9 * (1 - t)})`;
+      c.lineWidth = r * 0.75;
+      c.lineCap = "round";
+      c.beginPath();
+      c.arc(0, 0, L * 0.85, sa - 1.15, a);
+      c.stroke();
+    }
+    c.rotate(a);
+    c.lineCap = "round";
+    // рукоять и гарда
+    c.strokeStyle = "#6b4526";
+    c.lineWidth = r * 0.16;
+    c.beginPath();
+    c.moveTo(r * 0.25, 0);
+    c.lineTo(r * 0.55, 0);
+    c.stroke();
+    c.strokeStyle = "#caa24a";
+    c.lineWidth = r * 0.14;
+    c.beginPath();
+    c.moveTo(r * 0.58, -r * 0.28);
+    c.lineTo(r * 0.58, r * 0.28);
+    c.stroke();
+    // клинок
+    c.fillStyle = blade;
+    c.strokeStyle = edge;
+    c.lineWidth = Math.max(1, r * 0.05);
+    c.beginPath();
+    c.moveTo(r * 0.64, -r * 0.15);
+    c.lineTo(r * 0.64 + L * 0.82, -r * 0.15);
+    c.lineTo(r * 0.64 + L, 0);
+    c.lineTo(r * 0.64 + L * 0.82, r * 0.15);
+    c.lineTo(r * 0.64, r * 0.15);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.strokeStyle = "rgba(255,255,255,0.7)";
+    c.lineWidth = Math.max(1, r * 0.04);
+    c.beginPath();
+    c.moveTo(r * 0.7, -r * 0.03);
+    c.lineTo(r * 0.64 + L * 0.8, -r * 0.03);
+    c.stroke();
+    c.restore();
+  }
+
   private bag(A: Assets, p: PlayerView, X: number, Y: number, r: number, now: number) {
     const c = this.ctx;
     const z = this.zoom;
@@ -342,42 +677,86 @@ export class KingdomRenderer {
     }
   }
 
-  private wolf(w: { x: number; y: number; hp: number; ang: number; hurtUntil: number }, now: number) {
+  private wolf(w: { x: number; y: number; hp: number; ang: number; hurtUntil: number; boss: boolean }, now: number) {
     const c = this.ctx;
     const z = this.zoom;
     const { X, Y } = this.scr(w.x, w.y);
-    if (X < -80 || Y < -80 || X > this.W + 80 || Y > this.H + 80) return;
-    const r = WOLF_R * z;
+    if (X < -120 || Y < -120 || X > this.W + 120 || Y > this.H + 120) return;
+    const r = (w.boss ? WOLF_R * 1.9 : WOLF_R) * z;
     this.shadowAt(X, Y, r);
     c.save();
     c.translate(X, Y);
     c.scale(1, 0.86);
     if (now < w.hurtUntil) c.globalAlpha = 0.55;
-    drawCreatureCached(c, WOLF_SKIN, 0, 0, r, this.screenAngle(w.ang), now / 110, 1, 1, this.dpr, now / 1000);
+    drawCreatureCached(c, WOLF_SKIN, 0, 0, r, this.screenAngle(w.ang), now / (w.boss ? 150 : 110), 1, 1, this.dpr, now / 1000);
     c.restore();
     // полоска здоровья
-    const bw = 34 * z;
+    const bw = (w.boss ? 90 : 34) * z;
     const by = Y - r - 8 * z;
+    const max = w.boss ? BOSS.hp : WOLF_HP;
     c.fillStyle = "rgba(0,0,0,0.35)";
     c.beginPath();
-    c.roundRect(X - bw / 2, by, bw, 5 * z, 3 * z);
+    c.roundRect(X - bw / 2, by, bw, (w.boss ? 8 : 5) * z, 3 * z);
     c.fill();
-    c.fillStyle = "#e5534b";
+    c.fillStyle = w.boss ? "#c0392b" : "#e5534b";
     c.beginPath();
-    c.roundRect(X - bw / 2, by, (bw * Math.max(0, w.hp)) / 4, 5 * z, 3 * z);
+    c.roundRect(X - bw / 2, by, (bw * Math.max(0, Math.min(max, w.hp))) / max, (w.boss ? 8 : 5) * z, 3 * z);
     c.fill();
   }
 
-  private villager(x: number, y: number, now: number) {
+  private homes: (typeof SITES)[number][] = [];
+  private works: (typeof SITES)[number][] = [];
+  private nv = 0;
+  private sig = -1;
+  /** Результат villagerPos. */
+  private vp = { x: 0, y: 0, a: 0 };
+
+  /** Списки домов/мастерских и число жителей пересчитываем только при изменении построек, а не каждый кадр. */
+  private villagerSig(world: KingdomWorld) {
+    let sig = 0;
+    for (let i = 0; i < SITES.length; i++) {
+      const st = world.sites[i];
+      sig = sig * 4 + (st.built ? Math.min(3, st.level) : 0);
+    }
+    if (sig === this.sig) return;
+    this.sig = sig;
+    this.homes = SITES.filter((d, i) => d.type === "house" && world.sites[i].built);
+    this.works = SITES.filter((d, i) => d.type !== "house" && d.type !== "tower" && world.sites[i].built);
+    this.nv = world.villagers;
+  }
+
+  /** Житель ходит между домом и рабочим местом (чистая функция времени, без состояния). Пишет в this.vp. */
+  private villagerPos(world: KingdomWorld, v: number, now: number): boolean {
+    const homes = this.homes;
+    const works = this.works;
+    const home = homes[v % Math.max(1, homes.length)] ?? (world.sites[7]?.built ? SITES[7] : SITES[0]);
+    if (!home) return false;
+    const work = works.length ? works[(v * 3 + 1) % works.length] : home;
+    // жители ходят только внутри одного острова
+    const to = work.territory === home.territory ? work : home;
+    const per = 14000 + v * 1700;
+    const ph = ((now + v * 4100) % per) / per;
+    const k = ph < 0.5 ? ph * 2 : (1 - ph) * 2;
+    const e = k * k * (3 - 2 * k);
+    const ox = ((v * 37) % 50) - 25;
+    const oy = ((v * 53) % 50) - 25;
+    const dir = ph < 0.5 ? 1 : -1;
+    this.vp.x = home.x + 70 + ox + (to.x - home.x - 70 - ox) * e + (to === home ? Math.cos(now / 1900 + v) * 50 : 0);
+    this.vp.y = home.y + 60 + oy + (to.y - home.y - 60 - oy) * e + (to === home ? Math.sin(now / 1300 + v) * 36 : 0);
+    this.vp.a = Math.atan2((to.y - home.y) * dir, (to.x - home.x) * dir);
+    return true;
+  }
+
+  private villager(x: number, y: number, a: number, now: number) {
     const c = this.ctx;
     const z = this.zoom;
     const { X, Y } = this.scr(x, y);
+    if (X < -80 || Y < -80 || X > this.W + 80 || Y > this.H + 80) return;
     const r = SHEEP_R * 0.7 * z;
     this.shadowAt(X, Y, r);
     c.save();
     c.translate(X, Y);
     c.scale(1, 0.86);
-    const a = Math.atan2(Math.cos(Date.now() / 2300) * 40, -Math.sin(Date.now() / 3500) * 60);
     drawCreatureCached(c, 1, 0, 0, r, this.screenAngle(a), now / 220, 1, 1, this.dpr, now / 1000);
     c.restore();
   }
@@ -406,6 +785,18 @@ export class KingdomRenderer {
         const arc = Math.sin(t * Math.PI) * 34 * z;
         c.globalAlpha = Math.min(1, (1 - t) * 2.2);
         c.drawImage(ic.cv, X - 9 * z, Y - arc - 24 * z - 8 * z, 18 * z, 14 * z);
+        c.globalAlpha = 1;
+      } else if (f.kind === "shot" && f.x2 !== undefined && f.y2 !== undefined) {
+        const a = this.scrPt(f.x, f.y);
+        const b = this.scrPt(f.x2, f.y2);
+        const e = Math.min(1, t * 1.6);
+        c.globalAlpha = 1 - t * 0.7;
+        c.strokeStyle = "#fff3b0";
+        c.lineWidth = 2.4 * z;
+        c.beginPath();
+        c.moveTo(a.X, a.Y - 120 * z);
+        c.lineTo(a.X + (b.X - a.X) * e, a.Y - 120 * z + (b.Y - a.Y + 120 * z) * e);
+        c.stroke();
         c.globalAlpha = 1;
       } else if (f.kind === "ring") {
         const { X, Y } = this.scr(f.x, f.y);
@@ -438,51 +829,73 @@ export class KingdomRenderer {
     c.fill();
   }
 
-  /** Следующая цель: у кого рюкзак с нужным - к площадке, иначе к ближайшему дереву/камню. */
+  /** Следующая цель: у кого рюкзак с нужным - к площадке; иначе к ближайшему нужному ресурсу; иначе к волку. */
   objective(world: KingdomWorld): { x: number; y: number } | null {
     const me = world.me;
     if (!me) return null;
+    const openSites = SITES.filter((d, id) => !world.sites[id].built && d.chapter <= world.chapter && world.territoryOpen(d.territory));
+    const missing = (def: (typeof SITES)[number], code: ResCode) => (world.costOf(def.id).find(([k]) => k === code)?.[1] ?? 0) - (world.sites[def.id].have[code] ?? 0);
     const need = (code: string) => {
-      for (let id = 0; id < SITES.length; id++) {
-        const def = SITES[id];
-        const st = world.sites[id];
-        if (st.built || def.chapter > world.chapter) continue;
-        const want = def.cost[code as ResCode] ?? 0;
-        if ((st.have[code as ResCode] ?? 0) < want) return def;
+      let best: (typeof SITES)[number] | null = null;
+      let bd = Infinity;
+      for (const def of openSites) {
+        if (missing(def, code as ResCode) <= 0) continue;
+        const d = Math.hypot(def.x - me.x, def.y - me.y);
+        if (d < bd) {
+          bd = d;
+          best = def;
+        }
       }
-      return null;
+      return best;
     };
     for (let i = me.carry.length - 1; i >= 0; i--) {
       const def = need(me.carry[i]);
       if (def) return { x: def.x, y: def.y };
     }
-    if (me.carry.length >= world.cap) {
-      const open = SITES.find((s, id) => !world.sites[id].built && s.chapter <= world.chapter);
-      return open ? { x: open.x, y: open.y } : null;
+    if (me.carry.length >= world.cap && openSites.length) {
+      const d = openSites[0];
+      return { x: d.x, y: d.y };
     }
-    // чего не хватает: дерево или камень
-    let wantStone = false;
-    for (let id = 0; id < SITES.length; id++) {
-      const def = SITES[id];
-      if (world.sites[id].built || def.chapter > world.chapter) continue;
-      if ((world.sites[id].have.s ?? 0) < (def.cost.s ?? 0)) wantStone = true;
+    // какие ресурсы ещё нужны: для площадок и для целей «собери N»
+    const want = new Set<string>();
+    for (const def of openSites) for (const code of ["w", "s", "f", "i"] as ResCode[]) if (missing(def, code) > 0) want.add(code);
+    for (const g of CHAPTERS[Math.min(world.chapter, CAMPAIGN_DONE) - 1]?.goals ?? []) {
+      if (g.kind === "gather" && !world.goalProgress(g).done) want.add(g.res);
     }
-    const kind = wantStone ? "rock" : "tree";
+    const kinds = new Set<string>();
+    if (want.has("w")) kinds.add("tree");
+    if (want.has("s")) kinds.add("rock");
+    if (want.has("f")) kinds.add("bush");
+    if (want.has("i")) kinds.add("ore");
     let best: { x: number; y: number } | null = null;
     let bd = Infinity;
     world.map.nodes.forEach((n, i) => {
-      if (world.res[i] <= 0 || n.kind !== kind) return;
+      if (!kinds.has(n.kind) || world.res[i] <= 0 || !world.nodeAlive(i)) return;
       const d = Math.hypot(n.x - me.x, n.y - me.y);
       if (d < bd) {
         bd = d;
         best = { x: n.x, y: n.y };
       }
     });
+    if (best) return best;
+    // всё собрано: к ближайшему волку (цели «победи волков / босса»)
+    for (const w of world.wolves.values()) {
+      const d = Math.hypot(w.x - me.x, w.y - me.y);
+      if (d < bd) {
+        bd = d;
+        best = { x: w.x, y: w.y };
+      }
+    }
     return best;
   }
 
   private hint(world: KingdomWorld, now: number) {
-    const o = this.objective(world);
+    // цель считаем 4 раза в секунду: обход всех узлов каждый кадр не нужен
+    if (now - this.objAt > 250) {
+      this.objAt = now;
+      this.obj = this.objective(world);
+    }
+    const o = this.obj;
     const me = world.me;
     if (!o || !me) return;
     const near = Math.hypot(o.x - me.x, o.y - me.y) < 90;
