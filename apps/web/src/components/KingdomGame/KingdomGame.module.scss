@@ -767,3 +767,29 @@ $grass: #5fae4b;
     animation: none;
   }
 }
+
+.swordBtn {
+  @include flock-glass(50%);
+  position: absolute;
+  right: max(18px, env(safe-area-inset-right, 0px));
+  bottom: max(22px, env(safe-area-inset-bottom, 0px));
+  width: 72px;
+  height: 72px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  cursor: pointer;
+  z-index: 3;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease-out;
+
+  &:active {
+    transform: scale(0.9);
+    background: rgba(255, 226, 122, 0.35);
+  }
+}

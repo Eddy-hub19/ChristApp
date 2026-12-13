@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, Share2, Backpack, X, Users } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, Share2, Backpack, Swords, X, Users } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
@@ -261,6 +261,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     };
   }, [phase]);
 
+  // --- меч: кнопка и пробел/J. Замах виден сразу, сервер лишь считает попадания и перезарядку ---
+  const doSwing = useCallback(() => {
+    const w = worldRef.current;
+    const c = clientRef.current;
+    if (w && c && w.swing(performance.now())) c.swing();
+  }, []);
+
   // --- ввод: джойстик и WASD ---
   const hideJoy = useCallback(() => {
     if (joyBaseRef.current) joyBaseRef.current.style.display = "none";
@@ -291,6 +298,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   useEffect(() => {
     if (screen !== "world" || phase !== "playing") return;
     const down = (e: KeyboardEvent) => {
+      if (e.code === "Space" || e.code === "KeyJ") {
+        e.preventDefault();
+        if (!e.repeat) doSwing();
+        return;
+      }
       if (!(e.code in KEYS)) return;
       e.preventDefault();
       if (keysRef.current.has(e.code)) return;
@@ -318,7 +330,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("blur", hidden);
     };
-  }, [screen, phase, recomputeKeys, applyInput, hideJoy]);
+  }, [screen, phase, recomputeKeys, applyInput, hideJoy, doSwing]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (joyRef.current) return;
@@ -612,6 +624,18 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           </span>
         )}
       </div>
+
+      <button
+        type="button"
+        className={styles.swordBtn}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          doSwing();
+        }}
+        aria-label={t("hud.sword")}
+      >
+        <Swords size={30} />
+      </button>
 
       <div className={styles.topRight}>
         <RubyBalance size="sm" />

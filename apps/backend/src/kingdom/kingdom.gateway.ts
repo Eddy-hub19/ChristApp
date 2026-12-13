@@ -123,6 +123,12 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (Array.isArray(b)) this.manager.input(c.id, b[0], b[1]);
   }
 
+  /** Змах мечем (кнопка). Кулдаун і влучання рахує сервер. */
+  @SubscribeMessage('z')
+  swing(@ConnectedSocket() c: KingdomSocket) {
+    this.manager.swing(c.id);
+  }
+
   @SubscribeMessage('x')
   leave(@ConnectedSocket() c: KingdomSocket) {
     this.manager.leave(c.id);

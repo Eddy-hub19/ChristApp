@@ -531,6 +531,7 @@ export class KingdomRenderer {
     c.scale(1, 0.86);
     drawCreatureCached(c, p.skin, 0, 0, r, ang, p.phase, p.moving ? 1 : 0.25, 1, this.dpr, now / 1000);
     c.restore();
+    this.sword(p, X, Y, r, now);
     this.bag(A, p, X, Y, r, now);
     // имя
     const label = mine ? p.name : p.name;
@@ -548,6 +549,68 @@ export class KingdomRenderer {
   }
 
   /** Ресурсы визуально лежат стопкой на спине: слои по 3 колоды/камня, чуть покачиваются при ходьбе. */
+  /** Меч: в покое висит сбоку, при замахе рубит дугой по направлению удара. Клинок: дерево -> сталь (кузница) -> золото (кузница 3 ур.). */
+  private sword(p: PlayerView, X: number, Y: number, r: number, now: number) {
+    const c = this.ctx;
+    const f = this.cw?.sites[6];
+    const tier = f?.built ? (f.level >= 3 ? 2 : 1) : 0;
+    const blade = ["#d2ad74", "#e3eaf2", "#ffd75a"][tier];
+    const edge = ["#8a6a3c", "#9aa6b4", "#d49a1c"][tier];
+    const t = (now - p.swingAt) / 260;
+    const swinging = t >= 0 && t < 1;
+    const sa = this.screenAngle(swinging ? p.swingAng : p.ang);
+    const e = swinging ? t * t * (3 - 2 * t) : 0;
+    const a = swinging ? sa - 1.15 + 2.3 * e : sa + 1.05 + Math.sin(now / 420 + p.slot) * 0.06;
+    const L = r * 2.1;
+    c.save();
+    c.translate(X, Y - r * 0.15);
+    c.scale(1, 0.86);
+    if (swinging) {
+      // след удара
+      c.strokeStyle = `rgba(255,255,255,${0.9 * (1 - t)})`;
+      c.lineWidth = r * 0.75;
+      c.lineCap = "round";
+      c.beginPath();
+      c.arc(0, 0, L * 0.85, sa - 1.15, a);
+      c.stroke();
+    }
+    c.rotate(a);
+    c.lineCap = "round";
+    // рукоять и гарда
+    c.strokeStyle = "#6b4526";
+    c.lineWidth = r * 0.16;
+    c.beginPath();
+    c.moveTo(r * 0.25, 0);
+    c.lineTo(r * 0.55, 0);
+    c.stroke();
+    c.strokeStyle = "#caa24a";
+    c.lineWidth = r * 0.14;
+    c.beginPath();
+    c.moveTo(r * 0.58, -r * 0.28);
+    c.lineTo(r * 0.58, r * 0.28);
+    c.stroke();
+    // клинок
+    c.fillStyle = blade;
+    c.strokeStyle = edge;
+    c.lineWidth = Math.max(1, r * 0.05);
+    c.beginPath();
+    c.moveTo(r * 0.64, -r * 0.15);
+    c.lineTo(r * 0.64 + L * 0.82, -r * 0.15);
+    c.lineTo(r * 0.64 + L, 0);
+    c.lineTo(r * 0.64 + L * 0.82, r * 0.15);
+    c.lineTo(r * 0.64, r * 0.15);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.strokeStyle = "rgba(255,255,255,0.7)";
+    c.lineWidth = Math.max(1, r * 0.04);
+    c.beginPath();
+    c.moveTo(r * 0.7, -r * 0.03);
+    c.lineTo(r * 0.64 + L * 0.8, -r * 0.03);
+    c.stroke();
+    c.restore();
+  }
+
   private bag(A: Assets, p: PlayerView, X: number, Y: number, r: number, now: number) {
     const c = this.ctx;
     const z = this.zoom;

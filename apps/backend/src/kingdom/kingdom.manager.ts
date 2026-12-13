@@ -176,6 +176,12 @@ export class KingdomManager {
     c.live.room.setInput(c.uid, ang, pw);
   }
 
+  /** Змах мечем. */
+  swing(connKey: string) {
+    const c = this.byConn.get(connKey);
+    if (c) c.live.room.swing(c.uid);
+  }
+
   /** Гравець вийшов (хрестик або розрив): овечка стоїть, місце зберігається; обоє вийшли - симуляція зупиняється. */
   leave(connKey: string) {
     const c = this.byConn.get(connKey);

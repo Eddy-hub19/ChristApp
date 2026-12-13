@@ -133,4 +133,14 @@ describe("KingdomWorld", () => {
     expect(w.sites[0].level).toBe(1);
     expect(w.stats.kills).toBe(0);
   });
+
+  it("меч: свой замах сразу и с перезарядкой; событие z показывает чужой замах", () => {
+    const w = new KingdomWorld(welcome(), 0);
+    expect(w.swing(1000)).toBe(true);
+    expect(w.swing(1200)).toBe(false);
+    expect(w.swing(1500)).toBe(true);
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["z", 1, 1.5]] }, 2000);
+    expect(w.players[1].swingAt).toBe(2000);
+    expect(w.players[1].swingAng).toBe(1.5);
+  });
 });

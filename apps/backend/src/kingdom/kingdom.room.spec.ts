@@ -130,6 +130,23 @@ describe('KingdomRoom', () => {
     expect(r.wolves.some((x) => x.id === wid)).toBe(false);
   });
 
+  it('меч: змах б\'є вовків у секторі (автонаведення), має перезарядку, ззаду не влучає', () => {
+    const r = setup();
+    const a = r.players[0];
+    a.x = 300;
+    a.y = 300;
+    a.ang = 0;
+    const add = (x: number, y: number) => (r as unknown as { addWolf(x: number, y: number, T: number, boss: boolean): { id: number; hp: number } }).addWolf(x, y, r.time, false);
+    const front = add(a.x + 60, a.y);
+    const behind = add(a.x - 60, a.y);
+    const hp0 = front.hp;
+    r.swing('a');
+    expect(front.hp).toBe(hp0 - r.damage());
+    expect(behind.hp).toBe(hp0); // позаду сектора - не влучає
+    r.swing('a'); // перезарядка
+    expect(front.hp).toBe(hp0 - r.damage());
+  });
+
   it('вовків ніколи не більше ліміту', () => {
     const r = setup();
     for (let t = 0; t < 10 * 60_000; t += DT) {

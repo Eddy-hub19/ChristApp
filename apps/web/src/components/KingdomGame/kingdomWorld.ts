@@ -24,6 +24,8 @@ const SNAP_DIST = 220;
 /** Власна овечка: розбіжність, після якої плавно підтягуємо до сервера, навіть якщо ми ще рухаємось (сервер зупинився: стіна/будівля). */
 const PULL_DIST = 40;
 const MAX_EXTRAPOLATE_MS = 80;
+/** Перезарядка меча (зеркало KINGDOM.player.swingMs). */
+export const SWING_COOLDOWN_MS = 450;
 /** После старта движения «сервер стоит» не считаем расхождением: команда ещё летит к серверу. */
 const STILL_GRACE_MS = 700;
 /** Постоянная времени лёгкого сглаживания чужих (сек): гасит остаточные скачки джиттера. */
@@ -141,6 +143,9 @@ export interface PlayerView {
   stunned: boolean;
   /** Фаза кроку для покачування. */
   phase: number;
+  /** Змах мечем: коли і куди (світовий кут). */
+  swingAt: number;
+  swingAng: number;
 }
 
 export interface WolfView {
@@ -298,7 +303,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, online, x: 0, y: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, online, x: 0, y: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -506,6 +511,15 @@ export class KingdomWorld {
         this.onNote?.({ kind: "chapter", chapter: e[1] as number });
         break;
       }
+      case "z": {
+        const p = this.players[e[1] as number];
+        // свой замах уже показан сразу по нажатию
+        if (p && !(p.slot === this.you && now - p.swingAt < 350)) {
+          p.swingAt = now;
+          p.swingAng = e[2] as number;
+        }
+        break;
+      }
       case "a": {
         const w = this.wolves.get(e[2] as number);
         if (w) {
@@ -624,6 +638,15 @@ export class KingdomWorld {
     for (let i = 0; i < this.fx.length; i++) if (now - this.fx[i].born < this.fx[i].life) this.fx[j++] = this.fx[i];
     this.fx.length = j;
     if (this.shake.size) for (const [i, until] of this.shake) if (now > until) this.shake.delete(i);
+  }
+
+  /** Свой замах мечом сразу по нажатию (без ожидания сервера); false - ещё перезаряжается. */
+  swing(now: number): boolean {
+    const p = this.me;
+    if (!p || !p.online || p.stunned || now - p.swingAt < SWING_COOLDOWN_MS) return false;
+    p.swingAt = now;
+    p.swingAng = p.ang;
+    return true;
   }
 
   /** Новий намір руху від джойстика/клавіатури. true - змінився суттєво (треба слати). */

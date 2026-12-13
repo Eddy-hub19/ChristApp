@@ -640,9 +640,41 @@ export class KingdomRoom {
     }
     if (!best) return;
     p.attackAt = T + C.attackMs;
+    this.emit('z', this.slotIndex(p), Math.round(Math.atan2(best.y - p.y, best.x - p.x) * 100) / 100);
     best.hp -= this.damage();
     this.emit('a', this.slotIndex(p), best.id, Math.max(0, best.hp));
     if (best.hp <= 0) this.killWolf(best);
+  }
+
+  /** Змах мечем (кнопка): сектор перед овечкою, автонаведення на найближчого вовка в радіусі; влучає в усіх у секторі. */
+  swing(uid: string) {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || this.time < p.stunUntil || this.time < p.attackAt) return;
+    const C = KINGDOM.player;
+    p.attackAt = this.time + C.swingMs;
+    let ang = p.ang;
+    let nearest: Wolf | null = null;
+    let nd: number = C.swingRange;
+    for (const w of this.wolves) {
+      const d = Math.hypot(w.x - p.x, w.y - p.y) - (w.boss ? 14 : 0);
+      if (d < nd) {
+        nd = d;
+        nearest = w;
+      }
+    }
+    if (nearest) ang = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+    this.emit('z', this.slotIndex(p), Math.round(ang * 100) / 100);
+    const dmg = this.damage();
+    for (const w of [...this.wolves]) {
+      const d = Math.hypot(w.x - p.x, w.y - p.y) - (w.boss ? 14 : 0);
+      if (d > C.swingRange) continue;
+      let da = Math.abs(Math.atan2(w.y - p.y, w.x - p.x) - ang);
+      if (da > Math.PI) da = Math.PI * 2 - da;
+      if (da > C.swingArc / 2 && d > 30) continue;
+      w.hp -= dmg;
+      this.emit('a', this.slotIndex(p), w.id, Math.max(0, w.hp));
+      if (w.hp <= 0) this.killWolf(w);
+    }
   }
 
   private stepWolves(dt: number, T: number) {

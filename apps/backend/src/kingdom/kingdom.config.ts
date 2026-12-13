@@ -30,6 +30,10 @@ export const KINGDOM = {
     attackRange: 58,
     attackMs: 700,
     attackDamage: 1,
+    /** Меч: ручний змах (кнопка) б'є всіх вовків у секторі; перезарядка спільна з автоударом. */
+    swingRange: 88,
+    swingMs: 450,
+    swingArc: 2.1,
     /** Скільки одиниць падає з рюкзака після укусу вовка. */
     biteLoss: 3,
     biteStunMs: 1200,

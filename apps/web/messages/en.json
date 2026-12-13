@@ -3412,7 +3412,8 @@
       "backpack": "Backpack",
       "waiting": "Waiting for a friend",
       "waitingSub": "Send the link or code: the kingdom is built by two, but you can start alone.",
-      "partnerAway": "{name} is away"
+      "partnerAway": "{name} is away",
+      "sword": "Sword: strike the wolf"
     },
     "task": {
       "house": "Build the first house",
@@ -3514,8 +3515,8 @@
       "build": "Carry resources to the pulsing site: your sheep gathers and delivers on its own.",
       "gatherf": "Berries grow on the fertile lands across the bridge.",
       "gatheri": "Ore lies in the stone valley; it can be mined once the forge is built.",
-      "kills": "Walk up to a wolf: your sheep butts on its own. Towers help.",
-      "boss": "The leader is strong: fight it together and stay near the towers."
+      "kills": "Press the sword button near a wolf: it hits in an arc in front of your sheep. Towers help.",
+      "boss": "The leader is strong: strike it together and stay near the towers."
     },
     "done": {
       "title": "Chapter {n} complete!",
