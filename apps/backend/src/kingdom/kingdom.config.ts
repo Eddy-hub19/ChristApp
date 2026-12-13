@@ -8,6 +8,10 @@ export const KINGDOM = {
   /** Скільки кімнат одночасно в памʼяті, далі - `busy` (захист решти сервісів). */
   maxRooms: 60,
   autosaveMs: 60_000,
+  /** Скільки збережених королівств може мати користувач (власних і де він гість). */
+  maxKingdomsPerUser: 10,
+  /** Максимальна довжина назви королівства. */
+  nameMax: 24,
   /** Скільки кімната живе в памʼяті після виходу обох (мережа блимнула - повертаються без перезавантаження з БД). */
   unloadGraceMs: 30_000,
   /** Знімок без змін усе одно шлемо раз на стільки мс (клієнт розуміє, що звʼязок живий). */
@@ -232,3 +236,14 @@ export const SOLID_RADIUS: Record<BuildingType, number> = {
   tower: 40,
   castle: 96,
 };
+
+/** Режим гри: одиночна (один гравець) або кооператив (двоє). */
+export type KingdomMode = 'solo' | 'coop';
+
+/** Підлаштування під одного гравця: дешевше будувати, менше вовків, слабший вожак. Нагороди (рубіни) не змінюються. */
+export const SOLO = { costMul: 0.6, needMul: 0.6, wolfMaxMul: 0.6, wolfEveryMul: 1.25, bossHpMul: 0.65, bossEscorts: 1 } as const;
+
+/** Кількість (ціна, ціль «збери/вбий N») з урахуванням режиму: у соло 60% з округленням угору, не менше 1. */
+export function scaled(n: number, solo: boolean): number {
+  return solo ? Math.max(1, Math.ceil(n * SOLO.costMul)) : n;
+}

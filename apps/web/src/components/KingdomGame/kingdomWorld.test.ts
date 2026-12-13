@@ -143,4 +143,13 @@ describe("KingdomWorld", () => {
     expect(w.players[1].swingAt).toBe(2000);
     expect(w.players[1].swingAng).toBe(1.5);
   });
+
+  it("соло: стоимость и цели главы уменьшены, claimed читается из welcome", () => {
+    const w = new KingdomWorld(welcome({ mode: "solo", claimed: [1, 2], chapter: 3 }), 0);
+    expect(w.solo).toBe(true);
+    expect(w.claimed.has(2)).toBe(true);
+    expect(w.costOf(4)).toEqual([["w", 9], ["s", 3]]);
+    expect(w.goalProgress({ kind: "gather", res: "f", need: 10 }).need).toBe(6);
+    expect(new KingdomWorld(welcome(), 0).solo).toBe(false);
+  });
 });

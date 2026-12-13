@@ -793,3 +793,251 @@ $grass: #5fae4b;
     background: rgba(255, 226, 122, 0.35);
   }
 }
+
+/* ---------- лобби: список королевств ---------- */
+.skinLine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.skinCol {
+  flex: 1;
+  min-width: 0;
+}
+
+.skinLine .skin {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+}
+
+.listHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 14px;
+
+  span {
+    opacity: 0.65;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.klist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
+  background: color-mix(in srgb, var(--surface-elevated) 90%, var(--background));
+
+  .bar {
+    margin: 0;
+    background: color-mix(in srgb, var(--foreground) 12%, transparent);
+  }
+
+  .primary {
+    min-height: 40px;
+  }
+}
+
+.kTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kBadge {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, $grass 22%, transparent);
+}
+
+.kTitle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  span {
+    font-size: 12.5px;
+    opacity: 0.75;
+  }
+}
+
+.kMenu {
+  position: absolute;
+  top: 44px;
+  right: 10px;
+  z-index: 5;
+  min-width: 200px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--line-soft) 80%, transparent);
+  background: var(--surface-elevated);
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.5);
+
+  button {
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:active {
+      background: color-mix(in srgb, var(--foreground) 10%, transparent);
+    }
+  }
+}
+
+.danger {
+  color: color-mix(in srgb, $ruby 85%, var(--foreground));
+}
+
+.kPending {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  background: color-mix(in srgb, #f4d35e 22%, transparent);
+
+  div {
+    display: flex;
+    gap: 8px;
+  }
+
+  button {
+    flex: 1;
+    min-height: 38px;
+  }
+}
+
+.dangerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  background: linear-gradient(180deg, #e8505f, $ruby);
+}
+
+.empty,
+.hintLine,
+.notice {
+  margin: 0;
+  font-size: 13.5px;
+  opacity: 0.8;
+}
+
+.notice {
+  padding: 10px 12px;
+  border-radius: 12px;
+  opacity: 1;
+  background: color-mix(in srgb, $grass 16%, transparent);
+}
+
+.sheet {
+  width: min(400px, 100%);
+  padding: 18px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--line-soft) 72%, transparent);
+  background: var(--surface-elevated);
+  color: var(--foreground);
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.55);
+  animation: popIn 0.25s ease-out;
+
+  h3 {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .input {
+    letter-spacing: normal;
+    text-transform: none;
+    flex: none;
+  }
+}
+
+.modeRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.modeCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 2px solid color-mix(in srgb, var(--line-soft) 80%, transparent);
+  background: color-mix(in srgb, var(--surface-elevated) 90%, var(--background));
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  span {
+    font-size: 12.5px;
+    opacity: 0.75;
+  }
+}
+
+.modeOn {
+  border-color: $grass;
+  box-shadow: 0 0 0 2px color-mix(in srgb, $grass 25%, transparent);
+}
+
+.dlgBtns {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+
+  button {
+    flex: 1;
+  }
+}
+
+.rewardClaimed {
+  font-size: 15px !important;
+}

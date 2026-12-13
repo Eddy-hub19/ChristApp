@@ -13,7 +13,7 @@ import { authUserCache } from 'src/auth/auth-user-cache';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { NUM_SKINS, isLobbyHiddenSkin, isRemovedSkin } from 'src/flock/flock.config';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
-import { KingdomManager } from './kingdom.manager';
+import { KingdomManager, cleanName, type EnterOpts } from './kingdom.manager';
 import { PrismaKingdomStore } from './kingdom.store';
 
 interface KingdomSocket extends Socket {
@@ -40,6 +40,14 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
       store,
       send: (key, event, payload) => this.ns?.sockets.get(key)?.emit(event, payload),
       reward: (userId, chapter, amount) => this.rubies.awardKingdomChapter(userId, chapter, amount),
+      claimed: async (userId) => {
+        const rows = await this.prisma.kingdomReward.findMany({ where: { userId, key: { startsWith: 'chapter:' } }, select: { key: true } });
+        return rows.map((r) => Number(r.key.slice('chapter:'.length))).filter((n) => Number.isInteger(n)).sort((a, b) => a - b);
+      },
+      nameOf: async (userId) => {
+        const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { username: true, nickname: true } });
+        return u ? (u.nickname ?? u.username) : null;
+      },
       log: (m) => this.log.error(m),
     });
   }
@@ -71,16 +79,19 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     });
   }
 
-  private async enter(
-    client: KingdomSocket,
-    body: { skin?: unknown; code?: unknown } | undefined,
-    mode: 'own' | 'continue' | 'code',
-  ) {
+  private async enter(client: KingdomSocket, body: { skin?: unknown; code?: unknown; mode?: unknown; name?: unknown } | undefined, kind: 'create' | 'open' | 'join') {
     const userId = client.data.userId!;
-    const code = mode === 'code' && typeof body?.code === 'string' ? body.code.trim().toUpperCase() : undefined;
-    if (mode === 'code' && !(code && /^[A-Z2-9]{6}$/.test(code))) {
-      client.emit('e', { code: 'notfound' });
-      return;
+    let opts: EnterOpts;
+    if (kind === 'create') {
+      opts = { action: 'create', mode: body?.mode === 'solo' ? 'solo' : 'coop', name: cleanName(body?.name) };
+    } else {
+      const code = typeof body?.code === 'string' ? body.code.trim().toUpperCase() : undefined;
+      if (code === undefined && kind === 'open') opts = { action: 'latest' };
+      else if (code && /^[A-Z2-9]{6}$/.test(code)) opts = { action: kind, code };
+      else {
+        client.emit('e', { code: 'notfound' });
+        return;
+      }
     }
     // Скін: просимо в клієнта, перевіряє сервер (той самий canUseSkin, що й в «Отарі»); без поля - обраний у профілі.
     const raw = typeof body?.skin === 'number' ? Math.floor(body.skin) : undefined;
@@ -90,10 +101,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
       return;
     }
     if (!client.connected) return;
-    const res = await this.manager.enter(client.id, userId, client.data.name ?? 'Овечка', skin, {
-      code,
-      mode: mode === 'continue' ? 'continue' : 'own',
-    });
+    const res = await this.manager.enter(client.id, userId, client.data.name ?? 'Овечка', skin, opts);
     if (!client.connected) {
       this.manager.leave(client.id);
       return;
@@ -102,19 +110,22 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     else client.emit('w', res.welcome);
   }
 
+  /** Новое королевство: `{skin, mode: 'solo'|'coop', name?}`. */
   @SubscribeMessage('kc')
-  create(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown }) {
-    return this.enter(c, b, 'own');
+  create(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown; mode?: unknown; name?: unknown }) {
+    return this.enter(c, b, 'create');
   }
 
+  /** Продолжить: `{skin, code}` - конкретное королевство, без кода - последнее. */
   @SubscribeMessage('kk')
-  continueGame(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown }) {
-    return this.enter(c, b, 'continue');
+  continueGame(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown; code?: unknown }) {
+    return this.enter(c, b, 'open');
   }
 
+  /** Приглашение по коду (кооператив). */
   @SubscribeMessage('kj')
   join(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown; code?: unknown }) {
-    return this.enter(c, b, 'code');
+    return this.enter(c, b, 'join');
   }
 
   /** Намір руху: `[кут (рад), сила 0..1]`. Усе інше сервер вирішує сам. */

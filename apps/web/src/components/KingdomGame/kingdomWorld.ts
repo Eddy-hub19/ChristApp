@@ -6,10 +6,13 @@ import {
   moveWithin,
   nodeActive,
   nodeMax,
+  scaled,
+  siteCost,
   villagersOf,
   walkRects,
   type GameMap,
   type GoalDef,
+  type KingdomMode,
   type Rect,
   type ResCode,
 } from "./kingdomMap";
@@ -104,6 +107,10 @@ export interface WelcomeMsg {
   cap: number;
   speed: number;
   code: string;
+  mode?: KingdomMode;
+  name?: string;
+  /** Главы, за которые этот игрок уже получал рубины (повторно не платим). */
+  claimed?: number[];
   players: { i: number; name: string; skin: number; online: boolean }[];
   nodes: [number, number][];
   sites: { id: number; have: Partial<Record<string, number>>; built: boolean; level?: number; stock?: number }[];
@@ -215,6 +222,9 @@ export class KingdomWorld {
   chapter: number;
   cap: number;
   code: string;
+  mode: KingdomMode;
+  name: string;
+  claimed: Set<number>;
   speed: number;
   /** Намір руху (світовий кут, сила): його шлемо серверу і за ним передбачаємо. */
   inputAng = 0;
@@ -248,6 +258,9 @@ export class KingdomWorld {
     this.chapter = w.chapter;
     this.cap = w.cap;
     this.code = w.code;
+    this.mode = w.mode ?? "coop";
+    this.name = w.name ?? "";
+    this.claimed = new Set(w.claimed ?? []);
     this.speed = w.speed || PLAYER_SPEED;
     this.walk = walkRects(this.chapter);
     for (const p of w.players) this.ensurePlayer(p.i, p.name, p.skin, p.online);
@@ -270,7 +283,7 @@ export class KingdomWorld {
     if (g.kind === "build") {
       const def = SITES[g.site];
       const st = this.sites[g.site];
-      const costs = Object.entries(def.cost) as [ResCode, number][];
+      const costs = siteCost(def, this.solo);
       const need = costs.reduce((n, [, v]) => n + v, 0);
       if (st.built) return { have: need, need, done: true };
       const have = costs.reduce((n, [k, v]) => n + Math.min(v, st.have[k] ?? 0), 0);
@@ -278,10 +291,23 @@ export class KingdomWorld {
     }
     if (g.kind === "gather") {
       const have = this.stats[g.res];
-      return { have: Math.min(have, g.need), need: g.need, done: have >= g.need };
+      const need = scaled(g.need, this.solo);
+      return { have: Math.min(have, need), need, done: have >= need };
     }
-    if (g.kind === "kills") return { have: Math.min(this.stats.kills, g.need), need: g.need, done: this.stats.kills >= g.need };
+    if (g.kind === "kills") {
+      const need = scaled(g.need, this.solo);
+      return { have: Math.min(this.stats.kills, need), need, done: this.stats.kills >= need };
+    }
     return { have: this.stats.boss ? 1 : 0, need: 1, done: !!this.stats.boss };
+  }
+
+  get solo(): boolean {
+    return this.mode === "solo";
+  }
+
+  /** Стоимость постройки с учётом режима (кэшировать не нужно: считается на лету, вызовов мало). */
+  costOf(id: number): [ResCode, number][] {
+    return siteCost(SITES[id], this.solo);
   }
 
   /** Вместимость рюкзака по правилам сервера (для подсказок до прихода welcome с новым cap). */

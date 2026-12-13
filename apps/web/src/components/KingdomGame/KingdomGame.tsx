@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, Share2, Backpack, Swords, X, Users } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Swords, User, X, Users } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
@@ -12,8 +12,20 @@ import RubyBalance from "@/components/RubyBalance/RubyBalance";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview from "../FlockMiniGame/FlockSkinPreview";
 import { joystickDir } from "../FlockMiniGame/flockInputMath";
-import { fetchKingdomSkins, fetchMyKingdom, kingdomInviteUrl, parseKingdomCode, type MyKingdom } from "./kingdomApi";
-import { KingdomClient, type KingdomErrorCode } from "./kingdomClient";
+import {
+  cancelKingdomRequest,
+  deleteKingdom,
+  fetchKingdomList,
+  fetchKingdomSkins,
+  kingdomInviteUrl,
+  leaveKingdom,
+  parseKingdomCode,
+  renameKingdom,
+  resetKingdom,
+  type KingdomList,
+  type KingdomListItem,
+} from "./kingdomApi";
+import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { CAMPAIGN_DONE, CHAPTERS, SITES, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
@@ -50,7 +62,14 @@ function hudOf(w: KingdomWorld): Hud {
   return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals };
 }
 
+type Dialog =
+  | { kind: "create" }
+  | { kind: "rename"; item: KingdomListItem; name: string }
+  | { kind: "confirm"; action: "delete" | "reset" | "leave"; item: KingdomListItem };
+
 interface DoneInfo {
+  /** Награда за эту главу уже была получена в другом королевстве: рубины не начисляются. */
+  claimed: boolean;
   /** Пройденная глава. */
   chapter: number;
   rubies: number;
@@ -63,7 +82,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
   const [screen, setScreen] = useState<Screen>("lobby");
   const [phase, setPhase] = useState<Phase>("idle");
-  const [mine, setMine] = useState<MyKingdom["room"]>(null);
+  const [list, setList] = useState<KingdomList | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [soloMode, setSoloMode] = useState(false);
+  const [newMode, setNewMode] = useState<"solo" | "coop">("solo");
+  const [newName, setNewName] = useState("");
   const [skins, setSkins] = useState<number[]>([0]);
   const [skin, setSkin] = useState(0);
   const [codeInput, setCodeInput] = useState(inviteCode ?? "");
@@ -105,19 +131,23 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   // лобби: облики и своё королевство (без побочных эффектов на экономику «Отары»)
   useEffect(() => {
     let cancelled = false;
-    void Promise.allSettled([fetchKingdomSkins(), fetchMyKingdom()]).then(([s, m]) => {
+    void Promise.allSettled([fetchKingdomSkins(), fetchKingdomList()]).then(([s, m]) => {
       if (cancelled) return;
       if (s.status === "fulfilled") {
         setSkins(s.value.skins.length ? s.value.skins : [0]);
         setSkin(s.value.skins.includes(s.value.selected) ? s.value.selected : (s.value.skins[0] ?? 0));
       }
-      if (m.status === "fulfilled") setMine(m.value.room);
+      if (m.status === "fulfilled") setList(m.value);
       setLoaded(true);
     });
     return () => {
       cancelled = true;
     };
   }, []);
+  const reloadList = useCallback(() => {
+    void fetchKingdomList().then(setList).catch(() => undefined);
+  }, []);
+
   const onNote = useCallback(
     (n: Note) => {
       if (n.kind === "built") say(t("toast.built", { name: t(`buildings.${SITES[n.site].type}`) }));
@@ -126,7 +156,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "bossDown") say(t("toast.bossDown"));
       else if (n.kind === "chapter") {
         const finished = Math.min(n.chapter - 1, CAMPAIGN_DONE - 1);
-        setDone({ chapter: finished, rubies: paidRef.current.get(finished) ?? CHAPTERS[finished - 1]?.rubies ?? 0 });
+        const claimed = !!worldRef.current?.claimed.has(finished);
+        setDone({ chapter: finished, claimed, rubies: claimed ? 0 : (paidRef.current.get(finished) ?? CHAPTERS[finished - 1]?.rubies ?? 0) });
       } else if (n.kind === "bite") say(t("toast.bite"));
       else if (n.kind === "wolfDown") say(t("toast.wolfDown"));
     },
@@ -159,6 +190,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           world.onNote = onNote;
           worldRef.current = world;
           setRoomCode(w.code);
+          setSoloMode(w.mode === "solo");
           setHud(hudOf(world));
           setPhase("playing");
           setScreen("world");
@@ -174,7 +206,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         },
         onReward: (r) => {
           paidRef.current.set(r.chapter, r.rubies);
-          setDone((d) => (d && d.chapter === r.chapter ? { ...d, rubies: r.rubies } : d));
+          worldRef.current?.claimed.add(r.chapter);
+          setDone((d) => (d && d.chapter === r.chapter ? { ...d, rubies: r.rubies, claimed: r.rubies === 0 } : d));
           refreshWallet();
         },
         onError: (code) => {
@@ -188,15 +221,28 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setScreen("lobby");
         },
         onLink: (up) => setLink(up),
+        onClosed: (reason: KingdomClosedReason) => {
+          clientRef.current?.dispose();
+          clientRef.current = null;
+          worldRef.current = null;
+          setPhase("idle");
+          setScreen("lobby");
+          setDone(null);
+          setNotice(t(`closed.${reason}`));
+          reloadList();
+        },
       });
       clientRef.current = c;
       action(c);
     },
-    [onNote, refreshWallet, say, t],
+    [onNote, refreshWallet, reloadList, say, t],
   );
 
-  const create = () => void startClient((c) => c.create(skinRef.current));
-  const resume = () => void startClient((c) => c.resume(skinRef.current));
+  const create = (mode: "solo" | "coop", name: string) => {
+    setDialog(null);
+    void startClient((c) => c.create(skinRef.current, mode, name.trim()));
+  };
+  const resume = (code: string) => void startClient((c) => c.open(code, skinRef.current));
   const join = useCallback((code: string) => void startClient((c) => c.join(code, skinRef.current)), [startClient]);
 
   // приглашение по ссылке: входим сразу, как только загрузились облики
@@ -215,8 +261,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     worldRef.current = null;
     setPhase("idle");
     setScreen("lobby");
-    void fetchMyKingdom().then((m) => setMine(m.room)).catch(() => undefined);
-  }, []);
+    reloadList();
+  }, [reloadList]);
 
   useEffect(() => {
     return () => {
@@ -361,7 +407,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   };
 
   // --- приглашение ---
-  const inviteUrl = roomCode || mine?.code ? kingdomInviteUrl(typeof window === "undefined" ? "" : window.location.origin, locale, roomCode || mine!.code) : "";
+  const inviteOf = (code: string) => kingdomInviteUrl(typeof window === "undefined" ? "" : window.location.origin, locale, code);
+  const inviteUrl = roomCode ? inviteOf(roomCode) : "";
   const doShare = async () => {
     if (!inviteUrl) return;
     const r = await shareInvite({ url: inviteUrl, title: t("share.title"), text: t("share.text") });
@@ -379,7 +426,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   };
 
   const errorText = error ? t(`error.${error}`) : null;
-  const chapterNow = screen === "world" ? hud.chapter : (mine?.chapter ?? 1);
+  const chapterNow = phase === "playing" ? hud.chapter : (list?.rooms[0]?.chapter ?? 1);
 
   const chapterDef = CHAPTERS[Math.min(hud.chapter, CAMPAIGN_DONE) - 1];
   const campaignDone = hud.chapter >= CAMPAIGN_DONE;
@@ -409,9 +456,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           <h3>{t(`chapters.list.${d.chapter}.title`)}</h3>
           <div className={styles.reward}>
             <span>{t("done.reward")}</span>
-            <b>
-              <RubyIcon size="1.3em" /> +{d.rubies}
-            </b>
+            {d.claimed ? (
+              <b className={styles.rewardClaimed}>{t("done.claimed")}</b>
+            ) : (
+              <b>
+                <RubyIcon size="1.3em" /> +{d.rubies}
+              </b>
+            )}
           </div>
           {last ? (
             <p className={styles.modalText}>{t("done.campaignText")}</p>
@@ -435,9 +486,194 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     );
   };
 
-  const partnerMissing = screen === "world" && !hud.partnerOnline;
+  const partnerMissing = screen === "world" && !soloMode && !hud.partnerOnline;
 
   // ---------------- экраны ----------------
+  // ---- действия лобби ----
+  const nameOf = (it: KingdomListItem) => it.name || t("lobby.defaultName", { code: it.code });
+  const flash = (text: string) => {
+    setNotice(text);
+  };
+  const runRemove = async (action: "delete" | "reset" | "leave", it: KingdomListItem) => {
+    setBusy(true);
+    try {
+      const r = action === "delete" ? await deleteKingdom(it.code) : action === "reset" ? await resetKingdom(it.code) : await leaveKingdom(it.code);
+      flash(r.status === "pending" ? t("notice.pending") : t(`notice.${action}`));
+    } catch {
+      flash(t("error.error"));
+    }
+    setBusy(false);
+    setDialog(null);
+    reloadList();
+  };
+  const cancelRequest = async (it: KingdomListItem) => {
+    setBusy(true);
+    try {
+      await cancelKingdomRequest(it.code);
+    } catch {
+      flash(t("error.error"));
+    }
+    setBusy(false);
+    reloadList();
+  };
+  const doRename = async (it: KingdomListItem, name: string) => {
+    setBusy(true);
+    try {
+      await renameKingdom(it.code, name.trim());
+    } catch {
+      flash(t("error.error"));
+    }
+    setBusy(false);
+    setDialog(null);
+    reloadList();
+  };
+  const copyInvite = async (code: string) => {
+    flash((await copyText(inviteOf(code))) ? t("share.copied") : t("share.failed"));
+  };
+  const atLimit = !!list && list.rooms.length >= list.limit;
+  const total = CAMPAIGN_DONE - 1;
+
+  const card = (it: KingdomListItem) => {
+    const done = it.chapter >= CAMPAIGN_DONE;
+    const pct = Math.round((100 * (Math.min(it.chapter, CAMPAIGN_DONE) - 1)) / total);
+    return (
+      <li key={it.code} className={styles.kcard}>
+        <div className={styles.kTop}>
+          <span className={styles.kBadge} title={it.mode === "solo" ? t("mode.solo") : t("mode.coop")}>
+            {it.mode === "solo" ? <User size={16} /> : <Users size={16} />}
+          </span>
+          <div className={styles.kTitle}>
+            <b>{nameOf(it)}</b>
+            <span>
+              {it.mode === "solo" ? t("mode.solo") : it.partner ? t("lobby.withPartner", { name: it.partner }) : t("lobby.alone")} · {done ? t("lobby.campaignDone") : t("lobby.chapterOf", { n: it.chapter, total })}
+            </span>
+          </div>
+          <button type="button" className={styles.iconBtnSm} onClick={() => setMenu(menu === it.code ? null : it.code)} aria-label={t("lobby.menu")} aria-expanded={menu === it.code}>
+            <MoreVertical size={18} />
+          </button>
+        </div>
+        <span className={styles.bar}>
+          <span style={{ width: `${done ? 100 : pct}%` }} />
+        </span>
+        {menu === it.code ? (
+          <div className={styles.kMenu} role="menu">
+            <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog({ kind: "rename", item: it, name: it.name }); }}>
+              {t("menu.rename")}
+            </button>
+            {it.mode === "coop" ? (
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); void copyInvite(it.code); }}>
+                {t("menu.invite")}
+              </button>
+            ) : null}
+            <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog({ kind: "confirm", action: "reset", item: it }); }}>
+              {t("menu.reset")}
+            </button>
+            {it.mode === "coop" && it.partner ? (
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog({ kind: "confirm", action: "leave", item: it }); }}>
+                {t("menu.leave")}
+              </button>
+            ) : null}
+            <button type="button" role="menuitem" className={styles.danger} onClick={() => { setMenu(null); setDialog({ kind: "confirm", action: "delete", item: it }); }}>
+              {t("menu.delete")}
+            </button>
+          </div>
+        ) : null}
+        {it.pending ? (
+          <div className={styles.kPending}>
+            {it.pending.by === "partner" ? (
+              <>
+                <span>{t(it.pending.action === "delete" ? "pending.askDelete" : "pending.askReset", { name: it.partner ?? "" })}</span>
+                <div>
+                  <button type="button" className={styles.dangerBtn} disabled={busy} onClick={() => void runRemove(it.pending!.action, it)}>
+                    {t("pending.agree")}
+                  </button>
+                  <button type="button" className={styles.secondary} disabled={busy} onClick={() => void cancelRequest(it)}>
+                    {t("pending.decline")}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <span>{t("pending.waiting")}</span>
+                <button type="button" className={styles.secondary} disabled={busy} onClick={() => void cancelRequest(it)}>
+                  {t("pending.cancel")}
+                </button>
+              </>
+            )}
+          </div>
+        ) : null}
+        <button type="button" className={styles.primary} disabled={phase === "joining"} onClick={() => resume(it.code)}>
+          {phase === "joining" ? t("connecting") : t("lobby.continue")}
+        </button>
+      </li>
+    );
+  };
+
+  const renderDialog = (d: Dialog) => {
+    if (d.kind === "create") {
+      return (
+        <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("lobby.create")}>
+          <div className={styles.sheet}>
+            <h3>{t("create.title")}</h3>
+            <div className={styles.modeRow} role="radiogroup" aria-label={t("create.mode")}>
+              {(["solo", "coop"] as const).map((m) => (
+                <button key={m} type="button" role="radio" aria-checked={newMode === m} className={`${styles.modeCard} ${newMode === m ? styles.modeOn : ""}`} onClick={() => setNewMode(m)}>
+                  {m === "solo" ? <User size={22} /> : <Users size={22} />}
+                  <b>{t(`mode.${m}`)}</b>
+                  <span>{t(`mode.${m}Sub`)}</span>
+                </button>
+              ))}
+            </div>
+            <input className={styles.input} value={newName} maxLength={24} onChange={(e) => setNewName(e.target.value)} placeholder={t("create.namePlaceholder")} aria-label={t("create.namePlaceholder")} />
+            <div className={styles.dlgBtns}>
+              <button type="button" className={styles.secondary} onClick={() => setDialog(null)}>
+                {t("dialog.cancel")}
+              </button>
+              <button type="button" className={styles.primary} disabled={phase === "joining"} onClick={() => create(newMode, newName)}>
+                {t("create.go")}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    if (d.kind === "rename") {
+      return (
+        <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("menu.rename")}>
+          <div className={styles.sheet}>
+            <h3>{t("menu.rename")}</h3>
+            <input className={styles.input} autoFocus value={d.name} maxLength={24} onChange={(e) => setDialog({ ...d, name: e.target.value })} placeholder={t("create.namePlaceholder")} aria-label={t("create.namePlaceholder")} />
+            <div className={styles.dlgBtns}>
+              <button type="button" className={styles.secondary} onClick={() => setDialog(null)}>
+                {t("dialog.cancel")}
+              </button>
+              <button type="button" className={styles.primary} disabled={busy} onClick={() => void doRename(d.item, d.name)}>
+                {t("dialog.save")}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    const coop = d.item.mode === "coop" && !!d.item.partner;
+    return (
+      <div className={styles.modalBack} role="alertdialog" aria-modal="true" aria-label={t(`confirm.title.${d.action}`)}>
+        <div className={styles.sheet}>
+          <h3>{t(`confirm.title.${d.action}`, { name: nameOf(d.item) })}</h3>
+          <p className={styles.modalText}>{t(d.action === "leave" ? "confirm.leave" : `confirm.${d.action}.${coop ? "coop" : "solo"}`, { name: nameOf(d.item), partner: d.item.partner ?? "" })}</p>
+          <div className={styles.dlgBtns}>
+            <button type="button" className={styles.secondary} onClick={() => setDialog(null)}>
+              {t("dialog.cancel")}
+            </button>
+            <button type="button" className={styles.dangerBtn} disabled={busy} onClick={() => void runRemove(d.action, d.item)}>
+              {t(`confirm.go.${d.action}${d.action !== "leave" && coop ? "Coop" : ""}`)}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const lobby = (
     <div className={styles.lobbyWrap}>
       <div className={styles.lobbyCard}>
@@ -451,17 +687,19 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           </button>
         </div>
 
-        <div className={styles.scroll}>
-          <div className={styles.hero}>
-            <SkinPreview skinId={skin} size={112} />
-          </div>
-          <p className={styles.label}>{t("chooseSheep")}</p>
-          <div className={styles.skinRow} role="radiogroup" aria-label={t("chooseSheep")}>
-            {skins.map((id) => (
-              <button key={id} type="button" role="radio" aria-checked={id === skin} className={`${styles.skin} ${id === skin ? styles.skinOn : ""}`} onClick={() => setSkin(id)}>
-                <SkinPreview skinId={id} size={48} />
-              </button>
-            ))}
+        <div className={styles.scroll} onClick={() => setMenu(null)}>
+          <div className={styles.skinLine}>
+            <SkinPreview skinId={skin} size={64} />
+            <div className={styles.skinCol}>
+              <p className={styles.label}>{t("chooseSheep")}</p>
+              <div className={styles.skinRow} role="radiogroup" aria-label={t("chooseSheep")}>
+                {skins.map((id) => (
+                  <button key={id} type="button" role="radio" aria-checked={id === skin} className={`${styles.skin} ${id === skin ? styles.skinOn : ""}`} onClick={() => setSkin(id)}>
+                    <SkinPreview skinId={id} size={40} />
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {errorText ? (
@@ -469,22 +707,26 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               {errorText}
             </p>
           ) : null}
+          {notice ? (
+            <p className={styles.notice} role="status" onClick={() => setNotice(null)}>
+              {notice}
+            </p>
+          ) : null}
 
-          {mine ? (
-            <div className={styles.mine}>
-              <div>
-                <b>{t("lobby.yourKingdom")}</b>
-                <span>{mine.partner ? t("lobby.withPartner", { name: mine.partner }) : t("lobby.alone")} · {t("lobby.chapter", { n: mine.chapter })}</span>
-              </div>
-              <button type="button" className={styles.primary} disabled={phase === "joining"} onClick={resume}>
-                {phase === "joining" ? t("connecting") : t("lobby.continue")}
-              </button>
-            </div>
-          ) : (
-            <button type="button" className={styles.primary} disabled={phase === "joining" || !loaded} onClick={create}>
-              {phase === "joining" ? t("connecting") : t("lobby.create")}
-            </button>
-          )}
+          <div className={styles.listHead}>
+            <b>{t("lobby.yourKingdoms")}</b>
+            {list ? (
+              <span>
+                {list.rooms.length}/{list.limit}
+              </span>
+            ) : null}
+          </div>
+          {list && list.rooms.length ? <ul className={styles.klist}>{list.rooms.map(card)}</ul> : <p className={styles.empty}>{loaded ? t("lobby.empty") : t("connecting")}</p>}
+
+          <button type="button" className={styles.primary} disabled={phase === "joining" || !loaded || atLimit} onClick={() => { setNewName(""); setDialog({ kind: "create" }); }}>
+            <Plus size={18} /> {t("lobby.create")}
+          </button>
+          {atLimit ? <p className={styles.hintLine}>{t("lobby.limit", { n: list!.limit })}</p> : null}
 
           <div className={styles.joinRow}>
             <input
@@ -502,29 +744,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             </button>
           </div>
 
-          {mine ? (
-            <div className={styles.inviteBox}>
-              <p className={styles.label}>
-                <Users size={14} /> {t("lobby.invite")} · <b className={styles.code}>{mine.code}</b>
-              </p>
-              <div className={styles.inviteBtns}>
-                <button type="button" className={styles.secondary} onClick={doCopy}>
-                  {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? t("share.copied") : t("share.copy")}
-                </button>
-                {canUseWebShare() ? (
-                  <button type="button" className={styles.secondary} onClick={doShare}>
-                    <Share2 size={16} /> {t("share.share")}
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-
           <button type="button" className={styles.linkBtn} onClick={() => setScreen("chapters")}>
             <BookOpen size={16} /> {t("chapters.open")}
           </button>
         </div>
       </div>
+
+      {dialog ? renderDialog(dialog) : null}
     </div>
   );
 

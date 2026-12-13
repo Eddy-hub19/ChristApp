@@ -421,7 +421,7 @@ export class KingdomRenderer {
         }
         // улучшение: показываем стоимость, когда рядом и можно улучшать
         if (near && world.chapter > def.chapter && st.level < MAX_LEVEL) {
-          const costs = upgradeCost(def, st.level);
+          const costs = upgradeCost(def, st.level + 1, world.solo);
           let cx = X - ((costs.length * 54 - 6) / 2) * z;
           const cy = Y - top - 58 * z;
           for (const [code, need] of costs) {
@@ -434,7 +434,7 @@ export class KingdomRenderer {
     }
     const a = (def.type === "castle" ? 110 : def.type === "tower" ? 44 : def.type === "house" ? 64 : 80) * z;
     const b = a / 2;
-    const costs = Object.entries(def.cost) as [ResCode, number][];
+    const costs = world.costOf(id);
     const total = costs.reduce((n, [, v]) => n + v, 0);
     const have = costs.reduce((n, [k, v]) => n + Math.min(v, st.have[k] ?? 0), 0);
     const p = total ? have / total : 0;
@@ -785,7 +785,7 @@ export class KingdomRenderer {
     const me = world.me;
     if (!me) return null;
     const openSites = SITES.filter((d, id) => !world.sites[id].built && d.chapter <= world.chapter && world.territoryOpen(d.territory));
-    const missing = (def: (typeof SITES)[number], code: ResCode) => (def.cost[code] ?? 0) - (world.sites[def.id].have[code] ?? 0);
+    const missing = (def: (typeof SITES)[number], code: ResCode) => (world.costOf(def.id).find(([k]) => k === code)?.[1] ?? 0) - (world.sites[def.id].have[code] ?? 0);
     const need = (code: string) => {
       let best: (typeof SITES)[number] | null = null;
       let bd = Infinity;

@@ -2,7 +2,8 @@ import createSocket from "socket.io-client";
 import { getSocketPath } from "@/lib/apiBase";
 import type { SnapshotMsg, WelcomeMsg } from "./kingdomWorld";
 
-export type KingdomErrorCode = "full" | "busy" | "notfound" | "skin" | "taken" | "error" | "connect";
+export type KingdomErrorCode = "full" | "busy" | "notfound" | "skin" | "taken" | "error" | "connect" | "limit";
+export type KingdomClosedReason = "deleted" | "reset" | "left";
 type Sock = ReturnType<typeof createSocket>;
 
 export interface KingdomClientOpts {
@@ -15,9 +16,11 @@ export interface KingdomClientOpts {
   onError: (code: KingdomErrorCode) => void;
   /** Связь оборвалась/вернулась: UI показывает «Переподключаемся…». */
   onLink: (up: boolean) => void;
+  /** Королевство закрыто сервером (удалено/сброшено/вы вышли): вернуться в лобби. */
+  onClosed: (reason: KingdomClosedReason) => void;
 }
 
-type Entry = { ev: "kc" | "kk" | "kj"; body: { skin: number; code?: string } };
+type Entry = { ev: "kc" | "kk" | "kj"; body: { skin: number; code?: string; mode?: "solo" | "coop"; name?: string } };
 
 /** Тонкий клиент `/kingdom`: вход, ввод [угол, сила] (с keepalive), автоповтор входа после обрыва. Состояние мира - в KingdomWorld. */
 export class KingdomClient {
@@ -54,7 +57,13 @@ export class KingdomClient {
     s.on("s", (m: SnapshotMsg) => o.onSnapshot(m));
     s.on("pj", (m: Parameters<KingdomClientOpts["onPartner"]>[0]) => o.onPartner(m));
     s.on("r", (m: Parameters<KingdomClientOpts["onReward"]>[0]) => o.onReward(m));
-    s.on("e", (m: { code?: string }) => {
+    s.on("e", (m: { code?: string; reason?: KingdomClosedReason }) => {
+      if (m?.code === "closed") {
+        this.entry = null;
+        this.joined = false;
+        o.onClosed(m.reason ?? "deleted");
+        return;
+      }
       const code = (m?.code ?? "error") as KingdomErrorCode;
       if (code === "taken") this.dispose();
       o.onError(code);
@@ -70,11 +79,13 @@ export class KingdomClient {
     this.socket.emit(e.ev, e.body);
   }
 
-  create(skin: number) {
-    this.enter({ ev: "kc", body: { skin } });
+  /** Новое королевство выбранного режима. */
+  create(skin: number, mode: "solo" | "coop", name: string) {
+    this.enter({ ev: "kc", body: { skin, mode, name } });
   }
-  resume(skin: number) {
-    this.enter({ ev: "kk", body: { skin } });
+  /** Продолжить конкретное сохранение. */
+  open(code: string, skin: number) {
+    this.enter({ ev: "kk", body: { skin, code } });
   }
   join(code: string, skin: number) {
     this.enter({ ev: "kj", body: { skin, code } });

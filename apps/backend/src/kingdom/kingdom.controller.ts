@@ -1,8 +1,14 @@
-import { Controller, Get, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
+import { NUM_SKINS, isLobbyHiddenSkin, isPaidSkin, isSelectableSkin } from 'src/flock/flock.config';
+import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PrismaService } from 'src/prisma/prisma.service';
+import type { OpResult } from './kingdom.manager';
+import { KingdomGateway } from './kingdom.gateway';
 import { PrismaKingdomStore } from './kingdom.store';
+
+const CODE_RE = /^[A-Z2-9]{6}$/;
 
 @Controller('kingdom')
 @UseGuards(JwtAuthGuard)
@@ -10,12 +16,37 @@ export class KingdomController {
   constructor(
     private readonly store: PrismaKingdomStore,
     private readonly prisma: PrismaService,
+    private readonly gateway: KingdomGateway,
+    private readonly rubies: FlockRubiesService,
   ) {}
 
-  /** Лобі: є чи ні королівство (для кнопки «Продовжити»), код, глава, партнер. Нічого не створює й не нараховує. */
+  private uid(req: Request) {
+    return (req.user as { id: string }).id;
+  }
+
+  private code(raw: string) {
+    const c = (raw ?? '').toUpperCase();
+    if (!CODE_RE.test(c)) throw new NotFoundException('kingdom not found');
+    return c;
+  }
+
+  /** Результат операции менеджера -> HTTP: нет королевства 404, чужое 403. */
+  private out(r: OpResult) {
+    if (r.ok) return { status: r.status };
+    if (r.error === 'notfound') throw new NotFoundException('kingdom not found');
+    throw new ForbiddenException('forbidden');
+  }
+
+  /** Лобби: все королевства игрока с главой, режимом, напарником и ожидающими запросами. Ничего не создаёт и не начисляет. */
+  @Get('list')
+  list(@Req() req: Request) {
+    return this.gateway.manager.list(this.uid(req));
+  }
+
+  /** Последнее королевство (совместимость). */
   @Get('mine')
   async mine(@Req() req: Request) {
-    const userId = (req.user as { id: string }).id;
+    const userId = this.uid(req);
     const row = await this.store.findForUser(userId);
     if (!row) return { room: null };
     const partnerId = row.ownerId === userId ? row.guestId : row.ownerId;
@@ -28,7 +59,48 @@ export class KingdomController {
         owner: row.ownerId === userId,
         chapter: row.chapter,
         partner: partner ? (partner.nickname ?? partner.username) : null,
+        name: row.name,
+        mode: row.mode,
       },
     };
+  }
+
+  /** Доступные облики (бесплатные + купленные в «Отаре») и выбранный. Не трогает экономику «Отары». */
+  @Get('skins')
+  async skins(@Req() req: Request) {
+    const userId = this.uid(req);
+    const owned = new Set(await this.rubies.ownedSkins(userId));
+    const skins: number[] = [];
+    for (let i = 0; i < NUM_SKINS; i++) {
+      if (!isSelectableSkin(i) || isLobbyHiddenSkin(i)) continue;
+      if (!isPaidSkin(i) || owned.has(i)) skins.push(i);
+    }
+    return { skins, selected: await this.rubies.selectedSkinOf(userId) };
+  }
+
+  @Patch(':code')
+  async rename(@Req() req: Request, @Param('code') code: string, @Body() body: { name?: unknown }) {
+    if (typeof body?.name !== 'string') throw new BadRequestException('name required');
+    return this.out(await this.gateway.manager.rename(this.uid(req), this.code(code), body.name));
+  }
+
+  @Post(':code/delete')
+  async remove(@Req() req: Request, @Param('code') code: string) {
+    return this.out(await this.gateway.manager.requestRemove(this.uid(req), this.code(code), 'delete'));
+  }
+
+  @Post(':code/reset')
+  async reset(@Req() req: Request, @Param('code') code: string) {
+    return this.out(await this.gateway.manager.requestRemove(this.uid(req), this.code(code), 'reset'));
+  }
+
+  @Post(':code/cancel')
+  async cancel(@Req() req: Request, @Param('code') code: string) {
+    return this.out(await this.gateway.manager.cancelPending(this.uid(req), this.code(code)));
+  }
+
+  @Post(':code/leave')
+  async leave(@Req() req: Request, @Param('code') code: string) {
+    return this.out(await this.gateway.manager.leaveKingdom(this.uid(req), this.code(code)));
   }
 }

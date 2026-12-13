@@ -3390,15 +3390,20 @@
     "reconnecting": "Connection lost, reconnecting…",
     "chooseSheep": "Your sheep",
     "lobby": {
-      "create": "Create a kingdom",
+      "create": "New kingdom",
       "continue": "Continue",
-      "yourKingdom": "Your kingdom",
       "withPartner": "with {name}",
-      "alone": "on your own for now",
+      "alone": "waiting for a friend",
       "chapter": "chapter {n}",
       "codePlaceholder": "Friend's code",
       "join": "Join",
-      "invite": "Invite a friend"
+      "yourKingdoms": "My kingdoms",
+      "empty": "No kingdoms yet. Create your first!",
+      "menu": "Menu",
+      "defaultName": "Kingdom {code}",
+      "chapterOf": "chapter {n} of {total}",
+      "campaignDone": "campaign complete",
+      "limit": "Limit reached: {n} kingdoms. Delete one you no longer need."
     },
     "share": {
       "title": "Sheep Kingdom",
@@ -3445,7 +3450,8 @@
       "skin": "This look isn't available",
       "taken": "The game is open in another window",
       "error": "Something went wrong, please try again",
-      "connect": "No connection to the server"
+      "connect": "No connection to the server",
+      "limit": "Kingdom limit reached"
     },
     "chapters": {
       "open": "Chapters",
@@ -3527,7 +3533,8 @@
       "newGoals": "New tasks",
       "campaignTitle": "Kingdom built!",
       "campaignText": "You finished every chapter. Keep growing the kingdom: upgrade buildings and hold off the wolves.",
-      "next": "Chapter {n} unlocked: {name}"
+      "next": "Chapter {n} unlocked: {name}",
+      "claimed": "Reward for this chapter was already claimed"
     },
     "partner": {
       "show": "Partner is away",
@@ -3536,6 +3543,71 @@
     },
     "campaign": "Campaign complete",
     "allDone": "All chapters complete",
-    "allDoneSub": "Keep growing the kingdom: upgrade buildings and fend off wolves."
+    "allDoneSub": "Keep growing the kingdom: upgrade buildings and fend off wolves.",
+    "mode": {
+      "solo": "Solo",
+      "coop": "Co-op",
+      "soloSub": "Play alone: cheaper builds, fewer wolves",
+      "coopSub": "With a friend via link; keep playing while they are offline"
+    },
+    "create": {
+      "title": "New kingdom",
+      "mode": "Mode",
+      "namePlaceholder": "Name (optional)",
+      "go": "Create"
+    },
+    "menu": {
+      "rename": "Rename",
+      "invite": "Copy invite link",
+      "reset": "Start over",
+      "leave": "Leave kingdom",
+      "delete": "Delete"
+    },
+    "dialog": {
+      "cancel": "Cancel",
+      "save": "Save"
+    },
+    "confirm": {
+      "title": {
+        "delete": "Delete “{name}”?",
+        "reset": "Start “{name}” over?",
+        "leave": "Leave “{name}”?"
+      },
+      "delete": {
+        "solo": "The kingdom and all progress will be deleted forever.",
+        "coop": "A shared world is deleted only with {partner}’s consent. We will send a request."
+      },
+      "reset": {
+        "solo": "Progress resets: buildings, resources and chapters. The map and name stay.",
+        "coop": "Resetting a shared world needs {partner}’s consent. We will send a request."
+      },
+      "leave": "You will leave the kingdom; {partner} keeps the progress.",
+      "go": {
+        "delete": "Delete",
+        "deleteCoop": "Request deletion",
+        "reset": "Start over",
+        "resetCoop": "Request reset",
+        "leave": "Leave"
+      }
+    },
+    "pending": {
+      "askDelete": "{name} wants to delete the shared kingdom",
+      "askReset": "{name} wants to restart the shared kingdom",
+      "agree": "Agree",
+      "decline": "Decline",
+      "waiting": "Waiting for your partner to agree",
+      "cancel": "Cancel request"
+    },
+    "notice": {
+      "delete": "Kingdom deleted",
+      "reset": "Progress reset",
+      "leave": "You left the kingdom",
+      "pending": "Request sent to your partner"
+    },
+    "closed": {
+      "deleted": "The kingdom was deleted",
+      "reset": "The kingdom progress was reset",
+      "left": "You left the kingdom"
+    }
   }
 }

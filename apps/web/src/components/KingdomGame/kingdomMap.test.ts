@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHAPTERS, LEGACY_NODE_COUNT, SITES, TERRITORIES, generateMap, insideRects, mapHash, moveWithin, nodeActive, screenToWorldAngle, toIso, upgradeCost, villagersOf, walkRects } from "./kingdomMap";
+import { CHAPTERS, LEGACY_NODE_COUNT, SITES, TERRITORIES, generateMap, insideRects, mapHash, moveWithin, nodeActive, scaled, screenToWorldAngle, siteCost, toIso, upgradeCost, villagersOf, walkRects } from "./kingdomMap";
 
 /** Те же числа, что в apps/backend kingdom.map.spec.ts: карта и данные должны совпадать с сервером. */
 const LEGACY_HASHES: Record<number, number> = {
@@ -68,5 +68,13 @@ describe("kingdomMap", () => {
       expect(Math.sign(p.sx) * Math.sign(dx) >= 0 || Math.abs(dx) < 1e-9).toBe(true);
       expect(Math.sign(p.sy) * Math.sign(dy) >= 0 || Math.abs(dy) < 1e-9).toBe(true);
     }
+  });
+
+  it("одиночный режим: масштаб стоимости и целей 0.6 (зеркало сервера)", () => {
+    expect(scaled(10, false)).toBe(10);
+    expect(scaled(10, true)).toBe(6);
+    expect(scaled(1, true)).toBe(1);
+    expect(siteCost(SITES[0], true)).toEqual([["w", 5]]);
+    expect(upgradeCost(SITES[0], 2, true)[0][1]).toBe(scaled(Math.ceil(8 * 0.6 * 2), true));
   });
 });

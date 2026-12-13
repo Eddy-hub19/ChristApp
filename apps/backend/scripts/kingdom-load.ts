@@ -17,8 +17,8 @@ import { Server } from 'socket.io';
 import { io as ioClient } from 'socket.io-client';
 import { KINGDOM } from '../src/kingdom/kingdom.config';
 import { KingdomManager } from '../src/kingdom/kingdom.manager';
-import { KingdomRoom, type PersistedRoom } from '../src/kingdom/kingdom.room';
-import type { KingdomRow, KingdomStore } from '../src/kingdom/kingdom.store';
+import { KingdomRoom } from '../src/kingdom/kingdom.room';
+import { MemStore } from '../src/kingdom/kingdom.memstore';
 
 const [mode = 'sim', roomsArg, secArg, clientFlag, portArg] = process.argv.slice(2);
 const ROOMS = Number(roomsArg ?? (mode === 'sim' ? 50 : 25));
@@ -80,30 +80,6 @@ async function sim() {
   console.log(`  память: +${mb(process.memoryUsage().heapUsed - heap0)} MiB кучи на ${ROOMS} комнат`);
 }
 
-class MemStore implements KingdomStore {
-  rows = new Map<string, KingdomRow>();
-  saves = 0;
-  find = async (id: string) => this.rows.get(id) ?? null;
-  findForUser = async (u: string) => [...this.rows.values()].find((r) => r.ownerId === u || r.guestId === u) ?? null;
-  findOwned = async (u: string) => [...this.rows.values()].find((r) => r.ownerId === u) ?? null;
-  create = async (row: KingdomRow) => {
-    this.rows.set(row.id, row);
-    return row;
-  };
-  save = async (id: string, state: PersistedRoom, chapter: number) => {
-    this.saves++;
-    const r = this.rows.get(id);
-    if (r) {
-      r.state = JSON.parse(JSON.stringify(state));
-      r.chapter = chapter;
-    }
-  };
-  setGuest = async (id: string, g: string) => {
-    const r = this.rows.get(id);
-    if (r && !r.guestId) r.guestId = g;
-  };
-}
-
 async function net() {
   const http = createServer();
   const server = new Server(http, { transports: ['websocket'], serveClient: false });
@@ -123,6 +99,8 @@ async function net() {
       }
     },
     reward: async () => ({ rubies: 0, balance: 0, duplicate: true }),
+    claimed: async () => [],
+    nameOf: async () => null,
   });
   ns.use((s, next) => {
     s.data.userId = String(s.handshake.auth.token);
@@ -130,8 +108,8 @@ async function net() {
   });
   ns.on('connection', (s) => {
     const uid = s.data.userId as string;
-    s.on('kc', (b: { skin: number }) => void manager.enter(s.id, uid, uid, b.skin, { mode: 'own' }).then((r) => (r.ok ? s.emit('w', r.welcome) : s.emit('e', { code: r.error }))));
-    s.on('kj', (b: { skin: number; code: string }) => void manager.enter(s.id, uid, uid, b.skin, { code: b.code }).then((r) => (r.ok ? s.emit('w', r.welcome) : s.emit('e', { code: r.error }))));
+    s.on('kc', (b: { skin: number }) => void manager.enter(s.id, uid, uid, b.skin, { action: 'create', mode: 'coop' }).then((r) => (r.ok ? s.emit('w', r.welcome) : s.emit('e', { code: r.error }))));
+    s.on('kj', (b: { skin: number; code: string }) => void manager.enter(s.id, uid, uid, b.skin, { action: 'join', code: b.code }).then((r) => (r.ok ? s.emit('w', r.welcome) : s.emit('e', { code: r.error }))));
     s.on('i', (b: unknown) => Array.isArray(b) && manager.input(s.id, b[0], b[1]));
     s.on('disconnect', () => manager.leave(s.id));
   });

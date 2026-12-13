@@ -6,6 +6,8 @@ import {
   MAX_VILLAGERS,
   PRODUCTION,
   RES_CODE,
+  SOLO,
+  scaled,
   SITES,
   SOLID_RADIUS,
   SPAWN,
@@ -15,6 +17,7 @@ import {
   WOLF_SPAWNS,
   upgradeCost,
   type GoalDef,
+  type KingdomMode,
   type ResType,
   type SiteDef,
 } from './kingdom.config';
@@ -100,6 +103,8 @@ export interface PersistedRoom {
   sites: { id: number; have: Partial<Record<ResType, number>>; built: boolean; level?: number; stock?: number }[];
   players: { uid: string; name: string; skin: number; x: number; y: number; carry: string[] }[];
   stats?: Partial<Stats>;
+  /** Режим; немає в старих збереженнях (там завжди кооператив). */
+  mode?: KingdomMode;
 }
 
 /** Подія для менеджера (збереження, нагороди), не для клієнта. */
@@ -163,6 +168,8 @@ export function villagersOf(sites: readonly { built: boolean; level: number }[])
 export class KingdomRoom {
   readonly map: GameMap;
   readonly seed: number;
+  /** Режим гри: соло (один гравець, легша економіка й вороги) або кооператив. */
+  readonly mode: KingdomMode;
   players: Player[] = [];
   /** Залишок ресурсу кожного вузла (індекс = індекс у map.nodes). */
   res: number[];
@@ -197,7 +204,9 @@ export class KingdomRoom {
   constructor(
     seed: number,
     private readonly rand: () => number = Math.random,
+    mode: KingdomMode = 'coop',
   ) {
+    this.mode = mode === 'solo' ? 'solo' : 'coop';
     this.seed = seed;
     this.map = generateMap(seed);
     this.res = this.map.nodes.map((n) => nodeMax(n.kind));
@@ -220,7 +229,7 @@ export class KingdomRoom {
   }
 
   static restore(p: PersistedRoom, rand?: () => number): KingdomRoom {
-    const room = new KingdomRoom(p.seed, rand);
+    const room = new KingdomRoom(p.seed, rand, p.mode === 'solo' ? 'solo' : 'coop');
     room.setChapter(p.chapter);
     room.done = new Set(p.done ?? []);
     room.rewardees = { ...(p.rewardees ?? {}) };
@@ -242,7 +251,7 @@ export class KingdomRoom {
       const v = p.stats?.[k];
       if (typeof v === 'number' && Number.isFinite(v)) room.stats[k] = Math.max(0, v | 0);
     }
-    for (const pl of (p.players ?? []).slice(0, 2)) {
+    for (const pl of (p.players ?? []).slice(0, room.mode === 'solo' ? 1 : 2)) {
       const np = room.makePlayer(pl.uid, pl.name, pl.skin, pl.x, pl.y, pl.carry);
       room.pullIn(np);
       room.players.push(np);
@@ -275,6 +284,7 @@ export class KingdomRoom {
         carry: [...p.carry],
       })),
       stats: { ...this.stats },
+      mode: this.mode,
     };
   }
 
@@ -352,7 +362,7 @@ export class KingdomRoom {
   addPlayer(uid: string, name: string, skin: number): number {
     let i = this.slotOf(uid);
     if (i < 0) {
-      if (this.players.length >= 2) return -1;
+      if (this.players.length >= (this.solo ? 1 : 2)) return -1;
       const dx = this.players.length === 0 ? -26 : 26;
       this.players.push(this.makePlayer(uid, name, skin, SPAWN.x + dx, SPAWN.y));
       i = this.players.length - 1;
@@ -363,6 +373,15 @@ export class KingdomRoom {
     p.name = name;
     p.skin = skin;
     return i;
+  }
+
+  /** Убрати гравця зі слота (вихід із королівства). Решта слотів зсувається. */
+  removePlayer(uid: string): boolean {
+    const i = this.slotOf(uid);
+    if (i < 0) return false;
+    this.players.splice(i, 1);
+    this.dirty = true;
+    return true;
   }
 
   setOnline(uid: string, online: boolean) {
@@ -500,12 +519,21 @@ export class KingdomRoom {
     return Math.max(KINGDOM.player.deliverRange, SOLID_RADIUS[SITES[id].type] + 12);
   }
 
+  get solo(): boolean {
+    return this.mode === 'solo';
+  }
+
+  /** Ціна з урахуванням режиму (у соло дешевше). */
+  private priced(list: [ResType, number][]): [ResType, number][] {
+    return this.solo ? list.map(([t, n]) => [t, scaled(n, true)] as [ResType, number]) : list;
+  }
+
   /** Що ще потрібно майданчику: ціна побудови або наступного рівня; null - нічого не приймає. */
   private needOf(id: number): [ResType, number][] | null {
     const def = SITES[id];
     const st = this.sites[id];
-    if (!st.built) return def.chapter <= this.chapter ? costOf(def) : null;
-    if (st.level < MAX_LEVEL && this.chapter > def.chapter) return upgradeCost(def, st.level + 1);
+    if (!st.built) return def.chapter <= this.chapter ? this.priced(costOf(def)) : null;
+    if (st.level < MAX_LEVEL && this.chapter > def.chapter) return this.priced(upgradeCost(def, st.level + 1));
     return null;
   }
 
@@ -753,7 +781,7 @@ export class KingdomRoom {
       id: this.nextWolfId++,
       x,
       y,
-      hp: boss ? BOSS.hp : W.hp,
+      hp: boss ? (this.solo ? Math.ceil(BOSS.hp * SOLO.bossHpMul) : BOSS.hp) : W.hp,
       born: T,
       bitesAt: T + 800,
       boss,
@@ -769,8 +797,9 @@ export class KingdomRoom {
     const W = KINGDOM.wolf;
     if (T < this.nextWolfAt) return;
     const wave = this.wave();
-    this.nextWolfAt = T + wave.everyMs;
-    const room = Math.min(wave.max, W.hardMax) - this.wolves.length;
+    this.nextWolfAt = T + (this.solo ? wave.everyMs * SOLO.wolfEveryMul : wave.everyMs);
+    const maxNow = this.solo ? Math.max(1, Math.ceil(wave.max * SOLO.wolfMaxMul)) : wave.max;
+    const room = Math.min(maxNow, W.hardMax) - this.wolves.length;
     for (let i = 0; i < Math.min(wave.count, room); i++) {
       const s = this.spawnPoint();
       this.addWolf(s.x + i * 24, s.y + i * 16, T, false);
@@ -783,7 +812,7 @@ export class KingdomRoom {
     if (this.wolves.some((w) => w.boss)) return;
     const s = WOLF_SPAWNS[Math.floor(this.rand() * WOLF_SPAWNS.length) % WOLF_SPAWNS.length];
     this.addWolf(s.x, s.y, T, true);
-    for (let i = 0; i < BOSS.escorts; i++) this.addWolf(s.x + 40 * (i + 1), s.y + 30, T, false);
+    for (let i = 0; i < (this.solo ? SOLO.bossEscorts : BOSS.escorts); i++) this.addWolf(s.x + 40 * (i + 1), s.y + 30, T, false);
   }
 
   goalHave(g: GoalDef): number {
@@ -800,7 +829,7 @@ export class KingdomRoom {
   }
 
   goalNeed(g: GoalDef): number {
-    return g.kind === 'gather' || g.kind === 'kills' ? g.need : 1;
+    return g.kind === 'gather' || g.kind === 'kills' ? scaled(g.need, this.solo) : 1;
   }
 
   /**
@@ -875,6 +904,7 @@ export class KingdomRoom {
       world: KINGDOM.world,
       tickHz: KINGDOM.tickHz,
       you: this.slotOf(uid),
+      mode: this.mode,
       chapter: this.chapter,
       cap: this.capacity(),
       speed: KINGDOM.player.speed,

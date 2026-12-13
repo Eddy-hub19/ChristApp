@@ -50,9 +50,20 @@ export const BOSS = { hp: 24, radius: 36 } as const;
 export const WOLF_HP = 4;
 export const STORAGE_BONUS = 4;
 
-/** Цена перехода на уровень `level` (2..3). */
-export function upgradeCost(def: SiteDef, level: number): [ResCode, number][] {
-  return (Object.entries(def.cost) as [ResCode, number][]).map(([t, n]) => [t, Math.ceil(n * 0.6 * level)]);
+export type KingdomMode = "solo" | "coop";
+
+/** Зеркало SOLO сервера: в одиночной игре дешевле стройка и цели, меньше волков. */
+export const SOLO_MUL = 0.6;
+export const scaled = (n: number, solo: boolean) => (solo ? Math.max(1, Math.ceil(n * SOLO_MUL)) : n);
+
+/** Стоимость постройки с учётом режима. */
+export function siteCost(def: SiteDef, solo: boolean): [ResCode, number][] {
+  return (Object.entries(def.cost) as [ResCode, number][]).map(([t, n]) => [t, scaled(n, solo)]);
+}
+
+/** Цена перехода на уровень `level` (2..3) с учётом режима. */
+export function upgradeCost(def: SiteDef, level: number, solo = false): [ResCode, number][] {
+  return (Object.entries(def.cost) as [ResCode, number][]).map(([t, n]) => [t, scaled(Math.ceil(n * 0.6 * level), solo)]);
 }
 
 export const WOLF_SPAWNS: readonly { x: number; y: number }[] = [
