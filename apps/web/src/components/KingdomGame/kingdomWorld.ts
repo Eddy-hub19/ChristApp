@@ -1,5 +1,5 @@
 import {
-  PLAYER_RADIUS,
+  PLAYER_BORDER,
   PLAYER_SPEED,
   SITES,
   SOLID_R,
@@ -334,8 +334,8 @@ export class KingdomWorld {
 
   /** Побудований будинок твердий, як на сервері (виштовхуємо). */
   private collide(p: PlayerView) {
-    p.x = Math.max(PLAYER_RADIUS, Math.min(WORLD - PLAYER_RADIUS, p.x));
-    p.y = Math.max(PLAYER_RADIUS, Math.min(WORLD - PLAYER_RADIUS, p.y));
+    p.x = Math.max(PLAYER_BORDER, Math.min(WORLD - PLAYER_BORDER, p.x));
+    p.y = Math.max(PLAYER_BORDER, Math.min(WORLD - PLAYER_BORDER, p.y));
     for (let i = 0; i < SITES.length; i++) {
       if (!this.sites[i].built) continue;
       const dx = p.x - SITES[i].x;

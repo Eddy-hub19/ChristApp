@@ -7,6 +7,8 @@ export const WORLD = 1600;
 export const SPAWN = { x: 800, y: 820 } as const;
 export const PLAYER_SPEED = 120;
 export const PLAYER_RADIUS = 18;
+/** Отступ от края острова (зеркало player.border на сервере): дальше стоит забор. */
+export const PLAYER_BORDER = 46;
 export const SOLID_R = 64;
 export const TREE_RES = 5;
 export const ROCK_RES = 6;

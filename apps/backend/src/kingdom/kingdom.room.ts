@@ -289,8 +289,8 @@ export class KingdomRoom {
       this.posDirty = true;
     }
     const W = KINGDOM.world;
-    p.x = Math.max(C.radius, Math.min(W - C.radius, p.x));
-    p.y = Math.max(C.radius, Math.min(W - C.radius, p.y));
+    p.x = Math.max(C.border, Math.min(W - C.border, p.x));
+    p.y = Math.max(C.border, Math.min(W - C.border, p.y));
     // побудовані будівлі твердi: виштовхуємо
     for (let i = 0; i < SITES.length; i++) {
       if (!this.sites[i].built) continue;

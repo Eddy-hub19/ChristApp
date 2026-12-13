@@ -175,7 +175,12 @@ describe('KingdomRoom', () => {
     r.players[0].y = 30;
     r.setInput('a', Math.PI, 1);
     run(r, 3000);
-    expect(r.players[0].x).toBeGreaterThanOrEqual(KINGDOM.player.radius);
+    expect(r.players[0].x).toBe(KINGDOM.player.border);
+    r.players[0].x = KINGDOM.world - 30;
+    r.players[0].y = KINGDOM.world - 30;
+    r.setInput('a', 0, 1);
+    run(r, 2000);
+    expect(r.players[0].x).toBe(KINGDOM.world - KINGDOM.player.border);
   });
 
   it('serialize/restore зберігає прогрес, не зберігає вовків і не роздуває JSON', () => {

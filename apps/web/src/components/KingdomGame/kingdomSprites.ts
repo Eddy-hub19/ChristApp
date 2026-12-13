@@ -464,5 +464,44 @@ export function groundSprite(seed: number): { cv: HTMLCanvasElement; ox: number;
   g.strokeStyle = "rgba(255,255,255,0.4)";
   g.lineWidth = 3;
   g.stroke();
-  return { cv, ox: wPx / 2 + pad, oy: pad, k: 1 / GS };
+  // забор по периметру: чёткая граница, за которую овечки не заходят (ограничение на сервере и клиенте - PLAYER_BORDER)
+  const IN = 26;
+  const corners: [number, number][] = [[IN, IN], [WORLD - IN, IN], [WORLD - IN, WORLD - IN], [IN, WORLD - IN]];
+  g.lineCap = "round";
+  for (let e = 0; e < 4; e++) {
+    const [ax, ay] = corners[e];
+    const [bx, by] = corners[(e + 1) % 4];
+    const len = Math.hypot(bx - ax, by - ay);
+    const n = Math.round(len / 50);
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= n; i++) pts.push(P(ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n));
+    g.strokeStyle = "rgba(60,35,15,0.28)"; // тень от рейки
+    g.lineWidth = 5;
+    g.beginPath();
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y + 3) : g.moveTo(x, y + 3)));
+    g.stroke();
+    for (const h of [10, 20]) {
+      g.strokeStyle = h === 20 ? "#c99a62" : "#b0824d";
+      g.lineWidth = 4;
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(x, y - h) : g.moveTo(x, y - h)));
+      g.stroke();
+    }
+    for (const [x, y] of pts) {
+      g.strokeStyle = "#8a5d33";
+      g.lineWidth = 6;
+      g.beginPath();
+      g.moveTo(x, y + 2);
+      g.lineTo(x, y - 26);
+      g.stroke();
+      g.strokeStyle = "#d9b27c";
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(x - 0.5, y - 25);
+      g.lineTo(x - 0.5, y - 26);
+      g.stroke();
+    }
+  }
+  // ox/oy - в пикселях самого полотна (после масштаба GS), иначе остров сдвигается относительно координат овечек
+  return { cv, ox: (wPx / 2 + pad) * GS, oy: pad * GS, k: 1 / GS };
 }
