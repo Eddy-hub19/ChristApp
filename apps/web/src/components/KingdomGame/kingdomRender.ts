@@ -551,6 +551,7 @@ export class KingdomRenderer {
   /** Ресурсы визуально лежат стопкой на спине: слои по 3 колоды/камня, чуть покачиваются при ходьбе. */
   /** Меч: в покое висит сбоку, при замахе рубит дугой по направлению удара. Клинок: дерево -> сталь (кузница) -> золото (кузница 3 ур.). */
   private sword(p: PlayerView, X: number, Y: number, r: number, now: number) {
+    if (!p.armed) return;
     const c = this.ctx;
     const f = this.cw?.sites[6];
     const tier = f?.built ? (f.level >= 3 ? 2 : 1) : 0;

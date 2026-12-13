@@ -153,6 +153,10 @@ export interface PlayerView {
   /** Змах мечем: коли і куди (світовий кут). */
   swingAt: number;
   swingAng: number;
+  /** Меч в руке. */
+  armed: boolean;
+  /** Когда игрок сам переключил меч (локально, до ответа сервера). */
+  armedAt: number;
 }
 
 export interface WolfView {
@@ -329,7 +333,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, online, x: 0, y: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, online, x: 0, y: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -367,6 +371,8 @@ export class KingdomWorld {
     p.online = r[5] === 1;
     p.carry = String(r[6] ?? "");
     p.stunned = r[7] === 1;
+    // меч: у своей овечки локальное переключение главнее ответа сервера в течение секунды
+    if (slot !== this.you || this.lastNow - p.armedAt > 1000) p.armed = r[8] !== 0;
     if (slot === this.you) {
       // своя овечка: сервер лишь поправляет; ang/moving ведёт локальный ввод
       p.tx = x;
@@ -666,10 +672,19 @@ export class KingdomWorld {
     if (this.shake.size) for (const [i, until] of this.shake) if (now > until) this.shake.delete(i);
   }
 
+  /** Достать/убрать свой меч сразу по нажатию; возвращает новое состояние. */
+  toggleArmed(now: number): boolean {
+    const p = this.me;
+    if (!p) return true;
+    p.armed = !p.armed;
+    p.armedAt = now;
+    return p.armed;
+  }
+
   /** Свой замах мечом сразу по нажатию (без ожидания сервера); false - ещё перезаряжается. */
   swing(now: number): boolean {
     const p = this.me;
-    if (!p || !p.online || p.stunned || now - p.swingAt < SWING_COOLDOWN_MS) return false;
+    if (!p || !p.armed || !p.online || p.stunned || now - p.swingAt < SWING_COOLDOWN_MS) return false;
     p.swingAt = now;
     p.swingAng = p.ang;
     return true;

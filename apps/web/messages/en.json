@@ -3418,7 +3418,9 @@
       "waiting": "Waiting for a friend",
       "waitingSub": "Send the link or code: the kingdom is built by two, but you can start alone.",
       "partnerAway": "{name} is away",
-      "sword": "Sword: strike the wolf"
+      "sword": "Sword: strike the wolf",
+      "sheathe": "Sheathe sword",
+      "drawSword": "Draw sword"
     },
     "task": {
       "house": "Build the first house",

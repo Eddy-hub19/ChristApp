@@ -152,4 +152,19 @@ describe("KingdomWorld", () => {
     expect(w.goalProgress({ kind: "gather", res: "f", need: 10 }).need).toBe(6);
     expect(new KingdomWorld(welcome(), 0).solo).toBe(false);
   });
+
+  it("меч можно убрать и достать: без меча замаха нет, локальный выбор главнее ответа сервера", () => {
+    const w = new KingdomWorld(welcome(), 0);
+    expect(w.me!.armed).toBe(true);
+    expect(w.toggleArmed(1000)).toBe(false);
+    expect(w.swing(2000)).toBe(false);
+    w.update(1100);
+    w.applySnapshot({ t: 1, p: [[0, SPAWN.x, SPAWN.y, 0, 0, 1, "", 0, 1]], w: [] }, 1100);
+    expect(w.me!.armed).toBe(false); // сервер ещё не успел
+    w.update(2500);
+    w.applySnapshot({ t: 2, p: [[0, SPAWN.x, SPAWN.y, 0, 0, 1, "", 0, 0]], w: [] }, 2500);
+    expect(w.me!.armed).toBe(false);
+    w.applySnapshot({ t: 3, p: [[1, SPAWN.x, SPAWN.y, 0, 0, 1, "", 0, 0]], w: [] }, 2600);
+    expect(w.players[1].armed).toBe(false);
+  });
 });

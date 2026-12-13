@@ -226,6 +226,12 @@ export class KingdomManager {
     c.live.room.setInput(c.uid, ang, pw);
   }
 
+  /** Достать/убрать меч. */
+  equip(connKey: string, armed?: unknown) {
+    const c = this.byConn.get(connKey);
+    if (c) c.live.room.setArmed(c.uid, typeof armed === 'boolean' ? armed : undefined);
+  }
+
   /** Змах мечем. */
   swing(connKey: string) {
     const c = this.byConn.get(connKey);

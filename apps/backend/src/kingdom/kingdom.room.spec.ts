@@ -147,6 +147,22 @@ describe('KingdomRoom', () => {
     expect(front.hp).toBe(hp0 - r.damage());
   });
 
+  it('меч можна убрать и достать: без меча не бьёт ни кнопкой, ни автоударом', () => {
+    const r = setup();
+    const a = r.players[0];
+    a.x = 300;
+    a.y = 300;
+    const w = (r as unknown as { addWolf(x: number, y: number, T: number, boss: boolean): { hp: number } }).addWolf(a.x + 40, a.y, r.time, false);
+    r.setArmed('a', false);
+    expect(a.armed).toBe(false);
+    r.swing('a');
+    expect(w.hp).toBe(KINGDOM.wolf.hp);
+    r.setArmed('a'); // переключатель
+    expect(a.armed).toBe(true);
+    r.swing('a');
+    expect(w.hp).toBeLessThan(KINGDOM.wolf.hp);
+  });
+
   it('вовків ніколи не більше ліміту', () => {
     const r = setup();
     for (let t = 0; t < 10 * 60_000; t += DT) {

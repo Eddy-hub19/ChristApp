@@ -135,6 +135,12 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   }
 
   /** Змах мечем (кнопка). Кулдаун і влучання рахує сервер. */
+  /** Достать/убрать меч (`q`, опционально true/false). */
+  @SubscribeMessage('q')
+  equip(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    this.manager.equip(c.id, b);
+  }
+
   @SubscribeMessage('z')
   swing(@ConnectedSocket() c: KingdomSocket) {
     this.manager.swing(c.id);

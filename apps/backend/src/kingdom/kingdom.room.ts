@@ -54,6 +54,8 @@ export interface Player {
   gatherAt: number;
   deliverAt: number;
   attackAt: number;
+  /** Меч в руке: без него не бьёт (ни кнопкой, ни автоударом). Не сохраняется: при входе меч всегда в руке. */
+  armed: boolean;
   /** Коли востаннє приходив ввід (мс кімнати). */
   inAt: number;
 }
@@ -303,6 +305,7 @@ export class KingdomRoom {
       gatherAt: 0,
       deliverAt: 0,
       attackAt: 0,
+      armed: true,
       inAt: 0,
     };
   }
@@ -656,7 +659,7 @@ export class KingdomRoom {
 
   private autoAttack(p: Player, T: number) {
     const C = KINGDOM.player;
-    if (T < p.attackAt || this.wolves.length === 0) return;
+    if (!p.armed || T < p.attackAt || this.wolves.length === 0) return;
     let best: Wolf | null = null;
     let bestD: number = C.attackRange;
     for (const w of this.wolves) {
@@ -674,10 +677,20 @@ export class KingdomRoom {
     if (best.hp <= 0) this.killWolf(best);
   }
 
+  /** Достать/убрать меч. `armed` не задан - переключить. */
+  setArmed(uid: string, armed?: boolean) {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online) return;
+    const v = typeof armed === 'boolean' ? armed : !p.armed;
+    if (v === p.armed) return;
+    p.armed = v;
+    this.emit('q', this.slotIndex(p), v ? 1 : 0);
+  }
+
   /** Змах мечем (кнопка): сектор перед овечкою, автонаведення на найближчого вовка в радіусі; влучає в усіх у секторі. */
   swing(uid: string) {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || this.time < p.stunUntil || this.time < p.attackAt) return;
+    if (!p || !p.armed || !p.online || this.time < p.stunUntil || this.time < p.attackAt) return;
     const C = KINGDOM.player;
     p.attackAt = this.time + C.swingMs;
     let ang = p.ang;
@@ -886,6 +899,7 @@ export class KingdomRoom {
         p.online ? 1 : 0,
         p.carry.join(''),
         this.time < p.stunUntil ? 1 : 0,
+        p.armed ? 1 : 0,
       ]),
       w: this.wolves.map((w) => [w.id, Math.round(w.x), Math.round(w.y), w.hp, w.boss ? 1 : 0]),
     };
@@ -929,6 +943,7 @@ export class KingdomRoom {
       p.online ? 1 : 0,
       p.carry.join(''),
       this.time < p.stunUntil ? 1 : 0,
+      p.armed ? 1 : 0,
     ]);
   }
 }

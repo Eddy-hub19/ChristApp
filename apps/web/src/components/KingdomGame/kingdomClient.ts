@@ -131,6 +131,11 @@ export class KingdomClient {
     this.socket.emit("i", [Math.round(ang * 1000) / 1000, Math.round(pw * 100) / 100]);
   }
 
+  /** Достать/убрать меч. */
+  equip(armed: boolean) {
+    if (this.socket.connected && this.joined) this.socket.emit("q", armed);
+  }
+
   /** Змах мечем (кнопка/пробіл). Кулдаун рахує сервер. */
   swing() {
     if (this.socket.connected && this.joined) this.socket.emit("z");

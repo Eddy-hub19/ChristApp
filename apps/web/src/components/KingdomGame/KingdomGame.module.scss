@@ -1041,3 +1041,21 @@ $grass: #5fae4b;
 .rewardClaimed {
   font-size: 15px !important;
 }
+
+.sheatheBtn {
+  @include flock-glass(999px);
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 82px);
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 3;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}

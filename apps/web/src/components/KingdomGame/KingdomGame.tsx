@@ -52,14 +52,15 @@ interface Hud {
   partnerName: string;
   chapter: number;
   goals: GoalView[];
+  armed: boolean;
 }
 
-const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [] };
+const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true };
 
 function hudOf(w: KingdomWorld): Hud {
   const partner = w.players.find((p) => p && p.slot !== w.you);
   const goals = (CHAPTERS[w.chapter - 1]?.goals ?? []).map((g) => w.goalProgress(g));
-  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals };
+  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true };
 }
 
 type Dialog =
@@ -311,7 +312,18 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const doSwing = useCallback(() => {
     const w = worldRef.current;
     const c = clientRef.current;
-    if (w && c && w.swing(performance.now())) c.swing();
+    if (!w || !c) return;
+    // без меча кнопка достаёт его
+    if (w.me && !w.me.armed) {
+      c.equip(w.toggleArmed(performance.now()));
+      return;
+    }
+    if (w.swing(performance.now())) c.swing();
+  }, []);
+  const toggleSword = useCallback(() => {
+    const w = worldRef.current;
+    const c = clientRef.current;
+    if (w && c) c.equip(w.toggleArmed(performance.now()));
   }, []);
 
   // --- ввод: джойстик и WASD ---
@@ -344,6 +356,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   useEffect(() => {
     if (screen !== "world" || phase !== "playing") return;
     const down = (e: KeyboardEvent) => {
+      if (e.code === "KeyE") {
+        if (!e.repeat) toggleSword();
+        return;
+      }
       if (e.code === "Space" || e.code === "KeyJ") {
         e.preventDefault();
         if (!e.repeat) doSwing();
@@ -376,7 +392,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("blur", hidden);
     };
-  }, [screen, phase, recomputeKeys, applyInput, hideJoy, doSwing]);
+  }, [screen, phase, recomputeKeys, applyInput, hideJoy, doSwing, toggleSword]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (joyRef.current) return;
@@ -858,9 +874,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           e.stopPropagation();
           doSwing();
         }}
-        aria-label={t("hud.sword")}
+        aria-label={hud.armed ? t("hud.sword") : t("hud.drawSword")}
       >
-        <Swords size={30} />
+        <Swords size={30} style={hud.armed ? undefined : { opacity: 0.45 }} />
+      </button>
+      <button type="button" className={styles.sheatheBtn} onPointerDown={(e) => { e.stopPropagation(); toggleSword(); }} aria-pressed={hud.armed} aria-label={hud.armed ? t("hud.sheathe") : t("hud.drawSword")}>
+        {hud.armed ? t("hud.sheathe") : t("hud.drawSword")}
       </button>
 
       <div className={styles.topRight}>
