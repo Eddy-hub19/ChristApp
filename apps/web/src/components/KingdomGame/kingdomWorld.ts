@@ -17,10 +17,78 @@ import {
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
 export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96 };
 
-/** Кадр інтерполяції: клієнт малює позицію, що доганяє останній знімок за один інтервал тіка. */
+/** Серверний тік (10 Hz): шкала часу знімків. Клієнт малює чужих із невеликою затримкою за цією шкалою, а не «доганяє» останній знімок. */
 const TICK_MS = 100;
-/** Якщо власна овечка розійшлась із сервером більше ніж на стільки - прикріплюємо до сервера. */
-const SNAP_DIST = 100;
+/** Власна овечка: розбіжність, після якої прикріплюємо до сервера (наприклад, відкидання від укусу). */
+const SNAP_DIST = 220;
+/** Власна овечка: розбіжність, після якої плавно підтягуємо до сервера, навіть якщо ми ще рухаємось (сервер зупинився: стіна/будівля). */
+const PULL_DIST = 40;
+const MAX_EXTRAPOLATE_MS = 80;
+/** После старта движения «сервер стоит» не считаем расхождением: команда ещё летит к серверу. */
+const STILL_GRACE_MS = 700;
+/** Постоянная времени лёгкого сглаживания чужих (сек): гасит остаточные скачки джиттера. */
+const REMOTE_SMOOTH = 0.05;
+
+/** Короткий буфер знімків однієї сутності на серверній шкалі часу: позиція в довільний момент - лінійна між сусідніми знімками. */
+export class Track {
+  private t: number[] = [];
+  private x: number[] = [];
+  private y: number[] = [];
+  private mv: boolean[] = [];
+  /** Результат останнього `at`. */
+  rx = 0;
+  ry = 0;
+  rmoving = false;
+
+  push(t: number, x: number, y: number, moving: boolean) {
+    const n = this.t.length;
+    if (n && t <= this.t[n - 1]) return;
+    this.t.push(t);
+    this.x.push(x);
+    this.y.push(y);
+    this.mv.push(moving);
+    if (this.t.length > 8) {
+      this.t.shift();
+      this.x.shift();
+      this.y.shift();
+      this.mv.shift();
+    }
+  }
+
+  at(rt: number) {
+    const n = this.t.length;
+    if (!n) return;
+    if (rt <= this.t[0]) {
+      this.rx = this.x[0];
+      this.ry = this.y[0];
+      this.rmoving = false;
+      return;
+    }
+    const last = n - 1;
+    if (rt >= this.t[last]) {
+      this.rx = this.x[last];
+      this.ry = this.y[last];
+      this.rmoving = false;
+      // знімок запізнюється, а сутність рухалась: трохи продовжуємо за швидкістю останнього відрізка (без надлишку при зупинці)
+      if (n >= 2 && this.mv[last]) {
+        const dt = this.t[last] - this.t[last - 1];
+        const ext = Math.min(rt - this.t[last], MAX_EXTRAPOLATE_MS);
+        if (dt > 0) {
+          this.rx += ((this.x[last] - this.x[last - 1]) / dt) * ext;
+          this.ry += ((this.y[last] - this.y[last - 1]) / dt) * ext;
+          this.rmoving = true;
+        }
+      }
+      return;
+    }
+    let i = last - 1;
+    while (i > 0 && this.t[i] > rt) i--;
+    const k = (rt - this.t[i]) / (this.t[i + 1] - this.t[i]);
+    this.rx = this.x[i] + (this.x[i + 1] - this.x[i]) * k;
+    this.ry = this.y[i] + (this.y[i + 1] - this.y[i]) * k;
+    this.rmoving = Math.abs(this.x[i + 1] - this.x[i]) + Math.abs(this.y[i + 1] - this.y[i]) > 0.5;
+  }
+}
 
 export type Row = (number | string)[];
 
@@ -59,12 +127,13 @@ export interface PlayerView {
   /** Позиція для малювання. */
   x: number;
   y: number;
-  /** Звідки й куди інтерполюємо. */
-  fx: number;
-  fy: number;
+  /** Своя овечка: останній стан сервера (для плавної поправки). */
   tx: number;
   ty: number;
-  t0: number;
+  /** Сервер вважає, що овечка стоїть (знімок зі `moving=0`). */
+  srvStill: boolean;
+  /** Чужа: буфер знімків для інтерполяції. */
+  track: Track;
   /** Кут (рад) і чи рухається. */
   ang: number;
   moving: boolean;
@@ -79,11 +148,7 @@ export interface WolfView {
   boss: boolean;
   x: number;
   y: number;
-  fx: number;
-  fy: number;
-  tx: number;
-  ty: number;
-  t0: number;
+  track: Track;
   hp: number;
   ang: number;
   /** Мигання при ударі (до якого моменту). */
@@ -154,6 +219,12 @@ export class KingdomWorld {
   onNote?: (n: Note) => void;
   /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
   stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0 };
+  /** Серверная шкала времени: смещение (локальное время - tick*100), оценка джиттера и текущая задержка показа. */
+  private off: number | null = null;
+  private jit = 0;
+  private delay = 0;
+  private lastT = -1;
+  private moveSince = 0;
   /** Зона ходьбы для текущей главы (пересчитывается при смене главы). */
   private walk: Rect[];
   /** Когда территория открылась (для анимации появления): id -> время. */
@@ -175,8 +246,8 @@ export class KingdomWorld {
     this.speed = w.speed || PLAYER_SPEED;
     this.walk = walkRects(this.chapter);
     for (const p of w.players) this.ensurePlayer(p.i, p.name, p.skin, p.online);
-    for (const r of w.snap) this.applyPlayerRow(r, now, true);
-    this.applyWolves(w.wolves, now);
+    for (const r of w.snap) this.applyPlayerRow(r, null);
+    this.applyWolves(w.wolves, null);
     this.lastNow = now;
   }
 
@@ -227,7 +298,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, online, x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, t0: 0, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, online, x: 0, y: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -253,69 +324,83 @@ export class KingdomWorld {
     return this.players[this.you];
   }
 
-  private applyPlayerRow(r: Row, now: number, first = false) {
+  /** `st` - серверное время знімка (tick*100) или null для welcome. */
+  private applyPlayerRow(r: Row, st: number | null) {
     const slot = r[0] as number;
     const p = this.players[slot];
     if (!p) return;
     const x = r[1] as number;
     const y = r[2] as number;
     p.ang = (((r[3] as number) * Math.PI) / 180) % (Math.PI * 2);
-    p.moving = r[4] === 1;
+    const moving = r[4] === 1;
     p.online = r[5] === 1;
     p.carry = String(r[6] ?? "");
     p.stunned = r[7] === 1;
     if (slot === this.you) {
-      // своя овечка: передбачення; сервер лише поправляє
-      const err = Math.hypot(x - p.x, y - p.y);
-      if (first || p.stunned || err > SNAP_DIST) {
-        p.x = p.fx = p.tx = x;
-        p.y = p.fy = p.ty = y;
-      } else if (this.inputPw === 0) {
-        p.tx = x;
-        p.ty = y;
+      // своя овечка: сервер лишь поправляет; ang/moving ведёт локальный ввод
+      p.tx = x;
+      p.ty = y;
+      p.srvStill = !moving;
+      if (st === null || p.stunned) {
+        p.x = x;
+        p.y = y;
+      } else if (Math.hypot(x - p.x, y - p.y) > SNAP_DIST) {
+        p.x = x;
+        p.y = y;
       }
       return;
     }
-    if (first) {
-      p.x = p.fx = p.tx = x;
-      p.y = p.fy = p.ty = y;
-    } else {
-      p.fx = p.x;
-      p.fy = p.y;
-      p.tx = x;
-      p.ty = y;
-    }
-    p.t0 = now;
+    p.moving = moving;
+    if (st === null) {
+      p.x = x;
+      p.y = y;
+      p.track.push(-1e12, x, y, false);
+    } else p.track.push(st, x, y, moving);
   }
 
-  private applyWolves(list: number[][], now: number) {
-    const seen = new Set<number>();
+  private applyWolves(list: number[][], st: number | null) {
+    const seen = this.seenIds;
+    seen.clear();
     for (const [id, x, y, hp, boss] of list) {
       seen.add(id);
       let w = this.wolves.get(id);
       if (!w) {
-        w = { id, boss: boss === 1, x, y, fx: x, fy: y, tx: x, ty: y, t0: now, hp, ang: 0, hurtUntil: 0 };
+        w = { id, boss: boss === 1, x, y, track: new Track(), hp, ang: 0, hurtUntil: 0 };
+        w.track.push(-1e12, x, y, false);
         this.wolves.set(id, w);
       } else {
-        w.fx = w.x;
-        w.fy = w.y;
-        w.tx = x;
-        w.ty = y;
-        w.t0 = now;
+        const prev = w.track;
+        if (st !== null) {
+          prev.push(st, x, y, false);
+          const dx = x - w.x;
+          const dy = y - w.y;
+          if (Math.hypot(dx, dy) > 0.5) w.ang = Math.atan2(dy, dx);
+        }
         w.hp = hp;
       }
-      const dx = w.tx - w.fx;
-      const dy = w.ty - w.fy;
-      if (Math.hypot(dx, dy) > 0.5) w.ang = Math.atan2(dy, dx);
     }
-    for (const id of [...this.wolves.keys()]) if (!seen.has(id)) this.wolves.delete(id);
+    if (this.wolves.size !== seen.size) for (const id of this.wolves.keys()) if (!seen.has(id)) this.wolves.delete(id);
   }
+  private seenIds = new Set<number>();
 
+  /** Знімок сервера. Позиції беремо лише з новіших за вже застосований (дублі/перестановки ігноруємо), події (ідемпотентні) - завжди. */
   applySnapshot(s: SnapshotMsg, now: number) {
-    for (const r of s.p) this.applyPlayerRow(r, now);
+    let st: number | null = null;
+    if (s.t > this.lastT) {
+      this.lastT = s.t;
+      st = s.t * TICK_MS;
+      const cand = now - st;
+      if (this.off === null) {
+        this.off = cand;
+        this.jit = 0;
+      } else if (cand < this.off) this.off = cand;
+      else this.off += (cand - this.off) * 0.005;
+      this.jit = Math.max(cand - this.off, this.jit * 0.97);
+    }
+    if (st !== null) for (const r of s.p) this.applyPlayerRow(r, st);
     // события раньше списка волков: `k` должен найти волка, которого в этом же кадре уже нет в списке
     if (s.e) for (const e of s.e) this.applyEvent(e, now);
-    this.applyWolves(s.w, now);
+    if (st !== null) this.applyWolves(s.w, st);
   }
 
   private nodePos(i: number) {
@@ -461,10 +546,35 @@ export class KingdomWorld {
     }
   }
 
-  /** Кадр: передбачення свого руху, інтерполяція решти, старіння ефектів. */
+  /** Лёгкое экспоненциальное сглаживание к цели (с учётом dt); большой разрыв - сразу. */
+  private follow(o: { x: number; y: number }, tx: number, ty: number, dt: number) {
+    const dx = tx - o.x;
+    const dy = ty - o.y;
+    if (dx * dx + dy * dy > 90000) {
+      o.x = tx;
+      o.y = ty;
+      return;
+    }
+    const k = 1 - Math.exp(-dt / REMOTE_SMOOTH);
+    o.x += dx * k;
+    o.y += dy * k;
+  }
+
+  /** Кадр: передбачення свого руху, інтерполяція решти за серверною шкалою часу, старіння ефектів. Усе за dt, без залежності від частоти кадрів. */
   update(now: number) {
-    const dt = Math.min(0.1, Math.max(0, (now - this.lastNow) / 1000));
+    const dtMs = Math.min(100, Math.max(0, now - this.lastNow));
+    const dt = dtMs / 1000;
     this.lastNow = now;
+    // затримка показу чужих: тік + джиттер; змінюється плавно, щоб не «тягнути» час
+    if (this.off !== null) {
+      const target = Math.min(320, Math.max(TICK_MS + 10, TICK_MS + this.jit + 10));
+      if (this.delay === 0) this.delay = target;
+      else {
+        const d = target - this.delay;
+        this.delay += Math.max(-0.1 * dtMs, Math.min(0.5 * dtMs, d));
+      }
+    }
+    const rt = this.off === null ? 0 : now - this.off - this.delay;
     for (const p of this.players) {
       if (!p) continue;
       if (p.slot === this.you) {
@@ -475,26 +585,45 @@ export class KingdomWorld {
           p.ang = this.inputAng;
           p.moving = true;
           this.collide(p);
+          // сервер уже стоїть, а ми ще йдемо (стіна/будівля на його боці): м'яко підтягуємо, не телепортуємо
+          if (p.srvStill && now - this.moveSince > STILL_GRACE_MS) {
+            const ex = p.tx - p.x;
+            const ey = p.ty - p.y;
+            if (Math.hypot(ex, ey) > PULL_DIST) {
+              const k = 1 - Math.exp(-dt * 4);
+              p.x += ex * k;
+              p.y += ey * k;
+            }
+          }
         } else {
           p.moving = false;
-          // зупинились: плавно сходимось із сервером
-          p.x += (p.tx - p.x) * Math.min(1, dt * 8);
-          p.y += (p.ty - p.y) * Math.min(1, dt * 8);
+          // зупинились: плавно сходимось із сервером, але лише коли він сам стоїть (інакше його позиція ще «в дорозі»)
+          if (p.srvStill) {
+            const k = 1 - Math.exp(-dt * 8);
+            p.x += (p.tx - p.x) * k;
+            p.y += (p.ty - p.y) * k;
+          }
         }
-      } else {
-        const k = Math.min(1.15, (now - p.t0) / TICK_MS);
-        p.x = p.fx + (p.tx - p.fx) * k;
-        p.y = p.fy + (p.ty - p.fy) * k;
+      } else if (this.off !== null) {
+        p.track.at(rt);
+        this.follow(p, p.track.rx, p.track.ry, dt);
+        p.moving = p.online && p.track.rmoving;
       }
       if (p.moving) p.phase += dt * 9;
     }
     for (const w of this.wolves.values()) {
-      const k = Math.min(1.15, (now - w.t0) / TICK_MS);
-      w.x = w.fx + (w.tx - w.fx) * k;
-      w.y = w.fy + (w.ty - w.fy) * k;
+      if (this.off === null) break;
+      w.track.at(rt);
+      const dx = w.track.rx - w.x;
+      const dy = w.track.ry - w.y;
+      if (dx * dx + dy * dy > 1) w.ang = Math.atan2(dy, dx);
+      this.follow(w, w.track.rx, w.track.ry, dt);
     }
-    this.fx = this.fx.filter((f) => now - f.born < f.life);
-    for (const [i, until] of this.shake) if (now > until) this.shake.delete(i);
+    // эффекты и тряска без создания массивов в каждом кадре
+    let j = 0;
+    for (let i = 0; i < this.fx.length; i++) if (now - this.fx[i].born < this.fx[i].life) this.fx[j++] = this.fx[i];
+    this.fx.length = j;
+    if (this.shake.size) for (const [i, until] of this.shake) if (now > until) this.shake.delete(i);
   }
 
   /** Новий намір руху від джойстика/клавіатури. true - змінився суттєво (треба слати). */
@@ -503,6 +632,7 @@ export class KingdomWorld {
     if (da > Math.PI) da = Math.PI * 2 - da;
     const changed = Math.abs(pw - this.inputPw) > 0.04 || (pw > 0 && da > 0.04);
     if (changed) {
+      if (this.inputPw === 0 && pw > 0) this.moveSince = this.lastNow;
       this.inputAng = ang;
       this.inputPw = pw;
     }

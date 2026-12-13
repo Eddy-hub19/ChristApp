@@ -78,7 +78,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [done, setDone] = useState<DoneInfo | null>(null);
   const paidRef = useRef(new Map<number, number>());
   const [loaded, setLoaded] = useState(false);
-  const [joy, setJoy] = useState<{ bx: number; by: number; kx: number; ky: number } | null>(null);
+  // джойстик рисуется напрямую в DOM: палец шлёт 60-120 событий/с, и каждое не должно перерисовывать React-дерево
+  const joyBaseRef = useRef<HTMLDivElement | null>(null);
+  const joyKnobRef = useRef<HTMLDivElement | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const clientRef = useRef<KingdomClient | null>(null);
@@ -235,7 +237,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     window.addEventListener("resize", fit);
     let raf = 0;
     let lastHud = 0;
+    let lastFrame = 0;
     const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      // 120 Гц (ProMotion): рисуем через кадр, 60 FPS достаточно и вдвое дешевле; порог ниже 16.7, чтобы джиттер 60 Гц не терял кадры
+      if (now - lastFrame < 12) return;
+      lastFrame = now;
       const w = worldRef.current;
       if (w) {
         w.update(now);
@@ -246,7 +253,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setHud((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
         }
       }
-      raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
     return () => {
@@ -256,12 +262,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   }, [phase]);
 
   // --- ввод: джойстик и WASD ---
+  const hideJoy = useCallback(() => {
+    if (joyBaseRef.current) joyBaseRef.current.style.display = "none";
+  }, []);
+
   const applyInput = useCallback((dx: number, dy: number, power: number) => {
     const w = worldRef.current;
     const c = clientRef.current;
     if (!w || !c) return;
     const ang = power > 0 ? screenToWorldAngle(dx, dy) : w.inputAng;
-    if (w.setInput(ang, power)) c.sendInput(w.inputAng, w.inputPw, true);
+    if (w.setInput(ang, power)) c.sendInput(w.inputAng, w.inputPw);
   }, []);
 
   const recomputeKeys = useCallback(() => {
@@ -294,7 +304,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (document.hidden) {
         keysRef.current.clear();
         joyRef.current = null;
-        setJoy(null);
+        hideJoy();
         applyInput(0, 0, 0);
       }
     };
@@ -308,27 +318,33 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("blur", hidden);
     };
-  }, [screen, phase, recomputeKeys, applyInput]);
+  }, [screen, phase, recomputeKeys, applyInput, hideJoy]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (joyRef.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     joyRef.current = { id: e.pointerId, bx: e.clientX, by: e.clientY };
-    setJoy({ bx: e.clientX, by: e.clientY, kx: e.clientX, ky: e.clientY });
+    const base = joyBaseRef.current;
+    if (base) {
+      base.style.left = `${e.clientX}px`;
+      base.style.top = `${e.clientY}px`;
+      base.style.display = "block";
+    }
+    if (joyKnobRef.current) joyKnobRef.current.style.transform = "translate(0px, 0px)";
   };
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const j = joyRef.current;
     if (!j || j.id !== e.pointerId) return;
     const d = joystickDir(e.clientX, e.clientY, j.bx, j.by, JOY_RADIUS);
     const k = Math.min(JOY_RADIUS, Math.hypot(e.clientX - j.bx, e.clientY - j.by));
-    setJoy({ bx: j.bx, by: j.by, kx: j.bx + Math.cos(d.angle) * k, ky: j.by + Math.sin(d.angle) * k });
+    if (joyKnobRef.current) joyKnobRef.current.style.transform = `translate(${Math.cos(d.angle) * k}px, ${Math.sin(d.angle) * k}px)`;
     applyInput(Math.cos(d.angle), Math.sin(d.angle), d.power);
   };
   const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     const j = joyRef.current;
     if (!j || j.id !== e.pointerId) return;
     joyRef.current = null;
-    setJoy(null);
+    hideJoy();
     applyInput(0, 0, 0);
   };
 
@@ -551,11 +567,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     <div className={styles.world}>
       <canvas ref={canvasRef} className={styles.canvas} />
       <div className={styles.touch} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} />
-      {joy ? (
-        <div className={styles.joyBase} style={{ left: joy.bx, top: joy.by }} aria-hidden>
-          <div className={styles.joyKnob} style={{ transform: `translate(${joy.kx - joy.bx}px, ${joy.ky - joy.by}px)` }} />
-        </div>
-      ) : null}
+      <div ref={joyBaseRef} className={styles.joyBase} style={{ display: "none" }} aria-hidden>
+        <div ref={joyKnobRef} className={styles.joyKnob} />
+      </div>
 
       <button type="button" className={`${styles.hudBtn} ${styles.close}`} onClick={leave} aria-label={t("leave")}>
         <X size={20} />

@@ -18,26 +18,56 @@ describe("KingdomWorld", () => {
     expect(w.sites[0].have.w).toBe(2);
   });
 
-  it("чужая овечка плавно идёт к точке снапшота за интервал тика", () => {
+  it("чужая овечка идёт плавно по шкале серверных тиков (с задержкой показа), без скачков и стоянок", () => {
     const w = new KingdomWorld(welcome(), 0);
-    w.applySnapshot({ t: 1, p: [[1, SPAWN.x + 150, SPAWN.y, 0, 1, 1, "", 0]], w: [] }, 1000);
-    w.update(1050);
-    const mid = w.players[1].x;
-    expect(mid).toBeGreaterThan(SPAWN.x + 50);
-    expect(mid).toBeLessThan(SPAWN.x + 150);
-    w.update(1100);
-    expect(w.players[1].x).toBeCloseTo(SPAWN.x + 150, 0);
+    let prev = w.players[1].x;
+    let maxStep = 0;
+    let t = 0;
+    for (let now = 16; now <= 2000; now += 16) {
+      // сервер шлёт каждые 100 мс, овечка бежит 120 ед/с вправо, доставка с джиттером 0-40 мс
+      while ((t + 1) * 100 + ((t * 37) % 40) <= now) {
+        t++;
+        w.applySnapshot({ t, p: [[1, Math.round(SPAWN.x + 50 + 12 * t), SPAWN.y, 0, 1, 1, "", 0]], w: [] }, now);
+      }
+      w.update(now);
+      const x = w.players[1].x;
+      if (now > 600) maxStep = Math.max(maxStep, x - prev);
+      expect(x).toBeGreaterThanOrEqual(prev - 1e-6);
+      prev = x;
+    }
+    // номинал 120*0.016 = 1.9 ед/кадр: допускаем не больше ~1.5x
+    expect(maxStep).toBeLessThan(3);
+    expect(w.players[1].x).toBeGreaterThan(SPAWN.x + 50 + 12 * 12);
   });
 
-  it("своя овечка двигается сразу по вводу (предсказание), сервер не откатывает при движении", () => {
+  it("устаревший или повторный снапшот не откатывает позиции", () => {
+    const w = new KingdomWorld(welcome(), 0);
+    w.applySnapshot({ t: 5, p: [[1, SPAWN.x + 100, SPAWN.y, 0, 0, 1, "", 0]], w: [] }, 500);
+    w.applySnapshot({ t: 4, p: [[1, SPAWN.x + 10, SPAWN.y, 0, 0, 1, "", 0]], w: [] }, 510);
+    for (let now = 520; now < 1500; now += 16) w.update(now);
+    expect(w.players[1].x).toBeCloseTo(SPAWN.x + 100, 0);
+  });
+
+  it("своя овечка двигается сразу по вводу, сервер не откатывает; после стопа плавно сходится без скачка назад", () => {
     const w = new KingdomWorld(welcome(), 0);
     w.setInput(0, 1);
-    for (let t = 16; t <= 1000; t += 16) w.update(t);
+    w.update(16);
+    expect(w.me!.x).toBeGreaterThan(SPAWN.x); // реакция в первом же кадре, без ответа сервера
+    for (let t = 32; t <= 1000; t += 16) {
+      w.update(t);
+      if (t === 304) w.applySnapshot({ t: 3, p: [[0, SPAWN.x + 20, SPAWN.y, 0, 1, 1, "", 0]], w: [] }, t);
+    }
     const x1 = w.me!.x;
     expect(x1).toBeGreaterThan(SPAWN.x + 100);
-    w.applySnapshot({ t: 2, p: [[0, SPAWN.x + 90, SPAWN.y, 0, 1, 1, "", 0]], w: [] }, 1000);
-    w.update(1016);
-    expect(w.me!.x).toBeGreaterThan(x1 - 5);
+    w.setInput(0, 0);
+    let prev = x1;
+    w.applySnapshot({ t: 12, p: [[0, x1 + 12, SPAWN.y, 0, 0, 1, "", 0]], w: [] }, 1010);
+    for (let t = 1016; t <= 1500; t += 16) {
+      w.update(t);
+      expect(w.me!.x).toBeGreaterThanOrEqual(prev - 1e-6); // никакого отката назад
+      prev = w.me!.x;
+    }
+    expect(w.me!.x).toBeCloseTo(x1 + 12, 0);
   });
 
   it("большое расхождение (укус/телепорт) прикрепляет к серверу", () => {

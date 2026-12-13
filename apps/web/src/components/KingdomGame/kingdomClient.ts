@@ -61,7 +61,7 @@ export class KingdomClient {
     });
     this.keepalive = setInterval(() => {
       // пока тянем джойстик - повторяем намерение, иначе сервер сочтёт ввод брошенным
-      if (this.lastSent.pw > 0 && Date.now() - this.lastSent.at > 400) this.sendInput(this.lastSent.ang, this.lastSent.pw, true);
+      if (this.lastSent.pw > 0 && Date.now() - this.lastSent.at > 400) this.sendInput(this.lastSent.ang, this.lastSent.pw);
     }, 400);
   }
 
@@ -80,11 +80,42 @@ export class KingdomClient {
     this.enter({ ev: "kj", body: { skin, code } });
   }
 
-  /** Намерение движения. Шлём при изменении (не чаще ~20/с) и как keepalive. */
-  sendInput(ang: number, pw: number, force = false) {
+  private pending: { ang: number; pw: number } | null = null;
+  private pendingTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Намерение движения. Старт/стоп уходят сразу; изменения направления при движении - не чаще раза в 50 мс
+   * (последнее значение не теряется: уходит отложенно). Так палец, ведущий джойстик на 60-120 Гц, не заваливает сокет.
+   */
+  sendInput(ang: number, pw: number) {
     if (!this.socket.connected || !this.joined) return;
     const now = Date.now();
-    if (!force && now - this.lastSent.at < 50) return;
+    const urgent = pw === 0 || this.lastSent.pw === 0;
+    const wait = 50 - (now - this.lastSent.at);
+    if (!urgent && wait > 0) {
+      this.queue(ang, pw, wait);
+      return;
+    }
+    this.emitInput(ang, pw, now);
+  }
+
+  private queue(ang: number, pw: number, wait: number) {
+    this.pending = { ang, pw };
+    if (this.pendingTimer) return;
+    this.pendingTimer = setTimeout(() => {
+      this.pendingTimer = null;
+      const p = this.pending;
+      this.pending = null;
+      if (p && this.socket.connected && this.joined) this.emitInput(p.ang, p.pw, Date.now());
+    }, wait);
+  }
+
+  private emitInput(ang: number, pw: number, now: number) {
+    this.pending = null;
+    if (this.pendingTimer) {
+      clearTimeout(this.pendingTimer);
+      this.pendingTimer = null;
+    }
     this.lastSent = { ang, pw, at: now };
     this.socket.emit("i", [Math.round(ang * 1000) / 1000, Math.round(pw * 100) / 100]);
   }
@@ -99,6 +130,7 @@ export class KingdomClient {
     if (this.disposed) return;
     this.disposed = true;
     if (this.keepalive) clearInterval(this.keepalive);
+    if (this.pendingTimer) clearTimeout(this.pendingTimer);
     this.socket.emit("x");
     this.socket.disconnect();
   }
