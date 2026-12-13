@@ -584,6 +584,11 @@ export default function ChatPageDetails() {
   const currentRoomRef = useRef<string | undefined>(undefined);
   const joinedRoomRef = useRef<string | undefined>(undefined);
   const availableRoomIdsRef = useRef<Set<string>>(new Set());
+  /**
+   * Личные комнаты, которые сервер только что открыл (`directRoomOpened`), но ещё не показывает в `myRooms`:
+   * пустые dm скрыты из списка до первого сообщения. Без этого первый ответ собеседнику блокировался как «комнаты нет».
+   */
+  const openedDirectRoomIdsRef = useRef<Set<string>>(new Set());
   const openingDirectRoomRef = useRef<Set<string>>(new Set());
   const messageIdsRef = useRef<Set<string>>(new Set());
   const lastMyRoomsEmitAtRef = useRef(0);
@@ -1716,7 +1721,10 @@ export default function ChatPageDetails() {
 
     const onMyRooms = ({ rooms }: { rooms: MyRoomItem[] }) => {
       queryClient.setQueryData(chatMyRoomsQueryKey(user?.id), rooms);
-      availableRoomIdsRef.current = new Set(rooms.map((room) => room.id));
+      availableRoomIdsRef.current = new Set([
+        ...rooms.map((room) => room.id),
+        ...openedDirectRoomIdsRef.current,
+      ]);
 
       const rr = routeRoomIdRef.current;
       const uid = user?.id;
@@ -1804,6 +1812,8 @@ export default function ChatPageDetails() {
 
     const onDirectRoomOpened = (payload: DirectRoomOpenedPayload) => {
       openingDirectRoomRef.current.delete(payload.targetUserId);
+      openedDirectRoomIdsRef.current.add(payload.roomId);
+      availableRoomIdsRef.current.add(payload.roomId);
       setDirectRouteRoomId(payload.roomId);
       joinRoom(socket, payload.roomId);
 
