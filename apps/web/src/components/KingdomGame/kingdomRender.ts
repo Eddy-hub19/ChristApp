@@ -22,7 +22,7 @@ import {
   type Layer,
   type Sprite,
 } from "./kingdomSprites";
-import type { KingdomWorld, PlayerView, WolfView } from "./kingdomWorld";
+import { MAX_HP, type KingdomWorld, type PlayerView, type WolfView } from "./kingdomWorld";
 
 interface DrawItem {
   d: number;
@@ -524,13 +524,23 @@ export class KingdomRenderer {
     const r = SHEEP_R * z;
     this.shadowAt(X, Y, r);
     const ang = this.screenAngle(p.ang);
+    const dead = p.hp <= 0;
     c.save();
-    if (p.stunned) c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 60);
+    if (dead) c.globalAlpha = 0.28;
+    else if (p.stunned) c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 60);
     // 2.5D: овечка чуть приплюснута по вертикали
     c.translate(X, Y);
     c.scale(1, 0.86);
     drawCreatureCached(c, p.skin, 0, 0, r, ang, p.phase, p.moving ? 1 : 0.25, 1, this.dpr, now / 1000);
     c.restore();
+    if (dead) {
+      // призрак: только бледная овечка и подпись, без меча и рюкзака
+      c.font = `700 ${Math.round(11 * z)}px system-ui, -apple-system, sans-serif`;
+      c.textAlign = "center";
+      c.fillStyle = "rgba(255,255,255,0.85)";
+      c.fillText("✝", X, Y - r - 8 * z);
+      return;
+    }
     this.sword(p, X, Y, r, now);
     this.bag(A, p, X, Y, r, now);
     // имя
@@ -546,6 +556,44 @@ export class KingdomRenderer {
     c.fill();
     c.fillStyle = "#2c3b2a";
     c.fillText(label, X, ty + 0.5);
+    if (p.hp < MAX_HP) this.hearts(p.hp, X, ty - 17 * z, z);
+  }
+
+  /** Маленькие сердечки над раненой овечкой: 5 штук, по половинкам. */
+  private hearts(hp: number, X: number, Y: number, z: number) {
+    const c = this.ctx;
+    const s = 5.5 * z;
+    const gap = 13 * z;
+    const x0 = X - gap * 2;
+    for (let i = 0; i < 5; i++) {
+      const full = hp >= i * 2 + 2;
+      const half = !full && hp === i * 2 + 1;
+      const x = x0 + i * gap;
+      this.heartPath(x, Y, s);
+      c.fillStyle = "rgba(40,20,20,0.45)";
+      c.fill();
+      if (full || half) {
+        c.save();
+        if (half) {
+          c.beginPath();
+          c.rect(x - s * 1.2, Y - s * 1.2, s * 1.2, s * 2.6);
+          c.clip();
+        }
+        this.heartPath(x, Y, s);
+        c.fillStyle = "#e5384b";
+        c.fill();
+        c.restore();
+      }
+    }
+  }
+
+  private heartPath(x: number, y: number, s: number) {
+    const c = this.ctx;
+    c.beginPath();
+    c.moveTo(x, y + s * 0.9);
+    c.bezierCurveTo(x - s * 1.5, y - s * 0.1, x - s * 0.9, y - s * 1.1, x, y - s * 0.35);
+    c.bezierCurveTo(x + s * 0.9, y - s * 1.1, x + s * 1.5, y - s * 0.1, x, y + s * 0.9);
+    c.closePath();
   }
 
   /** Ресурсы визуально лежат стопкой на спине: слои по 3 колоды/камня, чуть покачиваются при ходьбе. */

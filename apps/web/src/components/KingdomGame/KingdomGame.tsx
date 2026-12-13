@@ -39,6 +39,24 @@ const KEYS: Record<string, [number, number]> = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 
+function Heart({ state }: { state: "full" | "half" | "empty" }) {
+  const path = "M12 21s-7.5-4.6-9.6-9.2C1 8.6 2.9 5 6.3 5c2 0 3.7 1.1 4.7 2.7h2C14 6.1 15.7 5 17.7 5c3.4 0 5.3 3.6 3.9 6.8C19.5 16.4 12 21 12 21z";
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+      <path d={path} fill="rgba(40,20,20,0.35)" />
+      {state === "full" ? <path d={path} fill="#e5384b" /> : null}
+      {state === "half" ? (
+        <>
+          <clipPath id="kingdomHalfHeart">
+            <rect x="0" y="0" width="12" height="24" />
+          </clipPath>
+          <path d={path} fill="#e5384b" clipPath="url(#kingdomHalfHeart)" />
+        </>
+      ) : null}
+    </svg>
+  );
+}
+
 interface GoalView {
   have: number;
   need: number;
@@ -53,14 +71,15 @@ interface Hud {
   chapter: number;
   goals: GoalView[];
   armed: boolean;
+  hp: number;
 }
 
-const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true };
+const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10 };
 
 function hudOf(w: KingdomWorld): Hud {
   const partner = w.players.find((p) => p && p.slot !== w.you);
   const goals = (CHAPTERS[w.chapter - 1]?.goals ?? []).map((g) => w.goalProgress(g));
-  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true };
+  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10 };
 }
 
 type Dialog =
@@ -159,6 +178,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         const finished = Math.min(n.chapter - 1, CAMPAIGN_DONE - 1);
         const claimed = !!worldRef.current?.claimed.has(finished);
         setDone({ chapter: finished, claimed, rubies: claimed ? 0 : (paidRef.current.get(finished) ?? CHAPTERS[finished - 1]?.rubies ?? 0) });
+      } else if (n.kind === "died") say(t(n.slot === worldRef.current?.you ? "toast.died" : "toast.partnerDied"));
+      else if (n.kind === "respawn") {
+        if (n.slot === worldRef.current?.you) say(t("toast.respawn"));
       } else if (n.kind === "bite") say(t("toast.bite"));
       else if (n.kind === "wolfDown") say(t("toast.wolfDown"));
     },
@@ -884,6 +906,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
       <div className={styles.topRight}>
         <RubyBalance size="sm" />
+        <span className={styles.hearts} role="img" aria-label={t("hud.health", { n: hud.hp / 2 })}>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Heart key={i} state={hud.hp >= i * 2 + 2 ? "full" : hud.hp === i * 2 + 1 ? "half" : "empty"} />
+          ))}
+        </span>
         <span className={`${styles.pill} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")}>
           <Backpack size={14} /> {hud.carried}/{hud.cap}
         </span>
@@ -919,6 +946,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             <Users size={14} /> {hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")} <ChevronUp size={14} />
           </button>
         )
+      ) : null}
+
+      {hud.hp <= 0 ? (
+        <div className={styles.deadBanner} role="status">
+          {t("hud.respawning")}
+        </div>
       ) : null}
 
       {done ? renderDone(done) : null}

@@ -1059,3 +1059,24 @@ $grass: #5fae4b;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
 }
+
+.hearts {
+  @include flock-glass(999px);
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 8px;
+}
+
+.deadBanner {
+  @include flock-glass(16px);
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 12px 20px;
+  font-weight: 800;
+  font-size: 16px;
+  z-index: 4;
+  pointer-events: none;
+}

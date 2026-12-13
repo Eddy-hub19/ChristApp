@@ -1,4 +1,4 @@
-import { KINGDOM, SITES } from './kingdom.config';
+import { KINGDOM, SITES, SPAWN } from './kingdom.config';
 import { KingdomRoom } from './kingdom.room';
 
 const DT = 1000 / KINGDOM.tickHz;
@@ -161,6 +161,41 @@ describe('KingdomRoom', () => {
     expect(a.armed).toBe(true);
     r.swing('a');
     expect(w.hp).toBeLessThan(KINGDOM.wolf.hp);
+  });
+
+  it('здоров\'я: кожен укус забирає півсерця, на нулі смерть без ресурсів і оживання на точці появи', () => {
+    const r = setup();
+    const a = r.players[0];
+    const max = KINGDOM.player.maxHp;
+    expect(max).toBe(10); // 5 сердець по півсерця
+    a.x = 300;
+    a.y = 300;
+    a.carry = Array(6).fill('w');
+    a.armed = false; // не відбиваємось
+    r.players[1].online = false;
+    const wolf = (r as unknown as { addWolf(x: number, y: number, T: number, boss: boolean): { x: number; y: number; bitesAt: number } }).addWolf(a.x + 5, a.y, r.time, false);
+    wolf.bitesAt = 0;
+    r.step(DT);
+    expect(a.hp).toBe(max - KINGDOM.player.biteDamage);
+    for (let t = 0; t < 40_000 && a.deadUntil === 0; t += DT) {
+      wolf.x = a.x + 5;
+      wolf.y = a.y;
+      r.step(DT);
+    }
+    expect(a.hp).toBe(0);
+    expect(a.carry.length).toBe(0);
+    expect(a.deadUntil).toBeGreaterThan(r.time);
+    // мертву не кусають і вона не рухається
+    const diedAt = r.time;
+    r.setInput('a', 0, 1);
+    for (let t = 0; t < KINGDOM.player.respawnMs - 200; t += DT) r.step(DT);
+    expect(a.hp).toBe(0);
+    for (let t = 0; t < 600; t += DT) r.step(DT);
+    expect(r.time - diedAt).toBeGreaterThan(KINGDOM.player.respawnMs);
+    expect(a.deadUntil).toBe(0);
+    expect(a.hp).toBe(max);
+    expect(a.carry.length).toBe(0);
+    expect(Math.hypot(a.x - SPAWN.x, a.y - SPAWN.y)).toBeLessThan(60);
   });
 
   it('вовків ніколи не більше ліміту', () => {

@@ -3420,7 +3420,9 @@
       "partnerAway": "{name} is away",
       "sword": "Sword: strike the wolf",
       "sheathe": "Sheathe sword",
-      "drawSword": "Draw sword"
+      "drawSword": "Draw sword",
+      "respawning": "Respawning…",
+      "health": "Health: {n} of 5 hearts"
     },
     "task": {
       "house": "Build the first house",
@@ -3443,7 +3445,10 @@
       "upgraded": "{name}: level {level}",
       "territory": "New territory unlocked!",
       "bossDown": "Wolf leader defeated!",
-      "built": "{name} built!"
+      "built": "{name} built!",
+      "died": "Your sheep fell: resources lost",
+      "partnerDied": "Your partner fell and will be back soon",
+      "respawn": "You respawned!"
     },
     "error": {
       "full": "This kingdom already has two players",

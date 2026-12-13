@@ -155,6 +155,8 @@ export interface PlayerView {
   swingAng: number;
   /** Меч в руке. */
   armed: boolean;
+  /** Здоровье в половинках сердец (10 = 5 сердец), 0 - погибла и ждёт возрождения. */
+  hp: number;
   /** Когда игрок сам переключил меч (локально, до ответа сервера). */
   armedAt: number;
 }
@@ -197,7 +199,9 @@ export interface Fx {
   code?: string;
 }
 
-export type Note = { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" };
+export const MAX_HP = 10;
+
+export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" };
 
 const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
@@ -333,7 +337,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, online, x: 0, y: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, online, x: 0, y: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -373,6 +377,7 @@ export class KingdomWorld {
     p.stunned = r[7] === 1;
     // меч: у своей овечки локальное переключение главнее ответа сервера в течение секунды
     if (slot !== this.you || this.lastNow - p.armedAt > 1000) p.armed = r[8] !== 0;
+    p.hp = typeof r[9] === "number" ? r[9] : MAX_HP;
     if (slot === this.you) {
       // своя овечка: сервер лишь поправляет; ang/moving ведёт локальный ввод
       p.tx = x;
@@ -569,6 +574,24 @@ export class KingdomWorld {
         this.wolves.delete(e[1] as number);
         break;
       }
+      case "D": {
+        const p = this.players[e[1] as number];
+        if (p) {
+          p.hp = 0;
+          this.pushFx({ kind: "ring", x: p.x, y: p.y, vx: 0, vy: 0, born: now, life: 900 });
+        }
+        this.onNote?.({ kind: "died", slot: e[1] as number });
+        break;
+      }
+      case "R": {
+        const p = this.players[e[1] as number];
+        if (p) {
+          p.hp = MAX_HP;
+          this.pushFx({ kind: "ring", x: p.x, y: p.y, vx: 0, vy: 0, born: now, life: 800 });
+        }
+        this.onNote?.({ kind: "respawn", slot: e[1] as number });
+        break;
+      }
       case "b":
         this.onNote?.({ kind: "bite", slot: e[1] as number });
         break;
@@ -624,7 +647,7 @@ export class KingdomWorld {
     for (const p of this.players) {
       if (!p) continue;
       if (p.slot === this.you) {
-        if (p.online && !p.stunned && this.inputPw > 0) {
+        if (p.online && !p.stunned && p.hp > 0 && this.inputPw > 0) {
           const nx = p.x + Math.cos(this.inputAng) * this.speed * this.inputPw * dt;
           const ny = p.y + Math.sin(this.inputAng) * this.speed * this.inputPw * dt;
           [p.x, p.y] = moveWithin(this.walk, p.x, p.y, nx, ny);

@@ -54,6 +54,12 @@ export interface Player {
   gatherAt: number;
   deliverAt: number;
   attackAt: number;
+  /** Здоров'я в половинках сердець; 0 - загинула (оживає на точці появи). */
+  hp: number;
+  /** Коли оживе (0 - жива). */
+  deadUntil: number;
+  hurtAt: number;
+  regenAt: number;
   /** Меч в руке: без него не бьёт (ни кнопкой, ни автоударом). Не сохраняется: при входе меч всегда в руке. */
   armed: boolean;
   /** Коли востаннє приходив ввід (мс кімнати). */
@@ -306,6 +312,10 @@ export class KingdomRoom {
       deliverAt: 0,
       attackAt: 0,
       armed: true,
+      hp: KINGDOM.player.maxHp,
+      deadUntil: 0,
+      hurtAt: -1e9,
+      regenAt: 0,
       inAt: 0,
     };
   }
@@ -449,6 +459,14 @@ export class KingdomRoom {
   private stepPlayer(p: Player, dt: number, T: number) {
     const C = KINGDOM.player;
     if (p.pw > 0 && T - p.inAt > C.inputTimeoutMs) p.pw = 0;
+    if (p.deadUntil > 0) {
+      if (T < p.deadUntil) return;
+      this.respawn(p);
+    } else if (p.hp < C.maxHp && T - p.hurtAt > C.regenCalmMs && T >= p.regenAt) {
+      p.hp++;
+      p.regenAt = T + C.regenMs;
+      this.emit('H', this.slotIndex(p), p.hp);
+    }
     const stunned = T < p.stunUntil;
     if (!insideRects(p.x, p.y, this.walk)) this.pullIn(p);
     if (!stunned && p.pw > 0) {
@@ -690,7 +708,7 @@ export class KingdomRoom {
   /** Змах мечем (кнопка): сектор перед овечкою, автонаведення на найближчого вовка в радіусі; влучає в усіх у секторі. */
   swing(uid: string) {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.armed || !p.online || this.time < p.stunUntil || this.time < p.attackAt) return;
+    if (!p || !p.armed || !p.online || p.deadUntil > 0 || this.time < p.stunUntil || this.time < p.attackAt) return;
     const C = KINGDOM.player;
     p.attackAt = this.time + C.swingMs;
     let ang = p.ang;
@@ -731,7 +749,7 @@ export class KingdomRoom {
       let target: Player | null = null;
       let bestD: number = W.aggroRange;
       for (const p of online) {
-        if (T < p.stunUntil) continue;
+        if (T < p.stunUntil || p.deadUntil > 0) continue;
         const d = Math.hypot(p.x - w.x, p.y - w.y);
         if (d < bestD) {
           bestD = d;
@@ -753,6 +771,21 @@ export class KingdomRoom {
   private bite(w: Wolf, p: Player, T: number) {
     const C = KINGDOM.player;
     w.bitesAt = T + KINGDOM.wolf.biteCooldownMs;
+    if (p.deadUntil > 0) return;
+    p.hp = Math.max(0, p.hp - C.biteDamage);
+    p.hurtAt = T;
+    p.regenAt = T + C.regenCalmMs;
+    this.dirty = true;
+    this.posDirty = true;
+    this.emit('b', this.slotIndex(p), w.id);
+    if (p.hp === 0) {
+      // смерть: ресурсы теряются, оживёт на точке появи
+      p.carry = [];
+      p.pw = 0;
+      p.deadUntil = T + C.respawnMs;
+      this.emit('D', this.slotIndex(p));
+      return;
+    }
     p.stunUntil = T + C.biteStunMs;
     p.carry.length = Math.max(0, p.carry.length - C.biteLoss * (w.boss ? 2 : 1));
     const dx = p.x - w.x;
@@ -761,7 +794,21 @@ export class KingdomRoom {
     [p.x, p.y] = moveWithin(this.walk, p.x, p.y, p.x + (dx / d) * C.biteKnockback, p.y + (dy / d) * C.biteKnockback);
     this.dirty = true;
     this.posDirty = true;
-    this.emit('b', this.slotIndex(p), w.id);
+  }
+
+  /** Оживання: точка появи, повне здоров'я, порожній рюкзак. */
+  private respawn(p: Player) {
+    const slot = this.slotIndex(p);
+    p.deadUntil = 0;
+    p.hp = KINGDOM.player.maxHp;
+    p.carry = [];
+    p.stunUntil = 0;
+    p.pw = 0;
+    p.x = SPAWN.x + (slot === 0 ? -40 : 40);
+    p.y = SPAWN.y;
+    this.dirty = true;
+    this.posDirty = true;
+    this.emit('R', slot);
   }
 
   /** Хвиля глави: останній запис waves із fromChapter <= глава. */
@@ -900,6 +947,7 @@ export class KingdomRoom {
         p.carry.join(''),
         this.time < p.stunUntil ? 1 : 0,
         p.armed ? 1 : 0,
+        p.hp,
       ]),
       w: this.wolves.map((w) => [w.id, Math.round(w.x), Math.round(w.y), w.hp, w.boss ? 1 : 0]),
     };
@@ -944,6 +992,7 @@ export class KingdomRoom {
       p.carry.join(''),
       this.time < p.stunUntil ? 1 : 0,
       p.armed ? 1 : 0,
+      p.hp,
     ]);
   }
 }

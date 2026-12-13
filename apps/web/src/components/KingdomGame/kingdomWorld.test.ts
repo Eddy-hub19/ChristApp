@@ -167,4 +167,21 @@ describe("KingdomWorld", () => {
     w.applySnapshot({ t: 3, p: [[1, SPAWN.x, SPAWN.y, 0, 0, 1, "", 0, 0]], w: [] }, 2600);
     expect(w.players[1].armed).toBe(false);
   });
+
+  it("здоровье: hp из строки игрока, смерть и возрождение событиями, мёртвая не двигается", () => {
+    const w = new KingdomWorld(welcome(), 0);
+    const notes: string[] = [];
+    w.onNote = (n) => notes.push(n.kind);
+    expect(w.me!.hp).toBe(10);
+    w.applySnapshot({ t: 1, p: [[0, SPAWN.x, SPAWN.y, 0, 0, 1, "", 0, 1, 7]], w: [] }, 100);
+    expect(w.me!.hp).toBe(7);
+    w.applySnapshot({ t: 2, p: [[0, SPAWN.x, SPAWN.y, 0, 0, 1, "", 0, 1, 0]], w: [], e: [["D", 0]] }, 200);
+    expect(w.me!.hp).toBe(0);
+    w.setInput(0, 1);
+    for (let t = 216; t < 800; t += 16) w.update(t);
+    expect(w.me!.x).toBeCloseTo(SPAWN.x, 0);
+    w.applySnapshot({ t: 3, p: [[0, SPAWN.x - 40, SPAWN.y, 0, 0, 1, "", 0, 1, 10]], w: [], e: [["R", 0]] }, 900);
+    expect(w.me!.hp).toBe(10);
+    expect(notes).toEqual(["died", "respawn"]);
+  });
 });
