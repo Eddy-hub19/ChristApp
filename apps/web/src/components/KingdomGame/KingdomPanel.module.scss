@@ -1,0 +1,331 @@
+.panel {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  width: min(420px, calc(100vw - 24px));
+  max-height: 52vh;
+  overflow-y: auto;
+  z-index: 5;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(24, 34, 28, 0.94);
+  color: #fff;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  b {
+    font-size: 15px;
+  }
+}
+
+.lvl {
+  color: #ffd24a;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.close {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.line {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.meter {
+  position: relative;
+  height: 20px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+
+  span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: #6fcf5f;
+    transition: width 0.2s;
+  }
+
+  b {
+    position: relative;
+    display: block;
+    text-align: center;
+    line-height: 20px;
+    font-size: 12px;
+  }
+}
+
+.primary,
+.small,
+.rowBtns button {
+  border: 0;
+  border-radius: 10px;
+  background: #4cae43;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 36px;
+  padding: 0 12px;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}
+
+.small {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.rowName {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rowNum {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  min-width: 44px;
+  justify-content: flex-end;
+
+  i {
+    font-style: normal;
+    color: #9fe08f;
+    font-size: 11.5px;
+  }
+}
+
+.rowBtns {
+  display: flex;
+  gap: 4px;
+
+  button {
+    min-width: 34px;
+    padding: 0 8px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+}
+
+.toolRow {
+  grid-template-columns: 1fr auto;
+  row-gap: 4px;
+}
+
+.toolHint {
+  grid-column: 1 / -1;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 11.5px;
+}
+
+.pips {
+  display: inline-flex;
+  gap: 3px;
+
+  i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+  }
+}
+
+.pipOn {
+  background: #ffd24a !important;
+}
+
+.costs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cost {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.costOk {
+  background: rgba(111, 207, 95, 0.3);
+}
+
+.costLack {
+  color: #ffb4a8;
+}
+
+.max {
+  color: #ffd24a;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.upgrade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+
+  small {
+    flex-basis: 100%;
+    color: rgba(255, 255, 255, 0.55);
+  }
+}
+
+.dim {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11.5px;
+}
+
+.residents {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sheepSlot {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 20px;
+}
+
+.slotKid {
+  font-size: 13px;
+  background: rgba(255, 226, 122, 0.22);
+}
+
+.slotAdult {
+  background: rgba(111, 207, 95, 0.22);
+}
+
+.slotFree {
+  border: 1.5px dashed rgba(255, 255, 255, 0.25);
+  background: transparent;
+}
+
+.chooser {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+
+  button {
+    position: relative;
+    min-width: 46px;
+    min-height: 40px;
+    padding: 0 8px;
+    border: 1.5px solid transparent;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+
+    i {
+      font-style: normal;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.7);
+    }
+  }
+}
+
+.chosen {
+  border-color: #ffd24a !important;
+  background: rgba(255, 210, 74, 0.18) !important;
+}
+
+.tradeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  button {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.35;
+    }
+  }
+
+  b {
+    font-size: 12.5px;
+  }
+}
+
+.rate {
+  font-weight: 800;
+  color: #ffd24a;
+}

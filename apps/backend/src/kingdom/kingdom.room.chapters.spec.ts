@@ -1,4 +1,4 @@
-import { BOSS, CHAPTERS, KINGDOM, MAX_LEVEL, SITES, TERRITORIES, upgradeCost, type ResType } from './kingdom.config';
+import { BOSS, KINGDOM, MAX_LEVEL, SITES, TERRITORIES, upgradeCost, type ResType } from './kingdom.config';
 import { LEGACY_NODE_COUNT, generateMap, territoryAt } from './kingdom.map';
 import { KingdomRoom, villagersOf } from './kingdom.room';
 
@@ -73,7 +73,7 @@ describe('глави 2-6', () => {
     r.players[1].y = r.players[0].y;
     run(r, 3000, false);
     collect();
-    expect(r.chapter).toBe(CHAPTERS.length + 1);
+    expect(r.chapter).toBe(7);
     expect(chapters).toEqual([1, 2, 3, 4, 5, 6]);
     expect([...r.done].sort()).toEqual([1, 2, 3, 4, 5, 6]);
     expect(r.rewardees[6]).toEqual(['a', 'b']);
@@ -138,19 +138,26 @@ describe('глави 2-6', () => {
     setCh(r, 6);
     r.sites[1] = { have: {}, built: true, level: 1, stock: 0 };
     expect(r.capacity()).toBe(16);
+    const p = r.players[0];
+    p.x = SITES[1].x;
+    p.y = SITES[1].y + 40;
     for (let lvl = 2; lvl <= MAX_LEVEL; lvl++) {
-      feed(r, 1, upgradeCost(SITES[1], lvl));
-      run(r, 12_000);
+      expect(r.use('a', 1, 'g')).toBe('poor'); // зі складу, а не з рюкзака
+      for (const [t, n] of upgradeCost(SITES[1], lvl)) r.store[CODE[t]] = (r.store[CODE[t]] ?? 0) + n;
+      expect(r.use('a', 1, 'g')).toBe('ok');
       expect(r.sites[1].level).toBe(lvl);
     }
     expect(r.capacity()).toBe(12 + 4 * 3);
     expect(r.drainSignals().filter((s) => s.kind === 'built')).toHaveLength(2);
+    expect(r.use('a', 1, 'g')).toBe('bad'); // максимум
+    // авто-здача покращення зі складу в рюкзаку більше не діє
     feed(r, 1, [['wood', 5]]);
     run(r, 2000);
-    expect(r.sites[1].level).toBe(MAX_LEVEL); // більше не приймає
     expect(r.players[0].carry).toHaveLength(5);
     r.sites[6] = { have: {}, built: true, level: 3, stock: 0 };
     expect(r.gatherMs()).toBeCloseTo(KINGDOM.player.gatherMs * 0.8 * 0.88 * 0.88, 5);
+    expect(r.damage()).toBe(1); // шкода - від рівня меча, не від кузні
+    r.tools[0] = 2;
     expect(r.damage()).toBe(3);
   });
 
@@ -237,6 +244,6 @@ describe('глави 2-6', () => {
     expect(generateMap(4242).nodes.slice(0, LEGACY_NODE_COUNT).every((n) => n.t === 0)).toBe(true);
     const back = JSON.parse(JSON.stringify(r.serialize()));
     expect(KingdomRoom.restore(back).sites.map((s) => s.level)).toEqual(r.sites.map((s) => s.level));
-    expect(TERRITORIES.length).toBe(4);
+    expect(TERRITORIES.length).toBe(7);
   });
 });

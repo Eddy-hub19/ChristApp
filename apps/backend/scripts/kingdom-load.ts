@@ -15,7 +15,7 @@ import { createServer } from 'http';
 import type { AddressInfo } from 'net';
 import { Server } from 'socket.io';
 import { io as ioClient } from 'socket.io-client';
-import { KINGDOM } from '../src/kingdom/kingdom.config';
+import { KINGDOM, SITES } from '../src/kingdom/kingdom.config';
 import { KingdomManager } from '../src/kingdom/kingdom.manager';
 import { KingdomRoom } from '../src/kingdom/kingdom.room';
 import { MemStore } from '../src/kingdom/kingdom.memstore';
@@ -120,6 +120,41 @@ async function net() {
   child.stdout.on('data', (d) => (out += d));
   // ждём подключения всех, потом замеряем окно SECONDS секунд
   await new Promise((r) => setTimeout(r, 4000));
+  // KLOAD_LATE=1: поздняя глава в каждой комнате (все здания 3 ур., 20 жителей, 3 стражника, пленные, осада с 8 волками)
+  let topUp: NodeJS.Timeout | null = null;
+  if (process.env.KLOAD_LATE) {
+    const rooms = [...(((manager as any).rooms as Map<string, { room: KingdomRoom }>).values())].map((x) => x.room);
+    const late = (r: KingdomRoom) => {
+      const rr = r as any;
+      rr.setChapter(14);
+      SITES.forEach((_, id) => {
+        r.sites[id] = { have: {}, built: true, level: 3, stock: 0 };
+        rr.structInit(id);
+      });
+      rr.syncHomes();
+      r.store = { w: 90, s: 90, i: 90, f: 60, a: 20 };
+      for (const p of r.players) {
+        p.x = SITES[13].x;
+        p.y = SITES[13].y + 60;
+        p.armed = true;
+      }
+      for (let k = 0; k < 3; k++) r.use(r.players[0].uid, 13, 'h');
+      r.residents.slice(0, 2).forEach((x, k) => {
+        x.st = k === 0 ? 2 : 3;
+        x.lair = 0;
+        x.until = 1e9;
+        if (k === 1) rr.spawnCursedWolf(x, 0);
+      });
+    };
+    rooms.forEach(late);
+    topUp = setInterval(() => {
+      for (const r of rooms) {
+        const rr = r as any;
+        for (let k = r.wolves.length; k < 8; k++) rr.addWolf(1500, 100 + k * 30, r.time, false, k % 2 ? 'fast' : 'armored', { keep: true, force: true });
+        for (const p of r.players) p.hp = 10;
+      }
+    }, 3000);
+  }
   const c0 = process.cpuUsage();
   const t0 = Date.now();
   const m0 = sentBytes;
@@ -133,6 +168,7 @@ async function net() {
   }, 20);
   await new Promise((r) => setTimeout(r, SECONDS * 1000));
   clearInterval(lagTimer);
+  if (topUp) clearInterval(topUp);
   const c1 = process.cpuUsage(c0);
   const wall = (Date.now() - t0) / 1000;
   const cpu = (c1.user + c1.system) / 1e6 / wall;

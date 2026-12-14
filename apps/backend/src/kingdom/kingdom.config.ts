@@ -61,6 +61,14 @@ export const KINGDOM = {
     oreRes: 5,
     bushRegenMs: 40_000,
     oreRegenMs: 70_000,
+    /** Фруктові дерева/кущі: плодів за урожай, відновлення (мітка часу, дерево не знищується), інтервал збору (не залежить від інструментів). */
+    appleRes: 3,
+    pearRes: 3,
+    berryRes: 4,
+    appleRegenMs: 50_000,
+    pearRegenMs: 55_000,
+    berryRegenMs: 35_000,
+    fruitGatherMs: 350,
   },
 
   wolf: {
@@ -95,7 +103,7 @@ export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks';
 
 export interface SiteDef {
   id: number;
@@ -125,6 +133,10 @@ export const SITES: readonly SiteDef[] = [
   { id: 7, type: 'tower', x: 1040, y: 690, cost: { stone: 10, wood: 6, iron: 4 }, chapter: 5, territory: 0 },
   { id: 8, type: 'tower', x: 620, y: 1070, cost: { stone: 10, wood: 6, iron: 4 }, chapter: 5, territory: 0 },
   { id: 9, type: 'castle', x: 800, y: 520, cost: { wood: 20, stone: 24, iron: 10, food: 8 }, chapter: 6, territory: 0 },
+  { id: 10, type: 'house', x: 480, y: 700, cost: { wood: 14, stone: 6 }, chapter: 8, territory: 0 },
+  { id: 11, type: 'house', x: 1090, y: 1000, cost: { wood: 16, stone: 8 }, chapter: 8, territory: 0 },
+  { id: 12, type: 'market', x: 1180, y: 800, cost: { wood: 18, stone: 12, iron: 4 }, chapter: 9, territory: 0 },
+  { id: 13, type: 'barracks', x: 1060, y: 470, cost: { wood: 24, stone: 20, iron: 8 }, chapter: 12, territory: 0 },
 ];
 
 /** Максимум рівня будівлі. */
@@ -191,14 +203,58 @@ export const TERRITORIES: readonly TerritoryDef[] = [
     bridge: { rect: { x0: 1940, y0: 820, x1: 2060, y1: 980 }, axis: 'y', from: 1 },
     spawns: [{ x: 2300, y: 1040 }, { x: 2300, y: 1520 }],
   },
+  {
+    id: 4,
+    chapter: 7,
+    rect: { x0: 1760, y0: 1740, x1: 2360, y1: 2340 },
+    bridge: { rect: { x0: 1940, y0: 1580, x1: 2060, y1: 1740 }, axis: 'y', from: 3 },
+    spawns: [{ x: 2300, y: 1800 }, { x: 2300, y: 2280 }],
+  },
+  // Этап 3: тёмный лес с логовом (с главы 13) и опасная земля вожака (с главы 15). Оба строго на восток/юг от соседа: забор и мосты общие.
+  {
+    id: 5,
+    chapter: 13,
+    rect: { x0: 2520, y0: 220, x1: 3120, y1: 820 },
+    bridge: { rect: { x0: 2360, y0: 480, x1: 2520, y1: 600 }, axis: 'x', from: 1 },
+    spawns: [{ x: 3060, y: 280 }, { x: 3060, y: 760 }],
+  },
+  {
+    id: 6,
+    chapter: 15,
+    rect: { x0: 2520, y0: 980, x1: 3120, y1: 1580 },
+    bridge: { rect: { x0: 2360, y0: 1180, x1: 2520, y1: 1300 }, axis: 'x', from: 3 },
+    spawns: [{ x: 3060, y: 1040 }, { x: 3060, y: 1520 }],
+  },
 ];
 
 /** Цілі глав. build - побудувати майданчик, gather - сумарно добути/забрати ресурс, kills - вбити вовків, boss - вбити вожака. */
+export type GatherRes = 'w' | 's' | 'f' | 'i' | 'a' | 'p' | 'b';
 export type GoalDef =
   | { kind: 'build'; site: number }
-  | { kind: 'gather'; res: 'f' | 'i'; need: number }
+  | { kind: 'gather'; res: GatherRes; need: number }
   | { kind: 'kills'; need: number }
-  | { kind: 'boss' };
+  | { kind: 'boss' }
+  /** Сложить на склад N фруктов (счётчик за главу). */
+  | { kind: 'deposit'; need: number }
+  /** Здание `site` достигло уровня `level`. */
+  | { kind: 'level'; site: number; level: number }
+  /** Население королевства (жителей всего). */
+  | { kind: 'pop'; need: number }
+  /** Маленьких овечек выросло за главу. */
+  | { kind: 'grown'; need: number }
+  /** Обменов на рынке за главу. */
+  | { kind: 'trade'; need: number }
+  /** На складе лежит не меньше N предметов всего. */
+  | { kind: 'stock'; need: number }
+  /** Инструмент `tool` (0 меч, 1 топор, 2 кирка, 3 рюкзак) достиг уровня `level`. */
+  | { kind: 'tool'; tool: number; level: number }
+  /** Этап 3: убить N похитителей, освободить N жителей (любым способом), освободить N проклятых, пережить N волн осады, нанять N стражников, альфа-волк. */
+  | { kind: 'kidnappers'; need: number }
+  | { kind: 'rescue'; need: number }
+  | { kind: 'curefree'; need: number }
+  | { kind: 'siege'; need: number }
+  | { kind: 'guards'; need: number }
+  | { kind: 'alpha' };
 
 export interface ChapterDef {
   id: number;
@@ -207,7 +263,7 @@ export interface ChapterDef {
   goals: readonly GoalDef[];
 }
 
-/** Глави 1-6. Глава `CHAPTERS.length + 1` означає «кампанію пройдено» (вільна гра). */
+/** Глави 1-10. Глава `CHAPTERS.length + 1` означає «кампанію пройдено» (вільна гра). */
 export const CHAPTERS: readonly ChapterDef[] = [
   { id: 1, rubies: 5, goals: [{ kind: 'build', site: 0 }] },
   { id: 2, rubies: 8, goals: [{ kind: 'build', site: 1 }, { kind: 'build', site: 2 }, { kind: 'build', site: 3 }] },
@@ -215,7 +271,44 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 4, rubies: 12, goals: [{ kind: 'build', site: 6 }, { kind: 'gather', res: 'i', need: 8 }] },
   { id: 5, rubies: 15, goals: [{ kind: 'build', site: 7 }, { kind: 'build', site: 8 }, { kind: 'kills', need: 6 }] },
   { id: 6, rubies: 25, goals: [{ kind: 'build', site: 9 }, { kind: 'boss' }] },
+  // Этап 2 (главы 7-10). Всё добывается возобновляемо: плоды (метка роста), еда, железо; ничего невосстановимого.
+  {
+    id: 7,
+    rubies: 18,
+    goals: [
+      { kind: 'gather', res: 'a', need: 8 },
+      { kind: 'gather', res: 'p', need: 6 },
+      { kind: 'gather', res: 'b', need: 6 },
+      { kind: 'deposit', need: 12 },
+      { kind: 'level', site: 1, level: 2 },
+    ],
+  },
+  {
+    id: 8,
+    rubies: 20,
+    goals: [{ kind: 'build', site: 10 }, { kind: 'build', site: 11 }, { kind: 'pop', need: 12 }, { kind: 'grown', need: 2 }, { kind: 'level', site: 0, level: 2 }],
+  },
+  { id: 9, rubies: 22, goals: [{ kind: 'build', site: 12 }, { kind: 'trade', need: 4 }, { kind: 'stock', need: 40 }] },
+  {
+    id: 10,
+    rubies: 25,
+    goals: [
+      { kind: 'level', site: 6, level: 2 },
+      { kind: 'tool', tool: 0, level: 2 },
+      { kind: 'tool', tool: 1, level: 1 },
+      { kind: 'tool', tool: 2, level: 1 },
+      { kind: 'tool', tool: 3, level: 2 },
+    ],
+  },
+  // Этап 3 (главы 11-15). Цели выполнимы без риска: события повторяются сами, жители не гибнут (ранение, плен -> проклятие -> освобождение).
+  { id: 11, rubies: 28, goals: [{ kind: 'kidnappers', need: 3 }, { kind: 'rescue', need: 2 }] },
+  { id: 12, rubies: 30, goals: [{ kind: 'build', site: 13 }, { kind: 'guards', need: 2 }, { kind: 'level', site: 7, level: 2 }] },
+  { id: 13, rubies: 32, goals: [{ kind: 'rescue', need: 3 }] },
+  { id: 14, rubies: 35, goals: [{ kind: 'siege', need: 3 }, { kind: 'pop', need: 12 }] },
+  { id: 15, rubies: 45, goals: [{ kind: 'curefree', need: 3 }, { kind: 'alpha' }] },
 ];
+/** Глава, на которой после замка появляется вожак (исторически - последняя глава кампании). */
+export const BOSS_CHAPTER = 6;
 
 /** Виробництво: будівля раз на interval мс кладе 1 одиницю у свій склад (до stockCap); швидше з жителями й рівнем. */
 export const PRODUCTION: Partial<Record<BuildingType, { res: ResType; everyMs: number }>> = {
@@ -227,8 +320,165 @@ export const PRODUCTION: Partial<Record<BuildingType, { res: ResType; everyMs: n
 export const STOCK_CAP = 8;
 export const MAX_VILLAGERS = 10;
 
-/** Вежа: дальність, інтервал пострілу (мс), шкода = 1 + (рівень - 1). */
-export const TOWER = { range: 280, everyMs: 1400 } as const;
+/** Жители: вместимость дома `base + level`, замок даёт `castle` мест; детёныш растёт `growMs`, новый житель раз в `birthMs`, если на складе есть еда. */
+export const POP = {
+  houseBase: 2,
+  castle: 2,
+  birthMs: 45_000,
+  growMs: 90_000,
+  /** Сколько единиц еды (еда, затем плоды) уходит со склада на одного нового жителя. */
+  birthCost: 2,
+  /** Здоровье по возрасту (в половинках сердец): задел под урон волков (этап 3). */
+  hpAdult: 4,
+  hpKid: 2,
+  /** Одновременно живут (отображаются и считаются «активными») не больше стольких. */
+  active: 10,
+} as const;
+/** Плоды: код -> сколько половинок сердца лечит. */
+/** Типы волков: общий механизм с параметрами (здоровье, скорость, урон в половинках сердец, укус, приоритет целей). Код `code` идёт по сети. */
+export type WolfKind = 'normal' | 'fast' | 'kidnapper' | 'armored' | 'cursed' | 'alpha';
+export type TargetClass = 'player' | 'resident' | 'guard' | 'structure';
+export interface WolfType {
+  code: number;
+  hp: number;
+  speed: number;
+  dmg: number;
+  biteRange: number;
+  biteMs: number;
+  /** Порядок предпочтения целей: первая группа, где есть кто-то в радиусе, и выбирается (ближайший в группе). */
+  prefer: readonly TargetClass[];
+}
+export const WOLF_TYPES: Record<WolfKind, WolfType> = {
+  normal: { code: 0, hp: 4, speed: 74, dmg: 1, biteRange: 34, biteMs: 1600, prefer: ['player', 'guard', 'resident', 'structure'] },
+  fast: { code: 2, hp: 3, speed: 112, dmg: 1, biteRange: 32, biteMs: 1300, prefer: ['player', 'resident', 'guard', 'structure'] },
+  kidnapper: { code: 3, hp: 5, speed: 82, dmg: 1, biteRange: 34, biteMs: 1600, prefer: ['resident', 'player', 'guard', 'structure'] },
+  armored: { code: 4, hp: 9, speed: 58, dmg: 2, biteRange: 38, biteMs: 1900, prefer: ['structure', 'guard', 'player', 'resident'] },
+  cursed: { code: 5, hp: 6, speed: 78, dmg: 1, biteRange: 34, biteMs: 1500, prefer: ['resident', 'player', 'guard', 'structure'] },
+  alpha: { code: 6, hp: 32, speed: 66, dmg: 2, biteRange: 48, biteMs: 1500, prefer: ['player', 'guard', 'resident', 'structure'] },
+};
+/** Код (по сети) -> вид. Лидер главы 6 (boss) идёт кодом 1. */
+export const WOLF_KIND_OF_CODE: Record<number, WolfKind> = { 0: 'normal', 2: 'fast', 3: 'kidnapper', 4: 'armored', 5: 'cursed', 6: 'alpha' };
+
+/** Логова: куда уносят похищенных. Логово 1 на острове 5 (с главы 13), до этого - угол базового острова. */
+export const LAIRS: readonly { x: number; y: number; territory: number; chapter: number }[] = [
+  { x: 1400, y: 1400, territory: 0, chapter: 11 },
+  { x: 2820, y: 520, territory: 5, chapter: 13 },
+];
+export const lairForChapter = (chapter: number) => (chapter >= LAIRS[1].chapter ? 1 : 0);
+/** Радиус, где игрок освобождает пленных, и время «удержания» (мс). */
+export const LAIR = { radius: 100, holdMs: 1500 } as const;
+
+/** Похищения, ранения и осада. Все времена в мс; параметры по режимам - через `solo`. */
+export const RAID = {
+  /** Первая глава с похитителями. */
+  fromChapter: 11,
+  rescueMs: 90_000,
+  /** Одновременно пленных (похищенных + проклятых): кооператив / одиночная. */
+  maxCaptives: 2,
+  maxCaptivesSolo: 1,
+  /** Пауза между похищениями. */
+  cooldownMs: 40_000,
+  /** Как часто появляется похититель: в главах с целями про похищения (11, 13) и в остальных. */
+  everyGoalMs: 45_000,
+  everyMs: 110_000,
+  /** Не похищаем, если здоровых жителей меньше. */
+  minHealthy: 3,
+  grabRange: 40,
+  /** Время ранения и пауза до начала регенерации жителя, мс. */
+  woundMs: 30_000,
+  regenCalmMs: 8000,
+  regenMs: 6000,
+  /** Глава 15: раз в столько мс тёмная магия проклинает жителя (обучающее событие, пока цель не выполнена). */
+  curseEveryMs: 50_000,
+} as const;
+
+/** Осада главы 14: размеры волн (кооператив), множитель для соло берётся из SOLO.wolfMaxMul, пауза между волнами, подготовка. */
+export const SIEGE = { chapter: 14, waves: [3, 4, 5], prepMs: 20_000, gapMs: 8000 } as const;
+
+/** Здоровье строений обороны: `base + perLevel * (уровень-1)`; сломанное строение возвращается к жизни при мире. */
+export const STRUCT_HP = { tower: { base: 14, perLevel: 6 }, barracks: { base: 18, perLevel: 6 } } as const;
+export const STRUCT_REPAIR = { calmMs: 8000, everyMs: 3000, reviveFrac: 0.5 } as const;
+
+/** Стражники: максимум 3, параметры по уровню казармы (1..3). */
+export const GUARD = {
+  max: 3,
+  hp: [6, 8, 10],
+  dmg: [1, 2, 2],
+  recoverMs: [30_000, 22_000, 15_000],
+  atkMs: 900,
+  atkRange: 46,
+  speed: 84,
+  /** Замечает волка в таком радиусе от себя и не уходит дальше leash от казармы. */
+  senseRange: 280,
+  leash: 520,
+  /** Уходит лечиться, когда здоровья не больше доли. */
+  retreatFrac: 0.34,
+  hireCost: { w: 10, s: 6, i: 3 } as Record<string, number>,
+} as const;
+/** Места под стражников в казарме (жильё). */
+export const BARRACKS_HOUSING = 3;
+
+export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1 };
+
+/** Рынок: фиксированные курсы. Цена в «монетах», партия `lot` штук отдаётся, получаешь floor(lot * цена_отдаваемого * keepPct / 100 / цена_получаемого). */
+export const MARKET = {
+  lot: 5,
+  /** Сколько процентов стоимости возвращается при обмене (остальное - комиссия рынка). */
+  keepPct: 80,
+  maxLots: 10,
+  value: { w: 1, s: 2, f: 2, i: 4, a: 1, p: 1, b: 1 } as Record<string, number>,
+} as const;
+/** Сколько штук `to` даёт `lots` партий `from` (0 - обмен невозможен). */
+export function marketGet(from: string, to: string, lots: number): number {
+  const vf = MARKET.value[from];
+  const vt = MARKET.value[to];
+  if (!vf || !vt || from === to) return 0;
+  return Math.floor((MARKET.lot * lots * vf * MARKET.keepPct) / (100 * vt));
+}
+
+/** Вежа: дальність (рівень 1), приріст дальності за кожен наступний рівень, інтервал пострілу (мс), шкода = рівень. */
+export const TOWER = { range: 280, rangePerLevel: 30, everyMs: 1400 } as const;
+
+/** Дальність вежі за рівнем. */
+export function towerRange(level: number): number {
+  return TOWER.range + TOWER.rangePerLevel * Math.max(0, level - 1);
+}
+
+/** Реєстр ресурсів спільного складу: код -> з якої глави відкритий. Нові коди (a, p, b, h, r, c) поки лише зберігаються - їх виробництво це наступні етапи. */
+export const STORE_RES: Record<string, { unlockChapter: number }> = {
+  w: { unlockChapter: 1 },
+  s: { unlockChapter: 1 },
+  f: { unlockChapter: 3 },
+  i: { unlockChapter: 4 },
+  a: { unlockChapter: 7 },
+  p: { unlockChapter: 7 },
+  b: { unlockChapter: 7 },
+  h: { unlockChapter: 7 },
+  r: { unlockChapter: 7 },
+  c: { unlockChapter: 17 },
+};
+
+/** Сумарна місткість спільного складу за рівнем будівлі «склад» (1..3). */
+export const STORAGE_CAP: readonly number[] = [60, 120, 200];
+
+/** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
+export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
+export const TOOLS = {
+  names: ['sword', 'axe', 'pick', 'bag'],
+  maxLevel: 3,
+  /** Ефекти: axe/pick - інтервал добування ×(1 - gatherCut*рівень); bag - +bagCapacity*рівень до рюкзака; sword - +1 шкоди за рівень. */
+  gatherCut: 0.12,
+  bagCapacity: 4,
+  cost: [
+    [{ s: 6, i: 2 }, { s: 10, i: 5 }, { s: 16, i: 10 }],
+    [{ w: 8, s: 2 }, { w: 14, s: 4, i: 2 }, { w: 20, s: 8, i: 5 }],
+    [{ w: 6, s: 6 }, { w: 10, s: 10, i: 3 }, { w: 16, s: 14, i: 6 }],
+    [{ w: 10 }, { w: 16, s: 6, f: 4 }, { w: 24, s: 10, i: 4, f: 8 }],
+  ] as readonly (readonly ToolCost[])[],
+} as const;
+
+/** Відпочинок у домі: перезарядка на гравця, мс. */
+export const HOUSE_REST_COOLDOWN_MS = 20_000;
 
 /** Вожак фіналу. */
 export const BOSS = { hp: 24, speed: 58, radius: 36, biteRange: 46, escorts: 2 } as const;
@@ -243,6 +493,8 @@ export const SOLID_RADIUS: Record<BuildingType, number> = {
   forge: 64,
   tower: 40,
   castle: 96,
+  market: 70,
+  barracks: 72,
 };
 
 /** Режим гри: одиночна (один гравець) або кооператив (двоє). */

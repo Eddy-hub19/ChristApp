@@ -14,9 +14,9 @@ export const TREE_RES = 5;
 export const ROCK_RES = 6;
 
 export type ResCode = "w" | "s" | "f" | "i";
-export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle";
+export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks";
 /** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра). */
-export const CAMPAIGN_DONE = 7;
+export const CAMPAIGN_DONE = 16;
 
 export interface SiteDef {
   id: number;
@@ -40,6 +40,10 @@ export const SITES: readonly SiteDef[] = [
   { id: 7, type: "tower", x: 1040, y: 690, cost: { s: 10, w: 6, i: 4 }, chapter: 5, territory: 0 },
   { id: 8, type: "tower", x: 620, y: 1070, cost: { s: 10, w: 6, i: 4 }, chapter: 5, territory: 0 },
   { id: 9, type: "castle", x: 800, y: 520, cost: { w: 20, s: 24, i: 10, f: 8 }, chapter: 6, territory: 0 },
+  { id: 10, type: "house", x: 480, y: 700, cost: { w: 14, s: 6 }, chapter: 8, territory: 0 },
+  { id: 11, type: "house", x: 1090, y: 1000, cost: { w: 16, s: 8 }, chapter: 8, territory: 0 },
+  { id: 12, type: "market", x: 1180, y: 800, cost: { w: 18, s: 12, i: 4 }, chapter: 9, territory: 0 },
+  { id: 13, type: "barracks", x: 1060, y: 470, cost: { w: 24, s: 20, i: 8 }, chapter: 12, territory: 0 },
 ];
 
 export const MAX_LEVEL = 3;
@@ -47,8 +51,59 @@ export const STOCK_CAP = 8;
 export const MAX_VILLAGERS = 10;
 export const TOWER = { range: 280, everyMs: 1400 } as const;
 export const BOSS = { hp: 24, radius: 36 } as const;
+/** Глава, на которой появляется вожак (после замка). */
+export const BOSS_CHAPTER = 6;
 export const WOLF_HP = 4;
 export const STORAGE_BONUS = 4;
+
+/** Любой ресурс, который можно носить и хранить на складе (первые четыре добываются с главы 1, остальные открываются главами). */
+export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c";
+/** Зеркало STORE_RES сервера: порядок и главы открытия. */
+export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
+  { code: "w", chapter: 1 },
+  { code: "s", chapter: 1 },
+  { code: "f", chapter: 3 },
+  { code: "i", chapter: 4 },
+  { code: "a", chapter: 7 },
+  { code: "p", chapter: 7 },
+  { code: "b", chapter: 7 },
+  { code: "h", chapter: 7 },
+  { code: "r", chapter: 7 },
+  { code: "c", chapter: 17 },
+];
+export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
+/** Суммарная вместимость общего склада по уровню склада (1..3). */
+export const STORAGE_CAP: readonly number[] = [60, 120, 200];
+/** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
+export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72 };
+export const DELIVER_RANGE = 72;
+/** Зеркало reach() сервера: радиус, в котором овечка достаёт до здания. */
+export const reachOf = (def: SiteDef) => Math.max(DELIVER_RANGE, (SOLID_RADIUS[def.type] ?? 64) + 12);
+/** Дополнительный запас для действий со зданием (сервер проверяет reach + 20). */
+export const USE_SLACK = 20;
+export const SITE_STORAGE = 1;
+export const SITE_FORGE = 6;
+/** Дальность башни по уровню. */
+export const towerRange = (level: number) => TOWER.range + 30 * (Math.max(1, level) - 1);
+/** Перезарядка «отдыха» в доме (мс). */
+export const REST_COOLDOWN_MS = 20000;
+
+export type ToolKey = "sword" | "axe" | "pick" | "bag";
+/** Порядок = индекс инструмента в сообщениях сервера. */
+export const TOOL_KEYS: readonly ToolKey[] = ["sword", "axe", "pick", "bag"];
+/** Зеркало TOOLS сервера: цены уровней 1..3. */
+export const TOOL_COST: Record<ToolKey, Partial<Record<StoreCode, number>>[]> = {
+  sword: [{ s: 6, i: 2 }, { s: 10, i: 5 }, { s: 16, i: 10 }],
+  axe: [{ w: 8, s: 2 }, { w: 14, s: 4, i: 2 }, { w: 20, s: 8, i: 5 }],
+  pick: [{ w: 6, s: 6 }, { w: 10, s: 10, i: 3 }, { w: 16, s: 14, i: 6 }],
+  bag: [{ w: 10 }, { w: 16, s: 6, f: 4 }, { w: 24, s: 10, i: 4, f: 8 }],
+};
+/** Цена перехода инструмента на следующий уровень (`level` = текущий 0..2). */
+export function toolCost(tool: ToolKey, level: number, solo: boolean): [StoreCode, number][] {
+  const c = TOOL_COST[tool][level];
+  if (!c) return [];
+  return (Object.entries(c) as [StoreCode, number][]).map(([t, n]) => [t, scaled(n, solo)]);
+}
 
 export type KingdomMode = "solo" | "coop";
 
@@ -93,13 +148,30 @@ export const TERRITORIES: readonly TerritoryDef[] = [
   { id: 1, chapter: 2, rect: { x0: 1760, y0: 220, x1: 2360, y1: 820 }, bridge: { rect: { x0: 1600, y0: 480, x1: 1760, y1: 600 }, axis: "x", from: 0 } },
   { id: 2, chapter: 3, rect: { x0: 500, y0: 1760, x1: 1100, y1: 2360 }, bridge: { rect: { x0: 700, y0: 1600, x1: 820, y1: 1760 }, axis: "y", from: 0 } },
   { id: 3, chapter: 4, rect: { x0: 1760, y0: 980, x1: 2360, y1: 1580 }, bridge: { rect: { x0: 1940, y0: 820, x1: 2060, y1: 980 }, axis: "y", from: 1 } },
+  { id: 4, chapter: 7, rect: { x0: 1760, y0: 1740, x1: 2360, y1: 2340 }, bridge: { rect: { x0: 1940, y0: 1580, x1: 2060, y1: 1740 }, axis: "y", from: 3 } },
+  { id: 5, chapter: 13, rect: { x0: 2520, y0: 220, x1: 3120, y1: 820 }, bridge: { rect: { x0: 2360, y0: 480, x1: 2520, y1: 600 }, axis: "x", from: 1 } },
+  { id: 6, chapter: 15, rect: { x0: 2520, y0: 980, x1: 3120, y1: 1580 }, bridge: { rect: { x0: 2360, y0: 1180, x1: 2520, y1: 1300 }, axis: "x", from: 3 } },
 ];
 
+export type GatherRes = "w" | "s" | "f" | "i" | "a" | "p" | "b";
 export type GoalDef =
   | { kind: "build"; site: number }
-  | { kind: "gather"; res: "f" | "i"; need: number }
+  | { kind: "gather"; res: GatherRes; need: number }
   | { kind: "kills"; need: number }
-  | { kind: "boss" };
+  | { kind: "boss" }
+  | { kind: "deposit"; need: number }
+  | { kind: "level"; site: number; level: number }
+  | { kind: "pop"; need: number }
+  | { kind: "grown"; need: number }
+  | { kind: "trade"; need: number }
+  | { kind: "stock"; need: number }
+  | { kind: "tool"; tool: number; level: number }
+  | { kind: "kidnappers"; need: number }
+  | { kind: "rescue"; need: number }
+  | { kind: "curefree"; need: number }
+  | { kind: "siege"; need: number }
+  | { kind: "guards"; need: number }
+  | { kind: "alpha" };
 
 export interface ChapterDef {
   id: number;
@@ -115,13 +187,46 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 4, rubies: 12, goals: [{ kind: "build", site: 6 }, { kind: "gather", res: "i", need: 8 }] },
   { id: 5, rubies: 15, goals: [{ kind: "build", site: 7 }, { kind: "build", site: 8 }, { kind: "kills", need: 6 }] },
   { id: 6, rubies: 25, goals: [{ kind: "build", site: 9 }, { kind: "boss" }] },
+  {
+    id: 7,
+    rubies: 18,
+    goals: [
+      { kind: "gather", res: "a", need: 8 },
+      { kind: "gather", res: "p", need: 6 },
+      { kind: "gather", res: "b", need: 6 },
+      { kind: "deposit", need: 12 },
+      { kind: "level", site: 1, level: 2 },
+    ],
+  },
+  {
+    id: 8,
+    rubies: 20,
+    goals: [{ kind: "build", site: 10 }, { kind: "build", site: 11 }, { kind: "pop", need: 12 }, { kind: "grown", need: 2 }, { kind: "level", site: 0, level: 2 }],
+  },
+  { id: 9, rubies: 22, goals: [{ kind: "build", site: 12 }, { kind: "trade", need: 4 }, { kind: "stock", need: 40 }] },
+  {
+    id: 10,
+    rubies: 25,
+    goals: [
+      { kind: "level", site: 6, level: 2 },
+      { kind: "tool", tool: 0, level: 2 },
+      { kind: "tool", tool: 1, level: 1 },
+      { kind: "tool", tool: 2, level: 1 },
+      { kind: "tool", tool: 3, level: 2 },
+    ],
+  },
+  { id: 11, rubies: 28, goals: [{ kind: "kidnappers", need: 3 }, { kind: "rescue", need: 2 }] },
+  { id: 12, rubies: 30, goals: [{ kind: "build", site: 13 }, { kind: "guards", need: 2 }, { kind: "level", site: 7, level: 2 }] },
+  { id: 13, rubies: 32, goals: [{ kind: "rescue", need: 3 }] },
+  { id: 14, rubies: 35, goals: [{ kind: "siege", need: 3 }, { kind: "pop", need: 12 }] },
+  { id: 15, rubies: 45, goals: [{ kind: "curefree", need: 3 }, { kind: "alpha" }] },
 ];
 
 /** Территории, открытые в главе (для окна завершения главы: «что нового»). */
 export const territoriesOfChapter = (chapter: number) => TERRITORIES.filter((t) => t.chapter === chapter && t.id > 0);
 export const sitesOfChapter = (chapter: number) => SITES.filter((s) => s.chapter === chapter);
 
-export type NodeKind = "tree" | "rock" | "bush" | "ore";
+export type NodeKind = "tree" | "rock" | "bush" | "ore" | "apple" | "pear" | "berry";
 export interface MapNode {
   kind: NodeKind;
   x: number;
@@ -152,6 +257,8 @@ const ROCKS = 14;
 /** Нова територія: подалі від майданчиків, кінця мосту й інших вузлів. */
 function farNew(x: number, y: number, nodes: MapNode[], terr: number): boolean {
   for (const s of SITES) if (s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
+  // логово волков держим открытым: рядом нет деревьев и камней
+  for (const L of LAIRS) if (L.territory === terr && Math.hypot(x - L.x, y - L.y) < 170) return false;
   const T = TERRITORIES[terr];
   if (T.bridge) {
     const b = T.bridge.rect;
@@ -209,6 +316,9 @@ export function generateMap(seed: number): GameMap {
     1: [["tree", 22]],
     2: [["bush", 14], ["tree", 6]],
     3: [["rock", 11], ["ore", 10]],
+    4: [["apple", 8], ["pear", 7], ["berry", 9]],
+    5: [["tree", 26], ["rock", 6], ["ore", 5]],
+    6: [["rock", 10], ["ore", 8], ["tree", 6]],
   };
   for (const terr of TERRITORIES.slice(1)) {
     const rr = rng(seed ^ (0x1000 + terr.id * 7919));
@@ -283,7 +393,50 @@ export function villagersOf(levels: { type: BuildingType; built: boolean; level:
 }
 
 export function nodeMax(kind: NodeKind): number {
-  return kind === "tree" ? TREE_RES : kind === "rock" ? ROCK_RES : kind === "bush" ? 4 : 5;
+  switch (kind) {
+    case "tree":
+      return TREE_RES;
+    case "rock":
+      return ROCK_RES;
+    case "bush":
+      return 4;
+    case "apple":
+    case "pear":
+      return 3;
+    case "berry":
+      return 4;
+    default:
+      return 5;
+  }
+}
+
+/** Плодовые узлы: вид -> код плода. */
+export const FRUIT_OF_NODE: Partial<Record<NodeKind, StoreCode>> = { apple: "a", pear: "p", berry: "b" };
+/** Плод -> на сколько половинок сердца лечит (зеркало FRUIT_HEAL сервера). */
+export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1 };
+
+/** Жители (зеркало POP сервера): вместимость дома `houseBase + уровень`, замок `castle`, максимум показываемых `active`. */
+export const BARRACKS_HOUSING = 3;
+export const POP = { houseBase: 2, castle: 2, birthMs: 45_000, growMs: 90_000, birthCost: 2, active: 10 } as const;
+export function popCapOf(levels: { type: BuildingType; built: boolean; level: number }[]): number {
+  let n = 0;
+  for (const s of levels) {
+    if (!s.built) continue;
+    if (s.type === "house") n += POP.houseBase + s.level;
+    else if (s.type === "castle") n += POP.castle;
+    else if (s.type === "barracks") n += BARRACKS_HOUSING;
+  }
+  return n;
+}
+
+/** Рынок (зеркало MARKET сервера): партия `lot` штук, возвращается `keepPct`% стоимости. */
+export const MARKET = { lot: 5, keepPct: 80, maxLots: 10, value: { w: 1, s: 2, f: 2, i: 4, a: 1, p: 1, b: 1 } as Record<string, number> } as const;
+export const MARKET_CODES = Object.keys(MARKET.value);
+export function marketGet(from: string, to: string, lots: number): number {
+  const vf = MARKET.value[from];
+  const vt = MARKET.value[to];
+  if (!vf || !vt || from === to) return 0;
+  return Math.floor((MARKET.lot * lots * vf * MARKET.keepPct) / (100 * vt));
 }
 
 /** Ізометрія: світ (x, y) -> екран (до зуму й камери). */
@@ -295,4 +448,69 @@ export function screenToWorldAngle(dx: number, dy: number): number {
   const a = dx / ISO_X;
   const b = dy / ISO_Y;
   return Math.atan2((b - a) / 2, (a + b) / 2);
+}
+
+/** Зеркало серверных видов волков: код по сети -> вид; параметры только для показа (здоровье у стороны сервера). */
+export type WolfKind = "normal" | "fast" | "kidnapper" | "armored" | "cursed" | "alpha";
+export const WOLF_TYPES: Record<WolfKind, { code: number; hp: number; speed: number; dmg: number }> = {
+  normal: { code: 0, hp: 4, speed: 74, dmg: 1 },
+  fast: { code: 2, hp: 3, speed: 112, dmg: 1 },
+  kidnapper: { code: 3, hp: 5, speed: 82, dmg: 1 },
+  armored: { code: 4, hp: 9, speed: 58, dmg: 2 },
+  cursed: { code: 5, hp: 6, speed: 78, dmg: 1 },
+  alpha: { code: 6, hp: 32, speed: 66, dmg: 2 },
+};
+/** Код вида на проводе: 0 обычный, 1 вожак главы 6, иначе WOLF_TYPES. */
+export const wolfKindOf = (code: number): WolfKind | "boss" => (code === 1 ? "boss" : ((Object.entries(WOLF_TYPES).find(([, t]) => t.code === code)?.[0] as WolfKind) ?? "normal"));
+
+/** Состояния жителя (как RES_* на сервере). */
+export const RES_OK = 0;
+export const RES_WOUNDED = 1;
+export const RES_TAKEN = 2;
+export const RES_CURSED = 3;
+
+/** Логова (зеркало LAIRS) и радиус освобождения. */
+export const LAIRS: readonly { x: number; y: number; territory: number; chapter: number }[] = [
+  { x: 1400, y: 1400, territory: 0, chapter: 11 },
+  { x: 2820, y: 520, territory: 5, chapter: 13 },
+];
+export const LAIR_RADIUS = 100;
+export const RESCUE_MS = 90_000;
+export const SIEGE_CHAPTER = 14;
+export const GUARD_MAX = 3;
+export const GUARD_HP = [6, 8, 10] as const;
+export const GUARD_COST: Record<string, number> = { w: 10, s: 6, i: 3 };
+export const STRUCT_HP = { tower: { base: 14, perLevel: 6 }, barracks: { base: 18, perLevel: 6 } } as const;
+export const structMaxOf = (type: BuildingType, level: number) => (type === "tower" || type === "barracks" ? STRUCT_HP[type].base + STRUCT_HP[type].perLevel * Math.max(0, level - 1) : -1);
+export const lairForChapter = (chapter: number) => (chapter >= LAIRS[1].chapter ? 1 : 0);
+
+/** Позиция жителя: чистая функция id и времени комнаты T (мс); сервер считает так же (kingdom.map.ts residentPos). Пишет в RESIDENT_POS. */
+export const RESIDENT_POS = { x: 0, y: 0, a: 0 };
+export function residentPos(id: number, kid: boolean, hx: number, hy: number, htr: number, wx: number, wy: number, wtr: number, T: number) {
+  const v = id;
+  const sameIsle = wtr === htr;
+  const tx = kid || !sameIsle ? hx : wx;
+  const ty = kid || !sameIsle ? hy : wy;
+  const toHome = tx === hx && ty === hy;
+  const per = 14000 + (v % 9) * 1700;
+  const ph = ((T + v * 4100) % per) / per;
+  const k = ph < 0.5 ? ph * 2 : (1 - ph) * 2;
+  const e = k * k * (3 - 2 * k);
+  const ox = ((v * 37) % 50) - 25;
+  const oy = ((v * 53) % 50) - 25;
+  const dir = ph < 0.5 ? 1 : -1;
+  const wob = kid ? 0.7 : 1;
+  RESIDENT_POS.x = hx + 70 + ox + (tx - hx - 70 - ox) * e + (toHome ? Math.cos(T / 1900 + v) * 50 * wob : 0);
+  RESIDENT_POS.y = hy + 60 + oy + (ty - hy - 60 - oy) * e + (toHome ? Math.sin(T / 1300 + v) * 36 * wob : 0);
+  RESIDENT_POS.a = Math.atan2((ty - hy) * dir, (tx - hx) * dir);
+  return RESIDENT_POS;
+}
+
+/** Патруль стражника вокруг казармы (зеркало guardPatrol сервера). */
+export const GUARD_POS = { x: 0, y: 0 };
+export function guardPatrol(id: number, T: number, bx: number, by: number) {
+  const a = T / 5200 + id * 2.1;
+  GUARD_POS.x = bx + Math.cos(a) * 130;
+  GUARD_POS.y = by + 90 + Math.sin(a) * 70;
+  return GUARD_POS;
 }

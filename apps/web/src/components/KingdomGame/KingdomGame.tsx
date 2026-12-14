@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Swords, User, X, Users } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
@@ -26,8 +26,10 @@ import {
   type KingdomListItem,
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
-import { CAMPAIGN_DONE, CHAPTERS, SITES, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, SITES, TOOL_KEYS, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
+import { playSfx, setSoundOn, soundOn, unlockSound } from "./kingdomSound";
+import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import styles from "./KingdomGame.module.scss";
 
@@ -72,14 +74,62 @@ interface Hud {
   goals: GoalView[];
   armed: boolean;
   hp: number;
+  /** Ближайшее построенное здание в зоне досягаемости (-1 нет): для кнопки взаимодействия. */
+  near: number;
+  /** Первый плод в рюкзаке (a/p/b или "") и его число; жители и вместимость жилья (с главы 8). */
+  fruit: string;
+  fruitN: number;
+  pop: number;
+  popCap: number;
+  /** Пленные: номер жителя, где он (в пути/в логове/проклят), секунд до превращения, экранный угол и расстояние до него. */
+  alerts: { id: number; state: string; left: number; ang: number; dist: number }[];
+  siege: { wave: number; total: number; left: number; night: boolean };
+  /** Здоровые, раненые, пленные, проклятые жители и стражники. */
+  h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10 };
+const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
-function hudOf(w: KingdomWorld): Hud {
+function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
+  for (const c of ["a", "p", "b"]) {
+    const n = w.carriedOf(c);
+    if (n > 0) return { fruit: c, fruitN: n };
+  }
+  return { fruit: "", fruitN: 0 };
+}
+
+/** Итоги королевства для экрана победы: [ключ, значение]. */
+function victoryStats(w: KingdomWorld): [string, number | string][] {
+  const built = w.sites.filter((s) => s.built).length;
+  const levels = w.sites.reduce((n, s) => n + (s.built ? s.level : 0), 0);
+  const h = w.health();
+  return [
+    ["chapters", `${CHAPTERS.length}/${CHAPTERS.length}`],
+    ["residents", h.ok + h.wounded + h.taken + h.cursed],
+    ["guards", h.guards],
+    ["buildings", `${built}/${SITES.length}`],
+    ["levels", levels],
+    ["kills", w.life.kills],
+    ["rescued", w.life.resc],
+    ["waves", w.life.waves],
+    ["trades", w.life.trades],
+    ["grown", w.life.grown],
+  ];
+}
+
+function hudOf(w: KingdomWorld, now = performance.now()): Hud {
+  const me = w.me;
+  const alerts = w
+    .captives(now)
+    .slice(0, 2)
+    .map((c) => {
+      const dx = c.x - (me?.x ?? c.x);
+      const dy = c.y - (me?.y ?? c.y);
+      return { id: c.id, state: c.state, left: Math.ceil(c.left / 1000), ang: Math.round((Math.atan2((dx + dy) * ISO_Y, (dx - dy) * ISO_X) * 180) / Math.PI), dist: Math.round(Math.hypot(dx, dy) / 10) };
+    });
   const partner = w.players.find((p) => p && p.slot !== w.you);
   const goals = (CHAPTERS[w.chapter - 1]?.goals ?? []).map((g) => w.goalProgress(g));
-  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10 };
+  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -116,6 +166,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [error, setError] = useState<KingdomErrorCode | null>(null);
   const [roomCode, setRoomCode] = useState<string>("");
   const [hud, setHud] = useState<Hud>(HUD0);
+  const [sound, setSound] = useState(true);
+  useEffect(() => {
+    setSound(soundOn());
+    const unlock = () => unlockSound();
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
   const [link, setLink] = useState(true);
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -130,6 +187,20 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const clientRef = useRef<KingdomClient | null>(null);
+  const [panelSite, setPanelSite] = useState<number | null>(null);
+  const namesRef = useRef<Record<string, string>>({});
+  const useHintRef = useRef("");
+  namesRef.current = {
+    house: t("buildings.house"),
+    storage: t("buildings.storage"),
+    sawmill: t("buildings.sawmill"),
+    farm: t("buildings.farm"),
+    bakery: t("buildings.bakery"),
+    forge: t("buildings.forge"),
+    tower: t("buildings.tower"),
+    castle: t("buildings.castle"),
+  };
+  useHintRef.current = t("panel.useHint");
   const worldRef = useRef<KingdomWorld | null>(null);
   const rendererRef = useRef<KingdomRenderer | null>(null);
   const skinRef = useRef(0);
@@ -183,6 +254,17 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         if (n.slot === worldRef.current?.you) say(t("toast.respawn"));
       } else if (n.kind === "bite") say(t("toast.bite"));
       else if (n.kind === "wolfDown") say(t("toast.wolfDown"));
+      else if (n.kind === "newResident") say(t(n.kid ? "toast.newKid" : "toast.newResident"));
+      else if (n.kind === "grownUp") say(t("toast.grownUp"));
+      else if (n.kind === "grabbed") say(t("toast.grabbed", { n: n.id }));
+      else if (n.kind === "delivered") say(t("toast.delivered", { n: n.id }));
+      else if (n.kind === "freed") say(t(n.how === 2 ? "toast.curedRes" : "toast.freed", { n: n.id }));
+      else if (n.kind === "cursedRes") say(t("toast.cursedRes", { n: n.id }));
+      else if (n.kind === "wounded") say(t("toast.wounded", { n: n.id }));
+      else if (n.kind === "guardHired") say(t("toast.guardHired"));
+      else if (n.kind === "structDown") say(t("toast.structDown", { name: t(`buildings.${SITES[n.site].type}`) }));
+      else if (n.kind === "siege") say(n.done ? t("toast.siegeEnd") : n.night ? t("toast.siegeWave", { n: n.wave, total: n.total }) : t("toast.siegeEnd"));
+      else if (n.kind === "alphaDown") say(t("toast.alphaDown"));
     },
     [say, t],
   );
@@ -211,6 +293,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         onWelcome: (w: WelcomeMsg, re: boolean) => {
           const world = new KingdomWorld(w, performance.now());
           world.onNote = onNote;
+          world.onSfx = (n) => playSfx(n);
           worldRef.current = world;
           setRoomCode(w.code);
           setSoloMode(w.mode === "solo");
@@ -244,6 +327,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setScreen("lobby");
         },
         onLink: (up) => setLink(up),
+        onUseError: (code) => say(t(`use.${code}`)),
         onClosed: (reason: KingdomClosedReason) => {
           clientRef.current?.dispose();
           clientRef.current = null;
@@ -315,7 +399,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       const w = worldRef.current;
       if (w) {
         w.update(now);
-        renderer.draw(w, now, { hint: true, dark: false });
+        renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current });
         if (now - lastHud > 200) {
           lastHud = now;
           const next = hudOf(w);
@@ -342,6 +426,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     }
     if (w.swing(performance.now())) c.swing();
   }, []);
+  const onEat = useCallback((code: string) => clientRef.current?.eat(code), []);
+  const onUse = useCallback((site: number, op: string, a?: string | number, b?: number) => clientRef.current?.use(site, op, a, b), []);
   const toggleSword = useCallback(() => {
     const w = worldRef.current;
     const c = clientRef.current;
@@ -380,6 +466,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     const down = (e: KeyboardEvent) => {
       if (e.code === "KeyE") {
         if (!e.repeat) toggleSword();
+        return;
+      }
+      if (e.code === "KeyF") {
+        const near = worldRef.current?.nearSite() ?? -1;
+        if (!e.repeat && near >= 0) setPanelSite((cur) => (cur === near ? null : near));
         return;
       }
       if (e.code === "Space" || e.code === "KeyJ") {
@@ -471,12 +562,15 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const goalLabel = useCallback(
     (g: GoalDef) => {
       if (g.kind === "build") return t("goal.build", { name: t(`buildings.${SITES[g.site].type}`) });
-      if (g.kind === "gather") return t(g.res === "f" ? "goal.gatherf" : "goal.gatheri");
-      return t(g.kind === "boss" ? "goal.boss" : "goal.kills");
+      if (g.kind === "gather") return t(`goal.gather${g.res}`);
+      if (g.kind === "level") return t("goal.level", { name: t(`buildings.${SITES[g.site].type}`), n: g.level });
+      if (g.kind === "tool") return t("goal.tool", { name: t(`tool.${TOOL_KEYS[g.tool]}`), n: g.level });
+      if (g.kind === "boss" || g.kind === "kills") return t(g.kind === "boss" ? "goal.boss" : "goal.kills");
+      return t(`goal.${g.kind}`);
     },
     [t],
   );
-  const goalKey = (g: GoalDef) => (g.kind === "build" ? "build" : g.kind === "gather" ? (g.res === "f" ? "gatherf" : "gatheri") : g.kind);
+  const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind);
   const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;
   const doneCount = hud.goals.filter((g) => g.done).length;
 
@@ -490,6 +584,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("done.title", { n: d.chapter })}>
         <div className={styles.modal}>
           <div className={styles.modalGlow} aria-hidden />
+          {last ? (
+            <div className={styles.victoryBadge} aria-hidden>
+              <Trophy size={34} />
+            </div>
+          ) : null}
           <p className={styles.modalEyebrow}>{last ? t("done.campaignTitle") : t("done.title", { n: d.chapter })}</p>
           <h3>{t(`chapters.list.${d.chapter}.title`)}</h3>
           <div className={styles.reward}>
@@ -503,7 +602,19 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             )}
           </div>
           {last ? (
-            <p className={styles.modalText}>{t("done.campaignText")}</p>
+            <>
+              <p className={styles.modalText}>{t("done.campaignText")}</p>
+              {worldRef.current ? (
+                <ul className={styles.victoryStats} aria-label={t("done.statsTitle")}>
+                  {victoryStats(worldRef.current).map(([k, v]) => (
+                    <li key={k}>
+                      <b>{v}</b>
+                      <span>{t(`done.stat.${k}`)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
           ) : (
             <div className={styles.news}>
               <p className={styles.modalText}>{t("done.next", { n: next, name: t(`chapters.list.${next}.title`) })}</p>
@@ -517,7 +628,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             </div>
           )}
           <button type="button" className={styles.primary} onClick={() => setDone(null)}>
-            {t("done.continue")}
+            {last ? t("done.victoryContinue") : t("done.continue")}
           </button>
         </div>
       </div>
@@ -850,6 +961,22 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       <button type="button" className={`${styles.hudBtn} ${styles.close}`} onClick={leave} aria-label={t("leave")}>
         <X size={20} />
       </button>
+      <button
+        type="button"
+        className={`${styles.hudBtn} ${styles.soundBtn}`}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => {
+          const v = !sound;
+          setSound(v);
+          setSoundOn(v);
+          unlockSound();
+          if (v) playSfx("fruit");
+        }}
+        aria-pressed={sound}
+        aria-label={sound ? t("sound.off") : t("sound.on")}
+      >
+        {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+      </button>
 
       <div className={styles.task} role="status">
         <button type="button" className={styles.taskHead} onClick={() => setTaskOpen((v) => !v)} aria-expanded={taskOpen} aria-label={taskOpen ? t("hudCollapse") : t("hudExpand")}>
@@ -858,6 +985,22 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           </span>
           {taskOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>
+        {hud.alerts.length > 0 ? (
+          <div className={styles.alerts} role="alert" aria-live="polite">
+            {hud.alerts.map((a) => (
+              <div key={a.id} className={`${styles.alert} ${a.state === "cursed" ? styles.alertCursed : ""}`}>
+                <span className={styles.alertArrow} style={{ transform: `rotate(${a.ang}deg)` }} aria-hidden>
+                  ➤
+                </span>
+                <span className={styles.alertText}>
+                  <b>{t("alert.title", { n: a.id })}</b>
+                  <i>{a.state === "carried" ? t("alert.carried") : a.state === "cursed" ? t("alert.cursed") : t("alert.lair", { s: a.left })}</i>
+                </span>
+                <span className={styles.alertDist}>{a.dist} {t("alert.m")}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {campaignDone ? (
           taskOpen ? <span className={styles.taskSub}>{t("allDoneSub")}</span> : null
         ) : taskOpen ? (
@@ -889,6 +1032,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         )}
       </div>
 
+      {hud.near >= 0 && panelSite === null ? (
+        <button type="button" className={styles.useBtn} onPointerDown={(e) => { e.stopPropagation(); setPanelSite(hud.near); }} aria-label={t("panel.open", { name: t(`buildings.${SITES[hud.near].type}`) })}>
+          <Hand size={20} />
+          <span>{t(`buildings.${SITES[hud.near].type}`)}</span>
+        </button>
+      ) : null}
+      {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} onClose={() => setPanelSite(null)} /> : null}
+
       <button
         type="button"
         className={styles.swordBtn}
@@ -904,6 +1055,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         {hud.armed ? t("hud.sheathe") : t("hud.drawSword")}
       </button>
 
+      {hud.fruit && hud.hp < 10 && hud.hp > 0 ? (
+        <button type="button" className={styles.eatBtn} onPointerDown={(e) => { e.stopPropagation(); onEat(hud.fruit); }} aria-label={t("hud.eat")}>
+          <span aria-hidden>{RES_EMOJI[hud.fruit]}</span>
+          <b>×{hud.fruitN}</b>
+        </button>
+      ) : null}
+
       <div className={styles.topRight}>
         <RubyBalance size="sm" />
         <span className={styles.hearts} role="img" aria-label={t("hud.health", { n: hud.hp / 2 })}>
@@ -911,6 +1069,21 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             <Heart key={i} state={hud.hp >= i * 2 + 2 ? "full" : hud.hp === i * 2 + 1 ? "half" : "empty"} />
           ))}
         </span>
+        {hud.chapter >= 8 && hud.pop > 0 ? (
+          <span className={styles.pill} title={t("hud.population", { n: hud.pop, cap: hud.popCap })}>
+            🐑 {hud.pop}/{hud.popCap}
+            {hud.h.wounded > 0 ? ` · 🩹${hud.h.wounded}` : ""}
+            {hud.h.taken > 0 ? ` · ⛓️${hud.h.taken}` : ""}
+            {hud.h.cursed > 0 ? ` · 🐺${hud.h.cursed}` : ""}
+            {hud.h.guards > 0 ? ` · 🛡️${hud.h.guards}` : ""}
+          </span>
+        ) : null}
+        {hud.siege.night ? (
+          <span className={`${styles.pill} ${styles.pillNight}`} title={t("hud.siege")}>
+            🌙 {t("hud.siegeWave", { n: hud.siege.wave, total: hud.siege.total })}
+            {hud.siege.left > 0 ? ` · 🐺${hud.siege.left}` : ""}
+          </span>
+        ) : null}
         <span className={`${styles.pill} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")}>
           <Backpack size={14} /> {hud.carried}/{hud.cap}
         </span>

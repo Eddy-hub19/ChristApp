@@ -13,7 +13,7 @@ const welcome = (over: Partial<WelcomeMsg> = {}): WelcomeMsg => ({
 describe("KingdomWorld", () => {
   it("welcome: карта по seed + изменения узлов и площадок (wood -> w)", () => {
     const w = new KingdomWorld(welcome({ nodes: [[3, 2]] }), 0);
-    expect(w.map.nodes.length).toBe(121);
+    expect(w.map.nodes.length).toBe(206);
     expect(w.res[3]).toBe(2);
     expect(w.sites[0].have.w).toBe(2);
   });
@@ -183,5 +183,168 @@ describe("KingdomWorld", () => {
     w.applySnapshot({ t: 3, p: [[0, SPAWN.x - 40, SPAWN.y, 0, 0, 1, "", 0, 1, 10]], w: [], e: [["R", 0]] }, 900);
     expect(w.me!.hp).toBe(10);
     expect(notes).toEqual(["died", "respawn"]);
+  });
+
+  it("склад, инструменты и вместимость: welcome и события G/K/M", () => {
+    const w = new KingdomWorld(welcome({ store: { w: 10, s: 3 }, storeCap: 60, tools: [1, 0, 2, 0] }), 0);
+    expect(w.store).toEqual({ w: 10, s: 3 });
+    expect(w.stored).toBe(13);
+    expect(w.storeCap).toBe(60);
+    expect(w.tools).toEqual([1, 0, 2, 0]);
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["G", "w", 4], ["G", "s", 0], ["K", 3, 2], ["M", 20]] }, 100);
+    expect(w.store).toEqual({ w: 4 });
+    expect(w.tools[3]).toBe(2);
+    expect(w.cap).toBe(20);
+  });
+
+  it("старый welcome без склада не ломает мир", () => {
+    const w = new KingdomWorld(welcome(), 0);
+    expect(w.store).toEqual({});
+    expect(w.tools).toEqual([0, 0, 0, 0]);
+  });
+
+  it("попадание: урон/здоровье волка из события, число урона и толчок", () => {
+    const w = new KingdomWorld(welcome({ wolves: [[7, SPAWN.x + 40, SPAWN.y, 4, 0]] }), 0);
+    w.applySnapshot({ t: 1, p: [], w: [[7, SPAWN.x + 40, SPAWN.y, 2, 0]], e: [["a", 0, 7, 2, 2]] }, 100);
+    const wolf = w.wolves.get(7)!;
+    expect(wolf.hp).toBe(2);
+    expect(wolf.kx).toBeGreaterThan(0);
+    expect(w.fx.some((f) => f.kind === "dmg" && f.n === 2)).toBe(true);
+  });
+
+  it("nearSite: только построенное здание в зоне досягаемости; carriedOf считает по коду", () => {
+    const w = new KingdomWorld(welcome({ sites: [{ id: 0, have: {}, built: true }], snap: [[0, 690, 760 + 40, 0, 0, 1, "wwf", 0], [1, 0, 0, 0, 0, 1, "", 0]] }), 0);
+    expect(w.nearSite()).toBe(0);
+    expect(w.carriedOf("w")).toBe(2);
+    expect(w.carriedOf("f")).toBe(1);
+    w.me!.x = 1200;
+    expect(w.nearSite()).toBe(-1);
+  });
+
+  it("жители: welcome, рождение (N), рост (Y), население и вместимость", () => {
+    const w = new KingdomWorld(
+      welcome({ chapter: 8, sites: [{ id: 0, have: {}, built: true, level: 1 }, { id: 3, have: {}, built: true, level: 2 }], residents: [[1, 0, 0, 0], [2, 0, 0, 0], [3, 0, 3, 0]] }),
+      0,
+    );
+    expect(w.population).toBe(3);
+    expect(w.popCap).toBe(3 + 4);
+    expect(w.residentsOf(0)).toHaveLength(2);
+    const rev = w.residentsRev;
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["N", 4, 1, 3]] }, 100);
+    expect(w.kids).toBe(1);
+    expect(w.residentsRev).toBeGreaterThan(rev);
+    w.applySnapshot({ t: 2, p: [], w: [], e: [["N", 4, 1, 3]] }, 200);
+    expect(w.population).toBe(4); // повтор не дублирует
+    w.applySnapshot({ t: 3, p: [], w: [], e: [["Y", 4]] }, 300);
+    expect(w.kids).toBe(0);
+  });
+
+  it("новые цели: прогресс по складу, уровням и инструментам; счётчики главы из stats", () => {
+    const w = new KingdomWorld(welcome({ chapter: 9, store: { w: 30, s: 25 }, tools: [2, 1, 0, 0], stats: [0, 0, 0, 0, 0, 0, 3, 2, 1, 5, 2, 1] }), 0);
+    expect(w.stats).toMatchObject({ a: 3, p: 2, b: 1, dep: 5, trade: 2, grown: 1 });
+    expect(w.goalProgress({ kind: "stock", need: 40 })).toEqual({ have: 40, need: 40, done: true });
+    expect(w.goalProgress({ kind: "trade", need: 4 })).toEqual({ have: 2, need: 4, done: false });
+    expect(w.goalProgress({ kind: "tool", tool: 0, level: 2 }).done).toBe(true);
+    expect(w.goalProgress({ kind: "tool", tool: 2, level: 1 }).done).toBe(false);
+    expect(w.goalProgress({ kind: "gather", res: "a", need: 8 })).toEqual({ have: 3, need: 8, done: false });
+    const solo = new KingdomWorld(welcome({ chapter: 9, mode: "solo" }), 0);
+    expect(solo.goalProgress({ kind: "stock", need: 40 }).need).toBe(24);
+  });
+
+  it("плод собран: событие h даёт код плода и не ломает счёт ресурсов", () => {
+    const m = new KingdomWorld(welcome({ chapter: 7 }), 0).map;
+    const i = m.nodes.findIndex((n) => n.kind === "apple");
+    const w = new KingdomWorld(welcome({ chapter: 7 }), 0);
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["h", 0, i, 2]] }, 100);
+    expect(w.res[i]).toBe(2);
+    expect(w.fx.some((f) => f.kind === "fly" && f.code === "a")).toBe(true);
+  });
+});
+
+
+describe("KingdomWorld: этап 3", () => {
+  const res = (id: number, home = 0, kid = 0, st = 0) => [id, kid, home, st, 4, 0, 0, 0];
+  const base = (over: Partial<WelcomeMsg> = {}) => welcome({ chapter: 11, tick: 100, sites: [{ id: 0, have: {}, built: true, level: 1 }, { id: 1, have: {}, built: true, level: 1 }, { id: 13, have: {}, built: true, level: 2 }], residents: [res(1), res(2), res(3), res(4, 0, 1)], ...over });
+
+  it("welcome: жители с состояниями, стражники, здоровье строений, осада; время комнаты идёт от tick", () => {
+    const w = new KingdomWorld(base({ residents: [res(1), [2, 0, 0, 1, 1, 0, 5000, 0], [3, 0, 0, 2, 4, 1, 40000, 0]], guards: [[1, 1000, 540, 6, 0, 0]], structs: [[13, 24, 24]], siege: [2, 3, 4, 1] }), 1000);
+    expect(w.health()).toEqual({ ok: 1, wounded: 1, taken: 1, cursed: 0, guards: 1 });
+    expect(w.population).toBe(4);
+    expect(w.structOf(13)).toEqual([24, 24]);
+    expect(w.siege).toEqual({ wave: 2, total: 3, left: 4, night: true });
+    expect(w.nightK).toBe(1);
+    expect(w.srvNow(1000)).toBe(10000);
+    expect(w.captives(1000)[0]).toMatchObject({ id: 3, state: "lair", left: 40000 });
+  });
+
+  it("похищение: A -> волк несёт, L -> таймер в логове, F -> дома; id тот же, дублей нет", () => {
+    const w = new KingdomWorld(base(), 0);
+    const notes: string[] = [];
+    w.onNote = (n) => notes.push(n.kind);
+    w.applySnapshot({ t: 1, p: [], w: [[7, 700, 760, 5, 3]], e: [["A", 2, 7, 0]] }, 100);
+    const wolf = w.wolves.get(7)!;
+    expect(wolf.kind).toBe("kidnapper");
+    expect(wolf.carry).toBe(2);
+    expect(w.captives(100)[0]).toMatchObject({ id: 2, state: "carried", x: 700 });
+    expect(w.shownResidents().some((r) => r.id === 2)).toBe(false);
+    w.applySnapshot({ t: 2, p: [], w: [], e: [["L", 2, 0, 90000]] }, 200);
+    expect(w.captives(200)[0]).toMatchObject({ state: "lair" });
+    expect(w.captives(200)[0].left).toBeGreaterThan(89000);
+    w.applySnapshot({ t: 3, p: [], w: [], e: [["F", 2, 1, 1400, 1400]] }, 300);
+    expect(w.health()).toMatchObject({ ok: 4, taken: 0 });
+    expect(w.residents.filter((r) => r.id === 2).length).toBe(1);
+    expect(w.shownResidents().some((r) => r.id === 2)).toBe(true);
+    expect(notes).toEqual(["grabbed", "delivered", "freed"]);
+  });
+
+  it("проклятие X и освобождение; ранение V/v; урон по жителю даёт число над ним", () => {
+    const w = new KingdomWorld(base(), 0);
+    w.applySnapshot({ t: 1, p: [], w: [[9, 1400, 1400, 6, 5]], e: [["X", 3, 9]] }, 100);
+    expect(w.health().cursed).toBe(1);
+    expect(w.captives(100)[0]).toMatchObject({ state: "cursed", x: 1400 });
+    w.applySnapshot({ t: 2, p: [], w: [], e: [["F", 3, 2, 1400, 1400]] }, 200);
+    expect(w.health().cursed).toBe(0);
+    w.applySnapshot({ t: 3, p: [], w: [], e: [["r", 1, 3, 1], ["V", 1]] }, 300);
+    expect(w.health().wounded).toBe(1);
+    expect(w.fx.some((f) => f.kind === "dmg" && f.n === 1)).toBe(true);
+    expect(w.shownResidents().find((r) => r.id === 1)?.st).toBe(1);
+    w.applySnapshot({ t: 4, p: [], w: [], e: [["v", 1]] }, 400);
+    expect(w.health().wounded).toBe(0);
+  });
+
+  it("стражники: в патруле позиция по формуле, в бою - сглаженная серверная; строения: O; осада: Q", () => {
+    const w = new KingdomWorld(base({ guards: [[1, 1000, 560, 8, 0, 0]] }), 0);
+    const p0 = { ...w.guardPos(w.guards[0], 0) };
+    const p1 = { ...w.guardPos(w.guards[0], 4000) };
+    expect(Math.hypot(p1.x - p0.x, p1.y - p0.y)).toBeGreaterThan(10);
+    w.applySnapshot({ t: 1, p: [], w: [], g: [[1, 900, 500, 6, 0, 1]], e: [["gd", 1, 6, 2], ["O", 13, 0, 24], ["Q", 1, 3, 3, 1]] }, 100);
+    expect(w.guards[0]).toMatchObject({ mode: 1, hp: 6, tx: 900 });
+    expect(w.structHp[13]).toBe(0);
+    expect(w.siege.night).toBe(true);
+    for (let now = 116; now < 1500; now += 16) w.update(now);
+    expect(w.guards[0].x).toBeCloseTo(900, 0);
+    expect(w.nightK).toBeGreaterThan(0.5);
+    expect(w.nightK).toBeLessThan(1);
+  });
+
+  it("цели главы 11-15 считаются по статистике, в соло нужно меньше", () => {
+    const w = new KingdomWorld(base({ stats: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 2, 1] }), 0);
+    expect(w.goalProgress({ kind: "kidnappers", need: 3 })).toMatchObject({ have: 1, need: 3, done: false });
+    expect(w.goalProgress({ kind: "rescue", need: 2 }).done).toBe(true);
+    expect(w.goalProgress({ kind: "curefree", need: 3 }).done).toBe(true);
+    expect(w.goalProgress({ kind: "alpha" }).done).toBe(true);
+    const solo = new KingdomWorld(base({ mode: "solo" }), 0);
+    expect(solo.goalProgress({ kind: "siege", need: 3 }).need).toBe(2);
+  });
+
+  it("звуки: рубка/добыча/плоды, удар, укус, рождение, спасение, глава; итоги жизни из C", () => {
+    const w = new KingdomWorld(base({ life: { kills: 2 } as any }), 0);
+    const got: string[] = [];
+    w.onSfx = (s) => got.push(s);
+    const tree = w.map.nodes.findIndex((n) => n.kind === "tree");
+    const rock = w.map.nodes.findIndex((n) => n.kind === "rock");
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["h", 0, tree, 1], ["h", 0, rock, 1], ["h", 1, tree, 1], ["z", 0, 1], ["b", 0, 5], ["B", 0], ["N", 90, 1, 0], ["F", 2, 1, 0, 0], ["C", 12, 40, 7, 3, 5, 3]] }, 0);
+    expect(got).toEqual(["chop", "mine", "sword", "hurt", "build", "birth", "rescue", "chapter"]);
+    expect(w.life).toEqual({ kills: 40, resc: 7, trades: 3, grown: 5, waves: 3 });
   });
 });

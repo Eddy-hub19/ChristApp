@@ -1,5 +1,9 @@
+import type { Sfx } from "./kingdomSound";
 import {
   PLAYER_SPEED,
+  SOLID_RADIUS,
+  reachOf,
+  USE_SLACK,
   SITES,
   TERRITORIES,
   generateMap,
@@ -8,8 +12,21 @@ import {
   nodeMax,
   scaled,
   siteCost,
-  villagersOf,
+  popCapOf,
+  POP,
   walkRects,
+  RES_OK,
+  RES_WOUNDED,
+  RES_TAKEN,
+  RES_CURSED,
+  LAIRS,
+  GUARD_HP,
+  RESIDENT_POS,
+  residentPos,
+  guardPatrol,
+  structMaxOf,
+  wolfKindOf,
+  type WolfKind,
   type GameMap,
   type GoalDef,
   type KingdomMode,
@@ -17,8 +34,7 @@ import {
   type ResCode,
 } from "./kingdomMap";
 
-/** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
-export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96 };
+export { SOLID_RADIUS };
 
 /** Серверний тік (10 Hz): шкала часу знімків. Клієнт малює чужих із невеликою затримкою за цією шкалою, а не «доганяє» останній знімок. */
 const TICK_MS = 100;
@@ -114,17 +130,36 @@ export interface WelcomeMsg {
   players: { i: number; name: string; skin: number; online: boolean }[];
   nodes: [number, number][];
   sites: { id: number; have: Partial<Record<string, number>>; built: boolean; level?: number; stock?: number }[];
-  /** [w, s, f, i, kills, boss]: счётчики для целей глав. */
+  /** [w, s, f, i, kills, boss, a, p, b, deposit, trade, grown]: счётчики для целей глав. */
   stats?: number[];
+  /** Жители: [id, kid 0|1, дом, состояние, hp, логово, мс до конца таймера, id носильщика]. */
+  residents?: number[][];
+  /** Серверный тик на момент welcome (шкала времени жителей и патруля). */
+  tick?: number;
+  /** Итоги за всё время: [убито волков, спасено, обменов, выросло малышей, волн осады]. */
+  life?: Record<string, number>;
+  /** Стражники: [id, x, y, hp, состояние, режим]. */
+  guards?: number[][];
+  /** Здоровье строений обороны: [site, hp, max]. */
+  structs?: number[][];
+  /** Осада: [идёт волна, всего, волков осталось, ночь]. */
+  siege?: number[];
+  popCap?: number;
   snap: Row[];
-  /** [id, x, y, hp, boss] */
+  /** [id, x, y, hp, код вида] */
   wolves: number[][];
+  /** Общий склад: код -> количество (ненулевые). */
+  store?: Record<string, number>;
+  storeCap?: number;
+  /** Уровни инструментов [меч, топор, кирка, рюкзак]. */
+  tools?: number[];
 }
 
 export interface SnapshotMsg {
   t: number;
   p: Row[];
   w: number[][];
+  g?: number[][];
   e?: (string | number)[][];
 }
 
@@ -164,6 +199,10 @@ export interface PlayerView {
 export interface WolfView {
   id: number;
   boss: boolean;
+  /** Вид (по коду с сервера) и id унесённого жителя (0 - никого). */
+  kind: WolfKind | "boss";
+  carry: number;
+  maxHp: number;
   x: number;
   y: number;
   track: Track;
@@ -171,6 +210,10 @@ export interface WolfView {
   ang: number;
   /** Мигання при ударі (до якого моменту). */
   hurtUntil: number;
+  /** Реакция на удар: направление толчка и когда он был (только отрисовка). */
+  kx: number;
+  ky: number;
+  kickAt: number;
 }
 
 export interface SiteView {
@@ -186,7 +229,7 @@ export interface SiteView {
 
 /** Короткоживучі ефекти (частинки, плаваючі значки). Кількість обмежена. */
 export interface Fx {
-  kind: "chip" | "pop" | "ring" | "star" | "fly" | "shot";
+  kind: "chip" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop";
   x: number;
   y: number;
   /** Для fly: куди летить (світові координати). */
@@ -197,13 +240,61 @@ export interface Fx {
   born: number;
   life: number;
   code?: string;
+  /** Для dmg: число над целью. */
+  n?: number;
+}
+
+export interface ResidentView {
+  id: number;
+  kid: boolean;
+  home: number;
+  /** Состояние RES_*: 0 дома, 1 ранен, 2 унесён, 3 проклят. */
+  st: number;
+  hp: number;
+  lair: number;
+  /** Для st 2 в логове и st 1: локальное время окончания таймера (мс), иначе 0. */
+  until: number;
+  /** id волка, несущего жителя (0 - не несёт). */
+  carrier: number;
+}
+
+/** Стражник казармы: `x/y` - сглаженная позиция, `tx/ty` - позиция сервера (в бою); в патруле позицию считает патруль-функция. */
+export interface GuardView {
+  id: number;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  hp: number;
+  st: number;
+  mode: number;
+}
+
+/** Состояние пленника для оповещений и указателя. */
+export interface CaptiveInfo {
+  id: number;
+  state: "carried" | "lair" | "cursed";
+  lair: number;
+  /** Сколько мс осталось до превращения (только state lair). */
+  left: number;
+  x: number;
+  y: number;
 }
 
 export const MAX_HP = 10;
 
-export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" };
+export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" } | { kind: "newResident"; kid: boolean } | { kind: "grownUp" }
+  | { kind: "grabbed"; id: number; lair: number }
+  | { kind: "delivered"; id: number; lair: number }
+  | { kind: "freed"; id: number; how: number }
+  | { kind: "cursedRes"; id: number }
+  | { kind: "wounded"; id: number }
+  | { kind: "guardHired" }
+  | { kind: "structDown"; site: number }
+  | { kind: "siege"; wave: number; total: number; night: boolean; done: boolean }
+  | { kind: "alphaDown" };
 
-const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i" } as const;
+const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i", apple: "a", pear: "p", berry: "b" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
 const MAX_FX = 140;
 
@@ -224,6 +315,12 @@ export class KingdomWorld {
   players: PlayerView[] = [];
   wolves = new Map<number, WolfView>();
   fx: Fx[] = [];
+  /** Общий склад (код -> количество), вместимость склада и уровни инструментов [меч, топор, кирка, рюкзак]. */
+  store: Record<string, number> = {};
+  storeCap = 0;
+  tools: number[] = [0, 0, 0, 0];
+  /** Когда игрок последний раз отдыхал в доме (для таймера кнопки; сервер всё равно проверяет сам). */
+  restAt = -1e9;
   /** Вузол -> до якого моменту тремтить (удар). */
   shake = new Map<number, number>();
   you: number;
@@ -240,8 +337,25 @@ export class KingdomWorld {
   /** Лічильник кадрів для чергування. */
   lastNow = 0;
   onNote?: (n: Note) => void;
+  /** Звуковые события (только своя овечка и общие события королевства). */
+  onSfx?: (s: Sfx) => void;
+  /** Итоги за всё время (экран победы). */
+  life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
-  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0 };
+  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0 };
+  /** Жители королевства (все; показываются первые POP.active, малыши первыми). */
+  residents: ResidentView[] = [];
+  /** Меняется при любом изменении состава жителей (рендерер пересобирает список показываемых). */
+  residentsRev = 0;
+  popCapServer = 0;
+  /** Стражники, здоровье строений обороны (-1 нет), осада и затемнение ночи (0..1, плавно). */
+  guards: GuardView[] = [];
+  structHp: number[] = SITES.map(() => -1);
+  siege = { wave: 0, total: 0, left: 0, night: false };
+  nightK = 0;
+  /** Показываемые жители (кэш по residentsRev и составу построек). */
+  private shownList: ResidentView[] = [];
+  private shownKey = "";
   /** Серверная шкала времени: смещение (локальное время - tick*100), оценка джиттера и текущая задержка показа. */
   private off: number | null = null;
   private jit = 0;
@@ -262,9 +376,20 @@ export class KingdomWorld {
       if (this.sites[s.id]) this.sites[s.id] = { have: normalizeHave(s.have), built: s.built, level: Math.max(1, s.level ?? 1), stock: s.stock ?? 0, builtAt: 0 };
     }
     if (w.stats) this.setStats(w.stats);
+    this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0 }));
+    this.popCapServer = w.popCap ?? 0;
+    if (w.life) this.life = { kills: w.life.kills ?? 0, resc: w.life.resc ?? 0, trades: w.life.trades ?? 0, grown: w.life.grown ?? 0, waves: w.life.waves ?? 0 };
+    if (typeof w.tick === "number") this.off = now - w.tick * TICK_MS;
+    this.guards = (w.guards ?? []).map((g) => ({ id: g[0], x: g[1], y: g[2], tx: g[1], ty: g[2], hp: g[3], st: g[4], mode: g[5] ?? 0 }));
+    for (const [id, hp] of w.structs ?? []) if (id >= 0 && id < this.structHp.length) this.structHp[id] = hp;
+    if (w.siege) this.siege = { wave: w.siege[0] ?? 0, total: w.siege[1] ?? 0, left: w.siege[2] ?? 0, night: w.siege[3] === 1 };
+    this.nightK = this.siege.night ? 1 : 0;
     this.you = w.you;
     this.chapter = w.chapter;
     this.cap = w.cap;
+    this.store = { ...(w.store ?? {}) };
+    this.storeCap = w.storeCap ?? 0;
+    if (w.tools) this.tools = [0, 1, 2, 3].map((i) => w.tools![i] ?? 0);
     this.code = w.code;
     this.mode = w.mode ?? "coop";
     this.name = w.name ?? "";
@@ -278,12 +403,133 @@ export class KingdomWorld {
   }
 
   private setStats(a: number[]) {
-    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0 };
+    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0 };
+  }
+
+  /** Население королевства. */
+  get population(): number {
+    return this.residents.length + this.guards.length;
+  }
+
+  /** Серверное время комнаты (мс) в момент локального `now`: по ней идут жители и патруль. */
+  srvNow(now: number): number {
+    return this.off === null ? 0 : now - this.off;
+  }
+
+  /** Показываемые жители: как на сервере - малыши первыми, затем взрослые, только дома или раненые, не больше POP.active. */
+  shownResidents(): ResidentView[] {
+    let key = this.residentsRev + ":";
+    for (let i = 0; i < SITES.length; i++) key += this.sites[i].built ? 1 : 0;
+    if (key === this.shownKey) return this.shownList;
+    this.shownKey = key;
+    const out: ResidentView[] = [];
+    for (const r of this.residents) if (r.kid && r.st <= RES_WOUNDED && out.length < POP.active) out.push(r);
+    for (const r of this.residents) if (!r.kid && r.st <= RES_WOUNDED && out.length < POP.active) out.push(r);
+    this.shownList = out;
+    return out;
+  }
+
+  /** Позиция жителя `r` (из показываемых) в серверное время T. Пишет в общий RESIDENT_POS; false - не показывается. */
+  residentAt(r: ResidentView, T: number): boolean {
+    const home = SITES[r.home];
+    if (!home || !this.sites[r.home]?.built) return false;
+    const works = this.workList();
+    const work = !r.kid && works.length ? works[(r.id * 3 + 1) % works.length] : home;
+    residentPos(r.id, r.kid, home.x, home.y, home.territory, work.x, work.y, work.territory, T);
+    return true;
+  }
+
+  private worksKey = "";
+  private worksList: (typeof SITES)[number][] = [];
+  private workList() {
+    let key = "";
+    for (let i = 0; i < SITES.length; i++) key += this.sites[i].built ? 1 : 0;
+    if (key !== this.worksKey) {
+      this.worksKey = key;
+      this.worksList = SITES.filter((d, i) => d.type !== "house" && d.type !== "tower" && this.sites[i].built);
+    }
+    return this.worksList;
+  }
+
+  /** Сколько жителей в каком состоянии (+ стражники). */
+  health() {
+    const h = { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: this.guards.length };
+    for (const r of this.residents) {
+      if (r.st === RES_OK) h.ok++;
+      else if (r.st === RES_WOUNDED) h.wounded++;
+      else if (r.st === RES_TAKEN) h.taken++;
+      else if (r.st === RES_CURSED) h.cursed++;
+    }
+    return h;
+  }
+
+  /** Пленники: у носильщика, в логове или проклятые (позиция - волка/логова). */
+  captives(now: number): CaptiveInfo[] {
+    const out: CaptiveInfo[] = [];
+    for (const r of this.residents) {
+      if (r.st !== RES_TAKEN && r.st !== RES_CURSED) continue;
+      const L = LAIRS[r.lair] ?? LAIRS[0];
+      if (r.st === RES_CURSED) {
+        const cw = [...this.wolves.values()].find((w) => w.kind === "cursed" && w.carry === r.id) ?? [...this.wolves.values()].find((w) => w.kind === "cursed");
+        out.push({ id: r.id, state: "cursed", lair: r.lair, left: 0, x: cw?.x ?? L.x, y: cw?.y ?? L.y });
+      } else if (r.carrier) {
+        const cw = this.wolves.get(r.carrier);
+        out.push({ id: r.id, state: "carried", lair: r.lair, left: 0, x: cw?.x ?? L.x, y: cw?.y ?? L.y });
+      } else out.push({ id: r.id, state: "lair", lair: r.lair, left: Math.max(0, r.until - now), x: L.x, y: L.y });
+    }
+    return out;
+  }
+
+  /** Позиция стражника: в патруле - по формуле, в бою - сглаженная серверная. */
+  guardPos(g: GuardView, now: number) {
+    if (g.st === 1) {
+      const b = SITES[13];
+      RESIDENT_POS.x = b.x;
+      RESIDENT_POS.y = b.y + 80;
+    } else if (g.mode === 0) {
+      const P = guardPatrol(g.id, this.srvNow(now), SITES[13].x, SITES[13].y);
+      RESIDENT_POS.x = P.x;
+      RESIDENT_POS.y = P.y;
+    } else {
+      RESIDENT_POS.x = g.x;
+      RESIDENT_POS.y = g.y;
+    }
+    return RESIDENT_POS;
+  }
+
+  /** Здоровье строения: [hp, max] или null (не строение обороны / не построено). */
+  structOf(id: number): [number, number] | null {
+    const d = SITES[id];
+    const max = structMaxOf(d.type, this.sites[id].level);
+    if (max < 0 || !this.sites[id].built) return null;
+    const hp = this.structHp[id];
+    return [hp < 0 ? max : Math.min(hp, max), max];
+  }
+
+  get guardMax(): number {
+    return GUARD_HP[Math.min(GUARD_HP.length, Math.max(1, this.sites[13].level)) - 1];
+  }
+
+  /** Вместимость жилья по правилам сервера (из построенных домов и замка). */
+  get popCap(): number {
+    return popCapOf(SITES.map((d, i) => ({ type: d.type, built: this.sites[i].built, level: this.sites[i].level })));
+  }
+
+  /** Сколько малышей среди жителей. */
+  get kids(): number {
+    let n = 0;
+    for (const r of this.residents) if (r.kid) n++;
+    return n;
+  }
+
+  /** Жители конкретного дома. */
+  residentsOf(home: number): ResidentView[] {
+    return this.residents.filter((r) => r.home === home);
   }
 
   /** Сколько жителей живёт в королевстве (по формуле сервера). */
   get villagers(): number {
-    return villagersOf(SITES.map((d, i) => ({ type: d.type, built: this.sites[i].built, level: this.sites[i].level })));
+    return Math.min(POP.active, this.residents.length);
   }
 
   /** Прогресс цели текущей главы: [есть, нужно]. Для стройки - доставленные ресурсы / вся стоимость (плавная полоска). */
@@ -305,6 +551,25 @@ export class KingdomWorld {
     if (g.kind === "kills") {
       const need = scaled(g.need, this.solo);
       return { have: Math.min(this.stats.kills, need), need, done: this.stats.kills >= need };
+    }
+    if (g.kind === "level") {
+      const have = this.sites[g.site]?.built ? this.sites[g.site].level : 0;
+      return { have: Math.min(have, g.level), need: g.level, done: have >= g.level };
+    }
+    if (g.kind === "tool") {
+      const have = this.tools[g.tool] ?? 0;
+      return { have: Math.min(have, g.level), need: g.level, done: have >= g.level };
+    }
+    if (g.kind === "kidnappers" || g.kind === "rescue" || g.kind === "curefree" || g.kind === "siege" || g.kind === "guards") {
+      const have = g.kind === "kidnappers" ? this.stats.kk : g.kind === "rescue" ? this.stats.resc : g.kind === "curefree" ? this.stats.cfree : g.kind === "siege" ? this.stats.wave : this.guards.length;
+      const need = scaled(g.need, this.solo);
+      return { have: Math.min(have, need), need, done: have >= need };
+    }
+    if (g.kind === "alpha") return { have: this.stats.alpha ? 1 : 0, need: 1, done: !!this.stats.alpha };
+    if (g.kind === "deposit" || g.kind === "pop" || g.kind === "grown" || g.kind === "trade" || g.kind === "stock") {
+      const have = g.kind === "deposit" ? this.stats.dep : g.kind === "pop" ? this.population : g.kind === "grown" ? this.stats.grown : g.kind === "trade" ? this.stats.trade : this.stored;
+      const need = scaled(g.need, this.solo);
+      return { have: Math.min(have, need), need, done: have >= need };
     }
     return { have: this.stats.boss ? 1 : 0, need: 1, done: !!this.stats.boss };
   }
@@ -403,13 +668,15 @@ export class KingdomWorld {
   private applyWolves(list: number[][], st: number | null) {
     const seen = this.seenIds;
     seen.clear();
-    for (const [id, x, y, hp, boss] of list) {
+    for (const [id, x, y, hp, code] of list) {
       seen.add(id);
       let w = this.wolves.get(id);
       if (!w) {
-        w = { id, boss: boss === 1, x, y, track: new Track(), hp, ang: 0, hurtUntil: 0 };
+        const kind = wolfKindOf(code);
+        w = { id, boss: code === 1, kind, carry: this.residents.find((r) => r.carrier === id)?.id ?? 0, maxHp: Math.max(hp, 1), x, y, track: new Track(), hp, ang: 0, hurtUntil: 0, kx: 0, ky: 0, kickAt: -1e9 };
         w.track.push(-1e12, x, y, false);
         this.wolves.set(id, w);
+        if (st !== null) this.onSfx?.("wolf");
       } else {
         const prev = w.track;
         if (st !== null) {
@@ -443,6 +710,14 @@ export class KingdomWorld {
     // события раньше списка волков: `k` должен найти волка, которого в этом же кадре уже нет в списке
     if (s.e) for (const e of s.e) this.applyEvent(e, now);
     if (st !== null) this.applyWolves(s.w, st);
+    if (s.g) this.applyGuards(s.g);
+  }
+
+  private applyGuards(rows: number[][]) {
+    this.guards = rows.map((g) => {
+      const old = this.guards.find((x) => x.id === g[0]);
+      return { id: g[0], x: old?.x ?? g[1], y: old?.y ?? g[2], tx: g[1], ty: g[2], hp: g[3], st: g[4], mode: g[5] ?? 0 };
+    });
   }
 
   private nodePos(i: number) {
@@ -468,6 +743,7 @@ export class KingdomWorld {
         }
         const p = this.players[slot];
         if (p) this.pushFx({ kind: "fly", x: n.x, y: n.y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now, life: 320, code });
+        if (slot === this.you) this.onSfx?.(n.kind === "tree" ? "chop" : n.kind === "rock" || n.kind === "ore" ? "mine" : "fruit");
         break;
       }
       case "n":
@@ -482,6 +758,7 @@ export class KingdomWorld {
         break;
       }
       case "B": {
+        this.onSfx?.("build");
         const id = e[1] as number;
         const st = this.sites[id];
         if (st) {
@@ -538,6 +815,8 @@ export class KingdomWorld {
       case "C": {
         const prev = this.chapter;
         this.chapter = e[1] as number;
+        if (e.length >= 7) this.life = { kills: e[2] as number, resc: e[3] as number, trades: e[4] as number, grown: e[5] as number, waves: e[6] as number };
+        this.onSfx?.("chapter");
         this.walk = walkRects(this.chapter);
         for (const t of TERRITORIES) {
           if (t.chapter > prev && t.chapter <= this.chapter) {
@@ -550,6 +829,7 @@ export class KingdomWorld {
       }
       case "z": {
         const p = this.players[e[1] as number];
+        if (e[1] === this.you) this.onSfx?.("sword");
         // свой замах уже показан сразу по нажатию
         if (p && !(p.slot === this.you && now - p.swingAt < 350)) {
           p.swingAt = now;
@@ -561,15 +841,67 @@ export class KingdomWorld {
         const w = this.wolves.get(e[2] as number);
         if (w) {
           w.hurtUntil = now + 180;
+          if (typeof e[3] === "number") w.hp = e[3];
+          // отдача: короткий толчок от бьющего (клиентская реакция, позиции решает сервер)
+          const hitter = this.players[e[1] as number];
+          if (hitter) {
+            const dx = w.x - hitter.x;
+            const dy = w.y - hitter.y;
+            const d = Math.hypot(dx, dy) || 1;
+            w.kx = (dx / d) * 10;
+            w.ky = (dy / d) * 10;
+            w.kickAt = now;
+          }
           this.pushFx({ kind: "star", x: w.x, y: w.y, vx: 0, vy: -50, born: now, life: 420 });
+          if (typeof e[4] === "number") this.pushFx({ kind: "dmg", x: w.x, y: w.y, vx: 0, vy: -46, born: now, life: 700, n: e[4] });
         }
+        break;
+      }
+      case "N": {
+        const [, id, kid, home] = e as number[];
+        if (!this.residents.some((r) => r.id === id)) this.residents.push({ id, kid: kid === 1, home, st: 0, hp: kid === 1 ? 2 : 4, lair: 0, until: 0, carrier: 0 });
+        this.residentsRev++;
+        const d = SITES[home];
+        if (d) this.pushFx({ kind: "star", x: d.x, y: d.y + 40, vx: 0, vy: -60, born: now, life: 700 });
+        this.onSfx?.("birth");
+        this.onNote?.({ kind: "newResident", kid: kid === 1 });
+        break;
+      }
+      case "Y": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.kid = false;
+          this.residentsRev++;
+          const d = SITES[r.home];
+          if (d) this.pushFx({ kind: "ring", x: d.x, y: d.y + 40, vx: 0, vy: 0, born: now, life: 700 });
+          this.onNote?.({ kind: "grownUp" });
+        }
+        break;
+      }
+      case "H": {
+        const p = this.players[e[1] as number];
+        if (p && e[2] !== undefined) p.hp = e[2] as number;
+        break;
+      }
+      case "G": {
+        const n = e[2] as number;
+        if (n > 0) this.store[e[1] as string] = n;
+        else delete this.store[e[1] as string];
+        break;
+      }
+      case "K": {
+        this.tools[e[1] as number] = e[2] as number;
+        break;
+      }
+      case "M": {
+        this.cap = e[1] as number;
         break;
       }
       case "k": {
         const w = this.wolves.get(e[1] as number);
         if (w && e[2] === 1) {
           this.pushFx({ kind: "ring", x: w.x, y: w.y, vx: 0, vy: 0, born: now, life: w.boss ? 1200 : 600 });
-          this.onNote?.({ kind: w.boss ? "bossDown" : "wolfDown" });
+          this.onNote?.({ kind: w.boss ? "bossDown" : w.kind === "alpha" ? "alphaDown" : "wolfDown" });
         }
         this.wolves.delete(e[1] as number);
         break;
@@ -593,8 +925,132 @@ export class KingdomWorld {
         break;
       }
       case "b":
+        if (e[1] === this.you) this.onSfx?.("hurt");
         this.onNote?.({ kind: "bite", slot: e[1] as number });
         break;
+      case "r": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.hp = e[2] as number;
+          if (this.residentAt(r, this.srvNow(now))) this.pushFx({ kind: "dmg", x: RESIDENT_POS.x, y: RESIDENT_POS.y, vx: 0, vy: -46, born: now, life: 700, n: e[3] as number });
+        }
+        break;
+      }
+      case "V": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.st = RES_WOUNDED;
+          r.until = now + 30_000;
+          this.residentsRev++;
+          this.onNote?.({ kind: "wounded", id: r.id });
+        }
+        break;
+      }
+      case "v": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.st = RES_OK;
+          r.hp = r.kid ? 2 : 4;
+          r.until = 0;
+          this.residentsRev++;
+        }
+        break;
+      }
+      case "A": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.st = RES_TAKEN;
+          r.carrier = e[2] as number;
+          r.lair = e[3] as number;
+          r.until = 0;
+          this.residentsRev++;
+          const w = this.wolves.get(e[2] as number);
+          if (w) {
+            w.carry = r.id;
+            // житель на глазах запрыгивает волку на спину
+            if (this.residentAt(r, this.srvNow(now))) this.pushFx({ kind: "hop", x: RESIDENT_POS.x, y: RESIDENT_POS.y, x2: w.x, y2: w.y, vx: 0, vy: 0, born: now, life: 450, n: r.kid ? 1 : 0 });
+          }
+          this.onNote?.({ kind: "grabbed", id: r.id, lair: r.lair });
+        }
+        break;
+      }
+      case "L": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.carrier = 0;
+          r.lair = e[2] as number;
+          r.until = now + (e[3] as number);
+          this.onNote?.({ kind: "delivered", id: r.id, lair: r.lair });
+        }
+        break;
+      }
+      case "F": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.st = RES_OK;
+          r.carrier = 0;
+          r.until = 0;
+          r.hp = r.kid ? 2 : 4;
+          this.residentsRev++;
+          const x = (e[3] as number) || SITES[r.home]?.x || 0;
+          const y = (e[4] as number) || SITES[r.home]?.y || 0;
+          this.pushFx({ kind: "ring", x, y, vx: 0, vy: 0, born: now, life: 900 });
+          this.pushFx({ kind: "star", x, y, vx: 0, vy: -60, born: now, life: 800 });
+          this.onSfx?.("rescue");
+          this.onNote?.({ kind: "freed", id: r.id, how: e[2] as number });
+        }
+        break;
+      }
+      case "X": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.st = RES_CURSED;
+          r.carrier = e[2] as number;
+          r.until = 0;
+          this.residentsRev++;
+          const w = this.wolves.get(e[2] as number);
+          if (w) w.carry = r.id;
+          this.onNote?.({ kind: "cursedRes", id: r.id });
+        }
+        break;
+      }
+      case "E":
+        this.onNote?.({ kind: "guardHired" });
+        break;
+      case "gd": {
+        const g = this.guards.find((x) => x.id === e[1]);
+        if (g) {
+          g.hp = e[2] as number;
+          const P = this.guardPos(g, now);
+          this.pushFx({ kind: "dmg", x: P.x, y: P.y, vx: 0, vy: -46, born: now, life: 700, n: e[3] as number });
+        }
+        break;
+      }
+      case "ga": {
+        const w = this.wolves.get(e[2] as number);
+        if (w) {
+          w.hurtUntil = now + 180;
+          w.hp = e[3] as number;
+          this.pushFx({ kind: "star", x: w.x, y: w.y, vx: 0, vy: -50, born: now, life: 380 });
+        }
+        break;
+      }
+      case "O": {
+        const id = e[1] as number;
+        if (id >= 0 && id < this.structHp.length) {
+          const was = this.structHp[id];
+          this.structHp[id] = e[2] as number;
+          if (e[2] === 0 && was !== 0) this.onNote?.({ kind: "structDown", site: id });
+        }
+        break;
+      }
+      case "Q": {
+        const prev = this.siege;
+        this.siege = { wave: e[1] as number, total: e[2] as number, left: e[3] as number, night: e[4] === 1 };
+        const done = prev.night && !this.siege.night;
+        if (this.siege.wave !== prev.wave || this.siege.night !== prev.night) this.onNote?.({ kind: "siege", wave: this.siege.wave, total: this.siege.total, night: this.siege.night, done });
+        break;
+      }
       default:
         break;
     }
@@ -644,6 +1100,16 @@ export class KingdomWorld {
       }
     }
     const rt = this.off === null ? 0 : now - this.off - this.delay;
+    // ночь осады: затемнение плавное
+    const nk = this.siege.night ? 1 : 0;
+    this.nightK += Math.max(-dt * 0.5, Math.min(dt * 0.5, nk - this.nightK));
+    for (const g of this.guards) {
+      if (g.mode === 1 && g.st === 0) {
+        const k = 1 - Math.exp(-dt * 10);
+        g.x += (g.tx - g.x) * k;
+        g.y += (g.ty - g.y) * k;
+      }
+    }
     for (const p of this.players) {
       if (!p) continue;
       if (p.slot === this.you) {
@@ -724,6 +1190,38 @@ export class KingdomWorld {
       this.inputPw = pw;
     }
     return changed;
+  }
+
+  /** Ближайшее построенное здание, до которого игрок достаёт (для кнопки взаимодействия); -1 если нет. */
+  nearSite(): number {
+    const p = this.me;
+    if (!p || p.hp <= 0) return -1;
+    let best = -1;
+    let bd = Infinity;
+    for (let i = 0; i < SITES.length; i++) {
+      if (!this.sites[i].built) continue;
+      const d = Math.hypot(SITES[i].x - p.x, SITES[i].y - p.y);
+      if (d <= reachOf(SITES[i]) + USE_SLACK && d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  /** Сколько каждого ресурса несёт своя овечка (по символам carry). */
+  carriedOf(code: string): number {
+    const c = this.me?.carry ?? "";
+    let n = 0;
+    for (let i = 0; i < c.length; i++) if (c[i] === code) n++;
+    return n;
+  }
+
+  /** Всего на складе. */
+  get stored(): number {
+    let n = 0;
+    for (const k in this.store) n += this.store[k];
+    return n;
   }
 
   /** Сумарна кількість у рюкзаку власної овечки (для HUD). */

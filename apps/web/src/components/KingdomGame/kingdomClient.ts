@@ -14,6 +14,8 @@ export interface KingdomClientOpts {
   onPartner: (m: { i: number; name?: string; skin?: number; online: boolean }) => void;
   onReward: (r: { chapter: number; rubies: number; balance: number }) => void;
   onError: (code: KingdomErrorCode) => void;
+  /** Отказ действия со зданием: poor/cap/far/cooldown/locked/none/bad. */
+  onUseError?: (code: string) => void;
   /** Связь оборвалась/вернулась: UI показывает «Переподключаемся…». */
   onLink: (up: boolean) => void;
   /** Королевство закрыто сервером (удалено/сброшено/вы вышли): вернуться в лобби. */
@@ -57,6 +59,7 @@ export class KingdomClient {
     s.on("s", (m: SnapshotMsg) => o.onSnapshot(m));
     s.on("pj", (m: Parameters<KingdomClientOpts["onPartner"]>[0]) => o.onPartner(m));
     s.on("r", (m: Parameters<KingdomClientOpts["onReward"]>[0]) => o.onReward(m));
+    s.on("ue", (m: { c?: string }) => o.onUseError?.(m?.c ?? "bad"));
     s.on("e", (m: { code?: string; reason?: KingdomClosedReason }) => {
       if (m?.code === "closed") {
         this.entry = null;
@@ -139,6 +142,20 @@ export class KingdomClient {
   /** Змах мечем (кнопка/пробіл). Кулдаун рахує сервер. */
   swing() {
     if (this.socket.connected && this.joined) this.socket.emit("z");
+  }
+
+  /** Действие со зданием (склад/дом/кузница/улучшение). Все проверки и расчёты - на сервере. */
+  use(site: number, op: string, a?: string | number, b?: number) {
+    if (!this.socket.connected || !this.joined) return;
+    const m: (string | number)[] = [site, op];
+    if (a !== undefined) m.push(a);
+    if (b !== undefined) m.push(b);
+    this.socket.emit("u", m);
+  }
+
+  /** Съесть плод из рюкзака (a/p/b): лечит. */
+  eat(code: string) {
+    if (this.socket.connected && this.joined) this.socket.emit("y", code);
   }
 
   leave() {

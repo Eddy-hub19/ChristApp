@@ -1,10 +1,10 @@
-import { KINGDOM, SITES, SPAWN, TERRITORIES, WOLF_SPAWNS, type Rect } from './kingdom.config';
+import { KINGDOM, LAIRS, SITES, SPAWN, TERRITORIES, WOLF_SPAWNS, type Rect } from './kingdom.config';
 
 /**
  * Детермінована карта за seed. ВАЖЛИВО: файл дзеркальний до `apps/web/src/components/KingdomGame/kingdomMap.ts`,
  * обидва мають однаковий золотий хеш у тестах. Лише цілі операції й `Math.imul`, жодного `Math.random`.
  */
-export type NodeKind = 'tree' | 'rock' | 'bush' | 'ore';
+export type NodeKind = 'tree' | 'rock' | 'bush' | 'ore' | 'apple' | 'pear' | 'berry';
 
 /** Скільки вузлів початкового острова було в MVP: їхні індекси й координати НЕЗМІННІ (збережені королівства посилаються на індекс). */
 export const LEGACY_NODE_COUNT = 58;
@@ -43,6 +43,8 @@ const ROCKS = 14;
 /** Нова територія: подалі від майданчиків, кінця мосту й інших вузлів. */
 function farNew(x: number, y: number, nodes: MapNode[], terr: number): boolean {
   for (const s of SITES) if (s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
+  // логово волков держим открытым: рядом нет деревьев и камней
+  for (const L of LAIRS) if (L.territory === terr && Math.hypot(x - L.x, y - L.y) < 170) return false;
   const T = TERRITORIES[terr];
   if (T.bridge) {
     const b = T.bridge.rect;
@@ -102,6 +104,9 @@ export function generateMap(seed: number): GameMap {
     1: [['tree', 22]],
     2: [['bush', 14], ['tree', 6]],
     3: [['rock', 11], ['ore', 10]],
+    4: [['apple', 8], ['pear', 7], ['berry', 9]],
+    5: [['tree', 26], ['rock', 6], ['ore', 5]],
+    6: [['rock', 10], ['ore', 8], ['tree', 6]],
   };
   for (const terr of TERRITORIES.slice(1)) {
     const rr = rng(seed ^ (0x1000 + terr.id * 7919));
@@ -177,4 +182,65 @@ export function territoryAt(x: number, y: number): number {
 /** Вузол доступний у цій главі: його територія відкрита, вузол не прибраний. */
 export function nodeActive(n: MapNode, chapter: number): boolean {
   return !n.cleared && TERRITORIES[n.t].chapter <= chapter;
+}
+
+/** Выходная точка residentPos (без аллокаций): x, y, угол взгляда. */
+export const RESIDENT_POS = { x: 0, y: 0, a: 0 };
+
+/**
+ * Позиция жителя - чистая функция id и времени комнаты `T` (мс): сервер и клиент считают одинаково, по сети позиции не идут.
+ * Взрослый ходит между домом и рабочим местом (на том же острове), малыш бродит вокруг дома.
+ */
+export function residentPos(id: number, kid: boolean, hx: number, hy: number, htr: number, wx: number, wy: number, wtr: number, T: number) {
+  const v = id;
+  const sameIsle = wtr === htr;
+  const tx = kid || !sameIsle ? hx : wx;
+  const ty = kid || !sameIsle ? hy : wy;
+  const toHome = tx === hx && ty === hy;
+  const per = 14000 + (v % 9) * 1700;
+  const ph = ((T + v * 4100) % per) / per;
+  const k = ph < 0.5 ? ph * 2 : (1 - ph) * 2;
+  const e = k * k * (3 - 2 * k);
+  const ox = ((v * 37) % 50) - 25;
+  const oy = ((v * 53) % 50) - 25;
+  const dir = ph < 0.5 ? 1 : -1;
+  const wob = kid ? 0.7 : 1;
+  RESIDENT_POS.x = hx + 70 + ox + (tx - hx - 70 - ox) * e + (toHome ? Math.cos(T / 1900 + v) * 50 * wob : 0);
+  RESIDENT_POS.y = hy + 60 + oy + (ty - hy - 60 - oy) * e + (toHome ? Math.sin(T / 1300 + v) * 36 * wob : 0);
+  RESIDENT_POS.a = Math.atan2((ty - hy) * dir, (tx - hx) * dir);
+  return RESIDENT_POS;
+}
+
+/** Путь через мосты от территории `from` к логову: точки на осевой линии моста (вход и выход) и сама точка логова. */
+export function lairRoute(from: number, lair: number): { x: number; y: number }[] {
+  const L = LAIRS[lair];
+  const chain: number[] = [];
+  for (let t = L.territory; ; t = TERRITORIES[t].bridge!.from) {
+    chain.unshift(t);
+    if (t === 0 || !TERRITORIES[t].bridge) break;
+  }
+  const start = Math.max(0, chain.indexOf(from));
+  const out: { x: number; y: number }[] = [];
+  for (let i = Math.max(1, start + 1); i < chain.length; i++) {
+    const b = TERRITORIES[chain[i]].bridge!;
+    const r = b.rect;
+    if (b.axis === 'x') {
+      const cy = (r.y0 + r.y1) / 2;
+      out.push({ x: r.x0 - 30, y: cy }, { x: r.x1 + 30, y: cy });
+    } else {
+      const cx = (r.x0 + r.x1) / 2;
+      out.push({ x: cx, y: r.y0 - 30 }, { x: cx, y: r.y1 + 30 });
+    }
+  }
+  out.push({ x: L.x, y: L.y });
+  return out;
+}
+
+/** Патруль стражника: точка вокруг казармы - чистая функция id и времени (клиент считает так же, по сети идёт только бой). */
+export const GUARD_POS = { x: 0, y: 0 };
+export function guardPatrol(id: number, T: number, bx: number, by: number) {
+  const a = T / 5200 + id * 2.1;
+  GUARD_POS.x = bx + Math.cos(a) * 130;
+  GUARD_POS.y = by + 90 + Math.sin(a) * 70;
+  return GUARD_POS;
 }

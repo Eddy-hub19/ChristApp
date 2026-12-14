@@ -3422,7 +3422,11 @@
       "sheathe": "Sheathe sword",
       "drawSword": "Draw sword",
       "respawning": "Respawning…",
-      "health": "Health: {n} of 5 hearts"
+      "health": "Health: {n} of 5 hearts",
+      "eat": "Eat: restore health",
+      "population": "Residents: {n} of {cap}",
+      "siege": "Night siege",
+      "siegeWave": "Wave {n}/{total}"
     },
     "task": {
       "house": "Build the first house",
@@ -3448,7 +3452,22 @@
       "built": "{name} built!",
       "died": "Your sheep fell: resources lost",
       "partnerDied": "Your partner fell and will be back soon",
-      "respawn": "You respawned!"
+      "respawn": "You respawned!",
+      "newResident": "A new resident!",
+      "newKid": "A little sheep was born!",
+      "grownUp": "A little sheep grew up!",
+      "ate": "Tasty!",
+      "grabbed": "A wolf grabbed sheep #{n}! Chase it!",
+      "delivered": "Sheep #{n} is in the lair: free it before time runs out!",
+      "freed": "Sheep #{n} is free and back home",
+      "curedRes": "Sheep #{n} is cured and back home",
+      "cursedRes": "Sheep #{n} turned into a cursed wolf!",
+      "wounded": "Sheep #{n} is wounded and resting",
+      "guardHired": "A guard joined the flock",
+      "structDown": "{name} is damaged and out of action",
+      "siegeWave": "Wave {n} of {total}!",
+      "siegeEnd": "The night is over, the village stands",
+      "alphaDown": "The alpha wolf is defeated!"
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3463,8 +3482,8 @@
     "chapters": {
       "open": "Chapters",
       "title": "Chapters",
-      "sub": "Six stages of growing the kingdom",
-      "after": "After the last chapter you can keep growing the kingdom.",
+      "sub": "Ten stages of growing the kingdom (more are coming)",
+      "after": "More chapters are coming soon. Meanwhile keep growing the kingdom.",
       "list": {
         "1": {
           "title": "A New Beginning",
@@ -3489,6 +3508,42 @@
         "6": {
           "title": "Kingdom of the Flock",
           "goal": "The castle and the final battle"
+        },
+        "7": {
+          "title": "Fruit Island",
+          "goal": "Fruit trees, berries and a bigger storage"
+        },
+        "8": {
+          "title": "Big Family",
+          "goal": "New houses, little sheep and a growing flock"
+        },
+        "9": {
+          "title": "Market Square",
+          "goal": "A market and resource exchange"
+        },
+        "10": {
+          "title": "Age of Masters",
+          "goal": "Forge upgrades: sword, axe, pickaxe, backpack"
+        },
+        "11": {
+          "title": "Missing sheep",
+          "goal": "Defeat 3 kidnappers and rescue 2 sheep"
+        },
+        "12": {
+          "title": "Flock defenders",
+          "goal": "Build barracks, hire 2 guards, upgrade a tower"
+        },
+        "13": {
+          "title": "The wolf lair",
+          "goal": "Reach the dark forest and free 3 sheep"
+        },
+        "14": {
+          "title": "Night siege",
+          "goal": "Survive 3 attack waves, grow the flock"
+        },
+        "15": {
+          "title": "Cursed flock",
+          "goal": "Free 3 cursed sheep and defeat the alpha wolf"
         }
       },
       "goals": "Chapter tasks",
@@ -3507,19 +3562,42 @@
       "bakery": "Bakery",
       "forge": "Forge",
       "tower": "Watchtower",
-      "castle": "Castle"
+      "castle": "Castle",
+      "market": "Market",
+      "barracks": "Barracks"
     },
     "territories": {
       "1": "Forest island",
       "2": "Fertile lands",
-      "3": "Stone valley"
+      "3": "Stone valley",
+      "4": "Fruit island",
+      "5": "Dark forest",
+      "6": "Cursed land"
     },
     "goal": {
       "build": "Build: {name}",
       "gatherf": "Gather food",
       "gatheri": "Mine iron",
       "kills": "Defeat wolves",
-      "boss": "Defeat the wolf leader"
+      "boss": "Defeat the wolf leader",
+      "gatherw": "Gather wood",
+      "gathers": "Gather stone",
+      "gathera": "Pick apples",
+      "gatherp": "Pick pears",
+      "gatherb": "Pick berries",
+      "deposit": "Put fruit into storage",
+      "level": "{name}: level {n}",
+      "pop": "Residents in the kingdom",
+      "grown": "Little sheep grown up",
+      "trade": "Trades at the market",
+      "stock": "Items in storage",
+      "tool": "{name}: level {n}",
+      "kidnappers": "Defeat kidnapper wolves",
+      "rescue": "Rescue abducted sheep",
+      "curefree": "Free cursed sheep",
+      "siege": "Survive night attack waves",
+      "guards": "Hire guards",
+      "alpha": "Defeat the alpha wolf"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -3529,7 +3607,23 @@
       "gatherf": "Berries grow on the fertile lands across the bridge.",
       "gatheri": "Ore lies in the stone valley; it can be mined once the forge is built.",
       "kills": "Press the sword button near a wolf: it hits in an arc in front of your sheep. Towers help.",
-      "boss": "The leader is strong: strike it together and stay near the towers."
+      "boss": "The leader is strong: strike it together and stay near the towers.",
+      "gathera": "Apple trees grow on the fruit island across the new bridge: just walk up to them. Fruit comes back later.",
+      "gatherp": "Pear trees stand on the fruit island: walk up, no tools needed.",
+      "gatherb": "Berry bushes grow on the fruit island and regrow quickly.",
+      "deposit": "Press the storage button and tap Deposit all.",
+      "level": "Open the building and upgrade it: the price is paid from the shared storage.",
+      "pop": "Residents move into houses. New ones arrive when the storage has food.",
+      "grown": "Little sheep grow up with time. Keep food in the storage.",
+      "trade": "Open the market and exchange resources.",
+      "stock": "Put resources into the storage to keep a reserve.",
+      "tool": "Open the forge and upgrade the tool: the price is paid from the shared storage.",
+      "kidnappers": "Kidnappers grab residents: chase the wolf and hit it with your sword. Follow the arrow.",
+      "rescue": "Kill the wolf carrying a sheep, or reach the lair and stand there to free the captive. Residents are never lost.",
+      "curefree": "A cursed sheep became a wolf: defeat it and the sheep returns home.",
+      "siege": "Night falls: defend the village. Towers and guards help. Residents get wounded but are never lost.",
+      "guards": "Hire guards in the barracks (storage resources).",
+      "alpha": "The alpha wolf waits on the cursed land: bring friends and a good sword."
     },
     "done": {
       "title": "Chapter {n} complete!",
@@ -3538,19 +3632,33 @@
       "newLand": "New territory",
       "newSites": "New building sites",
       "newGoals": "New tasks",
-      "campaignTitle": "Kingdom built!",
-      "campaignText": "You finished every chapter. Keep growing the kingdom: upgrade buildings and hold off the wolves.",
+      "campaignTitle": "Victory!",
+      "campaignText": "You completed all 15 chapters and the kingdom is thriving. New chapters will come later and your progress will be kept. Keep building in free mode: wolves still come, residents still need you.",
       "next": "Chapter {n} unlocked: {name}",
-      "claimed": "Reward for this chapter was already claimed"
+      "claimed": "Reward for this chapter was already claimed",
+      "victoryContinue": "Continue development",
+      "statsTitle": "Kingdom stats",
+      "stat": {
+        "chapters": "Chapters",
+        "residents": "Residents",
+        "guards": "Guards",
+        "buildings": "Buildings",
+        "levels": "Building levels",
+        "kills": "Wolves defeated",
+        "rescued": "Sheep rescued",
+        "waves": "Siege waves",
+        "trades": "Trades",
+        "grown": "Lambs grown"
+      }
     },
     "partner": {
       "show": "Partner is away",
       "hide": "Collapse",
       "code": "Code"
     },
-    "campaign": "Campaign complete",
-    "allDone": "All chapters complete",
-    "allDoneSub": "Keep growing the kingdom: upgrade buildings and fend off wolves.",
+    "campaign": "All current chapters complete",
+    "allDone": "Free mode",
+    "allDoneSub": "You finished all chapters. Build, upgrade, trade and defend the flock; new chapters will come later.",
     "mode": {
       "solo": "Solo",
       "coop": "Co-op",
@@ -3615,6 +3723,106 @@
       "deleted": "The kingdom was deleted",
       "reset": "The kingdom progress was reset",
       "left": "You left the kingdom"
+    },
+    "res": {
+      "w": "Wood",
+      "s": "Stone",
+      "f": "Food",
+      "i": "Iron",
+      "a": "Apples",
+      "p": "Pears",
+      "b": "Berries",
+      "h": "Wheat",
+      "r": "Bread",
+      "c": "Crystals"
+    },
+    "tool": {
+      "sword": "Sword",
+      "axe": "Axe",
+      "pick": "Pickaxe",
+      "bag": "Backpack",
+      "swordStat": "Damage {n}",
+      "axeStat": "Chopping +{n}%",
+      "pickStat": "Mining +{n}%",
+      "bagStat": "Backpack +{n}",
+      "next": "Next level"
+    },
+    "use": {
+      "bad": "Can't do that now",
+      "far": "Too far from the building",
+      "poor": "Not enough resources in storage",
+      "cap": "No room left",
+      "none": "Nothing to do",
+      "cooldown": "Wait a bit",
+      "locked": "Not available yet"
+    },
+    "panel": {
+      "useHint": "Tap the button to interact",
+      "open": "Open: {name}",
+      "capacity": "Storage capacity",
+      "depositAll": "Deposit everything",
+      "deposit": "Deposit",
+      "fill": "Fill the backpack",
+      "max": "Max",
+      "residents": "Residents: {n}",
+      "rest": "Rest: restore health",
+      "restWait": "Rest again in {s}s",
+      "restFull": "Health is full",
+      "level": "Level {n}",
+      "upgrade": "Upgrade",
+      "upgradeTo": "Upgrade to level {n}",
+      "fromStorage": "Paid from the shared storage",
+      "maxLevel": "Max",
+      "stock": "Ready to collect: {n}",
+      "sawmillInfo": "Makes wood",
+      "farmInfo": "Grows food",
+      "bakeryInfo": "Bakes food",
+      "towerStats": "Damage {dmg}, range {range}",
+      "campaign": "Chapter {n} of {total}",
+      "kills": "Wolves defeated: {n}",
+      "adults": "Adults: {n}",
+      "kids": "Little sheep: {n}",
+      "houseFull": "The house is full",
+      "popHint": "New residents arrive when the storage has food. Little sheep grow up with time.",
+      "population": "Population {n} of {cap}",
+      "marketGive": "You give",
+      "marketGet": "You get",
+      "marketLots": "Lots of {n}",
+      "marketTrade": "Exchange",
+      "marketRate": "{give} → {get}",
+      "marketHint": "Fixed rates with a small market fee. Resources are taken from and added to the shared storage.",
+      "marketNone": "Pick two different resources",
+      "storageEmpty": "Nothing here yet",
+      "trades": "Trades: {n}",
+      "marketInfo": "Exchange resources at fixed rates",
+      "health": "Residents",
+      "healthy": "Healthy",
+      "wounded": "Wounded",
+      "taken": "Abducted",
+      "cursed": "Cursed",
+      "guards": "Guards",
+      "structHp": "Health",
+      "structDown": "out of action, repairing",
+      "guardsCount": "Guards: {n}/{max}",
+      "guardN": "Guard {n}",
+      "guardResting": "resting",
+      "guardFighting": "fighting",
+      "guardPatrol": "on patrol",
+      "hire": "Hire guard",
+      "hireNoRoom": "Not enough housing: upgrade houses.",
+      "guardsFull": "All guard posts are taken",
+      "barracksHint": "Guards patrol, hit wolves and rest in the barracks when hurt."
+    },
+    "alert": {
+      "title": "Sheep #{n} abducted",
+      "carried": "The wolf is carrying it",
+      "cursed": "Turning into a wolf: defeat it",
+      "lair": "In the lair, {s} s left",
+      "m": "m"
+    },
+    "sound": {
+      "on": "Turn sound on",
+      "off": "Turn sound off"
     }
   }
 }

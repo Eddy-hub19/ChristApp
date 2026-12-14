@@ -1,5 +1,5 @@
 import { CHAPTERS, KINGDOM, type KingdomMode } from './kingdom.config';
-import { KingdomRoom, type PersistedRoom } from './kingdom.room';
+import { KingdomRoom, type PersistedRoom, type UseResult } from './kingdom.room';
 import type { KingdomRow, KingdomStore, PendingAction } from './kingdom.store';
 
 export type EnterError = 'full' | 'busy' | 'notfound' | 'limit' | 'error';
@@ -236,6 +236,18 @@ export class KingdomManager {
   swing(connKey: string) {
     const c = this.byConn.get(connKey);
     if (c) c.live.room.swing(c.uid);
+  }
+
+  /** Взаємодія з будівлею: `[siteId, op, a?, b?]`. Повертає код результату (для `ue` клієнту) або 'bad', якщо з'єднання невідоме. */
+  use(connKey: string, siteId: unknown, op: unknown, a?: unknown, b?: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.use(c.uid, siteId, op, a, b) : 'bad';
+  }
+
+  /** Съесть плод из рюкзака. */
+  eat(connKey: string, code: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.eat(c.uid, code) : 'bad';
   }
 
   /** Гравець вийшов (хрестик або розрив): овечка стоїть, місце зберігається; обоє вийшли - симуляція зупиняється. */
