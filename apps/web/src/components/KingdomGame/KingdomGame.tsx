@@ -586,7 +586,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               {it.mode === "solo" ? t("mode.solo") : it.partner ? t("lobby.withPartner", { name: it.partner }) : t("lobby.alone")} · {done ? t("lobby.campaignDone") : t("lobby.chapterOf", { n: it.chapter, total })}
             </span>
           </div>
-          <button type="button" className={styles.iconBtnSm} onClick={() => setMenu(menu === it.code ? null : it.code)} aria-label={t("lobby.menu")} aria-expanded={menu === it.code}>
+          <button type="button" className={styles.iconBtnSm} onClick={(e) => { e.stopPropagation(); setMenu(menu === it.code ? null : it.code); }} aria-label={t("lobby.menu")} aria-expanded={menu === it.code}>
             <MoreVertical size={18} />
           </button>
         </div>

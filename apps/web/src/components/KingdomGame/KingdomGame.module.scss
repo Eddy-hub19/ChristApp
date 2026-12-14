@@ -643,7 +643,9 @@ $grass: #5fae4b;
   background: none;
   border: 0;
   color: inherit;
-  padding: 2px;
+  /* Область нажатия не меньше 36px: на телефоне в иконку 18px не попасть. */
+  padding: 9px;
+  margin: -7px;
   cursor: pointer;
   display: grid;
   place-items: center;
