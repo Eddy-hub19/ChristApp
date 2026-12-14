@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Castle, Gamepad2, Link2, User, Users } from "lucide-react";
+import { ArrowLeft, Gamepad2, Link2, User, Users } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import Sheet from "@/components/Cinema/Sheet";
@@ -101,8 +101,8 @@ export default function GamesPage() {
           <span className={styles.cta}>{t("flock.cta")}</span>
         </Link>
         <Link href="/games/kingdom" className={styles.card} prefetch={false}>
-          <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
-            <Castle size={64} strokeWidth={1.6} />
+          <span className={styles.art} aria-hidden>
+            <Image className={styles.artImg} src="/flock/invite-kingdom.svg" alt="" width={244} height={200} unoptimized />
           </span>
           <span className={styles.cardBody}>
             <span className={styles.cardTitle}>{t("kingdom.title")}</span>
