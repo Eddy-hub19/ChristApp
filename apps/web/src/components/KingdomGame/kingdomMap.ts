@@ -622,7 +622,8 @@ export function guardPatrol(id: number, T: number, bx: number, by: number) {
 /** 1.2, этап 3Б: река, рыбалка, лодка (зеркало сервера). */
 export const NAV: Rect[] = [{ x0: 1100, y0: 1625, x1: 1740, y1: 2690 }];
 export const BOAT_DOCK = { x: 1330, y: 1670 } as const;
-export const BOAT = { speed: 150, turn: 3.2, boardRange: 140, shoreRange: 150, passOffset: 34 } as const;
+export const BOAT = { speed: 150, turn: 3.2, cost: { w: 30, s: 8, f: 6 } as Record<string, number>, boardRange: 140, shoreRange: 150, passOffset: 34 } as const;
+export const ROD = { cost: { w: 4 } as Record<string, number> } as const;
 export const FISH = { range: 130, windowMs: 1500, moveCancel: 60 } as const;
 export const CLUES: readonly { id: number; chapter: number; x: number; y: number; r: number }[] = [
   { id: 0, chapter: 16, x: 480, y: 700, r: 170 },

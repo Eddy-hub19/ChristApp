@@ -158,6 +158,16 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("dr", n > 0 ? [code, n] : [code]);
   }
 
+  /** Сесть в лодку / выйти на берег (сервер сам решает по положению). */
+  board() {
+    if (this.socket.connected && this.joined) this.socket.emit("bd");
+  }
+
+  /** Рыбалка: бросить / подсечь / смотать (сервер решает по состоянию). */
+  fish() {
+    if (this.socket.connected && this.joined) this.socket.emit("fs");
+  }
+
   /** Показать эмоцию над овечкой: только номер. */
   emote(id: number) {
     if (this.socket.connected && this.joined) this.socket.emit("em", [id]);

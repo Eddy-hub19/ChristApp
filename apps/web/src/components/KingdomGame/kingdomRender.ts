@@ -1,11 +1,12 @@
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
+import { drawBanks, drawBoat, drawFishing, drawFoxIsle, drawWater } from "./kingdomWater";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { SKINS } from "../FlockMiniGame/flockSkins";
 import { ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
-  barracksSprite, wellSprite,
+  barracksSprite, wellSprite, dockSprite,
   lairSprite,
   bridgeSprite,
   bushSprite,
@@ -147,6 +148,7 @@ export class KingdomRenderer {
         market: marketSprite(),
         barracks: barracksSprite(),
         well: wellSprite(),
+        dock: dockSprite(),
       },
       lair: lairSprite(),
       icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c"].map((c) => [c, resIcon(c)])),
@@ -210,6 +212,7 @@ export class KingdomRenderer {
     c.fillStyle = this.bg ?? "#bfe6f7";
     c.fillRect(0, 0, this.W, this.H);
     this.clouds(now);
+    if (world.chapter >= 16) drawWater(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
 
     // острова и мосты (только открытые; новые появляются плавно). Острова строятся лениво: открытые сразу,
     // закрытые - по одному раз в ~1.5 с в фоне, чтобы смена главы не вызывала паузу.
@@ -226,6 +229,8 @@ export class KingdomRenderer {
       const next = TERRITORIES.findIndex((t, i) => !A.islands[i] && t.chapter <= world.chapter + 1);
       if (next >= 0) A.islands[next] = islandSprite(next, A.seed);
     }
+    if (world.chapter >= 16) drawBanks(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, now);
+    if (world.territoryOpen(7)) drawFoxIsle(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H);
     this.gates(world, now);
 
     // предметы по глубине (x + y): дальше - раньше. Список переиспользуется между кадрами (без замыканий и новых объектов).
@@ -254,6 +259,7 @@ export class KingdomRenderer {
       if (!p || !p.online) continue;
       this.add(p.x + p.y + 2, 2, p.slot, p);
     }
+    if (world.boat.built) this.add(world.boat.x + world.boat.y + 1.5, 9, 0, null);
     for (const w of world.wolves.values()) this.add(w.x + w.y + 2, 3, w.id, w);
     const srvT = world.srvNow(now);
     const shown = world.shownResidents();
@@ -297,6 +303,7 @@ export class KingdomRenderer {
     for (const o of this.overlays) o();
     if (this.plate) this.drawPlate(world, A, now, this.plate);
 
+    drawFishing(c, (x, y) => this.scrPt(x, y), this.zoom, world, now);
     this.effects(world, A, now);
     this.night(world, now);
     for (const l of this.lights) l();
@@ -367,6 +374,9 @@ export class KingdomRenderer {
       }
       case 3:
         this.wolf(world, it.o as WolfView, now);
+        break;
+      case 9:
+        drawBoat(this.ctx, (x, y) => this.scrPt(x, y), this.zoom, world.boat.x, world.boat.y, world.boat.sang, now);
         break;
       case 5:
         this.lair(world, A, it.i, now);

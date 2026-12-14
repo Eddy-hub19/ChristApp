@@ -31,6 +31,8 @@ import {
   RES_TAKEN,
   RES_WOUNDED,
   marketGet,
+  BOAT,
+  ROD,
   scaled,
   type StoreCategory,
   type StoreCode,
@@ -39,7 +41,7 @@ import type { KingdomWorld } from "./kingdomWorld";
 import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentName } from "./kingdomPeople";
 import styles from "./KingdomPanel.module.scss";
 
-export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧" };
+export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟" };
 const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
 /** Значение характеристики инструмента на уровне `lvl` (меч: урон, топор/кирка: % ускорения, рюкзак: + к вместимости). */
 const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
@@ -344,6 +346,34 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     );
   };
 
+  const dock = () => {
+    const rodCost = Object.entries(ROD.cost).map(([c, n]) => [c, solo ? scaled(n, true) : n] as [string, number]);
+    const boatCost = Object.entries(BOAT.cost).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
+    const afford = (cs: [string, number][]) => cs.every(([c, n]) => (world.store[c] ?? 0) >= n);
+    const fmt = (cs: [string, number][]) => cs.map(([c, n]) => `${n} ${RES_EMOJI[c]}`).join(" ");
+    return (
+      <>
+        <p className={styles.line}>{t("panel.dockInfo")}</p>
+        {world.rod ? (
+          <p className={styles.line}>🎣 {t("panel.rodHave")}</p>
+        ) : (
+          <button type="button" className={styles.small} disabled={!afford(rodCost)} onClick={() => onUse(site, "R")}>
+            🎣 {t("panel.rodMake")} · {fmt(rodCost)}
+          </button>
+        )}
+        {world.boat.built ? (
+          <p className={styles.line}>⛵ {t("panel.boatHave")}</p>
+        ) : world.chapter >= 18 ? (
+          <button type="button" className={styles.small} disabled={!afford(boatCost)} onClick={() => onUse(site, "B")}>
+            ⛵ {t("panel.boatBuild")} · {fmt(boatCost)}
+          </button>
+        ) : (
+          <small className={styles.dim}>⛵ {t("panel.boatLater")}</small>
+        )}
+      </>
+    );
+  };
+
   const market = () => {
     const list = MARKET_CODES.filter((c) => storeResOf(world.chapter).some((r) => r.code === c));
     const maxLots = Math.max(1, Math.min(MARKET.maxLots, Math.floor((world.store[give] ?? 0) / MARKET.lot)));
@@ -482,6 +512,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
       {def.type === "house" ? house() : null}
       {def.type === "forge" ? forge() : null}
       {def.type === "well" ? well() : null}
+      {def.type === "dock" ? dock() : null}
       {def.type === "market" ? market() : null}
       {info()}
       {canUpgrade ? (

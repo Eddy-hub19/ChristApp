@@ -68,6 +68,9 @@ interface GoalView {
 }
 
 interface Hud {
+  /** Лодка: 0 нет кнопки, 1 сесть, 2 выйти. Рыбалка: 0 нет, 1 забросить, 2 ждём поклёвку, 3 клюёт. */
+  boatBtn: number;
+  fishBtn: number;
   carried: number;
   /** Игровые часы: номер дня, «ЧЧ:ММ», открыт ли рынок, ночь ли. */
   day: number;
@@ -97,7 +100,7 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { boatBtn: 0, fishBtn: 0, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
   for (const c of ["a", "p", "b", "r"]) {
@@ -141,7 +144,10 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const hr = w.hour(now);
   const hh = Math.floor(hr);
   const clock = { day: w.day(now), time: `${String(hh).padStart(2, "0")}:${String(Math.floor((hr - hh) * 60)).padStart(2, "0")}`, market: isMarketOpen(hr), night: isNightHour(hr) };
-  return { ...clock, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  const fs = w.me ? w.fishing.get(w.me.slot) : undefined;
+  const boatBtn = w.me && w.me.hp > 0 ? (w.me.boat ? (w.canLeave() ? 2 : 0) : w.canBoard() ? 1 : 0) : 0;
+  const fishBtn = w.canFish() || fs ? (fs ? (fs.st === 2 ? 3 : 2) : 1) : 0;
+  return { ...clock, boatBtn, fishBtn, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -295,6 +301,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "trapReset") say(t("toast.trapReset"));
       else if (n.kind === "foxTake") say(t("toast.foxTake", { n: n.id }));
       else if (n.kind === "foxEnd") say(t("toast.foxEnd"));
+      else if (n.kind === "clue") say(t(`story.clue${n.id}`));
+      else if (n.kind === "rod") say(t("toast.rod"));
+      else if (n.kind === "boatBuilt") say(t("toast.boatBuilt"));
+      else if (n.kind === "boarded") say(t(n.role === 1 ? "toast.boardedPilot" : "toast.boardedPassenger"));
+      else if (n.kind === "left") say(t("toast.leftBoat"));
+      else if (n.kind === "fishBite") say(t("toast.fishBite"));
+      else if (n.kind === "fishLost") say(t("toast.fishLost"));
+      else if (n.kind === "fishCaught") say(t(`toast.fish_${n.code}`));
       else if (n.kind === "phase") say(t(n.phase === 3 ? "toast.alphaRage" : "toast.alphaPhase"));
     },
     [say, t],
@@ -501,6 +515,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         if (!e.repeat) toggleSword();
         return;
       }
+      if (e.code === "KeyB") {
+        if (!e.repeat) clientRef.current?.board();
+        return;
+      }
+      if (e.code === "KeyG") {
+        if (!e.repeat) clientRef.current?.fish();
+        return;
+      }
       if (e.code === "KeyF") {
         const near = worldRef.current?.nearSite() ?? -1;
         if (!e.repeat && near >= 0) setPanelSite((cur) => (cur === near ? null : near));
@@ -637,6 +659,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             )}
           </div>
           {d.chapter === 15 ? <p className={styles.modalText}>{t("done.story15")}</p> : null}
+          {d.chapter >= 16 && d.chapter <= 18 ? <p className={styles.modalText}>{t(`done.story${d.chapter}`)}</p> : null}
           {soon ? <p className={styles.modalText}>{t("done.soonText")}</p> : null}
           {last ? (
             <>
@@ -1082,6 +1105,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       ) : null}
       {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} onClose={() => setPanelSite(null)} /> : null}
 
+      {hud.boatBtn ? (
+        <button type="button" className={styles.boatBtn} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.board(); }}>
+          ⛵ {t(hud.boatBtn === 1 ? "hud.board" : "hud.leaveBoat")}
+        </button>
+      ) : null}
+      {hud.fishBtn ? (
+        <button type="button" className={`${styles.fishBtn} ${hud.fishBtn === 3 ? styles.fishBite : ""}`} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.fish(); }}>
+          🎣 {t(hud.fishBtn === 1 ? "hud.fishCast" : hud.fishBtn === 2 ? "hud.fishWait" : "hud.fishHook")}
+        </button>
+      ) : null}
       <button
         type="button"
         className={styles.swordBtn}

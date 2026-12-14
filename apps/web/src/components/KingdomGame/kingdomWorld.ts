@@ -7,6 +7,13 @@ import {
   hourOf,
   isMarketOpen,
   PLAYER_SPEED,
+  BOAT,
+  BOAT_DOCK,
+  NAV,
+  FRUIT_HEAL,
+  NEEDS,
+  distToWater,
+  FISH,
   SOLID_RADIUS,
   reachOf,
   USE_ENTER,
@@ -144,6 +151,11 @@ export interface WelcomeMsg {
   residents?: number[][];
   /** Сюжет главы 15: 0 не начат, 2 налёт лисиц идёт, 3 завершён. */
   story?: number;
+  /** 1.2, этап 3Б: удочка, найденные места (биты), был ли выход в плавание, лодка [x, y, угол°] или null. */
+  rod?: boolean;
+  clues?: number;
+  boarded?: boolean;
+  boat?: [number, number, number] | null;
   /** Серверный тик на момент welcome (шкала времени жителей и патруля). */
   tick?: number;
   /** Игровые часы на начало серверного времени комнаты (мс): часы = clock + srvNow. */
@@ -194,6 +206,8 @@ export interface PlayerView {
   ang: number;
   moving: boolean;
   carry: string;
+  /** Лодка: 0 на суше, 1 пилот, 2 пассажир. */
+  boat: number;
   stunned: boolean;
   /** Фаза кроку для покачування. */
   phase: number;
@@ -310,6 +324,14 @@ export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: num
   | { kind: "structDown"; site: number }
   | { kind: "siege"; wave: number; total: number; night: boolean; done: boolean }
   | { kind: "alphaDown" }
+  | { kind: "clue"; id: number }
+  | { kind: "rod" }
+  | { kind: "boatBuilt" }
+  | { kind: "boarded"; role: number }
+  | { kind: "left"; role: number }
+  | { kind: "fishBite" }
+  | { kind: "fishLost" }
+  | { kind: "fishCaught"; code: string }
   | { kind: "trap" }
   | { kind: "trapReset" }
   | { kind: "foxTake"; id: number }
@@ -341,6 +363,17 @@ export class KingdomWorld {
   windups = new Map<number, { wolf: number; until: number }>();
   /** Сюжет главы 15 (0/2/3) и лисицы на экране: id жителя, когда унесён (локальное время). */
   story = 0;
+  /** 1.2, этап 3Б: удочка, места, плавание, лодка (позиция стоящей лодки; при пилоте рисуется под ним). */
+  rod = false;
+  clues = 0;
+  boarded = false;
+  boat: { built: boolean; x: number; y: number; ang: number; sang: number } = { built: false, x: BOAT_DOCK.x, y: BOAT_DOCK.y, ang: Math.PI / 2, sang: Math.PI / 2 };
+  /** Рыбалка по слотам: 1 ждёт, 2 поклёвка; улов показываем недолго. */
+  fishing = new Map<number, { st: number; since: number }>();
+  catches: { slot: number; code: string; born: number }[] = [];
+  /** След лодки: точки на воде (только картинка). */
+  wake: { x: number; y: number; born: number }[] = [];
+  private wakeAt = 0;
   foxes: { rid: number; home: number; born: number }[] = [];
   /** Рывок альфы: линия-предупреждение. */
   dashes: { x: number; y: number; tx: number; ty: number; from: number; until: number }[] = [];
@@ -366,6 +399,8 @@ export class KingdomWorld {
   speed: number;
   /** Намір руху (світовий кут, сила): його шлемо серверу і за ним передбачаємо. */
   inputAng = 0;
+  /** Локальный курс своей лодки (пилот): плавно поворачивается за вводом, как на сервере. */
+  boatAng = Math.PI / 2;
   inputPw = 0;
   /** Лічильник кадрів для чергування. */
   lastNow = 0;
@@ -375,7 +410,7 @@ export class KingdomWorld {
   /** Итоги за всё время (экран победы). */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
-  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0 };
+  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0 };
   /** Жители королевства (все; показываются первые POP.active, малыши первыми). */
   residents: ResidentView[] = [];
   /** Меняется при любом изменении состава жителей (рендерер пересобирает список показываемых). */
@@ -412,6 +447,10 @@ export class KingdomWorld {
     }
     if (w.stats) this.setStats(w.stats);
     this.story = w.story ?? 0;
+    this.rod = !!w.rod;
+    this.clues = w.clues ?? 0;
+    this.boarded = !!w.boarded;
+    if (w.boat) this.boat = { built: true, x: w.boat[0], y: w.boat[1], ang: (w.boat[2] * Math.PI) / 180, sang: (w.boat[2] * Math.PI) / 180 };
     this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0, food: r[8] ?? 80, water: r[9] ?? 80, job: r[10] ?? 0 }));
     this.popCapServer = w.popCap ?? 0;
     if (w.life) this.life = { kills: w.life.kills ?? 0, resc: w.life.resc ?? 0, trades: w.life.trades ?? 0, grown: w.life.grown ?? 0, waves: w.life.waves ?? 0 };
@@ -440,7 +479,7 @@ export class KingdomWorld {
   }
 
   private setStats(a: number[]) {
-    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0 };
+    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0, fish: a[17] ?? 0 };
   }
 
   /** Население королевства. */
@@ -623,6 +662,18 @@ export class KingdomWorld {
       const need = scaled(g.need, this.solo);
       return { have: Math.min(have, need), need, done: have >= need };
     }
+    if (g.kind === "clue") {
+      const d = (this.clues >> g.id) & 1;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "rod") return { have: this.rod ? 1 : 0, need: 1, done: this.rod };
+    if (g.kind === "boat") return { have: this.boat.built ? 1 : 0, need: 1, done: this.boat.built };
+    if (g.kind === "board") return { have: this.boarded ? 1 : 0, need: 1, done: this.boarded };
+    if (g.kind === "catch" || g.kind === "provisions") {
+      const have = g.kind === "catch" ? this.stats.fish : this.foodTotal();
+      const need = scaled(g.need, this.solo);
+      return { have: Math.min(have, need), need, done: have >= need };
+    }
     if (g.kind === "alpha") return { have: this.stats.alpha ? 1 : 0, need: 1, done: !!this.stats.alpha };
     if (g.kind === "deposit" || g.kind === "pop" || g.kind === "grown" || g.kind === "trade" || g.kind === "stock") {
       const have = g.kind === "deposit" ? this.stats.dep : g.kind === "pop" ? this.population : g.kind === "grown" ? this.stats.grown : g.kind === "trade" ? this.stats.trade : this.stored;
@@ -660,7 +711,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, online, x: 0, y: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, online, x: 0, y: 0, boat: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -701,6 +752,7 @@ export class KingdomWorld {
     // меч: у своей овечки локальное переключение главнее ответа сервера в течение секунды
     if (slot !== this.you || this.lastNow - p.armedAt > 1000) p.armed = r[8] !== 0;
     p.hp = typeof r[9] === "number" ? r[9] : MAX_HP;
+    p.boat = typeof r[10] === "number" ? r[10] : 0;
     if (slot === this.you) {
       // своя овечка: сервер лишь поправляет; ang/moving ведёт локальный ввод
       p.tx = x;
@@ -1053,6 +1105,54 @@ export class KingdomWorld {
         }
         break;
       }
+      case "Cl":
+        this.clues |= 1 << (e[1] as number);
+        this.onNote?.({ kind: "clue", id: e[1] as number });
+        break;
+      case "Rd":
+        this.rod = true;
+        this.onNote?.({ kind: "rod" });
+        break;
+      case "Bb":
+        this.boat = { built: true, x: e[1] as number, y: e[2] as number, ang: Math.PI / 2, sang: Math.PI / 2 };
+        this.onNote?.({ kind: "boatBuilt" });
+        break;
+      case "Bm":
+        this.boat.x = e[1] as number;
+        this.boat.y = e[2] as number;
+        this.boat.ang = (((e[3] as number) * Math.PI) / 180) % (Math.PI * 2);
+        break;
+      case "Bd": {
+        const p = this.players[e[1] as number];
+        if (p) p.boat = e[2] as number;
+        if (e[2] !== 0) this.boarded = true;
+        if (e[1] === this.you) {
+          if (e[2] === 1 && p) this.boatAng = p.ang;
+          this.onNote?.({ kind: e[2] === 0 ? "left" : "boarded", role: e[2] as number });
+        }
+        break;
+      }
+      case "Fc":
+        this.fishing.set(e[1] as number, { st: 1, since: now });
+        break;
+      case "Fb":
+        this.fishing.set(e[1] as number, { st: 2, since: now });
+        if (e[1] === this.you) this.onNote?.({ kind: "fishBite" });
+        break;
+      case "Fx":
+        this.fishing.delete(e[1] as number);
+        break;
+      case "Fm":
+        this.fishing.delete(e[1] as number);
+        if (e[1] === this.you) this.onNote?.({ kind: "fishLost" });
+        break;
+      case "Fg": {
+        this.fishing.delete(e[1] as number);
+        this.catches.push({ slot: e[1] as number, code: String(e[2]), born: now });
+        if (this.catches.length > 6) this.catches.shift();
+        if (e[1] === this.you) this.onNote?.({ kind: "fishCaught", code: String(e[2]) });
+        break;
+      }
       case "Em": {
         if (typeof e[2] === "number" && e[2] >= 0 && e[2] < EMOTE.count) this.emotes.set(e[1] as number, { id: e[2], until: now + EMOTE.showMs });
         break;
@@ -1253,9 +1353,54 @@ export class KingdomWorld {
         g.y += (g.ty - g.y) * k;
       }
     }
+    // лодка: курс рисуется плавно; под пилотом - его позиция, иначе стоит на месте; след на воде
+    const pilot = this.players.find((q) => q && q.online && q.boat === 1);
+    if (this.boat.built) {
+      const target = pilot ? pilot.ang : this.boat.ang;
+      let da = target - this.boat.sang;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      this.boat.sang += da * Math.min(1, dt * 8);
+      if (pilot) {
+        this.boat.x = pilot.x;
+        this.boat.y = pilot.y;
+        this.boat.ang = pilot.ang;
+        if (pilot.moving && now - this.wakeAt > 70) {
+          this.wakeAt = now;
+          this.wake.push({ x: pilot.x - Math.cos(this.boat.sang) * 26, y: pilot.y - Math.sin(this.boat.sang) * 26, born: now });
+        }
+      }
+    }
+    let wj = 0;
+    for (let i = 0; i < this.wake.length; i++) if (now - this.wake[i].born < 1800) this.wake[wj++] = this.wake[i];
+    this.wake.length = wj;
+    for (let i = this.catches.length - 1; i >= 0; i--) if (now - this.catches[i].born > 1400) this.catches.splice(i, 1);
     for (const p of this.players) {
       if (!p) continue;
-      if (p.slot === this.you) {
+      if (p.slot === this.you && p.boat > 0) {
+        // в лодке: пассажир идёт за сервером, пилот ведёт лодку сам (тот же поворот и скорость, что на сервере) и мягко сверяется
+        if (p.boat === 1 && p.online && p.hp > 0 && this.inputPw > 0) {
+          let da = this.inputAng - this.boatAng;
+          da = Math.atan2(Math.sin(da), Math.cos(da));
+          this.boatAng += Math.sign(da) * Math.min(Math.abs(da), BOAT.turn * dt);
+          const align = Math.max(0.25, Math.cos(Math.min(Math.abs(da), Math.PI / 2)));
+          const sp = BOAT.speed * this.inputPw * align * dt;
+          [p.x, p.y] = moveWithin(NAV, p.x, p.y, p.x + Math.cos(this.boatAng) * sp, p.y + Math.sin(this.boatAng) * sp);
+          p.ang = this.boatAng;
+          p.moving = true;
+          const ex = p.tx - p.x;
+          const ey = p.ty - p.y;
+          if (Math.hypot(ex, ey) > 40) {
+            const k = 1 - Math.exp(-dt * 3);
+            p.x += ex * k;
+            p.y += ey * k;
+          }
+        } else {
+          p.moving = false;
+          const k = 1 - Math.exp(-dt * 10);
+          p.x += (p.tx - p.x) * k;
+          p.y += (p.ty - p.y) * k;
+        }
+      } else if (p.slot === this.you) {
         if (p.online && !p.stunned && p.hp > 0 && this.inputPw > 0) {
           const nx = p.x + Math.cos(this.inputAng) * this.speed * this.inputPw * dt;
           const ny = p.y + Math.sin(this.inputAng) * this.speed * this.inputPw * dt;
@@ -1375,6 +1520,38 @@ export class KingdomWorld {
   }
 
   /** Всего на складе. */
+  /** Еда на складе (запасы в дорогу), как на сервере. */
+  foodTotal(): number {
+    let n = 0;
+    for (const k in this.store) if (k !== "q" && (k in NEEDS.foodGain || k in FRUIT_HEAL)) n += this.store[k];
+    return n;
+  }
+
+  /** Своя овечка рядом с лодкой (можно сесть). */
+  canBoard(): boolean {
+    const p = this.me;
+    return !!p && this.boat.built && p.boat === 0 && Math.hypot(this.boat.x - p.x, this.boat.y - p.y) <= BOAT.boardRange - 10;
+  }
+
+  /** Можно выйти на берег (в лодке и берег близко). */
+  canLeave(): boolean {
+    const p = this.me;
+    if (!p || !p.boat) return false;
+    let d = Infinity;
+    for (const r of this.walk) {
+      const cx = Math.max(r.x0, Math.min(r.x1, p.x));
+      const cy = Math.max(r.y0, Math.min(r.y1, p.y));
+      d = Math.min(d, Math.hypot(cx - p.x, cy - p.y));
+    }
+    return d <= BOAT.shoreRange - 10;
+  }
+
+  /** Есть удочка и вода рядом: с берега, причала или лодки. */
+  canFish(): boolean {
+    const p = this.me;
+    return !!p && this.rod && p.hp > 0 && distToWater(p.x, p.y) <= FISH.range - 5;
+  }
+
   get stored(): number {
     let n = 0;
     for (const k in this.store) n += this.store[k];

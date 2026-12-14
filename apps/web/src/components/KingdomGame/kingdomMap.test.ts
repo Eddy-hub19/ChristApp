@@ -3,6 +3,7 @@ import * as srv from "../../../../backend/src/kingdom/kingdom.config";
 import * as srvMap from "../../../../backend/src/kingdom/kingdom.map";
 import { BARRACKS_HOUSING, BOSS_CHAPTER, CAMPAIGN_DONE, GUARD_COST, GUARD_HP, GUARD_MAX, LAIRS, LAIR_RADIUS, RESCUE_MS, SIEGE_CHAPTER, STRUCT_HP, WOLF_TYPES, guardPatrol, residentPos, wolfKindOf, FRUIT_HEAL, MARKET, POP, SOLID_RADIUS, marketGet, popCapOf } from "./kingdomMap";
 import { ALPHA_VIEW, CAMPAIGN_TOTAL, TRAP, JOBS, NEEDS, WELL, WELL_SITE, WATER_CODE, jobSlots, CLOCK, dayOf, hourOf, isMarketOpen, isNightHour, outdoorK } from "./kingdomMap";
+import { BOAT, BOAT_DOCK, CLUES, FISH, NAV, ROD, distToWater, waterPoint } from "./kingdomMap";
 import { STORAGE_CAP, STORE_RES, TOOL_COST, TOOL_KEYS, towerRange, toolCost } from "./kingdomMap";
 import { CHAPTERS, LEGACY_NODE_COUNT, SITES, TERRITORIES, generateMap, insideRects, mapHash, moveWithin, nodeActive, scaled, screenToWorldAngle, siteCost, toIso, upgradeCost, villagersOf, walkRects } from "./kingdomMap";
 
@@ -50,13 +51,35 @@ describe("kingdomMap", () => {
   });
 
   it("зеркало данных: площадки, территории, главы (контрольные суммы как на сервере)", () => {
-    expect(SITES.length).toBe(15);
-    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks", "well"]);
-    expect(TERRITORIES.map((t) => t.chapter)).toEqual([1, 2, 3, 4, 7, 13, 15]);
-    expect(CHAPTERS.map((c) => c.rubies)).toEqual([5, 8, 10, 12, 15, 25, 18, 20, 22, 25, 28, 30, 32, 35, 45, 50]);
-    expect(CHAPTERS.flatMap((c) => c.goals).length).toBe(14 + 5 + 5 + 3 + 6 + 2 + 3 + 1 + 2 + 2 + 3);
+    expect(SITES.length).toBe(16);
+    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks", "well", "dock"]);
+    expect(TERRITORIES.map((t) => t.chapter)).toEqual([1, 2, 3, 4, 7, 13, 15, 18]);
+    expect(CHAPTERS.map((c) => c.rubies)).toEqual([5, 8, 10, 12, 15, 25, 18, 20, 22, 25, 28, 30, 32, 35, 45, 50, 55, 60]);
+    expect(CHAPTERS.flatMap((c) => c.goals).length).toBe(srv.CHAPTERS.flatMap((c) => c.goals).length);
+    expect(CHAPTERS.length).toBe(18);
     expect(upgradeCost(SITES[0], 2)).toEqual([["w", 10]]);
     expect(upgradeCost(SITES[9], 3).map(([, n]) => n)).toEqual([36, 44, 18, 15]);
+  });
+
+  it("зеркало этапа 3Б: русло, лодка, рыбалка, улики, глава 18", () => {
+    expect(NAV).toEqual(srv.NAV);
+    expect(BOAT_DOCK).toEqual(srv.BOAT_DOCK);
+    expect(BOAT).toEqual(srv.BOAT);
+    expect(ROD).toEqual(srv.ROD);
+    expect(FISH).toEqual({ range: srv.FISH.range, windowMs: srv.FISH.windowMs, moveCancel: srv.FISH.moveCancel });
+    expect(CLUES).toEqual(srv.CLUES);
+    expect(CHAPTERS).toEqual(srv.CHAPTERS);
+    expect(CAMPAIGN_DONE).toBe(19);
+    expect(TERRITORIES.map((t) => [t.id, t.chapter, t.rect, !!t.bridge])).toEqual(srv.TERRITORIES.map((t) => [t.id, t.chapter, t.rect, !!t.bridge]));
+    expect(Object.fromEntries(STORE_RES.map((r) => [r.code, r.chapter]))).toEqual(Object.fromEntries(Object.entries(srv.STORE_RES).map(([c, v]) => [c, v.unlockChapter])));
+    expect(JOBS).toEqual(srv.JOBS);
+    expect(NEEDS).toEqual(srv.NEEDS);
+    expect(MARKET).toEqual(srv.MARKET);
+    expect(FRUIT_HEAL).toEqual(srv.FRUIT_HEAL);
+    expect(waterPoint(1200, 2000).inside).toBe(true);
+    expect(waterPoint(100, 100).inside).toBe(false);
+    expect(distToWater(1200, 2000)).toBe(0);
+    for (const [x, y] of [[1000, 1500], [1330, 1520], [500, 500], [1700, 2400]]) expect(distToWater(x, y)).toBe(srv.distToWater(x, y));
   });
 
   it("все узлы внутри зоны ходьбы своей территории, закрытые территории неактивны", () => {

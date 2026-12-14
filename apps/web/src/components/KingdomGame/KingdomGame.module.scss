@@ -1472,3 +1472,40 @@ $grass: #5fae4b;
   background-size: 400% 400%;
   background-repeat: no-repeat;
 }
+
+.boatBtn,
+.fishBtn {
+  @include flock-glass(999px);
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.boatBtn {
+  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 126px);
+}
+
+.fishBtn {
+  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 172px);
+}
+
+.fishBite {
+  background: #e8a21a;
+  animation: fishPulse 0.35s ease-in-out infinite alternate;
+}
+
+@keyframes fishPulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}

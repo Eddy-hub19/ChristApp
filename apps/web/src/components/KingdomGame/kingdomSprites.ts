@@ -1286,3 +1286,62 @@ export function wellSprite(): Sprite {
   g.fill();
   return { cv, ax: cx, ay: by, k: 1 / SS };
 }
+
+/** Причал: деревянный настил в изометрии, выходящий в воду, со сваями и бухтой каната. */
+export function dockSprite(): Sprite {
+  const { cv, g } = make(150, 110);
+  const cx = 75;
+  const by = 70;
+  // настил: длинный ромб (вдоль мировой оси y — к воде)
+  const quad = (ox: number, oy: number, w: number, d: number, fill: string) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(cx + ox, by + oy);
+    g.lineTo(cx + ox + w, by + oy + w / 2);
+    g.lineTo(cx + ox + w - d, by + oy + w / 2 + d / 2);
+    g.lineTo(cx + ox - d, by + oy + d / 2);
+    g.closePath();
+    g.fill();
+  };
+  shadow(g, cx, by + 14, 56, 14, 0.18);
+  // боковая стенка
+  g.fillStyle = "#5a3a20";
+  g.beginPath();
+  g.moveTo(cx - 52, by + 26);
+  g.lineTo(cx + 10, by + 57);
+  g.lineTo(cx + 10, by + 65);
+  g.lineTo(cx - 52, by + 34);
+  g.closePath();
+  g.fill();
+  quad(-6, -2, 64, 64, "#b88a52");
+  // доски
+  g.strokeStyle = "rgba(70,42,20,0.55)";
+  g.lineWidth = 1.2;
+  for (let i = 1; i < 8; i++) {
+    const t = i / 8;
+    g.beginPath();
+    g.moveTo(cx - 6 + 64 * t, by - 2 + 32 * t);
+    g.lineTo(cx - 6 + 64 * t - 64, by - 2 + 32 * t + 32);
+    g.stroke();
+  }
+  // сваи
+  g.fillStyle = "#4a2f18";
+  for (const [px, py] of [
+    [cx - 60, by + 28],
+    [cx - 28, by + 44],
+    [cx + 4, by + 58],
+    [cx + 50, by + 30],
+  ]) {
+    g.fillRect(px - 3, py - 12, 6, 22);
+    g.fillStyle = "#6b4526";
+    g.fillRect(px - 3, py - 12, 6, 3);
+    g.fillStyle = "#4a2f18";
+  }
+  // бухта каната
+  g.strokeStyle = "#d9c58a";
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(cx + 18, by + 14, 7, 3.5, 0, 0, Math.PI * 2);
+  g.stroke();
+  return { cv, ax: cx - 24, ay: by + 2, k: 1 / SS };
+}
