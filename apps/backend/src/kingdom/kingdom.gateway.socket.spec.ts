@@ -123,6 +123,7 @@ describe('KingdomGateway: два реальных сокета', () => {
     const rooms = [...((gw.manager as any).rooms.values() as Iterable<any>)];
     const r = rooms[rooms.length - 1].room as any;
     r.setChapter(9);
+    r.clockBase = 12 * 30_000; // полдень: рынок открыт
     r.sites[1] = { have: {}, built: true, level: 1, stock: 0 };
     r.sites[12] = { have: {}, built: true, level: 1, stock: 0 };
     for (const p of r.players) {

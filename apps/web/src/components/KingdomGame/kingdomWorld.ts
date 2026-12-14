@@ -1,5 +1,10 @@
 import type { Sfx } from "./kingdomSound";
 import {
+  CLOCK,
+  dayOf,
+  darknessOf,
+  hourOf,
+  isMarketOpen,
   PLAYER_SPEED,
   SOLID_RADIUS,
   reachOf,
@@ -137,6 +142,8 @@ export interface WelcomeMsg {
   residents?: number[][];
   /** Серверный тик на момент welcome (шкала времени жителей и патруля). */
   tick?: number;
+  /** Игровые часы на начало серверного времени комнаты (мс): часы = clock + srvNow. */
+  clock?: number;
   /** Итоги за всё время: [убито волков, спасено, обменов, выросло малышей, волн осады]. */
   life?: Record<string, number>;
   /** Стражники: [id, x, y, hp, состояние, режим]. */
@@ -386,10 +393,11 @@ export class KingdomWorld {
     this.popCapServer = w.popCap ?? 0;
     if (w.life) this.life = { kills: w.life.kills ?? 0, resc: w.life.resc ?? 0, trades: w.life.trades ?? 0, grown: w.life.grown ?? 0, waves: w.life.waves ?? 0 };
     if (typeof w.tick === "number") this.off = now - w.tick * TICK_MS;
+    if (typeof w.clock === "number") this.clockBase = w.clock;
     this.guards = (w.guards ?? []).map((g) => ({ id: g[0], x: g[1], y: g[2], tx: g[1], ty: g[2], hp: g[3], st: g[4], mode: g[5] ?? 0 }));
     for (const [id, hp] of w.structs ?? []) if (id >= 0 && id < this.structHp.length) this.structHp[id] = hp;
     if (w.siege) this.siege = { wave: w.siege[0] ?? 0, total: w.siege[1] ?? 0, left: w.siege[2] ?? 0, night: w.siege[3] === 1 };
-    this.nightK = this.siege.night ? 1 : 0;
+    this.nightK = Math.max(this.siege.night ? 1 : 0, this.off === null ? 0 : darknessOf(this.hour(now)));
     this.you = w.you;
     this.chapter = w.chapter;
     this.cap = w.cap;
@@ -417,6 +425,27 @@ export class KingdomWorld {
     return this.residents.length + this.guards.length;
   }
 
+  /** Игровые часы королевства на начало серверного времени (из welcome); по умолчанию 07:00 первого дня. */
+  clockBase = (CLOCK.startHour / 24) * CLOCK.dayMs;
+
+  /** Игровое время (мс с начала первого дня) в момент локального `now`. Одинаково у обоих игроков: идёт от серверного тика. */
+  clockMs(now: number): number {
+    return this.clockBase + this.srvNow(now);
+  }
+
+  /** Час суток 0..24. */
+  hour(now: number): number {
+    return hourOf(this.clockMs(now));
+  }
+
+  day(now: number): number {
+    return dayOf(this.clockMs(now));
+  }
+
+  marketOpen(now: number): boolean {
+    return isMarketOpen(this.hour(now));
+  }
+
   /** Серверное время комнаты (мс) в момент локального `now`: по ней идут жители и патруль. */
   srvNow(now: number): number {
     return this.off === null ? 0 : now - this.off;
@@ -441,8 +470,8 @@ export class KingdomWorld {
     if (!home || !this.sites[r.home]?.built) return false;
     const works = this.workList();
     const work = !r.kid && works.length ? works[(r.id * 3 + 1) % works.length] : home;
-    residentPos(r.id, r.kid, home.x, home.y, home.territory, work.x, work.y, work.territory, T);
-    return true;
+    residentPos(r.id, r.kid, home.x, home.y, home.territory, work.x, work.y, work.territory, T, hourOf(this.clockBase + T));
+    return RESIDENT_POS.o >= 0.05;
   }
 
   private worksKey = "";
@@ -1131,7 +1160,7 @@ export class KingdomWorld {
     }
     const rt = this.off === null ? 0 : now - this.off - this.delay;
     // ночь осады: затемнение плавное
-    const nk = this.siege.night ? 1 : 0;
+    const nk = Math.max(this.siege.night ? 1 : 0, this.off === null ? 0 : darknessOf(this.hour(now)));
     this.nightK += Math.max(-dt * 0.5, Math.min(dt * 0.5, nk - this.nightK));
     for (const g of this.guards) {
       if (g.mode === 1 && g.st === 0) {

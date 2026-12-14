@@ -429,6 +429,27 @@ export const ALPHA = {
   helpersSolo: 1,
 } as const;
 
+/** Игровые часы королевства: сутки 12 реальных минут, время идёт только пока в комнате есть игроки. Час 0..24. */
+export const CLOCK = {
+  dayMs: 720_000,
+  /** Новое королевство начинается в 07:00 первого дня. */
+  startHour: 7,
+  /** Рынок открыт [open, close). */
+  marketOpen: 8,
+  marketClose: 18,
+  /** Ночь (волки активнее, жители спят): [nightFrom, 24) и [0, nightTo). */
+  nightFrom: 22,
+  nightTo: 6,
+  /** Во сколько раз реже/чаще обычные набеги днём и ночью. */
+  dayWolfMul: 1.15,
+  nightWolfMul: 0.7,
+} as const;
+export const CLOCK_START_MS = (CLOCK.startHour / 24) * CLOCK.dayMs;
+export const hourOf = (clockMs: number): number => (((clockMs % CLOCK.dayMs) + CLOCK.dayMs) % CLOCK.dayMs / CLOCK.dayMs) * 24;
+export const dayOf = (clockMs: number): number => Math.floor(clockMs / CLOCK.dayMs) + 1;
+export const isMarketOpen = (hour: number): boolean => hour >= CLOCK.marketOpen && hour < CLOCK.marketClose;
+export const isNightHour = (hour: number): boolean => hour >= CLOCK.nightFrom || hour < CLOCK.nightTo;
+
 /** Осада главы 14: размеры волн (кооператив), множитель для соло берётся из SOLO.wolfMaxMul, пауза между волнами, подготовка. */
 export const SIEGE = { chapter: 14, waves: [3, 4, 5], prepMs: 20_000, gapMs: 8000 } as const;
 

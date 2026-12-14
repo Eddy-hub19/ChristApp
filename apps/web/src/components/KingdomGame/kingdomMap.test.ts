@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as srv from "../../../../backend/src/kingdom/kingdom.config";
 import * as srvMap from "../../../../backend/src/kingdom/kingdom.map";
 import { BARRACKS_HOUSING, BOSS_CHAPTER, CAMPAIGN_DONE, GUARD_COST, GUARD_HP, GUARD_MAX, LAIRS, LAIR_RADIUS, RESCUE_MS, SIEGE_CHAPTER, STRUCT_HP, WOLF_TYPES, guardPatrol, residentPos, wolfKindOf, FRUIT_HEAL, MARKET, POP, SOLID_RADIUS, marketGet, popCapOf } from "./kingdomMap";
+import { CLOCK, dayOf, hourOf, isMarketOpen, isNightHour, outdoorK } from "./kingdomMap";
 import { STORAGE_CAP, STORE_RES, TOOL_COST, TOOL_KEYS, towerRange, toolCost } from "./kingdomMap";
 import { CHAPTERS, LEGACY_NODE_COUNT, SITES, TERRITORIES, generateMap, insideRects, mapHash, moveWithin, nodeActive, scaled, screenToWorldAngle, siteCost, toIso, upgradeCost, villagersOf, walkRects } from "./kingdomMap";
 
@@ -152,13 +153,27 @@ describe("этап 3: зеркало серверного конфига", () =>
     for (const id of [1, 2, 7, 19]) {
       for (const T of [0, 1234, 55_000, 3_600_000]) {
         const kid = id % 2 === 0;
-        const a = { ...residentPos(id, kid, 690, 760, 0, 1000, 400, 0, T) };
-        const b = { ...srvMap.residentPos(id, kid, 690, 760, 0, 1000, 400, 0, T) };
-        expect(a).toEqual(b);
+        for (const hour of [0, 3, 5.9, 6.3, 12, 20.6, 21.4, 23.5]) {
+          const a = { ...residentPos(id, kid, 690, 760, 0, 1000, 400, 0, T, hour) };
+          const b = { ...srvMap.residentPos(id, kid, 690, 760, 0, 1000, 400, 0, T, hour) };
+          expect(a).toEqual(b);
+        }
         expect({ ...guardPatrol(id, T, 1060, 470) }).toEqual({ ...srvMap.guardPatrol(id, T, 1060, 470) });
       }
     }
     expect(lairRouteSafe()).toBe(true);
+  });
+  it("игровые часы совпадают с сервером: сутки, рынок, ночь, расписание жителей", () => {
+    expect(CLOCK).toEqual({ dayMs: srv.CLOCK.dayMs, startHour: srv.CLOCK.startHour, marketOpen: srv.CLOCK.marketOpen, marketClose: srv.CLOCK.marketClose, nightFrom: srv.CLOCK.nightFrom, nightTo: srv.CLOCK.nightTo });
+    for (const ms of [0, 1, 215_000, 360_000, 719_999, 720_000, 5_000_000]) {
+      expect(hourOf(ms)).toBe(srv.hourOf(ms));
+      expect(dayOf(ms)).toBe(srv.dayOf(ms));
+    }
+    for (let h = 0; h < 24; h += 0.25) {
+      expect(isMarketOpen(h)).toBe(srv.isMarketOpen(h));
+      expect(isNightHour(h)).toBe(srv.isNightHour(h));
+      for (const id of [1, 2, 5, 9, 33]) expect(outdoorK(h, id)).toBe(srvMap.outdoorK(h, id));
+    }
   });
   it("зона ходьбы: тёмные острова открываются главами 13 и 15", () => {
     expect(insideRects(LAIRS[1].x, LAIRS[1].y, walkRects(12))).toBe(false);

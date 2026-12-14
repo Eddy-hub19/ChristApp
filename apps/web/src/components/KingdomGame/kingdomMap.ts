@@ -503,8 +503,34 @@ export const structMaxOf = (type: BuildingType, level: number) => (type === "tow
 export const lairForChapter = (chapter: number) => (chapter >= LAIRS[1].chapter ? 1 : 0);
 
 /** Позиция жителя: чистая функция id и времени комнаты T (мс); сервер считает так же (kingdom.map.ts residentPos). Пишет в RESIDENT_POS. */
-export const RESIDENT_POS = { x: 0, y: 0, a: 0 };
-export function residentPos(id: number, kid: boolean, hx: number, hy: number, htr: number, wx: number, wy: number, wtr: number, T: number) {
+export const RESIDENT_POS = { x: 0, y: 0, a: 0, o: 1 };
+
+/** Игровые часы (зеркало CLOCK сервера): сутки 12 реальных минут, рынок 08:00-18:00, ночь 22:00-06:00. */
+export const CLOCK = { dayMs: 720_000, startHour: 7, marketOpen: 8, marketClose: 18, nightFrom: 22, nightTo: 6 } as const;
+export const hourOf = (clockMs: number): number => (((clockMs % CLOCK.dayMs) + CLOCK.dayMs) % CLOCK.dayMs / CLOCK.dayMs) * 24;
+export const dayOf = (clockMs: number): number => Math.floor(clockMs / CLOCK.dayMs) + 1;
+export const isMarketOpen = (hour: number): boolean => hour >= CLOCK.marketOpen && hour < CLOCK.marketClose;
+export const isNightHour = (hour: number): boolean => hour >= CLOCK.nightFrom || hour < CLOCK.nightTo;
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** Доля «на улице» у жителя (зеркало outdoorK сервера). */
+export function outdoorK(h: number, id: number): number {
+  const j = ((id * 37) % 10) / 20;
+  return smooth(5.6 + j, 6.2 + j, h) * (1 - smooth(20.4 + j * 0.6, 21.2 + j * 0.6, h));
+}
+/** Затемнение мира по часу: 0 днём, плавно к 1 к 21:30, обратно к 7:30. */
+export function darknessOf(h: number): number {
+  return h >= 12 ? smooth(17.5, 21.5, h) : 1 - smooth(5, 7.5, h);
+}
+/** Тёплый оттенок рассвета/заката: 0..1 (пик около 19:30 и 6:30). */
+export function warmthOf(h: number): number {
+  const d = darknessOf(h);
+  const mid = 1 - Math.abs(d - 0.5) * 2;
+  return h > 4 && h < 9 ? mid : h > 16 && h < 22 ? mid : 0;
+}
+export function residentPos(id: number, kid: boolean, hx: number, hy: number, htr: number, wx: number, wy: number, wtr: number, T: number, hour = 12) {
   const v = id;
   const sameIsle = wtr === htr;
   const tx = kid || !sameIsle ? hx : wx;
@@ -521,6 +547,14 @@ export function residentPos(id: number, kid: boolean, hx: number, hy: number, ht
   RESIDENT_POS.x = hx + 70 + ox + (tx - hx - 70 - ox) * e + (toHome ? Math.cos(T / 1900 + v) * 50 * wob : 0);
   RESIDENT_POS.y = hy + 60 + oy + (ty - hy - 60 - oy) * e + (toHome ? Math.sin(T / 1300 + v) * 36 * wob : 0);
   RESIDENT_POS.a = Math.atan2((ty - hy) * dir, (tx - hx) * dir);
+  const o = outdoorK(hour, id);
+  RESIDENT_POS.o = o;
+  if (o < 1) {
+    const dx = hx + 40;
+    const dy = hy + 56;
+    RESIDENT_POS.x = dx + (RESIDENT_POS.x - dx) * o;
+    RESIDENT_POS.y = dy + (RESIDENT_POS.y - dy) * o;
+  }
   return RESIDENT_POS;
 }
 

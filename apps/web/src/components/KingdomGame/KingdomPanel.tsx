@@ -247,7 +247,8 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     const maxLots = Math.max(1, Math.min(MARKET.maxLots, Math.floor((world.store[give] ?? 0) / MARKET.lot)));
     const n = Math.min(lots, maxLots);
     const got = marketGet(give, get, n);
-    const ok = give !== get && got > 0 && (world.store[give] ?? 0) >= MARKET.lot * n;
+    const open = world.marketOpen(nowMs);
+    const ok = open && give !== get && got > 0 && (world.store[give] ?? 0) >= MARKET.lot * n;
     const pick = (cur: string, set: (c: string) => void) => (
       <span className={styles.chooser}>
         {list.map((c) => (
@@ -260,6 +261,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     );
     return (
       <>
+        {open ? null : <p className={styles.closed}>{t("panel.marketClosed")}</p>}
         <p className={styles.line}>{t("panel.marketGive")}</p>
         {pick(give, (c) => setGive(c))}
         <p className={styles.line}>{t("panel.marketGet")}</p>

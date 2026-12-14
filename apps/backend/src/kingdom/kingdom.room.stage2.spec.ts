@@ -17,6 +17,7 @@ const put = (r: KingdomRoom, uid: string, x: number, y: number) => {
 const nearSite = (r: KingdomRoom, uid: string, id: number) => put(r, uid, SITES[id].x, SITES[id].y + 60);
 function setup(mode: 'solo' | 'coop' = 'coop', chapter = 7) {
   const r = new KingdomRoom(4242, () => 0.1, mode);
+  r.clockBase = 12 * 30_000; // полдень: рынок открыт
   r.addPlayer('a', 'A', 0);
   r.setOnline('a', true);
   if (mode === 'coop') {

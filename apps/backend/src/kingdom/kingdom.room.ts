@@ -23,6 +23,12 @@ import {
   maxLevelOf,
   STORAGE_BAG_LEVELS,
   ALPHA,
+  CLOCK,
+  CLOCK_START_MS,
+  hourOf,
+  dayOf,
+  isMarketOpen,
+  isNightHour,
   MAX_VILLAGERS,
   HOUSE_REST_COOLDOWN_MS,
   PRODUCTION,
@@ -63,7 +69,7 @@ const PICK = 2;
 const BAG = 3;
 
 /** Результат `use`: ok - зроблено; bad - некоректний запит; far - далеко; poor - не вистачає ресурсів на складі; cap - склад/рюкзак повні; none - нема що переносити; cooldown; locked - не відкрито/не збудовано/глава. */
-export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked';
+export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked' | 'closed';
 export type Tools = [number, number, number, number];
 const RES_OF_NODE: Partial<Record<NodeKind, ResType>> = { tree: 'wood', rock: 'stone', bush: 'food', ore: 'iron' };
 const STORAGE_SITE = 1;
@@ -250,6 +256,8 @@ export interface PersistedRoom {
   /** Следующий id жителя и мс до следующего рождения. */
   nextRes?: number;
   popIn?: number;
+  /** Игровые часы королевства, мс с начала первого дня. Нет в старых сохранениях: начинается 07:00 первого дня. */
+  clock?: number;
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
   mode?: KingdomMode;
   /** Спільний склад: код ресурсу -> кількість. Немає в старих збереженнях. */
@@ -357,6 +365,10 @@ export class KingdomRoom {
   private structHit: number[];
   private structAt = 0;
   /** Планировщики событий: следующий похититель, пауза после похищения, проклятие (глава 15), осада. */
+  /** Игровые часы: `clockBase + time`; время идёт только пока есть игроки (step без игроков не тикает). */
+  clockBase: number = CLOCK_START_MS;
+  /** Кто из показанных жителей сейчас дома (спит/ещё не вышел): не цель для волков. */
+  shownIn: boolean[] = [];
   private kidnapAt = 20_000;
   /** Последние похищенные жители: их не хватаем снова, пока есть другие. */
   private recentTaken: number[] = [];
@@ -498,6 +510,7 @@ export class KingdomRoom {
     }
     room.nextResId = Math.max(p.nextRes ?? 1, ...room.residents.map((r) => r.id + 1), 1);
     room.popAt = Math.max(0, p.popIn ?? 0);
+    if (typeof p.clock === 'number' && Number.isFinite(p.clock) && p.clock >= 0) room.clockBase = p.clock;
     room.syncHomes(true);
     // стражники, здоровье строений, проклятые волки (волки не сохраняются: проклятый житель возвращается волком в логове)
     room.nextGuardId = Math.max(p.nextGuard ?? 1, 1);
@@ -554,6 +567,7 @@ export class KingdomRoom {
       life: { ...this.life },
       nextRes: this.nextResId,
       popIn: Math.max(0, Math.round(this.popAt - this.time)),
+      clock: Math.round(this.clock()),
       mode: this.mode,
       store: { ...this.store },
       tools: [...this.tools],
@@ -1259,6 +1273,7 @@ export class KingdomRoom {
   /** Обмен на рынке `[site, 'x', from, to?]`: `a` = `${from}${to}` двумя символами, `b` = число партий. Оплата и получение - через общий склад, атомарно. */
   private trade(pair: unknown, lotsRaw: unknown): UseResult {
     if (typeof pair !== 'string' || pair.length !== 2 || typeof lotsRaw !== 'number' || !Number.isInteger(lotsRaw)) return 'bad';
+    if (!this.marketOpen()) return 'closed';
     const from = pair[0];
     const to = pair[1];
     const lots = lotsRaw;
@@ -1387,7 +1402,25 @@ export class KingdomRoom {
   }
 
   /** Показываемые жители (не больше POP.active: малыши первыми, затем взрослые; только дома или раненые) и их позиции в момент T. Клиент считает так же. */
+  /** Игровое время королевства, мс. */
+  clock(): number {
+    return this.clockBase + this.time;
+  }
+
+  hour(): number {
+    return hourOf(this.clock());
+  }
+
+  day(): number {
+    return dayOf(this.clock());
+  }
+
+  marketOpen(): boolean {
+    return isMarketOpen(this.hour());
+  }
+
   private refreshShown(T: number) {
+    const hour = this.hour();
     this.shown.length = 0;
     for (const r of this.residents) if (r.kid && r.st <= RES_WOUNDED && this.shown.length < POP.active) this.shown.push(r);
     for (const r of this.residents) if (!r.kid && r.st <= RES_WOUNDED && this.shown.length < POP.active) this.shown.push(r);
@@ -1396,9 +1429,10 @@ export class KingdomRoom {
       const r = this.shown[i];
       const home = SITES[r.home];
       const work = !r.kid && works.length ? works[(r.id * 3 + 1) % works.length] : home;
-      const P = residentPos(r.id, r.kid, home.x, home.y, home.territory, work.x, work.y, work.territory, T);
+      const P = residentPos(r.id, r.kid, home.x, home.y, home.territory, work.x, work.y, work.territory, T, hour);
       this.shownX[i] = P.x;
       this.shownY[i] = P.y;
+      this.shownIn[i] = P.o < 0.15;
     }
   }
 
@@ -1527,7 +1561,7 @@ export class KingdomRoom {
       } else if (cls === 'resident') {
         if (w.kind === 'kidnapper' && !this.canGrab(T)) continue;
         for (let i = 0; i < this.shown.length; i++) {
-          if (this.shown[i].st !== RES_OK) continue;
+          if (this.shown[i].st !== RES_OK || this.shownIn[i]) continue;
           if (w.kind === 'kidnapper' && (T < w.retryAt || !this.grabbable(this.shown[i], T, this.shown))) continue;
           const d = Math.hypot(this.shownX[i] - w.x, this.shownY[i] - w.y);
           if (d < bd) [bd, bi, bx, by] = [d, i, this.shownX[i], this.shownY[i]];
@@ -1959,7 +1993,7 @@ export class KingdomRoom {
     const need = this.rescueNeed();
     if (goalCh && this.stats.resc < need) {
       this.refreshShown(T);
-      const i = this.shown.findIndex((r) => this.grabbable(r, T, this.shown));
+      const i = this.shown.findIndex((r, k) => !this.shownIn[k] && this.grabbable(r, T, this.shown));
       if (i >= 0) {
         const rx = this.shownX[i];
         const ry = this.shownY[i];
@@ -2145,7 +2179,9 @@ export class KingdomRoom {
     const W = KINGDOM.wolf;
     if (T < this.nextWolfAt) return;
     const wave = this.wave();
-    this.nextWolfAt = T + (this.solo ? wave.everyMs * SOLO.wolfEveryMul : wave.everyMs);
+    // ночью набеги чаще, днём немного реже; число волков в набеге прежнее
+    const dayMul = isNightHour(this.hour()) ? CLOCK.nightWolfMul : CLOCK.dayWolfMul;
+    this.nextWolfAt = T + (this.solo ? wave.everyMs * SOLO.wolfEveryMul : wave.everyMs) * dayMul;
     // во время осады волны идут по сценарию, обычные не появляются
     if (this.chapter === SIEGE.chapter && this.stats.wave < this.siegeNeed()) return;
     const maxNow = this.solo ? Math.max(1, Math.ceil(wave.max * SOLO.wolfMaxMul)) : wave.max;
@@ -2329,6 +2365,7 @@ export class KingdomRoom {
       sites: this.sites.map((s, id) => ({ id, have: s.have, built: s.built, level: s.level, stock: s.stock })),
       stats: this.statsRow(),
       tick: this.tick,
+      clock: Math.round(this.clockBase),
       life: { ...this.life },
       residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st, r.hp, r.lair, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(0, Math.round(r.until - this.time)) : 0, r.carrier]),
       guards: this.guardRows(),

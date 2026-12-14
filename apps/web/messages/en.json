@@ -3426,7 +3426,10 @@
       "eat": "Eat: restore health",
       "population": "Residents: {n} of {cap}",
       "siege": "Night siege",
-      "siegeWave": "Wave {n}/{total}"
+      "siegeWave": "Wave {n}/{total}",
+      "day": "Day {n}",
+      "marketOpen": "Market open (8:00-18:00)",
+      "marketClosed": "Market closed: open 8:00-18:00"
     },
     "task": {
       "house": "Build the first house",
@@ -3755,7 +3758,8 @@
       "cap": "No room left",
       "none": "Nothing to do",
       "cooldown": "Wait a bit",
-      "locked": "Not available yet"
+      "locked": "Not available yet",
+      "closed": "The market is closed right now (open 8:00-18:00)"
     },
     "panel": {
       "useHint": "Tap the button to interact",
@@ -3812,7 +3816,8 @@
       "hire": "Hire guard",
       "hireNoRoom": "Not enough housing: upgrade houses.",
       "guardsFull": "All guard posts are taken",
-      "barracksHint": "Guards patrol, hit wolves and rest in the barracks when hurt."
+      "barracksHint": "Guards patrol, hit wolves and rest in the barracks when hurt.",
+      "marketClosed": "The market is closed. Come back between 8:00 and 18:00."
     },
     "alert": {
       "title": "Sheep #{n} abducted",

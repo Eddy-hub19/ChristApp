@@ -281,6 +281,28 @@ describe("KingdomWorld", () => {
     expect(w.slams).toEqual([{ x: 500, y: 600, r: 96, from: 5000, until: 6300 }]);
   });
 
+  it("часы: идут от серверного тика, одинаковы у двух клиентов; жители ночью дома, днём на улице", () => {
+    const mk = () => new KingdomWorld(welcome({ tick: 100, clock: 12 * 30_000, sites: [{ id: 0, have: {}, built: true, level: 1 }], residents: [[1, 0, 0, 0, 4, 0, 0, 0]] }), 1000);
+    const a = mk();
+    const b = mk();
+    expect(a.hour(1000)).toBeCloseTo(12 + 10 / 30, 2); // 100 тиков = 10 с = 1/3 часа после полудня
+    expect(a.hour(1000 + 30_000)).toBeCloseTo(a.hour(1000) + 1, 6);
+    expect(b.hour(31_000)).toBe(a.hour(31_000));
+    expect(a.day(1000)).toBe(1);
+    expect(a.marketOpen(1000)).toBe(true);
+    // 19:00 рынок закрыт, 02:00 следующего дня - ночь, день 2
+    const late = new KingdomWorld(welcome({ tick: 0, clock: 19 * 30_000 }), 0);
+    expect(late.marketOpen(0)).toBe(false);
+    const dead = new KingdomWorld(welcome({ tick: 0, clock: 26 * 30_000, sites: [{ id: 0, have: {}, built: true, level: 1 }], residents: [[1, 0, 0, 0, 4, 0, 0, 0]] }), 0);
+    expect(dead.day(0)).toBe(2);
+    expect(dead.shownResidents().length).toBe(1);
+    expect(dead.residentAt(dead.shownResidents()[0], dead.srvNow(0))).toBe(false); // спит
+    expect(a.residentAt(a.shownResidents()[0], a.srvNow(1000))).toBe(true);
+    // затемнение растёт к ночи
+    expect(dead.nightK).toBeGreaterThan(0.9);
+    expect(a.nightK).toBe(0);
+  });
+
   it("жители: welcome, рождение (N), рост (Y), население и вместимость", () => {
     const w = new KingdomWorld(
       welcome({ chapter: 8, sites: [{ id: 0, have: {}, built: true, level: 1 }, { id: 3, have: {}, built: true, level: 2 }], residents: [[1, 0, 0, 0], [2, 0, 0, 0], [3, 0, 3, 0]] }),

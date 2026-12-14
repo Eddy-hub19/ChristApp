@@ -1,6 +1,6 @@
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite,
@@ -269,6 +269,7 @@ export class KingdomRenderer {
       this.add(P.x + P.y + 2, 6, gi, null, P.x, P.y, world.guards[gi].mode === 1 ? Math.atan2(world.guards[gi].ty - world.guards[gi].y, world.guards[gi].tx - world.guards[gi].x) : 0);
     }
     this.overlays.length = 0;
+    this.lights.length = 0;
     this.plate = null;
     this.names = opts.names ?? this.names;
     this.useHint = opts.useHint ?? "";
@@ -290,6 +291,7 @@ export class KingdomRenderer {
 
     this.effects(world, A, now);
     this.night(world, now);
+    for (const l of this.lights) l();
     if (opts.hint) this.hint(world, now);
     this.cw = null;
     this.ca = null;
@@ -466,6 +468,7 @@ export class KingdomRenderer {
       const age = now - st.builtAt;
       const pop = st.builtAt && age < 600 ? 1 + 0.18 * Math.sin((age / 600) * Math.PI) : 1;
       this.sprite(spr, def.x, def.y, pop);
+      if (def.type === "house" && world.nightK > 0.12) this.houseNight(world, id, X, Y, top, now);
       // здоровье строения обороны: полоска над крышей, когда оно повреждено, и «дымок» у сломанного
       const sh = world.structOf(id);
       if (sh && (sh[0] < sh[1] || world.structHp[id] === 0)) {
@@ -1024,6 +1027,49 @@ export class KingdomRenderer {
     }
   }
 
+  private lights: (() => void)[] = [];
+
+  /** Ночью в окне дома тёплый свет, а когда в доме спят - «z Z» над крышей. Рисуется после затемнения, поэтому светится. */
+  private houseNight(world: KingdomWorld, id: number, X: number, Y: number, top: number, now: number) {
+    const z = this.zoom;
+    if (X < -120 || X > this.W + 120 || Y < -60 || Y > this.H + 260) return;
+    const k = Math.min(1, (world.nightK - 0.12) / 0.5);
+    const hour = world.hour(now);
+    let asleep = false;
+    for (const r of world.residentsOf(id)) if (outdoorK(hour, r.id) < 0.05) asleep = true;
+    this.lights.push(() => {
+      const c = this.ctx;
+      const wx = X - 31 * z;
+      const wy = Y - 18.5 * z;
+      const g = c.createRadialGradient(wx, wy, 1, wx, wy, 46 * z);
+      g.addColorStop(0, `rgba(255,214,120,${0.55 * k})`);
+      g.addColorStop(1, "rgba(255,214,120,0)");
+      c.fillStyle = g;
+      c.fillRect(wx - 48 * z, wy - 48 * z, 96 * z, 96 * z);
+      c.fillStyle = `rgba(255,232,150,${0.95 * k})`;
+      c.beginPath();
+      c.moveTo(wx - 9 * z, wy + 2 * z);
+      c.lineTo(wx + 9 * z, wy + 11 * z);
+      c.lineTo(wx + 9 * z, wy - 7 * z);
+      c.lineTo(wx - 9 * z, wy - 16 * z);
+      c.closePath();
+      c.fill();
+      if (asleep) {
+        const t = now / 900 + id;
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        for (let i = 0; i < 3; i++) {
+          const ph = (t + i / 3) % 1;
+          c.globalAlpha = Math.sin(ph * Math.PI) * 0.9 * k;
+          c.fillStyle = "#dfe9ff";
+          c.font = `800 ${(9 + i * 3) * z}px system-ui, sans-serif`;
+          c.fillText(i === 2 ? "Z" : "z", X + (10 + ph * 22) * z, Y - top - (4 + ph * 26) * z);
+        }
+        c.globalAlpha = 1;
+      }
+    });
+  }
+
   private warn = new Map<number, number>();
 
   /** Тревожный «!» над овечкой, к которой бежит похититель. */
@@ -1354,8 +1400,14 @@ export class KingdomRenderer {
   /** Ночь осады: мир темнеет, вокруг своей овечки остаётся светлый круг. */
   private night(world: KingdomWorld, now: number) {
     const k = world.nightK;
-    if (k < 0.02) return;
     const c = this.ctx;
+    const warm = warmthOf(world.hour(now));
+    if (warm > 0.02) {
+      // рассвет и закат: тёплая дымка
+      c.fillStyle = `rgba(255,150,70,${0.13 * warm})`;
+      c.fillRect(0, 0, this.W, this.H);
+    }
+    if (k < 0.02) return;
     const me = world.me;
     const cx = me ? this.scrPt(me.x, me.y).X : this.W / 2;
     const cy = me ? this.scrPt(me.x, me.y).Y : this.H / 2;

@@ -1429,3 +1429,12 @@ $grass: #5fae4b;
 .bagDanger {
   background: rgba(200, 70, 60, 0.7) !important;
 }
+
+.pillClock {
+  white-space: nowrap;
+}
+
+.dim {
+  opacity: 0.35;
+  filter: grayscale(1);
+}

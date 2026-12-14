@@ -26,7 +26,7 @@ import {
   type KingdomListItem,
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
-import { CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { playSfx, setSoundOn, soundOn, unlockSound } from "./kingdomSound";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
@@ -67,6 +67,11 @@ interface GoalView {
 
 interface Hud {
   carried: number;
+  /** Игровые часы: номер дня, «ЧЧ:ММ», открыт ли рынок, ночь ли. */
+  day: number;
+  time: string;
+  market: boolean;
+  night: boolean;
   cap: number;
   partnerOnline: boolean;
   partnerName: string;
@@ -88,7 +93,7 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
   for (const c of ["a", "p", "b"]) {
@@ -129,7 +134,10 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
     });
   const partner = w.players.find((p) => p && p.slot !== w.you);
   const goals = (CHAPTERS[w.chapter - 1]?.goals ?? []).map((g) => w.goalProgress(g));
-  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, alerts, siege: { ...w.siege }, h: w.health() };
+  const hr = w.hour(now);
+  const hh = Math.floor(hr);
+  const clock = { day: w.day(now), time: `${String(hh).padStart(2, "0")}:${String(Math.floor((hr - hh) * 60)).padStart(2, "0")}`, market: isMarketOpen(hr), night: isNightHour(hr) };
+  return { ...clock, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -1098,6 +1106,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             {hud.siege.left > 0 ? ` · 🐺${hud.siege.left}` : ""}
           </span>
         ) : null}
+        <span className={`${styles.pill} ${styles.pillClock}`} title={hud.market ? t("hud.marketOpen") : t("hud.marketClosed")}>
+          <span aria-hidden>{hud.night ? "🌙" : "☀️"}</span> {hud.time} · {t("hud.day", { n: hud.day })} <span aria-hidden className={hud.market ? "" : styles.dim}>🛒</span>
+        </span>
         <button type="button" className={`${styles.pill} ${styles.pillBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
           <Backpack size={14} /> {hud.carried}/{hud.cap}
         </button>
