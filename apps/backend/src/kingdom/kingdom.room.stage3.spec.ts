@@ -3,6 +3,7 @@ import { insideRects, walkRects } from './kingdom.map';
 import { KingdomRoom, RES_CURSED, RES_OK, RES_TAKEN, RES_WOUNDED, type Resident, type Wolf } from './kingdom.room';
 
 const DT = 1000 / KINGDOM.tickHz;
+const NEEDS_TICK = 5000;
 const setCh = (r: KingdomRoom, n: number) => (r as any).setChapter(n);
 const built = (r: KingdomRoom, id: number, level = 1) => {
   r.sites[id] = { have: {}, built: true, level, stock: 0 };
@@ -103,6 +104,13 @@ describe('этап 3: типы волков и урон', () => {
     r.wolves = [];
     run(r, RAID.woundMs + 1000);
     expect(res.st).toBe(RES_OK);
+    // сердечки сами не возвращаются: встал на ноги с 1, дальше лечит еда со склада
+    expect(res.hp).toBe(1);
+    r.store = { f: 60 };
+    (r as any).popAt = 1e12; // без рождений
+    quiet(r);
+    r.wolves = [];
+    run(r, 5 * NEEDS_TICK * 4);
     expect(res.hp).toBe(POP.hpAdult);
     expect(r.residents.length).toBe(total);
   });
@@ -326,6 +334,11 @@ describe('этап 3: казарма и стражники', () => {
     (r as any).hurtGuard(g, 1, r.time);
     expect(g.st).toBe(1);
     run(r, GUARD.recoverMs[0] + 500);
+    // без еды на складе стражник остаётся в казарме: сердечки сами не растут
+    expect(g.st).toBe(1);
+    expect(g.hp).toBe(1);
+    r.store = { f: 20 };
+    run(r, 40_000);
     expect(g.st).toBe(0);
     expect(g.hp).toBe(GUARD.hp[0]);
   });

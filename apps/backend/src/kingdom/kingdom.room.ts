@@ -23,6 +23,12 @@ import {
   maxLevelOf,
   STORAGE_BAG_LEVELS,
   ALPHA,
+  NEEDS,
+  JOBS,
+  jobSlots,
+  WELL,
+  WELL_SITE,
+  WATER_CODE,
   CLOCK,
   CLOCK_START_MS,
   hourOf,
@@ -230,6 +236,11 @@ export interface Resident {
   carrier: number;
   /** Иммунитет от похищения до этого момента (мс комнаты) после спасения. */
   immuneUntil: number;
+  /** Сытость и запас воды 0..100 (расход считается одним проходом раз в NEEDS.everyMs). */
+  food: number;
+  water: number;
+  /** Профессия (JOBS), 0 - без профессии. */
+  job: number;
 }
 
 /** Що пишемо в БД (JSON): лише зміни відносно карти за seed і мінімум про гравців. Вовки не зберігаються. Нові поля - необовʼязкові (формат MVP читається). */
@@ -247,7 +258,7 @@ export interface PersistedRoom {
   players: { uid: string; name: string; skin: number; x: number; y: number; carry: string[] }[];
   stats?: Partial<Stats>;
   /** Жители: [id, kid 0|1, дом, мс до роста, hp, состояние]. Нет в старых сохранениях: взрослые создаются по правилам домов. */
-  residents?: [number, number, number, number, number, number, number?, number?][];
+  residents?: [number, number, number, number, number, number, number?, number?, number?, number?, number?][];
   /** Стражники: [id, hp, состояние, мс до выздоровления]. Нет в старых сохранениях. */
   guards?: [number, number, number, number][];
   nextGuard?: number;
@@ -406,6 +417,12 @@ export class KingdomRoom {
   private walk: Rect[] = [];
   private activeNodes: number[] = [];
   private prodAt: number[];
+  /** Потребности жителей: когда следующий проход, когда последняя сводка клиентам, нужна ли сводка раньше срока. */
+  private needAt = 0;
+  private digestAt = 0;
+  private digestNow = false;
+  /** Рабочая сила по зданиям (сумма весов бодрствующих жителей): пересчитывается в проходе потребностей. */
+  private crew: Record<string, number> = {};
   private towerAt: number[];
   private statsDirty = false;
   private statsAt = 0;
@@ -486,7 +503,7 @@ export class KingdomRoom {
       if (typeof v === 'number' && Number.isFinite(v)) room.stats[k] = Math.max(0, v | 0);
     }
     for (const r of p.residents ?? []) {
-      const [id, kid, home, growIn, hp, st0, untilIn = 0, lair = 0] = r;
+      const [id, kid, home, growIn, hp, st0, untilIn = 0, lair = 0, food = NEEDS.start, water = NEEDS.start, job = 0] = r;
       if (!Number.isInteger(id) || id < 1 || !room.sites[home]?.built || room.residents.some((x) => x.id === id)) continue;
       const k = kid === 1;
       const st = st0 >= RES_OK && st0 <= RES_CURSED ? st0 | 0 : RES_OK;
@@ -502,6 +519,9 @@ export class KingdomRoom {
         lair: lair === 1 ? 1 : 0,
         carrier: 0,
         immuneUntil: 0,
+        food: Math.max(0, Math.min(100, Number.isFinite(food) ? food : NEEDS.start)),
+        water: Math.max(0, Math.min(100, Number.isFinite(water) ? water : NEEDS.start)),
+        job: JOBS[job] && !k ? job | 0 : 0,
       };
       // волков не сохраняем: унесённый (даже «в пути») ждёт в логове; таймер - сколько осталось, но не меньше половины окна (не наказываем за перезапуск)
       if (st === RES_TAKEN) res.until = Math.max(RAID.rescueMs / 2, untilIn | 0) || RAID.rescueMs;
@@ -561,7 +581,7 @@ export class KingdomRoom {
         carry: [...p.carry],
       })),
       stats: { ...this.stats },
-      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.kid ? Math.max(1, Math.round(r.growAt - this.time)) : 0, r.hp, r.st, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(1, Math.round(r.until - this.time)) : 0, r.lair]),
+      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.kid ? Math.max(1, Math.round(r.growAt - this.time)) : 0, r.hp, r.st, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(1, Math.round(r.until - this.time)) : 0, r.lair, Math.round(r.food * 10) / 10, Math.round(r.water * 10) / 10, r.job]),
       guards: this.guards.map((g) => [g.id, g.hp, g.st, g.st === 1 ? Math.max(1, Math.round(g.until - this.time)) : 0]),
       nextGuard: this.nextGuardId,
       life: { ...this.life },
@@ -675,7 +695,7 @@ export class KingdomRoom {
   }
 
   private mkResident(kid: boolean, home: number, growAt: number): Resident {
-    return { id: this.nextResId++, kid, home, growAt, hp: kid ? POP.hpKid : POP.hpAdult, st: RES_OK, until: 0, hurtAt: -1e9, lair: 0, carrier: 0, immuneUntil: 0 };
+    return { id: this.nextResId++, kid, home, growAt, hp: kid ? POP.hpKid : POP.hpAdult, st: RES_OK, until: 0, hurtAt: -1e9, lair: 0, carrier: 0, immuneUntil: 0, food: NEEDS.start, water: NEEDS.start, job: 0 };
   }
 
   /** Всего жителей включая стражников (стражники занимают места в казарме). */
@@ -837,6 +857,7 @@ export class KingdomRoom {
     this.produce(T);
     this.stepTowers(T);
     this.stepResidents(dt, T);
+    this.stepNeeds(T);
     this.stepStructures(T);
     this.stepPopulation(T);
     this.checkChapters();
@@ -860,11 +881,8 @@ export class KingdomRoom {
     if (p.deadUntil > 0) {
       if (T < p.deadUntil) return;
       this.respawn(p);
-    } else if (p.hp < C.maxHp && T - p.hurtAt > C.regenCalmMs && T >= p.regenAt) {
-      p.hp++;
-      p.regenAt = T + C.regenMs;
-      this.emit('H', this.slotIndex(p), p.hp);
     }
+    // здоровье не восстанавливается само: только едой (плоды, еда, хлеб) или отдыхом в доме за еду со склада
     const stunned = T < p.stunUntil;
     if (!insideRects(p.x, p.y, this.walk)) this.pullIn(p);
     if (!stunned && p.pw > 0) {
@@ -1027,7 +1045,7 @@ export class KingdomRoom {
         this.prodAt[id] = 0;
         continue;
       }
-      const every = prod.everyMs / (1 + 0.15 * this.villagers()) / (1 + 0.25 * (st.level - 1));
+      const every = prod.everyMs / (1 + 0.15 * (this.crew[def.type] ?? this.villagers())) / (1 + 0.25 * (st.level - 1));
       if (this.prodAt[id] === 0) {
         this.prodAt[id] = T + every;
         continue;
@@ -1209,6 +1227,13 @@ export class KingdomRoom {
         return def.type === 'market' ? this.trade(a, b) : 'bad';
       case 'h':
         return def.type === 'barracks' ? this.hireGuard(siteId) : 'bad';
+      case 'F':
+      case 'W':
+        return def.type === 'house' ? this.tend(p, siteId, a, op === 'F') : 'bad';
+      case 'j':
+        return def.type === 'house' ? this.assignJob(siteId, a, b) : 'bad';
+      case 'w':
+        return def.type === 'well' ? this.drawWater(p) : 'bad';
       default:
         return 'bad';
     }
@@ -1230,7 +1255,7 @@ export class KingdomRoom {
         this.store[c] = (this.store[c] ?? 0) + 1;
         total++;
         touched.add(c);
-        if (c in FRUIT_HEAL) {
+        if (c === 'a' || c === 'p' || c === 'b') {
           this.stats.dep++;
           this.statsDirty = true;
         }
@@ -1262,7 +1287,16 @@ export class KingdomRoom {
   private rest(p: Player): UseResult {
     if (this.time < p.restAt) return 'cooldown';
     if (p.hp >= KINGDOM.player.maxHp) return 'bad';
-    p.hp = KINGDOM.player.maxHp;
+    // отдых в доме лечит за еду со склада: плоды и хлеб лечат сильнее; без еды - «poor»
+    let healed = 0;
+    while (p.hp + healed < KINGDOM.player.maxHp) {
+      const code = ['r', 'a', 'p', 'f', 'b'].find((c) => (this.store[c] ?? 0) > 0);
+      if (!code) break;
+      this.setStore(code, (this.store[code] ?? 0) - 1);
+      healed += FRUIT_HEAL[code] ?? 1;
+    }
+    if (healed === 0) return 'poor';
+    p.hp = Math.min(KINGDOM.player.maxHp, p.hp + healed);
     p.restAt = this.time + HOUSE_REST_COOLDOWN_MS;
     this.dirty = true;
     this.posDirty = true;
@@ -1762,7 +1796,7 @@ export class KingdomRoom {
     r.st = RES_OK;
     r.carrier = 0;
     r.until = 0;
-    r.hp = this.resMax(r);
+    r.hp = Math.max(1, Math.min(r.hp, this.resMax(r)));
     r.hurtAt = this.time;
     r.immuneUntil = this.time + RAID.immuneMs;
     this.dirty = true;
@@ -1870,9 +1904,9 @@ export class KingdomRoom {
     const lvl = Math.min(GUARD.dmg.length, Math.max(1, this.sites[BARRACKS_SITE].level));
     for (const g of this.guards) {
       if (g.st === 1) {
-        if (!down && T >= g.until) {
+        // стражник возвращается на пост, когда отдохнул и подкрепился (сердечки - только с едой со склада)
+        if (!down && T >= g.until && g.hp > this.guardMax() * GUARD.retreatFrac) {
           g.st = 0;
-          g.hp = this.guardMax();
           g.mode = 1;
           this.guardDirty = true;
           this.emit('gh', g.id);
@@ -1926,21 +1960,171 @@ export class KingdomRoom {
     }
   }
 
+  /** Лучшая еда на складе для жителя: [код, сытость] или null. */
+  private foodFromStore(): [string, number] | null {
+    for (const c of Object.keys(NEEDS.foodGain)) if ((this.store[c] ?? 0) > 0) return [c, NEEDS.foodGain[c]];
+    return null;
+  }
+
+  /** Житель ест со склада: сытость растёт, сердечки +1 за единицу. */
+  private eatFor(r: Resident, only?: string): boolean {
+    const code = only ?? this.foodFromStore()?.[0];
+    if (!code || !(code in NEEDS.foodGain) || (this.store[code] ?? 0) <= 0) return false;
+    this.setStore(code, (this.store[code] ?? 0) - 1);
+    r.food = Math.min(100, r.food + NEEDS.foodGain[code]);
+    if (r.hp < this.resMax(r)) r.hp++;
+    return true;
+  }
+
+  /** Житель пьёт: из колодца бесплатно, иначе воду со склада. */
+  private drinkFor(r: Resident): boolean {
+    if (this.built(WELL_SITE)) r.water = 100;
+    else if ((this.store[WATER_CODE] ?? 0) > 0) {
+      this.setStore(WATER_CODE, (this.store[WATER_CODE] ?? 0) - 1);
+      r.water = Math.min(100, r.water + NEEDS.waterGain);
+    } else return false;
+    return true;
+  }
+
+  /**
+   * Потребности одним проходом раз в NEEDS.everyMs (без таймеров на жителя): расход, еда и вода со склада, лечение едой,
+   * пауза взросления у голодных малышей, рабочая сила для производства. Голод и жажда не убивают.
+   */
+  private stepNeeds(T: number) {
+    if (T < this.needAt) {
+      if (this.digestNow && T >= this.digestAt) this.pushDigest(T);
+      return;
+    }
+    this.needAt = T + NEEDS.everyMs;
+    const k = isNightHour(this.hour()) ? 0.5 : 1;
+    let changed = false;
+    for (const r of this.residents) {
+      if (r.st > RES_WOUNDED) continue;
+      r.food = Math.max(0, r.food - NEEDS.foodDrop * k);
+      r.water = Math.max(0, r.water - NEEDS.waterDrop * k);
+      if (r.food < NEEDS.hungry || r.hp < this.resMax(r)) this.eatFor(r);
+      if (r.water < NEEDS.thirsty) this.drinkFor(r);
+      if (r.kid && (r.food < NEEDS.low || r.water < NEEDS.low)) r.growAt += NEEDS.everyMs;
+      changed = true;
+    }
+    // стражники лечатся едой со склада так же, как жители
+    for (const g of this.guards) {
+      if (g.hp >= this.guardMax()) continue;
+      const f = this.foodFromStore();
+      if (!f) break;
+      this.setStore(f[0], (this.store[f[0]] ?? 0) - 1);
+      g.hp = Math.min(this.guardMax(), g.hp + 1);
+      this.guardDirty = true;
+      changed = true;
+    }
+    this.recomputeCrew();
+    if (changed) {
+      this.dirty = true;
+      this.digestNow = true;
+    }
+    if (this.digestNow && T >= this.digestAt) this.pushDigest(T);
+  }
+
+  /** Рабочая сила: днём работают бодрые взрослые (с профессией - сильнее у своего здания), ночью все отдыхают; голод и жажда вдвое замедляют. */
+  private recomputeCrew() {
+    const crew: Record<string, number> = {};
+    const hour = this.hour();
+    const awake = hour >= 6 && hour < 21.5;
+    if (awake) {
+      let idle = 0;
+      for (const r of this.residents) {
+        if (r.st !== RES_OK) continue;
+        const eff = r.food < NEEDS.low || r.water < NEEDS.low ? NEEDS.slowMul : 1;
+        const job = r.job ? JOBS[r.job] : undefined;
+        if (job && !r.kid && this.built(SITES.findIndex((d) => d.type === job.building))) crew[job.building] = (crew[job.building] ?? 0) + job.weight * eff;
+        else idle += (r.kid ? 0.5 : 1) * eff;
+      }
+      for (const t of ['sawmill', 'farm', 'bakery']) crew[t] = (crew[t] ?? 0) + idle;
+    } else {
+      for (const t of ['sawmill', 'farm', 'bakery']) crew[t] = 0;
+    }
+    this.crew = crew;
+  }
+
+  /** Сводка для клиентов: id, сытость, вода, сердечки по каждому жителю. Не чаще раза в NEEDS.digestMs. */
+  private pushDigest(T: number) {
+    this.digestAt = T + NEEDS.digestMs;
+    this.digestNow = false;
+    const row: number[] = [];
+    for (const r of this.residents) row.push(r.id, Math.round(r.food), Math.round(r.water), r.hp);
+    if (row.length) this.emit('Ns', ...row);
+  }
+
+  /** Покормить / напоить жителя дома: сперва из рюкзака игрока, затем со склада (для воды - колодец). */
+  private tend(p: Player, house: number, id: unknown, feed: boolean): UseResult {
+    if (typeof id !== 'number' || !Number.isInteger(id)) return 'bad';
+    const r = this.resById(id);
+    if (!r || r.home !== house || r.st > RES_WOUNDED) return 'bad';
+    if (feed) {
+      if (r.food >= 100 && r.hp >= this.resMax(r)) return 'bad';
+      const i = p.carry.findIndex((c) => c in NEEDS.foodGain);
+      if (i >= 0) {
+        const code = p.carry[i];
+        p.carry.splice(i, 1);
+        r.food = Math.min(100, r.food + NEEDS.foodGain[code]);
+        if (r.hp < this.resMax(r)) r.hp++;
+        this.posDirty = true;
+      } else if (!this.eatFor(r)) return 'none';
+    } else {
+      if (r.water >= 100) return 'bad';
+      const i = p.carry.indexOf(WATER_CODE);
+      if (i >= 0) {
+        p.carry.splice(i, 1);
+        r.water = Math.min(100, r.water + NEEDS.waterGain);
+        this.posDirty = true;
+      } else if (!this.drinkFor(r)) return 'none';
+    }
+    this.dirty = true;
+    this.digestNow = true;
+    this.digestAt = Math.min(this.digestAt, this.time);
+    return 'ok';
+  }
+
+  /** Назначить профессию взрослому жителю дома (0 - снять). Профессия открыта, когда построено её здание; мест 1 + уровень здания. */
+  private assignJob(house: number, id: unknown, job: unknown): UseResult {
+    if (typeof id !== 'number' || !Number.isInteger(id) || typeof job !== 'number' || !Number.isInteger(job)) return 'bad';
+    const r = this.resById(id);
+    if (!r || r.home !== house || r.kid || r.st !== RES_OK) return 'bad';
+    if (job !== 0) {
+      const def = JOBS[job];
+      if (!def) return 'bad';
+      const bid = SITES.findIndex((d) => d.type === def.building);
+      if (!this.built(bid)) return 'locked';
+      const taken = this.residents.filter((x) => x.job === job && x.id !== r.id).length;
+      if (taken >= jobSlots(this.sites[bid].level)) return 'cap';
+    }
+    r.job = job;
+    this.dirty = true;
+    this.recomputeCrew();
+    this.emit('Jb', r.id, job);
+    return 'ok';
+  }
+
+  /** Набрать воды из колодца в рюкзак. */
+  private drawWater(p: Player): UseResult {
+    const room = this.capacity() - p.carry.length;
+    if (room <= 0) return 'cap';
+    const n = Math.min(room, WELL.fill);
+    for (let i = 0; i < n; i++) p.carry.push(WATER_CODE);
+    this.posDirty = true;
+    return 'ok';
+  }
+
   /** Жители: регенерация, выздоровление раненых, превращение пленных по таймеру, освобождение игроком в логове. */
   private stepResidents(dt: number, T: number) {
     const near = [false, false];
-    if (this.captives() > 0 || this.residents.some((r) => r.hp < this.resMax(r))) {
+    if (this.captives() > 0 || this.residents.some((r) => r.st !== RES_OK)) {
       for (const r of this.residents) {
-        if (r.st === RES_OK) {
-          if (r.hp < this.resMax(r) && T - r.hurtAt > RAID.regenCalmMs && T >= r.until) {
-            r.hp++;
-            r.until = T + RAID.regenMs;
-            this.dirty = true;
-          }
-        } else if (r.st === RES_WOUNDED) {
+        if (r.st === RES_WOUNDED) {
           if (T >= r.until) {
+            // раненый встаёт на ноги, но сердечки возвращаются только с едой
             r.st = RES_OK;
-            r.hp = this.resMax(r);
+            r.hp = Math.max(1, r.hp);
             r.until = 0;
             this.dirty = true;
             this.emit('v', r.id);
@@ -2367,7 +2551,7 @@ export class KingdomRoom {
       tick: this.tick,
       clock: Math.round(this.clockBase),
       life: { ...this.life },
-      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st, r.hp, r.lair, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(0, Math.round(r.until - this.time)) : 0, r.carrier]),
+      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st, r.hp, r.lair, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(0, Math.round(r.until - this.time)) : 0, r.carrier, Math.round(r.food), Math.round(r.water), r.job]),
       guards: this.guardRows(),
       structs: SITES.map((_, id) => [id, this.structHp[id], this.structMax(id)]).filter((x) => x[1] >= 0),
       siege: this.siegeRow(),

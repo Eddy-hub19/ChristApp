@@ -103,7 +103,7 @@ export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well';
 
 export interface SiteDef {
   id: number;
@@ -137,7 +137,10 @@ export const SITES: readonly SiteDef[] = [
   { id: 11, type: 'house', x: 1090, y: 1000, cost: { wood: 16, stone: 8 }, chapter: 8, territory: 0 },
   { id: 12, type: 'market', x: 1180, y: 800, cost: { wood: 18, stone: 12, iron: 4 }, chapter: 9, territory: 0 },
   { id: 13, type: 'barracks', x: 1060, y: 470, cost: { wood: 24, stone: 20, iron: 8 }, chapter: 12, territory: 0 },
+  /** 1.2: колодец - постоянный источник воды (до появления реки). */
+  { id: 14, type: 'well', x: 840, y: 680, cost: { wood: 6, stone: 6 }, chapter: 2, territory: 0 },
 ];
+export const WELL_SITE = 14;
 
 /** Максимум рівня будівлі. */
 export const MAX_LEVEL = 3;
@@ -296,7 +299,7 @@ export const CHAPTERS: readonly ChapterDef[] = [
   {
     id: 8,
     rubies: 20,
-    goals: [{ kind: 'build', site: 10 }, { kind: 'build', site: 11 }, { kind: 'pop', need: 12 }, { kind: 'grown', need: 2 }, { kind: 'level', site: 0, level: 2 }],
+    goals: [{ kind: 'build', site: 10 }, { kind: 'build', site: 11 }, { kind: 'build', site: 14 }, { kind: 'pop', need: 12 }, { kind: 'grown', need: 2 }, { kind: 'level', site: 0, level: 2 }],
   },
   { id: 9, rubies: 22, goals: [{ kind: 'build', site: 12 }, { kind: 'trade', need: 4 }, { kind: 'stock', need: 40 }] },
   {
@@ -450,6 +453,39 @@ export const dayOf = (clockMs: number): number => Math.floor(clockMs / CLOCK.day
 export const isMarketOpen = (hour: number): boolean => hour >= CLOCK.marketOpen && hour < CLOCK.marketClose;
 export const isNightHour = (hour: number): boolean => hour >= CLOCK.nightFrom || hour < CLOCK.nightTo;
 
+/** 1.2: потребности жителей. Считаются одним проходом раз в `everyMs` (без таймеров на жителя); голод и жажда не убивают: замедляют работу и взросление. */
+export const NEEDS = {
+  everyMs: 5000,
+  /** Расход за проход (ночью вдвое меньше). */
+  foodDrop: 0.45,
+  waterDrop: 0.7,
+  /** Ниже этого порога житель сам берёт еду/воду со склада. */
+  hungry: 50,
+  thirsty: 50,
+  /** Ниже этого - «плохо»: работа вдвое медленнее, малыши не растут. */
+  low: 25,
+  start: 80,
+  /** Сытость от еды со склада (порядок = приоритет). */
+  foodGain: { r: 60, f: 40, a: 35, p: 35, b: 25 } as Record<string, number>,
+  waterGain: 50,
+  slowMul: 0.5,
+  /** Раз в столько мс клиент получает сводку сытости/воды/здоровья. */
+  digestMs: 8000,
+  /** Игрок отдаёт жителю: сытость от одной единицы - как со склада; воды +50. */
+} as const;
+
+/** Профессии взрослых овечек: id -> здание, где работают, и во сколько раз полезнее обычного жителя. Новые открываются вместе с механиками (рыбак, пастух...). */
+export const JOBS: Record<number, { building: BuildingType; weight: number }> = {
+  1: { building: 'sawmill', weight: 2.5 },
+  2: { building: 'farm', weight: 2.5 },
+  3: { building: 'bakery', weight: 2.5 },
+};
+/** Мест у профессии: 1 + уровень здания. */
+export const jobSlots = (level: number): number => 1 + Math.max(1, level);
+
+/** Колодец: за одно действие в рюкзак набирается до стольких единиц воды. */
+export const WELL = { fill: 8 } as const;
+
 /** Осада главы 14: размеры волн (кооператив), множитель для соло берётся из SOLO.wolfMaxMul, пауза между волнами, подготовка. */
 export const SIEGE = { chapter: 14, waves: [3, 4, 5], prepMs: 20_000, gapMs: 8000 } as const;
 
@@ -476,7 +512,8 @@ export const GUARD = {
 /** Места под стражников в казарме (жильё). */
 export const BARRACKS_HOUSING = 3;
 
-export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1 };
+/** Еда, которой лечатся (половинки сердец): плоды, обычная еда, хлеб. Здоровье восстанавливается только едой. */
+export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1, f: 1, r: 4 };
 
 /** Рынок: фиксированные курсы. Цена в «монетах», партия `lot` штук отдаётся, получаешь floor(lot * цена_отдаваемого * keepPct / 100 / цена_получаемого). */
 export const MARKET = {
@@ -514,7 +551,10 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   h: { unlockChapter: 7 },
   r: { unlockChapter: 7 },
   c: { unlockChapter: 17 },
+  /** 1.2: вода (колодец, позже река). */
+  q: { unlockChapter: 2 },
 };
+export const WATER_CODE = 'q';
 
 /** Сумарна місткість спільного складу за рівнем будівлі «склад» (1..5). Старі склади (60/120/200 раніше) лише отримують більше місця. */
 export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
@@ -523,7 +563,7 @@ export const STORAGE_BAG_LEVELS = 3;
 
 /** Категории склада (показ): код -> категория. Неизвестные новые коды попадают в «редкие». */
 export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare';
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare' };
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food' };
 
 /** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
 export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
@@ -559,6 +599,7 @@ export const SOLID_RADIUS: Record<BuildingType, number> = {
   castle: 96,
   market: 70,
   barracks: 72,
+  well: 40,
 };
 
 /** Режим гри: одиночна (один гравець) або кооператив (двоє). */

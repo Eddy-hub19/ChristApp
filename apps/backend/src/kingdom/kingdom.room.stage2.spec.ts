@@ -177,6 +177,10 @@ describe('глава 8: население', () => {
     // вместимость дома 3: больше нет мест, еда не тратится
     run(r, POP.birthMs * 3);
     expect(r.residents.length).toBeLessThanOrEqual(r.popCap());
+    for (const x of r.residents) {
+      x.food = 100;
+      x.water = 100;
+    }
     const left = r.store.f;
     run(r, POP.birthMs * 2);
     if (r.residents.length >= r.popCap()) expect(r.store.f).toBe(left);
@@ -222,6 +226,7 @@ describe('глава 8: население', () => {
       r.store = { w: 99, s: 99, f: 60 };
       built(r, 10);
       built(r, 11);
+      built(r, 14);
       nearSite(r, 'a', 0);
       expect(r.use('a', 0, 'g')).toBe('ok');
       let guard = 0;

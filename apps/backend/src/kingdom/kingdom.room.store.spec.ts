@@ -263,7 +263,11 @@ describe('дім і вежа', () => {
     r.players[0].hp = 3;
     r.players[1].hp = 2;
     r.snapshot();
+    // отдых лечит только за еду со склада
+    expect(r.use('a', 0, 'r')).toBe('poor');
+    r.store = { a: 50 };
     expect(r.use('a', 0, 'r')).toBe('ok');
+    expect(r.store.a).toBe(50 - 4); // 7 половинок = 4 яблока
     expect(r.players[0].hp).toBe(KINGDOM.player.maxHp);
     expect(events(r)).toContainEqual(['H', 0, KINGDOM.player.maxHp]);
     r.players[0].hp = 1;
