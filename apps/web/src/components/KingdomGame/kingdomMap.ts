@@ -14,7 +14,7 @@ export const TREE_RES = 5;
 export const ROCK_RES = 6;
 
 export type ResCode = "w" | "s" | "f" | "i";
-export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks";
+export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well";
 /** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра). */
 export const CAMPAIGN_DONE = 16;
 
@@ -44,7 +44,9 @@ export const SITES: readonly SiteDef[] = [
   { id: 11, type: "house", x: 1090, y: 1000, cost: { w: 16, s: 8 }, chapter: 8, territory: 0 },
   { id: 12, type: "market", x: 1180, y: 800, cost: { w: 18, s: 12, i: 4 }, chapter: 9, territory: 0 },
   { id: 13, type: "barracks", x: 1060, y: 470, cost: { w: 24, s: 20, i: 8 }, chapter: 12, territory: 0 },
+  { id: 14, type: "well", x: 840, y: 680, cost: { w: 6, s: 6 }, chapter: 2, territory: 0 },
 ];
+export const WELL_SITE = 14;
 
 export const MAX_LEVEL = 3;
 /** Склад улучшается до 5 уровня, остальные здания до MAX_LEVEL (зеркало сервера). */
@@ -60,7 +62,7 @@ export const WOLF_HP = 4;
 export const STORAGE_BONUS = 4;
 
 /** Любой ресурс, который можно носить и хранить на складе (первые четыре добываются с главы 1, остальные открываются главами). */
-export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c";
+export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q";
 /** Зеркало STORE_RES сервера: порядок и главы открытия. */
 export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "w", chapter: 1 },
@@ -73,17 +75,19 @@ export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "h", chapter: 7 },
   { code: "r", chapter: 7 },
   { code: "c", chapter: 17 },
+  { code: "q", chapter: 2 },
 ];
+export const WATER_CODE = "q";
 export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
 /** Суммарная вместимость общего склада по уровню склада (1..5). */
 export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
 /** Категории склада (зеркало сервера): код -> категория; новые коды без записи идут в «редкие». */
 export type StoreCategory = "build" | "food" | "plants" | "animal" | "rare";
 export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "plants", "animal", "rare"];
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare" };
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food" };
 export const categoryOf = (code: string): StoreCategory => STORE_CATEGORY[code] ?? "rare";
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
-export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72 };
+export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40 };
 export const DELIVER_RANGE = 72;
 /** Зеркало reach() сервера: радиус, в котором овечка достаёт до здания. */
 export const reachOf = (def: SiteDef) => Math.max(DELIVER_RANGE, (SOLID_RADIUS[def.type] ?? 64) + 12);
@@ -219,7 +223,7 @@ export const CHAPTERS: readonly ChapterDef[] = [
   {
     id: 8,
     rubies: 20,
-    goals: [{ kind: "build", site: 10 }, { kind: "build", site: 11 }, { kind: "pop", need: 12 }, { kind: "grown", need: 2 }, { kind: "level", site: 0, level: 2 }],
+    goals: [{ kind: "build", site: 10 }, { kind: "build", site: 11 }, { kind: "build", site: 14 }, { kind: "pop", need: 12 }, { kind: "grown", need: 2 }, { kind: "level", site: 0, level: 2 }],
   },
   { id: 9, rubies: 22, goals: [{ kind: "build", site: 12 }, { kind: "trade", need: 4 }, { kind: "stock", need: 40 }] },
   {
@@ -431,11 +435,34 @@ export function nodeMax(kind: NodeKind): number {
 /** Плодовые узлы: вид -> код плода. */
 export const FRUIT_OF_NODE: Partial<Record<NodeKind, StoreCode>> = { apple: "a", pear: "p", berry: "b" };
 /** Плод -> на сколько половинок сердца лечит (зеркало FRUIT_HEAL сервера). */
-export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1 };
+export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1, f: 1, r: 4 };
+
+/** 1.2: потребности жителей (зеркало NEEDS сервера). */
+export const NEEDS = {
+  everyMs: 5000,
+  foodDrop: 0.45,
+  waterDrop: 0.7,
+  hungry: 50,
+  thirsty: 50,
+  low: 25,
+  start: 80,
+  foodGain: { r: 60, f: 40, a: 35, p: 35, b: 25 } as Record<string, number>,
+  waterGain: 50,
+  slowMul: 0.5,
+  digestMs: 8000,
+} as const;
+/** Профессии (зеркало JOBS сервера). */
+export const JOBS: Record<number, { building: BuildingType; weight: number }> = {
+  1: { building: "sawmill", weight: 2.5 },
+  2: { building: "farm", weight: 2.5 },
+  3: { building: "bakery", weight: 2.5 },
+};
+export const jobSlots = (level: number): number => 1 + Math.max(1, level);
+export const WELL = { fill: 8 } as const;
 
 /** Жители (зеркало POP сервера): вместимость дома `houseBase + уровень`, замок `castle`, максимум показываемых `active`. */
 export const BARRACKS_HOUSING = 3;
-export const POP = { houseBase: 2, castle: 2, birthMs: 45_000, growMs: 90_000, birthCost: 2, active: 10 } as const;
+export const POP = { houseBase: 2, castle: 2, birthMs: 45_000, growMs: 90_000, birthCost: 2, hpAdult: 4, hpKid: 2, active: 10 } as const;
 export function popCapOf(levels: { type: BuildingType; built: boolean; level: number }[]): number {
   let n = 0;
   for (const s of levels) {

@@ -1215,3 +1215,74 @@ export function bridgeSprite(terr: number): Layer {
   }
   return { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
 }
+
+/** Колодец: каменное кольцо, вода внутри, две стойки с воротом и маленькой крышей. */
+export function wellSprite(): Sprite {
+  const { cv, g } = make(96, 100);
+  const cx = 48;
+  const by = 78;
+  shadow(g, cx, by + 2, 34, 12);
+  // стойки и крыша
+  g.fillStyle = "#6b4526";
+  g.fillRect(cx - 24, by - 54, 5, 46);
+  g.fillRect(cx + 19, by - 54, 5, 46);
+  // кольцо: боковая стенка и верхний эллипс
+  const wall = g.createLinearGradient(cx - 28, 0, cx + 28, 0);
+  wall.addColorStop(0, "#d7d3c7");
+  wall.addColorStop(1, "#9d9a90");
+  g.fillStyle = wall;
+  g.beginPath();
+  g.ellipse(cx, by, 28, 13, 0, 0, Math.PI);
+  g.lineTo(cx - 28, by - 22);
+  g.lineTo(cx + 28, by - 22);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#e8e4d8";
+  g.beginPath();
+  g.ellipse(cx, by - 22, 28, 13, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#3b86c4";
+  g.beginPath();
+  g.ellipse(cx, by - 22, 21, 9, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "rgba(255,255,255,0.45)";
+  g.beginPath();
+  g.ellipse(cx - 6, by - 24, 8, 2.5, 0, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = "rgba(60,60,60,0.35)";
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.ellipse(cx, by - 22, 28, 13, 0, 0, Math.PI * 2);
+  g.stroke();
+  // ворот и ведро
+  g.strokeStyle = "#5a3a20";
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(cx - 22, by - 46);
+  g.lineTo(cx + 22, by - 46);
+  g.stroke();
+  g.strokeStyle = "#444";
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.moveTo(cx + 6, by - 46);
+  g.lineTo(cx + 6, by - 30);
+  g.stroke();
+  g.fillStyle = "#8a6a3c";
+  g.fillRect(cx + 2, by - 30, 8, 7);
+  // крыша
+  g.fillStyle = "#b8403a";
+  g.beginPath();
+  g.moveTo(cx - 32, by - 52);
+  g.lineTo(cx, by - 74);
+  g.lineTo(cx + 32, by - 52);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#97322e";
+  g.beginPath();
+  g.moveTo(cx, by - 74);
+  g.lineTo(cx + 32, by - 52);
+  g.lineTo(cx, by - 48);
+  g.closePath();
+  g.fill();
+  return { cv, ax: cx, ay: by, k: 1 / SS };
+}

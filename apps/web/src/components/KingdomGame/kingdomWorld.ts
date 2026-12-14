@@ -264,6 +264,10 @@ export interface ResidentView {
   until: number;
   /** id волка, несущего жителя (0 - не несёт). */
   carrier: number;
+  /** 1.2: сытость и вода 0..100, профессия (0 - нет). Обновляются сводкой `Ns`. */
+  food: number;
+  water: number;
+  job: number;
 }
 
 /** Стражник казармы: `x/y` - сглаженная позиция, `tx/ty` - позиция сервера (в бою); в патруле позицию считает патруль-функция. */
@@ -389,7 +393,7 @@ export class KingdomWorld {
       if (this.sites[s.id]) this.sites[s.id] = { have: normalizeHave(s.have), built: s.built, level: Math.max(1, s.level ?? 1), stock: s.stock ?? 0, builtAt: 0 };
     }
     if (w.stats) this.setStats(w.stats);
-    this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0 }));
+    this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0, food: r[8] ?? 80, water: r[9] ?? 80, job: r[10] ?? 0 }));
     this.popCapServer = w.popCap ?? 0;
     if (w.life) this.life = { kills: w.life.kills ?? 0, resc: w.life.resc ?? 0, trades: w.life.trades ?? 0, grown: w.life.grown ?? 0, waves: w.life.waves ?? 0 };
     if (typeof w.tick === "number") this.off = now - w.tick * TICK_MS;
@@ -894,7 +898,7 @@ export class KingdomWorld {
       }
       case "N": {
         const [, id, kid, home] = e as number[];
-        if (!this.residents.some((r) => r.id === id)) this.residents.push({ id, kid: kid === 1, home, st: 0, hp: kid === 1 ? 2 : 4, lair: 0, until: 0, carrier: 0 });
+        if (!this.residents.some((r) => r.id === id)) this.residents.push({ id, kid: kid === 1, home, st: 0, hp: kid === 1 ? 2 : 4, lair: 0, until: 0, carrier: 0, food: 80, water: 80, job: 0 });
         this.residentsRev++;
         const d = SITES[home];
         if (d) this.pushFx({ kind: "star", x: d.x, y: d.y + 40, vx: 0, vy: -60, born: now, life: 700 });
@@ -991,6 +995,27 @@ export class KingdomWorld {
         if (r) {
           r.hp = e[2] as number;
           if (this.residentAt(r, this.srvNow(now))) this.pushFx({ kind: "dmg", x: RESIDENT_POS.x, y: RESIDENT_POS.y, vx: 0, vy: -46, born: now, life: 700, n: e[3] as number });
+        }
+        break;
+      }
+      case "Ns": {
+        // сводка потребностей: [id, сытость, вода, здоровье, ...]
+        for (let i = 1; i + 3 < e.length; i += 4) {
+          const r = this.residents.find((x) => x.id === e[i]);
+          if (r) {
+            r.food = e[i + 1] as number;
+            r.water = e[i + 2] as number;
+            r.hp = e[i + 3] as number;
+          }
+        }
+        this.residentsRev++;
+        break;
+      }
+      case "Jb": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.job = e[2] as number;
+          this.residentsRev++;
         }
         break;
       }

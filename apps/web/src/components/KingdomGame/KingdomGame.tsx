@@ -96,7 +96,7 @@ interface Hud {
 const HUD0: Hud = { day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
-  for (const c of ["a", "p", "b"]) {
+  for (const c of ["a", "p", "b", "r"]) {
     const n = w.carriedOf(c);
     if (n > 0) return { fruit: c, fruitN: n };
   }

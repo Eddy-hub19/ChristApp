@@ -3,7 +3,7 @@ import { SKINS } from "../FlockMiniGame/flockSkins";
 import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
-  barracksSprite,
+  barracksSprite, wellSprite,
   lairSprite,
   bridgeSprite,
   bushSprite,
@@ -141,6 +141,7 @@ export class KingdomRenderer {
         castle: castleSprite(),
         market: marketSprite(),
         barracks: barracksSprite(),
+        well: wellSprite(),
       },
       lair: lairSprite(),
       icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c"].map((c) => [c, resIcon(c)])),

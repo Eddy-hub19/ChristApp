@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as srv from "../../../../backend/src/kingdom/kingdom.config";
 import * as srvMap from "../../../../backend/src/kingdom/kingdom.map";
 import { BARRACKS_HOUSING, BOSS_CHAPTER, CAMPAIGN_DONE, GUARD_COST, GUARD_HP, GUARD_MAX, LAIRS, LAIR_RADIUS, RESCUE_MS, SIEGE_CHAPTER, STRUCT_HP, WOLF_TYPES, guardPatrol, residentPos, wolfKindOf, FRUIT_HEAL, MARKET, POP, SOLID_RADIUS, marketGet, popCapOf } from "./kingdomMap";
-import { CLOCK, dayOf, hourOf, isMarketOpen, isNightHour, outdoorK } from "./kingdomMap";
+import { JOBS, NEEDS, WELL, WELL_SITE, WATER_CODE, jobSlots, CLOCK, dayOf, hourOf, isMarketOpen, isNightHour, outdoorK } from "./kingdomMap";
 import { STORAGE_CAP, STORE_RES, TOOL_COST, TOOL_KEYS, towerRange, toolCost } from "./kingdomMap";
 import { CHAPTERS, LEGACY_NODE_COUNT, SITES, TERRITORIES, generateMap, insideRects, mapHash, moveWithin, nodeActive, scaled, screenToWorldAngle, siteCost, toIso, upgradeCost, villagersOf, walkRects } from "./kingdomMap";
 
@@ -25,12 +25,24 @@ describe("kingdomMap", () => {
     expect(mapHash(m, 145)).toBe(3777999724);
   });
 
+  it("1.2: потребности, профессии и колодец совпадают с сервером", () => {
+    expect(NEEDS).toEqual(srv.NEEDS);
+    expect(JOBS).toEqual(srv.JOBS);
+    expect(WELL).toEqual(srv.WELL);
+    expect(WELL_SITE).toBe(srv.WELL_SITE);
+    expect(WATER_CODE).toBe(srv.WATER_CODE);
+    expect(FRUIT_HEAL).toEqual(srv.FRUIT_HEAL);
+    for (const n of [1, 2, 3]) expect(jobSlots(n)).toBe(srv.jobSlots(n));
+    expect(SITES[WELL_SITE]).toMatchObject({ type: "well", x: srv.SITES[WELL_SITE].x, y: srv.SITES[WELL_SITE].y });
+    expect(POP).toMatchObject({ hpAdult: srv.POP.hpAdult, hpKid: srv.POP.hpKid });
+  });
+
   it("зеркало данных: площадки, территории, главы (контрольные суммы как на сервере)", () => {
-    expect(SITES.length).toBe(14);
-    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks"]);
+    expect(SITES.length).toBe(15);
+    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks", "well"]);
     expect(TERRITORIES.map((t) => t.chapter)).toEqual([1, 2, 3, 4, 7, 13, 15]);
     expect(CHAPTERS.map((c) => c.rubies)).toEqual([5, 8, 10, 12, 15, 25, 18, 20, 22, 25, 28, 30, 32, 35, 45]);
-    expect(CHAPTERS.flatMap((c) => c.goals).length).toBe(14 + 5 + 5 + 3 + 5 + 2 + 3 + 1 + 2 + 2);
+    expect(CHAPTERS.flatMap((c) => c.goals).length).toBe(14 + 5 + 5 + 3 + 6 + 2 + 3 + 1 + 2 + 2);
     expect(upgradeCost(SITES[0], 2)).toEqual([["w", 10]]);
     expect(upgradeCost(SITES[9], 3).map(([, n]) => n)).toEqual([36, 44, 18, 15]);
   });
