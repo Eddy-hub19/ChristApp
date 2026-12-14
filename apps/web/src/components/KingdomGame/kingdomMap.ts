@@ -14,9 +14,9 @@ export const TREE_RES = 5;
 export const ROCK_RES = 6;
 
 export type ResCode = "w" | "s" | "f" | "i";
-export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well";
+export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock";
 /** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра). */
-export const CAMPAIGN_DONE = 17;
+export const CAMPAIGN_DONE = 19;
 /** Всего глав в кампании 1.2 (остальные появляются этапами); пока глав меньше, после последней идёт «продолжение следует». */
 export const CAMPAIGN_TOTAL = 25;
 export const isFinale = (): boolean => CHAPTERS.length >= CAMPAIGN_TOTAL;
@@ -48,8 +48,10 @@ export const SITES: readonly SiteDef[] = [
   { id: 12, type: "market", x: 1180, y: 800, cost: { w: 18, s: 12, i: 4 }, chapter: 9, territory: 0 },
   { id: 13, type: "barracks", x: 1060, y: 470, cost: { w: 24, s: 20, i: 8 }, chapter: 12, territory: 0 },
   { id: 14, type: "well", x: 840, y: 680, cost: { w: 6, s: 6 }, chapter: 2, territory: 0 },
+  { id: 15, type: "dock", x: 1330, y: 1520, cost: { w: 20, s: 8 }, chapter: 17, territory: 0 },
 ];
 export const WELL_SITE = 14;
+export const DOCK_SITE = 15;
 
 export const MAX_LEVEL = 3;
 /** Склад улучшается до 5 уровня, остальные здания до MAX_LEVEL (зеркало сервера). */
@@ -65,7 +67,7 @@ export const WOLF_HP = 4;
 export const STORAGE_BONUS = 4;
 
 /** Любой ресурс, который можно носить и хранить на складе (первые четыре добываются с главы 1, остальные открываются главами). */
-export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q";
+export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g";
 /** Зеркало STORE_RES сервера: порядок и главы открытия. */
 export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "w", chapter: 1 },
@@ -79,6 +81,9 @@ export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "r", chapter: 7 },
   { code: "c", chapter: 17 },
   { code: "q", chapter: 2 },
+  { code: "k", chapter: 17 },
+  { code: "o", chapter: 17 },
+  { code: "g", chapter: 17 },
 ];
 export const WATER_CODE = "q";
 export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
@@ -87,10 +92,10 @@ export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
 /** Категории склада (зеркало сервера): код -> категория; новые коды без записи идут в «редкие». */
 export type StoreCategory = "build" | "food" | "plants" | "animal" | "rare";
 export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "plants", "animal", "rare"];
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food" };
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare" };
 export const categoryOf = (code: string): StoreCategory => STORE_CATEGORY[code] ?? "rare";
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
-export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40 };
+export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 50 };
 export const DELIVER_RANGE = 72;
 /** Зеркало reach() сервера: радиус, в котором овечка достаёт до здания. */
 export const reachOf = (def: SiteDef) => Math.max(DELIVER_RANGE, (SOLID_RADIUS[def.type] ?? 64) + 12);
@@ -176,6 +181,7 @@ export const TERRITORIES: readonly TerritoryDef[] = [
   { id: 4, chapter: 7, rect: { x0: 1760, y0: 1740, x1: 2360, y1: 2340 }, bridge: { rect: { x0: 1940, y0: 1580, x1: 2060, y1: 1740 }, axis: "y", from: 3 } },
   { id: 5, chapter: 13, rect: { x0: 2520, y0: 220, x1: 3120, y1: 820 }, bridge: { rect: { x0: 2360, y0: 480, x1: 2520, y1: 600 }, axis: "x", from: 1 } },
   { id: 6, chapter: 15, rect: { x0: 2520, y0: 980, x1: 3120, y1: 1580 }, bridge: { rect: { x0: 2360, y0: 1180, x1: 2520, y1: 1300 }, axis: "x", from: 3 } },
+  { id: 7, chapter: 18, rect: { x0: 1250, y0: 2700, x1: 1850, y1: 3300 } },
 ];
 
 export type GatherRes = "w" | "s" | "f" | "i" | "a" | "p" | "b";
@@ -196,7 +202,13 @@ export type GoalDef =
   | { kind: "curefree"; need: number }
   | { kind: "siege"; need: number }
   | { kind: "guards"; need: number }
-  | { kind: "alpha" };
+  | { kind: "alpha" }
+  | { kind: "clue"; id: number }
+  | { kind: "rod" }
+  | { kind: "catch"; need: number }
+  | { kind: "provisions"; need: number }
+  | { kind: "boat" }
+  | { kind: "board" };
 
 export interface ChapterDef {
   id: number;
@@ -245,7 +257,9 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 13, rubies: 32, goals: [{ kind: "rescue", need: 3 }] },
   { id: 14, rubies: 35, goals: [{ kind: "siege", need: 3 }, { kind: "pop", need: 12 }] },
   { id: 15, rubies: 45, goals: [{ kind: "curefree", need: 3 }, { kind: "alpha" }] },
-  { id: 16, rubies: 50, goals: [{ kind: "gather", res: "w", need: 30 }, { kind: "gather", res: "s", need: 20 }, { kind: "gather", res: "f", need: 15 }] },
+  { id: 16, rubies: 50, goals: [{ kind: "clue", id: 0 }, { kind: "clue", id: 1 }, { kind: "clue", id: 2 }, { kind: "clue", id: 3 }, { kind: "clue", id: 4 }, { kind: "gather", res: "w", need: 30 }, { kind: "gather", res: "s", need: 20 }, { kind: "gather", res: "f", need: 15 }] },
+  { id: 17, rubies: 55, goals: [{ kind: "clue", id: 5 }, { kind: "build", site: 15 }, { kind: "rod" }, { kind: "catch", need: 3 }, { kind: "provisions", need: 12 }] },
+  { id: 18, rubies: 60, goals: [{ kind: "boat" }, { kind: "board" }, { kind: "clue", id: 6 }, { kind: "clue", id: 7 }, { kind: "clue", id: 8 }] },
 ];
 
 /** Территории, открытые в главе (для окна завершения главы: «что нового»). */
@@ -439,7 +453,7 @@ export function nodeMax(kind: NodeKind): number {
 /** Плодовые узлы: вид -> код плода. */
 export const FRUIT_OF_NODE: Partial<Record<NodeKind, StoreCode>> = { apple: "a", pear: "p", berry: "b" };
 /** Плод -> на сколько половинок сердца лечит (зеркало FRUIT_HEAL сервера). */
-export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1, f: 1, r: 4 };
+export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1, f: 1, r: 4, k: 2, o: 3, g: 6 };
 
 /** 1.2: потребности жителей (зеркало NEEDS сервера). */
 export const NEEDS = {
@@ -450,7 +464,7 @@ export const NEEDS = {
   thirsty: 50,
   low: 25,
   start: 80,
-  foodGain: { r: 60, f: 40, a: 35, p: 35, b: 25 } as Record<string, number>,
+  foodGain: { r: 60, f: 40, o: 40, a: 35, p: 35, k: 30, b: 25 } as Record<string, number>,
   waterGain: 50,
   slowMul: 0.5,
   digestMs: 8000,
@@ -460,6 +474,7 @@ export const JOBS: Record<number, { building: BuildingType; weight: number }> = 
   1: { building: "sawmill", weight: 2.5 },
   2: { building: "farm", weight: 2.5 },
   3: { building: "bakery", weight: 2.5 },
+  4: { building: "dock", weight: 2.5 },
 };
 export const jobSlots = (level: number): number => 1 + Math.max(1, level);
 export const WELL = { fill: 8 } as const;
@@ -479,7 +494,7 @@ export function popCapOf(levels: { type: BuildingType; built: boolean; level: nu
 }
 
 /** Рынок (зеркало MARKET сервера): партия `lot` штук, возвращается `keepPct`% стоимости. */
-export const MARKET = { lot: 5, keepPct: 80, maxLots: 10, value: { w: 1, s: 2, f: 2, i: 4, a: 1, p: 1, b: 1 } as Record<string, number> } as const;
+export const MARKET = { lot: 5, keepPct: 80, maxLots: 10, value: { w: 1, s: 2, f: 2, i: 4, a: 1, p: 1, b: 1, k: 2, o: 3, g: 4 } as Record<string, number> } as const;
 export const MARKET_CODES = Object.keys(MARKET.value);
 export function marketGet(from: string, to: string, lots: number): number {
   const vf = MARKET.value[from];
@@ -602,4 +617,37 @@ export function guardPatrol(id: number, T: number, bx: number, by: number) {
   GUARD_POS.x = bx + Math.cos(a) * 130;
   GUARD_POS.y = by + 90 + Math.sin(a) * 70;
   return GUARD_POS;
+}
+
+/** 1.2, этап 3Б: река, рыбалка, лодка (зеркало сервера). */
+export const NAV: Rect[] = [{ x0: 1100, y0: 1625, x1: 1740, y1: 2690 }];
+export const BOAT_DOCK = { x: 1330, y: 1670 } as const;
+export const BOAT = { speed: 150, turn: 3.2, boardRange: 140, shoreRange: 150, passOffset: 34 } as const;
+export const FISH = { range: 130, windowMs: 1500, moveCancel: 60 } as const;
+export const CLUES: readonly { id: number; chapter: number; x: number; y: number; r: number }[] = [
+  { id: 0, chapter: 16, x: 480, y: 700, r: 170 },
+  { id: 1, chapter: 16, x: 1090, y: 1000, r: 170 },
+  { id: 2, chapter: 16, x: 1200, y: 1250, r: 170 },
+  { id: 3, chapter: 16, x: 1330, y: 1470, r: 140 },
+  { id: 4, chapter: 16, x: 1480, y: 1520, r: 130 },
+  { id: 5, chapter: 17, x: 1010, y: 2050, r: 130 },
+  { id: 6, chapter: 18, x: 1420, y: 2150, r: 170 },
+  { id: 7, chapter: 18, x: 1550, y: 2560, r: 170 },
+  { id: 8, chapter: 18, x: 1550, y: 2830, r: 200 },
+];
+export function distToWater(x: number, y: number): number {
+  let best = Infinity;
+  for (const r of NAV) {
+    const cx = Math.max(r.x0, Math.min(r.x1, x));
+    const cy = Math.max(r.y0, Math.min(r.y1, y));
+    best = Math.min(best, Math.hypot(cx - x, cy - y));
+  }
+  return best;
+}
+/** Ближайшая точка воды и единичный вектор от игрока к ней (для поплавка). */
+export function waterPoint(x: number, y: number): { x: number; y: number; inside: boolean } {
+  const r = NAV[0];
+  const cx = Math.max(r.x0, Math.min(r.x1, x));
+  const cy = Math.max(r.y0, Math.min(r.y1, y));
+  return { x: cx, y: cy, inside: cx === x && cy === y };
 }

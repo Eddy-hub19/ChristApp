@@ -187,6 +187,20 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
+  /** Сесть в лодку / выйти на берег. */
+  @SubscribeMessage('bd')
+  board(@ConnectedSocket() c: KingdomSocket) {
+    const code = this.manager.board(c.id);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  /** Рыбалка: бросок, подсечка или вытащить удочку. */
+  @SubscribeMessage('fs')
+  fish(@ConnectedSocket() c: KingdomSocket) {
+    const code = this.manager.fish(c.id);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   /** Эмоция над овечкой: `[id]`; шлём только номер. */
   @SubscribeMessage('em')
   emote(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {

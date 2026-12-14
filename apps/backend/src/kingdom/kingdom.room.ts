@@ -24,6 +24,14 @@ import {
   STORAGE_BAG_LEVELS,
   ALPHA,
   TRAP,
+  BOAT,
+  BOAT_DOCK,
+  CLUES,
+  DOCK_SITE,
+  FISH,
+  NAV,
+  ROD,
+  distToWater,
   NEEDS,
   EMOTES,
   JOBS,
@@ -113,6 +121,10 @@ export interface Player {
   deadUntil: number;
   /** Когда игрок последний раз показал эмоцию (мс симуляции). */
   emoteAt: number;
+  /** Лодка: 0 на суше, 1 пилот, 2 пассажир. */
+  boat: number;
+  /** Рыбалка: 1 ждёт поклёвку, 2 поклёвка (подсекай до until); точка заброса. */
+  fish: { st: number; at: number; until: number; x: number; y: number } | null;
   hurtAt: number;
   regenAt: number;
   /** Меч в руке: без него не бьёт (ни кнопкой, ни автоударом). Не сохраняется: при входе меч всегда в руке. */
@@ -227,6 +239,8 @@ export interface Stats {
   cfree: number;
   wave: number;
   alpha: number;
+  /** Рыбы поймано за главу. */
+  fish: number;
 }
 
 /** Житель королевства. Задел под этап 3: у каждого свой id, дом, здоровье и состояние (0 - живёт дома). Позицию клиент считает детерминированно из id и времени. */
@@ -287,6 +301,11 @@ export interface PersistedRoom {
   clock?: number;
   /** Сюжет главы 15 (2 налёт идёт, 3 завершён). Нет в старых сохранениях: если глава 15 уже пройдена - короткое вступление в новый сюжет. */
   story15?: number;
+  /** 1.2, этап 3Б: удочка, лодка [x, y, угол°], выходили ли в плавание, найденные места (биты). Нет в старых сохранениях. */
+  rod?: boolean;
+  boat?: [number, number, number];
+  boarded?: boolean;
+  clues?: number;
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
   mode?: KingdomMode;
   /** Спільний склад: код ресурсу -> кількість. Немає в старих збереженнях. */
@@ -382,7 +401,7 @@ export class KingdomRoom {
   chapter = 1;
   done = new Set<number>();
   rewardees: Record<number, string[]> = {};
-  stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0 };
+  stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0 };
   /** Итоги за всё время (не сбрасываются главами): для экрана победы. */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Стражники казармы (не более GUARD.max). */
@@ -441,6 +460,13 @@ export class KingdomRoom {
   private digestNow = false;
   /** Сюжет главы 15: 0 не начат, 2 налёт лисиц идёт, 3 завершён (глава 16 открыта только после него). */
   story15 = 0;
+  /** 1.2, этап 3Б: удочка (одна на королевство), лодка (максимум одна), был ли выход в плавание, найденные места (биты CLUES). */
+  rod = false;
+  boatBuilt = false;
+  boarded = false;
+  clues = 0;
+  boat: { x: number; y: number; ang: number } = { x: BOAT_DOCK.x, y: BOAT_DOCK.y, ang: Math.PI / 2 };
+  private clueAt = 0;
   private foxAt = 0;
   private trapEmptyAt = 0;
   /** Рабочая сила по зданиям (сумма весов бодрствующих жителей): пересчитывается в проходе потребностей. */
@@ -557,6 +583,16 @@ export class KingdomRoom {
     if (p.story15 === 2 || p.story15 === 3) room.story15 = p.story15;
     else if (p.chapter >= 16) room.story15 = 2;
     room.foxAt = p.story15 === 2 ? TRAP.foxEveryMs : TRAP.introMs;
+    room.rod = !!p.rod;
+    room.boarded = !!p.boarded;
+    room.clues = Number.isInteger(p.clues) ? Math.max(0, p.clues!) & 0x3ff : 0;
+    if (Array.isArray(p.boat) && p.boat.length === 3 && p.boat.every((v) => Number.isFinite(v))) {
+      // лодка стоит там, где её оставили; если вдруг вне воды - возвращается к причалу (никогда не дублируется: одно поле)
+      const [bx, by, ba] = p.boat;
+      const ok = insideRects(bx, by, NAV);
+      room.boatBuilt = true;
+      room.boat = { x: ok ? bx : BOAT_DOCK.x, y: ok ? by : BOAT_DOCK.y, ang: (ba * Math.PI) / 180 };
+    }
     room.syncHomes(true);
     // стражники, здоровье строений, проклятые волки (волки не сохраняются: проклятый житель возвращается волком в логове)
     room.nextGuardId = Math.max(p.nextGuard ?? 1, 1);
@@ -615,6 +651,10 @@ export class KingdomRoom {
       popIn: Math.max(0, Math.round(this.popAt - this.time)),
       clock: Math.round(this.clock()),
       story15: this.story15 >= 2 ? this.story15 : undefined,
+      rod: this.rod || undefined,
+      boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360)] : undefined,
+      boarded: this.boarded || undefined,
+      clues: this.clues || undefined,
       mode: this.mode,
       store: { ...this.store },
       tools: [...this.tools],
@@ -640,6 +680,8 @@ export class KingdomRoom {
       hp: KINGDOM.player.maxHp,
       deadUntil: 0,
       emoteAt: -1e9,
+      boat: 0,
+      fish: null,
       hurtAt: -1e9,
       regenAt: 0,
       inAt: 0,
@@ -770,6 +812,9 @@ export class KingdomRoom {
     }
     if (this.chapter < 8 || T < this.popAt) return;
     this.popAt = T + 5000;
+    // пока жители увезены лисицами, дома не заселяются новыми: население восстанавливается только возвращением своих
+    if (this.story15 >= 2 && this.residents.some((r) => r.st === RES_FOX)) return;
+    if (this.story15 === 2) return;
     if (this.population() >= this.popCap()) return;
     // дом, где больше всего свободных мест
     let home = -1;
@@ -829,6 +874,7 @@ export class KingdomRoom {
   removePlayer(uid: string): boolean {
     const i = this.slotOf(uid);
     if (i < 0) return false;
+    this.dropSeat(this.players[i]);
     this.players.splice(i, 1);
     this.dirty = true;
     return true;
@@ -838,7 +884,17 @@ export class KingdomRoom {
     const p = this.players[this.slotOf(uid)];
     if (!p || p.online === online) return;
     p.online = online;
-    if (!online) p.pw = 0;
+    if (!online) {
+      p.pw = 0;
+      this.dropSeat(p);
+      this.cancelFish(p, 0);
+    } else if (!insideRects(p.x, p.y, this.walk) && this.boatBuilt && !p.boat && Math.hypot(this.boat.x - p.x, this.boat.y - p.y) <= BOAT.boardRange * 1.5) {
+      // вернулся в воду рядом с лодкой (рестарт сервера в плавании): садится обратно, иначе его вытянет на берег
+      const pilot = this.pilotOf();
+      p.boat = pilot ? 2 : 1;
+      this.placeAboard(p);
+      this.emit('Bd', this.slotIndex(p), p.boat);
+    }
     this.posDirty = true;
   }
 
@@ -881,6 +937,8 @@ export class KingdomRoom {
     this.spawnBoss(T);
     this.spawnAlpha(T);
     this.stepTrap(T, this.players.filter((p) => p.online));
+    this.stepFishing(T);
+    if (T >= this.clueAt) this.stepClues(T);
     this.stepRaid(T);
     this.stepSiege(T);
     this.produce(T);
@@ -912,6 +970,10 @@ export class KingdomRoom {
       this.respawn(p);
     }
     // здоровье не восстанавливается само: только едой (плоды, еда, хлеб) или отдыхом в доме за еду со склада
+    if (p.boat) {
+      this.stepAboard(p, dt, T);
+      return;
+    }
     const stunned = T < p.stunUntil;
     if (!insideRects(p.x, p.y, this.walk)) this.pullIn(p);
     if (!stunned && p.pw > 0) {
@@ -1051,9 +1113,9 @@ export class KingdomRoom {
       if (!prod || !st.built || st.stock <= 0) continue;
       if (Math.hypot(SITES[id].x - p.x, SITES[id].y - p.y) > this.reach(id)) continue;
       st.stock--;
-      const code = RES_CODE[prod.res];
+      const code = SITES[id].type === 'dock' ? 'k' : RES_CODE[prod.res];
       p.carry.push(code);
-      this.bump(code as 'w' | 's' | 'f' | 'i');
+      if (code.length === 1 && 'wsfi'.includes(code)) this.bump(code as 'w' | 's' | 'f' | 'i');
       p.deliverAt = T + C.deliverMs;
       this.dirty = true;
       this.posDirty = true;
@@ -1283,6 +1345,10 @@ export class KingdomRoom {
         return def.type === 'house' ? this.assignJob(siteId, a, b) : 'bad';
       case 'w':
         return def.type === 'well' ? this.drawWater(p) : 'bad';
+      case 'R':
+        return def.type === 'dock' ? this.makeRod() : 'bad';
+      case 'B':
+        return def.type === 'dock' ? this.buildBoat() : 'bad';
       default:
         return 'bad';
     }
@@ -1381,6 +1447,236 @@ export class KingdomRoom {
    * Выбросить из рюкзака (без склада): `code` - код ресурса или '*' (всё), `n` - сколько (0 или не задано - весь этот ресурс).
    * Ресурсы просто исчезают. Проверяет только сервер: чужой рюкзак и несуществующие коды не затрагиваются.
    */
+  // ---------------- 1.2, этап 3Б: река, рыбалка, лодка, сюжетные места ----------------
+
+  /** Еда на складе (все коды категории «еда»): запасы в дорогу. */
+  private foodTotal(): number {
+    let n = 0;
+    for (const c of Object.keys(this.store)) if (c !== 'q' && (c in NEEDS.foodGain || c in FRUIT_HEAL)) n += this.store[c];
+    return n;
+  }
+
+  /** Ближайшая точка суши (области ходьбы) и расстояние до неё. */
+  private nearestWalk(x: number, y: number): [number, number, number] {
+    let bx = x;
+    let by = y;
+    let bd = Infinity;
+    for (const r of this.walk) {
+      const cx = Math.max(r.x0, Math.min(r.x1, x));
+      const cy = Math.max(r.y0, Math.min(r.y1, y));
+      const d = Math.hypot(cx - x, cy - y);
+      if (d < bd) {
+        bd = d;
+        bx = cx;
+        by = cy;
+      }
+    }
+    return [bx, by, bd];
+  }
+
+  private makeRod(): UseResult {
+    if (this.rod) return 'bad';
+    const cost = Object.entries(ROD.cost).map(([c, n]) => [c, this.solo ? scaled(n, true) : n] as [string, number]);
+    if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
+    for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
+    this.rod = true;
+    this.dirty = true;
+    this.emit('Rd');
+    return 'ok';
+  }
+
+  /** Лодка строится у причала один раз (максимум одна на королевство). */
+  private buildBoat(): UseResult {
+    if (this.boatBuilt) return 'bad';
+    if (this.chapter < 18) return 'locked';
+    const cost = Object.entries(BOAT.cost).map(([c, n]) => [c, scaled(n, this.solo)] as [string, number]);
+    if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
+    for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
+    this.boatBuilt = true;
+    this.boat = { x: BOAT_DOCK.x, y: BOAT_DOCK.y, ang: Math.PI / 2 };
+    this.dirty = true;
+    this.emit('Bb', Math.round(this.boat.x), Math.round(this.boat.y));
+    return 'ok';
+  }
+
+  private pilotOf(): Player | undefined {
+    return this.players.find((q) => q.boat === 1);
+  }
+
+  /** Сесть в лодку / выйти на берег. Выйти можно только у берега: в открытой воде - отказ. */
+  boardToggle(uid: string): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (p.boat) return this.leaveBoat(p);
+    if (!this.boatBuilt) return 'locked';
+    if (Math.hypot(this.boat.x - p.x, this.boat.y - p.y) > BOAT.boardRange) return 'far';
+    const pilot = this.pilotOf();
+    if (pilot && this.players.some((q) => q.boat === 2)) return 'cap';
+    p.boat = pilot ? 2 : 1;
+    p.pw = 0;
+    p.fish = null;
+    this.placeAboard(p);
+    if (!this.boarded) {
+      this.boarded = true;
+      this.dirty = true;
+    }
+    this.posDirty = true;
+    this.emit('Bd', this.slotIndex(p), p.boat);
+    return 'ok';
+  }
+
+  private leaveBoat(p: Player, force = false): UseResult {
+    const [bx, by, d] = this.nearestWalk(p.x, p.y);
+    if (!force && d > BOAT.shoreRange) return 'far';
+    const role = p.boat;
+    p.boat = 0;
+    p.fish = null;
+    p.pw = 0;
+    if (d <= BOAT.shoreRange * 2) {
+      p.x = bx;
+      p.y = by;
+    }
+    this.emit('Bd', this.slotIndex(p), 0);
+    this.posDirty = true;
+    this.dirty = true;
+    // пилот ушёл: управление получает пассажир; лодка без людей остаётся на месте
+    if (role === 1) {
+      const next = this.players.find((q) => q.boat === 2);
+      if (next) {
+        next.boat = 1;
+        this.emit('Bd', this.slotIndex(next), 1);
+      } else {
+        this.emit('Bm', Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360));
+      }
+    }
+    return 'ok';
+  }
+
+  /** Лодка и люди в ней: пилот в центре, пассажир позади. */
+  private placeAboard(p: Player) {
+    const back = p.boat === 2 ? BOAT.passOffset : 0;
+    p.x = this.boat.x - Math.cos(this.boat.ang) * back;
+    p.y = this.boat.y - Math.sin(this.boat.ang) * back;
+  }
+
+  private stepAboard(p: Player, dt: number, T: number) {
+    if (p.boat === 1) {
+      if (p.pw > 0 && T >= p.stunUntil) {
+        // корпус плавно поворачивает по направлению движения, ход - вдоль корпуса
+        let da = p.ang - this.boat.ang;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        const turn = Math.min(Math.abs(da), BOAT.turn * (dt / 1000));
+        this.boat.ang += Math.sign(da) * turn;
+        const align = Math.max(0.25, Math.cos(Math.min(Math.abs(da), Math.PI / 2)));
+        const sp = BOAT.speed * p.pw * align * (dt / 1000);
+        const [nx, ny] = moveWithin(NAV, this.boat.x, this.boat.y, this.boat.x + Math.cos(this.boat.ang) * sp, this.boat.y + Math.sin(this.boat.ang) * sp);
+        this.boat.x = nx;
+        this.boat.y = ny;
+        this.posDirty = true;
+        if (p.fish) this.cancelFish(p, 0);
+      }
+    }
+    this.placeAboard(p);
+  }
+
+  /** Потеря связи / выход: место освобождается, пассажир становится пилотом, лодка остаётся где была. */
+  private dropSeat(p: Player) {
+    if (!p.boat) return;
+    const role = p.boat;
+    p.boat = 0;
+    p.fish = null;
+    this.emit('Bd', this.slotIndex(p), 0);
+    if (role === 1) {
+      const next = this.players.find((q) => q.boat === 2 && q.online);
+      if (next) {
+        next.boat = 1;
+        this.emit('Bd', this.slotIndex(next), 1);
+      } else {
+        this.emit('Bm', Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360));
+      }
+    }
+    this.posDirty = true;
+  }
+
+  /** Рыбалка: бросок / подсечка / вытащить. Работает с берега, причала и лодки, если вода рядом. */
+  fishAct(uid: string): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (p.fish) {
+      if (p.fish.st === 2) return this.hookFish(p);
+      this.cancelFish(p, 1);
+      return 'ok';
+    }
+    if (!this.rod) return 'locked';
+    if (distToWater(p.x, p.y) > FISH.range) return 'far';
+    p.fish = { st: 1, at: this.time + FISH.biteMinMs + this.rand() * (FISH.biteMaxMs - FISH.biteMinMs), until: 0, x: p.x, y: p.y };
+    this.emit('Fc', this.slotIndex(p));
+    return 'ok';
+  }
+
+  private cancelFish(p: Player, why: number) {
+    if (!p.fish) return;
+    p.fish = null;
+    this.emit('Fx', this.slotIndex(p), why);
+  }
+
+  private hookFish(p: Player): UseResult {
+    p.fish = null;
+    if (p.carry.length >= this.capacity()) {
+      this.emit('Fm', this.slotIndex(p));
+      return 'cap';
+    }
+    let roll = this.rand() * FISH.species.reduce((n, [, w]) => n + w, 0);
+    let code: string = FISH.species[0][0];
+    for (const [c, w] of FISH.species) {
+      roll -= w;
+      if (roll <= 0) {
+        code = c;
+        break;
+      }
+    }
+    p.carry.push(code);
+    this.stats.fish++;
+    this.statsDirty = true;
+    this.dirty = true;
+    this.posDirty = true;
+    this.emit('Fg', this.slotIndex(p), code);
+    return 'ok';
+  }
+
+  /** Поклёвки и срыв: по одному простому состоянию на рыбачащего игрока (рыбы не симулируются). */
+  private stepFishing(T: number) {
+    for (const p of this.players) {
+      const f = p.fish;
+      if (!f) continue;
+      if (!p.online || p.deadUntil > 0 || (!p.boat && Math.hypot(p.x - f.x, p.y - f.y) > FISH.moveCancel)) {
+        this.cancelFish(p, 0);
+        continue;
+      }
+      if (f.st === 1 && T >= f.at) {
+        f.st = 2;
+        f.until = T + FISH.windowMs;
+        this.emit('Fb', this.slotIndex(p));
+      } else if (f.st === 2 && T >= f.until) {
+        p.fish = null;
+        this.emit('Fm', this.slotIndex(p));
+      }
+    }
+  }
+
+  /** Сюжетные места: игрок рядом - место найдено один раз (биты), клиент показывает короткое сообщение. */
+  private stepClues(T: number) {
+    this.clueAt = T + 500;
+    for (const c of CLUES) {
+      if (c.chapter > this.chapter || (this.clues >> c.id) & 1) continue;
+      if (this.players.some((p) => p.online && p.deadUntil <= 0 && Math.hypot(p.x - c.x, p.y - c.y) <= c.r)) {
+        this.clues |= 1 << c.id;
+        this.dirty = true;
+        this.emit('Cl', c.id);
+      }
+    }
+  }
+
   /** Эмоция игрока над овечкой: рассылаем только номер, не чаще `cooldownMs`. */
   emote(uid: string, id: unknown): UseResult {
     const slot = this.slotOf(uid);
@@ -1760,7 +2056,7 @@ export class KingdomRoom {
     const W = KINGDOM.wolf;
     if (this.wolves.length === 0) return;
     this.refreshShown(T);
-    const online = this.players.filter((p) => p.online);
+    const online = this.players.filter((p) => p.online && !p.boat);
     for (const w of [...this.wolves]) {
       if (!w.keep && !w.boss && T - w.born > W.lifetimeMs) {
         this.wolves = this.wolves.filter((x) => x !== w);
@@ -2176,8 +2472,9 @@ export class KingdomRoom {
         else idle += (r.kid ? 0.5 : 1) * eff;
       }
       for (const t of ['sawmill', 'farm', 'bakery']) crew[t] = (crew[t] ?? 0) + idle;
+      crew.dock = crew.dock ?? 0;
     } else {
-      for (const t of ['sawmill', 'farm', 'bakery']) crew[t] = 0;
+      for (const t of ['sawmill', 'farm', 'bakery', 'dock']) crew[t] = 0;
     }
     this.crew = crew;
   }
@@ -2511,7 +2808,7 @@ export class KingdomRoom {
 
   /** Де з'являються вовки: на території випадкової онлайн-овечки (база - краї світу). */
   private spawnPoint(): { x: number; y: number } {
-    const online = this.players.filter((p) => p.online);
+    const online = this.players.filter((p) => p.online && !p.boat);
     const who = online.length ? online[Math.floor(this.rand() * online.length) % online.length] : null;
     const t = who ? territoryAt(who.x, who.y) : 0;
     const list = TERRITORIES[t].spawns.length ? TERRITORIES[t].spawns : WOLF_SPAWNS;
@@ -2577,6 +2874,10 @@ export class KingdomRoom {
   private spawnWolves(T: number) {
     const W = KINGDOM.wolf;
     if (T < this.nextWolfAt) return;
+    if (this.players.some((p) => p.online) && this.players.every((p) => !p.online || p.boat)) {
+      this.nextWolfAt = T + 5000;
+      return;
+    }
     const wave = this.wave();
     // ночью набеги чаще, днём немного реже; число волков в набеге прежнее
     const dayMul = isNightHour(this.hour()) ? CLOCK.nightWolfMul : CLOCK.dayWolfMul;
@@ -2637,6 +2938,18 @@ export class KingdomRoom {
         return this.stats.alpha > 0 ? 1 : 0;
       case 'grown':
         return this.stats.grown;
+      case 'clue':
+        return (this.clues >> g.id) & 1;
+      case 'rod':
+        return this.rod ? 1 : 0;
+      case 'catch':
+        return this.stats.fish;
+      case 'provisions':
+        return this.foodTotal();
+      case 'boat':
+        return this.boatBuilt ? 1 : 0;
+      case 'board':
+        return this.boarded ? 1 : 0;
       case 'trade':
         return this.stats.trade;
       case 'stock':
@@ -2662,6 +2975,8 @@ export class KingdomRoom {
       case 'curefree':
       case 'siege':
       case 'guards':
+      case 'catch':
+      case 'provisions':
         return scaled(g.need, this.solo);
       case 'level':
       case 'tool':
@@ -2684,7 +2999,7 @@ export class KingdomRoom {
       this.done.add(finished);
       this.rewardees[finished] = this.players.map((p) => p.uid);
       this.setChapter(finished + 1);
-      Object.assign(this.stats, { w: 0, s: 0, f: 0, i: 0, kills: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0 });
+      Object.assign(this.stats, { w: 0, s: 0, f: 0, i: 0, kills: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0 });
       this.statsDirty = true;
       this.statsAt = -1e9;
       this.dirty = true;
@@ -2702,7 +3017,7 @@ export class KingdomRoom {
 
   private statsRow(): number[] {
     const s = this.stats;
-    return [s.w, s.s, s.f, s.i, s.kills, s.boss, s.a, s.p, s.b, s.dep, s.trade, s.grown, s.kk, s.resc, s.cfree, s.wave, s.alpha];
+    return [s.w, s.s, s.f, s.i, s.kills, s.boss, s.a, s.p, s.b, s.dep, s.trade, s.grown, s.kk, s.resc, s.cfree, s.wave, s.alpha, s.fish];
   }
 
   /**
@@ -2729,6 +3044,7 @@ export class KingdomRoom {
         this.time < p.stunUntil ? 1 : 0,
         p.armed ? 1 : 0,
         p.hp,
+        p.boat,
       ]),
       w: this.wolves.map((w) => [w.id, Math.round(w.x), Math.round(w.y), w.hp, this.wolfCode(w)]),
     };
@@ -2767,6 +3083,10 @@ export class KingdomRoom {
       tick: this.tick,
       clock: Math.round(this.clockBase),
       story: this.story15,
+      rod: this.rod,
+      clues: this.clues,
+      boarded: this.boarded,
+      boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360)] : null,
       life: { ...this.life },
       residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st, r.hp, r.lair, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(0, Math.round(r.until - this.time)) : 0, r.carrier, Math.round(r.food), Math.round(r.water), r.job]),
       guards: this.guardRows(),
@@ -2790,6 +3110,7 @@ export class KingdomRoom {
       this.time < p.stunUntil ? 1 : 0,
       p.armed ? 1 : 0,
       p.hp,
+      p.boat,
     ]);
   }
 }

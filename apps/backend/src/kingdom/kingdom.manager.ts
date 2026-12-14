@@ -250,6 +250,16 @@ export class KingdomManager {
     return c ? c.live.room.drop(c.uid, code, n) : 'bad';
   }
 
+  board(connKey: string): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.boardToggle(c.uid) : 'bad';
+  }
+
+  fish(connKey: string): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.fishAct(c.uid) : 'bad';
+  }
+
   emote(connKey: string, id: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.emote(c.uid, id) : 'bad';
