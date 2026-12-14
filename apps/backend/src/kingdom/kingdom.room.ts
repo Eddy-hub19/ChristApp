@@ -23,6 +23,7 @@ import {
   maxLevelOf,
   STORAGE_BAG_LEVELS,
   ALPHA,
+  TRAP,
   NEEDS,
   EMOTES,
   JOBS,
@@ -157,9 +158,19 @@ export interface Wolf {
   /** До этого момента волк не пытается снова схватить жителя (после сорванного захвата). */
   retryAt: number;
   /** Альфа: удар по площади с предупреждением, когда и где; следующий не раньше slamAt; фаза 1..3. */
-  slam: { x: number; y: number; until: number } | null;
+  slam: { x: number; y: number; until: number; zones: { x: number; y: number }[] } | null;
   slamAt: number;
-  summoned: boolean;
+  /** Альфа: фаза боя 1..3 (подкрепление при входе в фазу). */
+  phase: number;
+  /** Альфа: рывок - когда стартует (после предупреждения), когда кончается, куда, кого уже задел; следующий не раньше dashAt. */
+  dash: { goAt: number; until: number; tx: number; ty: number; hit: number[] } | null;
+  dashAt: number;
+  /** Альфа: следующее подкрепление в ярости. */
+  reinforceAt: number;
+  /** Направление взгляда (рад): для щитовиков - откуда удар блокируется. */
+  face: number;
+  /** Волк «Великой ловушки» главы 15: не исчезает по времени, снимается при победе или сбросе боя. */
+  trap: boolean;
 }
 
 /** Состояния жителя: дома, ранен (лечится), унесён (несёт волк или ждёт в логове), проклят (волк). Житель не погибает никогда. */
@@ -167,6 +178,8 @@ export const RES_OK = 0;
 export const RES_WOUNDED = 1;
 export const RES_TAKEN = 2;
 export const RES_CURSED = 3;
+/** 1.2: увезён лисицами на их остров (Великая ловушка). Не потребляет и не производит; остаётся в сохранении. */
+export const RES_FOX = 4;
 
 /** Стражник казармы. */
 export interface Guard {
@@ -272,6 +285,8 @@ export interface PersistedRoom {
   popIn?: number;
   /** Игровые часы королевства, мс с начала первого дня. Нет в старых сохранениях: начинается 07:00 первого дня. */
   clock?: number;
+  /** Сюжет главы 15 (2 налёт идёт, 3 завершён). Нет в старых сохранениях: если глава 15 уже пройдена - короткое вступление в новый сюжет. */
+  story15?: number;
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
   mode?: KingdomMode;
   /** Спільний склад: код ресурсу -> кількість. Немає в старих збереженнях. */
@@ -424,6 +439,10 @@ export class KingdomRoom {
   private needAt = 0;
   private digestAt = 0;
   private digestNow = false;
+  /** Сюжет главы 15: 0 не начат, 2 налёт лисиц идёт, 3 завершён (глава 16 открыта только после него). */
+  story15 = 0;
+  private foxAt = 0;
+  private trapEmptyAt = 0;
   /** Рабочая сила по зданиям (сумма весов бодрствующих жителей): пересчитывается в проходе потребностей. */
   private crew: Record<string, number> = {};
   private towerAt: number[];
@@ -509,7 +528,7 @@ export class KingdomRoom {
       const [id, kid, home, growIn, hp, st0, untilIn = 0, lair = 0, food = NEEDS.start, water = NEEDS.start, job = 0] = r;
       if (!Number.isInteger(id) || id < 1 || !room.sites[home]?.built || room.residents.some((x) => x.id === id)) continue;
       const k = kid === 1;
-      const st = st0 >= RES_OK && st0 <= RES_CURSED ? st0 | 0 : RES_OK;
+      const st = st0 >= RES_OK && st0 <= RES_FOX ? st0 | 0 : RES_OK;
       const res: Resident = {
         id,
         kid: k,
@@ -534,6 +553,10 @@ export class KingdomRoom {
     room.nextResId = Math.max(p.nextRes ?? 1, ...room.residents.map((r) => r.id + 1), 1);
     room.popAt = Math.max(0, p.popIn ?? 0);
     if (typeof p.clock === 'number' && Number.isFinite(p.clock) && p.clock >= 0) room.clockBase = p.clock;
+    // сюжет главы 15: сохранённый налёт продолжается; королевство, уже прошедшее главу 15 по старой кампании, получает вступление (без повторных наград)
+    if (p.story15 === 2 || p.story15 === 3) room.story15 = p.story15;
+    else if (p.chapter >= 16) room.story15 = 2;
+    room.foxAt = p.story15 === 2 ? TRAP.foxEveryMs : TRAP.introMs;
     room.syncHomes(true);
     // стражники, здоровье строений, проклятые волки (волки не сохраняются: проклятый житель возвращается волком в логове)
     room.nextGuardId = Math.max(p.nextGuard ?? 1, 1);
@@ -591,6 +614,7 @@ export class KingdomRoom {
       nextRes: this.nextResId,
       popIn: Math.max(0, Math.round(this.popAt - this.time)),
       clock: Math.round(this.clock()),
+      story15: this.story15 >= 2 ? this.story15 : undefined,
       mode: this.mode,
       store: { ...this.store },
       tools: [...this.tools],
@@ -856,6 +880,7 @@ export class KingdomRoom {
     this.spawnWolves(T);
     this.spawnBoss(T);
     this.spawnAlpha(T);
+    this.stepTrap(T, this.players.filter((p) => p.online));
     this.stepRaid(T);
     this.stepSiege(T);
     this.produce(T);
@@ -1093,7 +1118,11 @@ export class KingdomRoom {
     this.stats.kills++;
     this.life.kills++;
     if (w.kind === 'kidnapper') this.stats.kk++;
-    if (w.kind === 'alpha') this.stats.alpha = 1;
+    if (w.kind === 'alpha') {
+      this.stats.alpha = 1;
+      this.finishRaid(this.time);
+      this.clearTrap(false);
+    }
     if (w.scripted && !w.carry && w.kind === 'kidnapper') this.scriptMiss++;
     if (w.boss) this.stats.boss = 1;
     this.statsDirty = true;
@@ -1105,6 +1134,14 @@ export class KingdomRoom {
     if (cursed) this.free(cursed, 2, credit);
     if (w.windup) this.emit('j', w.id, 2);
     this.emit('k', w.id, 1);
+  }
+
+  /** Щит блокирует удар, пришедший из сектора перед волком. */
+  private shieldBlocks(w: Wolf, fx: number, fy: number): boolean {
+    if (w.kind !== 'shield') return false;
+    let da = Math.abs(Math.atan2(fy - w.y, fx - w.x) - w.face);
+    if (da > Math.PI) da = Math.PI * 2 - da;
+    return da < TRAP.shieldArc / 2;
   }
 
   private wolfR(w: Wolf): number {
@@ -1128,6 +1165,10 @@ export class KingdomRoom {
     this.emit('z', this.slotIndex(p), Math.round(Math.atan2(best.y - p.y, best.x - p.x) * 100) / 100);
     const dmg = this.damage();
     if (best.windup?.locked) return;
+    if (this.shieldBlocks(best, p.x, p.y)) {
+      this.emit('Bl', best.id);
+      return;
+    }
     best.hp -= dmg;
     this.interruptWindup(best, T);
     this.emit('a', this.slotIndex(p), best.id, Math.max(0, best.hp), dmg);
@@ -1170,6 +1211,10 @@ export class KingdomRoom {
       if (da > Math.PI) da = Math.PI * 2 - da;
       if (da > C.swingArc / 2 && d > 30) continue;
       if (w.windup?.locked) continue; // обязательное событие главы: волк «сосредоточен», пока горит «!»
+      if (this.shieldBlocks(w, p.x, p.y)) {
+        this.emit('Bl', w.id);
+        continue;
+      }
       w.hp -= dmg;
       this.interruptWindup(w, this.time);
       this.emit('a', this.slotIndex(p), w.id, Math.max(0, w.hp), dmg);
@@ -1521,40 +1566,114 @@ export class KingdomRoom {
     this.emit('j', w.id, 1);
   }
 
-  /** Альфа: удар по площади с предупреждением и помощники; true - волк занят (стоит на месте). */
+  /** Альфа (1.2): три фазы, рывок с предупреждением, опасные зоны по площади, подкрепление при смене фазы и в ярости. true - занят (стоит или рвётся вперёд). */
   private stepAlpha(w: Wolf, T: number, dt: number, online: Player[]): boolean {
-    void dt;
     const frac = w.hp / w.maxHp;
-    const rage = frac <= ALPHA.rageFrac;
-    w.speed = WOLF_TYPES.alpha.speed * (rage ? ALPHA.rageSpeedMul : 1);
-    if (frac <= ALPHA.summonFrac && !w.summoned) {
-      w.summoned = true;
-      const n = this.solo ? ALPHA.helpersSolo : ALPHA.helpers;
-      for (let i = 0; i < n; i++) this.addWolf(w.x + Math.cos(i * 2.1) * 90, w.y + Math.sin(i * 2.1) * 90, T, false);
+    const ph = frac <= ALPHA.phase3Frac ? 3 : frac <= ALPHA.phase2Frac ? 2 : 1;
+    w.speed = WOLF_TYPES.alpha.speed * (ph === 3 ? ALPHA.rageSpeedMul : 1);
+    while (w.phase < ph) {
+      w.phase++;
+      this.reinforce(w, w.phase, T);
+      if (w.phase === 3) w.reinforceAt = T + ALPHA.rageReinforceMs;
+      w.slamAt = Math.max(w.slamAt, T + 3000);
+      this.emit('Ph', w.id, w.phase);
     }
+    const live = online.filter((p) => p.deadUntil <= 0 && Math.hypot(p.x - w.x, p.y - w.y) < 560);
+    // рывок
+    if (w.dash) {
+      const d = w.dash;
+      if (T < d.goAt) return true;
+      if (T < d.until) {
+        const dx = d.tx - w.x;
+        const dy = d.ty - w.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const step = Math.min(dist, (ALPHA.dashDist / (ALPHA.dashMs / 1000)) * (dt / 1000));
+        [w.x, w.y] = moveWithin(this.walk, w.x, w.y, w.x + (dx / dist) * step, w.y + (dy / dist) * step);
+        w.face = Math.atan2(dy, dx);
+        for (const p of online) {
+          const slot = this.slotIndex(p);
+          if (p.deadUntil <= 0 && !d.hit.includes(slot) && Math.hypot(p.x - w.x, p.y - w.y) <= ALPHA.dashWidth) {
+            d.hit.push(slot);
+            this.bite(w, p, T, ALPHA.dashMul);
+          }
+        }
+        return true;
+      }
+      w.dash = null;
+      w.dashAt = T + ALPHA.dashEveryMs[ph];
+      w.bitesAt = Math.max(w.bitesAt, T + 700);
+    }
+    // удар по площади
     if (w.slam) {
       if (T < w.slam.until) return true;
       const z = w.slam;
       w.slam = null;
-      w.slamAt = T + (rage ? ALPHA.rageEveryMs : ALPHA.slamEveryMs);
+      w.slamAt = T + ALPHA.slamEveryMs[ph];
       w.bitesAt = Math.max(w.bitesAt, T + 900);
-      for (const p of online) if (p.deadUntil <= 0 && Math.hypot(p.x - z.x, p.y - z.y) <= ALPHA.radius) this.bite(w, p, T, ALPHA.slamMul);
+      for (const p of online) {
+        if (p.deadUntil <= 0 && z.zones.some((q) => Math.hypot(p.x - q.x, p.y - q.y) <= ALPHA.radius)) this.bite(w, p, T, ALPHA.slamMul);
+      }
       this.guards.forEach((g) => {
-        if (g.st === 0 && Math.hypot(g.x - z.x, g.y - z.y) <= ALPHA.radius) this.hurtGuard(g, w.dmg * ALPHA.slamMul, T);
+        if (g.st === 0 && z.zones.some((q) => Math.hypot(g.x - q.x, g.y - q.y) <= ALPHA.radius)) this.hurtGuard(g, w.dmg * ALPHA.slamMul, T);
       });
       return false;
     }
-    if (frac <= ALPHA.slamFrac && T >= w.slamAt) {
-      const live = online.filter((p) => p.deadUntil <= 0 && Math.hypot(p.x - w.x, p.y - w.y) < 520);
-      if (live.length > 0) {
-        // цель выбирается случайно: угроза обоим игрокам, а не только тому, кто ближе
-        const p = live[Math.floor(this.rand() * live.length)];
-        w.slam = { x: p.x, y: p.y, until: T + ALPHA.telegraphMs };
-        this.emit('Z', Math.round(p.x), Math.round(p.y), ALPHA.radius, ALPHA.telegraphMs);
+    if (ph >= 2 && T >= w.slamAt && live.length > 0) {
+      const zones: { x: number; y: number }[] = [];
+      // по зоне на каждого игрока рядом, остальные - случайно вокруг цели
+      for (const p of live) zones.push({ x: p.x, y: p.y });
+      const n = this.solo ? 1 : ALPHA.slamZones[ph];
+      while (zones.length < n) {
+        const base = live[Math.floor(this.rand() * live.length)];
+        const a = this.rand() * Math.PI * 2;
+        zones.push({ x: base.x + Math.cos(a) * ALPHA.radius * 1.4, y: base.y + Math.sin(a) * ALPHA.radius * 1.4 });
+      }
+      zones.length = Math.min(zones.length, Math.max(n, 1));
+      w.slam = { x: zones[0].x, y: zones[0].y, until: T + ALPHA.telegraphMs, zones };
+      for (const q of zones) this.emit('Z', Math.round(q.x), Math.round(q.y), ALPHA.radius, ALPHA.telegraphMs);
+      return true;
+    }
+    if (T >= w.dashAt && live.length > 0) {
+      const p = live[Math.floor(this.rand() * live.length)];
+      const dx = p.x - w.x;
+      const dy = p.y - w.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 110) {
+        const tx = w.x + (dx / dist) * ALPHA.dashDist;
+        const ty = w.y + (dy / dist) * ALPHA.dashDist;
+        w.dash = { goAt: T + ALPHA.dashTelegraphMs, until: T + ALPHA.dashTelegraphMs + ALPHA.dashMs, tx, ty, hit: [] };
+        w.face = Math.atan2(dy, dx);
+        this.emit('Zd', Math.round(w.x), Math.round(w.y), Math.round(tx), Math.round(ty), ALPHA.dashTelegraphMs);
         return true;
       }
+      w.dashAt = T + 1500;
+    }
+    if (ph === 3 && T >= w.reinforceAt) {
+      w.reinforceAt = T + ALPHA.rageReinforceMs;
+      if (this.wolves.length < ALPHA.rageReinforceMax) this.spawnTrapWolves(w.x, w.y, 2, 0, T, 110);
     }
     return false;
+  }
+
+  /** Подкрепление при входе альфы в фазу. */
+  private reinforce(w: Wolf, ph: number, T: number) {
+    const rf = ALPHA.reinforce[ph];
+    if (!rf) return;
+    const k = this.solo ? ALPHA.reinforceSoloMul : 1;
+    this.spawnTrapWolves(w.x, w.y, Math.max(1, Math.round(rf.fast * k)), Math.max(0, Math.round(rf.shield * k)), T, 120);
+  }
+
+  /** Быстрые волки и щитовики кольцом вокруг точки (метка `trap`, не вытесняются и не исчезают по времени). */
+  private spawnTrapWolves(cx: number, cy: number, fast: number, shield: number, T: number, radius: number) {
+    const n = fast + shield;
+    for (let i = 0; i < n; i++) {
+      const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.7;
+      const x = cx + Math.cos(a) * radius;
+      const y = cy + Math.sin(a) * radius;
+      const [sx, sy] = moveWithin(this.walk, cx, cy, x, y);
+      const wolf = this.addWolf(sx, sy, T, false, i < fast ? 'fast' : 'shield', { keep: true, force: true });
+      if (wolf) wolf.trap = true;
+    }
   }
 
   private startWindup(w: Wolf, r: Resident, T: number) {
@@ -1671,6 +1790,7 @@ export class KingdomRoom {
       const dy = t.y - w.y;
       const d = Math.hypot(dx, dy) || 1;
       const reach = w.biteRange + t.r;
+      w.face = Math.atan2(dy, dx);
       if (d > reach * 0.8) {
         const step = Math.min(d, w.speed * (dt / 1000));
         [w.x, w.y] = moveWithin(this.walk, w.x, w.y, w.x + (dx / d) * step, w.y + (dy / d) * step);
@@ -2286,12 +2406,86 @@ export class KingdomRoom {
     this.emit('Q', ...row);
   }
 
-  /** Глава 15: альфа-волк выходит, когда игрок ступает на опасную землю. */
+  private trapLive(): boolean {
+    return this.wolves.some((w) => w.trap);
+  }
+
+  /** Глава 15, «Великая ловушка»: игрок зашёл на проклятую землю - сзади налетают быстрые волки, впереди выходит альфа, за ним щитовики. Лисицы нападают на королевство через `foxStartMs`. */
   private spawnAlpha(T: number) {
-    if (this.chapter !== 15 || this.stats.alpha > 0 || this.wolves.some((w) => w.kind === 'alpha')) return;
-    if (!this.players.some((p) => p.online && territoryAt(p.x, p.y) === 6)) return;
-    const s = TERRITORIES[6].spawns[0];
-    this.addWolf(s.x - 80, s.y + 60, T, false, 'alpha', { keep: true, force: true });
+    if (this.chapter !== 15 || this.stats.alpha > 0 || this.trapLive()) return;
+    const who = this.players.find((p) => p.online && p.deadUntil <= 0 && territoryAt(p.x, p.y) === 6 && p.x >= TRAP.triggerX);
+    if (!who) return;
+    const alpha = this.addWolf(TRAP.alphaAt.x, TRAP.alphaAt.y, T, false, 'alpha', { keep: true, force: true });
+    if (alpha) alpha.trap = true;
+    const nf = this.solo ? TRAP.fastSolo : TRAP.fast;
+    const ns = this.solo ? TRAP.shieldsSolo : TRAP.shields;
+    for (let i = 0; i < nf; i++) {
+      const [x, y] = moveWithin(this.walk, TRAP.behind.x, TRAP.behind.y, TRAP.behind.x + (i % 2) * 30, TRAP.behind.y + (i - nf / 2) * 46);
+      const wf = this.addWolf(x, y, T, false, 'fast', { keep: true, force: true });
+      if (wf) wf.trap = true;
+    }
+    for (let i = 0; i < ns; i++) {
+      const [x, y] = moveWithin(this.walk, TRAP.shieldAt.x, TRAP.shieldAt.y, TRAP.shieldAt.x, TRAP.shieldAt.y + (i - (ns - 1) / 2) * 70);
+      const sh = this.addWolf(x, y, T, false, 'shield', { keep: true, force: true });
+      if (sh) sh.trap = true;
+    }
+    this.trapEmptyAt = 0;
+    if (this.story15 === 0) {
+      this.story15 = 2;
+      this.foxAt = T + TRAP.foxStartMs;
+      this.dirty = true;
+    }
+    this.emit('Tp', this.story15);
+  }
+
+  /** Налёт лисиц и сброс боя: раз в `foxEveryMs` лисица уносит жителя; нет игроков на проклятой земле дольше `resetMs` - ловушка снимается (налёт идёт дальше). */
+  private stepTrap(T: number, online: Player[]) {
+    if (this.story15 === 2 && T >= this.foxAt) this.foxTake(T);
+    if (this.trapLive()) {
+      const inside = online.some((p) => p.deadUntil <= 0 && territoryAt(p.x, p.y) === 6);
+      if (inside) this.trapEmptyAt = 0;
+      else if (!this.trapEmptyAt) this.trapEmptyAt = T;
+      else if (T - this.trapEmptyAt >= TRAP.resetMs) this.clearTrap(true);
+    }
+  }
+
+  private clearTrap(reset: boolean) {
+    for (const w of this.wolves.filter((x) => x.trap)) {
+      this.emit('k', w.id, 0);
+      if (w.windup) this.emit('j', w.id, 0);
+    }
+    this.wolves = this.wolves.filter((w) => !w.trap);
+    this.trapEmptyAt = 0;
+    if (reset) this.emit('Tr');
+  }
+
+  private foxTarget(): Resident | undefined {
+    return this.residents.find((x) => x.st === RES_OK || x.st === RES_WOUNDED || (x.st === RES_TAKEN && x.carrier === 0));
+  }
+
+  /** Лисица уносит одного жителя (id, характеристики, дом, профессия и потребности сохраняются). */
+  private foxTake(T: number) {
+    const r = this.foxTarget();
+    if (!r) {
+      this.story15 = 3;
+      this.dirty = true;
+      this.emit('Fe');
+      return;
+    }
+    r.st = RES_FOX;
+    r.carrier = 0;
+    r.until = 0;
+    this.foxAt = T + TRAP.foxEveryMs;
+    this.dirty = true;
+    this.emit('Fo', r.id);
+  }
+
+  /** Налёт доводится до конца сразу (альфа убит раньше времени, глава завершена иначе): никого не остаётся без учёта. */
+  private finishRaid(T: number) {
+    if (this.story15 === 3) return;
+    for (let guard = 0; guard < 200 && this.story15 !== 3; guard++) this.foxTake(T);
+    this.story15 = 3;
+    this.dirty = true;
   }
 
   /** Строения обороны сами чинятся в покое; сломанное возвращается к жизни на половине здоровья. */
@@ -2363,7 +2557,12 @@ export class KingdomRoom {
       retryAt: 0,
       slam: null,
       slamAt: T + ALPHA.firstSlamMs,
-      summoned: false,
+      phase: 1,
+      dash: null,
+      dashAt: T + ALPHA.dashEveryMs[1],
+      reinforceAt: 0,
+      face: Math.PI,
+      trap: false,
     };
     this.wolves.push(w);
     this.emit('W', w.id, Math.round(x), Math.round(y), w.hp, this.wolfCode(w));
@@ -2481,6 +2680,7 @@ export class KingdomRoom {
       const def = CHAPTERS[this.chapter - 1];
       if (!def.goals.every((g) => this.goalHave(g) >= this.goalNeed(g))) return;
       const finished = this.chapter;
+      if (finished === 15) this.finishRaid(this.time);
       this.done.add(finished);
       this.rewardees[finished] = this.players.map((p) => p.uid);
       this.setChapter(finished + 1);
@@ -2566,6 +2766,7 @@ export class KingdomRoom {
       stats: this.statsRow(),
       tick: this.tick,
       clock: Math.round(this.clockBase),
+      story: this.story15,
       life: { ...this.life },
       residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st, r.hp, r.lair, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(0, Math.round(r.until - this.time)) : 0, r.carrier, Math.round(r.food), Math.round(r.water), r.job]),
       guards: this.guardRows(),

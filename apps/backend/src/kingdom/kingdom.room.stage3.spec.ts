@@ -52,12 +52,16 @@ describe('этап 3: типы волков и урон', () => {
     put(r, 'a', 700, 700);
     p.armed = true;
     const w = mkWolf(r, kind, 740, 700);
+    w.face = 0; // щитовик смотрит от игрока: удар сзади проходит
     expect(w.hp).toBe(WOLF_TYPES[kind].hp);
     const hp0 = w.hp;
     run(r, 300);
     expect(w.hp).toBeLessThan(hp0);
-    run(r, 120_000, () => {
+    run(r, 400_000, () => {
       for (const q of r.players) q.hp = 10;
+      if (!r.wolves.includes(w)) return;
+      if (kind === 'shield') w.face = 0;
+      if (kind === 'alpha') { r.players[0].x = w.x - 30; r.players[0].y = w.y; }
     });
     expect(r.wolves.includes(w)).toBe(false);
   });
@@ -629,8 +633,9 @@ describe('этап 3: полировка', () => {
   });
 
   it('после главы 15 свободный режим: нападения и похищения продолжаются, глава остаётся 16, а при добавлении глав прогресс не сбрасывается', () => {
-    const r = setup('coop', 16);
-    expect(r.chapter).toBe(CHAPTERS.length + 1);
+    const FREE = CHAPTERS.length + 1;
+    const r = setup('coop', FREE);
+    expect(r.chapter).toBe(FREE);
     (r as any).kidnapAt = r.time + 100;
     (r as any).nextWolfAt = r.time + 100;
     let wolves = 0;
@@ -643,9 +648,9 @@ describe('этап 3: полировка', () => {
       }
     });
     expect(wolves).toBeGreaterThan(0);
-    expect(r.chapter).toBe(16);
+    expect(r.chapter).toBe(FREE);
     const back = KingdomRoom.restore(JSON.parse(JSON.stringify(r.serialize())));
-    expect(back.chapter).toBe(16);
+    expect(back.chapter).toBe(FREE);
     expect(back.done.size).toBe(r.done.size);
   });
 });

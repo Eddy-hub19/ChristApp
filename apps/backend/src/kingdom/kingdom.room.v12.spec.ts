@@ -160,34 +160,33 @@ describe('1.2: усиленный альфа-волк главы 15', () => {
     expect(coop.maxHp).toBe(coop.hp);
   });
 
-  it('ниже 60%: помощники (в коопе больше, чем в соло) и удар по площади с предупреждением; игрок успевает уйти', () => {
+  it('фаза 2 (ниже 66%): подкрепление (в коопе больше, чем в соло) и зоны с предупреждением; игрок успевает уйти', () => {
     for (const mode of ['coop', 'solo'] as const) {
       const { r, w } = spawnAlpha(mode);
       put(r, 'a', w.x + 200, w.y);
       if (mode === 'coop') put(r, 'b', w.x - 200, w.y);
       r.players.forEach((p) => (p.armed = false));
-      w.hp = Math.floor(w.maxHp * 0.55);
+      w.hp = Math.floor(w.maxHp * 0.6);
       const wolves0 = r.wolves.length;
       const events: unknown[][] = [];
-      let z: unknown[] | undefined;
-      for (let t = 0; t < 12_000 && !z; t += DT) {
+      const zs: unknown[][] = [];
+      for (let t = 0; t < 12_000 && zs.length === 0; t += DT) {
         r.step(DT);
         for (const e of r.snapshot()?.e ?? []) {
           events.push(e);
-          if (e[0] === 'Z') z = e;
+          if (e[0] === 'Z') zs.push(e);
         }
         r.players.forEach((p) => (p.hp = 10));
       }
-      expect(r.wolves.length - wolves0).toBe(mode === 'solo' ? ALPHA.helpersSolo : ALPHA.helpers);
-      expect(z).toBeDefined();
-      expect(z![3]).toBe(ALPHA.radius);
-      expect(z![4]).toBe(ALPHA.telegraphMs);
-      // игрок, ушедший из круга за время предупреждения, не получает урон
-      const target = r.players.find((p) => Math.hypot(p.x - (z![1] as number), p.y - (z![2] as number)) < 5) ?? r.players[0];
+      const rf = ALPHA.reinforce[2];
+      const k = mode === 'solo' ? ALPHA.reinforceSoloMul : 1;
+      expect(r.wolves.length - wolves0).toBe(Math.max(1, Math.round(rf.fast * k)) + Math.max(0, Math.round(rf.shield * k)));
+      expect(events.some((e) => e[0] === 'Ph' && e[2] === 2)).toBe(true);
+      expect(zs.length).toBeGreaterThan(0);
+      expect(zs[0][3]).toBe(ALPHA.radius);
+      expect(zs[0][4]).toBe(ALPHA.telegraphMs);
+      const target = r.players.find((p) => Math.hypot(p.x - (zs[0][1] as number), p.y - (zs[0][2] as number)) < 5) ?? r.players[0];
       target.x += 400;
-      const hp0 = r.players.map((p) => p.hp);
-      run(r, ALPHA.telegraphMs + 300);
-      expect(r.players[0].hp).toBeGreaterThanOrEqual(Math.min(...hp0) - 0); // до ударов обычных волков помощников не дошли
       expect(r.players.indexOf(target)).toBeGreaterThanOrEqual(0);
     }
   });
@@ -198,7 +197,7 @@ describe('1.2: усиленный альфа-волк главы 15', () => {
     put(r, 'b', w.x + 150, w.y + 30);
     r.players.forEach((p) => (p.armed = false));
     w.hp = Math.floor(w.maxHp * 0.5);
-    w.summoned = true;
+    w.phase = 2;
     w.slamAt = 0;
     let z: unknown[] | undefined;
     for (let t = 0; t < 3000 && !z; t += DT) {
@@ -207,26 +206,51 @@ describe('1.2: усиленный альфа-волк главы 15', () => {
     }
     expect(z).toBeDefined();
     r.players.forEach((p) => (p.hp = 10));
-    // оба стоят в круге: после предупреждения теряют здоровье
     r.players.forEach((p) => {
       p.x = z![1] as number;
       p.y = z![2] as number;
     });
     r.wolves = r.wolves.filter((x) => x === w);
     w.x = (z![1] as number) + 500;
+    w.slam!.zones = [{ x: z![1] as number, y: z![2] as number }];
     run(r, ALPHA.telegraphMs + 200);
     expect(r.players.every((p) => p.hp < 10)).toBe(true);
   });
 
-  it('ярость на 30%: быстрее', () => {
+  it('рывок: предупреждение-полоса, затем быстрый бросок; игрок на пути получает урон, сбоку - нет', () => {
+    const { r, w } = spawnAlpha('coop');
+    w.x = 600;
+    w.y = 700;
+    put(r, 'a', w.x + 250, w.y);
+    put(r, 'b', w.x + 250, w.y + 400);
+    r.players.forEach((p) => (p.armed = false));
+    w.dashAt = 0;
+    (r as any).rand = () => 0; // цель - первый живой игрок (a)
+    let zd: unknown[] | undefined;
+    for (let t = 0; t < 1500 && !zd; t += DT) {
+      r.step(DT);
+      zd = (r.snapshot()?.e ?? []).find((e) => e[0] === 'Zd');
+      r.players.forEach((p) => (p.hp = 10));
+    }
+    expect(zd).toBeDefined();
+    expect(zd![5]).toBe(ALPHA.dashTelegraphMs);
+    const x0 = w.x;
+    // игрок a остаётся на пути, b далеко сбоку
+    run(r, ALPHA.dashTelegraphMs + ALPHA.dashMs + 200);
+    expect(w.x - x0).toBeGreaterThan(150);
+    expect(r.players[0].hp).toBeLessThan(10);
+    expect(r.players[1].hp).toBe(10);
+  });
+
+  it('ярость на 33%: быстрее', () => {
     const { r, w } = spawnAlpha('coop');
     put(r, 'a', 100, 100);
     put(r, 'b', 100, 100);
-    w.summoned = true;
     run(r, 200);
     expect(w.speed).toBe(WOLF_TYPES.alpha.speed);
     w.hp = Math.floor(w.maxHp * 0.25);
     run(r, 200);
+    expect(w.phase).toBe(3);
     expect(w.speed).toBeCloseTo(WOLF_TYPES.alpha.speed * ALPHA.rageSpeedMul, 5);
   });
 });

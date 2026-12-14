@@ -26,8 +26,9 @@ import {
   type KingdomListItem,
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
-import { EMOTE, EMOTE_NAMES, emoteGlyph } from "./kingdomEmotes";
-import { CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
+import { RES_FOX } from "./kingdomMap";
+import { CAMPAIGN_DONE, CHAPTERS, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { playSfx, setSoundOn, soundOn, unlockSound } from "./kingdomSound";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
@@ -89,12 +90,14 @@ interface Hud {
   popCap: number;
   /** Пленные: номер жителя, где он (в пути/в логове/проклят), секунд до превращения, экранный угол и расстояние до него. */
   alerts: { id: number; state: string; left: number; ang: number; dist: number }[];
+  /** Налёт лисиц идёт: сколько жителей ещё дома (-1 - не идёт). */
+  fox: number;
   siege: { wave: number; total: number; left: number; night: boolean };
   /** Здоровые, раненые, пленные, проклятые жители и стражники. */
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
   for (const c of ["a", "p", "b", "r"]) {
@@ -138,7 +141,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const hr = w.hour(now);
   const hh = Math.floor(hr);
   const clock = { day: w.day(now), time: `${String(hh).padStart(2, "0")}:${String(Math.floor((hr - hh) * 60)).padStart(2, "0")}`, market: isMarketOpen(hr), night: isNightHour(hr) };
-  return { ...clock, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, alerts, siege: { ...w.siege }, h: w.health() };
+  return { ...clock, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -288,6 +291,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "structDown") say(t("toast.structDown", { name: t(`buildings.${SITES[n.site].type}`) }));
       else if (n.kind === "siege") say(n.done ? t("toast.siegeEnd") : n.night ? t("toast.siegeWave", { n: n.wave, total: n.total }) : t("toast.siegeEnd"));
       else if (n.kind === "alphaDown") say(t("toast.alphaDown"));
+      else if (n.kind === "trap") say(t("toast.trap"));
+      else if (n.kind === "trapReset") say(t("toast.trapReset"));
+      else if (n.kind === "foxTake") say(t("toast.foxTake", { n: n.id }));
+      else if (n.kind === "foxEnd") say(t("toast.foxEnd"));
+      else if (n.kind === "phase") say(t(n.phase === 3 ? "toast.alphaRage" : "toast.alphaPhase"));
     },
     [say, t],
   );
@@ -601,7 +609,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
   const renderDone = (d: DoneInfo) => {
     const next = d.chapter + 1;
-    const last = next >= CAMPAIGN_DONE;
+    const finished = next >= CAMPAIGN_DONE;
+    const last = finished && isFinale();
+    const soon = finished && !last;
     const lands = territoriesOfChapter(next);
     const sites = sitesOfChapter(next);
     const goals = CHAPTERS[next - 1]?.goals ?? [];
@@ -626,6 +636,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               </b>
             )}
           </div>
+          {d.chapter === 15 ? <p className={styles.modalText}>{t("done.story15")}</p> : null}
+          {soon ? <p className={styles.modalText}>{t("done.soonText")}</p> : null}
           {last ? (
             <>
               <p className={styles.modalText}>{t("done.campaignText")}</p>
@@ -708,7 +720,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const total = CAMPAIGN_DONE - 1;
 
   const card = (it: KingdomListItem) => {
-    const done = it.chapter >= CAMPAIGN_DONE;
+    const done = it.chapter >= CAMPAIGN_DONE && isFinale();
     const pct = Math.round((100 * (Math.min(it.chapter, CAMPAIGN_DONE) - 1)) / total);
     return (
       <li key={it.code} className={styles.kcard}>
@@ -969,17 +981,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               </li>
             );
           })}
-          {/* 1.2: глава 16 откроется только после сюжетного события главы 15; пока закрытая заставка */}
-          <li className={`${styles.chapter} ${styles.ch_locked}`}>
-            <span className={styles.chNum}>
-              <Lock size={14} />
-            </span>
-            <div className={styles.chBody}>
-              <b>{t("chapters.teaser16Title")}</b>
-              <span>{t("chapters.teaser16Goal")}</span>
-              <em>{t("chapters.soon")}</em>
-            </div>
-          </li>
         </ol>
         <p className={styles.note}>{t("chapters.after")}</p>
       </div>
@@ -1021,6 +1022,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           </span>
           {taskOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>
+        {hud.fox >= 0 ? (
+          <div className={styles.alerts} role="alert" aria-live="polite">
+            <span className={styles.alert}>🦊 {t("hud.foxRaid", { n: hud.fox })}</span>
+          </div>
+        ) : null}
         {hud.alerts.length > 0 ? (
           <div className={styles.alerts} role="alert" aria-live="polite">
             {hud.alerts.map((a) => (
@@ -1149,7 +1155,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                 setEmoteOpen(false);
               }}
             >
-              {emoteGlyph(i)}
+              <span aria-hidden className={styles.emoteImg} style={{ backgroundPosition: `${(i % 4) * (100 / 3)}% ${Math.floor(i / 4) * (100 / 3)}%` }} />
             </button>
           ))}
         </div>

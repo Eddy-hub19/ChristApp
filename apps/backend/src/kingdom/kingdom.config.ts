@@ -319,7 +319,11 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 13, rubies: 32, goals: [{ kind: 'rescue', need: 3 }] },
   { id: 14, rubies: 35, goals: [{ kind: 'siege', need: 3 }, { kind: 'pop', need: 12 }] },
   { id: 15, rubies: 45, goals: [{ kind: 'curefree', need: 3 }, { kind: 'alpha' }] },
+  // 1.2, этап 3А: после «Великой ловушки» королевство пусто. Цели выполнимы без жителей: добыча руками.
+  { id: 16, rubies: 50, goals: [{ kind: 'gather', res: 'w', need: 30 }, { kind: 'gather', res: 's', need: 20 }, { kind: 'gather', res: 'f', need: 15 }] },
 ];
+/** Сколько глав в кампании целиком (остальные добавляются этапами 3Б, 3В и 4). */
+export const CAMPAIGN_TOTAL = 25;
 /** Глава, на которой после замка появляется вожак (исторически - последняя глава кампании). */
 export const BOSS_CHAPTER = 6;
 
@@ -349,7 +353,7 @@ export const POP = {
 } as const;
 /** Плоды: код -> сколько половинок сердца лечит. */
 /** Типы волков: общий механизм с параметрами (здоровье, скорость, урон в половинках сердец, укус, приоритет целей). Код `code` идёт по сети. */
-export type WolfKind = 'normal' | 'fast' | 'kidnapper' | 'armored' | 'cursed' | 'alpha';
+export type WolfKind = 'normal' | 'fast' | 'kidnapper' | 'armored' | 'cursed' | 'alpha' | 'shield';
 export type TargetClass = 'player' | 'resident' | 'guard' | 'structure';
 export interface WolfType {
   code: number;
@@ -367,10 +371,12 @@ export const WOLF_TYPES: Record<WolfKind, WolfType> = {
   kidnapper: { code: 3, hp: 5, speed: 82, dmg: 1, biteRange: 34, biteMs: 1600, prefer: ['resident', 'player', 'guard', 'structure'] },
   armored: { code: 4, hp: 9, speed: 58, dmg: 2, biteRange: 38, biteMs: 1900, prefer: ['structure', 'guard', 'player', 'resident'] },
   cursed: { code: 5, hp: 6, speed: 78, dmg: 1, biteRange: 34, biteMs: 1500, prefer: ['resident', 'player', 'guard', 'structure'] },
-  alpha: { code: 6, hp: 44, speed: 66, dmg: 2, biteRange: 48, biteMs: 1500, prefer: ['player', 'guard', 'resident', 'structure'] },
+  alpha: { code: 6, hp: 120, speed: 66, dmg: 2, biteRange: 48, biteMs: 1500, prefer: ['player', 'guard', 'resident', 'structure'] },
+  /** Волк со щитом: удары спереди (в секторе `TRAP.shieldArc`) блокируются, бить надо сбоку или со спины. */
+  shield: { code: 7, hp: 14, speed: 60, dmg: 1, biteRange: 36, biteMs: 1700, prefer: ['player', 'guard', 'resident', 'structure'] },
 };
 /** Код (по сети) -> вид. Лидер главы 6 (boss) идёт кодом 1. */
-export const WOLF_KIND_OF_CODE: Record<number, WolfKind> = { 0: 'normal', 2: 'fast', 3: 'kidnapper', 4: 'armored', 5: 'cursed', 6: 'alpha' };
+export const WOLF_KIND_OF_CODE: Record<number, WolfKind> = { 0: 'normal', 2: 'fast', 3: 'kidnapper', 4: 'armored', 5: 'cursed', 6: 'alpha', 7: 'shield' };
 
 /** Логова: куда уносят похищенных. Логово 1 на острове 5 (с главы 13), до этого - угол базового острова. */
 export const LAIRS: readonly { x: number; y: number; territory: number; chapter: number }[] = [
@@ -417,19 +423,55 @@ export const RAID = {
 
 /** Альфа-волк главы 15: со 60% здоровья призывает помощников и бьёт по площади с предупреждением (круг на земле), с 30% - ярость (быстрее, удары чаще). */
 export const ALPHA = {
-  slamFrac: 0.6,
-  summonFrac: 0.6,
-  rageFrac: 0.3,
+  /** Фазы по доле здоровья: 1 (>66%), 2 (33..66%), 3 (<33%, ярость). */
+  phase2Frac: 0.66,
+  phase3Frac: 0.33,
   rageSpeedMul: 1.25,
-  firstSlamMs: 6000,
-  slamEveryMs: 9000,
-  rageEveryMs: 6000,
+  firstSlamMs: 5000,
+  /** Пауза между ударами по площади по фазам (мс). */
+  slamEveryMs: [0, 0, 8000, 5500] as readonly number[],
+  /** Сколько опасных зон за удар по фазам (одна на игрока + случайные рядом). */
+  slamZones: [0, 0, 2, 3] as readonly number[],
   telegraphMs: 1300,
   radius: 96,
   /** Во сколько раз удар по площади сильнее обычного укуса. */
   slamMul: 2,
-  helpers: 3,
-  helpersSolo: 1,
+  /** Рывок: пауза по фазам, предупреждение, дальность, время рывка, урон (в укусах), ширина полосы. */
+  dashEveryMs: [0, 9000, 7000, 5000] as readonly number[],
+  dashTelegraphMs: 900,
+  dashDist: 340,
+  dashMs: 380,
+  dashMul: 2,
+  dashWidth: 54,
+  /** Подкрепление при входе в фазу: быстрые волки и волки со щитами (кооператив / соло). */
+  reinforce: { 2: { fast: 3, shield: 1 }, 3: { fast: 4, shield: 2 } } as Record<number, { fast: number; shield: number }>,
+  reinforceSoloMul: 0.5,
+  /** В ярости раз в столько мс приходят ещё два быстрых волка (пока живых волков меньше потолка). */
+  rageReinforceMs: 22_000,
+  rageReinforceMax: 9,
+} as const;
+
+/** 1.2, этап 3А: «Великая ловушка» главы 15. */
+export const TRAP = {
+  /** Ловушка срабатывает, когда игрок зашёл на проклятую землю глубже этой отметки по x. */
+  triggerX: 2680,
+  /** Сзади (у моста) нападают быстрые волки; впереди альфа; за ним волки со щитами. */
+  behind: { x: 2570, y: 1280 },
+  alphaAt: { x: 3000, y: 1280 },
+  shieldAt: { x: 3070, y: 1280 },
+  fast: 4,
+  fastSolo: 2,
+  shields: 2,
+  shieldsSolo: 1,
+  /** Сектор блока щита (рад, полный угол спереди). */
+  shieldArc: (Math.PI * 2) / 3,
+  /** Лисицы начинают налёт через столько мс боя и уносят по жителю раз в `foxEveryMs`. */
+  foxStartMs: 20_000,
+  foxEveryMs: 3200,
+  /** Нет живых игроков на проклятой земле дольше этого - бой сбрасывается (налёт продолжается). */
+  resetMs: 8000,
+  /** Старые королевства, уже прошедшие главу 15: налёт начнётся через столько мс после входа. */
+  introMs: 6000,
 } as const;
 
 /** Игровые часы королевства: сутки 12 реальных минут, время идёт только пока в комнате есть игроки. Час 0..24. */

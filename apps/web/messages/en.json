@@ -3429,6 +3429,7 @@
       "siegeWave": "Wave {n}/{total}",
       "day": "Day {n}",
       "marketOpen": "Market open (8:00-18:00)",
+      "foxRaid": "Foxes are attacking! Residents at home: {n}",
       "emote": "Emotion",
       "marketClosed": "Market closed: open 8:00-18:00"
     },
@@ -3452,6 +3453,12 @@
       "reconnected": "Connection restored",
       "upgraded": "{name}: level {level}",
       "territory": "New territory unlocked!",
+      "trap": "A trap! Wolves close in behind you and a huge alpha blocks the way!",
+      "trapReset": "The fight is off: the wolves backed away. Come back when you are ready",
+      "foxTake": "Foxes are taking sheep #{n}!",
+      "foxEnd": "The foxes shipped every resident off to their island",
+      "alphaPhase": "The alpha grows stronger! Watch the red zones",
+      "alphaRage": "The alpha is enraged!",
       "bossDown": "Wolf leader defeated!",
       "built": "{name} built!",
       "died": "Your sheep fell: resources lost",
@@ -3552,6 +3559,10 @@
         "15": {
           "title": "Cursed flock",
           "goal": "Free 3 cursed sheep and defeat the alpha wolf"
+        },
+        "16": {
+          "title": "Silence in the Kingdom",
+          "goal": "The kingdom is empty. Gather supplies and get ready to search for the missing"
         }
       },
       "goals": "Chapter tasks",
@@ -3641,6 +3652,8 @@
       "newLand": "New territory",
       "newSites": "New building sites",
       "newGoals": "New tasks",
+      "story15": "While you fought, foxes raided the kingdom and shipped every resident off to their island. You return to silence.",
+      "soonText": "To be continued: new chapters arrive in the next updates.",
       "campaignTitle": "Victory!",
       "campaignText": "You completed all 15 chapters and the kingdom is thriving. New chapters will come later and your progress will be kept. Keep building in free mode: wolves still come, residents still need you.",
       "next": "Chapter {n} unlocked: {name}",
@@ -3823,6 +3836,7 @@
       "guardsFull": "All guard posts are taken",
       "barracksHint": "Guards patrol, hit wolves and rest in the barracks when hurt.",
       "marketClosed": "The market is closed. Come back between 8:00 and 18:00.",
+      "pp_fox": "Taken by the foxes",
       "pp_feed": "Feed",
       "pp_water": "Give water",
       "pp_job": "Profession",

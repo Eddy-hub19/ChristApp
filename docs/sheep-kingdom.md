@@ -221,3 +221,14 @@ Welcome: `stats [w,s,f,i,kills,boss]`, `sites[].level/stock`, `chapter` 1-7, Ð²Ð
 - **House panel**: per resident name, wool color (8, from id), age, hearts, food, water, mood, profession.
 - **Emotions**: 16 ids, socket `em [id]` -> event `Em [slot, id]` (id only, 1.2 s rate limit per player, 2.6 s display). NPC emotions are derived on the client from needs/time (no network). Art: optional 4x4 sheet `public/kingdom/emotions.png` (cells in `EMOTE_NAMES` order); until it exists the client draws emoji glyphs.
 - **Chapter 16 "Silence in the Kingdom"** is only a locked teaser; it opens after the chapter-15 story event (stage 3+). The old time-of-day chapter 16 is not implemented.
+
+## 1.2, stage 3A: the Great Trap (chapter 15) and chapter 16
+
+- Entering the cursed land past x=2680 springs the trap: fast wolves behind (bridge side), a huge alpha in front (120 hp, solo x0.65), shield wolves behind him. Shield wolves block hits from their front 120 degrees (`Bl` event), so attack from the side/back.
+- Alpha phases by hp: 1 (>66%) bite + telegraphed dash (`Zd`); 2 (<=66%) + danger zones (`Z`, one per player + random) and reinforcements (fast + shield, `Ph`); 3 (<=33%) rage: faster, 3 zones, dash every 5 s, periodic reinforcements.
+- Foxes raid the kingdom `foxStartMs` after the trap springs: one resident every 3.2 s becomes `RES_FOX` (id, age, hp, home, job, needs kept; they neither consume nor produce). Killing the alpha finishes the raid at once and clears the trap; chapter 15 can never end without the raid.
+- Defeat: no living player on the cursed land for 8 s resets the fight (alpha back to full hp), the raid keeps going.
+- Persistence: `story15` (2 raid running, 3 done). Wolves are not saved; the fight is re-created on re-entry. Welcome carries `story` for reconnects.
+- Old kingdoms that already finished chapter 15 (chapter >= 16, no `story15`) get a short intro: the raid runs 6 s after the first player joins, no battle, no repeat rewards.
+- Chapter 16 "Silence in the Kingdom" (gather 30 wood / 20 stone / 15 food by hand, no residents needed). `CAMPAIGN_TOTAL` = 25; until all chapters exist the finish screen says "to be continued".
+- Emotion sheet `public/kingdom/emotions.png` (4x4, order = `EMOTE_NAMES`): joy, sad, anger, fear, hunger, thirst, sleep, wound, love, cheer, surprise, question, hello, laugh, ok, help.

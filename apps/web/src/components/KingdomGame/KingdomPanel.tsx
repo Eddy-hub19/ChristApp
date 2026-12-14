@@ -27,6 +27,7 @@ import {
   GUARD_COST,
   GUARD_MAX,
   RES_CURSED,
+  RES_FOX,
   RES_TAKEN,
   RES_WOUNDED,
   marketGet,
@@ -154,7 +155,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
         <div className={styles.residents} aria-label={t("panel.residents", { n: here.length })}>
           {Array.from({ length: cap }, (_, i) => (
             <span key={i} className={`${styles.sheepSlot} ${i < here.length ? (here[i].kid ? styles.slotKid : styles.slotAdult) : styles.slotFree}`}>
-              {i < here.length ? (here[i].st === RES_WOUNDED ? "🩹" : here[i].st === RES_TAKEN ? "⛓️" : here[i].st === RES_CURSED ? "🐺" : "🐑") : ""}
+              {i < here.length ? (here[i].st === RES_WOUNDED ? "🩹" : here[i].st === RES_TAKEN ? "⛓️" : here[i].st === RES_CURSED ? "🐺" : here[i].st === RES_FOX ? "🦊" : "🐑") : ""}
             </span>
           ))}
         </div>
@@ -197,6 +198,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
           const mood = moodOf(r, hpMax);
           const col = residentColor(r.id);
           const away = r.st !== 0 && r.st !== RES_WOUNDED;
+          const fox = r.st === RES_FOX;
           return (
             <li key={r.id} className={styles.folkRow}>
               <div className={styles.folkHead}>
@@ -206,7 +208,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
                   {t(`panel.pp_color_${WOOL_NAMES[col]}`)} · {r.kid ? t("panel.pp_kid") : t("panel.pp_adult")}
                 </span>
                 <span className={styles.mood} title={t("panel.pp_mood")}>
-                  {MOOD_EMOJI[mood]} {t(`panel.pp_m${mood[0].toUpperCase()}${mood.slice(1)}`)}
+                  {fox ? `🦊 ${t("panel.pp_fox")}` : `${MOOD_EMOJI[mood]} ${t(`panel.pp_m${mood[0].toUpperCase()}${mood.slice(1)}`)}`}
                 </span>
               </div>
               <div className={styles.folkBars}>

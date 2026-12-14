@@ -24,6 +24,7 @@ import {
   walkRects,
   RES_OK,
   RES_WOUNDED,
+  RES_FOX,
   RES_TAKEN,
   RES_CURSED,
   LAIRS,
@@ -141,6 +142,8 @@ export interface WelcomeMsg {
   stats?: number[];
   /** Жители: [id, kid 0|1, дом, состояние, hp, логово, мс до конца таймера, id носильщика]. */
   residents?: number[][];
+  /** Сюжет главы 15: 0 не начат, 2 налёт лисиц идёт, 3 завершён. */
+  story?: number;
   /** Серверный тик на момент welcome (шкала времени жителей и патруля). */
   tick?: number;
   /** Игровые часы на начало серверного времени комнаты (мс): часы = clock + srvNow. */
@@ -306,7 +309,12 @@ export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: num
   | { kind: "guardHired" }
   | { kind: "structDown"; site: number }
   | { kind: "siege"; wave: number; total: number; night: boolean; done: boolean }
-  | { kind: "alphaDown" };
+  | { kind: "alphaDown" }
+  | { kind: "trap" }
+  | { kind: "trapReset" }
+  | { kind: "foxTake"; id: number }
+  | { kind: "foxEnd" }
+  | { kind: "phase"; phase: number };
 
 const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i", apple: "a", pear: "p", berry: "b" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
@@ -331,6 +339,13 @@ export class KingdomWorld {
   fx: Fx[] = [];
   /** Идущие захваты: id жителя -> волк и когда горит «!» (мс клиента). */
   windups = new Map<number, { wolf: number; until: number }>();
+  /** Сюжет главы 15 (0/2/3) и лисицы на экране: id жителя, когда унесён (локальное время). */
+  story = 0;
+  foxes: { rid: number; home: number; born: number }[] = [];
+  /** Рывок альфы: линия-предупреждение. */
+  dashes: { x: number; y: number; tx: number; ty: number; from: number; until: number }[] = [];
+  /** Блок щитом: волк -> до какого момента рисуем искру. */
+  blocks = new Map<number, number>();
   /** Предупреждения об ударе босса по площади (круг на земле). */
   slams: { x: number; y: number; r: number; from: number; until: number }[] = [];
   /** Общий склад (код -> количество), вместимость склада и уровни инструментов [меч, топор, кирка, рюкзак]. */
@@ -396,6 +411,7 @@ export class KingdomWorld {
       if (this.sites[s.id]) this.sites[s.id] = { have: normalizeHave(s.have), built: s.built, level: Math.max(1, s.level ?? 1), stock: s.stock ?? 0, builtAt: 0 };
     }
     if (w.stats) this.setStats(w.stats);
+    this.story = w.story ?? 0;
     this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0, food: r[8] ?? 80, water: r[9] ?? 80, job: r[10] ?? 0 }));
     this.popCapServer = w.popCap ?? 0;
     if (w.life) this.life = { kills: w.life.kills ?? 0, resc: w.life.resc ?? 0, trades: w.life.trades ?? 0, grown: w.life.grown ?? 0, waves: w.life.waves ?? 0 };
@@ -955,6 +971,42 @@ export class KingdomWorld {
         }
         break;
       }
+      case "Tp":
+        this.story = Math.max(this.story, (e[1] as number) || 2);
+        this.onNote?.({ kind: "trap" });
+        break;
+      case "Tr":
+        this.onNote?.({ kind: "trapReset" });
+        break;
+      case "Fo": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.st = RES_FOX;
+          r.carrier = 0;
+          this.residentsRev++;
+          this.foxes.push({ rid: r.id, home: r.home, born: now });
+          if (this.foxes.length > 12) this.foxes.shift();
+        }
+        this.story = Math.max(this.story, 2);
+        this.onNote?.({ kind: "foxTake", id: e[1] as number });
+        break;
+      }
+      case "Fe":
+        this.story = 3;
+        this.onNote?.({ kind: "foxEnd" });
+        break;
+      case "Zd":
+        this.dashes.push({ x: e[1] as number, y: e[2] as number, tx: e[3] as number, ty: e[4] as number, from: now, until: now + (e[5] as number) });
+        if (this.dashes.length > 4) this.dashes.shift();
+        break;
+      case "Bl": {
+        this.blocks.set(e[1] as number, now + 260);
+        this.onSfx?.("hurt");
+        break;
+      }
+      case "Ph":
+        this.onNote?.({ kind: "phase", phase: e[2] as number });
+        break;
       case "Z": {
         // предупреждение об ударе по площади: красный круг на земле, пока не сработает
         this.slams.push({ x: e[1] as number, y: e[2] as number, r: e[3] as number, from: now, until: now + (e[4] as number) });

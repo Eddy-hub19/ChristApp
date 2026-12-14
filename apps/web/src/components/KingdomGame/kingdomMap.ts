@@ -16,7 +16,10 @@ export const ROCK_RES = 6;
 export type ResCode = "w" | "s" | "f" | "i";
 export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well";
 /** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра). */
-export const CAMPAIGN_DONE = 16;
+export const CAMPAIGN_DONE = 17;
+/** Всего глав в кампании 1.2 (остальные появляются этапами); пока глав меньше, после последней идёт «продолжение следует». */
+export const CAMPAIGN_TOTAL = 25;
+export const isFinale = (): boolean => CHAPTERS.length >= CAMPAIGN_TOTAL;
 
 export interface SiteDef {
   id: number;
@@ -242,6 +245,7 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 13, rubies: 32, goals: [{ kind: "rescue", need: 3 }] },
   { id: 14, rubies: 35, goals: [{ kind: "siege", need: 3 }, { kind: "pop", need: 12 }] },
   { id: 15, rubies: 45, goals: [{ kind: "curefree", need: 3 }, { kind: "alpha" }] },
+  { id: 16, rubies: 50, goals: [{ kind: "gather", res: "w", need: 30 }, { kind: "gather", res: "s", need: 20 }, { kind: "gather", res: "f", need: 15 }] },
 ];
 
 /** Территории, открытые в главе (для окна завершения главы: «что нового»). */
@@ -496,15 +500,19 @@ export function screenToWorldAngle(dx: number, dy: number): number {
 }
 
 /** Зеркало серверных видов волков: код по сети -> вид; параметры только для показа (здоровье у стороны сервера). */
-export type WolfKind = "normal" | "fast" | "kidnapper" | "armored" | "cursed" | "alpha";
+export type WolfKind = "normal" | "fast" | "kidnapper" | "armored" | "cursed" | "alpha" | "shield";
 export const WOLF_TYPES: Record<WolfKind, { code: number; hp: number; speed: number; dmg: number }> = {
   normal: { code: 0, hp: 4, speed: 74, dmg: 1 },
   fast: { code: 2, hp: 3, speed: 112, dmg: 1 },
   kidnapper: { code: 3, hp: 5, speed: 82, dmg: 1 },
   armored: { code: 4, hp: 9, speed: 58, dmg: 2 },
   cursed: { code: 5, hp: 6, speed: 78, dmg: 1 },
-  alpha: { code: 6, hp: 44, speed: 66, dmg: 2 },
+  alpha: { code: 6, hp: 120, speed: 66, dmg: 2 },
+  shield: { code: 7, hp: 14, speed: 60, dmg: 1 },
 };
+/** 1.2, этап 3А: «Великая ловушка» (зеркало TRAP/ALPHA сервера, нужное клиенту). */
+export const TRAP = { triggerX: 2680, shieldArc: (Math.PI * 2) / 3 } as const;
+export const ALPHA_VIEW = { radius: 96, dashDist: 340, dashWidth: 54 } as const;
 /** Код вида на проводе: 0 обычный, 1 вожак главы 6, иначе WOLF_TYPES. */
 export const wolfKindOf = (code: number): WolfKind | "boss" => (code === 1 ? "boss" : ((Object.entries(WOLF_TYPES).find(([, t]) => t.code === code)?.[0] as WolfKind) ?? "normal"));
 
@@ -513,6 +521,8 @@ export const RES_OK = 0;
 export const RES_WOUNDED = 1;
 export const RES_TAKEN = 2;
 export const RES_CURSED = 3;
+/** Увезён лисицами на их остров (сюжет главы 15). */
+export const RES_FOX = 4;
 
 /** Логова (зеркало LAIRS) и радиус освобождения. */
 export const LAIRS: readonly { x: number; y: number; territory: number; chapter: number }[] = [

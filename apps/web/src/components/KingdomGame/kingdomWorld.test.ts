@@ -439,4 +439,23 @@ describe("KingdomWorld: этап 3", () => {
     expect(w.emotes.has(0)).toBe(false);
     expect(w.residents[0]).toMatchObject({ food: 33, water: 12, hp: 3, job: 2 });
   });
+
+  it("1.2 3А: ловушка и налёт лисиц: Tp/Fo/Fe/Zd/Bl, увезённые жители скрыты и не пропадают, welcome восстанавливает сюжет", () => {
+    const w = new KingdomWorld(welcome({ story: 2, residents: [[1, 0, 0, 0, 4, 0, 0, 0, 80, 80, 1], [2, 1, 0, 0, 2, 0, 0, 0, 70, 60, 0]] }), 0);
+    expect(w.story).toBe(2);
+    const notes: string[] = [];
+    w.onNote = (n) => notes.push(n.kind);
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["Tp", 2], ["Fo", 1], ["Zd", 100, 100, 300, 100, 900], ["Bl", 5], ["Ph", 7, 2]] }, 100);
+    expect(notes).toEqual(expect.arrayContaining(["trap", "foxTake", "phase"]));
+    expect(w.residents[0].st).toBe(4);
+    expect(w.residents[0]).toMatchObject({ id: 1, job: 1, food: 80, water: 80 });
+    expect(w.foxes.length).toBe(1);
+    expect(w.dashes.length).toBe(1);
+    expect(w.blocks.get(5)).toBeGreaterThan(100);
+    expect(w.shownResidents().some((r) => r.id === 1)).toBe(false);
+    w.applySnapshot({ t: 2, p: [], w: [], e: [["Fo", 2], ["Fe"]] }, 200);
+    expect(w.story).toBe(3);
+    expect(w.residents.every((r) => r.st === 4)).toBe(true);
+    expect(w.residents.length).toBe(2);
+  });
 });

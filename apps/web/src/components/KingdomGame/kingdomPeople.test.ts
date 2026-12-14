@@ -24,6 +24,7 @@ describe("kingdomPeople", () => {
   it("эмоции: 16 штук, у каждой есть имя и глиф; автоэмоция жителя детерминирована и показывается окном", () => {
     expect(EMOTE_NAMES.length).toBe(EMOTE.count);
     for (let i = 0; i < EMOTE.count; i++) expect(emoteGlyph(i)).not.toBe("❔");
+    expect(EMOTE_NAMES.slice(0, 8)).toEqual(["joy", "sad", "anger", "fear", "hunger", "thirst", "sleep", "wound"]);
     const r = { id: 3, st: 0, hp: 4, food: 5, water: 90 };
     let shown = 0;
     for (let t = 8 * 60 * 60_000; t < 8 * 60 * 60_000 + 14_000; t += 100) {

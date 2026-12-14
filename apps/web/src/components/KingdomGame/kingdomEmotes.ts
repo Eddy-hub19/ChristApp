@@ -1,8 +1,8 @@
 import { NEEDS, RES_OK, RES_WOUNDED, hourOf, isNightHour } from "./kingdomMap";
 
-/** 16 эмоций. По сети идёт только номер; картинку выбирает клиент. */
+/** 16 эмоций = ячейки таблицы public/kingdom/emotions.png (4x4, по строкам). По сети идёт только номер. */
 export const EMOTE = { count: 16, cooldownMs: 1200, showMs: 2600 } as const;
-export const EMOTE_NAMES = ["joy", "sad", "anger", "fear", "hunger", "thirst", "sleep", "wound", "love", "thanks", "laugh", "surprise", "question", "idea", "cheer", "hello"] as const;
+export const EMOTE_NAMES = ["joy", "sad", "anger", "fear", "hunger", "thirst", "sleep", "wound", "love", "cheer", "surprise", "question", "hello", "laugh", "ok", "help"] as const;
 export const EMOTE_JOY = 0;
 export const EMOTE_SAD = 1;
 export const EMOTE_FEAR = 3;
@@ -13,7 +13,7 @@ export const EMOTE_WOUND = 7;
 export const EMOTE_LOVE = 8;
 
 /** Запасные глифы: используются, пока нет подготовленной таблицы `/kingdom/emotions.png` (4x4, ячейки по порядку EMOTE_NAMES). */
-const GLYPH = ["😊", "😢", "😠", "😨", "🍞", "💧", "💤", "🩹", "💗", "🙏", "😂", "😮", "❓", "💡", "🎉", "👋"];
+const GLYPH = ["😊", "😢", "😠", "😨", "🍞", "💧", "💤", "🩹", "💗", "🎉", "😮", "❓", "👋", "😂", "👍", "🆘"];
 export const emoteGlyph = (id: number) => GLYPH[id] ?? "❔";
 
 export const EMOTE_SHEET_URL = "/kingdom/emotions.png";
