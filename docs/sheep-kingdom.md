@@ -202,3 +202,11 @@ Welcome: `stats [w,s,f,i,kills,boss]`, `sites[].level/stock`, `chapter` 1-7, Ð²Ð
 - **Flood protection.** Per-socket token bucket in the gateway (40 packets/s, burst 80); excess packets are dropped, sustained flooding disconnects.
 - **Tools.** `scripts/kingdom-pg-check.ts` (real PostgreSQL checks), `KLOAD_LATE=1` for `kingdom-load.ts net` (late-chapter rooms: chapter 14, level-3 buildings, guards, captives, 8 wolves).
 - **Audit numbers.** 25 rooms / 50 players through real Socket.IO: baseline 4.5% core, ~0.84 KB/s per player; late chapters 7.8% core, ~2.6 KB/s per player.
+
+## 1.2, stage 1: storage, dropping, abduction balance, stronger alpha
+
+- **Storage:** 5 levels, capacity 250 / 500 / 1000 / 2000 / 4000 (`STORAGE_CAP`, `maxLevelOf`). Levels 4-5 have their own prices; the backpack bonus still grows only up to level 3. Old saves keep their contents (the cap only grew). The panel is wider and grouped into categories (materials, food, plants, animals, rare; `STORE_CATEGORY`).
+- **Dropping:** socket event `dr` `[code | '*', n?]` -> `KingdomRoom.drop`; resources simply disappear, the server checks everything.
+- **Abduction:** a kidnapper stops next to the resident and shows "!" for 3 s (`J`/`j` events); a sword hit cancels it (the wolf retreats for 8 s). A story kidnapper after two misses is "committed" (cannot be cancelled) so chapters 11/13 never stall. Carrier speed -30%, 60 s immunity after rescue, last 3 abducted residents are skipped while others exist, longer cooldowns.
+- **Alpha (chapter 15):** hp 44 (solo x0.65). Below 60%: summons helpers (3 co-op / 1 solo) and slams an area with a 1.3 s ground telegraph (`Z` event), the target is random so both players are threatened. Below 30%: rage (+25% speed, slams every 6 s).
+- **Measured** (`kingdom-load.ts`): sim 50 rooms 0.254 ms/tick; net 25 rooms 5.1% core, 842 B/s per player; late chapters (`KLOAD_LATE=1`) 7.9% core, 2.6 KB/s per player.

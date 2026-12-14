@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import {
-  MAX_LEVEL,
+  STORE_CATEGORIES,
+  categoryOf,
+  maxLevelOf,
   REST_COOLDOWN_MS,
   SITES,
   TOOL_KEYS,
@@ -23,6 +25,7 @@ import {
   RES_WOUNDED,
   marketGet,
   scaled,
+  type StoreCategory,
   type StoreCode,
 } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
@@ -47,6 +50,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const [give, setGive] = useState("w");
   const [get, setGet] = useState("s");
   const [lots, setLots] = useState(1);
+  const [cat, setCat] = useState<StoreCategory>("build");
   useEffect(() => {
     const id = setInterval(() => setNowMs(performance.now()), 250);
     return () => clearInterval(id);
@@ -56,7 +60,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   if (!def || !st?.built) return null;
   const solo = world.solo;
   const name = t(`buildings.${def.type}`);
-  const canUpgrade = world.chapter > def.chapter && st.level < MAX_LEVEL && def.type !== "market";
+  const canUpgrade = world.chapter > def.chapter && st.level < maxLevelOf(def.type) && def.type !== "market";
 
   const costRow = (costs: [string, number][]) => (
     <span className={styles.costs}>
@@ -74,6 +78,9 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const storage = () => {
     const list = storeResOf(world.chapter);
     const free = Math.max(0, world.cap - world.carried);
+    const counts = new Map<StoreCategory, number>();
+    for (const { code } of list) counts.set(categoryOf(code), (counts.get(categoryOf(code)) ?? 0) + (world.store[code] ?? 0));
+    const shown = list.filter(({ code }) => categoryOf(code) === cat);
     return (
       <>
         <div className={styles.meter} aria-label={t("panel.capacity")}>
@@ -85,8 +92,17 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
         <button type="button" className={styles.primary} disabled={world.carried === 0} onClick={() => onUse(site, "D")}>
           {t("panel.depositAll")} ({world.carried})
         </button>
-        <ul className={styles.rows}>
-          {list.map(({ code }) => {
+        <div className={styles.tabs} role="tablist">
+          {STORE_CATEGORIES.map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={cat === k} className={`${styles.tab} ${cat === k ? styles.tabOn : ""}`} onClick={() => setCat(k)}>
+              {t(`storeCat.${k}`)}
+              {(counts.get(k) ?? 0) > 0 ? <i>{counts.get(k)}</i> : null}
+            </button>
+          ))}
+        </div>
+        {shown.length === 0 ? <p className={styles.empty}>{t("storeCat.empty")}</p> : null}
+        <ul className={`${styles.rows} ${styles.rowsGrid}`}>
+          {shown.map(({ code }) => {
             const have = world.store[code] ?? 0;
             const mine = world.carriedOf(code);
             return (
@@ -102,7 +118,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
                   <button type="button" disabled={mine === 0} onClick={() => onUse(site, "d", code)} aria-label={t("panel.deposit")}>
                     ⬆
                   </button>
-                  {[1, 5].map((n) => (
+                  {[1, 5, 25].map((n) => (
                     <button key={n} type="button" disabled={have < 1 || free < 1} onClick={() => onUse(site, "t", code, Math.min(n, have))}>
                       {n}
                     </button>
@@ -350,7 +366,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const upOk = costs.length > 0 && costs.every(([c, n]) => (world.store[c as StoreCode] ?? 0) >= n);
 
   return (
-    <div className={styles.panel} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`${styles.panel} ${def.type === "storage" ? styles.panelWide : ""}`} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.head}>
         <b>{name}</b>
         <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>

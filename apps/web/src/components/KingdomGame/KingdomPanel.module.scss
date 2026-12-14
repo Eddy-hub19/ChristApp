@@ -329,3 +329,58 @@
   font-weight: 800;
   color: #ffd24a;
 }
+
+/* Склад: широкая панель с категориями. */
+.panelWide {
+  width: min(680px, calc(100vw - 24px));
+  max-height: 60vh;
+}
+
+.tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.85);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+
+  i {
+    font-style: normal;
+    font-size: 11.5px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+  }
+}
+
+.tabOn {
+  background: #4cae43;
+  color: #fff;
+}
+
+.empty {
+  margin: 0;
+  padding: 10px 4px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.rowsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 6px;
+}

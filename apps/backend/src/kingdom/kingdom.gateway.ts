@@ -179,6 +179,14 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   }
 
   /** Съесть плод из рюкзака (`y` + код a|p|b): лечит; отказ - `ue`. */
+  /** Выбросить из рюкзака: `[код | '*', сколько?]`; отказ - `ue`. */
+  @SubscribeMessage('dr')
+  drop(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    if (!Array.isArray(b) || b.length < 1 || b.length > 2) return;
+    const code = this.manager.drop(c.id, b[0], b[1]);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('y')
   eat(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const code = this.manager.eat(c.id, b);

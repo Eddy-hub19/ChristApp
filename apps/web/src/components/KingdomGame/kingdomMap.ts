@@ -47,6 +47,9 @@ export const SITES: readonly SiteDef[] = [
 ];
 
 export const MAX_LEVEL = 3;
+/** Склад улучшается до 5 уровня, остальные здания до MAX_LEVEL (зеркало сервера). */
+export const STORAGE_MAX_LEVEL = 5;
+export const maxLevelOf = (type: string): number => (type === "storage" ? STORAGE_MAX_LEVEL : MAX_LEVEL);
 export const STOCK_CAP = 8;
 export const MAX_VILLAGERS = 10;
 export const TOWER = { range: 280, everyMs: 1400 } as const;
@@ -72,8 +75,13 @@ export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "c", chapter: 17 },
 ];
 export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
-/** Суммарная вместимость общего склада по уровню склада (1..3). */
-export const STORAGE_CAP: readonly number[] = [60, 120, 200];
+/** Суммарная вместимость общего склада по уровню склада (1..5). */
+export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
+/** Категории склада (зеркало сервера): код -> категория; новые коды без записи идут в «редкие». */
+export type StoreCategory = "build" | "food" | "plants" | "animal" | "rare";
+export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "plants", "animal", "rare"];
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare" };
+export const categoryOf = (code: string): StoreCategory => STORE_CATEGORY[code] ?? "rare";
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
 export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72 };
 export const DELIVER_RANGE = 72;
@@ -119,8 +127,15 @@ export function siteCost(def: SiteDef, solo: boolean): [ResCode, number][] {
   return (Object.entries(def.cost) as [ResCode, number][]).map(([t, n]) => [t, scaled(n, solo)]);
 }
 
-/** Цена перехода на уровень `level` (2..3) с учётом режима. */
+/** Цена уровней склада 4 и 5 (зеркало сервера). */
+const STORAGE_TOP_COST: Record<number, [ResCode, number][]> = {
+  4: [["w", 30], ["s", 22], ["i", 8]],
+  5: [["w", 60], ["s", 44], ["i", 20]],
+};
+
+/** Цена перехода на уровень `level` (2..max) с учётом режима. */
 export function upgradeCost(def: SiteDef, level: number, solo = false): [ResCode, number][] {
+  if (def.type === "storage" && STORAGE_TOP_COST[level]) return STORAGE_TOP_COST[level].map(([t, n]) => [t, scaled(n, solo)]);
   return (Object.entries(def.cost) as [ResCode, number][]).map(([t, n]) => [t, scaled(Math.ceil(n * 0.6 * level), solo)]);
 }
 
@@ -461,7 +476,7 @@ export const WOLF_TYPES: Record<WolfKind, { code: number; hp: number; speed: num
   kidnapper: { code: 3, hp: 5, speed: 82, dmg: 1 },
   armored: { code: 4, hp: 9, speed: 58, dmg: 2 },
   cursed: { code: 5, hp: 6, speed: 78, dmg: 1 },
-  alpha: { code: 6, hp: 32, speed: 66, dmg: 2 },
+  alpha: { code: 6, hp: 44, speed: 66, dmg: 2 },
 };
 /** Код вида на проводе: 0 обычный, 1 вожак главы 6, иначе WOLF_TYPES. */
 export const wolfKindOf = (code: number): WolfKind | "boss" => (code === 1 ? "boss" : ((Object.entries(WOLF_TYPES).find(([, t]) => t.code === code)?.[0] as WolfKind) ?? "normal"));

@@ -3467,7 +3467,8 @@
       "structDown": "{name} is damaged and out of action",
       "siegeWave": "Wave {n} of {total}!",
       "siegeEnd": "The night is over, the village stands",
-      "alphaDown": "The alpha wolf is defeated!"
+      "alphaDown": "The alpha wolf is defeated!",
+      "grabStopped": "Abduction stopped!"
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3823,6 +3824,27 @@
     "sound": {
       "on": "Turn sound on",
       "off": "Turn sound off"
+    },
+    "storeCat": {
+      "build": "Materials",
+      "food": "Food",
+      "plants": "Plants",
+      "animal": "Animals",
+      "rare": "Rare",
+      "empty": "Nothing here yet: these resources appear later."
+    },
+    "bag": {
+      "title": "Backpack",
+      "empty": "Backpack is empty",
+      "drop": "Drop",
+      "dropOne": "Drop 1",
+      "dropN": "Drop {n}",
+      "dropAll": "Drop all",
+      "clear": "Empty backpack",
+      "clearAsk": "Drop everything from the backpack? The resources will be lost.",
+      "clearYes": "Empty",
+      "cancel": "Cancel",
+      "amount": "How many"
     }
   }
 }

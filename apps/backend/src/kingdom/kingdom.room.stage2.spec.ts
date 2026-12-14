@@ -1,4 +1,4 @@
-import { CHAPTERS, KINGDOM, MARKET, POP, SITES, TERRITORIES, marketGet, scaled } from './kingdom.config';
+import { CHAPTERS, KINGDOM, MARKET, POP, SITES, STORAGE_CAP, TERRITORIES, marketGet, scaled } from './kingdom.config';
 import { generateMap } from './kingdom.map';
 import { KingdomRoom } from './kingdom.room';
 
@@ -286,10 +286,10 @@ describe('глава 9: рынок', () => {
     put(r, 'a', 100, 100);
     expect(r.use('a', 12, 'x', 'ws', 1)).toBe('far');
     nearSite(r, 'a', 12);
-    // склад на 60: 55 дерева + получаем больше, чем отдаём -> переполнение
-    r.store = { w: 5, i: 55 };
+    // склад заполнен почти до предела + получаем больше, чем отдаём -> переполнение
+    r.store = { w: 5, i: STORAGE_CAP[0] - 5 };
     expect(r.use('a', 12, 'x', 'iw', 1)).toBe('cap');
-    expect(r.store).toEqual({ w: 5, i: 55 });
+    expect(r.store).toEqual({ w: 5, i: STORAGE_CAP[0] - 5 });
     r.sites[12].built = false;
     expect(r.use('a', 12, 'x', 'ws', 1)).toBe('locked');
   });

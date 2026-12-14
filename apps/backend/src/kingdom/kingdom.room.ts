@@ -20,6 +20,9 @@ import {
   marketGet,
   KINGDOM,
   MAX_LEVEL,
+  maxLevelOf,
+  STORAGE_BAG_LEVELS,
+  ALPHA,
   MAX_VILLAGERS,
   HOUSE_REST_COOLDOWN_MS,
   PRODUCTION,
@@ -109,6 +112,7 @@ export interface Wolf {
   x: number;
   y: number;
   hp: number;
+  maxHp: number;
   born: number;
   bitesAt: number;
   boss: boolean;
@@ -133,6 +137,14 @@ export interface Wolf {
   stuck: number;
   /** Обучающий похититель (событие по расписанию): считается промахом, если убит до захвата. */
   scripted: boolean;
+  /** Захват жителя: предупреждение «!» перед захватом (locked - сценарный волк после промахов: удар не срывает). */
+  windup: { rid: number; until: number; locked: boolean } | null;
+  /** До этого момента волк не пытается снова схватить жителя (после сорванного захвата). */
+  retryAt: number;
+  /** Альфа: удар по площади с предупреждением, когда и где; следующий не раньше slamAt; фаза 1..3. */
+  slam: { x: number; y: number; until: number } | null;
+  slamAt: number;
+  summoned: boolean;
 }
 
 /** Состояния жителя: дома, ранен (лечится), унесён (несёт волк или ждёт в логове), проклят (волк). Житель не погибает никогда. */
@@ -210,6 +222,8 @@ export interface Resident {
   lair: number;
   /** id волка, который несёт (0 - никто / уже в логове). */
   carrier: number;
+  /** Иммунитет от похищения до этого момента (мс комнаты) после спасения. */
+  immuneUntil: number;
 }
 
 /** Що пишемо в БД (JSON): лише зміни відносно карти за seed і мінімум про гравців. Вовки не зберігаються. Нові поля - необовʼязкові (формат MVP читається). */
@@ -344,6 +358,8 @@ export class KingdomRoom {
   private structAt = 0;
   /** Планировщики событий: следующий похититель, пауза после похищения, проклятие (глава 15), осада. */
   private kidnapAt = 20_000;
+  /** Последние похищенные жители: их не хватаем снова, пока есть другие. */
+  private recentTaken: number[] = [];
   /** Подряд обучающих похитителей убито до захвата (после двух следующий хватает сразу, чтобы цель не зависла). */
   private scriptMiss = 0;
   private cdUntil = 0;
@@ -430,7 +446,7 @@ export class KingdomRoom {
     for (const s of p.sites ?? []) {
       if (s.id >= 0 && s.id < room.sites.length) {
         const built = !!s.built;
-        const level = built ? Math.max(1, Math.min(MAX_LEVEL, (s.level ?? 1) | 0)) : 0;
+        const level = built ? Math.max(1, Math.min(maxLevelOf(SITES[s.id].type), (s.level ?? 1) | 0)) : 0;
         const stock = Math.max(0, Math.min(STOCK_CAP + 2 * (MAX_LEVEL - 1), (s.stock ?? 0) | 0));
         room.sites[s.id] = { have: { ...s.have }, built, level, stock };
       }
@@ -473,6 +489,7 @@ export class KingdomRoom {
         hurtAt: -1e9,
         lair: lair === 1 ? 1 : 0,
         carrier: 0,
+        immuneUntil: 0,
       };
       // волков не сохраняем: унесённый (даже «в пути») ждёт в логове; таймер - сколько осталось, но не меньше половины окна (не наказываем за перезапуск)
       if (st === RES_TAKEN) res.until = Math.max(RAID.rescueMs / 2, untilIn | 0) || RAID.rescueMs;
@@ -595,7 +612,7 @@ export class KingdomRoom {
   /** Місткість рюкзака: початкова + бонус складу за кожен його рівень + сумка (інструмент). */
   capacity(): number {
     const st = this.sites[STORAGE_SITE];
-    return KINGDOM.player.capacity + (st?.built ? KINGDOM.storageCapacityBonus * st.level : 0) + TOOLS.bagCapacity * this.tools[BAG];
+    return KINGDOM.player.capacity + (st?.built ? KINGDOM.storageCapacityBonus * Math.min(STORAGE_BAG_LEVELS, st.level) : 0) + TOOLS.bagCapacity * this.tools[BAG];
   }
 
   /** Інтервал між ударами по ресурсу: швидше з кузнею; сокира прискорює дерева, кирка - камінь і руду. */
@@ -644,7 +661,7 @@ export class KingdomRoom {
   }
 
   private mkResident(kid: boolean, home: number, growAt: number): Resident {
-    return { id: this.nextResId++, kid, home, growAt, hp: kid ? POP.hpKid : POP.hpAdult, st: RES_OK, until: 0, hurtAt: -1e9, lair: 0, carrier: 0 };
+    return { id: this.nextResId++, kid, home, growAt, hp: kid ? POP.hpKid : POP.hpAdult, st: RES_OK, until: 0, hurtAt: -1e9, lair: 0, carrier: 0, immuneUntil: 0 };
   }
 
   /** Всего жителей включая стражников (стражники занимают места в казарме). */
@@ -1050,6 +1067,7 @@ export class KingdomRoom {
     if (carried) this.free(carried, 0, credit);
     const cursed = w.kind === 'cursed' && w.resId ? this.resById(w.resId) : undefined;
     if (cursed) this.free(cursed, 2, credit);
+    if (w.windup) this.emit('j', w.id, 2);
     this.emit('k', w.id, 1);
   }
 
@@ -1073,7 +1091,9 @@ export class KingdomRoom {
     p.attackAt = T + C.attackMs;
     this.emit('z', this.slotIndex(p), Math.round(Math.atan2(best.y - p.y, best.x - p.x) * 100) / 100);
     const dmg = this.damage();
+    if (best.windup?.locked) return;
     best.hp -= dmg;
+    this.interruptWindup(best, T);
     this.emit('a', this.slotIndex(p), best.id, Math.max(0, best.hp), dmg);
     if (best.hp <= 0) this.killWolf(best);
   }
@@ -1113,7 +1133,9 @@ export class KingdomRoom {
       let da = Math.abs(Math.atan2(w.y - p.y, w.x - p.x) - ang);
       if (da > Math.PI) da = Math.PI * 2 - da;
       if (da > C.swingArc / 2 && d > 30) continue;
+      if (w.windup?.locked) continue; // обязательное событие главы: волк «сосредоточен», пока горит «!»
       w.hp -= dmg;
+      this.interruptWindup(w, this.time);
       this.emit('a', this.slotIndex(p), w.id, Math.max(0, w.hp), dmg);
       if (w.hp <= 0) this.killWolf(w);
     }
@@ -1256,6 +1278,35 @@ export class KingdomRoom {
     return 'ok';
   }
 
+
+  /**
+   * Выбросить из рюкзака (без склада): `code` - код ресурса или '*' (всё), `n` - сколько (0 или не задано - весь этот ресурс).
+   * Ресурсы просто исчезают. Проверяет только сервер: чужой рюкзак и несуществующие коды не затрагиваются.
+   */
+  drop(uid: string, code: unknown, n?: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (code !== '*' && (typeof code !== 'string' || !(code in STORE_RES))) return 'bad';
+    if (n !== undefined && (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 10_000)) return 'bad';
+    if (p.carry.length === 0) return 'none';
+    if (code === '*') {
+      p.carry = [];
+    } else {
+      let left = !n ? Infinity : n;
+      const keep: string[] = [];
+      // выбрасываем с конца: так же, как берёт «съесть»
+      for (let i = p.carry.length - 1; i >= 0; i--) {
+        if (p.carry[i] === code && left > 0) left--;
+        else keep.push(p.carry[i]);
+      }
+      if (keep.length === p.carry.length) return 'none';
+      p.carry = keep.reverse();
+    }
+    this.dirty = true;
+    this.posDirty = true;
+    return 'ok';
+  }
+
   /** Съесть плод из рюкзака: лечит. Возвращает bad (не плод/здоровье полное), none (нет такого плода). */
   eat(uid: string, code: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
@@ -1276,7 +1327,7 @@ export class KingdomRoom {
     const st = this.sites[id];
     if (def.type === 'market') return 'bad';
     if (this.chapter <= def.chapter) return 'locked';
-    if (st.level >= MAX_LEVEL) return 'bad';
+    if (st.level >= maxLevelOf(def.type)) return 'bad';
     const cost = this.priced(upgradeCost(def, st.level + 1));
     if (!this.canPay(cost)) return 'poor';
     const capBefore = this.capacity();
@@ -1367,6 +1418,90 @@ export class KingdomRoom {
     else if (this.structHp[id] > max) this.structHp[id] = max;
   }
 
+  /** Можно ли сейчас схватить жителя: не в иммунитете, не из последних похищенных (если есть другие). */
+  private grabbable(r: Resident, T: number, pool: Resident[]): boolean {
+    if (r.st !== RES_OK || T < r.immuneUntil) return false;
+    if (!this.recentTaken.includes(r.id)) return true;
+    const others = pool.filter((x) => x.st === RES_OK && T >= x.immuneUntil && !this.recentTaken.includes(x.id)).length;
+    return others === 0;
+  }
+
+  /** Удар по волку срывает захват (кроме «обязательного» сценарного): волк отступает и не пытается снова несколько секунд. */
+  private interruptWindup(w: Wolf, T: number) {
+    const u = w.windup;
+    if (!u || u.locked || w.hp <= 0) return;
+    if (w.scripted) this.scriptMiss++;
+    w.windup = null;
+    w.retryAt = T + RAID.interruptedMs;
+    w.bitesAt = T + 1200;
+    this.emit('j', w.id, 1);
+  }
+
+  /** Альфа: удар по площади с предупреждением и помощники; true - волк занят (стоит на месте). */
+  private stepAlpha(w: Wolf, T: number, dt: number, online: Player[]): boolean {
+    void dt;
+    const frac = w.hp / w.maxHp;
+    const rage = frac <= ALPHA.rageFrac;
+    w.speed = WOLF_TYPES.alpha.speed * (rage ? ALPHA.rageSpeedMul : 1);
+    if (frac <= ALPHA.summonFrac && !w.summoned) {
+      w.summoned = true;
+      const n = this.solo ? ALPHA.helpersSolo : ALPHA.helpers;
+      for (let i = 0; i < n; i++) this.addWolf(w.x + Math.cos(i * 2.1) * 90, w.y + Math.sin(i * 2.1) * 90, T, false);
+    }
+    if (w.slam) {
+      if (T < w.slam.until) return true;
+      const z = w.slam;
+      w.slam = null;
+      w.slamAt = T + (rage ? ALPHA.rageEveryMs : ALPHA.slamEveryMs);
+      w.bitesAt = Math.max(w.bitesAt, T + 900);
+      for (const p of online) if (p.deadUntil <= 0 && Math.hypot(p.x - z.x, p.y - z.y) <= ALPHA.radius) this.bite(w, p, T, ALPHA.slamMul);
+      this.guards.forEach((g) => {
+        if (g.st === 0 && Math.hypot(g.x - z.x, g.y - z.y) <= ALPHA.radius) this.hurtGuard(g, w.dmg * ALPHA.slamMul, T);
+      });
+      return false;
+    }
+    if (frac <= ALPHA.slamFrac && T >= w.slamAt) {
+      const live = online.filter((p) => p.deadUntil <= 0 && Math.hypot(p.x - w.x, p.y - w.y) < 520);
+      if (live.length > 0) {
+        // цель выбирается случайно: угроза обоим игрокам, а не только тому, кто ближе
+        const p = live[Math.floor(this.rand() * live.length)];
+        w.slam = { x: p.x, y: p.y, until: T + ALPHA.telegraphMs };
+        this.emit('Z', Math.round(p.x), Math.round(p.y), ALPHA.radius, ALPHA.telegraphMs);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private startWindup(w: Wolf, r: Resident, T: number) {
+    w.windup = { rid: r.id, until: T + RAID.windupMs, locked: w.scripted && this.scriptMiss >= 2 };
+    this.emit('J', w.id, r.id, RAID.windupMs);
+  }
+
+  /** Волк стоит у жителя, пока горит «!»; по окончании - захват, если житель рядом и всё ещё доступен. */
+  private stepWindup(w: Wolf, T: number) {
+    const u = w.windup!;
+    const r = this.resById(u.rid);
+    const i = r ? this.shown.indexOf(r) : -1;
+    if (!r || r.st !== RES_OK || i < 0 || !this.canGrab(T) || Math.hypot(this.shownX[i] - w.x, this.shownY[i] - w.y) > RAID.grabRange * 3) {
+      w.windup = null;
+      this.emit('j', w.id, 0);
+      return;
+    }
+    // волк не отпускает жителя: идёт следом, пока горит «!»
+    const dx = this.shownX[i] - w.x;
+    const dy = this.shownY[i] - w.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d > w.biteRange * 0.8) {
+      const step = Math.min(d, w.speed * 0.1);
+      [w.x, w.y] = moveWithin(this.walk, w.x, w.y, w.x + (dx / d) * step, w.y + (dy / d) * step);
+    }
+    if (T < u.until) return;
+    w.windup = null;
+    this.emit('j', w.id, 3);
+    this.grab(w, r, T);
+  }
+
   private canGrab(T: number): boolean {
     if (this.chapter < RAID.fromChapter || T < this.cdUntil) return false;
     if (this.captives() >= (this.solo ? RAID.maxCaptivesSolo : RAID.maxCaptives)) return false;
@@ -1393,6 +1528,7 @@ export class KingdomRoom {
         if (w.kind === 'kidnapper' && !this.canGrab(T)) continue;
         for (let i = 0; i < this.shown.length; i++) {
           if (this.shown[i].st !== RES_OK) continue;
+          if (w.kind === 'kidnapper' && (T < w.retryAt || !this.grabbable(this.shown[i], T, this.shown))) continue;
           const d = Math.hypot(this.shownX[i] - w.x, this.shownY[i] - w.y);
           if (d < bd) [bd, bi, bx, by] = [d, i, this.shownX[i], this.shownY[i]];
         }
@@ -1432,6 +1568,11 @@ export class KingdomRoom {
         this.stepCarrier(w, dt);
         continue;
       }
+      if (w.windup) {
+        this.stepWindup(w, T);
+        continue;
+      }
+      if (w.kind === 'alpha' && this.stepAlpha(w, T, dt, online)) continue;
       const t = this.pickTarget(w, T, online);
       if (!t) {
         // осадный волк идёт к замку, пока не заметит цель
@@ -1464,7 +1605,7 @@ export class KingdomRoom {
     if (t.cls === 'resident') {
       const r = this.shown[t.i];
       if (!r || r.st !== RES_OK) return;
-      if (w.kind === 'kidnapper' && this.canGrab(T)) this.grab(w, r, T);
+      if (w.kind === 'kidnapper' && this.canGrab(T)) this.startWindup(w, r, T);
       else this.hurtResident(r, w.dmg, T);
     } else if (t.cls === 'guard') {
       const g = this.guards[t.i];
@@ -1530,6 +1671,8 @@ export class KingdomRoom {
     r.carrier = w.id;
     r.lair = lairForChapter(this.chapter);
     r.until = 0;
+    this.recentTaken.push(r.id);
+    if (this.recentTaken.length > RAID.recentKeep) this.recentTaken.shift();
     w.carry = r.id;
     w.keep = true;
     w.lair = r.lair;
@@ -1557,7 +1700,7 @@ export class KingdomRoom {
       if (w.ri >= route.length) this.deliver(w);
       return;
     }
-    const step = Math.min(d, w.speed * 0.9 * (dt / 1000));
+    const step = Math.min(d, w.speed * RAID.carrierMul * (dt / 1000));
     const [nx, ny] = moveWithin(this.walk, w.x, w.y, w.x + (dx / d) * step, w.y + (dy / d) * step);
     w.stuck = Math.hypot(nx - w.x, ny - w.y) < step * 0.2 ? w.stuck + 1 : 0;
     w.x = nx;
@@ -1587,6 +1730,7 @@ export class KingdomRoom {
     r.until = 0;
     r.hp = this.resMax(r);
     r.hurtAt = this.time;
+    r.immuneUntil = this.time + RAID.immuneMs;
     this.dirty = true;
     if (credit) {
       // спасение считается один раз за освобождение, откуда бы оно ни пришло (носильщик, логово, проклятый)
@@ -1611,11 +1755,11 @@ export class KingdomRoom {
     this.emit('X', r.id, w.id);
   }
 
-  private bite(w: Wolf, p: Player, T: number) {
+  private bite(w: Wolf, p: Player, T: number, mul = 1) {
     const C = KINGDOM.player;
-    w.bitesAt = T + WOLF_TYPES[w.kind].biteMs;
+    if (mul === 1) w.bitesAt = T + WOLF_TYPES[w.kind].biteMs;
     if (p.deadUntil > 0) return;
-    p.hp = Math.max(0, p.hp - C.biteDamage * w.dmg);
+    p.hp = Math.max(0, p.hp - C.biteDamage * w.dmg * mul);
     p.hurtAt = T;
     p.regenAt = T + C.regenCalmMs;
     this.dirty = true;
@@ -1815,14 +1959,14 @@ export class KingdomRoom {
     const need = this.rescueNeed();
     if (goalCh && this.stats.resc < need) {
       this.refreshShown(T);
-      const i = this.shown.findIndex((r) => r.st === RES_OK);
+      const i = this.shown.findIndex((r) => this.grabbable(r, T, this.shown));
       if (i >= 0) {
         const rx = this.shownX[i];
         const ry = this.shownY[i];
         if (this.scriptMiss >= 2) {
-          // два промаха подряд: хватает сразу у жителя (клиент показывает прыжок), цель не зависает
+          // два промаха подряд: волк уже у жителя, сразу горит «!» (3 с), сорвать нельзя - цель главы не зависает
           const w = this.addWolf(rx + 30, ry, T, false, 'kidnapper', { scripted: true });
-          if (w) this.grab(w, this.shown[i], T);
+          if (w) this.startWindup(w, this.shown[i], T);
           return;
         }
         // обычно волк выбегает из-за края в паре сотен шагов: игрок видит, как он приближается, и может успеть помешать
@@ -1964,6 +2108,7 @@ export class KingdomRoom {
       x,
       y,
       hp,
+      maxHp: hp,
       born: T,
       bitesAt: T + 800,
       boss,
@@ -1980,6 +2125,11 @@ export class KingdomRoom {
       resId: 0,
       stuck: 0,
       scripted: !!opts.scripted,
+      windup: null,
+      retryAt: 0,
+      slam: null,
+      slamAt: T + ALPHA.firstSlamMs,
+      summoned: false,
     };
     this.wolves.push(w);
     this.emit('W', w.id, Math.round(x), Math.round(y), w.hp, this.wolfCode(w));

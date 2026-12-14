@@ -1,4 +1,4 @@
-import { BOSS, KINGDOM, MAX_LEVEL, SITES, TERRITORIES, upgradeCost, type ResType } from './kingdom.config';
+import { BOSS, KINGDOM, STORAGE_MAX_LEVEL, SITES, TERRITORIES, upgradeCost, type ResType } from './kingdom.config';
 import { LEGACY_NODE_COUNT, generateMap, territoryAt } from './kingdom.map';
 import { KingdomRoom, villagersOf } from './kingdom.room';
 
@@ -141,15 +141,15 @@ describe('глави 2-6', () => {
     const p = r.players[0];
     p.x = SITES[1].x;
     p.y = SITES[1].y + 40;
-    for (let lvl = 2; lvl <= MAX_LEVEL; lvl++) {
+    for (let lvl = 2; lvl <= STORAGE_MAX_LEVEL; lvl++) {
       expect(r.use('a', 1, 'g')).toBe('poor'); // зі складу, а не з рюкзака
       for (const [t, n] of upgradeCost(SITES[1], lvl)) r.store[CODE[t]] = (r.store[CODE[t]] ?? 0) + n;
       expect(r.use('a', 1, 'g')).toBe('ok');
       expect(r.sites[1].level).toBe(lvl);
     }
     expect(r.capacity()).toBe(12 + 4 * 3);
-    expect(r.drainSignals().filter((s) => s.kind === 'built')).toHaveLength(2);
-    expect(r.use('a', 1, 'g')).toBe('bad'); // максимум
+    expect(r.drainSignals().filter((s) => s.kind === 'built')).toHaveLength(4);
+    expect(r.use('a', 1, 'g')).toBe('bad'); // максимум (склад - 5 уровней, рюкзак растёт только до 3)
     // авто-здача покращення зі складу в рюкзаку більше не діє
     feed(r, 1, [['wood', 5]]);
     run(r, 2000);

@@ -26,7 +26,7 @@ import {
   type KingdomListItem,
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
-import { CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, SITES, TOOL_KEYS, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { playSfx, setSoundOn, soundOn, unlockSound } from "./kingdomSound";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
@@ -188,6 +188,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const clientRef = useRef<KingdomClient | null>(null);
   const [panelSite, setPanelSite] = useState<number | null>(null);
+  // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
+  const [bagOpen, setBagOpen] = useState(false);
+  const [bagCode, setBagCode] = useState<string | null>(null);
+  const [bagN, setBagN] = useState(1);
+  const [bagAsk, setBagAsk] = useState(false);
   // Панель здания, до которого игрок уже не достаёт (отошёл, переподключение, смена главы), закрываем, иначе кнопка «Открыть» оставалась бы скрытой.
   useEffect(() => {
     if (panelSite === null || hud.near === panelSite) return;
@@ -263,6 +268,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "newResident") say(t(n.kid ? "toast.newKid" : "toast.newResident"));
       else if (n.kind === "grownUp") say(t("toast.grownUp"));
       else if (n.kind === "grabbed") say(t("toast.grabbed", { n: n.id }));
+      else if (n.kind === "grabStopped") say(t("toast.grabStopped"));
       else if (n.kind === "delivered") say(t("toast.delivered", { n: n.id }));
       else if (n.kind === "freed") say(t(n.how === 2 ? "toast.curedRes" : "toast.freed", { n: n.id }));
       else if (n.kind === "cursedRes") say(t("toast.cursedRes", { n: n.id }));
@@ -433,6 +439,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     }
     if (w.swing(performance.now())) c.swing();
   }, []);
+  const onDrop = useCallback((code: string, n = 0) => clientRef.current?.drop(code, n), []);
   const onEat = useCallback((code: string) => clientRef.current?.eat(code), []);
   const onUse = useCallback((site: number, op: string, a?: string | number, b?: number) => clientRef.current?.use(site, op, a, b), []);
   const toggleSword = useCallback(() => {
@@ -1091,13 +1098,62 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             {hud.siege.left > 0 ? ` · 🐺${hud.siege.left}` : ""}
           </span>
         ) : null}
-        <span className={`${styles.pill} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")}>
+        <button type="button" className={`${styles.pill} ${styles.pillBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
           <Backpack size={14} /> {hud.carried}/{hud.cap}
-        </span>
+        </button>
         <button type="button" className={styles.hudBtn} onClick={() => setScreen("chapters")} aria-label={t("chapters.open")}>
           <BookOpen size={18} />
         </button>
       </div>
+
+      {bagOpen ? (() => {
+        const rows = STORE_RES.map(({ code }) => ({ code, n: worldRef.current?.carriedOf(code) ?? 0 })).filter((r) => r.n > 0);
+        const sel = rows.find((r) => r.code === bagCode) ?? null;
+        const n = sel ? Math.max(1, Math.min(sel.n, bagN)) : 1;
+        return (
+          <div className={styles.bag} role="dialog" aria-label={t("bag.title")} onPointerDown={(e) => e.stopPropagation()}>
+            <div className={styles.bagHead}>
+              <b>{t("bag.title")} {hud.carried}/{hud.cap}</b>
+              <button type="button" className={styles.iconBtnSm} onClick={() => setBagOpen(false)} aria-label={t("close")}>
+                <X size={16} />
+              </button>
+            </div>
+            {rows.length === 0 ? <p className={styles.bagEmpty}>{t("bag.empty")}</p> : null}
+            <ul className={styles.bagRows}>
+              {rows.map((r) => (
+                <li key={r.code}>
+                  <button type="button" className={`${styles.bagItem} ${bagCode === r.code ? styles.bagItemOn : ""}`} onClick={() => { setBagCode(bagCode === r.code ? null : r.code); setBagN(1); }}>
+                    <span aria-hidden>{RES_EMOJI[r.code]}</span> {t(`res.${r.code}`)} <b>×{r.n}</b>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {sel ? (
+              <div className={styles.bagActions}>
+                <div className={styles.bagStep}>
+                  <button type="button" onClick={() => setBagN(Math.max(1, n - 1))} aria-label="-1">−</button>
+                  <input type="number" min={1} max={sel.n} value={n} aria-label={t("bag.amount")} onChange={(e) => setBagN(Math.max(1, Math.min(sel.n, Math.floor(Number(e.target.value) || 1))))} />
+                  <button type="button" onClick={() => setBagN(Math.min(sel.n, n + 1))} aria-label="+1">+</button>
+                </div>
+                <button type="button" onClick={() => onDrop(sel.code, 1)}>{t("bag.dropOne")}</button>
+                <button type="button" onClick={() => { onDrop(sel.code, n); setBagN(1); }}>{t("bag.dropN", { n })}</button>
+                <button type="button" onClick={() => { onDrop(sel.code, 0); setBagCode(null); }}>{t("bag.dropAll")}</button>
+              </div>
+            ) : null}
+            {rows.length > 0 ? (
+              bagAsk ? (
+                <div className={styles.bagAsk}>
+                  <span>{t("bag.clearAsk")}</span>
+                  <button type="button" onClick={() => setBagAsk(false)}>{t("bag.cancel")}</button>
+                  <button type="button" className={styles.bagDanger} onClick={() => { onDrop("*"); setBagAsk(false); setBagCode(null); }}>{t("bag.clearYes")}</button>
+                </div>
+              ) : (
+                <button type="button" className={styles.bagClear} onClick={() => setBagAsk(true)}>{t("bag.clear")}</button>
+              )
+            ) : null}
+          </div>
+        );
+      })() : null}
 
       {partnerMissing ? (
         partnerOpen ? (

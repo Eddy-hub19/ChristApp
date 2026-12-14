@@ -268,6 +268,19 @@ describe("KingdomWorld", () => {
     if (inA) expect(w.nearSite()).toBe(a);
   });
 
+  it("захват: «!» горит по событию J, гаснет по j/A/k; Z рисует круг удара и сам убирается", () => {
+    const w = new KingdomWorld(welcome({ chapter: 11, wolves: [[7, SPAWN.x + 40, SPAWN.y, 5, 3]], residents: [[1, 0, 0, 0, 4, 0, 0, 0]] }), 0);
+    w.applySnapshot({ t: 1, p: [], w: [[7, SPAWN.x + 40, SPAWN.y, 5, 3]], e: [["J", 7, 1, 3000]] }, 1000);
+    expect(w.windups.get(1)).toEqual({ wolf: 7, until: 4000 });
+    w.applySnapshot({ t: 2, p: [], w: [[7, SPAWN.x + 40, SPAWN.y, 5, 3]], e: [["j", 7, 1]] }, 1500);
+    expect(w.windups.size).toBe(0);
+    w.applySnapshot({ t: 3, p: [], w: [[7, SPAWN.x + 40, SPAWN.y, 5, 3]], e: [["J", 7, 1, 3000]] }, 2000);
+    w.applySnapshot({ t: 4, p: [], w: [[7, SPAWN.x + 40, SPAWN.y, 5, 3]], e: [["A", 1, 7, 0]] }, 3000);
+    expect(w.windups.size).toBe(0);
+    w.applySnapshot({ t: 5, p: [], w: [], e: [["Z", 500, 600, 96, 1300]] }, 5000);
+    expect(w.slams).toEqual([{ x: 500, y: 600, r: 96, from: 5000, until: 6300 }]);
+  });
+
   it("жители: welcome, рождение (N), рост (Y), население и вместимость", () => {
     const w = new KingdomWorld(
       welcome({ chapter: 8, sites: [{ id: 0, have: {}, built: true, level: 1 }, { id: 3, have: {}, built: true, level: 2 }], residents: [[1, 0, 0, 0], [2, 0, 0, 0], [3, 0, 3, 0]] }),

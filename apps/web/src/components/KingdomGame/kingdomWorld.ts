@@ -286,6 +286,7 @@ export const MAX_HP = 10;
 
 export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" } | { kind: "newResident"; kid: boolean } | { kind: "grownUp" }
   | { kind: "grabbed"; id: number; lair: number }
+  | { kind: "grabStopped" }
   | { kind: "delivered"; id: number; lair: number }
   | { kind: "freed"; id: number; how: number }
   | { kind: "cursedRes"; id: number }
@@ -316,6 +317,10 @@ export class KingdomWorld {
   players: PlayerView[] = [];
   wolves = new Map<number, WolfView>();
   fx: Fx[] = [];
+  /** Идущие захваты: id жителя -> волк и когда горит «!» (мс клиента). */
+  windups = new Map<number, { wolf: number; until: number }>();
+  /** Предупреждения об ударе босса по площади (круг на земле). */
+  slams: { x: number; y: number; r: number; from: number; until: number }[] = [];
   /** Общий склад (код -> количество), вместимость склада и уровни инструментов [меч, топор, кирка, рюкзак]. */
   store: Record<string, number> = {};
   storeCap = 0;
@@ -898,7 +903,30 @@ export class KingdomWorld {
         this.cap = e[1] as number;
         break;
       }
+      case "J": {
+        // волк начал захватывать жителя: над ним «!» на всё время предупреждения
+        this.windups.set(e[2] as number, { wolf: e[1] as number, until: now + (e[3] as number) });
+        this.onSfx?.("wolf");
+        break;
+      }
+      case "j": {
+        // захват сорван/прерван/выполнен: «!» гаснет; 1 - сорван ударом
+        for (const [rid, u] of this.windups) if (u.wolf === (e[1] as number)) this.windups.delete(rid);
+        if (e[2] === 1) {
+          const w = this.wolves.get(e[1] as number);
+          if (w) this.pushFx({ kind: "ring", x: w.x, y: w.y, vx: 0, vy: 0, born: now, life: 500 });
+          this.onNote?.({ kind: "grabStopped" });
+        }
+        break;
+      }
+      case "Z": {
+        // предупреждение об ударе по площади: красный круг на земле, пока не сработает
+        this.slams.push({ x: e[1] as number, y: e[2] as number, r: e[3] as number, from: now, until: now + (e[4] as number) });
+        if (this.slams.length > 6) this.slams.shift();
+        break;
+      }
       case "k": {
+        for (const [rid, u] of this.windups) if (u.wolf === (e[1] as number)) this.windups.delete(rid);
         const w = this.wolves.get(e[1] as number);
         if (w && e[2] === 1) {
           this.pushFx({ kind: "ring", x: w.x, y: w.y, vx: 0, vy: 0, born: now, life: w.boss ? 1200 : 600 });
@@ -958,6 +986,7 @@ export class KingdomWorld {
         break;
       }
       case "A": {
+        this.windups.delete(e[1] as number);
         const r = this.residents.find((x) => x.id === e[1]);
         if (r) {
           r.st = RES_TAKEN;

@@ -1,6 +1,6 @@
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, MAX_LEVEL, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, SITES, TERRITORIES, WORLD, nodeMax, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite,
@@ -254,8 +254,9 @@ export class KingdomRenderer {
     this.warn.clear();
     for (let v = 0; v < shown.length; v++) {
       if (world.residentAt(shown[v], srvT)) {
-        // волк-похититель приближается к овечке: над ней «!», игрок видит, кого спасать
-        if (shown[v].st === 0) for (const w of world.wolves.values()) if (w.kind === "kidnapper" && !w.carry && Math.hypot(w.x - RESIDENT_POS.x, w.y - RESIDENT_POS.y) < 330) this.warn.add(shown[v].id);
+        // волк схватывает овечку: над ней «!» все 3 секунды предупреждения, игрок успевает сорвать захват ударом
+        const wu = world.windups.get(shown[v].id);
+        if (wu && shown[v].st === 0 && wu.until > now) this.warn.set(shown[v].id, wu.until);
         this.add(RESIDENT_POS.x + RESIDENT_POS.y + 2, 4, v, null, RESIDENT_POS.x, RESIDENT_POS.y, RESIDENT_POS.a);
       }
     }
@@ -282,6 +283,7 @@ export class KingdomRenderer {
       }
       pool[j + 1] = it;
     }
+    this.slamZones(world, now);
     for (let i = 0; i < this.cn; i++) this.drawItem(pool[i]);
     for (const o of this.overlays) o();
     if (this.plate) this.drawPlate(world, A, now, this.plate);
@@ -365,7 +367,7 @@ export class KingdomRenderer {
       default: {
         const r = world.shownResidents()[it.i];
         this.villager(it.vx, it.vy, it.va, now, r?.kid ?? false, r?.st === RES_WOUNDED);
-        if (r && this.warn.has(r.id)) this.alarm(it.vx, it.vy, now);
+        if (r && this.warn.has(r.id)) this.alarm(it.vx, it.vy, now, this.warn.get(r.id)! - now);
       }
     }
   }
@@ -560,6 +562,7 @@ export class KingdomRenderer {
     const { Y } = this.scr(def.x, def.y);
     const X = pl.X;
     const name = this.names[def.type] ?? def.type;
+    const ml = maxLevelOf(def.type);
     const fs = 13 * k;
     const costs = pl.built ? [] : world.costOf(pl.id);
     const gap = 4 * k;
@@ -571,7 +574,7 @@ export class KingdomRenderer {
     c.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
     const hint = pl.built && this.useHint ? this.useHint : "";
     const maxW = Math.min(this.W - 16, 260 * k);
-    const nameW = Math.min(maxW - pad * 2, c.measureText(name).width + (pl.built ? MAX_LEVEL * 13 * k + 8 * k : 0));
+    const nameW = Math.min(maxW - pad * 2, c.measureText(name).width + (pl.built ? ml * 13 * k + 8 * k : 0));
     const w = Math.max(chipsW, nameW, hint ? Math.min(maxW - pad * 2, c.measureText(hint).width) : 0) + pad * 2;
     let h = 24 * k;
     if (costs.length) h += 6 * k + 5 * k + 4 * k + 20 * k;
@@ -600,13 +603,13 @@ export class KingdomRenderer {
     c.textBaseline = "middle";
     c.textAlign = "left";
     c.fillStyle = "#fff";
-    const title = this.fit(name, w - pad * 2 - (pl.built ? MAX_LEVEL * 13 * k + 8 * k : 0));
+    const title = this.fit(name, w - pad * 2 - (pl.built ? ml * 13 * k + 8 * k : 0));
     c.fillText(title, x + pad, y + 13 * k);
     if (pl.built) {
       c.fillStyle = "#ffd24a";
-      for (let i = 0; i < MAX_LEVEL; i++) {
+      for (let i = 0; i < ml; i++) {
         c.globalAlpha = i < st.level ? 1 : 0.28;
-        this.star(x + w - pad - (MAX_LEVEL - i) * 13 * k + 6 * k, y + 13 * k, 5.5 * k);
+        this.star(x + w - pad - (ml - i) * 13 * k + 6 * k, y + 13 * k, 5.5 * k);
       }
       c.globalAlpha = 1;
     }
@@ -987,10 +990,44 @@ export class KingdomRenderer {
     if (wounded) this.redCross(X, Y - r * 1.35, 5 * z);
   }
 
-  private warn = new Set<number>();
+  /** Красный круг на земле перед ударом босса по площади: мигает и «заполняется» к моменту удара. */
+  private slamZones(world: KingdomWorld, now: number) {
+    const zs = world.slams;
+    if (zs.length === 0) return;
+    const c = this.ctx;
+    const z = this.zoom;
+    for (let i = zs.length - 1; i >= 0; i--) if (zs[i].until + 250 < now) zs.splice(i, 1);
+    for (const s of zs) {
+      const left = s.until - now;
+      const { X, Y } = this.scr(s.x, s.y);
+      const k = Math.SQRT2 * z;
+      const rx = s.r * ISO_X * k;
+      const ry = s.r * ISO_Y * k;
+      const p = Math.max(0, Math.min(1, (now - s.from) / (s.until - s.from)));
+      const pulse = 0.5 + 0.5 * Math.sin(now / (left > 400 ? 130 : 60));
+      c.save();
+      c.fillStyle = `rgba(229, 83, 75, ${0.12 + 0.12 * pulse})`;
+      c.beginPath();
+      c.ellipse(X, Y, rx, ry, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = `rgba(229, 83, 75, ${0.2 + 0.2 * p})`;
+      c.beginPath();
+      c.ellipse(X, Y, rx * p, ry * p, 0, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = left > 0 ? "rgba(255, 120, 100, 0.95)" : "rgba(255, 255, 255, 0.9)";
+      c.lineWidth = 3 * z;
+      c.setLineDash([10 * z, 7 * z]);
+      c.beginPath();
+      c.ellipse(X, Y, rx, ry, 0, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+    }
+  }
+
+  private warn = new Map<number, number>();
 
   /** Тревожный «!» над овечкой, к которой бежит похититель. */
-  private alarm(x: number, y: number, now: number) {
+  private alarm(x: number, y: number, now: number, left: number) {
     const c = this.ctx;
     const z = this.zoom;
     const { X, Y } = this.scr(x, y);
@@ -1002,6 +1039,13 @@ export class KingdomRenderer {
     c.beginPath();
     c.arc(X, cy, 9 * z, 0, Math.PI * 2);
     c.fill();
+    c.stroke();
+    // оставшееся время до захвата - убывающая дуга вокруг «!»
+    const frac = Math.max(0, Math.min(1, left / 3000));
+    c.strokeStyle = "#ffe08a";
+    c.lineWidth = 2.5 * z;
+    c.beginPath();
+    c.arc(X, cy, 12.5 * z, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
     c.stroke();
     c.fillStyle = "#fff";
     c.font = `900 ${13 * z}px system-ui, sans-serif`;

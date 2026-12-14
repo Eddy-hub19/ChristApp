@@ -141,9 +141,19 @@ export const SITES: readonly SiteDef[] = [
 
 /** Максимум рівня будівлі. */
 export const MAX_LEVEL = 3;
+/** Склад прокачивается до 5 уровня (1.2); остальные здания по-прежнему до `MAX_LEVEL`. */
+export const STORAGE_MAX_LEVEL = 5;
+export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : MAX_LEVEL);
 
-/** Ціна переходу на рівень `level` (2..3): від ціни першого рівня. */
+/** Цена уровней склада 4 и 5 (уровни 2-3 считаются по общей формуле, как раньше). */
+const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
+  4: [['wood', 30], ['stone', 22], ['iron', 8]],
+  5: [['wood', 60], ['stone', 44], ['iron', 20]],
+};
+
+/** Ціна переходу на рівень `level` (2..max): від ціни першого рівня. */
 export function upgradeCost(def: SiteDef, level: number): [ResType, number][] {
+  if (def.type === 'storage' && STORAGE_TOP_COST[level]) return STORAGE_TOP_COST[level].map(([t, n]) => [t, n]);
   return (Object.entries(def.cost) as [ResType, number][]).map(([t, n]) => [t, Math.ceil(n * 0.6 * level)]);
 }
 
@@ -354,7 +364,7 @@ export const WOLF_TYPES: Record<WolfKind, WolfType> = {
   kidnapper: { code: 3, hp: 5, speed: 82, dmg: 1, biteRange: 34, biteMs: 1600, prefer: ['resident', 'player', 'guard', 'structure'] },
   armored: { code: 4, hp: 9, speed: 58, dmg: 2, biteRange: 38, biteMs: 1900, prefer: ['structure', 'guard', 'player', 'resident'] },
   cursed: { code: 5, hp: 6, speed: 78, dmg: 1, biteRange: 34, biteMs: 1500, prefer: ['resident', 'player', 'guard', 'structure'] },
-  alpha: { code: 6, hp: 32, speed: 66, dmg: 2, biteRange: 48, biteMs: 1500, prefer: ['player', 'guard', 'resident', 'structure'] },
+  alpha: { code: 6, hp: 44, speed: 66, dmg: 2, biteRange: 48, biteMs: 1500, prefer: ['player', 'guard', 'resident', 'structure'] },
 };
 /** Код (по сети) -> вид. Лидер главы 6 (boss) идёт кодом 1. */
 export const WOLF_KIND_OF_CODE: Record<number, WolfKind> = { 0: 'normal', 2: 'fast', 3: 'kidnapper', 4: 'armored', 5: 'cursed', 6: 'alpha' };
@@ -377,19 +387,46 @@ export const RAID = {
   maxCaptives: 2,
   maxCaptivesSolo: 1,
   /** Пауза между похищениями. */
-  cooldownMs: 40_000,
+  cooldownMs: 75_000,
   /** Как часто появляется похититель: в главах с целями про похищения (11, 13) и в остальных. */
-  everyGoalMs: 45_000,
-  everyMs: 110_000,
+  everyGoalMs: 70_000,
+  everyMs: 180_000,
   /** Не похищаем, если здоровых жителей меньше. */
   minHealthy: 3,
   grabRange: 40,
+  /** Предупреждение «!» перед захватом: волк стоит у жителя, удар мечом срывает захват. */
+  windupMs: 3000,
+  /** После сорванного захвата этот волк не пытается снова столько мс. */
+  interruptedMs: 8000,
+  /** Волк с жителем на руках бежит медленнее (доля обычной скорости; было 0.9). */
+  carrierMul: 0.63,
+  /** Иммунитет жителя от повторного похищения после спасения. */
+  immuneMs: 60_000,
+  /** Столько последних похищенных жителей не трогаем снова, пока есть другие. */
+  recentKeep: 3,
   /** Время ранения и пауза до начала регенерации жителя, мс. */
   woundMs: 30_000,
   regenCalmMs: 8000,
   regenMs: 6000,
   /** Глава 15: раз в столько мс тёмная магия проклинает жителя (обучающее событие, пока цель не выполнена). */
   curseEveryMs: 50_000,
+} as const;
+
+/** Альфа-волк главы 15: со 60% здоровья призывает помощников и бьёт по площади с предупреждением (круг на земле), с 30% - ярость (быстрее, удары чаще). */
+export const ALPHA = {
+  slamFrac: 0.6,
+  summonFrac: 0.6,
+  rageFrac: 0.3,
+  rageSpeedMul: 1.25,
+  firstSlamMs: 6000,
+  slamEveryMs: 9000,
+  rageEveryMs: 6000,
+  telegraphMs: 1300,
+  radius: 96,
+  /** Во сколько раз удар по площади сильнее обычного укуса. */
+  slamMul: 2,
+  helpers: 3,
+  helpersSolo: 1,
 } as const;
 
 /** Осада главы 14: размеры волн (кооператив), множитель для соло берётся из SOLO.wolfMaxMul, пауза между волнами, подготовка. */
@@ -458,8 +495,14 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   c: { unlockChapter: 17 },
 };
 
-/** Сумарна місткість спільного складу за рівнем будівлі «склад» (1..3). */
-export const STORAGE_CAP: readonly number[] = [60, 120, 200];
+/** Сумарна місткість спільного складу за рівнем будівлі «склад» (1..5). Старі склади (60/120/200 раніше) лише отримують більше місця. */
+export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
+/** Рюкзак растёт от склада только до 3 уровня (как раньше): баланс переноски не меняется. */
+export const STORAGE_BAG_LEVELS = 3;
+
+/** Категории склада (показ): код -> категория. Неизвестные новые коды попадают в «редкие». */
+export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare';
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare' };
 
 /** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
 export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
