@@ -223,3 +223,109 @@
     color: rgba(255, 255, 255, 0.55);
   }
 }
+
+.dim {
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 11.5px;
+}
+
+.residents {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sheepSlot {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 20px;
+}
+
+.slotKid {
+  font-size: 13px;
+  background: rgba(255, 226, 122, 0.22);
+}
+
+.slotAdult {
+  background: rgba(111, 207, 95, 0.22);
+}
+
+.slotFree {
+  border: 1.5px dashed rgba(255, 255, 255, 0.25);
+  background: transparent;
+}
+
+.chooser {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+
+  button {
+    position: relative;
+    min-width: 46px;
+    min-height: 40px;
+    padding: 0 8px;
+    border: 1.5px solid transparent;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+
+    i {
+      font-style: normal;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.7);
+    }
+  }
+}
+
+.chosen {
+  border-color: #ffd24a !important;
+  background: rgba(255, 210, 74, 0.18) !important;
+}
+
+.tradeRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  button {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.35;
+    }
+  }
+
+  b {
+    font-size: 12.5px;
+  }
+}
+
+.rate {
+  font-weight: 800;
+  color: #ffd24a;
+}

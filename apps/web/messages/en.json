@@ -3422,7 +3422,9 @@
       "sheathe": "Sheathe sword",
       "drawSword": "Draw sword",
       "respawning": "Respawning…",
-      "health": "Health: {n} of 5 hearts"
+      "health": "Health: {n} of 5 hearts",
+      "eat": "Eat: restore health",
+      "population": "Residents: {n} of {cap}"
     },
     "task": {
       "house": "Build the first house",
@@ -3448,7 +3450,11 @@
       "built": "{name} built!",
       "died": "Your sheep fell: resources lost",
       "partnerDied": "Your partner fell and will be back soon",
-      "respawn": "You respawned!"
+      "respawn": "You respawned!",
+      "newResident": "A new resident!",
+      "newKid": "A little sheep was born!",
+      "grownUp": "A little sheep grew up!",
+      "ate": "Tasty!"
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3463,8 +3469,8 @@
     "chapters": {
       "open": "Chapters",
       "title": "Chapters",
-      "sub": "Six stages of growing the kingdom",
-      "after": "After the last chapter you can keep growing the kingdom.",
+      "sub": "Ten stages of growing the kingdom (more are coming)",
+      "after": "More chapters are coming soon. Meanwhile keep growing the kingdom.",
       "list": {
         "1": {
           "title": "A New Beginning",
@@ -3489,6 +3495,22 @@
         "6": {
           "title": "Kingdom of the Flock",
           "goal": "The castle and the final battle"
+        },
+        "7": {
+          "title": "Fruit Island",
+          "goal": "Fruit trees, berries and a bigger storage"
+        },
+        "8": {
+          "title": "Big Family",
+          "goal": "New houses, little sheep and a growing flock"
+        },
+        "9": {
+          "title": "Market Square",
+          "goal": "A market and resource exchange"
+        },
+        "10": {
+          "title": "Age of Masters",
+          "goal": "Forge upgrades: sword, axe, pickaxe, backpack"
         }
       },
       "goals": "Chapter tasks",
@@ -3507,19 +3529,33 @@
       "bakery": "Bakery",
       "forge": "Forge",
       "tower": "Watchtower",
-      "castle": "Castle"
+      "castle": "Castle",
+      "market": "Market"
     },
     "territories": {
       "1": "Forest island",
       "2": "Fertile lands",
-      "3": "Stone valley"
+      "3": "Stone valley",
+      "4": "Fruit island"
     },
     "goal": {
       "build": "Build: {name}",
       "gatherf": "Gather food",
       "gatheri": "Mine iron",
       "kills": "Defeat wolves",
-      "boss": "Defeat the wolf leader"
+      "boss": "Defeat the wolf leader",
+      "gatherw": "Gather wood",
+      "gathers": "Gather stone",
+      "gathera": "Pick apples",
+      "gatherp": "Pick pears",
+      "gatherb": "Pick berries",
+      "deposit": "Put fruit into storage",
+      "level": "{name}: level {n}",
+      "pop": "Residents in the kingdom",
+      "grown": "Little sheep grown up",
+      "trade": "Trades at the market",
+      "stock": "Items in storage",
+      "tool": "{name}: level {n}"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -3529,7 +3565,17 @@
       "gatherf": "Berries grow on the fertile lands across the bridge.",
       "gatheri": "Ore lies in the stone valley; it can be mined once the forge is built.",
       "kills": "Press the sword button near a wolf: it hits in an arc in front of your sheep. Towers help.",
-      "boss": "The leader is strong: strike it together and stay near the towers."
+      "boss": "The leader is strong: strike it together and stay near the towers.",
+      "gathera": "Apple trees grow on the fruit island across the new bridge: just walk up to them. Fruit comes back later.",
+      "gatherp": "Pear trees stand on the fruit island: walk up, no tools needed.",
+      "gatherb": "Berry bushes grow on the fruit island and regrow quickly.",
+      "deposit": "Press the storage button and tap Deposit all.",
+      "level": "Open the building and upgrade it: the price is paid from the shared storage.",
+      "pop": "Residents move into houses. New ones arrive when the storage has food.",
+      "grown": "Little sheep grow up with time. Keep food in the storage.",
+      "trade": "Open the market and exchange resources.",
+      "stock": "Put resources into the storage to keep a reserve.",
+      "tool": "Open the forge and upgrade the tool: the price is paid from the shared storage."
     },
     "done": {
       "title": "Chapter {n} complete!",
@@ -3538,8 +3584,8 @@
       "newLand": "New territory",
       "newSites": "New building sites",
       "newGoals": "New tasks",
-      "campaignTitle": "Kingdom built!",
-      "campaignText": "You finished every chapter. Keep growing the kingdom: upgrade buildings and hold off the wolves.",
+      "campaignTitle": "Great progress!",
+      "campaignText": "You finished every chapter available so far. New chapters are coming soon; keep growing the kingdom.",
       "next": "Chapter {n} unlocked: {name}",
       "claimed": "Reward for this chapter was already claimed"
     },
@@ -3548,9 +3594,9 @@
       "hide": "Collapse",
       "code": "Code"
     },
-    "campaign": "Campaign complete",
-    "allDone": "All chapters complete",
-    "allDoneSub": "Keep growing the kingdom: upgrade buildings and fend off wolves.",
+    "campaign": "All current chapters complete",
+    "allDone": "All current chapters complete",
+    "allDoneSub": "New chapters are coming soon. Meanwhile upgrade buildings and keep the flock safe.",
     "mode": {
       "solo": "Solo",
       "coop": "Co-op",
@@ -3633,10 +3679,11 @@
       "axe": "Axe",
       "pick": "Pickaxe",
       "bag": "Backpack",
-      "swordFx": "Damage +1 per level (now +{n})",
-      "axeFx": "Chop wood 12% faster per level (now {n})",
-      "pickFx": "Mine stone and ore 12% faster per level (now {n})",
-      "bagFx": "Backpack +4 per level (now +{n})"
+      "swordStat": "Damage {n}",
+      "axeStat": "Chopping +{n}%",
+      "pickStat": "Mining +{n}%",
+      "bagStat": "Backpack +{n}",
+      "next": "Next level"
     },
     "use": {
       "bad": "Can't do that now",
@@ -3670,7 +3717,22 @@
       "bakeryInfo": "Bakes food",
       "towerStats": "Damage {dmg}, range {range}",
       "campaign": "Chapter {n} of {total}",
-      "kills": "Wolves defeated: {n}"
+      "kills": "Wolves defeated: {n}",
+      "adults": "Adults: {n}",
+      "kids": "Little sheep: {n}",
+      "houseFull": "The house is full",
+      "popHint": "New residents arrive when the storage has food. Little sheep grow up with time.",
+      "population": "Population {n} of {cap}",
+      "marketGive": "You give",
+      "marketGet": "You get",
+      "marketLots": "Lots of {n}",
+      "marketTrade": "Exchange",
+      "marketRate": "{give} → {get}",
+      "marketHint": "Fixed rates with a small market fee. Resources are taken from and added to the shared storage.",
+      "marketNone": "Pick two different resources",
+      "storageEmpty": "Nothing here yet",
+      "trades": "Trades: {n}",
+      "marketInfo": "Exchange resources at fixed rates"
     }
   }
 }

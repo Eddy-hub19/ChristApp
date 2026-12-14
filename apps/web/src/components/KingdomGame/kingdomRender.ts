@@ -1,11 +1,14 @@
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, MAX_LEVEL, PLAYER_RADIUS, SITES, TERRITORIES, WORLD, WOLF_HP, nodeMax, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, MAX_LEVEL, PLAYER_RADIUS, POP, SITES, TERRITORIES, WORLD, WOLF_HP, nodeMax, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   bridgeSprite,
   bushSprite,
+  berryBushSprite,
   bushStubSprite,
+  fruitTreeSprite,
+  marketSprite,
   castleSprite,
   farmSprite,
   forgeSprite,
@@ -22,7 +25,7 @@ import {
   type Layer,
   type Sprite,
 } from "./kingdomSprites";
-import { MAX_HP, type KingdomWorld, type PlayerView, type WolfView } from "./kingdomWorld";
+import { MAX_HP, type KingdomWorld, type PlayerView, type ResidentView, type WolfView } from "./kingdomWorld";
 
 interface DrawItem {
   d: number;
@@ -52,6 +55,11 @@ interface Assets {
   ores: Sprite[];
   buildings: Record<BuildingType, Sprite>;
   icons: Record<string, Sprite>;
+  /** Плодовые деревья по виду (3 варианта крон с плодами) и ягодные кусты: с плодами и голые. */
+  apples: Sprite[];
+  pears: Sprite[];
+  berries: Sprite[];
+  berryBare: Sprite;
 }
 
 export interface RenderOpts {
@@ -126,8 +134,13 @@ export class KingdomRenderer {
         forge: forgeSprite(),
         tower: towerSprite(),
         castle: castleSprite(),
+        market: marketSprite(),
       },
-      icons: { w: resIcon("w"), s: resIcon("s"), f: resIcon("f"), i: resIcon("i") },
+      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c"].map((c) => [c, resIcon(c)])),
+      apples: [0, 1, 2].map((v) => fruitTreeSprite("apple", v, true)),
+      pears: [0, 1, 2].map((v) => fruitTreeSprite("pear", v, true)),
+      berries: [0, 1, 2].map((v) => berryBushSprite(v, true)),
+      berryBare: berryBushSprite(0, false),
     };
     return this.assets;
   }
@@ -155,7 +168,8 @@ export class KingdomRenderer {
     if (X < -160 || Y < -200 || X > this.W + 160 || Y > this.H + 160) return;
     const k = s.k * this.zoom * scale;
     if (alpha < 1) c.globalAlpha = alpha;
-    c.drawImage(s.cv, X - s.ax * k, Y - s.ay * k, s.cv.width * k, s.cv.height * k);
+    // ax/ay - в экранных единицах спрайта, а k переводит пиксели канвы (SS раз больше): якорь = ax * zoom * scale
+    c.drawImage(s.cv, X - s.ax * this.zoom * scale, Y - s.ay * this.zoom * scale, s.cv.width * k, s.cv.height * k);
     if (alpha < 1) c.globalAlpha = 1;
   }
 
@@ -229,7 +243,7 @@ export class KingdomRenderer {
     }
     for (const w of world.wolves.values()) this.add(w.x + w.y + 2, 3, w.id, w);
     this.villagerSig(world);
-    for (let v = 0; v < this.nv; v++) {
+    for (let v = 0; v < this.shown.length; v++) {
       if (this.villagerPos(world, v, now)) this.add(this.vp.x + this.vp.y + 2, 4, v, null, this.vp.x, this.vp.y, this.vp.a);
     }
     this.overlays.length = 0;
@@ -300,6 +314,11 @@ export class KingdomRenderer {
         } else if (n.kind === "bush") {
           if (alive) this.sprite(A.bushes[i % 3], n.x + wob, n.y, 0.7 + 0.3 * full);
           else this.sprite(A.bushStub, n.x, n.y, 0.9);
+        } else if (n.kind === "apple" || n.kind === "pear") {
+          // дерево не исчезает: без урожая - обычная крона, с урожаем - с плодами
+          this.sprite(alive ? (n.kind === "apple" ? A.apples : A.pears)[i % 3] : A.trees[i % 3], n.x + wob, n.y, 0.86);
+        } else if (n.kind === "berry") {
+          this.sprite(alive ? A.berries[i % 3] : A.berryBare, n.x + wob, n.y, 0.8);
         } else if (alive) this.sprite(A.ores[i % 2], n.x + wob, n.y, 0.55 + 0.45 * full);
         else this.rubble(n.x, n.y);
         break;
@@ -316,7 +335,7 @@ export class KingdomRenderer {
         this.wolf(it.o as WolfView, now);
         break;
       default:
-        this.villager(it.vx, it.vy, it.va, now);
+        this.villager(it.vx, it.vy, it.va, now, this.shown[it.i]?.kid ?? false);
     }
   }
 
@@ -409,7 +428,7 @@ export class KingdomRenderer {
     const { X, Y } = this.scr(def.x, def.y);
     // верхушка крыши на экране: тот же перевод мир -> экран, что и у самого спрайта (камера, зум, pop-анимация)
     const topPx = this.spriteTop(spr);
-    const top = Math.max(0, spr.ay - topPx) * spr.k * z;
+    const top = Math.max(0, spr.ay - topPx * spr.k) * z;
     if (built) {
       const age = now - st.builtAt;
       const pop = st.builtAt && age < 600 ? 1 + 0.18 * Math.sin((age / 600) * Math.PI) : 1;
@@ -485,11 +504,13 @@ export class KingdomRenderer {
     const name = this.names[def.type] ?? def.type;
     const fs = 13 * k;
     const costs = pl.built ? [] : world.costOf(pl.id);
-    const chipW = 50 * k;
     const gap = 4 * k;
     const pad = 9 * k;
     c.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
-    const chipsW = costs.length ? costs.length * chipW + (costs.length - 1) * gap : 0;
+    // ширина каждой плашки по тексту: «0/10» не должно вылезать за край
+    const widths = costs.map(([code, need]) => this.chipWidth(`${Math.min(need, st.have[code as ResCode] ?? 0)}/${need}`, k));
+    const chipsW = widths.reduce((n, v) => n + v, 0) + Math.max(0, costs.length - 1) * gap;
+    c.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
     const hint = pl.built && this.useHint ? this.useHint : "";
     const maxW = Math.min(this.W - 16, 260 * k);
     const nameW = Math.min(maxW - pad * 2, c.measureText(name).width + (pl.built ? MAX_LEVEL * 13 * k + 8 * k : 0));
@@ -550,10 +571,10 @@ export class KingdomRenderer {
       cy += 9 * k;
       let cx = X - chipsW / 2;
       cx = Math.max(x + pad, Math.min(x + w - pad - chipsW, cx));
-      for (const [code, need] of costs) {
-        this.chip(cx, cy, code, Math.min(need, st.have[code] ?? 0), need, A, false, k);
-        cx += chipW + gap;
-      }
+      costs.forEach(([code, need], ci) => {
+        this.chip(cx, cy, code, Math.min(need, st.have[code] ?? 0), need, A, false, k, widths[ci]);
+        cx += widths[ci] + gap;
+      });
       cy += 22 * k;
     }
     if (hint) {
@@ -566,10 +587,16 @@ export class KingdomRenderer {
     void now;
   }
 
-  private chip(x: number, y: number, code: string, have: number, need: number, A: Assets, plain = false, scale = 0) {
+  private chipWidth(text: string, z: number) {
+    const c = this.ctx;
+    c.font = `700 ${Math.round(12 * z)}px system-ui, -apple-system, sans-serif`;
+    return Math.max(48 * z, 23 * z + c.measureText(text).width + 7 * z);
+  }
+
+  private chip(x: number, y: number, code: string, have: number, need: number, A: Assets, plain = false, scale = 0, width = 0) {
     const c = this.ctx;
     const z = scale || this.zoom;
-    const w = 48 * z;
+    const w = width || 48 * z;
     const h = 20 * z;
     const done = have >= need;
     c.fillStyle = done ? "rgba(120,200,110,0.95)" : "rgba(255,255,255,0.92)";
@@ -828,55 +855,62 @@ export class KingdomRenderer {
     c.fill();
   }
 
-  private homes: (typeof SITES)[number][] = [];
   private works: (typeof SITES)[number][] = [];
-  private nv = 0;
+  /** Показываемые жители (не больше POP.active; малыши первыми, чтобы рост был виден). */
+  private shown: ResidentView[] = [];
   private sig = -1;
+  private rev = -1;
   /** Результат villagerPos. */
-  private vp = { x: 0, y: 0, a: 0 };
+  private vp = { x: 0, y: 0, a: 0, kid: false };
 
-  /** Списки домов/мастерских и число жителей пересчитываем только при изменении построек, а не каждый кадр. */
+  /** Список показываемых жителей и мастерских пересчитываем только при изменении состава/построек, а не каждый кадр. */
   private villagerSig(world: KingdomWorld) {
     let sig = 0;
     for (let i = 0; i < SITES.length; i++) {
       const st = world.sites[i];
-      sig = sig * 4 + (st.built ? Math.min(3, st.level) : 0);
+      sig = (sig * 4 + (st.built ? Math.min(3, st.level) : 0)) % 1_000_000_007;
     }
-    if (sig === this.sig) return;
+    if (sig === this.sig && world.residentsRev === this.rev) return;
     this.sig = sig;
-    this.homes = SITES.filter((d, i) => d.type === "house" && world.sites[i].built);
+    this.rev = world.residentsRev;
     this.works = SITES.filter((d, i) => d.type !== "house" && d.type !== "tower" && world.sites[i].built);
-    this.nv = world.villagers;
+    const all = world.residents;
+    this.shown.length = 0;
+    for (const r of all) if (r.kid && this.shown.length < POP.active) this.shown.push(r);
+    for (const r of all) if (!r.kid && this.shown.length < POP.active) this.shown.push(r);
   }
 
-  /** Житель ходит между домом и рабочим местом (чистая функция времени, без состояния). Пишет в this.vp. */
-  private villagerPos(world: KingdomWorld, v: number, now: number): boolean {
-    const homes = this.homes;
+  /** Житель ходит между домом и рабочим местом, малыши - только вокруг дома (чистая функция времени и id, без состояния). Пишет в this.vp. */
+  private villagerPos(world: KingdomWorld, idx: number, now: number): boolean {
+    const r = this.shown[idx];
+    const home = r && SITES[r.home];
+    if (!home || !world.sites[r.home]?.built) return false;
+    const v = r.id;
     const works = this.works;
-    const home = homes[v % Math.max(1, homes.length)] ?? (world.sites[7]?.built ? SITES[7] : SITES[0]);
-    if (!home) return false;
-    const work = works.length ? works[(v * 3 + 1) % works.length] : home;
+    const work = !r.kid && works.length ? works[(v * 3 + 1) % works.length] : home;
     // жители ходят только внутри одного острова
     const to = work.territory === home.territory ? work : home;
-    const per = 14000 + v * 1700;
+    const per = 14000 + (v % 9) * 1700;
     const ph = ((now + v * 4100) % per) / per;
     const k = ph < 0.5 ? ph * 2 : (1 - ph) * 2;
     const e = k * k * (3 - 2 * k);
     const ox = ((v * 37) % 50) - 25;
     const oy = ((v * 53) % 50) - 25;
     const dir = ph < 0.5 ? 1 : -1;
-    this.vp.x = home.x + 70 + ox + (to.x - home.x - 70 - ox) * e + (to === home ? Math.cos(now / 1900 + v) * 50 : 0);
-    this.vp.y = home.y + 60 + oy + (to.y - home.y - 60 - oy) * e + (to === home ? Math.sin(now / 1300 + v) * 36 : 0);
+    const wob = r.kid ? 0.7 : 1;
+    this.vp.x = home.x + 70 + ox + (to.x - home.x - 70 - ox) * e + (to === home ? Math.cos(now / 1900 + v) * 50 * wob : 0);
+    this.vp.y = home.y + 60 + oy + (to.y - home.y - 60 - oy) * e + (to === home ? Math.sin(now / 1300 + v) * 36 * wob : 0);
     this.vp.a = Math.atan2((to.y - home.y) * dir, (to.x - home.x) * dir);
+    this.vp.kid = r.kid;
     return true;
   }
 
-  private villager(x: number, y: number, a: number, now: number) {
+  private villager(x: number, y: number, a: number, now: number, kid = false) {
     const c = this.ctx;
     const z = this.zoom;
     const { X, Y } = this.scr(x, y);
     if (X < -80 || Y < -80 || X > this.W + 80 || Y > this.H + 80) return;
-    const r = SHEEP_R * 0.7 * z;
+    const r = SHEEP_R * (kid ? 0.46 : 0.7) * z;
     this.shadowAt(X, Y, r);
     c.save();
     c.translate(X, Y);
@@ -998,14 +1032,25 @@ export class KingdomRenderer {
     // какие ресурсы ещё нужны: для площадок и для целей «собери N»
     const want = new Set<string>();
     for (const def of openSites) for (const code of ["w", "s", "f", "i"] as ResCode[]) if (missing(def, code) > 0) want.add(code);
-    for (const g of CHAPTERS[Math.min(world.chapter, CAMPAIGN_DONE) - 1]?.goals ?? []) {
+    const goals = CHAPTERS[Math.min(world.chapter, CAMPAIGN_DONE) - 1]?.goals ?? [];
+    for (const g of goals) {
       if (g.kind === "gather" && !world.goalProgress(g).done) want.add(g.res);
+    }
+    // есть плоды и цель «сложи на склад» - к складу
+    const unmet = goals.filter((g) => !world.goalProgress(g).done);
+    const target = (id: number) => (world.sites[id]?.built ? { x: SITES[id].x, y: SITES[id].y } : null);
+    if (unmet.some((g) => g.kind === "deposit") && /[apb]/.test(me.carry)) {
+      const t = target(1);
+      if (t) return t;
     }
     const kinds = new Set<string>();
     if (want.has("w")) kinds.add("tree");
     if (want.has("s")) kinds.add("rock");
     if (want.has("f")) kinds.add("bush");
     if (want.has("i")) kinds.add("ore");
+    if (want.has("a")) kinds.add("apple");
+    if (want.has("p")) kinds.add("pear");
+    if (want.has("b")) kinds.add("berry");
     let best: { x: number; y: number } | null = null;
     let bd = Infinity;
     world.map.nodes.forEach((n, i) => {
@@ -1017,6 +1062,12 @@ export class KingdomRenderer {
       }
     });
     if (best) return best;
+    // цели-действия (улучшить, обменять, купить инструмент): к нужному зданию
+    for (const g of unmet) {
+      const id = g.kind === "level" ? g.site : g.kind === "tool" ? 6 : g.kind === "trade" ? 12 : g.kind === "deposit" || g.kind === "stock" ? 1 : -1;
+      const t = id >= 0 ? target(id) : null;
+      if (t) return t;
+    }
     // всё собрано: к ближайшему волку (цели «победи волков / босса»)
     for (const w of world.wolves.values()) {
       const d = Math.hypot(w.x - me.x, w.y - me.y);

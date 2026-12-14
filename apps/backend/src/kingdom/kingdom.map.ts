@@ -4,7 +4,7 @@ import { KINGDOM, SITES, SPAWN, TERRITORIES, WOLF_SPAWNS, type Rect } from './ki
  * Детермінована карта за seed. ВАЖЛИВО: файл дзеркальний до `apps/web/src/components/KingdomGame/kingdomMap.ts`,
  * обидва мають однаковий золотий хеш у тестах. Лише цілі операції й `Math.imul`, жодного `Math.random`.
  */
-export type NodeKind = 'tree' | 'rock' | 'bush' | 'ore';
+export type NodeKind = 'tree' | 'rock' | 'bush' | 'ore' | 'apple' | 'pear' | 'berry';
 
 /** Скільки вузлів початкового острова було в MVP: їхні індекси й координати НЕЗМІННІ (збережені королівства посилаються на індекс). */
 export const LEGACY_NODE_COUNT = 58;
@@ -102,6 +102,7 @@ export function generateMap(seed: number): GameMap {
     1: [['tree', 22]],
     2: [['bush', 14], ['tree', 6]],
     3: [['rock', 11], ['ore', 10]],
+    4: [['apple', 8], ['pear', 7], ['berry', 9]],
   };
   for (const terr of TERRITORIES.slice(1)) {
     const rr = rng(seed ^ (0x1000 + terr.id * 7919));

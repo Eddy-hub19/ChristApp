@@ -34,6 +34,8 @@ describe('kingdom map', () => {
     const m = generateMap(12345);
     expect(m.nodes.length).toBe(GOLDEN_FULL.count);
     expect(mapHash(m)).toBe(GOLDEN_FULL.hash);
+    // узлы островов 1-3 (этап 1) не сдвинулись: фруктовый остров дописан в конец
+    expect(mapHash(m, GOLDEN_FULL.stage1Count)).toBe(GOLDEN_FULL.stage1Hash);
   });
 
   it('все узлы внутри своей территории и в зоне, где можно ходить; в закрытых территориях узлы неактивны', () => {
@@ -90,4 +92,4 @@ describe('kingdom map', () => {
 });
 
 /** Заполняется после появления клиентского зеркала (см. kingdomMap.test.ts); значения должны совпадать. */
-export const GOLDEN_FULL = { count: 121, hash: 3800798427 };
+export const GOLDEN_FULL = { count: 145, hash: 3777999724, stage1Count: 121, stage1Hash: 3800798427 };

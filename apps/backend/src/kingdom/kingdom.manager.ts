@@ -244,6 +244,12 @@ export class KingdomManager {
     return c ? c.live.room.use(c.uid, siteId, op, a, b) : 'bad';
   }
 
+  /** Съесть плод из рюкзака. */
+  eat(connKey: string, code: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.eat(c.uid, code) : 'bad';
+  }
+
   /** Гравець вийшов (хрестик або розрив): овечка стоїть, місце зберігається; обоє вийшли - симуляція зупиняється. */
   leave(connKey: string) {
     const c = this.byConn.get(connKey);

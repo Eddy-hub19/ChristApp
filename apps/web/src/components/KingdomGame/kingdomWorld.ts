@@ -11,7 +11,8 @@ import {
   nodeMax,
   scaled,
   siteCost,
-  villagersOf,
+  popCapOf,
+  POP,
   walkRects,
   type GameMap,
   type GoalDef,
@@ -116,8 +117,11 @@ export interface WelcomeMsg {
   players: { i: number; name: string; skin: number; online: boolean }[];
   nodes: [number, number][];
   sites: { id: number; have: Partial<Record<string, number>>; built: boolean; level?: number; stock?: number }[];
-  /** [w, s, f, i, kills, boss]: счётчики для целей глав. */
+  /** [w, s, f, i, kills, boss, a, p, b, deposit, trade, grown]: счётчики для целей глав. */
   stats?: number[];
+  /** Жители: [id, kid 0|1, дом, состояние]. */
+  residents?: number[][];
+  popCap?: number;
   snap: Row[];
   /** [id, x, y, hp, boss] */
   wolves: number[][];
@@ -212,11 +216,19 @@ export interface Fx {
   n?: number;
 }
 
+export interface ResidentView {
+  id: number;
+  kid: boolean;
+  home: number;
+  /** Состояние (0 - дома); зарезервировано под этап 3. */
+  st: number;
+}
+
 export const MAX_HP = 10;
 
-export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" };
+export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" } | { kind: "newResident"; kid: boolean } | { kind: "grownUp" };
 
-const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i" } as const;
+const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i", apple: "a", pear: "p", berry: "b" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
 const MAX_FX = 140;
 
@@ -260,7 +272,12 @@ export class KingdomWorld {
   lastNow = 0;
   onNote?: (n: Note) => void;
   /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
-  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0 };
+  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0 };
+  /** Жители королевства (все; показываются первые POP.active, малыши первыми). */
+  residents: ResidentView[] = [];
+  /** Меняется при любом изменении состава жителей (рендерер пересобирает список показываемых). */
+  residentsRev = 0;
+  popCapServer = 0;
   /** Серверная шкала времени: смещение (локальное время - tick*100), оценка джиттера и текущая задержка показа. */
   private off: number | null = null;
   private jit = 0;
@@ -281,6 +298,8 @@ export class KingdomWorld {
       if (this.sites[s.id]) this.sites[s.id] = { have: normalizeHave(s.have), built: s.built, level: Math.max(1, s.level ?? 1), stock: s.stock ?? 0, builtAt: 0 };
     }
     if (w.stats) this.setStats(w.stats);
+    this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0 }));
+    this.popCapServer = w.popCap ?? 0;
     this.you = w.you;
     this.chapter = w.chapter;
     this.cap = w.cap;
@@ -300,12 +319,34 @@ export class KingdomWorld {
   }
 
   private setStats(a: number[]) {
-    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0 };
+    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0 };
+  }
+
+  /** Население королевства. */
+  get population(): number {
+    return this.residents.length;
+  }
+
+  /** Вместимость жилья по правилам сервера (из построенных домов и замка). */
+  get popCap(): number {
+    return popCapOf(SITES.map((d, i) => ({ type: d.type, built: this.sites[i].built, level: this.sites[i].level })));
+  }
+
+  /** Сколько малышей среди жителей. */
+  get kids(): number {
+    let n = 0;
+    for (const r of this.residents) if (r.kid) n++;
+    return n;
+  }
+
+  /** Жители конкретного дома. */
+  residentsOf(home: number): ResidentView[] {
+    return this.residents.filter((r) => r.home === home);
   }
 
   /** Сколько жителей живёт в королевстве (по формуле сервера). */
   get villagers(): number {
-    return villagersOf(SITES.map((d, i) => ({ type: d.type, built: this.sites[i].built, level: this.sites[i].level })));
+    return Math.min(POP.active, this.residents.length);
   }
 
   /** Прогресс цели текущей главы: [есть, нужно]. Для стройки - доставленные ресурсы / вся стоимость (плавная полоска). */
@@ -327,6 +368,19 @@ export class KingdomWorld {
     if (g.kind === "kills") {
       const need = scaled(g.need, this.solo);
       return { have: Math.min(this.stats.kills, need), need, done: this.stats.kills >= need };
+    }
+    if (g.kind === "level") {
+      const have = this.sites[g.site]?.built ? this.sites[g.site].level : 0;
+      return { have: Math.min(have, g.level), need: g.level, done: have >= g.level };
+    }
+    if (g.kind === "tool") {
+      const have = this.tools[g.tool] ?? 0;
+      return { have: Math.min(have, g.level), need: g.level, done: have >= g.level };
+    }
+    if (g.kind === "deposit" || g.kind === "pop" || g.kind === "grown" || g.kind === "trade" || g.kind === "stock") {
+      const have = g.kind === "deposit" ? this.stats.dep : g.kind === "pop" ? this.residents.length : g.kind === "grown" ? this.stats.grown : g.kind === "trade" ? this.stats.trade : this.stored;
+      const need = scaled(g.need, this.solo);
+      return { have: Math.min(have, need), need, done: have >= need };
     }
     return { have: this.stats.boss ? 1 : 0, need: 1, done: !!this.stats.boss };
   }
@@ -597,6 +651,31 @@ export class KingdomWorld {
           this.pushFx({ kind: "star", x: w.x, y: w.y, vx: 0, vy: -50, born: now, life: 420 });
           if (typeof e[4] === "number") this.pushFx({ kind: "dmg", x: w.x, y: w.y, vx: 0, vy: -46, born: now, life: 700, n: e[4] });
         }
+        break;
+      }
+      case "N": {
+        const [, id, kid, home] = e as number[];
+        if (!this.residents.some((r) => r.id === id)) this.residents.push({ id, kid: kid === 1, home, st: 0 });
+        this.residentsRev++;
+        const d = SITES[home];
+        if (d) this.pushFx({ kind: "star", x: d.x, y: d.y + 40, vx: 0, vy: -60, born: now, life: 700 });
+        this.onNote?.({ kind: "newResident", kid: kid === 1 });
+        break;
+      }
+      case "Y": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.kid = false;
+          this.residentsRev++;
+          const d = SITES[r.home];
+          if (d) this.pushFx({ kind: "ring", x: d.x, y: d.y + 40, vx: 0, vy: 0, born: now, life: 700 });
+          this.onNote?.({ kind: "grownUp" });
+        }
+        break;
+      }
+      case "H": {
+        const p = this.players[e[1] as number];
+        if (p && e[2] !== undefined) p.hp = e[2] as number;
         break;
       }
       case "G": {

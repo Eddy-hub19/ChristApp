@@ -1,4 +1,4 @@
-import { BOSS, CHAPTERS, KINGDOM, MAX_LEVEL, SITES, TERRITORIES, upgradeCost, type ResType } from './kingdom.config';
+import { BOSS, KINGDOM, MAX_LEVEL, SITES, TERRITORIES, upgradeCost, type ResType } from './kingdom.config';
 import { LEGACY_NODE_COUNT, generateMap, territoryAt } from './kingdom.map';
 import { KingdomRoom, villagersOf } from './kingdom.room';
 
@@ -73,7 +73,7 @@ describe('глави 2-6', () => {
     r.players[1].y = r.players[0].y;
     run(r, 3000, false);
     collect();
-    expect(r.chapter).toBe(CHAPTERS.length + 1);
+    expect(r.chapter).toBe(7);
     expect(chapters).toEqual([1, 2, 3, 4, 5, 6]);
     expect([...r.done].sort()).toEqual([1, 2, 3, 4, 5, 6]);
     expect(r.rewardees[6]).toEqual(['a', 'b']);
@@ -244,6 +244,6 @@ describe('глави 2-6', () => {
     expect(generateMap(4242).nodes.slice(0, LEGACY_NODE_COUNT).every((n) => n.t === 0)).toBe(true);
     const back = JSON.parse(JSON.stringify(r.serialize()));
     expect(KingdomRoom.restore(back).sites.map((s) => s.level)).toEqual(r.sites.map((s) => s.level));
-    expect(TERRITORIES.length).toBe(4);
+    expect(TERRITORIES.length).toBe(5);
   });
 });

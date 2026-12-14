@@ -309,6 +309,65 @@ export function resIcon(code: string): Sprite {
     g.fill();
     g.fillStyle = "rgba(255,255,255,0.3)";
     g.fillRect(4, 4, 12, 2);
+  } else if (code === "a" || code === "p") {
+    // яблоко / груша
+    g.fillStyle = code === "a" ? "#d9363e" : "#c8d35a";
+    g.beginPath();
+    if (code === "a") g.arc(10, 9, 6, 0, Math.PI * 2);
+    else {
+      g.arc(10, 11, 5.4, 0, Math.PI * 2);
+      g.arc(10, 6, 3.4, 0, Math.PI * 2);
+    }
+    g.fill();
+    g.fillStyle = "rgba(255,255,255,0.45)";
+    g.fillRect(7, 7, 2, 2);
+    g.fillStyle = "#3f8f4a";
+    g.beginPath();
+    g.ellipse(12.5, 3.2, 3, 1.6, -0.5, 0, Math.PI * 2);
+    g.fill();
+  } else if (code === "b") {
+    g.fillStyle = "#7a45c8";
+    for (const [x, y] of [[7, 10], [13, 10], [10, 6]]) {
+      g.beginPath();
+      g.arc(x, y, 3.8, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = "rgba(255,255,255,0.5)";
+    g.fillRect(6, 8.5, 1.4, 1.4);
+  } else if (code === "h") {
+    g.strokeStyle = "#d9a93a";
+    g.lineWidth = 1.6;
+    for (const x of [6, 10, 14]) {
+      g.beginPath();
+      g.moveTo(x, 14);
+      g.lineTo(x, 3);
+      g.stroke();
+    }
+  } else if (code === "r") {
+    g.fillStyle = "#c58a3a";
+    g.beginPath();
+    g.ellipse(10, 8.5, 8, 5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#e7b36b";
+    g.beginPath();
+    g.ellipse(10, 7.5, 6.4, 3.6, 0, 0, Math.PI * 2);
+    g.fill();
+  } else if (code === "c") {
+    g.fillStyle = "#6fd6f0";
+    g.beginPath();
+    g.moveTo(10, 1.5);
+    g.lineTo(16, 7);
+    g.lineTo(10, 14.5);
+    g.lineTo(4, 7);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "rgba(255,255,255,0.55)";
+    g.beginPath();
+    g.moveTo(10, 1.5);
+    g.lineTo(13, 7);
+    g.lineTo(10, 7);
+    g.closePath();
+    g.fill();
   } else {
     // колода
     g.fillStyle = "#9a6a3c";
@@ -641,6 +700,92 @@ export function castleSprite(): Sprite {
       g.lineTo(cx, ty - 16);
       g.closePath();
       g.fill();
+    },
+  );
+}
+
+/** Плодовое дерево: обычная крона с плодами (`fruit`) или без (урожай ждёт метки роста). Дерево не пропадает. */
+export function fruitTreeSprite(kind: "apple" | "pear", variant: number, fruit: boolean): Sprite {
+  const sp = treeSprite(variant);
+  if (!fruit) return sp;
+  // контекст спрайта уже масштабирован на SS (make)
+  const g = sp.cv.getContext("2d")!;
+  g.save();
+  const col = kind === "apple" ? ["#d9363e", "#ff8a80"] : ["#c9d44f", "#f2f7a3"];
+  const spots: [number, number][] = [[34, 60], [52, 52], [64, 66], [44, 74], [58, 82], [30, 78], [48, 40], [70, 76]];
+  for (const [x, y] of spots) {
+    blob(g, x, y, 4.6, col[0], col[1]);
+    g.fillStyle = "rgba(60,30,10,0.55)";
+    g.fillRect(x - 0.5, y - 6, 1, 2.4);
+  }
+  g.restore();
+  return sp;
+}
+
+/** Ягодный куст острова фруктов: с ягодами или голый (после сбора). */
+export function berryBushSprite(variant: number, fruit: boolean): Sprite {
+  const { cv, g } = make(70, 56);
+  shadow(g, 35, 46, 26, 8);
+  for (const [x, y, r] of [[22, 34, 15], [48, 34, 15], [35, 26, 18]] as [number, number, number][]) blob(g, x, y, r, "#2f7d4a", "#6fc47a");
+  if (fruit) {
+    const berry = ["#6b3fc4", "#2f5fd0", "#c43f8a"][variant % 3];
+    g.fillStyle = berry;
+    for (const [x, y] of [[26, 30], [40, 22], [48, 34], [32, 38], [20, 38], [44, 28], [36, 32], [52, 40]]) {
+      g.beginPath();
+      g.arc(x, y, 3.6, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "rgba(255,255,255,0.55)";
+      g.fillRect(x - 1.2, y - 1.6, 1.4, 1.4);
+      g.fillStyle = berry;
+    }
+  }
+  return { cv, ax: 35, ay: 46, k: 1 / SS };
+}
+
+/** Рынок: домик-лавка с полосатым навесом и прилавком. */
+export function marketSprite(): Sprite {
+  return house(
+    { a: 66, b: 33, h: 36, roofH: 26, wallL: "#f1dcb4", wallR: "#dcc08c", roofL: "#e0b13c", roofR: "#c4952a" },
+    (g, cx, by, s) => {
+      // прилавок с товарами на правой стене
+      g.fillStyle = "#8a5a32";
+      g.beginPath();
+      g.moveTo(cx + 8, by + s.b * 0.85);
+      g.lineTo(cx + 52, by + s.b * 0.34);
+      g.lineTo(cx + 52, by + s.b * 0.34 - 14);
+      g.lineTo(cx + 8, by + s.b * 0.85 - 14);
+      g.closePath();
+      g.fill();
+      const goods = ["#d9363e", "#e8b04a", "#7a45c8", "#6fa84a"];
+      goods.forEach((c, i) => {
+        g.fillStyle = c;
+        g.beginPath();
+        g.arc(cx + 16 + i * 10, by + s.b * 0.78 - i * 5.6 - 17, 4.2, 0, Math.PI * 2);
+        g.fill();
+      });
+      // монета-вывеска на левой стене
+      g.fillStyle = "#f2c84a";
+      g.beginPath();
+      g.arc(cx - 32, by - 4, 11, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = "#a87818";
+      g.lineWidth = 1.6;
+      g.stroke();
+      g.fillStyle = "#a87818";
+      g.fillRect(cx - 33, by - 10, 2.4, 12);
+    },
+    (g, cx, by, s) => {
+      // полосы навеса на крыше
+      g.fillStyle = "rgba(255,255,255,0.7)";
+      for (const t of [0.25, 0.5, 0.75]) {
+        g.beginPath();
+        g.moveTo(cx - s.a * (1 - t) - 4, by - s.h + 3 - (s.roofH * t * 0.2));
+        g.lineTo(cx, by - s.h - s.roofH + t * 4);
+        g.lineTo(cx + 3, by - s.h - s.roofH + t * 4 + 3);
+        g.lineTo(cx - s.a * (1 - t) + 2, by - s.h + 3 - (s.roofH * t * 0.2) + 3);
+        g.closePath();
+        g.fill();
+      }
     },
   );
 }

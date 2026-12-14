@@ -153,6 +153,11 @@ export class KingdomClient {
     this.socket.emit("u", m);
   }
 
+  /** Съесть плод из рюкзака (a/p/b): лечит. */
+  eat(code: string) {
+    if (this.socket.connected && this.joined) this.socket.emit("y", code);
+  }
+
   leave() {
     this.joined = false;
     this.entry = null;

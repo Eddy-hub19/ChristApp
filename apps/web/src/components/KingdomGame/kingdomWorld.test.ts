@@ -13,7 +13,7 @@ const welcome = (over: Partial<WelcomeMsg> = {}): WelcomeMsg => ({
 describe("KingdomWorld", () => {
   it("welcome: карта по seed + изменения узлов и площадок (wood -> w)", () => {
     const w = new KingdomWorld(welcome({ nodes: [[3, 2]] }), 0);
-    expect(w.map.nodes.length).toBe(121);
+    expect(w.map.nodes.length).toBe(145);
     expect(w.res[3]).toBe(2);
     expect(w.sites[0].have.w).toBe(2);
   });
@@ -219,6 +219,45 @@ describe("KingdomWorld", () => {
     expect(w.carriedOf("f")).toBe(1);
     w.me!.x = 1200;
     expect(w.nearSite()).toBe(-1);
+  });
+
+  it("жители: welcome, рождение (N), рост (Y), население и вместимость", () => {
+    const w = new KingdomWorld(
+      welcome({ chapter: 8, sites: [{ id: 0, have: {}, built: true, level: 1 }, { id: 3, have: {}, built: true, level: 2 }], residents: [[1, 0, 0, 0], [2, 0, 0, 0], [3, 0, 3, 0]] }),
+      0,
+    );
+    expect(w.population).toBe(3);
+    expect(w.popCap).toBe(3 + 4);
+    expect(w.residentsOf(0)).toHaveLength(2);
+    const rev = w.residentsRev;
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["N", 4, 1, 3]] }, 100);
+    expect(w.kids).toBe(1);
+    expect(w.residentsRev).toBeGreaterThan(rev);
+    w.applySnapshot({ t: 2, p: [], w: [], e: [["N", 4, 1, 3]] }, 200);
+    expect(w.population).toBe(4); // повтор не дублирует
+    w.applySnapshot({ t: 3, p: [], w: [], e: [["Y", 4]] }, 300);
+    expect(w.kids).toBe(0);
+  });
+
+  it("новые цели: прогресс по складу, уровням и инструментам; счётчики главы из stats", () => {
+    const w = new KingdomWorld(welcome({ chapter: 9, store: { w: 30, s: 25 }, tools: [2, 1, 0, 0], stats: [0, 0, 0, 0, 0, 0, 3, 2, 1, 5, 2, 1] }), 0);
+    expect(w.stats).toMatchObject({ a: 3, p: 2, b: 1, dep: 5, trade: 2, grown: 1 });
+    expect(w.goalProgress({ kind: "stock", need: 40 })).toEqual({ have: 40, need: 40, done: true });
+    expect(w.goalProgress({ kind: "trade", need: 4 })).toEqual({ have: 2, need: 4, done: false });
+    expect(w.goalProgress({ kind: "tool", tool: 0, level: 2 }).done).toBe(true);
+    expect(w.goalProgress({ kind: "tool", tool: 2, level: 1 }).done).toBe(false);
+    expect(w.goalProgress({ kind: "gather", res: "a", need: 8 })).toEqual({ have: 3, need: 8, done: false });
+    const solo = new KingdomWorld(welcome({ chapter: 9, mode: "solo" }), 0);
+    expect(solo.goalProgress({ kind: "stock", need: 40 }).need).toBe(24);
+  });
+
+  it("плод собран: событие h даёт код плода и не ломает счёт ресурсов", () => {
+    const m = new KingdomWorld(welcome({ chapter: 7 }), 0).map;
+    const i = m.nodes.findIndex((n) => n.kind === "apple");
+    const w = new KingdomWorld(welcome({ chapter: 7 }), 0);
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["h", 0, i, 2]] }, 100);
+    expect(w.res[i]).toBe(2);
+    expect(w.fx.some((f) => f.kind === "fly" && f.code === "a")).toBe(true);
   });
 });
 

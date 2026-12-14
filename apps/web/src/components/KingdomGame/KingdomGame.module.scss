@@ -1112,3 +1112,31 @@ $grass: #5fae4b;
     background: rgba(255, 226, 122, 0.35);
   }
 }
+
+.eatBtn {
+  @include flock-glass(999px);
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 126px);
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  z-index: 3;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+
+  b {
+    font-size: 13px;
+  }
+
+  &:active {
+    background: rgba(111, 207, 95, 0.4);
+  }
+}

@@ -13,6 +13,10 @@ import {
   upgradeCost,
   storeResOf,
   CHAPTERS,
+  MARKET,
+  MARKET_CODES,
+  POP,
+  marketGet,
   type StoreCode,
 } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
@@ -20,6 +24,8 @@ import styles from "./KingdomPanel.module.scss";
 
 export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎" };
 const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
+/** Значение характеристики инструмента на уровне `lvl` (меч: урон, топор/кирка: % ускорения, рюкзак: + к вместимости). */
+const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
 
 interface Props {
   world: KingdomWorld;
@@ -32,6 +38,9 @@ interface Props {
 export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const t = useTranslations("kingdom");
   const [nowMs, setNowMs] = useState(0);
+  const [give, setGive] = useState("w");
+  const [get, setGet] = useState("s");
+  const [lots, setLots] = useState(1);
   useEffect(() => {
     const id = setInterval(() => setNowMs(performance.now()), 250);
     return () => clearInterval(id);
@@ -41,7 +50,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   if (!def || !st?.built) return null;
   const solo = world.solo;
   const name = t(`buildings.${def.type}`);
-  const canUpgrade = world.chapter > def.chapter && st.level < MAX_LEVEL;
+  const canUpgrade = world.chapter > def.chapter && st.level < MAX_LEVEL && def.type !== "market";
 
   const costRow = (costs: [string, number][]) => (
     <span className={styles.costs}>
@@ -107,9 +116,24 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const house = () => {
     const left = Math.max(0, REST_COOLDOWN_MS - (nowMs - world.restAt));
     const hp = world.me?.hp ?? 10;
+    const here = world.residentsOf(site);
+    const kids = here.filter((r) => r.kid).length;
+    const cap = POP.houseBase + st.level;
     return (
       <>
-        <p className={styles.line}>{t("panel.residents", { n: world.villagers })}</p>
+        <div className={styles.residents} aria-label={t("panel.residents", { n: here.length })}>
+          {Array.from({ length: cap }, (_, i) => (
+            <span key={i} className={`${styles.sheepSlot} ${i < here.length ? (here[i].kid ? styles.slotKid : styles.slotAdult) : styles.slotFree}`}>
+              {i < here.length ? "🐑" : ""}
+            </span>
+          ))}
+        </div>
+        <p className={styles.line}>
+          {t("panel.residents", { n: here.length })} · {t("panel.adults", { n: here.length - kids })} · {t("panel.kids", { n: kids })}
+          {here.length >= cap ? ` · ${t("panel.houseFull")}` : ""}
+        </p>
+        <p className={styles.line}>{t("panel.population", { n: world.population, cap: world.popCap })}</p>
+        {world.chapter >= 8 ? <small className={styles.dim}>{t("panel.popHint")}</small> : null}
         <button
           type="button"
           className={styles.primary}
@@ -121,6 +145,50 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
         >
           {left > 0 ? t("panel.restWait", { s: Math.ceil(left / 1000) }) : hp >= 10 ? t("panel.restFull") : t("panel.rest")}
         </button>
+      </>
+    );
+  };
+
+  const market = () => {
+    const list = MARKET_CODES.filter((c) => storeResOf(world.chapter).some((r) => r.code === c));
+    const maxLots = Math.max(1, Math.min(MARKET.maxLots, Math.floor((world.store[give] ?? 0) / MARKET.lot)));
+    const n = Math.min(lots, maxLots);
+    const got = marketGet(give, get, n);
+    const ok = give !== get && got > 0 && (world.store[give] ?? 0) >= MARKET.lot * n;
+    const pick = (cur: string, set: (c: string) => void) => (
+      <span className={styles.chooser}>
+        {list.map((c) => (
+          <button key={c} type="button" className={c === cur ? styles.chosen : ""} onClick={() => set(c)} aria-pressed={c === cur} aria-label={t(`res.${c}`)}>
+            {RES_EMOJI[c]}
+            <i>{world.store[c] ?? 0}</i>
+          </button>
+        ))}
+      </span>
+    );
+    return (
+      <>
+        <p className={styles.line}>{t("panel.marketGive")}</p>
+        {pick(give, (c) => setGive(c))}
+        <p className={styles.line}>{t("panel.marketGet")}</p>
+        {pick(get, (c) => setGet(c))}
+        <div className={styles.tradeRow}>
+          <span className={styles.stepper}>
+            <button type="button" disabled={n <= 1} onClick={() => setLots(Math.max(1, n - 1))} aria-label="-">
+              −
+            </button>
+            <b>{t("panel.marketLots", { n: MARKET.lot })} × {n}</b>
+            <button type="button" disabled={n >= maxLots} onClick={() => setLots(Math.min(maxLots, n + 1))} aria-label="+">
+              +
+            </button>
+          </span>
+          <span className={styles.rate}>
+            {give === get ? t("panel.marketNone") : t("panel.marketRate", { give: `${MARKET.lot * n} ${RES_EMOJI[give]}`, get: `${got} ${RES_EMOJI[get]}` })}
+          </span>
+        </div>
+        <button type="button" className={styles.primary} disabled={!ok} onClick={() => onUse(site, "x", `${give}${get}`, n)}>
+          {t("panel.marketTrade")}
+        </button>
+        <small className={styles.dim}>{t("panel.marketHint")}</small>
       </>
     );
   };
@@ -141,7 +209,15 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
                 ))}
               </span>
             </span>
-            <span className={styles.toolHint}>{t(`tool.${k}Fx`, { n: lvl })}</span>
+            <span className={styles.toolHint}>
+              {t(`tool.${k}Stat`, { n: toolStat(i, lvl) })}
+              {costs.length ? (
+                <>
+                  {" → "}
+                  <b>{t(`tool.${k}Stat`, { n: toolStat(i, lvl + 1) })}</b>
+                </>
+              ) : null}
+            </span>
             {costs.length ? (
               <>
                 {costRow(costs)}
@@ -160,6 +236,8 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
 
   const info = () => {
     switch (def.type) {
+      case "market":
+        return <p className={styles.line}>{t("panel.trades", { n: world.stats.trade })}</p>;
       case "sawmill":
       case "farm":
       case "bakery":
@@ -202,6 +280,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
       {def.type === "storage" ? storage() : null}
       {def.type === "house" ? house() : null}
       {def.type === "forge" ? forge() : null}
+      {def.type === "market" ? market() : null}
       {info()}
       {canUpgrade ? (
         <div className={styles.upgrade}>

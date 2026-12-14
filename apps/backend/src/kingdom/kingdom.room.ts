@@ -1,6 +1,11 @@
 import {
   BOSS,
+  BOSS_CHAPTER,
   CHAPTERS,
+  FRUIT_HEAL,
+  MARKET,
+  POP,
+  marketGet,
   KINGDOM,
   MAX_LEVEL,
   MAX_VILLAGERS,
@@ -45,12 +50,16 @@ const BAG = 3;
 /** Результат `use`: ok - зроблено; bad - некоректний запит; far - далеко; poor - не вистачає ресурсів на складі; cap - склад/рюкзак повні; none - нема що переносити; cooldown; locked - не відкрито/не збудовано/глава. */
 export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked';
 export type Tools = [number, number, number, number];
-const RES_OF_NODE: Record<NodeKind, ResType> = { tree: 'wood', rock: 'stone', bush: 'food', ore: 'iron' };
+const RES_OF_NODE: Partial<Record<NodeKind, ResType>> = { tree: 'wood', rock: 'stone', bush: 'food', ore: 'iron' };
 const STORAGE_SITE = 1;
 const FORGE_SITE = 6;
 const CASTLE_SITE = 9;
 const STATS_EVERY_MS = 500;
 const LAST_CHAPTER = CHAPTERS.length + 1;
+/** Фруктовые узлы: вид -> код плода. */
+const FRUIT_OF_NODE: Partial<Record<NodeKind, string>> = { apple: 'a', pear: 'p', berry: 'b' };
+/** Что можно обменивать на рынке (и в каких главах открыто хранение). */
+const MARKET_CODES = Object.keys(MARKET.value);
 
 export interface Player {
   uid: string;
@@ -111,6 +120,29 @@ export interface Stats {
   i: number;
   kills: number;
   boss: number;
+  /** Плоды: яблоки, груши, ягоды (собрано за главу). */
+  a: number;
+  p: number;
+  b: number;
+  /** Плодов сложено на склад, обменов на рынке, выросло маленьких овечек (за главу). */
+  dep: number;
+  trade: number;
+  grown: number;
+}
+
+/** Житель королевства. Задел под этап 3: у каждого свой id, дом, здоровье и состояние (0 - живёт дома). Позицию клиент считает детерминированно из id и времени. */
+export interface Resident {
+  id: number;
+  /** Маленькая овечка (растёт) или взрослая. */
+  kid: boolean;
+  /** Майданчик-дом (или замок), где живёт. */
+  home: number;
+  /** Когда вырастет (мс комнаты), только у kid. */
+  growAt: number;
+  /** Здоровье в половинках сердец. */
+  hp: number;
+  /** Состояние: 0 - дома. Зарезервировано под похищение/проклятие (этап 3). */
+  st: number;
 }
 
 /** Що пишемо в БД (JSON): лише зміни відносно карти за seed і мінімум про гравців. Вовки не зберігаються. Нові поля - необовʼязкові (формат MVP читається). */
@@ -127,6 +159,11 @@ export interface PersistedRoom {
   sites: { id: number; have: Partial<Record<ResType, number>>; built: boolean; level?: number; stock?: number }[];
   players: { uid: string; name: string; skin: number; x: number; y: number; carry: string[] }[];
   stats?: Partial<Stats>;
+  /** Жители: [id, kid 0|1, дом, мс до роста, hp, состояние]. Нет в старых сохранениях: взрослые создаются по правилам домов. */
+  residents?: [number, number, number, number, number, number][];
+  /** Следующий id жителя и мс до следующего рождения. */
+  nextRes?: number;
+  popIn?: number;
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
   mode?: KingdomMode;
   /** Спільний склад: код ресурсу -> кількість. Немає в старих збереженнях. */
@@ -159,6 +196,12 @@ export function nodeMax(kind: NodeKind): number {
       return KINGDOM.node.rockRes;
     case 'bush':
       return KINGDOM.node.bushRes;
+    case 'apple':
+      return KINGDOM.node.appleRes;
+    case 'pear':
+      return KINGDOM.node.pearRes;
+    case 'berry':
+      return KINGDOM.node.berryRes;
     default:
       return KINGDOM.node.oreRes;
   }
@@ -172,6 +215,12 @@ function regenOf(kind: NodeKind): number {
       return KINGDOM.node.rockRegenMs;
     case 'bush':
       return KINGDOM.node.bushRegenMs;
+    case 'apple':
+      return KINGDOM.node.appleRegenMs;
+    case 'pear':
+      return KINGDOM.node.pearRegenMs;
+    case 'berry':
+      return KINGDOM.node.berryRegenMs;
     default:
       return KINGDOM.node.oreRegenMs;
   }
@@ -208,7 +257,11 @@ export class KingdomRoom {
   chapter = 1;
   done = new Set<number>();
   rewardees: Record<number, string[]> = {};
-  stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0 };
+  stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0 };
+  /** Жители (все; рисуются и считаются активными первые POP.active). */
+  residents: Resident[] = [];
+  private nextResId = 1;
+  private popAt = 0;
   /** Час симуляції, мс. Росте лише поки кімната крутиться. */
   time = 0;
   tick = 0;
@@ -300,6 +353,15 @@ export class KingdomRoom {
       const v = p.stats?.[k];
       if (typeof v === 'number' && Number.isFinite(v)) room.stats[k] = Math.max(0, v | 0);
     }
+    for (const r of p.residents ?? []) {
+      const [id, kid, home, growIn, hp, st] = r;
+      if (!Number.isInteger(id) || id < 1 || !room.sites[home]?.built || room.residents.some((x) => x.id === id)) continue;
+      const k = kid === 1;
+      room.residents.push({ id, kid: k, home, growAt: k ? Math.max(1, growIn | 0) : 0, hp: Math.max(1, Math.min(k ? POP.hpKid : POP.hpAdult, hp | 0)) , st: st | 0 });
+    }
+    room.nextResId = Math.max(p.nextRes ?? 1, ...room.residents.map((r) => r.id + 1), 1);
+    room.popAt = Math.max(0, p.popIn ?? 0);
+    room.syncHomes(true);
     for (const pl of (p.players ?? []).slice(0, room.mode === 'solo' ? 1 : 2)) {
       const np = room.makePlayer(pl.uid, pl.name, pl.skin, pl.x, pl.y, pl.carry);
       room.pullIn(np);
@@ -333,6 +395,9 @@ export class KingdomRoom {
         carry: [...p.carry],
       })),
       stats: { ...this.stats },
+      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.kid ? Math.max(1, Math.round(r.growAt - this.time)) : 0, r.hp, r.st]),
+      nextRes: this.nextResId,
+      popIn: Math.max(0, Math.round(this.popAt - this.time)),
       mode: this.mode,
       store: { ...this.store },
       tools: [...this.tools],
@@ -421,8 +486,93 @@ export class KingdomRoom {
     return n;
   }
 
+  /** Активные жители (для бонуса производства и показа): не больше MAX_VILLAGERS. */
   villagers(): number {
-    return villagersOf(this.sites);
+    return Math.min(MAX_VILLAGERS, Math.max(villagersOf(this.sites), this.residents.length));
+  }
+
+  /** Вместимость жилья: дома `houseBase + уровень`, замок `castle`. */
+  popCap(): number {
+    let n = 0;
+    SITES.forEach((d, i) => {
+      const s = this.sites[i];
+      if (!s?.built) return;
+      if (d.type === 'house') n += POP.houseBase + s.level;
+      else if (d.type === 'castle') n += POP.castle;
+    });
+    return n;
+  }
+
+  private homeCount(home: number): number {
+    let n = 0;
+    for (const r of this.residents) if (r.home === home) n++;
+    return n;
+  }
+
+  /**
+   * Каждый построенный дом гарантированно населён взрослыми (1 + уровень), замок - двумя (как раньше считалась формула жителей):
+   * старые королевства получают тех же жителей, новые приходят сразу после постройки. Идемпотентно. `quiet` - без событий (restore).
+   */
+  private syncHomes(quiet = false) {
+    SITES.forEach((d, id) => {
+      const s = this.sites[id];
+      if (!s?.built || (d.type !== 'house' && d.type !== 'castle')) return;
+      const want = d.type === 'castle' ? POP.castle : 1 + s.level;
+      while (this.homeCount(id) < want) {
+        const r: Resident = { id: this.nextResId++, kid: false, home: id, growAt: 0, hp: POP.hpAdult, st: 0 };
+        this.residents.push(r);
+        this.dirty = true;
+        if (!quiet) this.emit('N', r.id, 0, r.home);
+      }
+    });
+  }
+
+  /** Рост малышей и рождение новых жителей за еду со склада (по меткам времени, без таймеров на жителя). */
+  private stepPopulation(T: number) {
+    for (const r of this.residents) {
+      if (r.kid && T >= r.growAt) {
+        r.kid = false;
+        r.hp = POP.hpAdult;
+        this.stats.grown++;
+        this.statsDirty = true;
+        this.dirty = true;
+        this.emit('Y', r.id);
+      }
+    }
+    if (this.chapter < 8 || T < this.popAt) return;
+    this.popAt = T + 5000;
+    if (this.residents.length >= this.popCap()) return;
+    // дом, где больше всего свободных мест
+    let home = -1;
+    let free = 0;
+    SITES.forEach((d, id) => {
+      const s = this.sites[id];
+      if (!s?.built || d.type !== 'house') return;
+      const f = POP.houseBase + s.level - this.homeCount(id);
+      if (f > free) {
+        free = f;
+        home = id;
+      }
+    });
+    if (home < 0) return;
+    // оплата со склада: сперва обычная еда, затем плоды
+    let need: number = POP.birthCost;
+    const take: [string, number][] = [];
+    for (const c of ['f', 'a', 'p', 'b']) {
+      const n = Math.min(need, this.store[c] ?? 0);
+      if (n > 0) {
+        take.push([c, n]);
+        need -= n;
+      }
+      if (need === 0) break;
+    }
+    if (need > 0) return;
+    for (const [c, n] of take) this.setStore(c, (this.store[c] ?? 0) - n);
+    const r: Resident = { id: this.nextResId++, kid: true, home, growAt: T + POP.growMs, hp: POP.hpKid, st: 0 };
+    this.residents.push(r);
+    this.popAt = T + POP.birthMs;
+    this.dirty = true;
+    this.emit('N', r.id, 1, home);
   }
 
   slotOf(uid: string): number {
@@ -499,6 +649,7 @@ export class KingdomRoom {
     this.spawnBoss(T);
     this.produce(T);
     this.stepTowers(T);
+    this.stepPopulation(T);
     this.checkChapters();
     this.flushStats(T);
   }
@@ -558,7 +709,7 @@ export class KingdomRoom {
     return this.players.indexOf(p);
   }
 
-  private bump(code: 'w' | 's' | 'f' | 'i') {
+  private bump(code: 'w' | 's' | 'f' | 'i' | 'a' | 'p' | 'b') {
     this.stats[code]++;
     this.statsDirty = true;
   }
@@ -582,11 +733,12 @@ export class KingdomRoom {
       }
     }
     if (best < 0) return;
-    p.gatherAt = T + this.gatherMs(nodes[best].kind);
+    const fruit = FRUIT_OF_NODE[nodes[best].kind];
+    p.gatherAt = T + (fruit ? KINGDOM.node.fruitGatherMs : this.gatherMs(nodes[best].kind));
     this.res[best]--;
-    const code = RES_CODE[RES_OF_NODE[nodes[best].kind]];
+    const code = fruit ?? RES_CODE[RES_OF_NODE[nodes[best].kind]!];
     p.carry.push(code);
-    this.bump(code as 'w' | 's' | 'f' | 'i');
+    this.bump(code as 'w' | 's' | 'f' | 'i' | 'a' | 'p' | 'b');
     this.dirty = true;
     this.posDirty = true;
     this.emit('h', this.slotIndex(p), best, this.res[best]);
@@ -645,6 +797,7 @@ export class KingdomRoom {
               st.built = true;
               st.level = 1;
               this.emit('B', id);
+              this.syncHomes();
               this.emitCap(capBefore);
               this.signals.push({ kind: 'built', siteId: id });
             }
@@ -841,6 +994,8 @@ export class KingdomRoom {
         return this.upgradeSite(siteId);
       case 'k':
         return def.type === 'forge' ? this.upgradeTool(a) : 'bad';
+      case 'x':
+        return def.type === 'market' ? this.trade(a, b) : 'bad';
       default:
         return 'bad';
     }
@@ -862,6 +1017,10 @@ export class KingdomRoom {
         this.store[c] = (this.store[c] ?? 0) + 1;
         total++;
         touched.add(c);
+        if (c in FRUIT_HEAL) {
+          this.stats.dep++;
+          this.statsDirty = true;
+        }
       } else keep.push(c);
     }
     if (touched.size === 0) return only !== undefined && !p.carry.includes(only as string) ? 'none' : 'cap';
@@ -898,9 +1057,46 @@ export class KingdomRoom {
     return 'ok';
   }
 
+  /** Обмен на рынке `[site, 'x', from, to?]`: `a` = `${from}${to}` двумя символами, `b` = число партий. Оплата и получение - через общий склад, атомарно. */
+  private trade(pair: unknown, lotsRaw: unknown): UseResult {
+    if (typeof pair !== 'string' || pair.length !== 2 || typeof lotsRaw !== 'number' || !Number.isInteger(lotsRaw)) return 'bad';
+    const from = pair[0];
+    const to = pair[1];
+    const lots = lotsRaw;
+    if (lots < 1 || lots > MARKET.maxLots || !MARKET_CODES.includes(from) || !MARKET_CODES.includes(to) || from === to) return 'bad';
+    if (!this.codeUnlocked(from) || !this.codeUnlocked(to)) return 'locked';
+    const give = MARKET.lot * lots;
+    const get = marketGet(from, to, lots);
+    if (get < 1) return 'bad';
+    if ((this.store[from] ?? 0) < give) return 'poor';
+    // склад не должен переполниться: отдаём give штук, получаем get
+    if (this.storeTotal() - give + get > this.storeCap()) return 'cap';
+    this.setStore(from, (this.store[from] ?? 0) - give);
+    this.setStore(to, (this.store[to] ?? 0) + get);
+    this.stats.trade++;
+    this.statsDirty = true;
+    return 'ok';
+  }
+
+  /** Съесть плод из рюкзака: лечит. Возвращает bad (не плод/здоровье полное), none (нет такого плода). */
+  eat(uid: string, code: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0 || typeof code !== 'string' || !(code in FRUIT_HEAL)) return 'bad';
+    const i = p.carry.lastIndexOf(code);
+    if (i < 0) return 'none';
+    if (p.hp >= KINGDOM.player.maxHp) return 'bad';
+    p.carry.splice(i, 1);
+    p.hp = Math.min(KINGDOM.player.maxHp, p.hp + FRUIT_HEAL[code]);
+    this.dirty = true;
+    this.posDirty = true;
+    this.emit('H', this.slotIndex(p), p.hp);
+    return 'ok';
+  }
+
   private upgradeSite(id: number): UseResult {
     const def = SITES[id];
     const st = this.sites[id];
+    if (def.type === 'market') return 'bad';
     if (this.chapter <= def.chapter) return 'locked';
     if (st.level >= MAX_LEVEL) return 'bad';
     const cost = this.priced(upgradeCost(def, st.level + 1));
@@ -908,6 +1104,7 @@ export class KingdomRoom {
     const capBefore = this.capacity();
     this.pay(cost);
     st.level++;
+    this.syncHomes();
     this.emit('U', id, st.level);
     this.emitCap(capBefore);
     this.signals.push({ kind: 'built', siteId: id });
@@ -1061,7 +1258,7 @@ export class KingdomRoom {
 
   /** Фінал: коли замок стоїть, а вожака ще не вбито й не видно - вожак із двома вовками-охоронцями. */
   private spawnBoss(T: number) {
-    if (this.chapter !== CHAPTERS.length || !this.built(CASTLE_SITE) || this.stats.boss > 0) return;
+    if (this.chapter !== BOSS_CHAPTER || !this.built(CASTLE_SITE) || this.stats.boss > 0) return;
     if (this.wolves.some((w) => w.boss)) return;
     const s = WOLF_SPAWNS[Math.floor(this.rand() * WOLF_SPAWNS.length) % WOLF_SPAWNS.length];
     this.addWolf(s.x, s.y, T, true);
@@ -1076,13 +1273,41 @@ export class KingdomRoom {
         return this.stats[g.res];
       case 'kills':
         return this.stats.kills;
+      case 'deposit':
+        return this.stats.dep;
+      case 'level':
+        return this.built(g.site) ? this.sites[g.site].level : 0;
+      case 'pop':
+        return this.residents.length;
+      case 'grown':
+        return this.stats.grown;
+      case 'trade':
+        return this.stats.trade;
+      case 'stock':
+        return this.storeTotal();
+      case 'tool':
+        return this.tools[g.tool] ?? 0;
       default:
         return this.stats.boss > 0 ? 1 : 0;
     }
   }
 
   goalNeed(g: GoalDef): number {
-    return g.kind === 'gather' || g.kind === 'kills' ? scaled(g.need, this.solo) : 1;
+    switch (g.kind) {
+      case 'gather':
+      case 'kills':
+      case 'deposit':
+      case 'pop':
+      case 'grown':
+      case 'trade':
+      case 'stock':
+        return scaled(g.need, this.solo);
+      case 'level':
+      case 'tool':
+        return g.level;
+      default:
+        return 1;
+    }
   }
 
   /**
@@ -1097,7 +1322,7 @@ export class KingdomRoom {
       this.done.add(finished);
       this.rewardees[finished] = this.players.map((p) => p.uid);
       this.setChapter(finished + 1);
-      Object.assign(this.stats, { w: 0, s: 0, f: 0, i: 0, kills: 0 });
+      Object.assign(this.stats, { w: 0, s: 0, f: 0, i: 0, kills: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0 });
       this.statsDirty = true;
       this.statsAt = -1e9;
       this.dirty = true;
@@ -1115,7 +1340,7 @@ export class KingdomRoom {
 
   private statsRow(): number[] {
     const s = this.stats;
-    return [s.w, s.s, s.f, s.i, s.kills, s.boss];
+    return [s.w, s.s, s.f, s.i, s.kills, s.boss, s.a, s.p, s.b, s.dep, s.trade, s.grown];
   }
 
   /**
@@ -1172,6 +1397,8 @@ export class KingdomRoom {
         .filter(([i, left]) => left !== nodeMax(this.map.nodes[i].kind)),
       sites: this.sites.map((s, id) => ({ id, have: s.have, built: s.built, level: s.level, stock: s.stock })),
       stats: this.statsRow(),
+      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st]),
+      popCap: this.popCap(),
       snap: this.fullPositions(),
       wolves: this.wolves.map((w) => [w.id, Math.round(w.x), Math.round(w.y), w.hp, w.boss ? 1 : 0]),
     };
