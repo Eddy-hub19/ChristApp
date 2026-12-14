@@ -846,7 +846,12 @@
       "flockCta": "Play",
       "bibleTitle": "Bible",
       "bibleText": "Read and search verses",
-      "bibleCta": "Read"
+      "bibleCta": "Read",
+      "mapSnow": "New map: snow village",
+      "mapTerraces": "New map: sky terraces",
+      "mapTreasure": "New map: treasure island",
+      "kingdomTitle": "Sheep Kingdom",
+      "kingdomText": "Build and defend together"
     },
     "splitEmpty": "Select a chat to start messaging",
     "globalChatTitle": "Global chat for everyone",

@@ -12,8 +12,7 @@ import {
 } from "react";
 import Image from "next/image";
 import { BookOpen, Gamepad2, Headphones, ShieldCheck } from "lucide-react";
-import SkinPreview from "@/components/FlockMiniGame/FlockSkinPreview";
-import { FESTIVE_SKIN_IDS } from "@/lib/rubies";
+import { PROMO_POSTERS, dayNumber, posterForDay, type PromoPoster } from "@/components/ChatList/promoPoster";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@/hooks/useAuth";
 import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
@@ -123,12 +122,10 @@ const ChatList = ({
   const showAdminButton = canSeeAdminPanelNav(authUser?.username);
   const list: ChatListItem[] = items;
   const [nowMs, setNowMs] = useState(() => Date.now());
-  // Две случайные праздничные овечки в плашке «Отара»; выбор после монтирования, чтобы не ломать гидрацию.
-  const [promoSkins, setPromoSkins] = useState<[number, number]>([FESTIVE_SKIN_IDS[0], FESTIVE_SKIN_IDS[1]]);
+  // Постер плашки «Отара» меняется каждый день; выбор после монтирования, чтобы не ломать гидрацию.
+  const [poster, setPoster] = useState<PromoPoster>(PROMO_POSTERS[0]);
   useEffect(() => {
-    const pool = [...FESTIVE_SKIN_IDS];
-    const pick = () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
-    setPromoSkins([pick(), pick()]);
+    setPoster(posterForDay(dayNumber(new Date())));
   }, []);
   const [isUserPickerOpen, setIsUserPickerOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
@@ -596,12 +593,15 @@ const ChatList = ({
         {/* Два квадрата-приглашения над чатами: новая игра «Отара» и совместный просмотр в «Киношке» (только новый дизайн, стили - ChatList.module.scss). */}
         {!normalizedSearch ? (
           <div className={styles.promoGrid}>
-            <Link href="/games/flock" className={`${styles.promoCard} ${styles.promoFlock}`} prefetch={false}>
-              <span className={styles.promoTitle}>{t("promo.flockTitle")}</span>
-              <span className={styles.promoText}>{t(flockEntered ? "promo.flockTextReturning" : "promo.flockText")}</span>
-              <span className={`${styles.promoArt} ${styles.promoSheep}`} aria-hidden>
-                <SkinPreview skinId={promoSkins[0]} size={40} />
-                <SkinPreview skinId={promoSkins[1]} size={40} />
+            <Link
+              href={poster.href}
+              className={`${styles.promoCard} ${styles.promoFlock} ${poster.id === "kingdom" ? styles.promoKingdom : ""}`}
+              style={poster.banner ? { backgroundImage: `linear-gradient(180deg, rgba(8, 20, 40, 0.42), rgba(8, 20, 40, 0.58)), url("${poster.banner}")` } : undefined}
+              prefetch={false}
+            >
+              <span className={styles.promoTitle}>{t(`promo.${poster.titleKey}`)}</span>
+              <span className={styles.promoText}>
+                {t(poster.href === "/games/flock" && !flockEntered ? "promo.flockText" : `promo.${poster.textKey}`)}
               </span>
               <span className={styles.promoCta}>{t("promo.flockCta")}</span>
             </Link>
