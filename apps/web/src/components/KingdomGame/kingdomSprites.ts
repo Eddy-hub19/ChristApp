@@ -790,6 +790,122 @@ export function marketSprite(): Sprite {
   );
 }
 
+
+/** Казарма: приземистое каменное здание с красной крышей, щит со скрещенными мечами на стене и флагом. */
+export function barracksSprite(): Sprite {
+  return house(
+    { a: 64, b: 32, h: 44, roofH: 30, wallL: "#c9ccd4", wallR: "#a9adb8", roofL: "#b8403a", roofR: "#97322e" },
+    (g, cx, by, s) => {
+      // щит с мечами на правой стене
+      const sx = cx + 30;
+      const sy = by + s.b * 0.55 - 20;
+      g.fillStyle = "#3d6aa8";
+      g.beginPath();
+      g.moveTo(sx - 11, sy - 12);
+      g.lineTo(sx + 11, sy - 18);
+      g.lineTo(sx + 11, sy + 2);
+      g.quadraticCurveTo(sx, sy + 16, sx - 11, sy + 8);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = "#f2c84a";
+      g.lineWidth = 1.6;
+      g.stroke();
+      g.strokeStyle = "#e8eef6";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(sx - 7, sy - 8);
+      g.lineTo(sx + 7, sy + 4);
+      g.moveTo(sx + 7, sy - 12);
+      g.lineTo(sx - 7, sy + 2);
+      g.stroke();
+      // ворота на левой стене
+      g.fillStyle = "#5a3a20";
+      g.beginPath();
+      g.moveTo(cx - 44, by + 8);
+      g.lineTo(cx - 22, by + 19);
+      g.lineTo(cx - 22, by - 8);
+      g.lineTo(cx - 44, by - 19);
+      g.closePath();
+      g.fill();
+    },
+    (g, cx, by, s) => {
+      const ty = by - s.h - s.roofH;
+      g.strokeStyle = "#5a3a20";
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(cx, ty);
+      g.lineTo(cx, ty - 20);
+      g.stroke();
+      g.fillStyle = "#3d6aa8";
+      g.beginPath();
+      g.moveTo(cx, ty - 20);
+      g.lineTo(cx + 15, ty - 15);
+      g.lineTo(cx, ty - 10);
+      g.closePath();
+      g.fill();
+    },
+  );
+}
+
+/** Логово волков: тёмная пещера в скале с костями у входа. Опорная точка - центр основания. */
+export function lairSprite(): Sprite {
+  const W = 190;
+  const H = 150;
+  const { cv, g } = make(W, H);
+  const cx = W / 2;
+  const by = H - 26;
+  shadow(g, cx, by + 6, 80, 22, 0.3);
+  const rockG = g.createLinearGradient(0, by - 100, 0, by + 10);
+  rockG.addColorStop(0, "#6f6a7a");
+  rockG.addColorStop(1, "#3d3a48");
+  g.fillStyle = rockG;
+  g.beginPath();
+  g.moveTo(cx - 84, by + 4);
+  g.bezierCurveTo(cx - 90, by - 50, cx - 50, by - 104, cx, by - 100);
+  g.bezierCurveTo(cx + 54, by - 102, cx + 92, by - 50, cx + 84, by + 4);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = "rgba(0,0,0,0.3)";
+  g.lineWidth = 2;
+  g.stroke();
+  // пасть пещеры
+  g.fillStyle = "#14121c";
+  g.beginPath();
+  g.moveTo(cx - 36, by + 2);
+  g.bezierCurveTo(cx - 40, by - 46, cx - 18, by - 62, cx, by - 62);
+  g.bezierCurveTo(cx + 18, by - 62, cx + 40, by - 46, cx + 36, by + 2);
+  g.closePath();
+  g.fill();
+  // глаза во тьме
+  g.fillStyle = "#e5534b";
+  for (const dx of [-9, 9]) {
+    g.beginPath();
+    g.ellipse(cx + dx, by - 26, 3.2, 2, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  // клыки-сталактиты
+  g.fillStyle = "#d8d4c8";
+  for (let i = -3; i <= 3; i++) {
+    g.beginPath();
+    g.moveTo(cx + i * 10 - 4, by - 58 + Math.abs(i) * 2);
+    g.lineTo(cx + i * 10, by - 44 + Math.abs(i));
+    g.lineTo(cx + i * 10 + 4, by - 58 + Math.abs(i) * 2);
+    g.closePath();
+    g.fill();
+  }
+  // кости у входа
+  g.strokeStyle = "#e9e4d4";
+  g.lineWidth = 3;
+  g.lineCap = "round";
+  for (const [x, y, l] of [[-58, 10, 14], [52, 14, 12], [-30, 18, 10]] as number[][]) {
+    g.beginPath();
+    g.moveTo(cx + x - l / 2, by + y);
+    g.lineTo(cx + x + l / 2, by + y - 4);
+    g.stroke();
+  }
+  return { cv, ax: cx, ay: by, k: 1 / SS };
+}
+
 /* ---------------------------------------------------------------- острова ---- */
 
 export interface Layer {
@@ -922,9 +1038,10 @@ export function islandSprite(terr: number, seed: number): Layer {
   g.closePath();
   g.fill();
   // трава
+  const dark = terr >= 5;
   const grass = g.createLinearGradient(0, tl[1], 0, bb[1]);
-  grass.addColorStop(0, "#8fd16a");
-  grass.addColorStop(1, "#6bbd55");
+  grass.addColorStop(0, dark ? "#566a58" : "#8fd16a");
+  grass.addColorStop(1, dark ? "#3f4d48" : "#6bbd55");
   diamond();
   g.fillStyle = grass;
   g.fill();
@@ -961,7 +1078,7 @@ export function islandSprite(terr: number, seed: number): Layer {
     const [x, y] = P(rx(), ry());
     const rad = 90 + r() * 160;
     const gr = g.createRadialGradient(x, y, 0, x, y, rad);
-    gr.addColorStop(0, r() < 0.5 ? "rgba(40,110,50,0.16)" : "rgba(220,255,160,0.18)");
+    gr.addColorStop(0, r() < 0.5 ? (dark ? "rgba(30,24,50,0.30)" : "rgba(40,110,50,0.16)") : dark ? "rgba(120,100,160,0.14)" : "rgba(220,255,160,0.18)");
     gr.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = gr;
     g.beginPath();
@@ -985,7 +1102,7 @@ export function islandSprite(terr: number, seed: number): Layer {
   const tufts = Math.round((900 * w * h) / (1600 * 1600)) + 80;
   for (let i = 0; i < tufts; i++) {
     const [x, y] = P(rx(), ry());
-    g.strokeStyle = r() < 0.5 ? "rgba(40,120,40,0.35)" : "rgba(200,255,140,0.4)";
+    g.strokeStyle = r() < 0.5 ? (dark ? "rgba(30,50,40,0.5)" : "rgba(40,120,40,0.35)") : dark ? "rgba(150,170,150,0.3)" : "rgba(200,255,140,0.4)";
     g.lineWidth = 1.4;
     g.beginPath();
     g.moveTo(x, y);
@@ -994,7 +1111,7 @@ export function islandSprite(terr: number, seed: number): Layer {
     g.lineTo(x + 3 + (r() - 0.5) * 5, y - 4 - r() * 4);
     g.stroke();
   }
-  const flowers = ["#fff3b0", "#ffd0e0", "#ffffff", "#ffc8a0"];
+  const flowers = dark ? ["#b08ad8", "#d0a0e8", "#8a6ac0", "#c8b0e8"] : ["#fff3b0", "#ffd0e0", "#ffffff", "#ffc8a0"];
   const nf = Math.round((130 * w * h) / (1600 * 1600)) + 20;
   for (let i = 0; i < nf; i++) {
     const [x, y] = P(rx(), ry());

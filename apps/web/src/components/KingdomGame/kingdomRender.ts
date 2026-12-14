@@ -1,8 +1,10 @@
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, MAX_LEVEL, PLAYER_RADIUS, POP, SITES, TERRITORIES, WORLD, WOLF_HP, nodeMax, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, MAX_LEVEL, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, SITES, TERRITORIES, WORLD, nodeMax, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
+  barracksSprite,
+  lairSprite,
   bridgeSprite,
   bushSprite,
   berryBushSprite,
@@ -25,7 +27,7 @@ import {
   type Layer,
   type Sprite,
 } from "./kingdomSprites";
-import { MAX_HP, type KingdomWorld, type PlayerView, type ResidentView, type WolfView } from "./kingdomWorld";
+import { MAX_HP, type GuardView, type KingdomWorld, type PlayerView, type WolfView } from "./kingdomWorld";
 
 interface DrawItem {
   d: number;
@@ -42,6 +44,8 @@ const SHEEP_R = PLAYER_RADIUS * 1.35;
 const WOLF_R = 26;
 const WOLF_SKIN = Math.max(0, SKINS.findIndex((s) => s.kind === "wolf"));
 const MAX_BAG_PER_LAYER = 3;
+/** Цвет ауры по виду волка (обычный - без ауры). */
+const KIND_COLOR: Record<string, string | undefined> = { fast: "#4fd0ff", kidnapper: "#e0a030", armored: "#9aa6b4", cursed: "#b06cff", alpha: "#ff5a4a" };
 
 interface Assets {
   seed: number;
@@ -54,6 +58,7 @@ interface Assets {
   bushStub: Sprite;
   ores: Sprite[];
   buildings: Record<BuildingType, Sprite>;
+  lair: Sprite;
   icons: Record<string, Sprite>;
   /** Плодовые деревья по виду (3 варианта крон с плодами) и ягодные кусты: с плодами и голые. */
   apples: Sprite[];
@@ -135,7 +140,9 @@ export class KingdomRenderer {
         tower: towerSprite(),
         castle: castleSprite(),
         market: marketSprite(),
+        barracks: barracksSprite(),
       },
+      lair: lairSprite(),
       icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c"].map((c) => [c, resIcon(c)])),
       apples: [0, 1, 2].map((v) => fruitTreeSprite("apple", v, true)),
       pears: [0, 1, 2].map((v) => fruitTreeSprite("pear", v, true)),
@@ -242,9 +249,18 @@ export class KingdomRenderer {
       this.add(p.x + p.y + 2, 2, p.slot, p);
     }
     for (const w of world.wolves.values()) this.add(w.x + w.y + 2, 3, w.id, w);
-    this.villagerSig(world);
-    for (let v = 0; v < this.shown.length; v++) {
-      if (this.villagerPos(world, v, now)) this.add(this.vp.x + this.vp.y + 2, 4, v, null, this.vp.x, this.vp.y, this.vp.a);
+    const srvT = world.srvNow(now);
+    const shown = world.shownResidents();
+    for (let v = 0; v < shown.length; v++) {
+      if (world.residentAt(shown[v], srvT)) this.add(RESIDENT_POS.x + RESIDENT_POS.y + 2, 4, v, null, RESIDENT_POS.x, RESIDENT_POS.y, RESIDENT_POS.a);
+    }
+    for (let l = 0; l < LAIRS.length; l++) {
+      if (world.chapter < LAIRS[l].chapter || !world.territoryOpen(LAIRS[l].territory)) continue;
+      this.add(LAIRS[l].x + LAIRS[l].y + 1, 5, l, null);
+    }
+    for (let gi = 0; gi < world.guards.length; gi++) {
+      const P = world.guardPos(world.guards[gi], now);
+      this.add(P.x + P.y + 2, 6, gi, null, P.x, P.y, world.guards[gi].mode === 1 ? Math.atan2(world.guards[gi].ty - world.guards[gi].y, world.guards[gi].tx - world.guards[gi].x) : 0);
     }
     this.overlays.length = 0;
     this.plate = null;
@@ -266,6 +282,7 @@ export class KingdomRenderer {
     if (this.plate) this.drawPlate(world, A, now, this.plate);
 
     this.effects(world, A, now);
+    this.night(world, now);
     if (opts.hint) this.hint(world, now);
     this.cw = null;
     this.ca = null;
@@ -334,8 +351,16 @@ export class KingdomRenderer {
       case 3:
         this.wolf(it.o as WolfView, now);
         break;
-      default:
-        this.villager(it.vx, it.vy, it.va, now, this.shown[it.i]?.kid ?? false);
+      case 5:
+        this.lair(world, A, it.i, now);
+        break;
+      case 6:
+        this.guard(world, world.guards[it.i], it.vx, it.vy, it.va, now);
+        break;
+      default: {
+        const r = world.shownResidents()[it.i];
+        this.villager(it.vx, it.vy, it.va, now, r?.kid ?? false, r?.st === RES_WOUNDED);
+      }
     }
   }
 
@@ -433,6 +458,33 @@ export class KingdomRenderer {
       const age = now - st.builtAt;
       const pop = st.builtAt && age < 600 ? 1 + 0.18 * Math.sin((age / 600) * Math.PI) : 1;
       this.sprite(spr, def.x, def.y, pop);
+      // здоровье строения обороны: полоска над крышей, когда оно повреждено, и «дымок» у сломанного
+      const sh = world.structOf(id);
+      if (sh && (sh[0] < sh[1] || world.structHp[id] === 0)) {
+        const down = world.structHp[id] === 0;
+        this.overlays.push(() => {
+          if (X < -100 || X > this.W + 100 || Y < -60 || Y > this.H + 260) return;
+          const bw = 44 * z;
+          const bx = X - bw / 2;
+          const by = Y - top * pop - 16 * z;
+          c.fillStyle = "rgba(0,0,0,0.4)";
+          c.beginPath();
+          c.roundRect(bx, by, bw, 6 * z, 3 * z);
+          c.fill();
+          c.fillStyle = down ? "#7a6a6a" : sh[0] / sh[1] > 0.4 ? "#5cc26a" : "#e5534b";
+          c.beginPath();
+          c.roundRect(bx, by, bw * (sh[0] / sh[1]), 6 * z, 3 * z);
+          c.fill();
+          if (down) {
+            c.fillStyle = "rgba(60,60,70,0.55)";
+            for (let k = 0; k < 3; k++) {
+              c.beginPath();
+              c.arc(X + Math.sin(now / 400 + k) * 6 * z, Y - top * pop * 0.6 - ((now / 20 + k * 30) % 60) * z, (6 + k * 2) * z, 0, Math.PI * 2);
+              c.fill();
+            }
+          }
+        });
+      }
       const me = world.me;
       const d = me ? Math.hypot(me.x - def.x, me.y - def.y) : Infinity;
       // табличку получает только ближайшее здание, до которого игрок почти дотянулся
@@ -825,7 +877,7 @@ export class KingdomRenderer {
     }
   }
 
-  private wolf(w: { x: number; y: number; hp: number; ang: number; hurtUntil: number; boss: boolean; kx: number; ky: number; kickAt: number }, now: number) {
+  private wolf(w: WolfView, now: number) {
     const c = this.ctx;
     const z = this.zoom;
     // короткая отдача от удара: толчок затухает за 220 мс (только картинка, позицию решает сервер)
@@ -833,79 +885,87 @@ export class KingdomRenderer {
     const kk = kt >= 0 && kt < 1 ? Math.sin(kt * Math.PI) : 0;
     const { X, Y } = this.scr(w.x + w.kx * kk, w.y + w.ky * kk);
     if (X < -120 || Y < -120 || X > this.W + 120 || Y > this.H + 120) return;
-    const r = (w.boss ? WOLF_R * 1.9 : WOLF_R) * z;
+    const big = w.boss || w.kind === "alpha";
+    const r = (w.boss ? WOLF_R * 1.9 : w.kind === "alpha" ? WOLF_R * 1.7 : w.kind === "armored" ? WOLF_R * 1.12 : WOLF_R) * z;
     this.shadowAt(X, Y, r);
+    // аура вида: читается без текста
+    const aura = KIND_COLOR[w.kind];
+    if (aura) {
+      c.save();
+      c.translate(X, Y);
+      c.scale(1, 0.55);
+      const pulse = 0.55 + 0.25 * Math.sin(now / 260 + w.id);
+      c.globalAlpha = pulse * (w.kind === "cursed" || w.kind === "alpha" ? 1 : 0.7);
+      c.strokeStyle = aura;
+      c.lineWidth = 3 * z;
+      c.beginPath();
+      c.arc(0, r * 0.25, r * 1.15, 0, Math.PI * 2);
+      c.stroke();
+      c.restore();
+    }
     c.save();
     c.translate(X, Y);
     c.scale(1, 0.86);
     if (now < w.hurtUntil) c.globalAlpha = 0.55;
-    drawCreatureCached(c, WOLF_SKIN, 0, 0, r, this.screenAngle(w.ang), now / (w.boss ? 150 : 110), 1, 1, this.dpr, now / 1000);
+    drawCreatureCached(c, WOLF_SKIN, 0, 0, r, this.screenAngle(w.ang), now / (big ? 150 : w.kind === "fast" ? 80 : 110), 1, 1, this.dpr, now / 1000);
     c.restore();
+    if (w.kind === "armored") {
+      // стальной нагрудник
+      c.fillStyle = "rgba(160,170,185,0.85)";
+      c.strokeStyle = "#5c6675";
+      c.lineWidth = Math.max(1, z);
+      c.beginPath();
+      c.ellipse(X, Y - r * 0.1, r * 0.62, r * 0.45, 0, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+    } else if (w.kind === "cursed") {
+      c.fillStyle = "#c58bff";
+      for (const dx of [-0.3, 0.3]) {
+        c.beginPath();
+        c.arc(X + dx * r, Y - r * 0.55, r * 0.11, 0, Math.PI * 2);
+        c.fill();
+      }
+    } else if (w.kind === "alpha") {
+      c.fillStyle = "#f2c84a";
+      c.beginPath();
+      const cy = Y - r * 1.1;
+      c.moveTo(X - r * 0.5, cy);
+      c.lineTo(X - r * 0.5, cy - r * 0.45);
+      c.lineTo(X - r * 0.25, cy - r * 0.2);
+      c.lineTo(X, cy - r * 0.55);
+      c.lineTo(X + r * 0.25, cy - r * 0.2);
+      c.lineTo(X + r * 0.5, cy - r * 0.45);
+      c.lineTo(X + r * 0.5, cy);
+      c.closePath();
+      c.fill();
+    } else if (w.kind === "fast") {
+      c.strokeStyle = "rgba(120,220,255,0.8)";
+      c.lineWidth = 2 * z;
+      const back = this.screenAngle(w.ang) + Math.PI;
+      for (const o of [-6, 0, 6]) {
+        c.beginPath();
+        c.moveTo(X + Math.cos(back) * r * 0.9 + o * z * 0.4, Y + Math.sin(back) * r * 0.6 + o * z * 0.5);
+        c.lineTo(X + Math.cos(back) * r * 1.8 + o * z * 0.4, Y + Math.sin(back) * r * 1.2 + o * z * 0.5);
+        c.stroke();
+      }
+    }
+    // унесённый житель сидит у волка на спине (тот же id по всему циклу)
+    if (w.carry) this.villager(w.x + w.kx * kk, w.y + w.ky * kk - 14, w.ang, now, false, false, true);
     // полоска здоровья
-    const bw = (w.boss ? 90 : 34) * z;
+    const bw = (w.boss ? 90 : big ? 70 : 34) * z;
     const by = Y - r - 8 * z;
-    const max = w.boss ? BOSS.hp : WOLF_HP;
+    const max = w.boss ? BOSS.hp : Math.max(w.maxHp, w.hp, 1);
     c.fillStyle = "rgba(0,0,0,0.35)";
     c.beginPath();
-    c.roundRect(X - bw / 2, by, bw, (w.boss ? 8 : 5) * z, 3 * z);
+    c.roundRect(X - bw / 2, by, bw, (big ? 8 : 5) * z, 3 * z);
     c.fill();
-    c.fillStyle = w.boss ? "#c0392b" : "#e5534b";
+    c.fillStyle = aura ?? (w.boss ? "#c0392b" : "#e5534b");
     c.beginPath();
-    c.roundRect(X - bw / 2, by, (bw * Math.max(0, Math.min(max, w.hp))) / max, (w.boss ? 8 : 5) * z, 3 * z);
+    c.roundRect(X - bw / 2, by, (bw * Math.max(0, Math.min(max, w.hp))) / max, (big ? 8 : 5) * z, 3 * z);
     c.fill();
   }
 
-  private works: (typeof SITES)[number][] = [];
-  /** Показываемые жители (не больше POP.active; малыши первыми, чтобы рост был виден). */
-  private shown: ResidentView[] = [];
-  private sig = -1;
-  private rev = -1;
-  /** Результат villagerPos. */
-  private vp = { x: 0, y: 0, a: 0, kid: false };
-
-  /** Список показываемых жителей и мастерских пересчитываем только при изменении состава/построек, а не каждый кадр. */
-  private villagerSig(world: KingdomWorld) {
-    let sig = 0;
-    for (let i = 0; i < SITES.length; i++) {
-      const st = world.sites[i];
-      sig = (sig * 4 + (st.built ? Math.min(3, st.level) : 0)) % 1_000_000_007;
-    }
-    if (sig === this.sig && world.residentsRev === this.rev) return;
-    this.sig = sig;
-    this.rev = world.residentsRev;
-    this.works = SITES.filter((d, i) => d.type !== "house" && d.type !== "tower" && world.sites[i].built);
-    const all = world.residents;
-    this.shown.length = 0;
-    for (const r of all) if (r.kid && this.shown.length < POP.active) this.shown.push(r);
-    for (const r of all) if (!r.kid && this.shown.length < POP.active) this.shown.push(r);
-  }
-
-  /** Житель ходит между домом и рабочим местом, малыши - только вокруг дома (чистая функция времени и id, без состояния). Пишет в this.vp. */
-  private villagerPos(world: KingdomWorld, idx: number, now: number): boolean {
-    const r = this.shown[idx];
-    const home = r && SITES[r.home];
-    if (!home || !world.sites[r.home]?.built) return false;
-    const v = r.id;
-    const works = this.works;
-    const work = !r.kid && works.length ? works[(v * 3 + 1) % works.length] : home;
-    // жители ходят только внутри одного острова
-    const to = work.territory === home.territory ? work : home;
-    const per = 14000 + (v % 9) * 1700;
-    const ph = ((now + v * 4100) % per) / per;
-    const k = ph < 0.5 ? ph * 2 : (1 - ph) * 2;
-    const e = k * k * (3 - 2 * k);
-    const ox = ((v * 37) % 50) - 25;
-    const oy = ((v * 53) % 50) - 25;
-    const dir = ph < 0.5 ? 1 : -1;
-    const wob = r.kid ? 0.7 : 1;
-    this.vp.x = home.x + 70 + ox + (to.x - home.x - 70 - ox) * e + (to === home ? Math.cos(now / 1900 + v) * 50 * wob : 0);
-    this.vp.y = home.y + 60 + oy + (to.y - home.y - 60 - oy) * e + (to === home ? Math.sin(now / 1300 + v) * 36 * wob : 0);
-    this.vp.a = Math.atan2((to.y - home.y) * dir, (to.x - home.x) * dir);
-    this.vp.kid = r.kid;
-    return true;
-  }
-
-  private villager(x: number, y: number, a: number, now: number, kid = false) {
+  private villager(x: number, y: number, a: number, now: number, kid = false, wounded = false, still = false) {
     const c = this.ctx;
     const z = this.zoom;
     const { X, Y } = this.scr(x, y);
@@ -915,8 +975,113 @@ export class KingdomRenderer {
     c.save();
     c.translate(X, Y);
     c.scale(1, 0.86);
-    drawCreatureCached(c, 1, 0, 0, r, this.screenAngle(a), now / 220, 1, 1, this.dpr, now / 1000);
+    if (wounded) c.globalAlpha = 0.6;
+    drawCreatureCached(c, 1, 0, 0, r, this.screenAngle(a), still ? 0 : now / 220, 1, 1, this.dpr, now / 1000);
     c.restore();
+    if (wounded) this.redCross(X, Y - r * 1.35, 5 * z);
+  }
+
+  /** Красный крест «ранен» над жителем. */
+  private redCross(X: number, Y: number, s: number) {
+    const c = this.ctx;
+    c.fillStyle = "#fff";
+    c.beginPath();
+    c.arc(X, Y, s * 1.35, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#e5534b";
+    c.fillRect(X - s * 0.28, Y - s, s * 0.56, s * 2);
+    c.fillRect(X - s, Y - s * 0.28, s * 2, s * 0.56);
+  }
+
+  /** Логово: пещера и пленники рядом (в ожидании спасения - с кольцом-таймером). */
+  private lair(world: KingdomWorld, A: Assets, l: number, now: number) {
+    const L = LAIRS[l];
+    this.sprite(A.lair, L.x, L.y, 1);
+    const z = this.zoom;
+    let k = 0;
+    for (const r of world.residents) {
+      if (r.st !== RES_TAKEN || r.carrier !== 0 || r.lair !== l) continue;
+      const x = L.x - 50 + k * 34;
+      const y = L.y + 44 + (k % 2) * 12;
+      k++;
+      this.villager(x, y, 0.6, now, r.kid, false, true);
+      const { X, Y } = this.scr(x, y);
+      const left = Math.max(0, Math.min(1, (r.until - now) / 90_000));
+      const rr = 15 * z;
+      const c = this.ctx;
+      c.lineWidth = 3 * z;
+      c.strokeStyle = "rgba(0,0,0,0.35)";
+      c.beginPath();
+      c.arc(X, Y - 6 * z, rr, 0, Math.PI * 2);
+      c.stroke();
+      c.strokeStyle = left > 0.3 ? "#f2c84a" : "#e5534b";
+      c.beginPath();
+      c.arc(X, Y - 6 * z, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left);
+      c.stroke();
+      // прутья клетки
+      c.strokeStyle = "rgba(60,40,30,0.8)";
+      c.lineWidth = 2 * z;
+      for (const dx of [-8, 0, 8]) {
+        c.beginPath();
+        c.moveTo(X + dx * z, Y - 22 * z);
+        c.lineTo(X + dx * z, Y + 5 * z);
+        c.stroke();
+      }
+    }
+  }
+
+  /** Стражник: овечка со шлемом и щитом; полоска здоровья, в лечении - приглушён. */
+  private guard(world: KingdomWorld, g: GuardView, x: number, y: number, a: number, now: number) {
+    const c = this.ctx;
+    const z = this.zoom;
+    const { X, Y } = this.scr(x, y);
+    if (X < -80 || Y < -80 || X > this.W + 80 || Y > this.H + 80) return;
+    const r = SHEEP_R * 0.8 * z;
+    const rest = g.st === 1;
+    this.shadowAt(X, Y, r);
+    c.save();
+    c.translate(X, Y);
+    c.scale(1, 0.86);
+    if (rest) c.globalAlpha = 0.55;
+    drawCreatureCached(c, 1, 0, 0, r, this.screenAngle(a), rest ? 0 : now / 200, 1, 1, this.dpr, now / 1000);
+    c.restore();
+    // шлем (стальная шапочка с гребнем) и щит сбоку
+    c.save();
+    c.globalAlpha = rest ? 0.55 : 1;
+    c.fillStyle = "#aab4c2";
+    c.strokeStyle = "#5c6675";
+    c.lineWidth = Math.max(1, 1.2 * z);
+    c.beginPath();
+    c.arc(X, Y - r * 0.78, r * 0.62, Math.PI, 0);
+    c.lineTo(X + r * 0.62, Y - r * 0.55);
+    c.lineTo(X - r * 0.62, Y - r * 0.55);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#c0392b";
+    c.fillRect(X - r * 0.08, Y - r * 1.45, r * 0.16, r * 0.62);
+    c.fillStyle = "#3d6aa8";
+    c.strokeStyle = "#f2c84a";
+    c.beginPath();
+    c.moveTo(X + r * 0.75, Y - r * 0.3);
+    c.lineTo(X + r * 1.35, Y - r * 0.3);
+    c.lineTo(X + r * 1.35, Y + r * 0.25);
+    c.quadraticCurveTo(X + r * 1.05, Y + r * 0.7, X + r * 0.75, Y + r * 0.25);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.restore();
+    const max = world.guardMax;
+    const bw = 30 * z;
+    const by = Y - r * 1.7;
+    c.fillStyle = "rgba(0,0,0,0.35)";
+    c.beginPath();
+    c.roundRect(X - bw / 2, by, bw, 4 * z, 2 * z);
+    c.fill();
+    c.fillStyle = "#4aa8e5";
+    c.beginPath();
+    c.roundRect(X - bw / 2, by, (bw * Math.max(0, Math.min(max, g.hp))) / max, 4 * z, 2 * z);
+    c.fill();
   }
 
   private effects(world: KingdomWorld, A: Assets, now: number) {
@@ -1006,6 +1171,34 @@ export class KingdomRenderer {
   objective(world: KingdomWorld): { x: number; y: number } | null {
     const me = world.me;
     if (!me) return null;
+    // похищенный житель: указатель на носильщика (догнать) или на логово (спасти) - важнее обычных целей
+    const caps = world.captives(this.cnow || 0);
+    if (caps.length) {
+      let best = caps[0];
+      let bd = Infinity;
+      for (const cp of caps) {
+        const d = Math.hypot(cp.x - me.x, cp.y - me.y) - (cp.state === "carried" ? 200 : 0);
+        if (d < bd) {
+          bd = d;
+          best = cp;
+        }
+      }
+      return { x: best.x, y: best.y };
+    }
+    const combat = CHAPTERS[Math.min(world.chapter, CAMPAIGN_DONE) - 1]?.goals ?? [];
+    if (combat.some((g) => (g.kind === "alpha" || g.kind === "siege" || g.kind === "kidnappers") && !world.goalProgress(g).done)) {
+      let nb: { x: number; y: number } | null = null;
+      let nd = Infinity;
+      for (const w of world.wolves.values()) {
+        const d = Math.hypot(w.x - me.x, w.y - me.y);
+        if (d < nd) {
+          nd = d;
+          nb = { x: w.x, y: w.y };
+        }
+      }
+      if (nb) return nb;
+      if (world.chapter === 15 && combat.some((g) => g.kind === "alpha") && world.territoryOpen(6) && !world.stats.alpha) return { x: 2820, y: 1280 };
+    }
     const openSites = SITES.filter((d, id) => !world.sites[id].built && d.chapter <= world.chapter && world.territoryOpen(d.territory));
     const missing = (def: (typeof SITES)[number], code: ResCode) => (world.costOf(def.id).find(([k]) => k === code)?.[1] ?? 0) - (world.sites[def.id].have[code] ?? 0);
     const need = (code: string) => {
@@ -1064,7 +1257,7 @@ export class KingdomRenderer {
     if (best) return best;
     // цели-действия (улучшить, обменять, купить инструмент): к нужному зданию
     for (const g of unmet) {
-      const id = g.kind === "level" ? g.site : g.kind === "tool" ? 6 : g.kind === "trade" ? 12 : g.kind === "deposit" || g.kind === "stock" ? 1 : -1;
+      const id = g.kind === "level" ? g.site : g.kind === "tool" ? 6 : g.kind === "trade" ? 12 : g.kind === "deposit" || g.kind === "stock" ? 1 : g.kind === "guards" ? 13 : -1;
       const t = id >= 0 ? target(id) : null;
       if (t) return t;
     }
@@ -1077,6 +1270,27 @@ export class KingdomRenderer {
       }
     }
     return best;
+  }
+
+  /** Ночь осады: мир темнеет, вокруг своей овечки остаётся светлый круг. */
+  private night(world: KingdomWorld, now: number) {
+    const k = world.nightK;
+    if (k < 0.02) return;
+    const c = this.ctx;
+    const me = world.me;
+    const cx = me ? this.scrPt(me.x, me.y).X : this.W / 2;
+    const cy = me ? this.scrPt(me.x, me.y).Y : this.H / 2;
+    const R = Math.max(this.W, this.H) * 0.7;
+    const g = c.createRadialGradient(cx, cy, 90 * this.zoom, cx, cy, R);
+    g.addColorStop(0, `rgba(8,12,40,${0.38 * k})`);
+    g.addColorStop(1, `rgba(4,6,24,${0.72 * k})`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, this.W, this.H);
+    // тревожное мерцание по краям, пока идёт волна
+    if (world.siege.left > 0) {
+      c.fillStyle = `rgba(160,20,30,${(0.05 + 0.04 * Math.sin(now / 300)) * k})`;
+      c.fillRect(0, 0, this.W, this.H);
+    }
   }
 
   private hint(world: KingdomWorld, now: number) {

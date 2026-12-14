@@ -151,8 +151,77 @@ describe('KingdomGateway: два реальных сокета', () => {
     await wait(250);
     expect(r.players[0].hp).toBeGreaterThanOrEqual(5);
     expect(r.players[0].hp).toBeLessThanOrEqual(6);
-    expect(r.players[0].carry).toEqual([]);
+    expect(r.players[0].carry).not.toContain('a');
     expect(a.connected && b.connected).toBe(true);
+  });
+
+  it('этап 3: гонка за найм стражника, похищение видят оба игрока, освобождение носильщика, welcome со состоянием', async () => {
+    const a = await connect('ga');
+    const b = await connect('gb');
+    const wa = once(a, 'w');
+    a.emit('kc', { skin: 0, mode: 'coop', name: 'G' });
+    const w1 = await wa;
+    const wb = once(b, 'w');
+    b.emit('kj', { skin: 0, code: w1.code });
+    await wb;
+    const rooms = [...((gw.manager as any).rooms.values() as Iterable<any>)];
+    const r = rooms[rooms.length - 1].room as any;
+    r.setChapter(11);
+    for (const id of [0, 3, 10, 11, 1, 13]) {
+      r.sites[id] = { have: {}, built: true, level: 1, stock: 0 };
+      r.structInit(id);
+    }
+    r.syncHomes();
+    r.nextWolfAt = 1e12;
+    r.kidnapAt = 1e12;
+    // оба рядом с казармой; в складе хватает ровно на одного стражника
+    for (const p of r.players) {
+      p.x = SITES[13].x;
+      p.y = SITES[13].y + 60;
+    }
+    r.store = { w: 12, s: 8, i: 4 };
+    const errs: string[] = [];
+    a.on('ue', (m) => errs.push(m.c));
+    b.on('ue', (m) => errs.push(m.c));
+    a.emit('u', [13, 'h']);
+    b.emit('u', [13, 'h']);
+    await wait(300);
+    expect(r.guards).toHaveLength(1);
+    expect(errs).toEqual(['poor']);
+    // похищение: оба клиента получают событие A в своём снимке
+    const evA: any[] = [];
+    const evB: any[] = [];
+    a.on('s', (m) => m.e?.forEach((e: any[]) => evA.push(e)));
+    b.on('s', (m) => m.e?.forEach((e: any[]) => evB.push(e)));
+    for (const p of r.players) {
+      p.x = 100;
+      p.y = 100;
+      p.armed = true;
+    }
+    const res = r.residents.find((x: any) => !x.kid && x.st === 0);
+    r.refreshShown(r.time);
+    const i = r.shown.indexOf(res);
+    const wolf = r.addWolf(r.shownX[i] + 10, r.shownY[i], r.time, false, 'kidnapper', { keep: true, force: true });
+    await wait(900);
+    expect(res.st).toBe(2);
+    expect(evA.some((e) => e[0] === 'A' && e[1] === res.id)).toBe(true);
+    expect(evB.some((e) => e[0] === 'A' && e[1] === res.id)).toBe(true);
+    // игрок убивает носильщика: житель свободен, тот же id
+    const total = r.residents.length;
+    r.guards.length = 0;
+    r.wolves.find((w: any) => w === wolf).hp = 1;
+    r.players[0].x = wolf.x + 20;
+    r.players[0].y = wolf.y;
+    await wait(1200);
+    expect(r.residents.length).toBe(total);
+    expect(res.st).toBe(0);
+    expect(evB.some((e) => e[0] === 'F' && e[1] === res.id)).toBe(true);
+    // новый вход: welcome содержит жителей с состоянием и стражников
+    const c = await connect('gc');
+    expect(a.connected && b.connected && c.connected).toBe(true);
+    expect(Array.isArray(r.welcome('ga').residents[0])).toBe(true);
+    expect(r.welcome('ga').residents[0].length).toBe(8);
+    expect(typeof r.welcome('ga').tick).toBe('number');
   });
 });
 

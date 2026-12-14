@@ -26,7 +26,7 @@ import {
   type KingdomListItem,
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
-import { CAMPAIGN_DONE, CHAPTERS, SITES, TOOL_KEYS, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, SITES, TOOL_KEYS, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
@@ -80,9 +80,14 @@ interface Hud {
   fruitN: number;
   pop: number;
   popCap: number;
+  /** Пленные: номер жителя, где он (в пути/в логове/проклят), секунд до превращения, экранный угол и расстояние до него. */
+  alerts: { id: number; state: string; left: number; ang: number; dist: number }[];
+  siege: { wave: number; total: number; left: number; night: boolean };
+  /** Здоровые, раненые, пленные, проклятые жители и стражники. */
+  h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0 };
+const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
   for (const c of ["a", "p", "b"]) {
@@ -92,10 +97,19 @@ function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
   return { fruit: "", fruitN: 0 };
 }
 
-function hudOf(w: KingdomWorld): Hud {
+function hudOf(w: KingdomWorld, now = performance.now()): Hud {
+  const me = w.me;
+  const alerts = w
+    .captives(now)
+    .slice(0, 2)
+    .map((c) => {
+      const dx = c.x - (me?.x ?? c.x);
+      const dy = c.y - (me?.y ?? c.y);
+      return { id: c.id, state: c.state, left: Math.ceil(c.left / 1000), ang: Math.round((Math.atan2((dx + dy) * ISO_Y, (dx - dy) * ISO_X) * 180) / Math.PI), dist: Math.round(Math.hypot(dx, dy) / 10) };
+    });
   const partner = w.players.find((p) => p && p.slot !== w.you);
   const goals = (CHAPTERS[w.chapter - 1]?.goals ?? []).map((g) => w.goalProgress(g));
-  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap };
+  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -215,6 +229,15 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "wolfDown") say(t("toast.wolfDown"));
       else if (n.kind === "newResident") say(t(n.kid ? "toast.newKid" : "toast.newResident"));
       else if (n.kind === "grownUp") say(t("toast.grownUp"));
+      else if (n.kind === "grabbed") say(t("toast.grabbed", { n: n.id }));
+      else if (n.kind === "delivered") say(t("toast.delivered", { n: n.id }));
+      else if (n.kind === "freed") say(t(n.how === 2 ? "toast.curedRes" : "toast.freed", { n: n.id }));
+      else if (n.kind === "cursedRes") say(t("toast.cursedRes", { n: n.id }));
+      else if (n.kind === "wounded") say(t("toast.wounded", { n: n.id }));
+      else if (n.kind === "guardHired") say(t("toast.guardHired"));
+      else if (n.kind === "structDown") say(t("toast.structDown", { name: t(`buildings.${SITES[n.site].type}`) }));
+      else if (n.kind === "siege") say(n.done ? t("toast.siegeEnd") : n.night ? t("toast.siegeWave", { n: n.wave, total: n.total }) : t("toast.siegeEnd"));
+      else if (n.kind === "alphaDown") say(t("toast.alphaDown"));
     },
     [say, t],
   );
@@ -901,6 +924,22 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           </span>
           {taskOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>
+        {hud.alerts.length > 0 ? (
+          <div className={styles.alerts} role="alert" aria-live="polite">
+            {hud.alerts.map((a) => (
+              <div key={a.id} className={`${styles.alert} ${a.state === "cursed" ? styles.alertCursed : ""}`}>
+                <span className={styles.alertArrow} style={{ transform: `rotate(${a.ang}deg)` }} aria-hidden>
+                  ➤
+                </span>
+                <span className={styles.alertText}>
+                  <b>{t("alert.title", { n: a.id })}</b>
+                  <i>{a.state === "carried" ? t("alert.carried") : a.state === "cursed" ? t("alert.cursed") : t("alert.lair", { s: a.left })}</i>
+                </span>
+                <span className={styles.alertDist}>{a.dist} {t("alert.m")}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {campaignDone ? (
           taskOpen ? <span className={styles.taskSub}>{t("allDoneSub")}</span> : null
         ) : taskOpen ? (
@@ -972,6 +1011,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         {hud.chapter >= 8 && hud.pop > 0 ? (
           <span className={styles.pill} title={t("hud.population", { n: hud.pop, cap: hud.popCap })}>
             🐑 {hud.pop}/{hud.popCap}
+            {hud.h.wounded > 0 ? ` · 🩹${hud.h.wounded}` : ""}
+            {hud.h.taken > 0 ? ` · ⛓️${hud.h.taken}` : ""}
+            {hud.h.cursed > 0 ? ` · 🐺${hud.h.cursed}` : ""}
+            {hud.h.guards > 0 ? ` · 🛡️${hud.h.guards}` : ""}
+          </span>
+        ) : null}
+        {hud.siege.night ? (
+          <span className={`${styles.pill} ${styles.pillNight}`} title={t("hud.siege")}>
+            🌙 {t("hud.siegeWave", { n: hud.siege.wave, total: hud.siege.total })}
+            {hud.siege.left > 0 ? ` · 🐺${hud.siege.left}` : ""}
           </span>
         ) : null}
         <span className={`${styles.pill} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")}>

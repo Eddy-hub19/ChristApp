@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as srv from "../../../../backend/src/kingdom/kingdom.config";
-import { BOSS_CHAPTER, CAMPAIGN_DONE, FRUIT_HEAL, MARKET, POP, SOLID_RADIUS, marketGet, popCapOf } from "./kingdomMap";
+import * as srvMap from "../../../../backend/src/kingdom/kingdom.map";
+import { BARRACKS_HOUSING, BOSS_CHAPTER, CAMPAIGN_DONE, GUARD_COST, GUARD_HP, GUARD_MAX, LAIRS, LAIR_RADIUS, RESCUE_MS, SIEGE_CHAPTER, STRUCT_HP, WOLF_TYPES, guardPatrol, residentPos, wolfKindOf, FRUIT_HEAL, MARKET, POP, SOLID_RADIUS, marketGet, popCapOf } from "./kingdomMap";
 import { STORAGE_CAP, STORE_RES, TOOL_COST, TOOL_KEYS, towerRange, toolCost } from "./kingdomMap";
 import { CHAPTERS, LEGACY_NODE_COUNT, SITES, TERRITORIES, generateMap, insideRects, mapHash, moveWithin, nodeActive, scaled, screenToWorldAngle, siteCost, toIso, upgradeCost, villagersOf, walkRects } from "./kingdomMap";
 
@@ -16,18 +17,19 @@ describe("kingdomMap", () => {
 
   it("золотая полная карта совпадает с серверной", () => {
     const m = generateMap(12345);
-    expect(m.nodes.length).toBe(145);
-    expect(mapHash(m)).toBe(3777999724);
-    // острова этапа 1 не сдвинулись: фруктовый остров дописан в конец
+    expect(m.nodes.length).toBe(206);
+    expect(mapHash(m)).toBe(298377115);
+    // острова этапа 1 и 2 не сдвинулись: новые острова дописаны в конец
     expect(mapHash(m, 121)).toBe(3800798427);
+    expect(mapHash(m, 145)).toBe(3777999724);
   });
 
   it("зеркало данных: площадки, территории, главы (контрольные суммы как на сервере)", () => {
-    expect(SITES.length).toBe(13);
-    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market"]);
-    expect(TERRITORIES.map((t) => t.chapter)).toEqual([1, 2, 3, 4, 7]);
-    expect(CHAPTERS.map((c) => c.rubies)).toEqual([5, 8, 10, 12, 15, 25, 18, 20, 22, 25]);
-    expect(CHAPTERS.flatMap((c) => c.goals).length).toBe(14 + 5 + 5 + 3 + 5);
+    expect(SITES.length).toBe(14);
+    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks"]);
+    expect(TERRITORIES.map((t) => t.chapter)).toEqual([1, 2, 3, 4, 7, 13, 15]);
+    expect(CHAPTERS.map((c) => c.rubies)).toEqual([5, 8, 10, 12, 15, 25, 18, 20, 22, 25, 28, 30, 32, 35, 45]);
+    expect(CHAPTERS.flatMap((c) => c.goals).length).toBe(14 + 5 + 5 + 3 + 5 + 2 + 3 + 1 + 2 + 2);
     expect(upgradeCost(SITES[0], 2)).toEqual([["w", 10]]);
     expect(upgradeCost(SITES[9], 3).map(([, n]) => n)).toEqual([36, 44, 18, 15]);
   });
@@ -127,3 +129,45 @@ describe("этап 2: зеркало серверного конфига", () =>
     expect(f.every(({ n, i }) => n.t === 4 && i >= 121)).toBe(true);
   });
 });
+
+describe("этап 3: зеркало серверного конфига", () => {
+  it("виды волков, логова, стражники, здоровье строений совпадают с сервером", () => {
+    for (const k of Object.keys(srv.WOLF_TYPES) as (keyof typeof srv.WOLF_TYPES)[]) {
+      const a = WOLF_TYPES[k];
+      const b = srv.WOLF_TYPES[k];
+      expect([a.code, a.hp, a.speed, a.dmg]).toEqual([b.code, b.hp, b.speed, b.dmg]);
+    }
+    expect(LAIRS).toEqual(srv.LAIRS);
+    expect([LAIR_RADIUS, RESCUE_MS, GUARD_MAX]).toEqual([srv.LAIR.radius, srv.RAID.rescueMs, srv.GUARD.max]);
+    expect([...GUARD_HP]).toEqual([...srv.GUARD.hp]);
+    expect(GUARD_COST).toEqual(srv.GUARD.hireCost);
+    expect(STRUCT_HP).toEqual(srv.STRUCT_HP);
+    expect(SIEGE_CHAPTER).toBe(srv.SIEGE.chapter);
+    expect(BARRACKS_HOUSING).toBe(srv.BARRACKS_HOUSING);
+    expect(popCapOf([{ type: "barracks", built: true, level: 1 }])).toBe(3);
+    expect(wolfKindOf(1)).toBe("boss");
+    expect(wolfKindOf(3)).toBe("kidnapper");
+  });
+  it("позиции жителей и патруль стражников совпадают с сервером до последнего знака", () => {
+    for (const id of [1, 2, 7, 19]) {
+      for (const T of [0, 1234, 55_000, 3_600_000]) {
+        const kid = id % 2 === 0;
+        const a = { ...residentPos(id, kid, 690, 760, 0, 1000, 400, 0, T) };
+        const b = { ...srvMap.residentPos(id, kid, 690, 760, 0, 1000, 400, 0, T) };
+        expect(a).toEqual(b);
+        expect({ ...guardPatrol(id, T, 1060, 470) }).toEqual({ ...srvMap.guardPatrol(id, T, 1060, 470) });
+      }
+    }
+    expect(lairRouteSafe()).toBe(true);
+  });
+  it("зона ходьбы: тёмные острова открываются главами 13 и 15", () => {
+    expect(insideRects(LAIRS[1].x, LAIRS[1].y, walkRects(12))).toBe(false);
+    expect(insideRects(LAIRS[1].x, LAIRS[1].y, walkRects(13))).toBe(true);
+    expect(insideRects(2800, 1300, walkRects(14))).toBe(false);
+    expect(insideRects(2800, 1300, walkRects(15))).toBe(true);
+    expect(popCapOf(SITES.filter((d) => d.type === "house").map((d) => ({ type: d.type, built: true, level: 1 })))).toBeGreaterThanOrEqual(12);
+  });
+});
+function lairRouteSafe() {
+  return srvMap.lairRoute(0, 1).length === 5;
+}

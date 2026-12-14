@@ -3424,7 +3424,9 @@
       "respawning": "Respawning…",
       "health": "Health: {n} of 5 hearts",
       "eat": "Eat: restore health",
-      "population": "Residents: {n} of {cap}"
+      "population": "Residents: {n} of {cap}",
+      "siege": "Night siege",
+      "siegeWave": "Wave {n}/{total}"
     },
     "task": {
       "house": "Build the first house",
@@ -3454,7 +3456,18 @@
       "newResident": "A new resident!",
       "newKid": "A little sheep was born!",
       "grownUp": "A little sheep grew up!",
-      "ate": "Tasty!"
+      "ate": "Tasty!",
+      "grabbed": "A wolf grabbed sheep #{n}! Chase it!",
+      "delivered": "Sheep #{n} is in the lair: free it before time runs out!",
+      "freed": "Sheep #{n} is free and back home",
+      "curedRes": "Sheep #{n} is cured and back home",
+      "cursedRes": "Sheep #{n} turned into a cursed wolf!",
+      "wounded": "Sheep #{n} is wounded and resting",
+      "guardHired": "A guard joined the flock",
+      "structDown": "{name} is damaged and out of action",
+      "siegeWave": "Wave {n} of {total}!",
+      "siegeEnd": "The night is over, the village stands",
+      "alphaDown": "The alpha wolf is defeated!"
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3511,6 +3524,26 @@
         "10": {
           "title": "Age of Masters",
           "goal": "Forge upgrades: sword, axe, pickaxe, backpack"
+        },
+        "11": {
+          "title": "Missing sheep",
+          "goal": "Defeat 3 kidnappers and rescue 2 sheep"
+        },
+        "12": {
+          "title": "Flock defenders",
+          "goal": "Build barracks, hire 2 guards, upgrade a tower"
+        },
+        "13": {
+          "title": "The wolf lair",
+          "goal": "Reach the dark forest and free 3 sheep"
+        },
+        "14": {
+          "title": "Night siege",
+          "goal": "Survive 3 attack waves, grow the flock"
+        },
+        "15": {
+          "title": "Cursed flock",
+          "goal": "Free 3 cursed sheep and defeat the alpha wolf"
         }
       },
       "goals": "Chapter tasks",
@@ -3530,13 +3563,16 @@
       "forge": "Forge",
       "tower": "Watchtower",
       "castle": "Castle",
-      "market": "Market"
+      "market": "Market",
+      "barracks": "Barracks"
     },
     "territories": {
       "1": "Forest island",
       "2": "Fertile lands",
       "3": "Stone valley",
-      "4": "Fruit island"
+      "4": "Fruit island",
+      "5": "Dark forest",
+      "6": "Cursed land"
     },
     "goal": {
       "build": "Build: {name}",
@@ -3555,7 +3591,13 @@
       "grown": "Little sheep grown up",
       "trade": "Trades at the market",
       "stock": "Items in storage",
-      "tool": "{name}: level {n}"
+      "tool": "{name}: level {n}",
+      "kidnappers": "Defeat kidnapper wolves",
+      "rescue": "Rescue abducted sheep",
+      "curefree": "Free cursed sheep",
+      "siege": "Survive night attack waves",
+      "guards": "Hire guards",
+      "alpha": "Defeat the alpha wolf"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -3575,7 +3617,13 @@
       "grown": "Little sheep grow up with time. Keep food in the storage.",
       "trade": "Open the market and exchange resources.",
       "stock": "Put resources into the storage to keep a reserve.",
-      "tool": "Open the forge and upgrade the tool: the price is paid from the shared storage."
+      "tool": "Open the forge and upgrade the tool: the price is paid from the shared storage.",
+      "kidnappers": "Kidnappers grab residents: chase the wolf and hit it with your sword. Follow the arrow.",
+      "rescue": "Kill the wolf carrying a sheep, or reach the lair and stand there to free the captive. Residents are never lost.",
+      "curefree": "A cursed sheep became a wolf: defeat it and the sheep returns home.",
+      "siege": "Night falls: defend the village. Towers and guards help. Residents get wounded but are never lost.",
+      "guards": "Hire guards in the barracks (storage resources).",
+      "alpha": "The alpha wolf waits on the cursed land: bring friends and a good sword."
     },
     "done": {
       "title": "Chapter {n} complete!",
@@ -3732,7 +3780,31 @@
       "marketNone": "Pick two different resources",
       "storageEmpty": "Nothing here yet",
       "trades": "Trades: {n}",
-      "marketInfo": "Exchange resources at fixed rates"
+      "marketInfo": "Exchange resources at fixed rates",
+      "health": "Residents",
+      "healthy": "Healthy",
+      "wounded": "Wounded",
+      "taken": "Abducted",
+      "cursed": "Cursed",
+      "guards": "Guards",
+      "structHp": "Health",
+      "structDown": "out of action, repairing",
+      "guardsCount": "Guards: {n}/{max}",
+      "guardN": "Guard {n}",
+      "guardResting": "resting",
+      "guardFighting": "fighting",
+      "guardPatrol": "on patrol",
+      "hire": "Hire guard",
+      "hireNoRoom": "Not enough housing: upgrade houses.",
+      "guardsFull": "All guard posts are taken",
+      "barracksHint": "Guards patrol, hit wolves and rest in the barracks when hurt."
+    },
+    "alert": {
+      "title": "Sheep #{n} abducted",
+      "carried": "The wolf is carrying it",
+      "cursed": "Turning into a wolf: defeat it",
+      "lair": "In the lair, {s} s left",
+      "m": "m"
     }
   }
 }

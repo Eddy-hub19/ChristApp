@@ -16,7 +16,13 @@ import {
   MARKET,
   MARKET_CODES,
   POP,
+  GUARD_COST,
+  GUARD_MAX,
+  RES_CURSED,
+  RES_TAKEN,
+  RES_WOUNDED,
   marketGet,
+  scaled,
   type StoreCode,
 } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
@@ -124,7 +130,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
         <div className={styles.residents} aria-label={t("panel.residents", { n: here.length })}>
           {Array.from({ length: cap }, (_, i) => (
             <span key={i} className={`${styles.sheepSlot} ${i < here.length ? (here[i].kid ? styles.slotKid : styles.slotAdult) : styles.slotFree}`}>
-              {i < here.length ? "🐑" : ""}
+              {i < here.length ? (here[i].st === RES_WOUNDED ? "🩹" : here[i].st === RES_TAKEN ? "⛓️" : here[i].st === RES_CURSED ? "🐺" : "🐑") : ""}
             </span>
           ))}
         </div>
@@ -133,6 +139,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
           {here.length >= cap ? ` · ${t("panel.houseFull")}` : ""}
         </p>
         <p className={styles.line}>{t("panel.population", { n: world.population, cap: world.popCap })}</p>
+        {health()}
         {world.chapter >= 8 ? <small className={styles.dim}>{t("panel.popHint")}</small> : null}
         <button
           type="button"
@@ -145,6 +152,76 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
         >
           {left > 0 ? t("panel.restWait", { s: Math.ceil(left / 1000) }) : hp >= 10 ? t("panel.restFull") : t("panel.rest")}
         </button>
+      </>
+    );
+  };
+
+  /** Сводка жителей по состояниям: показываем только непустые, чтобы в мирное время не шуметь. */
+  const health = () => {
+    const h = world.health();
+    if (world.chapter < 11) return null;
+    return (
+      <p className={styles.line} aria-label={t("panel.health")}>
+        <span title={t("panel.healthy")}>🐑 {h.ok}</span>
+        {h.wounded > 0 ? <span title={t("panel.wounded")}> · 🩹 {h.wounded}</span> : null}
+        {h.taken > 0 ? <span title={t("panel.taken")}> · ⛓️ {h.taken}</span> : null}
+        {h.cursed > 0 ? <span title={t("panel.cursed")}> · 🐺 {h.cursed}</span> : null}
+        {h.guards > 0 ? <span title={t("panel.guards")}> · 🛡️ {h.guards}</span> : null}
+      </p>
+    );
+  };
+
+  const structBar = () => {
+    const sh = world.structOf(site);
+    if (!sh) return null;
+    const down = world.structHp[site] === 0;
+    return (
+      <div className={styles.meter} aria-label={t("panel.structHp")}>
+        <span style={{ width: `${Math.round((100 * sh[0]) / sh[1])}%`, background: down ? "#7a6a6a" : sh[0] / sh[1] > 0.4 ? undefined : "#e5534b" }} />
+        <b>
+          ❤ {sh[0]}/{sh[1]}
+          {down ? ` · ${t("panel.structDown")}` : ""}
+        </b>
+      </div>
+    );
+  };
+
+  const barracks = () => {
+    const costs = Object.entries(GUARD_COST).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
+    const afford = costs.every(([c, n]) => (world.store[c] ?? 0) >= n);
+    const full = world.guards.length >= GUARD_MAX;
+    const noRoom = world.population >= world.popCap;
+    const down = world.structHp[site] === 0;
+    return (
+      <>
+        {structBar()}
+        <p className={styles.line}>{t("panel.guardsCount", { n: world.guards.length, max: GUARD_MAX })}</p>
+        <ul className={styles.rows}>
+          {world.guards.map((g, i) => (
+            <li key={g.id} className={styles.row}>
+              <span className={styles.rowName}>🛡️ {t("panel.guardN", { n: i + 1 })}</span>
+              <span className={styles.rowNum}>
+                <b>
+                  ❤ {g.hp}/{world.guardMax}
+                </b>
+              </span>
+              <span className={styles.toolHint}>{g.st === 1 ? t("panel.guardResting") : g.mode === 1 ? t("panel.guardFighting") : t("panel.guardPatrol")}</span>
+            </li>
+          ))}
+        </ul>
+        {!full ? (
+          <>
+            {costRow(costs)}
+            <button type="button" className={styles.primary} disabled={!afford || noRoom || down} onClick={() => onUse(site, "h")}>
+              {t("panel.hire")}
+            </button>
+            {noRoom ? <small className={styles.dim}>{t("panel.hireNoRoom")}</small> : null}
+          </>
+        ) : (
+          <span className={styles.max}>{t("panel.guardsFull")}</span>
+        )}
+        {health()}
+        <small className={styles.dim}>{t("panel.barracksHint")}</small>
       </>
     );
   };
@@ -248,16 +325,20 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
         );
       case "tower":
         return (
-          <p className={styles.line}>
-            {t("panel.towerStats", { dmg: st.level, range: towerRange(st.level) })}
-          </p>
+          <>
+            {structBar()}
+            <p className={styles.line}>{t("panel.towerStats", { dmg: st.level, range: towerRange(st.level) })}</p>
+          </>
         );
+      case "barracks":
+        return barracks();
       case "castle":
         return (
           <>
             <p className={styles.line}>{t("panel.residents", { n: world.villagers })}</p>
             <p className={styles.line}>{t("panel.campaign", { n: Math.min(world.chapter, CHAPTERS.length), total: CHAPTERS.length })}</p>
             <p className={styles.line}>{t("panel.kills", { n: world.stats.kills })}</p>
+            {health()}
           </>
         );
       default:
