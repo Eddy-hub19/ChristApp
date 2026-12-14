@@ -81,6 +81,9 @@ export const DELIVER_RANGE = 72;
 export const reachOf = (def: SiteDef) => Math.max(DELIVER_RANGE, (SOLID_RADIUS[def.type] ?? 64) + 12);
 /** Дополнительный запас для действий со зданием (сервер проверяет reach + 20). */
 export const USE_SLACK = 20;
+/** Кнопка здания появляется на reach + USE_ENTER и пропадает за reach + USE_EXIT (гистерезис); оба меньше серверного запаса USE_SLACK. */
+export const USE_ENTER = 4;
+export const USE_EXIT = 14;
 export const SITE_STORAGE = 1;
 export const SITE_FORGE = 6;
 /** Дальность башни по уровню. */

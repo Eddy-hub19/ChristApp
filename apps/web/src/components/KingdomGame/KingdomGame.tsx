@@ -188,6 +188,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const clientRef = useRef<KingdomClient | null>(null);
   const [panelSite, setPanelSite] = useState<number | null>(null);
+  // Панель здания, до которого игрок уже не достаёт (отошёл, переподключение, смена главы), закрываем, иначе кнопка «Открыть» оставалась бы скрытой.
+  useEffect(() => {
+    if (panelSite === null || hud.near === panelSite) return;
+    const id = setTimeout(() => setPanelSite(null), 350);
+    return () => clearTimeout(id);
+  }, [panelSite, hud.near]);
   const namesRef = useRef<Record<string, string>>({});
   const useHintRef = useRef("");
   namesRef.current = {
@@ -298,6 +304,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setRoomCode(w.code);
           setSoloMode(w.mode === "solo");
           setHud(hudOf(world));
+          setPanelSite(null);
           setPhase("playing");
           setScreen("world");
           if (re) say(t("toast.reconnected"));

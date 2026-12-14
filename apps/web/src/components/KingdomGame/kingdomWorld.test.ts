@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KingdomWorld, type WelcomeMsg } from "./kingdomWorld";
-import { SPAWN } from "./kingdomMap";
+import { SITES, SPAWN, USE_ENTER, USE_EXIT, USE_SLACK, reachOf } from "./kingdomMap";
 
 const welcome = (over: Partial<WelcomeMsg> = {}): WelcomeMsg => ({
   v: 1, seed: 12345, world: 1600, tickHz: 10, you: 0, chapter: 1, cap: 12, speed: 120, code: "ABC234",
@@ -219,6 +219,53 @@ describe("KingdomWorld", () => {
     expect(w.carriedOf("f")).toBe(1);
     w.me!.x = 1200;
     expect(w.nearSite()).toBe(-1);
+  });
+
+  it("nearSite: гистерезис на границе радиуса и удержание выбранного здания", () => {
+    const def = SITES[0];
+    const R = reachOf(def);
+    const w = new KingdomWorld(welcome({ sites: [{ id: 0, have: {}, built: true }], snap: [[0, def.x, def.y + R + 50, 0, 0, 1, "", 0], [1, 0, 0, 0, 0, 1, "", 0]] }), 0);
+    expect(w.nearSite()).toBe(-1);
+    w.me!.y = def.y + R + USE_ENTER + 1;
+    expect(w.nearSite()).toBe(-1); // чуть дальше «входного» радиуса кнопки нет
+    w.me!.y = def.y + R + USE_ENTER - 1;
+    expect(w.nearSite()).toBe(0);
+    // дрожание в пределах гистерезиса не гасит кнопку
+    for (const dy of [USE_ENTER + 3, USE_EXIT - 1, USE_ENTER + 1, USE_EXIT]) {
+      w.me!.y = def.y + R + dy;
+      expect(w.nearSite()).toBe(0);
+    }
+    // а за «выходным» радиусом (он меньше серверного запаса USE_SLACK) пропадает
+    expect(USE_EXIT).toBeLessThan(USE_SLACK);
+    w.me!.y = def.y + R + USE_EXIT + 1;
+    expect(w.nearSite()).toBe(-1);
+    // после исчезновения снова нужен «входной» радиус
+    w.me!.y = def.y + R + USE_ENTER + 3;
+    expect(w.nearSite()).toBe(-1);
+  });
+
+  it("nearSite: соседнее здание не перебивает выбранное, пока игрок у него", () => {
+    // две ближайшие друг к другу постройки
+    let pair: [number, number] | null = null;
+    let best = Infinity;
+    for (let i = 0; i < SITES.length; i++)
+      for (let j = i + 1; j < SITES.length; j++) {
+        const d = Math.hypot(SITES[i].x - SITES[j].x, SITES[i].y - SITES[j].y);
+        if (d < best) {
+          best = d;
+          pair = [i, j];
+        }
+      }
+    const [a, b] = pair!;
+    const mx = (SITES[a].x + SITES[b].x) / 2;
+    const my = (SITES[a].y + SITES[b].y) / 2;
+    const w = new KingdomWorld(welcome({ sites: [{ id: a, have: {}, built: true }, { id: b, have: {}, built: true }], snap: [[0, SITES[a].x + 1, SITES[a].y, 0, 0, 1, "", 0], [1, 0, 0, 0, 0, 1, "", 0]] }), 0);
+    expect(w.nearSite()).toBe(a);
+    // игрок смещается к середине (ближе к b), но остаётся в зоне a: выбор не прыгает
+    w.me!.x = mx;
+    w.me!.y = my;
+    const inA = Math.hypot(SITES[a].x - mx, SITES[a].y - my) <= reachOf(SITES[a]) + USE_EXIT;
+    if (inA) expect(w.nearSite()).toBe(a);
   });
 
   it("жители: welcome, рождение (N), рост (Y), население и вместимость", () => {

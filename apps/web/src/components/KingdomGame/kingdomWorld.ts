@@ -3,7 +3,8 @@ import {
   PLAYER_SPEED,
   SOLID_RADIUS,
   reachOf,
-  USE_SLACK,
+  USE_ENTER,
+  USE_EXIT,
   SITES,
   TERRITORIES,
   generateMap,
@@ -1192,20 +1193,34 @@ export class KingdomWorld {
     return changed;
   }
 
-  /** Ближайшее построенное здание, до которого игрок достаёт (для кнопки взаимодействия); -1 если нет. */
+  /** Здание, выбранное для кнопки в прошлый раз: удерживается, пока игрок не отошёл дальше «выходного» радиуса. */
+  private nearId = -1;
+
+  /**
+   * Ближайшее построенное здание, до которого игрок достаёт (для кнопки взаимодействия); -1 если нет.
+   * Гистерезис: кнопка появляется на `reach + USE_ENTER`, но пропадает только за `reach + USE_EXIT`
+   * (сервер принимает действие до `reach + 20`), а уже выбранное здание не «перебивается» соседним, пока игрок рядом с ним.
+   * Так дрожание координат от снапшотов на границе радиуса не включает и выключает кнопку.
+   */
   nearSite(): number {
     const p = this.me;
-    if (!p || p.hp <= 0) return -1;
+    if (!p || p.hp <= 0) {
+      this.nearId = -1;
+      return -1;
+    }
+    const cur = this.nearId;
+    if (cur >= 0 && this.sites[cur].built && Math.hypot(SITES[cur].x - p.x, SITES[cur].y - p.y) <= reachOf(SITES[cur]) + USE_EXIT) return cur;
     let best = -1;
     let bd = Infinity;
     for (let i = 0; i < SITES.length; i++) {
       if (!this.sites[i].built) continue;
       const d = Math.hypot(SITES[i].x - p.x, SITES[i].y - p.y);
-      if (d <= reachOf(SITES[i]) + USE_SLACK && d < bd) {
+      if (d <= reachOf(SITES[i]) + USE_ENTER && d < bd) {
         bd = d;
         best = i;
       }
     }
+    this.nearId = best;
     return best;
   }
 
