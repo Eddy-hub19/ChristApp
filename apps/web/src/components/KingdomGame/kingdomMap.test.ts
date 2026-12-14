@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import * as srv from "../../../../backend/src/kingdom/kingdom.config";
+import { STORAGE_CAP, STORE_RES, TOOL_COST, TOOL_KEYS, towerRange, toolCost } from "./kingdomMap";
 import { CHAPTERS, LEGACY_NODE_COUNT, SITES, TERRITORIES, generateMap, insideRects, mapHash, moveWithin, nodeActive, scaled, screenToWorldAngle, siteCost, toIso, upgradeCost, villagersOf, walkRects } from "./kingdomMap";
 
 /** Те же числа, что в apps/backend kingdom.map.spec.ts: карта и данные должны совпадать с сервером. */
@@ -76,5 +78,21 @@ describe("kingdomMap", () => {
     expect(scaled(1, true)).toBe(1);
     expect(siteCost(SITES[0], true)).toEqual([["w", 5]]);
     expect(upgradeCost(SITES[0], 2, true)[0][1]).toBe(scaled(Math.ceil(8 * 0.6 * 2), true));
+  });
+});
+
+describe("склад и инструменты: зеркало серверного конфига", () => {
+  it("реестр ресурсов и главы открытия совпадают", () => {
+    expect(STORE_RES.map((r) => [r.code, r.chapter])).toEqual(Object.entries(srv.STORE_RES).map(([c, v]) => [c, v.unlockChapter]));
+  });
+  it("вместимость склада и цены инструментов совпадают", () => {
+    expect([...STORAGE_CAP]).toEqual([...srv.STORAGE_CAP]);
+    expect(TOOL_KEYS).toEqual(srv.TOOLS.names);
+    TOOL_KEYS.forEach((k, i) => expect(TOOL_COST[k]).toEqual(srv.TOOLS.cost[i]));
+  });
+  it("дальность башни совпадает; цена в solo масштабируется", () => {
+    for (const l of [1, 2, 3]) expect(towerRange(l)).toBe(srv.towerRange(l));
+    expect(toolCost("sword", 0, true)).toEqual([["s", 4], ["i", 2]]);
+    expect(toolCost("sword", 3, false)).toEqual([]);
   });
 });

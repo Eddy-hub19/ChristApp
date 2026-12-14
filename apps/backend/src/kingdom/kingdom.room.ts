@@ -4,6 +4,7 @@ import {
   KINGDOM,
   MAX_LEVEL,
   MAX_VILLAGERS,
+  HOUSE_REST_COOLDOWN_MS,
   PRODUCTION,
   RES_CODE,
   SOLO,
@@ -12,8 +13,12 @@ import {
   SOLID_RADIUS,
   SPAWN,
   STOCK_CAP,
+  STORAGE_CAP,
+  STORE_RES,
   TERRITORIES,
+  TOOLS,
   TOWER,
+  towerRange,
   WOLF_SPAWNS,
   upgradeCost,
   type GoalDef,
@@ -31,6 +36,15 @@ import type { Rect } from './kingdom.config';
  */
 
 const CODE_TO_RES: Record<string, ResType> = { w: 'wood', s: 'stone', f: 'food', i: 'iron' };
+const TOOL_COUNT = TOOLS.names.length;
+const SWORD = 0;
+const AXE = 1;
+const PICK = 2;
+const BAG = 3;
+
+/** Результат `use`: ok - зроблено; bad - некоректний запит; far - далеко; poor - не вистачає ресурсів на складі; cap - склад/рюкзак повні; none - нема що переносити; cooldown; locked - не відкрито/не збудовано/глава. */
+export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked';
+export type Tools = [number, number, number, number];
 const RES_OF_NODE: Record<NodeKind, ResType> = { tree: 'wood', rock: 'stone', bush: 'food', ore: 'iron' };
 const STORAGE_SITE = 1;
 const FORGE_SITE = 6;
@@ -64,6 +78,8 @@ export interface Player {
   armed: boolean;
   /** Коли востаннє приходив ввід (мс кімнати). */
   inAt: number;
+  /** Коли знову можна відпочити в домі (мс кімнати); не зберігається. */
+  restAt: number;
 }
 
 export interface Wolf {
@@ -113,6 +129,10 @@ export interface PersistedRoom {
   stats?: Partial<Stats>;
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
   mode?: KingdomMode;
+  /** Спільний склад: код ресурсу -> кількість. Немає в старих збереженнях. */
+  store?: Record<string, number>;
+  /** Рівні інструментів [меч, сокира, кирка, сумка]. Немає в старих збереженнях (меч виводиться з кузні). */
+  tools?: number[];
 }
 
 /** Подія для менеджера (збереження, нагороди), не для клієнта. */
@@ -208,6 +228,9 @@ export class KingdomRoom {
   private towerAt: number[];
   private statsDirty = false;
   private statsAt = 0;
+  /** Спільний склад обох гравців: код -> кількість (без нулів). */
+  store: Record<string, number> = {};
+  tools: Tools = [0, 0, 0, 0];
 
   constructor(
     seed: number,
@@ -255,6 +278,24 @@ export class KingdomRoom {
         room.sites[s.id] = { have: { ...s.have }, built, level, stock };
       }
     }
+    // склад і інструменти (старі збереження: меч - з кузні, щоб шкода не змінилась)
+    for (const [code, n] of Object.entries(p.store ?? {})) {
+      if (code in STORE_RES && typeof n === 'number' && Number.isFinite(n) && n > 0) room.store[code] = n | 0;
+    }
+    if (Array.isArray(p.tools)) {
+      room.tools = [0, 1, 2, 3].map((i) => Math.max(0, Math.min(TOOLS.maxLevel, (p.tools![i] ?? 0) | 0))) as Tools;
+    } else {
+      const f = room.sites[FORGE_SITE];
+      room.tools[SWORD] = (f.built ? 1 : 0) + (f.built && f.level >= 3 ? 1 : 0);
+    }
+    // побудовані будівлі раніше накопичували ресурси на покращення в `have`: тепер покращення платиться зі складу, переносимо туди
+    room.sites.forEach((st) => {
+      if (!st.built) return;
+      for (const [t, n] of Object.entries(st.have) as [ResType, number][]) {
+        if (n > 0) room.store[RES_CODE[t]] = (room.store[RES_CODE[t]] ?? 0) + (n | 0);
+      }
+      st.have = {};
+    });
     for (const k of Object.keys(room.stats) as (keyof Stats)[]) {
       const v = p.stats?.[k];
       if (typeof v === 'number' && Number.isFinite(v)) room.stats[k] = Math.max(0, v | 0);
@@ -293,6 +334,8 @@ export class KingdomRoom {
       })),
       stats: { ...this.stats },
       mode: this.mode,
+      store: { ...this.store },
+      tools: [...this.tools],
     };
   }
 
@@ -305,7 +348,7 @@ export class KingdomRoom {
       y,
       ang: 0,
       pw: 0,
-      carry: carry.filter((c) => c in CODE_TO_RES),
+      carry: carry.filter((c) => c in STORE_RES),
       online: false,
       stunUntil: 0,
       gatherAt: 0,
@@ -317,6 +360,7 @@ export class KingdomRoom {
       hurtAt: -1e9,
       regenAt: 0,
       inAt: 0,
+      restAt: 0,
     };
   }
 
@@ -344,23 +388,37 @@ export class KingdomRoom {
     return !!this.sites[id]?.built;
   }
 
-  /** Місткість рюкзака: початкова + бонус складу за кожен його рівень. */
+  /** Місткість рюкзака: початкова + бонус складу за кожен його рівень + сумка (інструмент). */
   capacity(): number {
     const st = this.sites[STORAGE_SITE];
-    return KINGDOM.player.capacity + (st?.built ? KINGDOM.storageCapacityBonus * st.level : 0);
+    return KINGDOM.player.capacity + (st?.built ? KINGDOM.storageCapacityBonus * st.level : 0) + TOOLS.bagCapacity * this.tools[BAG];
   }
 
-  /** Інтервал між ударами по ресурсу: швидше з кузнею. */
-  gatherMs(): number {
+  /** Інтервал між ударами по ресурсу: швидше з кузнею; сокира прискорює дерева, кирка - камінь і руду. */
+  gatherMs(kind?: NodeKind): number {
     const f = this.sites[FORGE_SITE];
-    if (!f.built) return KINGDOM.player.gatherMs;
-    return KINGDOM.player.gatherMs * KINGDOM.forgeGatherMul * Math.pow(KINGDOM.forgeLevelMul, f.level - 1);
+    let ms: number = KINGDOM.player.gatherMs;
+    if (f.built) ms *= KINGDOM.forgeGatherMul * Math.pow(KINGDOM.forgeLevelMul, f.level - 1);
+    if (kind === 'tree') ms *= 1 - TOOLS.gatherCut * this.tools[AXE];
+    else if (kind === 'rock' || kind === 'ore') ms *= 1 - TOOLS.gatherCut * this.tools[PICK];
+    return ms;
   }
 
-  /** Шкода від удару овечки: 1, +1 з кузнею, ще +1 на 3-му рівні кузні. */
+  /** Шкода від удару овечки: 1 + рівень меча (0..3). Рахує лише сервер. */
   damage(): number {
-    const f = this.sites[FORGE_SITE];
-    return KINGDOM.player.attackDamage + (f.built ? 1 : 0) + (f.built && f.level >= 3 ? 1 : 0);
+    return KINGDOM.player.attackDamage + this.tools[SWORD];
+  }
+
+  /** Місткість спільного складу (сумарно за всіма ресурсами): 0, поки склад не збудовано. */
+  storeCap(): number {
+    const st = this.sites[STORAGE_SITE];
+    return st?.built ? STORAGE_CAP[Math.min(STORAGE_CAP.length, st.level) - 1] : 0;
+  }
+
+  storeTotal(): number {
+    let n = 0;
+    for (const k in this.store) n += this.store[k];
+    return n;
   }
 
   villagers(): number {
@@ -524,7 +582,7 @@ export class KingdomRoom {
       }
     }
     if (best < 0) return;
-    p.gatherAt = T + this.gatherMs();
+    p.gatherAt = T + this.gatherMs(nodes[best].kind);
     this.res[best]--;
     const code = RES_CODE[RES_OF_NODE[nodes[best].kind]];
     p.carry.push(code);
@@ -549,27 +607,26 @@ export class KingdomRoom {
     return this.solo ? list.map(([t, n]) => [t, scaled(n, true)] as [ResType, number]) : list;
   }
 
-  /** Що ще потрібно майданчику: ціна побудови або наступного рівня; null - нічого не приймає. */
+  /** Що ще потрібно майданчику для побудови; null - нічого не приймає (збудовано або ще не відкрито). Покращення - зі складу (`use`), не авто-здачею. */
   private needOf(id: number): [ResType, number][] | null {
     const def = SITES[id];
     const st = this.sites[id];
-    if (!st.built) return def.chapter <= this.chapter ? this.priced(costOf(def)) : null;
-    if (st.level < MAX_LEVEL && this.chapter > def.chapter) return this.priced(upgradeCost(def, st.level + 1));
+    if (!st.built && def.chapter <= this.chapter) return this.priced(costOf(def));
     return null;
   }
 
   /**
-   * Здача на найближчий потрібний майданчик у радіусі (побудова, потім покращення): по одній одиниці, потрібного типу
-   * (зверху стека). Інакше - забираємо виробіток з будівлі.
+   * Здача на найближчий майданчик, що будується, у радіусі: по одній одиниці, потрібного типу (зверху стека). Збудовані будівлі
+   * нічого не приймають (покращення - зі складу), у склад нічого не вивантажується автоматично. Інакше - забираємо виробіток з будівлі.
    */
   private autoDeliver(p: Player, T: number) {
     const C = KINGDOM.player;
     if (T < p.deliverAt) return;
     if (p.carry.length > 0) {
-      for (let pass = 0; pass < 2; pass++) {
+      {
         for (let id = 0; id < SITES.length; id++) {
           const st = this.sites[id];
-          if ((pass === 0) === st.built) continue;
+          if (st.built) continue;
           const need = this.needOf(id);
           if (!need || Math.hypot(SITES[id].x - p.x, SITES[id].y - p.y) > this.reach(id)) continue;
           for (let k = p.carry.length - 1; k >= 0; k--) {
@@ -584,14 +641,11 @@ export class KingdomRoom {
             this.emit('d', this.slotIndex(p), id, RES_CODE[type]);
             if (need.every(([t, n]) => (st.have[t] ?? 0) >= n)) {
               st.have = {};
-              if (!st.built) {
-                st.built = true;
-                st.level = 1;
-                this.emit('B', id);
-              } else {
-                st.level++;
-                this.emit('U', id, st.level);
-              }
+              const capBefore = this.capacity();
+              st.built = true;
+              st.level = 1;
+              this.emit('B', id);
+              this.emitCap(capBefore);
               this.signals.push({ kind: 'built', siteId: id });
             }
             return;
@@ -650,7 +704,7 @@ export class KingdomRoom {
       const st = this.sites[id];
       if (SITES[id].type !== 'tower' || !st.built || T < this.towerAt[id]) continue;
       let best: Wolf | null = null;
-      let bestD: number = TOWER.range;
+      let bestD: number = towerRange(st.level);
       for (const w of this.wolves) {
         const d = Math.hypot(w.x - SITES[id].x, w.y - SITES[id].y);
         if (d < bestD) {
@@ -690,8 +744,9 @@ export class KingdomRoom {
     if (!best) return;
     p.attackAt = T + C.attackMs;
     this.emit('z', this.slotIndex(p), Math.round(Math.atan2(best.y - p.y, best.x - p.x) * 100) / 100);
-    best.hp -= this.damage();
-    this.emit('a', this.slotIndex(p), best.id, Math.max(0, best.hp));
+    const dmg = this.damage();
+    best.hp -= dmg;
+    this.emit('a', this.slotIndex(p), best.id, Math.max(0, best.hp), dmg);
     if (best.hp <= 0) this.killWolf(best);
   }
 
@@ -731,9 +786,147 @@ export class KingdomRoom {
       if (da > Math.PI) da = Math.PI * 2 - da;
       if (da > C.swingArc / 2 && d > 30) continue;
       w.hp -= dmg;
-      this.emit('a', this.slotIndex(p), w.id, Math.max(0, w.hp));
+      this.emit('a', this.slotIndex(p), w.id, Math.max(0, w.hp), dmg);
       if (w.hp <= 0) this.killWolf(w);
     }
+  }
+
+  private emitCap(before: number) {
+    const now = this.capacity();
+    if (now !== before) this.emit('M', now);
+  }
+
+  private costOfTool(tool: number, level: number): [ResType, number][] {
+    const c = TOOLS.cost[tool][level - 1] as Record<string, number>;
+    return this.priced(Object.entries(c).map(([code, n]) => [CODE_TO_RES[code], n] as [ResType, number]));
+  }
+
+  private canPay(cost: [ResType, number][]): boolean {
+    return cost.every(([t, n]) => (this.store[RES_CODE[t]] ?? 0) >= n);
+  }
+
+  private pay(cost: [ResType, number][]) {
+    for (const [t, n] of cost) this.setStore(RES_CODE[t], (this.store[RES_CODE[t]] ?? 0) - n);
+  }
+
+  private setStore(code: string, n: number) {
+    if (n > 0) this.store[code] = n;
+    else delete this.store[code];
+    this.dirty = true;
+    this.emit('G', code, Math.max(0, n));
+  }
+
+  /**
+   * Взаємодія з будівлею (кнопка біля неї): `[siteId, op, a?, b?]`. Склад: D/d/t/f; дім: r; будь-яка збудована: g (рівень);
+   * кузня: k (інструмент a). Усе в одному тіку кімнати - два гравці не можуть продублювати ресурс.
+   */
+  use(uid: string, siteId: unknown, op: unknown, a?: unknown, b?: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (typeof siteId !== 'number' || !Number.isInteger(siteId) || siteId < 0 || siteId >= SITES.length || typeof op !== 'string') return 'bad';
+    const def = SITES[siteId];
+    const st = this.sites[siteId];
+    if (!st.built) return 'locked';
+    if (Math.hypot(def.x - p.x, def.y - p.y) > this.reach(siteId) + 20) return 'far';
+    switch (op) {
+      case 'D':
+      case 'd':
+        return def.type === 'storage' ? this.putToStore(p, op === 'd' ? a : undefined) : 'bad';
+      case 't':
+      case 'f':
+        return def.type === 'storage' ? this.takeFromStore(p, a, op === 't' ? b : Infinity) : 'bad';
+      case 'r':
+        return def.type === 'house' ? this.rest(p) : 'bad';
+      case 'g':
+        return this.upgradeSite(siteId);
+      case 'k':
+        return def.type === 'forge' ? this.upgradeTool(a) : 'bad';
+      default:
+        return 'bad';
+    }
+  }
+
+  private codeUnlocked(code: unknown): code is string {
+    return typeof code === 'string' && code in STORE_RES && STORE_RES[code].unlockChapter <= this.chapter;
+  }
+
+  private putToStore(p: Player, only?: unknown): UseResult {
+    if (only !== undefined && !this.codeUnlocked(only)) return 'bad';
+    if (p.carry.length === 0) return 'none';
+    const cap = this.storeCap();
+    let total = this.storeTotal();
+    const touched = new Set<string>();
+    const keep: string[] = [];
+    for (const c of p.carry) {
+      if ((only === undefined || c === only) && this.codeUnlocked(c) && total < cap) {
+        this.store[c] = (this.store[c] ?? 0) + 1;
+        total++;
+        touched.add(c);
+      } else keep.push(c);
+    }
+    if (touched.size === 0) return only !== undefined && !p.carry.includes(only as string) ? 'none' : 'cap';
+    p.carry = keep;
+    this.dirty = true;
+    this.posDirty = true;
+    for (const c of touched) this.emit('G', c, this.store[c]);
+    return 'ok';
+  }
+
+  private takeFromStore(p: Player, code: unknown, want: unknown): UseResult {
+    if (typeof code !== 'string' || !(code in STORE_RES)) return 'bad';
+    if (!this.codeUnlocked(code)) return 'locked';
+    if (typeof want !== 'number' || Number.isNaN(want) || want < 1) return 'bad';
+    const have = this.store[code] ?? 0;
+    if (have <= 0) return 'none';
+    const room = this.capacity() - p.carry.length;
+    if (room <= 0) return 'cap';
+    const n = Math.min(have, room, Math.floor(want));
+    for (let i = 0; i < n; i++) p.carry.push(code);
+    this.setStore(code, have - n);
+    this.posDirty = true;
+    return 'ok';
+  }
+
+  private rest(p: Player): UseResult {
+    if (this.time < p.restAt) return 'cooldown';
+    if (p.hp >= KINGDOM.player.maxHp) return 'bad';
+    p.hp = KINGDOM.player.maxHp;
+    p.restAt = this.time + HOUSE_REST_COOLDOWN_MS;
+    this.dirty = true;
+    this.posDirty = true;
+    this.emit('H', this.slotIndex(p), p.hp);
+    return 'ok';
+  }
+
+  private upgradeSite(id: number): UseResult {
+    const def = SITES[id];
+    const st = this.sites[id];
+    if (this.chapter <= def.chapter) return 'locked';
+    if (st.level >= MAX_LEVEL) return 'bad';
+    const cost = this.priced(upgradeCost(def, st.level + 1));
+    if (!this.canPay(cost)) return 'poor';
+    const capBefore = this.capacity();
+    this.pay(cost);
+    st.level++;
+    this.emit('U', id, st.level);
+    this.emitCap(capBefore);
+    this.signals.push({ kind: 'built', siteId: id });
+    return 'ok';
+  }
+
+  private upgradeTool(tool: unknown): UseResult {
+    if (typeof tool !== 'number' || !Number.isInteger(tool) || tool < 0 || tool >= TOOL_COUNT) return 'bad';
+    const lvl = this.tools[tool];
+    if (lvl >= TOOLS.maxLevel) return 'bad';
+    const cost = this.costOfTool(tool, lvl + 1);
+    if (!this.canPay(cost)) return 'poor';
+    const capBefore = this.capacity();
+    this.pay(cost);
+    this.tools[tool] = lvl + 1;
+    this.dirty = true;
+    this.emit('K', tool, lvl + 1);
+    this.emitCap(capBefore);
+    return 'ok';
   }
 
   private stepWolves(dt: number, T: number) {
@@ -969,6 +1162,9 @@ export class KingdomRoom {
       mode: this.mode,
       chapter: this.chapter,
       cap: this.capacity(),
+      store: { ...this.store },
+      storeCap: this.storeCap(),
+      tools: [...this.tools],
       speed: KINGDOM.player.speed,
       players: this.players.map((p, i) => ({ i, name: p.name, skin: p.skin, online: p.online })),
       nodes: this.res

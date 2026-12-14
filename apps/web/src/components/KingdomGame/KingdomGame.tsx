@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Swords, User, X, Users } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Swords, User, X, Users, Hand } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
@@ -28,6 +28,7 @@ import {
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { CAMPAIGN_DONE, CHAPTERS, SITES, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
+import KingdomPanel from "./KingdomPanel";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import styles from "./KingdomGame.module.scss";
 
@@ -72,14 +73,16 @@ interface Hud {
   goals: GoalView[];
   armed: boolean;
   hp: number;
+  /** Ближайшее построенное здание в зоне досягаемости (-1 нет): для кнопки взаимодействия. */
+  near: number;
 }
 
-const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10 };
+const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1 };
 
 function hudOf(w: KingdomWorld): Hud {
   const partner = w.players.find((p) => p && p.slot !== w.you);
   const goals = (CHAPTERS[w.chapter - 1]?.goals ?? []).map((g) => w.goalProgress(g));
-  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10 };
+  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite() };
 }
 
 type Dialog =
@@ -130,6 +133,20 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const clientRef = useRef<KingdomClient | null>(null);
+  const [panelSite, setPanelSite] = useState<number | null>(null);
+  const namesRef = useRef<Record<string, string>>({});
+  const useHintRef = useRef("");
+  namesRef.current = {
+    house: t("buildings.house"),
+    storage: t("buildings.storage"),
+    sawmill: t("buildings.sawmill"),
+    farm: t("buildings.farm"),
+    bakery: t("buildings.bakery"),
+    forge: t("buildings.forge"),
+    tower: t("buildings.tower"),
+    castle: t("buildings.castle"),
+  };
+  useHintRef.current = t("panel.useHint");
   const worldRef = useRef<KingdomWorld | null>(null);
   const rendererRef = useRef<KingdomRenderer | null>(null);
   const skinRef = useRef(0);
@@ -244,6 +261,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setScreen("lobby");
         },
         onLink: (up) => setLink(up),
+        onUseError: (code) => say(t(`use.${code}`)),
         onClosed: (reason: KingdomClosedReason) => {
           clientRef.current?.dispose();
           clientRef.current = null;
@@ -315,7 +333,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       const w = worldRef.current;
       if (w) {
         w.update(now);
-        renderer.draw(w, now, { hint: true, dark: false });
+        renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current });
         if (now - lastHud > 200) {
           lastHud = now;
           const next = hudOf(w);
@@ -342,6 +360,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     }
     if (w.swing(performance.now())) c.swing();
   }, []);
+  const onUse = useCallback((site: number, op: string, a?: string | number, b?: number) => clientRef.current?.use(site, op, a, b), []);
   const toggleSword = useCallback(() => {
     const w = worldRef.current;
     const c = clientRef.current;
@@ -380,6 +399,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     const down = (e: KeyboardEvent) => {
       if (e.code === "KeyE") {
         if (!e.repeat) toggleSword();
+        return;
+      }
+      if (e.code === "KeyF") {
+        const near = worldRef.current?.nearSite() ?? -1;
+        if (!e.repeat && near >= 0) setPanelSite((cur) => (cur === near ? null : near));
         return;
       }
       if (e.code === "Space" || e.code === "KeyJ") {
@@ -888,6 +912,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           </span>
         )}
       </div>
+
+      {hud.near >= 0 && panelSite === null ? (
+        <button type="button" className={styles.useBtn} onPointerDown={(e) => { e.stopPropagation(); setPanelSite(hud.near); }} aria-label={t("panel.open", { name: t(`buildings.${SITES[hud.near].type}`) })}>
+          <Hand size={20} />
+          <span>{t(`buildings.${SITES[hud.near].type}`)}</span>
+        </button>
+      ) : null}
+      {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} onClose={() => setPanelSite(null)} /> : null}
 
       <button
         type="button"

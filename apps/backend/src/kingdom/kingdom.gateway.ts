@@ -146,6 +146,14 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     this.manager.swing(c.id);
   }
 
+  /** Взаємодія з будівлею: `[siteId, op, a?, b?]`. Помилку (`ue {c}`) отримує лише той, хто питав. */
+  @SubscribeMessage('u')
+  use(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    if (!Array.isArray(b) || b.length < 2 || b.length > 4) return;
+    const code = this.manager.use(c.id, b[0], b[1], b[2], b[3]);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('x')
   leave(@ConnectedSocket() c: KingdomSocket) {
     this.manager.leave(c.id);

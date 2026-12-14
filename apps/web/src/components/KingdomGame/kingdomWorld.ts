@@ -1,5 +1,8 @@
 import {
   PLAYER_SPEED,
+  SOLID_RADIUS,
+  reachOf,
+  USE_SLACK,
   SITES,
   TERRITORIES,
   generateMap,
@@ -17,8 +20,7 @@ import {
   type ResCode,
 } from "./kingdomMap";
 
-/** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
-export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96 };
+export { SOLID_RADIUS };
 
 /** Серверний тік (10 Hz): шкала часу знімків. Клієнт малює чужих із невеликою затримкою за цією шкалою, а не «доганяє» останній знімок. */
 const TICK_MS = 100;
@@ -119,6 +121,11 @@ export interface WelcomeMsg {
   snap: Row[];
   /** [id, x, y, hp, boss] */
   wolves: number[][];
+  /** Общий склад: код -> количество (ненулевые). */
+  store?: Record<string, number>;
+  storeCap?: number;
+  /** Уровни инструментов [меч, топор, кирка, рюкзак]. */
+  tools?: number[];
 }
 
 export interface SnapshotMsg {
@@ -171,6 +178,10 @@ export interface WolfView {
   ang: number;
   /** Мигання при ударі (до якого моменту). */
   hurtUntil: number;
+  /** Реакция на удар: направление толчка и когда он был (только отрисовка). */
+  kx: number;
+  ky: number;
+  kickAt: number;
 }
 
 export interface SiteView {
@@ -186,7 +197,7 @@ export interface SiteView {
 
 /** Короткоживучі ефекти (частинки, плаваючі значки). Кількість обмежена. */
 export interface Fx {
-  kind: "chip" | "pop" | "ring" | "star" | "fly" | "shot";
+  kind: "chip" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg";
   x: number;
   y: number;
   /** Для fly: куди летить (світові координати). */
@@ -197,6 +208,8 @@ export interface Fx {
   born: number;
   life: number;
   code?: string;
+  /** Для dmg: число над целью. */
+  n?: number;
 }
 
 export const MAX_HP = 10;
@@ -224,6 +237,12 @@ export class KingdomWorld {
   players: PlayerView[] = [];
   wolves = new Map<number, WolfView>();
   fx: Fx[] = [];
+  /** Общий склад (код -> количество), вместимость склада и уровни инструментов [меч, топор, кирка, рюкзак]. */
+  store: Record<string, number> = {};
+  storeCap = 0;
+  tools: number[] = [0, 0, 0, 0];
+  /** Когда игрок последний раз отдыхал в доме (для таймера кнопки; сервер всё равно проверяет сам). */
+  restAt = -1e9;
   /** Вузол -> до якого моменту тремтить (удар). */
   shake = new Map<number, number>();
   you: number;
@@ -265,6 +284,9 @@ export class KingdomWorld {
     this.you = w.you;
     this.chapter = w.chapter;
     this.cap = w.cap;
+    this.store = { ...(w.store ?? {}) };
+    this.storeCap = w.storeCap ?? 0;
+    if (w.tools) this.tools = [0, 1, 2, 3].map((i) => w.tools![i] ?? 0);
     this.code = w.code;
     this.mode = w.mode ?? "coop";
     this.name = w.name ?? "";
@@ -407,7 +429,7 @@ export class KingdomWorld {
       seen.add(id);
       let w = this.wolves.get(id);
       if (!w) {
-        w = { id, boss: boss === 1, x, y, track: new Track(), hp, ang: 0, hurtUntil: 0 };
+        w = { id, boss: boss === 1, x, y, track: new Track(), hp, ang: 0, hurtUntil: 0, kx: 0, ky: 0, kickAt: -1e9 };
         w.track.push(-1e12, x, y, false);
         this.wolves.set(id, w);
       } else {
@@ -561,8 +583,34 @@ export class KingdomWorld {
         const w = this.wolves.get(e[2] as number);
         if (w) {
           w.hurtUntil = now + 180;
+          if (typeof e[3] === "number") w.hp = e[3];
+          // отдача: короткий толчок от бьющего (клиентская реакция, позиции решает сервер)
+          const hitter = this.players[e[1] as number];
+          if (hitter) {
+            const dx = w.x - hitter.x;
+            const dy = w.y - hitter.y;
+            const d = Math.hypot(dx, dy) || 1;
+            w.kx = (dx / d) * 10;
+            w.ky = (dy / d) * 10;
+            w.kickAt = now;
+          }
           this.pushFx({ kind: "star", x: w.x, y: w.y, vx: 0, vy: -50, born: now, life: 420 });
+          if (typeof e[4] === "number") this.pushFx({ kind: "dmg", x: w.x, y: w.y, vx: 0, vy: -46, born: now, life: 700, n: e[4] });
         }
+        break;
+      }
+      case "G": {
+        const n = e[2] as number;
+        if (n > 0) this.store[e[1] as string] = n;
+        else delete this.store[e[1] as string];
+        break;
+      }
+      case "K": {
+        this.tools[e[1] as number] = e[2] as number;
+        break;
+      }
+      case "M": {
+        this.cap = e[1] as number;
         break;
       }
       case "k": {
@@ -724,6 +772,38 @@ export class KingdomWorld {
       this.inputPw = pw;
     }
     return changed;
+  }
+
+  /** Ближайшее построенное здание, до которого игрок достаёт (для кнопки взаимодействия); -1 если нет. */
+  nearSite(): number {
+    const p = this.me;
+    if (!p || p.hp <= 0) return -1;
+    let best = -1;
+    let bd = Infinity;
+    for (let i = 0; i < SITES.length; i++) {
+      if (!this.sites[i].built) continue;
+      const d = Math.hypot(SITES[i].x - p.x, SITES[i].y - p.y);
+      if (d <= reachOf(SITES[i]) + USE_SLACK && d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  /** Сколько каждого ресурса несёт своя овечка (по символам carry). */
+  carriedOf(code: string): number {
+    const c = this.me?.carry ?? "";
+    let n = 0;
+    for (let i = 0; i < c.length; i++) if (c[i] === code) n++;
+    return n;
+  }
+
+  /** Всего на складе. */
+  get stored(): number {
+    let n = 0;
+    for (const k in this.store) n += this.store[k];
+    return n;
   }
 
   /** Сумарна кількість у рюкзаку власної овечки (для HUD). */

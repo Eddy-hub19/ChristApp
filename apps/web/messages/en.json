@@ -3615,6 +3615,62 @@
       "deleted": "The kingdom was deleted",
       "reset": "The kingdom progress was reset",
       "left": "You left the kingdom"
+    },
+    "res": {
+      "w": "Wood",
+      "s": "Stone",
+      "f": "Food",
+      "i": "Iron",
+      "a": "Apples",
+      "p": "Pears",
+      "b": "Berries",
+      "h": "Wheat",
+      "r": "Bread",
+      "c": "Crystals"
+    },
+    "tool": {
+      "sword": "Sword",
+      "axe": "Axe",
+      "pick": "Pickaxe",
+      "bag": "Backpack",
+      "swordFx": "Damage +1 per level (now +{n})",
+      "axeFx": "Chop wood 12% faster per level (now {n})",
+      "pickFx": "Mine stone and ore 12% faster per level (now {n})",
+      "bagFx": "Backpack +4 per level (now +{n})"
+    },
+    "use": {
+      "bad": "Can't do that now",
+      "far": "Too far from the building",
+      "poor": "Not enough resources in storage",
+      "cap": "No room left",
+      "none": "Nothing to do",
+      "cooldown": "Wait a bit",
+      "locked": "Not available yet"
+    },
+    "panel": {
+      "useHint": "Tap the button to interact",
+      "open": "Open: {name}",
+      "capacity": "Storage capacity",
+      "depositAll": "Deposit everything",
+      "deposit": "Deposit",
+      "fill": "Fill the backpack",
+      "max": "Max",
+      "residents": "Residents: {n}",
+      "rest": "Rest: restore health",
+      "restWait": "Rest again in {s}s",
+      "restFull": "Health is full",
+      "level": "Level {n}",
+      "upgrade": "Upgrade",
+      "upgradeTo": "Upgrade to level {n}",
+      "fromStorage": "Paid from the shared storage",
+      "maxLevel": "Max",
+      "stock": "Ready to collect: {n}",
+      "sawmillInfo": "Makes wood",
+      "farmInfo": "Grows food",
+      "bakeryInfo": "Bakes food",
+      "towerStats": "Damage {dmg}, range {range}",
+      "campaign": "Chapter {n} of {total}",
+      "kills": "Wolves defeated: {n}"
     }
   }
 }

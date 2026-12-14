@@ -184,4 +184,41 @@ describe("KingdomWorld", () => {
     expect(w.me!.hp).toBe(10);
     expect(notes).toEqual(["died", "respawn"]);
   });
+
+  it("склад, инструменты и вместимость: welcome и события G/K/M", () => {
+    const w = new KingdomWorld(welcome({ store: { w: 10, s: 3 }, storeCap: 60, tools: [1, 0, 2, 0] }), 0);
+    expect(w.store).toEqual({ w: 10, s: 3 });
+    expect(w.stored).toBe(13);
+    expect(w.storeCap).toBe(60);
+    expect(w.tools).toEqual([1, 0, 2, 0]);
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["G", "w", 4], ["G", "s", 0], ["K", 3, 2], ["M", 20]] }, 100);
+    expect(w.store).toEqual({ w: 4 });
+    expect(w.tools[3]).toBe(2);
+    expect(w.cap).toBe(20);
+  });
+
+  it("старый welcome без склада не ломает мир", () => {
+    const w = new KingdomWorld(welcome(), 0);
+    expect(w.store).toEqual({});
+    expect(w.tools).toEqual([0, 0, 0, 0]);
+  });
+
+  it("попадание: урон/здоровье волка из события, число урона и толчок", () => {
+    const w = new KingdomWorld(welcome({ wolves: [[7, SPAWN.x + 40, SPAWN.y, 4, 0]] }), 0);
+    w.applySnapshot({ t: 1, p: [], w: [[7, SPAWN.x + 40, SPAWN.y, 2, 0]], e: [["a", 0, 7, 2, 2]] }, 100);
+    const wolf = w.wolves.get(7)!;
+    expect(wolf.hp).toBe(2);
+    expect(wolf.kx).toBeGreaterThan(0);
+    expect(w.fx.some((f) => f.kind === "dmg" && f.n === 2)).toBe(true);
+  });
+
+  it("nearSite: только построенное здание в зоне досягаемости; carriedOf считает по коду", () => {
+    const w = new KingdomWorld(welcome({ sites: [{ id: 0, have: {}, built: true }], snap: [[0, 690, 760 + 40, 0, 0, 1, "wwf", 0], [1, 0, 0, 0, 0, 1, "", 0]] }), 0);
+    expect(w.nearSite()).toBe(0);
+    expect(w.carriedOf("w")).toBe(2);
+    expect(w.carriedOf("f")).toBe(1);
+    w.me!.x = 1200;
+    expect(w.nearSite()).toBe(-1);
+  });
 });
+

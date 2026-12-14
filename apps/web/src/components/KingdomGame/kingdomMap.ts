@@ -50,6 +50,55 @@ export const BOSS = { hp: 24, radius: 36 } as const;
 export const WOLF_HP = 4;
 export const STORAGE_BONUS = 4;
 
+/** Любой ресурс, который можно носить и хранить на складе (первые четыре добываются с главы 1, остальные открываются главами). */
+export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c";
+/** Зеркало STORE_RES сервера: порядок и главы открытия. */
+export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
+  { code: "w", chapter: 1 },
+  { code: "s", chapter: 1 },
+  { code: "f", chapter: 3 },
+  { code: "i", chapter: 4 },
+  { code: "a", chapter: 7 },
+  { code: "p", chapter: 7 },
+  { code: "b", chapter: 7 },
+  { code: "h", chapter: 7 },
+  { code: "r", chapter: 7 },
+  { code: "c", chapter: 17 },
+];
+export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
+/** Суммарная вместимость общего склада по уровню склада (1..3). */
+export const STORAGE_CAP: readonly number[] = [60, 120, 200];
+/** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
+export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96 };
+export const DELIVER_RANGE = 72;
+/** Зеркало reach() сервера: радиус, в котором овечка достаёт до здания. */
+export const reachOf = (def: SiteDef) => Math.max(DELIVER_RANGE, (SOLID_RADIUS[def.type] ?? 64) + 12);
+/** Дополнительный запас для действий со зданием (сервер проверяет reach + 20). */
+export const USE_SLACK = 20;
+export const SITE_STORAGE = 1;
+export const SITE_FORGE = 6;
+/** Дальность башни по уровню. */
+export const towerRange = (level: number) => TOWER.range + 30 * (Math.max(1, level) - 1);
+/** Перезарядка «отдыха» в доме (мс). */
+export const REST_COOLDOWN_MS = 20000;
+
+export type ToolKey = "sword" | "axe" | "pick" | "bag";
+/** Порядок = индекс инструмента в сообщениях сервера. */
+export const TOOL_KEYS: readonly ToolKey[] = ["sword", "axe", "pick", "bag"];
+/** Зеркало TOOLS сервера: цены уровней 1..3. */
+export const TOOL_COST: Record<ToolKey, Partial<Record<StoreCode, number>>[]> = {
+  sword: [{ s: 6, i: 2 }, { s: 10, i: 5 }, { s: 16, i: 10 }],
+  axe: [{ w: 8, s: 2 }, { w: 14, s: 4, i: 2 }, { w: 20, s: 8, i: 5 }],
+  pick: [{ w: 6, s: 6 }, { w: 10, s: 10, i: 3 }, { w: 16, s: 14, i: 6 }],
+  bag: [{ w: 10 }, { w: 16, s: 6, f: 4 }, { w: 24, s: 10, i: 4, f: 8 }],
+};
+/** Цена перехода инструмента на следующий уровень (`level` = текущий 0..2). */
+export function toolCost(tool: ToolKey, level: number, solo: boolean): [StoreCode, number][] {
+  const c = TOOL_COST[tool][level];
+  if (!c) return [];
+  return (Object.entries(c) as [StoreCode, number][]).map(([t, n]) => [t, scaled(n, solo)]);
+}
+
 export type KingdomMode = "solo" | "coop";
 
 /** Зеркало SOLO сервера: в одиночной игре дешевле стройка и цели, меньше волков. */

@@ -1,6 +1,6 @@
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, MAX_LEVEL, PLAYER_RADIUS, SITES, TERRITORIES, WORLD, WOLF_HP, nodeMax, upgradeCost, type BuildingType, type ResCode } from "./kingdomMap";
+import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, MAX_LEVEL, PLAYER_RADIUS, SITES, TERRITORIES, WORLD, WOLF_HP, nodeMax, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   bridgeSprite,
@@ -58,6 +58,10 @@ export interface RenderOpts {
   /** Подсказка-цель: показывать стрелку к следующей цели. */
   hint: boolean;
   dark: boolean;
+  /** Названия зданий (локализованные) для таблички. */
+  names?: Partial<Record<BuildingType, string>>;
+  /** Подпись «можно взаимодействовать» на табличке готового здания. */
+  useHint?: string;
 }
 
 /** Рендер «Королівства»: ізометричний 2.5D canvas, камера плавно слідує за власною овечкою. */
@@ -76,6 +80,12 @@ export class KingdomRenderer {
   private bg: CanvasGradient | null = null;
   /** Подписи поверх всего (чипы стоимости): рисуются после сортировки по глубине, чтобы овечки их не перекрывали. */
   private overlays: (() => void)[] = [];
+  /** Кандидат на единственную табличку кадра: ближайшее к игроку здание (позиция по реальной крыше спрайта). */
+  private plate: { id: number; d: number; X: number; top: number; built: boolean } | null = null;
+  /** Первая непрозрачная строка спрайта (в пикселях канвы): реальная верхушка крыши, а не прикидка по типу. */
+  private topRows = new WeakMap<Sprite, number>();
+  private names: Partial<Record<BuildingType, string>> = {};
+  private useHint = "";
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext("2d", { alpha: false })!;
@@ -223,6 +233,9 @@ export class KingdomRenderer {
       if (this.villagerPos(world, v, now)) this.add(this.vp.x + this.vp.y + 2, 4, v, null, this.vp.x, this.vp.y, this.vp.a);
     }
     this.overlays.length = 0;
+    this.plate = null;
+    this.names = opts.names ?? this.names;
+    this.useHint = opts.useHint ?? "";
     // вставками: узлы уже идут почти по порядку, динамических предметов мало
     const pool = this.pool;
     for (let i = 1; i < this.cn; i++) {
@@ -236,6 +249,7 @@ export class KingdomRenderer {
     }
     for (let i = 0; i < this.cn; i++) this.drawItem(pool[i]);
     for (const o of this.overlays) o();
+    if (this.plate) this.drawPlate(world, A, now, this.plate);
 
     this.effects(world, A, now);
     if (opts.hint) this.hint(world, now);
@@ -393,43 +407,24 @@ export class KingdomRenderer {
     const c = this.ctx;
     const z = this.zoom;
     const { X, Y } = this.scr(def.x, def.y);
-    const top = (def.type === "castle" ? 200 : def.type === "tower" ? 170 : def.type === "house" ? 112 : 96) * z;
+    // верхушка крыши на экране: тот же перевод мир -> экран, что и у самого спрайта (камера, зум, pop-анимация)
+    const topPx = this.spriteTop(spr);
+    const top = Math.max(0, spr.ay - topPx) * spr.k * z;
     if (built) {
       const age = now - st.builtAt;
       const pop = st.builtAt && age < 600 ? 1 + 0.18 * Math.sin((age / 600) * Math.PI) : 1;
       this.sprite(spr, def.x, def.y, pop);
       const me = world.me;
-      const near = !!me && Math.hypot(me.x - def.x, me.y - def.y) < 150;
-      this.overlays.push(() => {
-        if (X < -100 || X > this.W + 100 || Y < -60 || Y > this.H + 260) return;
-        // уровень звёздочками
-        if (st.level > 1 || near) {
-          c.fillStyle = "#ffd24a";
-          c.strokeStyle = "rgba(120,80,0,0.6)";
-          c.lineWidth = 1;
-          for (let k = 0; k < MAX_LEVEL; k++) {
-            const sx = X + (k - (MAX_LEVEL - 1) / 2) * 14 * z;
-            c.globalAlpha = k < st.level ? 1 : 0.28;
-            this.star(sx, Y - top - 8 * z, 6 * z);
-          }
-          c.globalAlpha = 1;
-        }
-        // запас продукции, готовый к сбору
-        if (st.stock > 0) {
-          const f = def.type === "sawmill" ? "w" : "f";
-          this.chip(X - 24 * z, Y - top - 32 * z, f, st.stock, st.stock, A, true);
-        }
-        // улучшение: показываем стоимость, когда рядом и можно улучшать
-        if (near && world.chapter > def.chapter && st.level < MAX_LEVEL) {
-          const costs = upgradeCost(def, st.level + 1, world.solo);
-          let cx = X - ((costs.length * 54 - 6) / 2) * z;
-          const cy = Y - top - 58 * z;
-          for (const [code, need] of costs) {
-            this.chip(cx, cy, code, Math.min(need, st.have[code] ?? 0), need, A);
-            cx += 54 * z;
-          }
-        }
-      });
+      const d = me ? Math.hypot(me.x - def.x, me.y - def.y) : Infinity;
+      // табличку получает только ближайшее здание, до которого игрок почти дотянулся
+      if (d < reachOf(def) + 60 && (!this.plate || d < this.plate.d)) this.plate = { id, d, X, top: top * pop, built: true };
+      // запас продукции, готовый к сбору (маленький значок над крышей; под табличкой не показываем)
+      if (st.stock > 0 && !(this.plate && this.plate.id === id)) {
+        this.overlays.push(() => {
+          if (X < -100 || X > this.W + 100 || Y < -60 || Y > this.H + 260) return;
+          this.chip(X - 24 * z, Y - top - 30 * z, def.type === "sawmill" ? "w" : "f", st.stock, st.stock, A, true);
+        });
+      }
       return;
     }
     const a = (def.type === "castle" ? 110 : def.type === "tower" ? 44 : def.type === "house" ? 64 : 80) * z;
@@ -461,19 +456,119 @@ export class KingdomRenderer {
     }
     // «чертёж»: призрак здания проявляется по мере доставки
     if (p > 0) this.sprite(spr, def.x, def.y, 1, 0.18 + 0.5 * p);
-    this.overlays.push(() => {
-      let cx = X - ((costs.length * 54 - 6) / 2) * z;
-      const cy = Y - top * 0.85;
-      for (const [code, need] of costs) {
-        this.chip(cx, cy, code, Math.min(need, st.have[code] ?? 0), need, A);
-        cx += 54 * z;
-      }
-    });
+    // стройка: табличка только у ближайшей площадки в пределах видимости игрока
+    const me = world.me;
+    const d = me ? Math.hypot(me.x - def.x, me.y - def.y) : Infinity;
+    if (d < 380 && (!this.plate || d < this.plate.d)) this.plate = { id, d, X, top, built: false };
   }
 
-  private chip(x: number, y: number, code: string, have: number, need: number, A: Assets, plain = false) {
+  /** Строка текста, обрезанная по ширине (с «…»). */
+  private fit(text: string, maxW: number) {
     const c = this.ctx;
-    const z = this.zoom;
+    if (c.measureText(text).width <= maxW) return text;
+    let t = text;
+    while (t.length > 1 && c.measureText(t + "…").width > maxW) t = t.slice(0, -1);
+    return t + "…";
+  }
+
+  /**
+   * Одна табличка над ближайшим зданием. Низ таблички - над реальной крышей, центр - по оси здания.
+   * Размер растёт с зумом, но зажат: текст читаем на телефоне и не раздувается вблизи.
+   */
+  private drawPlate(world: KingdomWorld, A: Assets, now: number, pl: { id: number; X: number; top: number; built: boolean }) {
+    const def = SITES[pl.id];
+    const st = world.sites[pl.id];
+    const c = this.ctx;
+    const k = Math.min(1.25, Math.max(0.9, this.zoom));
+    const { Y } = this.scr(def.x, def.y);
+    const X = pl.X;
+    const name = this.names[def.type] ?? def.type;
+    const fs = 13 * k;
+    const costs = pl.built ? [] : world.costOf(pl.id);
+    const chipW = 50 * k;
+    const gap = 4 * k;
+    const pad = 9 * k;
+    c.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
+    const chipsW = costs.length ? costs.length * chipW + (costs.length - 1) * gap : 0;
+    const hint = pl.built && this.useHint ? this.useHint : "";
+    const maxW = Math.min(this.W - 16, 260 * k);
+    const nameW = Math.min(maxW - pad * 2, c.measureText(name).width + (pl.built ? MAX_LEVEL * 13 * k + 8 * k : 0));
+    const w = Math.max(chipsW, nameW, hint ? Math.min(maxW - pad * 2, c.measureText(hint).width) : 0) + pad * 2;
+    let h = 24 * k;
+    if (costs.length) h += 6 * k + 5 * k + 4 * k + 20 * k;
+    if (hint) h += 18 * k;
+    const bottom = Y - pl.top - 12 * k;
+    let x = X - w / 2;
+    x = Math.max(6, Math.min(this.W - w - 6, x));
+    const y = Math.max(6, bottom - h);
+    c.save();
+    c.shadowColor = "rgba(0,0,0,0.28)";
+    c.shadowBlur = 8;
+    c.fillStyle = "rgba(24,34,28,0.92)";
+    c.beginPath();
+    c.roundRect(x, y, w, h, 10 * k);
+    c.fill();
+    c.restore();
+    // хвостик к центру крыши
+    c.fillStyle = "rgba(24,34,28,0.92)";
+    c.beginPath();
+    c.moveTo(X - 6 * k, y + h - 0.5);
+    c.lineTo(X + 6 * k, y + h - 0.5);
+    c.lineTo(X, y + h + 6 * k);
+    c.closePath();
+    c.fill();
+    // заголовок
+    c.textBaseline = "middle";
+    c.textAlign = "left";
+    c.fillStyle = "#fff";
+    const title = this.fit(name, w - pad * 2 - (pl.built ? MAX_LEVEL * 13 * k + 8 * k : 0));
+    c.fillText(title, x + pad, y + 13 * k);
+    if (pl.built) {
+      c.fillStyle = "#ffd24a";
+      for (let i = 0; i < MAX_LEVEL; i++) {
+        c.globalAlpha = i < st.level ? 1 : 0.28;
+        this.star(x + w - pad - (MAX_LEVEL - i) * 13 * k + 6 * k, y + 13 * k, 5.5 * k);
+      }
+      c.globalAlpha = 1;
+    }
+    let cy = y + 24 * k + 2 * k;
+    if (costs.length) {
+      const total = costs.reduce((n, [, v]) => n + v, 0);
+      const have = costs.reduce((n, [t, v]) => n + Math.min(v, st.have[t] ?? 0), 0);
+      const p = total ? have / total : 0;
+      // полоска прогресса
+      c.fillStyle = "rgba(255,255,255,0.18)";
+      c.beginPath();
+      c.roundRect(x + pad, cy, w - pad * 2, 5 * k, 2.5 * k);
+      c.fill();
+      if (p > 0) {
+        c.fillStyle = "#7ed96b";
+        c.beginPath();
+        c.roundRect(x + pad, cy, Math.max(5 * k, (w - pad * 2) * p), 5 * k, 2.5 * k);
+        c.fill();
+      }
+      cy += 9 * k;
+      let cx = X - chipsW / 2;
+      cx = Math.max(x + pad, Math.min(x + w - pad - chipsW, cx));
+      for (const [code, need] of costs) {
+        this.chip(cx, cy, code, Math.min(need, st.have[code] ?? 0), need, A, false, k);
+        cx += chipW + gap;
+      }
+      cy += 22 * k;
+    }
+    if (hint) {
+      c.font = `600 ${12 * k}px system-ui, -apple-system, sans-serif`;
+      c.fillStyle = "rgba(255,255,255,0.72)";
+      c.textAlign = "center";
+      c.fillText(this.fit(hint, w - pad * 2), x + w / 2, y + h - 11 * k);
+      c.textAlign = "left";
+    }
+    void now;
+  }
+
+  private chip(x: number, y: number, code: string, have: number, need: number, A: Assets, plain = false, scale = 0) {
+    const c = this.ctx;
+    const z = scale || this.zoom;
     const w = 48 * z;
     const h = 20 * z;
     const done = have >= need;
@@ -488,6 +583,32 @@ export class KingdomRenderer {
     c.textBaseline = "middle";
     c.textAlign = "left";
     c.fillText(plain ? `+${have}` : `${have}/${need}`, x + 23 * z, y + h / 2 + 0.5);
+  }
+
+  private spriteTop(spr: Sprite): number {
+    let t = this.topRows.get(spr);
+    if (t !== undefined) return t;
+    t = 0;
+    try {
+      const g = spr.cv.getContext("2d");
+      if (g) {
+        const w = spr.cv.width;
+        const h = spr.cv.height;
+        const d = g.getImageData(0, 0, w, h).data;
+        search: for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            if (d[(y * w + x) * 4 + 3] > 40) {
+              t = y;
+              break search;
+            }
+          }
+        }
+      }
+    } catch {
+      t = 0;
+    }
+    this.topRows.set(spr, t);
+    return t;
   }
 
   private lock(x: number, y: number) {
@@ -677,10 +798,13 @@ export class KingdomRenderer {
     }
   }
 
-  private wolf(w: { x: number; y: number; hp: number; ang: number; hurtUntil: number; boss: boolean }, now: number) {
+  private wolf(w: { x: number; y: number; hp: number; ang: number; hurtUntil: number; boss: boolean; kx: number; ky: number; kickAt: number }, now: number) {
     const c = this.ctx;
     const z = this.zoom;
-    const { X, Y } = this.scr(w.x, w.y);
+    // короткая отдача от удара: толчок затухает за 220 мс (только картинка, позицию решает сервер)
+    const kt = (now - w.kickAt) / 220;
+    const kk = kt >= 0 && kt < 1 ? Math.sin(kt * Math.PI) : 0;
+    const { X, Y } = this.scr(w.x + w.kx * kk, w.y + w.ky * kk);
     if (X < -120 || Y < -120 || X > this.W + 120 || Y > this.H + 120) return;
     const r = (w.boss ? WOLF_R * 1.9 : WOLF_R) * z;
     this.shadowAt(X, Y, r);
@@ -812,6 +936,21 @@ export class KingdomRenderer {
         c.globalAlpha = 1 - t;
         c.fillStyle = "#ffe27a";
         this.star(X, Y - 18 * z * (1 - t) - 6 * z, 5 * z * (1 - t * 0.4));
+        c.globalAlpha = 1;
+      } else if (f.kind === "dmg" && f.n !== undefined) {
+        // плавающее число урона: всплывает над целью и тает
+        const { X, Y } = this.scr(f.x, f.y);
+        const rise = (34 + 30 * t) * z;
+        c.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
+        c.font = `800 ${Math.round((16 + 6 * (1 - t)) * Math.min(1.3, Math.max(0.9, z)))}px system-ui, -apple-system, sans-serif`;
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.lineWidth = 3.5;
+        c.strokeStyle = "rgba(60,10,10,0.85)";
+        c.strokeText(`-${f.n}`, X, Y - rise);
+        c.fillStyle = "#ffe27a";
+        c.fillText(`-${f.n}`, X, Y - rise);
+        c.textAlign = "left";
         c.globalAlpha = 1;
       }
     }

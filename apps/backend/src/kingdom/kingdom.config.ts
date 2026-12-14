@@ -227,8 +227,49 @@ export const PRODUCTION: Partial<Record<BuildingType, { res: ResType; everyMs: n
 export const STOCK_CAP = 8;
 export const MAX_VILLAGERS = 10;
 
-/** Вежа: дальність, інтервал пострілу (мс), шкода = 1 + (рівень - 1). */
-export const TOWER = { range: 280, everyMs: 1400 } as const;
+/** Вежа: дальність (рівень 1), приріст дальності за кожен наступний рівень, інтервал пострілу (мс), шкода = рівень. */
+export const TOWER = { range: 280, rangePerLevel: 30, everyMs: 1400 } as const;
+
+/** Дальність вежі за рівнем. */
+export function towerRange(level: number): number {
+  return TOWER.range + TOWER.rangePerLevel * Math.max(0, level - 1);
+}
+
+/** Реєстр ресурсів спільного складу: код -> з якої глави відкритий. Нові коди (a, p, b, h, r, c) поки лише зберігаються - їх виробництво це наступні етапи. */
+export const STORE_RES: Record<string, { unlockChapter: number }> = {
+  w: { unlockChapter: 1 },
+  s: { unlockChapter: 1 },
+  f: { unlockChapter: 3 },
+  i: { unlockChapter: 4 },
+  a: { unlockChapter: 7 },
+  p: { unlockChapter: 7 },
+  b: { unlockChapter: 7 },
+  h: { unlockChapter: 7 },
+  r: { unlockChapter: 7 },
+  c: { unlockChapter: 17 },
+};
+
+/** Сумарна місткість спільного складу за рівнем будівлі «склад» (1..3). */
+export const STORAGE_CAP: readonly number[] = [60, 120, 200];
+
+/** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
+export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
+export const TOOLS = {
+  names: ['sword', 'axe', 'pick', 'bag'],
+  maxLevel: 3,
+  /** Ефекти: axe/pick - інтервал добування ×(1 - gatherCut*рівень); bag - +bagCapacity*рівень до рюкзака; sword - +1 шкоди за рівень. */
+  gatherCut: 0.12,
+  bagCapacity: 4,
+  cost: [
+    [{ s: 6, i: 2 }, { s: 10, i: 5 }, { s: 16, i: 10 }],
+    [{ w: 8, s: 2 }, { w: 14, s: 4, i: 2 }, { w: 20, s: 8, i: 5 }],
+    [{ w: 6, s: 6 }, { w: 10, s: 10, i: 3 }, { w: 16, s: 14, i: 6 }],
+    [{ w: 10 }, { w: 16, s: 6, f: 4 }, { w: 24, s: 10, i: 4, f: 8 }],
+  ] as readonly (readonly ToolCost[])[],
+} as const;
+
+/** Відпочинок у домі: перезарядка на гравця, мс. */
+export const HOUSE_REST_COOLDOWN_MS = 20_000;
 
 /** Вожак фіналу. */
 export const BOSS = { hp: 24, speed: 58, radius: 36, biteRange: 46, escorts: 2 } as const;

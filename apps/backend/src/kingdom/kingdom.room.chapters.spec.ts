@@ -138,19 +138,26 @@ describe('глави 2-6', () => {
     setCh(r, 6);
     r.sites[1] = { have: {}, built: true, level: 1, stock: 0 };
     expect(r.capacity()).toBe(16);
+    const p = r.players[0];
+    p.x = SITES[1].x;
+    p.y = SITES[1].y + 40;
     for (let lvl = 2; lvl <= MAX_LEVEL; lvl++) {
-      feed(r, 1, upgradeCost(SITES[1], lvl));
-      run(r, 12_000);
+      expect(r.use('a', 1, 'g')).toBe('poor'); // зі складу, а не з рюкзака
+      for (const [t, n] of upgradeCost(SITES[1], lvl)) r.store[CODE[t]] = (r.store[CODE[t]] ?? 0) + n;
+      expect(r.use('a', 1, 'g')).toBe('ok');
       expect(r.sites[1].level).toBe(lvl);
     }
     expect(r.capacity()).toBe(12 + 4 * 3);
     expect(r.drainSignals().filter((s) => s.kind === 'built')).toHaveLength(2);
+    expect(r.use('a', 1, 'g')).toBe('bad'); // максимум
+    // авто-здача покращення зі складу в рюкзаку більше не діє
     feed(r, 1, [['wood', 5]]);
     run(r, 2000);
-    expect(r.sites[1].level).toBe(MAX_LEVEL); // більше не приймає
     expect(r.players[0].carry).toHaveLength(5);
     r.sites[6] = { have: {}, built: true, level: 3, stock: 0 };
     expect(r.gatherMs()).toBeCloseTo(KINGDOM.player.gatherMs * 0.8 * 0.88 * 0.88, 5);
+    expect(r.damage()).toBe(1); // шкода - від рівня меча, не від кузні
+    r.tools[0] = 2;
     expect(r.damage()).toBe(3);
   });
 
