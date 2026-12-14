@@ -131,6 +131,8 @@ export interface Wolf {
   resId: number;
   /** Тиков подряд без продвижения по маршруту (упёрся: доставляем сразу). */
   stuck: number;
+  /** Обучающий похититель (событие по расписанию): считается промахом, если убит до захвата. */
+  scripted: boolean;
 }
 
 /** Состояния жителя: дома, ранен (лечится), унесён (несёт волк или ждёт в логове), проклят (волк). Житель не погибает никогда. */
@@ -229,6 +231,8 @@ export interface PersistedRoom {
   /** Стражники: [id, hp, состояние, мс до выздоровления]. Нет в старых сохранениях. */
   guards?: [number, number, number, number][];
   nextGuard?: number;
+  /** Итоги за всё время. */
+  life?: Partial<Record<'kills' | 'resc' | 'trades' | 'grown' | 'waves', number>>;
   /** Следующий id жителя и мс до следующего рождения. */
   nextRes?: number;
   popIn?: number;
@@ -328,6 +332,8 @@ export class KingdomRoom {
   done = new Set<number>();
   rewardees: Record<number, string[]> = {};
   stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0 };
+  /** Итоги за всё время (не сбрасываются главами): для экрана победы. */
+  life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Стражники казармы (не более GUARD.max). */
   guards: Guard[] = [];
   private nextGuardId = 1;
@@ -338,6 +344,8 @@ export class KingdomRoom {
   private structAt = 0;
   /** Планировщики событий: следующий похититель, пауза после похищения, проклятие (глава 15), осада. */
   private kidnapAt = 20_000;
+  /** Подряд обучающих похитителей убито до захвата (после двух следующий хватает сразу, чтобы цель не зависла). */
+  private scriptMiss = 0;
   private cdUntil = 0;
   private curseAt = 0;
   private siegeAt = 0;
@@ -476,6 +484,10 @@ export class KingdomRoom {
     room.syncHomes(true);
     // стражники, здоровье строений, проклятые волки (волки не сохраняются: проклятый житель возвращается волком в логове)
     room.nextGuardId = Math.max(p.nextGuard ?? 1, 1);
+    for (const k of Object.keys(room.life) as (keyof typeof room.life)[]) {
+      const v = p.life?.[k];
+      if (typeof v === 'number' && Number.isFinite(v)) room.life[k] = Math.max(0, v | 0);
+    }
     for (const g of (p.guards ?? []).slice(0, GUARD.max)) {
       const [id, hp, st, untilIn] = g;
       if (!room.sites[BARRACKS_SITE]?.built || !Number.isInteger(id) || id < 1) continue;
@@ -522,6 +534,7 @@ export class KingdomRoom {
       residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.kid ? Math.max(1, Math.round(r.growAt - this.time)) : 0, r.hp, r.st, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(1, Math.round(r.until - this.time)) : 0, r.lair]),
       guards: this.guards.map((g) => [g.id, g.hp, g.st, g.st === 1 ? Math.max(1, Math.round(g.until - this.time)) : 0]),
       nextGuard: this.nextGuardId,
+      life: { ...this.life },
       nextRes: this.nextResId,
       popIn: Math.max(0, Math.round(this.popAt - this.time)),
       mode: this.mode,
@@ -670,6 +683,7 @@ export class KingdomRoom {
         r.kid = false;
         r.hp = POP.hpAdult;
         this.stats.grown++;
+        this.life.grown++;
         this.statsDirty = true;
         this.dirty = true;
         this.emit('Y', r.id);
@@ -1020,13 +1034,14 @@ export class KingdomRoom {
 
   private killWolf(w: Wolf, by: 'player' | 'tower' | 'guard' = 'player') {
     this.wolves = this.wolves.filter((x) => x !== w);
-    // стражники помогают, но не «проходят» боевые задания за игроков: счётчики глав растут только от игроков и башен
-    const credit = by !== 'guard';
-    if (credit) {
-      this.stats.kills++;
-      if (w.kind === 'kidnapper') this.stats.kk++;
-      if (w.kind === 'alpha') this.stats.alpha = 1;
-    }
+    // убийство засчитывается независимо от того, кто победил (игрок, башня или стражник): оборона не должна мешать цели главы
+    const credit = true;
+    void by;
+    this.stats.kills++;
+    this.life.kills++;
+    if (w.kind === 'kidnapper') this.stats.kk++;
+    if (w.kind === 'alpha') this.stats.alpha = 1;
+    if (w.scripted && !w.carry && w.kind === 'kidnapper') this.scriptMiss++;
     if (w.boss) this.stats.boss = 1;
     this.statsDirty = true;
     this.dirty = true;
@@ -1236,6 +1251,7 @@ export class KingdomRoom {
     this.setStore(from, (this.store[from] ?? 0) - give);
     this.setStore(to, (this.store[to] ?? 0) + get);
     this.stats.trade++;
+    this.life.trades++;
     this.statsDirty = true;
     return 'ok';
   }
@@ -1521,6 +1537,7 @@ export class KingdomRoom {
     w.ri = 0;
     w.stuck = 0;
     this.cdUntil = T + RAID.cooldownMs;
+    if (w.scripted) this.scriptMiss = 0;
     this.dirty = true;
     this.emit('A', r.id, w.id, r.lair);
   }
@@ -1572,8 +1589,10 @@ export class KingdomRoom {
     r.hurtAt = this.time;
     this.dirty = true;
     if (credit) {
+      // спасение считается один раз за освобождение, откуда бы оно ни пришло (носильщик, логово, проклятый)
       if (how === 2) this.stats.cfree++;
-      else this.stats.resc++;
+      this.stats.resc++;
+      this.life.resc++;
       this.statsDirty = true;
     }
     this.emit('F', r.id, how, Math.round(x), Math.round(y));
@@ -1798,8 +1817,28 @@ export class KingdomRoom {
       this.refreshShown(T);
       const i = this.shown.findIndex((r) => r.st === RES_OK);
       if (i >= 0) {
-        const w = this.addWolf(this.shownX[i] + 30, this.shownY[i], T, false, 'kidnapper');
-        if (w) this.grab(w, this.shown[i], T);
+        const rx = this.shownX[i];
+        const ry = this.shownY[i];
+        if (this.scriptMiss >= 2) {
+          // два промаха подряд: хватает сразу у жителя (клиент показывает прыжок), цель не зависает
+          const w = this.addWolf(rx + 30, ry, T, false, 'kidnapper', { scripted: true });
+          if (w) this.grab(w, this.shown[i], T);
+          return;
+        }
+        // обычно волк выбегает из-за края в паре сотен шагов: игрок видит, как он приближается, и может успеть помешать
+        let sx = rx + 30;
+        let sy = ry;
+        for (let k = 0; k < 8; k++) {
+          const a = this.rand() * Math.PI * 2 + k * 0.8;
+          const x = rx + Math.cos(a) * 380;
+          const y = ry + Math.sin(a) * 380;
+          if (insideRects(x, y, this.walk)) {
+            sx = x;
+            sy = y;
+            break;
+          }
+        }
+        this.addWolf(sx, sy, T, false, 'kidnapper', { scripted: true });
         return;
       }
     }
@@ -1852,6 +1891,7 @@ export class KingdomRoom {
       this.emitSiege();
     } else if (left === 0) {
       this.stats.wave++;
+      this.life.waves++;
       this.statsDirty = true;
       this.dirty = true;
       this.siegeLive = false;
@@ -1906,7 +1946,7 @@ export class KingdomRoom {
     return list[Math.floor(this.rand() * list.length) % list.length];
   }
 
-  private addWolf(x: number, y: number, T: number, boss: boolean, kind: WolfKind = 'normal', opts: { keep?: boolean; siege?: boolean; force?: boolean } = {}): Wolf | null {
+  private addWolf(x: number, y: number, T: number, boss: boolean, kind: WolfKind = 'normal', opts: { keep?: boolean; siege?: boolean; force?: boolean; scripted?: boolean } = {}): Wolf | null {
     const W = KINGDOM.wolf;
     // стеля активных ворогів: найстаршого звичайного прибираємо (носильщиков, осадных, проклятых, вожака не трогаем)
     while (this.wolves.length >= W.hardMax) {
@@ -1939,6 +1979,7 @@ export class KingdomRoom {
       lair: 0,
       resId: 0,
       stuck: 0,
+      scripted: !!opts.scripted,
     };
     this.wolves.push(w);
     this.emit('W', w.id, Math.round(x), Math.round(y), w.hp, this.wolfCode(w));
@@ -2061,7 +2102,7 @@ export class KingdomRoom {
       this.statsDirty = true;
       this.statsAt = -1e9;
       this.dirty = true;
-      this.emit('C', this.chapter);
+      this.emit('C', this.chapter, this.life.kills, this.life.resc, this.life.trades, this.life.grown, this.life.waves);
       this.signals.push({ kind: 'chapter', chapter: finished });
     }
   }
@@ -2138,6 +2179,7 @@ export class KingdomRoom {
       sites: this.sites.map((s, id) => ({ id, have: s.have, built: s.built, level: s.level, stock: s.stock })),
       stats: this.statsRow(),
       tick: this.tick,
+      life: { ...this.life },
       residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st, r.hp, r.lair, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(0, Math.round(r.until - this.time)) : 0, r.carrier]),
       guards: this.guardRows(),
       structs: SITES.map((_, id) => [id, this.structHp[id], this.structMax(id)]).filter((x) => x[1] >= 0),

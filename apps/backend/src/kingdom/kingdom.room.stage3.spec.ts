@@ -320,7 +320,7 @@ describe('этап 3: казарма и стражники', () => {
     w.hp = 3;
     run(r, 6000);
     expect(r.wolves.includes(w)).toBe(false);
-    expect(r.stats.kills).toBe(0);
+    expect(r.stats.kills).toBe(1); // убийство засчитывается любому источнику
     // ранение: до порога
     g.hp = 2;
     (r as any).hurtGuard(g, 1, r.time);
@@ -501,5 +501,82 @@ describe('этап 3: совместимость и ограничения', () 
     });
     expect(max).toBeLessThanOrEqual(KINGDOM.wolf.hardMax);
     expect(SIEGE.waves.every((n) => n <= KINGDOM.wolf.hardMax - 2)).toBe(true);
+  });
+});
+
+describe('этап 3: полировка', () => {
+  it('обучающий похититель выбегает издалека и хватает на глазах, а не появляется с добычей', () => {
+    const r = setup('coop', 11);
+    put(r, 'a', 100, 100);
+    put(r, 'b', 100, 100);
+    (r as any).nextWolfAt = 1e12;
+    (r as any).kidnapAt = r.time + 100;
+    const seen: { carry: number; d: number }[] = [];
+    run(r, 800, () => {
+      const w = r.wolves.find((x) => x.kind === 'kidnapper');
+      if (w) {
+        const near = Math.hypot((r as any).shownX[0] - w.x, (r as any).shownY[0] - w.y);
+        seen.push({ carry: w.carry, d: near });
+      }
+    });
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen[0].carry).toBe(0);
+    expect(seen[0].d).toBeGreaterThan(150);
+    run(r, 15_000);
+    expect((r as any).captives()).toBeGreaterThan(0);
+  });
+
+  it('после двух промахов подряд следующий похититель хватает сразу: цель не зависает', () => {
+    const r = setup('coop', 11);
+    put(r, 'a', 100, 100);
+    put(r, 'b', 100, 100);
+    (r as any).scriptMiss = 2;
+    (r as any).kidnapAt = r.time + 100;
+    run(r, 400);
+    expect(r.residents.some((x) => x.st === RES_TAKEN)).toBe(true);
+  });
+
+  it('башня или стражник, убившие похитителя, засчитывают цель; спасение считается один раз, откуда бы ни пришло', () => {
+    const r = setup('coop', 11);
+    quiet(r);
+    const w = mkWolf(r, 'kidnapper', 500, 500);
+    (r as any).killWolf(w, 'tower');
+    const w2 = mkWolf(r, 'kidnapper', 500, 500);
+    (r as any).killWolf(w2, 'guard');
+    expect(r.stats.kk).toBe(2);
+    const a = resOf(r, 0);
+    const b = resOf(r, 1);
+    a.st = RES_TAKEN;
+    b.st = RES_CURSED;
+    (r as any).free(a, 1, true);
+    (r as any).free(a, 1, true);
+    (r as any).free(b, 2, true);
+    expect(r.stats.resc).toBe(2);
+    expect(r.stats.cfree).toBe(1);
+    expect(r.life.resc).toBe(2);
+    const back = KingdomRoom.restore(JSON.parse(JSON.stringify(r.serialize())));
+    expect(back.life.resc).toBe(2);
+    expect(back.life.kills).toBe(2);
+  });
+
+  it('после главы 15 свободный режим: нападения и похищения продолжаются, глава остаётся 16, а при добавлении глав прогресс не сбрасывается', () => {
+    const r = setup('coop', 16);
+    expect(r.chapter).toBe(CHAPTERS.length + 1);
+    (r as any).kidnapAt = r.time + 100;
+    (r as any).nextWolfAt = r.time + 100;
+    let wolves = 0;
+    run(r, 20_000, () => {
+      wolves = Math.max(wolves, r.wolves.length);
+      for (const p of r.players) {
+        p.hp = 10;
+        p.x = 100;
+        p.y = 100;
+      }
+    });
+    expect(wolves).toBeGreaterThan(0);
+    expect(r.chapter).toBe(16);
+    const back = KingdomRoom.restore(JSON.parse(JSON.stringify(r.serialize())));
+    expect(back.chapter).toBe(16);
+    expect(back.done.size).toBe(r.done.size);
   });
 });

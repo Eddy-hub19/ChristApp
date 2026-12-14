@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Swords, User, X, Users, Hand } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
@@ -28,6 +28,7 @@ import {
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, SITES, TOOL_KEYS, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
+import { playSfx, setSoundOn, soundOn, unlockSound } from "./kingdomSound";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import styles from "./KingdomGame.module.scss";
@@ -97,6 +98,25 @@ function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
   return { fruit: "", fruitN: 0 };
 }
 
+/** Итоги королевства для экрана победы: [ключ, значение]. */
+function victoryStats(w: KingdomWorld): [string, number | string][] {
+  const built = w.sites.filter((s) => s.built).length;
+  const levels = w.sites.reduce((n, s) => n + (s.built ? s.level : 0), 0);
+  const h = w.health();
+  return [
+    ["chapters", `${CHAPTERS.length}/${CHAPTERS.length}`],
+    ["residents", h.ok + h.wounded + h.taken + h.cursed],
+    ["guards", h.guards],
+    ["buildings", `${built}/${SITES.length}`],
+    ["levels", levels],
+    ["kills", w.life.kills],
+    ["rescued", w.life.resc],
+    ["waves", w.life.waves],
+    ["trades", w.life.trades],
+    ["grown", w.life.grown],
+  ];
+}
+
 function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const me = w.me;
   const alerts = w
@@ -146,6 +166,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [error, setError] = useState<KingdomErrorCode | null>(null);
   const [roomCode, setRoomCode] = useState<string>("");
   const [hud, setHud] = useState<Hud>(HUD0);
+  const [sound, setSound] = useState(true);
+  useEffect(() => {
+    setSound(soundOn());
+    const unlock = () => unlockSound();
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    return () => window.removeEventListener("pointerdown", unlock);
+  }, []);
   const [link, setLink] = useState(true);
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -266,6 +293,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         onWelcome: (w: WelcomeMsg, re: boolean) => {
           const world = new KingdomWorld(w, performance.now());
           world.onNote = onNote;
+          world.onSfx = (n) => playSfx(n);
           worldRef.current = world;
           setRoomCode(w.code);
           setSoloMode(w.mode === "solo");
@@ -556,6 +584,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("done.title", { n: d.chapter })}>
         <div className={styles.modal}>
           <div className={styles.modalGlow} aria-hidden />
+          {last ? (
+            <div className={styles.victoryBadge} aria-hidden>
+              <Trophy size={34} />
+            </div>
+          ) : null}
           <p className={styles.modalEyebrow}>{last ? t("done.campaignTitle") : t("done.title", { n: d.chapter })}</p>
           <h3>{t(`chapters.list.${d.chapter}.title`)}</h3>
           <div className={styles.reward}>
@@ -569,7 +602,19 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             )}
           </div>
           {last ? (
-            <p className={styles.modalText}>{t("done.campaignText")}</p>
+            <>
+              <p className={styles.modalText}>{t("done.campaignText")}</p>
+              {worldRef.current ? (
+                <ul className={styles.victoryStats} aria-label={t("done.statsTitle")}>
+                  {victoryStats(worldRef.current).map(([k, v]) => (
+                    <li key={k}>
+                      <b>{v}</b>
+                      <span>{t(`done.stat.${k}`)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </>
           ) : (
             <div className={styles.news}>
               <p className={styles.modalText}>{t("done.next", { n: next, name: t(`chapters.list.${next}.title`) })}</p>
@@ -583,7 +628,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             </div>
           )}
           <button type="button" className={styles.primary} onClick={() => setDone(null)}>
-            {t("done.continue")}
+            {last ? t("done.victoryContinue") : t("done.continue")}
           </button>
         </div>
       </div>
@@ -915,6 +960,22 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
       <button type="button" className={`${styles.hudBtn} ${styles.close}`} onClick={leave} aria-label={t("leave")}>
         <X size={20} />
+      </button>
+      <button
+        type="button"
+        className={`${styles.hudBtn} ${styles.soundBtn}`}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => {
+          const v = !sound;
+          setSound(v);
+          setSoundOn(v);
+          unlockSound();
+          if (v) playSfx("fruit");
+        }}
+        aria-pressed={sound}
+        aria-label={sound ? t("sound.off") : t("sound.on")}
+      >
+        {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
       </button>
 
       <div className={styles.task} role="status">

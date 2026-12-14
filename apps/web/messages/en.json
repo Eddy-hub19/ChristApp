@@ -3632,10 +3632,24 @@
       "newLand": "New territory",
       "newSites": "New building sites",
       "newGoals": "New tasks",
-      "campaignTitle": "Great progress!",
-      "campaignText": "You finished every chapter available so far. New chapters are coming soon; keep growing the kingdom.",
+      "campaignTitle": "Victory!",
+      "campaignText": "You completed all 15 chapters and the kingdom is thriving. New chapters will come later and your progress will be kept. Keep building in free mode: wolves still come, residents still need you.",
       "next": "Chapter {n} unlocked: {name}",
-      "claimed": "Reward for this chapter was already claimed"
+      "claimed": "Reward for this chapter was already claimed",
+      "victoryContinue": "Continue development",
+      "statsTitle": "Kingdom stats",
+      "stat": {
+        "chapters": "Chapters",
+        "residents": "Residents",
+        "guards": "Guards",
+        "buildings": "Buildings",
+        "levels": "Building levels",
+        "kills": "Wolves defeated",
+        "rescued": "Sheep rescued",
+        "waves": "Siege waves",
+        "trades": "Trades",
+        "grown": "Lambs grown"
+      }
     },
     "partner": {
       "show": "Partner is away",
@@ -3643,8 +3657,8 @@
       "code": "Code"
     },
     "campaign": "All current chapters complete",
-    "allDone": "All current chapters complete",
-    "allDoneSub": "New chapters are coming soon. Meanwhile upgrade buildings and keep the flock safe.",
+    "allDone": "Free mode",
+    "allDoneSub": "You finished all chapters. Build, upgrade, trade and defend the flock; new chapters will come later.",
     "mode": {
       "solo": "Solo",
       "coop": "Co-op",
@@ -3805,6 +3819,10 @@
       "cursed": "Turning into a wolf: defeat it",
       "lair": "In the lair, {s} s left",
       "m": "m"
+    },
+    "sound": {
+      "on": "Turn sound on",
+      "off": "Turn sound off"
     }
   }
 }

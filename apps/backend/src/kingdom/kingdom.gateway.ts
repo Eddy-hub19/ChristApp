@@ -24,6 +24,11 @@ interface KingdomSocket extends Socket {
  * Namespace `/kingdom`: окремо від `/flock` і чатів, підключається лише при відкритій грі. Та сама авторизація (JWT + кеш користувача).
  * Події: `kc` (своє королівство), `kk` (продовжити останнє), `kj {code}` (за запрошенням), `i [кут, сила]`, `x`.
  */
+/** Лимит пакетов на сокет: пополнение в секунду, ёмкость «ведра», сколько лишних подряд до отключения. */
+const FLOOD_RATE = 40;
+const FLOOD_BURST = 80;
+const FLOOD_KICK = 400;
+
 @WebSocketGateway({ namespace: '/kingdom', cors: { origin: '*' } })
 export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnModuleDestroy {
   private readonly log = new Logger(KingdomGateway.name);
@@ -54,6 +59,25 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
 
   afterInit(ns: Namespace) {
     this.ns = ns;
+    // защита от флуда: у каждого сокета «ведро» на все события (обычный игрок шлёт до ~15 пакетов/с), лишние молча отбрасываются,
+    // а при долгом переполнении соединение закрывается
+    ns.on('connection', (s: KingdomSocket) => {
+      let tokens = FLOOD_BURST;
+      let at = Date.now();
+      let over = 0;
+      s.use((_packet, next) => {
+        const now = Date.now();
+        tokens = Math.min(FLOOD_BURST, tokens + ((now - at) / 1000) * FLOOD_RATE);
+        at = now;
+        if (tokens >= 1) {
+          tokens--;
+          over = 0;
+          next();
+          return;
+        }
+        if (++over > FLOOD_KICK) s.disconnect(true);
+      });
+    });
     ns.use(async (socket: KingdomSocket, next) => {
       try {
         const raw = socket.handshake.auth?.token || socket.handshake.headers?.authorization || '';

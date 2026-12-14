@@ -336,4 +336,15 @@ describe("KingdomWorld: этап 3", () => {
     const solo = new KingdomWorld(base({ mode: "solo" }), 0);
     expect(solo.goalProgress({ kind: "siege", need: 3 }).need).toBe(2);
   });
+
+  it("звуки: рубка/добыча/плоды, удар, укус, рождение, спасение, глава; итоги жизни из C", () => {
+    const w = new KingdomWorld(base({ life: { kills: 2 } as any }), 0);
+    const got: string[] = [];
+    w.onSfx = (s) => got.push(s);
+    const tree = w.map.nodes.findIndex((n) => n.kind === "tree");
+    const rock = w.map.nodes.findIndex((n) => n.kind === "rock");
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["h", 0, tree, 1], ["h", 0, rock, 1], ["h", 1, tree, 1], ["z", 0, 1], ["b", 0, 5], ["B", 0], ["N", 90, 1, 0], ["F", 2, 1, 0, 0], ["C", 12, 40, 7, 3, 5, 3]] }, 0);
+    expect(got).toEqual(["chop", "mine", "sword", "hurt", "build", "birth", "rescue", "chapter"]);
+    expect(w.life).toEqual({ kills: 40, resc: 7, trades: 3, grown: 5, waves: 3 });
+  });
 });

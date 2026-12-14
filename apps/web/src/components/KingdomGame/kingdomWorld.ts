@@ -1,3 +1,4 @@
+import type { Sfx } from "./kingdomSound";
 import {
   PLAYER_SPEED,
   SOLID_RADIUS,
@@ -135,6 +136,8 @@ export interface WelcomeMsg {
   residents?: number[][];
   /** Серверный тик на момент welcome (шкала времени жителей и патруля). */
   tick?: number;
+  /** Итоги за всё время: [убито волков, спасено, обменов, выросло малышей, волн осады]. */
+  life?: Record<string, number>;
   /** Стражники: [id, x, y, hp, состояние, режим]. */
   guards?: number[][];
   /** Здоровье строений обороны: [site, hp, max]. */
@@ -226,7 +229,7 @@ export interface SiteView {
 
 /** Короткоживучі ефекти (частинки, плаваючі значки). Кількість обмежена. */
 export interface Fx {
-  kind: "chip" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg";
+  kind: "chip" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop";
   x: number;
   y: number;
   /** Для fly: куди летить (світові координати). */
@@ -334,6 +337,10 @@ export class KingdomWorld {
   /** Лічильник кадрів для чергування. */
   lastNow = 0;
   onNote?: (n: Note) => void;
+  /** Звуковые события (только своя овечка и общие события королевства). */
+  onSfx?: (s: Sfx) => void;
+  /** Итоги за всё время (экран победы). */
+  life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
   stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0 };
   /** Жители королевства (все; показываются первые POP.active, малыши первыми). */
@@ -371,6 +378,7 @@ export class KingdomWorld {
     if (w.stats) this.setStats(w.stats);
     this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0 }));
     this.popCapServer = w.popCap ?? 0;
+    if (w.life) this.life = { kills: w.life.kills ?? 0, resc: w.life.resc ?? 0, trades: w.life.trades ?? 0, grown: w.life.grown ?? 0, waves: w.life.waves ?? 0 };
     if (typeof w.tick === "number") this.off = now - w.tick * TICK_MS;
     this.guards = (w.guards ?? []).map((g) => ({ id: g[0], x: g[1], y: g[2], tx: g[1], ty: g[2], hp: g[3], st: g[4], mode: g[5] ?? 0 }));
     for (const [id, hp] of w.structs ?? []) if (id >= 0 && id < this.structHp.length) this.structHp[id] = hp;
@@ -668,6 +676,7 @@ export class KingdomWorld {
         w = { id, boss: code === 1, kind, carry: this.residents.find((r) => r.carrier === id)?.id ?? 0, maxHp: Math.max(hp, 1), x, y, track: new Track(), hp, ang: 0, hurtUntil: 0, kx: 0, ky: 0, kickAt: -1e9 };
         w.track.push(-1e12, x, y, false);
         this.wolves.set(id, w);
+        if (st !== null) this.onSfx?.("wolf");
       } else {
         const prev = w.track;
         if (st !== null) {
@@ -734,6 +743,7 @@ export class KingdomWorld {
         }
         const p = this.players[slot];
         if (p) this.pushFx({ kind: "fly", x: n.x, y: n.y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now, life: 320, code });
+        if (slot === this.you) this.onSfx?.(n.kind === "tree" ? "chop" : n.kind === "rock" || n.kind === "ore" ? "mine" : "fruit");
         break;
       }
       case "n":
@@ -748,6 +758,7 @@ export class KingdomWorld {
         break;
       }
       case "B": {
+        this.onSfx?.("build");
         const id = e[1] as number;
         const st = this.sites[id];
         if (st) {
@@ -804,6 +815,8 @@ export class KingdomWorld {
       case "C": {
         const prev = this.chapter;
         this.chapter = e[1] as number;
+        if (e.length >= 7) this.life = { kills: e[2] as number, resc: e[3] as number, trades: e[4] as number, grown: e[5] as number, waves: e[6] as number };
+        this.onSfx?.("chapter");
         this.walk = walkRects(this.chapter);
         for (const t of TERRITORIES) {
           if (t.chapter > prev && t.chapter <= this.chapter) {
@@ -816,6 +829,7 @@ export class KingdomWorld {
       }
       case "z": {
         const p = this.players[e[1] as number];
+        if (e[1] === this.you) this.onSfx?.("sword");
         // свой замах уже показан сразу по нажатию
         if (p && !(p.slot === this.you && now - p.swingAt < 350)) {
           p.swingAt = now;
@@ -849,6 +863,7 @@ export class KingdomWorld {
         this.residentsRev++;
         const d = SITES[home];
         if (d) this.pushFx({ kind: "star", x: d.x, y: d.y + 40, vx: 0, vy: -60, born: now, life: 700 });
+        this.onSfx?.("birth");
         this.onNote?.({ kind: "newResident", kid: kid === 1 });
         break;
       }
@@ -910,6 +925,7 @@ export class KingdomWorld {
         break;
       }
       case "b":
+        if (e[1] === this.you) this.onSfx?.("hurt");
         this.onNote?.({ kind: "bite", slot: e[1] as number });
         break;
       case "r": {
@@ -949,7 +965,11 @@ export class KingdomWorld {
           r.until = 0;
           this.residentsRev++;
           const w = this.wolves.get(e[2] as number);
-          if (w) w.carry = r.id;
+          if (w) {
+            w.carry = r.id;
+            // житель на глазах запрыгивает волку на спину
+            if (this.residentAt(r, this.srvNow(now))) this.pushFx({ kind: "hop", x: RESIDENT_POS.x, y: RESIDENT_POS.y, x2: w.x, y2: w.y, vx: 0, vy: 0, born: now, life: 450, n: r.kid ? 1 : 0 });
+          }
           this.onNote?.({ kind: "grabbed", id: r.id, lair: r.lair });
         }
         break;
@@ -976,6 +996,7 @@ export class KingdomWorld {
           const y = (e[4] as number) || SITES[r.home]?.y || 0;
           this.pushFx({ kind: "ring", x, y, vx: 0, vy: 0, born: now, life: 900 });
           this.pushFx({ kind: "star", x, y, vx: 0, vy: -60, born: now, life: 800 });
+          this.onSfx?.("rescue");
           this.onNote?.({ kind: "freed", id: r.id, how: e[2] as number });
         }
         break;

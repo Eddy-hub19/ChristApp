@@ -223,5 +223,44 @@ describe('KingdomGateway: два реальных сокета', () => {
     expect(r.welcome('ga').residents[0].length).toBe(8);
     expect(typeof r.welcome('ga').tick).toBe('number');
   });
+
+  it('флуд пакетами ограничивается, а нормальный игрок не страдает', async () => {
+    const a = await connect('fa');
+    const wa = once(a, 'w');
+    a.emit('kc', { skin: 0, mode: 'solo', name: 'F' });
+    await wa;
+    let calls = 0;
+    const mgr = gw.manager as any;
+    const orig = mgr.use.bind(mgr);
+    mgr.use = (...args: unknown[]) => {
+      calls++;
+      return orig(...args);
+    };
+    for (let i = 0; i < 300; i++) a.emit('u', [1, 'D']);
+    await wait(500);
+    mgr.use = orig;
+    expect(calls).toBeLessThan(150);
+    expect(calls).toBeGreaterThan(0);
+    // затяжной флуд обрывает соединение
+    for (let i = 0; i < 1500; i++) a.emit('u', [1, 'D']);
+    await wait(300);
+    expect(a.connected).toBe(false);
+    // обычный темп (20 пакетов/с) проходит целиком
+    const b = await connect('fb');
+    const wb = once(b, 'w');
+    b.emit('kc', { skin: 0, mode: 'solo', name: 'F2' });
+    await wb;
+    let ok = 0;
+    mgr.use = (...args: unknown[]) => {
+      ok++;
+      return orig(...args);
+    };
+    for (let i = 0; i < 20; i++) {
+      b.emit('u', [1, 'D']);
+      await wait(50);
+    }
+    mgr.use = orig;
+    expect(ok).toBe(20);
+  });
 });
 

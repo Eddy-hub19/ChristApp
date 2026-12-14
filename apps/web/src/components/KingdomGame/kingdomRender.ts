@@ -251,8 +251,13 @@ export class KingdomRenderer {
     for (const w of world.wolves.values()) this.add(w.x + w.y + 2, 3, w.id, w);
     const srvT = world.srvNow(now);
     const shown = world.shownResidents();
+    this.warn.clear();
     for (let v = 0; v < shown.length; v++) {
-      if (world.residentAt(shown[v], srvT)) this.add(RESIDENT_POS.x + RESIDENT_POS.y + 2, 4, v, null, RESIDENT_POS.x, RESIDENT_POS.y, RESIDENT_POS.a);
+      if (world.residentAt(shown[v], srvT)) {
+        // волк-похититель приближается к овечке: над ней «!», игрок видит, кого спасать
+        if (shown[v].st === 0) for (const w of world.wolves.values()) if (w.kind === "kidnapper" && !w.carry && Math.hypot(w.x - RESIDENT_POS.x, w.y - RESIDENT_POS.y) < 330) this.warn.add(shown[v].id);
+        this.add(RESIDENT_POS.x + RESIDENT_POS.y + 2, 4, v, null, RESIDENT_POS.x, RESIDENT_POS.y, RESIDENT_POS.a);
+      }
     }
     for (let l = 0; l < LAIRS.length; l++) {
       if (world.chapter < LAIRS[l].chapter || !world.territoryOpen(LAIRS[l].territory)) continue;
@@ -360,6 +365,7 @@ export class KingdomRenderer {
       default: {
         const r = world.shownResidents()[it.i];
         this.villager(it.vx, it.vy, it.va, now, r?.kid ?? false, r?.st === RES_WOUNDED);
+        if (r && this.warn.has(r.id)) this.alarm(it.vx, it.vy, now);
       }
     }
   }
@@ -981,6 +987,29 @@ export class KingdomRenderer {
     if (wounded) this.redCross(X, Y - r * 1.35, 5 * z);
   }
 
+  private warn = new Set<number>();
+
+  /** Тревожный «!» над овечкой, к которой бежит похититель. */
+  private alarm(x: number, y: number, now: number) {
+    const c = this.ctx;
+    const z = this.zoom;
+    const { X, Y } = this.scr(x, y);
+    const bob = Math.sin(now / 120) * 2 * z;
+    const cy = Y - 34 * z + bob;
+    c.fillStyle = "#e5534b";
+    c.strokeStyle = "#fff";
+    c.lineWidth = 2 * z;
+    c.beginPath();
+    c.arc(X, cy, 9 * z, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.fillStyle = "#fff";
+    c.font = `900 ${13 * z}px system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("!", X, cy + 0.5 * z);
+  }
+
   /** Красный крест «ранен» над жителем. */
   private redCross(X: number, Y: number, s: number) {
     const c = this.ctx;
@@ -1121,6 +1150,12 @@ export class KingdomRenderer {
         c.lineTo(a.X + (b.X - a.X) * e, a.Y - 120 * z + (b.Y - a.Y + 120 * z) * e);
         c.stroke();
         c.globalAlpha = 1;
+      } else if (f.kind === "hop" && f.x2 !== undefined && f.y2 !== undefined) {
+        // прыжок захваченного на спину волку
+        const e = t * t * (3 - 2 * t);
+        const x = f.x + (f.x2 - f.x) * e;
+        const y = f.y + (f.y2 - f.y) * e - Math.sin(t * Math.PI) * 26;
+        this.villager(x, y, 0, now, f.n === 1, false, true);
       } else if (f.kind === "ring") {
         const { X, Y } = this.scr(f.x, f.y);
         c.strokeStyle = `rgba(255,236,140,${1 - t})`;

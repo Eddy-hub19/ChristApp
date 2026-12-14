@@ -191,3 +191,14 @@ Welcome: `stats [w,s,f,i,kills,boss]`, `sites[].level/stock`, `chapter` 1-7, в�
 * **Карта**: острова 5 и 6 (узлы дописаны в конец, индексы 145+; хеши первых 121 и 145 узлов не изменились, около логова деревьев нет).
 * **Интерфейс**: плашка похищения в панели цели (номер овечки, у кого, таймер, стрелка и расстояние), счётчики здоровых/раненых/пленных/проклятых/стражников, индикатор волны осады, ночное затемнение, полоски здоровья строений, панель казармы, указатель к носильщику/логову, тёмная палитра островов 5-6. Тексты ru/ua/en.
 * **Нагрузка** (50 комнат, `kingdom-stage3-bench.ts`): ранняя глава 0.0039 мс/комнату/тик, глава 9 0.0100, глава 14 (все здания 3 ур., 20 жителей, 3 стражника, 8 волков, пленные) 0.0146 мс (≈0.15% ядра на комнату), трафик 2.1 KiB/с на комнату в бою против 0.6 в покое. `kingdom-load.ts sim/net` совпадает с этапом 2 (CPU 5.0% на 25 комнат, ~860 Б/с на игрока, event loop p95 2 мс).
+
+## Polish and release preparation
+
+- **Natural abduction.** In goal chapters 11 and 13 a scripted kidnapper spawns ~380 px from a healthy resident, runs up and grabs it (the client shows a red "!" alarm and a hop onto the wolf). After two scripted kidnappers are killed before grabbing, the next one grabs instantly so the chapter can never stall.
+- **Rescue and kill credit.** Every kill (player, tower or guard) counts toward `kills`/`kk`/`alpha`; every freeing counts once toward `resc` (the early return on a non-captive state blocks double counting).
+- **Lifetime totals.** `life = {kills, resc, trades, grown, waves}` is persisted (optional field of `PersistedRoom` v1), sent in `welcome` and in the `C` event; the victory screen shows them.
+- **Campaign end.** After chapter 15 the victory screen shows kingdom statistics and a "continue" button. Free mode keeps building, gathering, trade, growth, raids and rescues. New chapters are added by extending `CHAPTERS` (server) and `CAMPAIGN_DONE` (client; the mirror test enforces it) — progress is not reset.
+- **Sound.** `kingdomSound.ts`: WebAudio-synthesised effects, per-sound throttling, on/off switch persisted in `localStorage` (`kingdom.sound`).
+- **Flood protection.** Per-socket token bucket in the gateway (40 packets/s, burst 80); excess packets are dropped, sustained flooding disconnects.
+- **Tools.** `scripts/kingdom-pg-check.ts` (real PostgreSQL checks), `KLOAD_LATE=1` for `kingdom-load.ts net` (late-chapter rooms: chapter 14, level-3 buildings, guards, captives, 8 wolves).
+- **Audit numbers.** 25 rooms / 50 players through real Socket.IO: baseline 4.5% core, ~0.84 KB/s per player; late chapters 7.8% core, ~2.6 KB/s per player.
