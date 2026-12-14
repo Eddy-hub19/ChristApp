@@ -1,8 +1,10 @@
 import { NEEDS, RES_OK, RES_WOUNDED } from "./kingdomMap";
 
 /** 8 цветов шерсти жителей: цвет и имя постоянны для id (чистые функции, на сервере не хранятся). */
-export const WOOL_COLORS = ["#f4f1ea", "#e9d9b0", "#d9a86c", "#b97d4a", "#8a8d96", "#f0b6c4", "#bcd8ee", "#c8b6e6"] as const;
-export const WOOL_NAMES = ["white", "cream", "sand", "brown", "grey", "pink", "blue", "lilac"] as const;
+/** Цвета берём у бесплатных скинов овечек: номер скина и цвет шерсти для плашки в панели. */
+export const WOOL_SKINS = [0, 1, 2, 3, 4, 5, 11, 6] as const;
+export const WOOL_COLORS = ["#f6f1e7", "#f7c6d3", "#bcd8f5", "#fbe69a", "#bfeacb", "#d9c8f2", "#f9c89a", "#fff3df"] as const;
+export const WOOL_NAMES = ["white", "pink", "blue", "yellow", "green", "lilac", "peach", "cream"] as const;
 export const residentColor = (id: number): number => ((id * 5 + 3) >>> 0) % WOOL_COLORS.length;
 
 const NAMES_RU = ["Ася", "Бим", "Веся", "Гоша", "Дуся", "Ёжка", "Жужа", "Зоя", "Ися", "Кузя", "Лиля", "Мося", "Ника", "Оля", "Пуша", "Роза", "Сима", "Тоша", "Уля", "Фима", "Хоня", "Цып", "Чара", "Шура", "Юла", "Яся", "Белка", "Милка", "Снежа", "Тучка", "Облако", "Пенка"];

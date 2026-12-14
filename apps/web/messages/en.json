@@ -3429,6 +3429,7 @@
       "siegeWave": "Wave {n}/{total}",
       "day": "Day {n}",
       "marketOpen": "Market open (8:00-18:00)",
+      "emote": "Emotion",
       "marketClosed": "Market closed: open 8:00-18:00"
     },
     "task": {
@@ -3487,6 +3488,9 @@
       "open": "Chapters",
       "title": "Chapters",
       "sub": "Ten stages of growing the kingdom (more are coming)",
+      "teaser16Title": "Silence in the Kingdom",
+      "teaser16Goal": "Something happened after the battle… find the missing residents",
+      "soon": "Soon",
       "after": "More chapters are coming soon. Meanwhile keep growing the kingdom.",
       "list": {
         "1": {
@@ -3846,12 +3850,12 @@
       "pp_night": "Everyone rests at night",
       "pp_color_white": "white",
       "pp_color_cream": "cream",
-      "pp_color_sand": "sand",
-      "pp_color_brown": "ginger",
-      "pp_color_grey": "grey",
       "pp_color_pink": "pink",
       "pp_color_blue": "blue",
-      "pp_color_lilac": "lilac"
+      "pp_color_lilac": "lilac",
+      "pp_color_yellow": "yellow",
+      "pp_color_green": "green",
+      "pp_color_peach": "peach"
     },
     "alert": {
       "title": "Sheep #{n} abducted",

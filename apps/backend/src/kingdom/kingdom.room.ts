@@ -24,6 +24,7 @@ import {
   STORAGE_BAG_LEVELS,
   ALPHA,
   NEEDS,
+  EMOTES,
   JOBS,
   jobSlots,
   WELL,
@@ -109,6 +110,8 @@ export interface Player {
   hp: number;
   /** Коли оживе (0 - жива). */
   deadUntil: number;
+  /** Когда игрок последний раз показал эмоцию (мс симуляции). */
+  emoteAt: number;
   hurtAt: number;
   regenAt: number;
   /** Меч в руке: без него не бьёт (ни кнопкой, ни автоударом). Не сохраняется: при входе меч всегда в руке. */
@@ -612,6 +615,7 @@ export class KingdomRoom {
       armed: true,
       hp: KINGDOM.player.maxHp,
       deadUntil: 0,
+      emoteAt: -1e9,
       hurtAt: -1e9,
       regenAt: 0,
       inAt: 0,
@@ -1332,6 +1336,18 @@ export class KingdomRoom {
    * Выбросить из рюкзака (без склада): `code` - код ресурса или '*' (всё), `n` - сколько (0 или не задано - весь этот ресурс).
    * Ресурсы просто исчезают. Проверяет только сервер: чужой рюкзак и несуществующие коды не затрагиваются.
    */
+  /** Эмоция игрока над овечкой: рассылаем только номер, не чаще `cooldownMs`. */
+  emote(uid: string, id: unknown): UseResult {
+    const slot = this.slotOf(uid);
+    const p = this.players[slot];
+    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (typeof id !== 'number' || !Number.isInteger(id) || id < 0 || id >= EMOTES.count) return 'bad';
+    if (this.time < p.emoteAt + EMOTES.cooldownMs) return 'cooldown';
+    p.emoteAt = this.time;
+    this.emit('Em', slot, id);
+    return 'ok';
+  }
+
   drop(uid: string, code: unknown, n?: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online || p.deadUntil > 0) return 'bad';

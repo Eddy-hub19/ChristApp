@@ -1,4 +1,5 @@
 import type { Sfx } from "./kingdomSound";
+import { EMOTE } from "./kingdomEmotes";
 import {
   CLOCK,
   dayOf,
@@ -364,6 +365,8 @@ export class KingdomWorld {
   residents: ResidentView[] = [];
   /** Меняется при любом изменении состава жителей (рендерер пересобирает список показываемых). */
   residentsRev = 0;
+  /** Эмоции игроков: слот -> номер и локальное время окончания. */
+  emotes = new Map<number, { id: number; until: number }>();
   popCapServer = 0;
   /** Стражники, здоровье строений обороны (-1 нет), осада и затемнение ночи (0..1, плавно). */
   guards: GuardView[] = [];
@@ -996,6 +999,10 @@ export class KingdomWorld {
           r.hp = e[2] as number;
           if (this.residentAt(r, this.srvNow(now))) this.pushFx({ kind: "dmg", x: RESIDENT_POS.x, y: RESIDENT_POS.y, vx: 0, vy: -46, born: now, life: 700, n: e[3] as number });
         }
+        break;
+      }
+      case "Em": {
+        if (typeof e[2] === "number" && e[2] >= 0 && e[2] < EMOTE.count) this.emotes.set(e[1] as number, { id: e[2], until: now + EMOTE.showMs });
         break;
       }
       case "Ns": {

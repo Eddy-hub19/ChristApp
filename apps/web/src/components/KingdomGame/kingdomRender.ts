@@ -1,6 +1,8 @@
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
+import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
+import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite,
@@ -355,7 +357,7 @@ export class KingdomRenderer {
         break;
       case 2: {
         const p = it.o as PlayerView;
-        this.sheep(A, p, p.slot === world.you, now);
+        this.sheep(A, p, p.slot === world.you, now, world);
         break;
       }
       case 3:
@@ -369,7 +371,9 @@ export class KingdomRenderer {
         break;
       default: {
         const r = world.shownResidents()[it.i];
-        this.villager(it.vx, it.vy, it.va, now, r?.kid ?? false, r?.st === RES_WOUNDED);
+        const rv = r;
+        const emo = rv ? npcEmote(rv, rv.kid ? POP.hpKid : POP.hpAdult, world.windups.has(rv.id), world.clockMs(now)) : -1;
+        this.villager(it.vx, it.vy, it.va, now, rv?.kid ?? false, rv?.st === RES_WOUNDED, false, rv ? WOOL_SKINS[residentColor(rv.id)] : 1, emo);
         if (r && this.warn.has(r.id)) this.alarm(it.vx, it.vy, now, this.warn.get(r.id)! - now);
       }
     }
@@ -729,7 +733,7 @@ export class KingdomRenderer {
     c.fill();
   }
 
-  private sheep(A: Assets, p: PlayerView, mine: boolean, now: number) {
+  private sheep(A: Assets, p: PlayerView, mine: boolean, now: number, world: KingdomWorld) {
     const c = this.ctx;
     const z = this.zoom;
     const { X, Y } = this.scr(p.x, p.y);
@@ -770,6 +774,11 @@ export class KingdomRenderer {
     c.fillStyle = "#2c3b2a";
     c.fillText(label, X, ty + 0.5);
     if (p.hp < MAX_HP) this.hearts(p.hp, X, ty - 17 * z, z);
+    const em = world.emotes.get(p.slot);
+    if (em && em.until > now) {
+      const k = Math.min(1, (em.until - now) / 400, (now - (em.until - EMOTE.showMs)) / 150 + 0.2);
+      drawEmote(c, em.id, X, ty - (p.hp < MAX_HP ? 46 : 28) * z, 26 * z * (0.8 + 0.2 * Math.min(1, k)), Math.max(0, Math.min(1, k)));
+    }
   }
 
   /** Маленькие сердечки над раненой овечкой: 5 штук, по половинкам. */
@@ -978,7 +987,7 @@ export class KingdomRenderer {
     c.fill();
   }
 
-  private villager(x: number, y: number, a: number, now: number, kid = false, wounded = false, still = false) {
+  private villager(x: number, y: number, a: number, now: number, kid = false, wounded = false, still = false, skin = 1, emo = -1) {
     const c = this.ctx;
     const z = this.zoom;
     const { X, Y } = this.scr(x, y);
@@ -989,9 +998,10 @@ export class KingdomRenderer {
     c.translate(X, Y);
     c.scale(1, 0.86);
     if (wounded) c.globalAlpha = 0.6;
-    drawCreatureCached(c, 1, 0, 0, r, this.screenAngle(a), still ? 0 : now / 220, 1, 1, this.dpr, now / 1000);
+    drawCreatureCached(c, skin, 0, 0, r, this.screenAngle(a), still ? 0 : now / 220, 1, 1, this.dpr, now / 1000);
     c.restore();
     if (wounded) this.redCross(X, Y - r * 1.35, 5 * z);
+    if (emo >= 0) drawEmote(c, emo, X, Y - r * 1.6 - 10 * z, 20 * z, 0.95);
   }
 
   /** Красный круг на земле перед ударом босса по площади: мигает и «заполняется» к моменту удара. */

@@ -158,6 +158,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("dr", n > 0 ? [code, n] : [code]);
   }
 
+  /** Показать эмоцию над овечкой: только номер. */
+  emote(id: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("em", [id]);
+  }
+
   /** Съесть плод из рюкзака (a/p/b): лечит. */
   eat(code: string) {
     if (this.socket.connected && this.joined) this.socket.emit("y", code);

@@ -429,4 +429,14 @@ describe("KingdomWorld: этап 3", () => {
     expect(got).toEqual(["chop", "mine", "sword", "hurt", "build", "birth", "rescue", "chapter"]);
     expect(w.life).toEqual({ kills: 40, resc: 7, trades: 3, grown: 5, waves: 3 });
   });
+
+  it("1.2: Em показывает эмоцию 2.6 с, Ns и Jb обновляют жителей, плохой номер игнорируется", () => {
+    const w = new KingdomWorld(welcome({ residents: [[1, 0, 0, 0, 4, 0, 0, 0, 80, 80, 0]] }), 0);
+    expect(w.residents[0]).toMatchObject({ food: 80, water: 80, job: 0 });
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["Em", 1, 8], ["Em", 0, 99], ["Ns", 1, 33, 12, 3], ["Jb", 1, 2]] }, 100);
+    expect(w.emotes.get(1)).toMatchObject({ id: 8 });
+    expect(w.emotes.get(1)!.until).toBeGreaterThan(100 + 2000);
+    expect(w.emotes.has(0)).toBe(false);
+    expect(w.residents[0]).toMatchObject({ food: 33, water: 12, hp: 3, job: 2 });
+  });
 });

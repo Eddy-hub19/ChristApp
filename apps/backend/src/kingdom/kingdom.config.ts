@@ -483,6 +483,9 @@ export const JOBS: Record<number, { building: BuildingType; weight: number }> = 
 /** Мест у профессии: 1 + уровень здания. */
 export const jobSlots = (level: number): number => 1 + Math.max(1, level);
 
+/** 1.2: эмоции. По сети идёт только номер (0..count-1); картинки берёт клиент. Лимит частоты на игрока. */
+export const EMOTES = { count: 16, cooldownMs: 1200, showMs: 2600 } as const;
+
 /** Колодец: за одно действие в рюкзак набирается до стольких единиц воды. */
 export const WELL = { fill: 8 } as const;
 

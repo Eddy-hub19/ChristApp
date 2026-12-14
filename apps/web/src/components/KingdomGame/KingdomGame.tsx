@@ -26,6 +26,7 @@ import {
   type KingdomListItem,
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
+import { EMOTE, EMOTE_NAMES, emoteGlyph } from "./kingdomEmotes";
 import { CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { playSfx, setSoundOn, soundOn, unlockSound } from "./kingdomSound";
@@ -198,6 +199,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [panelSite, setPanelSite] = useState<number | null>(null);
   // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
   const [bagOpen, setBagOpen] = useState(false);
+  const [emoteOpen, setEmoteOpen] = useState(false);
+  const emoteAt = useRef(0);
   const [bagCode, setBagCode] = useState<string | null>(null);
   const [bagN, setBagN] = useState(1);
   const [bagAsk, setBagAsk] = useState(false);
@@ -966,6 +969,17 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               </li>
             );
           })}
+          {/* 1.2: глава 16 откроется только после сюжетного события главы 15; пока закрытая заставка */}
+          <li className={`${styles.chapter} ${styles.ch_locked}`}>
+            <span className={styles.chNum}>
+              <Lock size={14} />
+            </span>
+            <div className={styles.chBody}>
+              <b>{t("chapters.teaser16Title")}</b>
+              <span>{t("chapters.teaser16Goal")}</span>
+              <em>{t("chapters.soon")}</em>
+            </div>
+          </li>
         </ol>
         <p className={styles.note}>{t("chapters.after")}</p>
       </div>
@@ -1112,10 +1126,34 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         <button type="button" className={`${styles.pill} ${styles.pillBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
           <Backpack size={14} /> {hud.carried}/{hud.cap}
         </button>
+        <button type="button" className={`${styles.pill} ${styles.pillBtn}`} title={t("hud.emote")} aria-label={t("hud.emote")} aria-expanded={emoteOpen} onClick={() => { setEmoteOpen((v) => !v); setBagOpen(false); }}>
+          <span aria-hidden>😊</span>
+        </button>
         <button type="button" className={styles.hudBtn} onClick={() => setScreen("chapters")} aria-label={t("chapters.open")}>
           <BookOpen size={18} />
         </button>
       </div>
+
+      {emoteOpen ? (
+        <div className={styles.emotes} role="dialog" aria-label={t("hud.emote")} onPointerDown={(e) => e.stopPropagation()}>
+          {Array.from({ length: EMOTE.count }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={EMOTE_NAMES[i]}
+              onClick={() => {
+                const nowT = performance.now();
+                if (nowT - emoteAt.current < EMOTE.cooldownMs) return;
+                emoteAt.current = nowT;
+                clientRef.current?.emote(i);
+                setEmoteOpen(false);
+              }}
+            >
+              {emoteGlyph(i)}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {bagOpen ? (() => {
         const rows = STORE_RES.map(({ code }) => ({ code, n: worldRef.current?.carriedOf(code) ?? 0 })).filter((r) => r.n > 0);

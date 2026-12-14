@@ -187,6 +187,13 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
+  /** Эмоция над овечкой: `[id]`; шлём только номер. */
+  @SubscribeMessage('em')
+  emote(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const code = this.manager.emote(c.id, Array.isArray(b) ? b[0] : b);
+    if (code !== 'ok' && code !== 'cooldown') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('y')
   eat(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const code = this.manager.eat(c.id, b);
