@@ -210,3 +210,14 @@ Welcome: `stats [w,s,f,i,kills,boss]`, `sites[].level/stock`, `chapter` 1-7, Ð²Ð
 - **Abduction:** a kidnapper stops next to the resident and shows "!" for 3 s (`J`/`j` events); a sword hit cancels it (the wolf retreats for 8 s). A story kidnapper after two misses is "committed" (cannot be cancelled) so chapters 11/13 never stall. Carrier speed -30%, 60 s immunity after rescue, last 3 abducted residents are skipped while others exist, longer cooldowns.
 - **Alpha (chapter 15):** hp 44 (solo x0.65). Below 60%: summons helpers (3 co-op / 1 solo) and slams an area with a 1.3 s ground telegraph (`Z` event), the target is random so both players are threatened. Below 30%: rage (+25% speed, slams every 6 s).
 - **Measured** (`kingdom-load.ts`): sim 50 rooms 0.254 ms/tick; net 25 rooms 5.1% core, 842 B/s per player; late chapters (`KLOAD_LATE=1`) 7.9% core, 2.6 KB/s per player.
+
+## 1.2, stage 2: clock, living population, health, emotions
+
+- **Clock**: day = 12 real minutes (`CLOCK.dayMs`), shared `clock()`, stops with no players online; market 08:00-18:00; residents sleep at night, guards patrol; lit windows. Old saves start at 07:00.
+- **Needs** (`NEEDS`, one aggregated pass every 5 s, no per-resident timers): food/water 0..100, digest `Ns` every 8 s. Hunger or thirst below 25 halves work and stops kid growth; nobody dies of it.
+- **Health only from food**: all free regeneration removed (players, residents, guards). Residents eat from storage on their own; players feed from the backpack/storage (`F`), water via the well or storage (`W`). House rest costs stored food.
+- **Water**: well (site 14, chapter 2, goal of chapter 8) fills the backpack with 8 units (`w`); river comes in stage 3.
+- **Professions** (`JOBS`: woodcutter, farmer, baker): `j` op in a house, slots = 1 + building level, weight 2.5 at the matching building by day. New professions unlock with their mechanics.
+- **House panel**: per resident name, wool color (8, from id), age, hearts, food, water, mood, profession.
+- **Emotions**: 16 ids, socket `em [id]` -> event `Em [slot, id]` (id only, 1.2 s rate limit per player, 2.6 s display). NPC emotions are derived on the client from needs/time (no network). Art: optional 4x4 sheet `public/kingdom/emotions.png` (cells in `EMOTE_NAMES` order); until it exists the client draws emoji glyphs.
+- **Chapter 16 "Silence in the Kingdom"** is only a locked teaser; it opens after the chapter-15 story event (stage 3+). The old time-of-day chapter 16 is not implemented.
