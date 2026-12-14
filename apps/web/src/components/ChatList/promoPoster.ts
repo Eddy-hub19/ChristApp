@@ -26,16 +26,38 @@ export function dayNumber(d: Date): number {
 
 const BASE_DAY = 20_000;
 
-/** Постер дня: «случайный», но один и тот же весь день у всех и никогда не повторяет вчерашний (цепочка от фиксированной даты). */
-export function posterForDay(day: number): PromoPoster {
-  const h = (n: number) => {
-    let x = (n ^ 0x9e3779b9) >>> 0;
-    x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
-    x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
-    return (x ^ (x >>> 16)) >>> 0;
-  };
-  const n = PROMO_POSTERS.length;
-  let idx = h(BASE_DAY) % n;
-  for (let d = BASE_DAY + 1; d <= day; d++) idx = (idx + 1 + (h(d) % (n - 1))) % n;
-  return PROMO_POSTERS[idx];
+const hash = (n: number) => {
+  let x = (n ^ 0x9e3779b9) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+  return (x ^ (x >>> 16)) >>> 0;
+};
+
+/** Элемент дня из списка: «случайный», но один и тот же весь день у всех и никогда не повторяет вчерашний (цепочка от фиксированной даты). */
+function pickForDay<T>(list: readonly T[], day: number, salt: number): T {
+  const n = list.length;
+  let idx = hash(BASE_DAY + salt) % n;
+  for (let d = BASE_DAY + 1; d <= day; d++) idx = (idx + 1 + (hash(d + salt) % (n - 1))) % n;
+  return list[idx];
 }
+
+export const posterForDay = (day: number): PromoPoster => pickForDay(PROMO_POSTERS, day, 0);
+
+/** Правая плашка: раздел приложения. */
+export type PromoSectionId = "bible" | "memorize" | "cinema" | "music";
+
+export interface PromoSection {
+  id: PromoSectionId;
+  href: string;
+  titleKey: string;
+  textKey: string;
+}
+
+export const PROMO_SECTIONS: readonly PromoSection[] = [
+  { id: "bible", href: "/bible", titleKey: "bibleTitle", textKey: "bibleText" },
+  { id: "memorize", href: "/bible?tab=memorize", titleKey: "memorizeTitle", textKey: "memorizeText" },
+  { id: "cinema", href: "/cinema", titleKey: "cinemaTitle", textKey: "cinemaText" },
+  { id: "music", href: "/music", titleKey: "musicTitle", textKey: "musicText" },
+];
+
+export const sectionForDay = (day: number): PromoSection => pickForDay(PROMO_SECTIONS, day, 7919);

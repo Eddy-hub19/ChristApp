@@ -11,8 +11,8 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react";
 import Image from "next/image";
-import { BookOpen, Gamepad2, Headphones, ShieldCheck } from "lucide-react";
-import { PROMO_POSTERS, dayNumber, posterForDay, type PromoPoster } from "@/components/ChatList/promoPoster";
+import { BookOpen, Clapperboard, Gamepad2, GraduationCap, Headphones, ShieldCheck, type LucideIcon } from "lucide-react";
+import { PROMO_POSTERS, PROMO_SECTIONS, dayNumber, posterForDay, sectionForDay, type PromoPoster, type PromoSection } from "@/components/ChatList/promoPoster";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@/hooks/useAuth";
 import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
@@ -105,6 +105,13 @@ function toRenderText(value: unknown, fallback = ""): string {
   return fallback;
 }
 
+const SECTION_ICONS: Record<PromoSection["id"], LucideIcon> = {
+  bible: BookOpen,
+  memorize: GraduationCap,
+  cinema: Clapperboard,
+  music: Headphones,
+};
+
 const SHOW_CHAT_LIST_SEARCH = false;
 
 const ChatList = ({
@@ -124,8 +131,11 @@ const ChatList = ({
   const [nowMs, setNowMs] = useState(() => Date.now());
   // Постер плашки «Отара» меняется каждый день; выбор после монтирования, чтобы не ломать гидрацию.
   const [poster, setPoster] = useState<PromoPoster>(PROMO_POSTERS[0]);
+  const [section, setSection] = useState<PromoSection>(PROMO_SECTIONS[0]);
   useEffect(() => {
-    setPoster(posterForDay(dayNumber(new Date())));
+    const day = dayNumber(new Date());
+    setPoster(posterForDay(day));
+    setSection(sectionForDay(day));
   }, []);
   const [isUserPickerOpen, setIsUserPickerOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
@@ -605,12 +615,15 @@ const ChatList = ({
               </span>
               <span className={styles.promoCta}>{t("promo.flockCta")}</span>
             </Link>
-            <Link href="/bible" className={`${styles.promoCard} ${styles.promoRadio}`}>
-              <span className={styles.promoTitle}>{t("promo.bibleTitle")}</span>
-              <span className={styles.promoText}>{t("promo.bibleText")}</span>
+            <Link href={section.href} className={`${styles.promoCard} ${styles.promoRadio}`}>
+              <span className={styles.promoTitle}>{t(`promo.${section.titleKey}`)}</span>
+              <span className={styles.promoText}>{t(`promo.${section.textKey}`)}</span>
               <span className={styles.promoArt} aria-hidden>
                 <span className={styles.radioWaves}>
-                  <BookOpen size={30} strokeWidth={1.7} />
+                  {(() => {
+                    const Icon = SECTION_ICONS[section.id];
+                    return <Icon size={30} strokeWidth={1.7} />;
+                  })()}
                 </span>
               </span>
               <span className={styles.promoCta}>{t("promo.bibleCta")}</span>

@@ -851,7 +851,13 @@
       "mapTerraces": "Нова карта: небесні тераси",
       "mapTreasure": "Нова карта: острів скарбів",
       "kingdomTitle": "Королівство отари",
-      "kingdomText": "Будуйте і захищайтеся разом"
+      "kingdomText": "Будуйте і захищайтеся разом",
+      "memorizeTitle": "Завчання",
+      "memorizeText": "Вчіть вірші крок за кроком",
+      "cinemaTitle": "Кіношка",
+      "cinemaText": "Дивіться разом з друзями",
+      "musicTitle": "Christ Radio",
+      "musicText": "Слухайте музику разом"
     },
     "splitEmpty": "Оберіть чат, щоб почати листування",
     "globalChatTitle": "Загальний чат для всіх",
