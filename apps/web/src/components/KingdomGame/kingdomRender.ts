@@ -1,12 +1,13 @@
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
-import { drawBanks, drawBoat, drawFishing, drawFoxIsle, drawWater } from "./kingdomWater";
+import { drawBanks, drawBoat, drawFishing, drawWater } from "./kingdomWater";
+import { drawFox, drawGarden, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { BOAT_DOCK, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
-  barracksSprite, wellSprite, dockSprite,
+  barracksSprite, wellSprite, dockSprite, gardenSprite,
   lairSprite,
   bridgeSprite,
   bushSprite,
@@ -149,6 +150,7 @@ export class KingdomRenderer {
         barracks: barracksSprite(),
         well: wellSprite(),
         dock: dockSprite(),
+        garden: gardenSprite(),
       },
       lair: lairSprite(),
       icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c"].map((c) => [c, resIcon(c)])),
@@ -230,7 +232,9 @@ export class KingdomRenderer {
       if (next >= 0) A.islands[next] = islandSprite(next, A.seed);
     }
     if (world.chapter >= 16) drawBanks(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, now);
-    if (world.territoryOpen(7)) drawFoxIsle(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H);
+    if (world.territoryOpen(7)) drawIsle(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
+    drawGarden(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
+    drawMush(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     this.gates(world, now);
 
     // предметы по глубине (x + y): дальше - раньше. Список переиспользуется между кадрами (без замыканий и новых объектов).
@@ -303,6 +307,7 @@ export class KingdomRenderer {
     for (const o of this.overlays) o();
     if (this.plate) this.drawPlate(world, A, now, this.plate);
 
+    this.isleFolk(world, now);
     drawFishing(c, (x, y) => this.scrPt(x, y), this.zoom, world, now);
     this.effects(world, A, now);
     this.night(world, now);
@@ -388,7 +393,7 @@ export class KingdomRenderer {
         const r = world.shownResidents()[it.i];
         const rv = r;
         const emo = rv ? npcEmote(rv, rv.kid ? POP.hpKid : POP.hpAdult, world.windups.has(rv.id), world.clockMs(now)) : -1;
-        this.villager(it.vx, it.vy, it.va, now, rv?.kid ?? false, rv?.st === RES_WOUNDED, false, rv ? WOOL_SKINS[residentColor(rv.id)] : 1, emo);
+        this.villager(it.vx, it.vy, it.va, now, rv?.kid ?? false, rv?.st === RES_WOUNDED, false, rv ? WOOL_SKINS[residentColor(rv.id)] : 1, emo, !!rv && rv.shornUntil > now);
         if (r && this.warn.has(r.id)) this.alarm(it.vx, it.vy, now, this.warn.get(r.id)! - now);
       }
     }
@@ -1081,7 +1086,7 @@ export class KingdomRenderer {
     c.fill();
   }
 
-  private villager(x: number, y: number, a: number, now: number, kid = false, wounded = false, still = false, skin = 1, emo = -1) {
+  private villager(x: number, y: number, a: number, now: number, kid = false, wounded = false, still = false, skin = 1, emo = -1, shorn = false) {
     const c = this.ctx;
     const z = this.zoom;
     const { X, Y } = this.scr(x, y);
@@ -1093,9 +1098,71 @@ export class KingdomRenderer {
     c.scale(1, 0.86);
     if (wounded) c.globalAlpha = 0.6;
     drawCreatureCached(c, skin, 0, 0, r, this.screenAngle(a), still ? 0 : now / 220, 1, 1, this.dpr, now / 1000);
+    if (shorn) {
+      // стриженая: тело просвечивает розовым, шерсти меньше
+      c.fillStyle = "rgba(255,196,186,0.6)";
+      c.beginPath();
+      c.ellipse(0, 0, r * 0.72, r * 0.6, 0, 0, Math.PI * 2);
+      c.fill();
+    }
     c.restore();
     if (wounded) this.redCross(X, Y - r * 1.35, 5 * z);
     if (emo >= 0) drawEmote(c, emo, X, Y - r * 1.6 - 14 * z, 28 * z, 0.95);
+  }
+
+  /** Остров лисиц и перевозка: нейтральные лисы (торговцы, жители), враги с сервера, пленницы, освобождённые, пассажиры лодки, возвращающиеся домой. */
+  private isleFolk(world: KingdomWorld, now: number) {
+    const c = this.ctx;
+    const z = this.zoom;
+    const pt = (x: number, y: number) => this.scrPt(x, y);
+    if (world.territoryOpen(7)) {
+      // нейтральные: торговцы за прилавками и жители около домов (только вид)
+      FOX_TOWN.stalls.forEach(([x, y], i) => {
+        const p = pt(x + 6, y + 14);
+        if (p.X > -40 && p.X < this.W + 40 && p.Y > -40 && p.Y < this.H + 40) drawFox(c, p.X, p.Y, z, 1, i % 2 ? 0 : Math.PI, now);
+      });
+      FOX_TOWN.houses.forEach(([x, y], i) => {
+        const k = now / 2600 + i * 1.7;
+        const p = pt(x + Math.sin(k) * 44, y + 42 + Math.cos(k * 0.8) * 16);
+        if (p.X > -40 && p.X < this.W + 40 && p.Y > -40 && p.Y < this.H + 40) drawFox(c, p.X, p.Y, z, 0, Math.cos(k) * 3, now);
+      });
+      for (const f of world.isleFoxes.values()) {
+        const p = pt(f.x, f.y);
+        if (p.X < -40 || p.X > this.W + 40 || p.Y < -40 || p.Y > this.H + 40) continue;
+        const maxHp = f.kind === 4 ? 10 : f.kind === 3 ? 8 : 6;
+        drawFox(c, p.X, p.Y, z, f.kind, f.ang, now, now - f.hitAt < 300 ? (now - f.hitAt) / 300 : 0, now - f.hurtAt < 160 ? 1 : 0, f.hp / maxHp);
+      }
+    }
+    const T = world.srvNow(now);
+    for (const r of world.residents) {
+      if (r.st < RES_FOX) continue;
+      const wool = WOOL_SKINS[residentColor(r.id)];
+      const glad = world.cheer.get(r.id);
+      const emo = glad && glad > now ? [0, 8, 9][Math.floor(now / 1300 + r.id) % 3] : r.st === RES_FOX ? 3 : -1;
+      if (r.st === RES_FOX) {
+        if (r.cell <= 0) continue;
+        const q = captivePos(r.id, r.cell);
+        this.villager(q.x, q.y, Math.PI / 2, now, r.kid, false, true, wool, emo);
+      } else if (r.st === RES_WAIT) {
+        const q = waitPos(r.id);
+        this.villager(q.x, q.y, Math.PI / 2, now, r.kid, false, false, wool, emo);
+      } else if (r.st === RES_BOAT) {
+        const i = world.residents.filter((x) => x.st === RES_BOAT && x.id < r.id).length;
+        const ca = Math.cos(world.boat.sang);
+        const sa = Math.sin(world.boat.sang);
+        const u = -4 - (i % 3) * 14 + 22;
+        const v = (Math.floor(i / 3) ? 1 : -1) * 9;
+        this.villager(world.boat.x + (ca * u - sa * v) * 1.2, world.boat.y + (sa * u + ca * v) * 1.2, world.boat.sang, now, r.kid, false, true, wool, emo);
+      } else if (r.st === RES_HOME) {
+        const home = SITES[r.home];
+        const k = Math.max(0, Math.min(1, 1 - (r.until - now) / FOX_ISLE.homeMs));
+        const x = BOAT_DOCK.x + (home.x - BOAT_DOCK.x) * k;
+        const y = BOAT_DOCK.y + (home.y - BOAT_DOCK.y) * k;
+        this.villager(x, y, Math.atan2(home.y - BOAT_DOCK.y, home.x - BOAT_DOCK.x), now, r.kid, false, false, wool, emo);
+      }
+    }
+    void T;
+    void c;
   }
 
   /** Предупреждение о рывке альфы: красная полоса вдоль будущего броска. */

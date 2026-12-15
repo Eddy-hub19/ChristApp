@@ -1620,3 +1620,22 @@ $grass: #5fae4b;
     }
   }
 }
+
+.actBtn1 {
+  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 218px);
+}
+
+.actBtn2 {
+  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 264px);
+}
+
+.actBtn3 {
+  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 310px);
+}
+
+.passPill {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 356px);
+  font-weight: 700;
+}

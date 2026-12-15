@@ -1345,3 +1345,47 @@ export function dockSprite(): Sprite {
   g.stroke();
   return { cv, ax: cx - 24, ay: by + 2, k: 1 / SS };
 }
+
+/** Огород: небольшой сарай с инструментами и табличкой (грядки рисуются отдельно). */
+export function gardenSprite(): Sprite {
+  const { cv, g } = make(90, 90);
+  const cx = 45;
+  const by = 70;
+  shadow(g, cx, by + 2, 30, 10);
+  g.fillStyle = "#a9794a";
+  g.fillRect(cx - 22, by - 30, 44, 30);
+  g.fillStyle = "#8a5d36";
+  g.fillRect(cx - 22, by - 30, 6, 30);
+  g.fillStyle = "#4a2f18";
+  g.fillRect(cx - 6, by - 20, 12, 20);
+  g.fillStyle = "#c8553a";
+  g.beginPath();
+  g.moveTo(cx - 28, by - 28);
+  g.lineTo(cx, by - 50);
+  g.lineTo(cx + 28, by - 28);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#a43f2b";
+  g.beginPath();
+  g.moveTo(cx, by - 50);
+  g.lineTo(cx + 28, by - 28);
+  g.lineTo(cx, by - 24);
+  g.closePath();
+  g.fill();
+  // грабли у стены и табличка с ростком
+  g.strokeStyle = "#6b4526";
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(cx + 30, by);
+  g.lineTo(cx + 30, by - 26);
+  g.stroke();
+  g.fillStyle = "#e8d6a8";
+  g.fillRect(cx + 22, by - 36, 16, 11);
+  g.fillStyle = "#4f9a3a";
+  g.fillRect(cx + 29, by - 33, 2, 6);
+  g.beginPath();
+  g.ellipse(cx + 26, by - 31, 3, 1.6, -0.5, 0, Math.PI * 2);
+  g.ellipse(cx + 34, by - 31, 3, 1.6, 0.5, 0, Math.PI * 2);
+  g.fill();
+  return { cv, ax: cx, ay: by, k: 1 / SS };
+}

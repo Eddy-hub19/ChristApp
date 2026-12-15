@@ -168,6 +168,19 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("fs");
   }
 
+  /** Этап 3В: открыть клетки зоны, посадить/высадить жителей из лодки, стричь жителя. */
+  freeCells() {
+    if (this.socket.connected && this.joined) this.socket.emit("fr");
+  }
+
+  ferry() {
+    if (this.socket.connected && this.joined) this.socket.emit("ld");
+  }
+
+  shear(id: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("sr", [id]);
+  }
+
   /** Сообщение чата (до 250 знаков; лимиты и чистку делает сервер). */
   chat(text: string) {
     if (this.socket.connected && this.joined) this.socket.emit("ch", text.slice(0, 250));

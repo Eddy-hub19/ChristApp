@@ -246,3 +246,14 @@ Welcome: `stats [w,s,f,i,kills,boss]`, `sites[].level/stock`, `chapter` 1-7, в�
 ## Text chat
 
 Socket `ch` (string, max 250 chars, control chars stripped, 700 ms cooldown) -> event `Ch [slot, text]`. The room keeps the last 50 messages in memory only (`chatLog`, sent in welcome as `chat`); nothing in PostgreSQL. The client shows a glass window, an unread badge on the 💬 button, 4 s bubbles over sheep, and ignores game hotkeys while an input is focused; the window rises above the mobile keyboard via `visualViewport`.
+
+## 1.2, stage 3C: fox island, rescue, ferry, garden, wool (chapters 19-22)
+
+- **Fox island (territory 7):** the settlement (houses, dock, market stalls, storages, towers, cages, locked fortress gate, red flags, lanterns, lit windows at night) is client-only scenery. Server-side hostile foxes: patrol (2), armed guard (3), prison guard (4); simulated only while a player is on the island, started at chapter >= 19. Traders and villagers are neutral decor (client). Zone guards defeated -> `foxCleared` bit (persisted).
+- **Captives:** residents with `RES_FOX` get a persisted `cell` (1 market, 2 cages, 3 fortress, locked for now). Socket `fr` opens a cleared zone: residents -> `RES_WAIT` (5). Real resident ids are kept; name, wool colour (id), age, hp, job, home, food and water are untouched. New states: `RES_BOAT` (6), `RES_HOME` (7).
+- **Ferry:** socket `ld` loads waiting residents near the island (cap `FERRY.cap` = 6) or, at the home dock, unloads them (they walk home for 9 s, then `RES_OK`). Passengers persist with the boat; without a boat in a save they return to the island; `RES_HOME` is restored as `RES_OK`.
+- **Garden (site 16, chapter 22):** 12 beds; ops via `use`: `T` till (hoe), `S` sow (seed from backpack), `A` water (can + water), `V` harvest, `M` make tool (hoe/can/shears), `E` free seed box when no seeds exist anywhere. Growth is computed lazily from room time and only while wet (no per-bed timers); farmers re-wet beds during the needs pass.
+- **Wool:** socket `sr` [id] shears an adult healthy resident (shears required); 2 wool, regrows after 6 min of room time.
+- **Resources:** `u` mushrooms (12 spots near forest trees, ch >= 19), `e` seeds, `v` carrot, `t` potato, `d` tomato, `l` wool: backpack, storage, market. Honey and crystals are intentionally not added (no gameplay yet).
+- **Jobs:** 5 farmer, 6 shearer (garden), 7 gatherer (storage), 8 miner (forge); work-only buildings produce only with workers, by day.
+- **Chapters:** 19 explore (clues 9-12), 20 guards + free first group, 21 ferry home, 22 garden/harvest/wool/provisions. `CAMPAIGN_TOTAL = 30`; 23-30 not started. Goals of kind `stat` never dead-end (need is capped by the number of rescuable residents).

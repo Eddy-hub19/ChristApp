@@ -32,6 +32,15 @@ import {
   RES_OK,
   RES_WOUNDED,
   RES_FOX,
+  RES_WAIT,
+  RES_BOAT,
+  RES_HOME,
+  FOX_ISLE,
+  FERRY,
+  GARDEN,
+  MUSH,
+  mushroomSpots,
+  bedStage,
   RES_TAKEN,
   RES_CURSED,
   LAIRS,
@@ -149,6 +158,10 @@ export interface WelcomeMsg {
   stats?: number[];
   /** Жители: [id, kid 0|1, дом, состояние, hp, логово, мс до конца таймера, id носильщика]. */
   residents?: number[][];
+  foxCleared?: number;
+  beds?: number[][];
+  gt?: number;
+  mush?: number[];
   /** Сюжет главы 15: 0 не начат, 2 налёт лисиц идёт, 3 завершён. */
   story?: number;
   /** 1.2, этап 3Б: удочка, найденные места (биты), был ли выход в плавание, лодка [x, y, угол°] или null. */
@@ -185,6 +198,8 @@ export interface SnapshotMsg {
   p: Row[];
   w: number[][];
   g?: number[][];
+  /** Лисы-враги [id, вид, x, y, hp, цель]. */
+  fx?: number[][];
   e?: (string | number)[][];
 }
 
@@ -287,6 +302,34 @@ export interface ResidentView {
   food: number;
   water: number;
   job: number;
+  /** Место содержания у лисиц (1 рынок, 2 клетки, 3 крепость). */
+  cell: number;
+  /** Локальное время, до которого шерсть не отросла (0 - не острижена). */
+  shornUntil: number;
+}
+
+/** Лиса-враг острова: сглаженная позиция и позиция сервера. */
+export interface IsleFox {
+  id: number;
+  kind: number;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  hp: number;
+  target: number;
+  hitAt: number;
+  hurtAt: number;
+  ang: number;
+}
+
+/** Грядка: культура, вспахано, накопленный рост и «мокрое до» (мс комнаты) на момент u. */
+export interface BedView {
+  c: number;
+  soil: number;
+  g: number;
+  u: number;
+  w: number;
 }
 
 /** Стражник казармы: `x/y` - сглаженная позиция, `tx/ty` - позиция сервера (в бою); в патруле позицию считает патруль-функция. */
@@ -333,6 +376,12 @@ export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: num
   | { kind: "fishBite" }
   | { kind: "fishLost" }
   | { kind: "fishCaught"; code: string }
+  | { kind: "zoneCleared"; zone: number }
+  | { kind: "freedCells"; n: number }
+  | { kind: "loadedBoat"; n: number }
+  | { kind: "unloadedBoat"; n: number }
+  | { kind: "homeAgain"; n: number }
+  | { kind: "sheared" }
   | { kind: "trap" }
   | { kind: "trapReset" }
   | { kind: "foxTake"; id: number }
@@ -411,7 +460,17 @@ export class KingdomWorld {
   /** Итоги за всё время (экран победы). */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
-  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0 };
+  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0 };
+  /** 3В: лисы-враги острова, освобождённые зоны (биты), грядки, инструменты огорода (биты), грибы (локальное время отрастания), её же места. */
+  isleFoxes = new Map<number, IsleFox>();
+  foxCleared = 0;
+  beds: BedView[] = Array.from({ length: GARDEN.beds }, () => ({ c: 0, soil: 0, g: 0, u: 0, w: 0 }));
+  private bedsBase = false;
+  gtools = 0;
+  mushAt: number[] = Array.from({ length: MUSH.count }, () => 0);
+  mushSpots: { x: number; y: number }[] = [];
+  /** Радость освобождённых: id -> локальное время, до которого они радуются. */
+  cheer = new Map<number, number>();
   /** Жители королевства (все; показываются первые POP.active, малыши первыми). */
   residents: ResidentView[] = [];
   /** Меняется при любом изменении состава жителей (рендерер пересобирает список показываемых). */
@@ -444,6 +503,7 @@ export class KingdomWorld {
 
   constructor(w: WelcomeMsg, now: number) {
     this.map = generateMap(w.seed);
+    this.mushSpots = mushroomSpots(this.map.nodes);
     this.res = this.map.nodes.map((n) => nodeMax(n.kind));
     for (const [i, left] of w.nodes) if (i >= 0 && i < this.res.length) this.res[i] = left;
     this.sites = SITES.map(() => ({ have: {}, built: false, level: 1, stock: 0, builtAt: 0 }));
@@ -457,7 +517,12 @@ export class KingdomWorld {
     this.clues = w.clues ?? 0;
     this.boarded = !!w.boarded;
     if (w.boat) this.boat = { built: true, x: w.boat[0], y: w.boat[1], ang: (w.boat[2] * Math.PI) / 180, sang: (w.boat[2] * Math.PI) / 180 };
-    this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0, food: r[8] ?? 80, water: r[9] ?? 80, job: r[10] ?? 0 }));
+    this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0, food: r[8] ?? 80, water: r[9] ?? 80, job: r[10] ?? 0, cell: r[11] ?? 0, shornUntil: r[12] ? now + r[12] : 0 }));
+    this.foxCleared = w.foxCleared ?? 0;
+    this.gtools = w.gt ?? 0;
+    (w.beds ?? []).slice(0, GARDEN.beds).forEach((b, i) => (this.beds[i] = { c: b[0] ?? 0, soil: b[1] ?? 0, g: b[2] ?? 0, u: 0, w: b[3] ?? 0 }));
+    this.bedsBase = true;
+    (w.mush ?? []).forEach((ms, i) => (this.mushAt[i] = ms > 0 ? now + ms : 0));
     this.popCapServer = w.popCap ?? 0;
     if (w.life) this.life = { kills: w.life.kills ?? 0, resc: w.life.resc ?? 0, trades: w.life.trades ?? 0, grown: w.life.grown ?? 0, waves: w.life.waves ?? 0 };
     if (typeof w.tick === "number") this.off = now - w.tick * TICK_MS;
@@ -485,7 +550,7 @@ export class KingdomWorld {
   }
 
   private setStats(a: number[]) {
-    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0, fish: a[17] ?? 0 };
+    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0, fish: a[17] ?? 0, freed: a[18] ?? 0, loaded: a[19] ?? 0, homed: a[20] ?? 0, arr: a[21] ?? 0, plant: a[22] ?? 0, watered: a[23] ?? 0, harvest: a[24] ?? 0, wool: a[25] ?? 0 };
   }
 
   /** Население королевства. */
@@ -680,6 +745,11 @@ export class KingdomWorld {
       const need = scaled(g.need, this.solo);
       return { have: Math.min(have, need), need, done: have >= need };
     }
+    if (g.kind === "stat") {
+      const have = this.statHave(g.key);
+      const need = this.statNeed(g.key, g.need);
+      return { have: Math.min(have, need), need, done: have >= need };
+    }
     if (g.kind === "alpha") return { have: this.stats.alpha ? 1 : 0, need: 1, done: !!this.stats.alpha };
     if (g.kind === "deposit" || g.kind === "pop" || g.kind === "grown" || g.kind === "trade" || g.kind === "stock") {
       const have = g.kind === "deposit" ? this.stats.dep : g.kind === "pop" ? this.population : g.kind === "grown" ? this.stats.grown : g.kind === "trade" ? this.stats.trade : this.stored;
@@ -687,6 +757,40 @@ export class KingdomWorld {
       return { have: Math.min(have, need), need, done: have >= need };
     }
     return { have: this.stats.boss ? 1 : 0, need: 1, done: !!this.stats.boss };
+  }
+
+  /** Счётчики целей `stat`: как на сервере. */
+  statHave(key: string): number {
+    switch (key) {
+      case "zones":
+        return (this.foxCleared & 1) + ((this.foxCleared >> 1) & 1);
+      case "wait":
+        return this.residents.filter((r) => r.st >= RES_WAIT).length + this.stats.homed;
+      default:
+        return (this.stats as unknown as Record<string, number>)[key] ?? 0;
+    }
+  }
+
+  statNeed(key: string, need: number): number {
+    if (key === "zones" || key === "arr" || key === "plant" || key === "watered" || key === "harvest" || key === "wool") return need;
+    const cap = this.residents.filter((r) => (r.st === RES_FOX && r.cell !== 3) || r.st >= RES_WAIT).length + this.statHave(key);
+    return Math.min(need, cap);
+  }
+
+  /** Накопленный рост грядки i на серверном времени T. */
+  bedGrown(i: number, now: number): number {
+    const b = this.beds[i];
+    if (!b.c) return 0;
+    const T = this.srvNow(now);
+    return b.g + Math.max(0, Math.min(T, b.w) - b.u);
+  }
+
+  bedStageOf(i: number, now: number): number {
+    return bedStage(this.beds[i].c, this.bedGrown(i, now));
+  }
+
+  bedWet(i: number, now: number): boolean {
+    return this.beds[i].c > 0 && this.beds[i].w > this.srvNow(now);
   }
 
   get solo(): boolean {
@@ -827,6 +931,22 @@ export class KingdomWorld {
     if (s.e) for (const e of s.e) this.applyEvent(e, now);
     if (st !== null) this.applyWolves(s.w, st);
     if (s.g) this.applyGuards(s.g);
+    if (s.fx) this.applyIsleFoxes(s.fx);
+  }
+
+  private applyIsleFoxes(rows: number[][]) {
+    const seen = new Set<number>();
+    for (const r of rows) {
+      seen.add(r[0]);
+      const f = this.isleFoxes.get(r[0]);
+      if (f) {
+        f.tx = r[2];
+        f.ty = r[3];
+        f.hp = r[4];
+        f.target = r[5];
+      } else this.isleFoxes.set(r[0], { id: r[0], kind: r[1], x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], target: r[5], hitAt: -1e9, hurtAt: -1e9, ang: 0 });
+    }
+    for (const id of [...this.isleFoxes.keys()]) if (!seen.has(id)) this.isleFoxes.delete(id);
   }
 
   private applyGuards(rows: number[][]) {
@@ -975,7 +1095,7 @@ export class KingdomWorld {
       }
       case "N": {
         const [, id, kid, home] = e as number[];
-        if (!this.residents.some((r) => r.id === id)) this.residents.push({ id, kid: kid === 1, home, st: 0, hp: kid === 1 ? 2 : 4, lair: 0, until: 0, carrier: 0, food: 80, water: 80, job: 0 });
+        if (!this.residents.some((r) => r.id === id)) this.residents.push({ id, kid: kid === 1, home, st: 0, hp: kid === 1 ? 2 : 4, lair: 0, until: 0, carrier: 0, food: 80, water: 80, job: 0, cell: 0, shornUntil: 0 });
         this.residentsRev++;
         const d = SITES[home];
         if (d) this.pushFx({ kind: "star", x: d.x, y: d.y + 40, vx: 0, vy: -60, born: now, life: 700 });
@@ -1186,6 +1306,96 @@ export class KingdomWorld {
         this.residentsRev++;
         break;
       }
+      case "Fh": {
+        const f = this.isleFoxes.get(e[1] as number);
+        if (f) f.hitAt = now;
+        break;
+      }
+      case "Fa": {
+        const f = this.isleFoxes.get(e[2] as number);
+        if (f) {
+          f.hp = e[3] as number;
+          f.hurtAt = now;
+        }
+        break;
+      }
+      case "Fk":
+        this.isleFoxes.delete(e[1] as number);
+        break;
+      case "Zc":
+        this.foxCleared |= 1 << (e[1] as number);
+        this.onNote?.({ kind: "zoneCleared", zone: e[1] as number });
+        break;
+      case "Fr": {
+        let n = 0;
+        for (let i = 2; i < e.length; i++) {
+          const r = this.residents.find((x) => x.id === e[i]);
+          if (r) {
+            r.st = RES_WAIT;
+            r.cell = 0;
+            this.cheer.set(r.id, now + 6000);
+            n++;
+          }
+        }
+        this.residentsRev++;
+        this.onNote?.({ kind: "freedCells", n });
+        break;
+      }
+      case "Fl": {
+        let n = 0;
+        for (let i = 1; i < e.length; i++) {
+          const r = this.residents.find((x) => x.id === e[i]);
+          if (r) {
+            r.st = RES_BOAT;
+            this.cheer.set(r.id, now + 4000);
+            n++;
+          }
+        }
+        this.residentsRev++;
+        this.onNote?.({ kind: "loadedBoat", n });
+        break;
+      }
+      case "Fu": {
+        let n = 0;
+        for (let i = 1; i < e.length; i++) {
+          const r = this.residents.find((x) => x.id === e[i]);
+          if (r) {
+            r.st = RES_HOME;
+            r.until = now + FOX_ISLE.homeMs;
+            this.cheer.set(r.id, now + FOX_ISLE.homeMs);
+            n++;
+          }
+        }
+        this.residentsRev++;
+        this.onNote?.({ kind: "unloadedBoat", n });
+        break;
+      }
+      case "Rs": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.st = e[2] as number;
+          r.until = 0;
+          this.residentsRev++;
+          if (r.st === RES_OK) this.onNote?.({ kind: "homeAgain", n: r.id });
+        }
+        break;
+      }
+      case "Sh": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) r.shornUntil = now + (e[2] as number);
+        this.onNote?.({ kind: "sheared" });
+        break;
+      }
+      case "Mu":
+        this.mushAt[e[1] as number] = now + (e[2] as number);
+        break;
+      case "Gb": {
+        this.beds[e[1] as number] = { c: e[2] as number, soil: e[3] as number, g: e[4] as number, u: this.srvNow(now), w: this.srvNow(now) + (e[5] as number) };
+        break;
+      }
+      case "Gt":
+        this.gtools = e[1] as number;
+        break;
       case "Jb": {
         const r = this.residents.find((x) => x.id === e[1]);
         if (r) {
@@ -1458,6 +1668,17 @@ export class KingdomWorld {
       if (dx * dx + dy * dy > 1) w.ang = Math.atan2(dy, dx);
       this.follow(w, w.track.rx, w.track.ry, dt);
     }
+    // лисы острова: плавно к позиции сервера
+    if (this.isleFoxes.size) {
+      const k = 1 - Math.pow(0.0005, dt);
+      for (const f of this.isleFoxes.values()) {
+        const dx = f.tx - f.x;
+        const dy = f.ty - f.y;
+        if (dx * dx + dy * dy > 4) f.ang = Math.atan2(dy, dx);
+        f.x += dx * k;
+        f.y += dy * k;
+      }
+    }
     // эффекты и тряска без создания массивов в каждом кадре
     let j = 0;
     for (let i = 0; i < this.fx.length; i++) if (now - this.fx[i].born < this.fx[i].life) this.fx[j++] = this.fx[i];
@@ -1560,6 +1781,54 @@ export class KingdomWorld {
       d = Math.min(d, Math.hypot(cx - p.x, cy - p.y));
     }
     return d <= BOAT.shoreRange - 10;
+  }
+
+  /** Освобождённые, ждущие перевозки (на острове) и в лодке. */
+  get waiting(): number {
+    return this.residents.filter((r) => r.st === RES_WAIT).length;
+  }
+
+  get passengers(): number {
+    return this.residents.filter((r) => r.st === RES_BOAT).length;
+  }
+
+  /** Кнопка лодки с жителями: 1 посадить (лодка у острова, есть ждущие), 2 высадить (лодка у домашнего причала, есть пассажиры), 0 - нет. */
+  ferryMode(): number {
+    const p = this.me;
+    if (!p || p.hp <= 0 || !this.boat.built) return 0;
+    if (!p.boat && Math.hypot(this.boat.x - p.x, this.boat.y - p.y) > BOAT.boardRange * 1.5) return 0;
+    if (this.passengers > 0 && Math.hypot(this.boat.x - BOAT_DOCK.x, this.boat.y - BOAT_DOCK.y) <= FERRY.homeRange) return 2;
+    const S = FOX_ISLE.safe;
+    if (this.waiting > 0 && this.passengers < FERRY.cap && Math.hypot(this.boat.x - S.x, this.boat.y - S.y) <= FERRY.loadRange) return 1;
+    return 0;
+  }
+
+  /** Кнопка «открыть клетки»: игрок на острове у центра зоны с пленницами. */
+  canFree(): boolean {
+    const p = this.me;
+    if (!p || p.hp <= 0 || p.boat || this.chapter < 19) return false;
+    if (!this.residents.some((r) => r.st === RES_FOX && r.cell > 0)) return false;
+    for (const Z of FOX_ISLE.zones) if (Math.hypot(p.x - Z.x, p.y - Z.y) <= Z.r + FOX_ISLE.freeReach) return true;
+    return false;
+  }
+
+  /** Ближайший взрослый здоровый житель, которого можно стричь (есть ножницы). */
+  shearTarget(now: number): ResidentView | null {
+    const p = this.me;
+    if (!p || p.hp <= 0 || p.boat || !(this.gtools & 4) || this.off === null) return null;
+    const T = this.srvNow(now);
+    let best: ResidentView | null = null;
+    let bd = 100;
+    for (const r of this.shownResidents()) {
+      if (r.kid || r.st !== RES_OK || r.shornUntil > now) continue;
+      if (!this.residentAt(r, T)) continue;
+      const d = Math.hypot(RESIDENT_POS.x - p.x, RESIDENT_POS.y - p.y);
+      if (d < bd) {
+        bd = d;
+        best = r;
+      }
+    }
+    return best;
   }
 
   /** Есть удочка и вода рядом: с берега, причала или лодки. */

@@ -3436,7 +3436,12 @@
       "leaveBoat": "Disembark",
       "fishCast": "Rod",
       "fishWait": "Waiting…",
-      "fishHook": "Reel!"
+      "fishHook": "Reel!",
+      "freeCells": "Open cages",
+      "ferryLoad": "Load onto boat",
+      "ferryUnload": "Unload residents",
+      "shear": "Shear",
+      "passengers": "Residents on board: {n}/{max}"
     },
     "task": {
       "house": "Build the first house",
@@ -3494,7 +3499,13 @@
       "fishLost": "The fish got away",
       "fish_k": "Caught a crucian",
       "fish_o": "Caught a perch",
-      "fish_g": "A golden fish!"
+      "fish_g": "A golden fish!",
+      "zoneCleared": "Guards defeated!",
+      "freedCells": "Sheep freed: {n}",
+      "loadedBoat": "New passengers aboard: {n}",
+      "unloadedBoat": "Sheep are heading home: {n}",
+      "homeAgain": "A sheep is home!",
+      "sheared": "Wool collected"
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3586,6 +3597,22 @@
         "18": {
           "title": "Sea Voyage",
           "goal": "Build a boat and sail to the fox island"
+        },
+        "19": {
+          "title": "Unknown Island",
+          "goal": "Explore the fox island, find the settlement and the first captives"
+        },
+        "20": {
+          "title": "Fox Market",
+          "goal": "Defeat the guards and free the first group of sheep"
+        },
+        "21": {
+          "title": "Operation Rescue",
+          "goal": "Ferry the freed sheep home by boat"
+        },
+        "22": {
+          "title": "The Kingdom Reborn",
+          "goal": "Build a garden, grow a harvest, get wool and prepare supplies"
         }
       },
       "goals": "Chapter tasks",
@@ -3608,7 +3635,8 @@
       "market": "Market",
       "barracks": "Barracks",
       "well": "Well",
-      "dock": "Dock"
+      "dock": "Dock",
+      "garden": "Garden"
     },
     "territories": {
       "1": "Forest island",
@@ -3648,7 +3676,17 @@
       "catch": "Catch fish",
       "provisions": "Gather provisions for the trip",
       "boat": "Build a boat",
-      "board": "Set sail"
+      "board": "Set sail",
+      "stat_zones": "Defeat the guards",
+      "stat_freed": "Free the sheep",
+      "stat_wait": "Escort the freed to the dock",
+      "stat_loaded": "Put the sheep on the boat",
+      "stat_arr": "Return to the kingdom",
+      "stat_homed": "Return the sheep to their houses",
+      "stat_plant": "Plant crops",
+      "stat_watered": "Water the crops",
+      "stat_harvest": "Harvest",
+      "stat_wool": "Get wool"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -3680,7 +3718,17 @@
       "catch": "Stand by the water, press Rod and hook it when it bites.",
       "provisions": "Put fish and food in storage: you will need it on the way.",
       "boat": "Open the dock and build a boat.",
-      "board": "Go to the boat and board it. The second player boards as a passenger."
+      "board": "Go to the boat and board it. The second player boards as a passenger.",
+      "stat_zones": "Fight the fox guards with your sword: at the market and by the cages. Watch your health.",
+      "stat_freed": "Stand by the cages after beating the guards and press Open cages.",
+      "stat_wait": "Freed sheep walk to the safe zone by the fox dock on their own.",
+      "stat_loaded": "Bring the boat to the island dock and press Load onto boat. Capacity: 6.",
+      "stat_arr": "Sail to your own dock: the sheep ride with you.",
+      "stat_homed": "At your dock press Unload residents: they go back to their houses.",
+      "stat_plant": "Open the garden: till a bed with the hoe and sow seeds.",
+      "stat_watered": "Draw water at the well and water the planted beds with the can.",
+      "stat_harvest": "Wait for ripening (plants grow only on watered soil) and harvest.",
+      "stat_wool": "Make shears at the garden and shear an adult sheep."
     },
     "done": {
       "title": "Chapter {n} complete!",
@@ -3711,7 +3759,11 @@
       },
       "story16": "The houses are empty and the tracks lead to the river. Time to follow them.",
       "story17": "The rod and provisions are ready at the dock. Only the boat remains.",
-      "story18": "You landed on a strange shore. Fox tracks are already visible."
+      "story18": "You landed on a strange shore. Fox tracks are already visible.",
+      "story19": "The island is not empty: the foxes have a market, cages and guards.",
+      "story20": "The cages are open. The freed sheep must be taken home at once.",
+      "story21": "The sheep are home again. The kingdom comes alive.",
+      "story22": "The rest of the sheep are locked in the fox fortress. You will set out for them soon."
     },
     "partner": {
       "show": "Partner is away",
@@ -3799,7 +3851,13 @@
       "c": "Crystals",
       "k": "Crucian",
       "o": "Perch",
-      "g": "Golden fish"
+      "g": "Golden fish",
+      "u": "Mushrooms",
+      "e": "Seeds",
+      "v": "Carrot",
+      "t": "Potato",
+      "d": "Tomatoes",
+      "l": "Wool"
     },
     "tool": {
       "sword": "Sword",
@@ -3919,7 +3977,21 @@
       "rodMake": "Make a rod",
       "boatHave": "The boat is moored at the dock",
       "boatBuild": "Build a boat",
-      "boatLater": "The boat can be built in chapter 18"
+      "boatLater": "The boat can be built in chapter 18",
+      "pp_job5": "Farmer",
+      "pp_job6": "Shearer",
+      "pp_job7": "Gatherer",
+      "pp_job8": "Miner",
+      "pp_rescued": "rescued",
+      "gardenInfo": "Beds: till, sow seeds, water, harvest. Plants grow only on watered soil.",
+      "tool_hoe": "Hoe",
+      "tool_can": "Watering can",
+      "tool_shears": "Shears",
+      "gardenCrop": "Crop",
+      "gardenSeedBox": "Seed box",
+      "gardenSeedBoxHint": "Free seeds if you have none at all",
+      "gardenBed": "Bed {n}",
+      "gardenHint": "🌱 sow · 💧 water · 🧺 harvest · ⛏️ till"
     },
     "alert": {
       "title": "Sheep #{n} abducted",
@@ -3962,7 +4034,13 @@
       "clue5": "Fresh fish scales and a torn net: someone used the river.",
       "clue6": "Far across the water, an island with a wisp of smoke.",
       "clue7": "A tuft of red fox fur bobs on the waves.",
-      "clue8": "The fox island shore is close. Someone is there."
+      "clue8": "The fox island shore is close. Someone is there.",
+      "clue9": "A fox ship docked here: strange tracks and empty barrels on the sand.",
+      "clue10": "Fox houses with red flags stand among the firs. A whole settlement lives here.",
+      "clue11": "Our sheep are locked in cages behind the fence! Guards are close.",
+      "clue12": "A path from the dock runs along the shore: a quick way back to the boat.",
+      "clue13": "The fox market is busy: traders trade peacefully, while armed guards stand by the stalls.",
+      "clue14": "The gates of the big fortress are locked. The captives there are out of reach for now."
     },
     "chat": {
       "open": "Chat",

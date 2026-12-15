@@ -227,41 +227,4 @@ export function drawFishing(c: CanvasRenderingContext2D, P: Proj, zoom: number, 
   }
 }
 
-/** Признаки лис на острове (территория 7): следы, ящики, флажок. Без узлов добычи. */
-export function drawFoxIsle(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number) {
-  const cx = 1550, cy = 3000;
-  const m = P(cx, cy);
-  if (m.X < -300 || m.X > W + 300 || m.Y < -300 || m.Y > H + 300) return;
-  for (let i = 0; i < 10; i++) {
-    const p = P(cx - 180 + i * 36, cy + 80 - i * 18 + (i % 2) * 8);
-    c.fillStyle = "rgba(90,60,40,0.55)";
-    c.beginPath();
-    c.ellipse(p.X, p.Y, 4 * zoom, 2.4 * zoom, 0.5, 0, Math.PI * 2);
-    c.fill();
-    c.beginPath();
-    for (const [dx, dy] of [[-4, -4], [0, -6], [4, -4]]) c.rect(p.X + dx * zoom, p.Y + dy * zoom, 1.6 * zoom, 1.6 * zoom);
-    c.fill();
-  }
-  for (const [dx, dy] of [[-40, -30], [20, -50], [60, 10]]) {
-    const p = P(cx + dx, cy + dy);
-    c.fillStyle = "#8a5a2a";
-    c.fillRect(p.X - 12 * zoom, p.Y - 14 * zoom, 24 * zoom, 14 * zoom);
-    c.strokeStyle = "#5a3a1a";
-    c.strokeRect(p.X - 12 * zoom, p.Y - 14 * zoom, 24 * zoom, 14 * zoom);
-  }
-  const f = P(cx + 90, cy - 70);
-  c.strokeStyle = "#4a2f18";
-  c.lineWidth = 2 * zoom;
-  c.beginPath();
-  c.moveTo(f.X, f.Y);
-  c.lineTo(f.X, f.Y - 44 * zoom);
-  c.stroke();
-  c.fillStyle = "#d9622b";
-  c.beginPath();
-  c.moveTo(f.X, f.Y - 44 * zoom);
-  c.lineTo(f.X + 22 * zoom, f.Y - 36 * zoom);
-  c.lineTo(f.X, f.Y - 28 * zoom);
-  c.fill();
-}
-
 export { BOAT };

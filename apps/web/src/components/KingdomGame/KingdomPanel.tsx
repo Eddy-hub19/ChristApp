@@ -33,6 +33,8 @@ import {
   marketGet,
   BOAT,
   ROD,
+  GARDEN,
+  RES_WAIT,
   scaled,
   type StoreCategory,
   type StoreCode,
@@ -41,7 +43,7 @@ import type { KingdomWorld } from "./kingdomWorld";
 import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentName } from "./kingdomPeople";
 import styles from "./KingdomPanel.module.scss";
 
-export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟" };
+export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶" };
 const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
 /** Значение характеристики инструмента на уровне `lvl` (меч: урон, топор/кирка: % ускорения, рюкзак: + к вместимости). */
 const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
@@ -58,6 +60,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const t = useTranslations("kingdom");
   const locale = useLocale();
   const [nowMs, setNowMs] = useState(0);
+  const [crop, setCrop] = useState(1);
   const [give, setGive] = useState("w");
   const [get, setGet] = useState("s");
   const [lots, setLots] = useState(1);
@@ -210,7 +213,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
                   {t(`panel.pp_color_${WOOL_NAMES[col]}`)} · {r.kid ? t("panel.pp_kid") : t("panel.pp_adult")}
                 </span>
                 <span className={styles.mood} title={t("panel.pp_mood")}>
-                  {fox ? `🦊 ${t("panel.pp_fox")}` : `${MOOD_EMOJI[mood]} ${t(`panel.pp_m${mood[0].toUpperCase()}${mood.slice(1)}`)}`}
+                  {fox ? `🦊 ${t("panel.pp_fox")}` : r.st >= RES_WAIT ? `💛 ${t("panel.pp_rescued")}` : `${MOOD_EMOJI[mood]} ${t(`panel.pp_m${mood[0].toUpperCase()}${mood.slice(1)}`)}`}
                 </span>
               </div>
               <div className={styles.folkBars}>
@@ -261,6 +264,73 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
         {!hasFood ? <small className={styles.dim}>{t("panel.pp_noFood")}</small> : null}
         {night ? <small className={styles.dim}>{t("panel.pp_night")}</small> : null}
       </ul>
+    );
+  };
+
+  const garden = () => {
+    const toolCost = (k: string) => Object.entries(GARDEN.tools[k]).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
+    const afford = (cs: [string, number][]) => cs.every(([c, n]) => (world.store[c] ?? 0) >= n);
+    const fmt = (cs: [string, number][]) => cs.map(([c, n]) => `${n} ${RES_EMOJI[c]}`).join(" ");
+    const seeds = world.carriedOf("e") ?? 0;
+    const water = world.carriedOf("q") ?? 0;
+    const tools: [string, number, string][] = [["hoe", 1, "🪓"], ["can", 2, "🚿"], ["shears", 4, "✂️"]];
+    return (
+      <>
+        <p className={styles.line}>{t("panel.gardenInfo")}</p>
+        <div className={styles.gardenTools}>
+          {tools.map(([k, bit, em]) =>
+            world.gtools & bit ? (
+              <span key={k} className={styles.gardenHave}>
+                {em} {t(`panel.tool_${k}`)} ✓
+              </span>
+            ) : (
+              <button key={k} type="button" className={styles.small} disabled={!afford(toolCost(k))} onClick={() => onUse(site, "M", k)}>
+                {em} {t(`panel.tool_${k}`)} · {fmt(toolCost(k))}
+              </button>
+            ),
+          )}
+        </div>
+        <p className={styles.line}>
+          🌱 {seeds} · 💧 {water}
+        </p>
+        <div className={styles.gardenCrops} role="group" aria-label={t("panel.gardenCrop")}>
+          {[1, 2, 3].map((c) => (
+            <button key={c} type="button" className={crop === c ? styles.primary : styles.small} aria-pressed={crop === c} onClick={() => setCrop(c)}>
+              {RES_EMOJI[GARDEN.crop[c]]} {t(`res.${GARDEN.crop[c]}`)}
+            </button>
+          ))}
+          <button type="button" className={styles.small} onClick={() => onUse(site, "E")} title={t("panel.gardenSeedBoxHint")}>
+            📦 {t("panel.gardenSeedBox")}
+          </button>
+        </div>
+        <div className={styles.beds}>
+          {world.beds.map((b, i) => {
+            const st = world.bedStageOf(i, nowMs || performance.now());
+            const wet = world.bedWet(i, nowMs || performance.now());
+            const [label, op, arg, on] = !b.soil
+              ? ["⛏️", "T", undefined, !!(world.gtools & 1)]
+              : !b.c
+                ? ["🌱", "S", crop, seeds > 0]
+                : st >= 4
+                  ? ["🧺", "V", undefined, true]
+                  : ["💧", "A", undefined, !!(world.gtools & 2) && water > 0];
+            return (
+              <button
+                key={i}
+                type="button"
+                className={`${styles.bed} ${wet ? styles.bedWet : ""}`}
+                disabled={!on}
+                aria-label={t("panel.gardenBed", { n: i + 1 })}
+                onClick={() => (arg === undefined ? onUse(site, op as string, i) : onUse(site, op as string, i, arg as number))}
+              >
+                <span aria-hidden>{b.c ? (st >= 4 ? RES_EMOJI[GARDEN.crop[b.c]] : ["", "·", "🌿", "🌱"][st] || "·") : b.soil ? "▫️" : "▪️"}</span>
+                <small>{label}</small>
+              </button>
+            );
+          })}
+        </div>
+        <small className={styles.dim}>{t("panel.gardenHint")}</small>
+      </>
     );
   };
 
@@ -512,6 +582,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
       {def.type === "house" ? house() : null}
       {def.type === "forge" ? forge() : null}
       {def.type === "well" ? well() : null}
+      {def.type === "garden" ? garden() : null}
       {def.type === "dock" ? dock() : null}
       {def.type === "market" ? market() : null}
       {info()}
