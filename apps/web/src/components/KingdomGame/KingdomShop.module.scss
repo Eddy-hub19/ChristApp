@@ -31,6 +31,13 @@
   background: rgba(255, 255, 255, 0.12);
   font-weight: 700;
 }
+.rubyAmount {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  gap: 4px;
+  white-space: nowrap;
+}
 .close {
   display: grid;
   place-items: center;

@@ -28,6 +28,12 @@ export interface KingdomList {
 
 export const fetchKingdomList = () => call<KingdomList>("/list");
 
+export class KingdomRequestError extends Error {
+  constructor(status: number, readonly code?: string) {
+    super(`kingdom ${status}`);
+  }
+}
+
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const token = getAuthToken();
   if (!token) throw new Error("unauthorized");
@@ -36,7 +42,11 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`kingdom ${res.status}`);
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { code?: unknown; message?: { code?: unknown } } | null;
+    const code = data?.code ?? data?.message?.code;
+    throw new KingdomRequestError(res.status, typeof code === "string" ? code : undefined);
+  }
   return (await res.json()) as T;
 }
 

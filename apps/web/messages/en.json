@@ -4131,11 +4131,13 @@
       "unread": "Unread: {n}"
     },
     "shop": {
+      "currency": "Rubies",
       "title": "Shop",
       "close": "Close",
       "loading": "Loading…",
       "error": "Something went wrong. Try again",
       "notEnough": "Not enough rubies",
+      "notForRubies": "Not sold for rubies",
       "speed": "Sheep speed",
       "speedLvl": "Level {n} of 3",
       "speedNow": "Now +{n}%",
