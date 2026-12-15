@@ -8,6 +8,7 @@ import { KingdomGateway } from './kingdom.gateway';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PrismaKingdomStore } from './kingdom.store';
+import { KingdomShopService } from './kingdom.shop';
 import { MemStore } from './kingdom.memstore';
 import { SITES, TOOLS } from './kingdom.config';
 
@@ -25,6 +26,7 @@ describe('KingdomGateway: два реальных сокета', () => {
         { provide: JwtService, useValue: { verify: (t: string) => ({ sub: t }) } },
         { provide: PrismaService, useValue: { user: { findUnique: async ({ where }: any) => ({ id: where.id, username: where.id, nickname: null }) }, kingdomReward: { findMany: async () => [] } } },
         { provide: FlockRubiesService, useValue: { selectedSkinOf: async () => 0, canUseSkin: async () => true, awardKingdomChapter: async () => ({ rubies: 0, balance: 0, duplicate: true }) } },
+        { provide: KingdomShopService, useValue: { perks: async () => ({ speedLvl: 0, body: 0, bodies: [0] }), canUseVipSkin: async () => false } },
         { provide: PrismaKingdomStore, useValue: new MemStore() },
       ],
     }).compile();

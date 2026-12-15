@@ -10,7 +10,9 @@ import { canUseWebShare, copyText, shareInvite } from "@/lib/flockInviteShare";
 import { useRefreshWallet } from "@/hooks/useWallet";
 import RubyBalance from "@/components/RubyBalance/RubyBalance";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
-import SkinPreview from "../FlockMiniGame/FlockSkinPreview";
+import SkinPreview from "./kingdomSkins";
+import KingdomShop from "./KingdomShop";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { joystickDir } from "../FlockMiniGame/flockInputMath";
 import {
   cancelKingdomRequest,
@@ -174,6 +176,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const t = useTranslations("kingdom");
   const locale = useLocale();
   const refreshWallet = useRefreshWallet();
+  const isAdmin = useIsAdmin() === true;
 
   const [screen, setScreen] = useState<Screen>("lobby");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -192,6 +195,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [roomCode, setRoomCode] = useState<string>("");
   const [hud, setHud] = useState<Hud>(HUD0);
   const [sound, setSound] = useState(true);
+  const [clockHidden, setClockHidden] = useState(false);
+  useEffect(() => {
+    try {
+      setClockHidden(localStorage.getItem("kingdom.clockHidden") === "1");
+    } catch {
+      /* приватный режим */
+    }
+  }, []);
   useEffect(() => {
     setSound(soundOn());
     const unlock = () => unlockSound();
@@ -216,6 +227,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
   const [bagOpen, setBagOpen] = useState(false);
   const [emoteOpen, setEmoteOpen] = useState(false);
+  const [shopOpen, setShopOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatText, setChatText] = useState("");
   const [chatSeen, setChatSeen] = useState(0);
@@ -367,6 +379,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setScreen("world");
           if (re) say(t("toast.reconnected"));
         },
+        onPerks: (m) => worldRef.current?.applyPerks(m),
         onSnapshot: (s: SnapshotMsg) => worldRef.current?.applySnapshot(s, performance.now()),
         onPartner: (m) => {
           const w = worldRef.current;
@@ -491,13 +504,20 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     }
     if (w.swing(performance.now())) c.swing();
   }, []);
-  const onDrop = useCallback((code: string, n = 0) => clientRef.current?.drop(code, n), []);
+  const onDrop = useCallback((code: string, n = 0) => {
+    playSfx("drop");
+    clientRef.current?.drop(code, n);
+  }, []);
   const onEat = useCallback((code: string) => clientRef.current?.eat(code), []);
   const onUse = useCallback((site: number, op: string, a?: string | number, b?: number) => clientRef.current?.use(site, op, a, b), []);
   const toggleSword = useCallback(() => {
     const w = worldRef.current;
     const c = clientRef.current;
-    if (w && c) c.equip(w.toggleArmed(performance.now()));
+    if (w && c) {
+      const armed = w.toggleArmed(performance.now());
+      playSfx(armed ? "tap" : "sheathe");
+      c.equip(armed);
+    }
   }, []);
 
   // --- ввод: джойстик и WASD ---
@@ -551,11 +571,19 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     }
   }, [chatOpen, hud.chatOther]);
 
+  /** Новое сообщение от другого игрока: тихий «динь». */
+  const chatOtherPrev = useRef(0);
+  useEffect(() => {
+    if (hud.chatOther > chatOtherPrev.current && chatOtherPrev.current > 0) playSfx("chatIn");
+    chatOtherPrev.current = hud.chatOther;
+  }, [hud.chatOther]);
+
   const sendChat = useCallback(() => {
     const text = chatText.trim();
     const nowT = performance.now();
     if (!text || nowT - chatSentAt.current < 700) return;
     chatSentAt.current = nowT;
+    playSfx("chatOut");
     clientRef.current?.chat(text);
     setChatText("");
   }, [chatText]);
@@ -838,7 +866,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                 {t("menu.leave")}
               </button>
             ) : null}
-            <button type="button" role="menuitem" className={styles.danger} onClick={() => { setMenu(null); setDialog({ kind: "confirm", action: "delete", item: it }); }}>
+            <button type="button" role="menuitem" className={styles.danger} onClick={() => { setMenu(null); if (isAdmin) void runRemove("delete", it); else setDialog({ kind: "confirm", action: "delete", item: it }); }}>
               {t("menu.delete")}
             </button>
           </div>
@@ -1094,6 +1122,27 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
       </button>
 
+      <button
+        type="button"
+        className={`${styles.clock} ${clockHidden ? styles.clockMin : ""}`}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => {
+          const v = !clockHidden;
+          setClockHidden(v);
+          try {
+            localStorage.setItem("kingdom.clockHidden", v ? "1" : "0");
+          } catch {
+            /* приватный режим */
+          }
+        }}
+        aria-pressed={!clockHidden}
+        aria-label={clockHidden ? t("hud.clockShow") : t("hud.clockHide")}
+        title={`${t("hud.day", { n: hud.day })} · ${hud.market ? t("hud.marketOpen") : t("hud.marketClosed")}`}
+      >
+        <span aria-hidden>{hud.night ? "🌙" : "☀️"}</span>
+        {clockHidden ? null : <b>{hud.time}</b>}
+      </button>
+
       <div className={styles.task} role="status">
         <button type="button" className={styles.taskHead} onClick={() => setTaskOpen((v) => !v)} aria-expanded={taskOpen} aria-label={taskOpen ? t("hudCollapse") : t("hudExpand")}>
           <span className={styles.taskTitle}>
@@ -1231,16 +1280,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             {hud.siege.left > 0 ? ` · 🐺${hud.siege.left}` : ""}
           </span>
         ) : null}
-        <span className={`${styles.pill} ${styles.pillClock}`} title={hud.market ? t("hud.marketOpen") : t("hud.marketClosed")}>
-          <span aria-hidden>{hud.night ? "🌙" : "☀️"}</span> {hud.time} · {t("hud.day", { n: hud.day })} <span aria-hidden className={hud.market ? "" : styles.dim}>🛒</span>
-        </span>
-        <button type="button" className={`${styles.pill} ${styles.pillBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
+        <button type="button" className={`${styles.pill} ${styles.pillBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
           <Backpack size={14} /> {hud.carried}/{hud.cap}
         </button>
-        <button type="button" className={`${styles.pill} ${styles.pillBtn}`} title={t("hud.emote")} aria-label={t("hud.emote")} aria-expanded={emoteOpen} onClick={() => { setEmoteOpen((v) => !v); setBagOpen(false); }}>
+        <button type="button" className={`${styles.pill} ${styles.pillBtn}`} title={t("hud.emote")} aria-label={t("hud.emote")} aria-expanded={emoteOpen} onClick={() => { playSfx("tap"); setEmoteOpen((v) => !v); setBagOpen(false); }}>
           <span aria-hidden>😊</span>
         </button>
-        <button type="button" className={`${styles.pill} ${styles.pillBtn} ${styles.chatToggle}`} title={t("chat.open")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
+        <button type="button" className={`${styles.pill} ${styles.pillBtn}`} title={t("shop.title")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); setChatOpen(false); }}>
+          <span aria-hidden>🛍️</span>
+        </button>
+        <button type="button" className={`${styles.pill} ${styles.pillBtn} ${styles.chatToggle}`} title={t("chat.open")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { playSfx("tap"); setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
           <span aria-hidden>💬</span>
           {!chatOpen && hud.chatOther > chatSeen ? <i className={styles.chatDot} aria-label={t("chat.unread", { n: hud.chatOther - chatSeen })}>{Math.min(9, hud.chatOther - chatSeen)}</i> : null}
         </button>
@@ -1290,6 +1339,17 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         </div>
       ) : null}
 
+      {shopOpen ? (
+        <KingdomShop
+          skin={worldRef.current?.me?.skin ?? skin}
+          onClose={() => setShopOpen(false)}
+          onWallet={refreshWallet}
+          onChanged={(sk) => {
+            if (sk !== undefined) setSkin(sk);
+            clientRef.current?.refreshPerks(sk);
+          }}
+        />
+      ) : null}
       {emoteOpen ? (
         <div className={styles.emotes} role="dialog" aria-label={t("hud.emote")} onPointerDown={(e) => e.stopPropagation()}>
           {Array.from({ length: EMOTE.count }, (_, i) => (
@@ -1301,6 +1361,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                 const nowT = performance.now();
                 if (nowT - emoteAt.current < EMOTE.cooldownMs) return;
                 emoteAt.current = nowT;
+                playSfx("emote");
                 clientRef.current?.emote(i);
                 setEmoteOpen(false);
               }}

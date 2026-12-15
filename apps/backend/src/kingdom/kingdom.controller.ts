@@ -2,6 +2,8 @@ import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoun
 import type { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
 import { NUM_SKINS, isLobbyHiddenSkin, isPaidSkin, isSelectableSkin } from 'src/flock/flock.config';
+import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
+import { KingdomShopService } from './kingdom.shop';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type { OpResult } from './kingdom.manager';
@@ -18,6 +20,7 @@ export class KingdomController {
     private readonly prisma: PrismaService,
     private readonly gateway: KingdomGateway,
     private readonly rubies: FlockRubiesService,
+    private readonly shop: KingdomShopService,
   ) {}
 
   private uid(req: Request) {
@@ -75,7 +78,33 @@ export class KingdomController {
       if (!isSelectableSkin(i) || isLobbyHiddenSkin(i)) continue;
       if (!isPaidSkin(i) || owned.has(i)) skins.push(i);
     }
-    return { skins, selected: await this.rubies.selectedSkinOf(userId) };
+    return { skins: [...skins, ...(await this.shop.state(userId)).vipSkins], selected: await this.rubies.selectedSkinOf(userId) };
+  }
+
+  /** Магазин королевства: баланс, уровень скорости, телосложения, скины (платные - как в «Отаре»), VIP-скины при isVip. */
+  @Get('shop')
+  shopState(@Req() req: Request) {
+    return this.shop.state(this.uid(req));
+  }
+
+  @Post('shop/speed')
+  buySpeed(@Req() req: Request) {
+    return this.shop.buySpeed(this.uid(req));
+  }
+
+  @Post('shop/body')
+  async buyBody(@Req() req: Request, @Body() b: { body?: unknown; select?: unknown }) {
+    const body = Number(b?.body);
+    if (!Number.isInteger(body)) throw new BadRequestException('body required');
+    return b?.select === true ? this.shop.selectBody(this.uid(req), body) : this.shop.buyBody(this.uid(req), body);
+  }
+
+  /** Покупка обычного скина: та же экономика и таблица покупок, что в «Отаре». */
+  @Post('shop/skin')
+  async buySkin(@Req() req: Request, @Body() b: { skin?: unknown }) {
+    const skin = Number(b?.skin);
+    if (!Number.isInteger(skin)) throw new BadRequestException('skin required');
+    return this.rubies.buySkin(this.uid(req), skin);
   }
 
   @Patch(':code')
@@ -86,7 +115,7 @@ export class KingdomController {
 
   @Post(':code/delete')
   async remove(@Req() req: Request, @Param('code') code: string) {
-    return this.out(await this.gateway.manager.requestRemove(this.uid(req), this.code(code), 'delete'));
+    return this.out(await this.gateway.manager.requestRemove(this.uid(req), this.code(code), 'delete', isAdminDashboardUsername((req.user as { username?: string }).username)));
   }
 
   @Post(':code/reset')

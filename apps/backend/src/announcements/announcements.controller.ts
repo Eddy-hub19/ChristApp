@@ -37,6 +37,12 @@ export class AnnouncementsController {
     return { enabled: await this.announcements.whatsNewPopupEnabled() };
   }
 
+  /** Вид нижнего таб-бара (настраивается в админке). */
+  @Get('app/tab-bar')
+  tabBar() {
+    return this.announcements.tabBarConfig();
+  }
+
   /** Анонимный учёт: человек открыл главу книги (код USFM, например GEN). */
   @Post('stats/bible-read')
   @HttpCode(204)

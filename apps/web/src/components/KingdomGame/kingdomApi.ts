@@ -57,3 +57,17 @@ export function parseKingdomCode(raw: string | null | undefined): string | null 
   const c = (raw ?? "").trim().toUpperCase();
   return /^[A-Z2-9]{6}$/.test(c) ? c : null;
 }
+
+export interface KingdomShopState {
+  rubies: number;
+  vip: boolean;
+  speedLvl: number;
+  body: number;
+  bodies: number[];
+  skins: { id: number; price: number; owned: boolean }[];
+  vipSkins: number[];
+}
+export const fetchKingdomShop = () => call<KingdomShopState>("/shop");
+export const buyKingdomSpeed = () => send<{ rubies: number; speedLvl: number }>("POST", "/shop/speed");
+export const buyKingdomBody = (body: number, select = false) => send<{ rubies?: number; body: number; bodies?: number[] }>("POST", "/shop/body", { body, select });
+export const buyKingdomSkin = (skin: number) => send<{ rubies: number; skinId: number }>("POST", "/shop/skin", { skin });

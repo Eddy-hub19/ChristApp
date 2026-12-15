@@ -498,6 +498,12 @@ export const fetchAdminWhatsNewPopup = () => adminJson<{ enabled: boolean }>("/w
 export const setAdminWhatsNewPopup = (enabled: boolean) =>
   adminJson<{ enabled: boolean }>("/whats-new-popup", { method: "POST", body: JSON.stringify({ enabled }) });
 
+/** Вид таб-бара для всех пользователей. */
+export type TabBarConfig = { labels: boolean; activeBubble: boolean };
+export const fetchAdminTabBar = () => adminJson<TabBarConfig>("/tab-bar");
+export const setAdminTabBar = (cfg: TabBarConfig) =>
+  adminJson<TabBarConfig>("/tab-bar", { method: "POST", body: JSON.stringify(cfg) });
+
 export type AdminAnnouncement = {
   id: string;
   text: string;
@@ -518,3 +524,9 @@ export const sendAdminAnnouncement = (body: { text: string; title?: string; acti
 
 export const stopAdminAnnouncement = (id: string) =>
   adminJson<{ ok: boolean }>(`/announcements/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+/** VIP участника («Королевство отары»: эксклюзивные скины). */
+export const adminVipQueryKey = (memberId: string) => ["admin", "vip", memberId] as const;
+export const fetchAdminVip = (memberId: string) => adminJson<{ vip: boolean }>(`/members/${memberId}/vip`);
+export const setAdminVip = (memberId: string, vip: boolean) =>
+  adminJson<{ vip: boolean }>(`/members/${memberId}/vip`, { method: "POST", body: JSON.stringify({ vip }) });

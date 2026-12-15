@@ -326,7 +326,7 @@ export function resIcon(code: string): Sprite {
     g.ellipse(12.5, 3.2, 3, 1.6, -0.5, 0, Math.PI * 2);
     g.fill();
   } else if (code === "b") {
-    g.fillStyle = "#7a45c8";
+    g.fillStyle = "#f0bf2a";
     for (const [x, y] of [[7, 10], [13, 10], [10, 6]]) {
       g.beginPath();
       g.arc(x, y, 3.8, 0, Math.PI * 2);
@@ -352,6 +352,16 @@ export function resIcon(code: string): Sprite {
     g.beginPath();
     g.ellipse(10, 7.5, 6.4, 3.6, 0, 0, Math.PI * 2);
     g.fill();
+    // надрезы на корочке: сразу видно, что это буханка хлеба
+    g.strokeStyle = "#a86a22";
+    g.lineWidth = 1.2;
+    g.lineCap = "round";
+    for (const x of [6.5, 10, 13.5]) {
+      g.beginPath();
+      g.moveTo(x - 1.2, 9);
+      g.lineTo(x + 1.2, 5.6);
+      g.stroke();
+    }
   } else if (code === "c") {
     g.fillStyle = "#6fd6f0";
     g.beginPath();
@@ -394,7 +404,7 @@ export function resIcon(code: string): Sprite {
 export function bushSprite(variant: number): Sprite {
   const { cv, g } = make(70, 56);
   shadow(g, 35, 46, 26, 8);
-  const berry = ["#d9363e", "#8a4fd1", "#e8892b"][variant % 3];
+  const berry = ["#f2c230", "#f7d24c", "#e9b320"][variant % 3];
   for (const [x, y, r] of [[22, 34, 15], [48, 34, 15], [35, 26, 18]] as [number, number, number][]) blob(g, x, y, r, "#3f8f4a", "#7ccb6a");
   g.fillStyle = berry;
   for (const [x, y] of [[26, 30], [40, 22], [48, 34], [32, 38], [20, 38], [44, 28]]) {

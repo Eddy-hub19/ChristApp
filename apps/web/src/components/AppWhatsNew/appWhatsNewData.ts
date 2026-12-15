@@ -211,6 +211,16 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "smile", ua: "Емодзі без фону і більші", ru: "Эмодзи без фона и крупнее", en: "Bigger emoji without a bubble" },
     ],
   },
+  {
+    version: 27,
+    date: "2026-12-15",
+    items: [
+      { icon: "castle", ua: "Нова гра «Королівство отари»", ru: "Новая игра «Королевство отары»", en: "New game: Sheep Kingdom" },
+      { icon: "island", ua: "Магазин у Королівстві", ru: "Магазин в Королевстве", en: "Kingdom shop" },
+      { icon: "sparkle", ua: "Вкладка «Ігри» в меню", ru: "Вкладка «Игры» в меню", en: "Games tab in the menu" },
+      { icon: "palette", ua: "Новий вигляд нижнього меню", ru: "Новый вид нижнего меню", en: "New bottom menu look" },
+    ],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */

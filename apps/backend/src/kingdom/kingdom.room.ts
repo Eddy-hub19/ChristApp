@@ -112,6 +112,9 @@ export interface Player {
   uid: string;
   name: string;
   skin: number;
+  /** Покупки магазина (не сохраняются в комнате, приходят при входе): множитель скорости и телосложение. */
+  speedMul: number;
+  body: number;
   x: number;
   y: number;
   ang: number;
@@ -737,6 +740,8 @@ export class KingdomRoom {
       uid,
       name,
       skin,
+      speedMul: 1,
+      body: 0,
       x,
       y,
       ang: 0,
@@ -941,6 +946,16 @@ export class KingdomRoom {
     return i;
   }
 
+  /** Покупки магазина игрока (скорость, телосложение) и скин; вызывается при входе и после покупки. */
+  setPerks(uid: string, skin: number, speedMul: number, body: number) {
+    const p = this.players[this.slotOf(uid)];
+    if (!p) return;
+    if (p.skin !== skin) this.dirty = true;
+    p.skin = skin;
+    p.speedMul = speedMul;
+    p.body = body;
+  }
+
   /** Убрати гравця зі слота (вихід із королівства). Решта слотів зсувається. */
   removePlayer(uid: string): boolean {
     const i = this.slotOf(uid);
@@ -1049,7 +1064,7 @@ export class KingdomRoom {
     const stunned = T < p.stunUntil;
     if (!insideRects(p.x, p.y, this.walk)) this.pullIn(p);
     if (!stunned && p.pw > 0) {
-      const sp = C.speed * p.pw * (dt / 1000);
+      const sp = C.speed * p.speedMul * p.pw * (dt / 1000);
       [p.x, p.y] = moveWithin(this.walk, p.x, p.y, p.x + Math.cos(p.ang) * sp, p.y + Math.sin(p.ang) * sp);
       this.posDirty = true;
     }
@@ -1106,9 +1121,11 @@ export class KingdomRoom {
     const fruit = FRUIT_OF_NODE[nodes[best].kind];
     p.gatherAt = T + (fruit ? KINGDOM.node.fruitGatherMs : this.gatherMs(nodes[best].kind));
     this.res[best]--;
-    const code = fruit ?? RES_CODE[RES_OF_NODE[nodes[best].kind]!];
+    // обычные кусты (территория 2) дают ягоды; пшеница - только с фермы. В счёт главы 7 («собрать ягоды») они не идут
+    const bush = nodes[best].kind === 'bush';
+    const code = bush ? 'b' : (fruit ?? RES_CODE[RES_OF_NODE[nodes[best].kind]!]);
     p.carry.push(code);
-    this.bump(code as 'w' | 's' | 'f' | 'i' | 'a' | 'p' | 'b');
+    if (!bush) this.bump(code as 'w' | 's' | 'f' | 'i' | 'a' | 'p' | 'b');
     this.dirty = true;
     this.posDirty = true;
     this.emit('h', this.slotIndex(p), best, this.res[best]);
@@ -3580,8 +3597,8 @@ export class KingdomRoom {
       store: { ...this.store },
       storeCap: this.storeCap(),
       tools: [...this.tools],
-      speed: KINGDOM.player.speed,
-      players: this.players.map((p, i) => ({ i, name: p.name, skin: p.skin, online: p.online })),
+      speed: KINGDOM.player.speed * (this.players[this.slotOf(uid)]?.speedMul ?? 1),
+      players: this.players.map((p, i) => ({ i, name: p.name, skin: p.skin, online: p.online, body: p.body })),
       nodes: this.res
         .map((left, i) => [i, left] as [number, number])
         .filter(([i, left]) => left !== nodeMax(this.map.nodes[i].kind)),

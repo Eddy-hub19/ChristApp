@@ -42,6 +42,38 @@ import GamesNavTile from "@/components/TabBar/GamesNavTile";
 import type { GameId } from "@/lib/games/gameRegistry";
 import { ArrowLeft } from "lucide-react";
 import { requestSoloGame } from "@/lib/games/gamesPlayEvent";
+import { apiFetch } from "@/lib/apiFetch";
+import { getHttpApiBase } from "@/lib/apiBase";
+
+type TabBarConfig = { labels: boolean; activeBubble: boolean };
+const TAB_BAR_DEFAULT: TabBarConfig = { labels: true, activeBubble: false };
+const TAB_BAR_CACHE_KEY = "tabBarConfig";
+
+/** Последний известный вид таб-бара из localStorage: без мигания при запуске, пока грузится ответ сервера. */
+function readCachedTabBar(): TabBarConfig | undefined {
+  try {
+    const v = JSON.parse(localStorage.getItem(TAB_BAR_CACHE_KEY) ?? "null") as Partial<TabBarConfig> | null;
+    if (v && typeof v.labels === "boolean" && typeof v.activeBubble === "boolean") return { labels: v.labels, activeBubble: v.activeBubble };
+  } catch {
+    /* нет кэша */
+  }
+  return undefined;
+}
+
+async function fetchTabBarConfig(): Promise<TabBarConfig> {
+  const token = getAuthToken();
+  if (!token) return TAB_BAR_DEFAULT;
+  const res = await apiFetch(`${getHttpApiBase()}/app/tab-bar`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new Error("tab_bar_failed");
+  const d = (await res.json()) as Partial<TabBarConfig>;
+  const cfg = { labels: d.labels !== false, activeBubble: d.activeBubble === true };
+  try {
+    localStorage.setItem(TAB_BAR_CACHE_KEY, JSON.stringify(cfg));
+  } catch {
+    /* ignore */
+  }
+  return cfg;
+}
 
 const UNREAD_REFRESH_INTERVAL_MS = 30_000;
 
@@ -80,6 +112,17 @@ export default function TabBar() {
   });
 
   const unreadCount = Number(unreadQuery.data?.totalUnread ?? 0);
+
+  /** Вид таб-бара задаётся в админке: подписи и «пузырёк» активной вкладки. */
+  const tabBarQuery = useQuery({
+    queryKey: queryKeys.announcements.tabBar(),
+    queryFn: fetchTabBarConfig,
+    enabled: Boolean(userId),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const tabBarCfg = tabBarQuery.data ?? (tabBarClientReady ? readCachedTabBar() : undefined) ?? TAB_BAR_DEFAULT;
+  const showLabels = tabBarCfg.labels;
 
   /** Запрошення в «Кіношку» — бейдж на вкладці; оновлюється і сокет-подією `watch:invited`. */
   const watchRoomsQuery = useQuery(watchRoomsQueryOptions(userId));
@@ -256,7 +299,8 @@ export default function TabBar() {
   }
 
   return (
-    <nav className={styles.nav}>
+    <nav className={`${styles.nav} ${tabBarCfg.activeBubble ? styles.bubbleMode : ""}`}>
+      <div className={styles.island}>
       <Link
         className={styles.tabLink}
         data-tab="bible"
@@ -267,15 +311,22 @@ export default function TabBar() {
         onTouchStart={() => prefetchTabBibleData(queryClient)}
       >
         <span
-          className={`${styles.iconWrap} ${isRouteActive("/bible") ? styles.activeIcon : ""}`}
+          className={`${styles.iconWrap} ${isRouteActive("/bible") ? `${styles.activeIcon} ${showLabels ? styles.withLabel : ""}` : ""}`}
         >
           <Image
             src="/icon-bible.svg"
-            alt={t("bible")}
+            alt={showLabels ? "" : t("bible")}
             width={24}
             height={24}
           />
         </span>
+        {showLabels ? (
+        <span
+          className={`${styles.tabLabel} ${isRouteActive("/bible") ? styles.activeLabel : ""}`}
+        >
+          {t("bible")}
+        </span>
+        ) : null}
       </Link>
       <Link
         className={styles.tabLink}
@@ -286,11 +337,11 @@ export default function TabBar() {
         onTouchStart={() => prefetchTabChatData(queryClient)}
       >
         <span
-          className={`${styles.iconWrap} ${isRouteActive("/chat") ? styles.activeIcon : ""}`}
+          className={`${styles.iconWrap} ${isRouteActive("/chat") ? `${styles.activeIcon} ${showLabels ? styles.withLabel : ""}` : ""}`}
         >
           <Image
             src="/icon-chat.svg"
-            alt={t("chat")}
+            alt={showLabels ? "" : t("chat")}
             width={24}
             height={24}
             loading="eager"
@@ -304,6 +355,13 @@ export default function TabBar() {
             </span>
           ) : null}
         </span>
+        {showLabels ? (
+        <span
+          className={`${styles.tabLabel} ${isRouteActive("/chat") ? styles.activeLabel : ""}`}
+        >
+          {t("chat")}
+        </span>
+        ) : null}
       </Link>
       <Link
         className={styles.tabLink}
@@ -316,11 +374,11 @@ export default function TabBar() {
         onTouchStart={() => prefetchTabCinemaData(queryClient)}
       >
         <span
-          className={`${styles.iconWrap} ${isRouteActive("/cinema") ? styles.activeIcon : ""}`}
+          className={`${styles.iconWrap} ${isRouteActive("/cinema") ? `${styles.activeIcon} ${showLabels ? styles.withLabel : ""}` : ""}`}
         >
           <Image
             src="/icon-cinema.svg"
-            alt={t("cinema")}
+            alt={showLabels ? "" : t("cinema")}
             width={24}
             height={24}
           />
@@ -333,7 +391,41 @@ export default function TabBar() {
             </span>
           ) : null}
         </span>
+        {showLabels ? (
+        <span
+          className={`${styles.tabLabel} ${isRouteActive("/cinema") ? styles.activeLabel : ""}`}
+        >
+          {t("cinema")}
+        </span>
+        ) : null}
       </Link>
+      <Link
+        className={styles.tabLink}
+        href="/games"
+        prefetch
+        aria-label={t("games")}
+        title={t("games")}
+      >
+        <span
+          className={`${styles.iconWrap} ${isRouteActive("/games") ? `${styles.activeIcon} ${showLabels ? styles.withLabel : ""}` : ""}`}
+        >
+          <Image
+            src="/icon-games.svg"
+            alt={showLabels ? "" : t("games")}
+            width={24}
+            height={24}
+          />
+        </span>
+        {showLabels ? (
+        <span
+          className={`${styles.tabLabel} ${isRouteActive("/games") ? styles.activeLabel : ""}`}
+        >
+          {t("games")}
+        </span>
+        ) : null}
+      </Link>
+      </div>
+      <div className={`${styles.island} ${styles.profileIsland}`}>
       <Link
         className={styles.tabLink}
         href="/profile"
@@ -343,11 +435,11 @@ export default function TabBar() {
         onTouchStart={() => prefetchTabProfileData(queryClient)}
       >
         <span
-          className={`${styles.iconWrap} ${isRouteActive("/profile") ? styles.activeIcon : ""}`}
+          className={`${styles.iconWrap} ${isRouteActive("/profile") ? `${styles.activeIcon} ${showLabels ? styles.withLabel : ""}` : ""}`}
         >
           <Image
             src="/icon-profile.svg"
-            alt={t("profile")}
+            alt={showLabels ? "" : t("profile")}
             width={24}
             height={24}
           />
@@ -360,7 +452,15 @@ export default function TabBar() {
             </span>
           ) : null}
         </span>
+        {showLabels ? (
+        <span
+          className={`${styles.tabLabel} ${isRouteActive("/profile") ? styles.activeLabel : ""}`}
+        >
+          {t("profile")}
+        </span>
+        ) : null}
       </Link>
+      </div>
     </nav>
   );
 }

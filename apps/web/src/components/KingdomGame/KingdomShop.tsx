@@ -1,0 +1,147 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { playSfx } from "./kingdomSound";
+import { useTranslations } from "next-intl";
+import { X } from "lucide-react";
+import KingdomSkinPreview from "./kingdomSkins";
+import { BODY_SCALE } from "./kingdomSkins";
+import { buyKingdomBody, buyKingdomSkin, buyKingdomSpeed, fetchKingdomShop, type KingdomShopState } from "./kingdomApi";
+import styles from "./KingdomShop.module.scss";
+
+/** Цены и уровни - дзеркало SHOP в backend/src/kingdom/kingdom.shop.ts (сервер всё равно проверяет сам). */
+const SPEED_PRICE = [0, 40, 90, 160];
+const SPEED_BONUS = [0, 6, 12, 18];
+const BODY_PRICE = [0, 30, 30];
+
+interface Props {
+  skin: number;
+  onClose: () => void;
+  /** После покупки/смены: сообщить игре (скин, перерасчёт скорости). */
+  onChanged: (skin?: number) => void;
+  onWallet: () => void;
+}
+
+export default function KingdomShop({ skin, onClose, onChanged, onWallet }: Props) {
+  const t = useTranslations("kingdom.shop");
+  const [s, setS] = useState<KingdomShopState | null>(null);
+  const [wear, setWear] = useState(skin);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => void fetchKingdomShop().then(setS).catch(() => setMsg(t("error"))), [t]);
+  useEffect(load, [load]);
+
+  const run = async (fn: () => Promise<unknown>, after?: () => void) => {
+    if (busy) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      await fn();
+      playSfx("buy");
+      after?.();
+      onWallet();
+      load();
+    } catch (e) {
+      setMsg(String((e as Error).message).includes("400") ? t("notEnough") : t("error"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const put = (id: number) => {
+    setWear(id);
+    onChanged(id);
+  };
+
+  return (
+    <div className={styles.shop} role="dialog" aria-label={t("title")} onPointerDown={(e) => e.stopPropagation()}>
+      <div className={styles.head}>
+        <b>{t("title")}</b>
+        <span className={styles.wallet}>💎 {s?.rubies ?? "…"}</span>
+        <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
+          <X size={18} />
+        </button>
+      </div>
+      {msg ? <p className={styles.msg}>{msg}</p> : null}
+      {s ? (
+        <div className={styles.body}>
+          <section className={styles.sec}>
+            <h4>{t("speed")}</h4>
+            <div className={styles.row}>
+              <div className={styles.pips} aria-label={t("speedLvl", { n: s.speedLvl })}>
+                {[1, 2, 3].map((l) => (
+                  <i key={l} className={l <= s.speedLvl ? styles.pipOn : ""} />
+                ))}
+              </div>
+              <span className={styles.note}>{SPEED_BONUS[s.speedLvl] ? t("speedNow", { n: SPEED_BONUS[s.speedLvl] }) : t("speedBase")}</span>
+              {s.speedLvl < 3 ? (
+                <button type="button" className={styles.buy} disabled={busy || s.rubies < SPEED_PRICE[s.speedLvl + 1]} onClick={() => void run(buyKingdomSpeed, () => onChanged())}>
+                  +{SPEED_BONUS[s.speedLvl + 1] - SPEED_BONUS[s.speedLvl]}% · 💎{SPEED_PRICE[s.speedLvl + 1]}
+                </button>
+              ) : (
+                <span className={styles.max}>{t("max")}</span>
+              )}
+            </div>
+          </section>
+
+          <section className={styles.sec}>
+            <h4>{t("body")}</h4>
+            <div className={styles.chips}>
+              {BODY_SCALE.map((_, b) => {
+                const have = s.bodies.includes(b);
+                return (
+                  <button
+                    key={b}
+                    type="button"
+                    className={`${styles.chip} ${s.body === b ? styles.chipOn : ""}`}
+                    disabled={busy || (!have && s.rubies < BODY_PRICE[b])}
+                    onClick={() => void run(() => buyKingdomBody(b, have), () => onChanged())}
+                  >
+                    <span>{t(`bodies.${b}`)}</span>
+                    <small>{s.body === b ? t("worn") : have ? t("wear") : `💎${BODY_PRICE[b]}`}</small>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {s.vipSkins.length ? (
+            <section className={styles.sec}>
+              <h4 className={styles.vip}>★ {t("vipSkins")}</h4>
+              <div className={styles.skins}>
+                {s.vipSkins.map((id) => (
+                  <button key={id} type="button" className={`${styles.skinCard} ${wear === id ? styles.skinOn : ""}`} onClick={() => put(id)}>
+                    <KingdomSkinPreview skinId={id} size={52} />
+                    <span>{t(`skinName.${id}`)}</span>
+                    <small>{wear === id ? t("worn") : t("wear")}</small>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          <section className={styles.sec}>
+            <h4>{t("skins")}</h4>
+            <div className={styles.skins}>
+              {s.skins.map((k) => (
+                <button
+                  key={k.id}
+                  type="button"
+                  className={`${styles.skinCard} ${wear === k.id ? styles.skinOn : ""}`}
+                  disabled={busy || (!k.owned && s.rubies < k.price)}
+                  onClick={() => (k.owned ? put(k.id) : void run(() => buyKingdomSkin(k.id), () => put(k.id)))}
+                >
+                  <KingdomSkinPreview skinId={k.id} size={52} />
+                  <small>{wear === k.id ? t("worn") : k.owned ? t("wear") : `💎${k.price}`}</small>
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      ) : (
+        <p className={styles.msg}>{t("loading")}</p>
+      )}
+    </div>
+  );
+}

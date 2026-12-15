@@ -31,6 +31,9 @@ model User {
   /// Серия дней подряд (огонёк в профиле): последний засчитанный день (YYYY-MM-DD по календарю клиента) и длина серии.
   streakLastYmd     String?   @db.VarChar(10)
   streakCount       Int       @default(0)
+  /// VIP: открывает эксклюзивные скины «Королевства отары». Выдаётся вручную (админ/БД).
+  isVip             Boolean   @default(false)
+  kingdomPerk       KingdomPerk?
   /// Прогресс чтения Библии (клиент присылает число прочитанных глав и последнее место): виден в профиле. Только растёт.
   bibleChaptersRead Int       @default(0)
   /// Партий «Библейской викторины», доигранных до конца, и побед в них (для профиля).
@@ -502,6 +505,7 @@ enum RubyReason {
   FRIEND_GIFT_RECEIVED
   ONBOARDING
   KINGDOM_CHAPTER
+  KINGDOM_SHOP
 }
 
 enum EmeraldReason {
@@ -996,4 +1000,15 @@ model KingdomReward {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, key])
+}
+
+/// Покупки магазина «Королевства отары»: уровень скорости, телосложение. Одна строка на пользователя.
+model KingdomPerk {
+  userId   String @id
+  /// Уровень скорости овечки: 0..3 (множитель в kingdom.shop.ts).
+  speedLvl Int    @default(0)
+  /// Телосложение: 0 обычная, 1 стройная, 2 крепкая (купленные телосложения в bodies).
+  body     Int    @default(0)
+  bodies   Int[]  @default([0])
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
