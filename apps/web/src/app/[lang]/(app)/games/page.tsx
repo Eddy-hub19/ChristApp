@@ -102,7 +102,7 @@ export default function GamesPage() {
         </Link>
         <Link href="/games/kingdom" className={styles.card} prefetch={false}>
           <span className={styles.art} aria-hidden>
-            <Image className={styles.artImg} src="/flock/invite-kingdom.svg" alt="" width={244} height={200} unoptimized />
+            <Image className={`${styles.artImg} ${styles.artKingdom}`} src="/flock/kingdom-card.webp" alt="" width={1000} height={1000} unoptimized />
           </span>
           <span className={styles.cardBody}>
             <span className={styles.cardTitle}>{t("kingdom.title")}</span>

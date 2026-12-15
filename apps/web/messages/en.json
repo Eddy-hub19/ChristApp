@@ -3420,6 +3420,26 @@
     "saveFailed": "Your answer wasn't saved. Check your connection."
   },
   "kingdom": {
+    "guide": {
+      "title": "How to play",
+      "purpose": "Build a kingdom and protect your flock from wolves. Complete the current chapter’s goals to unlock new lands and buildings.",
+      "move": {
+        "title": "Move around",
+        "text": "On mobile, touch and drag on the game field to use the joystick. On a computer, use WASD or the arrow keys."
+      },
+      "build": {
+        "title": "Build your first house",
+        "text": "Walk up to a tree to gather wood automatically. Carry it to the first house site to deliver it."
+      },
+      "defend": {
+        "title": "Protect your flock",
+        "text": "When a wolf approaches, tap the sword button or press Space. Later, build towers and recruit guards."
+      },
+      "coop": {
+        "title": "Play solo or with a friend",
+        "text": "Choose a mode when you create a kingdom. To play together, send your friend an invitation or the kingdom code."
+      }
+    },
     "cart": {
       "build": "Build handcart",
       "built": "Handcart built",

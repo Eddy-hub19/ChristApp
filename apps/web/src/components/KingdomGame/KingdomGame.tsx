@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
@@ -267,6 +267,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   useHintRef.current = t("panel.useHint");
   const worldRef = useRef<KingdomWorld | null>(null);
   const rendererRef = useRef<KingdomRenderer | null>(null);
+  const guideRef = useRef<HTMLDialogElement | null>(null);
   const skinRef = useRef(0);
   const keysRef = useRef(new Set<string>());
   const joyRef = useRef<{ id: number; bx: number; by: number } | null>(null);
@@ -1044,12 +1045,38 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             </button>
           </div>
 
-          <button type="button" className={styles.linkBtn} onClick={() => setScreen("chapters")}>
-            <BookOpen size={16} /> {t("chapters.open")}
-          </button>
+          <div className={styles.lobbyLinks}>
+            <button type="button" className={styles.linkBtn} onClick={() => setScreen("chapters")}>
+              <BookOpen size={16} /> {t("chapters.open")}
+            </button>
+            <button type="button" className={styles.linkBtn} onClick={() => guideRef.current?.showModal()}>
+              <CircleHelp size={16} /> {t("guide.title")}
+            </button>
+          </div>
         </div>
       </div>
 
+      <dialog ref={guideRef} className={styles.guide} aria-labelledby="kingdom-guide-title">
+        <div className={styles.lobbyHead}>
+          <h2 id="kingdom-guide-title">{t("guide.title")}</h2>
+          <form method="dialog">
+            <button type="submit" className={styles.iconBtn} aria-label={t("close")}>
+              <X size={20} />
+            </button>
+          </form>
+        </div>
+        <div className={styles.guideBody}>
+          <p>{t("guide.purpose")}</p>
+          <ul>
+            {(["move", "build", "defend", "coop"] as const).map((topic) => (
+              <li key={topic}>
+                <b>{t(`guide.${topic}.title`)}</b>
+                <p>{t(`guide.${topic}.text`)}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </dialog>
       {dialog ? renderDialog(dialog) : null}
     </div>
   );

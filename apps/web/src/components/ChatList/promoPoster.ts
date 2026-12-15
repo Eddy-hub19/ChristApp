@@ -14,7 +14,7 @@ export interface PromoPoster {
 }
 
 export const PROMO_POSTERS: readonly PromoPoster[] = [
-  { id: "kingdom", href: "/games/kingdom", titleKey: "kingdomTitle", textKey: "kingdomText", banner: "/flock/invite-kingdom.svg" },
+  { id: "kingdom", href: "/games/kingdom", titleKey: "kingdomTitle", textKey: "kingdomText", banner: "/flock/kingdom-card.webp" },
   { id: "snow", href: "/games/flock", titleKey: "flockTitle", textKey: "mapSnow", banner: "/flock/snow-banner.svg" },
 ];
 
