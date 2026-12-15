@@ -232,3 +232,13 @@ Welcome: `stats [w,s,f,i,kills,boss]`, `sites[].level/stock`, `chapter` 1-7, Ð²Ð
 - Old kingdoms that already finished chapter 15 (chapter >= 16, no `story15`) get a short intro: the raid runs 6 s after the first player joins, no battle, no repeat rewards.
 - Chapter 16 "Silence in the Kingdom" (gather 30 wood / 20 stone / 15 food by hand, no residents needed). `CAMPAIGN_TOTAL` = 25; until all chapters exist the finish screen says "to be continued".
 - Emotion sheet `public/kingdom/emotions.png` (4x4, order = `EMOTE_NAMES`): joy, sad, anger, fear, hunger, thirst, sleep, wound, love, cheer, surprise, question, hello, laugh, ok, help.
+
+## 1.2, stage 3B: river, fishing, dock, two-seat boat (chapters 16-18)
+
+- **World:** water channel `NAV` (rect `x 1100..1740, y 1625..2690`); the client draws water (colour by time of day), waves, reeds, sand, lilies, jumping fish and the boat wake purely client-side. Fish are NOT server entities. Territory 7 (fox island, chapter 18) has no bridge and no nodes (the node hash is unchanged); it shows fox tracks, crates and a flag.
+- **Dock:** SITES id 15 (chapter 17, wood 20 / stone 8). Ops via `use`: `R` makes the rod (wood 4), `B` builds the boat (chapter >= 18; wood 30 / stone 8 / food 6, scaled in solo). Max one boat per kingdom.
+- **Fishing:** per-player state only. Socket `fs` casts / hooks / reels in. Events `Fc Fb Fg Fm Fx`. Species k (crucian) 60%, o (perch) 32%, g (golden) 8%. Allowed within 130 px of water (shore, dock, boat). Fish are storable, edible, sellable. Fisherman is job 4 at the dock.
+- **Boat:** socket `bd` boards/leaves. Pilot (role 1) steers with the joystick, the hull turns toward the heading at 3.2 rad/s; passenger (role 2) sits behind and may fish/emote. Pilot disconnect hands the helm to the passenger. Position persists (`boat`, `boarded`); an invalid saved position falls back to the dock. Aboard players are not wolf targets. Snapshot player row index 10 = boat role; events `Bb Bm Bd`.
+- **Story:** clues 0-8 (`Cl` event, bit mask in `clues`), chapter 16 (clues + supplies), 17 "Tracks by the River" (dock, rod, 3 fish, provisions), 18 "Sea Voyage" (boat, board, three crossing clues). `CAMPAIGN_DONE = 19`; the finale screen is shown only when all 25 exist. Chapters 19-25 are not started.
+- **Alpha fix:** a player's death during the Great Trap heals the alpha by 20% of max HP (`TRAP.deathHeal`), so free respawns cannot grind it down.
+- **Load (25 rooms, 50 players):** scenarios `KLOAD_SCENE=alpha|fish|boat node --expose-gc ... kingdom-load.ts net 25 20`; the script prints heap after GC before/after the window.

@@ -155,6 +155,72 @@ async function net() {
       }
     }, 3000);
   }
+  // KLOAD_SCENE=alpha|fish|boat: сценарии этапа 3Б (бой главы 15, рыбалка, плавание), в каждой из комнат
+  let sceneTimer: NodeJS.Timeout | null = null;
+  const scene = process.env.KLOAD_SCENE;
+  if (scene) {
+    const rooms = [...(((manager as any).rooms as Map<string, { room: KingdomRoom }>).values())].map((x) => x.room);
+    for (const r of rooms) {
+      const rr = r as any;
+      rr.setChapter(scene === 'alpha' ? 15 : scene === 'fish' ? 17 : 18);
+      for (const id of scene === 'alpha' ? [0, 1, 3, 10, 11] : [0, 1, 3, 15]) {
+        r.sites[id] = { have: {}, built: true, level: 2, stock: 0 };
+        rr.structInit(id);
+      }
+      rr.syncHomes();
+      r.store = { w: 90, s: 90, i: 40, f: 60 };
+      if (scene === 'fish' || scene === 'boat') rr.rod = true;
+      if (scene === 'boat') {
+        rr.boatBuilt = true;
+        rr.boat = { x: 1330, y: 1670, ang: Math.PI / 2 };
+        for (const p of r.players) {
+          p.x = 1330;
+          p.y = 1670;
+          r.boardToggle(p.uid);
+        }
+      }
+      if (scene === 'alpha') {
+        for (const p of r.players) {
+          p.x = 2720;
+          p.y = 1280;
+          p.armed = true;
+        }
+        rr.spawnAlpha(r.time);
+      }
+    }
+    sceneTimer = setInterval(() => {
+      for (const r of rooms) {
+        const rr = r as any;
+        if (scene === 'fish') {
+          for (const p of r.players) {
+            if (!p.fish) {
+              p.x = 1330;
+              p.y = 1560;
+              r.fishAct(p.uid);
+            } else if (p.fish.st === 2) r.fishAct(p.uid);
+          }
+        } else if (scene === 'alpha') {
+          for (const p of r.players) {
+            p.hp = 10;
+            p.deadUntil = 0;
+          }
+          if (!r.wolves.some((w) => w.trap)) {
+            for (const p of r.players) {
+              p.x = 2720;
+              p.y = 1280;
+            }
+            rr.stats.alpha = 0;
+            rr.spawnAlpha(r.time);
+          }
+        }
+      }
+    }, 1500);
+  }
+  const heapGc = () => {
+    (global as unknown as { gc?: () => void }).gc?.();
+    return process.memoryUsage().heapUsed;
+  };
+  const heapA = heapGc();
   const c0 = process.cpuUsage();
   const t0 = Date.now();
   const m0 = sentBytes;
@@ -169,6 +235,8 @@ async function net() {
   await new Promise((r) => setTimeout(r, SECONDS * 1000));
   clearInterval(lagTimer);
   if (topUp) clearInterval(topUp);
+  if (sceneTimer) clearInterval(sceneTimer);
+  const heapB = heapGc();
   const c1 = process.cpuUsage(c0);
   const wall = (Date.now() - t0) / 1000;
   const cpu = (c1.user + c1.system) / 1e6 / wall;
@@ -176,7 +244,7 @@ async function net() {
   console.log(`net: ${ROOMS} комнат / ${ROOMS * 2} игроков, окно ${wall.toFixed(0)} с;  менеджер: ${JSON.stringify(st)}`);
   console.log(`  CPU сервера (с socket.io): ${(cpu * 100).toFixed(2)}% ядра = ${((cpu / BUDGET_CPU) * 100).toFixed(0)}% бюджета 0.1 vCPU;  на комнату ${((cpu * 100) / ROOMS).toFixed(3)}%`);
   console.log(`  знімков/с: ${((sentMsgs - n0) / wall).toFixed(0)};  исходящий трафик: ${(((sentBytes - m0) / wall) / 1024).toFixed(1)} KiB/с (${(((sentBytes - m0) / wall) / (ROOMS * 2)).toFixed(0)} Б/с на игрока, JSON без обвязки)`);
-  console.log(`  задержка event loop: p95 ${q(lag, 0.95)} ms  max ${Math.max(...lag)} ms;  RSS ${mb(process.memoryUsage().rss)} MiB`);
+  console.log(`  задержка event loop: p95 ${q(lag, 0.95)} ms  max ${Math.max(...lag)} ms;  RSS ${mb(process.memoryUsage().rss)} MiB;  куча после GC ${mb(heapA)} -> ${mb(heapB)} MiB`);
   child.kill();
   await manager.dispose();
   console.log(`  записей в БД (у сервера) за прогон: ${store.saves}`);
