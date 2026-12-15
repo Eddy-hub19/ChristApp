@@ -164,6 +164,7 @@ const ChatList = ({
   }, []);
   const poster = pickPromo(PROMO_POSTERS, promoCfg.left, promoSlot);
   const section = pickPromo(PROMO_SECTIONS, promoCfg.right, promoSlot);
+  const SectionIcon = SECTION_ICONS[section.id];
   const [isUserPickerOpen, setIsUserPickerOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -619,7 +620,6 @@ const ChatList = ({
 
         <FlockResumeBanner />
 
-        {/* Два квадрата-приглашения над чатами: новая игра «Отара» и совместный просмотр в «Киношке» (только новый дизайн, стили - ChatList.module.scss). */}
         {!normalizedSearch ? (
           <div className={styles.promoGrid}>
             <Link
@@ -636,18 +636,18 @@ const ChatList = ({
               </span>
               <span className={styles.promoCta}>{t("promo.flockCta")}</span>
             </Link>
-            <Link href={section.href} className={`${styles.promoCard} ${styles.promoRadio} ${section.id === "cinema" ? styles.promoCinema : ""}`} key={section.id}>
+            <Link
+              href={section.href}
+              className={`${styles.promoCard} ${styles.promoSection}`}
+              data-promo-section={section.id}
+              style={{ backgroundImage: `url("${section.banner}")` }}
+              key={section.id}
+            >
+              <span className={styles.promoArt} aria-hidden>
+                <SectionIcon size={17} strokeWidth={1.8} />
+              </span>
               <span className={styles.promoTitle}>{t(`promo.${section.titleKey}`)}</span>
               <span className={styles.promoText}>{t(`promo.${section.textKey}`)}</span>
-              <span className={styles.promoArt} aria-hidden>
-                <span className={styles.radioWaves}>
-                  {(() => {
-                    const Icon = SECTION_ICONS[section.id];
-                    return <Icon size={30} strokeWidth={1.7} />;
-                  })()}
-                </span>
-              </span>
-              <span className={styles.promoCta}>{t("promo.bibleCta")}</span>
             </Link>
           </div>
         ) : null}

@@ -23,13 +23,14 @@ export interface PromoSection {
   href: string;
   titleKey: string;
   textKey: string;
+  banner: string;
 }
 
 export const PROMO_SECTIONS: readonly PromoSection[] = [
-  { id: "cinema", href: "/cinema", titleKey: "cinemaTitle", textKey: "cinemaText" },
-  { id: "bible", href: "/bible", titleKey: "bibleTitle", textKey: "bibleText" },
-  { id: "memorize", href: "/bible?tab=memorize", titleKey: "memorizeTitle", textKey: "memorizeText" },
-  { id: "music", href: "/music", titleKey: "musicTitle", textKey: "musicText" },
+  { id: "cinema", href: "/cinema", titleKey: "cinemaTitle", textKey: "cinemaText", banner: "/promo/christmas/cinema.webp" },
+  { id: "bible", href: "/bible", titleKey: "bibleTitle", textKey: "bibleText", banner: "/promo/christmas/bible.webp" },
+  { id: "memorize", href: "/bible?tab=memorize", titleKey: "memorizeTitle", textKey: "memorizeText", banner: "/promo/christmas/memorize.webp" },
+  { id: "music", href: "/music", titleKey: "musicTitle", textKey: "musicText", banner: "/promo/christmas/music.webp" },
 ];
 
 export interface PromoCardsConfig {

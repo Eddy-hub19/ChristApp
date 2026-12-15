@@ -39,6 +39,17 @@ type Sort = "new" | "seen" | "name";
 
 const FILTERS: Filter[] = ["all", "new", "active", "muted"];
 const SORTS: Sort[] = ["new", "seen", "name"];
+const TAB_LABEL_KEYS = {
+  overview: "tabOverview",
+  users: "tabUsers",
+  stats: "tabStats",
+  processes: "tabProcesses",
+  flock: "tabFlock",
+  puzzles: "tabPuzzles",
+  watch: "tabWatch",
+  push: "tabPush",
+  promo: "tabPromo",
+} as const satisfies Record<AdminTab, string>;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const EMPTY_MEMBERS: AdminMember[] = [];
 const EMPTY_MUTES: Record<string, number> = {};
@@ -168,22 +179,7 @@ export default function AdminDashboard() {
     return () => io.disconnect();
   }, [hasMore, visible]);
 
-  const tabLabel = (id: AdminTab) =>
-    id === "users"
-      ? t("tabUsers")
-      : id === "overview"
-        ? t("tabOverview")
-      : id === "stats"
-        ? t("tabStats")
-        : id === "processes"
-          ? t("tabProcesses")
-          : id === "flock"
-            ? t("tabFlock")
-          : id === "puzzles"
-            ? t("tabPuzzles")
-            : id === "watch"
-              ? t("tabWatch")
-              : t("tabPush");
+  const tabLabel = (id: AdminTab) => t(TAB_LABEL_KEYS[id]);
   const overviewLevel = useQuery(adminOverviewBadgeQueryOptions()).data;
   /* Счётчик берём только из уже загруженного списка участников: отдельный запрос ради него не делаем. */
   const newToday = useQuery(adminMembersQueryOptions(false)).data?.filter((m) => now - new Date(m.createdAt).getTime() < DAY_MS).length ?? 0;
@@ -202,18 +198,21 @@ export default function AdminDashboard() {
         </Link>
         <div className={styles.heading}>
           <h1 className={styles.title}>{t("title")}</h1>
-          <p className={styles.subtitle}>{ADMIN_TAB_SUBTITLES[tab]}</p>
+          <p className={styles.subtitle}>{tab === "promo" ? t("promoCards.title") : ADMIN_TAB_SUBTITLES[tab]}</p>
         </div>
       </header>
 
       <div className={styles.layout}>
         <AdminTabList tab={tab} onSelect={setTab} label={tabLabel} badge={badge} ariaLabel={t("tabsAria")} />
         <div className={styles.panelCol}>
-      {tab === "push" ? (
+      {tab === "promo" ? (
+        <div id="admin-panel-promo" role="tabpanel" aria-labelledby="admin-tab-promo">
+          <AdminPromoCards />
+        </div>
+      ) : tab === "push" ? (
         <div id="admin-panel-push" role="tabpanel" aria-labelledby="admin-tab-push">
           <div className={styles.usersPanel}>
             <AdminWhatsNewToggle />
-            <AdminPromoCards />
             <AdminTabBarSettings />
             <AdminAnnouncements />
           </div>

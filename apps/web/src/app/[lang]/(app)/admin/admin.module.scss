@@ -477,6 +477,69 @@
   gap: 8px;
 }
 
+.promoFieldset {
+  display: block;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    padding: 0;
+    margin-bottom: 8px;
+    font-weight: 650;
+  }
+}
+
+.promoOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 10px;
+}
+
+.promoOption {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  cursor: pointer;
+
+  &:has(input:checked) {
+    border-color: color-mix(in srgb, var(--foreground) 58%, transparent);
+  }
+
+  &:focus-within {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  &:has(input:disabled) {
+    cursor: default;
+  }
+}
+
+.promoPreview {
+  aspect-ratio: 2.5;
+  background-color: var(--surface-elevated);
+  background-position: 70% center;
+  background-size: cover;
+}
+
+.promoOptionLabel {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 7px 9px;
+  font-size: 13px;
+
+  input {
+    flex: none;
+    margin: 0;
+  }
+}
+
 .sectionTitle {
   display: flex;
   flex-wrap: wrap;

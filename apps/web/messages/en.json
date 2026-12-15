@@ -587,6 +587,7 @@
     "procBenchArenaSub": "≈ {ms} ms CPU/s",
     "procBenchHint": "Share of the budget (one Node core ≈ {ms} ms CPU/s). Below ~75% is comfortable; above 100% the arena does not fit, lower maxHumansPerArena. The budget comes from CPU_BUDGET_MS on the server (old name RENDER_CPU_BUDGET_MS also works). The result is kept until the server restarts.",
     "tabPush": "Announcements",
+    "tabPromo": "Promo cards",
     "tabFlock": "Flock",
     "tabOverview": "Overview",
     "flockChatTitle": "Player messages in Flock",
@@ -638,12 +639,16 @@
       "defaultText": "Winter maps are open in Flock: “Snow Village” and “Winter Frost”. Come and play! ❄️🐑"
     },
     "promoCards": {
-      "title": "Home screen cards",
-      "hint": "What the two cards above the chats show. If several are on, they take turns every 30 minutes.",
+      "title": "Cards above the chat list",
+      "hint": "Choose what appears on the left and right. A single selected card stays visible. Multiple cards rotate every 30 minutes.",
       "left": "Left (games)",
       "right": "Right (sections)",
       "snow": "Flock: snow map",
-      "error": "Failed to save"
+      "error": "Failed to save",
+      "loading": "Loading settings…",
+      "loadError": "Could not load settings",
+      "retry": "Retry",
+      "saved": "Settings saved"
     },
     "tabBar": {
       "title": "Tab bar",

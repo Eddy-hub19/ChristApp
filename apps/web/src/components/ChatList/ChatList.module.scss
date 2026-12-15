@@ -1407,20 +1407,6 @@ html[data-theme="light"] .chatListSection {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
-/* «Киношка»: тёмно-бордовый экран с плёночной перфорацией по краям и тёплым светом проектора. */
-:global(html[data-design="v2"]) .promoCinema {
-  border-color: rgba(255, 200, 140, 0.4);
-  background:
-    radial-gradient(120% 80% at 50% 0%, rgba(255, 190, 110, 0.32), transparent 62%),
-    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0 7px, transparent 7px 15px) left 5px top 0 / 5px 100% no-repeat,
-    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0 7px, transparent 7px 15px) right 5px top 0 / 5px 100% no-repeat,
-    linear-gradient(180deg, #4a1530 0%, #1f0a1d 100%);
-
-  .promoArt {
-    color: #ffd9a0;
-  }
-}
-
 @keyframes promoFade {
   from {
     opacity: 0;
@@ -1432,42 +1418,86 @@ html[data-theme="light"] .chatListSection {
   }
 }
 
-/* «Библия»: спокойный синий фон, только значок. */
-:global(html[data-design="v2"]) .promoRadio {
-  align-content: center;
-  gap: 6px;
-  border-color: rgba(170, 205, 240, 0.4);
-  background: linear-gradient(180deg, #14304f 0%, #0d2238 100%);
+:global(html[data-design="v2"]) .promoSection {
+  --promo-accent: #ffc690;
+  --promo-base: #2a1020;
+
+  isolation: isolate;
+  grid-template-areas: "art" "title" "text";
+  grid-template-rows: 1fr auto auto;
+  justify-items: start;
+  gap: 5px;
+  min-height: 124px;
+  text-align: start;
+  border-color: color-mix(in srgb, var(--promo-accent) 45%, transparent);
+  background-color: var(--promo-base);
+  background-position: 72% 50%;
+  background-size: cover;
+  animation: promoFade 0.5s ease both;
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(7, 13, 22, 0.72), rgba(7, 13, 22, 0.38) 55%, rgba(7, 13, 22, 0.06)),
+      linear-gradient(0deg, rgba(7, 13, 22, 0.82), transparent 67%);
+  }
+
+  &[data-promo-section="bible"] {
+    --promo-accent: #ebd49c;
+    --promo-base: #172719;
+  }
+
+  &[data-promo-section="memorize"] {
+    --promo-accent: #efc2e6;
+    --promo-base: #2b1830;
+  }
+
+  &[data-promo-section="music"] {
+    --promo-accent: #bfe8ec;
+    --promo-base: #092933;
+  }
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--promo-accent);
+  }
 
   .promoTitle,
   .promoText {
     color: #fff;
-    text-shadow: 0 1px 3px rgba(6, 18, 36, 0.75);
+    text-shadow: 0 1px 4px #030810;
   }
 
-  &:hover {
-    border-color: rgba(200, 225, 250, 0.75);
+  .promoTitle {
+    font-size: 15px;
+    white-space: normal;
   }
-}
 
-:global(html[data-design="v2"]) .promoRadio .promoArt {
-  color: #ffe9b8;
-}
+  .promoText {
+    color: #f2f3f6;
+  }
 
-.radioWaves {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    transition: none;
+  }
 }
 
 :global(html[data-design="v2"]) .promoArt {
   grid-area: art;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  margin-top: 4px;
-  color: var(--v2-title);
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid color-mix(in srgb, var(--promo-accent) 52%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--promo-base) 84%, transparent);
+  color: var(--promo-accent);
 }
 
 :global(html[data-design="v2"]) .promoTitle {
