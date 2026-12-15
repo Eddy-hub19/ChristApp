@@ -462,7 +462,7 @@ export class KingdomWorld {
   /** Итоги за всё время (экран победы). */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
-  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0 };
+  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0 };
   /** 3В: лисы-враги острова, освобождённые зоны (биты), грядки, инструменты огорода (биты), грибы (локальное время отрастания), её же места. */
   isleFoxes = new Map<number, IsleFox>();
   foxCleared = 0;
@@ -552,7 +552,7 @@ export class KingdomWorld {
   }
 
   private setStats(a: number[]) {
-    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0, fish: a[17] ?? 0, freed: a[18] ?? 0, loaded: a[19] ?? 0, homed: a[20] ?? 0, arr: a[21] ?? 0, plant: a[22] ?? 0, watered: a[23] ?? 0, harvest: a[24] ?? 0, wool: a[25] ?? 0 };
+    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0, fish: a[17] ?? 0, freed: a[18] ?? 0, loaded: a[19] ?? 0, homed: a[20] ?? 0, arr: a[21] ?? 0, plant: a[22] ?? 0, watered: a[23] ?? 0, harvest: a[24] ?? 0, wool: a[25] ?? 0, protected: a[26] ?? Math.max(a[12] ?? 0, a[13] ?? 0) };
   }
 
   /** Население королевства. */
@@ -730,9 +730,10 @@ export class KingdomWorld {
       const have = this.tools[g.tool] ?? 0;
       return { have: Math.min(have, g.level), need: g.level, done: have >= g.level };
     }
-    if (g.kind === "kidnappers" || g.kind === "rescue" || g.kind === "curefree" || g.kind === "siege" || g.kind === "guards") {
-      const have = g.kind === "kidnappers" ? this.stats.kk : g.kind === "rescue" ? this.stats.resc : g.kind === "curefree" ? this.stats.cfree : g.kind === "siege" ? this.stats.wave : this.guards.length;
-      const need = scaled(g.need, this.solo);
+    if (g.kind === "protect" || g.kind === "curefree" || g.kind === "siege" || g.kind === "guards") {
+      const have = g.kind === "protect" ? this.stats.protected : g.kind === "curefree" ? this.stats.cfree : g.kind === "siege" ? this.stats.wave : this.guards.length;
+      const target = scaled(g.need, this.solo);
+      const need = g.kind === "curefree" && this.story === 3 ? Math.min(target, have) : target;
       return { have: Math.min(have, need), need, done: have >= need };
     }
     if (g.kind === "clue") {

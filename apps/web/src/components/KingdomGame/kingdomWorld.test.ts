@@ -411,12 +411,16 @@ describe("KingdomWorld: этап 3", () => {
 
   it("цели главы 11-15 считаются по статистике, в соло нужно меньше", () => {
     const w = new KingdomWorld(base({ stats: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 2, 1] }), 0);
-    expect(w.goalProgress({ kind: "kidnappers", need: 3 })).toMatchObject({ have: 1, need: 3, done: false });
-    expect(w.goalProgress({ kind: "rescue", need: 2 }).done).toBe(true);
-    expect(w.goalProgress({ kind: "curefree", need: 3 }).done).toBe(true);
-    expect(w.goalProgress({ kind: "alpha" }).done).toBe(true);
+    expect(w.goalProgress({ kind: "protect", need: 3 })).toMatchObject({ have: 2, need: 3, done: false });
+    const progress = Array(27).fill(0);
+    progress[26] = 3;
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["S", ...progress], ["Fe"]] }, 100);
+    expect(w.goalProgress({ kind: "protect", need: 3 }).done).toBe(true);
+    expect(w.goalProgress({ kind: "curefree", need: 3 })).toMatchObject({ have: 0, need: 0, done: true });
+    expect(w.goalProgress({ kind: "alpha" }).done).toBe(false);
     const solo = new KingdomWorld(base({ mode: "solo" }), 0);
     expect(solo.goalProgress({ kind: "siege", need: 3 }).need).toBe(2);
+    expect(solo.goalProgress({ kind: "protect", need: 3 }).need).toBe(2);
   });
 
   it("звуки: рубка/добыча/плоды, удар, укус, рождение, спасение, глава; итоги жизни из C", () => {

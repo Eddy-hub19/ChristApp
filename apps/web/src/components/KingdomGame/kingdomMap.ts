@@ -207,8 +207,7 @@ export type GoalDef =
   | { kind: "trade"; need: number }
   | { kind: "stock"; need: number }
   | { kind: "tool"; tool: number; level: number }
-  | { kind: "kidnappers"; need: number }
-  | { kind: "rescue"; need: number }
+  | { kind: "protect"; need: number }
   | { kind: "curefree"; need: number }
   | { kind: "siege"; need: number }
   | { kind: "guards"; need: number }
@@ -262,9 +261,9 @@ export const CHAPTERS: readonly ChapterDef[] = [
       { kind: "tool", tool: 3, level: 2 },
     ],
   },
-  { id: 11, rubies: 28, goals: [{ kind: "kidnappers", need: 3 }, { kind: "rescue", need: 2 }] },
+  { id: 11, rubies: 28, goals: [{ kind: "protect", need: 3 }] },
   { id: 12, rubies: 30, goals: [{ kind: "build", site: 13 }, { kind: "guards", need: 2 }, { kind: "level", site: 7, level: 2 }] },
-  { id: 13, rubies: 32, goals: [{ kind: "rescue", need: 3 }] },
+  { id: 13, rubies: 32, goals: [{ kind: "protect", need: 3 }] },
   { id: 14, rubies: 35, goals: [{ kind: "siege", need: 3 }, { kind: "pop", need: 12 }] },
   { id: 15, rubies: 45, goals: [{ kind: "curefree", need: 3 }, { kind: "alpha" }] },
   { id: 16, rubies: 50, goals: [{ kind: "clue", id: 0 }, { kind: "clue", id: 1 }, { kind: "clue", id: 2 }, { kind: "clue", id: 3 }, { kind: "clue", id: 4 }, { kind: "gather", res: "w", need: 30 }, { kind: "gather", res: "s", need: 20 }, { kind: "gather", res: "f", need: 15 }] },

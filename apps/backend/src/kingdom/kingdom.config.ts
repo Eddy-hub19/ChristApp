@@ -278,8 +278,7 @@ export type GoalDef =
   /** Инструмент `tool` (0 меч, 1 топор, 2 кирка, 3 рюкзак) достиг уровня `level`. */
   | { kind: 'tool'; tool: number; level: number }
   /** Этап 3: убить N похитителей, освободить N жителей (любым способом), освободить N проклятых, пережить N волн осады, нанять N стражников, альфа-волк. */
-  | { kind: 'kidnappers'; need: number }
-  | { kind: 'rescue'; need: number }
+  | { kind: 'protect'; need: number }
   | { kind: 'curefree'; need: number }
   | { kind: 'siege'; need: number }
   | { kind: 'guards'; need: number }
@@ -337,9 +336,9 @@ export const CHAPTERS: readonly ChapterDef[] = [
     ],
   },
   // Этап 3 (главы 11-15). Цели выполнимы без риска: события повторяются сами, жители не гибнут (ранение, плен -> проклятие -> освобождение).
-  { id: 11, rubies: 28, goals: [{ kind: 'kidnappers', need: 3 }, { kind: 'rescue', need: 2 }] },
+  { id: 11, rubies: 28, goals: [{ kind: 'protect', need: 3 }] },
   { id: 12, rubies: 30, goals: [{ kind: 'build', site: 13 }, { kind: 'guards', need: 2 }, { kind: 'level', site: 7, level: 2 }] },
-  { id: 13, rubies: 32, goals: [{ kind: 'rescue', need: 3 }] },
+  { id: 13, rubies: 32, goals: [{ kind: 'protect', need: 3 }] },
   { id: 14, rubies: 35, goals: [{ kind: 'siege', need: 3 }, { kind: 'pop', need: 12 }] },
   { id: 15, rubies: 45, goals: [{ kind: 'curefree', need: 3 }, { kind: 'alpha' }] },
   // 1.2, этап 3А: после «Великой ловушки» королевство пусто. Цели выполнимы без жителей: добыча руками.

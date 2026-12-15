@@ -3598,7 +3598,7 @@
         },
         "11": {
           "title": "Missing sheep",
-          "goal": "Defeat 3 kidnappers and rescue 2 sheep"
+          "goal": "Protect the sheep from abduction"
         },
         "12": {
           "title": "Flock defenders",
@@ -3606,7 +3606,7 @@
         },
         "13": {
           "title": "The wolf lair",
-          "goal": "Reach the dark forest and free 3 sheep"
+          "goal": "Protect the sheep from kidnappers near the dark forest"
         },
         "14": {
           "title": "Night siege",
@@ -3614,7 +3614,7 @@
         },
         "15": {
           "title": "Cursed flock",
-          "goal": "Free 3 cursed sheep and defeat the alpha wolf"
+          "goal": "Free cursed sheep before the fox raid ends and defeat the alpha wolf"
         },
         "16": {
           "title": "Silence in the Kingdom",
@@ -3695,8 +3695,7 @@
       "trade": "Trades at the market",
       "stock": "Items in storage",
       "tool": "{name}: level {n}",
-      "kidnappers": "Defeat kidnapper wolves",
-      "rescue": "Rescue abducted sheep",
+      "protect": "Protect the sheep from abduction",
       "curefree": "Free cursed sheep",
       "siege": "Survive night attack waves",
       "guards": "Hire guards",
@@ -3737,9 +3736,8 @@
       "trade": "Open the market and exchange resources.",
       "stock": "Put resources into the storage to keep a reserve.",
       "tool": "Open the forge and upgrade the tool: the price is paid from the shared storage.",
-      "kidnappers": "Kidnappers grab residents: chase the wolf and hit it with your sword. Follow the arrow.",
-      "rescue": "Kill the wolf carrying a sheep, or reach the lair and stand there to free the captive. Residents are never lost.",
-      "curefree": "A cursed sheep became a wolf: defeat it and the sheep returns home.",
+      "protect": "Defeat kidnappers yourself or let towers and guards take them down. Interrupt grabs or rescue sheep from a lair. Each kidnapper counts once.",
+      "curefree": "Defeat a cursed wolf to bring the sheep home. Once the fox raid ends, only the alpha wolf remains required.",
       "siege": "Night falls: defend the village. Towers and guards help. Residents get wounded but are never lost.",
       "guards": "Hire guards in the barracks (storage resources).",
       "alpha": "The alpha wolf waits on the cursed land: bring friends and a good sword.",
