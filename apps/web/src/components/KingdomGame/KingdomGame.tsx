@@ -29,7 +29,7 @@ import {
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
-import { RES_FOX } from "./kingdomMap";
+import { CART, RES_FOX, SITE_STORAGE } from "./kingdomMap";
 import { CAMPAIGN_DONE, CHAPTERS, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { playSfx, setSoundOn, soundOn, unlockSound } from "./kingdomSound";
@@ -80,6 +80,7 @@ interface Hud {
   /** Лодка: 0 нет кнопки, 1 сесть, 2 выйти. Рыбалка: 0 нет, 1 забросить, 2 ждём поклёвку, 3 клюёт. */
   boatBtn: number;
   fishBtn: number;
+  cart: { seat: "push" | "ride" | "leave"; role: "drive" | "swap" | null; cargo: number; pack: boolean; unload: boolean } | null;
   carried: number;
   /** Игровые часы: номер дня, «ЧЧ:ММ», открыт ли рынок, ночь ли. */
   day: number;
@@ -109,7 +110,7 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { freeBtn: false, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { freeBtn: false, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
   for (const c of ["a", "p", "b", "r"]) {
@@ -156,7 +157,14 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const fs = w.me ? w.fishing.get(w.me.slot) : undefined;
   const boatBtn = w.me && w.me.hp > 0 ? (w.me.boat ? (w.canLeave() ? 2 : 0) : w.canBoard() ? 1 : 0) : 0;
   const fishBtn = w.canFish() || fs ? (fs ? (fs.st === 2 ? 3 : 2) : 1) : 0;
-  return { ...clock, freeBtn: w.canFree(), ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  const cart: Hud["cart"] = w.cart && me && w.atCart() ? {
+    seat: me.cart ? "leave" : partner?.cart === 1 ? "ride" : "push",
+    role: me.cart === 2 && partner?.cart !== 1 ? "drive" : me.cart === 1 && partner?.cart === 2 ? "swap" : null,
+    cargo: w.cart.cargo.length,
+    pack: w.carried > 0 && w.cart.cargo.length < CART.cap,
+    unload: w.cart.cargo.length > 0 && w.cartAtStore() && w.stored < w.storeCap,
+  } : null;
+  return { ...clock, freeBtn: w.canFree(), ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -1236,6 +1244,24 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         <button type="button" className={`${styles.fishBtn} ${hud.fishBtn === 3 ? styles.fishBite : ""}`} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.fish(); }}>
           🎣 {t(hud.fishBtn === 1 ? "hud.fishCast" : hud.fishBtn === 2 ? "hud.fishWait" : "hud.fishHook")}
         </button>
+      ) : null}
+      {hud.cart ? (
+        <div
+          className={styles.cartActions}
+          style={{ bottom: `calc(max(22px, env(safe-area-inset-bottom, 0px)) + ${hud.passengers ? 392 : hud.shearId ? 356 : hud.ferryBtn ? 310 : hud.freeBtn ? 264 : hud.fishBtn ? 218 : hud.boatBtn ? 172 : 126}px)` }}
+        >
+          <button type="button" onClick={() => clientRef.current?.cart("seat")}>
+            {t(`cart.${hud.cart.seat}`)}
+          </button>
+          {hud.cart.role ? (
+            <button type="button" onClick={() => hud.cart?.role && clientRef.current?.cart(hud.cart.role)}>
+              {t(`cart.${hud.cart.role}`)}
+            </button>
+          ) : null}
+          {hud.cart.pack ? <button type="button" onClick={() => clientRef.current?.cart("pack")}>{t("cart.pack")}</button> : null}
+          {hud.cart.unload ? <button type="button" onClick={() => onUse(SITE_STORAGE, "c-")}>{t("cart.unload")}</button> : null}
+          <span className={styles.pill}>{t("cart.cargo", { n: hud.cart.cargo, max: CART.cap })}</span>
+        </div>
       ) : null}
       <button
         type="button"

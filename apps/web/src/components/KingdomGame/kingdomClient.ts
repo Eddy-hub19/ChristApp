@@ -166,6 +166,10 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("bd");
   }
 
+  cart(action: "seat" | "drive" | "swap" | "pack") {
+    if (this.socket.connected && this.joined) this.socket.emit("ct", action);
+  }
+
   /** Рыбалка: бросить / подсечь / смотать (сервер решает по состоянию). */
   fish() {
     if (this.socket.connected && this.joined) this.socket.emit("fs");

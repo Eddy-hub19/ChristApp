@@ -1,4 +1,4 @@
-import { KINGDOM, LAIRS, SITES, SPAWN, TERRITORIES, WOLF_SPAWNS, type Rect } from './kingdom.config';
+import { CART, KINGDOM, LAIRS, SITES, SOLID_RADIUS, SPAWN, TERRITORIES, WOLF_SPAWNS, type Rect } from './kingdom.config';
 
 /**
  * Детермінована карта за seed. ВАЖЛИВО: файл дзеркальний до `apps/web/src/components/KingdomGame/kingdomMap.ts`,
@@ -167,6 +167,28 @@ export function moveWithin(rects: Rect[], x: number, y: number, nx: number, ny: 
   if (insideRects(nx, ny, rects)) return [nx, ny];
   if (insideRects(nx, y, rects)) return [nx, y];
   if (insideRects(x, ny, rects)) return [x, ny];
+  return [x, y];
+}
+
+export function cartPositionClear(walk: Rect[], sites: readonly { built: boolean }[], x: number, y: number, radius: number = CART.radius): boolean {
+  return insideRects(x, y, walk) && SITES.every((site, i) =>
+    !sites[i]?.built || Math.hypot(x - site.x, y - site.y) >= SOLID_RADIUS[site.type] + radius,
+  );
+}
+
+export function moveCart(walk: Rect[], sites: readonly { built: boolean }[], x: number, y: number, nx: number, ny: number): [number, number] {
+  if (cartPositionClear(walk, sites, nx, ny)) return [nx, ny];
+  if (cartPositionClear(walk, sites, nx, y)) return [nx, y];
+  if (cartPositionClear(walk, sites, x, ny)) return [x, ny];
+  return [x, y];
+}
+
+export function cartPusherPoint(walk: Rect[], sites: readonly { built: boolean }[], x: number, y: number, ang: number): [number, number] {
+  for (const offset of [CART.pushOffset, CART.pushOffset / 2]) {
+    const px = x - Math.cos(ang) * offset;
+    const py = y - Math.sin(ang) * offset;
+    if (cartPositionClear(walk, sites, px, py, 0)) return [px, py];
+  }
   return [x, y];
 }
 

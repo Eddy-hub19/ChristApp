@@ -1509,6 +1509,33 @@ $grass: #5fae4b;
   background-repeat: no-repeat;
 }
 
+.cartActions {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: min(310px, calc(100vw - 42px));
+  pointer-events: none;
+  z-index: 3;
+
+  button {
+    @include flock-glass(999px);
+    min-height: 38px;
+    padding: 0 12px;
+    border: 0;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    pointer-events: auto;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+}
+
 .boatBtn,
 .fishBtn {
   @include flock-glass(999px);

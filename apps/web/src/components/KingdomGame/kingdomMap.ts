@@ -429,6 +429,28 @@ export function moveWithin(rects: Rect[], x: number, y: number, nx: number, ny: 
   return [x, y];
 }
 
+export function cartPositionClear(walk: Rect[], sites: readonly { built: boolean }[], x: number, y: number, radius: number = CART.radius): boolean {
+  return insideRects(x, y, walk) && SITES.every((site, i) =>
+    !sites[i]?.built || Math.hypot(x - site.x, y - site.y) >= SOLID_RADIUS[site.type] + radius,
+  );
+}
+
+export function moveCart(walk: Rect[], sites: readonly { built: boolean }[], x: number, y: number, nx: number, ny: number): [number, number] {
+  if (cartPositionClear(walk, sites, nx, ny)) return [nx, ny];
+  if (cartPositionClear(walk, sites, nx, y)) return [nx, y];
+  if (cartPositionClear(walk, sites, x, ny)) return [x, ny];
+  return [x, y];
+}
+
+export function cartPusherPoint(walk: Rect[], sites: readonly { built: boolean }[], x: number, y: number, ang: number): [number, number] {
+  for (const offset of [CART.pushOffset, CART.pushOffset / 2]) {
+    const px = x - Math.cos(ang) * offset;
+    const py = y - Math.sin(ang) * offset;
+    if (cartPositionClear(walk, sites, px, py, 0)) return [px, py];
+  }
+  return [x, y];
+}
+
 /** Узел доступен: территория открыта и узел не убран. */
 export function nodeActive(n: MapNode, chapter: number): boolean {
   return !n.cleared && TERRITORIES[n.t].chapter <= chapter;
@@ -642,6 +664,17 @@ export function guardPatrol(id: number, T: number, bx: number, by: number) {
 /** 1.2, этап 3Б: река, рыбалка, лодка (зеркало сервера). */
 export const NAV: Rect[] = [{ x0: 1100, y0: 1625, x1: 1740, y1: 2690 }];
 export const BOAT_DOCK = { x: 1330, y: 1670 } as const;
+export const CART = {
+  speedMul: 1.4,
+  cap: 30,
+  cost: { w: 20, i: 5 },
+  millLevel: 2,
+  radius: 32,
+  pushOffset: 43,
+  boardRange: 90,
+  storeRange: 158,
+} as const;
+
 export const BOAT = { speed: 150, turn: 3.2, cost: { w: 30, s: 8, f: 6 } as Record<string, number>, boardRange: 140, shoreRange: 150, passOffset: 34 } as const;
 export const ROD = { cost: { w: 4 } as Record<string, number> } as const;
 export const FISH = { range: 130, windowMs: 1500, moveCancel: 60 } as const;

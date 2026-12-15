@@ -2528,6 +2528,21 @@
       "modePairsDesc": "Match characters with books of the Bible"
     },
     "kingdom": {
+    "cart": {
+      "build": "Build handcart",
+      "built": "Handcart built",
+      "millLevel": "Requires a level {n} sawmill",
+      "push": "Push cart",
+      "ride": "Ride in cart",
+      "leave": "Leave cart",
+      "drive": "Take over",
+      "swap": "Swap roles",
+      "pack": "Load from backpack",
+      "load": "Load from storage",
+      "unload": "Unload to storage",
+      "resource": "Resource to load",
+      "cargo": "Cargo {n}/{max}"
+    },
       "title": "Sheep Kingdom",
       "desc": "Build a kingdom together: gather, carry, build, and fend off the wolves",
       "cta": "Play"

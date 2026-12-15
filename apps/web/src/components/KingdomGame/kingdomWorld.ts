@@ -9,6 +9,10 @@ import {
   PLAYER_SPEED,
   BOAT,
   BOAT_DOCK,
+  CART,
+  cartPositionClear,
+  cartPusherPoint,
+  moveCart,
   NAV,
   FRUIT_HEAL,
   NEEDS,
@@ -19,6 +23,7 @@ import {
   USE_ENTER,
   USE_EXIT,
   SITES,
+  SITE_STORAGE,
   TERRITORIES,
   generateMap,
   moveWithin,
@@ -136,6 +141,20 @@ export class Track {
 }
 
 export type Row = (number | string)[];
+type CartPose = [number, number, number, number];
+
+interface CartView {
+  x: number;
+  y: number;
+  ang: number;
+  sang: number;
+  pose: CartPose;
+  track: Track;
+  cargo: string;
+  roll: number;
+  moving: boolean;
+  localDriver: boolean;
+}
 
 export interface WelcomeMsg {
   v: number;
@@ -170,6 +189,7 @@ export interface WelcomeMsg {
   clues?: number;
   boarded?: boolean;
   boat?: [number, number, number] | null;
+  cart?: { pose: CartPose; cargo: string };
   /** Серверный тик на момент welcome (шкала времени жителей и патруля). */
   tick?: number;
   /** Игровые часы на начало серверного времени комнаты (мс): часы = clock + srvNow. */
@@ -198,6 +218,7 @@ export interface SnapshotMsg {
   p: Row[];
   w: number[][];
   g?: number[][];
+  ct?: CartPose;
   /** Лисы-враги [id, вид, x, y, hp, цель]. */
   fx?: number[][];
   e?: (string | number)[][];
@@ -226,6 +247,7 @@ export interface PlayerView {
   carry: string;
   /** Лодка: 0 на суше, 1 пилот, 2 пассажир. */
   boat: number;
+  cart: number;
   stunned: boolean;
   /** Фаза кроку для покачування. */
   phase: number;
@@ -420,6 +442,7 @@ export class KingdomWorld {
   clues = 0;
   boarded = false;
   boat: { built: boolean; x: number; y: number; ang: number; sang: number } = { built: false, x: BOAT_DOCK.x, y: BOAT_DOCK.y, ang: Math.PI / 2, sang: Math.PI / 2 };
+  cart?: CartView;
   /** Рыбалка по слотам: 1 ждёт, 2 поклёвка; улов показываем недолго. */
   fishing = new Map<number, { st: number; since: number }>();
   catches: { slot: number; code: string; born: number }[] = [];
@@ -519,6 +542,7 @@ export class KingdomWorld {
     this.clues = w.clues ?? 0;
     this.boarded = !!w.boarded;
     if (w.boat) this.boat = { built: true, x: w.boat[0], y: w.boat[1], ang: (w.boat[2] * Math.PI) / 180, sang: (w.boat[2] * Math.PI) / 180 };
+    if (w.cart) this.applyCartPose(w.cart.pose, (w.tick ?? 0) * TICK_MS).cargo = w.cart.cargo;
     this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0, food: r[8] ?? 80, water: r[9] ?? 80, job: r[10] ?? 0, cell: r[11] ?? 0, shornUntil: r[12] ? now + r[12] : 0 }));
     this.foxCleared = w.foxCleared ?? 0;
     this.gtools = w.gt ?? 0;
@@ -824,7 +848,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, body, online, x: 0, y: 0, boat: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -878,12 +902,15 @@ export class KingdomWorld {
     if (slot !== this.you || this.lastNow - p.armedAt > 1000) p.armed = r[8] !== 0;
     p.hp = typeof r[9] === "number" ? r[9] : MAX_HP;
     p.boat = typeof r[10] === "number" ? r[10] : 0;
+    const cartRole = Number(r[11] ?? 0);
+    const changedCartSeat = p.cart !== cartRole;
+    p.cart = cartRole;
     if (slot === this.you) {
       // своя овечка: сервер лишь поправляет; ang/moving ведёт локальный ввод
       p.tx = x;
       p.ty = y;
       p.srvStill = !moving;
-      if (st === null || p.stunned) {
+      if (st === null || p.stunned || changedCartSeat) {
         p.x = x;
         p.y = y;
       } else if (Math.hypot(x - p.x, y - p.y) > SNAP_DIST) {
@@ -893,9 +920,10 @@ export class KingdomWorld {
       return;
     }
     p.moving = moving;
-    if (st === null) {
+    if (st === null || changedCartSeat) {
       p.x = x;
       p.y = y;
+      if (changedCartSeat) p.track = new Track();
       p.track.push(-1e12, x, y, false);
     } else p.track.push(st, x, y, moving);
   }
@@ -941,12 +969,24 @@ export class KingdomWorld {
       else this.off += (cand - this.off) * 0.005;
       this.jit = Math.max(cand - this.off, this.jit * 0.97);
     }
-    if (st !== null) for (const r of s.p) this.applyPlayerRow(r, st);
+    if (st !== null) {
+      for (const r of s.p) this.applyPlayerRow(r, st);
+      if (s.ct) this.applyCartPose(s.ct, st);
+    }
     // события раньше списка волков: `k` должен найти волка, которого в этом же кадре уже нет в списке
     if (s.e) for (const e of s.e) this.applyEvent(e, now);
     if (st !== null) this.applyWolves(s.w, st);
     if (s.g) this.applyGuards(s.g);
     if (s.fx) this.applyIsleFoxes(s.fx);
+  }
+
+  private applyCartPose(pose: CartPose, st: number): CartView {
+    const [x, y, degrees, moving] = pose;
+    const ang = degrees * Math.PI / 180;
+    const cart = this.cart ??= { x, y, ang, sang: ang, pose, track: new Track(), cargo: "", roll: 0, moving: false, localDriver: false };
+    cart.pose = pose;
+    cart.track.push(st, x, y, moving === 1);
+    return cart;
   }
 
   private applyIsleFoxes(rows: number[][]) {
@@ -1253,6 +1293,9 @@ export class KingdomWorld {
       case "Rd":
         this.rod = true;
         this.onNote?.({ kind: "rod" });
+        break;
+      case "Ct":
+        if (this.cart) this.cart.cargo = String(e[1] ?? "");
         break;
       case "Bb":
         this.boat = { built: true, x: e[1] as number, y: e[2] as number, ang: Math.PI / 2, sang: Math.PI / 2 };
@@ -1615,9 +1658,14 @@ export class KingdomWorld {
     for (let i = 0; i < this.wake.length; i++) if (now - this.wake[i].born < 1800) this.wake[wj++] = this.wake[i];
     this.wake.length = wj;
     for (let i = this.catches.length - 1; i >= 0; i--) if (now - this.catches[i].born > 1400) this.catches.splice(i, 1);
+    this.updateCart(dt, rt);
     for (const p of this.players) {
       if (!p) continue;
-      if (p.slot === this.you && p.boat > 0) {
+      if (p.cart && this.cart) {
+        const cart = this.cart;
+        [p.x, p.y] = p.cart === 1 ? cartPusherPoint(this.walk, this.sites, cart.x, cart.y, cart.sang) : [cart.x, cart.y];
+        p.moving = p.cart === 1 && cart.moving;
+      } else if (p.slot === this.you && p.boat > 0) {
         // в лодке: пассажир идёт за сервером, пилот ведёт лодку сам (тот же поворот и скорость, что на сервере) и мягко сверяется
         if (p.boat === 1 && p.online && p.hp > 0 && this.inputPw > 0) {
           let da = this.inputAng - this.boatAng;
@@ -1701,6 +1749,47 @@ export class KingdomWorld {
     if (this.shake.size) for (const [i, until] of this.shake) if (now > until) this.shake.delete(i);
   }
 
+  private updateCart(dt: number, rt: number) {
+    const cart = this.cart;
+    if (!cart) return;
+    const [tx, ty, degrees] = cart.pose;
+    const me = this.me;
+    const localDriver = me?.cart === 1 && me.online;
+    const oldX = cart.x;
+    const oldY = cart.y;
+    const serverAng = degrees * Math.PI / 180;
+    if (localDriver) {
+      if (!cart.localDriver || Math.hypot(tx - cart.x, ty - cart.y) > SNAP_DIST ||
+        !cartPositionClear(this.walk, this.sites, cart.x, cart.y)) {
+        [cart.x, cart.y, cart.ang] = [tx, ty, serverAng];
+      }
+      if (!me.stunned && me.hp > 0 && this.inputPw > 0) {
+        const speed = this.speed * CART.speedMul * this.inputPw * dt;
+        const { x, y } = cart;
+        [cart.x, cart.y] = moveCart(this.walk, this.sites, cart.x, cart.y,
+          cart.x + Math.cos(this.inputAng) * speed, cart.y + Math.sin(this.inputAng) * speed);
+        if (cart.x !== x || cart.y !== y) cart.ang = Math.atan2(cart.y - y, cart.x - x);
+      } else {
+        cart.ang = serverAng;
+      }
+      const error = Math.hypot(tx - cart.x, ty - cart.y);
+      if (!this.inputPw || me.stunned || error > PULL_DIST) {
+        const k = 1 - Math.exp(-dt * 9);
+        [cart.x, cart.y] = moveCart(this.walk, this.sites, cart.x, cart.y, cart.x + (tx - cart.x) * k, cart.y + (ty - cart.y) * k);
+      }
+    } else {
+      cart.track.at(rt);
+      this.follow(cart, cart.track.rx, cart.track.ry, dt);
+      cart.ang = serverAng;
+    }
+    cart.localDriver = !!localDriver;
+    const delta = cart.ang - cart.sang;
+    cart.sang += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 14);
+    const distance = Math.hypot(cart.x - oldX, cart.y - oldY);
+    cart.moving = distance > dt * 3;
+    if (cart.moving && distance < 40) cart.roll = (cart.roll + distance / 13) % (Math.PI * 2);
+  }
+
   /** Достать/убрать свой меч сразу по нажатию; возвращает новое состояние. */
   toggleArmed(now: number): boolean {
     const p = this.me;
@@ -1782,7 +1871,20 @@ export class KingdomWorld {
   /** Своя овечка рядом с лодкой (можно сесть). */
   canBoard(): boolean {
     const p = this.me;
-    return !!p && this.boat.built && p.boat === 0 && Math.hypot(this.boat.x - p.x, this.boat.y - p.y) <= BOAT.boardRange - 10;
+    return !!p && this.boat.built && !p.cart && p.boat === 0 && Math.hypot(this.boat.x - p.x, this.boat.y - p.y) <= BOAT.boardRange - 10;
+  }
+
+  atCart(): boolean {
+    const p = this.me;
+    const cart = this.cart;
+    return !!p && p.hp > 0 && p.online && !p.boat && !!cart &&
+      (p.cart !== 0 || Math.hypot(p.x - cart.x, p.y - cart.y) <= CART.boardRange - 6);
+  }
+
+  cartAtStore(): boolean {
+    const store = SITES[SITE_STORAGE];
+    return this.atCart() && !!this.cart && this.sites[SITE_STORAGE].built &&
+      Math.hypot(store.x - this.cart.x, store.y - this.cart.y) <= CART.storeRange - 4;
   }
 
   /** Можно выйти на берег (в лодке и берег близко). */
@@ -1849,7 +1951,7 @@ export class KingdomWorld {
   /** Есть удочка и вода рядом: с берега, причала или лодки. */
   canFish(): boolean {
     const p = this.me;
-    return !!p && this.rod && p.hp > 0 && distToWater(p.x, p.y) <= FISH.range - 5;
+    return !!p && !p.cart && this.rod && p.hp > 0 && distToWater(p.x, p.y) <= FISH.range - 5;
   }
 
   get stored(): number {
