@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 244 200" width="244" height="200">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c4a63"/><stop offset=".6" stop-color="#3b5f5a"/><stop offset="1" stop-color="#2f5a35"/></linearGradient>
+<linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9bfc9"/><stop offset="1" stop-color="#8d95a3"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#e9a826"/></linearGradient>
+</defs>
+<rect width="244" height="200" fill="url(#bg)"/>
+<!-- замок позади -->
+<g fill="url(#stone)" stroke="#6f7787" stroke-width="1.5" stroke-linejoin="round">
+<rect x="22" y="62" width="40" height="92"/>
+<path d="M18 62h48v-9h-8v5h-6v-5h-8v5h-6v-5h-8v5h-6v-5h-6z"/>
+<rect x="182" y="62" width="40" height="92"/>
+<path d="M178 62h48v-9h-8v5h-6v-5h-8v5h-6v-5h-8v5h-6v-5h-6z"/>
+<rect x="74" y="84" width="96" height="70"/>
+<path d="M70 84h104v-9h-9v5h-8v-5h-9v5h-8v-5h-9v5h-8v-5h-9v5h-8v-5h-9v5h-8v-5h-9z"/>
+</g>
+<g fill="#44505f"><rect x="38" y="82" width="8" height="16" rx="4"/><rect x="198" y="82" width="8" height="16" rx="4"/><path d="M108 154v-22a14 14 0 0 1 28 0v22z"/></g>
+<!-- флажки -->
+<g stroke="#6f7787" stroke-width="1.6"><path d="M42 53V34M202 53V34"/></g>
+<path d="M42 34l16 5-16 5z" fill="#e5484d"/><path d="M202 34l16 5-16 5z" fill="#e5484d"/>
+<!-- трава -->
+<path d="M0 200V160q10-8 20 0t20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 20 0 14 0V200z" fill="#3f8a3d"/>
+<path d="M0 200V172q14-7 28 0t28 0 28 0 28 0 28 0 28 0 28 0 28 0 20 0V200z" fill="#4aa046"/>
+<!-- овечка -->
+<g transform="translate(122 128)">
+<ellipse cx="-34" cy="14" rx="15" ry="22" fill="#8a6a50" transform="rotate(18 -34 14)"/>
+<ellipse cx="34" cy="14" rx="15" ry="22" fill="#8a6a50" transform="rotate(-18 34 14)"/>
+<g fill="#fffaf0" stroke="#e8dcc6" stroke-width="1.4">
+<circle cx="-30" cy="-22" r="19"/><circle cx="-8" cy="-34" r="21"/><circle cx="16" cy="-33" r="21"/><circle cx="36" cy="-20" r="19"/>
+<circle cx="-40" cy="0" r="17"/><circle cx="40" cy="2" r="17"/>
+</g>
+<ellipse cx="0" cy="8" rx="38" ry="34" fill="#fffaf0" stroke="#e8dcc6" stroke-width="1.4"/>
+<ellipse cx="0" cy="12" rx="30" ry="25" fill="#fff2dc"/>
+<ellipse cx="-17" cy="16" rx="7" ry="4.5" fill="#f7a9a0" opacity=".75"/>
+<ellipse cx="17" cy="16" rx="7" ry="4.5" fill="#f7a9a0" opacity=".75"/>
+<path d="M-18 6q6-7 12 0" fill="none" stroke="#3a2a22" stroke-width="3" stroke-linecap="round"/>
+<path d="M6 6q6-7 12 0" fill="none" stroke="#3a2a22" stroke-width="3" stroke-linecap="round"/>
+<path d="M-6 17q6 6 12 0" fill="none" stroke="#3a2a22" stroke-width="2.6" stroke-linecap="round"/>
+<!-- корона -->
+<path d="M-22-44l6-20 10 12 6-16 6 16 10-12 6 20z" fill="url(#gold)" stroke="#b9801a" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="-16" cy="-66" r="3" fill="#ffe27a" stroke="#b9801a" stroke-width="1"/><circle cx="0" cy="-70" r="3" fill="#ffe27a" stroke="#b9801a" stroke-width="1"/><circle cx="16" cy="-66" r="3" fill="#ffe27a" stroke="#b9801a" stroke-width="1"/>
+<circle cx="0" cy="-50" r="3.2" fill="#e5484d"/>
+</g>
+<!-- искорки -->
+<g fill="#ffe27a"><path d="M168 12l4 10 10 4-10 4-4 10-4-10-10-4 10-4z"/><path d="M86 18l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/></g>
+</svg>

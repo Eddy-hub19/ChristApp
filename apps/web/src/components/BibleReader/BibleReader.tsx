@@ -1103,6 +1103,16 @@ export default function BibleReader({
     [currentBook],
   );
 
+  /** Ссылка с главной (/bible?tab=memorize) сразу открывает вкладку «Заучивание». */
+  const memorizeLinkDone = useRef(false);
+  useEffect(() => {
+    if (memorizeLinkDone.current || !user || !currentBook) return;
+    memorizeLinkDone.current = true;
+    if (new URLSearchParams(window.location.search).get("tab") !== "memorize") return;
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    openPicker("memorize");
+  }, [user, currentBook, openPicker]);
+
   /** Клавиатура на ПК: ←/→ главы, / поиск, Esc закрывает окна. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
