@@ -1,3 +1,4 @@
+import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawBanks, drawBoat, drawFishing, drawWater } from "./kingdomWater";
@@ -767,8 +768,9 @@ export class KingdomRenderer {
     else if (p.stunned) c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 60);
     // 2.5D: овечка чуть приплюснута по вертикали
     c.translate(X, Y);
-    c.scale(1, 0.86);
-    drawCreatureCached(c, p.skin, 0, 0, r, ang, p.phase, p.moving ? 1 : 0.25, 1, this.dpr, now / 1000);
+    const bs = BODY_SCALE[p.body] ?? 1;
+    c.scale(bs, 0.86 * bs);
+    drawKingdomSheep(c, p.skin, r, ang, p.phase, p.moving ? 1 : 0.25, this.dpr, now / 1000);
     c.restore();
     if (dead) {
       // призрак: только бледная овечка и подпись, без меча и рюкзака

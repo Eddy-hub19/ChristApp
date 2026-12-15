@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, type ComponentType } from "react";
 import { useLocale } from "next-intl";
-import { X } from "lucide-react";
+import { Castle, Fish, Swords, X, type LucideIcon } from "lucide-react";
 import { useCinema } from "@/components/Cinema/CinemaProvider";
 import { ArtifactShieldIcon, EmeraldIcon, FlockIcon, QuestScrollIcon, TrophyIcon, type ColorIconProps } from "@/components/icons/game";
 import { fetchAnnouncement, markAnnouncementSeen } from "@/components/FlockMiniGame/flockApi";
@@ -19,7 +19,14 @@ import { ANNOUNCEMENT_UI, latestAnnouncement, type AnnouncementIcon, type Announ
 import styles from "./OtaraAnnouncement.module.scss";
 import { track } from "@/lib/analytics";
 
+const lucide = (L: LucideIcon): ComponentType<ColorIconProps> => function LucideItem({ size }) {
+  return <L size={size} strokeWidth={1.8} />;
+};
+
 const ICONS: Record<AnnouncementIcon, ComponentType<ColorIconProps>> = {
+  castle: lucide(Castle),
+  swords: lucide(Swords),
+  fish: lucide(Fish),
   quests: QuestScrollIcon,
   arena: TrophyIcon,
   shield: ArtifactShieldIcon,
@@ -142,7 +149,7 @@ export default function OtaraAnnouncement() {
         </button>
         <div className={styles.hero}>
           <span className={styles.gameIcon} aria-hidden>
-            <FlockIcon size={56} />
+            {announcement.game === "kingdom" ? <Castle size={52} strokeWidth={1.6} /> : <FlockIcon size={56} />}
           </span>
           <h2 id="otara-ann-title" className={styles.title}>
             {title}

@@ -166,6 +166,17 @@ export class FlockRubiesService {
     return next;
   }
 
+  /** Списання рубінов за покупку вне «Отары» (магазин королевства): блокировка профиля, проверка баланса, журнал и колбэк `grant` - в одной транзакции. */
+  async spend<T>(userId: string, price: number, note: string, grant: (tx: Tx) => Promise<T>): Promise<{ rubies: number; result: T }> {
+    return this.prisma.$transaction(async (tx) => {
+      const balance = await this.lockProfile(tx, userId);
+      if (balance < price) throw fail(BadRequestException, 'not_enough', { missing: price - balance });
+      const result = await grant(tx);
+      const next = await this.apply(tx, userId, balance, { delta: -price, reason: RubyReason.KINGDOM_SHOP, note });
+      return { rubies: next, result };
+    });
+  }
+
   /** Для сервісу досягнень: блокування профілю першим (єдиний порядок з покупкою скіна: профіль, потім стан досягнень - без взаємного блокування). */
   async lockProfileInTx(tx: Tx, userId: string): Promise<void> {
     await this.lockProfile(tx, userId);

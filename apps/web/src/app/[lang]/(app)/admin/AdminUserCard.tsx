@@ -7,6 +7,7 @@ import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallba
 import type { AdminMember } from "@/lib/queries/adminQueries";
 import AdminMemberRubies from "./AdminMemberRubies";
 import AdminFlockMute from "./AdminFlockMute";
+import AdminVip from "./AdminVip";
 import AdminPasswordReset from "./AdminPasswordReset";
 import { describeLastSeen, formatShortDate } from "./adminFormat";
 import styles from "./admin.module.scss";
@@ -118,6 +119,7 @@ function AdminUserCard({ member, isNew, muted, deleting, now, onDelete }: Props)
           <AdminPasswordReset memberId={member.id} />
           <AdminMemberRubies memberId={member.id} />
           <AdminFlockMute memberId={member.id} />
+          <AdminVip memberId={member.id} />
 
           <div className={styles.dangerZone}>
             {confirming ? (

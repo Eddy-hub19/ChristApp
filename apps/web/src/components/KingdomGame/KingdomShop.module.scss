@@ -1,0 +1,149 @@
+.shop {
+  position: absolute;
+  z-index: 40;
+  top: 56px;
+  right: 8px;
+  width: min(360px, calc(100vw - 16px));
+  max-height: calc(100% - 72px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: rgba(20, 28, 20, 0.92);
+  backdrop-filter: blur(8px);
+  color: #f3f0e4;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  font-size: 13px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  b {
+    flex: 1;
+    font-size: 15px;
+  }
+}
+.wallet {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-weight: 700;
+}
+.close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.msg {
+  margin: 8px 12px 0;
+  color: #ffd27a;
+}
+.body {
+  overflow-y: auto;
+  padding: 6px 12px 12px;
+}
+.sec {
+  margin-top: 10px;
+  h4 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.75;
+  }
+}
+.vip {
+  color: #f5c518;
+  opacity: 1 !important;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pips {
+  display: flex;
+  gap: 4px;
+  i {
+    width: 18px;
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.18);
+  }
+  .pipOn {
+    background: #7ddc6a;
+  }
+}
+.note {
+  flex: 1;
+  opacity: 0.8;
+}
+.max {
+  color: #7ddc6a;
+  font-weight: 700;
+}
+.buy,
+.chip,
+.skinCard {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  &:not(:disabled):hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
+}
+.buy {
+  padding: 6px 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.chip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 4px;
+  small {
+    opacity: 0.8;
+  }
+}
+.chipOn,
+.skinOn {
+  border-color: #7ddc6a;
+  background: rgba(125, 220, 106, 0.18);
+}
+.skins {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.skinCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  font-size: 11px;
+  small {
+    opacity: 0.85;
+  }
+}

@@ -3,6 +3,7 @@
     "music": "Music",
     "bible": "Bible",
     "chat": "Chat",
+    "games": "Games",
     "profile": "Profile",
     "dashboard": "Dashboard",
     "unreadMessages": "Unread messages: {count}",
@@ -636,12 +637,28 @@
       "stop": "Stop",
       "defaultText": "Winter maps are open in Flock: “Snow Village” and “Winter Frost”. Come and play! ❄️🐑"
     },
+    "tabBar": {
+      "title": "Tab bar",
+      "hint": "Look of the bottom bar for all users.",
+      "labels": "Labels under icons",
+      "activeBubble": "Bubble on the active tab",
+      "on": "On",
+      "off": "Off",
+      "error": "Could not save"
+    },
     "whatsNewPopup": {
       "title": "“What's new” window",
       "hint": "Whether users see the latest-updates window when the app starts. Off — updates are only visible in the updates list (header icon in chats).",
       "on": "On: window is shown",
       "off": "Off: window is hidden",
       "error": "Could not save"
+    },
+    "vip": {
+      "title": "VIP",
+      "on": "active",
+      "off": "none",
+      "grant": "Grant VIP",
+      "revoke": "Revoke VIP"
     }
   },
   "announcementBanner": {
@@ -3441,7 +3458,9 @@
       "ferryLoad": "Load onto boat",
       "ferryUnload": "Unload residents",
       "shear": "Shear",
-      "passengers": "Residents on board: {n}/{max}"
+      "passengers": "Residents on board: {n}/{max}",
+      "clockShow": "Show time",
+      "clockHide": "Hide time"
     },
     "task": {
       "house": "Build the first house",
@@ -3841,12 +3860,12 @@
     "res": {
       "w": "Wood",
       "s": "Stone",
-      "f": "Food",
+      "f": "Wheat",
       "i": "Iron",
       "a": "Apples",
       "p": "Pears",
       "b": "Berries",
-      "h": "Wheat",
+      "h": "Grain",
       "r": "Bread",
       "c": "Crystals",
       "k": "Crucian",
@@ -3857,7 +3876,8 @@
       "v": "Carrot",
       "t": "Potato",
       "d": "Tomatoes",
-      "l": "Wool"
+      "l": "Wool",
+      "q": "Water"
     },
     "tool": {
       "sword": "Sword",
@@ -4050,6 +4070,33 @@
       "placeholder": "Message…",
       "send": "Send",
       "unread": "Unread: {n}"
+    },
+    "shop": {
+      "title": "Shop",
+      "close": "Close",
+      "loading": "Loading…",
+      "error": "Something went wrong. Try again",
+      "notEnough": "Not enough rubies",
+      "speed": "Sheep speed",
+      "speedLvl": "Level {n} of 3",
+      "speedNow": "Now +{n}%",
+      "speedBase": "Normal speed",
+      "max": "Max",
+      "body": "Build",
+      "bodies": {
+        "0": "Normal",
+        "1": "Slim",
+        "2": "Sturdy"
+      },
+      "worn": "Worn",
+      "wear": "Wear",
+      "skins": "Skins",
+      "vipSkins": "VIP skins",
+      "skinName": {
+        "100": "Spider Hero",
+        "101": "Ninja",
+        "102": "Acrobat Hero"
+      }
     }
   }
 }

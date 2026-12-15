@@ -285,6 +285,20 @@ export class AdminController {
     return this.announcements.setWhatsNewPopup(body.enabled);
   }
 
+  /** Вид таб-бара: подписи и «пузырёк» активной вкладки. */
+  @Get('tab-bar')
+  getTabBar() {
+    return this.announcements.tabBarConfig();
+  }
+
+  @Post('tab-bar')
+  setTabBar(@Body() body: { labels?: unknown; activeBubble?: unknown }) {
+    if (typeof body?.labels !== 'boolean' || typeof body?.activeBubble !== 'boolean') {
+      throw new BadRequestException('invalid_tab_bar');
+    }
+    return this.announcements.setTabBarConfig({ labels: body.labels, activeBubble: body.activeBubble });
+  }
+
   /** Объявления: последние баннеры (и какой показывается сейчас). */
   @Get('announcements')
   listAnnouncements() {
@@ -441,6 +455,22 @@ export class AdminController {
     const m = typeof body?.minutes === 'number' && Number.isFinite(body.minutes) ? Math.floor(body.minutes) : NaN;
     if (!(m >= 0 && m <= 60 * 24 * 7)) throw new BadRequestException('invalid_minutes');
     return { mutedUntil: this.flockGateway.muteUser(id, m) };
+  }
+
+  /** VIP участника (открывает эксклюзивные скины «Королевства отары»). */
+  @Get('members/:id/vip')
+  async getMemberVip(@Param('id') id: string) {
+    const u = await this.prisma.user.findUnique({ where: { id }, select: { isVip: true } });
+    if (!u) throw new NotFoundException('member_not_found');
+    return { vip: u.isVip };
+  }
+
+  @Post('members/:id/vip')
+  async setMemberVip(@Param('id') id: string, @Body() body: { vip?: unknown }) {
+    if (typeof body?.vip !== 'boolean') throw new BadRequestException('invalid_vip');
+    const res = await this.prisma.user.updateMany({ where: { id }, data: { isVip: body.vip } });
+    if (res.count === 0) throw new NotFoundException('member_not_found');
+    return { vip: body.vip };
   }
 
   /** Одноразовая ссылка сброса пароля (час): админ передаёт её человеку, почты в проекте нет. */

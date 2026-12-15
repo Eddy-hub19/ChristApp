@@ -13,6 +13,7 @@ import { authUserCache } from 'src/auth/auth-user-cache';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { NUM_SKINS, isLobbyHiddenSkin, isRemovedSkin } from 'src/flock/flock.config';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
+import { KingdomShopService, SHOP, isVipSkin } from './kingdom.shop';
 import { KingdomManager, cleanName, type EnterOpts } from './kingdom.manager';
 import { PrismaKingdomStore } from './kingdom.store';
 
@@ -39,6 +40,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
     private readonly rubies: FlockRubiesService,
+    private readonly shop: KingdomShopService,
     store: PrismaKingdomStore,
   ) {
     this.manager = new KingdomManager({
@@ -103,6 +105,30 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     });
   }
 
+  /** Скин допустим: обычный (как в «Отаре») или VIP-скин королевства при isVip. */
+  private async skinOk(userId: string, skin: number): Promise<boolean> {
+    if (!Number.isInteger(skin) || skin < 0) return false;
+    if (isVipSkin(skin)) return this.shop.canUseVipSkin(userId, skin);
+    return skin < NUM_SKINS && !isRemovedSkin(skin) && !isLobbyHiddenSkin(skin) && (await this.rubies.canUseSkin(userId, skin));
+  }
+
+  private async perksOf(userId: string) {
+    const p = await this.shop.perks(userId);
+    return { speedMul: SHOP.speedMul[p.speedLvl] ?? 1, body: p.body };
+  }
+
+  /** Обновить скин и покупки без перезахода: `{skin?}` (после покупки в магазине или смены скина). */
+  @SubscribeMessage('pk')
+  async refreshPerks(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown } | undefined) {
+    const userId = c.data.userId!;
+    const raw = typeof b?.skin === 'number' ? Math.floor(b.skin) : await this.rubies.selectedSkinOf(userId);
+    if (!(await this.skinOk(userId, raw))) {
+      c.emit('ue', { c: 'skin' });
+      return;
+    }
+    this.manager.applyPerks(c.id, raw, await this.perksOf(userId));
+  }
+
   private async enter(client: KingdomSocket, body: { skin?: unknown; code?: unknown; mode?: unknown; name?: unknown } | undefined, kind: 'create' | 'open' | 'join') {
     const userId = client.data.userId!;
     let opts: EnterOpts;
@@ -120,12 +146,12 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     // Скін: просимо в клієнта, перевіряє сервер (той самий canUseSkin, що й в «Отарі»); без поля - обраний у профілі.
     const raw = typeof body?.skin === 'number' ? Math.floor(body.skin) : undefined;
     const skin = raw ?? (await this.rubies.selectedSkinOf(userId));
-    if (!Number.isInteger(skin) || skin < 0 || skin >= NUM_SKINS || isRemovedSkin(skin) || isLobbyHiddenSkin(skin) || !(await this.rubies.canUseSkin(userId, skin))) {
+    if (!(await this.skinOk(userId, skin))) {
       client.emit('e', { code: 'skin' });
       return;
     }
     if (!client.connected) return;
-    const res = await this.manager.enter(client.id, userId, client.data.name ?? 'Овечка', skin, opts);
+    const res = await this.manager.enter(client.id, userId, client.data.name ?? 'Овечка', skin, opts, await this.perksOf(userId));
     if (!client.connected) {
       this.manager.leave(client.id);
       return;

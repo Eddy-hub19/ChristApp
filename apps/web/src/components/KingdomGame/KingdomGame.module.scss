@@ -1430,8 +1430,35 @@ $grass: #5fae4b;
   background: rgba(200, 70, 60, 0.7) !important;
 }
 
-.pillClock {
-  white-space: nowrap;
+.clock {
+  @include flock-glass(12px);
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  margin-top: 92px;
+  z-index: 3;
+  width: 40px;
+  padding: 3px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  font-size: 10px;
+  line-height: 1.15;
+  cursor: pointer;
+  b {
+    font-weight: 800;
+    white-space: nowrap;
+  }
+}
+
+/* спрятано: остаётся только значок */
+.clockMin {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  justify-content: center;
+  opacity: 0.7;
 }
 
 .dim {

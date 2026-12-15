@@ -374,6 +374,7 @@ export const PRODUCTION: Partial<Record<BuildingType, { res: ResType; everyMs: n
 export function prodCode(type: BuildingType, res: ResType, n: number, chapter: number): string {
   if (type === 'dock') return 'k';
   if (type === 'garden') return 'l';
+  if (type === 'bakery') return 'r';
   if (type === 'storage') {
     const list = chapter >= 19 ? ['a', 'p', 'b', 'u'] : ['a', 'p', 'b'];
     return list[n % list.length];
@@ -651,9 +652,11 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   i: { unlockChapter: 4 },
   a: { unlockChapter: 7 },
   p: { unlockChapter: 7 },
-  b: { unlockChapter: 7 },
+  /** Ягоды с кустов (территория 2, глава 3). */
+  b: { unlockChapter: 3 },
   h: { unlockChapter: 7 },
-  r: { unlockChapter: 7 },
+  /** Хлеб из пекарни (глава 3). */
+  r: { unlockChapter: 3 },
   c: { unlockChapter: 17 },
   /** 1.2: вода (колодец, позже река). */
   q: { unlockChapter: 2 },

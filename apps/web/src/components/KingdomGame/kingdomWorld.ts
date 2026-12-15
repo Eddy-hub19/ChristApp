@@ -151,7 +151,7 @@ export interface WelcomeMsg {
   name?: string;
   /** Главы, за которые этот игрок уже получал рубины (повторно не платим). */
   claimed?: number[];
-  players: { i: number; name: string; skin: number; online: boolean }[];
+  players: { i: number; name: string; skin: number; online: boolean; body?: number }[];
   nodes: [number, number][];
   sites: { id: number; have: Partial<Record<string, number>>; built: boolean; level?: number; stock?: number }[];
   /** [w, s, f, i, kills, boss, a, p, b, deposit, trade, grown]: счётчики для целей глав. */
@@ -207,6 +207,8 @@ export interface PlayerView {
   slot: number;
   name: string;
   skin: number;
+  /** Телосложение (индекс BODY_SCALE). */
+  body: number;
   online: boolean;
   /** Позиція для малювання. */
   x: number;
@@ -543,7 +545,7 @@ export class KingdomWorld {
     this.claimed = new Set(w.claimed ?? []);
     this.speed = w.speed || PLAYER_SPEED;
     this.walk = walkRects(this.chapter);
-    for (const p of w.players) this.ensurePlayer(p.i, p.name, p.skin, p.online);
+    for (const p of w.players) this.ensurePlayer(p.i, p.name, p.skin, p.online, p.body ?? 0);
     for (const r of w.snap) this.applyPlayerRow(r, null);
     this.applyWolves(w.wolves, null);
     this.lastNow = now;
@@ -817,30 +819,42 @@ export class KingdomWorld {
     return nodeActive(this.map.nodes[i], this.chapter);
   }
 
-  private ensurePlayer(slot: number, name: string, skin: number, online: boolean): PlayerView {
+  private ensurePlayer(slot: number, name: string, skin: number, online: boolean, body = 0): PlayerView {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, online, x: 0, y: 0, boat: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
     p.name = name;
     p.skin = skin;
+    p.body = body;
     p.online = online;
     return p;
   }
 
   /** Партнер зашёл/вышел (`pj`). */
-  applyPartner(m: { i: number; name?: string; skin?: number; online: boolean }) {
+  applyPartner(m: { i: number; name?: string; skin?: number; online: boolean; body?: number }) {
     const p = this.players[m.i];
-    if (!p) this.ensurePlayer(m.i, m.name ?? "", m.skin ?? 0, m.online);
+    if (!p) this.ensurePlayer(m.i, m.name ?? "", m.skin ?? 0, m.online, m.body ?? 0);
     else {
       p.online = m.online;
       if (m.name !== undefined) p.name = m.name;
       if (m.skin !== undefined) p.skin = m.skin;
+      if (m.body !== undefined) p.body = m.body;
       if (!m.online) p.moving = false;
     }
+  }
+
+  /** Свои покупки: скин, телосложение, скорость (клиентский прогноз берёт её же). */
+  applyPerks(m: { skin: number; body: number; speed: number }) {
+    const p = this.players[this.you];
+    if (p) {
+      p.skin = m.skin;
+      p.body = m.body;
+    }
+    this.speed = m.speed || this.speed;
   }
 
   get me(): PlayerView | undefined {

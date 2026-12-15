@@ -18,6 +18,8 @@ export interface KingdomClientOpts {
   onUseError?: (code: string) => void;
   /** Связь оборвалась/вернулась: UI показывает «Переподключаемся…». */
   onLink: (up: boolean) => void;
+  /** Скин/телосложение/скорость обновлены (после покупки в магазине). */
+  onPerks?: (m: { skin: number; body: number; speed: number }) => void;
   /** Королевство закрыто сервером (удалено/сброшено/вы вышли): вернуться в лобби. */
   onClosed: (reason: KingdomClosedReason) => void;
 }
@@ -57,6 +59,7 @@ export class KingdomClient {
       o.onWelcome(w, re);
     });
     s.on("s", (m: SnapshotMsg) => o.onSnapshot(m));
+    s.on("pk", (m: { skin: number; body: number; speed: number }) => o.onPerks?.(m));
     s.on("pj", (m: Parameters<KingdomClientOpts["onPartner"]>[0]) => o.onPartner(m));
     s.on("r", (m: Parameters<KingdomClientOpts["onReward"]>[0]) => o.onReward(m));
     s.on("ue", (m: { c?: string }) => o.onUseError?.(m?.c ?? "bad"));
@@ -184,6 +187,11 @@ export class KingdomClient {
   /** Сообщение чата (до 250 знаков; лимиты и чистку делает сервер). */
   chat(text: string) {
     if (this.socket.connected && this.joined) this.socket.emit("ch", text.slice(0, 250));
+  }
+
+  /** Применить купленное и надетый скин без перезахода. */
+  refreshPerks(skin?: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("pk", skin === undefined ? {} : { skin });
   }
 
   /** Показать эмоцию над овечкой: только номер. */

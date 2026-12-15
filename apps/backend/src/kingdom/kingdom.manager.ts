@@ -114,6 +114,7 @@ export class KingdomManager {
     name: string,
     skin: number,
     opts: EnterOpts,
+    perks: { speedMul: number; body: number } = { speedMul: 1, body: 0 },
   ): Promise<{ ok: true; welcome: object } | { ok: false; error: EnterError }> {
     try {
       // тот же сокет переходит в другое королевство: сначала выходим из прежнего
@@ -151,6 +152,7 @@ export class KingdomManager {
       }
       const slot = live.room.addPlayer(uid, name, skin);
       if (slot < 0) return { ok: false, error: 'full' };
+      live.room.setPerks(uid, skin, perks.speedMul, perks.body);
       // тот же игрок во втором окне забирает место
       const old = live.conns.get(uid);
       if (old && old !== connKey) {
@@ -165,7 +167,7 @@ export class KingdomManager {
       this.startTimers();
       // сообщить партнёру
       for (const [otherUid, key] of live.conns) {
-        if (otherUid !== uid) this.d.send(key, 'pj', { i: slot, name, skin, online: true });
+        if (otherUid !== uid) this.d.send(key, 'pj', { i: slot, name, skin, online: true, body: perks.body });
       }
       void this.retryRewards(live, uid);
       const claimed = await this.d.claimed(uid).catch(() => [] as number[]);
@@ -174,6 +176,20 @@ export class KingdomManager {
       this.log(`enter: ${String(e)}`);
       return { ok: false, error: 'error' };
     }
+  }
+
+  /** Игрок сменил скин/купил улучшение: обновляем в комнате, партнёру шлём `pj`, себе - новую скорость `pk`. */
+  applyPerks(connKey: string, skin: number, perks: { speedMul: number; body: number }): boolean {
+    const c = this.byConn.get(connKey);
+    if (!c) return false;
+    c.live.room.setPerks(c.uid, skin, perks.speedMul, perks.body);
+    const slot = c.live.room.slotOf(c.uid);
+    const p = c.live.room.players[slot];
+    for (const [otherUid, key] of c.live.conns) {
+      if (otherUid !== c.uid) this.d.send(key, 'pj', { i: slot, name: p.name, skin, online: true, body: perks.body });
+    }
+    this.d.send(connKey, 'pk', { skin, body: perks.body, speed: KINGDOM.player.speed * perks.speedMul });
+    return true;
   }
 
   private async createNew(uid: string, mode: KingdomMode, name: string): Promise<KingdomRow> {
