@@ -179,6 +179,61 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   }
 
   /** Съесть плод из рюкзака (`y` + код a|p|b): лечит; отказ - `ue`. */
+  /** Выбросить из рюкзака: `[код | '*', сколько?]`; отказ - `ue`. */
+  @SubscribeMessage('dr')
+  drop(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    if (!Array.isArray(b) || b.length < 1 || b.length > 2) return;
+    const code = this.manager.drop(c.id, b[0], b[1]);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  /** Сесть в лодку / выйти на берег. */
+  @SubscribeMessage('bd')
+  board(@ConnectedSocket() c: KingdomSocket) {
+    const code = this.manager.board(c.id);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  /** Рыбалка: бросок, подсечка или вытащить удочку. */
+  @SubscribeMessage('fs')
+  fish(@ConnectedSocket() c: KingdomSocket) {
+    const code = this.manager.fish(c.id);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  /** Эмоция над овечкой: `[id]`; шлём только номер. */
+  @SubscribeMessage('em')
+  emote(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const code = this.manager.emote(c.id, Array.isArray(b) ? b[0] : b);
+    if (code !== 'ok' && code !== 'cooldown') c.emit('ue', { c: code });
+  }
+
+  /** Этап 3В: открыть клетки у лисиц `fr`, посадить/высадить жителей из лодки `ld`, стричь жителя `sr` [id]. */
+  @SubscribeMessage('fr')
+  freeCells(@ConnectedSocket() c: KingdomSocket) {
+    const code = this.manager.freeCells(c.id);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  @SubscribeMessage('ld')
+  ferry(@ConnectedSocket() c: KingdomSocket) {
+    const code = this.manager.ferry(c.id);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  @SubscribeMessage('sr')
+  shear(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const code = this.manager.shear(c.id, Array.isArray(b) ? b[0] : b);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  /** Текст чата: строка до 250 знаков. */
+  @SubscribeMessage('ch')
+  chat(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const code = this.manager.chat(c.id, b);
+    if (code !== 'ok' && code !== 'cooldown') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('y')
   eat(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const code = this.manager.eat(c.id, b);

@@ -1,0 +1,320 @@
+/** Остров лисиц, огород, грибы: рисуем на клиенте (поселение - только вид, лисы-враги приходят с сервера). Стиль: Canvas 2.5D. */
+import { FOX_ISLE, FOX_TOWN, GARDEN, SITES, GARDEN_SITE, bedPos, type Rect } from "./kingdomMap";
+import type { KingdomWorld } from "./kingdomWorld";
+
+export type Proj = (x: number, y: number) => { X: number; Y: number };
+
+const ROOF = ["#c8602c", "#6b3a22", "#b4501f", "#7a4326"];
+
+/** Деревянный домик в изометрии: две стены и двускатная крыша; ночью окна светятся. */
+function house(c: CanvasRenderingContext2D, P: Proj, z: number, x: number, y: number, i: number, night: number) {
+  const hw = 34, hd = 28, h = 34;
+  const a = P(x - hw, y + hd), b = P(x + hw, y + hd), d = P(x + hw, y - hd);
+  const up = (p: { X: number; Y: number }, k = 1) => ({ X: p.X, Y: p.Y - h * z * k });
+  c.fillStyle = "#8a5a34";
+  c.beginPath();
+  c.moveTo(a.X, a.Y); c.lineTo(b.X, b.Y); c.lineTo(up(b).X, up(b).Y); c.lineTo(up(a).X, up(a).Y);
+  c.closePath(); c.fill();
+  c.fillStyle = "#a8743f";
+  c.beginPath();
+  c.moveTo(b.X, b.Y); c.lineTo(d.X, d.Y); c.lineTo(up(d).X, up(d).Y); c.lineTo(up(b).X, up(b).Y);
+  c.closePath(); c.fill();
+  // окна: днём тёмные, ночью светятся
+  const win = (p: { X: number; Y: number }, dx: number) => {
+    c.fillStyle = night > 0.3 ? `rgba(255,214,110,${0.55 + 0.4 * night})` : "#3a2a1c";
+    c.fillRect(p.X + dx * z, p.Y - 24 * z, 9 * z, 9 * z);
+  };
+  win(a, 14);
+  win(b, 8);
+  if (night > 0.3) {
+    const g = c.createRadialGradient(a.X + 18 * z, a.Y - 20 * z, 2, a.X + 18 * z, a.Y - 20 * z, 38 * z);
+    g.addColorStop(0, `rgba(255,200,90,${0.28 * night})`);
+    g.addColorStop(1, "rgba(255,200,90,0)");
+    c.fillStyle = g;
+    c.fillRect(a.X - 20 * z, a.Y - 60 * z, 90 * z, 80 * z);
+  }
+  // крыша: коньков по оси x
+  const r0 = P(x - hw - 6, y), r1 = P(x + hw + 6, y);
+  const ridge = (p: { X: number; Y: number }) => ({ X: p.X, Y: p.Y - (h + 22) * z });
+  c.fillStyle = ROOF[i % ROOF.length];
+  c.beginPath();
+  c.moveTo(up(a, 1).X - 4 * z, up(a, 1).Y + 4 * z); c.lineTo(ridge(r0).X, ridge(r0).Y); c.lineTo(ridge(r1).X, ridge(r1).Y); c.lineTo(up(b, 1).X + 4 * z, up(b, 1).Y + 4 * z);
+  c.closePath(); c.fill();
+  c.fillStyle = "rgba(0,0,0,0.18)";
+  c.beginPath();
+  c.moveTo(up(b, 1).X + 4 * z, up(b, 1).Y + 4 * z); c.lineTo(ridge(r1).X, ridge(r1).Y); c.lineTo(up(d, 1).X + 4 * z, up(d, 1).Y + 4 * z);
+  c.closePath(); c.fill();
+}
+
+function flag(c: CanvasRenderingContext2D, X: number, Y: number, z: number, now: number) {
+  c.strokeStyle = "#4a2f18";
+  c.lineWidth = 2 * z;
+  c.beginPath(); c.moveTo(X, Y); c.lineTo(X, Y - 46 * z); c.stroke();
+  const w = Math.sin(now / 300) * 3 * z;
+  c.fillStyle = "#c92a2a";
+  c.beginPath(); c.moveTo(X, Y - 46 * z); c.lineTo(X + 24 * z, Y - 40 * z + w); c.lineTo(X, Y - 30 * z); c.fill();
+}
+
+function lantern(c: CanvasRenderingContext2D, X: number, Y: number, z: number, night: number) {
+  c.fillStyle = "#4a2f18";
+  c.fillRect(X - 1.5 * z, Y - 26 * z, 3 * z, 26 * z);
+  c.fillStyle = night > 0.2 ? "#ffd866" : "#d9a441";
+  c.fillRect(X - 4 * z, Y - 34 * z, 8 * z, 9 * z);
+  if (night > 0.2) {
+    const g = c.createRadialGradient(X, Y - 30 * z, 1, X, Y - 30 * z, 46 * z);
+    g.addColorStop(0, `rgba(255,210,100,${0.4 * night})`);
+    g.addColorStop(1, "rgba(255,210,100,0)");
+    c.fillStyle = g;
+    c.fillRect(X - 46 * z, Y - 76 * z, 92 * z, 92 * z);
+  }
+}
+
+function stall(c: CanvasRenderingContext2D, X: number, Y: number, z: number, i: number) {
+  c.fillStyle = "#6b4526";
+  c.fillRect(X - 20 * z, Y - 22 * z, 3 * z, 22 * z);
+  c.fillRect(X + 17 * z, Y - 22 * z, 3 * z, 22 * z);
+  c.fillStyle = "#9b6a3a";
+  c.fillRect(X - 20 * z, Y - 10 * z, 40 * z, 10 * z);
+  for (let k = 0; k < 5; k++) {
+    c.fillStyle = k % 2 ? "#f4e6c8" : i % 2 ? "#c92a2a" : "#d9622b";
+    c.fillRect(X - 22 * z + k * 9 * z, Y - 32 * z, 9 * z, 12 * z);
+  }
+  // товары
+  c.fillStyle = "#e8b04a";
+  c.beginPath(); c.arc(X - 8 * z, Y - 12 * z, 3 * z, 0, Math.PI * 2); c.arc(X + 2 * z, Y - 12 * z, 3 * z, 0, Math.PI * 2); c.fill();
+}
+
+function tower(c: CanvasRenderingContext2D, P: Proj, z: number, x: number, y: number, night: number) {
+  const p = P(x, y);
+  c.fillStyle = "rgba(20,30,20,0.22)";
+  c.beginPath(); c.ellipse(p.X, p.Y + 3 * z, 20 * z, 8 * z, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#7a5230";
+  for (const dx of [-12, 12]) c.fillRect(p.X + dx * z - 2 * z, p.Y - 50 * z, 4 * z, 50 * z);
+  c.fillStyle = "#9b6a3a";
+  c.fillRect(p.X - 18 * z, p.Y - 66 * z, 36 * z, 18 * z);
+  c.fillStyle = "#6b3a22";
+  c.beginPath(); c.moveTo(p.X - 22 * z, p.Y - 66 * z); c.lineTo(p.X, p.Y - 88 * z); c.lineTo(p.X + 22 * z, p.Y - 66 * z); c.fill();
+  c.fillStyle = night > 0.3 ? "#ffd866" : "#3a2a1c";
+  c.fillRect(p.X - 5 * z, p.Y - 62 * z, 10 * z, 8 * z);
+}
+
+function cage(c: CanvasRenderingContext2D, X: number, Y: number, z: number, open: boolean) {
+  c.strokeStyle = open ? "rgba(120,100,70,0.5)" : "#3a2f26";
+  c.lineWidth = 2 * z;
+  const w = 20 * z, h = 30 * z;
+  c.strokeRect(X - w, Y - h, w * 2, h);
+  if (!open) for (let k = -2; k <= 2; k++) { c.beginPath(); c.moveTo(X + k * 8 * z, Y - h); c.lineTo(X + k * 8 * z, Y); c.stroke(); }
+  c.fillStyle = "#4a3a2c";
+  c.fillRect(X - w - 2 * z, Y - h - 3 * z, w * 2 + 4 * z, 4 * z);
+}
+
+function polyline(c: CanvasRenderingContext2D, P: Proj, z: number, pts: readonly (readonly [number, number])[]) {
+  c.beginPath();
+  pts.forEach(([x, y], i) => { const p = P(x, y); if (i) c.lineTo(p.X, p.Y); else c.moveTo(p.X, p.Y); });
+  c.stroke();
+}
+
+/** Поселение лисиц: тропы, домики, причал, рынок, склады, клетки, башни, ворота крепости, флаги, фонари. */
+export function drawIsle(c: CanvasRenderingContext2D, P: Proj, z: number, W: number, H: number, world: KingdomWorld, now: number) {
+  const m = P(1550, 3000);
+  if (m.X < -520 * z || m.X > W + 520 * z || m.Y < -520 * z || m.Y > H + 520 * z) return;
+  const night = world.nightK;
+  c.save();
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.strokeStyle = "rgba(150,112,70,0.55)";
+  c.lineWidth = 16 * z;
+  for (const path of FOX_TOWN.paths) polyline(c, P, z, path);
+  // причал лисиц
+  const [dx, dy] = FOX_TOWN.dock;
+  for (let k = 0; k < 4; k++) {
+    const a = P(dx - 30, dy - 8 + k * 10), b = P(dx + 30, dy - 8 + k * 10);
+    c.strokeStyle = "#a8743f";
+    c.lineWidth = 8 * z;
+    c.beginPath(); c.moveTo(a.X, a.Y); c.lineTo(b.X, b.Y); c.stroke();
+  }
+  // ограда вдоль зон (деревянные столбики)
+  c.fillStyle = "#6b4526";
+  for (const Z of [...FOX_ISLE.zones, FOX_ISLE.fortress]) {
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2;
+      const p = P(Z.x + Math.cos(a) * (Z.r + 14), Z.y + Math.sin(a) * (Z.r + 14) * 0.8);
+      c.fillRect(p.X - 1.5 * z, p.Y - 14 * z, 3 * z, 14 * z);
+    }
+  }
+  // отсортировано по глубине (x + y): ближние поверх дальних
+  const items: { d: number; f: () => void }[] = [];
+  FOX_TOWN.houses.forEach(([x, y], i) => items.push({ d: x + y, f: () => house(c, P, z, x, y, i, night) }));
+  FOX_TOWN.stalls.forEach(([x, y], i) => items.push({ d: x + y, f: () => { const p = P(x, y); stall(c, p.X, p.Y, z, i); } }));
+  FOX_TOWN.storages.forEach(([x, y]) => items.push({ d: x + y, f: () => { const p = P(x, y); c.fillStyle = "#8a5a34"; c.fillRect(p.X - 22 * z, p.Y - 20 * z, 44 * z, 20 * z); c.fillStyle = "#a8743f"; c.fillRect(p.X - 22 * z, p.Y - 26 * z, 44 * z, 7 * z); c.fillStyle = "#6b4526"; c.fillRect(p.X - 3 * z, p.Y - 20 * z, 6 * z, 20 * z); } }));
+  FOX_TOWN.towers.forEach(([x, y]) => items.push({ d: x + y, f: () => tower(c, P, z, x, y, night) }));
+  [[1500, 2790], [1560, 2960], [1400, 2930], [1630, 3010], [1560, 3140]].forEach(([x, y], i) => items.push({ d: x + y, f: () => { const p = P(x, y); if (i % 2) lantern(c, p.X, p.Y, z, night); else flag(c, p.X, p.Y, z, now); } }));
+  // клетки с пленницами: открытые после победы над охраной
+  const cells: [number, number, number][] = [];
+  for (const r of world.residents) if (r.st === 4 && r.cell > 0 && r.cell < 3) cells.push([r.id, r.cell, 0]);
+  for (const [id, cell] of cells) {
+    const q = captive(id, cell);
+    items.push({ d: q.x + q.y + 1, f: () => { const p = P(q.x, q.y); cage(c, p.X, p.Y + 4 * z, z, (world.foxCleared >> (cell - 1)) & 1 ? true : false); } });
+  }
+  // ворота крепости: закрыты
+  items.push({ d: FOX_ISLE.fortress.x + FOX_ISLE.fortress.y, f: () => {
+    const p = P(FOX_ISLE.fortress.x, FOX_ISLE.fortress.y + 40);
+    c.fillStyle = "#5a5560";
+    c.fillRect(p.X - 60 * z, p.Y - 50 * z, 120 * z, 50 * z);
+    c.fillStyle = "#3b3640";
+    c.fillRect(p.X - 16 * z, p.Y - 34 * z, 32 * z, 34 * z);
+    c.fillStyle = "#c92a2a";
+    c.fillRect(p.X - 56 * z, p.Y - 58 * z, 8 * z, 10 * z);
+    c.fillRect(p.X + 48 * z, p.Y - 58 * z, 8 * z, 10 * z);
+    c.fillStyle = "#e8d6a8";
+    c.font = `700 ${Math.round(18 * z)}px system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.fillText("🔒", p.X, p.Y - 14 * z);
+  } });
+  items.sort((a, b) => a.d - b.d);
+  for (const it of items) it.f();
+  c.restore();
+}
+
+import { captivePos } from "./kingdomMap";
+function captive(id: number, cell: number) {
+  return captivePos(id, cell);
+}
+
+/** Грядки огорода: пустая / вспаханная / семена / росток / растёт / урожай; политая земля темнее. */
+export function drawGarden(c: CanvasRenderingContext2D, P: Proj, z: number, W: number, H: number, world: KingdomWorld, now: number) {
+  if (!world.sites[GARDEN_SITE]?.built) return;
+  const m = P(SITES[GARDEN_SITE].x, SITES[GARDEN_SITE].y + 100);
+  if (m.X < -300 || m.X > W + 300 || m.Y < -300 || m.Y > H + 300) return;
+  // забор вокруг
+  for (let i = 0; i < GARDEN.beds; i++) {
+    const b = world.beds[i];
+    const bp = bedPos(i);
+    const p = P(bp.x, bp.y);
+    const wet = world.bedWet(i, now);
+    const hw = 26 * z, hh = 13 * z;
+    c.fillStyle = b.soil ? (wet ? "#4a3322" : "#8c6a44") : "#7f9a58";
+    c.beginPath();
+    c.moveTo(p.X, p.Y - hh); c.lineTo(p.X + hw, p.Y); c.lineTo(p.X, p.Y + hh); c.lineTo(p.X - hw, p.Y);
+    c.closePath(); c.fill();
+    c.strokeStyle = "rgba(60,40,24,0.45)";
+    c.lineWidth = 1;
+    c.stroke();
+    if (b.soil) {
+      c.strokeStyle = wet ? "rgba(20,14,8,0.5)" : "rgba(80,56,32,0.6)";
+      for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(p.X - hw * 0.6 + k * 4 * z, p.Y + k * 3 * z); c.lineTo(p.X + hw * 0.6 + k * 4 * z, p.Y + k * 3 * z - 0.01); c.stroke(); }
+    }
+    if (wet) {
+      c.fillStyle = "rgba(120,180,230,0.45)";
+      c.beginPath(); c.ellipse(p.X, p.Y, hw * 0.7, hh * 0.7, 0, 0, Math.PI * 2); c.fill();
+    }
+    const st = world.bedStageOf(i, now);
+    if (st > 0) plant(c, p.X, p.Y, z, b.c, st);
+  }
+}
+
+function plant(c: CanvasRenderingContext2D, X: number, Y: number, z: number, crop: number, st: number) {
+  if (st === 1) {
+    c.fillStyle = "#5a3a1c";
+    for (const dx of [-10, 0, 10]) { c.beginPath(); c.arc(X + dx * z, Y, 1.8 * z, 0, Math.PI * 2); c.fill(); }
+    return;
+  }
+  const h = (st === 2 ? 7 : st === 3 ? 13 : 16) * z;
+  for (const dx of [-12, 0, 12]) {
+    const x = X + dx * z;
+    c.strokeStyle = crop === 3 ? "#3f8f3a" : "#4fa23f";
+    c.lineWidth = 2 * z;
+    c.beginPath(); c.moveTo(x, Y); c.lineTo(x, Y - h); c.stroke();
+    c.fillStyle = "#58b046";
+    c.beginPath(); c.ellipse(x - 3 * z, Y - h, 3.5 * z, 1.8 * z, -0.5, 0, Math.PI * 2); c.ellipse(x + 3 * z, Y - h, 3.5 * z, 1.8 * z, 0.5, 0, Math.PI * 2); c.fill();
+    if (st === 4) {
+      c.fillStyle = crop === 1 ? "#f08a24" : crop === 2 ? "#e4d28a" : "#e03a2e";
+      c.beginPath();
+      if (crop === 3) { c.arc(x, Y - h + 3 * z, 3.4 * z, 0, Math.PI * 2); c.arc(x + 4 * z, Y - h + 6 * z, 3 * z, 0, Math.PI * 2); }
+      else c.ellipse(x, Y - 2 * z, 3 * z, 4 * z, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+}
+
+/** Грибы в лесу: красные шляпки с точками, пока не срезаны. */
+export function drawMush(c: CanvasRenderingContext2D, P: Proj, z: number, W: number, H: number, world: KingdomWorld, now: number) {
+  if (world.chapter < 19) return;
+  for (let j = 0; j < world.mushSpots.length; j++) {
+    if (world.mushAt[j] > now) continue;
+    const s = world.mushSpots[j];
+    const p = P(s.x, s.y);
+    if (p.X < -20 || p.X > W + 20 || p.Y < -20 || p.Y > H + 20) continue;
+    c.fillStyle = "#f2ead8";
+    c.fillRect(p.X - 1.5 * z, p.Y - 5 * z, 3 * z, 6 * z);
+    c.fillStyle = "#d3382c";
+    c.beginPath(); c.ellipse(p.X, p.Y - 6 * z, 6 * z, 4 * z, 0, Math.PI, 0); c.fill();
+    c.fillStyle = "#fff";
+    c.beginPath(); c.arc(p.X - 2 * z, p.Y - 8 * z, 1 * z, 0, Math.PI * 2); c.arc(p.X + 2 * z, p.Y - 7 * z, 1 * z, 0, Math.PI * 2); c.fill();
+  }
+}
+
+const FUR = ["#e0782b", "#d9a441", "#8a4a22", "#6b4a32", "#a8662a"];
+/** Лиса: kind 0 житель, 1 торговец, 2 патруль, 3 стражник, 4 охранник пленников. Рисуем в экранных координатах. */
+export function drawFox(c: CanvasRenderingContext2D, X: number, Y: number, z: number, kind: number, ang: number, now: number, hit = 0, hurt = 0, hpFrac = 1) {
+  const r = 11 * z;
+  const fur = kind === 3 ? FUR[2] : kind === 4 ? FUR[3] : kind === 2 ? FUR[4] : kind === 1 ? FUR[1] : FUR[0];
+  const face = Math.cos(ang) >= 0 ? 1 : -1;
+  c.save();
+  c.translate(X, Y);
+  c.fillStyle = "rgba(20,30,20,0.22)";
+  c.beginPath(); c.ellipse(0, 3 * z, r * 1.2, r * 0.45, 0, 0, Math.PI * 2); c.fill();
+  c.scale(face, 1);
+  const bob = Math.sin(now / 180 + X) * (kind >= 2 ? 0.6 : 0.3) * z;
+  // хвост
+  c.fillStyle = fur;
+  c.beginPath(); c.ellipse(-r * 1.1, -r * 0.7 + bob, r * 0.9, r * 0.38, -0.6, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#f6efe2";
+  c.beginPath(); c.ellipse(-r * 1.6, -r * 1.0 + bob, r * 0.35, r * 0.25, -0.6, 0, Math.PI * 2); c.fill();
+  // тело
+  c.fillStyle = hurt > 0 ? "#ffe0d0" : fur;
+  c.beginPath(); c.ellipse(0, -r * 0.7 + bob, r * 0.95, r * 0.7, 0, 0, Math.PI * 2); c.fill();
+  c.fillStyle = "#f6efe2";
+  c.beginPath(); c.ellipse(r * 0.35, -r * 0.5 + bob, r * 0.45, r * 0.4, 0, 0, Math.PI * 2); c.fill();
+  // голова и уши
+  c.fillStyle = hurt > 0 ? "#ffe0d0" : fur;
+  c.beginPath(); c.ellipse(r * 0.8, -r * 1.25 + bob, r * 0.62, r * 0.5, 0, 0, Math.PI * 2); c.fill();
+  c.beginPath(); c.moveTo(r * 0.55, -r * 1.55 + bob); c.lineTo(r * 0.5, -r * 2.2 + bob); c.lineTo(r * 0.9, -r * 1.7 + bob); c.fill();
+  c.beginPath(); c.moveTo(r * 0.95, -r * 1.65 + bob); c.lineTo(r * 1.15, -r * 2.2 + bob); c.lineTo(r * 1.3, -r * 1.5 + bob); c.fill();
+  c.fillStyle = "#2b1d14";
+  c.beginPath(); c.arc(r * 1.05, -r * 1.3 + bob, r * 0.09, 0, Math.PI * 2); c.arc(r * 1.4, -r * 1.2 + bob, r * 0.1, 0, Math.PI * 2); c.fill();
+  // снаряжение
+  if (kind === 3) {
+    c.fillStyle = "#8c8f98";
+    c.beginPath(); c.ellipse(r * 0.8, -r * 1.65 + bob, r * 0.55, r * 0.25, 0, Math.PI, 0); c.fill();
+    c.strokeStyle = "#d8dce2";
+    c.lineWidth = 2 * z;
+    const sw = hit > 0 ? Math.sin(hit * 6) * 0.9 : 0;
+    c.beginPath(); c.moveTo(r * 1.3, -r * 0.5); c.lineTo(r * 2.3 + sw * r, -r * 1.3 + sw * r); c.stroke();
+  } else if (kind === 4) {
+    c.fillStyle = "#5a6a7a";
+    c.fillRect(-r * 0.4, -r * 1.1 + bob, r * 0.9, r * 0.6);
+    c.fillStyle = "#e8c050";
+    c.beginPath(); c.arc(r * 0.35, -r * 0.5 + bob, r * 0.18, 0, Math.PI * 2); c.fill();
+  } else if (kind === 2) {
+    c.strokeStyle = "#6b4526";
+    c.lineWidth = 2 * z;
+    c.beginPath(); c.moveTo(r * 1.2, 0); c.lineTo(r * 1.4, -r * 2.6); c.stroke();
+    c.fillStyle = "#c8ccd4";
+    c.beginPath(); c.moveTo(r * 1.4, -r * 2.9); c.lineTo(r * 1.25, -r * 2.5); c.lineTo(r * 1.55, -r * 2.5); c.fill();
+  } else if (kind === 1) {
+    c.fillStyle = "#c92a2a";
+    c.fillRect(-r * 0.3, -r * 1.0 + bob, r * 0.8, r * 0.5);
+    c.fillStyle = "#e8c050";
+    c.fillRect(r * 0.45, -r * 1.75 + bob, r * 0.7, r * 0.2);
+  }
+  c.restore();
+  if (hpFrac < 1) {
+    c.fillStyle = "rgba(0,0,0,0.45)";
+    c.fillRect(X - 14 * z, Y - 40 * z, 28 * z, 4 * z);
+    c.fillStyle = "#e5534b";
+    c.fillRect(X - 14 * z, Y - 40 * z, 28 * z * Math.max(0, hpFrac), 4 * z);
+  }
+}
+
+export type { Rect };

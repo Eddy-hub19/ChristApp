@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KingdomWorld, type WelcomeMsg } from "./kingdomWorld";
-import { SPAWN } from "./kingdomMap";
+import { SITES, SPAWN, USE_ENTER, USE_EXIT, USE_SLACK, reachOf } from "./kingdomMap";
 
 const welcome = (over: Partial<WelcomeMsg> = {}): WelcomeMsg => ({
   v: 1, seed: 12345, world: 1600, tickHz: 10, you: 0, chapter: 1, cap: 12, speed: 120, code: "ABC234",
@@ -221,6 +221,88 @@ describe("KingdomWorld", () => {
     expect(w.nearSite()).toBe(-1);
   });
 
+  it("nearSite: гистерезис на границе радиуса и удержание выбранного здания", () => {
+    const def = SITES[0];
+    const R = reachOf(def);
+    const w = new KingdomWorld(welcome({ sites: [{ id: 0, have: {}, built: true }], snap: [[0, def.x, def.y + R + 50, 0, 0, 1, "", 0], [1, 0, 0, 0, 0, 1, "", 0]] }), 0);
+    expect(w.nearSite()).toBe(-1);
+    w.me!.y = def.y + R + USE_ENTER + 1;
+    expect(w.nearSite()).toBe(-1); // чуть дальше «входного» радиуса кнопки нет
+    w.me!.y = def.y + R + USE_ENTER - 1;
+    expect(w.nearSite()).toBe(0);
+    // дрожание в пределах гистерезиса не гасит кнопку
+    for (const dy of [USE_ENTER + 3, USE_EXIT - 1, USE_ENTER + 1, USE_EXIT]) {
+      w.me!.y = def.y + R + dy;
+      expect(w.nearSite()).toBe(0);
+    }
+    // а за «выходным» радиусом (он меньше серверного запаса USE_SLACK) пропадает
+    expect(USE_EXIT).toBeLessThan(USE_SLACK);
+    w.me!.y = def.y + R + USE_EXIT + 1;
+    expect(w.nearSite()).toBe(-1);
+    // после исчезновения снова нужен «входной» радиус
+    w.me!.y = def.y + R + USE_ENTER + 3;
+    expect(w.nearSite()).toBe(-1);
+  });
+
+  it("nearSite: соседнее здание не перебивает выбранное, пока игрок у него", () => {
+    // две ближайшие друг к другу постройки
+    let pair: [number, number] | null = null;
+    let best = Infinity;
+    for (let i = 0; i < SITES.length; i++)
+      for (let j = i + 1; j < SITES.length; j++) {
+        const d = Math.hypot(SITES[i].x - SITES[j].x, SITES[i].y - SITES[j].y);
+        if (d < best) {
+          best = d;
+          pair = [i, j];
+        }
+      }
+    const [a, b] = pair!;
+    const mx = (SITES[a].x + SITES[b].x) / 2;
+    const my = (SITES[a].y + SITES[b].y) / 2;
+    const w = new KingdomWorld(welcome({ sites: [{ id: a, have: {}, built: true }, { id: b, have: {}, built: true }], snap: [[0, SITES[a].x + 1, SITES[a].y, 0, 0, 1, "", 0], [1, 0, 0, 0, 0, 1, "", 0]] }), 0);
+    expect(w.nearSite()).toBe(a);
+    // игрок смещается к середине (ближе к b), но остаётся в зоне a: выбор не прыгает
+    w.me!.x = mx;
+    w.me!.y = my;
+    const inA = Math.hypot(SITES[a].x - mx, SITES[a].y - my) <= reachOf(SITES[a]) + USE_EXIT;
+    if (inA) expect(w.nearSite()).toBe(a);
+  });
+
+  it("захват: «!» горит по событию J, гаснет по j/A/k; Z рисует круг удара и сам убирается", () => {
+    const w = new KingdomWorld(welcome({ chapter: 11, wolves: [[7, SPAWN.x + 40, SPAWN.y, 5, 3]], residents: [[1, 0, 0, 0, 4, 0, 0, 0]] }), 0);
+    w.applySnapshot({ t: 1, p: [], w: [[7, SPAWN.x + 40, SPAWN.y, 5, 3]], e: [["J", 7, 1, 3000]] }, 1000);
+    expect(w.windups.get(1)).toEqual({ wolf: 7, until: 4000 });
+    w.applySnapshot({ t: 2, p: [], w: [[7, SPAWN.x + 40, SPAWN.y, 5, 3]], e: [["j", 7, 1]] }, 1500);
+    expect(w.windups.size).toBe(0);
+    w.applySnapshot({ t: 3, p: [], w: [[7, SPAWN.x + 40, SPAWN.y, 5, 3]], e: [["J", 7, 1, 3000]] }, 2000);
+    w.applySnapshot({ t: 4, p: [], w: [[7, SPAWN.x + 40, SPAWN.y, 5, 3]], e: [["A", 1, 7, 0]] }, 3000);
+    expect(w.windups.size).toBe(0);
+    w.applySnapshot({ t: 5, p: [], w: [], e: [["Z", 500, 600, 96, 1300]] }, 5000);
+    expect(w.slams).toEqual([{ x: 500, y: 600, r: 96, from: 5000, until: 6300 }]);
+  });
+
+  it("часы: идут от серверного тика, одинаковы у двух клиентов; жители ночью дома, днём на улице", () => {
+    const mk = () => new KingdomWorld(welcome({ tick: 100, clock: 12 * 30_000, sites: [{ id: 0, have: {}, built: true, level: 1 }], residents: [[1, 0, 0, 0, 4, 0, 0, 0]] }), 1000);
+    const a = mk();
+    const b = mk();
+    expect(a.hour(1000)).toBeCloseTo(12 + 10 / 30, 2); // 100 тиков = 10 с = 1/3 часа после полудня
+    expect(a.hour(1000 + 30_000)).toBeCloseTo(a.hour(1000) + 1, 6);
+    expect(b.hour(31_000)).toBe(a.hour(31_000));
+    expect(a.day(1000)).toBe(1);
+    expect(a.marketOpen(1000)).toBe(true);
+    // 19:00 рынок закрыт, 02:00 следующего дня - ночь, день 2
+    const late = new KingdomWorld(welcome({ tick: 0, clock: 19 * 30_000 }), 0);
+    expect(late.marketOpen(0)).toBe(false);
+    const dead = new KingdomWorld(welcome({ tick: 0, clock: 26 * 30_000, sites: [{ id: 0, have: {}, built: true, level: 1 }], residents: [[1, 0, 0, 0, 4, 0, 0, 0]] }), 0);
+    expect(dead.day(0)).toBe(2);
+    expect(dead.shownResidents().length).toBe(1);
+    expect(dead.residentAt(dead.shownResidents()[0], dead.srvNow(0))).toBe(false); // спит
+    expect(a.residentAt(a.shownResidents()[0], a.srvNow(1000))).toBe(true);
+    // затемнение растёт к ночи
+    expect(dead.nightK).toBeGreaterThan(0.9);
+    expect(a.nightK).toBe(0);
+  });
+
   it("жители: welcome, рождение (N), рост (Y), население и вместимость", () => {
     const w = new KingdomWorld(
       welcome({ chapter: 8, sites: [{ id: 0, have: {}, built: true, level: 1 }, { id: 3, have: {}, built: true, level: 2 }], residents: [[1, 0, 0, 0], [2, 0, 0, 0], [3, 0, 3, 0]] }),
@@ -346,5 +428,34 @@ describe("KingdomWorld: этап 3", () => {
     w.applySnapshot({ t: 1, p: [], w: [], e: [["h", 0, tree, 1], ["h", 0, rock, 1], ["h", 1, tree, 1], ["z", 0, 1], ["b", 0, 5], ["B", 0], ["N", 90, 1, 0], ["F", 2, 1, 0, 0], ["C", 12, 40, 7, 3, 5, 3]] }, 0);
     expect(got).toEqual(["chop", "mine", "sword", "hurt", "build", "birth", "rescue", "chapter"]);
     expect(w.life).toEqual({ kills: 40, resc: 7, trades: 3, grown: 5, waves: 3 });
+  });
+
+  it("1.2: Em показывает эмоцию 2.6 с, Ns и Jb обновляют жителей, плохой номер игнорируется", () => {
+    const w = new KingdomWorld(welcome({ residents: [[1, 0, 0, 0, 4, 0, 0, 0, 80, 80, 0]] }), 0);
+    expect(w.residents[0]).toMatchObject({ food: 80, water: 80, job: 0 });
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["Em", 1, 8], ["Em", 0, 99], ["Ns", 1, 33, 12, 3], ["Jb", 1, 2]] }, 100);
+    expect(w.emotes.get(1)).toMatchObject({ id: 8 });
+    expect(w.emotes.get(1)!.until).toBeGreaterThan(100 + 2000);
+    expect(w.emotes.has(0)).toBe(false);
+    expect(w.residents[0]).toMatchObject({ food: 33, water: 12, hp: 3, job: 2 });
+  });
+
+  it("1.2 3А: ловушка и налёт лисиц: Tp/Fo/Fe/Zd/Bl, увезённые жители скрыты и не пропадают, welcome восстанавливает сюжет", () => {
+    const w = new KingdomWorld(welcome({ story: 2, residents: [[1, 0, 0, 0, 4, 0, 0, 0, 80, 80, 1], [2, 1, 0, 0, 2, 0, 0, 0, 70, 60, 0]] }), 0);
+    expect(w.story).toBe(2);
+    const notes: string[] = [];
+    w.onNote = (n) => notes.push(n.kind);
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["Tp", 2], ["Fo", 1], ["Zd", 100, 100, 300, 100, 900], ["Bl", 5], ["Ph", 7, 2]] }, 100);
+    expect(notes).toEqual(expect.arrayContaining(["trap", "foxTake", "phase"]));
+    expect(w.residents[0].st).toBe(4);
+    expect(w.residents[0]).toMatchObject({ id: 1, job: 1, food: 80, water: 80 });
+    expect(w.foxes.length).toBe(1);
+    expect(w.dashes.length).toBe(1);
+    expect(w.blocks.get(5)).toBeGreaterThan(100);
+    expect(w.shownResidents().some((r) => r.id === 1)).toBe(false);
+    w.applySnapshot({ t: 2, p: [], w: [], e: [["Fo", 2], ["Fe"]] }, 200);
+    expect(w.story).toBe(3);
+    expect(w.residents.every((r) => r.st === 4)).toBe(true);
+    expect(w.residents.length).toBe(2);
   });
 });

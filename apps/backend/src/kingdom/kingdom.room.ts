@@ -20,6 +20,37 @@ import {
   marketGet,
   KINGDOM,
   MAX_LEVEL,
+  maxLevelOf,
+  STORAGE_BAG_LEVELS,
+  ALPHA,
+  TRAP,
+  BOAT,
+  BOAT_DOCK,
+  CLUES,
+  FISH,
+  NAV,
+  ROD,
+  distToWater,
+  NEEDS,
+  CHAT,
+  EMOTES,
+  FERRY,
+  FOX_ISLE,
+  GARDEN,
+  GARDEN_SITE,
+  MUSH,
+  prodCode,
+  JOBS,
+  jobSlots,
+  WELL,
+  WELL_SITE,
+  WATER_CODE,
+  CLOCK,
+  CLOCK_START_MS,
+  hourOf,
+  dayOf,
+  isMarketOpen,
+  isNightHour,
   MAX_VILLAGERS,
   HOUSE_REST_COOLDOWN_MS,
   PRODUCTION,
@@ -43,6 +74,7 @@ import {
   type ResType,
   type SiteDef,
 } from './kingdom.config';
+import { bedStage, mushroomSpots } from './kingdom.island';
 import { generateMap, guardPatrol, insideRects, lairRoute, moveWithin, nodeActive, residentPos, territoryAt, walkRects, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
@@ -60,7 +92,7 @@ const PICK = 2;
 const BAG = 3;
 
 /** Результат `use`: ok - зроблено; bad - некоректний запит; far - далеко; poor - не вистачає ресурсів на складі; cap - склад/рюкзак повні; none - нема що переносити; cooldown; locked - не відкрито/не збудовано/глава. */
-export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked';
+export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked' | 'closed';
 export type Tools = [number, number, number, number];
 const RES_OF_NODE: Partial<Record<NodeKind, ResType>> = { tree: 'wood', rock: 'stone', bush: 'food', ore: 'iron' };
 const STORAGE_SITE = 1;
@@ -73,6 +105,8 @@ const LAST_CHAPTER = CHAPTERS.length + 1;
 const FRUIT_OF_NODE: Partial<Record<NodeKind, string>> = { apple: 'a', pear: 'p', berry: 'b' };
 /** Что можно обменивать на рынке (и в каких главах открыто хранение). */
 const MARKET_CODES = Object.keys(MARKET.value);
+/** Здания, которые производят только с работниками нужной профессии (без них стоят). */
+const WORK_ONLY = ['dock', 'garden', 'storage', 'forge'];
 
 export interface Player {
   uid: string;
@@ -94,6 +128,12 @@ export interface Player {
   hp: number;
   /** Коли оживе (0 - жива). */
   deadUntil: number;
+  /** Когда игрок последний раз показал эмоцию (мс симуляции). */
+  emoteAt: number;
+  /** Лодка: 0 на суше, 1 пилот, 2 пассажир. */
+  boat: number;
+  /** Рыбалка: 1 ждёт поклёвку, 2 поклёвка (подсекай до until); точка заброса. */
+  fish: { st: number; at: number; until: number; x: number; y: number } | null;
   hurtAt: number;
   regenAt: number;
   /** Меч в руке: без него не бьёт (ни кнопкой, ни автоударом). Не сохраняется: при входе меч всегда в руке. */
@@ -109,6 +149,7 @@ export interface Wolf {
   x: number;
   y: number;
   hp: number;
+  maxHp: number;
   born: number;
   bitesAt: number;
   boss: boolean;
@@ -133,6 +174,24 @@ export interface Wolf {
   stuck: number;
   /** Обучающий похититель (событие по расписанию): считается промахом, если убит до захвата. */
   scripted: boolean;
+  /** Захват жителя: предупреждение «!» перед захватом (locked - сценарный волк после промахов: удар не срывает). */
+  windup: { rid: number; until: number; locked: boolean } | null;
+  /** До этого момента волк не пытается снова схватить жителя (после сорванного захвата). */
+  retryAt: number;
+  /** Альфа: удар по площади с предупреждением, когда и где; следующий не раньше slamAt; фаза 1..3. */
+  slam: { x: number; y: number; until: number; zones: { x: number; y: number }[] } | null;
+  slamAt: number;
+  /** Альфа: фаза боя 1..3 (подкрепление при входе в фазу). */
+  phase: number;
+  /** Альфа: рывок - когда стартует (после предупреждения), когда кончается, куда, кого уже задел; следующий не раньше dashAt. */
+  dash: { goAt: number; until: number; tx: number; ty: number; hit: number[] } | null;
+  dashAt: number;
+  /** Альфа: следующее подкрепление в ярости. */
+  reinforceAt: number;
+  /** Направление взгляда (рад): для щитовиков - откуда удар блокируется. */
+  face: number;
+  /** Волк «Великой ловушки» главы 15: не исчезает по времени, снимается при победе или сбросе боя. */
+  trap: boolean;
 }
 
 /** Состояния жителя: дома, ранен (лечится), унесён (несёт волк или ждёт в логове), проклят (волк). Житель не погибает никогда. */
@@ -140,6 +199,12 @@ export const RES_OK = 0;
 export const RES_WOUNDED = 1;
 export const RES_TAKEN = 2;
 export const RES_CURSED = 3;
+/** 1.2: увезён лисицами на их остров (Великая ловушка). Не потребляет и не производит; остаётся в сохранении. */
+export const RES_FOX = 4;
+/** 1.2, этап 3В: освобождена и ждёт перевозки на острове / плывёт в лодке / идёт домой от причала. */
+export const RES_WAIT = 5;
+export const RES_BOAT = 6;
+export const RES_HOME = 7;
 
 /** Стражник казармы. */
 export interface Guard {
@@ -187,6 +252,17 @@ export interface Stats {
   cfree: number;
   wave: number;
   alpha: number;
+  /** Рыбы поймано за главу. */
+  fish: number;
+  /** Этап 3В (за главу): освобождено, посажено в лодку, вернулось домой, лодка с пассажирами дошла до дома (0/1), посажено, полито, собрано грядок, стрижек. */
+  freed: number;
+  loaded: number;
+  homed: number;
+  arr: number;
+  plant: number;
+  watered: number;
+  harvest: number;
+  wool: number;
 }
 
 /** Житель королевства. Задел под этап 3: у каждого свой id, дом, здоровье и состояние (0 - живёт дома). Позицию клиент считает детерминированно из id и времени. */
@@ -210,6 +286,41 @@ export interface Resident {
   lair: number;
   /** id волка, который несёт (0 - никто / уже в логове). */
   carrier: number;
+  /** Иммунитет от похищения до этого момента (мс комнаты) после спасения. */
+  immuneUntil: number;
+  /** Сытость и запас воды 0..100 (расход считается одним проходом раз в NEEDS.everyMs). */
+  food: number;
+  water: number;
+  /** Профессия (JOBS), 0 - без профессии. */
+  job: number;
+  /** Место содержания у лисиц (1 рынок, 2 клетки, 3 крепость; 0 - не назначено). */
+  cell: number;
+  /** До какого времени (мс комнаты) шерсть не отросла; 0 - не острижена. */
+  shornUntil: number;
+}
+
+/** Лиса-враг: 2 патрульный, 3 вооружённый стражник, 4 охранник пленников. Нейтральные (торговцы, жители) - только на клиенте. */
+export interface Fox {
+  id: number;
+  kind: number;
+  zone: number;
+  x: number;
+  y: number;
+  hx: number;
+  hy: number;
+  hp: number;
+  maxHp: number;
+  atkAt: number;
+  target: number;
+}
+
+/** Грядка огорода: культура 0..3, вспахана, накопленное «мокрое» время роста, время последнего расчёта и до какого времени полита (мс комнаты). */
+export interface Bed {
+  c: number;
+  soil: number;
+  g: number;
+  u: number;
+  w: number;
 }
 
 /** Що пишемо в БД (JSON): лише зміни відносно карти за seed і мінімум про гравців. Вовки не зберігаються. Нові поля - необовʼязкові (формат MVP читається). */
@@ -227,7 +338,7 @@ export interface PersistedRoom {
   players: { uid: string; name: string; skin: number; x: number; y: number; carry: string[] }[];
   stats?: Partial<Stats>;
   /** Жители: [id, kid 0|1, дом, мс до роста, hp, состояние]. Нет в старых сохранениях: взрослые создаются по правилам домов. */
-  residents?: [number, number, number, number, number, number, number?, number?][];
+  residents?: [number, number, number, number, number, number, number?, number?, number?, number?, number?, number?, number?][];
   /** Стражники: [id, hp, состояние, мс до выздоровления]. Нет в старых сохранениях. */
   guards?: [number, number, number, number][];
   nextGuard?: number;
@@ -236,6 +347,20 @@ export interface PersistedRoom {
   /** Следующий id жителя и мс до следующего рождения. */
   nextRes?: number;
   popIn?: number;
+  /** Игровые часы королевства, мс с начала первого дня. Нет в старых сохранениях: начинается 07:00 первого дня. */
+  clock?: number;
+  /** Сюжет главы 15 (2 налёт идёт, 3 завершён). Нет в старых сохранениях: если глава 15 уже пройдена - короткое вступление в новый сюжет. */
+  story15?: number;
+  /** 1.2, этап 3Б: удочка, лодка [x, y, угол°], выходили ли в плавание, найденные места (биты). Нет в старых сохранениях. */
+  rod?: boolean;
+  boat?: [number, number, number];
+  boarded?: boolean;
+  clues?: number;
+  /** 1.2, этап 3В: зоны, где охрана лисиц побеждена (биты), грядки [культура, вспахано, рост, мс до конца полива], инструменты огорода (биты 1 мотыга, 2 лейка, 4 ножницы), грибы - мс до отрастания.  */
+  foxCleared?: number;
+  beds?: [number, number, number, number][];
+  gtools?: number;
+  mush?: number[];
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
   mode?: KingdomMode;
   /** Спільний склад: код ресурсу -> кількість. Немає в старих збереженнях. */
@@ -259,6 +384,8 @@ export interface Snapshot {
   w: number[][];
   /** Стражники [id, x, y, hp, состояние, режим]: только пока кто-то в бою/лечится (патруль клиент считает сам). */
   g?: number[][];
+  /** Лисы-враги [id, вид, x, y, hp, цель-слот]: только пока на острове кто-то есть. */
+  fx?: number[][];
   e?: WorldEvent[];
 }
 
@@ -331,7 +458,7 @@ export class KingdomRoom {
   chapter = 1;
   done = new Set<number>();
   rewardees: Record<number, string[]> = {};
-  stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0 };
+  stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0 };
   /** Итоги за всё время (не сбрасываются главами): для экрана победы. */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Стражники казармы (не более GUARD.max). */
@@ -343,7 +470,13 @@ export class KingdomRoom {
   private structHit: number[];
   private structAt = 0;
   /** Планировщики событий: следующий похититель, пауза после похищения, проклятие (глава 15), осада. */
+  /** Игровые часы: `clockBase + time`; время идёт только пока есть игроки (step без игроков не тикает). */
+  clockBase: number = CLOCK_START_MS;
+  /** Кто из показанных жителей сейчас дома (спит/ещё не вышел): не цель для волков. */
+  shownIn: boolean[] = [];
   private kidnapAt = 20_000;
+  /** Последние похищенные жители: их не хватаем снова, пока есть другие. */
+  private recentTaken: number[] = [];
   /** Подряд обучающих похитителей убито до захвата (после двух следующий хватает сразу, чтобы цель не зависла). */
   private scriptMiss = 0;
   private cdUntil = 0;
@@ -378,6 +511,23 @@ export class KingdomRoom {
   private walk: Rect[] = [];
   private activeNodes: number[] = [];
   private prodAt: number[];
+  /** Потребности жителей: когда следующий проход, когда последняя сводка клиентам, нужна ли сводка раньше срока. */
+  private needAt = 0;
+  private digestAt = 0;
+  private digestNow = false;
+  /** Сюжет главы 15: 0 не начат, 2 налёт лисиц идёт, 3 завершён (глава 16 открыта только после него). */
+  story15 = 0;
+  /** 1.2, этап 3Б: удочка (одна на королевство), лодка (максимум одна), был ли выход в плавание, найденные места (биты CLUES). */
+  rod = false;
+  boatBuilt = false;
+  boarded = false;
+  clues = 0;
+  boat: { x: number; y: number; ang: number } = { x: BOAT_DOCK.x, y: BOAT_DOCK.y, ang: Math.PI / 2 };
+  private clueAt = 0;
+  private foxAt = 0;
+  private trapEmptyAt = 0;
+  /** Рабочая сила по зданиям (сумма весов бодрствующих жителей): пересчитывается в проходе потребностей. */
+  private crew: Record<string, number> = {};
   private towerAt: number[];
   private statsDirty = false;
   private statsAt = 0;
@@ -430,7 +580,7 @@ export class KingdomRoom {
     for (const s of p.sites ?? []) {
       if (s.id >= 0 && s.id < room.sites.length) {
         const built = !!s.built;
-        const level = built ? Math.max(1, Math.min(MAX_LEVEL, (s.level ?? 1) | 0)) : 0;
+        const level = built ? Math.max(1, Math.min(maxLevelOf(SITES[s.id].type), (s.level ?? 1) | 0)) : 0;
         const stock = Math.max(0, Math.min(STOCK_CAP + 2 * (MAX_LEVEL - 1), (s.stock ?? 0) | 0));
         room.sites[s.id] = { have: { ...s.have }, built, level, stock };
       }
@@ -458,10 +608,10 @@ export class KingdomRoom {
       if (typeof v === 'number' && Number.isFinite(v)) room.stats[k] = Math.max(0, v | 0);
     }
     for (const r of p.residents ?? []) {
-      const [id, kid, home, growIn, hp, st0, untilIn = 0, lair = 0] = r;
+      const [id, kid, home, growIn, hp, st0, untilIn = 0, lair = 0, food = NEEDS.start, water = NEEDS.start, job = 0, cell = 0, shornLeft = 0] = r;
       if (!Number.isInteger(id) || id < 1 || !room.sites[home]?.built || room.residents.some((x) => x.id === id)) continue;
       const k = kid === 1;
-      const st = st0 >= RES_OK && st0 <= RES_CURSED ? st0 | 0 : RES_OK;
+      const st = st0 >= RES_OK && st0 <= RES_HOME ? (st0 === RES_HOME ? RES_OK : st0 | 0) : RES_OK;
       const res: Resident = {
         id,
         kid: k,
@@ -473,6 +623,12 @@ export class KingdomRoom {
         hurtAt: -1e9,
         lair: lair === 1 ? 1 : 0,
         carrier: 0,
+        immuneUntil: 0,
+        food: Math.max(0, Math.min(100, Number.isFinite(food) ? food : NEEDS.start)),
+        water: Math.max(0, Math.min(100, Number.isFinite(water) ? water : NEEDS.start)),
+        job: JOBS[job] && !k ? job | 0 : 0,
+        cell: cell >= 0 && cell <= 3 ? cell | 0 : 0,
+        shornUntil: shornLeft > 0 ? Math.round(shornLeft) : 0,
       };
       // волков не сохраняем: унесённый (даже «в пути») ждёт в логове; таймер - сколько осталось, но не меньше половины окна (не наказываем за перезапуск)
       if (st === RES_TAKEN) res.until = Math.max(RAID.rescueMs / 2, untilIn | 0) || RAID.rescueMs;
@@ -481,6 +637,29 @@ export class KingdomRoom {
     }
     room.nextResId = Math.max(p.nextRes ?? 1, ...room.residents.map((r) => r.id + 1), 1);
     room.popAt = Math.max(0, p.popIn ?? 0);
+    if (typeof p.clock === 'number' && Number.isFinite(p.clock) && p.clock >= 0) room.clockBase = p.clock;
+    // сюжет главы 15: сохранённый налёт продолжается; королевство, уже прошедшее главу 15 по старой кампании, получает вступление (без повторных наград)
+    if (p.story15 === 2 || p.story15 === 3) room.story15 = p.story15;
+    else if (p.chapter >= 16) room.story15 = 2;
+    room.foxAt = p.story15 === 2 ? TRAP.foxEveryMs : TRAP.introMs;
+    room.rod = !!p.rod;
+    room.boarded = !!p.boarded;
+    room.clues = Number.isInteger(p.clues) ? Math.max(0, p.clues!) & 0x3ff : 0;
+    if (Array.isArray(p.boat) && p.boat.length === 3 && p.boat.every((v) => Number.isFinite(v))) {
+      // лодка стоит там, где её оставили; если вдруг вне воды - возвращается к причалу (никогда не дублируется: одно поле)
+      const [bx, by, ba] = p.boat;
+      const ok = insideRects(bx, by, NAV);
+      room.boatBuilt = true;
+      room.boat = { x: ok ? bx : BOAT_DOCK.x, y: ok ? by : BOAT_DOCK.y, ang: (ba * Math.PI) / 180 };
+    }
+    // пассажиры лодки живут вместе с лодкой: нет лодки - ждут на острове (никто не теряется)
+    if (!room.boatBuilt) for (const r of room.residents) if (r.st === RES_BOAT) r.st = RES_WAIT;
+    room.foxCleared = (p.foxCleared ?? 0) & 3;
+    (p.beds ?? []).slice(0, GARDEN.beds).forEach(([c, soil, g, wet], i) => {
+      room.beds[i] = { c: c >= 0 && c <= 3 ? c | 0 : 0, soil: soil ? 1 : 0, g: Math.max(0, g | 0), u: 0, w: Math.max(0, wet | 0) };
+    });
+    room.gtools = (p.gtools ?? 0) & 7;
+    (p.mush ?? []).slice(0, MUSH.count).forEach((t, i) => (room.mushAt[i] = Math.max(0, t | 0)));
     room.syncHomes(true);
     // стражники, здоровье строений, проклятые волки (волки не сохраняются: проклятый житель возвращается волком в логове)
     room.nextGuardId = Math.max(p.nextGuard ?? 1, 1);
@@ -531,12 +710,22 @@ export class KingdomRoom {
         carry: [...p.carry],
       })),
       stats: { ...this.stats },
-      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.kid ? Math.max(1, Math.round(r.growAt - this.time)) : 0, r.hp, r.st, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(1, Math.round(r.until - this.time)) : 0, r.lair]),
+      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.kid ? Math.max(1, Math.round(r.growAt - this.time)) : 0, r.hp, r.st, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(1, Math.round(r.until - this.time)) : 0, r.lair, Math.round(r.food * 10) / 10, Math.round(r.water * 10) / 10, r.job, r.cell, r.shornUntil > this.time ? Math.round(r.shornUntil - this.time) : 0]),
       guards: this.guards.map((g) => [g.id, g.hp, g.st, g.st === 1 ? Math.max(1, Math.round(g.until - this.time)) : 0]),
       nextGuard: this.nextGuardId,
       life: { ...this.life },
       nextRes: this.nextResId,
       popIn: Math.max(0, Math.round(this.popAt - this.time)),
+      clock: Math.round(this.clock()),
+      story15: this.story15 >= 2 ? this.story15 : undefined,
+      rod: this.rod || undefined,
+      boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360)] : undefined,
+      boarded: this.boarded || undefined,
+      clues: this.clues || undefined,
+      foxCleared: this.foxCleared || undefined,
+      beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
+      gtools: this.gtools || undefined,
+      mush: this.mushAt.some((t) => t > this.time) ? this.mushAt.map((t) => Math.max(0, Math.round(t - this.time))) : undefined,
       mode: this.mode,
       store: { ...this.store },
       tools: [...this.tools],
@@ -561,6 +750,9 @@ export class KingdomRoom {
       armed: true,
       hp: KINGDOM.player.maxHp,
       deadUntil: 0,
+      emoteAt: -1e9,
+      boat: 0,
+      fish: null,
       hurtAt: -1e9,
       regenAt: 0,
       inAt: 0,
@@ -595,7 +787,7 @@ export class KingdomRoom {
   /** Місткість рюкзака: початкова + бонус складу за кожен його рівень + сумка (інструмент). */
   capacity(): number {
     const st = this.sites[STORAGE_SITE];
-    return KINGDOM.player.capacity + (st?.built ? KINGDOM.storageCapacityBonus * st.level : 0) + TOOLS.bagCapacity * this.tools[BAG];
+    return KINGDOM.player.capacity + (st?.built ? KINGDOM.storageCapacityBonus * Math.min(STORAGE_BAG_LEVELS, st.level) : 0) + TOOLS.bagCapacity * this.tools[BAG];
   }
 
   /** Інтервал між ударами по ресурсу: швидше з кузнею; сокира прискорює дерева, кирка - камінь і руду. */
@@ -644,7 +836,7 @@ export class KingdomRoom {
   }
 
   private mkResident(kid: boolean, home: number, growAt: number): Resident {
-    return { id: this.nextResId++, kid, home, growAt, hp: kid ? POP.hpKid : POP.hpAdult, st: RES_OK, until: 0, hurtAt: -1e9, lair: 0, carrier: 0 };
+    return { id: this.nextResId++, kid, home, growAt, hp: kid ? POP.hpKid : POP.hpAdult, st: RES_OK, until: 0, hurtAt: -1e9, lair: 0, carrier: 0, immuneUntil: 0, food: NEEDS.start, water: NEEDS.start, job: 0, cell: 0, shornUntil: 0 };
   }
 
   /** Всего жителей включая стражников (стражники занимают места в казарме). */
@@ -691,6 +883,9 @@ export class KingdomRoom {
     }
     if (this.chapter < 8 || T < this.popAt) return;
     this.popAt = T + 5000;
+    // пока жители увезены лисицами, дома не заселяются новыми: население восстанавливается только возвращением своих
+    if (this.story15 >= 2 && this.residents.some((r) => r.st >= RES_FOX)) return;
+    if (this.story15 === 2) return;
     if (this.population() >= this.popCap()) return;
     // дом, где больше всего свободных мест
     let home = -1;
@@ -750,6 +945,7 @@ export class KingdomRoom {
   removePlayer(uid: string): boolean {
     const i = this.slotOf(uid);
     if (i < 0) return false;
+    this.dropSeat(this.players[i]);
     this.players.splice(i, 1);
     this.dirty = true;
     return true;
@@ -759,7 +955,17 @@ export class KingdomRoom {
     const p = this.players[this.slotOf(uid)];
     if (!p || p.online === online) return;
     p.online = online;
-    if (!online) p.pw = 0;
+    if (!online) {
+      p.pw = 0;
+      this.dropSeat(p);
+      this.cancelFish(p, 0);
+    } else if (!insideRects(p.x, p.y, this.walk) && this.boatBuilt && !p.boat && Math.hypot(this.boat.x - p.x, this.boat.y - p.y) <= BOAT.boardRange * 1.5) {
+      // вернулся в воду рядом с лодкой (рестарт сервера в плавании): садится обратно, иначе его вытянет на берег
+      const pilot = this.pilotOf();
+      p.boat = pilot ? 2 : 1;
+      this.placeAboard(p);
+      this.emit('Bd', this.slotIndex(p), p.boat);
+    }
     this.posDirty = true;
   }
 
@@ -801,11 +1007,16 @@ export class KingdomRoom {
     this.spawnWolves(T);
     this.spawnBoss(T);
     this.spawnAlpha(T);
+    this.stepTrap(T, this.players.filter((p) => p.online));
+    this.stepFishing(T);
+    this.stepFoxes(dt, T);
+    if (T >= this.clueAt) this.stepClues(T);
     this.stepRaid(T);
     this.stepSiege(T);
     this.produce(T);
     this.stepTowers(T);
     this.stepResidents(dt, T);
+    this.stepNeeds(T);
     this.stepStructures(T);
     this.stepPopulation(T);
     this.checkChapters();
@@ -829,10 +1040,11 @@ export class KingdomRoom {
     if (p.deadUntil > 0) {
       if (T < p.deadUntil) return;
       this.respawn(p);
-    } else if (p.hp < C.maxHp && T - p.hurtAt > C.regenCalmMs && T >= p.regenAt) {
-      p.hp++;
-      p.regenAt = T + C.regenMs;
-      this.emit('H', this.slotIndex(p), p.hp);
+    }
+    // здоровье не восстанавливается само: только едой (плоды, еда, хлеб) или отдыхом в доме за еду со склада
+    if (p.boat) {
+      this.stepAboard(p, dt, T);
+      return;
     }
     const stunned = T < p.stunUntil;
     if (!insideRects(p.x, p.y, this.walk)) this.pullIn(p);
@@ -973,9 +1185,9 @@ export class KingdomRoom {
       if (!prod || !st.built || st.stock <= 0) continue;
       if (Math.hypot(SITES[id].x - p.x, SITES[id].y - p.y) > this.reach(id)) continue;
       st.stock--;
-      const code = RES_CODE[prod.res];
+      const code = prodCode(SITES[id].type, prod.res, this.prodN++, this.chapter);
       p.carry.push(code);
-      this.bump(code as 'w' | 's' | 'f' | 'i');
+      if (code.length === 1 && 'wsfi'.includes(code)) this.bump(code as 'w' | 's' | 'f' | 'i');
       p.deliverAt = T + C.deliverMs;
       this.dirty = true;
       this.posDirty = true;
@@ -991,12 +1203,16 @@ export class KingdomRoom {
       const prod = PRODUCTION[def.type];
       const st = this.sites[id];
       if (!prod || !st.built) continue;
+      if (WORK_ONLY.includes(def.type) && (this.crew[def.type] ?? 0) <= 0) {
+        this.prodAt[id] = 0;
+        continue;
+      }
       const cap = STOCK_CAP + 2 * (st.level - 1);
       if (st.stock >= cap) {
         this.prodAt[id] = 0;
         continue;
       }
-      const every = prod.everyMs / (1 + 0.15 * this.villagers()) / (1 + 0.25 * (st.level - 1));
+      const every = prod.everyMs / (1 + 0.15 * (this.crew[def.type] ?? this.villagers())) / (1 + 0.25 * (st.level - 1));
       if (this.prodAt[id] === 0) {
         this.prodAt[id] = T + every;
         continue;
@@ -1040,7 +1256,11 @@ export class KingdomRoom {
     this.stats.kills++;
     this.life.kills++;
     if (w.kind === 'kidnapper') this.stats.kk++;
-    if (w.kind === 'alpha') this.stats.alpha = 1;
+    if (w.kind === 'alpha') {
+      this.stats.alpha = 1;
+      this.finishRaid(this.time);
+      this.clearTrap(false);
+    }
     if (w.scripted && !w.carry && w.kind === 'kidnapper') this.scriptMiss++;
     if (w.boss) this.stats.boss = 1;
     this.statsDirty = true;
@@ -1050,7 +1270,16 @@ export class KingdomRoom {
     if (carried) this.free(carried, 0, credit);
     const cursed = w.kind === 'cursed' && w.resId ? this.resById(w.resId) : undefined;
     if (cursed) this.free(cursed, 2, credit);
+    if (w.windup) this.emit('j', w.id, 2);
     this.emit('k', w.id, 1);
+  }
+
+  /** Щит блокирует удар, пришедший из сектора перед волком. */
+  private shieldBlocks(w: Wolf, fx: number, fy: number): boolean {
+    if (w.kind !== 'shield') return false;
+    let da = Math.abs(Math.atan2(fy - w.y, fx - w.x) - w.face);
+    if (da > Math.PI) da = Math.PI * 2 - da;
+    return da < TRAP.shieldArc / 2;
   }
 
   private wolfR(w: Wolf): number {
@@ -1073,7 +1302,13 @@ export class KingdomRoom {
     p.attackAt = T + C.attackMs;
     this.emit('z', this.slotIndex(p), Math.round(Math.atan2(best.y - p.y, best.x - p.x) * 100) / 100);
     const dmg = this.damage();
+    if (best.windup?.locked) return;
+    if (this.shieldBlocks(best, p.x, p.y)) {
+      this.emit('Bl', best.id);
+      return;
+    }
     best.hp -= dmg;
+    this.interruptWindup(best, T);
     this.emit('a', this.slotIndex(p), best.id, Math.max(0, best.hp), dmg);
     if (best.hp <= 0) this.killWolf(best);
   }
@@ -1105,6 +1340,16 @@ export class KingdomRoom {
       }
     }
     if (nearest) ang = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+    else {
+      let fd: number = C.swingRange;
+      for (const f of this.foxes) {
+        const d = Math.hypot(f.x - p.x, f.y - p.y) - 16;
+        if (d < fd) {
+          fd = d;
+          ang = Math.atan2(f.y - p.y, f.x - p.x);
+        }
+      }
+    }
     this.emit('z', this.slotIndex(p), Math.round(ang * 100) / 100);
     const dmg = this.damage();
     for (const w of [...this.wolves]) {
@@ -1113,9 +1358,26 @@ export class KingdomRoom {
       let da = Math.abs(Math.atan2(w.y - p.y, w.x - p.x) - ang);
       if (da > Math.PI) da = Math.PI * 2 - da;
       if (da > C.swingArc / 2 && d > 30) continue;
+      if (w.windup?.locked) continue; // обязательное событие главы: волк «сосредоточен», пока горит «!»
+      if (this.shieldBlocks(w, p.x, p.y)) {
+        this.emit('Bl', w.id);
+        continue;
+      }
       w.hp -= dmg;
+      this.interruptWindup(w, this.time);
       this.emit('a', this.slotIndex(p), w.id, Math.max(0, w.hp), dmg);
       if (w.hp <= 0) this.killWolf(w);
+    }
+    for (const f of [...this.foxes]) {
+      const d = Math.hypot(f.x - p.x, f.y - p.y) - 16;
+      if (d > C.swingRange) continue;
+      let da = Math.abs(Math.atan2(f.y - p.y, f.x - p.x) - ang);
+      if (da > Math.PI) da = Math.PI * 2 - da;
+      if (da > C.swingArc / 2 && d > 30) continue;
+      f.hp -= dmg;
+      f.target = this.slotIndex(p);
+      this.emit('Fa', this.slotIndex(p), f.id, Math.max(0, Math.ceil(f.hp)), dmg);
+      if (f.hp <= 0) this.killFox(f);
     }
   }
 
@@ -1173,6 +1435,24 @@ export class KingdomRoom {
         return def.type === 'market' ? this.trade(a, b) : 'bad';
       case 'h':
         return def.type === 'barracks' ? this.hireGuard(siteId) : 'bad';
+      case 'F':
+      case 'W':
+        return def.type === 'house' ? this.tend(p, siteId, a, op === 'F') : 'bad';
+      case 'j':
+        return def.type === 'house' ? this.assignJob(siteId, a, b) : 'bad';
+      case 'w':
+        return def.type === 'well' ? this.drawWater(p) : 'bad';
+      case 'R':
+        return def.type === 'dock' ? this.makeRod() : 'bad';
+      case 'B':
+        return def.type === 'dock' ? this.buildBoat() : 'bad';
+      case 'T':
+      case 'S':
+      case 'A':
+      case 'V':
+      case 'M':
+      case 'E':
+        return def.type === 'garden' ? this.gardenOp(p, op, a, b) : 'bad';
       default:
         return 'bad';
     }
@@ -1194,7 +1474,7 @@ export class KingdomRoom {
         this.store[c] = (this.store[c] ?? 0) + 1;
         total++;
         touched.add(c);
-        if (c in FRUIT_HEAL) {
+        if (c === 'a' || c === 'p' || c === 'b') {
           this.stats.dep++;
           this.statsDirty = true;
         }
@@ -1226,7 +1506,16 @@ export class KingdomRoom {
   private rest(p: Player): UseResult {
     if (this.time < p.restAt) return 'cooldown';
     if (p.hp >= KINGDOM.player.maxHp) return 'bad';
-    p.hp = KINGDOM.player.maxHp;
+    // отдых в доме лечит за еду со склада: плоды и хлеб лечат сильнее; без еды - «poor»
+    let healed = 0;
+    while (p.hp + healed < KINGDOM.player.maxHp) {
+      const code = ['r', 'a', 'p', 'f', 'b'].find((c) => (this.store[c] ?? 0) > 0);
+      if (!code) break;
+      this.setStore(code, (this.store[code] ?? 0) - 1);
+      healed += FRUIT_HEAL[code] ?? 1;
+    }
+    if (healed === 0) return 'poor';
+    p.hp = Math.min(KINGDOM.player.maxHp, p.hp + healed);
     p.restAt = this.time + HOUSE_REST_COOLDOWN_MS;
     this.dirty = true;
     this.posDirty = true;
@@ -1237,6 +1526,7 @@ export class KingdomRoom {
   /** Обмен на рынке `[site, 'x', from, to?]`: `a` = `${from}${to}` двумя символами, `b` = число партий. Оплата и получение - через общий склад, атомарно. */
   private trade(pair: unknown, lotsRaw: unknown): UseResult {
     if (typeof pair !== 'string' || pair.length !== 2 || typeof lotsRaw !== 'number' || !Number.isInteger(lotsRaw)) return 'bad';
+    if (!this.marketOpen()) return 'closed';
     const from = pair[0];
     const to = pair[1];
     const lots = lotsRaw;
@@ -1253,6 +1543,635 @@ export class KingdomRoom {
     this.stats.trade++;
     this.life.trades++;
     this.statsDirty = true;
+    return 'ok';
+  }
+
+
+  /**
+   * Выбросить из рюкзака (без склада): `code` - код ресурса или '*' (всё), `n` - сколько (0 или не задано - весь этот ресурс).
+   * Ресурсы просто исчезают. Проверяет только сервер: чужой рюкзак и несуществующие коды не затрагиваются.
+   */
+  // ---------------- 1.2, этап 3Б: река, рыбалка, лодка, сюжетные места ----------------
+
+  /** Еда на складе (все коды категории «еда»): запасы в дорогу. */
+  private foodTotal(): number {
+    let n = 0;
+    for (const c of Object.keys(this.store)) if (c !== 'q' && (c in NEEDS.foodGain || c in FRUIT_HEAL)) n += this.store[c];
+    return n;
+  }
+
+  /** Ближайшая точка суши (области ходьбы) и расстояние до неё. */
+  private nearestWalk(x: number, y: number): [number, number, number] {
+    let bx = x;
+    let by = y;
+    let bd = Infinity;
+    for (const r of this.walk) {
+      const cx = Math.max(r.x0, Math.min(r.x1, x));
+      const cy = Math.max(r.y0, Math.min(r.y1, y));
+      const d = Math.hypot(cx - x, cy - y);
+      if (d < bd) {
+        bd = d;
+        bx = cx;
+        by = cy;
+      }
+    }
+    return [bx, by, bd];
+  }
+
+  private makeRod(): UseResult {
+    if (this.rod) return 'bad';
+    const cost = Object.entries(ROD.cost).map(([c, n]) => [c, this.solo ? scaled(n, true) : n] as [string, number]);
+    if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
+    for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
+    this.rod = true;
+    this.dirty = true;
+    this.emit('Rd');
+    return 'ok';
+  }
+
+  /** Лодка строится у причала один раз (максимум одна на королевство). */
+  private buildBoat(): UseResult {
+    if (this.boatBuilt) return 'bad';
+    if (this.chapter < 18) return 'locked';
+    const cost = Object.entries(BOAT.cost).map(([c, n]) => [c, scaled(n, this.solo)] as [string, number]);
+    if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
+    for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
+    this.boatBuilt = true;
+    this.boat = { x: BOAT_DOCK.x, y: BOAT_DOCK.y, ang: Math.PI / 2 };
+    this.dirty = true;
+    this.emit('Bb', Math.round(this.boat.x), Math.round(this.boat.y));
+    return 'ok';
+  }
+
+  private pilotOf(): Player | undefined {
+    return this.players.find((q) => q.boat === 1);
+  }
+
+  /** Сесть в лодку / выйти на берег. Выйти можно только у берега: в открытой воде - отказ. */
+  boardToggle(uid: string): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (p.boat) return this.leaveBoat(p);
+    if (!this.boatBuilt) return 'locked';
+    if (Math.hypot(this.boat.x - p.x, this.boat.y - p.y) > BOAT.boardRange) return 'far';
+    const pilot = this.pilotOf();
+    if (pilot && this.players.some((q) => q.boat === 2)) return 'cap';
+    p.boat = pilot ? 2 : 1;
+    p.pw = 0;
+    p.fish = null;
+    this.placeAboard(p);
+    if (!this.boarded) {
+      this.boarded = true;
+      this.dirty = true;
+    }
+    this.posDirty = true;
+    this.emit('Bd', this.slotIndex(p), p.boat);
+    return 'ok';
+  }
+
+  private leaveBoat(p: Player, force = false): UseResult {
+    const [bx, by, d] = this.nearestWalk(p.x, p.y);
+    if (!force && d > BOAT.shoreRange) return 'far';
+    const role = p.boat;
+    p.boat = 0;
+    p.fish = null;
+    p.pw = 0;
+    if (d <= BOAT.shoreRange * 2) {
+      p.x = bx;
+      p.y = by;
+    }
+    this.emit('Bd', this.slotIndex(p), 0);
+    this.posDirty = true;
+    this.dirty = true;
+    // пилот ушёл: управление получает пассажир; лодка без людей остаётся на месте
+    if (role === 1) {
+      const next = this.players.find((q) => q.boat === 2);
+      if (next) {
+        next.boat = 1;
+        this.emit('Bd', this.slotIndex(next), 1);
+      } else {
+        this.emit('Bm', Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360));
+      }
+    }
+    return 'ok';
+  }
+
+  /** Лодка и люди в ней: пилот в центре, пассажир позади. */
+  private placeAboard(p: Player) {
+    const back = p.boat === 2 ? BOAT.passOffset : 0;
+    p.x = this.boat.x - Math.cos(this.boat.ang) * back;
+    p.y = this.boat.y - Math.sin(this.boat.ang) * back;
+  }
+
+  private stepAboard(p: Player, dt: number, T: number) {
+    if (p.boat === 1) {
+      if (p.pw > 0 && T >= p.stunUntil) {
+        // корпус плавно поворачивает по направлению движения, ход - вдоль корпуса
+        let da = p.ang - this.boat.ang;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        const turn = Math.min(Math.abs(da), BOAT.turn * (dt / 1000));
+        this.boat.ang += Math.sign(da) * turn;
+        const align = Math.max(0.25, Math.cos(Math.min(Math.abs(da), Math.PI / 2)));
+        const sp = BOAT.speed * p.pw * align * (dt / 1000);
+        const [nx, ny] = moveWithin(NAV, this.boat.x, this.boat.y, this.boat.x + Math.cos(this.boat.ang) * sp, this.boat.y + Math.sin(this.boat.ang) * sp);
+        this.boat.x = nx;
+        this.boat.y = ny;
+        this.posDirty = true;
+        if (p.fish) this.cancelFish(p, 0);
+      }
+    }
+    this.placeAboard(p);
+  }
+
+  /** Потеря связи / выход: место освобождается, пассажир становится пилотом, лодка остаётся где была. */
+  private dropSeat(p: Player) {
+    if (!p.boat) return;
+    const role = p.boat;
+    p.boat = 0;
+    p.fish = null;
+    this.emit('Bd', this.slotIndex(p), 0);
+    if (role === 1) {
+      const next = this.players.find((q) => q.boat === 2 && q.online);
+      if (next) {
+        next.boat = 1;
+        this.emit('Bd', this.slotIndex(next), 1);
+      } else {
+        this.emit('Bm', Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360));
+      }
+    }
+    this.posDirty = true;
+  }
+
+  /** Рыбалка: бросок / подсечка / вытащить. Работает с берега, причала и лодки, если вода рядом. */
+  fishAct(uid: string): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (p.fish) {
+      if (p.fish.st === 2) return this.hookFish(p);
+      this.cancelFish(p, 1);
+      return 'ok';
+    }
+    if (!this.rod) return 'locked';
+    if (distToWater(p.x, p.y) > FISH.range) return 'far';
+    p.fish = { st: 1, at: this.time + FISH.biteMinMs + this.rand() * (FISH.biteMaxMs - FISH.biteMinMs), until: 0, x: p.x, y: p.y };
+    this.emit('Fc', this.slotIndex(p));
+    return 'ok';
+  }
+
+  private cancelFish(p: Player, why: number) {
+    if (!p.fish) return;
+    p.fish = null;
+    this.emit('Fx', this.slotIndex(p), why);
+  }
+
+  private hookFish(p: Player): UseResult {
+    p.fish = null;
+    if (p.carry.length >= this.capacity()) {
+      this.emit('Fm', this.slotIndex(p));
+      return 'cap';
+    }
+    let roll = this.rand() * FISH.species.reduce((n, [, w]) => n + w, 0);
+    let code: string = FISH.species[0][0];
+    for (const [c, w] of FISH.species) {
+      roll -= w;
+      if (roll <= 0) {
+        code = c;
+        break;
+      }
+    }
+    p.carry.push(code);
+    this.stats.fish++;
+    this.statsDirty = true;
+    this.dirty = true;
+    this.posDirty = true;
+    this.emit('Fg', this.slotIndex(p), code);
+    return 'ok';
+  }
+
+  /** Поклёвки и срыв: по одному простому состоянию на рыбачащего игрока (рыбы не симулируются). */
+  private stepFishing(T: number) {
+    for (const p of this.players) {
+      const f = p.fish;
+      if (!f) continue;
+      if (!p.online || p.deadUntil > 0 || (!p.boat && Math.hypot(p.x - f.x, p.y - f.y) > FISH.moveCancel)) {
+        this.cancelFish(p, 0);
+        continue;
+      }
+      if (f.st === 1 && T >= f.at) {
+        f.st = 2;
+        f.until = T + FISH.windowMs;
+        this.emit('Fb', this.slotIndex(p));
+      } else if (f.st === 2 && T >= f.until) {
+        p.fish = null;
+        this.emit('Fm', this.slotIndex(p));
+      }
+    }
+  }
+
+  /** Сюжетные места: игрок рядом - место найдено один раз (биты), клиент показывает короткое сообщение. */
+  private stepClues(T: number) {
+    this.clueAt = T + 500;
+    for (const c of CLUES) {
+      if (c.chapter > this.chapter || (this.clues >> c.id) & 1) continue;
+      if (this.players.some((p) => p.online && p.deadUntil <= 0 && Math.hypot(p.x - c.x, p.y - c.y) <= c.r)) {
+        this.clues |= 1 << c.id;
+        this.dirty = true;
+        this.emit('Cl', c.id);
+      }
+    }
+    this.stepMush(T);
+    if (!this.stats.arr && this.boatBuilt && this.boatPassengers() > 0 && Math.hypot(this.boat.x - BOAT_DOCK.x, this.boat.y - BOAT_DOCK.y) <= FERRY.homeRange) {
+      this.stats.arr = 1;
+      this.statsDirty = true;
+      this.dirty = true;
+    }
+  }
+
+  // ---------------------------------------------------------------- 1.2, этап 3В: остров лисиц, перевозка, огород, шерсть, грибы
+  foxes: Fox[] = [];
+  foxCleared = 0;
+  private foxReady = false;
+  private foxLive = false;
+  private nextFoxId = 1;
+  beds: Bed[] = Array.from({ length: GARDEN.beds }, () => ({ c: 0, soil: 0, g: 0, u: 0, w: 0 }));
+  /** Инструменты огорода: 1 мотыга, 2 лейка, 4 ножницы. */
+  gtools = 0;
+  mushAt: number[] = Array.from({ length: MUSH.count }, () => 0);
+  private prodN = 0;
+  private mushSpotsCache: { x: number; y: number }[] | null = null;
+
+  private mushSpots() {
+    return (this.mushSpotsCache ??= mushroomSpots(this.map.nodes));
+  }
+
+  boatPassengers(): number {
+    let n = 0;
+    for (const r of this.residents) if (r.st === RES_BOAT) n++;
+    return n;
+  }
+
+  /** Назначает места содержания всем увезённым, у кого их нет (по кругу, в порядке id; крепость - каждый пятый). */
+  private assignCells() {
+    let n = this.residents.filter((r) => r.st === RES_FOX && r.cell > 0).length;
+    for (const r of [...this.residents].filter((x) => x.st === RES_FOX && x.cell === 0).sort((a, b) => a.id - b.id)) {
+      r.cell = FOX_ISLE.cells[n % FOX_ISLE.cells.length];
+      n++;
+      this.dirty = true;
+    }
+  }
+
+  private onIsle(p: Player): boolean {
+    return p.online && p.deadUntil <= 0 && !p.boat && territoryAt(p.x, p.y) === FOX_ISLE.territory;
+  }
+
+  private foxInit() {
+    this.foxReady = true;
+    this.assignCells();
+    for (const d of FOX_ISLE.foxes) {
+      if (d.zone >= 0 && (this.foxCleared >> d.zone) & 1) continue;
+      const hp = Math.max(1, Math.ceil(FOX_ISLE.hp[d.kind] * (this.solo ? FOX_ISLE.hpSolo : 1)));
+      this.foxes.push({ id: this.nextFoxId++, kind: d.kind, zone: d.zone, x: d.x, y: d.y, hx: d.x, hy: d.y, hp, maxHp: hp, atkAt: 0, target: -1 });
+    }
+    this.dirty = true;
+  }
+
+  /** Лисы-враги: считаются, только пока на острове есть игрок. Стражники стоят на посту, патруль ходит по кругу; все возвращаются домой, если игрок ушёл далеко. */
+  private stepFoxes(dt: number, T: number) {
+    const here = this.players.filter((p) => this.onIsle(p));
+    this.foxLive = here.length > 0 && this.foxes.length > 0;
+    if (this.chapter >= 19 && !this.foxReady && here.length) this.foxInit();
+    if (!this.foxLive) return;
+    const sp = (FOX_ISLE.speed * dt) / 1000;
+    for (const f of this.foxes) {
+      let tgt: Player | null = null;
+      let td: number = f.kind === 4 ? 120 : FOX_ISLE.aggro;
+      for (const p of here) {
+        const d = Math.hypot(p.x - f.x, p.y - f.y);
+        if (d < td && Math.hypot(p.x - f.hx, p.y - f.hy) <= FOX_ISLE.leash) {
+          td = d;
+          tgt = p;
+        }
+      }
+      let gx: number;
+      let gy: number;
+      if (tgt) {
+        f.target = this.slotIndex(tgt);
+        gx = tgt.x;
+        gy = tgt.y;
+        if (td <= FOX_ISLE.hitRange && T >= f.atkAt) {
+          f.atkAt = T + FOX_ISLE.hitEveryMs;
+          this.emit('Fh', f.id, f.target);
+          this.hurtPlayer(tgt, FOX_ISLE.dmg, T, f.x, f.y);
+        }
+      } else {
+        f.target = -1;
+        f.hp = Math.min(f.maxHp, f.hp + dt / 3000);
+        const wander = f.kind === 2 ? 1 : 0;
+        gx = f.hx + wander * Math.sin(T / 3500 + f.id) * 70;
+        gy = f.hy + wander * Math.cos(T / 4200 + f.id * 1.7) * 50;
+      }
+      const d = Math.hypot(gx - f.x, gy - f.y);
+      if (d > (tgt ? FOX_ISLE.hitRange - 6 : 4)) {
+        const st = Math.min(d - (tgt ? FOX_ISLE.hitRange - 8 : 0), sp);
+        if (st > 0) [f.x, f.y] = moveWithin(this.walk, f.x, f.y, f.x + ((gx - f.x) / d) * st, f.y + ((gy - f.y) / d) * st);
+      }
+    }
+  }
+
+  /** Урон игроку не от волка (лисы): та же жизнь, оглушение, отбрасывание и смерть. */
+  private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number) {
+    if (p.deadUntil > 0) return;
+    const C = KINGDOM.player;
+    p.hp = Math.max(0, p.hp - dmg);
+    p.hurtAt = T;
+    p.regenAt = T + C.regenCalmMs;
+    this.dirty = true;
+    this.posDirty = true;
+    if (p.hp === 0) {
+      p.carry = [];
+      p.pw = 0;
+      p.deadUntil = T + C.respawnMs;
+      this.emit('D', this.slotIndex(p));
+      return;
+    }
+    p.stunUntil = T + C.biteStunMs;
+    const d = Math.hypot(p.x - fx, p.y - fy) || 1;
+    [p.x, p.y] = moveWithin(this.walk, p.x, p.y, p.x + ((p.x - fx) / d) * C.biteKnockback, p.y + ((p.y - fy) / d) * C.biteKnockback);
+  }
+
+  private killFox(f: Fox) {
+    this.foxes = this.foxes.filter((x) => x !== f);
+    this.emit('Fk', f.id);
+    this.dirty = true;
+    if (f.zone >= 0 && !this.foxes.some((x) => x.zone === f.zone) && !((this.foxCleared >> f.zone) & 1)) {
+      this.foxCleared |= 1 << f.zone;
+      this.emit('Zc', f.zone);
+      this.statsDirty = true;
+    }
+  }
+
+  private zonesCleared(): number {
+    return ((this.foxCleared & 1) + ((this.foxCleared >> 1) & 1)) | 0;
+  }
+
+  /** Освободить клетки зоны: охрана побеждена, игрок у центра зоны. Все пленные зоны переходят в состояние «ждёт перевозки». */
+  freeCells(uid: string): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !this.onIsle(p) || this.chapter < 19) return 'bad';
+    this.assignCells();
+    const fz = FOX_ISLE.fortress;
+    if (Math.hypot(p.x - fz.x, p.y - fz.y) <= fz.r + FOX_ISLE.freeReach) return 'locked';
+    for (let z = 0; z < FOX_ISLE.zones.length; z++) {
+      const Z = FOX_ISLE.zones[z];
+      if (Math.hypot(p.x - Z.x, p.y - Z.y) > Z.r + FOX_ISLE.freeReach) continue;
+      const list = this.residents.filter((r) => r.st === RES_FOX && r.cell === z + 1);
+      if (!((this.foxCleared >> z) & 1)) return 'locked';
+      if (list.length === 0) return 'none';
+      for (const r of list) {
+        r.st = RES_WAIT;
+        r.cell = 0;
+        r.until = 0;
+      }
+      this.stats.freed += list.length;
+      this.statsDirty = true;
+      this.dirty = true;
+      this.digestNow = true;
+      this.emit('Fr', z, ...list.map((r) => r.id));
+      return 'ok';
+    }
+    return 'far';
+  }
+
+  /** Лодка и жители: рядом с местом ожидания - посадить освобождённых (до FERRY.cap), у домашнего причала - высадить всех, они идут в свои дома. */
+  ferry(uid: string): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0 || !this.boatBuilt) return 'bad';
+    if (!p.boat && Math.hypot(this.boat.x - p.x, this.boat.y - p.y) > BOAT.boardRange * 1.5) return 'far';
+    const T = this.time;
+    const aboard = this.boatPassengers();
+    if (aboard > 0 && Math.hypot(this.boat.x - BOAT_DOCK.x, this.boat.y - BOAT_DOCK.y) <= FERRY.homeRange) {
+      const ids: number[] = [];
+      for (const r of this.residents) {
+        if (r.st !== RES_BOAT) continue;
+        r.st = RES_HOME;
+        r.until = T + FOX_ISLE.homeMs;
+        ids.push(r.id);
+      }
+      this.dirty = true;
+      this.digestNow = true;
+      this.emit('Fu', ...ids);
+      return 'ok';
+    }
+    const S = FOX_ISLE.safe;
+    if (Math.hypot(this.boat.x - S.x, this.boat.y - S.y) > FERRY.loadRange) return aboard > 0 ? 'far' : 'none';
+    const waiting = this.residents.filter((r) => r.st === RES_WAIT).sort((a, b) => a.id - b.id);
+    if (waiting.length === 0) return 'none';
+    if (aboard >= FERRY.cap) return 'cap';
+    const take = waiting.slice(0, FERRY.cap - aboard);
+    for (const r of take) r.st = RES_BOAT;
+    this.stats.loaded += take.length;
+    this.statsDirty = true;
+    this.dirty = true;
+    this.digestNow = true;
+    this.emit('Fl', ...take.map((r) => r.id));
+    return 'ok';
+  }
+
+  private shorn(r: Resident): boolean {
+    return r.shornUntil > this.time;
+  }
+
+  /** Стрижка взрослого здорового жителя (нужны ножницы): шерсть в рюкзак, овечка временно «стриженая». */
+  shear(uid: string, id: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0 || p.boat || typeof id !== 'number' || !Number.isInteger(id)) return 'bad';
+    if (!(this.gtools & 4)) return 'locked';
+    const r = this.resById(id);
+    if (!r || r.kid || r.st !== RES_OK || this.shorn(r)) return 'bad';
+    this.refreshShown(this.time);
+    const i = this.shown.indexOf(r);
+    if (i < 0 || this.shownIn[i] || Math.hypot(this.shownX[i] - p.x, this.shownY[i] - p.y) > 100) return 'far';
+    if (p.carry.length + GARDEN.wool > this.capacity()) return 'cap';
+    for (let k = 0; k < GARDEN.wool; k++) p.carry.push('l');
+    r.shornUntil = this.time + GARDEN.regrowMs;
+    this.stats.wool++;
+    this.statsDirty = true;
+    this.dirty = true;
+    this.posDirty = true;
+    this.emit('Sh', r.id, GARDEN.regrowMs);
+    return 'ok';
+  }
+
+  private advBed(b: Bed, T: number) {
+    if (b.c && T > b.u) b.g += Math.max(0, Math.min(T, b.w) - b.u);
+    b.u = T;
+  }
+
+  private emitBed(i: number, T: number) {
+    const b = this.beds[i];
+    this.emit('Gb', i, b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - T)));
+  }
+
+  private takeCarry(p: Player, code: string): boolean {
+    const i = p.carry.indexOf(code);
+    if (i < 0) return false;
+    p.carry.splice(i, 1);
+    return true;
+  }
+
+  /** Огород: T вспахать, S посадить (b - культура 1..3, расходует семя из рюкзака), A полить (лейка, вода из рюкзака), V собрать, M сделать инструмент, E ящик с семенами. */
+  private gardenOp(p: Player, op: string, a: unknown, b: unknown): UseResult {
+    const T = this.time;
+    if (op === 'M') {
+      const names = ['hoe', 'can', 'shears'];
+      const bit = typeof a === 'string' ? names.indexOf(a) : -1;
+      if (bit < 0) return 'bad';
+      if (this.gtools & (1 << bit)) return 'none';
+      const cost = Object.entries(GARDEN.tools[a as string]).map(([c, n]) => [CODE_TO_RES[c], scaled(n, this.solo)] as [ResType, number]);
+      if (!this.canPay(cost)) return 'poor';
+      this.pay(cost);
+      this.gtools |= 1 << bit;
+      this.dirty = true;
+      this.emit('Gt', this.gtools);
+      return 'ok';
+    }
+    if (op === 'E') {
+      const have = this.players.some((q) => q.carry.includes('e')) || (this.store.e ?? 0) > 0 || this.beds.some((x) => x.c > 0);
+      if (have) return 'none';
+      if (p.carry.length + GARDEN.freeSeeds > this.capacity()) return 'cap';
+      for (let k = 0; k < GARDEN.freeSeeds; k++) p.carry.push('e');
+      this.posDirty = true;
+      return 'ok';
+    }
+    if (typeof a !== 'number' || !Number.isInteger(a) || a < 0 || a >= GARDEN.beds) return 'bad';
+    const bed = this.beds[a];
+    this.advBed(bed, T);
+    if (op === 'T') {
+      if (!(this.gtools & 1)) return 'locked';
+      if (bed.soil || bed.c) return 'none';
+      bed.soil = 1;
+    } else if (op === 'S') {
+      if (typeof b !== 'number' || !Number.isInteger(b) || b < 1 || b > 3) return 'bad';
+      if (!bed.soil || bed.c) return 'none';
+      if (!this.takeCarry(p, 'e')) return 'poor';
+      bed.c = b;
+      bed.g = 0;
+      bed.u = T;
+      bed.w = 0;
+      this.stats.plant++;
+      this.statsDirty = true;
+      this.posDirty = true;
+    } else if (op === 'A') {
+      if (!(this.gtools & 2)) return 'locked';
+      if (!bed.c || bedStage(bed.c, bed.g) >= 4) return 'none';
+      if (!this.takeCarry(p, WATER_CODE)) return 'poor';
+      bed.w = T + GARDEN.wetMs;
+      this.stats.watered++;
+      this.statsDirty = true;
+      this.posDirty = true;
+    } else if (op === 'V') {
+      if (!bed.c || bedStage(bed.c, bed.g) < 4) return 'none';
+      const [n, seeds] = GARDEN.yield[bed.c] as readonly number[];
+      if (p.carry.length + n + seeds > this.capacity()) return 'cap';
+      for (let k = 0; k < n; k++) p.carry.push(GARDEN.crop[bed.c]);
+      for (let k = 0; k < seeds; k++) p.carry.push('e');
+      bed.c = 0;
+      bed.g = 0;
+      bed.w = 0;
+      this.stats.harvest++;
+      this.statsDirty = true;
+      this.posDirty = true;
+    } else return 'bad';
+    this.dirty = true;
+    this.emitBed(a, T);
+    return 'ok';
+  }
+
+  /** Фермеры сами поливают посаженные грядки (без воды из рюкзака): по проходу потребностей, без таймеров на грядку. */
+  private tendBeds(T: number) {
+    if (!this.built(GARDEN_SITE) || (this.crew.gardenF ?? 0) <= 0) return;
+    for (let i = 0; i < this.beds.length; i++) {
+      const b = this.beds[i];
+      if (!b.c) continue;
+      this.advBed(b, T);
+      if (bedStage(b.c, b.g) < 4 && b.w < T + GARDEN.wetMs / 2) {
+        b.w = T + GARDEN.wetMs;
+        this.emitBed(i, T);
+        this.dirty = true;
+      }
+    }
+  }
+
+  /** Грибы: подошёл - срезал (как плоды), на месте отрастает по общему времени комнаты. */
+  private stepMush(T: number) {
+    if (this.chapter < MUSH.unlockChapter) return;
+    const spots = this.mushSpots();
+    for (const p of this.players) {
+      if (!p.online || p.deadUntil > 0 || p.boat || p.carry.length >= this.capacity()) continue;
+      for (let j = 0; j < spots.length; j++) {
+        if (this.mushAt[j] > T || Math.hypot(spots[j].x - p.x, spots[j].y - p.y) > MUSH.range) continue;
+        this.mushAt[j] = T + MUSH.regrowMs;
+        p.carry.push('u');
+        this.posDirty = true;
+        this.dirty = true;
+        this.emit('Mu', j, MUSH.regrowMs);
+        break;
+      }
+    }
+  }
+
+  chatLog: [number, string][] = [];
+  private chatAt = [-1e9, -1e9];
+
+  /** Сообщение чата: чистим от управляющих символов, до CHAT.max знаков, раз в cooldownMs; хранится только в памяти. */
+  chat(uid: string, text: unknown): UseResult {
+    const slot = this.slotOf(uid);
+    const p = this.players[slot];
+    if (!p || !p.online || typeof text !== 'string') return 'bad';
+    // eslint-disable-next-line no-control-regex
+    const clean = text.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, CHAT.max);
+    if (!clean) return 'bad';
+    if (this.time < this.chatAt[slot] + CHAT.cooldownMs) return 'cooldown';
+    this.chatAt[slot] = this.time;
+    this.chatLog.push([slot, clean]);
+    if (this.chatLog.length > CHAT.keep) this.chatLog.shift();
+    this.emit('Ch', slot, clean);
+    return 'ok';
+  }
+
+  /** Эмоция игрока над овечкой: рассылаем только номер, не чаще `cooldownMs`. */
+  emote(uid: string, id: unknown): UseResult {
+    const slot = this.slotOf(uid);
+    const p = this.players[slot];
+    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (typeof id !== 'number' || !Number.isInteger(id) || id < 0 || id >= EMOTES.count) return 'bad';
+    if (this.time < p.emoteAt + EMOTES.cooldownMs) return 'cooldown';
+    p.emoteAt = this.time;
+    this.emit('Em', slot, id);
+    return 'ok';
+  }
+
+  drop(uid: string, code: unknown, n?: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (code !== '*' && (typeof code !== 'string' || !(code in STORE_RES))) return 'bad';
+    if (n !== undefined && (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 10_000)) return 'bad';
+    if (p.carry.length === 0) return 'none';
+    if (code === '*') {
+      p.carry = [];
+    } else {
+      let left = !n ? Infinity : n;
+      const keep: string[] = [];
+      // выбрасываем с конца: так же, как берёт «съесть»
+      for (let i = p.carry.length - 1; i >= 0; i--) {
+        if (p.carry[i] === code && left > 0) left--;
+        else keep.push(p.carry[i]);
+      }
+      if (keep.length === p.carry.length) return 'none';
+      p.carry = keep.reverse();
+    }
+    this.dirty = true;
+    this.posDirty = true;
     return 'ok';
   }
 
@@ -1276,7 +2195,7 @@ export class KingdomRoom {
     const st = this.sites[id];
     if (def.type === 'market') return 'bad';
     if (this.chapter <= def.chapter) return 'locked';
-    if (st.level >= MAX_LEVEL) return 'bad';
+    if (st.level >= maxLevelOf(def.type)) return 'bad';
     const cost = this.priced(upgradeCost(def, st.level + 1));
     if (!this.canPay(cost)) return 'poor';
     const capBefore = this.capacity();
@@ -1336,7 +2255,25 @@ export class KingdomRoom {
   }
 
   /** Показываемые жители (не больше POP.active: малыши первыми, затем взрослые; только дома или раненые) и их позиции в момент T. Клиент считает так же. */
+  /** Игровое время королевства, мс. */
+  clock(): number {
+    return this.clockBase + this.time;
+  }
+
+  hour(): number {
+    return hourOf(this.clock());
+  }
+
+  day(): number {
+    return dayOf(this.clock());
+  }
+
+  marketOpen(): boolean {
+    return isMarketOpen(this.hour());
+  }
+
   private refreshShown(T: number) {
+    const hour = this.hour();
     this.shown.length = 0;
     for (const r of this.residents) if (r.kid && r.st <= RES_WOUNDED && this.shown.length < POP.active) this.shown.push(r);
     for (const r of this.residents) if (!r.kid && r.st <= RES_WOUNDED && this.shown.length < POP.active) this.shown.push(r);
@@ -1345,9 +2282,10 @@ export class KingdomRoom {
       const r = this.shown[i];
       const home = SITES[r.home];
       const work = !r.kid && works.length ? works[(r.id * 3 + 1) % works.length] : home;
-      const P = residentPos(r.id, r.kid, home.x, home.y, home.territory, work.x, work.y, work.territory, T);
+      const P = residentPos(r.id, r.kid, home.x, home.y, home.territory, work.x, work.y, work.territory, T, hour);
       this.shownX[i] = P.x;
       this.shownY[i] = P.y;
+      this.shownIn[i] = P.o < 0.15;
     }
   }
 
@@ -1365,6 +2303,164 @@ export class KingdomRoom {
     if (max < 0 || !st.built) return;
     if (this.structHp[id] < 0) this.structHp[id] = max;
     else if (this.structHp[id] > max) this.structHp[id] = max;
+  }
+
+  /** Можно ли сейчас схватить жителя: не в иммунитете, не из последних похищенных (если есть другие). */
+  private grabbable(r: Resident, T: number, pool: Resident[]): boolean {
+    if (r.st !== RES_OK || T < r.immuneUntil) return false;
+    if (!this.recentTaken.includes(r.id)) return true;
+    const others = pool.filter((x) => x.st === RES_OK && T >= x.immuneUntil && !this.recentTaken.includes(x.id)).length;
+    return others === 0;
+  }
+
+  /** Удар по волку срывает захват (кроме «обязательного» сценарного): волк отступает и не пытается снова несколько секунд. */
+  private interruptWindup(w: Wolf, T: number) {
+    const u = w.windup;
+    if (!u || u.locked || w.hp <= 0) return;
+    if (w.scripted) this.scriptMiss++;
+    w.windup = null;
+    w.retryAt = T + RAID.interruptedMs;
+    w.bitesAt = T + 1200;
+    this.emit('j', w.id, 1);
+  }
+
+  /** Альфа (1.2): три фазы, рывок с предупреждением, опасные зоны по площади, подкрепление при смене фазы и в ярости. true - занят (стоит или рвётся вперёд). */
+  private stepAlpha(w: Wolf, T: number, dt: number, online: Player[]): boolean {
+    const frac = w.hp / w.maxHp;
+    const ph = frac <= ALPHA.phase3Frac ? 3 : frac <= ALPHA.phase2Frac ? 2 : 1;
+    w.speed = WOLF_TYPES.alpha.speed * (ph === 3 ? ALPHA.rageSpeedMul : 1);
+    while (w.phase < ph) {
+      w.phase++;
+      this.reinforce(w, w.phase, T);
+      if (w.phase === 3) w.reinforceAt = T + ALPHA.rageReinforceMs;
+      w.slamAt = Math.max(w.slamAt, T + 3000);
+      this.emit('Ph', w.id, w.phase);
+    }
+    const live = online.filter((p) => p.deadUntil <= 0 && Math.hypot(p.x - w.x, p.y - w.y) < 560);
+    // рывок
+    if (w.dash) {
+      const d = w.dash;
+      if (T < d.goAt) return true;
+      if (T < d.until) {
+        const dx = d.tx - w.x;
+        const dy = d.ty - w.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const step = Math.min(dist, (ALPHA.dashDist / (ALPHA.dashMs / 1000)) * (dt / 1000));
+        [w.x, w.y] = moveWithin(this.walk, w.x, w.y, w.x + (dx / dist) * step, w.y + (dy / dist) * step);
+        w.face = Math.atan2(dy, dx);
+        for (const p of online) {
+          const slot = this.slotIndex(p);
+          if (p.deadUntil <= 0 && !d.hit.includes(slot) && Math.hypot(p.x - w.x, p.y - w.y) <= ALPHA.dashWidth) {
+            d.hit.push(slot);
+            this.bite(w, p, T, ALPHA.dashMul);
+          }
+        }
+        return true;
+      }
+      w.dash = null;
+      w.dashAt = T + ALPHA.dashEveryMs[ph];
+      w.bitesAt = Math.max(w.bitesAt, T + 700);
+    }
+    // удар по площади
+    if (w.slam) {
+      if (T < w.slam.until) return true;
+      const z = w.slam;
+      w.slam = null;
+      w.slamAt = T + ALPHA.slamEveryMs[ph];
+      w.bitesAt = Math.max(w.bitesAt, T + 900);
+      for (const p of online) {
+        if (p.deadUntil <= 0 && z.zones.some((q) => Math.hypot(p.x - q.x, p.y - q.y) <= ALPHA.radius)) this.bite(w, p, T, ALPHA.slamMul);
+      }
+      this.guards.forEach((g) => {
+        if (g.st === 0 && z.zones.some((q) => Math.hypot(g.x - q.x, g.y - q.y) <= ALPHA.radius)) this.hurtGuard(g, w.dmg * ALPHA.slamMul, T);
+      });
+      return false;
+    }
+    if (ph >= 2 && T >= w.slamAt && live.length > 0) {
+      const zones: { x: number; y: number }[] = [];
+      // по зоне на каждого игрока рядом, остальные - случайно вокруг цели
+      for (const p of live) zones.push({ x: p.x, y: p.y });
+      const n = this.solo ? 1 : ALPHA.slamZones[ph];
+      while (zones.length < n) {
+        const base = live[Math.floor(this.rand() * live.length)];
+        const a = this.rand() * Math.PI * 2;
+        zones.push({ x: base.x + Math.cos(a) * ALPHA.radius * 1.4, y: base.y + Math.sin(a) * ALPHA.radius * 1.4 });
+      }
+      zones.length = Math.min(zones.length, Math.max(n, 1));
+      w.slam = { x: zones[0].x, y: zones[0].y, until: T + ALPHA.telegraphMs, zones };
+      for (const q of zones) this.emit('Z', Math.round(q.x), Math.round(q.y), ALPHA.radius, ALPHA.telegraphMs);
+      return true;
+    }
+    if (T >= w.dashAt && live.length > 0) {
+      const p = live[Math.floor(this.rand() * live.length)];
+      const dx = p.x - w.x;
+      const dy = p.y - w.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 110) {
+        const tx = w.x + (dx / dist) * ALPHA.dashDist;
+        const ty = w.y + (dy / dist) * ALPHA.dashDist;
+        w.dash = { goAt: T + ALPHA.dashTelegraphMs, until: T + ALPHA.dashTelegraphMs + ALPHA.dashMs, tx, ty, hit: [] };
+        w.face = Math.atan2(dy, dx);
+        this.emit('Zd', Math.round(w.x), Math.round(w.y), Math.round(tx), Math.round(ty), ALPHA.dashTelegraphMs);
+        return true;
+      }
+      w.dashAt = T + 1500;
+    }
+    if (ph === 3 && T >= w.reinforceAt) {
+      w.reinforceAt = T + ALPHA.rageReinforceMs;
+      if (this.wolves.length < ALPHA.rageReinforceMax) this.spawnTrapWolves(w.x, w.y, 2, 0, T, 110);
+    }
+    return false;
+  }
+
+  /** Подкрепление при входе альфы в фазу. */
+  private reinforce(w: Wolf, ph: number, T: number) {
+    const rf = ALPHA.reinforce[ph];
+    if (!rf) return;
+    const k = this.solo ? ALPHA.reinforceSoloMul : 1;
+    this.spawnTrapWolves(w.x, w.y, Math.max(1, Math.round(rf.fast * k)), Math.max(0, Math.round(rf.shield * k)), T, 120);
+  }
+
+  /** Быстрые волки и щитовики кольцом вокруг точки (метка `trap`, не вытесняются и не исчезают по времени). */
+  private spawnTrapWolves(cx: number, cy: number, fast: number, shield: number, T: number, radius: number) {
+    const n = fast + shield;
+    for (let i = 0; i < n; i++) {
+      const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.7;
+      const x = cx + Math.cos(a) * radius;
+      const y = cy + Math.sin(a) * radius;
+      const [sx, sy] = moveWithin(this.walk, cx, cy, x, y);
+      const wolf = this.addWolf(sx, sy, T, false, i < fast ? 'fast' : 'shield', { keep: true, force: true });
+      if (wolf) wolf.trap = true;
+    }
+  }
+
+  private startWindup(w: Wolf, r: Resident, T: number) {
+    w.windup = { rid: r.id, until: T + RAID.windupMs, locked: w.scripted && this.scriptMiss >= 2 };
+    this.emit('J', w.id, r.id, RAID.windupMs);
+  }
+
+  /** Волк стоит у жителя, пока горит «!»; по окончании - захват, если житель рядом и всё ещё доступен. */
+  private stepWindup(w: Wolf, T: number) {
+    const u = w.windup!;
+    const r = this.resById(u.rid);
+    const i = r ? this.shown.indexOf(r) : -1;
+    if (!r || r.st !== RES_OK || i < 0 || !this.canGrab(T) || Math.hypot(this.shownX[i] - w.x, this.shownY[i] - w.y) > RAID.grabRange * 3) {
+      w.windup = null;
+      this.emit('j', w.id, 0);
+      return;
+    }
+    // волк не отпускает жителя: идёт следом, пока горит «!»
+    const dx = this.shownX[i] - w.x;
+    const dy = this.shownY[i] - w.y;
+    const d = Math.hypot(dx, dy) || 1;
+    if (d > w.biteRange * 0.8) {
+      const step = Math.min(d, w.speed * 0.1);
+      [w.x, w.y] = moveWithin(this.walk, w.x, w.y, w.x + (dx / d) * step, w.y + (dy / d) * step);
+    }
+    if (T < u.until) return;
+    w.windup = null;
+    this.emit('j', w.id, 3);
+    this.grab(w, r, T);
   }
 
   private canGrab(T: number): boolean {
@@ -1392,7 +2488,8 @@ export class KingdomRoom {
       } else if (cls === 'resident') {
         if (w.kind === 'kidnapper' && !this.canGrab(T)) continue;
         for (let i = 0; i < this.shown.length; i++) {
-          if (this.shown[i].st !== RES_OK) continue;
+          if (this.shown[i].st !== RES_OK || this.shownIn[i]) continue;
+          if (w.kind === 'kidnapper' && (T < w.retryAt || !this.grabbable(this.shown[i], T, this.shown))) continue;
           const d = Math.hypot(this.shownX[i] - w.x, this.shownY[i] - w.y);
           if (d < bd) [bd, bi, bx, by] = [d, i, this.shownX[i], this.shownY[i]];
         }
@@ -1421,7 +2518,7 @@ export class KingdomRoom {
     const W = KINGDOM.wolf;
     if (this.wolves.length === 0) return;
     this.refreshShown(T);
-    const online = this.players.filter((p) => p.online);
+    const online = this.players.filter((p) => p.online && !p.boat);
     for (const w of [...this.wolves]) {
       if (!w.keep && !w.boss && T - w.born > W.lifetimeMs) {
         this.wolves = this.wolves.filter((x) => x !== w);
@@ -1432,6 +2529,11 @@ export class KingdomRoom {
         this.stepCarrier(w, dt);
         continue;
       }
+      if (w.windup) {
+        this.stepWindup(w, T);
+        continue;
+      }
+      if (w.kind === 'alpha' && this.stepAlpha(w, T, dt, online)) continue;
       const t = this.pickTarget(w, T, online);
       if (!t) {
         // осадный волк идёт к замку, пока не заметит цель
@@ -1446,6 +2548,7 @@ export class KingdomRoom {
       const dy = t.y - w.y;
       const d = Math.hypot(dx, dy) || 1;
       const reach = w.biteRange + t.r;
+      w.face = Math.atan2(dy, dx);
       if (d > reach * 0.8) {
         const step = Math.min(d, w.speed * (dt / 1000));
         [w.x, w.y] = moveWithin(this.walk, w.x, w.y, w.x + (dx / d) * step, w.y + (dy / d) * step);
@@ -1464,7 +2567,7 @@ export class KingdomRoom {
     if (t.cls === 'resident') {
       const r = this.shown[t.i];
       if (!r || r.st !== RES_OK) return;
-      if (w.kind === 'kidnapper' && this.canGrab(T)) this.grab(w, r, T);
+      if (w.kind === 'kidnapper' && this.canGrab(T)) this.startWindup(w, r, T);
       else this.hurtResident(r, w.dmg, T);
     } else if (t.cls === 'guard') {
       const g = this.guards[t.i];
@@ -1530,6 +2633,8 @@ export class KingdomRoom {
     r.carrier = w.id;
     r.lair = lairForChapter(this.chapter);
     r.until = 0;
+    this.recentTaken.push(r.id);
+    if (this.recentTaken.length > RAID.recentKeep) this.recentTaken.shift();
     w.carry = r.id;
     w.keep = true;
     w.lair = r.lair;
@@ -1557,7 +2662,7 @@ export class KingdomRoom {
       if (w.ri >= route.length) this.deliver(w);
       return;
     }
-    const step = Math.min(d, w.speed * 0.9 * (dt / 1000));
+    const step = Math.min(d, w.speed * RAID.carrierMul * (dt / 1000));
     const [nx, ny] = moveWithin(this.walk, w.x, w.y, w.x + (dx / d) * step, w.y + (dy / d) * step);
     w.stuck = Math.hypot(nx - w.x, ny - w.y) < step * 0.2 ? w.stuck + 1 : 0;
     w.x = nx;
@@ -1585,8 +2690,9 @@ export class KingdomRoom {
     r.st = RES_OK;
     r.carrier = 0;
     r.until = 0;
-    r.hp = this.resMax(r);
+    r.hp = Math.max(1, Math.min(r.hp, this.resMax(r)));
     r.hurtAt = this.time;
+    r.immuneUntil = this.time + RAID.immuneMs;
     this.dirty = true;
     if (credit) {
       // спасение считается один раз за освобождение, откуда бы оно ни пришло (носильщик, логово, проклятый)
@@ -1611,11 +2717,11 @@ export class KingdomRoom {
     this.emit('X', r.id, w.id);
   }
 
-  private bite(w: Wolf, p: Player, T: number) {
+  private bite(w: Wolf, p: Player, T: number, mul = 1) {
     const C = KINGDOM.player;
-    w.bitesAt = T + WOLF_TYPES[w.kind].biteMs;
+    if (mul === 1) w.bitesAt = T + WOLF_TYPES[w.kind].biteMs;
     if (p.deadUntil > 0) return;
-    p.hp = Math.max(0, p.hp - C.biteDamage * w.dmg);
+    p.hp = Math.max(0, p.hp - C.biteDamage * w.dmg * mul);
     p.hurtAt = T;
     p.regenAt = T + C.regenCalmMs;
     this.dirty = true;
@@ -1627,6 +2733,11 @@ export class KingdomRoom {
       p.pw = 0;
       p.deadUntil = T + C.respawnMs;
       this.emit('D', this.slotIndex(p));
+      if (w.trap) {
+        // гибель в Великой ловушке: альфа залечивает раны (бесплатные респавны не дают победы без последствий)
+        const a = this.wolves.find((x) => x.trap && x.kind === 'alpha');
+        if (a && a.hp > 0) a.hp = Math.min(a.maxHp, a.hp + Math.ceil(a.maxHp * TRAP.deathHeal));
+      }
       return;
     }
     p.stunUntil = T + C.biteStunMs;
@@ -1692,9 +2803,9 @@ export class KingdomRoom {
     const lvl = Math.min(GUARD.dmg.length, Math.max(1, this.sites[BARRACKS_SITE].level));
     for (const g of this.guards) {
       if (g.st === 1) {
-        if (!down && T >= g.until) {
+        // стражник возвращается на пост, когда отдохнул и подкрепился (сердечки - только с едой со склада)
+        if (!down && T >= g.until && g.hp > this.guardMax() * GUARD.retreatFrac) {
           g.st = 0;
-          g.hp = this.guardMax();
           g.mode = 1;
           this.guardDirty = true;
           this.emit('gh', g.id);
@@ -1748,21 +2859,188 @@ export class KingdomRoom {
     }
   }
 
+  /** Лучшая еда на складе для жителя: [код, сытость] или null. */
+  private foodFromStore(): [string, number] | null {
+    for (const c of Object.keys(NEEDS.foodGain)) if ((this.store[c] ?? 0) > 0) return [c, NEEDS.foodGain[c]];
+    return null;
+  }
+
+  /** Житель ест со склада: сытость растёт, сердечки +1 за единицу. */
+  private eatFor(r: Resident, only?: string): boolean {
+    const code = only ?? this.foodFromStore()?.[0];
+    if (!code || !(code in NEEDS.foodGain) || (this.store[code] ?? 0) <= 0) return false;
+    this.setStore(code, (this.store[code] ?? 0) - 1);
+    r.food = Math.min(100, r.food + NEEDS.foodGain[code]);
+    if (r.hp < this.resMax(r)) r.hp++;
+    return true;
+  }
+
+  /** Житель пьёт: из колодца бесплатно, иначе воду со склада. */
+  private drinkFor(r: Resident): boolean {
+    if (this.built(WELL_SITE)) r.water = 100;
+    else if ((this.store[WATER_CODE] ?? 0) > 0) {
+      this.setStore(WATER_CODE, (this.store[WATER_CODE] ?? 0) - 1);
+      r.water = Math.min(100, r.water + NEEDS.waterGain);
+    } else return false;
+    return true;
+  }
+
+  /**
+   * Потребности одним проходом раз в NEEDS.everyMs (без таймеров на жителя): расход, еда и вода со склада, лечение едой,
+   * пауза взросления у голодных малышей, рабочая сила для производства. Голод и жажда не убивают.
+   */
+  private stepNeeds(T: number) {
+    if (T < this.needAt) {
+      if (this.digestNow && T >= this.digestAt) this.pushDigest(T);
+      return;
+    }
+    this.needAt = T + NEEDS.everyMs;
+    const k = isNightHour(this.hour()) ? 0.5 : 1;
+    let changed = false;
+    for (const r of this.residents) {
+      if (r.st > RES_WOUNDED) continue;
+      r.food = Math.max(0, r.food - NEEDS.foodDrop * k);
+      r.water = Math.max(0, r.water - NEEDS.waterDrop * k);
+      if (r.food < NEEDS.hungry || r.hp < this.resMax(r)) this.eatFor(r);
+      if (r.water < NEEDS.thirsty) this.drinkFor(r);
+      if (r.kid && (r.food < NEEDS.low || r.water < NEEDS.low)) r.growAt += NEEDS.everyMs;
+      changed = true;
+    }
+    // стражники лечатся едой со склада так же, как жители
+    for (const g of this.guards) {
+      if (g.hp >= this.guardMax()) continue;
+      const f = this.foodFromStore();
+      if (!f) break;
+      this.setStore(f[0], (this.store[f[0]] ?? 0) - 1);
+      g.hp = Math.min(this.guardMax(), g.hp + 1);
+      this.guardDirty = true;
+      changed = true;
+    }
+    this.recomputeCrew();
+    this.tendBeds(T);
+    if (changed) {
+      this.dirty = true;
+      this.digestNow = true;
+    }
+    if (this.digestNow && T >= this.digestAt) this.pushDigest(T);
+  }
+
+  /** Рабочая сила: днём работают бодрые взрослые (с профессией - сильнее у своего здания), ночью все отдыхают; голод и жажда вдвое замедляют. */
+  private recomputeCrew() {
+    const crew: Record<string, number> = {};
+    const hour = this.hour();
+    const awake = hour >= 6 && hour < 21.5;
+    if (awake) {
+      let idle = 0;
+      for (const r of this.residents) {
+        if (r.st !== RES_OK) continue;
+        const eff = r.food < NEEDS.low || r.water < NEEDS.low ? NEEDS.slowMul : 1;
+        const job = r.job ? JOBS[r.job] : undefined;
+        if (job && !r.kid && this.built(SITES.findIndex((d) => d.type === job.building))) {
+          const key = r.job === 5 ? 'gardenF' : job.building;
+          crew[key] = (crew[key] ?? 0) + job.weight * eff;
+        }
+        else idle += (r.kid ? 0.5 : 1) * eff;
+      }
+      for (const t of ['sawmill', 'farm', 'bakery']) crew[t] = (crew[t] ?? 0) + idle;
+      for (const t of WORK_ONLY) crew[t] = crew[t] ?? 0;
+      crew.gardenF = crew.gardenF ?? 0;
+    } else {
+      for (const t of ['sawmill', 'farm', 'bakery', 'gardenF', ...WORK_ONLY]) crew[t] = 0;
+    }
+    this.crew = crew;
+  }
+
+  /** Сводка для клиентов: id, сытость, вода, сердечки по каждому жителю. Не чаще раза в NEEDS.digestMs. */
+  private pushDigest(T: number) {
+    this.digestAt = T + NEEDS.digestMs;
+    this.digestNow = false;
+    const row: number[] = [];
+    for (const r of this.residents) row.push(r.id, Math.round(r.food), Math.round(r.water), r.hp);
+    if (row.length) this.emit('Ns', ...row);
+  }
+
+  /** Покормить / напоить жителя дома: сперва из рюкзака игрока, затем со склада (для воды - колодец). */
+  private tend(p: Player, house: number, id: unknown, feed: boolean): UseResult {
+    if (typeof id !== 'number' || !Number.isInteger(id)) return 'bad';
+    const r = this.resById(id);
+    if (!r || r.home !== house || r.st > RES_WOUNDED) return 'bad';
+    if (feed) {
+      if (r.food >= 100 && r.hp >= this.resMax(r)) return 'bad';
+      const i = p.carry.findIndex((c) => c in NEEDS.foodGain);
+      if (i >= 0) {
+        const code = p.carry[i];
+        p.carry.splice(i, 1);
+        r.food = Math.min(100, r.food + NEEDS.foodGain[code]);
+        if (r.hp < this.resMax(r)) r.hp++;
+        this.posDirty = true;
+      } else if (!this.eatFor(r)) return 'none';
+    } else {
+      if (r.water >= 100) return 'bad';
+      const i = p.carry.indexOf(WATER_CODE);
+      if (i >= 0) {
+        p.carry.splice(i, 1);
+        r.water = Math.min(100, r.water + NEEDS.waterGain);
+        this.posDirty = true;
+      } else if (!this.drinkFor(r)) return 'none';
+    }
+    this.dirty = true;
+    this.digestNow = true;
+    this.digestAt = Math.min(this.digestAt, this.time);
+    return 'ok';
+  }
+
+  /** Назначить профессию взрослому жителю дома (0 - снять). Профессия открыта, когда построено её здание; мест 1 + уровень здания. */
+  private assignJob(house: number, id: unknown, job: unknown): UseResult {
+    if (typeof id !== 'number' || !Number.isInteger(id) || typeof job !== 'number' || !Number.isInteger(job)) return 'bad';
+    const r = this.resById(id);
+    if (!r || r.home !== house || r.kid || r.st !== RES_OK) return 'bad';
+    if (job !== 0) {
+      const def = JOBS[job];
+      if (!def) return 'bad';
+      const bid = SITES.findIndex((d) => d.type === def.building);
+      if (!this.built(bid)) return 'locked';
+      const taken = this.residents.filter((x) => x.job === job && x.id !== r.id).length;
+      if (taken >= jobSlots(this.sites[bid].level)) return 'cap';
+    }
+    r.job = job;
+    this.dirty = true;
+    this.recomputeCrew();
+    this.emit('Jb', r.id, job);
+    return 'ok';
+  }
+
+  /** Набрать воды из колодца в рюкзак. */
+  private drawWater(p: Player): UseResult {
+    const room = this.capacity() - p.carry.length;
+    if (room <= 0) return 'cap';
+    const n = Math.min(room, WELL.fill);
+    for (let i = 0; i < n; i++) p.carry.push(WATER_CODE);
+    this.posDirty = true;
+    return 'ok';
+  }
+
   /** Жители: регенерация, выздоровление раненых, превращение пленных по таймеру, освобождение игроком в логове. */
   private stepResidents(dt: number, T: number) {
     const near = [false, false];
-    if (this.captives() > 0 || this.residents.some((r) => r.hp < this.resMax(r))) {
+    if (this.captives() > 0 || this.residents.some((r) => r.st !== RES_OK)) {
       for (const r of this.residents) {
-        if (r.st === RES_OK) {
-          if (r.hp < this.resMax(r) && T - r.hurtAt > RAID.regenCalmMs && T >= r.until) {
-            r.hp++;
-            r.until = T + RAID.regenMs;
-            this.dirty = true;
-          }
-        } else if (r.st === RES_WOUNDED) {
+        if (r.st === RES_HOME && T >= r.until) {
+          // дошла до дома: снова обычная жительница (сытость, вода, профессия, здоровье не менялись)
+          r.st = RES_OK;
+          r.until = 0;
+          this.stats.homed++;
+          this.statsDirty = true;
+          this.dirty = true;
+          this.digestNow = true;
+          this.emit('Rs', r.id, RES_OK);
+          continue;
+        }
+        if (r.st === RES_WOUNDED) {
           if (T >= r.until) {
+            // раненый встаёт на ноги, но сердечки возвращаются только с едой
             r.st = RES_OK;
-            r.hp = this.resMax(r);
+            r.hp = Math.max(1, r.hp);
             r.until = 0;
             this.dirty = true;
             this.emit('v', r.id);
@@ -1815,14 +3093,14 @@ export class KingdomRoom {
     const need = this.rescueNeed();
     if (goalCh && this.stats.resc < need) {
       this.refreshShown(T);
-      const i = this.shown.findIndex((r) => r.st === RES_OK);
+      const i = this.shown.findIndex((r, k) => !this.shownIn[k] && this.grabbable(r, T, this.shown));
       if (i >= 0) {
         const rx = this.shownX[i];
         const ry = this.shownY[i];
         if (this.scriptMiss >= 2) {
-          // два промаха подряд: хватает сразу у жителя (клиент показывает прыжок), цель не зависает
+          // два промаха подряд: волк уже у жителя, сразу горит «!» (3 с), сорвать нельзя - цель главы не зависает
           const w = this.addWolf(rx + 30, ry, T, false, 'kidnapper', { scripted: true });
-          if (w) this.grab(w, this.shown[i], T);
+          if (w) this.startWindup(w, this.shown[i], T);
           return;
         }
         // обычно волк выбегает из-за края в паре сотен шагов: игрок видит, как он приближается, и может успеть помешать
@@ -1908,12 +3186,86 @@ export class KingdomRoom {
     this.emit('Q', ...row);
   }
 
-  /** Глава 15: альфа-волк выходит, когда игрок ступает на опасную землю. */
+  private trapLive(): boolean {
+    return this.wolves.some((w) => w.trap);
+  }
+
+  /** Глава 15, «Великая ловушка»: игрок зашёл на проклятую землю - сзади налетают быстрые волки, впереди выходит альфа, за ним щитовики. Лисицы нападают на королевство через `foxStartMs`. */
   private spawnAlpha(T: number) {
-    if (this.chapter !== 15 || this.stats.alpha > 0 || this.wolves.some((w) => w.kind === 'alpha')) return;
-    if (!this.players.some((p) => p.online && territoryAt(p.x, p.y) === 6)) return;
-    const s = TERRITORIES[6].spawns[0];
-    this.addWolf(s.x - 80, s.y + 60, T, false, 'alpha', { keep: true, force: true });
+    if (this.chapter !== 15 || this.stats.alpha > 0 || this.trapLive()) return;
+    const who = this.players.find((p) => p.online && p.deadUntil <= 0 && territoryAt(p.x, p.y) === 6 && p.x >= TRAP.triggerX);
+    if (!who) return;
+    const alpha = this.addWolf(TRAP.alphaAt.x, TRAP.alphaAt.y, T, false, 'alpha', { keep: true, force: true });
+    if (alpha) alpha.trap = true;
+    const nf = this.solo ? TRAP.fastSolo : TRAP.fast;
+    const ns = this.solo ? TRAP.shieldsSolo : TRAP.shields;
+    for (let i = 0; i < nf; i++) {
+      const [x, y] = moveWithin(this.walk, TRAP.behind.x, TRAP.behind.y, TRAP.behind.x + (i % 2) * 30, TRAP.behind.y + (i - nf / 2) * 46);
+      const wf = this.addWolf(x, y, T, false, 'fast', { keep: true, force: true });
+      if (wf) wf.trap = true;
+    }
+    for (let i = 0; i < ns; i++) {
+      const [x, y] = moveWithin(this.walk, TRAP.shieldAt.x, TRAP.shieldAt.y, TRAP.shieldAt.x, TRAP.shieldAt.y + (i - (ns - 1) / 2) * 70);
+      const sh = this.addWolf(x, y, T, false, 'shield', { keep: true, force: true });
+      if (sh) sh.trap = true;
+    }
+    this.trapEmptyAt = 0;
+    if (this.story15 === 0) {
+      this.story15 = 2;
+      this.foxAt = T + TRAP.foxStartMs;
+      this.dirty = true;
+    }
+    this.emit('Tp', this.story15);
+  }
+
+  /** Налёт лисиц и сброс боя: раз в `foxEveryMs` лисица уносит жителя; нет игроков на проклятой земле дольше `resetMs` - ловушка снимается (налёт идёт дальше). */
+  private stepTrap(T: number, online: Player[]) {
+    if (this.story15 === 2 && T >= this.foxAt) this.foxTake(T);
+    if (this.trapLive()) {
+      const inside = online.some((p) => p.deadUntil <= 0 && territoryAt(p.x, p.y) === 6);
+      if (inside) this.trapEmptyAt = 0;
+      else if (!this.trapEmptyAt) this.trapEmptyAt = T;
+      else if (T - this.trapEmptyAt >= TRAP.resetMs) this.clearTrap(true);
+    }
+  }
+
+  private clearTrap(reset: boolean) {
+    for (const w of this.wolves.filter((x) => x.trap)) {
+      this.emit('k', w.id, 0);
+      if (w.windup) this.emit('j', w.id, 0);
+    }
+    this.wolves = this.wolves.filter((w) => !w.trap);
+    this.trapEmptyAt = 0;
+    if (reset) this.emit('Tr');
+  }
+
+  private foxTarget(): Resident | undefined {
+    return this.residents.find((x) => x.st === RES_OK || x.st === RES_WOUNDED || (x.st === RES_TAKEN && x.carrier === 0));
+  }
+
+  /** Лисица уносит одного жителя (id, характеристики, дом, профессия и потребности сохраняются). */
+  private foxTake(T: number) {
+    const r = this.foxTarget();
+    if (!r) {
+      this.story15 = 3;
+      this.dirty = true;
+      this.emit('Fe');
+      return;
+    }
+    r.st = RES_FOX;
+    r.carrier = 0;
+    r.until = 0;
+    this.foxAt = T + TRAP.foxEveryMs;
+    this.dirty = true;
+    this.emit('Fo', r.id);
+  }
+
+  /** Налёт доводится до конца сразу (альфа убит раньше времени, глава завершена иначе): никого не остаётся без учёта. */
+  private finishRaid(T: number) {
+    if (this.story15 === 3) return;
+    for (let guard = 0; guard < 200 && this.story15 !== 3; guard++) this.foxTake(T);
+    this.story15 = 3;
+    this.dirty = true;
   }
 
   /** Строения обороны сами чинятся в покое; сломанное возвращается к жизни на половине здоровья. */
@@ -1939,7 +3291,7 @@ export class KingdomRoom {
 
   /** Де з'являються вовки: на території випадкової онлайн-овечки (база - краї світу). */
   private spawnPoint(): { x: number; y: number } {
-    const online = this.players.filter((p) => p.online);
+    const online = this.players.filter((p) => p.online && !p.boat);
     const who = online.length ? online[Math.floor(this.rand() * online.length) % online.length] : null;
     const t = who ? territoryAt(who.x, who.y) : 0;
     const list = TERRITORIES[t].spawns.length ? TERRITORIES[t].spawns : WOLF_SPAWNS;
@@ -1964,6 +3316,7 @@ export class KingdomRoom {
       x,
       y,
       hp,
+      maxHp: hp,
       born: T,
       bitesAt: T + 800,
       boss,
@@ -1980,6 +3333,16 @@ export class KingdomRoom {
       resId: 0,
       stuck: 0,
       scripted: !!opts.scripted,
+      windup: null,
+      retryAt: 0,
+      slam: null,
+      slamAt: T + ALPHA.firstSlamMs,
+      phase: 1,
+      dash: null,
+      dashAt: T + ALPHA.dashEveryMs[1],
+      reinforceAt: 0,
+      face: Math.PI,
+      trap: false,
     };
     this.wolves.push(w);
     this.emit('W', w.id, Math.round(x), Math.round(y), w.hp, this.wolfCode(w));
@@ -1994,8 +3357,14 @@ export class KingdomRoom {
   private spawnWolves(T: number) {
     const W = KINGDOM.wolf;
     if (T < this.nextWolfAt) return;
+    if (this.players.some((p) => p.online) && this.players.every((p) => !p.online || p.boat)) {
+      this.nextWolfAt = T + 5000;
+      return;
+    }
     const wave = this.wave();
-    this.nextWolfAt = T + (this.solo ? wave.everyMs * SOLO.wolfEveryMul : wave.everyMs);
+    // ночью набеги чаще, днём немного реже; число волков в набеге прежнее
+    const dayMul = isNightHour(this.hour()) ? CLOCK.nightWolfMul : CLOCK.dayWolfMul;
+    this.nextWolfAt = T + (this.solo ? wave.everyMs * SOLO.wolfEveryMul : wave.everyMs) * dayMul;
     // во время осады волны идут по сценарию, обычные не появляются
     if (this.chapter === SIEGE.chapter && this.stats.wave < this.siegeNeed()) return;
     const maxNow = this.solo ? Math.max(1, Math.ceil(wave.max * SOLO.wolfMaxMul)) : wave.max;
@@ -2052,6 +3421,20 @@ export class KingdomRoom {
         return this.stats.alpha > 0 ? 1 : 0;
       case 'grown':
         return this.stats.grown;
+      case 'clue':
+        return (this.clues >> g.id) & 1;
+      case 'rod':
+        return this.rod ? 1 : 0;
+      case 'catch':
+        return this.stats.fish;
+      case 'provisions':
+        return this.foodTotal();
+      case 'boat':
+        return this.boatBuilt ? 1 : 0;
+      case 'board':
+        return this.boarded ? 1 : 0;
+      case 'stat':
+        return this.statHave(g.key);
       case 'trade':
         return this.stats.trade;
       case 'stock':
@@ -2061,6 +3444,25 @@ export class KingdomRoom {
       default:
         return this.stats.boss > 0 ? 1 : 0;
     }
+  }
+
+  /** Счётчики главы для целей `stat`: зоны - постоянные, «ждут» - все освобождённые на пути домой и уже дома. */
+  private statHave(key: string): number {
+    switch (key) {
+      case 'zones':
+        return this.zonesCleared();
+      case 'wait':
+        return this.residents.filter((r) => r.st >= RES_WAIT).length + this.stats.homed;
+      default:
+        return (this.stats as unknown as Record<string, number>)[key] ?? 0;
+    }
+  }
+
+  /** Нужное значение, но не больше, чем можно спасти (мало жителей увезено - цель не тупиковая). */
+  private statNeed(key: string, need: number): number {
+    if (key === 'zones' || key === 'arr' || key === 'plant' || key === 'watered' || key === 'harvest' || key === 'wool') return need;
+    const cap = this.residents.filter((r) => (r.st === RES_FOX && r.cell !== 3) || r.st >= RES_WAIT).length + this.statHave(key);
+    return Math.min(need, cap);
   }
 
   goalNeed(g: GoalDef): number {
@@ -2077,7 +3479,11 @@ export class KingdomRoom {
       case 'curefree':
       case 'siege':
       case 'guards':
+      case 'catch':
+      case 'provisions':
         return scaled(g.need, this.solo);
+      case 'stat':
+        return this.statNeed(g.key, g.need);
       case 'level':
       case 'tool':
         return g.level;
@@ -2095,10 +3501,11 @@ export class KingdomRoom {
       const def = CHAPTERS[this.chapter - 1];
       if (!def.goals.every((g) => this.goalHave(g) >= this.goalNeed(g))) return;
       const finished = this.chapter;
+      if (finished === 15) this.finishRaid(this.time);
       this.done.add(finished);
       this.rewardees[finished] = this.players.map((p) => p.uid);
       this.setChapter(finished + 1);
-      Object.assign(this.stats, { w: 0, s: 0, f: 0, i: 0, kills: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0 });
+      Object.assign(this.stats, { w: 0, s: 0, f: 0, i: 0, kills: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0 });
       this.statsDirty = true;
       this.statsAt = -1e9;
       this.dirty = true;
@@ -2116,7 +3523,7 @@ export class KingdomRoom {
 
   private statsRow(): number[] {
     const s = this.stats;
-    return [s.w, s.s, s.f, s.i, s.kills, s.boss, s.a, s.p, s.b, s.dep, s.trade, s.grown, s.kk, s.resc, s.cfree, s.wave, s.alpha];
+    return [s.w, s.s, s.f, s.i, s.kills, s.boss, s.a, s.p, s.b, s.dep, s.trade, s.grown, s.kk, s.resc, s.cfree, s.wave, s.alpha, s.fish, s.freed, s.loaded, s.homed, s.arr, s.plant, s.watered, s.harvest, s.wool];
   }
 
   /**
@@ -2126,7 +3533,7 @@ export class KingdomRoom {
   snapshot(): Snapshot | null {
     const moving = this.players.some((p) => p.online && p.pw > 0 && this.time >= p.stunUntil);
     const guardsLive = this.guardDirty || this.guards.some((g) => g.mode === 1);
-    const active = moving || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive;
+    const active = moving || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || this.foxLive;
     this.lastMoving = moving;
     if (!active && this.time - this.lastSentAt < KINGDOM.keepaliveMs) return null;
     this.lastSentAt = this.time;
@@ -2143,9 +3550,11 @@ export class KingdomRoom {
         this.time < p.stunUntil ? 1 : 0,
         p.armed ? 1 : 0,
         p.hp,
+        p.boat,
       ]),
       w: this.wolves.map((w) => [w.id, Math.round(w.x), Math.round(w.y), w.hp, this.wolfCode(w)]),
     };
+    if (this.foxLive || this.foxes.length) snap.fx = this.foxes.map((f) => [f.id, f.kind, Math.round(f.x), Math.round(f.y), Math.ceil(f.hp), f.target]);
     if (guardsLive) {
       snap.g = this.guardRows();
       this.guardDirty = false;
@@ -2179,8 +3588,19 @@ export class KingdomRoom {
       sites: this.sites.map((s, id) => ({ id, have: s.have, built: s.built, level: s.level, stock: s.stock })),
       stats: this.statsRow(),
       tick: this.tick,
+      clock: Math.round(this.clockBase),
+      story: this.story15,
+      foxCleared: this.foxCleared,
+      beds: this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]),
+      gt: this.gtools,
+      mush: this.mushAt.map((t) => Math.max(0, Math.round(t - this.time))),
+      rod: this.rod,
+      chat: this.chatLog.map((m) => [m[0], m[1]]),
+      clues: this.clues,
+      boarded: this.boarded,
+      boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360)] : null,
       life: { ...this.life },
-      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st, r.hp, r.lair, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(0, Math.round(r.until - this.time)) : 0, r.carrier]),
+      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st, r.hp, r.lair, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(0, Math.round(r.until - this.time)) : 0, r.carrier, Math.round(r.food), Math.round(r.water), r.job, r.cell, r.shornUntil > this.time ? Math.round(r.shornUntil - this.time) : 0]),
       guards: this.guardRows(),
       structs: SITES.map((_, id) => [id, this.structHp[id], this.structMax(id)]).filter((x) => x[1] >= 0),
       siege: this.siegeRow(),
@@ -2202,6 +3622,7 @@ export class KingdomRoom {
       this.time < p.stunUntil ? 1 : 0,
       p.armed ? 1 : 0,
       p.hp,
+      p.boat,
     ]);
   }
 }

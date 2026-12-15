@@ -1215,3 +1215,177 @@ export function bridgeSprite(terr: number): Layer {
   }
   return { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
 }
+
+/** Колодец: каменное кольцо, вода внутри, две стойки с воротом и маленькой крышей. */
+export function wellSprite(): Sprite {
+  const { cv, g } = make(96, 100);
+  const cx = 48;
+  const by = 78;
+  shadow(g, cx, by + 2, 34, 12);
+  // стойки и крыша
+  g.fillStyle = "#6b4526";
+  g.fillRect(cx - 24, by - 54, 5, 46);
+  g.fillRect(cx + 19, by - 54, 5, 46);
+  // кольцо: боковая стенка и верхний эллипс
+  const wall = g.createLinearGradient(cx - 28, 0, cx + 28, 0);
+  wall.addColorStop(0, "#d7d3c7");
+  wall.addColorStop(1, "#9d9a90");
+  g.fillStyle = wall;
+  g.beginPath();
+  g.ellipse(cx, by, 28, 13, 0, 0, Math.PI);
+  g.lineTo(cx - 28, by - 22);
+  g.lineTo(cx + 28, by - 22);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#e8e4d8";
+  g.beginPath();
+  g.ellipse(cx, by - 22, 28, 13, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#3b86c4";
+  g.beginPath();
+  g.ellipse(cx, by - 22, 21, 9, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "rgba(255,255,255,0.45)";
+  g.beginPath();
+  g.ellipse(cx - 6, by - 24, 8, 2.5, 0, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = "rgba(60,60,60,0.35)";
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.ellipse(cx, by - 22, 28, 13, 0, 0, Math.PI * 2);
+  g.stroke();
+  // ворот и ведро
+  g.strokeStyle = "#5a3a20";
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(cx - 22, by - 46);
+  g.lineTo(cx + 22, by - 46);
+  g.stroke();
+  g.strokeStyle = "#444";
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.moveTo(cx + 6, by - 46);
+  g.lineTo(cx + 6, by - 30);
+  g.stroke();
+  g.fillStyle = "#8a6a3c";
+  g.fillRect(cx + 2, by - 30, 8, 7);
+  // крыша
+  g.fillStyle = "#b8403a";
+  g.beginPath();
+  g.moveTo(cx - 32, by - 52);
+  g.lineTo(cx, by - 74);
+  g.lineTo(cx + 32, by - 52);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#97322e";
+  g.beginPath();
+  g.moveTo(cx, by - 74);
+  g.lineTo(cx + 32, by - 52);
+  g.lineTo(cx, by - 48);
+  g.closePath();
+  g.fill();
+  return { cv, ax: cx, ay: by, k: 1 / SS };
+}
+
+/** Причал: деревянный настил в изометрии, выходящий в воду, со сваями и бухтой каната. */
+export function dockSprite(): Sprite {
+  const { cv, g } = make(150, 110);
+  const cx = 75;
+  const by = 70;
+  // настил: длинный ромб (вдоль мировой оси y — к воде)
+  const quad = (ox: number, oy: number, w: number, d: number, fill: string) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(cx + ox, by + oy);
+    g.lineTo(cx + ox + w, by + oy + w / 2);
+    g.lineTo(cx + ox + w - d, by + oy + w / 2 + d / 2);
+    g.lineTo(cx + ox - d, by + oy + d / 2);
+    g.closePath();
+    g.fill();
+  };
+  shadow(g, cx, by + 14, 56, 14, 0.18);
+  // боковая стенка
+  g.fillStyle = "#5a3a20";
+  g.beginPath();
+  g.moveTo(cx - 52, by + 26);
+  g.lineTo(cx + 10, by + 57);
+  g.lineTo(cx + 10, by + 65);
+  g.lineTo(cx - 52, by + 34);
+  g.closePath();
+  g.fill();
+  quad(-6, -2, 64, 64, "#b88a52");
+  // доски
+  g.strokeStyle = "rgba(70,42,20,0.55)";
+  g.lineWidth = 1.2;
+  for (let i = 1; i < 8; i++) {
+    const t = i / 8;
+    g.beginPath();
+    g.moveTo(cx - 6 + 64 * t, by - 2 + 32 * t);
+    g.lineTo(cx - 6 + 64 * t - 64, by - 2 + 32 * t + 32);
+    g.stroke();
+  }
+  // сваи
+  g.fillStyle = "#4a2f18";
+  for (const [px, py] of [
+    [cx - 60, by + 28],
+    [cx - 28, by + 44],
+    [cx + 4, by + 58],
+    [cx + 50, by + 30],
+  ]) {
+    g.fillRect(px - 3, py - 12, 6, 22);
+    g.fillStyle = "#6b4526";
+    g.fillRect(px - 3, py - 12, 6, 3);
+    g.fillStyle = "#4a2f18";
+  }
+  // бухта каната
+  g.strokeStyle = "#d9c58a";
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(cx + 18, by + 14, 7, 3.5, 0, 0, Math.PI * 2);
+  g.stroke();
+  return { cv, ax: cx - 24, ay: by + 2, k: 1 / SS };
+}
+
+/** Огород: небольшой сарай с инструментами и табличкой (грядки рисуются отдельно). */
+export function gardenSprite(): Sprite {
+  const { cv, g } = make(90, 90);
+  const cx = 45;
+  const by = 70;
+  shadow(g, cx, by + 2, 30, 10);
+  g.fillStyle = "#a9794a";
+  g.fillRect(cx - 22, by - 30, 44, 30);
+  g.fillStyle = "#8a5d36";
+  g.fillRect(cx - 22, by - 30, 6, 30);
+  g.fillStyle = "#4a2f18";
+  g.fillRect(cx - 6, by - 20, 12, 20);
+  g.fillStyle = "#c8553a";
+  g.beginPath();
+  g.moveTo(cx - 28, by - 28);
+  g.lineTo(cx, by - 50);
+  g.lineTo(cx + 28, by - 28);
+  g.closePath();
+  g.fill();
+  g.fillStyle = "#a43f2b";
+  g.beginPath();
+  g.moveTo(cx, by - 50);
+  g.lineTo(cx + 28, by - 28);
+  g.lineTo(cx, by - 24);
+  g.closePath();
+  g.fill();
+  // грабли у стены и табличка с ростком
+  g.strokeStyle = "#6b4526";
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(cx + 30, by);
+  g.lineTo(cx + 30, by - 26);
+  g.stroke();
+  g.fillStyle = "#e8d6a8";
+  g.fillRect(cx + 22, by - 36, 16, 11);
+  g.fillStyle = "#4f9a3a";
+  g.fillRect(cx + 29, by - 33, 2, 6);
+  g.beginPath();
+  g.ellipse(cx + 26, by - 31, 3, 1.6, -0.5, 0, Math.PI * 2);
+  g.ellipse(cx + 34, by - 31, 3, 1.6, 0.5, 0, Math.PI * 2);
+  g.fill();
+  return { cv, ax: cx, ay: by, k: 1 / SS };
+}

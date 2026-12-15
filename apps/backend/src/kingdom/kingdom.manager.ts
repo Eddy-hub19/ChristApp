@@ -244,6 +244,47 @@ export class KingdomManager {
     return c ? c.live.room.use(c.uid, siteId, op, a, b) : 'bad';
   }
 
+  /** Выбросить из рюкзака. */
+  drop(connKey: string, code: unknown, n?: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.drop(c.uid, code, n) : 'bad';
+  }
+
+  board(connKey: string): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.boardToggle(c.uid) : 'bad';
+  }
+
+  fish(connKey: string): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.fishAct(c.uid) : 'bad';
+  }
+
+  freeCells(connKey: string): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.freeCells(c.uid) : 'bad';
+  }
+
+  ferry(connKey: string): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.ferry(c.uid) : 'bad';
+  }
+
+  shear(connKey: string, id: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.shear(c.uid, id) : 'bad';
+  }
+
+  chat(connKey: string, text: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.chat(c.uid, text) : 'bad';
+  }
+
+  emote(connKey: string, id: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.emote(c.uid, id) : 'bad';
+  }
+
   /** Съесть плод из рюкзака. */
   eat(connKey: string, code: unknown): UseResult {
     const c = this.byConn.get(connKey);

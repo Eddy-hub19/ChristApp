@@ -202,3 +202,58 @@ Welcome: `stats [w,s,f,i,kills,boss]`, `sites[].level/stock`, `chapter` 1-7, в�
 - **Flood protection.** Per-socket token bucket in the gateway (40 packets/s, burst 80); excess packets are dropped, sustained flooding disconnects.
 - **Tools.** `scripts/kingdom-pg-check.ts` (real PostgreSQL checks), `KLOAD_LATE=1` for `kingdom-load.ts net` (late-chapter rooms: chapter 14, level-3 buildings, guards, captives, 8 wolves).
 - **Audit numbers.** 25 rooms / 50 players through real Socket.IO: baseline 4.5% core, ~0.84 KB/s per player; late chapters 7.8% core, ~2.6 KB/s per player.
+
+## 1.2, stage 1: storage, dropping, abduction balance, stronger alpha
+
+- **Storage:** 5 levels, capacity 250 / 500 / 1000 / 2000 / 4000 (`STORAGE_CAP`, `maxLevelOf`). Levels 4-5 have their own prices; the backpack bonus still grows only up to level 3. Old saves keep their contents (the cap only grew). The panel is wider and grouped into categories (materials, food, plants, animals, rare; `STORE_CATEGORY`).
+- **Dropping:** socket event `dr` `[code | '*', n?]` -> `KingdomRoom.drop`; resources simply disappear, the server checks everything.
+- **Abduction:** a kidnapper stops next to the resident and shows "!" for 3 s (`J`/`j` events); a sword hit cancels it (the wolf retreats for 8 s). A story kidnapper after two misses is "committed" (cannot be cancelled) so chapters 11/13 never stall. Carrier speed -30%, 60 s immunity after rescue, last 3 abducted residents are skipped while others exist, longer cooldowns.
+- **Alpha (chapter 15):** hp 44 (solo x0.65). Below 60%: summons helpers (3 co-op / 1 solo) and slams an area with a 1.3 s ground telegraph (`Z` event), the target is random so both players are threatened. Below 30%: rage (+25% speed, slams every 6 s).
+- **Measured** (`kingdom-load.ts`): sim 50 rooms 0.254 ms/tick; net 25 rooms 5.1% core, 842 B/s per player; late chapters (`KLOAD_LATE=1`) 7.9% core, 2.6 KB/s per player.
+
+## 1.2, stage 2: clock, living population, health, emotions
+
+- **Clock**: day = 12 real minutes (`CLOCK.dayMs`), shared `clock()`, stops with no players online; market 08:00-18:00; residents sleep at night, guards patrol; lit windows. Old saves start at 07:00.
+- **Needs** (`NEEDS`, one aggregated pass every 5 s, no per-resident timers): food/water 0..100, digest `Ns` every 8 s. Hunger or thirst below 25 halves work and stops kid growth; nobody dies of it.
+- **Health only from food**: all free regeneration removed (players, residents, guards). Residents eat from storage on their own; players feed from the backpack/storage (`F`), water via the well or storage (`W`). House rest costs stored food.
+- **Water**: well (site 14, chapter 2, goal of chapter 8) fills the backpack with 8 units (`w`); river comes in stage 3.
+- **Professions** (`JOBS`: woodcutter, farmer, baker): `j` op in a house, slots = 1 + building level, weight 2.5 at the matching building by day. New professions unlock with their mechanics.
+- **House panel**: per resident name, wool color (8, from id), age, hearts, food, water, mood, profession.
+- **Emotions**: 16 ids, socket `em [id]` -> event `Em [slot, id]` (id only, 1.2 s rate limit per player, 2.6 s display). NPC emotions are derived on the client from needs/time (no network). Art: optional 4x4 sheet `public/kingdom/emotions.png` (cells in `EMOTE_NAMES` order); until it exists the client draws emoji glyphs.
+- **Chapter 16 "Silence in the Kingdom"** is only a locked teaser; it opens after the chapter-15 story event (stage 3+). The old time-of-day chapter 16 is not implemented.
+
+## 1.2, stage 3A: the Great Trap (chapter 15) and chapter 16
+
+- Entering the cursed land past x=2680 springs the trap: fast wolves behind (bridge side), a huge alpha in front (120 hp, solo x0.65), shield wolves behind him. Shield wolves block hits from their front 120 degrees (`Bl` event), so attack from the side/back.
+- Alpha phases by hp: 1 (>66%) bite + telegraphed dash (`Zd`); 2 (<=66%) + danger zones (`Z`, one per player + random) and reinforcements (fast + shield, `Ph`); 3 (<=33%) rage: faster, 3 zones, dash every 5 s, periodic reinforcements.
+- Foxes raid the kingdom `foxStartMs` after the trap springs: one resident every 3.2 s becomes `RES_FOX` (id, age, hp, home, job, needs kept; they neither consume nor produce). Killing the alpha finishes the raid at once and clears the trap; chapter 15 can never end without the raid.
+- Defeat: no living player on the cursed land for 8 s resets the fight (alpha back to full hp), the raid keeps going.
+- Persistence: `story15` (2 raid running, 3 done). Wolves are not saved; the fight is re-created on re-entry. Welcome carries `story` for reconnects.
+- Old kingdoms that already finished chapter 15 (chapter >= 16, no `story15`) get a short intro: the raid runs 6 s after the first player joins, no battle, no repeat rewards.
+- Chapter 16 "Silence in the Kingdom" (gather 30 wood / 20 stone / 15 food by hand, no residents needed). `CAMPAIGN_TOTAL` = 25; until all chapters exist the finish screen says "to be continued".
+- Emotion sheet `public/kingdom/emotions.png` (4x4, order = `EMOTE_NAMES`): joy, sad, anger, fear, hunger, thirst, sleep, wound, love, cheer, surprise, question, hello, laugh, ok, help.
+
+## 1.2, stage 3B: river, fishing, dock, two-seat boat (chapters 16-18)
+
+- **World:** water channel `NAV` (rect `x 1100..1740, y 1625..2690`); the client draws water (colour by time of day), waves, reeds, sand, lilies, jumping fish and the boat wake purely client-side. Fish are NOT server entities. Territory 7 (fox island, chapter 18) has no bridge and no nodes (the node hash is unchanged); it shows fox tracks, crates and a flag.
+- **Dock:** SITES id 15 (chapter 17, wood 20 / stone 8). Ops via `use`: `R` makes the rod (wood 4), `B` builds the boat (chapter >= 18; wood 30 / stone 8 / food 6, scaled in solo). Max one boat per kingdom.
+- **Fishing:** per-player state only. Socket `fs` casts / hooks / reels in. Events `Fc Fb Fg Fm Fx`. Species k (crucian) 60%, o (perch) 32%, g (golden) 8%. Allowed within 130 px of water (shore, dock, boat). Fish are storable, edible, sellable. Fisherman is job 4 at the dock.
+- **Boat:** socket `bd` boards/leaves. Pilot (role 1) steers with the joystick, the hull turns toward the heading at 3.2 rad/s; passenger (role 2) sits behind and may fish/emote. Pilot disconnect hands the helm to the passenger. Position persists (`boat`, `boarded`); an invalid saved position falls back to the dock. Aboard players are not wolf targets. Snapshot player row index 10 = boat role; events `Bb Bm Bd`.
+- **Story:** clues 0-8 (`Cl` event, bit mask in `clues`), chapter 16 (clues + supplies), 17 "Tracks by the River" (dock, rod, 3 fish, provisions), 18 "Sea Voyage" (boat, board, three crossing clues). `CAMPAIGN_DONE = 19`; the finale screen is shown only when all 25 exist. Chapters 19-25 are not started.
+- **Alpha fix:** a player's death during the Great Trap heals the alpha by 20% of max HP (`TRAP.deathHeal`), so free respawns cannot grind it down.
+- **Load (25 rooms, 50 players):** scenarios `KLOAD_SCENE=alpha|fish|boat node --expose-gc ... kingdom-load.ts net 25 20`; the script prints heap after GC before/after the window.
+
+## Text chat
+
+Socket `ch` (string, max 250 chars, control chars stripped, 700 ms cooldown) -> event `Ch [slot, text]`. The room keeps the last 50 messages in memory only (`chatLog`, sent in welcome as `chat`); nothing in PostgreSQL. The client shows a glass window, an unread badge on the 💬 button, 4 s bubbles over sheep, and ignores game hotkeys while an input is focused; the window rises above the mobile keyboard via `visualViewport`.
+
+## 1.2, stage 3C: fox island, rescue, ferry, garden, wool (chapters 19-22)
+
+- **Fox island (territory 7):** the settlement (houses, dock, market stalls, storages, towers, cages, locked fortress gate, red flags, lanterns, lit windows at night) is client-only scenery. Server-side hostile foxes: patrol (2), armed guard (3), prison guard (4); simulated only while a player is on the island, started at chapter >= 19. Traders and villagers are neutral decor (client). Zone guards defeated -> `foxCleared` bit (persisted).
+- **Captives:** residents with `RES_FOX` get a persisted `cell` (1 market, 2 cages, 3 fortress, locked for now). Socket `fr` opens a cleared zone: residents -> `RES_WAIT` (5). Real resident ids are kept; name, wool colour (id), age, hp, job, home, food and water are untouched. New states: `RES_BOAT` (6), `RES_HOME` (7).
+- **Ferry:** socket `ld` loads waiting residents near the island (cap `FERRY.cap` = 6) or, at the home dock, unloads them (they walk home for 9 s, then `RES_OK`). Passengers persist with the boat; without a boat in a save they return to the island; `RES_HOME` is restored as `RES_OK`.
+- **Garden (site 16, chapter 22):** 12 beds; ops via `use`: `T` till (hoe), `S` sow (seed from backpack), `A` water (can + water), `V` harvest, `M` make tool (hoe/can/shears), `E` free seed box when no seeds exist anywhere. Growth is computed lazily from room time and only while wet (no per-bed timers); farmers re-wet beds during the needs pass.
+- **Wool:** socket `sr` [id] shears an adult healthy resident (shears required); 2 wool, regrows after 6 min of room time.
+- **Resources:** `u` mushrooms (12 spots near forest trees, ch >= 19), `e` seeds, `v` carrot, `t` potato, `d` tomato, `l` wool: backpack, storage, market. Honey and crystals are intentionally not added (no gameplay yet).
+- **Jobs:** 5 farmer, 6 shearer (garden), 7 gatherer (storage), 8 miner (forge); work-only buildings produce only with workers, by day.
+- **Chapters:** 19 explore (clues 9-12), 20 guards + free first group, 21 ferry home, 22 garden/harvest/wool/provisions. `CAMPAIGN_TOTAL = 30`; 23-30 not started. Goals of kind `stat` never dead-end (need is capped by the number of rescuable residents).

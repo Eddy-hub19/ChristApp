@@ -26,7 +26,9 @@ import {
   type KingdomListItem,
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
-import { CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, SITES, TOOL_KEYS, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
+import { RES_FOX } from "./kingdomMap";
+import { CAMPAIGN_DONE, CHAPTERS, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { playSfx, setSoundOn, soundOn, unlockSound } from "./kingdomSound";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
@@ -66,7 +68,22 @@ interface GoalView {
 }
 
 interface Hud {
+  /** 3В: открыть клетки, лодка с жителями (1 посадить, 2 высадить), стрижка (id жителя или 0), пассажиров. */
+  freeBtn: boolean;
+  ferryBtn: number;
+  shearId: number;
+  passengers: number;
+  /** Сколько сообщений чата прислали другие игроки (для индикатора непрочитанных). */
+  chatOther: number;
+  /** Лодка: 0 нет кнопки, 1 сесть, 2 выйти. Рыбалка: 0 нет, 1 забросить, 2 ждём поклёвку, 3 клюёт. */
+  boatBtn: number;
+  fishBtn: number;
   carried: number;
+  /** Игровые часы: номер дня, «ЧЧ:ММ», открыт ли рынок, ночь ли. */
+  day: number;
+  time: string;
+  market: boolean;
+  night: boolean;
   cap: number;
   partnerOnline: boolean;
   partnerName: string;
@@ -83,15 +100,17 @@ interface Hud {
   popCap: number;
   /** Пленные: номер жителя, где он (в пути/в логове/проклят), секунд до превращения, экранный угол и расстояние до него. */
   alerts: { id: number; state: string; left: number; ang: number; dist: number }[];
+  /** Налёт лисиц идёт: сколько жителей ещё дома (-1 - не идёт). */
+  fox: number;
   siege: { wave: number; total: number; left: number; night: boolean };
   /** Здоровые, раненые, пленные, проклятые жители и стражники. */
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { freeBtn: false, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
-  for (const c of ["a", "p", "b"]) {
+  for (const c of ["a", "p", "b", "r"]) {
     const n = w.carriedOf(c);
     if (n > 0) return { fruit: c, fruitN: n };
   }
@@ -129,7 +148,13 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
     });
   const partner = w.players.find((p) => p && p.slot !== w.you);
   const goals = (CHAPTERS[w.chapter - 1]?.goals ?? []).map((g) => w.goalProgress(g));
-  return { carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, alerts, siege: { ...w.siege }, h: w.health() };
+  const hr = w.hour(now);
+  const hh = Math.floor(hr);
+  const clock = { day: w.day(now), time: `${String(hh).padStart(2, "0")}:${String(Math.floor((hr - hh) * 60)).padStart(2, "0")}`, market: isMarketOpen(hr), night: isNightHour(hr) };
+  const fs = w.me ? w.fishing.get(w.me.slot) : undefined;
+  const boatBtn = w.me && w.me.hp > 0 ? (w.me.boat ? (w.canLeave() ? 2 : 0) : w.canBoard() ? 1 : 0) : 0;
+  const fishBtn = w.canFish() || fs ? (fs ? (fs.st === 2 ? 3 : 2) : 1) : 0;
+  return { ...clock, freeBtn: w.canFree(), ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -188,6 +213,25 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const clientRef = useRef<KingdomClient | null>(null);
   const [panelSite, setPanelSite] = useState<number | null>(null);
+  // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
+  const [bagOpen, setBagOpen] = useState(false);
+  const [emoteOpen, setEmoteOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatText, setChatText] = useState("");
+  const [chatSeen, setChatSeen] = useState(0);
+  const [kb, setKb] = useState(0);
+  const chatEnd = useRef<HTMLDivElement | null>(null);
+  const chatSentAt = useRef(0);
+  const emoteAt = useRef(0);
+  const [bagCode, setBagCode] = useState<string | null>(null);
+  const [bagN, setBagN] = useState(1);
+  const [bagAsk, setBagAsk] = useState(false);
+  // Панель здания, до которого игрок уже не достаёт (отошёл, переподключение, смена главы), закрываем, иначе кнопка «Открыть» оставалась бы скрытой.
+  useEffect(() => {
+    if (panelSite === null || hud.near === panelSite) return;
+    const id = setTimeout(() => setPanelSite(null), 350);
+    return () => clearTimeout(id);
+  }, [panelSite, hud.near]);
   const namesRef = useRef<Record<string, string>>({});
   const useHintRef = useRef("");
   namesRef.current = {
@@ -257,6 +301,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "newResident") say(t(n.kid ? "toast.newKid" : "toast.newResident"));
       else if (n.kind === "grownUp") say(t("toast.grownUp"));
       else if (n.kind === "grabbed") say(t("toast.grabbed", { n: n.id }));
+      else if (n.kind === "grabStopped") say(t("toast.grabStopped"));
       else if (n.kind === "delivered") say(t("toast.delivered", { n: n.id }));
       else if (n.kind === "freed") say(t(n.how === 2 ? "toast.curedRes" : "toast.freed", { n: n.id }));
       else if (n.kind === "cursedRes") say(t("toast.cursedRes", { n: n.id }));
@@ -265,6 +310,25 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "structDown") say(t("toast.structDown", { name: t(`buildings.${SITES[n.site].type}`) }));
       else if (n.kind === "siege") say(n.done ? t("toast.siegeEnd") : n.night ? t("toast.siegeWave", { n: n.wave, total: n.total }) : t("toast.siegeEnd"));
       else if (n.kind === "alphaDown") say(t("toast.alphaDown"));
+      else if (n.kind === "trap") say(t("toast.trap"));
+      else if (n.kind === "trapReset") say(t("toast.trapReset"));
+      else if (n.kind === "foxTake") say(t("toast.foxTake", { n: n.id }));
+      else if (n.kind === "foxEnd") say(t("toast.foxEnd"));
+      else if (n.kind === "clue") say(t(`story.clue${n.id}`));
+      else if (n.kind === "rod") say(t("toast.rod"));
+      else if (n.kind === "boatBuilt") say(t("toast.boatBuilt"));
+      else if (n.kind === "boarded") say(t(n.role === 1 ? "toast.boardedPilot" : "toast.boardedPassenger"));
+      else if (n.kind === "left") say(t("toast.leftBoat"));
+      else if (n.kind === "zoneCleared") say(t("toast.zoneCleared"));
+      else if (n.kind === "freedCells") say(t("toast.freedCells", { n: n.n }));
+      else if (n.kind === "loadedBoat") say(t("toast.loadedBoat", { n: n.n }));
+      else if (n.kind === "unloadedBoat") say(t("toast.unloadedBoat", { n: n.n }));
+      else if (n.kind === "homeAgain") say(t("toast.homeAgain"));
+      else if (n.kind === "sheared") say(t("toast.sheared"));
+      else if (n.kind === "fishBite") say(t("toast.fishBite"));
+      else if (n.kind === "fishLost") say(t("toast.fishLost"));
+      else if (n.kind === "fishCaught") say(t(`toast.fish_${n.code}`));
+      else if (n.kind === "phase") say(t(n.phase === 3 ? "toast.alphaRage" : "toast.alphaPhase"));
     },
     [say, t],
   );
@@ -298,6 +362,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setRoomCode(w.code);
           setSoloMode(w.mode === "solo");
           setHud(hudOf(world));
+          setPanelSite(null);
           setPhase("playing");
           setScreen("world");
           if (re) say(t("toast.reconnected"));
@@ -426,6 +491,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     }
     if (w.swing(performance.now())) c.swing();
   }, []);
+  const onDrop = useCallback((code: string, n = 0) => clientRef.current?.drop(code, n), []);
   const onEat = useCallback((code: string) => clientRef.current?.eat(code), []);
   const onUse = useCallback((site: number, op: string, a?: string | number, b?: number) => clientRef.current?.use(site, op, a, b), []);
   const toggleSword = useCallback(() => {
@@ -461,11 +527,55 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     else applyInput(dx, dy, 1);
   }, [applyInput]);
 
+  // мобильная клавиатура: поднимаем окно чата над ней
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!vv || !chatOpen) {
+      setKb(0);
+      return;
+    }
+    const on = () => setKb(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    on();
+    vv.addEventListener("resize", on);
+    vv.addEventListener("scroll", on);
+    return () => {
+      vv.removeEventListener("resize", on);
+      vv.removeEventListener("scroll", on);
+    };
+  }, [chatOpen]);
+
+  useEffect(() => {
+    if (chatOpen) {
+      setChatSeen(hud.chatOther);
+      chatEnd.current?.scrollIntoView({ block: "end" });
+    }
+  }, [chatOpen, hud.chatOther]);
+
+  const sendChat = useCallback(() => {
+    const text = chatText.trim();
+    const nowT = performance.now();
+    if (!text || nowT - chatSentAt.current < 700) return;
+    chatSentAt.current = nowT;
+    clientRef.current?.chat(text);
+    setChatText("");
+  }, [chatText]);
+
   useEffect(() => {
     if (screen !== "world" || phase !== "playing") return;
     const down = (e: KeyboardEvent) => {
+      // пока печатаем в чате, игровые горячие клавиши отключены
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
       if (e.code === "KeyE") {
         if (!e.repeat) toggleSword();
+        return;
+      }
+      if (e.code === "KeyB") {
+        if (!e.repeat) clientRef.current?.board();
+        return;
+      }
+      if (e.code === "KeyG") {
+        if (!e.repeat) clientRef.current?.fish();
         return;
       }
       if (e.code === "KeyF") {
@@ -565,18 +675,21 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (g.kind === "gather") return t(`goal.gather${g.res}`);
       if (g.kind === "level") return t("goal.level", { name: t(`buildings.${SITES[g.site].type}`), n: g.level });
       if (g.kind === "tool") return t("goal.tool", { name: t(`tool.${TOOL_KEYS[g.tool]}`), n: g.level });
+      if (g.kind === "stat") return t(`goal.stat_${g.key}`);
       if (g.kind === "boss" || g.kind === "kills") return t(g.kind === "boss" ? "goal.boss" : "goal.kills");
       return t(`goal.${g.kind}`);
     },
     [t],
   );
-  const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind);
+  const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind);
   const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;
   const doneCount = hud.goals.filter((g) => g.done).length;
 
   const renderDone = (d: DoneInfo) => {
     const next = d.chapter + 1;
-    const last = next >= CAMPAIGN_DONE;
+    const finished = next >= CAMPAIGN_DONE;
+    const last = finished && isFinale();
+    const soon = finished && !last;
     const lands = territoriesOfChapter(next);
     const sites = sitesOfChapter(next);
     const goals = CHAPTERS[next - 1]?.goals ?? [];
@@ -601,6 +714,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               </b>
             )}
           </div>
+          {d.chapter === 15 ? <p className={styles.modalText}>{t("done.story15")}</p> : null}
+          {d.chapter >= 16 && d.chapter <= 22 ? <p className={styles.modalText}>{t(`done.story${d.chapter}`)}</p> : null}
+          {soon ? <p className={styles.modalText}>{t("done.soonText")}</p> : null}
           {last ? (
             <>
               <p className={styles.modalText}>{t("done.campaignText")}</p>
@@ -683,7 +799,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const total = CAMPAIGN_DONE - 1;
 
   const card = (it: KingdomListItem) => {
-    const done = it.chapter >= CAMPAIGN_DONE;
+    const done = it.chapter >= CAMPAIGN_DONE && isFinale();
     const pct = Math.round((100 * (Math.min(it.chapter, CAMPAIGN_DONE) - 1)) / total);
     return (
       <li key={it.code} className={styles.kcard}>
@@ -985,6 +1101,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           </span>
           {taskOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>
+        {hud.fox >= 0 ? (
+          <div className={styles.alerts} role="alert" aria-live="polite">
+            <span className={styles.alert}>🦊 {t("hud.foxRaid", { n: hud.fox })}</span>
+          </div>
+        ) : null}
         {hud.alerts.length > 0 ? (
           <div className={styles.alerts} role="alert" aria-live="polite">
             {hud.alerts.map((a) => (
@@ -1040,6 +1161,32 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       ) : null}
       {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} onClose={() => setPanelSite(null)} /> : null}
 
+      {hud.freeBtn ? (
+        <button type="button" className={`${styles.boatBtn} ${styles.actBtn1}`} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.freeCells(); }}>
+          🔓 {t("hud.freeCells")}
+        </button>
+      ) : null}
+      {hud.ferryBtn ? (
+        <button type="button" className={`${styles.boatBtn} ${styles.actBtn2}`} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.ferry(); }}>
+          🐑 {t(hud.ferryBtn === 1 ? "hud.ferryLoad" : "hud.ferryUnload")}
+        </button>
+      ) : null}
+      {hud.shearId ? (
+        <button type="button" className={`${styles.boatBtn} ${styles.actBtn3}`} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.shear(hud.shearId); }}>
+          ✂️ {t("hud.shear")}
+        </button>
+      ) : null}
+      {hud.passengers > 0 ? <span className={`${styles.pill} ${styles.passPill}`}>⛵ {t("hud.passengers", { n: hud.passengers, max: 6 })}</span> : null}
+      {hud.boatBtn ? (
+        <button type="button" className={styles.boatBtn} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.board(); }}>
+          ⛵ {t(hud.boatBtn === 1 ? "hud.board" : "hud.leaveBoat")}
+        </button>
+      ) : null}
+      {hud.fishBtn ? (
+        <button type="button" className={`${styles.fishBtn} ${hud.fishBtn === 3 ? styles.fishBite : ""}`} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.fish(); }}>
+          🎣 {t(hud.fishBtn === 1 ? "hud.fishCast" : hud.fishBtn === 2 ? "hud.fishWait" : "hud.fishHook")}
+        </button>
+      ) : null}
       <button
         type="button"
         className={styles.swordBtn}
@@ -1084,13 +1231,134 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             {hud.siege.left > 0 ? ` · 🐺${hud.siege.left}` : ""}
           </span>
         ) : null}
-        <span className={`${styles.pill} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")}>
-          <Backpack size={14} /> {hud.carried}/{hud.cap}
+        <span className={`${styles.pill} ${styles.pillClock}`} title={hud.market ? t("hud.marketOpen") : t("hud.marketClosed")}>
+          <span aria-hidden>{hud.night ? "🌙" : "☀️"}</span> {hud.time} · {t("hud.day", { n: hud.day })} <span aria-hidden className={hud.market ? "" : styles.dim}>🛒</span>
         </span>
+        <button type="button" className={`${styles.pill} ${styles.pillBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
+          <Backpack size={14} /> {hud.carried}/{hud.cap}
+        </button>
+        <button type="button" className={`${styles.pill} ${styles.pillBtn}`} title={t("hud.emote")} aria-label={t("hud.emote")} aria-expanded={emoteOpen} onClick={() => { setEmoteOpen((v) => !v); setBagOpen(false); }}>
+          <span aria-hidden>😊</span>
+        </button>
+        <button type="button" className={`${styles.pill} ${styles.pillBtn} ${styles.chatToggle}`} title={t("chat.open")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
+          <span aria-hidden>💬</span>
+          {!chatOpen && hud.chatOther > chatSeen ? <i className={styles.chatDot} aria-label={t("chat.unread", { n: hud.chatOther - chatSeen })}>{Math.min(9, hud.chatOther - chatSeen)}</i> : null}
+        </button>
         <button type="button" className={styles.hudBtn} onClick={() => setScreen("chapters")} aria-label={t("chapters.open")}>
           <BookOpen size={18} />
         </button>
       </div>
+
+      {chatOpen ? (
+        <div className={styles.chat} style={{ bottom: kb }} role="dialog" aria-label={t("chat.title")} onPointerDown={(e) => e.stopPropagation()}>
+          <div className={styles.chatHead}>
+            <b>{t("chat.title")}</b>
+            <button type="button" aria-label={t("chat.close")} onClick={() => setChatOpen(false)}>
+              ✕
+            </button>
+          </div>
+          <div className={styles.chatLog} aria-live="polite">
+            {(worldRef.current?.chat ?? []).length === 0 ? <p className={styles.chatEmpty}>{t("chat.empty")}</p> : null}
+            {(worldRef.current?.chat ?? []).map((m, i) => (
+              <p key={i} className={m.slot === worldRef.current?.you ? styles.chatMine : undefined}>
+                <b>{worldRef.current?.players[m.slot]?.name ?? "?"}</b> {m.text}
+              </p>
+            ))}
+            <div ref={chatEnd} />
+          </div>
+          <form
+            className={styles.chatForm}
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendChat();
+            }}
+          >
+            <input
+              value={chatText}
+              maxLength={250}
+              enterKeyHint="send"
+              autoComplete="off"
+              placeholder={t("chat.placeholder")}
+              aria-label={t("chat.placeholder")}
+              onChange={(e) => setChatText(e.target.value)}
+              onKeyDown={(e) => e.stopPropagation()}
+            />
+            <button type="submit" disabled={!chatText.trim()} aria-label={t("chat.send")}>
+              ➤
+            </button>
+          </form>
+        </div>
+      ) : null}
+
+      {emoteOpen ? (
+        <div className={styles.emotes} role="dialog" aria-label={t("hud.emote")} onPointerDown={(e) => e.stopPropagation()}>
+          {Array.from({ length: EMOTE.count }, (_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={EMOTE_NAMES[i]}
+              onClick={() => {
+                const nowT = performance.now();
+                if (nowT - emoteAt.current < EMOTE.cooldownMs) return;
+                emoteAt.current = nowT;
+                clientRef.current?.emote(i);
+                setEmoteOpen(false);
+              }}
+            >
+              <span aria-hidden className={styles.emoteImg} style={{ backgroundPosition: `${(i % 4) * (100 / 3)}% ${Math.floor(i / 4) * (100 / 3)}%` }} />
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {bagOpen ? (() => {
+        const rows = STORE_RES.map(({ code }) => ({ code, n: worldRef.current?.carriedOf(code) ?? 0 })).filter((r) => r.n > 0);
+        const sel = rows.find((r) => r.code === bagCode) ?? null;
+        const n = sel ? Math.max(1, Math.min(sel.n, bagN)) : 1;
+        return (
+          <div className={styles.bag} role="dialog" aria-label={t("bag.title")} onPointerDown={(e) => e.stopPropagation()}>
+            <div className={styles.bagHead}>
+              <b>{t("bag.title")} {hud.carried}/{hud.cap}</b>
+              <button type="button" className={styles.iconBtnSm} onClick={() => setBagOpen(false)} aria-label={t("close")}>
+                <X size={16} />
+              </button>
+            </div>
+            {rows.length === 0 ? <p className={styles.bagEmpty}>{t("bag.empty")}</p> : null}
+            <ul className={styles.bagRows}>
+              {rows.map((r) => (
+                <li key={r.code}>
+                  <button type="button" className={`${styles.bagItem} ${bagCode === r.code ? styles.bagItemOn : ""}`} onClick={() => { setBagCode(bagCode === r.code ? null : r.code); setBagN(1); }}>
+                    <span aria-hidden>{RES_EMOJI[r.code]}</span> {t(`res.${r.code}`)} <b>×{r.n}</b>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {sel ? (
+              <div className={styles.bagActions}>
+                <div className={styles.bagStep}>
+                  <button type="button" onClick={() => setBagN(Math.max(1, n - 1))} aria-label="-1">−</button>
+                  <input type="number" min={1} max={sel.n} value={n} aria-label={t("bag.amount")} onChange={(e) => setBagN(Math.max(1, Math.min(sel.n, Math.floor(Number(e.target.value) || 1))))} />
+                  <button type="button" onClick={() => setBagN(Math.min(sel.n, n + 1))} aria-label="+1">+</button>
+                </div>
+                <button type="button" onClick={() => onDrop(sel.code, 1)}>{t("bag.dropOne")}</button>
+                <button type="button" onClick={() => { onDrop(sel.code, n); setBagN(1); }}>{t("bag.dropN", { n })}</button>
+                <button type="button" onClick={() => { onDrop(sel.code, 0); setBagCode(null); }}>{t("bag.dropAll")}</button>
+              </div>
+            ) : null}
+            {rows.length > 0 ? (
+              bagAsk ? (
+                <div className={styles.bagAsk}>
+                  <span>{t("bag.clearAsk")}</span>
+                  <button type="button" onClick={() => setBagAsk(false)}>{t("bag.cancel")}</button>
+                  <button type="button" className={styles.bagDanger} onClick={() => { onDrop("*"); setBagAsk(false); setBagCode(null); }}>{t("bag.clearYes")}</button>
+                </div>
+              ) : (
+                <button type="button" className={styles.bagClear} onClick={() => setBagAsk(true)}>{t("bag.clear")}</button>
+              )
+            ) : null}
+          </div>
+        );
+      })() : null}
 
       {partnerMissing ? (
         partnerOpen ? (

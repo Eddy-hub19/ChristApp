@@ -153,6 +153,44 @@ export class KingdomClient {
     this.socket.emit("u", m);
   }
 
+  /** Выбросить из рюкзака: код ресурса (или «*» - всё), сколько (0 - весь ресурс). Всё проверяет сервер. */
+  drop(code: string, n = 0) {
+    if (this.socket.connected && this.joined) this.socket.emit("dr", n > 0 ? [code, n] : [code]);
+  }
+
+  /** Сесть в лодку / выйти на берег (сервер сам решает по положению). */
+  board() {
+    if (this.socket.connected && this.joined) this.socket.emit("bd");
+  }
+
+  /** Рыбалка: бросить / подсечь / смотать (сервер решает по состоянию). */
+  fish() {
+    if (this.socket.connected && this.joined) this.socket.emit("fs");
+  }
+
+  /** Этап 3В: открыть клетки зоны, посадить/высадить жителей из лодки, стричь жителя. */
+  freeCells() {
+    if (this.socket.connected && this.joined) this.socket.emit("fr");
+  }
+
+  ferry() {
+    if (this.socket.connected && this.joined) this.socket.emit("ld");
+  }
+
+  shear(id: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("sr", [id]);
+  }
+
+  /** Сообщение чата (до 250 знаков; лимиты и чистку делает сервер). */
+  chat(text: string) {
+    if (this.socket.connected && this.joined) this.socket.emit("ch", text.slice(0, 250));
+  }
+
+  /** Показать эмоцию над овечкой: только номер. */
+  emote(id: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("em", [id]);
+  }
+
   /** Съесть плод из рюкзака (a/p/b): лечит. */
   eat(code: string) {
     if (this.socket.connected && this.joined) this.socket.emit("y", code);

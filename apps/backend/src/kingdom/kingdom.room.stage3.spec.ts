@@ -3,6 +3,7 @@ import { insideRects, walkRects } from './kingdom.map';
 import { KingdomRoom, RES_CURSED, RES_OK, RES_TAKEN, RES_WOUNDED, type Resident, type Wolf } from './kingdom.room';
 
 const DT = 1000 / KINGDOM.tickHz;
+const NEEDS_TICK = 5000;
 const setCh = (r: KingdomRoom, n: number) => (r as any).setChapter(n);
 const built = (r: KingdomRoom, id: number, level = 1) => {
   r.sites[id] = { have: {}, built: true, level, stock: 0 };
@@ -51,12 +52,16 @@ describe('этап 3: типы волков и урон', () => {
     put(r, 'a', 700, 700);
     p.armed = true;
     const w = mkWolf(r, kind, 740, 700);
+    w.face = 0; // щитовик смотрит от игрока: удар сзади проходит
     expect(w.hp).toBe(WOLF_TYPES[kind].hp);
     const hp0 = w.hp;
     run(r, 300);
     expect(w.hp).toBeLessThan(hp0);
-    run(r, 120_000, () => {
+    run(r, 400_000, () => {
       for (const q of r.players) q.hp = 10;
+      if (!r.wolves.includes(w)) return;
+      if (kind === 'shield') w.face = 0;
+      if (kind === 'alpha') { r.players[0].x = w.x - 30; r.players[0].y = w.y; }
     });
     expect(r.wolves.includes(w)).toBe(false);
   });
@@ -103,6 +108,13 @@ describe('этап 3: типы волков и урон', () => {
     r.wolves = [];
     run(r, RAID.woundMs + 1000);
     expect(res.st).toBe(RES_OK);
+    // сердечки сами не возвращаются: встал на ноги с 1, дальше лечит еда со склада
+    expect(res.hp).toBe(1);
+    r.store = { f: 60 };
+    (r as any).popAt = 1e12; // без рождений
+    quiet(r);
+    r.wolves = [];
+    run(r, 5 * NEEDS_TICK * 4);
     expect(res.hp).toBe(POP.hpAdult);
     expect(r.residents.length).toBe(total);
   });
@@ -326,6 +338,11 @@ describe('этап 3: казарма и стражники', () => {
     (r as any).hurtGuard(g, 1, r.time);
     expect(g.st).toBe(1);
     run(r, GUARD.recoverMs[0] + 500);
+    // без еды на складе стражник остаётся в казарме: сердечки сами не растут
+    expect(g.st).toBe(1);
+    expect(g.hp).toBe(1);
+    r.store = { f: 20 };
+    run(r, 40_000);
     expect(g.st).toBe(0);
     expect(g.hp).toBe(GUARD.hp[0]);
   });
@@ -373,6 +390,7 @@ describe('этап 3: игровой прогон глав 11-15', () => {
         }
       });
       hooks();
+      if (process.env.K3LOG && Math.round(r.time) % 30000 < DT) console.log(r.time / 1000, 'resc', r.stats.resc, 'miss', (r as any).scriptMiss, 'cap', (r as any).captives(), 'cd', (((r as any).cdUntil - r.time) / 1000) | 0, 'kid', ((r as any).kidnapAt - r.time) / 1000 | 0, r.wolves.map((w) => w.kind + (w.windup ? 'W' : '') + (w.carry ? 'C' : '')).join(','), 'ok', r.residents.filter((x) => x.st === 0).length);
       r.step(DT);
       r.snapshot();
     }
@@ -526,14 +544,69 @@ describe('этап 3: полировка', () => {
     expect((r as any).captives()).toBeGreaterThan(0);
   });
 
-  it('после двух промахов подряд следующий похититель хватает сразу: цель не зависает', () => {
+  it('после двух промахов обязательный похититель не срывается: «!» 3 секунды, удар по нему не помогает, цель не зависает', () => {
     const r = setup('coop', 11);
     put(r, 'a', 100, 100);
     put(r, 'b', 100, 100);
     (r as any).scriptMiss = 2;
     (r as any).kidnapAt = r.time + 100;
     run(r, 400);
+    expect(r.residents.some((x) => x.st === RES_TAKEN)).toBe(false); // сразу не хватает
+    let w = r.wolves.find((x) => x.kind === 'kidnapper')!;
+    run(r, 12_000, () => {
+      w = r.wolves.find((x) => x.kind === 'kidnapper' && x.windup) ?? w;
+    });
     expect(r.residents.some((x) => x.st === RES_TAKEN)).toBe(true);
+  });
+
+  it('предупреждение: 3 секунды «!» перед захватом, удар мечом срывает захват, волк не пробует снова 8 секунд', () => {
+    const r = setup('coop', 11);
+    quiet(r);
+    put(r, 'a', 100, 100);
+    put(r, 'b', 100, 100);
+    (r as any).refreshShown(r.time);
+    const res = (r as any).shown[0];
+    const w = mkWolf(r, 'kidnapper', (r as any).shownX[0] + 20, (r as any).shownY[0]);
+    const ev: unknown[][] = [];
+    run(r, 2500, () => ev.push(...evs(r)));
+    expect(w.windup).not.toBeNull();
+    expect(ev.some((e) => e[0] === 'J' && e[1] === w.id && e[3] === RAID.windupMs)).toBe(true);
+    // ещё не схвачена
+    expect(res.st).toBe(RES_OK);
+    put(r, 'a', w.x + 20, w.y);
+    r.players[0].armed = true;
+    r.players[0].attackAt = 0;
+    r.swing('a');
+    expect(w.windup).toBeNull();
+    expect(w.retryAt).toBeGreaterThan(r.time);
+    run(r, 6000);
+    expect(res.st).toBe(RES_OK);
+    expect(w.carry).toBe(0);
+  });
+
+  it('волк с жителем на руках медленнее на ~30%; спасённый получает иммунитет 60 с и не похищается снова', () => {
+    expect(RAID.carrierMul / 0.9).toBeCloseTo(0.7, 1);
+    const r = setup('coop', 11);
+    quiet(r);
+    const res = r.residents.find((x) => x.st === RES_OK)!;
+    res.st = RES_TAKEN;
+    (r as any).free(res, 1, true, 0, 0);
+    expect(res.immuneUntil).toBe(r.time + RAID.immuneMs);
+    expect((r as any).grabbable(res, r.time, r.residents)).toBe(false);
+    expect((r as any).grabbable(res, r.time + RAID.immuneMs + 1, r.residents)).toBe(true);
+  });
+
+  it('последние похищенные не берутся снова, пока есть другие', () => {
+    const r = setup('coop', 11);
+    quiet(r);
+    const ok = r.residents.filter((x) => x.st === RES_OK);
+    expect(ok.length).toBeGreaterThan(1);
+    (r as any).recentTaken = [ok[0].id];
+    expect((r as any).grabbable(ok[0], r.time, r.residents)).toBe(false);
+    expect((r as any).grabbable(ok[1], r.time, r.residents)).toBe(true);
+    // если других нет - можно (цели глав не зависают)
+    for (const x of ok.slice(1)) x.st = RES_WOUNDED;
+    expect((r as any).grabbable(ok[0], r.time, r.residents)).toBe(true);
   });
 
   it('башня или стражник, убившие похитителя, засчитывают цель; спасение считается один раз, откуда бы ни пришло', () => {
@@ -560,8 +633,9 @@ describe('этап 3: полировка', () => {
   });
 
   it('после главы 15 свободный режим: нападения и похищения продолжаются, глава остаётся 16, а при добавлении глав прогресс не сбрасывается', () => {
-    const r = setup('coop', 16);
-    expect(r.chapter).toBe(CHAPTERS.length + 1);
+    const FREE = CHAPTERS.length + 1;
+    const r = setup('coop', FREE);
+    expect(r.chapter).toBe(FREE);
     (r as any).kidnapAt = r.time + 100;
     (r as any).nextWolfAt = r.time + 100;
     let wolves = 0;
@@ -574,9 +648,9 @@ describe('этап 3: полировка', () => {
       }
     });
     expect(wolves).toBeGreaterThan(0);
-    expect(r.chapter).toBe(16);
+    expect(r.chapter).toBe(FREE);
     const back = KingdomRoom.restore(JSON.parse(JSON.stringify(r.serialize())));
-    expect(back.chapter).toBe(16);
+    expect(back.chapter).toBe(FREE);
     expect(back.done.size).toBe(r.done.size);
   });
 });

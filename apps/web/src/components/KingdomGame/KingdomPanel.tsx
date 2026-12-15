@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import {
-  MAX_LEVEL,
+  STORE_CATEGORIES,
+  categoryOf,
+  maxLevelOf,
   REST_COOLDOWN_MS,
   SITES,
   TOOL_KEYS,
@@ -16,19 +18,32 @@ import {
   MARKET,
   MARKET_CODES,
   POP,
+  JOBS,
+  NEEDS,
+  WELL,
+  WELL_SITE,
+  jobSlots,
+  FRUIT_HEAL,
   GUARD_COST,
   GUARD_MAX,
   RES_CURSED,
+  RES_FOX,
   RES_TAKEN,
   RES_WOUNDED,
   marketGet,
+  BOAT,
+  ROD,
+  GARDEN,
+  RES_WAIT,
   scaled,
+  type StoreCategory,
   type StoreCode,
 } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
+import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentName } from "./kingdomPeople";
 import styles from "./KingdomPanel.module.scss";
 
-export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎" };
+export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶" };
 const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
 /** Значение характеристики инструмента на уровне `lvl` (меч: урон, топор/кирка: % ускорения, рюкзак: + к вместимости). */
 const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
@@ -43,10 +58,13 @@ interface Props {
 /** Мелкая контекстная панель здания (без интерьеров): склад, отдых в доме, кузница, улучшение. Состояние читаем из мира 4 раза в секунду. */
 export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const t = useTranslations("kingdom");
+  const locale = useLocale();
   const [nowMs, setNowMs] = useState(0);
+  const [crop, setCrop] = useState(1);
   const [give, setGive] = useState("w");
   const [get, setGet] = useState("s");
   const [lots, setLots] = useState(1);
+  const [cat, setCat] = useState<StoreCategory>("build");
   useEffect(() => {
     const id = setInterval(() => setNowMs(performance.now()), 250);
     return () => clearInterval(id);
@@ -56,7 +74,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   if (!def || !st?.built) return null;
   const solo = world.solo;
   const name = t(`buildings.${def.type}`);
-  const canUpgrade = world.chapter > def.chapter && st.level < MAX_LEVEL && def.type !== "market";
+  const canUpgrade = world.chapter > def.chapter && st.level < maxLevelOf(def.type) && def.type !== "market";
 
   const costRow = (costs: [string, number][]) => (
     <span className={styles.costs}>
@@ -74,6 +92,9 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const storage = () => {
     const list = storeResOf(world.chapter);
     const free = Math.max(0, world.cap - world.carried);
+    const counts = new Map<StoreCategory, number>();
+    for (const { code } of list) counts.set(categoryOf(code), (counts.get(categoryOf(code)) ?? 0) + (world.store[code] ?? 0));
+    const shown = list.filter(({ code }) => categoryOf(code) === cat);
     return (
       <>
         <div className={styles.meter} aria-label={t("panel.capacity")}>
@@ -85,8 +106,17 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
         <button type="button" className={styles.primary} disabled={world.carried === 0} onClick={() => onUse(site, "D")}>
           {t("panel.depositAll")} ({world.carried})
         </button>
-        <ul className={styles.rows}>
-          {list.map(({ code }) => {
+        <div className={styles.tabs} role="tablist">
+          {STORE_CATEGORIES.map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={cat === k} className={`${styles.tab} ${cat === k ? styles.tabOn : ""}`} onClick={() => setCat(k)}>
+              {t(`storeCat.${k}`)}
+              {(counts.get(k) ?? 0) > 0 ? <i>{counts.get(k)}</i> : null}
+            </button>
+          ))}
+        </div>
+        {shown.length === 0 ? <p className={styles.empty}>{t("storeCat.empty")}</p> : null}
+        <ul className={`${styles.rows} ${styles.rowsGrid}`}>
+          {shown.map(({ code }) => {
             const have = world.store[code] ?? 0;
             const mine = world.carriedOf(code);
             return (
@@ -102,7 +132,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
                   <button type="button" disabled={mine === 0} onClick={() => onUse(site, "d", code)} aria-label={t("panel.deposit")}>
                     ⬆
                   </button>
-                  {[1, 5].map((n) => (
+                  {[1, 5, 25].map((n) => (
                     <button key={n} type="button" disabled={have < 1 || free < 1} onClick={() => onUse(site, "t", code, Math.min(n, have))}>
                       {n}
                     </button>
@@ -130,7 +160,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
         <div className={styles.residents} aria-label={t("panel.residents", { n: here.length })}>
           {Array.from({ length: cap }, (_, i) => (
             <span key={i} className={`${styles.sheepSlot} ${i < here.length ? (here[i].kid ? styles.slotKid : styles.slotAdult) : styles.slotFree}`}>
-              {i < here.length ? (here[i].st === RES_WOUNDED ? "🩹" : here[i].st === RES_TAKEN ? "⛓️" : here[i].st === RES_CURSED ? "🐺" : "🐑") : ""}
+              {i < here.length ? (here[i].st === RES_WOUNDED ? "🩹" : here[i].st === RES_TAKEN ? "⛓️" : here[i].st === RES_CURSED ? "🐺" : here[i].st === RES_FOX ? "🦊" : "🐑") : ""}
             </span>
           ))}
         </div>
@@ -139,6 +169,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
           {here.length >= cap ? ` · ${t("panel.houseFull")}` : ""}
         </p>
         <p className={styles.line}>{t("panel.population", { n: world.population, cap: world.popCap })}</p>
+        {residentList(here)}
         {health()}
         {world.chapter >= 8 ? <small className={styles.dim}>{t("panel.popHint")}</small> : null}
         <button
@@ -155,6 +186,165 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
       </>
     );
   };
+
+  /** Жители этого дома: имя, цвет шерсти, возраст, здоровье, сытость, вода, настроение, профессия; покормить, напоить, назначить профессию. */
+  const residentList = (here: ReturnType<typeof world.residentsOf>) => {
+    if (here.length === 0) return null;
+    const foodCodes = Object.keys(NEEDS.foodGain).concat(Object.keys(FRUIT_HEAL)).filter((c, i, a) => a.indexOf(c) === i);
+    const hasFood = foodCodes.some((c) => (world.carriedOf(c) ?? 0) > 0 || (world.store[c] ?? 0) > 0);
+    const hasWater = (world.carriedOf("q") ?? 0) > 0 || (world.store.q ?? 0) > 0 || !!world.sites[WELL_SITE]?.built;
+    const used = (job: number) => world.residents.filter((x) => x.job === job).length;
+    const jobSite = (job: number) => SITES.findIndex((d) => d.type === JOBS[job].building);
+    const night = world.nightK > 0.6;
+    return (
+      <ul className={styles.folk}>
+        {here.map((r) => {
+          const hpMax = r.kid ? POP.hpKid : POP.hpAdult;
+          const mood = moodOf(r, hpMax);
+          const col = residentColor(r.id);
+          const away = r.st !== 0 && r.st !== RES_WOUNDED;
+          const fox = r.st === RES_FOX;
+          return (
+            <li key={r.id} className={styles.folkRow}>
+              <div className={styles.folkHead}>
+                <span className={styles.wool} style={{ background: WOOL_COLORS[col] }} aria-hidden="true" />
+                <b>{residentName(r.id, locale)}</b>
+                <span className={styles.dim}>
+                  {t(`panel.pp_color_${WOOL_NAMES[col]}`)} · {r.kid ? t("panel.pp_kid") : t("panel.pp_adult")}
+                </span>
+                <span className={styles.mood} title={t("panel.pp_mood")}>
+                  {fox ? `🦊 ${t("panel.pp_fox")}` : r.st >= RES_WAIT ? `💛 ${t("panel.pp_rescued")}` : `${MOOD_EMOJI[mood]} ${t(`panel.pp_m${mood[0].toUpperCase()}${mood.slice(1)}`)}`}
+                </span>
+              </div>
+              <div className={styles.folkBars}>
+                <span title={t("panel.pp_hp")}>
+                  ❤ {r.hp}/{hpMax}
+                </span>
+                <span title={t("panel.pp_food")} className={r.food < NEEDS.low ? styles.costLack : undefined}>
+                  🍞 {Math.round(r.food)}
+                </span>
+                <span title={t("panel.pp_wat")} className={r.water < NEEDS.low ? styles.costLack : undefined}>
+                  💧 {Math.round(r.water)}
+                </span>
+              </div>
+              <div className={styles.folkAct}>
+                <button type="button" className={styles.small} disabled={!hasFood || away} onClick={() => onUse(site, "F", r.id)}>
+                  {t("panel.pp_feed")}
+                </button>
+                <button type="button" className={styles.small} disabled={!hasWater || away} onClick={() => onUse(site, "W", r.id)}>
+                  {t("panel.pp_water")}
+                </button>
+                {!r.kid ? (
+                  <select
+                    className={styles.jobSel}
+                    aria-label={t("panel.pp_job")}
+                    value={r.job}
+                    disabled={away}
+                    onChange={(e) => onUse(site, "j", r.id, Number(e.target.value))}
+                  >
+                    <option value={0}>{t("panel.pp_jobNone")}</option>
+                    {Object.keys(JOBS).map((k) => {
+                      const job = Number(k);
+                      const sid = jobSite(job);
+                      const built = !!world.sites[sid]?.built;
+                      const full = built && r.job !== job && used(job) >= jobSlots(world.sites[sid].level);
+                      return (
+                        <option key={job} value={job} disabled={!built || full}>
+                          {t(`panel.pp_job${job}`)}
+                          {!built ? " 🔒" : full ? " ✖" : ""}
+                        </option>
+                      );
+                    })}
+                  </select>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+        {!hasFood ? <small className={styles.dim}>{t("panel.pp_noFood")}</small> : null}
+        {night ? <small className={styles.dim}>{t("panel.pp_night")}</small> : null}
+      </ul>
+    );
+  };
+
+  const garden = () => {
+    const toolCost = (k: string) => Object.entries(GARDEN.tools[k]).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
+    const afford = (cs: [string, number][]) => cs.every(([c, n]) => (world.store[c] ?? 0) >= n);
+    const fmt = (cs: [string, number][]) => cs.map(([c, n]) => `${n} ${RES_EMOJI[c]}`).join(" ");
+    const seeds = world.carriedOf("e") ?? 0;
+    const water = world.carriedOf("q") ?? 0;
+    const tools: [string, number, string][] = [["hoe", 1, "🪓"], ["can", 2, "🚿"], ["shears", 4, "✂️"]];
+    return (
+      <>
+        <p className={styles.line}>{t("panel.gardenInfo")}</p>
+        <div className={styles.gardenTools}>
+          {tools.map(([k, bit, em]) =>
+            world.gtools & bit ? (
+              <span key={k} className={styles.gardenHave}>
+                {em} {t(`panel.tool_${k}`)} ✓
+              </span>
+            ) : (
+              <button key={k} type="button" className={styles.small} disabled={!afford(toolCost(k))} onClick={() => onUse(site, "M", k)}>
+                {em} {t(`panel.tool_${k}`)} · {fmt(toolCost(k))}
+              </button>
+            ),
+          )}
+        </div>
+        <p className={styles.line}>
+          🌱 {seeds} · 💧 {water}
+        </p>
+        <div className={styles.gardenCrops} role="group" aria-label={t("panel.gardenCrop")}>
+          {[1, 2, 3].map((c) => (
+            <button key={c} type="button" className={crop === c ? styles.primary : styles.small} aria-pressed={crop === c} onClick={() => setCrop(c)}>
+              {RES_EMOJI[GARDEN.crop[c]]} {t(`res.${GARDEN.crop[c]}`)}
+            </button>
+          ))}
+          <button type="button" className={styles.small} onClick={() => onUse(site, "E")} title={t("panel.gardenSeedBoxHint")}>
+            📦 {t("panel.gardenSeedBox")}
+          </button>
+        </div>
+        <div className={styles.beds}>
+          {world.beds.map((b, i) => {
+            const st = world.bedStageOf(i, nowMs || performance.now());
+            const wet = world.bedWet(i, nowMs || performance.now());
+            const [label, op, arg, on] = !b.soil
+              ? ["⛏️", "T", undefined, !!(world.gtools & 1)]
+              : !b.c
+                ? ["🌱", "S", crop, seeds > 0]
+                : st >= 4
+                  ? ["🧺", "V", undefined, true]
+                  : ["💧", "A", undefined, !!(world.gtools & 2) && water > 0];
+            return (
+              <button
+                key={i}
+                type="button"
+                className={`${styles.bed} ${wet ? styles.bedWet : ""}`}
+                disabled={!on}
+                aria-label={t("panel.gardenBed", { n: i + 1 })}
+                onClick={() => (arg === undefined ? onUse(site, op as string, i) : onUse(site, op as string, i, arg as number))}
+              >
+                <span aria-hidden>{b.c ? (st >= 4 ? RES_EMOJI[GARDEN.crop[b.c]] : ["", "·", "🌿", "🌱"][st] || "·") : b.soil ? "▫️" : "▪️"}</span>
+                <small>{label}</small>
+              </button>
+            );
+          })}
+        </div>
+        <small className={styles.dim}>{t("panel.gardenHint")}</small>
+      </>
+    );
+  };
+
+  const well = () => (
+    <>
+      <p className={styles.line}>{t("panel.pp_wellInfo", { n: WELL.fill })}</p>
+      <p className={styles.line}>
+        💧 {world.carriedOf("q") ?? 0}
+      </p>
+      <button type="button" className={styles.primary} onClick={() => onUse(site, "w")}>
+        {t("panel.pp_wellDraw")}
+      </button>
+    </>
+  );
 
   /** Сводка жителей по состояниям: показываем только непустые, чтобы в мирное время не шуметь. */
   const health = () => {
@@ -226,12 +416,41 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     );
   };
 
+  const dock = () => {
+    const rodCost = Object.entries(ROD.cost).map(([c, n]) => [c, solo ? scaled(n, true) : n] as [string, number]);
+    const boatCost = Object.entries(BOAT.cost).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
+    const afford = (cs: [string, number][]) => cs.every(([c, n]) => (world.store[c] ?? 0) >= n);
+    const fmt = (cs: [string, number][]) => cs.map(([c, n]) => `${n} ${RES_EMOJI[c]}`).join(" ");
+    return (
+      <>
+        <p className={styles.line}>{t("panel.dockInfo")}</p>
+        {world.rod ? (
+          <p className={styles.line}>🎣 {t("panel.rodHave")}</p>
+        ) : (
+          <button type="button" className={styles.small} disabled={!afford(rodCost)} onClick={() => onUse(site, "R")}>
+            🎣 {t("panel.rodMake")} · {fmt(rodCost)}
+          </button>
+        )}
+        {world.boat.built ? (
+          <p className={styles.line}>⛵ {t("panel.boatHave")}</p>
+        ) : world.chapter >= 18 ? (
+          <button type="button" className={styles.small} disabled={!afford(boatCost)} onClick={() => onUse(site, "B")}>
+            ⛵ {t("panel.boatBuild")} · {fmt(boatCost)}
+          </button>
+        ) : (
+          <small className={styles.dim}>⛵ {t("panel.boatLater")}</small>
+        )}
+      </>
+    );
+  };
+
   const market = () => {
     const list = MARKET_CODES.filter((c) => storeResOf(world.chapter).some((r) => r.code === c));
     const maxLots = Math.max(1, Math.min(MARKET.maxLots, Math.floor((world.store[give] ?? 0) / MARKET.lot)));
     const n = Math.min(lots, maxLots);
     const got = marketGet(give, get, n);
-    const ok = give !== get && got > 0 && (world.store[give] ?? 0) >= MARKET.lot * n;
+    const open = world.marketOpen(nowMs);
+    const ok = open && give !== get && got > 0 && (world.store[give] ?? 0) >= MARKET.lot * n;
     const pick = (cur: string, set: (c: string) => void) => (
       <span className={styles.chooser}>
         {list.map((c) => (
@@ -244,6 +463,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     );
     return (
       <>
+        {open ? null : <p className={styles.closed}>{t("panel.marketClosed")}</p>}
         <p className={styles.line}>{t("panel.marketGive")}</p>
         {pick(give, (c) => setGive(c))}
         <p className={styles.line}>{t("panel.marketGet")}</p>
@@ -350,7 +570,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const upOk = costs.length > 0 && costs.every(([c, n]) => (world.store[c as StoreCode] ?? 0) >= n);
 
   return (
-    <div className={styles.panel} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`${styles.panel} ${def.type === "storage" ? styles.panelWide : ""}`} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.head}>
         <b>{name}</b>
         <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>
@@ -361,6 +581,9 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
       {def.type === "storage" ? storage() : null}
       {def.type === "house" ? house() : null}
       {def.type === "forge" ? forge() : null}
+      {def.type === "well" ? well() : null}
+      {def.type === "garden" ? garden() : null}
+      {def.type === "dock" ? dock() : null}
       {def.type === "market" ? market() : null}
       {info()}
       {canUpgrade ? (

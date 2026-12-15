@@ -123,6 +123,7 @@ describe('KingdomGateway: два реальных сокета', () => {
     const rooms = [...((gw.manager as any).rooms.values() as Iterable<any>)];
     const r = rooms[rooms.length - 1].room as any;
     r.setChapter(9);
+    r.clockBase = 12 * 30_000; // полдень: рынок открыт
     r.sites[1] = { have: {}, built: true, level: 1, stock: 0 };
     r.sites[12] = { have: {}, built: true, level: 1, stock: 0 };
     for (const p of r.players) {
@@ -202,7 +203,7 @@ describe('KingdomGateway: два реальных сокета', () => {
     r.refreshShown(r.time);
     const i = r.shown.indexOf(res);
     const wolf = r.addWolf(r.shownX[i] + 10, r.shownY[i], r.time, false, 'kidnapper', { keep: true, force: true });
-    await wait(900);
+    for (let i = 0; i < 80 && res.st !== 2; i++) await wait(100); // 3 секунды предупреждения «!» перед захватом
     expect(res.st).toBe(2);
     expect(evA.some((e) => e[0] === 'A' && e[1] === res.id)).toBe(true);
     expect(evB.some((e) => e[0] === 'A' && e[1] === res.id)).toBe(true);
@@ -212,7 +213,11 @@ describe('KingdomGateway: два реальных сокета', () => {
     r.wolves.find((w: any) => w === wolf).hp = 1;
     r.players[0].x = wolf.x + 20;
     r.players[0].y = wolf.y;
-    await wait(1200);
+    for (let i = 0; i < 40 && res.st !== 0; i++) {
+      r.players[0].x = (r.wolves.find((w: any) => w === wolf)?.x ?? wolf.x) + 20;
+      r.players[0].y = wolf.y;
+      await wait(100);
+    }
     expect(r.residents.length).toBe(total);
     expect(res.st).toBe(0);
     expect(evB.some((e) => e[0] === 'F' && e[1] === res.id)).toBe(true);
@@ -220,9 +225,9 @@ describe('KingdomGateway: два реальных сокета', () => {
     const c = await connect('gc');
     expect(a.connected && b.connected && c.connected).toBe(true);
     expect(Array.isArray(r.welcome('ga').residents[0])).toBe(true);
-    expect(r.welcome('ga').residents[0].length).toBe(8);
+    expect(r.welcome('ga').residents[0].length).toBe(13);
     expect(typeof r.welcome('ga').tick).toBe('number');
-  });
+  }, 20_000);
 
   it('флуд пакетами ограничивается, а нормальный игрок не страдает', async () => {
     const a = await connect('fa');

@@ -103,7 +103,7 @@ export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden';
 
 export interface SiteDef {
   id: number;
@@ -137,13 +137,32 @@ export const SITES: readonly SiteDef[] = [
   { id: 11, type: 'house', x: 1090, y: 1000, cost: { wood: 16, stone: 8 }, chapter: 8, territory: 0 },
   { id: 12, type: 'market', x: 1180, y: 800, cost: { wood: 18, stone: 12, iron: 4 }, chapter: 9, territory: 0 },
   { id: 13, type: 'barracks', x: 1060, y: 470, cost: { wood: 24, stone: 20, iron: 8 }, chapter: 12, territory: 0 },
+  /** 1.2: колодец - постоянный источник воды (до появления реки). */
+  { id: 14, type: 'well', x: 840, y: 680, cost: { wood: 6, stone: 6 }, chapter: 2, territory: 0 },
+  /** 1.2, этап 3Б: причал на южном берегу у реки (нужен для удочки и лодки). */
+  { id: 15, type: 'dock', x: 1330, y: 1520, cost: { wood: 20, stone: 8 }, chapter: 17, territory: 0 },
+  /** 1.2, этап 3В: огород (грядки вокруг площадки) в свободном углу острова. */
+  { id: 16, type: 'garden', x: 1470, y: 1340, cost: { wood: 18, stone: 6 }, chapter: 22, territory: 0 },
 ];
+export const GARDEN_SITE = 16;
+export const WELL_SITE = 14;
+export const DOCK_SITE = 15;
 
 /** Максимум рівня будівлі. */
 export const MAX_LEVEL = 3;
+/** Склад прокачивается до 5 уровня (1.2); остальные здания по-прежнему до `MAX_LEVEL`. */
+export const STORAGE_MAX_LEVEL = 5;
+export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : MAX_LEVEL);
 
-/** Ціна переходу на рівень `level` (2..3): від ціни першого рівня. */
+/** Цена уровней склада 4 и 5 (уровни 2-3 считаются по общей формуле, как раньше). */
+const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
+  4: [['wood', 30], ['stone', 22], ['iron', 8]],
+  5: [['wood', 60], ['stone', 44], ['iron', 20]],
+};
+
+/** Ціна переходу на рівень `level` (2..max): від ціни першого рівня. */
 export function upgradeCost(def: SiteDef, level: number): [ResType, number][] {
+  if (def.type === 'storage' && STORAGE_TOP_COST[level]) return STORAGE_TOP_COST[level].map(([t, n]) => [t, n]);
   return (Object.entries(def.cost) as [ResType, number][]).map(([t, n]) => [t, Math.ceil(n * 0.6 * level)]);
 }
 
@@ -225,15 +244,25 @@ export const TERRITORIES: readonly TerritoryDef[] = [
     bridge: { rect: { x0: 2360, y0: 1180, x1: 2520, y1: 1300 }, axis: 'x', from: 3 },
     spawns: [{ x: 3060, y: 1040 }, { x: 3060, y: 1520 }],
   },
+  // 1.2, этап 3Б: остров лисиц. Добраться можно только на лодке (моста нет); поселение и клетки - этап 3В.
+  {
+    id: 7,
+    chapter: 18,
+    rect: { x0: 1250, y0: 2700, x1: 1850, y1: 3300 },
+    spawns: [],
+  },
 ];
 
 /** Цілі глав. build - побудувати майданчик, gather - сумарно добути/забрати ресурс, kills - вбити вовків, boss - вбити вожака. */
+export type StatGoal = 'zones' | 'freed' | 'wait' | 'loaded' | 'arr' | 'homed' | 'plant' | 'watered' | 'harvest' | 'wool';
 export type GatherRes = 'w' | 's' | 'f' | 'i' | 'a' | 'p' | 'b';
 export type GoalDef =
   | { kind: 'build'; site: number }
   | { kind: 'gather'; res: GatherRes; need: number }
   | { kind: 'kills'; need: number }
   | { kind: 'boss' }
+  /** 1.2, этап 3В: счётчик за главу (см. STAT_GOALS) с нужным значением. */
+  | { kind: 'stat'; key: StatGoal; need: number }
   /** Сложить на склад N фруктов (счётчик за главу). */
   | { kind: 'deposit'; need: number }
   /** Здание `site` достигло уровня `level`. */
@@ -254,7 +283,14 @@ export type GoalDef =
   | { kind: 'curefree'; need: number }
   | { kind: 'siege'; need: number }
   | { kind: 'guards'; need: number }
-  | { kind: 'alpha' };
+  | { kind: 'alpha' }
+  /** 1.2, этап 3Б: найти место из `CLUES`, иметь удочку, поймать N рыб за главу, N еды на складе (запасы в дорогу), построить лодку, сесть в лодку. */
+  | { kind: 'clue'; id: number }
+  | { kind: 'rod' }
+  | { kind: 'catch'; need: number }
+  | { kind: 'provisions'; need: number }
+  | { kind: 'boat' }
+  | { kind: 'board' };
 
 export interface ChapterDef {
   id: number;
@@ -286,7 +322,7 @@ export const CHAPTERS: readonly ChapterDef[] = [
   {
     id: 8,
     rubies: 20,
-    goals: [{ kind: 'build', site: 10 }, { kind: 'build', site: 11 }, { kind: 'pop', need: 12 }, { kind: 'grown', need: 2 }, { kind: 'level', site: 0, level: 2 }],
+    goals: [{ kind: 'build', site: 10 }, { kind: 'build', site: 11 }, { kind: 'build', site: 14 }, { kind: 'pop', need: 12 }, { kind: 'grown', need: 2 }, { kind: 'level', site: 0, level: 2 }],
   },
   { id: 9, rubies: 22, goals: [{ kind: 'build', site: 12 }, { kind: 'trade', need: 4 }, { kind: 'stock', need: 40 }] },
   {
@@ -306,7 +342,19 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 13, rubies: 32, goals: [{ kind: 'rescue', need: 3 }] },
   { id: 14, rubies: 35, goals: [{ kind: 'siege', need: 3 }, { kind: 'pop', need: 12 }] },
   { id: 15, rubies: 45, goals: [{ kind: 'curefree', need: 3 }, { kind: 'alpha' }] },
+  // 1.2, этап 3А: после «Великой ловушки» королевство пусто. Цели выполнимы без жителей: добыча руками.
+  // Глава 16: вернуться домой, найти пустые дома, следы лисиц, берег и след корабля; запасы - подготовка к поискам.
+  { id: 16, rubies: 50, goals: [{ kind: 'clue', id: 0 }, { kind: 'clue', id: 1 }, { kind: 'clue', id: 2 }, { kind: 'clue', id: 3 }, { kind: 'clue', id: 4 }, { kind: 'gather', res: 'w', need: 30 }, { kind: 'gather', res: 's', need: 20 }, { kind: 'gather', res: 'f', need: 15 }] },
+  { id: 17, rubies: 55, goals: [{ kind: 'clue', id: 5 }, { kind: 'build', site: 15 }, { kind: 'rod' }, { kind: 'catch', need: 3 }, { kind: 'provisions', need: 12 }] },
+  { id: 18, rubies: 60, goals: [{ kind: 'boat' }, { kind: 'board' }, { kind: 'clue', id: 6 }, { kind: 'clue', id: 7 }, { kind: 'clue', id: 8 }] },
+  // 1.2, этап 3В. 19: остров лисиц (разведка). 20: рынок, охрана, клетки. 21: перевозка. 22: возрождение, огород, шерсть.
+  { id: 19, rubies: 65, goals: [{ kind: 'clue', id: 9 }, { kind: 'clue', id: 10 }, { kind: 'clue', id: 11 }, { kind: 'clue', id: 12 }] },
+  { id: 20, rubies: 70, goals: [{ kind: 'clue', id: 13 }, { kind: 'clue', id: 14 }, { kind: 'stat', key: 'zones', need: 2 }, { kind: 'stat', key: 'freed', need: 2 }] },
+  { id: 21, rubies: 75, goals: [{ kind: 'stat', key: 'wait', need: 2 }, { kind: 'stat', key: 'loaded', need: 2 }, { kind: 'stat', key: 'arr', need: 1 }, { kind: 'stat', key: 'homed', need: 2 }] },
+  { id: 22, rubies: 80, goals: [{ kind: 'build', site: 16 }, { kind: 'stat', key: 'plant', need: 3 }, { kind: 'stat', key: 'watered', need: 3 }, { kind: 'stat', key: 'harvest', need: 3 }, { kind: 'stat', key: 'wool', need: 2 }, { kind: 'provisions', need: 20 }] },
 ];
+/** Сколько глав в кампании целиком (остальные добавляются этапами 3Б, 3В и 4). */
+export const CAMPAIGN_TOTAL = 30;
 /** Глава, на которой после замка появляется вожак (исторически - последняя глава кампании). */
 export const BOSS_CHAPTER = 6;
 
@@ -315,7 +363,24 @@ export const PRODUCTION: Partial<Record<BuildingType, { res: ResType; everyMs: n
   sawmill: { res: 'wood', everyMs: 12_000 },
   farm: { res: 'food', everyMs: 14_000 },
   bakery: { res: 'food', everyMs: 20_000 },
+  /** Причал: только рыбаки (без них - ничего); в склад идёт карась. */
+  dock: { res: 'food', everyMs: 16_000 },
+  /** 3В: огород - шерсть (только стригали), склад - сбор плодов и грибов (собиратели), кузница - камень и железо (шахтёры). */
+  garden: { res: 'food', everyMs: 18_000 },
+  storage: { res: 'food', everyMs: 15_000 },
+  forge: { res: 'stone', everyMs: 15_000 },
 };
+/** Код единицы выработки здания: счётчик `n` перебирает варианты (без случайности). */
+export function prodCode(type: BuildingType, res: ResType, n: number, chapter: number): string {
+  if (type === 'dock') return 'k';
+  if (type === 'garden') return 'l';
+  if (type === 'storage') {
+    const list = chapter >= 19 ? ['a', 'p', 'b', 'u'] : ['a', 'p', 'b'];
+    return list[n % list.length];
+  }
+  if (type === 'forge') return n % 3 === 2 ? 'i' : 's';
+  return RES_CODE[res];
+}
 
 export const STOCK_CAP = 8;
 export const MAX_VILLAGERS = 10;
@@ -336,7 +401,7 @@ export const POP = {
 } as const;
 /** Плоды: код -> сколько половинок сердца лечит. */
 /** Типы волков: общий механизм с параметрами (здоровье, скорость, урон в половинках сердец, укус, приоритет целей). Код `code` идёт по сети. */
-export type WolfKind = 'normal' | 'fast' | 'kidnapper' | 'armored' | 'cursed' | 'alpha';
+export type WolfKind = 'normal' | 'fast' | 'kidnapper' | 'armored' | 'cursed' | 'alpha' | 'shield';
 export type TargetClass = 'player' | 'resident' | 'guard' | 'structure';
 export interface WolfType {
   code: number;
@@ -354,10 +419,12 @@ export const WOLF_TYPES: Record<WolfKind, WolfType> = {
   kidnapper: { code: 3, hp: 5, speed: 82, dmg: 1, biteRange: 34, biteMs: 1600, prefer: ['resident', 'player', 'guard', 'structure'] },
   armored: { code: 4, hp: 9, speed: 58, dmg: 2, biteRange: 38, biteMs: 1900, prefer: ['structure', 'guard', 'player', 'resident'] },
   cursed: { code: 5, hp: 6, speed: 78, dmg: 1, biteRange: 34, biteMs: 1500, prefer: ['resident', 'player', 'guard', 'structure'] },
-  alpha: { code: 6, hp: 32, speed: 66, dmg: 2, biteRange: 48, biteMs: 1500, prefer: ['player', 'guard', 'resident', 'structure'] },
+  alpha: { code: 6, hp: 120, speed: 66, dmg: 2, biteRange: 48, biteMs: 1500, prefer: ['player', 'guard', 'resident', 'structure'] },
+  /** Волк со щитом: удары спереди (в секторе `TRAP.shieldArc`) блокируются, бить надо сбоку или со спины. */
+  shield: { code: 7, hp: 14, speed: 60, dmg: 1, biteRange: 36, biteMs: 1700, prefer: ['player', 'guard', 'resident', 'structure'] },
 };
 /** Код (по сети) -> вид. Лидер главы 6 (boss) идёт кодом 1. */
-export const WOLF_KIND_OF_CODE: Record<number, WolfKind> = { 0: 'normal', 2: 'fast', 3: 'kidnapper', 4: 'armored', 5: 'cursed', 6: 'alpha' };
+export const WOLF_KIND_OF_CODE: Record<number, WolfKind> = { 0: 'normal', 2: 'fast', 3: 'kidnapper', 4: 'armored', 5: 'cursed', 6: 'alpha', 7: 'shield' };
 
 /** Логова: куда уносят похищенных. Логово 1 на острове 5 (с главы 13), до этого - угол базового острова. */
 export const LAIRS: readonly { x: number; y: number; territory: number; chapter: number }[] = [
@@ -377,13 +444,23 @@ export const RAID = {
   maxCaptives: 2,
   maxCaptivesSolo: 1,
   /** Пауза между похищениями. */
-  cooldownMs: 40_000,
+  cooldownMs: 75_000,
   /** Как часто появляется похититель: в главах с целями про похищения (11, 13) и в остальных. */
-  everyGoalMs: 45_000,
-  everyMs: 110_000,
+  everyGoalMs: 70_000,
+  everyMs: 180_000,
   /** Не похищаем, если здоровых жителей меньше. */
   minHealthy: 3,
   grabRange: 40,
+  /** Предупреждение «!» перед захватом: волк стоит у жителя, удар мечом срывает захват. */
+  windupMs: 3000,
+  /** После сорванного захвата этот волк не пытается снова столько мс. */
+  interruptedMs: 8000,
+  /** Волк с жителем на руках бежит медленнее (доля обычной скорости; было 0.9). */
+  carrierMul: 0.63,
+  /** Иммунитет жителя от повторного похищения после спасения. */
+  immuneMs: 60_000,
+  /** Столько последних похищенных жителей не трогаем снова, пока есть другие. */
+  recentKeep: 3,
   /** Время ранения и пауза до начала регенерации жителя, мс. */
   woundMs: 30_000,
   regenCalmMs: 8000,
@@ -391,6 +468,127 @@ export const RAID = {
   /** Глава 15: раз в столько мс тёмная магия проклинает жителя (обучающее событие, пока цель не выполнена). */
   curseEveryMs: 50_000,
 } as const;
+
+/** Альфа-волк главы 15: со 60% здоровья призывает помощников и бьёт по площади с предупреждением (круг на земле), с 30% - ярость (быстрее, удары чаще). */
+export const ALPHA = {
+  /** Фазы по доле здоровья: 1 (>66%), 2 (33..66%), 3 (<33%, ярость). */
+  phase2Frac: 0.66,
+  phase3Frac: 0.33,
+  rageSpeedMul: 1.25,
+  firstSlamMs: 5000,
+  /** Пауза между ударами по площади по фазам (мс). */
+  slamEveryMs: [0, 0, 8000, 5500] as readonly number[],
+  /** Сколько опасных зон за удар по фазам (одна на игрока + случайные рядом). */
+  slamZones: [0, 0, 2, 3] as readonly number[],
+  telegraphMs: 1300,
+  radius: 96,
+  /** Во сколько раз удар по площади сильнее обычного укуса. */
+  slamMul: 2,
+  /** Рывок: пауза по фазам, предупреждение, дальность, время рывка, урон (в укусах), ширина полосы. */
+  dashEveryMs: [0, 9000, 7000, 5000] as readonly number[],
+  dashTelegraphMs: 900,
+  dashDist: 340,
+  dashMs: 380,
+  dashMul: 2,
+  dashWidth: 54,
+  /** Подкрепление при входе в фазу: быстрые волки и волки со щитами (кооператив / соло). */
+  reinforce: { 2: { fast: 3, shield: 1 }, 3: { fast: 4, shield: 2 } } as Record<number, { fast: number; shield: number }>,
+  reinforceSoloMul: 0.5,
+  /** В ярости раз в столько мс приходят ещё два быстрых волка (пока живых волков меньше потолка). */
+  rageReinforceMs: 22_000,
+  rageReinforceMax: 9,
+} as const;
+
+/** 1.2, этап 3А: «Великая ловушка» главы 15. */
+export const TRAP = {
+  /** Ловушка срабатывает, когда игрок зашёл на проклятую землю глубже этой отметки по x. */
+  triggerX: 2680,
+  /** Сзади (у моста) нападают быстрые волки; впереди альфа; за ним волки со щитами. */
+  behind: { x: 2570, y: 1280 },
+  alphaAt: { x: 3000, y: 1280 },
+  shieldAt: { x: 3070, y: 1280 },
+  fast: 4,
+  fastSolo: 2,
+  shields: 2,
+  shieldsSolo: 1,
+  /** Сектор блока щита (рад, полный угол спереди). */
+  shieldArc: (Math.PI * 2) / 3,
+  /** Лисицы начинают налёт через столько мс боя и уносят по жителю раз в `foxEveryMs`. */
+  foxStartMs: 20_000,
+  foxEveryMs: 3200,
+  /** Гибель игрока в бою лечит альфу на эту долю максимума: бесконечные респавны не побеждают его. */
+  deathHeal: 0.2,
+  /** Нет живых игроков на проклятой земле дольше этого - бой сбрасывается (налёт продолжается). */
+  resetMs: 8000,
+  /** Старые королевства, уже прошедшие главу 15: налёт начнётся через столько мс после входа. */
+  introMs: 6000,
+} as const;
+
+/** Игровые часы королевства: сутки 12 реальных минут, время идёт только пока в комнате есть игроки. Час 0..24. */
+export const CLOCK = {
+  dayMs: 720_000,
+  /** Новое королевство начинается в 07:00 первого дня. */
+  startHour: 7,
+  /** Рынок открыт [open, close). */
+  marketOpen: 8,
+  marketClose: 18,
+  /** Ночь (волки активнее, жители спят): [nightFrom, 24) и [0, nightTo). */
+  nightFrom: 22,
+  nightTo: 6,
+  /** Во сколько раз реже/чаще обычные набеги днём и ночью. */
+  dayWolfMul: 1.15,
+  nightWolfMul: 0.7,
+} as const;
+export const CLOCK_START_MS = (CLOCK.startHour / 24) * CLOCK.dayMs;
+export const hourOf = (clockMs: number): number => (((clockMs % CLOCK.dayMs) + CLOCK.dayMs) % CLOCK.dayMs / CLOCK.dayMs) * 24;
+export const dayOf = (clockMs: number): number => Math.floor(clockMs / CLOCK.dayMs) + 1;
+export const isMarketOpen = (hour: number): boolean => hour >= CLOCK.marketOpen && hour < CLOCK.marketClose;
+export const isNightHour = (hour: number): boolean => hour >= CLOCK.nightFrom || hour < CLOCK.nightTo;
+
+/** 1.2: потребности жителей. Считаются одним проходом раз в `everyMs` (без таймеров на жителя); голод и жажда не убивают: замедляют работу и взросление. */
+export const NEEDS = {
+  everyMs: 5000,
+  /** Расход за проход (ночью вдвое меньше). */
+  foodDrop: 0.45,
+  waterDrop: 0.7,
+  /** Ниже этого порога житель сам берёт еду/воду со склада. */
+  hungry: 50,
+  thirsty: 50,
+  /** Ниже этого - «плохо»: работа вдвое медленнее, малыши не растут. */
+  low: 25,
+  start: 80,
+  /** Сытость от еды со склада (порядок = приоритет). */
+  foodGain: { r: 60, f: 40, o: 40, a: 35, p: 35, k: 30, b: 25, t: 40, v: 30, d: 30, u: 25 } as Record<string, number>,
+  waterGain: 50,
+  slowMul: 0.5,
+  /** Раз в столько мс клиент получает сводку сытости/воды/здоровья. */
+  digestMs: 8000,
+  /** Игрок отдаёт жителю: сытость от одной единицы - как со склада; воды +50. */
+} as const;
+
+/** Профессии взрослых овечек: id -> здание, где работают, и во сколько раз полезнее обычного жителя. Новые открываются вместе с механиками (рыбак, пастух...). */
+export const JOBS: Record<number, { building: BuildingType; weight: number }> = {
+  1: { building: 'sawmill', weight: 2.5 },
+  2: { building: 'farm', weight: 2.5 },
+  3: { building: 'bakery', weight: 2.5 },
+  /** 1.2, этап 3Б: рыбак ловит рыбу у причала. */
+  4: { building: 'dock', weight: 2.5 },
+  /** 1.2, этап 3В: фермер и стригаль (огород), собиратель (склад), шахтёр (кузница). */
+  5: { building: 'garden', weight: 2 },
+  6: { building: 'garden', weight: 2.5 },
+  7: { building: 'storage', weight: 2.5 },
+  8: { building: 'forge', weight: 2.5 },
+};
+/** Мест у профессии: 1 + уровень здания. */
+export const jobSlots = (level: number): number => 1 + Math.max(1, level);
+
+/** 1.2: эмоции. По сети идёт только номер (0..count-1); картинки берёт клиент. Лимит частоты на игрока. */
+/** Текстовый чат: последние `keep` сообщений живут только в памяти комнаты. */
+export const CHAT = { max: 250, keep: 50, cooldownMs: 700 } as const;
+export const EMOTES = { count: 16, cooldownMs: 1200, showMs: 2600 } as const;
+
+/** Колодец: за одно действие в рюкзак набирается до стольких единиц воды. */
+export const WELL = { fill: 8 } as const;
 
 /** Осада главы 14: размеры волн (кооператив), множитель для соло берётся из SOLO.wolfMaxMul, пауза между волнами, подготовка. */
 export const SIEGE = { chapter: 14, waves: [3, 4, 5], prepMs: 20_000, gapMs: 8000 } as const;
@@ -418,7 +616,8 @@ export const GUARD = {
 /** Места под стражников в казарме (жильё). */
 export const BARRACKS_HOUSING = 3;
 
-export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1 };
+/** Еда, которой лечатся (половинки сердец): плоды, обычная еда, хлеб. Здоровье восстанавливается только едой. */
+export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1, f: 1, r: 4, k: 2, o: 3, g: 6, u: 1, v: 2, t: 3, d: 2 };
 
 /** Рынок: фиксированные курсы. Цена в «монетах», партия `lot` штук отдаётся, получаешь floor(lot * цена_отдаваемого * keepPct / 100 / цена_получаемого). */
 export const MARKET = {
@@ -426,7 +625,7 @@ export const MARKET = {
   /** Сколько процентов стоимости возвращается при обмене (остальное - комиссия рынка). */
   keepPct: 80,
   maxLots: 10,
-  value: { w: 1, s: 2, f: 2, i: 4, a: 1, p: 1, b: 1 } as Record<string, number>,
+  value: { w: 1, s: 2, f: 2, i: 4, a: 1, p: 1, b: 1, k: 2, o: 3, g: 4, u: 2, e: 1, v: 2, t: 2, d: 3, l: 4 } as Record<string, number>,
 } as const;
 /** Сколько штук `to` даёт `lots` партий `from` (0 - обмен невозможен). */
 export function marketGet(from: string, to: string, lots: number): number {
@@ -456,10 +655,30 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   h: { unlockChapter: 7 },
   r: { unlockChapter: 7 },
   c: { unlockChapter: 17 },
+  /** 1.2: вода (колодец, позже река). */
+  q: { unlockChapter: 2 },
+  /** 1.2, этап 3Б: рыба - карась, окунь, золотая рыбка. */
+  k: { unlockChapter: 17 },
+  o: { unlockChapter: 17 },
+  g: { unlockChapter: 17 },
+  /** 3В: грибы (с 19), семена, овощи и шерсть (с 22). */
+  u: { unlockChapter: 19 },
+  e: { unlockChapter: 22 },
+  v: { unlockChapter: 22 },
+  t: { unlockChapter: 22 },
+  d: { unlockChapter: 22 },
+  l: { unlockChapter: 22 },
 };
+export const WATER_CODE = 'q';
 
-/** Сумарна місткість спільного складу за рівнем будівлі «склад» (1..3). */
-export const STORAGE_CAP: readonly number[] = [60, 120, 200];
+/** Сумарна місткість спільного складу за рівнем будівлі «склад» (1..5). Старі склади (60/120/200 раніше) лише отримують більше місця. */
+export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
+/** Рюкзак растёт от склада только до 3 уровня (как раньше): баланс переноски не меняется. */
+export const STORAGE_BAG_LEVELS = 3;
+
+/** Категории склада (показ): код -> категория. Неизвестные новые коды попадают в «редкие». */
+export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare';
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal' };
 
 /** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
 export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
@@ -495,6 +714,9 @@ export const SOLID_RADIUS: Record<BuildingType, number> = {
   castle: 96,
   market: 70,
   barracks: 72,
+  well: 40,
+  dock: 50,
+  garden: 40,
 };
 
 /** Режим гри: одиночна (один гравець) або кооператив (двоє). */
@@ -507,3 +729,125 @@ export const SOLO = { costMul: 0.6, needMul: 0.6, wolfMaxMul: 0.6, wolfEveryMul:
 export function scaled(n: number, solo: boolean): number {
   return solo ? Math.max(1, Math.ceil(n * SOLO.costMul)) : n;
 }
+
+/** 1.2, этап 3Б: река (судоходный канал между островами), рыбалка, лодка, сюжетные места. */
+export const NAV: Rect[] = [{ x0: 1100, y0: 1625, x1: 1740, y1: 2690 }];
+/** Место стоянки лодки сразу за причалом. */
+export const BOAT_DOCK = { x: 1330, y: 1670 } as const;
+export const BOAT = {
+  speed: 150,
+  /** Скорость поворота корпуса, рад/с. */
+  turn: 3.2,
+  cost: { w: 30, s: 8, f: 6 } as Record<string, number>,
+  /** Сесть можно не дальше от лодки; высадиться - если берег ближе. */
+  boardRange: 140,
+  shoreRange: 150,
+  /** Пассажир сидит позади пилота. */
+  passOffset: 34,
+} as const;
+export const ROD = { cost: { w: 4 } as Record<string, number> } as const;
+export const FISH = {
+  /** Рыбачить можно, если вода (канал) не дальше этого радиуса: с берега, причала и лодки. */
+  range: 130,
+  biteMinMs: 2200,
+  biteMaxMs: 6000,
+  /** Сколько мс на подсечку после поклёвки. */
+  windowMs: 1500,
+  /** Забросивший отходит дальше этого - удочка вытаскивается. */
+  moveCancel: 60,
+  /** Вес улова: код -> вес. */
+  species: [['k', 60], ['o', 32], ['g', 8]] as readonly (readonly [string, number])[],
+} as const;
+/** Сюжетные места: найти = подойти на `r`. Состояние хранится битами. */
+export const CLUES: readonly { id: number; chapter: number; x: number; y: number; r: number }[] = [
+  { id: 0, chapter: 16, x: 480, y: 700, r: 170 },
+  { id: 1, chapter: 16, x: 1090, y: 1000, r: 170 },
+  { id: 2, chapter: 16, x: 1200, y: 1250, r: 170 },
+  { id: 3, chapter: 16, x: 1330, y: 1470, r: 140 },
+  { id: 4, chapter: 16, x: 1480, y: 1520, r: 130 },
+  { id: 5, chapter: 17, x: 1010, y: 2050, r: 130 },
+  { id: 6, chapter: 18, x: 1420, y: 2150, r: 170 },
+  { id: 7, chapter: 18, x: 1550, y: 2560, r: 170 },
+  { id: 8, chapter: 18, x: 1550, y: 2830, r: 200 },
+  // этап 3В: остров лисиц
+  { id: 9, chapter: 19, x: 1500, y: 2760, r: 120 },
+  { id: 10, chapter: 19, x: 1560, y: 2860, r: 110 },
+  { id: 11, chapter: 19, x: 1390, y: 3030, r: 130 },
+  { id: 12, chapter: 19, x: 1530, y: 2800, r: 70 },
+  { id: 13, chapter: 20, x: 1610, y: 2950, r: 120 },
+  { id: 14, chapter: 20, x: 1560, y: 3180, r: 110 },
+];
+/** Расстояние от точки до ближайшего канала (0 - внутри). */
+export function distToWater(x: number, y: number): number {
+  let best = Infinity;
+  for (const r of NAV) {
+    const cx = Math.max(r.x0, Math.min(r.x1, x));
+    const cy = Math.max(r.y0, Math.min(r.y1, y));
+    best = Math.min(best, Math.hypot(cx - x, cy - y));
+  }
+  return best;
+}
+
+/**
+ * 1.2, этап 3В: остров лисиц (территория 7). Зоны содержания: 0 - рынок (охрана), 1 - клетки (охрана пленников), 2 - крепость (закрыта до следующих глав).
+ * Состояния жителей RES_*: 5 ждёт перевозки, 6 в лодке, 7 идёт домой. Положение жителя в клетке - функция id (клиент считает так же).
+ */
+export const FOX_ISLE = {
+  territory: 7,
+  /** Куда причаливает лодка и где ждут освобождённые. */
+  safe: { x: 1500, y: 2762, r: 90 },
+  zones: [
+    { id: 0, x: 1610, y: 2950, r: 130 },
+    { id: 1, x: 1390, y: 3040, r: 120 },
+  ],
+  fortress: { x: 1560, y: 3220, r: 100 },
+  /** Лисы-враги: kind 2 патрульный, 3 вооружённый стражник, 4 охранник пленников. zone -1 - без зоны (патруль). */
+  foxes: [
+    { kind: 3, zone: 0, x: 1580, y: 2930 },
+    { kind: 3, zone: 0, x: 1650, y: 2990 },
+    { kind: 4, zone: 1, x: 1370, y: 3020 },
+    { kind: 4, zone: 1, x: 1420, y: 3070 },
+    { kind: 2, zone: -1, x: 1480, y: 2860 },
+    { kind: 2, zone: -1, x: 1560, y: 3090 },
+  ] as readonly { kind: number; zone: number; x: number; y: number }[],
+  hp: { 2: 6, 3: 8, 4: 10 } as Record<number, number>,
+  hpSolo: 0.7,
+  speed: 78,
+  aggro: 150,
+  leash: 260,
+  hitRange: 34,
+  hitEveryMs: 1300,
+  dmg: 2,
+  /** Освободить клетки можно вблизи центра зоны (радиус зоны + запас). */
+  freeReach: 60,
+  /** Жителю нужно столько мс, чтобы дойти от лодки до дома. */
+  homeMs: 9000,
+  /** Распределение жителей по местам содержания (по кругу, по порядку id): рынок, клетки, рынок, клетки, крепость. */
+  cells: [1, 2, 1, 2, 3] as readonly number[],
+} as const;
+/** Лодка перевозит жителей: не больше столько за рейс; погрузка - вблизи места ожидания, высадка - у домашнего причала. */
+export const FERRY = { cap: 6, loadRange: 200, homeRange: 190 } as const;
+
+/** Огород: грядки (до `beds`), рост считается по игровому времени комнаты и только пока грядка полита. */
+export const GARDEN = {
+  beds: 12,
+  cols: 4,
+  /** Сколько мс грядка остаётся политой. */
+  wetMs: 60_000,
+  /** Время роста до урожая (мс «мокрого» времени): морковь, картофель, помидоры. */
+  growMs: [0, 150_000, 210_000, 270_000] as readonly number[],
+  /** Урожай и возврат семян за грядку: [урожай, семена]. */
+  yield: [0, [3, 1], [4, 1], [3, 2]] as readonly (number | readonly number[])[],
+  /** Коды урожая: 1 морковь v, 2 картофель t, 3 помидоры d. */
+  crop: ['', 'v', 't', 'd'] as readonly string[],
+  /** Семена даются бесплатно из «ящика», только если их нет ни у игроков, ни на складе, и нет посаженного. */
+  freeSeeds: 3,
+  /** Шерсть: сколько единиц даёт стрижка и через сколько мс отрастает. */
+  wool: 2,
+  regrowMs: 360_000,
+  tools: { hoe: { w: 4, s: 2 }, can: { w: 4, s: 2 }, shears: { w: 3, s: 4 } } as Record<string, Record<string, number>>,
+  /** Зеркало: рост фермерами - грядки считаются политыми, пока есть работающий фермер. */
+} as const;
+
+/** Грибы: места в лесу (детерминированно от seed), срезанный гриб отрастает через regrowMs (общее время комнаты). */
+export const MUSH = { count: 12, regrowMs: 240_000, range: 46, unlockChapter: 19 } as const;

@@ -3437,7 +3437,22 @@
       "eat": "Eat: restore health",
       "population": "Residents: {n} of {cap}",
       "siege": "Night siege",
-      "siegeWave": "Wave {n}/{total}"
+      "siegeWave": "Wave {n}/{total}",
+      "day": "Day {n}",
+      "marketOpen": "Market open (8:00-18:00)",
+      "foxRaid": "Foxes are attacking! Residents at home: {n}",
+      "emote": "Emotion",
+      "marketClosed": "Market closed: open 8:00-18:00",
+      "board": "Board",
+      "leaveBoat": "Disembark",
+      "fishCast": "Rod",
+      "fishWait": "Waiting…",
+      "fishHook": "Reel!",
+      "freeCells": "Open cages",
+      "ferryLoad": "Load onto boat",
+      "ferryUnload": "Unload residents",
+      "shear": "Shear",
+      "passengers": "Residents on board: {n}/{max}"
     },
     "task": {
       "house": "Build the first house",
@@ -3459,6 +3474,12 @@
       "reconnected": "Connection restored",
       "upgraded": "{name}: level {level}",
       "territory": "New territory unlocked!",
+      "trap": "A trap! Wolves close in behind you and a huge alpha blocks the way!",
+      "trapReset": "The fight is off: the wolves backed away. Come back when you are ready",
+      "foxTake": "Foxes are taking sheep #{n}!",
+      "foxEnd": "The foxes shipped every resident off to their island",
+      "alphaPhase": "The alpha grows stronger! Watch the red zones",
+      "alphaRage": "The alpha is enraged!",
       "bossDown": "Wolf leader defeated!",
       "built": "{name} built!",
       "died": "Your sheep fell: resources lost",
@@ -3478,7 +3499,24 @@
       "structDown": "{name} is damaged and out of action",
       "siegeWave": "Wave {n} of {total}!",
       "siegeEnd": "The night is over, the village stands",
-      "alphaDown": "The alpha wolf is defeated!"
+      "alphaDown": "The alpha wolf is defeated!",
+      "grabStopped": "Abduction stopped!",
+      "rod": "The rod is ready!",
+      "boatBuilt": "The boat is built at the dock",
+      "boardedPilot": "You are at the helm: steer with the joystick",
+      "boardedPassenger": "You are a passenger: fish and look around",
+      "leftBoat": "You are ashore",
+      "fishBite": "A bite!",
+      "fishLost": "The fish got away",
+      "fish_k": "Caught a crucian",
+      "fish_o": "Caught a perch",
+      "fish_g": "A golden fish!",
+      "zoneCleared": "Guards defeated!",
+      "freedCells": "Sheep freed: {n}",
+      "loadedBoat": "New passengers aboard: {n}",
+      "unloadedBoat": "Sheep are heading home: {n}",
+      "homeAgain": "A sheep is home!",
+      "sheared": "Wool collected"
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3494,6 +3532,9 @@
       "open": "Chapters",
       "title": "Chapters",
       "sub": "Ten stages of growing the kingdom (more are coming)",
+      "teaser16Title": "Silence in the Kingdom",
+      "teaser16Goal": "Something happened after the battle… find the missing residents",
+      "soon": "Soon",
       "after": "More chapters are coming soon. Meanwhile keep growing the kingdom.",
       "list": {
         "1": {
@@ -3555,6 +3596,34 @@
         "15": {
           "title": "Cursed flock",
           "goal": "Free 3 cursed sheep and defeat the alpha wolf"
+        },
+        "16": {
+          "title": "Silence in the Kingdom",
+          "goal": "Return home, find the fox tracks and gather supplies for the search"
+        },
+        "17": {
+          "title": "Tracks by the River",
+          "goal": "Build the dock, make a rod and catch fish"
+        },
+        "18": {
+          "title": "Sea Voyage",
+          "goal": "Build a boat and sail to the fox island"
+        },
+        "19": {
+          "title": "Unknown Island",
+          "goal": "Explore the fox island, find the settlement and the first captives"
+        },
+        "20": {
+          "title": "Fox Market",
+          "goal": "Defeat the guards and free the first group of sheep"
+        },
+        "21": {
+          "title": "Operation Rescue",
+          "goal": "Ferry the freed sheep home by boat"
+        },
+        "22": {
+          "title": "The Kingdom Reborn",
+          "goal": "Build a garden, grow a harvest, get wool and prepare supplies"
         }
       },
       "goals": "Chapter tasks",
@@ -3575,7 +3644,10 @@
       "tower": "Watchtower",
       "castle": "Castle",
       "market": "Market",
-      "barracks": "Barracks"
+      "barracks": "Barracks",
+      "well": "Well",
+      "dock": "Dock",
+      "garden": "Garden"
     },
     "territories": {
       "1": "Forest island",
@@ -3583,7 +3655,8 @@
       "3": "Stone valley",
       "4": "Fruit island",
       "5": "Dark forest",
-      "6": "Cursed land"
+      "6": "Cursed land",
+      "7": "Fox Island"
     },
     "goal": {
       "build": "Build: {name}",
@@ -3608,7 +3681,23 @@
       "curefree": "Free cursed sheep",
       "siege": "Survive night attack waves",
       "guards": "Hire guards",
-      "alpha": "Defeat the alpha wolf"
+      "alpha": "Defeat the alpha wolf",
+      "clue": "Find the tracks",
+      "rod": "Make a rod",
+      "catch": "Catch fish",
+      "provisions": "Gather provisions for the trip",
+      "boat": "Build a boat",
+      "board": "Set sail",
+      "stat_zones": "Defeat the guards",
+      "stat_freed": "Free the sheep",
+      "stat_wait": "Escort the freed to the dock",
+      "stat_loaded": "Put the sheep on the boat",
+      "stat_arr": "Return to the kingdom",
+      "stat_homed": "Return the sheep to their houses",
+      "stat_plant": "Plant crops",
+      "stat_watered": "Water the crops",
+      "stat_harvest": "Harvest",
+      "stat_wool": "Get wool"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -3634,7 +3723,23 @@
       "curefree": "A cursed sheep became a wolf: defeat it and the sheep returns home.",
       "siege": "Night falls: defend the village. Towers and guards help. Residents get wounded but are never lost.",
       "guards": "Hire guards in the barracks (storage resources).",
-      "alpha": "The alpha wolf waits on the cursed land: bring friends and a good sword."
+      "alpha": "The alpha wolf waits on the cursed land: bring friends and a good sword.",
+      "clue": "Explore the shore: go to the places where something lies or looks dark.",
+      "rod": "Build the dock and make a rod in its window.",
+      "catch": "Stand by the water, press Rod and hook it when it bites.",
+      "provisions": "Put fish and food in storage: you will need it on the way.",
+      "boat": "Open the dock and build a boat.",
+      "board": "Go to the boat and board it. The second player boards as a passenger.",
+      "stat_zones": "Fight the fox guards with your sword: at the market and by the cages. Watch your health.",
+      "stat_freed": "Stand by the cages after beating the guards and press Open cages.",
+      "stat_wait": "Freed sheep walk to the safe zone by the fox dock on their own.",
+      "stat_loaded": "Bring the boat to the island dock and press Load onto boat. Capacity: 6.",
+      "stat_arr": "Sail to your own dock: the sheep ride with you.",
+      "stat_homed": "At your dock press Unload residents: they go back to their houses.",
+      "stat_plant": "Open the garden: till a bed with the hoe and sow seeds.",
+      "stat_watered": "Draw water at the well and water the planted beds with the can.",
+      "stat_harvest": "Wait for ripening (plants grow only on watered soil) and harvest.",
+      "stat_wool": "Make shears at the garden and shear an adult sheep."
     },
     "done": {
       "title": "Chapter {n} complete!",
@@ -3643,6 +3748,8 @@
       "newLand": "New territory",
       "newSites": "New building sites",
       "newGoals": "New tasks",
+      "story15": "While you fought, foxes raided the kingdom and shipped every resident off to their island. You return to silence.",
+      "soonText": "To be continued: new chapters arrive in the next updates.",
       "campaignTitle": "Victory!",
       "campaignText": "You completed all 15 chapters and the kingdom is thriving. New chapters will come later and your progress will be kept. Keep building in free mode: wolves still come, residents still need you.",
       "next": "Chapter {n} unlocked: {name}",
@@ -3660,7 +3767,14 @@
         "waves": "Siege waves",
         "trades": "Trades",
         "grown": "Lambs grown"
-      }
+      },
+      "story16": "The houses are empty and the tracks lead to the river. Time to follow them.",
+      "story17": "The rod and provisions are ready at the dock. Only the boat remains.",
+      "story18": "You landed on a strange shore. Fox tracks are already visible.",
+      "story19": "The island is not empty: the foxes have a market, cages and guards.",
+      "story20": "The cages are open. The freed sheep must be taken home at once.",
+      "story21": "The sheep are home again. The kingdom comes alive.",
+      "story22": "The rest of the sheep are locked in the fox fortress. You will set out for them soon."
     },
     "partner": {
       "show": "Partner is away",
@@ -3745,7 +3859,16 @@
       "b": "Berries",
       "h": "Wheat",
       "r": "Bread",
-      "c": "Crystals"
+      "c": "Crystals",
+      "k": "Crucian",
+      "o": "Perch",
+      "g": "Golden fish",
+      "u": "Mushrooms",
+      "e": "Seeds",
+      "v": "Carrot",
+      "t": "Potato",
+      "d": "Tomatoes",
+      "l": "Wool"
     },
     "tool": {
       "sword": "Sword",
@@ -3765,7 +3888,8 @@
       "cap": "No room left",
       "none": "Nothing to do",
       "cooldown": "Wait a bit",
-      "locked": "Not available yet"
+      "locked": "Not available yet",
+      "closed": "The market is closed right now (open 8:00-18:00)"
     },
     "panel": {
       "useHint": "Tap the button to interact",
@@ -3822,7 +3946,63 @@
       "hire": "Hire guard",
       "hireNoRoom": "Not enough housing: upgrade houses.",
       "guardsFull": "All guard posts are taken",
-      "barracksHint": "Guards patrol, hit wolves and rest in the barracks when hurt."
+      "barracksHint": "Guards patrol, hit wolves and rest in the barracks when hurt.",
+      "marketClosed": "The market is closed. Come back between 8:00 and 18:00.",
+      "pp_fox": "Taken by the foxes",
+      "pp_feed": "Feed",
+      "pp_water": "Give water",
+      "pp_job": "Profession",
+      "pp_jobNone": "No profession",
+      "pp_job1": "Woodcutter",
+      "pp_job2": "Farmer",
+      "pp_job3": "Baker",
+      "pp_kid": "lamb",
+      "pp_adult": "adult",
+      "pp_hp": "Health",
+      "pp_food": "Food",
+      "pp_wat": "Water",
+      "pp_mood": "Mood",
+      "pp_mHappy": "Happy",
+      "pp_mOk": "Fine",
+      "pp_mHungry": "Hungry",
+      "pp_mThirsty": "Thirsty",
+      "pp_mHurt": "Hurt",
+      "pp_noFood": "No food: carry some or put it in storage",
+      "pp_noWater": "No water: fill up at the well",
+      "pp_wellDraw": "Draw water",
+      "pp_wellInfo": "Free water for residents and your backpack. Fills up to {n} units each time.",
+      "pp_jobFull": "No free slots: upgrade the building",
+      "pp_jobNeedBuilding": "Build the profession's building first",
+      "pp_night": "Everyone rests at night",
+      "pp_color_white": "white",
+      "pp_color_cream": "cream",
+      "pp_color_pink": "pink",
+      "pp_color_blue": "blue",
+      "pp_color_lilac": "lilac",
+      "pp_color_yellow": "yellow",
+      "pp_color_green": "green",
+      "pp_color_peach": "peach",
+      "pp_job4": "Fisher",
+      "dockInfo": "Make a rod and build a boat here.",
+      "rodHave": "You have a rod",
+      "rodMake": "Make a rod",
+      "boatHave": "The boat is moored at the dock",
+      "boatBuild": "Build a boat",
+      "boatLater": "The boat can be built in chapter 18",
+      "pp_job5": "Farmer",
+      "pp_job6": "Shearer",
+      "pp_job7": "Gatherer",
+      "pp_job8": "Miner",
+      "pp_rescued": "rescued",
+      "gardenInfo": "Beds: till, sow seeds, water, harvest. Plants grow only on watered soil.",
+      "tool_hoe": "Hoe",
+      "tool_can": "Watering can",
+      "tool_shears": "Shears",
+      "gardenCrop": "Crop",
+      "gardenSeedBox": "Seed box",
+      "gardenSeedBoxHint": "Free seeds if you have none at all",
+      "gardenBed": "Bed {n}",
+      "gardenHint": "🌱 sow · 💧 water · 🧺 harvest · ⛏️ till"
     },
     "alert": {
       "title": "Sheep #{n} abducted",
@@ -3834,6 +4014,53 @@
     "sound": {
       "on": "Turn sound on",
       "off": "Turn sound off"
+    },
+    "storeCat": {
+      "build": "Materials",
+      "food": "Food",
+      "plants": "Plants",
+      "animal": "Animals",
+      "rare": "Rare",
+      "empty": "Nothing here yet: these resources appear later."
+    },
+    "bag": {
+      "title": "Backpack",
+      "empty": "Backpack is empty",
+      "drop": "Drop",
+      "dropOne": "Drop 1",
+      "dropN": "Drop {n}",
+      "dropAll": "Drop all",
+      "clear": "Empty backpack",
+      "clearAsk": "Drop everything from the backpack? The resources will be lost.",
+      "clearYes": "Empty",
+      "cancel": "Cancel",
+      "amount": "How many"
+    },
+    "story": {
+      "clue0": "The house is empty and the beds are cold. Nobody has been here for a while.",
+      "clue1": "The door is open and bread is spilled on the floor. The residents were taken.",
+      "clue2": "Red tracks lead to the river: foxes.",
+      "clue3": "An abandoned scarf lies on the shore. The tracks end at the water.",
+      "clue4": "A keel groove on the sand: a big ship sailed from here.",
+      "clue5": "Fresh fish scales and a torn net: someone used the river.",
+      "clue6": "Far across the water, an island with a wisp of smoke.",
+      "clue7": "A tuft of red fox fur bobs on the waves.",
+      "clue8": "The fox island shore is close. Someone is there.",
+      "clue9": "A fox ship docked here: strange tracks and empty barrels on the sand.",
+      "clue10": "Fox houses with red flags stand among the firs. A whole settlement lives here.",
+      "clue11": "Our sheep are locked in cages behind the fence! Guards are close.",
+      "clue12": "A path from the dock runs along the shore: a quick way back to the boat.",
+      "clue13": "The fox market is busy: traders trade peacefully, while armed guards stand by the stalls.",
+      "clue14": "The gates of the big fortress are locked. The captives there are out of reach for now."
+    },
+    "chat": {
+      "open": "Chat",
+      "title": "Chat",
+      "close": "Close chat",
+      "empty": "No messages yet",
+      "placeholder": "Message…",
+      "send": "Send",
+      "unread": "Unread: {n}"
     }
   }
 }

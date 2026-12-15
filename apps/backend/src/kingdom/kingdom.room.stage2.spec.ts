@@ -1,4 +1,4 @@
-import { CHAPTERS, KINGDOM, MARKET, POP, SITES, TERRITORIES, marketGet, scaled } from './kingdom.config';
+import { CHAPTERS, KINGDOM, MARKET, POP, SITES, STORAGE_CAP, TERRITORIES, marketGet, scaled } from './kingdom.config';
 import { generateMap } from './kingdom.map';
 import { KingdomRoom } from './kingdom.room';
 
@@ -17,6 +17,7 @@ const put = (r: KingdomRoom, uid: string, x: number, y: number) => {
 const nearSite = (r: KingdomRoom, uid: string, id: number) => put(r, uid, SITES[id].x, SITES[id].y + 60);
 function setup(mode: 'solo' | 'coop' = 'coop', chapter = 7) {
   const r = new KingdomRoom(4242, () => 0.1, mode);
+  r.clockBase = 12 * 30_000; // полдень: рынок открыт
   r.addPlayer('a', 'A', 0);
   r.setOnline('a', true);
   if (mode === 'coop') {
@@ -176,6 +177,10 @@ describe('глава 8: население', () => {
     // вместимость дома 3: больше нет мест, еда не тратится
     run(r, POP.birthMs * 3);
     expect(r.residents.length).toBeLessThanOrEqual(r.popCap());
+    for (const x of r.residents) {
+      x.food = 100;
+      x.water = 100;
+    }
     const left = r.store.f;
     run(r, POP.birthMs * 2);
     if (r.residents.length >= r.popCap()) expect(r.store.f).toBe(left);
@@ -221,6 +226,7 @@ describe('глава 8: население', () => {
       r.store = { w: 99, s: 99, f: 60 };
       built(r, 10);
       built(r, 11);
+      built(r, 14);
       nearSite(r, 'a', 0);
       expect(r.use('a', 0, 'g')).toBe('ok');
       let guard = 0;
@@ -286,10 +292,10 @@ describe('глава 9: рынок', () => {
     put(r, 'a', 100, 100);
     expect(r.use('a', 12, 'x', 'ws', 1)).toBe('far');
     nearSite(r, 'a', 12);
-    // склад на 60: 55 дерева + получаем больше, чем отдаём -> переполнение
-    r.store = { w: 5, i: 55 };
+    // склад заполнен почти до предела + получаем больше, чем отдаём -> переполнение
+    r.store = { w: 5, i: STORAGE_CAP[0] - 5 };
     expect(r.use('a', 12, 'x', 'iw', 1)).toBe('cap');
-    expect(r.store).toEqual({ w: 5, i: 55 });
+    expect(r.store).toEqual({ w: 5, i: STORAGE_CAP[0] - 5 });
     r.sites[12].built = false;
     expect(r.use('a', 12, 'x', 'ws', 1)).toBe('locked');
   });

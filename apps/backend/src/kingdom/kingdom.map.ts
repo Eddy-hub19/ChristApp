@@ -184,14 +184,26 @@ export function nodeActive(n: MapNode, chapter: number): boolean {
   return !n.cleared && TERRITORIES[n.t].chapter <= chapter;
 }
 
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Доля «на улице» у жителя `id` в час `h` (0..24): 0 - спит в доме, 1 - гуляет/работает; к ночи все возвращаются домой к ~21:30, утром выходят около 06:00. */
+export function outdoorK(h: number, id: number): number {
+  const j = ((id * 37) % 10) / 20; // 0..0.45 ч: чтобы жители не выходили синхронно
+  return smooth(5.6 + j, 6.2 + j, h) * (1 - smooth(20.4 + j * 0.6, 21.2 + j * 0.6, h));
+}
+
 /** Выходная точка residentPos (без аллокаций): x, y, угол взгляда. */
-export const RESIDENT_POS = { x: 0, y: 0, a: 0 };
+/** `o` - доля «на улице» (0 - внутри дома, не рисуется). */
+export const RESIDENT_POS = { x: 0, y: 0, a: 0, o: 1 };
 
 /**
  * Позиция жителя - чистая функция id и времени комнаты `T` (мс): сервер и клиент считают одинаково, по сети позиции не идут.
  * Взрослый ходит между домом и рабочим местом (на том же острове), малыш бродит вокруг дома.
  */
-export function residentPos(id: number, kid: boolean, hx: number, hy: number, htr: number, wx: number, wy: number, wtr: number, T: number) {
+export function residentPos(id: number, kid: boolean, hx: number, hy: number, htr: number, wx: number, wy: number, wtr: number, T: number, hour = 12) {
   const v = id;
   const sameIsle = wtr === htr;
   const tx = kid || !sameIsle ? hx : wx;
@@ -208,6 +220,15 @@ export function residentPos(id: number, kid: boolean, hx: number, hy: number, ht
   RESIDENT_POS.x = hx + 70 + ox + (tx - hx - 70 - ox) * e + (toHome ? Math.cos(T / 1900 + v) * 50 * wob : 0);
   RESIDENT_POS.y = hy + 60 + oy + (ty - hy - 60 - oy) * e + (toHome ? Math.sin(T / 1300 + v) * 36 * wob : 0);
   RESIDENT_POS.a = Math.atan2((ty - hy) * dir, (tx - hx) * dir);
+  const o = outdoorK(hour, id);
+  RESIDENT_POS.o = o;
+  if (o < 1) {
+    // вечером идут к двери дома, утром выходят от неё
+    const dx = hx + 40;
+    const dy = hy + 56;
+    RESIDENT_POS.x = dx + (RESIDENT_POS.x - dx) * o;
+    RESIDENT_POS.y = dy + (RESIDENT_POS.y - dy) * o;
+  }
   return RESIDENT_POS;
 }
 
