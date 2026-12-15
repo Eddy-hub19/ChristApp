@@ -1,12 +1,15 @@
 import axios from "axios";
+import http from "node:http";
+import https from "node:https";
 import { BIBLE_BOOKS } from "@/lib/bibleBooks";
 
 /** Основной источник текста Библии (задаётся NEXT_PUBLIC_BIBLE_API_URL) и публичный запасной. */
 export const PRIMARY_BIBLE_API = (process.env.NEXT_PUBLIC_BIBLE_API_URL || "https://api.prayerpulse.io").replace(/\/$/, "");
 export const FALLBACK_BIBLE_API = "https://bolls.life";
 
-const PRIMARY_TIMEOUT_MS = 8_000;
-const FALLBACK_TIMEOUT_MS = 20_000;
+/** Основной отвечает за 0,2-0,5 с; если молчит 3 с - считаем недоступным и сразу идём в запасной. */
+const PRIMARY_TIMEOUT_MS = 3_000;
+const FALLBACK_TIMEOUT_MS = 10_000;
 /** После сбоя основного источника минуту сразу идём в запасной, чтобы читалка не ждала таймаут на каждом запросе. */
 const PRIMARY_COOLDOWN_MS = 60_000;
 
@@ -54,22 +57,34 @@ export function toFallbackRequest(path: string, search = "", base = FALLBACK_BIB
 
 let primaryDownUntil = 0;
 
-/** Текст Библии не меняется: ответы запасного источника кэшируем, чтобы не упираться в его лимиты запросов. */
-const FALLBACK_CACHE_TTL_MS = 60 * 60 * 1000;
-const FALLBACK_CACHE_MAX = 600;
+/**
+ * Текст Библии не меняется: ответы запасного источника кэшируем (сутки; поиск - час), чтобы не упираться в его лимиты и не ждать сеть.
+ * Одинаковые параллельные запросы к запасному сливаются в один.
+ */
+const FALLBACK_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const FALLBACK_SEARCH_TTL_MS = 60 * 60 * 1000;
+const FALLBACK_CACHE_MAX = 2000;
+const fallbackInflight = new Map<string, Promise<UpstreamResult>>();
 const fallbackCache = new Map<string, { at: number; data: unknown }>();
 
 export function resetBibleUpstreamState() {
   primaryDownUntil = 0;
   fallbackCache.clear();
+  fallbackInflight.clear();
 }
 
 export type UpstreamResult = { status: number; data: unknown; source: "primary" | "fallback" };
 
 type Get = (url: string, timeoutMs: number) => Promise<{ status: number; data: string }>;
 
+/** Постоянные соединения: повторные запросы не тратят время на TCP/TLS-рукопожатие. */
+const keepAliveHttp = new http.Agent({ keepAlive: true, maxSockets: 32 });
+const keepAliveHttps = new https.Agent({ keepAlive: true, maxSockets: 32 });
+
 const defaultGet: Get = async (url, timeout) => {
   const res = await axios.get<string>(url, {
+    httpAgent: keepAliveHttp,
+    httpsAgent: keepAliveHttps,
     responseType: "text",
     validateStatus: () => true,
     timeout,
@@ -108,15 +123,26 @@ export async function fetchBibleUpstream(path: string, search = "", get: Get = d
   }
 
   if (!fallback) return { status: 502, data: { error: "Bible API unavailable" }, source: "primary" };
+  const ttl = fallback.url.includes("/search/") ? FALLBACK_SEARCH_TTL_MS : FALLBACK_CACHE_TTL_MS;
   const cached = fallbackCache.get(fallback.url);
-  if (cached && now() - cached.at < FALLBACK_CACHE_TTL_MS) return { status: 200, data: cached.data, source: "fallback" };
-  const res = await get(fallback.url, FALLBACK_TIMEOUT_MS);
-  const data = parse(res.data);
-  if (res.status < 200 || res.status >= 300 || data === undefined) {
-    return { status: res.status >= 400 ? res.status : 502, data: { error: "Bible API unavailable" }, source: "fallback" };
+  if (cached && now() - cached.at < ttl) return { status: 200, data: cached.data, source: "fallback" };
+  const running = fallbackInflight.get(fallback.url);
+  if (running) return running;
+  const job = (async (): Promise<UpstreamResult> => {
+    const res = await get(fallback.url, FALLBACK_TIMEOUT_MS);
+    const data = parse(res.data);
+    if (res.status < 200 || res.status >= 300 || data === undefined) {
+      return { status: res.status >= 400 ? res.status : 502, data: { error: "Bible API unavailable" }, source: "fallback" };
+    }
+    const out = fallback.transform ? fallback.transform(data) : data;
+    if (fallbackCache.size >= FALLBACK_CACHE_MAX) fallbackCache.delete(fallbackCache.keys().next().value as string);
+    fallbackCache.set(fallback.url, { at: now(), data: out });
+    return { status: 200, data: out, source: "fallback" };
+  })();
+  fallbackInflight.set(fallback.url, job);
+  try {
+    return await job;
+  } finally {
+    fallbackInflight.delete(fallback.url);
   }
-  const out = fallback.transform ? fallback.transform(data) : data;
-  if (fallbackCache.size >= FALLBACK_CACHE_MAX) fallbackCache.delete(fallbackCache.keys().next().value as string);
-  fallbackCache.set(fallback.url, { at: now(), data: out });
-  return { status: 200, data: out, source: "fallback" };
 }
