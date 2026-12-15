@@ -82,7 +82,7 @@ describe('этап 3Б: жители сохраняются во всех сос
     expect(after.find((x) => x[0] === adults[1].id)?.[1]).toBe(RES_WOUNDED);
     expect(back.residents.length).toBe(r.residents.length);
     // проклятый снова оживает волком ровно один раз
-    expect(back.wolves.filter((w) => w.cursedRes === adults[3].id).length).toBeLessThanOrEqual(1);
+    expect(back.wolves.filter((w) => w.kind === 'cursed').length).toBeLessThanOrEqual(1);
   });
 
   it('в пустых домах не появляются новые жители, пока население не восстановлено', () => {
