@@ -1,6 +1,11 @@
 name: Deploy
 
 on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
   workflow_dispatch:
 
 concurrency:
@@ -9,15 +14,61 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
+  prepare:
+    name: Verify CI
+    if: |
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      actions: read
+
+    outputs:
+      sha: ${{ steps.verify.outputs.sha }}
+
+    steps:
+      - name: Verify release commit
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          set -euo pipefail
+
+          HEAD_SHA=$(gh api \
+            "repos/$GITHUB_REPOSITORY/branches/main" \
+            --jq '.commit.sha')
+
+          test "$SHA" = "$HEAD_SHA"
+
+          RESULT=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&event=push" \
+            --jq '.workflow_runs[0].conclusion // ""')
+
+          test "$RESULT" = "success"
+
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build ARM64 (${{ matrix.target }})
-    if: github.ref == 'refs/heads/main'
+    needs: prepare
     runs-on: ubuntu-24.04-arm
     environment: Production
     timeout-minutes: 45
+
+    permissions:
+      contents: read
+      packages: write
 
     strategy:
       fail-fast: false
@@ -26,24 +77,31 @@ jobs:
 
     env:
       IMAGE: ghcr.io/eddy-hub19/christapp
-      IMAGE_TAG: sha-${{ github.sha }}
-      GIT_COMMIT_SHA: ${{ github.sha }}
+      IMAGE_TAG: sha-${{ needs.prepare.outputs.sha }}
+      GIT_COMMIT_SHA: ${{ needs.prepare.outputs.sha }}
 
-      NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL }}
-      NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL }}
-      NEXT_PUBLIC_WS_URL: ${{ vars.NEXT_PUBLIC_WS_URL }}
-      NEXT_PUBLIC_USE_DIRECT_API: ${{ vars.NEXT_PUBLIC_USE_DIRECT_API }}
-      NEXT_PUBLIC_BIBLE_API_URL: ${{ vars.NEXT_PUBLIC_BIBLE_API_URL }}
-      NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
-      NEXT_PUBLIC_AGORA_APP_ID: ${{ vars.NEXT_PUBLIC_AGORA_APP_ID }}
-      NEXT_PUBLIC_SOCKET_PATH: ${{ vars.NEXT_PUBLIC_SOCKET_PATH }}
-      NEXT_PUBLIC_GTM_ID: ${{ vars.NEXT_PUBLIC_GTM_ID }}
+      NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL || vars.NEXT_PUBLIC_API_URL }}
+      NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL || vars.NEXT_PUBLIC_APP_URL }}
+      NEXT_PUBLIC_WS_URL: ${{ secrets.NEXT_PUBLIC_WS_URL || vars.NEXT_PUBLIC_WS_URL }}
+      NEXT_PUBLIC_USE_DIRECT_API: ${{ secrets.NEXT_PUBLIC_USE_DIRECT_API || vars.NEXT_PUBLIC_USE_DIRECT_API }}
+      NEXT_PUBLIC_BIBLE_API_URL: ${{ secrets.NEXT_PUBLIC_BIBLE_API_URL || vars.NEXT_PUBLIC_BIBLE_API_URL }}
+      NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL || vars.NEXT_PUBLIC_SITE_URL }}
+      NEXT_PUBLIC_AGORA_APP_ID: ${{ secrets.NEXT_PUBLIC_AGORA_APP_ID || vars.NEXT_PUBLIC_AGORA_APP_ID }}
+      NEXT_PUBLIC_SOCKET_PATH: ${{ secrets.NEXT_PUBLIC_SOCKET_PATH || vars.NEXT_PUBLIC_SOCKET_PATH }}
+      NEXT_PUBLIC_GTM_ID: ${{ secrets.NEXT_PUBLIC_GTM_ID || vars.NEXT_PUBLIC_GTM_ID }}
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
 
-      - name: Setup Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Validate build configuration
+        run: |
+          test -n "$NEXT_PUBLIC_API_URL"
+          test -n "$NEXT_PUBLIC_APP_URL"
+
+      - uses: docker/setup-buildx-action@v3
 
       - name: Login to GHCR
         uses: docker/login-action@v3
@@ -58,6 +116,8 @@ jobs:
         run: |
           docker buildx bake "$TARGET" \
             --set "$TARGET.platform=linux/arm64" \
+            --set "$TARGET.cache-from=type=gha,scope=$TARGET-arm64" \
+            --set "$TARGET.cache-to=type=gha,mode=max,scope=$TARGET-arm64" \
             --push
 
       - name: Verify published image
@@ -66,3 +126,158 @@ jobs:
         run: |
           docker buildx imagetools inspect \
             "${IMAGE}-${TARGET}:${IMAGE_TAG}"
+
+  deploy:
+    name: Deploy to Hetzner
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    environment: Production
+    timeout-minutes: 30
+
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+          chmod 600 ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Deploy production
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          ssh -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes \
+              -o IdentitiesOnly=yes \
+              -o ConnectTimeout=15 \
+              -o ServerAliveInterval=15 \
+              "$DEPLOY_USER@$DEPLOY_HOST" \
+              bash -s -- "$SHA" <<'REMOTE'
+
+          set -euo pipefail
+          umask 077
+
+          SHA="$1"
+          IMAGE_TAG="sha-$SHA"
+
+          cd /root/ChristApp
+
+          exec 9>/var/lock/christapp-deploy.lock
+          flock -n 9
+
+          echo "Checking repository..."
+
+          test "$(git branch --show-current)" = "main"
+          test -z "$(git status --porcelain --untracked-files=no)"
+
+          git fetch origin main
+
+          test "$(git rev-parse origin/main)" = "$SHA"
+
+          git merge --ff-only "$SHA"
+
+          export IMAGE_TAG
+
+          compose() {
+            docker compose \
+              --env-file .env.production \
+              -f docker-compose.prod.yml "$@"
+          }
+
+          compose config --quiet
+
+          echo "Downloading images..."
+          compose pull backend web
+
+          echo "Saving previous image versions..."
+
+          mkdir -p /root/.christapp-deploy
+
+          docker inspect \
+            --format='{{.Config.Image}}' \
+            christapp-prod-backend-1 \
+            christapp-prod-web-1 \
+            > /root/.christapp-deploy/previous-images.txt
+
+          echo "Creating database backup..."
+
+          mkdir -p backups
+
+          BACKUP="backups/pre-deploy-$(date -u +%Y%m%d-%H%M%S).dump"
+
+          compose exec -T db sh -c \
+            'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+            > "$BACKUP.tmp"
+
+          test -s "$BACKUP.tmp"
+          mv "$BACKUP.tmp" "$BACKUP"
+
+          echo "Applying database migrations..."
+
+          compose run --rm --no-deps --pull never migrate
+
+          echo "Updating backend..."
+
+          compose up -d \
+            --no-deps \
+            --no-build \
+            --pull never \
+            --wait \
+            --wait-timeout 180 \
+            backend
+
+          echo "Updating frontend..."
+
+          compose up -d \
+            --no-deps \
+            --no-build \
+            --pull never \
+            --wait \
+            --wait-timeout 180 \
+            web
+
+          echo "Checking production health..."
+
+          curl -fsS \
+            --retry 5 \
+            --retry-delay 5 \
+            --max-time 15 \
+            https://christapp.ddns.net/v1/api/health
+
+          curl -fsSL \
+            --retry 5 \
+            --max-time 15 \
+            https://christapp.ddns.net/ \
+            > /dev/null
+
+          echo "Saving deployed version..."
+
+          if grep -q '^IMAGE_TAG=' .env.production; then
+            sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$IMAGE_TAG/" .env.production
+          else
+            printf '\nIMAGE_TAG=%s\n' "$IMAGE_TAG" >> .env.production
+          fi
+
+          printf '%s\n' "$SHA" \
+            > /root/.christapp-deploy/current-sha
+
+          compose ps
+
+          echo "ChristApp deployment successful!"
+
+          REMOTE
