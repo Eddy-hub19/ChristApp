@@ -32,7 +32,8 @@ import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
 import { CART, RES_FOX, SITE_STORAGE } from "./kingdomMap";
 import { CAMPAIGN_DONE, CHAPTERS, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
-import { playSfx, setSoundOn, soundOn, unlockSound } from "./kingdomSound";
+import { disposeSound, playSfx, soundSettings, unlockSound, updateSound, visibilitySound, type SoundSettings } from "./kingdomSound";
+import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import styles from "./KingdomGame.module.scss";
@@ -202,7 +203,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [error, setError] = useState<KingdomErrorCode | null>(null);
   const [roomCode, setRoomCode] = useState<string>("");
   const [hud, setHud] = useState<Hud>(HUD0);
-  const [sound, setSound] = useState(true);
+  const [mix, setMix] = useState<SoundSettings>(() => ({ master: 0.85, ambient: 0.6, effects: 1, spatial: true, muted: false }));
+  const [soundOpen, setSoundOpen] = useState(false);
+  const sound = !mix.muted;
+  const changeMix = (change: Partial<SoundSettings>) => setMix({ ...updateSound(change) });
   const [clockHidden, setClockHidden] = useState(false);
   useEffect(() => {
     try {
@@ -212,7 +216,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     }
   }, []);
   useEffect(() => {
-    setSound(soundOn());
+    setMix({ ...soundSettings() });
     const unlock = () => unlockSound();
     window.addEventListener("pointerdown", unlock, { passive: true });
     return () => window.removeEventListener("pointerdown", unlock);
@@ -475,6 +479,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     const fit = () => renderer.resize(window.innerWidth, window.innerHeight, Math.min(2, window.devicePixelRatio || 1));
     fit();
     window.addEventListener("resize", fit);
+    const ambience = new KingdomAmbience();
+    const onVisible = () => visibilitySound();
+    document.addEventListener("visibilitychange", onVisible);
     let raf = 0;
     let lastHud = 0;
     let lastFrame = 0;
@@ -486,6 +493,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       const w = worldRef.current;
       if (w) {
         w.update(now);
+        ambience.update(w, now);
         renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current });
         if (now - lastHud > 200) {
           lastHud = now;
@@ -497,6 +505,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
+      document.removeEventListener("visibilitychange", onVisible);
+      ambience.dispose();
+      disposeSound();
       window.removeEventListener("resize", fit);
     };
   }, [phase]);
@@ -1144,17 +1155,50 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         className={`${styles.hudBtn} ${styles.soundBtn}`}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => {
-          const v = !sound;
-          setSound(v);
-          setSoundOn(v);
           unlockSound();
-          if (v) playSfx("fruit");
+          setSoundOpen((v) => !v);
         }}
-        aria-pressed={sound}
-        aria-label={sound ? t("sound.off") : t("sound.on")}
+        aria-expanded={soundOpen}
+        aria-label={t("sound.settings")}
+        title={t("sound.settings")}
       >
-        {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+        {sound && mix.master > 0 ? <Volume2 size={18} /> : <VolumeX size={18} />}
       </button>
+      {soundOpen ? (
+        <div className={styles.soundPanel} onPointerDown={(e) => e.stopPropagation()}>
+          {(["master", "ambient", "effects"] as const).map((k) => (
+            <label key={k} className={styles.soundRow}>
+              <span>{t(`sound.${k}`)}</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(mix[k] * 100)}
+                disabled={!sound}
+                onChange={(e) => changeMix({ [k]: Number(e.target.value) / 100 })}
+                onPointerUp={() => k === "effects" && playSfx("fruit")}
+              />
+            </label>
+          ))}
+          <button type="button" className={styles.soundSwitch} role="switch" aria-checked={mix.spatial} disabled={!sound} onClick={() => changeMix({ spatial: !mix.spatial })}>
+            <span>{t("sound.spatial")}</span>
+            <b>{mix.spatial ? t("sound.on3") : t("sound.off3")}</b>
+          </button>
+          <button
+            type="button"
+            className={styles.soundSwitch}
+            role="switch"
+            aria-checked={!sound}
+            onClick={() => {
+              changeMix({ muted: sound });
+              unlockSound();
+            }}
+          >
+            <span>{t("sound.muteAll")}</span>
+            <b>{sound ? t("sound.off3") : t("sound.on3")}</b>
+          </button>
+        </div>
+      ) : null}
 
       <button
         type="button"

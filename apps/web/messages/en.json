@@ -4081,7 +4081,15 @@
     },
     "sound": {
       "on": "Turn sound on",
-      "off": "Turn sound off"
+      "off": "Turn sound off",
+      "settings": "Sound settings",
+      "master": "Master volume",
+      "ambient": "Ambience",
+      "effects": "Game effects",
+      "spatial": "Spatial audio",
+      "muteAll": "Mute all sounds",
+      "on3": "On",
+      "off3": "Off"
     },
     "storeCat": {
       "build": "Materials",
