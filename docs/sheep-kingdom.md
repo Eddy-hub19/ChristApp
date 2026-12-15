@@ -242,3 +242,7 @@ Welcome: `stats [w,s,f,i,kills,boss]`, `sites[].level/stock`, `chapter` 1-7, в�
 - **Story:** clues 0-8 (`Cl` event, bit mask in `clues`), chapter 16 (clues + supplies), 17 "Tracks by the River" (dock, rod, 3 fish, provisions), 18 "Sea Voyage" (boat, board, three crossing clues). `CAMPAIGN_DONE = 19`; the finale screen is shown only when all 25 exist. Chapters 19-25 are not started.
 - **Alpha fix:** a player's death during the Great Trap heals the alpha by 20% of max HP (`TRAP.deathHeal`), so free respawns cannot grind it down.
 - **Load (25 rooms, 50 players):** scenarios `KLOAD_SCENE=alpha|fish|boat node --expose-gc ... kingdom-load.ts net 25 20`; the script prints heap after GC before/after the window.
+
+## Text chat
+
+Socket `ch` (string, max 250 chars, control chars stripped, 700 ms cooldown) -> event `Ch [slot, text]`. The room keeps the last 50 messages in memory only (`chatLog`, sent in welcome as `chat`); nothing in PostgreSQL. The client shows a glass window, an unread badge on the 💬 button, 4 s bubbles over sheep, and ignores game hotkeys while an input is focused; the window rises above the mobile keyboard via `visualViewport`.

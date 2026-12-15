@@ -794,6 +794,64 @@ export class KingdomRenderer {
       const k = Math.min(1, (em.until - now) / 400, (now - (em.until - EMOTE.showMs)) / 150 + 0.2);
       drawEmote(c, em.id, X, ty - (p.hp < MAX_HP ? 54 : 36) * z, 36 * z * (0.8 + 0.2 * Math.min(1, k)), Math.max(0, Math.min(1, k)));
     }
+    const bu = world.bubbles.get(p.slot);
+    if (bu && bu.until > now) this.bubble(bu.text, X, ty - (p.hp < MAX_HP ? 30 : 14) * z - (em && em.until > now ? 38 * z : 0), z, Math.min(1, (bu.until - now) / 300));
+  }
+
+  /** Пузырёк сообщения над овечкой: перенос по словам, до 4 строк. */
+  private bubble(text: string, X: number, Y: number, z: number, alpha: number) {
+    const c = this.ctx;
+    const fs = Math.round(12 * z);
+    c.font = `600 ${fs}px system-ui, -apple-system, sans-serif`;
+    const maxW = 150 * z;
+    const lines: string[] = [];
+    let cur = "";
+    for (const word of text.split(/\s+/)) {
+      let w = word;
+      while (c.measureText(w).width > maxW && w.length > 1) {
+        let n = w.length - 1;
+        while (n > 1 && c.measureText(w.slice(0, n)).width > maxW) n--;
+        if (cur) lines.push(cur);
+        cur = "";
+        lines.push(w.slice(0, n));
+        w = w.slice(n);
+      }
+      const test = cur ? `${cur} ${w}` : w;
+      if (cur && c.measureText(test).width > maxW) {
+        lines.push(cur);
+        cur = w;
+      } else cur = test;
+    }
+    if (cur) lines.push(cur);
+    if (lines.length > 4) {
+      lines.length = 4;
+      lines[3] = lines[3].replace(/.{0,1}$/, "…");
+    }
+    const lw = Math.max(...lines.map((l) => c.measureText(l).width));
+    const pad = 7 * z;
+    const lh = fs * 1.25;
+    const bw = lw + pad * 2;
+    const bh = lines.length * lh + pad * 1.4;
+    const x0 = X - bw / 2;
+    const y0 = Y - bh - 6 * z;
+    c.save();
+    c.globalAlpha = alpha;
+    c.fillStyle = "rgba(255,255,255,0.94)";
+    c.strokeStyle = "rgba(44,59,42,0.35)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.roundRect(x0, y0, bw, bh, 9 * z);
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(X - 5 * z, y0 + bh - 0.5);
+    c.lineTo(X, y0 + bh + 6 * z);
+    c.lineTo(X + 5 * z, y0 + bh - 0.5);
+    c.fill();
+    c.fillStyle = "#2c3b2a";
+    c.textAlign = "center";
+    lines.forEach((l, i) => c.fillText(l, X, y0 + pad * 0.7 + (i + 0.85) * lh));
+    c.restore();
   }
 
   /** Маленькие сердечки над раненой овечкой: 5 штук, по половинкам. */

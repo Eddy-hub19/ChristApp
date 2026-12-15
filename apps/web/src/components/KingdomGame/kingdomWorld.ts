@@ -153,6 +153,7 @@ export interface WelcomeMsg {
   story?: number;
   /** 1.2, этап 3Б: удочка, найденные места (биты), был ли выход в плавание, лодка [x, y, угол°] или null. */
   rod?: boolean;
+  chat?: [number, string][];
   clues?: number;
   boarded?: boolean;
   boat?: [number, number, number] | null;
@@ -417,6 +418,10 @@ export class KingdomWorld {
   residentsRev = 0;
   /** Эмоции игроков: слот -> номер и локальное время окончания. */
   emotes = new Map<number, { id: number; until: number }>();
+  /** Чат: последние 50 сообщений, пузырьки над овечками (4 с), счётчик чужих сообщений для индикатора. */
+  chat: { slot: number; text: string }[] = [];
+  bubbles = new Map<number, { text: string; until: number }>();
+  chatOther = 0;
   popCapServer = 0;
   /** Стражники, здоровье строений обороны (-1 нет), осада и затемнение ночи (0..1, плавно). */
   guards: GuardView[] = [];
@@ -448,6 +453,7 @@ export class KingdomWorld {
     if (w.stats) this.setStats(w.stats);
     this.story = w.story ?? 0;
     this.rod = !!w.rod;
+    if (Array.isArray(w.chat)) this.chat = w.chat.slice(-50).map(([slot, text]) => ({ slot, text: String(text) }));
     this.clues = w.clues ?? 0;
     this.boarded = !!w.boarded;
     if (w.boat) this.boat = { built: true, x: w.boat[0], y: w.boat[1], ang: (w.boat[2] * Math.PI) / 180, sang: (w.boat[2] * Math.PI) / 180 };
@@ -1151,6 +1157,16 @@ export class KingdomWorld {
         this.catches.push({ slot: e[1] as number, code: String(e[2]), born: now });
         if (this.catches.length > 6) this.catches.shift();
         if (e[1] === this.you) this.onNote?.({ kind: "fishCaught", code: String(e[2]) });
+        break;
+      }
+      case "Ch": {
+        const slot = e[1] as number;
+        const text = typeof e[2] === "string" ? e[2].slice(0, 250) : "";
+        if (!text) break;
+        this.chat.push({ slot, text });
+        if (this.chat.length > 50) this.chat.shift();
+        this.bubbles.set(slot, { text, until: now + 4000 });
+        if (slot !== this.you) this.chatOther++;
         break;
       }
       case "Em": {

@@ -96,3 +96,24 @@ describe('этап 3Б: жители сохраняются во всех сос
     expect(r.residents.filter((x) => x.st === RES_OK).length).toBe(0);
   });
 });
+
+describe('чат', () => {
+  it('сообщение уходит событием, режется до 250, хранится 50, лимит частоты, мусор отвергается', () => {
+    const r = setup('coop', 3);
+    expect(r.chat('a', 'привет')).toBe('ok');
+    expect(r.snapshot()?.e).toContainEqual(['Ch', 0, 'привет']);
+    expect(r.chat('a', 'ещё')).toBe('cooldown');
+    expect(r.chat('a', 5)).toBe('bad');
+    expect(r.chat('a', '   ')).toBe('bad');
+    expect(r.chat('zzz', 'x')).toBe('bad');
+    for (let i = 0; i < 60; i++) {
+      r.step(1000);
+      r.chat('b', `m${i}`);
+    }
+    expect(r.chatLog.length).toBe(50);
+    r.step(1000);
+    r.chat('a', 'я'.repeat(400) + '\n\u0007');
+    expect(r.chatLog[r.chatLog.length - 1][1].length).toBe(250);
+    expect((r.welcome('a') as any).chat.length).toBe(50);
+  });
+});

@@ -260,6 +260,11 @@ export class KingdomManager {
     return c ? c.live.room.fishAct(c.uid) : 'bad';
   }
 
+  chat(connKey: string, text: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.chat(c.uid, text) : 'bad';
+  }
+
   emote(connKey: string, id: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.emote(c.uid, id) : 'bad';

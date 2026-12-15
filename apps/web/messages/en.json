@@ -3963,6 +3963,15 @@
       "clue6": "Far across the water, an island with a wisp of smoke.",
       "clue7": "A tuft of red fox fur bobs on the waves.",
       "clue8": "The fox island shore is close. Someone is there."
+    },
+    "chat": {
+      "open": "Chat",
+      "title": "Chat",
+      "close": "Close chat",
+      "empty": "No messages yet",
+      "placeholder": "Message…",
+      "send": "Send",
+      "unread": "Unread: {n}"
     }
   }
 }

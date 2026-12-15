@@ -208,6 +208,13 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok' && code !== 'cooldown') c.emit('ue', { c: code });
   }
 
+  /** Текст чата: строка до 250 знаков. */
+  @SubscribeMessage('ch')
+  chat(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const code = this.manager.chat(c.id, b);
+    if (code !== 'ok' && code !== 'cooldown') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('y')
   eat(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const code = this.manager.eat(c.id, b);

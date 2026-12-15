@@ -32,6 +32,7 @@ import {
   ROD,
   distToWater,
   NEEDS,
+  CHAT,
   EMOTES,
   JOBS,
   jobSlots,
@@ -1676,6 +1677,25 @@ export class KingdomRoom {
     }
   }
 
+  chatLog: [number, string][] = [];
+  private chatAt = [-1e9, -1e9];
+
+  /** Сообщение чата: чистим от управляющих символов, до CHAT.max знаков, раз в cooldownMs; хранится только в памяти. */
+  chat(uid: string, text: unknown): UseResult {
+    const slot = this.slotOf(uid);
+    const p = this.players[slot];
+    if (!p || !p.online || typeof text !== 'string') return 'bad';
+    // eslint-disable-next-line no-control-regex
+    const clean = text.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, CHAT.max);
+    if (!clean) return 'bad';
+    if (this.time < this.chatAt[slot] + CHAT.cooldownMs) return 'cooldown';
+    this.chatAt[slot] = this.time;
+    this.chatLog.push([slot, clean]);
+    if (this.chatLog.length > CHAT.keep) this.chatLog.shift();
+    this.emit('Ch', slot, clean);
+    return 'ok';
+  }
+
   /** Эмоция игрока над овечкой: рассылаем только номер, не чаще `cooldownMs`. */
   emote(uid: string, id: unknown): UseResult {
     const slot = this.slotOf(uid);
@@ -3088,6 +3108,7 @@ export class KingdomRoom {
       clock: Math.round(this.clockBase),
       story: this.story15,
       rod: this.rod,
+      chat: this.chatLog.map((m) => [m[0], m[1]]),
       clues: this.clues,
       boarded: this.boarded,
       boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360)] : null,

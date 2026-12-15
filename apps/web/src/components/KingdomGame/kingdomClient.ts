@@ -168,6 +168,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("fs");
   }
 
+  /** Сообщение чата (до 250 знаков; лимиты и чистку делает сервер). */
+  chat(text: string) {
+    if (this.socket.connected && this.joined) this.socket.emit("ch", text.slice(0, 250));
+  }
+
   /** Показать эмоцию над овечкой: только номер. */
   emote(id: number) {
     if (this.socket.connected && this.joined) this.socket.emit("em", [id]);

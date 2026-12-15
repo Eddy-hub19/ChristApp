@@ -68,6 +68,8 @@ interface GoalView {
 }
 
 interface Hud {
+  /** Сколько сообщений чата прислали другие игроки (для индикатора непрочитанных). */
+  chatOther: number;
   /** Лодка: 0 нет кнопки, 1 сесть, 2 выйти. Рыбалка: 0 нет, 1 забросить, 2 ждём поклёвку, 3 клюёт. */
   boatBtn: number;
   fishBtn: number;
@@ -100,7 +102,7 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { boatBtn: 0, fishBtn: 0, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { chatOther: 0, boatBtn: 0, fishBtn: 0, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
   for (const c of ["a", "p", "b", "r"]) {
@@ -147,7 +149,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const fs = w.me ? w.fishing.get(w.me.slot) : undefined;
   const boatBtn = w.me && w.me.hp > 0 ? (w.me.boat ? (w.canLeave() ? 2 : 0) : w.canBoard() ? 1 : 0) : 0;
   const fishBtn = w.canFish() || fs ? (fs ? (fs.st === 2 ? 3 : 2) : 1) : 0;
-  return { ...clock, boatBtn, fishBtn, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  return { ...clock, chatOther: w.chatOther, boatBtn, fishBtn, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -209,6 +211,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
   const [bagOpen, setBagOpen] = useState(false);
   const [emoteOpen, setEmoteOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatText, setChatText] = useState("");
+  const [chatSeen, setChatSeen] = useState(0);
+  const [kb, setKb] = useState(0);
+  const chatEnd = useRef<HTMLDivElement | null>(null);
+  const chatSentAt = useRef(0);
   const emoteAt = useRef(0);
   const [bagCode, setBagCode] = useState<string | null>(null);
   const [bagN, setBagN] = useState(1);
@@ -508,9 +516,45 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     else applyInput(dx, dy, 1);
   }, [applyInput]);
 
+  // мобильная клавиатура: поднимаем окно чата над ней
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!vv || !chatOpen) {
+      setKb(0);
+      return;
+    }
+    const on = () => setKb(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)));
+    on();
+    vv.addEventListener("resize", on);
+    vv.addEventListener("scroll", on);
+    return () => {
+      vv.removeEventListener("resize", on);
+      vv.removeEventListener("scroll", on);
+    };
+  }, [chatOpen]);
+
+  useEffect(() => {
+    if (chatOpen) {
+      setChatSeen(hud.chatOther);
+      chatEnd.current?.scrollIntoView({ block: "end" });
+    }
+  }, [chatOpen, hud.chatOther]);
+
+  const sendChat = useCallback(() => {
+    const text = chatText.trim();
+    const nowT = performance.now();
+    if (!text || nowT - chatSentAt.current < 700) return;
+    chatSentAt.current = nowT;
+    clientRef.current?.chat(text);
+    setChatText("");
+  }, [chatText]);
+
   useEffect(() => {
     if (screen !== "world" || phase !== "playing") return;
     const down = (e: KeyboardEvent) => {
+      // пока печатаем в чате, игровые горячие клавиши отключены
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
       if (e.code === "KeyE") {
         if (!e.repeat) toggleSword();
         return;
@@ -1168,10 +1212,55 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         <button type="button" className={`${styles.pill} ${styles.pillBtn}`} title={t("hud.emote")} aria-label={t("hud.emote")} aria-expanded={emoteOpen} onClick={() => { setEmoteOpen((v) => !v); setBagOpen(false); }}>
           <span aria-hidden>😊</span>
         </button>
+        <button type="button" className={`${styles.pill} ${styles.pillBtn} ${styles.chatToggle}`} title={t("chat.open")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
+          <span aria-hidden>💬</span>
+          {!chatOpen && hud.chatOther > chatSeen ? <i className={styles.chatDot} aria-label={t("chat.unread", { n: hud.chatOther - chatSeen })}>{Math.min(9, hud.chatOther - chatSeen)}</i> : null}
+        </button>
         <button type="button" className={styles.hudBtn} onClick={() => setScreen("chapters")} aria-label={t("chapters.open")}>
           <BookOpen size={18} />
         </button>
       </div>
+
+      {chatOpen ? (
+        <div className={styles.chat} style={{ bottom: kb }} role="dialog" aria-label={t("chat.title")} onPointerDown={(e) => e.stopPropagation()}>
+          <div className={styles.chatHead}>
+            <b>{t("chat.title")}</b>
+            <button type="button" aria-label={t("chat.close")} onClick={() => setChatOpen(false)}>
+              ✕
+            </button>
+          </div>
+          <div className={styles.chatLog} aria-live="polite">
+            {(worldRef.current?.chat ?? []).length === 0 ? <p className={styles.chatEmpty}>{t("chat.empty")}</p> : null}
+            {(worldRef.current?.chat ?? []).map((m, i) => (
+              <p key={i} className={m.slot === worldRef.current?.you ? styles.chatMine : undefined}>
+                <b>{worldRef.current?.players[m.slot]?.name ?? "?"}</b> {m.text}
+              </p>
+            ))}
+            <div ref={chatEnd} />
+          </div>
+          <form
+            className={styles.chatForm}
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendChat();
+            }}
+          >
+            <input
+              value={chatText}
+              maxLength={250}
+              enterKeyHint="send"
+              autoComplete="off"
+              placeholder={t("chat.placeholder")}
+              aria-label={t("chat.placeholder")}
+              onChange={(e) => setChatText(e.target.value)}
+              onKeyDown={(e) => e.stopPropagation()}
+            />
+            <button type="submit" disabled={!chatText.trim()} aria-label={t("chat.send")}>
+              ➤
+            </button>
+          </form>
+        </div>
+      ) : null}
 
       {emoteOpen ? (
         <div className={styles.emotes} role="dialog" aria-label={t("hud.emote")} onPointerDown={(e) => e.stopPropagation()}>
