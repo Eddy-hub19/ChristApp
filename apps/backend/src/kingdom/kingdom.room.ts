@@ -26,6 +26,7 @@ import {
   TRAP,
   BOAT,
   BOAT_DOCK,
+  CART,
   CLUES,
   FISH,
   NAV,
@@ -75,7 +76,7 @@ import {
   type SiteDef,
 } from './kingdom.config';
 import { bedStage, mushroomSpots } from './kingdom.island';
-import { generateMap, guardPatrol, insideRects, lairRoute, moveWithin, nodeActive, residentPos, territoryAt, walkRects, type GameMap, type NodeKind } from './kingdom.map';
+import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, lairRoute, moveWithin, nodeActive, residentPos, territoryAt, walkRects, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
 /**
@@ -86,6 +87,7 @@ import type { Rect } from './kingdom.config';
 
 const CODE_TO_RES: Record<string, ResType> = { w: 'wood', s: 'stone', f: 'food', i: 'iron' };
 const TOOL_COUNT = TOOLS.names.length;
+const SAWMILL_SITE = SITES.findIndex((site) => site.type === 'sawmill');
 const SWORD = 0;
 const AXE = 1;
 const PICK = 2;
@@ -135,6 +137,7 @@ export interface Player {
   emoteAt: number;
   /** Лодка: 0 на суше, 1 пилот, 2 пассажир. */
   boat: number;
+  cart: 0 | 1 | 2;
   /** Рыбалка: 1 ждёт поклёвку, 2 поклёвка (подсекай до until); точка заброса. */
   fish: { st: number; at: number; until: number; x: number; y: number } | null;
   hurtAt: number;
@@ -329,6 +332,13 @@ export interface Bed {
   w: number;
 }
 
+interface LandCart {
+  x: number;
+  y: number;
+  ang: number;
+  cargo: string[];
+}
+
 /** Що пишемо в БД (JSON): лише зміни відносно карти за seed і мінімум про гравців. Вовки не зберігаються. Нові поля - необовʼязкові (формат MVP читається). */
 export interface PersistedRoom {
   v: 1;
@@ -360,6 +370,7 @@ export interface PersistedRoom {
   /** 1.2, этап 3Б: удочка, лодка [x, y, угол°], выходили ли в плавание, найденные места (биты). Нет в старых сохранениях. */
   rod?: boolean;
   boat?: [number, number, number];
+  cart?: LandCart;
   boarded?: boolean;
   clues?: number;
   /** 1.2, этап 3В: зоны, где охрана лисиц побеждена (биты), грядки [культура, вспахано, рост, мс до конца полива], инструменты огорода (биты 1 мотыга, 2 лейка, 4 ножницы), грибы - мс до отрастания.  */
@@ -390,6 +401,7 @@ export interface Snapshot {
   w: number[][];
   /** Стражники [id, x, y, hp, состояние, режим]: только пока кто-то в бою/лечится (патруль клиент считает сам). */
   g?: number[][];
+  ct?: [number, number, number, number];
   /** Лисы-враги [id, вид, x, y, hp, цель-слот]: только пока на острове кто-то есть. */
   fx?: number[][];
   e?: WorldEvent[];
@@ -523,6 +535,9 @@ export class KingdomRoom {
   story15 = 0;
   /** 1.2, этап 3Б: удочка (одна на королевство), лодка (максимум одна), был ли выход в плавание, найденные места (биты CLUES). */
   rod = false;
+  cart?: LandCart;
+  private cartMoving = false;
+  private cartChanged = false;
   boatBuilt = false;
   boarded = false;
   clues = 0;
@@ -659,6 +674,15 @@ export class KingdomRoom {
       room.boatBuilt = true;
       room.boat = { x: ok ? bx : BOAT_DOCK.x, y: ok ? by : BOAT_DOCK.y, ang: (ba * Math.PI) / 180 };
     }
+    if (p.cart && room.sites[SAWMILL_SITE].built) {
+      const { x, y, ang, cargo } = p.cart;
+      const position = cartPositionClear(room.walk, room.sites, x, y) ? { x, y } : room.cartParking(SITES[SAWMILL_SITE]);
+      if (position) room.cart = {
+        ...position,
+        ang: Number.isFinite(ang) ? ang : Math.PI,
+        cargo: Array.isArray(cargo) ? cargo.slice(0, CART.cap).filter((code) => room.codeUnlocked(code)) : [],
+      };
+    }
     // пассажиры лодки живут вместе с лодкой: нет лодки - ждут на острове (никто не теряется)
     if (!room.boatBuilt) for (const r of room.residents) if (r.st === RES_BOAT) r.st = RES_WAIT;
     room.foxCleared = (p.foxCleared ?? 0) & 3;
@@ -727,6 +751,7 @@ export class KingdomRoom {
       story15: this.story15 >= 2 ? this.story15 : undefined,
       rod: this.rod || undefined,
       boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360)] : undefined,
+      cart: this.cart && { ...this.cart, cargo: [...this.cart.cargo] },
       boarded: this.boarded || undefined,
       clues: this.clues || undefined,
       foxCleared: this.foxCleared || undefined,
@@ -761,6 +786,7 @@ export class KingdomRoom {
       deadUntil: 0,
       emoteAt: -1e9,
       boat: 0,
+      cart: 0,
       fish: null,
       hurtAt: -1e9,
       regenAt: 0,
@@ -965,6 +991,7 @@ export class KingdomRoom {
     const i = this.slotOf(uid);
     if (i < 0) return false;
     this.dropSeat(this.players[i]);
+    this.leaveCart(this.players[i]);
     this.players.splice(i, 1);
     this.dirty = true;
     return true;
@@ -977,6 +1004,7 @@ export class KingdomRoom {
     if (!online) {
       p.pw = 0;
       this.dropSeat(p);
+      this.leaveCart(p);
       this.cancelFish(p, 0);
     } else if (!insideRects(p.x, p.y, this.walk) && this.boatBuilt && !p.boat && Math.hypot(this.boat.x - p.x, this.boat.y - p.y) <= BOAT.boardRange * 1.5) {
       // вернулся в воду рядом с лодкой (рестарт сервера в плавании): садится обратно, иначе его вытянет на берег
@@ -998,7 +1026,7 @@ export class KingdomRoom {
     if (!p || !p.online) return;
     if (!Number.isFinite(ang) || !Number.isFinite(pw)) return;
     p.ang = ang;
-    p.pw = Math.max(0, Math.min(1, pw));
+    p.pw = p.cart === 2 ? 0 : Math.max(0, Math.min(1, pw));
     p.inAt = this.time;
   }
 
@@ -1020,6 +1048,7 @@ export class KingdomRoom {
     this.tick++;
     const T = this.time;
     this.regrow(T);
+    this.stepCart(dt, T);
     for (const p of this.players) if (p.online) this.stepPlayer(p, dt, T);
     this.stepWolves(dt, T);
     this.stepGuards(dt, T);
@@ -1066,6 +1095,10 @@ export class KingdomRoom {
       return;
     }
     const stunned = T < p.stunUntil;
+    if (p.cart) {
+      if (!stunned) this.autoAttack(p, T);
+      return;
+    }
     if (!insideRects(p.x, p.y, this.walk)) this.pullIn(p);
     if (!stunned && p.pw > 0) {
       const sp = C.speed * p.speedMul * p.pw * (dt / 1000);
@@ -1189,6 +1222,7 @@ export class KingdomRoom {
               st.level = 1;
               this.structInit(id);
               this.emit('B', id);
+              this.moveCartOffBuilding(id);
               this.syncHomes();
               this.emitCap(capBefore);
               this.signals.push({ kind: 'built', siteId: id });
@@ -1438,6 +1472,7 @@ export class KingdomRoom {
     const def = SITES[siteId];
     const st = this.sites[siteId];
     if (!st.built) return 'locked';
+    if (op === 'c+' || op === 'c-') return def.type === 'storage' ? this.transferCart(p, def, op, a) : 'bad';
     if (Math.hypot(def.x - p.x, def.y - p.y) > this.reach(siteId) + 20) return 'far';
     switch (op) {
       case 'D':
@@ -1467,6 +1502,8 @@ export class KingdomRoom {
         return def.type === 'dock' ? this.makeRod() : 'bad';
       case 'B':
         return def.type === 'dock' ? this.buildBoat() : 'bad';
+      case 'C':
+        return def.type === 'sawmill' ? this.buildCart(siteId, p) : 'bad';
       case 'T':
       case 'S':
       case 'A':
@@ -1480,7 +1517,7 @@ export class KingdomRoom {
   }
 
   private codeUnlocked(code: unknown): code is string {
-    return typeof code === 'string' && code in STORE_RES && STORE_RES[code].unlockChapter <= this.chapter;
+    return typeof code === 'string' && Object.hasOwn(STORE_RES, code) && STORE_RES[code].unlockChapter <= this.chapter;
   }
 
   private putToStore(p: Player, only?: unknown): UseResult {
@@ -1610,6 +1647,177 @@ export class KingdomRoom {
     return 'ok';
   }
 
+  private cartParking(near: SiteDef, direction = Math.PI): { x: number; y: number } | undefined {
+    for (const extra of [8, 35, 70, 115]) {
+      const radius = SOLID_RADIUS[near.type] + CART.radius + extra;
+      for (let side = 0; side < 8; side++) {
+        const ang = direction + side * (Math.PI / 4);
+        const x = near.x + Math.cos(ang) * radius;
+        const y = near.y + Math.sin(ang) * radius;
+        if (cartPositionClear(this.walk, this.sites, x, y)) return { x, y };
+      }
+    }
+  }
+
+  private moveCartOffBuilding(siteId: number) {
+    const cart = this.cart;
+    if (!cart || cartPositionClear(this.walk, this.sites, cart.x, cart.y)) return;
+    const position = this.cartParking(SITES[siteId]) ?? this.cartParking(SITES[SAWMILL_SITE]);
+    if (!position) return;
+    Object.assign(cart, position);
+    this.cartMoving = false;
+    this.placeCartRiders(cart);
+    this.dirty = true;
+  }
+
+  private buildCart(siteId: number, player: Player): UseResult {
+    if (this.cart) return 'cap';
+    if (this.sites[siteId].level < CART.millLevel) return 'locked';
+    const cost: [ResType, number][] = [['wood', CART.cost.w], ['iron', CART.cost.i]];
+    if (!this.canPay(cost)) return 'poor';
+    const site = SITES[siteId];
+    const direction = Math.atan2(player.y - site.y, player.x - site.x);
+    const position = this.cartParking(site, direction);
+    if (!position) return 'none';
+    this.pay(cost);
+    this.cart = { ...position, ang: direction, cargo: [] };
+    this.cartCargoChanged(this.cart);
+    return 'ok';
+  }
+
+  private cartPose(cart: LandCart): [number, number, number, number] {
+    return [Math.round(cart.x), Math.round(cart.y), Math.round((cart.ang * 180) / Math.PI), this.cartMoving ? 1 : 0];
+  }
+
+  private cartCargoChanged(cart: LandCart) {
+    this.dirty = true;
+    this.emit('Ct', cart.cargo.join(''));
+  }
+
+  private cartDriver() {
+    return this.players.find((p) => p.online && p.cart === 1);
+  }
+
+  cartAct(uid: string, action: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    const cart = this.cart;
+    if (!p?.online || p.boat || p.deadUntil > 0) return 'bad';
+    if (!cart) return 'locked';
+    if (Math.hypot(p.x - cart.x, p.y - cart.y) > CART.boardRange) return 'far';
+    switch (action) {
+      case 'seat': {
+        if (p.cart) {
+          this.leaveCart(p);
+          return 'ok';
+        }
+        p.cart = this.cartDriver() ? 2 : 1;
+        p.pw = 0;
+        this.cancelFish(p, 0);
+        this.placeCartRiders(cart);
+        return 'ok';
+      }
+      case 'drive':
+        if (p.cart !== 2 || this.cartDriver()) return 'bad';
+        p.cart = 1;
+        p.pw = 0;
+        this.placeCartRiders(cart);
+        return 'ok';
+      case 'swap': {
+        const passenger = this.players.find((q) => q.online && q.cart === 2);
+        if (p.cart !== 1 || !passenger) return 'bad';
+        p.cart = 2;
+        passenger.cart = 1;
+        p.pw = passenger.pw = 0;
+        this.cartMoving = false;
+        this.placeCartRiders(cart);
+        return 'ok';
+      }
+      case 'pack': {
+        const free = CART.cap - cart.cargo.length;
+        if (!free) return 'cap';
+        const load = p.carry.filter((code) => this.codeUnlocked(code)).slice(0, free);
+        if (!load.length) return 'none';
+        for (const code of load) p.carry.splice(p.carry.indexOf(code), 1);
+        cart.cargo.push(...load);
+        this.cartCargoChanged(cart);
+        this.posDirty = true;
+        return 'ok';
+      }
+      default:
+        return 'bad';
+    }
+  }
+
+  private transferCart(p: Player, store: SiteDef, op: 'c+' | 'c-', code: unknown): UseResult {
+    const cart = this.cart;
+    if (!cart) return 'locked';
+    if (p.boat || Math.hypot(cart.x - p.x, cart.y - p.y) > CART.boardRange ||
+      Math.hypot(cart.x - store.x, cart.y - store.y) > CART.storeRange) return 'far';
+    if (op === 'c+') {
+      if (!this.codeUnlocked(code)) return 'bad';
+      const have = this.store[code] ?? 0;
+      if (!have) return 'none';
+      const n = Math.min(CART.cap - cart.cargo.length, have);
+      if (!n) return 'cap';
+      for (let i = 0; i < n; i++) cart.cargo.push(code);
+      this.setStore(code, have - n);
+    } else {
+      if (!cart.cargo.length) return 'none';
+      const n = Math.min(this.storeCap() - this.storeTotal(), cart.cargo.length);
+      if (n <= 0) return 'cap';
+      const contents = new Map<string, number>();
+      for (const item of cart.cargo.splice(0, n)) contents.set(item, (contents.get(item) ?? 0) + 1);
+      for (const [item, quantity] of contents) this.setStore(item, (this.store[item] ?? 0) + quantity);
+    }
+    this.cartCargoChanged(cart);
+    return 'ok';
+  }
+
+  private placeCartRiders(cart: LandCart) {
+    for (const p of this.players) {
+      if (p.cart === 1) [p.x, p.y] = cartPusherPoint(this.walk, this.sites, cart.x, cart.y, cart.ang);
+      else if (p.cart === 2) [p.x, p.y] = [cart.x, cart.y];
+    }
+    this.posDirty = true;
+    this.cartChanged = true;
+  }
+
+  private leaveCart(p: Player) {
+    const cart = this.cart;
+    if (!cart || !p.cart) return;
+    if (p.cart === 1) this.cartMoving = false;
+    p.cart = 0;
+    p.pw = 0;
+    for (const side of [1, -1]) {
+      const x = cart.x - Math.sin(cart.ang) * side * CART.pushOffset;
+      const y = cart.y + Math.cos(cart.ang) * side * CART.pushOffset;
+      if (!cartPositionClear(this.walk, this.sites, x, y, 0)) continue;
+      [p.x, p.y] = [x, y];
+      break;
+    }
+    this.cartChanged = true;
+    this.posDirty = true;
+    this.dirty = true;
+  }
+
+  private stepCart(dt: number, T: number) {
+    const cart = this.cart;
+    const driver = this.cartDriver();
+    if (this.cartMoving) this.cartChanged = true;
+    this.cartMoving = false;
+    if (!cart || !driver || driver.deadUntil > 0 || driver.stunUntil > T ||
+      T - driver.inAt > KINGDOM.player.inputTimeoutMs || driver.pw <= 0) return;
+    const step = KINGDOM.player.speed * driver.speedMul * CART.speedMul * driver.pw * dt / 1000;
+    const [x, y] = moveCart(this.walk, this.sites, cart.x, cart.y, cart.x + Math.cos(driver.ang) * step, cart.y + Math.sin(driver.ang) * step);
+    if (x === cart.x && y === cart.y) return;
+    cart.ang = Math.atan2(y - cart.y, x - cart.x);
+    cart.x = x;
+    cart.y = y;
+    this.cartMoving = true;
+    this.placeCartRiders(cart);
+    this.dirty = true;
+  }
+
   /** Лодка строится у причала один раз (максимум одна на королевство). */
   private buildBoat(): UseResult {
     if (this.boatBuilt) return 'bad';
@@ -1631,7 +1839,7 @@ export class KingdomRoom {
   /** Сесть в лодку / выйти на берег. Выйти можно только у берега: в открытой воде - отказ. */
   boardToggle(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (!p || !p.online || p.deadUntil > 0 || p.cart) return 'bad';
     if (p.boat) return this.leaveBoat(p);
     if (!this.boatBuilt) return 'locked';
     if (Math.hypot(this.boat.x - p.x, this.boat.y - p.y) > BOAT.boardRange) return 'far';
@@ -1726,7 +1934,7 @@ export class KingdomRoom {
   /** Рыбалка: бросок / подсечка / вытащить. Работает с берега, причала и лодки, если вода рядом. */
   fishAct(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (!p || !p.online || p.deadUntil > 0 || p.cart) return 'bad';
     if (p.fish) {
       if (p.fish.st === 2) return this.hookFish(p);
       this.cancelFish(p, 1);
@@ -1912,11 +2120,13 @@ export class KingdomRoom {
       p.carry = [];
       p.pw = 0;
       p.deadUntil = T + C.respawnMs;
+      this.leaveCart(p);
       this.emit('D', this.slotIndex(p));
       return;
     }
     p.stunUntil = T + C.biteStunMs;
     const d = Math.hypot(p.x - fx, p.y - fy) || 1;
+    if (p.cart) return;
     [p.x, p.y] = moveWithin(this.walk, p.x, p.y, p.x + ((p.x - fx) / d) * C.biteKnockback, p.y + ((p.y - fy) / d) * C.biteKnockback);
   }
 
@@ -2760,6 +2970,7 @@ export class KingdomRoom {
       p.carry = [];
       p.pw = 0;
       p.deadUntil = T + C.respawnMs;
+      this.leaveCart(p);
       this.emit('D', this.slotIndex(p));
       if (w.trap) {
         // гибель в Великой ловушке: альфа залечивает раны (бесплатные респавны не дают победы без последствий)
@@ -2770,6 +2981,7 @@ export class KingdomRoom {
     }
     p.stunUntil = T + C.biteStunMs;
     p.carry.length = Math.max(0, p.carry.length - C.biteLoss * (w.boss || w.kind === 'alpha' ? 2 : 1));
+    if (p.cart) return;
     const dx = p.x - w.x;
     const dy = p.y - w.y;
     const d = Math.hypot(dx, dy) || 1;
@@ -3547,7 +3759,7 @@ export class KingdomRoom {
   snapshot(): Snapshot | null {
     const moving = this.players.some((p) => p.online && p.pw > 0 && this.time >= p.stunUntil);
     const guardsLive = this.guardDirty || this.guards.some((g) => g.mode === 1);
-    const active = moving || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || this.foxLive;
+    const active = moving || this.cartChanged || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || this.foxLive;
     this.lastMoving = moving;
     if (!active && this.time - this.lastSentAt < KINGDOM.keepaliveMs) return null;
     this.lastSentAt = this.time;
@@ -3565,9 +3777,12 @@ export class KingdomRoom {
         p.armed ? 1 : 0,
         p.hp,
         p.boat,
+        p.cart,
       ]),
       w: this.wolves.map((w) => [w.id, Math.round(w.x), Math.round(w.y), w.hp, this.wolfCode(w)]),
     };
+    if (this.cart) snap.ct = this.cartPose(this.cart);
+    this.cartChanged = false;
     if (this.foxLive || this.foxes.length) snap.fx = this.foxes.map((f) => [f.id, f.kind, Math.round(f.x), Math.round(f.y), Math.ceil(f.hp), f.target]);
     if (guardsLive) {
       snap.g = this.guardRows();
@@ -3613,6 +3828,7 @@ export class KingdomRoom {
       clues: this.clues,
       boarded: this.boarded,
       boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360)] : null,
+      cart: this.cart && { pose: this.cartPose(this.cart), cargo: this.cart.cargo.join('') },
       life: { ...this.life },
       residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st, r.hp, r.lair, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(0, Math.round(r.until - this.time)) : 0, r.carrier, Math.round(r.food), Math.round(r.water), r.job, r.cell, r.shornUntil > this.time ? Math.round(r.shornUntil - this.time) : 0]),
       guards: this.guardRows(),
@@ -3637,6 +3853,7 @@ export class KingdomRoom {
       p.armed ? 1 : 0,
       p.hp,
       p.boat,
+      p.cart,
     ]);
   }
 }

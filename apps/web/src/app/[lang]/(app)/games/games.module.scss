@@ -96,6 +96,12 @@
   box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.6);
 }
 
+.artKingdom {
+  aspect-ratio: 244 / 200;
+  object-fit: cover;
+  object-position: center 57%;
+}
+
 .cardBody {
   display: flex;
   flex-direction: column;

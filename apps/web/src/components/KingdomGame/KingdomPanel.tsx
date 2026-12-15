@@ -32,6 +32,7 @@ import {
   RES_WOUNDED,
   marketGet,
   BOAT,
+  CART,
   ROD,
   GARDEN,
   RES_WAIT,
@@ -65,6 +66,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const [get, setGet] = useState("s");
   const [lots, setLots] = useState(1);
   const [cat, setCat] = useState<StoreCategory>("build");
+  const [cartResource, setCartResource] = useState<StoreCode>("w");
   useEffect(() => {
     const id = setInterval(() => setNowMs(performance.now()), 250);
     return () => clearInterval(id);
@@ -106,6 +108,24 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
         <button type="button" className={styles.primary} disabled={world.carried === 0} onClick={() => onUse(site, "D")}>
           {t("panel.depositAll")} ({world.carried})
         </button>
+        {world.cart && world.cartAtStore() ? (
+          <div className={styles.cartCargo}>
+            <b>{t("cart.cargo", { n: world.cart.cargo.length, max: CART.cap })}</b>
+            <select aria-label={t("cart.resource")} value={cartResource} onChange={(e) => setCartResource(e.currentTarget.value as StoreCode)}>
+              {list.map(({ code }) => (
+                <option key={code} value={code}>
+                  {RES_EMOJI[code]} {t(`res.${code}`)} ({world.store[code] ?? 0})
+                </option>
+              ))}
+            </select>
+            <button type="button" className={styles.small} disabled={world.cart.cargo.length >= CART.cap || !world.store[cartResource]} onClick={() => onUse(site, "c+", cartResource)}>
+              {t("cart.load")}
+            </button>
+            <button type="button" className={styles.small} disabled={!world.cart.cargo.length || world.stored >= world.storeCap} onClick={() => onUse(site, "c-")}>
+              {t("cart.unload")}
+            </button>
+          </div>
+        ) : null}
         <div className={styles.tabs} role="tablist">
           {STORE_CATEGORIES.map((k) => (
             <button key={k} type="button" role="tab" aria-selected={cat === k} className={`${styles.tab} ${cat === k ? styles.tabOn : ""}`} onClick={() => setCat(k)}>
@@ -536,7 +556,25 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     switch (def.type) {
       case "market":
         return <p className={styles.line}>{t("panel.trades", { n: world.stats.trade })}</p>;
-      case "sawmill":
+      case "sawmill": {
+        const cost = Object.entries(CART.cost);
+        return (
+          <>
+            <p className={styles.line}>{t("panel.stock", { n: st.stock })} · {t("panel.sawmillInfo")}</p>
+            {world.cart ? (
+              <p className={styles.line}>{t("cart.built")}</p>
+            ) : (
+              <div className={styles.cartCargo}>
+                <button type="button" className={styles.small} disabled={st.level < CART.millLevel || cost.some(([code, n]) => (world.store[code] ?? 0) < n)} onClick={() => onUse(site, "C")}>
+                  {t("cart.build")}
+                </button>
+                {costRow(cost)}
+                {st.level < CART.millLevel ? <small className={styles.dim}>{t("cart.millLevel", { n: CART.millLevel })}</small> : null}
+              </div>
+            )}
+          </>
+        );
+      }
       case "farm":
       case "bakery":
         return (

@@ -3,6 +3,8 @@
 <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c4a63"/><stop offset=".6" stop-color="#3b5f5a"/><stop offset="1" stop-color="#2f5a35"/></linearGradient>
 <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9bfc9"/><stop offset="1" stop-color="#8d95a3"/></linearGradient>
 <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#e9a826"/></linearGradient>
+<radialGradient id="face" gradientUnits="userSpaceOnUse" cx="-4" cy="6" r="35"><stop offset="0" stop-color="#fff9eb"/><stop offset=".72" stop-color="#fff2dc"/><stop offset="1" stop-color="#e6caa3"/></radialGradient>
+<radialGradient id="cheek" cx="50%" cy="45%" r="65%"><stop offset="0" stop-color="#ee948b"/><stop offset="1" stop-color="#f7b8ac"/></radialGradient>
 </defs>
 <rect width="244" height="200" fill="url(#bg)"/>
 <!-- замок позади -->
@@ -30,12 +32,17 @@
 <circle cx="-40" cy="0" r="17"/><circle cx="40" cy="2" r="17"/>
 </g>
 <ellipse cx="0" cy="8" rx="38" ry="34" fill="#fffaf0" stroke="#e8dcc6" stroke-width="1.4"/>
-<ellipse cx="0" cy="12" rx="30" ry="25" fill="#fff2dc"/>
-<ellipse cx="-17" cy="16" rx="7" ry="4.5" fill="#f7a9a0" opacity=".75"/>
-<ellipse cx="17" cy="16" rx="7" ry="4.5" fill="#f7a9a0" opacity=".75"/>
-<path d="M-18 6q6-7 12 0" fill="none" stroke="#3a2a22" stroke-width="3" stroke-linecap="round"/>
-<path d="M6 6q6-7 12 0" fill="none" stroke="#3a2a22" stroke-width="3" stroke-linecap="round"/>
-<path d="M-6 17q6 6 12 0" fill="none" stroke="#3a2a22" stroke-width="2.6" stroke-linecap="round"/>
+<ellipse cx="0" cy="12" rx="30" ry="25" fill="url(#face)"/>
+<g transform="rotate(-13 0 12)">
+<ellipse cx="-17" cy="16" rx="7.4" ry="5.7" fill="url(#cheek)" opacity=".78"/>
+<ellipse cx="17" cy="15" rx="6.4" ry="5.1" fill="url(#cheek)" opacity=".86"/>
+<path d="M-18 9c1.4-6.5 9.7-6.5 10.4-.2" fill="none" stroke="#33251e" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M8 8.7c1.2-5.8 8.2-6.8 10.8-2.6" fill="none" stroke="#33251e" stroke-width="3" stroke-linecap="round"/>
+<ellipse cx="12.8" cy="8.4" rx="3.5" ry="3.35" fill="#33251e"/>
+<circle cx="13.8" cy="7.1" r="1.15" fill="#fff9eb"/>
+<path d="M-.5 12.6c.9-.5 3.2-.6 4.2 0 1 .6-.6 2.7-2.1 2.7S-1.5 13.2-.5 12.6z" fill="#483026"/>
+<path d="M1.6 15.1v1.7c-1.2 2.2-4 2.5-5.5.5m5.5-.5c1.2 2.2 4 2.5 5.5.2" fill="none" stroke="#483026" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
 <!-- корона -->
 <path d="M-22-44l6-20 10 12 6-16 6 16 10-12 6 20z" fill="url(#gold)" stroke="#b9801a" stroke-width="1.6" stroke-linejoin="round"/>
 <circle cx="-16" cy="-66" r="3" fill="#ffe27a" stroke="#b9801a" stroke-width="1"/><circle cx="0" cy="-70" r="3" fill="#ffe27a" stroke="#b9801a" stroke-width="1"/><circle cx="16" cy="-66" r="3" fill="#ffe27a" stroke="#b9801a" stroke-width="1"/>

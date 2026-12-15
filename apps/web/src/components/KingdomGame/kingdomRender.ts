@@ -2,6 +2,7 @@ import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawBanks, drawBoat, drawFishing, drawWater } from "./kingdomWater";
+import { drawCart } from "./kingdomCart";
 import { drawFox, drawGarden, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { SKINS } from "../FlockMiniGame/flockSkins";
@@ -261,10 +262,11 @@ export class KingdomRenderer {
       this.add(def.x + def.y + 1, 1, id, null);
     }
     for (const p of world.players) {
-      if (!p || !p.online) continue;
+      if (!p || !p.online || (p.cart && world.cart)) continue;
       this.add(p.x + p.y + 2, 2, p.slot, p);
     }
     if (world.boat.built) this.add(world.boat.x + world.boat.y + 1.5, 9, 0, null);
+    if (world.cart) this.add(world.cart.x + world.cart.y + 2, 10, 0, null);
     for (const w of world.wolves.values()) this.add(w.x + w.y + 2, 3, w.id, w);
     const srvT = world.srvNow(now);
     const shown = world.shownResidents();
@@ -383,6 +385,9 @@ export class KingdomRenderer {
         break;
       case 9:
         drawBoat(this.ctx, (x, y) => this.scrPt(x, y), this.zoom, world.boat.x, world.boat.y, world.boat.sang, now);
+        break;
+      case 10:
+        this.landCart(world, A, now);
         break;
       case 5:
         this.lair(world, A, it.i, now);
@@ -754,14 +759,46 @@ export class KingdomRenderer {
     c.fill();
   }
 
-  private sheep(A: Assets, p: PlayerView, mine: boolean, now: number, world: KingdomWorld) {
+  private landCart(world: KingdomWorld, A: Assets, now: number) {
+    const cart = world.cart;
+    if (!cart) return;
+    const { X, Y } = this.scr(cart.x, cart.y);
+    if (X < -150 || Y < -170 || X > this.W + 150 || Y > this.H + 170) return;
+    const driver = world.players.find((p) => p?.online && p.cart === 1);
+    const passenger = world.players.find((p) => p?.online && p.cart === 2);
+    const driverBehind = driver && driver.x + driver.y < cart.x + cart.y;
+    if (driverBehind) this.sheep(A, driver, driver.slot === world.you, now, world);
+    const lamp = drawCart(this.ctx, (x, y) => this.scrPt(x, y), this.zoom, cart, (lift) => {
+      if (passenger) this.sheep(A, passenger, passenger.slot === world.you, now, world, lift);
+    });
+    if (driver && !driverBehind) this.sheep(A, driver, driver.slot === world.you, now, world);
+    if (world.nightK > 0.18) {
+      this.lights.push(() => {
+        const c = this.ctx;
+        const z = this.zoom;
+        const glow = c.createRadialGradient(lamp.X, lamp.Y, 0, lamp.X, lamp.Y, 20 * z);
+        glow.addColorStop(0, "rgba(255,197,90,0.65)");
+        glow.addColorStop(1, "rgba(255,175,61,0)");
+        c.save();
+        c.globalAlpha = Math.min(1, (world.nightK - 0.18) * 3);
+        c.fillStyle = glow;
+        c.fillRect(lamp.X - 20 * z, lamp.Y - 20 * z, 40 * z, 40 * z);
+        c.fillStyle = "#ffe6a2";
+        c.fillRect(lamp.X - 1.8 * z, lamp.Y - 2.5 * z, 3.6 * z, 5 * z);
+        c.restore();
+      });
+    }
+  }
+
+  private sheep(A: Assets, p: PlayerView, mine: boolean, now: number, world: KingdomWorld, lift = 0) {
     const c = this.ctx;
     const z = this.zoom;
-    const { X, Y } = this.scr(p.x, p.y);
+    const { X, Y: ground } = this.scr(p.x, p.y);
+    const Y = ground - lift * z;
     if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) return;
-    const r = SHEEP_R * z;
-    this.shadowAt(X, Y, r);
-    const ang = this.screenAngle(p.ang);
+    const r = SHEEP_R * z * (lift ? 0.78 : 1);
+    if (!lift) this.shadowAt(X, Y, r);
+    const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? p.ang : p.ang);
     const dead = p.hp <= 0;
     c.save();
     if (dead) c.globalAlpha = 0.28;

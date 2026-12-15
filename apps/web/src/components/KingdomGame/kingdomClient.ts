@@ -59,7 +59,10 @@ export class KingdomClient {
       o.onWelcome(w, re);
     });
     s.on("s", (m: SnapshotMsg) => o.onSnapshot(m));
-    s.on("pk", (m: { skin: number; body: number; speed: number }) => o.onPerks?.(m));
+    s.on("pk", (m: { skin: number; body: number; speed: number }) => {
+      if (this.entry) this.entry.body.skin = m.skin;
+      o.onPerks?.(m);
+    });
     s.on("pj", (m: Parameters<KingdomClientOpts["onPartner"]>[0]) => o.onPartner(m));
     s.on("r", (m: Parameters<KingdomClientOpts["onReward"]>[0]) => o.onReward(m));
     s.on("ue", (m: { c?: string }) => o.onUseError?.(m?.c ?? "bad"));
@@ -164,6 +167,10 @@ export class KingdomClient {
   /** Сесть в лодку / выйти на берег (сервер сам решает по положению). */
   board() {
     if (this.socket.connected && this.joined) this.socket.emit("bd");
+  }
+
+  cart(action: "seat" | "drive" | "swap" | "pack") {
+    if (this.socket.connected && this.joined) this.socket.emit("ct", action);
   }
 
   /** Рыбалка: бросить / подсечь / смотать (сервер решает по состоянию). */

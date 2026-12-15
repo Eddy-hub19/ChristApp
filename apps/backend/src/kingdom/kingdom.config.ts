@@ -736,6 +736,17 @@ export function scaled(n: number, solo: boolean): number {
 export const NAV: Rect[] = [{ x0: 1100, y0: 1625, x1: 1740, y1: 2690 }];
 /** Место стоянки лодки сразу за причалом. */
 export const BOAT_DOCK = { x: 1330, y: 1670 } as const;
+export const CART = {
+  speedMul: 1.4,
+  cap: 30,
+  cost: { w: 20, i: 5 },
+  millLevel: 2,
+  radius: 32,
+  pushOffset: 43,
+  boardRange: 90,
+  storeRange: 158,
+} as const;
+
 export const BOAT = {
   speed: 150,
   /** Скорость поворота корпуса, рад/с. */

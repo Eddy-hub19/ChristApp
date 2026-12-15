@@ -1,9 +1,9 @@
-import { Activity, BarChart3, Bell, Clapperboard, Gamepad2, Gauge, Puzzle, Users, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Bell, Clapperboard, Gamepad2, Gauge, LayoutTemplate, Puzzle, Users, type LucideIcon } from "lucide-react";
 
 /** Разделы админки в порядке показа. «Обзор» первый и открывается по умолчанию. */
-export type AdminTab = "overview" | "users" | "stats" | "processes" | "flock" | "puzzles" | "watch" | "push";
+export type AdminTab = "overview" | "users" | "stats" | "processes" | "flock" | "puzzles" | "watch" | "push" | "promo";
 
-export const ADMIN_TABS: AdminTab[] = ["overview", "users", "stats", "processes", "flock", "puzzles", "watch", "push"];
+export const ADMIN_TABS: AdminTab[] = ["overview", "users", "stats", "processes", "flock", "puzzles", "watch", "push", "promo"];
 export const DEFAULT_ADMIN_TAB: AdminTab = "overview";
 
 /** Название параметра в адресе: /admin?tab=users. */
@@ -18,6 +18,7 @@ export const ADMIN_TAB_ICONS: Record<AdminTab, LucideIcon> = {
   puzzles: Puzzle,
   watch: Clapperboard,
   push: Bell,
+  promo: LayoutTemplate,
 };
 
 /** Подпись под заголовком «Админ» для каждого раздела (только русский). */
@@ -30,6 +31,7 @@ export const ADMIN_TAB_SUBTITLES: Record<AdminTab, string> = {
   puzzles: "Картинки для пазлов",
   watch: "Комнаты совместного просмотра",
   push: "Окно «Что нового» и объявления",
+  promo: "Карточки над списком чатов",
 };
 
 /** Раздел из значения адреса; неизвестное значение (и старые адреса без параметра) открывают «Обзор». */

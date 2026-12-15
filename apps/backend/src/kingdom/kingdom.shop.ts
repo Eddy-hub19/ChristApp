@@ -13,8 +13,8 @@ export const SHOP = {
   bodyPrice: [0, 30, 30] as readonly number[],
 } as const;
 
-/** VIP-скины королевства (вне нумерации «Отары»): «Паук-герой», «Ниндзя», «Герой-акробат». Видны и доступны только при isVip. */
-export const VIP_SKINS: readonly number[] = [100, 101, 102];
+/** VIP-скины королевства вне нумерации «Отары». Порядок совпадает с коллекциями в kingdomCostumes.ts. */
+export const VIP_SKINS: readonly number[] = [101, 103, 104, 105, 106, 107, 100, 108, 102];
 export const isVipSkin = (id: number) => VIP_SKINS.includes(id);
 
 const fail = (code: string, extra = {}) => new BadRequestException({ code, ...extra });

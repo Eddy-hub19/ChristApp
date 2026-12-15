@@ -1365,46 +1365,140 @@ html[data-theme="light"] .chatListSection {
   }
 }
 
-:global(html[data-design="v2"]) .promoKingdom {
-  background: linear-gradient(160deg, #2b3f73 0%, #4a3a78 55%, #7a4a6e 100%);
+/* Постер игры: картинка во весь фон, снизу затемнение под текст, сверху значок «Новое». */
+:global(html[data-design="v2"]) .promoFlock {
+  align-content: end;
+  justify-items: start;
+  text-align: left;
+  min-height: 124px;
+  background-size: cover;
+  background-position: center;
+  animation: promoFade 0.5s ease both;
+
+  .promoTitle {
+    font-size: 15px;
+  }
 }
 
-/* «Библия»: спокойный синий фон, только значок. */
-:global(html[data-design="v2"]) .promoRadio {
-  align-content: center;
-  gap: 6px;
-  border-color: rgba(170, 205, 240, 0.4);
-  background: linear-gradient(180deg, #14304f 0%, #0d2238 100%);
+:global(html[data-design="v2"]) .promoKingdom {
+  background-position: center 55%;
+  border-color: rgba(255, 214, 120, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 6px 18px rgba(233, 168, 38, 0.22);
+}
+
+.promoBadge {
+  display: none;
+}
+
+:global(html[data-design="v2"]) .promoBadge {
+  display: inline-block;
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe27a, #e9a826);
+  color: #4a2f00;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes promoFade {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:global(html[data-design="v2"]) .promoSection {
+  --promo-accent: #ffc690;
+  --promo-base: #2a1020;
+
+  isolation: isolate;
+  grid-template-areas: "art" "title" "text";
+  grid-template-rows: 1fr auto auto;
+  justify-items: start;
+  gap: 5px;
+  min-height: 124px;
+  text-align: start;
+  border-color: color-mix(in srgb, var(--promo-accent) 45%, transparent);
+  background-color: var(--promo-base);
+  background-position: 72% 50%;
+  background-size: cover;
+  animation: promoFade 0.5s ease both;
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(7, 13, 22, 0.72), rgba(7, 13, 22, 0.38) 55%, rgba(7, 13, 22, 0.06)),
+      linear-gradient(0deg, rgba(7, 13, 22, 0.82), transparent 67%);
+  }
+
+  &[data-promo-section="bible"] {
+    --promo-accent: #ebd49c;
+    --promo-base: #172719;
+  }
+
+  &[data-promo-section="memorize"] {
+    --promo-accent: #efc2e6;
+    --promo-base: #2b1830;
+  }
+
+  &[data-promo-section="music"] {
+    --promo-accent: #bfe8ec;
+    --promo-base: #092933;
+  }
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--promo-accent);
+  }
 
   .promoTitle,
   .promoText {
     color: #fff;
-    text-shadow: 0 1px 3px rgba(6, 18, 36, 0.75);
+    text-shadow: 0 1px 4px #030810;
   }
 
-  &:hover {
-    border-color: rgba(200, 225, 250, 0.75);
+  .promoTitle {
+    font-size: 15px;
+    white-space: normal;
   }
-}
 
-:global(html[data-design="v2"]) .promoRadio .promoArt {
-  color: #ffe9b8;
-}
+  .promoText {
+    color: #f2f3f6;
+  }
 
-.radioWaves {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    transition: none;
+  }
 }
 
 :global(html[data-design="v2"]) .promoArt {
   grid-area: art;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  margin-top: 4px;
-  color: var(--v2-title);
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid color-mix(in srgb, var(--promo-accent) 52%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--promo-base) 84%, transparent);
+  color: var(--promo-accent);
 }
 
 :global(html[data-design="v2"]) .promoTitle {

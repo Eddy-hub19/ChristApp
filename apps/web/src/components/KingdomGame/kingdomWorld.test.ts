@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KingdomWorld, type WelcomeMsg } from "./kingdomWorld";
-import { SITES, SPAWN, USE_ENTER, USE_EXIT, USE_SLACK, reachOf } from "./kingdomMap";
+import { CART, SITES, SPAWN, USE_ENTER, USE_EXIT, USE_SLACK, reachOf } from "./kingdomMap";
 
 const welcome = (over: Partial<WelcomeMsg> = {}): WelcomeMsg => ({
   v: 1, seed: 12345, world: 1600, tickHz: 10, you: 0, chapter: 1, cap: 12, speed: 120, code: "ABC234",
@@ -11,6 +11,37 @@ const welcome = (over: Partial<WelcomeMsg> = {}): WelcomeMsg => ({
 });
 
 describe("KingdomWorld", () => {
+  it("predicts the pusher's input and keeps the passenger and cargo with the cart after a role change", () => {
+    const start = [SPAWN.x, SPAWN.y] as const;
+    const w = new KingdomWorld(welcome({
+      cart: { pose: [...start, 0, 0], cargo: "w" },
+      snap: [
+        [0, start[0] - CART.pushOffset, start[1], 0, 0, 1, "", 0, 1, 10, 0, 1],
+        [1, ...start, 0, 0, 1, "", 0, 1, 10, 0, 2],
+      ],
+    }), 0);
+    w.setInput(0, 1);
+    w.update(100);
+    expect(w.cart!.x).toBeCloseTo(start[0] + 120 * CART.speedMul / 10);
+    expect(w.players[1].x).toBe(w.cart!.x);
+
+    const parked = start[0] + 22;
+    w.applySnapshot({
+      t: 2,
+      ct: [parked, start[1], 0, 0],
+      p: [
+        [0, parked, start[1], 0, 0, 1, "", 0, 1, 10, 0, 2],
+        [1, parked - CART.pushOffset, start[1], 0, 0, 1, "", 0, 1, 10, 0, 1],
+      ],
+      w: [],
+      e: [["Ct", "wii"]],
+    }, 200);
+    for (let now = 216; now < 800; now += 16) w.update(now);
+    expect(w.cart!.x).toBeCloseTo(parked);
+    expect(w.me!.x).toBe(w.cart!.x);
+    expect(w.cart!.cargo).toBe("wii");
+  });
+
   it("welcome: карта по seed + изменения узлов и площадок (wood -> w)", () => {
     const w = new KingdomWorld(welcome({ nodes: [[3, 2]] }), 0);
     expect(w.map.nodes.length).toBe(206);

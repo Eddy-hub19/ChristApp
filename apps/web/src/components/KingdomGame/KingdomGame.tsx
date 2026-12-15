@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, Check, ChevronDown, ChevronUp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
@@ -10,7 +10,7 @@ import { canUseWebShare, copyText, shareInvite } from "@/lib/flockInviteShare";
 import { useRefreshWallet } from "@/hooks/useWallet";
 import RubyBalance from "@/components/RubyBalance/RubyBalance";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
-import SkinPreview from "./kingdomSkins";
+import SkinPreview, { isVipSkin } from "./kingdomSkins";
 import KingdomShop from "./KingdomShop";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { joystickDir } from "../FlockMiniGame/flockInputMath";
@@ -29,7 +29,7 @@ import {
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
-import { RES_FOX } from "./kingdomMap";
+import { CART, RES_FOX, SITE_STORAGE } from "./kingdomMap";
 import { CAMPAIGN_DONE, CHAPTERS, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { playSfx, setSoundOn, soundOn, unlockSound } from "./kingdomSound";
@@ -80,6 +80,7 @@ interface Hud {
   /** Лодка: 0 нет кнопки, 1 сесть, 2 выйти. Рыбалка: 0 нет, 1 забросить, 2 ждём поклёвку, 3 клюёт. */
   boatBtn: number;
   fishBtn: number;
+  cart: { seat: "push" | "ride" | "leave"; role: "drive" | "swap" | null; cargo: number; pack: boolean; unload: boolean } | null;
   carried: number;
   /** Игровые часы: номер дня, «ЧЧ:ММ», открыт ли рынок, ночь ли. */
   day: number;
@@ -109,7 +110,7 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { freeBtn: false, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { freeBtn: false, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
   for (const c of ["a", "p", "b", "r"]) {
@@ -156,7 +157,14 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const fs = w.me ? w.fishing.get(w.me.slot) : undefined;
   const boatBtn = w.me && w.me.hp > 0 ? (w.me.boat ? (w.canLeave() ? 2 : 0) : w.canBoard() ? 1 : 0) : 0;
   const fishBtn = w.canFish() || fs ? (fs ? (fs.st === 2 ? 3 : 2) : 1) : 0;
-  return { ...clock, freeBtn: w.canFree(), ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  const cart: Hud["cart"] = w.cart && me && w.atCart() ? {
+    seat: me.cart ? "leave" : partner?.cart === 1 ? "ride" : "push",
+    role: me.cart === 2 && partner?.cart !== 1 ? "drive" : me.cart === 1 && partner?.cart === 2 ? "swap" : null,
+    cargo: w.cart.cargo.length,
+    pack: w.carried > 0 && w.cart.cargo.length < CART.cap,
+    unload: w.cart.cargo.length > 0 && w.cartAtStore() && w.stored < w.storeCap,
+  } : null;
+  return { ...clock, freeBtn: w.canFree(), ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -214,7 +222,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [copied, setCopied] = useState(false);
   const [taskOpen, setTaskOpen] = useState(true);
   const [partnerOpen, setPartnerOpen] = useState(false);
-  const [partnerDismissed, setPartnerDismissed] = useState(false);
   const [done, setDone] = useState<DoneInfo | null>(null);
   const paidRef = useRef(new Map<number, number>());
   const [loaded, setLoaded] = useState(false);
@@ -260,6 +267,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   useHintRef.current = t("panel.useHint");
   const worldRef = useRef<KingdomWorld | null>(null);
   const rendererRef = useRef<KingdomRenderer | null>(null);
+  const guideRef = useRef<HTMLDialogElement | null>(null);
   const skinRef = useRef(0);
   const keysRef = useRef(new Set<string>());
   const joyRef = useRef<{ id: number; bx: number; by: number } | null>(null);
@@ -780,7 +788,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     );
   };
 
-  const partnerMissing = screen === "world" && !soloMode && !hud.partnerOnline;
 
   // ---------------- экраны ----------------
   // ---- действия лобби ----
@@ -985,10 +992,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           <div className={styles.skinLine}>
             <SkinPreview skinId={skin} size={64} />
             <div className={styles.skinCol}>
-              <p className={styles.label}>{t("chooseSheep")}</p>
+              <p className={styles.label}>{isVipSkin(skin) ? t(`shop.skinName.${skin}`) : t("chooseSheep")}</p>
               <div className={styles.skinRow} role="radiogroup" aria-label={t("chooseSheep")}>
                 {skins.map((id) => (
-                  <button key={id} type="button" role="radio" aria-checked={id === skin} className={`${styles.skin} ${id === skin ? styles.skinOn : ""}`} onClick={() => setSkin(id)}>
+                  <button key={id} type="button" role="radio" aria-checked={id === skin} aria-label={isVipSkin(id) ? t(`shop.skinName.${id}`) : undefined} title={isVipSkin(id) ? t(`shop.skinName.${id}`) : undefined} className={`${styles.skin} ${id === skin ? styles.skinOn : ""}`} onClick={() => setSkin(id)}>
                     <SkinPreview skinId={id} size={40} />
                   </button>
                 ))}
@@ -1038,12 +1045,38 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             </button>
           </div>
 
-          <button type="button" className={styles.linkBtn} onClick={() => setScreen("chapters")}>
-            <BookOpen size={16} /> {t("chapters.open")}
-          </button>
+          <div className={styles.lobbyLinks}>
+            <button type="button" className={styles.linkBtn} onClick={() => setScreen("chapters")}>
+              <BookOpen size={16} /> {t("chapters.open")}
+            </button>
+            <button type="button" className={styles.linkBtn} onClick={() => guideRef.current?.showModal()}>
+              <CircleHelp size={16} /> {t("guide.title")}
+            </button>
+          </div>
         </div>
       </div>
 
+      <dialog ref={guideRef} className={styles.guide} aria-labelledby="kingdom-guide-title">
+        <div className={styles.lobbyHead}>
+          <h2 id="kingdom-guide-title">{t("guide.title")}</h2>
+          <form method="dialog">
+            <button type="submit" className={styles.iconBtn} aria-label={t("close")}>
+              <X size={20} />
+            </button>
+          </form>
+        </div>
+        <div className={styles.guideBody}>
+          <p>{t("guide.purpose")}</p>
+          <ul>
+            {(["move", "build", "defend", "coop"] as const).map((topic) => (
+              <li key={topic}>
+                <b>{t(`guide.${topic}.title`)}</b>
+                <p>{t(`guide.${topic}.text`)}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </dialog>
       {dialog ? renderDialog(dialog) : null}
     </div>
   );
@@ -1237,6 +1270,24 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           🎣 {t(hud.fishBtn === 1 ? "hud.fishCast" : hud.fishBtn === 2 ? "hud.fishWait" : "hud.fishHook")}
         </button>
       ) : null}
+      {hud.cart ? (
+        <div
+          className={styles.cartActions}
+          style={{ bottom: `calc(max(22px, env(safe-area-inset-bottom, 0px)) + ${hud.passengers ? 392 : hud.shearId ? 356 : hud.ferryBtn ? 310 : hud.freeBtn ? 264 : hud.fishBtn ? 218 : hud.boatBtn ? 172 : 126}px)` }}
+        >
+          <button type="button" onClick={() => clientRef.current?.cart("seat")}>
+            {t(`cart.${hud.cart.seat}`)}
+          </button>
+          {hud.cart.role ? (
+            <button type="button" onClick={() => hud.cart?.role && clientRef.current?.cart(hud.cart.role)}>
+              {t(`cart.${hud.cart.role}`)}
+            </button>
+          ) : null}
+          {hud.cart.pack ? <button type="button" onClick={() => clientRef.current?.cart("pack")}>{t("cart.pack")}</button> : null}
+          {hud.cart.unload ? <button type="button" onClick={() => onUse(SITE_STORAGE, "c-")}>{t("cart.unload")}</button> : null}
+          <span className={styles.pill}>{t("cart.cargo", { n: hud.cart.cargo, max: CART.cap })}</span>
+        </div>
+      ) : null}
       <button
         type="button"
         className={styles.swordBtn}
@@ -1347,7 +1398,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           onWallet={refreshWallet}
           onChanged={(sk) => {
             if (sk !== undefined) setSkin(sk);
-            clientRef.current?.refreshPerks(sk);
+            clientRef.current?.refreshPerks(sk ?? worldRef.current?.me?.skin);
           }}
         />
       ) : null}
@@ -1422,46 +1473,44 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         );
       })() : null}
 
-      {partnerMissing && !partnerDismissed ? (
-        partnerOpen ? (
-          <div className={styles.waiting}>
-            <div className={styles.waitHead}>
-              <b>{hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}</b>
-              <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerOpen(false)} aria-label={t("partner.hide")}>
-                <ChevronDown size={16} />
-              </button>
-              <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerDismissed(true)} aria-label={t("partner.close")}>
-                <X size={16} />
-              </button>
-            </div>
-            <span>{t("hud.waitingSub")}</span>
-            <div className={styles.inviteBtns}>
-              <b className={styles.code}>{roomCode}</b>
-              <button type="button" className={styles.secondary} onClick={doCopy}>
-                {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? t("share.copied") : t("share.copy")}
-              </button>
-              {canUseWebShare() ? (
-                <button type="button" className={styles.secondary} onClick={doShare}>
-                  <Share2 size={16} /> {t("share.share")}
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ) : (
-          <button type="button" className={styles.waitPill} onClick={() => setPartnerOpen(true)} aria-label={t("partner.show")}>
-            <Users size={14} /> {hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")} <ChevronUp size={14} />
-            <span
-              role="button"
-              tabIndex={0}
-              className={styles.waitX}
-              aria-label={t("partner.close")}
-              onClick={(e) => { e.stopPropagation(); setPartnerDismissed(true); }}
-              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); setPartnerDismissed(true); } }}
-            >
-              <X size={14} />
-            </span>
+      {screen === "world" && !soloMode ? (
+        <>
+          <button
+            type="button"
+            className={`${styles.partnerBtn} ${clockHidden ? styles.partnerBtnLow : ""}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setPartnerOpen((v) => !v)}
+            aria-expanded={partnerOpen}
+            aria-label={t("partner.show")}
+            title={hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}
+          >
+            <Users size={16} />
+            <b>{hud.partnerOnline ? "2/2" : "1/2"}</b>
+            <span className={`${styles.partnerDot} ${hud.partnerOnline ? styles.partnerDotOn : ""}`} aria-hidden />
           </button>
-        )
+          {partnerOpen ? (
+            <div className={styles.waiting} onPointerDown={(e) => e.stopPropagation()}>
+              <div className={styles.waitHead}>
+                <b>{hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}</b>
+                <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerOpen(false)} aria-label={t("partner.close")}>
+                  <X size={16} />
+                </button>
+              </div>
+              {hud.partnerOnline ? null : <span>{t("hud.waitingSub")}</span>}
+              <div className={styles.inviteBtns}>
+                <b className={styles.code}>{roomCode}</b>
+                <button type="button" className={styles.secondary} onClick={doCopy}>
+                  {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? t("share.copied") : t("share.copy")}
+                </button>
+                {canUseWebShare() ? (
+                  <button type="button" className={styles.secondary} onClick={doShare}>
+                    <Share2 size={16} /> {t("share.share")}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </>
       ) : null}
 
       {hud.hp <= 0 ? (

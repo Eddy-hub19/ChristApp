@@ -220,6 +220,12 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
+  @SubscribeMessage('ct')
+  cart(@ConnectedSocket() c: KingdomSocket, @MessageBody() action: unknown) {
+    const code = this.manager.cart(c.id, action);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   /** Рыбалка: бросок, подсечка или вытащить удочку. */
   @SubscribeMessage('fs')
   fish(@ConnectedSocket() c: KingdomSocket) {

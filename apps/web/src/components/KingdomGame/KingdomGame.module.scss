@@ -256,6 +256,49 @@ $grass: #5fae4b;
   cursor: pointer;
 }
 
+.lobbyLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+
+  button {
+    min-height: 40px;
+  }
+}
+
+.guide {
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 20px;
+  background: var(--surface-elevated);
+  color: var(--foreground);
+  overscroll-behavior: contain;
+
+  &::backdrop {
+    background: rgba(0, 0, 0, 0.58);
+  }
+}
+
+.guideBody {
+  padding: 8px 16px 20px;
+  font-size: 14px;
+  line-height: 1.5;
+
+  p {
+    margin: 0;
+  }
+
+  ul {
+    display: grid;
+    gap: 12px;
+    margin: 14px 0 0;
+    padding-left: 20px;
+  }
+}
+
 .chapterList {
   list-style: none;
   margin: 0;
@@ -547,10 +590,9 @@ $grass: #5fae4b;
 .waiting {
   @include flock-glass(16px);
   position: absolute;
-  left: 50%;
-  bottom: max(18px, env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  width: min(420px, calc(100% - 24px));
+  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 92px);
+  left: calc(max(12px, env(safe-area-inset-left, 0px)) + 48px);
+  width: min(320px, calc(100% - 72px));
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -1470,6 +1512,47 @@ $grass: #5fae4b;
   opacity: 0.7;
 }
 
+/* Статус напарника: стеклянная кнопка в левой колонке под часами (иконка, 1/2 или 2/2, точка присутствия). */
+.partnerBtn {
+  @include flock-glass(12px);
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  margin-top: 134px;
+  z-index: 3;
+  width: 40px;
+  padding: 4px 0 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 10px;
+  line-height: 1.15;
+  cursor: pointer;
+  b {
+    font-weight: 800;
+  }
+}
+
+.partnerBtnLow {
+  margin-top: 126px;
+}
+
+.partnerDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8b929c;
+}
+
+.partnerDotOn {
+  background: #3ddc84;
+  box-shadow: 0 0 6px rgba(61, 220, 132, 0.8);
+}
+
 .dim {
   opacity: 0.35;
   filter: grayscale(1);
@@ -1507,6 +1590,33 @@ $grass: #5fae4b;
   background-image: url("/kingdom/emotions.png");
   background-size: 400% 400%;
   background-repeat: no-repeat;
+}
+
+.cartActions {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: min(310px, calc(100vw - 42px));
+  pointer-events: none;
+  z-index: 3;
+
+  button {
+    @include flock-glass(999px);
+    min-height: 38px;
+    padding: 0 12px;
+    border: 0;
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    pointer-events: auto;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
 }
 
 .boatBtn,

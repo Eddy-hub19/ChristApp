@@ -587,6 +587,7 @@
     "procBenchArenaSub": "≈ {ms} ms CPU/s",
     "procBenchHint": "Share of the budget (one Node core ≈ {ms} ms CPU/s). Below ~75% is comfortable; above 100% the arena does not fit, lower maxHumansPerArena. The budget comes from CPU_BUDGET_MS on the server (old name RENDER_CPU_BUDGET_MS also works). The result is kept until the server restarts.",
     "tabPush": "Announcements",
+    "tabPromo": "Promo cards",
     "tabFlock": "Flock",
     "tabOverview": "Overview",
     "flockChatTitle": "Player messages in Flock",
@@ -636,6 +637,18 @@
       "until": "until {time}",
       "stop": "Stop",
       "defaultText": "Winter maps are open in Flock: “Snow Village” and “Winter Frost”. Come and play! ❄️🐑"
+    },
+    "promoCards": {
+      "title": "Cards above the chat list",
+      "hint": "Choose what appears on the left and right. A single selected card stays visible. Multiple cards rotate every 30 minutes.",
+      "left": "Left (games)",
+      "right": "Right (sections)",
+      "snow": "Flock: snow map",
+      "error": "Failed to save",
+      "loading": "Loading settings…",
+      "loadError": "Could not load settings",
+      "retry": "Retry",
+      "saved": "Settings saved"
     },
     "tabBar": {
       "title": "Tab bar",
@@ -865,8 +878,6 @@
       "bibleText": "Read and search verses",
       "bibleCta": "Read",
       "mapSnow": "New map: snow village",
-      "mapTerraces": "New map: sky terraces",
-      "mapTreasure": "New map: treasure island",
       "kingdomTitle": "Sheep Kingdom",
       "kingdomText": "Build and defend together",
       "memorizeTitle": "Memorize",
@@ -3409,6 +3420,41 @@
     "saveFailed": "Your answer wasn't saved. Check your connection."
   },
   "kingdom": {
+    "guide": {
+      "title": "How to play",
+      "purpose": "Build a kingdom and protect your flock from wolves. Complete the current chapter’s goals to unlock new lands and buildings.",
+      "move": {
+        "title": "Move around",
+        "text": "On mobile, touch and drag on the game field to use the joystick. On a computer, use WASD or the arrow keys."
+      },
+      "build": {
+        "title": "Build your first house",
+        "text": "Walk up to a tree to gather wood automatically. Carry it to the first house site to deliver it."
+      },
+      "defend": {
+        "title": "Protect your flock",
+        "text": "When a wolf approaches, tap the sword button or press Space. Later, build towers and recruit guards."
+      },
+      "coop": {
+        "title": "Play solo or with a friend",
+        "text": "Choose a mode when you create a kingdom. To play together, send your friend an invitation or the kingdom code."
+      }
+    },
+    "cart": {
+      "build": "Build handcart",
+      "built": "Handcart built",
+      "millLevel": "Requires a level {n} sawmill",
+      "push": "Push cart",
+      "ride": "Ride in cart",
+      "leave": "Leave cart",
+      "drive": "Take over",
+      "swap": "Swap roles",
+      "pack": "Load from backpack",
+      "load": "Load from storage",
+      "unload": "Unload to storage",
+      "resource": "Resource to load",
+      "cargo": "Cargo {n}/{max}"
+    },
     "title": "Sheep Kingdom",
     "tagline": "Build a kingdom together: gather, carry, build, and fend off the wolves",
     "close": "Close",
@@ -3446,6 +3492,7 @@
       "waiting": "Waiting for a friend",
       "waitingSub": "Send the link or code: the kingdom is built by two, but you can start alone.",
       "partnerAway": "{name} is away",
+      "partnerPresent": "{name} is in the game",
       "sword": "Sword: strike the wolf",
       "sheathe": "Sheathe sword",
       "drawSword": "Draw sword",
@@ -4084,11 +4131,13 @@
       "unread": "Unread: {n}"
     },
     "shop": {
+      "currency": "Rubies",
       "title": "Shop",
       "close": "Close",
       "loading": "Loading…",
       "error": "Something went wrong. Try again",
       "notEnough": "Not enough rubies",
+      "notForRubies": "Not sold for rubies",
       "speed": "Sheep speed",
       "speedLvl": "Level {n} of 3",
       "speedNow": "Now +{n}%",
@@ -4105,9 +4154,15 @@
       "skins": "Skins",
       "vipSkins": "VIP skins",
       "skinName": {
-        "100": "Spider Hero",
-        "101": "Ninja",
-        "102": "Acrobat Hero"
+        "100": "Crimson Weaver",
+        "101": "Ember Scout",
+        "102": "Twilight Acrobat",
+        "103": "Jade Leaf",
+        "104": "Sapphire Spark",
+        "105": "Winter Rime",
+        "106": "Obsidian Ridge",
+        "107": "Turquoise Tide",
+        "108": "Midnight Weaver"
       }
     }
   }

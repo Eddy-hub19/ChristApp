@@ -34,10 +34,12 @@ describe('магазин королевства', () => {
     expect(VIP_SKINS.every(isVipSkin)).toBe(true);
     const a = mkShop({ vip: false });
     expect((await a.shop.state('u')).vipSkins).toEqual([]);
-    expect(await a.shop.canUseVipSkin('u', 100)).toBe(false);
     const b = mkShop({ vip: true });
     expect((await b.shop.state('u')).vipSkins).toEqual([...VIP_SKINS]);
-    expect(await b.shop.canUseVipSkin('u', 100)).toBe(true);
+    for (const id of VIP_SKINS) {
+      expect(await a.shop.canUseVipSkin('u', id)).toBe(false);
+      expect(await b.shop.canUseVipSkin('u', id)).toBe(true);
+    }
     expect(await b.shop.canUseVipSkin('u', 5)).toBe(false);
   });
 
