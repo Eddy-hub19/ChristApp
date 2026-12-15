@@ -18,6 +18,7 @@ permissions:
 jobs:
   prepare:
     name: Verify CI
+
     if: |
       (github.event_name == 'workflow_dispatch' &&
        github.ref == 'refs/heads/main') ||
@@ -28,6 +29,7 @@ jobs:
        github.event.workflow_run.head_repository.full_name == github.repository)
 
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     permissions:
       contents: read
@@ -49,15 +51,25 @@ jobs:
             "repos/$GITHUB_REPOSITORY/branches/main" \
             --jq '.commit.sha')
 
-          test "$SHA" = "$HEAD_SHA"
+          echo "Requested commit: $SHA"
+          echo "Current main: $HEAD_SHA"
+
+          if [ "$SHA" != "$HEAD_SHA" ]; then
+            echo "::error::A newer commit exists in main"
+            exit 1
+          fi
 
           RESULT=$(gh api \
             "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&event=push" \
             --jq '.workflow_runs[0].conclusion // ""')
 
-          test "$RESULT" = "success"
+          if [ "$RESULT" != "success" ]; then
+            echo "::error::CI has not completed successfully"
+            exit 1
+          fi
 
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "CI verified successfully"
 
   build:
     name: Build ARM64 (${{ matrix.target }})
@@ -91,20 +103,23 @@ jobs:
       NEXT_PUBLIC_GTM_ID: ${{ secrets.NEXT_PUBLIC_GTM_ID || vars.NEXT_PUBLIC_GTM_ID }}
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout source code
+        uses: actions/checkout@v6
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
 
       - name: Validate build configuration
         run: |
+          set -euo pipefail
           test -n "$NEXT_PUBLIC_API_URL"
           test -n "$NEXT_PUBLIC_APP_URL"
 
-      - uses: docker/setup-buildx-action@v3
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
       - name: Login to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -114,6 +129,8 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
+          set -euo pipefail
+
           docker buildx bake "$TARGET" \
             --set "$TARGET.platform=linux/arm64" \
             --set "$TARGET.cache-from=type=gha,scope=$TARGET-arm64" \
@@ -147,6 +164,8 @@ jobs:
           SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
+          set -euo pipefail
+
           install -m 700 -d ~/.ssh
 
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
@@ -155,129 +174,230 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/known_hosts
 
+          ssh-keygen -y -f ~/.ssh/id_ed25519 > /dev/null
+
       - name: Deploy production
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           SHA: ${{ needs.prepare.outputs.sha }}
         run: |
-          ssh -o BatchMode=yes \
+          set -euo pipefail
+
+          ssh -T \
+              -o BatchMode=yes \
               -o StrictHostKeyChecking=yes \
               -o IdentitiesOnly=yes \
               -o ConnectTimeout=15 \
               -o ServerAliveInterval=15 \
+              -o ServerAliveCountMax=4 \
               "$DEPLOY_USER@$DEPLOY_HOST" \
-              bash -s -- "$SHA" <<'REMOTE'
+              bash -s -- "$SHA" <<'REMOTE' | tee "$RUNNER_TEMP/deploy.log"
 
           set -euo pipefail
           umask 077
 
-          SHA="$1"
-          IMAGE_TAG="sha-$SHA"
+          main() {
+            SHA="$1"
 
-          cd /root/ChristApp
+            export IMAGE="ghcr.io/eddy-hub19/christapp"
+            export IMAGE_TAG="sha-$SHA"
 
-          exec 9>/var/lock/christapp-deploy.lock
-          flock -n 9
+            cd /root/ChristApp
 
-          echo "Checking repository..."
+            exec 9>/var/lock/christapp-deploy.lock
+            flock -n 9
 
-          test "$(git branch --show-current)" = "main"
-          test -z "$(git status --porcelain --untracked-files=no)"
+            echo "========================================"
+            echo "Deploying ChristApp"
+            echo "Commit: $SHA"
+            echo "Image tag: $IMAGE_TAG"
+            echo "========================================"
 
-          git fetch origin main
+            echo "Checking repository..."
 
-          test "$(git rev-parse origin/main)" = "$SHA"
+            test "$(git branch --show-current)" = "main"
+            test -z "$(git status --porcelain --untracked-files=no)"
+            test -f .env.production
 
-          git merge --ff-only "$SHA"
+            git fetch origin main
 
-          export IMAGE_TAG
+            if [ "$(git rev-parse origin/main)" != "$SHA" ]; then
+              echo "A newer commit exists in main"
+              exit 1
+            fi
 
-          compose() {
-            docker compose \
-              --env-file .env.production \
-              -f docker-compose.prod.yml "$@"
+            git merge --ff-only "$SHA"
+
+            compose() {
+              docker compose \
+                --env-file .env.production \
+                -f docker-compose.prod.yml "$@" </dev/null
+            }
+
+            echo "Validating Docker Compose configuration..."
+
+            compose config --quiet
+
+            echo "Downloading new Docker images..."
+
+            compose pull backend web
+
+            echo "Saving previous image versions..."
+
+            mkdir -p /root/.christapp-deploy
+
+            docker inspect \
+              --format='{{.Config.Image}}' \
+              christapp-prod-backend-1 \
+              christapp-prod-web-1 \
+              > /root/.christapp-deploy/previous-images.txt
+
+            echo "Creating database backup..."
+
+            mkdir -p backups
+
+            BACKUP="backups/pre-deploy-$(date -u +%Y%m%d-%H%M%S).dump"
+
+            compose exec -T db sh -c \
+              'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+              > "$BACKUP.tmp"
+
+            test -s "$BACKUP.tmp"
+
+            echo "Validating database backup archive..."
+
+            DB_CONTAINER="$(compose ps -q db)"
+            test -n "$DB_CONTAINER"
+
+            docker exec -i "$DB_CONTAINER" \
+              pg_restore --list \
+              < "$BACKUP.tmp" > /dev/null
+
+            mv "$BACKUP.tmp" "$BACKUP"
+
+            echo "Database backup created successfully"
+            ls -lh "$BACKUP"
+
+            echo "Applying database migrations..."
+
+            compose run --rm -T \
+              --no-deps \
+              --pull never \
+              migrate
+
+            echo "Database migrations completed"
+
+            echo "Updating backend..."
+
+            compose up -d \
+              --no-deps \
+              --no-build \
+              --pull never \
+              --wait \
+              --wait-timeout 180 \
+              backend
+
+            echo "Backend is healthy"
+
+            echo "Updating frontend..."
+
+            compose up -d \
+              --no-deps \
+              --no-build \
+              --pull never \
+              --wait \
+              --wait-timeout 180 \
+              web
+
+            echo "Frontend is healthy"
+
+            echo "Verifying running image versions..."
+
+            BACKEND_IMAGE=$(docker inspect \
+              --format='{{.Config.Image}}' \
+              christapp-prod-backend-1)
+
+            WEB_IMAGE=$(docker inspect \
+              --format='{{.Config.Image}}' \
+              christapp-prod-web-1)
+
+            test "$BACKEND_IMAGE" = "${IMAGE}-backend:${IMAGE_TAG}"
+            test "$WEB_IMAGE" = "${IMAGE}-web:${IMAGE_TAG}"
+
+            echo "Both containers are running the expected version"
+
+            echo "Checking production API..."
+
+            curl -fsS \
+              --retry 5 \
+              --retry-delay 5 \
+              --max-time 15 \
+              https://christapp.ddns.net/v1/api/health
+
+            printf '\n'
+
+            echo "Checking production website..."
+
+            curl -fsSL \
+              --retry 5 \
+              --retry-delay 5 \
+              --max-time 15 \
+              https://christapp.ddns.net/ \
+              > /dev/null
+
+            echo "Production health checks passed"
+
+            echo "Saving deployed version..."
+
+            if grep -q '^IMAGE_TAG=' .env.production; then
+              sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$IMAGE_TAG/" .env.production
+            else
+              printf '\nIMAGE_TAG=%s\n' "$IMAGE_TAG" >> .env.production
+            fi
+
+            printf '%s\n' "$SHA" \
+              > /root/.christapp-deploy/current-sha
+
+            echo "========================================"
+            echo "Running containers"
+            echo "========================================"
+
+            compose ps
+
+            echo "========================================"
+
+            df -h /
+
+            echo "========================================"
+
+            echo "ChristApp deployment successful!"
           }
 
-          compose config --quiet
-
-          echo "Downloading images..."
-          compose pull backend web
-
-          echo "Saving previous image versions..."
-
-          mkdir -p /root/.christapp-deploy
-
-          docker inspect \
-            --format='{{.Config.Image}}' \
-            christapp-prod-backend-1 \
-            christapp-prod-web-1 \
-            > /root/.christapp-deploy/previous-images.txt
-
-          echo "Creating database backup..."
-
-          mkdir -p backups
-
-          BACKUP="backups/pre-deploy-$(date -u +%Y%m%d-%H%M%S).dump"
-
-          compose exec -T db sh -c \
-            'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-            > "$BACKUP.tmp"
-
-          test -s "$BACKUP.tmp"
-          mv "$BACKUP.tmp" "$BACKUP"
-
-          echo "Applying database migrations..."
-
-          compose run --rm --no-deps --pull never migrate
-
-          echo "Updating backend..."
-
-          compose up -d \
-            --no-deps \
-            --no-build \
-            --pull never \
-            --wait \
-            --wait-timeout 180 \
-            backend
-
-          echo "Updating frontend..."
-
-          compose up -d \
-            --no-deps \
-            --no-build \
-            --pull never \
-            --wait \
-            --wait-timeout 180 \
-            web
-
-          echo "Checking production health..."
-
-          curl -fsS \
-            --retry 5 \
-            --retry-delay 5 \
-            --max-time 15 \
-            https://christapp.ddns.net/v1/api/health
-
-          curl -fsSL \
-            --retry 5 \
-            --max-time 15 \
-            https://christapp.ddns.net/ \
-            > /dev/null
-
-          echo "Saving deployed version..."
-
-          if grep -q '^IMAGE_TAG=' .env.production; then
-            sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=$IMAGE_TAG/" .env.production
-          else
-            printf '\nIMAGE_TAG=%s\n' "$IMAGE_TAG" >> .env.production
-          fi
-
-          printf '%s\n' "$SHA" \
-            > /root/.christapp-deploy/current-sha
-
-          compose ps
-
-          echo "ChristApp deployment successful!"
+          main "$@" </dev/null
 
           REMOTE
+
+          if ! grep -Fxq \
+            'ChristApp deployment successful!' \
+            "$RUNNER_TEMP/deploy.log"; then
+            echo "::error::Deployment did not reach the final verification step"
+            exit 1
+          fi
+
+      - name: Deployment summary
+        env:
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          {
+            echo "## ChristApp deployment successful"
+            echo ""
+            echo "- Commit: $SHA"
+            echo "- Architecture: ARM64"
+            echo "- Database backup: completed"
+            echo "- Migrations: completed"
+            echo "- Backend: healthy"
+            echo "- Frontend: healthy"
+            echo "- Production health check: passed"
+            echo "- Website: https://christapp.ddns.net"
+          } >> "$GITHUB_STEP_SUMMARY"
