@@ -391,12 +391,17 @@ export class KingdomManager {
    * Удаление/сброс. Соло и кооператив без партнёра - решает владелец; кооператив с партнёром - нужно согласие обоих:
    * первый запрос ставит `pending`, второй участник тем же действием подтверждает.
    */
-  async requestRemove(userId: string, code: string, action: PendingAction): Promise<OpResult> {
+  async requestRemove(userId: string, code: string, action: PendingAction, force = false): Promise<OpResult> {
     const r = await this.memberRow(userId, code);
     if ('error' in r) return { ok: false, error: r.error };
     const row = r.row;
     const owner = row.ownerId === userId;
     const alone = row.mode === 'solo' || !row.guestId;
+    // админ удаляет сразу, без согласия партнёра
+    if (force) {
+      await this.perform(row, action);
+      return { ok: true, status: 'done' };
+    }
     if (alone) {
       if (!owner) return { ok: false, error: 'forbidden' };
       await this.perform(row, action);

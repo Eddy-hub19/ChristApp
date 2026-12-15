@@ -2,6 +2,7 @@ import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoun
 import type { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
 import { NUM_SKINS, isLobbyHiddenSkin, isPaidSkin, isSelectableSkin } from 'src/flock/flock.config';
+import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
 import { KingdomShopService } from './kingdom.shop';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -114,7 +115,7 @@ export class KingdomController {
 
   @Post(':code/delete')
   async remove(@Req() req: Request, @Param('code') code: string) {
-    return this.out(await this.gateway.manager.requestRemove(this.uid(req), this.code(code), 'delete'));
+    return this.out(await this.gateway.manager.requestRemove(this.uid(req), this.code(code), 'delete', isAdminDashboardUsername((req.user as { username?: string }).username)));
   }
 
   @Post(':code/reset')
