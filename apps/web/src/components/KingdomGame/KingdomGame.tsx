@@ -214,6 +214,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [copied, setCopied] = useState(false);
   const [taskOpen, setTaskOpen] = useState(true);
   const [partnerOpen, setPartnerOpen] = useState(false);
+  const [partnerDismissed, setPartnerDismissed] = useState(false);
   const [done, setDone] = useState<DoneInfo | null>(null);
   const paidRef = useRef(new Map<number, number>());
   const [loaded, setLoaded] = useState(false);
@@ -574,7 +575,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   /** Новое сообщение от другого игрока: тихий «динь». */
   const chatOtherPrev = useRef(0);
   useEffect(() => {
-    if (hud.chatOther > chatOtherPrev.current && chatOtherPrev.current > 0) playSfx("chatIn");
+    if (hud.chatOther > chatOtherPrev.current) playSfx("chatIn");
     chatOtherPrev.current = hud.chatOther;
   }, [hud.chatOther]);
 
@@ -1421,13 +1422,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         );
       })() : null}
 
-      {partnerMissing ? (
+      {partnerMissing && !partnerDismissed ? (
         partnerOpen ? (
           <div className={styles.waiting}>
             <div className={styles.waitHead}>
               <b>{hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}</b>
               <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerOpen(false)} aria-label={t("partner.hide")}>
                 <ChevronDown size={16} />
+              </button>
+              <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerDismissed(true)} aria-label={t("partner.close")}>
+                <X size={16} />
               </button>
             </div>
             <span>{t("hud.waitingSub")}</span>
@@ -1446,6 +1450,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         ) : (
           <button type="button" className={styles.waitPill} onClick={() => setPartnerOpen(true)} aria-label={t("partner.show")}>
             <Users size={14} /> {hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")} <ChevronUp size={14} />
+            <span
+              role="button"
+              tabIndex={0}
+              className={styles.waitX}
+              aria-label={t("partner.close")}
+              onClick={(e) => { e.stopPropagation(); setPartnerDismissed(true); }}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); setPartnerDismissed(true); } }}
+            >
+              <X size={14} />
+            </span>
           </button>
         )
       ) : null}

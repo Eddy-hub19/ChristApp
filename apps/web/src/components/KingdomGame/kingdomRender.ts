@@ -154,7 +154,7 @@ export class KingdomRenderer {
         garden: gardenSprite(),
       },
       lair: lairSprite(),
-      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c"].map((c) => [c, resIcon(c)])),
+      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l"].map((c) => [c, resIcon(c)])),
       apples: [0, 1, 2].map((v) => fruitTreeSprite("apple", v, true)),
       pears: [0, 1, 2].map((v) => fruitTreeSprite("pear", v, true)),
       berries: [0, 1, 2].map((v) => berryBushSprite(v, true)),

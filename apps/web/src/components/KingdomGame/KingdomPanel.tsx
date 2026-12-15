@@ -227,9 +227,10 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
                   💧 {Math.round(r.water)}
                 </span>
               </div>
+              {r.hp < hpMax && !away ? <p className={styles.dim}>🩹 {t("panel.pp_healHint")}</p> : null}
               <div className={styles.folkAct}>
                 <button type="button" className={styles.small} disabled={!hasFood || away} onClick={() => onUse(site, "F", r.id)}>
-                  {t("panel.pp_feed")}
+                  {r.hp < hpMax ? `🩹 ${t("panel.pp_heal")}` : t("panel.pp_feed")}
                 </button>
                 <button type="button" className={styles.small} disabled={!hasWater || away} onClick={() => onUse(site, "W", r.id)}>
                   {t("panel.pp_water")}

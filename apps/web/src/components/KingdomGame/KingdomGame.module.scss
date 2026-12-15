@@ -632,6 +632,15 @@ $grass: #5fae4b;
   touch-action: auto;
 }
 
+.waitX {
+  display: grid;
+  place-items: center;
+  margin-left: 4px;
+  padding: 4px;
+  border-radius: 50%;
+  opacity: 0.8;
+}
+
 .waitHead {
   display: flex;
   align-items: center;
