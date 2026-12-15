@@ -166,6 +166,7 @@ describe('этап 3: похищение', () => {
     expect(res.carrier).toBe(0);
     expect(r.stats.kk).toBe(1);
     expect(r.stats.resc).toBe(1);
+    expect(r.stats.protected).toBe(1);
     expect(r.residents.filter((x) => x.id === res.id).length).toBe(1);
   });
 
@@ -203,6 +204,7 @@ describe('этап 3: похищение', () => {
     run(r, LAIR.holdMs + 600);
     expect(res.st).toBe(RES_OK);
     expect(r.stats.resc).toBe(1);
+    expect(r.stats.protected).toBe(1);
   });
 
   it('по таймеру пленник превращается в проклятого волка; победа над ним возвращает того же жителя домой', () => {
@@ -390,7 +392,7 @@ describe('этап 3: игровой прогон глав 11-15', () => {
         }
       });
       hooks();
-      if (process.env.K3LOG && Math.round(r.time) % 30000 < DT) console.log(r.time / 1000, 'resc', r.stats.resc, 'miss', (r as any).scriptMiss, 'cap', (r as any).captives(), 'cd', (((r as any).cdUntil - r.time) / 1000) | 0, 'kid', ((r as any).kidnapAt - r.time) / 1000 | 0, r.wolves.map((w) => w.kind + (w.windup ? 'W' : '') + (w.carry ? 'C' : '')).join(','), 'ok', r.residents.filter((x) => x.st === 0).length);
+      if (process.env.K3LOG && Math.round(r.time) % 30000 < DT) console.log(r.time / 1000, 'resc', r.stats.resc, 'protected', r.stats.protected, 'cap', (r as any).captives(), 'cd', (((r as any).cdUntil - r.time) / 1000) | 0, 'kid', ((r as any).kidnapAt - r.time) / 1000 | 0, r.wolves.map((w) => w.kind + (w.windup ? 'W' : '') + (w.carry ? 'C' : '')).join(','), 'ok', r.residents.filter((x) => x.st === 0).length);
       r.step(DT);
       r.snapshot();
     }
@@ -399,7 +401,7 @@ describe('этап 3: игровой прогон глав 11-15', () => {
   const progressed = (r: KingdomRoom, from: number) => r.chapter > from;
 
   for (const mode of ['coop', 'solo'] as const) {
-    it(`глава 11 проходится (${mode}) обучающими похищениями`, () => {
+    it(`глава 11 проходится (${mode}) защитой от похитителей`, () => {
       const r = setup(mode, 11);
       play(r, 600_000, () => progressed(r, 11));
       expect(r.chapter).toBe(12);
@@ -422,7 +424,7 @@ describe('этап 3: игровой прогон глав 11-15', () => {
       expect(r.chapter).toBe(13);
     });
 
-    it(`глава 13 (${mode}): темный остров, спасение трёх`, () => {
+    it(`глава 13 (${mode}): темный остров, защита от похитителей`, () => {
       const r = setup(mode, 13);
       expect(insideRects(LAIRS[1].x, LAIRS[1].y, walkRects(13))).toBe(true);
       play(r, 900_000, () => progressed(r, 13));
@@ -544,19 +546,30 @@ describe('этап 3: полировка', () => {
     expect((r as any).captives()).toBeGreaterThan(0);
   });
 
-  it('после двух промахов обязательный похититель не срывается: «!» 3 секунды, удар по нему не помогает, цель не зависает', () => {
-    const r = setup('coop', 11);
-    put(r, 'a', 100, 100);
-    put(r, 'b', 100, 100);
-    (r as any).scriptMiss = 2;
-    (r as any).kidnapAt = r.time + 100;
-    run(r, 400);
-    expect(r.residents.some((x) => x.st === RES_TAKEN)).toBe(false); // сразу не хватает
-    let w = r.wolves.find((x) => x.kind === 'kidnapper')!;
-    run(r, 12_000, () => {
-      w = r.wolves.find((x) => x.kind === 'kidnapper' && x.windup) ?? w;
-    });
-    expect(r.residents.some((x) => x.st === RES_TAKEN)).toBe(true);
+  it('повторный срыв захвата и спасение из логова после перезапуска не засчитывают того же волка снова', () => {
+    const r = setup('coop', 13);
+    quiet(r);
+    const resident = resOf(r);
+    const wolf = mkWolf(r, 'kidnapper', 500, 500);
+    for (let i = 0; i < 2; i++) {
+      (r as any).startWindup(wolf, resident, r.time);
+      (r as any).interruptWindup(wolf, r.time);
+    }
+    expect(r.stats.protected).toBe(1);
+    (r as any).grab(wolf, resident, r.time);
+    (r as any).deliver(wolf);
+
+    const restored = KingdomRoom.restore(JSON.parse(JSON.stringify(r.serialize())));
+    const captive = restored.resById(resident.id)!;
+    (restored as any).free(captive, 1);
+    expect(restored.stats.protected).toBe(1);
+    expect(restored.life.resc).toBe(1);
+
+    const saved = r.serialize();
+    saved.stats = { kk: 3, resc: 2 };
+    expect(KingdomRoom.restore(saved).stats.protected).toBe(3);
+    saved.stats = { kk: 0, resc: 2 };
+    expect(KingdomRoom.restore(saved).stats.protected).toBe(2);
   });
 
   it('предупреждение: 3 секунды «!» перед захватом, удар мечом срывает захват, волк не пробует снова 8 секунд', () => {
@@ -582,6 +595,9 @@ describe('этап 3: полировка', () => {
     run(r, 6000);
     expect(res.st).toBe(RES_OK);
     expect(w.carry).toBe(0);
+    expect(r.stats.protected).toBe(1);
+    (r as any).killWolf(w);
+    expect(r.stats.protected).toBe(1);
   });
 
   it('волк с жителем на руках медленнее на ~30%; спасённый получает иммунитет 60 с и не похищается снова', () => {
@@ -590,7 +606,7 @@ describe('этап 3: полировка', () => {
     quiet(r);
     const res = r.residents.find((x) => x.st === RES_OK)!;
     res.st = RES_TAKEN;
-    (r as any).free(res, 1, true, 0, 0);
+    (r as any).free(res, 1);
     expect(res.immuneUntil).toBe(r.time + RAID.immuneMs);
     expect((r as any).grabbable(res, r.time, r.residents)).toBe(false);
     expect((r as any).grabbable(res, r.time + RAID.immuneMs + 1, r.residents)).toBe(true);
@@ -610,20 +626,33 @@ describe('этап 3: полировка', () => {
   });
 
   it('башня или стражник, убившие похитителя, засчитывают цель; спасение считается один раз, откуда бы ни пришло', () => {
-    const r = setup('coop', 11);
+    const r = setup('coop', 13);
     quiet(r);
-    const w = mkWolf(r, 'kidnapper', 500, 500);
-    (r as any).killWolf(w, 'tower');
-    const w2 = mkWolf(r, 'kidnapper', 500, 500);
-    (r as any).killWolf(w2, 'guard');
+    built(r, 7, 3);
+    built(r, 13, 3);
+    r.store = { w: 100, s: 100, i: 100 };
+    put(r, 'a', SITES[13].x, SITES[13].y + 60);
+    expect(r.use('a', 13, 'h')).toBe('ok');
+    put(r, 'a', 100, 100);
+    put(r, 'b', 100, 100);
+    const towerTarget = mkWolf(r, 'kidnapper', SITES[7].x, SITES[7].y);
+    towerTarget.hp = 1;
+    const guard = r.guards[0];
+    const guardTarget = mkWolf(r, 'kidnapper', guard.x + 10, guard.y);
+    guardTarget.hp = 1;
+    r.step(DT);
+    const events = evs(r);
+    expect(events).toContainEqual(['t', 7, towerTarget.id, 0]);
+    expect(events).toContainEqual(['ga', guard.id, guardTarget.id, 0]);
     expect(r.stats.kk).toBe(2);
+    expect(r.stats.protected).toBe(2);
     const a = resOf(r, 0);
     const b = resOf(r, 1);
     a.st = RES_TAKEN;
     b.st = RES_CURSED;
-    (r as any).free(a, 1, true);
-    (r as any).free(a, 1, true);
-    (r as any).free(b, 2, true);
+    (r as any).free(a, 1);
+    (r as any).free(a, 1);
+    (r as any).free(b, 2);
     expect(r.stats.resc).toBe(2);
     expect(r.stats.cfree).toBe(1);
     expect(r.life.resc).toBe(2);

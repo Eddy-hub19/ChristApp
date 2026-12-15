@@ -1556,10 +1556,12 @@ export class KingdomRenderer {
       return { x: best.x, y: best.y };
     }
     const combat = CHAPTERS[Math.min(world.chapter, CAMPAIGN_DONE) - 1]?.goals ?? [];
-    if (combat.some((g) => (g.kind === "alpha" || g.kind === "siege" || g.kind === "kidnappers") && !world.goalProgress(g).done)) {
+    const protect = combat.some((g) => g.kind === "protect" && !world.goalProgress(g).done);
+    if (protect || combat.some((g) => (g.kind === "alpha" || g.kind === "siege") && !world.goalProgress(g).done)) {
       let nb: { x: number; y: number } | null = null;
       let nd = Infinity;
       for (const w of world.wolves.values()) {
+        if (protect && w.kind !== "kidnapper") continue;
         const d = Math.hypot(w.x - me.x, w.y - me.y);
         if (d < nd) {
           nd = d;
