@@ -1,0 +1,25 @@
+Sheep Kingdom environmental recordings
+
+Edited excerpts, mixed to mono, level adjusted, faded or looped and MP3 encoded.
+Wildfire Games recordings and these adaptations: Copyright (C) 2009 Wildfire Games, https://www.wildfiregames.com/ — https://creativecommons.org/licenses/by-sa/3.0/
+Freesound recordings: https://creativecommons.org/publicdomain/zero/1.0/
+
+ambient/wind.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/ambient/weather/wind_11.ogg (CC BY-SA 3.0)
+ambient/river.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/ambient/water/river_slow_21.ogg (CC BY-SA 3.0)
+ambient/birds1.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/ambient/dayscape/day_temperate_11.ogg (CC BY-SA 3.0)
+ambient/birds2.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/ambient/dayscape/day_temperate_12.ogg (CC BY-SA 3.0)
+ambient/birds3.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/ambient/dayscape/day_temperate_13.ogg (CC BY-SA 3.0)
+ambient/leaves1.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/resource/foraging/leaves_01.ogg (CC BY-SA 3.0)
+ambient/leaves2.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/resource/foraging/leaves_03.ogg (CC BY-SA 3.0)
+ambient/sheep1.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/actor/fauna/animal/sheep_10.ogg (CC BY-SA 3.0)
+ambient/sheep2.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/actor/fauna/animal/sheep_11.ogg (CC BY-SA 3.0)
+effects/step.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/actor/human/movement/Footsteps/Footstep_Grass_Walking.ogg (CC BY-SA 3.0)
+effects/saw1.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/resource/construction/con_saw_01.ogg (CC BY-SA 3.0)
+effects/saw2.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/resource/construction/con_saw_02.ogg (CC BY-SA 3.0)
+effects/boat.mp3 — Wildfire Games — https://raw.githubusercontent.com/0ad/0ad/61a3b9507d974084e6badb88a0826bd89a6d5b8b/binaries/data/mods/public/audio/ambient/water/wave_21.ogg (CC BY-SA 3.0)
+ambient/owl.mp3 — Patrick_Corra — https://freesound.org/people/Patrick_Corra/sounds/745208/ (CC0)
+ambient/wolf.mp3 — JoseAgudelo — https://freesound.org/people/JoseAgudelo/sounds/472402/ (CC0)
+ambient/crickets.mp3 — Breviceps — https://freesound.org/people/Breviceps/sounds/583074/ (CC0)
+effects/hammer.mp3 — Kastenfrosch — https://freesound.org/people/Kastenfrosch/sounds/521972/ (CC0)
+effects/cart.mp3 — Breviceps — https://freesound.org/people/Breviceps/sounds/456814/ (CC0)
+effects/fish.mp3 — kylecutsfilms — https://freesound.org/people/kylecutsfilms/sounds/443380/ (CC0)

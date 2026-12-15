@@ -1,0 +1,166 @@
+import { darknessOf, ISO_X, JOBS, LAIRS, NAV, outdoorK, RES_OK, RESIDENT_POS, SITES, STOCK_CAP } from "./kingdomMap";
+import { audioReady, sample, soundSettings, type Voice } from "./kingdomSound";
+import type { KingdomWorld } from "./kingdomWorld";
+
+type Point = { x: number; y: number };
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const random = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
+
+export function nearestBank(p: Point): Point {
+  const { x0, x1, y0, y1 } = NAV[0];
+  const x = clamp(p.x, x0, x1), y = clamp(p.y, y0, y1);
+  return [{ x: x0, y }, { x: x1, y }, { x, y: y0 }, { x, y: y1 }]
+    .reduce((a, b) => distance(p, a) <= distance(p, b) ? a : b);
+}
+
+export function spatialMix(p: Point, source: Point, range: number) {
+  const d = distance(p, source);
+  return { gain: Math.max(0, 1 - d / range) ** 1.4,
+    pan: clamp(((source.x - p.x) - (source.y - p.y)) * ISO_X / Math.max(100, d), -1, 1) };
+}
+
+function forestNear(w: KingdomWorld, p: Point): Point | undefined {
+  let nearest: Point | undefined, best = 650;
+  const nodes = w.map.nodes;
+  for (let i = 0; i < nodes.length; i++) {
+    const tree = nodes[i];
+    if (tree.kind !== "tree" || !w.res[i] || !w.nodeAlive(i)) continue;
+    const d = distance(p, tree);
+    if (d < best) { nearest = tree; best = d; }
+  }
+  return nearest;
+}
+
+const clips = {
+  wind: ["ambient/wind"], river: ["ambient/river"], crickets: ["ambient/crickets"],
+  birds: ["ambient/birds1", "ambient/birds2", "ambient/birds3"], leaves: ["ambient/leaves1", "ambient/leaves2"],
+  sheep: ["ambient/sheep1", "ambient/sheep2"], owl: ["ambient/owl"], wolf: ["ambient/wolf"],
+  fish: ["effects/fish"], saw: ["effects/saw1", "effects/saw2"], hammer: ["effects/hammer"],
+  step: ["effects/step"], boat: ["effects/boat"], cart: ["effects/cart"],
+};
+type Kind = keyof typeof clips;
+type Placement = { volume: number; pan: number };
+interface Slot { next: number; placement?: Placement; voice?: Voice; pending?: boolean; trim: number }
+
+export class KingdomAmbience {
+  private slots = new Map<Kind, Slot>();
+  private nextUpdate = 0;
+  private disposed = false;
+  private previousBoat?: Point;
+
+  dispose() {
+    this.disposed = true;
+    for (const slot of this.slots.values()) slot.voice?.stop();
+    this.slots.clear();
+  }
+
+  update(w: KingdomWorld, now: number) {
+    const me = w.me;
+    if (!me || now < this.nextUpdate || !audioReady()) return;
+    this.nextUpdate = now + 100;
+    for (const slot of this.slots.values()) slot.placement = undefined;
+    const place = (kind: Kind, point: Point | undefined, volume: number, range: number, min = 0, max = min) => {
+      if (!point) return;
+      const effects = kind === "step" || kind === "boat" || kind === "cart";
+      const channel = effects ? "effects" : "ambient";
+      const mix = spatialMix(me, point, range);
+      volume *= mix.gain;
+      if (volume < 0.004 || !soundSettings()[channel]) return;
+      const loop = min === 0;
+      let slot = this.slots.get(kind);
+      if (!slot) {
+        slot = { next: now + random(0, Math.min(min, 4500)), trim: 1 };
+        this.slots.set(kind, slot);
+      }
+      slot.placement = { volume, pan: mix.pan };
+      if (slot.voice && !slot.voice.ended) {
+        slot.voice.mix(volume * slot.trim, mix.pan);
+        return;
+      }
+      if (slot.pending || slot.next > now) return;
+      slot.pending = true;
+      slot.next = now + (loop ? 800 : random(min, max));
+      slot.trim = random(0.85, 1);
+      const files = clips[kind];
+      const file = files[Math.floor(Math.random() * files.length)];
+      const current = slot;
+      void sample(file, channel, loop, random(0.96, 1.04), false, () => !this.disposed && !!current.placement).then(voice => {
+        current.pending = false;
+        if (!voice) return;
+        current.voice = voice;
+        if (this.disposed || !current.placement) voice.stop();
+        else voice.mix(current.placement.volume * current.trim, current.placement.pan);
+      });
+    };
+
+    const hour = w.hour(now), dark = darknessOf(hour), light = 1 - dark;
+    const forest = forestNear(w, me);
+    place("wind", me, 0.09 + light * 0.06, 1);
+    place("crickets", forest ?? me, dark * 0.25, 850);
+    const birdsGap = hour < 11 ? 3800 : 8000;
+    place("birds", forest, light * 0.55, 650, birdsGap, birdsGap * 2);
+    place("leaves", forest, light * 0.27, 340, 6500, 16000);
+    place("owl", forest, dark * 0.45, 850, 26000, 52000);
+    const den = LAIRS.reduce((a, b) => distance(me, a) < distance(me, b) ? a : b);
+    place("wolf", den, dark * 0.32, 4100, 48000, 90000);
+
+    if (w.chapter >= 16) {
+      place("river", nearestBank(me), 0.45, 580);
+      const fish = fishingRipple(now, me);
+      place("fish", fish, 0.48, 410, 900, 2200);
+    }
+    const partner = w.players.find(p => p?.online && p.slot !== me.slot);
+    let sheep: Point = partner ?? me;
+    let closest = Infinity;
+    for (const r of w.shownResidents()) {
+      if (r.st !== RES_OK || !w.residentAt(r, w.srvNow(now))) continue;
+      const d = distance(me, RESIDENT_POS);
+      if (d < closest) {
+        sheep = { x: RESIDENT_POS.x, y: RESIDENT_POS.y };
+        closest = d;
+      }
+    }
+    place("sheep", sheep, light * 0.36, 460, 17000, 40000);
+
+    if (hour >= 6 && hour < 21.5) {
+      for (const site of SITES) {
+        if (site.type !== "forge" && site.type !== "sawmill") continue;
+        const state = w.sites[site.id];
+        if (!state?.built || state.stock >= STOCK_CAP + 2 * (state.level - 1)) continue;
+        const working = w.residents.some(r => r.st === RES_OK && !r.kid && outdoorK(hour, r.id) > 0.5 &&
+          (JOBS[r.job]?.building === site.type || (site.type === "sawmill" && !r.job)));
+        if (working) place(site.type === "forge" ? "hammer" : "saw", site, light * 0.65, 490, 2600, 6500);
+      }
+    }
+    if (partner?.moving && !partner.cart && !partner.boat) place("step", partner, 0.43, 270, 350, 540);
+    if (w.cart?.moving) place("cart", w.cart, 0.45, 330, 850, 1900);
+    if (w.boat.built) {
+      if (this.previousBoat && distance(w.boat, this.previousBoat) > 1 && w.players.some(p => p?.online && p.boat === 1)) {
+        place("boat", w.boat, 0.5, 370, 800, 1450);
+      }
+      this.previousBoat = { x: w.boat.x, y: w.boat.y };
+    }
+    for (const slot of this.slots.values()) {
+      if (!slot.placement) slot.voice?.stop();
+    }
+  }
+}
+
+/** Same jump schedule and positions used by the water renderer. */
+export function fishJump(index: number, now: number) {
+  const r = NAV[0], period = 7 + index * 1.7, t = now / 1000 + index * 3.1;
+  const slot = Math.floor(t / period);
+  return { phase: (t % period) / period,
+    x: r.x0 + 60 + ((slot * 131 + index * 197) % (r.x1 - r.x0 - 120)),
+    y: r.y0 + 100 + ((slot * 277 + index * 331) % (r.y1 - r.y0 - 200)) };
+}
+
+function fishingRipple(now: number, p: Point) {
+  let nearest: Point | undefined;
+  for (let i = 0; i < 5; i++) {
+    const fish = fishJump(i, now);
+    if (fish.phase >= 0.055 && fish.phase < 0.16 && (!nearest || distance(p, fish) < distance(p, nearest))) nearest = fish;
+  }
+  return nearest;
+}

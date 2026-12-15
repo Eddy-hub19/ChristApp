@@ -1271,6 +1271,56 @@ $grass: #5fae4b;
   z-index: 3;
 }
 
+/* Компактная панель звука справа от кнопки звука. */
+.soundPanel {
+  @include flock-glass(14px);
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 46px);
+  left: calc(max(12px, env(safe-area-inset-left, 0px)) + 48px);
+  z-index: 4;
+  width: min(230px, calc(100% - 72px));
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  touch-action: auto;
+}
+
+.soundRow {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 700;
+
+  input {
+    width: 100%;
+    accent-color: #ffd36a;
+  }
+}
+
+.soundSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &[aria-checked="true"] b {
+    color: #7dffb0;
+  }
+  &:disabled {
+    opacity: 0.45;
+  }
+}
+
 .victoryBadge {
   width: 64px;
   height: 64px;
