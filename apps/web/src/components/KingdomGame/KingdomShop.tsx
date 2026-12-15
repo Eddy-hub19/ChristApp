@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { playSfx } from "./kingdomSound";
 import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import KingdomSkinPreview from "./kingdomSkins";
@@ -37,6 +38,7 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet }: Prop
     setMsg("");
     try {
       await fn();
+      playSfx("buy");
       after?.();
       onWallet();
       load();

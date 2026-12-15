@@ -1559,31 +1559,39 @@ $grass: #5fae4b;
 }
 
 .chat {
-  @include flock-glass(16px);
+  @include flock-glass(18px);
   position: absolute;
   left: max(10px, env(safe-area-inset-left, 0px));
   bottom: max(10px, env(safe-area-inset-bottom, 0px));
-  width: min(340px, calc(100% - 20px));
+  /* Справа резервируем место под кнопку меча (72px + отступ) и «Убрать меч», чтобы чат не перекрывал кнопки. */
+  width: min(340px, calc(100% - 10px - 112px - env(safe-area-inset-left, 0px)));
   max-height: min(46%, 320px);
   display: flex;
   flex-direction: column;
   color: #fff;
-  background: rgba(20, 32, 24, 0.55);
-  z-index: 6;
+  background: rgba(20, 32, 24, 0.62);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  z-index: 2;
 }
 
 .chatHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 10px 4px;
+  padding: 8px 8px 4px 12px;
   font-size: 13px;
+  letter-spacing: 0.02em;
 
   button {
+    width: 26px;
+    height: 26px;
     border: 0;
-    background: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.14);
     color: inherit;
-    font-size: 15px;
+    font-size: 13px;
+    line-height: 1;
     cursor: pointer;
   }
 }
@@ -1592,26 +1600,46 @@ $grass: #5fae4b;
   flex: 1;
   min-height: 70px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 2px 10px 6px;
   font-size: 13px;
   line-height: 1.35;
   overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 
+  /* Сообщения-«пузырьки»: чужие слева, свои справа. */
   p {
-    margin: 0 0 4px;
+    margin: 0;
+    width: fit-content;
+    max-width: 88%;
+    padding: 5px 10px;
+    border-radius: 14px 14px 14px 4px;
+    background: rgba(255, 255, 255, 0.14);
   }
 
   b {
+    display: block;
+    font-size: 11px;
+    line-height: 1.2;
     color: #ffe08a;
   }
 }
 
-.chatMine b {
-  color: #9ee6a8;
+.chatMine {
+  align-self: flex-end;
+  border-radius: 14px 14px 4px 14px;
+  background: rgba(63, 154, 77, 0.6) !important;
+
+  b {
+    display: none !important;
+  }
 }
 
 .chatEmpty {
   opacity: 0.7;
+  background: none !important;
 }
 
 .chatForm {
