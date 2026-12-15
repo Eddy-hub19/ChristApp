@@ -61,6 +61,33 @@ export class AdminAnnouncementsService {
     return { enabled };
   }
 
+  /** Вид таб-бара для всех пользователей: подписи под иконками и «пузырёк» у активной вкладки. */
+  async tabBarConfig(): Promise<{ labels: boolean; activeBubble: boolean }> {
+    const row = await this.prisma.appSetting.findUnique({ where: { key: 'tabBar' } });
+    let labels = true;
+    let activeBubble = false;
+    if (row) {
+      try {
+        const v = JSON.parse(row.value) as { labels?: unknown; activeBubble?: unknown };
+        if (typeof v.labels === 'boolean') labels = v.labels;
+        if (typeof v.activeBubble === 'boolean') activeBubble = v.activeBubble;
+      } catch {
+        /* битое значение: дефолты */
+      }
+    }
+    return { labels, activeBubble };
+  }
+
+  async setTabBarConfig(cfg: { labels: boolean; activeBubble: boolean }) {
+    const value = JSON.stringify(cfg);
+    await this.prisma.appSetting.upsert({
+      where: { key: 'tabBar' },
+      create: { key: 'tabBar', value },
+      update: { value },
+    });
+    return cfg;
+  }
+
   /** Баннер, который сейчас видят пользователи (или null). */
   async active() {
     const row = await this.prisma.announcement.findFirst({

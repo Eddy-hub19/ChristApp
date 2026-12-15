@@ -238,3 +238,126 @@ html[data-theme="light"] .activeIcon img {
   filter: none !important;
   opacity: 1 !important;
 }
+
+/* ───────── Два отдельных стеклянных островка на всех ширинах: основной с 4 вкладками + круглый «Профиль» справа.
+   Родитель .nav прозрачный (без фона/blur/рамки/тени), стекло применяется к каждому .island отдельно. */
+:global(html) .nav:not(.gamesNav) {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  min-height: 0;
+  padding: 0;
+  gap: 8px;
+  justify-content: center;
+  align-items: stretch;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.island {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  box-sizing: border-box;
+  min-height: 60px;
+  width: min(250px, calc(100vw - 32px - 8px - 60px));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-elevated) 88%, transparent);
+  box-shadow:
+    0 4px 8px 0 rgba(0, 0, 0, 0.1),
+    0 6px 20px 0 rgba(0, 0, 0, 0.1);
+}
+
+.profileIsland {
+  flex: none;
+  width: 60px;
+  min-height: 60px;
+  justify-content: center;
+}
+
+:global(html[data-design="v2"]) .island {
+  min-height: 68px;
+  width: min(250px, calc(100vw - 32px - 8px - 68px));
+  padding-inline: 8px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03));
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 16px 40px -14px rgba(0, 0, 0, 0.7);
+}
+
+:global(html[data-design="v2"]) .profileIsland {
+  width: 68px;
+  min-height: 68px;
+  padding-inline: 0;
+}
+
+/* Активная вкладка профиля вписана в круг; анимация та же (transition на .iconWrap). */
+.profileIsland .activeIcon {
+  width: 46px;
+  height: 46px;
+  padding: 11px;
+}
+:global(html[data-design="v2"]) .profileIsland .activeIcon {
+  width: 52px;
+  height: 52px;
+  padding: 14px;
+}
+
+/* ───────── Подписи под иконками: активная белая, остальные тусклые ───────── */
+.tabLabel {
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 12px;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--foreground) 50%, transparent);
+  transition: color 0.28s ease;
+}
+
+.activeLabel {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+:global(html[data-design="v2"]) .nav:not(.gamesNav) .iconWrap img {
+  opacity: 0.5;
+}
+
+:global(html[data-design="v2"]) .nav:not(.gamesNav) .activeIcon img {
+  opacity: 1;
+}
+
+/* Активная вкладка без «пузырька» (по умолчанию): только белая иконка и подпись.
+   Режим «пузырёк» включается из админки классом .bubbleMode. */
+:global(html) .nav:not(.gamesNav):not(.bubbleMode) .activeIcon,
+:global(html[data-design="v2"]) .nav:not(.gamesNav):not(.bubbleMode) .activeIcon,
+:global(html) .nav:not(.gamesNav):not(.bubbleMode) .profileIsland .activeIcon,
+:global(html[data-design="v2"]) .nav:not(.gamesNav):not(.bubbleMode) .profileIsland .activeIcon {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* «Пузырёк» вместе с подписью: плашка ниже, чтобы всё помещалось в островок. */
+:global(html) .nav.bubbleMode:not(.gamesNav) .activeIcon.withLabel {
+  height: 38px;
+  padding-block: 7px;
+}
+:global(html) .nav.bubbleMode:not(.gamesNav) .profileIsland .activeIcon.withLabel {
+  width: 52px;
+  height: 38px;
+  padding: 7px 14px;
+}
