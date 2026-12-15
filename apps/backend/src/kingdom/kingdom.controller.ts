@@ -3,7 +3,7 @@ import type { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
 import { NUM_SKINS, isLobbyHiddenSkin, isPaidSkin, isSelectableSkin } from 'src/flock/flock.config';
 import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
-import { KingdomShopService } from './kingdom.shop';
+import { KingdomShopService, VIP_SKINS } from './kingdom.shop';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type { OpResult } from './kingdom.manager';
@@ -72,13 +72,19 @@ export class KingdomController {
   @Get('skins')
   async skins(@Req() req: Request) {
     const userId = this.uid(req);
-    const owned = new Set(await this.rubies.ownedSkins(userId));
+    const [ownedSkins, isVip, selected] = await Promise.all([
+      this.rubies.ownedSkins(userId),
+      this.shop.isVip(userId),
+      this.rubies.selectedSkinOf(userId),
+    ]);
+    const owned = new Set(ownedSkins);
     const skins: number[] = [];
     for (let i = 0; i < NUM_SKINS; i++) {
       if (!isSelectableSkin(i) || isLobbyHiddenSkin(i)) continue;
       if (!isPaidSkin(i) || owned.has(i)) skins.push(i);
     }
-    return { skins: [...skins, ...(await this.shop.state(userId)).vipSkins], selected: await this.rubies.selectedSkinOf(userId) };
+    if (isVip) skins.push(...VIP_SKINS);
+    return { skins, selected: skins.includes(selected) ? selected : (skins[0] ?? 0) };
   }
 
   /** Магазин королевства: баланс, уровень скорости, телосложения, скины (платные - как в «Отаре»), VIP-скины при isVip. */

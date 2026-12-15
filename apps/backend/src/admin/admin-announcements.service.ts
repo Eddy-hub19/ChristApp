@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { PROMO_DEFAULT, normalizePromoCards, type PromoCardsConfig } from './promo-cards';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -83,6 +84,27 @@ export class AdminAnnouncementsService {
     await this.prisma.appSetting.upsert({
       where: { key: 'tabBar' },
       create: { key: 'tabBar', value },
+      update: { value },
+    });
+    return cfg;
+  }
+
+  /** Плашки над чатами: какие карточки слева (игры) и справа (разделы) крутятся каждые 30 минут. */
+  async promoCardsConfig(): Promise<PromoCardsConfig> {
+    const row = await this.prisma.appSetting.findUnique({ where: { key: 'promoCards' } });
+    if (!row) return { ...PROMO_DEFAULT };
+    try {
+      return normalizePromoCards(JSON.parse(row.value));
+    } catch {
+      return { ...PROMO_DEFAULT };
+    }
+  }
+
+  async setPromoCardsConfig(cfg: PromoCardsConfig) {
+    const value = JSON.stringify(cfg);
+    await this.prisma.appSetting.upsert({
+      where: { key: 'promoCards' },
+      create: { key: 'promoCards', value },
       update: { value },
     });
     return cfg;

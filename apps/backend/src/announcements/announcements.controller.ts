@@ -43,6 +43,12 @@ export class AnnouncementsController {
     return this.announcements.tabBarConfig();
   }
 
+  /** Какие промо-плашки крутятся над чатами (настраивается в админке). */
+  @Get('app/promo-cards')
+  promoCards() {
+    return this.announcements.promoCardsConfig();
+  }
+
   /** Анонимный учёт: человек открыл главу книги (код USFM, например GEN). */
   @Post('stats/bible-read')
   @HttpCode(204)

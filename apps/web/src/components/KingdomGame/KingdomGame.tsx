@@ -10,7 +10,7 @@ import { canUseWebShare, copyText, shareInvite } from "@/lib/flockInviteShare";
 import { useRefreshWallet } from "@/hooks/useWallet";
 import RubyBalance from "@/components/RubyBalance/RubyBalance";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
-import SkinPreview from "./kingdomSkins";
+import SkinPreview, { isVipSkin } from "./kingdomSkins";
 import KingdomShop from "./KingdomShop";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { joystickDir } from "../FlockMiniGame/flockInputMath";
@@ -222,7 +222,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [copied, setCopied] = useState(false);
   const [taskOpen, setTaskOpen] = useState(true);
   const [partnerOpen, setPartnerOpen] = useState(false);
-  const [partnerDismissed, setPartnerDismissed] = useState(false);
   const [done, setDone] = useState<DoneInfo | null>(null);
   const paidRef = useRef(new Map<number, number>());
   const [loaded, setLoaded] = useState(false);
@@ -788,7 +787,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     );
   };
 
-  const partnerMissing = screen === "world" && !soloMode && !hud.partnerOnline;
 
   // ---------------- экраны ----------------
   // ---- действия лобби ----
@@ -993,10 +991,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           <div className={styles.skinLine}>
             <SkinPreview skinId={skin} size={64} />
             <div className={styles.skinCol}>
-              <p className={styles.label}>{t("chooseSheep")}</p>
+              <p className={styles.label}>{isVipSkin(skin) ? t(`shop.skinName.${skin}`) : t("chooseSheep")}</p>
               <div className={styles.skinRow} role="radiogroup" aria-label={t("chooseSheep")}>
                 {skins.map((id) => (
-                  <button key={id} type="button" role="radio" aria-checked={id === skin} className={`${styles.skin} ${id === skin ? styles.skinOn : ""}`} onClick={() => setSkin(id)}>
+                  <button key={id} type="button" role="radio" aria-checked={id === skin} aria-label={isVipSkin(id) ? t(`shop.skinName.${id}`) : undefined} title={isVipSkin(id) ? t(`shop.skinName.${id}`) : undefined} className={`${styles.skin} ${id === skin ? styles.skinOn : ""}`} onClick={() => setSkin(id)}>
                     <SkinPreview skinId={id} size={40} />
                   </button>
                 ))}
@@ -1373,7 +1371,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           onWallet={refreshWallet}
           onChanged={(sk) => {
             if (sk !== undefined) setSkin(sk);
-            clientRef.current?.refreshPerks(sk);
+            clientRef.current?.refreshPerks(sk ?? worldRef.current?.me?.skin);
           }}
         />
       ) : null}
@@ -1448,46 +1446,44 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         );
       })() : null}
 
-      {partnerMissing && !partnerDismissed ? (
-        partnerOpen ? (
-          <div className={styles.waiting}>
-            <div className={styles.waitHead}>
-              <b>{hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}</b>
-              <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerOpen(false)} aria-label={t("partner.hide")}>
-                <ChevronDown size={16} />
-              </button>
-              <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerDismissed(true)} aria-label={t("partner.close")}>
-                <X size={16} />
-              </button>
-            </div>
-            <span>{t("hud.waitingSub")}</span>
-            <div className={styles.inviteBtns}>
-              <b className={styles.code}>{roomCode}</b>
-              <button type="button" className={styles.secondary} onClick={doCopy}>
-                {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? t("share.copied") : t("share.copy")}
-              </button>
-              {canUseWebShare() ? (
-                <button type="button" className={styles.secondary} onClick={doShare}>
-                  <Share2 size={16} /> {t("share.share")}
-                </button>
-              ) : null}
-            </div>
-          </div>
-        ) : (
-          <button type="button" className={styles.waitPill} onClick={() => setPartnerOpen(true)} aria-label={t("partner.show")}>
-            <Users size={14} /> {hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")} <ChevronUp size={14} />
-            <span
-              role="button"
-              tabIndex={0}
-              className={styles.waitX}
-              aria-label={t("partner.close")}
-              onClick={(e) => { e.stopPropagation(); setPartnerDismissed(true); }}
-              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.stopPropagation(); e.preventDefault(); setPartnerDismissed(true); } }}
-            >
-              <X size={14} />
-            </span>
+      {screen === "world" && !soloMode ? (
+        <>
+          <button
+            type="button"
+            className={`${styles.partnerBtn} ${clockHidden ? styles.partnerBtnLow : ""}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setPartnerOpen((v) => !v)}
+            aria-expanded={partnerOpen}
+            aria-label={t("partner.show")}
+            title={hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}
+          >
+            <Users size={16} />
+            <b>{hud.partnerOnline ? "2/2" : "1/2"}</b>
+            <span className={`${styles.partnerDot} ${hud.partnerOnline ? styles.partnerDotOn : ""}`} aria-hidden />
           </button>
-        )
+          {partnerOpen ? (
+            <div className={styles.waiting} onPointerDown={(e) => e.stopPropagation()}>
+              <div className={styles.waitHead}>
+                <b>{hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}</b>
+                <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerOpen(false)} aria-label={t("partner.close")}>
+                  <X size={16} />
+                </button>
+              </div>
+              {hud.partnerOnline ? null : <span>{t("hud.waitingSub")}</span>}
+              <div className={styles.inviteBtns}>
+                <b className={styles.code}>{roomCode}</b>
+                <button type="button" className={styles.secondary} onClick={doCopy}>
+                  {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? t("share.copied") : t("share.copy")}
+                </button>
+                {canUseWebShare() ? (
+                  <button type="button" className={styles.secondary} onClick={doShare}>
+                    <Share2 size={16} /> {t("share.share")}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </>
       ) : null}
 
       {hud.hp <= 0 ? (

@@ -39,6 +39,7 @@ export default function GlobalGamesMenu({
   onNotice,
 }: Props) {
   const t = useTranslations("globalGames");
+  const tGames = useTranslations("games");
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -77,6 +78,11 @@ export default function GlobalGamesMenu({
   const openFlock = () => {
     setMenuOpen(false);
     router.push("/games/flock");
+  };
+
+  const openKingdom = () => {
+    setMenuOpen(false);
+    router.push("/games/kingdom");
   };
 
   const callEveryone = async () => {
@@ -125,6 +131,10 @@ export default function GlobalGamesMenu({
           <button type="button" className={`${itemClassName} ${styles.sub}`} role="menuitem" onClick={callEveryone}>
             <MegaphoneIcon size={18} className={iconClassName} />
             <span>{t("flockCallAll")}</span>
+          </button>
+          <button type="button" className={itemClassName} role="menuitem" onClick={openKingdom}>
+            <GameMenuIcon game="kingdom" className={iconClassName} />
+            <span>{tGames("kingdom.title")}</span>
           </button>
           <button type="button" className={itemClassName} role="menuitem" onClick={startGuessSolo}>
             <GameMenuIcon game="guess" className={iconClassName} />

@@ -21,6 +21,7 @@ import {
 import AdminAnnouncements from "./AdminAnnouncements";
 import AdminWhatsNewToggle from "./AdminWhatsNewToggle";
 import AdminTabBarSettings from "./AdminTabBarSettings";
+import AdminPromoCards from "./AdminPromoCards";
 import AdminStats from "./AdminStats";
 import AdminProcesses from "./AdminProcesses";
 import AdminFlockChat from "./AdminFlockChat";
@@ -212,6 +213,7 @@ export default function AdminDashboard() {
         <div id="admin-panel-push" role="tabpanel" aria-labelledby="admin-tab-push">
           <div className={styles.usersPanel}>
             <AdminWhatsNewToggle />
+            <AdminPromoCards />
             <AdminTabBarSettings />
             <AdminAnnouncements />
           </div>

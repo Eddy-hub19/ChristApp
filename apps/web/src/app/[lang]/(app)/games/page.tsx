@@ -110,6 +110,16 @@ export default function GamesPage() {
           </span>
           <span className={styles.cta}>{t("kingdom.cta")}</span>
         </Link>
+        <button type="button" className={styles.card} onClick={() => setSoloGame("puzzle")}>
+          <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
+            <GameIcon game="puzzle" size={72} />
+          </span>
+          <span className={styles.cardBody}>
+            <span className={styles.cardTitle}>{t("puzzle.title")}</span>
+            <span className={styles.cardDesc}>{t("puzzle.desc")}</span>
+          </span>
+          <span className={styles.cta}>{t("puzzle.cta")}</span>
+        </button>
         <button type="button" className={styles.card} onClick={() => setGuessChoice(true)}>
           <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
             <GameIcon game="guess" size={72} />
@@ -129,6 +139,16 @@ export default function GamesPage() {
             <span className={styles.cardDesc}>{t("quiz.desc")}</span>
           </span>
           <span className={styles.cta}>{t("quiz.cta")}</span>
+        </button>
+        <button type="button" className={styles.card} onClick={() => setSoloGame("doodle")}>
+          <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
+            <GameIcon game="doodle" size={72} />
+          </span>
+          <span className={styles.cardBody}>
+            <span className={styles.cardTitle}>{t("doodle.title")}</span>
+            <span className={styles.cardDesc}>{t("doodle.desc")}</span>
+          </span>
+          <span className={styles.cta}>{t("doodle.cta")}</span>
         </button>
       </div>
 

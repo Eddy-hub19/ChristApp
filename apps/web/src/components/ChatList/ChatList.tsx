@@ -12,7 +12,12 @@ import {
 } from "react";
 import Image from "next/image";
 import { BookOpen, Clapperboard, GraduationCap, Headphones, ShieldCheck, type LucideIcon } from "lucide-react";
-import { PROMO_POSTERS, PROMO_SECTIONS, dayNumber, posterForDay, sectionForDay, type PromoPoster, type PromoSection } from "@/components/ChatList/promoPoster";
+import { useQuery } from "@tanstack/react-query";
+import { PROMO_DEFAULT, PROMO_POSTERS, PROMO_SECTIONS, PROMO_ROTATE_MS, pickPromo, slotNumber, type PromoCardsConfig, type PromoSection } from "@/components/ChatList/promoPoster";
+import { apiFetch } from "@/lib/apiFetch";
+import { getAuthToken } from "@/lib/auth";
+import { getHttpApiBase } from "@/lib/apiBase";
+import { queryKeys } from "@/lib/queryKeys";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@/hooks/useAuth";
 import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
@@ -112,6 +117,18 @@ const SECTION_ICONS: Record<PromoSection["id"], LucideIcon> = {
   music: Headphones,
 };
 
+async function fetchPromoCards(): Promise<PromoCardsConfig> {
+  const token = getAuthToken();
+  if (!token) return PROMO_DEFAULT;
+  const res = await apiFetch(`${getHttpApiBase()}/app/promo-cards`, { headers: { Authorization: `Bearer ${token}` } });
+  if (!res.ok) return PROMO_DEFAULT;
+  const d = (await res.json()) as Partial<PromoCardsConfig>;
+  return {
+    left: Array.isArray(d.left) && d.left.length ? d.left : PROMO_DEFAULT.left,
+    right: Array.isArray(d.right) && d.right.length ? d.right : PROMO_DEFAULT.right,
+  };
+}
+
 const SHOW_CHAT_LIST_SEARCH = false;
 
 const ChatList = ({
@@ -129,14 +146,24 @@ const ChatList = ({
   const showAdminButton = canSeeAdminPanelNav(authUser?.username);
   const list: ChatListItem[] = items;
   const [nowMs, setNowMs] = useState(() => Date.now());
-  // Постер плашки «Отара» меняется каждый день; выбор после монтирования, чтобы не ломать гидрацию.
-  const [poster, setPoster] = useState<PromoPoster>(PROMO_POSTERS[0]);
-  const [section, setSection] = useState<PromoSection>(PROMO_SECTIONS[0]);
+  // Промо-плашки: что крутится, задаёт админ; карточка меняется каждые 30 минут. Окно считаем после монтирования, чтобы не ломать гидрацию.
+  const { data: promoCfg = PROMO_DEFAULT } = useQuery({
+    queryKey: queryKeys.announcements.promoCards(),
+    queryFn: fetchPromoCards,
+    enabled: Boolean(getAuthToken()),
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+    refetchOnWindowFocus: true,
+  });
+  const [promoSlot, setPromoSlot] = useState(0);
   useEffect(() => {
-    const day = dayNumber(new Date());
-    setPoster(posterForDay(day));
-    setSection(sectionForDay(day));
+    const tick = () => setPromoSlot(slotNumber(Date.now()));
+    tick();
+    const id = window.setInterval(tick, Math.min(PROMO_ROTATE_MS, 30_000));
+    return () => window.clearInterval(id);
   }, []);
+  const poster = pickPromo(PROMO_POSTERS, promoCfg.left, promoSlot);
+  const section = pickPromo(PROMO_SECTIONS, promoCfg.right, promoSlot);
   const [isUserPickerOpen, setIsUserPickerOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -597,17 +624,19 @@ const ChatList = ({
           <div className={styles.promoGrid}>
             <Link
               href={poster.href}
-              className={`${styles.promoCard} ${styles.promoFlock} ${poster.id === "kingdom" ? styles.promoKingdom : ""}`}
-              style={poster.banner ? { backgroundImage: `linear-gradient(180deg, rgba(8, 20, 40, 0.42), rgba(8, 20, 40, 0.58)), url("${poster.banner}")` } : undefined}
+              className={`${styles.promoCard} ${styles.promoFlock} ${poster.id === "kingdom" ? styles.promoKingdom : styles.promoSnow}`}
+              style={{ backgroundImage: `linear-gradient(180deg, rgba(8, 20, 40, 0.1) 25%, rgba(8, 20, 40, 0.78)), url("${poster.banner}")` }}
               prefetch={false}
+              key={poster.id}
             >
+              <span className={styles.promoBadge}>{t("promo.badge")}</span>
               <span className={styles.promoTitle}>{t(`promo.${poster.titleKey}`)}</span>
               <span className={styles.promoText}>
                 {t(poster.href === "/games/flock" && !flockEntered ? "promo.flockText" : `promo.${poster.textKey}`)}
               </span>
               <span className={styles.promoCta}>{t("promo.flockCta")}</span>
             </Link>
-            <Link href={section.href} className={`${styles.promoCard} ${styles.promoRadio}`}>
+            <Link href={section.href} className={`${styles.promoCard} ${styles.promoRadio} ${section.id === "cinema" ? styles.promoCinema : ""}`} key={section.id}>
               <span className={styles.promoTitle}>{t(`promo.${section.titleKey}`)}</span>
               <span className={styles.promoText}>{t(`promo.${section.textKey}`)}</span>
               <span className={styles.promoArt} aria-hidden>

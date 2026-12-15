@@ -637,6 +637,14 @@
       "stop": "Stop",
       "defaultText": "Winter maps are open in Flock: “Snow Village” and “Winter Frost”. Come and play! ❄️🐑"
     },
+    "promoCards": {
+      "title": "Home screen cards",
+      "hint": "What the two cards above the chats show. If several are on, they take turns every 30 minutes.",
+      "left": "Left (games)",
+      "right": "Right (sections)",
+      "snow": "Flock: snow map",
+      "error": "Failed to save"
+    },
     "tabBar": {
       "title": "Tab bar",
       "hint": "Look of the bottom bar for all users.",
@@ -865,8 +873,6 @@
       "bibleText": "Read and search verses",
       "bibleCta": "Read",
       "mapSnow": "New map: snow village",
-      "mapTerraces": "New map: sky terraces",
-      "mapTreasure": "New map: treasure island",
       "kingdomTitle": "Sheep Kingdom",
       "kingdomText": "Build and defend together",
       "memorizeTitle": "Memorize",
@@ -2528,21 +2534,6 @@
       "modePairsDesc": "Match characters with books of the Bible"
     },
     "kingdom": {
-    "cart": {
-      "build": "Build handcart",
-      "built": "Handcart built",
-      "millLevel": "Requires a level {n} sawmill",
-      "push": "Push cart",
-      "ride": "Ride in cart",
-      "leave": "Leave cart",
-      "drive": "Take over",
-      "swap": "Swap roles",
-      "pack": "Load from backpack",
-      "load": "Load from storage",
-      "unload": "Unload to storage",
-      "resource": "Resource to load",
-      "cargo": "Cargo {n}/{max}"
-    },
       "title": "Sheep Kingdom",
       "desc": "Build a kingdom together: gather, carry, build, and fend off the wolves",
       "cta": "Play"
@@ -3424,6 +3415,21 @@
     "saveFailed": "Your answer wasn't saved. Check your connection."
   },
   "kingdom": {
+    "cart": {
+      "build": "Build handcart",
+      "built": "Handcart built",
+      "millLevel": "Requires a level {n} sawmill",
+      "push": "Push cart",
+      "ride": "Ride in cart",
+      "leave": "Leave cart",
+      "drive": "Take over",
+      "swap": "Swap roles",
+      "pack": "Load from backpack",
+      "load": "Load from storage",
+      "unload": "Unload to storage",
+      "resource": "Resource to load",
+      "cargo": "Cargo {n}/{max}"
+    },
     "title": "Sheep Kingdom",
     "tagline": "Build a kingdom together: gather, carry, build, and fend off the wolves",
     "close": "Close",
@@ -3461,6 +3467,7 @@
       "waiting": "Waiting for a friend",
       "waitingSub": "Send the link or code: the kingdom is built by two, but you can start alone.",
       "partnerAway": "{name} is away",
+      "partnerPresent": "{name} is in the game",
       "sword": "Sword: strike the wolf",
       "sheathe": "Sheathe sword",
       "drawSword": "Draw sword",
@@ -4120,9 +4127,15 @@
       "skins": "Skins",
       "vipSkins": "VIP skins",
       "skinName": {
-        "100": "Spider Hero",
-        "101": "Ninja",
-        "102": "Acrobat Hero"
+        "100": "Crimson Weaver",
+        "101": "Ember Scout",
+        "102": "Twilight Acrobat",
+        "103": "Jade Leaf",
+        "104": "Sapphire Spark",
+        "105": "Winter Rime",
+        "106": "Obsidian Ridge",
+        "107": "Turquoise Tide",
+        "108": "Midnight Weaver"
       }
     }
   }

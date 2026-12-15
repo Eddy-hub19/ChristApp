@@ -1365,8 +1365,71 @@ html[data-theme="light"] .chatListSection {
   }
 }
 
+/* Постер игры: картинка во весь фон, снизу затемнение под текст, сверху значок «Новое». */
+:global(html[data-design="v2"]) .promoFlock {
+  align-content: end;
+  justify-items: start;
+  text-align: left;
+  min-height: 124px;
+  background-size: cover;
+  background-position: center;
+  animation: promoFade 0.5s ease both;
+
+  .promoTitle {
+    font-size: 15px;
+  }
+}
+
 :global(html[data-design="v2"]) .promoKingdom {
-  background: linear-gradient(160deg, #2b3f73 0%, #4a3a78 55%, #7a4a6e 100%);
+  border-color: rgba(255, 214, 120, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 6px 18px rgba(233, 168, 38, 0.22);
+}
+
+.promoBadge {
+  display: none;
+}
+
+:global(html[data-design="v2"]) .promoBadge {
+  display: inline-block;
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffe27a, #e9a826);
+  color: #4a2f00;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+/* «Киношка»: тёмно-бордовый экран с плёночной перфорацией по краям и тёплым светом проектора. */
+:global(html[data-design="v2"]) .promoCinema {
+  border-color: rgba(255, 200, 140, 0.4);
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 190, 110, 0.32), transparent 62%),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0 7px, transparent 7px 15px) left 5px top 0 / 5px 100% no-repeat,
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0 7px, transparent 7px 15px) right 5px top 0 / 5px 100% no-repeat,
+    linear-gradient(180deg, #4a1530 0%, #1f0a1d 100%);
+
+  .promoArt {
+    color: #ffd9a0;
+  }
+}
+
+@keyframes promoFade {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* «Библия»: спокойный синий фон, только значок. */

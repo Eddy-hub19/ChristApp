@@ -35,6 +35,7 @@ import { WatchPartyService } from 'src/watch-party/watch-party.service';
 import { AdminStatsService } from './admin-stats.service';
 import { AdminOverviewService } from './admin-overview.service';
 import { AdminAnnouncementsService } from './admin-announcements.service';
+import { isValidPromoCards, normalizePromoCards } from './promo-cards';
 import { normalizeAnnouncementHref, normalizeAnnouncementTitle } from './announcement-fields';
 import { resolveGlobalRoomId } from 'src/config/global-room';
 import { PUBLIC_USER_SELECT } from 'src/common/public-user';
@@ -297,6 +298,18 @@ export class AdminController {
       throw new BadRequestException('invalid_tab_bar');
     }
     return this.announcements.setTabBarConfig({ labels: body.labels, activeBubble: body.activeBubble });
+  }
+
+  /** Промо-плашки над чатами: что крутится слева и справа. */
+  @Get('promo-cards')
+  getPromoCards() {
+    return this.announcements.promoCardsConfig();
+  }
+
+  @Post('promo-cards')
+  setPromoCards(@Body() body: unknown) {
+    if (!isValidPromoCards(body)) throw new BadRequestException('invalid_promo_cards');
+    return this.announcements.setPromoCardsConfig(normalizePromoCards(body));
   }
 
   /** Объявления: последние баннеры (и какой показывается сейчас). */

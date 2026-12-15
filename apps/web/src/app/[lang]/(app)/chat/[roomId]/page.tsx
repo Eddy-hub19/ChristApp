@@ -574,6 +574,7 @@ export default function ChatPageDetails() {
   const tQuiz = useTranslations("quiz");
   const tProgress = useTranslations("profileProgress");
   const tFlock = useTranslations("flock");
+  const tGames = useTranslations("games");
   const tShared = useTranslations("chatShared");
   const lang = useLocale();
   const { user, users, loading } = useAuth({ redirectIfUnauthenticated: "/" });
@@ -4038,19 +4039,19 @@ export default function ChatPageDetails() {
                           type="button"
                           className={styles.gameMenuItem}
                           role="menuitem"
-                          onClick={() => handleOpenDoodle()}
+                          onClick={handleOpenFlock}
                         >
-                          <GameMenuIcon game="doodle" className={styles.gameMenuIcon} />
-                          <span>Doodle</span>
+                          <GameMenuIcon game="flock" className={styles.gameMenuIcon} />
+                          <span>{tFlock("title")}</span>
                         </button>
                         <button
                           type="button"
                           className={styles.gameMenuItem}
                           role="menuitem"
-                          onClick={handleOpenGuess}
+                          onClick={() => { setIsGameMenuOpen(false); router.push("/games/kingdom"); }}
                         >
-                          <GameMenuIcon game="guess" className={styles.gameMenuIcon} />
-                          <span>{tGuess("title")}</span>
+                          <GameMenuIcon game="kingdom" className={styles.gameMenuIcon} />
+                          <span>{tGames("kingdom.title")}</span>
                         </button>
                         <button
                           type="button"
@@ -4065,6 +4066,15 @@ export default function ChatPageDetails() {
                           type="button"
                           className={styles.gameMenuItem}
                           role="menuitem"
+                          onClick={handleOpenGuess}
+                        >
+                          <GameMenuIcon game="guess" className={styles.gameMenuIcon} />
+                          <span>{tGuess("title")}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.gameMenuItem}
+                          role="menuitem"
                           onClick={handleOpenQuiz}
                         >
                           <GameMenuIcon game="quiz" className={styles.gameMenuIcon} />
@@ -4074,10 +4084,10 @@ export default function ChatPageDetails() {
                           type="button"
                           className={styles.gameMenuItem}
                           role="menuitem"
-                          onClick={handleOpenFlock}
+                          onClick={() => handleOpenDoodle()}
                         >
-                          <GameMenuIcon game="flock" className={styles.gameMenuIcon} />
-                          <span>{tFlock("title")}</span>
+                          <GameMenuIcon game="doodle" className={styles.gameMenuIcon} />
+                          <span>Doodle</span>
                         </button>
                       </div>
                     ) : null}
