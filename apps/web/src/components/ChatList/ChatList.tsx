@@ -11,7 +11,7 @@ import {
   type TouchEvent as ReactTouchEvent,
 } from "react";
 import Image from "next/image";
-import { BookOpen, Clapperboard, Gamepad2, GraduationCap, Headphones, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BookOpen, Clapperboard, GraduationCap, Headphones, ShieldCheck, type LucideIcon } from "lucide-react";
 import { PROMO_POSTERS, PROMO_SECTIONS, dayNumber, posterForDay, sectionForDay, type PromoPoster, type PromoSection } from "@/components/ChatList/promoPoster";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@/hooks/useAuth";
@@ -542,14 +542,6 @@ const ChatList = ({
             <h2 className={styles.brandTitle}>ChristApp</h2>
           </div>
           <div className={styles.headerActions}>
-            <Link
-              href="/games"
-              className={styles.gamesButton}
-              aria-label={t("gamesAria")}
-              title={t("gamesTitle")}
-            >
-              <Gamepad2 size={20} strokeWidth={2.1} aria-hidden />
-            </Link>
             <Link
               href="/music"
               className={styles.musicButton}

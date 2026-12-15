@@ -116,15 +116,27 @@ export function playSfx(name: Sfx, now = Date.now()) {
   last[name] = now;
   const t = c.currentTime;
   switch (name) {
-    case "chop": // глухой деревянный «тук»
-      noise(c, t, 0.09, 700, 0.22);
-      tone(c, t, 230, 110, 0.12, "sine", 0.3, 0.004);
+    case "chop": {
+      // топор по дереву: резкий «хряп» лезвия + полый «тук» ствола + короткий треск волокон
+      const j = 1 + (Math.random() - 0.5) * 0.18;
+      noise(c, t, 0.03, 1900, 0.26);
+      noise(c, t, 0.14, 420 * j, 0.34, "lowpass");
+      tone(c, t, 175 * j, 78, 0.17, "triangle", 0.34, 0.002);
+      tone(c, t + 0.012, 310 * j, 150, 0.08, "sine", 0.14, 0.002);
+      noise(c, t + 0.05, 0.05, 3200, 0.07, "highpass");
       break;
-    case "mine": // звонкий «тинь» по камню
-      noise(c, t, 0.05, 2800, 0.12);
-      tone(c, t, 1500, 1100, 0.1, "triangle", 0.1, 0.003);
-      tone(c, t, 2250, 1800, 0.07, "sine", 0.05, 0.003);
+    }
+    case "mine": {
+      // кирка по камню: сухой «клак», звонкий металлический «цинь» и мелкая каменная крошка
+      const j = 1 + (Math.random() - 0.5) * 0.16;
+      noise(c, t, 0.025, 3800, 0.3, "highpass");
+      tone(c, t, 2100 * j, 1700 * j, 0.14, "square", 0.05, 0.001);
+      tone(c, t, 3150 * j, 2700 * j, 0.22, "sine", 0.07, 0.001);
+      tone(c, t, 140, 70, 0.1, "sine", 0.22, 0.002);
+      noise(c, t + 0.035, 0.07, 1500, 0.1, "bandpass");
+      noise(c, t + 0.07, 0.04, 2400, 0.05, "bandpass");
       break;
+    }
     case "fruit": // мягкий «поп» с искоркой
       tone(c, t, 520, 880, 0.08, "sine", 0.16, 0.006);
       bell(c, t + 0.06, 1175, 0.22, 0.1);

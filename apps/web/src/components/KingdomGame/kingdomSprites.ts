@@ -378,6 +378,118 @@ export function resIcon(code: string): Sprite {
     g.lineTo(10, 7);
     g.closePath();
     g.fill();
+  } else if (code === "q") {
+    // ведро с водой
+    g.fillStyle = "#8a8f99";
+    g.beginPath();
+    g.moveTo(4, 5);
+    g.lineTo(16, 5);
+    g.lineTo(14.5, 14);
+    g.lineTo(5.5, 14);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#4fb6ee";
+    g.beginPath();
+    g.ellipse(10, 5.2, 6, 1.8, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "#5c616b";
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.arc(10, 5, 5.4, Math.PI * 1.1, Math.PI * 1.9);
+    g.stroke();
+    g.fillStyle = "rgba(255,255,255,0.35)";
+    g.fillRect(6, 7, 1.6, 5);
+  } else if (code === "k" || code === "o" || code === "g") {
+    // рыба: карась, окунь, золотая
+    g.fillStyle = code === "g" ? "#f5b82e" : code === "o" ? "#7aa6c9" : "#b9b3a0";
+    g.beginPath();
+    g.ellipse(9, 8, 6.5, 4, 0, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.moveTo(14.5, 8);
+    g.lineTo(19, 4.5);
+    g.lineTo(19, 11.5);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#222";
+    g.beginPath();
+    g.arc(5.5, 7, 0.9, 0, Math.PI * 2);
+    g.fill();
+  } else if (code === "u") {
+    // гриб
+    g.fillStyle = "#f1e6d0";
+    g.fillRect(8, 8, 4, 6);
+    g.fillStyle = "#c4573a";
+    g.beginPath();
+    g.ellipse(10, 8, 7, 5, 0, Math.PI, 0);
+    g.fill();
+    g.fillStyle = "#fff";
+    for (const [x, y] of [[7, 6], [11, 5], [13.5, 7]]) {
+      g.beginPath();
+      g.arc(x, y, 0.9, 0, Math.PI * 2);
+      g.fill();
+    }
+  } else if (code === "e") {
+    // семена: мешочек
+    g.fillStyle = "#b99363";
+    g.beginPath();
+    g.ellipse(10, 9.5, 6, 5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#8a6a3d";
+    g.fillRect(7, 3, 6, 3);
+    g.fillStyle = "#5ea04a";
+    for (const [x, y] of [[8, 10], [12, 9], [10, 12]]) {
+      g.beginPath();
+      g.ellipse(x, y, 1.4, 0.8, 0.6, 0, Math.PI * 2);
+      g.fill();
+    }
+  } else if (code === "v") {
+    // морковь
+    g.fillStyle = "#ee8a2a";
+    g.beginPath();
+    g.moveTo(3, 6);
+    g.lineTo(15, 4);
+    g.lineTo(18, 9);
+    g.closePath();
+    g.moveTo(3, 6);
+    g.lineTo(15, 12);
+    g.lineTo(15, 4);
+    g.fill();
+    g.fillStyle = "#4aa03c";
+    g.beginPath();
+    g.ellipse(3.5, 6.5, 3, 1.5, -0.4, 0, Math.PI * 2);
+    g.fill();
+  } else if (code === "t") {
+    // картофель
+    g.fillStyle = "#c9a35e";
+    g.beginPath();
+    g.ellipse(10, 8.5, 7, 5, 0.2, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#8a6a35";
+    for (const [x, y] of [[7, 7], [12, 10], [10, 6]]) g.fillRect(x, y, 1.2, 1.2);
+  } else if (code === "d") {
+    // помидор
+    g.fillStyle = "#df3b33";
+    g.beginPath();
+    g.arc(10, 9, 6, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#4aa03c";
+    g.beginPath();
+    g.ellipse(10, 4, 3, 1.2, 0, 0, Math.PI * 2);
+    g.fill();
+  } else if (code === "l") {
+    // шерсть: клубок
+    g.fillStyle = "#f4f1ea";
+    for (const [x, y] of [[7, 9], [13, 9], [10, 6], [10, 11]]) {
+      g.beginPath();
+      g.arc(x, y, 4, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.strokeStyle = "rgba(120,110,100,0.4)";
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.arc(10, 8.5, 4, 0.3, 2.4);
+    g.stroke();
   } else {
     // колода
     g.fillStyle = "#9a6a3c";

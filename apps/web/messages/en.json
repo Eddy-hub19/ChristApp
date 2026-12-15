@@ -3798,7 +3798,8 @@
     "partner": {
       "show": "Partner is away",
       "hide": "Collapse",
-      "code": "Code"
+      "code": "Code",
+      "close": "Close"
     },
     "campaign": "All current chapters complete",
     "allDone": "Free mode",
@@ -4022,7 +4023,9 @@
       "gardenSeedBox": "Seed box",
       "gardenSeedBoxHint": "Free seeds if you have none at all",
       "gardenBed": "Bed {n}",
-      "gardenHint": "🌱 sow · 💧 water · 🧺 harvest · ⛏️ till"
+      "gardenHint": "🌱 sow · 💧 water · 🧺 harvest · ⛏️ till",
+      "pp_heal": "Heal with food",
+      "pp_healHint": "Hurt: heals with food. Feed to restore hearts"
     },
     "alert": {
       "title": "Sheep #{n} abducted",
