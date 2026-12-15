@@ -208,6 +208,25 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok' && code !== 'cooldown') c.emit('ue', { c: code });
   }
 
+  /** Этап 3В: открыть клетки у лисиц `fr`, посадить/высадить жителей из лодки `ld`, стричь жителя `sr` [id]. */
+  @SubscribeMessage('fr')
+  freeCells(@ConnectedSocket() c: KingdomSocket) {
+    const code = this.manager.freeCells(c.id);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  @SubscribeMessage('ld')
+  ferry(@ConnectedSocket() c: KingdomSocket) {
+    const code = this.manager.ferry(c.id);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  @SubscribeMessage('sr')
+  shear(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const code = this.manager.shear(c.id, Array.isArray(b) ? b[0] : b);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   /** Текст чата: строка до 250 знаков. */
   @SubscribeMessage('ch')
   chat(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {

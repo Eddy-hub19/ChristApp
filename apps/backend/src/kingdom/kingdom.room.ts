@@ -34,6 +34,12 @@ import {
   NEEDS,
   CHAT,
   EMOTES,
+  FERRY,
+  FOX_ISLE,
+  GARDEN,
+  GARDEN_SITE,
+  MUSH,
+  prodCode,
   JOBS,
   jobSlots,
   WELL,
@@ -68,6 +74,7 @@ import {
   type ResType,
   type SiteDef,
 } from './kingdom.config';
+import { bedStage, mushroomSpots } from './kingdom.island';
 import { generateMap, guardPatrol, insideRects, lairRoute, moveWithin, nodeActive, residentPos, territoryAt, walkRects, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
@@ -98,6 +105,8 @@ const LAST_CHAPTER = CHAPTERS.length + 1;
 const FRUIT_OF_NODE: Partial<Record<NodeKind, string>> = { apple: 'a', pear: 'p', berry: 'b' };
 /** Что можно обменивать на рынке (и в каких главах открыто хранение). */
 const MARKET_CODES = Object.keys(MARKET.value);
+/** Здания, которые производят только с работниками нужной профессии (без них стоят). */
+const WORK_ONLY = ['dock', 'garden', 'storage', 'forge'];
 
 export interface Player {
   uid: string;
@@ -192,6 +201,10 @@ export const RES_TAKEN = 2;
 export const RES_CURSED = 3;
 /** 1.2: увезён лисицами на их остров (Великая ловушка). Не потребляет и не производит; остаётся в сохранении. */
 export const RES_FOX = 4;
+/** 1.2, этап 3В: освобождена и ждёт перевозки на острове / плывёт в лодке / идёт домой от причала. */
+export const RES_WAIT = 5;
+export const RES_BOAT = 6;
+export const RES_HOME = 7;
 
 /** Стражник казармы. */
 export interface Guard {
@@ -241,6 +254,15 @@ export interface Stats {
   alpha: number;
   /** Рыбы поймано за главу. */
   fish: number;
+  /** Этап 3В (за главу): освобождено, посажено в лодку, вернулось домой, лодка с пассажирами дошла до дома (0/1), посажено, полито, собрано грядок, стрижек. */
+  freed: number;
+  loaded: number;
+  homed: number;
+  arr: number;
+  plant: number;
+  watered: number;
+  harvest: number;
+  wool: number;
 }
 
 /** Житель королевства. Задел под этап 3: у каждого свой id, дом, здоровье и состояние (0 - живёт дома). Позицию клиент считает детерминированно из id и времени. */
@@ -271,6 +293,34 @@ export interface Resident {
   water: number;
   /** Профессия (JOBS), 0 - без профессии. */
   job: number;
+  /** Место содержания у лисиц (1 рынок, 2 клетки, 3 крепость; 0 - не назначено). */
+  cell: number;
+  /** До какого времени (мс комнаты) шерсть не отросла; 0 - не острижена. */
+  shornUntil: number;
+}
+
+/** Лиса-враг: 2 патрульный, 3 вооружённый стражник, 4 охранник пленников. Нейтральные (торговцы, жители) - только на клиенте. */
+export interface Fox {
+  id: number;
+  kind: number;
+  zone: number;
+  x: number;
+  y: number;
+  hx: number;
+  hy: number;
+  hp: number;
+  maxHp: number;
+  atkAt: number;
+  target: number;
+}
+
+/** Грядка огорода: культура 0..3, вспахана, накопленное «мокрое» время роста, время последнего расчёта и до какого времени полита (мс комнаты). */
+export interface Bed {
+  c: number;
+  soil: number;
+  g: number;
+  u: number;
+  w: number;
 }
 
 /** Що пишемо в БД (JSON): лише зміни відносно карти за seed і мінімум про гравців. Вовки не зберігаються. Нові поля - необовʼязкові (формат MVP читається). */
@@ -288,7 +338,7 @@ export interface PersistedRoom {
   players: { uid: string; name: string; skin: number; x: number; y: number; carry: string[] }[];
   stats?: Partial<Stats>;
   /** Жители: [id, kid 0|1, дом, мс до роста, hp, состояние]. Нет в старых сохранениях: взрослые создаются по правилам домов. */
-  residents?: [number, number, number, number, number, number, number?, number?, number?, number?, number?][];
+  residents?: [number, number, number, number, number, number, number?, number?, number?, number?, number?, number?, number?][];
   /** Стражники: [id, hp, состояние, мс до выздоровления]. Нет в старых сохранениях. */
   guards?: [number, number, number, number][];
   nextGuard?: number;
@@ -306,6 +356,11 @@ export interface PersistedRoom {
   boat?: [number, number, number];
   boarded?: boolean;
   clues?: number;
+  /** 1.2, этап 3В: зоны, где охрана лисиц побеждена (биты), грядки [культура, вспахано, рост, мс до конца полива], инструменты огорода (биты 1 мотыга, 2 лейка, 4 ножницы), грибы - мс до отрастания.  */
+  foxCleared?: number;
+  beds?: [number, number, number, number][];
+  gtools?: number;
+  mush?: number[];
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
   mode?: KingdomMode;
   /** Спільний склад: код ресурсу -> кількість. Немає в старих збереженнях. */
@@ -329,6 +384,8 @@ export interface Snapshot {
   w: number[][];
   /** Стражники [id, x, y, hp, состояние, режим]: только пока кто-то в бою/лечится (патруль клиент считает сам). */
   g?: number[][];
+  /** Лисы-враги [id, вид, x, y, hp, цель-слот]: только пока на острове кто-то есть. */
+  fx?: number[][];
   e?: WorldEvent[];
 }
 
@@ -401,7 +458,7 @@ export class KingdomRoom {
   chapter = 1;
   done = new Set<number>();
   rewardees: Record<number, string[]> = {};
-  stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0 };
+  stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0 };
   /** Итоги за всё время (не сбрасываются главами): для экрана победы. */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Стражники казармы (не более GUARD.max). */
@@ -551,10 +608,10 @@ export class KingdomRoom {
       if (typeof v === 'number' && Number.isFinite(v)) room.stats[k] = Math.max(0, v | 0);
     }
     for (const r of p.residents ?? []) {
-      const [id, kid, home, growIn, hp, st0, untilIn = 0, lair = 0, food = NEEDS.start, water = NEEDS.start, job = 0] = r;
+      const [id, kid, home, growIn, hp, st0, untilIn = 0, lair = 0, food = NEEDS.start, water = NEEDS.start, job = 0, cell = 0, shornLeft = 0] = r;
       if (!Number.isInteger(id) || id < 1 || !room.sites[home]?.built || room.residents.some((x) => x.id === id)) continue;
       const k = kid === 1;
-      const st = st0 >= RES_OK && st0 <= RES_FOX ? st0 | 0 : RES_OK;
+      const st = st0 >= RES_OK && st0 <= RES_HOME ? (st0 === RES_HOME ? RES_OK : st0 | 0) : RES_OK;
       const res: Resident = {
         id,
         kid: k,
@@ -570,6 +627,8 @@ export class KingdomRoom {
         food: Math.max(0, Math.min(100, Number.isFinite(food) ? food : NEEDS.start)),
         water: Math.max(0, Math.min(100, Number.isFinite(water) ? water : NEEDS.start)),
         job: JOBS[job] && !k ? job | 0 : 0,
+        cell: cell >= 0 && cell <= 3 ? cell | 0 : 0,
+        shornUntil: shornLeft > 0 ? Math.round(shornLeft) : 0,
       };
       // волков не сохраняем: унесённый (даже «в пути») ждёт в логове; таймер - сколько осталось, но не меньше половины окна (не наказываем за перезапуск)
       if (st === RES_TAKEN) res.until = Math.max(RAID.rescueMs / 2, untilIn | 0) || RAID.rescueMs;
@@ -593,6 +652,14 @@ export class KingdomRoom {
       room.boatBuilt = true;
       room.boat = { x: ok ? bx : BOAT_DOCK.x, y: ok ? by : BOAT_DOCK.y, ang: (ba * Math.PI) / 180 };
     }
+    // пассажиры лодки живут вместе с лодкой: нет лодки - ждут на острове (никто не теряется)
+    if (!room.boatBuilt) for (const r of room.residents) if (r.st === RES_BOAT) r.st = RES_WAIT;
+    room.foxCleared = (p.foxCleared ?? 0) & 3;
+    (p.beds ?? []).slice(0, GARDEN.beds).forEach(([c, soil, g, wet], i) => {
+      room.beds[i] = { c: c >= 0 && c <= 3 ? c | 0 : 0, soil: soil ? 1 : 0, g: Math.max(0, g | 0), u: 0, w: Math.max(0, wet | 0) };
+    });
+    room.gtools = (p.gtools ?? 0) & 7;
+    (p.mush ?? []).slice(0, MUSH.count).forEach((t, i) => (room.mushAt[i] = Math.max(0, t | 0)));
     room.syncHomes(true);
     // стражники, здоровье строений, проклятые волки (волки не сохраняются: проклятый житель возвращается волком в логове)
     room.nextGuardId = Math.max(p.nextGuard ?? 1, 1);
@@ -643,7 +710,7 @@ export class KingdomRoom {
         carry: [...p.carry],
       })),
       stats: { ...this.stats },
-      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.kid ? Math.max(1, Math.round(r.growAt - this.time)) : 0, r.hp, r.st, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(1, Math.round(r.until - this.time)) : 0, r.lair, Math.round(r.food * 10) / 10, Math.round(r.water * 10) / 10, r.job]),
+      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.kid ? Math.max(1, Math.round(r.growAt - this.time)) : 0, r.hp, r.st, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(1, Math.round(r.until - this.time)) : 0, r.lair, Math.round(r.food * 10) / 10, Math.round(r.water * 10) / 10, r.job, r.cell, r.shornUntil > this.time ? Math.round(r.shornUntil - this.time) : 0]),
       guards: this.guards.map((g) => [g.id, g.hp, g.st, g.st === 1 ? Math.max(1, Math.round(g.until - this.time)) : 0]),
       nextGuard: this.nextGuardId,
       life: { ...this.life },
@@ -655,6 +722,10 @@ export class KingdomRoom {
       boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360)] : undefined,
       boarded: this.boarded || undefined,
       clues: this.clues || undefined,
+      foxCleared: this.foxCleared || undefined,
+      beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
+      gtools: this.gtools || undefined,
+      mush: this.mushAt.some((t) => t > this.time) ? this.mushAt.map((t) => Math.max(0, Math.round(t - this.time))) : undefined,
       mode: this.mode,
       store: { ...this.store },
       tools: [...this.tools],
@@ -765,7 +836,7 @@ export class KingdomRoom {
   }
 
   private mkResident(kid: boolean, home: number, growAt: number): Resident {
-    return { id: this.nextResId++, kid, home, growAt, hp: kid ? POP.hpKid : POP.hpAdult, st: RES_OK, until: 0, hurtAt: -1e9, lair: 0, carrier: 0, immuneUntil: 0, food: NEEDS.start, water: NEEDS.start, job: 0 };
+    return { id: this.nextResId++, kid, home, growAt, hp: kid ? POP.hpKid : POP.hpAdult, st: RES_OK, until: 0, hurtAt: -1e9, lair: 0, carrier: 0, immuneUntil: 0, food: NEEDS.start, water: NEEDS.start, job: 0, cell: 0, shornUntil: 0 };
   }
 
   /** Всего жителей включая стражников (стражники занимают места в казарме). */
@@ -813,7 +884,7 @@ export class KingdomRoom {
     if (this.chapter < 8 || T < this.popAt) return;
     this.popAt = T + 5000;
     // пока жители увезены лисицами, дома не заселяются новыми: население восстанавливается только возвращением своих
-    if (this.story15 >= 2 && this.residents.some((r) => r.st === RES_FOX)) return;
+    if (this.story15 >= 2 && this.residents.some((r) => r.st >= RES_FOX)) return;
     if (this.story15 === 2) return;
     if (this.population() >= this.popCap()) return;
     // дом, где больше всего свободных мест
@@ -938,6 +1009,7 @@ export class KingdomRoom {
     this.spawnAlpha(T);
     this.stepTrap(T, this.players.filter((p) => p.online));
     this.stepFishing(T);
+    this.stepFoxes(dt, T);
     if (T >= this.clueAt) this.stepClues(T);
     this.stepRaid(T);
     this.stepSiege(T);
@@ -1113,7 +1185,7 @@ export class KingdomRoom {
       if (!prod || !st.built || st.stock <= 0) continue;
       if (Math.hypot(SITES[id].x - p.x, SITES[id].y - p.y) > this.reach(id)) continue;
       st.stock--;
-      const code = SITES[id].type === 'dock' ? 'k' : RES_CODE[prod.res];
+      const code = prodCode(SITES[id].type, prod.res, this.prodN++, this.chapter);
       p.carry.push(code);
       if (code.length === 1 && 'wsfi'.includes(code)) this.bump(code as 'w' | 's' | 'f' | 'i');
       p.deliverAt = T + C.deliverMs;
@@ -1131,6 +1203,10 @@ export class KingdomRoom {
       const prod = PRODUCTION[def.type];
       const st = this.sites[id];
       if (!prod || !st.built) continue;
+      if (WORK_ONLY.includes(def.type) && (this.crew[def.type] ?? 0) <= 0) {
+        this.prodAt[id] = 0;
+        continue;
+      }
       const cap = STOCK_CAP + 2 * (st.level - 1);
       if (st.stock >= cap) {
         this.prodAt[id] = 0;
@@ -1264,6 +1340,16 @@ export class KingdomRoom {
       }
     }
     if (nearest) ang = Math.atan2(nearest.y - p.y, nearest.x - p.x);
+    else {
+      let fd: number = C.swingRange;
+      for (const f of this.foxes) {
+        const d = Math.hypot(f.x - p.x, f.y - p.y) - 16;
+        if (d < fd) {
+          fd = d;
+          ang = Math.atan2(f.y - p.y, f.x - p.x);
+        }
+      }
+    }
     this.emit('z', this.slotIndex(p), Math.round(ang * 100) / 100);
     const dmg = this.damage();
     for (const w of [...this.wolves]) {
@@ -1281,6 +1367,17 @@ export class KingdomRoom {
       this.interruptWindup(w, this.time);
       this.emit('a', this.slotIndex(p), w.id, Math.max(0, w.hp), dmg);
       if (w.hp <= 0) this.killWolf(w);
+    }
+    for (const f of [...this.foxes]) {
+      const d = Math.hypot(f.x - p.x, f.y - p.y) - 16;
+      if (d > C.swingRange) continue;
+      let da = Math.abs(Math.atan2(f.y - p.y, f.x - p.x) - ang);
+      if (da > Math.PI) da = Math.PI * 2 - da;
+      if (da > C.swingArc / 2 && d > 30) continue;
+      f.hp -= dmg;
+      f.target = this.slotIndex(p);
+      this.emit('Fa', this.slotIndex(p), f.id, Math.max(0, Math.ceil(f.hp)), dmg);
+      if (f.hp <= 0) this.killFox(f);
     }
   }
 
@@ -1349,6 +1446,13 @@ export class KingdomRoom {
         return def.type === 'dock' ? this.makeRod() : 'bad';
       case 'B':
         return def.type === 'dock' ? this.buildBoat() : 'bad';
+      case 'T':
+      case 'S':
+      case 'A':
+      case 'V':
+      case 'M':
+      case 'E':
+        return def.type === 'garden' ? this.gardenOp(p, op, a, b) : 'bad';
       default:
         return 'bad';
     }
@@ -1673,6 +1777,345 @@ export class KingdomRoom {
         this.clues |= 1 << c.id;
         this.dirty = true;
         this.emit('Cl', c.id);
+      }
+    }
+    this.stepMush(T);
+    if (!this.stats.arr && this.boatBuilt && this.boatPassengers() > 0 && Math.hypot(this.boat.x - BOAT_DOCK.x, this.boat.y - BOAT_DOCK.y) <= FERRY.homeRange) {
+      this.stats.arr = 1;
+      this.statsDirty = true;
+      this.dirty = true;
+    }
+  }
+
+  // ---------------------------------------------------------------- 1.2, этап 3В: остров лисиц, перевозка, огород, шерсть, грибы
+  foxes: Fox[] = [];
+  foxCleared = 0;
+  private foxReady = false;
+  private foxLive = false;
+  private nextFoxId = 1;
+  beds: Bed[] = Array.from({ length: GARDEN.beds }, () => ({ c: 0, soil: 0, g: 0, u: 0, w: 0 }));
+  /** Инструменты огорода: 1 мотыга, 2 лейка, 4 ножницы. */
+  gtools = 0;
+  mushAt: number[] = Array.from({ length: MUSH.count }, () => 0);
+  private prodN = 0;
+  private mushSpotsCache: { x: number; y: number }[] | null = null;
+
+  private mushSpots() {
+    return (this.mushSpotsCache ??= mushroomSpots(this.map.nodes));
+  }
+
+  boatPassengers(): number {
+    let n = 0;
+    for (const r of this.residents) if (r.st === RES_BOAT) n++;
+    return n;
+  }
+
+  /** Назначает места содержания всем увезённым, у кого их нет (по кругу, в порядке id; крепость - каждый пятый). */
+  private assignCells() {
+    let n = this.residents.filter((r) => r.st === RES_FOX && r.cell > 0).length;
+    for (const r of [...this.residents].filter((x) => x.st === RES_FOX && x.cell === 0).sort((a, b) => a.id - b.id)) {
+      r.cell = FOX_ISLE.cells[n % FOX_ISLE.cells.length];
+      n++;
+      this.dirty = true;
+    }
+  }
+
+  private onIsle(p: Player): boolean {
+    return p.online && p.deadUntil <= 0 && !p.boat && territoryAt(p.x, p.y) === FOX_ISLE.territory;
+  }
+
+  private foxInit() {
+    this.foxReady = true;
+    this.assignCells();
+    for (const d of FOX_ISLE.foxes) {
+      if (d.zone >= 0 && (this.foxCleared >> d.zone) & 1) continue;
+      const hp = Math.max(1, Math.ceil(FOX_ISLE.hp[d.kind] * (this.solo ? FOX_ISLE.hpSolo : 1)));
+      this.foxes.push({ id: this.nextFoxId++, kind: d.kind, zone: d.zone, x: d.x, y: d.y, hx: d.x, hy: d.y, hp, maxHp: hp, atkAt: 0, target: -1 });
+    }
+    this.dirty = true;
+  }
+
+  /** Лисы-враги: считаются, только пока на острове есть игрок. Стражники стоят на посту, патруль ходит по кругу; все возвращаются домой, если игрок ушёл далеко. */
+  private stepFoxes(dt: number, T: number) {
+    const here = this.players.filter((p) => this.onIsle(p));
+    this.foxLive = here.length > 0 && this.foxes.length > 0;
+    if (this.chapter >= 19 && !this.foxReady && here.length) this.foxInit();
+    if (!this.foxLive) return;
+    const sp = (FOX_ISLE.speed * dt) / 1000;
+    for (const f of this.foxes) {
+      let tgt: Player | null = null;
+      let td: number = f.kind === 4 ? 120 : FOX_ISLE.aggro;
+      for (const p of here) {
+        const d = Math.hypot(p.x - f.x, p.y - f.y);
+        if (d < td && Math.hypot(p.x - f.hx, p.y - f.hy) <= FOX_ISLE.leash) {
+          td = d;
+          tgt = p;
+        }
+      }
+      let gx: number;
+      let gy: number;
+      if (tgt) {
+        f.target = this.slotIndex(tgt);
+        gx = tgt.x;
+        gy = tgt.y;
+        if (td <= FOX_ISLE.hitRange && T >= f.atkAt) {
+          f.atkAt = T + FOX_ISLE.hitEveryMs;
+          this.emit('Fh', f.id, f.target);
+          this.hurtPlayer(tgt, FOX_ISLE.dmg, T, f.x, f.y);
+        }
+      } else {
+        f.target = -1;
+        f.hp = Math.min(f.maxHp, f.hp + dt / 3000);
+        const wander = f.kind === 2 ? 1 : 0;
+        gx = f.hx + wander * Math.sin(T / 3500 + f.id) * 70;
+        gy = f.hy + wander * Math.cos(T / 4200 + f.id * 1.7) * 50;
+      }
+      const d = Math.hypot(gx - f.x, gy - f.y);
+      if (d > (tgt ? FOX_ISLE.hitRange - 6 : 4)) {
+        const st = Math.min(d - (tgt ? FOX_ISLE.hitRange - 8 : 0), sp);
+        if (st > 0) [f.x, f.y] = moveWithin(this.walk, f.x, f.y, f.x + ((gx - f.x) / d) * st, f.y + ((gy - f.y) / d) * st);
+      }
+    }
+  }
+
+  /** Урон игроку не от волка (лисы): та же жизнь, оглушение, отбрасывание и смерть. */
+  private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number) {
+    if (p.deadUntil > 0) return;
+    const C = KINGDOM.player;
+    p.hp = Math.max(0, p.hp - dmg);
+    p.hurtAt = T;
+    p.regenAt = T + C.regenCalmMs;
+    this.dirty = true;
+    this.posDirty = true;
+    if (p.hp === 0) {
+      p.carry = [];
+      p.pw = 0;
+      p.deadUntil = T + C.respawnMs;
+      this.emit('D', this.slotIndex(p));
+      return;
+    }
+    p.stunUntil = T + C.biteStunMs;
+    const d = Math.hypot(p.x - fx, p.y - fy) || 1;
+    [p.x, p.y] = moveWithin(this.walk, p.x, p.y, p.x + ((p.x - fx) / d) * C.biteKnockback, p.y + ((p.y - fy) / d) * C.biteKnockback);
+  }
+
+  private killFox(f: Fox) {
+    this.foxes = this.foxes.filter((x) => x !== f);
+    this.emit('Fk', f.id);
+    this.dirty = true;
+    if (f.zone >= 0 && !this.foxes.some((x) => x.zone === f.zone) && !((this.foxCleared >> f.zone) & 1)) {
+      this.foxCleared |= 1 << f.zone;
+      this.emit('Zc', f.zone);
+      this.statsDirty = true;
+    }
+  }
+
+  private zonesCleared(): number {
+    return ((this.foxCleared & 1) + ((this.foxCleared >> 1) & 1)) | 0;
+  }
+
+  /** Освободить клетки зоны: охрана побеждена, игрок у центра зоны. Все пленные зоны переходят в состояние «ждёт перевозки». */
+  freeCells(uid: string): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !this.onIsle(p) || this.chapter < 19) return 'bad';
+    this.assignCells();
+    const fz = FOX_ISLE.fortress;
+    if (Math.hypot(p.x - fz.x, p.y - fz.y) <= fz.r + FOX_ISLE.freeReach) return 'locked';
+    for (let z = 0; z < FOX_ISLE.zones.length; z++) {
+      const Z = FOX_ISLE.zones[z];
+      if (Math.hypot(p.x - Z.x, p.y - Z.y) > Z.r + FOX_ISLE.freeReach) continue;
+      const list = this.residents.filter((r) => r.st === RES_FOX && r.cell === z + 1);
+      if (!((this.foxCleared >> z) & 1)) return 'locked';
+      if (list.length === 0) return 'none';
+      for (const r of list) {
+        r.st = RES_WAIT;
+        r.cell = 0;
+        r.until = 0;
+      }
+      this.stats.freed += list.length;
+      this.statsDirty = true;
+      this.dirty = true;
+      this.digestNow = true;
+      this.emit('Fr', z, ...list.map((r) => r.id));
+      return 'ok';
+    }
+    return 'far';
+  }
+
+  /** Лодка и жители: рядом с местом ожидания - посадить освобождённых (до FERRY.cap), у домашнего причала - высадить всех, они идут в свои дома. */
+  ferry(uid: string): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0 || !this.boatBuilt) return 'bad';
+    if (!p.boat && Math.hypot(this.boat.x - p.x, this.boat.y - p.y) > BOAT.boardRange * 1.5) return 'far';
+    const T = this.time;
+    const aboard = this.boatPassengers();
+    if (aboard > 0 && Math.hypot(this.boat.x - BOAT_DOCK.x, this.boat.y - BOAT_DOCK.y) <= FERRY.homeRange) {
+      const ids: number[] = [];
+      for (const r of this.residents) {
+        if (r.st !== RES_BOAT) continue;
+        r.st = RES_HOME;
+        r.until = T + FOX_ISLE.homeMs;
+        ids.push(r.id);
+      }
+      this.dirty = true;
+      this.digestNow = true;
+      this.emit('Fu', ...ids);
+      return 'ok';
+    }
+    const S = FOX_ISLE.safe;
+    if (Math.hypot(this.boat.x - S.x, this.boat.y - S.y) > FERRY.loadRange) return aboard > 0 ? 'far' : 'none';
+    const waiting = this.residents.filter((r) => r.st === RES_WAIT).sort((a, b) => a.id - b.id);
+    if (waiting.length === 0) return 'none';
+    if (aboard >= FERRY.cap) return 'cap';
+    const take = waiting.slice(0, FERRY.cap - aboard);
+    for (const r of take) r.st = RES_BOAT;
+    this.stats.loaded += take.length;
+    this.statsDirty = true;
+    this.dirty = true;
+    this.digestNow = true;
+    this.emit('Fl', ...take.map((r) => r.id));
+    return 'ok';
+  }
+
+  private shorn(r: Resident): boolean {
+    return r.shornUntil > this.time;
+  }
+
+  /** Стрижка взрослого здорового жителя (нужны ножницы): шерсть в рюкзак, овечка временно «стриженая». */
+  shear(uid: string, id: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0 || p.boat || typeof id !== 'number' || !Number.isInteger(id)) return 'bad';
+    if (!(this.gtools & 4)) return 'locked';
+    const r = this.resById(id);
+    if (!r || r.kid || r.st !== RES_OK || this.shorn(r)) return 'bad';
+    this.refreshShown(this.time);
+    const i = this.shown.indexOf(r);
+    if (i < 0 || this.shownIn[i] || Math.hypot(this.shownX[i] - p.x, this.shownY[i] - p.y) > 100) return 'far';
+    if (p.carry.length + GARDEN.wool > this.capacity()) return 'cap';
+    for (let k = 0; k < GARDEN.wool; k++) p.carry.push('l');
+    r.shornUntil = this.time + GARDEN.regrowMs;
+    this.stats.wool++;
+    this.statsDirty = true;
+    this.dirty = true;
+    this.posDirty = true;
+    this.emit('Sh', r.id, GARDEN.regrowMs);
+    return 'ok';
+  }
+
+  private advBed(b: Bed, T: number) {
+    if (b.c && T > b.u) b.g += Math.max(0, Math.min(T, b.w) - b.u);
+    b.u = T;
+  }
+
+  private emitBed(i: number, T: number) {
+    const b = this.beds[i];
+    this.emit('Gb', i, b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - T)));
+  }
+
+  private takeCarry(p: Player, code: string): boolean {
+    const i = p.carry.indexOf(code);
+    if (i < 0) return false;
+    p.carry.splice(i, 1);
+    return true;
+  }
+
+  /** Огород: T вспахать, S посадить (b - культура 1..3, расходует семя из рюкзака), A полить (лейка, вода из рюкзака), V собрать, M сделать инструмент, E ящик с семенами. */
+  private gardenOp(p: Player, op: string, a: unknown, b: unknown): UseResult {
+    const T = this.time;
+    if (op === 'M') {
+      const names = ['hoe', 'can', 'shears'];
+      const bit = typeof a === 'string' ? names.indexOf(a) : -1;
+      if (bit < 0) return 'bad';
+      if (this.gtools & (1 << bit)) return 'none';
+      const cost = Object.entries(GARDEN.tools[a as string]).map(([c, n]) => [CODE_TO_RES[c], scaled(n, this.solo)] as [ResType, number]);
+      if (!this.canPay(cost)) return 'poor';
+      this.pay(cost);
+      this.gtools |= 1 << bit;
+      this.dirty = true;
+      this.emit('Gt', this.gtools);
+      return 'ok';
+    }
+    if (op === 'E') {
+      const have = this.players.some((q) => q.carry.includes('e')) || (this.store.e ?? 0) > 0 || this.beds.some((x) => x.c > 0);
+      if (have) return 'none';
+      if (p.carry.length + GARDEN.freeSeeds > this.capacity()) return 'cap';
+      for (let k = 0; k < GARDEN.freeSeeds; k++) p.carry.push('e');
+      this.posDirty = true;
+      return 'ok';
+    }
+    if (typeof a !== 'number' || !Number.isInteger(a) || a < 0 || a >= GARDEN.beds) return 'bad';
+    const bed = this.beds[a];
+    this.advBed(bed, T);
+    if (op === 'T') {
+      if (!(this.gtools & 1)) return 'locked';
+      if (bed.soil || bed.c) return 'none';
+      bed.soil = 1;
+    } else if (op === 'S') {
+      if (typeof b !== 'number' || !Number.isInteger(b) || b < 1 || b > 3) return 'bad';
+      if (!bed.soil || bed.c) return 'none';
+      if (!this.takeCarry(p, 'e')) return 'poor';
+      bed.c = b;
+      bed.g = 0;
+      bed.u = T;
+      bed.w = 0;
+      this.stats.plant++;
+      this.statsDirty = true;
+      this.posDirty = true;
+    } else if (op === 'A') {
+      if (!(this.gtools & 2)) return 'locked';
+      if (!bed.c || bedStage(bed.c, bed.g) >= 4) return 'none';
+      if (!this.takeCarry(p, WATER_CODE)) return 'poor';
+      bed.w = T + GARDEN.wetMs;
+      this.stats.watered++;
+      this.statsDirty = true;
+      this.posDirty = true;
+    } else if (op === 'V') {
+      if (!bed.c || bedStage(bed.c, bed.g) < 4) return 'none';
+      const [n, seeds] = GARDEN.yield[bed.c] as readonly number[];
+      if (p.carry.length + n + seeds > this.capacity()) return 'cap';
+      for (let k = 0; k < n; k++) p.carry.push(GARDEN.crop[bed.c]);
+      for (let k = 0; k < seeds; k++) p.carry.push('e');
+      bed.c = 0;
+      bed.g = 0;
+      bed.w = 0;
+      this.stats.harvest++;
+      this.statsDirty = true;
+      this.posDirty = true;
+    } else return 'bad';
+    this.dirty = true;
+    this.emitBed(a, T);
+    return 'ok';
+  }
+
+  /** Фермеры сами поливают посаженные грядки (без воды из рюкзака): по проходу потребностей, без таймеров на грядку. */
+  private tendBeds(T: number) {
+    if (!this.built(GARDEN_SITE) || (this.crew.gardenF ?? 0) <= 0) return;
+    for (let i = 0; i < this.beds.length; i++) {
+      const b = this.beds[i];
+      if (!b.c) continue;
+      this.advBed(b, T);
+      if (bedStage(b.c, b.g) < 4 && b.w < T + GARDEN.wetMs / 2) {
+        b.w = T + GARDEN.wetMs;
+        this.emitBed(i, T);
+        this.dirty = true;
+      }
+    }
+  }
+
+  /** Грибы: подошёл - срезал (как плоды), на месте отрастает по общему времени комнаты. */
+  private stepMush(T: number) {
+    if (this.chapter < MUSH.unlockChapter) return;
+    const spots = this.mushSpots();
+    for (const p of this.players) {
+      if (!p.online || p.deadUntil > 0 || p.boat || p.carry.length >= this.capacity()) continue;
+      for (let j = 0; j < spots.length; j++) {
+        if (this.mushAt[j] > T || Math.hypot(spots[j].x - p.x, spots[j].y - p.y) > MUSH.range) continue;
+        this.mushAt[j] = T + MUSH.regrowMs;
+        p.carry.push('u');
+        this.posDirty = true;
+        this.dirty = true;
+        this.emit('Mu', j, MUSH.regrowMs);
+        break;
       }
     }
   }
@@ -2474,6 +2917,7 @@ export class KingdomRoom {
       changed = true;
     }
     this.recomputeCrew();
+    this.tendBeds(T);
     if (changed) {
       this.dirty = true;
       this.digestNow = true;
@@ -2492,13 +2936,17 @@ export class KingdomRoom {
         if (r.st !== RES_OK) continue;
         const eff = r.food < NEEDS.low || r.water < NEEDS.low ? NEEDS.slowMul : 1;
         const job = r.job ? JOBS[r.job] : undefined;
-        if (job && !r.kid && this.built(SITES.findIndex((d) => d.type === job.building))) crew[job.building] = (crew[job.building] ?? 0) + job.weight * eff;
+        if (job && !r.kid && this.built(SITES.findIndex((d) => d.type === job.building))) {
+          const key = r.job === 5 ? 'gardenF' : job.building;
+          crew[key] = (crew[key] ?? 0) + job.weight * eff;
+        }
         else idle += (r.kid ? 0.5 : 1) * eff;
       }
       for (const t of ['sawmill', 'farm', 'bakery']) crew[t] = (crew[t] ?? 0) + idle;
-      crew.dock = crew.dock ?? 0;
+      for (const t of WORK_ONLY) crew[t] = crew[t] ?? 0;
+      crew.gardenF = crew.gardenF ?? 0;
     } else {
-      for (const t of ['sawmill', 'farm', 'bakery', 'dock']) crew[t] = 0;
+      for (const t of ['sawmill', 'farm', 'bakery', 'gardenF', ...WORK_ONLY]) crew[t] = 0;
     }
     this.crew = crew;
   }
@@ -2577,6 +3025,17 @@ export class KingdomRoom {
     const near = [false, false];
     if (this.captives() > 0 || this.residents.some((r) => r.st !== RES_OK)) {
       for (const r of this.residents) {
+        if (r.st === RES_HOME && T >= r.until) {
+          // дошла до дома: снова обычная жительница (сытость, вода, профессия, здоровье не менялись)
+          r.st = RES_OK;
+          r.until = 0;
+          this.stats.homed++;
+          this.statsDirty = true;
+          this.dirty = true;
+          this.digestNow = true;
+          this.emit('Rs', r.id, RES_OK);
+          continue;
+        }
         if (r.st === RES_WOUNDED) {
           if (T >= r.until) {
             // раненый встаёт на ноги, но сердечки возвращаются только с едой
@@ -2974,6 +3433,8 @@ export class KingdomRoom {
         return this.boatBuilt ? 1 : 0;
       case 'board':
         return this.boarded ? 1 : 0;
+      case 'stat':
+        return this.statHave(g.key);
       case 'trade':
         return this.stats.trade;
       case 'stock':
@@ -2983,6 +3444,25 @@ export class KingdomRoom {
       default:
         return this.stats.boss > 0 ? 1 : 0;
     }
+  }
+
+  /** Счётчики главы для целей `stat`: зоны - постоянные, «ждут» - все освобождённые на пути домой и уже дома. */
+  private statHave(key: string): number {
+    switch (key) {
+      case 'zones':
+        return this.zonesCleared();
+      case 'wait':
+        return this.residents.filter((r) => r.st >= RES_WAIT).length + this.stats.homed;
+      default:
+        return (this.stats as unknown as Record<string, number>)[key] ?? 0;
+    }
+  }
+
+  /** Нужное значение, но не больше, чем можно спасти (мало жителей увезено - цель не тупиковая). */
+  private statNeed(key: string, need: number): number {
+    if (key === 'zones' || key === 'arr' || key === 'plant' || key === 'watered' || key === 'harvest' || key === 'wool') return need;
+    const cap = this.residents.filter((r) => (r.st === RES_FOX && r.cell !== 3) || r.st >= RES_WAIT).length + this.statHave(key);
+    return Math.min(need, cap);
   }
 
   goalNeed(g: GoalDef): number {
@@ -3002,6 +3482,8 @@ export class KingdomRoom {
       case 'catch':
       case 'provisions':
         return scaled(g.need, this.solo);
+      case 'stat':
+        return this.statNeed(g.key, g.need);
       case 'level':
       case 'tool':
         return g.level;
@@ -3023,7 +3505,7 @@ export class KingdomRoom {
       this.done.add(finished);
       this.rewardees[finished] = this.players.map((p) => p.uid);
       this.setChapter(finished + 1);
-      Object.assign(this.stats, { w: 0, s: 0, f: 0, i: 0, kills: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0 });
+      Object.assign(this.stats, { w: 0, s: 0, f: 0, i: 0, kills: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0 });
       this.statsDirty = true;
       this.statsAt = -1e9;
       this.dirty = true;
@@ -3041,7 +3523,7 @@ export class KingdomRoom {
 
   private statsRow(): number[] {
     const s = this.stats;
-    return [s.w, s.s, s.f, s.i, s.kills, s.boss, s.a, s.p, s.b, s.dep, s.trade, s.grown, s.kk, s.resc, s.cfree, s.wave, s.alpha, s.fish];
+    return [s.w, s.s, s.f, s.i, s.kills, s.boss, s.a, s.p, s.b, s.dep, s.trade, s.grown, s.kk, s.resc, s.cfree, s.wave, s.alpha, s.fish, s.freed, s.loaded, s.homed, s.arr, s.plant, s.watered, s.harvest, s.wool];
   }
 
   /**
@@ -3051,7 +3533,7 @@ export class KingdomRoom {
   snapshot(): Snapshot | null {
     const moving = this.players.some((p) => p.online && p.pw > 0 && this.time >= p.stunUntil);
     const guardsLive = this.guardDirty || this.guards.some((g) => g.mode === 1);
-    const active = moving || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive;
+    const active = moving || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || this.foxLive;
     this.lastMoving = moving;
     if (!active && this.time - this.lastSentAt < KINGDOM.keepaliveMs) return null;
     this.lastSentAt = this.time;
@@ -3072,6 +3554,7 @@ export class KingdomRoom {
       ]),
       w: this.wolves.map((w) => [w.id, Math.round(w.x), Math.round(w.y), w.hp, this.wolfCode(w)]),
     };
+    if (this.foxLive || this.foxes.length) snap.fx = this.foxes.map((f) => [f.id, f.kind, Math.round(f.x), Math.round(f.y), Math.ceil(f.hp), f.target]);
     if (guardsLive) {
       snap.g = this.guardRows();
       this.guardDirty = false;
@@ -3107,13 +3590,17 @@ export class KingdomRoom {
       tick: this.tick,
       clock: Math.round(this.clockBase),
       story: this.story15,
+      foxCleared: this.foxCleared,
+      beds: this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]),
+      gt: this.gtools,
+      mush: this.mushAt.map((t) => Math.max(0, Math.round(t - this.time))),
       rod: this.rod,
       chat: this.chatLog.map((m) => [m[0], m[1]]),
       clues: this.clues,
       boarded: this.boarded,
       boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360)] : null,
       life: { ...this.life },
-      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st, r.hp, r.lair, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(0, Math.round(r.until - this.time)) : 0, r.carrier, Math.round(r.food), Math.round(r.water), r.job]),
+      residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st, r.hp, r.lair, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(0, Math.round(r.until - this.time)) : 0, r.carrier, Math.round(r.food), Math.round(r.water), r.job, r.cell, r.shornUntil > this.time ? Math.round(r.shornUntil - this.time) : 0]),
       guards: this.guardRows(),
       structs: SITES.map((_, id) => [id, this.structHp[id], this.structMax(id)]).filter((x) => x[1] >= 0),
       siege: this.siegeRow(),

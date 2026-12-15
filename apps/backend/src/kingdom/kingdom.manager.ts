@@ -260,6 +260,21 @@ export class KingdomManager {
     return c ? c.live.room.fishAct(c.uid) : 'bad';
   }
 
+  freeCells(connKey: string): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.freeCells(c.uid) : 'bad';
+  }
+
+  ferry(connKey: string): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.ferry(c.uid) : 'bad';
+  }
+
+  shear(connKey: string, id: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.shear(c.uid, id) : 'bad';
+  }
+
   chat(connKey: string, text: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.chat(c.uid, text) : 'bad';
