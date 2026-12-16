@@ -190,6 +190,8 @@ export interface WelcomeMsg {
   /** Жители: [id, kid 0|1, дом, состояние, hp, логово, мс до конца таймера, id носильщика]. */
   residents?: number[][];
   foxCleared?: number;
+  /** Голосовой чат: ICE-серверы (STUN, опционально TURN). */
+  voice?: { ice?: RTCIceServer[] };
   beasts?: number;
   fort?: number;
   bs?: number[] | null;
