@@ -125,14 +125,6 @@ export function drawIsle(c: CanvasRenderingContext2D, P: Proj, z: number, W: num
   c.strokeStyle = "rgba(150,112,70,0.55)";
   c.lineWidth = 16 * z;
   for (const path of FOX_TOWN.paths) polyline(c, P, z, path);
-  // причал лисиц
-  const [dx, dy] = FOX_TOWN.dock;
-  for (let k = 0; k < 4; k++) {
-    const a = P(dx - 30, dy - 8 + k * 10), b = P(dx + 30, dy - 8 + k * 10);
-    c.strokeStyle = "#a8743f";
-    c.lineWidth = 8 * z;
-    c.beginPath(); c.moveTo(a.X, a.Y); c.lineTo(b.X, b.Y); c.stroke();
-  }
   // ограда вдоль зон (деревянные столбики)
   c.fillStyle = "#6b4526";
   for (const Z of [...FOX_ISLE.zones, FOX_ISLE.fortress]) {

@@ -1,17 +1,19 @@
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
-import { drawBanks, drawBoat, drawFishing, drawWater } from "./kingdomWater";
+import { drawBanks, drawFishing, drawPierLantern, drawWater } from "./kingdomWater";
+import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield } from "./kingdomBoat";
 import { drawCart } from "./kingdomCart";
 import { drawFox, drawGarden, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOAT_DOCK, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite,
   lairSprite,
   bridgeSprite,
+  pierSprite,
   bushSprite,
   berryBushSprite,
   bushStubSprite,
@@ -60,6 +62,8 @@ interface Assets {
   seed: number;
   islands: (Layer | null)[];
   bridges: (Layer | null)[];
+  piers: [Layer, Layer];
+  homePier: boolean;
   trees: Sprite[];
   stump: Sprite;
   rocks: Sprite[];
@@ -133,6 +137,8 @@ export class KingdomRenderer {
       seed,
       islands: TERRITORIES.map(() => null),
       bridges: TERRITORIES.map((t) => (t.bridge ? bridgeSprite(t.id) : null)),
+      piers: [pierSprite(PIER), pierSprite(FOX_PIER)],
+      homePier: false,
       trees: [0, 1, 2].map(treeSprite),
       stump: stumpSprite(),
       rocks: [0, 1].map(rockSprite),
@@ -221,9 +227,14 @@ export class KingdomRenderer {
     // острова и мосты (только открытые; новые появляются плавно). Острова строятся лениво: открытые сразу,
     // закрытые - по одному раз в ~1.5 с в фоне, чтобы смена главы не вызывала паузу.
     this.frameNo++;
+    const homePier = !!world.sites[DOCK_SITE]?.built;
+    if (A.homePier !== homePier) {
+      A.homePier = homePier;
+      A.islands[PIER.territory] = null;
+    }
     for (let t = 0; t < TERRITORIES.length; t++) {
       if (!world.territoryOpen(t)) continue;
-      if (!A.islands[t]) A.islands[t] = islandSprite(t, A.seed);
+      if (!A.islands[t]) A.islands[t] = islandSprite(t, A.seed, homePier);
       const born = world.territoryAt.get(t);
       const alpha = born ? Math.min(1, (now - born) / 1400) : 1;
       if (A.bridges[t]) this.layer(A.bridges[t]!, alpha);
@@ -234,7 +245,10 @@ export class KingdomRenderer {
       if (next >= 0) A.islands[next] = islandSprite(next, A.seed);
     }
     if (world.chapter >= 16) drawBanks(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, now);
-    if (world.territoryOpen(7)) drawIsle(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
+    const foxPier = world.territoryOpen(FOX_PIER.territory);
+    if (homePier) this.layer(A.piers[0], 1);
+    if (foxPier) this.layer(A.piers[1], 1);
+    if (foxPier) drawIsle(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     drawGarden(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     drawMush(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     this.gates(world, now);
@@ -262,10 +276,15 @@ export class KingdomRenderer {
       this.add(def.x + def.y + 1, 1, id, null);
     }
     for (const p of world.players) {
-      if (!p || !p.online || (p.cart && world.cart)) continue;
+      if (!p || !p.online || (p.cart && world.cart) || (p.boat && world.boatById(p.boatId))) continue;
       this.add(p.x + p.y + 2, 2, p.slot, p);
     }
-    if (world.boat.built) this.add(world.boat.x + world.boat.y + 1.5, 9, 0, null);
+    for (let i = 0; i < world.boats.length; i++) {
+      const b = world.boats[i];
+      this.add(b.x + b.y + 1.5, 9, i, null);
+    }
+    if (homePier) this.add(PIER.x + PIER.half + PIER.y1 - 13, 11, 0, null);
+    if (foxPier) this.add(FOX_PIER.x + FOX_PIER.half + FOX_PIER.y0 + 13, 11, 1, null);
     if (world.cart) this.add(world.cart.x + world.cart.y + 2, 10, 0, null);
     for (const w of world.wolves.values()) this.add(w.x + w.y + 2, 3, w.id, w);
     const srvT = world.srvNow(now);
@@ -308,6 +327,7 @@ export class KingdomRenderer {
     this.foxRaid(world, now);
     for (let i = 0; i < this.cn; i++) this.drawItem(pool[i]);
     for (const o of this.overlays) o();
+    this.arrowsPass(world, now);
     if (this.plate) this.drawPlate(world, A, now, this.plate);
 
     this.isleFolk(world, now);
@@ -383,9 +403,41 @@ export class KingdomRenderer {
       case 3:
         this.wolf(world, it.o as WolfView, now);
         break;
-      case 9:
-        drawBoat(this.ctx, (x, y) => this.scrPt(x, y), this.zoom, world.boat.x, world.boat.y, world.boat.sang, now);
+      case 9: {
+        const b = world.boats[it.i];
+        const p = this.scrPt(b.x, b.y);
+        const z = this.zoom;
+        const margin = 108 * z;
+        if (p.X < -margin || p.Y < -margin || p.X > this.W + margin || p.Y > this.H + margin) break;
+        const project = (x: number, y: number) => this.scrPt(x, y);
+        const hour = world.hour(now);
+        drawBoatBack(this.ctx, project, z, b, now, hour);
+        const ca = Math.cos(b.sang), sa = Math.sin(b.sang);
+        const lift = 3 - Math.sin(now / 640 + b.id * 1.7) * 1.5;
+        let seat = 0;
+        for (const r of world.residents) {
+          if (r.st !== RES_BOAT || r.boatId !== b.id) continue;
+          const u = 25 - seat % 3 * 10, v = seat < 3 ? -7 : 7;
+          this.villager(b.x + ca * u - sa * v, b.y + sa * u + ca * v, b.sang, now, r.kid, false, true, WOOL_SKINS[residentColor(r.id)], -1, false, lift);
+          seat++;
+        }
+        for (const p of world.players) {
+          if (!p?.online || !p.boat || p.boatId !== b.id) continue;
+          const u = p.boat === 2 ? -27 : 0;
+          this.sheep(A, p, p.slot === world.you, now, world, lift, b.x + ca * u, b.y + sa * u, b.sang);
+        }
+        drawBoatFront(this.ctx, project, z, b, now, hour);
         break;
+      }
+      case 11: {
+        const pier = it.i === 0 ? PIER : FOX_PIER;
+        const tip = pier.direction === 1 ? pier.y1 : pier.y0;
+        const p = this.scrPt(pier.x, tip);
+        const margin = 100 * this.zoom;
+        if (p.X < -margin || p.Y < -margin || p.X > this.W + margin || p.Y > this.H + margin) break;
+        drawPierLantern(this.ctx, (x, y) => this.scrPt(x, y), this.zoom, pier, world.nightK);
+        break;
+      }
       case 10:
         this.landCart(world, A, now);
         break;
@@ -790,15 +842,16 @@ export class KingdomRenderer {
     }
   }
 
-  private sheep(A: Assets, p: PlayerView, mine: boolean, now: number, world: KingdomWorld, lift = 0) {
+  private sheep(A: Assets, p: PlayerView, mine: boolean, now: number, world: KingdomWorld, lift = 0, x = p.x, y = p.y, facing = p.ang) {
     const c = this.ctx;
     const z = this.zoom;
-    const { X, Y: ground } = this.scr(p.x, p.y);
+    const { X, Y: ground } = this.scr(x, y);
+    const seated = p.boat > 0;
     const Y = ground - lift * z;
     if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) return;
-    const r = SHEEP_R * z * (lift ? 0.78 : 1);
-    if (!lift) this.shadowAt(X, Y, r);
-    const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? p.ang : p.ang);
+    const r = SHEEP_R * z * (lift ? 0.78 : seated ? 0.84 : 1);
+    if (!lift && !seated) this.shadowAt(X, Y, r);
+    const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : facing);
     const dead = p.hp <= 0;
     c.save();
     if (dead) c.globalAlpha = 0.28;
@@ -817,7 +870,7 @@ export class KingdomRenderer {
       c.fillText("✝", X, Y - r - 8 * z);
       return;
     }
-    this.sword(p, X, Y, r, now);
+    if (!seated) this.gear(p, X, Y, r, now);
     this.bag(A, p, X, Y, r, now);
     // имя
     const label = mine ? p.name : p.name;
@@ -894,7 +947,9 @@ export class KingdomRenderer {
     c.fill();
     c.fillStyle = "#2c3b2a";
     c.textAlign = "center";
-    lines.forEach((l, i) => c.fillText(l, X, y0 + pad * 0.7 + (i + 0.85) * lh));
+    c.textBaseline = "middle";
+    const top = y0 + (bh - lines.length * lh) / 2;
+    lines.forEach((l, i) => c.fillText(l, X, top + (i + 0.5) * lh));
     c.restore();
   }
 
@@ -937,6 +992,38 @@ export class KingdomRenderer {
 
   /** Ресурсы визуально лежат стопкой на спине: слои по 3 колоды/камня, чуть покачиваются при ходьбе. */
   /** Меч: в покое висит сбоку, при замахе рубит дугой по направлению удара. Клинок: дерево -> сталь (кузница) -> золото (кузница 3 ур.). */
+  /** Стрелы в полёте: позиция по скорости от точки выстрела; после попадания - на месте попадания. */
+  private arrowsPass(world: KingdomWorld, now: number) {
+    if (world.arrows.size === 0) return;
+    for (const a of world.arrows.values()) {
+      let x = a.ex;
+      let y = a.ey;
+      if (!a.endAt) {
+        const d = Math.min(BOW.range, (BOW.speed * (now - a.born)) / 1000);
+        x = a.x + Math.cos(a.ang) * d;
+        y = a.y + Math.sin(a.ang) * d;
+      }
+      const { X, Y } = this.scr(x, y);
+      if (X < -40 || X > this.W + 40 || Y < -60 || Y > this.H + 40) continue;
+      drawArrow(this.ctx, a, X, Y, this.screenAngle(a.ang), this.zoom, now);
+    }
+  }
+
+  /** Снаряжение в руках: меч или лук (по выбору) и щит; щит поднят - перед овечкой (если взгляд «от камеры» - за ней). */
+  private gear(p: PlayerView, X: number, Y: number, r: number, now: number) {
+    const c = this.ctx;
+    const a = this.screenAngle(p.ang);
+    const behind = Math.sin(a) < -0.25;
+    const block = Math.max(0, 1 - (now - p.blockAt) / 260);
+    const shield = p.hasShield || p.guard;
+    if (shield && p.guard && behind) drawShield(c, X, Y, r, a, true, block, now);
+    if (p.armed) {
+      if (p.weapon === 1 && p.hasBow) drawBow(c, X, Y, r, a, now - p.shotAt, now);
+      else if (!p.guard) this.sword(p, X, Y, r, now);
+    }
+    if (shield && !(p.guard && behind)) drawShield(c, X, Y, r, a, p.guard, block, now);
+  }
+
   private sword(p: PlayerView, X: number, Y: number, r: number, now: number) {
     if (!p.armed) return;
     const c = this.ctx;
@@ -1125,13 +1212,14 @@ export class KingdomRenderer {
     c.fill();
   }
 
-  private villager(x: number, y: number, a: number, now: number, kid = false, wounded = false, still = false, skin = 1, emo = -1, shorn = false) {
+  private villager(x: number, y: number, a: number, now: number, kid = false, wounded = false, still = false, skin = 1, emo = -1, shorn = false, lift = 0) {
     const c = this.ctx;
     const z = this.zoom;
-    const { X, Y } = this.scr(x, y);
+    const { X, Y: ground } = this.scr(x, y);
+    const Y = ground - lift * z;
     if (X < -80 || Y < -80 || X > this.W + 80 || Y > this.H + 80) return;
     const r = SHEEP_R * (kid ? 0.46 : 0.7) * z;
-    this.shadowAt(X, Y, r);
+    if (!lift) this.shadowAt(X, Y, r);
     c.save();
     c.translate(X, Y);
     c.scale(1, 0.86);
@@ -1185,19 +1273,14 @@ export class KingdomRenderer {
       } else if (r.st === RES_WAIT) {
         const q = waitPos(r.id);
         this.villager(q.x, q.y, Math.PI / 2, now, r.kid, false, false, wool, emo);
-      } else if (r.st === RES_BOAT) {
-        const i = world.residents.filter((x) => x.st === RES_BOAT && x.id < r.id).length;
-        const ca = Math.cos(world.boat.sang);
-        const sa = Math.sin(world.boat.sang);
-        const u = -4 - (i % 3) * 14 + 22;
-        const v = (Math.floor(i / 3) ? 1 : -1) * 9;
-        this.villager(world.boat.x + (ca * u - sa * v) * 1.2, world.boat.y + (sa * u + ca * v) * 1.2, world.boat.sang, now, r.kid, false, true, wool, emo);
       } else if (r.st === RES_HOME) {
         const home = SITES[r.home];
         const k = Math.max(0, Math.min(1, 1 - (r.until - now) / FOX_ISLE.homeMs));
-        const x = BOAT_DOCK.x + (home.x - BOAT_DOCK.x) * k;
-        const y = BOAT_DOCK.y + (home.y - BOAT_DOCK.y) * k;
-        this.villager(x, y, Math.atan2(home.y - BOAT_DOCK.y, home.x - BOAT_DOCK.x), now, r.kid, false, false, wool, emo);
+        const alongPier = Math.min(1, k * 4);
+        const onLand = Math.max(0, (k - 0.25) / 0.75);
+        const wx = PIER.x + (home.x - PIER.x) * onLand;
+        const wy = 1684 + (PIER.y0 - 1684) * alongPier + (home.y - PIER.y0) * onLand;
+        this.villager(wx, wy, alongPier < 1 ? -Math.PI / 2 : Math.atan2(home.y - PIER.y0, home.x - PIER.x), now, r.kid, false, false, wool, emo);
       }
     }
     void T;

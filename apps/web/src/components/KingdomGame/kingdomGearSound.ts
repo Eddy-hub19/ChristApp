@@ -1,0 +1,77 @@
+/** Звуки лука и щита: короткий синтез на Web Audio (без файлов), чтобы не трогать ресурсы звуковой системы. */
+export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise";
+export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise"];
+export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250 };
+
+function noise(c: AudioContext, sec: number) {
+  const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * sec)), c.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = c.createBufferSource();
+  s.buffer = b;
+  return s;
+}
+
+function env(c: AudioContext, out: AudioNode, peak: number, attack: number, decay: number) {
+  const g = c.createGain();
+  const t = c.currentTime;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  g.connect(out);
+  return g;
+}
+
+function tone(c: AudioContext, out: AudioNode, type: OscillatorType, f0: number, f1: number, peak: number, attack: number, decay: number) {
+  const o = c.createOscillator();
+  o.type = type;
+  const t = c.currentTime;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + attack + decay);
+  o.connect(env(c, out, peak, attack, decay));
+  o.start(t);
+  o.stop(t + attack + decay + 0.05);
+}
+
+function hiss(c: AudioContext, out: AudioNode, kind: BiquadFilterType, freq: number, peak: number, attack: number, decay: number) {
+  const n = noise(c, attack + decay + 0.05);
+  const f = c.createBiquadFilter();
+  f.type = kind;
+  f.frequency.value = freq;
+  n.connect(f).connect(env(c, out, peak, attack, decay));
+  n.start();
+}
+
+/** Играет звук лука/щита в выходной канал эффектов. */
+export function playGear(name: GearSfx, c: AudioContext, out: AudioNode) {
+  switch (name) {
+    case "bowDraw":
+      // скрип натягиваемой тетивы
+      tone(c, out, "sawtooth", 180, 340, 0.05, 0.05, 0.38);
+      hiss(c, out, "bandpass", 1400, 0.05, 0.08, 0.3);
+      break;
+    case "bowShot":
+      // щелчок тетивы и свист стрелы
+      tone(c, out, "triangle", 520, 120, 0.3, 0.004, 0.12);
+      hiss(c, out, "highpass", 2800, 0.12, 0.01, 0.22);
+      break;
+    case "arrowHit":
+      tone(c, out, "square", 160, 60, 0.22, 0.003, 0.09);
+      hiss(c, out, "lowpass", 900, 0.2, 0.003, 0.1);
+      break;
+    case "arrowStick":
+      tone(c, out, "triangle", 300, 140, 0.18, 0.002, 0.07);
+      hiss(c, out, "bandpass", 2200, 0.08, 0.002, 0.05);
+      break;
+    case "shieldHit":
+      // глухой удар по дереву и звон металлической окантовки
+      tone(c, out, "sine", 130, 55, 0.4, 0.003, 0.16);
+      tone(c, out, "square", 1180, 900, 0.05, 0.002, 0.2);
+      hiss(c, out, "lowpass", 1400, 0.15, 0.002, 0.08);
+      break;
+    case "shieldRaise":
+      tone(c, out, "triangle", 220, 320, 0.08, 0.01, 0.1);
+      hiss(c, out, "bandpass", 900, 0.06, 0.01, 0.1);
+      break;
+  }
+}

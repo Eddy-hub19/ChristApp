@@ -1,4 +1,4 @@
-import { CART, KINGDOM, LAIRS, SITES, SOLID_RADIUS, SPAWN, TERRITORIES, WOLF_SPAWNS, type Rect } from './kingdom.config';
+import { BOAT_CLEARANCE, CART, FOX_PIER, KINGDOM, LAIRS, NAV, PIER, SITES, SOLID_RADIUS, SPAWN, TERRITORIES, WOLF_SPAWNS, type Pier, type Rect } from './kingdom.config';
 
 /**
  * Детермінована карта за seed. ВАЖЛИВО: файл дзеркальний до `apps/web/src/components/KingdomGame/kingdomMap.ts`,
@@ -137,7 +137,7 @@ export function mapHash(m: GameMap, count = m.nodes.length): number {
 }
 
 /** Прямокутники, де можна ходити на відкритих територіях (острів - з відступом від краю, міст - вузька смуга з перекриттям). */
-export function walkRects(chapter: number): Rect[] {
+export function walkRects(chapter: number, pier = false): Rect[] {
   const B = KINGDOM.player.border;
   const out: Rect[] = [];
   for (const t of TERRITORIES) {
@@ -154,8 +154,78 @@ export function walkRects(chapter: number): Rect[] {
       );
     }
   }
+  // причал: узкий настил от берега в воду (перекрывается с островом, чтобы переход был непрерывным)
+  if (pier) out.push(pierWalk(PIER));
+  if (chapter >= TERRITORIES[FOX_PIER.territory].chapter) out.push(pierWalk(FOX_PIER));
   return out;
 }
+
+function pierWalk(pier: Pier): Rect {
+  return { x0: pier.x - pier.walkHalf, x1: pier.x + pier.walkHalf, y0: pier.y0, y1: pier.y1 };
+}
+
+function pierObstacle(pier: Pier): Rect {
+  const half = pier.half + BOAT_CLEARANCE;
+  return { x0: pier.x - half, x1: pier.x + half, y0: pier.y0 - BOAT_CLEARANCE, y1: pier.y1 + BOAT_CLEARANCE };
+}
+
+const HOME_PIER_OBSTACLE = pierObstacle(PIER);
+const FOX_PIER_OBSTACLE = pierObstacle(FOX_PIER);
+const HOME_BOAT_OBSTACLES = [HOME_PIER_OBSTACLE];
+const FOX_BOAT_OBSTACLES = [FOX_PIER_OBSTACLE];
+const BOAT_OBSTACLES = [HOME_PIER_OBSTACLE, FOX_PIER_OBSTACLE];
+const NO_BOAT_OBSTACLES: Rect[] = [];
+
+export function boatObstacles(chapter: number, homePier: boolean): Rect[] {
+  if (chapter >= TERRITORIES[FOX_PIER.territory].chapter) return homePier ? BOAT_OBSTACLES : FOX_BOAT_OBSTACLES;
+  return homePier ? HOME_BOAT_OBSTACLES : NO_BOAT_OBSTACLES;
+}
+
+export function boatPositionClear(x: number, y: number, obstacles: Rect[]): boolean {
+  return insideRects(x, y, NAV) && !insideRects(x, y, obstacles);
+}
+
+export function boatRouteClear(x: number, y: number, nx: number, ny: number, obstacles: Rect[]): boolean {
+  const dx = nx - x;
+  const dy = ny - y;
+  return !obstacles.some((r) => {
+    if (dx === 0) return x >= r.x0 && x <= r.x1 && Math.max(y, ny) >= r.y0 && Math.min(y, ny) <= r.y1;
+    const a = (r.x0 - x) / dx;
+    const b = (r.x1 - x) / dx;
+    const enter = Math.max(0, Math.min(a, b));
+    const exit = Math.min(1, Math.max(a, b));
+    if (enter > exit) return false;
+    const ey = y + enter * dy;
+    const xy = y + exit * dy;
+    return Math.max(ey, xy) >= r.y0 && Math.min(ey, xy) <= r.y1;
+  });
+}
+
+export function moveBoat(obstacles: Rect[], x: number, y: number, nx: number, ny: number): [number, number] {
+  if (boatPositionClear(nx, ny, obstacles)) return [nx, ny];
+  if (boatPositionClear(nx, y, obstacles)) return [nx, y];
+  if (boatPositionClear(x, ny, obstacles)) return [x, ny];
+  return [x, y];
+}
+
+export function nearestWalk(walk: Rect[], x: number, y: number): [number, number, number] {
+  let bx = x;
+  let by = y;
+  let bd = Infinity;
+  for (const r of walk) {
+    const cx = Math.max(r.x0, Math.min(r.x1, x));
+    const cy = Math.max(r.y0, Math.min(r.y1, y));
+    const d = Math.hypot(cx - x, cy - y);
+    if (d < bd) {
+      bd = d;
+      bx = cx;
+      by = cy;
+    }
+  }
+  return [bx, by, bd];
+}
+
+const FOX_PIER_WALK = pierWalk(FOX_PIER);
 
 export function insideRects(x: number, y: number, rects: Rect[]): boolean {
   for (const r of rects) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return true;
@@ -198,6 +268,7 @@ export function territoryAt(x: number, y: number): number {
     const r = t.rect;
     if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return t.id;
   }
+  if (x >= FOX_PIER_WALK.x0 && x <= FOX_PIER_WALK.x1 && y >= FOX_PIER_WALK.y0 && y <= FOX_PIER_WALK.y1) return FOX_PIER.territory;
   return 0;
 }
 

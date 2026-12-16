@@ -670,6 +670,8 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   t: { unlockChapter: 22 },
   d: { unlockChapter: 22 },
   l: { unlockChapter: 22 },
+  /** Стрелы (кузница). */
+  n: { unlockChapter: 4 },
 };
 export const WATER_CODE = 'q';
 
@@ -680,7 +682,7 @@ export const STORAGE_BAG_LEVELS = 3;
 
 /** Категории склада (показ): код -> категория. Неизвестные новые коды попадают в «редкие». */
 export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare';
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal' };
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build' };
 
 /** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
 export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
@@ -717,7 +719,7 @@ export const SOLID_RADIUS: Record<BuildingType, number> = {
   market: 70,
   barracks: 72,
   well: 40,
-  dock: 50,
+  dock: 30,
   garden: 40,
 };
 
@@ -735,7 +737,34 @@ export function scaled(n: number, solo: boolean): number {
 /** 1.2, этап 3Б: река (судоходный канал между островами), рыбалка, лодка, сюжетные места. */
 export const NAV: Rect[] = [{ x0: 1100, y0: 1625, x1: 1740, y1: 2690 }];
 /** Место стоянки лодки сразу за причалом. */
-export const BOAT_DOCK = { x: 1330, y: 1670 } as const;
+/** Причал: настил идёт от берега в воду вдоль оси y (x = `x`), по нему можно ходить (см. `walkRects`). */
+export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
+export const FOX_PIER = { x: 1500, y0: 2614, y1: 2756, half: 26, walkHalf: 16, shore: 2700, territory: 7, direction: -1 } as const;
+export type Pier = typeof PIER | typeof FOX_PIER;
+export const BOAT_CLEARANCE = 42;
+const BERTH_OFFSET = PIER.half + BOAT_CLEARANCE + 2;
+export const BOAT_BERTHS: readonly { x: number; y: number; ang: number }[] = [
+  { x: PIER.x + BERTH_OFFSET, y: 1684, ang: Math.PI / 2 },
+  { x: PIER.x - BERTH_OFFSET, y: 1684, ang: Math.PI / 2 },
+  { x: PIER.x + BERTH_OFFSET, y: 1766, ang: Math.PI / 2 },
+];
+export const FOX_BERTHS = [
+  { x: FOX_PIER.x + BERTH_OFFSET, y: 2650, ang: -Math.PI / 2 },
+  { x: FOX_PIER.x - BERTH_OFFSET, y: 2650, ang: -Math.PI / 2 },
+] as const;
+export const BOAT_DOCK = { x: BOAT_BERTHS[0].x, y: BOAT_BERTHS[0].y } as const;
+/** Несколько лодок: лимит на королевство, автовозврат брошенной лодки. */
+export const BOATS = {
+  max: 3,
+  /** Пустая лодка вдали от причала без игроков поблизости возвращается через столько мс. */
+  returnAfterMs: 15_000,
+  /** Скорость самовозврата, ед/с. */
+  returnSpeed: 230,
+  /** Лодка считается стоящей на месте, если она не дальше этого от своего места швартовки. */
+  atBerth: 24,
+  /** Живой игрок ближе этого к лодке (или на острове лисиц) удерживает лодку: её не возвращают. */
+  holdRange: 600,
+} as const;
 export const CART = {
   speedMul: 1.4,
   cap: 30,
@@ -759,6 +788,38 @@ export const BOAT = {
   passOffset: 34,
 } as const;
 export const ROD = { cost: { w: 4 } as Record<string, number> } as const;
+
+/** Лук, стрелы и щит (куются в кузнице за ресурсы склада). Снаряжение личное, у каждого игрока своё. */
+export const GEAR_BOW = 1;
+export const GEAR_SHIELD = 2;
+export const BOW = {
+  cost: { w: 15, l: 5 } as Record<string, number>,
+  /** Партия стрел: уходит на склад (код `ARROW_CODE`); из склада игрок берёт стрелы в колчан. */
+  arrowBatch: 10,
+  arrowCost: { w: 2, i: 1 } as Record<string, number>,
+  quiverMax: 30,
+  /** Урон стрелы в половинках сердец врага (HP волка/лисы), интервал между выстрелами. */
+  damage: 3,
+  shootMs: 1200,
+  /** Скорость стрелы, ед/с, и предельная дальность полёта. */
+  speed: 720,
+  range: 460,
+  /** Автонаведение: стреляет в ближайшего врага в этом конусе (рад, полный угол). */
+  aimArc: 1.6,
+  /** Радиус попадания по цели. */
+  hitPad: 6,
+} as const;
+export const ARROW_CODE = 'n';
+export const SHIELD = {
+  cost: { w: 10, i: 5 } as Record<string, number>,
+  /** Доля обычного урона, которую блокирует щит спереди; против особых атак боссов - `specialBlock` (урон не ниже 1). */
+  block: 0.7,
+  specialBlock: 0.35,
+  /** Полный угол защищаемого сектора спереди. */
+  arc: (Math.PI * 5) / 6,
+  /** Множитель скорости при защите. */
+  speedMul: 0.6,
+} as const;
 export const FISH = {
   /** Рыбачить можно, если вода (канал) не дальше этого радиуса: с берега, причала и лодки. */
   range: 130,

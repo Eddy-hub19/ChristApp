@@ -227,7 +227,7 @@ describe('KingdomGateway: два реальных сокета', () => {
     const c = await connect('gc');
     expect(a.connected && b.connected && c.connected).toBe(true);
     expect(Array.isArray(r.welcome('ga').residents[0])).toBe(true);
-    expect(r.welcome('ga').residents[0].length).toBe(13);
+    expect(r.welcome('ga').residents[0].length).toBe(14);
     expect(typeof r.welcome('ga').tick).toBe('number');
   }, 20_000);
 

@@ -1863,3 +1863,109 @@ $grass: #5fae4b;
   bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 356px);
   font-weight: 700;
 }
+
+
+/* Кирка: переключатель автодобычи в левой колонке под кнопкой напарника. */
+.autoBtn {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  margin-top: 184px;
+  z-index: 3;
+  width: 40px;
+  height: 36px;
+}
+
+.autoOff {
+  opacity: 0.75;
+  svg {
+    opacity: 0.5;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    width: 24px;
+    height: 2px;
+    border-radius: 1px;
+    background: #ff6a5c;
+    transform: rotate(-45deg);
+  }
+}
+
+.gatherBtn {
+  right: auto;
+  left: max(14px, env(safe-area-inset-left, 0px));
+  bottom: max(22px, env(safe-area-inset-bottom, 0px));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Лук и щит рядом с кнопкой атаки. */
+.gearCol {
+  position: absolute;
+  right: calc(max(18px, env(safe-area-inset-right, 0px)) + 82px);
+  bottom: max(22px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  gap: 8px;
+  z-index: 3;
+}
+
+.gearBtn {
+  @include flock-glass(50%);
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 22px;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+
+  i {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    min-width: 18px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.6);
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 800;
+    line-height: 18px;
+    text-align: center;
+  }
+}
+
+.gearOn {
+  background: rgba(255, 226, 122, 0.42);
+}
+
+.bowIcon {
+  position: relative;
+  font-size: 30px;
+  line-height: 1;
+
+  i {
+    position: absolute;
+    right: -14px;
+    bottom: -12px;
+    min-width: 18px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.6);
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 800;
+    line-height: 18px;
+    text-align: center;
+  }
+}

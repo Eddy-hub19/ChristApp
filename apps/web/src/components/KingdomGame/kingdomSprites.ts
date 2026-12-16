@@ -1,4 +1,4 @@
-import { ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
+import { BOAT_BERTHS, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
 
 /**
  * Процедурні спрайти «Королівства»: деревʼя, пеньки, каміння, будинки, острів-земля. Усе малюється один раз у offscreen-canvas
@@ -326,7 +326,7 @@ export function resIcon(code: string): Sprite {
     g.ellipse(12.5, 3.2, 3, 1.6, -0.5, 0, Math.PI * 2);
     g.fill();
   } else if (code === "b") {
-    g.fillStyle = "#f0bf2a";
+    g.fillStyle = "#3b5fd6";
     for (const [x, y] of [[7, 10], [13, 10], [10, 6]]) {
       g.beginPath();
       g.arc(x, y, 3.8, 0, Math.PI * 2);
@@ -1043,7 +1043,7 @@ const FENCE_IN = 26;
 const P = (x: number, y: number): [number, number] => [(x - y) * ISO_X, (x + y) * ISO_Y];
 
 /** Проёмы забора острова: где к нему подходят мосты (с обеих сторон моста). Интервалы вдоль края в мировых координатах. */
-export function fenceGaps(terr: number): { edge: "n" | "s" | "e" | "w"; a: number; b: number }[] {
+export function fenceGaps(terr: number, homePier = false): { edge: "n" | "s" | "e" | "w"; a: number; b: number }[] {
   const out: { edge: "n" | "s" | "e" | "w"; a: number; b: number }[] = [];
   for (const t of TERRITORIES) {
     if (!t.bridge) continue;
@@ -1058,6 +1058,8 @@ export function fenceGaps(terr: number): { edge: "n" | "s" | "e" | "w"; a: numbe
     }
     void from;
   }
+  const pier = terr === FOX_PIER.territory ? FOX_PIER : terr === PIER.territory && homePier ? PIER : null;
+  if (pier) out.push({ edge: pier.direction === 1 ? "s" : "n", a: pier.x - pier.half - 10, b: pier.x + pier.half + 10 });
   return out;
 }
 
@@ -1108,7 +1110,7 @@ function fenceEdge(g: CanvasRenderingContext2D, pts: (t: number) => [number, num
  * Остров территории одним offscreen-полотном: земляной бок, трава с клеточками, пятна, площадки под здания, травинки и цветы, забор по
  * краю с проёмами под мосты. Для территории 0 - площадь у точки появления. Декор зависит от seed и номера острова.
  */
-export function islandSprite(terr: number, seed: number): Layer {
+export function islandSprite(terr: number, seed: number, homePier = false): Layer {
   const R = TERRITORIES[terr].rect;
   const thick = 46;
   const pad = 30;
@@ -1252,7 +1254,7 @@ export function islandSprite(terr: number, seed: number): Layer {
   g.lineWidth = 3;
   g.stroke();
   // забор по периметру (чёткая граница, за неё не выйти) с проёмами под мосты
-  const gaps = fenceGaps(terr);
+  const gaps = fenceGaps(terr, homePier);
   const IN = FENCE_IN;
   const gapsOf = (edge: string) => gaps.filter((x) => x.edge === edge);
   const edge = (e: "n" | "e" | "s" | "w", from: [number, number], to: [number, number], base: number) => {
@@ -1409,63 +1411,107 @@ export function wellSprite(): Sprite {
   return { cv, ax: cx, ay: by, k: 1 / SS };
 }
 
-/** Причал: деревянный настил в изометрии, выходящий в воду, со сваями и бухтой каната. */
+/** Стойка с инструментами у площадки строительства домашнего причала. */
 export function dockSprite(): Sprite {
-  const { cv, g } = make(150, 110);
-  const cx = 75;
-  const by = 70;
-  // настил: длинный ромб (вдоль мировой оси y — к воде)
-  const quad = (ox: number, oy: number, w: number, d: number, fill: string) => {
+  const { cv, g } = make(108, 84);
+  const x = 54, y = 63;
+  shadow(g, x, y + 4, 34, 11, 0.2);
+  g.fillStyle = "#5b3627";
+  g.fillRect(x - 26, y - 37, 5, 37);
+  g.fillRect(x + 21, y - 29, 5, 36);
+  g.beginPath();
+  g.moveTo(x - 29, y - 37);
+  g.lineTo(x + 29, y - 28);
+  g.lineTo(x + 29, y - 13);
+  g.lineTo(x - 29, y - 22);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = "#c28f5a";
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(x - 27, y - 35);
+  g.lineTo(x + 27, y - 27);
+  g.stroke();
+  g.strokeStyle = "#dfc796";
+  for (let i = 0; i < 3; i++) {
+    g.beginPath();
+    g.ellipse(x + 12 + i * 1.5, y - 17, 7, 10, -0.3, 0, Math.PI * 2);
+    g.stroke();
+  }
+  return { cv, ax: x, ay: y, k: 1 / SS };
+}
+
+export function pierSprite(pier: Pier): Layer {
+  const { x, y0, y1, half, shore, direction } = pier;
+  const left = x - half, right = x + half;
+  const [, sy0] = P(left, y0);
+  const [, sy1] = P(right, y1);
+  const minX = P(left, y1)[0] - 24;
+  const minY = sy0 - 42;
+  const cv = document.createElement("canvas");
+  cv.width = Math.ceil(P(right, y0)[0] - minX + 24);
+  cv.height = Math.ceil(sy1 - minY + 44);
+  const g = cv.getContext("2d")!;
+  g.translate(-minX, -minY);
+  const pt = (wx: number, wy: number, h = 0): [number, number] => {
+    const [X, Y] = P(wx, wy);
+    return [X, Y - h];
+  };
+  const face = (fill: string, pts: [number, number][]) => {
     g.fillStyle = fill;
     g.beginPath();
-    g.moveTo(cx + ox, by + oy);
-    g.lineTo(cx + ox + w, by + oy + w / 2);
-    g.lineTo(cx + ox + w - d, by + oy + w / 2 + d / 2);
-    g.lineTo(cx + ox - d, by + oy + d / 2);
+    g.moveTo(...pts[0]);
+    for (let i = 1; i < pts.length; i++) g.lineTo(...pts[i]);
     g.closePath();
     g.fill();
   };
-  shadow(g, cx, by + 14, 56, 14, 0.18);
-  // боковая стенка
-  g.fillStyle = "#5a3a20";
-  g.beginPath();
-  g.moveTo(cx - 52, by + 26);
-  g.lineTo(cx + 10, by + 57);
-  g.lineTo(cx + 10, by + 65);
-  g.lineTo(cx - 52, by + 34);
-  g.closePath();
-  g.fill();
-  quad(-6, -2, 64, 64, "#b88a52");
-  // доски
-  g.strokeStyle = "rgba(70,42,20,0.55)";
-  g.lineWidth = 1.2;
-  for (let i = 1; i < 8; i++) {
-    const t = i / 8;
+  const stroke = (color: string, width: number, a: [number, number], b: [number, number]) => {
+    g.strokeStyle = color;
+    g.lineWidth = width;
     g.beginPath();
-    g.moveTo(cx - 6 + 64 * t, by - 2 + 32 * t);
-    g.lineTo(cx - 6 + 64 * t - 64, by - 2 + 32 * t + 32);
+    g.moveTo(...a);
+    g.lineTo(...b);
     g.stroke();
+  };
+  const post = (wx: number, wy: number, w: number, top: number, base: number) => {
+    face("#633d30", [pt(wx - w, wy + w, top), pt(wx + w, wy + w, top), pt(wx + w, wy + w, base), pt(wx - w, wy + w, base)]);
+    face("#412b26", [pt(wx + w, wy + w, top), pt(wx + w, wy - w, top), pt(wx + w, wy - w, base), pt(wx + w, wy + w, base)]);
+    face("#bd905d", [pt(wx - w, wy + w, top), pt(wx + w, wy + w, top), pt(wx + w, wy - w, top), pt(wx - w, wy - w, top)]);
+    stroke("#94633f", 1, pt(wx - w * 0.6, wy + w, top - 3), pt(wx - w * 0.6, wy + w, base + 2));
+  };
+  const tip = direction === 1 ? y1 : y0;
+  const supportCount = Math.ceil(Math.abs(tip - shore) / 58);
+  for (let i = 1; i <= supportCount; i++) {
+    const wy = shore + (tip - shore - direction * 11) * i / supportCount;
+    stroke("#51342a", 6, pt(left + 5, wy, -13), pt(right - 5, wy, -13));
+    for (const wx of [left + 5, right - 5]) post(wx, wy, 4.2, 0, -26);
   }
-  // сваи
-  g.fillStyle = "#4a2f18";
-  for (const [px, py] of [
-    [cx - 60, by + 28],
-    [cx - 28, by + 44],
-    [cx + 4, by + 58],
-    [cx + 50, by + 30],
-  ]) {
-    g.fillRect(px - 3, py - 12, 6, 22);
-    g.fillStyle = "#6b4526";
-    g.fillRect(px - 3, py - 12, 6, 3);
-    g.fillStyle = "#4a2f18";
+  face("#65402e", [pt(left, y1), pt(right, y1), pt(right, y1, -8), pt(left, y1, -8)]);
+  face("#4d332b", [pt(right, y0), pt(right, y1), pt(right, y1, -8), pt(right, y0, -8)]);
+  const colors = ["#b88351", "#c9965e", "#aa784e", "#c18e5d", "#b38056"];
+  const count = Math.ceil((y1 - y0) / 12);
+  const step = (y1 - y0) / count;
+  for (let i = 0; i < count; i++) {
+    const y = y0 + i * step, end = y + step;
+    const a = pt(left, y), b = pt(right, y), c = pt(right, end), d = pt(left, end);
+    face(colors[(i * 7 + (direction === 1 ? 0 : 3)) % colors.length], [a, b, c, d]);
+    stroke("#714c36", 1.1, d, c);
+    stroke("#dfb482", 1.15, pt(left + 1, y + 1.7), pt(right - 1, y + 1.7));
+    const split = left + 8 + (i * 17) % 29;
+    stroke("#996a48", 0.9, pt(split, y + 6), pt(Math.min(right - 5, split + 12), y + 6));
+    for (const wx of [left + 4, right - 4]) {
+      const [X, Y] = pt(wx, y + step * 0.55);
+      g.fillStyle = "#644938";
+      g.fillRect(X - 0.8, Y - 0.8, 1.6, 1.6);
+    }
   }
-  // бухта каната
-  g.strokeStyle = "#d9c58a";
-  g.lineWidth = 2;
-  g.beginPath();
-  g.ellipse(cx + 18, by + 14, 7, 3.5, 0, 0, Math.PI * 2);
-  g.stroke();
-  return { cv, ax: cx - 24, ay: by + 2, k: 1 / SS };
+  const berths = direction === 1 ? BOAT_BERTHS : FOX_BERTHS;
+  for (const berth of berths) {
+    const wx = x + Math.sign(berth.x - x) * (half - 5);
+    post(wx, berth.y, 4.6, 15, -1);
+    stroke("#d3b383", 2.8, pt(wx - 5.5, berth.y + 1, 7), pt(wx + 5.5, berth.y + 1, 7));
+  }
+  return { cv, sx0: minX, sy0: minY, k: 1 };
 }
 
 /** Огород: небольшой сарай с инструментами и табличкой (грядки рисуются отдельно). */

@@ -150,6 +150,25 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("z");
   }
 
+  /** Оружие: 0 меч, 1 лук. */
+  weapon(w: 0 | 1) {
+    if (this.socket.connected && this.joined) this.socket.emit("wp", [w]);
+  }
+
+  /** Щит: поднять/опустить. */
+  guard(on: boolean) {
+    if (this.socket.connected && this.joined) this.socket.emit("gd", [on]);
+  }
+
+  /** Автодобыча (настройка игрока) и ручной удар по ресурсу. */
+  autoGather(on: boolean) {
+    if (this.socket.connected && this.joined) this.socket.emit("ag", [on]);
+  }
+
+  gather() {
+    if (this.socket.connected && this.joined) this.socket.emit("gt");
+  }
+
   /** Действие со зданием (склад/дом/кузница/улучшение). Все проверки и расчёты - на сервере. */
   use(site: number, op: string, a?: string | number, b?: number) {
     if (!this.socket.connected || !this.joined) return;
