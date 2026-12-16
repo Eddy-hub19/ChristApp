@@ -3776,7 +3776,8 @@
       "barracks": "Barracks",
       "well": "Well",
       "dock": "Dock",
-      "garden": "Garden"
+      "garden": "Garden",
+      "armory": "Armory"
     },
     "territories": {
       "1": "Forest island",
@@ -4167,6 +4168,16 @@
       "pp_heal": "Heal with food",
       "pp_healHint": "Hurt: heals with food. Feed to restore hearts",
       "craftTitle": "Craft",
+      "armoryYours": "Your gear",
+      "armoryStore": "Armory storage",
+      "armorySword": "Sword",
+      "armorySwordHint": "Always stays with you",
+      "armoryYou": "You",
+      "armoryStock": "Armory",
+      "armoryLeave": "Leave",
+      "armoryTake": "Take",
+      "armoryNeedBow": "You need a bow to take arrows",
+      "armoryHint": "Shields, bows and arrows are shared by the kingdom: your partner can take them. Without a shield or bow, guarding and shooting are unavailable.",
       "bowName": "Bow",
       "bowDesc": "Ranged: 3 damage, a shot every 1.2 s. Complements the sword.",
       "shieldName": "Shield",

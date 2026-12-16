@@ -180,6 +180,8 @@ export interface WelcomeMsg {
   chapter: number;
   cap: number;
   speed: number;
+  /** Оружейная: луки, щиты, стрелы. */
+  armory?: [number, number, number];
   /** VIP-крылья: статус, надеты ли, остаток полёта и перезарядки (мс). */
   wings?: { vip: boolean; on: boolean; fly: number; cd: number };
   code: string;
@@ -786,6 +788,7 @@ export class KingdomWorld {
     this.applyWolves(w.wolves, null);
     this.lastNow = now;
     this.applyWings(w.wings, now);
+    this.armory = w.armory ? [w.armory[0] | 0, w.armory[1] | 0, w.armory[2] | 0] : [0, 0, 0];
   }
 
   private setStats(a: number[]) {
@@ -1097,6 +1100,8 @@ export class KingdomWorld {
   /** Свои покупки: скин, телосложение, скорость (клиентский прогноз берёт её же). */
   /** Состояние крыльев себя: VIP, надеты, остаток полёта и перезарядки (мс с момента `now`). */
   vip = false;
+  /** Оружейная: [луки, щиты, стрелы] (общие для королевства). */
+  armory: [number, number, number] = [0, 0, 0];
   private flapAt = 0;
   flyEndAt = 0;
   wingsCdAt = 0;
@@ -1730,6 +1735,9 @@ export class KingdomWorld {
         if (p) p.guard = e[2] === 1;
         break;
       }
+      case "Ay":
+        this.armory = [(e[1] as number) | 0, (e[2] as number) | 0, (e[3] as number) | 0];
+        break;
       case "Ty": {
         const slot = e[1] as number;
         const mode = e[2] as number;

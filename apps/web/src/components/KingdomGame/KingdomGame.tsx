@@ -410,6 +410,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     well: t("buildings.well"),
     dock: t("buildings.dock"),
     garden: t("buildings.garden"),
+    armory: t("buildings.armory"),
   };
   useHintRef.current = t("panel.useHint");
   const worldRef = useRef<KingdomWorld | null>(null);

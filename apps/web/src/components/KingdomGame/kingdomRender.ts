@@ -15,7 +15,7 @@ import { SKINS } from "../FlockMiniGame/flockSkins";
 import { BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
-  barracksSprite, wellSprite, dockSprite, gardenSprite,
+  barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite,
   lairSprite,
   bridgeSprite,
   pierSprite,
@@ -164,6 +164,7 @@ export class KingdomRenderer {
         well: wellSprite(),
         dock: dockSprite(),
         garden: gardenSprite(),
+        armory: armorySprite(),
       },
       lair: lairSprite(),
       icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l"].map((c) => [c, resIcon(c)])),
@@ -663,6 +664,7 @@ export class KingdomRenderer {
       const pop = st.builtAt && age < 600 ? 1 + 0.18 * Math.sin((age / 600) * Math.PI) : 1;
       this.sprite(spr, def.x, def.y, pop);
       if (def.type === "house" && world.nightK > 0.12) this.houseNight(world, id, X, Y, top, now);
+      if (def.type === "armory" && world.nightK > 0.12) this.armoryNight(world, X, Y, now);
       // здоровье строения обороны: полоска над крышей, когда оно повреждено, и «дымок» у сломанного
       const sh = world.structOf(id);
       if (sh && (sh[0] < sh[1] || world.structHp[id] === 0)) {
@@ -1599,6 +1601,26 @@ export class KingdomRenderer {
   private lights: (() => void)[] = [];
 
   /** Ночью в окне дома тёплый свет, а когда в доме спят - «z Z» над крышей. Рисуется после затемнения, поэтому светится. */
+  /** Ночью оружейная светится: два фонаря на углах и окно, огонь чуть дрожит. */
+  private armoryNight(world: KingdomWorld, X: number, Y: number, now: number) {
+    const z = this.zoom;
+    if (X < -140 || X > this.W + 140 || Y < -80 || Y > this.H + 260) return;
+    const k = Math.min(1, (world.nightK - 0.12) / 0.5);
+    this.lights.push(() => {
+      const c = this.ctx;
+      const flick = 0.92 + 0.08 * Math.sin(now / 130 + X);
+      for (const [dx, dy, r, a] of [[-59.5, -45, 40, 0.5], [59.5, -45, 40, 0.5], [22, -23, 34, 0.55]] as const) {
+        const wx = X + dx * z;
+        const wy = Y + dy * z;
+        const g = c.createRadialGradient(wx, wy, 1, wx, wy, r * z);
+        g.addColorStop(0, `rgba(255,205,110,${a * k * flick})`);
+        g.addColorStop(1, "rgba(255,205,110,0)");
+        c.fillStyle = g;
+        c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);
+      }
+    });
+  }
+
   private houseNight(world: KingdomWorld, id: number, X: number, Y: number, top: number, now: number) {
     const z = this.zoom;
     if (X < -120 || X > this.W + 120 || Y < -60 || Y > this.H + 260) return;

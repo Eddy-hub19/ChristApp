@@ -103,7 +103,7 @@ export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory';
 
 export interface SiteDef {
   id: number;
@@ -143,7 +143,11 @@ export const SITES: readonly SiteDef[] = [
   { id: 15, type: 'dock', x: 1330, y: 1520, cost: { wood: 20, stone: 8 }, chapter: 17, territory: 0 },
   /** 1.2, этап 3В: огород (грядки вокруг площадки) в свободном углу острова. */
   { id: 16, type: 'garden', x: 1390, y: 1290, cost: { wood: 18, stone: 6 }, chapter: 22, territory: 0 },
+  { id: 17, type: 'armory', x: 1860, y: 1350, cost: { wood: 20, stone: 10, iron: 5 }, chapter: 24, territory: 3 },
 ];
+/** Оружейная (после главы 23): общий склад щитов, луков и стрел королевства; стоит рядом с кузницей на её острове. */
+export const ARMORY_SITE = 17;
+export const ARMORY = { maxBows: 12, maxShields: 12, maxArrows: 200 } as const;
 export const GARDEN_SITE = 16;
 export const WELL_SITE = 14;
 export const DOCK_SITE = 15;
@@ -152,7 +156,7 @@ export const DOCK_SITE = 15;
 export const MAX_LEVEL = 3;
 /** Склад прокачивается до 5 уровня (1.2); остальные здания по-прежнему до `MAX_LEVEL`. */
 export const STORAGE_MAX_LEVEL = 5;
-export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : MAX_LEVEL);
+export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' ? 1 : MAX_LEVEL);
 
 /** Цена уровней склада 4 и 5 (уровни 2-3 считаются по общей формуле, как раньше). */
 const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
@@ -748,6 +752,7 @@ export const SOLID_RADIUS: Record<BuildingType, number> = {
   well: 40,
   dock: 30,
   garden: 40,
+  armory: 66,
 };
 
 /** Режим гри: одиночна (один гравець) або кооператив (двоє). */

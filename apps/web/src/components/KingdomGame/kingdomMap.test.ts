@@ -8,6 +8,7 @@ import * as isle from "../../../../backend/src/kingdom/kingdom.island";
 import { FERRY, FOX_ISLE, GARDEN, MUSH, bedPos, bedStage, captivePos, mushroomSpots, waitPos } from "./kingdomMap";
 import { BOAT, BOAT_DOCK, CLUES, FISH, NAV, ROD, distToWater, waterPoint } from "./kingdomMap";
 import { STORAGE_CAP, STORE_RES, TOOL_COST, TOOL_KEYS, towerRange, toolCost } from "./kingdomMap";
+import { ARMORY, maxLevelOf } from "./kingdomMap";
 import { CHAPTERS, LEGACY_NODE_COUNT, SITES, TERRITORIES, generateMap, insideRects, mapHash, moveWithin, nodeActive, scaled, screenToWorldAngle, siteCost, toIso, upgradeCost, villagersOf, walkRects } from "./kingdomMap";
 
 /** Те же числа, что в apps/backend kingdom.map.spec.ts: карта и данные должны совпадать с сервером. */
@@ -54,14 +55,24 @@ describe("kingdomMap", () => {
   });
 
   it("зеркало данных: площадки, территории, главы (контрольные суммы как на сервере)", () => {
-    expect(SITES.length).toBe(17);
-    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks", "well", "dock", "garden"]);
+    expect(SITES.length).toBe(18);
+    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks", "well", "dock", "garden", "armory"]);
     expect(TERRITORIES.map((t) => t.chapter)).toEqual([1, 2, 3, 4, 7, 13, 15, 18, 23, 24]);
     expect(CHAPTERS.map((c) => c.rubies)).toEqual([5, 8, 10, 12, 15, 25, 18, 20, 22, 25, 28, 30, 32, 35, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100, 150]);
     expect(CHAPTERS.flatMap((c) => c.goals).length).toBe(srv.CHAPTERS.flatMap((c) => c.goals).length);
     expect(CHAPTERS.length).toBe(25);
     expect(upgradeCost(SITES[0], 2)).toEqual([["w", 10]]);
     expect(upgradeCost(SITES[9], 3).map(([, n]) => n)).toEqual([36, 44, 18, 15]);
+  });
+
+  it("оружейная: площадка, цена, лимиты и радиус как на сервере", () => {
+    const a = SITES[17];
+    const b = srv.SITES[17];
+    expect([a.type, a.x, a.y, a.chapter, a.territory]).toEqual([b.type, b.x, b.y, b.chapter, b.territory]);
+    expect(Object.entries(a.cost).sort()).toEqual([["i", 5], ["s", 10], ["w", 20]]);
+    expect(ARMORY).toEqual(srv.ARMORY);
+    expect(SOLID_RADIUS.armory).toBe(srv.SOLID_RADIUS.armory);
+    expect(maxLevelOf("armory")).toBe(srv.maxLevelOf("armory"));
   });
 
   it("зеркало этапа 3Б: русло, лодка, рыбалка, улики, глава 18", () => {

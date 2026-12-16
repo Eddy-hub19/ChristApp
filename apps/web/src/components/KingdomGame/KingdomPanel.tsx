@@ -39,6 +39,7 @@ import {
   POT_CODE,
   SHIELD,
   ARROW_CODE,
+  ARMORY,
   CART,
   ROD,
   GARDEN,
@@ -72,6 +73,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const [give, setGive] = useState("w");
   const [get, setGet] = useState("s");
   const [lots, setLots] = useState(1);
+  const [arrowsN, setArrowsN] = useState(5);
   const [cat, setCat] = useState<StoreCategory>("build");
   const [cartResource, setCartResource] = useState<StoreCode>("w");
   useEffect(() => {
@@ -574,6 +576,88 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     );
   };
 
+  /** Оружейная: слева-сверху экипировка игрока, ниже содержимое; щит и лук - по одному, стрелы - выбранным количеством. */
+  const armory = () => {
+    const me = world.me;
+    const [bows, shields, arrows] = world.armory;
+    const mine = me?.arrows ?? 0;
+    const hasBow = !!me?.hasBow;
+    const putMax = Math.max(0, Math.min(mine, ARMORY.maxArrows - arrows));
+    const takeMax = hasBow ? Math.max(0, Math.min(arrows, BOW.quiverMax - mine)) : 0;
+    const n = Math.max(1, arrowsN);
+    const gear = (emoji: string, name: string, have: boolean, item: number, stock: number, max: number) => (
+      <li className={styles.armRow}>
+        <span className={styles.armInfo}>
+          <span className={styles.rowName}>
+            {emoji} {name}
+          </span>
+          <span className={styles.toolHint}>
+            {t("panel.armoryYou")}: {have ? 1 : 0} · {t("panel.armoryStock")}: {stock}
+          </span>
+        </span>
+        <span className={styles.armBtns}>
+          <button type="button" className={styles.small} disabled={!have || stock >= max} onClick={() => onUse(site, "Y", item)}>
+            {t("panel.armoryLeave")}
+          </button>
+          <button type="button" className={styles.small} disabled={have || stock <= 0} onClick={() => onUse(site, "Z", item)}>
+            {t("panel.armoryTake")}
+          </button>
+        </span>
+      </li>
+    );
+    return (
+      <>
+        <p className={styles.line}>
+          <b>{t("panel.armoryYours")}</b>
+        </p>
+        <ul className={styles.rows}>
+          <li className={styles.armRow}>
+            <span className={styles.armInfo}>
+              <span className={styles.rowName}>⚔️ {t("panel.armorySword")}</span>
+              <span className={styles.toolHint}>{t("panel.armorySwordHint")}</span>
+            </span>
+          </li>
+          {gear("🛡️", t("panel.shieldName"), !!me?.hasShield, 1, shields, ARMORY.maxShields)}
+          {gear("🏹", t("panel.bowName"), hasBow, 0, bows, ARMORY.maxBows)}
+        </ul>
+        <p className={styles.line}>
+          <b>{t("panel.armoryStore")}</b>
+        </p>
+        <ul className={styles.rows}>
+          <li className={styles.armRow}>
+            <span className={styles.armInfo}>
+              <span className={styles.rowName}>➶ {t("panel.arrowsName")}</span>
+              <span className={styles.toolHint}>
+                {t("panel.armoryYou")}: {mine}/{BOW.quiverMax} · {t("panel.armoryStock")}: {arrows}/{ARMORY.maxArrows}
+              </span>
+            </span>
+            <span className={styles.armBtns}>
+              <span className={styles.stepper}>
+                <button type="button" disabled={n <= 1} onClick={() => setArrowsN(Math.max(1, n - 1))} aria-label="-">
+                  −
+                </button>
+                <b>× {n}</b>
+                <button type="button" disabled={n >= BOW.quiverMax} onClick={() => setArrowsN(Math.min(BOW.quiverMax, n + 1))} aria-label="+">
+                  +
+                </button>
+              </span>
+            </span>
+            <span className={`${styles.armBtns} ${styles.armBtnsFull}`}>
+              <button type="button" className={styles.small} disabled={putMax < 1} onClick={() => onUse(site, "Y", 2, Math.min(n, putMax))}>
+                {t("panel.armoryLeave")}
+              </button>
+              <button type="button" className={styles.small} disabled={takeMax < 1} onClick={() => onUse(site, "Z", 2, Math.min(n, takeMax))}>
+                {t("panel.armoryTake")}
+              </button>
+            </span>
+            {!hasBow && arrows > 0 ? <small className={styles.dim}>{t("panel.armoryNeedBow")}</small> : null}
+          </li>
+        </ul>
+        <small className={styles.dim}>{t("panel.armoryHint")}</small>
+      </>
+    );
+  };
+
   const forge = () => (
     <>
     <ul className={styles.rows}>
@@ -678,7 +762,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     <div className={`${styles.panel} ${def.type === "storage" ? styles.panelWide : ""}`} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.head}>
         <b>{name}</b>
-        <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>
+        {def.type === "armory" ? null : <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>}
         <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
           <X size={16} />
         </button>
@@ -686,6 +770,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
       {def.type === "storage" ? storage() : null}
       {def.type === "house" ? house() : null}
       {def.type === "forge" ? forge() : null}
+      {def.type === "armory" ? armory() : null}
       {def.type === "well" ? well() : null}
       {def.type === "garden" ? garden() : null}
       {def.type === "dock" ? dock() : null}

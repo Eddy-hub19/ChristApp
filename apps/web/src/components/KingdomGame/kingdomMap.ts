@@ -14,7 +14,7 @@ export const TREE_RES = 5;
 export const ROCK_RES = 6;
 
 export type ResCode = "w" | "s" | "f" | "i";
-export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden";
+export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden" | "armory";
 /** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра). */
 export const CAMPAIGN_DONE = 26;
 /** Всего глав в кампании 1.2 (остальные появляются этапами); пока глав меньше, после последней идёт «продолжение следует». */
@@ -50,7 +50,11 @@ export const SITES: readonly SiteDef[] = [
   { id: 14, type: "well", x: 840, y: 680, cost: { w: 6, s: 6 }, chapter: 2, territory: 0 },
   { id: 15, type: "dock", x: 1330, y: 1520, cost: { w: 20, s: 8 }, chapter: 17, territory: 0 },
   { id: 16, type: "garden", x: 1390, y: 1290, cost: { w: 18, s: 6 }, chapter: 22, territory: 0 },
+  { id: 17, type: "armory", x: 1860, y: 1350, cost: { w: 20, s: 10, i: 5 }, chapter: 24, territory: 3 },
 ];
+/** Оружейная (зеркало сервера): общий склад луков, щитов и стрел. */
+export const ARMORY_SITE = 17;
+export const ARMORY = { maxBows: 12, maxShields: 12, maxArrows: 200 } as const;
 export const WELL_SITE = 14;
 export const DOCK_SITE = 15;
 export const GARDEN_SITE = 16;
@@ -58,7 +62,7 @@ export const GARDEN_SITE = 16;
 export const MAX_LEVEL = 3;
 /** Склад улучшается до 5 уровня, остальные здания до MAX_LEVEL (зеркало сервера). */
 export const STORAGE_MAX_LEVEL = 5;
-export const maxLevelOf = (type: string): number => (type === "storage" ? STORAGE_MAX_LEVEL : MAX_LEVEL);
+export const maxLevelOf = (type: string): number => (type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" ? 1 : MAX_LEVEL);
 export const STOCK_CAP = 8;
 export const MAX_VILLAGERS = 10;
 export const TOWER = { range: 280, everyMs: 1400 } as const;
@@ -108,7 +112,7 @@ export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "pla
 export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build" };
 export const categoryOf = (code: string): StoreCategory => STORE_CATEGORY[code] ?? "rare";
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
-export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40 };
+export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66 };
 export const DELIVER_RANGE = 72;
 /** Зеркало reach() сервера: радиус, в котором овечка достаёт до здания. */
 export const reachOf = (def: SiteDef) => Math.max(DELIVER_RANGE, (SOLID_RADIUS[def.type] ?? 64) + 12);
@@ -336,7 +340,8 @@ function nearTrail(x: number, y: number, r: number): boolean {
 /** Нова територія: подалі від майданчиків, кінця мосту й інших вузлів. */
 function farNew(x: number, y: number, nodes: MapNode[], terr: number): boolean {
   if (terr === FOREST.territory && (nearTrail(x, y, 64) || Math.hypot(x - FOREST.cave.x, y - FOREST.cave.y) < 170)) return false;
-  for (const s of SITES) if (s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
+  // оружейная не участвует (зеркало сервера): иначе сдвинулись бы узлы уже созданных королевств
+  for (const s of SITES) if (s.type !== "armory" && s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
   // логово волков держим открытым: рядом нет деревьев и камней
   for (const L of LAIRS) if (L.territory === terr && Math.hypot(x - L.x, y - L.y) < 170) return false;
   const T = TERRITORIES[terr];
@@ -414,6 +419,10 @@ export function generateMap(seed: number): GameMap {
         left--;
       }
     }
+  }
+  for (const s of SITES) {
+    if (s.type !== "armory") continue;
+    for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < 105) n.cleared = true;
   }
   return { seed, nodes };
 }
