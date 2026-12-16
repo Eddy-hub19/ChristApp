@@ -496,6 +496,34 @@ export function insideRects(x: number, y: number, rects: Rect[]): boolean {
   return false;
 }
 
+/** VIP-крылья (зеркало WINGS сервера). */
+export const WINGS = { speedMul: 2.5, maxMs: 15000, cooldownMs: 40000, margin: 300 } as const;
+
+const AIR_BOX: Rect = TERRITORIES.reduce(
+  (b, t) => ({ x0: Math.min(b.x0, t.rect.x0), y0: Math.min(b.y0, t.rect.y0), x1: Math.max(b.x1, t.rect.x1), y1: Math.max(b.y1, t.rect.y1) }),
+  { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity } as Rect,
+);
+
+/** Куда можно лететь (зеркало airOk сервера): открытая суша и вода между островами, без закрытых территорий и двора крепости. */
+export function airOk(chapter: number, walk: Rect[], x: number, y: number): boolean {
+  if (insideRects(x, y, walk)) return true;
+  for (const t of TERRITORIES) {
+    const open = t.chapter <= chapter;
+    const r = t.rect;
+    if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return open && t.id !== FORT.territory;
+    if (!open && t.bridge && insideRects(x, y, [t.bridge.rect])) return false;
+  }
+  const M = WINGS.margin;
+  return x >= AIR_BOX.x0 - M && x <= AIR_BOX.x1 + M && y >= AIR_BOX.y0 - M && y <= AIR_BOX.y1 + M;
+}
+
+export function moveFlying(chapter: number, walk: Rect[], x: number, y: number, nx: number, ny: number): [number, number] {
+  if (airOk(chapter, walk, nx, ny)) return [nx, ny];
+  if (airOk(chapter, walk, nx, y)) return [nx, y];
+  if (airOk(chapter, walk, x, ny)) return [x, ny];
+  return [x, y];
+}
+
 /** Движение в границах открытой территории: целиком, скольжение вдоль оси, иначе стоим. */
 export function moveWithin(rects: Rect[], x: number, y: number, nx: number, ny: number): [number, number] {
   if (insideRects(nx, ny, rects)) return [nx, ny];

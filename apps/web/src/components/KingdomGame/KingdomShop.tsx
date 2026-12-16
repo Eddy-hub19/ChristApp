@@ -22,9 +22,12 @@ interface Props {
   /** После покупки/смены: сообщить игре (скин, перерасчёт скорости). */
   onChanged: (skin?: number) => void;
   onWallet: () => void;
+  /** Крылья надеты сейчас и переключатель (сервер проверяет VIP сам). */
+  wingsOn?: boolean;
+  onWings?: (on: boolean) => void;
 }
 
-export default function KingdomShop({ skin, onClose, onChanged, onWallet }: Props) {
+export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsOn = false, onWings }: Props) {
   const t = useTranslations("kingdom.shop");
   const [s, setS] = useState<KingdomShopState | null>(null);
   const [wear, setWear] = useState(skin);
@@ -114,6 +117,22 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet }: Prop
               })}
             </div>
           </section>
+
+          {s.vip && onWings ? (
+            <section className={styles.sec}>
+              <h4 className={styles.vip}>★ {t("wings")}</h4>
+              <div className={styles.skins}>
+                <button type="button" className={`${styles.skinCard} ${wingsOn ? styles.skinOn : ""}`} onClick={() => onWings(!wingsOn)} aria-pressed={wingsOn}>
+                  <svg width="52" height="52" viewBox="0 0 24 24" aria-hidden>
+                    <path fill="#fff" stroke="#9db4dc" strokeWidth="0.6" d="M2.5 14.5c1.2-6 6-10 12-10.5-2 1.5-3 3-3.6 4.8 2.4-1.6 5-2.4 8-2.3-3.2 1.2-5.4 3-6.8 5.4 2-.7 4-.8 6-.4-2.8 1.4-5 3.3-6.3 6.3-1 2.3-3.3 3.4-5.8 3.1l-.5-1.5c.6-1.8.4-3.4-.8-4.7-1.5-1.6-2.4-2.6-2.2-4.2z" />
+                  </svg>
+                  <span>{t("wingsName")}</span>
+                  <small>{wingsOn ? t("wingsOff") : t("wingsOn")}</small>
+                </button>
+              </div>
+              <p className={styles.note}>{t("wingsNote")}</p>
+            </section>
+          ) : null}
 
           {s.vipSkins.length ? (
             <section className={styles.sec}>

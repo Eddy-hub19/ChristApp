@@ -2,6 +2,7 @@ import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawBanks, drawFishing, drawPierLantern, drawWater } from "./kingdomWater";
+import { drawWings, wingPose } from "./kingdomWings";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank } from "./kingdomBoat";
 import { drawCart } from "./kingdomCart";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
@@ -957,12 +958,21 @@ export class KingdomRenderer {
     const { X, Y: ground } = this.scr(x, y);
     const sitCamp = p.sit > 0 ? world.camps.find((q) => q.id === p.sit) : undefined;
     const seated = p.boat > 0 || !!sitCamp;
-    const Y = ground - lift * z + (sitCamp ? 3 * z : 0);
+    const pose = p.wings && !seated ? wingPose(p.flying, p.flyAt, p.landAt, now) : null;
+    const air = pose ? pose.lift * 26 * z : 0;
+    const Y = ground - lift * z - air + (sitCamp ? 3 * z : 0);
     if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) return;
     const r = SHEEP_R * z * (lift ? 0.78 : seated ? 0.84 : 1);
-    if (!lift && (!seated || sitCamp)) this.shadowAt(X, Y, r);
+    if (!lift && (!seated || sitCamp)) {
+      // в воздухе тень остаётся на земле: чуть меньше и бледнее
+      if (air > 0) this.shadowAt(X, ground, r * (1 - 0.22 * (air / (26 * z))));
+      else this.shadowAt(X, Y, r);
+    }
     const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : facing);
     const dead = p.hp <= 0;
+    // спина от зрителя (смотрит вниз по экрану) - крылья за телом, иначе поверх тела (лицо при этом от зрителя)
+    const wingsBehind = Math.sin(ang) >= 0;
+    if (pose && !dead && wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
     if (!dead && (!seated || sitCamp) && p.armed && !p.guard && !(p.weapon === 1 && p.hasBow)) this.sword(p, X, Y, r, now, p.hasShield, "behind");
     c.save();
     if (dead) c.globalAlpha = 0.28;
@@ -986,6 +996,7 @@ export class KingdomRenderer {
       c.fillText("✝", X, Y - r - 8 * z);
       return;
     }
+    if (pose && !wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
     if (!seated || sitCamp) this.gear(p, X, Y, r, now);
     this.bag(A, p, X, Y, r, now);
     // имя

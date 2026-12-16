@@ -114,7 +114,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
 
   private async perksOf(userId: string) {
     const p = await this.shop.perks(userId);
-    return { speedMul: SHOP.speedMul[p.speedLvl] ?? 1, body: p.body };
+    return { speedMul: SHOP.speedMul[p.speedLvl] ?? 1, body: p.body, vip: await this.shop.isVip(userId) };
   }
 
   /** Обновить скин и покупки без перезахода: `{skin?}` (после покупки в магазине или смены скина). */
@@ -208,6 +208,15 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   @SubscribeMessage('gd')
   guard(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const code = this.manager.guard(c.id, Array.isArray(b) ? b[0] : b);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  /** Крылья VIP: `'on'`/`'off'` надеть/снять, `'up'` взлёт, `'down'` посадка. VIP проверяется на сервере каждый раз. */
+  @SubscribeMessage('wg')
+  async wings(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const op = Array.isArray(b) ? b[0] : b;
+    if (op !== 'on' && op !== 'off' && op !== 'up' && op !== 'down') return;
+    const code = this.manager.wings(c.id, await this.shop.isVip(c.data.userId!), op);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 

@@ -20,7 +20,7 @@ export interface KingdomClientOpts {
   /** Связь оборвалась/вернулась: UI показывает «Переподключаемся…». */
   onLink: (up: boolean) => void;
   /** Скин/телосложение/скорость обновлены (после покупки в магазине). */
-  onPerks?: (m: { skin: number; body: number; speed: number }) => void;
+  onPerks?: (m: { skin: number; body: number; speed: number; wings?: { vip: boolean; on: boolean; fly: number; cd: number } }) => void;
   /** Сигналинг голосового чата от напарника (только сигналы; звук идёт напрямую через WebRTC). */
   onVoice?: (m: { f?: number; d?: VoicePayload }) => void;
   /** Королевство закрыто сервером (удалено/сброшено/вы вышли): вернуться в лобби. */
@@ -62,7 +62,7 @@ export class KingdomClient {
       o.onWelcome(w, re);
     });
     s.on("s", (m: SnapshotMsg) => o.onSnapshot(m));
-    s.on("pk", (m: { skin: number; body: number; speed: number }) => {
+    s.on("pk", (m: Parameters<NonNullable<KingdomClientOpts["onPerks"]>>[0]) => {
       if (this.entry) this.entry.body.skin = m.skin;
       o.onPerks?.(m);
     });
@@ -162,6 +162,11 @@ export class KingdomClient {
   /** Щит: поднять/опустить. */
   guard(on: boolean) {
     if (this.socket.connected && this.joined) this.socket.emit("gd", [on]);
+  }
+
+  /** VIP-крылья: надеть/снять, взлёт, посадка (VIP проверяет сервер). */
+  wings(op: "on" | "off" | "up" | "down") {
+    if (this.socket.connected && this.joined) this.socket.emit("wg", [op]);
   }
 
   /** Автодобыча (настройка игрока) и ручной удар по ресурсу. */
