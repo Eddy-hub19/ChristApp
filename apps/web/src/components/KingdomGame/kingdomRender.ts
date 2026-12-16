@@ -2,7 +2,7 @@ import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawBanks, drawFishing, drawPierLantern, drawWater } from "./kingdomWater";
-import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield } from "./kingdomBoat";
+import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank } from "./kingdomBoat";
 import { drawCart } from "./kingdomCart";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
 import { drawBear, drawCone, drawFoeShot, drawKing } from "./kingdomBeast";
@@ -963,6 +963,7 @@ export class KingdomRenderer {
     if (!lift && (!seated || sitCamp)) this.shadowAt(X, Y, r);
     const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : facing);
     const dead = p.hp <= 0;
+    if (!dead && (!seated || sitCamp) && p.armed && !p.guard && !(p.weapon === 1 && p.hasBow)) this.sword(p, X, Y, r, now, p.hasShield, "behind");
     c.save();
     if (dead) c.globalAlpha = 0.28;
     else if (p.stunned) c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 60);
@@ -1128,18 +1129,17 @@ export class KingdomRenderer {
   private gear(p: PlayerView, X: number, Y: number, r: number, now: number) {
     const c = this.ctx;
     const a = this.screenAngle(p.ang);
-    const behind = Math.sin(a) < -0.25;
     const block = Math.max(0, 1 - (now - p.blockAt) / 260);
     const shield = p.hasShield || p.guard;
-    if (shield && p.guard && behind) drawShield(c, X, Y, r, a, true, block, now);
     if (p.armed) {
       if (p.weapon === 1 && p.hasBow) drawBow(c, X, Y, r, a, now - p.shotAt, now);
-      else if (!p.guard) this.sword(p, X, Y, r, now);
+      else if (!p.guard) this.sword(p, X, Y, r, now, shield);
     }
-    if (shield && !(p.guard && behind)) drawShield(c, X, Y, r, a, p.guard, block, now);
+    if (shield) drawShield(c, X, Y, r, a, p.guard, block, now);
   }
 
-  private sword(p: PlayerView, X: number, Y: number, r: number, now: number) {
+  /** layer: меч в покое, торчащий за спину вверх, рисуется ДО тела (тело его частично закрывает); остальные случаи - поверх. */
+  private sword(p: PlayerView, X: number, Y: number, r: number, now: number, hasShield = false, layer: "behind" | "front" = "front") {
     if (!p.armed) return;
     const c = this.ctx;
     const f = this.cw?.sites[6];
@@ -1150,8 +1150,11 @@ export class KingdomRenderer {
     const swinging = t >= 0 && t < 1;
     const sa = this.screenAngle(swinging ? p.swingAng : p.ang);
     const e = swinging ? t * t * (3 - 2 * t) : 0;
-    const a = swinging ? sa - 1.15 + 2.3 * e : sa + 1.05 + Math.sin(now / 420 + p.slot) * 0.06;
-    const L = r * 2.1;
+    // в покое клинок висит на бедре сзади; убранный щит занимает нижний бок, поэтому меч уходит на противоположный
+    const rest = swinging ? 0 : sa + (hasShield ? -1 : 1) * lowerFlank(sa, 2.35) * 2.35 + Math.sin(now / 420 + p.slot) * 0.05;
+    if ((layer === "behind") !== (!swinging && Math.sin(rest) < -0.05)) return;
+    const a = swinging ? sa - 1.15 + 2.3 * e : rest;
+    const L = swinging ? r * 2.1 : r * 1.45;
     c.save();
     c.translate(X, Y - r * 0.15);
     c.scale(1, 0.86);

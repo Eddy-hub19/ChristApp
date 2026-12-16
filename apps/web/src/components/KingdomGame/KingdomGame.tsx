@@ -8,10 +8,10 @@ import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
 import { canUseWebShare, copyText, shareInvite } from "@/lib/flockInviteShare";
 import { useRefreshWallet } from "@/hooks/useWallet";
-import RubyBalance from "@/components/RubyBalance/RubyBalance";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview, { isVipSkin } from "./kingdomSkins";
 import KingdomShop from "./KingdomShop";
+import KingdomBossBar from "./KingdomBossBar";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { joystickDir } from "../FlockMiniGame/flockInputMath";
 import {
@@ -53,7 +53,7 @@ const KEYS: Record<string, [number, number]> = {
 function Heart({ state }: { state: "full" | "half" | "empty" }) {
   const path = "M12 21s-7.5-4.6-9.6-9.2C1 8.6 2.9 5 6.3 5c2 0 3.7 1.1 4.7 2.7h2C14 6.1 15.7 5 17.7 5c3.4 0 5.3 3.6 3.9 6.8C19.5 16.4 12 21 12 21z";
   return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden>
       <path d={path} fill="rgba(40,20,20,0.35)" />
       {state === "full" ? <path d={path} fill="#e5384b" /> : null}
       {state === "half" ? (
@@ -271,6 +271,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   /** Диалог о возвращении домой после победы над королём лисиц. */
   const [finale, setFinale] = useState(false);
   const paidRef = useRef(new Map<number, number>());
+  /** Главы, окно завершения которых уже показано в этой сессии. */
+  const doneShownRef = useRef(new Set<number>());
   const [loaded, setLoaded] = useState(false);
   // джойстик рисуется напрямую в DOM: палец шлёт 60-120 событий/с, и каждое не должно перерисовывать React-дерево
   const joyBaseRef = useRef<HTMLDivElement | null>(null);
@@ -361,6 +363,18 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "bossDown") say(t("toast.bossDown"));
       else if (n.kind === "chapter") {
         const finished = Math.min(n.chapter - 1, CAMPAIGN_DONE - 1);
+        // повторное событие той же главы (переподключение, повтор пакета) окно награды второй раз не открывает
+        if (doneShownRef.current.has(finished)) return;
+        doneShownRef.current.add(finished);
+        // здания, магазин, рюкзак и чат закрываем: иначе окно главы встанет поверх них
+        setPanelSite(null);
+        setCampOpen(false);
+        setShopOpen(false);
+        setBagOpen(false);
+        setEmoteOpen(false);
+        setChatOpen(false);
+        setPartnerOpen(false);
+        setSoundOpen(false);
         const claimed = !!worldRef.current?.claimed.has(finished);
         setDone({ chapter: finished, claimed, rubies: claimed ? 0 : (paidRef.current.get(finished) ?? CHAPTERS[finished - 1]?.rubies ?? 0) });
       } else if (n.kind === "died") say(t(n.slot === worldRef.current?.you ? "toast.died" : "toast.partnerDied"));
@@ -450,6 +464,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         url: `${getDirectApiOrigin()}/kingdom`,
         token,
         onWelcome: (w: WelcomeMsg, re: boolean) => {
+          if (!re) doneShownRef.current.clear();
           const world = new KingdomWorld(w, performance.now());
           world.onNote = onNote;
           world.onSfx = (n) => playSfx(n);
@@ -1319,84 +1334,225 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     </div>
   );
 
+  /** Панель здания или костра перекрывает низ экрана: контекстные действия прячем, чтобы кнопки не лезли поверх неё. */
+  const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0);
   const world = (
-    <div className={styles.world}>
+    <div className={`${styles.world} ${chatOpen && kb > 80 ? styles.kbUp : ""}`}>
       <canvas ref={canvasRef} className={styles.canvas} />
       <div className={styles.touch} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} />
       <div ref={joyBaseRef} className={styles.joyBase} style={{ display: "none" }} aria-hidden>
         <div ref={joyKnobRef} className={styles.joyKnob} />
       </div>
 
-      <button type="button" className={`${styles.hudBtn} ${styles.close}`} onClick={leave} aria-label={t("leave")}>
-        <X size={20} />
-      </button>
-      <button
-        type="button"
-        className={`${styles.hudBtn} ${styles.soundBtn}`}
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => {
-          unlockSound();
-          setSoundOpen((v) => !v);
-        }}
-        aria-expanded={soundOpen}
-        aria-label={t("sound.settings")}
-        title={t("sound.settings")}
-      >
-        {sound && mix.master > 0 ? <Volume2 size={18} /> : <VolumeX size={18} />}
-      </button>
-      <button
-        type="button"
-        className={`${styles.hudBtn} ${styles.autoBtn} ${hud.auto ? "" : styles.autoOff}`}
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={toggleAuto}
-        role="switch"
-        aria-checked={hud.auto}
-        aria-label={t(hud.auto ? "hud.autoOn" : "hud.autoOff")}
-        title={t(hud.auto ? "hud.autoOn" : "hud.autoOff")}
-      >
-        <Pickaxe size={18} />
-      </button>
-      {hud.campBuild ? (
-        <button
-          type="button"
-          className={`${styles.hudBtn} ${styles.campBtn} ${hud.campBuild === "ok" ? "" : styles.campOff}`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => campAct("b")}
-          aria-label={t(`hud.campBuild.${hud.campBuild}`, { max: CAMP.max })}
-          title={t(`hud.campBuild.${hud.campBuild}`, { max: CAMP.max })}
-        >
-          <span aria-hidden>🔥</span>
-        </button>
-      ) : null}
-      {screen === "world" && !soloMode && voiceCfg.enabled && voiceSt?.supported ? (
-        (() => {
-          const m = voiceSt.mic;
-          const label = t(m === "off" ? "voice.micOff" : m === "connecting" ? "voice.micConnecting" : "voice.micOn");
-          return (
-            <>
+      <div className={styles.hudTop}>
+        <div className={styles.leftCol}>
+          <button type="button" className={styles.hudBtn} onClick={leave} aria-label={t("leave")}>
+            <X size={18} />
+          </button>
+          <button
+            type="button"
+            className={styles.hudBtn}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => {
+              unlockSound();
+              setSoundOpen((v) => !v);
+            }}
+            aria-expanded={soundOpen}
+            aria-label={t("sound.settings")}
+            title={t("sound.settings")}
+          >
+            {sound && mix.master > 0 ? <Volume2 size={17} /> : <VolumeX size={17} />}
+          </button>
+          <button
+            type="button"
+            className={`${styles.hudBtn} ${hud.auto ? "" : styles.autoOff}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={toggleAuto}
+            role="switch"
+            aria-checked={hud.auto}
+            aria-label={t(hud.auto ? "hud.autoOn" : "hud.autoOff")}
+            title={t(hud.auto ? "hud.autoOn" : "hud.autoOff")}
+          >
+            <Pickaxe size={17} />
+          </button>
+          {hud.campBuild ? (
             <button
               type="button"
-              className={`${styles.hudBtn} ${styles.micBtn} ${hud.campBuild ? "" : styles.micBtnUp} ${m === "off" ? styles.micOff : ""} ${m === "speaking" ? styles.micSpeaking : ""} ${m === "connecting" ? styles.micConnecting : ""}`}
+              className={`${styles.hudBtn} ${hud.campBuild === "ok" ? "" : styles.campOff}`}
               onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => voiceRef.current?.toggleMic()}
-              role="switch"
-              aria-checked={m !== "off"}
-              aria-label={label}
-              title={label}
+              onClick={() => campAct("b")}
+              aria-label={t(`hud.campBuild.${hud.campBuild}`, { max: CAMP.max })}
+              title={t(`hud.campBuild.${hud.campBuild}`, { max: CAMP.max })}
             >
-              {m === "off" ? <MicOff size={18} /> : <Mic size={18} />}
+              <span aria-hidden>🔥</span>
             </button>
-            {voiceSt.link !== "idle" ? (
-              <div className={`${styles.voiceLink} ${hud.campBuild ? "" : styles.micBtnUp} ${styles[`voiceLink_${voiceSt.link}`]}`} role="status" aria-live="polite">
-                <span className={styles.voiceDot} aria-hidden />
-                <span>{t(`voice.link.${voiceSt.link}`)}</span>
-                {voiceSt.link === "ok" ? (voiceSt.partnerSpeaking ? <span title={t("voice.partnerSpeaking", { name: hud.partnerName })}>🎙️</span> : m === "off" ? <span title={t("voice.micOff")}>🔇</span> : null) : null}
+          ) : null}
+          {screen === "world" && !soloMode && voiceCfg.enabled && voiceSt?.supported
+            ? (() => {
+                const m = voiceSt.mic;
+                const link = voiceSt.link;
+                const label = t(m === "off" ? "voice.micOff" : m === "connecting" ? "voice.micConnecting" : "voice.micOn");
+                const full = link === "idle" ? label : `${label} · ${t(`voice.link.${link}`)}`;
+                return (
+                  <button
+                    type="button"
+                    className={`${styles.hudBtn} ${m === "off" ? styles.micOff : ""} ${m === "speaking" ? styles.micSpeaking : ""} ${m === "connecting" ? styles.micConnecting : ""}`}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => voiceRef.current?.toggleMic()}
+                    role="switch"
+                    aria-checked={m !== "off"}
+                    aria-label={full}
+                    title={full}
+                  >
+                    {m === "off" ? <MicOff size={17} /> : <Mic size={17} />}
+                    {link !== "idle" ? <i className={`${styles.linkDot} ${styles[`linkDot_${link}`]}`} aria-hidden /> : null}
+                  </button>
+                );
+              })()
+            : null}
+          {screen === "world" && !soloMode ? (
+            <button
+              type="button"
+              className={styles.hudBtn}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setPartnerOpen((v) => !v)}
+              aria-expanded={partnerOpen}
+              aria-label={t("partner.show")}
+              title={hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}
+            >
+              <span className={styles.partnerIn}>
+                <Users size={14} />
+                <b>{hud.partnerOnline ? "2/2" : "1/2"}</b>
+              </span>
+              {voiceSt?.partnerSpeaking && voiceCfg.enabled ? <Mic size={11} className={styles.partnerMicBadge} aria-label={t("voice.partnerSpeaking", { name: hud.partnerName })} /> : null}
+              <span className={`${styles.partnerDot} ${hud.partnerOnline ? styles.partnerDotOn : ""}`} aria-hidden />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={`${styles.hudBtn} ${styles.clock}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => {
+              const v = !clockHidden;
+              setClockHidden(v);
+              try {
+                localStorage.setItem("kingdom.clockHidden", v ? "1" : "0");
+              } catch {
+                /* приватный режим */
+              }
+            }}
+            aria-pressed={!clockHidden}
+            aria-label={clockHidden ? t("hud.clockShow") : t("hud.clockHide")}
+            title={`${t("hud.day", { n: hud.day })} · ${hud.market ? t("hud.marketOpen") : t("hud.marketClosed")}`}
+          >
+            <span aria-hidden>{hud.night ? "🌙" : "☀️"}</span>
+            {clockHidden ? null : <b>{hud.time}</b>}
+          </button>
+        </div>
+
+        <div className={styles.midCol}>
+          <div className={styles.task} role="status">
+            <button type="button" className={styles.taskHead} onClick={() => setTaskOpen((v) => !v)} aria-expanded={taskOpen} aria-label={taskOpen ? t("hudCollapse") : t("hudExpand")}>
+              <span className={styles.taskTitle}>
+                {campaignDone ? t("allDone") : `${t("chapters.list." + hud.chapter + ".title")} · ${doneCount}/${hud.goals.length}`}
+              </span>
+              {taskOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </button>
+            {taskOpen || hud.fox >= 0 || hud.alerts.length > 0 ? (
+              <div className={styles.taskScroll}>
+                {hud.fox >= 0 ? (
+                  <div className={styles.alerts} role="alert" aria-live="polite">
+                    <span className={styles.alert}>🦊 {t("hud.foxRaid", { n: hud.fox })}</span>
+                  </div>
+                ) : null}
+                {hud.alerts.length > 0 ? (
+                  <div className={styles.alerts} role="alert" aria-live="polite">
+                    {hud.alerts.map((a) => (
+                      <div key={a.id} className={`${styles.alert} ${a.state === "cursed" ? styles.alertCursed : ""}`}>
+                        <span className={styles.alertArrow} style={{ transform: `rotate(${a.ang}deg)` }} aria-hidden>
+                          ➤
+                        </span>
+                        <span className={styles.alertText}>
+                          <b>{t("alert.title", { n: a.id })}</b>
+                          <i>{a.state === "carried" ? t("alert.carried") : a.state === "cursed" ? t("alert.cursed") : t("alert.lair", { s: a.left })}</i>
+                        </span>
+                        <span className={styles.alertDist}>{a.dist} {t("alert.m")}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {campaignDone ? (
+                  taskOpen ? <span className={styles.taskSub}>{t("allDoneSub")}</span> : null
+                ) : taskOpen ? (
+                  <>
+                    <ul className={styles.goalList}>
+                      {chapterDef?.goals.map((g, i) => {
+                        const pr = hud.goals[i];
+                        const pct = pr ? Math.round((100 * pr.have) / Math.max(1, pr.need)) : 0;
+                        return (
+                          <li key={i} className={`${styles.goal} ${pr?.done ? styles.goalDone : ""}`}>
+                            <span className={styles.goalRow}>
+                              {pr?.done ? <Check size={12} /> : <span className={styles.dot} />}
+                              <span className={styles.goalText}>{goalLabel(g)}</span>
+                              <span className={styles.goalNum}>{g.kind === "boss" ? (pr?.done ? "✓" : "") : `${pr?.have ?? 0}/${pr?.need ?? 0}`}</span>
+                            </span>
+                            <span className={styles.bar}>
+                              <span style={{ width: `${pct}%` }} />
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {firstOpen >= 0 && chapterDef ? <span className={styles.taskSub}>{t(`hint.${goalKey(chapterDef.goals[firstOpen])}`)}</span> : null}
+                  </>
+                ) : null}
               </div>
             ) : null}
-            </>
-          );
-        })()
-      ) : null}
+            {!taskOpen && !campaignDone ? (
+              <span className={styles.bar}>
+                <span style={{ width: `${Math.round((100 * doneCount) / Math.max(1, hud.goals.length))}%` }} />
+              </span>
+            ) : null}
+          </div>
+          {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : "hud.boss.king")} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 ? 2 : 3 })} /> : null}
+        </div>
+
+        <div className={styles.rightCol}>
+          <span className={styles.hearts} role="img" aria-label={t("hud.health", { n: hud.hp / 2 })}>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Heart key={i} state={hud.hp >= i * 2 + 2 ? "full" : hud.hp === i * 2 + 1 ? "half" : "empty"} />
+            ))}
+          </span>
+          {hud.chapter >= 8 && hud.pop > 0 ? (
+            <span className={styles.chip} title={t("hud.population", { n: hud.pop, cap: hud.popCap })}>
+              🐑 {hud.pop}/{hud.popCap}
+              {hud.h.guards > 0 ? ` · 🛡️${hud.h.guards}` : ""}
+              {hud.h.wounded > 0 ? ` · 🩹${hud.h.wounded}` : ""}
+              {hud.h.taken > 0 ? ` · ⛓️${hud.h.taken}` : ""}
+              {hud.h.cursed > 0 ? ` · 🐺${hud.h.cursed}` : ""}
+            </span>
+          ) : null}
+          {hud.siege.night ? (
+            <span className={`${styles.chip} ${styles.pillNight}`} title={t("hud.siege")}>
+              🌙 {hud.siege.wave}/{hud.siege.total}
+              {hud.siege.left > 0 ? ` · 🐺${hud.siege.left}` : ""}
+            </span>
+          ) : null}
+          <button type="button" className={`${styles.chip} ${styles.chipBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-label={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
+            <Backpack size={12} /> {hud.carried}/{hud.cap}
+          </button>
+          <button type="button" className={styles.hudBtn} title={t("shop.title")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); setChatOpen(false); }}>
+            <span aria-hidden>🛍️</span>
+          </button>
+          <button type="button" className={`${styles.hudBtn} ${styles.chatToggle}`} title={t("chat.open")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { playSfx("tap"); setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
+            <span aria-hidden>💬</span>
+            {!chatOpen && hud.chatOther > chatSeen ? <i className={styles.chatDot} aria-label={t("chat.unread", { n: hud.chatOther - chatSeen })}>{Math.min(9, hud.chatOther - chatSeen)}</i> : null}
+          </button>
+          <button type="button" className={styles.hudBtn} onClick={() => setScreen("chapters")} aria-label={t("chapters.open")}>
+            <BookOpen size={17} />
+          </button>
+        </div>
+      </div>
       {soundOpen ? (
         <div className={styles.soundPanel} onPointerDown={(e) => e.stopPropagation()}>
           {(["master", "ambient", "effects"] as const).map((k) => (
@@ -1449,239 +1605,130 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         </div>
       ) : null}
 
-      <button
-        type="button"
-        className={`${styles.clock} ${clockHidden ? styles.clockMin : ""}`}
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => {
-          const v = !clockHidden;
-          setClockHidden(v);
-          try {
-            localStorage.setItem("kingdom.clockHidden", v ? "1" : "0");
-          } catch {
-            /* приватный режим */
-          }
-        }}
-        aria-pressed={!clockHidden}
-        aria-label={clockHidden ? t("hud.clockShow") : t("hud.clockHide")}
-        title={`${t("hud.day", { n: hud.day })} · ${hud.market ? t("hud.marketOpen") : t("hud.marketClosed")}`}
-      >
-        <span aria-hidden>{hud.night ? "🌙" : "☀️"}</span>
-        {clockHidden ? null : <b>{hud.time}</b>}
-      </button>
-
-      <div className={styles.task} role="status">
-        <button type="button" className={styles.taskHead} onClick={() => setTaskOpen((v) => !v)} aria-expanded={taskOpen} aria-label={taskOpen ? t("hudCollapse") : t("hudExpand")}>
-          <span className={styles.taskTitle}>
-            {campaignDone ? t("allDone") : `${t("chapters.list." + hud.chapter + ".title")} · ${doneCount}/${hud.goals.length}`}
-          </span>
-          {taskOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-        </button>
-        {hud.fox >= 0 ? (
-          <div className={styles.alerts} role="alert" aria-live="polite">
-            <span className={styles.alert}>🦊 {t("hud.foxRaid", { n: hud.fox })}</span>
-          </div>
-        ) : null}
-        {hud.alerts.length > 0 ? (
-          <div className={styles.alerts} role="alert" aria-live="polite">
-            {hud.alerts.map((a) => (
-              <div key={a.id} className={`${styles.alert} ${a.state === "cursed" ? styles.alertCursed : ""}`}>
-                <span className={styles.alertArrow} style={{ transform: `rotate(${a.ang}deg)` }} aria-hidden>
-                  ➤
-                </span>
-                <span className={styles.alertText}>
-                  <b>{t("alert.title", { n: a.id })}</b>
-                  <i>{a.state === "carried" ? t("alert.carried") : a.state === "cursed" ? t("alert.cursed") : t("alert.lair", { s: a.left })}</i>
-                </span>
-                <span className={styles.alertDist}>{a.dist} {t("alert.m")}</span>
-              </div>
-            ))}
-          </div>
-        ) : null}
-        {campaignDone ? (
-          taskOpen ? <span className={styles.taskSub}>{t("allDoneSub")}</span> : null
-        ) : taskOpen ? (
-          <>
-            <ul className={styles.goalList}>
-              {chapterDef?.goals.map((g, i) => {
-                const pr = hud.goals[i];
-                const pct = pr ? Math.round((100 * pr.have) / Math.max(1, pr.need)) : 0;
-                return (
-                  <li key={i} className={`${styles.goal} ${pr?.done ? styles.goalDone : ""}`}>
-                    <span className={styles.goalRow}>
-                      {pr?.done ? <Check size={13} /> : <span className={styles.dot} />}
-                      <span className={styles.goalText}>{goalLabel(g)}</span>
-                      <span className={styles.goalNum}>{g.kind === "boss" ? (pr?.done ? "✓" : "") : `${pr?.have ?? 0}/${pr?.need ?? 0}`}</span>
-                    </span>
-                    <span className={styles.bar}>
-                      <span style={{ width: `${pct}%` }} />
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-            {firstOpen >= 0 && chapterDef ? <span className={styles.taskSub}>{t(`hint.${goalKey(chapterDef.goals[firstOpen])}`)}</span> : null}
-          </>
-        ) : (
-          <span className={styles.bar}>
-            <span style={{ width: `${Math.round((100 * doneCount) / Math.max(1, hud.goals.length))}%` }} />
-          </span>
-        )}
-      </div>
-
-      {hud.near >= 0 && panelSite === null ? (
-        <button type="button" className={styles.useBtn} onPointerDown={(e) => { e.stopPropagation(); setPanelSite(hud.near); }} aria-label={t("panel.open", { name: t(`buildings.${SITES[hud.near].type}`) })}>
-          <Hand size={20} />
-          <span>{t(`buildings.${SITES[hud.near].type}`)}</span>
-        </button>
-      ) : null}
-      {hud.campNear && !campOpen ? (
-        <button type="button" className={`${styles.useBtn} ${hud.near >= 0 && panelSite === null ? styles.useBtnUp : ""}`} onPointerDown={(e) => { e.stopPropagation(); setCampOpen(true); setPanelSite(null); }} aria-label={t("camp.open")}>
-          <span aria-hidden>🔥</span>
-          <span>{t("camp.title")}</span>
-        </button>
-      ) : null}
       {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}
       {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} onClose={() => setPanelSite(null)} /> : null}
 
-      {hud.freeBtn ? (
-        <button type="button" className={`${styles.boatBtn} ${styles.actBtn1}`} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.freeCells(); }}>
-          {hud.freeMode === 2 ? "🚪" : "🔓"} {t(hud.freeMode === 2 ? "hud.openGate" : "hud.freeCells")}
-        </button>
-      ) : null}
-      {hud.ferryBtn ? (
-        <button type="button" className={`${styles.boatBtn} ${styles.actBtn2}`} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.ferry(); }}>
-          🐑 {t(hud.ferryBtn === 1 ? "hud.ferryLoad" : "hud.ferryUnload")}
-        </button>
-      ) : null}
-      {hud.shearId ? (
-        <button type="button" className={`${styles.boatBtn} ${styles.actBtn3}`} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.shear(hud.shearId); }}>
-          ✂️ {t("hud.shear")}
-        </button>
-      ) : null}
-      {hud.passengers > 0 ? <span className={`${styles.pill} ${styles.passPill}`}>⛵ {t("hud.passengers", { n: hud.passengers, max: 6 })}</span> : null}
-      {hud.boatBtn ? (
-        <button type="button" className={styles.boatBtn} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.board(); }}>
-          ⛵ {t(hud.boatBtn === 1 ? "hud.board" : "hud.leaveBoat")}
-        </button>
-      ) : null}
-      {hud.fishBtn ? (
-        <button type="button" className={`${styles.fishBtn} ${hud.fishBtn === 3 ? styles.fishBite : ""}`} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.fish(); }}>
-          🎣 {t(hud.fishBtn === 1 ? "hud.fishCast" : hud.fishBtn === 2 ? "hud.fishWait" : "hud.fishHook")}
-        </button>
-      ) : null}
-      {hud.cart ? (
-        <div
-          className={styles.cartActions}
-          style={{ bottom: `calc(max(22px, env(safe-area-inset-bottom, 0px)) + ${hud.passengers ? 392 : hud.shearId ? 356 : hud.ferryBtn ? 310 : hud.freeBtn ? 264 : hud.fishBtn ? 218 : hud.boatBtn ? 172 : 126}px)` }}
-        >
-          <button type="button" onClick={() => clientRef.current?.cart("seat")}>
-            {t(`cart.${hud.cart.seat}`)}
-          </button>
-          {hud.cart.role ? (
-            <button type="button" onClick={() => hud.cart?.role && clientRef.current?.cart(hud.cart.role)}>
-              {t(`cart.${hud.cart.role}`)}
-            </button>
+      <div className={`${styles.dock} ${panelUp ? styles.dockPanel : ""} ${chatOpen ? styles.dockChat : ""}`}>
+        {chatOpen ? null : (
+          <div className={styles.ctx}>
+            {hud.near >= 0 && panelSite === null ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setPanelSite(hud.near); }} aria-label={t("panel.open", { name: t(`buildings.${SITES[hud.near].type}`) })}>
+                <Hand size={16} />
+                <span>{t(`buildings.${SITES[hud.near].type}`)}</span>
+              </button>
+            ) : null}
+            {hud.campNear && !campOpen ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setCampOpen(true); setPanelSite(null); }} aria-label={t("camp.open")}>
+                <span aria-hidden>🔥</span>
+                <span>{t("camp.title")}</span>
+              </button>
+            ) : null}
+            {hud.freeBtn ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.freeCells(); }}>
+                <span aria-hidden>{hud.freeMode === 2 ? "🚪" : "🔓"}</span>
+                <span>{t(hud.freeMode === 2 ? "hud.openGate" : "hud.freeCells")}</span>
+              </button>
+            ) : null}
+            {hud.ferryBtn ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.ferry(); }}>
+                <span aria-hidden>🐑</span>
+                <span>{t(hud.ferryBtn === 1 ? "hud.ferryLoad" : "hud.ferryUnload")}</span>
+              </button>
+            ) : null}
+            {hud.shearId ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.shear(hud.shearId); }}>
+                <span aria-hidden>✂️</span>
+                <span>{t("hud.shear")}</span>
+              </button>
+            ) : null}
+            {hud.passengers > 0 ? <span className={`${styles.act} ${styles.actInfo}`}>⛵ {t("hud.passengers", { n: hud.passengers, max: 6 })}</span> : null}
+            {hud.boatBtn ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.board(); }}>
+                <span aria-hidden>⛵</span>
+                <span>{t(hud.boatBtn === 1 ? "hud.board" : "hud.leaveBoat")}</span>
+              </button>
+            ) : null}
+            {hud.fishBtn ? (
+              <button type="button" className={`${styles.act} ${hud.fishBtn === 3 ? styles.fishBite : ""}`} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.fish(); }}>
+                <span aria-hidden>🎣</span>
+                <span>{t(hud.fishBtn === 1 ? "hud.fishCast" : hud.fishBtn === 2 ? "hud.fishWait" : "hud.fishHook")}</span>
+              </button>
+            ) : null}
+            {hud.cart ? (
+              <>
+                <button type="button" className={styles.act} onClick={() => clientRef.current?.cart("seat")}>
+                  {t(`cart.${hud.cart.seat}`)}
+                </button>
+                {hud.cart.role ? (
+                  <button type="button" className={styles.act} onClick={() => hud.cart?.role && clientRef.current?.cart(hud.cart.role)}>
+                    {t(`cart.${hud.cart.role}`)}
+                  </button>
+                ) : null}
+                {hud.cart.pack ? <button type="button" className={styles.act} onClick={() => clientRef.current?.cart("pack")}>{t("cart.pack")}</button> : null}
+                {hud.cart.unload ? <button type="button" className={styles.act} onClick={() => onUse(SITE_STORAGE, "c-")}>{t("cart.unload")}</button> : null}
+                <span className={`${styles.act} ${styles.actInfo}`}>{t("cart.cargo", { n: hud.cart.cargo, max: CART.cap })}</span>
+              </>
+            ) : null}
+            {hud.gather ? (
+              <button
+                type="button"
+                className={styles.act}
+                onPointerDown={(e) => { e.stopPropagation(); startGather(); }}
+                onPointerUp={stopGather}
+                onPointerLeave={stopGather}
+                onPointerCancel={stopGather}
+              >
+                <Pickaxe size={15} /> <span>{t("hud.gather")}</span>
+              </button>
+            ) : null}
+            {hud.fruit && hud.hp < 10 && hud.hp > 0 ? (
+              <button type="button" className={`${styles.act} ${styles.actEat}`} onPointerDown={(e) => { e.stopPropagation(); onEat(hud.fruit); }} aria-label={t("hud.eat")}>
+                <span aria-hidden>{RES_EMOJI[hud.fruit]}</span>
+                <b>×{hud.fruitN}</b>
+              </button>
+            ) : null}
+          </div>
+        )}
+        <div className={styles.combat}>
+          {hud.hasBow || hud.hasShield ? (
+            <div className={styles.gearCol} onPointerDown={(e) => e.stopPropagation()}>
+              {hud.hasShield ? (
+                <button type="button" className={`${styles.gearBtn} ${hud.guard ? styles.gearOn : ""}`} aria-pressed={hud.guard} aria-label={t(hud.guard ? "hud.shieldDown" : "hud.shield")} title={t(hud.guard ? "hud.shieldDown" : "hud.shield")} onClick={toggleGuard}>
+                  <Shield size={20} />
+                </button>
+              ) : null}
+              {hud.hasBow ? (
+                <button type="button" className={styles.gearBtn} aria-label={t(hud.weapon === 1 ? "hud.weaponSword" : "hud.weaponBow")} title={t(hud.weapon === 1 ? "hud.weaponSword" : "hud.weaponBow")} onClick={pickWeapon}>
+                  <span aria-hidden>{hud.weapon === 1 ? "⚔️" : "🏹"}</span>
+                  {hud.weapon === 1 ? null : <i>{hud.arrows}</i>}
+                </button>
+              ) : null}
+            </div>
           ) : null}
-          {hud.cart.pack ? <button type="button" onClick={() => clientRef.current?.cart("pack")}>{t("cart.pack")}</button> : null}
-          {hud.cart.unload ? <button type="button" onClick={() => onUse(SITE_STORAGE, "c-")}>{t("cart.unload")}</button> : null}
-          <span className={styles.pill}>{t("cart.cargo", { n: hud.cart.cargo, max: CART.cap })}</span>
+          <div className={styles.swordCol}>
+            <button type="button" className={styles.sheatheBtn} onPointerDown={(e) => { e.stopPropagation(); toggleSword(); }} aria-pressed={hud.armed} aria-label={hud.armed ? t("hud.sheathe") : t("hud.drawSword")}>
+              {hud.armed ? t("hud.sheathe") : t("hud.drawSword")}
+            </button>
+            <button
+              type="button"
+              className={styles.swordBtn}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                doSwing();
+              }}
+              aria-label={hud.weapon === 1 ? t("hud.shoot") : hud.armed ? t("hud.sword") : t("hud.drawSword")}
+            >
+              {hud.weapon === 1 ? <span className={styles.bowIcon} aria-hidden>🏹<i>{hud.arrows}</i></span> : <Swords size={28} style={hud.armed ? undefined : { opacity: 0.45 }} />}
+            </button>
+          </div>
         </div>
-      ) : null}
-      {hud.gather ? (
-        <button
-          type="button"
-          className={`${styles.boatBtn} ${styles.gatherBtn}`}
-          onPointerDown={(e) => { e.stopPropagation(); startGather(); }}
-          onPointerUp={stopGather}
-          onPointerLeave={stopGather}
-          onPointerCancel={stopGather}
-        >
-          <Pickaxe size={16} /> {t("hud.gather")}
-        </button>
-      ) : null}
-      {hud.hasBow || hud.hasShield ? (
-        <div className={styles.gearCol} onPointerDown={(e) => e.stopPropagation()}>
-          {hud.hasShield ? (
-            <button type="button" className={`${styles.gearBtn} ${hud.guard ? styles.gearOn : ""}`} aria-pressed={hud.guard} aria-label={t(hud.guard ? "hud.shieldDown" : "hud.shield")} title={t(hud.guard ? "hud.shieldDown" : "hud.shield")} onClick={toggleGuard}>
-              <Shield size={22} />
-            </button>
-          ) : null}
-          {hud.hasBow ? (
-            <button type="button" className={styles.gearBtn} aria-label={t(hud.weapon === 1 ? "hud.weaponSword" : "hud.weaponBow")} title={t(hud.weapon === 1 ? "hud.weaponSword" : "hud.weaponBow")} onClick={pickWeapon}>
-              <span aria-hidden>{hud.weapon === 1 ? "⚔️" : "🏹"}</span>
-              {hud.weapon === 1 ? null : <i>{hud.arrows}</i>}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      <button
-        type="button"
-        className={styles.swordBtn}
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          doSwing();
-        }}
-        aria-label={hud.weapon === 1 ? t("hud.shoot") : hud.armed ? t("hud.sword") : t("hud.drawSword")}
-      >
-        {hud.weapon === 1 ? <span className={styles.bowIcon} aria-hidden>🏹<i>{hud.arrows}</i></span> : <Swords size={30} style={hud.armed ? undefined : { opacity: 0.45 }} />}
-      </button>
-      <button type="button" className={styles.sheatheBtn} onPointerDown={(e) => { e.stopPropagation(); toggleSword(); }} aria-pressed={hud.armed} aria-label={hud.armed ? t("hud.sheathe") : t("hud.drawSword")}>
-        {hud.armed ? t("hud.sheathe") : t("hud.drawSword")}
-      </button>
-
-      {hud.fruit && hud.hp < 10 && hud.hp > 0 ? (
-        <button type="button" className={styles.eatBtn} onPointerDown={(e) => { e.stopPropagation(); onEat(hud.fruit); }} aria-label={t("hud.eat")}>
-          <span aria-hidden>{RES_EMOJI[hud.fruit]}</span>
-          <b>×{hud.fruitN}</b>
-        </button>
-      ) : null}
-
-      <div className={styles.topRight}>
-        <RubyBalance size="sm" />
-        <span className={styles.hearts} role="img" aria-label={t("hud.health", { n: hud.hp / 2 })}>
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Heart key={i} state={hud.hp >= i * 2 + 2 ? "full" : hud.hp === i * 2 + 1 ? "half" : "empty"} />
-          ))}
-        </span>
-        {hud.chapter >= 8 && hud.pop > 0 ? (
-          <span className={styles.pill} title={t("hud.population", { n: hud.pop, cap: hud.popCap })}>
-            🐑 {hud.pop}/{hud.popCap}
-            {hud.h.wounded > 0 ? ` · 🩹${hud.h.wounded}` : ""}
-            {hud.h.taken > 0 ? ` · ⛓️${hud.h.taken}` : ""}
-            {hud.h.cursed > 0 ? ` · 🐺${hud.h.cursed}` : ""}
-            {hud.h.guards > 0 ? ` · 🛡️${hud.h.guards}` : ""}
-          </span>
-        ) : null}
-        {hud.siege.night ? (
-          <span className={`${styles.pill} ${styles.pillNight}`} title={t("hud.siege")}>
-            🌙 {t("hud.siegeWave", { n: hud.siege.wave, total: hud.siege.total })}
-            {hud.siege.left > 0 ? ` · 🐺${hud.siege.left}` : ""}
-          </span>
-        ) : null}
-        <button type="button" className={`${styles.pill} ${styles.pillBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
-          <Backpack size={14} /> {hud.carried}/{hud.cap}
-        </button>
-        <button type="button" className={`${styles.pill} ${styles.pillBtn}`} title={t("hud.emote")} aria-label={t("hud.emote")} aria-expanded={emoteOpen} onClick={() => { playSfx("tap"); setEmoteOpen((v) => !v); setBagOpen(false); }}>
-          <span aria-hidden>😊</span>
-        </button>
-        <button type="button" className={`${styles.pill} ${styles.pillBtn}`} title={t("shop.title")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); setChatOpen(false); }}>
-          <span aria-hidden>🛍️</span>
-        </button>
-        <button type="button" className={`${styles.pill} ${styles.pillBtn} ${styles.chatToggle}`} title={t("chat.open")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { playSfx("tap"); setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
-          <span aria-hidden>💬</span>
-          {!chatOpen && hud.chatOther > chatSeen ? <i className={styles.chatDot} aria-label={t("chat.unread", { n: hud.chatOther - chatSeen })}>{Math.min(9, hud.chatOther - chatSeen)}</i> : null}
-        </button>
-        <button type="button" className={styles.hudBtn} onClick={() => setScreen("chapters")} aria-label={t("chapters.open")}>
-          <BookOpen size={18} />
-        </button>
       </div>
 
       {chatOpen ? (
-        <div className={styles.chat} style={{ bottom: kb }} role="dialog" aria-label={t("chat.title")} onPointerDown={(e) => e.stopPropagation()}>
+        <div className={styles.chat} style={kb > 0 ? { bottom: kb } : undefined} role="dialog" aria-label={t("chat.title")} onPointerDown={(e) => e.stopPropagation()}>
           <div className={styles.chatHead}>
             <b>{t("chat.title")}</b>
-            <button type="button" aria-label={t("chat.close")} onClick={() => setChatOpen(false)}>
+            <button type="button" aria-label={t("chat.close")} onClick={() => { setChatOpen(false); setEmoteOpen(false); }}>
               ✕
             </button>
           </div>
@@ -1694,6 +1741,27 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             ))}
             <div ref={chatEnd} />
           </div>
+          {emoteOpen ? (
+            <div className={styles.emotes} role="group" aria-label={t("hud.emote")}>
+              {Array.from({ length: EMOTE.count }, (_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={EMOTE_NAMES[i]}
+                  onClick={() => {
+                    const nowT = performance.now();
+                    if (nowT - emoteAt.current < EMOTE.cooldownMs) return;
+                    emoteAt.current = nowT;
+                    playSfx("emote");
+                    clientRef.current?.emote(i);
+                    setEmoteOpen(false);
+                  }}
+                >
+                  <span aria-hidden className={styles.emoteImg} style={{ backgroundPosition: `${(i % 4) * (100 / 3)}% ${Math.floor(i / 4) * (100 / 3)}%` }} />
+                </button>
+              ))}
+            </div>
+          ) : null}
           <form
             className={styles.chatForm}
             onSubmit={(e) => {
@@ -1701,6 +1769,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               sendChat();
             }}
           >
+            <button type="button" className={`${styles.emoteToggle} ${emoteOpen ? styles.emoteToggleOn : ""}`} title={t("hud.emote")} aria-label={t("hud.emote")} aria-expanded={emoteOpen} onClick={() => { playSfx("tap"); setEmoteOpen((v) => !v); }}>
+              <span aria-hidden>😊</span>
+            </button>
             <input
               value={chatText}
               maxLength={250}
@@ -1728,27 +1799,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             clientRef.current?.refreshPerks(sk ?? worldRef.current?.me?.skin);
           }}
         />
-      ) : null}
-      {emoteOpen ? (
-        <div className={styles.emotes} role="dialog" aria-label={t("hud.emote")} onPointerDown={(e) => e.stopPropagation()}>
-          {Array.from({ length: EMOTE.count }, (_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label={EMOTE_NAMES[i]}
-              onClick={() => {
-                const nowT = performance.now();
-                if (nowT - emoteAt.current < EMOTE.cooldownMs) return;
-                emoteAt.current = nowT;
-                playSfx("emote");
-                clientRef.current?.emote(i);
-                setEmoteOpen(false);
-              }}
-            >
-              <span aria-hidden className={styles.emoteImg} style={{ backgroundPosition: `${(i % 4) * (100 / 3)}% ${Math.floor(i / 4) * (100 / 3)}%` }} />
-            </button>
-          ))}
-        </div>
       ) : null}
 
       {bagOpen ? (() => {
@@ -1803,20 +1853,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
       {screen === "world" && !soloMode ? (
         <>
-          <button
-            type="button"
-            className={`${styles.partnerBtn} ${clockHidden ? styles.partnerBtnLow : ""}`}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => setPartnerOpen((v) => !v)}
-            aria-expanded={partnerOpen}
-            aria-label={t("partner.show")}
-            title={hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}
-          >
-            <Users size={16} />
-            <b>{hud.partnerOnline ? "2/2" : "1/2"}</b>
-            {voiceSt?.partnerSpeaking && voiceCfg.enabled ? <Mic size={12} className={styles.partnerMic} aria-label={t("voice.partnerSpeaking", { name: hud.partnerName })} /> : null}
-            <span className={`${styles.partnerDot} ${hud.partnerOnline ? styles.partnerDotOn : ""}`} aria-hidden />
-          </button>
           {partnerOpen ? (
             <div className={styles.waiting} onPointerDown={(e) => e.stopPropagation()}>
               <div className={styles.waitHead}>
@@ -1851,7 +1887,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         </div>
       ) : null}
 
-      {done ? renderDone(done) : null}
+      {!finale && done ? renderDone(done) : null}
       {finale ? (
         <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("finale.title")}>
           <div className={`${styles.modal} ${styles.finale}`}>
@@ -1873,24 +1909,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       ) : null}
 
       {!link ? <div className={styles.reconnect}>{t("reconnecting")}</div> : null}
-      {hud.boss ? (
-        <div className={`${styles.bossBar} ${hud.boss.hit ? styles.bossHit : ""}`} role="progressbar" aria-label={t(hud.boss.type === 0 ? "hud.boss.bear" : "hud.boss.king")} aria-valuemin={0} aria-valuemax={hud.boss.max} aria-valuenow={hud.boss.hp}>
-          <span className={styles.bossName}>
-            {hud.boss.type === 0 ? "🐻" : "👑"} {t(hud.boss.type === 0 ? "hud.boss.bear" : "hud.boss.king")}
-          </span>
-          <span className={styles.bossTrack}>
-            <span className={styles.bossFill} style={{ width: `${Math.max(0, Math.min(100, (100 * hud.boss.hp) / Math.max(1, hud.boss.max)))}%` }} />
-            {(hud.boss.type === 0 ? [50] : [66, 33]).map((m) => (
-              <i key={m} className={styles.bossTick} style={{ left: `${m}%` }} aria-hidden />
-            ))}
-          </span>
-          <span className={styles.bossPips} aria-hidden>
-            {Array.from({ length: hud.boss.type === 0 ? 2 : 3 }, (_, k) => (
-              <i key={k} className={k < hud.boss!.phase ? styles.pipOn : ""} />
-            ))}
-          </span>
-        </div>
-      ) : null}
       {toast ? (
         <div key={toast.id} className={styles.toast} role="status">
           {toast.text}

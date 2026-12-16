@@ -423,39 +423,6 @@ $grass: #5fae4b;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
-.hudBtn {
-  @include flock-glass(14px);
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-width: 1px;
-  cursor: pointer;
-  z-index: 3;
-}
-
-.close {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top, 0px));
-  left: max(12px, env(safe-area-inset-left, 0px));
-}
-
-.task {
-  @include flock-glass(16px);
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top, 0px));
-  left: 64px;
-  right: 150px;
-  max-width: 420px;
-  padding: 6px 10px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  pointer-events: auto;
-  touch-action: auto;
-  z-index: 3;
-}
-
 .taskHead {
   display: flex;
   align-items: center;
@@ -476,29 +443,34 @@ $grass: #5fae4b;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
 }
 
 .goal {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .goalRow {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 11.5px;
+  line-height: 1.2;
   font-weight: 600;
+
+  svg {
+    flex: none;
+    margin-top: 1px;
+  }
 }
 
+/* Названия заданий переносятся, а не обрезаются. */
 .goalText {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .goalNum {
@@ -511,9 +483,9 @@ $grass: #5fae4b;
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
-  margin: 0 2.5px;
+  width: 7px;
+  height: 7px;
+  margin: 3px 2.5px 0;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.55);
   flex: none;
@@ -538,39 +510,31 @@ $grass: #5fae4b;
 
 .taskTitle {
   font-weight: 800;
-  font-size: 14px;
+  font-size: 12.5px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .taskSub {
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.25;
   opacity: 0.9;
 }
 
 .bar {
-  margin-top: 4px;
-  height: 6px;
-  border-radius: 3px;
+  margin-top: 1px;
+  height: 3px;
+  border-radius: 2px;
   background: rgba(255, 255, 255, 0.25);
   overflow: hidden;
 
   span {
     display: block;
     height: 100%;
-    border-radius: 3px;
+    border-radius: 2px;
     background: linear-gradient(90deg, #9be37f, #f4d35e);
     transition: width 0.25s ease-out;
   }
-}
-
-.topRight {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top, 0px));
-  right: max(12px, env(safe-area-inset-right, 0px));
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  z-index: 3;
 }
 
 .pill {
@@ -585,33 +549,6 @@ $grass: #5fae4b;
 
 .pillFull {
   --glass-tint: 150, 60, 40;
-}
-
-.waiting {
-  @include flock-glass(16px);
-  position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 92px);
-  left: calc(max(12px, env(safe-area-inset-left, 0px)) + 48px);
-  width: min(320px, calc(100% - 72px));
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  z-index: 3;
-  touch-action: auto;
-
-  span {
-    font-size: 12px;
-    opacity: 0.9;
-  }
-
-  .secondary {
-    min-height: 34px;
-    padding: 0 12px;
-    color: #fff;
-    background: rgba(255, 255, 255, 0.16);
-    border-color: rgba(255, 255, 255, 0.35);
-  }
 }
 
 .reconnect {
@@ -630,7 +567,7 @@ $grass: #5fae4b;
 .toast {
   @include flock-glass(14px);
   position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 78px);
+  top: 34%;
   left: 50%;
   transform: translateX(-50%);
   padding: 8px 14px;
@@ -818,32 +755,6 @@ $grass: #5fae4b;
   .modal,
   .modalBack {
     animation: none;
-  }
-}
-
-.swordBtn {
-  @include flock-glass(50%);
-  position: absolute;
-  right: max(18px, env(safe-area-inset-right, 0px));
-  bottom: max(22px, env(safe-area-inset-bottom, 0px));
-  width: 72px;
-  height: 72px;
-  border: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  cursor: pointer;
-  z-index: 3;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.08s ease-out;
-
-  &:active {
-    transform: scale(0.9);
-    background: rgba(255, 226, 122, 0.35);
   }
 }
 
@@ -1095,32 +1006,6 @@ $grass: #5fae4b;
   font-size: 15px !important;
 }
 
-.sheatheBtn {
-  @include flock-glass(999px);
-  position: absolute;
-  right: max(14px, env(safe-area-inset-right, 0px));
-  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 82px);
-  min-height: 34px;
-  padding: 0 14px;
-  border: 0;
-  color: #fff;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  z-index: 3;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.hearts {
-  @include flock-glass(999px);
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  padding: 3px 8px;
-}
-
 .deadBanner {
   @include flock-glass(16px);
   position: absolute;
@@ -1132,66 +1017,6 @@ $grass: #5fae4b;
   font-size: 16px;
   z-index: 4;
   pointer-events: none;
-}
-
-.useBtn {
-  @include flock-glass(999px);
-  position: absolute;
-  right: calc(max(18px, env(safe-area-inset-right, 0px)) + 84px);
-  bottom: max(34px, calc(env(safe-area-inset-bottom, 0px) + 12px));
-  min-height: 48px;
-  max-width: 44vw;
-  padding: 0 16px;
-  border: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #fff;
-  font: inherit;
-  font-size: 13.5px;
-  font-weight: 700;
-  cursor: pointer;
-  z-index: 3;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-
-  span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &:active {
-    background: rgba(255, 226, 122, 0.35);
-  }
-}
-
-.eatBtn {
-  @include flock-glass(999px);
-  position: absolute;
-  right: max(14px, env(safe-area-inset-right, 0px));
-  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 126px);
-  min-height: 40px;
-  padding: 0 14px;
-  border: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #fff;
-  font: inherit;
-  font-size: 15px;
-  cursor: pointer;
-  z-index: 3;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-
-  b {
-    font-size: 13px;
-  }
-
-  &:active {
-    background: rgba(111, 207, 95, 0.4);
-  }
 }
 
 .pillNight {
@@ -1261,29 +1086,6 @@ $grass: #5fae4b;
   .alertArrow {
     transition: none;
   }
-}
-
-.soundBtn {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top, 0px));
-  left: calc(max(12px, env(safe-area-inset-left, 0px)) + 0px);
-  margin-top: 46px;
-  z-index: 3;
-}
-
-/* Компактная панель звука справа от кнопки звука. */
-.soundPanel {
-  @include flock-glass(14px);
-  position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 46px);
-  left: calc(max(12px, env(safe-area-inset-left, 0px)) + 48px);
-  z-index: 4;
-  width: min(230px, calc(100% - 72px));
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  touch-action: auto;
 }
 
 .soundRow {
@@ -1531,66 +1333,6 @@ $grass: #5fae4b;
   background: rgba(200, 70, 60, 0.7) !important;
 }
 
-.clock {
-  @include flock-glass(12px);
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top, 0px));
-  left: max(12px, env(safe-area-inset-left, 0px));
-  margin-top: 92px;
-  z-index: 3;
-  width: 40px;
-  padding: 3px 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  font-size: 10px;
-  line-height: 1.15;
-  cursor: pointer;
-  b {
-    font-weight: 800;
-    white-space: nowrap;
-  }
-}
-
-/* спрятано: остаётся только значок */
-.clockMin {
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  justify-content: center;
-  opacity: 0.7;
-}
-
-/* Статус напарника: стеклянная кнопка в левой колонке под часами (иконка, 1/2 или 2/2, точка присутствия). */
-.partnerBtn {
-  @include flock-glass(12px);
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top, 0px));
-  left: max(12px, env(safe-area-inset-left, 0px));
-  margin-top: 134px;
-  z-index: 3;
-  width: 40px;
-  padding: 4px 0 5px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  font-size: 10px;
-  line-height: 1.15;
-  cursor: pointer;
-  b {
-    font-weight: 800;
-  }
-}
-
-.partnerBtnLow {
-  margin-top: 126px;
-}
-
 .partnerDot {
   width: 7px;
   height: 7px;
@@ -1608,30 +1350,6 @@ $grass: #5fae4b;
   filter: grayscale(1);
 }
 
-/* 1.2: выбор эмоции */
-.emotes {
-  position: absolute;
-  top: 56px;
-  right: 8px;
-  z-index: 30;
-  display: grid;
-  grid-template-columns: repeat(4, 44px);
-  gap: 6px;
-  padding: 8px;
-  border-radius: 14px;
-  background: rgba(20, 28, 20, 0.88);
-  backdrop-filter: blur(6px);
-
-  button {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.1);
-    padding: 2px;
-    cursor: pointer;
-  }
-}
 
 .emoteImg {
   display: block;
@@ -1640,56 +1358,6 @@ $grass: #5fae4b;
   background-image: url("/kingdom/emotions.png");
   background-size: 400% 400%;
   background-repeat: no-repeat;
-}
-
-.cartActions {
-  position: absolute;
-  right: max(14px, env(safe-area-inset-right, 0px));
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  width: min(310px, calc(100vw - 42px));
-  pointer-events: none;
-  z-index: 3;
-
-  button {
-    @include flock-glass(999px);
-    min-height: 38px;
-    padding: 0 12px;
-    border: 0;
-    color: #fff;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    pointer-events: auto;
-    touch-action: manipulation;
-    cursor: pointer;
-  }
-}
-
-.boatBtn,
-.fishBtn {
-  @include flock-glass(999px);
-  position: absolute;
-  right: max(14px, env(safe-area-inset-right, 0px));
-  min-height: 38px;
-  padding: 0 14px;
-  border: 0;
-  color: #fff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.boatBtn {
-  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 126px);
-}
-
-.fishBtn {
-  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 172px);
 }
 
 .fishBite {
@@ -1727,23 +1395,6 @@ $grass: #5fae4b;
   text-align: center;
 }
 
-.chat {
-  @include flock-glass(18px);
-  position: absolute;
-  left: max(10px, env(safe-area-inset-left, 0px));
-  bottom: max(10px, env(safe-area-inset-bottom, 0px));
-  /* Справа резервируем место под кнопку меча (72px + отступ) и «Убрать меч», чтобы чат не перекрывал кнопки. */
-  width: min(340px, calc(100% - 10px - 112px - env(safe-area-inset-left, 0px)));
-  max-height: min(46%, 320px);
-  display: flex;
-  flex-direction: column;
-  color: #fff;
-  background: rgba(20, 32, 24, 0.62);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  z-index: 2;
-}
-
 .chatHead {
   display: flex;
   align-items: center;
@@ -1767,7 +1418,7 @@ $grass: #5fae4b;
 
 .chatLog {
   flex: 1;
-  min-height: 70px;
+  min-height: 56px;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 2px 10px 6px;
@@ -1811,71 +1462,6 @@ $grass: #5fae4b;
   background: none !important;
 }
 
-.chatForm {
-  display: flex;
-  gap: 6px;
-  padding: 6px 8px 8px;
-
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 36px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.92);
-    color: #1d2b1f;
-    font: inherit;
-    font-size: 16px; // 16px: iOS не приближает страницу при фокусе
-  }
-
-  button {
-    width: 40px;
-    height: 36px;
-    border: 0;
-    border-radius: 10px;
-    background: #3f9a4d;
-    color: #fff;
-    font-size: 16px;
-    cursor: pointer;
-
-    &:disabled {
-      opacity: 0.45;
-    }
-  }
-}
-
-.actBtn1 {
-  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 218px);
-}
-
-.actBtn2 {
-  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 264px);
-}
-
-.actBtn3 {
-  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 310px);
-}
-
-.passPill {
-  position: absolute;
-  right: max(14px, env(safe-area-inset-right, 0px));
-  bottom: calc(max(22px, env(safe-area-inset-bottom, 0px)) + 356px);
-  font-weight: 700;
-}
-
-
-/* Кирка: переключатель автодобычи в левой колонке под кнопкой напарника. */
-.autoBtn {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top, 0px));
-  left: max(12px, env(safe-area-inset-left, 0px));
-  margin-top: 184px;
-  z-index: 3;
-  width: 40px;
-  height: 36px;
-}
-
 .autoOff {
   opacity: 0.75;
   svg {
@@ -1889,59 +1475,6 @@ $grass: #5fae4b;
     border-radius: 1px;
     background: #ff6a5c;
     transform: rotate(-45deg);
-  }
-}
-
-.gatherBtn {
-  right: auto;
-  left: max(14px, env(safe-area-inset-left, 0px));
-  bottom: max(22px, env(safe-area-inset-bottom, 0px));
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* Лук и щит рядом с кнопкой атаки. */
-.gearCol {
-  position: absolute;
-  right: calc(max(18px, env(safe-area-inset-right, 0px)) + 82px);
-  bottom: max(22px, env(safe-area-inset-bottom, 0px));
-  display: flex;
-  gap: 8px;
-  z-index: 3;
-}
-
-.gearBtn {
-  @include flock-glass(50%);
-  position: relative;
-  width: 52px;
-  height: 52px;
-  border: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-size: 22px;
-  cursor: pointer;
-  touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-
-  i {
-    position: absolute;
-    right: -2px;
-    bottom: -2px;
-    min-width: 18px;
-    padding: 0 4px;
-    border-radius: 9px;
-    background: rgba(0, 0, 0, 0.6);
-    font-size: 11px;
-    font-style: normal;
-    font-weight: 800;
-    line-height: 18px;
-    text-align: center;
   }
 }
 
@@ -1968,66 +1501,6 @@ $grass: #5fae4b;
     line-height: 18px;
     text-align: center;
   }
-}
-
-/* Полоса здоровья сюжетного зверя (медведь, король лисиц) */
-.bossBar {
-  @include flock-glass(14px);
-  position: absolute;
-  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 36px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(420px, 62vw);
-  padding: 6px 12px 8px;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 10px;
-  align-items: center;
-  z-index: 5;
-  pointer-events: none;
-}
-.bossName {
-  font-weight: 800;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-}
-.bossPips {
-  display: inline-flex;
-  gap: 4px;
-  i {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.25);
-  }
-  .pipOn {
-    background: #f0a02a;
-    box-shadow: 0 0 6px #f0a02a;
-  }
-}
-.bossTrack {
-  grid-column: 1 / -1;
-  position: relative;
-  height: 10px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.45);
-  overflow: hidden;
-}
-.bossFill {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #b3261e, #e8532f);
-  transition: width 0.18s ease-out;
-}
-.bossHit .bossFill {
-  filter: brightness(1.7);
-}
-.bossTick {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: rgba(255, 255, 255, 0.6);
 }
 
 /* Диалог о возвращении домой после победы над королём */
@@ -2069,84 +1542,8 @@ $grass: #5fae4b;
   border-left: 3px solid #8ab4f0;
 }
 
-/* Костёр: кнопка постройки в левой колонке под киркой. */
-.campBtn {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top, 0px));
-  left: max(12px, env(safe-area-inset-left, 0px));
-  margin-top: 228px;
-  z-index: 3;
-  width: 40px;
-  height: 36px;
-  font-size: 18px;
-  line-height: 1;
-}
-
 .campOff {
   opacity: 0.55;
-}
-
-/* Кнопка костра выше кнопки здания, когда рядом и то и другое. */
-.useBtnUp {
-  bottom: calc(max(34px, calc(env(safe-area-inset-bottom, 0px) + 12px)) + 58px);
-}
-
-/* Голосовой чат: кнопка микрофона в левой колонке под костром (без костра — на его месте). */
-.micBtn {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top, 0px));
-  left: max(12px, env(safe-area-inset-left, 0px));
-  margin-top: 272px;
-  z-index: 3;
-  width: 40px;
-  height: 36px;
-  line-height: 1;
-}
-
-.micBtnUp {
-  margin-top: 228px;
-}
-
-/* Индикатор связи голоса справа от кнопки микрофона: зелёный - подключено, жёлтый - подключение/восстановление, красный - не удалось. */
-.voiceLink {
-  position: absolute;
-  top: max(12px, env(safe-area-inset-top, 0px));
-  left: calc(max(12px, env(safe-area-inset-left, 0px)) + 46px);
-  margin-top: 272px;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 11px;
-  font-size: 11px;
-  line-height: 1;
-  color: #fff;
-  background: rgba(20, 24, 32, 0.55);
-  backdrop-filter: blur(6px);
-  pointer-events: none;
-  white-space: nowrap;
-}
-
-.voiceDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #8b929c;
-}
-
-.voiceLink_ok .voiceDot {
-  background: #3ddc84;
-}
-
-.voiceLink_wait .voiceDot {
-  background: #f5c542;
-  animation: micPulse 1s ease-in-out infinite;
-}
-
-.voiceLink_fail .voiceDot {
-  background: #ef5350;
 }
 
 .micOff {
@@ -2177,3 +1574,534 @@ $grass: #5fae4b;
     opacity: 0.45;
   }
 }
+
+/* ================= HUD мира: единая адаптивная сетка =================
+   Верх: левая колонка кнопок | задания (+ полоса босса) | правая колонка (здоровье, показатели, меню).
+   Низ справа: «док» - контекстные действия сверху, боевые кнопки снизу. Ничего не позиционируется «магическими» отступами,
+   поэтому элементы не наезжают друг на друга при любой ширине 320-430px и на десктопе. */
+.hudTop {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  z-index: 3;
+  pointer-events: none;
+
+  > * {
+    pointer-events: none;
+  }
+  button,
+  .task,
+  .chip {
+    pointer-events: auto;
+  }
+}
+
+.leftCol,
+.rightCol {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rightCol {
+  align-items: flex-end;
+  margin-left: auto;
+}
+
+.midCol {
+  flex: 1;
+  min-width: 0;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hudBtn {
+  @include flock-glass(11px);
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-width: 1px;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Время: иконка и «ЧЧ:ММ» в той же ширине колонки. */
+.clock {
+  height: auto;
+  min-height: 34px;
+  padding: 3px 0;
+  align-content: center;
+  font-size: 9.5px;
+  line-height: 1.1;
+
+  b {
+    font-weight: 800;
+    white-space: nowrap;
+  }
+}
+
+.partnerIn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  font-size: 9.5px;
+  line-height: 1.05;
+
+  b {
+    font-weight: 800;
+  }
+}
+
+.partnerMicBadge {
+  position: absolute;
+  left: 2px;
+  bottom: 2px;
+  color: #3ddc84;
+  animation: micPulse 0.9s ease-in-out infinite;
+}
+
+.autoOff {
+  opacity: 0.75;
+
+  svg {
+    opacity: 0.5;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    width: 22px;
+    height: 2px;
+    border-radius: 1px;
+    background: #ff6a5c;
+    transform: rotate(-45deg);
+  }
+}
+
+/* Связь голоса - точка в углу кнопки микрофона: зелёная - есть связь, жёлтая - подключение, красная - сбой. */
+.linkDot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8b929c;
+  box-shadow: 0 0 0 1.5px rgba(20, 28, 40, 0.7);
+}
+
+.linkDot_ok {
+  background: #3ddc84;
+}
+
+.linkDot_wait {
+  background: #f5c542;
+  animation: micPulse 1s ease-in-out infinite;
+}
+
+.linkDot_fail {
+  background: #ef5350;
+}
+
+/* Задания: ниже и компактнее, список прокручивается внутри. */
+.task {
+  @include flock-glass(13px);
+  padding: 4px 8px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  touch-action: auto;
+}
+
+.taskScroll {
+  max-height: min(26vh, 150px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+
+/* Правая колонка: здоровье и показатели - мелкие плашки у края. */
+.hearts {
+  @include flock-glass(999px);
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 3px 6px;
+}
+
+.chip {
+  @include flock-glass(999px);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  font-weight: 800;
+  font-size: 11px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.chipBtn {
+  border-width: 1px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* Всплывающие панели от левой колонки. */
+.soundPanel,
+.waiting {
+  @include flock-glass(14px);
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: calc(max(8px, env(safe-area-inset-left, 0px)) + 40px);
+  z-index: 4;
+  width: min(230px, calc(100% - 56px - env(safe-area-inset-left, 0px)));
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  touch-action: auto;
+}
+
+.waiting {
+  width: min(320px, calc(100% - 56px - env(safe-area-inset-left, 0px)));
+  gap: 4px;
+
+  span {
+    font-size: 12px;
+    opacity: 0.9;
+  }
+
+  .secondary {
+    min-height: 34px;
+    padding: 0 12px;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+}
+
+/* ---------- низ справа: док ---------- */
+.dock {
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right, 0px));
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  z-index: 3;
+  pointer-events: none;
+
+  button {
+    pointer-events: auto;
+  }
+}
+
+/* Открыта панель здания или костра: она занимает низ экрана, действия дублируют её. */
+.dockPanel .ctx {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .dockPanel {
+    display: none;
+  }
+}
+
+.ctx {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: min(290px, calc(100vw - 20px));
+}
+
+.act {
+  @include flock-glass(999px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+
+  span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &:active {
+    background: rgba(255, 226, 122, 0.35);
+  }
+}
+
+.actInfo {
+  min-height: 28px;
+  font-size: 11.5px;
+  pointer-events: none;
+}
+
+.actEat {
+  font-size: 15px;
+  gap: 4px;
+
+  b {
+    font-size: 12.5px;
+  }
+
+  &:active {
+    background: rgba(111, 207, 95, 0.4);
+  }
+}
+
+.combat {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.gearCol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gearBtn {
+  @include flock-glass(50%);
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #fff;
+  font-size: 20px;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+
+  i {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    min-width: 17px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: rgba(0, 0, 0, 0.6);
+    font-size: 10.5px;
+    font-style: normal;
+    font-weight: 800;
+    line-height: 17px;
+    text-align: center;
+  }
+}
+
+.gearOn {
+  background: rgba(255, 226, 122, 0.42);
+}
+
+.swordCol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.sheatheBtn {
+  @include flock-glass(999px);
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  color: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.swordBtn {
+  @include flock-glass(50%);
+  width: 68px;
+  height: 68px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #fff;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease-out;
+
+  &:active {
+    transform: scale(0.9);
+    background: rgba(255, 226, 122, 0.35);
+  }
+}
+
+/* Чат открыт: контекстные действия скрыты, боевые кнопки собраны столбиком у правого края, чат занимает остальное. */
+.dockChat .combat {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.dockChat .gearCol {
+  flex-direction: row;
+}
+
+.dockChat .gearBtn {
+  width: 38px;
+  height: 38px;
+}
+
+.dockChat .swordBtn {
+  width: 60px;
+  height: 60px;
+}
+
+/* Клавиатура открыта: места мало, кнопки мира прячем целиком. */
+.kbUp .dock {
+  display: none;
+}
+
+/* ---------- чат ---------- */
+.chat {
+  @include flock-glass(18px);
+  position: absolute;
+  left: max(10px, env(safe-area-inset-left, 0px));
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  /* Справа резервируем столбик боевых кнопок («Убрать меч» + меч, ~106px + отступ), чтобы чат не перекрывал их. */
+  width: min(340px, calc(100% - 20px - 116px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: min(40%, 280px);
+  display: flex;
+  flex-direction: column;
+  color: #fff;
+  background: rgba(20, 32, 24, 0.62);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  z-index: 4;
+}
+
+.kbUp .chat {
+  width: calc(100% - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  max-width: 420px;
+  max-height: min(60%, 280px);
+}
+
+.chatForm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 8px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #1d2b1f;
+    font: inherit;
+    font-size: 16px; // 16px: iOS не приближает страницу при фокусе
+  }
+
+  button[type="submit"] {
+    flex: none;
+    width: 40px;
+    height: 36px;
+    border: 0;
+    border-radius: 10px;
+    background: #3f9a4d;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.45;
+    }
+  }
+}
+
+.emoteToggle {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.emoteToggleOn {
+  background: rgba(255, 226, 122, 0.45);
+}
+
+/* Эмоции - выбор над строкой ввода внутри чата. */
+.emotes {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 4px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(20, 28, 20, 0.9);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+
+  button {
+    aspect-ratio: 1;
+    min-width: 0;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.1);
+    padding: 2px;
+    cursor: pointer;
+  }
+}
+

@@ -354,14 +354,25 @@ export function drawBow(c: CanvasRenderingContext2D, X: number, Y: number, r: nu
   c.restore();
 }
 
-/** Деревянный щит с металлической окантовкой. `raised` - поднят перед собой; `hit` 0..1 - отдача от удара. `a` - экранный угол взгляда. */
+/**
+ * Сторона тела (-1 / +1), на которую от взгляда `a` откладывается угол `k`: выбирается нижняя на экране,
+ * чтобы снаряжение никогда не висело над головой. При равенстве (взгляд строго вверх/вниз) - правая.
+ */
+export function lowerFlank(a: number, k: number): 1 | -1 {
+  return Math.sin(a + k) >= Math.sin(a - k) - 0.04 ? 1 : -1;
+}
+
+/**
+ * Деревянный щит с металлической окантовкой. `raised` - поднят: держится на нижнем боку чуть впереди, лицо открыто;
+ * иначе убран: висит на бедре сзади, маленький. `hit` 0..1 - отдача от удара. `a` - экранный угол взгляда.
+ */
 export function drawShield(c: CanvasRenderingContext2D, X: number, Y: number, r: number, a: number, raised: boolean, hit: number, now: number) {
-  const side = a - 1.25;
-  const off = raised ? r * 1.2 : r * 0.95;
-  const ang = raised ? a : side;
+  const k = raised ? 1.2 : 1.95;
+  const ang = a + lowerFlank(a, k) * k;
+  const off = raised ? r * 1.1 : r * 0.88;
   const sx = X + Math.cos(ang) * off - Math.cos(a) * hit * r * 0.25;
-  const sy = Y - r * 0.15 + Math.sin(ang) * off * 0.86 - Math.sin(a) * hit * r * 0.2;
-  const R = r * (raised ? 0.95 : 0.7);
+  const sy = Y - r * 0.1 + Math.sin(ang) * off * 0.86 - Math.sin(a) * hit * r * 0.2;
+  const R = r * (raised ? 0.56 : 0.46);
   c.save();
   c.translate(sx, sy);
   if (raised) c.rotate(Math.sin(now / 90) * hit * 0.15);
