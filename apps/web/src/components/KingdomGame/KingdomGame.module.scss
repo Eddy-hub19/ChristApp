@@ -2090,3 +2090,90 @@ $grass: #5fae4b;
 .useBtnUp {
   bottom: calc(max(34px, calc(env(safe-area-inset-bottom, 0px) + 12px)) + 58px);
 }
+
+/* Голосовой чат: кнопка микрофона в левой колонке под костром (без костра — на его месте). */
+.micBtn {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  margin-top: 272px;
+  z-index: 3;
+  width: 40px;
+  height: 36px;
+  line-height: 1;
+}
+
+.micBtnUp {
+  margin-top: 228px;
+}
+
+/* Индикатор связи голоса справа от кнопки микрофона: зелёный - подключено, жёлтый - подключение/восстановление, красный - не удалось. */
+.voiceLink {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: calc(max(12px, env(safe-area-inset-left, 0px)) + 46px);
+  margin-top: 272px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: 11px;
+  line-height: 1;
+  color: #fff;
+  background: rgba(20, 24, 32, 0.55);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.voiceDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8b929c;
+}
+
+.voiceLink_ok .voiceDot {
+  background: #3ddc84;
+}
+
+.voiceLink_wait .voiceDot {
+  background: #f5c542;
+  animation: micPulse 1s ease-in-out infinite;
+}
+
+.voiceLink_fail .voiceDot {
+  background: #ef5350;
+}
+
+.micOff {
+  opacity: 0.6;
+}
+
+.micConnecting {
+  animation: micPulse 1s ease-in-out infinite;
+}
+
+.micSpeaking {
+  box-shadow: 0 0 0 2px rgba(61, 220, 132, 0.55), 0 0 12px rgba(61, 220, 132, 0.6);
+}
+
+.partnerMic {
+  margin-left: 4px;
+  color: #8b929c;
+  vertical-align: middle;
+}
+
+.partnerMicOn {
+  color: #3ddc84;
+  animation: micPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes micPulse {
+  50% {
+    opacity: 0.45;
+  }
+}

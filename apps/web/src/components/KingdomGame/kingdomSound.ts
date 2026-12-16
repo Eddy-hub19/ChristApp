@@ -41,6 +41,36 @@ export function updateSound(change: Partial<SoundSettings>) {
   if (engine) applyMix(engine);
   return settings;
 }
+/** Голосовой чат: свои настройки (отдельный ключ), не трогают микс игровых звуков. */
+export interface VoiceSettings {
+  /** Голосовой чат включён (выкл. - соединения нет совсем, кнопка скрыта). */
+  enabled: boolean;
+  /** Громкость голоса напарника 0..1. */
+  volume: number;
+  /** Не слушать напарника (соединение остаётся, но звука нет). */
+  mutePartner: boolean;
+}
+export const defaultVoice: VoiceSettings = { enabled: true, volume: 1, mutePartner: false };
+let voiceCfg: VoiceSettings | undefined;
+export function voiceSettings(): VoiceSettings {
+  if (voiceCfg) return voiceCfg;
+  const result = { ...defaultVoice };
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY + ".voice") ?? "{}");
+    if (Number.isFinite(stored.volume)) result.volume = clamp(stored.volume);
+    if (typeof stored.enabled === "boolean") result.enabled = stored.enabled;
+    if (typeof stored.mutePartner === "boolean") result.mutePartner = stored.mutePartner;
+  } catch { /* Storage may be unavailable. */ }
+  return voiceCfg = result;
+}
+export function updateVoice(change: Partial<VoiceSettings>): VoiceSettings {
+  voiceCfg = { ...voiceSettings(), ...change };
+  try {
+    localStorage.setItem(KEY + ".voice", JSON.stringify(voiceCfg));
+  } catch { /* Keep session settings. */ }
+  return voiceCfg;
+}
+
 export const soundOn = () => !soundSettings().muted;
 export const setSoundOn = (v: boolean) => updateSound({ muted: !v });
 

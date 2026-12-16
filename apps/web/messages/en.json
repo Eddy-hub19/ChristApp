@@ -4364,6 +4364,33 @@
           "none": "No ready dishes"
         }
       }
+    },
+    "voice": {
+      "mic": "Microphone",
+      "micOn": "Microphone on - tap to mute",
+      "micOff": "Microphone off - tap to talk",
+      "micConnecting": "Connecting voice…",
+      "speaking": "You are speaking",
+      "partnerSpeaking": "{name} is speaking",
+      "partnerMicOn": "Partner microphone is on",
+      "tapToEnable": "Tap anywhere to enable voice chat sound",
+      "err": {
+        "denied": "Microphone access is blocked. Allow it in the browser site settings and try again.",
+        "nomic": "No microphone found. Connect one and try again.",
+        "unsupported": "Voice chat is not supported in this browser.",
+        "failed": "Could not start the microphone. Try again."
+      },
+      "settings": {
+        "title": "Voice chat",
+        "volume": "Voice volume",
+        "mutePartner": "Mute partner's voice",
+        "disable": "Disable voice chat"
+      },
+      "link": {
+        "ok": "Connected",
+        "wait": "Connecting…",
+        "fail": "Couldn't connect"
+      }
     }
   }
 }

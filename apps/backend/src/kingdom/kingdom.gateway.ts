@@ -261,6 +261,12 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
+  /** Голосовой чат: сигнал WebRTC (SDP/ICE) партнёру по королевству. Аудио через сервер не идёт. */
+  @SubscribeMessage('vs')
+  voice(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    this.manager.voice(c.id, Array.isArray(b) ? b[0] : b);
+  }
+
   /** Костёр и казан: `[op, id?, arg?]`. */
   @SubscribeMessage('cf')
   camp(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {

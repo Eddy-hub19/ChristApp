@@ -1,5 +1,6 @@
 import { CHAPTERS, KINGDOM, type KingdomMode } from './kingdom.config';
 import { KingdomRoom, type PersistedRoom, type UseResult } from './kingdom.room';
+import { sanitizeVoiceSignal, voiceIceServers } from './kingdom.voice';
 import type { KingdomRow, KingdomStore, PendingAction } from './kingdom.store';
 
 export type EnterError = 'full' | 'busy' | 'notfound' | 'limit' | 'error';
@@ -171,7 +172,7 @@ export class KingdomManager {
       }
       void this.retryRewards(live, uid);
       const claimed = await this.d.claimed(uid).catch(() => [] as number[]);
-      return { ok: true, welcome: { ...live.room.welcome(uid), code: live.id, name: live.name, mode: live.room.mode, claimed } };
+      return { ok: true, welcome: { ...live.room.welcome(uid), code: live.id, name: live.name, mode: live.room.mode, claimed, voice: live.room.mode === 'coop' ? { ice: voiceIceServers(uid) } : undefined } };
     } catch (e) {
       this.log(`enter: ${String(e)}`);
       return { ok: false, error: 'error' };
@@ -280,6 +281,30 @@ export class KingdomManager {
     return c ? c.live.room.use(c.uid, siteId, op, a, b) : 'bad';
   }
 
+  /** Лимит сигнальных сообщений голоса на соединение: окно 10 с. */
+  private voiceRate = new Map<string, { at: number; n: number }>();
+
+  /**
+   * Голосовой чат: пересылает сигнал WebRTC партнёру той же комнаты. Сервер не смотрит в содержимое сверх проверки формы,
+   * ничего не хранит и не пересылает никому, кроме второго участника этого же королевства.
+   */
+  voice(connKey: string, raw: unknown): boolean {
+    const c = this.byConn.get(connKey);
+    if (!c || c.live.closed || c.live.room.mode !== 'coop') return false;
+    const sig = sanitizeVoiceSignal(raw);
+    if (!sig) return false;
+    const now = this.now();
+    const rate = this.voiceRate.get(connKey);
+    if (!rate || now - rate.at > 10_000) this.voiceRate.set(connKey, { at: now, n: 1 });
+    else if (++rate.n > 120) return false;
+    for (const [otherUid, key] of c.live.conns) {
+      if (otherUid === c.uid) continue;
+      this.d.send(key, 'vs', { f: c.live.room.slotOf(c.uid), d: sig });
+      return true;
+    }
+    return false;
+  }
+
   /** Костёр: `[op, id?, arg?]`. */
   camp(connKey: string, op: unknown, a?: unknown, b?: unknown): UseResult {
     const c = this.byConn.get(connKey);
@@ -343,6 +368,7 @@ export class KingdomManager {
     const c = this.byConn.get(connKey);
     if (!c) return;
     this.byConn.delete(connKey);
+    this.voiceRate.delete(connKey);
     const { live, uid } = c;
     if (live.conns.get(uid) !== connKey) return; // його вже витіснили
     live.conns.delete(uid);

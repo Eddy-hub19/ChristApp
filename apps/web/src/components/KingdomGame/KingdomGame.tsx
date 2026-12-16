@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, Check, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
+import { BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
@@ -34,7 +34,8 @@ import { CAMP, CAMPAIGN_DONE, CHAPTERS, FRUIT_HEAL, isFinale, ISO_X, ISO_Y, SITE
 import { KingdomRenderer } from "./kingdomRender";
 import { playBeastAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
-import { disposeSound, playSfx, soundSettings, unlockSound, updateSound, visibilitySound, type SoundSettings } from "./kingdomSound";
+import { disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
+import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
 import KingdomCampPanel from "./KingdomCampPanel";
@@ -224,6 +225,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [mix, setMix] = useState<SoundSettings>(() => ({ master: 0.85, ambient: 0.6, effects: 1, spatial: true, muted: false }));
   const [soundOpen, setSoundOpen] = useState(false);
   const sound = !mix.muted;
+  const [voiceCfg, setVoiceCfg] = useState<VoiceSettings>(() => ({ enabled: true, volume: 1, mutePartner: false }));
+  const [voiceSt, setVoiceSt] = useState<VoiceStatus | null>(null);
+  const voiceRef = useRef<VoiceChat | null>(null);
+  const changeVoice = (change: Partial<VoiceSettings>) => {
+    const next = updateVoice(change);
+    setVoiceCfg({ ...next });
+    voiceRef.current?.setSettings(next);
+  };
   const changeMix = (change: Partial<SoundSettings>) => setMix({ ...updateSound(change) });
   const [clockHidden, setClockHidden] = useState(false);
   useEffect(() => {
@@ -235,9 +244,23 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   }, []);
   useEffect(() => {
     setMix({ ...soundSettings() });
-    const unlock = () => unlockSound();
+    setVoiceCfg({ ...voiceSettings() });
+    // жест пользователя: разблокирует и звук игры, и воспроизведение голоса (Safari/iOS/PWA)
+    const unlock = () => {
+      unlockSound();
+      voiceRef.current?.unlock();
+    };
     window.addEventListener("pointerdown", unlock, { passive: true });
-    return () => window.removeEventListener("pointerdown", unlock);
+    window.addEventListener("touchend", unlock, { passive: true });
+    const vis = () => {
+      if (document.visibilityState === "visible") voiceRef.current?.onVisible();
+    };
+    document.addEventListener("visibilitychange", vis);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("touchend", unlock);
+      document.removeEventListener("visibilitychange", vis);
+    };
   }, []);
   const [link, setLink] = useState(true);
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
@@ -413,8 +436,17 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         setPhase("idle");
         return;
       }
+      voiceRef.current?.close();
+      voiceRef.current = null;
       clientRef.current?.dispose();
-      const c = new KingdomClient({
+      const voice = new VoiceChat({ send: (p) => c.sendVoice(p) });
+      voiceRef.current = voice;
+      setVoiceSt(voice.state);
+      voice.subscribe((st) => {
+        setVoiceSt(st);
+        if (st.error) say(t(`voice.err.${st.error}`));
+      });
+      const c: KingdomClient = new KingdomClient({
         url: `${getDirectApiOrigin()}/kingdom`,
         token,
         onWelcome: (w: WelcomeMsg, re: boolean) => {
@@ -433,6 +465,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           } catch {
             /* приватный режим */
           }
+          const other = w.players.find((p) => p.i !== w.you);
+          voice.configure({ solo: w.mode === "solo", mySlot: w.you, partnerSlot: other?.i, partnerOnline: !!other?.online, ice: w.voice?.ice });
+          voice.setSettings(voiceSettings());
+          if (re) voice.onReconnect();
           setRoomCode(w.code);
           setSoloMode(w.mode === "solo");
           setHud(hudOf(world));
@@ -441,12 +477,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setScreen("world");
           if (re) say(t("toast.reconnected"));
         },
+        onVoice: (m) => voice.onSignal(m),
         onPerks: (m) => worldRef.current?.applyPerks(m),
         onSnapshot: (s: SnapshotMsg) => worldRef.current?.applySnapshot(s, performance.now()),
         onPartner: (m) => {
           const w = worldRef.current;
           if (!w) return;
           w.applyPartner(m);
+          voice.configure({ partnerSlot: m.i, partnerOnline: m.online });
           if (m.online) say(t("toast.partnerIn", { name: w.players[m.i]?.name ?? "" }));
           else say(t("toast.partnerOut"));
         },
@@ -480,6 +518,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           say(t(`use.${code}`));
         },
         onClosed: (reason: KingdomClosedReason) => {
+          voice.close();
           clientRef.current?.dispose();
           clientRef.current = null;
           worldRef.current = null;
@@ -513,6 +552,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   }, [loaded, inviteCode, join]);
 
   const leave = useCallback(() => {
+    voiceRef.current?.close();
+    voiceRef.current = null;
     clientRef.current?.leave();
     clientRef.current?.dispose();
     clientRef.current = null;
@@ -524,10 +565,17 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
   useEffect(() => {
     return () => {
+      voiceRef.current?.close();
+      voiceRef.current = null;
       clientRef.current?.dispose();
       clientRef.current = null;
     };
   }, []);
+
+  const voiceBlocked = voiceSt?.blocked ?? false;
+  useEffect(() => {
+    if (voiceBlocked) say(t("voice.tapToEnable"));
+  }, [voiceBlocked, say, t]);
 
   // --- игровой цикл ---
   useEffect(() => {
@@ -1320,6 +1368,35 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           <span aria-hidden>🔥</span>
         </button>
       ) : null}
+      {screen === "world" && !soloMode && voiceCfg.enabled && voiceSt?.supported ? (
+        (() => {
+          const m = voiceSt.mic;
+          const label = t(m === "off" ? "voice.micOff" : m === "connecting" ? "voice.micConnecting" : "voice.micOn");
+          return (
+            <>
+            <button
+              type="button"
+              className={`${styles.hudBtn} ${styles.micBtn} ${hud.campBuild ? "" : styles.micBtnUp} ${m === "off" ? styles.micOff : ""} ${m === "speaking" ? styles.micSpeaking : ""} ${m === "connecting" ? styles.micConnecting : ""}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => voiceRef.current?.toggleMic()}
+              role="switch"
+              aria-checked={m !== "off"}
+              aria-label={label}
+              title={label}
+            >
+              {m === "off" ? <MicOff size={18} /> : <Mic size={18} />}
+            </button>
+            {voiceSt.link !== "idle" ? (
+              <div className={`${styles.voiceLink} ${hud.campBuild ? "" : styles.micBtnUp} ${styles[`voiceLink_${voiceSt.link}`]}`} role="status" aria-live="polite">
+                <span className={styles.voiceDot} aria-hidden />
+                <span>{t(`voice.link.${voiceSt.link}`)}</span>
+                {voiceSt.link === "ok" ? (voiceSt.partnerSpeaking ? <span title={t("voice.partnerSpeaking", { name: hud.partnerName })}>🎙️</span> : m === "off" ? <span title={t("voice.micOff")}>🔇</span> : null) : null}
+              </div>
+            ) : null}
+            </>
+          );
+        })()
+      ) : null}
       {soundOpen ? (
         <div className={styles.soundPanel} onPointerDown={(e) => e.stopPropagation()}>
           {(["master", "ambient", "effects"] as const).map((k) => (
@@ -1353,6 +1430,22 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             <span>{t("sound.muteAll")}</span>
             <b>{sound ? t("sound.off3") : t("sound.on3")}</b>
           </button>
+          {!soloMode && voiceSt?.supported ? (
+            <>
+              <label className={styles.soundRow}>
+                <span>{t("voice.settings.volume")}</span>
+                <input type="range" min={0} max={100} value={Math.round(voiceCfg.volume * 100)} disabled={!voiceCfg.enabled} onChange={(e) => changeVoice({ volume: Number(e.target.value) / 100 })} />
+              </label>
+              <button type="button" className={styles.soundSwitch} role="switch" aria-checked={voiceCfg.mutePartner} disabled={!voiceCfg.enabled} onClick={() => changeVoice({ mutePartner: !voiceCfg.mutePartner })}>
+                <span>{t("voice.settings.mutePartner")}</span>
+                <b>{voiceCfg.mutePartner ? t("sound.on3") : t("sound.off3")}</b>
+              </button>
+              <button type="button" className={styles.soundSwitch} role="switch" aria-checked={!voiceCfg.enabled} onClick={() => changeVoice({ enabled: !voiceCfg.enabled })}>
+                <span>{t("voice.settings.disable")}</span>
+                <b>{voiceCfg.enabled ? t("sound.off3") : t("sound.on3")}</b>
+              </button>
+            </>
+          ) : null}
         </div>
       ) : null}
 
@@ -1721,12 +1814,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           >
             <Users size={16} />
             <b>{hud.partnerOnline ? "2/2" : "1/2"}</b>
+            {voiceSt?.partnerSpeaking && voiceCfg.enabled ? <Mic size={12} className={styles.partnerMic} aria-label={t("voice.partnerSpeaking", { name: hud.partnerName })} /> : null}
             <span className={`${styles.partnerDot} ${hud.partnerOnline ? styles.partnerDotOn : ""}`} aria-hidden />
           </button>
           {partnerOpen ? (
             <div className={styles.waiting} onPointerDown={(e) => e.stopPropagation()}>
               <div className={styles.waitHead}>
-                <b>{hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}</b>
+                <b>
+                  {hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}
+                  {voiceSt?.partnerMic && voiceCfg.enabled ? <Mic size={13} className={`${styles.partnerMic} ${voiceSt.partnerSpeaking ? styles.partnerMicOn : ""}`} aria-label={t("voice.partnerMicOn")} /> : null}
+                </b>
                 <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerOpen(false)} aria-label={t("partner.close")}>
                   <X size={16} />
                 </button>

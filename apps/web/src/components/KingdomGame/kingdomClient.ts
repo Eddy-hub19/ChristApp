@@ -1,6 +1,7 @@
 import createSocket from "socket.io-client";
 import { getSocketPath } from "@/lib/apiBase";
 import type { SnapshotMsg, WelcomeMsg } from "./kingdomWorld";
+import type { VoicePayload } from "./kingdomVoice";
 
 export type KingdomErrorCode = "full" | "busy" | "notfound" | "skin" | "taken" | "error" | "connect" | "limit";
 export type KingdomClosedReason = "deleted" | "reset" | "left";
@@ -20,6 +21,8 @@ export interface KingdomClientOpts {
   onLink: (up: boolean) => void;
   /** Скин/телосложение/скорость обновлены (после покупки в магазине). */
   onPerks?: (m: { skin: number; body: number; speed: number }) => void;
+  /** Сигналинг голосового чата от напарника (только сигналы; звук идёт напрямую через WebRTC). */
+  onVoice?: (m: { f?: number; d?: VoicePayload }) => void;
   /** Королевство закрыто сервером (удалено/сброшено/вы вышли): вернуться в лобби. */
   onClosed: (reason: KingdomClosedReason) => void;
 }
@@ -63,6 +66,7 @@ export class KingdomClient {
       if (this.entry) this.entry.body.skin = m.skin;
       o.onPerks?.(m);
     });
+    s.on("vs", (m: { f?: number; d?: VoicePayload }) => o.onVoice?.(m));
     s.on("pj", (m: Parameters<KingdomClientOpts["onPartner"]>[0]) => o.onPartner(m));
     s.on("r", (m: Parameters<KingdomClientOpts["onReward"]>[0]) => o.onReward(m));
     s.on("ue", (m: { c?: string }) => o.onUseError?.(m?.c ?? "bad"));
@@ -233,6 +237,11 @@ export class KingdomClient {
   /** Съесть плод из рюкзака (a/p/b): лечит. */
   eat(code: string) {
     if (this.socket.connected && this.joined) this.socket.emit("y", code);
+  }
+
+  /** Сигнал голосового чата напарнику (offer/answer/ICE/hello/bye). Аудио через сокет не идёт. */
+  sendVoice(payload: VoicePayload) {
+    if (this.socket.connected && this.joined) this.socket.emit("vs", payload);
   }
 
   leave() {
