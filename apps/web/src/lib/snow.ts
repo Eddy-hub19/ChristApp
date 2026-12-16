@@ -3,9 +3,14 @@ import { useSyncExternalStore } from "react";
 /** Экраны входа и регистрации: снега там нет (всё остальное в приложении - со снегом, как раньше). */
 export const NO_SNOW_PATHS: ReadonlySet<string> = new Set(["/", "/register", "/choose-nickname", "/offline"]);
 
-/** Рисуется ли снег на этом пути (usePathname из @/i18n/navigation: без префикса локали). */
+/** Игровые страницы (/games и вложенные): там снега нет, компонент размонтируется и Fluri останавливает анимацию (`destroy`). */
+export function isGamePath(pathname: string | null | undefined): boolean {
+  return !!pathname && /^\/games(\/|$)/.test(pathname);
+}
+
+/** Рисуется ли снег на этом пути (usePathname из @/i18n/navigation: без префикса локали). При выходе из игры эффект монтируется снова. */
 export function snowAllowedOnPath(pathname: string | null | undefined): boolean {
-  return !!pathname && !NO_SNOW_PATHS.has(pathname.replace(/\/+$/, "") || "/");
+  return !!pathname && !NO_SNOW_PATHS.has(pathname.replace(/\/+$/, "") || "/") && !isGamePath(pathname);
 }
 
 /**

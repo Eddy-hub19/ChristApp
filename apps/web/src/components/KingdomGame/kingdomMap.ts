@@ -658,7 +658,7 @@ export const RES_HOME = 7;
 
 /** Логова (зеркало LAIRS) и радиус освобождения. */
 export const LAIRS: readonly { x: number; y: number; territory: number; chapter: number }[] = [
-  { x: 1400, y: 1400, territory: 0, chapter: 11 },
+  { x: 300, y: 300, territory: 0, chapter: 11 },
   { x: 2820, y: 520, territory: 5, chapter: 13 },
 ];
 export const LAIR_RADIUS = 100;

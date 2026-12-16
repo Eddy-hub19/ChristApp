@@ -1,0 +1,80 @@
+@use "../FlockMiniGame/flockGlass" as *;
+
+/* Полоса здоровья сюжетного зверя: компактная стеклянная плашка в колонке HUD (под заданиями). */
+.boss {
+  @include flock-glass(12px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 5px;
+  pointer-events: none;
+  min-width: 0;
+}
+
+.icon {
+  flex: none;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.name {
+  font-weight: 800;
+  font-size: 11.5px;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #b3261e, #e8532f);
+  transition: width 0.18s ease-out;
+}
+
+.hit .fill {
+  filter: brightness(1.7);
+}
+
+.tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.pips {
+  flex: none;
+  display: inline-flex;
+  gap: 3px;
+
+  i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.25);
+  }
+
+  .pipOn {
+    background: #f0a02a;
+    box-shadow: 0 0 5px #f0a02a;
+  }
+}

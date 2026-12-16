@@ -3464,6 +3464,7 @@
     "reconnecting": "Connection lost, reconnecting…",
     "chooseSheep": "Your sheep",
     "lobby": {
+      "chaptersAll": "{total} of {total} chapters",
       "create": "New kingdom",
       "continue": "Continue",
       "withPartner": "with {name}",
@@ -3521,8 +3522,8 @@
       "clockHide": "Hide time",
       "bow": "Bow",
       "swordSel": "Sword",
-      "shield": "Raise shield",
-      "shieldDown": "Lower shield",
+      "shield": "Draw shield",
+      "shieldDown": "Stow shield",
       "arrows": "Arrows: {n}",
       "autoOn": "Auto-gather: on",
       "autoOff": "Auto-gather: off",
@@ -3533,7 +3534,9 @@
       "openGate": "Open the gate",
       "boss": {
         "bear": "Lord of the Forest",
-        "king": "The Fox King"
+        "king": "The Fox King",
+        "alpha": "Alpha wolf",
+        "phase": "Phase {n} of {total}"
       },
       "campBuild": {
         "ok": "Build campfire (5 wood, 3 stone)",
@@ -3638,7 +3641,7 @@
     "chapters": {
       "open": "Chapters",
       "title": "Chapters",
-      "sub": "Ten stages of growing the kingdom (more are coming)",
+      "sub": "Stages of growing the kingdom (more are coming)",
       "teaser16Title": "Silence in the Kingdom",
       "teaser16Goal": "Something happened after the battle… find the missing residents",
       "soon": "Soon",
@@ -3830,6 +3833,8 @@
     "hudCollapse": "Collapse",
     "hudExpand": "Expand",
     "hint": {
+      "gatherw": "Walk up to the trees: the sheep chops wood and carries it by itself.",
+      "gathers": "Walk up to the rocks: the sheep mines stone by itself.",
       "build": "Carry resources to the pulsing site: your sheep gathers and delivers on its own.",
       "gatherf": "Berries grow on the fertile lands across the bridge.",
       "gatheri": "Ore lies in the stone valley; it can be mined once the forge is built.",
@@ -3875,6 +3880,7 @@
       "fort16": "The freed villagers wait on the fox shore. Bring a boat, load them and unload at the home dock."
     },
     "done": {
+      "allChapters": "All available chapters complete: {n} of {n}",
       "title": "Chapter {n} complete!",
       "reward": "Reward",
       "continue": "Continue",
@@ -3884,7 +3890,7 @@
       "story15": "While you fought, foxes raided the kingdom and shipped every resident off to their island. You return to silence.",
       "soonText": "To be continued: new chapters arrive in the next updates.",
       "campaignTitle": "Victory!",
-      "campaignText": "You completed all 15 chapters and the kingdom is thriving. New chapters will come later and your progress will be kept. Keep building in free mode: wolves still come, residents still need you.",
+      "campaignText": "You completed all chapters and the kingdom is thriving. New chapters will come later and your progress will be kept. Keep building in free mode: wolves still come, residents still need you.",
       "next": "Chapter {n} unlocked: {name}",
       "claimed": "Reward for this chapter was already claimed",
       "victoryContinue": "Continue development",

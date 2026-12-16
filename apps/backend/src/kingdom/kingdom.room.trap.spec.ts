@@ -54,7 +54,7 @@ const enter = (r: KingdomRoom) => {
 };
 
 describe('1.2: Великая ловушка', () => {
-  it('на проклятой земле: сзади быстрые, впереди альфа, за ним щитовики; сюжет запущен один раз', () => {
+  it('на проклятой земле: сзади быстрые, впереди альфа, без щитовиков; сюжет запущен один раз', () => {
     const r = setup();
     run(r, 300);
     expect(r.wolves.some((w) => w.trap)).toBe(false);
@@ -62,7 +62,7 @@ describe('1.2: Великая ловушка', () => {
     const k = kinds(r);
     expect(k.alpha).toBe(1);
     expect(k.fast).toBe(TRAP.fast);
-    expect(k.shield).toBe(TRAP.shields);
+    expect(k.shield ?? 0).toBe(0);
     const alpha = r.wolves.find((w) => w.kind === 'alpha')!;
     for (const w of r.wolves.filter((x) => x.kind === 'fast')) expect(w.x).toBeLessThan(TRAP.triggerX);
     for (const w of r.wolves.filter((x) => x.kind === 'shield')) expect(w.x).toBeGreaterThanOrEqual(alpha.x);
@@ -77,7 +77,7 @@ describe('1.2: Великая ловушка', () => {
     enter(r);
     const k = kinds(r);
     expect(k.fast).toBe(TRAP.fastSolo);
-    expect(k.shield).toBe(TRAP.shieldsSolo);
+    expect(k.shield ?? 0).toBe(0);
     expect(r.wolves.find((w) => w.kind === 'alpha')!.maxHp).toBeLessThan(WOLF_TYPES.alpha.hp);
   });
 

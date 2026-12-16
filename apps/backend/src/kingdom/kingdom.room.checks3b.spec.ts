@@ -24,8 +24,8 @@ const quiet = (r: KingdomRoom) => {
   (r as any).curseAt = 1e12;
 };
 
-describe('этап 3Б: альфа не побеждается бесконечными респавнами', () => {
-  it('смерть игрока в ловушке лечит альфу на долю максимума, не выше максимума', () => {
+describe('глава 15: альфа не лечится', () => {
+  it('смерть игрока в ловушке не восстанавливает здоровье альфы', () => {
     const r = setup('coop', 15);
     quiet(r);
     const alpha = (r as any).addWolf(3000, 1280, r.time, false, 'alpha', { keep: true, force: true });
@@ -38,23 +38,17 @@ describe('этап 3Б: альфа не побеждается бесконеч�
     const hp0 = alpha.hp;
     (r as any).bite(alpha, p, r.time);
     expect(p.deadUntil).toBeGreaterThan(0);
-    expect(alpha.hp).toBe(Math.min(alpha.maxHp, hp0 + Math.ceil(alpha.maxHp * TRAP.deathHeal)));
-    // много смертей подряд не выводят здоровье за максимум
-    for (let i = 0; i < 20; i++) {
-      p.deadUntil = 0;
-      p.hp = 1;
-      (r as any).bite(alpha, p, r.time);
-    }
-    expect(alpha.hp).toBe(alpha.maxHp);
+    expect(alpha.hp).toBe(hp0);
   });
 
-  it('урон за один заход не обгоняет лечение: цикл «умер-вернулся» не приближает победу', () => {
+  it('в сопровождении и подкреплениях альфы нет волков со щитами', () => {
     const r = setup('coop', 15);
     quiet(r);
     const alpha = (r as any).addWolf(3000, 1280, r.time, false, 'alpha', { keep: true, force: true });
     alpha.trap = true;
-    // игрок успевает нанести 10% за заход, а смерть лечит 20%: суммарно здоровье растёт
-    expect(TRAP.deathHeal).toBeGreaterThan(0.1);
+    for (const ph of [2, 3]) (r as any).reinforce(alpha, ph, r.time);
+    expect(r.wolves.some((w) => w.kind === 'shield')).toBe(false);
+    expect(r.wolves.filter((w) => w.kind === 'fast').length).toBeGreaterThan(0);
   });
 });
 

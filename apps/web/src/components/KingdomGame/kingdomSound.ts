@@ -137,7 +137,8 @@ function load(e: Engine, file: string) {
 
 export interface Voice {
   mix(volume: number, pan: number): void;
-  stop(): void;
+  /** fade - постоянная времени затухания, с (по умолчанию 0.045: быстрый обрыв; для долгих звуков больше). */
+  stop(fade?: number): void;
   ended: boolean;
 }
 
@@ -146,7 +147,7 @@ export function audioReady() {
 }
 
 /** Reserve two voices for immediate player actions. Recheck capacity after asynchronous decoding. */
-export async function sample(file: string, channel: Channel, loop: boolean, rate: number, priority = false, valid = () => true): Promise<Voice | null> {
+export async function sample(file: string, channel: Channel, loop: boolean, rate: number, priority = false, valid = () => true, lowpass = 0): Promise<Voice | null> {
   const e = engine;
   const limit = priority ? 8 : 6;
   if (!e || !audioReady() || e.active >= limit) return null;
@@ -157,7 +158,16 @@ export async function sample(file: string, channel: Channel, loop: boolean, rate
   source.loop = loop;
   source.playbackRate.value = rate;
   gain.gain.value = 0;
-  source.connect(gain).connect(pan).connect(e[channel]);
+  let filter: BiquadFilterNode | undefined;
+  if (lowpass > 0) {
+    // срезаем резкие верха: мягкий фильтр без резонанса
+    filter = c.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = lowpass;
+    filter.Q.value = 0.4;
+    source.connect(filter).connect(gain);
+  } else source.connect(gain);
+  gain.connect(pan).connect(e[channel]);
   let stopping = false;
   const voice: Voice = {
     ended: false,
@@ -166,17 +176,17 @@ export async function sample(file: string, channel: Channel, loop: boolean, rate
       gain.gain.setTargetAtTime(volume, c.currentTime, priority ? 0.002 : loop ? 0.18 : 0.025);
       pan.pan.setTargetAtTime(soundSettings().spatial ? position : 0, c.currentTime, 0.12);
     },
-    stop() {
+    stop(fade = 0.045) {
       if (stopping || voice.ended) return;
       stopping = true;
-      gain.gain.setTargetAtTime(0, c.currentTime, 0.045);
-      source.stop(c.currentTime + 0.22);
+      gain.gain.setTargetAtTime(0, c.currentTime, fade);
+      source.stop(c.currentTime + Math.max(0.22, fade * 5));
     },
   };
   source.onended = () => {
     voice.ended = true;
     e.active--;
-    source.disconnect(); gain.disconnect(); pan.disconnect();
+    source.disconnect(); filter?.disconnect(); gain.disconnect(); pan.disconnect();
   };
   e.active++;
   source.start();

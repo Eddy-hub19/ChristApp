@@ -449,9 +449,9 @@ export const WOLF_TYPES: Record<WolfKind, WolfType> = {
 /** Код (по сети) -> вид. Лидер главы 6 (boss) идёт кодом 1. */
 export const WOLF_KIND_OF_CODE: Record<number, WolfKind> = { 0: 'normal', 2: 'fast', 3: 'kidnapper', 4: 'armored', 5: 'cursed', 6: 'alpha', 7: 'shield' };
 
-/** Логова: куда уносят похищенных. Логово 1 на острове 5 (с главы 13), до этого - угол базового острова. */
+/** Логова: куда уносят похищенных. Логово 1 на острове 5 (с главы 13), до этого - северо-западный угол базового острова (далеко от домов, огорода и причала; раньше было на (1400,1400) у огорода). Менять только вместе с зеркалом в kingdomMap.ts. */
 export const LAIRS: readonly { x: number; y: number; territory: number; chapter: number }[] = [
-  { x: 1400, y: 1400, territory: 0, chapter: 11 },
+  { x: 300, y: 300, territory: 0, chapter: 11 },
   { x: 2820, y: 520, territory: 5, chapter: 13 },
 ];
 export const lairForChapter = (chapter: number) => (chapter >= LAIRS[1].chapter ? 1 : 0);
@@ -515,7 +515,7 @@ export const ALPHA = {
   dashMul: 2,
   dashWidth: 54,
   /** Подкрепление при входе в фазу: быстрые волки и волки со щитами (кооператив / соло). */
-  reinforce: { 2: { fast: 3, shield: 1 }, 3: { fast: 4, shield: 2 } } as Record<number, { fast: number; shield: number }>,
+  reinforce: { 2: { fast: 3, shield: 0 }, 3: { fast: 4, shield: 0 } } as Record<number, { fast: number; shield: number }>,
   reinforceSoloMul: 0.5,
   /** В ярости раз в столько мс приходят ещё два быстрых волка (пока живых волков меньше потолка). */
   rageReinforceMs: 22_000,
@@ -532,15 +532,14 @@ export const TRAP = {
   shieldAt: { x: 3070, y: 1280 },
   fast: 4,
   fastSolo: 2,
-  shields: 2,
-  shieldsSolo: 1,
+  /** Волков со щитами в ловушке нет (глава 15 упрощена); тип `shield` остаётся для других глав. */
+  shields: 0,
+  shieldsSolo: 0,
   /** Сектор блока щита (рад, полный угол спереди). */
   shieldArc: (Math.PI * 2) / 3,
   /** Лисицы начинают налёт через столько мс боя и уносят по жителю раз в `foxEveryMs`. */
   foxStartMs: 20_000,
   foxEveryMs: 3200,
-  /** Гибель игрока в бою лечит альфу на эту долю максимума: бесконечные респавны не побеждают его. */
-  deathHeal: 0.2,
   /** Нет живых игроков на проклятой земле дольше этого - бой сбрасывается (налёт продолжается). */
   resetMs: 8000,
   /** Старые королевства, уже прошедшие главу 15: налёт начнётся через столько мс после входа. */
