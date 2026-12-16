@@ -2068,3 +2068,25 @@ $grass: #5fae4b;
 .finale_villager {
   border-left: 3px solid #8ab4f0;
 }
+
+/* Костёр: кнопка постройки в левой колонке под киркой. */
+.campBtn {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: max(12px, env(safe-area-inset-left, 0px));
+  margin-top: 228px;
+  z-index: 3;
+  width: 40px;
+  height: 36px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.campOff {
+  opacity: 0.55;
+}
+
+/* Кнопка костра выше кнопки здания, когда рядом и то и другое. */
+.useBtnUp {
+  bottom: calc(max(34px, calc(env(safe-area-inset-bottom, 0px) + 12px)) + 58px);
+}

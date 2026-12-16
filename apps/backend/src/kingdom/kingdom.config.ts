@@ -581,7 +581,7 @@ export const NEEDS = {
   low: 25,
   start: 80,
   /** Сытость от еды со склада (порядок = приоритет). */
-  foodGain: { r: 60, f: 40, o: 40, a: 35, p: 35, k: 30, b: 25, t: 40, v: 30, d: 30, u: 25 } as Record<string, number>,
+  foodGain: { r: 60, f: 40, o: 40, a: 35, p: 35, k: 30, b: 25, t: 40, v: 30, d: 30, u: 25, j: 35, m: 45, x: 70 } as Record<string, number>,
   waterGain: 50,
   slowMul: 0.5,
   /** Раз в столько мс клиент получает сводку сытости/воды/здоровья. */
@@ -640,7 +640,7 @@ export const GUARD = {
 export const BARRACKS_HOUSING = 3;
 
 /** Еда, которой лечатся (половинки сердец): плоды, обычная еда, хлеб. Здоровье восстанавливается только едой. */
-export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1, f: 1, r: 4, k: 2, o: 3, g: 6, u: 1, v: 2, t: 3, d: 2 };
+export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1, f: 1, r: 4, k: 2, o: 3, g: 6, u: 1, v: 2, t: 3, d: 2, j: 2, m: 3, x: 5 };
 
 /** Рынок: фиксированные курсы. Цена в «монетах», партия `lot` штук отдаётся, получаешь floor(lot * цена_отдаваемого * keepPct / 100 / цена_получаемого). */
 export const MARKET = {
@@ -695,6 +695,11 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   l: { unlockChapter: 22 },
   /** Стрелы (кузница). */
   n: { unlockChapter: 4 },
+  /** Костёр: готовые блюда (жареная и варёная рыба, уха) и казан (кузница). */
+  j: { unlockChapter: 2 },
+  m: { unlockChapter: 2 },
+  x: { unlockChapter: 2 },
+  z: { unlockChapter: 2 },
 };
 export const WATER_CODE = 'q';
 
@@ -705,7 +710,7 @@ export const STORAGE_BAG_LEVELS = 3;
 
 /** Категории склада (показ): код -> категория. Неизвестные новые коды попадают в «редкие». */
 export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare';
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build' };
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build' };
 
 /** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
 export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
@@ -1065,3 +1070,44 @@ export const KING = {
 
 /** Дальнобойный снаряд лис (стрела лучника, клинок короля). */
 export const FOE_SHOT_RADIUS = 14;
+
+/**
+ * Костёр, казан и приготовление пищи. Время - игровое (идёт только пока в комнате есть игрок).
+ * Рецепты расширяемы: достаточно добавить запись (код блюда должен быть в STORE_RES, FRUIT_HEAL и NEEDS.foodGain).
+ */
+export const CAMP = {
+  max: 5,
+  cost: { w: 5, s: 3 } as Record<string, number>,
+  /** Дальность взаимодействия, расстояние постройки перед игроком, минимальный зазор до другого костра. */
+  reach: 96,
+  ahead: 58,
+  minGap: 110,
+  /** Одно дерево = 3 минуты огня; запас не больше fuelMaxMs. */
+  fuelPerWoodMs: 180_000,
+  fuelMaxMs: 1_800_000,
+  /** Казан: цена ковки (кузница) и код предмета на складе. */
+  potCost: { i: 5, w: 2 } as Record<string, number>,
+  /** Сколько готовых блюд ждёт на костре. */
+  readyMax: 6,
+  /** Сидячие места вокруг огня. */
+  sitRadius: 40,
+  /** Свободное место вокруг: от зданий, мостов, причалов, лодочных мест, ворот и пещер. */
+  clear: { site: 60, bridge: 60, pier: 80, berth: 90, fort: 150, cave: 170 },
+} as const;
+export const POT_CODE = 'z';
+export interface RecipeDef {
+  id: number;
+  /** Код готового блюда на складе. */
+  code: string;
+  needsPot: boolean;
+  ms: number;
+  heal: number;
+  /** Ингредиенты: любой из кодов, сколько штук. Рыба берётся от дешёвой к редкой. */
+  inputs: readonly { codes: readonly string[]; n: number }[];
+}
+export const FISH_CODES: readonly string[] = ['k', 'o', 'g'];
+export const RECIPES: readonly RecipeDef[] = [
+  { id: 0, code: 'j', needsPot: false, ms: 10_000, heal: 2, inputs: [{ codes: FISH_CODES, n: 1 }] },
+  { id: 1, code: 'm', needsPot: true, ms: 15_000, heal: 3, inputs: [{ codes: FISH_CODES, n: 1 }, { codes: ['q'], n: 1 }] },
+  { id: 2, code: 'x', needsPot: true, ms: 25_000, heal: 5, inputs: [{ codes: FISH_CODES, n: 2 }, { codes: ['t'], n: 1 }, { codes: ['v'], n: 1 }, { codes: ['q'], n: 1 }] },
+];

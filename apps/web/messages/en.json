@@ -3534,6 +3534,11 @@
       "boss": {
         "bear": "Lord of the Forest",
         "king": "The Fox King"
+      },
+      "campBuild": {
+        "ok": "Build campfire (5 wood, 3 stone)",
+        "poor": "Campfire needs 5 wood and 3 stone",
+        "cap": "Campfire limit: {max}"
       }
     },
     "task": {
@@ -3613,7 +3618,12 @@
       "gateOpen": "The fortress gate is open!",
       "courtReached": "You are in the main courtyard. The Fox King is near!",
       "surrender": "The guards have laid down their weapons.",
-      "yardCleared": "The fortress yard is clear! Open the gate."
+      "yardCleared": "The fortress yard is clear! Open the gate.",
+      "campBuilt": "Campfire built",
+      "campOut": "Campfire went out",
+      "dishReady": "Ready: {name}",
+      "dishTaken": "Dishes in backpack: {n}",
+      "campCook": "Cooking: {name}"
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3997,7 +4007,11 @@
       "d": "Tomatoes",
       "l": "Wool",
       "q": "Water",
-      "n": "Arrows"
+      "n": "Arrows",
+      "j": "Grilled fish",
+      "m": "Boiled fish",
+      "x": "Fish soup",
+      "z": "Cauldron"
     },
     "tool": {
       "sword": "Sword",
@@ -4153,7 +4167,9 @@
       "boatBuildMore": "Build another boat",
       "boatReturn": "Return lost boat",
       "boatReturnHint": "Free: sends empty boats left far away back to the dock.",
-      "boatNoLost": "No lost boats"
+      "boatNoLost": "No lost boats",
+      "potName": "Cauldron",
+      "potDesc": "Placed on a campfire for boiling"
     },
     "alert": {
       "title": "Sheep #{n} abducted",
@@ -4277,6 +4293,77 @@
       "l6": "Take the boats. I was blind to the pain of others. But I have seen a chart: beyond the mist lie other lands.",
       "l7": "Other lands? Then it is not over yet?",
       "l8": "Home first, friends. Then we shall see what awaits us beyond the sea."
+    },
+    "camp": {
+      "title": "Campfire",
+      "open": "Open campfire",
+      "state": {
+        "lit": "Burning",
+        "unlit": "Unlit",
+        "nofuel": "No wood"
+      },
+      "fuel": "Fuel",
+      "fuelLeft": "Wood for {time}",
+      "fuelEmpty": "No wood",
+      "addWood": "Add wood",
+      "light": "Light",
+      "extinguish": "Extinguish",
+      "sit": "Sit by the fire",
+      "stand": "Stand up",
+      "woodHint": "1 wood — 3 minutes of fire",
+      "pot": "Cauldron",
+      "potOn": "Cauldron installed",
+      "potHave": "Cauldrons in storage: {n}",
+      "potInstall": "Install cauldron",
+      "potRemove": "Remove cauldron",
+      "potForge": "Cauldrons are made at the forge",
+      "recipes": "Recipes",
+      "recipe0": "Grilled fish",
+      "recipe1": "Boiled fish",
+      "recipe2": "Fish soup",
+      "recipeInfo": "{sec}s · +{heal} ❤",
+      "needPot": "needs cauldron",
+      "cook": "Cook",
+      "needFire": "Light the fire first",
+      "cooking": "Cooking… {sec}s",
+      "pausedPot": "Paused: needs a cauldron",
+      "pausedFire": "Paused: fire is out",
+      "cancel": "Cancel",
+      "ready": "Ready",
+      "take": "Take dishes",
+      "takeHint": "Dishes go to your backpack",
+      "dismantle": "Dismantle campfire",
+      "dismantleHint": "Supplies return to storage",
+      "err": {
+        "far": "Move closer to the campfire",
+        "b": {
+          "closed": "You can't build a campfire here",
+          "poor": "Needs 5 wood and 3 stone in storage",
+          "cap": "Max {max} campfires"
+        },
+        "w": {
+          "cap": "The fire is full of wood",
+          "poor": "No wood"
+        },
+        "l": {
+          "none": "No wood"
+        },
+        "p": {
+          "poor": "No cauldron in storage",
+          "held": "Cauldron is busy cooking"
+        },
+        "c": {
+          "poor": "Not enough ingredients",
+          "held": "Campfire is already busy",
+          "locked": "Needs a cauldron",
+          "closed": "The fire is out",
+          "cap": "Take the ready dishes first"
+        },
+        "t": {
+          "cap": "Backpack is full",
+          "none": "No ready dishes"
+        }
+      }
     }
   }
 }

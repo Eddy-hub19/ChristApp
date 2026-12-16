@@ -280,6 +280,12 @@ export class KingdomManager {
     return c ? c.live.room.use(c.uid, siteId, op, a, b) : 'bad';
   }
 
+  /** Костёр: `[op, id?, arg?]`. */
+  camp(connKey: string, op: unknown, a?: unknown, b?: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.campOp(c.uid, op, a, b) : 'bad';
+  }
+
   /** Выбросить из рюкзака. */
   drop(connKey: string, code: unknown, n?: unknown): UseResult {
     const c = this.byConn.get(connKey);

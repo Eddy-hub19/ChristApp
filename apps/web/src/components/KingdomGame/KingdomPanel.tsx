@@ -35,6 +35,8 @@ import {
   BOATS_MAX,
   BOAT_BERTHS,
   BOW,
+  CAMP,
+  POT_CODE,
   SHIELD,
   ARROW_CODE,
   CART,
@@ -49,7 +51,7 @@ import type { KingdomWorld } from "./kingdomWorld";
 import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentName } from "./kingdomPeople";
 import styles from "./KingdomPanel.module.scss";
 
-export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹" };
+export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕" };
 const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
 /** Значение характеристики инструмента на уровне `lvl` (меч: урон, топор/кирка: % ускорения, рюкзак: + к вместимости). */
 const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
@@ -536,6 +538,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
       { id: 0, emoji: "🏹", name: t("panel.bowName"), desc: t("panel.bowDesc"), cost: BOW.cost, owned: !!me?.hasBow },
       { id: 1, emoji: "🛡️", name: t("panel.shieldName"), desc: t("panel.shieldDesc"), cost: SHIELD.cost, owned: !!me?.hasShield },
       { id: 2, emoji: "➶", name: t("panel.arrowsName"), desc: t("panel.arrowsDesc"), cost: BOW.arrowCost, owned: false },
+      { id: 3, emoji: RES_EMOJI[POT_CODE], name: `${t("panel.potName")} · ×${world.store[POT_CODE] ?? 0}`, desc: t("panel.potDesc"), cost: CAMP.potCost, owned: false },
     ];
     return (
       <>

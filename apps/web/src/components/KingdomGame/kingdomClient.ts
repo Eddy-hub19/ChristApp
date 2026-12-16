@@ -202,6 +202,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("fr");
   }
 
+  /** Костёр и казан: b построить, l зажечь/потушить [id, 1|0], w дрова [id, n], p казан [id, 1|0], c варить [id, рецепт], x отменить, t забрать, s сесть/встать, r убрать. */
+  camp(op: string, id?: number, arg?: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("cf", id === undefined ? [op] : arg === undefined ? [op, id] : [op, id, arg]);
+  }
+
   ferry() {
     if (this.socket.connected && this.joined) this.socket.emit("ld");
   }

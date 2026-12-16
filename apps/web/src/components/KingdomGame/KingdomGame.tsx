@@ -30,12 +30,14 @@ import {
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
 import { CART, RES_FOX, SITE_STORAGE } from "./kingdomMap";
-import { CAMPAIGN_DONE, CHAPTERS, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { CAMP, CAMPAIGN_DONE, CHAPTERS, FRUIT_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { playBeastAt } from "./kingdomBeastSound";
+import { CampSound, playCampAt } from "./kingdomCampSound";
 import { disposeSound, playSfx, soundSettings, unlockSound, updateSound, visibilitySound, type SoundSettings } from "./kingdomSound";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
+import KingdomCampPanel from "./KingdomCampPanel";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import styles from "./KingdomGame.module.scss";
 
@@ -76,6 +78,9 @@ interface Hud {
   freeBtn: boolean;
   /** 1 открыть клетки, 2 открыть ворота крепости. */
   freeMode: number;
+  /** Костёр рядом (id или 0) и можно ли построить новый: "" не показывать, ok, poor (нет ресурсов), cap (предел). */
+  campNear: number;
+  campBuild: "" | "ok" | "poor" | "cap";
   /** Сюжетный зверь в бою: тип, здоровье, фазы, вспышка при попадании. */
   boss: { type: number; hp: number; max: number; phase: number; hit: boolean } | null;
   ferryBtn: number;
@@ -124,10 +129,10 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { freeBtn: false, freeMode: 0, boss: null, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
-  for (const c of ["a", "p", "b", "r"]) {
+  for (const c of ["a", "p", "b", "r", "j", "m", "x"]) {
     const n = w.carriedOf(c);
     if (n > 0) return { fruit: c, fruitN: n };
   }
@@ -178,7 +183,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
     pack: w.carried > 0 && w.cart.cargo.length < CART.cap,
     unload: w.cart.cargo.length > 0 && w.cartAtStore() && w.stored < w.storeCap,
   } : null;
-  return { ...clock, freeBtn: w.canFree(), freeMode: w.freeMode(), boss: w.beast && !w.beast.dyingAt ? { type: w.beast.type, hp: w.beast.hp, max: w.beast.maxHp, phase: w.beast.phase, hit: performance.now() - w.beast.hitAt < 160 } : null, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  return { ...clock, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: w.beast && !w.beast.dyingAt ? { type: w.beast.type, hp: w.beast.hp, max: w.beast.maxHp, phase: w.beast.phase, hit: performance.now() - w.beast.hitAt < 160 } : null, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -251,6 +256,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const clientRef = useRef<KingdomClient | null>(null);
   const [panelSite, setPanelSite] = useState<number | null>(null);
+  const [campOpen, setCampOpen] = useState(false);
+  const campOpRef = useRef({ op: "", at: -1e9 });
   // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
   const [bagOpen, setBagOpen] = useState(false);
   const [emoteOpen, setEmoteOpen] = useState(false);
@@ -379,6 +386,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "fishBite") say(t("toast.fishBite"));
       else if (n.kind === "fishLost") say(t("toast.fishLost"));
       else if (n.kind === "fishCaught") say(t(`toast.fish_${n.code}`));
+      else if (n.kind === "campBuilt") say(t("toast.campBuilt"));
+      else if (n.kind === "campOut") say(t("toast.campOut"));
+      else if (n.kind === "dishReady") say(t("toast.dishReady", { name: t(`res.${n.code}`) }));
+      else if (n.kind === "dishTaken") say(t("toast.dishTaken", { n: n.n }));
+      else if (n.kind === "campCook") say(t("toast.campCook", { name: t(`camp.recipe${n.recipe}`) }));
       else if (n.kind === "phase") say(t(n.phase === 3 ? "toast.alphaRage" : "toast.alphaPhase"));
     },
     [say, t],
@@ -410,6 +422,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           world.onNote = onNote;
           world.onSfx = (n) => playSfx(n);
           world.onBeastSfx = (n, x, y) => playBeastAt(n, world, x, y);
+          world.onCampSfx = (n, x, y) => playCampAt(n, world, x, y);
           worldRef.current = world;
           // личная настройка автодобычи хранится на устройстве и применяется к каждому королевству
           try {
@@ -454,7 +467,18 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setScreen("lobby");
         },
         onLink: (up) => setLink(up),
-        onUseError: (code) => say(t(`use.${code}`)),
+        onUseError: (code) => {
+          // ответ на действие у костра: свои тексты (одни и те же коды значат другое, чем у зданий)
+          const c = campOpRef.current;
+          if (performance.now() - c.at < 2500) {
+            const key = [`camp.err.${c.op}.${code}`, `camp.err.${code}`].find((k) => t.has(k));
+            if (key) {
+              say(t(key));
+              return;
+            }
+          }
+          say(t(`use.${code}`));
+        },
         onClosed: (reason: KingdomClosedReason) => {
           clientRef.current?.dispose();
           clientRef.current = null;
@@ -516,6 +540,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     fit();
     window.addEventListener("resize", fit);
     const ambience = new KingdomAmbience();
+    const campSound = new CampSound();
     const onVisible = () => visibilitySound();
     document.addEventListener("visibilitychange", onVisible);
     let raf = 0;
@@ -530,6 +555,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (w) {
         w.update(now);
         ambience.update(w, now);
+        campSound.update(w, now);
         renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current });
         if (now - lastHud > 200) {
           lastHud = now;
@@ -543,6 +569,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisible);
       ambience.dispose();
+      campSound.dispose();
       disposeSound();
       window.removeEventListener("resize", fit);
     };
@@ -576,6 +603,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     clientRef.current?.drop(code, n);
   }, []);
   const onEat = useCallback((code: string) => clientRef.current?.eat(code), []);
+  const campAct = useCallback((op: string, id?: number, arg?: number) => {
+    campOpRef.current = { op, at: performance.now() };
+    clientRef.current?.camp(op, id, arg);
+  }, []);
+  // Панель костра закрываем, когда игрок отошёл (так кнопка «Костёр» не пропадёт под открытой панелью).
+  useEffect(() => {
+    if (!campOpen || hud.campNear) return;
+    const id = setTimeout(() => setCampOpen(false), 350);
+    return () => clearTimeout(id);
+  }, [campOpen, hud.campNear]);
   const onUse = useCallback((site: number, op: string, a?: string | number, b?: number) => clientRef.current?.use(site, op, a, b), []);
   const toggleSword = useCallback(() => {
     const w = worldRef.current;
@@ -1271,6 +1308,18 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       >
         <Pickaxe size={18} />
       </button>
+      {hud.campBuild ? (
+        <button
+          type="button"
+          className={`${styles.hudBtn} ${styles.campBtn} ${hud.campBuild === "ok" ? "" : styles.campOff}`}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => campAct("b")}
+          aria-label={t(`hud.campBuild.${hud.campBuild}`, { max: CAMP.max })}
+          title={t(`hud.campBuild.${hud.campBuild}`, { max: CAMP.max })}
+        >
+          <span aria-hidden>🔥</span>
+        </button>
+      ) : null}
       {soundOpen ? (
         <div className={styles.soundPanel} onPointerDown={(e) => e.stopPropagation()}>
           {(["master", "ambient", "effects"] as const).map((k) => (
@@ -1393,6 +1442,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           <span>{t(`buildings.${SITES[hud.near].type}`)}</span>
         </button>
       ) : null}
+      {hud.campNear && !campOpen ? (
+        <button type="button" className={`${styles.useBtn} ${hud.near >= 0 && panelSite === null ? styles.useBtnUp : ""}`} onPointerDown={(e) => { e.stopPropagation(); setCampOpen(true); setPanelSite(null); }} aria-label={t("camp.open")}>
+          <span aria-hidden>🔥</span>
+          <span>{t("camp.title")}</span>
+        </button>
+      ) : null}
+      {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}
       {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} onClose={() => setPanelSite(null)} /> : null}
 
       {hud.freeBtn ? (
@@ -1631,6 +1687,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                   <input type="number" min={1} max={sel.n} value={n} aria-label={t("bag.amount")} onChange={(e) => setBagN(Math.max(1, Math.min(sel.n, Math.floor(Number(e.target.value) || 1))))} />
                   <button type="button" onClick={() => setBagN(Math.min(sel.n, n + 1))} aria-label="+1">+</button>
                 </div>
+                {FRUIT_HEAL[sel.code] ? <button type="button" onClick={() => onEat(sel.code)}>{t("hud.eat")}</button> : null}
                 <button type="button" onClick={() => onDrop(sel.code, 1)}>{t("bag.dropOne")}</button>
                 <button type="button" onClick={() => { onDrop(sel.code, n); setBagN(1); }}>{t("bag.dropN", { n })}</button>
                 <button type="button" onClick={() => { onDrop(sel.code, 0); setBagCode(null); }}>{t("bag.dropAll")}</button>

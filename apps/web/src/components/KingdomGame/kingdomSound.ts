@@ -178,3 +178,8 @@ export function playSynth(draw: (c: AudioContext, out: AudioNode) => void, volum
   gain.connect(panner).connect(engine.effects);
   draw(c, gain);
 }
+
+/** Шина эффектов для долгих синтезированных звуков (костёр): контекст и выход, пока звук включён. */
+export function synthBus(): { c: AudioContext; out: AudioNode } | null {
+  return engine && audioReady() && soundSettings().effects ? { c: engine.c, out: engine.effects } : null;
+}
