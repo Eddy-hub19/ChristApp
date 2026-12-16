@@ -49,7 +49,7 @@ export const SITES: readonly SiteDef[] = [
   { id: 13, type: "barracks", x: 1060, y: 470, cost: { w: 24, s: 20, i: 8 }, chapter: 12, territory: 0 },
   { id: 14, type: "well", x: 840, y: 680, cost: { w: 6, s: 6 }, chapter: 2, territory: 0 },
   { id: 15, type: "dock", x: 1330, y: 1520, cost: { w: 20, s: 8 }, chapter: 17, territory: 0 },
-  { id: 16, type: "garden", x: 1470, y: 1340, cost: { w: 18, s: 6 }, chapter: 22, territory: 0 },
+  { id: 16, type: "garden", x: 1390, y: 1290, cost: { w: 18, s: 6 }, chapter: 22, territory: 0 },
 ];
 export const WELL_SITE = 14;
 export const DOCK_SITE = 15;

@@ -142,7 +142,7 @@ export const SITES: readonly SiteDef[] = [
   /** 1.2, этап 3Б: причал на южном берегу у реки (нужен для удочки и лодки). */
   { id: 15, type: 'dock', x: 1330, y: 1520, cost: { wood: 20, stone: 8 }, chapter: 17, territory: 0 },
   /** 1.2, этап 3В: огород (грядки вокруг площадки) в свободном углу острова. */
-  { id: 16, type: 'garden', x: 1470, y: 1340, cost: { wood: 18, stone: 6 }, chapter: 22, territory: 0 },
+  { id: 16, type: 'garden', x: 1390, y: 1290, cost: { wood: 18, stone: 6 }, chapter: 22, territory: 0 },
 ];
 export const GARDEN_SITE = 16;
 export const WELL_SITE = 14;
