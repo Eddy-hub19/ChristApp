@@ -73,10 +73,12 @@ export function useBackendWarmupStatus(enabled: boolean) {
     };
   }, [enabled, apiBase]);
 
+  /* eslint-disable react-hooks/purity */
   const elapsedSec =
     reachable === false && waitStartedAtRef.current != null
       ? Math.max(0, Math.floor((Date.now() - waitStartedAtRef.current) / 1000))
       : 0;
+  /* eslint-enable react-hooks/purity */
 
   return {
     /** null — ще жодного разу не завершили першу перевірку */

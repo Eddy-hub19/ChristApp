@@ -121,7 +121,6 @@ describe('Снежная деревня: арена', () => {
       }
     throw new Error('нет глубокого снега');
   };
-  const speedOf = (w: FlockWorld, p: Player) => (w as unknown as { speedFor(p: Player, c: Player['cells'][0]): number }).speedFor(p, p.cells[0]);
 
   it('создаёт сетку, домики-кусты и полный запас снежков вне домиков', () => {
     const w = setup();

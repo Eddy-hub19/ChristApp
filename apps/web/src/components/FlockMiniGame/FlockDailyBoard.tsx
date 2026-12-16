@@ -42,6 +42,7 @@ export default function FlockDailyBoard({ initial }: Props) {
 
   if (!board) return null;
 
+  // eslint-disable-next-line react-hooks/purity
   const leftMs = Math.max(0, board.resetsInMs - (Date.now() - fetchedAt));
   const hours = Math.floor(leftMs / 3_600_000);
   const time = hours >= 1 ? t("hours", { count: hours }) : t("minutes", { count: Math.max(1, Math.ceil(leftMs / 60_000)) });

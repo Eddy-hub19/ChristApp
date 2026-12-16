@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-var-requires, no-redeclare */
 /**
  * Проверка VAPID из корневых .env.local / .env.development:
  * 1) формат ключей (через web-push)

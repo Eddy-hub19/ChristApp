@@ -211,6 +211,7 @@ export class SnowMatch implements TeamMatch {
   /** Боти «Снежков» - только в праздничных скинах. */
   private botSkinN = -1;
   /** По кругу со случайным стартом: соседние боты не получают один и тот же скин, пока набор не кончится. */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   botSkin(_team: number) {
     if (this.botSkinN < 0) this.botSkinN = Math.floor(this.rng() * FESTIVE_SKIN_IDS.length);
     return FESTIVE_SKIN_IDS[this.botSkinN++ % FESTIVE_SKIN_IDS.length];
