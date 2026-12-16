@@ -91,6 +91,28 @@ describe("VoiceChat", () => {
     expect(FakePC.all).toHaveLength(0);
   });
 
+  it("индикатор связи: нет напарника - idle, подключение - wait, соединено - ok, долго не удаётся - fail, обратно в ok", () => {
+    FakePC.all.length = 0;
+    let t = 1000;
+    const timers: (() => void)[] = [];
+    const sent: VoicePayload[] = [];
+    const env: VoiceEnv = { RTC: FakePC as unknown as typeof RTCPeerConnection, createContext: ctxMock, createAudio: audioMock, now: () => t };
+    const v = new VoiceChat({ send: (p) => sent.push(p), env, setTimer: (fn) => timers.push(fn), clearTimer: () => undefined, setTick: () => 1, clearTick: () => undefined });
+    v.configure({ solo: false, mySlot: 0, partnerSlot: 1, partnerOnline: false });
+    expect(v.state.link).toBe("idle");
+    v.configure({ partnerOnline: true });
+    expect(v.state.link).toBe("wait");
+    t = 17_000;
+    for (const fn of timers.splice(0)) fn();
+    expect(v.state.link).toBe("fail");
+    const pc = FakePC.all[FakePC.all.length - 1];
+    pc.connectionState = "connected";
+    (pc.onconnectionstatechange as () => void)();
+    expect(v.state.link).toBe("ok");
+    v.configure({ partnerOnline: false });
+    expect(v.state.link).toBe("idle");
+  });
+
   it("слушает автоматически, но микрофон не трогает без клика", () => {
     FakePC.all.length = 0;
     const gum = vi.fn();

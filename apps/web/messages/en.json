@@ -4385,6 +4385,11 @@
         "volume": "Voice volume",
         "mutePartner": "Mute partner's voice",
         "disable": "Disable voice chat"
+      },
+      "link": {
+        "ok": "Connected",
+        "wait": "Connecting…",
+        "fail": "Couldn't connect"
       }
     }
   }

@@ -15,8 +15,12 @@ export type VoicePayload =
 export type MicState = "off" | "connecting" | "on" | "speaking";
 export type VoiceError = "denied" | "nomic" | "unsupported" | "failed" | null;
 
+/** Состояние связи с напарником: idle - голос не нужен (напарника нет, выключен), ok - подключено, wait - подключение или восстановление, fail - не удалось. */
+export type VoiceLink = "idle" | "ok" | "wait" | "fail";
+
 export interface VoiceStatus {
   mic: MicState;
+  link: VoiceLink;
   /** Идёт ли WebRTC-сессия (создан PeerConnection). */
   active: boolean;
   /** Прямое соединение установлено. */
@@ -55,6 +59,8 @@ const GRACE_MS = 3000;
 const REBUILD_MS = 6000;
 /** Два PeerConnection, собранные одновременно с обеих сторон, не пересобираем друг из-за друга. */
 const FRESH_MS = 1500;
+/** Сколько мс без соединения, прежде чем показать «не удалось» (попытки продолжаются). */
+const LINK_FAIL_MS = 15_000;
 const SAMPLE_MS = 100;
 
 export function mapMediaError(e: unknown): Exclude<VoiceError, null | "unsupported"> {
@@ -141,6 +147,8 @@ export class VoiceChat {
   // сессия
   private pc: RTCPeerConnection | null = null;
   private builtAt = 0;
+  private tryingSince = 0;
+  private linkTimer: unknown = null;
   private transceiver: RTCRtpTransceiver | null = null;
   private makingOffer = false;
   private ignoreOffer = false;
@@ -171,7 +179,7 @@ export class VoiceChat {
   constructor(opts: VoiceOpts) {
     this.o = opts;
     this.env = opts.env ?? {};
-    this.status = { mic: "off", active: false, connected: false, partnerSpeaking: false, partnerMic: false, error: null, blocked: false, supported: this.isSupported() };
+    this.status = { mic: "off", link: "idle", active: false, connected: false, partnerSpeaking: false, partnerMic: false, error: null, blocked: false, supported: this.isSupported() };
   }
 
   // ---------- публичный API ----------
@@ -364,6 +372,7 @@ export class VoiceChat {
     const pc = new RTC({ iceServers: this.ice });
     this.pc = pc;
     this.builtAt = this.now();
+    if (!this.tryingSince) this.tryingSince = this.now();
     this.makingOffer = false;
     this.ignoreOffer = false;
     this.pendingCands = [];
@@ -389,6 +398,7 @@ export class VoiceChat {
       const st = pc.connectionState;
       this.status.connected = st === "connected";
       if (st === "connected") {
+        this.tryingSince = 0;
         this.clearWatch();
         void this.tuneSender();
         void this.play();
@@ -555,6 +565,9 @@ export class VoiceChat {
     this.ignoreOffer = false;
     this.status.active = false;
     this.status.connected = false;
+    this.tryingSince = 0;
+    this.untimer(this.linkTimer);
+    this.linkTimer = null;
     this.status.partnerSpeaking = false;
     this.status.partnerMic = false;
     this.status.blocked = false;
@@ -750,9 +763,24 @@ export class VoiceChat {
     return this.localLevel.speaking ? "speaking" : "on";
   }
 
+  /** Связь для индикатора: зелёный/жёлтый/красный. Красный - после ошибки или если соединиться не удаётся дольше LINK_FAIL_MS. */
+  private linkState(): VoiceLink {
+    if (!this.canRun()) return "idle";
+    if (this.status.connected) return "ok";
+    const failed = this.status.error === "failed" || this.pc?.connectionState === "failed" || (this.tryingSince > 0 && this.now() - this.tryingSince >= LINK_FAIL_MS);
+    if (!failed && this.tryingSince > 0 && this.linkTimer === null) {
+      const left = LINK_FAIL_MS - (this.now() - this.tryingSince);
+      this.linkTimer = this.timer(() => {
+        this.linkTimer = null;
+        this.emit();
+      }, Math.max(100, left + 50));
+    }
+    return failed ? "fail" : "wait";
+  }
+
   private emit() {
     const mic = this.micState();
-    const next: VoiceStatus = { ...this.status, mic, supported: this.isSupported() };
+    const next: VoiceStatus = { ...this.status, mic, link: this.linkState(), supported: this.isSupported() };
     const prev = this.status;
     const same = prev.mic === mic && prev.supported === next.supported && this.lastEmitted !== null && (Object.keys(next) as (keyof VoiceStatus)[]).every((k) => this.lastEmitted![k] === next[k]);
     this.status = next;

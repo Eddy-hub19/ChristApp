@@ -1373,6 +1373,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           const m = voiceSt.mic;
           const label = t(m === "off" ? "voice.micOff" : m === "connecting" ? "voice.micConnecting" : "voice.micOn");
           return (
+            <>
             <button
               type="button"
               className={`${styles.hudBtn} ${styles.micBtn} ${hud.campBuild ? "" : styles.micBtnUp} ${m === "off" ? styles.micOff : ""} ${m === "speaking" ? styles.micSpeaking : ""} ${m === "connecting" ? styles.micConnecting : ""}`}
@@ -1385,6 +1386,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             >
               {m === "off" ? <MicOff size={18} /> : <Mic size={18} />}
             </button>
+            {voiceSt.link !== "idle" ? (
+              <div className={`${styles.voiceLink} ${hud.campBuild ? "" : styles.micBtnUp} ${styles[`voiceLink_${voiceSt.link}`]}`} role="status" aria-live="polite">
+                <span className={styles.voiceDot} aria-hidden />
+                <span>{t(`voice.link.${voiceSt.link}`)}</span>
+                {voiceSt.link === "ok" ? (voiceSt.partnerSpeaking ? <span title={t("voice.partnerSpeaking", { name: hud.partnerName })}>🎙️</span> : m === "off" ? <span title={t("voice.micOff")}>🔇</span> : null) : null}
+              </div>
+            ) : null}
+            </>
           );
         })()
       ) : null}

@@ -2107,6 +2107,48 @@ $grass: #5fae4b;
   margin-top: 228px;
 }
 
+/* Индикатор связи голоса справа от кнопки микрофона: зелёный - подключено, жёлтый - подключение/восстановление, красный - не удалось. */
+.voiceLink {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  left: calc(max(12px, env(safe-area-inset-left, 0px)) + 46px);
+  margin-top: 272px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: 11px;
+  line-height: 1;
+  color: #fff;
+  background: rgba(20, 24, 32, 0.55);
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.voiceDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8b929c;
+}
+
+.voiceLink_ok .voiceDot {
+  background: #3ddc84;
+}
+
+.voiceLink_wait .voiceDot {
+  background: #f5c542;
+  animation: micPulse 1s ease-in-out infinite;
+}
+
+.voiceLink_fail .voiceDot {
+  background: #ef5350;
+}
+
 .micOff {
   opacity: 0.6;
 }
