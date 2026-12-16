@@ -251,6 +251,21 @@ export const TERRITORIES: readonly TerritoryDef[] = [
     rect: { x0: 1250, y0: 2700, x1: 1850, y1: 3300 },
     spawns: [],
   },
+  // Главы 23-24: густой лес с медвежьей пещерой (на юг от острова лисиц, мост общий) и лисья крепость за ним.
+  {
+    id: 8,
+    chapter: 23,
+    rect: { x0: 1250, y0: 3460, x1: 1850, y1: 4060 },
+    bridge: { rect: { x0: 1440, y0: 3300, x1: 1560, y1: 3460 }, axis: 'y', from: 7 },
+    spawns: [],
+  },
+  {
+    id: 9,
+    chapter: 24,
+    rect: { x0: 1250, y0: 4220, x1: 1850, y1: 4820 },
+    bridge: { rect: { x0: 1440, y0: 4060, x1: 1560, y1: 4220 }, axis: 'y', from: 8 },
+    spawns: [],
+  },
 ];
 
 /** Цілі глав. build - побудувати майданчик, gather - сумарно добути/забрати ресурс, kills - вбити вовків, boss - вбити вожака. */
@@ -289,7 +304,11 @@ export type GoalDef =
   | { kind: 'catch'; need: number }
   | { kind: 'provisions'; need: number }
   | { kind: 'boat' }
-  | { kind: 'board' };
+  | { kind: 'board' }
+  /** Главы 23-25: побеждён сюжетный зверь (0 медведь, 1 король лисиц). */
+  | { kind: 'beast'; id: number }
+  /** Глава 24-25: этапы крепости (FORT_BIT): двор очищен, ворота открыты, клетки открыты, главный двор достигнут, все освобождённые дома. */
+  | { kind: 'fort'; bit: number };
 
 export interface ChapterDef {
   id: number;
@@ -351,6 +370,10 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 20, rubies: 70, goals: [{ kind: 'clue', id: 13 }, { kind: 'clue', id: 14 }, { kind: 'stat', key: 'zones', need: 2 }, { kind: 'stat', key: 'freed', need: 2 }] },
   { id: 21, rubies: 75, goals: [{ kind: 'stat', key: 'wait', need: 2 }, { kind: 'stat', key: 'loaded', need: 2 }, { kind: 'stat', key: 'arr', need: 1 }, { kind: 'stat', key: 'homed', need: 2 }] },
   { id: 22, rubies: 80, goals: [{ kind: 'build', site: 16 }, { kind: 'stat', key: 'plant', need: 3 }, { kind: 'stat', key: 'watered', need: 3 }, { kind: 'stat', key: 'harvest', need: 3 }, { kind: 'stat', key: 'wool', need: 2 }, { kind: 'provisions', need: 20 }] },
+  // 1.2, этап 4: лес, крепость, король лисиц. Все цели выполнимы после поражения: зверь лечится, игроки оживают у дома.
+  { id: 23, rubies: 90, goals: [{ kind: 'clue', id: 15 }, { kind: 'clue', id: 16 }, { kind: 'clue', id: 17 }, { kind: 'clue', id: 18 }, { kind: 'beast', id: 0 }] },
+  { id: 24, rubies: 100, goals: [{ kind: 'clue', id: 19 }, { kind: 'fort', bit: 1 }, { kind: 'fort', bit: 2 }, { kind: 'fort', bit: 4 }, { kind: 'fort', bit: 8 }] },
+  { id: 25, rubies: 150, goals: [{ kind: 'beast', id: 1 }, { kind: 'fort', bit: 16 }] },
 ];
 /** Сколько глав в кампании целиком (остальные добавляются этапами 3Б, 3В и 4). */
 export const CAMPAIGN_TOTAL = 30;
@@ -849,6 +872,12 @@ export const CLUES: readonly { id: number; chapter: number; x: number; y: number
   { id: 12, chapter: 19, x: 1530, y: 2800, r: 70 },
   { id: 13, chapter: 20, x: 1610, y: 2950, r: 120 },
   { id: 14, chapter: 20, x: 1560, y: 3180, r: 110 },
+  // глава 23: следы медведя по лесной тропе и пещера; глава 24: вид на крепость
+  { id: 15, chapter: 23, x: 1500, y: 3560, r: 110 },
+  { id: 16, chapter: 23, x: 1430, y: 3700, r: 110 },
+  { id: 17, chapter: 23, x: 1570, y: 3820, r: 110 },
+  { id: 18, chapter: 23, x: 1540, y: 3900, r: 120 },
+  { id: 19, chapter: 24, x: 1500, y: 4260, r: 150 },
 ];
 /** Расстояние от точки до ближайшего канала (0 - внутри). */
 export function distToWater(x: number, y: number): number {
@@ -924,3 +953,115 @@ export const GARDEN = {
 
 /** Грибы: места в лесу (детерминированно от seed), срезанный гриб отрастает через regrowMs (общее время комнаты). */
 export const MUSH = { count: 12, regrowMs: 240_000, range: 46, unlockChapter: 19 } as const;
+
+/**
+ * Глава 23: густой лес (территория 8) и медведь. Пещера на юге; медведь просыпается, когда игрок подходит к ней.
+ * Урон в половинках сердец (у игрока 10). Опасные удары предупреждают заранее (красная зона на земле), все они проходят сквозь щит частично.
+ */
+export const FOREST = {
+  territory: 8,
+  /** Куда выходит игрок с моста. */
+  entry: { x: 1500, y: 3520 },
+  cave: { x: 1540, y: 3950 },
+} as const;
+export const BEAR = {
+  hp: 100,
+  hpSolo: 0.7,
+  speed: 64,
+  enrageSpeedMul: 1.28,
+  radius: 34,
+  /** Просыпается, когда игрок ближе к пещере; уходит домой и лечится, когда все дальше leash. */
+  wake: 380,
+  leash: 640,
+  aggro: 460,
+  /** Вторая фаза (ярость) при доле здоровья. */
+  enrageFrac: 0.5,
+  roarMs: 1100,
+  /** Удар лапой: сектор, упреждение, урон, пауза. */
+  swipe: { range: 88, arc: 1.7, windupMs: 650, dmg: 2, everyMs: 2300 },
+  /** Рывок: упреждение, дальность, время, ширина, урон, паузы по фазам. */
+  charge: { windupMs: 950, dist: 370, ms: 430, width: 52, dmg: 3, everyMs: [0, 9000, 6500] as readonly number[], minDist: 150 },
+  /** Мощный удар по площади вокруг медведя. */
+  slam: { windupMs: 1250, radius: 135, dmg: 3, everyMs: [0, 12000, 8500] as readonly number[] },
+  /** Первая атака через столько мс после пробуждения. */
+  firstMs: 1800,
+  /** Лечение, если бой брошен или оба игрока погибли (доля макс. здоровья в секунду). */
+  resetHealPerSec: 0.12,
+} as const;
+
+/**
+ * Глава 24: лисья крепость (территория 9). Внешний двор с охраной, стена с воротами, главный двор (арена короля).
+ * Ходить можно по `yard` всегда, по `court` и через ворота - когда ворота открыты (walkRects).
+ */
+export const FORT = {
+  territory: 9,
+  yard: { x0: 1296, y0: 4266, x1: 1804, y1: 4496 },
+  court: { x0: 1296, y0: 4544, x1: 1804, y1: 4774 },
+  /** Ворота в стене между дворами: проход полушириной half, открыть можно рядом (reach). */
+  gate: { x: 1550, y: 4520, half: 52, reach: 140, wallHalf: 14 },
+  /** Клетки: внешние (часть пленников, освобождаются после ворот) и внутренние (после короля). */
+  cagesOuter: { x: 1370, y: 4400, r: 60 },
+  cagesInner: { x: 1740, y: 4660, r: 60 },
+  freeReach: 70,
+  arena: { x: 1550, y: 4655 },
+  /** Охрана внешнего двора (зона 2 в foxCleared): kind 2 патруль, 3 стражник, 5 со щитом, 6 лучник, 7 элита. */
+  guards: [
+    { kind: 3, x: 1440, y: 4330 },
+    { kind: 3, x: 1660, y: 4330 },
+    { kind: 5, x: 1470, y: 4420 },
+    { kind: 5, x: 1630, y: 4420 },
+    { kind: 6, x: 1340, y: 4310 },
+    { kind: 6, x: 1760, y: 4310 },
+    { kind: 7, x: 1550, y: 4450 },
+    { kind: 2, x: 1550, y: 4320 },
+  ] as readonly { kind: number; x: number; y: number }[],
+  /** Игрок вошёл в главный двор: глубже этой черты (y) сразу после ворот. */
+  courtY: 4560,
+} as const;
+/** Биты состояния крепости (`fort`): 1 двор очищен, 2 ворота открыты, 4 внешние клетки открыты, 8 главный двор достигнут, 16 все освобождённые дома. */
+export const FORT_BIT = { yard: 1, gate: 2, cages: 4, court: 8, home: 16 } as const;
+/** Лисы крепости: здоровье по видам (хозяйственный множитель одиночной игры - FOX_ISLE.hpSolo). */
+export const FOX_KIND = { patrol: 2, guard: 3, jailer: 4, shield: 5, archer: 6, elite: 7 } as const;
+export const FOX_FORT = {
+  hp: { 5: 12, 6: 6, 7: 22 } as Record<number, number>,
+  /** Щитовик: передний удар (сектор half-angle) режется до минимума. */
+  shieldArc: Math.PI * 0.6,
+  shieldCut: 0.3,
+  /** Лучник: держит дистанцию, целится (линия), стреляет. */
+  archer: { min: 170, max: 330, aimMs: 750, everyMs: 3300, speed: 340, range: 420, dmg: 1 },
+  /** Элита: быстрее, сильнее, рывок с предупреждением. */
+  elite: { speedMul: 1.3, dmg: 3, hitEveryMs: 1100, dashEveryMs: 6500, dashTelegraphMs: 750, dashDist: 230, dashMs: 320, dashWidth: 44 },
+} as const;
+
+/**
+ * Глава 25: король лисиц. Три фазы по доле здоровья: 1 прямые атаки, рывки, призыв охраны; 2 ловушки и дальние атаки; 3 ярость.
+ */
+export const KING = {
+  hp: 150,
+  hpSolo: 0.7,
+  speed: 70,
+  radius: 32,
+  /** Просыпается, когда игрок входит в главный двор; leash - от арены. */
+  wake: 260,
+  leash: 420,
+  phase2Frac: 0.66,
+  phase3Frac: 0.33,
+  rageSpeedMul: 1.35,
+  /** Множитель предупреждений в ярости (короче, но не меньше 600 мс). */
+  rageTelegraphMul: 0.8,
+  firstMs: 1800,
+  roarMs: 1000,
+  slash: { range: 94, arc: 1.9, windupMs: 560, dmg: 2, everyMs: [0, 2300, 2000, 1500] as readonly number[] },
+  dash: { windupMs: 820, dist: 330, ms: 360, width: 50, dmg: 3, everyMs: [0, 8500, 9500, 6200] as readonly number[], minDist: 130 },
+  /** Призыв: фаза 1 при выходе и каждые N мс, потолок живых помощников. */
+  summon: { everyMs: 24_000, max: 4, count: 2, countSolo: 1, kinds: [3, 5, 6] as readonly number[] },
+  /** Ловушки (фаза 2-3): число, радиус, упреждение, урон, пауза. */
+  traps: { count: [0, 0, 3, 4] as readonly number[], radius: 66, windupMs: 1350, dmg: 2, everyMs: [0, 0, 9500, 7200] as readonly number[] },
+  /** Дальние клинки веером (фаза 2-3). */
+  shots: { count: [0, 0, 3, 5] as readonly number[], spread: 0.34, windupMs: 850, speed: 300, range: 520, dmg: 2, everyMs: [0, 0, 6800, 5200] as readonly number[] },
+  /** Лечение, если оба игрока погибли или ушли. */
+  resetHealPerSec: 0.15,
+} as const;
+
+/** Дальнобойный снаряд лис (стрела лучника, клинок короля). */
+export const FOE_SHOT_RADIUS = 14;

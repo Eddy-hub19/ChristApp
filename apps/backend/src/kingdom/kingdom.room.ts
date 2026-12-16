@@ -1,3 +1,4 @@
+import { BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
   BOSS,
   BARRACKS_HOUSING,
@@ -368,6 +369,53 @@ export interface Fox {
   maxHp: number;
   atkAt: number;
   target: number;
+  /** Взгляд (рад), нужен щитовику; прицел лучника; рывок элиты и пауза до следующего; свой радиус обзора (призванные). */
+  face?: number;
+  aim?: { at: number; ang: number } | null;
+  dash?: { goAt: number; until: number; tx: number; ty: number; hit: number[] } | null;
+  dashAt?: number;
+  aggro?: number;
+}
+
+/** Сюжетный зверь: 0 медведь (глава 23), 1 король лисиц (глава 25). */
+export interface Beast {
+  id: number;
+  type: 0 | 1;
+  x: number;
+  y: number;
+  hx: number;
+  hy: number;
+  hp: number;
+  maxHp: number;
+  phase: number;
+  face: number;
+  engaged: boolean;
+  atk: BeastAtk | null;
+  /** Общая пауза между атаками, паузы отдельных атак, призыв, цепочка (после рывка сразу удар). */
+  gcd: number;
+  cd: Record<string, number>;
+  chain: string | null;
+}
+export interface BeastAtk {
+  kind: 'roar' | 'swipe' | 'charge' | 'slam' | 'slash' | 'dash' | 'traps' | 'shots' | 'summon';
+  goAt: number;
+  until: number;
+  ang: number;
+  tx: number;
+  ty: number;
+  zones: { x: number; y: number }[];
+  hit: number[];
+}
+/** Дальний снаряд лис (клинок короля, стрела лучника). */
+export interface FoeShot {
+  id: number;
+  x: number;
+  y: number;
+  ang: number;
+  speed: number;
+  left: number;
+  dmg: number;
+  kind: number;
 }
 
 /** Грядка огорода: культура 0..3, вспахана, накопленное «мокрое» время роста, время последнего расчёта и до какого времени полита (мс комнаты). */
@@ -424,6 +472,9 @@ export interface PersistedRoom {
   clues?: number;
   /** 1.2, этап 3В: зоны, где охрана лисиц побеждена (биты), грядки [культура, вспахано, рост, мс до конца полива], инструменты огорода (биты 1 мотыга, 2 лейка, 4 ножницы), грибы - мс до отрастания.  */
   foxCleared?: number;
+  /** Главы 23-25: побеждённые звери (1 медведь, 2 король) и этапы крепости (FORT_BIT). Нет в старых сохранениях. */
+  beasts?: number;
+  fort?: number;
   beds?: [number, number, number, number][];
   gtools?: number;
   mush?: number[];
@@ -455,6 +506,8 @@ export interface Snapshot {
   bt?: number[][];
   /** Лисы-враги [id, вид, x, y, hp, цель-слот]: только пока на острове кто-то есть. */
   fx?: number[][];
+  /** Сюжетный зверь: [id, тип, x, y, hp, макс. hp, фаза, угол°, в бою]. */
+  bs?: number[];
   e?: WorldEvent[];
 }
 
@@ -651,7 +704,7 @@ export class KingdomRoom {
 
   /** Область ходьби: открытые территории и причал (когда построен). */
   private refreshWalk() {
-    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built);
+    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (this.fort & FORT_BIT.gate) !== 0);
   }
 
   /** Глава змінює відкриті території: перераховуємо область ходьби й доступні вузли. */
@@ -659,6 +712,7 @@ export class KingdomRoom {
     this.chapter = Math.max(1, Math.min(LAST_CHAPTER, ch | 0));
     if (this.chapter === SIEGE.chapter) this.siegeAt = this.time + SIEGE.prepMs;
     this.refreshWalk();
+    if (this.chapter >= 24) this.splitFort();
     this.activeNodes = [];
     this.map.nodes.forEach((n, i) => {
       if (nodeActive(n, this.chapter)) this.activeNodes.push(i);
@@ -667,6 +721,8 @@ export class KingdomRoom {
 
   static restore(p: PersistedRoom, rand?: () => number): KingdomRoom {
     const room = new KingdomRoom(p.seed, rand, p.mode === 'solo' ? 'solo' : 'coop');
+    room.beasts = Number.isInteger(p.beasts) ? Math.max(0, p.beasts!) & 3 : 0;
+    room.fort = Number.isInteger(p.fort) ? Math.max(0, p.fort!) & 15 : 0;
     room.setChapter(p.chapter);
     room.done = new Set(p.done ?? []);
     room.rewardees = { ...(p.rewardees ?? {}) };
@@ -748,7 +804,7 @@ export class KingdomRoom {
     room.foxAt = p.story15 === 2 ? TRAP.foxEveryMs : TRAP.introMs;
     room.rod = !!p.rod;
     room.boarded = !!p.boarded;
-    room.clues = Number.isInteger(p.clues) ? Math.max(0, p.clues!) & 0x3ff : 0;
+    room.clues = Number.isInteger(p.clues) ? Math.max(0, p.clues!) & 0x3fffff : 0;
     // лодки стоят там, где их оставили; вне воды - возвращаются к причалу. Старые сохранения: одна лодка в `boat`. id не дублируются
     const savedBoats: number[][] = Array.isArray(p.boats) ? p.boats.map((b) => [...b]) : Array.isArray(p.boat) && p.boat.length === 3 ? [[1, ...p.boat]] : [];
     for (const b of savedBoats.slice(0, BOATS.max * 2)) {
@@ -774,7 +830,7 @@ export class KingdomRoom {
       if (room.boats.length === 0) r.st = RES_WAIT;
       else if (!room.boats.some((b) => b.id === r.boatId)) r.boatId = room.boats[0].id;
     }
-    room.foxCleared = (p.foxCleared ?? 0) & 3;
+    room.foxCleared = (p.foxCleared ?? 0) & 7;
     (p.beds ?? []).slice(0, GARDEN.beds).forEach(([c, soil, g, wet], i) => {
       room.beds[i] = { c: c >= 0 && c <= 3 ? c | 0 : 0, soil: soil ? 1 : 0, g: Math.max(0, g | 0), u: 0, w: Math.max(0, wet | 0) };
     });
@@ -795,6 +851,7 @@ export class KingdomRoom {
       room.nextGuardId = Math.max(room.nextGuardId, id + 1);
     }
     SITES.forEach((_, id) => room.structInit(id));
+    if (room.chapter >= 24) room.splitFort();
     for (const r of room.residents) if (r.st === RES_CURSED) room.spawnCursedWolf(r, 0);
     if (room.chapter === SIEGE.chapter) room.siegeAt = SIEGE.prepMs;
     for (const pl of (p.players ?? []).slice(0, room.mode === 'solo' ? 1 : 2)) {
@@ -853,6 +910,8 @@ export class KingdomRoom {
       boarded: this.boarded || undefined,
       clues: this.clues || undefined,
       foxCleared: this.foxCleared || undefined,
+      beasts: this.beasts || undefined,
+      fort: this.fort || undefined,
       beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
       gtools: this.gtools || undefined,
       mush: this.mushAt.some((t) => t > this.time) ? this.mushAt.map((t) => Math.max(0, Math.round(t - this.time))) : undefined,
@@ -1154,6 +1213,9 @@ export class KingdomRoom {
     this.stepArrows(dt, T);
     this.stepFishing(T);
     this.stepFoxes(dt, T);
+    this.stepBeast(dt, T);
+    this.stepFoeShots(dt, T);
+    this.stepFort();
     if (T >= this.clueAt) this.stepClues(T);
     this.stepRaid(T);
     this.stepSiege(T);
@@ -1523,6 +1585,8 @@ export class KingdomRoom {
           ang = Math.atan2(f.y - p.y, f.x - p.x);
         }
       }
+      const bs = this.beast;
+      if (bs && Math.hypot(bs.x - p.x, bs.y - p.y) - this.beastRadius(bs) < fd) ang = Math.atan2(bs.y - p.y, bs.x - p.x);
     }
     this.emit('z', this.slotIndex(p), Math.round(ang * 100) / 100);
     const dmg = this.damage();
@@ -1547,10 +1611,18 @@ export class KingdomRoom {
       let da = Math.abs(Math.atan2(f.y - p.y, f.x - p.x) - ang);
       if (da > Math.PI) da = Math.PI * 2 - da;
       if (da > C.swingArc / 2 && d > 30) continue;
-      f.hp -= dmg;
+      const hit = this.foxHit(f, dmg, p.x, p.y);
+      f.hp -= hit.dmg;
       f.target = this.slotIndex(p);
-      this.emit('Fa', this.slotIndex(p), f.id, Math.max(0, Math.ceil(f.hp)), dmg);
+      this.emit('Fa', this.slotIndex(p), f.id, Math.max(0, Math.ceil(f.hp)), hit.dmg, hit.blocked ? 1 : 0);
       if (f.hp <= 0) this.killFox(f);
+    }
+    const bs = this.beast;
+    if (bs && bs.hp > 0) {
+      const d = Math.hypot(bs.x - p.x, bs.y - p.y) - this.beastRadius(bs);
+      let da = Math.abs(Math.atan2(bs.y - p.y, bs.x - p.x) - ang);
+      if (da > Math.PI) da = Math.PI * 2 - da;
+      if (d <= C.swingRange && (da <= C.swingArc / 2 || d <= 30)) this.hitBeast(bs, dmg, this.slotIndex(p));
     }
     return 'ok';
   }
@@ -1675,7 +1747,7 @@ export class KingdomRoom {
       const x1 = a.x + Math.cos(a.ang) * step;
       const y1 = a.y + Math.sin(a.ang) * step;
       let tBest = 2;
-      let hit: { kind: 'wall' } | { kind: 'wolf'; w: Wolf } | { kind: 'fox'; f: Fox } | { kind: 'edge' } | null = null;
+      let hit: { kind: 'wall' } | { kind: 'wolf'; w: Wolf } | { kind: 'fox'; f: Fox } | { kind: 'beast'; b: Beast } | { kind: 'edge' } | null = null;
       for (const o of this.arrowObstacles(a.x, a.y, x1, y1)) {
         const t = this.segCircle(a.x, a.y, x1, y1, o.x, o.y, o.r);
         if (t !== null && t < tBest) {
@@ -1688,6 +1760,14 @@ export class KingdomRoom {
         if (t !== null && t < tBest) {
           tBest = t;
           hit = { kind: 'wolf', w };
+        }
+      }
+      const bs = this.beast;
+      if (bs && bs.hp > 0) {
+        const t = this.segCircle(a.x, a.y, x1, y1, bs.x, bs.y, this.beastRadius(bs) + BOW.hitPad);
+        if (t !== null && t < tBest) {
+          tBest = t;
+          hit = { kind: 'beast', b: bs };
         }
       }
       for (const f of this.foxes) {
@@ -1726,10 +1806,14 @@ export class KingdomRoom {
       } else if (hit.kind === 'fox') {
         const f = hit.f;
         kind = 1;
-        f.hp -= BOW.damage;
+        const h = this.foxHit(f, BOW.damage, a.x, a.y);
+        f.hp -= h.dmg;
         f.target = a.owner;
-        this.emit('Fa', a.owner, f.id, Math.max(0, Math.ceil(f.hp)), BOW.damage);
+        this.emit('Fa', a.owner, f.id, Math.max(0, Math.ceil(f.hp)), h.dmg, h.blocked ? 1 : 0);
         if (f.hp <= 0) this.killFox(f);
+      } else if (hit.kind === 'beast') {
+        kind = 1;
+        this.hitBeast(hit.b, BOW.damage, a.owner);
       }
       this.emit('Ae', a.id, Math.round(ex), Math.round(ey), kind);
     }
@@ -2579,6 +2663,14 @@ export class KingdomRoom {
   // ---------------------------------------------------------------- 1.2, этап 3В: остров лисиц, перевозка, огород, шерсть, грибы
   foxes: Fox[] = [];
   foxCleared = 0;
+  /** Главы 23-25: побеждённые звери (биты 1 медведь, 2 король), этапы крепости (FORT_BIT), текущий зверь и снаряды лис. */
+  beasts = 0;
+  fort = 0;
+  beast: Beast | null = null;
+  foeShots: FoeShot[] = [];
+  private nextShotId = 1;
+  private nextBeastId = 1;
+  private fortReady = false;
   private foxReady = false;
   private foxLive = false;
   private nextFoxId = 1;
@@ -2602,6 +2694,10 @@ export class KingdomRoom {
 
   /** Назначает места содержания всем увезённым, у кого их нет (по кругу, в порядке id; крепость - каждый пятый). */
   private assignCells() {
+    if (this.chapter >= 24) {
+      this.splitFort();
+      return;
+    }
     let n = this.residents.filter((r) => r.st === RES_FOX && r.cell > 0).length;
     for (const r of [...this.residents].filter((x) => x.st === RES_FOX && x.cell === 0).sort((a, b) => a.id - b.id)) {
       r.cell = FOX_ISLE.cells[n % FOX_ISLE.cells.length];
@@ -2611,7 +2707,7 @@ export class KingdomRoom {
   }
 
   private onIsle(p: Player): boolean {
-    return p.online && p.deadUntil <= 0 && !p.boat && territoryAt(p.x, p.y) === FOX_ISLE.territory;
+    return p.online && p.deadUntil <= 0 && !p.boat && territoryAt(p.x, p.y) >= FOX_ISLE.territory;
   }
 
   private foxInit() {
@@ -2629,12 +2725,18 @@ export class KingdomRoom {
   private stepFoxes(dt: number, T: number) {
     const here = this.players.filter((p) => this.onIsle(p));
     this.foxLive = here.length > 0 && this.foxes.length > 0;
-    if (this.chapter >= 19 && !this.foxReady && here.length) this.foxInit();
+    if (this.chapter >= 19 && !this.foxReady && here.length && !(this.beasts & 2)) this.foxInit();
+    if (this.chapter >= 24 && !this.fortReady && here.some((p) => territoryAt(p.x, p.y) === FORT.territory)) this.fortInit();
     if (!this.foxLive) return;
     const sp = (FOX_ISLE.speed * dt) / 1000;
     for (const f of this.foxes) {
+      if (f.kind === 6) {
+        this.stepArcher(f, here, T, dt, sp);
+        continue;
+      }
+      const elite = f.kind === 7;
       let tgt: Player | null = null;
-      let td: number = f.kind === 4 ? 120 : FOX_ISLE.aggro;
+      let td: number = f.kind === 4 ? 120 : (f.aggro ?? FOX_ISLE.aggro);
       for (const p of here) {
         const d = Math.hypot(p.x - f.x, p.y - f.y);
         if (d < td && Math.hypot(p.x - f.hx, p.y - f.hy) <= FOX_ISLE.leash) {
@@ -2642,16 +2744,28 @@ export class KingdomRoom {
           tgt = p;
         }
       }
+      if (elite && f.dash) {
+        if (this.stepFoxDash(f, here, T, dt)) continue;
+      }
       let gx: number;
       let gy: number;
       if (tgt) {
         f.target = this.slotIndex(tgt);
+        f.face = Math.atan2(tgt.y - f.y, tgt.x - f.x);
         gx = tgt.x;
         gy = tgt.y;
+        const E = FOX_FORT.elite;
+        if (elite && !f.dash && T >= (f.dashAt ?? 0) && td > 90 && td < E.dashDist + 40) {
+          const ux = (tgt.x - f.x) / td;
+          const uy = (tgt.y - f.y) / td;
+          f.dash = { goAt: T + E.dashTelegraphMs, until: T + E.dashTelegraphMs + E.dashMs, tx: f.x + ux * E.dashDist, ty: f.y + uy * E.dashDist, hit: [] };
+          this.emit('Zd', Math.round(f.x), Math.round(f.y), Math.round(f.x + ux * E.dashDist), Math.round(f.y + uy * E.dashDist), E.dashTelegraphMs);
+          continue;
+        }
         if (td <= FOX_ISLE.hitRange && T >= f.atkAt) {
-          f.atkAt = T + FOX_ISLE.hitEveryMs;
+          f.atkAt = T + (elite ? FOX_FORT.elite.hitEveryMs : FOX_ISLE.hitEveryMs);
           this.emit('Fh', f.id, f.target);
-          this.hurtPlayer(tgt, FOX_ISLE.dmg, T, f.x, f.y);
+          this.hurtPlayer(tgt, elite ? FOX_FORT.elite.dmg : FOX_ISLE.dmg, T, f.x, f.y);
         }
       } else {
         f.target = -1;
@@ -2662,17 +2776,132 @@ export class KingdomRoom {
       }
       const d = Math.hypot(gx - f.x, gy - f.y);
       if (d > (tgt ? FOX_ISLE.hitRange - 6 : 4)) {
-        const st = Math.min(d - (tgt ? FOX_ISLE.hitRange - 8 : 0), sp);
-        if (st > 0) [f.x, f.y] = moveWithin(this.walk, f.x, f.y, f.x + ((gx - f.x) / d) * st, f.y + ((gy - f.y) / d) * st);
+        const st = Math.min(d - (tgt ? FOX_ISLE.hitRange - 8 : 0), sp * (elite ? FOX_FORT.elite.speedMul : 1));
+        if (st > 0) {
+          if (!tgt) f.face = Math.atan2(gy - f.y, gx - f.x);
+          [f.x, f.y] = moveWithin(this.walk, f.x, f.y, f.x + ((gx - f.x) / d) * st, f.y + ((gy - f.y) / d) * st);
+        }
       }
     }
   }
 
+  /** Рывок элитной охраны: предупреждение (Zd уже отправлено), затем быстрый бросок по прямой с уроном каждому один раз. Возвращает true, пока рывок идёт. */
+  private stepFoxDash(f: Fox, here: Player[], T: number, dt: number): boolean {
+    const d = f.dash!;
+    const E = FOX_FORT.elite;
+    if (T < d.goAt) return true;
+    if (T < d.until) {
+      const dx = d.tx - f.x;
+      const dy = d.ty - f.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const step = Math.min(dist, (E.dashDist / (E.dashMs / 1000)) * (dt / 1000));
+      f.face = Math.atan2(dy, dx);
+      [f.x, f.y] = moveWithin(this.walk, f.x, f.y, f.x + (dx / dist) * step, f.y + (dy / dist) * step);
+      for (const p of here) {
+        const slot = this.slotIndex(p);
+        if (!d.hit.includes(slot) && Math.hypot(p.x - f.x, p.y - f.y) <= E.dashWidth) {
+          d.hit.push(slot);
+          this.emit('Fh', f.id, slot);
+          this.hurtPlayer(p, E.dmg, T, f.x, f.y, true);
+        }
+      }
+      return true;
+    }
+    f.dash = null;
+    f.dashAt = T + E.dashEveryMs;
+    f.atkAt = Math.max(f.atkAt, T + 600);
+    return false;
+  }
+
+  /** Лучник: держит дистанцию, целится (линия предупреждения), стреляет вдоль линии; при ранении цель не теряет. */
+  private stepArcher(f: Fox, here: Player[], T: number, dt: number, sp: number) {
+    const A = FOX_FORT.archer;
+    let tgt: Player | null = null;
+    let td: number = f.aggro ?? A.max;
+    for (const p of here) {
+      const d = Math.hypot(p.x - f.x, p.y - f.y);
+      if (d < td && Math.hypot(p.x - f.hx, p.y - f.hy) <= FOX_ISLE.leash + 140) {
+        td = d;
+        tgt = p;
+      }
+    }
+    if (!tgt) {
+      f.target = -1;
+      f.aim = null;
+      f.hp = Math.min(f.maxHp, f.hp + dt / 3000);
+      const d = Math.hypot(f.hx - f.x, f.hy - f.y);
+      if (d > 4) [f.x, f.y] = moveWithin(this.walk, f.x, f.y, f.x + ((f.hx - f.x) / d) * Math.min(d, sp), f.y + ((f.hy - f.y) / d) * Math.min(d, sp));
+      return;
+    }
+    f.target = this.slotIndex(tgt);
+    if (f.aim) {
+      if (T < f.aim.at) return;
+      const ang = f.aim.ang;
+      f.aim = null;
+      f.atkAt = T + A.everyMs;
+      this.fireShot(f.x, f.y, ang, A.speed, A.range, A.dmg, 1);
+      return;
+    }
+    f.face = Math.atan2(tgt.y - f.y, tgt.x - f.x);
+    if (T >= f.atkAt && td <= A.max) {
+      f.aim = { at: T + A.aimMs, ang: f.face };
+      this.emit('Zd', Math.round(f.x), Math.round(f.y), Math.round(f.x + Math.cos(f.face) * A.range), Math.round(f.y + Math.sin(f.face) * A.range), A.aimMs);
+      return;
+    }
+    const dir = td < A.min ? -1 : td > A.max * 0.85 ? 1 : 0;
+    if (dir !== 0) {
+      const ux = (tgt.x - f.x) / (td || 1);
+      const uy = (tgt.y - f.y) / (td || 1);
+      [f.x, f.y] = moveWithin(this.walk, f.x, f.y, f.x + ux * sp * dir, f.y + uy * sp * dir);
+    }
+  }
+
+  /** Снаряд лис: клиент считает полёт сам (линейно), попадание решает сервер. */
+  private fireShot(x: number, y: number, ang: number, speed: number, range: number, dmg: number, kind: number) {
+    const id = this.nextShotId++;
+    this.foeShots.push({ id, x, y, ang, speed, left: range, dmg, kind });
+    this.emit('Yj', id, Math.round(x), Math.round(y), Math.round(ang * 100) / 100, speed, range, kind);
+  }
+
+  private stepFoeShots(dt: number, T: number) {
+    if (this.foeShots.length === 0) return;
+    const keep: FoeShot[] = [];
+    for (const a of this.foeShots) {
+      const step = Math.min(a.left, (a.speed * dt) / 1000);
+      const x1 = a.x + Math.cos(a.ang) * step;
+      const y1 = a.y + Math.sin(a.ang) * step;
+      let hit: Player | null = null;
+      let tBest = 2;
+      for (const p of this.players) {
+        if (!p.online || p.deadUntil > 0 || p.boat) continue;
+        const t = this.segCircle(a.x, a.y, x1, y1, p.x, p.y, KINGDOM.player.radius + FOE_SHOT_RADIUS * 0.6);
+        if (t !== null && t < tBest) {
+          tBest = t;
+          hit = p;
+        }
+      }
+      if (hit) {
+        this.emit('Yx', a.id, Math.round(a.x + (x1 - a.x) * Math.min(1, tBest)), Math.round(a.y + (y1 - a.y) * Math.min(1, tBest)), 2);
+        this.hurtPlayer(hit, a.dmg, T, a.x, a.y);
+        continue;
+      }
+      if (!insideRects(x1, y1, this.walk) || a.left - step <= 0.5) {
+        this.emit('Yx', a.id, Math.round(x1), Math.round(y1), 0);
+        continue;
+      }
+      a.x = x1;
+      a.y = y1;
+      a.left -= step;
+      keep.push(a);
+    }
+    this.foeShots = keep;
+  }
+
   /** Урон игроку не от волка (лисы): та же жизнь, оглушение, отбрасывание и смерть. */
-  private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number) {
+  private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number, special = false) {
     if (p.deadUntil > 0) return;
     const C = KINGDOM.player;
-    const blocked = this.shieldTake(p, dmg, fx, fy, false);
+    const blocked = this.shieldTake(p, dmg, fx, fy, special);
     p.hp = Math.max(0, p.hp - (blocked ?? dmg));
     p.hurtAt = T;
     p.regenAt = T + C.regenCalmMs;
@@ -2698,10 +2927,11 @@ export class KingdomRoom {
     this.foxes = this.foxes.filter((x) => x !== f);
     this.emit('Fk', f.id);
     this.dirty = true;
-    if (f.zone >= 0 && !this.foxes.some((x) => x.zone === f.zone) && !((this.foxCleared >> f.zone) & 1)) {
+    if (f.zone >= 0 && f.zone <= 2 && !this.foxes.some((x) => x.zone === f.zone) && !((this.foxCleared >> f.zone) & 1)) {
       this.foxCleared |= 1 << f.zone;
       this.emit('Zc', f.zone);
       this.statsDirty = true;
+      if (f.zone === 2) this.fort |= FORT_BIT.yard;
     }
   }
 
@@ -2709,11 +2939,449 @@ export class KingdomRoom {
     return ((this.foxCleared & 1) + ((this.foxCleared >> 1) & 1)) | 0;
   }
 
+  // ---------------------------------------------------------------- главы 23-25: медведь, крепость, король лисиц
+
+  /** Щитовик режет удар спереди (по взгляду) до минимума; сзади урон полный. */
+  private foxHit(f: Fox, dmg: number, fx: number, fy: number): { dmg: number; blocked: boolean } {
+    if (f.kind !== 5) return { dmg, blocked: false };
+    let da = Math.abs(Math.atan2(fy - f.y, fx - f.x) - (f.face ?? 0));
+    if (da > Math.PI) da = Math.PI * 2 - da;
+    if (da > FOX_FORT.shieldArc / 2) return { dmg, blocked: false };
+    return { dmg: Math.max(1, Math.round(dmg * FOX_FORT.shieldCut)), blocked: true };
+  }
+
+  private beastRadius(b: Beast): number {
+    return b.type === 0 ? BEAR.radius : KING.radius;
+  }
+
+  private beastMaxHp(type: number): number {
+    return Math.max(1, Math.round((type === 0 ? BEAR.hp : KING.hp) * (this.solo ? (type === 0 ? BEAR.hpSolo : KING.hpSolo) : 1)));
+  }
+
+  /** Попадание по зверю (меч или стрела). */
+  private hitBeast(b: Beast, dmg: number, slot: number) {
+    if (b.hp <= 0) return;
+    b.hp = Math.max(0, b.hp - dmg);
+    this.emit('Yh', slot, b.hp, dmg);
+    if (b.hp <= 0) this.killBeast(b);
+  }
+
+  private killBeast(b: Beast) {
+    this.beast = null;
+    this.foeShots = [];
+    this.emit('Yk', b.type, Math.round(b.x), Math.round(b.y));
+    this.beasts |= b.type === 0 ? 1 : 2;
+    this.dirty = true;
+    this.statsDirty = true;
+    if (b.type === 1) this.surrenderFortress();
+  }
+
+  /** Король повержен: охрана сдаётся, все оставшиеся пленные свободны (ждут лодку), лисы больше не враги. */
+  private surrenderFortress() {
+    for (const f of this.foxes) this.emit('Fk', f.id);
+    this.foxes = [];
+    this.foxLive = false;
+    const ids: number[] = [];
+    for (const r of this.residents.filter((x) => x.st === RES_FOX).sort((a, b) => a.id - b.id)) {
+      r.st = RES_WAIT;
+      r.cell = 0;
+      r.until = 0;
+      ids.push(r.id);
+    }
+    if (ids.length) {
+      this.stats.freed += ids.length;
+      this.digestNow = true;
+      this.emit('Fr', 4, ...ids);
+    }
+    this.fort |= FORT_BIT.yard | FORT_BIT.gate | FORT_BIT.cages | FORT_BIT.court;
+    this.refreshWalk();
+    this.emit('Yv');
+  }
+
+  /** Крепость: охрана внешнего двора появляется, когда в крепость вошёл игрок (если двор ещё не очищен). */
+  private fortInit() {
+    this.fortReady = true;
+    if (this.beasts & 2 || this.fort & FORT_BIT.yard) return;
+    for (const g of FORT.guards) {
+      const base = g.kind === 5 || g.kind === 6 || g.kind === 7 ? FOX_FORT.hp[g.kind] : FOX_ISLE.hp[g.kind];
+      const hp = Math.max(1, Math.ceil(base * (this.solo ? FOX_ISLE.hpSolo : 1)));
+      this.foxes.push({ id: this.nextFoxId++, kind: g.kind, zone: 2, x: g.x, y: g.y, hx: g.x, hy: g.y, hp, maxHp: hp, atkAt: 0, target: -1, face: Math.PI / 2, dashAt: 3000, aggro: g.kind === 6 ? FOX_FORT.archer.max : 190 });
+    }
+    this.dirty = true;
+  }
+
+  /** Крепость: главный двор достигнут (за открытыми воротами). */
+  private stepFort() {
+    if (this.chapter < 24 || this.fort & FORT_BIT.court || !(this.fort & FORT_BIT.gate)) return;
+    if (this.players.some((p) => p.online && p.deadUntil <= 0 && !p.boat && territoryAt(p.x, p.y) === FORT.territory && p.y >= FORT.courtY)) {
+      this.fort |= FORT_BIT.court;
+      this.dirty = true;
+      this.emit('Yc');
+    }
+  }
+
+  /** Все живые игроки территории зверя (в радиусе от точки). */
+  private liveNear(x: number, y: number, r: number): Player[] {
+    return this.players.filter((p) => p.online && p.deadUntil <= 0 && !p.boat && Math.hypot(p.x - x, p.y - y) <= r);
+  }
+
+  private trySpawnBeast(T: number) {
+    if (this.chapter === 23 && !(this.beasts & 1)) {
+      if (this.liveNear(FOREST.cave.x, FOREST.cave.y, BEAR.wake).length) this.spawnBeast(0, T);
+    } else if (this.chapter === 25 && !(this.beasts & 2)) {
+      if (this.liveNear(FORT.arena.x, FORT.arena.y, KING.wake).length) this.spawnBeast(1, T);
+    }
+  }
+
+  private spawnBeast(type: 0 | 1, T: number) {
+    const home = type === 0 ? FOREST.cave : FORT.arena;
+    const maxHp = this.beastMaxHp(type);
+    const b: Beast = { id: this.nextBeastId++, type, x: home.x, y: home.y, hx: home.x, hy: home.y, hp: maxHp, maxHp, phase: 1, face: Math.PI / 2, engaged: false, atk: null, gcd: T + (type === 0 ? BEAR.firstMs : KING.firstMs), cd: {}, chain: null };
+    if (type === 0) {
+      b.cd.slam = T + 7000;
+      b.cd.charge = T + 4500;
+    } else {
+      b.cd.summon = T + KING.firstMs + 2500;
+    }
+    this.beast = b;
+    this.emit('Yw', type, Math.round(b.x), Math.round(b.y), maxHp);
+    this.beginAttack(b, 'roar', T, type === 0 ? BEAR.roarMs : KING.roarMs, 0, 0, 0);
+    this.dirty = true;
+  }
+
+  private foxesOfKing(): number {
+    return this.foxes.filter((f) => f.zone === 3).length;
+  }
+
+  private beginAttack(b: Beast, kind: BeastAtk['kind'], T: number, windup: number, ang: number, tx: number, ty: number, zones: { x: number; y: number }[] = []) {
+    const code = { swipe: 0, charge: 1, slam: 2, roar: 3, summon: 4, shots: 5, traps: 6, slash: 7, dash: 8 }[kind];
+    b.atk = { kind, goAt: T + windup, until: T + windup, ang, tx, ty, zones, hit: [] };
+    b.face = ang || b.face;
+    this.emit('Ya', b.type, code, this.deg(b.face), windup);
+  }
+
+  private cancelBeast(b: Beast) {
+    b.atk = null;
+    b.chain = null;
+  }
+
+  /** Сбросить бой: помощники короля уходят, снаряды исчезают. */
+  private clearHelpers() {
+    for (const f of this.foxes.filter((x) => x.zone === 3)) this.emit('Fk', f.id);
+    this.foxes = this.foxes.filter((x) => x.zone !== 3);
+    this.foeShots = [];
+  }
+
+  private stepBeast(dt: number, T: number) {
+    if (!this.beast) {
+      this.trySpawnBeast(T);
+      if (!this.beast) return;
+    }
+    const b = this.beast;
+    const C = b.type === 0 ? BEAR : KING;
+    const alive = this.players.filter((p) => p.online && p.deadUntil <= 0 && !p.boat && Math.hypot(p.x - b.hx, p.y - b.hy) <= C.leash);
+    const wrongChapter = (b.type === 0 && this.chapter !== 23) || (b.type === 1 && this.chapter !== 25);
+    if (wrongChapter) {
+      this.beast = null;
+      return;
+    }
+    if (alive.length === 0) {
+      // бой брошен или оба игрока погибли: зверь возвращается и залечивает раны, ничего не блокируется
+      if (b.engaged || b.atk) {
+        this.cancelBeast(b);
+        b.engaged = false;
+        if (b.type === 1) this.clearHelpers();
+        this.emit('Yr', b.type);
+      }
+      b.hp = Math.min(b.maxHp, b.hp + (b.maxHp * C.resetHealPerSec * dt) / 1000);
+      b.phase = b.hp / b.maxHp <= (b.type === 0 ? BEAR.enrageFrac : KING.phase3Frac) ? b.phase : 1;
+      const d = Math.hypot(b.hx - b.x, b.hy - b.y);
+      if (d > 3) {
+        const st = Math.min(d, (C.speed * 1.5 * dt) / 1000);
+        [b.x, b.y] = moveWithin(this.walk, b.x, b.y, b.x + ((b.hx - b.x) / d) * st, b.y + ((b.hy - b.y) / d) * st);
+      } else if (b.hp >= b.maxHp && !this.players.some((p) => p.online && Math.hypot(p.x - b.hx, p.y - b.hy) <= 1100)) {
+        this.beast = null;
+        this.emit('Yd', b.type);
+      }
+      return;
+    }
+    b.engaged = true;
+    // фазы
+    const frac = b.hp / b.maxHp;
+    const ph = b.type === 0 ? (frac <= BEAR.enrageFrac ? 2 : 1) : frac <= KING.phase3Frac ? 3 : frac <= KING.phase2Frac ? 2 : 1;
+    if (ph > b.phase) {
+      b.phase = ph;
+      this.cancelBeast(b);
+      this.emit('Yp', b.type, ph);
+      this.beginAttack(b, 'roar', T, C.roarMs, b.face, 0, 0);
+      b.gcd = T + C.roarMs + 600;
+      if (b.type === 1) {
+        b.cd.traps = T + 3500;
+        b.cd.shots = T + 6000;
+        b.cd.dash = T + 4000;
+        b.cd.summon = T + KING.summon.everyMs;
+      } else {
+        b.cd.charge = T + 2500;
+        b.cd.slam = T + 3500;
+      }
+    }
+    let spd = C.speed;
+    if (b.type === 0 && b.phase === 2) spd *= BEAR.enrageSpeedMul;
+    if (b.type === 1 && b.phase === 3) spd *= KING.rageSpeedMul;
+    const step = (spd * dt) / 1000;
+    let tgt: Player = alive[0];
+    let td = Math.hypot(tgt.x - b.x, tgt.y - b.y);
+    for (const p of alive) {
+      const d = Math.hypot(p.x - b.x, p.y - b.y);
+      if (d < td) {
+        td = d;
+        tgt = p;
+      }
+    }
+    if (b.atk && !this.stepBeastAttack(b, T, dt, alive)) return;
+    // выбор следующей атаки
+    if (T >= b.gcd) {
+      if (b.type === 0) this.chooseBear(b, T, tgt, td, alive);
+      else this.chooseKing(b, T, tgt, td, alive);
+      if (b.atk) return;
+    }
+    // движение
+    const want = b.type === 0 ? BEAR.swipe.range * 0.7 : b.phase === 2 ? 240 : KING.slash.range * 0.7;
+    const dirTo = Math.atan2(tgt.y - b.y, tgt.x - b.x);
+    b.face = dirTo;
+    if (b.type === 1 && b.phase === 2 && td < 190) {
+      [b.x, b.y] = moveWithin(this.walk, b.x, b.y, b.x - Math.cos(dirTo) * step, b.y - Math.sin(dirTo) * step);
+    } else if (td > want) {
+      const st = Math.min(step, td - want);
+      [b.x, b.y] = moveWithin(this.walk, b.x, b.y, b.x + Math.cos(dirTo) * st, b.y + Math.sin(dirTo) * st);
+    }
+  }
+
+  private chooseBear(b: Beast, T: number, tgt: Player, td: number, alive: Player[]) {
+    const ph = b.phase;
+    const ang = Math.atan2(tgt.y - b.y, tgt.x - b.x);
+    if (T >= (b.cd.slam ?? 0) && alive.some((p) => Math.hypot(p.x - b.x, p.y - b.y) <= BEAR.slam.radius + 90)) {
+      this.beginAttack(b, 'slam', T, BEAR.slam.windupMs, ang, b.x, b.y);
+      this.emit('Z', Math.round(b.x), Math.round(b.y), BEAR.slam.radius, BEAR.slam.windupMs);
+    } else if (T >= (b.cd.charge ?? 0) && td > BEAR.charge.minDist && td < BEAR.charge.dist + 140) {
+      const tx = b.x + Math.cos(ang) * BEAR.charge.dist;
+      const ty = b.y + Math.sin(ang) * BEAR.charge.dist;
+      this.beginAttack(b, 'charge', T, BEAR.charge.windupMs, ang, tx, ty);
+      b.atk!.until = T + BEAR.charge.windupMs + BEAR.charge.ms;
+      this.emit('Zd', Math.round(b.x), Math.round(b.y), Math.round(tx), Math.round(ty), BEAR.charge.windupMs);
+    } else if (T >= (b.cd.swipe ?? 0) && td - this.beastRadius(b) <= BEAR.swipe.range) {
+      this.beginAttack(b, 'swipe', T, BEAR.swipe.windupMs, ang, 0, 0);
+      this.emit('Zk', Math.round(b.x), Math.round(b.y), this.deg(ang), BEAR.swipe.range, Math.round((BEAR.swipe.arc * 180) / Math.PI), BEAR.swipe.windupMs);
+    }
+    void ph;
+  }
+
+  private kTel(b: Beast, ms: number): number {
+    return b.phase === 3 ? Math.max(600, Math.round(ms * KING.rageTelegraphMul)) : ms;
+  }
+
+  private chooseKing(b: Beast, T: number, tgt: Player, td: number, alive: Player[]) {
+    const ph = b.phase;
+    const ang = Math.atan2(tgt.y - b.y, tgt.x - b.x);
+    const slash = () => {
+      const w = this.kTel(b, KING.slash.windupMs);
+      this.beginAttack(b, 'slash', T, w, ang, 0, 0);
+      this.emit('Zk', Math.round(b.x), Math.round(b.y), this.deg(ang), KING.slash.range, Math.round((KING.slash.arc * 180) / Math.PI), w);
+    };
+    if (b.chain === 'slash') {
+      b.chain = null;
+      if (td - this.beastRadius(b) <= KING.slash.range + 50) {
+        slash();
+        return;
+      }
+    }
+    if (T >= (b.cd.summon ?? 0) && this.foxesOfKing() < KING.summon.max && (ph === 1 || ph === 3 || this.foxesOfKing() === 0)) {
+      this.beginAttack(b, 'summon', T, 1100, b.face, 0, 0);
+      this.emit('Z', Math.round(b.x), Math.round(b.y), 150, 1100);
+      b.cd.summon = T + KING.summon.everyMs * (ph === 3 ? 1.4 : 1);
+      return;
+    }
+    if (ph >= 2 && T >= (b.cd.traps ?? 0)) {
+      const zones: { x: number; y: number }[] = alive.map((p) => ({ x: p.x, y: p.y }));
+      const n = this.solo ? Math.min(KING.traps.count[ph], 2) : KING.traps.count[ph];
+      while (zones.length < n) {
+        const base = alive[Math.floor(this.rand() * alive.length)];
+        const a = this.rand() * Math.PI * 2;
+        const q = { x: base.x + Math.cos(a) * KING.traps.radius * 1.8, y: base.y + Math.sin(a) * KING.traps.radius * 1.8 };
+        zones.push(insideRects(q.x, q.y, this.walk) ? q : { x: base.x, y: base.y });
+      }
+      const w = this.kTel(b, KING.traps.windupMs);
+      this.beginAttack(b, 'traps', T, w, ang, 0, 0, zones);
+      for (const q of zones) this.emit('Z', Math.round(q.x), Math.round(q.y), KING.traps.radius, w);
+      b.cd.traps = T + KING.traps.everyMs[ph];
+      return;
+    }
+    if (ph >= 2 && T >= (b.cd.shots ?? 0) && td > 120) {
+      const w = this.kTel(b, KING.shots.windupMs);
+      this.beginAttack(b, 'shots', T, w, ang, 0, 0);
+      const n = this.solo ? Math.min(3, KING.shots.count[ph]) : KING.shots.count[ph];
+      b.atk!.zones = Array.from({ length: n }, (_, i) => ({ x: ang + (i - (n - 1) / 2) * KING.shots.spread, y: 0 }));
+      for (const z of b.atk!.zones) this.emit('Zd', Math.round(b.x), Math.round(b.y), Math.round(b.x + Math.cos(z.x) * KING.shots.range), Math.round(b.y + Math.sin(z.x) * KING.shots.range), w);
+      b.cd.shots = T + KING.shots.everyMs[ph];
+      return;
+    }
+    if (T >= (b.cd.dash ?? 0) && td > KING.dash.minDist && td < KING.dash.dist + 160) {
+      const w = this.kTel(b, KING.dash.windupMs);
+      const tx = b.x + Math.cos(ang) * KING.dash.dist;
+      const ty = b.y + Math.sin(ang) * KING.dash.dist;
+      this.beginAttack(b, 'dash', T, w, ang, tx, ty);
+      b.atk!.until = T + w + KING.dash.ms;
+      this.emit('Zd', Math.round(b.x), Math.round(b.y), Math.round(tx), Math.round(ty), w);
+      b.cd.dash = T + KING.dash.everyMs[ph];
+      if (ph === 3) b.chain = 'slash';
+      return;
+    }
+    if (T >= (b.cd.slash ?? 0) && td - this.beastRadius(b) <= KING.slash.range) {
+      slash();
+      b.cd.slash = T + KING.slash.everyMs[ph];
+    }
+  }
+
+  /** Ход текущей атаки. true - атака закончена (можно двигаться и выбирать следующую). */
+  private stepBeastAttack(b: Beast, T: number, dt: number, alive: Player[]): boolean {
+    const a = b.atk!;
+    const end = (gcd: number) => {
+      b.atk = null;
+      b.gcd = T + gcd;
+      return true;
+    };
+    const hitAll = (cond: (p: Player) => boolean, dmg: number, special: boolean) => {
+      for (const p of this.players) {
+        if (!p.online || p.deadUntil > 0 || p.boat) continue;
+        if (cond(p)) this.hurtPlayer(p, dmg, T, b.x, b.y, special);
+      }
+    };
+    const cone = (range: number, arc: number) => (p: Player) => {
+      const d = Math.hypot(p.x - b.x, p.y - b.y) - KINGDOM.player.radius * 0.5;
+      if (d > range + this.beastRadius(b) * 0.4) return false;
+      let da = Math.abs(Math.atan2(p.y - b.y, p.x - b.x) - a.ang);
+      if (da > Math.PI) da = Math.PI * 2 - da;
+      return da <= arc / 2 || d < 30;
+    };
+    switch (a.kind) {
+      case 'roar':
+        return T < a.until ? false : end(300);
+      case 'swipe':
+        if (T < a.until) return false;
+        hitAll(cone(BEAR.swipe.range, BEAR.swipe.arc), BEAR.swipe.dmg, false);
+        b.cd.swipe = T + BEAR.swipe.everyMs;
+        return end(700);
+      case 'slash':
+        if (T < a.until) return false;
+        hitAll(cone(KING.slash.range, KING.slash.arc), KING.slash.dmg, false);
+        return end(b.chain ? 0 : 600);
+      case 'slam':
+        if (T < a.until) return false;
+        hitAll((p) => Math.hypot(p.x - a.tx, p.y - a.ty) <= BEAR.slam.radius, BEAR.slam.dmg, true);
+        b.cd.slam = T + BEAR.slam.everyMs[b.phase];
+        return end(900);
+      case 'traps':
+        if (T < a.until) return false;
+        hitAll((p) => a.zones.some((q) => Math.hypot(p.x - q.x, p.y - q.y) <= KING.traps.radius), KING.traps.dmg, true);
+        return end(800);
+      case 'shots':
+        if (T < a.until) return false;
+        for (const z of a.zones) this.fireShot(b.x, b.y, z.x, KING.shots.speed, KING.shots.range, KING.shots.dmg, 0);
+        return end(900);
+      case 'summon': {
+        if (T < a.until) return false;
+        const n = this.solo ? KING.summon.countSolo : KING.summon.count;
+        for (let i = 0; i < n && this.foxesOfKing() < KING.summon.max; i++) {
+          const kind = KING.summon.kinds[Math.floor(this.rand() * KING.summon.kinds.length)];
+          const ang = this.rand() * Math.PI * 2;
+          const [sx, sy] = moveWithin(this.walk, b.x, b.y, b.x + Math.cos(ang) * 120, b.y + Math.sin(ang) * 120);
+          const base = FOX_FORT.hp[kind] ?? FOX_ISLE.hp[kind];
+          const hp = Math.max(1, Math.ceil(base * (this.solo ? FOX_ISLE.hpSolo : 1)));
+          this.foxes.push({ id: this.nextFoxId++, kind, zone: 3, x: sx, y: sy, hx: FORT.arena.x, hy: FORT.arena.y, hp, maxHp: hp, atkAt: T + 1200, target: -1, face: ang, aggro: 520, dashAt: T + 3000 });
+          this.emit('Fs', this.foxes[this.foxes.length - 1].id, kind, Math.round(sx), Math.round(sy));
+        }
+        this.foxLive = true;
+        return end(800);
+      }
+      case 'charge':
+      case 'dash': {
+        const C = a.kind === 'charge' ? BEAR.charge : KING.dash;
+        if (T < a.goAt) return false;
+        if (T < a.until) {
+          const dx = a.tx - b.x;
+          const dy = a.ty - b.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const st = Math.min(dist, (C.dist / (C.ms / 1000)) * (dt / 1000));
+          [b.x, b.y] = moveWithin(this.walk, b.x, b.y, b.x + (dx / dist) * st, b.y + (dy / dist) * st);
+          b.face = Math.atan2(dy, dx);
+          for (const p of alive) {
+            const slot = this.slotIndex(p);
+            if (!a.hit.includes(slot) && Math.hypot(p.x - b.x, p.y - b.y) <= C.width + this.beastRadius(b) * 0.4) {
+              a.hit.push(slot);
+              this.hurtPlayer(p, C.dmg, T, b.x - Math.cos(b.face) * 30, b.y - Math.sin(b.face) * 30, true);
+            }
+          }
+          return false;
+        }
+        if (a.kind === 'charge') b.cd.charge = T + BEAR.charge.everyMs[b.phase];
+        return end(b.chain ? 0 : 1000);
+      }
+    }
+    return end(500);
+  }
+
+  /** Ворота и внешние клетки крепости. Внутренние клетки открывает только победа над королём. */
+  private fortOp(p: Player): UseResult {
+    if (this.chapter < 24) return 'locked';
+    const G = FORT.gate;
+    if (!(this.fort & FORT_BIT.gate) && Math.hypot(p.x - G.x, p.y - G.y) <= G.reach) {
+      if (!(this.fort & FORT_BIT.yard)) return 'locked';
+      this.fort |= FORT_BIT.gate;
+      if (!this.residents.some((r) => r.st === RES_FOX && r.cell === 3)) this.fort |= FORT_BIT.cages;
+      this.refreshWalk();
+      this.dirty = true;
+      this.emit('Yg');
+      return 'ok';
+    }
+    const O = FORT.cagesOuter;
+    if (Math.hypot(p.x - O.x, p.y - O.y) <= O.r + FORT.freeReach) {
+      if (!(this.fort & FORT_BIT.gate)) return 'locked';
+      const list = this.residents.filter((r) => r.st === RES_FOX && r.cell === 3).sort((a, b) => a.id - b.id);
+      if (list.length === 0) return 'none';
+      for (const r of list) {
+        r.st = RES_WAIT;
+        r.cell = 0;
+        r.until = 0;
+      }
+      this.fort |= FORT_BIT.cages;
+      this.stats.freed += list.length;
+      this.statsDirty = true;
+      this.dirty = true;
+      this.digestNow = true;
+      this.emit('Fr', 3, ...list.map((r) => r.id));
+      return 'ok';
+    }
+    const I = FORT.cagesInner;
+    if (Math.hypot(p.x - I.x, p.y - I.y) <= I.r + FORT.freeReach) return 'locked';
+    return 'far';
+  }
+
+  /** Глава 24: пленные крепости делятся на две части: внешние клетки (3) освобождаются после ворот, внутренние (4) - после короля. */
+  private splitFort() {
+    const list = this.residents.filter((r) => r.st === RES_FOX && r.cell !== 3 && r.cell !== 4).sort((a, b) => a.id - b.id);
+    const outer = Math.ceil(list.length / 2);
+    list.forEach((r, i) => {
+      r.cell = i < outer ? 3 : 4;
+      this.dirty = true;
+    });
+  }
+
   /** Освободить клетки зоны: охрана побеждена, игрок у центра зоны. Все пленные зоны переходят в состояние «ждёт перевозки». */
   freeCells(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
     if (!p || !this.onIsle(p) || this.chapter < 19) return 'bad';
     this.assignCells();
+    if (territoryAt(p.x, p.y) === FORT.territory) return this.fortOp(p);
     const fz = FOX_ISLE.fortress;
     if (Math.hypot(p.x - fz.x, p.y - fz.y) <= fz.r + FOX_ISLE.freeReach) return 'locked';
     for (let z = 0; z < FOX_ISLE.zones.length; z++) {
@@ -3576,8 +4244,14 @@ export class KingdomRoom {
     p.stunUntil = 0;
     p.pw = 0;
     p.guard = false;
-    p.x = SPAWN.x + (slot === 0 ? -40 : 40);
-    p.y = SPAWN.y;
+    // погиб на землях лисиц (после главы 23): оживает у лодки на острове, а не за морем (бой и перевозка не блокируются)
+    if (this.chapter >= 23 && territoryAt(p.x, p.y) >= FOX_ISLE.territory) {
+      p.x = FOX_ISLE.safe.x + (slot === 0 ? -40 : 40);
+      p.y = FOX_ISLE.safe.y + 30;
+    } else {
+      p.x = SPAWN.x + (slot === 0 ? -40 : 40);
+      p.y = SPAWN.y;
+    }
     this.dirty = true;
     this.posDirty = true;
     this.emit('R', slot);
@@ -4238,6 +4912,11 @@ export class KingdomRoom {
         return this.boarded ? 1 : 0;
       case 'stat':
         return this.statHave(g.key);
+      case 'beast':
+        return (this.beasts >> g.id) & 1;
+      case 'fort':
+        if (g.bit === FORT_BIT.home) return this.beasts & 2 && !this.residents.some((r) => r.st === RES_FOX || r.st === RES_WAIT || r.st === RES_BOAT) ? 1 : 0;
+        return this.fort & g.bit ? 1 : 0;
       case 'trade':
         return this.stats.trade;
       case 'stock':
@@ -4337,7 +5016,7 @@ export class KingdomRoom {
   snapshot(): Snapshot | null {
     const moving = this.players.some((p) => p.online && p.pw > 0 && this.time >= p.stunUntil);
     const guardsLive = this.guardDirty || this.guards.some((g) => g.mode === 1);
-    const active = moving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || this.foxLive;
+    const active = moving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || this.foxLive || !!this.beast || this.foeShots.length > 0;
     this.lastMoving = moving;
     if (!active && this.time - this.lastSentAt < KINGDOM.keepaliveMs) return null;
     this.lastSentAt = this.time;
@@ -4370,6 +5049,7 @@ export class KingdomRoom {
       for (const b of moved) b.moved = !!b.back;
     }
     if (this.foxLive || this.foxes.length) snap.fx = this.foxes.map((f) => [f.id, f.kind, Math.round(f.x), Math.round(f.y), Math.ceil(f.hp), f.target]);
+    if (this.beast) snap.bs = this.beastRow();
     if (guardsLive) {
       snap.g = this.guardRows();
       this.guardDirty = false;
@@ -4406,6 +5086,9 @@ export class KingdomRoom {
       clock: Math.round(this.clockBase),
       story: this.story15,
       foxCleared: this.foxCleared,
+      beasts: this.beasts,
+      fort: this.fort,
+      bs: this.beast ? this.beastRow() : null,
       beds: this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]),
       gt: this.gtools,
       mush: this.mushAt.map((t) => Math.max(0, Math.round(t - this.time))),
@@ -4445,6 +5128,11 @@ export class KingdomRoom {
       this.stance(p),
       p.arrows,
     ]);
+  }
+
+  private beastRow(): number[] {
+    const b = this.beast!;
+    return [b.id, b.type, Math.round(b.x), Math.round(b.y), Math.ceil(b.hp), b.maxHp, b.phase, this.deg(b.face), b.engaged ? 1 : 0];
   }
 
   /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена. */

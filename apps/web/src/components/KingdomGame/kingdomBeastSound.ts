@@ -1,0 +1,169 @@
+/** Звуки медведя, короля лисиц и крепости: короткий синтез на Web Audio (без файлов), позиционные. */
+import { spatialMix } from "./kingdomAmbience";
+import { playSynth } from "./kingdomSound";
+import type { KingdomWorld } from "./kingdomWorld";
+
+export type BeastSfx = "bearRoar" | "bearStep" | "bearSwipe" | "bearSlam" | "kingLaugh" | "kingRoar" | "kingStep" | "kingSlash" | "kingDash" | "kingTrap" | "kingThrow" | "foxShield" | "archerShot" | "gateOpen" | "cageOpen" | "torch";
+/** Дальность слышимости и минимальная пауза между одинаковыми звуками (мс). */
+const SPEC: Record<BeastSfx, { range: number; gap: number; vol: number }> = {
+  bearRoar: { range: 1500, gap: 600, vol: 1 },
+  bearStep: { range: 600, gap: 200, vol: 0.8 },
+  bearSwipe: { range: 800, gap: 200, vol: 0.9 },
+  bearSlam: { range: 1300, gap: 300, vol: 1 },
+  kingLaugh: { range: 1400, gap: 800, vol: 0.9 },
+  kingRoar: { range: 1500, gap: 600, vol: 1 },
+  kingStep: { range: 500, gap: 220, vol: 0.55 },
+  kingSlash: { range: 800, gap: 150, vol: 0.9 },
+  kingDash: { range: 900, gap: 200, vol: 0.9 },
+  kingTrap: { range: 1000, gap: 120, vol: 0.9 },
+  kingThrow: { range: 900, gap: 150, vol: 0.8 },
+  foxShield: { range: 700, gap: 90, vol: 0.9 },
+  archerShot: { range: 800, gap: 90, vol: 0.7 },
+  gateOpen: { range: 1400, gap: 500, vol: 1 },
+  cageOpen: { range: 1000, gap: 300, vol: 0.9 },
+  torch: { range: 420, gap: 150, vol: 0.5 },
+};
+const last: Partial<Record<BeastSfx, number>> = {};
+
+function noise(c: AudioContext, sec: number) {
+  const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * sec)), c.sampleRate);
+  const d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const s = c.createBufferSource();
+  s.buffer = b;
+  return s;
+}
+function env(c: AudioContext, out: AudioNode, peak: number, attack: number, decay: number, at = 0) {
+  const g = c.createGain(), t = c.currentTime + at;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  g.connect(out);
+  return g;
+}
+function tone(c: AudioContext, out: AudioNode, type: OscillatorType, f0: number, f1: number, peak: number, attack: number, decay: number, at = 0, vib = 0) {
+  const o = c.createOscillator(), t = c.currentTime + at;
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + attack + decay);
+  if (vib) {
+    const l = c.createOscillator(), lg = c.createGain();
+    l.frequency.value = vib;
+    lg.gain.value = f0 * 0.06;
+    l.connect(lg).connect(o.frequency);
+    l.start(t);
+    l.stop(t + attack + decay + 0.05);
+  }
+  o.connect(env(c, out, peak, attack, decay, at));
+  o.start(t);
+  o.stop(t + attack + decay + 0.05);
+}
+function hiss(c: AudioContext, out: AudioNode, kind: BiquadFilterType, freq: number, peak: number, attack: number, decay: number, at = 0, q = 1) {
+  const n = noise(c, attack + decay + 0.05), f = c.createBiquadFilter();
+  f.type = kind;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  n.connect(f).connect(env(c, out, peak, attack, decay, at));
+  n.start(c.currentTime + at);
+}
+
+function draw(name: BeastSfx, c: AudioContext, out: AudioNode) {
+  switch (name) {
+    case "bearRoar":
+      // низкий хриплый рёв с дрожанием
+      tone(c, out, "sawtooth", 95, 55, 0.5, 0.08, 0.9, 0, 11);
+      tone(c, out, "square", 150, 70, 0.14, 0.1, 0.8, 0, 17);
+      hiss(c, out, "lowpass", 420, 0.35, 0.1, 0.85);
+      break;
+    case "bearStep":
+      tone(c, out, "sine", 70, 38, 0.55, 0.004, 0.16);
+      hiss(c, out, "lowpass", 260, 0.25, 0.003, 0.12);
+      break;
+    case "bearSwipe":
+      hiss(c, out, "bandpass", 1500, 0.3, 0.03, 0.2, 0, 1.4);
+      tone(c, out, "triangle", 260, 90, 0.2, 0.02, 0.16);
+      break;
+    case "bearSlam":
+      tone(c, out, "sine", 90, 28, 0.8, 0.004, 0.55);
+      hiss(c, out, "lowpass", 380, 0.55, 0.003, 0.5);
+      tone(c, out, "square", 55, 30, 0.2, 0.005, 0.3);
+      break;
+    case "kingLaugh":
+      // зловещий смех: три коротких «ха» вниз по тону
+      for (let i = 0; i < 4; i++) tone(c, out, "sawtooth", 260 - i * 22, 170 - i * 18, 0.2, 0.02, 0.1, i * 0.16, 28);
+      hiss(c, out, "bandpass", 900, 0.06, 0.05, 0.6, 0, 2);
+      break;
+    case "kingRoar":
+      tone(c, out, "sawtooth", 210, 90, 0.4, 0.05, 0.7, 0, 9);
+      tone(c, out, "square", 105, 60, 0.2, 0.06, 0.7);
+      hiss(c, out, "bandpass", 700, 0.18, 0.05, 0.6, 0, 1.2);
+      break;
+    case "kingStep":
+      tone(c, out, "sine", 120, 60, 0.3, 0.003, 0.09);
+      hiss(c, out, "highpass", 3200, 0.05, 0.002, 0.05);
+      break;
+    case "kingSlash":
+      hiss(c, out, "highpass", 2600, 0.3, 0.015, 0.2);
+      tone(c, out, "sawtooth", 1900, 700, 0.07, 0.01, 0.2);
+      tone(c, out, "square", 1200, 1000, 0.03, 0.004, 0.25, 0.05);
+      break;
+    case "kingDash":
+      hiss(c, out, "bandpass", 600, 0.4, 0.05, 0.32, 0, 0.8);
+      tone(c, out, "sawtooth", 140, 520, 0.12, 0.04, 0.3);
+      break;
+    case "kingTrap":
+      tone(c, out, "sine", 110, 40, 0.5, 0.004, 0.3);
+      hiss(c, out, "bandpass", 2000, 0.25, 0.004, 0.15, 0, 2);
+      tone(c, out, "square", 800, 300, 0.07, 0.004, 0.18, 0.04);
+      break;
+    case "kingThrow":
+      hiss(c, out, "highpass", 3000, 0.22, 0.01, 0.2);
+      tone(c, out, "triangle", 1400, 500, 0.1, 0.01, 0.18);
+      break;
+    case "foxShield":
+      tone(c, out, "sine", 140, 60, 0.4, 0.003, 0.14);
+      tone(c, out, "square", 1000, 760, 0.07, 0.002, 0.22);
+      break;
+    case "archerShot":
+      tone(c, out, "triangle", 480, 130, 0.25, 0.004, 0.11);
+      hiss(c, out, "highpass", 3000, 0.1, 0.01, 0.2);
+      break;
+    case "gateOpen":
+      // скрип дерева и тяжёлый удар створки
+      tone(c, out, "sawtooth", 90, 150, 0.12, 0.2, 0.9, 0, 6);
+      hiss(c, out, "bandpass", 500, 0.12, 0.2, 0.9, 0, 3);
+      tone(c, out, "sine", 70, 32, 0.7, 0.004, 0.45, 1.05);
+      hiss(c, out, "lowpass", 300, 0.4, 0.004, 0.35, 1.05);
+      break;
+    case "cageOpen":
+      tone(c, out, "square", 1300, 900, 0.08, 0.002, 0.12);
+      tone(c, out, "square", 1700, 1100, 0.06, 0.002, 0.1, 0.1);
+      tone(c, out, "triangle", 200, 90, 0.2, 0.003, 0.2, 0.22);
+      hiss(c, out, "bandpass", 2400, 0.1, 0.01, 0.3, 0.2, 3);
+      break;
+    case "torch":
+      for (let i = 0; i < 3; i++) hiss(c, out, "bandpass", 2200 + i * 700, 0.1, 0.002, 0.04, i * 0.07 + Math.random() * 0.05, 4);
+      break;
+  }
+}
+
+/** Играет звук в точке мира: громкость и панорама зависят от расстояния до слушателя (своей овечки). */
+export function playBeastAt(name: BeastSfx, w: KingdomWorld, x: number, y: number, now = Date.now()) {
+  const me = w.me;
+  const spec = SPEC[name];
+  if (!me || now - (last[name] ?? -1e9) < spec.gap) return;
+  const mix = spatialMix(me, { x, y }, spec.range);
+  if (mix.gain < 0.02) return;
+  last[name] = now;
+  playSynth((c, out) => draw(name, c, out), spec.vol * mix.gain, mix.pan);
+}
+
+/** Тихий фон крепости и леса: изредка потрескивают факелы у стен (лес - только ветер, он уже играет в основной системе). */
+let nextTorch = 0;
+export function fortAmbience(w: KingdomWorld, now: number) {
+  const me = w.me;
+  if (!me || w.chapter < 24 || me.y < 4220 || now < nextTorch) return;
+  nextTorch = now + 700 + Math.random() * 1400;
+  const side = Math.random() < 0.5 ? 1340 : 1760;
+  playBeastAt("torch", w, side, me.y + (Math.random() - 0.5) * 200, now);
+}

@@ -4,10 +4,12 @@ import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawBanks, drawFishing, drawPierLantern, drawWater } from "./kingdomWater";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield } from "./kingdomBoat";
 import { drawCart } from "./kingdomCart";
+import { drawBear, drawCone, drawFoeShot, drawKing } from "./kingdomBeast";
+import { cageFront, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
 import { drawFox, drawGarden, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { BOAT_DOCK, CLUES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite,
@@ -306,6 +308,20 @@ export class KingdomRenderer {
       const P = world.guardPos(world.guards[gi], now);
       this.add(P.x + P.y + 2, 6, gi, null, P.x, P.y, world.guards[gi].mode === 1 ? Math.atan2(world.guards[gi].ty - world.guards[gi].y, world.guards[gi].tx - world.guards[gi].x) : 0);
     }
+    if (world.chapter >= 23) {
+      const pcs = structPieces();
+      const open = (t: number) => world.territoryOpen(t);
+      for (let i = 0; i < pcs.length; i++) {
+        const pc = pcs[i];
+        if (!pieceActive(pc, world.chapter, open)) continue;
+        const X = ((pc.x - pc.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+        const Y = ((pc.x + pc.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+        const m = pc.margin * this.zoom;
+        if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
+        this.add(pc.d, 12, i, null);
+      }
+      if (world.beast) this.add(world.beast.x + world.beast.y + 3, 14, 0, null);
+    }
     this.overlays.length = 0;
     this.lights.length = 0;
     this.plate = null;
@@ -322,7 +338,9 @@ export class KingdomRenderer {
       }
       pool[j + 1] = it;
     }
+    this.gateAnim(world, now);
     this.slamZones(world, now);
+    this.coneZones(world, now);
     this.dashLines(world, now);
     this.foxRaid(world, now);
     for (let i = 0; i < this.cn; i++) this.drawItem(pool[i]);
@@ -331,6 +349,8 @@ export class KingdomRenderer {
     if (this.plate) this.drawPlate(world, A, now, this.plate);
 
     this.isleFolk(world, now);
+    if (world.chapter >= 24 && world.territoryOpen(FORT.territory)) cageFront(this.pieceEnv(world, now));
+    this.foeShotsPass(world, now);
     drawFishing(c, (x, y) => this.scrPt(x, y), this.zoom, world, now);
     this.effects(world, A, now);
     this.night(world, now);
@@ -338,6 +358,35 @@ export class KingdomRenderer {
     if (opts.hint) this.hint(world, now);
     this.cw = null;
     this.ca = null;
+  }
+
+  private pieceEnvObj: PieceEnv | null = null;
+  private pointer = (x: number, y: number) => this.scrPt(x, y);
+  private gateAt = -1e9;
+  private gateWas: boolean | null = null;
+
+  /** Общее окружение для кусочков крепости и леса (один объект на кадр, без новых аллокаций). */
+  private pieceEnv(world: KingdomWorld, now: number): PieceEnv {
+    const e = (this.pieceEnvObj ??= { c: this.ctx, P: this.pointer, z: 1, world, now, night: 0, gate: 0, W: 0, H: 0, lights: this.lights });
+    e.c = this.ctx;
+    e.z = this.zoom;
+    e.world = world;
+    e.now = now;
+    e.night = world.nightK;
+    e.gate = Math.max(0, Math.min(1, (now - this.gateAt) / 1100));
+    if (!world.gateOpen) e.gate = 0;
+    e.W = this.W;
+    e.H = this.H;
+    e.lights = this.lights;
+    return e;
+  }
+
+  /** Запоминает момент открытия ворот для анимации створок. */
+  private gateAnim(world: KingdomWorld, now: number) {
+    const open = world.gateOpen;
+    if (this.gateWas === null) this.gateAt = open ? -1e9 : now;
+    else if (open && !this.gateWas) this.gateAt = now;
+    this.gateWas = open;
   }
 
   private pool: DrawItem[] = [];
@@ -441,6 +490,19 @@ export class KingdomRenderer {
       case 10:
         this.landCart(world, A, now);
         break;
+      case 12: {
+        const env = this.pieceEnv(world, now);
+        structPieces()[it.i].draw(env);
+        break;
+      }
+      case 14: {
+        const b = world.beast;
+        if (!b) break;
+        const p = this.scr(b.x, b.y);
+        if (b.type === 0) drawBear(this.ctx, p.X, p.Y, this.zoom, b, now);
+        else drawKing(this.ctx, p.X, p.Y, this.zoom, b, now);
+        break;
+      }
       case 5:
         this.lair(world, A, it.i, now);
         break;
@@ -1256,9 +1318,25 @@ export class KingdomRenderer {
       for (const f of world.isleFoxes.values()) {
         const p = pt(f.x, f.y);
         if (p.X < -40 || p.X > this.W + 40 || p.Y < -40 || p.Y > this.H + 40) continue;
-        const maxHp = f.kind === 4 ? 10 : f.kind === 3 ? 8 : 6;
-        drawFox(c, p.X, p.Y, z, f.kind, f.ang, now, now - f.hitAt < 300 ? (now - f.hitAt) / 300 : 0, now - f.hurtAt < 160 ? 1 : 0, f.hp / maxHp);
+        // полоска здоровья: максимум - наибольшее значение, виденное у этой лисы (в одиночной игре здоровье у лис меньше)
+        const prev = this.foxMax.get(f.id) ?? 0;
+        const maxHp = Math.min(Math.max(prev, f.hp, 1), FOX_HP[f.kind] ?? 99);
+        if (maxHp !== prev) this.foxMax.set(f.id, maxHp);
+        let ang = f.ang;
+        let act = now - f.hitAt < 300 ? (now - f.hitAt) / 300 : 0;
+        if (f.kind >= 5) {
+          const tp = f.target >= 0 ? world.players[f.target] : null;
+          if (tp) ang = Math.atan2(tp.y - f.y, tp.x - f.x);
+          if (f.kind >= 6) {
+            // натяжение лука / рывок: по линиям предупреждения, начатым у самой лисы
+            for (const d of world.dashes) {
+              if (Math.abs(d.x - f.x) < 8 && Math.abs(d.y - f.y) < 8 && now < d.until + 80) act = Math.max(act, Math.max(0, Math.min(1, (now - d.from) / (d.until - d.from))));
+            }
+          }
+        }
+        drawFox(c, p.X, p.Y, z, f.kind, ang, now, act, now - f.hurtAt < 160 ? 1 : 0, f.hp / maxHp);
       }
+      if (this.foxMax.size > 80) for (const id of [...this.foxMax.keys()]) if (!world.isleFoxes.has(id)) this.foxMax.delete(id);
     }
     const T = world.srvNow(now);
     for (const r of world.residents) {
@@ -1268,7 +1346,7 @@ export class KingdomRenderer {
       const emo = glad && glad > now ? [0, 8, 9][Math.floor(now / 1300 + r.id) % 3] : r.st === RES_FOX ? 3 : -1;
       if (r.st === RES_FOX) {
         if (r.cell <= 0) continue;
-        const q = captivePos(r.id, r.cell);
+        const q = captivePos(r.id, r.cell, world.chapter);
         this.villager(q.x, q.y, Math.PI / 2, now, r.kid, false, true, wool, emo);
       } else if (r.st === RES_WAIT) {
         const q = waitPos(r.id);
@@ -1392,6 +1470,20 @@ export class KingdomRenderer {
     }
   }
 
+  /** Предупреждающие сектора перед ударом лапой/клинком. */
+  private coneZones(world: KingdomWorld, now: number) {
+    const cs = world.cones;
+    if (cs.length === 0) return;
+    for (let i = cs.length - 1; i >= 0; i--) if (cs[i].until + 250 < now) cs.splice(i, 1);
+    for (const cn of cs) drawCone(this.ctx, this.pointer, this.zoom, cn, now);
+  }
+
+  /** Клинки короля и стрелы лучников в полёте (поверх всего, чтобы читались). */
+  private foeShotsPass(world: KingdomWorld, now: number) {
+    if (world.foeShots.size === 0) return;
+    for (const s of world.foeShots.values()) drawFoeShot(this.ctx, this.pointer, this.zoom, s, now);
+  }
+
   private lights: (() => void)[] = [];
 
   /** Ночью в окне дома тёплый свет, а когда в доме спят - «z Z» над крышей. Рисуется после затемнения, поэтому светится. */
@@ -1436,6 +1528,7 @@ export class KingdomRenderer {
   }
 
   private warn = new Map<number, number>();
+  private foxMax = new Map<number, number>();
 
   /** Тревожный «!» над овечкой, к которой бежит похититель. */
   private alarm(x: number, y: number, now: number, left: number) {
@@ -1657,10 +1750,49 @@ export class KingdomRenderer {
     c.fill();
   }
 
+  /** Подсказка-стрелка для глав 23-25: следы и пещера, охрана, ворота, клетки, главный двор, король, лодка с освобождёнными. */
+  private storyObjective(world: KingdomWorld): { x: number; y: number } | null {
+    const ch = world.chapter;
+    if (ch < 23 || ch > 25) return null;
+    const clue = (id: number) => (world.clues >> id) & 1;
+    if (ch === 23) {
+      for (const id of [15, 16, 17, 18]) if (!clue(id)) return { x: CLUES[id].x, y: CLUES[id].y };
+      if (world.beast) return { x: world.beast.x, y: world.beast.y };
+      return { x: 1540, y: 3950 };
+    }
+    if (ch === 24) {
+      if (!clue(19)) return { x: CLUES[19].x, y: CLUES[19].y };
+      if (!(world.fort & FORT_BIT.yard)) {
+        let best: { x: number; y: number } | null = null;
+        let bd = Infinity;
+        const me = world.me;
+        for (const f of world.isleFoxes.values()) {
+          if (f.y < FORT.yard.y0 || !me) continue;
+          const d = Math.hypot(f.x - me.x, f.y - me.y);
+          if (d < bd) {
+            bd = d;
+            best = { x: f.x, y: f.y };
+          }
+        }
+        return best ?? { x: FORT.gate.x, y: FORT.yard.y0 + 140 };
+      }
+      if (!(world.fort & FORT_BIT.gate)) return { x: FORT.gate.x, y: FORT.gate.y - 24 };
+      if (!(world.fort & FORT_BIT.cages) && cageOccupiedAny(world, 3)) return { x: FORT.cagesOuter.x, y: FORT.cagesOuter.y + 70 };
+      return { x: FORT.arena.x, y: FORT.court.y0 + 40 };
+    }
+    if (!(world.beasts & 2)) return world.beast ? { x: world.beast.x, y: world.beast.y } : { x: FORT.arena.x, y: FORT.arena.y };
+    // король повержен: освобождённых - к лодке, лодку - домой
+    if (world.residents.some((r) => r.st === RES_BOAT)) return { x: BOAT_DOCK.x, y: BOAT_DOCK.y };
+    if (world.residents.some((r) => r.st === RES_WAIT)) return { x: FOX_ISLE.safe.x, y: FOX_ISLE.safe.y };
+    return null;
+  }
+
   /** Следующая цель: у кого рюкзак с нужным - к площадке; иначе к ближайшему нужному ресурсу; иначе к волку. */
   objective(world: KingdomWorld): { x: number; y: number } | null {
     const me = world.me;
     if (!me) return null;
+    const story = this.storyObjective(world);
+    if (story) return story;
     // похищенный житель: указатель на носильщика (догнать) или на логово (спасти) - важнее обычных целей
     const caps = world.captives(this.cnow || 0);
     if (caps.length) {

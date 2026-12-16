@@ -149,7 +149,21 @@ export function drawIsle(c: CanvasRenderingContext2D, P: Proj, z: number, W: num
     items.push({ d: q.x + q.y + 1, f: () => { const p = P(q.x, q.y); cage(c, p.X, p.Y + 4 * z, z, (world.foxCleared >> (cell - 1)) & 1 ? true : false); } });
   }
   // ворота крепости: закрыты
-  items.push({ d: FOX_ISLE.fortress.x + FOX_ISLE.fortress.y, f: () => {
+  if (world.chapter >= 23) items.push({ d: FOX_ISLE.fortress.x + FOX_ISLE.fortress.y, f: () => {
+    // путь через лес открыт: два каменных столба с красными флагами, между ними тропа к мосту на юг, указатель
+    const p = P(FOX_ISLE.fortress.x, FOX_ISLE.fortress.y + 40);
+    for (const dx of [-62, 62]) {
+      const q = P(FOX_ISLE.fortress.x + dx * 0.7, FOX_ISLE.fortress.y + 40 - dx * 0.0);
+      c.fillStyle = "#6b6873"; c.fillRect(q.X - 9 * z, q.Y - 58 * z, 18 * z, 58 * z);
+      c.fillStyle = "#8a8791"; c.fillRect(q.X - 11 * z, q.Y - 62 * z, 22 * z, 6 * z);
+      c.fillStyle = "#c92a2a"; c.fillRect(q.X - 3 * z, q.Y - 52 * z, 14 * z, 20 * z);
+    }
+    c.strokeStyle = "#7a5230"; c.lineWidth = 3 * z;
+    c.beginPath(); c.moveTo(p.X, p.Y); c.lineTo(p.X, p.Y - 40 * z); c.stroke();
+    c.fillStyle = "#a8743f"; c.beginPath(); c.moveTo(p.X - 14 * z, p.Y - 40 * z); c.lineTo(p.X + 16 * z, p.Y - 40 * z); c.lineTo(p.X + 22 * z, p.Y - 34 * z); c.lineTo(p.X + 16 * z, p.Y - 28 * z); c.lineTo(p.X - 14 * z, p.Y - 28 * z); c.closePath(); c.fill();
+    c.fillStyle = "#3b2a1a"; c.beginPath(); c.moveTo(p.X - 6 * z, p.Y - 36 * z); c.lineTo(p.X + 12 * z, p.Y - 34 * z); c.lineTo(p.X - 6 * z, p.Y - 32 * z); c.closePath(); c.fill();
+  } });
+  else items.push({ d: FOX_ISLE.fortress.x + FOX_ISLE.fortress.y, f: () => {
     const p = P(FOX_ISLE.fortress.x, FOX_ISLE.fortress.y + 40);
     c.fillStyle = "#5a5560";
     c.fillRect(p.X - 60 * z, p.Y - 50 * z, 120 * z, 50 * z);
@@ -170,7 +184,7 @@ export function drawIsle(c: CanvasRenderingContext2D, P: Proj, z: number, W: num
 
 import { captivePos } from "./kingdomMap";
 function captive(id: number, cell: number) {
-  return captivePos(id, cell);
+  return captivePos(id, cell, 0);
 }
 
 /** Грядки огорода: пустая / вспаханная / семена / росток / растёт / урожай; политая земля темнее. */
@@ -247,11 +261,15 @@ export function drawMush(c: CanvasRenderingContext2D, P: Proj, z: number, W: num
 }
 
 const FUR = ["#e0782b", "#d9a441", "#8a4a22", "#6b4a32", "#a8662a"];
-/** Лиса: kind 0 житель, 1 торговец, 2 патруль, 3 стражник, 4 охранник пленников. Рисуем в экранных координатах. */
+const FUR_NEW: Record<number, string> = { 5: "#9a5a2a", 6: "#d9a441", 7: "#8c2f1f" };
+/**
+ * Лиса: kind 0 житель, 1 торговец, 2 патруль, 3 стражник, 4 охранник пленников, 5 со щитом, 6 лучник, 7 элитная охрана.
+ * Для лучника `hit` - доля натяжения лука (0..1), для элиты - доля рывка. Рисуем в экранных координатах.
+ */
 export function drawFox(c: CanvasRenderingContext2D, X: number, Y: number, z: number, kind: number, ang: number, now: number, hit = 0, hurt = 0, hpFrac = 1) {
-  const r = 11 * z;
-  const fur = kind === 3 ? FUR[2] : kind === 4 ? FUR[3] : kind === 2 ? FUR[4] : kind === 1 ? FUR[1] : FUR[0];
-  const face = Math.cos(ang) >= 0 ? 1 : -1;
+  const r = 11 * z * (kind === 7 ? 1.25 : 1);
+  const fur = FUR_NEW[kind] ?? (kind === 3 ? FUR[2] : kind === 4 ? FUR[3] : kind === 2 ? FUR[4] : kind === 1 ? FUR[1] : FUR[0]);
+  const face = (kind >= 5 ? Math.cos(ang) - Math.sin(ang) : Math.cos(ang)) >= 0 ? 1 : -1;
   c.save();
   c.translate(X, Y);
   c.fillStyle = "rgba(20,30,20,0.22)";
@@ -299,6 +317,69 @@ export function drawFox(c: CanvasRenderingContext2D, X: number, Y: number, z: nu
     c.fillRect(-r * 0.3, -r * 1.0 + bob, r * 0.8, r * 0.5);
     c.fillStyle = "#e8c050";
     c.fillRect(r * 0.45, -r * 1.75 + bob, r * 0.7, r * 0.2);
+  } else if (kind === 5) {
+    // лиса со щитом: круглый деревянный щит с железным ободом спереди (по взгляду), на голове лёгкий шлем
+    c.fillStyle = "#8c8f98";
+    c.beginPath(); c.ellipse(r * 0.8, -r * 1.62 + bob, r * 0.5, r * 0.22, 0, Math.PI, 0); c.fill();
+    const sx = r * 1.55, sy = -r * 0.85 + bob;
+    c.fillStyle = "#9b6a3a";
+    c.beginPath(); c.ellipse(sx, sy, r * 0.62, r * 1.0, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = "rgba(60,36,16,0.55)";
+    c.lineWidth = 1.2 * z;
+    for (const dx of [-0.25, 0, 0.25]) { c.beginPath(); c.moveTo(sx + dx * r, sy - r * 0.92); c.lineTo(sx + dx * r, sy + r * 0.92); c.stroke(); }
+    c.strokeStyle = "#a9afb8";
+    c.lineWidth = 2.4 * z;
+    c.beginPath(); c.ellipse(sx, sy, r * 0.62, r * 1.0, 0, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = "#c9ced6";
+    c.beginPath(); c.arc(sx, sy, r * 0.2, 0, Math.PI * 2); c.fill();
+    const bash = hit > 0 ? Math.sin(hit * 6) * 0.25 * r : 0;
+    c.strokeStyle = "#d8dce2";
+    c.lineWidth = 2 * z;
+    c.beginPath(); c.moveTo(r * 0.1, -r * 0.5 + bob); c.lineTo(r * 0.9 + bash, -r * 0.2 + bob); c.stroke();
+  } else if (kind === 6) {
+    // лучник: зелёный капюшон, лук перед собой; натяжение растёт, пока цель в прицеле
+    c.fillStyle = "#3f7a3a";
+    c.beginPath(); c.moveTo(r * 0.35, -r * 1.45 + bob); c.lineTo(r * 0.75, -r * 2.2 + bob); c.lineTo(r * 1.3, -r * 1.35 + bob); c.closePath(); c.fill();
+    c.fillStyle = "#6b4526";
+    c.fillRect(-r * 0.6, -r * 1.25 + bob, r * 0.5, r * 0.9);
+    const pull = Math.max(0, Math.min(1, hit));
+    const bx = r * 1.6, by = -r * 0.95 + bob;
+    c.strokeStyle = "#7a4f2a";
+    c.lineWidth = 2.4 * z;
+    c.beginPath(); c.arc(bx - r * 0.35, by, r * 0.95, -1.05, 1.05); c.stroke();
+    const tx = bx + Math.cos(-1.05) * r * 0.95 - r * 0.35, ty1 = by + Math.sin(-1.05) * r * 0.95, ty2 = by + Math.sin(1.05) * r * 0.95;
+    const hx = bx - r * 0.35 + r * 0.1 - pull * r * 0.9;
+    c.strokeStyle = "rgba(240,230,200,0.9)";
+    c.lineWidth = 1.1 * z;
+    c.beginPath(); c.moveTo(tx, ty1); c.lineTo(hx, by); c.lineTo(tx, ty2); c.stroke();
+    if (pull > 0.05) {
+      c.strokeStyle = "#7a5230";
+      c.lineWidth = 1.8 * z;
+      c.beginPath(); c.moveTo(hx, by); c.lineTo(bx + r * 0.8, by); c.stroke();
+      c.fillStyle = "#cfd3da";
+      c.beginPath(); c.moveTo(bx + r * 1.05, by); c.lineTo(bx + r * 0.75, by - r * 0.15); c.lineTo(bx + r * 0.75, by + r * 0.15); c.closePath(); c.fill();
+    }
+  } else if (kind === 7) {
+    // элита: тёмно-красные латы с золотой отделкой, шлем с гребнем, большой меч; в рывке наклоняется вперёд
+    c.fillStyle = "#6a2a24";
+    c.beginPath(); c.ellipse(0, -r * 0.7 + bob, r * 0.98, r * 0.66, 0, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = "#e8c050";
+    c.lineWidth = 1.6 * z;
+    c.beginPath(); c.ellipse(0, -r * 0.7 + bob, r * 0.98, r * 0.66, 0, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = "#9aa0a8";
+    c.beginPath(); c.ellipse(r * 0.45, -r * 1.05 + bob, r * 0.38, r * 0.3, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "#8c8f98";
+    c.beginPath(); c.ellipse(r * 0.8, -r * 1.62 + bob, r * 0.62, r * 0.3, 0, Math.PI, 0); c.fill();
+    c.fillRect(r * 0.2, -r * 1.64 + bob, r * 1.2, r * 0.12);
+    c.fillStyle = "#c92a2a";
+    c.beginPath(); c.moveTo(r * 0.55, -r * 1.9 + bob); c.quadraticCurveTo(r * 0.1, -r * 2.5 + bob, -r * 0.35, -r * 2.0 + bob); c.quadraticCurveTo(r * 0.1, -r * 2.05 + bob, r * 0.85, -r * 1.78 + bob); c.closePath(); c.fill();
+    const lunge = Math.max(hit, 0);
+    c.strokeStyle = "#e1e5ea";
+    c.lineWidth = 3 * z;
+    c.beginPath(); c.moveTo(r * 1.1, -r * 0.5 + bob); c.lineTo(r * (2.2 + lunge * 0.6), -r * (1.6 - lunge * 0.9) + bob); c.stroke();
+    c.strokeStyle = "#e8c050";
+    c.lineWidth = 2.4 * z;
+    c.beginPath(); c.moveTo(r * 1.0, -r * 0.62 + bob); c.lineTo(r * 1.3, -r * 0.4 + bob); c.stroke();
   }
   c.restore();
   if (hpFrac < 1) {

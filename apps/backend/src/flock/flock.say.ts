@@ -9,6 +9,7 @@ export type SayReject = 'type' | 'empty' | 'profanity';
 export type SayResult = { ok: true; text: string } | { ok: false; reason: SayReject };
 
 // керівні символи, невидимі форматувальні (нульової ширини, bidi) і заміна
+// eslint-disable-next-line no-control-regex, no-irregular-whitespace
 const CONTROL = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠-⁤﻿]/g;
 const URL_RE =
   /(?:https?:\/\/|ftp:\/\/|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|ua|ru|su|me|gg|ly|co|info|biz|xyz|app|dev|tv|by|pl|de|uk|eu|fm|cc|to|tk|online|site|click|top|link|shop)\b(?:\/\S*)?/gi;

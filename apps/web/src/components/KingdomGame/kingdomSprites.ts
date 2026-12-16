@@ -1,4 +1,4 @@
-import { BOAT_BERTHS, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
+import { BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
 
 /**
  * Процедурні спрайти «Королівства»: деревʼя, пеньки, каміння, будинки, острів-земля. Усе малюється один раз у offscreen-canvas
@@ -1137,8 +1137,10 @@ export function islandSprite(terr: number, seed: number, homePier = false): Laye
   const rr = P(R.x1, R.y0);
   const tl = P(R.x0, R.y0);
   const earth = g.createLinearGradient(0, ll[1], 0, bb[1] + thick);
-  earth.addColorStop(0, "#8b6a45");
-  earth.addColorStop(1, "#5d452c");
+  const forest = terr === FOREST.territory;
+  const fort = terr === FORT.territory;
+  earth.addColorStop(0, fort ? "#7b7782" : forest ? "#6e5538" : "#8b6a45");
+  earth.addColorStop(1, fort ? "#4b4853" : forest ? "#4a3822" : "#5d452c");
   g.fillStyle = earth;
   g.beginPath();
   g.moveTo(tl[0], tl[1]);
@@ -1160,10 +1162,10 @@ export function islandSprite(terr: number, seed: number, homePier = false): Laye
   g.closePath();
   g.fill();
   // трава
-  const dark = terr >= 5;
+  const dark = terr >= 5 && !forest && !fort;
   const grass = g.createLinearGradient(0, tl[1], 0, bb[1]);
-  grass.addColorStop(0, dark ? "#566a58" : "#8fd16a");
-  grass.addColorStop(1, dark ? "#3f4d48" : "#6bbd55");
+  grass.addColorStop(0, fort ? "#9a97a2" : forest ? "#4a7d46" : dark ? "#566a58" : "#8fd16a");
+  grass.addColorStop(1, fort ? "#797682" : forest ? "#2f5a37" : dark ? "#3f4d48" : "#6bbd55");
   diamond();
   g.fillStyle = grass;
   g.fill();
@@ -1200,7 +1202,7 @@ export function islandSprite(terr: number, seed: number, homePier = false): Laye
     const [x, y] = P(rx(), ry());
     const rad = 90 + r() * 160;
     const gr = g.createRadialGradient(x, y, 0, x, y, rad);
-    gr.addColorStop(0, r() < 0.5 ? (dark ? "rgba(30,24,50,0.30)" : "rgba(40,110,50,0.16)") : dark ? "rgba(120,100,160,0.14)" : "rgba(220,255,160,0.18)");
+    gr.addColorStop(0, r() < 0.5 ? (dark ? "rgba(30,24,50,0.30)" : forest ? "rgba(10,40,20,0.34)" : fort ? "rgba(40,36,60,0.14)" : "rgba(40,110,50,0.16)") : dark ? "rgba(120,100,160,0.14)" : forest ? "rgba(120,160,70,0.14)" : fort ? "rgba(255,255,255,0.1)" : "rgba(220,255,160,0.18)");
     gr.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = gr;
     g.beginPath();
@@ -1221,7 +1223,7 @@ export function islandSprite(terr: number, seed: number, homePier = false): Laye
   };
   if (terr === 0) dirt(SPAWN.x, SPAWN.y, 230);
   for (const s of SITES) if (s.territory === terr && s.id > 1) dirt(s.x, s.y, s.type === "castle" ? 190 : 120);
-  const tufts = Math.round((900 * w * h) / (1600 * 1600)) + 80;
+  const tufts = fort ? 0 : Math.round(((forest ? 1400 : 900) * w * h) / (1600 * 1600)) + 80;
   for (let i = 0; i < tufts; i++) {
     const [x, y] = P(rx(), ry());
     g.strokeStyle = r() < 0.5 ? (dark ? "rgba(30,50,40,0.5)" : "rgba(40,120,40,0.35)") : dark ? "rgba(150,170,150,0.3)" : "rgba(200,255,140,0.4)";
@@ -1234,7 +1236,7 @@ export function islandSprite(terr: number, seed: number, homePier = false): Laye
     g.stroke();
   }
   const flowers = dark ? ["#b08ad8", "#d0a0e8", "#8a6ac0", "#c8b0e8"] : ["#fff3b0", "#ffd0e0", "#ffffff", "#ffc8a0"];
-  const nf = Math.round((130 * w * h) / (1600 * 1600)) + 20;
+  const nf = fort ? 0 : Math.round(((forest ? 40 : 130) * w * h) / (1600 * 1600)) + (forest ? 6 : 20);
   for (let i = 0; i < nf; i++) {
     const [x, y] = P(rx(), ry());
     g.fillStyle = flowers[Math.floor(r() * flowers.length)];
@@ -1246,12 +1248,15 @@ export function islandSprite(terr: number, seed: number, homePier = false): Laye
     g.arc(x, y, 1, 0, Math.PI * 2);
     g.fill();
   }
+  if (forest) forestDecor(g, r);
+  if (fort) fortDecor(g);
   g.restore();
   diamond();
-  g.strokeStyle = "rgba(255,255,255,0.4)";
+  g.strokeStyle = fort ? "rgba(60,56,70,0.6)" : "rgba(255,255,255,0.4)";
   g.lineWidth = 3;
   g.stroke();
   // забор по периметру (чёткая граница, за неё не выйти) с проёмами под мосты
+  if (fort) return { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
   const gaps = fenceGaps(terr, homePier);
   const IN = FENCE_IN;
   const gapsOf = (edge: string) => gaps.filter((x) => x.edge === edge);
@@ -1265,6 +1270,160 @@ export function islandSprite(terr: number, seed: number, homePier = false): Laye
   edge("e", [R.x1 - IN, R.y0 + IN], [R.x1 - IN, R.y1 - IN], R.y0 + IN);
   edge("s", [R.x0 + IN, R.y1 - IN], [R.x1 - IN, R.y1 - IN], R.x0 + IN);
   return { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
+}
+
+/** Лесная земля главы 23: тропа к пещере, подстилка из листьев, папоротники, следы медведя у мест из `CLUES`. */
+function forestDecor(g: CanvasRenderingContext2D, r: () => number) {
+  // подстилка
+  for (let i = 0; i < 160; i++) {
+    const R = TERRITORIES[FOREST.territory].rect;
+    const [x, y] = P(R.x0 + r() * (R.x1 - R.x0), R.y0 + r() * (R.y1 - R.y0));
+    g.fillStyle = ["rgba(150,110,50,0.35)", "rgba(190,140,60,0.3)", "rgba(80,50,25,0.3)", "rgba(40,80,40,0.35)"][Math.floor(r() * 4)];
+    g.beginPath();
+    g.ellipse(x, y, 4 + r() * 6, 2 + r() * 3, r() * 3, 0, Math.PI * 2);
+    g.fill();
+  }
+  // папоротники
+  for (let i = 0; i < 70; i++) {
+    const R = TERRITORIES[FOREST.territory].rect;
+    const [x, y] = P(R.x0 + 40 + r() * (R.x1 - R.x0 - 80), R.y0 + 40 + r() * (R.y1 - R.y0 - 80));
+    g.strokeStyle = r() < 0.5 ? "rgba(60,130,60,0.7)" : "rgba(90,150,70,0.7)";
+    g.lineWidth = 1.6;
+    for (let k = -2; k <= 2; k++) {
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + k * 3, y - 6, x + k * 6, y - 4 - (3 - Math.abs(k)) * 2);
+      g.stroke();
+    }
+  }
+  // тропа
+  const pts = FOREST_TRAIL.map(([x, y]) => P(x, y));
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  for (const [w, col] of [[36, "rgba(96,70,40,0.6)"], [28, "rgba(150,112,70,0.85)"], [16, "rgba(176,138,90,0.8)"]] as [number, string][]) {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.beginPath();
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.stroke();
+  }
+  // следы медведя: пары лап вдоль тропы к пещере, крупнее ближе к пещере
+  const paw = (wx: number, wy: number, a: number, k: number) => {
+    const [x, y] = P(wx, wy);
+    g.save();
+    g.translate(x, y);
+    g.scale(1, 0.5);
+    g.rotate(a);
+    g.fillStyle = "rgba(48,32,20,0.78)";
+    g.beginPath();
+    g.ellipse(0, 0, 7 * k, 6 * k, 0, 0, Math.PI * 2);
+    g.fill();
+    for (let t = -1.5; t <= 1.5; t++) {
+      g.beginPath();
+      g.ellipse(9 * k, t * 4 * k, 2.4 * k, 2.2 * k, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = "rgba(235,220,190,0.8)";
+      g.lineWidth = 0.9;
+      g.beginPath();
+      g.moveTo(11 * k, t * 4 * k);
+      g.lineTo(14 * k, t * 4.4 * k);
+      g.stroke();
+    }
+    g.restore();
+  };
+  let acc = 0;
+  for (let i = 0; i + 1 < FOREST_TRAIL.length; i++) {
+    const [ax, ay] = FOREST_TRAIL[i];
+    const [bx, by] = FOREST_TRAIL[i + 1];
+    const len = Math.hypot(bx - ax, by - ay);
+    const ux = (bx - ax) / len;
+    const uy = (by - ay) / len;
+    for (let d = 20; d < len; d += 34) {
+      acc++;
+      const side = acc % 2 ? 1 : -1;
+      const wx = ax + ux * d - uy * side * 9;
+      const wy = ay + uy * d + ux * side * 9;
+      // дальше по тропе - больше следов (медведь ближе)
+      const near = Math.min(1, acc / 16);
+      paw(wx, wy, Math.atan2((ux + uy) * ISO_Y * 2, (ux - uy) * ISO_X), 0.6 + near * 0.45);
+    }
+  }
+  // отпечатки в местах улик: большая свежая лапа в стороне от тропы
+  for (const cl of CLUES) {
+    if (cl.chapter !== 23 || cl.id === 18) continue;
+    paw(cl.x + 26, cl.y + 6, 0.2, 1.5);
+    paw(cl.x + 54, cl.y - 8, 0.1, 1.5);
+  }
+}
+
+/** Двор крепости: каменные плиты, красная дорожка от входа к трону, тёмные полосы под стенами. */
+function fortDecor(g: CanvasRenderingContext2D) {
+  const R = TERRITORIES[FORT.territory].rect;
+  // плиты 50x50
+  for (let x = R.x0; x < R.x1; x += 50) {
+    for (let y = R.y0; y < R.y1; y += 50) {
+      const [a0, a1] = P(x, y);
+      const [b0, b1] = P(x + 50, y);
+      const [c0, c1] = P(x + 50, y + 50);
+      const [d0, d1] = P(x, y + 50);
+      const k = (((x / 50) * 7 + (y / 50) * 13) % 5) / 5;
+      g.fillStyle = `rgba(${k > 0.5 ? "255,255,255" : "30,26,40"},${0.03 + k * 0.05})`;
+      g.beginPath();
+      g.moveTo(a0, a1);
+      g.lineTo(b0, b1);
+      g.lineTo(c0, c1);
+      g.lineTo(d0, d1);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = "rgba(40,36,52,0.22)";
+      g.lineWidth = 1;
+      g.stroke();
+    }
+  }
+  // полосы под стенами
+  const band = (x0: number, y0: number, x1: number, y1: number) => {
+    const [a0, a1] = P(x0, y0);
+    const [b0, b1] = P(x1, y0);
+    const [c0, c1] = P(x1, y1);
+    const [d0, d1] = P(x0, y1);
+    g.fillStyle = "rgba(30,26,40,0.28)";
+    g.beginPath();
+    g.moveTo(a0, a1);
+    g.lineTo(b0, b1);
+    g.lineTo(c0, c1);
+    g.lineTo(d0, d1);
+    g.closePath();
+    g.fill();
+  };
+  band(R.x0, R.y0, R.x1, R.y0 + 40);
+  band(R.x0, R.y1 - 40, R.x1, R.y1);
+  band(R.x0, R.y0, R.x0 + 40, R.y1);
+  band(R.x1 - 40, R.y0, R.x1, R.y1);
+  band(R.x0, FORT.gate.y - 20, R.x1, FORT.gate.y + 20);
+  // красная дорожка: от моста через двор к воротам и дальше к трону
+  const path: [number, number][] = [[1500, 4220], [1500, 4330], [1550, 4420], [1550, 4520], [1550, 4660], [1550, 4740]];
+  g.lineCap = "butt";
+  g.lineJoin = "round";
+  for (const [w, col] of [[30, "#d8b04a"], [24, "#8f1d1d"], [14, "#a82424"]] as [number, string][]) {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.beginPath();
+    path.forEach(([x, y], i) => {
+      const [px, py] = P(x, y);
+      if (i) g.lineTo(px, py);
+      else g.moveTo(px, py);
+    });
+    g.stroke();
+  }
+  // тёмный круг арены в главном дворе
+  const [ax, ay] = P(FORT.arena.x, FORT.arena.y);
+  const ar = g.createRadialGradient(ax, ay, 10, ax, ay, 190);
+  ar.addColorStop(0, "rgba(60,30,40,0.35)");
+  ar.addColorStop(1, "rgba(60,30,40,0)");
+  g.fillStyle = ar;
+  g.beginPath();
+  g.ellipse(ax, ay, 190, 95, 0, 0, Math.PI * 2);
+  g.fill();
 }
 
 /** Деревянный мост между островами. */

@@ -35,6 +35,7 @@ function attackable(world: FlockWorld, o: Player | undefined): o is Player {
  * напасти, - спершу в пространственій сітці навколо (aggroRadius), інакше біжить до найближчого такого гравця на карті.
  * Лави не боїться (стежить лише за ціллю), ділитися й кидати не вміє. Між думками їде за попереднім напрямком.
  */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function thinkMonster(world: FlockWorld, p: Player, _rng: Rng) {
   const brain = p.brain as MonsterBrain | undefined;
   if (!brain) return;

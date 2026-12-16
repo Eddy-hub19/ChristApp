@@ -3529,7 +3529,12 @@
       "gather": "Gather",
       "weaponBow": "Switch to bow",
       "weaponSword": "Switch to sword",
-      "shoot": "Shoot"
+      "shoot": "Shoot",
+      "openGate": "Open the gate",
+      "boss": {
+        "bear": "Lord of the Forest",
+        "king": "The Fox King"
+      }
     },
     "task": {
       "house": "Build the first house",
@@ -3595,7 +3600,20 @@
       "homeAgain": "A sheep is home!",
       "sheared": "Wool collected",
       "boatReturn": "An abandoned boat is sailing back to the dock",
-      "noArrows": "Out of arrows"
+      "noArrows": "Out of arrows",
+      "beastWake0": "A huge bear came out of the cave!",
+      "beastWake1": "The Fox King steps forward!",
+      "beastDown0": "The bear is defeated! The way to the fortress is open.",
+      "beastDown1": "The Fox King is defeated!",
+      "beastReset": "The beast has healed. Regroup and try again.",
+      "beastPhase0": "The bear is enraged: faster and fiercer!",
+      "beastPhase1": "The king changes tactics!",
+      "beastPhase2": "The king sets traps and throws blades!",
+      "beastPhase3": "The king is furious: faster and striking in combos!",
+      "gateOpen": "The fortress gate is open!",
+      "courtReached": "You are in the main courtyard. The Fox King is near!",
+      "surrender": "The guards have laid down their weapons.",
+      "yardCleared": "The fortress yard is clear! Open the gate."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3703,6 +3721,18 @@
         "22": {
           "title": "The Kingdom Reborn",
           "goal": "Build a garden, grow a harvest, get wool and prepare supplies"
+        },
+        "23": {
+          "title": "Lord of the Forest",
+          "goal": "Find the bear tracks in the dense forest, reach the cave and defeat the lord of the forest"
+        },
+        "24": {
+          "title": "The Fox Fortress",
+          "goal": "Defeat the guards, open the gate, free the prisoners and reach the main courtyard"
+        },
+        "25": {
+          "title": "The Fox King",
+          "goal": "Defeat the Fox King and ferry the freed villagers home by boat"
         }
       },
       "goals": "Chapter tasks",
@@ -3735,7 +3765,9 @@
       "4": "Fruit island",
       "5": "Dark forest",
       "6": "Cursed land",
-      "7": "Fox Island"
+      "7": "Fox Island",
+      "8": "Dense Forest",
+      "9": "Fox Fortress"
     },
     "goal": {
       "build": "Build: {name}",
@@ -3775,7 +3807,14 @@
       "stat_plant": "Plant crops",
       "stat_watered": "Water the crops",
       "stat_harvest": "Harvest",
-      "stat_wool": "Get wool"
+      "stat_wool": "Get wool",
+      "beast0": "Defeat the bear",
+      "beast1": "Defeat the Fox King",
+      "fort1": "Defeat the yard guards",
+      "fort2": "Open the gate",
+      "fort4": "Free the prisoners by the wall",
+      "fort8": "Reach the main courtyard",
+      "fort16": "Bring the freed villagers home"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -3816,7 +3855,14 @@
       "stat_plant": "Open the garden: till a bed with the hoe and sow seeds.",
       "stat_watered": "Draw water at the well and water the planted beds with the can.",
       "stat_harvest": "Wait for ripening (plants grow only on watered soil) and harvest.",
-      "stat_wool": "Make shears at the garden and shear an adult sheep."
+      "stat_wool": "Make shears at the garden and shear an adult sheep.",
+      "beast0": "The bear is strong but slow: leave the red zones and strike when he misses. The bow keeps him at range, the shield softens the paw swipe.",
+      "beast1": "The king warns of every blow with a red zone. Do not stand in it; strike or shoot between attacks. A shield will not save you from everything.",
+      "fort1": "Hit shield foxes from behind and reach the archers with your sword or arrows. The guard by the wall is the toughest.",
+      "fort2": "When the yard is clear, go to the gate and press \"Open the gate\".",
+      "fort4": "Behind the gate there are cages by the wall. Open them: the freed villagers will wait for a boat.",
+      "fort8": "Walk through the gate into the main courtyard: the king is waiting there.",
+      "fort16": "The freed villagers wait on the fox shore. Bring a boat, load them and unload at the home dock."
     },
     "done": {
       "title": "Chapter {n} complete!",
@@ -3851,7 +3897,10 @@
       "story19": "The island is not empty: the foxes have a market, cages and guards.",
       "story20": "The cages are open. The freed sheep must be taken home at once.",
       "story21": "The sheep are home again. The kingdom comes alive.",
-      "story22": "The rest of the sheep are locked in the fox fortress. You will set out for them soon."
+      "story22": "The rest of the sheep are locked in the fox fortress. You will set out for them soon.",
+      "story23": "The lord of the forest is defeated and the path to the fox fortress is open. Now to go in where the other sheep are held.",
+      "story24": "The gate is open, the yard is yours, and the main courtyard lies ahead. The Fox King is already waiting.",
+      "story25": "The Fox King is defeated, the prisoners are free and the fortress is no longer an enemy. The sheep are sailing home. On the throne lay an old sea chart: beyond the mist there are other shores, and they need help too. To be continued."
     },
     "partner": {
       "show": "Partner is away",
@@ -4161,7 +4210,12 @@
       "clue11": "Our sheep are locked in cages behind the fence! Guards are close.",
       "clue12": "A path from the dock runs along the shore: a quick way back to the boat.",
       "clue13": "The fox market is busy: traders trade peacefully, while armed guards stand by the stalls.",
-      "clue14": "The gates of the big fortress are locked. The captives there are out of reach for now."
+      "clue14": "The gates of the big fortress are locked. The captives there are out of reach for now.",
+      "clue15": "A huge paw print in the soft ground. A bear passed here.",
+      "clue16": "Stripped bark and deep claw marks on the trunks. The lord of the forest marks his land.",
+      "clue17": "Bones and tufts of fur. The den is near, tread softly.",
+      "clue18": "A dark cave. Heavy breathing drifts out: the lord of the forest is home.",
+      "clue19": "Through the trees the fox fortress appears: stone walls, red flags and torches. The rest of the sheep are held there."
     },
     "chat": {
       "open": "Chat",
@@ -4206,6 +4260,23 @@
         "107": "Turquoise Tide",
         "108": "Midnight Weaver"
       }
+    },
+    "finale": {
+      "title": "The Way Home",
+      "continue": "Home!",
+      "who": {
+        "hero": "The sheep heroes",
+        "villager": "The freed villagers",
+        "king": "The Fox King"
+      },
+      "l1": "Enough. You have won. The fortress will not be your enemy again.",
+      "l2": "We do not seek revenge. We only want ours back home.",
+      "l3": "Thank you! We thought no one would ever find us.",
+      "l4": "The boats wait by the shore. Go carefully and stay together.",
+      "l5": "Our little houses, our garden, our warm fold... will we really see them again?",
+      "l6": "Take the boats. I was blind to the pain of others. But I have seen a chart: beyond the mist lie other lands.",
+      "l7": "Other lands? Then it is not over yet?",
+      "l8": "Home first, friends. Then we shall see what awaits us beyond the sea."
     }
   }
 }

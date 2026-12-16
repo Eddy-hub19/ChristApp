@@ -44,7 +44,7 @@ describe("KingdomWorld", () => {
 
   it("welcome: карта по seed + изменения узлов и площадок (wood -> w)", () => {
     const w = new KingdomWorld(welcome({ nodes: [[3, 2]] }), 0);
-    expect(w.map.nodes.length).toBe(206);
+    expect(w.map.nodes.length).toBe(249);
     expect(w.res[3]).toBe(2);
     expect(w.sites[0].have.w).toBe(2);
   });

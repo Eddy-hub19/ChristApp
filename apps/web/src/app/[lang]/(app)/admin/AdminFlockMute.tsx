@@ -36,6 +36,7 @@ export default function AdminFlockMute({ memberId }: { memberId: string }) {
       <h3 className={styles.sectionTitle}>
         {t("title")}
         <span className={until ? styles.sectionState : styles.sectionStateOff}>
+          {/* eslint-disable-next-line react-hooks/purity */}
           {until ? t("mutedUntil", { time: new Date(Date.now() + Math.max(0, until - Date.now())).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }) : t("notMuted")}
         </span>
       </h3>

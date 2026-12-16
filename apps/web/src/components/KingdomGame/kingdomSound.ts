@@ -168,3 +168,13 @@ export function playSfx(name: Sfx, now = Date.now()) {
   const rate = name === "mine" || name === "chop" ? 0.94 + Math.random() * 0.12 : 1;
   void sample("effects/" + name, "effects", false, rate, true).then(v => v?.mix(1, 0));
 }
+
+/** Синтезированный звук в канал эффектов с громкостью и панорамой (для позиционных звуков без файлов). */
+export function playSynth(draw: (c: AudioContext, out: AudioNode) => void, volume = 1, pan = 0) {
+  if (!engine || !audioReady() || !soundSettings().effects || engine.active >= 8 || volume < 0.01) return;
+  const c = engine.c, gain = c.createGain(), panner = c.createStereoPanner();
+  gain.gain.value = volume;
+  panner.pan.value = soundSettings().spatial ? pan : 0;
+  gain.connect(panner).connect(engine.effects);
+  draw(c, gain);
+}

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-var-requires */
 /**
  * Нагрузочні сценарії: скільки запитів до БД і CPU коштує "Отара", чат і кінотеатр.
  * Клієнти повторюють поведінку фронтенду (heartbeat presence 20 с, activity 15 с, HTTP-опитування 30/45/60 с, ввід "Отари" 10/с).
@@ -374,7 +375,7 @@ const scenarios: Record<string, (c: Ctx) => Promise<void>> = {
     for (const u of seed.users.slice(0, 2)) await chatClient(u);
   },
   async flock2({ seed }) {
-    for (const [i, u] of seed.users.slice(0, 2).entries()) {
+    for (const u of seed.users.slice(0, 2)) {
       const s = await chatClient(u);
       activity(s, seed.dm[0], 'flock');
       await flockClient(u);
