@@ -606,7 +606,7 @@ export const jobSlots = (level: number): number => 1 + Math.max(1, level);
 
 /** 1.2: эмоции. По сети идёт только номер (0..count-1); картинки берёт клиент. Лимит частоты на игрока. */
 /** Текстовый чат: последние `keep` сообщений живут только в памяти комнаты. */
-export const CHAT = { max: 250, keep: 50, cooldownMs: 700 } as const;
+export const CHAT = { max: 250, keep: 50, cooldownMs: 700, typingTtlMs: 3500, typingGapMs: 200 } as const;
 export const EMOTES = { count: 16, cooldownMs: 1200, showMs: 2600 } as const;
 
 /** Колодец: за одно действие в рюкзак набирается до стольких единиц воды. */

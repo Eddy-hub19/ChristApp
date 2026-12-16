@@ -316,6 +316,70 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [shopOpen, setShopOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatText, setChatText] = useState("");
+  /** Показ набора текста: 0 выключено, 1 точки (по умолчанию), 2 живой текст (передаём черновик партнёру). */
+  const [typeMode, setTypeMode] = useState<0 | 1 | 2>(1);
+  const typeModeRef = useRef<0 | 1 | 2>(1);
+  const chatTextRef = useRef("");
+  const typingSent = useRef(false);
+  const typingAt = useRef(0);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem("kingdom.typing");
+      const m = v === "off" ? 0 : v === "text" ? 2 : 1;
+      setTypeMode(m);
+      typeModeRef.current = m;
+    } catch {
+      /* приватный режим */
+    }
+  }, []);
+  const cycleTyping = () => {
+    const next = typeMode === 1 ? 2 : typeMode === 2 ? 0 : 1;
+    setTypeMode(next);
+    typeModeRef.current = next;
+    try {
+      localStorage.setItem("kingdom.typing", next === 0 ? "off" : next === 2 ? "text" : "dots");
+    } catch {
+      /* приватный режим */
+    }
+  };
+  // индикатор набора: не чаще 4 раз в секунду, изменения объединяются; пустое поле/закрытый чат/выкл - стоп
+  useEffect(() => {
+    chatTextRef.current = chatText;
+    const stop = () => {
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      typingTimer.current = null;
+      if (typingSent.current) {
+        typingSent.current = false;
+        clientRef.current?.typing(0);
+      }
+    };
+    if (!chatOpen || typeMode === 0 || !chatText.trim()) {
+      stop();
+      return;
+    }
+    if (typingTimer.current) return;
+    const wait = Math.max(0, 250 - (performance.now() - typingAt.current));
+    typingTimer.current = setTimeout(() => {
+      typingTimer.current = null;
+      const text = chatTextRef.current;
+      const mode = typeModeRef.current;
+      if (mode === 0 || !text.trim()) return;
+      const now = performance.now();
+      // точки достаточно освежать раз в секунду
+      if (mode === 1 && typingSent.current && now - typingAt.current < 1000) return;
+      typingAt.current = now;
+      typingSent.current = true;
+      clientRef.current?.typing(mode, mode === 2 ? text : "");
+    }, wait);
+  }, [chatText, chatOpen, typeMode]);
+  useEffect(
+    () => () => {
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      if (typingSent.current) clientRef.current?.typing(0);
+    },
+    [],
+  );
   const [chatSeen, setChatSeen] = useState(0);
   const [kb, setKb] = useState(0);
   const chatEnd = useRef<HTMLDivElement | null>(null);
@@ -648,6 +712,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       lastFrame = now;
       const w = worldRef.current;
       if (w) {
+        w.showTyping = typeModeRef.current !== 0;
         w.update(now);
         ambience.update(w, now);
         campSound.update(w, now);
@@ -1838,6 +1903,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           >
             <button type="button" className={`${styles.emoteToggle} ${emoteOpen ? styles.emoteToggleOn : ""}`} title={t("hud.emote")} aria-label={t("hud.emote")} aria-expanded={emoteOpen} onClick={() => { playSfx("tap"); setEmoteOpen((v) => !v); }}>
               <span aria-hidden>😊</span>
+            </button>
+            <button type="button" className={`${styles.emoteToggle} ${typeMode ? styles.emoteToggleOn : ""}`} title={t(`chat.typing.${typeMode}`)} aria-label={t(`chat.typing.${typeMode}`)} onClick={() => { playSfx("tap"); cycleTyping(); }}>
+              <span aria-hidden className={styles.typeIcon}>{typeMode === 0 ? "⊘" : typeMode === 1 ? "···" : "Aa"}</span>
             </button>
             <input
               value={chatText}

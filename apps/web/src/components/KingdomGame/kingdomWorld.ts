@@ -254,6 +254,9 @@ export interface SnapshotMsg {
   e?: (string | number)[][];
 }
 
+/** Сколько мс показываем индикатор без новых обновлений (сервер гасит через 3.5 с). */
+export const TYPING_MS = 3000;
+
 export interface PlayerView {
   slot: number;
   name: string;
@@ -695,6 +698,10 @@ export class KingdomWorld {
   /** Чат: последние 50 сообщений, пузырьки над овечками (4 с), счётчик чужих сообщений для индикатора. */
   chat: { slot: number; text: string }[] = [];
   bubbles = new Map<number, { text: string; until: number }>();
+  /** Набор текста: 1 точки, 2 живой текст; когда началось/последний раз обновилось (мс клиента). Только в памяти. */
+  typing = new Map<number, { mode: number; text: string; since: number; until: number }>();
+  /** Свой режим показа: при «выключено» чужие индикаторы тоже не показываем. */
+  showTyping = true;
   chatOther = 0;
   popCapServer = 0;
   /** Стражники, здоровье строений обороны (-1 нет), осада и затемнение ночи (0..1, плавно). */
@@ -1071,6 +1078,7 @@ export class KingdomWorld {
     if (!p) this.ensurePlayer(m.i, m.name ?? "", m.skin ?? 0, m.online, m.body ?? 0);
     else {
       p.online = m.online;
+      if (!m.online) this.typing.delete(m.i);
       if (m.name !== undefined) p.name = m.name;
       if (m.skin !== undefined) p.skin = m.skin;
       if (m.body !== undefined) p.body = m.body;
@@ -1683,7 +1691,18 @@ export class KingdomWorld {
         if (p) p.guard = e[2] === 1;
         break;
       }
-      case "Fl": {
+      case "Ty": {
+        const slot = e[1] as number;
+        const mode = e[2] as number;
+        if (mode !== 1 && mode !== 2) {
+          this.typing.delete(slot);
+          break;
+        }
+        const old = this.typing.get(slot);
+        this.typing.set(slot, { mode, text: mode === 2 && typeof e[3] === "string" ? e[3].slice(0, 250) : "", since: old ? old.since : now, until: now + TYPING_MS });
+        break;
+      }
+      case "Wf": {
         const p = this.players[e[1] as number];
         if (p) this.setFlying(p, e[2] === 1, now);
         break;
@@ -1757,6 +1776,7 @@ export class KingdomWorld {
         this.chat.push({ slot, text });
         if (this.chat.length > 50) this.chat.shift();
         this.bubbles.set(slot, { text, until: now + 4000 });
+        this.typing.delete(slot);
         if (slot !== this.you) this.chatOther++;
         break;
       }

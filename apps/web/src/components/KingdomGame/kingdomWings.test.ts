@@ -32,3 +32,22 @@ describe("VIP-крылья (клиент)", () => {
     expect(WINGS.maxMs).toBe(15000);
   });
 });
+
+describe("индикатор набора (мир)", () => {
+  it("Ty задаёт точки/текст, Ch и стоп убирают", async () => {
+    const { KingdomWorld } = await import("./kingdomWorld");
+    const w = Object.create(KingdomWorld.prototype) as any;
+    w.typing = new Map();
+    w.bubbles = new Map();
+    w.chat = [];
+    w.applyEvent(["Ty", 1, 1, ""], 100);
+    expect(w.typing.get(1)).toMatchObject({ mode: 1, text: "" });
+    w.applyEvent(["Ty", 1, 2, "привет"], 400);
+    expect(w.typing.get(1)).toMatchObject({ mode: 2, text: "привет", since: 100 });
+    w.applyEvent(["Ty", 1, 0, ""], 500);
+    expect(w.typing.has(1)).toBe(false);
+    w.applyEvent(["Ty", 0, 1, ""], 600);
+    w.applyEvent(["Ch", 0, "hi"], 700);
+    expect(w.typing.has(0)).toBe(false);
+  });
+});

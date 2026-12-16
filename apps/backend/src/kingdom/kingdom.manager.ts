@@ -361,6 +361,12 @@ export class KingdomManager {
     return c ? c.live.room.chat(c.uid, text) : 'bad';
   }
 
+  /** Набор текста: `[mode, text?]`; только участникам королевства игрока (событие уходит снапшотом его комнаты). */
+  typing(connKey: string, mode: unknown, text?: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.typing(c.uid, mode, text) : 'bad';
+  }
+
   emote(connKey: string, id: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.emote(c.uid, id) : 'bad';

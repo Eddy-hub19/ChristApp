@@ -224,6 +224,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("sr", [id]);
   }
 
+  /** Набор текста: 0 стоп, 1 точки, 2 живой текст (только если автор сам включил). */
+  typing(mode: 0 | 1 | 2, text = "") {
+    if (this.socket.connected && this.joined) this.socket.emit("ty", mode === 2 ? [2, text.slice(0, 250)] : [mode]);
+  }
+
   /** Сообщение чата (до 250 знаков; лимиты и чистку делает сервер). */
   chat(text: string) {
     if (this.socket.connected && this.joined) this.socket.emit("ch", text.slice(0, 250));

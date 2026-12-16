@@ -1247,7 +1247,7 @@ export class KingdomRoom {
     if (T < p.flyCdUntil) return 'cooldown';
     p.flyUntil = T + WINGS.maxMs;
     p.guard = false;
-    this.emit('Fl', this.slotIndex(p), 1);
+    this.emit('Wf', this.slotIndex(p), 1);
     this.posDirty = true;
     return 'ok';
   }
@@ -1278,7 +1278,7 @@ export class KingdomRoom {
       const ny = SITES[i].y + (dy / (d || 1)) * R;
       if (insideRects(nx, ny, this.walk)) [p.x, p.y] = [nx, ny];
     }
-    this.emit('Fl', this.slotIndex(p), 0);
+    this.emit('Wf', this.slotIndex(p), 0);
     this.posDirty = true;
   }
 
@@ -1286,9 +1286,11 @@ export class KingdomRoom {
   removePlayer(uid: string): boolean {
     const i = this.slotOf(uid);
     if (i < 0) return false;
+    this.clearTyping(i);
     this.dropSeat(this.players[i]);
     this.leaveCart(this.players[i]);
     this.players.splice(i, 1);
+    this.typingUntil = [0, 0];
     this.dirty = true;
     return true;
   }
@@ -1300,6 +1302,7 @@ export class KingdomRoom {
     if (!online) {
       p.pw = 0;
       p.guard = false;
+      this.clearTyping(this.slotIndex(p));
       this.endFlight(p, this.time);
       this.dropSeat(p);
       this.leaveCart(p);
@@ -1345,6 +1348,7 @@ export class KingdomRoom {
     this.tick++;
     const T = this.time;
     this.regrow(T);
+    this.stepTyping();
     this.stepCart(dt, T);
     for (const p of this.players) if (p.online) this.stepPlayer(p, dt, T);
     this.stepWolves(dt, T);
@@ -3998,6 +4002,44 @@ export class KingdomRoom {
 
   chatLog: [number, string][] = [];
   private chatAt = [-1e9, -1e9];
+  /** Индикатор набора текста: до какого момента (мс комнаты) активен и когда последний раз принят. Только в памяти, не сохраняется. */
+  private typingUntil = [0, 0];
+  private typingAt = [-1e9, -1e9];
+
+  /** Набор сообщения: `mode` 0 стоп, 1 точки, 2 живой текст (его передаёт только сам автор, если включил). Слишком частое игнорируется. */
+  typing(uid: string, mode: unknown, text?: unknown): UseResult {
+    const slot = this.slotOf(uid);
+    const p = this.players[slot];
+    if (!p || !p.online || (mode !== 0 && mode !== 1 && mode !== 2)) return 'bad';
+    if (mode === 0) {
+      this.clearTyping(slot);
+      return 'ok';
+    }
+    let clean = '';
+    if (mode === 2) {
+      if (typeof text !== 'string') return 'bad';
+      // eslint-disable-next-line no-control-regex
+      clean = text.replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, CHAT.max);
+      if (!clean.trim()) {
+        this.clearTyping(slot);
+        return 'ok';
+      }
+    }
+    if (this.time < this.typingAt[slot] + CHAT.typingGapMs) return 'cooldown';
+    this.typingAt[slot] = this.time;
+    this.typingUntil[slot] = this.time + CHAT.typingTtlMs;
+    this.emit('Ty', slot, mode, clean);
+    return 'ok';
+  }
+
+  private clearTyping(slot: number) {
+    if (this.typingUntil[slot] > 0) this.emit('Ty', slot, 0, '');
+    this.typingUntil[slot] = 0;
+  }
+
+  private stepTyping() {
+    for (let i = 0; i < this.players.length; i++) if (this.typingUntil[i] > 0 && this.time >= this.typingUntil[i]) this.clearTyping(i);
+  }
 
   /** Сообщение чата: чистим от управляющих символов, до CHAT.max знаков, раз в cooldownMs; хранится только в памяти. */
   chat(uid: string, text: unknown): UseResult {
@@ -4009,6 +4051,7 @@ export class KingdomRoom {
     if (!clean) return 'bad';
     if (this.time < this.chatAt[slot] + CHAT.cooldownMs) return 'cooldown';
     this.chatAt[slot] = this.time;
+    this.clearTyping(slot);
     this.chatLog.push([slot, clean]);
     if (this.chatLog.length > CHAT.keep) this.chatLog.shift();
     this.emit('Ch', slot, clean);

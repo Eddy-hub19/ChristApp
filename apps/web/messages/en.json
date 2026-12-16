@@ -4251,6 +4251,7 @@
       "close": "Close chat",
       "empty": "No messages yet",
       "placeholder": "Message…",
+      "typing": { "0": "Typing indicator: off", "1": "Typing indicator: dots", "2": "Typing indicator: live text (your partner sees your draft)" },
       "send": "Send",
       "unread": "Unread: {n}"
     },

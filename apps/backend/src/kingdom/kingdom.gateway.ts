@@ -317,6 +317,13 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok' && code !== 'cooldown') c.emit('ue', { c: code });
   }
 
+  /** Набор сообщения: `[0|1|2, text?]` (стоп / точки / живой текст). Не сохраняется нигде. */
+  @SubscribeMessage('ty')
+  typing(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const a = Array.isArray(b) ? b : [];
+    this.manager.typing(c.id, a[0], a[1]);
+  }
+
   @SubscribeMessage('y')
   eat(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const code = this.manager.eat(c.id, b);
