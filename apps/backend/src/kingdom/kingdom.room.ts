@@ -27,8 +27,10 @@ import {
   BOAT,
   BOAT_BERTHS,
   BOAT_DOCK,
-  FOX_BERTHS,
   BOATS,
+  FOX_BERTHS,
+  FOX_PIER,
+  PIER,
   BOW,
   SHIELD,
   GEAR_BOW,
@@ -2199,7 +2201,12 @@ export class KingdomRoom {
     const obstacles = this.boatObstacles();
     const r = obstacles.find((rect) => insideRects(x, y, [rect]));
     if (!r) return { x, y, ang };
-    // Старые лодки под новым настилом сдвигаются к ближайшей свободной воде.
+    // Старые стоянки под новым настилом переносим к свободному швартовочному столбику на той же стороне.
+    const pier = r.y0 < PIER.y0 ? PIER : FOX_PIER;
+    const berths = pier === PIER ? BOAT_BERTHS : FOX_BERTHS;
+    const berth = berths.find((br) => Math.abs(br.y - y) <= 24 &&
+      (x === pier.x || Math.sign(br.x - pier.x) === Math.sign(x - pier.x)) && this.berthFree(br));
+    if (berth) return berth;
     const adjacent = [
       { x: r.x1 + 2, y, ang: -Math.PI / 2 },
       { x: r.x0 - 2, y, ang: -Math.PI / 2 },
@@ -2412,9 +2419,10 @@ export class KingdomRoom {
       return;
     }
     // Если прямая пересекает настил, идём поперёк русла между двумя причалами.
+    const crossingY = (PIER.y1 + FOX_PIER.y0) / 2;
     b.back = boatRouteClear(b.x, b.y, br.x, br.y, obstacles)
       ? [br]
-      : [{ x: b.x, y: 2150 }, { x: br.x, y: 2150 }, br];
+      : [{ x: b.x, y: crossingY }, { x: br.x, y: crossingY }, br];
     this.emit('Br', b.id, 1);
   }
 

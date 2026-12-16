@@ -736,7 +736,6 @@ export function scaled(n: number, solo: boolean): number {
 
 /** 1.2, этап 3Б: река (судоходный канал между островами), рыбалка, лодка, сюжетные места. */
 export const NAV: Rect[] = [{ x0: 1100, y0: 1625, x1: 1740, y1: 2690 }];
-/** Место стоянки лодки сразу за причалом. */
 /** Причал: настил идёт от берега в воду вдоль оси y (x = `x`), по нему можно ходить (см. `walkRects`). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
 export const FOX_PIER = { x: 1500, y0: 2614, y1: 2756, half: 26, walkHalf: 16, shore: 2700, territory: 7, direction: -1 } as const;

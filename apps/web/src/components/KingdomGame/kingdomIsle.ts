@@ -114,7 +114,7 @@ function polyline(c: CanvasRenderingContext2D, P: Proj, z: number, pts: readonly
   c.stroke();
 }
 
-/** Поселение лисиц: тропы, домики, причал, рынок, склады, клетки, башни, ворота крепости, флаги, фонари. */
+/** Поселение лисиц: тропы, домики, рынок, склады, клетки, башни, ворота крепости, флаги, фонари. */
 export function drawIsle(c: CanvasRenderingContext2D, P: Proj, z: number, W: number, H: number, world: KingdomWorld, now: number) {
   const m = P(1550, 3000);
   if (m.X < -520 * z || m.X > W + 520 * z || m.Y < -520 * z || m.Y > H + 520 * z) return;

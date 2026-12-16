@@ -860,7 +860,7 @@ export class KingdomRenderer {
     c.translate(X, Y);
     const bs = BODY_SCALE[p.body] ?? 1;
     c.scale(bs, 0.86 * bs);
-    drawKingdomSheep(c, p.skin, r, ang, p.phase, p.moving ? 1 : 0.25, this.dpr, now / 1000);
+    drawKingdomSheep(c, p.skin, r, ang, p.phase, !seated && p.moving ? 1 : 0.25, this.dpr, now / 1000);
     c.restore();
     if (dead) {
       // призрак: только бледная овечка и подпись, без меча и рюкзака

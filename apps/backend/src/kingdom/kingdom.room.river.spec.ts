@@ -380,7 +380,8 @@ describe('лодка', () => {
     const obstacles = boatObstacles(18, true);
     expect(back.boats.map((b) => b.id)).toEqual([4, 6, 9]);
     expect(back.boats.every((b) => boatPositionClear(b.x, b.y, obstacles))).toBe(true);
-    expect(back.boats[1].y).toBe(2650);
+    expect(back.boats[0]).toMatchObject(BOAT_BERTHS[2]);
+    expect(back.boats[1]).toMatchObject(FOX_BERTHS[0]);
     expect(back.boats[2]).toMatchObject({ x: 1450, y: 2100 });
     expect(back.boats[2].ang).toBeCloseTo(137 * Math.PI / 180);
   });
@@ -444,6 +445,7 @@ describe('главы 16-18: сюжет доступен в соло и в коо
     expect(r.boardToggle('a')).toBe('ok');
     const p = r.players[0];
     expect(territoryAt(p.x, p.y)).toBe(7);
+    expect(r.boat).toMatchObject(berth);
     expect(p.y).toBeLessThan(FOX_PIER.shore);
     expect(Math.abs(p.x - FOX_PIER.x)).toBeLessThanOrEqual(FOX_PIER.walkHalf);
     run(r, 1300, () => r.setInput('a', Math.PI / 2, 1));

@@ -66,12 +66,12 @@ export function drawWater(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
   c.fillStyle = water;
   c.fill();
   c.clip();
-  c.lineWidth = 20 * zoom;
-  c.strokeStyle = `rgba(138,206,181,${0.31 - night * 0.18})`;
+  contour(c, P, 0.021);
+  c.lineWidth = 25 * zoom;
+  c.strokeStyle = `rgba(128,206,180,${0.14 - night * 0.07})`;
   c.stroke();
-  contour(c, P, 0.025);
-  c.lineWidth = 5 * zoom;
-  c.strokeStyle = `rgba(194,231,220,${0.18 - night * 0.08})`;
+  c.lineWidth = 12 * zoom;
+  c.strokeStyle = `rgba(158,218,192,${0.14 - night * 0.07})`;
   c.stroke();
 
   const light = mix(col, [226, 252, 255], 0.42 - 0.16 * night);
@@ -140,8 +140,20 @@ function drawPierWater(c: CanvasRenderingContext2D, P: Proj, z: number, W: numbe
   trace(9, 9 * z);
   c.fillStyle = "rgba(8,25,36,0.29)";
   trace(1, 4 * z);
+  c.strokeStyle = "rgba(194,237,226,0.24)";
+  c.lineWidth = z;
+  const supportCount = Math.ceil(Math.abs(tip - shore) / 58);
+  for (let i = 1; i <= supportCount; i++) {
+    const y = shore + (tip - shore - direction * 11) * i / supportCount;
+    for (const dx of [5 - half, half - 5]) {
+      const p = P(x + dx, y);
+      c.beginPath();
+      c.ellipse(p.X, p.Y + 23 * z, 8 * z, 2.2 * z, 0, 0, Math.PI);
+      c.stroke();
+    }
+  }
   if (night < 0.05) return;
-  const p = P(x + half + 17, tip - direction * 13);
+  const p = P(x + half, tip + direction * 20);
   c.save();
   c.translate(p.X, p.Y + 19 * z);
   c.scale(z, z * 0.44);
@@ -155,7 +167,7 @@ function drawPierWater(c: CanvasRenderingContext2D, P: Proj, z: number, W: numbe
   c.lineWidth = Math.max(0.8, 1.6 * z);
   for (let i = 0; i < 7; i++) {
     const wave = Math.sin(t * 1.8 + i * 1.6);
-    const X = p.X + (i * 2.5 + wave * 5 - 8) * z, Y = p.Y + (5 + i * 4) * z;
+    const X = p.X + (i * 2 + wave * 4 - 7) * z, Y = p.Y + (2 + i * 4.5) * z;
     const w = (8 + (i % 3) * 4 + wave * 3) * z;
     c.strokeStyle = `rgba(255,216,151,${(0.38 - i * 0.045) * night})`;
     c.beginPath();
@@ -187,8 +199,8 @@ for (const [index, bank] of [west, east].entries()) {
     }
   }
 }
-for (const [x, y] of [[1165, 1628], [1230, 1621], [1468, 1630], [1540, 1624], [1608, 1629],
-  [1278, 2675], [1350, 2683], [1400, 2686], [1615, 2672], [1675, 2675], [1730, 2681]]) {
+for (const [x, y] of [[1165, 1672], [1200, 1664], [1458, 1669], [1525, 1657], [1594, 1654],
+  [1278, 2675], [1350, 2683], [1400, 2686], [1631, 2683], [1675, 2675], [1730, 2681]]) {
   bankDetails.push({ x, y, k: x + y, kind: x % 3 });
 }
 
@@ -274,12 +286,22 @@ export function drawPierLantern(c: CanvasRenderingContext2D, P: Proj, z: number,
   c.fillRect(X - 6 * z, Y - 31 * z, 12 * z, 2 * z);
 }
 
+function fishingPoint(world: KingdomWorld, p: PlayerView) {
+  const wp = waterPoint(p.x + Math.cos(p.ang) * 90, p.y + Math.sin(p.ang) * 90);
+  const pier = wp.y < FOX_PIER.y0 ? PIER : FOX_PIER;
+  const open = pier === PIER ? world.sites[DOCK_SITE]?.built : world.territoryOpen(FOX_PIER.territory);
+  if (open && wp.y >= pier.y0 && wp.y <= pier.y1 && Math.abs(wp.x - pier.x) <= pier.half) {
+    wp.x = pier.x + (pier.half + 7) * (wp.x < pier.x ? -1 : 1);
+  }
+  return wp;
+}
+
 /** Поплавок и брызги. Позиция поплавка - вычисляется на клиенте: точка воды перед рыбаком. */
 export function drawFishing(c: CanvasRenderingContext2D, P: Proj, zoom: number, world: KingdomWorld, now: number) {
   for (const [slot, f] of world.fishing) {
     const p: PlayerView | undefined = world.players[slot];
     if (!p) continue;
-    const wp = waterPoint(p.x + Math.cos(p.ang) * 90, p.y + Math.sin(p.ang) * 90);
+    const wp = fishingPoint(world, p);
     const q = P(wp.x, wp.y);
     const bite = f.st === 2;
     const dip = bite ? Math.sin(now / 55) * 3 * zoom : Math.sin(now / 400) * 1 * zoom;
@@ -311,7 +333,7 @@ export function drawFishing(c: CanvasRenderingContext2D, P: Proj, zoom: number, 
     const p = world.players[ct.slot];
     if (!p) continue;
     const k = (now - ct.born) / 1400;
-    const wp = waterPoint(p.x + Math.cos(p.ang) * 90, p.y + Math.sin(p.ang) * 90);
+    const wp = fishingPoint(world, p);
     const q = P(wp.x, wp.y);
     const s = P(p.x, p.y);
     const X = q.X + (s.X - q.X) * Math.min(1, k * 1.4);

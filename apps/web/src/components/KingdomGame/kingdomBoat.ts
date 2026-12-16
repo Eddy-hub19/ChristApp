@@ -1,5 +1,5 @@
 /** Лодка, причал, лук, щит и стрелы: всё рисуется контурами на Canvas в стиле королевства (без картинок). */
-import { BOAT_BERTHS, FOX_BERTHS, FOX_PIER, PIER, BOW, darknessOf } from "./kingdomMap";
+import { BOAT_BERTHS, BOAT_CLEARANCE, FOX_BERTHS, FOX_PIER, PIER, BOW, darknessOf } from "./kingdomMap";
 import type { ArrowView, BoatView } from "./kingdomWorld";
 
 export type Proj = (x: number, y: number) => { X: number; Y: number };
@@ -7,7 +7,7 @@ export type Proj = (x: number, y: number) => { X: number; Y: number };
 // ---------------------------------------------------------------------------------------------- лодка
 
 // Длина носа от центра ограничена BOAT_CLEARANCE, как в коллизиях сервера.
-const LENGTH_SCALE = 1.05;
+const LENGTH_SCALE = BOAT_CLEARANCE / 40;
 const BEAM_SCALE = 1.45;
 const BERTHS = [...BOAT_BERTHS, ...FOX_BERTHS];
 /** Контур корпуса по часовой стрелке в системе лодки (u - вперёд, v - вправо): острый нос, скруглённые борта, короткая корма. */
@@ -81,7 +81,7 @@ const WOOD_IN = [196, 142, 82];
 /** Задняя часть лодки: тень, днище с досками, дальние борта изнутри, скамейки, дальнее весло. Рисуется ДО овечек. */
 export function drawBoatBack(c: CanvasRenderingContext2D, P: Proj, zoom: number, b: BoatView, now: number, hour: number) {
   const f = frame(P, zoom, b, now);
-  const dark = 1 - 0.5 * darknessOf(hour);
+  const dark = 1 - 0.28 * darknessOf(hour);
   c.save();
   const berth = BERTHS.find((br) => br.x === b.x && br.y === b.y && Math.cos(b.sang - br.ang) > 0.98);
   if (berth && b.speed < 8) {
@@ -157,7 +157,7 @@ export function drawBoatBack(c: CanvasRenderingContext2D, P: Proj, zoom: number,
 /** Передняя часть: ближние борта снаружи с досками, планширь, нос, вёсла, кильватер. Рисуется ПОСЛЕ овечек. */
 export function drawBoatFront(c: CanvasRenderingContext2D, P: Proj, zoom: number, b: BoatView, now: number, hour: number) {
   const f = frame(P, zoom, b, now);
-  const dark = 1 - 0.5 * darknessOf(hour);
+  const dark = 1 - 0.28 * darknessOf(hour);
   c.save();
   // ближние борта
   for (let i = 0; i < HULL.length; i++) {

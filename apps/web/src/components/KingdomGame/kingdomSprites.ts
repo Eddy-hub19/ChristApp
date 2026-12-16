@@ -1048,7 +1048,6 @@ export function fenceGaps(terr: number, homePier = false): { edge: "n" | "s" | "
   for (const t of TERRITORIES) {
     if (!t.bridge) continue;
     const r = t.bridge.rect;
-    const from = TERRITORIES[t.bridge.from].rect;
     if (t.bridge.axis === "x") {
       if (t.id === terr) out.push({ edge: "w", a: r.y0 - 12, b: r.y1 + 12 });
       if (t.bridge.from === terr) out.push({ edge: "e", a: r.y0 - 12, b: r.y1 + 12 });
@@ -1056,7 +1055,6 @@ export function fenceGaps(terr: number, homePier = false): { edge: "n" | "s" | "
       if (t.id === terr) out.push({ edge: "n", a: r.x0 - 12, b: r.x1 + 12 });
       if (t.bridge.from === terr) out.push({ edge: "s", a: r.x0 - 12, b: r.x1 + 12 });
     }
-    void from;
   }
   const pier = terr === FOX_PIER.territory ? FOX_PIER : terr === PIER.territory && homePier ? PIER : null;
   if (pier) out.push({ edge: pier.direction === 1 ? "s" : "n", a: pier.x - pier.half - 10, b: pier.x + pier.half + 10 });
