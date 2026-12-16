@@ -1,6 +1,7 @@
 import type { Sfx } from "./kingdomSound";
 import type { BeastSfx } from "./kingdomBeastSound";
 import { EMOTE } from "./kingdomEmotes";
+import { swingLift, type WorkPose } from "./kingdomTools";
 import {
   CLOCK,
   dayOf,
@@ -314,6 +315,13 @@ export interface PlayerView {
   flying: boolean;
   flyAt: number;
   landAt: number;
+  /** Добыча: последний удар (мс клиента), начало серии, интервал между ударами, инструмент (1 топор, 2 кирка) и точка цели. Из события `h`, без отдельных пакетов. */
+  workAt: number;
+  workStart: number;
+  workPeriod: number;
+  workKind: number;
+  workX: number;
+  workY: number;
 }
 
 /** Костёр: состояние сервера на момент `syncAt` (мс клиента); топливо и варку досчитывают `campFuel` и `campCookMs`. */
@@ -403,7 +411,7 @@ export interface SiteView {
 
 /** Короткоживучі ефекти (частинки, плаваючі значки). Кількість обмежена. */
 export interface Fx {
-  kind: "chip" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop";
+  kind: "chip" | "dust" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop";
   x: number;
   y: number;
   /** Для fly: куди летить (світові координати). */
@@ -1061,7 +1069,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -1369,6 +1377,31 @@ export class KingdomWorld {
     return this.map.nodes[i];
   }
 
+  /** Звук в точке мира (удар партнёра): громкость и панорама по расстоянию, считает слой звука. */
+  onSfxAt?: (s: Sfx, x: number, y: number) => void;
+
+  private startWork(p: PlayerView, kind: number, x: number, y: number, now: number) {
+    const gap = now - p.workAt;
+    if (gap > p.workPeriod * 1.4 + 200) p.workStart = now;
+    else p.workPeriod = Math.max(250, Math.min(1500, (p.workPeriod + gap) / 2));
+    p.workAt = now;
+    p.workKind = kind;
+    p.workX = x;
+    p.workY = y;
+  }
+
+  /** Поза добычи: инструмент виден, пока идут удары (с запасом на один цикл); бой, лодка, тележка, полёт и уход от цели его убирают. */
+  workPose(p: PlayerView, now: number): WorkPose | null {
+    if (!p.workKind || !p.online || p.hp <= 0 || p.boat || p.cart || p.flying || p.sit) return null;
+    const hold = p.workPeriod * 1.4 + 200;
+    const since = now - p.workAt;
+    if (since < 0 || since > hold) return null;
+    if (now - p.swingAt < 600 || now - p.shotAt < 600 || p.guard) return null;
+    if (p.moving && Math.hypot(p.workX - p.x, p.workY - p.y) > 90) return null;
+    const alpha = Math.min(1, (now - p.workStart) / 140 + 0.15, (hold - since) / 160);
+    return { kind: p.workKind as 1 | 2, k: swingLift(since / p.workPeriod), alpha: Math.max(0, alpha), ang: Math.atan2(p.workY - p.y, p.workX - p.x) };
+  }
+
   private pushFx(f: Fx) {
     if (this.fx.length >= MAX_FX) this.fx.shift();
     this.fx.push(f);
@@ -1383,12 +1416,18 @@ export class KingdomWorld {
         this.res[idx] = left;
         this.shake.set(idx, now + 260);
         const code = RES_OF_KIND[n.kind];
-        for (let k = 0; k < 3; k++) {
-          this.pushFx({ kind: "chip", x: n.x, y: n.y, vx: (Math.random() - 0.5) * 90, vy: (Math.random() - 0.5) * 90, born: now, life: 500, code });
-        }
+        const tool = n.kind === "tree" ? 1 : n.kind === "rock" || n.kind === "ore" ? 2 : 0;
         const p = this.players[slot];
+        if (tool && p) this.startWork(p, tool, n.x, n.y, now);
+        const chips = tool === 1 ? 5 : tool === 2 ? 4 : 3;
+        for (let k = 0; k < chips; k++) {
+          this.pushFx({ kind: "chip", x: n.x, y: n.y, vx: (Math.random() - 0.5) * 110, vy: (Math.random() - 0.5) * 110, born: now, life: 520, code, n: k });
+        }
+        if (tool === 2) this.pushFx({ kind: "dust", x: n.x, y: n.y, vx: 0, vy: 0, born: now, life: 520, code });
         if (p) this.pushFx({ kind: "fly", x: n.x, y: n.y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now, life: 320, code });
-        if (slot === this.you) this.onSfx?.(n.kind === "tree" ? "chop" : n.kind === "rock" || n.kind === "ore" ? "mine" : "fruit");
+        const sfx = n.kind === "tree" ? "chop" : n.kind === "rock" || n.kind === "ore" ? "mine" : "fruit";
+        if (slot === this.you) this.onSfx?.(sfx);
+        else if (tool) this.onSfxAt?.(sfx, n.x, n.y);
         break;
       }
       case "n":

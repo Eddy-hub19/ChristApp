@@ -32,7 +32,7 @@ import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
 import { CART, RES_FOX, SITE_STORAGE, WINGS } from "./kingdomMap";
 import { CAMP, CAMPAIGN_DONE, CHAPTERS, FRUIT_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
-import { playBeastAt } from "./kingdomBeastSound";
+import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
 import { disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
@@ -565,6 +565,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           world.onNote = onNote;
           world.onSfx = (n) => playSfx(n);
           world.onBeastSfx = (n, x, y) => playBeastAt(n, world, x, y);
+          world.onSfxAt = (n, x, y) => playSfxAt(n, world, x, y);
           world.onCampSfx = (n, x, y) => playCampAt(n, world, x, y);
           worldRef.current = world;
           // личная настройка автодобычи хранится на устройстве и применяется к каждому королевству

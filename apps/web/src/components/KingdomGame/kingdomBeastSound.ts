@@ -1,6 +1,6 @@
 /** Звуки медведя, короля лисиц и крепости: короткий синтез на Web Audio (без файлов), позиционные. */
 import { spatialMix } from "./kingdomAmbience";
-import { playSynth } from "./kingdomSound";
+import { playSynth, sample, audioReady, soundSettings, type Sfx } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
 
 export type BeastSfx = "bearRoar" | "bearStep" | "bearSwipe" | "bearSlam" | "kingLaugh" | "kingRoar" | "kingStep" | "kingSlash" | "kingDash" | "kingTrap" | "kingThrow" | "foxShield" | "archerShot" | "gateOpen" | "cageOpen" | "torch";
@@ -156,6 +156,17 @@ export function playBeastAt(name: BeastSfx, w: KingdomWorld, x: number, y: numbe
   if (mix.gain < 0.02) return;
   last[name] = now;
   playSynth((c, out) => draw(name, c, out), spec.vol * mix.gain, mix.pan);
+}
+
+/** Звук из файла (рубка, кирка) в точке мира: слышно по расстоянию и с панорамой, партнёр звучит тише своего. */
+const lastAt: Partial<Record<Sfx, number>> = {};
+export function playSfxAt(name: Sfx, w: KingdomWorld, x: number, y: number, now = Date.now()) {
+  const me = w.me;
+  if (!me || !audioReady() || !soundSettings().effects || now - (lastAt[name] ?? -1e9) < 110) return;
+  const mix = spatialMix(me, { x, y }, 900);
+  if (mix.gain < 0.03) return;
+  lastAt[name] = now;
+  void sample("effects/" + name, "effects", false, 0.94 + Math.random() * 0.12, false).then((v) => v?.mix(0.8 * mix.gain, mix.pan));
 }
 
 /** Тихий фон крепости и леса: изредка потрескивают факелы у стен (лес - только ветер, он уже играет в основной системе). */

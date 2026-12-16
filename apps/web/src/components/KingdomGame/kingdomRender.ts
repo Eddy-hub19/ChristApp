@@ -3,6 +3,7 @@ import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawBanks, drawFishing, drawPierLantern, drawWater } from "./kingdomWater";
 import { drawWings, wingPose } from "./kingdomWings";
+import { drawTool } from "./kingdomTools";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank } from "./kingdomBoat";
 import { drawCart } from "./kingdomCart";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
@@ -968,12 +969,16 @@ export class KingdomRenderer {
       if (air > 0) this.shadowAt(X, ground, r * (1 - 0.22 * (air / (26 * z))));
       else this.shadowAt(X, Y, r);
     }
-    const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : facing);
+    const work = !seated ? world.workPose(p, now) : null;
+    // во время добычи овечка стоит лицом к цели; в движении смотрит по ходу
+    const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : work && !p.moving ? work.ang : facing);
     const dead = p.hp <= 0;
     // спина от зрителя (смотрит вниз по экрану) - крылья за телом, иначе поверх тела (лицо при этом от зрителя)
     const wingsBehind = Math.sin(ang) >= 0;
     if (pose && !dead && wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
-    if (!dead && (!seated || sitCamp) && p.armed && !p.guard && !(p.weapon === 1 && p.hasBow)) this.sword(p, X, Y, r, now, p.hasShield, "behind");
+    const toolBehind = work ? Math.sin(ang) < 0 : false;
+    if (work && !dead && toolBehind) drawTool(c, work.kind, X, Y, r, ang, work.k, work.alpha);
+    if (!work && !dead && (!seated || sitCamp) && p.armed && !p.guard && !(p.weapon === 1 && p.hasBow)) this.sword(p, X, Y, r, now, p.hasShield, "behind");
     c.save();
     if (dead) c.globalAlpha = 0.28;
     else if (p.stunned) c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 60);
@@ -997,7 +1002,8 @@ export class KingdomRenderer {
       return;
     }
     if (pose && !wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
-    if (!seated || sitCamp) this.gear(p, X, Y, r, now);
+    if (work && !toolBehind) drawTool(c, work.kind, X, Y, r, ang, work.k, work.alpha);
+    if (!seated || sitCamp) this.gear(p, X, Y, r, now, !!work);
     this.bag(A, p, X, Y, r, now);
     // имя
     const label = mine ? p.name : p.name;
@@ -1176,12 +1182,12 @@ export class KingdomRenderer {
   }
 
   /** Снаряжение в руках: меч или лук (по выбору) и щит; щит поднят - перед овечкой (если взгляд «от камеры» - за ней). */
-  private gear(p: PlayerView, X: number, Y: number, r: number, now: number) {
+  private gear(p: PlayerView, X: number, Y: number, r: number, now: number, working = false) {
     const c = this.ctx;
     const a = this.screenAngle(p.ang);
     const block = Math.max(0, 1 - (now - p.blockAt) / 260);
     const shield = p.hasShield || p.guard;
-    if (p.armed) {
+    if (p.armed && !working) {
       if (p.weapon === 1 && p.hasBow) drawBow(c, X, Y, r, a, now - p.shotAt, now);
       else if (!p.guard) this.sword(p, X, Y, r, now, shield);
     }
@@ -1779,8 +1785,20 @@ export class KingdomRenderer {
         const { X, Y } = this.scr(x, y);
         const lift = (Math.sin(t * Math.PI) * 26 - t * t * 10) * z;
         c.globalAlpha = 1 - t;
-        c.fillStyle = f.code === "s" ? "#b8bec8" : "#a9764a";
-        c.fillRect(X - 2 * z, Y - lift - 2 * z, 4 * z, 4 * z);
+        const alt = (f.n ?? 0) % 2 === 1;
+        c.fillStyle = f.code === "s" ? (alt ? "#9aa1ad" : "#c9ced6") : f.code === "i" ? (alt ? "#b0674a" : "#7d8794") : alt ? "#d2a36b" : "#a9764a";
+        c.fillRect(X - 2 * z, Y - lift - 2 * z, (alt ? 3 : 4) * z, (alt ? 4 : 3) * z);
+        c.globalAlpha = 1;
+      } else if (f.kind === "dust") {
+        // облачко пыли от удара: растёт и тает
+        const { X, Y } = this.scr(f.x, f.y);
+        c.globalAlpha = 0.32 * (1 - t);
+        c.fillStyle = "#d8d2c4";
+        for (const [dx, dy, rr] of [[-6, 0, 7], [5, -2, 6], [0, -6, 5]]) {
+          c.beginPath();
+          c.arc(X + dx * z * (0.6 + t), Y + dy * z * (0.6 + t) - 4 * z * t, rr * z * (0.7 + t * 0.9), 0, Math.PI * 2);
+          c.fill();
+        }
         c.globalAlpha = 1;
       } else if (f.kind === "fly" && f.x2 !== undefined && f.y2 !== undefined) {
         const e = t * t * (3 - 2 * t);
