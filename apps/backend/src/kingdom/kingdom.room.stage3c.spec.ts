@@ -88,7 +88,9 @@ describe('этап 3В: остров лисиц', () => {
     run(r, 2500);
     expect(r.players[0].hp).toBeLessThan(hp0);
     r.players[0].hp = 10;
+    r.boatBuilt = true;
     r.players[0].boat = 1;
+    r.players[0].boatId = r.boats[0].id;
     r.players[0].x = g.x;
     r.players[0].y = g.y;
     run(r, 2500);
@@ -204,6 +206,7 @@ describe('этап 3В: перевозка жителей', () => {
     expect(back.residents.filter((x) => x.st === RES_BOAT).length).toBe(3);
     expect(new Set(back.residents.map((x) => x.id)).size).toBe(back.residents.length);
     saved.boat = undefined;
+    saved.boats = undefined;
     const noBoat = KingdomRoom.restore(saved);
     expect(noBoat.residents.filter((x) => x.st === RES_BOAT).length).toBe(0);
     expect(noBoat.residents.filter((x) => x.st === RES_WAIT).length).toBe(3);

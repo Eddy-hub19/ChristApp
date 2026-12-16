@@ -1,6 +1,6 @@
-import { BOAT, BOAT_DOCK, CLUES, DOCK_SITE, FISH, KINGDOM, NAV, SITES, TERRITORIES } from './kingdom.config';
+import { BOAT, BOAT_BERTHS, BOAT_DOCK, FOX_BERTHS, FOX_PIER, PIER, CLUES, DOCK_SITE, FISH, KINGDOM, NAV, SITES, TERRITORIES } from './kingdom.config';
 import { KingdomRoom } from './kingdom.room';
-import { insideRects } from './kingdom.map';
+import { boatObstacles, boatPositionClear, insideRects, moveBoat, territoryAt, walkRects } from './kingdom.map';
 
 /** 1.2, этап 3Б: река, рыбалка, причал, лодка на двоих, сюжетные места. */
 const DT = 1000 / KINGDOM.tickHz;
@@ -17,6 +17,7 @@ function setup(mode: 'solo' | 'coop' = 'coop', chapter = 17, rand: () => number 
     r.sites[id] = { have: {}, built: true, level: 1, stock: 0 };
     (r as any).structInit(id);
   }
+  (r as any).refreshWalk();
   (r as any).syncHomes();
   r.residents.length = 0;
   r.clockBase = 12 * 30_000;
@@ -38,7 +39,8 @@ const run = (r: KingdomRoom, ms: number, each?: () => void) => {
 };
 const evs = (r: KingdomRoom) => r.snapshot()?.e ?? [];
 const dock = SITES[DOCK_SITE];
-const SHORE = { x: dock.x, y: dock.y + 30 };
+/** Точка на причале рядом с лодкой у первого места швартовки. */
+const SHORE = { x: PIER.x, y: dock.y + 60 };
 const withBoat = (r: KingdomRoom) => {
   r.rod = true;
   r.store.w = 100;
@@ -210,8 +212,10 @@ describe('лодка', () => {
     r.store.f = 100;
     expect(r.use('a', DOCK_SITE, 'B')).toBe('ok');
     expect(r.boatBuilt).toBe(true);
-    expect(r.use('a', DOCK_SITE, 'B')).toBe('bad');
-    expect(r.store.w).toBe(100 - BOAT.cost.w);
+    // лодок может быть несколько (до BOATS.max), дальше - отказ
+    expect(r.use('a', DOCK_SITE, 'B')).toBe('ok');
+    expect(r.boats.length).toBe(2);
+    expect(r.store.w).toBe(100 - 2 * BOAT.cost.w);
     const back = KingdomRoom.restore(JSON.parse(JSON.stringify(r.serialize())));
     expect(back.boatBuilt).toBe(true);
   });
@@ -350,6 +354,38 @@ describe('лодка', () => {
     expect(insideRects(r3.boat.x, r3.boat.y, NAV)).toBe(true);
   });
 
+  it('совмещает проходы по настилам с боковыми местами стоянки и блокирует заход лодки под настил', () => {
+    const walk = walkRects(18, true);
+    const obstacles = boatObstacles(18, true);
+    expect(insideRects(PIER.x, PIER.shore + 20, walkRects(18, false))).toBe(false);
+    expect(insideRects(FOX_PIER.x, FOX_PIER.shore - 20, walkRects(17, true))).toBe(false);
+    for (const [pier, berths] of [[PIER, BOAT_BERTHS], [FOX_PIER, FOX_BERTHS]] as const) {
+      expect(insideRects(pier.x, pier.shore, walk)).toBe(true);
+      for (const berth of berths) {
+        expect(insideRects(pier.x, berth.y, walk)).toBe(true);
+        expect(insideRects(berth.x, berth.y, walk)).toBe(false);
+        expect(boatPositionClear(berth.x, berth.y, obstacles)).toBe(true);
+        const nx = berth.x + Math.sign(pier.x - berth.x) * 5;
+        expect(moveBoat(obstacles, berth.x, berth.y, nx, berth.y)).toEqual([berth.x, berth.y]);
+      }
+    }
+  });
+
+  it('старые лодки под настилами сдвигаются в воду, лодка в русле остаётся на месте', () => {
+    const r = setup18('solo');
+    withBoat(r);
+    const saved = r.serialize();
+    saved.boats = [[4, 1330, 1766, 90], [6, 1500, 2650, 90], [9, 1450, 2100, 137]];
+    const back = KingdomRoom.restore(saved);
+    const obstacles = boatObstacles(18, true);
+    expect(back.boats.map((b) => b.id)).toEqual([4, 6, 9]);
+    expect(back.boats.every((b) => boatPositionClear(b.x, b.y, obstacles))).toBe(true);
+    expect(back.boats[0]).toMatchObject(BOAT_BERTHS[2]);
+    expect(back.boats[1]).toMatchObject(FOX_BERTHS[0]);
+    expect(back.boats[2]).toMatchObject({ x: 1450, y: 2100 });
+    expect(back.boats[2].ang).toBeCloseTo(137 * Math.PI / 180);
+  });
+
   it('старые сохранения без лодки читаются, удочки и лодки нет', () => {
     const r = setup('solo', 16);
     const old = JSON.parse(JSON.stringify(r.serialize()));
@@ -403,12 +439,19 @@ describe('главы 16-18: сюжет доступен в соло и в коо
     expect(r.boardToggle('a')).toBe('ok');
     expect(sail(r, 'a', CLUES[6].x, CLUES[6].y)).toBe(true);
     expect(sail(r, 'a', CLUES[7].x, CLUES[7].y)).toBe(true);
-    expect(sail(r, 'a', 1550, 2660)).toBe(true);
+    const berth = FOX_BERTHS[0];
+    expect(sail(r, 'a', berth.x + 10, 2540)).toBe(true);
+    expect(sail(r, 'a', berth.x, berth.y)).toBe(true);
     expect(r.boardToggle('a')).toBe('ok');
     const p = r.players[0];
-    expect(territoryOf(p.x, p.y)).toBe(7);
-    put(r, 'a', 1550, 2800);
-    run(r, 800);
+    expect(territoryAt(p.x, p.y)).toBe(7);
+    expect(r.boat).toMatchObject(berth);
+    expect(p.y).toBeLessThan(FOX_PIER.shore);
+    expect(Math.abs(p.x - FOX_PIER.x)).toBeLessThanOrEqual(FOX_PIER.walkHalf);
+    run(r, 1300, () => r.setInput('a', Math.PI / 2, 1));
+    expect(p.y).toBeGreaterThan(FOX_PIER.shore);
+    r.setInput('a', 0, 0);
+    run(r, 200);
     expect(r.chapter).toBe(19);
     expect(r.goalHave({ kind: 'clue', id: 8 })).toBe(1);
   });
@@ -419,11 +462,6 @@ describe('главы 16-18: сюжет доступен в соло и в коо
     for (const n of NAV) expect(n.y1).toBeLessThan(t.rect.y0);
   });
 });
-
-function territoryOf(x: number, y: number): number {
-  for (const t of TERRITORIES) if (x >= t.rect.x0 && x <= t.rect.x1 && y >= t.rect.y0 && y <= t.rect.y1) return t.id;
-  return 0;
-}
 
 describe('опустевшие дома', () => {
   it('новые жители не рождаются, пока свои увезены лисицами', () => {

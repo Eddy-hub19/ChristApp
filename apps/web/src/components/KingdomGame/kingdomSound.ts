@@ -1,9 +1,11 @@
-export type Sfx = "chop" | "mine" | "fruit" | "build" | "sword" | "hurt" | "wolf" | "birth" | "rescue" | "chapter" | "tap" | "chatIn" | "chatOut" | "emote" | "buy" | "drop" | "sheathe";
+import { GEAR_GAP, GEAR_SFX, playGear, type GearSfx } from "./kingdomGearSound";
+
+export type Sfx = GearSfx | "forge" | "chop" | "mine" | "fruit" | "build" | "sword" | "hurt" | "wolf" | "birth" | "rescue" | "chapter" | "tap" | "chatIn" | "chatOut" | "emote" | "buy" | "drop" | "sheathe";
 
 const KEY = "kingdom.sound";
 const last: Partial<Record<Sfx, number>> = {};
 /** Минимальная пауза между одинаковыми звуками, мс: частые события не превращаются в кашу. */
-const GAP: Record<Sfx, number> = { chop: 140, mine: 140, fruit: 120, build: 300, sword: 120, hurt: 250, wolf: 3000, birth: 600, rescue: 600, chapter: 1000, tap: 60, chatIn: 400, chatOut: 200, emote: 200, buy: 300, drop: 150, sheathe: 200 };
+const GAP: Record<Sfx, number> = { ...GEAR_GAP, forge: 250, chop: 140, mine: 140, fruit: 120, build: 300, sword: 120, hurt: 250, wolf: 3000, birth: 600, rescue: 600, chapter: 1000, tap: 60, chatIn: 400, chatOut: 200, emote: 200, buy: 300, drop: 150, sheathe: 200 };
 
 export interface SoundSettings {
   master: number;
@@ -154,6 +156,15 @@ export async function sample(file: string, channel: Channel, loop: boolean, rate
 export function playSfx(name: Sfx, now = Date.now()) {
   if (!audioReady() || !soundSettings().effects || now - (last[name] ?? -1e9) < GAP[name]) return;
   last[name] = now;
+  if (engine && GEAR_SFX.includes(name) && engine.active < 8) {
+    // лук и щит: синтез прямо в канал эффектов
+    playGear(name as GearSfx, engine.c, engine.effects);
+    return;
+  }
+  if (name === "forge") {
+    void sample("effects/hammer", "effects", false, 1, true).then(v => v?.mix(1, 0));
+    return;
+  }
   const rate = name === "mine" || name === "chop" ? 0.94 + Math.random() * 0.12 : 1;
   void sample("effects/" + name, "effects", false, rate, true).then(v => v?.mix(1, 0));
 }

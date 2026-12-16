@@ -249,9 +249,29 @@ export class KingdomManager {
   }
 
   /** Змах мечем. */
-  swing(connKey: string) {
+  swing(connKey: string): UseResult {
     const c = this.byConn.get(connKey);
-    if (c) c.live.room.swing(c.uid);
+    return c ? c.live.room.swing(c.uid) : 'bad';
+  }
+
+  weapon(connKey: string, w: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.setWeapon(c.uid, w) : 'bad';
+  }
+
+  guard(connKey: string, on: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.setGuard(c.uid, on) : 'bad';
+  }
+
+  autoGather(connKey: string, on: unknown) {
+    const c = this.byConn.get(connKey);
+    if (c) c.live.room.setAutoGather(c.uid, on);
+  }
+
+  gather(connKey: string): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.gatherNow(c.uid) : 'bad';
   }
 
   /** Взаємодія з будівлею: `[siteId, op, a?, b?]`. Повертає код результату (для `ue` клієнту) або 'bad', якщо з'єднання невідоме. */

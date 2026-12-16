@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, Check, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
@@ -94,6 +94,14 @@ interface Hud {
   chapter: number;
   goals: GoalView[];
   armed: boolean;
+  /** Оружие 0 меч / 1 лук, щит поднят, есть лук / щит, стрелы, автодобыча, рядом ресурс для ручной добычи. */
+  weapon: number;
+  guard: boolean;
+  hasBow: boolean;
+  hasShield: boolean;
+  arrows: number;
+  auto: boolean;
+  gather: boolean;
   hp: number;
   /** Ближайшее построенное здание в зоне досягаемости (-1 нет): для кнопки взаимодействия. */
   near: number;
@@ -111,7 +119,7 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { freeBtn: false, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { freeBtn: false, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
   for (const c of ["a", "p", "b", "r"]) {
@@ -165,7 +173,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
     pack: w.carried > 0 && w.cart.cargo.length < CART.cap,
     unload: w.cart.cargo.length > 0 && w.cartAtStore() && w.stored < w.storeCap,
   } : null;
-  return { ...clock, freeBtn: w.canFree(), ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  return { ...clock, freeBtn: w.canFree(), ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -342,6 +350,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "clue") say(t(`story.clue${n.id}`));
       else if (n.kind === "rod") say(t("toast.rod"));
       else if (n.kind === "boatBuilt") say(t("toast.boatBuilt"));
+      else if (n.kind === "boatReturn") say(t("toast.boatReturn"));
       else if (n.kind === "boarded") say(t(n.role === 1 ? "toast.boardedPilot" : "toast.boardedPassenger"));
       else if (n.kind === "left") say(t("toast.leftBoat"));
       else if (n.kind === "zoneCleared") say(t("toast.zoneCleared"));
@@ -384,6 +393,15 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           world.onNote = onNote;
           world.onSfx = (n) => playSfx(n);
           worldRef.current = world;
+          // личная настройка автодобычи хранится на устройстве и применяется к каждому королевству
+          try {
+            if (localStorage.getItem("kingdom.autoGather") === "0" && world.me?.auto) {
+              world.setAutoLocal(false, performance.now());
+              c.autoGather(false);
+            }
+          } catch {
+            /* приватный режим */
+          }
           setRoomCode(w.code);
           setSoloMode(w.mode === "solo");
           setHud(hudOf(world));
@@ -522,8 +540,19 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       c.equip(w.toggleArmed(performance.now()));
       return;
     }
-    if (w.swing(performance.now())) c.swing();
-  }, []);
+    if (w.me?.guard) {
+      say(t("use.guard"));
+      return;
+    }
+    if (w.me?.weapon === 1 && w.me.arrows <= 0) {
+      say(t("toast.noArrows"));
+      return;
+    }
+    if (w.swing(performance.now())) {
+      if (w.me?.weapon === 1) playSfx("bowDraw");
+      c.swing();
+    }
+  }, [say, t]);
   const onDrop = useCallback((code: string, n = 0) => {
     playSfx("drop");
     clientRef.current?.drop(code, n);
@@ -538,6 +567,52 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       playSfx(armed ? "tap" : "sheathe");
       c.equip(armed);
     }
+  }, []);
+
+  const toggleAuto = useCallback(() => {
+    const w = worldRef.current;
+    const c = clientRef.current;
+    if (!w?.me || !c) return;
+    const on = !w.me.auto;
+    w.setAutoLocal(on, performance.now());
+    c.autoGather(on);
+    playSfx("tap");
+    try {
+      localStorage.setItem("kingdom.autoGather", on ? "1" : "0");
+    } catch {
+      /* приватный режим */
+    }
+    say(t(on ? "hud.autoOn" : "hud.autoOff"));
+  }, [say, t]);
+  const gatherTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stopGather = useCallback(() => {
+    if (gatherTimer.current) clearInterval(gatherTimer.current);
+    gatherTimer.current = null;
+  }, []);
+  const startGather = useCallback(() => {
+    stopGather();
+    clientRef.current?.gather();
+    gatherTimer.current = setInterval(() => clientRef.current?.gather(), 160);
+  }, [stopGather]);
+  useEffect(() => stopGather, [stopGather]);
+  const pickWeapon = useCallback(() => {
+    const w = worldRef.current;
+    const c = clientRef.current;
+    if (!w?.me || !c || !w.me.hasBow) return;
+    const next = w.me.weapon === 1 ? 0 : 1;
+    w.setWeaponLocal(next);
+    c.weapon(next as 0 | 1);
+    c.equip(true);
+    playSfx("tap");
+  }, []);
+  const toggleGuard = useCallback(() => {
+    const w = worldRef.current;
+    const c = clientRef.current;
+    if (!w?.me || !c || !w.me.hasShield) return;
+    const on = !w.me.guard;
+    w.setGuardLocal(on);
+    c.guard(on);
+    playSfx(on ? "shieldRaise" : "tap");
   }, []);
 
   // --- ввод: джойстик и WASD ---
@@ -1164,6 +1239,18 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       >
         {sound && mix.master > 0 ? <Volume2 size={18} /> : <VolumeX size={18} />}
       </button>
+      <button
+        type="button"
+        className={`${styles.hudBtn} ${styles.autoBtn} ${hud.auto ? "" : styles.autoOff}`}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={toggleAuto}
+        role="switch"
+        aria-checked={hud.auto}
+        aria-label={t(hud.auto ? "hud.autoOn" : "hud.autoOff")}
+        title={t(hud.auto ? "hud.autoOn" : "hud.autoOff")}
+      >
+        <Pickaxe size={18} />
+      </button>
       {soundOpen ? (
         <div className={styles.soundPanel} onPointerDown={(e) => e.stopPropagation()}>
           {(["master", "ambient", "effects"] as const).map((k) => (
@@ -1332,6 +1419,33 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           <span className={styles.pill}>{t("cart.cargo", { n: hud.cart.cargo, max: CART.cap })}</span>
         </div>
       ) : null}
+      {hud.gather ? (
+        <button
+          type="button"
+          className={`${styles.boatBtn} ${styles.gatherBtn}`}
+          onPointerDown={(e) => { e.stopPropagation(); startGather(); }}
+          onPointerUp={stopGather}
+          onPointerLeave={stopGather}
+          onPointerCancel={stopGather}
+        >
+          <Pickaxe size={16} /> {t("hud.gather")}
+        </button>
+      ) : null}
+      {hud.hasBow || hud.hasShield ? (
+        <div className={styles.gearCol} onPointerDown={(e) => e.stopPropagation()}>
+          {hud.hasShield ? (
+            <button type="button" className={`${styles.gearBtn} ${hud.guard ? styles.gearOn : ""}`} aria-pressed={hud.guard} aria-label={t(hud.guard ? "hud.shieldDown" : "hud.shield")} title={t(hud.guard ? "hud.shieldDown" : "hud.shield")} onClick={toggleGuard}>
+              <Shield size={22} />
+            </button>
+          ) : null}
+          {hud.hasBow ? (
+            <button type="button" className={styles.gearBtn} aria-label={t(hud.weapon === 1 ? "hud.weaponSword" : "hud.weaponBow")} title={t(hud.weapon === 1 ? "hud.weaponSword" : "hud.weaponBow")} onClick={pickWeapon}>
+              <span aria-hidden>{hud.weapon === 1 ? "⚔️" : "🏹"}</span>
+              {hud.weapon === 1 ? null : <i>{hud.arrows}</i>}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       <button
         type="button"
         className={styles.swordBtn}
@@ -1339,9 +1453,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           e.stopPropagation();
           doSwing();
         }}
-        aria-label={hud.armed ? t("hud.sword") : t("hud.drawSword")}
+        aria-label={hud.weapon === 1 ? t("hud.shoot") : hud.armed ? t("hud.sword") : t("hud.drawSword")}
       >
-        <Swords size={30} style={hud.armed ? undefined : { opacity: 0.45 }} />
+        {hud.weapon === 1 ? <span className={styles.bowIcon} aria-hidden>🏹<i>{hud.arrows}</i></span> : <Swords size={30} style={hud.armed ? undefined : { opacity: 0.45 }} />}
       </button>
       <button type="button" className={styles.sheatheBtn} onPointerDown={(e) => { e.stopPropagation(); toggleSword(); }} aria-pressed={hud.armed} aria-label={hud.armed ? t("hud.sheathe") : t("hud.drawSword")}>
         {hud.armed ? t("hud.sheathe") : t("hud.drawSword")}

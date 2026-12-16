@@ -32,6 +32,11 @@ import {
   RES_WOUNDED,
   marketGet,
   BOAT,
+  BOATS_MAX,
+  BOAT_BERTHS,
+  BOW,
+  SHIELD,
+  ARROW_CODE,
   CART,
   ROD,
   GARDEN,
@@ -44,7 +49,7 @@ import type { KingdomWorld } from "./kingdomWorld";
 import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentName } from "./kingdomPeople";
 import styles from "./KingdomPanel.module.scss";
 
-export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶" };
+export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹" };
 const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
 /** Значение характеристики инструмента на уровне `lvl` (меч: урон, топор/кирка: % ускорения, рюкзак: + к вместимости). */
 const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
@@ -138,7 +143,10 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
         <ul className={`${styles.rows} ${styles.rowsGrid}`}>
           {shown.map(({ code }) => {
             const have = world.store[code] ?? 0;
-            const mine = world.carriedOf(code);
+            const arrow = code === ARROW_CODE;
+            const me = world.me;
+            const mine = arrow ? (me?.arrows ?? 0) : world.carriedOf(code);
+            const canTake = arrow ? have >= 1 && !!me?.hasBow && (me?.arrows ?? 0) < BOW.quiverMax : have >= 1 && free >= 1;
             return (
               <li key={code} className={styles.row}>
                 <span className={styles.rowName}>
@@ -153,11 +161,11 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
                     ⬆
                   </button>
                   {[1, 5, 25].map((n) => (
-                    <button key={n} type="button" disabled={have < 1 || free < 1} onClick={() => onUse(site, "t", code, Math.min(n, have))}>
+                    <button key={n} type="button" disabled={!canTake} onClick={() => onUse(site, "t", code, Math.min(n, have))}>
                       {n}
                     </button>
                   ))}
-                  <button type="button" disabled={have < 1 || free < 1} onClick={() => onUse(site, "f", code)} aria-label={t("panel.fill")}>
+                  <button type="button" disabled={!canTake} onClick={() => onUse(site, "f", code)} aria-label={t("panel.fill")}>
                     {t("panel.max")}
                   </button>
                 </span>
@@ -442,6 +450,8 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     const boatCost = Object.entries(BOAT.cost).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
     const afford = (cs: [string, number][]) => cs.every(([c, n]) => (world.store[c] ?? 0) >= n);
     const fmt = (cs: [string, number][]) => cs.map(([c, n]) => `${n} ${RES_EMOJI[c]}`).join(" ");
+    // потерянная лодка: пустая и не у причала (сервер проверяет сам)
+    const lost = world.boats.some((b) => !world.players.some((q) => q && q.boat > 0 && q.boatId === b.id) && !b.back && !BOAT_BERTHS.some((br) => Math.hypot(br.x - b.x, br.y - b.y) <= 70));
     return (
       <>
         <p className={styles.line}>{t("panel.dockInfo")}</p>
@@ -452,15 +462,24 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
             🎣 {t("panel.rodMake")} · {fmt(rodCost)}
           </button>
         )}
-        {world.boat.built ? (
-          <p className={styles.line}>⛵ {t("panel.boatHave")}</p>
-        ) : world.chapter >= 18 ? (
-          <button type="button" className={styles.small} disabled={!afford(boatCost)} onClick={() => onUse(site, "B")}>
-            ⛵ {t("panel.boatBuild")} · {fmt(boatCost)}
-          </button>
+        {world.boats.length > 0 ? <p className={styles.line}>⛵ {t("panel.boatCount", { n: world.boats.length, max: BOATS_MAX })}</p> : null}
+        {world.chapter >= 18 ? (
+          world.boats.length < BOATS_MAX ? (
+            <button type="button" className={styles.small} disabled={!afford(boatCost)} onClick={() => onUse(site, "B")}>
+              ⛵ {t(world.boats.length ? "panel.boatBuildMore" : "panel.boatBuild")} · {fmt(boatCost)}
+            </button>
+          ) : null
         ) : (
           <small className={styles.dim}>⛵ {t("panel.boatLater")}</small>
         )}
+        {world.boats.length > 0 ? (
+          <>
+            <button type="button" className={styles.small} disabled={!lost} onClick={() => onUse(site, "Q")}>
+              ↩️ {t("panel.boatReturn")}
+            </button>
+            <small className={styles.dim}>{lost ? t("panel.boatReturnHint") : t("panel.boatNoLost")}</small>
+          </>
+        ) : null}
       </>
     );
   };
@@ -511,7 +530,49 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     );
   };
 
+  const craftItems = () => {
+    const me = world.me;
+    const items: { id: number; emoji: string; name: string; desc: string; cost: Record<string, number>; owned: boolean }[] = [
+      { id: 0, emoji: "🏹", name: t("panel.bowName"), desc: t("panel.bowDesc"), cost: BOW.cost, owned: !!me?.hasBow },
+      { id: 1, emoji: "🛡️", name: t("panel.shieldName"), desc: t("panel.shieldDesc"), cost: SHIELD.cost, owned: !!me?.hasShield },
+      { id: 2, emoji: "➶", name: t("panel.arrowsName"), desc: t("panel.arrowsDesc"), cost: BOW.arrowCost, owned: false },
+    ];
+    return (
+      <>
+        <p className={styles.line}>
+          <b>{t("panel.craftTitle")}</b>
+          {me?.hasBow ? ` · ${t("panel.quiver", { n: me.arrows, max: BOW.quiverMax })}` : ""}
+        </p>
+        <ul className={styles.rows}>
+          {items.map((it) => {
+            const costs = Object.entries(it.cost).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
+            const ok = costs.every(([c, n]) => (world.store[c] ?? 0) >= n);
+            return (
+              <li key={it.id} className={`${styles.row} ${styles.toolRow}`}>
+                <span className={styles.rowName}>
+                  {it.emoji} {it.name}
+                </span>
+                <span className={styles.toolHint}>{it.desc}</span>
+                {it.owned ? (
+                  <span className={styles.max}>{t("panel.owned")}</span>
+                ) : (
+                  <>
+                    {costRow(costs)}
+                    <button type="button" className={styles.small} disabled={!ok} onClick={() => onUse(site, "m", it.id)}>
+                      {t("panel.craft")}
+                    </button>
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </>
+    );
+  };
+
   const forge = () => (
+    <>
     <ul className={styles.rows}>
       {TOOL_KEYS.map((k, i) => {
         const lvl = world.tools[i] ?? 0;
@@ -550,6 +611,8 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
         );
       })}
     </ul>
+    {craftItems()}
+    </>
   );
 
   const info = () => {

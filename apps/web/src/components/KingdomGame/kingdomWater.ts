@@ -1,5 +1,5 @@
 /** Река, берега, лодка, поплавок и следы лис: всё рисуется на клиенте, на сервере ничего из этого нет. */
-import { BOAT, NAV, darknessOf, warmthOf, waterPoint, type Rect } from "./kingdomMap";
+import { BOAT, DOCK_SITE, FOX_PIER, NAV, PIER, darknessOf, warmthOf, waterPoint, type Pier } from "./kingdomMap";
 import type { KingdomWorld, PlayerView } from "./kingdomWorld";
 
 export type Proj = (x: number, y: number) => { X: number; Y: number };
@@ -19,41 +19,78 @@ export function waterColor(h: number): number[] {
   return col;
 }
 
-export function drawWater(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number, world: KingdomWorld, now: number) {
-  const h = world.hour(now);
-  const col = waterColor(h);
-  const r: Rect = NAV[0];
-  const a = P(r.x0, r.y0), b = P(r.x1, r.y0), d = P(r.x1, r.y1), e = P(r.x0, r.y1);
-  const ax = [a.X, b.X, d.X, e.X], ay = [a.Y, b.Y, d.Y, e.Y];
-  if (Math.max(...ax) < 0 || Math.min(...ax) > W || Math.max(...ay) < 0 || Math.min(...ay) > H) return;
-  c.save();
+type Point = { X: number; Y: number };
+type Coord = readonly [number, number];
+
+const channel = NAV[0];
+// Отмели обрамляют судоходную часть. Координаты суши, островов и фарватера остаются прежними.
+const west: Coord[] = [[1081, 1598], [1070, 1700], [1062, 1800], [1077, 1920], [1070, 2050], [1051, 2200], [1076, 2350], [1062, 2480], [1082, 2620], [1114, 2707]];
+const east: Coord[] = [[1720, 1596], [1782, 1704], [1796, 1826], [1765, 1955], [1783, 2080], [1763, 2230], [1795, 2374], [1785, 2510], [1798, 2630], [1758, 2712]];
+const shore: Coord[] = [...west, [1230, 2722], [1370, 2715], [1550, 2724], ...[...east].reverse(), [1640, 1587], [1515, 1588], [1375, 1592], [1230, 1586]];
+const ripples: Coord[] = [];
+for (let y = channel.y0 + 30; y < channel.y1; y += 46) {
+  for (let x = channel.x0 + (y * 7) % 61; x < channel.x1; x += 83) ripples.push([x, y]);
+}
+
+function visible(p: Point, W: number, H: number, margin: number) {
+  return p.X >= -margin && p.X <= W + margin && p.Y >= -margin && p.Y <= H + margin;
+}
+
+function contour(c: CanvasRenderingContext2D, P: Proj, inset = 0) {
+  const pts = shore.map(([x, y]) => P(x + (1420 - x) * inset, y + (2150 - y) * inset));
+  const last = pts[pts.length - 1];
   c.beginPath();
-  c.moveTo(a.X, a.Y);
-  c.lineTo(b.X, b.Y);
-  c.lineTo(d.X, d.Y);
-  c.lineTo(e.X, e.Y);
+  c.moveTo((last.X + pts[0].X) / 2, (last.Y + pts[0].Y) / 2);
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], n = pts[(i + 1) % pts.length];
+    c.quadraticCurveTo(p.X, p.Y, (p.X + n.X) / 2, (p.Y + n.Y) / 2);
+  }
   c.closePath();
-  c.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+}
+
+export function drawWater(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number, world: KingdomWorld, now: number) {
+  const r = channel;
+  const left = P(1040, 2730), right = P(1810, 1570);
+  if (left.X > W || right.X < 0 || P(1040, 1570).Y > H || P(1810, 2730).Y < 0) return;
+  const h = world.hour(now);
+  const night = darknessOf(h);
+  const col = waterColor(h);
+  const t = now / 1000;
+  const rgb = (v: number[]) => `rgb(${v.join(",")})`;
+  c.save();
+  contour(c, P);
+  const water = c.createLinearGradient(left.X, left.Y, right.X, right.Y);
+  water.addColorStop(0, rgb(mix(col, [79, 163, 155], 0.28 - night * 0.19)));
+  water.addColorStop(0.55, rgb(col));
+  water.addColorStop(1, rgb(mix(col, [21, 68, 112], 0.27)));
+  c.fillStyle = water;
   c.fill();
   c.clip();
-  // волны: бегущие светлые штрихи
-  const light = mix(col, [255, 255, 255], 0.35 - 0.2 * darknessOf(h));
-  c.strokeStyle = `rgba(${light[0]},${light[1]},${light[2]},0.55)`;
-  c.lineWidth = Math.max(1, 1.4 * zoom);
-  const t = now / 1000;
-  const x0 = Math.max(r.x0, 0);
-  for (let wy = r.y0 + 30; wy < r.y1; wy += 46) {
-    for (let wx = x0 + ((wy * 7) % 61); wx < r.x1; wx += 83) {
-      const ph = Math.sin(t * 0.9 + wx * 0.013 + wy * 0.011);
-      const p = P(wx + ph * 8, wy);
-      if (p.X < -40 || p.X > W + 40 || p.Y < -20 || p.Y > H + 20) continue;
-      const len = (12 + 6 * ph) * zoom;
-      c.beginPath();
-      c.moveTo(p.X - len, p.Y);
-      c.quadraticCurveTo(p.X, p.Y - 3 * zoom * ph, p.X + len, p.Y);
-      c.stroke();
-    }
+  contour(c, P, 0.021);
+  c.lineWidth = 25 * zoom;
+  c.strokeStyle = `rgba(128,206,180,${0.14 - night * 0.07})`;
+  c.stroke();
+  c.lineWidth = 12 * zoom;
+  c.strokeStyle = `rgba(158,218,192,${0.14 - night * 0.07})`;
+  c.stroke();
+
+  const light = mix(col, [226, 252, 255], 0.42 - 0.16 * night);
+  c.strokeStyle = `rgba(${light.join(",")},0.45)`;
+  c.lineWidth = Math.max(0.7, 1.3 * zoom);
+  c.lineCap = "round";
+  c.beginPath();
+  for (const [wx, wy] of ripples) {
+    const p = P(wx, wy);
+    if (!visible(p, W, H, 38 * zoom)) continue;
+    const ph = Math.sin(t * 0.75 + wx * 0.013 + wy * 0.011);
+    const len = (12 + 7 * ph) * zoom;
+    c.moveTo(p.X - len + ph * 6 * zoom, p.Y);
+    c.quadraticCurveTo(p.X, p.Y - (1.8 + ph) * zoom, p.X + len + ph * 6 * zoom, p.Y);
   }
+  c.stroke();
+
+  if (world.sites[DOCK_SITE]?.built) drawPierWater(c, P, zoom, W, H, PIER, night, t);
+  if (world.territoryOpen(FOX_PIER.territory)) drawPierWater(c, P, zoom, W, H, FOX_PIER, night, t);
   // рыбы: иногда выпрыгивают (по детерминированному расписанию, без серверных сущностей)
   for (let i = 0; i < 5; i++) {
     const period = 7 + i * 1.7;
@@ -87,91 +124,176 @@ export function drawWater(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
   c.restore();
 }
 
-/** Камыш, кувшинки и песчаные пятна вдоль берегов (детерминированно, привязано к границам русла). */
-export function drawBanks(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number, now: number) {
-  const r = NAV[0];
-  const t = now / 1000;
-  const spots: [number, number, number][] = [];
-  for (let y = r.y0 + 20; y < r.y1 - 20; y += 52) {
-    spots.push([r.x0 + 6, y + ((y * 13) % 17), y]);
-    spots.push([r.x1 - 6, y + ((y * 7) % 19), y + 3]);
-  }
-  for (const [x, y, s] of spots) {
-    const p = P(x, y);
-    if (p.X < -40 || p.X > W + 40 || p.Y < -40 || p.Y > H + 40) continue;
-    const kind = Math.floor(s / 52) % 4;
-    if (kind === 0) {
-      // песок
-      c.fillStyle = "rgba(226,206,150,0.9)";
+function drawPierWater(c: CanvasRenderingContext2D, P: Proj, z: number, W: number, H: number, pier: Pier, night: number, t: number) {
+  const { x, shore, direction, half } = pier;
+  const tip = direction === 1 ? pier.y1 : pier.y0;
+  const mid = P(x, (shore + tip) / 2);
+  if (!visible(mid, W, H, 160 * z)) return;
+  const trace = (spread: number, offset: number) => {
+    const a = P(x - half - spread, shore), b = P(x + half + spread, shore);
+    const d = P(x + half + spread, tip + spread * direction), e = P(x - half - spread, tip + spread * direction);
+    polygon(c, [{ X: a.X + offset, Y: a.Y + 20 * z }, { X: b.X + offset, Y: b.Y + 20 * z },
+      { X: d.X + offset, Y: d.Y + 20 * z }, { X: e.X + offset, Y: e.Y + 20 * z }]);
+    c.fill();
+  };
+  c.fillStyle = "rgba(8,28,42,0.13)";
+  trace(9, 9 * z);
+  c.fillStyle = "rgba(8,25,36,0.29)";
+  trace(1, 4 * z);
+  c.strokeStyle = "rgba(194,237,226,0.24)";
+  c.lineWidth = z;
+  const supportCount = Math.ceil(Math.abs(tip - shore) / 58);
+  for (let i = 1; i <= supportCount; i++) {
+    const y = shore + (tip - shore - direction * 11) * i / supportCount;
+    for (const dx of [5 - half, half - 5]) {
+      const p = P(x + dx, y);
       c.beginPath();
-      c.ellipse(p.X, p.Y, 20 * zoom, 8 * zoom, 0, 0, Math.PI * 2);
-      c.fill();
-    } else if (kind === 1 || kind === 2) {
-      // камыш
-      c.strokeStyle = "#5c7a3a";
-      c.lineWidth = Math.max(1, 1.6 * zoom);
-      for (let j = -2; j <= 2; j++) {
-        const sway = Math.sin(t * 1.3 + s + j) * 2 * zoom;
-        c.beginPath();
-        c.moveTo(p.X + j * 4 * zoom, p.Y);
-        c.lineTo(p.X + j * 4 * zoom + sway, p.Y - (16 + (j & 1) * 6) * zoom);
-        c.stroke();
-        c.fillStyle = "#8a5a2a";
-        c.fillRect(p.X + j * 4 * zoom + sway - 1 * zoom, p.Y - (20 + (j & 1) * 6) * zoom, 2.4 * zoom, 6 * zoom);
-      }
-    } else {
-      // кувшинка
-      c.fillStyle = "#3f8f4a";
-      c.beginPath();
-      c.ellipse(p.X + 12 * zoom, p.Y + 4 * zoom, 9 * zoom, 4 * zoom, 0, 0, Math.PI * 2);
-      c.fill();
-      c.fillStyle = "#f6d6e4";
-      c.beginPath();
-      c.arc(p.X + 12 * zoom, p.Y + 2 * zoom, 2.2 * zoom, 0, Math.PI * 2);
-      c.fill();
+      c.ellipse(p.X, p.Y + 23 * z, 8 * z, 2.2 * z, 0, 0, Math.PI);
+      c.stroke();
     }
+  }
+  if (night < 0.05) return;
+  const p = P(x + half, tip + direction * 20);
+  c.save();
+  c.translate(p.X, p.Y + 19 * z);
+  c.scale(z, z * 0.44);
+  const glow = c.createRadialGradient(0, 0, 1, 0, 0, 65);
+  glow.addColorStop(0, `rgba(249,182,98,${0.45 * night})`);
+  glow.addColorStop(0.45, `rgba(250,173,90,${0.19 * night})`);
+  glow.addColorStop(1, "rgba(241,148,74,0)");
+  c.fillStyle = glow;
+  c.fillRect(-65, -65, 130, 130);
+  c.restore();
+  c.lineWidth = Math.max(0.8, 1.6 * z);
+  for (let i = 0; i < 7; i++) {
+    const wave = Math.sin(t * 1.8 + i * 1.6);
+    const X = p.X + (i * 2 + wave * 4 - 7) * z, Y = p.Y + (2 + i * 4.5) * z;
+    const w = (8 + (i % 3) * 4 + wave * 3) * z;
+    c.strokeStyle = `rgba(255,216,151,${(0.38 - i * 0.045) * night})`;
+    c.beginPath();
+    c.moveTo(X - w, Y);
+    c.quadraticCurveTo(X, Y - z, X + w, Y);
+    c.stroke();
   }
 }
 
-/** Лодка: корпус в изометрии, повёрнутый по курсу; два сиденья. Рисуем контурами (без картинок). */
-export function drawBoat(c: CanvasRenderingContext2D, P: Proj, zoom: number, x: number, y: number, ang: number, now: number) {
-  const bob = Math.sin(now / 520) * 1.4 * zoom;
-  const ca = Math.cos(ang), sa = Math.sin(ang);
-  const K = 1.55;
-  const pt = (u: number, v: number) => P(x + (ca * u - sa * v) * K, y + (sa * u + ca * v) * K);
-  const hull = [[-30, 0], [-22, -11], [18, -11], [34, 0], [18, 11], [-22, 11]] as const;
-  const s0 = P(x, y);
-  c.fillStyle = "rgba(10,30,50,0.25)";
+function polygon(c: CanvasRenderingContext2D, points: Point[]) {
   c.beginPath();
-  c.ellipse(s0.X, s0.Y + 4 * zoom, 50 * zoom, 16 * zoom, 0, 0, Math.PI * 2);
-  c.fill();
-  const path = (dz: number) => {
-    c.beginPath();
-    hull.forEach(([u, v], i) => {
-      const q = pt(u, v);
-      if (i === 0) c.moveTo(q.X, q.Y + dz + bob);
-      else c.lineTo(q.X, q.Y + dz + bob);
-    });
-    c.closePath();
-  };
-  c.fillStyle = "#6b4526";
-  path(5 * zoom);
-  c.fill();
-  c.fillStyle = "#b07a42";
-  path(0);
-  c.fill();
-  c.strokeStyle = "#e0b676";
-  c.lineWidth = Math.max(1, 1.6 * zoom);
-  path(0);
-  c.stroke();
-  c.strokeStyle = "rgba(60,36,16,0.6)";
-  for (const u of [-14, 0]) {
-    const a = pt(u, -9), b = pt(u, 9);
-    c.beginPath();
-    c.moveTo(a.X, a.Y + bob);
-    c.lineTo(b.X, b.Y + bob);
-    c.stroke();
+  c.moveTo(points[0].X, points[0].Y);
+  for (let i = 1; i < points.length; i++) c.lineTo(points[i].X, points[i].Y);
+  c.closePath();
+}
+
+const bankDetails: { x: number; y: number; k: number; kind: number }[] = [];
+for (const [index, bank] of [west, east].entries()) {
+  for (let i = 0; i < bank.length - 1; i++) {
+    const [xa, ya] = bank[i], [xb, yb] = bank[i + 1];
+    for (let j = 0; j < 3; j++) {
+      const k = i * 3 + j + index * 7;
+      const t = (j + 0.24 + (k * 11 % 7) / 16) / 3;
+      const inset = (index ? -1 : 1) * (28 + k * 13 % 21);
+      const wy = ya + (yb - ya) * t;
+      const wx = xa + (xb - xa) * t + inset;
+      const x = index ? Math.min(wx, channel.x1 + 8) : Math.max(wx, channel.x0 + 7);
+      bankDetails.push({ x, y: wy, k, kind: (k * 7 % 13) % 3 });
+    }
   }
+}
+for (const [x, y] of [[1165, 1672], [1200, 1664], [1458, 1669], [1525, 1657], [1594, 1654],
+  [1278, 2675], [1350, 2683], [1400, 2686], [1631, 2683], [1675, 2675], [1730, 2681]]) {
+  bankDetails.push({ x, y, k: x + y, kind: x % 3 });
+}
+
+function ellipse(c: CanvasRenderingContext2D, X: number, Y: number, rx: number, ry: number, fill: string) {
+  c.fillStyle = fill;
+  c.beginPath();
+  c.ellipse(X, Y, rx, ry, 0, 0, Math.PI * 2);
+  c.fill();
+}
+
+/** Камни, камыш и пена в отдельных мелководных пятнах вдоль русла. */
+export function drawBanks(c: CanvasRenderingContext2D, P: Proj, z: number, W: number, H: number, now: number) {
+  c.save();
+  c.lineCap = "round";
+  for (const { x, y, k, kind } of bankDetails) {
+    const { X, Y } = P(x, y);
+    if (!visible({ X, Y }, W, H, 36 * z)) continue;
+    const size = (0.75 + (k * 3 % 8) * 0.065) * z;
+    c.strokeStyle = "rgba(215,244,234,0.38)";
+    c.lineWidth = size;
+    c.beginPath();
+    c.ellipse(X, Y + 3 * size, 16 * size, 5 * size, -0.14, 0.08 + Math.sin(now / 1300 + k) * 0.24, 2.65);
+    c.stroke();
+    if (kind === 2) continue;
+    if (kind === 0) {
+      ellipse(c, X + 2 * size, Y + 2 * size, 13 * size, 5 * size, "rgba(31,62,67,0.24)");
+      const rock = (ox: number, oy: number, r: number) => {
+        const v = (dx: number, dy: number) => ({ X: X + (ox + dx * r) * size, Y: Y + (oy + dy * r) * size });
+        polygon(c, [v(-1, 0.2), v(-0.55, -0.8), v(0.25, -1), v(0.85, -0.53), v(1, 0.3), v(0.32, 0.65), v(-0.7, 0.55)]);
+        c.fillStyle = "#62747a";
+        c.fill();
+        polygon(c, [v(-1, 0.2), v(-0.55, -0.8), v(0.25, -1), v(0.85, -0.53), v(0.32, -0.25), v(-0.55, -0.05)]);
+        c.fillStyle = "#a5aea4";
+        c.fill();
+      };
+      rock(7, 1, 4);
+      rock(-3, -1, 8);
+    } else {
+      ellipse(c, X, Y + size, 12 * size, 4 * size, "rgba(54,81,59,0.43)");
+      for (let i = -2; i <= 2; i++) {
+        const bx = X + i * 3 * size;
+        const h = (15 + (k + (i + 2) * 7) % 11) * size;
+        const lean = (i * 2 + Math.sin(now / 920 + k) * 2.1) * size;
+        c.strokeStyle = i % 2 ? "#a4a655" : "#597545";
+        c.lineWidth = 1.75 * size;
+        c.beginPath();
+        c.moveTo(bx, Y);
+        c.quadraticCurveTo(bx + lean * 0.3, Y - h * 0.65, bx + lean, Y - h);
+        c.moveTo(bx, Y - h * 0.32);
+        c.quadraticCurveTo(bx + i * 3 * size, Y - h * 0.64, bx + (i * 4 + 2) * size, Y - h * 0.49);
+        c.stroke();
+        if (i % 2 === 0) {
+          c.strokeStyle = "#775337";
+          c.lineWidth = 3 * size;
+          c.beginPath();
+          c.moveTo(bx + lean, Y - h - 3 * size);
+          c.lineTo(bx + lean * 0.86, Y - h + 2 * size);
+          c.stroke();
+        }
+      }
+    }
+  }
+  c.restore();
+}
+
+export function drawPierLantern(c: CanvasRenderingContext2D, P: Proj, z: number, pier: Pier, night: number) {
+  const tip = pier.direction === 1 ? pier.y1 : pier.y0;
+  const p = P(pier.x + pier.half - 5, tip - pier.direction * 13);
+  const { X, Y } = p;
+  if (night > 0.04) {
+    const light = c.createRadialGradient(X, Y - 22 * z, 0, X, Y - 22 * z, 39 * z);
+    light.addColorStop(0, `rgba(255,200,106,${0.43 * night})`);
+    light.addColorStop(1, "rgba(255,183,89,0)");
+    c.fillStyle = light;
+    c.fillRect(X - 39 * z, Y - 61 * z, 78 * z, 78 * z);
+  }
+  c.fillStyle = "#53382c";
+  c.fillRect(X - 2 * z, Y - 24 * z, 4 * z, 24 * z);
+  c.fillRect(X - 5 * z, Y - 30 * z, 10 * z, 13 * z);
+  c.fillStyle = night > 0.25 ? "#ffe6a6" : "#cda35f";
+  c.fillRect(X - 3 * z, Y - 27 * z, 6 * z, 7 * z);
+  c.fillStyle = "#71503c";
+  c.fillRect(X - 6 * z, Y - 31 * z, 12 * z, 2 * z);
+}
+
+function fishingPoint(world: KingdomWorld, p: PlayerView) {
+  const wp = waterPoint(p.x + Math.cos(p.ang) * 90, p.y + Math.sin(p.ang) * 90);
+  const pier = wp.y < FOX_PIER.y0 ? PIER : FOX_PIER;
+  const open = pier === PIER ? world.sites[DOCK_SITE]?.built : world.territoryOpen(FOX_PIER.territory);
+  if (open && wp.y >= pier.y0 && wp.y <= pier.y1 && Math.abs(wp.x - pier.x) <= pier.half) {
+    wp.x = pier.x + (pier.half + 7) * (wp.x < pier.x ? -1 : 1);
+  }
+  return wp;
 }
 
 /** Поплавок и брызги. Позиция поплавка - вычисляется на клиенте: точка воды перед рыбаком. */
@@ -179,7 +301,7 @@ export function drawFishing(c: CanvasRenderingContext2D, P: Proj, zoom: number, 
   for (const [slot, f] of world.fishing) {
     const p: PlayerView | undefined = world.players[slot];
     if (!p) continue;
-    const wp = waterPoint(p.x + Math.cos(p.ang) * 90, p.y + Math.sin(p.ang) * 90);
+    const wp = fishingPoint(world, p);
     const q = P(wp.x, wp.y);
     const bite = f.st === 2;
     const dip = bite ? Math.sin(now / 55) * 3 * zoom : Math.sin(now / 400) * 1 * zoom;
@@ -211,7 +333,7 @@ export function drawFishing(c: CanvasRenderingContext2D, P: Proj, zoom: number, 
     const p = world.players[ct.slot];
     if (!p) continue;
     const k = (now - ct.born) / 1400;
-    const wp = waterPoint(p.x + Math.cos(p.ang) * 90, p.y + Math.sin(p.ang) * 90);
+    const wp = fishingPoint(world, p);
     const q = P(wp.x, wp.y);
     const s = P(p.x, p.y);
     const X = q.X + (s.X - q.X) * Math.min(1, k * 1.4);

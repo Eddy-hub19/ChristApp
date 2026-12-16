@@ -193,7 +193,35 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
 
   @SubscribeMessage('z')
   swing(@ConnectedSocket() c: KingdomSocket) {
-    this.manager.swing(c.id);
+    const code = this.manager.swing(c.id);
+    if (code === 'noammo' || code === 'guard') c.emit('ue', { c: code });
+  }
+
+  /** Оружие: `0` меч, `1` лук. */
+  @SubscribeMessage('wp')
+  weapon(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const code = this.manager.weapon(c.id, Array.isArray(b) ? b[0] : b);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  /** Щит: поднять/опустить (`true`/`false`). */
+  @SubscribeMessage('gd')
+  guard(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const code = this.manager.guard(c.id, Array.isArray(b) ? b[0] : b);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  /** Автодобыча: включить/выключить (настройка игрока). */
+  @SubscribeMessage('ag')
+  autoGather(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    this.manager.autoGather(c.id, Array.isArray(b) ? b[0] : b);
+  }
+
+  /** Ручная добыча одним ударом (когда автодобыча выключена). Тихо игнорирует перезарядку и пустое место. */
+  @SubscribeMessage('gt')
+  gather(@ConnectedSocket() c: KingdomSocket) {
+    const code = this.manager.gather(c.id);
+    if (code === 'cap') c.emit('ue', { c: code });
   }
 
   /** Взаємодія з будівлею: `[siteId, op, a?, b?]`. Помилку (`ue {c}`) отримує лише той, хто питав. */

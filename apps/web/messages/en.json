@@ -3518,7 +3518,18 @@
       "shear": "Shear",
       "passengers": "Residents on board: {n}/{max}",
       "clockShow": "Show time",
-      "clockHide": "Hide time"
+      "clockHide": "Hide time",
+      "bow": "Bow",
+      "swordSel": "Sword",
+      "shield": "Raise shield",
+      "shieldDown": "Lower shield",
+      "arrows": "Arrows: {n}",
+      "autoOn": "Auto-gather: on",
+      "autoOff": "Auto-gather: off",
+      "gather": "Gather",
+      "weaponBow": "Switch to bow",
+      "weaponSword": "Switch to sword",
+      "shoot": "Shoot"
     },
     "task": {
       "house": "Build the first house",
@@ -3582,7 +3593,9 @@
       "loadedBoat": "New passengers aboard: {n}",
       "unloadedBoat": "Sheep are heading home: {n}",
       "homeAgain": "A sheep is home!",
-      "sheared": "Wool collected"
+      "sheared": "Wool collected",
+      "boatReturn": "An abandoned boat is sailing back to the dock",
+      "noArrows": "Out of arrows"
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3934,7 +3947,8 @@
       "t": "Potato",
       "d": "Tomatoes",
       "l": "Wool",
-      "q": "Water"
+      "q": "Water",
+      "n": "Arrows"
     },
     "tool": {
       "sword": "Sword",
@@ -3945,7 +3959,9 @@
       "axeStat": "Chopping +{n}%",
       "pickStat": "Mining +{n}%",
       "bagStat": "Backpack +{n}",
-      "next": "Next level"
+      "next": "Next level",
+      "bow": "Bow",
+      "shield": "Shield"
     },
     "use": {
       "bad": "Can't do that now",
@@ -3955,7 +3971,10 @@
       "none": "Nothing to do",
       "cooldown": "Wait a bit",
       "locked": "Not available yet",
-      "closed": "The market is closed right now (open 8:00-18:00)"
+      "closed": "The market is closed right now (open 8:00-18:00)",
+      "noammo": "Out of arrows",
+      "guard": "Lower the shield first",
+      "held": "Someone is using the boats"
     },
     "panel": {
       "useHint": "Tap the button to interact",
@@ -4070,7 +4089,22 @@
       "gardenBed": "Bed {n}",
       "gardenHint": "🌱 sow · 💧 water · 🧺 harvest · ⛏️ till",
       "pp_heal": "Heal with food",
-      "pp_healHint": "Hurt: heals with food. Feed to restore hearts"
+      "pp_healHint": "Hurt: heals with food. Feed to restore hearts",
+      "craftTitle": "Craft",
+      "bowName": "Bow",
+      "bowDesc": "Ranged: 3 damage, a shot every 1.2 s. Complements the sword.",
+      "shieldName": "Shield",
+      "shieldDesc": "Wooden shield with a metal rim: blocks 70% of damage from the front, but you move slower.",
+      "arrowsName": "Arrows ×10",
+      "arrowsDesc": "Go to the storage; take them into your quiver there.",
+      "craft": "Craft",
+      "owned": "Owned",
+      "quiver": "Quiver: {n}/{max}",
+      "boatCount": "Boats: {n}/{max}",
+      "boatBuildMore": "Build another boat",
+      "boatReturn": "Return lost boat",
+      "boatReturnHint": "Free: sends empty boats left far away back to the dock.",
+      "boatNoLost": "No lost boats"
     },
     "alert": {
       "title": "Sheep #{n} abducted",
