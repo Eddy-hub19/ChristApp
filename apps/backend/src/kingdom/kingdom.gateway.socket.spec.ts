@@ -26,7 +26,7 @@ describe('KingdomGateway: два реальных сокета', () => {
         { provide: JwtService, useValue: { verify: (t: string) => ({ sub: t }) } },
         { provide: PrismaService, useValue: { user: { findUnique: async ({ where }: any) => ({ id: where.id, username: where.id, nickname: null }) }, kingdomReward: { findMany: async () => [] } } },
         { provide: FlockRubiesService, useValue: { selectedSkinOf: async () => 0, canUseSkin: async () => true, awardKingdomChapter: async () => ({ rubies: 0, balance: 0, duplicate: true }) } },
-        { provide: KingdomShopService, useValue: { perks: async () => ({ speedLvl: 0, body: 0, bodies: [0] }), canUseVipSkin: async () => false } },
+        { provide: KingdomShopService, useValue: { perks: async () => ({ speedLvl: 0, body: 0, bodies: [0] }), canUseVipSkin: async () => false, isVip: async () => false } },
         { provide: PrismaKingdomStore, useValue: new MemStore() },
       ],
     }).compile();

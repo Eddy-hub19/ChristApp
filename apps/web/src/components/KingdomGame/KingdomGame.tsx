@@ -29,7 +29,7 @@ import {
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
-import { CART, RES_FOX, SITE_STORAGE } from "./kingdomMap";
+import { CART, RES_FOX, SITE_STORAGE, WINGS } from "./kingdomMap";
 import { CAMP, CAMPAIGN_DONE, CHAPTERS, FRUIT_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { playBeastAt } from "./kingdomBeastSound";
@@ -75,6 +75,8 @@ interface GoalView {
 }
 
 interface Hud {
+  /** VIP-крылья: кнопка видна (VIP и крылья надеты), в полёте, мс до конца полёта / перезарядки, можно ли сейчас взлететь. */
+  wings: { show: boolean; flying: boolean; fly: number; cd: number; can: boolean };
   /** 3В: открыть клетки, лодка с жителями (1 посадить, 2 высадить), стрижка (id жителя или 0), пассажиров. */
   freeBtn: boolean;
   /** 1 открыть клетки, 2 открыть ворота крепости. */
@@ -130,7 +132,7 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -171,6 +173,17 @@ function victoryStats(w: KingdomWorld): [string, number | string][] {
   ];
 }
 
+const WING_MAX = WINGS.maxMs;
+const WING_CD = WINGS.cooldownMs;
+
+function WingIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M2.5 14.5c1.2-6 6-10 12-10.5-2 1.5-3 3-3.6 4.8 2.4-1.6 5-2.4 8-2.3-3.2 1.2-5.4 3-6.8 5.4 2-.7 4-.8 6-.4-2.8 1.4-5 3.3-6.3 6.3-1 2.3-3.3 3.4-5.8 3.1l-.5-1.5c.6-1.8.4-3.4-.8-4.7-1.5-1.6-2.4-2.6-2.2-4.2z" />
+    </svg>
+  );
+}
+
 function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const me = w.me;
   const alerts = w
@@ -196,7 +209,9 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
     pack: w.carried > 0 && w.cart.cargo.length < CART.cap,
     unload: w.cart.cargo.length > 0 && w.cartAtStore() && w.stored < w.storeCap,
   } : null;
-  return { ...clock, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  const wingsOn = w.vip && !!me?.wings && me.hp > 0;
+  const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit };
+  return { ...clock, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -301,6 +316,70 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [shopOpen, setShopOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatText, setChatText] = useState("");
+  /** Показ набора текста: 0 выключено, 1 точки (по умолчанию), 2 живой текст (передаём черновик партнёру). */
+  const [typeMode, setTypeMode] = useState<0 | 1 | 2>(1);
+  const typeModeRef = useRef<0 | 1 | 2>(1);
+  const chatTextRef = useRef("");
+  const typingSent = useRef(false);
+  const typingAt = useRef(0);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem("kingdom.typing");
+      const m = v === "off" ? 0 : v === "text" ? 2 : 1;
+      setTypeMode(m);
+      typeModeRef.current = m;
+    } catch {
+      /* приватный режим */
+    }
+  }, []);
+  const cycleTyping = () => {
+    const next = typeMode === 1 ? 2 : typeMode === 2 ? 0 : 1;
+    setTypeMode(next);
+    typeModeRef.current = next;
+    try {
+      localStorage.setItem("kingdom.typing", next === 0 ? "off" : next === 2 ? "text" : "dots");
+    } catch {
+      /* приватный режим */
+    }
+  };
+  // индикатор набора: не чаще 4 раз в секунду, изменения объединяются; пустое поле/закрытый чат/выкл - стоп
+  useEffect(() => {
+    chatTextRef.current = chatText;
+    const stop = () => {
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      typingTimer.current = null;
+      if (typingSent.current) {
+        typingSent.current = false;
+        clientRef.current?.typing(0);
+      }
+    };
+    if (!chatOpen || typeMode === 0 || !chatText.trim()) {
+      stop();
+      return;
+    }
+    if (typingTimer.current) return;
+    const wait = Math.max(0, 250 - (performance.now() - typingAt.current));
+    typingTimer.current = setTimeout(() => {
+      typingTimer.current = null;
+      const text = chatTextRef.current;
+      const mode = typeModeRef.current;
+      if (mode === 0 || !text.trim()) return;
+      const now = performance.now();
+      // точки достаточно освежать раз в секунду
+      if (mode === 1 && typingSent.current && now - typingAt.current < 1000) return;
+      typingAt.current = now;
+      typingSent.current = true;
+      clientRef.current?.typing(mode, mode === 2 ? text : "");
+    }, wait);
+  }, [chatText, chatOpen, typeMode]);
+  useEffect(
+    () => () => {
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      if (typingSent.current) clientRef.current?.typing(0);
+    },
+    [],
+  );
   const [chatSeen, setChatSeen] = useState(0);
   const [kb, setKb] = useState(0);
   const chatEnd = useRef<HTMLDivElement | null>(null);
@@ -633,6 +712,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       lastFrame = now;
       const w = worldRef.current;
       if (w) {
+        w.showTyping = typeModeRef.current !== 0;
         w.update(now);
         ambience.update(w, now);
         campSound.update(w, now);
@@ -740,6 +820,15 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     c.equip(true);
     playSfx("tap");
   }, []);
+  const toggleWings = useCallback(() => {
+    const w = worldRef.current;
+    const c = clientRef.current;
+    if (!w?.me || !c || !w.vip || !w.me.wings) return;
+    if (w.me.flying) c.wings("down");
+    else if (w.wingsCdAt <= performance.now() && !w.me.boat && !w.me.cart) c.wings("up");
+    else playSfx("tap");
+  }, []);
+
   const toggleGuard = useCallback(() => {
     const w = worldRef.current;
     const c = clientRef.current;
@@ -1708,8 +1797,33 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           </div>
         )}
         <div className={styles.combat}>
-          {hud.hasBow || hud.hasShield ? (
+          {hud.hasBow || hud.hasShield || hud.wings.show ? (
             <div className={styles.gearCol} onPointerDown={(e) => e.stopPropagation()}>
+              {hud.wings.show ? (
+                <button
+                  type="button"
+                  className={`${styles.gearBtn} ${styles.wingBtn} ${hud.wings.flying ? styles.wingFly : hud.wings.cd > 0 || !hud.wings.can ? styles.wingCd : styles.wingReady}`}
+                  aria-pressed={hud.wings.flying}
+                  aria-label={t(hud.wings.flying ? "hud.wingsLand" : hud.wings.cd > 0 ? "hud.wingsCd" : "hud.wingsFly")}
+                  title={t(hud.wings.flying ? "hud.wingsLand" : hud.wings.cd > 0 ? "hud.wingsCd" : "hud.wingsFly")}
+                  onClick={toggleWings}
+                >
+                  <svg className={styles.wingRing} viewBox="0 0 44 44" aria-hidden>
+                    <circle className={styles.wingTrack} cx="22" cy="22" r="20" />
+                    <circle
+                      className={styles.wingArc}
+                      cx="22"
+                      cy="22"
+                      r="20"
+                      pathLength="100"
+                      strokeDasharray="100"
+                      strokeDashoffset={100 - (hud.wings.flying ? (hud.wings.fly / WING_MAX) * 100 : hud.wings.cd > 0 ? (1 - hud.wings.cd / WING_CD) * 100 : 100)}
+                    />
+                  </svg>
+                  <WingIcon />
+                  {hud.wings.flying || hud.wings.cd > 0 ? <i>{Math.ceil((hud.wings.flying ? hud.wings.fly : hud.wings.cd) / 1000)}</i> : null}
+                </button>
+              ) : null}
               {hud.hasShield ? (
                 <button type="button" className={`${styles.gearBtn} ${hud.guard ? styles.gearOn : ""}`} aria-pressed={hud.guard} aria-label={t(hud.guard ? "hud.shieldDown" : "hud.shield")} title={t(hud.guard ? "hud.shieldDown" : "hud.shield")} onClick={toggleGuard}>
                   <Shield size={20} />
@@ -1790,6 +1904,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             <button type="button" className={`${styles.emoteToggle} ${emoteOpen ? styles.emoteToggleOn : ""}`} title={t("hud.emote")} aria-label={t("hud.emote")} aria-expanded={emoteOpen} onClick={() => { playSfx("tap"); setEmoteOpen((v) => !v); }}>
               <span aria-hidden>😊</span>
             </button>
+            <button type="button" className={`${styles.emoteToggle} ${typeMode ? styles.emoteToggleOn : ""}`} title={t(`chat.typing.${typeMode}`)} aria-label={t(`chat.typing.${typeMode}`)} onClick={() => { playSfx("tap"); cycleTyping(); }}>
+              <span aria-hidden className={styles.typeIcon}>{typeMode === 0 ? "⊘" : typeMode === 1 ? "···" : "Aa"}</span>
+            </button>
             <input
               value={chatText}
               maxLength={250}
@@ -1812,6 +1929,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           skin={worldRef.current?.me?.skin ?? skin}
           onClose={() => setShopOpen(false)}
           onWallet={refreshWallet}
+          wingsOn={hud.wings.show}
+          onWings={(on) => clientRef.current?.wings(on ? "on" : "off")}
           onChanged={(sk) => {
             if (sk !== undefined) setSkin(sk);
             clientRef.current?.refreshPerks(sk ?? worldRef.current?.me?.skin);

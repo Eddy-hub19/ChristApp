@@ -483,6 +483,7 @@ export class AdminController {
     if (typeof body?.vip !== 'boolean') throw new BadRequestException('invalid_vip');
     const res = await this.prisma.user.updateMany({ where: { id }, data: { isVip: body.vip } });
     if (res.count === 0) throw new NotFoundException('member_not_found');
+    authUserCache.invalidate(id);
     return { vip: body.vip };
   }
 

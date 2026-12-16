@@ -36,6 +36,7 @@ import {
   PIER,
   BOW,
   SHIELD,
+  WINGS,
   GEAR_BOW,
   GEAR_SHIELD,
   ARROW_CODE,
@@ -90,7 +91,7 @@ import {
   type SiteDef,
 } from './kingdom.config';
 import { bedStage, mushroomSpots } from './kingdom.island';
-import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, lairRoute, moveWithin, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPositionClear, boatRouteClear, moveBoat, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
+import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPositionClear, boatRouteClear, moveBoat, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
 /**
@@ -177,6 +178,12 @@ export interface Player {
   shieldDebt: number;
   /** Автодобыча ресурсов рядом (настройка игрока, сохраняется). */
   auto: boolean;
+  /** VIP (приходит при входе/обновлении перков, не сохраняется) и надетые крылья (сохраняется, действует только при vip). */
+  vip: boolean;
+  wings: boolean;
+  /** Полёт: до какого момента (мс комнаты), 0 - на земле. Перезарядка: до какого момента нельзя взлетать. */
+  flyUntil: number;
+  flyCdUntil: number;
 }
 
 /** Лодка королевства: у каждой свой id, позиция и состояние. `lostAt` - с какого момента она брошена вдали от причала; `back` - самовозврат. */
@@ -463,7 +470,7 @@ export interface PersistedRoom {
   /** Вузли, що відрізняються від повних: [індекс, залишок, мс до відновлення]. */
   nodes: [number, number, number][];
   sites: { id: number; have: Partial<Record<ResType, number>>; built: boolean; level?: number; stock?: number }[];
-  players: { uid: string; name: string; skin: number; x: number; y: number; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean }[];
+  players: { uid: string; name: string; skin: number; x: number; y: number; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean; wings?: boolean; wc?: number }[];
   stats?: Partial<Stats>;
   /** Жители: [id, kid 0|1, дом, мс до роста, hp, состояние]. Нет в старых сохранениях: взрослые создаются по правилам домов. */
   residents?: [number, number, number, number, number, number, number?, number?, number?, number?, number?, number?, number?, number?, number?][];
@@ -898,6 +905,8 @@ export class KingdomRoom {
       np.arrows = np.gear & GEAR_BOW ? Math.max(0, Math.min(BOW.quiverMax, (pl.arrows ?? 0) | 0)) : 0;
       np.weapon = np.gear & GEAR_BOW && pl.weapon === 1 ? 1 : 0;
       np.auto = pl.auto !== false;
+      np.wings = pl.wings === true;
+      np.flyCdUntil = typeof pl.wc === 'number' && Number.isFinite(pl.wc) ? Math.max(0, Math.min(WINGS.cooldownMs, pl.wc)) : 0;
       room.pullIn(np);
       room.players.push(np);
     }
@@ -931,6 +940,8 @@ export class KingdomRoom {
         arrows: p.arrows || undefined,
         weapon: p.weapon || undefined,
         auto: p.auto ? undefined : false,
+        wings: p.wings || undefined,
+        wc: p.flyCdUntil > this.time ? Math.round(p.flyCdUntil - this.time) : undefined,
       })),
       stats: { ...this.stats },
       residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.kid ? Math.max(1, Math.round(r.growAt - this.time)) : 0, r.hp, r.st, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(1, Math.round(r.until - this.time)) : 0, r.lair, Math.round(r.food * 10) / 10, Math.round(r.water * 10) / 10, r.job, r.cell, r.shornUntil > this.time ? Math.round(r.shornUntil - this.time) : 0, r.protectionCredited ? 1 : 0, r.st === RES_BOAT ? r.boatId : 0]),
@@ -996,6 +1007,10 @@ export class KingdomRoom {
       sit: 0,
       shieldDebt: 0,
       auto: true,
+      vip: false,
+      wings: false,
+      flyUntil: 0,
+      flyCdUntil: 0,
     };
   }
 
@@ -1171,22 +1186,111 @@ export class KingdomRoom {
   }
 
   /** Покупки магазина игрока (скорость, телосложение) и скин; вызывается при входе и после покупки. */
-  setPerks(uid: string, skin: number, speedMul: number, body: number) {
+  setPerks(uid: string, skin: number, speedMul: number, body: number, vip = false) {
     const p = this.players[this.slotOf(uid)];
     if (!p) return;
     if (p.skin !== skin) this.dirty = true;
     p.skin = skin;
     p.speedMul = speedMul;
     p.body = body;
+    this.setVip(uid, vip);
+  }
+
+  /** Статус VIP игрока (серверная проверка); без VIP крылья снимаются. */
+  setVip(uid: string, vip: boolean) {
+    const p = this.players[this.slotOf(uid)];
+    if (!p) return;
+    p.vip = vip;
+    // без VIP крылья не работают: полёт прекращается, крылья снимаются
+    if (!vip && (p.wings || p.flyUntil > 0)) {
+      if (p.flyUntil > 0) this.endFlight(p, this.time);
+      p.wings = false;
+      this.dirty = true;
+      this.posDirty = true;
+    }
+  }
+
+  /** Состояние крыльев для клиента: VIP, надеты, мс до конца полёта, мс перезарядки. */
+  wingsOf(uid: string) {
+    const p = this.players[this.slotOf(uid)];
+    if (!p) return { vip: false, on: false, fly: 0, cd: 0 };
+    return {
+      vip: p.vip,
+      on: p.wings,
+      fly: p.flyUntil > 0 ? Math.max(0, Math.round(p.flyUntil - this.time)) : 0,
+      cd: Math.max(0, Math.round(p.flyCdUntil - this.time)),
+    };
+  }
+
+  /** Надеть/снять крылья (только VIP; сервер сам проверяет). */
+  setWings(uid: string, on: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || typeof on !== 'boolean') return 'bad';
+    if (on && !p.vip) return 'locked';
+    if (on === p.wings) return 'ok';
+    if (!on && p.flyUntil > 0) this.endFlight(p, this.time);
+    if (on && (p.boat || p.cart || p.deadUntil > 0)) return 'bad';
+    p.wings = on;
+    this.dirty = true;
+    this.posDirty = true;
+    return 'ok';
+  }
+
+  /** Взлёт: нужны VIP и надетые крылья, не в лодке/тележке, не оглушён, перезарядка прошла. */
+  takeoff(uid: string): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online) return 'bad';
+    if (!p.vip || !p.wings) return 'locked';
+    if (p.flyUntil > 0) return 'ok';
+    const T = this.time;
+    if (p.deadUntil > 0 || p.boat || p.cart || p.fish || p.sit || T < p.stunUntil) return 'bad';
+    if (T < p.flyCdUntil) return 'cooldown';
+    p.flyUntil = T + WINGS.maxMs;
+    p.guard = false;
+    this.emit('Wf', this.slotIndex(p), 1);
+    this.posDirty = true;
+    return 'ok';
+  }
+
+  /** Посадка по желанию игрока. */
+  land(uid: string): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online) return 'bad';
+    if (p.flyUntil > 0) this.endFlight(p, this.time);
+    return 'ok';
+  }
+
+  /** Конец полёта: перезарядка, безопасная точка на ближайшей открытой суше, выход из зданий. */
+  private endFlight(p: Player, T: number) {
+    if (p.flyUntil <= 0) return;
+    p.flyUntil = 0;
+    p.flyCdUntil = T + WINGS.cooldownMs;
+    p.pw = 0;
+    this.pullIn(p);
+    for (let i = 0; i < SITES.length; i++) {
+      if (!this.sites[i].built) continue;
+      const R = SOLID_RADIUS[SITES[i].type];
+      const dx = p.x - SITES[i].x;
+      const dy = p.y - SITES[i].y;
+      const d = Math.hypot(dx, dy);
+      if (d >= R) continue;
+      const nx = SITES[i].x + (dx / (d || 1)) * R + (d ? 0 : R);
+      const ny = SITES[i].y + (dy / (d || 1)) * R;
+      if (insideRects(nx, ny, this.walk)) [p.x, p.y] = [nx, ny];
+    }
+    this.emit('Wf', this.slotIndex(p), 0);
+    this.posDirty = true;
   }
 
   /** Убрати гравця зі слота (вихід із королівства). Решта слотів зсувається. */
   removePlayer(uid: string): boolean {
     const i = this.slotOf(uid);
     if (i < 0) return false;
+    this.clearTyping(i);
     this.dropSeat(this.players[i]);
     this.leaveCart(this.players[i]);
     this.players.splice(i, 1);
+    this.typingUntil = [0, 0];
     this.dirty = true;
     return true;
   }
@@ -1198,6 +1302,8 @@ export class KingdomRoom {
     if (!online) {
       p.pw = 0;
       p.guard = false;
+      this.clearTyping(this.slotIndex(p));
+      this.endFlight(p, this.time);
       this.dropSeat(p);
       this.leaveCart(p);
       this.cancelFish(p, 0);
@@ -1242,6 +1348,7 @@ export class KingdomRoom {
     this.tick++;
     const T = this.time;
     this.regrow(T);
+    this.stepTyping();
     this.stepCart(dt, T);
     for (const p of this.players) if (p.online) this.stepPlayer(p, dt, T);
     this.stepWolves(dt, T);
@@ -1286,8 +1393,13 @@ export class KingdomRoom {
     const C = KINGDOM.player;
     if (p.pw > 0 && T - p.inAt > C.inputTimeoutMs) p.pw = 0;
     if (p.deadUntil > 0) {
+      if (p.flyUntil > 0) this.endFlight(p, T);
       if (T < p.deadUntil) return;
       this.respawn(p);
+    }
+    if (p.flyUntil > 0) {
+      this.stepFlight(p, dt, T);
+      return;
     }
     // здоровье не восстанавливается само: только едой (плоды, еда, хлеб) или отдыхом в доме за еду со склада
     if (p.boat) {
@@ -1326,6 +1438,20 @@ export class KingdomRoom {
     this.autoGather(p, T);
     this.autoDeliver(p, T);
     this.autoAttack(p, T);
+  }
+
+  /** Полёт: движение по воздушной области, без добычи/боя; по таймеру или потере VIP - посадка. */
+  private stepFlight(p: Player, dt: number, T: number) {
+    const C = KINGDOM.player;
+    if (!p.vip || !p.wings || T >= p.flyUntil || T < p.stunUntil) {
+      this.endFlight(p, T);
+      return;
+    }
+    if (p.pw > 0) {
+      const sp = C.speed * p.speedMul * WINGS.speedMul * p.pw * (dt / 1000);
+      [p.x, p.y] = moveFlying(this.chapter, this.walk, p.x, p.y, p.x + Math.cos(p.ang) * sp, p.y + Math.sin(p.ang) * sp);
+      this.posDirty = true;
+    }
   }
 
   private slotIndex(p: Player) {
@@ -1376,7 +1502,7 @@ export class KingdomRoom {
   /** Ручная добыча (кнопка), когда автодобыча выключена: один удар по ближайшему ресурсу, общий интервал добывания. */
   gatherNow(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || p.deadUntil > 0 || p.boat || p.cart || this.time < p.stunUntil) return 'bad';
+    if (!p || !p.online || p.deadUntil > 0 || p.boat || p.cart || p.flyUntil > 0 || this.time < p.stunUntil) return 'bad';
     return this.autoGather(p, this.time, true);
   }
 
@@ -1602,7 +1728,7 @@ export class KingdomRoom {
   /** Змах мечем (кнопка): сектор перед овечкою, автонаведення на найближчого вовка в радіусі; влучає в усіх у секторі. */
   swing(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.armed || !p.online || p.deadUntil > 0 || this.time < p.stunUntil || this.time < p.attackAt) return 'bad';
+    if (!p || !p.armed || !p.online || p.deadUntil > 0 || p.flyUntil > 0 || this.time < p.stunUntil || this.time < p.attackAt) return 'bad';
     if (p.guard) return 'guard';
     if (p.weapon === 1) return this.shoot(p);
     const C = KINGDOM.player;
@@ -1961,7 +2087,7 @@ export class KingdomRoom {
    */
   use(uid: string, siteId: unknown, op: unknown, a?: unknown, b?: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (!p || !p.online || p.deadUntil > 0 || p.flyUntil > 0) return 'bad';
     if (typeof siteId !== 'number' || !Number.isInteger(siteId) || siteId < 0 || siteId >= SITES.length || typeof op !== 'string') return 'bad';
     const def = SITES[siteId];
     const st = this.sites[siteId];
@@ -2188,7 +2314,7 @@ export class KingdomRoom {
   cartAct(uid: string, action: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
     const cart = this.cart;
-    if (!p?.online || p.boat || p.deadUntil > 0) return 'bad';
+    if (!p?.online || p.boat || p.deadUntil > 0 || p.flyUntil > 0) return 'bad';
     if (!cart) return 'locked';
     if (Math.hypot(p.x - cart.x, p.y - cart.y) > CART.boardRange) return 'far';
     switch (action) {
@@ -2373,7 +2499,7 @@ export class KingdomRoom {
   /** Сесть в лодку / выйти на берег. Выйти можно только у берега: в открытой воде - отказ. */
   boardToggle(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || p.deadUntil > 0 || p.cart) return 'bad';
+    if (!p || !p.online || p.deadUntil > 0 || p.cart || p.flyUntil > 0) return 'bad';
     if (p.boat) return this.leaveBoat(p);
     if (!this.boatBuilt) return 'locked';
     let best: Boat | undefined;
@@ -2603,7 +2729,7 @@ export class KingdomRoom {
   /** Кнопка «Вернуть лодку» у причала: бесплатно возвращает все пустые лодки, которыми никто не пользуется (лимит создания не важен). */
   callBoats(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (!p || !p.online || p.deadUntil > 0 || p.flyUntil > 0) return 'bad';
     let held = false;
     let sent = 0;
     for (const b of this.boats) {
@@ -2622,7 +2748,7 @@ export class KingdomRoom {
   /** Рыбалка: бросок / подсечка / вытащить. Работает с берега, причала и лодки, если вода рядом. */
   fishAct(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || p.deadUntil > 0 || p.cart) return 'bad';
+    if (!p || !p.online || p.deadUntil > 0 || p.cart || p.flyUntil > 0) return 'bad';
     if (p.fish) {
       if (p.fish.st === 2) return this.hookFish(p);
       this.cancelFish(p, 1);
@@ -3042,7 +3168,7 @@ export class KingdomRoom {
   /** Действия у костра: b построить, l зажечь/потушить, w дрова, p казан, c варить, x отменить, t забрать блюда, s сесть/встать, r убрать костёр. */
   campOp(uid: string, op: unknown, a?: unknown, b?: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || p.deadUntil > 0 || p.boat || p.cart || typeof op !== 'string') return 'bad';
+    if (!p || !p.online || p.deadUntil > 0 || p.boat || p.cart || p.flyUntil > 0 || typeof op !== 'string') return 'bad';
     if (op === 'b') return this.buildCamp(p);
     const c = this.campOf(a);
     if (!c) return 'bad';
@@ -3662,7 +3788,7 @@ export class KingdomRoom {
   /** Освободить клетки зоны: охрана побеждена, игрок у центра зоны. Все пленные зоны переходят в состояние «ждёт перевозки». */
   freeCells(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !this.onIsle(p) || this.chapter < 19) return 'bad';
+    if (!p || p.flyUntil > 0 || !this.onIsle(p) || this.chapter < 19) return 'bad';
     this.assignCells();
     if (territoryAt(p.x, p.y) === FORT.territory) return this.fortOp(p);
     const fz = FOX_ISLE.fortress;
@@ -3691,7 +3817,7 @@ export class KingdomRoom {
   /** Лодка и жители: рядом с местом ожидания - посадить освобождённых (до FERRY.cap), у домашнего причала - высадить всех, они идут в свои дома. */
   ferry(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || p.deadUntil > 0 || !this.boatBuilt) return 'bad';
+    if (!p || !p.online || p.deadUntil > 0 || p.flyUntil > 0 || !this.boatBuilt) return 'bad';
     let boat = this.boatOf(p);
     if (!boat) {
       boat = this.boats.filter((b) => Math.hypot(b.x - p.x, b.y - p.y) <= BOAT.boardRange * 1.5).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
@@ -3738,7 +3864,7 @@ export class KingdomRoom {
   /** Стрижка взрослого здорового жителя (нужны ножницы): шерсть в рюкзак, овечка временно «стриженая». */
   shear(uid: string, id: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || p.deadUntil > 0 || p.boat || typeof id !== 'number' || !Number.isInteger(id)) return 'bad';
+    if (!p || !p.online || p.deadUntil > 0 || p.boat || p.flyUntil > 0 || typeof id !== 'number' || !Number.isInteger(id)) return 'bad';
     if (!(this.gtools & 4)) return 'locked';
     const r = this.resById(id);
     if (!r || r.kid || r.st !== RES_OK || this.shorn(r)) return 'bad';
@@ -3876,6 +4002,44 @@ export class KingdomRoom {
 
   chatLog: [number, string][] = [];
   private chatAt = [-1e9, -1e9];
+  /** Индикатор набора текста: до какого момента (мс комнаты) активен и когда последний раз принят. Только в памяти, не сохраняется. */
+  private typingUntil = [0, 0];
+  private typingAt = [-1e9, -1e9];
+
+  /** Набор сообщения: `mode` 0 стоп, 1 точки, 2 живой текст (его передаёт только сам автор, если включил). Слишком частое игнорируется. */
+  typing(uid: string, mode: unknown, text?: unknown): UseResult {
+    const slot = this.slotOf(uid);
+    const p = this.players[slot];
+    if (!p || !p.online || (mode !== 0 && mode !== 1 && mode !== 2)) return 'bad';
+    if (mode === 0) {
+      this.clearTyping(slot);
+      return 'ok';
+    }
+    let clean = '';
+    if (mode === 2) {
+      if (typeof text !== 'string') return 'bad';
+      // eslint-disable-next-line no-control-regex
+      clean = text.replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, CHAT.max);
+      if (!clean.trim()) {
+        this.clearTyping(slot);
+        return 'ok';
+      }
+    }
+    if (this.time < this.typingAt[slot] + CHAT.typingGapMs) return 'cooldown';
+    this.typingAt[slot] = this.time;
+    this.typingUntil[slot] = this.time + CHAT.typingTtlMs;
+    this.emit('Ty', slot, mode, clean);
+    return 'ok';
+  }
+
+  private clearTyping(slot: number) {
+    if (this.typingUntil[slot] > 0) this.emit('Ty', slot, 0, '');
+    this.typingUntil[slot] = 0;
+  }
+
+  private stepTyping() {
+    for (let i = 0; i < this.players.length; i++) if (this.typingUntil[i] > 0 && this.time >= this.typingUntil[i]) this.clearTyping(i);
+  }
 
   /** Сообщение чата: чистим от управляющих символов, до CHAT.max знаков, раз в cooldownMs; хранится только в памяти. */
   chat(uid: string, text: unknown): UseResult {
@@ -3887,6 +4051,7 @@ export class KingdomRoom {
     if (!clean) return 'bad';
     if (this.time < this.chatAt[slot] + CHAT.cooldownMs) return 'cooldown';
     this.chatAt[slot] = this.time;
+    this.clearTyping(slot);
     this.chatLog.push([slot, clean]);
     if (this.chatLog.length > CHAT.keep) this.chatLog.shift();
     this.emit('Ch', slot, clean);
@@ -3907,7 +4072,7 @@ export class KingdomRoom {
 
   drop(uid: string, code: unknown, n?: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (!p || !p.online || p.deadUntil > 0 || p.flyUntil > 0) return 'bad';
     if (code !== '*' && (typeof code !== 'string' || !(code in STORE_RES))) return 'bad';
     if (n !== undefined && (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > 10_000)) return 'bad';
     if (p.carry.length === 0) return 'none';
@@ -5360,6 +5525,7 @@ export class KingdomRoom {
       tools: [...this.tools],
       speed: KINGDOM.player.speed * (this.players[this.slotOf(uid)]?.speedMul ?? 1),
       players: this.players.map((p, i) => ({ i, name: p.name, skin: p.skin, online: p.online, body: p.body })),
+      wings: this.wingsOf(uid),
       nodes: this.res
         .map((left, i) => [i, left] as [number, number])
         .filter(([i, left]) => left !== nodeMax(this.map.nodes[i].kind)),
@@ -5421,6 +5587,6 @@ export class KingdomRoom {
 
   /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена. */
   private stance(p: Player): number {
-    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0);
+    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.vip && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0);
   }
 }

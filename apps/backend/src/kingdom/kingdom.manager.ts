@@ -115,7 +115,7 @@ export class KingdomManager {
     name: string,
     skin: number,
     opts: EnterOpts,
-    perks: { speedMul: number; body: number } = { speedMul: 1, body: 0 },
+    perks: { speedMul: number; body: number; vip?: boolean } = { speedMul: 1, body: 0 },
   ): Promise<{ ok: true; welcome: object } | { ok: false; error: EnterError }> {
     try {
       // тот же сокет переходит в другое королевство: сначала выходим из прежнего
@@ -153,7 +153,7 @@ export class KingdomManager {
       }
       const slot = live.room.addPlayer(uid, name, skin);
       if (slot < 0) return { ok: false, error: 'full' };
-      live.room.setPerks(uid, skin, perks.speedMul, perks.body);
+      live.room.setPerks(uid, skin, perks.speedMul, perks.body, perks.vip === true);
       // тот же игрок во втором окне забирает место
       const old = live.conns.get(uid);
       if (old && old !== connKey) {
@@ -180,16 +180,16 @@ export class KingdomManager {
   }
 
   /** Игрок сменил скин/купил улучшение: обновляем в комнате, партнёру шлём `pj`, себе - новую скорость `pk`. */
-  applyPerks(connKey: string, skin: number, perks: { speedMul: number; body: number }): boolean {
+  applyPerks(connKey: string, skin: number, perks: { speedMul: number; body: number; vip?: boolean }): boolean {
     const c = this.byConn.get(connKey);
     if (!c) return false;
-    c.live.room.setPerks(c.uid, skin, perks.speedMul, perks.body);
+    c.live.room.setPerks(c.uid, skin, perks.speedMul, perks.body, perks.vip === true);
     const slot = c.live.room.slotOf(c.uid);
     const p = c.live.room.players[slot];
     for (const [otherUid, key] of c.live.conns) {
       if (otherUid !== c.uid) this.d.send(key, 'pj', { i: slot, name: p.name, skin, online: true, body: perks.body });
     }
-    this.d.send(connKey, 'pk', { skin, body: perks.body, speed: KINGDOM.player.speed * perks.speedMul });
+    this.d.send(connKey, 'pk', { skin, body: perks.body, speed: KINGDOM.player.speed * perks.speedMul, wings: c.live.room.wingsOf(c.uid) });
     return true;
   }
 
@@ -258,6 +258,15 @@ export class KingdomManager {
   weapon(connKey: string, w: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.setWeapon(c.uid, w) : 'bad';
+  }
+
+  /** Крылья: `vip` - свежая серверная проверка статуса; `op`: надеть/снять, взлёт, посадка. */
+  wings(connKey: string, vip: boolean, op: 'on' | 'off' | 'up' | 'down'): UseResult {
+    const c = this.byConn.get(connKey);
+    if (!c) return 'bad';
+    c.live.room.setVip(c.uid, vip);
+    if (op === 'on' || op === 'off') return c.live.room.setWings(c.uid, op === 'on');
+    return op === 'up' ? c.live.room.takeoff(c.uid) : c.live.room.land(c.uid);
   }
 
   guard(connKey: string, on: unknown): UseResult {
@@ -350,6 +359,12 @@ export class KingdomManager {
   chat(connKey: string, text: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.chat(c.uid, text) : 'bad';
+  }
+
+  /** Набор текста: `[mode, text?]`; только участникам королевства игрока (событие уходит снапшотом его комнаты). */
+  typing(connKey: string, mode: unknown, text?: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.typing(c.uid, mode, text) : 'bad';
   }
 
   emote(connKey: string, id: unknown): UseResult {

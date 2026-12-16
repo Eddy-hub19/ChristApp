@@ -20,7 +20,7 @@ export interface KingdomClientOpts {
   /** Связь оборвалась/вернулась: UI показывает «Переподключаемся…». */
   onLink: (up: boolean) => void;
   /** Скин/телосложение/скорость обновлены (после покупки в магазине). */
-  onPerks?: (m: { skin: number; body: number; speed: number }) => void;
+  onPerks?: (m: { skin: number; body: number; speed: number; wings?: { vip: boolean; on: boolean; fly: number; cd: number } }) => void;
   /** Сигналинг голосового чата от напарника (только сигналы; звук идёт напрямую через WebRTC). */
   onVoice?: (m: { f?: number; d?: VoicePayload }) => void;
   /** Королевство закрыто сервером (удалено/сброшено/вы вышли): вернуться в лобби. */
@@ -62,7 +62,7 @@ export class KingdomClient {
       o.onWelcome(w, re);
     });
     s.on("s", (m: SnapshotMsg) => o.onSnapshot(m));
-    s.on("pk", (m: { skin: number; body: number; speed: number }) => {
+    s.on("pk", (m: Parameters<NonNullable<KingdomClientOpts["onPerks"]>>[0]) => {
       if (this.entry) this.entry.body.skin = m.skin;
       o.onPerks?.(m);
     });
@@ -164,6 +164,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("gd", [on]);
   }
 
+  /** VIP-крылья: надеть/снять, взлёт, посадка (VIP проверяет сервер). */
+  wings(op: "on" | "off" | "up" | "down") {
+    if (this.socket.connected && this.joined) this.socket.emit("wg", [op]);
+  }
+
   /** Автодобыча (настройка игрока) и ручной удар по ресурсу. */
   autoGather(on: boolean) {
     if (this.socket.connected && this.joined) this.socket.emit("ag", [on]);
@@ -217,6 +222,11 @@ export class KingdomClient {
 
   shear(id: number) {
     if (this.socket.connected && this.joined) this.socket.emit("sr", [id]);
+  }
+
+  /** Набор текста: 0 стоп, 1 точки, 2 живой текст (только если автор сам включил). */
+  typing(mode: 0 | 1 | 2, text = "") {
+    if (this.socket.connected && this.joined) this.socket.emit("ty", mode === 2 ? [2, text.slice(0, 250)] : [mode]);
   }
 
   /** Сообщение чата (до 250 знаков; лимиты и чистку делает сервер). */

@@ -321,8 +321,10 @@ describe("KingdomWorld", () => {
     expect(b.hour(31_000)).toBe(a.hour(31_000));
     expect(a.day(1000)).toBe(1);
     expect(a.marketOpen(1000)).toBe(true);
-    // 19:00 рынок закрыт, 02:00 следующего дня - ночь, день 2
-    const late = new KingdomWorld(welcome({ tick: 0, clock: 19 * 30_000 }), 0);
+    // 19:00 рынок ещё открыт, 23:00 закрыт, 02:00 следующего дня - ночь, день 2
+    expect(new KingdomWorld(welcome({ tick: 0, clock: 19 * 30_000 }), 0).marketOpen(0)).toBe(true);
+    expect(new KingdomWorld(welcome({ tick: 0, clock: 22.99 * 30_000 }), 0).marketOpen(0)).toBe(true);
+    const late = new KingdomWorld(welcome({ tick: 0, clock: 23 * 30_000 }), 0);
     expect(late.marketOpen(0)).toBe(false);
     const dead = new KingdomWorld(welcome({ tick: 0, clock: 26 * 30_000, sites: [{ id: 0, have: {}, built: true, level: 1 }], residents: [[1, 0, 0, 0, 4, 0, 0, 0]] }), 0);
     expect(dead.day(0)).toBe(2);

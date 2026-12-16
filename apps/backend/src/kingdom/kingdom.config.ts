@@ -142,7 +142,7 @@ export const SITES: readonly SiteDef[] = [
   /** 1.2, этап 3Б: причал на южном берегу у реки (нужен для удочки и лодки). */
   { id: 15, type: 'dock', x: 1330, y: 1520, cost: { wood: 20, stone: 8 }, chapter: 17, territory: 0 },
   /** 1.2, этап 3В: огород (грядки вокруг площадки) в свободном углу острова. */
-  { id: 16, type: 'garden', x: 1470, y: 1340, cost: { wood: 18, stone: 6 }, chapter: 22, territory: 0 },
+  { id: 16, type: 'garden', x: 1390, y: 1290, cost: { wood: 18, stone: 6 }, chapter: 22, territory: 0 },
 ];
 export const GARDEN_SITE = 16;
 export const WELL_SITE = 14;
@@ -553,7 +553,7 @@ export const CLOCK = {
   startHour: 7,
   /** Рынок открыт [open, close). */
   marketOpen: 8,
-  marketClose: 18,
+  marketClose: 23,
   /** Ночь (волки активнее, жители спят): [nightFrom, 24) и [0, nightTo). */
   nightFrom: 22,
   nightTo: 6,
@@ -606,7 +606,7 @@ export const jobSlots = (level: number): number => 1 + Math.max(1, level);
 
 /** 1.2: эмоции. По сети идёт только номер (0..count-1); картинки берёт клиент. Лимит частоты на игрока. */
 /** Текстовый чат: последние `keep` сообщений живут только в памяти комнаты. */
-export const CHAT = { max: 250, keep: 50, cooldownMs: 700 } as const;
+export const CHAT = { max: 250, keep: 50, cooldownMs: 700, typingTtlMs: 3500, typingGapMs: 200 } as const;
 export const EMOTES = { count: 16, cooldownMs: 1200, showMs: 2600 } as const;
 
 /** Колодец: за одно действие в рюкзак набирается до стольких единиц воды. */
@@ -762,6 +762,9 @@ export function scaled(n: number, solo: boolean): number {
 }
 
 /** 1.2, этап 3Б: река (судоходный канал между островами), рыбалка, лодка, сюжетные места. */
+/** VIP-крылья: полёт ускоряет ходьбу, ограничен по времени и перезаряжается после посадки. */
+export const WINGS = { speedMul: 2.5, maxMs: 15000, cooldownMs: 40000, margin: 300 } as const;
+
 export const NAV: Rect[] = [{ x0: 1100, y0: 1625, x1: 1740, y1: 2690 }];
 /** Причал: настил идёт от берега в воду вдоль оси y (x = `x`), по нему можно ходить (см. `walkRects`). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;

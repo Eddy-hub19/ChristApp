@@ -20,6 +20,8 @@ import { getHttpApiBase } from "@/lib/apiBase";
 import { queryKeys } from "@/lib/queryKeys";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@/hooks/useAuth";
+import VipBadge from "@/components/VipBadge/VipBadge";
+import { fetchCurrentUser } from "@/lib/authSession";
 import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
 import AppUpdates from "@/components/AppUpdates/AppUpdates";
 import { Link } from "@/i18n/navigation";
@@ -144,6 +146,17 @@ const ChatList = ({
   const t = useTranslations("chat");
   const { user: authUser } = useAuth();
   const showAdminButton = canSeeAdminPanelNav(authUser?.username);
+  // статус VIP может поменять админ: при возвращении на вкладку (не чаще раза в минуту) перечитываем профиль
+  useEffect(() => {
+    let last = Date.now();
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return;
+      last = Date.now();
+      void fetchCurrentUser().catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
   const list: ChatListItem[] = items;
   const [nowMs, setNowMs] = useState(() => Date.now());
   // Промо-плашки: что крутится, задаёт админ; карточка меняется каждые 30 минут. Окно считаем после монтирования, чтобы не ломать гидрацию.
@@ -554,7 +567,7 @@ const ChatList = ({
       )}
 
       <div className={styles.chatListWrapper}>
-        <div className={styles.header} data-weather-ignore>
+        <div className={`${styles.header} ${authUser?.isVip === true ? styles.headerVip : ""}`} data-weather-ignore>
           <div className={styles.titleGroup}>
             <span className={styles.logoWrap}>
               <Image
@@ -569,6 +582,11 @@ const ChatList = ({
             </span>
             <h2 className={styles.brandTitle}>ChristApp</h2>
           </div>
+          {authUser?.isVip === true ? (
+            <div className={styles.vipSlot}>
+              <VipBadge vip />
+            </div>
+          ) : null}
           <div className={styles.headerActions}>
             <Link
               href="/music"

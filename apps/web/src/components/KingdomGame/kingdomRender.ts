@@ -2,6 +2,7 @@ import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawBanks, drawFishing, drawPierLantern, drawWater } from "./kingdomWater";
+import { drawWings, wingPose } from "./kingdomWings";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank } from "./kingdomBoat";
 import { drawCart } from "./kingdomCart";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
@@ -957,12 +958,21 @@ export class KingdomRenderer {
     const { X, Y: ground } = this.scr(x, y);
     const sitCamp = p.sit > 0 ? world.camps.find((q) => q.id === p.sit) : undefined;
     const seated = p.boat > 0 || !!sitCamp;
-    const Y = ground - lift * z + (sitCamp ? 3 * z : 0);
+    const pose = p.wings && !seated ? wingPose(p.flying, p.flyAt, p.landAt, now) : null;
+    const air = pose ? pose.lift * 26 * z : 0;
+    const Y = ground - lift * z - air + (sitCamp ? 3 * z : 0);
     if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) return;
     const r = SHEEP_R * z * (lift ? 0.78 : seated ? 0.84 : 1);
-    if (!lift && (!seated || sitCamp)) this.shadowAt(X, Y, r);
+    if (!lift && (!seated || sitCamp)) {
+      // в воздухе тень остаётся на земле: чуть меньше и бледнее
+      if (air > 0) this.shadowAt(X, ground, r * (1 - 0.22 * (air / (26 * z))));
+      else this.shadowAt(X, Y, r);
+    }
     const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : facing);
     const dead = p.hp <= 0;
+    // спина от зрителя (смотрит вниз по экрану) - крылья за телом, иначе поверх тела (лицо при этом от зрителя)
+    const wingsBehind = Math.sin(ang) >= 0;
+    if (pose && !dead && wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
     if (!dead && (!seated || sitCamp) && p.armed && !p.guard && !(p.weapon === 1 && p.hasBow)) this.sword(p, X, Y, r, now, p.hasShield, "behind");
     c.save();
     if (dead) c.globalAlpha = 0.28;
@@ -986,6 +996,7 @@ export class KingdomRenderer {
       c.fillText("✝", X, Y - r - 8 * z);
       return;
     }
+    if (pose && !wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
     if (!seated || sitCamp) this.gear(p, X, Y, r, now);
     this.bag(A, p, X, Y, r, now);
     // имя
@@ -1008,7 +1019,46 @@ export class KingdomRenderer {
       drawEmote(c, em.id, X, ty - (p.hp < MAX_HP ? 54 : 36) * z, 36 * z * (0.8 + 0.2 * Math.min(1, k)), Math.max(0, Math.min(1, k)));
     }
     const bu = world.bubbles.get(p.slot);
+    const tp = world.showTyping && p.online ? world.typing.get(p.slot) : undefined;
+    if (tp && !(bu && bu.until > now) && tp.until > now) {
+      // набор текста: плавное появление/исчезновение; обычный пузырь сообщения его заменяет
+      const a = Math.max(0, Math.min(1, (now - tp.since) / 220, (tp.until - now) / 260));
+      const by = ty - (p.hp < MAX_HP ? 30 : 14) * z - (em && em.until > now ? 38 * z : 0);
+      if (tp.mode === 2 && tp.text.trim()) this.bubble(tp.text, X, by, z, a);
+      else this.typingDots(X, by, z, a, now);
+    }
     if (bu && bu.until > now) this.bubble(bu.text, X, ty - (p.hp < MAX_HP ? 30 : 14) * z - (em && em.until > now ? 38 * z : 0), z, Math.min(1, (bu.until - now) / 300));
+  }
+
+  /** Пузырь с тремя точками: мягкая бегущая пульсация. */
+  private typingDots(X: number, Y: number, z: number, alpha: number, now: number) {
+    const c = this.ctx;
+    const bw = 40 * z;
+    const bh = 22 * z;
+    const x0 = X - bw / 2;
+    const y0 = Y - bh - 6 * z;
+    c.save();
+    c.globalAlpha = alpha;
+    c.fillStyle = "rgba(255,255,255,0.94)";
+    c.strokeStyle = "rgba(44,59,42,0.35)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.roundRect(x0, y0, bw, bh, 9 * z);
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(X - 5 * z, y0 + bh - 0.5);
+    c.lineTo(X, y0 + bh + 6 * z);
+    c.lineTo(X + 5 * z, y0 + bh - 0.5);
+    c.fill();
+    for (let i = 0; i < 3; i++) {
+      const k = 0.5 + 0.5 * Math.sin(now / 260 - i * 0.9);
+      c.fillStyle = `rgba(44,59,42,${0.35 + 0.5 * k})`;
+      c.beginPath();
+      c.arc(X + (i - 1) * 9 * z, y0 + bh / 2 - k * 1.8 * z, (2.6 + 0.5 * k) * z, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
   }
 
   /** Пузырёк сообщения над овечкой: перенос по словам, до 4 строк. */

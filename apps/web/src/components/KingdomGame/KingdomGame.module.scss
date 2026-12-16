@@ -2105,3 +2105,57 @@ $grass: #5fae4b;
   }
 }
 
+
+/* ---------- VIP-крылья: компактная кнопка с кольцом прогресса ---------- */
+.wingBtn {
+  overflow: visible;
+}
+
+.wingRing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+
+.wingTrack {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 2.5;
+}
+
+.wingArc {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.22s linear;
+}
+
+.wingReady .wingArc {
+  stroke: #9fe6a8;
+}
+
+.wingFly {
+  background: rgba(190, 220, 255, 0.45);
+}
+
+.wingFly .wingArc {
+  stroke: #cfe6ff;
+}
+
+.wingCd {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.wingCd .wingArc {
+  stroke: #ffd98a;
+}
+
+.typeIcon {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}

@@ -42,6 +42,8 @@ import {
   popCapOf,
   POP,
   walkRects,
+  moveFlying,
+  WINGS,
   RES_OK,
   RES_WOUNDED,
   RES_FOX,
@@ -177,6 +179,8 @@ export interface WelcomeMsg {
   chapter: number;
   cap: number;
   speed: number;
+  /** VIP-крылья: статус, надеты ли, остаток полёта и перезарядки (мс). */
+  wings?: { vip: boolean; on: boolean; fly: number; cd: number };
   code: string;
   mode?: KingdomMode;
   name?: string;
@@ -250,6 +254,9 @@ export interface SnapshotMsg {
   e?: (string | number)[][];
 }
 
+/** Сколько мс показываем индикатор без новых обновлений (сервер гасит через 3.5 с). */
+export const TYPING_MS = 3000;
+
 export interface PlayerView {
   slot: number;
   name: string;
@@ -302,6 +309,11 @@ export interface PlayerView {
   blockAt: number;
   /** Костёр, у которого сидит овечка (id), 0 - не сидит. */
   sit: number;
+  /** Крылья надеты / в полёте; когда взлёт и посадка начались (мс клиента) - для плавной анимации. */
+  wings: boolean;
+  flying: boolean;
+  flyAt: number;
+  landAt: number;
 }
 
 /** Костёр: состояние сервера на момент `syncAt` (мс клиента); топливо и варку досчитывают `campFuel` и `campCookMs`. */
@@ -686,6 +698,10 @@ export class KingdomWorld {
   /** Чат: последние 50 сообщений, пузырьки над овечками (4 с), счётчик чужих сообщений для индикатора. */
   chat: { slot: number; text: string }[] = [];
   bubbles = new Map<number, { text: string; until: number }>();
+  /** Набор текста: 1 точки, 2 живой текст; когда началось/последний раз обновилось (мс клиента). Только в памяти. */
+  typing = new Map<number, { mode: number; text: string; since: number; until: number }>();
+  /** Свой режим показа: при «выключено» чужие индикаторы тоже не показываем. */
+  showTyping = true;
   chatOther = 0;
   popCapServer = 0;
   /** Стражники, здоровье строений обороны (-1 нет), осада и затемнение ночи (0..1, плавно). */
@@ -761,6 +777,7 @@ export class KingdomWorld {
     for (const r of w.snap) this.applyPlayerRow(r, null);
     this.applyWolves(w.wolves, null);
     this.lastNow = now;
+    this.applyWings(w.wings, now);
   }
 
   private setStats(a: number[]) {
@@ -1044,7 +1061,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -1061,6 +1078,7 @@ export class KingdomWorld {
     if (!p) this.ensurePlayer(m.i, m.name ?? "", m.skin ?? 0, m.online, m.body ?? 0);
     else {
       p.online = m.online;
+      if (!m.online) this.typing.delete(m.i);
       if (m.name !== undefined) p.name = m.name;
       if (m.skin !== undefined) p.skin = m.skin;
       if (m.body !== undefined) p.body = m.body;
@@ -1069,7 +1087,43 @@ export class KingdomWorld {
   }
 
   /** Свои покупки: скин, телосложение, скорость (клиентский прогноз берёт её же). */
-  applyPerks(m: { skin: number; body: number; speed: number }) {
+  /** Состояние крыльев себя: VIP, надеты, остаток полёта и перезарядки (мс с момента `now`). */
+  vip = false;
+  private flapAt = 0;
+  flyEndAt = 0;
+  wingsCdAt = 0;
+
+  applyWings(w: { vip: boolean; on: boolean; fly: number; cd: number } | undefined, now: number) {
+    if (!w) return;
+    this.vip = w.vip;
+    const p = this.me;
+    if (p) {
+      p.wings = w.on;
+      this.setFlying(p, w.fly > 0, now);
+    }
+    this.flyEndAt = w.fly > 0 ? now + w.fly : 0;
+    this.wingsCdAt = w.cd > 0 ? now + w.cd : 0;
+  }
+
+  private setFlying(p: PlayerView, on: boolean, now: number) {
+    if (p.flying === on) return;
+    p.flying = on;
+    if (on) p.flyAt = now;
+    else p.landAt = now;
+    if (p.slot === this.you) {
+      if (on) {
+        this.flyEndAt = now + WINGS.maxMs;
+        this.wingsCdAt = 0;
+      } else {
+        this.flyEndAt = 0;
+        this.wingsCdAt = now + WINGS.cooldownMs;
+      }
+      this.onSfx?.(on ? "wingsUp" : "wingsDown");
+    }
+  }
+
+  applyPerks(m: { skin: number; body: number; speed: number; wings?: { vip: boolean; on: boolean; fly: number; cd: number } }) {
+    this.applyWings(m.wings, this.lastNow);
     const p = this.players[this.you];
     if (p) {
       p.skin = m.skin;
@@ -1104,6 +1158,8 @@ export class KingdomWorld {
     const stance = Number(r[13] ?? 0);
     p.weapon = stance & 1 ? 1 : 0;
     p.guard = (stance & 2) !== 0;
+    p.wings = (stance & 64) !== 0;
+    this.setFlying(p, (stance & 128) !== 0, this.lastNow);
     p.hasBow = (stance & 4) !== 0;
     p.hasShield = (stance & 8) !== 0;
     if (slot !== this.you || this.lastNow - this.autoAt > 1000) p.auto = (stance & 16) === 0;
@@ -1635,6 +1691,22 @@ export class KingdomWorld {
         if (p) p.guard = e[2] === 1;
         break;
       }
+      case "Ty": {
+        const slot = e[1] as number;
+        const mode = e[2] as number;
+        if (mode !== 1 && mode !== 2) {
+          this.typing.delete(slot);
+          break;
+        }
+        const old = this.typing.get(slot);
+        this.typing.set(slot, { mode, text: mode === 2 && typeof e[3] === "string" ? e[3].slice(0, 250) : "", since: old ? old.since : now, until: now + TYPING_MS });
+        break;
+      }
+      case "Wf": {
+        const p = this.players[e[1] as number];
+        if (p) this.setFlying(p, e[2] === 1, now);
+        break;
+      }
       case "Cf": {
         this.onSfx?.("forge");
         break;
@@ -1704,6 +1776,7 @@ export class KingdomWorld {
         this.chat.push({ slot, text });
         if (this.chat.length > 50) this.chat.shift();
         this.bubbles.set(slot, { text, until: now + 4000 });
+        this.typing.delete(slot);
         if (slot !== this.you) this.chatOther++;
         break;
       }
@@ -2229,13 +2302,13 @@ export class KingdomWorld {
         }
       } else if (p.slot === this.you) {
         if (p.online && !p.stunned && p.hp > 0 && this.inputPw > 0) {
-          const gm = p.guard ? SHIELD.speedMul : 1;
+          const gm = (p.guard ? SHIELD.speedMul : 1) * (p.flying ? WINGS.speedMul : 1);
           const nx = p.x + Math.cos(this.inputAng) * this.speed * gm * this.inputPw * dt;
           const ny = p.y + Math.sin(this.inputAng) * this.speed * gm * this.inputPw * dt;
-          [p.x, p.y] = moveWithin(this.walk, p.x, p.y, nx, ny);
+          [p.x, p.y] = p.flying ? moveFlying(this.chapter, this.walk, p.x, p.y, nx, ny) : moveWithin(this.walk, p.x, p.y, nx, ny);
           p.ang = this.inputAng;
           p.moving = true;
-          this.collide(p);
+          if (!p.flying) this.collide(p);
           // сервер уже стоїть, а ми ще йдемо (стіна/будівля на його боці): м'яко підтягуємо, не телепортуємо
           if (p.srvStill && now - this.moveSince > STILL_GRACE_MS) {
             const ex = p.tx - p.x;
@@ -2261,6 +2334,10 @@ export class KingdomWorld {
         p.moving = p.online && p.track.rmoving;
       }
       if (p.moving) p.phase += dt * 9;
+      if (p.flying && p.slot === this.you && now - this.flapAt > 520) {
+        this.flapAt = now;
+        this.onSfx?.("wingFlap");
+      }
     }
     for (const w of this.wolves.values()) {
       if (this.off === null) break;
