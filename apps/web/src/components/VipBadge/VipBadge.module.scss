@@ -1,0 +1,33 @@
+/* Плашка VIP: тёмно-золотистое стекло, тонкая рамка, мягкое свечение. Размеры плавно уменьшаются на узких экранах. */
+.badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(3px, 1.2vw, 6px);
+  padding: clamp(3px, 1vw, 5px) clamp(7px, 2.4vw, 12px);
+  border-radius: 999px;
+  border: 1px solid rgba(242, 196, 87, 0.55);
+  background: linear-gradient(180deg, rgba(92, 66, 12, 0.5), rgba(58, 40, 6, 0.55));
+  box-shadow:
+    0 0 12px rgba(242, 196, 87, 0.28),
+    inset 0 0 8px rgba(242, 196, 87, 0.1);
+  color: #f6d980;
+  font-size: clamp(11px, 3.2vw, 13px);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  user-select: none;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.icon {
+  flex: none;
+  width: clamp(12px, 3.6vw, 15px);
+  height: clamp(12px, 3.6vw, 15px);
+  color: #ffd25e;
+  fill: rgba(255, 210, 94, 0.28);
+  filter: drop-shadow(0 0 3px rgba(255, 210, 94, 0.55));
+}

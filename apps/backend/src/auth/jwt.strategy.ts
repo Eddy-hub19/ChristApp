@@ -50,6 +50,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         chatBackgrounds: true,
         fontPrefs: true,
         usernameChosen: true,
+        isVip: true,
       },
     });
 

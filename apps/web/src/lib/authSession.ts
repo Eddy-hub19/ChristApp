@@ -34,6 +34,8 @@ export type AuthUser = {
   usernameChosen?: boolean;
   /** Игрок уже заходил в «Отару» (получил разовый бонус за первый вход): промо в списке чатов не обещает 20 рубинов. */
   flockEntered?: boolean;
+  /** Активный VIP (User.isVip на сервере): только индикатор, права проверяет сервер. */
+  isVip?: boolean;
 };
 
 export type AuthSessionPayload = {

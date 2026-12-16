@@ -33,6 +33,7 @@ const USER_SAFE_SELECT = {
   chatBackgrounds: true,
   fontPrefs: true,
   usernameChosen: true,
+  isVip: true,
 } as const;
 
 const REFRESH_TOKEN_TTL_DAYS = 7;

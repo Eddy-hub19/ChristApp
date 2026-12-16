@@ -1527,3 +1527,31 @@ html[data-theme="light"] .chatListSection {
 :global(html[data-design="v2"]) .promoCta {
   display: none;
 }
+
+/* VIP-плашка. Широкая шапка и классический дизайн: по центру между названием и кнопками.
+   Узкая шапка нового дизайна (логотип над названием): в строке логотипа, справа от него, чтобы не задеть название и кнопки. */
+.chatListSection .header.headerVip {
+  container-type: inline-size;
+}
+.chatListSection .header .vipSlot {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 0;
+  pointer-events: none;
+}
+:global(html[data-design="v2"]) .chatListSection .header.headerVip {
+  position: relative;
+  @container (max-width: 470px) {
+    .brandTitle {
+      flex-basis: 100%;
+    }
+    .vipSlot {
+      position: absolute;
+      left: 62px;
+      top: 22px;
+      transform: translateY(-50%);
+      flex: none;
+    }
+  }
+}
