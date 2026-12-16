@@ -42,17 +42,37 @@ const clips = {
 };
 type Kind = keyof typeof clips;
 type Placement = { volume: number; pan: number };
-interface Slot { next: number; placement?: Placement; voice?: Voice; pending?: boolean; trim: number }
+interface Slot { next: number; placement?: Placement; voice?: Voice; pending?: boolean; trim: number; shape?: Shape }
+/** Подгонка одноразового звука: диапазон скорости воспроизведения, срез верхов (Гц), разброс громкости, плавность остановки (с). */
+interface Shape { rate: [number, number]; lowpass: number; trim: [number, number]; fade: number }
+
+/** Скорость тележки, при которой колёса звучат «на полную» (пикс/с: базовая скорость овечки x множитель тележки). */
+export const CART_FULL_SPEED = 170;
+
+/**
+ * Звук тележки по скорости: медленно - тише, ниже и реже, быстро - чуть громче, выше и чаще. Всегда мягко:
+ * тембр приглушён фильтром, громкость заметно ниже прежней (0.45).
+ */
+export function cartSound(speed: number) {
+  const k = clamp(speed / CART_FULL_SPEED, 0.2, 1);
+  return {
+    volume: 0.16 + 0.1 * k,
+    rate: 0.74 + 0.2 * k,
+    gap: [1500 - 700 * k, 2300 - 900 * k] as [number, number],
+    lowpass: 1500 + 500 * k,
+  };
+}
 
 export class KingdomAmbience {
   private slots = new Map<Kind, Slot>();
   private nextUpdate = 0;
   private disposed = false;
   private previousBoat?: Point;
+  private cartPrev?: { x: number; y: number; t: number; speed: number };
 
   dispose() {
     this.disposed = true;
-    for (const slot of this.slots.values()) slot.voice?.stop();
+    for (const slot of this.slots.values()) slot.voice?.stop(slot.shape?.fade);
     this.slots.clear();
   }
 
@@ -61,7 +81,7 @@ export class KingdomAmbience {
     if (!me || now < this.nextUpdate || !audioReady()) return;
     this.nextUpdate = now + 100;
     for (const slot of this.slots.values()) slot.placement = undefined;
-    const place = (kind: Kind, point: Point | undefined, volume: number, range: number, min = 0, max = min) => {
+    const place = (kind: Kind, point: Point | undefined, volume: number, range: number, min = 0, max = min, shape?: Shape) => {
       if (!point) return;
       const effects = kind === "step" || kind === "boat" || kind === "cart";
       const channel = effects ? "effects" : "ambient";
@@ -75,6 +95,7 @@ export class KingdomAmbience {
         this.slots.set(kind, slot);
       }
       slot.placement = { volume, pan: mix.pan };
+      slot.shape = shape;
       if (slot.voice && !slot.voice.ended) {
         slot.voice.mix(volume * slot.trim, mix.pan);
         return;
@@ -82,11 +103,12 @@ export class KingdomAmbience {
       if (slot.pending || slot.next > now) return;
       slot.pending = true;
       slot.next = now + (loop ? 800 : random(min, max));
-      slot.trim = random(0.85, 1);
+      slot.trim = shape ? random(shape.trim[0], shape.trim[1]) : random(0.85, 1);
       const files = clips[kind];
       const file = files[Math.floor(Math.random() * files.length)];
       const current = slot;
-      void sample(file, channel, loop, random(0.96, 1.04), false, () => !this.disposed && !!current.placement).then(voice => {
+      const rate = shape ? random(shape.rate[0], shape.rate[1]) : random(0.96, 1.04);
+      void sample(file, channel, loop, rate, false, () => !this.disposed && !!current.placement, shape?.lowpass ?? 0).then(voice => {
         current.pending = false;
         if (!voice) return;
         current.voice = voice;
@@ -140,7 +162,7 @@ export class KingdomAmbience {
       }
     }
     if (partner?.moving && !partner.cart && !partner.boat) place("step", partner, 0.43, 270, 350, 540);
-    if (w.cart?.moving) place("cart", w.cart, 0.45, 330, 850, 1900);
+    this.updateCart(w, now, place);
     if (w.boat.built) {
       if (this.previousBoat && distance(w.boat, this.previousBoat) > 1 && w.players.some(p => p?.online && p.boat === 1)) {
         place("boat", w.boat, 0.5, 370, 800, 1450);
@@ -148,8 +170,24 @@ export class KingdomAmbience {
       this.previousBoat = { x: w.boat.x, y: w.boat.y };
     }
     for (const slot of this.slots.values()) {
-      if (!slot.placement) slot.voice?.stop();
+      if (!slot.placement) slot.voice?.stop(slot.shape?.fade);
     }
+  }
+
+  /** Колёса тележки: один голос на тележку (повтор только после окончания клипа), темп и тембр по реальной скорости, при остановке звук затухает ~0.35 с. */
+  private updateCart(w: KingdomWorld, now: number, place: (kind: Kind, point: Point | undefined, volume: number, range: number, min?: number, max?: number, shape?: Shape) => void) {
+    const cart = w.cart;
+    if (!cart) { this.cartPrev = undefined; return; }
+    const prev = this.cartPrev;
+    let speed = prev?.speed ?? 0;
+    if (prev && now > prev.t) {
+      const inst = distance(cart, prev) / ((now - prev.t) / 1000);
+      speed += (inst - speed) * 0.4;
+    }
+    this.cartPrev = { x: cart.x, y: cart.y, t: now, speed };
+    if (!cart.moving || speed < 8) return;
+    const s = cartSound(speed);
+    place("cart", cart, s.volume, 330, s.gap[0], s.gap[1], { rate: [s.rate * 0.95, s.rate * 1.06], lowpass: s.lowpass, trim: [0.7, 1], fade: 0.35 });
   }
 }
 
