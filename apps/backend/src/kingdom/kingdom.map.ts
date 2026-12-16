@@ -1,4 +1,4 @@
-import { BOAT_CLEARANCE, CART, FOX_PIER, KINGDOM, LAIRS, NAV, PIER, SITES, SOLID_RADIUS, SPAWN, TERRITORIES, WOLF_SPAWNS, type Pier, type Rect } from './kingdom.config';
+import { BOAT_CLEARANCE, CART, FOREST, FORT, FOX_PIER, KINGDOM, LAIRS, NAV, PIER, SITES, SOLID_RADIUS, SPAWN, TERRITORIES, WOLF_SPAWNS, type Pier, type Rect } from './kingdom.config';
 
 /**
  * Детермінована карта за seed. ВАЖЛИВО: файл дзеркальний до `apps/web/src/components/KingdomGame/kingdomMap.ts`,
@@ -40,8 +40,23 @@ const MARGIN = 90;
 const TREES = 44;
 const ROCKS = 14;
 
+/** Лесная тропа главы 23 (от моста к пещере): деревья на ней не растут. */
+export const FOREST_TRAIL: readonly (readonly [number, number])[] = [[1500, 3480], [1500, 3560], [1430, 3700], [1570, 3820], [1540, 3900], [1540, 3990]];
+function nearTrail(x: number, y: number, r: number): boolean {
+  for (let i = 0; i + 1 < FOREST_TRAIL.length; i++) {
+    const [ax, ay] = FOREST_TRAIL[i];
+    const [bx, by] = FOREST_TRAIL[i + 1];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    if (Math.hypot(x - (ax + dx * t), y - (ay + dy * t)) < r) return true;
+  }
+  return false;
+}
+
 /** Нова територія: подалі від майданчиків, кінця мосту й інших вузлів. */
 function farNew(x: number, y: number, nodes: MapNode[], terr: number): boolean {
+  if (terr === FOREST.territory && (nearTrail(x, y, 64) || Math.hypot(x - FOREST.cave.x, y - FOREST.cave.y) < 170)) return false;
   for (const s of SITES) if (s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
   // логово волков держим открытым: рядом нет деревьев и камней
   for (const L of LAIRS) if (L.territory === terr && Math.hypot(x - L.x, y - L.y) < 170) return false;
@@ -107,6 +122,8 @@ export function generateMap(seed: number): GameMap {
     4: [['apple', 8], ['pear', 7], ['berry', 9]],
     5: [['tree', 26], ['rock', 6], ['ore', 5]],
     6: [['rock', 10], ['ore', 8], ['tree', 6]],
+    // густой лес (глава 23): деревья плотно, немного кустов и камней; тропа и пещера очищаются farNew
+    8: [['tree', 70], ['bush', 8], ['rock', 8], ['berry', 6]],
   };
   for (const terr of TERRITORIES.slice(1)) {
     const rr = rng(seed ^ (0x1000 + terr.id * 7919));
@@ -137,12 +154,16 @@ export function mapHash(m: GameMap, count = m.nodes.length): number {
 }
 
 /** Прямокутники, де можна ходити на відкритих територіях (острів - з відступом від краю, міст - вузька смуга з перекриттям). */
-export function walkRects(chapter: number, pier = false): Rect[] {
+export function walkRects(chapter: number, pier = false, gate = false): Rect[] {
   const B = KINGDOM.player.border;
   const out: Rect[] = [];
   for (const t of TERRITORIES) {
     if (t.chapter > chapter) continue;
-    out.push({ x0: t.rect.x0 + B, y0: t.rect.y0 + B, x1: t.rect.x1 - B, y1: t.rect.y1 - B });
+    if (t.id === FORT.territory) {
+      // крепость: внешний двор всегда, главный двор и проход - только при открытых воротах (стена между дворами)
+      out.push({ ...FORT.yard });
+      if (gate) out.push({ ...FORT.court }, { x0: FORT.gate.x - FORT.gate.half, x1: FORT.gate.x + FORT.gate.half, y0: FORT.yard.y1 - 10, y1: FORT.court.y0 + 10 });
+    } else out.push({ x0: t.rect.x0 + B, y0: t.rect.y0 + B, x1: t.rect.x1 - B, y1: t.rect.y1 - B });
     if (t.bridge) {
       const r = t.bridge.rect;
       const along = 60;

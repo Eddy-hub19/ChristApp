@@ -94,4 +94,4 @@ describe('kingdom map', () => {
 });
 
 /** Заполняется после появления клиентского зеркала (см. kingdomMap.test.ts); значения должны совпадать. */
-export const GOLDEN_FULL = { count: 206, hash: 298377115, stage1Count: 121, stage1Hash: 3800798427, stage2Count: 145, stage2Hash: 3777999724 };
+export const GOLDEN_FULL = { count: 249, hash: 3293499225, stage1Count: 121, stage1Hash: 3800798427, stage2Count: 145, stage2Hash: 3777999724 };

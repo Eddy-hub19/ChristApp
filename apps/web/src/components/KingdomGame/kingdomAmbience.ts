@@ -1,5 +1,6 @@
 import { darknessOf, ISO_X, JOBS, LAIRS, NAV, outdoorK, RES_OK, RESIDENT_POS, SITES, STOCK_CAP } from "./kingdomMap";
 import { audioReady, sample, soundSettings, type Voice } from "./kingdomSound";
+import { fortAmbience } from "./kingdomBeastSound";
 import type { KingdomWorld } from "./kingdomWorld";
 
 type Point = { x: number; y: number };
@@ -98,8 +99,13 @@ export class KingdomAmbience {
     const forest = forestNear(w, me);
     place("wind", me, 0.09 + light * 0.06, 1);
     place("crickets", forest ?? me, dark * 0.25, 850);
+    // глава 23-24: густой лес (территория 8) - без птиц, низкий ветер; крепость (9) - ветер и треск факелов
+    const deep = me.y >= 3460 && me.y < 4220 && me.x > 1200 && me.x < 1900;
+    const fortress = me.y >= 4220 && me.x > 1200 && me.x < 1900;
+    if (deep || fortress) place("wind", me, 0.2, 1);
+    if (fortress) fortAmbience(w, now);
     const birdsGap = hour < 11 ? 3800 : 8000;
-    place("birds", forest, light * 0.55, 650, birdsGap, birdsGap * 2);
+    if (!deep && !fortress) place("birds", forest, light * 0.55, 650, birdsGap, birdsGap * 2);
     place("leaves", forest, light * 0.27, 340, 6500, 16000);
     place("owl", forest, dark * 0.45, 850, 26000, 52000);
     const den = LAIRS.reduce((a, b) => distance(me, a) < distance(me, b) ? a : b);

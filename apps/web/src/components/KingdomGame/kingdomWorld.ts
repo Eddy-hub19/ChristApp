@@ -1,4 +1,5 @@
 import type { Sfx } from "./kingdomSound";
+import type { BeastSfx } from "./kingdomBeastSound";
 import { EMOTE } from "./kingdomEmotes";
 import {
   CLOCK,
@@ -48,6 +49,8 @@ import {
   RES_BOAT,
   RES_HOME,
   FOX_ISLE,
+  FORT,
+  FORT_BIT,
   FERRY,
   GARDEN,
   MUSH,
@@ -185,6 +188,9 @@ export interface WelcomeMsg {
   /** Жители: [id, kid 0|1, дом, состояние, hp, логово, мс до конца таймера, id носильщика]. */
   residents?: number[][];
   foxCleared?: number;
+  beasts?: number;
+  fort?: number;
+  bs?: number[] | null;
   beds?: number[][];
   gt?: number;
   mush?: number[];
@@ -232,6 +238,8 @@ export interface SnapshotMsg {
   bt?: number[][];
   /** Лисы-враги [id, вид, x, y, hp, цель]. */
   fx?: number[][];
+  /** Сюжетный зверь [id, тип, x, y, hp, макс. hp, фаза, угол°, в бою]. */
+  bs?: number[];
   e?: (string | number)[][];
 }
 
@@ -408,6 +416,49 @@ export interface IsleFox {
   ang: number;
 }
 
+/** Сюжетный зверь: 0 медведь, 1 король лисиц. `x/y` сглажены, `tx/ty` - позиция сервера. `atk` - текущая атака (код как в событии `Ya`), `dyingAt` - когда побеждён. */
+export interface BeastView {
+  id: number;
+  type: 0 | 1;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  hp: number;
+  maxHp: number;
+  phase: number;
+  ang: number;
+  engaged: boolean;
+  atk: { code: number; from: number; until: number } | null;
+  hitAt: number;
+  phaseAt: number;
+  bornAt: number;
+  dyingAt: number;
+  /** Накопленная «ходьба» для анимации шагов. */
+  walk: number;
+}
+/** Снаряд лис в полёте: клиент считает позицию линейно от `born`. kind 0 клинок короля, 1 стрела лучника. */
+export interface FoeShotView {
+  id: number;
+  x: number;
+  y: number;
+  ang: number;
+  speed: number;
+  born: number;
+  life: number;
+  kind: number;
+}
+/** Предупреждение сектором (удар лапой/мечом): вершина, угол, дальность, раствор. */
+export interface ConeView {
+  x: number;
+  y: number;
+  ang: number;
+  range: number;
+  arc: number;
+  from: number;
+  until: number;
+}
+
 /** Грядка: культура, вспахано, накопленный рост и «мокрое до» (мс комнаты) на момент u. */
 export interface BedView {
   c: number;
@@ -472,7 +523,14 @@ export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: num
   | { kind: "trapReset" }
   | { kind: "foxTake"; id: number }
   | { kind: "foxEnd" }
-  | { kind: "phase"; phase: number };
+  | { kind: "phase"; phase: number }
+  | { kind: "beastWake"; type: number }
+  | { kind: "beastDown"; type: number }
+  | { kind: "beastReset"; type: number }
+  | { kind: "beastPhase"; type: number; phase: number }
+  | { kind: "gateOpen" }
+  | { kind: "courtReached" }
+  | { kind: "surrender" };
 
 const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i", apple: "a", pear: "p", berry: "b" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
@@ -548,6 +606,14 @@ export class KingdomWorld {
   onNote?: (n: Note) => void;
   /** Звуковые события (только своя овечка и общие события королевства). */
   onSfx?: (s: Sfx) => void;
+  /** Зверь начал атаку (тип зверя, код атаки, позиция): звук и анимация. */
+  onBeastAttack?: (type: number, code: number, x: number, y: number, windupMs?: number) => void;
+  /** Снаряд лис закончил полёт: x, y, 2 - попал в игрока. */
+  onFoeShotEnd?: (x: number, y: number, hit: number) => void;
+  /** Звук сюжетных врагов/крепости в точке мира (громкость и панорама по расстоянию считает слушатель). */
+  onBeastSfx?: (name: BeastSfx, x: number, y: number) => void;
+  private delayed: { at: number; name: BeastSfx; x: number; y: number }[] = [];
+  private beastStep = 0;
   /** Итоги за всё время (экран победы). */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
@@ -555,6 +621,16 @@ export class KingdomWorld {
   /** 3В: лисы-враги острова, освобождённые зоны (биты), грядки, инструменты огорода (биты), грибы (локальное время отрастания), её же места. */
   isleFoxes = new Map<number, IsleFox>();
   foxCleared = 0;
+  /** Главы 23-25: побеждённые звери (биты 1 медведь, 2 король), этапы крепости (FORT_BIT), текущий зверь, снаряды лис, секторные предупреждения. */
+  beasts = 0;
+  fort = 0;
+  beast: BeastView | null = null;
+  foeShots = new Map<number, FoeShotView>();
+  cones: ConeView[] = [];
+  /** Когда игрок в последний раз погиб от зверя и т.п. - не нужно; ворота открыты? */
+  get gateOpen(): boolean {
+    return (this.fort & 2) !== 0;
+  }
   beds: BedView[] = Array.from({ length: GARDEN.beds }, () => ({ c: 0, soil: 0, g: 0, u: 0, w: 0 }));
   private bedsBase = false;
   gtools = 0;
@@ -613,6 +689,10 @@ export class KingdomWorld {
     if (w.cart) this.applyCartPose(w.cart.pose, (w.tick ?? 0) * TICK_MS).cargo = w.cart.cargo;
     this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0, food: r[8] ?? 80, water: r[9] ?? 80, job: r[10] ?? 0, cell: r[11] ?? 0, shornUntil: r[12] ? now + r[12] : 0, boatId: r[13] ?? 0 }));
     this.foxCleared = w.foxCleared ?? 0;
+    this.beasts = w.beasts ?? 0;
+    this.fort = w.fort ?? 0;
+    this.beast = null;
+    if (w.bs) this.applyBeast(w.bs, now);
     this.gtools = w.gt ?? 0;
     (w.beds ?? []).slice(0, GARDEN.beds).forEach((b, i) => (this.beds[i] = { c: b[0] ?? 0, soil: b[1] ?? 0, g: b[2] ?? 0, u: 0, w: b[3] ?? 0 }));
     this.bedsBase = true;
@@ -636,7 +716,7 @@ export class KingdomWorld {
     this.name = w.name ?? "";
     this.claimed = new Set(w.claimed ?? []);
     this.speed = w.speed || PLAYER_SPEED;
-    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built);
+    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (w.fort ?? 0) & 2 ? true : false);
     for (const p of w.players) this.ensurePlayer(p.i, p.name, p.skin, p.online, p.body ?? 0);
     for (const r of w.snap) this.applyPlayerRow(r, null);
     this.applyWolves(w.wolves, null);
@@ -830,6 +910,14 @@ export class KingdomWorld {
     }
     if (g.kind === "clue") {
       const d = (this.clues >> g.id) & 1;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "beast") {
+      const d = (this.beasts >> g.id) & 1;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "fort") {
+      const d = g.bit === FORT_BIT.home ? ((this.beasts & 2) && !this.residents.some((r) => r.st === RES_FOX || r.st === RES_WAIT || r.st === RES_BOAT) ? 1 : 0) : this.fort & g.bit ? 1 : 0;
       return { have: d, need: 1, done: !!d };
     }
     if (g.kind === "rod") return { have: this.rod ? 1 : 0, need: 1, done: this.rod };
@@ -1058,6 +1146,22 @@ export class KingdomWorld {
     if (st !== null) this.applyWolves(s.w, st);
     if (s.g) this.applyGuards(s.g);
     if (s.fx) this.applyIsleFoxes(s.fx);
+    if (s.bs) this.applyBeast(s.bs, now);
+    else if (this.beast && !this.beast.dyingAt) this.beast = null;
+  }
+
+  private applyBeast(r: number[], now: number) {
+    const b = this.beast;
+    const ang = (r[7] * Math.PI) / 180;
+    if (b && b.id === r[0]) {
+      b.tx = r[2];
+      b.ty = r[3];
+      b.hp = r[4];
+      b.maxHp = r[5];
+      b.phase = r[6];
+      b.ang = ang;
+      b.engaged = r[8] === 1;
+    } else this.beast = { id: r[0], type: r[1] === 1 ? 1 : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], maxHp: r[5], phase: r[6], ang, engaged: r[8] === 1, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
   }
 
   private applyCartPose(pose: CartPose, st: number): CartView {
@@ -1137,7 +1241,7 @@ export class KingdomWorld {
           st.level = 1;
           st.have = {};
           st.builtAt = now;
-          if (id === DOCK_SITE) this.walk = walkRects(this.chapter, true);
+          if (id === DOCK_SITE) this.walk = walkRects(this.chapter, true, this.gateOpen);
         }
         if (SITES[id]) {
           this.pushFx({ kind: "ring", x: SITES[id].x, y: SITES[id].y, vx: 0, vy: 0, born: now, life: 900 });
@@ -1189,7 +1293,7 @@ export class KingdomWorld {
         this.chapter = e[1] as number;
         if (e.length >= 7) this.life = { kills: e[2] as number, resc: e[3] as number, trades: e[4] as number, grown: e[5] as number, waves: e[6] as number };
         this.onSfx?.("chapter");
-        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built);
+        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen);
         for (const t of TERRITORIES) {
           if (t.chapter > prev && t.chapter <= this.chapter) {
             this.territoryAt.set(t.id, now);
@@ -1311,7 +1415,7 @@ export class KingdomWorld {
         break;
       case "Zd":
         this.dashes.push({ x: e[1] as number, y: e[2] as number, tx: e[3] as number, ty: e[4] as number, from: now, until: now + (e[5] as number) });
-        if (this.dashes.length > 4) this.dashes.shift();
+        if (this.dashes.length > 8) this.dashes.shift();
         break;
       case "Bl": {
         this.blocks.set(e[1] as number, now + 260);
@@ -1516,18 +1620,96 @@ export class KingdomWorld {
         if (f) {
           f.hp = e[3] as number;
           f.hurtAt = now;
+          if (e[5] === 1) this.onBeastSfx?.("foxShield", f.x, f.y);
         }
         break;
       }
       case "Fk":
         this.isleFoxes.delete(e[1] as number);
         break;
+      case "Zk":
+        this.cones.push({ x: e[1] as number, y: e[2] as number, ang: ((e[3] as number) * Math.PI) / 180, range: e[4] as number, arc: ((e[5] as number) * Math.PI) / 180, from: now, until: now + (e[6] as number) });
+        if (this.cones.length > 4) this.cones.shift();
+        break;
+      case "Yw":
+        this.beast = { id: -1, type: (e[1] as number) === 1 ? 1 : 0, x: e[2] as number, y: e[3] as number, tx: e[2] as number, ty: e[3] as number, hp: e[4] as number, maxHp: e[4] as number, phase: 1, ang: Math.PI / 2, engaged: false, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
+        this.onBeastSfx?.((e[1] as number) === 0 ? "bearRoar" : "kingLaugh", e[2] as number, e[3] as number);
+        this.onNote?.({ kind: "beastWake", type: e[1] as number });
+        break;
+      case "Ya": {
+        const b = this.beast;
+        if (b) b.atk = { code: e[2] as number, from: now, until: now + (e[4] as number) };
+        if (b) b.ang = ((e[3] as number) * Math.PI) / 180;
+        this.onBeastAttack?.(e[1] as number, e[2] as number, b?.x ?? 0, b?.y ?? 0, e[4] as number);
+        this.beastAttackSound(e[1] as number, e[2] as number, b?.x ?? 0, b?.y ?? 0, e[4] as number, now);
+        break;
+      }
+      case "Yh":
+        if (this.beast) {
+          this.beast.hp = e[2] as number;
+          this.beast.hitAt = now;
+        }
+        break;
+      case "Yp":
+        if (this.beast) {
+          this.beast.phaseAt = now;
+          this.onBeastSfx?.(this.beast.type === 0 ? "bearRoar" : "kingRoar", this.beast.x, this.beast.y);
+        }
+        this.onNote?.({ kind: "beastPhase", type: e[1] as number, phase: e[2] as number });
+        break;
+      case "Yk":
+        this.beasts |= (e[1] as number) === 0 ? 1 : 2;
+        if (this.beast) {
+          this.beast.dyingAt = now;
+          this.beast.hp = 0;
+        }
+        this.foeShots.clear();
+        this.onBeastSfx?.((e[1] as number) === 0 ? "bearRoar" : "kingRoar", e[2] as number, e[3] as number);
+        this.onNote?.({ kind: "beastDown", type: e[1] as number });
+        break;
+      case "Yr":
+        this.foeShots.clear();
+        this.onNote?.({ kind: "beastReset", type: e[1] as number });
+        break;
+      case "Yd":
+        this.beast = null;
+        break;
+      case "Yj":
+        if ((e[7] as number) === 1) this.onBeastSfx?.("archerShot", e[2] as number, e[3] as number);
+        this.foeShots.set(e[1] as number, { id: e[1] as number, x: e[2] as number, y: e[3] as number, ang: e[4] as number, speed: e[5] as number, born: now, life: ((e[6] as number) / (e[5] as number)) * 1000, kind: e[7] as number });
+        break;
+      case "Yx":
+        this.foeShots.delete(e[1] as number);
+        this.onFoeShotEnd?.(e[2] as number, e[3] as number, e[4] as number);
+        break;
+      case "Fs": {
+        // призванная лиса: появится в следующем снимке; здесь только эффект
+        this.pushFx({ kind: "ring", x: e[3] as number, y: e[4] as number, vx: 0, vy: 0, born: now, life: 700 });
+        break;
+      }
+      case "Yg":
+        this.onBeastSfx?.("gateOpen", FORT.gate.x, FORT.gate.y);
+        this.fort |= 2;
+        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, true);
+        this.onNote?.({ kind: "gateOpen" });
+        break;
+      case "Yc":
+        this.fort |= 8;
+        this.onNote?.({ kind: "courtReached" });
+        break;
+      case "Yv":
+        this.fort |= 15;
+        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, true);
+        this.onNote?.({ kind: "surrender" });
+        break;
       case "Zc":
+        if ((e[1] as number) === 2) this.fort |= 1;
         this.foxCleared |= 1 << (e[1] as number);
         this.onNote?.({ kind: "zoneCleared", zone: e[1] as number });
         break;
       case "Fr": {
         let n = 0;
+        if ((e[1] as number) >= 3) this.onBeastSfx?.("cageOpen", ((e[1] as number) === 3 ? FORT.cagesOuter : FORT.cagesInner).x, ((e[1] as number) === 3 ? FORT.cagesOuter : FORT.cagesInner).y);
         for (let i = 2; i < e.length; i++) {
           const r = this.residents.find((x) => x.id === e[i]);
           if (r) {
@@ -1899,11 +2081,91 @@ export class KingdomWorld {
         f.y += dy * k;
       }
     }
+    this.updateBeast(dt, now);
     // эффекты и тряска без создания массивов в каждом кадре
     let j = 0;
     for (let i = 0; i < this.fx.length; i++) if (now - this.fx[i].born < this.fx[i].life) this.fx[j++] = this.fx[i];
     this.fx.length = j;
     if (this.shake.size) for (const [i, until] of this.shake) if (now > until) this.shake.delete(i);
+  }
+
+  /** Звук атаки зверя: рёв-предупреждение сразу, удар - когда предупреждение закончится. */
+  private beastAttackSound(type: number, code: number, x: number, y: number, ms: number, now: number) {
+    const later = (name: BeastSfx) => this.delayed.push({ at: now + ms, name, x, y });
+    const bear = type === 0;
+    const sfx = this.onBeastSfx;
+    if (!sfx) return;
+    switch (code) {
+      case 0: // удар лапой
+        later("bearSwipe");
+        break;
+      case 1: // рывок: рёв сейчас
+        sfx(bear ? "bearRoar" : "kingDash", x, y);
+        if (bear) later("bearSlam");
+        else later("kingDash");
+        break;
+      case 2: // удар по площади
+        sfx("bearRoar", x, y);
+        later("bearSlam");
+        break;
+      case 3:
+        sfx(bear ? "bearRoar" : "kingRoar", x, y);
+        break;
+      case 4:
+        sfx("kingLaugh", x, y);
+        break;
+      case 5:
+        later("kingThrow");
+        break;
+      case 6:
+        later("kingTrap");
+        break;
+      case 7:
+        later("kingSlash");
+        break;
+      case 8:
+        sfx("kingLaugh", x, y);
+        later("kingDash");
+        break;
+    }
+  }
+
+  /** Зверь: плавное движение, шаги, срок атаки и исчезновение после победы; секторы и снаряды лис. */
+  private updateBeast(dt: number, now: number) {
+    if (this.delayed.length) {
+      const keep: typeof this.delayed = [];
+      for (const d of this.delayed) {
+        if (now >= d.at) this.onBeastSfx?.(d.name, d.x, d.y);
+        else keep.push(d);
+      }
+      this.delayed = keep;
+    }
+    const b = this.beast;
+    if (b) {
+      if (b.dyingAt) {
+        if (now - b.dyingAt > 2500) this.beast = null;
+      } else {
+        const k = 1 - Math.exp(-dt * 7);
+        const dx = b.tx - b.x;
+        const dy = b.ty - b.y;
+        const moved = Math.hypot(dx, dy);
+        if (moved > 0.5 && !b.atk) b.ang = Math.atan2(dy, dx);
+        b.x += dx * k;
+        b.y += dy * k;
+        if (moved > 1.2) {
+          b.walk += moved * k;
+          const stride = b.type === 0 ? 70 : 46;
+          const step = Math.floor(b.walk / stride);
+          if (step !== this.beastStep) {
+            this.beastStep = step;
+            this.onBeastSfx?.(b.type === 0 ? "bearStep" : "kingStep", b.x, b.y);
+          }
+        }
+        if (b.atk && now > b.atk.until + 400) b.atk = null;
+      }
+    }
+    if (this.cones.length) this.cones = this.cones.filter((c) => now < c.until + 150);
+    if (this.foeShots.size) for (const [id, sh] of this.foeShots) if (now - sh.born > sh.life + 200) this.foeShots.delete(id);
   }
 
   private updateCart(dt: number, rt: number) {
@@ -2166,13 +2428,25 @@ export class KingdomWorld {
     return 0;
   }
 
-  /** Кнопка «открыть клетки»: игрок на острове у центра зоны с пленницами. */
-  canFree(): boolean {
+  /** Кнопка действия у лис: 1 открыть клетки, 2 открыть ворота крепости, 0 - нет. */
+  freeMode(): number {
     const p = this.me;
-    if (!p || p.hp <= 0 || p.boat || this.chapter < 19) return false;
-    if (!this.residents.some((r) => r.st === RES_FOX && r.cell > 0)) return false;
-    for (const Z of FOX_ISLE.zones) if (Math.hypot(p.x - Z.x, p.y - Z.y) <= Z.r + FOX_ISLE.freeReach) return true;
-    return false;
+    if (!p || p.hp <= 0 || p.boat || this.chapter < 19) return 0;
+    if (this.chapter >= 24 && p.y >= FORT.yard.y0 - 60 && p.x >= FORT.yard.x0 && p.x <= FORT.yard.x1) {
+      const G = FORT.gate;
+      if (!(this.fort & FORT_BIT.gate) && this.fort & FORT_BIT.yard && Math.hypot(p.x - G.x, p.y - G.y) <= G.reach) return 2;
+      const O = FORT.cagesOuter;
+      if (this.fort & FORT_BIT.gate && this.residents.some((r) => r.st === RES_FOX && r.cell === 3) && Math.hypot(p.x - O.x, p.y - O.y) <= O.r + FORT.freeReach) return 1;
+      return 0;
+    }
+    if (!this.residents.some((r) => r.st === RES_FOX && r.cell > 0 && r.cell < 3)) return 0;
+    for (const Z of FOX_ISLE.zones) if (Math.hypot(p.x - Z.x, p.y - Z.y) <= Z.r + FOX_ISLE.freeReach) return 1;
+    return 0;
+  }
+
+  /** Кнопка «открыть клетки / ворота»: игрок у центра зоны с пленницами или у ворот крепости. */
+  canFree(): boolean {
+    return this.freeMode() !== 0;
   }
 
   /** Ближайший взрослый здоровый житель, которого можно стричь (есть ножницы). */

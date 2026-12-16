@@ -16,7 +16,7 @@ export const ROCK_RES = 6;
 export type ResCode = "w" | "s" | "f" | "i";
 export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden";
 /** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра). */
-export const CAMPAIGN_DONE = 23;
+export const CAMPAIGN_DONE = 26;
 /** Всего глав в кампании 1.2 (остальные появляются этапами); пока глав меньше, после последней идёт «продолжение следует». */
 export const CAMPAIGN_TOTAL = 30;
 export const isFinale = (): boolean => CHAPTERS.length >= CAMPAIGN_TOTAL;
@@ -191,6 +191,8 @@ export const TERRITORIES: readonly TerritoryDef[] = [
   { id: 5, chapter: 13, rect: { x0: 2520, y0: 220, x1: 3120, y1: 820 }, bridge: { rect: { x0: 2360, y0: 480, x1: 2520, y1: 600 }, axis: "x", from: 1 } },
   { id: 6, chapter: 15, rect: { x0: 2520, y0: 980, x1: 3120, y1: 1580 }, bridge: { rect: { x0: 2360, y0: 1180, x1: 2520, y1: 1300 }, axis: "x", from: 3 } },
   { id: 7, chapter: 18, rect: { x0: 1250, y0: 2700, x1: 1850, y1: 3300 } },
+  { id: 8, chapter: 23, rect: { x0: 1250, y0: 3460, x1: 1850, y1: 4060 }, bridge: { rect: { x0: 1440, y0: 3300, x1: 1560, y1: 3460 }, axis: "y", from: 7 } },
+  { id: 9, chapter: 24, rect: { x0: 1250, y0: 4220, x1: 1850, y1: 4820 }, bridge: { rect: { x0: 1440, y0: 4060, x1: 1560, y1: 4220 }, axis: "y", from: 8 } },
 ];
 
 export type StatGoal = "zones" | "freed" | "wait" | "loaded" | "arr" | "homed" | "plant" | "watered" | "harvest" | "wool";
@@ -218,7 +220,9 @@ export type GoalDef =
   | { kind: "catch"; need: number }
   | { kind: "provisions"; need: number }
   | { kind: "boat" }
-  | { kind: "board" };
+  | { kind: "board" }
+  | { kind: "beast"; id: number }
+  | { kind: "fort"; bit: number };
 
 export interface ChapterDef {
   id: number;
@@ -274,6 +278,9 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 20, rubies: 70, goals: [{ kind: "clue", id: 13 }, { kind: "clue", id: 14 }, { kind: "stat", key: "zones", need: 2 }, { kind: "stat", key: "freed", need: 2 }] },
   { id: 21, rubies: 75, goals: [{ kind: "stat", key: "wait", need: 2 }, { kind: "stat", key: "loaded", need: 2 }, { kind: "stat", key: "arr", need: 1 }, { kind: "stat", key: "homed", need: 2 }] },
   { id: 22, rubies: 80, goals: [{ kind: "build", site: 16 }, { kind: "stat", key: "plant", need: 3 }, { kind: "stat", key: "watered", need: 3 }, { kind: "stat", key: "harvest", need: 3 }, { kind: "stat", key: "wool", need: 2 }, { kind: "provisions", need: 20 }] },
+  { id: 23, rubies: 90, goals: [{ kind: "clue", id: 15 }, { kind: "clue", id: 16 }, { kind: "clue", id: 17 }, { kind: "clue", id: 18 }, { kind: "beast", id: 0 }] },
+  { id: 24, rubies: 100, goals: [{ kind: "clue", id: 19 }, { kind: "fort", bit: 1 }, { kind: "fort", bit: 2 }, { kind: "fort", bit: 4 }, { kind: "fort", bit: 8 }] },
+  { id: 25, rubies: 150, goals: [{ kind: "beast", id: 1 }, { kind: "fort", bit: 16 }] },
 ];
 
 /** Территории, открытые в главе (для окна завершения главы: «что нового»). */
@@ -308,8 +315,23 @@ const MARGIN = 90;
 const TREES = 44;
 const ROCKS = 14;
 
+/** Лесная тропа главы 23 (зеркало сервера): деревья на ней не растут. */
+export const FOREST_TRAIL: readonly (readonly [number, number])[] = [[1500, 3480], [1500, 3560], [1430, 3700], [1570, 3820], [1540, 3900], [1540, 3990]];
+function nearTrail(x: number, y: number, r: number): boolean {
+  for (let i = 0; i + 1 < FOREST_TRAIL.length; i++) {
+    const [ax, ay] = FOREST_TRAIL[i];
+    const [bx, by] = FOREST_TRAIL[i + 1];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    if (Math.hypot(x - (ax + dx * t), y - (ay + dy * t)) < r) return true;
+  }
+  return false;
+}
+
 /** Нова територія: подалі від майданчиків, кінця мосту й інших вузлів. */
 function farNew(x: number, y: number, nodes: MapNode[], terr: number): boolean {
+  if (terr === FOREST.territory && (nearTrail(x, y, 64) || Math.hypot(x - FOREST.cave.x, y - FOREST.cave.y) < 170)) return false;
   for (const s of SITES) if (s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
   // логово волков держим открытым: рядом нет деревьев и камней
   for (const L of LAIRS) if (L.territory === terr && Math.hypot(x - L.x, y - L.y) < 170) return false;
@@ -373,6 +395,7 @@ export function generateMap(seed: number): GameMap {
     4: [["apple", 8], ["pear", 7], ["berry", 9]],
     5: [["tree", 26], ["rock", 6], ["ore", 5]],
     6: [["rock", 10], ["ore", 8], ["tree", 6]],
+    8: [["tree", 70], ["bush", 8], ["rock", 8], ["berry", 6]],
   };
   for (const terr of TERRITORIES.slice(1)) {
     const rr = rng(seed ^ (0x1000 + terr.id * 7919));
@@ -402,11 +425,14 @@ export function mapHash(m: GameMap, count = m.nodes.length): number {
 }
 
 /** Прямоугольники, где можно ходить на открытых территориях (зеркало walkRects сервера). */
-export function walkRects(chapter: number, pier = false): Rect[] {
+export function walkRects(chapter: number, pier = false, gate = false): Rect[] {
   const out: Rect[] = [];
   for (const t of TERRITORIES) {
     if (t.chapter > chapter) continue;
-    out.push({ x0: t.rect.x0 + PLAYER_BORDER, y0: t.rect.y0 + PLAYER_BORDER, x1: t.rect.x1 - PLAYER_BORDER, y1: t.rect.y1 - PLAYER_BORDER });
+    if (t.id === FORT.territory) {
+      out.push({ ...FORT.yard });
+      if (gate) out.push({ ...FORT.court }, { x0: FORT.gate.x - FORT.gate.half, x1: FORT.gate.x + FORT.gate.half, y0: FORT.yard.y1 - 10, y1: FORT.court.y0 + 10 });
+    } else out.push({ x0: t.rect.x0 + PLAYER_BORDER, y0: t.rect.y0 + PLAYER_BORDER, x1: t.rect.x1 - PLAYER_BORDER, y1: t.rect.y1 - PLAYER_BORDER });
     if (t.bridge) {
       const r = t.bridge.rect;
       const along = 60;
@@ -768,6 +794,11 @@ export const CLUES: readonly { id: number; chapter: number; x: number; y: number
   { id: 12, chapter: 19, x: 1530, y: 2800, r: 70 },
   { id: 13, chapter: 20, x: 1610, y: 2950, r: 120 },
   { id: 14, chapter: 20, x: 1560, y: 3180, r: 110 },
+  { id: 15, chapter: 23, x: 1500, y: 3560, r: 110 },
+  { id: 16, chapter: 23, x: 1430, y: 3700, r: 110 },
+  { id: 17, chapter: 23, x: 1570, y: 3820, r: 110 },
+  { id: 18, chapter: 23, x: 1540, y: 3900, r: 120 },
+  { id: 19, chapter: 24, x: 1500, y: 4260, r: 150 },
 ];
 export function distToWater(x: number, y: number): number {
   let best = Infinity;
@@ -817,8 +848,9 @@ export function bedPos(i: number): { x: number; y: number } {
   const g = SITES[GARDEN_SITE];
   return { x: g.x - 90 + (i % GARDEN.cols) * 60, y: g.y + 70 + Math.floor(i / GARDEN.cols) * 44 };
 }
-export function captivePos(id: number, cell: number): { x: number; y: number } {
-  const c = cell === 1 ? FOX_ISLE.zones[0] : cell === 2 ? FOX_ISLE.zones[1] : FOX_ISLE.fortress;
+export function captivePos(id: number, cell: number, chapter = 0): { x: number; y: number } {
+  // с главы 24 пленные сидят в клетках крепости: 3 внешние, 4 внутренние; раньше - у запертой крепости на острове
+  const c = cell === 1 ? FOX_ISLE.zones[0] : cell === 2 ? FOX_ISLE.zones[1] : chapter >= 24 ? (cell === 4 ? FORT.cagesInner : FORT.cagesOuter) : FOX_ISLE.fortress;
   const a = (id * 2.399963) % (Math.PI * 2);
   const r = 22 + ((id * 37) % 40);
   return { x: Math.round(c.x + Math.cos(a) * r), y: Math.round(c.y + Math.sin(a) * r * 0.7) };
@@ -841,3 +873,22 @@ export const FOX_TOWN = {
   towers: [[1390, 2800], [1760, 2800], [1330, 3150], [1760, 3120]] as readonly (readonly [number, number])[],
   paths: [[[1500, 2740], [1500, 2860], [1580, 2930], [1580, 3040], [1560, 3160]], [[1500, 2860], [1400, 2960], [1390, 3040]], [[1500, 2800], [1420, 2790], [1330, 2860]]] as readonly (readonly (readonly [number, number])[])[],
 } as const;
+
+/** Глава 23-25 (зеркало kingdom.config сервера; здесь только то, что нужно клиенту для вида, подсказок и интерфейса). */
+export const FOREST = { territory: 8, entry: { x: 1500, y: 3520 }, cave: { x: 1540, y: 3950 } } as const;
+export const BEAR = { radius: 34, swipeRange: 88, chargeDist: 370, slamRadius: 135 } as const;
+export const FORT = {
+  territory: 9,
+  yard: { x0: 1296, y0: 4266, x1: 1804, y1: 4496 },
+  court: { x0: 1296, y0: 4544, x1: 1804, y1: 4774 },
+  gate: { x: 1550, y: 4520, half: 52, reach: 140, wallHalf: 14 },
+  cagesOuter: { x: 1370, y: 4400, r: 60 },
+  cagesInner: { x: 1740, y: 4660, r: 60 },
+  freeReach: 70,
+  arena: { x: 1550, y: 4655 },
+  courtY: 4560,
+} as const;
+export const FORT_BIT = { yard: 1, gate: 2, cages: 4, court: 8, home: 16 } as const;
+export const KING = { radius: 32, hp: 150 } as const;
+/** Виды лис: 2 патруль, 3 стражник, 4 тюремщик, 5 щитовик, 6 лучник, 7 элита. */
+export const FOX_HP: Record<number, number> = { 2: 6, 3: 8, 4: 10, 5: 12, 6: 6, 7: 22 };

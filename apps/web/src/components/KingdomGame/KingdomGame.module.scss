@@ -1969,3 +1969,102 @@ $grass: #5fae4b;
     text-align: center;
   }
 }
+
+/* Полоса здоровья сюжетного зверя (медведь, король лисиц) */
+.bossBar {
+  @include flock-glass(14px);
+  position: absolute;
+  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 36px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, 62vw);
+  padding: 6px 12px 8px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  z-index: 5;
+  pointer-events: none;
+}
+.bossName {
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+.bossPips {
+  display: inline-flex;
+  gap: 4px;
+  i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.25);
+  }
+  .pipOn {
+    background: #f0a02a;
+    box-shadow: 0 0 6px #f0a02a;
+  }
+}
+.bossTrack {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+.bossFill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #b3261e, #e8532f);
+  transition: width 0.18s ease-out;
+}
+.bossHit .bossFill {
+  filter: brightness(1.7);
+}
+.bossTick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+/* Диалог о возвращении домой после победы над королём */
+.finale {
+  max-width: 460px;
+}
+.finaleLines {
+  list-style: none;
+  margin: 8px 0 14px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  max-height: 52vh;
+  overflow-y: auto;
+  li {
+    display: grid;
+    gap: 2px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    text-align: left;
+  }
+  b {
+    font-size: 12px;
+    opacity: 0.8;
+  }
+  span {
+    font-size: 14px;
+    line-height: 1.35;
+  }
+}
+.finale_king {
+  border-left: 3px solid #e8a62a;
+}
+.finale_hero {
+  border-left: 3px solid #6fc16f;
+}
+.finale_villager {
+  border-left: 3px solid #8ab4f0;
+}
