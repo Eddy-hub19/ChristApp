@@ -326,6 +326,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     forge: t("buildings.forge"),
     tower: t("buildings.tower"),
     castle: t("buildings.castle"),
+    market: t("buildings.market"),
+    barracks: t("buildings.barracks"),
+    well: t("buildings.well"),
+    dock: t("buildings.dock"),
+    garden: t("buildings.garden"),
   };
   useHintRef.current = t("panel.useHint");
   const worldRef = useRef<KingdomWorld | null>(null);
@@ -971,7 +976,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           </div>
           {d.chapter === 15 ? <p className={styles.modalText}>{t("done.story15")}</p> : null}
           {d.chapter >= 16 && d.chapter <= 25 ? <p className={styles.modalText}>{t(`done.story${d.chapter}`)}</p> : null}
-          {soon ? <p className={styles.modalText}>{t("done.soonText")}</p> : null}
+          {soon ? <p className={styles.modalText}>{t("done.allChapters", { n: d.chapter })}</p> : null}
           {last ? (
             <>
               <p className={styles.modalText}>{t("done.campaignText")}</p>
@@ -986,7 +991,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                 </ul>
               ) : null}
             </>
-          ) : (
+          ) : finished ? null : (
             <div className={styles.news}>
               <p className={styles.modalText}>{t("done.next", { n: next, name: t(`chapters.list.${next}.title`) })}</p>
               <ul>
@@ -1053,7 +1058,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const total = CAMPAIGN_DONE - 1;
 
   const card = (it: KingdomListItem) => {
-    const done = it.chapter >= CAMPAIGN_DONE && isFinale();
+    // последняя доступная глава пройдена: «Кампания пройдена» (финал) или «25 из 25 глав», а не «глава 26 из 25»
+    const done = it.chapter >= CAMPAIGN_DONE;
     const pct = Math.round((100 * (Math.min(it.chapter, CAMPAIGN_DONE) - 1)) / total);
     return (
       <li key={it.code} className={styles.kcard}>
@@ -1064,7 +1070,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           <div className={styles.kTitle}>
             <b>{nameOf(it)}</b>
             <span>
-              {it.mode === "solo" ? t("mode.solo") : it.partner ? t("lobby.withPartner", { name: it.partner }) : t("lobby.alone")} · {done ? t("lobby.campaignDone") : t("lobby.chapterOf", { n: it.chapter, total })}
+              {it.mode === "solo" ? t("mode.solo") : it.partner ? t("lobby.withPartner", { name: it.partner }) : t("lobby.alone")} · {done ? (isFinale() ? t("lobby.campaignDone") : t("lobby.chaptersAll", { total })) : t("lobby.chapterOf", { n: it.chapter, total })}
             </span>
           </div>
           <button type="button" className={styles.iconBtnSm} onClick={(e) => { e.stopPropagation(); setMenu(menu === it.code ? null : it.code); }} aria-label={t("lobby.menu")} aria-expanded={menu === it.code}>

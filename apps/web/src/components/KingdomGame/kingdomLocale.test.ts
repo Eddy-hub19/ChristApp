@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import ru from "../../../messages/ru.json";
+import ua from "../../../messages/ua.json";
+import en from "../../../messages/en.json";
+import { CAMPAIGN_DONE, CHAPTERS, SITES, STORE_RES, TERRITORIES, TOOL_KEYS, type GoalDef } from "./kingdomMap";
+
+const LOCALES = { ru, ua, en } as const;
+
+function has(root: unknown, key: string): boolean {
+  let d: unknown = root;
+  for (const p of key.split(".")) {
+    if (typeof d !== "object" || d === null || !(p in d)) return false;
+    d = (d as Record<string, unknown>)[p];
+  }
+  return typeof d === "string";
+}
+
+const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind);
+
+/** Ключи, которые игрок видит в HUD, на карте и в панелях: ни один не должен остаться техническим идентификатором. */
+function visibleKeys(): string[] {
+  const keys: string[] = [];
+  for (const s of SITES) keys.push(`buildings.${s.type}`);
+  CHAPTERS.forEach((c, i) => {
+    keys.push(`chapters.list.${i + 1}.title`);
+    for (const g of c.goals) {
+      keys.push(`goal.${goalKey(g)}`, `hint.${goalKey(g)}`);
+      if (g.kind === "tool") keys.push(`tool.${TOOL_KEYS[g.tool]}`);
+    }
+  });
+  for (const t of TERRITORIES) if (t.id > 0) keys.push(`territories.${t.id}`);
+  for (const r of STORE_RES) keys.push(`res.${r.code}`);
+  for (const k of TOOL_KEYS) keys.push(`tool.${k}`);
+  return keys;
+}
+
+describe("локализация Королевства: нет технических ключей", () => {
+  for (const [name, msgs] of Object.entries(LOCALES)) {
+    it(`${name}: все видимые ключи переведены`, () => {
+      const root = (msgs as { kingdom: unknown }).kingdom;
+      const missing = [...new Set(visibleKeys())].filter((k) => !has(root, k));
+      expect(missing).toEqual([]);
+    });
+  }
+
+  it("кампания: финальные ключи есть во всех языках", () => {
+    for (const msgs of Object.values(LOCALES)) {
+      const root = (msgs as { kingdom: unknown }).kingdom;
+      for (const k of ["allDone", "done.campaignTitle", "lobby.campaignDone", "lobby.chaptersAll", "done.allChapters"]) expect(has(root, k), k).toBe(true);
+    }
+    expect(CAMPAIGN_DONE).toBe(CHAPTERS.length + 1);
+  });
+});

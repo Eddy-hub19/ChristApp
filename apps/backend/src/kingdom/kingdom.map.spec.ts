@@ -1,5 +1,5 @@
 import { LEGACY_NODE_COUNT, generateMap, insideRects, mapHash, nodeActive, walkRects } from './kingdom.map';
-import { KINGDOM, SITES, SPAWN, TERRITORIES } from './kingdom.config';
+import { KINGDOM, LAIRS, SITES, SPAWN, TERRITORIES } from './kingdom.config';
 
 /**
  * Золотые значения. Первые LEGACY_NODE_COUNT узлов - как в MVP: хеши ниже сняты со старого генератора для разных seed,
@@ -95,3 +95,15 @@ describe('kingdom map', () => {
 
 /** Заполняется после появления клиентского зеркала (см. kingdomMap.test.ts); значения должны совпадать. */
 export const GOLDEN_FULL = { count: 249, hash: 3293499225, stage1Count: 121, stage1Hash: 3800798427, stage2Count: 145, stage2Hash: 3777999724 };
+
+describe('волчье логово: отдельная опасная зона', () => {
+  it('базовое логово далеко от жилья, огорода и причала и внутри острова', () => {
+    const L = LAIRS[0];
+    const t = TERRITORIES[L.territory].rect;
+    expect(L.x).toBeGreaterThan(t.x0 + 100);
+    expect(L.y).toBeGreaterThan(t.y0 + 100);
+    for (const s of SITES.filter((x) => x.territory === L.territory)) {
+      expect(Math.hypot(s.x - L.x, s.y - L.y)).toBeGreaterThan(350);
+    }
+  });
+});

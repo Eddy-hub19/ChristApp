@@ -449,9 +449,9 @@ export const WOLF_TYPES: Record<WolfKind, WolfType> = {
 /** Код (по сети) -> вид. Лидер главы 6 (boss) идёт кодом 1. */
 export const WOLF_KIND_OF_CODE: Record<number, WolfKind> = { 0: 'normal', 2: 'fast', 3: 'kidnapper', 4: 'armored', 5: 'cursed', 6: 'alpha', 7: 'shield' };
 
-/** Логова: куда уносят похищенных. Логово 1 на острове 5 (с главы 13), до этого - угол базового острова. */
+/** Логова: куда уносят похищенных. Логово 1 на острове 5 (с главы 13), до этого - северо-западный угол базового острова (далеко от домов, огорода и причала; раньше было на (1400,1400) у огорода). Менять только вместе с зеркалом в kingdomMap.ts. */
 export const LAIRS: readonly { x: number; y: number; territory: number; chapter: number }[] = [
-  { x: 1400, y: 1400, territory: 0, chapter: 11 },
+  { x: 300, y: 300, territory: 0, chapter: 11 },
   { x: 2820, y: 520, territory: 5, chapter: 13 },
 ];
 export const lairForChapter = (chapter: number) => (chapter >= LAIRS[1].chapter ? 1 : 0);

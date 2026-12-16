@@ -197,8 +197,8 @@ describe('KingdomGateway: два реальных сокета', () => {
     a.on('s', (m) => m.e?.forEach((e: any[]) => evA.push(e)));
     b.on('s', (m) => m.e?.forEach((e: any[]) => evB.push(e)));
     for (const p of r.players) {
-      p.x = 100;
-      p.y = 100;
+      p.x = 1450;
+      p.y = 900;
       p.armed = true;
     }
     const res = r.residents.find((x: any) => !x.kid && x.st === 0);
