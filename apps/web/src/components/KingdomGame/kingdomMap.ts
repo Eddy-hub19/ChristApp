@@ -69,7 +69,7 @@ export const WOLF_HP = 4;
 export const STORAGE_BONUS = 4;
 
 /** Любой ресурс, который можно носить и хранить на складе (первые четыре добываются с главы 1, остальные открываются главами). */
-export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g" | "u" | "e" | "v" | "t" | "d" | "l" | "n";
+export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g" | "u" | "e" | "v" | "t" | "d" | "l" | "n" | "j" | "m" | "x" | "z";
 /** Зеркало STORE_RES сервера: порядок и главы открытия. */
 export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "w", chapter: 1 },
@@ -93,6 +93,10 @@ export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "d", chapter: 22 },
   { code: "l", chapter: 22 },
   { code: "n", chapter: 4 },
+  { code: "j", chapter: 2 },
+  { code: "m", chapter: 2 },
+  { code: "x", chapter: 2 },
+  { code: "z", chapter: 2 },
 ];
 export const WATER_CODE = "q";
 export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
@@ -101,7 +105,7 @@ export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
 /** Категории склада (зеркало сервера): код -> категория; новые коды без записи идут в «редкие». */
 export type StoreCategory = "build" | "food" | "plants" | "animal" | "rare";
 export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "plants", "animal", "rare"];
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build" };
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build" };
 export const categoryOf = (code: string): StoreCategory => STORE_CATEGORY[code] ?? "rare";
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
 export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40 };
@@ -559,7 +563,7 @@ export function nodeMax(kind: NodeKind): number {
 /** Плодовые узлы: вид -> код плода. */
 export const FRUIT_OF_NODE: Partial<Record<NodeKind, StoreCode>> = { apple: "a", pear: "p", berry: "b" };
 /** Плод -> на сколько половинок сердца лечит (зеркало FRUIT_HEAL сервера). */
-export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1, f: 1, r: 4, k: 2, o: 3, g: 6, u: 1, v: 2, t: 3, d: 2 };
+export const FRUIT_HEAL: Record<string, number> = { a: 2, p: 2, b: 1, f: 1, r: 4, k: 2, o: 3, g: 6, u: 1, v: 2, t: 3, d: 2, j: 2, m: 3, x: 5 };
 
 /** 1.2: потребности жителей (зеркало NEEDS сервера). */
 export const NEEDS = {
@@ -570,7 +574,7 @@ export const NEEDS = {
   thirsty: 50,
   low: 25,
   start: 80,
-  foodGain: { r: 60, f: 40, o: 40, a: 35, p: 35, k: 30, b: 25, t: 40, v: 30, d: 30, u: 25 } as Record<string, number>,
+  foodGain: { r: 60, f: 40, o: 40, a: 35, p: 35, k: 30, b: 25, t: 40, v: 30, d: 30, u: 25, j: 35, m: 45, x: 70 } as Record<string, number>,
   waterGain: 50,
   slowMul: 0.5,
   digestMs: 8000,
@@ -892,3 +896,32 @@ export const FORT_BIT = { yard: 1, gate: 2, cages: 4, court: 8, home: 16 } as co
 export const KING = { radius: 32, hp: 150 } as const;
 /** Виды лис: 2 патруль, 3 стражник, 4 тюремщик, 5 щитовик, 6 лучник, 7 элита. */
 export const FOX_HP: Record<number, number> = { 2: 6, 3: 8, 4: 10, 5: 12, 6: 6, 7: 22 };
+
+/** Костёр, казан, приготовление пищи (зеркало CAMP и RECIPES сервера). */
+export const CAMP = {
+  max: 5,
+  cost: { w: 5, s: 3 } as Record<string, number>,
+  reach: 96,
+  ahead: 58,
+  minGap: 110,
+  fuelPerWoodMs: 180_000,
+  fuelMaxMs: 1_800_000,
+  potCost: { i: 5, w: 2 } as Record<string, number>,
+  readyMax: 6,
+  sitRadius: 40,
+} as const;
+export const POT_CODE = "z";
+export const FISH_CODES: readonly string[] = ["k", "o", "g"];
+export interface RecipeDef {
+  id: number;
+  code: string;
+  needsPot: boolean;
+  ms: number;
+  heal: number;
+  inputs: readonly { codes: readonly string[]; n: number }[];
+}
+export const RECIPES: readonly RecipeDef[] = [
+  { id: 0, code: "j", needsPot: false, ms: 10_000, heal: 2, inputs: [{ codes: FISH_CODES, n: 1 }] },
+  { id: 1, code: "m", needsPot: true, ms: 15_000, heal: 3, inputs: [{ codes: FISH_CODES, n: 1 }, { codes: ["q"], n: 1 }] },
+  { id: 2, code: "x", needsPot: true, ms: 25_000, heal: 5, inputs: [{ codes: FISH_CODES, n: 2 }, { codes: ["t"], n: 1 }, { codes: ["v"], n: 1 }, { codes: ["q"], n: 1 }] },
+];

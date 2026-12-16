@@ -4,12 +4,13 @@ import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawBanks, drawFishing, drawPierLantern, drawWater } from "./kingdomWater";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield } from "./kingdomBoat";
 import { drawCart } from "./kingdomCart";
+import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
 import { drawBear, drawCone, drawFoeShot, drawKing } from "./kingdomBeast";
 import { cageFront, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
 import { drawFox, drawGarden, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOAT_DOCK, CLUES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite,
@@ -287,6 +288,11 @@ export class KingdomRenderer {
     }
     if (homePier) this.add(PIER.x + PIER.half + PIER.y1 - 13, 11, 0, null);
     if (foxPier) this.add(FOX_PIER.x + FOX_PIER.half + FOX_PIER.y0 + 13, 11, 1, null);
+    for (let i = 0; i < world.camps.length; i++) {
+      const cp = world.camps[i];
+      this.add(cp.x + cp.y + 0.5, 20, i, null);
+    }
+    if (world.campGhost) this.add(world.campGhost.x + world.campGhost.y + 0.5, 21, 0, null);
     if (world.cart) this.add(world.cart.x + world.cart.y + 2, 10, 0, null);
     for (const w of world.wolves.values()) this.add(w.x + w.y + 2, 3, w.id, w);
     const srvT = world.srvNow(now);
@@ -394,6 +400,8 @@ export class KingdomRenderer {
   private cw: KingdomWorld | null = null;
   private ca: Assets | null = null;
   private cnow = 0;
+  private campSeen = new Map<number, { lit: boolean; t: number }>();
+  private campDraw: CampDraw = { id: 0, lit: false, fuelK: 0, pot: false, cooking: 0, recipe: -1, progress: 0, ready: "", doneAge: -1, outAge: 0, night: 0, now: 0 };
 
   private add(d: number, k: number, i: number, o: PlayerView | WolfView | null, vx = 0, vy = 0, va = 0) {
     let it = this.pool[this.cn];
@@ -490,6 +498,45 @@ export class KingdomRenderer {
       case 10:
         this.landCart(world, A, now);
         break;
+      case 20: {
+        const cp = world.camps[it.i];
+        if (!cp) break;
+        const p = this.scrPt(cp.x, cp.y);
+        const z = this.zoom;
+        const margin = 230 * z;
+        if (p.X < -margin || p.Y < -margin || p.X > this.W + margin || p.Y > this.H + margin) break;
+        const o = this.campDraw;
+        const rc = RECIPES[cp.recipe];
+        const fuel = world.campFuel(cp, now);
+        let seen = this.campSeen.get(cp.id);
+        if (!seen) this.campSeen.set(cp.id, (seen = { lit: cp.lit, t: now - 1e6 }));
+        if (seen.lit !== cp.lit) {
+          seen.lit = cp.lit;
+          seen.t = now;
+        }
+        o.id = cp.id;
+        o.lit = cp.lit && fuel > 0;
+        o.fuelK = Math.min(1, fuel / CAMP.fuelMaxMs);
+        o.pot = cp.pot;
+        o.recipe = cp.recipe;
+        o.cooking = rc ? (world.campCooking(cp, now) ? 1 : 2) : 0;
+        o.progress = rc ? world.campCookMs(cp, now) / rc.ms : 0;
+        o.ready = cp.ready;
+        o.doneAge = now - cp.doneAt;
+        o.outAge = o.lit ? 0 : now - seen.t;
+        o.night = world.nightK;
+        o.now = now;
+        drawCamp(this.ctx, p.X, p.Y, z, o);
+        drawCampBadges(this.ctx, p.X, p.Y, z, o);
+        break;
+      }
+      case 21: {
+        const g = world.campGhost;
+        if (!g) break;
+        const p = this.scrPt(g.x, g.y);
+        drawCampGhost(this.ctx, p.X, p.Y, this.zoom, g.ok, now);
+        break;
+      }
       case 12: {
         const env = this.pieceEnv(world, now);
         structPieces()[it.i].draw(env);
@@ -908,11 +955,12 @@ export class KingdomRenderer {
     const c = this.ctx;
     const z = this.zoom;
     const { X, Y: ground } = this.scr(x, y);
-    const seated = p.boat > 0;
-    const Y = ground - lift * z;
+    const sitCamp = p.sit > 0 ? world.camps.find((q) => q.id === p.sit) : undefined;
+    const seated = p.boat > 0 || !!sitCamp;
+    const Y = ground - lift * z + (sitCamp ? 3 * z : 0);
     if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) return;
     const r = SHEEP_R * z * (lift ? 0.78 : seated ? 0.84 : 1);
-    if (!lift && !seated) this.shadowAt(X, Y, r);
+    if (!lift && (!seated || sitCamp)) this.shadowAt(X, Y, r);
     const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : facing);
     const dead = p.hp <= 0;
     c.save();
@@ -921,9 +969,14 @@ export class KingdomRenderer {
     // 2.5D: овечка чуть приплюснута по вертикали
     c.translate(X, Y);
     const bs = BODY_SCALE[p.body] ?? 1;
-    c.scale(bs, 0.86 * bs);
-    drawKingdomSheep(c, p.skin, r, ang, p.phase, !seated && p.moving ? 1 : 0.25, this.dpr, now / 1000);
+    c.scale(bs, (sitCamp ? 0.78 : 0.86) * bs);
+    drawKingdomSheep(c, p.skin, r * (sitCamp ? 0.94 : 1), ang, sitCamp ? 0 : p.phase, !seated && p.moving ? 1 : sitCamp ? 0.1 : 0.25, this.dpr, now / 1000);
     c.restore();
+    if (sitCamp && sitCamp.lit && world.campFuel(sitCamp, now) > 0) {
+      // огонь греет бок овечки, обращённый к костру
+      const f = this.scrPt(sitCamp.x, sitCamp.y);
+      drawFireTint(c, X, Y, r, f.X - X, f.Y - Y, 0.8 + 0.2 * Math.sin(now / 90 + sitCamp.id));
+    }
     if (dead) {
       // призрак: только бледная овечка и подпись, без меча и рюкзака
       c.font = `700 ${Math.round(11 * z)}px system-ui, -apple-system, sans-serif`;
@@ -932,7 +985,7 @@ export class KingdomRenderer {
       c.fillText("✝", X, Y - r - 8 * z);
       return;
     }
-    if (!seated) this.gear(p, X, Y, r, now);
+    if (!seated || sitCamp) this.gear(p, X, Y, r, now);
     this.bag(A, p, X, Y, r, now);
     // имя
     const label = mine ? p.name : p.name;

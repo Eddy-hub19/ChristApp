@@ -1,3 +1,5 @@
+import { CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
+import { FOREST_TRAIL } from './kingdom.map';
 import { BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
   BOSS,
@@ -169,6 +171,8 @@ export interface Player {
   arrows: number;
   /** Щит поднят (активная защита). */
   guard: boolean;
+  /** Костёр, у которого сидит игрок (id), 0 - не сидит. */
+  sit: number;
   /** Накопленная доля урона, прошедшая через щит (дробная часть половинок сердец). */
   shieldDebt: number;
   /** Автодобыча ресурсов рядом (настройка игрока, сохраняется). */
@@ -377,6 +381,19 @@ export interface Fox {
   aggro?: number;
 }
 
+/** Костёр: огонь горит, пока есть топливо; казан - над огнём; одна варка за раз, готовые блюда ждут на костре. */
+export interface Camp {
+  id: number;
+  x: number;
+  y: number;
+  /** Сколько мс огня осталось и горит ли сейчас. */
+  fuel: number;
+  lit: boolean;
+  pot: boolean;
+  cook: { recipe: number; ms: number; spent: string[] } | null;
+  ready: string[];
+}
+
 /** Сюжетный зверь: 0 медведь (глава 23), 1 король лисиц (глава 25). */
 export interface Beast {
   id: number;
@@ -475,6 +492,8 @@ export interface PersistedRoom {
   /** Главы 23-25: побеждённые звери (1 медведь, 2 король) и этапы крепости (FORT_BIT). Нет в старых сохранениях. */
   beasts?: number;
   fort?: number;
+  /** Костры: [id, x, y, мс топлива, горит, казан, рецепт (-1), мс варки, готовые блюда, потраченные ингредиенты]. Нет в старых сохранениях. */
+  camps?: (number | string)[][];
   beds?: [number, number, number, number][];
   gtools?: number;
   mush?: number[];
@@ -508,6 +527,8 @@ export interface Snapshot {
   fx?: number[][];
   /** Сюжетный зверь: [id, тип, x, y, hp, макс. hp, фаза, угол°, в бою]. */
   bs?: number[];
+  /** Костры: [id, x, y, горит, мс топлива, казан, рецепт|-1, мс варки, готовые блюда]. */
+  ck?: (number | string)[][];
   e?: WorldEvent[];
 }
 
@@ -831,6 +852,23 @@ export class KingdomRoom {
       else if (!room.boats.some((b) => b.id === r.boatId)) r.boatId = room.boats[0].id;
     }
     room.foxCleared = (p.foxCleared ?? 0) & 7;
+    for (const c of (p.camps ?? []).slice(0, CAMP.max)) {
+      const [id, x, y, fuel, lit, pot, rec, prog, ready, spent] = c;
+      if (![id, x, y, fuel, rec, prog].every((v) => typeof v === 'number' && Number.isFinite(v)) || room.camps.some((q) => q.id === id)) continue;
+      const recipe = RECIPES[rec as number];
+      const f = Math.max(0, Math.min(CAMP.fuelMaxMs, fuel as number));
+      room.camps.push({
+        id: id as number,
+        x: x as number,
+        y: y as number,
+        fuel: f,
+        lit: !!lit && f > 0,
+        pot: !!pot,
+        cook: recipe ? { recipe: recipe.id, ms: Math.max(0, Math.min(recipe.ms, prog as number)), spent: String(spent ?? '').split('').filter((ch) => ch in STORE_RES) } : null,
+        ready: String(ready ?? '').split('').filter((ch) => RECIPES.some((rc) => rc.code === ch)).slice(0, CAMP.readyMax),
+      });
+      room.nextCampId = Math.max(room.nextCampId, (id as number) + 1);
+    }
     (p.beds ?? []).slice(0, GARDEN.beds).forEach(([c, soil, g, wet], i) => {
       room.beds[i] = { c: c >= 0 && c <= 3 ? c | 0 : 0, soil: soil ? 1 : 0, g: Math.max(0, g | 0), u: 0, w: Math.max(0, wet | 0) };
     });
@@ -911,6 +949,7 @@ export class KingdomRoom {
       clues: this.clues || undefined,
       foxCleared: this.foxCleared || undefined,
       beasts: this.beasts || undefined,
+      camps: this.camps.length ? this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.fuel), c.lit ? 1 : 0, c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join(''), c.cook ? c.cook.spent.join('') : '']) : undefined,
       fort: this.fort || undefined,
       beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
       gtools: this.gtools || undefined,
@@ -954,6 +993,7 @@ export class KingdomRoom {
       gear: 0,
       arrows: 0,
       guard: false,
+      sit: 0,
       shieldDebt: 0,
       auto: true,
     };
@@ -1181,6 +1221,7 @@ export class KingdomRoom {
     p.ang = ang;
     p.pw = p.cart === 2 ? 0 : Math.max(0, Math.min(1, pw));
     p.inAt = this.time;
+    if (p.pw > 0 && p.sit) this.standUp(p);
   }
 
   drainSignals(): RoomSignal[] {
@@ -1216,6 +1257,7 @@ export class KingdomRoom {
     this.stepBeast(dt, T);
     this.stepFoeShots(dt, T);
     this.stepFort();
+    this.stepCamps(dt, T);
     if (T >= this.clueAt) this.stepClues(T);
     this.stepRaid(T);
     this.stepSiege(T);
@@ -1843,7 +1885,7 @@ export class KingdomRoom {
   /** Ковка в кузнице: 0 лук, 1 щит, 2 партия стрел (уходит на склад). Ресурсы берутся со склада в этом же тике. */
   private craft(p: Player, item: unknown): UseResult {
     if (typeof item !== 'number' || !Number.isInteger(item)) return 'bad';
-    const table: Record<number, Record<string, number>> = { 0: BOW.cost, 1: SHIELD.cost, 2: BOW.arrowCost };
+    const table: Record<number, Record<string, number>> = { 0: BOW.cost, 1: SHIELD.cost, 2: BOW.arrowCost, 3: CAMP.potCost };
     const base = table[item];
     if (!base) return 'bad';
     if (item === 0 && p.gear & GEAR_BOW) return 'bad';
@@ -1851,9 +1893,11 @@ export class KingdomRoom {
     const cost = Object.entries(base).map(([c, n]) => [c, scaled(n, this.solo)] as [string, number]);
     if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
     if (item === 2 && this.storeTotal() - cost.reduce((a, [, n]) => a + n, 0) + BOW.arrowBatch > this.storeCap()) return 'cap';
+    if (item === 3 && this.storeTotal() - cost.reduce((a, [, n]) => a + n, 0) + 1 > this.storeCap()) return 'cap';
     for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
     if (item === 0) p.gear |= GEAR_BOW;
     else if (item === 1) p.gear |= GEAR_SHIELD;
+    else if (item === 3) this.setStore(POT_CODE, (this.store[POT_CODE] ?? 0) + 1);
     else this.setStore(ARROW_CODE, (this.store[ARROW_CODE] ?? 0) + BOW.arrowBatch);
     this.dirty = true;
     this.posDirty = true;
@@ -2667,6 +2711,10 @@ export class KingdomRoom {
   beasts = 0;
   fort = 0;
   beast: Beast | null = null;
+  camps: Camp[] = [];
+  private nextCampId = 1;
+  private campsDirty = false;
+  private campSyncAt = 0;
   foeShots: FoeShot[] = [];
   private nextShotId = 1;
   private nextBeastId = 1;
@@ -2937,6 +2985,241 @@ export class KingdomRoom {
 
   private zonesCleared(): number {
     return ((this.foxCleared & 1) + ((this.foxCleared >> 1) & 1)) | 0;
+  }
+
+  // ---------------------------------------------------------------- костёр, казан, приготовление пищи
+
+  private campOf(id: unknown): Camp | undefined {
+    return typeof id === 'number' ? this.camps.find((c) => c.id === id) : undefined;
+  }
+
+  private campRows(): (number | string)[][] {
+    return this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), c.lit ? 1 : 0, Math.round(c.fuel), c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join('')]);
+  }
+
+  /** Подходит ли место: костёр не твёрдый, но не должен стоять на дорогах, причалах, мостах, зданиях и сюжетных местах. */
+  private campSpotOk(x: number, y: number): boolean {
+    for (const [dx, dy] of [[0, 0], [26, 0], [-26, 0], [0, 26], [0, -26]]) if (!insideRects(x + dx, y + dy, this.walk)) return false;
+    for (let i = 0; i < SITES.length; i++) if (Math.hypot(x - SITES[i].x, y - SITES[i].y) < SOLID_RADIUS[SITES[i].type] + CAMP.clear.site) return false;
+    for (const t of TERRITORIES) {
+      if (!t.bridge) continue;
+      const b = t.bridge.rect;
+      const m = CAMP.clear.bridge;
+      if (x > b.x0 - m && x < b.x1 + m && y > b.y0 - m && y < b.y1 + m) return false;
+    }
+    for (const pr of [PIER, FOX_PIER]) {
+      const m = CAMP.clear.pier;
+      if (Math.abs(x - pr.x) < pr.half + m && y > pr.y0 - m && y < pr.y1 + m) return false;
+    }
+    for (const b of [...BOAT_BERTHS, ...FOX_BERTHS]) if (Math.hypot(x - b.x, y - b.y) < CAMP.clear.berth) return false;
+    if (Math.hypot(x - FOX_ISLE.safe.x, y - FOX_ISLE.safe.y) < FOX_ISLE.safe.r + 30) return false;
+    for (const z of [...FOX_ISLE.zones, FOX_ISLE.fortress]) if (Math.hypot(x - z.x, y - z.y) < z.r + 40) return false;
+    const terr = territoryAt(x, y);
+    if (terr === FORT.territory) return false;
+    if (Math.hypot(x - FOREST.cave.x, y - FOREST.cave.y) < CAMP.clear.cave) return false;
+    if (terr === FOREST.territory) {
+      for (let i = 0; i + 1 < FOREST_TRAIL.length; i++) {
+        const [ax, ay] = FOREST_TRAIL[i];
+        const [bx, by] = FOREST_TRAIL[i + 1];
+        const dx = bx - ax;
+        const dy = by - ay;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+        if (Math.hypot(x - (ax + dx * t), y - (ay + dy * t)) < 70) return false;
+      }
+    }
+    for (const c of this.camps) if (Math.hypot(x - c.x, y - c.y) < CAMP.minGap) return false;
+    return true;
+  }
+
+  private standUp(p: Player) {
+    if (!p.sit) return;
+    p.sit = 0;
+    this.dirty = true;
+    this.posDirty = true;
+    this.emit('Ku', this.slotIndex(p));
+  }
+
+  /** Действия у костра: b построить, l зажечь/потушить, w дрова, p казан, c варить, x отменить, t забрать блюда, s сесть/встать, r убрать костёр. */
+  campOp(uid: string, op: unknown, a?: unknown, b?: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0 || p.boat || p.cart || typeof op !== 'string') return 'bad';
+    if (op === 'b') return this.buildCamp(p);
+    const c = this.campOf(a);
+    if (!c) return 'bad';
+    if (Math.hypot(c.x - p.x, c.y - p.y) > CAMP.reach) return 'far';
+    switch (op) {
+      case 'l': {
+        const on = b !== 0 && b !== false;
+        if (on && c.fuel <= 0) return 'none';
+        if (c.lit === on) return 'ok';
+        c.lit = on;
+        this.emit('Kl', c.id, on ? 1 : 0);
+        break;
+      }
+      case 'w': {
+        const n = Math.max(1, Math.min(10, typeof b === 'number' && Number.isFinite(b) ? Math.floor(b) : 1));
+        let added = 0;
+        for (let i = 0; i < n; i++) {
+          if (c.fuel + CAMP.fuelPerWoodMs > CAMP.fuelMaxMs + 1) break;
+          const ci = p.carry.lastIndexOf('w');
+          if (ci >= 0) p.carry.splice(ci, 1);
+          else if ((this.store.w ?? 0) > 0) this.setStore('w', this.store.w - 1);
+          else break;
+          c.fuel += CAMP.fuelPerWoodMs;
+          added++;
+        }
+        if (added === 0) return c.fuel + CAMP.fuelPerWoodMs > CAMP.fuelMaxMs + 1 ? 'cap' : 'poor';
+        this.posDirty = true;
+        this.emit('Kw', c.id, added);
+        break;
+      }
+      case 'p': {
+        const put = b !== 0 && b !== false;
+        if (put === c.pot) return 'ok';
+        if (put) {
+          if ((this.store[POT_CODE] ?? 0) < 1) return 'poor';
+          this.setStore(POT_CODE, this.store[POT_CODE] - 1);
+        } else {
+          if (c.cook && RECIPES[c.cook.recipe].needsPot) return 'held';
+          if (this.storeTotal() + 1 > this.storeCap()) return 'cap';
+          this.setStore(POT_CODE, (this.store[POT_CODE] ?? 0) + 1);
+        }
+        c.pot = put;
+        this.emit('Kp', c.id, put ? 1 : 0);
+        break;
+      }
+      case 'c': {
+        const rc = typeof b === 'number' ? RECIPES[b] : undefined;
+        if (!rc) return 'bad';
+        if (c.cook) return 'held';
+        if (rc.needsPot && !c.pot) return 'locked';
+        if (!c.lit) return 'closed';
+        if (c.ready.length >= CAMP.readyMax) return 'cap';
+        const spent = this.takeIngredients(rc);
+        if (!spent) return 'poor';
+        c.cook = { recipe: rc.id, ms: 0, spent };
+        this.emit('Kc', c.id, rc.id);
+        break;
+      }
+      case 'x': {
+        if (!c.cook) return 'none';
+        for (const code of c.cook.spent) this.setStore(code, (this.store[code] ?? 0) + 1);
+        c.cook = null;
+        this.emit('Kc', c.id, -1);
+        break;
+      }
+      case 't': {
+        if (c.ready.length === 0) return 'none';
+        let n = 0;
+        while (c.ready.length && p.carry.length < this.capacity()) {
+          p.carry.push(c.ready.shift()!);
+          n++;
+        }
+        if (n === 0) return 'cap';
+        this.posDirty = true;
+        this.emit('Kt', c.id, n);
+        break;
+      }
+      case 's': {
+        if (p.sit === c.id) {
+          this.standUp(p);
+          return 'ok';
+        }
+        const ang = this.slotIndex(p) === 0 ? Math.PI * 0.8 : Math.PI * 0.2;
+        const [sx, sy] = moveWithin(this.walk, p.x, p.y, c.x + Math.cos(ang) * CAMP.sitRadius, c.y + Math.sin(ang) * CAMP.sitRadius);
+        p.x = sx;
+        p.y = sy;
+        p.pw = 0;
+        p.ang = Math.atan2(c.y - p.y, c.x - p.x);
+        p.sit = c.id;
+        this.posDirty = true;
+        this.emit('Ks', this.slotIndex(p), c.id);
+        break;
+      }
+      case 'r': {
+        if (c.cook) for (const code of c.cook.spent) this.setStore(code, (this.store[code] ?? 0) + 1);
+        if (c.pot) this.setStore(POT_CODE, (this.store[POT_CODE] ?? 0) + 1);
+        for (const code of c.ready) this.setStore(code, (this.store[code] ?? 0) + 1);
+        for (const q of this.players) if (q.sit === c.id) this.standUp(q);
+        this.camps = this.camps.filter((x) => x !== c);
+        this.emit('Kr', c.id);
+        break;
+      }
+      default:
+        return 'bad';
+    }
+    this.campsDirty = true;
+    this.dirty = true;
+    return 'ok';
+  }
+
+  /** Ингредиенты со склада за один раз (или ничего): возвращает список потраченных кодов. */
+  private takeIngredients(rc: RecipeDef): string[] | null {
+    const plan: string[] = [];
+    const have: Record<string, number> = { ...this.store };
+    for (const inp of rc.inputs) {
+      for (let k = 0; k < inp.n; k++) {
+        const code = inp.codes.find((q) => (have[q] ?? 0) > 0);
+        if (!code) return null;
+        have[code]--;
+        plan.push(code);
+      }
+    }
+    for (const code of plan) this.setStore(code, (this.store[code] ?? 0) - 1);
+    return plan;
+  }
+
+  private buildCamp(p: Player): UseResult {
+    if (this.camps.length >= CAMP.max) return 'cap';
+    if (!Object.entries(CAMP.cost).every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
+    const x = p.x + Math.cos(p.ang) * CAMP.ahead;
+    const y = p.y + Math.sin(p.ang) * CAMP.ahead;
+    if (!this.campSpotOk(x, y)) return 'closed';
+    for (const [c, n] of Object.entries(CAMP.cost)) this.setStore(c, (this.store[c] ?? 0) - n);
+    const camp: Camp = { id: this.nextCampId++, x: Math.round(x), y: Math.round(y), fuel: 0, lit: false, pot: false, cook: null, ready: [] };
+    this.camps.push(camp);
+    this.campsDirty = true;
+    this.dirty = true;
+    this.emit('Kb', camp.id, camp.x, camp.y);
+    return 'ok';
+  }
+
+  /** Огонь горит и варит только пока идёт симуляция; без огня варка стоит на месте, без казана варка с казаном тоже. */
+  private stepCamps(dt: number, T: number) {
+    if (this.camps.length === 0) return;
+    let lit = false;
+    for (const c of this.camps) {
+      if (c.lit) {
+        lit = true;
+        c.fuel -= dt;
+        if (c.fuel <= 0) {
+          c.fuel = 0;
+          c.lit = false;
+          this.emit('Kl', c.id, 0);
+          this.campsDirty = true;
+          this.dirty = true;
+        }
+      }
+      const k = c.cook;
+      if (k && c.lit) {
+        const rc = RECIPES[k.recipe];
+        if (!rc.needsPot || c.pot) {
+          k.ms += dt;
+          if (k.ms >= rc.ms && c.ready.length < CAMP.readyMax) {
+            c.ready.push(rc.code);
+            c.cook = null;
+            this.emit('Kd', c.id, rc.code);
+            this.campsDirty = true;
+            this.dirty = true;
+          }
+        }
+      }
+    }
+    // пока горит хоть один костёр, клиенты раз в несколько секунд сверяют топливо и прогресс
+    if (lit && T >= this.campSyncAt) {
+      this.campSyncAt = T + 4000;
+      this.campsDirty = true;
+    }
   }
 
   // ---------------------------------------------------------------- главы 23-25: медведь, крепость, король лисиц
@@ -4244,6 +4527,7 @@ export class KingdomRoom {
     p.stunUntil = 0;
     p.pw = 0;
     p.guard = false;
+    p.sit = 0;
     // погиб на землях лисиц (после главы 23): оживает у лодки на острове, а не за морем (бой и перевозка не блокируются)
     if (this.chapter >= 23 && territoryAt(p.x, p.y) >= FOX_ISLE.territory) {
       p.x = FOX_ISLE.safe.x + (slot === 0 ? -40 : 40);
@@ -5016,7 +5300,7 @@ export class KingdomRoom {
   snapshot(): Snapshot | null {
     const moving = this.players.some((p) => p.online && p.pw > 0 && this.time >= p.stunUntil);
     const guardsLive = this.guardDirty || this.guards.some((g) => g.mode === 1);
-    const active = moving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || this.foxLive || !!this.beast || this.foeShots.length > 0;
+    const active = moving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || this.foxLive || !!this.beast || this.foeShots.length > 0 || this.campsDirty;
     this.lastMoving = moving;
     if (!active && this.time - this.lastSentAt < KINGDOM.keepaliveMs) return null;
     this.lastSentAt = this.time;
@@ -5050,6 +5334,10 @@ export class KingdomRoom {
     }
     if (this.foxLive || this.foxes.length) snap.fx = this.foxes.map((f) => [f.id, f.kind, Math.round(f.x), Math.round(f.y), Math.ceil(f.hp), f.target]);
     if (this.beast) snap.bs = this.beastRow();
+    if (this.campsDirty) {
+      snap.ck = this.campRows();
+      this.campsDirty = false;
+    }
     if (guardsLive) {
       snap.g = this.guardRows();
       this.guardDirty = false;
@@ -5089,6 +5377,7 @@ export class KingdomRoom {
       beasts: this.beasts,
       fort: this.fort,
       bs: this.beast ? this.beastRow() : null,
+      camps: this.campRows(),
       beds: this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]),
       gt: this.gtools,
       mush: this.mushAt.map((t) => Math.max(0, Math.round(t - this.time))),
@@ -5137,6 +5426,6 @@ export class KingdomRoom {
 
   /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена. */
   private stance(p: Player): number {
-    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16);
+    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0);
   }
 }

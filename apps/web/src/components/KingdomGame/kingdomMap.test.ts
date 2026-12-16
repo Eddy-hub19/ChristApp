@@ -3,6 +3,7 @@ import * as srv from "../../../../backend/src/kingdom/kingdom.config";
 import * as srvMap from "../../../../backend/src/kingdom/kingdom.map";
 import { BARRACKS_HOUSING, BOSS_CHAPTER, CAMPAIGN_DONE, GUARD_COST, GUARD_HP, GUARD_MAX, LAIRS, LAIR_RADIUS, RESCUE_MS, SIEGE_CHAPTER, STRUCT_HP, WOLF_TYPES, guardPatrol, residentPos, wolfKindOf, FRUIT_HEAL, MARKET, POP, SOLID_RADIUS, marketGet, popCapOf } from "./kingdomMap";
 import { ALPHA_VIEW, CAMPAIGN_TOTAL, TRAP, JOBS, NEEDS, WELL, WELL_SITE, WATER_CODE, jobSlots, CLOCK, dayOf, hourOf, isMarketOpen, isNightHour, outdoorK } from "./kingdomMap";
+import { CAMP, FISH_CODES, POT_CODE, RECIPES } from "./kingdomMap";
 import * as isle from "../../../../backend/src/kingdom/kingdom.island";
 import { FERRY, FOX_ISLE, GARDEN, MUSH, bedPos, bedStage, captivePos, mushroomSpots, waitPos } from "./kingdomMap";
 import { BOAT, BOAT_DOCK, CLUES, FISH, NAV, ROD, distToWater, waterPoint } from "./kingdomMap";
@@ -249,6 +250,16 @@ describe("этап 3: зеркало серверного конфига", () =>
     expect(insideRects(2800, 1300, walkRects(14))).toBe(false);
     expect(insideRects(2800, 1300, walkRects(15))).toBe(true);
     expect(popCapOf(SITES.filter((d) => d.type === "house").map((d) => ({ type: d.type, built: true, level: 1 })))).toBeGreaterThanOrEqual(12);
+  });
+});
+describe("костёр и готовка: клиентские копии = серверные", () => {
+  it("CAMP / RECIPES / POT_CODE / FISH_CODES совпадают с сервером", () => {
+    const { clear: _clear, ...srvCamp } = srv.CAMP;
+    void _clear;
+    expect(CAMP).toEqual(srvCamp);
+    expect(RECIPES).toEqual(srv.RECIPES);
+    expect(POT_CODE).toBe(srv.POT_CODE);
+    expect(FISH_CODES).toEqual(srv.FISH_CODES);
   });
 });
 function lairRouteSafe() {

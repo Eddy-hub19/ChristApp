@@ -51,6 +51,8 @@ import {
   FOX_ISLE,
   FORT,
   FORT_BIT,
+  CAMP,
+  RECIPES,
   FERRY,
   GARDEN,
   MUSH,
@@ -191,6 +193,7 @@ export interface WelcomeMsg {
   beasts?: number;
   fort?: number;
   bs?: number[] | null;
+  camps?: (number | string)[][];
   beds?: number[][];
   gt?: number;
   mush?: number[];
@@ -240,6 +243,8 @@ export interface SnapshotMsg {
   fx?: number[][];
   /** Сюжетный зверь [id, тип, x, y, hp, макс. hp, фаза, угол°, в бою]. */
   bs?: number[];
+  /** Костры: [id, x, y, горит, мс топлива, казан, рецепт|-1, мс варки, готовые блюда] (весь список). */
+  ck?: (number | string)[][];
   e?: (string | number)[][];
 }
 
@@ -293,6 +298,28 @@ export interface PlayerView {
   shotAt: number;
   /** Удар по щиту: до какого момента показываем отдачу. */
   blockAt: number;
+  /** Костёр, у которого сидит овечка (id), 0 - не сидит. */
+  sit: number;
+}
+
+/** Костёр: состояние сервера на момент `syncAt` (мс клиента); топливо и варку досчитывают `campFuel` и `campCookMs`. */
+export interface CampView {
+  id: number;
+  x: number;
+  y: number;
+  lit: boolean;
+  /** Топливо на момент syncAt (мс). */
+  fuel: number;
+  pot: boolean;
+  /** Идущий рецепт или -1; прогресс варки на момент syncAt (мс). */
+  recipe: number;
+  cookMs: number;
+  /** Готовые блюда (коды). */
+  ready: string;
+  syncAt: number;
+  /** Когда огонь разожгли и когда последнее блюдо подоспело (локально, для эффектов). */
+  litAt: number;
+  doneAt: number;
 }
 
 /** Лодка королевства на клиенте: позиция, сглаженный курс, кто ведёт; идущая сама (домой) движется по знимкам. */
@@ -530,7 +557,12 @@ export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: num
   | { kind: "beastPhase"; type: number; phase: number }
   | { kind: "gateOpen" }
   | { kind: "courtReached" }
-  | { kind: "surrender" };
+  | { kind: "surrender" }
+  | { kind: "campBuilt" }
+  | { kind: "campOut"; id: number }
+  | { kind: "dishReady"; code: string }
+  | { kind: "dishTaken"; n: number }
+  | { kind: "campCook"; recipe: number };
 
 const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i", apple: "a", pear: "p", berry: "b" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
@@ -611,6 +643,8 @@ export class KingdomWorld {
   /** Снаряд лис закончил полёт: x, y, 2 - попал в игрока. */
   onFoeShotEnd?: (x: number, y: number, hit: number) => void;
   /** Звук сюжетных врагов/крепости в точке мира (громкость и панорама по расстоянию считает слушатель). */
+  /** Звук костра в точке мира (поджёг, потух, дрова, блюдо готово). */
+  onCampSfx?: (name: "campLight" | "campOut" | "campWood" | "campDone", x: number, y: number) => void;
   onBeastSfx?: (name: BeastSfx, x: number, y: number) => void;
   private delayed: { at: number; name: BeastSfx; x: number; y: number }[] = [];
   private beastStep = 0;
@@ -625,6 +659,9 @@ export class KingdomWorld {
   beasts = 0;
   fort = 0;
   beast: BeastView | null = null;
+  /** Костры королевства и предпросмотр места постройки (перед своей овечкой). */
+  camps: CampView[] = [];
+  campGhost: { x: number; y: number; ok: boolean } | null = null;
   foeShots = new Map<number, FoeShotView>();
   cones: ConeView[] = [];
   /** Когда игрок в последний раз погиб от зверя и т.п. - не нужно; ворота открыты? */
@@ -693,6 +730,7 @@ export class KingdomWorld {
     this.fort = w.fort ?? 0;
     this.beast = null;
     if (w.bs) this.applyBeast(w.bs, now);
+    if (w.camps) this.applyCamps(w.camps, now);
     this.gtools = w.gt ?? 0;
     (w.beds ?? []).slice(0, GARDEN.beds).forEach((b, i) => (this.beds[i] = { c: b[0] ?? 0, soil: b[1] ?? 0, g: b[2] ?? 0, u: 0, w: b[3] ?? 0 }));
     this.bedsBase = true;
@@ -1004,7 +1042,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -1068,6 +1106,9 @@ export class KingdomWorld {
     p.hasShield = (stance & 8) !== 0;
     if (slot !== this.you || this.lastNow - this.autoAt > 1000) p.auto = (stance & 16) === 0;
     p.arrows = Number(r[14] ?? 0);
+    if (slot === this.you && this.inputPw > 0) p.sit = 0;
+    else if (stance & 32) p.sit = p.sit || 1;
+    else p.sit = 0;
     const cartRole = Number(r[11] ?? 0);
     const changedCartSeat = p.cart !== cartRole;
     p.cart = cartRole;
@@ -1148,6 +1189,77 @@ export class KingdomWorld {
     if (s.fx) this.applyIsleFoxes(s.fx);
     if (s.bs) this.applyBeast(s.bs, now);
     else if (this.beast && !this.beast.dyingAt) this.beast = null;
+    if (s.ck) this.applyCamps(s.ck, now);
+  }
+
+  private applyCamps(rows: (number | string)[][], now: number) {
+    const old = new Map(this.camps.map((c) => [c.id, c]));
+    this.camps = rows.map((r) => {
+      const id = Number(r[0]);
+      const prev = old.get(id);
+      const lit = Number(r[3]) === 1;
+      return {
+        id,
+        x: Number(r[1]),
+        y: Number(r[2]),
+        lit,
+        fuel: Number(r[4]),
+        pot: Number(r[5]) === 1,
+        recipe: Number(r[6]),
+        cookMs: Number(r[7]),
+        ready: String(r[8] ?? ""),
+        syncAt: now,
+        litAt: prev ? (lit && !prev.lit ? now : prev.litAt) : lit ? now : -1e9,
+        doneAt: prev?.doneAt ?? -1e9,
+      };
+    });
+  }
+
+  /** Оставшееся топливо костра (мс): считается от последней сверки, только пока горит. */
+  campFuel(c: CampView, now: number): number {
+    return c.lit ? Math.max(0, c.fuel - (now - c.syncAt)) : c.fuel;
+  }
+
+  /** Прогресс варки (мс): идёт только пока огонь горит и (если нужен) стоит казан. */
+  campCookMs(c: CampView, now: number): number {
+    const rc = RECIPES[c.recipe];
+    if (!rc) return 0;
+    const running = c.lit && c.fuel - (now - c.syncAt) > 0 && (!rc.needsPot || c.pot);
+    return Math.min(rc.ms, c.cookMs + (running ? now - c.syncAt : 0));
+  }
+
+  /** Идёт ли варка прямо сейчас (огонь горит, казан на месте). */
+  campCooking(c: CampView, now: number): boolean {
+    const rc = RECIPES[c.recipe];
+    return !!rc && c.lit && this.campFuel(c, now) > 0 && (!rc.needsPot || c.pot);
+  }
+
+  private campNearId = 0;
+
+  /** Ближайший костёр, до которого достаёт овечка (с гистерезисом против дрожания на границе), или null. */
+  nearCamp(): CampView | null {
+    const p = this.me;
+    if (!p || p.hp <= 0 || p.boat || p.cart) return null;
+    const cur = this.camps.find((c) => c.id === this.campNearId);
+    if (cur && Math.hypot(cur.x - p.x, cur.y - p.y) <= CAMP.reach + 14) return cur;
+    let best: CampView | null = null;
+    let bd = CAMP.reach - 8;
+    for (const c of this.camps) {
+      const d = Math.hypot(c.x - p.x, c.y - p.y);
+      if (d <= bd) {
+        bd = d;
+        best = c;
+      }
+    }
+    this.campNearId = best?.id ?? 0;
+    return best;
+  }
+
+  /** Можно ли построить костёр: хватает ресурсов на складе и не достигнут предел. */
+  campBuildState(): "ok" | "poor" | "cap" {
+    if (this.camps.length >= CAMP.max) return "cap";
+    for (const [c, n] of Object.entries(CAMP.cost)) if ((this.store[c] ?? 0) < n) return "poor";
+    return "ok";
   }
 
   private applyBeast(r: number[], now: number) {
@@ -1593,6 +1705,92 @@ export class KingdomWorld {
         if (slot !== this.you) this.chatOther++;
         break;
       }
+      case "Kb": {
+        const c: CampView = { id: e[1] as number, x: e[2] as number, y: e[3] as number, lit: false, fuel: 0, pot: false, recipe: -1, cookMs: 0, ready: "", syncAt: now, litAt: -1e9, doneAt: -1e9 };
+        this.camps = [...this.camps.filter((q) => q.id !== c.id), c];
+        this.pushFx({ kind: "ring", x: c.x, y: c.y, vx: 0, vy: 0, born: now, life: 600 });
+        this.onSfx?.("build");
+        this.onNote?.({ kind: "campBuilt" });
+        break;
+      }
+      case "Kl": {
+        const c = this.camps.find((q) => q.id === e[1]);
+        if (c) {
+          c.fuel = this.campFuel(c, now);
+          c.cookMs = this.campCookMs(c, now);
+          c.syncAt = now;
+          c.lit = e[2] === 1;
+          if (c.lit) c.litAt = now;
+          else if (c.fuel <= 400) this.onNote?.({ kind: "campOut", id: c.id });
+          this.onCampSfx?.(c.lit ? "campLight" : "campOut", c.x, c.y);
+        }
+        break;
+      }
+      case "Kw": {
+        const c = this.camps.find((q) => q.id === e[1]);
+        if (c) {
+          c.fuel = this.campFuel(c, now) + (e[2] as number) * CAMP.fuelPerWoodMs;
+          c.cookMs = this.campCookMs(c, now);
+          c.syncAt = now;
+          this.onCampSfx?.("campWood", c.x, c.y);
+        }
+        break;
+      }
+      case "Kp": {
+        const c = this.camps.find((q) => q.id === e[1]);
+        if (c) {
+          c.fuel = this.campFuel(c, now);
+          c.cookMs = this.campCookMs(c, now);
+          c.syncAt = now;
+          c.pot = e[2] === 1;
+          this.onCampSfx?.("campWood", c.x, c.y);
+        }
+        break;
+      }
+      case "Kc": {
+        const c = this.camps.find((q) => q.id === e[1]);
+        if (c) {
+          c.fuel = this.campFuel(c, now);
+          c.syncAt = now;
+          c.recipe = e[2] as number;
+          c.cookMs = 0;
+          if (c.recipe >= 0) this.onNote?.({ kind: "campCook", recipe: c.recipe });
+        }
+        break;
+      }
+      case "Kd": {
+        const c = this.camps.find((q) => q.id === e[1]);
+        if (c) {
+          c.fuel = this.campFuel(c, now);
+          c.syncAt = now;
+          c.recipe = -1;
+          c.cookMs = 0;
+          c.ready += String(e[2]);
+          c.doneAt = now;
+          this.onCampSfx?.("campDone", c.x, c.y);
+        }
+        this.onNote?.({ kind: "dishReady", code: String(e[2]) });
+        break;
+      }
+      case "Kt": {
+        const c = this.camps.find((q) => q.id === e[1]);
+        if (c) c.ready = c.ready.slice(e[2] as number);
+        this.onNote?.({ kind: "dishTaken", n: e[2] as number });
+        break;
+      }
+      case "Ks": {
+        const p = this.players[e[1] as number];
+        if (p) p.sit = e[2] as number;
+        break;
+      }
+      case "Ku": {
+        const p = this.players[e[1] as number];
+        if (p) p.sit = 0;
+        break;
+      }
+      case "Kr":
+        this.camps = this.camps.filter((q) => q.id !== e[1]);
+        break;
       case "Em": {
         if (typeof e[2] === "number" && e[2] >= 0 && e[2] < EMOTE.count) this.emotes.set(e[1] as number, { id: e[2], until: now + EMOTE.showMs });
         break;
