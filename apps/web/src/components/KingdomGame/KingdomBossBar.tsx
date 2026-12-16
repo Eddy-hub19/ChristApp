@@ -1,7 +1,7 @@
 import styles from "./KingdomBossBar.module.scss";
 
 interface Props {
-  /** 0 - хозяин леса, 1 - король лисиц. */
+  /** 0 - хозяин леса, 1 - король лисиц, 2 - альфа-волк. */
   type: number;
   hp: number;
   max: number;
@@ -12,16 +12,17 @@ interface Props {
 }
 
 /** Фазы: отметки на полосе (доли здоровья, где зверь меняет поведение). */
-const TICKS: readonly (readonly number[])[] = [[50], [66, 33]];
+const TICKS: readonly (readonly number[])[] = [[50], [66, 33], [66, 33]];
+const ICONS = ["🐻", "👑", "🐺"] as const;
 
 /** Компактная полоса здоровья сюжетного зверя: имя, здоровье и фазы. Живёт в колонке HUD под заданиями, поэтому ничего не перекрывает. */
 export default function KingdomBossBar({ type, hp, max, phase, hit, name, phaseLabel }: Props) {
-  const ticks = TICKS[type === 0 ? 0 : 1];
+  const ticks = TICKS[type] ?? TICKS[1];
   const pct = Math.max(0, Math.min(100, (100 * hp) / Math.max(1, max)));
   return (
     <div className={`${styles.boss} ${hit ? styles.hit : ""}`} role="progressbar" aria-label={`${name} · ${phaseLabel}`} aria-valuemin={0} aria-valuemax={max} aria-valuenow={hp}>
       <span className={styles.icon} aria-hidden>
-        {type === 0 ? "🐻" : "👑"}
+        {ICONS[type] ?? ICONS[1]}
       </span>
       <span className={styles.body}>
         <span className={styles.name}>{name}</span>

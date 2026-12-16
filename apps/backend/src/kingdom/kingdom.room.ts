@@ -4500,11 +4500,6 @@ export class KingdomRoom {
       p.deadUntil = T + C.respawnMs;
       this.leaveCart(p);
       this.emit('D', this.slotIndex(p));
-      if (w.trap) {
-        // гибель в Великой ловушке: альфа залечивает раны (бесплатные респавны не дают победы без последствий)
-        const a = this.wolves.find((x) => x.trap && x.kind === 'alpha');
-        if (a && a.hp > 0) a.hp = Math.min(a.maxHp, a.hp + Math.ceil(a.maxHp * TRAP.deathHeal));
-      }
       return;
     }
     p.stunUntil = T + C.biteStunMs;

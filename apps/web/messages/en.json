@@ -3534,6 +3534,7 @@
       "boss": {
         "bear": "Lord of the Forest",
         "king": "The Fox King",
+        "alpha": "Alpha wolf",
         "phase": "Phase {n} of {total}"
       },
       "campBuild": {
