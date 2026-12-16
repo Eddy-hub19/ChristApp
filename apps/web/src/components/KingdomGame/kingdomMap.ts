@@ -703,7 +703,7 @@ export const lairForChapter = (chapter: number) => (chapter >= LAIRS[1].chapter 
 export const RESIDENT_POS = { x: 0, y: 0, a: 0, o: 1 };
 
 /** Игровые часы (зеркало CLOCK сервера): сутки 12 реальных минут, рынок 08:00-18:00, ночь 22:00-06:00. */
-export const CLOCK = { dayMs: 720_000, startHour: 7, marketOpen: 8, marketClose: 18, nightFrom: 22, nightTo: 6 } as const;
+export const CLOCK = { dayMs: 720_000, startHour: 7, marketOpen: 8, marketClose: 23, nightFrom: 22, nightTo: 6 } as const;
 export const hourOf = (clockMs: number): number => (((clockMs % CLOCK.dayMs) + CLOCK.dayMs) % CLOCK.dayMs / CLOCK.dayMs) * 24;
 export const dayOf = (clockMs: number): number => Math.floor(clockMs / CLOCK.dayMs) + 1;
 export const isMarketOpen = (hour: number): boolean => hour >= CLOCK.marketOpen && hour < CLOCK.marketClose;

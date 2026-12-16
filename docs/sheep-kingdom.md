@@ -213,7 +213,7 @@ Welcome: `stats [w,s,f,i,kills,boss]`, `sites[].level/stock`, `chapter` 1-7, Ð²Ð
 
 ## 1.2, stage 2: clock, living population, health, emotions
 
-- **Clock**: day = 12 real minutes (`CLOCK.dayMs`), shared `clock()`, stops with no players online; market 08:00-18:00; residents sleep at night, guards patrol; lit windows. Old saves start at 07:00.
+- **Clock**: day = 12 real minutes (`CLOCK.dayMs`), shared `clock()`, stops with no players online; market 08:00-23:00; residents sleep at night, guards patrol; lit windows. Old saves start at 07:00.
 - **Needs** (`NEEDS`, one aggregated pass every 5 s, no per-resident timers): food/water 0..100, digest `Ns` every 8 s. Hunger or thirst below 25 halves work and stops kid growth; nobody dies of it.
 - **Health only from food**: all free regeneration removed (players, residents, guards). Residents eat from storage on their own; players feed from the backpack/storage (`F`), water via the well or storage (`W`). House rest costs stored food.
 - **Water**: well (site 14, chapter 2, goal of chapter 8) fills the backpack with 8 units (`w`); river comes in stage 3.

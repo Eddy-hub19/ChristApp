@@ -553,7 +553,7 @@ export const CLOCK = {
   startHour: 7,
   /** Рынок открыт [open, close). */
   marketOpen: 8,
-  marketClose: 18,
+  marketClose: 23,
   /** Ночь (волки активнее, жители спят): [nightFrom, 24) и [0, nightTo). */
   nightFrom: 22,
   nightTo: 6,

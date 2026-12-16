@@ -62,11 +62,13 @@ describe('2: игровые часы', () => {
     expect(legacy.hour()).toBeCloseTo(7, 6);
   });
 
-  it('рынок открыт с 08:00 до 18:00, вне часов сервер отвечает «closed»', () => {
+  it('рынок открыт с 08:00 до 23:00, вне часов сервер отвечает «closed»', () => {
     expect(isMarketOpen(7.99)).toBe(false);
     expect(isMarketOpen(8)).toBe(true);
     expect(isMarketOpen(17.99)).toBe(true);
-    expect(isMarketOpen(18)).toBe(false);
+    expect(isMarketOpen(18)).toBe(true);
+    expect(isMarketOpen(22.99)).toBe(true);
+    expect(isMarketOpen(23)).toBe(false);
     expect(isNightHour(22)).toBe(true);
     expect(isNightHour(5.99)).toBe(true);
     expect(isNightHour(6)).toBe(false);
@@ -79,6 +81,10 @@ describe('2: игровые часы', () => {
     r.store = { w: 20 };
     expect(r.use('a', 12, 'x', 'ws', 1)).toBe('ok');
     r.clockBase = 19 * HOUR;
+    expect(r.use('a', 12, 'x', 'ws', 1)).toBe('ok');
+    r.clockBase = 22 * HOUR + HOUR * 0.99;
+    expect(r.use('a', 12, 'x', 'ws', 1)).toBe('ok');
+    r.clockBase = 23 * HOUR;
     expect(r.marketOpen()).toBe(false);
     expect(r.use('a', 12, 'x', 'ws', 1)).toBe('closed');
     r.clockBase = 7 * HOUR + HOUR * 0.99;
