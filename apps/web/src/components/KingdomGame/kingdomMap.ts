@@ -14,7 +14,7 @@ export const TREE_RES = 5;
 export const ROCK_RES = 6;
 
 export type ResCode = "w" | "s" | "f" | "i";
-export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden" | "armory" | "apothecary" | "townhall";
+export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden" | "armory" | "apothecary" | "smelter" | "townhall";
 /** Всего глав в кампании 1.2 (остальные появляются этапами); пока глав меньше, после последней идёт «продолжение следует». */
 export const CAMPAIGN_TOTAL = 30;
 export const isFinale = (): boolean => CHAPTERS.length >= CAMPAIGN_TOTAL;
@@ -53,12 +53,14 @@ export const SITES: readonly SiteDef[] = [
   { id: 17, type: "armory", x: 1860, y: 1350, cost: { w: 20, s: 10, i: 5 }, chapter: 24, territory: 3 },
   { id: 18, type: "apothecary", x: 1040, y: 1400, cost: { w: 120, s: 80, i: 20 }, chapter: 26, territory: 0 },
   { id: 19, type: "townhall", x: 860, y: 1170, cost: { w: 500, s: 350, i: 150 }, extra: { l: 50 }, chapter: 26, territory: 0 },
+  { id: 20, type: "smelter", x: 1330, y: 1050, cost: { w: 180, s: 250, i: 80 }, chapter: 27, territory: 0 },
 ];
 /** Оружейная (зеркало сервера): общий склад луков, щитов и стрел. */
 export const ARMORY_SITE = 17;
 export const ARMORY = { maxBows: 12, maxShields: 12, maxArrows: 200 } as const;
 export const APOTHECARY_SITE = 18;
 export const TOWNHALL_SITE = 19;
+export const SMELTER_SITE = 20;
 export const TOWNHALL_CLEAR = 170;
 /** Где стоит путешественник (только вид): перед большими дверями ратуши, за её твёрдым радиусом. */
 export const TRAVELER = { x: 835, y: 1300 } as const;
@@ -69,7 +71,7 @@ export const GARDEN_SITE = 16;
 export const MAX_LEVEL = 3;
 /** Склад улучшается до 5 уровня, остальные здания до MAX_LEVEL (зеркало сервера). */
 export const STORAGE_MAX_LEVEL = 5;
-export const maxLevelOf = (type: string): number => (type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" || type === "apothecary" || type === "townhall" ? 1 : MAX_LEVEL);
+export const maxLevelOf = (type: string): number => (type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" || type === "apothecary" || type === "townhall" || type === "smelter" ? 1 : MAX_LEVEL);
 export const STOCK_CAP = 8;
 export const MAX_VILLAGERS = 10;
 export const TOWER = { range: 280, everyMs: 1400 } as const;
@@ -80,7 +82,7 @@ export const WOLF_HP = 4;
 export const STORAGE_BONUS = 4;
 
 /** Любой ресурс, который можно носить и хранить на складе (первые четыре добываются с главы 1, остальные открываются главами). */
-export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g" | "u" | "e" | "v" | "t" | "d" | "l" | "n" | "j" | "m" | "x" | "z" | "H" | "Y" | "D" | "K";
+export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g" | "u" | "e" | "v" | "t" | "d" | "l" | "n" | "j" | "m" | "x" | "z" | "H" | "Y" | "D" | "K" | "G" | "B";
 /** Зеркало STORE_RES сервера: порядок и главы открытия. */
 export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "w", chapter: 1 },
@@ -112,18 +114,20 @@ export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "Y", chapter: 26 },
   { code: "D", chapter: 26 },
   { code: "K", chapter: 26 },
+  { code: "G", chapter: 27 },
+  { code: "B", chapter: 27 },
 ];
 export const WATER_CODE = "q";
 export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
 /** Суммарная вместимость общего склада по уровню склада (1..5). */
 export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
 /** Категории склада (зеркало сервера): код -> категория; новые коды без записи идут в «редкие». */
-export type StoreCategory = "build" | "food" | "plants" | "animal" | "rare" | "medicine";
-export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "plants", "animal", "rare", "medicine"];
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build", H: "plants", Y: "medicine", D: "medicine", K: "medicine" };
+export type StoreCategory = "build" | "food" | "plants" | "animal" | "rare" | "medicine" | "metal";
+export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "plants", "animal", "rare", "medicine", "metal"];
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build", H: "plants", Y: "medicine", D: "medicine", K: "medicine", G: "metal", B: "metal" };
 export const categoryOf = (code: string): StoreCategory => STORE_CATEGORY[code] ?? "rare";
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
-export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66, apothecary: 66, townhall: 100 };
+export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66, apothecary: 66, townhall: 100, smelter: 72 };
 export const DELIVER_RANGE = 72;
 /** Зеркало reach() сервера: радиус, в котором овечка достаёт до здания. */
 export const reachOf = (def: SiteDef) => Math.max(DELIVER_RANGE, (SOLID_RADIUS[def.type] ?? 64) + 12);
@@ -172,7 +176,7 @@ export function siteCostCodes(def: SiteDef, solo: boolean): [string, number][] {
   return [...Object.entries(def.cost), ...Object.entries(def.extra ?? {})].map(([c, n]) => [c, scaled(n as number, solo)] as [string, number]);
 }
 /** Здания, которые строятся разовой оплатой со склада (кнопка у площадки), а не доставкой в рюкзаке. */
-export const STORE_BUILT: readonly BuildingType[] = ["townhall"];
+export const STORE_BUILT: readonly BuildingType[] = ["townhall", "smelter"];
 
 /** Цена уровней склада 4 и 5 (зеркало сервера). */
 const STORAGE_TOP_COST: Record<number, [ResCode, number][]> = {
@@ -219,9 +223,10 @@ export const TERRITORIES: readonly TerritoryDef[] = [
   { id: 7, chapter: 18, rect: { x0: 1250, y0: 2700, x1: 1850, y1: 3300 } },
   { id: 8, chapter: 23, rect: { x0: 1250, y0: 3460, x1: 1850, y1: 4060 }, bridge: { rect: { x0: 1440, y0: 3300, x1: 1560, y1: 3460 }, axis: "y", from: 7 } },
   { id: 9, chapter: 24, rect: { x0: 1250, y0: 4220, x1: 1850, y1: 4820 }, bridge: { rect: { x0: 1440, y0: 4060, x1: 1560, y1: 4220 }, axis: "y", from: 8 } },
+  { id: 10, chapter: 27, rect: { x0: 2520, y0: 1740, x1: 3120, y1: 2340 } },
 ];
 
-export type StatGoal = "zones" | "freed" | "wait" | "loaded" | "arr" | "homed" | "plant" | "watered" | "harvest" | "wool" | "crops";
+export type StatGoal = "zones" | "freed" | "wait" | "loaded" | "arr" | "homed" | "plant" | "watered" | "harvest" | "wool" | "crops" | "gold" | "ingot";
 export type HaveRes = "w" | "s" | "i" | "l" | "food";
 export type GatherRes = "w" | "s" | "f" | "i" | "a" | "p" | "b";
 export type GoalDef =
@@ -379,7 +384,7 @@ function nearTrail(x: number, y: number, r: number): boolean {
 function farNew(x: number, y: number, nodes: MapNode[], terr: number): boolean {
   if (terr === FOREST.territory && (nearTrail(x, y, 64) || Math.hypot(x - FOREST.cave.x, y - FOREST.cave.y) < 170)) return false;
   // оружейная не участвует (зеркало сервера): иначе сдвинулись бы узлы уже созданных королевств
-  for (const s of SITES) if (s.type !== "armory" && s.type !== "apothecary" && s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
+  for (const s of SITES) if (s.type !== "armory" && s.type !== "apothecary" && s.type !== "smelter" && s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
   // логово волков держим открытым: рядом нет деревьев и камней
   for (const L of LAIRS) if (L.territory === terr && Math.hypot(x - L.x, y - L.y) < 170) return false;
   const T = TERRITORIES[terr];
@@ -459,7 +464,7 @@ export function generateMap(seed: number): GameMap {
     }
   }
   for (const s of SITES) {
-    if (s.type !== "armory" && s.type !== "apothecary") continue;
+    if (s.type !== "armory" && s.type !== "apothecary" && s.type !== "smelter") continue;
     for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < 105) n.cleared = true;
   }
   for (const s of SITES) {
@@ -1060,6 +1065,7 @@ export const LANDINGS: readonly Landing[] = [
   { id: 7, territory: 6, edge: 's', at: 2800 },
   { id: 8, territory: 7, edge: 'e', at: 3000 },
   { id: 9, territory: 8, edge: 'w', at: 3760 },
+  { id: 10, territory: 10, edge: 's', at: 2820 },
 ];
 /** Причал и места швартовки лодок (зеркало сервера). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
@@ -1183,6 +1189,28 @@ export const MEDICINES: readonly MedicineDef[] = [
 ];
 export const MEDICINE_HEAL: Record<string, number> = Object.fromEntries(MEDICINES.map((m) => [m.code, m.heal]));
 export const APOTHECARY = { queueMax: 20, readyMax: 50, maxBatch: 10 } as const;
+
+/** Глава 27 (зеркало сервера): горный остров, вход в шахту, золотые месторождения, плавильня. */
+export const MOUNTAIN = { territory: 10, chapter: 27 } as const;
+export const MINE_ENTRANCE = { x: 2810, y: 1838, r: 78 } as const;
+export const GOLD = { chapter: 27, regenMs: 240_000, swingMul: 1.5, pickLevel: 1, code: "G", ingot: "B" } as const;
+export interface GoldSpot {
+  x: number;
+  y: number;
+  area: "surface" | "mine";
+  cap: number;
+}
+export const GOLD_SPOTS: readonly GoldSpot[] = [
+  { x: 2690, y: 1900, area: "surface", cap: 4 },
+  { x: 2938, y: 1892, area: "surface", cap: 4 },
+  { x: 2612, y: 2004, area: "surface", cap: 4 },
+  { x: 3020, y: 1990, area: "surface", cap: 4 },
+  { x: 2700, y: 2132, area: "surface", cap: 4 },
+  { x: 2952, y: 2150, area: "surface", cap: 4 },
+];
+export const goldSpots = (): readonly GoldSpot[] => GOLD_SPOTS;
+export const GOLD_MAX_SPOTS = 40;
+export const SMELTER = { ms: 12_000, ore: 3, fuel: 2, queueMax: 20, readyMax: 50, maxBatch: 10 } as const;
 
 export function bedPos(i: number): { x: number; y: number } {
   const g = SITES[GARDEN_SITE];

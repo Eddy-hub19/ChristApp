@@ -11,8 +11,10 @@ import { drawBear, drawCone, drawFoeShot, drawKing } from "./kingdomBeast";
 import { cageFront, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
 import { drawFox, drawGarden, drawHerbs, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
+import { drawSmelterLive, smelterLights, smelterSprite } from "./kingdomSmelter";
+import { mountainPieces } from "./kingdomMountain";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
+import { MOUNTAIN, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
@@ -173,9 +175,10 @@ export class KingdomRenderer {
         armory: armorySprite(),
         apothecary: apothecarySprite(),
         townhall: townhallSprite(),
+        smelter: smelterSprite(),
       },
       lair: lairSprite(),
-      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l", "H", "Y", "D", "K"].map((c) => [c, resIcon(c)])),
+      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l", "H", "Y", "D", "K", "G", "B"].map((c) => [c, resIcon(c)])),
       apples: [0, 1, 2].map((v) => fruitTreeSprite("apple", v, true)),
       pears: [0, 1, 2].map((v) => fruitTreeSprite("pear", v, true)),
       berries: [0, 1, 2].map((v) => berryBushSprite(v, true)),
@@ -356,6 +359,17 @@ export class KingdomRenderer {
         this.add(pc.d, 12, i, null);
       }
       if (world.beast) this.add(world.beast.x + world.beast.y + 3, 14, 0, null);
+    }
+    if (world.chapter >= MOUNTAIN.chapter && world.territoryOpen(MOUNTAIN.territory)) {
+      const pcs = mountainPieces();
+      for (let i = 0; i < pcs.length; i++) {
+        const pc = pcs[i];
+        const X = ((pc.x - pc.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+        const Y = ((pc.x + pc.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+        const m = pc.margin * this.zoom;
+        if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
+        this.add(pc.d, 15, i, null);
+      }
     }
     this.overlays.length = 0;
     this.lights.length = 0;
@@ -574,6 +588,11 @@ export class KingdomRenderer {
         structPieces()[it.i].draw(env);
         break;
       }
+      case 15: {
+        const env = this.pieceEnv(world, now);
+        mountainPieces()[it.i].draw(env);
+        break;
+      }
       case 14: {
         const b = world.beast;
         if (!b) break;
@@ -696,6 +715,10 @@ export class KingdomRenderer {
       if (def.type === "house" && world.nightK > 0.12) this.houseNight(world, id, X, Y, top, now);
       if (def.type === "armory" && world.nightK > 0.12) this.armoryNight(world, X, Y, now);
       if (def.type === "apothecary" && world.nightK > 0.12) this.apothecaryNight(world, X, Y, now);
+      if (def.type === "smelter") {
+        drawSmelterLive(c, X, Y, z * pop, now, world.smelting(), world.smelt.d, world.nightK);
+        if (world.nightK > 0.12) this.smelterNight(world, X, Y, now);
+      }
       if (def.type === "townhall") {
         drawTownhallLive(c, X, Y, z * pop, now, world.hour(now));
         if (world.nightK > 0.12) this.townhallNight(world, X, Y, now);
@@ -1661,6 +1684,27 @@ export class KingdomRenderer {
   }
 
   /** Ночью у ратуши тёплые окна, фонари у входа и подсвеченные часы. */
+  /** Ночью топка и тигель плавильни дают тёплый свет (сильнее, пока идёт плавка). */
+  private smelterNight(world: KingdomWorld, X: number, Y: number, now: number) {
+    const z = this.zoom;
+    if (X < -160 || X > this.W + 160 || Y < -100 || Y > this.H + 260) return;
+    const k = Math.min(1, (world.nightK - 0.12) / 0.5);
+    const power = world.smelting() ? 1 : 0.3;
+    this.lights.push(() => {
+      const c = this.ctx;
+      const flick = 0.92 + 0.08 * Math.sin(now / 90 + X) + 0.04 * Math.sin(now / 47);
+      for (const [dx, dy, r, a] of smelterLights()) {
+        const wx = X + dx * z;
+        const wy = Y + dy * z;
+        const g = c.createRadialGradient(wx, wy, 1, wx, wy, r * z);
+        g.addColorStop(0, `rgba(255,170,70,${a * k * power * flick})`);
+        g.addColorStop(1, "rgba(255,150,50,0)");
+        c.fillStyle = g;
+        c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);
+      }
+    });
+  }
+
   private townhallNight(world: KingdomWorld, X: number, Y: number, now: number) {
     const z = this.zoom;
     if (X < -200 || X > this.W + 200 || Y < -140 || Y > this.H + 260) return;

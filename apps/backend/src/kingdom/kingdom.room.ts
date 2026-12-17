@@ -44,6 +44,13 @@ import {
   APOTHECARY,
   APOTHECARY_SITE,
   TOWNHALL_SITE,
+  SMELTER,
+  SMELTER_SITE,
+  MOUNTAIN,
+  GOLD,
+  GOLD_MAX_SPOTS,
+  goldSpots,
+  type GoldSpot,
   DIALOGS,
   DIALOG_MASK,
   DIALOG_TRAVELER,
@@ -345,6 +352,9 @@ export interface Stats {
   crops: number;
   upg: number;
   hv: number;
+  /** Глава 27 (за главу): добыто золотой руды, выплавлено слитков. */
+  gold: number;
+  ingot: number;
 }
 
 /** Житель королевства. Задел под этап 3: у каждого свой id, дом, здоровье и состояние (0 - живёт дома). Позицию клиент считает детерминированно из id и времени. */
@@ -528,6 +538,10 @@ export interface PersistedRoom {
   herb?: number[];
   /** Аптекарская лавка: очередь [[рецепт, штук]], мс прогресса головы очереди, готовые по рецептам. Нет в старых сохранениях. */
   apoth?: { q: [number, number][]; p: number; d: number[] };
+  /** Золотые месторождения: [запас, мс до возврата следующей единицы] по местам `GOLD_SPOTS`; шахта открыта (1); плавильня: очередь, мс прогресса, готовые слитки. Нет в старых сохранениях. */
+  gold?: [number, number][];
+  mine?: number;
+  smelt?: { q: number; p: number; d: number };
   /** Сюжетные флаги королевства (биты DIALOGS): диалог уже наступил. Нет в старых сохранениях. */
   lore?: number;
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
@@ -634,7 +648,7 @@ export class KingdomRoom {
   chapter = 1;
   done = new Set<number>();
   rewardees: Record<number, string[]> = {};
-  stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0 };
+  stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0, gold: 0, ingot: 0 };
   /** Итоги за всё время (не сбрасываются главами): для экрана победы. */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Стражники казармы (не более GUARD.max). */
@@ -931,6 +945,23 @@ export class KingdomRoom {
       room.apoth.p = head ? Math.max(0, Math.min(MEDICINES[head[0]].ms, num(p.apoth.p))) : 0;
       MEDICINES.forEach((_, i) => (room.apoth.d[i] = Math.max(0, Math.min(APOTHECARY.readyMax, num(Array.isArray(p.apoth!.d) ? p.apoth!.d[i] : 0) | 0))));
     }
+    {
+      const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+      const spots = goldSpots();
+      (Array.isArray(p.gold) ? p.gold.slice(0, GOLD_MAX_SPOTS) : []).forEach((row, i) => {
+        if (i >= spots.length || !Array.isArray(row)) return;
+        const cap = spots[i].cap;
+        const res = Math.max(0, Math.min(cap, num(row[0]) | 0));
+        room.goldRes[i] = res;
+        room.goldAt[i] = res < cap ? Math.max(1, Math.min(GOLD.regenMs, num(row[1]) | 0)) : 0;
+      });
+      room.mineOpen = p.mine === 1;
+      if (p.smelt && typeof p.smelt === 'object') {
+        room.smelt.q = Math.max(0, Math.min(SMELTER.queueMax, num(p.smelt.q) | 0));
+        room.smelt.p = room.smelt.q > 0 ? Math.max(0, Math.min(SMELTER.ms, num(p.smelt.p))) : 0;
+        room.smelt.d = Math.max(0, Math.min(SMELTER.readyMax, num(p.smelt.d) | 0));
+      }
+    }
     room.lore = typeof p.lore === 'number' && Number.isInteger(p.lore) ? p.lore & DIALOG_MASK : 0;
     room.syncHomes(true);
     // стражники, здоровье строений, проклятые волки (волки не сохраняются: проклятый житель возвращается волком в логове)
@@ -1022,6 +1053,9 @@ export class KingdomRoom {
       mush: this.mushAt.some((t) => t > this.time) ? this.mushAt.map((t) => Math.max(0, Math.round(t - this.time))) : undefined,
       herb: this.herbAt.some((t) => t > this.time) ? this.herbAt.map((t) => Math.max(0, Math.round(t - this.time))) : undefined,
       apoth: this.apoth.q.length || this.apoth.d.some((n) => n > 0) ? { q: this.apoth.q.map(([r, n]) => [r, n] as [number, number]), p: Math.round(this.apoth.p), d: [...this.apoth.d] } : undefined,
+      gold: this.goldRes.some((r, i) => r < goldSpots()[i].cap) ? this.goldRes.map((r, i) => [r, r < goldSpots()[i].cap ? Math.max(1, Math.round(this.goldAt[i] - this.time)) : 0] as [number, number]) : undefined,
+      mine: this.mineOpen ? 1 : undefined,
+      smelt: this.smelt.q || this.smelt.d ? { q: this.smelt.q, p: Math.round(this.smelt.p), d: this.smelt.d } : undefined,
       lore: this.lore || undefined,
       mode: this.mode,
       store: { ...this.store },
@@ -1425,6 +1459,8 @@ export class KingdomRoom {
     this.stepFort();
     this.stepCamps(dt, T);
     this.stepApoth(dt, T);
+    this.stepSmelter(dt, T);
+    this.stepGold(T);
     if (T >= this.clueAt) this.stepClues(T);
     this.stepRaid(T);
     this.stepSiege(T);
@@ -1566,6 +1602,37 @@ export class KingdomRoom {
         this.emit('Hb', herb, HERB.regrowMs);
         return 'ok';
       }
+    }
+    // золотые месторождения: только с киркой; ближайшее открытое с запасом, если оно ближе узла
+    if (this.chapter >= GOLD.chapter) {
+      const spots = goldSpots();
+      let gold = -1;
+      let goldD = bestD;
+      let near = false;
+      for (let j = 0; j < spots.length; j++) {
+        if (this.goldRes[j] <= 0 || !this.goldOpen(spots[j])) continue;
+        const d = Math.hypot(spots[j].x - p.x, spots[j].y - p.y);
+        if (d < C.gatherRange) near = true;
+        if (d < goldD) {
+          goldD = d;
+          gold = j;
+        }
+      }
+      if (gold >= 0 && this.tools[PICK] >= GOLD.pickLevel) {
+        const cap = spots[gold].cap;
+        p.gatherAt = T + this.gatherMs('ore') * GOLD.swingMul;
+        if (this.goldRes[gold] >= cap) this.goldAt[gold] = T + GOLD.regenMs;
+        this.goldRes[gold]--;
+        p.carry.push(GOLD.code);
+        this.stats.gold++;
+        this.statsDirty = true;
+        this.dirty = true;
+        this.posDirty = true;
+        this.emit('Au', this.slotIndex(p), gold, this.goldRes[gold], Math.max(1, Math.round(this.goldAt[gold] - T)));
+        return 'ok';
+      }
+      if (gold >= 0 && best < 0) return manual ? 'locked' : 'none';
+      if (near && best < 0) return manual ? 'locked' : 'none';
     }
     if (best < 0) return 'none';
     const fruit = FRUIT_OF_NODE[nodes[best].kind];
@@ -2330,6 +2397,110 @@ export class KingdomRoom {
     if (T >= this.apothSyncAt) this.emitApoth();
   }
 
+  // ---------------------------------------------------------------- золотая руда, шахта и плавильня
+
+  /** Месторождение доступно для добычи: поверхностные - всегда (с главы 27), шахтные - только когда шахта открыта (`mineOpen`, этап 2б). */
+  goldOpen(spot: GoldSpot): boolean {
+    return this.chapter >= GOLD.chapter && (spot.area === 'surface' || this.mineOpen);
+  }
+
+  /** Состояние месторождений для клиента: [запас, мс до возврата следующей единицы (0 - запас полон)] по местам. */
+  private goldRows(): number[][] {
+    const spots = goldSpots();
+    return this.goldRes.map((r, i) => [r, r < spots[i].cap ? Math.max(1, Math.round(this.goldAt[i] - this.time)) : 0]);
+  }
+
+  /** Открыть/закрыть шахту (вызывает этап 2б после победы над пещерным медведем). Идемпотентно; клиентам уходит `Mo [0|1]`. */
+  setMineOpen(open: boolean): boolean {
+    if (typeof open !== 'boolean' || open === this.mineOpen) return false;
+    this.mineOpen = open;
+    this.dirty = true;
+    this.emit('Mo', open ? 1 : 0);
+    return true;
+  }
+
+  /** Возврат руды: по одной единице раз в `GOLD.regenMs`, пока запас месторождения неполон (идёт по игровому времени комнаты). */
+  private stepGold(T: number) {
+    if (this.chapter < GOLD.chapter) return;
+    const spots = goldSpots();
+    for (let i = 0; i < spots.length; i++) {
+      if (this.goldRes[i] >= spots[i].cap || T < this.goldAt[i]) continue;
+      this.goldRes[i]++;
+      this.goldAt[i] = this.goldRes[i] < spots[i].cap ? T + GOLD.regenMs : 0;
+      this.dirty = true;
+      this.emit('Au', -1, i, this.goldRes[i], this.goldRes[i] < spots[i].cap ? GOLD.regenMs : 0);
+    }
+  }
+
+  /** Состояние плавильни для клиента: [очередь (единиц), мс прогресса текущей, готовые слитки]. */
+  private smeltRow(): number[] {
+    return [this.smelt.q, Math.round(this.smelt.p), this.smelt.d];
+  }
+
+  private emitSmelt() {
+    this.dirty = true;
+    this.smeltSyncAt = this.time + 4000;
+    this.emit('Sm', ...this.smeltRow());
+  }
+
+  /** Заказ `[site, 'P', штук]`: руда и дерево на всю партию списываются со склада сразу (атомарно), единицы встают в очередь. */
+  private smeltOrder(count: unknown): UseResult {
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > SMELTER.maxBatch) return 'bad';
+    if (this.smelt.q + count > SMELTER.queueMax || this.smelt.d + this.smelt.q + count > SMELTER.readyMax) return 'cap';
+    const ore = SMELTER.ore * count;
+    const fuel = SMELTER.fuel * count;
+    if (!this.codeUnlocked(GOLD.code) || !this.codeUnlocked('w') || (this.store[GOLD.code] ?? 0) < ore || (this.store.w ?? 0) < fuel) return 'poor';
+    this.setStore(GOLD.code, (this.store[GOLD.code] ?? 0) - ore);
+    this.setStore('w', (this.store.w ?? 0) - fuel);
+    this.smelt.q += count;
+    this.emitSmelt();
+    return 'ok';
+  }
+
+  /** Забрать слитки в рюкзак `[site, 'N', штук]`: в пределах места в рюкзаке. */
+  private smeltTake(p: Player, want: unknown): UseResult {
+    if (typeof want !== 'number' || Number.isNaN(want) || want < 1) return 'bad';
+    if (this.smelt.d <= 0) return 'none';
+    const room = this.capacity() - p.carry.length;
+    if (room <= 0) return 'cap';
+    const n = Math.min(this.smelt.d, room, Math.floor(want));
+    for (let i = 0; i < n; i++) p.carry.push(GOLD.ingot);
+    this.smelt.d -= n;
+    this.posDirty = true;
+    this.emitSmelt();
+    return 'ok';
+  }
+
+  /** Отправить слитки на общий склад `[site, 'O']`. Что не влезло, остаётся в плавильне. */
+  private smeltStore(): UseResult {
+    if (this.smelt.d <= 0) return 'none';
+    const free = this.storeCap() - this.storeTotal();
+    if (free <= 0) return 'cap';
+    const n = Math.min(this.smelt.d, free);
+    this.smelt.d -= n;
+    this.setStore(GOLD.ingot, (this.store[GOLD.ingot] ?? 0) + n);
+    this.emitSmelt();
+    return 'ok';
+  }
+
+  /** Плавка идёт по игровому времени комнаты; если готовых слитков уже `readyMax`, очередь ждёт. */
+  private stepSmelter(dt: number, T: number) {
+    if (!this.built(SMELTER_SITE) || this.smelt.q <= 0) return;
+    if (this.smelt.d < SMELTER.readyMax) {
+      this.smelt.p += dt;
+      if (this.smelt.p >= SMELTER.ms) {
+        this.smelt.p = 0;
+        this.smelt.q--;
+        this.smelt.d++;
+        this.stats.ingot++;
+        this.statsDirty = true;
+        this.emitSmelt();
+        return;
+      }
+    }
+    if (T >= this.smeltSyncAt) this.emitSmelt();
+  }
+
   /** Лечение жителя в его доме `[site, 'L', id жителя, код лекарства]`: лекарство со склада, сердечки не выше максимума. */
   private healResident(house: number, id: unknown, code: unknown): UseResult {
     if (typeof id !== 'number' || !Number.isInteger(id) || typeof code !== 'string' || !Object.hasOwn(MEDICINE_HEAL, code)) return 'bad';
@@ -2450,11 +2621,11 @@ export class KingdomRoom {
       case 'Z':
         return def.type === 'armory' ? this.armoryOp(p, op === 'Y', a, b) : 'bad';
       case 'P':
-        return def.type === 'apothecary' ? this.apothOrder(a, b) : 'bad';
+        return def.type === 'apothecary' ? this.apothOrder(a, b) : def.type === 'smelter' ? this.smeltOrder(a) : 'bad';
       case 'N':
-        return def.type === 'apothecary' ? this.apothTake(p, a, b) : 'bad';
+        return def.type === 'apothecary' ? this.apothTake(p, a, b) : def.type === 'smelter' ? this.smeltTake(p, a) : 'bad';
       case 'O':
-        return def.type === 'apothecary' ? this.apothStore(a) : 'bad';
+        return def.type === 'apothecary' ? this.apothStore(a) : def.type === 'smelter' ? this.smeltStore() : 'bad';
       case 'L':
         return def.type === 'house' ? this.healResident(siteId, a, b) : 'bad';
       case 'k':
@@ -2994,12 +3165,12 @@ export class KingdomRoom {
     this.posDirty = true;
   }
 
-  /** Лодка держится за игроками: живой игрок рядом (или на острове лисиц, откуда без лодки не вернуться) не даёт её забрать. */
+  /** Лодка держится за игроками: живой игрок рядом (или на острове лисиц и на горном острове, откуда без лодки не вернуться) не даёт её забрать. */
   private boatHeld(b: Boat, except?: Player): boolean {
     for (const q of this.players) {
       if (q === except || !q.online || q.deadUntil > 0) continue;
       if (q.boat > 0 && q.boatId === b.id) return true;
-      if (!q.boat && this.onIsle(q)) return true;
+      if (!q.boat && (this.onIsle(q) || territoryAt(q.x, q.y) === MOUNTAIN.territory)) return true;
       if (Math.hypot(q.x - b.x, q.y - b.y) <= BOATS.holdRange) return true;
     }
     return false;
@@ -3213,6 +3384,14 @@ export class KingdomRoom {
   /** Аптекарская лавка: очередь изготовления, прогресс головы очереди (мс) и готовые лекарства по рецептам (лежат в лавке до получения). */
   apoth: { q: [number, number][]; p: number; d: number[] } = { q: [], p: 0, d: MEDICINES.map(() => 0) };
   private apothSyncAt = 0;
+  /** Золотые месторождения: запас по местам `goldSpots()` и время (игровое, мс) возврата следующей единицы (имеет смысл, пока запас неполон). */
+  goldRes: number[] = goldSpots().map((s) => s.cap);
+  goldAt: number[] = goldSpots().map(() => 0);
+  /** Шахта открыта: месторождения области `mine` доступны. Выставляет этап 2б (`setMineOpen`). */
+  mineOpen = false;
+  /** Плавильня: единиц в очереди, мс прогресса текущей, готовые слитки (лежат в плавильне до получения). */
+  smelt = { q: 0, p: 0, d: 0 };
+  private smeltSyncAt = 0;
   private herbSpotsCache: { x: number; y: number }[] | null = null;
 
   private herbSpotsList() {
@@ -3246,8 +3425,13 @@ export class KingdomRoom {
     }
   }
 
+  /** Земли лисиц: остров лисиц, лес и крепость (территории 7-9). Новые территории (горный остров) к ним не относятся. */
+  private onFoxLands(t: number): boolean {
+    return t >= FOX_ISLE.territory && t <= FORT.territory;
+  }
+
   private onIsle(p: Player): boolean {
-    return p.online && p.deadUntil <= 0 && !p.boat && territoryAt(p.x, p.y) >= FOX_ISLE.territory;
+    return p.online && p.deadUntil <= 0 && !p.boat && this.onFoxLands(territoryAt(p.x, p.y));
   }
 
   private foxInit() {
@@ -5060,7 +5244,7 @@ export class KingdomRoom {
     p.guard = false;
     p.sit = 0;
     // погиб на землях лисиц (после главы 23): оживает у лодки на острове, а не за морем (бой и перевозка не блокируются)
-    if (this.chapter >= 23 && territoryAt(p.x, p.y) >= FOX_ISLE.territory) {
+    if (this.chapter >= 23 && this.onFoxLands(territoryAt(p.x, p.y))) {
       p.x = FOX_ISLE.safe.x + (slot === 0 ? -40 : 40);
       p.y = FOX_ISLE.safe.y + 30;
     } else {
@@ -5761,7 +5945,7 @@ export class KingdomRoom {
 
   /** Нужное значение, но не больше, чем можно спасти (мало жителей увезено - цель не тупиковая). */
   private statNeed(key: string, need: number): number {
-    if (key === 'crops') return scaled(need, this.solo);
+    if (key === 'crops' || key === 'gold' || key === 'ingot') return scaled(need, this.solo);
     if (key === 'zones' || key === 'arr' || key === 'plant' || key === 'watered' || key === 'harvest' || key === 'wool') return need;
     const cap = this.residents.filter((r) => (r.st === RES_FOX && r.cell !== 3) || r.st >= RES_WAIT).length + this.statHave(key);
     return Math.min(need, cap);
@@ -5859,7 +6043,7 @@ export class KingdomRoom {
       this.done.add(finished);
       this.rewardees[finished] = this.players.map((p) => p.uid);
       this.setChapter(finished + 1);
-      Object.assign(this.stats, { w: 0, s: 0, f: 0, i: 0, kills: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0 });
+      Object.assign(this.stats, { w: 0, s: 0, f: 0, i: 0, kills: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0, gold: 0, ingot: 0 });
       this.statsDirty = true;
       this.statsAt = -1e9;
       this.dirty = true;
@@ -5877,7 +6061,7 @@ export class KingdomRoom {
 
   private statsRow(): number[] {
     const s = this.stats;
-    return [s.w, s.s, s.f, s.i, s.kills, s.boss, s.a, s.p, s.b, s.dep, s.trade, s.grown, s.kk, s.resc, s.cfree, s.wave, s.alpha, s.fish, s.freed, s.loaded, s.homed, s.arr, s.plant, s.watered, s.harvest, s.wool, s.protected, s.crops, s.upg, s.hv];
+    return [s.w, s.s, s.f, s.i, s.kills, s.boss, s.a, s.p, s.b, s.dep, s.trade, s.grown, s.kk, s.resc, s.cfree, s.wave, s.alpha, s.fish, s.freed, s.loaded, s.homed, s.arr, s.plant, s.watered, s.harvest, s.wool, s.protected, s.crops, s.upg, s.hv, s.gold, s.ingot];
   }
 
   /**
@@ -5950,6 +6134,9 @@ export class KingdomRoom {
       store: { ...this.store },
       armory: [this.armory.b, this.armory.s, this.armory.n],
       apoth: this.apothRow(),
+      gold: this.goldRows(),
+      mo: this.mineOpen ? 1 : 0,
+      smelt: this.smeltRow(),
       storeCap: this.storeCap(),
       tools: [...this.tools],
       speed: KINGDOM.player.speed * (this.players[this.slotOf(uid)]?.speedMul ?? 1),

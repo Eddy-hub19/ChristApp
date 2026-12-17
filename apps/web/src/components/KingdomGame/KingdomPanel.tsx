@@ -41,6 +41,8 @@ import {
   ARROW_CODE,
   ARMORY,
   APOTHECARY,
+  SMELTER,
+  GOLD,
   HERB,
   MEDICINES,
   CART,
@@ -57,7 +59,7 @@ import KingdomTownhall from "./KingdomTownhall";
 import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentName } from "./kingdomPeople";
 import styles from "./KingdomPanel.module.scss";
 
-export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕", H: "🌿", Y: "🩹", D: "🧪", K: "🧰" };
+export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕", H: "🌿", Y: "🩹", D: "🧪", K: "🧰", G: "🪙", B: "🥇" };
 const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
 /** Значение характеристики инструмента на уровне `lvl` (меч: урон, топор/кирка: % ускорения, рюкзак: + к вместимости). */
 const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
@@ -80,6 +82,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const [lots, setLots] = useState(1);
   const [arrowsN, setArrowsN] = useState(5);
   const [apoQty, setApoQty] = useState(1);
+  const [smeltQty, setSmeltQty] = useState(1);
   const [cureFor, setCureFor] = useState<number | null>(null);
   const [cureCode, setCureCode] = useState("");
   const [cat, setCat] = useState<StoreCategory>("build");
@@ -93,6 +96,37 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   if (!def || !st) return null;
   // Великая ратуша: у площадки - оплата со склада, после постройки - вкладки (обзор, казна, дипломатия, торговля)
   if (def.type === "townhall") return st.built || (STORE_BUILT.includes(def.type) && def.chapter <= world.chapter) ? <KingdomTownhall world={world} site={site} onUse={onUse} emoji={RES_EMOJI} onClose={onClose} /> : null;
+  // плавильня: у площадки - оплата со склада одним действием
+  if (def.type === "smelter" && !st.built) {
+    if (def.chapter > world.chapter) return null;
+    const costs = world.storeCostOf(site);
+    const ok = world.canPayStoreBuild(site);
+    return (
+      <div className={`${styles.panel} ${styles.panelWide}`} role="dialog" aria-label={t("buildings.smelter")} onPointerDown={(e) => e.stopPropagation()}>
+        <div className={styles.head}>
+          <b>{t("buildings.smelter")}</b>
+          <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
+            <X size={16} />
+          </button>
+        </div>
+        <p className={styles.line}>{t("smelter.buildInfo")}</p>
+        <span className={styles.costs}>
+          {costs.map(([c, n]) => {
+            const have = world.store[c] ?? 0;
+            return (
+              <span key={c} className={`${styles.cost} ${have >= n ? styles.costOk : styles.costLack}`}>
+                {RES_EMOJI[c]} {t(`res.${c}`)} {have}/{n}
+              </span>
+            );
+          })}
+        </span>
+        <button type="button" className={styles.primary} disabled={!ok} onClick={() => onUse(site, "H")}>
+          {t("smelter.build")}
+        </button>
+        <small className={styles.dim}>{ok ? t("smelter.buildReady") : t("smelter.buildNeed")}</small>
+      </div>
+    );
+  }
   if (!st.built) return null;
   const solo = world.solo;
   const name = t(`buildings.${def.type}`);
@@ -825,6 +859,93 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     );
   };
 
+  /** Плавильня: заказ слитков (3 руды + 2 дерева на штуку), очередь с прогрессом, готовые слитки (в рюкзак или на склад). */
+  const smelter = () => {
+    const sm = world.smelt;
+    const prog = world.smeltProgress(nowMs);
+    const qty = Math.max(1, Math.min(SMELTER.maxBatch, smeltQty));
+    const bagFree = world.cap - world.carried;
+    const storeFree = world.storeCap - world.stored;
+    const need: [string, number][] = [[GOLD.code, SMELTER.ore * qty], ["w", SMELTER.fuel * qty]];
+    const have = need.every(([c, n]) => (world.store[c] ?? 0) >= n);
+    const limit = sm.q + qty > SMELTER.queueMax || sm.d + sm.q + qty > SMELTER.readyMax;
+    return (
+      <>
+        <small className={styles.dim}>{t("smelter.hint")}</small>
+        <p className={styles.line}>
+          <b>{t("smelter.recipe")}</b>
+          <span className={styles.apoQty}>
+            <span>{t("smelter.qty")}</span>
+            <span className={styles.stepper}>
+              <button type="button" disabled={qty <= 1} onClick={() => setSmeltQty(Math.max(1, qty - 1))} aria-label="-">
+                −
+              </button>
+              <b>× {qty}</b>
+              <button type="button" disabled={qty >= SMELTER.maxBatch} onClick={() => setSmeltQty(Math.min(SMELTER.maxBatch, qty + 1))} aria-label="+">
+                +
+              </button>
+            </span>
+          </span>
+        </p>
+        <ul className={styles.rows}>
+          <li className={styles.apoRow}>
+            <span className={styles.armInfo}>
+              <span className={styles.rowName}>
+                <span aria-hidden>{RES_EMOJI[GOLD.ingot]}</span> {t(`res.${GOLD.ingot}`)}
+              </span>
+              <span className={styles.toolHint}>{t("smelter.time", { s: Math.round(SMELTER.ms / 1000) })}</span>
+              {costRow(need)}
+            </span>
+            <button type="button" className={styles.small} disabled={!have || limit} title={!have ? t("smelter.lack") : limit ? t("smelter.full") : undefined} onClick={() => onUse(site, "P", qty)}>
+              {t("smelter.make", { n: qty })}
+            </button>
+          </li>
+        </ul>
+        <b>{t("smelter.queue")}</b>
+        {sm.q === 0 ? (
+          <small className={styles.dim}>{t("smelter.queueEmpty")}</small>
+        ) : (
+          <>
+            {prog !== null ? (
+              <div className={styles.meter} aria-label={t("smelter.queue")}>
+                <span style={{ width: `${Math.min(100, (100 * prog) / SMELTER.ms)}%` }} />
+                <b>{sm.d >= SMELTER.readyMax ? t("smelter.waiting") : t("smelter.working", { s: Math.max(0, Math.ceil((SMELTER.ms - prog) / 1000)) })}</b>
+              </div>
+            ) : null}
+            <ul className={styles.apoQueue}>
+              <li>
+                <span aria-hidden>{RES_EMOJI[GOLD.ingot]}</span> {t(`res.${GOLD.ingot}`)} ×{sm.q}
+              </li>
+            </ul>
+          </>
+        )}
+        <b>{t("smelter.ready")}</b>
+        {sm.d <= 0 ? (
+          <small className={styles.dim}>{t("smelter.readyEmpty")}</small>
+        ) : (
+          <>
+            <ul className={styles.rows}>
+              <li className={styles.apoRow}>
+                <span className={styles.rowName}>
+                  <span aria-hidden>{RES_EMOJI[GOLD.ingot]}</span> {t(`res.${GOLD.ingot}`)} <b>×{sm.d}</b>
+                </span>
+                <span className={styles.armBtns}>
+                  <button type="button" className={styles.small} disabled={bagFree <= 0} onClick={() => onUse(site, "N", sm.d)}>
+                    {t("smelter.take")}
+                  </button>
+                  <button type="button" className={styles.small} disabled={storeFree <= 0} onClick={() => onUse(site, "O")}>
+                    {t("smelter.toStore")}
+                  </button>
+                </span>
+              </li>
+            </ul>
+          </>
+        )}
+        <small className={styles.dim}>{t("smelter.keep")}</small>
+      </>
+    );
+  };
+
   const forge = () => (
     <>
     <ul className={styles.rows}>
@@ -926,10 +1047,10 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const upOk = costs.length > 0 && costs.every(([c, n]) => (world.store[c as StoreCode] ?? 0) >= n);
 
   return (
-    <div className={`${styles.panel} ${def.type === "storage" || def.type === "apothecary" ? styles.panelWide : ""}`} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`${styles.panel} ${def.type === "storage" || def.type === "apothecary" || def.type === "smelter" ? styles.panelWide : ""}`} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.head}>
         <b>{name}</b>
-        {def.type === "armory" || def.type === "apothecary" ? null : <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>}
+        {def.type === "armory" || def.type === "apothecary" || def.type === "smelter" ? null : <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>}
         <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
           <X size={16} />
         </button>
@@ -939,6 +1060,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
       {def.type === "forge" ? forge() : null}
       {def.type === "armory" ? armory() : null}
       {def.type === "apothecary" ? apothecary() : null}
+      {def.type === "smelter" ? smelter() : null}
       {def.type === "well" ? well() : null}
       {def.type === "garden" ? garden() : null}
       {def.type === "dock" ? dock() : null}

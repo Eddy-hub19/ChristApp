@@ -3784,7 +3784,8 @@
       "garden": "Garden",
       "armory": "Armory",
       "apothecary": "Apothecary",
-      "townhall": "Great Town Hall"
+      "townhall": "Great Town Hall",
+      "smelter": "Smelter"
     },
     "territories": {
       "1": "Forest island",
@@ -3795,7 +3796,8 @@
       "6": "Cursed land",
       "7": "Fox Island",
       "8": "Dense Forest",
-      "9": "Fox Fortress"
+      "9": "Fox Fortress",
+      "10": "Mountain Island"
     },
     "goal": {
       "build": "Build: {name}",
@@ -3849,7 +3851,9 @@
       "have_i": "Stockpile iron",
       "have_l": "Collect wool",
       "upgrades": "Upgrade buildings",
-      "stat_crops": "Harvest crops"
+      "stat_crops": "Harvest crops",
+      "stat_gold": "Mine gold ore",
+      "stat_ingot": "Smelt gold ingots"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -3907,7 +3911,10 @@
       "have_l": "Wool in storage and backpacks counts by itself. Shear sheep with garden shears.",
       "upgrades": "Upgrade buildings in their panels. If there is nothing left to upgrade, the goal counts by itself.",
       "stat_crops": "Grow vegetables and herbs in the garden: harvested crop units are counted.",
-      "build_townhall": "Walk to the Great Town Hall site, open its panel and build it: resources are taken from shared storage at once."
+      "build_townhall": "Walk to the Great Town Hall site, open its panel and build it: resources are taken from shared storage at once.",
+      "build_smelter": "Walk to the Smelter site, open its panel and build it: resources are taken from shared storage at once.",
+      "stat_gold": "Mine gold ore with a pickaxe at the veins on the mountain island and in the mine. Veins recover slowly.",
+      "stat_ingot": "Smelt ore into ingots in the Smelter: 3 gold ore and 2 wood per ingot."
     },
     "done": {
       "allChapters": "All available chapters complete: {n} of {n}",
@@ -4092,7 +4099,9 @@
       "H": "Healing herbs",
       "Y": "Bandage",
       "D": "Healing tonic",
-      "K": "First-aid kit"
+      "K": "First-aid kit",
+      "G": "Gold ore",
+      "B": "Gold ingot"
     },
     "tool": {
       "sword": "Sword",
@@ -4310,6 +4319,28 @@
       "stock": "In storage ×{n}",
       "full": "Queue limit"
     },
+    "smelter": {
+      "buildInfo": "A stone furnace for smelting gold ore into ingots. Build it once with resources from the shared storage.",
+      "build": "Build the Smelter",
+      "buildReady": "Everything is in storage: the Smelter can be built.",
+      "buildNeed": "Not enough resources in storage.",
+      "hint": "Gold ore and wood (fuel) are taken from the storage at once for the whole batch. Finished ingots can be taken in your backpack or sent to the shared storage.",
+      "recipe": "Smelting",
+      "qty": "Amount",
+      "make": "Smelt ×{n}",
+      "lack": "Not enough ore or wood in storage",
+      "full": "Queue limit",
+      "time": "{s} s per ingot",
+      "queue": "Queue",
+      "queueEmpty": "The queue is empty",
+      "working": "Smelting · {s} s left",
+      "waiting": "Waiting: too many ingots ready, please collect them",
+      "ready": "Finished ingots",
+      "readyEmpty": "Nothing is ready yet",
+      "take": "Take",
+      "toStore": "To storage",
+      "keep": "If the storage is full, ingots stay in the smelter until you collect them."
+    },
     "storeCat": {
       "build": "Materials",
       "food": "Food",
@@ -4317,6 +4348,7 @@
       "animal": "Animals",
       "rare": "Rare",
       "medicine": "Medicine",
+      "metal": "Metals",
       "empty": "Nothing here yet: these resources appear later."
     },
     "bag": {

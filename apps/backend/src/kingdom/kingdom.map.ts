@@ -57,8 +57,8 @@ function nearTrail(x: number, y: number, r: number): boolean {
 /** Нова територія: подалі від майданчиків, кінця мосту й інших вузлів. */
 function farNew(x: number, y: number, nodes: MapNode[], terr: number): boolean {
   if (terr === FOREST.territory && (nearTrail(x, y, 64) || Math.hypot(x - FOREST.cave.x, y - FOREST.cave.y) < 170)) return false;
-  // оружейная и аптека не участвуют: иначе сдвинулись бы узлы уже созданных королевств (её площадку расчищаем после генерации)
-  for (const s of SITES) if (s.type !== 'armory' && s.type !== 'apothecary' && s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
+  // оружейная, аптека и плавильня не участвуют: иначе сдвинулись бы узлы уже созданных королевств (её площадку расчищаем после генерации)
+  for (const s of SITES) if (s.type !== 'armory' && s.type !== 'apothecary' && s.type !== 'smelter' && s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
   // логово волков держим открытым: рядом нет деревьев и камней
   for (const L of LAIRS) if (L.territory === terr && Math.hypot(x - L.x, y - L.y) < 170) return false;
   const T = TERRITORIES[terr];
@@ -142,7 +142,7 @@ export function generateMap(seed: number): GameMap {
   }
   // площадки оружейной и аптекарской лавки: узлы под ней просто выключаем (существующие индексы и позиции не меняются)
   for (const s of SITES) {
-    if (s.type !== 'armory' && s.type !== 'apothecary') continue;
+    if (s.type !== 'armory' && s.type !== 'apothecary' && s.type !== 'smelter') continue;
     for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < 105) n.cleared = true;
   }
   // Великая ратуша большая: расчищаем площадь вокруг неё (тоже только флаг, индексы и позиции узлов не меняются)

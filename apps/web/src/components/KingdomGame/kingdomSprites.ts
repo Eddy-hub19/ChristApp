@@ -1,4 +1,5 @@
-import { LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
+import { MOUNTAIN, LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
+import { mountainGround } from "./kingdomMountain";
 
 /**
  * Процедурні спрайти «Королівства»: деревʼя, пеньки, каміння, будинки, острів-земля. Усе малюється один раз у offscreen-canvas
@@ -586,6 +587,52 @@ export function resIcon(code: string): Sprite {
     g.fillStyle = "#d8352f";
     g.fillRect(9, 6, 2, 7);
     g.fillRect(6.5, 8.5, 7, 2);
+  } else if (code === "G") {
+    // золотая руда: серый камень с самородками
+    const grd = g.createLinearGradient(2, 2, 18, 14);
+    grd.addColorStop(0, "#9aa0aa");
+    grd.addColorStop(1, "#5f6670");
+    g.fillStyle = grd;
+    g.beginPath();
+    g.moveTo(3, 13);
+    g.lineTo(2, 8);
+    g.lineTo(6, 3);
+    g.lineTo(14, 3);
+    g.lineTo(18, 8);
+    g.lineTo(17, 13);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "rgba(30,36,44,0.45)";
+    g.stroke();
+    g.fillStyle = "#f2c94c";
+    for (const [x, y, r] of [[7, 7, 1.9], [12, 5.5, 1.5], [13.5, 10, 2], [8.5, 11, 1.3]] as [number, number, number][]) {
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = "rgba(255,255,255,0.7)";
+    g.fillRect(6.4, 6.2, 1, 1);
+    g.fillRect(13, 9.2, 1, 1);
+  } else if (code === "B") {
+    // золотой слиток
+    const grd = g.createLinearGradient(2, 3, 2, 14);
+    grd.addColorStop(0, "#ffe27a");
+    grd.addColorStop(1, "#d9a526");
+    g.fillStyle = grd;
+    g.beginPath();
+    g.moveTo(1.5, 13);
+    g.lineTo(5, 4);
+    g.lineTo(15, 4);
+    g.lineTo(18.5, 13);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "rgba(120,80,10,0.7)";
+    g.lineWidth = 1;
+    g.stroke();
+    g.fillStyle = "rgba(255,255,255,0.55)";
+    g.fillRect(6.5, 5.4, 6, 1.6);
+    g.fillStyle = "rgba(150,100,10,0.35)";
+    g.fillRect(4, 11, 12, 1.6);
   } else {
     // колода
     g.fillStyle = "#9a6a3c";
@@ -1239,8 +1286,9 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
   const earth = g.createLinearGradient(0, ll[1], 0, bb[1] + thick);
   const forest = terr === FOREST.territory;
   const fort = terr === FORT.territory;
-  earth.addColorStop(0, fort ? "#7b7782" : forest ? "#6e5538" : "#8b6a45");
-  earth.addColorStop(1, fort ? "#4b4853" : forest ? "#4a3822" : "#5d452c");
+  const mountain = terr === MOUNTAIN.territory;
+  earth.addColorStop(0, fort ? "#7b7782" : mountain ? "#85786a" : forest ? "#6e5538" : "#8b6a45");
+  earth.addColorStop(1, fort ? "#4b4853" : mountain ? "#53483d" : forest ? "#4a3822" : "#5d452c");
   g.fillStyle = earth;
   g.beginPath();
   g.moveTo(tl[0], tl[1]);
@@ -1262,10 +1310,10 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
   g.closePath();
   g.fill();
   // трава
-  const dark = terr >= 5 && !forest && !fort;
+  const dark = terr >= 5 && !forest && !fort && !mountain;
   const grass = g.createLinearGradient(0, tl[1], 0, bb[1]);
-  grass.addColorStop(0, fort ? "#9a97a2" : forest ? "#4a7d46" : dark ? "#566a58" : "#8fd16a");
-  grass.addColorStop(1, fort ? "#797682" : forest ? "#2f5a37" : dark ? "#3f4d48" : "#6bbd55");
+  grass.addColorStop(0, fort ? "#9a97a2" : mountain ? "#93a37f" : forest ? "#4a7d46" : dark ? "#566a58" : "#8fd16a");
+  grass.addColorStop(1, fort ? "#797682" : mountain ? "#6f8363" : forest ? "#2f5a37" : dark ? "#3f4d48" : "#6bbd55");
   diamond();
   g.fillStyle = grass;
   g.fill();
@@ -1349,6 +1397,7 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
     g.fill();
   }
   if (forest) forestDecor(g, r);
+  if (mountain) mountainGround(g, r);
   if (fort) fortDecor(g);
   g.restore();
   diamond();

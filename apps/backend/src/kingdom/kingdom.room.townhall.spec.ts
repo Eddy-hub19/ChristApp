@@ -62,7 +62,7 @@ describe('Великая ратуша: площадка и глава 26', () =>
   it('площадка 19: тип, глава, цена со шерстью, радиус, один уровень, строится со склада', () => {
     expect(TOWNHALL_SITE).toBe(19);
     expect(SITES[TOWNHALL_SITE]).toBe(TH);
-    expect(SITES.length).toBe(20);
+    expect(SITES.length).toBeGreaterThanOrEqual(20);
     expect(TH.type).toBe('townhall');
     expect(TH.chapter).toBe(26);
     expect(TH.territory).toBe(0);
@@ -655,8 +655,9 @@ describe('Сохранения: старые королевства, повре�
     r.stats.upg = 2;
     r.stats.hv = 3;
     const row = r.welcome('a').stats;
-    expect(row.length).toBe(30);
-    expect(row.slice(-3)).toEqual([5, 2, 3]);
+    expect(row.length).toBe(32);
+    expect(row.slice(27, 30)).toEqual([5, 2, 3]);
+    expect(row.slice(-2)).toEqual([r.stats.gold, r.stats.ingot]);
     expect(row[25]).toBe(r.stats.wool);
     expect(row[26]).toBe(r.stats.protected);
   });

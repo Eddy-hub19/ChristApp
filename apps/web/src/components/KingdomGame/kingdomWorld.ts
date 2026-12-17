@@ -1,5 +1,6 @@
 import type { Sfx } from "./kingdomSound";
 import type { BeastSfx } from "./kingdomBeastSound";
+import type { MountainSfx } from "./kingdomMountainSound";
 import { EMOTE } from "./kingdomEmotes";
 import { swingLift, type WorkPose } from "./kingdomTools";
 import {
@@ -71,6 +72,10 @@ import {
   MEDICINES,
   APOTHECARY,
   APOTHECARY_SITE,
+  SMELTER,
+  SMELTER_SITE,
+  GOLD,
+  goldSpots,
   mushroomSpots,
   herbSpots,
   bedStage,
@@ -223,6 +228,10 @@ export interface WelcomeMsg {
   herb?: number[];
   /** Аптекарская лавка: [очередь [[рецепт, штук]], мс прогресса головы, готовые по рецептам]. */
   apoth?: [number[][], number, number[]];
+  /** Глава 27: золотые месторождения [запас, мс до возврата единицы], шахта открыта (0/1), плавильня [очередь, мс прогресса, готовые слитки]. */
+  gold?: number[][];
+  mo?: number;
+  smelt?: number[];
   /** Сюжет главы 15: 0 не начат, 2 налёт лисиц идёт, 3 завершён. */
   story?: number;
   /** Сюжетные флаги королевства (биты DIALOGS) и диалоги, которые этот игрок ещё не закрыл (id по возрастанию). */
@@ -700,7 +709,7 @@ export class KingdomWorld {
   /** Итоги за всё время (экран победы). */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
-  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0 };
+  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0, gold: 0, ingot: 0 };
   /** 3В: лисы-враги острова, освобождённые зоны (биты), грядки, инструменты огорода (биты), грибы (локальное время отрастания), её же места. */
   isleFoxes = new Map<number, IsleFox>();
   foxCleared = 0;
@@ -738,6 +747,23 @@ export class KingdomWorld {
     if (this.apoth.d[head[0]] >= APOTHECARY.readyMax) return { recipe: head[0], ms: Math.min(total, this.apoth.p) };
     return { recipe: head[0], ms: Math.max(0, Math.min(total, this.apoth.p + (now - this.apoth.at))) };
   }
+  /** Глава 27: золотые месторождения (запас и локальное время возврата следующей единицы, 0 - запас полон), шахта открыта, плавильня. */
+  goldRes: number[] = goldSpots().map((s) => s.cap);
+  goldAt: number[] = goldSpots().map(() => 0);
+  mineOpen = false;
+  smelt: { q: number; p: number; d: number; at: number } = { q: 0, p: 0, d: 0, at: 0 };
+  /** Прогресс текущей плавки, мс (экстраполяция от последней сводки); null - плавильня не работает. */
+  smeltProgress(now: number): number | null {
+    if (this.smelt.q <= 0 || !this.sites[SMELTER_SITE]?.built) return null;
+    if (this.smelt.d >= SMELTER.readyMax) return Math.min(SMELTER.ms, this.smelt.p);
+    return Math.max(0, Math.min(SMELTER.ms, this.smelt.p + (now - this.smelt.at)));
+  }
+  /** Плавильня плавит сейчас (идёт огонь): есть очередь и место для слитков. */
+  smelting(): boolean {
+    return this.smelt.q > 0 && this.smelt.d < SMELTER.readyMax && !!this.sites[SMELTER_SITE]?.built;
+  }
+  /** Звук горной добычи, плавильни, капель шахты в точке мира. */
+  onMountainSfx?: (name: MountainSfx, x: number, y: number) => void;
   /** Благодарность жителя после лечения: id -> до какого момента показывать эмоцию (локальные мс). */
   resThanks = new Map<number, number>();
   /** Радость освобождённых: id -> локальное время, до которого они радуются. */
@@ -813,6 +839,11 @@ export class KingdomWorld {
     (w.mush ?? []).forEach((ms, i) => (this.mushAt[i] = ms > 0 ? now + ms : 0));
     (w.herb ?? []).forEach((ms, i) => (this.herbAt[i] = ms > 0 ? now + ms : 0));
     if (w.apoth) this.setApoth(w.apoth, now);
+    this.mineOpen = w.mo === 1;
+    this.goldRes = goldSpots().map((sp) => sp.cap);
+    this.goldAt = goldSpots().map(() => 0);
+    (w.gold ?? []).slice(0, this.goldRes.length).forEach((g, i) => this.setGold(i, Number(g?.[0]), Number(g?.[1]), now));
+    this.setSmelt(w.smelt ?? [0, 0, 0], now);
     this.popCapServer = w.popCap ?? 0;
     if (w.life) this.life = { kills: w.life.kills ?? 0, resc: w.life.resc ?? 0, trades: w.life.trades ?? 0, grown: w.life.grown ?? 0, waves: w.life.waves ?? 0 };
     if (typeof w.tick === "number") this.off = now - w.tick * TICK_MS;
@@ -842,7 +873,7 @@ export class KingdomWorld {
   }
 
   private setStats(a: number[]) {
-    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0, fish: a[17] ?? 0, freed: a[18] ?? 0, loaded: a[19] ?? 0, homed: a[20] ?? 0, arr: a[21] ?? 0, plant: a[22] ?? 0, watered: a[23] ?? 0, harvest: a[24] ?? 0, wool: a[25] ?? 0, protected: a[26] ?? Math.max(a[12] ?? 0, a[13] ?? 0), crops: a[27] ?? 0, upg: a[28] ?? 0, hv: a[29] ?? 0 };
+    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0, fish: a[17] ?? 0, freed: a[18] ?? 0, loaded: a[19] ?? 0, homed: a[20] ?? 0, arr: a[21] ?? 0, plant: a[22] ?? 0, watered: a[23] ?? 0, harvest: a[24] ?? 0, wool: a[25] ?? 0, protected: a[26] ?? Math.max(a[12] ?? 0, a[13] ?? 0), crops: a[27] ?? 0, upg: a[28] ?? 0, hv: a[29] ?? 0, gold: a[30] ?? 0, ingot: a[31] ?? 0 };
   }
 
   /** Население королевства. */
@@ -1105,7 +1136,7 @@ export class KingdomWorld {
   }
 
   statNeed(key: string, need: number): number {
-    if (key === "crops") return scaled(need, this.solo);
+    if (key === "crops" || key === "gold" || key === "ingot") return scaled(need, this.solo);
     if (key === "zones" || key === "arr" || key === "plant" || key === "watered" || key === "harvest" || key === "wool") return need;
     const cap = this.residents.filter((r) => (r.st === RES_FOX && r.cell !== 3) || r.st >= RES_WAIT).length + this.statHave(key);
     return Math.min(need, cap);
@@ -1503,6 +1534,28 @@ export class KingdomWorld {
     if (p.moving && Math.hypot(p.workX - p.x, p.workY - p.y) > 90) return null;
     const alpha = Math.min(1, (now - p.workStart) / 140 + 0.15, (hold - since) / 160);
     return { kind: p.workKind as 1 | 2, k: swingLift(since / p.workPeriod), alpha: Math.max(0, alpha), ang: Math.atan2(p.workY - p.y, p.workX - p.x) };
+  }
+
+  private setGold(i: number, res: number, ms: number, now: number) {
+    const sp = goldSpots()[i];
+    if (!sp || !Number.isFinite(res)) return;
+    this.goldRes[i] = Math.max(0, Math.min(sp.cap, res | 0));
+    this.goldAt[i] = this.goldRes[i] < sp.cap ? now + Math.max(0, Number(ms) || 0) : 0;
+  }
+
+  /** Запас месторождения для показа: сколько руды можно взять сейчас. */
+  goldLeft(i: number): number {
+    return this.goldRes[i] ?? 0;
+  }
+
+  /** Месторождение доступно в этой главе (шахтные - только при открытой шахте). */
+  goldActive(i: number): boolean {
+    const sp = goldSpots()[i];
+    return !!sp && this.chapter >= GOLD.chapter && (sp.area === "surface" || this.mineOpen);
+  }
+
+  private setSmelt(a: number[], now: number) {
+    this.smelt = { q: Math.max(0, Number(a[0]) | 0), p: Math.max(0, Number(a[1]) || 0), d: Math.max(0, Number(a[2]) | 0), at: now };
   }
 
   private setApoth(a: [number[][], number, number[]], now: number) {
@@ -2228,6 +2281,35 @@ export class KingdomWorld {
           for (let k = 0; k < 5; k++) this.pushFx({ kind: "leaf", x: spot.x, y: spot.y, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 40, born: now, life: 620, n: k });
           this.onSfxAt?.("fruit", spot.x, spot.y);
         }
+        break;
+      }
+      case "Au": {
+        const [, slot, idx, left, ms] = e as number[];
+        const sp = goldSpots()[idx];
+        if (!sp) return;
+        const had = this.goldRes[idx] ?? 0;
+        this.setGold(idx, left, ms, now);
+        if (slot < 0) {
+          if (left > had) this.pushFx({ kind: "star", x: sp.x, y: sp.y - 8, vx: 0, vy: 0, born: now, life: 700 });
+          break;
+        }
+        this.shake.set(1000 + idx, now + 260);
+        const p = this.players[slot];
+        if (p) this.startWork(p, 2, sp.x, sp.y, now);
+        for (let k = 0; k < 5; k++) this.pushFx({ kind: "chip", x: sp.x, y: sp.y, vx: (Math.random() - 0.5) * 110, vy: (Math.random() - 0.5) * 110, born: now, life: 520, code: GOLD.code, n: k });
+        this.pushFx({ kind: "dust", x: sp.x, y: sp.y, vx: 0, vy: 0, born: now, life: 520, code: GOLD.code });
+        if (p) this.pushFx({ kind: "fly", x: sp.x, y: sp.y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now, life: 320, code: GOLD.code });
+        this.onMountainSfx?.("goldPing", sp.x, sp.y);
+        break;
+      }
+      case "Mo":
+        this.mineOpen = e[1] === 1;
+        break;
+      case "Sm": {
+        const was = this.smelt.d;
+        this.setSmelt([e[1] as number, e[2] as number, e[3] as number], now);
+        const s = SITES[SMELTER_SITE];
+        if (this.smelt.d > was) this.onMountainSfx?.("smeltDone", s.x, s.y);
         break;
       }
       case "Ap": {

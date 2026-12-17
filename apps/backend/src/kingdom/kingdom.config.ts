@@ -103,7 +103,7 @@ export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory' | 'apothecary' | 'townhall';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory' | 'apothecary' | 'smelter' | 'townhall';
 
 export interface SiteDef {
   id: number;
@@ -150,12 +150,15 @@ export const SITES: readonly SiteDef[] = [
   { id: 18, type: 'apothecary', x: 1040, y: 1400, cost: { wood: 120, stone: 80, iron: 20 }, chapter: 26, territory: 0 },
   /** Великая ратуша (глава 26): в центре-юге главного острова, между складом, домами и аптечной лавкой; строится со склада (500 дерева, 350 камня, 150 железа + 50 шерсти). */
   { id: 19, type: 'townhall', x: 860, y: 1170, cost: { wood: 500, stone: 350, iron: 150 }, extra: { l: 50 }, chapter: 26, territory: 0 },
+  /** Плавильня (глава 27): на востоке главного острова между огородом и рынком; строится со склада, как ратуша. */
+  { id: 20, type: 'smelter', x: 1330, y: 1050, cost: { wood: 180, stone: 250, iron: 80 }, chapter: 27, territory: 0 },
 ];
 /** Оружейная (после главы 23): общий склад щитов, луков и стрел королевства; стоит рядом с кузницей на её острове. */
 export const ARMORY_SITE = 17;
 export const ARMORY = { maxBows: 12, maxShields: 12, maxArrows: 200 } as const;
 export const APOTHECARY_SITE = 18;
 export const TOWNHALL_SITE = 19;
+export const SMELTER_SITE = 20;
 /** Радиус вокруг ратуши, где узлы (деревья, камни) расчищаются и не растут травы. */
 export const TOWNHALL_CLEAR = 170;
 export const GARDEN_SITE = 16;
@@ -166,7 +169,7 @@ export const DOCK_SITE = 15;
 export const MAX_LEVEL = 3;
 /** Склад прокачивается до 5 уровня (1.2); остальные здания по-прежнему до `MAX_LEVEL`. */
 export const STORAGE_MAX_LEVEL = 5;
-export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' ? 1 : MAX_LEVEL);
+export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' || type === 'smelter' ? 1 : MAX_LEVEL);
 
 /** Цена уровней склада 4 и 5 (уровни 2-3 считаются по общей формуле, как раньше). */
 const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
@@ -280,10 +283,17 @@ export const TERRITORIES: readonly TerritoryDef[] = [
     bridge: { rect: { x0: 1440, y0: 4060, x1: 1560, y1: 4220 }, axis: 'y', from: 8 },
     spawns: [],
   },
+  // Глава 27: горный остров с заброшенной шахтой. Моста нет: добраться можно по воде (разлив реки), причал - мини-причал LANDINGS[10] на южном берегу.
+  {
+    id: 10,
+    chapter: 27,
+    rect: { x0: 2520, y0: 1740, x1: 3120, y1: 2340 },
+    spawns: [],
+  },
 ];
 
 /** Цілі глав. build - побудувати майданчик, gather - сумарно добути/забрати ресурс, kills - вбити вовків, boss - вбити вожака. */
-export type StatGoal = 'zones' | 'freed' | 'wait' | 'loaded' | 'arr' | 'homed' | 'plant' | 'watered' | 'harvest' | 'wool' | 'crops';
+export type StatGoal = 'zones' | 'freed' | 'wait' | 'loaded' | 'arr' | 'homed' | 'plant' | 'watered' | 'harvest' | 'wool' | 'crops' | 'gold' | 'ingot';
 /** Что считает цель `have`: код предмета склада или 'food' (сумма съедобных кодов, см. `isFoodCode`). */
 export type HaveRes = 'w' | 's' | 'i' | 'l' | 'food';
 export type GatherRes = 'w' | 's' | 'f' | 'i' | 'a' | 'p' | 'b';
@@ -740,6 +750,9 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   Y: { unlockChapter: 26 },
   D: { unlockChapter: 26 },
   K: { unlockChapter: 26 },
+  /** Глава 27: золотая руда и золотые слитки (плавильня). В обмене на рынке и рубинах не участвуют. */
+  G: { unlockChapter: 27 },
+  B: { unlockChapter: 27 },
 };
 export const WATER_CODE = 'q';
 
@@ -749,8 +762,8 @@ export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
 export const STORAGE_BAG_LEVELS = 3;
 
 /** Категории склада (показ): код -> категория. Неизвестные новые коды попадают в «редкие». */
-export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare' | 'medicine';
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build', H: 'plants', Y: 'medicine', D: 'medicine', K: 'medicine' };
+export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare' | 'medicine' | 'metal';
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build', H: 'plants', Y: 'medicine', D: 'medicine', K: 'medicine', G: 'metal', B: 'metal' };
 
 /** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
 export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
@@ -792,6 +805,7 @@ export const SOLID_RADIUS: Record<BuildingType, number> = {
   armory: 66,
   apothecary: 66,
   townhall: 100,
+  smelter: 72,
 };
 
 /** Режим гри: одиночна (один гравець) або кооператив (двоє). */
@@ -844,6 +858,8 @@ export const LANDINGS: readonly Landing[] = [
   { id: 7, territory: 6, edge: 's', at: 2800 },
   { id: 8, territory: 7, edge: 'e', at: 3000 },
   { id: 9, territory: 8, edge: 'w', at: 3760 },
+  /** Горный остров (глава 27): причал на южном берегу, прямая тропа ведёт на север к шахте. */
+  { id: 10, territory: 10, edge: 's', at: 2820 },
 ];
 /** Причал: настил идёт от берега в воду вдоль оси y (x = `x`), по нему можно ходить (см. `walkRects`). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
@@ -1220,6 +1236,42 @@ export const MEDICINE_HEAL: Record<string, number> = Object.fromEntries(MEDICINE
 /** Очередь лавки: единиц в очереди не больше queueMax, готовых каждого вида не больше readyMax, за раз заказывают до maxBatch. */
 export const APOTHECARY = { queueMax: 20, readyMax: 50, maxBatch: 10 } as const;
 
+/** Глава 27: горный остров. `entrance` - вход в шахту (точка взаимодействия этапа 2б, `r` - радиус); подход с южного причала по тропе. */
+export const MOUNTAIN = { territory: 10, chapter: 27 } as const;
+export const MINE_ENTRANCE = { x: 2810, y: 1838, r: 78 } as const;
+
+/**
+ * Золотые месторождения. Добываются киркой (не ниже `pickLevel`), общий интервал удара медленнее руды (`swingMul`).
+ * Запас месторождения `cap`; единицы возвращаются по одной раз в `regenMs` (заметно медленнее камня и железа), пока запас не полон.
+ * Месторождения шахты (`area: 'mine'`) закрыты, пока флаг королевства `mineOpen` не выставлен (этап 2б).
+ */
+export const GOLD = { chapter: 27, regenMs: 240_000, swingMul: 1.5, pickLevel: 1, code: 'G', ingot: 'B' } as const;
+export interface GoldSpot {
+  x: number;
+  y: number;
+  area: 'surface' | 'mine';
+  /** Запас месторождения (единиц руды). */
+  cap: number;
+}
+/** Новые месторождения - только в конец (в сохранении запас лежит по индексу). Шахтные добавляет этап 2б. */
+export const GOLD_SPOTS: readonly GoldSpot[] = [
+  { x: 2690, y: 1900, area: 'surface', cap: 4 },
+  { x: 2938, y: 1892, area: 'surface', cap: 4 },
+  { x: 2612, y: 2004, area: 'surface', cap: 4 },
+  { x: 3020, y: 1990, area: 'surface', cap: 4 },
+  { x: 2700, y: 2132, area: 'surface', cap: 4 },
+  { x: 2952, y: 2150, area: 'surface', cap: 4 },
+];
+export const goldSpots = (): readonly GoldSpot[] => GOLD_SPOTS;
+/** Предел числа месторождений (проверка при загрузке сохранения). */
+export const GOLD_MAX_SPOTS = 40;
+
+/**
+ * Плавильня: 3 золотой руды + 2 дерева (топливо) -> 1 слиток. Заказ списывает ингредиенты на всю партию со склада сразу (атомарно),
+ * плавка идёт по игровому времени комнаты; готовые слитки лежат в плавильне, пока их не заберут в рюкзак или не отправят на склад.
+ */
+export const SMELTER = { ms: 12_000, ore: 3, fuel: 2, queueMax: 20, readyMax: 50, maxBatch: 10 } as const;
+
 /** Съедобный код склада (для цели `have` «еда»): то же правило, что у запасов в дорогу (`provisions`). Вода не считается. */
 export const isFoodCode = (code: string): boolean => code !== 'q' && (code in NEEDS.foodGain || code in FRUIT_HEAL);
 
@@ -1229,7 +1281,7 @@ export function siteCostCodes(def: SiteDef): [string, number][] {
   return [...base, ...Object.entries(def.extra ?? {})];
 }
 /** Здания, которые строятся не доставкой в рюкзаке, а разовой оплатой со склада (кнопка у площадки). */
-export const STORE_BUILT: readonly BuildingType[] = ['townhall'];
+export const STORE_BUILT: readonly BuildingType[] = ['townhall', 'smelter'];
 
 /**
  * Сюжетные диалоги (каркас для глав 26-30). Диалог = флаг королевства с тем же id (бит в `lore`, не больше 30): сервер выставляет флаг один раз

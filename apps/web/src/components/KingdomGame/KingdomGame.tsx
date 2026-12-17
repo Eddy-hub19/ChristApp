@@ -35,6 +35,7 @@ import { KingdomRenderer } from "./kingdomRender";
 import KingdomPortrait from "./KingdomPortrait";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
+import { MountainSound, playMountainAt } from "./kingdomMountainSound";
 import { disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
@@ -417,6 +418,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     garden: t("buildings.garden"),
     armory: t("buildings.armory"),
     apothecary: t("buildings.apothecary"),
+    smelter: t("buildings.smelter"),
   };
   useHintRef.current = t("panel.useHint");
   const worldRef = useRef<KingdomWorld | null>(null);
@@ -614,6 +616,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           world.onBeastSfx = (n, x, y) => playBeastAt(n, world, x, y);
           world.onSfxAt = (n, x, y) => playSfxAt(n, world, x, y);
           world.onCampSfx = (n, x, y) => playCampAt(n, world, x, y);
+          world.onMountainSfx = (n, x, y) => playMountainAt(n, world, x, y);
           worldRef.current = world;
           for (const id of world.pendingDialogs) enqueueDialog(id);
           // личная настройка автодобычи хранится на устройстве и применяется к каждому королевству
@@ -761,6 +764,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     window.addEventListener("resize", fit);
     const ambience = new KingdomAmbience();
     const campSound = new CampSound();
+    const mountainSound = new MountainSound();
     const onVisible = () => visibilitySound();
     document.addEventListener("visibilitychange", onVisible);
     let raf = 0;
@@ -777,6 +781,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         w.update(now);
         ambience.update(w, now);
         campSound.update(w, now);
+        mountainSound.update(w, now);
         renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current });
         if (now - lastHud > 200) {
           lastHud = now;
@@ -791,6 +796,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       document.removeEventListener("visibilitychange", onVisible);
       ambience.dispose();
       campSound.dispose();
+      mountainSound.dispose();
       disposeSound();
       window.removeEventListener("resize", fit);
     };
@@ -1094,7 +1100,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   );
   const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind);
   /** Подсказка постройки ратуши особая: её строят у площадки через панель, а не доставкой. */
-  const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? "build_townhall" : goalKey(g));
+  const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
   const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;
   const doneCount = hud.goals.filter((g) => g.done).length;
 
