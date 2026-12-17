@@ -41,6 +41,11 @@ import {
   GEAR_SHIELD,
   ARROW_CODE,
   ARMORY,
+  APOTHECARY,
+  APOTHECARY_SITE,
+  HERB,
+  MEDICINES,
+  MEDICINE_HEAL,
   DOCK_SITE,
   CART,
   CLUES,
@@ -89,7 +94,7 @@ import {
   type ResType,
   type SiteDef,
 } from './kingdom.config';
-import { bedStage, mushroomSpots } from './kingdom.island';
+import { bedStage, herbSpots, mushroomSpots } from './kingdom.island';
 import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
@@ -505,6 +510,10 @@ export interface PersistedRoom {
   /** Оружейная: [луки, щиты, стрелы]. */
   armory?: { b: number; s: number; n: number };
   mush?: number[];
+  /** Лечебные травы: мс до отрастания по местам (нет в старых сохранениях). */
+  herb?: number[];
+  /** Аптекарская лавка: очередь [[рецепт, штук]], мс прогресса головы очереди, готовые по рецептам. Нет в старых сохранениях. */
+  apoth?: { q: [number, number][]; p: number; d: number[] };
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
   mode?: KingdomMode;
   /** Спільний склад: код ресурсу -> кількість. Немає в старих збереженнях. */
@@ -884,10 +893,26 @@ export class KingdomRoom {
       room.nextCampId = Math.max(room.nextCampId, (id as number) + 1);
     }
     (p.beds ?? []).slice(0, GARDEN.beds).forEach(([c, soil, g, wet], i) => {
-      room.beds[i] = { c: c >= 0 && c <= 3 ? c | 0 : 0, soil: soil ? 1 : 0, g: Math.max(0, g | 0), u: 0, w: Math.max(0, wet | 0) };
+      room.beds[i] = { c: c >= 0 && c <= GARDEN.herbCrop ? c | 0 : 0, soil: soil ? 1 : 0, g: Math.max(0, g | 0), u: 0, w: Math.max(0, wet | 0) };
     });
     room.gtools = (p.gtools ?? 0) & 7;
     (p.mush ?? []).slice(0, MUSH.count).forEach((t, i) => (room.mushAt[i] = Math.max(0, t | 0)));
+    (p.herb ?? []).slice(0, HERB.count).forEach((t, i) => (room.herbAt[i] = typeof t === 'number' && Number.isFinite(t) ? Math.max(0, t | 0) : 0));
+    if (p.apoth && typeof p.apoth === 'object') {
+      const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+      let total = 0;
+      for (const row of Array.isArray(p.apoth.q) ? p.apoth.q : []) {
+        const r = Array.isArray(row) ? row : [];
+        const id = num(r[0]) | 0;
+        const n = Math.min(num(r[1]) | 0, APOTHECARY.queueMax - total);
+        if (id < 0 || id >= MEDICINES.length || n < 1) continue;
+        room.apoth.q.push([id, n]);
+        total += n;
+      }
+      const head = room.apoth.q[0];
+      room.apoth.p = head ? Math.max(0, Math.min(MEDICINES[head[0]].ms, num(p.apoth.p))) : 0;
+      MEDICINES.forEach((_, i) => (room.apoth.d[i] = Math.max(0, Math.min(APOTHECARY.readyMax, num(Array.isArray(p.apoth!.d) ? p.apoth!.d[i] : 0) | 0))));
+    }
     room.syncHomes(true);
     // стражники, здоровье строений, проклятые волки (волки не сохраняются: проклятый житель возвращается волком в логове)
     room.nextGuardId = Math.max(p.nextGuard ?? 1, 1);
@@ -974,6 +999,8 @@ export class KingdomRoom {
       gtools: this.gtools || undefined,
       armory: this.armory.b || this.armory.s || this.armory.n ? { ...this.armory } : undefined,
       mush: this.mushAt.some((t) => t > this.time) ? this.mushAt.map((t) => Math.max(0, Math.round(t - this.time))) : undefined,
+      herb: this.herbAt.some((t) => t > this.time) ? this.herbAt.map((t) => Math.max(0, Math.round(t - this.time))) : undefined,
+      apoth: this.apoth.q.length || this.apoth.d.some((n) => n > 0) ? { q: this.apoth.q.map(([r, n]) => [r, n] as [number, number]), p: Math.round(this.apoth.p), d: [...this.apoth.d] } : undefined,
       mode: this.mode,
       store: { ...this.store },
       tools: [...this.tools],
@@ -1374,6 +1401,7 @@ export class KingdomRoom {
     this.stepFoeShots(dt, T);
     this.stepFort();
     this.stepCamps(dt, T);
+    this.stepApoth(dt, T);
     if (T >= this.clueAt) this.stepClues(T);
     this.stepRaid(T);
     this.stepSiege(T);
@@ -1490,6 +1518,29 @@ export class KingdomRoom {
       if (d < bestD) {
         bestD = d;
         best = i;
+      }
+    }
+    // лечебные травы: собираются вручную, как плоды; берём ближайшее место, если оно ближе узла
+    if (this.chapter >= HERB.unlockChapter) {
+      const spots = this.herbSpotsList();
+      let herb = -1;
+      let herbD = bestD;
+      for (let j = 0; j < spots.length; j++) {
+        if (this.herbAt[j] > T) continue;
+        const d = Math.hypot(spots[j].x - p.x, spots[j].y - p.y);
+        if (d < herbD) {
+          herbD = d;
+          herb = j;
+        }
+      }
+      if (herb >= 0) {
+        p.gatherAt = T + KINGDOM.node.fruitGatherMs;
+        this.herbAt[herb] = T + HERB.regrowMs;
+        p.carry.push(HERB.code);
+        this.dirty = true;
+        this.posDirty = true;
+        this.emit('Hb', herb, HERB.regrowMs);
+        return 'ok';
       }
     }
     if (best < 0) return 'none';
@@ -2092,6 +2143,138 @@ export class KingdomRoom {
     return 'ok';
   }
 
+  // ---------------------------------------------------------------- аптекарская лавка и лечение
+
+  /** Состояние лавки для клиента: [очередь [[рецепт, штук]...], мс прогресса головы, готовые по рецептам]. */
+  private apothRow(): [number[][], number, number[]] {
+    return [this.apoth.q.map(([r, n]) => [r, n]), Math.round(this.apoth.p), [...this.apoth.d]];
+  }
+
+  private emitApoth() {
+    this.dirty = true;
+    this.apothSyncAt = this.time + 4000;
+    const [q, p, d] = this.apothRow();
+    this.emit('Ap', JSON.stringify(q), p, d.join(','));
+  }
+
+  private apothQueued(): number {
+    return this.apoth.q.reduce((a, [, n]) => a + n, 0);
+  }
+
+  /** Заказ `[site, 'P', рецепт, штук]`: ингредиенты на всю партию списываются со склада сразу (атомарно), единицы встают в очередь. */
+  private apothOrder(recipe: unknown, count: unknown): UseResult {
+    if (typeof recipe !== 'number' || !Number.isInteger(recipe) || recipe < 0 || recipe >= MEDICINES.length) return 'bad';
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > APOTHECARY.maxBatch) return 'bad';
+    const m = MEDICINES[recipe];
+    if (this.apothQueued() + count > APOTHECARY.queueMax) return 'cap';
+    const queuedOfKind = this.apoth.q.reduce((a, [r, n]) => (r === recipe ? a + n : a), 0);
+    if (this.apoth.d[recipe] + queuedOfKind + count > APOTHECARY.readyMax) return 'cap';
+    const need = Object.entries(m.inputs).map(([code, n]) => [code, n * count] as [string, number]);
+    if (!need.every(([code, n]) => this.codeUnlocked(code) && (this.store[code] ?? 0) >= n)) return 'poor';
+    for (const [code, n] of need) this.setStore(code, (this.store[code] ?? 0) - n);
+    const tail = this.apoth.q[this.apoth.q.length - 1];
+    if (tail && tail[0] === recipe) tail[1] += count;
+    else this.apoth.q.push([recipe, count]);
+    this.emitApoth();
+    return 'ok';
+  }
+
+  /** Забрать готовое в рюкзак `[site, 'N', рецепт, штук]`: в пределах места в рюкзаке. */
+  private apothTake(p: Player, recipe: unknown, want: unknown): UseResult {
+    if (typeof recipe !== 'number' || !Number.isInteger(recipe) || recipe < 0 || recipe >= MEDICINES.length) return 'bad';
+    if (typeof want !== 'number' || Number.isNaN(want) || want < 1) return 'bad';
+    const have = this.apoth.d[recipe];
+    if (have <= 0) return 'none';
+    const room = this.capacity() - p.carry.length;
+    if (room <= 0) return 'cap';
+    const n = Math.min(have, room, Math.floor(want));
+    for (let i = 0; i < n; i++) p.carry.push(MEDICINES[recipe].code);
+    this.apoth.d[recipe] = have - n;
+    this.posDirty = true;
+    this.emitApoth();
+    return 'ok';
+  }
+
+  /** Отправить готовое на общий склад `[site, 'O', рецепт?]` (без рецепта - всё). Что не влезло, остаётся в лавке. */
+  private apothStore(recipe: unknown): UseResult {
+    if (recipe !== undefined && (typeof recipe !== 'number' || !Number.isInteger(recipe) || recipe < 0 || recipe >= MEDICINES.length)) return 'bad';
+    const kinds = recipe === undefined ? MEDICINES.map((m) => m.id) : [recipe as number];
+    if (!kinds.some((r) => this.apoth.d[r] > 0)) return 'none';
+    let free = this.storeCap() - this.storeTotal();
+    if (free <= 0) return 'cap';
+    for (const r of kinds) {
+      const n = Math.min(this.apoth.d[r], free);
+      if (n <= 0) continue;
+      this.apoth.d[r] -= n;
+      free -= n;
+      const code = MEDICINES[r].code;
+      this.setStore(code, (this.store[code] ?? 0) + n);
+    }
+    this.emitApoth();
+    return 'ok';
+  }
+
+  /** Изготовление идёт по игровому времени комнаты; если готовых этого вида уже `readyMax`, голова очереди ждёт. */
+  private stepApoth(dt: number, T: number) {
+    if (!this.built(APOTHECARY_SITE)) return;
+    const head = this.apoth.q[0];
+    if (!head) return;
+    const m = MEDICINES[head[0]];
+    if (this.apoth.d[head[0]] < APOTHECARY.readyMax) {
+      this.apoth.p += dt;
+      if (this.apoth.p >= m.ms) {
+        this.apoth.p = 0;
+        this.apoth.d[head[0]]++;
+        head[1]--;
+        if (head[1] <= 0) this.apoth.q.shift();
+        this.emitApoth();
+        return;
+      }
+    }
+    // пока идёт работа, клиенты раз в несколько секунд сверяют прогресс
+    if (T >= this.apothSyncAt) this.emitApoth();
+  }
+
+  /** Лечение жителя в его доме `[site, 'L', id жителя, код лекарства]`: лекарство со склада, сердечки не выше максимума. */
+  private healResident(house: number, id: unknown, code: unknown): UseResult {
+    if (typeof id !== 'number' || !Number.isInteger(id) || typeof code !== 'string' || !Object.hasOwn(MEDICINE_HEAL, code)) return 'bad';
+    const r = this.resById(id);
+    if (!r || r.home !== house || r.st > RES_WOUNDED) return 'bad';
+    const max = this.resMax(r);
+    if (r.hp >= max) return 'bad';
+    if (!this.codeUnlocked(code)) return 'locked';
+    if ((this.store[code] ?? 0) <= 0) return 'none';
+    const before = r.hp;
+    r.hp = Math.min(max, r.hp + MEDICINE_HEAL[code]);
+    this.setStore(code, (this.store[code] ?? 0) - 1);
+    if (r.st === RES_WOUNDED && r.hp > 1) {
+      r.st = RES_OK;
+      r.until = 0;
+      this.emit('v', r.id);
+    }
+    this.dirty = true;
+    this.digestNow = true;
+    this.digestAt = Math.min(this.digestAt, this.time);
+    this.emit('Rh', r.id, r.hp, r.hp - before);
+    return 'ok';
+  }
+
+  /** Лекарство из рюкзака: сердечки не выше максимума, предмет расходуется. */
+  private useMedicine(p: Player, code: string): UseResult {
+    const i = p.carry.lastIndexOf(code);
+    if (i < 0) return 'none';
+    const max = KINGDOM.player.maxHp;
+    if (p.hp >= max || p.hp <= 0) return 'bad';
+    const before = p.hp;
+    p.carry.splice(i, 1);
+    p.hp = Math.min(max, p.hp + MEDICINE_HEAL[code]);
+    this.dirty = true;
+    this.posDirty = true;
+    this.emit('H', this.slotIndex(p), p.hp);
+    this.emit('Hl', this.slotIndex(p), p.hp - before, code);
+    return 'ok';
+  }
+
   private takeArrows(p: Player, want: unknown): UseResult {
     if (typeof want !== 'number' || Number.isNaN(want) || want < 1) return 'bad';
     if (!(p.gear & GEAR_BOW)) return 'locked';
@@ -2169,6 +2352,14 @@ export class KingdomRoom {
       case 'Y':
       case 'Z':
         return def.type === 'armory' ? this.armoryOp(p, op === 'Y', a, b) : 'bad';
+      case 'P':
+        return def.type === 'apothecary' ? this.apothOrder(a, b) : 'bad';
+      case 'N':
+        return def.type === 'apothecary' ? this.apothTake(p, a, b) : 'bad';
+      case 'O':
+        return def.type === 'apothecary' ? this.apothStore(a) : 'bad';
+      case 'L':
+        return def.type === 'house' ? this.healResident(siteId, a, b) : 'bad';
       case 'k':
         return def.type === 'forge' ? this.upgradeTool(a) : 'bad';
       case 'm':
@@ -2921,6 +3112,15 @@ export class KingdomRoom {
   /** Инструменты огорода: 1 мотыга, 2 лейка, 4 ножницы. */
   gtools = 0;
   mushAt: number[] = Array.from({ length: MUSH.count }, () => 0);
+  herbAt: number[] = Array.from({ length: HERB.count }, () => 0);
+  /** Аптекарская лавка: очередь изготовления, прогресс головы очереди (мс) и готовые лекарства по рецептам (лежат в лавке до получения). */
+  apoth: { q: [number, number][]; p: number; d: number[] } = { q: [], p: 0, d: MEDICINES.map(() => 0) };
+  private apothSyncAt = 0;
+  private herbSpotsCache: { x: number; y: number }[] | null = null;
+
+  private herbSpotsList() {
+    return (this.herbSpotsCache ??= herbSpots(this.map.nodes));
+  }
   private prodN = 0;
   private mushSpotsCache: { x: number; y: number }[] | null = null;
 
@@ -4000,7 +4200,7 @@ export class KingdomRoom {
       if (bed.soil || bed.c) return 'none';
       bed.soil = 1;
     } else if (op === 'S') {
-      if (typeof b !== 'number' || !Number.isInteger(b) || b < 1 || b > 3) return 'bad';
+      if (typeof b !== 'number' || !Number.isInteger(b) || b < 1 || b > (this.chapter >= HERB.unlockChapter ? GARDEN.herbCrop : 3)) return 'bad';
       if (!bed.soil || bed.c) return 'none';
       if (!this.takeCarry(p, 'e')) return 'poor';
       bed.c = b;
@@ -4166,7 +4366,9 @@ export class KingdomRoom {
   /** Съесть плод из рюкзака: лечит. Возвращает bad (не плод/здоровье полное), none (нет такого плода). */
   eat(uid: string, code: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
-    if (!p || !p.online || p.deadUntil > 0 || typeof code !== 'string' || !(code in FRUIT_HEAL)) return 'bad';
+    if (!p || !p.online || p.deadUntil > 0 || typeof code !== 'string') return 'bad';
+    if (Object.hasOwn(MEDICINE_HEAL, code)) return this.useMedicine(p, code);
+    if (!(code in FRUIT_HEAL)) return 'bad';
     const i = p.carry.lastIndexOf(code);
     if (i < 0) return 'none';
     if (p.hp >= KINGDOM.player.maxHp) return 'bad';
@@ -5591,6 +5793,7 @@ export class KingdomRoom {
       cap: this.capacity(),
       store: { ...this.store },
       armory: [this.armory.b, this.armory.s, this.armory.n],
+      apoth: this.apothRow(),
       storeCap: this.storeCap(),
       tools: [...this.tools],
       speed: KINGDOM.player.speed * (this.players[this.slotOf(uid)]?.speedMul ?? 1),
@@ -5612,6 +5815,7 @@ export class KingdomRoom {
       beds: this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]),
       gt: this.gtools,
       mush: this.mushAt.map((t) => Math.max(0, Math.round(t - this.time))),
+      herb: this.herbAt.map((t) => Math.max(0, Math.round(t - this.time))),
       rod: this.rod,
       chat: this.chatLog.map((m) => [m[0], m[1]]),
       clues: this.clues,

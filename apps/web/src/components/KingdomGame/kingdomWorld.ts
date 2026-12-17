@@ -60,7 +60,12 @@ import {
   FERRY,
   GARDEN,
   MUSH,
+  HERB,
+  MEDICINES,
+  APOTHECARY,
+  APOTHECARY_SITE,
   mushroomSpots,
+  herbSpots,
   bedStage,
   RES_TAKEN,
   RES_CURSED,
@@ -207,6 +212,10 @@ export interface WelcomeMsg {
   beds?: number[][];
   gt?: number;
   mush?: number[];
+  /** Лечебные травы: мс до отрастания по местам. */
+  herb?: number[];
+  /** Аптекарская лавка: [очередь [[рецепт, штук]], мс прогресса головы, готовые по рецептам]. */
+  apoth?: [number[][], number, number[]];
   /** Сюжет главы 15: 0 не начат, 2 налёт лисиц идёт, 3 завершён. */
   story?: number;
   /** 1.2, этап 3Б: удочка, найденные места (биты), был ли выход в плавание, лодка [x, y, угол°] или null. */
@@ -414,7 +423,7 @@ export interface SiteView {
 
 /** Короткоживучі ефекти (частинки, плаваючі значки). Кількість обмежена. */
 export interface Fx {
-  kind: "chip" | "dust" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop";
+  kind: "chip" | "dust" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop" | "leaf" | "healnum";
   x: number;
   y: number;
   /** Для fly: куди летить (світові координати). */
@@ -698,6 +707,24 @@ export class KingdomWorld {
   gtools = 0;
   mushAt: number[] = Array.from({ length: MUSH.count }, () => 0);
   mushSpots: { x: number; y: number }[] = [];
+  /** Лечебные травы: места (по seed), время отрастания (локальные мс) и проверка «выросла». */
+  herbSpots: { x: number; y: number }[] = [];
+  herbAt: number[] = Array.from({ length: HERB.count }, () => 0);
+  herbReady(j: number, now: number): boolean {
+    return this.herbAt[j] <= now;
+  }
+  /** Аптекарская лавка: очередь [рецепт, штук], мс прогресса головы очереди на момент `at`, готовое по рецептам. */
+  apoth: { q: [number, number][]; p: number; d: number[]; at: number } = { q: [], p: 0, d: MEDICINES.map(() => 0), at: 0 };
+  /** Прогресс головы очереди: рецепт и мс (экстраполяция от последней сводки), null - лавка не работает. */
+  apothProgress(now: number): { recipe: number; ms: number } | null {
+    const head = this.apoth.q[0];
+    if (!head || !this.sites[APOTHECARY_SITE]?.built) return null;
+    const total = MEDICINES[head[0]].ms;
+    if (this.apoth.d[head[0]] >= APOTHECARY.readyMax) return { recipe: head[0], ms: Math.min(total, this.apoth.p) };
+    return { recipe: head[0], ms: Math.max(0, Math.min(total, this.apoth.p + (now - this.apoth.at))) };
+  }
+  /** Благодарность жителя после лечения: id -> до какого момента показывать эмоцию (локальные мс). */
+  resThanks = new Map<number, number>();
   /** Радость освобождённых: id -> локальное время, до которого они радуются. */
   cheer = new Map<number, number>();
   /** Жители королевства (все; показываются первые POP.active, малыши первыми). */
@@ -739,6 +766,7 @@ export class KingdomWorld {
   constructor(w: WelcomeMsg, now: number) {
     this.map = generateMap(w.seed);
     this.mushSpots = mushroomSpots(this.map.nodes);
+    this.herbSpots = herbSpots(this.map.nodes);
     this.res = this.map.nodes.map((n) => nodeMax(n.kind));
     for (const [i, left] of w.nodes) if (i >= 0 && i < this.res.length) this.res[i] = left;
     this.sites = SITES.map(() => ({ have: {}, built: false, level: 1, stock: 0, builtAt: 0 }));
@@ -766,6 +794,8 @@ export class KingdomWorld {
     (w.beds ?? []).slice(0, GARDEN.beds).forEach((b, i) => (this.beds[i] = { c: b[0] ?? 0, soil: b[1] ?? 0, g: b[2] ?? 0, u: 0, w: b[3] ?? 0 }));
     this.bedsBase = true;
     (w.mush ?? []).forEach((ms, i) => (this.mushAt[i] = ms > 0 ? now + ms : 0));
+    (w.herb ?? []).forEach((ms, i) => (this.herbAt[i] = ms > 0 ? now + ms : 0));
+    if (w.apoth) this.setApoth(w.apoth, now);
     this.popCapServer = w.popCap ?? 0;
     if (w.life) this.life = { kills: w.life.kills ?? 0, resc: w.life.resc ?? 0, trades: w.life.trades ?? 0, grown: w.life.grown ?? 0, waves: w.life.waves ?? 0 };
     if (typeof w.tick === "number") this.off = now - w.tick * TICK_MS;
@@ -1408,6 +1438,22 @@ export class KingdomWorld {
     if (p.moving && Math.hypot(p.workX - p.x, p.workY - p.y) > 90) return null;
     const alpha = Math.min(1, (now - p.workStart) / 140 + 0.15, (hold - since) / 160);
     return { kind: p.workKind as 1 | 2, k: swingLift(since / p.workPeriod), alpha: Math.max(0, alpha), ang: Math.atan2(p.workY - p.y, p.workX - p.x) };
+  }
+
+  private setApoth(a: [number[][], number, number[]], now: number) {
+    const q: [number, number][] = [];
+    for (const row of Array.isArray(a[0]) ? a[0] : []) {
+      const id = Number(row?.[0]);
+      const n = Number(row?.[1]);
+      if (Number.isInteger(id) && id >= 0 && id < MEDICINES.length && n >= 1) q.push([id, n | 0]);
+    }
+    this.apoth = { q, p: Number(a[1]) || 0, d: MEDICINES.map((_, i) => Math.max(0, Number(a[2]?.[i]) || 0)), at: now };
+  }
+
+  /** Лечебный эффект: зелёные частицы вверх и число восстановленного здоровья (в половинках сердец, как число урона). */
+  private spawnHeal(x: number, y: number, healed: number, now: number) {
+    for (let k = 0; k < 10; k++) this.pushFx({ kind: "leaf", x: x + (Math.random() - 0.5) * 26, y: y + (Math.random() - 0.5) * 10, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 30, born: now, life: 900, n: k });
+    if (healed > 0) this.pushFx({ kind: "healnum", x, y, vx: 0, vy: -40, born: now, life: 1100, n: healed });
   }
 
   private pushFx(f: Fx) {
@@ -2100,6 +2146,48 @@ export class KingdomWorld {
       case "Mu":
         this.mushAt[e[1] as number] = now + (e[2] as number);
         break;
+      case "Hb": {
+        const j = e[1] as number;
+        this.herbAt[j] = now + (e[2] as number);
+        const spot = this.herbSpots[j];
+        if (spot) {
+          for (let k = 0; k < 5; k++) this.pushFx({ kind: "leaf", x: spot.x, y: spot.y, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 40, born: now, life: 620, n: k });
+          this.onSfxAt?.("fruit", spot.x, spot.y);
+        }
+        break;
+      }
+      case "Ap": {
+        let q: number[][] = [];
+        try {
+          const parsed: unknown = JSON.parse(String(e[1]));
+          if (Array.isArray(parsed)) q = parsed as number[][];
+        } catch {
+          q = [];
+        }
+        this.setApoth([q, e[2] as number, String(e[3] ?? "").split(",").map((v) => Number(v) || 0)], now);
+        break;
+      }
+      case "Rh": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.hp = e[2] as number;
+          this.resThanks.set(r.id, now + EMOTE.showMs);
+          if (this.residentAt(r, this.srvNow(now))) {
+            const x = RESIDENT_POS.x;
+            const y = RESIDENT_POS.y;
+            this.spawnHeal(x, y, e[3] as number, now);
+          }
+        }
+        this.onSfx?.("heal");
+        break;
+      }
+      case "Hl": {
+        const p = this.players[e[1] as number];
+        if (p) this.spawnHeal(p.x, p.y, e[2] as number, now);
+        if (e[1] === this.you) this.onSfx?.("heal");
+        else if (p) this.onSfxAt?.("heal", p.x, p.y);
+        break;
+      }
       case "Gb": {
         this.beds[e[1] as number] = { c: e[2] as number, soil: e[3] as number, g: e[4] as number, u: this.srvNow(now), w: this.srvNow(now) + (e[5] as number) };
         break;

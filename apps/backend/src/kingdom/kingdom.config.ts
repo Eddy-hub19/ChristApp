@@ -103,7 +103,7 @@ export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory' | 'apothecary';
 
 export interface SiteDef {
   id: number;
@@ -144,10 +144,13 @@ export const SITES: readonly SiteDef[] = [
   /** 1.2, этап 3В: огород (грядки вокруг площадки) в свободном углу острова. */
   { id: 16, type: 'garden', x: 1390, y: 1290, cost: { wood: 18, stone: 6 }, chapter: 22, territory: 0 },
   { id: 17, type: 'armory', x: 1860, y: 1350, cost: { wood: 20, stone: 10, iron: 5 }, chapter: 24, territory: 3 },
+  /** Аптекарская лавка (с главы 26): на главном острове у южного берега, вдали от зданий, огорода, причала и мостов. */
+  { id: 18, type: 'apothecary', x: 1040, y: 1400, cost: { wood: 120, stone: 80, iron: 20 }, chapter: 26, territory: 0 },
 ];
 /** Оружейная (после главы 23): общий склад щитов, луков и стрел королевства; стоит рядом с кузницей на её острове. */
 export const ARMORY_SITE = 17;
 export const ARMORY = { maxBows: 12, maxShields: 12, maxArrows: 200 } as const;
+export const APOTHECARY_SITE = 18;
 export const GARDEN_SITE = 16;
 export const WELL_SITE = 14;
 export const DOCK_SITE = 15;
@@ -156,7 +159,7 @@ export const DOCK_SITE = 15;
 export const MAX_LEVEL = 3;
 /** Склад прокачивается до 5 уровня (1.2); остальные здания по-прежнему до `MAX_LEVEL`. */
 export const STORAGE_MAX_LEVEL = 5;
-export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' ? 1 : MAX_LEVEL);
+export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' ? 1 : MAX_LEVEL);
 
 /** Цена уровней склада 4 и 5 (уровни 2-3 считаются по общей формуле, как раньше). */
 const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
@@ -703,6 +706,11 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   m: { unlockChapter: 2 },
   x: { unlockChapter: 2 },
   z: { unlockChapter: 2 },
+  /** Аптекарская лавка (с главы 26): лечебные травы, бинт, лечебный отвар, аптечка. */
+  H: { unlockChapter: 26 },
+  Y: { unlockChapter: 26 },
+  D: { unlockChapter: 26 },
+  K: { unlockChapter: 26 },
 };
 export const WATER_CODE = 'q';
 
@@ -712,8 +720,8 @@ export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
 export const STORAGE_BAG_LEVELS = 3;
 
 /** Категории склада (показ): код -> категория. Неизвестные новые коды попадают в «редкие». */
-export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare';
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build' };
+export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare' | 'medicine';
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build', H: 'plants', Y: 'medicine', D: 'medicine', K: 'medicine' };
 
 /** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
 export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
@@ -753,6 +761,7 @@ export const SOLID_RADIUS: Record<BuildingType, number> = {
   dock: 30,
   garden: 40,
   armory: 66,
+  apothecary: 66,
 };
 
 /** Режим гри: одиночна (один гравець) або кооператив (двоє). */
@@ -984,11 +993,13 @@ export const GARDEN = {
   /** Сколько мс грядка остаётся политой. */
   wetMs: 60_000,
   /** Время роста до урожая (мс «мокрого» времени): морковь, картофель, помидоры. */
-  growMs: [0, 150_000, 210_000, 270_000] as readonly number[],
+  growMs: [0, 150_000, 210_000, 270_000, 180_000] as readonly number[],
   /** Урожай и возврат семян за грядку: [урожай, семена]. */
-  yield: [0, [3, 1], [4, 1], [3, 2]] as readonly (number | readonly number[])[],
-  /** Коды урожая: 1 морковь v, 2 картофель t, 3 помидоры d. */
-  crop: ['', 'v', 't', 'd'] as readonly string[],
+  yield: [0, [3, 1], [4, 1], [3, 2], [3, 1]] as readonly (number | readonly number[])[],
+  /** Коды урожая: 1 морковь v, 2 картофель t, 3 помидоры d, 4 лечебные травы H (с главы 26). */
+  crop: ['', 'v', 't', 'd', 'H'] as readonly string[],
+  /** Последняя культура, доступная в главе: травы появляются вместе с аптекарской лавкой. */
+  herbCrop: 4,
   /** Семена даются бесплатно из «ящика», только если их нет ни у игроков, ни на складе, и нет посаженного. */
   freeSeeds: 3,
   /** Шерсть: сколько единиц даёт стрижка и через сколько мс отрастает. */
@@ -1153,3 +1164,28 @@ export const RECIPES: readonly RecipeDef[] = [
   { id: 1, code: 'm', needsPot: true, ms: 15_000, heal: 3, inputs: [{ codes: FISH_CODES, n: 1 }, { codes: ['q'], n: 1 }] },
   { id: 2, code: 'x', needsPot: true, ms: 25_000, heal: 5, inputs: [{ codes: FISH_CODES, n: 2 }, { codes: ['t'], n: 1 }, { codes: ['v'], n: 1 }, { codes: ['q'], n: 1 }] },
 ];
+
+/** Лечебные травы: возобновляемые места на лугах, у деревьев и берегов (детерминированно от seed). Срезанная трава отрастает через regrowMs. */
+export const HERB = { count: 14, regrowMs: 150_000, unlockChapter: 26, code: 'H' } as const;
+
+/**
+ * Аптекарская лавка: лекарства. Рецепт берёт ингредиенты с общего склада сразу на всю партию (атомарно), изготовление идёт по очереди
+ * по игровому времени комнаты, готовое лежит в лавке, пока его не заберут в рюкзак или не отправят на склад.
+ * Лечение в половинках сердец (у игрока 10, у взрослого жителя 4, у малыша 2).
+ */
+export interface MedicineDef {
+  id: number;
+  code: string;
+  ms: number;
+  heal: number;
+  inputs: Record<string, number>;
+}
+export const MEDICINES: readonly MedicineDef[] = [
+  { id: 0, code: 'Y', ms: 5_000, heal: 2, inputs: { l: 2 } },
+  { id: 1, code: 'D', ms: 15_000, heal: 4, inputs: { H: 3, q: 1 } },
+  { id: 2, code: 'K', ms: 10_000, heal: 8, inputs: { Y: 2, D: 1 } },
+];
+/** Код лекарства -> лечение (половинки сердец). */
+export const MEDICINE_HEAL: Record<string, number> = Object.fromEntries(MEDICINES.map((m) => [m.code, m.heal]));
+/** Очередь лавки: единиц в очереди не больше queueMax, готовых каждого вида не больше readyMax, за раз заказывают до maxBatch. */
+export const APOTHECARY = { queueMax: 20, readyMax: 50, maxBatch: 10 } as const;

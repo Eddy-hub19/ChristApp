@@ -1,7 +1,7 @@
 /** Звуки лука и щита: короткий синтез на Web Audio (без файлов), чтобы не трогать ресурсы звуковой системы. */
-export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise" | "wingsUp" | "wingsDown" | "wingFlap";
-export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise", "wingsUp", "wingsDown", "wingFlap"];
-export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250, wingsUp: 600, wingsDown: 600, wingFlap: 300 };
+export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise" | "wingsUp" | "wingsDown" | "wingFlap" | "heal";
+export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise", "wingsUp", "wingsDown", "wingFlap", "heal"];
+export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250, wingsUp: 600, wingsDown: 600, wingFlap: 300, heal: 400 };
 
 function noise(c: AudioContext, sec: number) {
   const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * sec)), c.sampleRate);
@@ -84,6 +84,11 @@ export function playGear(name: GearSfx, c: AudioContext, out: AudioNode) {
     case "wingFlap":
       // лёгкий взмах: низкий «пуф» без резких верхов
       hiss(c, out, "lowpass", 650, 0.07, 0.04, 0.16);
+      break;
+    case "heal":
+      // мягкий лечебный звон: две тихие ноты вверх
+      tone(c, out, "sine", 523, 523, 0.1, 0.01, 0.28);
+      tone(c, out, "sine", 784, 784, 0.08, 0.09, 0.34);
       break;
   }
 }

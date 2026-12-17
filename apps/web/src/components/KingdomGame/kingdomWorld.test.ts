@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KingdomWorld, type WelcomeMsg } from "./kingdomWorld";
-import { CART, SITES, SPAWN, USE_ENTER, USE_EXIT, USE_SLACK, reachOf } from "./kingdomMap";
+import { APOTHECARY_SITE, CART, MEDICINES, SITES, SPAWN, USE_ENTER, USE_EXIT, USE_SLACK, reachOf } from "./kingdomMap";
 
 const welcome = (over: Partial<WelcomeMsg> = {}): WelcomeMsg => ({
   v: 1, seed: 12345, world: 1600, tickHz: 10, you: 0, chapter: 1, cap: 12, speed: 120, code: "ABC234",
@@ -494,5 +494,71 @@ describe("KingdomWorld: этап 3", () => {
     expect(w.story).toBe(3);
     expect(w.residents.every((r) => r.st === 4)).toBe(true);
     expect(w.residents.length).toBe(2);
+  });
+
+  describe("аптекарская лавка", () => {
+    const apothWorld = (over: Partial<WelcomeMsg> = {}) =>
+      new KingdomWorld(
+        welcome({
+          chapter: 26,
+          sites: SITES.map((_, id) => ({ id, have: {}, built: id === APOTHECARY_SITE || id === 0, level: 1 })),
+          ...over,
+        }),
+        0,
+      );
+
+    it("состояние лавки приходит в приветствии и без него (старый сервер) не ломается", () => {
+      const w = apothWorld({ apoth: [[[0, 2], [1, 1]], 1200, [3, 0, 1]] });
+      expect(w.apoth.q).toEqual([[0, 2], [1, 1]]);
+      expect(w.apoth.d).toEqual([3, 0, 1]);
+      const old = apothWorld();
+      expect(old.apoth.q).toEqual([]);
+      expect(old.apoth.d).toEqual([0, 0, 0]);
+      expect(old.apothProgress(500)).toBeNull();
+    });
+
+    it("прогресс идёт локально от последней сверки и не превышает время рецепта", () => {
+      const w = apothWorld({ apoth: [[[0, 1]], 1000, [0, 0, 0]] });
+      expect(w.apothProgress(0)).toEqual({ recipe: 0, ms: 1000 });
+      expect(w.apothProgress(2500)?.ms).toBe(3500);
+      expect(w.apothProgress(60_000)?.ms).toBe(MEDICINES[0].ms);
+      // нет постройки - нет прогресса
+      const unbuilt = apothWorld({ sites: SITES.map((_, id) => ({ id, have: {}, built: false })), apoth: [[[0, 1]], 0, [0, 0, 0]] });
+      expect(unbuilt.apothProgress(100)).toBeNull();
+    });
+
+    it("событие Ap обновляет очередь и готовое; битые данные игнорируются", () => {
+      const w = apothWorld();
+      w.applySnapshot({ t: 1, p: [], w: [], e: [["Ap", JSON.stringify([[2, 3]]), 400, "0,1,2"]] }, 100);
+      expect(w.apoth.q).toEqual([[2, 3]]);
+      expect(w.apoth.d).toEqual([0, 1, 2]);
+      w.applySnapshot({ t: 2, p: [], w: [], e: [["Ap", "not json", 0, ""]] }, 200);
+      expect(w.apoth.q).toEqual([]);
+      expect(w.apoth.d).toEqual([0, 0, 0]);
+      w.applySnapshot({ t: 3, p: [], w: [], e: [["Ap", JSON.stringify([[9, 5], [0, 0], [1, 2]]), 0, "1"]] }, 300);
+      expect(w.apoth.q).toEqual([[1, 2]]);
+    });
+
+    it("трава: событие Hb запускает отрастание, до него она не готова", () => {
+      const w = apothWorld({ herb: new Array(14).fill(0) });
+      expect(w.herbSpots.length).toBeGreaterThan(0);
+      expect(w.herbReady(0, 100)).toBe(true);
+      w.applySnapshot({ t: 1, p: [], w: [], e: [["Hb", 0, 150_000]] }, 100);
+      expect(w.herbReady(0, 5000)).toBe(false);
+      expect(w.herbReady(0, 151_000)).toBe(true);
+    });
+
+    it("лечение игрока (Hl) показывает эффект, а лечение жителя (Rh) даёт благодарность", () => {
+      const w = apothWorld({
+        residents: [[7, 0, 0, 0, 1, 0, 0, 0, 80, 80, 0, 0, 0, 0]],
+        players: [{ i: 0, name: "A", skin: 0, online: true }, { i: 1, name: "B", skin: 1, online: true }],
+      } as Partial<WelcomeMsg>);
+      const before = w.fx.length;
+      w.applySnapshot({ t: 1, p: [], w: [], e: [["Hl", 0, 4, "D"]] }, 100);
+      expect(w.fx.length).toBeGreaterThan(before);
+      w.applySnapshot({ t: 2, p: [], w: [], e: [["Rh", 7, 3, 2]] }, 200);
+      expect(w.residents.find((r) => r.id === 7)?.hp).toBe(3);
+      expect(w.resThanks.get(7)).toBeGreaterThan(200);
+    });
   });
 });

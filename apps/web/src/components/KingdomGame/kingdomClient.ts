@@ -179,7 +179,7 @@ export class KingdomClient {
   }
 
   /** Действие со зданием (склад/дом/кузница/улучшение). Все проверки и расчёты - на сервере. */
-  use(site: number, op: string, a?: string | number, b?: number) {
+  use(site: number, op: string, a?: string | number, b?: string | number) {
     if (!this.socket.connected || !this.joined) return;
     const m: (string | number)[] = [site, op];
     if (a !== undefined) m.push(a);

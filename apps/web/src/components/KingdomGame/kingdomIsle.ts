@@ -1,5 +1,5 @@
 /** Остров лисиц, огород, грибы: рисуем на клиенте (поселение - только вид, лисы-враги приходят с сервера). Стиль: Canvas 2.5D. */
-import { FOX_ISLE, FOX_TOWN, GARDEN, SITES, GARDEN_SITE, bedPos, type Rect } from "./kingdomMap";
+import { FOX_ISLE, FOX_TOWN, GARDEN, HERB, SITES, GARDEN_SITE, bedPos, type Rect } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
 
 export type Proj = (x: number, y: number) => { X: number; Y: number };
@@ -233,12 +233,52 @@ function plant(c: CanvasRenderingContext2D, X: number, Y: number, z: number, cro
     c.beginPath(); c.moveTo(x, Y); c.lineTo(x, Y - h); c.stroke();
     c.fillStyle = "#58b046";
     c.beginPath(); c.ellipse(x - 3 * z, Y - h, 3.5 * z, 1.8 * z, -0.5, 0, Math.PI * 2); c.ellipse(x + 3 * z, Y - h, 3.5 * z, 1.8 * z, 0.5, 0, Math.PI * 2); c.fill();
+    if (crop === 4) {
+      // лечебные травы: узкие листья и белые цветки по созреванию
+      c.fillStyle = "#4f9a46";
+      c.beginPath(); c.ellipse(x - 5 * z, Y - h * 0.55, 2.2 * z, 4.5 * z, -0.7, 0, Math.PI * 2); c.ellipse(x + 5 * z, Y - h * 0.5, 2.2 * z, 4.5 * z, 0.7, 0, Math.PI * 2); c.fill();
+      if (st === 4) {
+        c.fillStyle = "#ffffff";
+        c.beginPath(); c.arc(x, Y - h - 2 * z, 2.2 * z, 0, Math.PI * 2); c.arc(x - 4 * z, Y - h * 0.6, 1.7 * z, 0, Math.PI * 2); c.arc(x + 4 * z, Y - h * 0.55, 1.7 * z, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#f2d04a";
+        c.beginPath(); c.arc(x, Y - h - 2 * z, 0.8 * z, 0, Math.PI * 2); c.fill();
+      }
+      continue;
+    }
     if (st === 4) {
       c.fillStyle = crop === 1 ? "#f08a24" : crop === 2 ? "#e4d28a" : "#e03a2e";
       c.beginPath();
       if (crop === 3) { c.arc(x, Y - h + 3 * z, 3.4 * z, 0, Math.PI * 2); c.arc(x + 4 * z, Y - h + 6 * z, 3 * z, 0, Math.PI * 2); }
       else c.ellipse(x, Y - 2 * z, 3 * z, 4 * z, 0, 0, Math.PI * 2);
       c.fill();
+    }
+  }
+}
+
+/** Лечебные травы (с главы 26): зелёный кустик с мелкими белыми цветками; после сбора - только росток, пока не отрастёт. */
+export function drawHerbs(c: CanvasRenderingContext2D, P: Proj, z: number, W: number, H: number, world: KingdomWorld, now: number) {
+  if (world.chapter < HERB.unlockChapter) return;
+  for (let j = 0; j < world.herbSpots.length; j++) {
+    const s = world.herbSpots[j];
+    const p = P(s.x, s.y);
+    if (p.X < -20 || p.X > W + 20 || p.Y < -20 || p.Y > H + 20) continue;
+    const ready = world.herbReady(j, now);
+    const k = ready ? 1 : 0.38;
+    c.fillStyle = "rgba(20,40,20,0.18)";
+    c.beginPath(); c.ellipse(p.X, p.Y + 1 * z, 8 * z * k, 3 * z * k, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = ready ? "#4f9f45" : "#7ab66a";
+    for (const [dx, a] of [[-5, -0.7], [-1.5, -0.2], [2, 0.25], [5.5, 0.75]] as const) {
+      c.beginPath(); c.ellipse(p.X + dx * z * k, p.Y - 5 * z * k, 2 * z * k, 6 * z * k, a, 0, Math.PI * 2); c.fill();
+    }
+    c.fillStyle = ready ? "#3a8a3a" : "#6aa65a";
+    c.beginPath(); c.ellipse(p.X, p.Y - 3 * z * k, 2 * z * k, 5 * z * k, 0, 0, Math.PI * 2); c.fill();
+    if (ready) {
+      c.fillStyle = "#ffffff";
+      for (const [dx, dy] of [[-5, -11], [-1, -13], [3, -11.5], [6, -9]] as const) {
+        c.beginPath(); c.arc(p.X + dx * z, p.Y + dy * z, 1.5 * z, 0, Math.PI * 2); c.fill();
+      }
+      c.fillStyle = "#f2d04a";
+      c.beginPath(); c.arc(p.X - 1 * z, p.Y - 13 * z, 0.6 * z, 0, Math.PI * 2); c.fill();
     }
   }
 }

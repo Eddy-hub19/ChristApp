@@ -30,7 +30,7 @@ import {
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
 import { CART, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
-import { CAMP, CAMPAIGN_DONE, CHAPTERS, FRUIT_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { CAMP, CAMPAIGN_DONE, CHAPTERS, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
@@ -411,6 +411,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     dock: t("buildings.dock"),
     garden: t("buildings.garden"),
     armory: t("buildings.armory"),
+    apothecary: t("buildings.apothecary"),
   };
   useHintRef.current = t("panel.useHint");
   const worldRef = useRef<KingdomWorld | null>(null);
@@ -796,7 +797,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     const id = setTimeout(() => setCampOpen(false), 350);
     return () => clearTimeout(id);
   }, [campOpen, hud.campNear]);
-  const onUse = useCallback((site: number, op: string, a?: string | number, b?: number) => clientRef.current?.use(site, op, a, b), []);
+  const onUse = useCallback((site: number, op: string, a?: string | number, b?: string | number) => clientRef.current?.use(site, op, a, b), []);
   const toggleSword = useCallback(() => {
     const w = worldRef.current;
     const c = clientRef.current;
@@ -1991,6 +1992,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                   <button type="button" onClick={() => setBagN(Math.min(sel.n, n + 1))} aria-label="+1">+</button>
                 </div>
                 {FRUIT_HEAL[sel.code] ? <button type="button" onClick={() => onEat(sel.code)}>{t("hud.eat")}</button> : null}
+                {MEDICINE_HEAL[sel.code] ? (
+                  <>
+                    <small>{hud.hp >= 10 ? t("bag.healFull") : t("bag.healInfo", { n: Math.min(MEDICINE_HEAL[sel.code], 10 - hud.hp) })}</small>
+                    <button type="button" disabled={hud.hp >= 10 || hud.hp <= 0} onClick={() => onEat(sel.code)}>{t("bag.use")}</button>
+                  </>
+                ) : null}
                 <button type="button" onClick={() => onDrop(sel.code, 1)}>{t("bag.dropOne")}</button>
                 <button type="button" onClick={() => { onDrop(sel.code, n); setBagN(1); }}>{t("bag.dropN", { n })}</button>
                 <button type="button" onClick={() => { onDrop(sel.code, 0); setBagCode(null); }}>{t("bag.dropAll")}</button>

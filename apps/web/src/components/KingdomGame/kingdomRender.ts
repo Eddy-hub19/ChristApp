@@ -1,6 +1,6 @@
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
-import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
+import { EMOTE, EMOTE_LOVE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater } from "./kingdomWater";
 import { drawWings, wingPose } from "./kingdomWings";
 import { drawTool } from "./kingdomTools";
@@ -9,13 +9,13 @@ import { drawCart } from "./kingdomCart";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
 import { drawBear, drawCone, drawFoeShot, drawKing } from "./kingdomBeast";
 import { cageFront, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
-import { drawFox, drawGarden, drawIsle, drawMush } from "./kingdomIsle";
+import { drawFox, drawGarden, drawHerbs, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { SKINS } from "../FlockMiniGame/flockSkins";
 import { BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
-  barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite,
+  barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite,
   lairSprite,
   bridgeSprite,
   pierSprite,
@@ -171,9 +171,10 @@ export class KingdomRenderer {
         dock: dockSprite(),
         garden: gardenSprite(),
         armory: armorySprite(),
+        apothecary: apothecarySprite(),
       },
       lair: lairSprite(),
-      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l"].map((c) => [c, resIcon(c)])),
+      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l", "H", "Y", "D", "K"].map((c) => [c, resIcon(c)])),
       apples: [0, 1, 2].map((v) => fruitTreeSprite("apple", v, true)),
       pears: [0, 1, 2].map((v) => fruitTreeSprite("pear", v, true)),
       berries: [0, 1, 2].map((v) => berryBushSprite(v, true)),
@@ -279,6 +280,7 @@ export class KingdomRenderer {
     if (foxPier) drawIsle(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     drawGarden(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     drawMush(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
+    drawHerbs(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     this.gates(world, now);
 
     // предметы по глубине (x + y): дальше - раньше. Список переиспользуется между кадрами (без замыканий и новых объектов).
@@ -584,7 +586,8 @@ export class KingdomRenderer {
       default: {
         const r = world.shownResidents()[it.i];
         const rv = r;
-        const emo = rv ? npcEmote(rv, rv.kid ? POP.hpKid : POP.hpAdult, world.windups.has(rv.id), world.clockMs(now)) : -1;
+        const thanks = rv ? (world.resThanks.get(rv.id) ?? 0) > now : false;
+        const emo = thanks ? EMOTE_LOVE : rv ? npcEmote(rv, rv.kid ? POP.hpKid : POP.hpAdult, world.windups.has(rv.id), world.clockMs(now)) : -1;
         this.villager(it.vx, it.vy, it.va, now, rv?.kid ?? false, rv?.st === RES_WOUNDED, false, rv ? WOOL_SKINS[residentColor(rv.id)] : 1, emo, !!rv && rv.shornUntil > now);
         if (r && this.warn.has(r.id)) this.alarm(it.vx, it.vy, now, this.warn.get(r.id)! - now);
       }
@@ -687,6 +690,7 @@ export class KingdomRenderer {
       this.sprite(spr, def.x, def.y, pop);
       if (def.type === "house" && world.nightK > 0.12) this.houseNight(world, id, X, Y, top, now);
       if (def.type === "armory" && world.nightK > 0.12) this.armoryNight(world, X, Y, now);
+      if (def.type === "apothecary" && world.nightK > 0.12) this.apothecaryNight(world, X, Y, now);
       // здоровье строения обороны: полоска над крышей, когда оно повреждено, и «дымок» у сломанного
       const sh = world.structOf(id);
       if (sh && (sh[0] < sh[1] || world.structHp[id] === 0)) {
@@ -1643,6 +1647,26 @@ export class KingdomRenderer {
     });
   }
 
+  /** Ночью в лавке тёплый свет в окне с полками и в двери. */
+  private apothecaryNight(world: KingdomWorld, X: number, Y: number, now: number) {
+    const z = this.zoom;
+    if (X < -140 || X > this.W + 140 || Y < -80 || Y > this.H + 260) return;
+    const k = Math.min(1, (world.nightK - 0.12) / 0.5);
+    this.lights.push(() => {
+      const c = this.ctx;
+      const flick = 0.93 + 0.07 * Math.sin(now / 150 + X);
+      for (const [dx, dy, r, a] of [[20.9, -23.4, 40, 0.55], [-34.8, -24, 30, 0.42]] as const) {
+        const wx = X + dx * z;
+        const wy = Y + dy * z;
+        const g = c.createRadialGradient(wx, wy, 1, wx, wy, r * z);
+        g.addColorStop(0, `rgba(255,214,120,${a * k * flick})`);
+        g.addColorStop(1, "rgba(255,214,120,0)");
+        c.fillStyle = g;
+        c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);
+      }
+    });
+  }
+
   private houseNight(world: KingdomWorld, id: number, X: number, Y: number, top: number, now: number) {
     const z = this.zoom;
     if (X < -120 || X > this.W + 120 || Y < -60 || Y > this.H + 260) return;
@@ -1886,6 +1910,30 @@ export class KingdomRenderer {
         c.globalAlpha = 1 - t;
         c.fillStyle = "#ffe27a";
         this.star(X, Y - 18 * z * (1 - t) - 6 * z, 5 * z * (1 - t * 0.4));
+        c.globalAlpha = 1;
+      } else if (f.kind === "leaf") {
+        // зелёная частица лечения/травы: поднимается, покачивается и тает
+        const { X, Y } = this.scr(f.x + f.vx * t * 0.7 + Math.sin(t * 6 + (f.n ?? 0)) * 4, f.y + f.vy * t * 0.9);
+        c.globalAlpha = 1 - t;
+        c.fillStyle = (f.n ?? 0) % 3 === 0 ? "#b8f0a0" : (f.n ?? 0) % 3 === 1 ? "#5fcf62" : "#3fae55";
+        c.beginPath();
+        c.ellipse(X, Y - (14 + 22 * t) * z, 3 * z, 1.7 * z, ((f.n ?? 0) % 4) * 0.8, 0, Math.PI * 2);
+        c.fill();
+        c.globalAlpha = 1;
+      } else if (f.kind === "healnum" && f.n !== undefined) {
+        // число восстановленного здоровья (в половинках сердец, как число урона): зелёное «+N»
+        const { X, Y } = this.scr(f.x, f.y);
+        const rise = (40 + 26 * t) * z;
+        c.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
+        c.font = `800 ${Math.round((15 + 5 * (1 - t)) * Math.min(1.3, Math.max(0.9, z)))}px system-ui, -apple-system, sans-serif`;
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.lineWidth = 3.5;
+        c.strokeStyle = "rgba(10,50,16,0.85)";
+        c.strokeText(`+${f.n}`, X, Y - rise);
+        c.fillStyle = "#a8f59a";
+        c.fillText(`+${f.n}`, X, Y - rise);
+        c.textAlign = "left";
         c.globalAlpha = 1;
       } else if (f.kind === "dmg" && f.n !== undefined) {
         // плавающее число урона: всплывает над целью и тает

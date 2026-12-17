@@ -3778,7 +3778,8 @@
       "well": "Well",
       "dock": "Dock",
       "garden": "Garden",
-      "armory": "Armory"
+      "armory": "Armory",
+      "apothecary": "Apothecary"
     },
     "territories": {
       "1": "Forest island",
@@ -4026,7 +4027,11 @@
       "j": "Grilled fish",
       "m": "Boiled fish",
       "x": "Fish soup",
-      "z": "Cauldron"
+      "z": "Cauldron",
+      "H": "Healing herbs",
+      "Y": "Bandage",
+      "D": "Healing tonic",
+      "K": "First-aid kit"
     },
     "tool": {
       "sword": "Sword",
@@ -4168,6 +4173,13 @@
       "gardenHint": "🌱 sow · 💧 water · 🧺 harvest · ⛏️ till",
       "pp_heal": "Heal with food",
       "pp_healHint": "Hurt: heals with food. Feed to restore hearts",
+      "pp_cure": "Heal",
+      "pp_cureChoose": "Choose a medicine",
+      "pp_cureConfirm": "Confirm",
+      "pp_cureCancel": "Cancel",
+      "pp_cureNone": "No medicine",
+      "pp_cureGain": "+{n} HP",
+      "pp_cureStock": "in storage ×{n}",
       "craftTitle": "Craft",
       "armoryYours": "Your gear",
       "armoryStore": "Armory storage",
@@ -4215,12 +4227,35 @@
       "on3": "On",
       "off3": "Off"
     },
+    "apothecary": {
+      "hint": "Medicine is made from wool, herbs and water from the storage. Finished items can be taken in your backpack or sent to the shared storage.",
+      "recipes": "Recipes",
+      "heal": "Restores {n} HP",
+      "time": "{s} s",
+      "qty": "Amount",
+      "make": "Make ×{n}",
+      "lack": "Not enough resources in storage",
+      "queue": "Queue",
+      "queueEmpty": "The queue is empty",
+      "working": "Making: {name} · {s} s left",
+      "waiting": "Waiting: too many finished, please collect them",
+      "ready": "Finished medicine",
+      "readyEmpty": "Nothing is ready yet",
+      "take": "Take",
+      "toStore": "To storage",
+      "allToStore": "All to storage",
+      "keep": "If the storage is full, medicine stays in the shop until you collect it.",
+      "queued": "queued ×{n}",
+      "stock": "In storage ×{n}",
+      "full": "Queue limit"
+    },
     "storeCat": {
       "build": "Materials",
       "food": "Food",
       "plants": "Plants",
       "animal": "Animals",
       "rare": "Rare",
+      "medicine": "Medicine",
       "empty": "Nothing here yet: these resources appear later."
     },
     "bag": {
@@ -4230,6 +4265,9 @@
       "dropOne": "Drop 1",
       "dropN": "Drop {n}",
       "dropAll": "Drop all",
+      "use": "Use",
+      "healInfo": "Restores {n} HP",
+      "healFull": "Health is full",
       "clear": "Empty backpack",
       "clearAsk": "Drop everything from the backpack? The resources will be lost.",
       "clearYes": "Empty",
