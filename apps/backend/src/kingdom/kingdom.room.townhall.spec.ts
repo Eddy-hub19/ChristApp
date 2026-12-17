@@ -42,7 +42,7 @@ describe('Великая ратуша: площадка и глава 26', () =>
   it('глава 26 в кампании: 9 целей, награда по возрастанию', () => {
     const c = CHAPTERS[25];
     expect(c.id).toBe(26);
-    expect(CHAPTERS.length).toBe(27);
+    expect(CHAPTERS.length).toBe(28);
     expect(c.rubies).toBeGreaterThan(CHAPTERS[24].rubies);
     expect(c.rubies).toBeGreaterThanOrEqual(150);
     expect(c.rubies).toBeLessThanOrEqual(200);
@@ -411,7 +411,7 @@ describe('Сюжетные флаги и диалоги', () => {
     run(r, 3000);
     expect(events(r).filter((e) => e[0] === 'Dg').length).toBe(1);
     expect(r.fireStory(0)).toBe(false);
-    expect(r.fireStory(5)).toBe(false);
+    expect(r.fireStory(99)).toBe(false);
     expect(r.fireStory(-1)).toBe(false);
     expect(r.fireStory(1.5)).toBe(false);
     expect(events(r).filter((e) => e[0] === 'Dg').length).toBe(1);

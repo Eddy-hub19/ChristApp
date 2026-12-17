@@ -89,6 +89,90 @@ function travelerHat(c: CanvasRenderingContext2D, s: number) {
   c.fillRect(cx + s * 0.02, y - s * 0.075, s * 0.045, s * 0.06);
 }
 
+/** Король курочек: тёплый фон, красная мантия с горностаем, белая голова, большой гребешок, золотая корона. */
+function henKingPortrait(c: CanvasRenderingContext2D, s: number) {
+  const bg = c.createLinearGradient(0, 0, 0, s);
+  bg.addColorStop(0, "#f1c98a");
+  bg.addColorStop(1, "#c9733a");
+  c.fillStyle = bg;
+  c.beginPath();
+  c.roundRect(0, 0, s, s, s * 0.18);
+  c.fill();
+  const cx = s / 2;
+  // мантия
+  c.fillStyle = "#b8262c";
+  c.beginPath();
+  c.moveTo(cx - s * 0.42, s);
+  c.quadraticCurveTo(cx - s * 0.36, s * 0.72, cx, s * 0.7);
+  c.quadraticCurveTo(cx + s * 0.36, s * 0.72, cx + s * 0.42, s);
+  c.closePath();
+  c.fill();
+  c.fillStyle = "#f7f1df";
+  c.beginPath();
+  c.ellipse(cx, s * 0.76, s * 0.3, s * 0.08, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "#2b2420";
+  for (const dx of [-0.2, -0.06, 0.1, 0.22]) c.fillRect(cx + s * dx, s * 0.76, s * 0.02, s * 0.035);
+  // голова
+  c.fillStyle = "#fbf6e8";
+  c.beginPath();
+  c.ellipse(cx, s * 0.5, s * 0.27, s * 0.26, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = "#e8dcc0";
+  c.beginPath();
+  c.ellipse(cx - s * 0.21, s * 0.56, s * 0.07, s * 0.1, 0.3, 0, Math.PI * 2);
+  c.ellipse(cx + s * 0.21, s * 0.56, s * 0.07, s * 0.1, -0.3, 0, Math.PI * 2);
+  c.fill();
+  // большой гребешок под короной
+  c.fillStyle = "#d9352b";
+  for (const [dx, r] of [[-0.14, 0.07], [-0.05, 0.085], [0.05, 0.085], [0.14, 0.07]] as const) {
+    c.beginPath();
+    c.arc(cx + s * dx, s * 0.27, s * r, 0, Math.PI * 2);
+    c.fill();
+  }
+  // корона
+  c.fillStyle = "#e8c050";
+  c.beginPath();
+  c.moveTo(cx - s * 0.2, s * 0.3);
+  c.lineTo(cx - s * 0.22, s * 0.14);
+  c.lineTo(cx - s * 0.1, s * 0.22);
+  c.lineTo(cx, s * 0.1);
+  c.lineTo(cx + s * 0.1, s * 0.22);
+  c.lineTo(cx + s * 0.22, s * 0.14);
+  c.lineTo(cx + s * 0.2, s * 0.3);
+  c.closePath();
+  c.fill();
+  c.fillStyle = "#c82828";
+  c.beginPath();
+  c.arc(cx, s * 0.25, s * 0.025, 0, Math.PI * 2);
+  c.fill();
+  // глаза, клюв, серёжка
+  c.fillStyle = "#2b2420";
+  c.beginPath();
+  c.arc(cx - s * 0.1, s * 0.47, s * 0.027, 0, Math.PI * 2);
+  c.arc(cx + s * 0.1, s * 0.47, s * 0.027, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = "#2b2420";
+  c.lineWidth = s * 0.014;
+  c.beginPath();
+  c.moveTo(cx - s * 0.16, s * 0.42);
+  c.lineTo(cx - s * 0.05, s * 0.44);
+  c.moveTo(cx + s * 0.16, s * 0.42);
+  c.lineTo(cx + s * 0.05, s * 0.44);
+  c.stroke();
+  c.fillStyle = "#e8962a";
+  c.beginPath();
+  c.moveTo(cx - s * 0.06, s * 0.53);
+  c.lineTo(cx + s * 0.06, s * 0.53);
+  c.lineTo(cx, s * 0.64);
+  c.closePath();
+  c.fill();
+  c.fillStyle = "#d9352b";
+  c.beginPath();
+  c.ellipse(cx, s * 0.67, s * 0.035, s * 0.05, 0, 0, Math.PI * 2);
+  c.fill();
+}
+
 export function drawPortrait(c: CanvasRenderingContext2D, s: number, speaker: string) {
   c.clearRect(0, 0, s, s);
   const bg = c.createLinearGradient(0, 0, 0, s);
@@ -98,6 +182,10 @@ export function drawPortrait(c: CanvasRenderingContext2D, s: number, speaker: st
   c.beginPath();
   c.roundRect(0, 0, s, s, s * 0.18);
   c.fill();
+  if (speaker === "king-hen") {
+    henKingPortrait(c, s);
+    return;
+  }
   if (speaker === "traveler") {
     // посох за плечом
     c.strokeStyle = "#6b4526";

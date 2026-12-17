@@ -75,7 +75,7 @@ describe("town hall tabs", () => {
 
 describe("KingdomWorld: story and new goals", () => {
   it("welcome restores flags and unseen dialogs; garbage ids are dropped", () => {
-    const w = new KingdomWorld(welcome({ sf: 1, dlg: [0, 7, -1, 1.5] }), 0);
+    const w = new KingdomWorld(welcome({ sf: 1, dlg: [0, 99, -1, 1.5] }), 0);
     expect(w.lore).toBe(1);
     expect(w.pendingDialogs).toEqual([0]);
     expect(new KingdomWorld(welcome(), 0).pendingDialogs).toEqual([]);

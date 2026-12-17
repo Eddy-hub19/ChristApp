@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Lock, X } from "lucide-react";
-import { CHAPTERS, MARKET, SITES } from "./kingdomMap";
+import { CHAPTERS, DIALOG_HEN_MEET, HEN, HEN_RES, MARKET, SITES } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
 import styles from "./KingdomPanel.module.scss";
 
@@ -28,13 +28,82 @@ export interface TownhallSectionProps {
   onUse: (site: number, op: string, a?: string | number, b?: string | number) => void;
 }
 
-/** Точка расширения для этапа 4: «Дипломатические отношения» (открывается в главе 28). */
-export function TownhallDiplomacy({ world }: TownhallSectionProps): ReactNode {
-  const t = useTranslations("kingdom");
-  return <p className={styles.line}>{t("townhall.sectionOpen", { n: world.chapter })}</p>;
+/**
+ * Международная торговля пока закрыта: этап «торговля» ставит `true` (или заменяет на `world.hen.pact`) и подставляет своё тело в `TownhallTrade`.
+ * Условие `world.hen.pact` (соглашение с королевством курочек) уже приходит с сервера (`tradePact`).
+ */
+export const TOWNHALL_TRADE_ENABLED = false;
+
+/** Вкладка открыта сейчас? Дипломатия - после торгового соглашения с королём курочек, торговля - после включения (см. `TOWNHALL_TRADE_ENABLED`). */
+export function townhallTabOpen(id: TownhallTabId, world: KingdomWorld): boolean {
+  if (id === "diplomacy") return world.chapter >= HEN.chapter && !!world.hen.pact;
+  if (id === "trade") return TOWNHALL_TRADE_ENABLED && world.chapter >= HEN.chapter && !!world.hen.pact;
+  return true;
 }
 
-/** Точка расширения для этапа 4: «Международная торговля» (открывается в главе 28). */
+/** Уровень доверия королевства курочек, %: поставки (50), ремонт (20), оборона (20), подписанное соглашение (10). */
+export function henTrust(world: KingdomWorld): number {
+  const h = world.hen;
+  const deliver = HEN_RES.reduce((n, r, i) => n + Math.min(1, h.d[i] / world.henNeed(r)), 0) / HEN_RES.length;
+  const fix = world.henFixedCount() / HEN.repairs.length;
+  return Math.round(50 * deliver + 20 * fix + (h.def === 3 ? 20 : 0) + (h.pact ? 10 : 0));
+}
+
+/** История отношений: события в порядке их наступления, выведенные из сохранённого состояния (ничего отдельно не хранится). */
+export function henHistory(world: KingdomWorld): string[] {
+  const h = world.hen;
+  const out: string[] = [];
+  if ((world.lore & (1 << DIALOG_HEN_MEET)) !== 0) out.push("met");
+  HEN_RES.forEach((r, i) => {
+    if (h.d[i] >= world.henNeed(r)) out.push(`delivered_${r}`);
+  });
+  for (const o of HEN.repairs) if ((h.fix >> o.id) & 1) out.push(`fixed_${o.id}`);
+  if (h.def === 3) out.push("defended");
+  if (h.pact) out.push("pact");
+  if (world.henLegendTold) out.push("legend");
+  return out;
+}
+
+/** «Отношения с королевством курочек»: доверие, соглашение и история событий. */
+export function TownhallDiplomacy({ world }: TownhallSectionProps): ReactNode {
+  const t = useTranslations("kingdom");
+  const trust = henTrust(world);
+  const history = henHistory(world);
+  return (
+    <>
+      <p className={styles.line}>
+        <b>🐔 {t("townhall.hen.title")}</b>
+      </p>
+      <ul className={styles.rows}>
+        <li className={styles.row}>
+          <span className={styles.rowName}>🤝 {t("townhall.hen.trust")}</span>
+          <div className={styles.meter} style={{ flex: "1 1 120px" }} aria-label={t("townhall.hen.trust")}>
+            <span style={{ width: `${trust}%`, background: "#e0a93a" }} />
+            <b>{trust}%</b>
+          </div>
+        </li>
+        <li className={styles.row}>
+          <span className={styles.rowName}>📜 {t("townhall.hen.agreement")}</span>
+          <b>{t(world.hen.pact ? "townhall.hen.signed" : "townhall.hen.unsigned")}</b>
+        </li>
+      </ul>
+      <b>{t("townhall.hen.history")}</b>
+      {history.length === 0 ? (
+        <small className={styles.dim}>{t("townhall.hen.historyEmpty")}</small>
+      ) : (
+        <ul className={styles.rows}>
+          {history.map((k) => (
+            <li key={k} className={styles.row}>
+              <span className={styles.rowName}>✔ {t(`townhall.hen.event.${k}`)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** Точка расширения: «Международная торговля». Тело подставляется при включении `TOWNHALL_TRADE_ENABLED`; пока вкладка закрыта и сюда не попадают. */
 export function TownhallTrade({ world }: TownhallSectionProps): ReactNode {
   const t = useTranslations("kingdom");
   return <p className={styles.line}>{t("townhall.sectionOpen", { n: world.chapter })}</p>;
@@ -207,7 +276,8 @@ export default function KingdomTownhall({ world, site, onUse, emoji, onClose }: 
   };
 
   const cur = TOWNHALL_TABS.find((x) => x.id === tab) ?? TOWNHALL_TABS[0];
-  const locked = world.chapter < cur.unlockChapter;
+  const locked = !townhallTabOpen(cur.id, world);
+  const lockText = world.chapter < cur.unlockChapter ? t("townhall.locked", { n: cur.unlockChapter }) : t(cur.id === "diplomacy" ? "townhall.lockedPact" : "townhall.lockedTrade");
   void def;
 
   return (
@@ -215,7 +285,7 @@ export default function KingdomTownhall({ world, site, onUse, emoji, onClose }: 
       {head}
       <div className={styles.tabs} role="tablist">
         {TOWNHALL_TABS.map((x) => {
-          const lock = world.chapter < x.unlockChapter;
+          const lock = !townhallTabOpen(x.id, world);
           return (
             <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} className={`${styles.tab} ${tab === x.id ? styles.tabOn : ""}`} onClick={() => setTab(x.id)}>
               {lock ? <Lock size={12} aria-hidden /> : null} {t(`townhall.tab.${x.id}`)}
@@ -225,7 +295,7 @@ export default function KingdomTownhall({ world, site, onUse, emoji, onClose }: 
       </div>
       {locked ? (
         <p className={styles.line}>
-          <Lock size={14} aria-hidden /> {t("townhall.locked", { n: cur.unlockChapter })}
+          <Lock size={14} aria-hidden /> {lockText}
         </p>
       ) : (
         body(cur.id)

@@ -13,9 +13,11 @@ import { drawFox, drawGarden, drawHerbs, drawIsle, drawMush } from "./kingdomIsl
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { drawSmelterLive, smelterLights, smelterSprite } from "./kingdomSmelter";
 import { mountainPieces } from "./kingdomMountain";
+import { HenCrowd, henPieces } from "./kingdomHens";
+import { HEN_COUNT } from "./kingdomHenLayout";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { MOUNTAIN, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
+import { HEN, MOUNTAIN, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
@@ -382,6 +384,26 @@ export class KingdomRenderer {
         this.add(pc.d, 15, i, null);
       }
     }
+    if (world.chapter >= HEN.chapter && world.territoryOpen(HEN.territory)) {
+      const pcs = henPieces();
+      for (let i = 0; i < pcs.length; i++) {
+        const pc = pcs[i];
+        const X = ((pc.x - pc.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+        const Y = ((pc.x + pc.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+        const m = pc.margin * this.zoom;
+        if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
+        this.add(pc.d, 23, i, null);
+      }
+      this.crowd.update(world, now);
+      for (let i = 0; i < HEN_COUNT; i++) {
+        const v = this.crowd.view(i);
+        const X = ((v.x - v.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+        const Y = ((v.x + v.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+        if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) continue;
+        this.add(v.x + v.y + 2, 18, i, null, v.x, v.y);
+      }
+      this.add(HEN.king.x + HEN.king.y + 2, 19, 0, null, HEN.king.x, HEN.king.y);
+    }
     this.overlays.length = 0;
     this.lights.length = 0;
     this.plate = null;
@@ -542,6 +564,7 @@ export class KingdomRenderer {
     this.gateWas = open;
   }
 
+  private crowd = new HenCrowd();
   private pool: DrawItem[] = [];
   private cn = 0;
   private cw: KingdomWorld | null = null;
@@ -704,6 +727,19 @@ export class KingdomRenderer {
       case 15: {
         const env = this.pieceEnv(world, now);
         mountainPieces()[it.i].draw(env);
+        break;
+      }
+      case 23:
+        henPieces()[it.i].draw(this.pieceEnv(world, now));
+        break;
+      case 18: {
+        const p = this.scr(it.vx, it.vy);
+        this.crowd.drawHen(this.ctx, it.i, p.X, p.Y, this.zoom, now);
+        break;
+      }
+      case 19: {
+        const p = this.scr(it.vx, it.vy);
+        this.crowd.drawKing(this.ctx, world, p.X, p.Y, this.zoom, now);
         break;
       }
       case 14: {

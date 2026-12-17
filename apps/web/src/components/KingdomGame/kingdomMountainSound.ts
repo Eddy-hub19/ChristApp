@@ -17,7 +17,7 @@ const SPEC: Record<MountainSfx, { range: number; gap: number; vol: number }> = {
 };
 const last: Partial<Record<MountainSfx, number>> = {};
 
-function noise(c: AudioContext, sec: number) {
+export function noise(c: AudioContext, sec: number) {
   const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * sec)), c.sampleRate);
   const d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -26,7 +26,7 @@ function noise(c: AudioContext, sec: number) {
   return s;
 }
 
-function env(c: AudioContext, out: AudioNode, peak: number, attack: number, decay: number, delay = 0) {
+export function env(c: AudioContext, out: AudioNode, peak: number, attack: number, decay: number, delay = 0) {
   const g = c.createGain();
   const t = c.currentTime + delay;
   g.gain.setValueAtTime(0.0001, t);
@@ -36,7 +36,7 @@ function env(c: AudioContext, out: AudioNode, peak: number, attack: number, deca
   return g;
 }
 
-function tone(c: AudioContext, out: AudioNode, type: OscillatorType, f0: number, f1: number, peak: number, attack: number, decay: number, delay = 0) {
+export function tone(c: AudioContext, out: AudioNode, type: OscillatorType, f0: number, f1: number, peak: number, attack: number, decay: number, delay = 0) {
   const o = c.createOscillator();
   o.type = type;
   const t = c.currentTime + delay;
@@ -47,7 +47,7 @@ function tone(c: AudioContext, out: AudioNode, type: OscillatorType, f0: number,
   o.stop(t + attack + decay + 0.05);
 }
 
-function hiss(c: AudioContext, out: AudioNode, kind: BiquadFilterType, freq: number, peak: number, attack: number, decay: number, delay = 0) {
+export function hiss(c: AudioContext, out: AudioNode, kind: BiquadFilterType, freq: number, peak: number, attack: number, decay: number, delay = 0) {
   const n = noise(c, attack + decay + 0.05);
   const f = c.createBiquadFilter();
   f.type = kind;

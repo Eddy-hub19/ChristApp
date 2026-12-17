@@ -3647,7 +3647,16 @@
       "campOut": "Campfire went out",
       "dishReady": "Ready: {name}",
       "dishTaken": "Dishes in backpack: {n}",
-      "campCook": "Cooking: {name}"
+      "campCook": "Cooking: {name}",
+      "henGave": "Given to the king: {name} ×{n}",
+      "henFixStart": "Repairing: {name}",
+      "henFixed": "Repaired: {name}",
+      "henFixFailed": "Repair interrupted",
+      "henDefensePrep": "Get ready: wolves are coming!",
+      "henDefenseWave": "Wave {n} of {total}",
+      "henDefenseDone": "The kingdom is defended!",
+      "henDefenseReset": "Defense failed. Try again.",
+      "henPact": "Trade pact made"
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3775,6 +3784,10 @@
         "27": {
           "title": "Golden Vein",
           "goal": "Explore the mine, defeat the Cave Bear and smelt gold ingots"
+        },
+        "28": {
+          "title": "Feathered Neighbors",
+          "goal": "Find the Chicken Kingdom, help it and make an agreement"
         }
       },
       "goals": "Chapter tasks",
@@ -3814,7 +3827,8 @@
       "7": "Fox Island",
       "8": "Dense Forest",
       "9": "Fox Fortress",
-      "10": "Mountain Island"
+      "10": "Mountain Island",
+      "11": "Chicken Kingdom"
     },
     "goal": {
       "build": "Build: {name}",
@@ -3873,7 +3887,16 @@
       "stat_ingot": "Smelt gold ingots",
       "explore": "Explore the mine",
       "beast2": "Defeat the Cave Bear",
-      "clue20": "Find the mine"
+      "clue20": "Find the mine",
+      "meet": "Meet the Hen King",
+      "deliverw": "Deliver wood to the kingdom",
+      "delivers": "Deliver stone to the kingdom",
+      "deliverf": "Deliver food to the kingdom",
+      "deliveri": "Deliver iron to the kingdom",
+      "repair": "Repair three buildings",
+      "defend": "Defend the kingdom from wolves",
+      "pact": "Make the trade pact",
+      "clue21": "Find the Chicken Kingdom"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -3937,7 +3960,16 @@
       "stat_ingot": "Smelt ore into ingots in the Smelter: 3 gold ore and 2 wood per ingot.",
       "explore": "Enter the mine and go deeper: inspect tools and levers, follow the passages to the very end.",
       "beast2": "The bear marks every attack: red circles are rockfalls, a line is a charge. Keep moving and strike between attacks.",
-      "clue20": "Go to the rocks across the river: the old mine entrance is hidden there."
+      "clue20": "Go to the rocks across the river: the old mine entrance is hidden there.",
+      "meet": "Walk up to the throne in the castle on the hens' island.",
+      "deliverw": "Open the king's panel by the throne, pick an amount and confirm. Wood comes from the shared warehouse.",
+      "delivers": "Open the king's panel by the throne, pick an amount and confirm. Stone comes from the shared warehouse.",
+      "deliverf": "Open the king's panel by the throne. Any food from the shared warehouse will do.",
+      "deliveri": "Open the king's panel by the throne. Iron comes from the shared warehouse.",
+      "repair": "Go to a broken building and press Repair: you need wood and stone in the warehouse.",
+      "defend": "Once everything is delivered and repaired, start the defense on the king's panel and beat all the wolf waves.",
+      "pact": "Hear the king out: the pact is made after the defense.",
+      "clue21": "Sail down the river to a far shore with red flags."
     },
     "done": {
       "allChapters": "All available chapters complete: {n} of {n}",
@@ -3978,7 +4010,8 @@
       "story24": "The gate is open, the yard is yours, and the main courtyard lies ahead. The Fox King is already waiting.",
       "story25": "The Fox King is defeated, the prisoners are free and the fortress is no longer an enemy. The sheep are sailing home. On the throne lay an old sea chart: beyond the mist there are other shores, and they need help too. To be continued.",
       "story26": "The Great Town Hall is finished and the kingdom has become a true realm. A traveler stopped at its doors and told of an abandoned gold mine beyond the river. To be continued.",
-      "story27": "The Cave Bear is defeated and the mine is free. Neighbors have heard of your gold and want to trade. To be continued."
+      "story27": "The Cave Bear is defeated and the mine is free. Neighbors have heard of your gold and want to trade. To be continued.",
+      "story28": "The Hen King told of the ancients who lived here before us. The trade road is open. To be continued."
     },
     "partner": {
       "show": "Partner is away",
@@ -4034,6 +4067,34 @@
         "2": "They are interested in trade and in an alliance with a kingdom of sheep.",
         "3": "Gather your treasury: soon there will be much to discuss.",
         "4": "But that is a story for later."
+      },
+      "henMeet": {
+        "name": "Hen King",
+        "1": "Sheep? Strangers have not sailed to us in a long time. We are wary, but I cannot call you wicked.",
+        "2": "My kingdom stands on a fragile order: fields, a market, coops.",
+        "3": "I offer cooperation, but first we need help.",
+        "4": "Come closer when you are ready to hear our troubles."
+      },
+      "henProblems": {
+        "name": "Hen King",
+        "1": "Our troubles are simple: the granaries are empty and we need wood, stone, food and iron.",
+        "2": "Three buildings are ruined: the coop, the market gate and the well.",
+        "3": "And at night wolves come down from the mountains. My subjects are not warriors.",
+        "4": "Open the help panel: deliver supplies, repair the buildings and defend us."
+      },
+      "henPact": {
+        "name": "Hen King",
+        "1": "You did more than you promised. The Chicken Kingdom does not forget kindness.",
+        "2": "Let us seal our friendship: a trade pact now binds our lands.",
+        "3": "Our markets are open to sheep. Trust is the best coin.",
+        "4": "But there is one more thing: I must tell you of the ancients."
+      },
+      "henLegend": {
+        "name": "Hen King",
+        "1": "Long before our kingdoms, others lived here.",
+        "2": "They built huge temples and created amazing mechanisms.",
+        "3": "They had knowledge we lost long ago.",
+        "4": "One day they simply vanished."
       }
     },
     "interior": {
@@ -4056,6 +4117,46 @@
       "title": "Conversation",
       "next": "Next",
       "done": "Got it"
+    },
+    "hen": {
+      "title": "Hen King",
+      "help": "Deliver supplies from the shared warehouse, repair buildings and defend the kingdom from wolves.",
+      "deliveries": "Deliveries to the kingdom",
+      "res": {
+        "w": "Wood",
+        "s": "Stone",
+        "f": "Food",
+        "i": "Iron"
+      },
+      "delivered": "Delivered",
+      "confirm": "Give {n}: {name}?",
+      "yes": "Give",
+      "cancel": "Cancel",
+      "all": "Max",
+      "give": "Give",
+      "stock": "In warehouse: {n}",
+      "repairs": "Repairs: {n} of {total}",
+      "repair": {
+        "0": "Coop",
+        "1": "Market gate",
+        "2": "Well"
+      },
+      "fixed": "Repaired",
+      "fixing": "Repairing...",
+      "fix": "Repair",
+      "goNear": "Go to the building",
+      "defense": "Defense",
+      "defense_done": "complete",
+      "defense_wave": "wave {wave} of {total}, wolves: {left}",
+      "defense_prep": "getting ready, wolves soon",
+      "defense_ready": "ready to start",
+      "defense_locked": "deliveries and repairs first",
+      "defenseStart": "Start defense",
+      "pactYes": "Pact made",
+      "pactNo": "No pact yet",
+      "open": "Hen King",
+      "fixBtn": "Repair: {name}",
+      "banner": "Wave {n}/{total}, wolves: {left}"
     },
     "townhall": {
       "buildInfo": "The Great Town Hall is built at once from shared storage: resources and wool are spent together. Other stockpiles for chapter goals are not spent.",
@@ -4081,6 +4182,30 @@
         "treasury": "Treasury",
         "diplomacy": "Diplomatic relations",
         "trade": "International trade"
+      },
+      "lockedPact": "Opens after the pact with the Chicken Kingdom",
+      "lockedTrade": "Trade opens later: trade routes come first",
+      "hen": {
+        "title": "Chicken Kingdom",
+        "trust": "Trust",
+        "agreement": "Trade pact",
+        "signed": "Made",
+        "unsigned": "Not made",
+        "history": "Relations history",
+        "historyEmpty": "No events yet.",
+        "event": {
+          "met": "Met the king",
+          "delivered_w": "Wood delivered",
+          "delivered_s": "Stone delivered",
+          "delivered_f": "Food delivered",
+          "delivered_i": "Iron delivered",
+          "fixed_0": "Coop repaired",
+          "fixed_1": "Market gate repaired",
+          "fixed_2": "Well repaired",
+          "defended": "Kingdom defended from wolves",
+          "pact": "Trade pact made",
+          "legend": "The king told the legend of the ancients"
+        }
       }
     },
     "dialog": {
@@ -4447,7 +4572,8 @@
       "clue17": "Bones and tufts of fur. The den is near, tread softly.",
       "clue18": "A dark cave. Heavy breathing drifts out: the lord of the forest is home.",
       "clue19": "Through the trees the fox fortress appears: stone walls, red flags and torches. The rest of the sheep are held there.",
-      "clue20": "Boards cover a dark gap in the rock: this is the old mine. Cold air blows from inside."
+      "clue20": "Boards cover a dark gap in the rock: this is the old mine. Cold air blows from inside.",
+      "clue21": "Red flags and tiled roofs rise above the water: this is the Chicken Kingdom."
     },
     "chat": {
       "open": "Chat",

@@ -290,6 +290,14 @@ export const TERRITORIES: readonly TerritoryDef[] = [
     rect: { x0: 2520, y0: 1740, x1: 3120, y1: 2340 },
     spawns: [],
   },
+  // Глава 28: королевство курочек. Большой остров (760x760) к востоку от горного и леса, моста нет: причал LANDINGS[11] на западном берегу.
+  // Обычные волки здесь сами не появляются (spawns пуст): нападение - событие обороны (`HEN.defense`, точки `HEN.spawns`).
+  {
+    id: 11,
+    chapter: 28,
+    rect: { x0: 3440, y0: 1300, x1: 4200, y1: 2060 },
+    spawns: [],
+  },
 ];
 
 /** Цілі глав. build - побудувати майданчик, gather - сумарно добути/забрати ресурс, kills - вбити вовків, boss - вбити вожака. */
@@ -340,7 +348,19 @@ export type GoalDef =
   /** Глава 26: улучшено зданий за главу (засчитывается само, когда улучшать больше нечего). */
   | { kind: 'upgrades'; need: number }
   /** Глава 27: интерьерная зона `zone` исследована целиком (все участки открыты и все точки осмотра осмотрены). */
-  | { kind: 'explore'; zone: number };
+  | { kind: 'explore'; zone: number }
+  /** Глава 28: поговорить с королём курочек (игрок подошёл к нему на радиус). */
+  | { kind: 'meet' }
+  /** Глава 28: доставлено королевству курочек `need` единиц ресурса (передача осознанным действием у короля, со склада; 'f' - любая еда). */
+  | { kind: 'deliver'; res: HenRes; need: number }
+  /** Глава 28: восстановлено повреждённых построек курочек. */
+  | { kind: 'repair'; need: number }
+  /** Глава 28: поселение курочек защищено от волков. */
+  | { kind: 'defend' }
+  /** Глава 28: торговое соглашение заключено (флаг `tradePact`) и король рассказал легенду. */
+  | { kind: 'pact' };
+/** Ресурсы, которые передают королевству курочек: дерево, камень, еда (любые съедобные коды склада), железо. */
+export type HenRes = 'w' | 's' | 'f' | 'i';
 
 export interface ChapterDef {
   id: number;
@@ -433,6 +453,23 @@ export const CHAPTERS: readonly ChapterDef[] = [
       { kind: 'build', site: 20 },
       { kind: 'stat', key: 'gold', need: 150 },
       { kind: 'stat', key: 'ingot', need: 50 },
+    ],
+  },
+  // Глава 28: пернатые соседи. Добраться до острова и встретить короля, помочь запасами (со склада, у короля), починить три постройки,
+  // отбить волков и заключить торговое соглашение (его читает торговля ратуши).
+  {
+    id: 28,
+    rubies: 180,
+    goals: [
+      { kind: 'clue', id: 21 },
+      { kind: 'meet' },
+      { kind: 'deliver', res: 'w', need: 200 },
+      { kind: 'deliver', res: 's', need: 150 },
+      { kind: 'deliver', res: 'f', need: 150 },
+      { kind: 'deliver', res: 'i', need: 30 },
+      { kind: 'repair', need: 3 },
+      { kind: 'defend' },
+      { kind: 'pact' },
     ],
   },
 ];
@@ -875,6 +912,8 @@ export const LANDINGS: readonly Landing[] = [
   { id: 9, territory: 8, edge: 'w', at: 3760 },
   /** Горный остров (глава 27): причал на южном берегу, прямая тропа ведёт на север к шахте. */
   { id: 10, territory: 10, edge: 's', at: 2820 },
+  /** Остров курочек (глава 28): причал на западном берегу, дорога ведёт на восток к рынку и замку. */
+  { id: 11, territory: 11, edge: 'w', at: 1680 },
 ];
 /** Причал: настил идёт от берега в воду вдоль оси y (x = `x`), по нему можно ходить (см. `walkRects`). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
@@ -997,6 +1036,8 @@ export const CLUES: readonly { id: number; chapter: number; x: number; y: number
   { id: 19, chapter: 24, x: 1500, y: 4260, r: 150 },
   // глава 27: вход в заброшенную шахту на горном острове
   { id: 20, chapter: 27, x: 2810, y: 1838, r: 120 },
+  // глава 28: берег королевства курочек (причал и начало дороги)
+  { id: 21, chapter: 28, x: 3440, y: 1680, r: 150 },
 ];
 /** Расстояние от точки до ближайшего канала (0 - внутри). */
 export function distToWater(x: number, y: number): number {
@@ -1333,6 +1374,14 @@ export const DIALOGS: readonly DialogDef[] = [
   { id: 2, key: 'bearDown', speaker: 'traveler', lines: 3 },
   /** Глава 27 завершена: соседнее королевство интересуется золотом. */
   { id: 3, key: 'neighbors', speaker: 'traveler', lines: 4 },
+  /** Глава 28: король курочек при первой встрече (настороженно, но предлагает сотрудничество). */
+  { id: 4, key: 'henMeet', speaker: 'king-hen', lines: 4 },
+  /** Глава 28: король описывает беды поселения (запасы, постройки, волки); наступает после того, как кто-то закрыл первую встречу. */
+  { id: 5, key: 'henProblems', speaker: 'king-hen', lines: 4 },
+  /** Глава 28: помощь оказана, король заключает торговое соглашение (флаг `tradePact`). */
+  { id: 6, key: 'henPact', speaker: 'king-hen', lines: 4 },
+  /** Глава 28: легенда о древних; наступает после того, как кто-то закрыл диалог соглашения. */
+  { id: 7, key: 'henLegend', speaker: 'king-hen', lines: 4 },
 ];
 export const DIALOG_MAX = 30;
 /** Маска всех известных диалогов. */
@@ -1342,6 +1391,10 @@ export const DIALOG_TRAVELER = 0;
 export const DIALOG_MINE_ENTER = 1;
 export const DIALOG_BEAR_DOWN = 2;
 export const DIALOG_NEIGHBORS = 3;
+export const DIALOG_HEN_MEET = 4;
+export const DIALOG_HEN_PROBLEMS = 5;
+export const DIALOG_HEN_PACT = 6;
+export const DIALOG_HEN_LEGEND = 7;
 
 // ------------------------------------------------------------------------------------------------ интерьерные зоны (шахта, позже храм)
 
@@ -1471,3 +1524,54 @@ export const CAVE_BEAR = {
   rocks: { radius: 62, windupMs: 1100, dmg: 2, count: [0, 3, 5] as readonly number[], soloMax: 3, everyMs: [0, 11000, 7500] as readonly number[] },
   resetHealPerSec: 0.1,
 } as const;
+
+// ------------------------------------------------------------------------------------------------ глава 28: королевство курочек
+
+/**
+ * Королевство курочек (территория 11). Жители-курочки на сервере не симулируются: клиент считает их позиции сам (kingdomHens.ts).
+ * Сервер знает только: короля (передача запасов и диалоги), три повреждённые постройки (ремонт), оборону и торговое соглашение.
+ * Зеркало: HEN в kingdomMap.ts.
+ */
+export const HEN = {
+  territory: 11,
+  chapter: 28,
+  /** Король курочек стоит у трона перед замком: подойти ближе `r` (+ запас `reach`) - встреча, панель помощи, начало обороны. */
+  king: { x: 4040, y: 1592, r: 140 },
+  reach: 30,
+  /** Центр поселения: сюда идут волки обороны, пока не заметили игроков. Точка оживания игроков, погибших на острове. */
+  center: { x: 3820, y: 1690 },
+  safe: { x: 3990, y: 1640 },
+  /** Сколько нужно доставить (в одиночной игре меньше: `scaled`). Порядок = `HEN_RES`. */
+  need: { w: 200, s: 150, f: 150, i: 30 } as Record<HenRes, number>,
+  /**
+   * Повреждённые постройки: рушится крыша курятника, ворота рынка и колодец. Ремонт - действие игрока рядом (кнопка «Починить»):
+   * сервер держит работу `ms` и в конце списывает материалы со склада (в одиночной игре дешевле). Отошёл или погиб - работа сорвана, ничего не списано.
+   */
+  repairs: [
+    { id: 0, x: 3950, y: 1872, r: 100 },
+    { id: 1, x: 3590, y: 1680, r: 100 },
+    { id: 2, x: 3870, y: 1752, r: 100 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+  repair: { ms: 3000, cost: { w: 10, s: 5 } as Record<string, number> },
+  /** Оборона: волны волков, число по волнам (в одиночной игре меньше: `SOLO.wolfMaxMul`), пауза перед первой волной и между ними. Курочки не гибнут. */
+  defense: {
+    waves: [3, 4, 5] as readonly number[],
+    prepMs: 6000,
+    gapMs: 8000,
+    kinds: [
+      ['normal', 'fast', 'normal'],
+      ['normal', 'fast', 'armored', 'normal'],
+      ['fast', 'armored', 'normal', 'armored', 'fast'],
+    ] as readonly (readonly WolfKind[])[],
+  },
+  /** Откуда приходят волки обороны (внутри берега: N, ЮВ, Ю). */
+  spawns: [
+    { x: 3860, y: 1370 },
+    { x: 4130, y: 1930 },
+    { x: 3740, y: 1990 },
+  ] as readonly { x: number; y: number }[],
+} as const;
+/** Порядок ресурсов помощи (индексы в строке состояния). */
+export const HEN_RES: readonly HenRes[] = ['w', 's', 'f', 'i'];
+/** Предел одной передачи (защита от мусора; реально ограничено остатком потребности). */
+export const HEN_GIVE_MAX = 500;

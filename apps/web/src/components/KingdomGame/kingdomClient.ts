@@ -229,6 +229,19 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["inspect", point]);
   }
 
+  /** Королевство курочек: передать королю ресурс (`w`, `s`, `f`, `i`) со склада, начать ремонт постройки, начать оборону. Сервер проверяет всё. */
+  henGive(res: string, n: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("hn", ["give", res, n]);
+  }
+
+  henFix(id: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("hn", ["fix", id]);
+  }
+
+  henStart() {
+    if (this.socket.connected && this.joined) this.socket.emit("hn", ["start"]);
+  }
+
   ferry() {
     if (this.socket.connected && this.joined) this.socket.emit("ld");
   }

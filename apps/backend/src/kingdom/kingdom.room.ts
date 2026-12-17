@@ -57,6 +57,14 @@ import {
   DIALOG_MINE_ENTER,
   DIALOG_BEAR_DOWN,
   DIALOG_NEIGHBORS,
+  DIALOG_HEN_MEET,
+  DIALOG_HEN_PROBLEMS,
+  DIALOG_HEN_PACT,
+  DIALOG_HEN_LEGEND,
+  HEN,
+  HEN_RES,
+  HEN_GIVE_MAX,
+  type HenRes,
   INTERIORS,
   CAVE_MOB,
   CAVE_BEAR,
@@ -265,6 +273,8 @@ export interface Wolf {
   stuck: number;
   /** Этот похититель уже дал прогресс защиты при срыве захвата. */
   protectionCredited: boolean;
+  /** Волк обороны королевства курочек: считается в волне, без цели идёт к центру поселения. */
+  def?: boolean;
   /** Захват жителя: предупреждение «!» перед захватом. */
   windup: { rid: number; until: number } | null;
   /** До этого момента волк не пытается снова схватить жителя (после сорванного захвата). */
@@ -574,6 +584,8 @@ export interface PersistedRoom {
   smelt?: { q: number; p: number; d: number };
   /** Сюжетные флаги королевства (биты DIALOGS): диалог уже наступил. Нет в старых сохранениях. */
   lore?: number;
+  /** Глава 28, королевство курочек: доставлено [дерево, камень, еда, железо], маска отремонтированных построек, отбито волн обороны, оборона завершена (1), торговое соглашение заключено (1). Нет в старых сохранениях. */
+  hen?: { d: number[]; f: number; w: number; k: number; p: number };
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
   mode?: KingdomMode;
   /** Спільний склад: код ресурсу -> кількість. Немає в старих збереженнях. */
@@ -739,6 +751,18 @@ export class KingdomRoom {
   story15 = 0;
   /** Сюжетные флаги королевства (биты DIALOGS): наступили ли сюжетные события, после которых показывается диалог. Не сбрасываются. */
   lore = 0;
+  /**
+   * Глава 28: королевство курочек. `d` - доставлено [дерево, камень, еда, железо] (общий прогресс королевства), `f` - биты отремонтированных построек,
+   * `w` - отбито волн обороны, `k` - оборона завершена, `p` - торговое соглашение заключено (`tradePact`, его читает торговля ратуши).
+   * Не сбрасывается между главами.
+   */
+  hen = { d: [0, 0, 0, 0], f: 0, w: 0, k: 0, p: 0 };
+  /** Оборона идёт (запущена у короля), волна идёт сейчас, время следующей волны; работы по ремонту [постройка, игрок, до какого момента]. Не сохраняются. */
+  private henOn = false;
+  private henLive = false;
+  private henAt = 0;
+  private henJobs: { id: number; uid: string; until: number }[] = [];
+  private lastHen = '';
   /** 1.2, этап 3Б: удочка (одна на королевство), лодка (максимум одна), был ли выход в плавание, найденные места (биты CLUES). */
   rod = false;
   cart?: LandCart;
@@ -996,6 +1020,7 @@ export class KingdomRoom {
       }
     }
     room.lore = typeof p.lore === 'number' && Number.isInteger(p.lore) ? p.lore & DIALOG_MASK : 0;
+    room.restoreHen(p.hen);
     room.syncHomes(true);
     // стражники, здоровье строений, проклятые волки (волки не сохраняются: проклятый житель возвращается волком в логове)
     room.nextGuardId = Math.max(p.nextGuard ?? 1, 1);
@@ -1091,6 +1116,7 @@ export class KingdomRoom {
       zn: this.zones.some((z) => z[0] !== 1 || z[1] !== 0) ? this.zones.map((z) => [z[0], z[1]]) : undefined,
       smelt: this.smelt.q || this.smelt.d ? { q: this.smelt.q, p: Math.round(this.smelt.p), d: this.smelt.d } : undefined,
       lore: this.lore || undefined,
+      hen: this.hen.d.some((n) => n > 0) || this.hen.f || this.hen.w || this.hen.k || this.hen.p ? { d: [...this.hen.d], f: this.hen.f, w: this.hen.w, k: this.hen.k, p: this.hen.p } : undefined,
       mode: this.mode,
       store: { ...this.store },
       tools: [...this.tools],
@@ -1497,6 +1523,7 @@ export class KingdomRoom {
     this.stepApoth(dt, T);
     this.stepSmelter(dt, T);
     this.stepGold(T);
+    this.stepHen(T);
     if (T >= this.clueAt) this.stepClues(T);
     this.stepRaid(T);
     this.stepSiege(T);
@@ -1782,6 +1809,9 @@ export class KingdomRoom {
       p.dlgSeen |= 1 << id;
       this.dirty = true;
     }
+    // королевство курочек: после встречи король описывает беды, после соглашения рассказывает легенду (флаги выставляются один раз)
+    if (id === DIALOG_HEN_MEET) this.fireStory(DIALOG_HEN_PROBLEMS);
+    if (id === DIALOG_HEN_PACT) this.fireStory(DIALOG_HEN_LEGEND);
     return 'ok';
   }
 
@@ -1790,6 +1820,233 @@ export class KingdomRoom {
     if (this.sites[TOWNHALL_SITE]?.built) this.fireStory(DIALOG_TRAVELER);
     // глава 27 пройдена: путешественник рассказывает о соседнем королевстве, которому нужно золото
     if (this.chapter > GOLD.chapter || this.done.has(GOLD.chapter)) this.fireStory(DIALOG_NEIGHBORS);
+  }
+
+  // ---------------------------------------------------------------- глава 28: королевство курочек
+
+  /** Загрузка сохранённого состояния помощи: всё необязательно, мусор отбрасывается, доставка не больше потребности, соглашение - только при выполненной помощи. */
+  private restoreHen(h: PersistedRoom['hen']) {
+    if (!h || typeof h !== 'object') return;
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : 0);
+    const d = Array.isArray(h.d) ? h.d : [];
+    this.hen.d = HEN_RES.map((r, i) => Math.max(0, Math.min(HEN.need[r], num(d[i]))));
+    this.hen.f = Math.max(0, num(h.f)) & ((1 << HEN.repairs.length) - 1);
+    this.hen.w = Math.max(0, Math.min(HEN.defense.waves.length, num(h.w)));
+    this.hen.k = h.k === 1 && this.hen.w >= HEN.defense.waves.length ? 1 : 0;
+    if (this.hen.k) this.hen.w = HEN.defense.waves.length;
+    this.hen.p = h.p === 1 && this.hen.k && this.hen.f === (1 << HEN.repairs.length) - 1 ? 1 : 0;
+  }
+
+  /** Сколько нужно доставить ресурса `res` в этом режиме (в одиночной игре меньше). */
+  henNeed(res: HenRes): number {
+    return scaled(HEN.need[res], this.solo);
+  }
+
+  /** Сколько построек уже отремонтировано. */
+  henFixed(): number {
+    let n = 0;
+    for (let i = 0; i < HEN.repairs.length; i++) if (this.hen.f & (1 << i)) n++;
+    return n;
+  }
+
+  /** Доставлено всё, что просит король. */
+  private henDelivered(): boolean {
+    return HEN_RES.every((r, i) => this.hen.d[i] >= this.henNeed(r));
+  }
+
+  /** Строки состояния для клиента: [дерево, камень, еда, железо доставлено, маска ремонта, отбито волн, состояние обороны (0 нет, 1 готовимся, 2 волна, 3 завершена), соглашение, волков осталось, волн всего]. */
+  henRow(): number[] {
+    const state = this.hen.k ? 3 : this.henOn ? (this.henLive ? 2 : 1) : 0;
+    return [...this.hen.d, this.hen.f, this.hen.w, state, this.hen.p, this.wolves.filter((w) => w.def).length, HEN.defense.waves.length];
+  }
+
+  private emitHen() {
+    const row = this.henRow();
+    const key = row.join(',');
+    if (key === this.lastHen) return;
+    this.lastHen = key;
+    this.emit('Hn', ...row);
+  }
+
+  private onHenIsland(p: Player): boolean {
+    return p.online && !p.boat && p.flyUntil <= 0 && interiorAt(p.x, p.y) < 0 && territoryAt(p.x, p.y) === HEN.territory;
+  }
+
+  private nearKing(p: Player, extra: number = HEN.reach): boolean {
+    return this.chapter >= HEN.chapter && this.onHenIsland(p) && Math.hypot(p.x - HEN.king.x, p.y - HEN.king.y) <= HEN.king.r + extra;
+  }
+
+  /** Передача запасов королю курочек: со ОБЩЕГО склада, количество не больше остатка потребности, всё в одном тике (нет отрицательных запасов, нет двойного списания). */
+  private henGive(p: Player, res: unknown, n: unknown): UseResult {
+    if (typeof res !== 'string' || !(HEN_RES as readonly string[]).includes(res) || typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > HEN_GIVE_MAX) return 'bad';
+    if (this.chapter < HEN.chapter) return 'locked';
+    if (!this.nearKing(p)) return 'far';
+    const r = res as HenRes;
+    const i = HEN_RES.indexOf(r);
+    const left = this.henNeed(r) - this.hen.d[i];
+    if (left <= 0) return 'none';
+    const amt = Math.min(n, left);
+    if (r === 'f') {
+      if (this.foodTotal() < amt) return 'poor';
+      // сначала самая скромная еда, лучшие блюда остаются на складе
+      const val = (c: string) => NEEDS.foodGain[c] ?? FRUIT_HEAL[c] ?? 0;
+      const codes = Object.keys(this.store).filter((c) => isFoodCode(c) && this.store[c] > 0).sort((a, b) => val(a) - val(b) || (a < b ? -1 : 1));
+      let need = amt;
+      for (const c of codes) {
+        const take = Math.min(need, this.store[c]);
+        this.setStore(c, this.store[c] - take);
+        need -= take;
+        if (need <= 0) break;
+      }
+    } else {
+      if ((this.store[r] ?? 0) < amt) return 'poor';
+      this.setStore(r, this.store[r] - amt);
+    }
+    this.hen.d[i] += amt;
+    this.dirty = true;
+    this.emit('Hg', this.slotIndex(p), i, amt);
+    this.emitHen();
+    return 'ok';
+  }
+
+  /** Цена ремонта одной постройки (в одиночной игре дешевле). */
+  private henRepairCost(): [string, number][] {
+    return Object.entries(HEN.repair.cost).map(([c, n]) => [c, scaled(n, this.solo)] as [string, number]);
+  }
+
+  private henCanPay(): boolean {
+    return this.henRepairCost().every(([c, n]) => (this.store[c] ?? 0) >= n);
+  }
+
+  /** Начать ремонт: игрок рядом, постройка цела не была, материалов на складе хватает; работа длится `HEN.repair.ms` по времени сервера. */
+  private henFix(p: Player, id: unknown): UseResult {
+    if (typeof id !== 'number' || !Number.isInteger(id) || id < 0 || id >= HEN.repairs.length) return 'bad';
+    if (this.chapter < HEN.chapter) return 'locked';
+    if (!this.onHenIsland(p)) return 'far';
+    const o = HEN.repairs[id];
+    if (this.hen.f & (1 << id)) return 'none';
+    if (Math.hypot(p.x - o.x, p.y - o.y) > o.r + HEN.reach) return 'far';
+    if (this.henJobs.some((j) => j.id === id)) return 'held';
+    if (!this.henCanPay()) return 'poor';
+    this.henJobs = this.henJobs.filter((j) => j.uid !== p.uid);
+    this.henJobs.push({ id, uid: p.uid, until: this.time + HEN.repair.ms });
+    p.pw = 0;
+    this.emit('Hr', id, 0, this.slotIndex(p));
+    return 'ok';
+  }
+
+  /** Запуск обороны: всё доставлено и починено, игрок у короля, оборона ещё не пройдена и не идёт. */
+  private henStart(p: Player): UseResult {
+    if (this.chapter < HEN.chapter) return 'locked';
+    if (!this.nearKing(p)) return 'far';
+    if (this.hen.k || this.henOn) return 'none';
+    if (!this.henDelivered() || this.henFixed() < HEN.repairs.length) return 'locked';
+    this.henOn = true;
+    this.henLive = false;
+    this.henAt = this.time + HEN.defense.prepMs;
+    this.emitHen();
+    return 'ok';
+  }
+
+  /** Действие у короля/построек курочек: `['give', ресурс, число]`, `['fix', постройка]`, `['start']`. */
+  henAct(uid: string, op: unknown, a?: unknown, b?: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0 || p.flyUntil > 0 || p.boat || p.cart) return 'bad';
+    if (op === 'give') return this.henGive(p, a, b);
+    if (op === 'fix') return this.henFix(p, a);
+    if (op === 'start') return this.henStart(p);
+    return 'bad';
+  }
+
+  /** Королевство курочек за тик: встреча с королём, работы по ремонту, оборона, соглашение. */
+  private stepHen(T: number) {
+    if (this.chapter < HEN.chapter) return;
+    if (!this.hasStory(DIALOG_HEN_MEET) && this.players.some((p) => p.deadUntil <= 0 && this.nearKing(p, 0))) this.fireStory(DIALOG_HEN_MEET);
+    this.stepHenFix(T);
+    this.stepHenDefense(T);
+    if (!this.hen.p && this.hen.k && this.henDelivered() && this.henFixed() >= HEN.repairs.length) {
+      this.hen.p = 1;
+      this.dirty = true;
+      this.fireStory(DIALOG_HEN_PACT);
+      this.emitHen();
+    }
+  }
+
+  private stepHenFix(T: number) {
+    if (this.henJobs.length === 0) return;
+    for (const j of [...this.henJobs]) {
+      const p = this.players.find((q) => q.uid === j.uid);
+      const o = HEN.repairs[j.id];
+      const ok = !!p && p.online && p.deadUntil <= 0 && !p.boat && p.flyUntil <= 0 && Math.hypot(p.x - o.x, p.y - o.y) <= o.r + HEN.reach + 40 && !(this.hen.f & (1 << j.id));
+      if (!ok) {
+        this.henJobs = this.henJobs.filter((x) => x !== j);
+        this.emit('Hr', j.id, 2, 0);
+        continue;
+      }
+      if (p!.pw > 0) {
+        // ушёл с места: работа сорвана
+        this.henJobs = this.henJobs.filter((x) => x !== j);
+        this.emit('Hr', j.id, 2, 0);
+        continue;
+      }
+      if (T < j.until) continue;
+      this.henJobs = this.henJobs.filter((x) => x !== j);
+      if (!this.henCanPay()) {
+        this.emit('Hr', j.id, 2, 0);
+        continue;
+      }
+      for (const [c, n] of this.henRepairCost()) this.setStore(c, (this.store[c] ?? 0) - n);
+      this.hen.f |= 1 << j.id;
+      this.dirty = true;
+      this.emit('Hr', j.id, 1, this.slotIndex(p!));
+      this.emitHen();
+    }
+  }
+
+  private stepHenDefense(T: number) {
+    if (!this.henOn) return;
+    const here = this.players.filter((p) => p.deadUntil <= 0 && this.onHenIsland(p));
+    if (here.length === 0) {
+      // все защитники погибли или покинули остров: волна сброшена, начать заново можно у короля
+      this.clearHenWolves();
+      this.henOn = false;
+      this.henLive = false;
+      this.emitHen();
+      return;
+    }
+    const left = this.wolves.filter((w) => w.def).length;
+    const waves = HEN.defense.waves;
+    if (!this.henLive) {
+      if (T < this.henAt) return;
+      const idx = Math.min(this.hen.w, waves.length - 1);
+      const n = this.solo ? Math.max(1, Math.ceil(waves[idx] * SOLO.wolfMaxMul)) : waves[idx];
+      const kinds = HEN.defense.kinds[idx];
+      for (let i = 0; i < n; i++) {
+        const sp = HEN.spawns[(i + idx) % HEN.spawns.length];
+        this.addWolf(sp.x + i * 22, sp.y - i * 16, T, false, kinds[i % kinds.length], { keep: true, def: true, force: true });
+      }
+      this.henLive = true;
+      this.emitHen();
+      return;
+    }
+    if (left > 0) {
+      this.emitHen();
+      return;
+    }
+    this.hen.w++;
+    this.life.waves++;
+    this.dirty = true;
+    this.henLive = false;
+    if (this.hen.w >= waves.length) {
+      this.hen.k = 1;
+      this.henOn = false;
+    } else this.henAt = T + HEN.defense.gapMs;
+    this.emitHen();
+  }
+
+  private clearHenWolves() {
+    for (const w of this.wolves.filter((x) => x.def)) this.emit('k', w.id, 0);
+    this.wolves = this.wolves.filter((w) => !w.def);
   }
 
   /** Ціна з урахуванням режиму (у соло дешевше). */
@@ -5378,6 +5635,12 @@ export class KingdomRoom {
       if (w.kind === 'alpha' && this.stepAlpha(w, T, dt, online)) continue;
       const t = this.pickTarget(w, T, online);
       if (!t) {
+        // волк обороны идёт к центру поселения курочек, пока не заметит игрока
+        if (w.def) {
+          const d = Math.hypot(HEN.center.x - w.x, HEN.center.y - w.y) || 1;
+          if (d > 120) [w.x, w.y] = moveWithin(this.walk, w.x, w.y, w.x + ((HEN.center.x - w.x) / d) * w.speed * (dt / 1000), w.y + ((HEN.center.y - w.y) / d) * w.speed * (dt / 1000));
+          continue;
+        }
         // осадный волк идёт к замку, пока не заметит цель
         if (w.siege) {
           const c = SITES[CASTLE_SITE];
@@ -5609,6 +5872,10 @@ export class KingdomRoom {
       const cp = checkpointOf(INTERIORS[zone], this.zones[zone][0]);
       p.x = cp.x + (slot === 0 ? -24 : 24);
       p.y = cp.y;
+    } else if (this.chapter >= HEN.chapter && territoryAt(p.x, p.y) === HEN.territory) {
+      // погиб на острове курочек: оживает у трона короля (обратно на лодке не плыть)
+      p.x = HEN.safe.x + (slot === 0 ? -40 : 40);
+      p.y = HEN.safe.y + 20;
     } else if (this.chapter >= 23 && this.onFoxLands(territoryAt(p.x, p.y))) {
       p.x = FOX_ISLE.safe.x + (slot === 0 ? -40 : 40);
       p.y = FOX_ISLE.safe.y + 30;
@@ -6141,7 +6408,7 @@ export class KingdomRoom {
     return list[Math.floor(this.rand() * list.length) % list.length];
   }
 
-  private addWolf(x: number, y: number, T: number, boss: boolean, kind: WolfKind = 'normal', opts: { keep?: boolean; siege?: boolean; force?: boolean } = {}): Wolf | null {
+  private addWolf(x: number, y: number, T: number, boss: boolean, kind: WolfKind = 'normal', opts: { keep?: boolean; siege?: boolean; force?: boolean; def?: boolean } = {}): Wolf | null {
     const W = KINGDOM.wolf;
     // стеля активных ворогів: найстаршого звичайного прибираємо (носильщиков, осадных, проклятых, вожака не трогаем)
     while (this.wolves.length >= W.hardMax) {
@@ -6169,6 +6436,7 @@ export class KingdomRoom {
       dmg: type.dmg,
       keep: !!opts.keep || boss,
       siege: !!opts.siege,
+      def: !!opts.def,
       carry: 0,
       route: null,
       ri: 0,
@@ -6287,6 +6555,16 @@ export class KingdomRoom {
         return this.upgradesExhausted() ? this.goalNeed(g) : this.stats.upg;
       case 'explore':
         return INTERIORS[g.zone] && explored(INTERIORS[g.zone], this.zones[g.zone]) ? 1 : 0;
+      case 'meet':
+        return this.hasStory(DIALOG_HEN_MEET) ? 1 : 0;
+      case 'deliver':
+        return Math.min(this.hen.d[HEN_RES.indexOf(g.res)] ?? 0, this.goalNeed(g));
+      case 'repair':
+        return this.henFixed();
+      case 'defend':
+        return this.hen.k ? 1 : 0;
+      case 'pact':
+        return this.hen.p && this.hasStory(DIALOG_HEN_LEGEND) ? 1 : 0;
       case 'trade':
         return this.stats.trade;
       case 'stock':
@@ -6382,7 +6660,10 @@ export class KingdomRoom {
       case 'provisions':
       case 'have':
       case 'upgrades':
+      case 'deliver':
         return scaled(g.need, this.solo);
+      case 'repair':
+        return g.need;
       case 'curefree':
         // Когда лисий налёт завершён, новых проклятых жителей может уже не быть.
         return this.story15 === 3 ? Math.min(this.stats.cfree, scaled(g.need, this.solo)) : scaled(g.need, this.solo);
@@ -6509,6 +6790,7 @@ export class KingdomRoom {
       mo: this.mineOpen ? 1 : 0,
       zn: this.zones.map((z) => [z[0], z[1]]),
       smelt: this.smeltRow(),
+      hn: this.henRow(),
       storeCap: this.storeCap(),
       tools: [...this.tools],
       speed: KINGDOM.player.speed * (this.players[this.slotOf(uid)]?.speedMul ?? 1),

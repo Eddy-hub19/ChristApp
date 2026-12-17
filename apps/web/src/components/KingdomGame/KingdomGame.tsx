@@ -36,6 +36,8 @@ import KingdomPortrait from "./KingdomPortrait";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
 import { MountainSound, playMountainAt } from "./kingdomMountainSound";
+import { HenSound, playHenAt } from "./kingdomHenSound";
+import KingdomHenPanel from "./KingdomHenPanel";
 import { disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
@@ -90,6 +92,11 @@ interface Hud {
   boss: { type: number; hp: number; max: number; phase: number; hit: boolean } | null;
   /** Кнопка внутренней зоны (шахта): войти, выйти, осмотреть. */
   zoneBtn: { kind: "enter" | "exit" | "inspect"; zone: number; point: number } | null;
+  /** Рядом король курочек (можно открыть панель помощи) и id ближайшей сломанной постройки (-1 нет). */
+  henNear: boolean;
+  fixNear: number;
+  /** Оборона королевства курочек: 0 нет, 1 готовимся, 2 волна идёт, 3 пройдена; волна, всего, волков осталось. */
+  henDef: { state: number; wave: number; total: number; left: number };
   ferryBtn: number;
   shearId: number;
   passengers: number;
@@ -136,7 +143,7 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -215,7 +222,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   } : null;
   const wingsOn = w.vip && !!me?.wings && me.hp > 0;
   const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit };
-  return { ...clock, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  return { ...clock, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 type Dialog =
@@ -317,6 +324,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const clientRef = useRef<KingdomClient | null>(null);
   const [panelSite, setPanelSite] = useState<number | null>(null);
   const [campOpen, setCampOpen] = useState(false);
+  const [henOpen, setHenOpen] = useState(false);
   const campOpRef = useRef({ op: "", at: -1e9 });
   // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
   const [bagOpen, setBagOpen] = useState(false);
@@ -468,6 +476,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     if (dialogDoneRef.current.has(id) || !DIALOGS.some((d) => d.id === id)) return;
     setPanelSite(null);
     setCampOpen(false);
+    setHenOpen(false);
     setShopOpen(false);
     setBagOpen(false);
     setEmoteOpen(false);
@@ -511,6 +520,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         // здания, магазин, рюкзак и чат закрываем: иначе окно главы встанет поверх них
         setPanelSite(null);
         setCampOpen(false);
+        setHenOpen(false);
         setShopOpen(false);
         setBagOpen(false);
         setEmoteOpen(false);
@@ -575,6 +585,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "dishReady") say(t("toast.dishReady", { name: t(`res.${n.code}`) }));
       else if (n.kind === "dishTaken") say(t("toast.dishTaken", { n: n.n }));
       else if (n.kind === "campCook") say(t("toast.campCook", { name: t(`camp.recipe${n.recipe}`) }));
+      else if (n.kind === "henGave") say(t("toast.henGave", { n: n.n, name: t(`hen.res.${["w", "s", "f", "i"][n.res] ?? "w"}`) }));
+      else if (n.kind === "henFixStart") say(t("toast.henFixStart", { name: t(`hen.repair.${n.id}`) }));
+      else if (n.kind === "henFixed") say(t("toast.henFixed", { name: t(`hen.repair.${n.id}`) }));
+      else if (n.kind === "henFixFailed") say(t("toast.henFixFailed"));
+      else if (n.kind === "henDefense") say(t(n.state === 3 ? "toast.henDefenseDone" : n.state === 1 ? "toast.henDefensePrep" : n.state === 2 ? "toast.henDefenseWave" : "toast.henDefenseReset", { n: n.wave, total: n.total }));
+      else if (n.kind === "henPact") say(t("toast.henPact"));
       else if (n.kind === "phase") say(t(n.phase === 3 ? "toast.alphaRage" : "toast.alphaPhase"));
     },
     [say, t],
@@ -624,6 +640,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           world.onSfxAt = (n, x, y) => playSfxAt(n, world, x, y);
           world.onCampSfx = (n, x, y) => playCampAt(n, world, x, y);
           world.onMountainSfx = (n, x, y) => playMountainAt(n, world, x, y);
+          world.onHenSfx = (n, x, y) => playHenAt(n, world, x, y);
           worldRef.current = world;
           for (const id of world.pendingDialogs) enqueueDialog(id);
           // личная настройка автодобычи хранится на устройстве и применяется к каждому королевству
@@ -772,6 +789,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     const ambience = new KingdomAmbience();
     const campSound = new CampSound();
     const mountainSound = new MountainSound();
+    const henSound = new HenSound();
     const onVisible = () => visibilitySound();
     document.addEventListener("visibilitychange", onVisible);
     let raf = 0;
@@ -789,6 +807,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         ambience.update(w, now);
         campSound.update(w, now);
         mountainSound.update(w, now);
+        henSound.update(w, now);
         renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current });
         if (now - lastHud > 200) {
           lastHud = now;
@@ -804,6 +823,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       ambience.dispose();
       campSound.dispose();
       mountainSound.dispose();
+      henSound.dispose();
       disposeSound();
       window.removeEventListener("resize", fit);
     };
@@ -837,6 +857,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     clientRef.current?.drop(code, n);
   }, []);
   const onEat = useCallback((code: string) => clientRef.current?.eat(code), []);
+  // Панель короля закрываем, когда игрок отошёл
+  useEffect(() => {
+    if (!henOpen || hud.henNear) return;
+    const id = setTimeout(() => setHenOpen(false), 350);
+    return () => clearTimeout(id);
+  }, [henOpen, hud.henNear]);
   const campAct = useCallback((op: string, id?: number, arg?: number) => {
     campOpRef.current = { op, at: performance.now() };
     clientRef.current?.camp(op, id, arg);
@@ -1100,12 +1126,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (g.kind === "beast") return t(`goal.beast${g.id}`);
       if (g.kind === "fort") return t(`goal.fort${g.bit}`);
       if (g.kind === "have") return t(`goal.have_${g.res}`);
+      if (g.kind === "deliver") return t(`goal.deliver${g.res}`);
       if (g.kind === "boss" || g.kind === "kills") return t(g.kind === "boss" ? "goal.boss" : "goal.kills");
       return t(`goal.${g.kind}`);
     },
     [t],
   );
-  const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
+  const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
   /** Подсказка постройки ратуши особая: её строят у площадки через панель, а не доставкой. */
   const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
   const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;
@@ -1141,7 +1168,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             )}
           </div>
           {d.chapter === 15 ? <p className={styles.modalText}>{t("done.story15")}</p> : null}
-          {d.chapter >= 16 && d.chapter <= 27 ? <p className={styles.modalText}>{t(`done.story${d.chapter}`)}</p> : null}
+          {d.chapter >= 16 && d.chapter <= 28 ? <p className={styles.modalText}>{t(`done.story${d.chapter}`)}</p> : null}
           {soon ? <p className={styles.modalText}>{t("done.allChapters", { n: d.chapter })}</p> : null}
           {last ? (
             <>
@@ -1552,7 +1579,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   );
 
   /** Панель здания или костра перекрывает низ экрана: контекстные действия прячем, чтобы кнопки не лезли поверх неё. */
-  const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0);
+  const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0) || (henOpen && hud.henNear);
   const world = (
     <div className={`${styles.world} ${chatOpen && kb > 80 ? styles.kbUp : ""}`}>
       <canvas ref={canvasRef} className={styles.canvas} />
@@ -1823,6 +1850,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       ) : null}
 
       {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}
+      {henOpen && hud.henNear && worldRef.current ? (
+        <KingdomHenPanel world={worldRef.current} onGive={(res, n) => clientRef.current?.henGive(res, n)} onFix={(id) => clientRef.current?.henFix(id)} onStart={() => clientRef.current?.henStart()} onClose={() => setHenOpen(false)} />
+      ) : null}
       {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} onClose={() => setPanelSite(null)} /> : null}
 
       <div className={`${styles.dock} ${panelUp ? styles.dockPanel : ""} ${chatOpen ? styles.dockChat : ""}`}>
@@ -1834,6 +1864,19 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                 <span>{t(`buildings.${SITES[hud.near].type}`)}</span>
               </button>
             ) : null}
+            {hud.henNear && !henOpen ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setHenOpen(true); setPanelSite(null); setCampOpen(false); }} aria-label={t("hen.open")}>
+                <span aria-hidden>👑</span>
+                <span>{t("hen.open")}</span>
+              </button>
+            ) : null}
+            {hud.fixNear >= 0 ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.henFix(hud.fixNear); }}>
+                <span aria-hidden>🔨</span>
+                <span>{t("hen.fixBtn", { name: t(`hen.repair.${hud.fixNear}`) })}</span>
+              </button>
+            ) : null}
+            {hud.henDef.state === 2 ? <span className={`${styles.act} ${styles.actInfo}`}>🛡️ {t("hen.banner", { n: hud.henDef.wave, total: hud.henDef.total, left: hud.henDef.left })}</span> : null}
             {hud.campNear && !campOpen ? (
               <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setCampOpen(true); setPanelSite(null); }} aria-label={t("camp.open")}>
                 <span aria-hidden>🔥</span>

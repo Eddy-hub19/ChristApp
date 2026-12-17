@@ -1,6 +1,7 @@
 import type { Sfx } from "./kingdomSound";
 import type { BeastSfx } from "./kingdomBeastSound";
 import type { MountainSfx } from "./kingdomMountainSound";
+import type { HenSfx } from "./kingdomHenSound";
 import { EMOTE } from "./kingdomEmotes";
 import { swingLift, type WorkPose } from "./kingdomTools";
 import {
@@ -83,6 +84,10 @@ import {
   SMELTER_SITE,
   GOLD,
   goldSpots,
+  HEN,
+  HEN_RES,
+  DIALOG_HEN_LEGEND,
+  DIALOG_HEN_MEET,
   mushroomSpots,
   herbSpots,
   bedStage,
@@ -239,6 +244,8 @@ export interface WelcomeMsg {
   gold?: number[][];
   mo?: number;
   smelt?: number[];
+  /** Глава 28: [доставлено дерево, камень, еда, железо, маска ремонта, отбито волн, состояние обороны, соглашение, волков осталось, волн всего]. */
+  hn?: number[];
   /** Интерьерные зоны: [маска открытых участков, маска осмотренных точек] по зонам. */
   zn?: number[][];
   /** Пещерные противники шахты [id, вид, x, y, hp, угол°, режим]. */
@@ -652,7 +659,13 @@ export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: num
   | { kind: "zoneExit"; zone: number }
   | { kind: "sectionOpen"; zone: number; section: number }
   | { kind: "pointSeen"; zone: number; point: number }
-  | { kind: "mineOpened" };
+  | { kind: "mineOpened" }
+  | { kind: "henGave"; slot: number; res: number; n: number }
+  | { kind: "henFixStart"; id: number }
+  | { kind: "henFixed"; id: number }
+  | { kind: "henFixFailed"; id: number }
+  | { kind: "henDefense"; state: number; wave: number; total: number }
+  | { kind: "henPact" };
 
 const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i", apple: "a", pear: "p", berry: "b" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
@@ -804,6 +817,63 @@ export class KingdomWorld {
   smelting(): boolean {
     return this.smelt.q > 0 && this.smelt.d < SMELTER.readyMax && !!this.sites[SMELTER_SITE]?.built;
   }
+  /** Глава 28, королевство курочек: доставлено [w, s, f, i], маска ремонта, отбито волн, состояние обороны (0 нет, 1 готовимся, 2 волна, 3 завершена), соглашение, волков осталось, волн всего. */
+  hen = { d: [0, 0, 0, 0], fix: 0, waves: 0, def: 0, pact: 0, left: 0, total: HEN.defense.waves.length };
+  /** Идущие работы по ремонту: постройка -> когда началась (локальные мс). */
+  henJobs = new Map<number, number>();
+  /** Когда постройка отремонтирована (локальные мс): облачко пыли и вспышка. Только вид. */
+  henFixedAt = new Map<number, number>();
+  /** Когда последний раз что-то передали королю (локальные мс): король радуется. */
+  henGaveAt = -1e9;
+  onHenSfx?: (name: HenSfx, x: number, y: number) => void;
+  private setHen(a: number[]) {
+    const n = (i: number) => Math.max(0, Number(a[i]) | 0);
+    this.hen = { d: [n(0), n(1), n(2), n(3)], fix: n(4), waves: n(5), def: n(6), pact: n(7) ? 1 : 0, left: n(8), total: n(9) || HEN.defense.waves.length };
+  }
+  /** Сколько нужно доставить ресурса в этом режиме (как на сервере). */
+  henNeed(res: (typeof HEN_RES)[number]): number {
+    return scaled(HEN.need[res], this.solo);
+  }
+  henFixedCount(): number {
+    let n = 0;
+    for (let i = 0; i < HEN.repairs.length; i++) if ((this.hen.fix >> i) & 1) n++;
+    return n;
+  }
+  henDelivered(): boolean {
+    return HEN_RES.every((r, i) => this.hen.d[i] >= this.henNeed(r));
+  }
+  /** Можно запускать оборону: всё доставлено и починено, она ещё не идёт и не пройдена. */
+  henCanStart(): boolean {
+    return this.hen.def === 0 && this.henDelivered() && this.henFixedCount() >= HEN.repairs.length;
+  }
+  /** Своя овечка стоит у короля (на острове, на земле): можно говорить, передавать запасы, начинать оборону. */
+  nearKing(): boolean {
+    const p = this.me;
+    return !!p && this.chapter >= HEN.chapter && p.hp > 0 && !p.boat && !p.cart && !p.flying && interiorAt(p.x, p.y) < 0 && Math.hypot(p.x - HEN.king.x, p.y - HEN.king.y) <= HEN.king.r + HEN.reach;
+  }
+  /** Ближайшая ещё сломанная постройка в досягаемости ремонта (-1 - нет). */
+  nearFix(): number {
+    const p = this.me;
+    if (!p || this.chapter < HEN.chapter || p.hp <= 0 || p.boat || p.cart || p.flying) return -1;
+    let best = -1;
+    let bd = Infinity;
+    for (const o of HEN.repairs) {
+      if ((this.hen.fix >> o.id) & 1) continue;
+      const d = Math.hypot(p.x - o.x, p.y - o.y);
+      if (d <= o.r + HEN.reach && d < bd) [best, bd] = [o.id, d];
+    }
+    return best;
+  }
+  /** Курочки паникуют: идёт волна обороны или волки на острове. */
+  henPanic(): boolean {
+    if (this.hen.def === 2) return true;
+    for (const w of this.wolves.values()) if (w.x >= TERRITORIES[HEN.territory].rect.x0 && w.x <= TERRITORIES[HEN.territory].rect.x1 && w.y >= TERRITORIES[HEN.territory].rect.y0 && w.y <= TERRITORIES[HEN.territory].rect.y1) return true;
+    return false;
+  }
+  /** Король рассказал легенду (глава пройдена по сюжету). */
+  get henLegendTold(): boolean {
+    return (this.lore & (1 << DIALOG_HEN_LEGEND)) !== 0;
+  }
   /** Звук горной добычи, плавильни, капель шахты в точке мира. */
   onMountainSfx?: (name: MountainSfx, x: number, y: number) => void;
   /** Благодарность жителя после лечения: id -> до какого момента показывать эмоцию (локальные мс). */
@@ -886,6 +956,7 @@ export class KingdomWorld {
     this.goldAt = goldSpots().map(() => 0);
     (w.gold ?? []).slice(0, this.goldRes.length).forEach((g, i) => this.setGold(i, Number(g?.[0]), Number(g?.[1]), now));
     this.setSmelt(w.smelt ?? [0, 0, 0], now);
+    if (Array.isArray(w.hn)) this.setHen(w.hn);
     this.caveMobs.clear();
     this.applyCave(w.cm ?? [], now);
     this.popCapServer = w.popCap ?? 0;
@@ -1140,6 +1211,27 @@ export class KingdomWorld {
     }
     if (g.kind === "explore") {
       const d = INTERIORS[g.zone] && explored(INTERIORS[g.zone], this.zones[g.zone] ?? [1, 0]) ? 1 : 0;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "meet") {
+      const d = this.lore & (1 << DIALOG_HEN_MEET) ? 1 : 0;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "deliver") {
+      const need = this.henNeed(g.res);
+      const have = Math.min(this.hen.d[HEN_RES.indexOf(g.res)] ?? 0, need);
+      return { have, need, done: have >= need };
+    }
+    if (g.kind === "repair") {
+      const have = this.henFixedCount();
+      return { have: Math.min(have, g.need), need: g.need, done: have >= g.need };
+    }
+    if (g.kind === "defend") {
+      const d = this.hen.def === 3 ? 1 : 0;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "pact") {
+      const d = this.hen.pact && this.henLegendTold ? 1 : 0;
       return { have: d, need: 1, done: !!d };
     }
     if (g.kind === "alpha") return { have: this.stats.alpha ? 1 : 0, need: 1, done: !!this.stats.alpha };
@@ -2519,6 +2611,46 @@ export class KingdomWorld {
       case "Mo":
         this.mineOpen = e[1] === 1;
         break;
+      case "Hn": {
+        const was = this.hen;
+        this.setHen((e as number[]).slice(1));
+        const h = this.hen;
+        if (h.def !== was.def || h.waves !== was.waves) this.onNote?.({ kind: "henDefense", state: h.def, wave: h.waves + 1, total: h.total });
+        if (h.pact && !was.pact) {
+          this.onNote?.({ kind: "henPact" });
+          this.onHenSfx?.("fanfare", HEN.king.x, HEN.king.y);
+        }
+        if (h.def === 2 && was.def !== 2) this.onHenSfx?.("alarm", HEN.center.x, HEN.center.y);
+        break;
+      }
+      case "Hg": {
+        const [, slot, res, n] = e as number[];
+        this.henGaveAt = now;
+        const p = this.players[slot];
+        if (p) this.pushFx({ kind: "fly", x: p.x, y: p.y, x2: HEN.king.x, y2: HEN.king.y, vx: 0, vy: 0, born: now, life: 520, code: HEN_RES[res] === "f" ? "r" : HEN_RES[res] });
+        this.onHenSfx?.("give", HEN.king.x, HEN.king.y);
+        this.onNote?.({ kind: "henGave", slot, res, n });
+        break;
+      }
+      case "Hr": {
+        const [, id, phase] = e as number[];
+        const o = HEN.repairs[id];
+        if (!o) break;
+        if (phase === 0) {
+          this.henJobs.set(id, now);
+          this.onNote?.({ kind: "henFixStart", id });
+        } else {
+          this.henJobs.delete(id);
+          if (phase === 1) {
+            this.henFixedAt.set(id, now);
+            for (let k = 0; k < 8; k++) this.pushFx({ kind: "chip", x: o.x, y: o.y, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, born: now, life: 560, code: "w", n: k });
+            this.pushFx({ kind: "dust", x: o.x, y: o.y, vx: 0, vy: 0, born: now, life: 700, code: "w" });
+            this.onHenSfx?.("fixDone", o.x, o.y);
+            this.onNote?.({ kind: "henFixed", id });
+          } else this.onNote?.({ kind: "henFixFailed", id });
+        }
+        break;
+      }
       case "Sm": {
         const was = this.smelt.d;
         this.setSmelt([e[1] as number, e[2] as number, e[3] as number], now);

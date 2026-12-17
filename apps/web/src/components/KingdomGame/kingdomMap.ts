@@ -224,6 +224,7 @@ export const TERRITORIES: readonly TerritoryDef[] = [
   { id: 8, chapter: 23, rect: { x0: 1250, y0: 3460, x1: 1850, y1: 4060 }, bridge: { rect: { x0: 1440, y0: 3300, x1: 1560, y1: 3460 }, axis: "y", from: 7 } },
   { id: 9, chapter: 24, rect: { x0: 1250, y0: 4220, x1: 1850, y1: 4820 }, bridge: { rect: { x0: 1440, y0: 4060, x1: 1560, y1: 4220 }, axis: "y", from: 8 } },
   { id: 10, chapter: 27, rect: { x0: 2520, y0: 1740, x1: 3120, y1: 2340 } },
+  { id: 11, chapter: 28, rect: { x0: 3440, y0: 1300, x1: 4200, y1: 2060 } },
 ];
 
 export type StatGoal = "zones" | "freed" | "wait" | "loaded" | "arr" | "homed" | "plant" | "watered" | "harvest" | "wool" | "crops" | "gold" | "ingot";
@@ -257,7 +258,14 @@ export type GoalDef =
   | { kind: "fort"; bit: number }
   | { kind: "have"; res: HaveRes; need: number }
   | { kind: "upgrades"; need: number }
-  | { kind: "explore"; zone: number };
+  | { kind: "explore"; zone: number }
+  | { kind: "meet" }
+  | { kind: "deliver"; res: HenRes; need: number }
+  | { kind: "repair"; need: number }
+  | { kind: "defend" }
+  | { kind: "pact" };
+/** Ресурсы помощи королевству курочек: дерево, камень, еда (любые съедобные коды), железо. */
+export type HenRes = "w" | "s" | "f" | "i";
 
 export interface ChapterDef {
   id: number;
@@ -341,6 +349,21 @@ export const CHAPTERS: readonly ChapterDef[] = [
       { kind: "build", site: 20 },
       { kind: "stat", key: "gold", need: 150 },
       { kind: "stat", key: "ingot", need: 50 },
+    ],
+  },
+  {
+    id: 28,
+    rubies: 180,
+    goals: [
+      { kind: "clue", id: 21 },
+      { kind: "meet" },
+      { kind: "deliver", res: "w", need: 200 },
+      { kind: "deliver", res: "s", need: 150 },
+      { kind: "deliver", res: "f", need: 150 },
+      { kind: "deliver", res: "i", need: 30 },
+      { kind: "repair", need: 3 },
+      { kind: "defend" },
+      { kind: "pact" },
     ],
   },
 ];
@@ -1080,6 +1103,7 @@ export const LANDINGS: readonly Landing[] = [
   { id: 8, territory: 7, edge: 'e', at: 3000 },
   { id: 9, territory: 8, edge: 'w', at: 3760 },
   { id: 10, territory: 10, edge: 's', at: 2820 },
+  { id: 11, territory: 11, edge: 'w', at: 1680 },
 ];
 /** Причал и места швартовки лодок (зеркало сервера). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
@@ -1143,6 +1167,7 @@ export const CLUES: readonly { id: number; chapter: number; x: number; y: number
   { id: 18, chapter: 23, x: 1540, y: 3900, r: 120 },
   { id: 19, chapter: 24, x: 1500, y: 4260, r: 150 },
   { id: 20, chapter: 27, x: 2810, y: 1838, r: 120 },
+  { id: 21, chapter: 28, x: 3440, y: 1680, r: 150 },
 ];
 export function distToWater(x: number, y: number): number {
   let best = Infinity;
@@ -1380,12 +1405,20 @@ export const DIALOGS: readonly DialogDef[] = [
   { id: 1, key: "mineEnter", speaker: "traveler", lines: 3 },
   { id: 2, key: "bearDown", speaker: "traveler", lines: 3 },
   { id: 3, key: "neighbors", speaker: "traveler", lines: 4 },
+  { id: 4, key: "henMeet", speaker: "king-hen", lines: 4 },
+  { id: 5, key: "henProblems", speaker: "king-hen", lines: 4 },
+  { id: 6, key: "henPact", speaker: "king-hen", lines: 4 },
+  { id: 7, key: "henLegend", speaker: "king-hen", lines: 4 },
 ];
 export const DIALOG_MAX = 30;
 export const DIALOG_TRAVELER = 0;
 export const DIALOG_MINE_ENTER = 1;
 export const DIALOG_BEAR_DOWN = 2;
 export const DIALOG_NEIGHBORS = 3;
+export const DIALOG_HEN_MEET = 4;
+export const DIALOG_HEN_PROBLEMS = 5;
+export const DIALOG_HEN_PACT = 6;
+export const DIALOG_HEN_LEGEND = 7;
 
 // ------------------------------------------------------------------------------------------------ интерьерные зоны (зеркало kingdom.config.ts / kingdom.interior.ts)
 
@@ -1513,3 +1546,33 @@ export function explored(def: InteriorDef, st: readonly number[]): boolean {
   const f = fullMasks(def);
   return ((st[0] ?? 0) & f[0]) === f[0] && ((st[1] ?? 0) & f[1]) === f[1];
 }
+
+// ------------------------------------------------------------------------------------------------ глава 28: королевство курочек (зеркало HEN сервера)
+
+export const HEN = {
+  territory: 11,
+  chapter: 28,
+  king: { x: 4040, y: 1592, r: 140 },
+  reach: 30,
+  center: { x: 3820, y: 1690 },
+  safe: { x: 3990, y: 1640 },
+  need: { w: 200, s: 150, f: 150, i: 30 } as Record<HenRes, number>,
+  repairs: [
+    { id: 0, x: 3950, y: 1872, r: 100 },
+    { id: 1, x: 3590, y: 1680, r: 100 },
+    { id: 2, x: 3870, y: 1752, r: 100 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+  repair: { ms: 3000, cost: { w: 10, s: 5 } as Record<string, number> },
+  defense: {
+    waves: [3, 4, 5] as readonly number[],
+    prepMs: 6000,
+    gapMs: 8000,
+  },
+  spawns: [
+    { x: 3860, y: 1370 },
+    { x: 4130, y: 1930 },
+    { x: 3740, y: 1990 },
+  ] as readonly { x: number; y: number }[],
+} as const;
+export const HEN_RES: readonly HenRes[] = ["w", "s", "f", "i"];
+export const HEN_GIVE_MAX = 500;
