@@ -329,10 +329,6 @@ function pierObstacle(pier: Pier): Rect {
 
 const HOME_PIER_OBSTACLE = pierObstacle(PIER);
 const FOX_PIER_OBSTACLE = pierObstacle(FOX_PIER);
-const HOME_BOAT_OBSTACLES = [HOME_PIER_OBSTACLE];
-const FOX_BOAT_OBSTACLES = [FOX_PIER_OBSTACLE];
-const BOAT_OBSTACLES = [HOME_PIER_OBSTACLE, FOX_PIER_OBSTACLE];
-const NO_BOAT_OBSTACLES: Rect[] = [];
 
 const obstacleCache = new Map<string, Rect[]>();
 

@@ -45,7 +45,6 @@ import {
   CART,
   CLUES,
   FISH,
-  NAV,
   ROD,
   NEEDS,
   CHAT,
