@@ -36,7 +36,8 @@ import KingdomPortrait from "./KingdomPortrait";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
 import { MountainSound, playMountainAt } from "./kingdomMountainSound";
-import { HenSound, playHenAt } from "./kingdomHenSound";
+import { HenSound, playHenAt, playTradeSfx } from "./kingdomHenSound";
+import { TRADE_GOODS } from "./kingdomTrade";
 import KingdomHenPanel from "./KingdomHenPanel";
 import { disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
@@ -326,6 +327,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [campOpen, setCampOpen] = useState(false);
   const [henOpen, setHenOpen] = useState(false);
   const campOpRef = useRef({ op: "", at: -1e9 });
+  const tradeAtRef = useRef(-1e9);
   // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
   const [bagOpen, setBagOpen] = useState(false);
   const [emoteOpen, setEmoteOpen] = useState(false);
@@ -591,6 +593,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "henFixFailed") say(t("toast.henFixFailed"));
       else if (n.kind === "henDefense") say(t(n.state === 3 ? "toast.henDefenseDone" : n.state === 1 ? "toast.henDefensePrep" : n.state === 2 ? "toast.henDefenseWave" : "toast.henDefenseReset", { n: n.wave, total: n.total }));
       else if (n.kind === "henPact") say(t("toast.henPact"));
+      else if (n.kind === "tradeDeal") {
+        const g = TRADE_GOODS[n.id];
+        if (g && n.slot === worldRef.current?.you) {
+          say(t(n.dir === 0 ? "toast.tradeBuy" : "toast.tradeSell", { n: n.qty * g.lot, name: t(`res.${g.code}`), price: n.qty * (n.dir === 0 ? g.buy : g.sell) }));
+          playTradeSfx(n.dir === 0 ? "deal" : "sell");
+        }
+      }
       else if (n.kind === "phase") say(t(n.phase === 3 ? "toast.alphaRage" : "toast.alphaPhase"));
     },
     [say, t],
@@ -713,6 +722,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               say(t(key));
               return;
             }
+          }
+          if (performance.now() - tradeAtRef.current < 2500 && t.has(`trade.err.${code}`)) {
+            say(t(`trade.err.${code}`));
+            playTradeSfx("refuse");
+            return;
           }
           say(t(`use.${code}`));
         },
@@ -857,6 +871,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     clientRef.current?.drop(code, n);
   }, []);
   const onEat = useCallback((code: string) => clientRef.current?.eat(code), []);
+  const onTrade = useCallback((op: "buy" | "sell", id: number, qty: number) => {
+    tradeAtRef.current = performance.now();
+    clientRef.current?.trade(op, id, qty);
+  }, []);
   // Панель короля закрываем, когда игрок отошёл
   useEffect(() => {
     if (!henOpen || hud.henNear) return;
@@ -1853,7 +1871,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       {henOpen && hud.henNear && worldRef.current ? (
         <KingdomHenPanel world={worldRef.current} onGive={(res, n) => clientRef.current?.henGive(res, n)} onFix={(id) => clientRef.current?.henFix(id)} onStart={() => clientRef.current?.henStart()} onClose={() => setHenOpen(false)} />
       ) : null}
-      {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} onClose={() => setPanelSite(null)} /> : null}
+      {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} onTrade={onTrade} onClose={() => setPanelSite(null)} /> : null}
 
       <div className={`${styles.dock} ${panelUp ? styles.dockPanel : ""} ${chatOpen ? styles.dockChat : ""}`}>
         {chatOpen ? null : (

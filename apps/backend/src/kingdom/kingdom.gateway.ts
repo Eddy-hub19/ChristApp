@@ -314,6 +314,14 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
+  /** Международная торговля слитками: `['buy'|'sell', товар, партий]`. Отказ - `ue`. */
+  @SubscribeMessage('tr')
+  tradeMsg(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const [op, id, qty] = Array.isArray(b) ? b : [b];
+    const code = this.manager.trade(c.id, op, id, qty);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('ld')
   ferry(@ConnectedSocket() c: KingdomSocket) {
     const code = this.manager.ferry(c.id);

@@ -136,7 +136,7 @@ describe("Hen Kingdom: help panel display", () => {
   });
 });
 
-describe("Town hall: diplomacy opens with the pact, trade stays locked", () => {
+describe("Town hall: diplomacy and trade open with the pact", () => {
   it("tab gating", () => {
     const before = new KingdomWorld(welcome(), 0);
     expect(townhallTabOpen("overview", before)).toBe(true);
@@ -144,8 +144,10 @@ describe("Town hall: diplomacy opens with the pact, trade stays locked", () => {
     expect(townhallTabOpen("trade", before)).toBe(false);
     const after = new KingdomWorld(welcome({ hn: [200, 150, 150, 30, 7, 3, 3, 1, 0, 3] }), 0);
     expect(townhallTabOpen("diplomacy", after)).toBe(true);
-    expect(townhallTabOpen("trade", after)).toBe(TOWNHALL_TRADE_ENABLED);
-    expect(TOWNHALL_TRADE_ENABLED).toBe(false);
+    expect(TOWNHALL_TRADE_ENABLED).toBe(true);
+    expect(townhallTabOpen("trade", after)).toBe(true);
+    expect(townhallTabOpen("trade", before)).toBe(false);
+    expect(townhallTabOpen("trade", new KingdomWorld(welcome({ chapter: 27, hn: [0, 0, 0, 0, 0, 0, 0, 1, 0, 3] }), 0))).toBe(false);
     expect(TOWNHALL_TABS.map((t) => t.id)).toEqual(["overview", "treasury", "diplomacy", "trade"]);
     const early = new KingdomWorld(welcome({ chapter: 27, hn: [0, 0, 0, 0, 0, 0, 0, 1, 0, 3] }), 0);
     expect(townhallTabOpen("diplomacy", early)).toBe(false);
@@ -164,7 +166,7 @@ describe("Town hall: diplomacy opens with the pact, trade stays locked", () => {
     expect(henTrust(new KingdomWorld(welcome({ hn: [100, 75, 75, 15, 0, 0, 0, 0, 0, 3] }), 0))).toBe(25);
   });
 
-  it("diplomacy screen renders after the pact (working screen, no placeholders) and trade shows the lock", () => {
+  it("diplomacy screen renders after the pact (working screen, no placeholders)", () => {
     const sites = Array.from({ length: 21 }, (_, id) => ({ id, have: {}, built: id === 19 }));
     const w = new KingdomWorld(welcome({ sites, hn: [200, 150, 150, 30, 7, 3, 3, 1, 0, 3] }), 0);
     const html = renderToStaticMarkup(

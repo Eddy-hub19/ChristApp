@@ -100,6 +100,26 @@ export function playHenAt(name: HenSfx, w: KingdomWorld, x: number, y: number, n
   playSynth((c, out) => draw(name, c, out), spec.vol * mix.gain, mix.pan);
 }
 
+export type TradeSfx = "deal" | "sell" | "refuse";
+
+/** Звуки торговли (не позиционные, играют у своей овечки): звон слитков при покупке, звон монет при продаже, глухой отказ. */
+export function playTradeSfx(name: TradeSfx) {
+  playSynth((c, out) => {
+    if (name === "refuse") {
+      tone(c, out, "square", 220, 150, 0.1, 0.004, 0.16);
+      tone(c, out, "square", 165, 110, 0.1, 0.004, 0.2, 0.12);
+      return;
+    }
+    const base = name === "deal" ? 1175 : 988;
+    // два слитка звякнули друг о друга, затем перезвон монет
+    tone(c, out, "triangle", base, base * 0.98, 0.16, 0.002, 0.35);
+    tone(c, out, "sine", base * 2.7, base * 2.7, 0.07, 0.002, 0.25);
+    tone(c, out, "triangle", base * 1.33, base * 1.31, 0.14, 0.002, 0.4, 0.09);
+    hiss(c, out, "highpass", 3800, 0.08, 0.002, 0.18, 0.04);
+    if (name === "deal") tone(c, out, "sine", base * 1.78, base * 1.78, 0.09, 0.004, 0.5, 0.2);
+  }, 0.75, 0);
+}
+
 /** Игрок на острове курочек (в границах территории). */
 export function onHenIsland(w: KingdomWorld): boolean {
   const me = w.me;

@@ -242,6 +242,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("hn", ["start"]);
   }
 
+  /** Сделка с курочками за слитки: `buy`/`sell`, id товара, число партий. Сервер перепроверяет всё. */
+  trade(op: "buy" | "sell", id: number, qty: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("tr", [op, id, qty]);
+  }
+
   ferry() {
     if (this.socket.connected && this.joined) this.socket.emit("ld");
   }

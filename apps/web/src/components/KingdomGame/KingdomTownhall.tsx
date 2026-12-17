@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Lock, X } from "lucide-react";
 import { CHAPTERS, DIALOG_HEN_MEET, HEN, HEN_RES, MARKET, SITES } from "./kingdomMap";
+import { TRADE_GOODS, TRADE_MAX_QTY, TRADE_RARE_SLOTS, TRADE_SELLABLE, tradeInStock, tradeLeftMs, tradeStatus } from "./kingdomTrade";
 import type { KingdomWorld } from "./kingdomWorld";
 import styles from "./KingdomPanel.module.scss";
 
@@ -26,13 +27,12 @@ export interface TownhallSectionProps {
   /** Здание-ратуша (id площадки) и действие со зданием: `onUse(site, op, a, b)`, все проверки на сервере. */
   site: number;
   onUse: (site: number, op: string, a?: string | number, b?: string | number) => void;
+  /** Сделка с курочками за слитки: `buy`/`sell`, товар, число партий (все проверки на сервере). */
+  onTrade?: (op: "buy" | "sell", id: number, qty: number) => void;
 }
 
-/**
- * Международная торговля пока закрыта: этап «торговля» ставит `true` (или заменяет на `world.hen.pact`) и подставляет своё тело в `TownhallTrade`.
- * Условие `world.hen.pact` (соглашение с королевством курочек) уже приходит с сервера (`tradePact`).
- */
-export const TOWNHALL_TRADE_ENABLED = false;
+/** Международная торговля открыта (глава 28 + торговое соглашение `world.hen.pact`, приходит с сервера как `tradePact`). */
+export const TOWNHALL_TRADE_ENABLED = true;
 
 /** Вкладка открыта сейчас? Дипломатия - после торгового соглашения с королём курочек, торговля - после включения (см. `TOWNHALL_TRADE_ENABLED`). */
 export function townhallTabOpen(id: TownhallTabId, world: KingdomWorld): boolean {
@@ -60,6 +60,7 @@ export function henHistory(world: KingdomWorld): string[] {
   for (const o of HEN.repairs) if ((h.fix >> o.id) & 1) out.push(`fixed_${o.id}`);
   if (h.def === 3) out.push("defended");
   if (h.pact) out.push("pact");
+  if (world.shop.v > 0) out.push("trade");
   if (world.henLegendTold) out.push("legend");
   return out;
 }
@@ -86,6 +87,14 @@ export function TownhallDiplomacy({ world }: TownhallSectionProps): ReactNode {
           <span className={styles.rowName}>📜 {t("townhall.hen.agreement")}</span>
           <b>{t(world.hen.pact ? "townhall.hen.signed" : "townhall.hen.unsigned")}</b>
         </li>
+        <li className={styles.row}>
+          <span className={styles.rowName}>🥇 {t("townhall.hen.turnover")}</span>
+          <b>{world.shop.v}</b>
+        </li>
+        <li className={styles.row}>
+          <span className={styles.rowName}>🤝 {t("townhall.hen.partner")}</span>
+          <b>{t(`townhall.hen.status.${tradeStatus(world.shop.v)}`)}</b>
+        </li>
       </ul>
       <b>{t("townhall.hen.history")}</b>
       {history.length === 0 ? (
@@ -103,10 +112,137 @@ export function TownhallDiplomacy({ world }: TownhallSectionProps): ReactNode {
   );
 }
 
-/** Точка расширения: «Международная торговля». Тело подставляется при включении `TOWNHALL_TRADE_ENABLED`; пока вкладка закрыта и сюда не попадают. */
-export function TownhallTrade({ world }: TownhallSectionProps): ReactNode {
+export type TradeTab = "buy" | "sell" | "rare";
+const TRADE_TABS: readonly TradeTab[] = ["buy", "sell", "rare"];
+
+/** Сколько партий товара можно купить сейчас: запас, слитки, место на складе (каждая партия: +штук, -слитки). */
+export function tradeBuyMax(world: KingdomWorld, id: number): number {
+  const g = TRADE_GOODS[id];
+  if (!g) return 0;
+  const byGold = Math.floor((world.store.B ?? 0) / g.buy);
+  const net = g.lot - g.buy;
+  const byRoom = net > 0 ? Math.floor(Math.max(0, world.storeCap - world.stored) / net) : TRADE_MAX_QTY;
+  return Math.max(0, Math.min(world.tradeStockLeft(id), byGold, byRoom, TRADE_MAX_QTY));
+}
+
+/** Сколько партий можно продать сейчас: что лежит на складе и лимит приёма. */
+export function tradeSellMax(world: KingdomWorld, id: number): number {
+  const g = TRADE_GOODS[id];
+  if (!g || g.sell < 1) return 0;
+  return Math.max(0, Math.min(world.tradeIntakeLeft(id), Math.floor((world.store[g.code] ?? 0) / g.lot), TRADE_MAX_QTY));
+}
+
+/** «Международная торговля»: покупка и продажа ресурсов, редкие товары по ротации, запасы и лимиты, таймер обновления, подтверждение сделки. */
+export function TownhallTrade({ world, onTrade, emoji, initial }: TownhallSectionProps & { emoji?: Record<string, string>; initial?: { tab?: TradeTab; ask?: { op: "buy" | "sell"; id: number; n: number } } }): ReactNode {
   const t = useTranslations("kingdom");
-  return <p className={styles.line}>{t("townhall.sectionOpen", { n: world.chapter })}</p>;
+  const [tab, setTab] = useState<TradeTab>(initial?.tab ?? "buy");
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const [ask, setAsk] = useState<{ op: "buy" | "sell"; id: number; n: number } | null>(initial?.ask ?? null);
+  const [nowMs, setNowMs] = useState(0);
+  useEffect(() => {
+    const tick = () => setNowMs(performance.now());
+    tick();
+    const id = setInterval(tick, 500);
+    return () => clearInterval(id);
+  }, []);
+  const em = emoji ?? {};
+  const left = Math.ceil(tradeLeftMs(world.clockMs(nowMs)) / 1000);
+  const timer = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  const ids = [...TRADE_GOODS.keys()].filter((i) => (tab === "sell" ? TRADE_SELLABLE.includes(i) : tab === "rare" ? TRADE_GOODS[i].rare && tradeInStock(world.seed, world.shop.p, i) : !TRADE_GOODS[i].rare));
+  const open = world.tradeOpen;
+  return (
+    <>
+      <p className={styles.line}>
+        <b>
+          {em.B ?? "🥇"} {t("trade.balance", { n: world.store.B ?? 0 })}
+        </b>{" "}
+        · <span title={t("trade.refreshHint")}>⏳ {t("trade.refresh", { time: timer })}</span>
+      </p>
+      <div className={styles.tabs} role="tablist" aria-label={t("trade.title")}>
+        {TRADE_TABS.map((x) => (
+          <button
+            key={x}
+            type="button"
+            role="tab"
+            aria-selected={tab === x}
+            className={`${styles.tab} ${tab === x ? styles.tabOn : ""}`}
+            onClick={() => {
+              setTab(x);
+              setAsk(null);
+            }}
+          >
+            {t(`trade.tab.${x}`)}
+          </button>
+        ))}
+      </div>
+      {tab === "rare" ? <small className={styles.dim}>{t("trade.rareHint", { n: TRADE_RARE_SLOTS })}</small> : null}
+      {tab === "sell" ? <small className={styles.dim}>{t("trade.sellHint")}</small> : null}
+      {ids.length === 0 ? (
+        <small className={styles.dim}>{t("trade.empty")}</small>
+      ) : (
+        <ul className={styles.rows}>
+          {ids.map((id) => {
+            const g = TRADE_GOODS[id];
+            const sell = tab === "sell";
+            const max = sell ? tradeSellMax(world, id) : tradeBuyMax(world, id);
+            const n = Math.max(1, Math.min(Math.max(1, max), qty[id] ?? 1));
+            const price = (sell ? g.sell : g.buy) * n;
+            const asking = ask?.id === id && ask.op === (sell ? "sell" : "buy");
+            const stockLeft = sell ? world.tradeIntakeLeft(id) : world.tradeStockLeft(id);
+            const full = (sell ? g.intake : g.stock) > 0 && stockLeft === 0;
+            const why = sell ? ((world.store[g.code] ?? 0) < g.lot ? "trade.noGoods" : stockLeft === 0 ? "trade.intakeFull" : "") : stockLeft === 0 ? "trade.soldOut" : (world.store.B ?? 0) < g.buy ? "trade.noGold" : max < 1 ? "trade.noRoom" : "";
+            return (
+              <li key={id} className={styles.row} title={g.rare ? t(`trade.hint.${g.code}`) : undefined}>
+                <span className={styles.rowName}>
+                  {em[g.code]} {t(`res.${g.code}`)} ×{g.lot}
+                </span>
+                <b>
+                  {em.B ?? "🥇"} {sell ? g.sell : g.buy}
+                </b>
+                <small className={styles.toolHint}>{sell ? t("trade.intake", { n: stockLeft, max: g.intake }) : t("trade.stock", { n: stockLeft, max: g.stock })}</small>
+                {asking && ask ? (
+                  <span className={styles.stepper}>
+                    <b>{t(sell ? "trade.confirmSell" : "trade.confirmBuy", { n: ask.n * g.lot, name: t(`res.${g.code}`), price: ask.n * (sell ? g.sell : g.buy) })}</b>
+                    <button
+                      type="button"
+                      className={styles.small}
+                      onClick={() => {
+                        onTrade?.(ask.op, ask.id, ask.n);
+                        setAsk(null);
+                      }}
+                    >
+                      {t("trade.yes")}
+                    </button>
+                    <button type="button" className={styles.small} onClick={() => setAsk(null)}>
+                      {t("trade.cancel")}
+                    </button>
+                  </span>
+                ) : (
+                  <span className={styles.stepper}>
+                    <button type="button" aria-label="-" disabled={max < 1 || n <= 1} onClick={() => setQty({ ...qty, [id]: n - 1 })}>
+                      −
+                    </button>
+                    <b>{max < 1 ? 0 : n}</b>
+                    <button type="button" aria-label="+" disabled={max < 1 || n >= max} onClick={() => setQty({ ...qty, [id]: n + 1 })}>
+                      +
+                    </button>
+                    <button type="button" className={styles.small} disabled={max < 1 || n >= max} onClick={() => setQty({ ...qty, [id]: max })}>
+                      {t("trade.max")}
+                    </button>
+                    <button type="button" className={styles.small} disabled={!open || max < 1 || !onTrade} onClick={() => setAsk({ op: sell ? "sell" : "buy", id, n })}>
+                      {t(sell ? "trade.sell" : "trade.buy", { price })}
+                    </button>
+                  </span>
+                )}
+                {max < 1 && why ? <small className={styles.dim}>{t(why)}</small> : full ? <small className={styles.dim}>{t(sell ? "trade.intakeFull" : "trade.soldOut")}</small> : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <small className={styles.dim}>{t("trade.footer")}</small>
+    </>
+  );
 }
 
 interface Props extends TownhallSectionProps {
@@ -132,7 +268,7 @@ export function treasuryOf(store: Record<string, number>): { total: number; top:
   return { total, top: rows.slice(0, 5) };
 }
 
-export default function KingdomTownhall({ world, site, onUse, emoji, onClose }: Props) {
+export default function KingdomTownhall({ world, site, onUse, onTrade, emoji, onClose }: Props) {
   const t = useTranslations("kingdom");
   const [tab, setTab] = useState<TownhallTabId>("overview");
   const def = SITES[site];
@@ -181,7 +317,7 @@ export default function KingdomTownhall({ world, site, onUse, emoji, onClose }: 
   const goals = chDef ? chDef.goals.map((g) => world.goalProgress(g)) : [];
   const goalsDone = goals.filter((g) => g.done).length;
   const treasury = treasuryOf(world.store);
-  const sectionProps: TownhallSectionProps = { world, site, onUse };
+  const sectionProps: TownhallSectionProps = { world, site, onUse, onTrade };
 
   const overview = () => (
     <>
@@ -272,7 +408,7 @@ export default function KingdomTownhall({ world, site, onUse, emoji, onClose }: 
     if (id === "overview") return overview();
     if (id === "treasury") return treasuryTab();
     if (id === "diplomacy") return <TownhallDiplomacy {...sectionProps} />;
-    return <TownhallTrade {...sectionProps} />;
+    return <TownhallTrade {...sectionProps} emoji={emoji} />;
   };
 
   const cur = TOWNHALL_TABS.find((x) => x.id === tab) ?? TOWNHALL_TABS[0];

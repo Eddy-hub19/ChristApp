@@ -1,4 +1,5 @@
 import { CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
+import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
 import { FOREST_TRAIL } from './kingdom.map';
 import { BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
@@ -143,7 +144,7 @@ const PICK = 2;
 const BAG = 3;
 
 /** Результат `use`: ok - зроблено; bad - некоректний запит; far - далеко; poor - не вистачає ресурсів на складі; cap - склад/рюкзак повні; none - нема що переносити; cooldown; locked - не відкрито/не збудовано/глава. */
-export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked' | 'closed' | 'guard' | 'noammo' | 'held';
+export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked' | 'closed' | 'guard' | 'noammo' | 'held' | 'stock';
 export type Tools = [number, number, number, number];
 const RES_OF_NODE: Partial<Record<NodeKind, ResType>> = { tree: 'wood', rock: 'stone', bush: 'food', ore: 'iron' };
 const STORAGE_SITE = 1;
@@ -586,6 +587,8 @@ export interface PersistedRoom {
   lore?: number;
   /** Глава 28, королевство курочек: доставлено [дерево, камень, еда, железо], маска отремонтированных построек, отбито волн обороны, оборона завершена (1), торговое соглашение заключено (1). Нет в старых сохранениях. */
   hen?: { d: number[]; f: number; w: number; k: number; p: number };
+  /** Глава 28, торговля за слитки: период ассортимента, купленные партии по товарам, проданные партии, оборот в слитках. Нет в старых сохранениях. */
+  trade?: { p: number; b: number[]; s: number[]; v: number };
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
   mode?: KingdomMode;
   /** Спільний склад: код ресурсу -> кількість. Немає в старих збереженнях. */
@@ -763,6 +766,9 @@ export class KingdomRoom {
   private henAt = 0;
   private henJobs: { id: number; uid: string; until: number }[] = [];
   private lastHen = '';
+  /** Торговля с курочками (за слитки): период ассортимента (игровые сутки), купленные/проданные за период партии по товарам, оборот в слитках за всё время. */
+  shop = { p: 0, b: new Array<number>(TRADE_N).fill(0), s: new Array<number>(TRADE_N).fill(0), v: 0 };
+  private lastTrade = '';
   /** 1.2, этап 3Б: удочка (одна на королевство), лодка (максимум одна), был ли выход в плавание, найденные места (биты CLUES). */
   rod = false;
   cart?: LandCart;
@@ -1021,6 +1027,7 @@ export class KingdomRoom {
     }
     room.lore = typeof p.lore === 'number' && Number.isInteger(p.lore) ? p.lore & DIALOG_MASK : 0;
     room.restoreHen(p.hen);
+    room.restoreTrade(p.trade);
     room.syncHomes(true);
     // стражники, здоровье строений, проклятые волки (волки не сохраняются: проклятый житель возвращается волком в логове)
     room.nextGuardId = Math.max(p.nextGuard ?? 1, 1);
@@ -1117,6 +1124,7 @@ export class KingdomRoom {
       smelt: this.smelt.q || this.smelt.d ? { q: this.smelt.q, p: Math.round(this.smelt.p), d: this.smelt.d } : undefined,
       lore: this.lore || undefined,
       hen: this.hen.d.some((n) => n > 0) || this.hen.f || this.hen.w || this.hen.k || this.hen.p ? { d: [...this.hen.d], f: this.hen.f, w: this.hen.w, k: this.hen.k, p: this.hen.p } : undefined,
+      trade: this.shop.v > 0 || this.shop.b.some((n) => n > 0) || this.shop.s.some((n) => n > 0) ? { p: this.shop.p, b: [...this.shop.b], s: [...this.shop.s], v: this.shop.v } : undefined,
       mode: this.mode,
       store: { ...this.store },
       tools: [...this.tools],
@@ -1524,6 +1532,7 @@ export class KingdomRoom {
     this.stepSmelter(dt, T);
     this.stepGold(T);
     this.stepHen(T);
+    this.stepTrade();
     if (T >= this.clueAt) this.stepClues(T);
     this.stepRaid(T);
     this.stepSiege(T);
@@ -1956,6 +1965,96 @@ export class KingdomRoom {
     if (op === 'fix') return this.henFix(p, a);
     if (op === 'start') return this.henStart(p);
     return 'bad';
+  }
+
+  // ---------------------------------------------------------------- глава 28: международная торговля (слитки)
+
+  /** Загрузка лавки: мусор отбрасывается, счётчики зажаты в пределах запасов/лимитов, без соглашения лавка пуста. Период сверяется с часами при первом тике. */
+  private restoreTrade(t: PersistedRoom['trade']) {
+    if (!t || typeof t !== 'object' || !this.hen.p) return;
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
+    const b = Array.isArray(t.b) ? t.b : [];
+    const s = Array.isArray(t.s) ? t.s : [];
+    this.shop.p = num(t.p);
+    this.shop.b = TRADE_GOODS.map((g, i) => Math.min(g.stock, num(b[i])));
+    this.shop.s = TRADE_GOODS.map((g, i) => Math.min(g.intake, num(s[i])));
+    this.shop.v = Math.min(num(t.v), 1_000_000_000);
+  }
+
+  /** Новый период - ассортимент обновлён: запасы и лимиты приёма восстановлены. Возвращает true, если период сменился. */
+  private tradeSync(): boolean {
+    const period = tradePeriodOf(this.clock());
+    if (this.shop.p === period) return false;
+    this.shop.p = period;
+    this.shop.b.fill(0);
+    this.shop.s.fill(0);
+    this.dirty = true;
+    return true;
+  }
+
+  /** Состояние лавки для клиента: [период, оборот, куплено по товарам..., продано по принимаемым товарам...]. Какие редкие товары в наличии - клиент считает из (seed, период). */
+  tradeRow(): number[] {
+    return [this.shop.p, this.shop.v, ...this.shop.b, ...TRADE_SELLABLE.map((i) => this.shop.s[i])];
+  }
+
+  private emitTrade() {
+    const row = this.tradeRow();
+    const key = row.join(',');
+    if (key === this.lastTrade) return;
+    this.lastTrade = key;
+    this.emit('Ts', ...row);
+  }
+
+  private stepTrade() {
+    if (!this.hen.p) return;
+    if (this.tradeSync()) this.emitTrade();
+  }
+
+  private nearTrade(p: Player): boolean {
+    const def = SITES[TOWNHALL_SITE];
+    if (this.sites[TOWNHALL_SITE]?.built && Math.hypot(def.x - p.x, def.y - p.y) <= this.reach(TOWNHALL_SITE) + 20) return true;
+    return this.nearKing(p);
+  }
+
+  /**
+   * Сделка с курочками: `['buy'|'sell', товар, партий]`. Только после торгового соглашения (глава 28). Всё в одном тике: цена, запас, лимит, слитки,
+   * вместимость склада перепроверяются здесь; при отказе ничего не меняется (слитки не теряются). Слитки не продаются, рубины не участвуют.
+   */
+  tradeAct(uid: string, op: unknown, id: unknown, qty: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0 || p.flyUntil > 0) return 'bad';
+    if (this.chapter < HEN.chapter || !this.hen.p) return 'locked';
+    if ((op !== 'buy' && op !== 'sell') || typeof id !== 'number' || !Number.isInteger(id) || id < 0 || id >= TRADE_N) return 'bad';
+    if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 1 || qty > TRADE_MAX_QTY) return 'bad';
+    if (!this.nearTrade(p)) return 'far';
+    this.tradeSync();
+    const g = TRADE_GOODS[id];
+    if (!this.codeUnlocked(g.code) || g.code === TRADE_CURRENCY || g.code === GOLD.code) return 'locked';
+    const units = qty * g.lot;
+    if (op === 'buy') {
+      if (!tradeInStock(this.seed, this.shop.p, id) || this.shop.b[id] + qty > g.stock) return 'stock';
+      const cost = qty * g.buy;
+      if ((this.store[TRADE_CURRENCY] ?? 0) < cost) return 'poor';
+      if (this.storeTotal() - cost + units > this.storeCap()) return 'cap';
+      this.setStore(TRADE_CURRENCY, (this.store[TRADE_CURRENCY] ?? 0) - cost);
+      this.setStore(g.code, (this.store[g.code] ?? 0) + units);
+      this.shop.b[id] += qty;
+      this.shop.v += cost;
+    } else {
+      if (g.sell < 1) return 'bad';
+      if (this.shop.s[id] + qty > g.intake) return 'stock';
+      if ((this.store[g.code] ?? 0) < units) return 'poor';
+      const gain = qty * g.sell;
+      if (this.storeTotal() - units + gain > this.storeCap()) return 'cap';
+      this.setStore(g.code, (this.store[g.code] ?? 0) - units);
+      this.setStore(TRADE_CURRENCY, (this.store[TRADE_CURRENCY] ?? 0) + gain);
+      this.shop.s[id] += qty;
+      this.shop.v += gain;
+    }
+    this.dirty = true;
+    this.emit('Td', this.slotIndex(p), op === 'buy' ? 0 : 1, id, qty);
+    this.emitTrade();
+    return 'ok';
   }
 
   /** Королевство курочек за тик: встреча с королём, работы по ремонту, оборона, соглашение. */
@@ -6791,6 +6890,7 @@ export class KingdomRoom {
       zn: this.zones.map((z) => [z[0], z[1]]),
       smelt: this.smeltRow(),
       hn: this.henRow(),
+      tr: this.hen.p ? this.tradeRow() : undefined,
       storeCap: this.storeCap(),
       tools: [...this.tools],
       speed: KINGDOM.player.speed * (this.players[this.slotOf(uid)]?.speedMul ?? 1),

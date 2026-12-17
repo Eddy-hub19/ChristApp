@@ -68,11 +68,13 @@ interface Props {
   world: KingdomWorld;
   site: number;
   onUse: (site: number, op: string, a?: string | number, b?: string | number) => void;
+  /** Сделка с курочками за слитки (вкладка «Торговля» ратуши). */
+  onTrade?: (op: "buy" | "sell", id: number, qty: number) => void;
   onClose: () => void;
 }
 
 /** Мелкая контекстная панель здания (без интерьеров): склад, отдых в доме, кузница, улучшение. Состояние читаем из мира 4 раза в секунду. */
-export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
+export default function KingdomPanel({ world, site, onUse, onTrade, onClose }: Props) {
   const t = useTranslations("kingdom");
   const locale = useLocale();
   const [nowMs, setNowMs] = useState(0);
@@ -95,7 +97,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const st = world.sites[site];
   if (!def || !st) return null;
   // Великая ратуша: у площадки - оплата со склада, после постройки - вкладки (обзор, казна, дипломатия, торговля)
-  if (def.type === "townhall") return st.built || (STORE_BUILT.includes(def.type) && def.chapter <= world.chapter) ? <KingdomTownhall world={world} site={site} onUse={onUse} emoji={RES_EMOJI} onClose={onClose} /> : null;
+  if (def.type === "townhall") return st.built || (STORE_BUILT.includes(def.type) && def.chapter <= world.chapter) ? <KingdomTownhall world={world} site={site} onUse={onUse} onTrade={onTrade} emoji={RES_EMOJI} onClose={onClose} /> : null;
   // плавильня: у площадки - оплата со склада одним действием
   if (def.type === "smelter" && !st.built) {
     if (def.chapter > world.chapter) return null;

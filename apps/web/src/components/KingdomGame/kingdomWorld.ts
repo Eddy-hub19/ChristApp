@@ -3,6 +3,7 @@ import type { BeastSfx } from "./kingdomBeastSound";
 import type { MountainSfx } from "./kingdomMountainSound";
 import type { HenSfx } from "./kingdomHenSound";
 import { EMOTE } from "./kingdomEmotes";
+import { TRADE_GOODS, TRADE_N, TRADE_SELLABLE, tradeInStock } from "./kingdomTrade";
 import { swingLift, type WorkPose } from "./kingdomTools";
 import {
   CLOCK,
@@ -246,6 +247,8 @@ export interface WelcomeMsg {
   smelt?: number[];
   /** Глава 28: [доставлено дерево, камень, еда, железо, маска ремонта, отбито волн, состояние обороны, соглашение, волков осталось, волн всего]. */
   hn?: number[];
+  /** Глава 28: состояние лавки [период, оборот, куплено по товарам..., продано по принимаемым...]. Есть только после соглашения. */
+  tr?: number[];
   /** Интерьерные зоны: [маска открытых участков, маска осмотренных точек] по зонам. */
   zn?: number[][];
   /** Пещерные противники шахты [id, вид, x, y, hp, угол°, режим]. */
@@ -665,7 +668,8 @@ export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: num
   | { kind: "henFixed"; id: number }
   | { kind: "henFixFailed"; id: number }
   | { kind: "henDefense"; state: number; wave: number; total: number }
-  | { kind: "henPact" };
+  | { kind: "henPact" }
+  | { kind: "tradeDeal"; slot: number; dir: number; id: number; qty: number };
 
 const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i", apple: "a", pear: "p", berry: "b" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
@@ -826,6 +830,35 @@ export class KingdomWorld {
   /** Когда последний раз что-то передали королю (локальные мс): король радуется. */
   henGaveAt = -1e9;
   onHenSfx?: (name: HenSfx, x: number, y: number) => void;
+  /** Глава 28, лавка курочек (за слитки): период ассортимента, оборот в слитках, куплено партий по товарам, продано партий по принимаемым товарам. */
+  shop = { p: 0, v: 0, b: TRADE_GOODS.map(() => 0), s: TRADE_GOODS.map(() => 0) };
+  private setShop(a: number[]) {
+    const n = (i: number) => Math.max(0, Math.floor(Number(a[i])) || 0);
+    this.shop = {
+      p: n(0),
+      v: n(1),
+      b: TRADE_GOODS.map((g, i) => Math.min(g.stock, n(2 + i))),
+      s: TRADE_GOODS.map((g, i) => {
+        const k = TRADE_SELLABLE.indexOf(i);
+        return k < 0 ? 0 : Math.min(g.intake, n(2 + TRADE_N + k));
+      }),
+    };
+  }
+  /** Сколько партий товара ещё можно купить сейчас (0 - нет в наличии или распродано). */
+  tradeStockLeft(id: number): number {
+    const g = TRADE_GOODS[id];
+    if (!g || !tradeInStock(this.seed, this.shop.p, id)) return 0;
+    return Math.max(0, g.stock - this.shop.b[id]);
+  }
+  /** Сколько партий товара лавка ещё готова принять от нас. */
+  tradeIntakeLeft(id: number): number {
+    const g = TRADE_GOODS[id];
+    return g && g.sell > 0 ? Math.max(0, g.intake - this.shop.s[id]) : 0;
+  }
+  /** Торговля открыта: глава 28 и торговое соглашение. */
+  get tradeOpen(): boolean {
+    return this.chapter >= HEN.chapter && !!this.hen.pact;
+  }
   private setHen(a: number[]) {
     const n = (i: number) => Math.max(0, Number(a[i]) | 0);
     this.hen = { d: [n(0), n(1), n(2), n(3)], fix: n(4), waves: n(5), def: n(6), pact: n(7) ? 1 : 0, left: n(8), total: n(9) || HEN.defense.waves.length };
@@ -916,7 +949,11 @@ export class KingdomWorld {
   /** Когда река разлилась на глазах (мс клиента); 0 - вода уже была при входе. */
   riverAt = 0;
 
+  /** Seed королевства: по нему считается ротация редких товаров лавки. */
+  seed = 0;
+
   constructor(w: WelcomeMsg, now: number) {
+    this.seed = w.seed;
     this.map = generateMap(w.seed);
     this.mushSpots = mushroomSpots(this.map.nodes);
     this.herbSpots = herbSpots(this.map.nodes);
@@ -957,6 +994,7 @@ export class KingdomWorld {
     (w.gold ?? []).slice(0, this.goldRes.length).forEach((g, i) => this.setGold(i, Number(g?.[0]), Number(g?.[1]), now));
     this.setSmelt(w.smelt ?? [0, 0, 0], now);
     if (Array.isArray(w.hn)) this.setHen(w.hn);
+    if (Array.isArray(w.tr)) this.setShop(w.tr);
     this.caveMobs.clear();
     this.applyCave(w.cm ?? [], now);
     this.popCapServer = w.popCap ?? 0;
@@ -2621,6 +2659,14 @@ export class KingdomWorld {
           this.onHenSfx?.("fanfare", HEN.king.x, HEN.king.y);
         }
         if (h.def === 2 && was.def !== 2) this.onHenSfx?.("alarm", HEN.center.x, HEN.center.y);
+        break;
+      }
+      case "Ts":
+        this.setShop((e as number[]).slice(1));
+        break;
+      case "Td": {
+        const [, slot, dir, id, qty] = e as number[];
+        this.onNote?.({ kind: "tradeDeal", slot, dir, id, qty });
         break;
       }
       case "Hg": {

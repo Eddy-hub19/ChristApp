@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import ru from "../../../messages/ru.json";
 import ua from "../../../messages/ua.json";
 import en from "../../../messages/en.json";
+import { TRADE_GOODS } from "./kingdomTrade";
 import { CAMPAIGN_DONE, CHAPTERS, DIALOGS, HEN, HEN_RES, INTERIORS, SITES, STORE_BUILT, STORE_RES, TERRITORIES, TOOL_KEYS, type GoalDef } from "./kingdomMap";
 
 const LOCALES = { ru, ua, en } as const;
@@ -28,6 +29,14 @@ const HEN_KEYS: string[] = [
   ...["title", "help", "deliveries", "delivered", "confirm", "yes", "cancel", "all", "give", "stock", "repairs", "fixed", "fixing", "fix", "goNear", "defense", "defense_done", "defense_wave", "defense_prep", "defense_ready", "defense_locked", "defenseStart", "pactYes", "pactNo", "open", "fixBtn", "banner"].map((k) => `hen.${k}`),
   ...HEN_RES.map((r) => `hen.res.${r}`),
   ...HEN.repairs.map((o) => `hen.repair.${o.id}`),
+  /** Международная торговля, дипломатия (оборот, статус), ошибки и тосты. */
+  ...["title", "balance", "refresh", "refreshHint", "rareHint", "sellHint", "empty", "stock", "intake", "max", "buy", "sell", "confirmBuy", "confirmSell", "yes", "cancel", "soldOut", "intakeFull", "noGoods", "noGold", "noRoom", "footer"].map((k) => `trade.${k}`),
+  ...["buy", "sell", "rare"].map((k) => `trade.tab.${k}`),
+  ...["bad", "far", "poor", "cap", "stock", "locked"].map((k) => `trade.err.${k}`),
+  ...TRADE_GOODS.filter((g) => g.rare).map((g) => `trade.hint.${g.code}`),
+  ...TRADE_GOODS.map((g) => `res.${g.code}`),
+  "use.stock", "toast.tradeBuy", "toast.tradeSell", "townhall.hen.turnover", "townhall.hen.partner", "townhall.hen.event.trade",
+  ...[0, 1, 2, 3].map((n) => `townhall.hen.status.${n}`),
 ];
 
 function visibleKeys(): string[] {

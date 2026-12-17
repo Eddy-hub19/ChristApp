@@ -3656,7 +3656,9 @@
       "henDefenseWave": "Wave {n} of {total}",
       "henDefenseDone": "The kingdom is defended!",
       "henDefenseReset": "Defense failed. Try again.",
-      "henPact": "Trade pact made"
+      "henPact": "Trade pact made",
+      "tradeBuy": "Bought {n} × {name} for {price} 🥇",
+      "tradeSell": "Sold {n} × {name} for {price} 🥇"
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -4118,6 +4120,51 @@
       "next": "Next",
       "done": "Got it"
     },
+    "trade": {
+      "title": "International trade",
+      "balance": "Gold ingots: {n}",
+      "refresh": "assortment updates in {time}",
+      "refreshHint": "The assortment and limits refresh every in-game day",
+      "tab": {
+        "buy": "Buy",
+        "sell": "Sell",
+        "rare": "Rare goods"
+      },
+      "rareHint": "Rare goods: {n} items in stock, the selection changes with each update.",
+      "sellHint": "The Chickens pay in ingots, but far less than they charge. Ingots themselves are never bought.",
+      "empty": "Nothing to show right now.",
+      "stock": "In stock: {n}/{max}",
+      "intake": "They take: {n}/{max}",
+      "max": "Max",
+      "buy": "Buy for {price} 🥇",
+      "sell": "Sell for {price} 🥇",
+      "confirmBuy": "Buy {n} × {name} for {price} ingots?",
+      "confirmSell": "Sell {n} × {name} for {price} ingots?",
+      "yes": "Confirm",
+      "cancel": "Cancel",
+      "soldOut": "Sold out until the next update",
+      "intakeFull": "They won't take more until the next update",
+      "noGoods": "Not enough goods in storage",
+      "noGold": "Not enough gold ingots",
+      "noRoom": "Not enough room in storage",
+      "footer": "Only gold ingots are used for trade. Prices do not change with trust.",
+      "err": {
+        "bad": "Can't trade right now",
+        "far": "Go closer to the Town Hall or the Hen King",
+        "poor": "Not enough ingots or goods in storage",
+        "cap": "Not enough room in storage",
+        "stock": "Out of stock or the limit is reached until the next update",
+        "locked": "Trade opens after the pact with the Chicken Kingdom"
+      },
+      "hint": {
+        "K": "First-aid kit: heals a lot",
+        "D": "Healing tonic",
+        "Y": "Bandage",
+        "x": "Fish soup: very filling",
+        "z": "Cauldron for the campfire",
+        "n": "Bundle of arrows"
+      }
+    },
     "hen": {
       "title": "Hen King",
       "help": "Deliver supplies from the shared warehouse, repair buildings and defend the kingdom from wolves.",
@@ -4184,7 +4231,7 @@
         "trade": "International trade"
       },
       "lockedPact": "Opens after the pact with the Chicken Kingdom",
-      "lockedTrade": "Trade opens later: trade routes come first",
+      "lockedTrade": "Trade opens after the pact with the Chicken Kingdom",
       "hen": {
         "title": "Chicken Kingdom",
         "trust": "Trust",
@@ -4193,6 +4240,14 @@
         "unsigned": "Not made",
         "history": "Relations history",
         "historyEmpty": "No events yet.",
+        "turnover": "Trade turnover (ingots)",
+        "partner": "Trade partner status",
+        "status": {
+          "0": "No trade yet",
+          "1": "Trade partner",
+          "2": "Reliable partner",
+          "3": "Honored partner"
+        },
         "event": {
           "met": "Met the king",
           "delivered_w": "Wood delivered",
@@ -4204,7 +4259,8 @@
           "fixed_2": "Well repaired",
           "defended": "Kingdom defended from wolves",
           "pact": "Trade pact made",
-          "legend": "The king told the legend of the ancients"
+          "legend": "The king told the legend of the ancients",
+          "trade": "Trade started"
         }
       }
     },
@@ -4311,7 +4367,8 @@
       "closed": "The market is closed right now (open 8:00-23:00)",
       "noammo": "Out of arrows",
       "guard": "Lower the shield first",
-      "held": "Someone is using the boats"
+      "held": "Someone is using the boats",
+      "stock": "Out of stock or limit reached"
     },
     "panel": {
       "useHint": "Tap the button to interact",
