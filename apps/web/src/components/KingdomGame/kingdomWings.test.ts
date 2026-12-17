@@ -51,3 +51,31 @@ describe("индикатор набора (мир)", () => {
     expect(w.typing.has(0)).toBe(false);
   });
 });
+
+describe("анимация добычи", () => {
+  it("swingLift: удар в начале цикла, замах наверху, плавный возврат", async () => {
+    const { swingLift } = await import("./kingdomTools");
+    expect(swingLift(0)).toBe(0);
+    expect(swingLift(1)).toBeCloseTo(0, 6);
+    expect(swingLift(0.8)).toBeCloseTo(1, 6);
+    for (let u = 0; u < 1; u += 0.01) expect(Math.abs(swingLift(u + 0.01) - swingLift(u))).toBeLessThan(0.2);
+  });
+
+  it("workPose: инструмент виден между ударами, исчезает после остановки, боя или ухода", async () => {
+    const { KingdomWorld } = await import("./kingdomWorld");
+    const w = Object.create(KingdomWorld.prototype) as any;
+    const p: any = { online: true, hp: 10, boat: 0, cart: 0, flying: false, sit: 0, swingAt: -1e9, shotAt: -1e9, guard: false, moving: false, x: 0, y: 0, workKind: 0, workAt: -1e9, workStart: -1e9, workPeriod: 500, workX: 30, workY: 0 };
+    expect(w.workPose(p, 0)).toBeNull();
+    w.startWork(p, 1, 30, 0, 1000);
+    expect(w.workPose(p, 1250)?.kind).toBe(1);
+    w.startWork(p, 1, 30, 0, 1500);
+    expect(p.workPeriod).toBeCloseTo(500, 0);
+    expect(w.workPose(p, 1500 + 500 * 1.4 + 300)).toBeNull();
+    p.swingAt = 1700;
+    expect(w.workPose(p, 1800)).toBeNull();
+    p.swingAt = -1e9;
+    p.moving = true;
+    p.x = 400;
+    expect(w.workPose(p, 1800)).toBeNull();
+  });
+});

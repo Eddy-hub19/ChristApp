@@ -29,10 +29,10 @@ import {
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
-import { CART, RES_FOX, SITE_STORAGE, WINGS } from "./kingdomMap";
+import { CART, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
 import { CAMP, CAMPAIGN_DONE, CHAPTERS, FRUIT_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
-import { playBeastAt } from "./kingdomBeastSound";
+import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
 import { disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
@@ -410,6 +410,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     well: t("buildings.well"),
     dock: t("buildings.dock"),
     garden: t("buildings.garden"),
+    armory: t("buildings.armory"),
   };
   useHintRef.current = t("panel.useHint");
   const worldRef = useRef<KingdomWorld | null>(null);
@@ -419,6 +420,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const keysRef = useRef(new Set<string>());
   const joyRef = useRef<{ id: number; bx: number; by: number } | null>(null);
   const toastId = useRef(0);
+  const roomCodeRef = useRef("");
   const autoJoined = useRef(false);
 
   const say = useCallback((text: string) => setToast({ text, id: ++toastId.current }), []);
@@ -456,6 +458,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (n.kind === "built") say(t("toast.built", { name: t(`buildings.${SITES[n.site].type}`) }));
       else if (n.kind === "upgraded") say(t("toast.upgraded", { name: t(`buildings.${SITES[n.site].type}`), level: n.level }));
       else if (n.kind === "territory") say(t("toast.territory"));
+      else if (n.kind === "river") {
+        say(t("toast.river"));
+        try {
+          localStorage.setItem(`kingdom.river.${roomCodeRef.current}`, "1");
+        } catch {
+          /* приватный режим */
+        }
+      }
       else if (n.kind === "bossDown") say(t("toast.bossDown"));
       else if (n.kind === "chapter") {
         const finished = Math.min(n.chapter - 1, CAMPAIGN_DONE - 1);
@@ -565,6 +575,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           world.onNote = onNote;
           world.onSfx = (n) => playSfx(n);
           world.onBeastSfx = (n, x, y) => playBeastAt(n, world, x, y);
+          world.onSfxAt = (n, x, y) => playSfxAt(n, world, x, y);
           world.onCampSfx = (n, x, y) => playCampAt(n, world, x, y);
           worldRef.current = world;
           // личная настройка автодобычи хранится на устройстве и применяется к каждому королевству
@@ -586,7 +597,19 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setPanelSite(null);
           setPhase("playing");
           setScreen("world");
+          roomCodeRef.current = w.code;
           if (re) say(t("toast.reconnected"));
+          else if (w.chapter >= RIVER.chapter) {
+            // королевство, где река разлилась раньше: короткое сообщение один раз на устройство
+            try {
+              if (!localStorage.getItem(`kingdom.river.${w.code}`)) {
+                localStorage.setItem(`kingdom.river.${w.code}`, "1");
+                say(t("toast.river"));
+              }
+            } catch {
+              /* приватный режим */
+            }
+          }
         },
         onVoice: (m) => voice.onSignal(m),
         onPerks: (m) => worldRef.current?.applyPerks(m),

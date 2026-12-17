@@ -517,3 +517,34 @@
   background: rgba(74, 51, 34, 0.8);
   border-color: rgba(120, 180, 230, 0.7);
 }
+
+/* Оружейная: компактные строки «название + счётчики | кнопки». */
+.armRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.armInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 120px;
+}
+
+.armBtns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.armBtnsFull {
+  flex: 1 1 100%;
+  justify-content: flex-end;
+}

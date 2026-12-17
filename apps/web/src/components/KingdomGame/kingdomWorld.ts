@@ -1,6 +1,7 @@
 import type { Sfx } from "./kingdomSound";
 import type { BeastSfx } from "./kingdomBeastSound";
 import { EMOTE } from "./kingdomEmotes";
+import { swingLift, type WorkPose } from "./kingdomTools";
 import {
   CLOCK,
   dayOf,
@@ -24,7 +25,8 @@ import {
   moveCart,
   FRUIT_HEAL,
   NEEDS,
-  distToWater,
+  nearestWater,
+  RIVER,
   FISH,
   SOLID_RADIUS,
   reachOf,
@@ -179,6 +181,8 @@ export interface WelcomeMsg {
   chapter: number;
   cap: number;
   speed: number;
+  /** Оружейная: луки, щиты, стрелы. */
+  armory?: [number, number, number];
   /** VIP-крылья: статус, надеты ли, остаток полёта и перезарядки (мс). */
   wings?: { vip: boolean; on: boolean; fly: number; cd: number };
   code: string;
@@ -314,6 +318,13 @@ export interface PlayerView {
   flying: boolean;
   flyAt: number;
   landAt: number;
+  /** Добыча: последний удар (мс клиента), начало серии, интервал между ударами, инструмент (1 топор, 2 кирка) и точка цели. Из события `h`, без отдельных пакетов. */
+  workAt: number;
+  workStart: number;
+  workPeriod: number;
+  workKind: number;
+  workX: number;
+  workY: number;
 }
 
 /** Костёр: состояние сервера на момент `syncAt` (мс клиента); топливо и варку досчитывают `campFuel` и `campCookMs`. */
@@ -403,7 +414,7 @@ export interface SiteView {
 
 /** Короткоживучі ефекти (частинки, плаваючі значки). Кількість обмежена. */
 export interface Fx {
-  kind: "chip" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop";
+  kind: "chip" | "dust" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop";
   x: number;
   y: number;
   /** Для fly: куди летить (світові координати). */
@@ -534,7 +545,7 @@ export interface CaptiveInfo {
 
 export const MAX_HP = 10;
 
-export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" } | { kind: "newResident"; kid: boolean } | { kind: "grownUp" }
+export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "river" } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" } | { kind: "newResident"; kid: boolean } | { kind: "grownUp" }
   | { kind: "grabbed"; id: number; lair: number }
   | { kind: "grabStopped" }
   | { kind: "delivered"; id: number; lair: number }
@@ -722,6 +733,8 @@ export class KingdomWorld {
   private walk: Rect[];
   /** Когда территория открылась (для анимации появления): id -> время. */
   territoryAt = new Map<number, number>();
+  /** Когда река разлилась на глазах (мс клиента); 0 - вода уже была при входе. */
+  riverAt = 0;
 
   constructor(w: WelcomeMsg, now: number) {
     this.map = generateMap(w.seed);
@@ -778,6 +791,7 @@ export class KingdomWorld {
     this.applyWolves(w.wolves, null);
     this.lastNow = now;
     this.applyWings(w.wings, now);
+    this.armory = w.armory ? [w.armory[0] | 0, w.armory[1] | 0, w.armory[2] | 0] : [0, 0, 0];
   }
 
   private setStats(a: number[]) {
@@ -1061,7 +1075,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -1089,6 +1103,8 @@ export class KingdomWorld {
   /** Свои покупки: скин, телосложение, скорость (клиентский прогноз берёт её же). */
   /** Состояние крыльев себя: VIP, надеты, остаток полёта и перезарядки (мс с момента `now`). */
   vip = false;
+  /** Оружейная: [луки, щиты, стрелы] (общие для королевства). */
+  armory: [number, number, number] = [0, 0, 0];
   private flapAt = 0;
   flyEndAt = 0;
   wingsCdAt = 0;
@@ -1369,6 +1385,31 @@ export class KingdomWorld {
     return this.map.nodes[i];
   }
 
+  /** Звук в точке мира (удар партнёра): громкость и панорама по расстоянию, считает слой звука. */
+  onSfxAt?: (s: Sfx, x: number, y: number) => void;
+
+  private startWork(p: PlayerView, kind: number, x: number, y: number, now: number) {
+    const gap = now - p.workAt;
+    if (gap > p.workPeriod * 1.4 + 200) p.workStart = now;
+    else p.workPeriod = Math.max(250, Math.min(1500, (p.workPeriod + gap) / 2));
+    p.workAt = now;
+    p.workKind = kind;
+    p.workX = x;
+    p.workY = y;
+  }
+
+  /** Поза добычи: инструмент виден, пока идут удары (с запасом на один цикл); бой, лодка, тележка, полёт и уход от цели его убирают. */
+  workPose(p: PlayerView, now: number): WorkPose | null {
+    if (!p.workKind || !p.online || p.hp <= 0 || p.boat || p.cart || p.flying || p.sit) return null;
+    const hold = p.workPeriod * 1.4 + 200;
+    const since = now - p.workAt;
+    if (since < 0 || since > hold) return null;
+    if (now - p.swingAt < 600 || now - p.shotAt < 600 || p.guard) return null;
+    if (p.moving && Math.hypot(p.workX - p.x, p.workY - p.y) > 90) return null;
+    const alpha = Math.min(1, (now - p.workStart) / 140 + 0.15, (hold - since) / 160);
+    return { kind: p.workKind as 1 | 2, k: swingLift(since / p.workPeriod), alpha: Math.max(0, alpha), ang: Math.atan2(p.workY - p.y, p.workX - p.x) };
+  }
+
   private pushFx(f: Fx) {
     if (this.fx.length >= MAX_FX) this.fx.shift();
     this.fx.push(f);
@@ -1383,12 +1424,18 @@ export class KingdomWorld {
         this.res[idx] = left;
         this.shake.set(idx, now + 260);
         const code = RES_OF_KIND[n.kind];
-        for (let k = 0; k < 3; k++) {
-          this.pushFx({ kind: "chip", x: n.x, y: n.y, vx: (Math.random() - 0.5) * 90, vy: (Math.random() - 0.5) * 90, born: now, life: 500, code });
-        }
+        const tool = n.kind === "tree" ? 1 : n.kind === "rock" || n.kind === "ore" ? 2 : 0;
         const p = this.players[slot];
+        if (tool && p) this.startWork(p, tool, n.x, n.y, now);
+        const chips = tool === 1 ? 5 : tool === 2 ? 4 : 3;
+        for (let k = 0; k < chips; k++) {
+          this.pushFx({ kind: "chip", x: n.x, y: n.y, vx: (Math.random() - 0.5) * 110, vy: (Math.random() - 0.5) * 110, born: now, life: 520, code, n: k });
+        }
+        if (tool === 2) this.pushFx({ kind: "dust", x: n.x, y: n.y, vx: 0, vy: 0, born: now, life: 520, code });
         if (p) this.pushFx({ kind: "fly", x: n.x, y: n.y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now, life: 320, code });
-        if (slot === this.you) this.onSfx?.(n.kind === "tree" ? "chop" : n.kind === "rock" || n.kind === "ore" ? "mine" : "fruit");
+        const sfx = n.kind === "tree" ? "chop" : n.kind === "rock" || n.kind === "ore" ? "mine" : "fruit";
+        if (slot === this.you) this.onSfx?.(sfx);
+        else if (tool) this.onSfxAt?.(sfx, n.x, n.y);
         break;
       }
       case "n":
@@ -1463,6 +1510,10 @@ export class KingdomWorld {
         this.chapter = e[1] as number;
         if (e.length >= 7) this.life = { kills: e[2] as number, resc: e[3] as number, trades: e[4] as number, grown: e[5] as number, waves: e[6] as number };
         this.onSfx?.("chapter");
+        if (prev < RIVER.chapter && this.chapter >= RIVER.chapter && prev > 0) {
+          this.riverAt = now;
+          this.onNote?.({ kind: "river" });
+        }
         this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen);
         for (const t of TERRITORIES) {
           if (t.chapter > prev && t.chapter <= this.chapter) {
@@ -1691,6 +1742,9 @@ export class KingdomWorld {
         if (p) p.guard = e[2] === 1;
         break;
       }
+      case "Ay":
+        this.armory = [(e[1] as number) | 0, (e[2] as number) | 0, (e[3] as number) | 0];
+        break;
       case "Ty": {
         const slot = e[1] as number;
         const mode = e[2] as number;
@@ -2285,14 +2339,14 @@ export class KingdomWorld {
           const align = Math.max(0.25, Math.cos(Math.min(Math.abs(da), Math.PI / 2)));
           const sp = BOAT.speed * this.inputPw * align * dt;
           const obstacles = boatObstacles(this.chapter, !!this.sites[DOCK_SITE]?.built);
-          [p.x, p.y] = moveBoat(obstacles, p.x, p.y, p.x + Math.cos(this.boatAng) * sp, p.y + Math.sin(this.boatAng) * sp);
+          [p.x, p.y] = moveBoat(obstacles, p.x, p.y, p.x + Math.cos(this.boatAng) * sp, p.y + Math.sin(this.boatAng) * sp, this.chapter);
           p.ang = this.boatAng;
           p.moving = true;
           const ex = p.tx - p.x;
           const ey = p.ty - p.y;
           if (Math.hypot(ex, ey) > 40) {
             const k = 1 - Math.exp(-dt * 3);
-            [p.x, p.y] = moveBoat(obstacles, p.x, p.y, p.x + ex * k, p.y + ey * k);
+            [p.x, p.y] = moveBoat(obstacles, p.x, p.y, p.x + ex * k, p.y + ey * k, this.chapter);
           }
         } else {
           p.moving = false;
@@ -2748,7 +2802,7 @@ export class KingdomWorld {
   /** Есть удочка и вода рядом: с берега, причала или лодки. */
   canFish(): boolean {
     const p = this.me;
-    return !!p && !p.cart && this.rod && p.hp > 0 && distToWater(p.x, p.y) <= FISH.range - 5;
+    return !!p && !p.cart && this.rod && p.hp > 0 && nearestWater(this.chapter, p.x, p.y).d <= FISH.range - 5;
   }
 
   get stored(): number {

@@ -103,7 +103,7 @@ export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory';
 
 export interface SiteDef {
   id: number;
@@ -143,7 +143,11 @@ export const SITES: readonly SiteDef[] = [
   { id: 15, type: 'dock', x: 1330, y: 1520, cost: { wood: 20, stone: 8 }, chapter: 17, territory: 0 },
   /** 1.2, этап 3В: огород (грядки вокруг площадки) в свободном углу острова. */
   { id: 16, type: 'garden', x: 1390, y: 1290, cost: { wood: 18, stone: 6 }, chapter: 22, territory: 0 },
+  { id: 17, type: 'armory', x: 1860, y: 1350, cost: { wood: 20, stone: 10, iron: 5 }, chapter: 24, territory: 3 },
 ];
+/** Оружейная (после главы 23): общий склад щитов, луков и стрел королевства; стоит рядом с кузницей на её острове. */
+export const ARMORY_SITE = 17;
+export const ARMORY = { maxBows: 12, maxShields: 12, maxArrows: 200 } as const;
 export const GARDEN_SITE = 16;
 export const WELL_SITE = 14;
 export const DOCK_SITE = 15;
@@ -152,7 +156,7 @@ export const DOCK_SITE = 15;
 export const MAX_LEVEL = 3;
 /** Склад прокачивается до 5 уровня (1.2); остальные здания по-прежнему до `MAX_LEVEL`. */
 export const STORAGE_MAX_LEVEL = 5;
-export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : MAX_LEVEL);
+export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' ? 1 : MAX_LEVEL);
 
 /** Цена уровней склада 4 и 5 (уровни 2-3 считаются по общей формуле, как раньше). */
 const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
@@ -748,6 +752,7 @@ export const SOLID_RADIUS: Record<BuildingType, number> = {
   well: 40,
   dock: 30,
   garden: 40,
+  armory: 66,
 };
 
 /** Режим гри: одиночна (один гравець) або кооператив (двоє). */
@@ -766,6 +771,41 @@ export function scaled(n: number, solo: boolean): number {
 export const WINGS = { speedMul: 2.5, maxMs: 15000, cooldownMs: 40000, margin: 300 } as const;
 
 export const NAV: Rect[] = [{ x0: 1100, y0: 1625, x1: 1740, y1: 2690 }];
+
+/**
+ * Разлив реки (после главы 17): вода заполняет промежутки между островами и обходит открытые острова полосой `halo`.
+ * Геометрия выводится из `TERRITORIES` и главы (флагов в сохранении нет): старые королевства получают сеть сами. Клиент считает так же.
+ */
+export const RIVER = {
+  chapter: 18,
+  halo: 200,
+  /** Запас вокруг настила моста, куда лодка не заходит (мост стоит над водой, под ним не проплыть). */
+  bridgeClear: 40,
+  /** Запас вокруг мини-причала при плавании. */
+  landingClear: 30,
+} as const;
+
+/** Мини-причалы на берегах новой водной сети: настил выходит от края острова в воду; в заборе остаётся проём. */
+export interface Landing {
+  id: number;
+  territory: number;
+  edge: 'n' | 'e' | 's' | 'w';
+  /** Координата вдоль края (x для n/s, y для e/w). */
+  at: number;
+}
+export const LANDING = { len: 84, half: 26, walkHalf: 16, gap: 36 } as const;
+export const LANDINGS: readonly Landing[] = [
+  { id: 0, territory: 0, edge: 'e', at: 820 }, // деревня, рынок
+  { id: 1, territory: 0, edge: 'e', at: 1290 }, // огород
+  { id: 2, territory: 2, edge: 'e', at: 2040 }, // ферма
+  { id: 3, territory: 4, edge: 'w', at: 2040 }, // фруктовые деревья
+  { id: 4, territory: 1, edge: 'w', at: 360 },
+  { id: 5, territory: 3, edge: 'w', at: 1120 },
+  { id: 6, territory: 5, edge: 's', at: 2800 },
+  { id: 7, territory: 6, edge: 's', at: 2800 },
+  { id: 8, territory: 7, edge: 'e', at: 3000 },
+  { id: 9, territory: 8, edge: 'w', at: 3760 },
+];
 /** Причал: настил идёт от берега в воду вдоль оси y (x = `x`), по нему можно ходить (см. `walkRects`). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
 export const FOX_PIER = { x: 1500, y0: 2614, y1: 2756, half: 26, walkHalf: 16, shore: 2700, territory: 7, direction: -1 } as const;

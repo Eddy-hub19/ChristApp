@@ -1,8 +1,9 @@
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
-import { drawBanks, drawFishing, drawPierLantern, drawWater } from "./kingdomWater";
+import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater } from "./kingdomWater";
 import { drawWings, wingPose } from "./kingdomWings";
+import { drawTool } from "./kingdomTools";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank } from "./kingdomBoat";
 import { drawCart } from "./kingdomCart";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
@@ -11,10 +12,10 @@ import { cageFront, cageOccupied as cageOccupiedAny, pieceActive, structPieces, 
 import { drawFox, drawGarden, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
-  barracksSprite, wellSprite, dockSprite, gardenSprite,
+  barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite,
   lairSprite,
   bridgeSprite,
   pierSprite,
@@ -28,6 +29,7 @@ import {
   forgeSprite,
   houseSprite,
   islandSprite,
+  landingSprite,
   oreSprite,
   resIcon,
   rockSprite,
@@ -68,6 +70,9 @@ interface Assets {
   bridges: (Layer | null)[];
   piers: [Layer, Layer];
   homePier: boolean;
+  /** Остров нарисован с проёмами под причалы разлива. */
+  islandRiver: boolean[];
+  landings: (Layer | null)[];
   trees: Sprite[];
   stump: Sprite;
   rocks: Sprite[];
@@ -143,6 +148,8 @@ export class KingdomRenderer {
       bridges: TERRITORIES.map((t) => (t.bridge ? bridgeSprite(t.id) : null)),
       piers: [pierSprite(PIER), pierSprite(FOX_PIER)],
       homePier: false,
+      islandRiver: TERRITORIES.map(() => false),
+      landings: LANDINGS.map(() => null),
       trees: [0, 1, 2].map(treeSprite),
       stump: stumpSprite(),
       rocks: [0, 1].map(rockSprite),
@@ -163,6 +170,7 @@ export class KingdomRenderer {
         well: wellSprite(),
         dock: dockSprite(),
         garden: gardenSprite(),
+        armory: armorySprite(),
       },
       lair: lairSprite(),
       icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l"].map((c) => [c, resIcon(c)])),
@@ -226,6 +234,7 @@ export class KingdomRenderer {
     c.fillStyle = this.bg ?? "#bfe6f7";
     c.fillRect(0, 0, this.W, this.H);
     this.clouds(now);
+    drawRiver(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     if (world.chapter >= 16) drawWater(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
 
     // острова и мосты (только открытые; новые появляются плавно). Острова строятся лениво: открытые сразу,
@@ -236,9 +245,19 @@ export class KingdomRenderer {
       A.homePier = homePier;
       A.islands[PIER.territory] = null;
     }
+    let rebuilt = false;
     for (let t = 0; t < TERRITORIES.length; t++) {
       if (!world.territoryOpen(t)) continue;
-      if (!A.islands[t]) A.islands[t] = islandSprite(t, A.seed, homePier);
+      // остров с проёмами в заборе под причалы: после разлива пересобираем по одному за кадр, без паузы
+      const river = world.chapter >= RIVER.chapter;
+      if (A.islands[t] && A.islandRiver[t] !== river && !rebuilt) {
+        A.islands[t] = null;
+        rebuilt = true;
+      }
+      if (!A.islands[t]) {
+        A.islands[t] = islandSprite(t, A.seed, homePier, river);
+        A.islandRiver[t] = river;
+      }
       const born = world.territoryAt.get(t);
       const alpha = born ? Math.min(1, (now - born) / 1400) : 1;
       if (A.bridges[t]) this.layer(A.bridges[t]!, alpha);
@@ -249,6 +268,11 @@ export class KingdomRenderer {
       if (next >= 0) A.islands[next] = islandSprite(next, A.seed);
     }
     if (world.chapter >= 16) drawBanks(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, now);
+    drawRiverBanks(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
+    for (const l of openLandings(world.chapter)) {
+      if (!A.islandRiver[l.territory]) continue;
+      this.layer((A.landings[l.id] ??= landingSprite(l.id)), 1);
+    }
     const foxPier = world.territoryOpen(FOX_PIER.territory);
     if (homePier) this.layer(A.piers[0], 1);
     if (foxPier) this.layer(A.piers[1], 1);
@@ -662,6 +686,7 @@ export class KingdomRenderer {
       const pop = st.builtAt && age < 600 ? 1 + 0.18 * Math.sin((age / 600) * Math.PI) : 1;
       this.sprite(spr, def.x, def.y, pop);
       if (def.type === "house" && world.nightK > 0.12) this.houseNight(world, id, X, Y, top, now);
+      if (def.type === "armory" && world.nightK > 0.12) this.armoryNight(world, X, Y, now);
       // здоровье строения обороны: полоска над крышей, когда оно повреждено, и «дымок» у сломанного
       const sh = world.structOf(id);
       if (sh && (sh[0] < sh[1] || world.structHp[id] === 0)) {
@@ -968,12 +993,16 @@ export class KingdomRenderer {
       if (air > 0) this.shadowAt(X, ground, r * (1 - 0.22 * (air / (26 * z))));
       else this.shadowAt(X, Y, r);
     }
-    const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : facing);
+    const work = !seated ? world.workPose(p, now) : null;
+    // во время добычи овечка стоит лицом к цели; в движении смотрит по ходу
+    const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : work && !p.moving ? work.ang : facing);
     const dead = p.hp <= 0;
     // спина от зрителя (смотрит вниз по экрану) - крылья за телом, иначе поверх тела (лицо при этом от зрителя)
     const wingsBehind = Math.sin(ang) >= 0;
     if (pose && !dead && wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
-    if (!dead && (!seated || sitCamp) && p.armed && !p.guard && !(p.weapon === 1 && p.hasBow)) this.sword(p, X, Y, r, now, p.hasShield, "behind");
+    const toolBehind = work ? Math.sin(ang) < 0 : false;
+    if (work && !dead && toolBehind) drawTool(c, work.kind, X, Y, r, ang, work.k, work.alpha);
+    if (!work && !dead && (!seated || sitCamp) && p.armed && !p.guard && !(p.weapon === 1 && p.hasBow)) this.sword(p, X, Y, r, now, p.hasShield, "behind");
     c.save();
     if (dead) c.globalAlpha = 0.28;
     else if (p.stunned) c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 60);
@@ -997,7 +1026,8 @@ export class KingdomRenderer {
       return;
     }
     if (pose && !wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
-    if (!seated || sitCamp) this.gear(p, X, Y, r, now);
+    if (work && !toolBehind) drawTool(c, work.kind, X, Y, r, ang, work.k, work.alpha);
+    if (!seated || sitCamp) this.gear(p, X, Y, r, now, !!work);
     this.bag(A, p, X, Y, r, now);
     // имя
     const label = mine ? p.name : p.name;
@@ -1176,12 +1206,12 @@ export class KingdomRenderer {
   }
 
   /** Снаряжение в руках: меч или лук (по выбору) и щит; щит поднят - перед овечкой (если взгляд «от камеры» - за ней). */
-  private gear(p: PlayerView, X: number, Y: number, r: number, now: number) {
+  private gear(p: PlayerView, X: number, Y: number, r: number, now: number, working = false) {
     const c = this.ctx;
     const a = this.screenAngle(p.ang);
     const block = Math.max(0, 1 - (now - p.blockAt) / 260);
     const shield = p.hasShield || p.guard;
-    if (p.armed) {
+    if (p.armed && !working) {
       if (p.weapon === 1 && p.hasBow) drawBow(c, X, Y, r, a, now - p.shotAt, now);
       else if (!p.guard) this.sword(p, X, Y, r, now, shield);
     }
@@ -1593,6 +1623,26 @@ export class KingdomRenderer {
   private lights: (() => void)[] = [];
 
   /** Ночью в окне дома тёплый свет, а когда в доме спят - «z Z» над крышей. Рисуется после затемнения, поэтому светится. */
+  /** Ночью оружейная светится: два фонаря на углах и окно, огонь чуть дрожит. */
+  private armoryNight(world: KingdomWorld, X: number, Y: number, now: number) {
+    const z = this.zoom;
+    if (X < -140 || X > this.W + 140 || Y < -80 || Y > this.H + 260) return;
+    const k = Math.min(1, (world.nightK - 0.12) / 0.5);
+    this.lights.push(() => {
+      const c = this.ctx;
+      const flick = 0.92 + 0.08 * Math.sin(now / 130 + X);
+      for (const [dx, dy, r, a] of [[-59.5, -45, 40, 0.5], [59.5, -45, 40, 0.5], [22, -23, 34, 0.55]] as const) {
+        const wx = X + dx * z;
+        const wy = Y + dy * z;
+        const g = c.createRadialGradient(wx, wy, 1, wx, wy, r * z);
+        g.addColorStop(0, `rgba(255,205,110,${a * k * flick})`);
+        g.addColorStop(1, "rgba(255,205,110,0)");
+        c.fillStyle = g;
+        c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);
+      }
+    });
+  }
+
   private houseNight(world: KingdomWorld, id: number, X: number, Y: number, top: number, now: number) {
     const z = this.zoom;
     if (X < -120 || X > this.W + 120 || Y < -60 || Y > this.H + 260) return;
@@ -1779,8 +1829,20 @@ export class KingdomRenderer {
         const { X, Y } = this.scr(x, y);
         const lift = (Math.sin(t * Math.PI) * 26 - t * t * 10) * z;
         c.globalAlpha = 1 - t;
-        c.fillStyle = f.code === "s" ? "#b8bec8" : "#a9764a";
-        c.fillRect(X - 2 * z, Y - lift - 2 * z, 4 * z, 4 * z);
+        const alt = (f.n ?? 0) % 2 === 1;
+        c.fillStyle = f.code === "s" ? (alt ? "#9aa1ad" : "#c9ced6") : f.code === "i" ? (alt ? "#b0674a" : "#7d8794") : alt ? "#d2a36b" : "#a9764a";
+        c.fillRect(X - 2 * z, Y - lift - 2 * z, (alt ? 3 : 4) * z, (alt ? 4 : 3) * z);
+        c.globalAlpha = 1;
+      } else if (f.kind === "dust") {
+        // облачко пыли от удара: растёт и тает
+        const { X, Y } = this.scr(f.x, f.y);
+        c.globalAlpha = 0.32 * (1 - t);
+        c.fillStyle = "#d8d2c4";
+        for (const [dx, dy, rr] of [[-6, 0, 7], [5, -2, 6], [0, -6, 5]]) {
+          c.beginPath();
+          c.arc(X + dx * z * (0.6 + t), Y + dy * z * (0.6 + t) - 4 * z * t, rr * z * (0.7 + t * 0.9), 0, Math.PI * 2);
+          c.fill();
+        }
         c.globalAlpha = 1;
       } else if (f.kind === "fly" && f.x2 !== undefined && f.y2 !== undefined) {
         const e = t * t * (3 - 2 * t);

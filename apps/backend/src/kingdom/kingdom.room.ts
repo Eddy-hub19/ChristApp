@@ -40,13 +40,13 @@ import {
   GEAR_BOW,
   GEAR_SHIELD,
   ARROW_CODE,
+  ARMORY,
   DOCK_SITE,
   CART,
   CLUES,
   FISH,
   NAV,
   ROD,
-  distToWater,
   NEEDS,
   CHAT,
   EMOTES,
@@ -91,7 +91,7 @@ import {
   type SiteDef,
 } from './kingdom.config';
 import { bedStage, mushroomSpots } from './kingdom.island';
-import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPositionClear, boatRouteClear, moveBoat, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
+import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
 /**
@@ -503,6 +503,8 @@ export interface PersistedRoom {
   camps?: (number | string)[][];
   beds?: [number, number, number, number][];
   gtools?: number;
+  /** Оружейная: [луки, щиты, стрелы]. */
+  armory?: { b: number; s: number; n: number };
   mush?: number[];
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
   mode?: KingdomMode;
@@ -708,6 +710,8 @@ export class KingdomRoom {
   private statsAt = 0;
   /** Спільний склад обох гравців: код -> кількість (без нулів). */
   store: Record<string, number> = {};
+  /** Оружейная: общие запасы королевства (луки, щиты, стрелы). Владение у игрока - `gear`/`arrows`, здесь только то, что оставлено. */
+  armory = { b: 0, s: 0, n: 0 };
   tools: Tools = [0, 0, 0, 0];
 
   constructor(
@@ -772,6 +776,10 @@ export class KingdomRoom {
     // склад і інструменти (старі збереження: меч - з кузні, щоб шкода не змінилась)
     for (const [code, n] of Object.entries(p.store ?? {})) {
       if (code in STORE_RES && typeof n === 'number' && Number.isFinite(n) && n > 0) room.store[code] = n | 0;
+    }
+    if (p.armory && typeof p.armory === 'object') {
+      const cl = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, v | 0)) : 0);
+      room.armory = { b: cl(p.armory.b, ARMORY.maxBows), s: cl(p.armory.s, ARMORY.maxShields), n: cl(p.armory.n, ARMORY.maxArrows) };
     }
     if (Array.isArray(p.tools)) {
       room.tools = [0, 1, 2, 3].map((i) => Math.max(0, Math.min(TOOLS.maxLevel, (p.tools![i] ?? 0) | 0))) as Tools;
@@ -902,7 +910,8 @@ export class KingdomRoom {
     for (const pl of (p.players ?? []).slice(0, room.mode === 'solo' ? 1 : 2)) {
       const np = room.makePlayer(pl.uid, pl.name, pl.skin, pl.x, pl.y, pl.carry);
       np.gear = Math.max(0, (pl.gear ?? 0) | 0) & (GEAR_BOW | GEAR_SHIELD);
-      np.arrows = np.gear & GEAR_BOW ? Math.max(0, Math.min(BOW.quiverMax, (pl.arrows ?? 0) | 0)) : 0;
+      // стрелы остаются у игрока и без лука (лук мог остаться в оружейной)
+      np.arrows = Math.max(0, Math.min(BOW.quiverMax, (pl.arrows ?? 0) | 0));
       np.weapon = np.gear & GEAR_BOW && pl.weapon === 1 ? 1 : 0;
       np.auto = pl.auto !== false;
       np.wings = pl.wings === true;
@@ -964,6 +973,7 @@ export class KingdomRoom {
       fort: this.fort || undefined,
       beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
       gtools: this.gtools || undefined,
+      armory: this.armory.b || this.armory.s || this.armory.n ? { ...this.armory } : undefined,
       mush: this.mushAt.some((t) => t > this.time) ? this.mushAt.map((t) => Math.max(0, Math.round(t - this.time))) : undefined,
       mode: this.mode,
       store: { ...this.store },
@@ -2031,6 +2041,58 @@ export class KingdomRoom {
     return 'ok';
   }
 
+  /** Оружейная: `leave` - оставить (a: 0 лук, 1 щит, 2 стрелы, b: сколько стрел), иначе забрать. Всё в одном тике комнаты: два игрока не получат один предмет. */
+  private armoryOp(p: Player, leave: boolean, item: unknown, count: unknown): UseResult {
+    if (item !== 0 && item !== 1 && item !== 2) return 'bad';
+    const A = this.armory;
+    if (item === 2) {
+      const n = typeof count === 'number' && Number.isFinite(count) ? Math.floor(count) : 0;
+      if (n < 1) return 'bad';
+      if (leave) {
+        const k = Math.min(n, p.arrows, ARMORY.maxArrows - A.n);
+        if (p.arrows <= 0) return 'none';
+        if (k <= 0) return 'cap';
+        p.arrows -= k;
+        A.n += k;
+      } else {
+        if (!(p.gear & GEAR_BOW)) return 'locked';
+        if (A.n <= 0) return 'none';
+        const k = Math.min(n, A.n, BOW.quiverMax - p.arrows);
+        if (k <= 0) return 'cap';
+        p.arrows += k;
+        A.n -= k;
+      }
+    } else {
+      const bit = item === 0 ? GEAR_BOW : GEAR_SHIELD;
+      const key = item === 0 ? 'b' : 's';
+      const max = item === 0 ? ARMORY.maxBows : ARMORY.maxShields;
+      if (leave) {
+        if (!(p.gear & bit)) return 'none';
+        if (A[key] >= max) return 'cap';
+        p.gear &= ~bit;
+        A[key]++;
+        // без лука/щита пропадают и сами возможности: стрельба и защита
+        if (item === 0 && p.weapon === 1) {
+          p.weapon = 0;
+          this.emit('Wp', this.slotIndex(p), 0);
+        }
+        if (item === 1 && p.guard) {
+          p.guard = false;
+          this.emit('Gd', this.slotIndex(p), 0);
+        }
+      } else {
+        if (p.gear & bit) return 'bad';
+        if (A[key] <= 0) return 'none';
+        A[key]--;
+        p.gear |= bit;
+      }
+    }
+    this.dirty = true;
+    this.posDirty = true;
+    this.emit('Ay', A.b, A.s, A.n);
+    return 'ok';
+  }
+
   private takeArrows(p: Player, want: unknown): UseResult {
     if (typeof want !== 'number' || Number.isNaN(want) || want < 1) return 'bad';
     if (!(p.gear & GEAR_BOW)) return 'locked';
@@ -2105,6 +2167,9 @@ export class KingdomRoom {
         return def.type === 'house' ? this.rest(p) : 'bad';
       case 'g':
         return this.upgradeSite(siteId);
+      case 'Y':
+      case 'Z':
+        return def.type === 'armory' ? this.armoryOp(p, op === 'Y', a, b) : 'bad';
       case 'k':
         return def.type === 'forge' ? this.upgradeTool(a) : 'bad';
       case 'm':
@@ -2451,7 +2516,7 @@ export class KingdomRoom {
   }
 
   private restoreBoatPose(x: number, y: number, ang: number) {
-    if (!insideRects(x, y, NAV)) return this.freeBerth();
+    if (!inWater(this.chapter, x, y)) return this.freeBerth();
     const obstacles = this.boatObstacles();
     const r = obstacles.find((rect) => insideRects(x, y, [rect]));
     if (!r) return { x, y, ang };
@@ -2467,7 +2532,7 @@ export class KingdomRoom {
       { x, y: r.y0 - 2, ang: 0 },
       { x, y: r.y1 + 2, ang: 0 },
     ].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
-    return adjacent.find((q) => boatPositionClear(q.x, q.y, obstacles) && this.berthFree(q)) ?? this.freeBerth();
+    return adjacent.find((q) => boatPositionClear(q.x, q.y, obstacles, this.chapter) && this.berthFree(q)) ?? this.freeBerth();
   }
 
   private buildBoat(): UseResult {
@@ -2612,7 +2677,7 @@ export class KingdomRoom {
         boat.ang += Math.sign(da) * turn;
         const align = Math.max(0.25, Math.cos(Math.min(Math.abs(da), Math.PI / 2)));
         const sp = BOAT.speed * p.pw * align * (dt / 1000);
-        const [nx, ny] = moveBoat(this.boatObstacles(), boat.x, boat.y, boat.x + Math.cos(boat.ang) * sp, boat.y + Math.sin(boat.ang) * sp);
+        const [nx, ny] = moveBoat(this.boatObstacles(), boat.x, boat.y, boat.x + Math.cos(boat.ang) * sp, boat.y + Math.sin(boat.ang) * sp, this.chapter);
         boat.x = nx;
         boat.y = ny;
         this.posDirty = true;
@@ -2665,18 +2730,23 @@ export class KingdomRoom {
     this.dirty = true;
     this.posDirty = true;
     const obstacles = this.boatObstacles();
-    if (!boatPositionClear(b.x, b.y, obstacles)) {
+    if (!boatPositionClear(b.x, b.y, obstacles, this.chapter)) {
       Object.assign(b, br);
       b.back = null;
       this.emit('Bm', Math.round(b.x), Math.round(b.y), this.deg(b.ang), b.id);
       this.emit('Br', b.id, 0);
       return;
     }
-    // Если прямая пересекает настил, идём поперёк русла между двумя причалами.
-    const crossingY = (PIER.y1 + FOX_PIER.y0) / 2;
-    b.back = boatRouteClear(b.x, b.y, br.x, br.y, obstacles)
-      ? [br]
-      : [{ x: b.x, y: crossingY }, { x: br.x, y: crossingY }, br];
+    // прямая по воде или путь вокруг островов и мостов; нет пути - безопасный перенос к причалу
+    const route = boatPath(this.chapter, obstacles, b.x, b.y, br.x, br.y);
+    if (!route) {
+      Object.assign(b, br);
+      b.back = null;
+      this.emit('Bm', Math.round(b.x), Math.round(b.y), this.deg(b.ang), b.id);
+      this.emit('Br', b.id, 0);
+      return;
+    }
+    b.back = [...route.slice(0, -1), br];
     this.emit('Br', b.id, 1);
   }
 
@@ -2755,7 +2825,7 @@ export class KingdomRoom {
       return 'ok';
     }
     if (!this.rod) return 'locked';
-    if (distToWater(p.x, p.y) > FISH.range) return 'far';
+    if (nearestWater(this.chapter, p.x, p.y).d > FISH.range) return 'far';
     p.fish = { st: 1, at: this.time + FISH.biteMinMs + this.rand() * (FISH.biteMaxMs - FISH.biteMinMs), until: 0, x: p.x, y: p.y };
     this.emit('Fc', this.slotIndex(p));
     return 'ok';
@@ -5521,6 +5591,7 @@ export class KingdomRoom {
       chapter: this.chapter,
       cap: this.capacity(),
       store: { ...this.store },
+      armory: [this.armory.b, this.armory.s, this.armory.n],
       storeCap: this.storeCap(),
       tools: [...this.tools],
       speed: KINGDOM.player.speed * (this.players[this.slotOf(uid)]?.speedMul ?? 1),

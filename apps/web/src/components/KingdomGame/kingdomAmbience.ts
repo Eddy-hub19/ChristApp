@@ -1,4 +1,4 @@
-import { darknessOf, ISO_X, JOBS, LAIRS, NAV, outdoorK, RES_OK, RESIDENT_POS, SITES, STOCK_CAP } from "./kingdomMap";
+import { darknessOf, ISO_X, JOBS, LAIRS, nearestWater, NAV, outdoorK, RES_OK, RESIDENT_POS, SITES, STOCK_CAP } from "./kingdomMap";
 import { audioReady, sample, soundSettings, type Voice } from "./kingdomSound";
 import { fortAmbience } from "./kingdomBeastSound";
 import type { KingdomWorld } from "./kingdomWorld";
@@ -8,11 +8,14 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const random = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
-export function nearestBank(p: Point): Point {
+export function nearestBank(p: Point, chapter = 0): Point {
   const { x0, x1, y0, y1 } = NAV[0];
   const x = clamp(p.x, x0, x1), y = clamp(p.y, y0, y1);
-  return [{ x: x0, y }, { x: x1, y }, { x, y: y0 }, { x, y: y1 }]
+  const old = [{ x: x0, y }, { x: x1, y }, { x, y: y0 }, { x, y: y1 }]
     .reduce((a, b) => distance(p, a) <= distance(p, b) ? a : b);
+  // после разлива шумит и ближайшая новая вода
+  const wide = nearestWater(chapter, p.x, p.y);
+  return wide.d < distance(p, old) ? { x: wide.x, y: wide.y } : old;
 }
 
 export function spatialMix(p: Point, source: Point, range: number) {
@@ -134,7 +137,7 @@ export class KingdomAmbience {
     place("wolf", den, dark * 0.32, 4100, 48000, 90000);
 
     if (w.chapter >= 16) {
-      place("river", nearestBank(me), 0.45, 580);
+      place("river", nearestBank(me, w.chapter), 0.45, 580);
       const fish = fishingRipple(now, me);
       place("fish", fish, 0.48, 410, 900, 2200);
     }
