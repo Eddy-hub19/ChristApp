@@ -3,16 +3,17 @@
  * Только синтез на Web Audio (без файлов), позиционные: громкость и панорама зависят от расстояния до своей овечки.
  */
 import { spatialMix } from "./kingdomAmbience";
-import { MINE_ENTRANCE, MOUNTAIN, SITES, SMELTER_SITE, TERRITORIES } from "./kingdomMap";
+import { INTERIORS, MINE_ENTRANCE, MOUNTAIN, SITES, SMELTER_SITE, TERRITORIES } from "./kingdomMap";
 import { playSynth, synthBus } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
 
-export type MountainSfx = "goldPing" | "smeltDone" | "drip" | "echoDrip";
+export type MountainSfx = "goldPing" | "smeltDone" | "drip" | "echoDrip" | "creak";
 const SPEC: Record<MountainSfx, { range: number; gap: number; vol: number }> = {
   goldPing: { range: 800, gap: 120, vol: 0.9 },
   smeltDone: { range: 700, gap: 400, vol: 0.8 },
   drip: { range: 520, gap: 500, vol: 0.55 },
   echoDrip: { range: 520, gap: 900, vol: 0.5 },
+  creak: { range: 700, gap: 3000, vol: 0.4 },
 };
 const last: Partial<Record<MountainSfx, number>> = {};
 
@@ -56,17 +57,17 @@ function hiss(c: AudioContext, out: AudioNode, kind: BiquadFilterType, freq: num
 }
 
 /** Эхо пещеры: отражения через линию задержки с затухающей обратной связью и срезом верхов (линия отключается сама). */
-function cave(c: AudioContext, out: AudioNode, seconds = 2.4): AudioNode {
+export function cave(c: AudioContext, out: AudioNode, seconds = 2.4, reverb = 0.55): AudioNode {
   const input = c.createGain();
   const delay = c.createDelay(1);
   const fb = c.createGain();
   const lp = c.createBiquadFilter();
   const wet = c.createGain();
-  delay.delayTime.value = 0.23;
-  fb.gain.value = 0.46;
+  delay.delayTime.value = 0.12 + 0.14 * reverb;
+  fb.gain.value = 0.2 + 0.34 * reverb;
   lp.type = "lowpass";
   lp.frequency.value = 1700;
-  wet.gain.value = 0.55;
+  wet.gain.value = 0.25 + 0.55 * reverb;
   input.connect(out);
   input.connect(delay);
   delay.connect(lp).connect(fb).connect(delay);
@@ -81,7 +82,9 @@ function cave(c: AudioContext, out: AudioNode, seconds = 2.4): AudioNode {
   return input;
 }
 
-function draw(name: MountainSfx, c: AudioContext, out: AudioNode) {
+function draw(name: MountainSfx, c: AudioContext, out0: AudioNode, reverb = 0) {
+  // внутри шахты каждый звук идёт через эхо участка (чем глубже и просторнее, тем гулче)
+  const out = reverb > 0 ? cave(c, out0, 1.4 + reverb * 2.4, reverb) : out0;
   switch (name) {
     case "goldPing": {
       // звонкий удар кирки по металлу: короткий стук камня и звенящие обертона
@@ -107,10 +110,16 @@ function draw(name: MountainSfx, c: AudioContext, out: AudioNode) {
       hiss(c, out, "bandpass", f * 2, 0.04, 0.002, 0.04);
       break;
     }
+    case "creak": {
+      // скрип деревянной крепи где-то в глубине
+      tone(c, out, "sawtooth", 70 + Math.random() * 30, 110, 0.07, 0.25, 0.7);
+      hiss(c, out, "bandpass", 420, 0.05, 0.2, 0.6);
+      break;
+    }
     case "echoDrip": {
       // капля из глубины: эхо повторяется несколько раз
       const f = 620 + Math.random() * 300;
-      const wet = cave(c, out);
+      const wet = cave(c, out, 2.4, Math.max(0.55, reverb));
       tone(c, wet, "sine", f * 1.5, f * 0.8, 0.2, 0.002, 0.12);
       hiss(c, wet, "bandpass", f * 2.2, 0.05, 0.002, 0.05);
       break;
@@ -119,14 +128,22 @@ function draw(name: MountainSfx, c: AudioContext, out: AudioNode) {
 }
 
 /** Играет звук в точке мира: громкость и панорама по расстоянию до слушателя. */
-export function playMountainAt(name: MountainSfx, w: KingdomWorld, x: number, y: number, now = Date.now()) {
+export function playMountainAt(name: MountainSfx, w: KingdomWorld, x: number, y: number, now = Date.now(), reverb = 0) {
   const me = w.me;
   const spec = SPEC[name];
   if (!me || now - (last[name] ?? -1e9) < spec.gap) return;
   const mix = spatialMix(me, { x, y }, spec.range);
   if (mix.gain < 0.02) return;
   last[name] = now;
-  playSynth((c, out) => draw(name, c, out), spec.vol * mix.gain, mix.pan);
+  playSynth((c, out) => draw(name, c, out, reverb), spec.vol * mix.gain, mix.pan);
+}
+
+/** Гулкость эха там, где стоит своя овечка: 0 снаружи, внутри - по участку интерьерной зоны. */
+export function zoneReverb(w: KingdomWorld): number {
+  const z = w.myZone;
+  if (z < 0) return 0;
+  const sec = w.mySection();
+  return INTERIORS[z].sections[Math.max(0, sec)]?.reverb ?? 0.5;
 }
 
 /** Игрок на горном острове (в границах территории). */
@@ -166,6 +183,7 @@ export class MountainSound {
   private bufs: { c: AudioContext; furnace: AudioBuffer; wind: AudioBuffer } | null = null;
   private nextDrip = 0;
   private nextEcho = 0;
+  private nextCreak = 0;
 
   private start(kind: "furnace" | "wind"): Loop | null {
     const bus = synthBus();
@@ -228,6 +246,26 @@ export class MountainSound {
     } else if (this.wind) {
       this.stop(this.wind);
       this.wind = null;
+    }
+    // внутри шахты: капли и эхо со всех сторон, гулкость зависит от участка; изредка скрип крепи
+    const zr = w.myZone;
+    if (zr >= 0) {
+      const rev = zoneReverb(w);
+      if (now >= this.nextDrip) {
+        this.nextDrip = now + 900 + Math.random() * 1800;
+        const a = Math.random() * Math.PI * 2;
+        playMountainAt("drip", w, me.x + Math.cos(a) * (60 + Math.random() * 260), me.y + Math.sin(a) * (60 + Math.random() * 260), now, Math.max(0.2, rev));
+      }
+      if (now >= this.nextEcho) {
+        this.nextEcho = now + 4200 + Math.random() * 5200;
+        const a = Math.random() * Math.PI * 2;
+        playMountainAt("echoDrip", w, me.x + Math.cos(a) * 320, me.y + Math.sin(a) * 320, now, Math.max(0.35, rev));
+      }
+      if (now >= this.nextCreak) {
+        this.nextCreak = now + 9000 + Math.random() * 12000;
+        playMountainAt("creak", w, me.x + (Math.random() - 0.5) * 400, me.y + (Math.random() - 0.5) * 400, now, rev);
+      }
+      return;
     }
     // капли и эхо у входа в шахту
     const near = spatialMix(me, MINE_ENTRANCE, 520).gain;

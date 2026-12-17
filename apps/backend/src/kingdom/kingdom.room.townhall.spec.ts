@@ -42,7 +42,7 @@ describe('Великая ратуша: площадка и глава 26', () =>
   it('глава 26 в кампании: 9 целей, награда по возрастанию', () => {
     const c = CHAPTERS[25];
     expect(c.id).toBe(26);
-    expect(CHAPTERS.length).toBe(26);
+    expect(CHAPTERS.length).toBe(27);
     expect(c.rubies).toBeGreaterThan(CHAPTERS[24].rubies);
     expect(c.rubies).toBeGreaterThanOrEqual(150);
     expect(c.rubies).toBeLessThanOrEqual(200);
@@ -527,16 +527,16 @@ describe('Прохождение главы 26 и награда', () => {
     expect(r.chapter).toBe(27);
   });
 
-  it('после главы 26 пока нет глав 27+: комната в «кампании пройдена» (27) и не падает', () => {
+  it('после главы 26 открывается глава 27 (золотая жила) и комната не падает', () => {
     const r = setup();
     rich(r);
     Object.assign(r.stats, { fish: 30, crops: 60, upg: 3 });
     run(r, 200);
     r.use('a', TOWNHALL_SITE, 'H');
     run(r, 300);
-    expect(r.chapter).toBe(CHAPTERS.length + 1);
+    expect(r.chapter).toBe(27);
     run(r, 5000);
-    expect(r.chapter).toBe(CHAPTERS.length + 1);
+    expect(r.chapter).toBe(27);
     expect(roundTrip(r).chapter).toBe(27);
   });
 

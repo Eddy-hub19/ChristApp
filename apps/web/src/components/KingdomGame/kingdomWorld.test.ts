@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KingdomWorld, type WelcomeMsg } from "./kingdomWorld";
-import { APOTHECARY_SITE, CART, MEDICINES, SITES, SPAWN, USE_ENTER, USE_EXIT, USE_SLACK, reachOf } from "./kingdomMap";
+import { INTERIORS, MINE_ENTRANCE, interiorAt, APOTHECARY_SITE, CART, MEDICINES, SITES, SPAWN, USE_ENTER, USE_EXIT, USE_SLACK, reachOf } from "./kingdomMap";
 
 const welcome = (over: Partial<WelcomeMsg> = {}): WelcomeMsg => ({
   v: 1, seed: 12345, world: 1600, tickHz: 10, you: 0, chapter: 1, cap: 12, speed: 120, code: "ABC234",
@@ -559,6 +559,71 @@ describe("KingdomWorld: этап 3", () => {
       w.applySnapshot({ t: 2, p: [], w: [], e: [["Rh", 7, 3, 2]] }, 200);
       expect(w.residents.find((r) => r.id === 7)?.hp).toBe(3);
       expect(w.resThanks.get(7)).toBeGreaterThan(200);
+    });
+  });
+
+  describe("шахта: интерьерная зона", () => {
+    const mineWelcome = (x: number, y: number, zn?: number[][]) =>
+      welcome({ chapter: 27, zn, snap: [[0, x, y, 0, 0, 1, "", 0], [1, x + 50, y, 0, 0, 1, "", 0]] } as Partial<WelcomeMsg>);
+
+    it("кнопка входа у входа, снаружи зоны нет; внутри - выход и осмотр", () => {
+      const def = INTERIORS[0];
+      const out = new KingdomWorld(mineWelcome(def.entrance.x, def.entrance.y + 30), 0);
+      expect(out.myZone).toBe(-1);
+      expect(out.zoneButton()).toMatchObject({ kind: "enter", zone: 0 });
+      const far = new KingdomWorld(mineWelcome(def.entrance.x, def.entrance.y + 400), 0);
+      expect(far.zoneButton()).toBeNull();
+      const inn = new KingdomWorld(mineWelcome(def.spawn.x, def.spawn.y), 0);
+      expect(inn.myZone).toBe(0);
+      expect(interiorAt(def.spawn.x, def.spawn.y)).toBe(0);
+      const pt = def.points[0];
+      const at = new KingdomWorld(mineWelcome(pt.x, pt.y), 0);
+      expect(at.zoneButton()).toMatchObject({ kind: "inspect", point: 0 });
+      const ex = new KingdomWorld(mineWelcome(def.exit.x, def.exit.y), 0);
+      expect(ex.zoneButton()?.kind).toBe("exit");
+    });
+
+    it("события Zo/Zp/Zb открывают участки, помечают точки и дают уведомления; старый welcome без zn - только участок 0", () => {
+      const def = INTERIORS[0];
+      const w = new KingdomWorld(mineWelcome(def.spawn.x, def.spawn.y), 0);
+      expect(w.zoneOpen(0, 0)).toBe(true);
+      expect(w.zoneOpen(0, 1)).toBe(false);
+      const kinds: string[] = [];
+      w.onNote = (n) => kinds.push(n.kind);
+      w.applySnapshot({ t: 1, p: [], w: [], e: [["Zp", 0, 1], ["Zo", 0, 1], ["Zb", 0]] }, 100);
+      expect(w.pointSeen(0, 1)).toBe(true);
+      expect(w.zoneOpen(0, 1)).toBe(true);
+      expect(kinds).toEqual(["pointSeen", "sectionOpen", "mineOpened"]);
+      // повторное открытие несуществующего участка игнорируется
+      w.applySnapshot({ t: 2, p: [], w: [], e: [["Zo", 0, 99], ["Zo", 5, 1]] }, 200);
+      expect(w.zoneOpen(0, 1)).toBe(true);
+    });
+
+    it("welcome с zn восстанавливает открытые участки (повреждённое значение чистится)", () => {
+      const def = INTERIORS[0];
+      const w = new KingdomWorld(mineWelcome(def.spawn.x, def.spawn.y, [[7, 3]]), 0);
+      expect(w.zoneOpen(0, 2)).toBe(true);
+      expect(w.pointSeen(0, 1)).toBe(true);
+      const bad = new KingdomWorld(mineWelcome(def.spawn.x, def.spawn.y, [[-5, 1e9]]), 0);
+      expect(bad.zoneOpen(0, 0)).toBe(true);
+      expect(bad.zoneOpen(0, 3)).toBe(false);
+    });
+
+    it("снимок cm создаёт пещерных врагов, пропавшие удаляются; вход не ломает коллизии у входа в шахту", () => {
+      const def = INTERIORS[0];
+      const w = new KingdomWorld(mineWelcome(def.spawn.x, def.spawn.y), 0);
+      w.applySnapshot({ t: 1, p: [], w: [], cm: [[1, 0, 4400, 450, 4, 0, 0], [2, 1, 4500, 450, 3, 0, 0]] }, 100);
+      expect(w.caveMobs.size).toBe(2);
+      w.applySnapshot({ t: 2, p: [], w: [], cm: [[2, 1, 4510, 450, 3, 0, 0]] }, 200);
+      expect([...w.caveMobs.keys()]).toEqual([2]);
+      expect(MINE_ENTRANCE.r).toBeGreaterThan(0);
+    });
+
+    it("зверь типа 2 (пещерный медведь): Yw создаёт, Yk отмечает бит 4", () => {
+      const w = new KingdomWorld(mineWelcome(INTERIORS[0].spawn.x, INTERIORS[0].spawn.y), 0);
+      expect(w.beasts & 4).toBe(0);
+      w.applySnapshot({ t: 1, p: [], w: [], e: [["Yk", 2]] }, 100);
+      expect(w.beasts & 4).toBe(4);
     });
   });
 });

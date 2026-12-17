@@ -256,7 +256,8 @@ export type GoalDef =
   | { kind: "beast"; id: number }
   | { kind: "fort"; bit: number }
   | { kind: "have"; res: HaveRes; need: number }
-  | { kind: "upgrades"; need: number };
+  | { kind: "upgrades"; need: number }
+  | { kind: "explore"; zone: number };
 
 export interface ChapterDef {
   id: number;
@@ -328,6 +329,18 @@ export const CHAPTERS: readonly ChapterDef[] = [
       { kind: "stat", key: "crops", need: 60 },
       { kind: "upgrades", need: 3 },
       { kind: "build", site: 19 },
+    ],
+  },
+  {
+    id: 27,
+    rubies: 170,
+    goals: [
+      { kind: "clue", id: 20 },
+      { kind: "explore", zone: 0 },
+      { kind: "beast", id: 2 },
+      { kind: "build", site: 20 },
+      { kind: "stat", key: "gold", need: 150 },
+      { kind: "stat", key: "ingot", need: 50 },
     ],
   },
 ];
@@ -485,7 +498,7 @@ export function mapHash(m: GameMap, count = m.nodes.length): number {
 }
 
 /** Прямоугольники, где можно ходить на открытых территориях (зеркало walkRects сервера). */
-export function walkRects(chapter: number, pier = false, gate = false): Rect[] {
+export function walkRects(chapter: number, pier = false, gate = false, zones: readonly (readonly number[])[] = []): Rect[] {
   const out: Rect[] = [];
   for (const t of TERRITORIES) {
     if (t.chapter > chapter) continue;
@@ -503,6 +516,7 @@ export function walkRects(chapter: number, pier = false, gate = false): Rect[] {
   if (pier) out.push(pierWalk(PIER));
   if (chapter >= TERRITORIES[FOX_PIER.territory].chapter) out.push(pierWalk(FOX_PIER));
   for (const l of openLandings(chapter)) out.push(landingGeom(l).walk);
+  out.push(...interiorWalk(chapter, zones));
   return out;
 }
 
@@ -1128,6 +1142,7 @@ export const CLUES: readonly { id: number; chapter: number; x: number; y: number
   { id: 17, chapter: 23, x: 1570, y: 3820, r: 110 },
   { id: 18, chapter: 23, x: 1540, y: 3900, r: 120 },
   { id: 19, chapter: 24, x: 1500, y: 4260, r: 150 },
+  { id: 20, chapter: 27, x: 2810, y: 1838, r: 120 },
 ];
 export function distToWater(x: number, y: number): number {
   let best = Infinity;
@@ -1207,6 +1222,16 @@ export const GOLD_SPOTS: readonly GoldSpot[] = [
   { x: 3020, y: 1990, area: "surface", cap: 4 },
   { x: 2700, y: 2132, area: "surface", cap: 4 },
   { x: 2952, y: 2150, area: "surface", cap: 4 },
+  { x: 4770, y: 412, area: "mine", cap: 5 },
+  { x: 4900, y: 676, area: "mine", cap: 5 },
+  { x: 5200, y: 486, area: "mine", cap: 5 },
+  { x: 5400, y: 292, area: "mine", cap: 6 },
+  { x: 5560, y: 280, area: "mine", cap: 6 },
+  { x: 5770, y: 320, area: "mine", cap: 6 },
+  { x: 5400, y: 670, area: "mine", cap: 6 },
+  { x: 5600, y: 684, area: "mine", cap: 6 },
+  { x: 5770, y: 660, area: "mine", cap: 6 },
+  { x: 4300, y: 540, area: "mine", cap: 4 },
 ];
 export const goldSpots = (): readonly GoldSpot[] => GOLD_SPOTS;
 export const GOLD_MAX_SPOTS = 40;
@@ -1350,6 +1375,141 @@ export interface DialogDef {
   speaker: string;
   lines: number;
 }
-export const DIALOGS: readonly DialogDef[] = [{ id: 0, key: "traveler", speaker: "traveler", lines: 4 }];
+export const DIALOGS: readonly DialogDef[] = [
+  { id: 0, key: "traveler", speaker: "traveler", lines: 4 },
+  { id: 1, key: "mineEnter", speaker: "traveler", lines: 3 },
+  { id: 2, key: "bearDown", speaker: "traveler", lines: 3 },
+  { id: 3, key: "neighbors", speaker: "traveler", lines: 4 },
+];
 export const DIALOG_MAX = 30;
 export const DIALOG_TRAVELER = 0;
+export const DIALOG_MINE_ENTER = 1;
+export const DIALOG_BEAR_DOWN = 2;
+export const DIALOG_NEIGHBORS = 3;
+
+// ------------------------------------------------------------------------------------------------ интерьерные зоны (зеркало kingdom.config.ts / kingdom.interior.ts)
+
+export interface InteriorSection {
+  id: number;
+  walk: readonly Rect[];
+  open: null | { kind: "trigger"; x: number; y: number; r: number } | { kind: "inspect"; point: number };
+  checkpoint: { x: number; y: number };
+  reverb: number;
+}
+export interface InteriorPoint {
+  id: number;
+  section: number;
+  x: number;
+  y: number;
+  r: number;
+  kind: string;
+}
+export interface InteriorDef {
+  id: number;
+  key: string;
+  chapter: number;
+  entrance: { x: number; y: number; r: number; out: { x: number; y: number } };
+  spawn: { x: number; y: number };
+  exit: { x: number; y: number; r: number };
+  sections: readonly InteriorSection[];
+  points: readonly InteriorPoint[];
+  light: number;
+  dark: number;
+  reach: number;
+}
+export const INTERIOR_MAX = 8;
+export const INTERIORS: readonly InteriorDef[] = [
+  {
+    id: 0,
+    key: "mine",
+    chapter: 27,
+    entrance: { ...MINE_ENTRANCE, out: { x: 2810, y: 1930 } },
+    spawn: { x: 4270, y: 450 },
+    exit: { x: 4236, y: 450, r: 54 },
+    sections: [
+      { id: 0, walk: [{ x0: 4200, y0: 340, x1: 4640, y1: 560 }], open: null, checkpoint: { x: 4300, y: 450 }, reverb: 0.25 },
+      { id: 1, walk: [{ x0: 4620, y0: 410, x1: 4720, y1: 490 }, { x0: 4700, y0: 380, x1: 5120, y1: 520 }, { x0: 4840, y0: 500, x1: 4980, y1: 700 }, { x0: 5100, y0: 400, x1: 5320, y1: 500 }], open: { kind: "inspect", point: 1 }, checkpoint: { x: 4700, y: 450 }, reverb: 0.55 },
+      { id: 2, walk: [{ x0: 5300, y0: 410, x1: 5360, y1: 490 }, { x0: 5340, y0: 250, x1: 5800, y1: 700 }], open: { kind: "trigger", x: 5290, y: 450, r: 60 }, checkpoint: { x: 5380, y: 470 }, reverb: 0.85 },
+      { id: 3, walk: [{ x0: 5780, y0: 430, x1: 5880, y1: 530 }, { x0: 5860, y0: 290, x1: 6420, y1: 770 }], open: { kind: "inspect", point: 5 }, checkpoint: { x: 5900, y: 480 }, reverb: 1 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 4380, y: 372, r: 72, kind: "tool" },
+      { id: 1, section: 0, x: 4590, y: 450, r: 72, kind: "lever" },
+      { id: 2, section: 1, x: 4910, y: 650, r: 72, kind: "cart" },
+      { id: 3, section: 1, x: 5030, y: 410, r: 72, kind: "drill" },
+      { id: 4, section: 2, x: 5430, y: 330, r: 72, kind: "journal" },
+      { id: 5, section: 2, x: 5710, y: 470, r: 72, kind: "lever" },
+    ],
+    light: 190,
+    dark: 0.93,
+    reach: 30,
+  },
+];
+export const CAVE_MOB = {
+  hpSolo: 0.7,
+  respawnMs: 45_000,
+  rat: { hp: 4, speed: 118, aggro: 250, leash: 420, biteRange: 30, biteMs: 1000, dmg: 1, radius: 14 },
+  bat: { hp: 3, speed: 150, aggro: 320, leash: 520, biteRange: 26, biteMs: 1500, dmg: 1, radius: 12, swoopMs: 1100 },
+  spawns: [
+    { section: 0, kind: 0, x: 4420, y: 470 },
+    { section: 0, kind: 0, x: 4520, y: 380 },
+    { section: 1, kind: 0, x: 4830, y: 450 },
+    { section: 1, kind: 0, x: 4910, y: 620 },
+    { section: 1, kind: 1, x: 5010, y: 450 },
+    { section: 1, kind: 0, x: 5200, y: 450 },
+    { section: 2, kind: 1, x: 5500, y: 400 },
+    { section: 2, kind: 1, x: 5650, y: 600 },
+    { section: 2, kind: 1, x: 5460, y: 610 },
+    { section: 2, kind: 0, x: 5600, y: 330 },
+  ] as readonly { section: number; kind: number; x: number; y: number }[],
+} as const;
+export const CAVE_BEAR = {
+  hp: 180,
+  hpSolo: 0.7,
+  speed: 60,
+  enrageSpeedMul: 1.3,
+  radius: 36,
+  home: { x: 6200, y: 540 },
+  wake: 300,
+  bounds: { x0: 5780, y0: 290, x1: 6420, y1: 770 },
+  enrageFrac: 0.5,
+  roarMs: 1200,
+  firstMs: 2000,
+  swipe: { range: 96, arc: 1.8, windupMs: 700, dmg: 3, everyMs: [0, 2600, 2000] as readonly number[] },
+  charge: { windupMs: 1000, dist: 340, ms: 420, width: 54, dmg: 3, everyMs: [0, 9500, 7000] as readonly number[], minDist: 150 },
+  rocks: { radius: 62, windupMs: 1100, dmg: 2, count: [0, 3, 5] as readonly number[], soloMax: 3, everyMs: [0, 11000, 7500] as readonly number[] },
+  resetHealPerSec: 0.1,
+} as const;
+
+/** Состояние зоны: [маска открытых участков, маска осмотренных точек]. */
+export type ZoneState = [number, number];
+const ZONE_MARGIN = 4;
+export const freshZones = (): ZoneState[] => INTERIORS.map(() => [1, 0] as ZoneState);
+export const fullMasks = (def: InteriorDef): ZoneState => [(1 << def.sections.length) - 1, (1 << def.points.length) - 1];
+/** Зона, в которой лежит точка (-1 - снаружи). */
+export function interiorAt(x: number, y: number): number {
+  for (const d of INTERIORS) for (const s of d.sections) for (const r of s.walk) if (x >= r.x0 - ZONE_MARGIN && x <= r.x1 + ZONE_MARGIN && y >= r.y0 - ZONE_MARGIN && y <= r.y1 + ZONE_MARGIN) return d.id;
+  return -1;
+}
+export function interiorWalk(chapter: number, zones: readonly (readonly number[])[]): Rect[] {
+  const out: Rect[] = [];
+  for (const d of INTERIORS) {
+    if (d.chapter > chapter) continue;
+    const open = zones[d.id]?.[0] ?? 1;
+    for (const s of d.sections) if (s.id === 0 || (open >> s.id) & 1) for (const r of s.walk) out.push({ ...r });
+  }
+  return out;
+}
+export function checkpointOf(def: InteriorDef, open: number): { x: number; y: number } {
+  let cp = def.sections[0].checkpoint;
+  for (const s of def.sections) if (s.id === 0 || (open >> s.id) & 1) cp = s.checkpoint;
+  return cp;
+}
+export function sectionAt(def: InteriorDef, x: number, y: number): number {
+  for (const s of def.sections) for (const r of s.walk) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return s.id;
+  return -1;
+}
+export function explored(def: InteriorDef, st: readonly number[]): boolean {
+  const f = fullMasks(def);
+  return ((st[0] ?? 0) & f[0]) === f[0] && ((st[1] ?? 0) & f[1]) === f[1];
+}

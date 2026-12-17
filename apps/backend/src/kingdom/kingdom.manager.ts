@@ -346,6 +346,11 @@ export class KingdomManager {
     return c ? c.live.room.freeCells(c.uid) : 'bad';
   }
 
+  zone(connKey: string, op: unknown, arg: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.zoneAct(c.uid, op, arg) : 'bad';
+  }
+
   ferry(connKey: string): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.ferry(c.uid) : 'bad';

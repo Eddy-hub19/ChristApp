@@ -154,7 +154,7 @@ describe('Горный остров: территория и геометрия'
     const walk = walkRects(27);
     expect(insideRects(MINE_ENTRANCE.x, MINE_ENTRANCE.y, walk)).toBe(true);
     expect(territoryAt(MINE_ENTRANCE.x, MINE_ENTRANCE.y)).toBe(MOUNTAIN.territory);
-    for (const s of goldSpots()) {
+    for (const s of goldSpots().filter((x) => x.area === 'surface')) {
       expect(insideRects(s.x, s.y, walk)).toBe(true);
       expect(territoryAt(s.x, s.y)).toBe(MOUNTAIN.territory);
       // жила не у самого входа и не у края забора

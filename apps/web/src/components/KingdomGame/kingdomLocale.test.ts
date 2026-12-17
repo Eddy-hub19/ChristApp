@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import ru from "../../../messages/ru.json";
 import ua from "../../../messages/ua.json";
 import en from "../../../messages/en.json";
-import { CAMPAIGN_DONE, CHAPTERS, DIALOGS, SITES, STORE_BUILT, STORE_RES, TERRITORIES, TOOL_KEYS, type GoalDef } from "./kingdomMap";
+import { CAMPAIGN_DONE, CHAPTERS, DIALOGS, INTERIORS, SITES, STORE_BUILT, STORE_RES, TERRITORIES, TOOL_KEYS, type GoalDef } from "./kingdomMap";
 
 const LOCALES = { ru, ua, en } as const;
 
@@ -15,7 +15,7 @@ function has(root: unknown, key: string): boolean {
   return typeof d === "string";
 }
 
-const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind);
+const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
 /** Подсказка постройки со склада (ратуша) отдельная (зеркало hintKey в KingdomGame.tsx). */
 const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
 
@@ -35,7 +35,7 @@ function visibleKeys(): string[] {
     keys.push(`dialogs.${d.key}.name`);
     for (let i = 1; i <= d.lines; i++) keys.push(`dialogs.${d.key}.${i}`);
   }
-  for (const k of ["storyDialog.title", "storyDialog.next", "storyDialog.done", "done.story26", "townhall.build", "townhall.locked", "townhall.tab.overview", "townhall.tab.treasury", "townhall.tab.diplomacy", "townhall.tab.trade"]) keys.push(k);
+  for (const k of ["storyDialog.title", "storyDialog.next", "storyDialog.done", "done.story26", "done.story27", "story.clue20", "toast.beastWake2", "toast.beastDown2", "toast.beastPhaseCave", "toast.zoneEnter", "toast.zoneExit", "toast.sectionOpen", "toast.mineOpened", "hud.boss.cave", "hud.zone.enter", "hud.zone.exit", "hud.zone.inspect", ...INTERIORS[0].points.map((p) => `interior.mine.point${p.id}`), ...INTERIORS[0].sections.map((s) => `interior.mine.section${s.id}`), "townhall.build", "townhall.locked", "townhall.tab.overview", "townhall.tab.treasury", "townhall.tab.diplomacy", "townhall.tab.trade"]) keys.push(k);
   for (const r of STORE_RES) keys.push(`res.${r.code}`);
   for (const k of TOOL_KEYS) keys.push(`tool.${k}`);
   return keys;

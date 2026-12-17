@@ -3539,10 +3539,16 @@
       "weaponSword": "Switch to sword",
       "shoot": "Shoot",
       "openGate": "Open the gate",
+      "zone": {
+        "enter": "Enter mine",
+        "exit": "Leave mine",
+        "inspect": "Inspect"
+      },
       "boss": {
         "bear": "Lord of the Forest",
         "king": "The Fox King",
         "alpha": "Alpha wolf",
+        "cave": "Cave Bear",
         "phase": "Phase {n} of {total}"
       },
       "campBuild": {
@@ -3621,6 +3627,13 @@
       "beastWake1": "The Fox King steps forward!",
       "beastDown0": "The bear is defeated! The way to the fortress is open.",
       "beastDown1": "The Fox King is defeated!",
+      "beastWake2": "A huge cave bear rises from the dark!",
+      "beastDown2": "The Cave Bear is defeated! The mine is free.",
+      "beastPhaseCave": "The bear roars: rockfalls begin!",
+      "zoneEnter": "You entered the mine. Stay in the light.",
+      "zoneExit": "You are back outside",
+      "sectionOpen": "A new passage has opened",
+      "mineOpened": "The gold veins of the mine are open",
       "beastReset": "The beast has healed. Regroup and try again.",
       "beastPhase0": "The bear is enraged: faster and fiercer!",
       "beastPhase1": "The king changes tactics!",
@@ -3758,6 +3771,10 @@
         "26": {
           "title": "Great Prosperity",
           "goal": "Stockpile supplies, upgrade buildings and build the Great Town Hall"
+        },
+        "27": {
+          "title": "Golden Vein",
+          "goal": "Explore the mine, defeat the Cave Bear and smelt gold ingots"
         }
       },
       "goals": "Chapter tasks",
@@ -3853,7 +3870,10 @@
       "upgrades": "Upgrade buildings",
       "stat_crops": "Harvest crops",
       "stat_gold": "Mine gold ore",
-      "stat_ingot": "Smelt gold ingots"
+      "stat_ingot": "Smelt gold ingots",
+      "explore": "Explore the mine",
+      "beast2": "Defeat the Cave Bear",
+      "clue20": "Find the mine"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -3914,7 +3934,10 @@
       "build_townhall": "Walk to the Great Town Hall site, open its panel and build it: resources are taken from shared storage at once.",
       "build_smelter": "Walk to the Smelter site, open its panel and build it: resources are taken from shared storage at once.",
       "stat_gold": "Mine gold ore with a pickaxe at the veins on the mountain island and in the mine. Veins recover slowly.",
-      "stat_ingot": "Smelt ore into ingots in the Smelter: 3 gold ore and 2 wood per ingot."
+      "stat_ingot": "Smelt ore into ingots in the Smelter: 3 gold ore and 2 wood per ingot.",
+      "explore": "Enter the mine and go deeper: inspect tools and levers, follow the passages to the very end.",
+      "beast2": "The bear marks every attack: red circles are rockfalls, a line is a charge. Keep moving and strike between attacks.",
+      "clue20": "Go to the rocks across the river: the old mine entrance is hidden there."
     },
     "done": {
       "allChapters": "All available chapters complete: {n} of {n}",
@@ -3954,7 +3977,8 @@
       "story23": "The lord of the forest is defeated and the path to the fox fortress is open. Now to go in where the other sheep are held.",
       "story24": "The gate is open, the yard is yours, and the main courtyard lies ahead. The Fox King is already waiting.",
       "story25": "The Fox King is defeated, the prisoners are free and the fortress is no longer an enemy. The sheep are sailing home. On the throne lay an old sea chart: beyond the mist there are other shores, and they need help too. To be continued.",
-      "story26": "The Great Town Hall is finished and the kingdom has become a true realm. A traveler stopped at its doors and told of an abandoned gold mine beyond the river. To be continued."
+      "story26": "The Great Town Hall is finished and the kingdom has become a true realm. A traveler stopped at its doors and told of an abandoned gold mine beyond the river. To be continued.",
+      "story27": "The Cave Bear is defeated and the mine is free. Neighbors have heard of your gold and want to trade. To be continued."
     },
     "partner": {
       "show": "Partner is away",
@@ -3991,6 +4015,41 @@
         "2": "Far beyond the river lies a mine that nobody has visited for many years.",
         "3": "They say its veins were once full of gold. Then the miners left, and the entrance grew over and fell silent.",
         "4": "I am moving on, but I advise you to prepare: you will need a boat, sturdy picks and a little courage."
+      },
+      "mineEnter": {
+        "name": "Traveler",
+        "1": "Careful in there: the tunnels are dark and nobody has maintained them for years.",
+        "2": "Take only the light you carry, and do not wander far from your friend.",
+        "3": "If something goes wrong, the way back is where the wind comes from."
+      },
+      "bearDown": {
+        "name": "Traveler",
+        "1": "So the beast is gone! I could hear the roar from the road.",
+        "2": "Now the veins are open: dig gold ore and smelt it in the smelter.",
+        "3": "Gold is a serious thing. Others will take notice."
+      },
+      "neighbors": {
+        "name": "Traveler",
+        "1": "Word of your gold has spread to neighboring kingdoms.",
+        "2": "They are interested in trade and in an alliance with a kingdom of sheep.",
+        "3": "Gather your treasury: soon there will be much to discuss.",
+        "4": "But that is a story for later."
+      }
+    },
+    "interior": {
+      "mine": {
+        "point0": "Abandoned tools: rusty picks lie by the wall.",
+        "point1": "A rusty lever: it creaks and a passage opens.",
+        "point2": "A broken cart with a crumbled load of ore.",
+        "point3": "An old drill: forgotten long ago, it has seized up.",
+        "point4": "A miner's journal: \"Something huge lives in the deep. We hear it at night...\"",
+        "point5": "A lever at the cavern gate: the way to the bear's lair is open.",
+        "section0": "Entrance gallery",
+        "section1": "Ore tunnel",
+        "section2": "Crystal gallery",
+        "section3": "Bear cavern",
+        "mob0": "Cave rat",
+        "mob1": "Bat"
       }
     },
     "storyDialog": {
@@ -4387,7 +4446,8 @@
       "clue16": "Stripped bark and deep claw marks on the trunks. The lord of the forest marks his land.",
       "clue17": "Bones and tufts of fur. The den is near, tread softly.",
       "clue18": "A dark cave. Heavy breathing drifts out: the lord of the forest is home.",
-      "clue19": "Through the trees the fox fortress appears: stone walls, red flags and torches. The rest of the sheep are held there."
+      "clue19": "Through the trees the fox fortress appears: stone walls, red flags and torches. The rest of the sheep are held there.",
+      "clue20": "Boards cover a dark gap in the rock: this is the old mine. Cold air blows from inside."
     },
     "chat": {
       "open": "Chat",

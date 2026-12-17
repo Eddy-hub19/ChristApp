@@ -216,6 +216,19 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("cf", id === undefined ? [op] : arg === undefined ? [op, id] : [op, id, arg]);
   }
 
+  /** Интерьерная зона (шахта): войти, выйти, осмотреть точку. Сервер проверяет дальность и состояние. */
+  zoneEnter(zone: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["enter", zone]);
+  }
+
+  zoneExit() {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["exit"]);
+  }
+
+  zoneInspect(point: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["inspect", point]);
+  }
+
   ferry() {
     if (this.socket.connected && this.joined) this.socket.emit("ld");
   }

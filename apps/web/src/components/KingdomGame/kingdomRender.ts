@@ -8,13 +8,14 @@ import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank
 import { drawCart } from "./kingdomCart";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
 import { drawBear, drawCone, drawFoeShot, drawKing } from "./kingdomBeast";
-import { cageFront, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
+import { cageFront, type Piece, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
 import { drawFox, drawGarden, drawHerbs, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { drawSmelterLive, smelterLights, smelterSprite } from "./kingdomSmelter";
 import { mountainPieces } from "./kingdomMountain";
+import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { MOUNTAIN, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
+import { MOUNTAIN, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
@@ -43,7 +44,7 @@ import {
   type Layer,
   type Sprite,
 } from "./kingdomSprites";
-import { MAX_HP, type GuardView, type KingdomWorld, type PlayerView, type WolfView } from "./kingdomWorld";
+import { MAX_HP, type CaveMobView, type GuardView, type KingdomWorld, type PlayerView, type WolfView } from "./kingdomWorld";
 
 interface DrawItem {
   d: number;
@@ -226,6 +227,11 @@ export class KingdomRenderer {
       // камера следует за визуальной (предсказанной и сглаженной) позицией своей овечки, не за серверными координатами
       const tsx = (me.x - me.y) * ISO_X;
       const tsy = (me.x + me.y) * ISO_Y;
+      const zNow = world.myZone;
+      if (zNow !== this.zoneWas) {
+        this.zoneWas = zNow;
+        this.cam.init = false;
+      }
       if (!this.cam.init) {
         this.cam.sx = tsx;
         this.cam.sy = tsy;
@@ -236,6 +242,11 @@ export class KingdomRenderer {
       this.cam.sy += (tsy - this.cam.sy) * k;
     }
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (world.myZone >= 0) {
+      this.drawInterior(world, A, now, opts);
+      return;
+    }
+    this.zoneWas = -1;
     c.fillStyle = this.bg ?? "#bfe6f7";
     c.fillRect(0, 0, this.W, this.H);
     this.clouds(now);
@@ -405,6 +416,99 @@ export class KingdomRenderer {
     this.night(world, now);
     for (const l of this.lights) l();
     if (opts.hint) this.hint(world, now);
+    this.cw = null;
+    this.ca = null;
+  }
+
+  private zoneWas = -1;
+  private zonePcs: Piece[] = [];
+  private mineDark = new MineDark();
+
+  /** Внутренняя зона (шахта): тёмный экран, пол и стены открытых участков, игроки, пещерные враги и зверь, затем тьма с прорезями света. */
+  private drawInterior(world: KingdomWorld, A: Assets, now: number, opts: RenderOpts) {
+    const c = this.ctx;
+    const z = this.zoom;
+    const def = INTERIORS[world.myZone];
+    c.fillStyle = "#050506";
+    c.fillRect(0, 0, this.W, this.H);
+    this.frameNo++;
+    drawMineFloor(c, this.pointer, z, world, def, now);
+    const pcs = zonePieces(world, def);
+    this.zonePcs = pcs;
+    this.cn = 0;
+    this.cw = world;
+    this.ca = A;
+    this.cnow = now;
+    for (let i = 0; i < pcs.length; i++) {
+      const pc = pcs[i];
+      const X = ((pc.x - pc.y) * ISO_X - this.cam.sx) * z + this.W / 2;
+      const Y = ((pc.x + pc.y) * ISO_Y - this.cam.sy) * z + this.H / 2;
+      const m = pc.margin * z;
+      if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
+      this.add(pc.d, 16, i, null);
+    }
+    for (const p of world.players) {
+      if (!p || !p.online || interiorAt(p.x, p.y) !== def.id) continue;
+      this.add(p.x + p.y + 2, 2, p.slot, p);
+    }
+    for (const m of world.caveMobs.values()) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
+    if (world.beast && world.beast.type === 2) this.add(world.beast.x + world.beast.y + 3, 14, 0, null);
+    this.overlays.length = 0;
+    this.lights.length = 0;
+    this.plate = null;
+    this.names = opts.names ?? this.names;
+    this.useHint = opts.useHint ?? "";
+    const pool = this.pool;
+    for (let i = 1; i < this.cn; i++) {
+      const it = pool[i];
+      let j = i - 1;
+      while (j >= 0 && pool[j].d > it.d) {
+        pool[j + 1] = pool[j];
+        j--;
+      }
+      pool[j + 1] = it;
+    }
+    this.slamZones(world, now);
+    this.coneZones(world, now);
+    this.dashLines(world, now);
+    for (let i = 0; i < this.cn; i++) this.drawItem(pool[i]);
+    for (const o of this.overlays) o();
+    this.arrowsPass(world, now);
+    this.effects(world, A, now);
+    // тьма: прорези света вокруг игроков (фонарь), ламп, кристаллов и красных кругов
+    const holes: { X: number; Y: number; r: number; k: number }[] = [];
+    for (const p of world.players) {
+      if (!p || !p.online || interiorAt(p.x, p.y) !== def.id) continue;
+      const q = this.scrPt(p.x, p.y);
+      holes.push({ X: q.X, Y: q.Y, r: def.light * (1 + 0.025 * Math.sin(now / 130 + p.slot * 2)), k: 1 });
+    }
+    const lights = zoneLights(world, def);
+    for (const l of lights) {
+      const q = this.scrPt(l.x, l.y);
+      holes.push({ X: q.X, Y: q.Y, r: l.r, k: l.k });
+    }
+    for (const s of world.slams) {
+      const q = this.scrPt(s.x, s.y);
+      holes.push({ X: q.X, Y: q.Y, r: s.r * 1.3, k: 0.7 });
+    }
+    const b = world.beast;
+    if (b && b.type === 2) {
+      const q = this.scrPt(b.x, b.y);
+      holes.push({ X: q.X, Y: q.Y, r: 70, k: 0.55 });
+    }
+    this.mineDark.draw(c, this.W, this.H, this.dpr, z, def.dark, holes);
+    for (const l of lights) {
+      if (!l.tint) continue;
+      const q = this.scrPt(l.x, l.y);
+      tintGlow(c, q.X, q.Y, l.r, z, l.tint);
+    }
+    // вход: плавное появление из чёрного
+    const fade = 1 - Math.max(0, Math.min(1, (now - world.zoneFadeAt) / 900));
+    if (fade > 0.01) {
+      c.fillStyle = `rgba(0,0,0,${fade})`;
+      c.fillRect(0, 0, this.W, this.H);
+    }
+    for (const l of this.lights) l();
     this.cw = null;
     this.ca = null;
   }
@@ -588,6 +692,15 @@ export class KingdomRenderer {
         structPieces()[it.i].draw(env);
         break;
       }
+      case 16:
+        this.zonePcs[it.i].draw(this.pieceEnv(world, now));
+        break;
+      case 17: {
+        const m = it.o as unknown as CaveMobView;
+        const p = this.scr(m.x, m.y);
+        drawCaveMob(this.ctx, p.X, p.Y, this.zoom, m, now);
+        break;
+      }
       case 15: {
         const env = this.pieceEnv(world, now);
         mountainPieces()[it.i].draw(env);
@@ -597,7 +710,7 @@ export class KingdomRenderer {
         const b = world.beast;
         if (!b) break;
         const p = this.scr(b.x, b.y);
-        if (b.type === 0) drawBear(this.ctx, p.X, p.Y, this.zoom, b, now);
+        if (b.type === 0 || b.type === 2) drawBear(this.ctx, p.X, p.Y, this.zoom, b, now, b.type === 2);
         else drawKing(this.ctx, p.X, p.Y, this.zoom, b, now);
         break;
       }
@@ -2096,9 +2209,35 @@ export class KingdomRenderer {
     c.fill();
   }
 
+  /** Глава 27: улика у входа, затем по шахте к следующей непосмотренной точке или условию участка, к медведю; цели с золотом и плавильней - обычные. */
+  private mineObjective(world: KingdomWorld): { x: number; y: number } | null {
+    const def = INTERIORS[0];
+    const inside = world.myZone === 0;
+    if (!((world.clues >> 20) & 1)) return { x: MINE_ENTRANCE.x, y: MINE_ENTRANCE.y };
+    if (!(world.beasts & 4)) {
+      if (!inside) return { x: MINE_ENTRANCE.x, y: MINE_ENTRANCE.y };
+      if (!world.zoneOpen(0, 3) || !world.beast) {
+        for (const s of def.sections) {
+          const op = s.open;
+          if (!op || world.zoneOpen(0, s.id)) continue;
+          if (!world.zoneOpen(0, s.id - 1)) break;
+          if (op.kind === "inspect") {
+            const pt = def.points[op.point];
+            return { x: pt.x, y: pt.y };
+          }
+          return { x: op.x, y: op.y };
+        }
+      }
+      if (world.beast) return { x: world.beast.x, y: world.beast.y };
+      return { x: 6200, y: 540 };
+    }
+    return inside ? { x: def.exit.x, y: def.exit.y } : null;
+  }
+
   /** Подсказка-стрелка для глав 23-25: следы и пещера, охрана, ворота, клетки, главный двор, король, лодка с освобождёнными. */
   private storyObjective(world: KingdomWorld): { x: number; y: number } | null {
     const ch = world.chapter;
+    if (ch === 27) return this.mineObjective(world);
     if (ch < 23 || ch > 25) return null;
     const clue = (id: number) => (world.clues >> id) & 1;
     if (ch === 23) {

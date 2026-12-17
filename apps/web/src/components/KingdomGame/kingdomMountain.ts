@@ -857,18 +857,25 @@ function mine(): Piece {
         c.stroke();
       }
       if (!open) {
-        // заколочено: три доски накрест и камни у порога
+        // заколочено по краям: доски накрест и камни у порога
         c.lineCap = "butt";
         for (const [y0, y1, sk] of [[-8, -24, 0], [-26, -10, 1], [-34, -36, 2]] as const) {
           c.strokeStyle = sk === 2 ? "#a47a47" : "#8a5d33";
           c.lineWidth = 6.5 * z;
-          c.beginPath();
-          c.moveTo(p.X - 36 * z, p.Y + y0 * z);
-          c.lineTo(p.X + 36 * z, p.Y + y1 * z);
-          c.stroke();
-          c.strokeStyle = "rgba(40,24,10,0.55)";
-          c.lineWidth = 0.9 * z;
-          c.stroke();
+          // доски по краям: в середине остаётся лаз, в шахту можно войти
+          for (const [x0, x1] of [[-36, -13], [13, 36]] as const) {
+            const f0 = (x0 + 36) / 72;
+            const f1 = (x1 + 36) / 72;
+            c.strokeStyle = sk === 2 ? "#a47a47" : "#8a5d33";
+            c.lineWidth = 6.5 * z;
+            c.beginPath();
+            c.moveTo(p.X + x0 * z, p.Y + (y0 + (y1 - y0) * f0) * z);
+            c.lineTo(p.X + x1 * z, p.Y + (y0 + (y1 - y0) * f1) * z);
+            c.stroke();
+            c.strokeStyle = "rgba(40,24,10,0.55)";
+            c.lineWidth = 0.9 * z;
+            c.stroke();
+          }
         }
         c.fillStyle = "#3a3d44";
         for (const [nx, ny] of [[-30, -10], [-8, -17], [20, -21], [30, -22], [-24, -28], [6, -31]] as const) {
@@ -876,7 +883,7 @@ function mine(): Piece {
           c.arc(p.X + nx * z, p.Y + ny * z, 1.3 * z, 0, Math.PI * 2);
           c.fill();
         }
-        for (const [rx, ry, rr, col] of [[-26, 6, 10, "#7d7a74"], [-8, 10, 8, "#6e6b66"], [18, 8, 11, "#8a8780"], [34, 11, 7, "#6e6b66"], [-40, 11, 7, "#7d7a74"]] as const) {
+        for (const [rx, ry, rr, col] of [[-28, 6, 10, "#7d7a74"], [-40, 11, 7, "#6e6b66"], [26, 8, 11, "#8a8780"], [38, 11, 7, "#6e6b66"]] as const) {
           c.fillStyle = col;
           c.beginPath();
           c.ellipse(p.X + rx * z, p.Y + ry * z, rr * z, rr * 0.62 * z, 0, 0, Math.PI * 2);
@@ -988,3 +995,6 @@ export function mountainPieces(): Piece[] {
   cache = out;
   return out;
 }
+
+/** Общие предметы (вагонетка, ящик, бочка, жила, фонарь, камень) для интерьера шахты: те же рисунки, что на горном острове. */
+export const mineProps = { lantern, crate, barrel, cart, vein, boulder };

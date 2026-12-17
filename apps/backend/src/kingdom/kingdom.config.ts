@@ -338,7 +338,9 @@ export type GoalDef =
   /** Глава 26: на складе и в рюкзаках всего не меньше `need` (накопленное засчитывается, ничего не списывается; достигнутое остаётся засчитанным до конца главы). */
   | { kind: 'have'; res: HaveRes; need: number }
   /** Глава 26: улучшено зданий за главу (засчитывается само, когда улучшать больше нечего). */
-  | { kind: 'upgrades'; need: number };
+  | { kind: 'upgrades'; need: number }
+  /** Глава 27: интерьерная зона `zone` исследована целиком (все участки открыты и все точки осмотра осмотрены). */
+  | { kind: 'explore'; zone: number };
 
 export interface ChapterDef {
   id: number;
@@ -418,6 +420,19 @@ export const CHAPTERS: readonly ChapterDef[] = [
       { kind: 'stat', key: 'crops', need: 60 },
       { kind: 'upgrades', need: 3 },
       { kind: 'build', site: 19 },
+    ],
+  },
+  // Глава 27: золотая жила. Найти шахту (улика у входа), исследовать её (все участки и точки осмотра), победить пещерного медведя, плавильня, руда и слитки.
+  {
+    id: 27,
+    rubies: 170,
+    goals: [
+      { kind: 'clue', id: 20 },
+      { kind: 'explore', zone: 0 },
+      { kind: 'beast', id: 2 },
+      { kind: 'build', site: 20 },
+      { kind: 'stat', key: 'gold', need: 150 },
+      { kind: 'stat', key: 'ingot', need: 50 },
     ],
   },
 ];
@@ -980,6 +995,8 @@ export const CLUES: readonly { id: number; chapter: number; x: number; y: number
   { id: 17, chapter: 23, x: 1570, y: 3820, r: 110 },
   { id: 18, chapter: 23, x: 1540, y: 3900, r: 120 },
   { id: 19, chapter: 24, x: 1500, y: 4260, r: 150 },
+  // глава 27: вход в заброшенную шахту на горном острове
+  { id: 20, chapter: 27, x: 2810, y: 1838, r: 120 },
 ];
 /** Расстояние от точки до ближайшего канала (0 - внутри). */
 export function distToWater(x: number, y: number): number {
@@ -1261,6 +1278,17 @@ export const GOLD_SPOTS: readonly GoldSpot[] = [
   { x: 3020, y: 1990, area: 'surface', cap: 4 },
   { x: 2700, y: 2132, area: 'surface', cap: 4 },
   { x: 2952, y: 2150, area: 'surface', cap: 4 },
+  // этап 2б: шахта (доступны после победы над пещерным медведем, `mineOpen`)
+  { x: 4770, y: 412, area: 'mine', cap: 5 },
+  { x: 4900, y: 676, area: 'mine', cap: 5 },
+  { x: 5200, y: 486, area: 'mine', cap: 5 },
+  { x: 5400, y: 292, area: 'mine', cap: 6 },
+  { x: 5560, y: 280, area: 'mine', cap: 6 },
+  { x: 5770, y: 320, area: 'mine', cap: 6 },
+  { x: 5400, y: 670, area: 'mine', cap: 6 },
+  { x: 5600, y: 684, area: 'mine', cap: 6 },
+  { x: 5770, y: 660, area: 'mine', cap: 6 },
+  { x: 4300, y: 540, area: 'mine', cap: 4 },
 ];
 export const goldSpots = (): readonly GoldSpot[] => GOLD_SPOTS;
 /** Предел числа месторождений (проверка при загрузке сохранения). */
@@ -1299,9 +1327,147 @@ export interface DialogDef {
 export const DIALOGS: readonly DialogDef[] = [
   /** Глава 26: путешественник у Великой ратуши рассказывает о заброшенной золотой шахте. */
   { id: 0, key: 'traveler', speaker: 'traveler', lines: 4 },
+  /** Глава 27: первый вход в шахту. */
+  { id: 1, key: 'mineEnter', speaker: 'traveler', lines: 3 },
+  /** Глава 27: пещерный медведь побеждён, шахта открыта для добычи. */
+  { id: 2, key: 'bearDown', speaker: 'traveler', lines: 3 },
+  /** Глава 27 завершена: соседнее королевство интересуется золотом. */
+  { id: 3, key: 'neighbors', speaker: 'traveler', lines: 4 },
 ];
 export const DIALOG_MAX = 30;
 /** Маска всех известных диалогов. */
 export const DIALOG_MASK = DIALOGS.reduce((m, d) => m | (1 << d.id), 0);
 /** Диалоги, привязанные к состоянию мира: id -> условие по зданиям (см. `stepStory` в комнате). */
 export const DIALOG_TRAVELER = 0;
+export const DIALOG_MINE_ENTER = 1;
+export const DIALOG_BEAR_DOWN = 2;
+export const DIALOG_NEIGHBORS = 3;
+
+// ------------------------------------------------------------------------------------------------ интерьерные зоны (шахта, позже храм)
+
+/**
+ * Интерьерная зона: отдельная локация далеко за пределами карты (координаты не пересекаются ни с чем), в которую игрока переносит вход.
+ * Участки открываются последовательно (`open`: войти в круг `trigger` или осмотреть точку `inspect`), состояние хранится битовыми масками
+ * (`zones[i] = [открытые участки, осмотренные точки]`). Смерть возвращает на контрольную точку последнего открытого участка.
+ * Глава 30 (храм) добавляет запись в конец `INTERIORS` и пользуется теми же функциями (kingdom.interior.ts): код комнаты не копируется.
+ */
+export interface InteriorSection {
+  id: number;
+  /** Область ходьбы участка (целиком открывается вместе с участком; первый прямоугольник - проход из предыдущего участка). */
+  walk: readonly Rect[];
+  /** Чем открывается участок; null - открыт всегда (первый). */
+  open: null | { kind: 'trigger'; x: number; y: number; r: number } | { kind: 'inspect'; point: number };
+  /** Контрольная точка: куда возвращает смерть, пока это последний открытый участок. */
+  checkpoint: { x: number; y: number };
+  /** Гулкость эха 0..1 (звук). */
+  reverb: number;
+}
+export interface InteriorPoint {
+  id: number;
+  section: number;
+  x: number;
+  y: number;
+  /** Дальность осмотра. */
+  r: number;
+  /** Вид для рисунка: tool, lever, cart, journal, drill. */
+  kind: string;
+}
+export interface InteriorDef {
+  id: number;
+  /** Ключ локализации: kingdom.interior.<key>.*. */
+  key: string;
+  chapter: number;
+  /** Вход снаружи и точка, куда выходит игрок. */
+  entrance: { x: number; y: number; r: number; out: { x: number; y: number } };
+  /** Куда переносит вход и где находится выход (круг). */
+  spawn: { x: number; y: number };
+  exit: { x: number; y: number; r: number };
+  sections: readonly InteriorSection[];
+  points: readonly InteriorPoint[];
+  /** Радиус света фонаря вокруг игрока (мир), глубина тьмы 0..1. */
+  light: number;
+  dark: number;
+  /** Дальность, с которой разрешено нажать «войти/выйти/осмотреть» сверх радиуса. */
+  reach: number;
+}
+export const INTERIOR_MAX = 8;
+export const INTERIORS: readonly InteriorDef[] = [
+  {
+    id: 0,
+    key: 'mine',
+    chapter: 27,
+    entrance: { ...MINE_ENTRANCE, out: { x: 2810, y: 1930 } },
+    spawn: { x: 4270, y: 450 },
+    exit: { x: 4236, y: 450, r: 54 },
+    sections: [
+      // 0: у входа - рельсы, брошенная кирка, рычаг затвора
+      { id: 0, walk: [{ x0: 4200, y0: 340, x1: 4640, y1: 560 }], open: null, checkpoint: { x: 4300, y: 450 }, reverb: 0.25 },
+      // 1: тоннели с вагонетками; открывает рычаг затвора (точка 1)
+      { id: 1, walk: [{ x0: 4620, y0: 410, x1: 4720, y1: 490 }, { x0: 4700, y0: 380, x1: 5120, y1: 520 }, { x0: 4840, y0: 500, x1: 4980, y1: 700 }, { x0: 5100, y0: 400, x1: 5320, y1: 500 }], open: { kind: 'inspect', point: 1 }, checkpoint: { x: 4700, y: 450 }, reverb: 0.55 },
+      // 2: зал кристаллов с золотыми месторождениями; открывает проход, когда дойдёшь до обвалившейся крепи
+      { id: 2, walk: [{ x0: 5300, y0: 410, x1: 5360, y1: 490 }, { x0: 5340, y0: 250, x1: 5800, y1: 700 }], open: { kind: 'trigger', x: 5290, y: 450, r: 60 }, checkpoint: { x: 5380, y: 470 }, reverb: 0.85 },
+      // 3: каверна медведя; открывает лебёдка в конце зала (точка 5)
+      { id: 3, walk: [{ x0: 5780, y0: 430, x1: 5880, y1: 530 }, { x0: 5860, y0: 290, x1: 6420, y1: 770 }], open: { kind: 'inspect', point: 5 }, checkpoint: { x: 5900, y: 480 }, reverb: 1 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 4380, y: 372, r: 72, kind: 'tool' },
+      { id: 1, section: 0, x: 4590, y: 450, r: 72, kind: 'lever' },
+      { id: 2, section: 1, x: 4910, y: 650, r: 72, kind: 'cart' },
+      { id: 3, section: 1, x: 5030, y: 410, r: 72, kind: 'drill' },
+      { id: 4, section: 2, x: 5430, y: 330, r: 72, kind: 'journal' },
+      { id: 5, section: 2, x: 5710, y: 470, r: 72, kind: 'lever' },
+    ],
+    light: 190,
+    dark: 0.93,
+    reach: 30,
+  },
+];
+
+/**
+ * Пещерные противники шахты (до победы над медведем): крыса - быстрая, кусает вплотную; летучая мышь - порхает и пикирует.
+ * Урон в половинках сердец (у игрока 10). Наград нет. Появляются только когда в шахте есть игрок, возвращаются через respawnMs до победы над боссом.
+ */
+export const CAVE_MOB = {
+  hpSolo: 0.7,
+  respawnMs: 45_000,
+  /** Вид 0 - крыса, 1 - летучая мышь. */
+  rat: { hp: 4, speed: 118, aggro: 250, leash: 420, biteRange: 30, biteMs: 1000, dmg: 1, radius: 14 },
+  bat: { hp: 3, speed: 150, aggro: 320, leash: 520, biteRange: 26, biteMs: 1500, dmg: 1, radius: 12, swoopMs: 1100 },
+  /** Места: участок, вид, координаты. */
+  spawns: [
+    { section: 0, kind: 0, x: 4420, y: 470 },
+    { section: 0, kind: 0, x: 4520, y: 380 },
+    { section: 1, kind: 0, x: 4830, y: 450 },
+    { section: 1, kind: 0, x: 4910, y: 620 },
+    { section: 1, kind: 1, x: 5010, y: 450 },
+    { section: 1, kind: 0, x: 5200, y: 450 },
+    { section: 2, kind: 1, x: 5500, y: 400 },
+    { section: 2, kind: 1, x: 5650, y: 600 },
+    { section: 2, kind: 1, x: 5460, y: 610 },
+    { section: 2, kind: 0, x: 5600, y: 330 },
+  ] as readonly { section: number; kind: number; x: number; y: number }[],
+} as const;
+
+/**
+ * Мини-босс главы 27: пещерный медведь (зверь 2). Другие повадки, чем у лесного: тяжёлые удары лапой, рывки, обвал потолка
+ * (красные круги на земле за ~1 с), вторая фаза - ярость (<50%): быстрее, обвалов больше, паузы короче. Здоровье не лечится в бою.
+ */
+export const CAVE_BEAR = {
+  hp: 180,
+  hpSolo: 0.7,
+  speed: 60,
+  enrageSpeedMul: 1.3,
+  radius: 36,
+  home: { x: 6200, y: 540 },
+  /** Просыпается, когда игрок ближе к логову; бой идёт, пока живой игрок в каверне (границы - bounds). */
+  wake: 300,
+  bounds: { x0: 5780, y0: 290, x1: 6420, y1: 770 },
+  enrageFrac: 0.5,
+  roarMs: 1200,
+  firstMs: 2000,
+  swipe: { range: 96, arc: 1.8, windupMs: 700, dmg: 3, everyMs: [0, 2600, 2000] as readonly number[] },
+  charge: { windupMs: 1000, dist: 340, ms: 420, width: 54, dmg: 3, everyMs: [0, 9500, 7000] as readonly number[], minDist: 150 },
+  /** Обвал: круги под игроками и случайные рядом, упреждение, урон по площади, число кругов по фазам (в соло не больше soloMax). */
+  rocks: { radius: 62, windupMs: 1100, dmg: 2, count: [0, 3, 5] as readonly number[], soloMax: 3, everyMs: [0, 11000, 7500] as readonly number[] },
+  resetHealPerSec: 0.1,
+} as const;

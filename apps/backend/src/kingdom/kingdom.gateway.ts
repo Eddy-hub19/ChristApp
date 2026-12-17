@@ -298,6 +298,14 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
+  /** Интерьерная зона (шахта): `['enter', зона]`, `['exit']`, `['inspect', точка]`. Отказ - `ue`. */
+  @SubscribeMessage('zn')
+  zone(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const [op, arg] = Array.isArray(b) ? b : [b];
+    const code = this.manager.zone(c.id, op, arg);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('ld')
   ferry(@ConnectedSocket() c: KingdomSocket) {
     const code = this.manager.ferry(c.id);

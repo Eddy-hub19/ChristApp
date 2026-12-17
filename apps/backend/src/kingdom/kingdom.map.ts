@@ -1,3 +1,4 @@
+import { interiorWalk } from './kingdom.interior';
 import { BOAT_CLEARANCE, CART, FOREST, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, TERRITORIES, TOWNHALL_CLEAR, WINGS, WOLF_SPAWNS, type Landing, type Pier, type Rect } from './kingdom.config';
 
 /**
@@ -165,7 +166,7 @@ export function mapHash(m: GameMap, count = m.nodes.length): number {
 }
 
 /** Прямокутники, де можна ходити на відкритих територіях (острів - з відступом від краю, міст - вузька смуга з перекриттям). */
-export function walkRects(chapter: number, pier = false, gate = false): Rect[] {
+export function walkRects(chapter: number, pier = false, gate = false, zones: readonly (readonly number[])[] = []): Rect[] {
   const B = KINGDOM.player.border;
   const out: Rect[] = [];
   for (const t of TERRITORIES) {
@@ -190,6 +191,8 @@ export function walkRects(chapter: number, pier = false, gate = false): Rect[] {
   if (pier) out.push(pierWalk(PIER));
   if (chapter >= TERRITORIES[FOX_PIER.territory].chapter) out.push(pierWalk(FOX_PIER));
   for (const l of openLandings(chapter)) out.push(landingGeom(l).walk);
+  // интерьерные зоны (шахта, храм): открытые участки, далеко за пределами карты
+  out.push(...interiorWalk(chapter, zones));
   return out;
 }
 

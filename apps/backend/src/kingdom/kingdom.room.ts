@@ -54,6 +54,12 @@ import {
   DIALOGS,
   DIALOG_MASK,
   DIALOG_TRAVELER,
+  DIALOG_MINE_ENTER,
+  DIALOG_BEAR_DOWN,
+  DIALOG_NEIGHBORS,
+  INTERIORS,
+  CAVE_MOB,
+  CAVE_BEAR,
   STORE_BUILT,
   isFoodCode,
   siteCostCodes,
@@ -110,6 +116,7 @@ import {
   type SiteDef,
 } from './kingdom.config';
 import { bedStage, herbSpots, mushroomSpots } from './kingdom.island';
+import { checkpointOf, cleanZone, explored, freshZones, interiorAt, type ZoneState } from './kingdom.interior';
 import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
@@ -416,6 +423,26 @@ export interface Fox {
   aggro?: number;
 }
 
+/** Пещерный противник шахты: 0 крыса, 1 летучая мышь. `slot` - место в `CAVE_MOB.spawns`. */
+export interface CaveMob {
+  id: number;
+  slot: number;
+  kind: number;
+  x: number;
+  y: number;
+  hx: number;
+  hy: number;
+  hp: number;
+  maxHp: number;
+  atkAt: number;
+  face: number;
+  /** Летучая мышь: 0 кружит, 1 пикирует на (tx, ty), 2 отлетает; до какого времени. */
+  mode: number;
+  until: number;
+  tx: number;
+  ty: number;
+}
+
 /** Костёр: огонь горит, пока есть топливо; казан - над огнём; одна варка за раз, готовые блюда ждут на костре. */
 export interface Camp {
   id: number;
@@ -432,7 +459,8 @@ export interface Camp {
 /** Сюжетный зверь: 0 медведь (глава 23), 1 король лисиц (глава 25). */
 export interface Beast {
   id: number;
-  type: 0 | 1;
+  /** 0 лесной медведь, 1 король лисиц, 2 пещерный медведь. */
+  type: 0 | 1 | 2;
   x: number;
   y: number;
   hx: number;
@@ -449,7 +477,7 @@ export interface Beast {
   chain: string | null;
 }
 export interface BeastAtk {
-  kind: 'roar' | 'swipe' | 'charge' | 'slam' | 'slash' | 'dash' | 'traps' | 'shots' | 'summon';
+  kind: 'roar' | 'swipe' | 'charge' | 'slam' | 'slash' | 'dash' | 'traps' | 'shots' | 'summon' | 'rocks';
   goAt: number;
   until: number;
   ang: number;
@@ -541,6 +569,8 @@ export interface PersistedRoom {
   /** Золотые месторождения: [запас, мс до возврата следующей единицы] по местам `GOLD_SPOTS`; шахта открыта (1); плавильня: очередь, мс прогресса, готовые слитки. Нет в старых сохранениях. */
   gold?: [number, number][];
   mine?: number;
+  /** Интерьерные зоны (шахта): [маска открытых участков, маска осмотренных точек] по зонам `INTERIORS`. Нет в старых сохранениях. */
+  zn?: number[][];
   smelt?: { q: number; p: number; d: number };
   /** Сюжетные флаги королевства (биты DIALOGS): диалог уже наступил. Нет в старых сохранениях. */
   lore?: number;
@@ -574,6 +604,8 @@ export interface Snapshot {
   fx?: number[][];
   /** Сюжетный зверь: [id, тип, x, y, hp, макс. hp, фаза, угол°, в бою]. */
   bs?: number[];
+  /** Пещерные противники шахты [id, вид, x, y, hp, угол°, режим]: пока в шахте кто-то есть; пустой список - все исчезли. */
+  cm?: number[][];
   /** Костры: [id, x, y, горит, мс топлива, казан, рецепт|-1, мс варки, готовые блюда]. */
   ck?: (number | string)[][];
   e?: WorldEvent[];
@@ -776,7 +808,7 @@ export class KingdomRoom {
 
   /** Область ходьби: открытые территории и причал (когда построен). */
   private refreshWalk() {
-    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (this.fort & FORT_BIT.gate) !== 0);
+    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (this.fort & FORT_BIT.gate) !== 0, this.zones);
   }
 
   /** Глава змінює відкриті території: перераховуємо область ходьби й доступні вузли. */
@@ -793,7 +825,8 @@ export class KingdomRoom {
 
   static restore(p: PersistedRoom, rand?: () => number): KingdomRoom {
     const room = new KingdomRoom(p.seed, rand, p.mode === 'solo' ? 'solo' : 'coop');
-    room.beasts = Number.isInteger(p.beasts) ? Math.max(0, p.beasts!) & 3 : 0;
+    room.beasts = Number.isInteger(p.beasts) ? Math.max(0, p.beasts!) & 7 : 0;
+    room.zones = INTERIORS.map((d, i) => cleanZone(d, Array.isArray(p.zn) ? p.zn[i] : undefined));
     room.fort = Number.isInteger(p.fort) ? Math.max(0, p.fort!) & 15 : 0;
     room.setChapter(p.chapter);
     room.done = new Set(p.done ?? []);
@@ -1055,6 +1088,7 @@ export class KingdomRoom {
       apoth: this.apoth.q.length || this.apoth.d.some((n) => n > 0) ? { q: this.apoth.q.map(([r, n]) => [r, n] as [number, number]), p: Math.round(this.apoth.p), d: [...this.apoth.d] } : undefined,
       gold: this.goldRes.some((r, i) => r < goldSpots()[i].cap) ? this.goldRes.map((r, i) => [r, r < goldSpots()[i].cap ? Math.max(1, Math.round(this.goldAt[i] - this.time)) : 0] as [number, number]) : undefined,
       mine: this.mineOpen ? 1 : undefined,
+      zn: this.zones.some((z) => z[0] !== 1 || z[1] !== 0) ? this.zones.map((z) => [z[0], z[1]]) : undefined,
       smelt: this.smelt.q || this.smelt.d ? { q: this.smelt.q, p: Math.round(this.smelt.p), d: this.smelt.d } : undefined,
       lore: this.lore || undefined,
       mode: this.mode,
@@ -1337,6 +1371,7 @@ export class KingdomRoom {
     if (p.flyUntil > 0) return 'ok';
     const T = this.time;
     if (p.deadUntil > 0 || p.boat || p.cart || p.fish || p.sit || T < p.stunUntil) return 'bad';
+    if (interiorAt(p.x, p.y) >= 0) return 'locked';
     if (T < p.flyCdUntil) return 'cooldown';
     p.flyUntil = T + WINGS.maxMs;
     p.guard = false;
@@ -1454,6 +1489,7 @@ export class KingdomRoom {
     this.stepArrows(dt, T);
     this.stepFishing(T);
     this.stepFoxes(dt, T);
+    this.stepInterior(dt, T);
     this.stepBeast(dt, T);
     this.stepFoeShots(dt, T);
     this.stepFort();
@@ -1752,6 +1788,8 @@ export class KingdomRoom {
   /** Переходы состояния, из которых вытекает сюжет (идемпотентно): ратуша построена - наступает диалог путешественника. */
   private stepStory() {
     if (this.sites[TOWNHALL_SITE]?.built) this.fireStory(DIALOG_TRAVELER);
+    // глава 27 пройдена: путешественник рассказывает о соседнем королевстве, которому нужно золото
+    if (this.chapter > GOLD.chapter || this.done.has(GOLD.chapter)) this.fireStory(DIALOG_NEIGHBORS);
   }
 
   /** Ціна з урахуванням режиму (у соло дешевше). */
@@ -1975,6 +2013,13 @@ export class KingdomRoom {
           ang = Math.atan2(f.y - p.y, f.x - p.x);
         }
       }
+      for (const m of this.cave) {
+        const d = Math.hypot(m.x - p.x, m.y - p.y) - this.caveR(m);
+        if (d < fd) {
+          fd = d;
+          ang = Math.atan2(m.y - p.y, m.x - p.x);
+        }
+      }
       const bs = this.beast;
       if (bs && Math.hypot(bs.x - p.x, bs.y - p.y) - this.beastRadius(bs) < fd) ang = Math.atan2(bs.y - p.y, bs.x - p.x);
     }
@@ -2006,6 +2051,14 @@ export class KingdomRoom {
       f.target = this.slotIndex(p);
       this.emit('Fa', this.slotIndex(p), f.id, Math.max(0, Math.ceil(f.hp)), hit.dmg, hit.blocked ? 1 : 0);
       if (f.hp <= 0) this.killFox(f);
+    }
+    for (const m of [...this.cave]) {
+      const d = Math.hypot(m.x - p.x, m.y - p.y) - this.caveR(m);
+      if (d > C.swingRange) continue;
+      let da = Math.abs(Math.atan2(m.y - p.y, m.x - p.x) - ang);
+      if (da > Math.PI) da = Math.PI * 2 - da;
+      if (da > C.swingArc / 2 && d > 30) continue;
+      this.hitCave(m, dmg, this.slotIndex(p), this.time);
     }
     const bs = this.beast;
     if (bs && bs.hp > 0) {
@@ -2073,6 +2126,7 @@ export class KingdomRoom {
     };
     for (const w of this.wolves) consider(w.x, w.y, this.wolfR(w));
     for (const f of this.foxes) consider(f.x, f.y, 0);
+    for (const m of this.cave) consider(m.x, m.y, this.caveR(m));
     p.arrows--;
     p.attackAt = T + BOW.shootMs;
     const a: Arrow = { id: this.nextArrowId++, x: p.x + Math.cos(ang) * 20, y: p.y + Math.sin(ang) * 20, ang, owner: this.slotIndex(p), left: BOW.range };
@@ -2137,7 +2191,7 @@ export class KingdomRoom {
       const x1 = a.x + Math.cos(a.ang) * step;
       const y1 = a.y + Math.sin(a.ang) * step;
       let tBest = 2;
-      let hit: { kind: 'wall' } | { kind: 'wolf'; w: Wolf } | { kind: 'fox'; f: Fox } | { kind: 'beast'; b: Beast } | { kind: 'edge' } | null = null;
+      let hit: { kind: 'wall' } | { kind: 'wolf'; w: Wolf } | { kind: 'fox'; f: Fox } | { kind: 'beast'; b: Beast } | { kind: 'cave'; m: CaveMob } | { kind: 'edge' } | null = null;
       for (const o of this.arrowObstacles(a.x, a.y, x1, y1)) {
         const t = this.segCircle(a.x, a.y, x1, y1, o.x, o.y, o.r);
         if (t !== null && t < tBest) {
@@ -2158,6 +2212,13 @@ export class KingdomRoom {
         if (t !== null && t < tBest) {
           tBest = t;
           hit = { kind: 'beast', b: bs };
+        }
+      }
+      for (const m of this.cave) {
+        const t = this.segCircle(a.x, a.y, x1, y1, m.x, m.y, this.caveR(m) + BOW.hitPad);
+        if (t !== null && t < tBest) {
+          tBest = t;
+          hit = { kind: 'cave', m };
         }
       }
       for (const f of this.foxes) {
@@ -2204,6 +2265,9 @@ export class KingdomRoom {
       } else if (hit.kind === 'beast') {
         kind = 1;
         this.hitBeast(hit.b, BOW.damage, a.owner);
+      } else if (hit.kind === 'cave') {
+        kind = 1;
+        this.hitCave(hit.m, BOW.damage, a.owner, T);
       }
       this.emit('Ae', a.id, Math.round(ex), Math.round(ey), kind);
     }
@@ -3675,6 +3739,7 @@ export class KingdomRoom {
 
   /** Подходит ли место: костёр не твёрдый, но не должен стоять на дорогах, причалах, мостах, зданиях и сюжетных местах. */
   private campSpotOk(x: number, y: number): boolean {
+    if (interiorAt(x, y) >= 0) return false;
     for (const [dx, dy] of [[0, 0], [26, 0], [-26, 0], [0, 26], [0, -26]]) if (!insideRects(x + dx, y + dy, this.walk)) return false;
     for (let i = 0; i < SITES.length; i++) if (Math.hypot(x - SITES[i].x, y - SITES[i].y) < SOLID_RADIUS[SITES[i].type] + CAMP.clear.site) return false;
     for (const t of TERRITORIES) {
@@ -3898,6 +3963,234 @@ export class KingdomRoom {
     }
   }
 
+  // ---------------------------------------------------------------- интерьерные зоны (глава 27: шахта; глава 30: храм переиспользует то же)
+
+  /** Состояние зон: [маска открытых участков, маска осмотренных точек] по `INTERIORS`. */
+  zones: ZoneState[] = freshZones();
+  cave: CaveMob[] = [];
+  private caveSent = false;
+  private nextCaveId = 1;
+  /** Когда место `CAVE_MOB.spawns[i]` снова может родить противника (0 - можно сразу). */
+  private caveBack: number[] = CAVE_MOB.spawns.map(() => 0);
+
+  /** Участок зоны открыт. */
+  zoneOpen(zone: number, section: number): boolean {
+    const z = this.zones[zone];
+    return !!z && (section === 0 || ((z[0] >> section) & 1) === 1);
+  }
+
+  /** В какой зоне стоит игрок (-1 - снаружи). */
+  zoneOf(p: Player): number {
+    return interiorAt(p.x, p.y);
+  }
+
+  private caveR(m: CaveMob): number {
+    return m.kind === 1 ? CAVE_MOB.bat.radius : CAVE_MOB.rat.radius;
+  }
+
+  /**
+   * Действие у зоны: `enter` (вход снаружи, нужна близость ко входу), `exit` (выход у выхода зоны), `inspect` (осмотр точки по номеру).
+   * Всё проверяет сервер: расстояние, глава, состояние игрока. Внутри запрещены лодка, тележка и крылья (вход с ними - `locked`).
+   */
+  zoneAct(uid: string, op: unknown, arg?: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (op === 'enter') {
+      const id = typeof arg === 'number' && Number.isInteger(arg) ? arg : -1;
+      const def = INTERIORS[id];
+      if (!def) return 'bad';
+      if (this.chapter < def.chapter) return 'locked';
+      if (interiorAt(p.x, p.y) >= 0) return 'bad';
+      if (p.boat || p.cart || p.flyUntil > 0) return 'locked';
+      const E = def.entrance;
+      if (Math.hypot(p.x - E.x, p.y - E.y) > E.r + def.reach) return 'far';
+      this.standUp(p);
+      this.cancelFish(p, 0);
+      p.guard = false;
+      p.pw = 0;
+      const sp = def.spawn;
+      p.x = sp.x + (this.slotIndex(p) === 0 ? -16 : 16);
+      p.y = sp.y;
+      this.dirty = true;
+      this.posDirty = true;
+      this.emit('Zi', this.slotIndex(p), id, 1);
+      if (id === 0) this.fireStory(DIALOG_MINE_ENTER);
+      return 'ok';
+    }
+    const zone = interiorAt(p.x, p.y);
+    if (zone < 0) return 'far';
+    const def = INTERIORS[zone];
+    if (op === 'exit') {
+      if (p.cart || p.boat) return 'locked';
+      const X = def.exit;
+      if (Math.hypot(p.x - X.x, p.y - X.y) > X.r + def.reach) return 'far';
+      p.x = def.entrance.out.x + (this.slotIndex(p) === 0 ? -22 : 22);
+      p.y = def.entrance.out.y;
+      p.pw = 0;
+      this.dirty = true;
+      this.posDirty = true;
+      this.emit('Zi', this.slotIndex(p), zone, 0);
+      return 'ok';
+    }
+    if (op === 'inspect') {
+      const id = typeof arg === 'number' && Number.isInteger(arg) ? arg : -1;
+      const pt = def.points[id];
+      if (!pt) return 'bad';
+      if (!this.zoneOpen(zone, pt.section)) return 'locked';
+      if (Math.hypot(p.x - pt.x, p.y - pt.y) > pt.r + def.reach) return 'far';
+      if ((this.zones[zone][1] >> id) & 1) return 'ok';
+      this.zones[zone][1] |= 1 << id;
+      this.dirty = true;
+      this.emit('Zp', zone, id);
+      for (const s of def.sections) {
+        if (s.open && s.open.kind === 'inspect' && s.open.point === id) this.openSection(zone, s.id);
+      }
+      return 'ok';
+    }
+    return 'bad';
+  }
+
+  /** Открыть участок зоны (идемпотентно; только после предыдущего участка). */
+  private openSection(zone: number, section: number): boolean {
+    if (section < 1 || section >= INTERIORS[zone].sections.length || this.zoneOpen(zone, section) || !this.zoneOpen(zone, section - 1)) return false;
+    this.zones[zone][0] |= 1 << section;
+    this.refreshWalk();
+    this.dirty = true;
+    this.emit('Zo', zone, section);
+    return true;
+  }
+
+  /** Игрок на контрольной точке/в зоне: триггеры участков, противники шахты (только пока в зоне есть игрок). */
+  private stepInterior(dt: number, T: number) {
+    const inside = this.players.filter((p) => p.online && interiorAt(p.x, p.y) >= 0);
+    if (inside.length === 0) {
+      if (this.cave.length) {
+        this.cave = [];
+        this.dirty = true;
+      }
+      return;
+    }
+    for (const def of INTERIORS) {
+      if (this.chapter < def.chapter) continue;
+      for (const s of def.sections) {
+        if (!s.open || s.open.kind !== 'trigger' || this.zoneOpen(def.id, s.id)) continue;
+        const t = s.open;
+        if (inside.some((p) => p.deadUntil <= 0 && Math.hypot(p.x - t.x, p.y - t.y) <= t.r)) this.openSection(def.id, s.id);
+      }
+    }
+    this.stepCave(dt, T, inside);
+  }
+
+  /** Пещерные противники: рождаются на открытых участках, пока медведь жив; крыса бежит и кусает, летучая мышь пикирует и отлетает. */
+  private stepCave(dt: number, T: number, inside: Player[]) {
+    if (this.beasts & 4 || this.chapter !== GOLD.chapter) {
+      if (this.cave.length) {
+        this.cave = [];
+        this.dirty = true;
+      }
+      return;
+    }
+    CAVE_MOB.spawns.forEach((sp, i) => {
+      if (this.cave.some((m) => m.slot === i) || T < this.caveBack[i] || !this.zoneOpen(0, sp.section)) return;
+      if (inside.some((p) => Math.hypot(p.x - sp.x, p.y - sp.y) < 170)) return;
+      const D = sp.kind === 1 ? CAVE_MOB.bat : CAVE_MOB.rat;
+      const hp = Math.max(1, Math.ceil(D.hp * (this.solo ? CAVE_MOB.hpSolo : 1)));
+      this.cave.push({ id: this.nextCaveId++, slot: i, kind: sp.kind, x: sp.x, y: sp.y, hx: sp.x, hy: sp.y, hp, maxHp: hp, atkAt: T + 900, face: 0, mode: 0, until: 0, tx: sp.x, ty: sp.y });
+      this.dirty = true;
+    });
+    for (const m of this.cave) {
+      const D = m.kind === 1 ? CAVE_MOB.bat : CAVE_MOB.rat;
+      const step = (D.speed * dt) / 1000;
+      let tgt: Player | null = null;
+      let td: number = D.aggro;
+      for (const p of inside) {
+        if (p.deadUntil > 0 || p.boat) continue;
+        const d = Math.hypot(p.x - m.x, p.y - m.y);
+        if (d < td && Math.hypot(p.x - m.hx, p.y - m.hy) <= D.leash) {
+          td = d;
+          tgt = p;
+        }
+      }
+      const go = (x: number, y: number, st: number) => {
+        const d = Math.hypot(x - m.x, y - m.y) || 1;
+        [m.x, m.y] = moveWithin(this.walk, m.x, m.y, m.x + ((x - m.x) / d) * Math.min(st, d), m.y + ((y - m.y) / d) * Math.min(st, d));
+        m.face = Math.atan2(y - m.y, x - m.x);
+      };
+      if (!tgt) {
+        m.mode = 0;
+        if (Math.hypot(m.hx - m.x, m.hy - m.y) > 6) go(m.hx, m.hy, step * 0.7);
+        continue;
+      }
+      if (m.kind === 0) {
+        const reach = CAVE_MOB.rat.biteRange + KINGDOM.player.radius * 0.5;
+        if (td > reach * 0.8) go(tgt.x, tgt.y, step);
+        else m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
+        if (td <= reach && T >= m.atkAt) {
+          m.atkAt = T + CAVE_MOB.rat.biteMs;
+          this.emit('Ch', m.id);
+          this.hurtPlayer(tgt, CAVE_MOB.rat.dmg, T, m.x, m.y);
+        }
+        continue;
+      }
+      // летучая мышь: кружит у цели, пикирует по прямой и отлетает
+      const B = CAVE_MOB.bat;
+      if (m.mode === 0) {
+        const a = T / 380 + m.id;
+        go(tgt.x + Math.cos(a) * 110, tgt.y + Math.sin(a) * 110, step);
+        if (T >= m.atkAt && td < 260) {
+          m.mode = 1;
+          m.until = T + B.swoopMs;
+          m.tx = tgt.x;
+          m.ty = tgt.y;
+          this.emit('Cw', m.id);
+        }
+      } else if (m.mode === 1) {
+        go(m.tx, m.ty, step * 2);
+        const hitD = B.biteRange + KINGDOM.player.radius * 0.5;
+        if (Math.hypot(tgt.x - m.x, tgt.y - m.y) <= hitD) {
+          this.emit('Ch', m.id);
+          this.hurtPlayer(tgt, B.dmg, T, m.x, m.y);
+          m.mode = 2;
+          m.until = T + 700;
+          m.atkAt = T + B.biteMs;
+        } else if (T >= m.until || Math.hypot(m.tx - m.x, m.ty - m.y) < 6) {
+          m.mode = 2;
+          m.until = T + 700;
+          m.atkAt = T + B.biteMs * 0.7;
+        }
+      } else {
+        go(m.x + (m.x - tgt.x), m.y + (m.y - tgt.y), step * 0.9);
+        if (T >= m.until) m.mode = 0;
+      }
+    }
+  }
+
+  private hitCave(m: CaveMob, dmg: number, slot: number, T: number) {
+    if (m.hp <= 0 || !this.cave.includes(m)) return;
+    m.hp = Math.max(0, m.hp - dmg);
+    this.emit('Ca', slot, m.id, Math.ceil(m.hp), dmg);
+    if (m.hp > 0) {
+      // кусающая крыса отвлекается на ударившего: пауза укуса не сбрасывается, но мышь отлетает
+      if (m.kind === 1 && m.mode === 1) {
+        m.mode = 2;
+        m.until = T + 600;
+      }
+      return;
+    }
+    this.cave = this.cave.filter((x) => x !== m);
+    this.caveBack[m.slot] = T + CAVE_MOB.respawnMs;
+    this.emit('Ck', m.id, Math.round(m.x), Math.round(m.y), m.kind);
+    this.dirty = true;
+  }
+
+  /** Пещерный медведь побеждён: шахта открыта для добычи (однократно: флаг зверя + идемпотентный `setMineOpen`), противники уходят, диалог путешественника. */
+  private caveBearDown() {
+    this.cave = [];
+    this.setMineOpen(true);
+    this.fireStory(DIALOG_BEAR_DOWN);
+    this.emit('Zb', 0);
+  }
+
   // ---------------------------------------------------------------- главы 23-25: медведь, крепость, король лисиц
 
   /** Щитовик режет удар спереди (по взгляду) до минимума; сзади урон полный. */
@@ -3910,11 +4203,13 @@ export class KingdomRoom {
   }
 
   private beastRadius(b: Beast): number {
-    return b.type === 0 ? BEAR.radius : KING.radius;
+    return b.type === 0 ? BEAR.radius : b.type === 2 ? CAVE_BEAR.radius : KING.radius;
   }
 
+  /** Здоровье зверя: 0 лесной медведь, 1 король лисиц, 2 пещерный медведь (в соло по `hpSolo` каждого). */
   private beastMaxHp(type: number): number {
-    return Math.max(1, Math.round((type === 0 ? BEAR.hp : KING.hp) * (this.solo ? (type === 0 ? BEAR.hpSolo : KING.hpSolo) : 1)));
+    const C = type === 0 ? BEAR : type === 2 ? CAVE_BEAR : KING;
+    return Math.max(1, Math.round(C.hp * (this.solo ? C.hpSolo : 1)));
   }
 
   /** Попадание по зверю (меч или стрела). */
@@ -3929,10 +4224,11 @@ export class KingdomRoom {
     this.beast = null;
     this.foeShots = [];
     this.emit('Yk', b.type, Math.round(b.x), Math.round(b.y));
-    this.beasts |= b.type === 0 ? 1 : 2;
+    this.beasts |= 1 << b.type;
     this.dirty = true;
     this.statsDirty = true;
     if (b.type === 1) this.surrenderFortress();
+    if (b.type === 2) this.caveBearDown();
   }
 
   /** Король повержен: охрана сдаётся, все оставшиеся пленные свободны (ждут лодку), лисы больше не враги. */
@@ -3989,22 +4285,27 @@ export class KingdomRoom {
       if (this.liveNear(FOREST.cave.x, FOREST.cave.y, BEAR.wake).length) this.spawnBeast(0, T);
     } else if (this.chapter === 25 && !(this.beasts & 2)) {
       if (this.liveNear(FORT.arena.x, FORT.arena.y, KING.wake).length) this.spawnBeast(1, T);
+    } else if (this.chapter === GOLD.chapter && !(this.beasts & 4) && this.zoneOpen(0, 3)) {
+      if (this.liveNear(CAVE_BEAR.home.x, CAVE_BEAR.home.y, CAVE_BEAR.wake).length) this.spawnBeast(2, T);
     }
   }
 
-  private spawnBeast(type: 0 | 1, T: number) {
-    const home = type === 0 ? FOREST.cave : FORT.arena;
+  private spawnBeast(type: 0 | 1 | 2, T: number) {
+    const home = type === 0 ? FOREST.cave : type === 2 ? CAVE_BEAR.home : FORT.arena;
     const maxHp = this.beastMaxHp(type);
-    const b: Beast = { id: this.nextBeastId++, type, x: home.x, y: home.y, hx: home.x, hy: home.y, hp: maxHp, maxHp, phase: 1, face: Math.PI / 2, engaged: false, atk: null, gcd: T + (type === 0 ? BEAR.firstMs : KING.firstMs), cd: {}, chain: null };
+    const b: Beast = { id: this.nextBeastId++, type, x: home.x, y: home.y, hx: home.x, hy: home.y, hp: maxHp, maxHp, phase: 1, face: Math.PI / 2, engaged: false, atk: null, gcd: T + (type === 0 ? BEAR.firstMs : type === 2 ? CAVE_BEAR.firstMs : KING.firstMs), cd: {}, chain: null };
     if (type === 0) {
       b.cd.slam = T + 7000;
       b.cd.charge = T + 4500;
+    } else if (type === 2) {
+      b.cd.rocks = T + 6000;
+      b.cd.charge = T + 5000;
     } else {
       b.cd.summon = T + KING.firstMs + 2500;
     }
     this.beast = b;
     this.emit('Yw', type, Math.round(b.x), Math.round(b.y), maxHp);
-    this.beginAttack(b, 'roar', T, type === 0 ? BEAR.roarMs : KING.roarMs, 0, 0, 0);
+    this.beginAttack(b, 'roar', T, type === 0 ? BEAR.roarMs : type === 2 ? CAVE_BEAR.roarMs : KING.roarMs, 0, 0, 0);
     this.dirty = true;
   }
 
@@ -4013,7 +4314,7 @@ export class KingdomRoom {
   }
 
   private beginAttack(b: Beast, kind: BeastAtk['kind'], T: number, windup: number, ang: number, tx: number, ty: number, zones: { x: number; y: number }[] = []) {
-    const code = { swipe: 0, charge: 1, slam: 2, roar: 3, summon: 4, shots: 5, traps: 6, slash: 7, dash: 8 }[kind];
+    const code = { swipe: 0, charge: 1, slam: 2, roar: 3, summon: 4, shots: 5, traps: 6, slash: 7, dash: 8, rocks: 9 }[kind];
     b.atk = { kind, goAt: T + windup, until: T + windup, ang, tx, ty, zones, hit: [] };
     b.face = ang || b.face;
     this.emit('Ya', b.type, code, this.deg(b.face), windup);
@@ -4037,9 +4338,13 @@ export class KingdomRoom {
       if (!this.beast) return;
     }
     const b = this.beast;
-    const C = b.type === 0 ? BEAR : KING;
-    const alive = this.players.filter((p) => p.online && p.deadUntil <= 0 && !p.boat && Math.hypot(p.x - b.hx, p.y - b.hy) <= C.leash);
-    const wrongChapter = (b.type === 0 && this.chapter !== 23) || (b.type === 1 && this.chapter !== 25);
+    const C = b.type === 0 ? BEAR : b.type === 2 ? CAVE_BEAR : KING;
+    if (b.type === 2) [b.x, b.y] = this.clampToBounds(b.x, b.y, CAVE_BEAR.bounds);
+    const alive =
+      b.type === 2
+        ? this.players.filter((p) => p.online && p.deadUntil <= 0 && !p.boat && p.x >= CAVE_BEAR.bounds.x0 - 40 && p.x <= CAVE_BEAR.bounds.x1 && p.y >= CAVE_BEAR.bounds.y0 && p.y <= CAVE_BEAR.bounds.y1)
+        : this.players.filter((p) => p.online && p.deadUntil <= 0 && !p.boat && Math.hypot(p.x - b.hx, p.y - b.hy) <= (C as typeof BEAR).leash);
+    const wrongChapter = (b.type === 0 && this.chapter !== 23) || (b.type === 1 && this.chapter !== 25) || (b.type === 2 && this.chapter !== GOLD.chapter);
     if (wrongChapter) {
       this.beast = null;
       return;
@@ -4053,7 +4358,7 @@ export class KingdomRoom {
         this.emit('Yr', b.type);
       }
       b.hp = Math.min(b.maxHp, b.hp + (b.maxHp * C.resetHealPerSec * dt) / 1000);
-      b.phase = b.hp / b.maxHp <= (b.type === 0 ? BEAR.enrageFrac : KING.phase3Frac) ? b.phase : 1;
+      b.phase = b.hp / b.maxHp <= (b.type === 0 ? BEAR.enrageFrac : b.type === 2 ? CAVE_BEAR.enrageFrac : KING.phase3Frac) ? b.phase : 1;
       const d = Math.hypot(b.hx - b.x, b.hy - b.y);
       if (d > 3) {
         const st = Math.min(d, (C.speed * 1.5 * dt) / 1000);
@@ -4067,7 +4372,7 @@ export class KingdomRoom {
     b.engaged = true;
     // фазы
     const frac = b.hp / b.maxHp;
-    const ph = b.type === 0 ? (frac <= BEAR.enrageFrac ? 2 : 1) : frac <= KING.phase3Frac ? 3 : frac <= KING.phase2Frac ? 2 : 1;
+    const ph = b.type === 0 ? (frac <= BEAR.enrageFrac ? 2 : 1) : b.type === 2 ? (frac <= CAVE_BEAR.enrageFrac ? 2 : 1) : frac <= KING.phase3Frac ? 3 : frac <= KING.phase2Frac ? 2 : 1;
     if (ph > b.phase) {
       b.phase = ph;
       this.cancelBeast(b);
@@ -4079,6 +4384,9 @@ export class KingdomRoom {
         b.cd.shots = T + 6000;
         b.cd.dash = T + 4000;
         b.cd.summon = T + KING.summon.everyMs;
+      } else if (b.type === 2) {
+        b.cd.charge = T + 3000;
+        b.cd.rocks = T + 2200;
       } else {
         b.cd.charge = T + 2500;
         b.cd.slam = T + 3500;
@@ -4086,6 +4394,7 @@ export class KingdomRoom {
     }
     let spd = C.speed;
     if (b.type === 0 && b.phase === 2) spd *= BEAR.enrageSpeedMul;
+    if (b.type === 2 && b.phase === 2) spd *= CAVE_BEAR.enrageSpeedMul;
     if (b.type === 1 && b.phase === 3) spd *= KING.rageSpeedMul;
     const step = (spd * dt) / 1000;
     let tgt: Player = alive[0];
@@ -4101,11 +4410,12 @@ export class KingdomRoom {
     // выбор следующей атаки
     if (T >= b.gcd) {
       if (b.type === 0) this.chooseBear(b, T, tgt, td, alive);
+      else if (b.type === 2) this.chooseCaveBear(b, T, tgt, td, alive);
       else this.chooseKing(b, T, tgt, td, alive);
       if (b.atk) return;
     }
     // движение
-    const want = b.type === 0 ? BEAR.swipe.range * 0.7 : b.phase === 2 ? 240 : KING.slash.range * 0.7;
+    const want = b.type === 0 ? BEAR.swipe.range * 0.7 : b.type === 2 ? CAVE_BEAR.swipe.range * 0.7 : b.phase === 2 ? 240 : KING.slash.range * 0.7;
     const dirTo = Math.atan2(tgt.y - b.y, tgt.x - b.x);
     b.face = dirTo;
     if (b.type === 1 && b.phase === 2 && td < 190) {
@@ -4113,6 +4423,45 @@ export class KingdomRoom {
     } else if (td > want) {
       const st = Math.min(step, td - want);
       [b.x, b.y] = moveWithin(this.walk, b.x, b.y, b.x + Math.cos(dirTo) * st, b.y + Math.sin(dirTo) * st);
+    }
+  }
+
+  private clampToBounds(x: number, y: number, r: { x0: number; y0: number; x1: number; y1: number }): [number, number] {
+    return [Math.max(r.x0, Math.min(r.x1, x)), Math.max(r.y0, Math.min(r.y1, y))];
+  }
+
+  /** Пещерный медведь: обвал потолка (круги под игроками), рывок, тяжёлый удар лапой; во второй фазе паузы короче, обвалов больше. */
+  private chooseCaveBear(b: Beast, T: number, tgt: Player, td: number, alive: Player[]) {
+    const ph = b.phase;
+    const ang = Math.atan2(tgt.y - b.y, tgt.x - b.x);
+    const R = CAVE_BEAR.rocks;
+    if (T >= (b.cd.rocks ?? 0)) {
+      const zones: { x: number; y: number }[] = alive.map((p) => ({ x: p.x, y: p.y }));
+      const n = this.solo ? Math.min(R.count[ph], R.soloMax) : R.count[ph];
+      let guard = 0;
+      while (zones.length < n && guard++ < 20) {
+        const base = alive[Math.floor(this.rand() * alive.length) % alive.length];
+        const a = this.rand() * Math.PI * 2;
+        const q = { x: base.x + Math.cos(a) * R.radius * 2, y: base.y + Math.sin(a) * R.radius * 2 };
+        const [cx, cy] = this.clampToBounds(q.x, q.y, CAVE_BEAR.bounds);
+        zones.push({ x: cx, y: cy });
+      }
+      this.beginAttack(b, 'rocks', T, R.windupMs, ang, 0, 0, zones);
+      for (const q of zones) this.emit('Z', Math.round(q.x), Math.round(q.y), R.radius, R.windupMs);
+      b.cd.rocks = T + R.everyMs[ph];
+      return;
+    }
+    if (T >= (b.cd.charge ?? 0) && td > CAVE_BEAR.charge.minDist && td < CAVE_BEAR.charge.dist + 140) {
+      const tx = b.x + Math.cos(ang) * CAVE_BEAR.charge.dist;
+      const ty = b.y + Math.sin(ang) * CAVE_BEAR.charge.dist;
+      this.beginAttack(b, 'charge', T, CAVE_BEAR.charge.windupMs, ang, tx, ty);
+      b.atk!.until = T + CAVE_BEAR.charge.windupMs + CAVE_BEAR.charge.ms;
+      this.emit('Zd', Math.round(b.x), Math.round(b.y), Math.round(tx), Math.round(ty), CAVE_BEAR.charge.windupMs);
+      return;
+    }
+    if (T >= (b.cd.swipe ?? 0) && td - this.beastRadius(b) <= CAVE_BEAR.swipe.range) {
+      this.beginAttack(b, 'swipe', T, CAVE_BEAR.swipe.windupMs, ang, 0, 0);
+      this.emit('Zk', Math.round(b.x), Math.round(b.y), this.deg(ang), CAVE_BEAR.swipe.range, Math.round((CAVE_BEAR.swipe.arc * 180) / Math.PI), CAVE_BEAR.swipe.windupMs);
     }
   }
 
@@ -4225,11 +4574,22 @@ export class KingdomRoom {
     switch (a.kind) {
       case 'roar':
         return T < a.until ? false : end(300);
-      case 'swipe':
+      case 'swipe': {
         if (T < a.until) return false;
+        if (b.type === 2) {
+          hitAll(cone(CAVE_BEAR.swipe.range, CAVE_BEAR.swipe.arc), CAVE_BEAR.swipe.dmg, false);
+          b.cd.swipe = T + CAVE_BEAR.swipe.everyMs[b.phase];
+          return end(800);
+        }
         hitAll(cone(BEAR.swipe.range, BEAR.swipe.arc), BEAR.swipe.dmg, false);
         b.cd.swipe = T + BEAR.swipe.everyMs;
         return end(700);
+      }
+      case 'rocks':
+        if (T < a.until) return false;
+        hitAll((p) => a.zones.some((q) => Math.hypot(p.x - q.x, p.y - q.y) <= CAVE_BEAR.rocks.radius), CAVE_BEAR.rocks.dmg, true);
+        this.emit('Cr', Math.round(b.x), Math.round(b.y));
+        return end(900);
       case 'slash':
         if (T < a.until) return false;
         hitAll(cone(KING.slash.range, KING.slash.arc), KING.slash.dmg, false);
@@ -4264,7 +4624,7 @@ export class KingdomRoom {
       }
       case 'charge':
       case 'dash': {
-        const C = a.kind === 'charge' ? BEAR.charge : KING.dash;
+        const C = a.kind === 'charge' ? (b.type === 2 ? CAVE_BEAR.charge : BEAR.charge) : KING.dash;
         if (T < a.goAt) return false;
         if (T < a.until) {
           const dx = a.tx - b.x;
@@ -4282,7 +4642,7 @@ export class KingdomRoom {
           }
           return false;
         }
-        if (a.kind === 'charge') b.cd.charge = T + BEAR.charge.everyMs[b.phase];
+        if (a.kind === 'charge') b.cd.charge = T + (b.type === 2 ? CAVE_BEAR.charge : BEAR.charge).everyMs[b.phase];
         return end(b.chain ? 0 : 1000);
       }
     }
@@ -5000,7 +5360,7 @@ export class KingdomRoom {
     const W = KINGDOM.wolf;
     if (this.wolves.length === 0) return;
     this.refreshShown(T);
-    const online = this.players.filter((p) => p.online && !p.boat);
+    const online = this.players.filter((p) => p.online && !p.boat && interiorAt(p.x, p.y) < 0);
     for (const w of [...this.wolves]) {
       if (!w.keep && !w.boss && T - w.born > W.lifetimeMs) {
         this.wolves = this.wolves.filter((x) => x !== w);
@@ -5243,8 +5603,13 @@ export class KingdomRoom {
     p.pw = 0;
     p.guard = false;
     p.sit = 0;
-    // погиб на землях лисиц (после главы 23): оживает у лодки на острове, а не за морем (бой и перевозка не блокируются)
-    if (this.chapter >= 23 && this.onFoxLands(territoryAt(p.x, p.y))) {
+    const zone = interiorAt(p.x, p.y);
+    if (zone >= 0) {
+      // погиб в интерьере (шахта): оживает на контрольной точке последнего открытого участка, открытые участки не теряются
+      const cp = checkpointOf(INTERIORS[zone], this.zones[zone][0]);
+      p.x = cp.x + (slot === 0 ? -24 : 24);
+      p.y = cp.y;
+    } else if (this.chapter >= 23 && this.onFoxLands(territoryAt(p.x, p.y))) {
       p.x = FOX_ISLE.safe.x + (slot === 0 ? -40 : 40);
       p.y = FOX_ISLE.safe.y + 30;
     } else {
@@ -5769,7 +6134,7 @@ export class KingdomRoom {
 
   /** Де з'являються вовки: на території випадкової онлайн-овечки (база - краї світу). */
   private spawnPoint(): { x: number; y: number } {
-    const online = this.players.filter((p) => p.online && !p.boat);
+    const online = this.players.filter((p) => p.online && !p.boat && interiorAt(p.x, p.y) < 0);
     const who = online.length ? online[Math.floor(this.rand() * online.length) % online.length] : null;
     const t = who ? territoryAt(who.x, who.y) : 0;
     const list = TERRITORIES[t].spawns.length ? TERRITORIES[t].spawns : WOLF_SPAWNS;
@@ -5835,7 +6200,7 @@ export class KingdomRoom {
   private spawnWolves(T: number) {
     const W = KINGDOM.wolf;
     if (T < this.nextWolfAt) return;
-    if (this.players.some((p) => p.online) && this.players.every((p) => !p.online || p.boat)) {
+    if (this.players.some((p) => p.online) && this.players.every((p) => !p.online || p.boat || interiorAt(p.x, p.y) >= 0)) {
       this.nextWolfAt = T + 5000;
       return;
     }
@@ -5920,6 +6285,8 @@ export class KingdomRoom {
         return this.stats.hv & (1 << this.goalIndex(g)) ? this.goalNeed(g) : this.haveCount(g.res);
       case 'upgrades':
         return this.upgradesExhausted() ? this.goalNeed(g) : this.stats.upg;
+      case 'explore':
+        return INTERIORS[g.zone] && explored(INTERIORS[g.zone], this.zones[g.zone]) ? 1 : 0;
       case 'trade':
         return this.stats.trade;
       case 'stock':
@@ -6071,7 +6438,7 @@ export class KingdomRoom {
   snapshot(): Snapshot | null {
     const moving = this.players.some((p) => p.online && p.pw > 0 && this.time >= p.stunUntil);
     const guardsLive = this.guardDirty || this.guards.some((g) => g.mode === 1);
-    const active = moving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || this.foxLive || !!this.beast || this.foeShots.length > 0 || this.campsDirty;
+    const active = moving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || this.foxLive || !!this.beast || this.foeShots.length > 0 || this.campsDirty || this.cave.length > 0 || this.caveSent;
     this.lastMoving = moving;
     if (!active && this.time - this.lastSentAt < KINGDOM.keepaliveMs) return null;
     this.lastSentAt = this.time;
@@ -6105,6 +6472,10 @@ export class KingdomRoom {
     }
     if (this.foxLive || this.foxes.length) snap.fx = this.foxes.map((f) => [f.id, f.kind, Math.round(f.x), Math.round(f.y), Math.ceil(f.hp), f.target]);
     if (this.beast) snap.bs = this.beastRow();
+    if (this.cave.length || this.caveSent) {
+      snap.cm = this.cave.map((m) => [m.id, m.kind, Math.round(m.x), Math.round(m.y), Math.ceil(m.hp), this.deg(m.face), m.mode]);
+      this.caveSent = this.cave.length > 0;
+    }
     if (this.campsDirty) {
       snap.ck = this.campRows();
       this.campsDirty = false;
@@ -6136,6 +6507,7 @@ export class KingdomRoom {
       apoth: this.apothRow(),
       gold: this.goldRows(),
       mo: this.mineOpen ? 1 : 0,
+      zn: this.zones.map((z) => [z[0], z[1]]),
       smelt: this.smeltRow(),
       storeCap: this.storeCap(),
       tools: [...this.tools],
@@ -6156,6 +6528,7 @@ export class KingdomRoom {
       beasts: this.beasts,
       fort: this.fort,
       bs: this.beast ? this.beastRow() : null,
+      cm: this.cave.map((m) => [m.id, m.kind, Math.round(m.x), Math.round(m.y), Math.ceil(m.hp), this.deg(m.face), m.mode]),
       camps: this.campRows(),
       beds: this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]),
       gt: this.gtools,

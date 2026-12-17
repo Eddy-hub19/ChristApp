@@ -1,7 +1,7 @@
 import styles from "./KingdomBossBar.module.scss";
 
 interface Props {
-  /** 0 - хозяин леса, 1 - король лисиц, 2 - альфа-волк. */
+  /** 0 - хозяин леса, 1 - король лисиц, 2 - альфа-волк, 3 - пещерный медведь. */
   type: number;
   hp: number;
   max: number;
@@ -12,8 +12,8 @@ interface Props {
 }
 
 /** Фазы: отметки на полосе (доли здоровья, где зверь меняет поведение). */
-const TICKS: readonly (readonly number[])[] = [[50], [66, 33], [66, 33]];
-const ICONS = ["🐻", "👑", "🐺"] as const;
+const TICKS: readonly (readonly number[])[] = [[50], [66, 33], [66, 33], [50]];
+const ICONS = ["🐻", "👑", "🐺", "🐻"] as const;
 
 /** Компактная полоса здоровья сюжетного зверя: имя, здоровье и фазы. Живёт в колонке HUD под заданиями, поэтому ничего не перекрывает. */
 export default function KingdomBossBar({ type, hp, max, phase, hit, name, phaseLabel }: Props) {
