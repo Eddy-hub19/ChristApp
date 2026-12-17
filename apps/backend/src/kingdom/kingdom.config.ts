@@ -771,6 +771,41 @@ export function scaled(n: number, solo: boolean): number {
 export const WINGS = { speedMul: 2.5, maxMs: 15000, cooldownMs: 40000, margin: 300 } as const;
 
 export const NAV: Rect[] = [{ x0: 1100, y0: 1625, x1: 1740, y1: 2690 }];
+
+/**
+ * Разлив реки (после главы 17): вода заполняет промежутки между островами и обходит открытые острова полосой `halo`.
+ * Геометрия выводится из `TERRITORIES` и главы (флагов в сохранении нет): старые королевства получают сеть сами. Клиент считает так же.
+ */
+export const RIVER = {
+  chapter: 18,
+  halo: 200,
+  /** Запас вокруг настила моста, куда лодка не заходит (мост стоит над водой, под ним не проплыть). */
+  bridgeClear: 40,
+  /** Запас вокруг мини-причала при плавании. */
+  landingClear: 30,
+} as const;
+
+/** Мини-причалы на берегах новой водной сети: настил выходит от края острова в воду; в заборе остаётся проём. */
+export interface Landing {
+  id: number;
+  territory: number;
+  edge: 'n' | 'e' | 's' | 'w';
+  /** Координата вдоль края (x для n/s, y для e/w). */
+  at: number;
+}
+export const LANDING = { len: 84, half: 26, walkHalf: 16, gap: 36 } as const;
+export const LANDINGS: readonly Landing[] = [
+  { id: 0, territory: 0, edge: 'e', at: 820 }, // деревня, рынок
+  { id: 1, territory: 0, edge: 'e', at: 1290 }, // огород
+  { id: 2, territory: 2, edge: 'e', at: 2040 }, // ферма
+  { id: 3, territory: 4, edge: 'w', at: 2040 }, // фруктовые деревья
+  { id: 4, territory: 1, edge: 'w', at: 360 },
+  { id: 5, territory: 3, edge: 'w', at: 1120 },
+  { id: 6, territory: 5, edge: 's', at: 2800 },
+  { id: 7, territory: 6, edge: 's', at: 2800 },
+  { id: 8, territory: 7, edge: 'e', at: 3000 },
+  { id: 9, territory: 8, edge: 'w', at: 3760 },
+];
 /** Причал: настил идёт от берега в воду вдоль оси y (x = `x`), по нему можно ходить (см. `walkRects`). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
 export const FOX_PIER = { x: 1500, y0: 2614, y1: 2756, half: 26, walkHalf: 16, shore: 2700, territory: 7, direction: -1 } as const;

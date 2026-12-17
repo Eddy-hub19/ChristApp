@@ -3571,6 +3571,7 @@
       "reconnected": "Connection restored",
       "upgraded": "{name}: level {level}",
       "territory": "New territory unlocked!",
+      "river": "The river filled the kingdom! Now you can travel between the islands by water.",
       "trap": "A trap! Wolves close in behind you and a huge alpha blocks the way!",
       "trapReset": "The fight is off: the wolves backed away. Come back when you are ready",
       "foxTake": "Foxes are taking sheep #{n}!",

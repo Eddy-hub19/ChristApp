@@ -1,7 +1,7 @@
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
-import { drawBanks, drawFishing, drawPierLantern, drawWater } from "./kingdomWater";
+import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater } from "./kingdomWater";
 import { drawWings, wingPose } from "./kingdomWings";
 import { drawTool } from "./kingdomTools";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank } from "./kingdomBoat";
@@ -12,7 +12,7 @@ import { cageFront, cageOccupied as cageOccupiedAny, pieceActive, structPieces, 
 import { drawFox, drawGarden, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite,
@@ -29,6 +29,7 @@ import {
   forgeSprite,
   houseSprite,
   islandSprite,
+  landingSprite,
   oreSprite,
   resIcon,
   rockSprite,
@@ -69,6 +70,9 @@ interface Assets {
   bridges: (Layer | null)[];
   piers: [Layer, Layer];
   homePier: boolean;
+  /** Остров нарисован с проёмами под причалы разлива. */
+  islandRiver: boolean[];
+  landings: (Layer | null)[];
   trees: Sprite[];
   stump: Sprite;
   rocks: Sprite[];
@@ -144,6 +148,8 @@ export class KingdomRenderer {
       bridges: TERRITORIES.map((t) => (t.bridge ? bridgeSprite(t.id) : null)),
       piers: [pierSprite(PIER), pierSprite(FOX_PIER)],
       homePier: false,
+      islandRiver: TERRITORIES.map(() => false),
+      landings: LANDINGS.map(() => null),
       trees: [0, 1, 2].map(treeSprite),
       stump: stumpSprite(),
       rocks: [0, 1].map(rockSprite),
@@ -228,6 +234,7 @@ export class KingdomRenderer {
     c.fillStyle = this.bg ?? "#bfe6f7";
     c.fillRect(0, 0, this.W, this.H);
     this.clouds(now);
+    drawRiver(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     if (world.chapter >= 16) drawWater(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
 
     // острова и мосты (только открытые; новые появляются плавно). Острова строятся лениво: открытые сразу,
@@ -238,9 +245,19 @@ export class KingdomRenderer {
       A.homePier = homePier;
       A.islands[PIER.territory] = null;
     }
+    let rebuilt = false;
     for (let t = 0; t < TERRITORIES.length; t++) {
       if (!world.territoryOpen(t)) continue;
-      if (!A.islands[t]) A.islands[t] = islandSprite(t, A.seed, homePier);
+      // остров с проёмами в заборе под причалы: после разлива пересобираем по одному за кадр, без паузы
+      const river = world.chapter >= RIVER.chapter;
+      if (A.islands[t] && A.islandRiver[t] !== river && !rebuilt) {
+        A.islands[t] = null;
+        rebuilt = true;
+      }
+      if (!A.islands[t]) {
+        A.islands[t] = islandSprite(t, A.seed, homePier, river);
+        A.islandRiver[t] = river;
+      }
       const born = world.territoryAt.get(t);
       const alpha = born ? Math.min(1, (now - born) / 1400) : 1;
       if (A.bridges[t]) this.layer(A.bridges[t]!, alpha);
@@ -251,6 +268,11 @@ export class KingdomRenderer {
       if (next >= 0) A.islands[next] = islandSprite(next, A.seed);
     }
     if (world.chapter >= 16) drawBanks(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, now);
+    drawRiverBanks(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
+    for (const l of openLandings(world.chapter)) {
+      if (!A.islandRiver[l.territory]) continue;
+      this.layer((A.landings[l.id] ??= landingSprite(l.id)), 1);
+    }
     const foxPier = world.territoryOpen(FOX_PIER.territory);
     if (homePier) this.layer(A.piers[0], 1);
     if (foxPier) this.layer(A.piers[1], 1);

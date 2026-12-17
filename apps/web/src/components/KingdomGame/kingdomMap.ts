@@ -455,8 +455,110 @@ export function walkRects(chapter: number, pier = false, gate = false): Rect[] {
   }
   if (pier) out.push(pierWalk(PIER));
   if (chapter >= TERRITORIES[FOX_PIER.territory].chapter) out.push(pierWalk(FOX_PIER));
+  for (const l of openLandings(chapter)) out.push(landingGeom(l).walk);
   return out;
 }
+
+export const riverOpen = (chapter: number): boolean => chapter >= RIVER.chapter;
+
+const inflate = (r: Rect, d: number): Rect => ({ x0: r.x0 - d, y0: r.y0 - d, x1: r.x1 + d, y1: r.y1 + d });
+
+/** Прямоугольник r без прямоугольника s: до четырёх кусков. */
+function subtractRect(r: Rect, s: Rect): Rect[] {
+  if (s.x0 >= r.x1 || s.x1 <= r.x0 || s.y0 >= r.y1 || s.y1 <= r.y0) return [r];
+  const out: Rect[] = [];
+  if (s.y0 > r.y0) out.push({ x0: r.x0, y0: r.y0, x1: r.x1, y1: s.y0 });
+  if (s.y1 < r.y1) out.push({ x0: r.x0, y0: s.y1, x1: r.x1, y1: r.y1 });
+  const y0 = Math.max(r.y0, s.y0);
+  const y1 = Math.min(r.y1, s.y1);
+  if (s.x0 > r.x0) out.push({ x0: r.x0, y0, x1: s.x0, y1 });
+  if (s.x1 < r.x1) out.push({ x0: s.x1, y0, x1: r.x1, y1 });
+  return out;
+}
+
+const riverCache = new Map<number, Rect[]>();
+
+/**
+ * Вода разлива для главы: полоса `halo` вокруг каждого открытого острова минус все острова (открытые и закрытые), чтобы лодки не
+ * доплывали до закрытых территорий. Пусто, пока река не разлилась. Мосты остаются в воде (препятствие для лодок - в `boatObstacles`).
+ */
+export function riverRects(chapter: number): Rect[] {
+  if (!riverOpen(chapter)) return [];
+  const key = Math.min(chapter, TERRITORIES.reduce((m, t) => Math.max(m, t.chapter), 0));
+  const cached = riverCache.get(key);
+  if (cached) return cached;
+  let parts: Rect[] = [];
+  for (const t of TERRITORIES) if (t.chapter <= key) parts.push(inflate(t.rect, RIVER.halo));
+  for (const t of TERRITORIES) parts = parts.flatMap((r) => subtractRect(r, t.rect));
+  riverCache.set(key, parts);
+  return parts;
+}
+
+/** Точка в воде: старое русло или разлив (по главе). */
+export function inWater(chapter: number, x: number, y: number): boolean {
+  return insideRects(x, y, NAV) || insideRects(x, y, riverRects(chapter));
+}
+
+/** Ближайшая точка воды (старое русло и разлив) и расстояние до неё. */
+export function nearestWater(chapter: number, x: number, y: number): { x: number; y: number; d: number } {
+  let best = { x, y, d: Infinity };
+  for (const list of [NAV, riverRects(chapter)]) {
+    for (const r of list) {
+      const cx = Math.max(r.x0, Math.min(r.x1, x));
+      const cy = Math.max(r.y0, Math.min(r.y1, y));
+      const d = Math.hypot(cx - x, cy - y);
+      if (d < best.d) best = { x: cx, y: cy, d };
+    }
+  }
+  return best;
+}
+
+/** Части мини-причала: настил (для лодок и рисования), проходимая полоса, проём в заборе. */
+export function landingGeom(l: Landing): { deck: Rect; walk: Rect; gap: [number, number]; dir: [number, number]; tip: { x: number; y: number } } {
+  const R = TERRITORIES[l.territory].rect;
+  const B = PLAYER_BORDER;
+  const { len, half, walkHalf } = LANDING;
+  const into = B + 6;
+  let deck: Rect;
+  let walk: Rect;
+  let dir: [number, number];
+  let tip: { x: number; y: number };
+  if (l.edge === 'e') {
+    deck = { x0: R.x1 - 12, x1: R.x1 + len, y0: l.at - half, y1: l.at + half };
+    walk = { x0: R.x1 - into, x1: R.x1 + len, y0: l.at - walkHalf, y1: l.at + walkHalf };
+    dir = [1, 0];
+    tip = { x: R.x1 + len, y: l.at };
+  } else if (l.edge === 'w') {
+    deck = { x0: R.x0 - len, x1: R.x0 + 12, y0: l.at - half, y1: l.at + half };
+    walk = { x0: R.x0 - len, x1: R.x0 + into, y0: l.at - walkHalf, y1: l.at + walkHalf };
+    dir = [-1, 0];
+    tip = { x: R.x0 - len, y: l.at };
+  } else if (l.edge === 's') {
+    deck = { y0: R.y1 - 12, y1: R.y1 + len, x0: l.at - half, x1: l.at + half };
+    walk = { y0: R.y1 - into, y1: R.y1 + len, x0: l.at - walkHalf, x1: l.at + walkHalf };
+    dir = [0, 1];
+    tip = { x: l.at, y: R.y1 + len };
+  } else {
+    deck = { y0: R.y0 - len, y1: R.y0 + 12, x0: l.at - half, x1: l.at + half };
+    walk = { y0: R.y0 - len, y1: R.y0 + into, x0: l.at - walkHalf, x1: l.at + walkHalf };
+    dir = [0, -1];
+    tip = { x: l.at, y: R.y0 - len };
+  }
+  return { deck, walk, gap: [l.at - LANDING.gap, l.at + LANDING.gap], dir, tip };
+}
+
+/** Причалы, доступные в главе: река разлилась и остров открыт. */
+export function openLandings(chapter: number): Landing[] {
+  if (!riverOpen(chapter)) return [];
+  return LANDINGS.filter((l) => TERRITORIES[l.territory].chapter <= chapter);
+}
+
+const BRIDGE_DECKS: Rect[] = TERRITORIES.filter((t) => t.bridge).map((t) => {
+  const r = t.bridge!.rect;
+  const c = RIVER.bridgeClear;
+  return t.bridge!.axis === 'x' ? { x0: r.x0, x1: r.x1, y0: r.y0 - c, y1: r.y1 + c } : { x0: r.x0 - c, x1: r.x1 + c, y0: r.y0, y1: r.y1 };
+});
+const landingObstacle = (l: Landing): Rect => inflate(landingGeom(l).deck, RIVER.landingClear);
 
 function pierWalk(pier: Pier): Rect {
   return { x0: pier.x - pier.walkHalf, x1: pier.x + pier.walkHalf, y0: pier.y0, y1: pier.y1 };
@@ -467,20 +569,127 @@ function pierObstacle(pier: Pier): Rect {
   return { x0: pier.x - half, x1: pier.x + half, y0: pier.y0 - BOAT_CLEARANCE, y1: pier.y1 + BOAT_CLEARANCE };
 }
 
+const obstacleCache = new Map<string, Rect[]>();
+
 export function boatObstacles(chapter: number, homePier: boolean): Rect[] {
-  if (chapter >= TERRITORIES[FOX_PIER.territory].chapter) return homePier ? BOAT_OBSTACLES : FOX_BOAT_OBSTACLES;
-  return homePier ? HOME_BOAT_OBSTACLES : NO_BOAT_OBSTACLES;
+  const fox = chapter >= TERRITORIES[FOX_PIER.territory].chapter;
+  const open = riverOpen(chapter);
+  const key = `${fox ? 1 : 0}${homePier ? 1 : 0}${open ? chapter : 0}`;
+  const cached = obstacleCache.get(key);
+  if (cached) return cached;
+  const out: Rect[] = [];
+  if (homePier) out.push(HOME_PIER_OBSTACLE);
+  if (fox) out.push(FOX_PIER_OBSTACLE);
+  if (open) {
+    // под мостом проплыть нельзя, у мини-причалов лодка не проходит сквозь настил
+    out.push(...BRIDGE_DECKS, ...openLandings(chapter).map(landingObstacle));
+  }
+  obstacleCache.set(key, out);
+  return out;
 }
 
-export function boatPositionClear(x: number, y: number, obstacles: Rect[]): boolean {
-  return insideRects(x, y, NAV) && !insideRects(x, y, obstacles);
+export function boatPositionClear(x: number, y: number, obstacles: Rect[], chapter = 0): boolean {
+  return inWater(chapter, x, y) && !insideRects(x, y, obstacles);
 }
 
-export function moveBoat(obstacles: Rect[], x: number, y: number, nx: number, ny: number): [number, number] {
-  if (boatPositionClear(nx, ny, obstacles)) return [nx, ny];
-  if (boatPositionClear(nx, y, obstacles)) return [nx, y];
-  if (boatPositionClear(x, ny, obstacles)) return [x, ny];
+export function moveBoat(obstacles: Rect[], x: number, y: number, nx: number, ny: number, chapter = 0): [number, number] {
+  if (boatPositionClear(nx, ny, obstacles, chapter)) return [nx, ny];
+  if (boatPositionClear(nx, y, obstacles, chapter)) return [nx, y];
+  if (boatPositionClear(x, ny, obstacles, chapter)) return [x, ny];
   return [x, y];
+}
+
+/** Прямая между двумя точками целиком по воде и без препятствий (проверка шагом 20). */
+export function boatLineClear(chapter: number, obstacles: Rect[], x: number, y: number, tx: number, ty: number): boolean {
+  const n = Math.max(1, Math.ceil(Math.hypot(tx - x, ty - y) / 20));
+  for (let i = 0; i <= n; i++) {
+    if (!boatPositionClear(x + ((tx - x) * i) / n, y + ((ty - y) * i) / n, obstacles, chapter)) return false;
+  }
+  return true;
+}
+
+const PATH_STEP = 40;
+
+/**
+ * Путь лодки по воде от точки к точке (поиск по сетке 40, затем спрямление). null, если маршрута нет.
+ * Нужен для самовозврата: после разлива прямая от лодки к причалу может проходить по суше или под мостом.
+ */
+export function boatPath(chapter: number, obstacles: Rect[], x: number, y: number, tx: number, ty: number): { x: number; y: number }[] | null {
+  if (boatLineClear(chapter, obstacles, x, y, tx, ty)) return [{ x: tx, y: ty }];
+  const S = PATH_STEP;
+  const X0 = -400;
+  const Y0 = -400;
+  const W = Math.ceil((AIR_BOX.x1 + 400 - X0) / S);
+  const H = Math.ceil((AIR_BOX.y1 + 400 - Y0) / S);
+  const cell = (cx: number, cy: number) => (cy * W + cx);
+  const center = (c: number): [number, number] => [X0 + (c % W) * S + S / 2, Y0 + Math.floor(c / W) * S + S / 2];
+  const clear = (c: number) => {
+    const [px, py] = center(c);
+    return boatPositionClear(px, py, obstacles, chapter);
+  };
+  const near = (px: number, py: number): number => {
+    const cx = Math.floor((px - X0) / S);
+    const cy = Math.floor((py - Y0) / S);
+    let best = -1;
+    let bd = Infinity;
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const c = cell(nx, ny);
+        const [qx, qy] = center(c);
+        const d = Math.hypot(qx - px, qy - py);
+        if (d < bd && clear(c)) {
+          bd = d;
+          best = c;
+        }
+      }
+    }
+    return best;
+  };
+  const from = near(x, y);
+  const to = near(tx, ty);
+  if (from < 0 || to < 0) return null;
+  const prev = new Int32Array(W * H).fill(-2);
+  prev[from] = -1;
+  const queue = [from];
+  for (let head = 0; head < queue.length && prev[to] === -2; head++) {
+    const c = queue[head];
+    const cx = c % W;
+    const cy = Math.floor(c / W);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+      const n = cell(nx, ny);
+      if (prev[n] !== -2 || !clear(n)) continue;
+      // по диагонали не режем углы суши
+      if (dx && dy && (!clear(cell(cx + dx, cy)) || !clear(cell(cx, cy + dy)))) continue;
+      prev[n] = c;
+      queue.push(n);
+    }
+  }
+  if (prev[to] === -2) return null;
+  const raw: { x: number; y: number }[] = [];
+  for (let c = to; c !== -1; c = prev[c]) {
+    const [px, py] = center(c);
+    raw.push({ x: px, y: py });
+  }
+  raw.reverse();
+  raw.push({ x: tx, y: ty });
+  // спрямление: от текущей точки к самой дальней видимой по воде
+  const out: { x: number; y: number }[] = [];
+  let cur = { x, y };
+  let i = 0;
+  while (i < raw.length) {
+    let j = raw.length - 1;
+    while (j > i && !boatLineClear(chapter, obstacles, cur.x, cur.y, raw[j].x, raw[j].y)) j--;
+    out.push(raw[j]);
+    cur = raw[j];
+    i = j + 1;
+  }
+  return out;
 }
 
 export function nearestWalk(walk: Rect[], x: number, y: number): [number, number, number] {
@@ -775,6 +984,41 @@ export function guardPatrol(id: number, T: number, bx: number, by: number) {
 
 /** 1.2, этап 3Б: река, рыбалка, лодка (зеркало сервера). */
 export const NAV: Rect[] = [{ x0: 1100, y0: 1625, x1: 1740, y1: 2690 }];
+
+/**
+ * Разлив реки (после главы 17): вода заполняет промежутки между островами и обходит открытые острова полосой `halo`.
+ * Геометрия выводится из `TERRITORIES` и главы (флагов в сохранении нет): старые королевства получают сеть сами. Клиент считает так же.
+ */
+export const RIVER = {
+  chapter: 18,
+  halo: 200,
+  /** Запас вокруг настила моста, куда лодка не заходит (мост стоит над водой, под ним не проплыть). */
+  bridgeClear: 40,
+  /** Запас вокруг мини-причала при плавании. */
+  landingClear: 30,
+} as const;
+
+/** Мини-причалы на берегах новой водной сети: настил выходит от края острова в воду; в заборе остаётся проём. */
+export interface Landing {
+  id: number;
+  territory: number;
+  edge: 'n' | 'e' | 's' | 'w';
+  /** Координата вдоль края (x для n/s, y для e/w). */
+  at: number;
+}
+export const LANDING = { len: 84, half: 26, walkHalf: 16, gap: 36 } as const;
+export const LANDINGS: readonly Landing[] = [
+  { id: 0, territory: 0, edge: 'e', at: 820 }, // деревня, рынок
+  { id: 1, territory: 0, edge: 'e', at: 1290 }, // огород
+  { id: 2, territory: 2, edge: 'e', at: 2040 }, // ферма
+  { id: 3, territory: 4, edge: 'w', at: 2040 }, // фруктовые деревья
+  { id: 4, territory: 1, edge: 'w', at: 360 },
+  { id: 5, territory: 3, edge: 'w', at: 1120 },
+  { id: 6, territory: 5, edge: 's', at: 2800 },
+  { id: 7, territory: 6, edge: 's', at: 2800 },
+  { id: 8, territory: 7, edge: 'e', at: 3000 },
+  { id: 9, territory: 8, edge: 'w', at: 3760 },
+];
 /** Причал и места швартовки лодок (зеркало сервера). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
 export const FOX_PIER = { x: 1500, y0: 2614, y1: 2756, half: 26, walkHalf: 16, shore: 2700, territory: 7, direction: -1 } as const;
@@ -792,10 +1036,6 @@ export const FOX_BERTHS = [
 ] as const;
 const HOME_PIER_OBSTACLE = pierObstacle(PIER);
 const FOX_PIER_OBSTACLE = pierObstacle(FOX_PIER);
-const HOME_BOAT_OBSTACLES = [HOME_PIER_OBSTACLE];
-const FOX_BOAT_OBSTACLES = [FOX_PIER_OBSTACLE];
-const BOAT_OBSTACLES = [HOME_PIER_OBSTACLE, FOX_PIER_OBSTACLE];
-const NO_BOAT_OBSTACLES: Rect[] = [];
 
 export const BOAT_DOCK = { x: BOAT_BERTHS[0].x, y: BOAT_BERTHS[0].y } as const;
 export const BOATS_MAX = 3;

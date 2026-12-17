@@ -1,4 +1,4 @@
-import { BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
+import { LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
 
 /**
  * Процедурні спрайти «Королівства»: деревʼя, пеньки, каміння, будинки, острів-земля. Усе малюється один раз у offscreen-canvas
@@ -1043,7 +1043,7 @@ const FENCE_IN = 26;
 const P = (x: number, y: number): [number, number] => [(x - y) * ISO_X, (x + y) * ISO_Y];
 
 /** Проёмы забора острова: где к нему подходят мосты (с обеих сторон моста). Интервалы вдоль края в мировых координатах. */
-export function fenceGaps(terr: number, homePier = false): { edge: "n" | "s" | "e" | "w"; a: number; b: number }[] {
+export function fenceGaps(terr: number, homePier = false, river = false): { edge: "n" | "s" | "e" | "w"; a: number; b: number }[] {
   const out: { edge: "n" | "s" | "e" | "w"; a: number; b: number }[] = [];
   for (const t of TERRITORIES) {
     if (!t.bridge) continue;
@@ -1058,6 +1058,10 @@ export function fenceGaps(terr: number, homePier = false): { edge: "n" | "s" | "
   }
   const pier = terr === FOX_PIER.territory ? FOX_PIER : terr === PIER.territory && homePier ? PIER : null;
   if (pier) out.push({ edge: pier.direction === 1 ? "s" : "n", a: pier.x - pier.half - 10, b: pier.x + pier.half + 10 });
+  if (river) {
+    // проёмы под мини-причалы разлившейся реки
+    for (const l of openLandings(99)) if (l.territory === terr) out.push({ edge: l.edge, a: landingGeom(l).gap[0], b: landingGeom(l).gap[1] });
+  }
   return out;
 }
 
@@ -1108,7 +1112,7 @@ function fenceEdge(g: CanvasRenderingContext2D, pts: (t: number) => [number, num
  * Остров территории одним offscreen-полотном: земляной бок, трава с клеточками, пятна, площадки под здания, травинки и цветы, забор по
  * краю с проёмами под мосты. Для территории 0 - площадь у точки появления. Декор зависит от seed и номера острова.
  */
-export function islandSprite(terr: number, seed: number, homePier = false): Layer {
+export function islandSprite(terr: number, seed: number, homePier = false, river = false): Layer {
   const R = TERRITORIES[terr].rect;
   const thick = 46;
   const pad = 30;
@@ -1257,7 +1261,7 @@ export function islandSprite(terr: number, seed: number, homePier = false): Laye
   g.stroke();
   // забор по периметру (чёткая граница, за неё не выйти) с проёмами под мосты
   if (fort) return { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
-  const gaps = fenceGaps(terr, homePier);
+  const gaps = fenceGaps(terr, homePier, river);
   const IN = FENCE_IN;
   const gapsOf = (edge: string) => gaps.filter((x) => x.edge === edge);
   const edge = (e: "n" | "e" | "s" | "w", from: [number, number], to: [number, number], base: number) => {
@@ -1904,4 +1908,80 @@ export function armorySprite(): Sprite {
       g.stroke();
     },
   );
+}
+
+/** Мини-причал разлива: настил от края острова в воду, столбики, швартовая тумба и фонарь. */
+export function landingSprite(id: number): Layer {
+  const l = openLandings(99).find((q) => q.id === id)!;
+  const { deck, dir } = landingGeom(l);
+  const half = LANDING.half;
+  const along = dir[0] !== 0;
+  // u - вдоль причала от острова, v - поперёк
+  const u0 = along ? (dir[0] > 0 ? deck.x0 : deck.x1) : dir[1] > 0 ? deck.y0 : deck.y1;
+  const W = (u: number, v: number): [number, number] => {
+    const uu = u0 + (along ? dir[0] : dir[1]) * u;
+    return along ? [uu, l.at + v] : [l.at + v, uu];
+  };
+  const len = LANDING.len + 12;
+  const corners = [W(0, -half), W(len, -half), W(0, half), W(len, half)].map(([x, y]) => P(x, y));
+  const minX = Math.min(...corners.map((c) => c[0])) - 24;
+  const minY = Math.min(...corners.map((c) => c[1])) - 70;
+  const cv = document.createElement("canvas");
+  cv.width = Math.ceil(Math.max(...corners.map((c) => c[0])) - minX + 24);
+  cv.height = Math.ceil(Math.max(...corners.map((c) => c[1])) - minY + 40);
+  const g = cv.getContext("2d")!;
+  g.translate(-minX, -minY);
+  const pt = (u: number, v: number, h = 0): [number, number] => {
+    const [x, y] = W(u, v);
+    const [X, Y] = P(x, y);
+    return [X, Y - h];
+  };
+  const face = (fill: string, pts: [number, number][]) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.moveTo(...pts[0]);
+    for (let i = 1; i < pts.length; i++) g.lineTo(...pts[i]);
+    g.closePath();
+    g.fill();
+  };
+  const line = (color: string, w: number, a: [number, number], b: [number, number]) => {
+    g.strokeStyle = color;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(...a);
+    g.lineTo(...b);
+    g.stroke();
+  };
+  // боковая стенка настила (видимая сторона) и опоры
+  const side = dir[0] > 0 || dir[1] > 0 ? half : -half;
+  const flip = dir[0] > 0 || dir[1] < 0 ? 1 : -1;
+  void flip;
+  for (const v of [-half + 5, half - 5]) {
+    for (let u = 20; u < len; u += 28) line("#51342a", 5, pt(u, v, -2), pt(u, v, -26));
+  }
+  face("#65402e", [pt(0, side), pt(len, side), pt(len, side, -8), pt(0, side, -8)]);
+  face("#4d332b", [pt(len, -half), pt(len, half), pt(len, half, -8), pt(len, -half, -8)]);
+  const colors = ["#b88351", "#c9965e", "#aa784e", "#c18e5d", "#b38056"];
+  const n = Math.ceil(len / 12);
+  const step = len / n;
+  for (let i = 0; i < n; i++) {
+    const a = i * step, b = a + step;
+    face(colors[(i * 7 + id) % colors.length], [pt(a, -half), pt(b, -half), pt(b, half), pt(a, half)]);
+    line("#714c36", 1.1, pt(b, -half), pt(b, half));
+    line("#dfb482", 1.1, pt(a + 1.5, -half + 1), pt(a + 1.5, half - 1));
+  }
+  // швартовые столбики на конце и фонарь на дальнем углу
+  for (const v of [-half + 4, half - 4]) {
+    const u = len - 5;
+    face("#633d30", [pt(u - 3, v + 3, 14), pt(u + 3, v + 3, 14), pt(u + 3, v + 3, 0), pt(u - 3, v + 3, 0)]);
+    face("#bd905d", [pt(u - 3, v + 3, 14), pt(u + 3, v + 3, 14), pt(u + 3, v - 3, 14), pt(u - 3, v - 3, 14)]);
+  }
+  line("#d3b383", 2.4, pt(len - 5, -half + 4, 8), pt(len - 5, half - 4, 8));
+  line("#53382c", 2, pt(len - 14, half - 4, 0), pt(len - 14, half - 4, 30));
+  g.fillStyle = "#cda35f";
+  const [lx, ly] = pt(len - 14, half - 4, 32);
+  g.fillRect(lx - 3, ly - 4, 6, 8);
+  g.fillStyle = "#71503c";
+  g.fillRect(lx - 4.5, ly - 5.5, 9, 2);
+  return { cv, sx0: minX, sy0: minY, k: 1 };
 }

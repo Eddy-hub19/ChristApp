@@ -47,7 +47,6 @@ import {
   FISH,
   NAV,
   ROD,
-  distToWater,
   NEEDS,
   CHAT,
   EMOTES,
@@ -92,7 +91,7 @@ import {
   type SiteDef,
 } from './kingdom.config';
 import { bedStage, mushroomSpots } from './kingdom.island';
-import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPositionClear, boatRouteClear, moveBoat, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
+import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
 /**
@@ -2517,7 +2516,7 @@ export class KingdomRoom {
   }
 
   private restoreBoatPose(x: number, y: number, ang: number) {
-    if (!insideRects(x, y, NAV)) return this.freeBerth();
+    if (!inWater(this.chapter, x, y)) return this.freeBerth();
     const obstacles = this.boatObstacles();
     const r = obstacles.find((rect) => insideRects(x, y, [rect]));
     if (!r) return { x, y, ang };
@@ -2533,7 +2532,7 @@ export class KingdomRoom {
       { x, y: r.y0 - 2, ang: 0 },
       { x, y: r.y1 + 2, ang: 0 },
     ].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
-    return adjacent.find((q) => boatPositionClear(q.x, q.y, obstacles) && this.berthFree(q)) ?? this.freeBerth();
+    return adjacent.find((q) => boatPositionClear(q.x, q.y, obstacles, this.chapter) && this.berthFree(q)) ?? this.freeBerth();
   }
 
   private buildBoat(): UseResult {
@@ -2678,7 +2677,7 @@ export class KingdomRoom {
         boat.ang += Math.sign(da) * turn;
         const align = Math.max(0.25, Math.cos(Math.min(Math.abs(da), Math.PI / 2)));
         const sp = BOAT.speed * p.pw * align * (dt / 1000);
-        const [nx, ny] = moveBoat(this.boatObstacles(), boat.x, boat.y, boat.x + Math.cos(boat.ang) * sp, boat.y + Math.sin(boat.ang) * sp);
+        const [nx, ny] = moveBoat(this.boatObstacles(), boat.x, boat.y, boat.x + Math.cos(boat.ang) * sp, boat.y + Math.sin(boat.ang) * sp, this.chapter);
         boat.x = nx;
         boat.y = ny;
         this.posDirty = true;
@@ -2731,18 +2730,23 @@ export class KingdomRoom {
     this.dirty = true;
     this.posDirty = true;
     const obstacles = this.boatObstacles();
-    if (!boatPositionClear(b.x, b.y, obstacles)) {
+    if (!boatPositionClear(b.x, b.y, obstacles, this.chapter)) {
       Object.assign(b, br);
       b.back = null;
       this.emit('Bm', Math.round(b.x), Math.round(b.y), this.deg(b.ang), b.id);
       this.emit('Br', b.id, 0);
       return;
     }
-    // Если прямая пересекает настил, идём поперёк русла между двумя причалами.
-    const crossingY = (PIER.y1 + FOX_PIER.y0) / 2;
-    b.back = boatRouteClear(b.x, b.y, br.x, br.y, obstacles)
-      ? [br]
-      : [{ x: b.x, y: crossingY }, { x: br.x, y: crossingY }, br];
+    // прямая по воде или путь вокруг островов и мостов; нет пути - безопасный перенос к причалу
+    const route = boatPath(this.chapter, obstacles, b.x, b.y, br.x, br.y);
+    if (!route) {
+      Object.assign(b, br);
+      b.back = null;
+      this.emit('Bm', Math.round(b.x), Math.round(b.y), this.deg(b.ang), b.id);
+      this.emit('Br', b.id, 0);
+      return;
+    }
+    b.back = [...route.slice(0, -1), br];
     this.emit('Br', b.id, 1);
   }
 
@@ -2821,7 +2825,7 @@ export class KingdomRoom {
       return 'ok';
     }
     if (!this.rod) return 'locked';
-    if (distToWater(p.x, p.y) > FISH.range) return 'far';
+    if (nearestWater(this.chapter, p.x, p.y).d > FISH.range) return 'far';
     p.fish = { st: 1, at: this.time + FISH.biteMinMs + this.rand() * (FISH.biteMaxMs - FISH.biteMinMs), until: 0, x: p.x, y: p.y };
     this.emit('Fc', this.slotIndex(p));
     return 'ok';
