@@ -1,6 +1,6 @@
 import { BOAT, BOAT_BERTHS, BOAT_DOCK, FOX_BERTHS, FOX_PIER, PIER, CLUES, DOCK_SITE, FISH, KINGDOM, NAV, SITES, TERRITORIES } from './kingdom.config';
 import { KingdomRoom } from './kingdom.room';
-import { boatObstacles, boatPositionClear, insideRects, moveBoat, territoryAt, walkRects } from './kingdom.map';
+import { boatObstacles, boatPositionClear, inWater, insideRects, moveBoat, territoryAt, walkRects } from './kingdom.map';
 
 /** 1.2, этап 3Б: река, рыбалка, причал, лодка на двоих, сюжетные места. */
 const DT = 1000 / KINGDOM.tickHz;
@@ -250,7 +250,7 @@ describe('лодка', () => {
     for (let i = 0; i < 400; i++) {
       r.setInput('a', Math.PI / 2, 1);
       r.step(DT);
-      expect(insideRects(r.boat.x, r.boat.y, NAV)).toBe(true);
+      expect(inWater(r.chapter, r.boat.x, r.boat.y)).toBe(true);
     }
     const [pa, pb] = r.players;
     expect(Math.hypot(pa.x - pb.x, pa.y - pb.y)).toBeCloseTo(BOAT.passOffset, 0);
