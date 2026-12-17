@@ -30,8 +30,9 @@ import {
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
 import { CART, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
-import { CAMP, CAMPAIGN_DONE, CHAPTERS, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { CAMP, CAMPAIGN_DONE, CHAPTERS, DIALOGS, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
+import KingdomPortrait from "./KingdomPortrait";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
 import { disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
@@ -300,6 +301,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const paidRef = useRef(new Map<number, number>());
   /** Главы, окно завершения которых уже показано в этой сессии. */
   const doneShownRef = useRef(new Set<number>());
+  /** Сюжетные диалоги: очередь на показ (id из DIALOGS), номер реплики и уже закрытые в этой сессии (повторно не ставим). */
+  const [dialogQueue, setDialogQueue] = useState<number[]>([]);
+  const [dialogLine, setDialogLine] = useState(0);
+  const dialogDoneRef = useRef(new Set<number>());
   const [loaded, setLoaded] = useState(false);
   // джойстик рисуется напрямую в DOM: палец шлёт 60-120 событий/с, и каждое не должно перерисовывать React-дерево
   const joyBaseRef = useRef<HTMLDivElement | null>(null);
@@ -454,8 +459,34 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     void fetchKingdomList().then(setList).catch(() => undefined);
   }, []);
 
+  /** Поставить сюжетный диалог в очередь (дубли и уже закрытые отбрасываются); здания, магазин и чат закрываем, чтобы окно не встало поверх них. */
+  const enqueueDialog = useCallback((id: number) => {
+    if (dialogDoneRef.current.has(id) || !DIALOGS.some((d) => d.id === id)) return;
+    setPanelSite(null);
+    setCampOpen(false);
+    setShopOpen(false);
+    setBagOpen(false);
+    setEmoteOpen(false);
+    setChatOpen(false);
+    setPartnerOpen(false);
+    setSoundOpen(false);
+    setDialogQueue((q) => (q.includes(id) ? q : [...q, id]));
+  }, []);
+  const closeDialog = () => {
+    const id = dialogQueue[0];
+    if (id === undefined) return;
+    dialogDoneRef.current.add(id);
+    clientRef.current?.seeDialog(id);
+    setDialogQueue((q) => q.slice(1));
+    setDialogLine(0);
+  };
+
   const onNote = useCallback(
     (n: Note) => {
+      if (n.kind === "dialog") {
+        enqueueDialog(n.id);
+        return;
+      }
       if (n.kind === "built") say(t("toast.built", { name: t(`buildings.${SITES[n.site].type}`) }));
       else if (n.kind === "upgraded") say(t("toast.upgraded", { name: t(`buildings.${SITES[n.site].type}`), level: n.level }));
       else if (n.kind === "territory") say(t("toast.territory"));
@@ -571,7 +602,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         url: `${getDirectApiOrigin()}/kingdom`,
         token,
         onWelcome: (w: WelcomeMsg, re: boolean) => {
-          if (!re) doneShownRef.current.clear();
+          if (!re) {
+            doneShownRef.current.clear();
+            dialogDoneRef.current.clear();
+            setDialogQueue([]);
+            setDialogLine(0);
+          }
           const world = new KingdomWorld(w, performance.now());
           world.onNote = onNote;
           world.onSfx = (n) => playSfx(n);
@@ -579,6 +615,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           world.onSfxAt = (n, x, y) => playSfxAt(n, world, x, y);
           world.onCampSfx = (n, x, y) => playCampAt(n, world, x, y);
           worldRef.current = world;
+          for (const id of world.pendingDialogs) enqueueDialog(id);
           // личная настройка автодобычи хранится на устройстве и применяется к каждому королевству
           try {
             if (localStorage.getItem("kingdom.autoGather") === "0" && world.me?.auto) {
@@ -667,7 +704,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       clientRef.current = c;
       action(c);
     },
-    [onNote, refreshWallet, reloadList, say, t],
+    [onNote, enqueueDialog, refreshWallet, reloadList, say, t],
   );
 
   const create = (mode: "solo" | "coop", name: string) => {
@@ -1049,12 +1086,15 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (g.kind === "stat") return t(`goal.stat_${g.key}`);
       if (g.kind === "beast") return t(`goal.beast${g.id}`);
       if (g.kind === "fort") return t(`goal.fort${g.bit}`);
+      if (g.kind === "have") return t(`goal.have_${g.res}`);
       if (g.kind === "boss" || g.kind === "kills") return t(g.kind === "boss" ? "goal.boss" : "goal.kills");
       return t(`goal.${g.kind}`);
     },
     [t],
   );
-  const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind);
+  const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind);
+  /** Подсказка постройки ратуши особая: её строят у площадки через панель, а не доставкой. */
+  const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? "build_townhall" : goalKey(g));
   const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;
   const doneCount = hud.goals.filter((g) => g.done).length;
 
@@ -1088,7 +1128,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             )}
           </div>
           {d.chapter === 15 ? <p className={styles.modalText}>{t("done.story15")}</p> : null}
-          {d.chapter >= 16 && d.chapter <= 25 ? <p className={styles.modalText}>{t(`done.story${d.chapter}`)}</p> : null}
+          {d.chapter >= 16 && d.chapter <= 26 ? <p className={styles.modalText}>{t(`done.story${d.chapter}`)}</p> : null}
           {soon ? <p className={styles.modalText}>{t("done.allChapters", { n: d.chapter })}</p> : null}
           {last ? (
             <>
@@ -1124,6 +1164,39 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     );
   };
 
+
+  /** Сюжетный диалог: портрет и имя говорящего, реплики по кнопке «Далее»; закрытие запоминает сервер (`seeDialog`). */
+  const renderStory = (id: number) => {
+    const def = DIALOGS.find((d) => d.id === id);
+    if (!def) return null;
+    const line = Math.min(dialogLine, def.lines - 1);
+    const last = line >= def.lines - 1;
+    return (
+      <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t(`dialogs.${def.key}.name`)}>
+        <div className={`${styles.modal} ${styles.dialog}`}>
+          <div className={styles.modalGlow} aria-hidden />
+          <div className={styles.dialogHead}>
+            <KingdomPortrait speaker={def.speaker} />
+            <div className={styles.dialogWho}>
+              <p className={styles.modalEyebrow}>{t("storyDialog.title")}</p>
+              <b className={styles.dialogName}>{t(`dialogs.${def.key}.name`)}</b>
+            </div>
+          </div>
+          <p className={styles.dialogText} aria-live="polite">
+            {t(`dialogs.${def.key}.${line + 1}`)}
+          </p>
+          <span className={styles.dialogDots} aria-hidden>
+            {Array.from({ length: def.lines }, (_, i) => (
+              <i key={i} className={i <= line ? styles.dialogDotOn : ""} />
+            ))}
+          </span>
+          <button type="button" className={styles.primary} autoFocus onClick={() => (last ? closeDialog() : setDialogLine(line + 1))}>
+            {last ? t("storyDialog.done") : t("storyDialog.next")}
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   // ---------------- экраны ----------------
   // ---- действия лобби ----
@@ -1634,7 +1707,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                         );
                       })}
                     </ul>
-                    {firstOpen >= 0 && chapterDef ? <span className={styles.taskSub}>{t(`hint.${goalKey(chapterDef.goals[firstOpen])}`)}</span> : null}
+                    {firstOpen >= 0 && chapterDef ? <span className={styles.taskSub}>{t(`hint.${hintKey(chapterDef.goals[firstOpen])}`)}</span> : null}
                   </>
                 ) : null}
               </div>
@@ -2055,6 +2128,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       ) : null}
 
       {!finale && done ? renderDone(done) : null}
+      {!finale && !done && dialogQueue.length > 0 ? renderStory(dialogQueue[0]) : null}
       {finale ? (
         <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("finale.title")}>
           <div className={`${styles.modal} ${styles.finale}`}>

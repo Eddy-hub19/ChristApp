@@ -3754,6 +3754,10 @@
         "25": {
           "title": "The Fox King",
           "goal": "Defeat the Fox King and ferry the freed villagers home by boat"
+        },
+        "26": {
+          "title": "Great Prosperity",
+          "goal": "Stockpile supplies, upgrade buildings and build the Great Town Hall"
         }
       },
       "goals": "Chapter tasks",
@@ -3779,7 +3783,8 @@
       "dock": "Dock",
       "garden": "Garden",
       "armory": "Armory",
-      "apothecary": "Apothecary"
+      "apothecary": "Apothecary",
+      "townhall": "Great Town Hall"
     },
     "territories": {
       "1": "Forest island",
@@ -3837,7 +3842,14 @@
       "fort2": "Open the gate",
       "fort4": "Free the prisoners by the wall",
       "fort8": "Reach the main courtyard",
-      "fort16": "Bring the freed villagers home"
+      "fort16": "Bring the freed villagers home",
+      "have_w": "Stockpile wood",
+      "have_s": "Stockpile stone",
+      "have_food": "Stockpile food",
+      "have_i": "Stockpile iron",
+      "have_l": "Collect wool",
+      "upgrades": "Upgrade buildings",
+      "stat_crops": "Harvest crops"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -3887,7 +3899,15 @@
       "fort2": "When the yard is clear, go to the gate and press \"Open the gate\".",
       "fort4": "Behind the gate there are cages by the wall. Open them: the freed villagers will wait for a boat.",
       "fort8": "Walk through the gate into the main courtyard: the king is waiting there.",
-      "fort16": "The freed villagers wait on the fox shore. Bring a boat, load them and unload at the home dock."
+      "fort16": "The freed villagers wait on the fox shore. Bring a boat, load them and unload at the home dock.",
+      "have_w": "Wood in storage and backpacks counts by itself: nothing to hand in, nothing is spent.",
+      "have_s": "Stone in storage and backpacks counts by itself. What you saved earlier already counts.",
+      "have_food": "Any food in storage and backpacks counts: fruit, vegetables, bread, fish.",
+      "have_i": "Iron in storage and backpacks counts by itself. Mine it with picks and the forge.",
+      "have_l": "Wool in storage and backpacks counts by itself. Shear sheep with garden shears.",
+      "upgrades": "Upgrade buildings in their panels. If there is nothing left to upgrade, the goal counts by itself.",
+      "stat_crops": "Grow vegetables and herbs in the garden: harvested crop units are counted.",
+      "build_townhall": "Walk to the Great Town Hall site, open its panel and build it: resources are taken from shared storage at once."
     },
     "done": {
       "allChapters": "All available chapters complete: {n} of {n}",
@@ -3926,7 +3946,8 @@
       "story22": "The rest of the sheep are locked in the fox fortress. You will set out for them soon.",
       "story23": "The lord of the forest is defeated and the path to the fox fortress is open. Now to go in where the other sheep are held.",
       "story24": "The gate is open, the yard is yours, and the main courtyard lies ahead. The Fox King is already waiting.",
-      "story25": "The Fox King is defeated, the prisoners are free and the fortress is no longer an enemy. The sheep are sailing home. On the throne lay an old sea chart: beyond the mist there are other shores, and they need help too. To be continued."
+      "story25": "The Fox King is defeated, the prisoners are free and the fortress is no longer an enemy. The sheep are sailing home. On the throne lay an old sea chart: beyond the mist there are other shores, and they need help too. To be continued.",
+      "story26": "The Great Town Hall is finished and the kingdom has become a true realm. A traveler stopped at its doors and told of an abandoned gold mine beyond the river. To be continued."
     },
     "partner": {
       "show": "Partner is away",
@@ -3955,6 +3976,46 @@
       "reset": "Start over",
       "leave": "Leave kingdom",
       "delete": "Delete"
+    },
+    "dialogs": {
+      "traveler": {
+        "name": "Traveler",
+        "1": "Your kingdom has survived war and grown stronger. But the riches of these lands are far greater than you can imagine.",
+        "2": "Far beyond the river lies a mine that nobody has visited for many years.",
+        "3": "They say its veins were once full of gold. Then the miners left, and the entrance grew over and fell silent.",
+        "4": "I am moving on, but I advise you to prepare: you will need a boat, sturdy picks and a little courage."
+      }
+    },
+    "storyDialog": {
+      "title": "Conversation",
+      "next": "Next",
+      "done": "Got it"
+    },
+    "townhall": {
+      "buildInfo": "The Great Town Hall is built at once from shared storage: resources and wool are spent together. Other stockpiles for chapter goals are not spent.",
+      "build": "Build the Great Town Hall",
+      "buildReady": "Everything is ready: press to start building.",
+      "buildNeed": "Not enough resources in shared storage.",
+      "unnamed": "Unnamed kingdom",
+      "residents": "Residents",
+      "guards": "Guards",
+      "health": "Resident health",
+      "buildings": "Buildings (built/open)",
+      "chapter": "Current chapter",
+      "stock": "Supplies",
+      "food": "Food",
+      "capacity": "Storage: {n}/{cap}",
+      "treasuryValue": "total storage value at market rates (coins)",
+      "treasuryEmpty": "Storage is empty: the treasury appears when goods are stored.",
+      "treasuryHint": "Rubies are personal and are not part of the treasury. Gold and ingots arrive with new chapters.",
+      "locked": "Opens in chapter {n}",
+      "sectionOpen": "Section open (chapter {n}).",
+      "tab": {
+        "overview": "Overview",
+        "treasury": "Treasury",
+        "diplomacy": "Diplomatic relations",
+        "trade": "International trade"
+      }
     },
     "dialog": {
       "cancel": "Cancel",

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import ru from "../../../messages/ru.json";
 import ua from "../../../messages/ua.json";
 import en from "../../../messages/en.json";
-import { CAMPAIGN_DONE, CHAPTERS, SITES, STORE_RES, TERRITORIES, TOOL_KEYS, type GoalDef } from "./kingdomMap";
+import { CAMPAIGN_DONE, CHAPTERS, DIALOGS, SITES, STORE_BUILT, STORE_RES, TERRITORIES, TOOL_KEYS, type GoalDef } from "./kingdomMap";
 
 const LOCALES = { ru, ua, en } as const;
 
@@ -15,7 +15,9 @@ function has(root: unknown, key: string): boolean {
   return typeof d === "string";
 }
 
-const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind);
+const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind);
+/** Подсказка постройки со склада (ратуша) отдельная (зеркало hintKey в KingdomGame.tsx). */
+const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? "build_townhall" : goalKey(g));
 
 /** Ключи, которые игрок видит в HUD, на карте и в панелях: ни один не должен остаться техническим идентификатором. */
 function visibleKeys(): string[] {
@@ -24,11 +26,16 @@ function visibleKeys(): string[] {
   CHAPTERS.forEach((c, i) => {
     keys.push(`chapters.list.${i + 1}.title`);
     for (const g of c.goals) {
-      keys.push(`goal.${goalKey(g)}`, `hint.${goalKey(g)}`);
+      keys.push(`goal.${goalKey(g)}`, `hint.${hintKey(g)}`);
       if (g.kind === "tool") keys.push(`tool.${TOOL_KEYS[g.tool]}`);
     }
   });
   for (const t of TERRITORIES) if (t.id > 0) keys.push(`territories.${t.id}`);
+  for (const d of DIALOGS) {
+    keys.push(`dialogs.${d.key}.name`);
+    for (let i = 1; i <= d.lines; i++) keys.push(`dialogs.${d.key}.${i}`);
+  }
+  for (const k of ["storyDialog.title", "storyDialog.next", "storyDialog.done", "done.story26", "townhall.build", "townhall.locked", "townhall.tab.overview", "townhall.tab.treasury", "townhall.tab.diplomacy", "townhall.tab.trade"]) keys.push(k);
   for (const r of STORE_RES) keys.push(`res.${r.code}`);
   for (const k of TOOL_KEYS) keys.push(`tool.${k}`);
   return keys;

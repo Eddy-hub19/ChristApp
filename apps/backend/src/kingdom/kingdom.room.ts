@@ -43,6 +43,13 @@ import {
   ARMORY,
   APOTHECARY,
   APOTHECARY_SITE,
+  TOWNHALL_SITE,
+  DIALOGS,
+  DIALOG_MASK,
+  DIALOG_TRAVELER,
+  STORE_BUILT,
+  isFoodCode,
+  siteCostCodes,
   HERB,
   MEDICINES,
   MEDICINE_HEAL,
@@ -90,6 +97,7 @@ import {
   WOLF_SPAWNS,
   upgradeCost,
   type GoalDef,
+  type HaveRes,
   type KingdomMode,
   type ResType,
   type SiteDef,
@@ -188,6 +196,8 @@ export interface Player {
   /** Полёт: до какого момента (мс комнаты), 0 - на земле. Перезарядка: до какого момента нельзя взлетать. */
   flyUntil: number;
   flyCdUntil: number;
+  /** Сюжетные диалоги, которые игрок уже закрыл (биты DIALOGS). Сохраняется. */
+  dlgSeen: number;
 }
 
 /** Лодка королевства: у каждой свой id, позиция и состояние. `lostAt` - с какого момента она брошена вдали от причала; `back` - самовозврат. */
@@ -331,6 +341,10 @@ export interface Stats {
   harvest: number;
   wool: number;
   protected: number;
+  /** Глава 26 (за главу): собрано единиц урожая с грядок, улучшено зданий, маска достигнутых целей `have` (бит = индекс цели в главе). */
+  crops: number;
+  upg: number;
+  hv: number;
 }
 
 /** Житель королевства. Задел под этап 3: у каждого свой id, дом, здоровье и состояние (0 - живёт дома). Позицию клиент считает детерминированно из id и времени. */
@@ -474,7 +488,7 @@ export interface PersistedRoom {
   /** Вузли, що відрізняються від повних: [індекс, залишок, мс до відновлення]. */
   nodes: [number, number, number][];
   sites: { id: number; have: Partial<Record<ResType, number>>; built: boolean; level?: number; stock?: number }[];
-  players: { uid: string; name: string; skin: number; x: number; y: number; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean; wings?: boolean; wc?: number }[];
+  players: { uid: string; name: string; skin: number; x: number; y: number; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean; wings?: boolean; wc?: number; ds?: number }[];
   stats?: Partial<Stats>;
   /** Жители: [id, kid 0|1, дом, мс до роста, hp, состояние]. Нет в старых сохранениях: взрослые создаются по правилам домов. */
   residents?: [number, number, number, number, number, number, number?, number?, number?, number?, number?, number?, number?, number?, number?][];
@@ -514,6 +528,8 @@ export interface PersistedRoom {
   herb?: number[];
   /** Аптекарская лавка: очередь [[рецепт, штук]], мс прогресса головы очереди, готовые по рецептам. Нет в старых сохранениях. */
   apoth?: { q: [number, number][]; p: number; d: number[] };
+  /** Сюжетные флаги королевства (биты DIALOGS): диалог уже наступил. Нет в старых сохранениях. */
+  lore?: number;
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
   mode?: KingdomMode;
   /** Спільний склад: код ресурсу -> кількість. Немає в старих збереженнях. */
@@ -618,7 +634,7 @@ export class KingdomRoom {
   chapter = 1;
   done = new Set<number>();
   rewardees: Record<number, string[]> = {};
-  stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0 };
+  stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0 };
   /** Итоги за всё время (не сбрасываются главами): для экрана победы. */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Стражники казармы (не более GUARD.max). */
@@ -675,6 +691,8 @@ export class KingdomRoom {
   private digestNow = false;
   /** Сюжет главы 15: 0 не начат, 2 налёт лисиц идёт, 3 завершён (глава 16 открыта только после него). */
   story15 = 0;
+  /** Сюжетные флаги королевства (биты DIALOGS): наступили ли сюжетные события, после которых показывается диалог. Не сбрасываются. */
+  lore = 0;
   /** 1.2, этап 3Б: удочка (одна на королевство), лодка (максимум одна), был ли выход в плавание, найденные места (биты CLUES). */
   rod = false;
   cart?: LandCart;
@@ -913,6 +931,7 @@ export class KingdomRoom {
       room.apoth.p = head ? Math.max(0, Math.min(MEDICINES[head[0]].ms, num(p.apoth.p))) : 0;
       MEDICINES.forEach((_, i) => (room.apoth.d[i] = Math.max(0, Math.min(APOTHECARY.readyMax, num(Array.isArray(p.apoth!.d) ? p.apoth!.d[i] : 0) | 0))));
     }
+    room.lore = typeof p.lore === 'number' && Number.isInteger(p.lore) ? p.lore & DIALOG_MASK : 0;
     room.syncHomes(true);
     // стражники, здоровье строений, проклятые волки (волки не сохраняются: проклятый житель возвращается волком в логове)
     room.nextGuardId = Math.max(p.nextGuard ?? 1, 1);
@@ -939,6 +958,7 @@ export class KingdomRoom {
       np.weapon = np.gear & GEAR_BOW && pl.weapon === 1 ? 1 : 0;
       np.auto = pl.auto !== false;
       np.wings = pl.wings === true;
+      np.dlgSeen = typeof pl.ds === 'number' && Number.isInteger(pl.ds) ? pl.ds & DIALOG_MASK : 0;
       np.flyCdUntil = typeof pl.wc === 'number' && Number.isFinite(pl.wc) ? Math.max(0, Math.min(WINGS.cooldownMs, pl.wc)) : 0;
       room.pullIn(np);
       room.players.push(np);
@@ -975,6 +995,7 @@ export class KingdomRoom {
         auto: p.auto ? undefined : false,
         wings: p.wings || undefined,
         wc: p.flyCdUntil > this.time ? Math.round(p.flyCdUntil - this.time) : undefined,
+        ds: p.dlgSeen || undefined,
       })),
       stats: { ...this.stats },
       residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.kid ? Math.max(1, Math.round(r.growAt - this.time)) : 0, r.hp, r.st, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(1, Math.round(r.until - this.time)) : 0, r.lair, Math.round(r.food * 10) / 10, Math.round(r.water * 10) / 10, r.job, r.cell, r.shornUntil > this.time ? Math.round(r.shornUntil - this.time) : 0, r.protectionCredited ? 1 : 0, r.st === RES_BOAT ? r.boatId : 0]),
@@ -1001,6 +1022,7 @@ export class KingdomRoom {
       mush: this.mushAt.some((t) => t > this.time) ? this.mushAt.map((t) => Math.max(0, Math.round(t - this.time))) : undefined,
       herb: this.herbAt.some((t) => t > this.time) ? this.herbAt.map((t) => Math.max(0, Math.round(t - this.time))) : undefined,
       apoth: this.apoth.q.length || this.apoth.d.some((n) => n > 0) ? { q: this.apoth.q.map(([r, n]) => [r, n] as [number, number]), p: Math.round(this.apoth.p), d: [...this.apoth.d] } : undefined,
+      lore: this.lore || undefined,
       mode: this.mode,
       store: { ...this.store },
       tools: [...this.tools],
@@ -1047,6 +1069,7 @@ export class KingdomRoom {
       wings: false,
       flyUntil: 0,
       flyCdUntil: 0,
+      dlgSeen: 0,
     };
   }
 
@@ -1411,6 +1434,7 @@ export class KingdomRoom {
     this.stepNeeds(T);
     this.stepStructures(T);
     this.stepPopulation(T);
+    this.stepStory();
     this.checkChapters();
     this.flushStats(T);
   }
@@ -1583,6 +1607,86 @@ export class KingdomRoom {
     return this.mode === 'solo';
   }
 
+  /** Здание достроено (доставкой или оплатой со склада): общий переход состояния, одним тиком. */
+  private finishBuild(id: number) {
+    const st = this.sites[id];
+    const capBefore = this.capacity();
+    st.have = {};
+    st.built = true;
+    st.level = 1;
+    if (id === DOCK_SITE) this.refreshWalk();
+    this.structInit(id);
+    this.emit('B', id);
+    this.moveCartOffBuilding(id);
+    this.syncHomes();
+    this.emitCap(capBefore);
+    this.dirty = true;
+    this.signals.push({ kind: 'built', siteId: id });
+  }
+
+  /** Цена здания со склада в кодах предметов (ресурсы + шерсть), с учётом режима. */
+  siteCostNow(id: number): [string, number][] {
+    return siteCostCodes(SITES[id]).map(([c, n]) => [c, scaled(n, this.solo)] as [string, number]);
+  }
+
+  /**
+   * Великая ратуша: оплата одним действием со склада (500 дерева, 350 камня, 150 железа, 50 шерсти; в соло 60%). Всё или ничего, в одном тике:
+   * два игрока не могут ни списать дважды, ни построить дважды. Нехватка - `poor`, ничего не списывается.
+   */
+  private buildFromStore(p: Player, id: number): UseResult {
+    const def = SITES[id];
+    const st = this.sites[id];
+    if (!STORE_BUILT.includes(def.type) || st.built) return 'bad';
+    if (def.chapter > this.chapter) return 'locked';
+    if (Math.hypot(def.x - p.x, def.y - p.y) > this.reach(id) + 20) return 'far';
+    const cost = this.siteCostNow(id);
+    if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
+    for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
+    this.finishBuild(id);
+    this.stepStory();
+    return 'ok';
+  }
+
+  /** Сюжетный флаг: наступил ли `id`. */
+  hasStory(id: number): boolean {
+    return Number.isInteger(id) && id >= 0 && id < DIALOGS.length && (this.lore & (1 << id)) !== 0;
+  }
+
+  /**
+   * Сюжетное событие наступило: флаг выставляется ОДИН раз (повтор - false, ничего не происходит), всем онлайн-игрокам уходит `Dg [id]`,
+   * остальные получат диалог в welcome (`dlg`), пока не закроют его. Следующие этапы вызывают это из своих переходов состояния.
+   */
+  fireStory(id: number): boolean {
+    if (!Number.isInteger(id) || id < 0 || id >= DIALOGS.length || this.hasStory(id)) return false;
+    this.lore |= 1 << id;
+    this.dirty = true;
+    this.emit('Dg', id);
+    return true;
+  }
+
+  /** Диалоги, которые уже наступили, но игрок ещё не закрыл (по возрастанию id). */
+  pendingDialogs(uid: string): number[] {
+    const p = this.players[this.slotOf(uid)];
+    const seen = p?.dlgSeen ?? 0;
+    return DIALOGS.filter((d) => this.hasStory(d.id) && !(seen & (1 << d.id))).map((d) => d.id);
+  }
+
+  /** Игрок закрыл диалог: запоминаем (идемпотентно; неизвестный или ещё не наступивший диалог - `bad`). */
+  dialogSeen(uid: string, id: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || typeof id !== 'number' || !Number.isInteger(id) || id < 0 || id >= DIALOGS.length || !this.hasStory(id)) return 'bad';
+    if (!(p.dlgSeen & (1 << id))) {
+      p.dlgSeen |= 1 << id;
+      this.dirty = true;
+    }
+    return 'ok';
+  }
+
+  /** Переходы состояния, из которых вытекает сюжет (идемпотентно): ратуша построена - наступает диалог путешественника. */
+  private stepStory() {
+    if (this.sites[TOWNHALL_SITE]?.built) this.fireStory(DIALOG_TRAVELER);
+  }
+
   /** Ціна з урахуванням режиму (у соло дешевше). */
   private priced(list: [ResType, number][]): [ResType, number][] {
     return this.solo ? list.map(([t, n]) => [t, scaled(n, true)] as [ResType, number]) : list;
@@ -1592,6 +1696,7 @@ export class KingdomRoom {
   private needOf(id: number): [ResType, number][] | null {
     const def = SITES[id];
     const st = this.sites[id];
+    if (STORE_BUILT.includes(def.type)) return null;
     if (!st.built && def.chapter <= this.chapter) return this.priced(costOf(def));
     return null;
   }
@@ -1621,17 +1726,7 @@ export class KingdomRoom {
             this.posDirty = true;
             this.emit('d', this.slotIndex(p), id, RES_CODE[type]);
             if (need.every(([t, n]) => (st.have[t] ?? 0) >= n)) {
-              st.have = {};
-              const capBefore = this.capacity();
-              st.built = true;
-              st.level = 1;
-              if (id === DOCK_SITE) this.refreshWalk();
-              this.structInit(id);
-              this.emit('B', id);
-              this.moveCartOffBuilding(id);
-              this.syncHomes();
-              this.emitCap(capBefore);
-              this.signals.push({ kind: 'built', siteId: id });
+              this.finishBuild(id);
             }
             return;
           }
@@ -2333,6 +2428,8 @@ export class KingdomRoom {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online || p.deadUntil > 0 || p.flyUntil > 0) return 'bad';
     if (typeof siteId !== 'number' || !Number.isInteger(siteId) || siteId < 0 || siteId >= SITES.length || typeof op !== 'string') return 'bad';
+    this.latchHaves();
+    if (op === 'H') return this.buildFromStore(p, siteId);
     const def = SITES[siteId];
     const st = this.sites[siteId];
     if (!st.built) return 'locked';
@@ -4228,6 +4325,7 @@ export class KingdomRoom {
       bed.g = 0;
       bed.w = 0;
       this.stats.harvest++;
+      this.stats.crops += n;
       this.statsDirty = true;
       this.posDirty = true;
     } else return 'bad';
@@ -4402,6 +4500,8 @@ export class KingdomRoom {
         this.guardDirty = true;
       }
     }
+    this.stats.upg++;
+    this.statsDirty = true;
     this.syncHomes();
     this.emit('U', id, st.level);
     this.emitCap(capBefore);
@@ -5632,6 +5732,10 @@ export class KingdomRoom {
       case 'fort':
         if (g.bit === FORT_BIT.home) return this.beasts & 2 && !this.residents.some((r) => r.st === RES_FOX || r.st === RES_WAIT || r.st === RES_BOAT) ? 1 : 0;
         return this.fort & g.bit ? 1 : 0;
+      case 'have':
+        return this.stats.hv & (1 << this.goalIndex(g)) ? this.goalNeed(g) : this.haveCount(g.res);
+      case 'upgrades':
+        return this.upgradesExhausted() ? this.goalNeed(g) : this.stats.upg;
       case 'trade':
         return this.stats.trade;
       case 'stock':
@@ -5657,9 +5761,58 @@ export class KingdomRoom {
 
   /** Нужное значение, но не больше, чем можно спасти (мало жителей увезено - цель не тупиковая). */
   private statNeed(key: string, need: number): number {
+    if (key === 'crops') return scaled(need, this.solo);
     if (key === 'zones' || key === 'arr' || key === 'plant' || key === 'watered' || key === 'harvest' || key === 'wool') return need;
     const cap = this.residents.filter((r) => (r.st === RES_FOX && r.cell !== 3) || r.st >= RES_WAIT).length + this.statHave(key);
     return Math.min(need, cap);
+  }
+
+  /** Индекс цели в текущей главе (бит в `stats.hv`). */
+  private goalIndex(g: GoalDef): number {
+    return CHAPTERS[this.chapter - 1]?.goals.indexOf(g) ?? -1;
+  }
+
+  /** Сколько предметов цели `have` у королевства: склад + рюкзаки всех игроков (в т.ч. вышедших); 'food' - сумма съедобных кодов. Ничего не списывается. */
+  haveCount(res: HaveRes): number {
+    const match = (c: string) => (res === 'food' ? isFoodCode(c) : c === res);
+    let n = 0;
+    for (const c of Object.keys(this.store)) if (match(c)) n += this.store[c];
+    for (const p of this.players) for (const c of p.carry) if (match(c)) n++;
+    return n;
+  }
+
+  /**
+   * Цели `have` засчитываются навсегда (до конца главы), как только накоплено нужное: потом ресурсы можно тратить (в т.ч. на саму постройку главы).
+   * Вызывается каждый тик и перед любым действием со зданием, чтобы трата не обогнала фиксацию.
+   */
+  private latchHaves() {
+    const def = CHAPTERS[this.chapter - 1];
+    if (!def) return;
+    let mask = this.stats.hv;
+    def.goals.forEach((g, i) => {
+      if (g.kind === 'have' && !(mask & (1 << i)) && this.haveCount(g.res) >= this.goalNeed(g)) mask |= 1 << i;
+    });
+    if (mask !== this.stats.hv) {
+      this.stats.hv = mask;
+      this.statsDirty = true;
+      this.dirty = true;
+    }
+  }
+
+  /**
+   * «Улучшать больше нечего»: есть хотя бы одно построенное здание, которое вообще улучшается (maxLevel > 1, не рынок),
+   * и все такие здания уже на максимальном уровне. Тогда цель `upgrades` засчитывается сама.
+   */
+  upgradesExhausted(): boolean {
+    let any = false;
+    for (let i = 0; i < SITES.length; i++) {
+      const d = SITES[i];
+      const st = this.sites[i];
+      if (!st.built || d.type === 'market' || maxLevelOf(d.type) <= 1) continue;
+      any = true;
+      if (st.level < maxLevelOf(d.type)) return false;
+    }
+    return any;
   }
 
   goalNeed(g: GoalDef): number {
@@ -5676,6 +5829,8 @@ export class KingdomRoom {
       case 'guards':
       case 'catch':
       case 'provisions':
+      case 'have':
+      case 'upgrades':
         return scaled(g.need, this.solo);
       case 'curefree':
         // Когда лисий налёт завершён, новых проклятых жителей может уже не быть.
@@ -5696,6 +5851,7 @@ export class KingdomRoom {
    */
   private checkChapters() {
     while (this.chapter <= CHAPTERS.length) {
+      this.latchHaves();
       const def = CHAPTERS[this.chapter - 1];
       if (!def.goals.every((g) => this.goalHave(g) >= this.goalNeed(g))) return;
       const finished = this.chapter;
@@ -5703,7 +5859,7 @@ export class KingdomRoom {
       this.done.add(finished);
       this.rewardees[finished] = this.players.map((p) => p.uid);
       this.setChapter(finished + 1);
-      Object.assign(this.stats, { w: 0, s: 0, f: 0, i: 0, kills: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0 });
+      Object.assign(this.stats, { w: 0, s: 0, f: 0, i: 0, kills: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0 });
       this.statsDirty = true;
       this.statsAt = -1e9;
       this.dirty = true;
@@ -5721,7 +5877,7 @@ export class KingdomRoom {
 
   private statsRow(): number[] {
     const s = this.stats;
-    return [s.w, s.s, s.f, s.i, s.kills, s.boss, s.a, s.p, s.b, s.dep, s.trade, s.grown, s.kk, s.resc, s.cfree, s.wave, s.alpha, s.fish, s.freed, s.loaded, s.homed, s.arr, s.plant, s.watered, s.harvest, s.wool, s.protected];
+    return [s.w, s.s, s.f, s.i, s.kills, s.boss, s.a, s.p, s.b, s.dep, s.trade, s.grown, s.kk, s.resc, s.cfree, s.wave, s.alpha, s.fish, s.freed, s.loaded, s.homed, s.arr, s.plant, s.watered, s.harvest, s.wool, s.protected, s.crops, s.upg, s.hv];
   }
 
   /**
@@ -5807,6 +5963,8 @@ export class KingdomRoom {
       tick: this.tick,
       clock: Math.round(this.clockBase),
       story: this.story15,
+      sf: this.lore,
+      dlg: this.pendingDialogs(uid),
       foxCleared: this.foxCleared,
       beasts: this.beasts,
       fort: this.fort,

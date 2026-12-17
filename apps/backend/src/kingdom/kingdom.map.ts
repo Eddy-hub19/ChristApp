@@ -1,4 +1,4 @@
-import { BOAT_CLEARANCE, CART, FOREST, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, TERRITORIES, WINGS, WOLF_SPAWNS, type Landing, type Pier, type Rect } from './kingdom.config';
+import { BOAT_CLEARANCE, CART, FOREST, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, TERRITORIES, TOWNHALL_CLEAR, WINGS, WOLF_SPAWNS, type Landing, type Pier, type Rect } from './kingdom.config';
 
 /**
  * Детермінована карта за seed. ВАЖЛИВО: файл дзеркальний до `apps/web/src/components/KingdomGame/kingdomMap.ts`,
@@ -144,6 +144,11 @@ export function generateMap(seed: number): GameMap {
   for (const s of SITES) {
     if (s.type !== 'armory' && s.type !== 'apothecary') continue;
     for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < 105) n.cleared = true;
+  }
+  // Великая ратуша большая: расчищаем площадь вокруг неё (тоже только флаг, индексы и позиции узлов не меняются)
+  for (const s of SITES) {
+    if (s.type !== 'townhall') continue;
+    for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < TOWNHALL_CLEAR) n.cleared = true;
   }
   return { seed, nodes };
 }

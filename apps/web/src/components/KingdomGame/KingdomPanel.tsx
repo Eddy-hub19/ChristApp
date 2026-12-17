@@ -48,10 +48,12 @@ import {
   GARDEN,
   RES_WAIT,
   scaled,
+  STORE_BUILT,
   type StoreCategory,
   type StoreCode,
 } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
+import KingdomTownhall from "./KingdomTownhall";
 import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentName } from "./kingdomPeople";
 import styles from "./KingdomPanel.module.scss";
 
@@ -88,7 +90,10 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   }, []);
   const def = SITES[site];
   const st = world.sites[site];
-  if (!def || !st?.built) return null;
+  if (!def || !st) return null;
+  // Великая ратуша: у площадки - оплата со склада, после постройки - вкладки (обзор, казна, дипломатия, торговля)
+  if (def.type === "townhall") return st.built || (STORE_BUILT.includes(def.type) && def.chapter <= world.chapter) ? <KingdomTownhall world={world} site={site} onUse={onUse} emoji={RES_EMOJI} onClose={onClose} /> : null;
+  if (!st.built) return null;
   const solo = world.solo;
   const name = t(`buildings.${def.type}`);
   const canUpgrade = world.chapter > def.chapter && st.level < maxLevelOf(def.type) && def.type !== "market";

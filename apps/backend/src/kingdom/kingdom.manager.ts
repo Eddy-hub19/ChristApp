@@ -372,6 +372,12 @@ export class KingdomManager {
     return c ? c.live.room.emote(c.uid, id) : 'bad';
   }
 
+  /** Игрок закрыл сюжетный диалог `id`: сервер запоминает, чтобы не показывать снова при переподключении. */
+  dialogSeen(connKey: string, id: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.dialogSeen(c.uid, id) : 'bad';
+  }
+
   /** Съесть плод из рюкзака. */
   eat(connKey: string, code: unknown): UseResult {
     const c = this.byConn.get(connKey);

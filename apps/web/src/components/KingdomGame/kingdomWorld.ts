@@ -41,6 +41,13 @@ import {
   nodeMax,
   scaled,
   siteCost,
+  siteCostCodes,
+  CHAPTERS,
+  isFoodCode,
+  STORE_BUILT,
+  TOWNHALL_SITE,
+  DIALOGS,
+  maxLevelOf,
   popCapOf,
   POP,
   walkRects,
@@ -218,6 +225,9 @@ export interface WelcomeMsg {
   apoth?: [number[][], number, number[]];
   /** Сюжет главы 15: 0 не начат, 2 налёт лисиц идёт, 3 завершён. */
   story?: number;
+  /** Сюжетные флаги королевства (биты DIALOGS) и диалоги, которые этот игрок ещё не закрыл (id по возрастанию). */
+  sf?: number;
+  dlg?: number[];
   /** 1.2, этап 3Б: удочка, найденные места (биты), был ли выход в плавание, лодка [x, y, угол°] или null. */
   rod?: boolean;
   chat?: [number, string][];
@@ -596,7 +606,8 @@ export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: num
   | { kind: "campOut"; id: number }
   | { kind: "dishReady"; code: string }
   | { kind: "dishTaken"; n: number }
-  | { kind: "campCook"; recipe: number };
+  | { kind: "campCook"; recipe: number }
+  | { kind: "dialog"; id: number };
 
 const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i", apple: "a", pear: "p", berry: "b" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
@@ -623,6 +634,10 @@ export class KingdomWorld {
   windups = new Map<number, { wolf: number; until: number }>();
   /** Сюжет главы 15 (0/2/3) и лисицы на экране: id жителя, когда унесён (локальное время). */
   story = 0;
+  /** Сюжетные флаги королевства (биты DIALOGS): сервер выставляет по событиям; по ним рисуем сюжетных персонажей. */
+  lore = 0;
+  /** Диалоги из welcome, которые игрок ещё не закрыл: KingdomGame ставит их в очередь модалок. */
+  pendingDialogs: number[] = [];
   /** 1.2, этап 3Б: удочка, места, плавание, лодка (позиция стоящей лодки; при пилоте рисуется под ним). */
   rod = false;
   clues = 0;
@@ -685,7 +700,7 @@ export class KingdomWorld {
   /** Итоги за всё время (экран победы). */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
-  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0 };
+  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0 };
   /** 3В: лисы-враги острова, освобождённые зоны (биты), грядки, инструменты огорода (биты), грибы (локальное время отрастания), её же места. */
   isleFoxes = new Map<number, IsleFox>();
   foxCleared = 0;
@@ -775,6 +790,8 @@ export class KingdomWorld {
     }
     if (w.stats) this.setStats(w.stats);
     this.story = w.story ?? 0;
+    this.lore = typeof w.sf === "number" ? w.sf | 0 : 0;
+    this.pendingDialogs = (w.dlg ?? []).filter((id) => Number.isInteger(id) && id >= 0 && id < DIALOGS.length);
     this.rod = !!w.rod;
     if (Array.isArray(w.chat)) this.chat = w.chat.slice(-50).map(([slot, text]) => ({ slot, text: String(text) }));
     this.clues = w.clues ?? 0;
@@ -825,7 +842,7 @@ export class KingdomWorld {
   }
 
   private setStats(a: number[]) {
-    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0, fish: a[17] ?? 0, freed: a[18] ?? 0, loaded: a[19] ?? 0, homed: a[20] ?? 0, arr: a[21] ?? 0, plant: a[22] ?? 0, watered: a[23] ?? 0, harvest: a[24] ?? 0, wool: a[25] ?? 0, protected: a[26] ?? Math.max(a[12] ?? 0, a[13] ?? 0) };
+    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0, fish: a[17] ?? 0, freed: a[18] ?? 0, loaded: a[19] ?? 0, homed: a[20] ?? 0, arr: a[21] ?? 0, plant: a[22] ?? 0, watered: a[23] ?? 0, harvest: a[24] ?? 0, wool: a[25] ?? 0, protected: a[26] ?? Math.max(a[12] ?? 0, a[13] ?? 0), crops: a[27] ?? 0, upg: a[28] ?? 0, hv: a[29] ?? 0 };
   }
 
   /** Население королевства. */
@@ -1034,6 +1051,17 @@ export class KingdomWorld {
       const need = this.statNeed(g.key, g.need);
       return { have: Math.min(have, need), need, done: have >= need };
     }
+    if (g.kind === "have") {
+      const need = scaled(g.need, this.solo);
+      const idx = CHAPTERS[this.chapter - 1]?.goals.indexOf(g) ?? -1;
+      const have = idx >= 0 && (this.stats.hv >> idx) & 1 ? need : this.haveCount(g.res);
+      return { have: Math.min(have, need), need, done: have >= need };
+    }
+    if (g.kind === "upgrades") {
+      const need = scaled(g.need, this.solo);
+      const have = this.upgradesExhausted() ? need : this.stats.upg;
+      return { have: Math.min(have, need), need, done: have >= need };
+    }
     if (g.kind === "alpha") return { have: this.stats.alpha ? 1 : 0, need: 1, done: !!this.stats.alpha };
     if (g.kind === "deposit" || g.kind === "pop" || g.kind === "grown" || g.kind === "trade" || g.kind === "stock") {
       const have = g.kind === "deposit" ? this.stats.dep : g.kind === "pop" ? this.population : g.kind === "grown" ? this.stats.grown : g.kind === "trade" ? this.stats.trade : this.stored;
@@ -1041,6 +1069,27 @@ export class KingdomWorld {
       return { have: Math.min(have, need), need, done: have >= need };
     }
     return { have: this.stats.boss ? 1 : 0, need: 1, done: !!this.stats.boss };
+  }
+
+  /** Сколько предметов цели `have` у королевства: склад + рюкзаки всех игроков; 'food' - съедобные коды (как на сервере). */
+  haveCount(res: string): number {
+    const match = (c: string) => (res === "food" ? isFoodCode(c) : c === res);
+    let n = 0;
+    for (const c of Object.keys(this.store)) if (match(c)) n += this.store[c];
+    for (const p of this.players) if (p) for (const c of p.carry) if (match(c)) n++;
+    return n;
+  }
+
+  /** «Улучшать больше нечего» (зеркало сервера): есть улучшаемые построенные здания, и все на максимуме. */
+  upgradesExhausted(): boolean {
+    let any = false;
+    for (let i = 0; i < SITES.length; i++) {
+      const st = this.sites[i];
+      if (!st.built || SITES[i].type === "market" || maxLevelOf(SITES[i].type) <= 1) continue;
+      any = true;
+      if (st.level < maxLevelOf(SITES[i].type)) return false;
+    }
+    return any;
   }
 
   /** Счётчики целей `stat`: как на сервере. */
@@ -1056,6 +1105,7 @@ export class KingdomWorld {
   }
 
   statNeed(key: string, need: number): number {
+    if (key === "crops") return scaled(need, this.solo);
     if (key === "zones" || key === "arr" || key === "plant" || key === "watered" || key === "harvest" || key === "wool") return need;
     const cap = this.residents.filter((r) => (r.st === RES_FOX && r.cell !== 3) || r.st >= RES_WAIT).length + this.statHave(key);
     return Math.min(need, cap);
@@ -1084,6 +1134,21 @@ export class KingdomWorld {
   /** Стоимость постройки с учётом режима (кэшировать не нужно: считается на лету, вызовов мало). */
   costOf(id: number): [ResCode, number][] {
     return siteCost(SITES[id], this.solo);
+  }
+
+  /** Цена здания, строящегося со склада, в кодах предметов (ресурсы + шерсть). */
+  storeCostOf(id: number): [string, number][] {
+    return siteCostCodes(SITES[id], this.solo);
+  }
+
+  /** Достаточно ли на складе для постройки со склада (ратуша). */
+  canPayStoreBuild(id: number): boolean {
+    return this.storeCostOf(id).every(([c, n]) => (this.store[c] ?? 0) >= n);
+  }
+
+  /** Путешественник стоит у ратуши, пока ратуша построена и сюжетный флаг наступил. */
+  get travelerHere(): boolean {
+    return !!this.sites[TOWNHALL_SITE]?.built && (this.lore & 1) !== 0;
   }
 
   /** Вместимость рюкзака по правилам сервера (для подсказок до прихода welcome с новым cap). */
@@ -1497,6 +1562,7 @@ export class KingdomWorld {
       }
       case "B": {
         this.onSfx?.("build");
+        if (e[1] === TOWNHALL_SITE) this.onSfx?.("townhall");
         const id = e[1] as number;
         const st = this.sites[id];
         if (st) {
@@ -1545,6 +1611,14 @@ export class KingdomWorld {
       case "S":
         this.setStats((e as number[]).slice(1));
         break;
+      case "Dg": {
+        const id = e[1] as number;
+        if (Number.isInteger(id) && id >= 0 && id < DIALOGS.length) {
+          this.lore |= 1 << id;
+          this.onNote?.({ kind: "dialog", id });
+        }
+        break;
+      }
       case "t": {
         const [, id, wid] = e as number[];
         const w = this.wolves.get(wid);
@@ -2710,6 +2784,11 @@ export class KingdomWorld {
    * (сервер принимает действие до `reach + 20`), а уже выбранное здание не «перебивается» соседним, пока игрок рядом с ним.
    * Так дрожание координат от снапшотов на границе радиуса не включает и выключает кнопку.
    */
+  /** Здание можно открыть (панель): построено, либо это площадка, строящаяся со склада и уже открытая главой. */
+  siteUsable(i: number): boolean {
+    return this.sites[i].built || (STORE_BUILT.includes(SITES[i].type) && SITES[i].chapter <= this.chapter);
+  }
+
   nearSite(): number {
     const p = this.me;
     if (!p || p.hp <= 0) {
@@ -2717,11 +2796,11 @@ export class KingdomWorld {
       return -1;
     }
     const cur = this.nearId;
-    if (cur >= 0 && this.sites[cur].built && Math.hypot(SITES[cur].x - p.x, SITES[cur].y - p.y) <= reachOf(SITES[cur]) + USE_EXIT) return cur;
+    if (cur >= 0 && this.siteUsable(cur) && Math.hypot(SITES[cur].x - p.x, SITES[cur].y - p.y) <= reachOf(SITES[cur]) + USE_EXIT) return cur;
     let best = -1;
     let bd = Infinity;
     for (let i = 0; i < SITES.length; i++) {
-      if (!this.sites[i].built) continue;
+      if (!this.siteUsable(i)) continue;
       const d = Math.hypot(SITES[i].x - p.x, SITES[i].y - p.y);
       if (d <= reachOf(SITES[i]) + USE_ENTER && d < bd) {
         bd = d;

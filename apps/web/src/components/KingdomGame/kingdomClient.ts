@@ -244,6 +244,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("em", [id]);
   }
 
+  /** Сюжетный диалог закрыт: сервер запоминает (идемпотентно), чтобы не показывать его снова после переподключения. */
+  seeDialog(id: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("dg", [id]);
+  }
+
   /** Съесть плод из рюкзака (a/p/b): лечит. */
   eat(code: string) {
     if (this.socket.connected && this.joined) this.socket.emit("y", code);

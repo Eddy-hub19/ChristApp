@@ -324,6 +324,13 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     this.manager.typing(c.id, a[0], a[1]);
   }
 
+  /** Сюжетный диалог закрыт игроком: `[id]` (идемпотентно); отказ - `ue`. */
+  @SubscribeMessage('dg')
+  dialogSeen(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const code = this.manager.dialogSeen(c.id, Array.isArray(b) ? b[0] : b);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('y')
   eat(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const code = this.manager.eat(c.id, b);

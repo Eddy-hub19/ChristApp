@@ -56,12 +56,12 @@ describe("kingdomMap", () => {
   });
 
   it("зеркало данных: площадки, территории, главы (контрольные суммы как на сервере)", () => {
-    expect(SITES.length).toBe(19);
-    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks", "well", "dock", "garden", "armory", "apothecary"]);
+    expect(SITES.length).toBe(20);
+    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks", "well", "dock", "garden", "armory", "apothecary", "townhall"]);
     expect(TERRITORIES.map((t) => t.chapter)).toEqual([1, 2, 3, 4, 7, 13, 15, 18, 23, 24]);
-    expect(CHAPTERS.map((c) => c.rubies)).toEqual([5, 8, 10, 12, 15, 25, 18, 20, 22, 25, 28, 30, 32, 35, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100, 150]);
+    expect(CHAPTERS.map((c) => c.rubies)).toEqual([5, 8, 10, 12, 15, 25, 18, 20, 22, 25, 28, 30, 32, 35, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100, 150, 160]);
     expect(CHAPTERS.flatMap((c) => c.goals).length).toBe(srv.CHAPTERS.flatMap((c) => c.goals).length);
-    expect(CHAPTERS.length).toBe(25);
+    expect(CHAPTERS.length).toBe(26);
     expect(upgradeCost(SITES[0], 2)).toEqual([["w", 10]]);
     expect(upgradeCost(SITES[9], 3).map(([, n]) => n)).toEqual([36, 44, 18, 15]);
   });
@@ -84,7 +84,7 @@ describe("kingdomMap", () => {
     expect(FISH).toEqual({ range: srv.FISH.range, windowMs: srv.FISH.windowMs, moveCancel: srv.FISH.moveCancel });
     expect(CLUES).toEqual(srv.CLUES);
     expect(CHAPTERS).toEqual(srv.CHAPTERS);
-    expect(CAMPAIGN_DONE).toBe(26);
+    expect(CAMPAIGN_DONE).toBe(srv.CHAPTERS.length + 1);
     expect(TERRITORIES.map((t) => [t.id, t.chapter, t.rect, !!t.bridge])).toEqual(srv.TERRITORIES.map((t) => [t.id, t.chapter, t.rect, !!t.bridge]));
     expect(Object.fromEntries(STORE_RES.map((r) => [r.code, r.chapter]))).toEqual(Object.fromEntries(Object.entries(srv.STORE_RES).map(([c, v]) => [c, v.unlockChapter])));
     expect(JOBS).toEqual(srv.JOBS);

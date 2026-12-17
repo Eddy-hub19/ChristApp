@@ -14,9 +14,7 @@ export const TREE_RES = 5;
 export const ROCK_RES = 6;
 
 export type ResCode = "w" | "s" | "f" | "i";
-export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden" | "armory" | "apothecary";
-/** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра). */
-export const CAMPAIGN_DONE = 26;
+export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden" | "armory" | "apothecary" | "townhall";
 /** Всего глав в кампании 1.2 (остальные появляются этапами); пока глав меньше, после последней идёт «продолжение следует». */
 export const CAMPAIGN_TOTAL = 30;
 export const isFinale = (): boolean => CHAPTERS.length >= CAMPAIGN_TOTAL;
@@ -27,6 +25,8 @@ export interface SiteDef {
   x: number;
   y: number;
   cost: Partial<Record<ResCode, number>>;
+  /** Предметы склада сверх `cost` (код -> сколько), напр. шерсть: платятся вместе (зеркало SiteDef.extra). */
+  extra?: Record<string, number>;
   chapter: number;
   territory: number;
 }
@@ -52,11 +52,16 @@ export const SITES: readonly SiteDef[] = [
   { id: 16, type: "garden", x: 1390, y: 1290, cost: { w: 18, s: 6 }, chapter: 22, territory: 0 },
   { id: 17, type: "armory", x: 1860, y: 1350, cost: { w: 20, s: 10, i: 5 }, chapter: 24, territory: 3 },
   { id: 18, type: "apothecary", x: 1040, y: 1400, cost: { w: 120, s: 80, i: 20 }, chapter: 26, territory: 0 },
+  { id: 19, type: "townhall", x: 860, y: 1170, cost: { w: 500, s: 350, i: 150 }, extra: { l: 50 }, chapter: 26, territory: 0 },
 ];
 /** Оружейная (зеркало сервера): общий склад луков, щитов и стрел. */
 export const ARMORY_SITE = 17;
 export const ARMORY = { maxBows: 12, maxShields: 12, maxArrows: 200 } as const;
 export const APOTHECARY_SITE = 18;
+export const TOWNHALL_SITE = 19;
+export const TOWNHALL_CLEAR = 170;
+/** Где стоит путешественник (только вид): перед большими дверями ратуши, за её твёрдым радиусом. */
+export const TRAVELER = { x: 835, y: 1300 } as const;
 export const WELL_SITE = 14;
 export const DOCK_SITE = 15;
 export const GARDEN_SITE = 16;
@@ -64,7 +69,7 @@ export const GARDEN_SITE = 16;
 export const MAX_LEVEL = 3;
 /** Склад улучшается до 5 уровня, остальные здания до MAX_LEVEL (зеркало сервера). */
 export const STORAGE_MAX_LEVEL = 5;
-export const maxLevelOf = (type: string): number => (type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" || type === "apothecary" ? 1 : MAX_LEVEL);
+export const maxLevelOf = (type: string): number => (type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" || type === "apothecary" || type === "townhall" ? 1 : MAX_LEVEL);
 export const STOCK_CAP = 8;
 export const MAX_VILLAGERS = 10;
 export const TOWER = { range: 280, everyMs: 1400 } as const;
@@ -118,7 +123,7 @@ export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "pla
 export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build", H: "plants", Y: "medicine", D: "medicine", K: "medicine" };
 export const categoryOf = (code: string): StoreCategory => STORE_CATEGORY[code] ?? "rare";
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
-export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66, apothecary: 66 };
+export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66, apothecary: 66, townhall: 100 };
 export const DELIVER_RANGE = 72;
 /** Зеркало reach() сервера: радиус, в котором овечка достаёт до здания. */
 export const reachOf = (def: SiteDef) => Math.max(DELIVER_RANGE, (SOLID_RADIUS[def.type] ?? 64) + 12);
@@ -161,6 +166,13 @@ export const scaled = (n: number, solo: boolean) => (solo ? Math.max(1, Math.cei
 export function siteCost(def: SiteDef, solo: boolean): [ResCode, number][] {
   return (Object.entries(def.cost) as [ResCode, number][]).map(([t, n]) => [t, scaled(n, solo)]);
 }
+
+/** Цена здания со склада в кодах предметов (ресурсы + шерсть) с учётом режима (зеркало siteCostCodes сервера). */
+export function siteCostCodes(def: SiteDef, solo: boolean): [string, number][] {
+  return [...Object.entries(def.cost), ...Object.entries(def.extra ?? {})].map(([c, n]) => [c, scaled(n as number, solo)] as [string, number]);
+}
+/** Здания, которые строятся разовой оплатой со склада (кнопка у площадки), а не доставкой в рюкзаке. */
+export const STORE_BUILT: readonly BuildingType[] = ["townhall"];
 
 /** Цена уровней склада 4 и 5 (зеркало сервера). */
 const STORAGE_TOP_COST: Record<number, [ResCode, number][]> = {
@@ -209,7 +221,8 @@ export const TERRITORIES: readonly TerritoryDef[] = [
   { id: 9, chapter: 24, rect: { x0: 1250, y0: 4220, x1: 1850, y1: 4820 }, bridge: { rect: { x0: 1440, y0: 4060, x1: 1560, y1: 4220 }, axis: "y", from: 8 } },
 ];
 
-export type StatGoal = "zones" | "freed" | "wait" | "loaded" | "arr" | "homed" | "plant" | "watered" | "harvest" | "wool";
+export type StatGoal = "zones" | "freed" | "wait" | "loaded" | "arr" | "homed" | "plant" | "watered" | "harvest" | "wool" | "crops";
+export type HaveRes = "w" | "s" | "i" | "l" | "food";
 export type GatherRes = "w" | "s" | "f" | "i" | "a" | "p" | "b";
 export type GoalDef =
   | { kind: "build"; site: number }
@@ -236,7 +249,9 @@ export type GoalDef =
   | { kind: "boat" }
   | { kind: "board" }
   | { kind: "beast"; id: number }
-  | { kind: "fort"; bit: number };
+  | { kind: "fort"; bit: number }
+  | { kind: "have"; res: HaveRes; need: number }
+  | { kind: "upgrades"; need: number };
 
 export interface ChapterDef {
   id: number;
@@ -295,7 +310,24 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 23, rubies: 90, goals: [{ kind: "clue", id: 15 }, { kind: "clue", id: 16 }, { kind: "clue", id: 17 }, { kind: "clue", id: 18 }, { kind: "beast", id: 0 }] },
   { id: 24, rubies: 100, goals: [{ kind: "clue", id: 19 }, { kind: "fort", bit: 1 }, { kind: "fort", bit: 2 }, { kind: "fort", bit: 4 }, { kind: "fort", bit: 8 }] },
   { id: 25, rubies: 150, goals: [{ kind: "beast", id: 1 }, { kind: "fort", bit: 16 }] },
+  {
+    id: 26,
+    rubies: 160,
+    goals: [
+      { kind: "have", res: "w", need: 500 },
+      { kind: "have", res: "s", need: 350 },
+      { kind: "have", res: "food", need: 250 },
+      { kind: "have", res: "i", need: 150 },
+      { kind: "have", res: "l", need: 50 },
+      { kind: "catch", need: 30 },
+      { kind: "stat", key: "crops", need: 60 },
+      { kind: "upgrades", need: 3 },
+      { kind: "build", site: 19 },
+    ],
+  },
 ];
+/** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра): считается от числа глав, этапы дописывают главы. */
+export const CAMPAIGN_DONE = CHAPTERS.length + 1;
 
 /** Территории, открытые в главе (для окна завершения главы: «что нового»). */
 export const territoriesOfChapter = (chapter: number) => TERRITORIES.filter((t) => t.chapter === chapter && t.id > 0);
@@ -429,6 +461,10 @@ export function generateMap(seed: number): GameMap {
   for (const s of SITES) {
     if (s.type !== "armory" && s.type !== "apothecary") continue;
     for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < 105) n.cleared = true;
+  }
+  for (const s of SITES) {
+    if (s.type !== "townhall") continue;
+    for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < TOWNHALL_CLEAR) n.cleared = true;
   }
   return { seed, nodes };
 }
@@ -1159,7 +1195,7 @@ export function herbSpots(nodes: readonly { kind: string; x: number; y: number; 
   const out: { x: number; y: number }[] = [];
   const ok = (x: number, y: number): boolean => {
     if (x < 80 || x > 1520 || y < 80 || y > 1520) return false;
-    for (const s of SITES) if (s.territory === 0 && Math.hypot(s.x - x, s.y - y) < 120) return false;
+    for (const s of SITES) if (s.territory === 0 && Math.hypot(s.x - x, s.y - y) < (s.type === "townhall" ? TOWNHALL_CLEAR : 120)) return false;
     for (let i = 0; i < GARDEN.beds; i++) {
       const b = bedPos(i);
       if (Math.hypot(b.x - x, b.y - y) < 60) return false;
@@ -1272,3 +1308,20 @@ export const RECIPES: readonly RecipeDef[] = [
   { id: 1, code: "m", needsPot: true, ms: 15_000, heal: 3, inputs: [{ codes: FISH_CODES, n: 1 }, { codes: ["q"], n: 1 }] },
   { id: 2, code: "x", needsPot: true, ms: 25_000, heal: 5, inputs: [{ codes: FISH_CODES, n: 2 }, { codes: ["t"], n: 1 }, { codes: ["v"], n: 1 }, { codes: ["q"], n: 1 }] },
 ];
+
+/** Съедобный код склада для цели `have` «еда» (зеркало isFoodCode сервера): вода не считается. */
+export const isFoodCode = (code: string): boolean => code !== "q" && (code in NEEDS.foodGain || code in FRUIT_HEAL);
+
+/**
+ * Сюжетные диалоги (зеркало DIALOGS сервера). Диалог = флаг королевства с тем же id. Тексты: kingdom.dialogs.<key>.name и kingdom.dialogs.<key>.<n> (n = 1..lines).
+ * Новые диалоги - только в конец и сразу на сервере.
+ */
+export interface DialogDef {
+  id: number;
+  key: string;
+  speaker: string;
+  lines: number;
+}
+export const DIALOGS: readonly DialogDef[] = [{ id: 0, key: "traveler", speaker: "traveler", lines: 4 }];
+export const DIALOG_MAX = 30;
+export const DIALOG_TRAVELER = 0;

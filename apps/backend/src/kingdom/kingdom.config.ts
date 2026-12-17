@@ -103,7 +103,7 @@ export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory' | 'apothecary';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory' | 'apothecary' | 'townhall';
 
 export interface SiteDef {
   id: number;
@@ -112,6 +112,8 @@ export interface SiteDef {
   y: number;
   /** Скільки яких ресурсів треба здати для першого рівня. */
   cost: Partial<Record<ResType, number>>;
+  /** Дополнительная цена предметами склада (код -> сколько), напр. шерсть 'l'; платится со склада вместе с `cost`. Только для зданий, строящихся со склада (ратуша). */
+  extra?: Record<string, number>;
   /** З якої глави майданчик відкритий (територія майданчика відкривається тоді ж). */
   chapter: number;
   /** Територія, де стоїть майданчик. */
@@ -146,11 +148,16 @@ export const SITES: readonly SiteDef[] = [
   { id: 17, type: 'armory', x: 1860, y: 1350, cost: { wood: 20, stone: 10, iron: 5 }, chapter: 24, territory: 3 },
   /** Аптекарская лавка (с главы 26): на главном острове у южного берега, вдали от зданий, огорода, причала и мостов. */
   { id: 18, type: 'apothecary', x: 1040, y: 1400, cost: { wood: 120, stone: 80, iron: 20 }, chapter: 26, territory: 0 },
+  /** Великая ратуша (глава 26): в центре-юге главного острова, между складом, домами и аптечной лавкой; строится со склада (500 дерева, 350 камня, 150 железа + 50 шерсти). */
+  { id: 19, type: 'townhall', x: 860, y: 1170, cost: { wood: 500, stone: 350, iron: 150 }, extra: { l: 50 }, chapter: 26, territory: 0 },
 ];
 /** Оружейная (после главы 23): общий склад щитов, луков и стрел королевства; стоит рядом с кузницей на её острове. */
 export const ARMORY_SITE = 17;
 export const ARMORY = { maxBows: 12, maxShields: 12, maxArrows: 200 } as const;
 export const APOTHECARY_SITE = 18;
+export const TOWNHALL_SITE = 19;
+/** Радиус вокруг ратуши, где узлы (деревья, камни) расчищаются и не растут травы. */
+export const TOWNHALL_CLEAR = 170;
 export const GARDEN_SITE = 16;
 export const WELL_SITE = 14;
 export const DOCK_SITE = 15;
@@ -159,7 +166,7 @@ export const DOCK_SITE = 15;
 export const MAX_LEVEL = 3;
 /** Склад прокачивается до 5 уровня (1.2); остальные здания по-прежнему до `MAX_LEVEL`. */
 export const STORAGE_MAX_LEVEL = 5;
-export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' ? 1 : MAX_LEVEL);
+export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' ? 1 : MAX_LEVEL);
 
 /** Цена уровней склада 4 и 5 (уровни 2-3 считаются по общей формуле, как раньше). */
 const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
@@ -276,7 +283,9 @@ export const TERRITORIES: readonly TerritoryDef[] = [
 ];
 
 /** Цілі глав. build - побудувати майданчик, gather - сумарно добути/забрати ресурс, kills - вбити вовків, boss - вбити вожака. */
-export type StatGoal = 'zones' | 'freed' | 'wait' | 'loaded' | 'arr' | 'homed' | 'plant' | 'watered' | 'harvest' | 'wool';
+export type StatGoal = 'zones' | 'freed' | 'wait' | 'loaded' | 'arr' | 'homed' | 'plant' | 'watered' | 'harvest' | 'wool' | 'crops';
+/** Что считает цель `have`: код предмета склада или 'food' (сумма съедобных кодов, см. `isFoodCode`). */
+export type HaveRes = 'w' | 's' | 'i' | 'l' | 'food';
 export type GatherRes = 'w' | 's' | 'f' | 'i' | 'a' | 'p' | 'b';
 export type GoalDef =
   | { kind: 'build'; site: number }
@@ -315,7 +324,11 @@ export type GoalDef =
   /** Главы 23-25: побеждён сюжетный зверь (0 медведь, 1 король лисиц). */
   | { kind: 'beast'; id: number }
   /** Глава 24-25: этапы крепости (FORT_BIT): двор очищен, ворота открыты, клетки открыты, главный двор достигнут, все освобождённые дома. */
-  | { kind: 'fort'; bit: number };
+  | { kind: 'fort'; bit: number }
+  /** Глава 26: на складе и в рюкзаках всего не меньше `need` (накопленное засчитывается, ничего не списывается; достигнутое остаётся засчитанным до конца главы). */
+  | { kind: 'have'; res: HaveRes; need: number }
+  /** Глава 26: улучшено зданий за главу (засчитывается само, когда улучшать больше нечего). */
+  | { kind: 'upgrades'; need: number };
 
 export interface ChapterDef {
   id: number;
@@ -381,6 +394,22 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 23, rubies: 90, goals: [{ kind: 'clue', id: 15 }, { kind: 'clue', id: 16 }, { kind: 'clue', id: 17 }, { kind: 'clue', id: 18 }, { kind: 'beast', id: 0 }] },
   { id: 24, rubies: 100, goals: [{ kind: 'clue', id: 19 }, { kind: 'fort', bit: 1 }, { kind: 'fort', bit: 2 }, { kind: 'fort', bit: 4 }, { kind: 'fort', bit: 8 }] },
   { id: 25, rubies: 150, goals: [{ kind: 'beast', id: 1 }, { kind: 'fort', bit: 16 }] },
+  // Главы 26-30 (наследие древних). 26: процветание - накопленное засчитывается, улучшения, Великая ратуша.
+  {
+    id: 26,
+    rubies: 160,
+    goals: [
+      { kind: 'have', res: 'w', need: 500 },
+      { kind: 'have', res: 's', need: 350 },
+      { kind: 'have', res: 'food', need: 250 },
+      { kind: 'have', res: 'i', need: 150 },
+      { kind: 'have', res: 'l', need: 50 },
+      { kind: 'catch', need: 30 },
+      { kind: 'stat', key: 'crops', need: 60 },
+      { kind: 'upgrades', need: 3 },
+      { kind: 'build', site: 19 },
+    ],
+  },
 ];
 /** Сколько глав в кампании целиком (остальные добавляются этапами 3Б, 3В и 4). */
 export const CAMPAIGN_TOTAL = 30;
@@ -762,6 +791,7 @@ export const SOLID_RADIUS: Record<BuildingType, number> = {
   garden: 40,
   armory: 66,
   apothecary: 66,
+  townhall: 100,
 };
 
 /** Режим гри: одиночна (один гравець) або кооператив (двоє). */
@@ -1189,3 +1219,37 @@ export const MEDICINES: readonly MedicineDef[] = [
 export const MEDICINE_HEAL: Record<string, number> = Object.fromEntries(MEDICINES.map((m) => [m.code, m.heal]));
 /** Очередь лавки: единиц в очереди не больше queueMax, готовых каждого вида не больше readyMax, за раз заказывают до maxBatch. */
 export const APOTHECARY = { queueMax: 20, readyMax: 50, maxBatch: 10 } as const;
+
+/** Съедобный код склада (для цели `have` «еда»): то же правило, что у запасов в дорогу (`provisions`). Вода не считается. */
+export const isFoodCode = (code: string): boolean => code !== 'q' && (code in NEEDS.foodGain || code in FRUIT_HEAL);
+
+/** Цена здания, строящегося со склада, в кодах предметов: ресурсы `cost` + `extra` (шерсть). Множитель режима применяет вызывающий через `scaled`. */
+export function siteCostCodes(def: SiteDef): [string, number][] {
+  const base = (Object.entries(def.cost) as [ResType, number][]).map(([t, n]) => [RES_CODE[t], n] as [string, number]);
+  return [...base, ...Object.entries(def.extra ?? {})];
+}
+/** Здания, которые строятся не доставкой в рюкзаке, а разовой оплатой со склада (кнопка у площадки). */
+export const STORE_BUILT: readonly BuildingType[] = ['townhall'];
+
+/**
+ * Сюжетные диалоги (каркас для глав 26-30). Диалог = флаг королевства с тем же id (бит в `lore`, не больше 30): сервер выставляет флаг один раз
+ * (`fireStory`), шлёт событие `Dg` и помнит, кто из игроков диалог уже закрыл (`ds` у игрока). Тексты - на клиенте: kingdom.dialogs.<key>.name / .<n>.
+ * Новые диалоги - только в конец. Зеркало: DIALOGS в kingdomMap.ts.
+ */
+export interface DialogDef {
+  id: number;
+  key: string;
+  /** Кто говорит (для портрета): traveler. */
+  speaker: string;
+  /** Сколько реплик. */
+  lines: number;
+}
+export const DIALOGS: readonly DialogDef[] = [
+  /** Глава 26: путешественник у Великой ратуши рассказывает о заброшенной золотой шахте. */
+  { id: 0, key: 'traveler', speaker: 'traveler', lines: 4 },
+];
+export const DIALOG_MAX = 30;
+/** Маска всех известных диалогов. */
+export const DIALOG_MASK = DIALOGS.reduce((m, d) => m | (1 << d.id), 0);
+/** Диалоги, привязанные к состоянию мира: id -> условие по зданиям (см. `stepStory` в комнате). */
+export const DIALOG_TRAVELER = 0;

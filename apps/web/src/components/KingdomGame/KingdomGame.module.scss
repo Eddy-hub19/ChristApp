@@ -670,6 +670,57 @@ $grass: #5fae4b;
   }
 }
 
+.dialog {
+  align-items: stretch;
+  text-align: left;
+  gap: 14px;
+}
+
+.dialogHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dialogWho {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  p {
+    margin: 0;
+  }
+}
+
+.dialogName {
+  font-size: 18px;
+}
+
+.dialogText {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  min-height: 7.5em;
+}
+
+.dialogDots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+
+  i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(120, 120, 120, 0.35);
+  }
+
+  i.dialogDotOn {
+    background: #e0b84a;
+  }
+}
+
 .modalGlow {
   position: absolute;
   top: -60px;

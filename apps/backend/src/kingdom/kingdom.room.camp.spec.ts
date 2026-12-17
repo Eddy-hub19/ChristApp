@@ -39,7 +39,7 @@ const at = (r: KingdomRoom, uid: string, x: number, y: number, ang = 0) => {
   p.stunUntil = 0;
 };
 /** Свободная точка на острове, где можно ставить костёр. */
-const SPOT = { x: 300, y: 1300 };
+const SPOT = { x: 300, y: 1420 };
 const build = (r: KingdomRoom, x = SPOT.x, y = SPOT.y) => {
   at(r, 'a', x - CAMP.ahead, y, 0);
   expect(r.campOp('a', 'b')).toBe('ok');

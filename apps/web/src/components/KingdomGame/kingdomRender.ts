@@ -12,10 +12,10 @@ import { cageFront, cageOccupied as cageOccupiedAny, pieceActive, structPieces, 
 import { drawFox, drawGarden, drawHerbs, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
-  barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite,
+  barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
   lairSprite,
   bridgeSprite,
   pierSprite,
@@ -172,6 +172,7 @@ export class KingdomRenderer {
         garden: gardenSprite(),
         armory: armorySprite(),
         apothecary: apothecarySprite(),
+        townhall: townhallSprite(),
       },
       lair: lairSprite(),
       icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l", "H", "Y", "D", "K"].map((c) => [c, resIcon(c)])),
@@ -319,6 +320,7 @@ export class KingdomRenderer {
       const cp = world.camps[i];
       this.add(cp.x + cp.y + 0.5, 20, i, null);
     }
+    if (world.travelerHere) this.add(TRAVELER.x + TRAVELER.y + 2, 22, 0, null, TRAVELER.x, TRAVELER.y, 0);
     if (world.campGhost) this.add(world.campGhost.x + world.campGhost.y + 0.5, 21, 0, null);
     if (world.cart) this.add(world.cart.x + world.cart.y + 2, 10, 0, null);
     for (const w of world.wolves.values()) this.add(w.x + w.y + 2, 3, w.id, w);
@@ -557,6 +559,9 @@ export class KingdomRenderer {
         drawCampBadges(this.ctx, p.X, p.Y, z, o);
         break;
       }
+      case 22:
+        this.traveler(world, now, it.vx, it.vy);
+        break;
       case 21: {
         const g = world.campGhost;
         if (!g) break;
@@ -691,6 +696,10 @@ export class KingdomRenderer {
       if (def.type === "house" && world.nightK > 0.12) this.houseNight(world, id, X, Y, top, now);
       if (def.type === "armory" && world.nightK > 0.12) this.armoryNight(world, X, Y, now);
       if (def.type === "apothecary" && world.nightK > 0.12) this.apothecaryNight(world, X, Y, now);
+      if (def.type === "townhall") {
+        drawTownhallLive(c, X, Y, z * pop, now, world.hour(now));
+        if (world.nightK > 0.12) this.townhallNight(world, X, Y, now);
+      }
       // здоровье строения обороны: полоска над крышей, когда оно повреждено, и «дымок» у сломанного
       const sh = world.structOf(id);
       if (sh && (sh[0] < sh[1] || world.structHp[id] === 0)) {
@@ -731,11 +740,12 @@ export class KingdomRenderer {
       }
       return;
     }
-    const a = (def.type === "castle" ? 110 : def.type === "tower" ? 44 : def.type === "house" ? 64 : 80) * z;
+    const storeBuilt = STORE_BUILT.includes(def.type);
+    const a = (def.type === "townhall" ? 120 : def.type === "castle" ? 110 : def.type === "tower" ? 44 : def.type === "house" ? 64 : 80) * z;
     const b = a / 2;
-    const costs = world.costOf(id);
+    const costs: [string, number][] = storeBuilt ? world.storeCostOf(id) : world.costOf(id);
     const total = costs.reduce((n, [, v]) => n + v, 0);
-    const have = costs.reduce((n, [k, v]) => n + Math.min(v, st.have[k] ?? 0), 0);
+    const have = costs.reduce((n, [k, v]) => n + Math.min(v, storeBuilt ? (world.store[k] ?? 0) : (st.have[k as ResCode] ?? 0)), 0);
     const p = total ? have / total : 0;
     // контур-«площадка» (пульсирует, когда можно строить)
     const pulse = open ? 0.55 + 0.25 * Math.sin(now / 280) : 0.25;
@@ -759,7 +769,8 @@ export class KingdomRenderer {
       return;
     }
     // «чертёж»: призрак здания проявляется по мере доставки
-    if (p > 0) this.sprite(spr, def.x, def.y, 1, 0.18 + 0.5 * p);
+    if (storeBuilt) this.sprite(spr, def.x, def.y, 1, 0.16 + 0.3 * p);
+    else if (p > 0) this.sprite(spr, def.x, def.y, 1, 0.18 + 0.5 * p);
     // стройка: табличка только у ближайшей площадки в пределах видимости игрока
     const me = world.me;
     const d = me ? Math.hypot(me.x - def.x, me.y - def.y) : Infinity;
@@ -789,12 +800,14 @@ export class KingdomRenderer {
     const name = this.names[def.type] ?? def.type;
     const ml = maxLevelOf(def.type);
     const fs = 13 * k;
-    const costs = pl.built ? [] : world.costOf(pl.id);
+    const storeBuilt = STORE_BUILT.includes(def.type);
+    const costs: [string, number][] = pl.built ? [] : storeBuilt ? world.storeCostOf(pl.id) : world.costOf(pl.id);
+    const haveOf = (code: string) => (storeBuilt ? (world.store[code] ?? 0) : (st.have[code as ResCode] ?? 0));
     const gap = 4 * k;
     const pad = 9 * k;
     c.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
     // ширина каждой плашки по тексту: «0/10» не должно вылезать за край
-    const widths = costs.map(([code, need]) => this.chipWidth(`${Math.min(need, st.have[code as ResCode] ?? 0)}/${need}`, k));
+    const widths = costs.map(([code, need]) => this.chipWidth(`${Math.min(need, haveOf(code))}/${need}`, k));
     const chipsW = widths.reduce((n, v) => n + v, 0) + Math.max(0, costs.length - 1) * gap;
     c.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
     const hint = pl.built && this.useHint ? this.useHint : "";
@@ -841,7 +854,7 @@ export class KingdomRenderer {
     let cy = y + 24 * k + 2 * k;
     if (costs.length) {
       const total = costs.reduce((n, [, v]) => n + v, 0);
-      const have = costs.reduce((n, [t, v]) => n + Math.min(v, st.have[t] ?? 0), 0);
+      const have = costs.reduce((n, [t, v]) => n + Math.min(v, haveOf(t)), 0);
       const p = total ? have / total : 0;
       // полоска прогресса
       c.fillStyle = "rgba(255,255,255,0.18)";
@@ -858,7 +871,7 @@ export class KingdomRenderer {
       let cx = X - chipsW / 2;
       cx = Math.max(x + pad, Math.min(x + w - pad - chipsW, cx));
       costs.forEach(([code, need], ci) => {
-        this.chip(cx, cy, code, Math.min(need, st.have[code] ?? 0), need, A, false, k, widths[ci]);
+        this.chip(cx, cy, code, Math.min(need, haveOf(code)), need, A, false, k, widths[ci]);
         cx += widths[ci] + gap;
       });
       cy += 22 * k;
@@ -1645,6 +1658,79 @@ export class KingdomRenderer {
         c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);
       }
     });
+  }
+
+  /** Ночью у ратуши тёплые окна, фонари у входа и подсвеченные часы. */
+  private townhallNight(world: KingdomWorld, X: number, Y: number, now: number) {
+    const z = this.zoom;
+    if (X < -200 || X > this.W + 200 || Y < -140 || Y > this.H + 260) return;
+    const k = Math.min(1, (world.nightK - 0.12) / 0.5);
+    this.lights.push(() => {
+      const c = this.ctx;
+      const flick = 0.94 + 0.06 * Math.sin(now / 140 + X);
+      for (const [dx, dy, r, a] of townhallLights()) {
+        const wx = X + dx * z;
+        const wy = Y + dy * z;
+        const g = c.createRadialGradient(wx, wy, 1, wx, wy, r * z);
+        g.addColorStop(0, `rgba(255,214,120,${a * k * flick})`);
+        g.addColorStop(1, "rgba(255,214,120,0)");
+        c.fillStyle = g;
+        c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);
+      }
+    });
+  }
+
+  /** Путешественник: овечка со шляпой, посохом и сумкой у ратуши; поворачивается к ближайшему своему игроку. Только вид (никакой симуляции). */
+  private traveler(world: KingdomWorld, now: number, x: number, y: number) {
+    const c = this.ctx;
+    const z = this.zoom;
+    const me = world.me;
+    const face = me && Math.hypot(me.x - x, me.y - y) < 320 ? Math.atan2(me.y - y, me.x - x) : Math.PI / 2;
+    const bob = Math.abs(Math.sin(now / 700)) * 1.5;
+    this.villager(x, y, face, now, false, false, true, WOOL_SKINS[5], -1, false, bob);
+    const { X, Y: g0 } = this.scr(x, y);
+    const Y = g0 - bob * z;
+    if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) return;
+    const r = SHEEP_R * 0.7 * z;
+    const sa = this.screenAngle(face);
+    const fx = Math.cos(sa);
+    const fy = Math.sin(sa) * 0.86;
+    // сумка за спиной с лямкой
+    c.fillStyle = "#8a5a2c";
+    c.beginPath();
+    c.ellipse(X - fx * r * 0.62, Y - fy * r * 0.62 - r * 0.1, r * 0.42, r * 0.36, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = "#5a3a1a";
+    c.lineWidth = Math.max(1, r * 0.08);
+    c.stroke();
+    c.fillStyle = "#c79a3a";
+    c.fillRect(X - fx * r * 0.62 - r * 0.07, Y - fy * r * 0.62 - r * 0.12, r * 0.14, r * 0.12);
+    // посох: тонкая палка с набалдашником сбоку
+    const sx = X + r * 1.0;
+    c.strokeStyle = "#6b4526";
+    c.lineWidth = Math.max(1.5, r * 0.14);
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(sx, Y + r * 0.5);
+    c.lineTo(sx + r * 0.1, Y - r * 1.9);
+    c.stroke();
+    c.fillStyle = "#c79a3a";
+    c.beginPath();
+    c.arc(sx + r * 0.1, Y - r * 1.95, r * 0.18, 0, Math.PI * 2);
+    c.fill();
+    // шляпа на голове: широкие поля и тулья с лентой (вид сверху-сбоку)
+    const hx = X + fx * r * 0.9;
+    const hy = Y + fy * r * 0.9 - r * 0.28;
+    c.fillStyle = "#6b4a2a";
+    c.beginPath();
+    c.ellipse(hx, hy, r * 0.62, r * 0.4, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#845a33";
+    c.beginPath();
+    c.ellipse(hx, hy - r * 0.18, r * 0.34, r * 0.28, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#c8553d";
+    c.fillRect(hx - r * 0.34, hy - r * 0.2, r * 0.68, r * 0.1);
   }
 
   /** Ночью в лавке тёплый свет в окне с полками и в двери. */
