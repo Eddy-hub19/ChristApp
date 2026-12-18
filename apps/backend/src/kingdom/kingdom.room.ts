@@ -4274,6 +4274,8 @@ export class KingdomRoom {
   private fortReady = false;
   private foxReady = false;
   private foxLive = false;
+  private foxSentLive = false;
+  private foxSentCount = 0;
   private nextFoxId = 1;
   beds: Bed[] = Array.from({ length: GARDEN.beds }, () => ({ c: 0, soil: 0, g: 0, u: 0, w: 0 }));
   /** Инструменты огорода: 1 мотыга, 2 лейка, 4 ножницы. */
@@ -7607,7 +7609,8 @@ export class KingdomRoom {
   snapshot(): Snapshot | null {
     const moving = this.players.some((p) => p.online && p.pw > 0 && this.time >= p.stunUntil);
     const guardsLive = this.guardDirty || this.guards.some((g) => g.mode === 1);
-    const active = moving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || this.foxLive || !!this.beast || this.foeShots.length > 0 || this.campsDirty || this.cave.length > 0 || this.caveSent;
+    const foxSnapshot = this.foxLive || this.foxSentLive || this.foxSentCount !== this.foxes.length;
+    const active = moving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || foxSnapshot || !!this.beast || this.foeShots.length > 0 || this.campsDirty || this.cave.length > 0 || this.caveSent;
     this.lastMoving = moving;
     if (!active && this.time - this.lastSentAt < KINGDOM.keepaliveMs) return null;
     this.lastSentAt = this.time;
@@ -7639,7 +7642,11 @@ export class KingdomRoom {
       snap.bt = moved.map((b) => [b.id, Math.round(b.x), Math.round(b.y), this.deg(b.ang), b.back ? 1 : 0]);
       for (const b of moved) b.moved = !!b.back;
     }
-    if (this.foxLive || this.foxes.length) snap.fx = this.foxes.map((f) => [f.id, f.kind, Math.round(f.x), Math.round(f.y), Math.ceil(f.hp), f.target]);
+    if (foxSnapshot) {
+      snap.fx = this.foxes.map((f) => [f.id, f.kind, Math.round(f.x), Math.round(f.y), Math.ceil(f.hp), f.target]);
+      this.foxSentLive = this.foxLive;
+      this.foxSentCount = this.foxes.length;
+    }
     if (this.beast) snap.bs = this.beastRow();
     if (this.cave.length || this.caveSent) {
       snap.cm = this.cave.map((m) => [m.id, m.kind, Math.round(m.x), Math.round(m.y), Math.ceil(m.hp), this.deg(m.face), m.mode]);
@@ -7662,6 +7669,8 @@ export class KingdomRoom {
 
   /** Повний стан для входу (welcome): клієнт будує карту за seed і накладає ці зміни. */
   welcome(uid: string) {
+    // Re-send the current fox view on the next snapshot for newly joined clients.
+    if (this.foxes.length) this.foxSentCount = -1;
     return {
       v: KINGDOM.mapVersion,
       seed: this.seed,
