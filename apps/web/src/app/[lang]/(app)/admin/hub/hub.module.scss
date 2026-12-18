@@ -108,3 +108,42 @@
 .barRow { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; padding: 3px 0; }
 .barTrack { height: 6px; border-radius: 3px; background: var(--a-hover); overflow: hidden; }
 .barFill { height: 100%; background: var(--a-accent); border-radius: 3px; }
+
+/* Состояние сервисов: компактные карточки с индикатором заполненности и цветом статуса */
+.banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--a-line); background: var(--a-panel); font-weight: 600; font-size: 14px; }
+.banner_ok { color: var(--a-ok); border-color: color-mix(in srgb, var(--a-ok) 40%, var(--a-line)); background: color-mix(in srgb, var(--a-ok) 8%, var(--a-panel)); }
+.banner_warn { color: var(--a-warn); border-color: color-mix(in srgb, var(--a-warn) 40%, var(--a-line)); background: color-mix(in srgb, var(--a-warn) 8%, var(--a-panel)); }
+.banner_bad { color: var(--a-bad); border-color: color-mix(in srgb, var(--a-bad) 40%, var(--a-line)); background: color-mix(in srgb, var(--a-bad) 8%, var(--a-panel)); }
+.issues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.issue { display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--a-line); background: var(--a-panel); border-left-width: 3px; }
+.issue_warn { border-left-color: var(--a-warn); }
+.issue_bad { border-left-color: var(--a-bad); }
+.issueTitle { font-size: 13.5px; font-weight: 600; }
+.issueFix { font-size: 12.5px; color: var(--a-muted); margin-top: 2px; }
+.groupTitle { margin: 6px 0 0; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--a-muted); }
+.metric { padding: 10px 12px; background: var(--a-panel); border: 1px solid var(--a-line); border-radius: 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.metricHead { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--a-muted); }
+.metricHead .statDot { margin: 0 0 0 auto; }
+.metricValue { font-size: 18px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.25; overflow-wrap: anywhere; }
+.tone_ok .statDot { background: var(--a-ok); }
+.tone_warn .statDot { background: var(--a-warn); }
+.tone_bad .statDot { background: var(--a-bad); }
+.tone_none .statDot { display: none; }
+.meter { height: 5px; border-radius: 3px; background: var(--a-hover); overflow: hidden; }
+.meterFill { display: block; height: 100%; border-radius: 3px; background: var(--a-ok); transition: width 0.3s; }
+.tone_warn .meterFill { background: var(--a-warn); }
+.tone_bad .meterFill { background: var(--a-bad); }
+.tone_bad { border-color: color-mix(in srgb, var(--a-bad) 45%, var(--a-line)); }
+.tone_warn { border-color: color-mix(in srgb, var(--a-warn) 45%, var(--a-line)); }
+
+/* Процессы */
+.taskCards { display: none; }
+.taskCard { padding: 10px 12px; border-bottom: 1px solid var(--a-line); display: flex; flex-direction: column; gap: 4px; &:last-child { border-bottom: none; } }
+@media (max-width: 720px) {
+  .taskTable { display: none; }
+  .taskCards { display: flex; flex-direction: column; }
+}
+.errCell { color: var(--a-bad); }
+
+/* Активации промокода */
+.promoTotals { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--a-muted); b { color: var(--a-text); font-weight: 650; font-variant-numeric: tabular-nums; } }

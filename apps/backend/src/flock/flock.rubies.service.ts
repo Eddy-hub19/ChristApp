@@ -1306,6 +1306,40 @@ export class FlockRubiesService {
   }
 
   /**
+   * Нагорода за промокод усередині чужої транзакції: профіль блокується, баланс і журнал оновлюються разом з активацією коду,
+   * тож нагорода й факт активації або є обидва, або немає жодного.
+   */
+  async grantPromoInTx(
+    tx: Tx,
+    userId: string,
+    kind: 'rubies' | 'emeralds',
+    amount: number,
+    code: string,
+  ): Promise<{ rubies?: number; emeralds?: number }> {
+    if (!Number.isInteger(amount) || amount <= 0 || amount > 1_000_000)
+      throw fail(BadRequestException, 'invalid_amount');
+    const note = `promo:${code}`.slice(0, 300);
+    const rubies = await this.lockProfile(tx, userId);
+    if (kind === 'rubies') {
+      const next = await this.apply(tx, userId, rubies, {
+        delta: amount,
+        reason: RubyReason.ADMIN_ADJUST,
+        note,
+      });
+      return { rubies: next };
+    }
+    const balance = await this.emeraldBalance(tx, userId);
+    if (balance + amount > EM.cap)
+      throw fail(BadRequestException, 'emerald_cap', { balance, cap: EM.cap });
+    const next = await this.applyEmerald(tx, userId, balance, {
+      delta: amount,
+      reason: EmeraldReason.ADMIN_ADJUST,
+      note,
+    });
+    return { emeralds: next };
+  }
+
+  /**
    * Перемога над тигром («Арена»): одна транзакція з унікальним ключем (winId, userId), тож повторний розрахунок нічого не нараховує вдруге.
    * Засчитується не більше dailyWinLimit на добу за Києвом. Нагороди: рубіни (ARENA_COLISEUM, у межах dailyEarnCap), смарагд
    * (не більше emeraldDailyLimit на добу, у межах стелі), лічильник перемог і кожна winsPerSkin-та перемога - скін другого ряду

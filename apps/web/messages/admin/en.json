@@ -46,13 +46,10 @@
   "delete": "Delete",
   "close": "Close",
   "all": "All",
-  "yes": "Yes",
   "no": "No",
   "unavailable": "Not available",
-  "notCollected": "Not collected",
   "never": "never",
   "now": "now",
-  "actions": "Actions",
   "status": "Status",
   "errors": "Errors",
   "rateLimited": "Too many requests, wait a minute",
@@ -77,27 +74,16 @@
   "promoUses": "Promo redemptions",
   "announcements": "Announcements",
   "pushDevices": "Push devices",
-  "sessions": "Game sessions",
   "regChart": "Registrations, 30 days",
   "msgChart": "Messenger activity, 30 days",
   "services": "Services",
   "recent": "Recent admin events",
   "noEvents": "No events yet",
-  "quick": "Quick actions",
   "qUsers": "Find a user",
   "qNotify": "Send notification",
   "qPromo": "New promo code",
   "qKingdoms": "Open kingdoms",
   "updated": "Updated {time}"
- },
- "svc": {
-  "backend": "Backend API",
-  "db": "PostgreSQL",
-  "realtime": "WebSocket",
-  "ok": "OK",
-  "down": "Down",
-  "sockets": "{count, plural, one {# socket} other {# sockets}}",
-  "ping": "{ms} ms"
  },
  "users": {
   "title": "Users",
@@ -230,7 +216,16 @@
   "errExists": "This code already exists",
   "errUsed": "Used codes cannot be deleted, disable them instead",
   "lockedNote": "Code, reward type and amount cannot be changed after creation.",
-  "note2": "Players redeem codes through the API; the reward is issued once per player."
+  "redemptions": "Redemptions",
+  "who": "Player",
+  "when": "When",
+  "noRedemptions": "Nobody has redeemed this code yet",
+  "activations": "Redemptions",
+  "issuedRubies": "Rubies issued",
+  "issuedEmeralds": "Emeralds issued",
+  "codes": "Codes",
+  "view": "Who redeemed",
+  "issued": "Issued"
  },
  "king": {
   "title": "Kingdoms",
@@ -262,23 +257,17 @@
   "noName": "Unnamed",
   "sessionNA": "Average session length is not recorded",
   "liveNote": "“Live” = the save was updated in the last 15 minutes.",
-  "card": "Kingdom",
   "code": "Code",
   "readonly": "Read-only: game state cannot be edited from the admin panel.",
   "players": "Players in save",
-  "avgSession": "Avg session length",
   "chapterShort": "Chapter"
  },
  "sys": {
   "title": "Settings",
   "audit": "Admin audit log",
-  "auditNote": "Every changing admin request is recorded (who, what, result). Request bodies are not stored.",
   "who": "Who",
   "what": "Action",
-  "result": "Result",
-  "noAudit": "No recorded actions",
-  "app": "App settings",
-  "promoCards": "Chat list banners"
+  "result": "Result"
  },
  "cinema": {
   "title": "Cinema rooms"
@@ -287,13 +276,172 @@
   "title": "Puzzle images"
  },
  "proc": {
-  "title": "Processes"
+  "title": "Processes",
+  "updated": "Updated {time}",
+  "tasks": "Background processes",
+  "games": "Game servers",
+  "cols": {
+   "name": "Process",
+   "status": "Status",
+   "last": "Last run",
+   "next": "Next run",
+   "error": "Error"
+  },
+  "st": {
+   "ok": "Running",
+   "error": "Error",
+   "overdue": "Delayed",
+   "pending": "Waiting for first run"
+  },
+  "every": "every {value}",
+  "sec": "{n} s",
+  "min": "{n} min",
+  "hour": "{n} h",
+  "never": "not run yet",
+  "took": "{ms} ms",
+  "empty": "No background processes",
+  "task": {
+   "radio-sync": {
+    "n": "Radio sync",
+    "d": "Removes tracks deleted from storage from the air"
+   },
+   "puzzle-images": {
+    "n": "Puzzle images",
+    "d": "Refreshes the list of user-uploaded images"
+   },
+   "flock-daily": {
+    "n": "Flock daily results",
+    "d": "Closes past days and pays out rewards"
+   },
+   "flock-achievements": {
+    "n": "Flock achievements",
+    "d": "Saves accumulated achievement progress"
+   },
+   "flock-quests": {
+    "n": "Flock quests",
+    "d": "Saves accumulated quest progress"
+   }
+  },
+  "flock": "Flock",
+  "kingdoms": "Kingdoms",
+  "arena": "Arena {id}",
+  "arenaLine": "{humans} players · {bots} bots",
+  "noArenas": "No active arenas right now",
+  "late": "lag {ms} ms",
+  "kRooms": "Rooms",
+  "kActive": "Active",
+  "kPlayers": "Players"
  },
  "health": {
-  "title": "Service health"
- },
- "scope": {
-  "note": "Metrics below describe the Node.js process and the database, not the whole VPS."
+  "title": "Service status",
+  "updated": "Updated {time}",
+  "status": {
+   "ok": "All systems operational",
+   "warn": "Warnings",
+   "bad": "Problems detected"
+  },
+  "problems": "Needs attention",
+  "issues": {
+   "db_down": {
+    "t": "Database is not responding",
+    "f": "Check the PostgreSQL container and backend logs: the app cannot work without the database."
+   },
+   "cpu": {
+    "t": "CPU load is {value}%",
+    "f": "Find the source of the load in Processes or add server resources."
+   },
+   "memory": {
+    "t": "Memory usage is {value}%",
+    "f": "If it runs out the container restarts. Look for leaks or raise the memory limit."
+   },
+   "disk": {
+    "t": "Disk is {value}% full",
+    "f": "Remove old logs and Docker images, or expand the disk."
+   },
+   "db_connections": {
+    "t": "Database connections are {value}% used",
+    "f": "Look for stuck queries or raise max_connections."
+   },
+   "db_slow": {
+    "t": "Database is slow: {value} ms",
+    "f": "Check server load and long-running queries."
+   },
+   "errors": {
+    "t": "Server errors in the last hour: {value}",
+    "f": "Open the backend logs and find the repeating error."
+   },
+   "backup_missing": {
+    "t": "No backups found",
+    "f": "The folder is readable but contains no backups. Check the backup job."
+   },
+   "backup_stale": {
+    "t": "Last backup was {value} h ago",
+    "f": "Make sure the backup job runs on schedule."
+   },
+   "backup_no_access": {
+    "t": "Backup folder is not accessible",
+    "f": "Make sure the folder is mounted into backend as a read-only volume (BACKUP_DIR) and is readable."
+   },
+   "backup_not_configured": {
+    "t": "Backup folder is not connected",
+    "f": "Mount the backup folder into backend (read-only) and set BACKUP_DIR."
+   }
+  },
+  "g": {
+   "server": "Server",
+   "db": "PostgreSQL",
+   "app": "Application",
+   "backups": "Backups"
+  },
+  "m": {
+   "cpu": "CPU",
+   "ram": "Memory",
+   "disk": "Disk",
+   "net": "Network",
+   "uptime": "Uptime",
+   "dbState": "Status",
+   "dbRtt": "Response time",
+   "dbSize": "Database size",
+   "dbConn": "Connections",
+   "online": "Online",
+   "sockets": "WebSocket",
+   "err1h": "Errors, 1 h",
+   "err24h": "Errors, 24 h",
+   "version": "Version",
+   "commit": "Commit",
+   "backupLast": "Last backup",
+   "backupSize": "Backup size",
+   "backupCount": "Backups",
+   "backupAge": "Age"
+  },
+  "v": {
+   "up": "Running",
+   "down": "Not responding",
+   "ms": "{value} ms",
+   "pct": "{value}%",
+   "of": "{used} of {total}",
+   "gb": "{value} GB",
+   "mb": "{value} MB",
+   "net": "↓{rx} ↑{tx} KB/s",
+   "dh": "{d} d {h} h",
+   "hm": "{h} h {m} min",
+   "m": "{m} min",
+   "hoursAgo": "{value} h ago",
+   "minutesAgo": "{value} min ago",
+   "daysAgo": "{value} d ago",
+   "users": "{count, plural, one {# user} other {# users}}"
+  },
+  "backup": {
+   "empty": "No backups",
+   "noAccess": "No access",
+   "notConfigured": "Not connected",
+   "emptyHint": "The folder is readable but has no backups",
+   "noAccessHint": "The folder is not readable",
+   "notConfiguredHint": "BACKUP_DIR is not set"
+  },
+  "na": "Unavailable",
+  "loading": "Loading…",
+  "error": "Failed to load data"
  },
  "denied": "Access denied"
 }

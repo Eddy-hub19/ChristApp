@@ -5035,5 +5035,28 @@
         "fail": "Couldn't connect"
       }
     }
+  },
+  "promoRedeem": {
+    "row": "Redeem promo code",
+    "title": "Redeem promo code",
+    "placeholder": "Enter promo code",
+    "submit": "Redeem",
+    "close": "Close",
+    "done": "Great",
+    "success": "Reward received!",
+    "rubies": "{count, plural, one {ruby} other {rubies}}",
+    "emeralds": "{count, plural, one {emerald} other {emeralds}}",
+    "balance": "balance {count}",
+    "errors": {
+      "promo_not_found": "Promo code not found",
+      "promo_expired": "This promo code has expired",
+      "promo_already_used": "You have already used this promo code",
+      "promo_exhausted": "This promo code has reached its activation limit",
+      "promo_inactive": "This promo code is disabled",
+      "emerald_cap": "Your emerald balance is full, the reward can't be claimed right now",
+      "rate_limited": "Too many attempts, please wait a minute",
+      "network": "No connection, please try again",
+      "unknown": "Couldn't redeem the promo code, please try later"
+    }
   }
 }

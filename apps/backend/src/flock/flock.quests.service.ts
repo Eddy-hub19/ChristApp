@@ -4,6 +4,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { FLOCK_CONFIG, type QuestDef } from './flock.config';
 import { FlockRubiesService } from './flock.rubies.service';
 import { dayKeyInZone, nextDayStartInZone, shiftDayKey } from './flock.time';
+import { backgroundTasks } from 'src/admin/background-tasks';
 
 const Q = FLOCK_CONFIG.quests;
 const TZ = FLOCK_CONFIG.rubies.dailyTimeZone;
@@ -69,7 +70,7 @@ export class FlockQuestsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    this.timer = setInterval(() => void this.flushAll(), Q.flushMs);
+    this.timer = setInterval(backgroundTasks.track('flock-quests', Q.flushMs, () => this.flushAll()), Q.flushMs);
     this.timer.unref?.();
   }
 

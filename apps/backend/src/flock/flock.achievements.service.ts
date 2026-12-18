@@ -6,6 +6,7 @@ import { ownSpecialsBought, streakCountDay, streakShown } from './flock.achievem
 import { FlockRubiesService } from './flock.rubies.service';
 import { dayKeyInZone } from './flock.time';
 import type { QuestEvent } from './flock.quests.service';
+import { backgroundTasks } from 'src/admin/background-tasks';
 
 const A = FLOCK_CONFIG.achievements;
 const TZ = FLOCK_CONFIG.rubies.dailyTimeZone;
@@ -52,7 +53,7 @@ export class FlockAchievementsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    this.timer = setInterval(() => void this.flushAll(), FLOCK_CONFIG.quests.flushMs);
+    this.timer = setInterval(backgroundTasks.track('flock-achievements', FLOCK_CONFIG.quests.flushMs, () => this.flushAll()), FLOCK_CONFIG.quests.flushMs);
     this.timer.unref?.();
   }
 

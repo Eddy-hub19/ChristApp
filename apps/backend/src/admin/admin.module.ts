@@ -15,6 +15,7 @@ import { AdminOverviewService } from './admin-overview.service';
 import { ErrorLogFilter } from './error-log';
 import { AdminHubController } from './admin-hub.controller';
 import { AdminInsightsService } from './admin-insights.service';
+import { KingdomModule } from 'src/kingdom/kingdom.module';
 import { AdminPromoService } from './admin-promo.service';
 import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { PromoController } from './promo.controller';
@@ -26,6 +27,7 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     AuthModule,
     ChatModule,
     FlockModule,
+    KingdomModule,
     PuzzleUserImagesModule,
     PushModule,
     WatchPartyModule,

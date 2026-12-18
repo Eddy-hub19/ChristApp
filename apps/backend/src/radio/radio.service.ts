@@ -4,6 +4,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 import { CHAT_REACTIONS } from 'src/common/chat-reactions';
 import { advanceStation, nextTrackId, trackEndsAt, type RadioPosition } from './radio.schedule';
+import { backgroundTasks } from 'src/admin/background-tasks';
 
 const STATE_ID = 'main';
 const RECENT_LIMIT = 10;
@@ -73,7 +74,7 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
     }
     if (this.cloudinary.isReady()) {
       setTimeout(() => void this.dropMissingFiles(), 15_000).unref();
-      this.syncTimer = setInterval(() => void this.dropMissingFiles(), CLOUDINARY_SYNC_MS);
+      this.syncTimer = setInterval(backgroundTasks.track('radio-sync', CLOUDINARY_SYNC_MS, () => this.dropMissingFiles()), CLOUDINARY_SYNC_MS);
       this.syncTimer.unref();
     }
   }

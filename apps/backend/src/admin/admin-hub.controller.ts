@@ -74,6 +74,11 @@ export class AdminHubController {
     return this.promo.create(actor, body ?? {});
   }
 
+  @Get('promo-codes/:id/redemptions')
+  promoRedemptions(@Param('id') id: string, @Query() q: Record<string, string>) {
+    return this.promo.redemptions(id, clampInt(q.page, 1, 1, 10_000), clampInt(q.pageSize, 20, 5, 50));
+  }
+
   @Patch('promo-codes/:id')
   updatePromo(@Req() req: Request, @Param('id') id: string, @Body() body: PromoInput) {
     this.promoWrites.check(this.actor(req));

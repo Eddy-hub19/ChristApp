@@ -73,188 +73,46 @@ export function adminMembersQueryOptions(enabled: boolean) {
   };
 }
 
-export type AdminMetricSample = {
-  t: number;
-  cpuPercent: number;
-  rssMb: number;
-  heapUsedMb: number;
-  loopLagP50Ms: number;
-  loopLagP99Ms: number;
-  loopLagMaxMs: number;
-  /** Найбільша черга на з'єднання з пулом БД за інтервал (відсутня у старих версіях бекенду). */
-  dbPoolWaitingMax?: number;
-  /** Запитів до БД за секунду (середнє за інтервал). */
-  dbQueriesPerSec?: number;
-};
-
-/** Чистий RTT до БД: 50 x `SELECT 1` на одному з'єднанні, мс. */
-export type AdminDbLatency = {
-  measuredAt: string;
-  samples: number;
-  medianMs: number;
-  p95Ms: number;
-  minMs: number;
-  maxMs: number;
-};
-
-export async function runAdminDbLatency(): Promise<AdminDbLatency> {
-  const token = getAuthToken();
-  if (!token) throw new AdminHttpError(401, "no token");
-  const res = await apiFetch(`${getHttpApiBase()}/admin/db-latency`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) {
-    throw new AdminHttpError(res.status, await res.text().catch(() => ""));
-  }
-  return ((await res.json()) as { result: AdminDbLatency }).result;
-}
-
-export type AdminDbQueries = {
-  windowSec: number;
-  total: number;
-  perSec: number;
-  /** Запитів/с по 5-секундних стовпчиках, від старого до нового. */
-  series: number[];
-  top: { label: string; count: number; perSec: number; avgMs: number }[];
-};
-
-/** Арена «Отари» для вкладки «Процеси»: люди, боты, нагрузка и последние решения регулятора ботов. */
-export type AdminFlockDecision = {
-  /** Unix ms. */
-  at: number;
-  level: "low" | "normal" | "high";
-  action: "remove" | "add" | "hold";
-  loadCap: number | null;
-  reasons: ("late" | "loop" | "cpu")[];
-  sample: { lateMs: number; loopP99Ms: number; cpuPct: number };
-};
-/** Свій текст гравця в «Отарі» (пам'ять сервера, не БД). */
-export type AdminFlockSay = { at: number; userId: string; name: string; text: string; mutedUntil: number | null };
-
-export type AdminFlockArena = {
-  id: number;
-  humans: number;
-  bots: number;
-  botsActive: number;
-  botsRetiring: number;
-  /** Штатное число ботов (по людям и жёстким лимитам). */
-  botsTarget: number;
-  /** Лимит по нагрузке (null - без ограничения). */
-  botsLoadCap: number | null;
-  hz: number;
-  load: { lateMs: number; loopP99Ms: number; cpuPct: number } | null;
-  decisions: AdminFlockDecision[];
-  /** Номер карты арены (0 луг, 1 гай, 2 мороз, 3 вулкан), режим арены и когда она перестанет принимать новых игроков (мс; 0 - уже закрыта; null - режим без смены). */
-  mapId?: number;
-  mode?: "normal" | "circle";
-  startedAt?: number;
-  mapChangesAt?: number | null;
-};
-
 /** Карта «Отари» для админки: что назначено следующей арене (null - случайная) и как часто меняется. */
 export type AdminFlockMaps = { nextMap: number | null; lastMap: number; rotateMs: number; /** Карта «Ніч» сейчас в окне 20:00-06:00 по Киеву (случайно выпадает только в нём; админ может назначить в любое время). */ nightOpen?: boolean; /** Нічну карту вимкнено в конфігу: кнопки призначення нема. */ nightEnabled?: boolean };
 
-/** Ответ `GET /admin/server` — состояние процесса, хоста, БД и realtime. */
-export type AdminServerStatus = {
-  generatedAt: string;
-  /** Бюджет CPU інстанса, мс CPU/с (відсутній у старих версіях бекенду). */
-  cpuBudgetMs?: number;
-  process: {
-    pid: number;
-    nodeVersion: string;
-    uptimeSec: number;
-    rssMb: number;
-    heapUsedMb: number;
-    heapTotalMb: number;
-    externalMb: number;
-  };
-  host: {
-    cpuCount: number;
-    loadAvg: number[];
-    totalMemMb: number;
-    freeMemMb: number;
-  };
-  latest: AdminMetricSample | null;
-  history: AdminMetricSample[];
-  db: {
-    ok: boolean;
-    pingMs: number;
-    pool: { total: number; idle: number; waiting: number; max: number };
-    /** Відсутнє у старих версіях бекенду. */
-    queries?: AdminDbQueries;
-    location?: {
-      /** `local` - база на цьому ж сервері (localhost або сервіс docker). Відсутнє у старих версіях бекенду. */
-      database: { host: string; vendor: string; region: string | null; pooled: boolean | null; local?: boolean } | null;
-      /** Хостинг (SERVER_PROVIDER, за замовчуванням hetzner) і площадка (SERVER_REGION). */
-      server: { provider: string; region: string | null };
-    };
-    latency?: AdminDbLatency | null;
-  };
-  realtime: { connectedSockets: number; onlineUsers: number; activeRooms: number };
-  /** Нет в старых версиях бекенда. */
-  flock?: { arenas: AdminFlockArena[]; says?: AdminFlockSay[]; maps?: AdminFlockMaps };
-  users: { total: number; active: number };
-};
-
-export const ADMIN_SERVER_REFRESH_MS = 5000;
-
-export async function fetchAdminServerStatus(): Promise<AdminServerStatus> {
-  const token = getAuthToken();
-  if (!token) throw new AdminHttpError(401, "no token");
-  const res = await apiFetch(`${getHttpApiBase()}/admin/server`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) {
-    throw new AdminHttpError(res.status, await res.text().catch(() => ""));
-  }
-  return (await res.json()) as AdminServerStatus;
-}
-
-/** Источник недоступен: причина показывается вместо значения. */
+export type AdminLevel = "ok" | "warn" | "bad";
 export type AdminUnavailable = { available: false; reason: string };
 export type AdminMaybe<T> = (T & { available: true }) | AdminUnavailable;
-export type AdminLevel = "ok" | "warn" | "bad";
-export type AdminQueryRow = { label: string; count: number; perSec: number; avgMs: number; totalMs?: number };
 
-/** Ответ `GET /admin/overview`: вердикт и показатели сервера, БД, пушей, ошибок и копий (только чтение, кэш на сервере). */
+export type AdminIssueCode = "db_down" | "cpu" | "memory" | "disk" | "db_connections" | "db_slow" | "errors" | "backup_missing" | "backup_stale" | "backup_no_access" | "backup_not_configured";
+
+/** Ответ `GET /admin/overview`: состояние сервисов. Недоступный показатель приходит как `available: false` или `null` - значения не подставляются. */
 export type AdminOverview = {
   generatedAt: string;
-  verdict: { level: AdminLevel; headline: string; reasons: { level: AdminLevel; text: string }[] };
+  verdict: { level: AdminLevel; issues: { level: AdminLevel; code: AdminIssueCode; value?: number }[] };
   server: {
-    cpu: { loadPct: number; load1: number; cores: number; processPct: number | null };
-    memory: { usedMb: number; totalMb: number; usedPct: number | null; processRssMb: number; heapUsedMb: number; scope: "container" | "host" };
+    cpu: { loadPct: number; cores: number };
+    memory: { usedMb: number; totalMb: number; usedPct: number | null };
     disk: AdminMaybe<{ totalGb: number; usedGb: number; usedPct: number }>;
-    net: AdminMaybe<{ rxKbps: number; txKbps: number; rxTotalMb: number; txTotalMb: number }>;
+    net: AdminMaybe<{ rxKbps: number; txKbps: number }>;
     uptimeSec: number;
-    nodeVersion: string;
-    loopLagP99Ms: number | null;
-    app: { version: string | null; commit: string | null; builtAt: string | null; startedAt: string };
+    app: { version: string | null; commit: string | null };
   };
   db: {
     ok: boolean;
-    pool: { total: number; idle: number; waiting: number; max: number };
+    rttMs: number | null;
     connections: AdminMaybe<{ used: number; max: number; usedPct: number }>;
     size: AdminMaybe<{ mb: number }>;
-    tables: AdminMaybe<{ items: { name: string; mb: number }[] }>;
-    cacheHitPct: number | AdminUnavailable;
-    activity: AdminMaybe<{ longQueries: number; blockedQueries: number }>;
-    pgStatStatements: boolean | AdminUnavailable;
-    qps: number;
-    queries: { windowSec: number; byCount: AdminQueryRow[]; byTime: AdminQueryRow[] };
-    rtt: { medianMs: number; p95Ms: number; samples: number } | null;
   };
-  push: { stats: Record<string, { sent: number; failed: number; removed: number; retried: number; errors: Record<string, number> }>; subscriptions: AdminMaybe<{ total: number }> };
-  tasks: AdminUnavailable;
-  errors: { lastHour: number; last24h: number; recent: { at: number; status: number; route: string; kind: string }[] };
-  backups: { checked: false; reason: string } | { checked: true; found: false } | { checked: true; found: true; ageHours: number; sizeMb: number; at: string };
+  realtime: { onlineUsers: number; sockets: number };
+  errors: { lastHour: number; last24h: number };
+  backups:
+    | { state: "not_configured" }
+    | { state: "no_access"; code: string }
+    | { state: "empty" }
+    | { state: "ok"; count: number; latest: { at: string; ageHours: number; sizeMb: number } };
   thresholds: Record<string, { warn: number; bad: number }>;
 };
 
 export const fetchAdminOverview = () => adminJson<AdminOverview>("/overview");
 
-/** Обзор: пока открыта вкладка, раз в 20 с (сервер всё равно кэширует 15/60 с). */
-/** Фоновый запрос для красной точки на вкладке «Обзор»: тот же ключ, что у вкладки, но не чаще раза в минуту. */
+/** Фоновый запрос для цветной точки на вкладке: тот же ключ, что у раздела, не чаще раза в минуту. */
 export function adminOverviewBadgeQueryOptions() {
   return {
     queryKey: ["admin", "overview"] as const,
@@ -281,63 +139,41 @@ export function adminOverviewQueryOptions(enabled: boolean) {
   };
 }
 
-/** Живые метрики: без кеша, опрос раз в 5 с только пока вкладка «Процессы» открыта и видна. */
-export function adminServerQueryOptions(enabled: boolean) {
+export type AdminTaskStatus = "ok" | "error" | "overdue" | "pending";
+export type AdminTask = {
+  id: string;
+  intervalMs: number;
+  lastRunAt: string | null;
+  nextRunAt: string | null;
+  lastDurationMs: number | null;
+  lastError: string | null;
+  lastErrorAt: string | null;
+  failures: number;
+  status: AdminTaskStatus;
+};
+
+/** Ответ `GET /admin/processes`: фоновые задачи и игровые серверы. */
+export type AdminProcesses = {
+  generatedAt: string;
+  tasks: AdminTask[];
+  games: {
+    flock: { arenas: { id: number; mode?: "normal" | "circle"; mapId?: number; humans: number; bots: number; hz: number; lateMs: number | null; mapChangesAt: number | null }[]; maps?: AdminFlockMaps };
+    kingdoms: { rooms: number; active: number; players: number };
+  };
+};
+
+export const fetchAdminProcesses = () => adminJson<AdminProcesses>("/processes");
+
+export function adminProcessesQueryOptions(enabled: boolean) {
   return {
-    queryKey: queryKeys.admin.server(),
-    queryFn: fetchAdminServerStatus,
+    queryKey: queryKeys.admin.processes(),
+    queryFn: fetchAdminProcesses,
     enabled,
     staleTime: 0,
     gcTime: 30_000,
-    refetchInterval: ADMIN_SERVER_REFRESH_MS,
+    refetchInterval: 15_000,
     refetchIntervalInBackground: false,
-    placeholderData: (prev: AdminServerStatus | undefined) => prev,
-  };
-}
-
-/** Замір швидкості CPU сервера відносно еталонного M2 (`POST /admin/cpu-benchmark`). */
-export type AdminCpuBenchmark = {
-  measuredAt: string;
-  medianMs: number;
-  runsMs: number[];
-  refMs: number;
-  /** У скільки разів ядро сервера повільніше за M2 (1 = як M2). */
-  slowdown: number;
-  /** Бюджет CPU сервера, мс CPU/с (CPU_BUDGET_MS; по умолчанию 1000 = одно ядро Node). */
-  budgetMs: number;
-  /** Скільки % бюджету CPU з'їсть арена "Отара" з N гравців. */
-  arena: { players: number; cpuMsPerSec: number; budgetPercent: number }[];
-};
-
-async function adminCpuBenchmarkRequest<T>(method: "GET" | "POST"): Promise<T> {
-  const token = getAuthToken();
-  if (!token) throw new AdminHttpError(401, "no token");
-  const res = await apiFetch(`${getHttpApiBase()}/admin/cpu-benchmark`, {
-    method,
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) {
-    throw new AdminHttpError(res.status, await res.text().catch(() => ""));
-  }
-  return (await res.json()) as T;
-}
-
-export async function fetchAdminCpuBenchmark(): Promise<AdminCpuBenchmark | null> {
-  return (await adminCpuBenchmarkRequest<{ result: AdminCpuBenchmark | null }>("GET")).result;
-}
-
-export async function runAdminCpuBenchmark(): Promise<AdminCpuBenchmark> {
-  return (await adminCpuBenchmarkRequest<{ result: AdminCpuBenchmark }>("POST")).result;
-}
-
-/** Останній результат живе на сервері до його перезапуску: тут його лише читаємо, без опитування. */
-export function adminCpuBenchmarkQueryOptions(enabled: boolean) {
-  return {
-    queryKey: queryKeys.admin.cpuBenchmark(),
-    queryFn: fetchAdminCpuBenchmark,
-    enabled,
-    staleTime: 30_000,
-    gcTime: 60_000,
+    placeholderData: (prev: AdminProcesses | undefined) => prev,
   };
 }
 
@@ -432,11 +268,9 @@ export const setAdminFlockMute = (memberId: string, minutes: number) =>
 
 /** Лента своїх текстів «Отари» (нові першими, пам'ять сервера). */
 export const adminFlockSaysQueryKey = () => ["admin", "flock-says"] as const;
-export const fetchAdminFlockSays = () => adminJson<{ says: AdminFlockSay[] }>("/flock-says");
 
 /** Усі чинні муті «Отари» одним запитом (userId -> until): фільтр «Заглушені» й значок у картці. */
 export const adminFlockMutesQueryKey = () => ["admin", "flock-mutes"] as const;
-export const fetchAdminFlockMutes = () => adminJson<{ mutes: Record<string, number> }>("/flock-mutes");
 
 /** Назначить карту следующей созданной арене (mapId = null - случайная) и/или закрыть текущие арены для новых игроков. */
 export const setAdminFlockNextMap = (body: { mapId?: number | null; retire?: boolean; recreateEmpty?: boolean }) =>
