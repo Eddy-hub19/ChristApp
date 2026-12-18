@@ -1,6 +1,10 @@
 import type { Sfx } from "./kingdomSound";
 import type { BeastSfx } from "./kingdomBeastSound";
+import type { MountainSfx } from "./kingdomMountainSound";
+import type { HenSfx } from "./kingdomHenSound";
+import type { AncientSfx } from "./kingdomAncientSound";
 import { EMOTE } from "./kingdomEmotes";
+import { TRADE_GOODS, TRADE_N, TRADE_SELLABLE, tradeInStock } from "./kingdomTrade";
 import { swingLift, type WorkPose } from "./kingdomTools";
 import {
   CLOCK,
@@ -41,10 +45,28 @@ import {
   nodeMax,
   scaled,
   siteCost,
+  siteCostCodes,
+  CHAPTERS,
+  isFoodCode,
+  STORE_BUILT,
+  TOWNHALL_SITE,
+  DIALOGS,
+  maxLevelOf,
   popCapOf,
   POP,
   walkRects,
   moveFlying,
+  INTERIORS,
+  TEMPLE_ZONE,
+  TEMPLE_WARD_FIRST,
+  TEMPLE_CROWN_POINT,
+  TEMPLE_BOSS_BIT,
+  checkpointOf,
+  explored,
+  freshZones,
+  interiorAt,
+  sectionAt,
+  type ZoneState,
   WINGS,
   RES_OK,
   RES_WOUNDED,
@@ -60,7 +82,27 @@ import {
   FERRY,
   GARDEN,
   MUSH,
+  HERB,
+  MEDICINES,
+  APOTHECARY,
+  APOTHECARY_SITE,
+  SMELTER,
+  SMELTER_SITE,
+  GOLD,
+  goldSpots,
+  HEN,
+  HEN_RES,
+  ANCIENT,
+  ANCIENT_GEARS_MASK,
+  ANCIENT_POINTS_MASK,
+  ANCIENT_RUBBLE_MASK,
+  ANCIENT_TABLETS_MASK,
+  TEMPLE_ENTRANCE,
+  discsSolved,
+  DIALOG_HEN_LEGEND,
+  DIALOG_HEN_MEET,
   mushroomSpots,
+  herbSpots,
   bedStage,
   RES_TAKEN,
   RES_CURSED,
@@ -182,6 +224,8 @@ export interface WelcomeMsg {
   cap: number;
   speed: number;
   /** Оружейная: луки, щиты, стрелы. */
+  tq?: number;
+  guardianFx?: (string | number)[][];
   armory?: [number, number, number];
   /** VIP-крылья: статус, надеты ли, остаток полёта и перезарядки (мс). */
   wings?: { vip: boolean; on: boolean; fly: number; cd: number };
@@ -207,8 +251,29 @@ export interface WelcomeMsg {
   beds?: number[][];
   gt?: number;
   mush?: number[];
+  /** Лечебные травы: мс до отрастания по местам. */
+  herb?: number[];
+  /** Аптекарская лавка: [очередь [[рецепт, штук]], мс прогресса головы, готовые по рецептам]. */
+  apoth?: [number[][], number, number[]];
+  /** Глава 27: золотые месторождения [запас, мс до возврата единицы], шахта открыта (0/1), плавильня [очередь, мс прогресса, готовые слитки]. */
+  gold?: number[][];
+  mo?: number;
+  smelt?: number[];
+  /** Глава 28: [доставлено дерево, камень, еда, железо, маска ремонта, отбито волн, состояние обороны, соглашение, волков осталось, волн всего]. */
+  hn?: number[];
+  /** Глава 29: [таблички, завал, найдено шестерён, вставлено, диск 0..3, плиты, точки, флаги, стражи, стражей осталось]. */
+  an?: number[];
+  /** Глава 28: состояние лавки [период, оборот, куплено по товарам..., продано по принимаемым...]. Есть только после соглашения. */
+  tr?: number[];
+  /** Интерьерные зоны: [маска открытых участков, маска осмотренных точек] по зонам. */
+  zn?: number[][];
+  /** Пещерные противники шахты [id, вид, x, y, hp, угол°, режим]. */
+  cm?: number[][];
   /** Сюжет главы 15: 0 не начат, 2 налёт лисиц идёт, 3 завершён. */
   story?: number;
+  /** Сюжетные флаги королевства (биты DIALOGS) и диалоги, которые этот игрок ещё не закрыл (id по возрастанию). */
+  sf?: number;
+  dlg?: number[];
   /** 1.2, этап 3Б: удочка, найденные места (биты), был ли выход в плавание, лодка [x, y, угол°] или null. */
   rod?: boolean;
   chat?: [number, string][];
@@ -253,6 +318,8 @@ export interface SnapshotMsg {
   fx?: number[][];
   /** Сюжетный зверь [id, тип, x, y, hp, макс. hp, фаза, угол°, в бою]. */
   bs?: number[];
+  /** Пещерные противники шахты [id, вид, x, y, hp, угол°, режим] (весь список; пустой - все исчезли). */
+  cm?: number[][];
   /** Костры: [id, x, y, горит, мс топлива, казан, рецепт|-1, мс варки, готовые блюда] (весь список). */
   ck?: (number | string)[][];
   e?: (string | number)[][];
@@ -302,6 +369,7 @@ export interface PlayerView {
   /** Оружие: 0 меч, 1 лук; щит поднят; есть ли лук/щит; стрелы в колчане; автодобыча включена. */
   weapon: number;
   guard: boolean;
+  templeArmor: boolean;
   hasBow: boolean;
   hasShield: boolean;
   arrows: number;
@@ -414,7 +482,7 @@ export interface SiteView {
 
 /** Короткоживучі ефекти (частинки, плаваючі значки). Кількість обмежена. */
 export interface Fx {
-  kind: "chip" | "dust" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop";
+  kind: "chip" | "dust" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop" | "leaf" | "healnum";
   x: number;
   y: number;
   /** Для fly: куди летить (світові координати). */
@@ -468,10 +536,28 @@ export interface IsleFox {
   ang: number;
 }
 
+/** Пещерный противник шахты: 0 крыса, 1 летучая мышь. `x/y` сглажены, `tx/ty` - позиция сервера. */
+export interface CaveMobView {
+  id: number;
+  kind: number;
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  hp: number;
+  ang: number;
+  mode: number;
+  hitAt: number;
+  biteAt: number;
+  swoopAt: number;
+  walk: number;
+}
+
 /** Сюжетный зверь: 0 медведь, 1 король лисиц. `x/y` сглажены, `tx/ty` - позиция сервера. `atk` - текущая атака (код как в событии `Ya`), `dyingAt` - когда побеждён. */
 export interface BeastView {
   id: number;
-  type: 0 | 1;
+  /** 0 лесной медведь, 1 король лисиц, 2 пещерный медведь. */
+  type: 0 | 1 | 2 | 3;
   x: number;
   y: number;
   tx: number;
@@ -481,6 +567,7 @@ export interface BeastView {
   phase: number;
   ang: number;
   engaged: boolean;
+  wards?: number;
   atk: { code: number; from: number; until: number } | null;
   hitAt: number;
   phaseAt: number;
@@ -587,11 +674,33 @@ export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: num
   | { kind: "campOut"; id: number }
   | { kind: "dishReady"; code: string }
   | { kind: "dishTaken"; n: number }
-  | { kind: "campCook"; recipe: number };
+  | { kind: "campCook"; recipe: number }
+  | { kind: "dialog"; id: number }
+  | { kind: "zoneEnter"; zone: number }
+  | { kind: "zoneExit"; zone: number }
+  | { kind: "sectionOpen"; zone: number; section: number }
+  | { kind: "pointSeen"; zone: number; point: number }
+  | { kind: "mineOpened" }
+  | { kind: "henGave"; slot: number; res: number; n: number }
+  | { kind: "henFixStart"; id: number }
+  | { kind: "henFixed"; id: number }
+  | { kind: "henFixFailed"; id: number }
+  | { kind: "henDefense"; state: number; wave: number; total: number }
+  | { kind: "henPact" }
+  | { kind: "tradeDeal"; slot: number; dir: number; id: number; qty: number }
+  /** Древний остров: `code` - ключ текста (toast.ancient_<code>), `a` - номер точки/таблички/числа. */
+  | { kind: "ancient"; code: string; a: number };
 
 const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i", apple: "a", pear: "p", berry: "b" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
 const MAX_FX = 140;
+function popCount(n: number): number {
+  let c = 0;
+  for (let v = n; v > 0; v >>= 1) c += v & 1;
+  return c;
+}
+/** Сколько мс расходятся ворота храма. */
+export const GATE_MS = 4200;
 
 function normalizeHave(h: Partial<Record<string, number>>): Partial<Record<ResCode, number>> {
   const out: Partial<Record<ResCode, number>> = {};
@@ -614,6 +723,10 @@ export class KingdomWorld {
   windups = new Map<number, { wolf: number; until: number }>();
   /** Сюжет главы 15 (0/2/3) и лисицы на экране: id жителя, когда унесён (локальное время). */
   story = 0;
+  /** Сюжетные флаги королевства (биты DIALOGS): сервер выставляет по событиям; по ним рисуем сюжетных персонажей. */
+  lore = 0;
+  /** Диалоги из welcome, которые игрок ещё не закрыл: KingdomGame ставит их в очередь модалок. */
+  pendingDialogs: number[] = [];
   /** 1.2, этап 3Б: удочка, места, плавание, лодка (позиция стоящей лодки; при пилоте рисуется под ним). */
   rod = false;
   clues = 0;
@@ -676,9 +789,15 @@ export class KingdomWorld {
   /** Итоги за всё время (экран победы). */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
   /** Счётчики для целей глав: добыто дерева/камня/еды/железа, убито волков, вожак (0/1). */
-  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0 };
+  stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0, gold: 0, ingot: 0 };
   /** 3В: лисы-враги острова, освобождённые зоны (биты), грядки, инструменты огорода (биты), грибы (локальное время отрастания), её же места. */
   isleFoxes = new Map<number, IsleFox>();
+  /** Состояние интерьерных зон (маски открытых участков и осмотренных точек), пещерные противники шахты, момент последнего перехода (для затемнения экрана). */
+  zones: ZoneState[] = freshZones();
+  caveMobs = new Map<number, CaveMobView>();
+  zoneFadeAt = -1e9;
+  /** Каменная пыль/вспышка при открытии участка: [зона, участок] -> момент. */
+  sectionAt = new Map<string, number>();
   foxCleared = 0;
   /** Главы 23-25: побеждённые звери (биты 1 медведь, 2 король), этапы крепости (FORT_BIT), текущий зверь, снаряды лис, секторные предупреждения. */
   beasts = 0;
@@ -698,6 +817,363 @@ export class KingdomWorld {
   gtools = 0;
   mushAt: number[] = Array.from({ length: MUSH.count }, () => 0);
   mushSpots: { x: number; y: number }[] = [];
+  /** Лечебные травы: места (по seed), время отрастания (локальные мс) и проверка «выросла». */
+  herbSpots: { x: number; y: number }[] = [];
+  herbAt: number[] = Array.from({ length: HERB.count }, () => 0);
+  herbReady(j: number, now: number): boolean {
+    return this.herbAt[j] <= now;
+  }
+  /** Аптекарская лавка: очередь [рецепт, штук], мс прогресса головы очереди на момент `at`, готовое по рецептам. */
+  apoth: { q: [number, number][]; p: number; d: number[]; at: number } = { q: [], p: 0, d: MEDICINES.map(() => 0), at: 0 };
+  /** Прогресс головы очереди: рецепт и мс (экстраполяция от последней сводки), null - лавка не работает. */
+  apothProgress(now: number): { recipe: number; ms: number } | null {
+    const head = this.apoth.q[0];
+    if (!head || !this.sites[APOTHECARY_SITE]?.built) return null;
+    const total = MEDICINES[head[0]].ms;
+    if (this.apoth.d[head[0]] >= APOTHECARY.readyMax) return { recipe: head[0], ms: Math.min(total, this.apoth.p) };
+    return { recipe: head[0], ms: Math.max(0, Math.min(total, this.apoth.p + (now - this.apoth.at))) };
+  }
+  /** Глава 27: золотые месторождения (запас и локальное время возврата следующей единицы, 0 - запас полон), шахта открыта, плавильня. */
+  goldRes: number[] = goldSpots().map((s) => s.cap);
+  goldAt: number[] = goldSpots().map(() => 0);
+  mineOpen = false;
+  smelt: { q: number; p: number; d: number; at: number } = { q: 0, p: 0, d: 0, at: 0 };
+  /** Прогресс текущей плавки, мс (экстраполяция от последней сводки); null - плавильня не работает. */
+  smeltProgress(now: number): number | null {
+    if (this.smelt.q <= 0 || !this.sites[SMELTER_SITE]?.built) return null;
+    if (this.smelt.d >= SMELTER.readyMax) return Math.min(SMELTER.ms, this.smelt.p);
+    return Math.max(0, Math.min(SMELTER.ms, this.smelt.p + (now - this.smelt.at)));
+  }
+  /** Плавильня плавит сейчас (идёт огонь): есть очередь и место для слитков. */
+  smelting(): boolean {
+    return this.smelt.q > 0 && this.smelt.d < SMELTER.readyMax && !!this.sites[SMELTER_SITE]?.built;
+  }
+  /** Глава 28, королевство курочек: доставлено [w, s, f, i], маска ремонта, отбито волн, состояние обороны (0 нет, 1 готовимся, 2 волна, 3 завершена), соглашение, волков осталось, волн всего. */
+  hen = { d: [0, 0, 0, 0], fix: 0, waves: 0, def: 0, pact: 0, left: 0, total: HEN.defense.waves.length };
+  /** Идущие работы по ремонту: постройка -> когда началась (локальные мс). */
+  henJobs = new Map<number, number>();
+  /** Когда постройка отремонтирована (локальные мс): облачко пыли и вспышка. Только вид. */
+  henFixedAt = new Map<number, number>();
+  /** Когда последний раз что-то передали королю (локальные мс): король радуется. */
+  henGaveAt = -1e9;
+  onHenSfx?: (name: HenSfx, x: number, y: number) => void;
+  /**
+   * Глава 29, древний остров: таблички (маска), валуны, найденные и вставленные шестерни, диски, плиты, точки, флаги (1 расшифровано, 2 ворота открыты),
+   * стражи пробуждены, стражей осталось.
+   */
+  anc = { t: 0, r: 0, g: 0, gp: 0, d: [0, 0, 0, 0], p: 0, x: 0, f: 0, guards: 0, left: 0 };
+  /** Идущая расчистка: валун -> кто и когда начал (локальные мс), когда последний раз стучала кирка. */
+  ancJobs = new Map<number, { slot: number; at: number; hit: number }>();
+  /** Моменты событий для анимаций (локальные мс): валуны, диски, плиты (верно/неверно), таблички, шестерни, механизм. Только вид. */
+  ancAt = { gate: null as number | null, wrong: -1e9, plates: new Map<number, number>(), discs: new Map<number, number>(), tablets: new Map<number, number>(), rubble: new Map<number, number>(), mech: -1e9, solved: -1e9, gears: new Map<number, number>() };
+  onAncientSfx?: (name: AncientSfx, x: number, y: number) => void;
+  private setAnc(a: number[], live: boolean) {
+    const n = (i: number) => Math.max(0, Number(a[i]) | 0);
+    const was = this.anc.f;
+    this.anc = {
+      t: n(0) & ANCIENT_TABLETS_MASK,
+      r: n(1) & ANCIENT_RUBBLE_MASK,
+      g: n(2) & ANCIENT_GEARS_MASK,
+      gp: n(3) & ANCIENT_GEARS_MASK,
+      d: ANCIENT.discs.start.map((v, i) => (Number.isInteger(a[4 + i]) && a[4 + i] >= 0 && a[4 + i] < ANCIENT.discs.symbols ? a[4 + i] : v)),
+      p: Math.min(ANCIENT.plates.order.length, n(8)),
+      x: n(9) & ANCIENT_POINTS_MASK,
+      f: n(10) & 3,
+      guards: n(11) ? 1 : 0,
+      left: n(12),
+    };
+    // ворота уже были открыты к моменту загрузки (или событие пропущено): без анимации, сразу открыты
+    if (this.anc.f & 2 && this.ancAt.gate === null && (!live || !(was & 2))) this.ancAt.gate = -1e9;
+    if (!(this.anc.f & 2)) this.ancAt.gate = null;
+  }
+  /** Ворота храма открыты (флаг templeOpen сервера). */
+  get templeOpen(): boolean {
+    return (this.anc.f & 2) !== 0;
+  }
+  /** Открытие ворот: 0 закрыты .. 1 открыты полностью (плавная анимация по событию, при загрузке уже открытых - сразу 1). */
+  gateProgress(now: number): number {
+    if (!this.templeOpen || this.ancAt.gate === null) return 0;
+    return Math.max(0, Math.min(1, (now - this.ancAt.gate) / GATE_MS));
+  }
+  discSolved(): boolean {
+    return discsSolved(this.anc.d);
+  }
+  platesSolved(): boolean {
+    return this.anc.p >= ANCIENT.plates.order.length;
+  }
+  machineSolved(): boolean {
+    return this.anc.gp === ANCIENT_GEARS_MASK;
+  }
+  /** Сколько загадок решено (механизм, диски, плиты). */
+  riddlesSolved(): number {
+    return (this.machineSolved() ? 1 : 0) + (this.discSolved() ? 1 : 0) + (this.platesSolved() ? 1 : 0);
+  }
+  private onAncientIsland(x: number, y: number): boolean {
+    const r = TERRITORIES[ANCIENT.territory].rect;
+    return this.chapter >= ANCIENT.chapter && x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 && interiorAt(x, y) < 0;
+  }
+  /**
+   * Действия древнего острова, доступные своей овечке сейчас (зеркало проверок сервера: дальность, лодка/тележка/крылья): расчистить завал, взять шестерню,
+   * вставить шестерни, повернуть диск, расшифровать, открыть ворота, прочитать надпись. Не больше трёх, по приоритету.
+   */
+  ancientActions(): { op: string; arg: number }[] {
+    const p = this.me;
+    if (!p || p.hp <= 0 || p.boat || p.cart || p.flying || !this.onAncientIsland(p.x, p.y)) return [];
+    const R = ANCIENT.reach;
+    const A = this.anc;
+    const out: { op: string; arg: number }[] = [];
+    const nearest = <T extends { x: number; y: number; r?: number }>(list: readonly T[], r: (o: T) => number, skip: (o: T) => boolean): number => {
+      let best = -1;
+      let bd = Infinity;
+      list.forEach((o, i) => {
+        if (skip(o)) return;
+        const d = Math.hypot(p.x - o.x, p.y - o.y);
+        if (d <= r(o) + R && d < bd) [best, bd] = [i, d];
+      });
+      return best;
+    };
+    const rb = nearest(ANCIENT.rubble, (o) => o.r, (o) => !!(A.r & (1 << o.id)) || this.ancJobs.has(o.id));
+    if (rb >= 0) out.push({ op: "clear", arg: rb });
+    const gr = nearest(ANCIENT.gears, (o) => o.r, (o) => !!(A.g & (1 << o.id)));
+    if (gr >= 0) out.push({ op: "gear", arg: gr });
+    if (!this.machineSolved() && (A.g & ~A.gp) && Math.hypot(p.x - ANCIENT.machine.x, p.y - ANCIENT.machine.y) <= ANCIENT.machine.r + R) out.push({ op: "place", arg: 0 });
+    if (!this.discSolved()) {
+      const dk = nearest(ANCIENT.discs.at, () => ANCIENT.discs.r, () => false);
+      if (dk >= 0) out.push({ op: "turn", arg: dk });
+    }
+    if (!(A.f & 1) && Math.hypot(p.x - ANCIENT.altar.x, p.y - ANCIENT.altar.y) <= ANCIENT.altar.r + R) out.push({ op: "decipher", arg: 0 });
+    if (!(A.f & 2) && Math.hypot(p.x - TEMPLE_ENTRANCE.x, p.y - TEMPLE_ENTRANCE.y) <= TEMPLE_ENTRANCE.r + R) out.push({ op: "open", arg: 0 });
+    // надпись: непрочитанная важнее, но прочитанную тоже можно перечитать (подсказка)
+    const unread = nearest(ANCIENT.points, (o) => o.r, (o) => !!(A.x & (1 << o.id)));
+    const any = unread >= 0 ? unread : nearest(ANCIENT.points, (o) => o.r, () => false);
+    if (any >= 0) out.push({ op: "read", arg: any });
+    return out.slice(0, 3);
+  }
+  /** Глава 28, лавка курочек (за слитки): период ассортимента, оборот в слитках, куплено партий по товарам, продано партий по принимаемым товарам. */
+  shop = { p: 0, v: 0, b: TRADE_GOODS.map(() => 0), s: TRADE_GOODS.map(() => 0) };
+  private setShop(a: number[]) {
+    const n = (i: number) => Math.max(0, Math.floor(Number(a[i])) || 0);
+    this.shop = {
+      p: n(0),
+      v: n(1),
+      b: TRADE_GOODS.map((g, i) => Math.min(g.stock, n(2 + i))),
+      s: TRADE_GOODS.map((g, i) => {
+        const k = TRADE_SELLABLE.indexOf(i);
+        return k < 0 ? 0 : Math.min(g.intake, n(2 + TRADE_N + k));
+      }),
+    };
+  }
+  /** Сколько партий товара ещё можно купить сейчас (0 - нет в наличии или распродано). */
+  tradeStockLeft(id: number): number {
+    const g = TRADE_GOODS[id];
+    if (!g || !tradeInStock(this.seed, this.shop.p, id)) return 0;
+    return Math.max(0, g.stock - this.shop.b[id]);
+  }
+  /** Сколько партий товара лавка ещё готова принять от нас. */
+  tradeIntakeLeft(id: number): number {
+    const g = TRADE_GOODS[id];
+    return g && g.sell > 0 ? Math.max(0, g.intake - this.shop.s[id]) : 0;
+  }
+  /** Торговля открыта: глава 28 и торговое соглашение. */
+  get tradeOpen(): boolean {
+    return this.chapter >= HEN.chapter && !!this.hen.pact;
+  }
+  private setHen(a: number[]) {
+    const n = (i: number) => Math.max(0, Number(a[i]) | 0);
+    this.hen = { d: [n(0), n(1), n(2), n(3)], fix: n(4), waves: n(5), def: n(6), pact: n(7) ? 1 : 0, left: n(8), total: n(9) || HEN.defense.waves.length };
+  }
+  /** Сколько нужно доставить ресурса в этом режиме (как на сервере). */
+  henNeed(res: (typeof HEN_RES)[number]): number {
+    return scaled(HEN.need[res], this.solo);
+  }
+  henFixedCount(): number {
+    let n = 0;
+    for (let i = 0; i < HEN.repairs.length; i++) if ((this.hen.fix >> i) & 1) n++;
+    return n;
+  }
+  henDelivered(): boolean {
+    return HEN_RES.every((r, i) => this.hen.d[i] >= this.henNeed(r));
+  }
+  /** Можно запускать оборону: всё доставлено и починено, она ещё не идёт и не пройдена. */
+  henCanStart(): boolean {
+    return this.hen.def === 0 && this.henDelivered() && this.henFixedCount() >= HEN.repairs.length;
+  }
+  /** Своя овечка стоит у короля (на острове, на земле): можно говорить, передавать запасы, начинать оборону. */
+  nearKing(): boolean {
+    const p = this.me;
+    return !!p && this.chapter >= HEN.chapter && p.hp > 0 && !p.boat && !p.cart && !p.flying && interiorAt(p.x, p.y) < 0 && Math.hypot(p.x - HEN.king.x, p.y - HEN.king.y) <= HEN.king.r + HEN.reach;
+  }
+  /** Ближайшая ещё сломанная постройка в досягаемости ремонта (-1 - нет). */
+  nearFix(): number {
+    const p = this.me;
+    if (!p || this.chapter < HEN.chapter || p.hp <= 0 || p.boat || p.cart || p.flying) return -1;
+    let best = -1;
+    let bd = Infinity;
+    for (const o of HEN.repairs) {
+      if ((this.hen.fix >> o.id) & 1) continue;
+      const d = Math.hypot(p.x - o.x, p.y - o.y);
+      if (d <= o.r + HEN.reach && d < bd) [best, bd] = [o.id, d];
+    }
+    return best;
+  }
+  /** Курочки паникуют: идёт волна обороны или волки на острове. */
+  henPanic(): boolean {
+    if (this.hen.def === 2) return true;
+    for (const w of this.wolves.values()) if (w.x >= TERRITORIES[HEN.territory].rect.x0 && w.x <= TERRITORIES[HEN.territory].rect.x1 && w.y >= TERRITORIES[HEN.territory].rect.y0 && w.y <= TERRITORIES[HEN.territory].rect.y1) return true;
+    return false;
+  }
+  /** Король рассказал легенду (глава пройдена по сюжету). */
+  get henLegendTold(): boolean {
+    return (this.lore & (1 << DIALOG_HEN_LEGEND)) !== 0;
+  }
+  /** Расчистка: пока идёт работа, кирка стучит и летят осколки. */
+  private updateAncient(now: number) {
+    if (this.ancJobs.size === 0) return;
+    for (const [id, j] of [...this.ancJobs]) {
+      if (now - j.at > ANCIENT.clearMs + 1500) {
+        this.ancJobs.delete(id);
+        continue;
+      }
+      if (now - j.hit < 520) continue;
+      j.hit = now;
+      const o = ANCIENT.rubble[id];
+      const p = this.players[j.slot];
+      if (p) this.startWork(p, 2, o.x, o.y, now);
+      for (let k = 0; k < 3; k++) this.pushFx({ kind: "chip", x: o.x, y: o.y, vx: (Math.random() - 0.5) * 100, vy: (Math.random() - 0.5) * 100, born: now, life: 480, code: "s", n: k });
+      this.onAncientSfx?.("chisel", o.x, o.y);
+    }
+  }
+
+  /** Событие древнего острова (`Aa`): вид, звук, уведомление. `slot` - кто сделал (для личных уведомлений только своему). */
+  private onAncientEvent(kind: number, a: number, b: number, now: number) {
+    const mine = (slot: number) => !!this.me && this.players[slot] === this.me;
+    const note = (code: string, n = a) => this.onNote?.({ kind: "ancient", code, a: n });
+    switch (kind) {
+      case 0: {
+        const o = ANCIENT.rubble[a];
+        if (!o) break;
+        this.ancJobs.set(a, { slot: b, at: now, hit: -1e9 });
+        if (mine(b)) note("clearStart");
+        break;
+      }
+      case 1: {
+        const o = ANCIENT.rubble[a];
+        if (!o) break;
+        this.ancJobs.delete(a);
+        this.ancAt.rubble.set(a, now);
+        for (let k = 0; k < 10; k++) this.pushFx({ kind: "chip", x: o.x, y: o.y, vx: (Math.random() - 0.5) * 150, vy: (Math.random() - 0.5) * 150, born: now, life: 640, code: "s", n: k });
+        this.pushFx({ kind: "dust", x: o.x, y: o.y, vx: 0, vy: 0, born: now, life: 900, code: "s" });
+        this.onAncientSfx?.("rubbleDone", o.x, o.y);
+        if (mine(b)) note("cleared");
+        break;
+      }
+      case 2:
+        this.ancJobs.delete(a);
+        note("clearFail");
+        break;
+      case 3: {
+        const o = ANCIENT.gears[a];
+        if (!o) break;
+        this.ancAt.gears.set(a, now);
+        this.pushFx({ kind: "star", x: o.x, y: o.y - 8, vx: 0, vy: 0, born: now, life: 700 });
+        this.onAncientSfx?.("gear", o.x, o.y);
+        if (mine(b)) note("gear");
+        break;
+      }
+      case 4:
+        this.ancAt.mech = now;
+        this.onAncientSfx?.("gearPlace", ANCIENT.machine.x, ANCIENT.machine.y);
+        if (mine(b)) note("placed", a);
+        break;
+      case 5:
+        this.ancAt.mech = now;
+        this.onAncientSfx?.("mechanism", ANCIENT.machine.x, ANCIENT.machine.y);
+        for (let k = 0; k < 8; k++) this.pushFx({ kind: "star", x: ANCIENT.machine.x + (k - 3.5) * 10, y: ANCIENT.machine.y - 10, vx: 0, vy: 0, born: now, life: 800 });
+        note("mechanism");
+        break;
+      case 6: {
+        const o = ANCIENT.discs.at[a];
+        if (!o) break;
+        this.ancAt.discs.set(a, now);
+        this.onAncientSfx?.("disc", o.x, o.y);
+        break;
+      }
+      case 7:
+        this.ancAt.solved = now;
+        this.onAncientSfx?.("discsSolved", ANCIENT.altar.x, ANCIENT.discs.at[0].y);
+        this.pushFx({ kind: "ring", x: ANCIENT.altar.x, y: ANCIENT.discs.at[0].y, vx: 0, vy: 0, born: now, life: 700 });
+        note("discs");
+        break;
+      case 8: {
+        const o = ANCIENT.plates.at[a];
+        if (!o) break;
+        this.ancAt.plates.set(a, now);
+        this.onAncientSfx?.("plateOk", o.x, o.y);
+        this.pushFx({ kind: "star", x: o.x, y: o.y - 6, vx: 0, vy: 0, born: now, life: 600 });
+        break;
+      }
+      case 9: {
+        const o = ANCIENT.plates.at[a];
+        if (!o) break;
+        this.ancAt.wrong = now;
+        this.onAncientSfx?.("plateBad", o.x, o.y);
+        this.pushFx({ kind: "dust", x: o.x, y: o.y, vx: 0, vy: 0, born: now, life: 600, code: "s" });
+        note("plateBad");
+        break;
+      }
+      case 10:
+        this.ancAt.solved = now;
+        this.onAncientSfx?.("platesSolved", TEMPLE_ENTRANCE.x, ANCIENT.plates.at[2].y);
+        note("plates");
+        break;
+      case 11: {
+        const o = ANCIENT.tablets[a];
+        if (!o) break;
+        this.ancAt.tablets.set(a, now);
+        this.pushFx({ kind: "ring", x: o.x, y: o.y, vx: 0, vy: 0, born: now, life: 900 });
+        this.pushFx({ kind: "star", x: o.x, y: o.y - 14, vx: 0, vy: 0, born: now, life: 900 });
+        this.onAncientSfx?.("tablet", o.x, o.y);
+        note("tablet", a);
+        break;
+      }
+      case 12:
+        if (mine(b)) note("read", a);
+        this.onAncientSfx?.("read", ANCIENT.points[a]?.x ?? 0, ANCIENT.points[a]?.y ?? 0);
+        break;
+      case 13:
+        this.onAncientSfx?.("decipher", ANCIENT.altar.x, ANCIENT.altar.y);
+        this.pushFx({ kind: "ring", x: ANCIENT.altar.x, y: ANCIENT.altar.y, vx: 0, vy: 0, born: now, life: 1100 });
+        note("decipher");
+        break;
+      case 14: {
+        this.ancAt.gate = now;
+        const gx = (TEMPLE_ENTRANCE.x);
+        const gy = TEMPLE_ENTRANCE.y - 20;
+        this.onAncientSfx?.("gate", gx, gy);
+        for (let k = 0; k < 14; k++) this.pushFx({ kind: "dust", x: gx + (Math.random() - 0.5) * 60, y: gy + (Math.random() - 0.5) * 16, vx: (Math.random() - 0.5) * 30, vy: -10, born: now + k * 120, life: 1400, code: "s" });
+        note("open");
+        break;
+      }
+      case 15:
+        this.onAncientSfx?.("guardWake", ANCIENT.plaza.x, ANCIENT.plaza.y);
+        this.pushFx({ kind: "ring", x: ANCIENT.plaza.x, y: ANCIENT.plaza.y, vx: 0, vy: 0, born: now, life: 900 });
+        note("guardsWake");
+        break;
+      case 16:
+        note("guardsReset");
+        break;
+      case 17:
+        note("guardsDown");
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Звук горной добычи, плавильни, капель шахты в точке мира. */
+  onMountainSfx?: (name: MountainSfx, x: number, y: number) => void;
+  /** Благодарность жителя после лечения: id -> до какого момента показывать эмоцию (локальные мс). */
+  resThanks = new Map<number, number>();
   /** Радость освобождённых: id -> локальное время, до которого они радуются. */
   cheer = new Map<number, number>();
   /** Жители королевства (все; показываются первые POP.active, малыши первыми). */
@@ -736,9 +1212,14 @@ export class KingdomWorld {
   /** Когда река разлилась на глазах (мс клиента); 0 - вода уже была при входе. */
   riverAt = 0;
 
+  /** Seed королевства: по нему считается ротация редких товаров лавки. */
+  seed = 0;
+
   constructor(w: WelcomeMsg, now: number) {
+    this.seed = w.seed;
     this.map = generateMap(w.seed);
     this.mushSpots = mushroomSpots(this.map.nodes);
+    this.herbSpots = herbSpots(this.map.nodes);
     this.res = this.map.nodes.map((n) => nodeMax(n.kind));
     for (const [i, left] of w.nodes) if (i >= 0 && i < this.res.length) this.res[i] = left;
     this.sites = SITES.map(() => ({ have: {}, built: false, level: 1, stock: 0, builtAt: 0 }));
@@ -747,6 +1228,8 @@ export class KingdomWorld {
     }
     if (w.stats) this.setStats(w.stats);
     this.story = w.story ?? 0;
+    this.lore = typeof w.sf === "number" ? w.sf | 0 : 0;
+    this.pendingDialogs = (w.dlg ?? []).filter((id) => Number.isInteger(id) && id >= 0 && id < DIALOGS.length);
     this.rod = !!w.rod;
     if (Array.isArray(w.chat)) this.chat = w.chat.slice(-50).map(([slot, text]) => ({ slot, text: String(text) }));
     this.clues = w.clues ?? 0;
@@ -758,14 +1241,33 @@ export class KingdomWorld {
     this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0, food: r[8] ?? 80, water: r[9] ?? 80, job: r[10] ?? 0, cell: r[11] ?? 0, shornUntil: r[12] ? now + r[12] : 0, boatId: r[13] ?? 0 }));
     this.foxCleared = w.foxCleared ?? 0;
     this.beasts = w.beasts ?? 0;
+    this.templeReserve = w.tq ?? 0;
     this.fort = w.fort ?? 0;
     this.beast = null;
     if (w.bs) this.applyBeast(w.bs, now);
+    this.guardianWave = null;
+    this.guardianCracks = [];
+    this.guardianRocks = [];
+    for (const event of w.guardianFx ?? []) this.applyEvent(event, now);
     if (w.camps) this.applyCamps(w.camps, now);
     this.gtools = w.gt ?? 0;
     (w.beds ?? []).slice(0, GARDEN.beds).forEach((b, i) => (this.beds[i] = { c: b[0] ?? 0, soil: b[1] ?? 0, g: b[2] ?? 0, u: 0, w: b[3] ?? 0 }));
     this.bedsBase = true;
     (w.mush ?? []).forEach((ms, i) => (this.mushAt[i] = ms > 0 ? now + ms : 0));
+    (w.herb ?? []).forEach((ms, i) => (this.herbAt[i] = ms > 0 ? now + ms : 0));
+    if (w.apoth) this.setApoth(w.apoth, now);
+    this.mineOpen = w.mo === 1;
+    this.goldRes = goldSpots().map((sp) => sp.cap);
+    this.goldAt = goldSpots().map(() => 0);
+    (w.gold ?? []).slice(0, this.goldRes.length).forEach((g, i) => this.setGold(i, Number(g?.[0]), Number(g?.[1]), now));
+    this.setSmelt(w.smelt ?? [0, 0, 0], now);
+    if (Array.isArray(w.hn)) this.setHen(w.hn);
+    this.ancAt.gate = null;
+    this.ancJobs.clear();
+    if (Array.isArray(w.an)) this.setAnc(w.an, false);
+    if (Array.isArray(w.tr)) this.setShop(w.tr);
+    this.caveMobs.clear();
+    this.applyCave(w.cm ?? [], now);
     this.popCapServer = w.popCap ?? 0;
     if (w.life) this.life = { kills: w.life.kills ?? 0, resc: w.life.resc ?? 0, trades: w.life.trades ?? 0, grown: w.life.grown ?? 0, waves: w.life.waves ?? 0 };
     if (typeof w.tick === "number") this.off = now - w.tick * TICK_MS;
@@ -785,7 +1287,8 @@ export class KingdomWorld {
     this.name = w.name ?? "";
     this.claimed = new Set(w.claimed ?? []);
     this.speed = w.speed || PLAYER_SPEED;
-    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (w.fort ?? 0) & 2 ? true : false);
+    this.zones = INTERIORS.map((d, i) => this.cleanZoneRow(d.id, w.zn?.[i]));
+    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (w.fort ?? 0) & 2 ? true : false, this.zones);
     for (const p of w.players) this.ensurePlayer(p.i, p.name, p.skin, p.online, p.body ?? 0);
     for (const r of w.snap) this.applyPlayerRow(r, null);
     this.applyWolves(w.wolves, null);
@@ -795,7 +1298,7 @@ export class KingdomWorld {
   }
 
   private setStats(a: number[]) {
-    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0, fish: a[17] ?? 0, freed: a[18] ?? 0, loaded: a[19] ?? 0, homed: a[20] ?? 0, arr: a[21] ?? 0, plant: a[22] ?? 0, watered: a[23] ?? 0, harvest: a[24] ?? 0, wool: a[25] ?? 0, protected: a[26] ?? Math.max(a[12] ?? 0, a[13] ?? 0) };
+    this.stats = { w: a[0] ?? 0, s: a[1] ?? 0, f: a[2] ?? 0, i: a[3] ?? 0, kills: a[4] ?? 0, boss: a[5] ?? 0, a: a[6] ?? 0, p: a[7] ?? 0, b: a[8] ?? 0, dep: a[9] ?? 0, trade: a[10] ?? 0, grown: a[11] ?? 0, kk: a[12] ?? 0, resc: a[13] ?? 0, cfree: a[14] ?? 0, wave: a[15] ?? 0, alpha: a[16] ?? 0, fish: a[17] ?? 0, freed: a[18] ?? 0, loaded: a[19] ?? 0, homed: a[20] ?? 0, arr: a[21] ?? 0, plant: a[22] ?? 0, watered: a[23] ?? 0, harvest: a[24] ?? 0, wool: a[25] ?? 0, protected: a[26] ?? Math.max(a[12] ?? 0, a[13] ?? 0), crops: a[27] ?? 0, upg: a[28] ?? 0, hv: a[29] ?? 0, gold: a[30] ?? 0, ingot: a[31] ?? 0 };
   }
 
   /** Население королевства. */
@@ -1004,6 +1507,62 @@ export class KingdomWorld {
       const need = this.statNeed(g.key, g.need);
       return { have: Math.min(have, need), need, done: have >= need };
     }
+    if (g.kind === "have") {
+      const need = scaled(g.need, this.solo);
+      const idx = CHAPTERS[this.chapter - 1]?.goals.indexOf(g) ?? -1;
+      const have = idx >= 0 && (this.stats.hv >> idx) & 1 ? need : this.haveCount(g.res);
+      return { have: Math.min(have, need), need, done: have >= need };
+    }
+    if (g.kind === "upgrades") {
+      const need = scaled(g.need, this.solo);
+      const have = this.upgradesExhausted() ? need : this.stats.upg;
+      return { have: Math.min(have, need), need, done: have >= need };
+    }
+    if (g.kind === "explore") {
+      const d = INTERIORS[g.zone] && explored(INTERIORS[g.zone], this.zones[g.zone] ?? [1, 0]) ? 1 : 0;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "meet") {
+      const d = this.lore & (1 << DIALOG_HEN_MEET) ? 1 : 0;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "deliver") {
+      const need = this.henNeed(g.res);
+      const have = Math.min(this.hen.d[HEN_RES.indexOf(g.res)] ?? 0, need);
+      return { have, need, done: have >= need };
+    }
+    if (g.kind === "repair") {
+      const have = this.henFixedCount();
+      return { have: Math.min(have, g.need), need: g.need, done: have >= g.need };
+    }
+    if (g.kind === "defend") {
+      const d = this.hen.def === 3 ? 1 : 0;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "pact") {
+      const d = this.hen.pact && this.henLegendTold ? 1 : 0;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "ruins") {
+      const have = popCount(this.anc.x & ANCIENT_POINTS_MASK);
+      return { have, need: ANCIENT.points.length, done: have >= ANCIENT.points.length };
+    }
+    if (g.kind === "tablets") {
+      const have = Math.min(g.need, popCount(this.anc.t & ANCIENT_TABLETS_MASK));
+      return { have, need: g.need, done: have >= g.need };
+    }
+    if (g.kind === "riddles") {
+      const have = this.riddlesSolved();
+      return { have, need: 3, done: have >= 3 };
+    }
+    if (g.kind === "templeStage" || g.kind === "crown") {
+      const done = g.kind === "templeStage" ? this.zoneOpen(TEMPLE_ZONE, g.section) : this.ancientCrown;
+      return { have: Number(done), need: 1, done };
+    }
+    if (g.kind === "decipher" || g.kind === "temple") {
+      const d = this.anc.f & (g.kind === "decipher" ? 1 : 2) ? 1 : 0;
+      return { have: d, need: 1, done: !!d };
+    }
     if (g.kind === "alpha") return { have: this.stats.alpha ? 1 : 0, need: 1, done: !!this.stats.alpha };
     if (g.kind === "deposit" || g.kind === "pop" || g.kind === "grown" || g.kind === "trade" || g.kind === "stock") {
       const have = g.kind === "deposit" ? this.stats.dep : g.kind === "pop" ? this.population : g.kind === "grown" ? this.stats.grown : g.kind === "trade" ? this.stats.trade : this.stored;
@@ -1011,6 +1570,27 @@ export class KingdomWorld {
       return { have: Math.min(have, need), need, done: have >= need };
     }
     return { have: this.stats.boss ? 1 : 0, need: 1, done: !!this.stats.boss };
+  }
+
+  /** Сколько предметов цели `have` у королевства: склад + рюкзаки всех игроков; 'food' - съедобные коды (как на сервере). */
+  haveCount(res: string): number {
+    const match = (c: string) => (res === "food" ? isFoodCode(c) : c === res);
+    let n = 0;
+    for (const c of Object.keys(this.store)) if (match(c)) n += this.store[c];
+    for (const p of this.players) if (p) for (const c of p.carry) if (match(c)) n++;
+    return n;
+  }
+
+  /** «Улучшать больше нечего» (зеркало сервера): есть улучшаемые построенные здания, и все на максимуме. */
+  upgradesExhausted(): boolean {
+    let any = false;
+    for (let i = 0; i < SITES.length; i++) {
+      const st = this.sites[i];
+      if (!st.built || SITES[i].type === "market" || maxLevelOf(SITES[i].type) <= 1) continue;
+      any = true;
+      if (st.level < maxLevelOf(SITES[i].type)) return false;
+    }
+    return any;
   }
 
   /** Счётчики целей `stat`: как на сервере. */
@@ -1026,6 +1606,7 @@ export class KingdomWorld {
   }
 
   statNeed(key: string, need: number): number {
+    if (key === "crops" || key === "gold" || key === "ingot") return scaled(need, this.solo);
     if (key === "zones" || key === "arr" || key === "plant" || key === "watered" || key === "harvest" || key === "wool") return need;
     const cap = this.residents.filter((r) => (r.st === RES_FOX && r.cell !== 3) || r.st >= RES_WAIT).length + this.statHave(key);
     return Math.min(need, cap);
@@ -1056,6 +1637,21 @@ export class KingdomWorld {
     return siteCost(SITES[id], this.solo);
   }
 
+  /** Цена здания, строящегося со склада, в кодах предметов (ресурсы + шерсть). */
+  storeCostOf(id: number): [string, number][] {
+    return siteCostCodes(SITES[id], this.solo);
+  }
+
+  /** Достаточно ли на складе для постройки со склада (ратуша). */
+  canPayStoreBuild(id: number): boolean {
+    return this.storeCostOf(id).every(([c, n]) => (this.store[c] ?? 0) >= n);
+  }
+
+  /** Путешественник стоит у ратуши, пока ратуша построена и сюжетный флаг наступил. */
+  get travelerHere(): boolean {
+    return !!this.sites[TOWNHALL_SITE]?.built && (this.lore & 1) !== 0;
+  }
+
   /** Вместимость рюкзака по правилам сервера (для подсказок до прихода welcome с новым cap). */
   get capacity(): number {
     return this.cap;
@@ -1075,7 +1671,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, templeArmor: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -1174,6 +1770,7 @@ export class KingdomWorld {
     const stance = Number(r[13] ?? 0);
     p.weapon = stance & 1 ? 1 : 0;
     p.guard = (stance & 2) !== 0;
+    p.templeArmor = (stance & 256) !== 0;
     p.wings = (stance & 64) !== 0;
     this.setFlying(p, (stance & 128) !== 0, this.lastNow);
     p.hasBow = (stance & 4) !== 0;
@@ -1261,6 +1858,7 @@ export class KingdomWorld {
     if (st !== null) this.applyWolves(s.w, st);
     if (s.g) this.applyGuards(s.g);
     if (s.fx) this.applyIsleFoxes(s.fx);
+    if (s.cm) this.applyCave(s.cm, now);
     if (s.bs) this.applyBeast(s.bs, now);
     else if (this.beast && !this.beast.dyingAt) this.beast = null;
     if (s.ck) this.applyCamps(s.ck, now);
@@ -1347,7 +1945,8 @@ export class KingdomWorld {
       b.phase = r[6];
       b.ang = ang;
       b.engaged = r[8] === 1;
-    } else this.beast = { id: r[0], type: r[1] === 1 ? 1 : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], maxHp: r[5], phase: r[6], ang, engaged: r[8] === 1, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
+      b.wards = r[9] ?? 0;
+    } else this.beast = { id: r[0], type: r[1] === 3 ? 3 : r[1] === 2 ? 2 : r[1] === 1 ? 1 : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], maxHp: r[5], phase: r[6], ang, engaged: r[8] === 1, wards: r[9] ?? 0, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
   }
 
   private applyCartPose(pose: CartPose, st: number): CartView {
@@ -1372,6 +1971,97 @@ export class KingdomWorld {
       } else this.isleFoxes.set(r[0], { id: r[0], kind: r[1], x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], target: r[5], hitAt: -1e9, hurtAt: -1e9, ang: 0 });
     }
     for (const id of [...this.isleFoxes.keys()]) if (!seen.has(id)) this.isleFoxes.delete(id);
+  }
+
+  private cleanZoneRow(zone: number, raw: unknown): ZoneState {
+    const def = INTERIORS[zone];
+    const a = Array.isArray(raw) ? raw : [];
+    const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : 0);
+    let open = (num(a[0]) & ((1 << def.sections.length) - 1)) | 1;
+    for (let i = 1; i < def.sections.length; i++) if (((open >> i) & 1) && !((open >> (i - 1)) & 1)) open &= ~(1 << i);
+    return [open, num(a[1]) & ((1 << def.points.length) - 1)];
+  }
+
+  private applyCave(rows: number[][], now: number) {
+    const seen = new Set<number>();
+    for (const r of rows) {
+      if (!Array.isArray(r) || r.length < 7) continue;
+      seen.add(r[0]);
+      const m = this.caveMobs.get(r[0]);
+      if (m) {
+        m.tx = r[2];
+        m.ty = r[3];
+        m.hp = r[4];
+        m.ang = (r[5] * Math.PI) / 180;
+        m.mode = r[6];
+      } else this.caveMobs.set(r[0], { id: r[0], kind: r[1] >= 0 && r[1] <= 3 ? r[1] : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], ang: (r[5] * Math.PI) / 180, mode: r[6], hitAt: -1e9, biteAt: -1e9, swoopAt: -1e9, walk: 0 });
+      void now;
+    }
+    for (const id of [...this.caveMobs.keys()]) if (!seen.has(id)) this.caveMobs.delete(id);
+  }
+
+  templeReserve = 0;
+  guardianWave: { x: number; y: number; at: number; ang: number } | null = null;
+  guardianCracks: { x: number; y: number; until: number }[] = [];
+  guardianRocks: { x: number; y: number; until: number }[] = [];
+
+  get ancientCrown(): boolean {
+    return this.pointSeen(TEMPLE_ZONE, TEMPLE_CROWN_POINT);
+  }
+
+  /** Зона, где сейчас стоит своя овечка (-1 - снаружи). */
+  get myZone(): number {
+    const p = this.me;
+    return p ? interiorAt(p.x, p.y) : -1;
+  }
+
+  zoneOpen(zone: number, section: number): boolean {
+    const z = this.zones[zone];
+    return !!z && (section === 0 || ((z[0] >> section) & 1) === 1);
+  }
+
+  pointSeen(zone: number, point: number): boolean {
+    return ((this.zones[zone]?.[1] ?? 0) >> point) & 1 ? true : false;
+  }
+
+  /**
+   * Кнопка зоны: вход у входа (enter), выход у выхода (exit), осмотр точки рядом (inspect + номер). Нет - null.
+   * Зеркало проверок сервера: дальность, лодка/тележка/крылья.
+   */
+  zoneButton(): { kind: "enter" | "exit" | "inspect"; zone: number; point: number } | null {
+    const p = this.me;
+    if (!p || p.hp <= 0 || p.boat) return null;
+    const here = interiorAt(p.x, p.y);
+    if (here < 0) {
+      if (p.cart || p.flying) return null;
+      for (const d of INTERIORS) {
+        if (this.chapter < d.chapter || (d.needs === "templeOpen" && !this.templeOpen)) continue;
+        if (Math.hypot(p.x - d.entrance.x, p.y - d.entrance.y) <= d.entrance.r + d.reach) return { kind: "enter", zone: d.id, point: -1 };
+      }
+      return null;
+    }
+    const def = INTERIORS[here];
+    for (const pt of def.points) {
+      if (!this.zoneOpen(here, pt.section) || this.pointSeen(here, pt.id)) continue;
+      if (pt.kind === "ward" && !((this.beast?.wards ?? 0) & (1 << (pt.id - TEMPLE_WARD_FIRST)))) continue;
+      if (pt.kind === "altar" && !(this.beasts & TEMPLE_BOSS_BIT)) continue;
+      if (pt.kind === "armor" && p.templeArmor) continue;
+      if (Math.hypot(p.x - pt.x, p.y - pt.y) <= pt.r + def.reach) return { kind: "inspect", zone: here, point: pt.id };
+    }
+    if (Math.hypot(p.x - def.exit.x, p.y - def.exit.y) <= def.exit.r + def.reach) return { kind: "exit", zone: here, point: -1 };
+    return null;
+  }
+
+  /** Контрольная точка зоны по текущему состоянию (для подсказок). */
+  zoneCheckpoint(zone: number) {
+    return checkpointOf(INTERIORS[zone], this.zones[zone]?.[0] ?? 1);
+  }
+
+  /** Участок зоны, где стоит своя овечка (-1 - нигде). */
+  mySection(): number {
+    const p = this.me;
+    const z = this.myZone;
+    return p && z >= 0 ? sectionAt(INTERIORS[z], p.x, p.y) : -1;
   }
 
   private applyGuards(rows: number[][]) {
@@ -1408,6 +2098,44 @@ export class KingdomWorld {
     if (p.moving && Math.hypot(p.workX - p.x, p.workY - p.y) > 90) return null;
     const alpha = Math.min(1, (now - p.workStart) / 140 + 0.15, (hold - since) / 160);
     return { kind: p.workKind as 1 | 2, k: swingLift(since / p.workPeriod), alpha: Math.max(0, alpha), ang: Math.atan2(p.workY - p.y, p.workX - p.x) };
+  }
+
+  private setGold(i: number, res: number, ms: number, now: number) {
+    const sp = goldSpots()[i];
+    if (!sp || !Number.isFinite(res)) return;
+    this.goldRes[i] = Math.max(0, Math.min(sp.cap, res | 0));
+    this.goldAt[i] = this.goldRes[i] < sp.cap ? now + Math.max(0, Number(ms) || 0) : 0;
+  }
+
+  /** Запас месторождения для показа: сколько руды можно взять сейчас. */
+  goldLeft(i: number): number {
+    return this.goldRes[i] ?? 0;
+  }
+
+  /** Месторождение доступно в этой главе (шахтные - только при открытой шахте). */
+  goldActive(i: number): boolean {
+    const sp = goldSpots()[i];
+    return !!sp && this.chapter >= GOLD.chapter && (sp.area === "surface" || this.mineOpen);
+  }
+
+  private setSmelt(a: number[], now: number) {
+    this.smelt = { q: Math.max(0, Number(a[0]) | 0), p: Math.max(0, Number(a[1]) || 0), d: Math.max(0, Number(a[2]) | 0), at: now };
+  }
+
+  private setApoth(a: [number[][], number, number[]], now: number) {
+    const q: [number, number][] = [];
+    for (const row of Array.isArray(a[0]) ? a[0] : []) {
+      const id = Number(row?.[0]);
+      const n = Number(row?.[1]);
+      if (Number.isInteger(id) && id >= 0 && id < MEDICINES.length && n >= 1) q.push([id, n | 0]);
+    }
+    this.apoth = { q, p: Number(a[1]) || 0, d: MEDICINES.map((_, i) => Math.max(0, Number(a[2]?.[i]) || 0)), at: now };
+  }
+
+  /** Лечебный эффект: зелёные частицы вверх и число восстановленного здоровья (в половинках сердец, как число урона). */
+  private spawnHeal(x: number, y: number, healed: number, now: number) {
+    for (let k = 0; k < 10; k++) this.pushFx({ kind: "leaf", x: x + (Math.random() - 0.5) * 26, y: y + (Math.random() - 0.5) * 10, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 30, born: now, life: 900, n: k });
+    if (healed > 0) this.pushFx({ kind: "healnum", x, y, vx: 0, vy: -40, born: now, life: 1100, n: healed });
   }
 
   private pushFx(f: Fx) {
@@ -1451,6 +2179,7 @@ export class KingdomWorld {
       }
       case "B": {
         this.onSfx?.("build");
+        if (e[1] === TOWNHALL_SITE) this.onSfx?.("townhall");
         const id = e[1] as number;
         const st = this.sites[id];
         if (st) {
@@ -1458,7 +2187,7 @@ export class KingdomWorld {
           st.level = 1;
           st.have = {};
           st.builtAt = now;
-          if (id === DOCK_SITE) this.walk = walkRects(this.chapter, true, this.gateOpen);
+          if (id === DOCK_SITE) this.walk = walkRects(this.chapter, true, this.gateOpen, this.zones);
         }
         if (SITES[id]) {
           this.pushFx({ kind: "ring", x: SITES[id].x, y: SITES[id].y, vx: 0, vy: 0, born: now, life: 900 });
@@ -1499,6 +2228,14 @@ export class KingdomWorld {
       case "S":
         this.setStats((e as number[]).slice(1));
         break;
+      case "Dg": {
+        const id = e[1] as number;
+        if (Number.isInteger(id) && id >= 0 && id < DIALOGS.length) {
+          this.lore |= 1 << id;
+          this.onNote?.({ kind: "dialog", id });
+        }
+        break;
+      }
       case "t": {
         const [, id, wid] = e as number[];
         const w = this.wolves.get(wid);
@@ -1514,7 +2251,7 @@ export class KingdomWorld {
           this.riverAt = now;
           this.onNote?.({ kind: "river" });
         }
-        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen);
+        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
         for (const t of TERRITORIES) {
           if (t.chapter > prev && t.chapter <= this.chapter) {
             this.territoryAt.set(t.id, now);
@@ -1959,8 +2696,8 @@ export class KingdomWorld {
         if (this.cones.length > 4) this.cones.shift();
         break;
       case "Yw":
-        this.beast = { id: -1, type: (e[1] as number) === 1 ? 1 : 0, x: e[2] as number, y: e[3] as number, tx: e[2] as number, ty: e[3] as number, hp: e[4] as number, maxHp: e[4] as number, phase: 1, ang: Math.PI / 2, engaged: false, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
-        this.onBeastSfx?.((e[1] as number) === 0 ? "bearRoar" : "kingLaugh", e[2] as number, e[3] as number);
+        this.beast = { id: -1, type: e[1] === 3 ? 3 : e[1] === 2 ? 2 : e[1] === 1 ? 1 : 0, x: e[2] as number, y: e[3] as number, tx: e[2] as number, ty: e[3] as number, hp: e[4] as number, maxHp: e[4] as number, phase: 1, ang: Math.PI / 2, engaged: false, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
+        this.onBeastSfx?.(e[1] === 3 ? "guardianWake" : (e[1] as number) === 0 ? "bearRoar" : (e[1] as number) === 2 ? "caveRoar" : "kingLaugh", e[2] as number, e[3] as number);
         this.onNote?.({ kind: "beastWake", type: e[1] as number });
         break;
       case "Ya": {
@@ -1980,18 +2717,18 @@ export class KingdomWorld {
       case "Yp":
         if (this.beast) {
           this.beast.phaseAt = now;
-          this.onBeastSfx?.(this.beast.type === 0 ? "bearRoar" : "kingRoar", this.beast.x, this.beast.y);
+          this.onBeastSfx?.(this.beast.type === 3 ? "guardianWake" : this.beast.type === 0 ? "bearRoar" : this.beast.type === 2 ? "caveRoar" : "kingRoar", this.beast.x, this.beast.y);
         }
         this.onNote?.({ kind: "beastPhase", type: e[1] as number, phase: e[2] as number });
         break;
       case "Yk":
-        this.beasts |= (e[1] as number) === 0 ? 1 : 2;
+        this.beasts |= 1 << (e[1] as number);
         if (this.beast) {
           this.beast.dyingAt = now;
           this.beast.hp = 0;
         }
         this.foeShots.clear();
-        this.onBeastSfx?.((e[1] as number) === 0 ? "bearRoar" : "kingRoar", e[2] as number, e[3] as number);
+        this.onBeastSfx?.(e[1] === 3 ? "guardianWake" : (e[1] as number) === 0 ? "bearRoar" : (e[1] as number) === 2 ? "caveRoar" : "kingRoar", e[2] as number, e[3] as number);
         this.onNote?.({ kind: "beastDown", type: e[1] as number });
         break;
       case "Yr":
@@ -2014,10 +2751,152 @@ export class KingdomWorld {
         this.pushFx({ kind: "ring", x: e[3] as number, y: e[4] as number, vx: 0, vy: 0, born: now, life: 700 });
         break;
       }
+      case "Zi": {
+        // игрок вошёл в зону/вышел из неё (перенос): затемнение экрана; свою позицию задаёт ближайший снимок
+        const slot = e[1] as number;
+        const zone = e[2] as number;
+        const dir = e[3] as number;
+        const pv = this.players[slot];
+        const def = INTERIORS[zone];
+        if (pv && def && slot !== this.you) {
+          // партнёр перенёсся: без «скольжения» через весь мир
+          const to = dir === 1 ? def.spawn : dir === 2 ? { x: Number(e[4]), y: Number(e[5]) } : def.entrance.out;
+          pv.x = to.x;
+          pv.y = to.y;
+          pv.track = new Track();
+          pv.track.push(-1e12, to.x, to.y, false);
+        }
+        if (slot === this.you) {
+          this.zoneFadeAt = now;
+          if (dir === 2) {
+            this.onBeastSfx?.("rockfall", Number(e[4]), Number(e[5]));
+            break;
+          }
+          this.onNote?.({ kind: dir === 1 ? "zoneEnter" : "zoneExit", zone });
+          if (dir === 1 && def) this.onBeastSfx?.("zoneEnter", def.spawn.x, def.spawn.y);
+        }
+        break;
+      }
+      case "Zo": {
+        const zone = e[1] as number;
+        const section = e[2] as number;
+        if (this.zones[zone] && INTERIORS[zone] && section > 0 && section < INTERIORS[zone].sections.length) {
+          this.zones[zone][0] |= 1 << section;
+          this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
+          this.sectionAt.set(`${zone}:${section}`, now);
+          const cp = INTERIORS[zone].sections[section].checkpoint;
+          this.onBeastSfx?.("gateOpen", cp.x, cp.y);
+          this.onNote?.({ kind: "sectionOpen", zone, section });
+        }
+        break;
+      }
+      case "Zp": {
+        const zone = e[1] as number;
+        const point = e[2] as number;
+        if (this.zones[zone] && INTERIORS[zone]?.points[point]) {
+          this.zones[zone][1] |= 1 << point;
+          if (INTERIORS[zone].sections.some((s) => s.gates?.some((g) => g.point === point))) this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
+          const pt = INTERIORS[zone].points[point];
+          this.onBeastSfx?.("inspect", pt.x, pt.y);
+          this.onNote?.({ kind: "pointSeen", zone, point });
+        }
+        break;
+      }
+      case "Zb":
+        this.onNote?.({ kind: "mineOpened" });
+        break;
+      case "Tp":
+        if (e[1] === this.you) this.onNote?.({ kind: "pointSeen", zone: TEMPLE_ZONE, point: Number(e[2]) });
+        break;
+      case "Tq":
+        this.templeReserve = Number(e[1]);
+        break;
+      case "Tm": {
+        if (this.beast?.type === 3) this.beast.wards = Number(e[2]);
+        const pt = INTERIORS[TEMPLE_ZONE].points[Number(e[1])];
+        if (pt) this.onBeastSfx?.("guardianWard", pt.x, pt.y);
+        break;
+      }
+      case "Tb":
+        if (this.beast?.type === 3) this.onBeastSfx?.("guardianWard", this.beast.x, this.beast.y);
+        break;
+      case "Tc":
+        this.guardianWave = null;
+        this.guardianCracks = [];
+        this.guardianRocks = [];
+        if (this.myZone === TEMPLE_ZONE) {
+          this.slams.length = 0;
+          this.cones.length = 0;
+        }
+        break;
+      case "Tj":
+        this.guardianWave = { x: Number(e[1]), y: Number(e[2]), at: now + Number(e[3]), ang: Number(e[4] ?? 0) };
+        break;
+      case "Tl":
+        this.guardianRocks = this.guardianRocks.filter((q) => q.until > now);
+        this.guardianRocks.push({ x: Number(e[1]), y: Number(e[2]), until: now + Number(e[4]) });
+        this.applyEvent(["Z", e[1], e[2], e[3], e[4]], now);
+        break;
+      case "Tk":
+        this.guardianCracks = this.guardianCracks.filter((q) => q.until > now);
+        this.guardianCracks.push({ x: Number(e[1]), y: Number(e[2]), until: now + Number(e[3]) });
+        break;
+      case "Tw":
+        this.onBeastSfx?.("inspect", Number(e[1]), Number(e[2]));
+        break;
+      case "Cr": {
+        const x = Number(e[1]);
+        const y = Number(e[2]);
+        this.onBeastSfx?.("rockfall", x, y);
+        if (interiorAt(x, y) !== TEMPLE_ZONE || (this.me && Math.hypot(this.me.x - x, this.me.y - y) < 450)) {
+          this.shake.set(2000, now + 400);
+        }
+        break;
+      }
+      case "Ca": {
+        const m = this.caveMobs.get(e[2] as number);
+        if (m) {
+          m.hp = e[3] as number;
+          m.hitAt = now;
+          if (m.kind >= 2) {
+            this.onAncientSfx?.("guardHit", m.x, m.y);
+            for (let k = 0; k < 4; k++) this.pushFx({ kind: "chip", x: m.x, y: m.y, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, born: now, life: 480, code: "s", n: k });
+          } else this.onBeastSfx?.(m.kind === 1 ? "batHurt" : "ratHurt", m.x, m.y);
+        }
+        break;
+      }
+      case "Ck": {
+        if ((e[4] as number) >= 2) {
+          this.onAncientSfx?.("guardDown", e[2] as number, e[3] as number);
+          for (let k = 0; k < 9; k++) this.pushFx({ kind: "chip", x: e[2] as number, y: e[3] as number, vx: (Math.random() - 0.5) * 150, vy: (Math.random() - 0.5) * 150, born: now, life: 640, code: "s", n: k });
+          this.pushFx({ kind: "dust", x: e[2] as number, y: e[3] as number, vx: 0, vy: 0, born: now, life: 800, code: "s" });
+        } else this.onBeastSfx?.((e[4] as number) === 1 ? "batHurt" : "ratHurt", e[2] as number, e[3] as number);
+        this.pushFx({ kind: "ring", x: e[2] as number, y: e[3] as number, vx: 0, vy: 0, born: now, life: 500 });
+        this.caveMobs.delete(e[1] as number);
+        break;
+      }
+      case "Ch": {
+        const m = this.caveMobs.get(e[1] as number);
+        if (m) {
+          m.biteAt = now;
+          if (m.kind >= 2) this.onAncientSfx?.(m.kind === 2 ? "golemSlam" : "guardBite", m.x, m.y);
+          else this.onBeastSfx?.(m.kind === 1 ? "batBite" : "ratBite", m.x, m.y);
+        }
+        break;
+      }
+      case "Cw": {
+        const m = this.caveMobs.get(e[1] as number);
+        if (m) {
+          m.swoopAt = now;
+          if (m.kind >= 2) this.onAncientSfx?.("golemWind", m.x, m.y);
+          else this.onBeastSfx?.("batScreech", m.x, m.y);
+        }
+        break;
+      }
       case "Yg":
         this.onBeastSfx?.("gateOpen", FORT.gate.x, FORT.gate.y);
         this.fort |= 2;
-        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, true);
+        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, true, this.zones);
         this.onNote?.({ kind: "gateOpen" });
         break;
       case "Yc":
@@ -2026,7 +2905,7 @@ export class KingdomWorld {
         break;
       case "Yv":
         this.fort |= 15;
-        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, true);
+        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, true, this.zones);
         this.onNote?.({ kind: "surrender" });
         break;
       case "Zc":
@@ -2100,6 +2979,131 @@ export class KingdomWorld {
       case "Mu":
         this.mushAt[e[1] as number] = now + (e[2] as number);
         break;
+      case "Hb": {
+        const j = e[1] as number;
+        this.herbAt[j] = now + (e[2] as number);
+        const spot = this.herbSpots[j];
+        if (spot) {
+          for (let k = 0; k < 5; k++) this.pushFx({ kind: "leaf", x: spot.x, y: spot.y, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 40, born: now, life: 620, n: k });
+          this.onSfxAt?.("fruit", spot.x, spot.y);
+        }
+        break;
+      }
+      case "Au": {
+        const [, slot, idx, left, ms] = e as number[];
+        const sp = goldSpots()[idx];
+        if (!sp) return;
+        const had = this.goldRes[idx] ?? 0;
+        this.setGold(idx, left, ms, now);
+        if (slot < 0) {
+          if (left > had) this.pushFx({ kind: "star", x: sp.x, y: sp.y - 8, vx: 0, vy: 0, born: now, life: 700 });
+          break;
+        }
+        this.shake.set(1000 + idx, now + 260);
+        const p = this.players[slot];
+        if (p) this.startWork(p, 2, sp.x, sp.y, now);
+        for (let k = 0; k < 5; k++) this.pushFx({ kind: "chip", x: sp.x, y: sp.y, vx: (Math.random() - 0.5) * 110, vy: (Math.random() - 0.5) * 110, born: now, life: 520, code: GOLD.code, n: k });
+        this.pushFx({ kind: "dust", x: sp.x, y: sp.y, vx: 0, vy: 0, born: now, life: 520, code: GOLD.code });
+        if (p) this.pushFx({ kind: "fly", x: sp.x, y: sp.y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now, life: 320, code: GOLD.code });
+        this.onMountainSfx?.("goldPing", sp.x, sp.y);
+        break;
+      }
+      case "Mo":
+        this.mineOpen = e[1] === 1;
+        break;
+      case "Hn": {
+        const was = this.hen;
+        this.setHen((e as number[]).slice(1));
+        const h = this.hen;
+        if (h.def !== was.def || h.waves !== was.waves) this.onNote?.({ kind: "henDefense", state: h.def, wave: h.waves + 1, total: h.total });
+        if (h.pact && !was.pact) {
+          this.onNote?.({ kind: "henPact" });
+          this.onHenSfx?.("fanfare", HEN.king.x, HEN.king.y);
+        }
+        if (h.def === 2 && was.def !== 2) this.onHenSfx?.("alarm", HEN.center.x, HEN.center.y);
+        break;
+      }
+      case "An":
+        this.setAnc((e as number[]).slice(1), true);
+        break;
+      case "Aa":
+        this.onAncientEvent(e[1] as number, e[2] as number, e[3] as number, now);
+        break;
+      case "Ts":
+        this.setShop((e as number[]).slice(1));
+        break;
+      case "Td": {
+        const [, slot, dir, id, qty] = e as number[];
+        this.onNote?.({ kind: "tradeDeal", slot, dir, id, qty });
+        break;
+      }
+      case "Hg": {
+        const [, slot, res, n] = e as number[];
+        this.henGaveAt = now;
+        const p = this.players[slot];
+        if (p) this.pushFx({ kind: "fly", x: p.x, y: p.y, x2: HEN.king.x, y2: HEN.king.y, vx: 0, vy: 0, born: now, life: 520, code: HEN_RES[res] === "f" ? "r" : HEN_RES[res] });
+        this.onHenSfx?.("give", HEN.king.x, HEN.king.y);
+        this.onNote?.({ kind: "henGave", slot, res, n });
+        break;
+      }
+      case "Hr": {
+        const [, id, phase] = e as number[];
+        const o = HEN.repairs[id];
+        if (!o) break;
+        if (phase === 0) {
+          this.henJobs.set(id, now);
+          this.onNote?.({ kind: "henFixStart", id });
+        } else {
+          this.henJobs.delete(id);
+          if (phase === 1) {
+            this.henFixedAt.set(id, now);
+            for (let k = 0; k < 8; k++) this.pushFx({ kind: "chip", x: o.x, y: o.y, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, born: now, life: 560, code: "w", n: k });
+            this.pushFx({ kind: "dust", x: o.x, y: o.y, vx: 0, vy: 0, born: now, life: 700, code: "w" });
+            this.onHenSfx?.("fixDone", o.x, o.y);
+            this.onNote?.({ kind: "henFixed", id });
+          } else this.onNote?.({ kind: "henFixFailed", id });
+        }
+        break;
+      }
+      case "Sm": {
+        const was = this.smelt.d;
+        this.setSmelt([e[1] as number, e[2] as number, e[3] as number], now);
+        const s = SITES[SMELTER_SITE];
+        if (this.smelt.d > was) this.onMountainSfx?.("smeltDone", s.x, s.y);
+        break;
+      }
+      case "Ap": {
+        let q: number[][] = [];
+        try {
+          const parsed: unknown = JSON.parse(String(e[1]));
+          if (Array.isArray(parsed)) q = parsed as number[][];
+        } catch {
+          q = [];
+        }
+        this.setApoth([q, e[2] as number, String(e[3] ?? "").split(",").map((v) => Number(v) || 0)], now);
+        break;
+      }
+      case "Rh": {
+        const r = this.residents.find((x) => x.id === e[1]);
+        if (r) {
+          r.hp = e[2] as number;
+          this.resThanks.set(r.id, now + EMOTE.showMs);
+          if (this.residentAt(r, this.srvNow(now))) {
+            const x = RESIDENT_POS.x;
+            const y = RESIDENT_POS.y;
+            this.spawnHeal(x, y, e[3] as number, now);
+          }
+        }
+        this.onSfx?.("heal");
+        break;
+      }
+      case "Hl": {
+        const p = this.players[e[1] as number];
+        if (p) this.spawnHeal(p.x, p.y, e[2] as number, now);
+        if (e[1] === this.you) this.onSfx?.("heal");
+        else if (p) this.onSfxAt?.("heal", p.x, p.y);
+        break;
+      }
       case "Gb": {
         this.beds[e[1] as number] = { c: e[2] as number, soil: e[3] as number, g: e[4] as number, u: this.srvNow(now), w: this.srvNow(now) + (e[5] as number) };
         break;
@@ -2412,6 +3416,23 @@ export class KingdomWorld {
         f.y += dy * k;
       }
     }
+    if (this.caveMobs.size) {
+      const k = 1 - Math.pow(0.0005, dt);
+      for (const m of this.caveMobs.values()) {
+        const dx = m.tx - m.x;
+        const dy = m.ty - m.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 300) {
+          m.x = m.tx;
+          m.y = m.ty;
+        } else {
+          m.x += dx * k;
+          m.y += dy * k;
+          m.walk += d * k;
+        }
+      }
+    }
+    this.updateAncient(now);
     this.updateBeast(dt, now);
     // эффекты и тряска без создания массивов в каждом кадре
     let j = 0;
@@ -2426,6 +3447,21 @@ export class KingdomWorld {
     const bear = type === 0;
     const sfx = this.onBeastSfx;
     if (!sfx) return;
+    if (type === 3) {
+      sfx(code === 3 ? "guardianWake" : code === 9 ? "rockWarn" : "guardianWindup", x, y);
+      if (code === 10 || code === 7 || code === 2) later("guardianImpact");
+      return;
+    }
+    if (type === 2) {
+      // пещерный медведь: предупреждение сейчас, удар - когда оно закончится (обвал звучит по событию `Cr`)
+      if (code === 0) later("caveSwipe");
+      else if (code === 1) {
+        sfx("caveRoar", x, y);
+        later("caveCharge");
+      } else if (code === 3) sfx("caveRoar", x, y);
+      else if (code === 9) sfx("rockWarn", x, y);
+      return;
+    }
     switch (code) {
       case 0: // удар лапой
         later("bearSwipe");
@@ -2485,11 +3521,11 @@ export class KingdomWorld {
         b.y += dy * k;
         if (moved > 1.2) {
           b.walk += moved * k;
-          const stride = b.type === 0 ? 70 : 46;
+          const stride = b.type === 0 || b.type === 2 ? 70 : 46;
           const step = Math.floor(b.walk / stride);
           if (step !== this.beastStep) {
             this.beastStep = step;
-            this.onBeastSfx?.(b.type === 0 ? "bearStep" : "kingStep", b.x, b.y);
+            this.onBeastSfx?.(b.type === 3 ? "guardianImpact" : b.type === 0 ? "bearStep" : b.type === 2 ? "caveStep" : "kingStep", b.x, b.y);
           }
         }
         if (b.atk && now > b.atk.until + 400) b.atk = null;
@@ -2622,6 +3658,11 @@ export class KingdomWorld {
    * (сервер принимает действие до `reach + 20`), а уже выбранное здание не «перебивается» соседним, пока игрок рядом с ним.
    * Так дрожание координат от снапшотов на границе радиуса не включает и выключает кнопку.
    */
+  /** Здание можно открыть (панель): построено, либо это площадка, строящаяся со склада и уже открытая главой. */
+  siteUsable(i: number): boolean {
+    return this.sites[i].built || (STORE_BUILT.includes(SITES[i].type) && SITES[i].chapter <= this.chapter);
+  }
+
   nearSite(): number {
     const p = this.me;
     if (!p || p.hp <= 0) {
@@ -2629,11 +3670,11 @@ export class KingdomWorld {
       return -1;
     }
     const cur = this.nearId;
-    if (cur >= 0 && this.sites[cur].built && Math.hypot(SITES[cur].x - p.x, SITES[cur].y - p.y) <= reachOf(SITES[cur]) + USE_EXIT) return cur;
+    if (cur >= 0 && this.siteUsable(cur) && Math.hypot(SITES[cur].x - p.x, SITES[cur].y - p.y) <= reachOf(SITES[cur]) + USE_EXIT) return cur;
     let best = -1;
     let bd = Infinity;
     for (let i = 0; i < SITES.length; i++) {
-      if (!this.sites[i].built) continue;
+      if (!this.siteUsable(i)) continue;
       const d = Math.hypot(SITES[i].x - p.x, SITES[i].y - p.y);
       if (d <= reachOf(SITES[i]) + USE_ENTER && d < bd) {
         bd = d;

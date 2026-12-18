@@ -758,21 +758,37 @@ export class FlockRubiesService {
     chapter: number,
     amount: number,
   ): Promise<{ rubies: number; balance: number; duplicate: boolean }> {
-    const key = `chapter:${chapter}`;
+    return this.prisma.$transaction((tx) => this.awardKingdomChapterIn(tx, userId, chapter, amount));
+  }
+
+  async awardKingdomFinale(
+    userIds: readonly string[],
+    chapter: number,
+    amount: number,
+    save: (tx: Tx) => Promise<boolean>,
+  ) {
     return this.prisma.$transaction(async (tx) => {
-      const balance = await this.lockProfile(tx, userId);
-      const done = await tx.kingdomReward.findUnique({
-        where: { userId_key: { userId, key } },
-      });
-      if (done || amount <= 0) return { rubies: 0, balance, duplicate: true };
-      await tx.kingdomReward.create({ data: { userId, key, amount } });
-      const next = await this.apply(tx, userId, balance, {
-        delta: amount,
-        reason: RubyReason.KINGDOM_CHAPTER,
-        note: key,
-      });
-      return { rubies: amount, balance: next, duplicate: false };
+      if (!await save(tx)) return [];
+      const grants: { userId: string; rubies: number; balance: number; duplicate: boolean }[] = [];
+      for (const userId of [...new Set(userIds)].sort()) {
+        grants.push({ userId, ...await this.awardKingdomChapterIn(tx, userId, chapter, amount) });
+      }
+      return grants;
     });
+  }
+
+  private async awardKingdomChapterIn(tx: Tx, userId: string, chapter: number, amount: number) {
+    const key = `chapter:${chapter}`;
+    const balance = await this.lockProfile(tx, userId);
+    const done = await tx.kingdomReward.findUnique({ where: { userId_key: { userId, key } } });
+    if (done || amount <= 0) return { rubies: 0, balance, duplicate: true };
+    await tx.kingdomReward.create({ data: { userId, key, amount } });
+    const next = await this.apply(tx, userId, balance, {
+      delta: amount,
+      reason: RubyReason.KINGDOM_CHAPTER,
+      note: key,
+    });
+    return { rubies: amount, balance: next, duplicate: false };
   }
 
   /**

@@ -103,7 +103,7 @@ export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory' | 'apothecary' | 'smelter' | 'townhall';
 
 export interface SiteDef {
   id: number;
@@ -112,6 +112,8 @@ export interface SiteDef {
   y: number;
   /** Скільки яких ресурсів треба здати для першого рівня. */
   cost: Partial<Record<ResType, number>>;
+  /** Дополнительная цена предметами склада (код -> сколько), напр. шерсть 'l'; платится со склада вместе с `cost`. Только для зданий, строящихся со склада (ратуша). */
+  extra?: Record<string, number>;
   /** З якої глави майданчик відкритий (територія майданчика відкривається тоді ж). */
   chapter: number;
   /** Територія, де стоїть майданчик. */
@@ -144,10 +146,21 @@ export const SITES: readonly SiteDef[] = [
   /** 1.2, этап 3В: огород (грядки вокруг площадки) в свободном углу острова. */
   { id: 16, type: 'garden', x: 1390, y: 1290, cost: { wood: 18, stone: 6 }, chapter: 22, territory: 0 },
   { id: 17, type: 'armory', x: 1860, y: 1350, cost: { wood: 20, stone: 10, iron: 5 }, chapter: 24, territory: 3 },
+  /** Аптекарская лавка (с главы 26): на главном острове у южного берега, вдали от зданий, огорода, причала и мостов. */
+  { id: 18, type: 'apothecary', x: 1040, y: 1400, cost: { wood: 120, stone: 80, iron: 20 }, chapter: 26, territory: 0 },
+  /** Великая ратуша (глава 26): в центре-юге главного острова, между складом, домами и аптечной лавкой; строится со склада (500 дерева, 350 камня, 150 железа + 50 шерсти). */
+  { id: 19, type: 'townhall', x: 860, y: 1170, cost: { wood: 500, stone: 350, iron: 150 }, extra: { l: 50 }, chapter: 26, territory: 0 },
+  /** Плавильня (глава 27): на востоке главного острова между огородом и рынком; строится со склада, как ратуша. */
+  { id: 20, type: 'smelter', x: 1330, y: 1050, cost: { wood: 180, stone: 250, iron: 80 }, chapter: 27, territory: 0 },
 ];
 /** Оружейная (после главы 23): общий склад щитов, луков и стрел королевства; стоит рядом с кузницей на её острове. */
 export const ARMORY_SITE = 17;
 export const ARMORY = { maxBows: 12, maxShields: 12, maxArrows: 200 } as const;
+export const APOTHECARY_SITE = 18;
+export const TOWNHALL_SITE = 19;
+export const SMELTER_SITE = 20;
+/** Радиус вокруг ратуши, где узлы (деревья, камни) расчищаются и не растут травы. */
+export const TOWNHALL_CLEAR = 170;
 export const GARDEN_SITE = 16;
 export const WELL_SITE = 14;
 export const DOCK_SITE = 15;
@@ -156,7 +169,7 @@ export const DOCK_SITE = 15;
 export const MAX_LEVEL = 3;
 /** Склад прокачивается до 5 уровня (1.2); остальные здания по-прежнему до `MAX_LEVEL`. */
 export const STORAGE_MAX_LEVEL = 5;
-export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' ? 1 : MAX_LEVEL);
+export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' || type === 'smelter' ? 1 : MAX_LEVEL);
 
 /** Цена уровней склада 4 и 5 (уровни 2-3 считаются по общей формуле, как раньше). */
 const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
@@ -270,10 +283,35 @@ export const TERRITORIES: readonly TerritoryDef[] = [
     bridge: { rect: { x0: 1440, y0: 4060, x1: 1560, y1: 4220 }, axis: 'y', from: 8 },
     spawns: [],
   },
+  // Глава 27: горный остров с заброшенной шахтой. Моста нет: добраться можно по воде (разлив реки), причал - мини-причал LANDINGS[10] на южном берегу.
+  {
+    id: 10,
+    chapter: 27,
+    rect: { x0: 2520, y0: 1740, x1: 3120, y1: 2340 },
+    spawns: [],
+  },
+  // Глава 28: королевство курочек. Большой остров (760x760) к востоку от горного и леса, моста нет: причал LANDINGS[11] на западном берегу.
+  // Обычные волки здесь сами не появляются (spawns пуст): нападение - событие обороны (`HEN.defense`, точки `HEN.spawns`).
+  {
+    id: 11,
+    chapter: 28,
+    rect: { x0: 3440, y0: 1300, x1: 4200, y1: 2060 },
+    spawns: [],
+  },
+  // Глава 29: древний остров с руинами исчезнувшей цивилизации и закрытым храмом. К востоку от острова курочек (разлив воды общий), моста нет:
+  // причал LANDINGS[12] на западном берегу. Волки здесь не появляются (spawns пуст): стражи руин - `ANCIENT.guards`.
+  {
+    id: 12,
+    chapter: 29,
+    rect: { x0: 4440, y0: 1300, x1: 5200, y1: 2060 },
+    spawns: [],
+  },
 ];
 
 /** Цілі глав. build - побудувати майданчик, gather - сумарно добути/забрати ресурс, kills - вбити вовків, boss - вбити вожака. */
-export type StatGoal = 'zones' | 'freed' | 'wait' | 'loaded' | 'arr' | 'homed' | 'plant' | 'watered' | 'harvest' | 'wool';
+export type StatGoal = 'zones' | 'freed' | 'wait' | 'loaded' | 'arr' | 'homed' | 'plant' | 'watered' | 'harvest' | 'wool' | 'crops' | 'gold' | 'ingot';
+/** Что считает цель `have`: код предмета склада или 'food' (сумма съедобных кодов, см. `isFoodCode`). */
+export type HaveRes = 'w' | 's' | 'i' | 'l' | 'food';
 export type GatherRes = 'w' | 's' | 'f' | 'i' | 'a' | 'p' | 'b';
 export type GoalDef =
   | { kind: 'build'; site: number }
@@ -312,7 +350,37 @@ export type GoalDef =
   /** Главы 23-25: побеждён сюжетный зверь (0 медведь, 1 король лисиц). */
   | { kind: 'beast'; id: number }
   /** Глава 24-25: этапы крепости (FORT_BIT): двор очищен, ворота открыты, клетки открыты, главный двор достигнут, все освобождённые дома. */
-  | { kind: 'fort'; bit: number };
+  | { kind: 'fort'; bit: number }
+  /** Глава 26: на складе и в рюкзаках всего не меньше `need` (накопленное засчитывается, ничего не списывается; достигнутое остаётся засчитанным до конца главы). */
+  | { kind: 'have'; res: HaveRes; need: number }
+  /** Глава 26: улучшено зданий за главу (засчитывается само, когда улучшать больше нечего). */
+  | { kind: 'upgrades'; need: number }
+  /** Глава 27: интерьерная зона `zone` исследована целиком (все участки открыты и все точки осмотра осмотрены). */
+  | { kind: 'explore'; zone: number }
+  /** Глава 28: поговорить с королём курочек (игрок подошёл к нему на радиус). */
+  | { kind: 'meet' }
+  /** Глава 28: доставлено королевству курочек `need` единиц ресурса (передача осознанным действием у короля, со склада; 'f' - любая еда). */
+  | { kind: 'deliver'; res: HenRes; need: number }
+  /** Глава 28: восстановлено повреждённых построек курочек. */
+  | { kind: 'repair'; need: number }
+  /** Глава 28: поселение курочек защищено от волков. */
+  | { kind: 'defend' }
+  /** Глава 28: торговое соглашение заключено (флаг `tradePact`) и король рассказал легенду. */
+  | { kind: 'pact' }
+  /** Глава 29: исследованы все точки руин (надписи, фрески, колонны). */
+  | { kind: 'ruins' }
+  /** Глава 29: найдено `need` древних табличек (общие сюжетные предметы королевства, в рюкзак не попадают). */
+  | { kind: 'tablets'; need: number }
+  /** Глава 29: решены все древние загадки (механизм, каменные диски, нажимные плиты). */
+  | { kind: 'riddles' }
+  /** Глава 29: послание расшифровано у алтаря (три таблички и открытый алтарь). */
+  | { kind: 'decipher' }
+  /** Глава 29: вход в храм открыт (ворота разошлись). */
+  | { kind: 'temple' }
+  | { kind: 'templeStage'; section: number }
+  | { kind: 'crown' };
+/** Ресурсы, которые передают королевству курочек: дерево, камень, еда (любые съедобные коды склада), железо. */
+export type HenRes = 'w' | 's' | 'f' | 'i';
 
 export interface ChapterDef {
   id: number;
@@ -378,6 +446,79 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 23, rubies: 90, goals: [{ kind: 'clue', id: 15 }, { kind: 'clue', id: 16 }, { kind: 'clue', id: 17 }, { kind: 'clue', id: 18 }, { kind: 'beast', id: 0 }] },
   { id: 24, rubies: 100, goals: [{ kind: 'clue', id: 19 }, { kind: 'fort', bit: 1 }, { kind: 'fort', bit: 2 }, { kind: 'fort', bit: 4 }, { kind: 'fort', bit: 8 }] },
   { id: 25, rubies: 150, goals: [{ kind: 'beast', id: 1 }, { kind: 'fort', bit: 16 }] },
+  // Главы 26-30 (наследие древних). 26: процветание - накопленное засчитывается, улучшения, Великая ратуша.
+  {
+    id: 26,
+    rubies: 160,
+    goals: [
+      { kind: 'have', res: 'w', need: 500 },
+      { kind: 'have', res: 's', need: 350 },
+      { kind: 'have', res: 'food', need: 250 },
+      { kind: 'have', res: 'i', need: 150 },
+      { kind: 'have', res: 'l', need: 50 },
+      { kind: 'catch', need: 30 },
+      { kind: 'stat', key: 'crops', need: 60 },
+      { kind: 'upgrades', need: 3 },
+      { kind: 'build', site: 19 },
+    ],
+  },
+  // Глава 27: золотая жила. Найти шахту (улика у входа), исследовать её (все участки и точки осмотра), победить пещерного медведя, плавильня, руда и слитки.
+  {
+    id: 27,
+    rubies: 170,
+    goals: [
+      { kind: 'clue', id: 20 },
+      { kind: 'explore', zone: 0 },
+      { kind: 'beast', id: 2 },
+      { kind: 'build', site: 20 },
+      { kind: 'stat', key: 'gold', need: 150 },
+      { kind: 'stat', key: 'ingot', need: 50 },
+    ],
+  },
+  // Глава 28: пернатые соседи. Добраться до острова и встретить короля, помочь запасами (со склада, у короля), починить три постройки,
+  // отбить волков и заключить торговое соглашение (его читает торговля ратуши).
+  {
+    id: 28,
+    rubies: 180,
+    goals: [
+      { kind: 'clue', id: 21 },
+      { kind: 'meet' },
+      { kind: 'deliver', res: 'w', need: 200 },
+      { kind: 'deliver', res: 's', need: 150 },
+      { kind: 'deliver', res: 'f', need: 150 },
+      { kind: 'deliver', res: 'i', need: 30 },
+      { kind: 'repair', need: 3 },
+      { kind: 'defend' },
+      { kind: 'pact' },
+    ],
+  },
+  // Глава 29: следы исчезнувших. Добраться до древнего острова, осмотреть руины, найти три таблички (завал, механизм, стражи), решить загадки,
+  // расшифровать послание у алтаря и открыть ворота храма. Подземный храм - глава 30.
+  {
+    id: 29,
+    rubies: 190,
+    goals: [
+      { kind: 'clue', id: 22 },
+      { kind: 'ruins' },
+      { kind: 'tablets', need: 3 },
+      { kind: 'riddles' },
+      { kind: 'decipher' },
+      { kind: 'temple' },
+    ],
+  },
+  {
+    id: 30,
+    rubies: 300,
+    goals: [
+      { kind: 'templeStage', section: 1 },
+      { kind: 'templeStage', section: 2 },
+      { kind: 'templeStage', section: 3 },
+      { kind: 'templeStage', section: 4 },
+      { kind: 'templeStage', section: 5 },
+      { kind: 'beast', id: 3 },
+      { kind: 'crown' },
+    ],
+  },
 ];
 /** Сколько глав в кампании целиком (остальные добавляются этапами 3Б, 3В и 4). */
 export const CAMPAIGN_TOTAL = 30;
@@ -703,6 +844,14 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   m: { unlockChapter: 2 },
   x: { unlockChapter: 2 },
   z: { unlockChapter: 2 },
+  /** Аптекарская лавка (с главы 26): лечебные травы, бинт, лечебный отвар, аптечка. */
+  H: { unlockChapter: 26 },
+  Y: { unlockChapter: 26 },
+  D: { unlockChapter: 26 },
+  K: { unlockChapter: 26 },
+  /** Глава 27: золотая руда и золотые слитки (плавильня). В обмене на рынке и рубинах не участвуют. */
+  G: { unlockChapter: 27 },
+  B: { unlockChapter: 27 },
 };
 export const WATER_CODE = 'q';
 
@@ -712,8 +861,8 @@ export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
 export const STORAGE_BAG_LEVELS = 3;
 
 /** Категории склада (показ): код -> категория. Неизвестные новые коды попадают в «редкие». */
-export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare';
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build' };
+export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare' | 'medicine' | 'metal';
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build', H: 'plants', Y: 'medicine', D: 'medicine', K: 'medicine', G: 'metal', B: 'metal' };
 
 /** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
 export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
@@ -753,6 +902,9 @@ export const SOLID_RADIUS: Record<BuildingType, number> = {
   dock: 30,
   garden: 40,
   armory: 66,
+  apothecary: 66,
+  townhall: 100,
+  smelter: 72,
 };
 
 /** Режим гри: одиночна (один гравець) або кооператив (двоє). */
@@ -805,6 +957,12 @@ export const LANDINGS: readonly Landing[] = [
   { id: 7, territory: 6, edge: 's', at: 2800 },
   { id: 8, territory: 7, edge: 'e', at: 3000 },
   { id: 9, territory: 8, edge: 'w', at: 3760 },
+  /** Горный остров (глава 27): причал на южном берегу, прямая тропа ведёт на север к шахте. */
+  { id: 10, territory: 10, edge: 's', at: 2820 },
+  /** Остров курочек (глава 28): причал на западном берегу, дорога ведёт на восток к рынку и замку. */
+  { id: 11, territory: 11, edge: 'w', at: 1680 },
+  /** Древний остров (глава 29): причал на западном берегу, каменная дорога ведёт на восток к площади. */
+  { id: 12, territory: 12, edge: 'w', at: 1680 },
 ];
 /** Причал: настил идёт от берега в воду вдоль оси y (x = `x`), по нему можно ходить (см. `walkRects`). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
@@ -925,6 +1083,12 @@ export const CLUES: readonly { id: number; chapter: number; x: number; y: number
   { id: 17, chapter: 23, x: 1570, y: 3820, r: 110 },
   { id: 18, chapter: 23, x: 1540, y: 3900, r: 120 },
   { id: 19, chapter: 24, x: 1500, y: 4260, r: 150 },
+  // глава 27: вход в заброшенную шахту на горном острове
+  { id: 20, chapter: 27, x: 2810, y: 1838, r: 120 },
+  // глава 28: берег королевства курочек (причал и начало дороги)
+  { id: 21, chapter: 28, x: 3440, y: 1680, r: 150 },
+  // глава 29: берег древнего острова (причал и начало каменной дороги)
+  { id: 22, chapter: 29, x: 4440, y: 1680, r: 150 },
 ];
 /** Расстояние от точки до ближайшего канала (0 - внутри). */
 export function distToWater(x: number, y: number): number {
@@ -984,11 +1148,13 @@ export const GARDEN = {
   /** Сколько мс грядка остаётся политой. */
   wetMs: 60_000,
   /** Время роста до урожая (мс «мокрого» времени): морковь, картофель, помидоры. */
-  growMs: [0, 150_000, 210_000, 270_000] as readonly number[],
+  growMs: [0, 150_000, 210_000, 270_000, 180_000] as readonly number[],
   /** Урожай и возврат семян за грядку: [урожай, семена]. */
-  yield: [0, [3, 1], [4, 1], [3, 2]] as readonly (number | readonly number[])[],
-  /** Коды урожая: 1 морковь v, 2 картофель t, 3 помидоры d. */
-  crop: ['', 'v', 't', 'd'] as readonly string[],
+  yield: [0, [3, 1], [4, 1], [3, 2], [3, 1]] as readonly (number | readonly number[])[],
+  /** Коды урожая: 1 морковь v, 2 картофель t, 3 помидоры d, 4 лечебные травы H (с главы 26). */
+  crop: ['', 'v', 't', 'd', 'H'] as readonly string[],
+  /** Последняя культура, доступная в главе: травы появляются вместе с аптекарской лавкой. */
+  herbCrop: 4,
   /** Семена даются бесплатно из «ящика», только если их нет ни у игроков, ни на складе, и нет посаженного. */
   freeSeeds: 3,
   /** Шерсть: сколько единиц даёт стрижка и через сколько мс отрастает. */
@@ -1153,3 +1319,615 @@ export const RECIPES: readonly RecipeDef[] = [
   { id: 1, code: 'm', needsPot: true, ms: 15_000, heal: 3, inputs: [{ codes: FISH_CODES, n: 1 }, { codes: ['q'], n: 1 }] },
   { id: 2, code: 'x', needsPot: true, ms: 25_000, heal: 5, inputs: [{ codes: FISH_CODES, n: 2 }, { codes: ['t'], n: 1 }, { codes: ['v'], n: 1 }, { codes: ['q'], n: 1 }] },
 ];
+
+/** Лечебные травы: возобновляемые места на лугах, у деревьев и берегов (детерминированно от seed). Срезанная трава отрастает через regrowMs. */
+export const HERB = { count: 14, regrowMs: 150_000, unlockChapter: 26, code: 'H' } as const;
+
+/**
+ * Аптекарская лавка: лекарства. Рецепт берёт ингредиенты с общего склада сразу на всю партию (атомарно), изготовление идёт по очереди
+ * по игровому времени комнаты, готовое лежит в лавке, пока его не заберут в рюкзак или не отправят на склад.
+ * Лечение в половинках сердец (у игрока 10, у взрослого жителя 4, у малыша 2).
+ */
+export interface MedicineDef {
+  id: number;
+  code: string;
+  ms: number;
+  heal: number;
+  inputs: Record<string, number>;
+}
+export const MEDICINES: readonly MedicineDef[] = [
+  { id: 0, code: 'Y', ms: 5_000, heal: 2, inputs: { l: 2 } },
+  { id: 1, code: 'D', ms: 15_000, heal: 4, inputs: { H: 3, q: 1 } },
+  { id: 2, code: 'K', ms: 10_000, heal: 8, inputs: { Y: 2, D: 1 } },
+];
+/** Код лекарства -> лечение (половинки сердец). */
+export const MEDICINE_HEAL: Record<string, number> = Object.fromEntries(MEDICINES.map((m) => [m.code, m.heal]));
+/** Очередь лавки: единиц в очереди не больше queueMax, готовых каждого вида не больше readyMax, за раз заказывают до maxBatch. */
+export const APOTHECARY = { queueMax: 20, readyMax: 50, maxBatch: 10 } as const;
+
+/** Глава 27: горный остров. `entrance` - вход в шахту (точка взаимодействия этапа 2б, `r` - радиус); подход с южного причала по тропе. */
+export const MOUNTAIN = { territory: 10, chapter: 27 } as const;
+export const MINE_ENTRANCE = { x: 2810, y: 1838, r: 78 } as const;
+
+/**
+ * Золотые месторождения. Добываются киркой (не ниже `pickLevel`), общий интервал удара медленнее руды (`swingMul`).
+ * Запас месторождения `cap`; единицы возвращаются по одной раз в `regenMs` (заметно медленнее камня и железа), пока запас не полон.
+ * Месторождения шахты (`area: 'mine'`) закрыты, пока флаг королевства `mineOpen` не выставлен (этап 2б).
+ */
+export const GOLD = { chapter: 27, regenMs: 240_000, swingMul: 1.5, pickLevel: 1, code: 'G', ingot: 'B' } as const;
+export interface GoldSpot {
+  x: number;
+  y: number;
+  area: 'surface' | 'mine';
+  /** Запас месторождения (единиц руды). */
+  cap: number;
+}
+/** Новые месторождения - только в конец (в сохранении запас лежит по индексу). Шахтные добавляет этап 2б. */
+export const GOLD_SPOTS: readonly GoldSpot[] = [
+  { x: 2690, y: 1900, area: 'surface', cap: 4 },
+  { x: 2938, y: 1892, area: 'surface', cap: 4 },
+  { x: 2612, y: 2004, area: 'surface', cap: 4 },
+  { x: 3020, y: 1990, area: 'surface', cap: 4 },
+  { x: 2700, y: 2132, area: 'surface', cap: 4 },
+  { x: 2952, y: 2150, area: 'surface', cap: 4 },
+  // этап 2б: шахта (доступны после победы над пещерным медведем, `mineOpen`)
+  { x: 4770, y: 412, area: 'mine', cap: 5 },
+  { x: 4900, y: 676, area: 'mine', cap: 5 },
+  { x: 5200, y: 486, area: 'mine', cap: 5 },
+  { x: 5400, y: 292, area: 'mine', cap: 6 },
+  { x: 5560, y: 280, area: 'mine', cap: 6 },
+  { x: 5770, y: 320, area: 'mine', cap: 6 },
+  { x: 5400, y: 670, area: 'mine', cap: 6 },
+  { x: 5600, y: 684, area: 'mine', cap: 6 },
+  { x: 5770, y: 660, area: 'mine', cap: 6 },
+  { x: 4300, y: 540, area: 'mine', cap: 4 },
+];
+export const goldSpots = (): readonly GoldSpot[] => GOLD_SPOTS;
+/** Предел числа месторождений (проверка при загрузке сохранения). */
+export const GOLD_MAX_SPOTS = 40;
+
+/**
+ * Плавильня: 3 золотой руды + 2 дерева (топливо) -> 1 слиток. Заказ списывает ингредиенты на всю партию со склада сразу (атомарно),
+ * плавка идёт по игровому времени комнаты; готовые слитки лежат в плавильне, пока их не заберут в рюкзак или не отправят на склад.
+ */
+export const SMELTER = { ms: 12_000, ore: 3, fuel: 2, queueMax: 20, readyMax: 50, maxBatch: 10 } as const;
+
+/** Съедобный код склада (для цели `have` «еда»): то же правило, что у запасов в дорогу (`provisions`). Вода не считается. */
+export const isFoodCode = (code: string): boolean => code !== 'q' && (code in NEEDS.foodGain || code in FRUIT_HEAL);
+
+/** Цена здания, строящегося со склада, в кодах предметов: ресурсы `cost` + `extra` (шерсть). Множитель режима применяет вызывающий через `scaled`. */
+export function siteCostCodes(def: SiteDef): [string, number][] {
+  const base = (Object.entries(def.cost) as [ResType, number][]).map(([t, n]) => [RES_CODE[t], n] as [string, number]);
+  return [...base, ...Object.entries(def.extra ?? {})];
+}
+/** Здания, которые строятся не доставкой в рюкзаке, а разовой оплатой со склада (кнопка у площадки). */
+export const STORE_BUILT: readonly BuildingType[] = ['townhall', 'smelter'];
+
+/**
+ * Сюжетные диалоги (каркас для глав 26-30). Диалог = флаг королевства с тем же id (бит в `lore`, не больше 30): сервер выставляет флаг один раз
+ * (`fireStory`), шлёт событие `Dg` и помнит, кто из игроков диалог уже закрыл (`ds` у игрока). Тексты - на клиенте: kingdom.dialogs.<key>.name / .<n>.
+ * Новые диалоги - только в конец. Зеркало: DIALOGS в kingdomMap.ts.
+ */
+export interface DialogDef {
+  id: number;
+  key: string;
+  /** Кто говорит (для портрета): traveler. */
+  speaker: string;
+  /** Сколько реплик. */
+  lines: number;
+}
+export const DIALOGS: readonly DialogDef[] = [
+  /** Глава 26: путешественник у Великой ратуши рассказывает о заброшенной золотой шахте. */
+  { id: 0, key: 'traveler', speaker: 'traveler', lines: 4 },
+  /** Глава 27: первый вход в шахту. */
+  { id: 1, key: 'mineEnter', speaker: 'traveler', lines: 3 },
+  /** Глава 27: пещерный медведь побеждён, шахта открыта для добычи. */
+  { id: 2, key: 'bearDown', speaker: 'traveler', lines: 3 },
+  /** Глава 27 завершена: соседнее королевство интересуется золотом. */
+  { id: 3, key: 'neighbors', speaker: 'traveler', lines: 4 },
+  /** Глава 28: король курочек при первой встрече (настороженно, но предлагает сотрудничество). */
+  { id: 4, key: 'henMeet', speaker: 'king-hen', lines: 4 },
+  /** Глава 28: король описывает беды поселения (запасы, постройки, волки); наступает после того, как кто-то закрыл первую встречу. */
+  { id: 5, key: 'henProblems', speaker: 'king-hen', lines: 4 },
+  /** Глава 28: помощь оказана, король заключает торговое соглашение (флаг `tradePact`). */
+  { id: 6, key: 'henPact', speaker: 'king-hen', lines: 4 },
+  /** Глава 28: легенда о древних; наступает после того, как кто-то закрыл диалог соглашения. */
+  { id: 7, key: 'henLegend', speaker: 'king-hen', lines: 4 },
+  /** Глава 29: послание расшифровано (три таблички соединены на алтаре): рассказ о храме и его стражах. */
+  { id: 8, key: 'ancientDecipher', speaker: 'ancient', lines: 5 },
+  /** Глава 29: ворота храма разошлись. */
+  { id: 9, key: 'ancientTemple', speaker: 'ancient', lines: 3 },
+  /** Глава 29 завершена: путешественник подводит итог и указывает на подземелье под храмом. */
+  { id: 10, key: 'ancientEnd', speaker: 'traveler', lines: 4 },
+  { id: 11, key: 'templeEntry', speaker: 'ancient', lines: 2 },
+  { id: 12, key: 'templeHall', speaker: 'ancient', lines: 2 },
+  { id: 13, key: 'ancientFinale', speaker: 'traveler', lines: 5 },
+];
+export const DIALOG_MAX = 30;
+/** Маска всех известных диалогов. */
+export const DIALOG_MASK = DIALOGS.reduce((m, d) => m | (1 << d.id), 0);
+/** Диалоги, привязанные к состоянию мира: id -> условие по зданиям (см. `stepStory` в комнате). */
+export const DIALOG_TRAVELER = 0;
+export const DIALOG_MINE_ENTER = 1;
+export const DIALOG_BEAR_DOWN = 2;
+export const DIALOG_NEIGHBORS = 3;
+export const DIALOG_HEN_MEET = 4;
+export const DIALOG_HEN_PROBLEMS = 5;
+export const DIALOG_HEN_PACT = 6;
+export const DIALOG_HEN_LEGEND = 7;
+export const DIALOG_ANCIENT_DECIPHER = 8;
+export const DIALOG_ANCIENT_TEMPLE = 9;
+export const DIALOG_ANCIENT_END = 10;
+
+// ------------------------------------------------------------------------------------------------ интерьерные зоны (шахта, позже храм)
+
+/**
+ * Интерьерная зона: отдельная локация далеко за пределами карты (координаты не пересекаются ни с чем), в которую игрока переносит вход.
+ * Участки открываются последовательно (`open`: войти в круг `trigger` или осмотреть точку `inspect`), состояние хранится битовыми масками
+ * (`zones[i] = [открытые участки, осмотренные точки]`). Смерть возвращает на контрольную точку последнего открытого участка.
+ * Глава 30 (храм) добавляет запись в конец `INTERIORS` и пользуется теми же функциями (kingdom.interior.ts): код комнаты не копируется.
+ */
+export interface InteriorSection {
+  id: number;
+  /** Область ходьбы участка (целиком открывается вместе с участком; первый прямоугольник - проход из предыдущего участка). */
+  walk: readonly Rect[];
+  /** Чем открывается участок; null - открыт всегда (первый). */
+  open: null | { kind: 'trigger'; x: number; y: number; r: number } | { kind: 'inspect'; point: number } | { kind: 'all'; points: readonly number[] };
+  /** Закрытые проходы внутри участка (решётки): прямоугольник становится проходимым, когда осмотрена точка `point`. */
+  gates?: readonly { rect: Rect; point: number }[];
+  /** Контрольная точка: куда возвращает смерть, пока это последний открытый участок. */
+  checkpoint: { x: number; y: number };
+  /** Гулкость эха 0..1 (звук). */
+  reverb: number;
+}
+export interface InteriorPoint {
+  id: number;
+  section: number;
+  x: number;
+  y: number;
+  /** Дальность осмотра. */
+  r: number;
+  /**
+   * Вид для рисунка и действия: шахта - tool, lever, cart, journal, drill; храм - fresco, statue, pedestal (кристальный постамент), chest (сундук, награда),
+   * slab (скрытая плита тайной комнаты), lore (надпись), lever (рычаг решётки), seal (печать центрального зала, нужна победа над охраной), gate (врата финального зала).
+   */
+  kind: string;
+}
+export interface InteriorDef {
+  id: number;
+  /** Ключ локализации: kingdom.interior.<key>.*. */
+  key: string;
+  chapter: number;
+  /** Вход снаружи и точка, куда выходит игрок. */
+  entrance: { x: number; y: number; r: number; out: { x: number; y: number } };
+  /** Куда переносит вход и где находится выход (круг). */
+  spawn: { x: number; y: number };
+  exit: { x: number; y: number; r: number };
+  sections: readonly InteriorSection[];
+  points: readonly InteriorPoint[];
+  /** Радиус света фонаря вокруг игрока (мир), глубина тьмы 0..1. */
+  light: number;
+  dark: number;
+  /** Дальность, с которой разрешено нажать «войти/выйти/осмотреть» сверх радиуса. */
+  reach: number;
+  /** Вход открыт только при условии (храм: ворота острова открыты, `templeOpen`). */
+  needs?: 'templeOpen';
+}
+export const INTERIOR_MAX = 8;
+export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
+export const TEMPLE_ZONE = 1;
+export const INTERIORS: readonly InteriorDef[] = [
+  {
+    id: 0,
+    key: 'mine',
+    chapter: 27,
+    entrance: { ...MINE_ENTRANCE, out: { x: 2810, y: 1930 } },
+    spawn: { x: 4270, y: 450 },
+    exit: { x: 4236, y: 450, r: 54 },
+    sections: [
+      // 0: у входа - рельсы, брошенная кирка, рычаг затвора
+      { id: 0, walk: [{ x0: 4200, y0: 340, x1: 4640, y1: 560 }], open: null, checkpoint: { x: 4300, y: 450 }, reverb: 0.25 },
+      // 1: тоннели с вагонетками; открывает рычаг затвора (точка 1)
+      { id: 1, walk: [{ x0: 4620, y0: 410, x1: 4720, y1: 490 }, { x0: 4700, y0: 380, x1: 5120, y1: 520 }, { x0: 4840, y0: 500, x1: 4980, y1: 700 }, { x0: 5100, y0: 400, x1: 5320, y1: 500 }], open: { kind: 'inspect', point: 1 }, checkpoint: { x: 4700, y: 450 }, reverb: 0.55 },
+      // 2: зал кристаллов с золотыми месторождениями; открывает проход, когда дойдёшь до обвалившейся крепи
+      { id: 2, walk: [{ x0: 5300, y0: 410, x1: 5360, y1: 490 }, { x0: 5340, y0: 250, x1: 5800, y1: 700 }], open: { kind: 'trigger', x: 5290, y: 450, r: 60 }, checkpoint: { x: 5380, y: 470 }, reverb: 0.85 },
+      // 3: каверна медведя; открывает лебёдка в конце зала (точка 5)
+      { id: 3, walk: [{ x0: 5780, y0: 430, x1: 5880, y1: 530 }, { x0: 5860, y0: 290, x1: 6420, y1: 770 }], open: { kind: 'inspect', point: 5 }, checkpoint: { x: 5900, y: 480 }, reverb: 1 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 4380, y: 372, r: 72, kind: 'tool' },
+      { id: 1, section: 0, x: 4590, y: 450, r: 72, kind: 'lever' },
+      { id: 2, section: 1, x: 4910, y: 650, r: 72, kind: 'cart' },
+      { id: 3, section: 1, x: 5030, y: 410, r: 72, kind: 'drill' },
+      { id: 4, section: 2, x: 5430, y: 330, r: 72, kind: 'journal' },
+      { id: 5, section: 2, x: 5710, y: 470, r: 72, kind: 'lever' },
+    ],
+    light: 190,
+    dark: 0.93,
+    reach: 30,
+  },
+  // Глава 30: подземный храм. Шесть последовательных участков (x 5600..8960, y 780..1270; не пересекаются ни с картой, ни с шахтой, вне разлива реки).
+  // Глава 30: подземный храм. Шесть последовательных участков (x 5600..8960, y 780..1270; не пересекаются ни с картой, ни с шахтой, вне разлива реки).
+  {
+    id: 1,
+    key: 'temple',
+    chapter: 30,
+    needs: 'templeOpen',
+    entrance: { ...TEMPLE_ENTRANCE, out: { x: 4830, y: 1492 } },
+    spawn: { x: 5660, y: 1075 },
+    exit: { x: 5626, y: 1075, r: 54 },
+    sections: [
+      // 0: первый зал: фрески и статуя; осмотреть все три - откроется зал механизмов
+      { id: 0, walk: [{ x0: 5600, y0: 960, x1: 6000, y1: 1190 }], open: null, checkpoint: { x: 5700, y: 1075 }, reverb: 0.5 },
+      // 1: зал механизмов: три кристальных постамента; тайная комната за скрытой плитой (точка 7)
+      {
+        id: 1,
+        walk: [{ x0: 5980, y0: 1040, x1: 6080, y1: 1110 }, { x0: 6060, y0: 940, x1: 6460, y1: 1210 }, { x0: 6200, y0: 820, x1: 6340, y1: 925 }],
+        gates: [{ rect: { x0: 6230, y0: 920, x1: 6310, y1: 946 }, point: 7 }],
+        open: { kind: 'all', points: [0, 1, 2] },
+        checkpoint: { x: 6110, y: 1075 },
+        reverb: 0.7,
+      },
+      // 2: коридор ловушек: плиты с шипами, пропасть с мостом, решётка (рычаг, точка 10); открывается, когда активированы все три постамента
+      {
+        id: 2,
+        walk: [{ x0: 6440, y0: 1040, x1: 6540, y1: 1110 }, { x0: 6520, y0: 990, x1: 6700, y1: 1160 }, { x0: 6680, y0: 990, x1: 6880, y1: 1160 }, { x0: 6860, y0: 990, x1: 7030, y1: 1160 }, { x0: 7050, y0: 990, x1: 7260, y1: 1160 }],
+        gates: [{ rect: { x0: 7028, y0: 990, x1: 7052, y1: 1160 }, point: 10 }],
+        open: { kind: 'all', points: [3, 4, 5] },
+        checkpoint: { x: 6560, y: 1075 },
+        reverb: 0.85,
+      },
+      // 3: покои стражей: открывается, когда дойдёшь до конца коридора; точка 12 - печать центрального зала (нужна победа над охраной)
+      { id: 3, walk: [{ x0: 7230, y0: 1040, x1: 7330, y1: 1110 }, { x0: 7300, y0: 930, x1: 7700, y1: 1220 }], open: { kind: 'trigger', x: 7250, y: 1075, r: 30 }, checkpoint: { x: 7320, y: 1075 }, reverb: 1 },
+      // 4: центральный зал: колонны, статуи, две пропасти с мостами; тайная комната за плитой (точка 15)
+      {
+        id: 4,
+        walk: [{ x0: 7680, y0: 1040, x1: 7780, y1: 1110 }, { x0: 7760, y0: 900, x1: 8300, y1: 1250 }, { x0: 8210, y0: 780, x1: 8290, y1: 860 }],
+        gates: [{ rect: { x0: 8220, y0: 856, x1: 8280, y1: 904 }, point: 15 }],
+        open: { kind: 'inspect', point: 12 },
+        checkpoint: { x: 7800, y: 1075 },
+        reverb: 1,
+      },
+      // 5: финальный зал: только вход, арена и алтарь (бой с хранителем - следующий этап); открывают врата (точка 18)
+      { id: 5, walk: [{ x0: 8280, y0: 1040, x1: 8380, y1: 1110 }, { x0: 8360, y0: 900, x1: 8960, y1: 1250 }], open: { kind: 'inspect', point: 18 }, checkpoint: { x: 8420, y: 1075 }, reverb: 1 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 5720, y: 975, r: 72, kind: 'fresco' },
+      { id: 1, section: 0, x: 5800, y: 1182, r: 72, kind: 'statue' },
+      { id: 2, section: 0, x: 5920, y: 975, r: 72, kind: 'fresco' },
+      { id: 3, section: 1, x: 6150, y: 968, r: 64, kind: 'pedestal' },
+      { id: 4, section: 1, x: 6260, y: 1198, r: 64, kind: 'pedestal' },
+      { id: 5, section: 1, x: 6380, y: 968, r: 64, kind: 'pedestal' },
+      { id: 6, section: 1, x: 6430, y: 1195, r: 40, kind: 'chest' },
+      { id: 7, section: 1, x: 6190, y: 958, r: 50, kind: 'slab' },
+      { id: 8, section: 1, x: 6245, y: 838, r: 40, kind: 'chest' },
+      { id: 9, section: 1, x: 6310, y: 838, r: 40, kind: 'lore' },
+      { id: 10, section: 2, x: 7000, y: 1002, r: 60, kind: 'lever' },
+      { id: 11, section: 2, x: 7005, y: 1148, r: 40, kind: 'chest' },
+      { id: 12, section: 3, x: 7640, y: 1075, r: 72, kind: 'seal' },
+      { id: 13, section: 3, x: 7660, y: 950, r: 40, kind: 'chest' },
+      { id: 14, section: 4, x: 7830, y: 935, r: 72, kind: 'statue' },
+      { id: 15, section: 4, x: 8240, y: 925, r: 50, kind: 'slab' },
+      { id: 16, section: 4, x: 8265, y: 805, r: 40, kind: 'chest' },
+      { id: 17, section: 4, x: 8225, y: 800, r: 36, kind: 'lore' },
+      { id: 18, section: 4, x: 8262, y: 1075, r: 72, kind: 'gate' },
+      { id: 19, section: 5, x: 8515, y: 966, r: 38, kind: 'ward' },
+      { id: 20, section: 5, x: 8825, y: 966, r: 38, kind: 'ward' },
+      { id: 21, section: 5, x: 8765, y: 1190, r: 38, kind: 'ward' },
+      { id: 22, section: 5, x: 8660, y: 1075, r: 42, kind: 'altar' },
+      { id: 23, section: 4, x: 7860, y: 1200, r: 44, kind: 'armor' },
+    ],
+    light: 200,
+    dark: 0.95,
+    reach: 30,
+  },
+];
+
+// ------------------------------------------------------------------------------------------------ глава 30: подземный храм
+
+/**
+ * Подземный храм (интерьер 1). Маски зоны хранят открытые участки и осмотренные точки.
+ * Сервер и клиент используют одинаковые функции для цикла ловушек и геометрии пропастей.
+ * Зеркало: TEMPLE в kingdomMap.ts.
+ */
+export const TEMPLE = {
+  id: 1,
+  chapter: 30,
+  /** Урон в половинках сердец. Падение оставляет не меньше одного. */
+  trapDmg: 2,
+  fallDmg: 1,
+  /** Цикл ловушки: покой, предупреждение (вспышка символа ~1 с), шипы (мс); период = сумма. */
+  trap: { idleMs: 2400, teleMs: 1000, activeMs: 800 },
+} as const;
+export const TEMPLE_PERIOD = TEMPLE.trap.idleMs + TEMPLE.trap.teleMs + TEMPLE.trap.activeMs;
+/** Плиты-ловушки (круглые, центр и радиус; сдвиг фазы `off` мс). Четыре пары перекрывают коридор по ширине. */
+export const TEMPLE_TRAPS: readonly { id: number; x: number; y: number; r: number; off: number }[] = [
+  { id: 0, x: 6610, y: 1032, r: 50, off: 0 },
+  { id: 1, x: 6610, y: 1118, r: 50, off: 0 },
+  { id: 2, x: 6930, y: 1032, r: 50, off: 1400 },
+  { id: 3, x: 6930, y: 1118, r: 50, off: 1400 },
+  { id: 4, x: 7080, y: 1032, r: 46, off: 2800 },
+  { id: 5, x: 7080, y: 1118, r: 46, off: 2800 },
+];
+/** Пропасти (падение) и мосты через них (безопасная полоса). Мост перекрывает пропасть по длине. */
+export const TEMPLE_PITS: readonly Rect[] = [
+  { x0: 6700, y0: 990, x1: 6860, y1: 1160 },
+  { x0: 7140, y0: 990, x1: 7210, y1: 1160 },
+  { x0: 7900, y0: 900, x1: 8010, y1: 1250 },
+  { x0: 8100, y0: 900, x1: 8180, y1: 1250 },
+];
+export const TEMPLE_BRIDGES: readonly Rect[] = [
+  { x0: 6700, y0: 1050, x1: 6860, y1: 1100 },
+  { x0: 7140, y0: 1050, x1: 7210, y1: 1100 },
+  { x0: 7900, y0: 1050, x1: 8010, y1: 1100 },
+  { x0: 8100, y0: 1050, x1: 8180, y1: 1100 },
+];
+/** Состояние ловушки в момент `t` (время комнаты, мс): 0 покой, 1 предупреждение, 2 шипы. */
+export function trapState(off: number, t: number): 0 | 1 | 2 {
+  const ph = (((t + off) % TEMPLE_PERIOD) + TEMPLE_PERIOD) % TEMPLE_PERIOD;
+  const T = TEMPLE.trap;
+  return ph < T.idleMs ? 0 : ph < T.idleMs + T.teleMs ? 1 : 2;
+}
+/** Точка над пропастью (не на мосту); `margin` расширяет пропасть (для безопасной позиции возврата). */
+export function pitAt(x: number, y: number, margin = 0): boolean {
+  for (const r of TEMPLE_PITS) {
+    if (x < r.x0 - margin || x > r.x1 + margin || y < r.y0 - margin || y > r.y1 + margin) continue;
+    if (TEMPLE_BRIDGES.some((b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1)) continue;
+    return true;
+  }
+  return false;
+}
+/** Охрана центрального зала (участок 3): фиксированная волна, просыпается, когда игрок заходит глубже `awakeX`. 2 голем, 3 часовой. */
+export const TEMPLE_GUARDS = {
+  awakeX: 7400,
+  kinds: [3, 3, 2, 3, 3, 2] as readonly number[],
+  spots: [{ x: 7560, y: 960 }, { x: 7560, y: 1190 }, { x: 7610, y: 1075 }, { x: 7480, y: 1000 }, { x: 7480, y: 1150 }, { x: 7620, y: 1000 }] as readonly { x: number; y: number }[],
+} as const;
+/** Сколько охранников в волне храма (в одиночной игре меньше). */
+export function templeGuardCount(solo: boolean): number {
+  const n = TEMPLE_GUARDS.kinds.length;
+  return solo ? Math.max(2, Math.ceil(n * SOLO.wolfMaxMul)) : n;
+}
+/** Награды сундуков: точка -> [код предмета, число]. Предметы существующие: бинты, аптечки, стрелы (склад), железо, камень, кристаллы. Выдаются однократно (точка осмотрена). */
+export const TEMPLE_CHESTS: Record<number, readonly (readonly [string, number])[]> = {
+  6: [['Y', 2], ['s', 4]],
+  8: [['K', 1], ['c', 2]],
+  11: [['n', 8], ['i', 3]],
+  13: [['Y', 2], ['i', 4]],
+  16: [['K', 1], ['c', 3], ['n', 6]],
+};
+/** Подземный финал (для следующего этапа): арена финального зала, алтарь с короной под закрытой плитой, точка появления Древнего стража. */
+export const BOSS_ARENA = { x: 8660, y: 1075, r: 170 } as const;
+export const ALTAR = { x: 8660, y: 1075 } as const;
+export const BOSS_SPAWN = { x: 8790, y: 1075 } as const;
+export const TEMPLE_WARD_FIRST = 19;
+export const TEMPLE_WARD_MASK = 7;
+export const TEMPLE_CROWN_POINT = 22;
+export const TEMPLE_BOSS_BIT = 8;
+export const TEMPLE_ARENA = { x0: 8360, y0: 900, x1: 8960, y1: 1250 } as const;
+export const TEMPLE_FINAL_LOOT = { B: 50, i: 150, s: 200 } as const;
+export const TEMPLE_GUARDIAN = {
+  hp: 350,
+  radius: 49,
+  speed: 67,
+  rageSpeed: 101,
+  shieldAt: 0.7,
+  rageAt: 0.35,
+  slash: { range: 125, arc: 125, dmg: 4 },
+  slam: { radius: 120, dmg: 3 },
+  wave: { range: 300, speed: 360, width: 25, arc: Math.PI * 0.57, dmg: 3 },
+  rocks: { radius: 55, dmg: 3 },
+  crack: { radius: 51, activeMs: 2200, dmg: 2 },
+} as const;
+
+/**
+ * Пещерные противники шахты (до победы над медведем): крыса - быстрая, кусает вплотную; летучая мышь - порхает и пикирует.
+ * Урон в половинках сердец (у игрока 10). Наград нет. Появляются только когда в шахте есть игрок, возвращаются через respawnMs до победы над боссом.
+ */
+export const CAVE_MOB = {
+  hpSolo: 0.7,
+  respawnMs: 45_000,
+  /** Вид 0 - крыса, 1 - летучая мышь. */
+  rat: { hp: 4, speed: 118, aggro: 250, leash: 420, biteRange: 30, biteMs: 1000, dmg: 1, radius: 14 },
+  bat: { hp: 3, speed: 150, aggro: 320, leash: 520, biteRange: 26, biteMs: 1500, dmg: 1, radius: 12, swoopMs: 1100 },
+  /** Места: участок, вид, координаты. */
+  spawns: [
+    { section: 0, kind: 0, x: 4420, y: 470 },
+    { section: 0, kind: 0, x: 4520, y: 380 },
+    { section: 1, kind: 0, x: 4830, y: 450 },
+    { section: 1, kind: 0, x: 4910, y: 620 },
+    { section: 1, kind: 1, x: 5010, y: 450 },
+    { section: 1, kind: 0, x: 5200, y: 450 },
+    { section: 2, kind: 1, x: 5500, y: 400 },
+    { section: 2, kind: 1, x: 5650, y: 600 },
+    { section: 2, kind: 1, x: 5460, y: 610 },
+    { section: 2, kind: 0, x: 5600, y: 330 },
+  ] as readonly { section: number; kind: number; x: number; y: number }[],
+} as const;
+
+/**
+ * Мини-босс главы 27: пещерный медведь (зверь 2). Другие повадки, чем у лесного: тяжёлые удары лапой, рывки, обвал потолка
+ * (красные круги на земле за ~1 с), вторая фаза - ярость (<50%): быстрее, обвалов больше, паузы короче. Здоровье не лечится в бою.
+ */
+export const CAVE_BEAR = {
+  hp: 180,
+  hpSolo: 0.7,
+  speed: 60,
+  enrageSpeedMul: 1.3,
+  radius: 36,
+  home: { x: 6200, y: 540 },
+  /** Просыпается, когда игрок ближе к логову; бой идёт, пока живой игрок в каверне (границы - bounds). */
+  wake: 300,
+  bounds: { x0: 5780, y0: 290, x1: 6420, y1: 770 },
+  enrageFrac: 0.5,
+  roarMs: 1200,
+  firstMs: 2000,
+  swipe: { range: 96, arc: 1.8, windupMs: 700, dmg: 3, everyMs: [0, 2600, 2000] as readonly number[] },
+  charge: { windupMs: 1000, dist: 340, ms: 420, width: 54, dmg: 3, everyMs: [0, 9500, 7000] as readonly number[], minDist: 150 },
+  /** Обвал: круги под игроками и случайные рядом, упреждение, урон по площади, число кругов по фазам (в соло не больше soloMax). */
+  rocks: { radius: 62, windupMs: 1100, dmg: 2, count: [0, 3, 5] as readonly number[], soloMax: 3, everyMs: [0, 11000, 7500] as readonly number[] },
+  resetHealPerSec: 0.1,
+} as const;
+
+// ------------------------------------------------------------------------------------------------ глава 28: королевство курочек
+
+/**
+ * Королевство курочек (территория 11). Жители-курочки на сервере не симулируются: клиент считает их позиции сам (kingdomHens.ts).
+ * Сервер знает только: короля (передача запасов и диалоги), три повреждённые постройки (ремонт), оборону и торговое соглашение.
+ * Зеркало: HEN в kingdomMap.ts.
+ */
+export const HEN = {
+  territory: 11,
+  chapter: 28,
+  /** Король курочек стоит у трона перед замком: подойти ближе `r` (+ запас `reach`) - встреча, панель помощи, начало обороны. */
+  king: { x: 4040, y: 1592, r: 140 },
+  reach: 30,
+  /** Центр поселения: сюда идут волки обороны, пока не заметили игроков. Точка оживания игроков, погибших на острове. */
+  center: { x: 3820, y: 1690 },
+  safe: { x: 3990, y: 1640 },
+  /** Сколько нужно доставить (в одиночной игре меньше: `scaled`). Порядок = `HEN_RES`. */
+  need: { w: 200, s: 150, f: 150, i: 30 } as Record<HenRes, number>,
+  /**
+   * Повреждённые постройки: рушится крыша курятника, ворота рынка и колодец. Ремонт - действие игрока рядом (кнопка «Починить»):
+   * сервер держит работу `ms` и в конце списывает материалы со склада (в одиночной игре дешевле). Отошёл или погиб - работа сорвана, ничего не списано.
+   */
+  repairs: [
+    { id: 0, x: 3950, y: 1872, r: 100 },
+    { id: 1, x: 3590, y: 1680, r: 100 },
+    { id: 2, x: 3870, y: 1752, r: 100 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+  repair: { ms: 3000, cost: { w: 10, s: 5 } as Record<string, number> },
+  /** Оборона: волны волков, число по волнам (в одиночной игре меньше: `SOLO.wolfMaxMul`), пауза перед первой волной и между ними. Курочки не гибнут. */
+  defense: {
+    waves: [3, 4, 5] as readonly number[],
+    prepMs: 6000,
+    gapMs: 8000,
+    kinds: [
+      ['normal', 'fast', 'normal'],
+      ['normal', 'fast', 'armored', 'normal'],
+      ['fast', 'armored', 'normal', 'armored', 'fast'],
+    ] as readonly (readonly WolfKind[])[],
+  },
+  /** Откуда приходят волки обороны (внутри берега: N, ЮВ, Ю). */
+  spawns: [
+    { x: 3860, y: 1370 },
+    { x: 4130, y: 1930 },
+    { x: 3740, y: 1990 },
+  ] as readonly { x: number; y: number }[],
+} as const;
+/** Порядок ресурсов помощи (индексы в строке состояния). */
+export const HEN_RES: readonly HenRes[] = ['w', 's', 'f', 'i'];
+/** Предел одной передачи (защита от мусора; реально ограничено остатком потребности). */
+export const HEN_GIVE_MAX = 500;
+
+// ------------------------------------------------------------------------------------------------ глава 29: древний остров
+
+/**
+ * Древний остров (территория 12): руины исчезнувшей цивилизации и большой закрытый храм. Всё состояние - в `PersistedRoom.anc`.
+ * Три таблички (общие сюжетные предметы королевства, маска `t`; в рюкзак и склад не попадают): 1) завал из камней (киркой), 2) древний механизм
+ * (три найденные шестерни), 3) каменные стражи площади. Загадки: каменные диски (порядок символов на фреске), нажимные плиты (порядок на колонне),
+ * механизм. Порядок и символы - константы, одинаковые для всех королевств (никакой случайности). Зеркало: ANCIENT в kingdomMap.ts.
+ *
+ * Для главы 30 (подземный храм): ворота открыты (`anc.f & 2`, `templeOpen`), точка входа - `TEMPLE_ENTRANCE`; интерьер добавляется записью в `INTERIORS`.
+ */
+export const ANCIENT = {
+  territory: 12,
+  chapter: 29,
+  reach: 30,
+  /** Оживание погибших на острове: у берега, вне радиуса пробуждения стражей. */
+  safe: { x: 4500, y: 1700 },
+  /** Расчистка завала требует кирку не ниже этого уровня и держится `clearMs` на валун. */
+  pickLevel: 1,
+  clearMs: 2200,
+  /** Валуны завала над первой табличкой. */
+  rubble: [
+    { id: 0, x: 4495, y: 1425, r: 44 },
+    { id: 1, x: 4535, y: 1415, r: 44 },
+    { id: 2, x: 4578, y: 1428, r: 44 },
+    { id: 3, x: 4508, y: 1462, r: 44 },
+    { id: 4, x: 4552, y: 1455, r: 44 },
+    { id: 5, x: 4592, y: 1470, r: 44 },
+    { id: 6, x: 4540, y: 1492, r: 44 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+  /** Где лежат таблички: за завалом, в нише механизма, на постаменте площади. */
+  tablets: [
+    { id: 0, x: 4540, y: 1380 },
+    { id: 1, x: 4745, y: 1968 },
+    { id: 2, x: 4680, y: 1730 },
+  ] as readonly { id: number; x: number; y: number }[],
+  /** Потерянные шестерни (видны на земле, подсказки - точки 1 и 6). */
+  gears: [
+    { id: 0, x: 4560, y: 1860, r: 46 },
+    { id: 1, x: 4940, y: 1930, r: 46 },
+    { id: 2, x: 5120, y: 1890, r: 46 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+  /** Древний механизм: вставка найденных шестерён; восстановлен - открывается ниша с табличкой. */
+  machine: { x: 4690, y: 1900, r: 90 },
+  /** Каменные диски: символов `symbols`, стартовое положение, верное положение (на фреске точки 4), расстановка. */
+  discs: {
+    symbols: 6,
+    start: [0, 0, 0, 0] as readonly number[],
+    solution: [3, 1, 4, 2] as readonly number[],
+    at: [{ x: 5000, y: 1680 }, { x: 5045, y: 1680 }, { x: 5090, y: 1680 }, { x: 5135, y: 1680 }] as readonly { x: number; y: number }[],
+    r: 34,
+  },
+  /** Нажимные плиты: символ плиты = её номер; верный порядок наступания (подсказка на колонне порядка, точка 3). */
+  plates: {
+    order: [2, 0, 4, 1, 3] as readonly number[],
+    at: [{ x: 4690, y: 1545 }, { x: 4755, y: 1515 }, { x: 4830, y: 1505 }, { x: 4905, y: 1515 }, { x: 4970, y: 1545 }] as readonly { x: number; y: number }[],
+    r: 30,
+  },
+  /** Алтарь: здесь соединяют таблички и расшифровывают послание. */
+  altar: { x: 5075, y: 1780, r: 80 },
+  /** Площадь стражей: пробуждаются, когда игрок ближе `awake`; волна из `kinds` (3 - сторож, 2 - голем), стоят кольцом радиуса `ring`. */
+  plaza: { x: 4680, y: 1730, awake: 150, ring: 110 },
+  guards: {
+    hpSolo: 0.7,
+    kinds: [3, 2, 3, 3, 2, 3] as readonly number[],
+    /** Сторож: быстрый каменный пёс, кусает вплотную. Голем: медленный, замах и тяжёлый удар по площади перед собой. */
+    sentinel: { hp: 6, speed: 138, aggro: 330, leash: 560, hitRange: 28, hitMs: 1100, dmg: 1, radius: 13 },
+    golem: { hp: 14, speed: 62, aggro: 330, leash: 560, hitRange: 46, hitMs: 1700, windupMs: 650, dmg: 2, radius: 22 },
+  },
+  /** Точки исследования (надписи, фреска, колонна): осмотр читает подсказку; все осмотрены - цель `ruins`. */
+  points: [
+    { id: 0, x: 4500, y: 1640, r: 60 },
+    { id: 1, x: 4600, y: 1800, r: 60 },
+    { id: 2, x: 4612, y: 1482, r: 60 },
+    { id: 3, x: 4830, y: 1590, r: 60 },
+    { id: 4, x: 5080, y: 1610, r: 70 },
+    { id: 5, x: 4620, y: 1690, r: 60 },
+    { id: 6, x: 4950, y: 1860, r: 60 },
+    { id: 7, x: 4880, y: 1475, r: 60 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+} as const;
+/** Где стоит страж номер `i` волны (по кольцу площади; в одиночной игре берутся первые). */
+export function guardSpot(i: number): { x: number; y: number } {
+  const P = ANCIENT.plaza;
+  const a = 0.5 + (i * Math.PI * 2) / ANCIENT.guards.kinds.length;
+  return { x: Math.round(P.x + Math.cos(a) * P.ring), y: Math.round(P.y + Math.sin(a) * P.ring) };
+}
+/** Сколько стражей в волне: в одиночной игре меньше (`SOLO.wolfMaxMul`). */
+export function guardCount(solo: boolean): number {
+  const n = ANCIENT.guards.kinds.length;
+  return solo ? Math.max(1, Math.ceil(n * SOLO.wolfMaxMul)) : n;
+}
+/** Табличек всего и маска всех (завал, механизм, стражи). */
+export const ANCIENT_TABLETS = 3;
+export const ANCIENT_TABLETS_MASK = 7;
+/** Вход в храм (перед воротами): ворота открывает действие `open` на этом круге; для главы 30 это точка входа в подземелье. */
+/** Основание храма (для рисования и проверок геометрии): ворота - в южной (y1) стене, по центру. */
+export const TEMPLE_BODY = { x0: 4720, y0: 1325, x1: 4940, y1: 1420, gateHalf: 38 } as const;
+/** Верно ли положение дисков. */
+export function discsSolved(d: readonly number[]): boolean {
+  return ANCIENT.discs.solution.every((v, i) => d[i] === v);
+}
+/** Номер нажимной плиты под точкой (-1 - не на плите). */
+export function plateAt(x: number, y: number): number {
+  const P = ANCIENT.plates;
+  for (let i = 0; i < P.at.length; i++) if (Math.hypot(x - P.at[i].x, y - P.at[i].y) <= P.r) return i;
+  return -1;
+}
+/** Маска всех шестерён и валунов. */
+export const ANCIENT_GEARS_MASK = (1 << ANCIENT.gears.length) - 1;
+export const ANCIENT_RUBBLE_MASK = (1 << ANCIENT.rubble.length) - 1;
+export const ANCIENT_POINTS_MASK = (1 << ANCIENT.points.length) - 1;

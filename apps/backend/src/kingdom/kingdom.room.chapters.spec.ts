@@ -244,6 +244,6 @@ describe('глави 2-6', () => {
     expect(generateMap(4242).nodes.slice(0, LEGACY_NODE_COUNT).every((n) => n.t === 0)).toBe(true);
     const back = JSON.parse(JSON.stringify(r.serialize()));
     expect(KingdomRoom.restore(back).sites.map((s) => s.level)).toEqual(r.sites.map((s) => s.level));
-    expect(TERRITORIES.length).toBe(10);
+    expect(TERRITORIES.length).toBeGreaterThanOrEqual(12);
   });
 });

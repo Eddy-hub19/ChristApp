@@ -1,11 +1,16 @@
 /** Звуки медведя, короля лисиц и крепости: короткий синтез на Web Audio (без файлов), позиционные. */
 import { spatialMix } from "./kingdomAmbience";
+import { cave, zoneReverb } from "./kingdomMountainSound";
 import { playSynth, sample, audioReady, soundSettings, type Sfx } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
 
-export type BeastSfx = "bearRoar" | "bearStep" | "bearSwipe" | "bearSlam" | "kingLaugh" | "kingRoar" | "kingStep" | "kingSlash" | "kingDash" | "kingTrap" | "kingThrow" | "foxShield" | "archerShot" | "gateOpen" | "cageOpen" | "torch";
+export type BeastSfx = "guardianWake" | "guardianWindup" | "guardianImpact" | "guardianWard" | "bearRoar" | "bearStep" | "bearSwipe" | "bearSlam" | "kingLaugh" | "kingRoar" | "kingStep" | "kingSlash" | "kingDash" | "kingTrap" | "kingThrow" | "foxShield" | "archerShot" | "gateOpen" | "cageOpen" | "torch" | "caveRoar" | "caveStep" | "caveSwipe" | "caveCharge" | "rockWarn" | "rockfall" | "zoneEnter" | "inspect" | "ratBite" | "ratHurt" | "batBite" | "batHurt" | "batScreech";
 /** Дальность слышимости и минимальная пауза между одинаковыми звуками (мс). */
 const SPEC: Record<BeastSfx, { range: number; gap: number; vol: number }> = {
+  guardianWake: { range: 1200, gap: 420, vol: 0.84 },
+  guardianWindup: { range: 780, gap: 230, vol: 0.68 },
+  guardianImpact: { range: 850, gap: 150, vol: 0.83 },
+  guardianWard: { range: 650, gap: 230, vol: 0.64 },
   bearRoar: { range: 1500, gap: 600, vol: 1 },
   bearStep: { range: 600, gap: 200, vol: 0.8 },
   bearSwipe: { range: 800, gap: 200, vol: 0.9 },
@@ -22,6 +27,19 @@ const SPEC: Record<BeastSfx, { range: number; gap: number; vol: number }> = {
   gateOpen: { range: 1400, gap: 500, vol: 1 },
   cageOpen: { range: 1000, gap: 300, vol: 0.9 },
   torch: { range: 420, gap: 150, vol: 0.5 },
+  caveRoar: { range: 1500, gap: 600, vol: 1 },
+  caveStep: { range: 650, gap: 220, vol: 0.9 },
+  caveSwipe: { range: 800, gap: 200, vol: 0.95 },
+  caveCharge: { range: 1000, gap: 200, vol: 0.9 },
+  rockWarn: { range: 1000, gap: 250, vol: 0.5 },
+  rockfall: { range: 1400, gap: 150, vol: 1 },
+  zoneEnter: { range: 2000, gap: 800, vol: 0.7 },
+  inspect: { range: 600, gap: 200, vol: 0.6 },
+  ratBite: { range: 500, gap: 120, vol: 0.5 },
+  ratHurt: { range: 500, gap: 80, vol: 0.5 },
+  batBite: { range: 500, gap: 120, vol: 0.5 },
+  batHurt: { range: 500, gap: 80, vol: 0.5 },
+  batScreech: { range: 600, gap: 200, vol: 0.45 },
 };
 const last: Partial<Record<BeastSfx, number>> = {};
 
@@ -69,6 +87,23 @@ function hiss(c: AudioContext, out: AudioNode, kind: BiquadFilterType, freq: num
 
 function draw(name: BeastSfx, c: AudioContext, out: AudioNode) {
   switch (name) {
+    case "guardianWake":
+      tone(c, out, "triangle", 82, 43, 0.72, 0.05, 0.64);
+      tone(c, out, "sine", 311, 155, 0.3, 0.09, 0.72, 0.08);
+      hiss(c, out, "lowpass", 620, 0.33, 0.03, 0.58);
+      break;
+    case "guardianWindup":
+      tone(c, out, "triangle", 115, 218, 0.35, 0.06, 0.46);
+      hiss(c, out, "bandpass", 1200, 0.18, 0.1, 0.41);
+      break;
+    case "guardianImpact":
+      tone(c, out, "sine", 98, 33, 0.6, 0.002, 0.30);
+      hiss(c, out, "lowpass", 800, 0.46, 0.006, 0.24);
+      break;
+    case "guardianWard":
+      tone(c, out, "sine", 650, 330, 0.37, 0.005, 0.32);
+      tone(c, out, "triangle", 950, 470, 0.11, 0.025, 0.3, 0.08);
+      break;
     case "bearRoar":
       // низкий хриплый рёв с дрожанием
       tone(c, out, "sawtooth", 95, 55, 0.5, 0.08, 0.9, 0, 11);
@@ -141,6 +176,66 @@ function draw(name: BeastSfx, c: AudioContext, out: AudioNode) {
       tone(c, out, "triangle", 200, 90, 0.2, 0.003, 0.2, 0.22);
       hiss(c, out, "bandpass", 2400, 0.1, 0.01, 0.3, 0.2, 3);
       break;
+    case "caveRoar":
+      // глухой раскатистый рёв из глубины пещеры, ниже и грубее лесного
+      tone(c, out, "sawtooth", 72, 38, 0.55, 0.1, 1.1, 0, 7);
+      tone(c, out, "square", 110, 50, 0.16, 0.12, 1, 0, 13);
+      hiss(c, out, "lowpass", 300, 0.4, 0.12, 1);
+      hiss(c, out, "bandpass", 1100, 0.07, 0.3, 0.8, 0.15, 2);
+      break;
+    case "caveStep":
+      tone(c, out, "sine", 58, 30, 0.65, 0.004, 0.2);
+      hiss(c, out, "lowpass", 200, 0.3, 0.003, 0.16);
+      hiss(c, out, "bandpass", 1800, 0.04, 0.002, 0.05, 0.03, 3);
+      break;
+    case "caveSwipe":
+      hiss(c, out, "bandpass", 1100, 0.34, 0.04, 0.24, 0, 1.2);
+      tone(c, out, "triangle", 190, 70, 0.24, 0.02, 0.2);
+      tone(c, out, "sine", 80, 40, 0.3, 0.12, 0.2, 0.1);
+      break;
+    case "caveCharge":
+      hiss(c, out, "lowpass", 500, 0.5, 0.06, 0.4, 0, 0.8);
+      tone(c, out, "sawtooth", 80, 260, 0.2, 0.05, 0.35);
+      tone(c, out, "sine", 50, 28, 0.6, 0.2, 0.3, 0.3);
+      break;
+    case "rockWarn":
+      // потолок трещит и сыплется крошка перед обвалом
+      hiss(c, out, "bandpass", 2600, 0.12, 0.05, 0.5, 0, 3);
+      for (let i = 0; i < 5; i++) tone(c, out, "triangle", 900 + Math.random() * 800, 300, 0.05, 0.002, 0.05, i * 0.13 + Math.random() * 0.05);
+      break;
+    case "rockfall":
+      // обвал: удар камней и грохот
+      tone(c, out, "sine", 100, 26, 0.9, 0.004, 0.6);
+      hiss(c, out, "lowpass", 600, 0.6, 0.004, 0.7);
+      for (let i = 0; i < 6; i++) tone(c, out, "square", 200 + Math.random() * 300, 60, 0.12, 0.002, 0.12, i * 0.08 + Math.random() * 0.05);
+      break;
+    case "zoneEnter":
+      // шаги затихают, гулкий вздох пещеры
+      hiss(c, out, "lowpass", 380, 0.18, 0.4, 1.4);
+      tone(c, out, "sine", 62, 48, 0.22, 0.4, 1.3);
+      break;
+    case "inspect":
+      tone(c, out, "triangle", 660, 990, 0.12, 0.01, 0.16);
+      tone(c, out, "sine", 1320, 1320, 0.07, 0.02, 0.3, 0.08);
+      break;
+    case "ratBite":
+      tone(c, out, "square", 1800, 1100, 0.12, 0.002, 0.08);
+      hiss(c, out, "highpass", 3600, 0.08, 0.002, 0.06);
+      break;
+    case "ratHurt":
+      tone(c, out, "sawtooth", 1500, 700, 0.14, 0.003, 0.11, 0, 40);
+      break;
+    case "batBite":
+      tone(c, out, "square", 2600, 1500, 0.1, 0.002, 0.07);
+      hiss(c, out, "highpass", 4200, 0.07, 0.002, 0.05);
+      break;
+    case "batHurt":
+      tone(c, out, "sawtooth", 3200, 1600, 0.1, 0.003, 0.1, 0, 55);
+      break;
+    case "batScreech":
+      tone(c, out, "sawtooth", 3400, 4600, 0.07, 0.01, 0.16, 0, 60);
+      tone(c, out, "sine", 4000, 3000, 0.05, 0.02, 0.18, 0.06);
+      break;
     case "torch":
       for (let i = 0; i < 3; i++) hiss(c, out, "bandpass", 2200 + i * 700, 0.1, 0.002, 0.04, i * 0.07 + Math.random() * 0.05, 4);
       break;
@@ -155,7 +250,12 @@ export function playBeastAt(name: BeastSfx, w: KingdomWorld, x: number, y: numbe
   const mix = spatialMix(me, { x, y }, spec.range);
   if (mix.gain < 0.02) return;
   last[name] = now;
-  playSynth((c, out) => draw(name, c, out), spec.vol * mix.gain, mix.pan);
+  const rev = zoneReverb(w);
+  playSynth(
+    (c, out) => draw(name, c, rev > 0 ? cave(c, out, 1.4 + rev * 2.4, rev) : out),
+    spec.vol * mix.gain,
+    mix.pan,
+  );
 }
 
 /** Звук из файла (рубка, кирка) в точке мира: слышно по расстоянию и с панорамой, партнёр звучит тише своего. */

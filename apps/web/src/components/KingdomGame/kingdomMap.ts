@@ -14,9 +14,7 @@ export const TREE_RES = 5;
 export const ROCK_RES = 6;
 
 export type ResCode = "w" | "s" | "f" | "i";
-export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden" | "armory";
-/** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра). */
-export const CAMPAIGN_DONE = 26;
+export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden" | "armory" | "apothecary" | "smelter" | "townhall";
 /** Всего глав в кампании 1.2 (остальные появляются этапами); пока глав меньше, после последней идёт «продолжение следует». */
 export const CAMPAIGN_TOTAL = 30;
 export const isFinale = (): boolean => CHAPTERS.length >= CAMPAIGN_TOTAL;
@@ -27,6 +25,8 @@ export interface SiteDef {
   x: number;
   y: number;
   cost: Partial<Record<ResCode, number>>;
+  /** Предметы склада сверх `cost` (код -> сколько), напр. шерсть: платятся вместе (зеркало SiteDef.extra). */
+  extra?: Record<string, number>;
   chapter: number;
   territory: number;
 }
@@ -51,10 +51,19 @@ export const SITES: readonly SiteDef[] = [
   { id: 15, type: "dock", x: 1330, y: 1520, cost: { w: 20, s: 8 }, chapter: 17, territory: 0 },
   { id: 16, type: "garden", x: 1390, y: 1290, cost: { w: 18, s: 6 }, chapter: 22, territory: 0 },
   { id: 17, type: "armory", x: 1860, y: 1350, cost: { w: 20, s: 10, i: 5 }, chapter: 24, territory: 3 },
+  { id: 18, type: "apothecary", x: 1040, y: 1400, cost: { w: 120, s: 80, i: 20 }, chapter: 26, territory: 0 },
+  { id: 19, type: "townhall", x: 860, y: 1170, cost: { w: 500, s: 350, i: 150 }, extra: { l: 50 }, chapter: 26, territory: 0 },
+  { id: 20, type: "smelter", x: 1330, y: 1050, cost: { w: 180, s: 250, i: 80 }, chapter: 27, territory: 0 },
 ];
 /** Оружейная (зеркало сервера): общий склад луков, щитов и стрел. */
 export const ARMORY_SITE = 17;
 export const ARMORY = { maxBows: 12, maxShields: 12, maxArrows: 200 } as const;
+export const APOTHECARY_SITE = 18;
+export const TOWNHALL_SITE = 19;
+export const SMELTER_SITE = 20;
+export const TOWNHALL_CLEAR = 170;
+/** Где стоит путешественник (только вид): перед большими дверями ратуши, за её твёрдым радиусом. */
+export const TRAVELER = { x: 835, y: 1300 } as const;
 export const WELL_SITE = 14;
 export const DOCK_SITE = 15;
 export const GARDEN_SITE = 16;
@@ -62,7 +71,7 @@ export const GARDEN_SITE = 16;
 export const MAX_LEVEL = 3;
 /** Склад улучшается до 5 уровня, остальные здания до MAX_LEVEL (зеркало сервера). */
 export const STORAGE_MAX_LEVEL = 5;
-export const maxLevelOf = (type: string): number => (type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" ? 1 : MAX_LEVEL);
+export const maxLevelOf = (type: string): number => (type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" || type === "apothecary" || type === "townhall" || type === "smelter" ? 1 : MAX_LEVEL);
 export const STOCK_CAP = 8;
 export const MAX_VILLAGERS = 10;
 export const TOWER = { range: 280, everyMs: 1400 } as const;
@@ -73,7 +82,7 @@ export const WOLF_HP = 4;
 export const STORAGE_BONUS = 4;
 
 /** Любой ресурс, который можно носить и хранить на складе (первые четыре добываются с главы 1, остальные открываются главами). */
-export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g" | "u" | "e" | "v" | "t" | "d" | "l" | "n" | "j" | "m" | "x" | "z";
+export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g" | "u" | "e" | "v" | "t" | "d" | "l" | "n" | "j" | "m" | "x" | "z" | "H" | "Y" | "D" | "K" | "G" | "B";
 /** Зеркало STORE_RES сервера: порядок и главы открытия. */
 export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "w", chapter: 1 },
@@ -101,18 +110,24 @@ export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "m", chapter: 2 },
   { code: "x", chapter: 2 },
   { code: "z", chapter: 2 },
+  { code: "H", chapter: 26 },
+  { code: "Y", chapter: 26 },
+  { code: "D", chapter: 26 },
+  { code: "K", chapter: 26 },
+  { code: "G", chapter: 27 },
+  { code: "B", chapter: 27 },
 ];
 export const WATER_CODE = "q";
 export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
 /** Суммарная вместимость общего склада по уровню склада (1..5). */
 export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
 /** Категории склада (зеркало сервера): код -> категория; новые коды без записи идут в «редкие». */
-export type StoreCategory = "build" | "food" | "plants" | "animal" | "rare";
-export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "plants", "animal", "rare"];
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build" };
+export type StoreCategory = "build" | "food" | "plants" | "animal" | "rare" | "medicine" | "metal";
+export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "plants", "animal", "rare", "medicine", "metal"];
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build", H: "plants", Y: "medicine", D: "medicine", K: "medicine", G: "metal", B: "metal" };
 export const categoryOf = (code: string): StoreCategory => STORE_CATEGORY[code] ?? "rare";
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
-export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66 };
+export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66, apothecary: 66, townhall: 100, smelter: 72 };
 export const DELIVER_RANGE = 72;
 /** Зеркало reach() сервера: радиус, в котором овечка достаёт до здания. */
 export const reachOf = (def: SiteDef) => Math.max(DELIVER_RANGE, (SOLID_RADIUS[def.type] ?? 64) + 12);
@@ -155,6 +170,13 @@ export const scaled = (n: number, solo: boolean) => (solo ? Math.max(1, Math.cei
 export function siteCost(def: SiteDef, solo: boolean): [ResCode, number][] {
   return (Object.entries(def.cost) as [ResCode, number][]).map(([t, n]) => [t, scaled(n, solo)]);
 }
+
+/** Цена здания со склада в кодах предметов (ресурсы + шерсть) с учётом режима (зеркало siteCostCodes сервера). */
+export function siteCostCodes(def: SiteDef, solo: boolean): [string, number][] {
+  return [...Object.entries(def.cost), ...Object.entries(def.extra ?? {})].map(([c, n]) => [c, scaled(n as number, solo)] as [string, number]);
+}
+/** Здания, которые строятся разовой оплатой со склада (кнопка у площадки), а не доставкой в рюкзаке. */
+export const STORE_BUILT: readonly BuildingType[] = ["townhall", "smelter"];
 
 /** Цена уровней склада 4 и 5 (зеркало сервера). */
 const STORAGE_TOP_COST: Record<number, [ResCode, number][]> = {
@@ -201,9 +223,13 @@ export const TERRITORIES: readonly TerritoryDef[] = [
   { id: 7, chapter: 18, rect: { x0: 1250, y0: 2700, x1: 1850, y1: 3300 } },
   { id: 8, chapter: 23, rect: { x0: 1250, y0: 3460, x1: 1850, y1: 4060 }, bridge: { rect: { x0: 1440, y0: 3300, x1: 1560, y1: 3460 }, axis: "y", from: 7 } },
   { id: 9, chapter: 24, rect: { x0: 1250, y0: 4220, x1: 1850, y1: 4820 }, bridge: { rect: { x0: 1440, y0: 4060, x1: 1560, y1: 4220 }, axis: "y", from: 8 } },
+  { id: 10, chapter: 27, rect: { x0: 2520, y0: 1740, x1: 3120, y1: 2340 } },
+  { id: 11, chapter: 28, rect: { x0: 3440, y0: 1300, x1: 4200, y1: 2060 } },
+  { id: 12, chapter: 29, rect: { x0: 4440, y0: 1300, x1: 5200, y1: 2060 } },
 ];
 
-export type StatGoal = "zones" | "freed" | "wait" | "loaded" | "arr" | "homed" | "plant" | "watered" | "harvest" | "wool";
+export type StatGoal = "zones" | "freed" | "wait" | "loaded" | "arr" | "homed" | "plant" | "watered" | "harvest" | "wool" | "crops" | "gold" | "ingot";
+export type HaveRes = "w" | "s" | "i" | "l" | "food";
 export type GatherRes = "w" | "s" | "f" | "i" | "a" | "p" | "b";
 export type GoalDef =
   | { kind: "build"; site: number }
@@ -230,7 +256,24 @@ export type GoalDef =
   | { kind: "boat" }
   | { kind: "board" }
   | { kind: "beast"; id: number }
-  | { kind: "fort"; bit: number };
+  | { kind: "fort"; bit: number }
+  | { kind: "have"; res: HaveRes; need: number }
+  | { kind: "upgrades"; need: number }
+  | { kind: "explore"; zone: number }
+  | { kind: "meet" }
+  | { kind: "deliver"; res: HenRes; need: number }
+  | { kind: "repair"; need: number }
+  | { kind: "defend" }
+  | { kind: "pact" }
+  | { kind: "ruins" }
+  | { kind: "tablets"; need: number }
+  | { kind: "riddles" }
+  | { kind: "decipher" }
+  | { kind: "temple" }
+  | { kind: "templeStage"; section: number }
+  | { kind: "crown" };
+/** Ресурсы помощи королевству курочек: дерево, камень, еда (любые съедобные коды), железо. */
+export type HenRes = "w" | "s" | "f" | "i";
 
 export interface ChapterDef {
   id: number;
@@ -289,7 +332,69 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 23, rubies: 90, goals: [{ kind: "clue", id: 15 }, { kind: "clue", id: 16 }, { kind: "clue", id: 17 }, { kind: "clue", id: 18 }, { kind: "beast", id: 0 }] },
   { id: 24, rubies: 100, goals: [{ kind: "clue", id: 19 }, { kind: "fort", bit: 1 }, { kind: "fort", bit: 2 }, { kind: "fort", bit: 4 }, { kind: "fort", bit: 8 }] },
   { id: 25, rubies: 150, goals: [{ kind: "beast", id: 1 }, { kind: "fort", bit: 16 }] },
+  {
+    id: 26,
+    rubies: 160,
+    goals: [
+      { kind: "have", res: "w", need: 500 },
+      { kind: "have", res: "s", need: 350 },
+      { kind: "have", res: "food", need: 250 },
+      { kind: "have", res: "i", need: 150 },
+      { kind: "have", res: "l", need: 50 },
+      { kind: "catch", need: 30 },
+      { kind: "stat", key: "crops", need: 60 },
+      { kind: "upgrades", need: 3 },
+      { kind: "build", site: 19 },
+    ],
+  },
+  {
+    id: 27,
+    rubies: 170,
+    goals: [
+      { kind: "clue", id: 20 },
+      { kind: "explore", zone: 0 },
+      { kind: "beast", id: 2 },
+      { kind: "build", site: 20 },
+      { kind: "stat", key: "gold", need: 150 },
+      { kind: "stat", key: "ingot", need: 50 },
+    ],
+  },
+  {
+    id: 28,
+    rubies: 180,
+    goals: [
+      { kind: "clue", id: 21 },
+      { kind: "meet" },
+      { kind: "deliver", res: "w", need: 200 },
+      { kind: "deliver", res: "s", need: 150 },
+      { kind: "deliver", res: "f", need: 150 },
+      { kind: "deliver", res: "i", need: 30 },
+      { kind: "repair", need: 3 },
+      { kind: "defend" },
+      { kind: "pact" },
+    ],
+  },
+  {
+    id: 29,
+    rubies: 190,
+    goals: [{ kind: "clue", id: 22 }, { kind: "ruins" }, { kind: "tablets", need: 3 }, { kind: "riddles" }, { kind: "decipher" }, { kind: "temple" }],
+  },
+  {
+    id: 30,
+    rubies: 300,
+    goals: [
+      { kind: "templeStage", section: 1 },
+      { kind: "templeStage", section: 2 },
+      { kind: "templeStage", section: 3 },
+      { kind: "templeStage", section: 4 },
+      { kind: "templeStage", section: 5 },
+      { kind: "beast", id: 3 },
+      { kind: "crown" },
+    ],
+  },
 ];
+/** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра): считается от числа глав, этапы дописывают главы. */
+export const CAMPAIGN_DONE = CHAPTERS.length + 1;
 
 /** Территории, открытые в главе (для окна завершения главы: «что нового»). */
 export const territoriesOfChapter = (chapter: number) => TERRITORIES.filter((t) => t.chapter === chapter && t.id > 0);
@@ -341,7 +446,7 @@ function nearTrail(x: number, y: number, r: number): boolean {
 function farNew(x: number, y: number, nodes: MapNode[], terr: number): boolean {
   if (terr === FOREST.territory && (nearTrail(x, y, 64) || Math.hypot(x - FOREST.cave.x, y - FOREST.cave.y) < 170)) return false;
   // оружейная не участвует (зеркало сервера): иначе сдвинулись бы узлы уже созданных королевств
-  for (const s of SITES) if (s.type !== "armory" && s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
+  for (const s of SITES) if (s.type !== "armory" && s.type !== "apothecary" && s.type !== "smelter" && s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
   // логово волков держим открытым: рядом нет деревьев и камней
   for (const L of LAIRS) if (L.territory === terr && Math.hypot(x - L.x, y - L.y) < 170) return false;
   const T = TERRITORIES[terr];
@@ -421,8 +526,12 @@ export function generateMap(seed: number): GameMap {
     }
   }
   for (const s of SITES) {
-    if (s.type !== "armory") continue;
+    if (s.type !== "armory" && s.type !== "apothecary" && s.type !== "smelter") continue;
     for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < 105) n.cleared = true;
+  }
+  for (const s of SITES) {
+    if (s.type !== "townhall") continue;
+    for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < TOWNHALL_CLEAR) n.cleared = true;
   }
   return { seed, nodes };
 }
@@ -438,7 +547,7 @@ export function mapHash(m: GameMap, count = m.nodes.length): number {
 }
 
 /** Прямоугольники, где можно ходить на открытых территориях (зеркало walkRects сервера). */
-export function walkRects(chapter: number, pier = false, gate = false): Rect[] {
+export function walkRects(chapter: number, pier = false, gate = false, zones: readonly (readonly number[])[] = []): Rect[] {
   const out: Rect[] = [];
   for (const t of TERRITORIES) {
     if (t.chapter > chapter) continue;
@@ -456,6 +565,7 @@ export function walkRects(chapter: number, pier = false, gate = false): Rect[] {
   if (pier) out.push(pierWalk(PIER));
   if (chapter >= TERRITORIES[FOX_PIER.territory].chapter) out.push(pierWalk(FOX_PIER));
   for (const l of openLandings(chapter)) out.push(landingGeom(l).walk);
+  out.push(...interiorWalk(chapter, zones));
   return out;
 }
 
@@ -1018,6 +1128,9 @@ export const LANDINGS: readonly Landing[] = [
   { id: 7, territory: 6, edge: 's', at: 2800 },
   { id: 8, territory: 7, edge: 'e', at: 3000 },
   { id: 9, territory: 8, edge: 'w', at: 3760 },
+  { id: 10, territory: 10, edge: 's', at: 2820 },
+  { id: 11, territory: 11, edge: 'w', at: 1680 },
+  { id: 12, territory: 12, edge: 'w', at: 1680 },
 ];
 /** Причал и места швартовки лодок (зеркало сервера). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
@@ -1080,6 +1193,9 @@ export const CLUES: readonly { id: number; chapter: number; x: number; y: number
   { id: 17, chapter: 23, x: 1570, y: 3820, r: 110 },
   { id: 18, chapter: 23, x: 1540, y: 3900, r: 120 },
   { id: 19, chapter: 24, x: 1500, y: 4260, r: 150 },
+  { id: 20, chapter: 27, x: 2810, y: 1838, r: 120 },
+  { id: 21, chapter: 28, x: 3440, y: 1680, r: 150 },
+  { id: 22, chapter: 29, x: 4440, y: 1680, r: 150 },
 ];
 export function distToWater(x: number, y: number): number {
   let best = Infinity;
@@ -1111,7 +1227,7 @@ export const FOX_ISLE = {
   homeMs: 9000,
 } as const;
 export const FERRY = { cap: 6, loadRange: 200, homeRange: 190 } as const;
-export const GARDEN = { beds: 12, cols: 4, wetMs: 60_000, growMs: [0, 150_000, 210_000, 270_000] as readonly number[], crop: ["", "v", "t", "d"] as readonly string[], tools: { hoe: { w: 4, s: 2 }, can: { w: 4, s: 2 }, shears: { w: 3, s: 4 } } as Record<string, Record<string, number>>, wool: 2, regrowMs: 360_000 } as const;
+export const GARDEN = { beds: 12, cols: 4, wetMs: 60_000, growMs: [0, 150_000, 210_000, 270_000, 180_000] as readonly number[], crop: ["", "v", "t", "d", "H"] as readonly string[], herbCrop: 4, tools: { hoe: { w: 4, s: 2 }, can: { w: 4, s: 2 }, shears: { w: 3, s: 4 } } as Record<string, Record<string, number>>, wool: 2, regrowMs: 360_000 } as const;
 export const MUSH = { count: 12, regrowMs: 240_000, range: 46, unlockChapter: 19 } as const;
 
 export function mushroomSpots(nodes: readonly { kind: string; x: number; y: number; t: number; cleared?: boolean }[]): { x: number; y: number }[] {
@@ -1125,9 +1241,105 @@ export function mushroomSpots(nodes: readonly { kind: string; x: number; y: numb
   }
   return out;
 }
+export const HERB = { count: 14, regrowMs: 150_000, unlockChapter: 26, code: "H" } as const;
+export interface MedicineDef {
+  id: number;
+  code: string;
+  ms: number;
+  heal: number;
+  inputs: Record<string, number>;
+}
+/** Аптекарская лавка (зеркало сервера): лечение в половинках сердец. */
+export const MEDICINES: readonly MedicineDef[] = [
+  { id: 0, code: "Y", ms: 5_000, heal: 2, inputs: { l: 2 } },
+  { id: 1, code: "D", ms: 15_000, heal: 4, inputs: { H: 3, q: 1 } },
+  { id: 2, code: "K", ms: 10_000, heal: 8, inputs: { Y: 2, D: 1 } },
+];
+export const MEDICINE_HEAL: Record<string, number> = Object.fromEntries(MEDICINES.map((m) => [m.code, m.heal]));
+export const APOTHECARY = { queueMax: 20, readyMax: 50, maxBatch: 10 } as const;
+
+/** Глава 27 (зеркало сервера): горный остров, вход в шахту, золотые месторождения, плавильня. */
+export const MOUNTAIN = { territory: 10, chapter: 27 } as const;
+export const MINE_ENTRANCE = { x: 2810, y: 1838, r: 78 } as const;
+export const GOLD = { chapter: 27, regenMs: 240_000, swingMul: 1.5, pickLevel: 1, code: "G", ingot: "B" } as const;
+export interface GoldSpot {
+  x: number;
+  y: number;
+  area: "surface" | "mine";
+  cap: number;
+}
+export const GOLD_SPOTS: readonly GoldSpot[] = [
+  { x: 2690, y: 1900, area: "surface", cap: 4 },
+  { x: 2938, y: 1892, area: "surface", cap: 4 },
+  { x: 2612, y: 2004, area: "surface", cap: 4 },
+  { x: 3020, y: 1990, area: "surface", cap: 4 },
+  { x: 2700, y: 2132, area: "surface", cap: 4 },
+  { x: 2952, y: 2150, area: "surface", cap: 4 },
+  { x: 4770, y: 412, area: "mine", cap: 5 },
+  { x: 4900, y: 676, area: "mine", cap: 5 },
+  { x: 5200, y: 486, area: "mine", cap: 5 },
+  { x: 5400, y: 292, area: "mine", cap: 6 },
+  { x: 5560, y: 280, area: "mine", cap: 6 },
+  { x: 5770, y: 320, area: "mine", cap: 6 },
+  { x: 5400, y: 670, area: "mine", cap: 6 },
+  { x: 5600, y: 684, area: "mine", cap: 6 },
+  { x: 5770, y: 660, area: "mine", cap: 6 },
+  { x: 4300, y: 540, area: "mine", cap: 4 },
+];
+export const goldSpots = (): readonly GoldSpot[] => GOLD_SPOTS;
+export const GOLD_MAX_SPOTS = 40;
+export const SMELTER = { ms: 12_000, ore: 3, fuel: 2, queueMax: 20, readyMax: 50, maxBatch: 10 } as const;
+
 export function bedPos(i: number): { x: number; y: number } {
   const g = SITES[GARDEN_SITE];
   return { x: g.x - 90 + (i % GARDEN.cols) * 60, y: g.y + 70 + Math.floor(i / GARDEN.cols) * 44 };
+}
+/** Места лечебных трав (зеркало herbSpots сервера). */
+export function herbSpots(nodes: readonly { kind: string; x: number; y: number; t: number; cleared?: boolean }[]): { x: number; y: number }[] {
+  const trees = nodes.filter((n) => n.kind === "tree" && n.t === 0 && !n.cleared);
+  const mush = mushroomSpots(nodes);
+  const out: { x: number; y: number }[] = [];
+  const ok = (x: number, y: number): boolean => {
+    if (x < 80 || x > 1520 || y < 80 || y > 1520) return false;
+    for (const s of SITES) if (s.territory === 0 && Math.hypot(s.x - x, s.y - y) < (s.type === "townhall" ? TOWNHALL_CLEAR : 120)) return false;
+    for (let i = 0; i < GARDEN.beds; i++) {
+      const b = bedPos(i);
+      if (Math.hypot(b.x - x, b.y - y) < 60) return false;
+    }
+    if (Math.hypot(SPAWN.x - x, SPAWN.y - y) < 130) return false;
+    for (const m of mush) if (Math.hypot(m.x - x, m.y - y) < 50) return false;
+    for (const o of out) if (Math.hypot(o.x - x, o.y - y) < 90) return false;
+    for (const n of nodes) if (n.t === 0 && !n.cleared && Math.hypot(n.x - x, n.y - y) < 30) return false;
+    if (x > 1260 && y > 1480) return false;
+    if (x > 1440 && ((y > 740 && y < 900) || (y > 1210 && y < 1370))) return false;
+    return true;
+  };
+  const push = (x: number, y: number) => {
+    x = Math.round(x);
+    y = Math.round(y);
+    if (out.length < HERB.count && ok(x, y)) out.push({ x, y });
+  };
+  const nearTrees = Math.ceil(HERB.count * 0.45);
+  const meadow = Math.ceil(HERB.count * 0.3);
+  if (trees.length > 0) {
+    const step = Math.max(1, Math.floor(trees.length / nearTrees));
+    for (let j = 0; j < nearTrees * 3 && out.length < nearTrees; j++) {
+      const t = trees[(j * step + 7 + Math.floor(j / nearTrees)) % trees.length];
+      push(t.x - 36 - (j % 3) * 6, t.y + 26 + (j % 2) * 8);
+    }
+  }
+  for (let j = 0; j < meadow * 12 && out.length < nearTrees + meadow; j++) {
+    push(180 + ((j * 379 + 91) % 1240), 180 + ((j * 613 + 47) % 1240));
+  }
+  for (let j = 0; j < 80 && out.length < HERB.count; j++) {
+    const along = 140 + ((j * 211) % 1320);
+    const side = j % 4;
+    if (side === 0) push(along, 96);
+    else if (side === 1) push(along, 1500);
+    else if (side === 2) push(96, along);
+    else push(1500, along);
+  }
+  return out;
 }
 export function captivePos(id: number, cell: number, chapter = 0): { x: number; y: number } {
   // с главы 24 пленные сидят в клетках крепости: 3 внешние, 4 внутренние; раньше - у запертой крепости на острове
@@ -1202,3 +1414,453 @@ export const RECIPES: readonly RecipeDef[] = [
   { id: 1, code: "m", needsPot: true, ms: 15_000, heal: 3, inputs: [{ codes: FISH_CODES, n: 1 }, { codes: ["q"], n: 1 }] },
   { id: 2, code: "x", needsPot: true, ms: 25_000, heal: 5, inputs: [{ codes: FISH_CODES, n: 2 }, { codes: ["t"], n: 1 }, { codes: ["v"], n: 1 }, { codes: ["q"], n: 1 }] },
 ];
+
+/** Съедобный код склада для цели `have` «еда» (зеркало isFoodCode сервера): вода не считается. */
+export const isFoodCode = (code: string): boolean => code !== "q" && (code in NEEDS.foodGain || code in FRUIT_HEAL);
+
+/**
+ * Сюжетные диалоги (зеркало DIALOGS сервера). Диалог = флаг королевства с тем же id. Тексты: kingdom.dialogs.<key>.name и kingdom.dialogs.<key>.<n> (n = 1..lines).
+ * Новые диалоги - только в конец и сразу на сервере.
+ */
+export interface DialogDef {
+  id: number;
+  key: string;
+  speaker: string;
+  lines: number;
+}
+export const DIALOGS: readonly DialogDef[] = [
+  { id: 0, key: "traveler", speaker: "traveler", lines: 4 },
+  { id: 1, key: "mineEnter", speaker: "traveler", lines: 3 },
+  { id: 2, key: "bearDown", speaker: "traveler", lines: 3 },
+  { id: 3, key: "neighbors", speaker: "traveler", lines: 4 },
+  { id: 4, key: "henMeet", speaker: "king-hen", lines: 4 },
+  { id: 5, key: "henProblems", speaker: "king-hen", lines: 4 },
+  { id: 6, key: "henPact", speaker: "king-hen", lines: 4 },
+  { id: 7, key: "henLegend", speaker: "king-hen", lines: 4 },
+  { id: 8, key: "ancientDecipher", speaker: "ancient", lines: 5 },
+  { id: 9, key: "ancientTemple", speaker: "ancient", lines: 3 },
+  { id: 10, key: "ancientEnd", speaker: "traveler", lines: 4 },
+  { id: 11, key: "templeEntry", speaker: "ancient", lines: 2 },
+  { id: 12, key: "templeHall", speaker: "ancient", lines: 2 },
+  { id: 13, key: "ancientFinale", speaker: "traveler", lines: 5 },
+];
+export const DIALOG_MAX = 30;
+export const DIALOG_TRAVELER = 0;
+export const DIALOG_MINE_ENTER = 1;
+export const DIALOG_BEAR_DOWN = 2;
+export const DIALOG_NEIGHBORS = 3;
+export const DIALOG_HEN_MEET = 4;
+export const DIALOG_HEN_PROBLEMS = 5;
+export const DIALOG_HEN_PACT = 6;
+export const DIALOG_HEN_LEGEND = 7;
+export const DIALOG_ANCIENT_DECIPHER = 8;
+export const DIALOG_ANCIENT_TEMPLE = 9;
+export const DIALOG_ANCIENT_END = 10;
+
+// ------------------------------------------------------------------------------------------------ интерьерные зоны (зеркало kingdom.config.ts / kingdom.interior.ts)
+
+export interface InteriorSection {
+  id: number;
+  walk: readonly Rect[];
+  open: null | { kind: "trigger"; x: number; y: number; r: number } | { kind: "inspect"; point: number } | { kind: "all"; points: readonly number[] };
+  gates?: readonly { rect: Rect; point: number }[];
+  checkpoint: { x: number; y: number };
+  reverb: number;
+}
+export interface InteriorPoint {
+  id: number;
+  section: number;
+  x: number;
+  y: number;
+  r: number;
+  kind: string;
+}
+export interface InteriorDef {
+  id: number;
+  key: string;
+  chapter: number;
+  entrance: { x: number; y: number; r: number; out: { x: number; y: number } };
+  spawn: { x: number; y: number };
+  exit: { x: number; y: number; r: number };
+  sections: readonly InteriorSection[];
+  points: readonly InteriorPoint[];
+  light: number;
+  dark: number;
+  reach: number;
+  needs?: "templeOpen";
+}
+export const INTERIOR_MAX = 8;
+export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
+export const TEMPLE_ZONE = 1;
+export const INTERIORS: readonly InteriorDef[] = [
+  {
+    id: 0,
+    key: 'mine',
+    chapter: 27,
+    entrance: { ...MINE_ENTRANCE, out: { x: 2810, y: 1930 } },
+    spawn: { x: 4270, y: 450 },
+    exit: { x: 4236, y: 450, r: 54 },
+    sections: [
+      // 0: у входа - рельсы, брошенная кирка, рычаг затвора
+      { id: 0, walk: [{ x0: 4200, y0: 340, x1: 4640, y1: 560 }], open: null, checkpoint: { x: 4300, y: 450 }, reverb: 0.25 },
+      // 1: тоннели с вагонетками; открывает рычаг затвора (точка 1)
+      { id: 1, walk: [{ x0: 4620, y0: 410, x1: 4720, y1: 490 }, { x0: 4700, y0: 380, x1: 5120, y1: 520 }, { x0: 4840, y0: 500, x1: 4980, y1: 700 }, { x0: 5100, y0: 400, x1: 5320, y1: 500 }], open: { kind: 'inspect', point: 1 }, checkpoint: { x: 4700, y: 450 }, reverb: 0.55 },
+      // 2: зал кристаллов с золотыми месторождениями; открывает проход, когда дойдёшь до обвалившейся крепи
+      { id: 2, walk: [{ x0: 5300, y0: 410, x1: 5360, y1: 490 }, { x0: 5340, y0: 250, x1: 5800, y1: 700 }], open: { kind: 'trigger', x: 5290, y: 450, r: 60 }, checkpoint: { x: 5380, y: 470 }, reverb: 0.85 },
+      // 3: каверна медведя; открывает лебёдка в конце зала (точка 5)
+      { id: 3, walk: [{ x0: 5780, y0: 430, x1: 5880, y1: 530 }, { x0: 5860, y0: 290, x1: 6420, y1: 770 }], open: { kind: 'inspect', point: 5 }, checkpoint: { x: 5900, y: 480 }, reverb: 1 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 4380, y: 372, r: 72, kind: 'tool' },
+      { id: 1, section: 0, x: 4590, y: 450, r: 72, kind: 'lever' },
+      { id: 2, section: 1, x: 4910, y: 650, r: 72, kind: 'cart' },
+      { id: 3, section: 1, x: 5030, y: 410, r: 72, kind: 'drill' },
+      { id: 4, section: 2, x: 5430, y: 330, r: 72, kind: 'journal' },
+      { id: 5, section: 2, x: 5710, y: 470, r: 72, kind: 'lever' },
+    ],
+    light: 190,
+    dark: 0.93,
+    reach: 30,
+  },
+  // Глава 30: подземный храм. Шесть последовательных участков (x 5600..8960, y 780..1270; не пересекаются ни с картой, ни с шахтой, вне разлива реки).
+  // Глава 30: подземный храм. Шесть последовательных участков (x 5600..8960, y 780..1270; не пересекаются ни с картой, ни с шахтой, вне разлива реки).
+  {
+    id: 1,
+    key: 'temple',
+    chapter: 30,
+    needs: 'templeOpen',
+    entrance: { ...TEMPLE_ENTRANCE, out: { x: 4830, y: 1492 } },
+    spawn: { x: 5660, y: 1075 },
+    exit: { x: 5626, y: 1075, r: 54 },
+    sections: [
+      // 0: первый зал: фрески и статуя; осмотреть все три - откроется зал механизмов
+      { id: 0, walk: [{ x0: 5600, y0: 960, x1: 6000, y1: 1190 }], open: null, checkpoint: { x: 5700, y: 1075 }, reverb: 0.5 },
+      // 1: зал механизмов: три кристальных постамента; тайная комната за скрытой плитой (точка 7)
+      {
+        id: 1,
+        walk: [{ x0: 5980, y0: 1040, x1: 6080, y1: 1110 }, { x0: 6060, y0: 940, x1: 6460, y1: 1210 }, { x0: 6200, y0: 820, x1: 6340, y1: 925 }],
+        gates: [{ rect: { x0: 6230, y0: 920, x1: 6310, y1: 946 }, point: 7 }],
+        open: { kind: 'all', points: [0, 1, 2] },
+        checkpoint: { x: 6110, y: 1075 },
+        reverb: 0.7,
+      },
+      // 2: коридор ловушек: плиты с шипами, пропасть с мостом, решётка (рычаг, точка 10); открывается, когда активированы все три постамента
+      {
+        id: 2,
+        walk: [{ x0: 6440, y0: 1040, x1: 6540, y1: 1110 }, { x0: 6520, y0: 990, x1: 6700, y1: 1160 }, { x0: 6680, y0: 990, x1: 6880, y1: 1160 }, { x0: 6860, y0: 990, x1: 7030, y1: 1160 }, { x0: 7050, y0: 990, x1: 7260, y1: 1160 }],
+        gates: [{ rect: { x0: 7028, y0: 990, x1: 7052, y1: 1160 }, point: 10 }],
+        open: { kind: 'all', points: [3, 4, 5] },
+        checkpoint: { x: 6560, y: 1075 },
+        reverb: 0.85,
+      },
+      // 3: покои стражей: открывается, когда дойдёшь до конца коридора; точка 12 - печать центрального зала (нужна победа над охраной)
+      { id: 3, walk: [{ x0: 7230, y0: 1040, x1: 7330, y1: 1110 }, { x0: 7300, y0: 930, x1: 7700, y1: 1220 }], open: { kind: 'trigger', x: 7250, y: 1075, r: 30 }, checkpoint: { x: 7320, y: 1075 }, reverb: 1 },
+      // 4: центральный зал: колонны, статуи, две пропасти с мостами; тайная комната за плитой (точка 15)
+      {
+        id: 4,
+        walk: [{ x0: 7680, y0: 1040, x1: 7780, y1: 1110 }, { x0: 7760, y0: 900, x1: 8300, y1: 1250 }, { x0: 8210, y0: 780, x1: 8290, y1: 860 }],
+        gates: [{ rect: { x0: 8220, y0: 856, x1: 8280, y1: 904 }, point: 15 }],
+        open: { kind: 'inspect', point: 12 },
+        checkpoint: { x: 7800, y: 1075 },
+        reverb: 1,
+      },
+      // 5: финальный зал: только вход, арена и алтарь (бой с хранителем - следующий этап); открывают врата (точка 18)
+      { id: 5, walk: [{ x0: 8280, y0: 1040, x1: 8380, y1: 1110 }, { x0: 8360, y0: 900, x1: 8960, y1: 1250 }], open: { kind: 'inspect', point: 18 }, checkpoint: { x: 8420, y: 1075 }, reverb: 1 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 5720, y: 975, r: 72, kind: 'fresco' },
+      { id: 1, section: 0, x: 5800, y: 1182, r: 72, kind: 'statue' },
+      { id: 2, section: 0, x: 5920, y: 975, r: 72, kind: 'fresco' },
+      { id: 3, section: 1, x: 6150, y: 968, r: 64, kind: 'pedestal' },
+      { id: 4, section: 1, x: 6260, y: 1198, r: 64, kind: 'pedestal' },
+      { id: 5, section: 1, x: 6380, y: 968, r: 64, kind: 'pedestal' },
+      { id: 6, section: 1, x: 6430, y: 1195, r: 40, kind: 'chest' },
+      { id: 7, section: 1, x: 6190, y: 958, r: 50, kind: 'slab' },
+      { id: 8, section: 1, x: 6245, y: 838, r: 40, kind: 'chest' },
+      { id: 9, section: 1, x: 6310, y: 838, r: 40, kind: 'lore' },
+      { id: 10, section: 2, x: 7000, y: 1002, r: 60, kind: 'lever' },
+      { id: 11, section: 2, x: 7005, y: 1148, r: 40, kind: 'chest' },
+      { id: 12, section: 3, x: 7640, y: 1075, r: 72, kind: 'seal' },
+      { id: 13, section: 3, x: 7660, y: 950, r: 40, kind: 'chest' },
+      { id: 14, section: 4, x: 7830, y: 935, r: 72, kind: 'statue' },
+      { id: 15, section: 4, x: 8240, y: 925, r: 50, kind: 'slab' },
+      { id: 16, section: 4, x: 8265, y: 805, r: 40, kind: 'chest' },
+      { id: 17, section: 4, x: 8225, y: 800, r: 36, kind: 'lore' },
+      { id: 18, section: 4, x: 8262, y: 1075, r: 72, kind: 'gate' },
+      { id: 19, section: 5, x: 8515, y: 966, r: 38, kind: 'ward' },
+      { id: 20, section: 5, x: 8825, y: 966, r: 38, kind: 'ward' },
+      { id: 21, section: 5, x: 8765, y: 1190, r: 38, kind: 'ward' },
+      { id: 22, section: 5, x: 8660, y: 1075, r: 42, kind: 'altar' },
+      { id: 23, section: 4, x: 7860, y: 1200, r: 44, kind: 'armor' },
+    ],
+    light: 200,
+    dark: 0.95,
+    reach: 30,
+  },
+];
+
+// ------------------------------------------------------------------------------------------------ глава 30: подземный храм
+
+/**
+ * Подземный храм (интерьер 1). Маски зоны хранят открытые участки и осмотренные точки.
+ * Сервер и клиент используют одинаковые функции для цикла ловушек и геометрии пропастей.
+ * Зеркало: TEMPLE в kingdomMap.ts.
+ */
+export const TEMPLE = {
+  id: 1,
+  chapter: 30,
+  /** Урон в половинках сердец. Падение оставляет не меньше одного. */
+  trapDmg: 2,
+  fallDmg: 1,
+  /** Цикл ловушки: покой, предупреждение (вспышка символа ~1 с), шипы (мс); период = сумма. */
+  trap: { idleMs: 2400, teleMs: 1000, activeMs: 800 },
+} as const;
+export const TEMPLE_PERIOD = TEMPLE.trap.idleMs + TEMPLE.trap.teleMs + TEMPLE.trap.activeMs;
+/** Плиты-ловушки (круглые, центр и радиус; сдвиг фазы `off` мс). Четыре пары перекрывают коридор по ширине. */
+export const TEMPLE_TRAPS: readonly { id: number; x: number; y: number; r: number; off: number }[] = [
+  { id: 0, x: 6610, y: 1032, r: 50, off: 0 },
+  { id: 1, x: 6610, y: 1118, r: 50, off: 0 },
+  { id: 2, x: 6930, y: 1032, r: 50, off: 1400 },
+  { id: 3, x: 6930, y: 1118, r: 50, off: 1400 },
+  { id: 4, x: 7080, y: 1032, r: 46, off: 2800 },
+  { id: 5, x: 7080, y: 1118, r: 46, off: 2800 },
+];
+/** Пропасти (падение) и мосты через них (безопасная полоса). Мост перекрывает пропасть по длине. */
+export const TEMPLE_PITS: readonly Rect[] = [
+  { x0: 6700, y0: 990, x1: 6860, y1: 1160 },
+  { x0: 7140, y0: 990, x1: 7210, y1: 1160 },
+  { x0: 7900, y0: 900, x1: 8010, y1: 1250 },
+  { x0: 8100, y0: 900, x1: 8180, y1: 1250 },
+];
+export const TEMPLE_BRIDGES: readonly Rect[] = [
+  { x0: 6700, y0: 1050, x1: 6860, y1: 1100 },
+  { x0: 7140, y0: 1050, x1: 7210, y1: 1100 },
+  { x0: 7900, y0: 1050, x1: 8010, y1: 1100 },
+  { x0: 8100, y0: 1050, x1: 8180, y1: 1100 },
+];
+/** Состояние ловушки в момент `t` (время комнаты, мс): 0 покой, 1 предупреждение, 2 шипы. */
+export function trapState(off: number, t: number): 0 | 1 | 2 {
+  const ph = (((t + off) % TEMPLE_PERIOD) + TEMPLE_PERIOD) % TEMPLE_PERIOD;
+  const T = TEMPLE.trap;
+  return ph < T.idleMs ? 0 : ph < T.idleMs + T.teleMs ? 1 : 2;
+}
+/** Точка над пропастью (не на мосту); `margin` расширяет пропасть (для безопасной позиции возврата). */
+export function pitAt(x: number, y: number, margin = 0): boolean {
+  for (const r of TEMPLE_PITS) {
+    if (x < r.x0 - margin || x > r.x1 + margin || y < r.y0 - margin || y > r.y1 + margin) continue;
+    if (TEMPLE_BRIDGES.some((b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1)) continue;
+    return true;
+  }
+  return false;
+}
+export const BOSS_ARENA = { x: 8660, y: 1075, r: 170 } as const;
+export const ALTAR = { x: 8660, y: 1075 } as const;
+export const BOSS_SPAWN = { x: 8790, y: 1075 } as const;
+export const TEMPLE_WARD_FIRST = 19;
+export const TEMPLE_WARD_MASK = 7;
+export const TEMPLE_CROWN_POINT = 22;
+export const TEMPLE_BOSS_BIT = 8;
+export const TEMPLE_ARENA = { x0: 8360, y0: 900, x1: 8960, y1: 1250 } as const;
+export const TEMPLE_FINAL_LOOT = { B: 50, i: 150, s: 200 } as const;
+export const TEMPLE_GUARDIAN = {
+  hp: 350,
+  radius: 49,
+  speed: 67,
+  rageSpeed: 101,
+  shieldAt: 0.7,
+  rageAt: 0.35,
+  slash: { range: 125, arc: 125, dmg: 4 },
+  slam: { radius: 120, dmg: 3 },
+  wave: { range: 300, speed: 360, width: 25, arc: Math.PI * 0.57, dmg: 3 },
+  rocks: { radius: 55, dmg: 3 },
+  crack: { radius: 51, activeMs: 2200, dmg: 2 },
+} as const;
+
+
+export const CAVE_MOB = {
+  hpSolo: 0.7,
+  respawnMs: 45_000,
+  rat: { hp: 4, speed: 118, aggro: 250, leash: 420, biteRange: 30, biteMs: 1000, dmg: 1, radius: 14 },
+  bat: { hp: 3, speed: 150, aggro: 320, leash: 520, biteRange: 26, biteMs: 1500, dmg: 1, radius: 12, swoopMs: 1100 },
+  spawns: [
+    { section: 0, kind: 0, x: 4420, y: 470 },
+    { section: 0, kind: 0, x: 4520, y: 380 },
+    { section: 1, kind: 0, x: 4830, y: 450 },
+    { section: 1, kind: 0, x: 4910, y: 620 },
+    { section: 1, kind: 1, x: 5010, y: 450 },
+    { section: 1, kind: 0, x: 5200, y: 450 },
+    { section: 2, kind: 1, x: 5500, y: 400 },
+    { section: 2, kind: 1, x: 5650, y: 600 },
+    { section: 2, kind: 1, x: 5460, y: 610 },
+    { section: 2, kind: 0, x: 5600, y: 330 },
+  ] as readonly { section: number; kind: number; x: number; y: number }[],
+} as const;
+export const CAVE_BEAR = {
+  hp: 180,
+  hpSolo: 0.7,
+  speed: 60,
+  enrageSpeedMul: 1.3,
+  radius: 36,
+  home: { x: 6200, y: 540 },
+  wake: 300,
+  bounds: { x0: 5780, y0: 290, x1: 6420, y1: 770 },
+  enrageFrac: 0.5,
+  roarMs: 1200,
+  firstMs: 2000,
+  swipe: { range: 96, arc: 1.8, windupMs: 700, dmg: 3, everyMs: [0, 2600, 2000] as readonly number[] },
+  charge: { windupMs: 1000, dist: 340, ms: 420, width: 54, dmg: 3, everyMs: [0, 9500, 7000] as readonly number[], minDist: 150 },
+  rocks: { radius: 62, windupMs: 1100, dmg: 2, count: [0, 3, 5] as readonly number[], soloMax: 3, everyMs: [0, 11000, 7500] as readonly number[] },
+  resetHealPerSec: 0.1,
+} as const;
+
+/** Состояние зоны: [маска открытых участков, маска осмотренных точек]. */
+export type ZoneState = [number, number];
+const ZONE_MARGIN = 4;
+export const freshZones = (): ZoneState[] => INTERIORS.map(() => [1, 0] as ZoneState);
+export const fullMasks = (def: InteriorDef): ZoneState => [(1 << def.sections.length) - 1, (1 << def.points.length) - 1];
+/** Зона, в которой лежит точка (-1 - снаружи). */
+export function interiorAt(x: number, y: number): number {
+  for (const d of INTERIORS) for (const s of d.sections) for (const r of s.walk) if (x >= r.x0 - ZONE_MARGIN && x <= r.x1 + ZONE_MARGIN && y >= r.y0 - ZONE_MARGIN && y <= r.y1 + ZONE_MARGIN) return d.id;
+  return -1;
+}
+export function interiorWalk(chapter: number, zones: readonly (readonly number[])[]): Rect[] {
+  const out: Rect[] = [];
+  for (const d of INTERIORS) {
+    if (d.chapter > chapter) continue;
+    const open = zones[d.id]?.[0] ?? 1;
+    const seen = zones[d.id]?.[1] ?? 0;
+    for (const s of d.sections) {
+      if (s.id !== 0 && !(open & (1 << s.id))) continue;
+      for (const r of s.walk) out.push({ ...r });
+      for (const gate of s.gates ?? []) if (seen & (1 << gate.point)) out.push({ ...gate.rect });
+    }
+  }
+  return out;
+}
+export function checkpointOf(def: InteriorDef, open: number): { x: number; y: number } {
+  let cp = def.sections[0].checkpoint;
+  for (const s of def.sections) if (s.id === 0 || (open >> s.id) & 1) cp = s.checkpoint;
+  return cp;
+}
+export function sectionAt(def: InteriorDef, x: number, y: number): number {
+  for (const s of def.sections) for (const r of s.walk) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return s.id;
+  return -1;
+}
+export function explored(def: InteriorDef, st: readonly number[]): boolean {
+  const f = fullMasks(def);
+  return ((st[0] ?? 0) & f[0]) === f[0] && ((st[1] ?? 0) & f[1]) === f[1];
+}
+
+// ------------------------------------------------------------------------------------------------ глава 28: королевство курочек (зеркало HEN сервера)
+
+export const HEN = {
+  territory: 11,
+  chapter: 28,
+  king: { x: 4040, y: 1592, r: 140 },
+  reach: 30,
+  center: { x: 3820, y: 1690 },
+  safe: { x: 3990, y: 1640 },
+  need: { w: 200, s: 150, f: 150, i: 30 } as Record<HenRes, number>,
+  repairs: [
+    { id: 0, x: 3950, y: 1872, r: 100 },
+    { id: 1, x: 3590, y: 1680, r: 100 },
+    { id: 2, x: 3870, y: 1752, r: 100 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+  repair: { ms: 3000, cost: { w: 10, s: 5 } as Record<string, number> },
+  defense: {
+    waves: [3, 4, 5] as readonly number[],
+    prepMs: 6000,
+    gapMs: 8000,
+  },
+  spawns: [
+    { x: 3860, y: 1370 },
+    { x: 4130, y: 1930 },
+    { x: 3740, y: 1990 },
+  ] as readonly { x: number; y: number }[],
+} as const;
+export const HEN_RES: readonly HenRes[] = ["w", "s", "f", "i"];
+export const HEN_GIVE_MAX = 500;
+
+// ------------------------------------------------------------------------------------------------ глава 29: древний остров (зеркало ANCIENT сервера)
+
+export const ANCIENT = {
+  territory: 12,
+  chapter: 29,
+  reach: 30,
+  safe: { x: 4500, y: 1700 },
+  pickLevel: 1,
+  clearMs: 2200,
+  rubble: [
+    { id: 0, x: 4495, y: 1425, r: 44 },
+    { id: 1, x: 4535, y: 1415, r: 44 },
+    { id: 2, x: 4578, y: 1428, r: 44 },
+    { id: 3, x: 4508, y: 1462, r: 44 },
+    { id: 4, x: 4552, y: 1455, r: 44 },
+    { id: 5, x: 4592, y: 1470, r: 44 },
+    { id: 6, x: 4540, y: 1492, r: 44 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+  tablets: [
+    { id: 0, x: 4540, y: 1380 },
+    { id: 1, x: 4745, y: 1968 },
+    { id: 2, x: 4680, y: 1730 },
+  ] as readonly { id: number; x: number; y: number }[],
+  gears: [
+    { id: 0, x: 4560, y: 1860, r: 46 },
+    { id: 1, x: 4940, y: 1930, r: 46 },
+    { id: 2, x: 5120, y: 1890, r: 46 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+  machine: { x: 4690, y: 1900, r: 90 },
+  discs: {
+    symbols: 6,
+    start: [0, 0, 0, 0] as readonly number[],
+    solution: [3, 1, 4, 2] as readonly number[],
+    at: [{ x: 5000, y: 1680 }, { x: 5045, y: 1680 }, { x: 5090, y: 1680 }, { x: 5135, y: 1680 }] as readonly { x: number; y: number }[],
+    r: 34,
+  },
+  plates: {
+    order: [2, 0, 4, 1, 3] as readonly number[],
+    at: [{ x: 4690, y: 1545 }, { x: 4755, y: 1515 }, { x: 4830, y: 1505 }, { x: 4905, y: 1515 }, { x: 4970, y: 1545 }] as readonly { x: number; y: number }[],
+    r: 30,
+  },
+  altar: { x: 5075, y: 1780, r: 80 },
+  plaza: { x: 4680, y: 1730, awake: 150, ring: 110 },
+  guards: {
+    hpSolo: 0.7,
+    kinds: [3, 2, 3, 3, 2, 3] as readonly number[],
+    sentinel: { hp: 6, speed: 138, aggro: 330, leash: 560, hitRange: 28, hitMs: 1100, dmg: 1, radius: 13 },
+    golem: { hp: 14, speed: 62, aggro: 330, leash: 560, hitRange: 46, hitMs: 1700, windupMs: 650, dmg: 2, radius: 22 },
+  },
+  points: [
+    { id: 0, x: 4500, y: 1640, r: 60 },
+    { id: 1, x: 4600, y: 1800, r: 60 },
+    { id: 2, x: 4612, y: 1482, r: 60 },
+    { id: 3, x: 4830, y: 1590, r: 60 },
+    { id: 4, x: 5080, y: 1610, r: 70 },
+    { id: 5, x: 4620, y: 1690, r: 60 },
+    { id: 6, x: 4950, y: 1860, r: 60 },
+    { id: 7, x: 4880, y: 1475, r: 60 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+} as const;
+export function guardSpot(i: number): { x: number; y: number } {
+  const P = ANCIENT.plaza;
+  const a = 0.5 + (i * Math.PI * 2) / ANCIENT.guards.kinds.length;
+  return { x: Math.round(P.x + Math.cos(a) * P.ring), y: Math.round(P.y + Math.sin(a) * P.ring) };
+}
+export function guardCount(solo: boolean): number {
+  const n = ANCIENT.guards.kinds.length;
+  return solo ? Math.max(1, Math.ceil(n * SOLO_MUL)) : n;
+}
+export const ANCIENT_TABLETS = 3;
+export const ANCIENT_TABLETS_MASK = 7;
+export const TEMPLE_BODY = { x0: 4720, y0: 1325, x1: 4940, y1: 1420, gateHalf: 38 } as const;
+export function discsSolved(d: readonly number[]): boolean {
+  return ANCIENT.discs.solution.every((v, i) => d[i] === v);
+}
+export function plateAt(x: number, y: number): number {
+  const P = ANCIENT.plates;
+  for (let i = 0; i < P.at.length; i++) if (Math.hypot(x - P.at[i].x, y - P.at[i].y) <= P.r) return i;
+  return -1;
+}
+export const ANCIENT_GEARS_MASK = (1 << ANCIENT.gears.length) - 1;
+export const ANCIENT_RUBBLE_MASK = (1 << ANCIENT.rubble.length) - 1;
+export const ANCIENT_POINTS_MASK = (1 << ANCIENT.points.length) - 1;

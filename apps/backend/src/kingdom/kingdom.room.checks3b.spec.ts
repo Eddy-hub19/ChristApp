@@ -1,4 +1,4 @@
-import { KINGDOM, TRAP } from './kingdom.config';
+import { KINGDOM } from './kingdom.config';
 import { KingdomRoom, RES_CURSED, RES_FOX, RES_OK, RES_TAKEN, RES_WOUNDED } from './kingdom.room';
 
 /** Этап 3Б: проверки накопленных рисков (альфа без бесплатных респавнов, сохранение жителей во всех состояниях). */

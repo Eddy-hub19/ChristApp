@@ -591,6 +591,28 @@ $grass: #5fae4b;
   }
 }
 
+.inscription {
+  @include flock-glass(14px);
+  position: absolute;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(86vw, 420px);
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.45;
+  z-index: 6;
+  animation: toastIn 0.25s ease-out;
+  border: 1px solid rgba(120, 205, 255, 0.45);
+  box-shadow: 0 0 18px rgba(255, 190, 90, 0.25);
+}
+
+.inscriptionTitle {
+  font-weight: 800;
+  margin-bottom: 4px;
+  color: #ffd98a;
+}
+
 .waitPill {
   @include flock-glass(999px);
   position: absolute;
@@ -667,6 +689,57 @@ $grass: #5fae4b;
   h3 {
     margin: 0;
     font-size: 22px;
+  }
+}
+
+.dialog {
+  align-items: stretch;
+  text-align: left;
+  gap: 14px;
+}
+
+.dialogHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.dialogWho {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  p {
+    margin: 0;
+  }
+}
+
+.dialogName {
+  font-size: 18px;
+}
+
+.dialogText {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  min-height: 7.5em;
+}
+
+.dialogDots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+
+  i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(120, 120, 120, 0.35);
+  }
+
+  i.dialogDotOn {
+    background: #e0b84a;
   }
 }
 

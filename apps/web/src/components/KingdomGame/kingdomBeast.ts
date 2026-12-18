@@ -97,6 +97,13 @@ function poseOf(b: BeastView, now: number): Pose {
       P.raise = !hot ? ease(p) * 0.4 : 0;
       P.swing = 0.8;
       break;
+    case 9: // обвал потолка: встаёт на дыбы, рёв и топот
+      P.rear = !hot ? 0.7 * ease(p) : 0.7 * Math.max(0, 1 - after / 400);
+      P.raise = !hot ? ease(p) : Math.max(0, 1 - after / 300);
+      P.roar = !hot ? clamp01(p * 2) : Math.max(0, 1 - after / 300);
+      P.shake = !hot ? 0.9 : 0;
+      P.stomp = hot && after < 300 ? 1 - after / 300 : 0;
+      break;
     default:
       break;
   }
@@ -160,19 +167,22 @@ function clawArcs(c: CanvasRenderingContext2D, x: number, y: number, u: number, 
   c.restore();
 }
 
-/** Медведь: большой бурый зверь. Фазы: рёв перед сильными атаками, подъём на задние лапы, рывок наклоном, удар по земле. */
-export function drawBear(c: CanvasRenderingContext2D, X: number, Y: number, z: number, b: BeastView, now: number) {
+/**
+ * Медведь: большой бурый зверь. Фазы: рёв перед сильными атаками, подъём на задние лапы, рывок наклоном, удар по земле.
+ * `cave` - пещерный медведь главы 27: серо-фиолетовая шкура, шрам через морду, горняцкая каска с лампой, светящиеся кристаллы на спине, янтарные глаза.
+ */
+export function drawBear(c: CanvasRenderingContext2D, X: number, Y: number, z: number, b: BeastView, now: number, cave = false) {
   const { fall, alpha } = fallState(b, now);
   if (alpha <= 0) return;
-  const u = 24 * z;
+  const u = (cave ? 27 : 24) * z;
   const moving = Math.hypot(b.tx - b.x, b.ty - b.y) > 2;
   const t = now / (moving ? 130 : 600) + b.id;
   const pose = poseOf(b, now);
   const hurt = now - b.hitAt < 140;
   const rage = b.phase >= 2;
-  const fur = hurt ? "#e9c4b0" : rage ? "#7a4030" : "#6b4a32";
-  const furD = hurt ? "#d8aa94" : rage ? "#5c2e24" : "#4f3624";
-  const furL = rage ? "#9a5a44" : "#8a6444";
+  const fur = hurt ? "#e9c4b0" : cave ? (rage ? "#5e4a60" : "#5a5766") : rage ? "#7a4030" : "#6b4a32";
+  const furD = hurt ? "#d8aa94" : cave ? (rage ? "#443347" : "#403e4c") : rage ? "#5c2e24" : "#4f3624";
+  const furL = cave ? (rage ? "#7b6180" : "#767389") : rage ? "#9a5a44" : "#8a6444";
   const face = faceRight(b.ang);
   const shake = (pose.shake * Math.sin(now / 24) * 1.6 + (b.phaseAt > 0 && now - b.phaseAt < 600 ? Math.sin(now / 20) * 2 : 0)) * z;
   c.save();
@@ -184,8 +194,8 @@ export function drawBear(c: CanvasRenderingContext2D, X: number, Y: number, z: n
   if (rage && !fall) {
     const pulse = 0.5 + 0.5 * Math.sin(now / 150);
     const g = c.createRadialGradient(0, 0, u * 0.3, 0, 0, u * 2.4);
-    g.addColorStop(0, `rgba(255,60,40,${0.22 + 0.12 * pulse})`);
-    g.addColorStop(1, "rgba(255,60,40,0)");
+    g.addColorStop(0, cave ? `rgba(255,170,40,${0.24 + 0.12 * pulse})` : `rgba(255,60,40,${0.22 + 0.12 * pulse})`);
+    g.addColorStop(1, cave ? "rgba(255,170,40,0)" : "rgba(255,60,40,0)");
     c.fillStyle = g;
     c.beginPath();
     c.ellipse(0, 0, u * 2.4, u * 1.1, 0, 0, Math.PI * 2);
@@ -244,6 +254,31 @@ export function drawBear(c: CanvasRenderingContext2D, X: number, Y: number, z: n
   ell(c, 0, -1.15 * u, 1.45 * u, 1.0 * u, fur);
   ell(c, 0.15 * u, -1.0 * u, 1.1 * u, 0.55 * u, furL);
   ell(c, 0.55 * u, -1.75 * u, 0.85 * u, 0.62 * u, fur);
+  if (cave) {
+    // кристаллы, проросшие на спине: холодное свечение, лёгкое мерцание
+    const glowK = 0.65 + 0.35 * Math.sin(now / 380 + b.id);
+    for (const [cx, cy, h, w] of [[-0.55, -2.0, 0.95, 0.22], [-0.1, -2.25, 1.25, 0.26], [0.35, -2.2, 0.9, 0.2], [-0.95, -1.75, 0.7, 0.18]] as const) {
+      const g = c.createRadialGradient(cx * u, (cy - h * 0.4) * u, 0, cx * u, (cy - h * 0.4) * u, h * 1.3 * u);
+      g.addColorStop(0, `rgba(120,230,255,${0.34 * glowK})`);
+      g.addColorStop(1, "rgba(120,230,255,0)");
+      c.fillStyle = g;
+      c.fillRect((cx - h * 1.3) * u, (cy - h * 1.7) * u, h * 2.6 * u, h * 2.6 * u);
+      c.fillStyle = rage ? "#e0a8ff" : "#7fe6ff";
+      c.beginPath();
+      c.moveTo((cx - w) * u, cy * u);
+      c.lineTo(cx * u, (cy - h) * u);
+      c.lineTo((cx + w) * u, cy * u);
+      c.closePath();
+      c.fill();
+      c.fillStyle = "rgba(255,255,255,0.55)";
+      c.beginPath();
+      c.moveTo(cx * u, (cy - h) * u);
+      c.lineTo((cx + w) * u, cy * u);
+      c.lineTo((cx + w * 0.2) * u, cy * u);
+      c.closePath();
+      c.fill();
+    }
+  }
   // голова
   const head = pose.roar;
   const hx = 1.4 * u;
@@ -277,6 +312,36 @@ export function drawBear(c: CanvasRenderingContext2D, X: number, Y: number, z: n
   ell(c, 0, 0, 0.62 * u, 0.5 * u, fur);
   ell(c, 0.5 * u, 0.1 * u, 0.42 * u, 0.3 * u, "#c8a070");
   ell(c, 0.82 * u, 0.0, 0.14 * u, 0.1 * u, "#1c1410");
+  if (cave) {
+    // шрам через морду
+    c.strokeStyle = "#d9b9a2";
+    c.lineWidth = 2.2 * z;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(0.05 * u, -0.34 * u);
+    c.lineTo(0.62 * u, 0.28 * u);
+    c.stroke();
+    c.strokeStyle = "rgba(60,20,20,0.8)";
+    c.lineWidth = 0.9 * z;
+    c.stroke();
+    // горняцкая каска: жёлтый купол, козырёк и лампа с тёплым светом
+    c.fillStyle = "#e8b53a";
+    c.beginPath();
+    c.ellipse(0.02 * u, -0.4 * u, 0.5 * u, 0.3 * u, -0.1, Math.PI, 0);
+    c.lineTo(0.52 * u, -0.38 * u);
+    c.lineTo(-0.48 * u, -0.38 * u);
+    c.closePath();
+    c.fill();
+    c.fillStyle = "#b98a20";
+    c.fillRect(-0.5 * u, -0.4 * u, 1.05 * u, 0.1 * u);
+    const lamp = 0.7 + 0.3 * Math.sin(now / 130);
+    const lg = c.createRadialGradient(0.42 * u, -0.52 * u, 0, 0.42 * u, -0.52 * u, 0.9 * u);
+    lg.addColorStop(0, `rgba(255,236,150,${0.55 * lamp})`);
+    lg.addColorStop(1, "rgba(255,220,120,0)");
+    c.fillStyle = lg;
+    c.fillRect(-0.5 * u, -1.4 * u, 1.8 * u, 1.8 * u);
+    ell(c, 0.42 * u, -0.52 * u, 0.1 * u, 0.09 * u, "#fff6c0");
+  }
   // верхние клыки при рёве
   if (head > 0.2) {
     c.fillStyle = "#f6efe2";
@@ -290,8 +355,8 @@ export function drawBear(c: CanvasRenderingContext2D, X: number, Y: number, z: n
     }
   }
   // глаз: в ярости красный
-  ell(c, 0.28 * u, -0.12 * u, 0.1 * u, 0.09 * u, rage ? "#ff3b2a" : "#1c1410");
-  if (rage) {
+  ell(c, 0.28 * u, -0.12 * u, 0.1 * u, 0.09 * u, cave ? "#ffb830" : rage ? "#ff3b2a" : "#1c1410");
+  if (rage && !cave) {
     c.strokeStyle = "#1c1410";
     c.lineWidth = 1.8 * z;
     c.beginPath();
@@ -726,6 +791,104 @@ export function drawFoeShot(c: CanvasRenderingContext2D, P: (x: number, y: numbe
     c.lineTo(-19 * z, 3.5 * z);
     c.closePath();
     c.fill();
+  }
+  c.restore();
+}
+
+/** Stone armor, animated sword and the barrier powered by the three ward pedestals. */
+export function drawGuardian(c: CanvasRenderingContext2D, X: number, Y: number, z: number, b: BeastView, now: number) {
+  const face = Math.cos(b.ang) - Math.sin(b.ang) >= 0 ? 1 : -1;
+  const stride = Math.sin(b.walk / 18);
+  const wind = b.atk ? Math.max(0, Math.min(1, (now - b.atk.from) / Math.max(1, b.atk.until - b.atk.from))) : 0;
+  const dying = b.dyingAt ? Math.min(1, (now - b.dyingAt) / 1100) : 0;
+  const rage = b.phase === 3;
+  const rune = rage ? "#ff7c49" : "#ffce74";
+  const plate = (coords: number[][], fill: string | CanvasGradient) => {
+    c.fillStyle = fill;
+    c.strokeStyle = "#29242e";
+    c.lineWidth = 2.4;
+    c.beginPath();
+    coords.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+    c.closePath();
+    c.fill();
+    c.stroke();
+  };
+  c.save();
+  c.translate(X, Y);
+  c.scale(z * face, z);
+  c.globalAlpha = 1 - dying;
+  c.fillStyle = "rgba(12,9,16,0.55)";
+  c.beginPath();
+  c.ellipse(0, 0, 59, 22, 0, 0, Math.PI * 2);
+  c.fill();
+  c.translate(0, 22 * dying);
+  for (const side of [-1, 1]) {
+    const x = side * 19 + stride * side * 8;
+    plate([[x - 11, -53], [x + 11, -51], [x + 13, -8], [x + 20, 1], [x - 14, 1], [x - 12, -18]], "#6e6573");
+  }
+  const body = c.createLinearGradient(-38, -80, 33, -43);
+  body.addColorStop(0, "#988d96");
+  body.addColorStop(0.45, "#6f6571");
+  body.addColorStop(1, "#4e4657");
+  plate([[-42, -95], [-23, -113], [25, -113], [43, -94], [33, -65], [22, -43], [-22, -43], [-34, -62]], body);
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    plate([[23, -110], [44, -113], [60, -97], [51, -74], [30, -79]], "#938591");
+    plate([[42, -80], [55, -77], [56, -53], [46, -44], [37, -53]], "#716676");
+    c.restore();
+  }
+  c.save();
+  c.translate(47, -59);
+  c.rotate(b.atk?.code === 7 ? -1.45 * Math.sin(wind * Math.PI) : -0.25 + stride * 0.06);
+  plate([[-4, 13], [5, 13], [7, -11], [19, -13], [18, -20], [8, -19], [14, -66], [1, -93], [-13, -70], [-8, -18], [-19, -19], [-19, -11], [-6, -12]], "#aaa1a6");
+  c.fillStyle = "#ded1c4";
+  c.fillRect(-2, -71, 3, 52);
+  c.restore();
+  plate([[-20, -145], [-8, -157], [13, -155], [24, -142], [21, -121], [11, -113], [-12, -117], [-24, -127]], "#726878");
+  plate([[-17, -141], [17, -143], [18, -128], [-16, -128]], "#29222b");
+  c.shadowColor = rune;
+  c.shadowBlur = 11;
+  c.fillStyle = rune;
+  c.fillRect(-12, -137, 8, 3);
+  c.fillRect(5, -137, 8, 3);
+  c.strokeStyle = rune;
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(-12, -83);
+  c.lineTo(0, -98);
+  c.lineTo(12, -83);
+  c.lineTo(0, -69);
+  c.closePath();
+  c.stroke();
+  c.shadowBlur = 0;
+  c.strokeStyle = rage ? "#f8895d" : "#382e3b";
+  c.lineWidth = rage ? 2.5 : 1.7;
+  for (const [x, y] of [[-31, -90], [15, -57], [38, -100], [-7, -148]]) {
+    c.beginPath();
+    c.moveTo(x - 6, y - 5);
+    c.lineTo(x + 3, y);
+    c.lineTo(x, y + 7);
+    c.lineTo(x + 12, y + 11);
+    c.stroke();
+  }
+  if (b.wards) {
+    c.strokeStyle = "#6de5e2";
+    c.lineWidth = 3;
+    c.setLineDash([13, 8]);
+    c.lineDashOffset = -now / 24;
+    c.beginPath();
+    c.ellipse(0, -67, 71, 92, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.setLineDash([]);
+  }
+  if (b.atk || b.walk > 0) {
+    for (let i = 0; i < 8; i++) {
+      const k = (now / 600 + i / 8) % 1;
+      const a = i * 2.4;
+      c.fillStyle = rage ? `rgba(255,133,88,${0.6 * (1 - k)})` : `rgba(205,179,164,${0.45 * (1 - k)})`;
+      c.fillRect(Math.cos(a) * (17 + k * 32), Math.sin(a) * 13 - k * 28, 4, 3);
+    }
   }
   c.restore();
 }

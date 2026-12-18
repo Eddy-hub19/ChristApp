@@ -1,3 +1,5 @@
+import { KingdomRoom } from "../kingdom/kingdom.room";
+import { PrismaKingdomStore } from "../kingdom/kingdom.store";
 import { PrismaPg } from '@prisma/adapter-pg';
 import { EmeraldReason, PrismaClient, RubyReason } from '@prisma/client';
 import { Pool } from 'pg';
@@ -65,6 +67,39 @@ d('FlockRubiesService (БД)', () => {
   afterAll(async () => {
     await prisma.$disconnect();
     await pool.end();
+  });
+
+  it('commits the chapter 30 kingdom and both ruby grants together in PostgreSQL', async () => {
+    const owner = await makeUser();
+    const guest = await makeUser();
+    const store = new PrismaKingdomStore(prisma as never);
+    const room = new KingdomRoom(12345);
+    const before = room.serialize();
+    const id = `finale-test-${owner.id}`;
+    await store.create({
+      id, ownerId: owner.id, guestId: guest.id, seed: room.seed, chapter: 30,
+      state: { ...before, chapter: 30 }, name: 'Temple', mode: 'coop', pendingAction: null, pendingBy: null,
+    });
+    const after = {
+      ...before, chapter: 31, done: [30], beasts: 8, rewardees: { 30: [owner.id, guest.id] },
+      templeReserve: { B: 50, i: 150, s: 200 },
+    };
+    const save = (tx: Parameters<typeof store.saveFinale>[0]) => store.saveFinale(tx, id, after, 31);
+    const rewards = () => prisma.kingdomReward.findMany({
+      where: { key: 'chapter:30', userId: { in: [owner.id, guest.id] } },
+    });
+
+    await expect(svc.awardKingdomFinale([owner.id, 'zz-missing-user'], 30, 300, save)).rejects.toThrow();
+    expect((await store.find(id))?.chapter).toBe(30);
+    expect(await rewards()).toHaveLength(0);
+
+    const grants = await Promise.all([
+      svc.awardKingdomFinale([owner.id, guest.id], 30, 300, save),
+      svc.awardKingdomFinale([owner.id, guest.id], 30, 300, save),
+    ]);
+    expect(grants.flat().map((g) => g.rubies)).toEqual([300, 300]);
+    expect(await rewards()).toHaveLength(2);
+    expect(await store.find(id)).toMatchObject({ chapter: 31, state: { templeReserve: after.templeReserve } });
   });
 
   it('нагорода за 1-ше місце: +top1Reward, запис у журналі з балансом після', async () => {

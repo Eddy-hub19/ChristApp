@@ -1,5 +1,7 @@
 {
-  "vipBadge": { "label": "You're VIP" },
+  "vipBadge": {
+    "label": "You're VIP"
+  },
   "nav": {
     "music": "Music",
     "bible": "Bible",
@@ -3478,7 +3480,7 @@
       "menu": "Menu",
       "defaultName": "Kingdom {code}",
       "chapterOf": "chapter {n} of {total}",
-      "campaignDone": "campaign complete",
+      "campaignDone": "All available chapters completed: 30 of 30",
       "limit": "Limit reached: {n} kingdoms. Delete one you no longer need."
     },
     "share": {
@@ -3527,9 +3529,6 @@
       "wingsFly": "Take off",
       "wingsLand": "Land",
       "wingsCd": "Wings are resting",
-      "wingsFly": "Take off",
-      "wingsLand": "Land",
-      "wingsCd": "Wings are resting",
       "shieldDown": "Stow shield",
       "arrows": "Arrows: {n}",
       "autoOn": "Auto-gather: on",
@@ -3539,11 +3538,23 @@
       "weaponSword": "Switch to sword",
       "shoot": "Shoot",
       "openGate": "Open the gate",
+      "zone": {
+        "enter": "Enter mine",
+        "exit": "Leave mine",
+        "inspect": "Inspect",
+        "templeEnter": "Enter the temple",
+        "ward": "Disable mechanism",
+        "crown": "Take the crown",
+        "armor": "Equip armor"
+      },
       "boss": {
         "bear": "Lord of the Forest",
         "king": "The Fox King",
         "alpha": "Alpha wolf",
-        "phase": "Phase {n} of {total}"
+        "cave": "Cave Bear",
+        "phase": "Phase {n} of {total}",
+        "guardian": "Ancient Guardian",
+        "barrier": "Barrier active"
       },
       "campBuild": {
         "ok": "Build campfire (5 wood, 3 stone)",
@@ -3621,6 +3632,13 @@
       "beastWake1": "The Fox King steps forward!",
       "beastDown0": "The bear is defeated! The way to the fortress is open.",
       "beastDown1": "The Fox King is defeated!",
+      "beastWake2": "A huge cave bear rises from the dark!",
+      "beastDown2": "The Cave Bear is defeated! The mine is free.",
+      "beastPhaseCave": "The bear roars: rockfalls begin!",
+      "zoneEnter": "You entered the mine. Stay in the light.",
+      "zoneExit": "You are back outside",
+      "sectionOpen": "A new passage has opened",
+      "mineOpened": "The gold veins of the mine are open",
       "beastReset": "The beast has healed. Regroup and try again.",
       "beastPhase0": "The bear is enraged: faster and fiercer!",
       "beastPhase1": "The king changes tactics!",
@@ -3634,7 +3652,37 @@
       "campOut": "Campfire went out",
       "dishReady": "Ready: {name}",
       "dishTaken": "Dishes in backpack: {n}",
-      "campCook": "Cooking: {name}"
+      "campCook": "Cooking: {name}",
+      "henGave": "Given to the king: {name} ×{n}",
+      "henFixStart": "Repairing: {name}",
+      "henFixed": "Repaired: {name}",
+      "henFixFailed": "Repair interrupted",
+      "henDefensePrep": "Get ready: wolves are coming!",
+      "henDefenseWave": "Wave {n} of {total}",
+      "henDefenseDone": "The kingdom is defended!",
+      "henDefenseReset": "Defense failed. Try again.",
+      "henPact": "Trade pact made",
+      "ancient_clearStart": "Clearing the rockfall...",
+      "ancient_cleared": "Boulder cleared",
+      "ancient_clearFail": "Work interrupted: stay by the boulder and keep your pickaxe",
+      "ancient_gear": "Gear found",
+      "ancient_placed": "Gears set in the machine: {n}",
+      "ancient_mechanism": "The machine is alive! A niche with a tablet has opened",
+      "ancient_discs": "The discs fell into place: a lock clicked",
+      "ancient_plateBad": "The plate answered with a dull thud: wrong order, the plates went dark",
+      "ancient_plates": "The plates blazed up: the gate seal is broken",
+      "ancient_tablet": "Tablet found: {name}",
+      "ancient_decipher": "The tablets joined: the message is deciphered",
+      "ancient_open": "The stone temple gate is opening!",
+      "ancient_guardsWake": "The stone guards are waking up!",
+      "ancient_guardsReset": "The guards fell asleep: the square is quiet again. Come back when ready",
+      "ancient_guardsDown": "The guards are defeated!",
+      "tradeBuy": "Bought {n} × {name} for {price} 🥇",
+      "tradeSell": "Sold {n} × {name} for {price} 🥇",
+      "beastWake3": "The Ancient Guardian has awakened.",
+      "beastDown3": "The Ancient Guardian is down. Examine the altar.",
+      "guardianPhase2": "Disable all three mechanisms to lower the Guardian’s barrier.",
+      "guardianPhase3": "The hall is collapsing! Move away from cracks and marked circles."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3754,6 +3802,26 @@
         "25": {
           "title": "The Fox King",
           "goal": "Defeat the Fox King and ferry the freed villagers home by boat"
+        },
+        "26": {
+          "title": "Great Prosperity",
+          "goal": "Stockpile supplies, upgrade buildings and build the Great Town Hall"
+        },
+        "27": {
+          "title": "Golden Vein",
+          "goal": "Explore the mine, defeat the Cave Bear and smelt gold ingots"
+        },
+        "28": {
+          "title": "Feathered Neighbors",
+          "goal": "Find the Chicken Kingdom, help it and make an agreement"
+        },
+        "29": {
+          "title": "Traces of the Vanished",
+          "goal": "Find the ancient island, decipher the tablets and open the temple gate"
+        },
+        "30": {
+          "title": "Awakening of the Ancients",
+          "goal": "Explore the underground temple and discover what the ancients left behind."
         }
       },
       "goals": "Chapter tasks",
@@ -3778,7 +3846,10 @@
       "well": "Well",
       "dock": "Dock",
       "garden": "Garden",
-      "armory": "Armory"
+      "armory": "Armory",
+      "apothecary": "Apothecary",
+      "townhall": "Great Town Hall",
+      "smelter": "Smelter"
     },
     "territories": {
       "1": "Forest island",
@@ -3789,7 +3860,10 @@
       "6": "Cursed land",
       "7": "Fox Island",
       "8": "Dense Forest",
-      "9": "Fox Fortress"
+      "9": "Fox Fortress",
+      "10": "Mountain Island",
+      "11": "Chicken Kingdom",
+      "12": "Ancient Island"
     },
     "goal": {
       "build": "Build: {name}",
@@ -3836,7 +3910,41 @@
       "fort2": "Open the gate",
       "fort4": "Free the prisoners by the wall",
       "fort8": "Reach the main courtyard",
-      "fort16": "Bring the freed villagers home"
+      "fort16": "Bring the freed villagers home",
+      "have_w": "Stockpile wood",
+      "have_s": "Stockpile stone",
+      "have_food": "Stockpile food",
+      "have_i": "Stockpile iron",
+      "have_l": "Collect wool",
+      "upgrades": "Upgrade buildings",
+      "stat_crops": "Harvest crops",
+      "stat_gold": "Mine gold ore",
+      "stat_ingot": "Smelt gold ingots",
+      "explore": "Explore the mine",
+      "beast2": "Defeat the Cave Bear",
+      "clue20": "Find the mine",
+      "meet": "Meet the Hen King",
+      "deliverw": "Deliver wood to the kingdom",
+      "delivers": "Deliver stone to the kingdom",
+      "deliverf": "Deliver food to the kingdom",
+      "deliveri": "Deliver iron to the kingdom",
+      "repair": "Repair three buildings",
+      "defend": "Defend the kingdom from wolves",
+      "pact": "Make the trade pact",
+      "clue21": "Find the Chicken Kingdom",
+      "clue22": "Find the ancient island",
+      "ruins": "Explore the ruins",
+      "tablets": "Find three ancient tablets",
+      "riddles": "Solve the ancient riddles",
+      "decipher": "Decipher the message",
+      "temple": "Open the temple entrance",
+      "templeStage1": "Explore the first hall",
+      "templeStage2": "Activate the ancient mechanisms",
+      "templeStage3": "Cross the hall of traps",
+      "templeStage4": "Defeat the temple sentries",
+      "templeStage5": "Open the Guardian’s hall",
+      "beast3": "Defeat the Ancient Guardian",
+      "crown": "Recover the Ancient Crown"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -3886,7 +3994,43 @@
       "fort2": "When the yard is clear, go to the gate and press \"Open the gate\".",
       "fort4": "Behind the gate there are cages by the wall. Open them: the freed villagers will wait for a boat.",
       "fort8": "Walk through the gate into the main courtyard: the king is waiting there.",
-      "fort16": "The freed villagers wait on the fox shore. Bring a boat, load them and unload at the home dock."
+      "fort16": "The freed villagers wait on the fox shore. Bring a boat, load them and unload at the home dock.",
+      "have_w": "Wood in storage and backpacks counts by itself: nothing to hand in, nothing is spent.",
+      "have_s": "Stone in storage and backpacks counts by itself. What you saved earlier already counts.",
+      "have_food": "Any food in storage and backpacks counts: fruit, vegetables, bread, fish.",
+      "have_i": "Iron in storage and backpacks counts by itself. Mine it with picks and the forge.",
+      "have_l": "Wool in storage and backpacks counts by itself. Shear sheep with garden shears.",
+      "upgrades": "Upgrade buildings in their panels. If there is nothing left to upgrade, the goal counts by itself.",
+      "stat_crops": "Grow vegetables and herbs in the garden: harvested crop units are counted.",
+      "build_townhall": "Walk to the Great Town Hall site, open its panel and build it: resources are taken from shared storage at once.",
+      "build_smelter": "Walk to the Smelter site, open its panel and build it: resources are taken from shared storage at once.",
+      "stat_gold": "Mine gold ore with a pickaxe at the veins on the mountain island and in the mine. Veins recover slowly.",
+      "stat_ingot": "Smelt ore into ingots in the Smelter: 3 gold ore and 2 wood per ingot.",
+      "explore": "Enter the mine and go deeper: inspect tools and levers, follow the passages to the very end.",
+      "beast2": "The bear marks every attack: red circles are rockfalls, a line is a charge. Keep moving and strike between attacks.",
+      "clue20": "Go to the rocks across the river: the old mine entrance is hidden there.",
+      "meet": "Walk up to the throne in the castle on the hens' island.",
+      "deliverw": "Open the king's panel by the throne, pick an amount and confirm. Wood comes from the shared warehouse.",
+      "delivers": "Open the king's panel by the throne, pick an amount and confirm. Stone comes from the shared warehouse.",
+      "deliverf": "Open the king's panel by the throne. Any food from the shared warehouse will do.",
+      "deliveri": "Open the king's panel by the throne. Iron comes from the shared warehouse.",
+      "repair": "Go to a broken building and press Repair: you need wood and stone in the warehouse.",
+      "defend": "Once everything is delivered and repaired, start the defense on the king's panel and beat all the wolf waves.",
+      "pact": "Hear the king out: the pact is made after the defense.",
+      "clue21": "Sail down the river to a far shore with red flags.",
+      "clue22": "Sail east of the hens' island: grey ruins rise above the water.",
+      "ruins": "Walk up to inscriptions, frescoes and columns and press Read: there are eight such places on the island.",
+      "tablets": "Three tablets: clear the rockfall with a pickaxe (level 1+), restore the machine with its three gears and defeat the stone guards on the square.",
+      "riddles": "Discs: copy the symbols from the fresco in order. Plates: the order is carved on the pillar by the temple. Machine: find three gears and put them in.",
+      "decipher": "Bring the tablets to the altar in the east court (the discs must be solved) and press Decipher.",
+      "temple": "Walk up to the temple gate and press Open the gate: the plates in front of the temple must be solved.",
+      "templeStage1": "Read the fresco before inspecting the statue.",
+      "templeStage2": "Activate the pedestals in the order shown on the fresco: sun, river, star.",
+      "templeStage3": "Cross the bridges when the warning lights fade, then activate the far gate.",
+      "templeStage4": "Defeat the sentries and operate the control beside their gate.",
+      "templeStage5": "Find the statue at the end of the central hall.",
+      "beast3": "Watch the warnings on the floor and use the room to dodge.",
+      "crown": "Look for the crown at the altar after the fight."
     },
     "done": {
       "allChapters": "All available chapters complete: {n} of {n}",
@@ -3899,7 +4043,7 @@
       "story15": "While you fought, foxes raided the kingdom and shipped every resident off to their island. You return to silence.",
       "soonText": "To be continued: new chapters arrive in the next updates.",
       "campaignTitle": "Victory!",
-      "campaignText": "You completed all chapters and the kingdom is thriving. New chapters will come later and your progress will be kept. Keep building in free mode: wolves still come, residents still need you.",
+      "campaignText": "All available chapters completed: 30 of 30",
       "next": "Chapter {n} unlocked: {name}",
       "claimed": "Reward for this chapter was already claimed",
       "victoryContinue": "Continue development",
@@ -3925,7 +4069,15 @@
       "story22": "The rest of the sheep are locked in the fox fortress. You will set out for them soon.",
       "story23": "The lord of the forest is defeated and the path to the fox fortress is open. Now to go in where the other sheep are held.",
       "story24": "The gate is open, the yard is yours, and the main courtyard lies ahead. The Fox King is already waiting.",
-      "story25": "The Fox King is defeated, the prisoners are free and the fortress is no longer an enemy. The sheep are sailing home. On the throne lay an old sea chart: beyond the mist there are other shores, and they need help too. To be continued."
+      "story25": "The Fox King is defeated, the prisoners are free and the fortress is no longer an enemy. The sheep are sailing home. On the throne lay an old sea chart: beyond the mist there are other shores, and they need help too. To be continued.",
+      "story26": "The Great Town Hall is finished and the kingdom has become a true realm. A traveler stopped at its doors and told of an abandoned gold mine beyond the river. To be continued.",
+      "story27": "The Cave Bear is defeated and the mine is free. Neighbors have heard of your gold and want to trade. To be continued.",
+      "story28": "The Hen King told of the ancients who lived here before us. The trade road is open. To be continued.",
+      "story29": "The temple gate is open and a staircase leads underground. The traveler says the real mystery lies below. To be continued.",
+      "toBeContinued": "To be continued…",
+      "campaignLoot": "The kingdom received 50 gold ingots, 150 iron, 200 stone, the crown, the map and a new banner.",
+      "overflow": "The temple reserve holds {n} units. They will move into storage as space opens.",
+      "artifacts": "Ancient Crown · Banner of the Ancients · Ancient Map"
     },
     "partner": {
       "show": "Partner is away",
@@ -3934,7 +4086,7 @@
       "close": "Close"
     },
     "campaign": "All current chapters complete",
-    "allDone": "Free mode",
+    "allDone": "All available chapters completed: 30 of 30",
     "allDoneSub": "You finished all chapters. Build, upgrade, trade and defend the flock; new chapters will come later.",
     "mode": {
       "solo": "Solo",
@@ -3954,6 +4106,298 @@
       "reset": "Start over",
       "leave": "Leave kingdom",
       "delete": "Delete"
+    },
+    "dialogs": {
+      "traveler": {
+        "name": "Traveler",
+        "1": "Your kingdom has survived war and grown stronger. But the riches of these lands are far greater than you can imagine.",
+        "2": "Far beyond the river lies a mine that nobody has visited for many years.",
+        "3": "They say its veins were once full of gold. Then the miners left, and the entrance grew over and fell silent.",
+        "4": "I am moving on, but I advise you to prepare: you will need a boat, sturdy picks and a little courage."
+      },
+      "mineEnter": {
+        "name": "Traveler",
+        "1": "Careful in there: the tunnels are dark and nobody has maintained them for years.",
+        "2": "Take only the light you carry, and do not wander far from your friend.",
+        "3": "If something goes wrong, the way back is where the wind comes from."
+      },
+      "bearDown": {
+        "name": "Traveler",
+        "1": "So the beast is gone! I could hear the roar from the road.",
+        "2": "Now the veins are open: dig gold ore and smelt it in the smelter.",
+        "3": "Gold is a serious thing. Others will take notice."
+      },
+      "neighbors": {
+        "name": "Traveler",
+        "1": "Word of your gold has spread to neighboring kingdoms.",
+        "2": "They are interested in trade and in an alliance with a kingdom of sheep.",
+        "3": "Gather your treasury: soon there will be much to discuss.",
+        "4": "But that is a story for later."
+      },
+      "henMeet": {
+        "name": "Hen King",
+        "1": "Sheep? Strangers have not sailed to us in a long time. We are wary, but I cannot call you wicked.",
+        "2": "My kingdom stands on a fragile order: fields, a market, coops.",
+        "3": "I offer cooperation, but first we need help.",
+        "4": "Come closer when you are ready to hear our troubles."
+      },
+      "henProblems": {
+        "name": "Hen King",
+        "1": "Our troubles are simple: the granaries are empty and we need wood, stone, food and iron.",
+        "2": "Three buildings are ruined: the coop, the market gate and the well.",
+        "3": "And at night wolves come down from the mountains. My subjects are not warriors.",
+        "4": "Open the help panel: deliver supplies, repair the buildings and defend us."
+      },
+      "henPact": {
+        "name": "Hen King",
+        "1": "You did more than you promised. The Chicken Kingdom does not forget kindness.",
+        "2": "Let us seal our friendship: a trade pact now binds our lands.",
+        "3": "Our markets are open to sheep. Trust is the best coin.",
+        "4": "But there is one more thing: I must tell you of the ancients."
+      },
+      "henLegend": {
+        "name": "Hen King",
+        "1": "Long before our kingdoms, others lived here.",
+        "2": "They built huge temples and created amazing mechanisms.",
+        "3": "They had knowledge we lost long ago.",
+        "4": "One day they simply vanished."
+      },
+      "ancientDecipher": {
+        "name": "Ancient tablets",
+        "1": "We who lived here leave this message to those who come after us.",
+        "2": "Our city stood on a power that cannot be held in hands: it grew until it became stronger than us.",
+        "3": "We sealed it in the temple and set guards so that nobody would enter unknowingly.",
+        "4": "If you read this, you have gathered three signs: you cleared the rockfall, revived the machine and defeated the guards.",
+        "5": "The temple gate answers to the order of the plates. Enter the underground temple with care: it holds not only our legacy but also what we guarded."
+      },
+      "ancientTemple": {
+        "name": "Ancient tablets",
+        "1": "The gate hears you. The symbols have awakened after a long sleep.",
+        "2": "A staircase beyond it leads down into the underground temple.",
+        "3": "The greatest guardians wait there, and they are not like those on the square. Go prepared."
+      },
+      "ancientEnd": {
+        "name": "Traveler",
+        "1": "You opened a gate that has not moved for hundreds of years. I have never seen anything like it.",
+        "2": "A staircase runs underground. Cold air comes up from it, and light too, as if someone is waiting down there.",
+        "3": "Keep your supplies and weapons ready: the underground temple is guarded by more than stone.",
+        "4": "I will stay on the shore and write down everything you found. Go down when you are ready."
+      },
+      "templeEntry": {
+        "name": "Echo of the Ancients",
+        "1": "The first hall holds a clue. Look for the symbols the stonecutters left behind.",
+        "2": "Some slabs hide passages. Check the walls and floor as you go."
+      },
+      "templeHall": {
+        "name": "Echo of the Ancients",
+        "1": "The last of our guardians waits beyond this door.",
+        "2": "Keep your distance when the floor lights up. The temple itself will answer the Guardian."
+      },
+      "ancientFinale": {
+        "name": "Traveler",
+        "1": "I saw the banner above the Town Hall and knew you had returned. Let me see what you found.",
+        "2": "A thin sheet was tucked into the base of the crown. Look how the lines follow the shapes of the land.",
+        "3": "I recognize our shores. Beyond them lie desert cities, harbors amid ice, and routes across waters our boats have never crossed.",
+        "4": "Each shore has its own script. The ancients knew these civilizations and charted the routes between them.",
+        "5": "Let us keep the Ancient Map in the Town Hall. When the time comes to sail again, we will know where to set our course."
+      }
+    },
+    "interior": {
+      "mine": {
+        "point0": "Abandoned tools: rusty picks lie by the wall.",
+        "point1": "A rusty lever: it creaks and a passage opens.",
+        "point2": "A broken cart with a crumbled load of ore.",
+        "point3": "An old drill: forgotten long ago, it has seized up.",
+        "point4": "A miner's journal: \"Something huge lives in the deep. We hear it at night...\"",
+        "point5": "A lever at the cavern gate: the way to the bear's lair is open.",
+        "section0": "Entrance gallery",
+        "section1": "Ore tunnel",
+        "section2": "Crystal gallery",
+        "section3": "Bear cavern",
+        "mob0": "Cave rat",
+        "mob1": "Bat"
+      },
+      "temple": {
+        "section0": "First hall",
+        "section1": "Hall of mechanisms",
+        "section2": "Hall of traps",
+        "section3": "Sentries’ quarters",
+        "section4": "Central hall",
+        "section5": "Guardian’s hall",
+        "point0": "The fresco shows a sun, a river and a star. Follow that order in the hall of mechanisms.",
+        "point1": "The statue turns and reveals the passage to the mechanisms.",
+        "point2": "A second fresco shows the temple on the edge of a sea.",
+        "point3": "The sun pedestal lights up.",
+        "point4": "Water flows through the channels of the river pedestal.",
+        "point5": "The star unlocks the bridge chamber.",
+        "point6": "You opened a chest of stone and bandages.",
+        "point7": "A hidden floor tile slides aside.",
+        "point8": "You opened the supply chest.",
+        "point9": "Inscription: “Our first maps followed the rivers. Our last charts followed stars beyond the sea.”",
+        "point10": "The lever lifts the iron grille.",
+        "point11": "You opened a chest of iron and arrows.",
+        "point12": "The sentries are silent. The central hall is open.",
+        "point13": "You opened the guards’ supply chest.",
+        "point14": "The stone column bears the marks of long voyages.",
+        "point15": "A concealed stairway opens.",
+        "point16": "You opened the archivists’ supply chest.",
+        "point17": "Inscription: “The crown remembers the routes. The Guardian remembers its vow.”",
+        "point18": "The stone door opens into the Guardian’s hall.",
+        "point19": "The mechanism is disabled.",
+        "point20": "The mechanism is disabled.",
+        "point21": "The mechanism is disabled.",
+        "point22": "The altar is open. The crown and map belong to the kingdom.",
+        "point23": "Stone armor equipped. It softens heavy blows inside the temple."
+      }
+    },
+    "storyDialog": {
+      "title": "Conversation",
+      "next": "Next",
+      "done": "Got it"
+    },
+    "trade": {
+      "title": "International trade",
+      "balance": "Gold ingots: {n}",
+      "refresh": "assortment updates in {time}",
+      "refreshHint": "The assortment and limits refresh every in-game day",
+      "tab": {
+        "buy": "Buy",
+        "sell": "Sell",
+        "rare": "Rare goods"
+      },
+      "rareHint": "Rare goods: {n} items in stock, the selection changes with each update.",
+      "sellHint": "The Chickens pay in ingots, but far less than they charge. Ingots themselves are never bought.",
+      "empty": "Nothing to show right now.",
+      "stock": "In stock: {n}/{max}",
+      "intake": "They take: {n}/{max}",
+      "max": "Max",
+      "buy": "Buy for {price} 🥇",
+      "sell": "Sell for {price} 🥇",
+      "confirmBuy": "Buy {n} × {name} for {price} ingots?",
+      "confirmSell": "Sell {n} × {name} for {price} ingots?",
+      "yes": "Confirm",
+      "cancel": "Cancel",
+      "soldOut": "Sold out until the next update",
+      "intakeFull": "They won't take more until the next update",
+      "noGoods": "Not enough goods in storage",
+      "noGold": "Not enough gold ingots",
+      "noRoom": "Not enough room in storage",
+      "footer": "Only gold ingots are used for trade. Prices do not change with trust.",
+      "err": {
+        "bad": "Can't trade right now",
+        "far": "Go closer to the Town Hall or the Hen King",
+        "poor": "Not enough ingots or goods in storage",
+        "cap": "Not enough room in storage",
+        "stock": "Out of stock or the limit is reached until the next update",
+        "locked": "Trade opens after the pact with the Chicken Kingdom"
+      },
+      "hint": {
+        "K": "First-aid kit: heals a lot",
+        "D": "Healing tonic",
+        "Y": "Bandage",
+        "x": "Fish soup: very filling",
+        "z": "Cauldron for the campfire",
+        "n": "Bundle of arrows"
+      }
+    },
+    "hen": {
+      "title": "Hen King",
+      "help": "Deliver supplies from the shared warehouse, repair buildings and defend the kingdom from wolves.",
+      "deliveries": "Deliveries to the kingdom",
+      "res": {
+        "w": "Wood",
+        "s": "Stone",
+        "f": "Food",
+        "i": "Iron"
+      },
+      "delivered": "Delivered",
+      "confirm": "Give {n}: {name}?",
+      "yes": "Give",
+      "cancel": "Cancel",
+      "all": "Max",
+      "give": "Give",
+      "stock": "In warehouse: {n}",
+      "repairs": "Repairs: {n} of {total}",
+      "repair": {
+        "0": "Coop",
+        "1": "Market gate",
+        "2": "Well"
+      },
+      "fixed": "Repaired",
+      "fixing": "Repairing...",
+      "fix": "Repair",
+      "goNear": "Go to the building",
+      "defense": "Defense",
+      "defense_done": "complete",
+      "defense_wave": "wave {wave} of {total}, wolves: {left}",
+      "defense_prep": "getting ready, wolves soon",
+      "defense_ready": "ready to start",
+      "defense_locked": "deliveries and repairs first",
+      "defenseStart": "Start defense",
+      "pactYes": "Pact made",
+      "pactNo": "No pact yet",
+      "open": "Hen King",
+      "fixBtn": "Repair: {name}",
+      "banner": "Wave {n}/{total}, wolves: {left}"
+    },
+    "townhall": {
+      "buildInfo": "The Great Town Hall is built at once from shared storage: resources and wool are spent together. Other stockpiles for chapter goals are not spent.",
+      "build": "Build the Great Town Hall",
+      "buildReady": "Everything is ready: press to start building.",
+      "buildNeed": "Not enough resources in shared storage.",
+      "unnamed": "Unnamed kingdom",
+      "residents": "Residents",
+      "guards": "Guards",
+      "health": "Resident health",
+      "buildings": "Buildings (built/open)",
+      "chapter": "Current chapter",
+      "stock": "Supplies",
+      "food": "Food",
+      "capacity": "Storage: {n}/{cap}",
+      "treasuryValue": "total storage value at market rates (coins)",
+      "treasuryEmpty": "Storage is empty: the treasury appears when goods are stored.",
+      "treasuryHint": "Rubies are personal and are not part of the treasury. Gold and ingots arrive with new chapters.",
+      "locked": "Opens in chapter {n}",
+      "sectionOpen": "Section open (chapter {n}).",
+      "tab": {
+        "overview": "Overview",
+        "treasury": "Treasury",
+        "diplomacy": "Diplomatic relations",
+        "trade": "International trade"
+      },
+      "lockedPact": "Opens after the pact with the Chicken Kingdom",
+      "lockedTrade": "Trade opens after the pact with the Chicken Kingdom",
+      "hen": {
+        "title": "Chicken Kingdom",
+        "trust": "Trust",
+        "agreement": "Trade pact",
+        "signed": "Made",
+        "unsigned": "Not made",
+        "history": "Relations history",
+        "historyEmpty": "No events yet.",
+        "turnover": "Trade turnover (ingots)",
+        "partner": "Trade partner status",
+        "status": {
+          "0": "No trade yet",
+          "1": "Trade partner",
+          "2": "Reliable partner",
+          "3": "Honored partner"
+        },
+        "event": {
+          "met": "Met the king",
+          "delivered_w": "Wood delivered",
+          "delivered_s": "Stone delivered",
+          "delivered_f": "Food delivered",
+          "delivered_i": "Iron delivered",
+          "fixed_0": "Coop repaired",
+          "fixed_1": "Market gate repaired",
+          "fixed_2": "Well repaired",
+          "defended": "Kingdom defended from wolves",
+          "pact": "Trade pact made",
+          "legend": "The king told the legend of the ancients",
+          "trade": "Trade started"
+        }
+      }
     },
     "dialog": {
       "cancel": "Cancel",
@@ -4026,7 +4470,13 @@
       "j": "Grilled fish",
       "m": "Boiled fish",
       "x": "Fish soup",
-      "z": "Cauldron"
+      "z": "Cauldron",
+      "H": "Healing herbs",
+      "Y": "Bandage",
+      "D": "Healing tonic",
+      "K": "First-aid kit",
+      "G": "Gold ore",
+      "B": "Gold ingot"
     },
     "tool": {
       "sword": "Sword",
@@ -4041,7 +4491,94 @@
       "bow": "Bow",
       "shield": "Shield"
     },
+    "ancient": {
+      "act": {
+        "clear": "Clear",
+        "gear": "Take gear",
+        "place": "Insert gears",
+        "turn": "Turn disc",
+        "decipher": "Decipher",
+        "open": "Open the gate",
+        "read": "Read"
+      },
+      "guards": "Guards left: {n}",
+      "tablet": {
+        "0": "Rockfall tablet",
+        "1": "Machine tablet",
+        "2": "Guardians tablet"
+      },
+      "point": {
+        "0": {
+          "title": "Stone by the pier",
+          "text": "Traveler, stop. These roads led to the Temple. Eight stones will tell you how to open it: read them all."
+        },
+        "1": {
+          "title": "Road marker",
+          "text": "Three bronze gears fell out of the great machine in the south. One lies among the ruins by the shore, another by the southern house, the third under the eastern arch. Put them back."
+        },
+        "2": {
+          "title": "Under the rockfall",
+          "text": "The first tablet is buried under stones. Clear the boulders with a pickaxe, but do not walk away until the stone gives way."
+        },
+        "3": {
+          "title": "Pillar of order",
+          "text": "Five symbols from top to bottom: wave, sun, star, moon, leaf. The plates before the gate must be touched in exactly this order. Make a mistake and the seal goes dark."
+        },
+        "4": {
+          "title": "Fresco",
+          "text": "Four circles in order from left to right: leaf, moon, star, wave. This is how the stone discs in the court must stand. One click turns a disc by one symbol."
+        },
+        "5": {
+          "title": "Square guardian",
+          "text": "Stone guards sleep on the square. They wake when a stranger comes too close. Defeat them and the last tablet will be yours."
+        },
+        "6": {
+          "title": "Builder's diary",
+          "text": "The master left one gear by the southern house. Another lies under the eastern arch. The machine needs all the gears."
+        },
+        "7": {
+          "title": "Inscription above the gate",
+          "text": "The gate opens for the one who gathers three tablets on the altar in the east court and deciphers them, and who steps on the plates in order."
+        }
+      },
+      "err": {
+        "far": "Too far",
+        "bad": "Not possible now",
+        "locked": "Not yet",
+        "none": "Nothing to do here",
+        "clear": {
+          "tool": "You need a pickaxe of level 1 or better",
+          "held": "Someone is already clearing this boulder",
+          "far": "Move closer to the boulder",
+          "none": "This boulder is already cleared"
+        },
+        "gear": {
+          "far": "Move closer to the gear",
+          "none": "You already have this gear"
+        },
+        "place": {
+          "locked": "Find the gears first",
+          "none": "The machine is already running",
+          "far": "Go to the machine"
+        },
+        "turn": {
+          "none": "The discs are frozen: the riddle is solved",
+          "far": "Move closer to the disc"
+        },
+        "decipher": {
+          "locked": "You need three tablets and solved discs",
+          "none": "The message is already deciphered",
+          "far": "Go to the altar"
+        },
+        "open": {
+          "locked": "The gate is sealed: decipher the message and step on the plates in order",
+          "none": "The gate is already open",
+          "far": "Go to the temple gate"
+        }
+      }
+    },
     "use": {
+      "tool": "You need a better tool",
       "bad": "Can't do that now",
       "far": "Too far from the building",
       "poor": "Not enough resources in storage",
@@ -4052,7 +4589,8 @@
       "closed": "The market is closed right now (open 8:00-23:00)",
       "noammo": "Out of arrows",
       "guard": "Lower the shield first",
-      "held": "Someone is using the boats"
+      "held": "Someone is using the boats",
+      "stock": "Out of stock or limit reached"
     },
     "panel": {
       "useHint": "Tap the button to interact",
@@ -4168,6 +4706,13 @@
       "gardenHint": "🌱 sow · 💧 water · 🧺 harvest · ⛏️ till",
       "pp_heal": "Heal with food",
       "pp_healHint": "Hurt: heals with food. Feed to restore hearts",
+      "pp_cure": "Heal",
+      "pp_cureChoose": "Choose a medicine",
+      "pp_cureConfirm": "Confirm",
+      "pp_cureCancel": "Cancel",
+      "pp_cureNone": "No medicine",
+      "pp_cureGain": "+{n} HP",
+      "pp_cureStock": "in storage ×{n}",
       "craftTitle": "Craft",
       "armoryYours": "Your gear",
       "armoryStore": "Armory storage",
@@ -4215,12 +4760,58 @@
       "on3": "On",
       "off3": "Off"
     },
+    "apothecary": {
+      "hint": "Medicine is made from wool, herbs and water from the storage. Finished items can be taken in your backpack or sent to the shared storage.",
+      "recipes": "Recipes",
+      "heal": "Restores {n} HP",
+      "time": "{s} s",
+      "qty": "Amount",
+      "make": "Make ×{n}",
+      "lack": "Not enough resources in storage",
+      "queue": "Queue",
+      "queueEmpty": "The queue is empty",
+      "working": "Making: {name} · {s} s left",
+      "waiting": "Waiting: too many finished, please collect them",
+      "ready": "Finished medicine",
+      "readyEmpty": "Nothing is ready yet",
+      "take": "Take",
+      "toStore": "To storage",
+      "allToStore": "All to storage",
+      "keep": "If the storage is full, medicine stays in the shop until you collect it.",
+      "queued": "queued ×{n}",
+      "stock": "In storage ×{n}",
+      "full": "Queue limit"
+    },
+    "smelter": {
+      "buildInfo": "A stone furnace for smelting gold ore into ingots. Build it once with resources from the shared storage.",
+      "build": "Build the Smelter",
+      "buildReady": "Everything is in storage: the Smelter can be built.",
+      "buildNeed": "Not enough resources in storage.",
+      "hint": "Gold ore and wood (fuel) are taken from the storage at once for the whole batch. Finished ingots can be taken in your backpack or sent to the shared storage.",
+      "recipe": "Smelting",
+      "qty": "Amount",
+      "make": "Smelt ×{n}",
+      "lack": "Not enough ore or wood in storage",
+      "full": "Queue limit",
+      "time": "{s} s per ingot",
+      "queue": "Queue",
+      "queueEmpty": "The queue is empty",
+      "working": "Smelting · {s} s left",
+      "waiting": "Waiting: too many ingots ready, please collect them",
+      "ready": "Finished ingots",
+      "readyEmpty": "Nothing is ready yet",
+      "take": "Take",
+      "toStore": "To storage",
+      "keep": "If the storage is full, ingots stay in the smelter until you collect them."
+    },
     "storeCat": {
       "build": "Materials",
       "food": "Food",
       "plants": "Plants",
       "animal": "Animals",
       "rare": "Rare",
+      "medicine": "Medicine",
+      "metal": "Metals",
       "empty": "Nothing here yet: these resources appear later."
     },
     "bag": {
@@ -4230,6 +4821,9 @@
       "dropOne": "Drop 1",
       "dropN": "Drop {n}",
       "dropAll": "Drop all",
+      "use": "Use",
+      "healInfo": "Restores {n} HP",
+      "healFull": "Health is full",
       "clear": "Empty backpack",
       "clearAsk": "Drop everything from the backpack? The resources will be lost.",
       "clearYes": "Empty",
@@ -4256,7 +4850,10 @@
       "clue16": "Stripped bark and deep claw marks on the trunks. The lord of the forest marks his land.",
       "clue17": "Bones and tufts of fur. The den is near, tread softly.",
       "clue18": "A dark cave. Heavy breathing drifts out: the lord of the forest is home.",
-      "clue19": "Through the trees the fox fortress appears: stone walls, red flags and torches. The rest of the sheep are held there."
+      "clue19": "Through the trees the fox fortress appears: stone walls, red flags and torches. The rest of the sheep are held there.",
+      "clue20": "Boards cover a dark gap in the rock: this is the old mine. Cold air blows from inside.",
+      "clue21": "Red flags and tiled roofs rise above the water: this is the Chicken Kingdom.",
+      "clue22": "Grey columns and arches wrapped in ivy rise above the water: these are the ruins of a vanished civilization."
     },
     "chat": {
       "open": "Chat",
@@ -4264,7 +4861,11 @@
       "close": "Close chat",
       "empty": "No messages yet",
       "placeholder": "Message…",
-      "typing": { "0": "Typing indicator: off", "1": "Typing indicator: dots", "2": "Typing indicator: live text (your partner sees your draft)" },
+      "typing": {
+        "0": "Typing indicator: off",
+        "1": "Typing indicator: dots",
+        "2": "Typing indicator: live text (your partner sees your draft)"
+      },
       "send": "Send",
       "unread": "Unread: {n}"
     },

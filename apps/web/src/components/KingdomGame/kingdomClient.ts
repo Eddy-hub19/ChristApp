@@ -179,7 +179,7 @@ export class KingdomClient {
   }
 
   /** Действие со зданием (склад/дом/кузница/улучшение). Все проверки и расчёты - на сервере. */
-  use(site: number, op: string, a?: string | number, b?: number) {
+  use(site: number, op: string, a?: string | number, b?: string | number) {
     if (!this.socket.connected || !this.joined) return;
     const m: (string | number)[] = [site, op];
     if (a !== undefined) m.push(a);
@@ -216,6 +216,42 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("cf", id === undefined ? [op] : arg === undefined ? [op, id] : [op, id, arg]);
   }
 
+  /** Интерьерная зона (шахта): войти, выйти, осмотреть точку. Сервер проверяет дальность и состояние. */
+  zoneEnter(zone: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["enter", zone]);
+  }
+
+  zoneExit() {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["exit"]);
+  }
+
+  zoneInspect(point: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["inspect", point]);
+  }
+
+  /** Королевство курочек: передать королю ресурс (`w`, `s`, `f`, `i`) со склада, начать ремонт постройки, начать оборону. Сервер проверяет всё. */
+  henGive(res: string, n: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("hn", ["give", res, n]);
+  }
+
+  henFix(id: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("hn", ["fix", id]);
+  }
+
+  henStart() {
+    if (this.socket.connected && this.joined) this.socket.emit("hn", ["start"]);
+  }
+
+  /** Сделка с курочками за слитки: `buy`/`sell`, id товара, число партий. Сервер перепроверяет всё. */
+  trade(op: "buy" | "sell", id: number, qty: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("tr", [op, id, qty]);
+  }
+
+  /** Древний остров: `read` (точка), `clear` (валун), `gear` (шестерня), `place`, `turn` (диск), `decipher`, `open`. Сервер проверяет всё. */
+  ancient(op: string, id?: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("an", id === undefined ? [op] : [op, id]);
+  }
+
   ferry() {
     if (this.socket.connected && this.joined) this.socket.emit("ld");
   }
@@ -242,6 +278,11 @@ export class KingdomClient {
   /** Показать эмоцию над овечкой: только номер. */
   emote(id: number) {
     if (this.socket.connected && this.joined) this.socket.emit("em", [id]);
+  }
+
+  /** Сюжетный диалог закрыт: сервер запоминает (идемпотентно), чтобы не показывать его снова после переподключения. */
+  seeDialog(id: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("dg", [id]);
   }
 
   /** Съесть плод из рюкзака (a/p/b): лечит. */

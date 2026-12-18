@@ -1,7 +1,7 @@
 /** Звуки лука и щита: короткий синтез на Web Audio (без файлов), чтобы не трогать ресурсы звуковой системы. */
-export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise" | "wingsUp" | "wingsDown" | "wingFlap";
-export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise", "wingsUp", "wingsDown", "wingFlap"];
-export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250, wingsUp: 600, wingsDown: 600, wingFlap: 300 };
+export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise" | "wingsUp" | "wingsDown" | "wingFlap" | "heal" | "townhall";
+export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise", "wingsUp", "wingsDown", "wingFlap", "heal", "townhall"];
+export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250, wingsUp: 600, wingsDown: 600, wingFlap: 300, heal: 400, townhall: 2500 };
 
 function noise(c: AudioContext, sec: number) {
   const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * sec)), c.sampleRate);
@@ -84,6 +84,26 @@ export function playGear(name: GearSfx, c: AudioContext, out: AudioNode) {
     case "wingFlap":
       // лёгкий взмах: низкий «пуф» без резких верхов
       hiss(c, out, "lowpass", 650, 0.07, 0.04, 0.16);
+      break;
+    case "heal":
+      // мягкий лечебный звон: две тихие ноты вверх
+      tone(c, out, "sine", 523, 523, 0.1, 0.01, 0.28);
+      tone(c, out, "sine", 784, 784, 0.08, 0.09, 0.34);
+      break;
+    case "townhall":
+      // Великая ратуша достроена: глухой удар камня, три ноты рога (до-ми-соль) и звон часового колокола
+      tone(c, out, "sine", 90, 38, 0.5, 0.005, 0.5);
+      hiss(c, out, "lowpass", 600, 0.28, 0.01, 0.45);
+      [262, 330, 392].forEach((f, i) => {
+        window.setTimeout(() => {
+          tone(c, out, "sawtooth", f, f * 0.99, 0.1, 0.05, 0.55);
+          tone(c, out, "triangle", f * 2, f * 2, 0.05, 0.06, 0.5);
+        }, 260 + i * 240);
+      });
+      window.setTimeout(() => {
+        tone(c, out, "sine", 659, 655, 0.12, 0.004, 1.2);
+        tone(c, out, "sine", 1318, 1310, 0.04, 0.004, 0.8);
+      }, 1100);
       break;
   }
 }

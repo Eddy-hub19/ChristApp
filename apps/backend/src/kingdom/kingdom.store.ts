@@ -123,6 +123,14 @@ export class PrismaKingdomStore implements KingdomStore {
     await this.prisma.kingdomRoom.updateMany({ where: { id }, data: { state: state as unknown as Prisma.InputJsonValue, chapter } });
   }
 
+  async saveFinale(tx: Prisma.TransactionClient, id: string, state: PersistedRoom, chapter: number) {
+    const result = await tx.kingdomRoom.updateMany({
+      where: { id, chapter: { lt: chapter } },
+      data: { state: state as unknown as Prisma.InputJsonValue, chapter },
+    });
+    return result.count === 1;
+  }
+
   async setGuest(id: string, guestId: string) {
     await this.prisma.kingdomRoom.updateMany({ where: { id, guestId: null }, data: { guestId } });
   }

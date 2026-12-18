@@ -36,13 +36,13 @@ export interface Piece {
   draw: (e: PieceEnv) => void;
 }
 
-const STONE = { l: "#9b98a2", r: "#7b7882", t: "#b6b3bc", line: "rgba(40,36,50,0.28)" };
-const STONE_D = { l: "#8a8791", r: "#6b6873", t: "#a29fa9", line: "rgba(40,36,50,0.3)" };
-const WOOD = { l: "#8a5a34", r: "#6b4526", t: "#a8743f", line: "rgba(40,24,10,0.3)" };
+export const STONE = { l: "#9b98a2", r: "#7b7882", t: "#b6b3bc", line: "rgba(40,36,50,0.28)" };
+export const STONE_D = { l: "#8a8791", r: "#6b6873", t: "#a29fa9", line: "rgba(40,36,50,0.3)" };
+export const WOOD = { l: "#8a5a34", r: "#6b4526", t: "#a8743f", line: "rgba(40,24,10,0.3)" };
 const RED = "#c92a2a";
-const GOLD = "#e8c050";
+export const GOLD = "#e8c050";
 
-function poly(c: CanvasRenderingContext2D, pts: Pt[], fill: string) {
+export function poly(c: CanvasRenderingContext2D, pts: Pt[], fill: string) {
   c.fillStyle = fill;
   c.beginPath();
   c.moveTo(pts[0].X, pts[0].Y);
@@ -51,7 +51,7 @@ function poly(c: CanvasRenderingContext2D, pts: Pt[], fill: string) {
   c.fill();
 }
 
-interface Cols {
+export interface Cols {
   l: string;
   r: string;
   t: string;
@@ -59,7 +59,7 @@ interface Cols {
 }
 
 /** Призма с осями по x и y: видны грани, смотрящие на +y (левая-нижняя) и на +x (правая-нижняя), и крышка. */
-function prism(c: CanvasRenderingContext2D, P: Proj, z: number, x0: number, y0: number, x1: number, y1: number, base: number, h: number, cols: Cols, courses = 0) {
+export function prism(c: CanvasRenderingContext2D, P: Proj, z: number, x0: number, y0: number, x1: number, y1: number, base: number, h: number, cols: Cols, courses = 0) {
   const a = P(x0, y1);
   const b = P(x1, y1);
   const d = P(x1, y0);
@@ -85,18 +85,18 @@ function prism(c: CanvasRenderingContext2D, P: Proj, z: number, x0: number, y0: 
 }
 
 /** Столб с кованой макушкой: тонкая призма. */
-function post(c: CanvasRenderingContext2D, P: Proj, z: number, x: number, y: number, base: number, h: number, w = 2.5, cols: Cols = WOOD) {
+export function post(c: CanvasRenderingContext2D, P: Proj, z: number, x: number, y: number, base: number, h: number, w = 2.5, cols: Cols = WOOD) {
   prism(c, P, z, x - w, y - w, x + w, y + w, base, h, cols);
 }
 
-function ell(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, fill: string) {
+export function ell(c: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, fill: string) {
   c.fillStyle = fill;
   c.beginPath();
   c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
   c.fill();
 }
 
-function flame(c: CanvasRenderingContext2D, X: number, Y: number, z: number, now: number, seed: number, size = 1) {
+export function flame(c: CanvasRenderingContext2D, X: number, Y: number, z: number, now: number, seed: number, size = 1) {
   const f = 1 + Math.sin(now / 90 + seed * 3.1) * 0.12 + Math.sin(now / 47 + seed) * 0.08;
   const s = size * z * f;
   c.fillStyle = "#e8541a";
@@ -120,7 +120,7 @@ function flame(c: CanvasRenderingContext2D, X: number, Y: number, z: number, now
 }
 
 /** Тёплое пятно света: рисуется после затемнения ночи (список lights рендера). */
-function glow(e: PieceEnv, X: number, Y: number, r: number, k = 1) {
+export function glow(e: PieceEnv, X: number, Y: number, r: number, k = 1) {
   if (e.night < 0.12) return;
   const { c, z, now } = e;
   const flick = 0.9 + Math.sin(now / 110 + X) * 0.06 + Math.sin(now / 53 + Y) * 0.04;
@@ -133,7 +133,7 @@ function glow(e: PieceEnv, X: number, Y: number, r: number, k = 1) {
   });
 }
 
-function torch(e: PieceEnv, x: number, y: number, seed: number) {
+export function torch(e: PieceEnv, x: number, y: number, seed: number) {
   const { c, P, z, now } = e;
   const p = P(x, y);
   ell(c, p.X, p.Y + 1 * z, 6 * z, 2.5 * z, "rgba(20,20,20,0.25)");

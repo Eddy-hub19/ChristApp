@@ -47,6 +47,8 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
       store,
       send: (key, event, payload) => this.ns?.sockets.get(key)?.emit(event, payload),
       reward: (userId, chapter, amount) => this.rubies.awardKingdomChapter(userId, chapter, amount),
+      finale: (id, state, chapter, uids, amount) =>
+        this.rubies.awardKingdomFinale(uids, chapter - 1, amount, (tx) => store.saveFinale(tx, id, state, chapter)),
       claimed: async (userId) => {
         const rows = await this.prisma.kingdomReward.findMany({ where: { userId, key: { startsWith: 'chapter:' } }, select: { key: true } });
         return rows.map((r) => Number(r.key.slice('chapter:'.length))).filter((n) => Number.isInteger(n)).sort((a, b) => a - b);
@@ -298,6 +300,38 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
+  /** Интерьерная зона (шахта): `['enter', зона]`, `['exit']`, `['inspect', точка]`. Отказ - `ue`. */
+  @SubscribeMessage('zn')
+  zone(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const [op, arg] = Array.isArray(b) ? b : [b];
+    const code = this.manager.zone(c.id, op, arg);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  /** Королевство курочек: `['give', ресурс, число]`, `['fix', постройка]`, `['start']`. Отказ - `ue`. */
+  @SubscribeMessage('hn')
+  hen(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const [op, a, n] = Array.isArray(b) ? b : [b];
+    const code = this.manager.hen(c.id, op, a, n);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  /** Международная торговля слитками: `['buy'|'sell', товар, партий]`. Отказ - `ue`. */
+  @SubscribeMessage('tr')
+  tradeMsg(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const [op, id, qty] = Array.isArray(b) ? b : [b];
+    const code = this.manager.trade(c.id, op, id, qty);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  /** Древний остров: `['read', точка]`, `['clear', валун]`, `['gear', шестерня]`, `['place']`, `['turn', диск]`, `['decipher']`, `['open']`. Отказ - `ue`. */
+  @SubscribeMessage('an')
+  ancient(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const [op, a] = Array.isArray(b) ? b : [b];
+    const code = this.manager.ancient(c.id, op, a);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('ld')
   ferry(@ConnectedSocket() c: KingdomSocket) {
     const code = this.manager.ferry(c.id);
@@ -322,6 +356,13 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   typing(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const a = Array.isArray(b) ? b : [];
     this.manager.typing(c.id, a[0], a[1]);
+  }
+
+  /** Сюжетный диалог закрыт игроком: `[id]` (идемпотентно); отказ - `ue`. */
+  @SubscribeMessage('dg')
+  dialogSeen(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const code = this.manager.dialogSeen(c.id, Array.isArray(b) ? b[0] : b);
+    if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   @SubscribeMessage('y')

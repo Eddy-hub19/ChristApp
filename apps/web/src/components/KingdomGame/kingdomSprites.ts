@@ -1,4 +1,7 @@
-import { LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
+import { ANCIENT, HEN, MOUNTAIN, LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
+import { mountainGround } from "./kingdomMountain";
+import { hensGround } from "./kingdomHens";
+import { ancientGround } from "./kingdomAncient";
 
 /**
  * Процедурні спрайти «Королівства»: деревʼя, пеньки, каміння, будинки, острів-земля. Усе малюється один раз у offscreen-canvas
@@ -146,6 +149,8 @@ interface HouseStyle {
   wallR: string;
   roofL: string;
   roofR: string;
+  /** Запас места над крышей под башни и флаги (px). */
+  extraTop?: number;
 }
 
 /** Ізометричний будинок: основа - ромб (півширина a, піввисота b), дві стіни, двосхилий дах-піраміда. */
@@ -153,7 +158,7 @@ type Hook = (g: CanvasRenderingContext2D, cx: number, by: number, s: HouseStyle)
 function house(style: HouseStyle, extra: Hook, over?: Hook): Sprite {
   const { a, b, h, roofH } = style;
   const W = a * 2 + 30;
-  const H = h + roofH + b * 2 + 30;
+  const H = h + roofH + b * 2 + 30 + (style.extraTop ?? 0);
   const { cv, g } = make(W, H);
   const cx = W / 2;
   const by = H - 14 - b; // центр основи
@@ -490,6 +495,146 @@ export function resIcon(code: string): Sprite {
     g.beginPath();
     g.arc(10, 8.5, 4, 0.3, 2.4);
     g.stroke();
+  } else if (code === "H") {
+    // лечебная трава: зелёный пучок с мелкими белыми цветками
+    g.strokeStyle = "#3f8a37";
+    g.lineWidth = 1.4;
+    for (const [x, a] of [[6, -0.5], [10, 0], [14, 0.5]] as const) {
+      g.beginPath();
+      g.moveTo(10, 14);
+      g.quadraticCurveTo(10 + (x - 10) * 0.5, 9, x + a * 2, 4);
+      g.stroke();
+    }
+    g.fillStyle = "#5fb04a";
+    for (const [x, y, r] of [[5, 6, -0.6], [15, 6, 0.6], [8, 9, -0.4], [12, 9, 0.4], [10, 5, 0]] as const) {
+      g.beginPath();
+      g.ellipse(x, y, 3, 1.5, r + Math.PI / 2, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = "#ffffff";
+    for (const [x, y] of [[6, 3], [10, 2], [14, 3.4]]) {
+      g.beginPath();
+      g.arc(x, y, 1.5, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = "#f2d04a";
+    g.fillRect(9.5, 1.5, 1, 1);
+  } else if (code === "Y") {
+    // бинт: свёрнутый рулон со свободным краем
+    g.fillStyle = "#f5efe2";
+    g.beginPath();
+    g.roundRect(2, 4, 14, 9, 4);
+    g.fill();
+    g.strokeStyle = "rgba(140,120,90,0.55)";
+    g.lineWidth = 0.8;
+    g.stroke();
+    g.beginPath();
+    g.ellipse(14.5, 8.5, 2.2, 4.4, 0, 0, Math.PI * 2);
+    g.fillStyle = "#fffaf0";
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(5, 7);
+    g.lineTo(12, 7);
+    g.moveTo(5, 10);
+    g.lineTo(12, 10);
+    g.stroke();
+    g.fillStyle = "#d9544a";
+    g.fillRect(8, 4.2, 2.2, 8.6);
+  } else if (code === "D") {
+    // лечебный отвар: янтарная склянка с зелёной жидкостью и пробкой
+    g.fillStyle = "#b98a4a";
+    g.fillRect(8, 1, 4, 3);
+    g.fillStyle = "rgba(210,235,225,0.9)";
+    g.beginPath();
+    g.moveTo(8, 3);
+    g.lineTo(12, 3);
+    g.lineTo(12, 6);
+    g.lineTo(16, 12);
+    g.quadraticCurveTo(16.5, 15, 13.5, 15);
+    g.lineTo(6.5, 15);
+    g.quadraticCurveTo(3.5, 15, 4, 12);
+    g.lineTo(8, 6);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "#4fae55";
+    g.beginPath();
+    g.moveTo(6.2, 10);
+    g.lineTo(13.8, 10);
+    g.lineTo(15.2, 12.2);
+    g.quadraticCurveTo(15.4, 14, 13.4, 14);
+    g.lineTo(6.6, 14);
+    g.quadraticCurveTo(4.6, 14, 4.8, 12.2);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "rgba(255,255,255,0.7)";
+    g.fillRect(7.5, 7, 1.2, 3);
+  } else if (code === "K") {
+    // аптечка: белый ящик с красным крестом и ручкой
+    g.strokeStyle = "#6a6f78";
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(7, 4);
+    g.lineTo(7, 2.5);
+    g.lineTo(13, 2.5);
+    g.lineTo(13, 4);
+    g.stroke();
+    g.fillStyle = "#f6f6f2";
+    g.beginPath();
+    g.roundRect(2, 4, 16, 11, 2);
+    g.fill();
+    g.strokeStyle = "#9aa0a8";
+    g.lineWidth = 0.9;
+    g.stroke();
+    g.fillStyle = "#d8352f";
+    g.fillRect(9, 6, 2, 7);
+    g.fillRect(6.5, 8.5, 7, 2);
+  } else if (code === "G") {
+    // золотая руда: серый камень с самородками
+    const grd = g.createLinearGradient(2, 2, 18, 14);
+    grd.addColorStop(0, "#9aa0aa");
+    grd.addColorStop(1, "#5f6670");
+    g.fillStyle = grd;
+    g.beginPath();
+    g.moveTo(3, 13);
+    g.lineTo(2, 8);
+    g.lineTo(6, 3);
+    g.lineTo(14, 3);
+    g.lineTo(18, 8);
+    g.lineTo(17, 13);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "rgba(30,36,44,0.45)";
+    g.stroke();
+    g.fillStyle = "#f2c94c";
+    for (const [x, y, r] of [[7, 7, 1.9], [12, 5.5, 1.5], [13.5, 10, 2], [8.5, 11, 1.3]] as [number, number, number][]) {
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = "rgba(255,255,255,0.7)";
+    g.fillRect(6.4, 6.2, 1, 1);
+    g.fillRect(13, 9.2, 1, 1);
+  } else if (code === "B") {
+    // золотой слиток
+    const grd = g.createLinearGradient(2, 3, 2, 14);
+    grd.addColorStop(0, "#ffe27a");
+    grd.addColorStop(1, "#d9a526");
+    g.fillStyle = grd;
+    g.beginPath();
+    g.moveTo(1.5, 13);
+    g.lineTo(5, 4);
+    g.lineTo(15, 4);
+    g.lineTo(18.5, 13);
+    g.closePath();
+    g.fill();
+    g.strokeStyle = "rgba(120,80,10,0.7)";
+    g.lineWidth = 1;
+    g.stroke();
+    g.fillStyle = "rgba(255,255,255,0.55)";
+    g.fillRect(6.5, 5.4, 6, 1.6);
+    g.fillStyle = "rgba(150,100,10,0.35)";
+    g.fillRect(4, 11, 12, 1.6);
   } else {
     // колода
     g.fillStyle = "#9a6a3c";
@@ -1143,8 +1288,11 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
   const earth = g.createLinearGradient(0, ll[1], 0, bb[1] + thick);
   const forest = terr === FOREST.territory;
   const fort = terr === FORT.territory;
-  earth.addColorStop(0, fort ? "#7b7782" : forest ? "#6e5538" : "#8b6a45");
-  earth.addColorStop(1, fort ? "#4b4853" : forest ? "#4a3822" : "#5d452c");
+  const mountain = terr === MOUNTAIN.territory;
+  const hen = terr === HEN.territory;
+  const ancient = terr === ANCIENT.territory;
+  earth.addColorStop(0, ancient ? "#9a8a64" : hen ? "#a8814f" : fort ? "#7b7782" : mountain ? "#85786a" : forest ? "#6e5538" : "#8b6a45");
+  earth.addColorStop(1, ancient ? "#5f5538" : hen ? "#6e5230" : fort ? "#4b4853" : mountain ? "#53483d" : forest ? "#4a3822" : "#5d452c");
   g.fillStyle = earth;
   g.beginPath();
   g.moveTo(tl[0], tl[1]);
@@ -1166,10 +1314,10 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
   g.closePath();
   g.fill();
   // трава
-  const dark = terr >= 5 && !forest && !fort;
+  const dark = terr >= 5 && !forest && !fort && !mountain && !hen && !ancient;
   const grass = g.createLinearGradient(0, tl[1], 0, bb[1]);
-  grass.addColorStop(0, fort ? "#9a97a2" : forest ? "#4a7d46" : dark ? "#566a58" : "#8fd16a");
-  grass.addColorStop(1, fort ? "#797682" : forest ? "#2f5a37" : dark ? "#3f4d48" : "#6bbd55");
+  grass.addColorStop(0, ancient ? "#8aa88a" : hen ? "#cfc46a" : fort ? "#9a97a2" : mountain ? "#93a37f" : forest ? "#4a7d46" : dark ? "#566a58" : "#8fd16a");
+  grass.addColorStop(1, ancient ? "#648a74" : hen ? "#a9a850" : fort ? "#797682" : mountain ? "#6f8363" : forest ? "#2f5a37" : dark ? "#3f4d48" : "#6bbd55");
   diamond();
   g.fillStyle = grass;
   g.fill();
@@ -1253,6 +1401,9 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
     g.fill();
   }
   if (forest) forestDecor(g, r);
+  if (mountain) mountainGround(g, r);
+  if (hen) hensGround(g, r);
+  if (ancient) ancientGround(g, r);
   if (fort) fortDecor(g);
   g.restore();
   diamond();
@@ -1910,6 +2061,200 @@ export function armorySprite(): Sprite {
   );
 }
 
+/** Аптекарская лавка: каменный цоколь, деревянные стены, зелёная крыша, вывеска с крестом, пучки сушёных трав, полки с бутылочками, цветы у входа и тёплые окна. */
+export function apothecarySprite(): Sprite {
+  return house(
+    { a: 58, b: 29, h: 42, roofH: 30, wallL: "#b58455", wallR: "#966a42", roofL: "#5fa24c", roofR: "#478a3a" },
+    (g, cx, by, s) => {
+      const { a, b, h } = s;
+      const PL = (u: number, z: number): [number, number] => [cx - a + a * u, by + b * u - z];
+      const PR = (u: number, z: number): [number, number] => [cx + a * u, by + b - b * u - z];
+      const quad = (f: (u: number, z: number) => [number, number], u0: number, u1: number, z0: number, z1: number) => {
+        g.beginPath();
+        g.moveTo(...f(u0, z0));
+        g.lineTo(...f(u1, z0));
+        g.lineTo(...f(u1, z1));
+        g.lineTo(...f(u0, z1));
+        g.closePath();
+      };
+      // доски
+      g.strokeStyle = "rgba(60,35,15,0.26)";
+      g.lineWidth = 1;
+      for (const f of [PL, PR]) {
+        for (let z = 12; z < h - 3; z += 7) {
+          g.beginPath();
+          g.moveTo(...f(0, z));
+          g.lineTo(...f(1, z));
+          g.stroke();
+        }
+      }
+      // каменный цоколь
+      for (const [f, base] of [[PL, "#9a9da4"], [PR, "#7f838b"]] as const) {
+        g.fillStyle = base;
+        quad(f, 0, 1, 0, 9);
+        g.fill();
+        g.strokeStyle = "rgba(30,32,38,0.33)";
+        for (let i = 1; i < 8; i++) {
+          g.beginPath();
+          g.moveTo(...f(i / 8, 0));
+          g.lineTo(...f(i / 8, 9));
+          g.stroke();
+        }
+        g.beginPath();
+        g.moveTo(...f(0, 4.5));
+        g.lineTo(...f(1, 4.5));
+        g.stroke();
+      }
+      // вход на левой стене: дверь с тёплым оконцем
+      g.fillStyle = "#4a2d17";
+      quad(PL, 0.3, 0.5, 9, 30);
+      g.fill();
+      g.strokeStyle = "#2f1c0e";
+      g.lineWidth = 1.4;
+      g.stroke();
+      g.fillStyle = "#ffd979";
+      quad(PL, 0.35, 0.45, 20, 27);
+      g.fill();
+      g.fillStyle = "#d8b24a";
+      const [kx, ky] = PL(0.46, 17);
+      g.beginPath();
+      g.arc(kx, ky, 1.1, 0, Math.PI * 2);
+      g.fill();
+      // цветы у входа
+      for (const [u, dx, c1] of [[0.22, -6, "#e86a8a"], [0.27, -10, "#f2d04a"], [0.55, 5, "#ffffff"], [0.6, 9, "#e86a8a"], [0.66, 3, "#b58ae0"]] as const) {
+        const [fx, fy] = PL(u, 0);
+        g.strokeStyle = "#3f8a37";
+        g.lineWidth = 1.2;
+        g.beginPath();
+        g.moveTo(fx + dx * 0.5, fy + 9);
+        g.lineTo(fx + dx * 0.5, fy + 2);
+        g.stroke();
+        g.fillStyle = "#4fa23f";
+        g.beginPath();
+        g.ellipse(fx + dx * 0.5 - 2.4, fy + 6, 2.4, 1.1, -0.5, 0, Math.PI * 2);
+        g.ellipse(fx + dx * 0.5 + 2.4, fy + 5, 2.4, 1.1, 0.5, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = c1;
+        g.beginPath();
+        g.arc(fx + dx * 0.5, fy + 1.6, 2.2, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#f2d04a";
+        g.beginPath();
+        g.arc(fx + dx * 0.5, fy + 1.6, 0.8, 0, Math.PI * 2);
+        g.fill();
+      }
+      // окно с полками на правой стене: рама, две полки, бутылочки
+      g.fillStyle = "#5a3a1f";
+      quad(PR, 0.2, 0.62, 15, 35);
+      g.fill();
+      g.fillStyle = "#ffe29a";
+      quad(PR, 0.23, 0.59, 17, 33);
+      g.fill();
+      g.strokeStyle = "#6b4526";
+      g.lineWidth = 1.6;
+      for (const z of [22.5, 28]) {
+        g.beginPath();
+        g.moveTo(...PR(0.23, z));
+        g.lineTo(...PR(0.59, z));
+        g.stroke();
+      }
+      const bottles = ["#5fb04a", "#c8553d", "#4a8ed0", "#e0b840", "#8a5ac8", "#5fb04a", "#e0b840"];
+      for (let i = 0; i < bottles.length; i++) {
+        const u = 0.255 + (i % 4) * 0.085;
+        const z0 = i < 4 ? 28 : 22.5;
+        if (i >= 4 && i > 6) continue;
+        const [bx, byy] = PR(i < 4 ? u : 0.27 + (i - 4) * 0.1, z0);
+        g.fillStyle = bottles[i];
+        g.beginPath();
+        g.roundRect(bx - 1.9, byy - 5.2, 3.8, 5.2, 1);
+        g.fill();
+        g.fillRect(bx - 0.8, byy - 7.2, 1.6, 2.2);
+        g.fillStyle = "rgba(255,255,255,0.55)";
+        g.fillRect(bx - 1.2, byy - 4.4, 0.8, 2.4);
+      }
+      g.strokeStyle = "#6b4526";
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(...PR(0.41, 17));
+      g.lineTo(...PR(0.41, 33));
+      g.stroke();
+      // пучки сушёных трав под карнизом на правой стене
+      for (const u of [0.72, 0.82, 0.92]) {
+        const [hx, hy] = PR(u, h - 4);
+        g.strokeStyle = "#5a3a1f";
+        g.lineWidth = 0.9;
+        g.beginPath();
+        g.moveTo(hx, hy);
+        g.lineTo(hx, hy + 4);
+        g.stroke();
+        g.fillStyle = u === 0.82 ? "#9aa24a" : "#6f9a45";
+        g.beginPath();
+        g.moveTo(hx - 3.2, hy + 4);
+        g.lineTo(hx + 3.2, hy + 4);
+        g.lineTo(hx + 1, hy + 14);
+        g.lineTo(hx - 1, hy + 14);
+        g.closePath();
+        g.fill();
+        g.fillStyle = "#c9a56a";
+        g.fillRect(hx - 3.4, hy + 4, 6.8, 1.6);
+        g.fillStyle = "rgba(255,255,255,0.8)";
+        g.beginPath();
+        g.arc(hx - 1.4, hy + 9, 0.8, 0, Math.PI * 2);
+        g.arc(hx + 1.2, hy + 11.5, 0.8, 0, Math.PI * 2);
+        g.fill();
+      }
+      // вывеска над входом: подвешенная доска с зелёным медицинским крестом
+      const [sx, sy] = PL(0.4, 38);
+      g.strokeStyle = "#4a2d17";
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(sx - 9, sy - 5);
+      g.lineTo(sx - 9, sy);
+      g.moveTo(sx + 9, sy - 5);
+      g.lineTo(sx + 9, sy);
+      g.stroke();
+      g.fillStyle = "#f4ead0";
+      g.beginPath();
+      g.roundRect(sx - 12, sy, 24, 14, 2);
+      g.fill();
+      g.strokeStyle = "#5a3a1f";
+      g.lineWidth = 1.4;
+      g.stroke();
+      g.fillStyle = "#3f9a4a";
+      g.fillRect(sx - 1.8, sy + 2.2, 3.6, 9.6);
+      g.fillRect(sx - 4.8, sy + 5.2, 9.6, 3.6);
+    },
+    (g, cx, by, s) => {
+      // черепица: тёмные полосы параллельно карнизу на обеих скатах
+      g.strokeStyle = "rgba(20,60,20,0.28)";
+      g.lineWidth = 1;
+      const top = by - s.h - s.roofH;
+      const Lw = [cx - s.a - 8, by - s.h + 3];
+      const Bw = [cx, by + s.b - s.h + 4.8];
+      const Rw = [cx + s.a + 8, by - s.h + 3];
+      const lerp = (p: number[], q: number[], t: number): [number, number] => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      const apex = [cx, top];
+      for (const t of [0.25, 0.5, 0.75]) {
+        g.beginPath();
+        g.moveTo(...lerp(Lw, apex, t));
+        g.lineTo(...lerp(Bw, apex, t));
+        g.lineTo(...lerp(Rw, apex, t));
+        g.stroke();
+      }
+      // на коньке маленький крест-флюгер
+      g.strokeStyle = "#5a3a1f";
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(cx, top);
+      g.lineTo(cx, top - 9);
+      g.stroke();
+      g.fillStyle = "#e8f6e4";
+      g.fillRect(cx - 1.2, top - 15, 2.4, 8);
+      g.fillRect(cx - 4, top - 12.2, 8, 2.4);
+    },
+  );
+}
+
 /** Мини-причал разлива: настил от края острова в воду, столбики, швартовая тумба и фонарь. */
 export function landingSprite(id: number): Layer {
   const l = openLandings(99).find((q) => q.id === id)!;
@@ -1984,4 +2329,436 @@ export function landingSprite(id: number): Layer {
   g.fillStyle = "#71503c";
   g.fillRect(lx - 4.5, ly - 5.5, 9, 2);
   return { cv, sx0: minX, sy0: minY, k: 1 };
+}
+
+/**
+ * Великая ратуша (глава 26): каменный цоколь, широкие стены с деревянным каркасом, большая деревянная крыша, центральная башня с часами,
+ * флаги, большие двустворчатые двери, окна и фонари у входа. Часы (стрелки) и полотнища флагов рисуются живыми поверх спрайта: `drawTownhallLive`.
+ * Все размеры - в px спрайта относительно центра основания (cx, by); якорь спрайта - (cx, by + 0.55 b).
+ */
+export const TH = { a: 108, b: 54, h: 62, roofH: 48, extraTop: 70, o: 8, ta: 24, tb: 12, th: 64, towerBase: 22, clockZ: 36, clockR: 10, spire: 38, pole: 26 } as const;
+/** Центр основания башни и вершина шпиля относительно (cx, by). */
+const TH_T0 = { x: 0, y: -TH.h - TH.roofH + TH.towerBase } as const;
+const TH_TOP = { x: 0, y: TH_T0.y - TH.th - TH.spire } as const;
+
+/** Точка стены ратуши в координатах относительно якоря спрайта (для живых деталей и света): левая (u вдоль стены, z высота), правая. */
+export function townhallWall(side: "L" | "R", u: number, z: number): [number, number] {
+  const { a, b } = TH;
+  return side === "L" ? [-a + a * u, b * u - z - 0.55 * b] : [a * u, b - b * u - z - 0.55 * b];
+}
+/** Окна, фонари у входа и дверь: [dx, dy, радиус, сила] относительно якоря спрайта (ночное свечение). */
+export function townhallLights(): [number, number, number, number][] {
+  const out: [number, number, number, number][] = [];
+  for (const u of [0.17, 0.83]) out.push([...townhallWall("L", u, 36), 34, 0.5]);
+  for (const u of [0.19, 0.47, 0.75]) out.push([...townhallWall("R", u, 35), 34, 0.5]);
+  out.push([...townhallWall("L", 0.5, 22), 58, 0.62]);
+  for (const u of [0.27, 0.73]) {
+    const [x, y] = townhallWall("L", u, 27);
+    out.push([x - 12, y + 6, 40, 0.72]);
+  }
+  const t = [TH_T0.x - TH.ta / 2, TH_T0.y + TH.tb / 2 - TH.clockZ - 0.55 * TH.b];
+  out.push([t[0], t[1], 26, 0.42], [-t[0], t[1], 26, 0.42]);
+  return out;
+}
+
+export function townhallSprite(): Sprite {
+  const { a, b, h, roofH, o, ta, tb, th, spire, pole } = TH;
+  return house(
+    { a, b, h, roofH, extraTop: TH.extraTop, wallL: "#e9dcbd", wallR: "#d2c19b", roofL: "#8d5b35", roofR: "#6f4528" },
+    (g, cx, by) => {
+      const PL = (u: number, z: number): [number, number] => [cx - a + a * u, by + b * u - z];
+      const PR = (u: number, z: number): [number, number] => [cx + a * u, by + b - b * u - z];
+      const quad = (f: (u: number, z: number) => [number, number], u0: number, u1: number, z0: number, z1: number) => {
+        g.beginPath();
+        g.moveTo(...f(u0, z0));
+        g.lineTo(...f(u1, z0));
+        g.lineTo(...f(u1, z1));
+        g.lineTo(...f(u0, z1));
+        g.closePath();
+      };
+      // деревянный каркас: вертикальные стойки и два пояса
+      g.strokeStyle = "#6b4526";
+      g.lineWidth = 2.4;
+      for (const f of [PL, PR]) {
+        for (const u of [0.02, 0.25, 0.5, 0.75, 0.98]) {
+          g.beginPath();
+          g.moveTo(...f(u, 14));
+          g.lineTo(...f(u, h));
+          g.stroke();
+        }
+        for (const z of [h - 3, 49]) {
+          g.beginPath();
+          g.moveTo(...f(0, z));
+          g.lineTo(...f(1, z));
+          g.stroke();
+        }
+      }
+      // каменный цоколь: блоки в три ряда
+      for (const [f, base, joint] of [[PL, "#a3a6ad", "rgba(30,32,38,0.34)"], [PR, "#868a92", "rgba(24,26,32,0.38)"]] as const) {
+        g.fillStyle = base;
+        quad(f, 0, 1, 0, 14);
+        g.fill();
+        g.strokeStyle = joint;
+        g.lineWidth = 1;
+        for (const z of [4.7, 9.4]) {
+          g.beginPath();
+          g.moveTo(...f(0, z));
+          g.lineTo(...f(1, z));
+          g.stroke();
+        }
+        for (let r = 0; r < 3; r++) {
+          for (let i = 0; i < 10; i++) {
+            const u = (i + (r % 2 ? 0.5 : 0)) / 10;
+            if (u <= 0 || u >= 1) continue;
+            g.beginPath();
+            g.moveTo(...f(u, r * 4.7));
+            g.lineTo(...f(u, r * 4.7 + 4.7));
+            g.stroke();
+          }
+        }
+        g.strokeStyle = "rgba(255,255,255,0.28)";
+        g.beginPath();
+        g.moveTo(...f(0, 14));
+        g.lineTo(...f(1, 14));
+        g.stroke();
+      }
+      // ступени перед большими дверями
+      g.fillStyle = "#b9bcc3";
+      g.beginPath();
+      g.moveTo(...PL(0.3, 0));
+      g.lineTo(...PL(0.7, 0));
+      g.lineTo(PL(0.7, 0)[0] - 11, PL(0.7, 0)[1] + 5.5);
+      g.lineTo(PL(0.3, 0)[0] - 11, PL(0.3, 0)[1] + 5.5);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = "rgba(40,42,50,0.4)";
+      g.lineWidth = 1;
+      g.stroke();
+      // большие двустворчатые двери с каменной аркой
+      g.fillStyle = "#a9acb3";
+      quad(PL, 0.32, 0.68, 10, 45);
+      g.fill();
+      g.fillStyle = "#583419";
+      quad(PL, 0.35, 0.65, 10, 41);
+      g.fill();
+      g.strokeStyle = "#2f1c0e";
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.beginPath();
+      g.moveTo(...PL(0.5, 10));
+      g.lineTo(...PL(0.5, 41));
+      g.stroke();
+      g.strokeStyle = "rgba(255,200,120,0.34)";
+      g.lineWidth = 1;
+      for (const u of [0.41, 0.59]) {
+        g.beginPath();
+        g.moveTo(...PL(u, 12));
+        g.lineTo(...PL(u, 39));
+        g.stroke();
+      }
+      g.fillStyle = "#e0b84a";
+      for (const u of [0.47, 0.53]) {
+        const [kx, ky] = PL(u, 25);
+        g.beginPath();
+        g.arc(kx, ky, 1.5, 0, Math.PI * 2);
+        g.fill();
+      }
+      for (let i = 0; i < 4; i++) {
+        for (const u of [0.38, 0.62]) {
+          const [sx, sy] = PL(u, 15 + i * 6.5);
+          g.beginPath();
+          g.arc(sx, sy, 0.9, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      // фонари у входа: столбики с тёплыми лампами
+      for (const u of [0.27, 0.73]) {
+        const [bx, bz] = PL(u, 0);
+        const px = bx - 12;
+        const py = bz + 6;
+        g.strokeStyle = "#2f2a26";
+        g.lineWidth = 2.2;
+        g.beginPath();
+        g.moveTo(px, py);
+        g.lineTo(px, py - 28);
+        g.stroke();
+        g.fillStyle = "#2f2a26";
+        g.fillRect(px - 4, py - 38, 8, 2.4);
+        g.fillStyle = "#ffd36a";
+        g.beginPath();
+        g.roundRect(px - 3.2, py - 36, 6.4, 8.4, 1.4);
+        g.fill();
+        g.fillStyle = "rgba(255,255,255,0.6)";
+        g.fillRect(px - 1.6, py - 35, 1.4, 5);
+        g.fillStyle = "#2f2a26";
+        g.beginPath();
+        g.moveTo(px - 4.4, py - 36);
+        g.lineTo(px, py - 41);
+        g.lineTo(px + 4.4, py - 36);
+        g.closePath();
+        g.fill();
+      }
+      // окна: рама, переплёт, ставни
+      const win = (f: (u: number, z: number) => [number, number], u0: number, u1: number, z0: number, z1: number) => {
+        g.fillStyle = "#5a3a1f";
+        quad(f, u0 - 0.012, u1 + 0.012, z0 - 1.5, z1 + 1.5);
+        g.fill();
+        g.fillStyle = "#a9d6ee";
+        quad(f, u0, u1, z0, z1);
+        g.fill();
+        g.fillStyle = "rgba(255,255,255,0.35)";
+        quad(f, u0, (u0 + u1) / 2, (z0 + z1) / 2, z1);
+        g.fill();
+        g.strokeStyle = "#5a3a1f";
+        g.lineWidth = 1.3;
+        g.beginPath();
+        g.moveTo(...f((u0 + u1) / 2, z0));
+        g.lineTo(...f((u0 + u1) / 2, z1));
+        g.moveTo(...f(u0, (z0 + z1) / 2));
+        g.lineTo(...f(u1, (z0 + z1) / 2));
+        g.stroke();
+        g.fillStyle = "#3f6fb5";
+        quad(f, u0 - 0.04, u0 - 0.012, z0 - 1.5, z1 + 1.5);
+        g.fill();
+        quad(f, u1 + 0.012, u1 + 0.04, z0 - 1.5, z1 + 1.5);
+        g.fill();
+      };
+      for (const [u0, u1] of [[0.1, 0.23], [0.77, 0.9]]) win(PL, u0, u1, 29, 44);
+      for (const [u0, u1] of [[0.12, 0.26], [0.4, 0.54], [0.68, 0.82]]) win(PR, u0, u1, 28, 43);
+      // цветочные ящики под окнами правой стены
+      for (const [u0, u1] of [[0.12, 0.26], [0.4, 0.54], [0.68, 0.82]]) {
+        g.fillStyle = "#6b4526";
+        quad(PR, u0 - 0.01, u1 + 0.01, 24, 28);
+        g.fill();
+        for (let i = 0; i < 4; i++) {
+          const [fx, fy] = PR(u0 + ((u1 - u0) * (i + 0.5)) / 4, 28.5);
+          g.fillStyle = i % 2 ? "#e86a8a" : "#f2d04a";
+          g.beginPath();
+          g.arc(fx, fy, 1.7, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    },
+    (g, cx, by) => {
+      // большая деревянная крыша: ряды дранки по обоим скатам
+      const apex: [number, number] = [cx, by - h - roofH];
+      const Lw: [number, number] = [cx - a - o, by - h + 3];
+      const Bw: [number, number] = [cx, by + b - h + o * 0.6];
+      const Rw: [number, number] = [cx + a + o, by - h + 3];
+      const lerp = (p: [number, number], q: [number, number], t: number): [number, number] => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      for (const [e0, e1, c0] of [[Lw, Bw, "rgba(40,20,8,0.34)"], [Bw, Rw, "rgba(30,14,4,0.38)"]] as const) {
+        g.strokeStyle = c0;
+        g.lineWidth = 1.2;
+        for (let i = 1; i <= 9; i++) {
+          const t = i / 10;
+          g.beginPath();
+          g.moveTo(...lerp(e0, apex, t));
+          g.lineTo(...lerp(e1, apex, t));
+          g.stroke();
+        }
+        g.strokeStyle = "rgba(255,225,170,0.16)";
+        for (let i = 1; i <= 9; i += 2) {
+          const t = (i + 0.5) / 10;
+          g.beginPath();
+          g.moveTo(...lerp(e0, apex, t));
+          g.lineTo(...lerp(e1, apex, t));
+          g.stroke();
+        }
+      }
+      // свесы: тёмная кромка
+      g.strokeStyle = "#4a2c16";
+      g.lineWidth = 2.2;
+      g.beginPath();
+      g.moveTo(...Lw);
+      g.lineTo(...Bw);
+      g.lineTo(...Rw);
+      g.stroke();
+      // центральная башня: каменный объём, выходящий из крыши
+      const T0: [number, number] = [cx + TH_T0.x, by + TH_T0.y];
+      const TL: [number, number] = [T0[0] - ta, T0[1]];
+      const TB: [number, number] = [T0[0], T0[1] + tb];
+      const TR: [number, number] = [T0[0] + ta, T0[1]];
+      const up = (q: [number, number], d: number): [number, number] => [q[0], q[1] - d];
+      g.fillStyle = "#cfc8b8";
+      g.beginPath();
+      g.moveTo(...TL);
+      g.lineTo(...TB);
+      g.lineTo(...up(TB, th));
+      g.lineTo(...up(TL, th));
+      g.closePath();
+      g.fill();
+      g.fillStyle = "#a9a291";
+      g.beginPath();
+      g.moveTo(...TB);
+      g.lineTo(...TR);
+      g.lineTo(...up(TR, th));
+      g.lineTo(...up(TB, th));
+      g.closePath();
+      g.fill();
+      g.strokeStyle = "rgba(60,56,48,0.28)";
+      g.lineWidth = 1;
+      for (let z = 8; z < th; z += 8) {
+        g.beginPath();
+        g.moveTo(TL[0], TL[1] - z);
+        g.lineTo(TB[0], TB[1] - z);
+        g.lineTo(TR[0], TR[1] - z);
+        g.stroke();
+      }
+      // циферблаты на обеих видимых гранях (стрелки - живые)
+      for (const side of [-1, 1] as const) {
+        const fx = T0[0] + (side * ta) / 2;
+        const fy = T0[1] + tb / 2 - TH.clockZ;
+        g.save();
+        g.translate(fx, fy);
+        g.transform(1, side < 0 ? 0.5 : -0.5, 0, 1, 0, 0);
+        g.fillStyle = "#4a3520";
+        g.beginPath();
+        g.arc(0, 0, TH.clockR + 2, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = "#f6efd8";
+        g.beginPath();
+        g.arc(0, 0, TH.clockR, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = "#c79a3a";
+        g.lineWidth = 1.2;
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          g.beginPath();
+          g.moveTo(Math.cos(ang) * (TH.clockR - 3), Math.sin(ang) * (TH.clockR - 3));
+          g.lineTo(Math.cos(ang) * (TH.clockR - 0.8), Math.sin(ang) * (TH.clockR - 0.8));
+          g.stroke();
+        }
+        g.restore();
+      }
+      // колокольный проём под крышей башни (тёмная арка на обеих гранях)
+      for (const side of [-1, 1] as const) {
+        const fx = T0[0] + (side * ta) / 2;
+        const fy = T0[1] + tb / 2 - th + 14;
+        g.save();
+        g.translate(fx, fy);
+        g.transform(1, side < 0 ? 0.5 : -0.5, 0, 1, 0, 0);
+        g.fillStyle = "#3b3128";
+        g.beginPath();
+        g.moveTo(-5.5, 9);
+        g.lineTo(-5.5, 0);
+        g.arc(0, 0, 5.5, Math.PI, 0);
+        g.lineTo(5.5, 9);
+        g.closePath();
+        g.fill();
+        g.restore();
+      }
+      // шпиль башни: синяя четырёхскатная крыша и флагшток
+      const S0 = up(T0, th);
+      const sL: [number, number] = [S0[0] - ta - 4, S0[1] + 1];
+      const sB: [number, number] = [S0[0], S0[1] + tb + 4];
+      const sR: [number, number] = [S0[0] + ta + 4, S0[1] + 1];
+      const sA: [number, number] = [S0[0], S0[1] - spire];
+      g.fillStyle = "#3f6fb5";
+      g.beginPath();
+      g.moveTo(...sL);
+      g.lineTo(...sB);
+      g.lineTo(...sA);
+      g.closePath();
+      g.fill();
+      g.fillStyle = "#2f548c";
+      g.beginPath();
+      g.moveTo(...sB);
+      g.lineTo(...sR);
+      g.lineTo(...sA);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = "rgba(10,25,60,0.35)";
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(...sB);
+      g.lineTo(...sA);
+      g.stroke();
+      g.strokeStyle = "#e0b84a";
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(...sA);
+      g.lineTo(sA[0], sA[1] - pole);
+      g.stroke();
+      g.fillStyle = "#e0b84a";
+      g.beginPath();
+      g.arc(sA[0], sA[1] - pole, 2, 0, Math.PI * 2);
+      g.fill();
+      // древки малых флагов на коньках свесов
+      for (const q of [Lw, Rw]) {
+        g.strokeStyle = "#e0b84a";
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(q[0], q[1] + 1);
+        g.lineTo(q[0], q[1] - 24);
+        g.stroke();
+      }
+    },
+  );
+}
+
+/**
+ * Живые детали ратуши поверх спрайта: стрелки часов на обеих гранях башни по игровому времени королевства `hour` (0..24) и колышущиеся флаги.
+ * (X, Y) - экранная точка якоря спрайта, `z` - полный масштаб (зум * pop).
+ */
+export function drawTownhallLive(c: CanvasRenderingContext2D, X: number, Y: number, z: number, now: number, hour: number) {
+  const P = (x: number, y: number): [number, number] => [X + x * z, Y + (y - 0.55 * TH.b) * z];
+  const h12 = (hour % 12) / 12;
+  const mn = hour % 1;
+  for (const side of [-1, 1] as const) {
+    const [fx, fy] = P(TH_T0.x + (side * TH.ta) / 2, TH_T0.y + TH.tb / 2 - TH.clockZ);
+    c.save();
+    c.translate(fx, fy);
+    c.transform(1, side < 0 ? 0.5 : -0.5, 0, 1, 0, 0);
+    c.lineCap = "round";
+    const r = TH.clockR * z;
+    for (const [ang, len, w, col] of [[h12 * Math.PI * 2 - Math.PI / 2, 0.52, 1.8, "#2c2118"], [mn * Math.PI * 2 - Math.PI / 2, 0.8, 1.2, "#2c2118"]] as const) {
+      c.strokeStyle = col;
+      c.lineWidth = w * z;
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(Math.cos(ang) * r * len, Math.sin(ang) * r * len);
+      c.stroke();
+    }
+    c.fillStyle = "#c79a3a";
+    c.beginPath();
+    c.arc(0, 0, 1.3 * z, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  }
+  const flag = (px: number, py: number, dir: 1 | -1, w: number, hgt: number, seed: number) => {
+    const [x0, y0] = P(px, py);
+    const n = 8;
+    const top: [number, number][] = [];
+    const bot: [number, number][] = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const wave = Math.sin(now / 170 + t * 3.4 + seed) * 2.6 * t * z;
+      const sag = t * 0.12 * hgt * z;
+      top.push([x0 + dir * t * w * z, y0 + wave + sag]);
+      bot.push([x0 + dir * t * w * z, y0 + hgt * z * (1 - t * 0.18) + wave + sag]);
+    }
+    const shape = () => {
+      c.beginPath();
+      c.moveTo(...top[0]);
+      for (const q of top) c.lineTo(...q);
+      for (let i = bot.length - 1; i >= 0; i--) c.lineTo(...bot[i]);
+      c.closePath();
+    };
+    c.fillStyle = "#3f6fb5";
+    shape();
+    c.fill();
+    // золотая кайма и герб-солнце у древка
+    c.strokeStyle = "#e0b84a";
+    c.lineWidth = 1.3 * z;
+    shape();
+    c.stroke();
+    const mi = Math.floor(n * 0.32);
+    c.fillStyle = "#f6efd8";
+    c.beginPath();
+    c.arc((top[mi][0] + bot[mi][0]) / 2, (top[mi][1] + bot[mi][1]) / 2, hgt * 0.22 * z, 0, Math.PI * 2);
+    c.fill();
+  };
+  flag(TH_TOP.x + 1, TH_TOP.y - TH.pole + 1, 1, 34, 19, 0);
+  flag(-TH.a - TH.o, -TH.h + 3 - 24, -1, 22, 12, 1.7);
+  flag(TH.a + TH.o, -TH.h + 3 - 24, 1, 22, 12, 3.1);
 }

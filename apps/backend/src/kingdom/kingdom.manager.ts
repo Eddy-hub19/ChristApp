@@ -1,4 +1,4 @@
-import { CHAPTERS, KINGDOM, type KingdomMode } from './kingdom.config';
+import { CHAPTERS, KINGDOM, TEMPLE, type KingdomMode } from './kingdom.config';
 import { KingdomRoom, type PersistedRoom, type UseResult } from './kingdom.room';
 import { sanitizeVoiceSignal, voiceIceServers } from './kingdom.voice';
 import type { KingdomRow, KingdomStore, PendingAction } from './kingdom.store';
@@ -38,6 +38,8 @@ export interface KingdomDeps {
   send: (connKey: string, event: string, payload: unknown) => void;
   /** Атомарна разова нагорода за главу (див. FlockRubiesService.awardKingdomChapter). */
   reward: (userId: string, chapter: number, amount: number) => Promise<{ rubies: number; balance: number; duplicate: boolean }>;
+  finale?: (id: string, state: PersistedRoom, chapter: number, uids: readonly string[], amount: number) =>
+    Promise<{ userId: string; rubies: number; balance: number; duplicate: boolean }[]>;
   /** Главы, за которые пользователь уже получил награду (история наград не зависит от удаления королевств). */
   claimed: (userId: string) => Promise<number[]>;
   /** Отображаемое имя пользователя (для списка королевств). */
@@ -62,6 +64,7 @@ interface Live {
   emptyAt: number | null;
   lastTickAt: number;
   saving: Promise<void>;
+  finaleSaved: boolean;
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -232,6 +235,7 @@ export class KingdomManager {
       emptyAt: null,
       lastTickAt: this.now(),
       saving: Promise.resolve(),
+      finaleSaved: row.chapter > TEMPLE.chapter,
     };
     this.rooms.set(row.id, live);
     return live;
@@ -346,6 +350,26 @@ export class KingdomManager {
     return c ? c.live.room.freeCells(c.uid) : 'bad';
   }
 
+  zone(connKey: string, op: unknown, arg: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.zoneAct(c.uid, op, arg) : 'bad';
+  }
+
+  hen(connKey: string, op: unknown, a: unknown, b: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.henAct(c.uid, op, a, b) : 'bad';
+  }
+
+  trade(connKey: string, op: unknown, id: unknown, qty: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.tradeAct(c.uid, op, id, qty) : 'bad';
+  }
+
+  ancient(connKey: string, op: unknown, a: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.ancientAct(c.uid, op, a) : 'bad';
+  }
+
   ferry(connKey: string): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.ferry(c.uid) : 'bad';
@@ -370,6 +394,12 @@ export class KingdomManager {
   emote(connKey: string, id: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.emote(c.uid, id) : 'bad';
+  }
+
+  /** Игрок закрыл сюжетный диалог `id`: сервер запоминает, чтобы не показывать снова при переподключении. */
+  dialogSeen(connKey: string, id: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.dialogSeen(c.uid, id) : 'bad';
   }
 
   /** Съесть плод из рюкзака. */
@@ -571,6 +601,10 @@ export class KingdomManager {
   }
 
   private async rewardChapter(live: Live, chapter: number) {
+    if (chapter === TEMPLE.chapter && this.d.finale) {
+      await this.saveLive(live);
+      return;
+    }
     void this.saveLive(live);
     const uids = live.room.rewardees[chapter] ?? [];
     await Promise.all(uids.map((u) => this.giveReward(live, u, chapter)));
@@ -597,6 +631,10 @@ export class KingdomManager {
   /** Нагорода, що не дійшла (збій БД в момент глави): при наступному вході повторюємо - ключ в БД не дасть видати двічі. */
   private async retryRewards(live: Live, uid: string) {
     for (const ch of live.room.done) {
+      if (ch === TEMPLE.chapter && this.d.finale) {
+        if (!live.finaleSaved) await this.saveLive(live);
+        continue;
+      }
       if ((live.room.rewardees[ch] ?? []).includes(uid)) await this.giveReward(live, uid, ch, false);
     }
   }
@@ -612,7 +650,17 @@ export class KingdomManager {
     const state = room.serialize();
     const chapter = room.chapter;
     live.saving = live.saving
-      .then(() => this.d.store.save(live.id, state, chapter))
+      .then(async () => {
+        const final = CHAPTERS[TEMPLE.chapter - 1];
+        if (this.d.finale && chapter > final.id && !live.finaleSaved) {
+          const grants = await this.d.finale(live.id, state, chapter, state.rewardees?.[final.id] ?? [], final.rubies);
+          live.finaleSaved = true;
+          for (const { userId, rubies, balance } of grants) {
+            const key = live.conns.get(userId);
+            if (key) this.d.send(key, 'r', { chapter: final.id, rubies, balance });
+          }
+        } else await this.d.store.save(live.id, state, chapter);
+      })
       .then(() => {
         live.savedAt = this.now();
       })
@@ -628,7 +676,7 @@ export class KingdomManager {
     const t = this.now();
     for (const live of [...this.rooms.values()]) {
       if (live.room.onlineCount > 0) {
-        if (live.room.dirty && t - live.savedAt >= KINGDOM.autosaveMs) await this.saveLive(live);
+        if (live.room.dirty && (t - live.savedAt >= KINGDOM.autosaveMs || (this.d.finale && live.room.chapter > TEMPLE.chapter && !live.finaleSaved))) await this.saveLive(live);
         continue;
       }
       if (live.emptyAt !== null && t - live.emptyAt >= KINGDOM.unloadGraceMs) {

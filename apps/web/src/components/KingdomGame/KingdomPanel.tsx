@@ -40,19 +40,26 @@ import {
   SHIELD,
   ARROW_CODE,
   ARMORY,
+  APOTHECARY,
+  SMELTER,
+  GOLD,
+  HERB,
+  MEDICINES,
   CART,
   ROD,
   GARDEN,
   RES_WAIT,
   scaled,
+  STORE_BUILT,
   type StoreCategory,
   type StoreCode,
 } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
+import KingdomTownhall from "./KingdomTownhall";
 import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentName } from "./kingdomPeople";
 import styles from "./KingdomPanel.module.scss";
 
-export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕" };
+export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕", H: "🌿", Y: "🩹", D: "🧪", K: "🧰", G: "🪙", B: "🥇" };
 const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
 /** Значение характеристики инструмента на уровне `lvl` (меч: урон, топор/кирка: % ускорения, рюкзак: + к вместимости). */
 const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
@@ -60,12 +67,14 @@ const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool ===
 interface Props {
   world: KingdomWorld;
   site: number;
-  onUse: (site: number, op: string, a?: string | number, b?: number) => void;
+  onUse: (site: number, op: string, a?: string | number, b?: string | number) => void;
+  /** Сделка с курочками за слитки (вкладка «Торговля» ратуши). */
+  onTrade?: (op: "buy" | "sell", id: number, qty: number) => void;
   onClose: () => void;
 }
 
 /** Мелкая контекстная панель здания (без интерьеров): склад, отдых в доме, кузница, улучшение. Состояние читаем из мира 4 раза в секунду. */
-export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
+export default function KingdomPanel({ world, site, onUse, onTrade, onClose }: Props) {
   const t = useTranslations("kingdom");
   const locale = useLocale();
   const [nowMs, setNowMs] = useState(0);
@@ -74,6 +83,10 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const [get, setGet] = useState("s");
   const [lots, setLots] = useState(1);
   const [arrowsN, setArrowsN] = useState(5);
+  const [apoQty, setApoQty] = useState(1);
+  const [smeltQty, setSmeltQty] = useState(1);
+  const [cureFor, setCureFor] = useState<number | null>(null);
+  const [cureCode, setCureCode] = useState("");
   const [cat, setCat] = useState<StoreCategory>("build");
   const [cartResource, setCartResource] = useState<StoreCode>("w");
   useEffect(() => {
@@ -82,7 +95,41 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   }, []);
   const def = SITES[site];
   const st = world.sites[site];
-  if (!def || !st?.built) return null;
+  if (!def || !st) return null;
+  // Великая ратуша: у площадки - оплата со склада, после постройки - вкладки (обзор, казна, дипломатия, торговля)
+  if (def.type === "townhall") return st.built || (STORE_BUILT.includes(def.type) && def.chapter <= world.chapter) ? <KingdomTownhall world={world} site={site} onUse={onUse} onTrade={onTrade} emoji={RES_EMOJI} onClose={onClose} /> : null;
+  // плавильня: у площадки - оплата со склада одним действием
+  if (def.type === "smelter" && !st.built) {
+    if (def.chapter > world.chapter) return null;
+    const costs = world.storeCostOf(site);
+    const ok = world.canPayStoreBuild(site);
+    return (
+      <div className={`${styles.panel} ${styles.panelWide}`} role="dialog" aria-label={t("buildings.smelter")} onPointerDown={(e) => e.stopPropagation()}>
+        <div className={styles.head}>
+          <b>{t("buildings.smelter")}</b>
+          <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
+            <X size={16} />
+          </button>
+        </div>
+        <p className={styles.line}>{t("smelter.buildInfo")}</p>
+        <span className={styles.costs}>
+          {costs.map(([c, n]) => {
+            const have = world.store[c] ?? 0;
+            return (
+              <span key={c} className={`${styles.cost} ${have >= n ? styles.costOk : styles.costLack}`}>
+                {RES_EMOJI[c]} {t(`res.${c}`)} {have}/{n}
+              </span>
+            );
+          })}
+        </span>
+        <button type="button" className={styles.primary} disabled={!ok} onClick={() => onUse(site, "H")}>
+          {t("smelter.build")}
+        </button>
+        <small className={styles.dim}>{ok ? t("smelter.buildReady") : t("smelter.buildNeed")}</small>
+      </div>
+    );
+  }
+  if (!st.built) return null;
   const solo = world.solo;
   const name = t(`buildings.${def.type}`);
   const canUpgrade = world.chapter > def.chapter && st.level < maxLevelOf(def.type) && def.type !== "market";
@@ -260,6 +307,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
                 </span>
               </div>
               {r.hp < hpMax && !away ? <p className={styles.dim}>🩹 {t("panel.pp_healHint")}</p> : null}
+              {cureFor === r.id && r.hp < hpMax && !away ? cureBox(r.id, r.hp, hpMax) : null}
               <div className={styles.folkAct}>
                 <button type="button" className={styles.small} disabled={!hasFood || away} onClick={() => onUse(site, "F", r.id)}>
                   {r.hp < hpMax ? `🩹 ${t("panel.pp_heal")}` : t("panel.pp_feed")}
@@ -267,6 +315,19 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
                 <button type="button" className={styles.small} disabled={!hasWater || away} onClick={() => onUse(site, "W", r.id)}>
                   {t("panel.pp_water")}
                 </button>
+                {r.hp < hpMax && !away ? (
+                  <button
+                    type="button"
+                    className={cureFor === r.id ? styles.primary : styles.small}
+                    aria-expanded={cureFor === r.id}
+                    onClick={() => {
+                      setCureFor(cureFor === r.id ? null : r.id);
+                      setCureCode("");
+                    }}
+                  >
+                    💊 {t("panel.pp_cure")}
+                  </button>
+                ) : null}
                 {!r.kid ? (
                   <select
                     className={styles.jobSel}
@@ -300,6 +361,45 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     );
   };
 
+  /** Выбор лекарства для жителя дома: только то, что лежит на общем складе; после подтверждения сервер списывает его и лечит. */
+  const cureBox = (id: number, hp: number, hpMax: number) => {
+    const meds = MEDICINES.filter((m) => (world.store[m.code] ?? 0) > 0);
+    if (meds.length === 0) return <p className={styles.cureNone}>{t("panel.pp_cureNone")}</p>;
+    const chosen = meds.find((m) => m.code === cureCode);
+    return (
+      <div className={styles.cureBox} role="group" aria-label={t("panel.pp_cureChoose")}>
+        <b>{t("panel.pp_cureChoose")}</b>
+        <ul className={styles.cureList}>
+          {meds.map((m) => (
+            <li key={m.code}>
+              <button type="button" className={cureCode === m.code ? styles.primary : styles.small} aria-pressed={cureCode === m.code} onClick={() => setCureCode(m.code)}>
+                <span aria-hidden>{RES_EMOJI[m.code]}</span> {t(`res.${m.code}`)} · {t("panel.pp_cureGain", { n: Math.min(m.heal, hpMax - hp) })} · {t("panel.pp_cureStock", { n: world.store[m.code] ?? 0 })}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className={styles.folkAct}>
+          <button
+            type="button"
+            className={styles.primary}
+            disabled={!chosen}
+            onClick={() => {
+              if (!chosen) return;
+              onUse(site, "L", id, chosen.code);
+              setCureFor(null);
+              setCureCode("");
+            }}
+          >
+            {t("panel.pp_cureConfirm")}
+          </button>
+          <button type="button" className={styles.small} onClick={() => setCureFor(null)}>
+            {t("panel.pp_cureCancel")}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const garden = () => {
     const toolCost = (k: string) => Object.entries(GARDEN.tools[k]).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
     const afford = (cs: [string, number][]) => cs.every(([c, n]) => (world.store[c] ?? 0) >= n);
@@ -327,7 +427,7 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
           🌱 {seeds} · 💧 {water}
         </p>
         <div className={styles.gardenCrops} role="group" aria-label={t("panel.gardenCrop")}>
-          {[1, 2, 3].map((c) => (
+          {(world.chapter >= HERB.unlockChapter ? [1, 2, 3, GARDEN.herbCrop] : [1, 2, 3]).map((c) => (
             <button key={c} type="button" className={crop === c ? styles.primary : styles.small} aria-pressed={crop === c} onClick={() => setCrop(c)}>
               {RES_EMOJI[GARDEN.crop[c]]} {t(`res.${GARDEN.crop[c]}`)}
             </button>
@@ -658,6 +758,196 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
     );
   };
 
+  /** Аптекарская лавка: рецепты с выбором количества, очередь с прогрессом, готовые лекарства (в рюкзак или на склад). */
+  const apothecary = () => {
+    const a = world.apoth;
+    const prog = world.apothProgress(nowMs);
+    const queued = a.q.reduce((sum, [, n]) => sum + n, 0);
+    const qty = Math.max(1, Math.min(APOTHECARY.maxBatch, apoQty));
+    const bagFree = world.cap - world.carried;
+    const storeFree = world.storeCap - world.stored;
+    const anyReady = a.d.some((n) => n > 0);
+    return (
+      <>
+        <small className={styles.dim}>{t("apothecary.hint")}</small>
+        <p className={styles.line}>
+          <b>{t("apothecary.recipes")}</b>
+          <span className={styles.apoQty}>
+            <span>{t("apothecary.qty")}</span>
+            <span className={styles.stepper}>
+            <button type="button" disabled={qty <= 1} onClick={() => setApoQty(Math.max(1, qty - 1))} aria-label="-">
+              −
+            </button>
+            <b>× {qty}</b>
+            <button type="button" disabled={qty >= APOTHECARY.maxBatch} onClick={() => setApoQty(Math.min(APOTHECARY.maxBatch, qty + 1))} aria-label="+">
+              +
+            </button>
+            </span>
+          </span>
+        </p>
+        <ul className={styles.rows}>
+          {MEDICINES.map((m) => {
+            const need = Object.entries(m.inputs).map(([c, n]) => [c, n * qty] as [string, number]);
+            const have = need.every(([c, n]) => (world.store[c] ?? 0) >= n);
+            const queuedKind = a.q.reduce((sum, [r, n]) => (r === m.id ? sum + n : sum), 0);
+            const limit = queued + qty > APOTHECARY.queueMax || a.d[m.id] + queuedKind + qty > APOTHECARY.readyMax;
+            return (
+              <li key={m.code} className={styles.apoRow}>
+                <span className={styles.armInfo}>
+                  <span className={styles.rowName}>
+                    <span aria-hidden>{RES_EMOJI[m.code]}</span> {t(`res.${m.code}`)}
+                  </span>
+                  <span className={styles.toolHint}>
+                    {t("apothecary.heal", { n: m.heal })} · {t("apothecary.time", { s: Math.round(m.ms / 1000) })}
+                  </span>
+                  {costRow(need)}
+                </span>
+                <button type="button" className={styles.small} disabled={!have || limit} title={!have ? t("apothecary.lack") : limit ? t("apothecary.full") : undefined} onClick={() => onUse(site, "P", m.id, qty)}>
+                  {t("apothecary.make", { n: qty })}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <b>{t("apothecary.queue")}</b>
+        {a.q.length === 0 ? (
+          <small className={styles.dim}>{t("apothecary.queueEmpty")}</small>
+        ) : (
+          <>
+            {prog ? (
+              <div className={styles.meter} aria-label={t("apothecary.queue")}>
+                <span style={{ width: `${Math.min(100, (100 * prog.ms) / MEDICINES[prog.recipe].ms)}%` }} />
+                <b>{a.d[prog.recipe] >= APOTHECARY.readyMax ? t("apothecary.waiting") : t("apothecary.working", { name: t(`res.${MEDICINES[prog.recipe].code}`), s: Math.max(0, Math.ceil((MEDICINES[prog.recipe].ms - prog.ms) / 1000)) })}</b>
+              </div>
+            ) : null}
+            <ul className={styles.apoQueue}>
+              {a.q.map(([r, n], i) => (
+                <li key={i}>
+                  <span aria-hidden>{RES_EMOJI[MEDICINES[r].code]}</span> {t(`res.${MEDICINES[r].code}`)} ×{n}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <b>{t("apothecary.ready")}</b>
+        {!anyReady ? (
+          <small className={styles.dim}>{t("apothecary.readyEmpty")}</small>
+        ) : (
+          <ul className={styles.rows}>
+            {MEDICINES.filter((m) => a.d[m.id] > 0).map((m) => (
+              <li key={m.code} className={styles.apoRow}>
+                <span className={styles.rowName}>
+                  <span aria-hidden>{RES_EMOJI[m.code]}</span> {t(`res.${m.code}`)} <b>×{a.d[m.id]}</b>
+                </span>
+                <span className={styles.armBtns}>
+                  <button type="button" className={styles.small} disabled={bagFree <= 0} onClick={() => onUse(site, "N", m.id, a.d[m.id])}>
+                    {t("apothecary.take")}
+                  </button>
+                  <button type="button" className={styles.small} disabled={storeFree <= 0} onClick={() => onUse(site, "O", m.id)}>
+                    {t("apothecary.toStore")}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {anyReady ? (
+          <button type="button" className={styles.primary} disabled={storeFree <= 0} onClick={() => onUse(site, "O")}>
+            {t("apothecary.allToStore")}
+          </button>
+        ) : null}
+        <small className={styles.dim}>{t("apothecary.keep")}</small>
+      </>
+    );
+  };
+
+  /** Плавильня: заказ слитков (3 руды + 2 дерева на штуку), очередь с прогрессом, готовые слитки (в рюкзак или на склад). */
+  const smelter = () => {
+    const sm = world.smelt;
+    const prog = world.smeltProgress(nowMs);
+    const qty = Math.max(1, Math.min(SMELTER.maxBatch, smeltQty));
+    const bagFree = world.cap - world.carried;
+    const storeFree = world.storeCap - world.stored;
+    const need: [string, number][] = [[GOLD.code, SMELTER.ore * qty], ["w", SMELTER.fuel * qty]];
+    const have = need.every(([c, n]) => (world.store[c] ?? 0) >= n);
+    const limit = sm.q + qty > SMELTER.queueMax || sm.d + sm.q + qty > SMELTER.readyMax;
+    return (
+      <>
+        <small className={styles.dim}>{t("smelter.hint")}</small>
+        <p className={styles.line}>
+          <b>{t("smelter.recipe")}</b>
+          <span className={styles.apoQty}>
+            <span>{t("smelter.qty")}</span>
+            <span className={styles.stepper}>
+              <button type="button" disabled={qty <= 1} onClick={() => setSmeltQty(Math.max(1, qty - 1))} aria-label="-">
+                −
+              </button>
+              <b>× {qty}</b>
+              <button type="button" disabled={qty >= SMELTER.maxBatch} onClick={() => setSmeltQty(Math.min(SMELTER.maxBatch, qty + 1))} aria-label="+">
+                +
+              </button>
+            </span>
+          </span>
+        </p>
+        <ul className={styles.rows}>
+          <li className={styles.apoRow}>
+            <span className={styles.armInfo}>
+              <span className={styles.rowName}>
+                <span aria-hidden>{RES_EMOJI[GOLD.ingot]}</span> {t(`res.${GOLD.ingot}`)}
+              </span>
+              <span className={styles.toolHint}>{t("smelter.time", { s: Math.round(SMELTER.ms / 1000) })}</span>
+              {costRow(need)}
+            </span>
+            <button type="button" className={styles.small} disabled={!have || limit} title={!have ? t("smelter.lack") : limit ? t("smelter.full") : undefined} onClick={() => onUse(site, "P", qty)}>
+              {t("smelter.make", { n: qty })}
+            </button>
+          </li>
+        </ul>
+        <b>{t("smelter.queue")}</b>
+        {sm.q === 0 ? (
+          <small className={styles.dim}>{t("smelter.queueEmpty")}</small>
+        ) : (
+          <>
+            {prog !== null ? (
+              <div className={styles.meter} aria-label={t("smelter.queue")}>
+                <span style={{ width: `${Math.min(100, (100 * prog) / SMELTER.ms)}%` }} />
+                <b>{sm.d >= SMELTER.readyMax ? t("smelter.waiting") : t("smelter.working", { s: Math.max(0, Math.ceil((SMELTER.ms - prog) / 1000)) })}</b>
+              </div>
+            ) : null}
+            <ul className={styles.apoQueue}>
+              <li>
+                <span aria-hidden>{RES_EMOJI[GOLD.ingot]}</span> {t(`res.${GOLD.ingot}`)} ×{sm.q}
+              </li>
+            </ul>
+          </>
+        )}
+        <b>{t("smelter.ready")}</b>
+        {sm.d <= 0 ? (
+          <small className={styles.dim}>{t("smelter.readyEmpty")}</small>
+        ) : (
+          <>
+            <ul className={styles.rows}>
+              <li className={styles.apoRow}>
+                <span className={styles.rowName}>
+                  <span aria-hidden>{RES_EMOJI[GOLD.ingot]}</span> {t(`res.${GOLD.ingot}`)} <b>×{sm.d}</b>
+                </span>
+                <span className={styles.armBtns}>
+                  <button type="button" className={styles.small} disabled={bagFree <= 0} onClick={() => onUse(site, "N", sm.d)}>
+                    {t("smelter.take")}
+                  </button>
+                  <button type="button" className={styles.small} disabled={storeFree <= 0} onClick={() => onUse(site, "O")}>
+                    {t("smelter.toStore")}
+                  </button>
+                </span>
+              </li>
+            </ul>
+          </>
+        )}
+        <small className={styles.dim}>{t("smelter.keep")}</small>
+      </>
+    );
+  };
+
   const forge = () => (
     <>
     <ul className={styles.rows}>
@@ -759,10 +1049,10 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
   const upOk = costs.length > 0 && costs.every(([c, n]) => (world.store[c as StoreCode] ?? 0) >= n);
 
   return (
-    <div className={`${styles.panel} ${def.type === "storage" ? styles.panelWide : ""}`} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`${styles.panel} ${def.type === "storage" || def.type === "apothecary" || def.type === "smelter" ? styles.panelWide : ""}`} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.head}>
         <b>{name}</b>
-        {def.type === "armory" ? null : <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>}
+        {def.type === "armory" || def.type === "apothecary" || def.type === "smelter" ? null : <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>}
         <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
           <X size={16} />
         </button>
@@ -771,6 +1061,8 @@ export default function KingdomPanel({ world, site, onUse, onClose }: Props) {
       {def.type === "house" ? house() : null}
       {def.type === "forge" ? forge() : null}
       {def.type === "armory" ? armory() : null}
+      {def.type === "apothecary" ? apothecary() : null}
+      {def.type === "smelter" ? smelter() : null}
       {def.type === "well" ? well() : null}
       {def.type === "garden" ? garden() : null}
       {def.type === "dock" ? dock() : null}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { KingdomWorld, type WelcomeMsg } from "./kingdomWorld";
-import { CART, SITES, SPAWN, USE_ENTER, USE_EXIT, USE_SLACK, reachOf } from "./kingdomMap";
+import { INTERIORS, MINE_ENTRANCE, interiorAt, APOTHECARY_SITE, CART, MEDICINES, SITES, SPAWN, USE_ENTER, USE_EXIT, USE_SLACK, reachOf } from "./kingdomMap";
 
 const welcome = (over: Partial<WelcomeMsg> = {}): WelcomeMsg => ({
   v: 1, seed: 12345, world: 1600, tickHz: 10, you: 0, chapter: 1, cap: 12, speed: 120, code: "ABC234",
@@ -494,5 +494,162 @@ describe("KingdomWorld: этап 3", () => {
     expect(w.story).toBe(3);
     expect(w.residents.every((r) => r.st === 4)).toBe(true);
     expect(w.residents.length).toBe(2);
+  });
+
+  describe("аптекарская лавка", () => {
+    const apothWorld = (over: Partial<WelcomeMsg> = {}) =>
+      new KingdomWorld(
+        welcome({
+          chapter: 26,
+          sites: SITES.map((_, id) => ({ id, have: {}, built: id === APOTHECARY_SITE || id === 0, level: 1 })),
+          ...over,
+        }),
+        0,
+      );
+
+    it("состояние лавки приходит в приветствии и без него (старый сервер) не ломается", () => {
+      const w = apothWorld({ apoth: [[[0, 2], [1, 1]], 1200, [3, 0, 1]] });
+      expect(w.apoth.q).toEqual([[0, 2], [1, 1]]);
+      expect(w.apoth.d).toEqual([3, 0, 1]);
+      const old = apothWorld();
+      expect(old.apoth.q).toEqual([]);
+      expect(old.apoth.d).toEqual([0, 0, 0]);
+      expect(old.apothProgress(500)).toBeNull();
+    });
+
+    it("прогресс идёт локально от последней сверки и не превышает время рецепта", () => {
+      const w = apothWorld({ apoth: [[[0, 1]], 1000, [0, 0, 0]] });
+      expect(w.apothProgress(0)).toEqual({ recipe: 0, ms: 1000 });
+      expect(w.apothProgress(2500)?.ms).toBe(3500);
+      expect(w.apothProgress(60_000)?.ms).toBe(MEDICINES[0].ms);
+      // нет постройки - нет прогресса
+      const unbuilt = apothWorld({ sites: SITES.map((_, id) => ({ id, have: {}, built: false })), apoth: [[[0, 1]], 0, [0, 0, 0]] });
+      expect(unbuilt.apothProgress(100)).toBeNull();
+    });
+
+    it("событие Ap обновляет очередь и готовое; битые данные игнорируются", () => {
+      const w = apothWorld();
+      w.applySnapshot({ t: 1, p: [], w: [], e: [["Ap", JSON.stringify([[2, 3]]), 400, "0,1,2"]] }, 100);
+      expect(w.apoth.q).toEqual([[2, 3]]);
+      expect(w.apoth.d).toEqual([0, 1, 2]);
+      w.applySnapshot({ t: 2, p: [], w: [], e: [["Ap", "not json", 0, ""]] }, 200);
+      expect(w.apoth.q).toEqual([]);
+      expect(w.apoth.d).toEqual([0, 0, 0]);
+      w.applySnapshot({ t: 3, p: [], w: [], e: [["Ap", JSON.stringify([[9, 5], [0, 0], [1, 2]]), 0, "1"]] }, 300);
+      expect(w.apoth.q).toEqual([[1, 2]]);
+    });
+
+    it("трава: событие Hb запускает отрастание, до него она не готова", () => {
+      const w = apothWorld({ herb: new Array(14).fill(0) });
+      expect(w.herbSpots.length).toBeGreaterThan(0);
+      expect(w.herbReady(0, 100)).toBe(true);
+      w.applySnapshot({ t: 1, p: [], w: [], e: [["Hb", 0, 150_000]] }, 100);
+      expect(w.herbReady(0, 5000)).toBe(false);
+      expect(w.herbReady(0, 151_000)).toBe(true);
+    });
+
+    it("лечение игрока (Hl) показывает эффект, а лечение жителя (Rh) даёт благодарность", () => {
+      const w = apothWorld({
+        residents: [[7, 0, 0, 0, 1, 0, 0, 0, 80, 80, 0, 0, 0, 0]],
+        players: [{ i: 0, name: "A", skin: 0, online: true }, { i: 1, name: "B", skin: 1, online: true }],
+      } as Partial<WelcomeMsg>);
+      const before = w.fx.length;
+      w.applySnapshot({ t: 1, p: [], w: [], e: [["Hl", 0, 4, "D"]] }, 100);
+      expect(w.fx.length).toBeGreaterThan(before);
+      w.applySnapshot({ t: 2, p: [], w: [], e: [["Rh", 7, 3, 2]] }, 200);
+      expect(w.residents.find((r) => r.id === 7)?.hp).toBe(3);
+      expect(w.resThanks.get(7)).toBeGreaterThan(200);
+    });
+  });
+
+  describe("шахта: интерьерная зона", () => {
+    const mineWelcome = (x: number, y: number, zn?: number[][]) =>
+      welcome({ chapter: 27, zn, snap: [[0, x, y, 0, 0, 1, "", 0], [1, x + 50, y, 0, 0, 1, "", 0]] } as Partial<WelcomeMsg>);
+
+    it("кнопка входа у входа, снаружи зоны нет; внутри - выход и осмотр", () => {
+      const def = INTERIORS[0];
+      const out = new KingdomWorld(mineWelcome(def.entrance.x, def.entrance.y + 30), 0);
+      expect(out.myZone).toBe(-1);
+      expect(out.zoneButton()).toMatchObject({ kind: "enter", zone: 0 });
+      const far = new KingdomWorld(mineWelcome(def.entrance.x, def.entrance.y + 400), 0);
+      expect(far.zoneButton()).toBeNull();
+      const inn = new KingdomWorld(mineWelcome(def.spawn.x, def.spawn.y), 0);
+      expect(inn.myZone).toBe(0);
+      expect(interiorAt(def.spawn.x, def.spawn.y)).toBe(0);
+      const pt = def.points[0];
+      const at = new KingdomWorld(mineWelcome(pt.x, pt.y), 0);
+      expect(at.zoneButton()).toMatchObject({ kind: "inspect", point: 0 });
+      const ex = new KingdomWorld(mineWelcome(def.exit.x, def.exit.y), 0);
+      expect(ex.zoneButton()?.kind).toBe("exit");
+    });
+
+    it("события Zo/Zp/Zb открывают участки, помечают точки и дают уведомления; старый welcome без zn - только участок 0", () => {
+      const def = INTERIORS[0];
+      const w = new KingdomWorld(mineWelcome(def.spawn.x, def.spawn.y), 0);
+      expect(w.zoneOpen(0, 0)).toBe(true);
+      expect(w.zoneOpen(0, 1)).toBe(false);
+      const kinds: string[] = [];
+      w.onNote = (n) => kinds.push(n.kind);
+      w.applySnapshot({ t: 1, p: [], w: [], e: [["Zp", 0, 1], ["Zo", 0, 1], ["Zb", 0]] }, 100);
+      expect(w.pointSeen(0, 1)).toBe(true);
+      expect(w.zoneOpen(0, 1)).toBe(true);
+      expect(kinds).toEqual(["pointSeen", "sectionOpen", "mineOpened"]);
+      // повторное открытие несуществующего участка игнорируется
+      w.applySnapshot({ t: 2, p: [], w: [], e: [["Zo", 0, 99], ["Zo", 5, 1]] }, 200);
+      expect(w.zoneOpen(0, 1)).toBe(true);
+    });
+
+    it("welcome с zn восстанавливает открытые участки (повреждённое значение чистится)", () => {
+      const def = INTERIORS[0];
+      const w = new KingdomWorld(mineWelcome(def.spawn.x, def.spawn.y, [[7, 3]]), 0);
+      expect(w.zoneOpen(0, 2)).toBe(true);
+      expect(w.pointSeen(0, 1)).toBe(true);
+      const bad = new KingdomWorld(mineWelcome(def.spawn.x, def.spawn.y, [[-5, 1e9]]), 0);
+      expect(bad.zoneOpen(0, 0)).toBe(true);
+      expect(bad.zoneOpen(0, 3)).toBe(false);
+    });
+
+    it("снимок cm создаёт пещерных врагов, пропавшие удаляются; вход не ломает коллизии у входа в шахту", () => {
+      const def = INTERIORS[0];
+      const w = new KingdomWorld(mineWelcome(def.spawn.x, def.spawn.y), 0);
+      w.applySnapshot({ t: 1, p: [], w: [], cm: [[1, 0, 4400, 450, 4, 0, 0], [2, 1, 4500, 450, 3, 0, 0]] }, 100);
+      expect(w.caveMobs.size).toBe(2);
+      w.applySnapshot({ t: 2, p: [], w: [], cm: [[2, 1, 4510, 450, 3, 0, 0]] }, 200);
+      expect([...w.caveMobs.keys()]).toEqual([2]);
+      expect(MINE_ENTRANCE.r).toBeGreaterThan(0);
+    });
+
+    it("зверь типа 2 (пещерный медведь): Yw создаёт, Yk отмечает бит 4", () => {
+      const w = new KingdomWorld(mineWelcome(INTERIORS[0].spawn.x, INTERIORS[0].spawn.y), 0);
+      expect(w.beasts & 4).toBe(0);
+      w.applySnapshot({ t: 1, p: [], w: [], e: [["Yk", 2]] }, 100);
+      expect(w.beasts & 4).toBe(4);
+    });
+  });
+});
+
+describe("chapter 30 client state", () => {
+  it("restores an active barrier and attack warning, then updates the campaign on crown claim", () => {
+    const now = 5000;
+    const ward = INTERIORS[1].points[19];
+    const w = new KingdomWorld(welcome({
+      chapter: 30,
+      zn: [[1, 0], [63, 524287]],
+      snap: [[0, ward.x, ward.y, 0, 0, 1, "", 0]],
+      bs: [9, 3, 8750, 1075, 245, 350, 2, 0, 1, 7],
+      guardianFx: [["Tj", 8750, 1075, 700], ["Tk", 8660, 1080, 900]],
+      tq: 400,
+    }), now);
+    expect(w.beast).toMatchObject({ type: 3, phase: 2, wards: 7 });
+    expect(w.zoneButton()).toEqual({ kind: "inspect", zone: 1, point: 19 });
+    expect(w.guardianWave?.at).toBe(now + 700);
+    expect(w.guardianCracks).toHaveLength(1);
+    expect(w.goalProgress({ kind: "crown" }).done).toBe(false);
+    w.applySnapshot({ t: 51, p: [], w: [], e: [["Tm", 19, 6], ["Yk", 3, 8750, 1075], ["Tc"], ["Zp", 1, 22], ["Tq", 120], ["C", 31]] }, now + 100);
+    expect(w.guardianWave).toBeNull();
+    expect(w.guardianCracks).toHaveLength(0);
+    expect(w.ancientCrown).toBe(true);
+    expect(w.templeReserve).toBe(120);
+    expect(w.chapter).toBe(31);
   });
 });

@@ -46,3 +46,58 @@ describe('awardKingdomChapter', () => {
     expect(state.journal).toHaveLength(0);
   });
 });
+
+describe('awardKingdomFinale', () => {
+  it('rolls back the kingdom and all grants if a wallet update fails, and retries once', async () => {
+    let completed = false;
+    let fail = true;
+    const rewards = new Set<string>();
+    const journal: string[] = [];
+    const tx = {
+      $executeRaw: async () => 1,
+      $queryRaw: async () => [{ rubies: 0 }],
+      flockProfile: { update: async () => undefined },
+      rubyTransaction: {
+        create: async ({ data }: { data: { userId: string } }) => {
+          if (fail && data.userId === 'u2') throw new Error('wallet write failed');
+          journal.push(data.userId);
+        },
+      },
+      kingdomReward: {
+        findUnique: async ({ where }: { where: { userId_key: { userId: string } } }) => rewards.has(where.userId_key.userId),
+        create: async ({ data }: { data: { userId: string } }) => rewards.add(data.userId),
+      },
+    };
+    const svc = new FlockRubiesService({
+      $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => {
+        const saved = completed;
+        const before = [...rewards];
+        const n = journal.length;
+        try {
+          return await fn(tx);
+        } catch (error) {
+          completed = saved;
+          rewards.clear();
+          for (const uid of before) rewards.add(uid);
+          journal.length = n;
+          throw error;
+        }
+      },
+    } as never);
+    const save = async () => {
+      if (completed) return false;
+      completed = true;
+      return true;
+    };
+    const grant = () => svc.awardKingdomFinale(['u2', 'u1', 'u2'], 30, 300, save);
+
+    await expect(grant()).rejects.toThrow('wallet write failed');
+    expect(completed).toBe(false);
+    expect(journal).toEqual([]);
+    expect(rewards.size).toBe(0);
+    fail = false;
+    expect((await grant()).map(({ userId, rubies }) => [userId, rubies])).toEqual([['u1', 300], ['u2', 300]]);
+    expect(await grant()).toEqual([]);
+    expect(journal).toEqual(['u1', 'u2']);
+  });
+});

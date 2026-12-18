@@ -1,4 +1,5 @@
-import { BOAT_CLEARANCE, CART, FOREST, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, TERRITORIES, WINGS, WOLF_SPAWNS, type Landing, type Pier, type Rect } from './kingdom.config';
+import { interiorWalk } from './kingdom.interior';
+import { BOAT_CLEARANCE, CART, FOREST, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, TERRITORIES, TOWNHALL_CLEAR, WINGS, WOLF_SPAWNS, type Landing, type Pier, type Rect } from './kingdom.config';
 
 /**
  * Детермінована карта за seed. ВАЖЛИВО: файл дзеркальний до `apps/web/src/components/KingdomGame/kingdomMap.ts`,
@@ -57,8 +58,8 @@ function nearTrail(x: number, y: number, r: number): boolean {
 /** Нова територія: подалі від майданчиків, кінця мосту й інших вузлів. */
 function farNew(x: number, y: number, nodes: MapNode[], terr: number): boolean {
   if (terr === FOREST.territory && (nearTrail(x, y, 64) || Math.hypot(x - FOREST.cave.x, y - FOREST.cave.y) < 170)) return false;
-  // оружейная не участвует: иначе сдвинулись бы узлы уже созданных королевств (её площадку расчищаем после генерации)
-  for (const s of SITES) if (s.type !== 'armory' && s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
+  // оружейная, аптека и плавильня не участвуют: иначе сдвинулись бы узлы уже созданных королевств (её площадку расчищаем после генерации)
+  for (const s of SITES) if (s.type !== 'armory' && s.type !== 'apothecary' && s.type !== 'smelter' && s.territory === terr && Math.hypot(x - s.x, y - s.y) < 105) return false;
   // логово волков держим открытым: рядом нет деревьев и камней
   for (const L of LAIRS) if (L.territory === terr && Math.hypot(x - L.x, y - L.y) < 170) return false;
   const T = TERRITORIES[terr];
@@ -140,10 +141,15 @@ export function generateMap(seed: number): GameMap {
       }
     }
   }
-  // площадка оружейной: узлы под ней просто выключаем (существующие индексы и позиции не меняются)
+  // площадки оружейной и аптекарской лавки: узлы под ней просто выключаем (существующие индексы и позиции не меняются)
   for (const s of SITES) {
-    if (s.type !== 'armory') continue;
+    if (s.type !== 'armory' && s.type !== 'apothecary' && s.type !== 'smelter') continue;
     for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < 105) n.cleared = true;
+  }
+  // Великая ратуша большая: расчищаем площадь вокруг неё (тоже только флаг, индексы и позиции узлов не меняются)
+  for (const s of SITES) {
+    if (s.type !== 'townhall') continue;
+    for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < TOWNHALL_CLEAR) n.cleared = true;
   }
   return { seed, nodes };
 }
@@ -160,7 +166,7 @@ export function mapHash(m: GameMap, count = m.nodes.length): number {
 }
 
 /** Прямокутники, де можна ходити на відкритих територіях (острів - з відступом від краю, міст - вузька смуга з перекриттям). */
-export function walkRects(chapter: number, pier = false, gate = false): Rect[] {
+export function walkRects(chapter: number, pier = false, gate = false, zones: readonly (readonly number[])[] = []): Rect[] {
   const B = KINGDOM.player.border;
   const out: Rect[] = [];
   for (const t of TERRITORIES) {
@@ -185,6 +191,8 @@ export function walkRects(chapter: number, pier = false, gate = false): Rect[] {
   if (pier) out.push(pierWalk(PIER));
   if (chapter >= TERRITORIES[FOX_PIER.territory].chapter) out.push(pierWalk(FOX_PIER));
   for (const l of openLandings(chapter)) out.push(landingGeom(l).walk);
+  // интерьерные зоны (шахта, храм): открытые участки, далеко за пределами карты
+  out.push(...interiorWalk(chapter, zones));
   return out;
 }
 
@@ -329,10 +337,6 @@ function pierObstacle(pier: Pier): Rect {
 
 const HOME_PIER_OBSTACLE = pierObstacle(PIER);
 const FOX_PIER_OBSTACLE = pierObstacle(FOX_PIER);
-const HOME_BOAT_OBSTACLES = [HOME_PIER_OBSTACLE];
-const FOX_BOAT_OBSTACLES = [FOX_PIER_OBSTACLE];
-const BOAT_OBSTACLES = [HOME_PIER_OBSTACLE, FOX_PIER_OBSTACLE];
-const NO_BOAT_OBSTACLES: Rect[] = [];
 
 const obstacleCache = new Map<string, Rect[]>();
 

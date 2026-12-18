@@ -1,8 +1,7 @@
-import { ARMORY, ARMORY_SITE, GEAR_BOW, GEAR_SHIELD, KINGDOM, SITES } from './kingdom.config';
+import { ARMORY, ARMORY_SITE, GEAR_BOW, GEAR_SHIELD, SITES } from './kingdom.config';
 import { KingdomRoom } from './kingdom.room';
 import { generateMap, nodeActive } from './kingdom.map';
 
-const DT = 1000 / KINGDOM.tickHz;
 const A = SITES[ARMORY_SITE];
 function setup(chapter = 24, built = true) {
   const r = new KingdomRoom(31, () => 0.1, 'coop');

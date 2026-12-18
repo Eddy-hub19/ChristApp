@@ -1,3 +1,4 @@
+import { TEMPLE_TRAPS, trapState, pitAt } from "./kingdomMap";
 import { describe, expect, it } from "vitest";
 import * as srv from "../../../../backend/src/kingdom/kingdom.config";
 import * as srvMap from "../../../../backend/src/kingdom/kingdom.map";
@@ -9,6 +10,8 @@ import { FERRY, FOX_ISLE, GARDEN, MUSH, bedPos, bedStage, captivePos, mushroomSp
 import { BOAT, BOAT_DOCK, CLUES, FISH, NAV, ROD, distToWater, waterPoint } from "./kingdomMap";
 import { STORAGE_CAP, STORE_RES, TOOL_COST, TOOL_KEYS, towerRange, toolCost } from "./kingdomMap";
 import { ARMORY, maxLevelOf } from "./kingdomMap";
+import { APOTHECARY, APOTHECARY_SITE, HERB, MEDICINES, MEDICINE_HEAL, STORE_CATEGORY, herbSpots } from "./kingdomMap";
+import { CAVE_BEAR, CAVE_MOB, DIALOGS, GOLD_SPOTS, INTERIORS, INTERIOR_MAX, checkpointOf, interiorAt, interiorWalk } from "./kingdomMap";
 import { CHAPTERS, LEGACY_NODE_COUNT, SITES, TERRITORIES, generateMap, insideRects, mapHash, moveWithin, nodeActive, scaled, screenToWorldAngle, siteCost, toIso, upgradeCost, villagersOf, walkRects } from "./kingdomMap";
 
 /** Те же числа, что в apps/backend kingdom.map.spec.ts: карта и данные должны совпадать с сервером. */
@@ -55,12 +58,12 @@ describe("kingdomMap", () => {
   });
 
   it("зеркало данных: площадки, территории, главы (контрольные суммы как на сервере)", () => {
-    expect(SITES.length).toBe(18);
-    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks", "well", "dock", "garden", "armory"]);
-    expect(TERRITORIES.map((t) => t.chapter)).toEqual([1, 2, 3, 4, 7, 13, 15, 18, 23, 24]);
-    expect(CHAPTERS.map((c) => c.rubies)).toEqual([5, 8, 10, 12, 15, 25, 18, 20, 22, 25, 28, 30, 32, 35, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100, 150]);
+    expect(SITES.length).toBe(21);
+    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks", "well", "dock", "garden", "armory", "apothecary", "townhall", "smelter"]);
+    expect(TERRITORIES.map((t) => t.chapter)).toEqual([1, 2, 3, 4, 7, 13, 15, 18, 23, 24, 27, 28, 29]);
+    expect(CHAPTERS.map((c) => c.rubies)).toEqual([5, 8, 10, 12, 15, 25, 18, 20, 22, 25, 28, 30, 32, 35, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100, 150, 160, 170, 180, 190, 300]);
     expect(CHAPTERS.flatMap((c) => c.goals).length).toBe(srv.CHAPTERS.flatMap((c) => c.goals).length);
-    expect(CHAPTERS.length).toBe(25);
+    expect(CHAPTERS.length).toBe(30);
     expect(upgradeCost(SITES[0], 2)).toEqual([["w", 10]]);
     expect(upgradeCost(SITES[9], 3).map(([, n]) => n)).toEqual([36, 44, 18, 15]);
   });
@@ -83,7 +86,7 @@ describe("kingdomMap", () => {
     expect(FISH).toEqual({ range: srv.FISH.range, windowMs: srv.FISH.windowMs, moveCancel: srv.FISH.moveCancel });
     expect(CLUES).toEqual(srv.CLUES);
     expect(CHAPTERS).toEqual(srv.CHAPTERS);
-    expect(CAMPAIGN_DONE).toBe(26);
+    expect(CAMPAIGN_DONE).toBe(srv.CHAPTERS.length + 1);
     expect(TERRITORIES.map((t) => [t.id, t.chapter, t.rect, !!t.bridge])).toEqual(srv.TERRITORIES.map((t) => [t.id, t.chapter, t.rect, !!t.bridge]));
     expect(Object.fromEntries(STORE_RES.map((r) => [r.code, r.chapter]))).toEqual(Object.fromEntries(Object.entries(srv.STORE_RES).map(([c, v]) => [c, v.unlockChapter])));
     expect(JOBS).toEqual(srv.JOBS);
@@ -102,7 +105,7 @@ describe("kingdomMap", () => {
     expect(FOX_ISLE.zones).toEqual(srv.FOX_ISLE.zones);
     expect(FOX_ISLE.fortress).toEqual(srv.FOX_ISLE.fortress);
     expect(FOX_ISLE.homeMs).toBe(srv.FOX_ISLE.homeMs);
-    expect({ ...GARDEN, tools: undefined, crop: undefined }).toEqual({ beds: srv.GARDEN.beds, cols: srv.GARDEN.cols, wetMs: srv.GARDEN.wetMs, growMs: srv.GARDEN.growMs, wool: srv.GARDEN.wool, regrowMs: srv.GARDEN.regrowMs, tools: undefined, crop: undefined });
+    expect({ ...GARDEN, tools: undefined, crop: undefined }).toEqual({ beds: srv.GARDEN.beds, cols: srv.GARDEN.cols, wetMs: srv.GARDEN.wetMs, growMs: srv.GARDEN.growMs, wool: srv.GARDEN.wool, regrowMs: srv.GARDEN.regrowMs, herbCrop: srv.GARDEN.herbCrop, tools: undefined, crop: undefined });
     expect(GARDEN.tools).toEqual(srv.GARDEN.tools);
     expect(GARDEN.crop).toEqual(srv.GARDEN.crop);
     expect(MUSH).toEqual(srv.MUSH);
@@ -273,6 +276,95 @@ describe("костёр и готовка: клиентские копии = се
     expect(FISH_CODES).toEqual(srv.FISH_CODES);
   });
 });
+describe("аптекарская лавка: зеркало сервера", () => {
+  it("площадка, цена, глава и радиус совпадают", () => {
+    expect(APOTHECARY_SITE).toBe(srv.APOTHECARY_SITE);
+    expect(SITES[APOTHECARY_SITE]).toMatchObject({ type: "apothecary", x: srv.SITES[srv.APOTHECARY_SITE].x, y: srv.SITES[srv.APOTHECARY_SITE].y, chapter: 26, territory: 0 });
+    expect(SITES[APOTHECARY_SITE].cost).toEqual({ w: 120, s: 80, i: 20 });
+    expect(srv.SITES[srv.APOTHECARY_SITE].cost).toEqual({ wood: 120, stone: 80, iron: 20 });
+    expect(SOLID_RADIUS.apothecary).toBe(srv.SOLID_RADIUS.apothecary);
+    expect(maxLevelOf("apothecary")).toBe(srv.maxLevelOf("apothecary"));
+  });
+
+  it("рецепты, лечение, время, лимиты и коды склада совпадают", () => {
+    expect(MEDICINES).toEqual(srv.MEDICINES);
+    expect(MEDICINE_HEAL).toEqual(srv.MEDICINE_HEAL);
+    expect(APOTHECARY).toEqual(srv.APOTHECARY);
+    expect(HERB).toEqual(srv.HERB);
+    for (const code of ["H", "Y", "D", "K"]) {
+      expect(STORE_RES.find((r) => r.code === code)?.chapter).toBe(srv.STORE_RES[code].unlockChapter);
+      expect(STORE_CATEGORY[code]).toBe(srv.STORE_CATEGORY[code]);
+    }
+    // лекарства не считаются едой: в таблицах еды их нет
+    for (const code of ["Y", "D", "K"]) {
+      expect(FRUIT_HEAL[code]).toBeUndefined();
+      expect(NEEDS.foodGain[code]).toBeUndefined();
+    }
+  });
+
+  it("лечебные травы: места совпадают с серверными и не лежат у зданий", () => {
+    for (const seed of [1, 31, 99, 4242, 12345]) {
+      const map = generateMap(seed);
+      const spots = herbSpots(map.nodes);
+      expect(spots).toEqual(isle.herbSpots(srvMap.generateMap(seed).nodes));
+      expect(spots.length).toBeGreaterThanOrEqual(HERB.count - 4);
+      for (const sp of spots) for (const d of SITES) if (d.territory === 0) expect(Math.hypot(d.x - sp.x, d.y - sp.y)).toBeGreaterThan(100);
+    }
+  });
+
+  it("карта: узлы под лавкой выключены так же, как на сервере", () => {
+    for (const seed of [1, 4242]) {
+      const mine = generateMap(seed).nodes.map((n) => !!n.cleared);
+      const theirs = srvMap.generateMap(seed).nodes.map((n) => !!n.cleared);
+      expect(mine).toEqual(theirs);
+    }
+  });
+});
+describe("интерьерные зоны (шахта)", () => {
+  it("зеркало сервера: шахта, враги, медведь, диалоги, цели", () => {
+    expect(INTERIORS).toEqual(srv.INTERIORS);
+    expect(INTERIOR_MAX).toBe(srv.INTERIOR_MAX);
+    expect(CAVE_MOB).toEqual(srv.CAVE_MOB);
+    expect(CAVE_BEAR).toEqual(srv.CAVE_BEAR);
+    expect(GOLD_SPOTS).toEqual(srv.GOLD_SPOTS);
+    expect(DIALOGS).toEqual(srv.DIALOGS);
+    expect(CHAPTERS.map((c) => c.goals)).toEqual(srv.CHAPTERS.map((c) => c.goals));
+  });
+
+  it("геометрия: участки подряд, зона вне островов, контрольные точки внутри открытых участков", () => {
+    const def = INTERIORS[0];
+    expect(def.sections.length).toBeGreaterThanOrEqual(4);
+    for (const s of def.sections) {
+      for (const r of s.walk) {
+        const cx = (r.x0 + r.x1) / 2;
+        const cy = (r.y0 + r.y1) / 2;
+        expect(interiorAt(cx, cy)).toBe(def.id);
+        for (const t of TERRITORIES) expect(insideRects(cx, cy, [t.rect])).toBe(false);
+      }
+    }
+    expect(interiorAt(def.entrance.x, def.entrance.y)).toBe(-1);
+    const closed = walkRects(27, false, false, [[1, 0]]);
+    const opened = walkRects(27, false, false, [[15, 0]]);
+    expect(opened.length).toBeGreaterThan(closed.length);
+    expect(interiorWalk(27, [[1, 0]]).length).toBe(def.sections[0].walk.length);
+    for (const m of [1, 3, 7, 15]) {
+      const cp = checkpointOf(def, m);
+      expect(insideRects(cp.x, cp.y, interiorWalk(27, [[m, 0]]))).toBe(true);
+    }
+  });
+});
+
 function lairRouteSafe() {
   return srvMap.lairRoute(0, 1).length === 5;
 }
+
+it("keeps temple trap timing and bridge collision in sync", () => {
+  expect(TEMPLE_TRAPS).toEqual(srv.TEMPLE_TRAPS);
+  for (let t = 0; t <= 8400; t += 100) {
+    for (const trap of TEMPLE_TRAPS) expect(trapState(trap.off, t)).toBe(srv.trapState(trap.off, t));
+  }
+  for (const bridge of srv.TEMPLE_BRIDGES) {
+    expect(pitAt((bridge.x0 + bridge.x1) / 2, bridge.y0)).toBe(false);
+    expect(pitAt((bridge.x0 + bridge.x1) / 2, bridge.y0 - 1)).toBe(true);
+  }
+});

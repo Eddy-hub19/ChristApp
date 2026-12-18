@@ -30,10 +30,16 @@ import {
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
 import { CART, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
-import { CAMP, CAMPAIGN_DONE, CHAPTERS, FRUIT_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { CAMP, CAMPAIGN_DONE, CHAPTERS, DIALOGS, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
+import KingdomPortrait from "./KingdomPortrait";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
+import { MountainSound, playMountainAt } from "./kingdomMountainSound";
+import { HenSound, playHenAt, playTradeSfx } from "./kingdomHenSound";
+import { AncientSound, playAncientAt } from "./kingdomAncientSound";
+import { TRADE_GOODS } from "./kingdomTrade";
+import KingdomHenPanel from "./KingdomHenPanel";
 import { disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
@@ -75,6 +81,8 @@ interface GoalView {
 }
 
 interface Hud {
+  templeReserve: number;
+  ancientCrown: boolean;
   /** VIP-крылья: кнопка видна (VIP и крылья надеты), в полёте, мс до конца полёта / перезарядки, можно ли сейчас взлететь. */
   wings: { show: boolean; flying: boolean; fly: number; cd: number; can: boolean };
   /** 3В: открыть клетки, лодка с жителями (1 посадить, 2 высадить), стрижка (id жителя или 0), пассажиров. */
@@ -85,7 +93,18 @@ interface Hud {
   campNear: number;
   campBuild: "" | "ok" | "poor" | "cap";
   /** Сюжетный зверь в бою: тип, здоровье, фазы, вспышка при попадании. */
-  boss: { type: number; hp: number; max: number; phase: number; hit: boolean } | null;
+  boss: { type: number; hp: number; max: number; phase: number; hit: boolean; warded?: boolean } | null;
+  /** Кнопка внутренней зоны (шахта): войти, выйти, осмотреть. */
+  zoneBtn: { kind: "enter" | "exit" | "inspect"; zone: number; point: number } | null;
+  /** Рядом король курочек (можно открыть панель помощи) и id ближайшей сломанной постройки (-1 нет). */
+  henNear: boolean;
+  fixNear: number;
+  /** Оборона королевства курочек: 0 нет, 1 готовимся, 2 волна идёт, 3 пройдена; волна, всего, волков осталось. */
+  henDef: { state: number; wave: number; total: number; left: number };
+  /** Действия древнего острова, доступные рядом (до трёх): расчистить, взять шестерню, вставить, повернуть диск, расшифровать, открыть ворота, прочитать. */
+  ancient: { op: string; arg: number }[];
+  /** Стражи руин пробуждены: сколько осталось. */
+  guardsLeft: number;
   ferryBtn: number;
   shearId: number;
   passengers: number;
@@ -132,12 +151,12 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
   const now = performance.now();
-  if (w.beast && !w.beast.dyingAt) return { type: w.beast.type, hp: w.beast.hp, max: w.beast.maxHp, phase: w.beast.phase, hit: now - w.beast.hitAt < 160 };
+  if (w.beast && !w.beast.dyingAt && (w.beast.type !== 3 || w.mySection() === 5)) return { type: w.beast.type === 3 ? 4 : w.beast.type === 2 ? 3 : w.beast.type, hp: w.beast.hp, max: w.beast.maxHp, phase: w.beast.phase, warded: !!w.beast.wards, hit: now - w.beast.hitAt < 160 };
   for (const wolf of w.wolves.values()) {
     if (wolf.kind !== "alpha" || wolf.hp <= 0) continue;
     const f = wolf.hp / Math.max(1, wolf.maxHp);
@@ -211,8 +230,11 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   } : null;
   const wingsOn = w.vip && !!me?.wings && me.hp > 0;
   const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit };
-  return { ...clock, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  return { ...clock, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
+
+/** Значки кнопок действий древнего острова. */
+const ANCIENT_ICON: Record<string, string> = { clear: "⛏️", gear: "⚙️", place: "🔩", turn: "🔄", decipher: "📜", open: "🚪", read: "🔍" };
 
 type Dialog =
   | { kind: "create" }
@@ -300,6 +322,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const paidRef = useRef(new Map<number, number>());
   /** Главы, окно завершения которых уже показано в этой сессии. */
   const doneShownRef = useRef(new Set<number>());
+  /** Сюжетные диалоги: очередь на показ (id из DIALOGS), номер реплики и уже закрытые в этой сессии (повторно не ставим). */
+  const [dialogQueue, setDialogQueue] = useState<number[]>([]);
+  const [dialogLine, setDialogLine] = useState(0);
+  const dialogDoneRef = useRef(new Set<number>());
   const [loaded, setLoaded] = useState(false);
   // джойстик рисуется напрямую в DOM: палец шлёт 60-120 событий/с, и каждое не должно перерисовывать React-дерево
   const joyBaseRef = useRef<HTMLDivElement | null>(null);
@@ -309,7 +335,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const clientRef = useRef<KingdomClient | null>(null);
   const [panelSite, setPanelSite] = useState<number | null>(null);
   const [campOpen, setCampOpen] = useState(false);
+  const [henOpen, setHenOpen] = useState(false);
   const campOpRef = useRef({ op: "", at: -1e9 });
+  const tradeAtRef = useRef(-1e9);
   // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
   const [bagOpen, setBagOpen] = useState(false);
   const [emoteOpen, setEmoteOpen] = useState(false);
@@ -411,6 +439,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     dock: t("buildings.dock"),
     garden: t("buildings.garden"),
     armory: t("buildings.armory"),
+    apothecary: t("buildings.apothecary"),
+    smelter: t("buildings.smelter"),
   };
   useHintRef.current = t("panel.useHint");
   const worldRef = useRef<KingdomWorld | null>(null);
@@ -424,6 +454,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const autoJoined = useRef(false);
 
   const say = useCallback((text: string) => setToast({ text, id: ++toastId.current }), []);
+  // надпись на руинах: подсказка остаётся на экране, пока её не закроют (или не пройдёт время)
+  const [inscription, setInscription] = useState<{ text: string; title: string; id: number } | null>(null);
+  useEffect(() => {
+    if (!inscription) return;
+    const h = setTimeout(() => setInscription(null), 14000);
+    return () => clearTimeout(h);
+  }, [inscription]);
+  const ancientOpRef = useRef({ op: "", at: -1e9 });
   useEffect(() => {
     if (!toast) return;
     const h = setTimeout(() => setToast(null), 3200);
@@ -453,8 +491,35 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     void fetchKingdomList().then(setList).catch(() => undefined);
   }, []);
 
+  /** Поставить сюжетный диалог в очередь (дубли и уже закрытые отбрасываются); здания, магазин и чат закрываем, чтобы окно не встало поверх них. */
+  const enqueueDialog = useCallback((id: number) => {
+    if (dialogDoneRef.current.has(id) || !DIALOGS.some((d) => d.id === id)) return;
+    setPanelSite(null);
+    setCampOpen(false);
+    setHenOpen(false);
+    setShopOpen(false);
+    setBagOpen(false);
+    setEmoteOpen(false);
+    setChatOpen(false);
+    setPartnerOpen(false);
+    setSoundOpen(false);
+    setDialogQueue((q) => (q.includes(id) ? q : [...q, id]));
+  }, []);
+  const closeDialog = () => {
+    const id = dialogQueue[0];
+    if (id === undefined) return;
+    dialogDoneRef.current.add(id);
+    clientRef.current?.seeDialog(id);
+    setDialogQueue((q) => q.slice(1));
+    setDialogLine(0);
+  };
+
   const onNote = useCallback(
     (n: Note) => {
+      if (n.kind === "dialog") {
+        enqueueDialog(n.id);
+        return;
+      }
       if (n.kind === "built") say(t("toast.built", { name: t(`buildings.${SITES[n.site].type}`) }));
       else if (n.kind === "upgraded") say(t("toast.upgraded", { name: t(`buildings.${SITES[n.site].type}`), level: n.level }));
       else if (n.kind === "territory") say(t("toast.territory"));
@@ -475,6 +540,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         // здания, магазин, рюкзак и чат закрываем: иначе окно главы встанет поверх них
         setPanelSite(null);
         setCampOpen(false);
+        setHenOpen(false);
         setShopOpen(false);
         setBagOpen(false);
         setEmoteOpen(false);
@@ -514,7 +580,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "beastWake") say(t(`toast.beastWake${n.type}`));
       else if (n.kind === "beastDown") say(t(`toast.beastDown${n.type}`));
       else if (n.kind === "beastReset") say(t("toast.beastReset"));
-      else if (n.kind === "beastPhase") say(t(n.type === 0 ? "toast.beastPhase0" : `toast.beastPhase${n.phase}`));
+      else if (n.kind === "beastPhase") say(t(n.type === 3 ? `toast.guardianPhase${n.phase}` : n.type === 0 ? "toast.beastPhase0" : n.type === 2 ? "toast.beastPhaseCave" : `toast.beastPhase${n.phase}`));
+      else if (n.kind === "zoneEnter") say(t("toast.zoneEnter"));
+      else if (n.kind === "zoneExit") say(t("toast.zoneExit"));
+      else if (n.kind === "sectionOpen") say(t("toast.sectionOpen"));
+      else if (n.kind === "pointSeen") say(t(`interior.${n.zone === 1 ? "temple" : "mine"}.point${n.point}`));
+      else if (n.kind === "mineOpened") say(t("toast.mineOpened"));
       else if (n.kind === "gateOpen") say(t("toast.gateOpen"));
       else if (n.kind === "courtReached") say(t("toast.courtReached"));
       else if (n.kind === "surrender") {
@@ -534,6 +605,23 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "dishReady") say(t("toast.dishReady", { name: t(`res.${n.code}`) }));
       else if (n.kind === "dishTaken") say(t("toast.dishTaken", { n: n.n }));
       else if (n.kind === "campCook") say(t("toast.campCook", { name: t(`camp.recipe${n.recipe}`) }));
+      else if (n.kind === "henGave") say(t("toast.henGave", { n: n.n, name: t(`hen.res.${["w", "s", "f", "i"][n.res] ?? "w"}`) }));
+      else if (n.kind === "henFixStart") say(t("toast.henFixStart", { name: t(`hen.repair.${n.id}`) }));
+      else if (n.kind === "henFixed") say(t("toast.henFixed", { name: t(`hen.repair.${n.id}`) }));
+      else if (n.kind === "henFixFailed") say(t("toast.henFixFailed"));
+      else if (n.kind === "henDefense") say(t(n.state === 3 ? "toast.henDefenseDone" : n.state === 1 ? "toast.henDefensePrep" : n.state === 2 ? "toast.henDefenseWave" : "toast.henDefenseReset", { n: n.wave, total: n.total }));
+      else if (n.kind === "henPact") say(t("toast.henPact"));
+      else if (n.kind === "ancient") {
+        if (n.code === "read") setInscription({ text: t(`ancient.point.${n.a}.text`), title: t(`ancient.point.${n.a}.title`), id: ++toastId.current });
+        else say(n.code === "tablet" ? t("toast.ancient_tablet", { name: t(`ancient.tablet.${n.a}`) }) : t(`toast.ancient_${n.code}`, { n: n.a }));
+      }
+      else if (n.kind === "tradeDeal") {
+        const g = TRADE_GOODS[n.id];
+        if (g && n.slot === worldRef.current?.you) {
+          say(t(n.dir === 0 ? "toast.tradeBuy" : "toast.tradeSell", { n: n.qty * g.lot, name: t(`res.${g.code}`), price: n.qty * (n.dir === 0 ? g.buy : g.sell) }));
+          playTradeSfx(n.dir === 0 ? "deal" : "sell");
+        }
+      }
       else if (n.kind === "phase") say(t(n.phase === 3 ? "toast.alphaRage" : "toast.alphaPhase"));
     },
     [say, t],
@@ -570,14 +658,23 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         url: `${getDirectApiOrigin()}/kingdom`,
         token,
         onWelcome: (w: WelcomeMsg, re: boolean) => {
-          if (!re) doneShownRef.current.clear();
+          if (!re) {
+            doneShownRef.current.clear();
+            dialogDoneRef.current.clear();
+            setDialogQueue([]);
+            setDialogLine(0);
+          }
           const world = new KingdomWorld(w, performance.now());
           world.onNote = onNote;
           world.onSfx = (n) => playSfx(n);
           world.onBeastSfx = (n, x, y) => playBeastAt(n, world, x, y);
           world.onSfxAt = (n, x, y) => playSfxAt(n, world, x, y);
           world.onCampSfx = (n, x, y) => playCampAt(n, world, x, y);
+          world.onMountainSfx = (n, x, y) => playMountainAt(n, world, x, y);
+          world.onAncientSfx = (n, x, y) => playAncientAt(n, world, x, y);
+          world.onHenSfx = (n, x, y) => playHenAt(n, world, x, y);
           worldRef.current = world;
+          for (const id of world.pendingDialogs) enqueueDialog(id);
           // личная настройка автодобычи хранится на устройстве и применяется к каждому королевству
           try {
             if (localStorage.getItem("kingdom.autoGather") === "0" && world.me?.auto) {
@@ -649,6 +746,19 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               return;
             }
           }
+          const an = ancientOpRef.current;
+          if (performance.now() - an.at < 2500) {
+            const key = [`ancient.err.${an.op}.${code}`, `ancient.err.${code}`].find((k) => t.has(k));
+            if (key) {
+              say(t(key));
+              return;
+            }
+          }
+          if (performance.now() - tradeAtRef.current < 2500 && t.has(`trade.err.${code}`)) {
+            say(t(`trade.err.${code}`));
+            playTradeSfx("refuse");
+            return;
+          }
           say(t(`use.${code}`));
         },
         onClosed: (reason: KingdomClosedReason) => {
@@ -666,7 +776,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       clientRef.current = c;
       action(c);
     },
-    [onNote, refreshWallet, reloadList, say, t],
+    [onNote, enqueueDialog, refreshWallet, reloadList, say, t],
   );
 
   const create = (mode: "solo" | "coop", name: string) => {
@@ -723,6 +833,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     window.addEventListener("resize", fit);
     const ambience = new KingdomAmbience();
     const campSound = new CampSound();
+    const mountainSound = new MountainSound();
+    const ancientSound = new AncientSound();
+    const henSound = new HenSound();
     const onVisible = () => visibilitySound();
     document.addEventListener("visibilitychange", onVisible);
     let raf = 0;
@@ -739,6 +852,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         w.update(now);
         ambience.update(w, now);
         campSound.update(w, now);
+        mountainSound.update(w, now);
+        ancientSound.update(w, now);
+        henSound.update(w, now);
         renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current });
         if (now - lastHud > 200) {
           lastHud = now;
@@ -753,6 +869,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       document.removeEventListener("visibilitychange", onVisible);
       ambience.dispose();
       campSound.dispose();
+      mountainSound.dispose();
+      ancientSound.dispose();
+      henSound.dispose();
       disposeSound();
       window.removeEventListener("resize", fit);
     };
@@ -786,6 +905,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     clientRef.current?.drop(code, n);
   }, []);
   const onEat = useCallback((code: string) => clientRef.current?.eat(code), []);
+  const onTrade = useCallback((op: "buy" | "sell", id: number, qty: number) => {
+    tradeAtRef.current = performance.now();
+    clientRef.current?.trade(op, id, qty);
+  }, []);
+  // Панель короля закрываем, когда игрок отошёл
+  useEffect(() => {
+    if (!henOpen || hud.henNear) return;
+    const id = setTimeout(() => setHenOpen(false), 350);
+    return () => clearTimeout(id);
+  }, [henOpen, hud.henNear]);
   const campAct = useCallback((op: string, id?: number, arg?: number) => {
     campOpRef.current = { op, at: performance.now() };
     clientRef.current?.camp(op, id, arg);
@@ -796,7 +925,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     const id = setTimeout(() => setCampOpen(false), 350);
     return () => clearTimeout(id);
   }, [campOpen, hud.campNear]);
-  const onUse = useCallback((site: number, op: string, a?: string | number, b?: number) => clientRef.current?.use(site, op, a, b), []);
+  const onUse = useCallback((site: number, op: string, a?: string | number, b?: string | number) => clientRef.current?.use(site, op, a, b), []);
   const toggleSword = useCallback(() => {
     const w = worldRef.current;
     const c = clientRef.current;
@@ -1046,14 +1175,19 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (g.kind === "level") return t("goal.level", { name: t(`buildings.${SITES[g.site].type}`), n: g.level });
       if (g.kind === "tool") return t("goal.tool", { name: t(`tool.${TOOL_KEYS[g.tool]}`), n: g.level });
       if (g.kind === "stat") return t(`goal.stat_${g.key}`);
+      if (g.kind === "templeStage") return t(`goal.templeStage${g.section}`);
       if (g.kind === "beast") return t(`goal.beast${g.id}`);
       if (g.kind === "fort") return t(`goal.fort${g.bit}`);
+      if (g.kind === "have") return t(`goal.have_${g.res}`);
+      if (g.kind === "deliver") return t(`goal.deliver${g.res}`);
       if (g.kind === "boss" || g.kind === "kills") return t(g.kind === "boss" ? "goal.boss" : "goal.kills");
       return t(`goal.${g.kind}`);
     },
     [t],
   );
-  const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind);
+  const goalKey = (g: GoalDef) => (g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
+  /** Подсказка постройки ратуши особая: её строят у площадки через панель, а не доставкой. */
+  const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
   const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;
   const doneCount = hud.goals.filter((g) => g.done).length;
 
@@ -1087,11 +1221,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             )}
           </div>
           {d.chapter === 15 ? <p className={styles.modalText}>{t("done.story15")}</p> : null}
-          {d.chapter >= 16 && d.chapter <= 25 ? <p className={styles.modalText}>{t(`done.story${d.chapter}`)}</p> : null}
+          {d.chapter >= 16 && d.chapter <= 29 ? <p className={styles.modalText}>{t(`done.story${d.chapter}`)}</p> : null}
           {soon ? <p className={styles.modalText}>{t("done.allChapters", { n: d.chapter })}</p> : null}
           {last ? (
             <>
               <p className={styles.modalText}>{t("done.campaignText")}</p>
+              <p className={styles.modalText}>{t("done.campaignLoot")}</p>
+              <p className={styles.modalText}>{t("done.toBeContinued")}</p>
               {worldRef.current ? (
                 <ul className={styles.victoryStats} aria-label={t("done.statsTitle")}>
                   {victoryStats(worldRef.current).map(([k, v]) => (
@@ -1123,6 +1259,39 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     );
   };
 
+
+  /** Сюжетный диалог: портрет и имя говорящего, реплики по кнопке «Далее»; закрытие запоминает сервер (`seeDialog`). */
+  const renderStory = (id: number) => {
+    const def = DIALOGS.find((d) => d.id === id);
+    if (!def) return null;
+    const line = Math.min(dialogLine, def.lines - 1);
+    const last = line >= def.lines - 1;
+    return (
+      <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t(`dialogs.${def.key}.name`)}>
+        <div className={`${styles.modal} ${styles.dialog}`}>
+          <div className={styles.modalGlow} aria-hidden />
+          <div className={styles.dialogHead}>
+            <KingdomPortrait speaker={def.speaker} />
+            <div className={styles.dialogWho}>
+              <p className={styles.modalEyebrow}>{t("storyDialog.title")}</p>
+              <b className={styles.dialogName}>{t(`dialogs.${def.key}.name`)}</b>
+            </div>
+          </div>
+          <p className={styles.dialogText} aria-live="polite">
+            {t(`dialogs.${def.key}.${line + 1}`)}
+          </p>
+          <span className={styles.dialogDots} aria-hidden>
+            {Array.from({ length: def.lines }, (_, i) => (
+              <i key={i} className={i <= line ? styles.dialogDotOn : ""} />
+            ))}
+          </span>
+          <button type="button" className={styles.primary} autoFocus onClick={() => (last ? closeDialog() : setDialogLine(line + 1))}>
+            {last ? t("storyDialog.done") : t("storyDialog.next")}
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   // ---------------- экраны ----------------
   // ---- действия лобби ----
@@ -1465,7 +1634,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   );
 
   /** Панель здания или костра перекрывает низ экрана: контекстные действия прячем, чтобы кнопки не лезли поверх неё. */
-  const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0);
+  const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0) || (henOpen && hud.henNear);
   const world = (
     <div className={`${styles.world} ${chatOpen && kb > 80 ? styles.kbUp : ""}`}>
       <canvas ref={canvasRef} className={styles.canvas} />
@@ -1612,7 +1781,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                   </div>
                 ) : null}
                 {campaignDone ? (
-                  taskOpen ? <span className={styles.taskSub}>{t("allDoneSub")}</span> : null
+                  taskOpen ? <>
+                    <span className={styles.taskSub}>{t("done.toBeContinued")}</span>
+                    {hud.ancientCrown ? <span className={styles.taskSub}>{t("done.artifacts")}</span> : null}
+                    {hud.templeReserve > 0 ? <span className={styles.taskSub}>{t("done.overflow", { n: hud.templeReserve })}</span> : null}
+                  </> : null
                 ) : taskOpen ? (
                   <>
                     <ul className={styles.goalList}>
@@ -1633,7 +1806,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                         );
                       })}
                     </ul>
-                    {firstOpen >= 0 && chapterDef ? <span className={styles.taskSub}>{t(`hint.${goalKey(chapterDef.goals[firstOpen])}`)}</span> : null}
+                    {firstOpen >= 0 && chapterDef ? <span className={styles.taskSub}>{t(`hint.${hintKey(chapterDef.goals[firstOpen])}`)}</span> : null}
                   </>
                 ) : null}
               </div>
@@ -1644,7 +1817,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               </span>
             ) : null}
           </div>
-          {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : "hud.boss.king")} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 ? 2 : 3 })} /> : null}
+          {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t("hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
         </div>
 
         <div className={styles.rightCol}>
@@ -1736,7 +1909,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       ) : null}
 
       {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}
-      {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} onClose={() => setPanelSite(null)} /> : null}
+      {henOpen && hud.henNear && worldRef.current ? (
+        <KingdomHenPanel world={worldRef.current} onGive={(res, n) => clientRef.current?.henGive(res, n)} onFix={(id) => clientRef.current?.henFix(id)} onStart={() => clientRef.current?.henStart()} onClose={() => setHenOpen(false)} />
+      ) : null}
+      {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} onTrade={onTrade} onClose={() => setPanelSite(null)} /> : null}
 
       <div className={`${styles.dock} ${panelUp ? styles.dockPanel : ""} ${chatOpen ? styles.dockChat : ""}`}>
         {chatOpen ? null : (
@@ -1747,6 +1923,35 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                 <span>{t(`buildings.${SITES[hud.near].type}`)}</span>
               </button>
             ) : null}
+            {hud.henNear && !henOpen ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setHenOpen(true); setPanelSite(null); setCampOpen(false); }} aria-label={t("hen.open")}>
+                <span aria-hidden>👑</span>
+                <span>{t("hen.open")}</span>
+              </button>
+            ) : null}
+            {hud.fixNear >= 0 ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.henFix(hud.fixNear); }}>
+                <span aria-hidden>🔨</span>
+                <span>{t("hen.fixBtn", { name: t(`hen.repair.${hud.fixNear}`) })}</span>
+              </button>
+            ) : null}
+            {hud.ancient.map((a) => (
+              <button
+                key={`${a.op}${a.arg}`}
+                type="button"
+                className={styles.act}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  ancientOpRef.current = { op: a.op, at: performance.now() };
+                  clientRef.current?.ancient(a.op, a.op === "place" || a.op === "decipher" || a.op === "open" ? undefined : a.arg);
+                }}
+              >
+                <span aria-hidden>{ANCIENT_ICON[a.op] ?? "🗿"}</span>
+                <span>{t(`ancient.act.${a.op}`)}</span>
+              </button>
+            ))}
+            {hud.guardsLeft > 0 ? <span className={`${styles.act} ${styles.actInfo}`}>🗿 {t("ancient.guards", { n: hud.guardsLeft })}</span> : null}
+            {hud.henDef.state === 2 ? <span className={`${styles.act} ${styles.actInfo}`}>🛡️ {t("hen.banner", { n: hud.henDef.wave, total: hud.henDef.total, left: hud.henDef.left })}</span> : null}
             {hud.campNear && !campOpen ? (
               <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setCampOpen(true); setPanelSite(null); }} aria-label={t("camp.open")}>
                 <span aria-hidden>🔥</span>
@@ -1757,6 +1962,26 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.freeCells(); }}>
                 <span aria-hidden>{hud.freeMode === 2 ? "🚪" : "🔓"}</span>
                 <span>{t(hud.freeMode === 2 ? "hud.openGate" : "hud.freeCells")}</span>
+              </button>
+            ) : null}
+            {hud.zoneBtn ? (
+              <button
+                type="button"
+                className={styles.act}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  const z = hud.zoneBtn;
+                  if (!z) return;
+                  if (z.kind === "enter") clientRef.current?.zoneEnter(z.zone);
+                  else if (z.kind === "exit") clientRef.current?.zoneExit();
+                  else clientRef.current?.zoneInspect(z.point);
+                }}
+              >
+                <span aria-hidden>{hud.zoneBtn.kind === "inspect" ? "🔍" : hud.zoneBtn.kind === "enter" ? "⛏️" : "🚪"}</span>
+                <span>{t(hud.zoneBtn.zone === 1 && hud.zoneBtn.kind === "enter" ? "hud.zone.templeEnter" :
+                  hud.zoneBtn.point >= 19 && hud.zoneBtn.point <= 21 ? "hud.zone.ward" :
+                  hud.zoneBtn.point === 22 ? "hud.zone.crown" :
+                  hud.zoneBtn.point === 23 ? "hud.zone.armor" : `hud.zone.${hud.zoneBtn.kind}`)}</span>
               </button>
             ) : null}
             {hud.ferryBtn ? (
@@ -1991,6 +2216,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                   <button type="button" onClick={() => setBagN(Math.min(sel.n, n + 1))} aria-label="+1">+</button>
                 </div>
                 {FRUIT_HEAL[sel.code] ? <button type="button" onClick={() => onEat(sel.code)}>{t("hud.eat")}</button> : null}
+                {MEDICINE_HEAL[sel.code] ? (
+                  <>
+                    <small>{hud.hp >= 10 ? t("bag.healFull") : t("bag.healInfo", { n: Math.min(MEDICINE_HEAL[sel.code], 10 - hud.hp) })}</small>
+                    <button type="button" disabled={hud.hp >= 10 || hud.hp <= 0} onClick={() => onEat(sel.code)}>{t("bag.use")}</button>
+                  </>
+                ) : null}
                 <button type="button" onClick={() => onDrop(sel.code, 1)}>{t("bag.dropOne")}</button>
                 <button type="button" onClick={() => { onDrop(sel.code, n); setBagN(1); }}>{t("bag.dropN", { n })}</button>
                 <button type="button" onClick={() => { onDrop(sel.code, 0); setBagCode(null); }}>{t("bag.dropAll")}</button>
@@ -2048,6 +2279,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       ) : null}
 
       {!finale && done ? renderDone(done) : null}
+      {!finale && !done && dialogQueue.length > 0 ? renderStory(dialogQueue[0]) : null}
       {finale ? (
         <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("finale.title")}>
           <div className={`${styles.modal} ${styles.finale}`}>
@@ -2069,6 +2301,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       ) : null}
 
       {!link ? <div className={styles.reconnect}>{t("reconnecting")}</div> : null}
+      {inscription ? (
+        <div key={inscription.id} className={styles.inscription} role="dialog" aria-label={inscription.title} onPointerDown={() => setInscription(null)}>
+          <div className={styles.inscriptionTitle}>{inscription.title}</div>
+          <div>{inscription.text}</div>
+        </div>
+      ) : null}
       {toast ? (
         <div key={toast.id} className={styles.toast} role="status">
           {toast.text}

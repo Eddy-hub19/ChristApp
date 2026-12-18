@@ -1,21 +1,27 @@
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
-import { EMOTE, drawEmote, npcEmote } from "./kingdomEmotes";
+import { EMOTE, EMOTE_LOVE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater } from "./kingdomWater";
 import { drawWings, wingPose } from "./kingdomWings";
 import { drawTool } from "./kingdomTools";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank } from "./kingdomBoat";
 import { drawCart } from "./kingdomCart";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
-import { drawBear, drawCone, drawFoeShot, drawKing } from "./kingdomBeast";
-import { cageFront, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
-import { drawFox, drawGarden, drawIsle, drawMush } from "./kingdomIsle";
+import { drawBear, drawCone, drawFoeShot, drawGuardian, drawKing } from "./kingdomBeast";
+import { cageFront, type Piece, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
+import { drawFox, drawGarden, drawHerbs, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
+import { drawSmelterLive, smelterLights, smelterSprite } from "./kingdomSmelter";
+import { mountainPieces } from "./kingdomMountain";
+import { HenCrowd, henPieces } from "./kingdomHens";
+import { ancientFlies, ancientFog, ancientPieces, ancientVisible, drawAncientGuard } from "./kingdomAncient";
+import { HEN_COUNT } from "./kingdomHenLayout";
+import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, type BuildingType, type ResCode } from "./kingdomMap";
+import { ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
-  barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite,
+  barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
   lairSprite,
   bridgeSprite,
   pierSprite,
@@ -41,7 +47,7 @@ import {
   type Layer,
   type Sprite,
 } from "./kingdomSprites";
-import { MAX_HP, type GuardView, type KingdomWorld, type PlayerView, type WolfView } from "./kingdomWorld";
+import { MAX_HP, type CaveMobView, type GuardView, type KingdomWorld, type PlayerView, type WolfView } from "./kingdomWorld";
 
 interface DrawItem {
   d: number;
@@ -171,9 +177,12 @@ export class KingdomRenderer {
         dock: dockSprite(),
         garden: gardenSprite(),
         armory: armorySprite(),
+        apothecary: apothecarySprite(),
+        townhall: townhallSprite(),
+        smelter: smelterSprite(),
       },
       lair: lairSprite(),
-      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l"].map((c) => [c, resIcon(c)])),
+      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l", "H", "Y", "D", "K", "G", "B"].map((c) => [c, resIcon(c)])),
       apples: [0, 1, 2].map((v) => fruitTreeSprite("apple", v, true)),
       pears: [0, 1, 2].map((v) => fruitTreeSprite("pear", v, true)),
       berries: [0, 1, 2].map((v) => berryBushSprite(v, true)),
@@ -221,6 +230,11 @@ export class KingdomRenderer {
       // камера следует за визуальной (предсказанной и сглаженной) позицией своей овечки, не за серверными координатами
       const tsx = (me.x - me.y) * ISO_X;
       const tsy = (me.x + me.y) * ISO_Y;
+      const zNow = world.myZone;
+      if (zNow !== this.zoneWas) {
+        this.zoneWas = zNow;
+        this.cam.init = false;
+      }
       if (!this.cam.init) {
         this.cam.sx = tsx;
         this.cam.sy = tsy;
@@ -231,6 +245,11 @@ export class KingdomRenderer {
       this.cam.sy += (tsy - this.cam.sy) * k;
     }
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (world.myZone >= 0) {
+      this.drawInterior(world, A, now, opts);
+      return;
+    }
+    this.zoneWas = -1;
     c.fillStyle = this.bg ?? "#bfe6f7";
     c.fillRect(0, 0, this.W, this.H);
     this.clouds(now);
@@ -279,6 +298,7 @@ export class KingdomRenderer {
     if (foxPier) drawIsle(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     drawGarden(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     drawMush(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
+    drawHerbs(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     this.gates(world, now);
 
     // предметы по глубине (x + y): дальше - раньше. Список переиспользуется между кадрами (без замыканий и новых объектов).
@@ -317,6 +337,7 @@ export class KingdomRenderer {
       const cp = world.camps[i];
       this.add(cp.x + cp.y + 0.5, 20, i, null);
     }
+    if (world.travelerHere) this.add(TRAVELER.x + TRAVELER.y + 2, 22, 0, null, TRAVELER.x, TRAVELER.y, 0);
     if (world.campGhost) this.add(world.campGhost.x + world.campGhost.y + 0.5, 21, 0, null);
     if (world.cart) this.add(world.cart.x + world.cart.y + 2, 10, 0, null);
     for (const w of world.wolves.values()) this.add(w.x + w.y + 2, 3, w.id, w);
@@ -353,6 +374,50 @@ export class KingdomRenderer {
       }
       if (world.beast) this.add(world.beast.x + world.beast.y + 3, 14, 0, null);
     }
+    if (world.chapter >= MOUNTAIN.chapter && world.territoryOpen(MOUNTAIN.territory)) {
+      const pcs = mountainPieces();
+      for (let i = 0; i < pcs.length; i++) {
+        const pc = pcs[i];
+        const X = ((pc.x - pc.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+        const Y = ((pc.x + pc.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+        const m = pc.margin * this.zoom;
+        if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
+        this.add(pc.d, 15, i, null);
+      }
+    }
+    if (world.chapter >= HEN.chapter && world.territoryOpen(HEN.territory)) {
+      const pcs = henPieces();
+      for (let i = 0; i < pcs.length; i++) {
+        const pc = pcs[i];
+        const X = ((pc.x - pc.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+        const Y = ((pc.x + pc.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+        const m = pc.margin * this.zoom;
+        if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
+        this.add(pc.d, 23, i, null);
+      }
+      this.crowd.update(world, now);
+      for (let i = 0; i < HEN_COUNT; i++) {
+        const v = this.crowd.view(i);
+        const X = ((v.x - v.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+        const Y = ((v.x + v.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+        if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) continue;
+        this.add(v.x + v.y + 2, 18, i, null, v.x, v.y);
+      }
+      this.add(HEN.king.x + HEN.king.y + 2, 19, 0, null, HEN.king.x, HEN.king.y);
+    }
+    if (world.chapter >= ANCIENT.chapter && world.territoryOpen(ANCIENT.territory)) {
+      const pcs = ancientPieces();
+      for (let i = 0; i < pcs.length; i++) {
+        const pc = pcs[i];
+        const X = ((pc.x - pc.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+        const Y = ((pc.x + pc.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+        const m = pc.margin * this.zoom;
+        if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
+        this.add(pc.d, 24, i, null);
+      }
+      // каменные стражи руин (моб сервера, виды 2 и 3)
+      for (const m of world.caveMobs.values()) if (m.kind >= 2) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
+    }
     this.overlays.length = 0;
     this.lights.length = 0;
     this.plate = null;
@@ -384,9 +449,106 @@ export class KingdomRenderer {
     this.foeShotsPass(world, now);
     drawFishing(c, (x, y) => this.scrPt(x, y), this.zoom, world, now);
     this.effects(world, A, now);
+    const anc = ancientVisible(world);
+    if (anc) ancientFog(c, this.pointer, this.zoom, this.W, this.H, now, world.nightK);
     this.night(world, now);
     for (const l of this.lights) l();
+    if (anc) ancientFlies(c, this.pointer, this.zoom, this.W, this.H, now, world.nightK);
     if (opts.hint) this.hint(world, now);
+    this.cw = null;
+    this.ca = null;
+  }
+
+  private zoneWas = -1;
+  private zonePcs: Piece[] = [];
+  private mineDark = new MineDark();
+
+  /** Внутренняя зона (шахта): тёмный экран, пол и стены открытых участков, игроки, пещерные враги и зверь, затем тьма с прорезями света. */
+  private drawInterior(world: KingdomWorld, A: Assets, now: number, opts: RenderOpts) {
+    const c = this.ctx;
+    const z = this.zoom;
+    const def = INTERIORS[world.myZone];
+    c.fillStyle = "#050506";
+    c.fillRect(0, 0, this.W, this.H);
+    this.frameNo++;
+    drawMineFloor(c, this.pointer, z, world, def, now);
+    const pcs = zonePieces(world, def);
+    this.zonePcs = pcs;
+    this.cn = 0;
+    this.cw = world;
+    this.ca = A;
+    this.cnow = now;
+    for (let i = 0; i < pcs.length; i++) {
+      const pc = pcs[i];
+      const X = ((pc.x - pc.y) * ISO_X - this.cam.sx) * z + this.W / 2;
+      const Y = ((pc.x + pc.y) * ISO_Y - this.cam.sy) * z + this.H / 2;
+      const m = pc.margin * z;
+      if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
+      this.add(pc.d, 16, i, null);
+    }
+    for (const p of world.players) {
+      if (!p || !p.online || interiorAt(p.x, p.y) !== def.id) continue;
+      this.add(p.x + p.y + 2, 2, p.slot, p);
+    }
+    for (const m of world.caveMobs.values()) if (interiorAt(m.x, m.y) === def.id) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
+    if (world.beast && world.beast.type >= 2) this.add(world.beast.x + world.beast.y + 3, 14, 0, null);
+    this.overlays.length = 0;
+    this.lights.length = 0;
+    this.plate = null;
+    this.names = opts.names ?? this.names;
+    this.useHint = opts.useHint ?? "";
+    const pool = this.pool;
+    for (let i = 1; i < this.cn; i++) {
+      const it = pool[i];
+      let j = i - 1;
+      while (j >= 0 && pool[j].d > it.d) {
+        pool[j + 1] = pool[j];
+        j--;
+      }
+      pool[j + 1] = it;
+    }
+    this.slamZones(world, now);
+    this.coneZones(world, now);
+    this.dashLines(world, now);
+    for (let i = 0; i < this.cn; i++) this.drawItem(pool[i]);
+    for (const o of this.overlays) o();
+    this.arrowsPass(world, now);
+    this.effects(world, A, now);
+    // тьма: прорези света вокруг игроков (фонарь), ламп, кристаллов и красных кругов
+    const holes: { X: number; Y: number; r: number; k: number }[] = [];
+    for (const p of world.players) {
+      if (!p || !p.online || interiorAt(p.x, p.y) !== def.id) continue;
+      const q = this.scrPt(p.x, p.y);
+      holes.push({ X: q.X, Y: q.Y, r: def.light * (1 + 0.025 * Math.sin(now / 130 + p.slot * 2)), k: 1 });
+    }
+    const lights = zoneLights(world, def);
+    for (const l of lights) {
+      const q = this.scrPt(l.x, l.y);
+      holes.push({ X: q.X, Y: q.Y, r: l.r, k: l.k });
+    }
+    for (const s of world.slams) {
+      const q = this.scrPt(s.x, s.y);
+      holes.push({ X: q.X, Y: q.Y, r: s.r * 1.3, k: 0.7 });
+    }
+    const b = world.beast;
+    if (b && b.type >= 2) {
+      const q = this.scrPt(b.x, b.y);
+      holes.push({ X: q.X, Y: q.Y - (b.type === 3 ? 93 * z : 0), r: b.type === 3 ? 145 : 70, k: b.type === 3 ? 0.84 : 0.55 });
+    }
+    this.mineDark.draw(c, this.W, this.H, this.dpr, z, def.dark, holes);
+    for (const l of lights) {
+      if (!l.tint) continue;
+      const q = this.scrPt(l.x, l.y);
+      tintGlow(c, q.X, q.Y, l.r, z, l.tint);
+    }
+    // вход: плавное появление из чёрного
+    const fade = 1 - Math.max(0, Math.min(1, (now - world.zoneFadeAt) / 900));
+    if (fade > 0.01) {
+      c.fillStyle = `rgba(0,0,0,${fade})`;
+      c.fillRect(0, 0, this.W, this.H);
+    }
+    for (const l of this.lights) l();
+    if (opts.hint && def.id === TEMPLE_ZONE && world.chapter === 30) this.hint(world, now);
     this.cw = null;
     this.ca = null;
   }
@@ -420,6 +582,7 @@ export class KingdomRenderer {
     this.gateWas = open;
   }
 
+  private crowd = new HenCrowd();
   private pool: DrawItem[] = [];
   private cn = 0;
   private cw: KingdomWorld | null = null;
@@ -555,6 +718,9 @@ export class KingdomRenderer {
         drawCampBadges(this.ctx, p.X, p.Y, z, o);
         break;
       }
+      case 22:
+        this.traveler(world, now, it.vx, it.vy);
+        break;
       case 21: {
         const g = world.campGhost;
         if (!g) break;
@@ -567,11 +733,43 @@ export class KingdomRenderer {
         structPieces()[it.i].draw(env);
         break;
       }
+      case 16:
+        this.zonePcs[it.i].draw(this.pieceEnv(world, now));
+        break;
+      case 17: {
+        const m = it.o as unknown as CaveMobView;
+        const p = this.scr(m.x, m.y);
+        if (m.kind >= 2) drawAncientGuard(this.ctx, p.X, p.Y, this.zoom, m, now);
+        else drawCaveMob(this.ctx, p.X, p.Y, this.zoom, m, now);
+        break;
+      }
+      case 15: {
+        const env = this.pieceEnv(world, now);
+        mountainPieces()[it.i].draw(env);
+        break;
+      }
+      case 23:
+        henPieces()[it.i].draw(this.pieceEnv(world, now));
+        break;
+      case 24:
+        ancientPieces()[it.i].draw(this.pieceEnv(world, now));
+        break;
+      case 18: {
+        const p = this.scr(it.vx, it.vy);
+        this.crowd.drawHen(this.ctx, it.i, p.X, p.Y, this.zoom, now);
+        break;
+      }
+      case 19: {
+        const p = this.scr(it.vx, it.vy);
+        this.crowd.drawKing(this.ctx, world, p.X, p.Y, this.zoom, now);
+        break;
+      }
       case 14: {
         const b = world.beast;
         if (!b) break;
         const p = this.scr(b.x, b.y);
-        if (b.type === 0) drawBear(this.ctx, p.X, p.Y, this.zoom, b, now);
+        if (b.type === 0 || b.type === 2) drawBear(this.ctx, p.X, p.Y, this.zoom, b, now, b.type === 2);
+        else if (b.type === 3) drawGuardian(this.ctx, p.X, p.Y, this.zoom, b, now);
         else drawKing(this.ctx, p.X, p.Y, this.zoom, b, now);
         break;
       }
@@ -584,7 +782,8 @@ export class KingdomRenderer {
       default: {
         const r = world.shownResidents()[it.i];
         const rv = r;
-        const emo = rv ? npcEmote(rv, rv.kid ? POP.hpKid : POP.hpAdult, world.windups.has(rv.id), world.clockMs(now)) : -1;
+        const thanks = rv ? (world.resThanks.get(rv.id) ?? 0) > now : false;
+        const emo = thanks ? EMOTE_LOVE : rv ? npcEmote(rv, rv.kid ? POP.hpKid : POP.hpAdult, world.windups.has(rv.id), world.clockMs(now)) : -1;
         this.villager(it.vx, it.vy, it.va, now, rv?.kid ?? false, rv?.st === RES_WOUNDED, false, rv ? WOOL_SKINS[residentColor(rv.id)] : 1, emo, !!rv && rv.shornUntil > now);
         if (r && this.warn.has(r.id)) this.alarm(it.vx, it.vy, now, this.warn.get(r.id)! - now);
       }
@@ -666,6 +865,43 @@ export class KingdomRenderer {
     }
   }
 
+  private ancientBanner(x: number, y: number, z: number, now: number) {
+    const c = this.ctx;
+    const lift = Math.sin(now / 210) * 3;
+    c.save();
+    c.translate(x, y);
+    c.scale(z, z);
+    c.strokeStyle = "#c89b51";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(0, 13);
+    c.lineTo(0, -32);
+    c.stroke();
+    c.fillStyle = "#312552";
+    c.beginPath();
+    c.moveTo(1, -31);
+    c.quadraticCurveTo(19, -38, 44, -30 + lift);
+    c.lineTo(36, -19 + lift);
+    c.lineTo(44, -9 + lift);
+    c.quadraticCurveTo(19, -15, 1, -10);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = "#e9b761";
+    c.lineWidth = 1.8;
+    c.stroke();
+    c.beginPath();
+    c.moveTo(12, -24);
+    c.lineTo(16, -16);
+    c.lineTo(29, -16);
+    c.lineTo(32, -24);
+    c.lineTo(26, -21);
+    c.lineTo(22, -27);
+    c.lineTo(18, -21);
+    c.closePath();
+    c.stroke();
+    c.restore();
+  }
+
   private spriteOfSite(A: Assets, type: BuildingType): Sprite {
     return A.buildings[type];
   }
@@ -687,6 +923,16 @@ export class KingdomRenderer {
       this.sprite(spr, def.x, def.y, pop);
       if (def.type === "house" && world.nightK > 0.12) this.houseNight(world, id, X, Y, top, now);
       if (def.type === "armory" && world.nightK > 0.12) this.armoryNight(world, X, Y, now);
+      if (def.type === "apothecary" && world.nightK > 0.12) this.apothecaryNight(world, X, Y, now);
+      if (def.type === "smelter") {
+        drawSmelterLive(c, X, Y, z * pop, now, world.smelting(), world.smelt.d, world.nightK);
+        if (world.nightK > 0.12) this.smelterNight(world, X, Y, now);
+      }
+      if (def.type === "townhall") {
+        drawTownhallLive(c, X, Y, z * pop, now, world.hour(now));
+        if (world.ancientCrown) this.ancientBanner(X, Y - top + 12 * z, z, now);
+        if (world.nightK > 0.12) this.townhallNight(world, X, Y, now);
+      }
       // здоровье строения обороны: полоска над крышей, когда оно повреждено, и «дымок» у сломанного
       const sh = world.structOf(id);
       if (sh && (sh[0] < sh[1] || world.structHp[id] === 0)) {
@@ -727,11 +973,12 @@ export class KingdomRenderer {
       }
       return;
     }
-    const a = (def.type === "castle" ? 110 : def.type === "tower" ? 44 : def.type === "house" ? 64 : 80) * z;
+    const storeBuilt = STORE_BUILT.includes(def.type);
+    const a = (def.type === "townhall" ? 120 : def.type === "castle" ? 110 : def.type === "tower" ? 44 : def.type === "house" ? 64 : 80) * z;
     const b = a / 2;
-    const costs = world.costOf(id);
+    const costs: [string, number][] = storeBuilt ? world.storeCostOf(id) : world.costOf(id);
     const total = costs.reduce((n, [, v]) => n + v, 0);
-    const have = costs.reduce((n, [k, v]) => n + Math.min(v, st.have[k] ?? 0), 0);
+    const have = costs.reduce((n, [k, v]) => n + Math.min(v, storeBuilt ? (world.store[k] ?? 0) : (st.have[k as ResCode] ?? 0)), 0);
     const p = total ? have / total : 0;
     // контур-«площадка» (пульсирует, когда можно строить)
     const pulse = open ? 0.55 + 0.25 * Math.sin(now / 280) : 0.25;
@@ -755,7 +1002,8 @@ export class KingdomRenderer {
       return;
     }
     // «чертёж»: призрак здания проявляется по мере доставки
-    if (p > 0) this.sprite(spr, def.x, def.y, 1, 0.18 + 0.5 * p);
+    if (storeBuilt) this.sprite(spr, def.x, def.y, 1, 0.16 + 0.3 * p);
+    else if (p > 0) this.sprite(spr, def.x, def.y, 1, 0.18 + 0.5 * p);
     // стройка: табличка только у ближайшей площадки в пределах видимости игрока
     const me = world.me;
     const d = me ? Math.hypot(me.x - def.x, me.y - def.y) : Infinity;
@@ -785,12 +1033,14 @@ export class KingdomRenderer {
     const name = this.names[def.type] ?? def.type;
     const ml = maxLevelOf(def.type);
     const fs = 13 * k;
-    const costs = pl.built ? [] : world.costOf(pl.id);
+    const storeBuilt = STORE_BUILT.includes(def.type);
+    const costs: [string, number][] = pl.built ? [] : storeBuilt ? world.storeCostOf(pl.id) : world.costOf(pl.id);
+    const haveOf = (code: string) => (storeBuilt ? (world.store[code] ?? 0) : (st.have[code as ResCode] ?? 0));
     const gap = 4 * k;
     const pad = 9 * k;
     c.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
     // ширина каждой плашки по тексту: «0/10» не должно вылезать за край
-    const widths = costs.map(([code, need]) => this.chipWidth(`${Math.min(need, st.have[code as ResCode] ?? 0)}/${need}`, k));
+    const widths = costs.map(([code, need]) => this.chipWidth(`${Math.min(need, haveOf(code))}/${need}`, k));
     const chipsW = widths.reduce((n, v) => n + v, 0) + Math.max(0, costs.length - 1) * gap;
     c.font = `700 ${fs}px system-ui, -apple-system, sans-serif`;
     const hint = pl.built && this.useHint ? this.useHint : "";
@@ -837,7 +1087,7 @@ export class KingdomRenderer {
     let cy = y + 24 * k + 2 * k;
     if (costs.length) {
       const total = costs.reduce((n, [, v]) => n + v, 0);
-      const have = costs.reduce((n, [t, v]) => n + Math.min(v, st.have[t] ?? 0), 0);
+      const have = costs.reduce((n, [t, v]) => n + Math.min(v, haveOf(t)), 0);
       const p = total ? have / total : 0;
       // полоска прогресса
       c.fillStyle = "rgba(255,255,255,0.18)";
@@ -854,7 +1104,7 @@ export class KingdomRenderer {
       let cx = X - chipsW / 2;
       cx = Math.max(x + pad, Math.min(x + w - pad - chipsW, cx));
       costs.forEach(([code, need], ci) => {
-        this.chip(cx, cy, code, Math.min(need, st.have[code] ?? 0), need, A, false, k, widths[ci]);
+        this.chip(cx, cy, code, Math.min(need, haveOf(code)), need, A, false, k, widths[ci]);
         cx += widths[ci] + gap;
       });
       cy += 22 * k;
@@ -1016,6 +1266,13 @@ export class KingdomRenderer {
       // огонь греет бок овечки, обращённый к костру
       const f = this.scrPt(sitCamp.x, sitCamp.y);
       drawFireTint(c, X, Y, r, f.X - X, f.Y - Y, 0.8 + 0.2 * Math.sin(now / 90 + sitCamp.id));
+    }
+    if (p.templeArmor && !dead && world.myZone === 1) {
+      c.strokeStyle = "#b5adbc";
+      c.lineWidth = 3 * z;
+      c.beginPath();
+      c.ellipse(X, Y + 2 * z, r * 0.72, r * 0.34, 0, 0.2, Math.PI - 0.2);
+      c.stroke();
     }
     if (dead) {
       // призрак: только бледная овечка и подпись, без меча и рюкзака
@@ -1643,6 +1900,120 @@ export class KingdomRenderer {
     });
   }
 
+  /** Ночью у ратуши тёплые окна, фонари у входа и подсвеченные часы. */
+  /** Ночью топка и тигель плавильни дают тёплый свет (сильнее, пока идёт плавка). */
+  private smelterNight(world: KingdomWorld, X: number, Y: number, now: number) {
+    const z = this.zoom;
+    if (X < -160 || X > this.W + 160 || Y < -100 || Y > this.H + 260) return;
+    const k = Math.min(1, (world.nightK - 0.12) / 0.5);
+    const power = world.smelting() ? 1 : 0.3;
+    this.lights.push(() => {
+      const c = this.ctx;
+      const flick = 0.92 + 0.08 * Math.sin(now / 90 + X) + 0.04 * Math.sin(now / 47);
+      for (const [dx, dy, r, a] of smelterLights()) {
+        const wx = X + dx * z;
+        const wy = Y + dy * z;
+        const g = c.createRadialGradient(wx, wy, 1, wx, wy, r * z);
+        g.addColorStop(0, `rgba(255,170,70,${a * k * power * flick})`);
+        g.addColorStop(1, "rgba(255,150,50,0)");
+        c.fillStyle = g;
+        c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);
+      }
+    });
+  }
+
+  private townhallNight(world: KingdomWorld, X: number, Y: number, now: number) {
+    const z = this.zoom;
+    if (X < -200 || X > this.W + 200 || Y < -140 || Y > this.H + 260) return;
+    const k = Math.min(1, (world.nightK - 0.12) / 0.5);
+    this.lights.push(() => {
+      const c = this.ctx;
+      const flick = 0.94 + 0.06 * Math.sin(now / 140 + X);
+      for (const [dx, dy, r, a] of townhallLights()) {
+        const wx = X + dx * z;
+        const wy = Y + dy * z;
+        const g = c.createRadialGradient(wx, wy, 1, wx, wy, r * z);
+        g.addColorStop(0, `rgba(255,214,120,${a * k * flick})`);
+        g.addColorStop(1, "rgba(255,214,120,0)");
+        c.fillStyle = g;
+        c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);
+      }
+    });
+  }
+
+  /** Путешественник: овечка со шляпой, посохом и сумкой у ратуши; поворачивается к ближайшему своему игроку. Только вид (никакой симуляции). */
+  private traveler(world: KingdomWorld, now: number, x: number, y: number) {
+    const c = this.ctx;
+    const z = this.zoom;
+    const me = world.me;
+    const face = me && Math.hypot(me.x - x, me.y - y) < 320 ? Math.atan2(me.y - y, me.x - x) : Math.PI / 2;
+    const bob = Math.abs(Math.sin(now / 700)) * 1.5;
+    this.villager(x, y, face, now, false, false, true, WOOL_SKINS[5], -1, false, bob);
+    const { X, Y: g0 } = this.scr(x, y);
+    const Y = g0 - bob * z;
+    if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) return;
+    const r = SHEEP_R * 0.7 * z;
+    const sa = this.screenAngle(face);
+    const fx = Math.cos(sa);
+    const fy = Math.sin(sa) * 0.86;
+    // сумка за спиной с лямкой
+    c.fillStyle = "#8a5a2c";
+    c.beginPath();
+    c.ellipse(X - fx * r * 0.62, Y - fy * r * 0.62 - r * 0.1, r * 0.42, r * 0.36, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = "#5a3a1a";
+    c.lineWidth = Math.max(1, r * 0.08);
+    c.stroke();
+    c.fillStyle = "#c79a3a";
+    c.fillRect(X - fx * r * 0.62 - r * 0.07, Y - fy * r * 0.62 - r * 0.12, r * 0.14, r * 0.12);
+    // посох: тонкая палка с набалдашником сбоку
+    const sx = X + r * 1.0;
+    c.strokeStyle = "#6b4526";
+    c.lineWidth = Math.max(1.5, r * 0.14);
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(sx, Y + r * 0.5);
+    c.lineTo(sx + r * 0.1, Y - r * 1.9);
+    c.stroke();
+    c.fillStyle = "#c79a3a";
+    c.beginPath();
+    c.arc(sx + r * 0.1, Y - r * 1.95, r * 0.18, 0, Math.PI * 2);
+    c.fill();
+    // шляпа на голове: широкие поля и тулья с лентой (вид сверху-сбоку)
+    const hx = X + fx * r * 0.9;
+    const hy = Y + fy * r * 0.9 - r * 0.28;
+    c.fillStyle = "#6b4a2a";
+    c.beginPath();
+    c.ellipse(hx, hy, r * 0.62, r * 0.4, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#845a33";
+    c.beginPath();
+    c.ellipse(hx, hy - r * 0.18, r * 0.34, r * 0.28, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = "#c8553d";
+    c.fillRect(hx - r * 0.34, hy - r * 0.2, r * 0.68, r * 0.1);
+  }
+
+  /** Ночью в лавке тёплый свет в окне с полками и в двери. */
+  private apothecaryNight(world: KingdomWorld, X: number, Y: number, now: number) {
+    const z = this.zoom;
+    if (X < -140 || X > this.W + 140 || Y < -80 || Y > this.H + 260) return;
+    const k = Math.min(1, (world.nightK - 0.12) / 0.5);
+    this.lights.push(() => {
+      const c = this.ctx;
+      const flick = 0.93 + 0.07 * Math.sin(now / 150 + X);
+      for (const [dx, dy, r, a] of [[20.9, -23.4, 40, 0.55], [-34.8, -24, 30, 0.42]] as const) {
+        const wx = X + dx * z;
+        const wy = Y + dy * z;
+        const g = c.createRadialGradient(wx, wy, 1, wx, wy, r * z);
+        g.addColorStop(0, `rgba(255,214,120,${a * k * flick})`);
+        g.addColorStop(1, "rgba(255,214,120,0)");
+        c.fillStyle = g;
+        c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);
+      }
+    });
+  }
+
   private houseNight(world: KingdomWorld, id: number, X: number, Y: number, top: number, now: number) {
     const z = this.zoom;
     if (X < -120 || X > this.W + 120 || Y < -60 || Y > this.H + 260) return;
@@ -1887,6 +2258,30 @@ export class KingdomRenderer {
         c.fillStyle = "#ffe27a";
         this.star(X, Y - 18 * z * (1 - t) - 6 * z, 5 * z * (1 - t * 0.4));
         c.globalAlpha = 1;
+      } else if (f.kind === "leaf") {
+        // зелёная частица лечения/травы: поднимается, покачивается и тает
+        const { X, Y } = this.scr(f.x + f.vx * t * 0.7 + Math.sin(t * 6 + (f.n ?? 0)) * 4, f.y + f.vy * t * 0.9);
+        c.globalAlpha = 1 - t;
+        c.fillStyle = (f.n ?? 0) % 3 === 0 ? "#b8f0a0" : (f.n ?? 0) % 3 === 1 ? "#5fcf62" : "#3fae55";
+        c.beginPath();
+        c.ellipse(X, Y - (14 + 22 * t) * z, 3 * z, 1.7 * z, ((f.n ?? 0) % 4) * 0.8, 0, Math.PI * 2);
+        c.fill();
+        c.globalAlpha = 1;
+      } else if (f.kind === "healnum" && f.n !== undefined) {
+        // число восстановленного здоровья (в половинках сердец, как число урона): зелёное «+N»
+        const { X, Y } = this.scr(f.x, f.y);
+        const rise = (40 + 26 * t) * z;
+        c.globalAlpha = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
+        c.font = `800 ${Math.round((15 + 5 * (1 - t)) * Math.min(1.3, Math.max(0.9, z)))}px system-ui, -apple-system, sans-serif`;
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.lineWidth = 3.5;
+        c.strokeStyle = "rgba(10,50,16,0.85)";
+        c.strokeText(`+${f.n}`, X, Y - rise);
+        c.fillStyle = "#a8f59a";
+        c.fillText(`+${f.n}`, X, Y - rise);
+        c.textAlign = "left";
+        c.globalAlpha = 1;
       } else if (f.kind === "dmg" && f.n !== undefined) {
         // плавающее число урона: всплывает над целью и тает
         const { X, Y } = this.scr(f.x, f.y);
@@ -1918,9 +2313,55 @@ export class KingdomRenderer {
     c.fill();
   }
 
+  /** Глава 27: улика у входа, затем по шахте к следующей непосмотренной точке или условию участка, к медведю; цели с золотом и плавильней - обычные. */
+  private mineObjective(world: KingdomWorld): { x: number; y: number } | null {
+    const def = INTERIORS[0];
+    const inside = world.myZone === 0;
+    if (!((world.clues >> 20) & 1)) return { x: MINE_ENTRANCE.x, y: MINE_ENTRANCE.y };
+    if (!(world.beasts & 4)) {
+      if (!inside) return { x: MINE_ENTRANCE.x, y: MINE_ENTRANCE.y };
+      if (!world.zoneOpen(0, 3) || !world.beast) {
+        for (const s of def.sections) {
+          const op = s.open;
+          if (!op || world.zoneOpen(0, s.id)) continue;
+          if (!world.zoneOpen(0, s.id - 1)) break;
+          if (op.kind === "inspect") {
+            const pt = def.points[op.point];
+            return { x: pt.x, y: pt.y };
+          }
+          if (op.kind === "trigger") return { x: op.x, y: op.y };
+        }
+      }
+      if (world.beast) return { x: world.beast.x, y: world.beast.y };
+      return { x: 6200, y: 540 };
+    }
+    return inside ? { x: def.exit.x, y: def.exit.y } : null;
+  }
+
   /** Подсказка-стрелка для глав 23-25: следы и пещера, охрана, ворота, клетки, главный двор, король, лодка с освобождёнными. */
+  private templeObjective(world: KingdomWorld): { x: number; y: number } | null {
+    const def = INTERIORS[TEMPLE_ZONE];
+    if (world.myZone !== TEMPLE_ZONE) return world.templeOpen ? TEMPLE_ENTRANCE : null;
+    const closed = def.sections.find((s) => !world.zoneOpen(def.id, s.id));
+    const rule = closed?.open;
+    if (rule?.kind === "all") {
+      const next = rule.points.find((id) => !world.pointSeen(def.id, id));
+      return next === undefined ? null : def.points[next];
+    }
+    if (rule?.kind === "trigger") return world.pointSeen(def.id, 10) ? rule : def.points[10];
+    if (rule?.kind === "inspect") return def.points[rule.point];
+    if (world.beasts & TEMPLE_BOSS_BIT) return world.ancientCrown ? null : def.points[TEMPLE_CROWN_POINT];
+    if (world.beast?.wards) {
+      const ward = def.points.find((p) => p.kind === "ward" && ((world.beast?.wards ?? 0) & (1 << (p.id - TEMPLE_WARD_FIRST))));
+      if (ward) return ward;
+    }
+    return world.beast?.type === 3 ? world.beast : BOSS_ARENA;
+  }
+
   private storyObjective(world: KingdomWorld): { x: number; y: number } | null {
     const ch = world.chapter;
+    if (ch === 27) return this.mineObjective(world);
+    if (ch === 30) return this.templeObjective(world);
     if (ch < 23 || ch > 25) return null;
     const clue = (id: number) => (world.clues >> id) & 1;
     if (ch === 23) {
