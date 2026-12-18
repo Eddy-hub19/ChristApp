@@ -1,0 +1,72 @@
+/* Оболочка админки: фиксированный слой на весь экран поверх оболочки приложения (без снега, фона, навбара, ограничений ширины). */
+.root {
+  --a-bg: #fafafa; --a-panel: #ffffff; --a-hover: rgba(0, 0, 0, 0.04); --a-line: #e4e4e7; --a-text: #09090b; --a-muted: #71717a;
+  --a-accent: #2563eb; --a-accent-soft: rgba(37, 99, 235, 0.12); --a-ok: #16a34a; --a-warn: #d97706; --a-bad: #dc2626;
+  /* Переменные старых панелей приложения (AdminProcesses, AdminOverview и др.) переопределены под нейтральную палитру. */
+  --surface: var(--a-bg); --surface-elevated: var(--a-panel); --line-soft: var(--a-line); --foreground: var(--a-text);
+  --text-muted: var(--a-muted); --accent: var(--a-accent); --accent-soft: var(--a-accent-soft); --accent-contrast: #fff;
+  position: fixed; inset: 0; z-index: 60; display: flex; background: var(--a-bg); color: var(--a-text);
+  font-family: var(--ui-font, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif); font-size: 14px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased; color-scheme: light;
+}
+:global(html[data-theme="dark"]) .root {
+  --a-bg: #09090b; --a-panel: #111113; --a-hover: rgba(255, 255, 255, 0.05); --a-line: #27272a; --a-text: #ededef; --a-muted: #8e8e96;
+  --a-accent: #4f8cff; --a-accent-soft: rgba(79, 140, 255, 0.16); --a-ok: #34d399; --a-warn: #fbbf24; --a-bad: #f87171; color-scheme: dark;
+}
+
+.sidebar {
+  width: 232px; flex: none; display: flex; flex-direction: column; background: var(--a-panel); border-right: 1px solid var(--a-line);
+  padding-top: env(safe-area-inset-top, 0px); transition: width 0.15s ease; z-index: 3;
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+}
+.sidebarCollapsed { width: 56px; }
+.brand { display: flex; align-items: center; gap: 9px; height: 48px; padding: 0 14px; font-weight: 650; letter-spacing: -0.02em; font-size: 14px; border-bottom: 1px solid var(--a-line); white-space: nowrap; overflow: hidden; }
+.logo { width: 22px; height: 22px; border-radius: 6px; background: var(--a-text); color: var(--a-bg); display: grid; place-items: center; flex: none; font-size: 12px; font-weight: 800; }
+.nav { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 14px; overscroll-behavior: contain; }
+.group { display: flex; flex-direction: column; gap: 2px; }
+.groupLabel { padding: 0 8px 4px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--a-muted); white-space: nowrap; overflow: hidden; }
+.sidebarCollapsed .groupLabel { height: 1px; padding: 0; margin: 4px 8px; background: var(--a-line); font-size: 0; }
+.item {
+  display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 7px; border: 0; background: transparent; color: var(--a-muted);
+  font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; text-align: left; width: 100%; white-space: nowrap; text-decoration: none; position: relative;
+  &:hover { background: var(--a-hover); color: var(--a-text); }
+  &:focus-visible { outline: 2px solid var(--a-accent); outline-offset: -2px; }
+  svg { flex: none; }
+}
+.itemActive { background: var(--a-hover); color: var(--a-text); font-weight: 600; &::before { content: ""; position: absolute; left: -8px; top: 7px; bottom: 7px; width: 2px; border-radius: 2px; background: var(--a-accent); } }
+.sidebarCollapsed .itemLabel { display: none; }
+.sidebarCollapsed .item { justify-content: center; padding: 0; }
+.sidebarFoot { border-top: 1px solid var(--a-line); padding: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 2px; }
+
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.topbar { height: 48px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; padding-top: env(safe-area-inset-top, 0px); box-sizing: content-box; border-bottom: 1px solid var(--a-line); background: var(--a-panel); }
+.crumbs { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; color: var(--a-muted); white-space: nowrap; }
+.crumbs :global(svg) { flex: none; opacity: 0.6; }
+.crumbCurrent { color: var(--a-text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.crumbHide { @media (max-width: 640px) { display: none; } }
+.spacer { flex: 1; }
+.iconBtn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--a-muted); cursor: pointer; text-decoration: none; flex: none;
+  &:hover { background: var(--a-hover); color: var(--a-text); } &:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 1px; } }
+.textBtn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--a-line); background: var(--a-panel); color: var(--a-text); font: inherit; font-size: 13px; text-decoration: none; cursor: pointer; white-space: nowrap;
+  &:hover { background: var(--a-hover); } &:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 1px; } @media (max-width: 640px) { span { display: none; } padding: 0 8px; } }
+.spin { animation: spin 0.8s linear infinite; @media (prefers-reduced-motion: reduce) { animation: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 16px; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); @media (min-width: 1100px) { padding: 20px 24px 32px; } }
+.contentInner { width: 100%; max-width: 2200px; margin: 0 auto; }
+.pageTitle { margin: 0 0 12px; font-size: 18px; font-weight: 650; letter-spacing: -0.02em; }
+
+.menuBtn { display: none; }
+.scrim { display: none; }
+.collapseBtn { @media (max-width: 899px) { display: none; } }
+
+@media (max-width: 899px) {
+  .menuBtn { display: grid; }
+  .sidebar { position: fixed; top: 0; bottom: 0; left: 0; width: min(280px, 86vw); transform: translateX(-100%); transition: transform 0.18s ease; z-index: 90; box-shadow: none; }
+  .sidebarCollapsed { width: min(280px, 86vw); }
+  .sidebarCollapsed .itemLabel { display: inline; }
+  .sidebarCollapsed .item { justify-content: flex-start; padding: 0 8px; }
+  .sidebarCollapsed .groupLabel { height: auto; padding: 0 8px 4px; margin: 0; background: none; font-size: 10.5px; }
+  .sidebarOpen { transform: none; box-shadow: 0 0 40px rgba(0, 0, 0, 0.4); }
+  .scrim { display: block; position: fixed; inset: 0; z-index: 89; background: rgba(0, 0, 0, 0.45); }
+}

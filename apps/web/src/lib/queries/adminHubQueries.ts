@@ -1,0 +1,73 @@
+import { getHttpApiBase } from "@/lib/apiBase";
+import { getAuthToken } from "@/lib/auth";
+import { apiFetch } from "@/lib/apiFetch";
+import { AdminHttpError } from "@/lib/queries/adminQueries";
+
+/** Запрос к /admin/*: токен из сессии, ошибка с HTTP-статусом (серверная проверка роли остаётся главной). */
+export async function hubFetch<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  const token = getAuthToken();
+  if (!token) throw new AdminHttpError(401, "no token");
+  const res = await apiFetch(`${getHttpApiBase()}${path}`, {
+    method: init?.method ?? "GET",
+    headers: { Authorization: `Bearer ${token}`, ...(init?.body !== undefined ? { "Content-Type": "application/json" } : {}) },
+    ...(init?.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    let message = text;
+    try {
+      const j = JSON.parse(text) as { message?: string | string[] };
+      message = Array.isArray(j.message) ? j.message.join(", ") : (j.message ?? text);
+    } catch {}
+    throw new AdminHttpError(res.status, message);
+  }
+  return (await res.json().catch(() => ({}))) as T;
+}
+
+export const qs = (p: Record<string, string | number | undefined | null>): string => {
+  const u = new URLSearchParams();
+  for (const [k, v] of Object.entries(p)) if (v !== undefined && v !== null && v !== "") u.set(k, String(v));
+  const s = u.toString();
+  return s ? `?${s}` : "";
+};
+
+export type Paged<T> = { total: number; page: number; pageSize: number; items: T[] };
+export type AuditItem = { id: string; actorName: string; method: string; path: string; status: number; createdAt: string };
+
+export type DashboardData = {
+  generatedAt: string;
+  online: number;
+  users: number; new24h: number; new7d: number; vip: number; active: number; dau: number; wau: number; mau: number;
+  messages: number; kingdoms: number; kingdomsActive: number; watchRooms: number; promoUses: number; announcements: number; pushSubscriptions: number;
+  recentAudit: AuditItem[];
+};
+
+export type HubUser = {
+  id: string; email: string; username: string; nickname: string | null; avatarUrl: string | null;
+  createdAt: string; lastSeenAt: string | null; isVip: boolean; isActive: boolean; online: boolean; role: "admin" | "user";
+};
+export type HubUserDetail = HubUser & {
+  bio: string | null; bibleChaptersRead: number; streakCount: number;
+  counts: { messages: number; kingdoms: number; pushDevices: number; promos: number };
+  wallet: { rubies: number; emeralds: number };
+};
+
+export type PromoRow = {
+  id: string; code: string; rewardType: "rubies" | "emeralds"; amount: number; maxUses: number | null; uses: number;
+  expiresAt: string | null; active: boolean; note: string | null; createdAt: string; status: "active" | "inactive" | "expired" | "exhausted";
+};
+
+export type KingdomPerson = { id: string; username: string; nickname: string | null; avatarUrl: string | null };
+export type KingdomRow = {
+  id: string; name: string; mode: string; chapter: number; createdAt: string; updatedAt: string;
+  owner: KingdomPerson; guest: KingdomPerson | null; residents: number; buildings: number; players: number; campaignDone: boolean; live: boolean;
+};
+export type KingdomStats = { total: number; solo: number; coop: number; live: number; activeWeek: number; campaignDone: number; byChapter: Array<{ chapter: number; count: number }> };
+
+export type AnalyticsData = {
+  from: string; to: string; days: number; tz: string;
+  current: { dau: number; wau: number; mau: number };
+  series: Array<{ day: string; registrations: number; messages: number; senders: number; kingdoms: number; watchRooms: number }>;
+  retention: { cohort: number; d1: number | null; d7: number | null; d30: number | null };
+  unavailable: string[];
+};

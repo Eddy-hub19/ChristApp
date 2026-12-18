@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { fluriOptions, snowAllowedOnPath } from "./snow";
 
 describe("snowAllowedOnPath", () => {
-  it.each(["/chat", "/chat/room-1", "/profile", "/bible/john/3", "/cinema", "/music", "/admin"])("снег есть: %s", (p) => {
+  it.each(["/chat", "/chat/room-1", "/profile", "/bible/john/3", "/cinema", "/music"])("снег есть: %s", (p) => {
     expect(snowAllowedOnPath(p)).toBe(true);
   });
-  it.each(["/", "/register", "/register/", "/choose-nickname", "/offline", "/games", "/games/", "/games/flock", "/games/kingdom"])("снега нет: %s", (p) => {
+  it.each(["/", "/register", "/register/", "/choose-nickname", "/offline", "/games", "/games/", "/games/flock", "/games/kingdom", "/admin", "/admin/"])("снега нет: %s", (p) => {
     expect(snowAllowedOnPath(p)).toBe(false);
   });
 });

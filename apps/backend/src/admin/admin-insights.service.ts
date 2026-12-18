@@ -273,12 +273,13 @@ export class AdminInsightsService {
     });
   }
 
-  async audit(q: { page?: string; pageSize?: string }) {
+  async audit(q: { page?: string; pageSize?: string; path?: string }) {
     const page = clampInt(q.page, 1, 1, 10_000);
     const pageSize = clampInt(q.pageSize, 25, 5, MAX_PAGE_SIZE);
+    const where: Prisma.AdminAuditLogWhereInput = q.path ? { path: { contains: q.path.slice(0, 60) } } : {};
     const [total, items] = await Promise.all([
-      this.prisma.adminAuditLog.count(),
-      this.prisma.adminAuditLog.findMany({ orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+      this.prisma.adminAuditLog.count({ where }),
+      this.prisma.adminAuditLog.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
     ]);
     return { total, page, pageSize, items };
   }
