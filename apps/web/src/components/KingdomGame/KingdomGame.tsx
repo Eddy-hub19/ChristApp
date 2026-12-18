@@ -1190,6 +1190,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
   const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;
   const doneCount = hud.goals.filter((g) => g.done).length;
+  const orderedGoals = chapterDef?.goals
+    .map((goal, index) => ({ goal, index, progress: hud.goals[index] }))
+    .sort((a, b) => Number(!!a.progress?.done) - Number(!!b.progress?.done));
 
   const renderDone = (d: DoneInfo) => {
     const next = d.chapter + 1;
@@ -1750,14 +1753,19 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         </div>
 
         <div className={styles.midCol}>
-          <div className={styles.task} role="status">
+          <div className={styles.task} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
             <button type="button" className={styles.taskHead} onClick={() => setTaskOpen((v) => !v)} aria-expanded={taskOpen} aria-label={taskOpen ? t("hudCollapse") : t("hudExpand")}>
-              <span className={styles.taskTitle}>
+              <span className={styles.taskTitle} role="status">
                 {campaignDone ? t("allDone") : `${t("chapters.list." + hud.chapter + ".title")} · ${doneCount}/${hud.goals.length}`}
               </span>
               {taskOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
             </button>
-            {taskOpen || hud.fox >= 0 || hud.alerts.length > 0 ? (
+            {!campaignDone ? (
+              <span className={styles.bar}>
+                <span style={{ width: `${Math.round((100 * doneCount) / Math.max(1, hud.goals.length))}%` }} />
+              </span>
+            ) : null}
+            {(taskOpen && campaignDone) || hud.fox >= 0 || hud.alerts.length > 0 ? (
               <div className={styles.taskScroll}>
                 {hud.fox >= 0 ? (
                   <div className={styles.alerts} role="alert" aria-live="polite">
@@ -1780,41 +1788,38 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                     ))}
                   </div>
                 ) : null}
-                {campaignDone ? (
-                  taskOpen ? <>
+                {taskOpen && campaignDone ? (
+                  <>
                     <span className={styles.taskSub}>{t("done.toBeContinued")}</span>
                     {hud.ancientCrown ? <span className={styles.taskSub}>{t("done.artifacts")}</span> : null}
                     {hud.templeReserve > 0 ? <span className={styles.taskSub}>{t("done.overflow", { n: hud.templeReserve })}</span> : null}
-                  </> : null
-                ) : taskOpen ? (
-                  <>
-                    <ul className={styles.goalList}>
-                      {chapterDef?.goals.map((g, i) => {
-                        const pr = hud.goals[i];
-                        const pct = pr ? Math.round((100 * pr.have) / Math.max(1, pr.need)) : 0;
-                        return (
-                          <li key={i} className={`${styles.goal} ${pr?.done ? styles.goalDone : ""}`}>
-                            <span className={styles.goalRow}>
-                              {pr?.done ? <Check size={12} /> : <span className={styles.dot} />}
-                              <span className={styles.goalText}>{goalLabel(g)}</span>
-                              <span className={styles.goalNum}>{g.kind === "boss" ? (pr?.done ? "✓" : "") : `${pr?.have ?? 0}/${pr?.need ?? 0}`}</span>
-                            </span>
-                            <span className={styles.bar}>
-                              <span style={{ width: `${pct}%` }} />
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    {firstOpen >= 0 && chapterDef ? <span className={styles.taskSub}>{t(`hint.${hintKey(chapterDef.goals[firstOpen])}`)}</span> : null}
                   </>
                 ) : null}
               </div>
             ) : null}
-            {!taskOpen && !campaignDone ? (
-              <span className={styles.bar}>
-                <span style={{ width: `${Math.round((100 * doneCount) / Math.max(1, hud.goals.length))}%` }} />
-              </span>
+            {taskOpen && !campaignDone && chapterDef ? (
+              <div key={hud.chapter} className={styles.goalViewport} role="group" tabIndex={0} aria-label={t(`chapters.list.${hud.chapter}.title`)}>
+                <ul className={styles.goalList}>
+                  {orderedGoals?.map(({ goal, index, progress }) => {
+                    const pct = progress ? Math.round((100 * progress.have) / Math.max(1, progress.need)) : 0;
+                    return (
+                      <li key={index} className={`${styles.goal} ${progress?.done ? styles.goalDone : ""}`}>
+                        <span className={styles.goalRow}>
+                          {progress?.done ? <Check size={12} /> : <span className={styles.dot} />}
+                          <span className={styles.goalContent}>
+                            <span className={styles.goalNum}>{goal.kind === "boss" ? (progress?.done ? "✓" : "") : `${progress?.have ?? 0}/${progress?.need ?? 0}`}</span>
+                            {goalLabel(goal)}
+                          </span>
+                        </span>
+                        <span className={styles.bar}>
+                          <span style={{ width: `${pct}%` }} />
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {firstOpen >= 0 ? <span className={`${styles.taskSub} ${styles.goalHint}`}>{t(`hint.${hintKey(chapterDef.goals[firstOpen])}`)}</span> : null}
+              </div>
             ) : null}
           </div>
           {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t("hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}

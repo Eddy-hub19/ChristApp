@@ -1118,16 +1118,9 @@ export interface Landing {
 }
 export const LANDING = { len: 84, half: 26, walkHalf: 16, gap: 36 } as const;
 export const LANDINGS: readonly Landing[] = [
-  { id: 0, territory: 0, edge: 'e', at: 820 }, // деревня, рынок
-  { id: 1, territory: 0, edge: 'e', at: 1290 }, // огород
-  { id: 2, territory: 2, edge: 'e', at: 2040 }, // ферма
-  { id: 3, territory: 4, edge: 'w', at: 2040 }, // фруктовые деревья
-  { id: 4, territory: 1, edge: 'w', at: 360 },
-  { id: 5, territory: 3, edge: 'w', at: 1120 },
-  { id: 6, territory: 5, edge: 's', at: 2800 },
-  { id: 7, territory: 6, edge: 's', at: 2800 },
-  { id: 8, territory: 7, edge: 'e', at: 3000 },
-  { id: 9, territory: 8, edge: 'w', at: 3760 },
+  { id: 0, territory: 0, edge: 'e', at: 820 }, // восточный берег деревни, подход к рынку
+  { id: 2, territory: 2, edge: 'e', at: 2040 }, // выход с фермы в основное русло
+  { id: 3, territory: 4, edge: 'w', at: 2040 }, // доступ к фруктовым деревьям с воды
   { id: 10, territory: 10, edge: 's', at: 2820 },
   { id: 11, territory: 11, edge: 'w', at: 1680 },
   { id: 12, territory: 12, edge: 'w', at: 1680 },

@@ -29,12 +29,16 @@ import {
   ALPHA,
   TRAP,
   BOAT,
+  BOAT_CLEARANCE,
   BOAT_BERTHS,
   BOAT_DOCK,
   BOATS,
   FOX_BERTHS,
   FOX_PIER,
   PIER,
+  LANDING,
+  RETIRED_LANDINGS,
+  RIVER,
   BOW,
   SHIELD,
   WINGS,
@@ -158,8 +162,13 @@ import {
 } from './kingdom.config';
 import { bedStage, herbSpots, mushroomSpots } from './kingdom.island';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
-import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
+import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
+
+const RETIRED_LANDING_GEOMETRY = RETIRED_LANDINGS.map((landing) => ({
+  ...landingGeom(landing),
+  territory: landing.territory,
+}));
 
 /**
  * Чиста симуляція однієї кімнати «Королівства» (без сокетів і БД): тік 10 Hz, два слоти гравців, вузли ресурсів, будівельні
@@ -1009,6 +1018,9 @@ export class KingdomRoom {
       room.boats.push({ id, ...pose, lostAt: 0, back: null, moved: false });
       room.nextBoatId = Math.max(room.nextBoatId, id + 1);
     }
+    if (room.chapter >= RIVER.chapter) {
+      for (const boat of room.boats) room.migrateRetiredLandingBoat(boat);
+    }
     if (p.cart && room.sites[SAWMILL_SITE].built) {
       const { x, y, ang, cargo } = p.cart;
       const position = cartPositionClear(room.walk, room.sites, x, y) ? { x, y } : room.cartParking(SITES[SAWMILL_SITE]);
@@ -1113,7 +1125,7 @@ export class KingdomRoom {
       np.templeArmor = pl.ta === true;
       np.dlgSeen = typeof pl.ds === 'number' && Number.isInteger(pl.ds) ? pl.ds & DIALOG_MASK : 0;
       np.flyCdUntil = typeof pl.wc === 'number' && Number.isFinite(pl.wc) ? Math.max(0, Math.min(WINGS.cooldownMs, pl.wc)) : 0;
-      room.pullIn(np);
+      room.restorePlayerShore(np);
       room.players.push(np);
     }
     // місткість могла впасти (рюкзак повинен вміщатись)
@@ -1245,6 +1257,20 @@ export class KingdomRoom {
   private pullIn(p: Player) {
     if (insideRects(p.x, p.y, this.walk)) return;
     [p.x, p.y] = this.nearestWalk(p.x, p.y);
+  }
+
+  private restorePlayerShore(p: Player) {
+    if (this.chapter >= RIVER.chapter && !insideRects(p.x, p.y, this.walk)) {
+      const old = RETIRED_LANDING_GEOMETRY.find(({ territory, walk }) =>
+        TERRITORIES[territory].chapter <= this.chapter && insideRects(p.x, p.y, [walk]));
+      if (old) {
+        const back = LANDING.len + KINGDOM.player.border;
+        p.x = old.tip.x - old.dir[0] * back;
+        p.y = old.tip.y - old.dir[1] * back;
+        this.dirty = true;
+      }
+    }
+    this.pullIn(p);
   }
 
   private built(id: number): boolean {
@@ -3839,6 +3865,31 @@ export class KingdomRoom {
       { x, y: r.y1 + 2, ang: 0 },
     ].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
     return adjacent.find((q) => boatPositionClear(q.x, q.y, obstacles, this.chapter) && this.berthFree(q)) ?? this.freeBerth();
+  }
+
+  /** Оставляем лодку на прежнем берегу, если без старого настила до неё нельзя дотянуться. */
+  private migrateRetiredLandingBoat(boat: Boat) {
+    const reach = Math.min(BOAT.boardRange, BOAT.shoreRange);
+    const [shoreX, shoreY, shoreDist] = this.nearestWalk(boat.x, boat.y);
+    const old = RETIRED_LANDING_GEOMETRY.find(({ territory, walk }) =>
+      TERRITORIES[territory].chapter <= this.chapter &&
+      nearestWalk([walk], boat.x, boat.y)[2] < Math.min(reach, shoreDist));
+    if (!old) return;
+    if (shoreDist <= reach && territoryAt(shoreX, shoreY) === old.territory) return;
+
+    const [dx, dy] = old.dir;
+    const shoreOffset = BOAT_CLEARANCE + 2 - LANDING.len;
+    const obstacles = this.boatObstacles();
+    const position = [0, -64, 64, -128, 128].map((along) => ({
+      x: old.tip.x + dx * shoreOffset - dy * along,
+      y: old.tip.y + dy * shoreOffset + dx * along,
+    })).find(({ x, y }) => {
+      const [sx, sy, d] = this.nearestWalk(x, y);
+      return d <= reach && territoryAt(sx, sy) === old.territory &&
+        boatPositionClear(x, y, obstacles, this.chapter) && this.berthFree({ x, y }, boat);
+    });
+    Object.assign(boat, position ?? this.freeBerth(boat));
+    this.dirty = true;
   }
 
   private buildBoat(): UseResult {

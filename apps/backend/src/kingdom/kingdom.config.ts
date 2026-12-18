@@ -283,14 +283,14 @@ export const TERRITORIES: readonly TerritoryDef[] = [
     bridge: { rect: { x0: 1440, y0: 4060, x1: 1560, y1: 4220 }, axis: 'y', from: 8 },
     spawns: [],
   },
-  // Глава 27: горный остров с заброшенной шахтой. Моста нет: добраться можно по воде (разлив реки), причал - мини-причал LANDINGS[10] на южном берегу.
+  // Глава 27: горный остров с заброшенной шахтой. Моста нет: добраться можно по воде (разлив реки), причал - мини-причал с id 10 на южном берегу.
   {
     id: 10,
     chapter: 27,
     rect: { x0: 2520, y0: 1740, x1: 3120, y1: 2340 },
     spawns: [],
   },
-  // Глава 28: королевство курочек. Большой остров (760x760) к востоку от горного и леса, моста нет: причал LANDINGS[11] на западном берегу.
+  // Глава 28: королевство курочек. Большой остров (760x760) к востоку от горного и леса, моста нет: причал с id 11 на западном берегу.
   // Обычные волки здесь сами не появляются (spawns пуст): нападение - событие обороны (`HEN.defense`, точки `HEN.spawns`).
   {
     id: 11,
@@ -299,7 +299,7 @@ export const TERRITORIES: readonly TerritoryDef[] = [
     spawns: [],
   },
   // Глава 29: древний остров с руинами исчезнувшей цивилизации и закрытым храмом. К востоку от острова курочек (разлив воды общий), моста нет:
-  // причал LANDINGS[12] на западном берегу. Волки здесь не появляются (spawns пуст): стражи руин - `ANCIENT.guards`.
+  // причал с id 12 на западном берегу. Волки здесь не появляются (spawns пуст): стражи руин - `ANCIENT.guards`.
   {
     id: 12,
     chapter: 29,
@@ -947,22 +947,26 @@ export interface Landing {
 }
 export const LANDING = { len: 84, half: 26, walkHalf: 16, gap: 36 } as const;
 export const LANDINGS: readonly Landing[] = [
-  { id: 0, territory: 0, edge: 'e', at: 820 }, // деревня, рынок
-  { id: 1, territory: 0, edge: 'e', at: 1290 }, // огород
-  { id: 2, territory: 2, edge: 'e', at: 2040 }, // ферма
-  { id: 3, territory: 4, edge: 'w', at: 2040 }, // фруктовые деревья
-  { id: 4, territory: 1, edge: 'w', at: 360 },
-  { id: 5, territory: 3, edge: 'w', at: 1120 },
-  { id: 6, territory: 5, edge: 's', at: 2800 },
-  { id: 7, territory: 6, edge: 's', at: 2800 },
-  { id: 8, territory: 7, edge: 'e', at: 3000 },
-  { id: 9, territory: 8, edge: 'w', at: 3760 },
+  { id: 0, territory: 0, edge: 'e', at: 820 }, // восточный берег деревни, подход к рынку
+  { id: 2, territory: 2, edge: 'e', at: 2040 }, // выход с фермы в основное русло
+  { id: 3, territory: 4, edge: 'w', at: 2040 }, // доступ к фруктовым деревьям с воды
   /** Горный остров (глава 27): причал на южном берегу, прямая тропа ведёт на север к шахте. */
   { id: 10, territory: 10, edge: 's', at: 2820 },
   /** Остров курочек (глава 28): причал на западном берегу, дорога ведёт на восток к рынку и замку. */
   { id: 11, territory: 11, edge: 'w', at: 1680 },
   /** Древний остров (глава 29): причал на западном берегу, каменная дорога ведёт на восток к площади. */
   { id: 12, territory: 12, edge: 'w', at: 1680 },
+];
+
+/** Старые мини-причалы: используются при загрузке лодок из сохранений. */
+export const RETIRED_LANDINGS: readonly Landing[] = [
+  { id: 1, territory: 0, edge: 'e', at: 1290 },
+  { id: 4, territory: 1, edge: 'w', at: 360 },
+  { id: 5, territory: 3, edge: 'w', at: 1120 },
+  { id: 6, territory: 5, edge: 's', at: 2800 },
+  { id: 7, territory: 6, edge: 's', at: 2800 },
+  { id: 8, territory: 7, edge: 'e', at: 3000 },
+  { id: 9, territory: 8, edge: 'w', at: 3760 },
 ];
 /** Причал: настил идёт от берега в воду вдоль оси y (x = `x`), по нему можно ходить (см. `walkRects`). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
