@@ -96,7 +96,7 @@
   "realtime": "WebSocket",
   "ok": "OK",
   "down": "Down",
-  "sockets": "{count} sockets",
+  "sockets": "{count, plural, one {# socket} other {# sockets}}",
   "ping": "{ms} ms"
  },
  "users": {
@@ -176,7 +176,8 @@
    "sectionPopularity": "App section popularity",
    "gameSessions": "Game sessions and modes",
    "sessionDuration": "Average session duration",
-   "dailyActiveHistory": "Historical DAU (only the current rolling value is known)"
+   "dailyActiveHistory": "Historical DAU (only the current rolling value is known)",
+   "gameModes": "Game modes popularity"
   },
   "ga": "Page and event analytics are collected by GA4/GTM in the browser and are not available here.",
   "activity": "Activity"

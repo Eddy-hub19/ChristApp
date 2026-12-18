@@ -25,11 +25,9 @@ export default function SettingsSection() {
     <>
       <div className={s.cols2}>
         <div className={s.grid}>
-          <h2 className={s.cardTitle} style={{ fontSize: 14 }}>{t("sys.app")}</h2>
           <AdminTabBarSettings />
         </div>
         <div className={s.grid}>
-          <h2 className={s.cardTitle} style={{ fontSize: 14 }}>{t("sys.promoCards")}</h2>
           <AdminPromoCards />
         </div>
       </div>

@@ -96,7 +96,7 @@
   "realtime": "WebSocket",
   "ok": "Работает",
   "down": "Сбой",
-  "sockets": "{count} сокетов",
+  "sockets": "{count, plural, one {# сокет} few {# сокета} many {# сокетов} other {# сокета}}",
   "ping": "{ms} мс"
  },
  "users": {
@@ -176,7 +176,8 @@
    "sectionPopularity": "Популярность разделов приложения",
    "gameSessions": "Игровые сессии и режимы",
    "sessionDuration": "Средняя длительность сессий",
-   "dailyActiveHistory": "История DAU (известно только текущее значение)"
+   "dailyActiveHistory": "История DAU (известно только текущее значение)",
+   "gameModes": "Популярность игровых режимов"
   },
   "ga": "Аналитику страниц и событий собирает GA4/GTM в браузере, здесь она недоступна.",
   "activity": "Активность"

@@ -96,7 +96,7 @@
   "realtime": "WebSocket",
   "ok": "Працює",
   "down": "Збій",
-  "sockets": "{count} сокетів",
+  "sockets": "{count, plural, one {# сокет} few {# сокети} many {# сокетів} other {# сокета}}",
   "ping": "{ms} мс"
  },
  "users": {
@@ -176,7 +176,8 @@
    "sectionPopularity": "Популярність розділів застосунку",
    "gameSessions": "Ігрові сесії та режими",
    "sessionDuration": "Середня тривалість сесій",
-   "dailyActiveHistory": "Історія DAU (відомо лише поточне значення)"
+   "dailyActiveHistory": "Історія DAU (відомо лише поточне значення)",
+   "gameModes": "Популярність ігрових режимів"
   },
   "ga": "Аналітику сторінок і подій збирає GA4/GTM у браузері, тут вона недоступна.",
   "activity": "Активність"

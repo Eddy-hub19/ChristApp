@@ -13,7 +13,7 @@
 .cardBody { padding: 12px 14px; }
 .cardBodyFlush { padding: 0; }
 
-.grid { display: grid; gap: 12px; }
+.grid { display: grid; gap: 12px; align-content: start; }
 .statGrid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .cols2 { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); @media (min-width: 1000px) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cols3 { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); @media (min-width: 1100px) { grid-template-columns: 2fr 1fr; } }
@@ -66,7 +66,7 @@
 .table {
   width: 100%; border-collapse: collapse; font-size: 13px;
   th { text-align: left; font-weight: 550; font-size: 11.5px; color: var(--a-muted); padding: 8px 12px; border-bottom: 1px solid var(--a-line); white-space: nowrap; position: sticky; top: 0; background: var(--a-panel); }
-  td { padding: 8px 12px; border-bottom: 1px solid var(--a-line); vertical-align: middle; max-width: 280px; }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--a-line); vertical-align: middle; max-width: 280px; white-space: nowrap; }
   tbody tr:last-child td { border-bottom: none; }
   tbody tr:hover { background: var(--a-hover); }
 }

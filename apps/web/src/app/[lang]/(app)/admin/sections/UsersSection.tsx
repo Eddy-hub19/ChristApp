@@ -173,9 +173,11 @@ function UserDrawer({ id, onClose }: { id: string | null; onClose: () => void })
               </button>
             </div>
             {/* Существующие инструменты (рубины/изумруды, мут, ссылка на сброс пароля) используются как есть. */}
-            <AdminMemberRubies memberId={id} />
-            <AdminFlockMute memberId={id} />
-            <AdminPasswordReset memberId={id} />
+            <div className={s.grid}>
+              <AdminMemberRubies memberId={id} />
+              <AdminFlockMute memberId={id} />
+              <AdminPasswordReset memberId={id} />
+            </div>
           </Card>
 
           {u.role !== "admin" ? (
