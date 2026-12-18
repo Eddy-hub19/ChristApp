@@ -340,6 +340,11 @@ export class KingdomManager {
     return c ? c.live.room.cartAct(c.uid, action) : 'bad';
   }
 
+  chest(connKey: string, action: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.chestAct(c.uid, action) : 'bad';
+  }
+
   fish(connKey: string): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.fishAct(c.uid) : 'bad';

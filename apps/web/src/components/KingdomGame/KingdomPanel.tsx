@@ -46,6 +46,7 @@ import {
   HERB,
   MEDICINES,
   CART,
+  CHEST,
   ROD,
   GARDEN,
   RES_WAIT,
@@ -56,6 +57,8 @@ import {
 } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
 import KingdomTownhall from "./KingdomTownhall";
+import KingdomStash, { CartUpgradeBox, type StashApi } from "./KingdomStash";
+import { chestCraftState } from "./kingdomStashLogic";
 import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentName } from "./kingdomPeople";
 import styles from "./KingdomPanel.module.scss";
 
@@ -68,13 +71,15 @@ interface Props {
   world: KingdomWorld;
   site: number;
   onUse: (site: number, op: string, a?: string | number, b?: string | number) => void;
+  /** Телега и сундуки (общая панель хранилища). */
+  stash: StashApi;
   /** Сделка с курочками за слитки (вкладка «Торговля» ратуши). */
   onTrade?: (op: "buy" | "sell", id: number, qty: number) => void;
   onClose: () => void;
 }
 
 /** Мелкая контекстная панель здания (без интерьеров): склад, отдых в доме, кузница, улучшение. Состояние читаем из мира 4 раза в секунду. */
-export default function KingdomPanel({ world, site, onUse, onTrade, onClose }: Props) {
+export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClose }: Props) {
   const t = useTranslations("kingdom");
   const locale = useLocale();
   const [nowMs, setNowMs] = useState(0);
@@ -88,7 +93,7 @@ export default function KingdomPanel({ world, site, onUse, onTrade, onClose }: P
   const [cureFor, setCureFor] = useState<number | null>(null);
   const [cureCode, setCureCode] = useState("");
   const [cat, setCat] = useState<StoreCategory>("build");
-  const [cartResource, setCartResource] = useState<StoreCode>("w");
+  const [cartBox, setCartBox] = useState(true);
   useEffect(() => {
     const id = setInterval(() => setNowMs(performance.now()), 250);
     return () => clearInterval(id);
@@ -165,22 +170,12 @@ export default function KingdomPanel({ world, site, onUse, onTrade, onClose }: P
           {t("panel.depositAll")} ({world.carried})
         </button>
         {world.cart && world.cartAtStore() ? (
-          <div className={styles.cartCargo}>
-            <b>{t("cart.cargo", { n: world.cart.cargo.length, max: CART.cap })}</b>
-            <select aria-label={t("cart.resource")} value={cartResource} onChange={(e) => setCartResource(e.currentTarget.value as StoreCode)}>
-              {list.map(({ code }) => (
-                <option key={code} value={code}>
-                  {RES_EMOJI[code]} {t(`res.${code}`)} ({world.store[code] ?? 0})
-                </option>
-              ))}
-            </select>
-            <button type="button" className={styles.small} disabled={world.cart.cargo.length >= CART.cap || !world.store[cartResource]} onClick={() => onUse(site, "c+", cartResource)}>
-              {t("cart.load")}
+          <>
+            <button type="button" className={styles.small} aria-expanded={cartBox} onClick={() => setCartBox((v) => !v)}>
+              🛒 {t("cart.title")} · {world.cart.cargo.length}/{world.cartCap()}
             </button>
-            <button type="button" className={styles.small} disabled={!world.cart.cargo.length || world.stored >= world.storeCap} onClick={() => onUse(site, "c-")}>
-              {t("cart.unload")}
-            </button>
-          </div>
+            {cartBox ? <KingdomStash world={world} kind="cart" api={stash} emoji={RES_EMOJI} onClose={() => setCartBox(false)} embedded /> : null}
+          </>
         ) : null}
         <div className={styles.tabs} role="tablist">
           {STORE_CATEGORIES.map((k) => (
@@ -988,6 +983,7 @@ export default function KingdomPanel({ world, site, onUse, onTrade, onClose }: P
         );
       })}
     </ul>
+    {world.cart ? <CartUpgradeBox world={world} site={site} onUse={onUse} emoji={RES_EMOJI} /> : null}
     {craftItems()}
     </>
   );
@@ -998,6 +994,8 @@ export default function KingdomPanel({ world, site, onUse, onTrade, onClose }: P
         return <p className={styles.line}>{t("panel.trades", { n: world.stats.trade })}</p>;
       case "sawmill": {
         const cost = Object.entries(CART.cost);
+        const chestCost = Object.entries(CHEST.cost);
+        const chestState = chestCraftState(world.chests.length, world.store, storeResOf(world.chapter).some((r) => r.code === "i"));
         return (
           <>
             <p className={styles.line}>{t("panel.stock", { n: st.stock })} · {t("panel.sawmillInfo")}</p>
@@ -1012,6 +1010,14 @@ export default function KingdomPanel({ world, site, onUse, onTrade, onClose }: P
                 {st.level < CART.millLevel ? <small className={styles.dim}>{t("cart.millLevel", { n: CART.millLevel })}</small> : null}
               </div>
             )}
+            <div className={styles.cartCargo}>
+              <button type="button" className={styles.small} disabled={chestState !== "ok"} onClick={() => onUse(site, "K")}>
+                🧰 {t("chest.craft")}
+              </button>
+              {costRow(chestCost)}
+              <span className={styles.dim}>{t("chest.count", { n: world.chests.length, max: CHEST.max })}</span>
+              {chestState !== "ok" ? <small className={styles.dim}>{t(`chest.craft_${chestState}`)}</small> : null}
+            </div>
           </>
         );
       }

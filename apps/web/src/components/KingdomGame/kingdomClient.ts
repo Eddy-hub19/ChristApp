@@ -208,8 +208,14 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("bd");
   }
 
-  cart(action: "seat" | "drive" | "swap" | "pack") {
+  /** Телега: строка (seat/drive/swap/pack) или ["put"|"take", код ("*" - всё), сколько]. "take" - со 2-го уровня; всё проверяет сервер. */
+  cart(action: "seat" | "drive" | "swap" | "pack" | ["put" | "take", string, number?]) {
     if (this.socket.connected && this.joined) this.socket.emit("ct", action);
+  }
+
+  /** Переносной сундук: ["pick", id], ["place"], ["put"|"take", id, код ("*" - всё), сколько]. */
+  chest(action: ["pick", number] | ["place"] | ["put" | "take", number, string, number?]) {
+    if (this.socket.connected && this.joined) this.socket.emit("cb", action);
   }
 
   /** Рыбалка: бросить / подсечь / смотать (сервер решает по состоянию). */

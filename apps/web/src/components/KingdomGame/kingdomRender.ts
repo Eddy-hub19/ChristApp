@@ -6,7 +6,9 @@ import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, dra
 import { drawWings, wingPose } from "./kingdomWings";
 import { drawTool } from "./kingdomTools";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank } from "./kingdomBoat";
-import { drawCart } from "./kingdomCart";
+import { cartLamps, drawCart } from "./kingdomCart";
+import { drawChestCarried, drawChestOnGround } from "./kingdomChest";
+import { chestHop, chestLid } from "./kingdomStashLogic";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
 import { drawBear, drawCone, drawFoeShot, drawGuardian, drawKing } from "./kingdomBeast";
 import { cageFront, type Piece, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
@@ -404,6 +406,14 @@ export class KingdomRenderer {
     if (world.travelerHere) this.add(TRAVELER.x + TRAVELER.y + 2, 22, 0, null, TRAVELER.x, TRAVELER.y, 0);
     if (world.campGhost) this.add(world.campGhost.x + world.campGhost.y + 0.5, 21, 0, null);
     if (world.cart) this.add(world.cart.x + world.cart.y + 2, 10, 0, null);
+    for (let i = 0; i < world.chests.length; i++) {
+      const ch = world.chests[i];
+      if (ch.carrier >= 0) continue;
+      const X = ((ch.x - ch.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+      const Y = ((ch.x + ch.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+      if (X < -60 || Y < -80 || X > this.W + 60 || Y > this.H + 60) continue;
+      this.add(ch.x + ch.y + 1, 25, i, null);
+    }
     for (const w of world.wolves.values()) this.add(w.x + w.y + 2, 3, w.id, w);
     const srvT = world.srvNow(now);
     const shown = world.shownResidents();
@@ -861,6 +871,13 @@ export class KingdomRenderer {
       case 15: {
         const env = this.pieceEnv(world, now);
         mountainPieces()[it.i].draw(env);
+        break;
+      }
+      case 25: {
+        const ch = world.chests[it.i];
+        if (!ch || ch.carrier >= 0) break;
+        const { X, Y } = this.scr(ch.x, ch.y);
+        drawChestOnGround(this.ctx, X, Y, this.zoom, chestLid(ch, world.openChest === ch.id, now), ch.hopKind === 2 ? chestHop(ch, now) : 0);
         break;
       }
       case 23:
@@ -1327,9 +1344,11 @@ export class KingdomRenderer {
     });
     if (driver && !driverBehind) this.sheep(A, driver, driver.slot === world.you, now, world);
     if (world.nightK > 0.18) {
+      const lamps = cartLamps.length > 1 ? [...cartLamps] : [lamp];
       this.lights.push(() => {
         const c = this.ctx;
         const z = this.zoom;
+        for (const lamp of lamps) {
         const glow = c.createRadialGradient(lamp.X, lamp.Y, 0, lamp.X, lamp.Y, 20 * z);
         glow.addColorStop(0, "rgba(255,197,90,0.65)");
         glow.addColorStop(1, "rgba(255,175,61,0)");
@@ -1340,6 +1359,7 @@ export class KingdomRenderer {
         c.fillStyle = "#ffe6a2";
         c.fillRect(lamp.X - 1.8 * z, lamp.Y - 2.5 * z, 3.6 * z, 5 * z);
         c.restore();
+        }
       });
     }
   }
@@ -1361,6 +1381,14 @@ export class KingdomRenderer {
       else this.shadowAt(X, Y, r);
     }
     const work = !seated ? world.workPose(p, now) : null;
+    // переносной сундук на спине: рисуется поверх тела, лицо он не закрывает (см. kingdomChest)
+    let chestK = -1;
+    for (let i = 0; i < world.chests.length; i++) {
+      if (world.chests[i].carrier === p.slot) {
+        chestK = world.chests[i].hopKind === 1 ? chestHop(world.chests[i], now) : 0;
+        break;
+      }
+    }
     // во время добычи овечка стоит лицом к цели; в движении смотрит по ходу
     const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : work && !p.moving ? work.ang : facing);
     const dead = p.hp <= 0;
@@ -1399,10 +1427,11 @@ export class KingdomRenderer {
       c.fillText("✝", X, Y - r - 8 * z);
       return;
     }
+    if (chestK >= 0) drawChestCarried(c, X, Y, z, ang, chestK, r);
     if (pose && !wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
     if (work && !toolBehind) drawTool(c, work.kind, X, Y, r, ang, work.k, work.alpha);
     if (!seated || sitCamp) this.gear(p, X, Y, r, now, !!work);
-    this.bag(A, p, X, Y, r, now);
+    if (chestK < 0) this.bag(A, p, X, Y, r, now);
     // имя
     const label = mine ? p.name : p.name;
     c.font = `700 ${Math.round(11 * z)}px system-ui, -apple-system, sans-serif`;
