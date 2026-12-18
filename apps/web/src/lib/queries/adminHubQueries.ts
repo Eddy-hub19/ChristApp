@@ -52,6 +52,12 @@ export type HubUserDetail = HubUser & {
   wallet: { rubies: number; emeralds: number };
 };
 
+export type PromoTotals = { codes: number; activations: number; rubies: number; emeralds: number };
+export type PromoRedemptions = {
+  promo: { code: string; rewardType: "rubies" | "emeralds"; amount: number; uses: number };
+  total: number; page: number; pageSize: number;
+  items: { userId: string; name: string | null; handle: string | null; avatarUrl: string | null; at: string }[];
+};
 export type PromoRow = {
   id: string; code: string; rewardType: "rubies" | "emeralds"; amount: number; maxUses: number | null; uses: number;
   expiresAt: string | null; active: boolean; note: string | null; createdAt: string; status: "active" | "inactive" | "expired" | "exhausted";

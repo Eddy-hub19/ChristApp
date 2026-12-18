@@ -1,7 +1,7 @@
 /** Звуки лука и щита: короткий синтез на Web Audio (без файлов), чтобы не трогать ресурсы звуковой системы. */
-export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise" | "wingsUp" | "wingsDown" | "wingFlap" | "heal" | "townhall";
-export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise", "wingsUp", "wingsDown", "wingFlap", "heal", "townhall"];
-export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250, wingsUp: 600, wingsDown: 600, wingFlap: 300, heal: 400, townhall: 2500 };
+export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise" | "wingsUp" | "wingsDown" | "wingFlap" | "heal" | "townhall" | "chestOpen" | "chestClose" | "chestLift" | "chestPlace" | "cartUpgrade";
+export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise", "wingsUp", "wingsDown", "wingFlap", "heal", "townhall", "chestOpen", "chestClose", "chestLift", "chestPlace", "cartUpgrade"];
+export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250, wingsUp: 600, wingsDown: 600, wingFlap: 300, heal: 400, townhall: 2500, chestOpen: 180, chestClose: 180, chestLift: 250, chestPlace: 250, cartUpgrade: 900 };
 
 function noise(c: AudioContext, sec: number) {
   const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * sec)), c.sampleRate);
@@ -89,6 +89,40 @@ export function playGear(name: GearSfx, c: AudioContext, out: AudioNode) {
       // мягкий лечебный звон: две тихие ноты вверх
       tone(c, out, "sine", 523, 523, 0.1, 0.01, 0.28);
       tone(c, out, "sine", 784, 784, 0.08, 0.09, 0.34);
+      break;
+    case "chestOpen":
+      // скрип петель и глухой стук крышки о ограничитель
+      tone(c, out, "sawtooth", 210, 330, 0.05, 0.02, 0.2);
+      hiss(c, out, "bandpass", 1100, 0.05, 0.03, 0.18);
+      tone(c, out, "sine", 120, 80, 0.16, 0.19, 0.08);
+      break;
+    case "chestClose":
+      // крышка опускается: хлопок дерева и щелчок замка
+      tone(c, out, "sine", 150, 60, 0.3, 0.003, 0.14);
+      hiss(c, out, "lowpass", 800, 0.14, 0.003, 0.09);
+      tone(c, out, "square", 1500, 1100, 0.04, 0.1, 0.05);
+      break;
+    case "chestLift":
+      // сундук взваливают на спину: шорох ремней и мягкий стук
+      hiss(c, out, "bandpass", 700, 0.08, 0.04, 0.2);
+      tone(c, out, "triangle", 180, 120, 0.12, 0.12, 0.12);
+      break;
+    case "chestPlace":
+      // сундук ставят на землю: глухой удар о землю
+      tone(c, out, "sine", 110, 45, 0.4, 0.004, 0.18);
+      hiss(c, out, "lowpass", 500, 0.2, 0.004, 0.12);
+      break;
+    case "cartUpgrade":
+      // наковальня: два удара молотка и звон металла
+      for (let i = 0; i < 2; i++) {
+        window.setTimeout(() => {
+          tone(c, out, "square", 1900, 1500, 0.08, 0.002, 0.16);
+          tone(c, out, "triangle", 2850, 2700, 0.04, 0.002, 0.3);
+          tone(c, out, "sine", 130, 70, 0.25, 0.003, 0.1);
+          hiss(c, out, "highpass", 3000, 0.07, 0.002, 0.05);
+        }, i * 210);
+      }
+      window.setTimeout(() => tone(c, out, "sine", 988, 984, 0.07, 0.005, 0.7), 440);
       break;
     case "townhall":
       // Великая ратуша достроена: глухой удар камня, три ноты рога (до-ми-соль) и звон часового колокола

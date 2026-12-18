@@ -60,6 +60,12 @@ export function promoStatus(p: { active: boolean; expiresAt: Date | null; maxUse
   return 'active';
 }
 
+/** Почему код сейчас нельзя активировать: отдельный код ошибки на каждую причину (интерфейс показывает своё сообщение). */
+export function unavailableReason(p: { active: boolean; expiresAt: Date | null; maxUses: number | null; uses: number }, now = Date.now()): 'promo_inactive' | 'promo_expired' | 'promo_exhausted' {
+  const st = promoStatus(p, now);
+  return st === 'expired' ? 'promo_expired' : st === 'exhausted' ? 'promo_exhausted' : 'promo_inactive';
+}
+
 @Injectable()
 export class AdminPromoService {
   constructor(
@@ -80,7 +86,7 @@ export class AdminPromoService {
     ]);
     let items = rows.map((r) => ({ ...r, status: promoStatus(r) }));
     if (q.status === 'exhausted') items = items.filter((i) => i.status === 'exhausted');
-    return { total, page: q.page, pageSize: q.pageSize, items };
+    return { total, page: q.page, pageSize: q.pageSize, items, totals: await this.totals() };
   }
 
   async create(actorId: string, body: PromoInput) {
@@ -109,36 +115,66 @@ export class AdminPromoService {
     return { id, deleted: true };
   }
 
+  /** Кто и когда активировал код (новые сверху), с постраничной выдачей. */
+  async redemptions(promoId: string, page: number, pageSize: number) {
+    const promo = await this.prisma.promoCode.findUnique({ where: { id: promoId }, select: { id: true, code: true, rewardType: true, amount: true, uses: true } });
+    if (!promo) throw new NotFoundException('promo_not_found');
+    const [total, rows] = await Promise.all([
+      this.prisma.promoRedemption.count({ where: { promoId } }),
+      this.prisma.promoRedemption.findMany({ where: { promoId }, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+    ]);
+    const users = await this.prisma.user.findMany({ where: { id: { in: rows.map((r) => r.userId) } }, select: { id: true, nickname: true, username: true, avatarUrl: true } });
+    const byId = new Map(users.map((u) => [u.id, u]));
+    return {
+      promo: { code: promo.code, rewardType: promo.rewardType, amount: promo.amount, uses: promo.uses },
+      total,
+      page,
+      pageSize,
+      items: rows.map((r) => {
+        const u = byId.get(r.userId);
+        return { userId: r.userId, name: u?.nickname || u?.username || null, handle: u?.username ?? null, avatarUrl: u?.avatarUrl ?? null, at: r.createdAt };
+      }),
+    };
+  }
+
+  /** Итоги по всем кодам: сколько активаций и сколько наград выдано суммарно (счётчик uses растёт только вместе с выдачей). */
+  async totals() {
+    const rows = await this.prisma.$queryRaw<{ rewardType: string; codes: bigint; activations: bigint; issued: bigint }[]>`
+      SELECT "rewardType", count(*) AS codes, COALESCE(sum("uses"), 0) AS activations, COALESCE(sum("uses" * "amount"), 0) AS issued FROM "PromoCode" GROUP BY "rewardType"`;
+    const out = { codes: 0, activations: 0, rubies: 0, emeralds: 0 };
+    for (const r of rows) {
+      out.codes += Number(r.codes);
+      out.activations += Number(r.activations);
+      if (r.rewardType === 'rubies') out.rubies = Number(r.issued);
+      if (r.rewardType === 'emeralds') out.emeralds = Number(r.issued);
+    }
+    return out;
+  }
+
   /**
-   * Активация кода игроком. Повторная выдача невозможна: строка (promoId, userId) уникальна, счётчик растёт условным UPDATE
-   * (лимит проверяется в БД, не в коде). Если начисление не прошло, активация откатывается.
+   * Активация кода игроком - одна транзакция: запись об активации (уникальна по паре «код, игрок»), условное увеличение счётчика
+   * (лимит, срок и флаг проверяются самой базой в одном UPDATE) и начисление награды. Любой сбой откатывает всё целиком,
+   * поэтому награду нельзя получить дважды ни повторным, ни параллельным запросом, а лимит нельзя превысить.
    */
   async redeem(userId: string, rawCode: unknown) {
     const code = typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
-    if (!CODE_RE.test(code)) throw new BadRequestException('invalid_code');
+    if (!CODE_RE.test(code)) throw new BadRequestException('promo_not_found');
     const promo = await this.prisma.promoCode.findUnique({ where: { code } });
-    if (!promo || promoStatus(promo) !== 'active') throw new NotFoundException('promo_unavailable');
+    if (!promo) throw new NotFoundException('promo_not_found');
     try {
-      await this.prisma.$transaction(async (tx) => {
+      return await this.prisma.$transaction(async (tx) => {
         await tx.promoRedemption.create({ data: { promoId: promo.id, userId } });
         const n = await tx.$executeRaw`UPDATE "PromoCode" SET "uses" = "uses" + 1 WHERE "id" = ${promo.id} AND "active" = true AND ("maxUses" IS NULL OR "uses" < "maxUses") AND ("expiresAt" IS NULL OR "expiresAt" > now())`;
-        if (n === 0) throw new HttpException('promo_unavailable', HttpStatus.GONE);
+        if (n === 0) {
+          const fresh = await tx.promoCode.findUnique({ where: { id: promo.id } });
+          throw new HttpException(unavailableReason(fresh ?? promo), HttpStatus.GONE);
+        }
+        const balances = await this.rubies.grantPromoInTx(tx, userId, promo.rewardType === 'emeralds' ? 'emeralds' : 'rubies', promo.amount, promo.code);
+        return { rewardType: promo.rewardType, amount: promo.amount, ...balances };
       });
     } catch (e) {
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException('promo_already_used');
       throw e;
     }
-    try {
-      const note = `promo:${promo.code}`;
-      if (promo.rewardType === 'rubies') await this.rubies.adminAdjust(promo.createdById, userId, promo.amount, note);
-      else await this.rubies.adminAdjustEmeralds(promo.createdById, userId, promo.amount, note);
-    } catch (e) {
-      await this.prisma.$transaction([
-        this.prisma.promoRedemption.deleteMany({ where: { promoId: promo.id, userId } }),
-        this.prisma.$executeRaw`UPDATE "PromoCode" SET "uses" = GREATEST("uses" - 1, 0) WHERE "id" = ${promo.id}`,
-      ]);
-      throw e;
-    }
-    return { rewardType: promo.rewardType, amount: promo.amount };
   }
 }

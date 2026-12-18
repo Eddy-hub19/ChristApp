@@ -2,7 +2,7 @@ import { TEMPLE_TRAPS, trapState, pitAt } from "./kingdomMap";
 import { describe, expect, it } from "vitest";
 import * as srv from "../../../../backend/src/kingdom/kingdom.config";
 import * as srvMap from "../../../../backend/src/kingdom/kingdom.map";
-import { BARRACKS_HOUSING, BOSS_CHAPTER, CAMPAIGN_DONE, GUARD_COST, GUARD_HP, GUARD_MAX, LAIRS, LAIR_RADIUS, RESCUE_MS, SIEGE_CHAPTER, STRUCT_HP, WOLF_TYPES, guardPatrol, residentPos, wolfKindOf, FRUIT_HEAL, MARKET, POP, SOLID_RADIUS, marketGet, popCapOf } from "./kingdomMap";
+import { CART, CART_LEVELS, CART_TAKE_LEVEL, CHEST, BARRACKS_HOUSING, BOSS_CHAPTER, CAMPAIGN_DONE, GUARD_COST, GUARD_HP, GUARD_MAX, LAIRS, LAIR_RADIUS, RESCUE_MS, SIEGE_CHAPTER, STRUCT_HP, WOLF_TYPES, guardPatrol, residentPos, wolfKindOf, FRUIT_HEAL, MARKET, POP, SOLID_RADIUS, marketGet, popCapOf } from "./kingdomMap";
 import { ALPHA_VIEW, CAMPAIGN_TOTAL, TRAP, JOBS, NEEDS, WELL, WELL_SITE, WATER_CODE, jobSlots, CLOCK, dayOf, hourOf, isMarketOpen, isNightHour, outdoorK } from "./kingdomMap";
 import { CAMP, FISH_CODES, POT_CODE, RECIPES } from "./kingdomMap";
 import * as isle from "../../../../backend/src/kingdom/kingdom.island";
@@ -62,6 +62,10 @@ describe("kingdomMap", () => {
   });
 
   it("1.2: потребности, профессии и колодец совпадают с сервером", () => {
+    expect(CART).toEqual(srv.CART);
+    expect(CART_LEVELS).toEqual(srv.CART_LEVELS);
+    expect(CART_TAKE_LEVEL).toBe(srv.CART_TAKE_LEVEL);
+    expect(CHEST).toEqual(srv.CHEST);
     expect(NEEDS).toEqual(srv.NEEDS);
     expect(JOBS).toEqual(srv.JOBS);
     expect(WELL).toEqual(srv.WELL);

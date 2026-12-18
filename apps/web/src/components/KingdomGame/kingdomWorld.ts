@@ -6,6 +6,7 @@ import type { AncientSfx } from "./kingdomAncientSound";
 import { EMOTE } from "./kingdomEmotes";
 import { TRADE_GOODS, TRADE_N, TRADE_SELLABLE, tradeInStock } from "./kingdomTrade";
 import { swingLift, type WorkPose } from "./kingdomTools";
+import { cartNearForge, cartTakeLocked, cartUpgradeState, chestsNearOf, countCodes, upsertChest, type ChestView } from "./kingdomStashLogic";
 import {
   CLOCK,
   dayOf,
@@ -24,6 +25,9 @@ import {
   GEAR_SHIELD,
   DOCK_SITE,
   CART,
+  CART_MAX_LEVEL,
+  CHEST,
+  cartCapOf,
   cartPositionClear,
   cartPusherPoint,
   moveCart,
@@ -209,6 +213,8 @@ interface CartView {
   pose: CartPose;
   track: Track;
   cargo: string;
+  /** Уровень телеги 1-4 (старые сохранения - 1). */
+  level: number;
   roll: number;
   moving: boolean;
   localDriver: boolean;
@@ -282,7 +288,9 @@ export interface WelcomeMsg {
   boat?: [number, number, number] | null;
   /** Все лодки: [id, x, y, угол°]. */
   boats?: [number, number, number, number][];
-  cart?: { pose: CartPose; cargo: string };
+  cart?: { pose: CartPose; cargo: string; lv?: number };
+  /** Переносные сундуки: [id, x, y, слот несущего или -1, груз]. */
+  chests?: [number, number, number, number, string][];
   /** Серверный тик на момент welcome (шкала времени жителей и патруля). */
   tick?: number;
   /** Игровые часы на начало серверного времени комнаты (мс): часы = clock + srvNow. */
@@ -702,6 +710,12 @@ function popCount(n: number): number {
 /** Сколько мс расходятся ворота храма. */
 export const GATE_MS = 4200;
 
+/** Уровень телеги из сети: 1..4, всё прочее (старые сохранения) - 1. */
+function clampCartLevel(v: unknown): number {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.min(CART_MAX_LEVEL, Math.max(1, n)) : 1;
+}
+
 function normalizeHave(h: Partial<Record<string, number>>): Partial<Record<ResCode, number>> {
   const out: Partial<Record<ResCode, number>> = {};
   for (const [k, v] of Object.entries(h)) {
@@ -738,6 +752,9 @@ export class KingdomWorld {
   /** Автодобыча: сервер подтверждает через строку игрока; локальное значение главнее секунду после переключения. */
   autoAt = -1e9;
   cart?: CartView;
+  /** Переносные сундуки королевства и id сундука, чью панель открыл игрок (0 - нет). */
+  chests: ChestView[] = [];
+  openChest = 0;
   /** Рыбалка по слотам: 1 ждёт, 2 поклёвка; улов показываем недолго. */
   fishing = new Map<number, { st: number; since: number }>();
   catches: { slot: number; code: string; born: number }[] = [];
@@ -1237,7 +1254,13 @@ export class KingdomWorld {
     const rows = w.boats ?? (w.boat ? [[1, ...w.boat] as [number, number, number, number]] : []);
     this.boats = rows.map((b) => this.makeBoat(b[0], b[1], b[2], b[3]));
     this.boat = this.boats[0] ?? this.noBoat();
-    if (w.cart) this.applyCartPose(w.cart.pose, (w.tick ?? 0) * TICK_MS).cargo = w.cart.cargo;
+    if (w.cart) {
+      const cart = this.applyCartPose(w.cart.pose, (w.tick ?? 0) * TICK_MS);
+      cart.cargo = w.cart.cargo;
+      cart.level = clampCartLevel(w.cart.lv);
+    }
+    this.chests = [];
+    for (const r of w.chests ?? []) upsertChest(this.chests, r[0], r[1], r[2], r[3] ?? -1, String(r[4] ?? ""), now);
     this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0, food: r[8] ?? 80, water: r[9] ?? 80, job: r[10] ?? 0, cell: r[11] ?? 0, shornUntil: r[12] ? now + r[12] : 0, boatId: r[13] ?? 0 }));
     this.foxCleared = w.foxCleared ?? 0;
     this.beasts = w.beasts ?? 0;
@@ -1943,7 +1966,7 @@ export class KingdomWorld {
   private applyCartPose(pose: CartPose, st: number): CartView {
     const [x, y, degrees, moving] = pose;
     const ang = degrees * Math.PI / 180;
-    const cart = this.cart ??= { x, y, ang, sang: ang, pose, track: new Track(), cargo: "", roll: 0, moving: false, localDriver: false };
+    const cart = this.cart ??= { x, y, ang, sang: ang, pose, track: new Track(), cargo: "", level: 1, roll: 0, moving: false, localDriver: false };
     cart.pose = pose;
     cart.track.push(st, x, y, moving === 1);
     return cart;
@@ -2495,8 +2518,29 @@ export class KingdomWorld {
         break;
       }
       case "Ct":
-        if (this.cart) this.cart.cargo = String(e[1] ?? "");
+        if (this.cart) {
+          this.cart.cargo = String(e[1] ?? "");
+          if (e[2] !== undefined) {
+            const lv = clampCartLevel(Number(e[2]));
+            if (lv > this.cart.level) this.onSfx?.("cartUpgrade");
+            this.cart.level = lv;
+          }
+        }
         break;
+      case "Cs": {
+        const slot = Number(e[4] ?? -1);
+        const { chest, change, from } = upsertChest(this.chests, Number(e[1]), Number(e[2]), Number(e[3]), Number.isFinite(slot) ? slot : -1, String(e[5] ?? ""), now);
+        if (chest.id === this.openChest && chest.carrier >= 0) this.setChestOpen(0, now);
+        if (change) {
+          // подъём - звук у несущего, установка - у того, кто нёс
+          const who = change === 1 ? slot : from;
+          const sfx = change === 1 ? "chestLift" : "chestPlace";
+          const at = this.players[who];
+          if (who === this.you) this.onSfx?.(sfx);
+          else this.onSfxAt?.(sfx, at?.x ?? chest.x, at?.y ?? chest.y);
+        }
+        break;
+      }
       case "Bb": {
         const id = (e[3] as number) || this.boats.length + 1;
         if (!this.boats.some((b) => b.id === id)) this.boats.push(this.makeBoat(id, e[1] as number, e[2] as number, Number(e[4] ?? 90)));
@@ -3580,7 +3624,7 @@ export class KingdomWorld {
   /** Свой замах мечом сразу по нажатию (без ожидания сервера); false - ещё перезаряжается. */
   swing(now: number): boolean {
     const p = this.me;
-    if (!p || !p.armed || !p.online || p.stunned || p.guard) return false;
+    if (!p || !p.armed || !p.online || p.stunned || p.guard || this.carriedChest) return false;
     if (p.weapon === 1) {
       // лук: перезарядка 1,2 с, нужны стрелы; тетива натягивается перед выстрелом
       if (!p.hasBow || p.arrows <= 0 || now - p.shotAt < BOW.shootMs) return false;
@@ -3618,7 +3662,7 @@ export class KingdomWorld {
   /** Рядом есть ресурс, который можно добыть вручную (для кнопки, когда автодобыча выключена). */
   gatherTarget(): boolean {
     const p = this.me;
-    if (!p || p.auto || p.hp <= 0 || p.boat || p.cart) return false;
+    if (!p || p.auto || p.hp <= 0 || p.boat || p.cart || this.carriedChest) return false;
     for (let i = 0; i < this.map.nodes.length; i++) {
       if (this.res[i] <= 0 || !nodeActive(this.map.nodes[i], this.chapter)) continue;
       const n = this.map.nodes[i];
@@ -3759,6 +3803,82 @@ export class KingdomWorld {
       (p.cart !== 0 || Math.hypot(p.x - cart.x, p.y - cart.y) <= CART.boardRange - 6);
   }
 
+  /** Уровень и вместимость телеги (нет телеги - 1-й уровень). */
+  get cartLevel(): number {
+    return this.cart?.level ?? 1;
+  }
+
+  cartCap(): number {
+    return cartCapOf(this.cartLevel);
+  }
+
+  /** Со 2-го уровня телега - хранилище: из неё можно брать в рюкзак. */
+  cartTakeLocked(): boolean {
+    return cartTakeLocked(this.cartLevel);
+  }
+
+  /** Построенная кузница, к которой можно подогнать телегу (первая из построенных). */
+  forgeSite(): number {
+    return SITES.findIndex((d, i) => d.type === "forge" && this.sites[i]?.built);
+  }
+
+  /** Телега стоит у кузницы `site`, а игрок рядом с телегой: можно улучшать. */
+  cartAtForge(site = this.forgeSite()): boolean {
+    const p = this.me;
+    const cart = this.cart;
+    if (site < 0 || !this.sites[site]?.built || !cart || !p || p.hp <= 0 || !p.online || p.boat) return false;
+    return cartNearForge(SITES[site], cart, p, p.cart !== 0);
+  }
+
+  /** Данные для блока «Улучшить телегу»: уровень, цена, хватает ли на складе, рядом ли кузница. */
+  cartUpgrade(site = this.forgeSite()) {
+    return cartUpgradeState(this.cartLevel, this.store, !!this.cart && site >= 0, this.cartAtForge(site));
+  }
+
+  /** Несёт ли своя овечка сундук (тогда добыча, бой, крылья, рыбалка и телега недоступны). */
+  get carriedChest(): ChestView | undefined {
+    return this.chests.find((c) => c.carrier === this.you);
+  }
+
+  chestById(id: number): ChestView | undefined {
+    return this.chests.find((c) => c.id === id);
+  }
+
+  /** Сундуки на земле рядом со своей овечкой (ближайший первым). */
+  chestsNear(reach = CHEST.reach): ChestView[] {
+    const p = this.me;
+    return p && p.hp > 0 && p.online && !p.boat && !p.cart ? chestsNearOf(this.chests, p.x, p.y, reach) : [];
+  }
+
+  /** Что можно сделать с сундуками прямо сейчас: открыть/поднять ближайший, поставить свой. */
+  chestActions(): { near: number; pick: boolean; place: boolean; open: boolean } {
+    const p = this.me;
+    const near = this.chestsNear()[0];
+    const carrying = !!this.carriedChest;
+    const free = !!p && p.hp > 0 && p.online && !p.boat && !p.cart && !p.flying && !p.sit;
+    return { near: near?.id ?? 0, pick: !!near && free && !carrying, place: carrying && free, open: !!near };
+  }
+
+  /** Панель сундука открыта / закрыта (для крышки и звука). */
+  setChestOpen(id: number, now: number) {
+    if (this.openChest === id) return;
+    const old = this.chestById(this.openChest);
+    if (old) old.closeAt = now;
+    const chest = this.chestById(id);
+    if (chest) chest.openAt = now;
+    this.openChest = chest ? id : 0;
+  }
+
+  /** Рюкзак своей овечки: [код, сколько] в порядке появления. */
+  rucksack(): [string, number][] {
+    return countCodes(this.me?.carry ?? "");
+  }
+
+  /** Сколько свободно в рюкзаке. */
+  get bagFree(): number {
+    return Math.max(0, this.cap - this.carried);
+  }
+
   cartAtStore(): boolean {
     const store = SITES[SITE_STORAGE];
     return this.atCart() && !!this.cart && this.sites[SITE_STORAGE].built &&
@@ -3835,7 +3955,7 @@ export class KingdomWorld {
   /** Есть удочка и вода рядом: с берега, причала или лодки. */
   canFish(): boolean {
     const p = this.me;
-    return !!p && !p.cart && this.rod && p.hp > 0 && nearestWater(this.chapter, p.x, p.y).d <= FISH.range - 5;
+    return !!p && !p.cart && !this.carriedChest && this.rod && p.hp > 0 && nearestWater(this.chapter, p.x, p.y).d <= FISH.range - 5;
   }
 
   get stored(): number {

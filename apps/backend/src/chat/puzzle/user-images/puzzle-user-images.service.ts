@@ -18,6 +18,7 @@ import {
   userPuzzleImageList,
   type PuzzleImage,
 } from '../data/puzzle-images';
+import { backgroundTasks } from 'src/admin/background-tasks';
 
 /** Скільки активних своїх картинок може мати користувач (старіші видаляються). */
 export const USER_PUZZLE_MAX_ACTIVE = 5;
@@ -82,7 +83,7 @@ export class PuzzleUserImagesService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     void this.refresh();
-    this.timer = setInterval(() => void this.refresh(), REFRESH_MS);
+    this.timer = setInterval(backgroundTasks.track('puzzle-images', REFRESH_MS, () => this.refresh()), REFRESH_MS);
     this.timer.unref?.();
   }
 

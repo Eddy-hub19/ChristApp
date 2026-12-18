@@ -3,16 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { PushService } from 'src/push/push.service';
-import { DbLatencyService } from './db-latency.service';
 import { ServerMetricsService } from './server-metrics.service';
 import { errorLog } from './error-log';
 import { ADMIN_THRESHOLDS } from './admin-thresholds';
-import { computeVerdict } from './admin-verdict';
+import { computeVerdict, type BackupState } from './admin-verdict';
 
 /** Лёгкие показатели (процессор, память, диск, ошибки) пересчитываются не чаще раза в 15 с. */
 export const LIGHT_TTL_MS = 15_000;
-/** Тяжёлые запросы к базе (размеры таблиц, подключения, блокировки) - не чаще раза в минуту. */
+/** Тяжёлые запросы к базе (размер базы, подключения) - не чаще раза в минуту. */
 export const HEAVY_TTL_MS = 60_000;
 /** Любой запрос к базе или диску в обзоре обрывается через это время: админка не должна ломать сервер. */
 const SOURCE_TIMEOUT_MS = 3_000;
@@ -94,8 +92,6 @@ export class AdminOverviewService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly metrics: ServerMetricsService,
-    private readonly dbLatency: DbLatencyService,
-    private readonly push: PushService,
   ) {}
 
   /** true, если обращений за последнюю минуту слишком много (контроллер отвечает 429). */
@@ -113,40 +109,27 @@ export class AdminOverviewService {
     if (!this.heavy || now - this.heavy.at >= HEAVY_TTL_MS) {
       this.heavy = { at: now, data: await this.collectHeavy() };
     }
-    const light = this.light.data as { server: any; errors: any; backups: any; push: any };
-    const heavy = this.heavy.data as { db: any; pushSubs: any };
-    const db = heavy.db;
-    const dbRtt = this.dbLatency.latest();
-    const push = { ...light.push, subscriptions: heavy.pushSubs };
-    const sent = Object.values(push.stats as Record<string, { sent: number; failed: number }>).reduce((a, s) => a + s.sent, 0);
-    const failed = Object.values(push.stats as Record<string, { sent: number; failed: number }>).reduce((a, s) => a + s.failed, 0);
-    const b = light.backups;
+    const light = this.light.data as { server: any; errors: any; backups: any };
+    const db = (this.heavy.data as { db: any }).db;
+    const b = light.backups as { state: BackupState; latest?: { ageHours: number } };
     const verdict = computeVerdict({
       cpuLoadPct: light.server.cpu?.loadPct,
       memoryPct: light.server.memory?.usedPct,
       diskPct: isUnavailable(light.server.disk) ? null : light.server.disk.usedPct,
       dbOk: db.ok,
       dbConnectionsPct: db.connections && !isUnavailable(db.connections) ? db.connections.usedPct : null,
-      dbCacheHitPct: db.cacheHitPct && !isUnavailable(db.cacheHitPct) ? db.cacheHitPct : null,
-      dbRttMs: dbRtt?.medianMs ?? null,
-      dbLongQueries: db.activity && !isUnavailable(db.activity) ? db.activity.longQueries : null,
-      dbBlockedQueries: db.activity && !isUnavailable(db.activity) ? db.activity.blockedQueries : null,
-      loopLagP99Ms: light.server.loopLagP99Ms,
+      dbRttMs: db.rttMs,
       errorsLastHour: light.errors.lastHour,
-      pushSent: sent,
-      pushFailed: failed,
-      backupChecked: b.checked,
-      backupAgeHours: b.checked && b.found ? b.ageHours : null,
+      backupState: b.state,
+      backupAgeHours: b.latest?.ageHours ?? null,
     });
     return {
       generatedAt: new Date(now).toISOString(),
       verdict,
       thresholds: ADMIN_THRESHOLDS,
       server: light.server,
-      db: { ...db, rtt: dbRtt },
-      push,
-      tasks: na('В приложении нет единого списка фоновых задач, поэтому «когда запускалась и чем закончилась» показать нечем'),
-      errors: light.errors,
+      db,
+      errors: { lastHour: light.errors.lastHour, last24h: light.errors.last24h },
       backups: light.backups,
     };
   }
@@ -159,7 +142,7 @@ export class AdminOverviewService {
     const memTotal = cm?.limitMb ?? snap.host.totalMemMb;
     const memUsed = cm?.usedMb ?? round1(snap.host.totalMemMb - snap.host.freeMemMb);
 
-    const disk = await safe('Не удалось узнать место на диске', async () => {
+    const disk = await safe('statfs', async () => {
       const s = await fs.promises.statfs('/');
       const total = Number(s.blocks) * Number(s.bsize);
       const free = Number(s.bavail) * Number(s.bsize);
@@ -167,7 +150,7 @@ export class AdminOverviewService {
     });
 
     const net = readNetBytes();
-    let netOut: Unavailable | { available: true; rxKbps: number; txKbps: number; rxTotalMb: number; txTotalMb: number } = na('Сеть доступна только на Linux-сервере');
+    let netOut: Unavailable | { available: true; rxKbps: number; txKbps: number } = na('linux_only');
     if (net) {
       const prev = this.lastNet;
       this.lastNet = { at: now, ...net };
@@ -176,34 +159,22 @@ export class AdminOverviewService {
         available: true,
         rxKbps: dt > 0 ? round1((net.rx - prev!.rx) / 1024 / dt) : 0,
         txKbps: dt > 0 ? round1((net.tx - prev!.tx) / 1024 / dt) : 0,
-        rxTotalMb: mb(net.rx),
-        txTotalMb: mb(net.tx),
       };
     }
 
-    const pkg = this.packageVersion();
     const server = {
-      cpu: { loadPct: round1((load1 / cores) * 100), load1, cores, processPct: snap.latest?.cpuPercent ?? null },
-      memory: { usedMb: memUsed, totalMb: memTotal, usedPct: memTotal > 0 ? round1((memUsed / memTotal) * 100) : null, processRssMb: snap.process.rssMb, heapUsedMb: snap.process.heapUsedMb, scope: cm ? 'container' : 'host' },
+      cpu: { loadPct: round1((load1 / cores) * 100), cores },
+      memory: { usedMb: memUsed, totalMb: memTotal, usedPct: memTotal > 0 ? round1((memUsed / memTotal) * 100) : null },
       disk,
       net: netOut,
       uptimeSec: snap.process.uptimeSec,
-      nodeVersion: snap.process.nodeVersion,
-      loopLagP99Ms: snap.latest?.loopLagP99Ms ?? null,
       app: {
-        version: pkg,
+        version: this.packageVersion(),
         commit: process.env.GIT_COMMIT_SHA?.slice(0, 8) || null,
-        builtAt: process.env.APP_BUILD_TIME || null,
-        startedAt: new Date(now - snap.process.uptimeSec * 1000).toISOString(),
       },
     };
 
-    return {
-      server,
-      errors: errorLog.summary(now),
-      backups: await this.backups(now),
-      push: { stats: this.push.deliveryStats.snapshot() },
-    };
+    return { server, errors: errorLog.summary(now, 0), backups: await this.backups(now) };
   }
 
   private packageVersion(): string | null {
@@ -214,76 +185,51 @@ export class AdminOverviewService {
     }
   }
 
-  /** Резервные копии: ищем самый свежий файл в папке BACKUP_DIR (если она задана и смонтирована в контейнер). */
+  /**
+   * Резервные копии: только метаданные файлов (дата, размер, количество) из BACKUP_DIR; имена и содержимое наружу не уходят.
+   * «Нет доступа к папке» и «в папке нет копий» - разные состояния.
+   */
   private async backups(now: number) {
     const dir = process.env.BACKUP_DIR?.trim();
-    if (!dir) return { checked: false as const, reason: 'Папка с копиями не подключена к приложению (переменная BACKUP_DIR не задана)' };
+    if (!dir) return { state: 'not_configured' as const };
+    let names: string[];
     try {
-      const names = await withTimeout(fs.promises.readdir(dir));
-      let best: { mtime: number; size: number } | null = null;
-      for (const n of names) {
-        if (!/\.(dump|sql|gz|zst|bak|tar)$/i.test(n)) continue;
-        const st = await fs.promises.stat(path.join(dir, n));
-        if (!best || st.mtimeMs > best.mtime) best = { mtime: st.mtimeMs, size: st.size };
-      }
-      if (!best) return { checked: true as const, found: false as const };
-      return { checked: true as const, found: true as const, ageHours: round1((now - best.mtime) / 3_600_000), sizeMb: mb(best.size), at: new Date(best.mtime).toISOString() };
-    } catch {
-      return { checked: true as const, found: false as const };
+      names = await withTimeout(fs.promises.readdir(dir));
+    } catch (e) {
+      return { state: 'no_access' as const, code: (e as NodeJS.ErrnoException).code ?? 'UNKNOWN' };
     }
+    let count = 0;
+    let best: { mtime: number; size: number } | null = null;
+    for (const n of names.slice(0, 2000)) {
+      if (!/\.(dump|sql|gz|zst|bak|tar)$/i.test(n)) continue;
+      try {
+        const st = await withTimeout(fs.promises.stat(path.join(dir, n)));
+        if (!st.isFile()) continue;
+        count++;
+        if (!best || st.mtimeMs > best.mtime) best = { mtime: st.mtimeMs, size: st.size };
+      } catch {
+        // файл исчез или недоступен: пропускаем
+      }
+    }
+    if (!best) return { state: 'empty' as const };
+    return { state: 'ok' as const, count, latest: { at: new Date(best.mtime).toISOString(), ageHours: round1((now - best.mtime) / 3_600_000), sizeMb: mb(best.size) } };
   }
 
   private async collectHeavy() {
     const pool = this.prisma.pool;
     const q = async <T>(text: string): Promise<T[]> => (await withTimeout(pool.query(text))).rows as T[];
 
+    const t0 = performance.now();
     const ok = await withTimeout(pool.query('SELECT 1')).then(() => true, () => false);
-    const connections = await safe('Не удалось узнать число подключений', async () => {
+    const rttMs = ok ? round1(performance.now() - t0) : null;
+    const connections = await safe('pg_stat_activity', async () => {
       const [r] = await q<{ used: number; max: number }>(`SELECT count(*)::int AS used, (SELECT setting::int FROM pg_settings WHERE name='max_connections') AS max FROM pg_stat_activity WHERE datname = current_database()`);
       return { available: true as const, used: r.used, max: r.max, usedPct: round1((r.used / r.max) * 100) };
     });
-    const size = await safe('Не удалось узнать размер базы', async () => {
+    const size = await safe('pg_database_size', async () => {
       const [r] = await q<{ bytes: string }>('SELECT pg_database_size(current_database())::bigint AS bytes');
       return { available: true as const, mb: mb(Number(r.bytes)) };
     });
-    const tables = await safe('Не удалось получить размеры таблиц', async () => {
-      const rows = await q<{ name: string; bytes: string }>(`SELECT c.relname AS name, pg_total_relation_size(c.oid)::bigint AS bytes FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY 2 DESC LIMIT 8`);
-      return { available: true as const, items: rows.map((r) => ({ name: r.name, mb: mb(Number(r.bytes)) })) };
-    });
-    const cacheHitPct = await safe('Не удалось узнать кэш базы', async () => {
-      const [r] = await q<{ hit: string; read: string }>('SELECT blks_hit::bigint AS hit, blks_read::bigint AS read FROM pg_stat_database WHERE datname = current_database()');
-      const hit = Number(r.hit);
-      const read = Number(r.read);
-      return hit + read > 0 ? round1((hit / (hit + read)) * 100) : 100;
-    });
-    const activity = await safe('Не удалось получить список текущих запросов', async () => {
-      const [r] = await q<{ long: number; blocked: number }>(`SELECT count(*) FILTER (WHERE state = 'active' AND now() - query_start > interval '30 seconds')::int AS long, count(*) FILTER (WHERE wait_event_type = 'Lock')::int AS blocked FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()`);
-      return { available: true as const, longQueries: r.long, blockedQueries: r.blocked };
-    });
-    const pgStatStatements = await safe('Не удалось проверить расширение', async () => {
-      const [r] = await q<{ on: boolean }>(`SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_stat_statements') AS on`);
-      return r.on;
-    });
-    const pushSubs = await safe('Не удалось посчитать подписки', async () => ({ available: true as const, total: await this.prisma.pushSubscription.count() }));
-
-    const qs = this.prisma.queryStats.snapshot(undefined, 15);
-    const byCount = [...qs.top].sort((a, b) => b.count - a.count).slice(0, 8);
-    const byTime = [...qs.top].sort((a, b) => b.count * b.avgMs - a.count * a.avgMs).slice(0, 8).map((t) => ({ ...t, totalMs: Math.round(t.count * t.avgMs) }));
-
-    return {
-      db: {
-        ok,
-        pool: { total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount, max: pool.options.max ?? 10 },
-        connections,
-        size,
-        tables,
-        cacheHitPct,
-        activity,
-        pgStatStatements,
-        qps: qs.perSec,
-        queries: { windowSec: qs.windowSec, byCount, byTime },
-      },
-      pushSubs,
-    };
+    return { db: { ok, rttMs, connections, size } };
   }
 }

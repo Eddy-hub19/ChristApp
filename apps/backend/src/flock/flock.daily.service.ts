@@ -8,6 +8,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { FLOCK_CONFIG } from './flock.config';
 import { FlockRubiesService } from './flock.rubies.service';
 import { dayKeyInZone, nextDayStartInZone, shiftDayKey } from './flock.time';
+import { backgroundTasks } from 'src/admin/background-tasks';
 
 const R = FLOCK_CONFIG.rubies;
 const D = FLOCK_CONFIG.dailyRecords;
@@ -68,7 +69,7 @@ export class FlockDailyService implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     void this.refreshStreak();
     void this.closePendingDays();
-    this.timer = setInterval(() => void this.closePendingDays(), SWEEP_MS);
+    this.timer = setInterval(backgroundTasks.track('flock-daily', SWEEP_MS, () => this.closePendingDays()), SWEEP_MS);
     this.timer.unref?.();
   }
 

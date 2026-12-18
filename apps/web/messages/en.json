@@ -3457,7 +3457,18 @@
       "load": "Load from storage",
       "unload": "Unload to storage",
       "resource": "Resource to load",
-      "cargo": "Cargo {n}/{max}"
+      "cargo": "Cargo {n}/{max}",
+      "open": "Cargo",
+      "title": "Handcart",
+      "level": "Level {n}",
+      "capNow": "Capacity {n}",
+      "capNext": "Next: {n}",
+      "maxLevel": "Maximum level",
+      "upgrade": "Upgrade cart",
+      "upgradeTo": "Upgrade to level {n}",
+      "driveToForge": "Drive the cart next to the forge",
+      "needMore": "Not enough resources in storage",
+      "needForge": "Build a forge first"
     },
     "title": "Sheep Kingdom",
     "tagline": "Build a kingdom together: gather, carry, build, and fend off the wolves",
@@ -4591,7 +4602,10 @@
       "noammo": "Out of arrows",
       "guard": "Lower the shield first",
       "held": "Someone is using the boats",
-      "stock": "Out of stock or limit reached"
+      "stock": "Out of stock or limit reached",
+      "lvl": "Available from cart level 2",
+      "carry": "Can't do this while carrying a chest",
+      "spot": "Can't put the chest down here"
     },
     "panel": {
       "useHint": "Tap the button to interact",
@@ -5034,6 +5048,62 @@
         "wait": "Connecting…",
         "fail": "Couldn't connect"
       }
+    },
+    "stash": {
+      "fill": "Fill level",
+      "amount": "Amount",
+      "put": "Put {n}",
+      "take": "Take {n}",
+      "putAll": "Put all available",
+      "takeAll": "Take all available",
+      "empty": "Empty",
+      "bagHave": "In backpack: {n}",
+      "storeHave": "In storage: {n}",
+      "lvlLock": "Available from cart level 2",
+      "noRoom": "No room",
+      "bagFull": "Backpack is full",
+      "nothingPut": "Nothing to put",
+      "modeBag": "Backpack",
+      "modeStore": "Storage",
+      "load": "Load {n}",
+      "unload": "Unload {n}",
+      "loadAll": "Load all possible",
+      "unloadAll": "Unload all"
+    },
+    "chest": {
+      "title": "Portable chest",
+      "hint": "Shared by the whole kingdom. Capacity {n}.",
+      "open": "Open",
+      "pick": "Pick up",
+      "place": "Put down",
+      "craft": "Craft portable chest",
+      "count": "Chests: {n}/{max}",
+      "craft_cap": "Chest limit reached",
+      "craft_poor": "Not enough resources in storage",
+      "craft_locked": "Iron is not open yet"
+    }
+  },
+  "promoRedeem": {
+    "row": "Redeem promo code",
+    "title": "Redeem promo code",
+    "placeholder": "Enter promo code",
+    "submit": "Redeem",
+    "close": "Close",
+    "done": "Great",
+    "success": "Reward received!",
+    "rubies": "{count, plural, one {ruby} other {rubies}}",
+    "emeralds": "{count, plural, one {emerald} other {emeralds}}",
+    "balance": "balance {count}",
+    "errors": {
+      "promo_not_found": "Promo code not found",
+      "promo_expired": "This promo code has expired",
+      "promo_already_used": "You have already used this promo code",
+      "promo_exhausted": "This promo code has reached its activation limit",
+      "promo_inactive": "This promo code is disabled",
+      "emerald_cap": "Your emerald balance is full, the reward can't be claimed right now",
+      "rate_limited": "Too many attempts, please wait a minute",
+      "network": "No connection, please try again",
+      "unknown": "Couldn't redeem the promo code, please try later"
     }
   }
 }

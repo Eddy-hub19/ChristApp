@@ -32,7 +32,6 @@ export default function SettingsSection() {
         </div>
       </div>
       <Card title={t("sys.audit")} flush>
-        <p className={cx(s.muted, s.small)} style={{ margin: 0, padding: "8px 14px" }}>{t("sys.auditNote")}</p>
         <QueryState loading={audit.isLoading} error={audit.isError} empty={!!audit.data && audit.data.items.length === 0} onRetry={() => void audit.refetch()} rows={4} />
         {audit.data && audit.data.items.length > 0 ? (
           <div className={s.tableWrap}>

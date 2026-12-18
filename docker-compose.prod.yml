@@ -57,10 +57,13 @@ services:
       <<: *database-url
       NODE_ENV: production
       PORT: '3001'
+      BACKUP_DIR: /backups
     volumes:
       - backend_uploads:/repo/apps/backend/uploads
       # cookies YouTube для импорта плейлистов (youtube-cookies.txt); папка с правом записи, yt-dlp обновляет файл
       - ./apps/backend/secrets:/repo/apps/backend/secrets
+      # папка с резервными копиями PostgreSQL: только чтение, админка показывает дату/размер/количество (содержимое не отдаётся)
+      - ${BACKUP_HOST_DIR:-./backups}:/backups:ro
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }

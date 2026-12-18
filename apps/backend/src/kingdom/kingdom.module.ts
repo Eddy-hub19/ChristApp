@@ -12,5 +12,6 @@ import { PrismaKingdomStore } from './kingdom.store';
   imports: [AuthModule, PrismaModule, FlockModule],
   controllers: [KingdomController],
   providers: [KingdomGateway, PrismaKingdomStore, KingdomShopService],
+  exports: [KingdomGateway],
 })
 export class KingdomModule {}

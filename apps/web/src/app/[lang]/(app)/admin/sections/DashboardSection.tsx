@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Bell, Castle, Search, Ticket } from "lucide-react";
 import { Link } from "@/i18n/navigation";
+import { adminOverviewBadgeQueryOptions } from "@/lib/queries/adminQueries";
 import { hubFetch, qs, type AnalyticsData, type DashboardData } from "@/lib/queries/adminHubQueries";
 import { AreaChart, Badge, Card, QueryState, Stat, ago, cx } from "../hub/ui";
 import s from "../hub/hub.module.scss";
@@ -15,12 +16,13 @@ export const analyticsQuery = (p: Record<string, string | number | undefined>) =
   staleTime: 60_000,
 });
 
-/** «Обзор»: счётчики из одного запроса, два графика за 30 дней, состояние сервисов, последние админ-события. Ничего тяжёлого. */
+/** «Обзор»: счётчики, два графика за 30 дней, общий статус сервисов, последние действия админов. */
 export default function DashboardSection() {
   const t = useTranslations("adminHub");
   const lang = useLocale();
   const dash = useQuery(dashboardQuery);
   const an = useQuery(analyticsQuery({ days: 30 }));
+  const health = useQuery(adminOverviewBadgeQueryOptions()).data;
   const d = dash.data;
   const loading = dash.isLoading;
   const quick = [
@@ -60,7 +62,6 @@ export default function DashboardSection() {
         <Stat label={t("dash.promoUses")} value={d?.promoUses} loading={loading} />
         <Stat label={t("dash.pushDevices")} value={d?.pushSubscriptions} loading={loading} />
         <Stat label={t("dash.announcements")} value={d?.announcements} loading={loading} />
-        <Stat label={t("dash.sessions")} value={undefined} sub={t("c.notCollected")} />
       </div>
 
       <div className={s.cols2}>
@@ -74,15 +75,11 @@ export default function DashboardSection() {
 
       <div className={s.cols2}>
         <Card title={t("dash.services")} actions={<Link href="/admin?tab=health" className={cx(s.btn, s.btnSm)}>{t("nav.health")}</Link>}>
-          <dl className={s.kv}>
-            <dt>{t("svc.backend")}</dt>
-            <dd>{dash.isError ? <Badge tone="bad">{t("svc.down")}</Badge> : d ? <Badge tone="ok">{t("svc.ok")}</Badge> : "…"}</dd>
-            <dt>{t("svc.db")}</dt>
-            <dd>{dash.isError ? <Badge tone="warn">{t("c.unavailable")}</Badge> : d ? <Badge tone="ok">{t("svc.ok")}</Badge> : "…"}</dd>
-            <dt>{t("svc.realtime")}</dt>
-            <dd>{d ? <Badge tone="ok">{t("svc.sockets", { count: d.online })}</Badge> : "…"}</dd>
-          </dl>
-          <p className={cx(s.muted, s.small)} style={{ margin: "10px 0 0" }}>{t("scope.note")}</p>
+          {health ? (
+            <Badge tone={health === "ok" ? "ok" : health === "warn" ? "warn" : "bad"}>{t(`health.status.${health}`)}</Badge>
+          ) : (
+            <span className={s.skeleton} style={{ width: 120, display: "block" }} />
+          )}
         </Card>
         <Card title={t("dash.recent")} flush>
           {d && d.recentAudit.length === 0 ? <div className={s.state}>{t("dash.noEvents")}</div> : null}

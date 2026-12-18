@@ -54,7 +54,6 @@ export default function KingdomsSection() {
         <Stat label={t("king.solo")} value={st?.solo} loading={stats.isLoading} />
         <Stat label={t("king.coop")} value={st?.coop} loading={stats.isLoading} />
         <Stat label={t("king.done")} value={st?.campaignDone} loading={stats.isLoading} />
-        <Stat label={t("king.avgSession")} value={undefined} sub={t("c.notCollected")} />
       </div>
 
       <div className={s.cols3}>

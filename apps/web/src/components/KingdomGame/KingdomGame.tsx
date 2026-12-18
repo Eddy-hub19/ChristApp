@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
@@ -30,7 +30,7 @@ import {
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
-import { CART, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
+import { CART_MAX_LEVEL, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
 import { CAMP, CAMPAIGN_DONE, CHAPTERS, DIALOGS, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, storeGraphics, type GraphicsMode } from "./kingdomGraphics";
@@ -46,6 +46,8 @@ import { activeAudioSources, disposeSound, playSfx, soundSettings, unlockSound, 
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
+import { KingdomStashHost, type StashApi } from "./KingdomStash";
+import { playGearAt } from "./kingdomChestSound";
 import KingdomCampPanel from "./KingdomCampPanel";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import styles from "./KingdomGame.module.scss";
@@ -115,7 +117,9 @@ interface Hud {
   /** Лодка: 0 нет кнопки, 1 сесть, 2 выйти. Рыбалка: 0 нет, 1 забросить, 2 ждём поклёвку, 3 клюёт. */
   boatBtn: number;
   fishBtn: number;
-  cart: { seat: "push" | "ride" | "leave"; role: "drive" | "swap" | null; cargo: number; pack: boolean; unload: boolean } | null;
+  cart: { seat: "push" | "ride" | "leave"; role: "drive" | "swap" | null; cargo: number; cap: number; level: number; pack: boolean; unload: boolean; forge: boolean; carrying: boolean } | null;
+  /** Переносной сундук рядом: id ближайшего на земле (0 нет), можно поднять / открыть / поставить свой. */
+  chest: { near: number; pick: boolean; open: boolean; place: boolean };
   carried: number;
   cap: number;
   partnerOnline: boolean;
@@ -148,7 +152,7 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -219,12 +223,16 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
     seat: me.cart ? "leave" : partner?.cart === 1 ? "ride" : "push",
     role: me.cart === 2 && partner?.cart !== 1 ? "drive" : me.cart === 1 && partner?.cart === 2 ? "swap" : null,
     cargo: w.cart.cargo.length,
-    pack: w.carried > 0 && w.cart.cargo.length < CART.cap,
+    cap: w.cartCap(),
+    level: w.cartLevel,
+    pack: w.carried > 0 && w.cart.cargo.length < w.cartCap(),
     unload: w.cart.cargo.length > 0 && w.cartAtStore() && w.stored < w.storeCap,
+    forge: w.cartAtForge(),
+    carrying: !!w.carriedChest,
   } : null;
   const wingsOn = w.vip && !!me?.wings && me.hp > 0;
-  const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit };
-  return { templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit && !w.carriedChest };
+  return { templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -330,6 +338,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const clientRef = useRef<KingdomClient | null>(null);
   const [panelSite, setPanelSite] = useState<number | null>(null);
+  /** Открытая панель хранилища: телега или id сундука. */
+  const [stash, setStash] = useState<"cart" | number | null>(null);
   const [campOpen, setCampOpen] = useState(false);
   const [henOpen, setHenOpen] = useState(false);
   const campOpRef = useRef({ op: "", at: -1e9 });
@@ -664,7 +674,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           world.onNote = onNote;
           world.onSfx = (n) => playSfx(n);
           world.onBeastSfx = (n, x, y) => playBeastAt(n, world, x, y);
-          world.onSfxAt = (n, x, y) => playSfxAt(n, world, x, y);
+          world.onSfxAt = (n, x, y) => { if (!playGearAt(n, world, x, y)) playSfxAt(n, world, x, y); };
           world.onCampSfx = (n, x, y) => playCampAt(n, world, x, y);
           world.onMountainSfx = (n, x, y) => playMountainAt(n, world, x, y);
           world.onAncientSfx = (n, x, y) => playAncientAt(n, world, x, y);
@@ -688,6 +698,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setSoloMode(w.mode === "solo");
           setHud(hudOf(world));
           setPanelSite(null);
+          setStash(null);
           setPhase("playing");
           setScreen("world");
           roomCodeRef.current = w.code;
@@ -962,6 +973,14 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     const id = setTimeout(() => setCampOpen(false), 350);
     return () => clearTimeout(id);
   }, [campOpen, hud.campNear]);
+  const getWorld = useCallback(() => worldRef.current, []);
+  const stashApi = useMemo<StashApi>(() => ({
+    cartPut: (code, n) => clientRef.current?.cart(n ? ["put", code, n] : ["put", code]),
+    cartTake: (code, n) => clientRef.current?.cart(n ? ["take", code, n] : ["take", code]),
+    chestPut: (id, code, n) => clientRef.current?.chest(n ? ["put", id, code, n] : ["put", id, code]),
+    chestTake: (id, code, n) => clientRef.current?.chest(n ? ["take", id, code, n] : ["take", id, code]),
+    use: (site, op, a, b) => clientRef.current?.use(site, op, a, b),
+  }), []);
   const onUse = useCallback((site: number, op: string, a?: string | number, b?: string | number) => clientRef.current?.use(site, op, a, b), []);
   const toggleSword = useCallback(() => {
     const w = worldRef.current;
@@ -1014,7 +1033,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     const c = clientRef.current;
     if (!w?.me || !c || !w.vip || !w.me.wings) return;
     if (w.me.flying) c.wings("down");
-    else if (w.wingsCdAt <= performance.now() && !w.me.boat && !w.me.cart) c.wings("up");
+    else if (w.wingsCdAt <= performance.now() && !w.me.boat && !w.me.cart && !w.carriedChest) c.wings("up");
     else playSfx("tap");
   }, []);
 
@@ -1674,7 +1693,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   );
 
   /** Панель здания или костра перекрывает низ экрана: контекстные действия прячем, чтобы кнопки не лезли поверх неё. */
-  const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0) || (henOpen && hud.henNear);
+  const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0) || (henOpen && hud.henNear) || (stash !== null && panelSite === null);
   const world = (
     <div className={`${styles.world} ${chatOpen && kb > 80 ? styles.kbUp : ""}`}>
       <canvas ref={canvasRef} className={styles.canvas} />
@@ -1941,7 +1960,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       {henOpen && hud.henNear && worldRef.current ? (
         <KingdomHenPanel world={worldRef.current} onGive={(res, n) => clientRef.current?.henGive(res, n)} onFix={(id) => clientRef.current?.henFix(id)} onStart={() => clientRef.current?.henStart()} onClose={() => setHenOpen(false)} />
       ) : null}
-      {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} onTrade={onTrade} onClose={() => setPanelSite(null)} /> : null}
+      {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} stash={stashApi} onTrade={onTrade} onClose={() => setPanelSite(null)} /> : null}
+
+      {stash !== null && panelSite === null ? <KingdomStashHost getWorld={getWorld} kind={stash === "cart" ? "cart" : "chest"} chestId={stash === "cart" ? 0 : stash} api={stashApi} emoji={RES_EMOJI} onClose={() => setStash(null)} /> : null}
 
       <div className={`${styles.dock} ${panelUp ? styles.dockPanel : ""} ${chatOpen ? styles.dockChat : ""}`}>
         {chatOpen ? null : (
@@ -2040,18 +2061,41 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             ) : null}
             {hud.cart ? (
               <>
-                <button type="button" className={styles.act} onClick={() => clientRef.current?.cart("seat")}>
+                <button type="button" className={styles.act} disabled={hud.cart.carrying} title={hud.cart.carrying ? t("use.carry") : undefined} onClick={() => clientRef.current?.cart("seat")}>
                   {t(`cart.${hud.cart.seat}`)}
                 </button>
                 {hud.cart.role ? (
-                  <button type="button" className={styles.act} onClick={() => hud.cart?.role && clientRef.current?.cart(hud.cart.role)}>
+                  <button type="button" className={styles.act} disabled={hud.cart.carrying} onClick={() => hud.cart?.role && clientRef.current?.cart(hud.cart.role)}>
                     {t(`cart.${hud.cart.role}`)}
+                  </button>
+                ) : null}
+                <button type="button" className={styles.act} aria-expanded={stash === "cart"} onClick={() => { playSfx("tap"); setPanelSite(null); setStash((v) => (v === "cart" ? null : "cart")); }}>
+                  🧺 {t("cart.open")}
+                </button>
+                {hud.cart.forge && hud.cart.level < CART_MAX_LEVEL ? (
+                  <button type="button" className={styles.act} onClick={() => { playSfx("tap"); setPanelSite(null); setStash("cart"); }}>
+                    ⚒️ {t("cart.upgrade")}
                   </button>
                 ) : null}
                 {hud.cart.pack ? <button type="button" className={styles.act} onClick={() => clientRef.current?.cart("pack")}>{t("cart.pack")}</button> : null}
                 {hud.cart.unload ? <button type="button" className={styles.act} onClick={() => onUse(SITE_STORAGE, "c-")}>{t("cart.unload")}</button> : null}
-                <span className={`${styles.act} ${styles.actInfo}`}>{t("cart.cargo", { n: hud.cart.cargo, max: CART.cap })}</span>
+                <span className={`${styles.act} ${styles.actInfo}`}>{t("cart.cargo", { n: hud.cart.cargo, max: hud.cart.cap })} · {t("cart.level", { n: hud.cart.level })}</span>
               </>
+            ) : null}
+            {hud.chest.open && typeof stash !== "number" ? (
+              <button type="button" className={styles.act} onClick={() => { playSfx("tap"); setPanelSite(null); setStash(hud.chest.near); }}>
+                🧰 {t("chest.open")}
+              </button>
+            ) : null}
+            {hud.chest.pick ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.chest(["pick", hud.chest.near]); }}>
+                ⬆️ {t("chest.pick")}
+              </button>
+            ) : null}
+            {hud.chest.place ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.chest(["place"]); }}>
+                ⬇️ {t("chest.place")}
+              </button>
             ) : null}
             {hud.gather ? (
               <button

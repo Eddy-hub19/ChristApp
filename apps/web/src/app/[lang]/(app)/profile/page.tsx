@@ -51,6 +51,7 @@ import { ProfileEditRow, SnowRow } from "@/components/ChatPrefs/ChatPrefsRows";
 import { canUseBubbleStyles } from "@/lib/bubbleStyles";
 import ChatLayoutSettings, { ChatLayoutRow } from "@/components/ChatPrefs/ChatLayoutSettings";
 import DesignBackgroundSettings, { DesignBackgroundRow } from "@/components/ChatPrefs/DesignBackgroundSettings";
+import PromoRedeemModal, { PromoRedeemRow } from "@/components/PromoRedeem/PromoRedeem";
 import { ChatBackgroundRow, FontRow } from "@/components/ChatPrefs/ChatPrefsRows";
 
 type PushPermissionState = NotificationPermission | "unsupported";
@@ -93,6 +94,7 @@ export default function ProfilePage() {
   const [chatLayoutOpen, setChatLayoutOpen] = useState(false);
   const [fontSettingsOpen, setFontSettingsOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
+  const [promoOpen, setPromoOpen] = useState(false);
   const [isClearingCache, setIsClearingCache] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [pushPermission, setPushPermission] =
@@ -157,7 +159,7 @@ export default function ProfilePage() {
   }, [user]);
 
   const subScreenOpenRef = useRef(false);
-  subScreenOpenRef.current = bubbleSettingsOpen || chatLayoutOpen || designBgOpen || bgSettingsOpen || fontSettingsOpen || howOpen;
+  subScreenOpenRef.current = bubbleSettingsOpen || chatLayoutOpen || designBgOpen || bgSettingsOpen || fontSettingsOpen || howOpen || promoOpen;
 
   const pushStatusQuery = useQuery({
     queryKey: pushStatusQueryKey(user?.id),
@@ -808,6 +810,7 @@ export default function ProfilePage() {
                     <FontRow onOpen={() => setFontSettingsOpen(true)} />
                     <GoogleSettingsRow />
                     <AnalyticsSettingsRow />
+                    <PromoRedeemRow onOpen={() => setPromoOpen(true)} />
                     <OnboardingSettingsRow onOpen={() => setHowOpen(true)} />
                   </section>
 
@@ -847,6 +850,7 @@ export default function ProfilePage() {
       {designBgOpen ? <DesignBackgroundSettings onClose={() => setDesignBgOpen(false)} username={user?.username} /> : null}
       {bgSettingsOpen ? <ChatBackgroundSettings scope={{ kind: "default" }} onClose={() => setBgSettingsOpen(false)} /> : null}
       {fontSettingsOpen ? <FontSettings onClose={() => setFontSettingsOpen(false)} /> : null}
+      {promoOpen ? <PromoRedeemModal onClose={() => setPromoOpen(false)} /> : null}
       {howOpen ? <OnboardingSettings onClose={() => setHowOpen(false)} closeSettings={closeSettingsMenu} /> : null}
 
       {isNotificationsOpen ? (

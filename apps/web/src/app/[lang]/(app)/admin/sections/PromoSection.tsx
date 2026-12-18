@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { Check, Copy, Plus, Search, Trash2 } from "lucide-react";
+import { Check, Copy, Plus, Search, Trash2, Users } from "lucide-react";
 import { AdminHttpError } from "@/lib/queries/adminQueries";
-import { hubFetch, qs, type Paged, type PromoRow } from "@/lib/queries/adminHubQueries";
-import { Badge, Card, Confirm, Pager, QueryState, cx, shortDate, useDebounced } from "../hub/ui";
+import { hubFetch, qs, type Paged, type PromoRow, type PromoTotals, type PromoRedemptions } from "@/lib/queries/adminHubQueries";
+import { Badge, Card, Confirm, Drawer, Pager, Person, QueryState, cx, fmt, shortDate, useDebounced } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 
 const STATUSES = ["all", "active", "inactive", "expired", "exhausted"] as const;
@@ -30,12 +30,13 @@ export default function PromoSection() {
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<PromoRow | null>(null);
+  const [viewing, setViewing] = useState<PromoRow | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const q = useDebounced(search.trim());
 
   const list = useQuery({
     queryKey: ["admin-hub", "promo", { q, status, page }],
-    queryFn: () => hubFetch<Paged<PromoRow>>(`/admin/promo-codes${qs({ search: q, status: status === "all" ? "" : status, page, pageSize: PAGE_SIZE })}`),
+    queryFn: () => hubFetch<Paged<PromoRow> & { totals: PromoTotals }>(`/admin/promo-codes${qs({ search: q, status: status === "all" ? "" : status, page, pageSize: PAGE_SIZE })}`),
     placeholderData: keepPreviousData,
     staleTime: 15_000,
   });
@@ -104,6 +105,15 @@ export default function PromoSection() {
         </button>
       </div>
 
+      {list.data ? (
+        <div className={s.promoTotals}>
+          <span>{t("promo.codes")}: <b>{fmt(list.data.totals.codes)}</b></span>
+          <span>{t("promo.activations")}: <b>{fmt(list.data.totals.activations)}</b></span>
+          <span>{t("promo.issuedRubies")}: <b>{fmt(list.data.totals.rubies)}</b></span>
+          <span>{t("promo.issuedEmeralds")}: <b>{fmt(list.data.totals.emeralds)}</b></span>
+        </div>
+      ) : null}
+
       <Card flush>
         <QueryState loading={list.isLoading} error={list.isError} empty={!!list.data && list.data.items.length === 0} onRetry={() => void list.refetch()} />
         {list.data && list.data.items.length > 0 ? (
@@ -132,6 +142,7 @@ export default function PromoSection() {
                     <td className={cx(s.muted, s.ellipsis)}>{p.note}</td>
                     <td>
                       <span className={s.row} style={{ gap: 4, flexWrap: "nowrap", justifyContent: "flex-end" }}>
+                        <button type="button" className={cx(s.btn, s.btnIcon, s.btnSm)} onClick={() => setViewing(p)} aria-label={t("promo.view")} title={t("promo.view")}><Users size={13} aria-hidden /></button>
                         <button type="button" className={cx(s.btn, s.btnSm)} onClick={() => setDraft({ id: p.id, code: p.code, rewardType: p.rewardType, amount: String(p.amount), maxUses: p.maxUses === null ? "" : String(p.maxUses), expiresAt: p.expiresAt ? p.expiresAt.slice(0, 10) : "", note: p.note ?? "" })}>{t("c.edit")}</button>
                         <button type="button" className={cx(s.btn, s.btnSm)} disabled={toggle.isPending} onClick={() => toggle.mutate(p)}>{p.active ? t("promo.deactivate") : t("promo.activate")}</button>
                         <button type="button" className={cx(s.btnDanger, s.btnIcon, s.btnSm)} onClick={() => setRemoving(p)} aria-label={t("c.delete")}><Trash2 size={13} aria-hidden /></button>
@@ -145,7 +156,6 @@ export default function PromoSection() {
         ) : null}
         {list.data ? <Pager page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} /> : null}
       </Card>
-      <p className={cx(s.muted, s.small)} style={{ margin: 0 }}>{t("promo.note2")}</p>
       {toggle.error ? <p className={s.errText}>{msg(toggle.error)}</p> : null}
 
       {draft ? (
@@ -194,7 +204,53 @@ export default function PromoSection() {
         </div>
       ) : null}
 
+      <Drawer open={!!viewing} onClose={() => setViewing(null)} title={viewing ? <span className={s.mono} style={{ fontSize: 14, fontWeight: 600 }}>{viewing.code}</span> : null}>
+        {viewing ? <Redemptions promo={viewing} lang={lang} /> : null}
+      </Drawer>
+
       <Confirm open={!!removing} danger text={<>{removing ? t("promo.deleteConfirm", { code: removing.code }) : null}{remove.error ? <p className={s.errText}>{msg(remove.error)}</p> : null}</>} confirmLabel={t("c.delete")} busy={remove.isPending} onConfirm={() => removing && remove.mutate(removing)} onCancel={() => { setRemoving(null); remove.reset(); }} />
+    </>
+  );
+}
+
+/** Кто и когда активировал код; постранично, новые сверху. */
+function Redemptions({ promo, lang }: { promo: PromoRow; lang: string }) {
+  const t = useTranslations("adminHub");
+  const [page, setPage] = useState(1);
+  const q = useQuery({
+    queryKey: ["admin-hub", "promo", "redemptions", promo.id, page],
+    queryFn: () => hubFetch<PromoRedemptions>(`/admin/promo-codes/${promo.id}/redemptions${qs({ page, pageSize: 20 })}`),
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  });
+  return (
+    <>
+      <div className={s.promoTotals}>
+        <span>{t("promo.reward")}: <b>{promo.amount} {t(`promo.${promo.rewardType}`)}</b></span>
+        <span>{t("promo.uses")}: <b>{promo.uses}{promo.maxUses !== null ? ` / ${promo.maxUses}` : ""}</b></span>
+        <span>{t("promo.issued")}: <b>{fmt(promo.uses * promo.amount)} {t(`promo.${promo.rewardType}`)}</b></span>
+      </div>
+      <Card flush>
+        <QueryState loading={q.isLoading} error={q.isError} empty={!!q.data && q.data.items.length === 0} onRetry={() => void q.refetch()} rows={4} />
+        {q.data && q.data.items.length > 0 ? (
+          <div className={s.tableWrap}>
+            <table className={s.table}>
+              <thead>
+                <tr><th>{t("promo.who")}</th><th>{t("promo.when")}</th></tr>
+              </thead>
+              <tbody>
+                {q.data.items.map((r) => (
+                  <tr key={r.userId}>
+                    <td><Person id={r.userId} name={r.name ?? r.userId.slice(0, 8)} handle={r.handle ?? undefined} avatarUrl={r.avatarUrl} /></td>
+                    <td className={s.muted}>{new Date(r.at).toLocaleString(lang === "ua" ? "uk" : lang)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        {q.data ? <Pager page={page} pageSize={20} total={q.data.total} onPage={setPage} /> : null}
+      </Card>
     </>
   );
 }

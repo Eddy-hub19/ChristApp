@@ -48,8 +48,7 @@ export const queryKeys = {
   },
   admin: {
     members: () => ["admin", "members"] as const,
-    server: () => ["admin", "server"] as const,
-    cpuBenchmark: () => ["admin", "cpu-benchmark"] as const,
+    processes: () => ["admin", "processes"] as const,
     stats: (days: number) => ["admin", "stats", days] as const,
     announcements: () => ["admin", "announcements"] as const,
     whatsNewPopup: () => ["admin", "whatsNewPopup"] as const,

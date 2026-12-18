@@ -1162,6 +1162,33 @@ export const CART = {
   storeRange: 158,
 } as const;
 
+/** Уровни телеги (1-4): вместимость и цена улучшения до этого уровня (у 1-го - цена постройки CART.cost). Улучшение - в кузнице. */
+export const CART_LEVELS: readonly { cap: number; cost: Record<string, number> }[] = [
+  { cap: 30, cost: { w: 20, i: 5 } },
+  { cap: 45, cost: { w: 30, i: 10 } },
+  { cap: 60, cost: { w: 60, i: 25 } },
+  { cap: 90, cost: { w: 100, i: 50 } },
+];
+export const CART_MAX_LEVEL = CART_LEVELS.length;
+/** Вместимость телеги данного уровня (уровень вне диапазона прижимается). */
+export const cartCapOf = (level: number): number => CART_LEVELS[Math.min(CART_MAX_LEVEL, Math.max(1, Math.floor(level) || 1)) - 1].cap;
+/** С какого уровня можно забирать груз из телеги прямо в рюкзак (на 1-м - только выгрузка на склад). */
+export const CART_TAKE_LEVEL = 2;
+
+/** Переносной сундук: принадлежит королевству; делается на лесопилке из общего склада; не более max штук. */
+export const CHEST = {
+  cost: { w: 12, i: 3 } as Record<string, number>,
+  cap: 24,
+  max: 4,
+  /** Открыть, поднять, положить в него: не дальше от сундука. */
+  reach: 90,
+  /** Поставить: впереди овечки на столько. */
+  placeDist: 36,
+  /** Свободный круг вокруг места установки (до построек, воды и закрытых территорий) и расстояние до соседнего сундука. */
+  radius: 16,
+  gap: 44,
+} as const;
+
 export const BOAT = { speed: 150, turn: 3.2, cost: { w: 30, s: 8, f: 6 } as Record<string, number>, boardRange: 140, shoreRange: 150, passOffset: 34 } as const;
 export const ROD = { cost: { w: 4 } as Record<string, number> } as const;
 export const FISH = { range: 130, windowMs: 1500, moveCancel: 60 } as const;

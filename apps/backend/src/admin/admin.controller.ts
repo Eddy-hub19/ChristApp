@@ -32,10 +32,12 @@ import { describeDatabaseUrl, describeServerLocation } from 'src/prisma/db-info'
 import { ChatGateway } from 'src/chat/chat.gateway';
 import { FlockGateway } from 'src/flock/flock.gateway';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
+import { KingdomGateway } from 'src/kingdom/kingdom.gateway';
 import { PushService } from 'src/push/push.service';
 import { WatchPartyService } from 'src/watch-party/watch-party.service';
 import { AdminStatsService } from './admin-stats.service';
 import { AdminOverviewService } from './admin-overview.service';
+import { backgroundTasks } from './background-tasks';
 import { AdminAnnouncementsService } from './admin-announcements.service';
 import { isValidPromoCards, normalizePromoCards } from './promo-cards';
 import { normalizeAnnouncementHref, normalizeAnnouncementTitle } from './announcement-fields';
@@ -66,6 +68,7 @@ export class AdminController {
     private readonly stats: AdminStatsService,
     private readonly announcements: AdminAnnouncementsService,
     private readonly overviewService: AdminOverviewService,
+    private readonly kingdomGateway: KingdomGateway,
   ) {}
 
   private lastBroadcastAt = 0;
@@ -81,7 +84,33 @@ export class AdminController {
     if (this.overviewService.tooMany()) {
       throw new HttpException('overview_rate_limited', HttpStatus.TOO_MANY_REQUESTS);
     }
-    return this.overviewService.overview();
+    const [overview, usersOnline] = [await this.overviewService.overview(), this.chatGateway.getRealtimeStats()];
+    return { ...overview, realtime: { onlineUsers: usersOnline.onlineUsers, sockets: usersOnline.connectedSockets } };
+  }
+
+  /** Вкладка «Процессы»: фоновые задачи (когда запускались, чем закончились) и состояние игровых серверов. Только чтение. */
+  @Get('processes')
+  processes() {
+    const now = Date.now();
+    const tasks = backgroundTasks.snapshot().map((t) => ({
+      id: t.id,
+      intervalMs: t.intervalMs,
+      lastRunAt: t.lastRunAt ? new Date(t.lastRunAt).toISOString() : null,
+      nextRunAt: t.lastRunAt ? new Date(t.lastRunAt + t.intervalMs).toISOString() : null,
+      lastDurationMs: t.lastDurationMs,
+      lastError: t.lastOk === false ? t.lastError : null,
+      lastErrorAt: t.lastErrorAt ? new Date(t.lastErrorAt).toISOString() : null,
+      failures: t.failures,
+      status: t.lastRunAt === null ? 'pending' : t.lastOk === false ? 'error' : now - t.lastRunAt > t.intervalMs * 3 + 10_000 ? 'overdue' : 'ok',
+    }));
+    return {
+      generatedAt: new Date(now).toISOString(),
+      tasks,
+      games: {
+        flock: { arenas: this.flockGateway.getAdminStats().map((a) => ({ id: a.id, mode: a.mode, mapId: a.mapId, humans: a.humans, bots: a.bots, hz: a.hz, lateMs: a.load?.lateMs ?? null, mapChangesAt: a.mapChangesAt ?? null })), maps: this.flockGateway.mapAdmin() },
+        kingdoms: this.kingdomGateway.getStats(),
+      },
+    };
   }
 
   /** Стан сервера для вкладки «Процеси»: процес, хост, БД, реалтайм. */
@@ -112,8 +141,6 @@ export class AdminController {
           waiting: pool.waitingCount,
           max: pool.options.max ?? 10,
         },
-        /** Запити до БД за 5 хвилин: графік (запитів/с по 5 с) і топ-5 найчастіших. */
-        queries: this.prisma.queryStats.snapshot(),
         /** Де база (хост з DATABASE_URL: на цьому ж сервері чи ні) і де сервер (SERVER_PROVIDER / SERVER_REGION, за замовчуванням Hetzner). */
         location: {
           database: describeDatabaseUrl(),
