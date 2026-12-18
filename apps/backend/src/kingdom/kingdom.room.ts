@@ -71,6 +71,16 @@ import {
   ANCIENT_RUBBLE_MASK,
   ANCIENT_POINTS_MASK,
   TEMPLE_ENTRANCE,
+  TEMPLE_ZONE,
+  TEMPLE,
+  TEMPLE_PERIOD,
+  TEMPLE_PITS,
+  TEMPLE_CHESTS,
+  TEMPLE_GUARDS,
+  templeGuardCount,
+  pitAt,
+  TEMPLE_TRAPS,
+  trapState,
   discsSolved,
   plateAt,
   guardSpot,
@@ -138,7 +148,7 @@ import {
   type SiteDef,
 } from './kingdom.config';
 import { bedStage, herbSpots, mushroomSpots } from './kingdom.island';
-import { checkpointOf, cleanZone, explored, freshZones, interiorAt, type ZoneState } from './kingdom.interior';
+import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
 import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
@@ -593,6 +603,7 @@ export interface PersistedRoom {
   /** Золотые месторождения: [запас, мс до возврата следующей единицы] по местам `GOLD_SPOTS`; шахта открыта (1); плавильня: очередь, мс прогресса, готовые слитки. Нет в старых сохранениях. */
   gold?: [number, number][];
   mine?: number;
+  templeGuardClear?: boolean;
   /** Интерьерные зоны (шахта): [маска открытых участков, маска осмотренных точек] по зонам `INTERIORS`. Нет в старых сохранениях. */
   zn?: number[][];
   smelt?: { q: number; p: number; d: number };
@@ -882,6 +893,7 @@ export class KingdomRoom {
   static restore(p: PersistedRoom, rand?: () => number): KingdomRoom {
     const room = new KingdomRoom(p.seed, rand, p.mode === 'solo' ? 'solo' : 'coop');
     room.beasts = Number.isInteger(p.beasts) ? Math.max(0, p.beasts!) & 7 : 0;
+    room.templeGuardClear = p.templeGuardClear === true;
     room.zones = INTERIORS.map((d, i) => cleanZone(d, Array.isArray(p.zn) ? p.zn[i] : undefined));
     room.fort = Number.isInteger(p.fort) ? Math.max(0, p.fort!) & 15 : 0;
     room.setChapter(p.chapter);
@@ -1146,8 +1158,9 @@ export class KingdomRoom {
       herb: this.herbAt.some((t) => t > this.time) ? this.herbAt.map((t) => Math.max(0, Math.round(t - this.time))) : undefined,
       apoth: this.apoth.q.length || this.apoth.d.some((n) => n > 0) ? { q: this.apoth.q.map(([r, n]) => [r, n] as [number, number]), p: Math.round(this.apoth.p), d: [...this.apoth.d] } : undefined,
       gold: this.goldRes.some((r, i) => r < goldSpots()[i].cap) ? this.goldRes.map((r, i) => [r, r < goldSpots()[i].cap ? Math.max(1, Math.round(this.goldAt[i] - this.time)) : 0] as [number, number]) : undefined,
+      templeGuardClear: this.templeGuardClear || undefined,
       mine: this.mineOpen ? 1 : undefined,
-      zn: this.zones.some((z) => z[0] !== 1 || z[1] !== 0) ? this.zones.map((z) => [z[0], z[1]]) : undefined,
+      zn: this.zones.some((z) => z[0] !== 1 || z[1] !== 0) ? this.zones.slice(0, this.chapter >= 30 ? INTERIORS.length : 1).map((z) => [z[0], z[1]]) : undefined,
       smelt: this.smelt.q || this.smelt.d ? { q: this.smelt.q, p: Math.round(this.smelt.p), d: this.smelt.d } : undefined,
       lore: this.lore || undefined,
       anc: this.ancientTouched() ? { t: this.anc.t, r: this.anc.r, g: this.anc.g, gp: this.anc.gp, d: [...this.anc.d], p: this.anc.p, x: this.anc.x, f: this.anc.f } : undefined,
@@ -1613,7 +1626,9 @@ export class KingdomRoom {
     if (!insideRects(p.x, p.y, this.walk)) this.pullIn(p);
     if (!stunned && p.pw > 0) {
       const sp = C.speed * p.speedMul * p.pw * (p.guard ? SHIELD.speedMul : 1) * (dt / 1000);
-      [p.x, p.y] = moveWithin(this.walk, p.x, p.y, p.x + Math.cos(p.ang) * sp, p.y + Math.sin(p.ang) * sp);
+      const nx = p.x + Math.cos(p.ang) * sp;
+      const ny = p.y + Math.sin(p.ang) * sp;
+      if (!this.fallFromTempleBridge(p, nx, ny, T)) [p.x, p.y] = moveWithin(this.walk, p.x, p.y, nx, ny);
       this.posDirty = true;
     }
     // побудовані будівлі твердi: виштовхуємо (якщо виштовхування не виводить за межі території)
@@ -2433,10 +2448,10 @@ export class KingdomRoom {
   private stepAncientGuards(dt: number, T: number, here: Player[]) {
     const G = ANCIENT.guards;
     const A = this.anc;
-    const guards = () => this.cave.filter((m) => m.kind >= 2);
+    const guards = () => this.cave.filter((m) => m.slot === -1);
     if (A.t & 4) {
       if (this.agActive || guards().length) {
-        this.cave = this.cave.filter((m) => m.kind < 2);
+        this.cave = this.cave.filter((m) => m.slot !== -1);
         this.agActive = false;
       }
       return;
@@ -2447,10 +2462,8 @@ export class KingdomRoom {
       const n = guardCount(this.solo);
       for (let i = 0; i < n; i++) {
         const kind = G.kinds[i];
-        const D = kind === 2 ? G.golem : G.sentinel;
         const { x, y } = guardSpot(i);
-        const hp = Math.max(1, Math.ceil(D.hp * (this.solo ? G.hpSolo : 1)));
-        this.cave.push({ id: this.nextGuardMobId++, slot: -1, kind, x, y, hx: x, hy: y, hp, maxHp: hp, atkAt: T + 1200, face: 0, mode: 0, until: 0, tx: x, ty: y });
+        this.spawnStoneGuard(kind, x, y, -1, T);
       }
       this.agActive = true;
       this.dirty = true;
@@ -2458,7 +2471,7 @@ export class KingdomRoom {
       return;
     }
     if (here.length === 0) {
-      this.cave = this.cave.filter((m) => m.kind < 2);
+      this.cave = this.cave.filter((m) => m.slot !== -1);
       this.agActive = false;
       this.emit('Aa', 16, 0, 0);
       return;
@@ -2472,6 +2485,19 @@ export class KingdomRoom {
       this.emit('Aa', 11, 2, 0);
       return;
     }
+    this.stepStoneGuards(list, here, dt, T);
+  }
+
+  private spawnStoneGuard(kind: number, x: number, y: number, slot: number, T: number) {
+    const G = ANCIENT.guards;
+    const D = kind === 2 ? G.golem : G.sentinel;
+    const hp = Math.max(1, Math.ceil(D.hp * (this.solo ? G.hpSolo : 1)));
+    this.cave.push({ id: this.nextGuardMobId++, slot, kind, x, y, hx: x, hy: y, hp, maxHp: hp, atkAt: T + 1200, face: 0, mode: 0, until: 0, tx: x, ty: y });
+    this.dirty = true;
+  }
+
+  private stepStoneGuards(list: CaveMob[], here: Player[], dt: number, T: number) {
+    const G = ANCIENT.guards;
     for (const m of list) {
       const D = m.kind === 2 ? G.golem : G.sentinel;
       const step = (D.speed * dt) / 1000;
@@ -4705,6 +4731,10 @@ export class KingdomRoom {
   zones: ZoneState[] = freshZones();
   cave: CaveMob[] = [];
   private caveSent = false;
+  private templeGuardClear = false;
+  private templeGuardActive = false;
+  private templeTrapHits = new Map<Player, number[]>();
+  private templeSafe = new Map<Player, { x: number; y: number }>();
   private nextCaveId = 1;
   /** Когда место `CAVE_MOB.spawns[i]` снова может родить противника (0 - можно сразу). */
   private caveBack: number[] = CAVE_MOB.spawns.map(() => 0);
@@ -4737,7 +4767,7 @@ export class KingdomRoom {
       const id = typeof arg === 'number' && Number.isInteger(arg) ? arg : -1;
       const def = INTERIORS[id];
       if (!def) return 'bad';
-      if (this.chapter < def.chapter) return 'locked';
+      if (this.chapter < def.chapter || (def.needs === 'templeOpen' && !(this.anc.f & 2))) return 'locked';
       if (interiorAt(p.x, p.y) >= 0) return 'bad';
       if (p.boat || p.cart || p.flyUntil > 0) return 'locked';
       const E = def.entrance;
@@ -4753,6 +4783,7 @@ export class KingdomRoom {
       this.posDirty = true;
       this.emit('Zi', this.slotIndex(p), id, 1);
       if (id === 0) this.fireStory(DIALOG_MINE_ENTER);
+      if (id === TEMPLE_ZONE) this.fireStory(11);
       return 'ok';
     }
     const zone = interiorAt(p.x, p.y);
@@ -4765,6 +4796,7 @@ export class KingdomRoom {
       p.x = def.entrance.out.x + (this.slotIndex(p) === 0 ? -22 : 22);
       p.y = def.entrance.out.y;
       p.pw = 0;
+      this.templeSafe.delete(p);
       this.dirty = true;
       this.posDirty = true;
       this.emit('Zi', this.slotIndex(p), zone, 0);
@@ -4777,11 +4809,19 @@ export class KingdomRoom {
       if (!this.zoneOpen(zone, pt.section)) return 'locked';
       if (Math.hypot(p.x - pt.x, p.y - pt.y) > pt.r + def.reach) return 'far';
       if ((this.zones[zone][1] >> id) & 1) return 'ok';
+      if (zone === TEMPLE_ZONE) {
+        const result = this.inspectTemple(p, id);
+        if (result !== 'ok') return result;
+      }
       this.zones[zone][1] |= 1 << id;
       this.dirty = true;
       this.emit('Zp', zone, id);
+      if (def.sections.some((s) => s.gates?.some((g) => g.point === id))) this.refreshWalk();
+      const seen = this.zones[zone][1];
       for (const s of def.sections) {
-        if (s.open && s.open.kind === 'inspect' && s.open.point === id) this.openSection(zone, s.id);
+        const condition = s.open;
+        if (condition?.kind === 'inspect' && condition.point === id) this.openSection(zone, s.id);
+        if (condition?.kind === 'all' && condition.points.every((point) => seen & (1 << point))) this.openSection(zone, s.id);
       }
       return 'ok';
     }
@@ -4795,12 +4835,14 @@ export class KingdomRoom {
     this.refreshWalk();
     this.dirty = true;
     this.emit('Zo', zone, section);
+    if (zone === TEMPLE_ZONE && section === 4) this.fireStory(12);
     return true;
   }
 
   /** Игрок на контрольной точке/в зоне: триггеры участков, противники шахты (только пока в зоне есть игрок). */
   private stepInterior(dt: number, T: number) {
     const inside = this.players.filter((p) => p.online && interiorAt(p.x, p.y) >= 0);
+    this.stepTemple(dt, T, inside.filter((p) => interiorAt(p.x, p.y) === TEMPLE_ZONE));
     if (inside.length === 0) {
       if (this.cave.some((m) => m.kind < 2)) {
         this.cave = this.cave.filter((m) => m.kind >= 2);
@@ -4813,10 +4855,86 @@ export class KingdomRoom {
       for (const s of def.sections) {
         if (!s.open || s.open.kind !== 'trigger' || this.zoneOpen(def.id, s.id)) continue;
         const t = s.open;
-        if (inside.some((p) => p.deadUntil <= 0 && Math.hypot(p.x - t.x, p.y - t.y) <= t.r)) this.openSection(def.id, s.id);
+        if (inside.some((p) => p.deadUntil <= 0 && interiorAt(p.x, p.y) === def.id && Math.hypot(p.x - t.x, p.y - t.y) <= t.r)) this.openSection(def.id, s.id);
       }
     }
-    this.stepCave(dt, T, inside);
+    const mine = inside.filter((p) => interiorAt(p.x, p.y) === 0);
+    if (mine.length) this.stepCave(dt, T, mine);
+    else if (this.cave.some((m) => m.kind < 2)) this.cave = this.cave.filter((m) => m.kind >= 2);
+  }
+
+  private inspectTemple(p: Player, id: number): UseResult {
+    const seen = this.zones[TEMPLE_ZONE][1];
+    const prereqs: Record<number, number> = { 4: 1 << 3, 5: (1 << 3) | (1 << 4), 8: 1 << 7, 9: 1 << 7, 16: 1 << 15, 17: 1 << 15 };
+    const required = prereqs[id] ?? 0;
+    if ((seen & required) !== required) return 'locked';
+    if ((id === 12 || id === 13) && !this.templeGuardClear) return 'locked';
+    const loot = TEMPLE_CHESTS[id];
+    if (!loot) return 'ok';
+    const items = loot.flatMap(([code, count]) => Array<string>(count).fill(code));
+    const carry = Math.max(0, Math.min(items.length, this.capacity() - p.carry.length));
+    if (items.length - carry > Math.max(0, this.storeCap() - this.storeTotal())) return 'cap';
+    p.carry.push(...items.slice(0, carry));
+    for (const item of items.slice(carry)) this.setStore(item, (this.store[item] ?? 0) + 1);
+    this.posDirty = true;
+    return 'ok';
+  }
+
+  private fallFromTempleBridge(p: Player, nx: number, ny: number, T: number): boolean {
+    if (interiorAt(p.x, p.y) !== TEMPLE_ZONE) return false;
+    if (!TEMPLE_PITS.some((r) => p.x >= r.x0 - 22 && p.x <= r.x1 + 22 && p.y >= r.y0 && p.y <= r.y1)) {
+      this.templeSafe.set(p, { x: p.x, y: p.y });
+    }
+    if (!insideRects(nx, ny, this.walk) || !pitAt(nx, ny)) return false;
+    const cp = this.templeSafe.get(p) ?? checkpointOf(INTERIORS[TEMPLE_ZONE], this.zones[TEMPLE_ZONE][0]);
+    this.hurtPlayer(p, Math.min(TEMPLE.fallDmg, p.hp - 1), T, p.x, p.y, true);
+    p.x = cp.x;
+    p.y = cp.y;
+    p.pw = 0;
+    this.emit('Zi', this.slotIndex(p), TEMPLE_ZONE, 2, p.x, p.y);
+    return true;
+  }
+
+  private stepTemple(dt: number, T: number, inside: Player[]) {
+    const def = INTERIORS[TEMPLE_ZONE];
+    const live = inside.filter((p) => p.deadUntil <= 0);
+    for (const p of this.templeSafe.keys()) if (!live.includes(p)) this.templeSafe.delete(p);
+    for (const p of this.templeTrapHits.keys()) if (!live.includes(p)) this.templeTrapHits.delete(p);
+    if (this.zoneOpen(TEMPLE_ZONE, 2) && live.length) {
+      for (const [i, trap] of TEMPLE_TRAPS.entries()) {
+        const phase = trapState(trap.off, T);
+        const before = trapState(trap.off, T - dt);
+        if (phase !== before && phase) this.emit(phase === 1 ? 'Tw' : 'Cr', trap.x, trap.y);
+        if (phase !== 2) continue;
+        const cycle = Math.floor((T + trap.off) / TEMPLE_PERIOD);
+        for (const p of live) {
+          const hits = this.templeTrapHits.get(p) ?? [];
+          if (hits[i] === cycle || Math.hypot(p.x - trap.x, p.y - trap.y) > trap.r) continue;
+          hits[i] = cycle;
+          this.templeTrapHits.set(p, hits);
+          this.hurtPlayer(p, TEMPLE.trapDmg, T, trap.x, trap.y, true);
+        }
+      }
+    }
+    if (this.templeGuardClear || !this.zoneOpen(TEMPLE_ZONE, 3)) return;
+    const here = live.filter((p) => p.deadUntil <= 0 && sectionAt(def, p.x, p.y) === 3);
+    const guards = this.cave.filter((m) => m.slot === -2);
+    if (this.templeGuardActive && guards.length === 0) {
+      this.templeGuardActive = false;
+      this.templeGuardClear = true;
+      this.dirty = true;
+    } else if (here.length === 0) {
+      this.cave = this.cave.filter((m) => m.slot !== -2);
+      this.templeGuardActive = false;
+    } else if (!this.templeGuardActive) {
+      if (!here.some((p) => p.x >= TEMPLE_GUARDS.awakeX)) return;
+      const count = templeGuardCount(this.solo);
+      for (let i = 0; i < count; i++) {
+        const { x, y } = TEMPLE_GUARDS.spots[i];
+        this.spawnStoneGuard(TEMPLE_GUARDS.kinds[i], x, y, -2, T);
+      }
+      this.templeGuardActive = true;
+    } else this.stepStoneGuards(guards, here, dt, T);
   }
 
   /** Пещерные противники: рождаются на открытых участках, пока медведь жив; крыса бежит и кусает, летучая мышь пикирует и отлетает. */
@@ -7059,6 +7177,10 @@ export class KingdomRoom {
         return this.riddlesSolved();
       case 'decipher':
         return this.anc.f & 1 ? 1 : 0;
+      case 'templeStage':
+        return this.zoneOpen(TEMPLE_ZONE, g.section) ? 1 : 0;
+      case 'crown':
+        return 0;
       case 'temple':
         return this.anc.f & 2 ? 1 : 0;
       case 'trade':
@@ -7289,7 +7411,7 @@ export class KingdomRoom {
       apoth: this.apothRow(),
       gold: this.goldRows(),
       mo: this.mineOpen ? 1 : 0,
-      zn: this.zones.map((z) => [z[0], z[1]]),
+      zn: this.zones.slice(0, this.chapter >= 30 ? INTERIORS.length : 1).map((z) => [z[0], z[1]]),
       smelt: this.smeltRow(),
       hn: this.henRow(),
       an: this.ancRow(),

@@ -1,5 +1,7 @@
 {
-  "vipBadge": { "label": "You're VIP" },
+  "vipBadge": {
+    "label": "You're VIP"
+  },
   "nav": {
     "music": "Music",
     "bible": "Bible",
@@ -3527,9 +3529,6 @@
       "wingsFly": "Take off",
       "wingsLand": "Land",
       "wingsCd": "Wings are resting",
-      "wingsFly": "Take off",
-      "wingsLand": "Land",
-      "wingsCd": "Wings are resting",
       "shieldDown": "Stow shield",
       "arrows": "Arrows: {n}",
       "autoOn": "Auto-gather: on",
@@ -3542,7 +3541,8 @@
       "zone": {
         "enter": "Enter mine",
         "exit": "Leave mine",
-        "inspect": "Inspect"
+        "inspect": "Inspect",
+        "templeEnter": "Enter the temple"
       },
       "boss": {
         "bear": "Lord of the Forest",
@@ -3809,6 +3809,10 @@
         "29": {
           "title": "Traces of the Vanished",
           "goal": "Find the ancient island, decipher the tablets and open the temple gate"
+        },
+        "30": {
+          "title": "Awakening of the Ancients",
+          "goal": "Explore the underground temple and discover what the ancients left behind."
         }
       },
       "goals": "Chapter tasks",
@@ -3924,7 +3928,14 @@
       "tablets": "Find three ancient tablets",
       "riddles": "Solve the ancient riddles",
       "decipher": "Decipher the message",
-      "temple": "Open the temple entrance"
+      "temple": "Open the temple entrance",
+      "templeStage1": "Explore the first hall",
+      "templeStage2": "Activate the ancient mechanisms",
+      "templeStage3": "Cross the hall of traps",
+      "templeStage4": "Defeat the temple sentries",
+      "templeStage5": "Open the Guardian’s hall",
+      "beast3": "Defeat the Ancient Guardian",
+      "crown": "Recover the Ancient Crown"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4003,7 +4014,14 @@
       "tablets": "Three tablets: clear the rockfall with a pickaxe (level 1+), restore the machine with its three gears and defeat the stone guards on the square.",
       "riddles": "Discs: copy the symbols from the fresco in order. Plates: the order is carved on the pillar by the temple. Machine: find three gears and put them in.",
       "decipher": "Bring the tablets to the altar in the east court (the discs must be solved) and press Decipher.",
-      "temple": "Walk up to the temple gate and press Open the gate: the plates in front of the temple must be solved."
+      "temple": "Walk up to the temple gate and press Open the gate: the plates in front of the temple must be solved.",
+      "templeStage1": "Read the fresco before inspecting the statue.",
+      "templeStage2": "Activate the pedestals in the order shown on the fresco: sun, river, star.",
+      "templeStage3": "Cross the bridges when the warning lights fade, then activate the far gate.",
+      "templeStage4": "Defeat the sentries and operate the control beside their gate.",
+      "templeStage5": "Find the statue at the end of the central hall.",
+      "beast3": "Watch the warnings on the floor and use the room to dodge.",
+      "crown": "Look for the crown at the altar after the fight."
     },
     "done": {
       "allChapters": "All available chapters complete: {n} of {n}",
@@ -4151,6 +4169,16 @@
         "2": "A staircase runs underground. Cold air comes up from it, and light too, as if someone is waiting down there.",
         "3": "Keep your supplies and weapons ready: the underground temple is guarded by more than stone.",
         "4": "I will stay on the shore and write down everything you found. Go down when you are ready."
+      },
+      "templeEntry": {
+        "name": "Echo of the Ancients",
+        "1": "The first hall holds a clue. Look for the symbols the stonecutters left behind.",
+        "2": "Some slabs hide passages. Check the walls and floor as you go."
+      },
+      "templeHall": {
+        "name": "Echo of the Ancients",
+        "1": "The last of our guardians waits beyond this door.",
+        "2": "Keep your distance when the floor lights up. The temple itself will answer the Guardian."
       }
     },
     "interior": {
@@ -4167,6 +4195,33 @@
         "section3": "Bear cavern",
         "mob0": "Cave rat",
         "mob1": "Bat"
+      },
+      "temple": {
+        "section0": "First hall",
+        "section1": "Hall of mechanisms",
+        "section2": "Hall of traps",
+        "section3": "Sentries’ quarters",
+        "section4": "Central hall",
+        "section5": "Guardian’s hall",
+        "point0": "The fresco shows a sun, a river and a star. Follow that order in the hall of mechanisms.",
+        "point1": "The statue turns and reveals the passage to the mechanisms.",
+        "point2": "A second fresco shows the temple on the edge of a sea.",
+        "point3": "The sun pedestal lights up.",
+        "point4": "Water flows through the channels of the river pedestal.",
+        "point5": "The star unlocks the bridge chamber.",
+        "point6": "You opened a chest of stone and bandages.",
+        "point7": "A hidden floor tile slides aside.",
+        "point8": "You opened the supply chest.",
+        "point9": "Inscription: “Our first maps followed the rivers. Our last charts followed stars beyond the sea.”",
+        "point10": "The lever lifts the iron grille.",
+        "point11": "You opened a chest of iron and arrows.",
+        "point12": "The sentries are silent. The central hall is open.",
+        "point13": "You opened the guards’ supply chest.",
+        "point14": "The stone column bears the marks of long voyages.",
+        "point15": "A concealed stairway opens.",
+        "point16": "You opened the archivists’ supply chest.",
+        "point17": "Inscription: “The crown remembers the routes. The Guardian remembers its vow.”",
+        "point18": "The stone door opens into the Guardian’s hall."
       }
     },
     "storyDialog": {
@@ -4780,7 +4835,11 @@
       "close": "Close chat",
       "empty": "No messages yet",
       "placeholder": "Message…",
-      "typing": { "0": "Typing indicator: off", "1": "Typing indicator: dots", "2": "Typing indicator: live text (your partner sees your draft)" },
+      "typing": {
+        "0": "Typing indicator: off",
+        "1": "Typing indicator: dots",
+        "2": "Typing indicator: live text (your partner sees your draft)"
+      },
       "send": "Send",
       "unread": "Unread: {n}"
     },

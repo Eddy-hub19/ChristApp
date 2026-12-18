@@ -222,10 +222,10 @@ describe('Древний остров: территория, геометрия,
 });
 
 describe('Глава 29: кампания, диалоги', () => {
-  it('глава 29 в конце списка: цели, награда 190, CAMPAIGN_DONE после неё, улика берега', () => {
+  it('глава 29: цели, награда 190, улика берега', () => {
     const c = CHAPTERS[28];
     expect(c.id).toBe(29);
-    expect(CHAPTERS.length).toBe(29);
+    expect(CHAPTERS.length).toBe(30);
     expect(c.rubies).toBe(190);
     expect(c.goals).toEqual([{ kind: 'clue', id: 22 }, { kind: 'ruins' }, { kind: 'tablets', need: 3 }, { kind: 'riddles' }, { kind: 'decipher' }, { kind: 'temple' }]);
     expect(CHAPTERS[27].rubies).toBeLessThan(c.rubies);
@@ -236,7 +236,7 @@ describe('Глава 29: кампания, диалоги', () => {
   });
 
   it('диалоги дописаны в конец: расшифровка, храм, вывод; прежние не тронуты', () => {
-    expect(DIALOGS.slice(8).map((d) => [d.id, d.key, d.speaker])).toEqual([
+    expect(DIALOGS.slice(8, 11).map((d) => [d.id, d.key, d.speaker])).toEqual([
       [8, 'ancientDecipher', 'ancient'],
       [9, 'ancientTemple', 'ancient'],
       [10, 'ancientEnd', 'traveler'],
@@ -733,7 +733,7 @@ describe('Расшифровка послания и открытие храма
 });
 
 describe('Глава 29 целиком', () => {
-  it('прохождение по целям: улика, руины, таблички, загадки, расшифровка, ворота; награда один раз; глава 30 = CAMPAIGN_DONE', () => {
+  it('прохождение по целям: улика, руины, таблички, загадки, расшифровка, ворота; награда один раз; переход в главу 30', () => {
     const r = setup('coop');
     (r as any).statsDirty = false;
     const goals = CHAPTERS[28].goals;
@@ -774,7 +774,7 @@ describe('Глава 29 целиком', () => {
     expect(ACT(r, 'a', 'open')).toBe('ok');
     run(r, DT * 3);
     expect(r.chapter).toBe(30);
-    expect(r.chapter).toBe(CHAPTERS.length + 1);
+    expect(r.chapter).toBeLessThan(CHAPTERS.length + 1);
     const signals = r.drainSignals().filter((s) => s.kind === 'chapter' && s.chapter === 29);
     expect(signals.length).toBe(1);
     expect(r.rewardees[29].sort()).toEqual(['a', 'b']);

@@ -57,6 +57,7 @@ import {
   walkRects,
   moveFlying,
   INTERIORS,
+  TEMPLE_ZONE,
   checkpointOf,
   explored,
   freshZones,
@@ -1542,6 +1543,10 @@ export class KingdomWorld {
       const have = this.riddlesSolved();
       return { have, need: 3, done: have >= 3 };
     }
+    if (g.kind === "templeStage" || g.kind === "crown") {
+      const done = g.kind === "templeStage" && this.zoneOpen(TEMPLE_ZONE, g.section);
+      return { have: Number(done), need: 1, done };
+    }
     if (g.kind === "decipher" || g.kind === "temple") {
       const d = this.anc.f & (g.kind === "decipher" ? 1 : 2) ? 1 : 0;
       return { have: d, need: 1, done: !!d };
@@ -2007,7 +2012,7 @@ export class KingdomWorld {
     if (here < 0) {
       if (p.cart || p.flying) return null;
       for (const d of INTERIORS) {
-        if (this.chapter < d.chapter) continue;
+        if (this.chapter < d.chapter || (d.needs === "templeOpen" && !this.templeOpen)) continue;
         if (Math.hypot(p.x - d.entrance.x, p.y - d.entrance.y) <= d.entrance.r + d.reach) return { kind: "enter", zone: d.id, point: -1 };
       }
       return null;
@@ -2729,7 +2734,7 @@ export class KingdomWorld {
         const def = INTERIORS[zone];
         if (pv && def && slot !== this.you) {
           // партнёр перенёсся: без «скольжения» через весь мир
-          const to = dir === 1 ? def.spawn : def.entrance.out;
+          const to = dir === 1 ? def.spawn : dir === 2 ? { x: Number(e[4]), y: Number(e[5]) } : def.entrance.out;
           pv.x = to.x;
           pv.y = to.y;
           pv.track = new Track();
@@ -2737,6 +2742,10 @@ export class KingdomWorld {
         }
         if (slot === this.you) {
           this.zoneFadeAt = now;
+          if (dir === 2) {
+            this.onBeastSfx?.("rockfall", Number(e[4]), Number(e[5]));
+            break;
+          }
           this.onNote?.({ kind: dir === 1 ? "zoneEnter" : "zoneExit", zone });
           if (dir === 1 && def) this.onBeastSfx?.("zoneEnter", def.spawn.x, def.spawn.y);
         }
@@ -2760,6 +2769,7 @@ export class KingdomWorld {
         const point = e[2] as number;
         if (this.zones[zone] && INTERIORS[zone]?.points[point]) {
           this.zones[zone][1] |= 1 << point;
+          if (INTERIORS[zone].sections.some((s) => s.gates?.some((g) => g.point === point))) this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
           const pt = INTERIORS[zone].points[point];
           this.onBeastSfx?.("inspect", pt.x, pt.y);
           this.onNote?.({ kind: "pointSeen", zone, point });
@@ -2768,6 +2778,9 @@ export class KingdomWorld {
       }
       case "Zb":
         this.onNote?.({ kind: "mineOpened" });
+        break;
+      case "Tw":
+        this.onBeastSfx?.("inspect", Number(e[1]), Number(e[2]));
         break;
       case "Cr": {
         this.onBeastSfx?.("rockfall", e[1] as number, e[2] as number);

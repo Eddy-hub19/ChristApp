@@ -34,7 +34,12 @@ export function interiorWalk(chapter: number, zones: readonly (readonly number[]
   for (const d of INTERIORS) {
     if (d.chapter > chapter) continue;
     const open = zones[d.id]?.[0] ?? 1;
-    for (const s of d.sections) if (s.id === 0 || (open >> s.id) & 1) for (const r of s.walk) out.push({ ...r });
+    const seen = zones[d.id]?.[1] ?? 0;
+    for (const s of d.sections) {
+      if (s.id !== 0 && !(open & (1 << s.id))) continue;
+      for (const r of s.walk) out.push({ ...r });
+      for (const gate of s.gates ?? []) if (seen & (1 << gate.point)) out.push({ ...gate.rect });
+    }
   }
   return out;
 }

@@ -16,7 +16,7 @@ function has(root: unknown, key: string): boolean {
   return typeof d === "string";
 }
 
-const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
+const goalKey = (g: GoalDef) => (g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
 /** Подсказка постройки со склада (ратуша) отдельная (зеркало hintKey в KingdomGame.tsx). */
 const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
 
@@ -69,6 +69,11 @@ function visibleKeys(): string[] {
   keys.push(...HEN_KEYS, ...ANCIENT_KEYS);
   for (const r of STORE_RES) keys.push(`res.${r.code}`);
   for (const k of TOOL_KEYS) keys.push(`tool.${k}`);
+  for (const d of INTERIORS) {
+    for (const p of d.points) keys.push(`interior.${d.key}.point${p.id}`);
+    for (const s of d.sections) keys.push(`interior.${d.key}.section${s.id}`);
+  }
+  keys.push("hud.zone.templeEnter");
   return keys;
 }
 

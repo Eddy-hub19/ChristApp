@@ -490,7 +490,7 @@ export class KingdomRenderer {
       if (!p || !p.online || interiorAt(p.x, p.y) !== def.id) continue;
       this.add(p.x + p.y + 2, 2, p.slot, p);
     }
-    for (const m of world.caveMobs.values()) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
+    for (const m of world.caveMobs.values()) if (interiorAt(m.x, m.y) === def.id) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
     if (world.beast && world.beast.type === 2) this.add(world.beast.x + world.beast.y + 3, 14, 0, null);
     this.overlays.length = 0;
     this.lights.length = 0;
@@ -2282,7 +2282,7 @@ export class KingdomRenderer {
             const pt = def.points[op.point];
             return { x: pt.x, y: pt.y };
           }
-          return { x: op.x, y: op.y };
+          if (op.kind === "trigger") return { x: op.x, y: op.y };
         }
       }
       if (world.beast) return { x: world.beast.x, y: world.beast.y };

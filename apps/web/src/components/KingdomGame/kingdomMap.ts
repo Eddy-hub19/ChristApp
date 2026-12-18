@@ -269,7 +269,9 @@ export type GoalDef =
   | { kind: "tablets"; need: number }
   | { kind: "riddles" }
   | { kind: "decipher" }
-  | { kind: "temple" };
+  | { kind: "temple" }
+  | { kind: "templeStage"; section: number }
+  | { kind: "crown" };
 /** Ресурсы помощи королевству курочек: дерево, камень, еда (любые съедобные коды), железо. */
 export type HenRes = "w" | "s" | "f" | "i";
 
@@ -376,6 +378,19 @@ export const CHAPTERS: readonly ChapterDef[] = [
     id: 29,
     rubies: 190,
     goals: [{ kind: "clue", id: 22 }, { kind: "ruins" }, { kind: "tablets", need: 3 }, { kind: "riddles" }, { kind: "decipher" }, { kind: "temple" }],
+  },
+  {
+    id: 30,
+    rubies: 300,
+    goals: [
+      { kind: "templeStage", section: 1 },
+      { kind: "templeStage", section: 2 },
+      { kind: "templeStage", section: 3 },
+      { kind: "templeStage", section: 4 },
+      { kind: "templeStage", section: 5 },
+      { kind: "beast", id: 3 },
+      { kind: "crown" },
+    ],
   },
 ];
 /** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра): считается от числа глав, этапы дописывают главы. */
@@ -1425,6 +1440,8 @@ export const DIALOGS: readonly DialogDef[] = [
   { id: 8, key: "ancientDecipher", speaker: "ancient", lines: 5 },
   { id: 9, key: "ancientTemple", speaker: "ancient", lines: 3 },
   { id: 10, key: "ancientEnd", speaker: "traveler", lines: 4 },
+  { id: 11, key: "templeEntry", speaker: "ancient", lines: 2 },
+  { id: 12, key: "templeHall", speaker: "ancient", lines: 2 },
 ];
 export const DIALOG_MAX = 30;
 export const DIALOG_TRAVELER = 0;
@@ -1444,7 +1461,8 @@ export const DIALOG_ANCIENT_END = 10;
 export interface InteriorSection {
   id: number;
   walk: readonly Rect[];
-  open: null | { kind: "trigger"; x: number; y: number; r: number } | { kind: "inspect"; point: number };
+  open: null | { kind: "trigger"; x: number; y: number; r: number } | { kind: "inspect"; point: number } | { kind: "all"; points: readonly number[] };
+  gates?: readonly { rect: Rect; point: number }[];
   checkpoint: { x: number; y: number };
   reverb: number;
 }
@@ -1468,35 +1486,172 @@ export interface InteriorDef {
   light: number;
   dark: number;
   reach: number;
+  needs?: "templeOpen";
 }
 export const INTERIOR_MAX = 8;
+export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
+export const TEMPLE_ZONE = 1;
 export const INTERIORS: readonly InteriorDef[] = [
   {
     id: 0,
-    key: "mine",
+    key: 'mine',
     chapter: 27,
     entrance: { ...MINE_ENTRANCE, out: { x: 2810, y: 1930 } },
     spawn: { x: 4270, y: 450 },
     exit: { x: 4236, y: 450, r: 54 },
     sections: [
+      // 0: у входа - рельсы, брошенная кирка, рычаг затвора
       { id: 0, walk: [{ x0: 4200, y0: 340, x1: 4640, y1: 560 }], open: null, checkpoint: { x: 4300, y: 450 }, reverb: 0.25 },
-      { id: 1, walk: [{ x0: 4620, y0: 410, x1: 4720, y1: 490 }, { x0: 4700, y0: 380, x1: 5120, y1: 520 }, { x0: 4840, y0: 500, x1: 4980, y1: 700 }, { x0: 5100, y0: 400, x1: 5320, y1: 500 }], open: { kind: "inspect", point: 1 }, checkpoint: { x: 4700, y: 450 }, reverb: 0.55 },
-      { id: 2, walk: [{ x0: 5300, y0: 410, x1: 5360, y1: 490 }, { x0: 5340, y0: 250, x1: 5800, y1: 700 }], open: { kind: "trigger", x: 5290, y: 450, r: 60 }, checkpoint: { x: 5380, y: 470 }, reverb: 0.85 },
-      { id: 3, walk: [{ x0: 5780, y0: 430, x1: 5880, y1: 530 }, { x0: 5860, y0: 290, x1: 6420, y1: 770 }], open: { kind: "inspect", point: 5 }, checkpoint: { x: 5900, y: 480 }, reverb: 1 },
+      // 1: тоннели с вагонетками; открывает рычаг затвора (точка 1)
+      { id: 1, walk: [{ x0: 4620, y0: 410, x1: 4720, y1: 490 }, { x0: 4700, y0: 380, x1: 5120, y1: 520 }, { x0: 4840, y0: 500, x1: 4980, y1: 700 }, { x0: 5100, y0: 400, x1: 5320, y1: 500 }], open: { kind: 'inspect', point: 1 }, checkpoint: { x: 4700, y: 450 }, reverb: 0.55 },
+      // 2: зал кристаллов с золотыми месторождениями; открывает проход, когда дойдёшь до обвалившейся крепи
+      { id: 2, walk: [{ x0: 5300, y0: 410, x1: 5360, y1: 490 }, { x0: 5340, y0: 250, x1: 5800, y1: 700 }], open: { kind: 'trigger', x: 5290, y: 450, r: 60 }, checkpoint: { x: 5380, y: 470 }, reverb: 0.85 },
+      // 3: каверна медведя; открывает лебёдка в конце зала (точка 5)
+      { id: 3, walk: [{ x0: 5780, y0: 430, x1: 5880, y1: 530 }, { x0: 5860, y0: 290, x1: 6420, y1: 770 }], open: { kind: 'inspect', point: 5 }, checkpoint: { x: 5900, y: 480 }, reverb: 1 },
     ],
     points: [
-      { id: 0, section: 0, x: 4380, y: 372, r: 72, kind: "tool" },
-      { id: 1, section: 0, x: 4590, y: 450, r: 72, kind: "lever" },
-      { id: 2, section: 1, x: 4910, y: 650, r: 72, kind: "cart" },
-      { id: 3, section: 1, x: 5030, y: 410, r: 72, kind: "drill" },
-      { id: 4, section: 2, x: 5430, y: 330, r: 72, kind: "journal" },
-      { id: 5, section: 2, x: 5710, y: 470, r: 72, kind: "lever" },
+      { id: 0, section: 0, x: 4380, y: 372, r: 72, kind: 'tool' },
+      { id: 1, section: 0, x: 4590, y: 450, r: 72, kind: 'lever' },
+      { id: 2, section: 1, x: 4910, y: 650, r: 72, kind: 'cart' },
+      { id: 3, section: 1, x: 5030, y: 410, r: 72, kind: 'drill' },
+      { id: 4, section: 2, x: 5430, y: 330, r: 72, kind: 'journal' },
+      { id: 5, section: 2, x: 5710, y: 470, r: 72, kind: 'lever' },
     ],
     light: 190,
     dark: 0.93,
     reach: 30,
   },
+  // Глава 30: подземный храм. Шесть последовательных участков (x 5600..8960, y 780..1270; не пересекаются ни с картой, ни с шахтой, вне разлива реки).
+  // Глава 30: подземный храм. Шесть последовательных участков (x 5600..8960, y 780..1270; не пересекаются ни с картой, ни с шахтой, вне разлива реки).
+  {
+    id: 1,
+    key: 'temple',
+    chapter: 30,
+    needs: 'templeOpen',
+    entrance: { ...TEMPLE_ENTRANCE, out: { x: 4830, y: 1492 } },
+    spawn: { x: 5660, y: 1075 },
+    exit: { x: 5626, y: 1075, r: 54 },
+    sections: [
+      // 0: первый зал: фрески и статуя; осмотреть все три - откроется зал механизмов
+      { id: 0, walk: [{ x0: 5600, y0: 960, x1: 6000, y1: 1190 }], open: null, checkpoint: { x: 5700, y: 1075 }, reverb: 0.5 },
+      // 1: зал механизмов: три кристальных постамента; тайная комната за скрытой плитой (точка 7)
+      {
+        id: 1,
+        walk: [{ x0: 5980, y0: 1040, x1: 6080, y1: 1110 }, { x0: 6060, y0: 940, x1: 6460, y1: 1210 }, { x0: 6200, y0: 820, x1: 6340, y1: 925 }],
+        gates: [{ rect: { x0: 6230, y0: 920, x1: 6310, y1: 946 }, point: 7 }],
+        open: { kind: 'all', points: [0, 1, 2] },
+        checkpoint: { x: 6110, y: 1075 },
+        reverb: 0.7,
+      },
+      // 2: коридор ловушек: плиты с шипами, пропасть с мостом, решётка (рычаг, точка 10); открывается, когда активированы все три постамента
+      {
+        id: 2,
+        walk: [{ x0: 6440, y0: 1040, x1: 6540, y1: 1110 }, { x0: 6520, y0: 990, x1: 6700, y1: 1160 }, { x0: 6680, y0: 990, x1: 6880, y1: 1160 }, { x0: 6860, y0: 990, x1: 7030, y1: 1160 }, { x0: 7050, y0: 990, x1: 7260, y1: 1160 }],
+        gates: [{ rect: { x0: 7028, y0: 990, x1: 7052, y1: 1160 }, point: 10 }],
+        open: { kind: 'all', points: [3, 4, 5] },
+        checkpoint: { x: 6560, y: 1075 },
+        reverb: 0.85,
+      },
+      // 3: покои стражей: открывается, когда дойдёшь до конца коридора; точка 12 - печать центрального зала (нужна победа над охраной)
+      { id: 3, walk: [{ x0: 7230, y0: 1040, x1: 7330, y1: 1110 }, { x0: 7300, y0: 930, x1: 7700, y1: 1220 }], open: { kind: 'trigger', x: 7250, y: 1075, r: 30 }, checkpoint: { x: 7320, y: 1075 }, reverb: 1 },
+      // 4: центральный зал: колонны, статуи, две пропасти с мостами; тайная комната за плитой (точка 15)
+      {
+        id: 4,
+        walk: [{ x0: 7680, y0: 1040, x1: 7780, y1: 1110 }, { x0: 7760, y0: 900, x1: 8300, y1: 1250 }, { x0: 8210, y0: 780, x1: 8290, y1: 860 }],
+        gates: [{ rect: { x0: 8220, y0: 856, x1: 8280, y1: 904 }, point: 15 }],
+        open: { kind: 'inspect', point: 12 },
+        checkpoint: { x: 7800, y: 1075 },
+        reverb: 1,
+      },
+      // 5: финальный зал: только вход, арена и алтарь (бой с хранителем - следующий этап); открывают врата (точка 18)
+      { id: 5, walk: [{ x0: 8280, y0: 1040, x1: 8380, y1: 1110 }, { x0: 8360, y0: 900, x1: 8960, y1: 1250 }], open: { kind: 'inspect', point: 18 }, checkpoint: { x: 8420, y: 1075 }, reverb: 1 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 5720, y: 975, r: 72, kind: 'fresco' },
+      { id: 1, section: 0, x: 5800, y: 1182, r: 72, kind: 'statue' },
+      { id: 2, section: 0, x: 5920, y: 975, r: 72, kind: 'fresco' },
+      { id: 3, section: 1, x: 6150, y: 968, r: 64, kind: 'pedestal' },
+      { id: 4, section: 1, x: 6260, y: 1198, r: 64, kind: 'pedestal' },
+      { id: 5, section: 1, x: 6380, y: 968, r: 64, kind: 'pedestal' },
+      { id: 6, section: 1, x: 6430, y: 1195, r: 40, kind: 'chest' },
+      { id: 7, section: 1, x: 6190, y: 958, r: 50, kind: 'slab' },
+      { id: 8, section: 1, x: 6245, y: 838, r: 40, kind: 'chest' },
+      { id: 9, section: 1, x: 6310, y: 838, r: 40, kind: 'lore' },
+      { id: 10, section: 2, x: 7000, y: 1002, r: 60, kind: 'lever' },
+      { id: 11, section: 2, x: 7005, y: 1148, r: 40, kind: 'chest' },
+      { id: 12, section: 3, x: 7640, y: 1075, r: 72, kind: 'seal' },
+      { id: 13, section: 3, x: 7660, y: 950, r: 40, kind: 'chest' },
+      { id: 14, section: 4, x: 7830, y: 935, r: 72, kind: 'statue' },
+      { id: 15, section: 4, x: 8240, y: 925, r: 50, kind: 'slab' },
+      { id: 16, section: 4, x: 8265, y: 805, r: 40, kind: 'chest' },
+      { id: 17, section: 4, x: 8225, y: 800, r: 36, kind: 'lore' },
+      { id: 18, section: 4, x: 8262, y: 1075, r: 72, kind: 'gate' },
+    ],
+    light: 200,
+    dark: 0.95,
+    reach: 30,
+  },
 ];
+
+// ------------------------------------------------------------------------------------------------ глава 30: подземный храм
+
+/**
+ * Подземный храм (интерьер 1). Маски зоны хранят открытые участки и осмотренные точки.
+ * Сервер и клиент используют одинаковые функции для цикла ловушек и геометрии пропастей.
+ * Зеркало: TEMPLE в kingdomMap.ts.
+ */
+export const TEMPLE = {
+  id: 1,
+  chapter: 30,
+  /** Урон в половинках сердец. Падение оставляет не меньше одного. */
+  trapDmg: 2,
+  fallDmg: 1,
+  /** Цикл ловушки: покой, предупреждение (вспышка символа ~1 с), шипы (мс); период = сумма. */
+  trap: { idleMs: 2400, teleMs: 1000, activeMs: 800 },
+} as const;
+export const TEMPLE_PERIOD = TEMPLE.trap.idleMs + TEMPLE.trap.teleMs + TEMPLE.trap.activeMs;
+/** Плиты-ловушки (круглые, центр и радиус; сдвиг фазы `off` мс). Четыре пары перекрывают коридор по ширине. */
+export const TEMPLE_TRAPS: readonly { id: number; x: number; y: number; r: number; off: number }[] = [
+  { id: 0, x: 6610, y: 1032, r: 50, off: 0 },
+  { id: 1, x: 6610, y: 1118, r: 50, off: 0 },
+  { id: 2, x: 6930, y: 1032, r: 50, off: 1400 },
+  { id: 3, x: 6930, y: 1118, r: 50, off: 1400 },
+  { id: 4, x: 7080, y: 1032, r: 46, off: 2800 },
+  { id: 5, x: 7080, y: 1118, r: 46, off: 2800 },
+];
+/** Пропасти (падение) и мосты через них (безопасная полоса). Мост перекрывает пропасть по длине. */
+export const TEMPLE_PITS: readonly Rect[] = [
+  { x0: 6700, y0: 990, x1: 6860, y1: 1160 },
+  { x0: 7140, y0: 990, x1: 7210, y1: 1160 },
+  { x0: 7900, y0: 900, x1: 8010, y1: 1250 },
+  { x0: 8100, y0: 900, x1: 8180, y1: 1250 },
+];
+export const TEMPLE_BRIDGES: readonly Rect[] = [
+  { x0: 6700, y0: 1050, x1: 6860, y1: 1100 },
+  { x0: 7140, y0: 1050, x1: 7210, y1: 1100 },
+  { x0: 7900, y0: 1050, x1: 8010, y1: 1100 },
+  { x0: 8100, y0: 1050, x1: 8180, y1: 1100 },
+];
+/** Состояние ловушки в момент `t` (время комнаты, мс): 0 покой, 1 предупреждение, 2 шипы. */
+export function trapState(off: number, t: number): 0 | 1 | 2 {
+  const ph = (((t + off) % TEMPLE_PERIOD) + TEMPLE_PERIOD) % TEMPLE_PERIOD;
+  const T = TEMPLE.trap;
+  return ph < T.idleMs ? 0 : ph < T.idleMs + T.teleMs ? 1 : 2;
+}
+/** Точка над пропастью (не на мосту); `margin` расширяет пропасть (для безопасной позиции возврата). */
+export function pitAt(x: number, y: number, margin = 0): boolean {
+  for (const r of TEMPLE_PITS) {
+    if (x < r.x0 - margin || x > r.x1 + margin || y < r.y0 - margin || y > r.y1 + margin) continue;
+    if (TEMPLE_BRIDGES.some((b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1)) continue;
+    return true;
+  }
+  return false;
+}
+export const BOSS_ARENA = { x: 8660, y: 1075, r: 170 } as const;
+export const ALTAR = { x: 8660, y: 1075 } as const;
+export const BOSS_SPAWN = { x: 8790, y: 1075 } as const;
+
+
 export const CAVE_MOB = {
   hpSolo: 0.7,
   respawnMs: 45_000,
@@ -1548,7 +1703,12 @@ export function interiorWalk(chapter: number, zones: readonly (readonly number[]
   for (const d of INTERIORS) {
     if (d.chapter > chapter) continue;
     const open = zones[d.id]?.[0] ?? 1;
-    for (const s of d.sections) if (s.id === 0 || (open >> s.id) & 1) for (const r of s.walk) out.push({ ...r });
+    const seen = zones[d.id]?.[1] ?? 0;
+    for (const s of d.sections) {
+      if (s.id !== 0 && !(open & (1 << s.id))) continue;
+      for (const r of s.walk) out.push({ ...r });
+      for (const gate of s.gates ?? []) if (seen & (1 << gate.point)) out.push({ ...gate.rect });
+    }
   }
   return out;
 }
@@ -1667,7 +1827,6 @@ export function guardCount(solo: boolean): number {
 }
 export const ANCIENT_TABLETS = 3;
 export const ANCIENT_TABLETS_MASK = 7;
-export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
 export const TEMPLE_BODY = { x0: 4720, y0: 1325, x1: 4940, y1: 1420, gateHalf: 38 } as const;
 export function discsSolved(d: readonly number[]): boolean {
   return ANCIENT.discs.solution.every((v, i) => d[i] === v);

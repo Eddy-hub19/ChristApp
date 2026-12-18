@@ -3,7 +3,7 @@
  * заброшенные инструменты, завалы закрытых участков, пещерные противники и затемнение с фонарём. Всё детерминировано (без случайных чисел
  * в кадре) и рисуется «кусочками» с глубиной вместе с овечками и зверями.
  */
-import { GOLD_SPOTS, ISO_X, ISO_Y, interiorWalk, insideRects, rng, type InteriorDef, type Rect } from "./kingdomMap";
+import { TEMPLE_TRAPS, TEMPLE_BRIDGES, TEMPLE_PITS, ALTAR, BOSS_ARENA, trapState, GOLD_SPOTS, ISO_X, ISO_Y, interiorWalk, insideRects, rng, type InteriorDef, type Rect } from "./kingdomMap";
 import { ell, flame, post, prism, poly, WOOD, type Piece, type Cols } from "./kingdomFort";
 import { mineProps } from "./kingdomMountain";
 import type { CaveMobView, KingdomWorld } from "./kingdomWorld";
@@ -27,7 +27,57 @@ export interface MineLight {
 
 function openRects(world: KingdomWorld, def: InteriorDef): Rect[] {
   const all = interiorWalk(world.chapter, world.zones);
-  return all.filter((r) => def.sections.some((s) => s.walk.some((w) => w.x0 === r.x0 && w.y0 === r.y0 && w.x1 === r.x1 && w.y1 === r.y1)));
+  return all.filter((r) => def.sections.some((s) => [...s.walk, ...(s.gates ?? []).map((g) => g.rect)].some((w) => w.x0 === r.x0 && w.y0 === r.y0 && w.x1 === r.x1 && w.y1 === r.y1)));
+}
+
+function drawTempleFloor(c: CanvasRenderingContext2D, P: (x: number, y: number) => { X: number; Y: number }, z: number, world: KingdomWorld, def: InteriorDef, now: number) {
+  const line = (x0: number, y0: number, x1: number, y1: number, stroke: string, width: number) => {
+    const a = P(x0, y0);
+    const b = P(x1, y1);
+    c.strokeStyle = stroke;
+    c.lineWidth = width * z;
+    c.beginPath();
+    c.moveTo(a.X, a.Y);
+    c.lineTo(b.X, b.Y);
+    c.stroke();
+  };
+  for (const r of openRects(world, def)) {
+    for (let x = r.x0 + 36; x < r.x1; x += 36) line(x, r.y0, x, r.y1, "#26262c", 0.8);
+    for (let y = r.y0 + 36; y < r.y1; y += 36) line(r.x0, y, r.x1, y, "#26262c", 0.8);
+  }
+  for (const [i, bridge] of TEMPLE_BRIDGES.entries()) {
+    if (!world.zoneOpen(def.id, i < 2 ? 2 : 4)) continue;
+    const pit = TEMPLE_PITS[i];
+    poly(c, [P(pit.x0, pit.y0), P(pit.x1, pit.y0), P(pit.x1, pit.y1), P(pit.x0, pit.y1)], "#100e17");
+    poly(c, [P(bridge.x0, bridge.y0), P(bridge.x1, bridge.y0), P(bridge.x1, bridge.y1), P(bridge.x0, bridge.y1)], "#5e575d");
+    for (let x = bridge.x0 + 18; x < bridge.x1; x += 18) line(x, bridge.y0, x, bridge.y1, "#312b35", 1);
+    for (const y of [bridge.y0 + 3, bridge.y1 - 3]) {
+      line(bridge.x0, y, bridge.x1, y, "#838096", 3);
+      line(bridge.x0, y, bridge.x1, y, "#b09862", 1);
+    }
+  }
+  if (world.zoneOpen(def.id, 2)) {
+    for (const trap of TEMPLE_TRAPS) {
+      const phase = trapState(trap.off, world.srvNow(now));
+      const q = P(trap.x, trap.y);
+      ell(c, q.X, q.Y, trap.r * z, trap.r * z * 0.55, phase === 2 ? "#b43d36" : phase === 1 ? "#a46332" : "#292632");
+      for (let i = -2; i <= 2; i++) {
+        const x = q.X + i * 11 * z;
+        if (phase !== 2) ell(c, x, q.Y, 3 * z, 2 * z, phase ? "#ffcf70" : "#696477");
+        else poly(c, [{ X: x - 4 * z, Y: q.Y + 2 * z }, { X: x, Y: q.Y - 20 * z }, { X: x + 4 * z, Y: q.Y + 2 * z }], "#d2c8b9");
+      }
+    }
+  }
+  if (world.zoneOpen(def.id, 5)) {
+    const center = P(BOSS_ARENA.x, BOSS_ARENA.y);
+    c.strokeStyle = "#ad8055";
+    c.lineWidth = 2 * z;
+    for (const r of [78, 110, 180]) {
+      c.beginPath();
+      c.ellipse(center.X, center.Y, r * z, r * 0.58 * z, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
+  }
 }
 
 /** Проходы закрытых участков (первый прямоугольник): здесь вместо стены стоит завал/затвор. */
@@ -56,7 +106,8 @@ const DRIPS: readonly (readonly [number, number, number, number])[] = [
 export function drawMineFloor(c: CanvasRenderingContext2D, P: (x: number, y: number) => { X: number; Y: number }, z: number, world: KingdomWorld, def: InteriorDef, now: number) {
   const rects = openRects(world, def);
   const quad = (r: Rect, fill: string) => poly(c, [P(r.x0, r.y0), P(r.x1, r.y0), P(r.x1, r.y1), P(r.x0, r.y1)], fill);
-  for (const r of rects) quad(r, "#34302b");
+  for (const r of rects) quad(r, def.id === 1 ? "#464345" : "#34302b");
+  if (def.id === 1) drawTempleFloor(c, P, z, world, def, now);
   for (const r of rects) {
     const m = P((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
     const w = ((r.x1 - r.x0 + (r.y1 - r.y0)) * ISO_X) / 2;
@@ -323,6 +374,27 @@ function pointPiece(def: InteriorDef, id: number): Piece {
   return mk(pt.x, pt.y, 110, ({ c, P, z, now, world }) => {
     const p = P(pt.x, pt.y);
     const seen = world.pointSeen(def.id, id);
+    if (def.id === 1) {
+      if (!world.zoneOpen(def.id, pt.section)) return;
+      if ((id === 8 || id === 9) && !world.pointSeen(def.id, 7)) return;
+      if ((id === 16 || id === 17) && !world.pointSeen(def.id, 15)) return;
+      const stone = { l: "#514b57", r: "#34313c", t: "#817887", line: "#302a34" };
+      const color = seen ? "#74dbc6" : "#f8ba62";
+      if (pt.kind === "chest") {
+        prism(c, P, z, pt.x - 22, pt.y - 15, pt.x + 22, pt.y + 15, 0, 19, WOOD);
+        prism(c, P, z, pt.x - 22, pt.y - 15, pt.x + 22, pt.y + (seen ? -8 : 15), seen ? 29 : 19, 6, stone);
+        c.fillStyle = color;
+        c.fillRect(p.X - 3 * z, p.Y - 18 * z, 6 * z, 7 * z);
+      } else if (pt.kind === "slab") {
+        ell(c, p.X, p.Y, 13 * z, 6 * z, seen ? "#74dbc6" : "#655668");
+      } else {
+        const tall = pt.kind === "statue" || pt.kind === "seal" || pt.kind === "gate";
+        prism(c, P, z, pt.x - 16, pt.y - 12, pt.x + 16, pt.y + 12, 0, tall ? 49 : 24, stone);
+        if (tall) prism(c, P, z, pt.x - 8, pt.y - 8, pt.x + 8, pt.y + 8, 49, 19, stone);
+        ell(c, p.X, p.Y - (tall ? 56 : 27) * z, 5 * z, 3 * z, color);
+      }
+      return;
+    }
     ell(c, p.X + 3 * z, p.Y + 3 * z, 24 * z, 8 * z, "rgba(0,0,0,0.38)");
     switch (pt.kind) {
       case "tool": {
@@ -480,7 +552,7 @@ function gatePiece(def: InteriorDef, sec: number): Piece {
   const R = s.walk[0];
   const gx = (R.x0 + R.x1) / 2;
   const gy = (R.y0 + R.y1) / 2;
-  const isLever = s.open?.kind === "inspect";
+  const isLever = def.id === 1 || s.open?.kind === "inspect";
   return mk(gx, gy, 130, ({ c, P, z, now, world }) => {
     const openAt = world.sectionAt.get(`${def.id}:${sec}`);
     const t = openAt ? Math.min(1, (now - openAt) / 1500) : 0;
@@ -568,11 +640,27 @@ const cache = new Map<string, Piece[]>();
 /** Все кусочки зоны для текущего состояния участков (кэш по маске открытых участков). Отсортированы по глубине. */
 export function zonePieces(world: KingdomWorld, def: InteriorDef): Piece[] {
   const mask = world.zones[def.id]?.[0] ?? 1;
-  const key = `${def.id}:${mask}`;
+  const key = `${def.id}:${mask}:${def.id === 1 ? ((world.zones[1]?.[1] ?? 0) & ((1 << 7) | (1 << 10) | (1 << 15))) : 0}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const out: Piece[] = [];
   if (def.id === 0) out.push(...mineDecor(def));
+  else {
+    out.push(exitPiece(def), ...def.points.map((pt) => pointPiece(def, pt.id)));
+    for (const sec of def.sections) {
+      if (!world.zoneOpen(def.id, sec.id)) continue;
+      if (sec.id < 5) out.push(gatePiece(def, sec.id + 1));
+      for (const lamp of templeLamps(def, sec.id)) out.push(hangLamp(lamp.x, lamp.y, lamp.x));
+    }
+    if (world.zoneOpen(def.id, 5)) {
+      const { x, y } = ALTAR;
+      out.push(mk(x, y, 90, ({ c, P, z }) => {
+        const stone = { l: "#5c4c52", r: "#35313a", t: "#938077", line: "#29252b" };
+        prism(c, P, z, x - 32, y - 24, x + 32, y + 24, 0, 30, stone);
+        prism(c, P, z, x - 26, y - 20, x + 26, y + 20, 30, 13, stone);
+      }));
+    }
+  }
   out.push(...wallPieces(world, def));
   out.sort((a, b) => a.d - b.d);
   cache.set(key, out);
@@ -607,10 +695,21 @@ function mineDecor(def: InteriorDef): Piece[] {
   return out;
 }
 
+function templeLamps(def: InteriorDef, section: number) {
+  const r = def.sections[section].walk[section === 0 ? 0 : 1];
+  return [{ x: r.x0 + 35, y: r.y0 + 20 }, { x: r.x1 - 38, y: r.y1 - 22 }];
+}
+
 /** Источники света зоны (кроме игроков): кристаллы открытых участков, лампы, выход. */
 export function zoneLights(world: KingdomWorld, def: InteriorDef): MineLight[] {
   const out: MineLight[] = [{ x: def.exit.x + 4, y: def.exit.y, r: 170, k: 0.9, tint: "rgba(255,240,190,0.22)" }];
-  if (def.id !== 0) return out;
+  if (def.id === 1) {
+    for (const sec of def.sections) {
+      if (!world.zoneOpen(def.id, sec.id)) continue;
+      for (const lamp of templeLamps(def, sec.id)) out.push({ ...lamp, r: 170, k: 0.87, tint: "rgba(255,174,78,0.21)" });
+    }
+    return out;
+  }
   for (const [x, y, s, hue] of CRYSTALS) {
     const sec = x < 5300 ? 1 : x < 5800 ? 2 : 3;
     if (!world.zoneOpen(0, sec)) continue;

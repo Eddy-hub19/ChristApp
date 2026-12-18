@@ -582,7 +582,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "zoneEnter") say(t("toast.zoneEnter"));
       else if (n.kind === "zoneExit") say(t("toast.zoneExit"));
       else if (n.kind === "sectionOpen") say(t("toast.sectionOpen"));
-      else if (n.kind === "pointSeen") say(t(`interior.mine.point${n.point}`));
+      else if (n.kind === "pointSeen") say(t(`interior.${n.zone === 1 ? "temple" : "mine"}.point${n.point}`));
       else if (n.kind === "mineOpened") say(t("toast.mineOpened"));
       else if (n.kind === "gateOpen") say(t("toast.gateOpen"));
       else if (n.kind === "courtReached") say(t("toast.courtReached"));
@@ -1173,6 +1173,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (g.kind === "level") return t("goal.level", { name: t(`buildings.${SITES[g.site].type}`), n: g.level });
       if (g.kind === "tool") return t("goal.tool", { name: t(`tool.${TOOL_KEYS[g.tool]}`), n: g.level });
       if (g.kind === "stat") return t(`goal.stat_${g.key}`);
+      if (g.kind === "templeStage") return t(`goal.templeStage${g.section}`);
       if (g.kind === "beast") return t(`goal.beast${g.id}`);
       if (g.kind === "fort") return t(`goal.fort${g.bit}`);
       if (g.kind === "have") return t(`goal.have_${g.res}`);
@@ -1182,7 +1183,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     },
     [t],
   );
-  const goalKey = (g: GoalDef) => (g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
+  const goalKey = (g: GoalDef) => (g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
   /** Подсказка постройки ратуши особая: её строят у площадки через панель, а не доставкой. */
   const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
   const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;
@@ -1969,7 +1970,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                 }}
               >
                 <span aria-hidden>{hud.zoneBtn.kind === "inspect" ? "🔍" : hud.zoneBtn.kind === "enter" ? "⛏️" : "🚪"}</span>
-                <span>{t(`hud.zone.${hud.zoneBtn.kind}`)}</span>
+                <span>{t(hud.zoneBtn.zone === 1 && hud.zoneBtn.kind === "enter" ? "hud.zone.templeEnter" : `hud.zone.${hud.zoneBtn.kind}`)}</span>
               </button>
             ) : null}
             {hud.ferryBtn ? (

@@ -62,7 +62,7 @@ describe("campaign end depends on the chapter list", () => {
     expect(CAMPAIGN_DONE).toBe(CHAPTERS.length + 1);
     expect(CAMPAIGN_DONE).toBe(srv.CHAPTERS.length + 1);
     expect(isFinale()).toBe(CHAPTERS.length >= CAMPAIGN_TOTAL);
-    expect(isFinale()).toBe(false);
+    expect(isFinale()).toBe(true);
   });
 });
 

@@ -240,9 +240,9 @@ export class MountainSound {
       this.furnace = null;
     }
     // горный ветер на острове
-    if (onMountain(w)) {
+    if (onMountain(w) || w.myZone === 1) {
       this.wind ??= this.start("wind");
-      if (this.wind) this.drive(this.wind, 0.34 + 0.08 * Math.sin(now / 3200), 0);
+      if (this.wind) this.drive(this.wind, (w.myZone === 1 ? 0.17 : 0.34) + 0.045 * Math.sin(now / 3200), 0);
     } else if (this.wind) {
       this.stop(this.wind);
       this.wind = null;
