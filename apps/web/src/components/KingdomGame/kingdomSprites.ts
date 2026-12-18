@@ -1,4 +1,5 @@
 import { ANCIENT, HEN, MOUNTAIN, LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
+import { hipRoof } from "./kingdomBuild";
 import { mountainGround } from "./kingdomMountain";
 import { hensGround } from "./kingdomHens";
 import { ancientGround } from "./kingdomAncient";
@@ -151,6 +152,8 @@ interface HouseStyle {
   roofR: string;
   /** Запас места над крышей под башни и флаги (px). */
   extraTop?: number;
+  /** Своя крыша вместо плоской пирамиды (рисует и тени от карниза). */
+  roof?: (g: CanvasRenderingContext2D, cx: number, by: number, s: HouseStyle) => void;
 }
 
 /** Ізометричний будинок: основа - ромб (півширина a, піввисота b), дві стіни, двосхилий дах-піраміда. */
@@ -186,6 +189,8 @@ function house(style: HouseStyle, extra: Hook, over?: Hook): Sprite {
   g.closePath();
   g.fill();
   extra(g, cx, by, style);
+  if (style.roof) style.roof(g, cx, by, style);
+  else {
   // дах (виступає за стіни)
   const o = 8;
   const apex = [cx, by - h - roofH];
@@ -215,72 +220,9 @@ function house(style: HouseStyle, extra: Hook, over?: Hook): Sprite {
   g.moveTo(Bw[0], Bw[1]);
   g.lineTo(apex[0], apex[1]);
   g.stroke();
+  }
   over?.(g, cx, by, style);
   return { cv, ax: cx, ay: by + b * 0.55, k: 1 / SS };
-}
-
-export function houseSprite(): Sprite {
-  return house(
-    { a: 60, b: 30, h: 52, roofH: 46, wallL: "#f3e4c8", wallR: "#e2cba2", roofL: "#c8553d", roofR: "#a8412e" },
-    (g, cx, by, s) => {
-      // двері на правій стіні
-      g.fillStyle = "#6b4526";
-      g.beginPath();
-      g.moveTo(cx + 18, by + s.b * 0.7 + 0);
-      g.lineTo(cx + 34, by + s.b * 0.45);
-      g.lineTo(cx + 34, by + s.b * 0.45 - 24);
-      g.lineTo(cx + 18, by + s.b * 0.7 - 24);
-      g.closePath();
-      g.fill();
-      // віконце на лівій стіні
-      g.fillStyle = "#9fd4ee";
-      g.beginPath();
-      g.moveTo(cx - 40, by + 2);
-      g.lineTo(cx - 22, by + 12);
-      g.lineTo(cx - 22, by - 6);
-      g.lineTo(cx - 40, by - 16);
-      g.closePath();
-      g.fill();
-      g.strokeStyle = "#6b4526";
-      g.lineWidth = 1.6;
-      g.stroke();
-    },
-  );
-}
-
-export function storageSprite(): Sprite {
-  return house(
-    { a: 76, b: 38, h: 34, roofH: 34, wallL: "#d9b88a", wallR: "#c49c6c", roofL: "#7e8c9a", roofR: "#66747f" },
-    (g, cx, by, s) => {
-      // широкі ворота + дошки
-      g.fillStyle = "#7a5230";
-      g.beginPath();
-      g.moveTo(cx + 14, by + s.b * 0.8);
-      g.lineTo(cx + 54, by + s.b * 0.36);
-      g.lineTo(cx + 54, by + s.b * 0.36 - 24);
-      g.lineTo(cx + 14, by + s.b * 0.8 - 24);
-      g.closePath();
-      g.fill();
-      g.strokeStyle = "rgba(0,0,0,0.25)";
-      g.lineWidth = 1;
-      for (let i = 1; i < 5; i++) {
-        const t = i / 5;
-        g.beginPath();
-        g.moveTo(cx + 14 + 40 * t, by + s.b * 0.8 - 44 * t * 0.5 * 0.9);
-        g.lineTo(cx + 14 + 40 * t, by + s.b * 0.8 - 24 - 44 * t * 0.5 * 0.9);
-        g.stroke();
-      }
-      // бочка біля стіни
-      g.fillStyle = "#8a5a32";
-      g.beginPath();
-      g.ellipse(cx - 56, by + 20, 9, 12, 0, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = "#4b3018";
-      g.beginPath();
-      g.ellipse(cx - 56, by + 14, 9, 4, 0, 0, Math.PI * 2);
-      g.stroke();
-    },
-  );
 }
 
 /** Іконки ресурсів для рюкзака, чипів і підказок: код -> спрайт. */
@@ -840,39 +782,6 @@ export function bakerySprite(): Sprite {
       g.fillRect(cx + 18, by - s.h - s.roofH * 0.9 - 8, 12, 22);
       g.fillStyle = "#6b5040";
       g.fillRect(cx + 16, by - s.h - s.roofH * 0.9 - 11, 16, 5);
-    },
-  );
-}
-
-export function forgeSprite(): Sprite {
-  return house(
-    { a: 66, b: 33, h: 38, roofH: 26, wallL: "#7d8590", wallR: "#656c76", roofL: "#454b54", roofR: "#383d45" },
-    (g, cx, by, s) => {
-      // пылающий зев горна
-      const grd = g.createRadialGradient(cx + 28, by + 6, 2, cx + 28, by + 6, 24);
-      grd.addColorStop(0, "#fff3b0");
-      grd.addColorStop(0.5, "#f08a2c");
-      grd.addColorStop(1, "#7a2a10");
-      g.fillStyle = grd;
-      g.beginPath();
-      g.moveTo(cx + 12, by + s.b * 0.8);
-      g.lineTo(cx + 44, by + s.b * 0.44);
-      g.lineTo(cx + 44, by + s.b * 0.44 - 24);
-      g.lineTo(cx + 12, by + s.b * 0.8 - 24);
-      g.closePath();
-      g.fill();
-      // наковальня
-      g.fillStyle = "#2f343b";
-      g.beginPath();
-      g.roundRect(cx - 62, by + 26, 22, 8, 2);
-      g.fill();
-      g.fillRect(cx - 54, by + 32, 6, 8);
-    },
-    (g, cx, by, s) => {
-      g.fillStyle = "#4b5059";
-      g.fillRect(cx - 26, by - s.h - s.roofH * 0.8 - 12, 12, 26);
-      g.fillStyle = "#2f343b";
-      g.fillRect(cx - 28, by - s.h - s.roofH * 0.8 - 15, 16, 5);
     },
   );
 }
@@ -1873,7 +1782,11 @@ export function gardenSprite(): Sprite {
 /** Оружейная: каменный цоколь, деревянные стены с железными полосами, щит со скрещёнными мечами над входом, стойка с оружием, фонари и тёплые окна. */
 export function armorySprite(): Sprite {
   return house(
-    { a: 62, b: 31, h: 42, roofH: 28, wallL: "#a9794b", wallR: "#8b5d37", roofL: "#56627a", roofR: "#434e63" },
+    {
+      a: 62, b: 31, h: 42, roofH: 28, wallL: "#a9794b", wallR: "#8b5d37", roofL: "#56627a", roofR: "#434e63",
+      // крыша в стиле новых зданий: ряды сланцевой черепицы, толстый свес, тень карниза
+      roof: (g, cx, by, st) => hipRoof(g, { cx, by, a: st.a, b: st.b, h: st.h }, st.roofH, { light: "#6f7e9a", dark: "#4b5870", trim: "#2c3444", courses: 5, over: 8 }),
+    },
     (g, cx, by, s) => {
       const { a, b, h } = s;
       // точка на левой (L->B) и правой (B->R) стене: u 0..1 вдоль стены, z высота

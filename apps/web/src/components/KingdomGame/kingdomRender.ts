@@ -17,9 +17,10 @@ import { mountainPieces } from "./kingdomMountain";
 import { HenCrowd, henPieces } from "./kingdomHens";
 import { ancientFlies, ancientFog, ancientPieces, ancientVisible, drawAncientGuard } from "./kingdomAncient";
 import { HEN_COUNT } from "./kingdomHenLayout";
+import { HOUSE_WINDOW, buildingFx, forgeSprite, hasLeveled, houseSprite, leveledSprite, storageSprite } from "./kingdomBuildings";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
+import { ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
@@ -33,15 +34,12 @@ import {
   marketSprite,
   castleSprite,
   farmSprite,
-  forgeSprite,
-  houseSprite,
   islandSprite,
   landingSprite,
   oreSprite,
   resIcon,
   rockSprite,
   sawmillSprite,
-  storageSprite,
   stumpSprite,
   towerSprite,
   treeSprite,
@@ -95,6 +93,14 @@ interface Assets {
   berries: Sprite[];
   berryBare: Sprite;
 }
+
+/** Здания, где копится продукция (дым и огонь «работают», пока склад не полон). */
+const PRODUCERS = new Set<BuildingType>(["sawmill", "farm", "bakery", "forge"]);
+/** У этих зданий ночной свет рисуют отдельные функции (окно дома, оружейная, аптека, плавильня, ратуша). */
+const OWN_NIGHT = new Set<BuildingType>(["house", "armory", "apothecary", "smelter", "townhall"]);
+
+/** Текстуры мягкого света по цвету (общие для всех зданий). */
+const GLOW_TEX = new Map<string, HTMLCanvasElement>();
 
 export interface RenderOpts {
   quality?: GraphicsQuality;
@@ -1011,14 +1017,15 @@ export class KingdomRenderer {
     c.restore();
   }
 
-  private spriteOfSite(A: Assets, type: BuildingType): Sprite {
-    return A.buildings[type];
+  /** Спрайт здания: у дома, кузницы и склада свой рисунок на каждом уровне (кэшируется в kingdomBuildings), у остальных один. */
+  private spriteOfSite(A: Assets, type: BuildingType, level = 1): Sprite {
+    return hasLeveled(type) ? leveledSprite(type, level) : A.buildings[type];
   }
 
   private site(world: KingdomWorld, A: Assets, id: number, now: number, built: boolean) {
     const def = SITES[id];
     const st = world.sites[id];
-    const spr = this.spriteOfSite(A, def.type);
+    const spr = this.spriteOfSite(A, def.type, built ? st.level : 1);
     const open = def.chapter <= world.chapter;
     const c = this.ctx;
     const z = this.zoom;
@@ -1031,6 +1038,7 @@ export class KingdomRenderer {
       const pop = st.builtAt && age < 600 ? 1 + 0.18 * Math.sin((age / 600) * Math.PI) : 1;
       this.sprite(spr, def.x, def.y, pop);
       if (def.type === "house" && world.nightK > 0.12) this.houseNight(world, id, X, Y, top, now);
+      if (hasLeveled(def.type)) this.buildingEffects(def.type, st.level, id, X, Y, pop, now, world, st.stock);
       if (def.type === "armory" && world.nightK > 0.12) this.armoryNight(world, X, Y, now);
       if (def.type === "apothecary" && world.nightK > 0.12) this.apothecaryNight(world, X, Y, now);
       if (def.type === "smelter") {
@@ -1990,6 +1998,147 @@ export class KingdomRenderer {
 
   /** Ночью в окне дома тёплый свет, а когда в доме спят - «z Z» над крышей. Рисуется после затемнения, поэтому светится. */
   /** Ночью оружейная светится: два фонаря на углах и окно, огонь чуть дрожит. */
+  /**
+   * Живые эффекты здания по точкам из реестра (kingdomBuildings): ночные окна и фонари, мерцание огня, лёгкий дым, флаги.
+   * Только для видимых зданий, без таймеров: фаза считается от времени кадра. В экономных режимах анимации меньше или нет.
+   */
+  private buildingEffects(type: BuildingType, level: number, id: number, X: number, Y: number, pop: number, now: number, world: KingdomWorld, stock: number) {
+    if (X < -140 || X > this.W + 140 || Y < -120 || Y > this.H + 280) return;
+    const fx = buildingFx(type, level);
+    if (!fx.windows && !fx.lamps && !fx.fire && !fx.smoke && !fx.flags) return;
+    const c = this.ctx;
+    const z = this.zoom * pop;
+    const q = this.quality;
+    const tier = q.decorFps >= 60 ? 2 : q.decorFps >= 30 ? 1 : 0;
+    const dn = tier === 2 ? now : Math.floor((now * q.decorFps) / 1000) * (1000 / q.decorFps);
+    const night = world.nightK;
+    const k = night > 0.12 ? Math.min(1, (night - 0.12) / 0.5) : 0;
+    // «работает»: у производственных зданий копится продукция, у плавильни идёт плавка
+    const working = PRODUCERS.has(type) ? stock < STOCK_CAP : type === "smelter" ? world.smelting() : false;
+    // у тех, у кого ночной свет рисуется отдельно (дом: окно 0 и сон; оружейная и пр.), не дублируем
+    const ownNight = OWN_NIGHT.has(type);
+
+    if (k > 0 && !ownNight && (fx.windows || fx.lamps)) {
+      this.lights.push(() => {
+        for (const w of fx.windows ?? []) {
+          const wx = X + w.dx * z;
+          const wy = Y + w.dy * z;
+          this.glow(wx, wy, 40 * z, "255,214,120", 0.5 * k);
+          this.windowGlass(wx, wy, (w.w ?? 11) / 2 * z, (w.h ?? 14) / 2 * z, w.face === "L" ? 1 : -1, `rgba(255,232,150,${0.95 * k})`);
+        }
+        for (const l of fx.lamps ?? []) this.lampGlow(X + l.dx * z, Y + l.dy * z, z, k, dn, id);
+      });
+    } else if (k > 0 && type === "house" && fx.windows && fx.windows.length > 1 || k > 0 && type === "house" && fx.lamps) {
+      this.lights.push(() => {
+        for (let i = 1; i < (fx.windows?.length ?? 0); i++) {
+          const w = fx.windows![i];
+          const wx = X + w.dx * z;
+          const wy = Y + w.dy * z;
+          this.glow(wx, wy, 30 * z, "255,214,120", 0.4 * k);
+          this.windowGlass(wx, wy, (w.w ?? 11) / 2 * z, (w.h ?? 14) / 2 * z, w.face === "L" ? 1 : -1, `rgba(255,232,150,${0.9 * k})`);
+        }
+        for (const l of fx.lamps ?? []) this.lampGlow(X + l.dx * z, Y + l.dy * z, z, k, dn, id);
+      });
+    }
+    if (fx.fire) {
+      // горн/печь: днём слабое мерцание у работающего здания, ночью заметное свечение
+      const base = (working ? 0.16 : 0.07) + 0.5 * k;
+      this.lights.push(() => {
+        for (const f of fx.fire!) {
+          const fl = tier === 0 ? 1 : 0.9 + 0.1 * Math.sin(dn / 90 + id) * Math.sin(dn / 53 + id * 2);
+          const fxp = X + f.dx * z;
+          const fyp = Y + f.dy * z;
+          const r = f.r * (1 + 0.8 * k) * z;
+          this.glow(fxp, fyp, r, "255,140,50", base * fl);
+        }
+      });
+    }
+    if (fx.smoke && tier > 0) {
+      const on = type === "house" || type === "apothecary" ? night > 0.1 || world.hour(now) < 9.5 : working;
+      if (on) {
+        const n = tier === 2 ? 3 : 2;
+        for (const s of fx.smoke) {
+          const sx = X + s.dx * z;
+          const sy = Y + s.dy * z;
+          for (let i = 0; i < n; i++) {
+            const ph = (dn / 3200 + i / n + id * 0.37) % 1;
+            const a = Math.min(1, ph * 6) * (1 - ph) * 0.55;
+            c.fillStyle = `rgba(${night > 0.3 ? "200,205,220" : "238,238,238"},${a})`;
+            c.beginPath();
+            c.arc(sx + (ph * 12 + Math.sin(dn / 700 + i + id) * 2.5) * z, sy - ph * 38 * z, (2.6 + ph * 6.5) * z, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+      }
+    }
+    if (fx.flags) {
+      for (const f of fx.flags) {
+        const len = (f.len ?? 18) * z;
+        const hgt = len * 0.5;
+        const fxp = X + f.dx * z;
+        const fyp = Y + f.dy * z;
+        const t = tier === 0 ? 0 : dn / 260 + id;
+        const seg = 4;
+        c.beginPath();
+        c.moveTo(fxp, fyp);
+        for (let i = 1; i <= seg; i++) c.lineTo(fxp + (len * i) / seg, fyp + Math.sin(t + i * 0.95) * 0.1 * len * (i / seg) + (i / seg) * 0.06 * len);
+        for (let i = seg; i >= 1; i--) c.lineTo(fxp + (len * i) / seg, fyp + hgt * (1 - 0.18 * (i / seg)) + Math.sin(t + i * 0.95) * 0.1 * len * (i / seg) + (i / seg) * 0.06 * len);
+        c.lineTo(fxp, fyp + hgt);
+        c.closePath();
+        c.fillStyle = f.color;
+        c.fill();
+        c.strokeStyle = "rgba(0,0,0,0.28)";
+        c.lineWidth = Math.max(1, 0.9 * z);
+        c.stroke();
+      }
+    }
+  }
+
+  /** Мягкое пятно света: один раз нарисованная текстура на цвет, дальше drawImage (дешевле градиента в каждом кадре). */
+  private glow(x: number, y: number, r: number, rgb: string, a: number) {
+    let t = GLOW_TEX.get(rgb);
+    if (!t) {
+      t = document.createElement("canvas");
+      t.width = t.height = 64;
+      const g = t.getContext("2d")!;
+      const gr = g.createRadialGradient(32, 32, 1, 32, 32, 32);
+      gr.addColorStop(0, `rgba(${rgb},1)`);
+      gr.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 64, 64);
+      GLOW_TEX.set(rgb, t);
+    }
+    const c = this.ctx;
+    c.globalAlpha = a;
+    c.drawImage(t, x - r, y - r, r * 2, r * 2);
+    c.globalAlpha = 1;
+  }
+
+  /** Светящееся стекло окна: параллелограмм по наклону стены (dir 1 - левая, -1 - правая). */
+  private windowGlass(x: number, y: number, hw: number, hh: number, dir: number, color: string) {
+    const c = this.ctx;
+    const sl = hw * 0.5 * dir;
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(x - hw, y - hh - sl);
+    c.lineTo(x + hw, y - hh + sl);
+    c.lineTo(x + hw, y + hh + sl);
+    c.lineTo(x - hw, y + hh - sl);
+    c.closePath();
+    c.fill();
+  }
+
+  /** Тёплое пятно фонаря у входа (лёгкое мерцание). */
+  private lampGlow(x: number, y: number, z: number, k: number, dn: number, id: number) {
+    const c = this.ctx;
+    const fl = 0.92 + 0.08 * Math.sin(dn / 170 + id * 1.7);
+    this.glow(x, y, 32 * z, "255,200,110", 0.6 * k * fl);
+    c.fillStyle = `rgba(255,236,170,${0.9 * k})`;
+    c.beginPath();
+    c.arc(x, y, 2 * z, 0, Math.PI * 2);
+    c.fill();
+  }
+
   private armoryNight(world: KingdomWorld, X: number, Y: number, now: number) {
     const z = this.zoom;
     if (X < -140 || X > this.W + 140 || Y < -80 || Y > this.H + 260) return;
@@ -2132,21 +2281,14 @@ export class KingdomRenderer {
     for (const r of world.residentsOf(id)) if (outdoorK(hour, r.id) < 0.05) asleep = true;
     this.lights.push(() => {
       const c = this.ctx;
-      const wx = X - 31 * z;
-      const wy = Y - 18.5 * z;
+      const wx = X + HOUSE_WINDOW.dx * z;
+      const wy = Y + HOUSE_WINDOW.dy * z;
       const g = c.createRadialGradient(wx, wy, 1, wx, wy, 46 * z);
       g.addColorStop(0, `rgba(255,214,120,${0.55 * k})`);
       g.addColorStop(1, "rgba(255,214,120,0)");
       c.fillStyle = g;
       c.fillRect(wx - 48 * z, wy - 48 * z, 96 * z, 96 * z);
-      c.fillStyle = `rgba(255,232,150,${0.95 * k})`;
-      c.beginPath();
-      c.moveTo(wx - 9 * z, wy + 2 * z);
-      c.lineTo(wx + 9 * z, wy + 11 * z);
-      c.lineTo(wx + 9 * z, wy - 7 * z);
-      c.lineTo(wx - 9 * z, wy - 16 * z);
-      c.closePath();
-      c.fill();
+      this.windowGlass(wx, wy, 5.6 * z, 7.2 * z, 1, `rgba(255,232,150,${0.95 * k})`);
       if (asleep) {
         const t = now / 900 + id;
         c.textAlign = "center";
