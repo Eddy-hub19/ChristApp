@@ -875,6 +875,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         if (stats && diagnosticsRef.current) {
           const r = renderer.performanceStats();
           const n = traffic?.take(stats.seconds);
+          // performance.memory есть только в Chromium; в Safari/WebKit строка просто не показывается.
+          const heap = (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory?.usedJSHeapSize;
           diagnosticsRef.current.textContent =
             `${stats.fps.toFixed(1)} FPS · ${stats.mean.toFixed(2)} ms · p95 ${stats.p95.toFixed(2)} ms · ↓${stats.missed}
 ` +
@@ -882,7 +884,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 ` +
             `${r.particles} FX · ${(r.cacheBytes / 1048576).toFixed(1)} MiB canvas · audio ${activeAudioSources()}
 ` +
-            (n ? `↓ ${n.rx.toFixed(1)} msg/s ${n.rxBytes.toFixed(0)} B/s · ↑ ${n.tx.toFixed(1)} msg/s ${n.txBytes.toFixed(0)} B/s` : "");
+            (n ? `↓ ${n.rx.toFixed(1)} msg/s ${n.rxBytes.toFixed(0)} B/s · ↑ ${n.tx.toFixed(1)} msg/s ${n.txBytes.toFixed(0)} B/s` : "") +
+            (heap ? `
+JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         }
       }
     };
