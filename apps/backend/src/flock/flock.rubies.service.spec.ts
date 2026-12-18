@@ -14,6 +14,9 @@ import {
   PREMIUM_SKIN_IDS,
   SPECIAL_FROM,
   isPaidSkin,
+  isSelectableSkin,
+  isLobbyHiddenSkin,
+  skinPriceOf,
 } from './flock.config';
 import { FlockRubiesService } from './flock.rubies.service';
 import { dayStartInZone } from './flock.time';
@@ -55,6 +58,8 @@ d('FlockRubiesService (БД)', () => {
   const hideSkins = () => {
     hidden.splice(0, hidden.length, 18, 19, 20, 21, 22, 23);
   };
+  // По умолчанию скрытых нет: тесты цен и покупок не зависят от текущего HIDDEN_SKINS в конфиге.
+  beforeEach(openSkins);
   afterEach(() => {
     hidden.splice(0, hidden.length, ...hiddenSaved);
   });
@@ -243,16 +248,19 @@ d('FlockRubiesService (БД)', () => {
   it('підміна скіна клієнтом: платний без покупки недоступний, куплений - доступний', async () => {
     const u = await makeUser();
     expect(await svc.canUseSkin(u.id, 0)).toBe(true);
-    expect(await svc.canUseSkin(u.id, FREE_SKINS - 1)).toBe(true);
-    expect(await svc.canUseSkin(u.id, FREE_SKINS)).toBe(false);
+    const ids = [...Array(NUM_SKINS).keys()].filter((i) => isSelectableSkin(i) && !isLobbyHiddenSkin(i));
+    // безкоштовні вибираються без покупки, платні - ні (склад задає конфіг, а не номер FREE_SKINS)
+    for (const id of ids.filter((i) => !isPaidSkin(i))) expect(await svc.canUseSkin(u.id, id)).toBe(true);
+    const PAID = ids.find((i) => isPaidSkin(i) && skinPriceOf(i) === C.rubies.skinPrice)!;
+    expect(await svc.canUseSkin(u.id, PAID)).toBe(false);
     expect(await svc.canUseSkin(u.id, NUM_SKINS - 1)).toBe(false);
     expect(await svc.canUseSkin(u.id, NUM_SKINS)).toBe(false);
     expect(await svc.canUseSkin(u.id, -1)).toBe(false);
     expect(await svc.canUseSkin(u.id, 1.5)).toBe(false);
-    await expect(svc.setSelectedSkin(u.id, FREE_SKINS)).rejects.toBeDefined();
+    await expect(svc.setSelectedSkin(u.id, PAID)).rejects.toBeDefined();
     await giveRubies('admin', u.id, C.rubies.skinPrice);
-    await svc.buySkin(u.id, FREE_SKINS);
-    expect(await svc.canUseSkin(u.id, FREE_SKINS)).toBe(true);
+    await svc.buySkin(u.id, PAID);
+    expect(await svc.canUseSkin(u.id, PAID)).toBe(true);
     // чужі покупки не рахуються
     const other = await makeUser();
     expect(await svc.canUseSkin(other.id, FREE_SKINS)).toBe(false);
@@ -466,12 +474,13 @@ d('FlockRubiesService (БД)', () => {
     await svc.markWhatsNewSeen(u.id, 10 ** 9);
     expect((await svc.getMe(u.id)).whatsNewSeen).toBe(1000);
   });
-  it('особливий скін: покупка за 40, списання, журнал і запис покупки з ціною 40', async () => {
+  it('особливий скін: покупка за ціну особливого скіна, списання, журнал і запис покупки', async () => {
     const u = await makeUser();
-    expect(C.rubies.specialSkinPrice).toBe(40);
-    await giveRubies('admin', u.id, 100);
+    const P = C.rubies.specialSkinPrice;
+    const P2 = skinPriceOf(LEGENDARY_SKIN_IDS[0] - 1);
+    await giveRubies('admin', u.id, P + P2 + 20);
     expect(await svc.buySkin(u.id, SPECIAL_FROM)).toEqual({
-      rubies: 60,
+      rubies: P2 + 20,
       skinId: SPECIAL_FROM,
     });
     expect(await svc.buySkin(u.id, LEGENDARY_SKIN_IDS[0] - 1)).toEqual({
@@ -481,29 +490,30 @@ d('FlockRubiesService (БД)', () => {
     const purchase = await prisma.flockSkinPurchase.findUnique({
       where: { userId_skinId: { userId: u.id, skinId: SPECIAL_FROM } },
     });
-    expect(purchase?.price).toBe(40);
+    expect(purchase?.price).toBe(P);
     const tx = await prisma.rubyTransaction.findFirst({
       where: { userId: u.id, skinId: SPECIAL_FROM },
     });
     expect(tx).toMatchObject({
-      delta: -40,
-      balanceAfter: 60,
+      delta: -P,
+      balanceAfter: P2 + 20,
       reason: RubyReason.SKIN_PURCHASE,
     });
     expect((await svc.getMe(u.id)).config).toMatchObject({
-      specialSkinPrice: 40,
+      specialSkinPrice: P,
       specialFrom: SPECIAL_FROM,
       totalSkins: NUM_SKINS,
     });
   });
 
-  it('особливий скін: нестача балансу (39 з 40) - not_enough з missing 1, нічого не змінюється', async () => {
+  it('особливий скін: нестача балансу (на 1 менше ціни) - not_enough з missing 1, нічого не змінюється', async () => {
     const u = await makeUser();
-    await giveRubies('admin', u.id, 39);
+    const P = C.rubies.specialSkinPrice;
+    await giveRubies('admin', u.id, P - 1);
     await expect(svc.buySkin(u.id, SPECIAL_FROM)).rejects.toMatchObject({
       response: { code: 'not_enough', missing: 1 },
     });
-    expect((await svc.getMe(u.id)).rubies).toBe(39);
+    expect((await svc.getMe(u.id)).rubies).toBe(P - 1);
     expect(await svc.ownedSkins(u.id)).toEqual([]);
     expect(
       await prisma.rubyTransaction.count({
@@ -520,7 +530,7 @@ d('FlockRubiesService (БД)', () => {
     }
     expect(await svc.canUseSkin(u.id, NUM_SKINS)).toBe(false);
     await expect(svc.setSelectedSkin(u.id, SPECIAL_FROM)).rejects.toBeDefined();
-    await giveRubies('admin', u.id, 40);
+    await giveRubies('admin', u.id, C.rubies.specialSkinPrice);
     await svc.buySkin(u.id, SPECIAL_FROM);
     expect(await svc.canUseSkin(u.id, SPECIAL_FROM)).toBe(true);
     expect(await svc.canUseSkin(u.id, SPECIAL_FROM + 1)).toBe(false);

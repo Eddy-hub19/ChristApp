@@ -81,7 +81,7 @@ function createEngine(c: AudioContext) {
   const ambient = c.createGain(), effects = c.createGain();
   ambient.connect(master);
   effects.connect(master);
-  return { c, master, ambient, effects, active: 0, abort: new AbortController(),
+  return { c, master, ambient, effects, active: 0, synths: 0, ambientSources: 0, abort: new AbortController(),
     cache: new Map<string, Promise<AudioBuffer | null>>() };
 }
 type Engine = ReturnType<typeof createEngine>;
@@ -142,6 +142,18 @@ export interface Voice {
   ended: boolean;
 }
 
+export function activeAudioSources() { return engine ? engine.active + engine.synths + engine.ambientSources : 0; }
+
+export function trackAmbientSource(source: AudioScheduledSourceNode, filter?: AudioNode) {
+  const e = engine;
+  if (!e || source.context !== e.c) return;
+  e.ambientSources++;
+  source.addEventListener("ended", () => {
+    e.ambientSources--;
+    filter?.disconnect();
+  }, { once: true });
+}
+
 export function audioReady() {
   return engine?.c.state === "running" && !document.hidden && soundOn();
 }
@@ -196,9 +208,8 @@ export async function sample(file: string, channel: Channel, loop: boolean, rate
 export function playSfx(name: Sfx, now = Date.now()) {
   if (!audioReady() || !soundSettings().effects || now - (last[name] ?? -1e9) < GAP[name]) return;
   last[name] = now;
-  if (engine && GEAR_SFX.includes(name) && engine.active < 8) {
-    // лук и щит: синтез прямо в канал эффектов
-    playGear(name as GearSfx, engine.c, engine.effects);
+  if (GEAR_SFX.includes(name)) {
+    playSynth((c, out) => playGear(name as GearSfx, c, out), 1, 0, name === "townhall" ? 2 : 0.75, true);
     return;
   }
   if (name === "forge") {
@@ -210,12 +221,31 @@ export function playSfx(name: Sfx, now = Date.now()) {
 }
 
 /** Синтезированный звук в канал эффектов с громкостью и панорамой (для позиционных звуков без файлов). */
-export function playSynth(draw: (c: AudioContext, out: AudioNode) => void, volume = 1, pan = 0) {
-  if (!engine || !audioReady() || !soundSettings().effects || engine.active >= 8 || volume < 0.01) return;
-  const c = engine.c, gain = c.createGain(), panner = c.createStereoPanner();
+export function playSynth(draw: (c: AudioContext, out: AudioNode) => void, volume = 1, pan = 0, seconds = 4.5, priority = false) {
+  const e = engine;
+  if (!e || !audioReady() || !soundSettings().effects || e.synths >= (priority ? 12 : 8) || volume < 0.01) return;
+  const { c } = e;
+  const gain = c.createGain();
   gain.gain.value = volume;
-  panner.pan.value = soundSettings().spatial ? pan : 0;
-  gain.connect(panner).connect(engine.effects);
+  const panner = soundSettings().spatial && Math.abs(pan) > 0.01 ? c.createStereoPanner() : null;
+  if (panner) {
+    panner.pan.value = pan;
+    gain.connect(panner).connect(e.effects);
+  } else gain.connect(e.effects);
+
+  // Тишина в конце эффекта освобождает всю одноразовую ветку по времени AudioContext.
+  const tail = c.createConstantSource();
+  tail.offset.value = 0;
+  tail.connect(gain);
+  e.synths++;
+  tail.onended = () => {
+    e.synths--;
+    tail.disconnect();
+    gain.disconnect();
+    panner?.disconnect();
+  };
+  tail.start();
+  tail.stop(c.currentTime + seconds);
   draw(c, gain);
 }
 

@@ -519,6 +519,7 @@ enum EmeraldReason {
   ACHIEVEMENT_EMERALD
   BACKGROUND_PURCHASE_EMERALD
   DOODLE_WIN
+  KINGDOM_WINGS_PURCHASE
 }
 
 /// Журнал смарагдів: тільки додавання рядків.
@@ -1002,13 +1003,53 @@ model KingdomReward {
   @@id([userId, key])
 }
 
-/// Покупки магазина «Королевства отары»: уровень скорости, телосложение. Одна строка на пользователя.
+/// Покупки магазина «Королевства отары». Одна строка на пользователя.
 model KingdomPerk {
-  userId   String @id
+  userId     String  @id
   /// Уровень скорости овечки: 0..3 (множитель в kingdom.shop.ts).
-  speedLvl Int    @default(0)
+  speedLvl   Int     @default(0)
   /// Телосложение: 0 обычная, 1 стройная, 2 крепкая (купленные телосложения в bodies).
-  body     Int    @default(0)
-  bodies   Int[]  @default([0])
-  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body       Int     @default(0)
+  bodies     Int[]   @default([0])
+  wingsOwned Boolean @default(false)
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Аудит административных операций (только изменяющие запросы /admin/*): кто, что и с каким результатом. Тела запросов не сохраняются.
+model AdminAuditLog {
+  id        String   @id @default(uuid())
+  actorId   String
+  actorName String
+  method    String   @db.VarChar(8)
+  path      String   @db.VarChar(200)
+  status    Int
+  createdAt DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+}
+
+/// Промокоды: награда (рубины или изумруды) выдаётся один раз на пользователя (PromoRedemption), общий лимит - maxUses.
+model PromoCode {
+  id          String    @id @default(uuid())
+  code        String    @unique @db.VarChar(32)
+  /// 'rubies' | 'emeralds'
+  rewardType  String    @db.VarChar(16)
+  amount      Int
+  maxUses     Int?
+  uses        Int       @default(0)
+  expiresAt   DateTime?
+  active      Boolean   @default(true)
+  note        String?   @db.VarChar(200)
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model PromoRedemption {
+  promoId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@id([promoId, userId])
+  @@index([userId])
 }

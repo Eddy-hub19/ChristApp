@@ -70,7 +70,10 @@ export function parseKingdomCode(raw: string | null | undefined): string | null 
 
 export interface KingdomShopState {
   rubies: number;
+  emeralds: number;
   vip: boolean;
+  wingsOwned: boolean;
+  wingsPrice: number;
   speedLvl: number;
   body: number;
   bodies: number[];
@@ -79,5 +82,6 @@ export interface KingdomShopState {
 }
 export const fetchKingdomShop = () => call<KingdomShopState>("/shop");
 export const buyKingdomSpeed = () => send<{ rubies: number; speedLvl: number }>("POST", "/shop/speed");
+export const buyKingdomWings = () => send<{ emeralds: number; wingsOwned: boolean }>("POST", "/shop/wings");
 export const buyKingdomBody = (body: number, select = false) => send<{ rubies?: number; body: number; bodies?: number[] }>("POST", "/shop/body", { body, select });
 export const buyKingdomSkin = (skin: number) => send<{ rubies: number; skinId: number }>("POST", "/shop/skin", { skin });

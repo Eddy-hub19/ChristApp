@@ -13,6 +13,8 @@ import { ARMORY, maxLevelOf } from "./kingdomMap";
 import { APOTHECARY, APOTHECARY_SITE, HERB, MEDICINES, MEDICINE_HEAL, STORE_CATEGORY, herbSpots } from "./kingdomMap";
 import { CAVE_BEAR, CAVE_MOB, DIALOGS, GOLD_SPOTS, INTERIORS, INTERIOR_MAX, checkpointOf, interiorAt, interiorWalk } from "./kingdomMap";
 import { CHAPTERS, LEGACY_NODE_COUNT, SITES, TERRITORIES, generateMap, insideRects, mapHash, moveWithin, nodeActive, scaled, screenToWorldAngle, siteCost, toIso, upgradeCost, villagersOf, walkRects } from "./kingdomMap";
+import { boatObstacles, landingGeom, openLandings } from "./kingdomMap";
+import { fenceGaps } from "./kingdomSprites";
 
 /** Те же числа, что в apps/backend kingdom.map.spec.ts: карта и данные должны совпадать с сервером. */
 const LEGACY_HASHES: Record<number, number> = {
@@ -20,6 +22,20 @@ const LEGACY_HASHES: Record<number, number> = {
 };
 
 describe("kingdomMap", () => {
+  it("синхронизирует действующие причалы и восстанавливает береговые заборы", () => {
+    for (let chapter = 1; chapter <= 30; chapter++) {
+      expect(openLandings(chapter)).toEqual(srvMap.openLandings(chapter));
+      expect(boatObstacles(chapter, true)).toEqual(srvMap.boatObstacles(chapter, true));
+    }
+    for (const l of openLandings(30)) {
+      const [a, b] = landingGeom(l).gap;
+      expect(fenceGaps(l.territory, true, true)).toContainEqual({ edge: l.edge, a, b });
+    }
+    for (const l of srv.RETIRED_LANDINGS) {
+      const gaps = fenceGaps(l.territory, true, true);
+      expect(gaps.some((g) => g.edge === l.edge && g.a <= l.at && l.at <= g.b)).toBe(false);
+    }
+  });
   it("старые узлы (0..57) как в MVP для любых seed - сохранённые королевства не меняются", () => {
     for (const [seed, hash] of Object.entries(LEGACY_HASHES)) expect(mapHash(generateMap(Number(seed)), LEGACY_NODE_COUNT)).toBe(hash);
   });

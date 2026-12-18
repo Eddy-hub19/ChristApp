@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
+import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
 import { canUseWebShare, copyText, shareInvite } from "@/lib/flockInviteShare";
@@ -30,8 +31,9 @@ import {
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
 import { CART, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
-import { CAMP, CAMPAIGN_DONE, CHAPTERS, DIALOGS, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, isMarketOpen, isNightHour, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { CAMP, CAMPAIGN_DONE, CHAPTERS, DIALOGS, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
+import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, storeGraphics, type GraphicsMode } from "./kingdomGraphics";
 import KingdomPortrait from "./KingdomPortrait";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
@@ -40,7 +42,7 @@ import { HenSound, playHenAt, playTradeSfx } from "./kingdomHenSound";
 import { AncientSound, playAncientAt } from "./kingdomAncientSound";
 import { TRADE_GOODS } from "./kingdomTrade";
 import KingdomHenPanel from "./KingdomHenPanel";
-import { disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
+import { activeAudioSources, disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
@@ -115,11 +117,6 @@ interface Hud {
   fishBtn: number;
   cart: { seat: "push" | "ride" | "leave"; role: "drive" | "swap" | null; cargo: number; pack: boolean; unload: boolean } | null;
   carried: number;
-  /** Игровые часы: номер дня, «ЧЧ:ММ», открыт ли рынок, ночь ли. */
-  day: number;
-  time: string;
-  market: boolean;
-  night: boolean;
   cap: number;
   partnerOnline: boolean;
   partnerName: string;
@@ -151,7 +148,7 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -215,9 +212,6 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
     });
   const partner = w.players.find((p) => p && p.slot !== w.you);
   const goals = (CHAPTERS[w.chapter - 1]?.goals ?? []).map((g) => w.goalProgress(g));
-  const hr = w.hour(now);
-  const hh = Math.floor(hr);
-  const clock = { day: w.day(now), time: `${String(hh).padStart(2, "0")}:${String(Math.floor((hr - hh) * 60)).padStart(2, "0")}`, market: isMarketOpen(hr), night: isNightHour(hr) };
   const fs = w.me ? w.fishing.get(w.me.slot) : undefined;
   const boatBtn = w.me && w.me.hp > 0 ? (w.me.boat ? (w.canLeave() ? 2 : 0) : w.canBoard() ? 1 : 0) : 0;
   const fishBtn = w.canFish() || fs ? (fs ? (fs.st === 2 ? 3 : 2) : 1) : 0;
@@ -230,7 +224,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   } : null;
   const wingsOn = w.vip && !!me?.wings && me.hp > 0;
   const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit };
-  return { ...clock, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  return { templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -283,14 +277,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     voiceRef.current?.setSettings(next);
   };
   const changeMix = (change: Partial<SoundSettings>) => setMix({ ...updateSound(change) });
-  const [clockHidden, setClockHidden] = useState(false);
-  useEffect(() => {
-    try {
-      setClockHidden(localStorage.getItem("kingdom.clockHidden") === "1");
-    } catch {
-      /* приватный режим */
-    }
-  }, []);
+  const [graphics, setGraphics] = useState<GraphicsMode>(readGraphics);
+  const graphicsRef = useRef(graphics);
+  const diagnosticsRef = useRef<HTMLPreElement | null>(null);
+  const [diagnostics] = useState(diagnosticsEnabled);
+  const [traffic] = useState(() => diagnostics ? new KingdomTraffic() : undefined);
+  const changeGraphics = (mode: GraphicsMode) => {
+    graphicsRef.current = mode;
+    setGraphics(mode);
+    storeGraphics(mode);
+  };
   useEffect(() => {
     setMix({ ...soundSettings() });
     setVoiceCfg({ ...voiceSettings() });
@@ -444,7 +440,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   };
   useHintRef.current = t("panel.useHint");
   const worldRef = useRef<KingdomWorld | null>(null);
-  const rendererRef = useRef<KingdomRenderer | null>(null);
   const guideRef = useRef<HTMLDialogElement | null>(null);
   const skinRef = useRef(0);
   const keysRef = useRef(new Set<string>());
@@ -655,6 +650,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         if (st.error) say(t(`voice.err.${st.error}`));
       });
       const c: KingdomClient = new KingdomClient({
+        traffic,
         url: `${getDirectApiOrigin()}/kingdom`,
         token,
         onWelcome: (w: WelcomeMsg, re: boolean) => {
@@ -776,7 +772,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       clientRef.current = c;
       action(c);
     },
-    [onNote, enqueueDialog, refreshWallet, reloadList, say, t],
+    [onNote, enqueueDialog, refreshWallet, reloadList, say, t, traffic],
   );
 
   const create = (mode: "solo" | "coop", name: string) => {
@@ -827,8 +823,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     const cv = canvasRef.current;
     if (!cv) return;
     const renderer = new KingdomRenderer(cv);
-    rendererRef.current = renderer;
-    const fit = () => renderer.resize(window.innerWidth, window.innerHeight, Math.min(2, window.devicePixelRatio || 1));
+    const releaseBackdrop = suspendAppBackground();
+    let clock = new GraphicsClock(graphicsRef.current);
+    const fit = () => renderer.resize(window.innerWidth, window.innerHeight, Math.min(QUALITY[clock.quality].dpr, window.devicePixelRatio || 1));
     fit();
     window.addEventListener("resize", fit);
     const ambience = new KingdomAmbience();
@@ -836,34 +833,72 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     const mountainSound = new MountainSound();
     const ancientSound = new AncientSound();
     const henSound = new HenSound();
-    const onVisible = () => visibilitySound();
-    document.addEventListener("visibilitychange", onVisible);
     let raf = 0;
     let lastHud = 0;
-    let lastFrame = 0;
+    let lastAudio = 0;
+    let lastHudKey = "";
     const loop = (now: number) => {
+      raf = 0;
+      if (document.hidden) return;
       raf = requestAnimationFrame(loop);
-      // 120 Гц (ProMotion): рисуем через кадр, 60 FPS достаточно и вдвое дешевле; порог ниже 16.7, чтобы джиттер 60 Гц не терял кадры
-      if (now - lastFrame < 12) return;
-      lastFrame = now;
+      if (graphicsRef.current !== clock.mode) {
+        clock = new GraphicsClock(graphicsRef.current);
+        fit();
+      }
       const w = worldRef.current;
-      if (w) {
-        w.showTyping = typeModeRef.current !== 0;
-        w.update(now);
+      if (!w || !clock.due(now)) return;
+      const start = performance.now();
+      const quality = clock.quality;
+      w.showTyping = typeModeRef.current !== 0;
+      w.update(now);
+      if (now - lastAudio >= 80) {
+        lastAudio = now;
         ambience.update(w, now);
         campSound.update(w, now);
         mountainSound.update(w, now);
         ancientSound.update(w, now);
         henSound.update(w, now);
-        renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current });
-        if (now - lastHud > 200) {
-          lastHud = now;
-          const next = hudOf(w);
-          setHud((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+      }
+      renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality] });
+      if (now - lastHud >= 200) {
+        lastHud = now;
+        const next = hudOf(w, now);
+        const key = JSON.stringify(next);
+        if (key !== lastHudKey) {
+          lastHudKey = key;
+          setHud(next);
+        }
+      }
+      if (clock.mode === "auto" || diagnostics) {
+        const stats = clock.record(now, performance.now() - start);
+        if (clock.quality !== quality) fit();
+        if (stats && diagnosticsRef.current) {
+          const r = renderer.performanceStats();
+          const n = traffic?.take(stats.seconds);
+          // performance.memory есть только в Chromium; в Safari/WebKit строка просто не показывается.
+          const heap = (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory?.usedJSHeapSize;
+          diagnosticsRef.current.textContent =
+            `${stats.fps.toFixed(1)} FPS · ${stats.mean.toFixed(2)} ms · p95 ${stats.p95.toFixed(2)} ms · ↓${stats.missed}
+` +
+            `${clock.mode}/${quality} · DPR ${r.dpr.toFixed(2)} · ${r.visible}/${r.processed} objects
+` +
+            `${r.particles} FX · ${(r.cacheBytes / 1048576).toFixed(1)} MiB canvas · audio ${activeAudioSources()}
+` +
+            (n ? `↓ ${n.rx.toFixed(1)} msg/s ${n.rxBytes.toFixed(0)} B/s · ↑ ${n.tx.toFixed(1)} msg/s ${n.txBytes.toFixed(0)} B/s` : "") +
+            (heap ? `
+JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         }
       }
     };
-    raf = requestAnimationFrame(loop);
+    const onVisible = () => {
+      visibilitySound();
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      clock.reset();
+      if (!document.hidden) raf = requestAnimationFrame(loop);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    if (!document.hidden) raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisible);
@@ -873,9 +908,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       ancientSound.dispose();
       henSound.dispose();
       disposeSound();
+      renderer.dispose();
+      releaseBackdrop();
       window.removeEventListener("resize", fit);
     };
-  }, [phase]);
+  }, [phase, diagnostics, traffic]);
 
   // --- меч: кнопка и пробел/J. Замах виден сразу, сервер лишь считает попадания и перезарядку ---
   const doSwing = useCallback(() => {
@@ -1190,6 +1227,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
   const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;
   const doneCount = hud.goals.filter((g) => g.done).length;
+  const orderedGoals = chapterDef?.goals
+    .map((goal, index) => ({ goal, index, progress: hud.goals[index] }))
+    .sort((a, b) => Number(!!a.progress?.done) - Number(!!b.progress?.done));
 
   const renderDone = (d: DoneInfo) => {
     const next = d.chapter + 1;
@@ -1727,37 +1767,22 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               <span className={`${styles.partnerDot} ${hud.partnerOnline ? styles.partnerDotOn : ""}`} aria-hidden />
             </button>
           ) : null}
-          <button
-            type="button"
-            className={`${styles.hudBtn} ${styles.clock}`}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => {
-              const v = !clockHidden;
-              setClockHidden(v);
-              try {
-                localStorage.setItem("kingdom.clockHidden", v ? "1" : "0");
-              } catch {
-                /* приватный режим */
-              }
-            }}
-            aria-pressed={!clockHidden}
-            aria-label={clockHidden ? t("hud.clockShow") : t("hud.clockHide")}
-            title={`${t("hud.day", { n: hud.day })} · ${hud.market ? t("hud.marketOpen") : t("hud.marketClosed")}`}
-          >
-            <span aria-hidden>{hud.night ? "🌙" : "☀️"}</span>
-            {clockHidden ? null : <b>{hud.time}</b>}
-          </button>
         </div>
 
         <div className={styles.midCol}>
-          <div className={styles.task} role="status">
+          <div className={styles.task} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
             <button type="button" className={styles.taskHead} onClick={() => setTaskOpen((v) => !v)} aria-expanded={taskOpen} aria-label={taskOpen ? t("hudCollapse") : t("hudExpand")}>
-              <span className={styles.taskTitle}>
+              <span className={styles.taskTitle} role="status">
                 {campaignDone ? t("allDone") : `${t("chapters.list." + hud.chapter + ".title")} · ${doneCount}/${hud.goals.length}`}
               </span>
               {taskOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
             </button>
-            {taskOpen || hud.fox >= 0 || hud.alerts.length > 0 ? (
+            {!campaignDone ? (
+              <span className={styles.bar}>
+                <span style={{ width: `${Math.round((100 * doneCount) / Math.max(1, hud.goals.length))}%` }} />
+              </span>
+            ) : null}
+            {(taskOpen && campaignDone) || hud.fox >= 0 || hud.alerts.length > 0 ? (
               <div className={styles.taskScroll}>
                 {hud.fox >= 0 ? (
                   <div className={styles.alerts} role="alert" aria-live="polite">
@@ -1780,41 +1805,38 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                     ))}
                   </div>
                 ) : null}
-                {campaignDone ? (
-                  taskOpen ? <>
+                {taskOpen && campaignDone ? (
+                  <>
                     <span className={styles.taskSub}>{t("done.toBeContinued")}</span>
                     {hud.ancientCrown ? <span className={styles.taskSub}>{t("done.artifacts")}</span> : null}
                     {hud.templeReserve > 0 ? <span className={styles.taskSub}>{t("done.overflow", { n: hud.templeReserve })}</span> : null}
-                  </> : null
-                ) : taskOpen ? (
-                  <>
-                    <ul className={styles.goalList}>
-                      {chapterDef?.goals.map((g, i) => {
-                        const pr = hud.goals[i];
-                        const pct = pr ? Math.round((100 * pr.have) / Math.max(1, pr.need)) : 0;
-                        return (
-                          <li key={i} className={`${styles.goal} ${pr?.done ? styles.goalDone : ""}`}>
-                            <span className={styles.goalRow}>
-                              {pr?.done ? <Check size={12} /> : <span className={styles.dot} />}
-                              <span className={styles.goalText}>{goalLabel(g)}</span>
-                              <span className={styles.goalNum}>{g.kind === "boss" ? (pr?.done ? "✓" : "") : `${pr?.have ?? 0}/${pr?.need ?? 0}`}</span>
-                            </span>
-                            <span className={styles.bar}>
-                              <span style={{ width: `${pct}%` }} />
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    {firstOpen >= 0 && chapterDef ? <span className={styles.taskSub}>{t(`hint.${hintKey(chapterDef.goals[firstOpen])}`)}</span> : null}
                   </>
                 ) : null}
               </div>
             ) : null}
-            {!taskOpen && !campaignDone ? (
-              <span className={styles.bar}>
-                <span style={{ width: `${Math.round((100 * doneCount) / Math.max(1, hud.goals.length))}%` }} />
-              </span>
+            {taskOpen && !campaignDone && chapterDef ? (
+              <div key={hud.chapter} className={styles.goalViewport} role="group" tabIndex={0} aria-label={t(`chapters.list.${hud.chapter}.title`)}>
+                <ul className={styles.goalList}>
+                  {orderedGoals?.map(({ goal, index, progress }) => {
+                    const pct = progress ? Math.round((100 * progress.have) / Math.max(1, progress.need)) : 0;
+                    return (
+                      <li key={index} className={`${styles.goal} ${progress?.done ? styles.goalDone : ""}`}>
+                        <span className={styles.goalRow}>
+                          {progress?.done ? <Check size={12} /> : <span className={styles.dot} />}
+                          <span className={styles.goalContent}>
+                            <span className={styles.goalNum}>{goal.kind === "boss" ? (progress?.done ? "✓" : "") : `${progress?.have ?? 0}/${progress?.need ?? 0}`}</span>
+                            {goalLabel(goal)}
+                          </span>
+                        </span>
+                        <span className={styles.bar}>
+                          <span style={{ width: `${pct}%` }} />
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {firstOpen >= 0 ? <span className={`${styles.taskSub} ${styles.goalHint}`}>{t(`hint.${hintKey(chapterDef.goals[firstOpen])}`)}</span> : null}
+              </div>
             ) : null}
           </div>
           {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t("hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
@@ -1856,8 +1878,15 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           </button>
         </div>
       </div>
+      {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
       {soundOpen ? (
         <div className={styles.soundPanel} onPointerDown={(e) => e.stopPropagation()}>
+          <label className={styles.soundRow}>
+            <span>{t("graphics.title")}</span>
+            <select value={graphics} onChange={(e) => changeGraphics(e.target.value as GraphicsMode)}>
+              {(["auto", "high", "balanced", "saver"] as const).map((mode) => <option key={mode} value={mode}>{t(`graphics.${mode}`)}</option>)}
+            </select>
+          </label>
           {(["master", "ambient", "effects"] as const).map((k) => (
             <label key={k} className={styles.soundRow}>
               <span>{t(`sound.${k}`)}</span>

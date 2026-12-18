@@ -98,6 +98,11 @@ export class KingdomController {
     return this.shop.buySpeed(this.uid(req));
   }
 
+  @Post('shop/wings')
+  buyWings(@Req() req: Request) {
+    return this.shop.buyWings(this.uid(req));
+  }
+
   @Post('shop/body')
   async buyBody(@Req() req: Request, @Body() b: { body?: unknown; select?: unknown }) {
     const body = Number(b?.body);

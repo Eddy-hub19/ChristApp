@@ -34,6 +34,9 @@ export interface Piece {
   /** Экранный запас для отсечения (в единицах до зума). */
   margin: number;
   draw: (e: PieceEnv) => void;
+  raster?: readonly [left: number, top: number, right: number, bottom: number];
+  sway?: boolean;
+  rasterPeriod?: number;
 }
 
 export const STONE = { l: "#9b98a2", r: "#7b7882", t: "#b6b3bc", line: "rgba(40,36,50,0.28)" };

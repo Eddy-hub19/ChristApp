@@ -5,10 +5,12 @@ import { playSfx } from "./kingdomSound";
 import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
+import { EmeraldIcon } from "@/components/icons/game";
 import { isLegendarySkin } from "@/lib/rubies";
+import { WINGS } from "./kingdomMap";
 import KingdomSkinPreview from "./kingdomSkins";
 import { BODY_SCALE } from "./kingdomSkins";
-import { buyKingdomBody, buyKingdomSkin, buyKingdomSpeed, fetchKingdomShop, KingdomRequestError, type KingdomShopState } from "./kingdomApi";
+import { buyKingdomBody, buyKingdomSkin, buyKingdomSpeed, buyKingdomWings, fetchKingdomShop, KingdomRequestError, type KingdomShopState } from "./kingdomApi";
 import styles from "./KingdomShop.module.scss";
 
 /** Цены и уровни - дзеркало SHOP в backend/src/kingdom/kingdom.shop.ts (сервер всё равно проверяет сам). */
@@ -22,7 +24,7 @@ interface Props {
   /** После покупки/смены: сообщить игре (скин, перерасчёт скорости). */
   onChanged: (skin?: number) => void;
   onWallet: () => void;
-  /** Крылья надеты сейчас и переключатель (сервер проверяет VIP сам). */
+  /** Крылья надеты сейчас и переключатель (сервер проверяет доступ). */
   wingsOn?: boolean;
   onWings?: (on: boolean) => void;
 }
@@ -48,7 +50,9 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
       onWallet();
       load();
     } catch (e) {
-      setMsg(e instanceof KingdomRequestError && e.code === "not_enough" ? t("notEnough") : t("error"));
+      const code = e instanceof KingdomRequestError ? e.code : undefined;
+      if (code === "not_enough_emeralds") setMsg(t("notEnoughEmeralds"));
+      else setMsg(code === "not_enough" ? t("notEnough") : t("error"));
     } finally {
       setBusy(false);
     }
@@ -66,11 +70,24 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
     </span>
   );
 
+  const emeraldAmount = (amount: number) => (
+    <span className={styles.rubyAmount} role="img" aria-label={t("emeraldAmount", { amount })}>
+      <EmeraldIcon size={14} aria-hidden />
+      {amount}
+    </span>
+  );
+
+  const buyWings = () => run(async () => {
+    const purchase = await buyKingdomWings();
+    setS((current) => current && { ...current, ...purchase });
+  }, () => onChanged());
+
   return (
     <div className={styles.shop} role="dialog" aria-label={t("title")} onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.head}>
         <b>{t("title")}</b>
         <span className={styles.wallet}>{rubyAmount(s?.rubies ?? "…")}</span>
+        {s?.vip ? <span className={styles.wallet}>{emeraldAmount(s.emeralds)}</span> : null}
         <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
           <X size={18} />
         </button>
@@ -120,17 +137,27 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
 
           {s.vip && onWings ? (
             <section className={styles.sec}>
-              <h4 className={styles.vip}>★ {t("wings")}</h4>
+              <h4 className={styles.vip}>★ {t("premium")}</h4>
               <div className={styles.skins}>
-                <button type="button" className={`${styles.skinCard} ${wingsOn ? styles.skinOn : ""}`} onClick={() => onWings(!wingsOn)} aria-pressed={wingsOn}>
+                <button
+                  type="button"
+                  className={`${styles.skinCard} ${wingsOn ? styles.skinOn : ""}`}
+                  disabled={busy || (!s.wingsOwned && s.emeralds < s.wingsPrice)}
+                  onClick={() => s.wingsOwned ? onWings(!wingsOn) : void buyWings()}
+                  aria-pressed={s.wingsOwned ? wingsOn : undefined}
+                >
                   <svg width="52" height="52" viewBox="0 0 24 24" aria-hidden>
                     <path fill="#fff" stroke="#9db4dc" strokeWidth="0.6" d="M2.5 14.5c1.2-6 6-10 12-10.5-2 1.5-3 3-3.6 4.8 2.4-1.6 5-2.4 8-2.3-3.2 1.2-5.4 3-6.8 5.4 2-.7 4-.8 6-.4-2.8 1.4-5 3.3-6.3 6.3-1 2.3-3.3 3.4-5.8 3.1l-.5-1.5c.6-1.8.4-3.4-.8-4.7-1.5-1.6-2.4-2.6-2.2-4.2z" />
                   </svg>
                   <span>{t("wingsName")}</span>
-                  <small>{wingsOn ? t("wingsOff") : t("wingsOn")}</small>
+                  <small>{s.wingsOwned ? (wingsOn ? t("wingsOff") : t("wingsOn")) : <>{t("buyWings")} {emeraldAmount(s.wingsPrice)}</>}</small>
                 </button>
               </div>
-              <p className={styles.note}>{t("wingsNote")}</p>
+              <p className={styles.note}>{t("wingsNote", {
+                speed: WINGS.speedMul,
+                duration: WINGS.maxMs / 1000,
+                cooldown: WINGS.cooldownMs / 1000,
+              })}</p>
             </section>
           ) : null}
 

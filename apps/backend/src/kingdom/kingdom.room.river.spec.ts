@@ -1,6 +1,6 @@
-import { BOAT, BOAT_BERTHS, BOAT_DOCK, FOX_BERTHS, FOX_PIER, PIER, CLUES, DOCK_SITE, FISH, KINGDOM, NAV, SITES, TERRITORIES } from './kingdom.config';
+import { BOAT, BOAT_BERTHS, BOAT_DOCK, FOX_BERTHS, FOX_PIER, PIER, CLUES, DOCK_SITE, FISH, KINGDOM, NAV, RETIRED_LANDINGS, RIVER, SITES, TERRITORIES } from './kingdom.config';
 import { KingdomRoom } from './kingdom.room';
-import { boatObstacles, boatPositionClear, inWater, insideRects, moveBoat, territoryAt, walkRects } from './kingdom.map';
+import { boatObstacles, boatPath, boatPositionClear, inWater, insideRects, landingGeom, moveBoat, nearestWalk, openLandings, territoryAt, walkRects } from './kingdom.map';
 
 /** 1.2, этап 3Б: река, рыбалка, причал, лодка на двоих, сюжетные места. */
 const DT = 1000 / KINGDOM.tickHz;
@@ -384,6 +384,59 @@ describe('лодка', () => {
     expect(back.boats[1]).toMatchObject(FOX_BERTHS[0]);
     expect(back.boats[2]).toMatchObject({ x: 1450, y: 2100 });
     expect(back.boats[2].ang).toBeCloseTo(137 * Math.PI / 180);
+  });
+
+  it('возвращает лодки у снятого настила в зону посадки, сохраняя их номера и раздельные стоянки', () => {
+    const saved = setup18('solo').serialize();
+    saved.boats = [[4, 1740, 1290, 90], [6, 1730, 1355, 90], [9, 1660, 1190, 137]];
+    saved.players[0].x = 1684;
+    saved.players[0].y = 1290;
+    const room = KingdomRoom.restore(saved);
+    const walk = walkRects(18, true);
+    const obstacles = boatObstacles(18, true);
+    expect(room.boats.map((b) => b.id)).toEqual([4, 6, 9]);
+    expect(room.boats[2]).toMatchObject({ x: 1660, y: 1190 });
+    expect(room.boats.every((b) => boatPositionClear(b.x, b.y, obstacles, 18))).toBe(true);
+    const [a, b] = room.boats;
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(60);
+    expect(a.x).toBeGreaterThan(1600);
+    expect(a.y).toBe(1290);
+    expect(nearestWalk(walk, b.x, b.y)[2]).toBeLessThanOrEqual(BOAT.boardRange);
+    expect(territoryAt(room.players[0].x, room.players[0].y)).toBe(0);
+
+    room.setOnline('a', true);
+    expect(room.boardToggle('a')).toBe('ok');
+    expect(room.players[0].boatId).toBe(4);
+    expect(room.boardToggle('a')).toBe('ok');
+    expect(territoryAt(room.players[0].x, room.players[0].y)).toBe(0);
+    const migrated = room.serialize();
+    expect(KingdomRoom.restore(migrated).serialize().boats).toEqual(migrated.boats);
+
+    put(room, 'a', 300, 300);
+    run(room, 40_000, () => {
+      for (const boat of room.boats) expect(boatPositionClear(boat.x, boat.y, obstacles, 18)).toBe(true);
+    });
+    expect(room.boats.map(({ x, y }) => [x, y]).sort()).toEqual(BOAT_BERTHS.map(({ x, y }) => [x, y]).sort());
+  });
+
+  it('убирает старые настилы из проходов и коллизий, сохраняя путь к действующим причалам', () => {
+    const chapter = 30;
+    const obstacles = boatObstacles(chapter, true);
+    const walk = walkRects(chapter, true);
+    expect(openLandings(chapter).map((l) => l.id)).toEqual([0, 2, 3, 10, 11, 12]);
+    for (const old of RETIRED_LANDINGS) {
+      const { tip } = landingGeom(old);
+      expect(insideRects(tip.x, tip.y, walk)).toBe(false);
+      expect(boatPositionClear(tip.x, tip.y, obstacles, chapter)).toBe(true);
+    }
+    for (const landing of openLandings(chapter)) {
+      const { tip, dir } = landingGeom(landing);
+      const x = tip.x + dir[0] * (RIVER.landingClear + 2);
+      const y = tip.y + dir[1] * (RIVER.landingClear + 2);
+      expect(insideRects(tip.x, tip.y, walk)).toBe(true);
+      expect(boatPositionClear(tip.x, tip.y, obstacles, chapter)).toBe(false);
+      expect(boatPath(chapter, obstacles, BOAT_DOCK.x, BOAT_DOCK.y, x, y)).not.toBeNull();
+    }
   });
 
   it('старые сохранения без лодки читаются, удочки и лодки нет', () => {

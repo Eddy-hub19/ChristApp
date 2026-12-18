@@ -17,6 +17,7 @@ import {
   getAppLangFromWindow,
   pickTranslationShortName,
 } from "@/lib/bibleTranslationForLang";
+import { readSavedTranslation, resolveTranslationForLang } from "@/lib/bibleTranslations";
 import { getUserIdFromJwt } from "@/lib/jwtUser";
 import {
   fetchPushStatusForQuery,
@@ -107,7 +108,10 @@ export function prefetchTabBibleData(
         (queryClient.getQueryData(bibleTranslationsQueryKey) as
           | BibleTranslationItem[]
           | undefined) ?? [];
-      const translation = pickTranslationShortName(translations, lang);
+      const saved = resolveTranslationForLang(readSavedTranslation(lang), lang);
+      const translation = translations.some((entry) => entry.short_name === saved)
+        ? saved
+        : pickTranslationShortName(translations, lang);
 
       return queryClient
         .prefetchQuery({

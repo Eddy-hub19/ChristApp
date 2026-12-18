@@ -1,6 +1,6 @@
 /** Звуки костра и казана: синтез на Web Audio (без файлов), позиционные. Треск и кипение - петли у двух ближайших костров. */
 import { spatialMix } from "./kingdomAmbience";
-import { playSynth, synthBus } from "./kingdomSound";
+import { playSynth, synthBus, trackAmbientSource } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
 
 export type CampSfx = "campLight" | "campOut" | "campWood" | "campDone";
@@ -141,6 +141,7 @@ export class CampSound {
     f.frequency.value = kind === "fire" ? 5200 : 900;
     gain.gain.value = 0;
     src.connect(f).connect(gain).connect(pan).connect(bus.out);
+    trackAmbientSource(src, f);
     src.start(0, Math.random() * 2);
     return { src, gain, pan };
   }

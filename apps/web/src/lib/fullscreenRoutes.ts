@@ -6,5 +6,5 @@
  */
 export function isFullscreenPath(pathname: string | null | undefined): boolean {
   const p = (pathname ?? "").replace(/\/+$/, "");
-  return p.startsWith("/games/");
+  return p.startsWith("/games/") || p === "/admin";
 }

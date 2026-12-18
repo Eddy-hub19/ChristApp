@@ -14,7 +14,6 @@ import { APP_STREAK_CHANGED_EVENT, getAppStreak, hasVisitedToday } from "@/lib/a
 import StreakBadge from "@/components/StreakBadge/StreakBadge";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { USERNAME_REGEX } from "@/lib/formValidation";
-import PushNotificationCenter from "@/components/PushNotificationCenter/PushNotificationCenter";
 import { getAuthToken } from "@/lib/auth";
 import { apiFetch } from "@/lib/apiFetch";
 import {
@@ -50,10 +49,8 @@ import { useTranslations } from "next-intl";
 import BubbleStyleSettings, { BubbleStyleRow } from "@/components/BubbleStyleSettings/BubbleStyleSettings";
 import { ProfileEditRow, SnowRow } from "@/components/ChatPrefs/ChatPrefsRows";
 import { canUseBubbleStyles } from "@/lib/bubbleStyles";
-import ChatBackgroundSettings from "@/components/ChatPrefs/ChatBackgroundSettings";
 import ChatLayoutSettings, { ChatLayoutRow } from "@/components/ChatPrefs/ChatLayoutSettings";
 import DesignBackgroundSettings, { DesignBackgroundRow } from "@/components/ChatPrefs/DesignBackgroundSettings";
-import FontSettings from "@/components/ChatPrefs/FontSettings";
 import { ChatBackgroundRow, FontRow } from "@/components/ChatPrefs/ChatPrefsRows";
 
 type PushPermissionState = NotificationPermission | "unsupported";
@@ -75,6 +72,9 @@ function effectiveThemeForegroundHex(
     : SUGGESTED_THEME_FOREGROUND.toLowerCase();
 }
 
+const PushNotificationCenter = dynamic(() => import("@/components/PushNotificationCenter/PushNotificationCenter"), { ssr: false });
+const ChatBackgroundSettings = dynamic(() => import("@/components/ChatPrefs/ChatBackgroundSettings"), { ssr: false });
+const FontSettings = dynamic(() => import("@/components/ChatPrefs/FontSettings"), { ssr: false });
 const OnboardingSettings = dynamic(() => import("@/components/Onboarding/OnboardingSettings"), { ssr: false });
 
 export default function ProfilePage() {

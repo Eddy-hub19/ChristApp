@@ -15,7 +15,7 @@ $grass: #5fae4b;
   color: var(--foreground);
   overflow: hidden;
   overscroll-behavior: none;
-  touch-action: none;
+  touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -437,19 +437,36 @@ $grass: #5fae4b;
   font: inherit;
 }
 
+.goalViewport {
+  --goal-height: 34px;
+  padding-inline-end: 3px;
+  max-block-size: calc(3 * var(--goal-height));
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.45) transparent;
+}
+
 .goalList {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
 }
 
 .goal {
+  min-block-size: var(--goal-height);
+  padding-block: 1px;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 1px;
+
+  .bar {
+    margin-top: 0;
+  }
 }
 
 .goalRow {
@@ -467,15 +484,23 @@ $grass: #5fae4b;
 }
 
 /* Названия заданий переносятся, а не обрезаются. */
-.goalText {
+.goalContent {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
 .goalNum {
+  float: inline-end;
+  margin-inline-start: 5px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   opacity: 0.85;
+}
+
+.goalHint {
+  display: block;
+  padding-block: 3px;
 }
 
 .goalDone {
@@ -1711,21 +1736,6 @@ $grass: #5fae4b;
   cursor: pointer;
 }
 
-/* Время: иконка и «ЧЧ:ММ» в той же ширине колонки. */
-.clock {
-  height: auto;
-  min-height: 34px;
-  padding: 3px 0;
-  align-content: center;
-  font-size: 9.5px;
-  line-height: 1.1;
-
-  b {
-    font-weight: 800;
-    white-space: nowrap;
-  }
-}
-
 .partnerIn {
   display: flex;
   flex-direction: column;
@@ -2231,4 +2241,26 @@ $grass: #5fae4b;
   font-size: 14px;
   font-weight: 800;
   letter-spacing: -0.5px;
+}
+
+.performance {
+  position: absolute;
+  z-index: 4;
+  top: 36%;
+  left: 8px;
+  margin: 0;
+  padding: 5px 7px;
+  border-radius: 6px;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.75);
+  font: 10px/1.4 monospace;
+  pointer-events: none;
+}
+
+.soundRow select {
+  min-width: 0;
+  max-width: 65%;
+  color: inherit;
+  background: var(--background, #132219);
+  font: inherit;
 }

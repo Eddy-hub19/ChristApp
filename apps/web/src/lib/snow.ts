@@ -10,7 +10,7 @@ export function isGamePath(pathname: string | null | undefined): boolean {
 
 /** Рисуется ли снег на этом пути (usePathname из @/i18n/navigation: без префикса локали). При выходе из игры эффект монтируется снова. */
 export function snowAllowedOnPath(pathname: string | null | undefined): boolean {
-  return !!pathname && !NO_SNOW_PATHS.has(pathname.replace(/\/+$/, "") || "/") && !isGamePath(pathname);
+  return !!pathname && !NO_SNOW_PATHS.has(pathname.replace(/\/+$/, "") || "/") && !isGamePath(pathname) && !/^\/admin(\/|$)/.test(pathname);
 }
 
 /**

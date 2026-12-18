@@ -29,12 +29,16 @@ import {
   ALPHA,
   TRAP,
   BOAT,
+  BOAT_CLEARANCE,
   BOAT_BERTHS,
   BOAT_DOCK,
   BOATS,
   FOX_BERTHS,
   FOX_PIER,
   PIER,
+  LANDING,
+  RETIRED_LANDINGS,
+  RIVER,
   BOW,
   SHIELD,
   WINGS,
@@ -158,8 +162,13 @@ import {
 } from './kingdom.config';
 import { bedStage, herbSpots, mushroomSpots } from './kingdom.island';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
-import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
+import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
+
+const RETIRED_LANDING_GEOMETRY = RETIRED_LANDINGS.map((landing) => ({
+  ...landingGeom(landing),
+  territory: landing.territory,
+}));
 
 /**
  * Чиста симуляція однієї кімнати «Королівства» (без сокетів і БД): тік 10 Hz, два слоти гравців, вузли ресурсів, будівельні
@@ -245,8 +254,8 @@ export interface Player {
   shieldDebt: number;
   /** Автодобыча ресурсов рядом (настройка игрока, сохраняется). */
   auto: boolean;
-  /** VIP (приходит при входе/обновлении перков, не сохраняется) и надетые крылья (сохраняется, действует только при vip). */
-  vip: boolean;
+  /** Право на крылья проверяется на сервере, состояние экипировки сохраняется в комнате. */
+  canUseWings: boolean;
   wings: boolean;
   /** Полёт: до какого момента (мс комнаты), 0 - на земле. Перезарядка: до какого момента нельзя взлетать. */
   flyUntil: number;
@@ -1009,6 +1018,9 @@ export class KingdomRoom {
       room.boats.push({ id, ...pose, lostAt: 0, back: null, moved: false });
       room.nextBoatId = Math.max(room.nextBoatId, id + 1);
     }
+    if (room.chapter >= RIVER.chapter) {
+      for (const boat of room.boats) room.migrateRetiredLandingBoat(boat);
+    }
     if (p.cart && room.sites[SAWMILL_SITE].built) {
       const { x, y, ang, cargo } = p.cart;
       const position = cartPositionClear(room.walk, room.sites, x, y) ? { x, y } : room.cartParking(SITES[SAWMILL_SITE]);
@@ -1113,7 +1125,7 @@ export class KingdomRoom {
       np.templeArmor = pl.ta === true;
       np.dlgSeen = typeof pl.ds === 'number' && Number.isInteger(pl.ds) ? pl.ds & DIALOG_MASK : 0;
       np.flyCdUntil = typeof pl.wc === 'number' && Number.isFinite(pl.wc) ? Math.max(0, Math.min(WINGS.cooldownMs, pl.wc)) : 0;
-      room.pullIn(np);
+      room.restorePlayerShore(np);
       room.players.push(np);
     }
     // місткість могла впасти (рюкзак повинен вміщатись)
@@ -1228,7 +1240,7 @@ export class KingdomRoom {
       sit: 0,
       shieldDebt: 0,
       auto: true,
-      vip: false,
+      canUseWings: false,
       wings: false,
       flyUntil: 0,
       flyCdUntil: 0,
@@ -1245,6 +1257,20 @@ export class KingdomRoom {
   private pullIn(p: Player) {
     if (insideRects(p.x, p.y, this.walk)) return;
     [p.x, p.y] = this.nearestWalk(p.x, p.y);
+  }
+
+  private restorePlayerShore(p: Player) {
+    if (this.chapter >= RIVER.chapter && !insideRects(p.x, p.y, this.walk)) {
+      const old = RETIRED_LANDING_GEOMETRY.find(({ territory, walk }) =>
+        TERRITORIES[territory].chapter <= this.chapter && insideRects(p.x, p.y, [walk]));
+      if (old) {
+        const back = LANDING.len + KINGDOM.player.border;
+        p.x = old.tip.x - old.dir[0] * back;
+        p.y = old.tip.y - old.dir[1] * back;
+        this.dirty = true;
+      }
+    }
+    this.pullIn(p);
   }
 
   private built(id: number): boolean {
@@ -1409,23 +1435,22 @@ export class KingdomRoom {
   }
 
   /** Покупки магазина игрока (скорость, телосложение) и скин; вызывается при входе и после покупки. */
-  setPerks(uid: string, skin: number, speedMul: number, body: number, vip = false) {
+  setPerks(uid: string, skin: number, speedMul: number, body: number, canUseWings = false) {
     const p = this.players[this.slotOf(uid)];
     if (!p) return;
     if (p.skin !== skin) this.dirty = true;
     p.skin = skin;
     p.speedMul = speedMul;
     p.body = body;
-    this.setVip(uid, vip);
+    this.setWingsAccess(uid, canUseWings);
   }
 
-  /** Статус VIP игрока (серверная проверка); без VIP крылья снимаются. */
-  setVip(uid: string, vip: boolean) {
+  /** При потере доступа крылья снимаются и полёт заканчивается. */
+  setWingsAccess(uid: string, canUseWings: boolean) {
     const p = this.players[this.slotOf(uid)];
     if (!p) return;
-    p.vip = vip;
-    // без VIP крылья не работают: полёт прекращается, крылья снимаются
-    if (!vip && (p.wings || p.flyUntil > 0)) {
+    p.canUseWings = canUseWings;
+    if (!canUseWings && (p.wings || p.flyUntil > 0)) {
       if (p.flyUntil > 0) this.endFlight(p, this.time);
       p.wings = false;
       this.dirty = true;
@@ -1433,23 +1458,23 @@ export class KingdomRoom {
     }
   }
 
-  /** Состояние крыльев для клиента: VIP, надеты, мс до конца полёта, мс перезарядки. */
+  /** Состояние крыльев для клиента: доступ (`vip`), экипировка, время полёта и перезарядки. */
   wingsOf(uid: string) {
     const p = this.players[this.slotOf(uid)];
     if (!p) return { vip: false, on: false, fly: 0, cd: 0 };
     return {
-      vip: p.vip,
+      vip: p.canUseWings,
       on: p.wings,
       fly: p.flyUntil > 0 ? Math.max(0, Math.round(p.flyUntil - this.time)) : 0,
       cd: Math.max(0, Math.round(p.flyCdUntil - this.time)),
     };
   }
 
-  /** Надеть/снять крылья (только VIP; сервер сам проверяет). */
+  /** Надеть или снять крылья. */
   setWings(uid: string, on: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online || typeof on !== 'boolean') return 'bad';
-    if (on && !p.vip) return 'locked';
+    if (on && !p.canUseWings) return 'locked';
     if (on === p.wings) return 'ok';
     if (!on && p.flyUntil > 0) this.endFlight(p, this.time);
     if (on && (p.boat || p.cart || p.deadUntil > 0)) return 'bad';
@@ -1459,11 +1484,11 @@ export class KingdomRoom {
     return 'ok';
   }
 
-  /** Взлёт: нужны VIP и надетые крылья, не в лодке/тележке, не оглушён, перезарядка прошла. */
+  /** Взлёт: нужны доступ и надетые крылья, не в лодке/тележке, не оглушён, перезарядка прошла. */
   takeoff(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online) return 'bad';
-    if (!p.vip || !p.wings) return 'locked';
+    if (!p.canUseWings || !p.wings) return 'locked';
     if (p.flyUntil > 0) return 'ok';
     const T = this.time;
     if (p.deadUntil > 0 || p.boat || p.cart || p.fish || p.sit || T < p.stunUntil) return 'bad';
@@ -1679,7 +1704,7 @@ export class KingdomRoom {
   /** Полёт: движение по воздушной области, без добычи/боя; по таймеру или потере VIP - посадка. */
   private stepFlight(p: Player, dt: number, T: number) {
     const C = KINGDOM.player;
-    if (!p.vip || !p.wings || T >= p.flyUntil || T < p.stunUntil) {
+    if (!p.canUseWings || !p.wings || T >= p.flyUntil || T < p.stunUntil) {
       this.endFlight(p, T);
       return;
     }
@@ -3842,6 +3867,31 @@ export class KingdomRoom {
     return adjacent.find((q) => boatPositionClear(q.x, q.y, obstacles, this.chapter) && this.berthFree(q)) ?? this.freeBerth();
   }
 
+  /** Оставляем лодку на прежнем берегу, если без старого настила до неё нельзя дотянуться. */
+  private migrateRetiredLandingBoat(boat: Boat) {
+    const reach = Math.min(BOAT.boardRange, BOAT.shoreRange);
+    const [shoreX, shoreY, shoreDist] = this.nearestWalk(boat.x, boat.y);
+    const old = RETIRED_LANDING_GEOMETRY.find(({ territory, walk }) =>
+      TERRITORIES[territory].chapter <= this.chapter &&
+      nearestWalk([walk], boat.x, boat.y)[2] < Math.min(reach, shoreDist));
+    if (!old) return;
+    if (shoreDist <= reach && territoryAt(shoreX, shoreY) === old.territory) return;
+
+    const [dx, dy] = old.dir;
+    const shoreOffset = BOAT_CLEARANCE + 2 - LANDING.len;
+    const obstacles = this.boatObstacles();
+    const position = [0, -64, 64, -128, 128].map((along) => ({
+      x: old.tip.x + dx * shoreOffset - dy * along,
+      y: old.tip.y + dy * shoreOffset + dx * along,
+    })).find(({ x, y }) => {
+      const [sx, sy, d] = this.nearestWalk(x, y);
+      return d <= reach && territoryAt(sx, sy) === old.territory &&
+        boatPositionClear(x, y, obstacles, this.chapter) && this.berthFree({ x, y }, boat);
+    });
+    Object.assign(boat, position ?? this.freeBerth(boat));
+    this.dirty = true;
+  }
+
   private buildBoat(): UseResult {
     if (this.boats.length >= BOATS.max) return 'cap';
     if (this.chapter < 18) return 'locked';
@@ -4224,6 +4274,8 @@ export class KingdomRoom {
   private fortReady = false;
   private foxReady = false;
   private foxLive = false;
+  private foxSentLive = false;
+  private foxSentCount = 0;
   private nextFoxId = 1;
   beds: Bed[] = Array.from({ length: GARDEN.beds }, () => ({ c: 0, soil: 0, g: 0, u: 0, w: 0 }));
   /** Инструменты огорода: 1 мотыга, 2 лейка, 4 ножницы. */
@@ -7557,7 +7609,8 @@ export class KingdomRoom {
   snapshot(): Snapshot | null {
     const moving = this.players.some((p) => p.online && p.pw > 0 && this.time >= p.stunUntil);
     const guardsLive = this.guardDirty || this.guards.some((g) => g.mode === 1);
-    const active = moving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || this.foxLive || !!this.beast || this.foeShots.length > 0 || this.campsDirty || this.cave.length > 0 || this.caveSent;
+    const foxSnapshot = this.foxLive || this.foxSentLive || this.foxSentCount !== this.foxes.length;
+    const active = moving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || foxSnapshot || !!this.beast || this.foeShots.length > 0 || this.campsDirty || this.cave.length > 0 || this.caveSent;
     this.lastMoving = moving;
     if (!active && this.time - this.lastSentAt < KINGDOM.keepaliveMs) return null;
     this.lastSentAt = this.time;
@@ -7589,7 +7642,11 @@ export class KingdomRoom {
       snap.bt = moved.map((b) => [b.id, Math.round(b.x), Math.round(b.y), this.deg(b.ang), b.back ? 1 : 0]);
       for (const b of moved) b.moved = !!b.back;
     }
-    if (this.foxLive || this.foxes.length) snap.fx = this.foxes.map((f) => [f.id, f.kind, Math.round(f.x), Math.round(f.y), Math.ceil(f.hp), f.target]);
+    if (foxSnapshot) {
+      snap.fx = this.foxes.map((f) => [f.id, f.kind, Math.round(f.x), Math.round(f.y), Math.ceil(f.hp), f.target]);
+      this.foxSentLive = this.foxLive;
+      this.foxSentCount = this.foxes.length;
+    }
     if (this.beast) snap.bs = this.beastRow();
     if (this.cave.length || this.caveSent) {
       snap.cm = this.cave.map((m) => [m.id, m.kind, Math.round(m.x), Math.round(m.y), Math.ceil(m.hp), this.deg(m.face), m.mode]);
@@ -7612,6 +7669,8 @@ export class KingdomRoom {
 
   /** Повний стан для входу (welcome): клієнт будує карту за seed і накладає ці зміни. */
   welcome(uid: string) {
+    // Re-send the current fox view on the next snapshot for newly joined clients.
+    if (this.foxes.length) this.foxSentCount = -1;
     return {
       v: KINGDOM.mapVersion,
       seed: this.seed,
@@ -7724,6 +7783,6 @@ export class KingdomRoom {
 
   /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена. */
   private stance(p: Player): number {
-    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.vip && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0);
+    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0);
   }
 }

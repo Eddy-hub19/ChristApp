@@ -27,16 +27,17 @@ describe('VIP-крылья', () => {
     expect(p.flyUntil).toBe(0);
   });
 
-  it('VIP: надел, взлетел, скорость x2.5, 15 с максимум, затем перезарядка 40 с', () => {
+  it('VIP: надел, взлетел, скорость ×1,7, 15 с максимум, затем перезарядка 40 с', () => {
     const { r, p } = setup();
     expect(r.takeoff('a')).toBe('locked');
     expect(r.setWings('a', true)).toBe('ok');
     const x0 = p.x;
     expect(r.takeoff('a')).toBe('ok');
+    expect(r.wingsOf('a').fly).toBe(15000);
     r.setInput('a', 0, 1);
     run(r, 1000);
     const flown = p.x - x0;
-    expect(flown).toBeGreaterThan(KINGDOM.player.speed * WINGS.speedMul * 0.9);
+    expect(flown).toBeCloseTo(KINGDOM.player.speed * 1.7);
     run(r, WINGS.maxMs);
     expect(p.flyUntil).toBe(0);
     expect(r.takeoff('a')).toBe('cooldown');
@@ -55,6 +56,7 @@ describe('VIP-крылья', () => {
     expect(r.cartAct('a', 'take')).toBe('bad');
     r.land('a');
     expect(p.flyUntil).toBe(0);
+    expect(r.wingsOf('a').cd).toBe(40000);
     expect(r.takeoff('a')).toBe('cooldown');
   });
 

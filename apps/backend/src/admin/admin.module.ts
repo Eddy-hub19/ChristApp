@@ -13,6 +13,11 @@ import { DbLatencyService } from './db-latency.service';
 import { APP_FILTER } from '@nestjs/core';
 import { AdminOverviewService } from './admin-overview.service';
 import { ErrorLogFilter } from './error-log';
+import { AdminHubController } from './admin-hub.controller';
+import { AdminInsightsService } from './admin-insights.service';
+import { AdminPromoService } from './admin-promo.service';
+import { AdminAuditInterceptor } from './admin-audit.interceptor';
+import { PromoController } from './promo.controller';
 import { AnnouncementsModule } from 'src/announcements/announcements.module';
 
 @Module({
@@ -26,11 +31,14 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     WatchPartyModule,
     AnnouncementsModule,
   ],
-  controllers: [AdminController],
+  controllers: [AdminController, AdminHubController, PromoController],
   providers: [
     ServerMetricsService,
     DbLatencyService,
     AdminOverviewService,
+    AdminInsightsService,
+    AdminPromoService,
+    AdminAuditInterceptor,
     { provide: APP_FILTER, useClass: ErrorLogFilter },
     {
       provide: CpuBenchmarkService,

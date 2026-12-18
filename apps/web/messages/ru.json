@@ -406,6 +406,7 @@
         "DAILY_QUEST_EMERALD": "Ежедневное сложное задание",
         "ARTIFACT_PURCHASE_EMERALD": "Покупка артефакта за изумруды",
         "SKIN_PURCHASE_EMERALD": "Покупка скина за изумруды",
+        "KINGDOM_WINGS_PURCHASE": "Покупка крыльев в «Королевстве отары»",
         "ARENA_TIGER_DROP": "Изумруд за победу над тигром",
         "ARENA_COLISEUM_SKIN_FALLBACK": "Награда вместо скина за победы на «Арене»",
         "ARENA_COLISEUM": "Победа над тигром на «Арене»",
@@ -4869,6 +4870,13 @@
       "send": "Отправить",
       "unread": "Непрочитанных: {n}"
     },
+    "graphics": {
+      "title": "Графика",
+      "auto": "Автоматически",
+      "high": "Высокое качество",
+      "balanced": "Сбалансированное",
+      "saver": "Энергосбережение"
+    },
     "shop": {
       "currency": "Рубины",
       "title": "Магазин",
@@ -4892,11 +4900,14 @@
       "wear": "Надеть",
       "skins": "Скины",
       "vipSkins": "VIP-скины",
-      "wings": "Крылья",
+      "premium": "Премиум",
+      "buyWings": "Купить",
+      "emeraldAmount": "{amount, plural, one {# изумруд} few {# изумруда} many {# изумрудов} other {# изумруда}}",
+      "notEnoughEmeralds": "Не хватает изумрудов",
       "wingsName": "Белые крылья",
       "wingsOn": "Надеть",
       "wingsOff": "Снять",
-      "wingsNote": "Полёт до 15 с, затем отдых 40 с",
+      "wingsNote": "Скорость полёта ×{speed, number} от скорости ходьбы. Полёт до {duration, number} с, перезарядка {cooldown, number} с.",
       "skinName": {
         "100": "Алый ткач",
         "101": "Огненный дозорный",

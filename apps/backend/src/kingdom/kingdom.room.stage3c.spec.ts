@@ -71,6 +71,25 @@ describe('этап 3В: остров лисиц', () => {
     expect(r.snapshot()?.fx?.length).toBe(FOX_ISLE.foxes.length);
   });
 
+  it('передаёт неподвижных лис один раз и повторяет его при входе напарника', () => {
+    const r = setup();
+    put(r, 'a', FOX_ISLE.safe.x, FOX_ISLE.safe.y);
+    run(r, 300);
+    expect(r.snapshot()?.fx?.length).toBe(FOX_ISLE.foxes.length);
+    put(r, 'a', 300, 300);
+    run(r, 200);
+    const foxes = r.snapshot()?.fx;
+    expect(foxes).toHaveLength(FOX_ISLE.foxes.length);
+    const beforeTick = r.tick;
+    r.setInput('a', 0, 1);
+    run(r, 200);
+    const next = r.snapshot();
+    expect(next?.t).toBeGreaterThan(beforeTick);
+    expect(next?.fx).toBeUndefined();
+    r.welcome('b');
+    expect(r.snapshot()?.fx).toEqual(foxes);
+  });
+
   it('до главы 19 лис нет', () => {
     const r = setup('coop', 18);
     put(r, 'a', FOX_ISLE.safe.x, FOX_ISLE.safe.y);

@@ -112,7 +112,7 @@ export default function TabBar() {
   const tabBarQuery = useQuery({
     queryKey: queryKeys.announcements.tabBar(),
     queryFn: fetchTabBarConfig,
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && !inFullscreenGame,
     staleTime: 60_000,
     retry: false,
   });
@@ -120,7 +120,11 @@ export default function TabBar() {
   const showLabels = tabBarCfg.labels;
 
   /** Запрошення в «Кіношку» — бейдж на вкладці; оновлюється і сокет-подією `watch:invited`. */
-  const watchRoomsQuery = useQuery(watchRoomsQueryOptions(userId));
+  const watchRoomsOptions = watchRoomsQueryOptions(userId);
+  const watchRoomsQuery = useQuery({
+    ...watchRoomsOptions,
+    enabled: watchRoomsOptions.enabled && !inFullscreenGame,
+  });
   const watchInvitesCount = watchRoomsQuery.data?.invitations.length ?? 0;
 
   /**
@@ -180,8 +184,11 @@ export default function TabBar() {
 
   useEffect(() => {
     setTabBarClientReady(true);
-    prefetchAppEntryData(queryClient);
-  }, [queryClient]);
+  }, []);
+
+  useEffect(() => {
+    if (!inFullscreenGame) prefetchAppEntryData(queryClient);
+  }, [inFullscreenGame, queryClient]);
 
   useEffect(() => {
     const bump = () => setAuthEpoch((n) => n + 1);

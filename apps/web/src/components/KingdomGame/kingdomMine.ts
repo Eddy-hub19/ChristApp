@@ -887,6 +887,13 @@ export function drawCaveMob(c: CanvasRenderingContext2D, X: number, Y: number, z
 export class MineDark {
   private cv: HTMLCanvasElement | null = null;
 
+  get pixels() { return this.cv ? this.cv.width * this.cv.height : 0; }
+
+  dispose() {
+    if (this.cv) this.cv.width = this.cv.height = 0;
+    this.cv = null;
+  }
+
   draw(c: CanvasRenderingContext2D, W: number, H: number, dpr: number, z: number, dark: number, holes: { X: number; Y: number; r: number; k: number }[]) {
     if (typeof document === "undefined") return;
     const cv = (this.cv ??= document.createElement("canvas"));

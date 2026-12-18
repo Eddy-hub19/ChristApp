@@ -406,6 +406,7 @@
         "DAILY_QUEST_EMERALD": "Щоденне складне завдання",
         "ARTIFACT_PURCHASE_EMERALD": "Покупка артефакта за смарагди",
         "SKIN_PURCHASE_EMERALD": "Покупка скіна за смарагди",
+        "KINGDOM_WINGS_PURCHASE": "Купівля крил у «Королівстві отари»",
         "ARENA_TIGER_DROP": "Смарагд за перемогу над тигром",
         "ARENA_COLISEUM_SKIN_FALLBACK": "Нагорода замість скіна за перемоги на «Арені»",
         "ARENA_COLISEUM": "Перемога над тигром на «Арені»",
@@ -4869,6 +4870,13 @@
       "send": "Надіслати",
       "unread": "Непрочитаних: {n}"
     },
+    "graphics": {
+      "title": "Графіка",
+      "auto": "Автоматично",
+      "high": "Висока якість",
+      "balanced": "Збалансовано",
+      "saver": "Енергозбереження"
+    },
     "shop": {
       "currency": "Рубіни",
       "title": "Магазин",
@@ -4892,11 +4900,14 @@
       "wear": "Одягнути",
       "skins": "Скіни",
       "vipSkins": "VIP-скіни",
-      "wings": "Крила",
+      "premium": "Преміум",
+      "buyWings": "Купити",
+      "emeraldAmount": "{amount, plural, one {# смарагд} few {# смарагди} many {# смарагдів} other {# смарагда}}",
+      "notEnoughEmeralds": "Не вистачає смарагдів",
       "wingsName": "Білі крила",
       "wingsOn": "Одягти",
       "wingsOff": "Зняти",
-      "wingsNote": "Політ до 15 с, потім відпочинок 40 с",
+      "wingsNote": "Швидкість польоту ×{speed, number} від швидкості ходьби. Політ до {duration, number} с, перезаряджання {cooldown, number} с.",
       "skinName": {
         "100": "Багряний ткач",
         "101": "Вогняний дозорець",

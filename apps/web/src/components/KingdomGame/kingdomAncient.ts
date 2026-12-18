@@ -1514,14 +1514,24 @@ export function ancientPieces(): Piece[] {
     [5000, 1810, 60, true], [5150, 1700, 66, false], [5148, 1650, 50, true], [4985, 1980, 58, false], [4710, 1380, 62, false], [4950, 1385, 62, true], [4730, 1450, 48, true], [4930, 1452, 56, false],
     [4540, 1980, 52, true], [4830, 1900, 64, false], [5060, 1900, 46, true],
   ];
-  cols.forEach(([x, y, h, br], i) => out.push(column(x, y, h, i, br)));
+  const raster = (piece: Piece, bounds: NonNullable<Piece["raster"]>, sway = false): Piece => ({ ...piece, raster: bounds, sway });
+  cols.forEach(([x, y, h, br], i) => out.push(raster(column(x, y, h, i, br), [-32, -h - 16, 48, 22])));
   out.push(fallenColumn(4690, 1640, 46), fallenColumn(4905, 1600, 52), fallenColumn(5000, 1930, 44), fallenColumn(4580, 1580, 38), fallenColumn(4800, 1960, 40));
+  for (const piece of out.slice(-5)) piece.raster = [-55, -42, 90, 50];
   // арки: у причала (целая), восточная над шестерёнкой (обрушена), у алтаря (целая)
   out.push(arch(4560, 1680, "y", false), arch(5120, 1855, "x", true), arch(4990, 1748, "y", false), arch(4830, 1650, "x", false));
+  for (const piece of out.slice(-4)) {
+    piece.raster = [-58, -108, 64, 34];
+    piece.rasterPeriod = 400;
+  }
   // статуи вдоль дороги и у храма
   out.push(statue(4770, 1440, 0), statue(4890, 1440, 1, true), statue(4600, 1650, 2), statue(4940, 1730, 3, true), statue(5150, 1620, 4), statue(4520, 1760, 5), statue(4760, 1870, 3, true));
   // остатки домов: у берега (рядом шестерня 0), южный ряд (шестерня 1), восточный и северо-западный
   out.push(ruinHouse(4490, 1880, 66, 48, 0), ruinHouse(4940, 1960, 70, 46, 1), ruinHouse(5100, 1950, 60, 44, 2), ruinHouse(4500, 1520, 52, 40, 3), ruinHouse(4560, 1950, 60, 40, 4), ruinHouse(5120, 1480, 54, 40, 5));
+  for (const piece of out.slice(-6)) {
+    piece.raster = [-78, -92, 110, 44];
+    piece.rasterPeriod = 400;
+  }
   // растительность по сетке с детерминированным разбросом: старые деревья у краёв, мшистые камни
   const r = rng(0x2a9c1e5b);
   const obstacles: XY[] = [
@@ -1545,8 +1555,8 @@ export function ancientPieces(): Piece[] {
     if (obstacles.some(([ox, oy]) => Math.hypot(x - ox, y - oy) < 60)) continue;
     if (placed.some(([ox, oy]) => Math.hypot(x - ox, y - oy) < 54)) continue;
     placed.push([x, y]);
-    if (placed.length % 4 === 0) out.push(mossRock(x, y, 0.8 + r() * 0.6, placed.length));
-    else out.push(tree(x, y, 0.8 + r() * 0.55, placed.length));
+    if (placed.length % 4 === 0) out.push(raster(mossRock(x, y, 0.8 + r() * 0.6, placed.length), [-34, -38, 38, 18]));
+    else out.push(raster(tree(x, y, 0.8 + r() * 0.55, placed.length), [-35, -84, 38, 16], true));
   }
   out.sort((p, q) => p.d - q.d);
   cache = out;

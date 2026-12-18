@@ -1,9 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { EmeraldReason } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { NUM_SKINS, isLobbyHiddenSkin, isPaidSkin, isSelectableSkin, skinPriceOf } from 'src/flock/flock.config';
 
-/** Магазин королевства: скорость, телосложение, скины. Дзеркало для клиента: kingdomShop.ts. */
+/** Цены и параметры улучшений магазина королевства. */
 export const SHOP = {
   /** Прирост скорости по уровням 0..3 (множитель к базовой) и цена перехода на уровень (рубины). */
   speedMul: [1, 1.06, 1.12, 1.18] as readonly number[],
@@ -11,6 +12,7 @@ export const SHOP = {
   /** Телосложение: 0 обычная, 1 стройная, 2 крепкая. Чисто внешний вид. */
   bodies: [0, 1, 2] as readonly number[],
   bodyPrice: [0, 30, 30] as readonly number[],
+  wingsPrice: 10,
 } as const;
 
 /** VIP-скины королевства вне нумерации «Отары». Порядок совпадает с коллекциями в kingdomCostumes.ts. */
@@ -23,6 +25,7 @@ export interface PerkRow {
   speedLvl: number;
   body: number;
   bodies: number[];
+  wingsOwned: boolean;
 }
 
 @Injectable()
@@ -39,7 +42,20 @@ export class KingdomShopService {
 
   async perks(userId: string): Promise<PerkRow> {
     const r = await this.prisma.kingdomPerk.findUnique({ where: { userId } });
-    return { speedLvl: r?.speedLvl ?? 0, body: r?.body ?? 0, bodies: r?.bodies?.length ? r.bodies : [0] };
+    return {
+      speedLvl: r?.speedLvl ?? 0,
+      body: r?.body ?? 0,
+      bodies: r?.bodies?.length ? r.bodies : [0],
+      wingsOwned: r?.wingsOwned === true,
+    };
+  }
+
+  async canUseWings(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { isVip: true, kingdomPerk: { select: { wingsOwned: true } } },
+    });
+    return user?.isVip === true && user.kingdomPerk?.wingsOwned === true;
   }
 
   /** Можно ли игроку выйти в королевство с таким VIP-скином. */
@@ -52,7 +68,7 @@ export class KingdomShopService {
       this.perks(userId),
       this.isVip(userId),
       this.rubies.ownedSkins(userId),
-      this.prisma.flockProfile.findUnique({ where: { userId }, select: { rubies: true } }),
+      this.prisma.flockProfile.findUnique({ where: { userId }, select: { rubies: true, emeralds: true } }),
     ]);
     const have = new Set(owned);
     const skins: { id: number; price: number; owned: boolean }[] = [];
@@ -62,7 +78,41 @@ export class KingdomShopService {
       if (!(price > 0)) continue;
       skins.push({ id: i, price, owned: have.has(i) });
     }
-    return { rubies: profile?.rubies ?? 0, vip, speedLvl: perk.speedLvl, body: perk.body, bodies: perk.bodies, skins, vipSkins: vip ? [...VIP_SKINS] : [] };
+    return {
+      rubies: profile?.rubies ?? 0,
+      emeralds: profile?.emeralds ?? 0,
+      vip,
+      ...perk,
+      wingsPrice: SHOP.wingsPrice,
+      skins,
+      vipSkins: vip ? [...VIP_SKINS] : [],
+    };
+  }
+
+  async buyWings(userId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      // Блокировка общего кошелька также сериализует повторные покупки крыльев.
+      await this.rubies.lockProfileInTx(tx, userId);
+      const user = await tx.user.findUnique({ where: { id: userId }, select: { isVip: true } });
+      if (!user?.isVip) throw fail('locked');
+      const { emeralds } = await tx.flockProfile.findUniqueOrThrow({ where: { userId }, select: { emeralds: true } });
+      const perk = await tx.kingdomPerk.findUnique({ where: { userId }, select: { wingsOwned: true } });
+      if (perk?.wingsOwned) return { emeralds, wingsOwned: true };
+
+      const price = SHOP.wingsPrice;
+      if (emeralds < price) throw fail('not_enough_emeralds');
+      const next = emeralds - price;
+      await tx.kingdomPerk.upsert({
+        where: { userId },
+        create: { userId, wingsOwned: true },
+        update: { wingsOwned: true },
+      });
+      await tx.flockProfile.update({ where: { userId }, data: { emeralds: next } });
+      await tx.emeraldTransaction.create({
+        data: { userId, delta: -price, balanceAfter: next, reason: EmeraldReason.KINGDOM_WINGS_PURCHASE },
+      });
+      return { emeralds: next, wingsOwned: true };
+    });
   }
 
   async buySpeed(userId: string) {

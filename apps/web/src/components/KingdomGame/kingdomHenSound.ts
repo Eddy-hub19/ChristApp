@@ -6,7 +6,7 @@ import { spatialMix } from "./kingdomAmbience";
 import { hiss, tone } from "./kingdomMountainSound";
 import { HEN, TERRITORIES } from "./kingdomMap";
 import { HEN_PLAZA } from "./kingdomHenLayout";
-import { playSynth, synthBus } from "./kingdomSound";
+import { playSynth, synthBus, trackAmbientSource } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
 
 export type HenSfx = "cluck" | "rooster" | "bell" | "knock" | "give" | "fixDone" | "fanfare" | "alarm";
@@ -175,6 +175,7 @@ export class HenSound {
     f.Q.value = 0.4;
     gain.gain.value = 0;
     src.connect(f).connect(gain).connect(pan).connect(bus.out);
+    trackAmbientSource(src, f);
     src.start(0, Math.random() * 2);
     return { src, gain, pan };
   }

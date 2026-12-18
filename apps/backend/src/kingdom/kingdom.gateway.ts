@@ -116,7 +116,8 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
 
   private async perksOf(userId: string) {
     const p = await this.shop.perks(userId);
-    return { speedMul: SHOP.speedMul[p.speedLvl] ?? 1, body: p.body, vip: await this.shop.isVip(userId) };
+    const canUseWings = p.wingsOwned && await this.shop.isVip(userId);
+    return { speedMul: SHOP.speedMul[p.speedLvl] ?? 1, body: p.body, canUseWings };
   }
 
   /** Обновить скин и покупки без перезахода: `{skin?}` (после покупки в магазине или смены скина). */
@@ -213,12 +214,12 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
-  /** Крылья VIP: `'on'`/`'off'` надеть/снять, `'up'` взлёт, `'down'` посадка. VIP проверяется на сервере каждый раз. */
+  /** Крылья: `'on'`/`'off'` надеть/снять, `'up'` взлёт, `'down'` посадка. Доступ проверяется каждый раз. */
   @SubscribeMessage('wg')
   async wings(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const op = Array.isArray(b) ? b[0] : b;
     if (op !== 'on' && op !== 'off' && op !== 'up' && op !== 'down') return;
-    const code = this.manager.wings(c.id, await this.shop.isVip(c.data.userId!), op);
+    const code = this.manager.wings(c.id, await this.shop.canUseWings(c.data.userId!), op);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 

@@ -13,6 +13,7 @@ import {
   Query,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
@@ -21,6 +22,7 @@ import { PasswordResetService } from 'src/auth/password-reset.service';
 import { authUserCache } from 'src/auth/auth-user-cache';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AdminGuard } from './admin.guard';
+import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { PuzzleUserImagesService } from 'src/chat/puzzle/user-images/puzzle-user-images.service';
 import { activeMemberWhere, isRecentlyActive } from './member-activity';
 import { ServerMetricsService } from './server-metrics.service';
@@ -47,6 +49,7 @@ const ANNOUNCEMENT_COOLDOWN_MS = 5_000;
 
 @Controller('admin')
 @UseGuards(JwtAuthGuard, AdminGuard)
+@UseInterceptors(AdminAuditInterceptor)
 export class AdminController {
   constructor(
     private readonly prisma: PrismaService,

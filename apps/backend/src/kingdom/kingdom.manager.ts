@@ -118,7 +118,7 @@ export class KingdomManager {
     name: string,
     skin: number,
     opts: EnterOpts,
-    perks: { speedMul: number; body: number; vip?: boolean } = { speedMul: 1, body: 0 },
+    perks: { speedMul: number; body: number; canUseWings?: boolean } = { speedMul: 1, body: 0 },
   ): Promise<{ ok: true; welcome: object } | { ok: false; error: EnterError }> {
     try {
       // тот же сокет переходит в другое королевство: сначала выходим из прежнего
@@ -156,7 +156,7 @@ export class KingdomManager {
       }
       const slot = live.room.addPlayer(uid, name, skin);
       if (slot < 0) return { ok: false, error: 'full' };
-      live.room.setPerks(uid, skin, perks.speedMul, perks.body, perks.vip === true);
+      live.room.setPerks(uid, skin, perks.speedMul, perks.body, perks.canUseWings === true);
       // тот же игрок во втором окне забирает место
       const old = live.conns.get(uid);
       if (old && old !== connKey) {
@@ -183,10 +183,10 @@ export class KingdomManager {
   }
 
   /** Игрок сменил скин/купил улучшение: обновляем в комнате, партнёру шлём `pj`, себе - новую скорость `pk`. */
-  applyPerks(connKey: string, skin: number, perks: { speedMul: number; body: number; vip?: boolean }): boolean {
+  applyPerks(connKey: string, skin: number, perks: { speedMul: number; body: number; canUseWings?: boolean }): boolean {
     const c = this.byConn.get(connKey);
     if (!c) return false;
-    c.live.room.setPerks(c.uid, skin, perks.speedMul, perks.body, perks.vip === true);
+    c.live.room.setPerks(c.uid, skin, perks.speedMul, perks.body, perks.canUseWings === true);
     const slot = c.live.room.slotOf(c.uid);
     const p = c.live.room.players[slot];
     for (const [otherUid, key] of c.live.conns) {
@@ -264,11 +264,11 @@ export class KingdomManager {
     return c ? c.live.room.setWeapon(c.uid, w) : 'bad';
   }
 
-  /** Крылья: `vip` - свежая серверная проверка статуса; `op`: надеть/снять, взлёт, посадка. */
-  wings(connKey: string, vip: boolean, op: 'on' | 'off' | 'up' | 'down'): UseResult {
+  /** Надеть, снять, взлететь или сесть после серверной проверки доступа к крыльям. */
+  wings(connKey: string, canUseWings: boolean, op: 'on' | 'off' | 'up' | 'down'): UseResult {
     const c = this.byConn.get(connKey);
     if (!c) return 'bad';
-    c.live.room.setVip(c.uid, vip);
+    c.live.room.setWingsAccess(c.uid, canUseWings);
     if (op === 'on' || op === 'off') return c.live.room.setWings(c.uid, op === 'on');
     return op === 'up' ? c.live.room.takeoff(c.uid) : c.live.room.land(c.uid);
   }
