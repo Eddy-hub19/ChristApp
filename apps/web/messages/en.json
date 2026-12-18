@@ -3657,6 +3657,21 @@
       "henDefenseDone": "The kingdom is defended!",
       "henDefenseReset": "Defense failed. Try again.",
       "henPact": "Trade pact made",
+      "ancient_clearStart": "Clearing the rockfall...",
+      "ancient_cleared": "Boulder cleared",
+      "ancient_clearFail": "Work interrupted: stay by the boulder and keep your pickaxe",
+      "ancient_gear": "Gear found",
+      "ancient_placed": "Gears set in the machine: {n}",
+      "ancient_mechanism": "The machine is alive! A niche with a tablet has opened",
+      "ancient_discs": "The discs fell into place: a lock clicked",
+      "ancient_plateBad": "The plate answered with a dull thud: wrong order, the plates went dark",
+      "ancient_plates": "The plates blazed up: the gate seal is broken",
+      "ancient_tablet": "Tablet found: {name}",
+      "ancient_decipher": "The tablets joined: the message is deciphered",
+      "ancient_open": "The stone temple gate is opening!",
+      "ancient_guardsWake": "The stone guards are waking up!",
+      "ancient_guardsReset": "The guards fell asleep: the square is quiet again. Come back when ready",
+      "ancient_guardsDown": "The guards are defeated!",
       "tradeBuy": "Bought {n} × {name} for {price} 🥇",
       "tradeSell": "Sold {n} × {name} for {price} 🥇"
     },
@@ -3790,6 +3805,10 @@
         "28": {
           "title": "Feathered Neighbors",
           "goal": "Find the Chicken Kingdom, help it and make an agreement"
+        },
+        "29": {
+          "title": "Traces of the Vanished",
+          "goal": "Find the ancient island, decipher the tablets and open the temple gate"
         }
       },
       "goals": "Chapter tasks",
@@ -3830,7 +3849,8 @@
       "8": "Dense Forest",
       "9": "Fox Fortress",
       "10": "Mountain Island",
-      "11": "Chicken Kingdom"
+      "11": "Chicken Kingdom",
+      "12": "Ancient Island"
     },
     "goal": {
       "build": "Build: {name}",
@@ -3898,7 +3918,13 @@
       "repair": "Repair three buildings",
       "defend": "Defend the kingdom from wolves",
       "pact": "Make the trade pact",
-      "clue21": "Find the Chicken Kingdom"
+      "clue21": "Find the Chicken Kingdom",
+      "clue22": "Find the ancient island",
+      "ruins": "Explore the ruins",
+      "tablets": "Find three ancient tablets",
+      "riddles": "Solve the ancient riddles",
+      "decipher": "Decipher the message",
+      "temple": "Open the temple entrance"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -3971,7 +3997,13 @@
       "repair": "Go to a broken building and press Repair: you need wood and stone in the warehouse.",
       "defend": "Once everything is delivered and repaired, start the defense on the king's panel and beat all the wolf waves.",
       "pact": "Hear the king out: the pact is made after the defense.",
-      "clue21": "Sail down the river to a far shore with red flags."
+      "clue21": "Sail down the river to a far shore with red flags.",
+      "clue22": "Sail east of the hens' island: grey ruins rise above the water.",
+      "ruins": "Walk up to inscriptions, frescoes and columns and press Read: there are eight such places on the island.",
+      "tablets": "Three tablets: clear the rockfall with a pickaxe (level 1+), restore the machine with its three gears and defeat the stone guards on the square.",
+      "riddles": "Discs: copy the symbols from the fresco in order. Plates: the order is carved on the pillar by the temple. Machine: find three gears and put them in.",
+      "decipher": "Bring the tablets to the altar in the east court (the discs must be solved) and press Decipher.",
+      "temple": "Walk up to the temple gate and press Open the gate: the plates in front of the temple must be solved."
     },
     "done": {
       "allChapters": "All available chapters complete: {n} of {n}",
@@ -4013,7 +4045,8 @@
       "story25": "The Fox King is defeated, the prisoners are free and the fortress is no longer an enemy. The sheep are sailing home. On the throne lay an old sea chart: beyond the mist there are other shores, and they need help too. To be continued.",
       "story26": "The Great Town Hall is finished and the kingdom has become a true realm. A traveler stopped at its doors and told of an abandoned gold mine beyond the river. To be continued.",
       "story27": "The Cave Bear is defeated and the mine is free. Neighbors have heard of your gold and want to trade. To be continued.",
-      "story28": "The Hen King told of the ancients who lived here before us. The trade road is open. To be continued."
+      "story28": "The Hen King told of the ancients who lived here before us. The trade road is open. To be continued.",
+      "story29": "The temple gate is open and a staircase leads underground. The traveler says the real mystery lies below. To be continued."
     },
     "partner": {
       "show": "Partner is away",
@@ -4097,6 +4130,27 @@
         "2": "They built huge temples and created amazing mechanisms.",
         "3": "They had knowledge we lost long ago.",
         "4": "One day they simply vanished."
+      },
+      "ancientDecipher": {
+        "name": "Ancient tablets",
+        "1": "We who lived here leave this message to those who come after us.",
+        "2": "Our city stood on a power that cannot be held in hands: it grew until it became stronger than us.",
+        "3": "We sealed it in the temple and set guards so that nobody would enter unknowingly.",
+        "4": "If you read this, you have gathered three signs: you cleared the rockfall, revived the machine and defeated the guards.",
+        "5": "The temple gate answers to the order of the plates. Enter the underground temple with care: it holds not only our legacy but also what we guarded."
+      },
+      "ancientTemple": {
+        "name": "Ancient tablets",
+        "1": "The gate hears you. The symbols have awakened after a long sleep.",
+        "2": "A staircase beyond it leads down into the underground temple.",
+        "3": "The greatest guardians wait there, and they are not like those on the square. Go prepared."
+      },
+      "ancientEnd": {
+        "name": "Traveler",
+        "1": "You opened a gate that has not moved for hundreds of years. I have never seen anything like it.",
+        "2": "A staircase runs underground. Cold air comes up from it, and light too, as if someone is waiting down there.",
+        "3": "Keep your supplies and weapons ready: the underground temple is guarded by more than stone.",
+        "4": "I will stay on the shore and write down everything you found. Go down when you are ready."
       }
     },
     "interior": {
@@ -4356,7 +4410,94 @@
       "bow": "Bow",
       "shield": "Shield"
     },
+    "ancient": {
+      "act": {
+        "clear": "Clear",
+        "gear": "Take gear",
+        "place": "Insert gears",
+        "turn": "Turn disc",
+        "decipher": "Decipher",
+        "open": "Open the gate",
+        "read": "Read"
+      },
+      "guards": "Guards left: {n}",
+      "tablet": {
+        "0": "Rockfall tablet",
+        "1": "Machine tablet",
+        "2": "Guardians tablet"
+      },
+      "point": {
+        "0": {
+          "title": "Stone by the pier",
+          "text": "Traveler, stop. These roads led to the Temple. Eight stones will tell you how to open it: read them all."
+        },
+        "1": {
+          "title": "Road marker",
+          "text": "Three bronze gears fell out of the great machine in the south. One lies among the ruins by the shore, another by the southern house, the third under the eastern arch. Put them back."
+        },
+        "2": {
+          "title": "Under the rockfall",
+          "text": "The first tablet is buried under stones. Clear the boulders with a pickaxe, but do not walk away until the stone gives way."
+        },
+        "3": {
+          "title": "Pillar of order",
+          "text": "Five symbols from top to bottom: wave, sun, star, moon, leaf. The plates before the gate must be touched in exactly this order. Make a mistake and the seal goes dark."
+        },
+        "4": {
+          "title": "Fresco",
+          "text": "Four circles in order from left to right: leaf, moon, star, wave. This is how the stone discs in the court must stand. One click turns a disc by one symbol."
+        },
+        "5": {
+          "title": "Square guardian",
+          "text": "Stone guards sleep on the square. They wake when a stranger comes too close. Defeat them and the last tablet will be yours."
+        },
+        "6": {
+          "title": "Builder's diary",
+          "text": "The master left one gear by the southern house. Another lies under the eastern arch. The machine needs all the gears."
+        },
+        "7": {
+          "title": "Inscription above the gate",
+          "text": "The gate opens for the one who gathers three tablets on the altar in the east court and deciphers them, and who steps on the plates in order."
+        }
+      },
+      "err": {
+        "far": "Too far",
+        "bad": "Not possible now",
+        "locked": "Not yet",
+        "none": "Nothing to do here",
+        "clear": {
+          "tool": "You need a pickaxe of level 1 or better",
+          "held": "Someone is already clearing this boulder",
+          "far": "Move closer to the boulder",
+          "none": "This boulder is already cleared"
+        },
+        "gear": {
+          "far": "Move closer to the gear",
+          "none": "You already have this gear"
+        },
+        "place": {
+          "locked": "Find the gears first",
+          "none": "The machine is already running",
+          "far": "Go to the machine"
+        },
+        "turn": {
+          "none": "The discs are frozen: the riddle is solved",
+          "far": "Move closer to the disc"
+        },
+        "decipher": {
+          "locked": "You need three tablets and solved discs",
+          "none": "The message is already deciphered",
+          "far": "Go to the altar"
+        },
+        "open": {
+          "locked": "The gate is sealed: decipher the message and step on the plates in order",
+          "none": "The gate is already open",
+          "far": "Go to the temple gate"
+        }
+      }
+    },
     "use": {
+      "tool": "You need a better tool",
       "bad": "Can't do that now",
       "far": "Too far from the building",
       "poor": "Not enough resources in storage",
@@ -4630,7 +4771,8 @@
       "clue18": "A dark cave. Heavy breathing drifts out: the lord of the forest is home.",
       "clue19": "Through the trees the fox fortress appears: stone walls, red flags and torches. The rest of the sheep are held there.",
       "clue20": "Boards cover a dark gap in the rock: this is the old mine. Cold air blows from inside.",
-      "clue21": "Red flags and tiled roofs rise above the water: this is the Chicken Kingdom."
+      "clue21": "Red flags and tiled roofs rise above the water: this is the Chicken Kingdom.",
+      "clue22": "Grey columns and arches wrapped in ivy rise above the water: these are the ruins of a vanished civilization."
     },
     "chat": {
       "open": "Chat",

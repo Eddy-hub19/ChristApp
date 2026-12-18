@@ -1,6 +1,7 @@
-import { HEN, MOUNTAIN, LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
+import { ANCIENT, HEN, MOUNTAIN, LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
 import { mountainGround } from "./kingdomMountain";
 import { hensGround } from "./kingdomHens";
+import { ancientGround } from "./kingdomAncient";
 
 /**
  * Процедурні спрайти «Королівства»: деревʼя, пеньки, каміння, будинки, острів-земля. Усе малюється один раз у offscreen-canvas
@@ -1289,8 +1290,9 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
   const fort = terr === FORT.territory;
   const mountain = terr === MOUNTAIN.territory;
   const hen = terr === HEN.territory;
-  earth.addColorStop(0, hen ? "#a8814f" : fort ? "#7b7782" : mountain ? "#85786a" : forest ? "#6e5538" : "#8b6a45");
-  earth.addColorStop(1, hen ? "#6e5230" : fort ? "#4b4853" : mountain ? "#53483d" : forest ? "#4a3822" : "#5d452c");
+  const ancient = terr === ANCIENT.territory;
+  earth.addColorStop(0, ancient ? "#9a8a64" : hen ? "#a8814f" : fort ? "#7b7782" : mountain ? "#85786a" : forest ? "#6e5538" : "#8b6a45");
+  earth.addColorStop(1, ancient ? "#5f5538" : hen ? "#6e5230" : fort ? "#4b4853" : mountain ? "#53483d" : forest ? "#4a3822" : "#5d452c");
   g.fillStyle = earth;
   g.beginPath();
   g.moveTo(tl[0], tl[1]);
@@ -1312,10 +1314,10 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
   g.closePath();
   g.fill();
   // трава
-  const dark = terr >= 5 && !forest && !fort && !mountain && !hen;
+  const dark = terr >= 5 && !forest && !fort && !mountain && !hen && !ancient;
   const grass = g.createLinearGradient(0, tl[1], 0, bb[1]);
-  grass.addColorStop(0, hen ? "#cfc46a" : fort ? "#9a97a2" : mountain ? "#93a37f" : forest ? "#4a7d46" : dark ? "#566a58" : "#8fd16a");
-  grass.addColorStop(1, hen ? "#a9a850" : fort ? "#797682" : mountain ? "#6f8363" : forest ? "#2f5a37" : dark ? "#3f4d48" : "#6bbd55");
+  grass.addColorStop(0, ancient ? "#8aa88a" : hen ? "#cfc46a" : fort ? "#9a97a2" : mountain ? "#93a37f" : forest ? "#4a7d46" : dark ? "#566a58" : "#8fd16a");
+  grass.addColorStop(1, ancient ? "#648a74" : hen ? "#a9a850" : fort ? "#797682" : mountain ? "#6f8363" : forest ? "#2f5a37" : dark ? "#3f4d48" : "#6bbd55");
   diamond();
   g.fillStyle = grass;
   g.fill();
@@ -1401,6 +1403,7 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
   if (forest) forestDecor(g, r);
   if (mountain) mountainGround(g, r);
   if (hen) hensGround(g, r);
+  if (ancient) ancientGround(g, r);
   if (fort) fortDecor(g);
   g.restore();
   diamond();

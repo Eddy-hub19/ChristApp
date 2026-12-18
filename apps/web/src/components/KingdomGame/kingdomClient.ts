@@ -247,6 +247,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("tr", [op, id, qty]);
   }
 
+  /** Древний остров: `read` (точка), `clear` (валун), `gear` (шестерня), `place`, `turn` (диск), `decipher`, `open`. Сервер проверяет всё. */
+  ancient(op: string, id?: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("an", id === undefined ? [op] : [op, id]);
+  }
+
   ferry() {
     if (this.socket.connected && this.joined) this.socket.emit("ld");
   }

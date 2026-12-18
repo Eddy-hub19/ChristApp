@@ -298,6 +298,14 @@ export const TERRITORIES: readonly TerritoryDef[] = [
     rect: { x0: 3440, y0: 1300, x1: 4200, y1: 2060 },
     spawns: [],
   },
+  // Глава 29: древний остров с руинами исчезнувшей цивилизации и закрытым храмом. К востоку от острова курочек (разлив воды общий), моста нет:
+  // причал LANDINGS[12] на западном берегу. Волки здесь не появляются (spawns пуст): стражи руин - `ANCIENT.guards`.
+  {
+    id: 12,
+    chapter: 29,
+    rect: { x0: 4440, y0: 1300, x1: 5200, y1: 2060 },
+    spawns: [],
+  },
 ];
 
 /** Цілі глав. build - побудувати майданчик, gather - сумарно добути/забрати ресурс, kills - вбити вовків, boss - вбити вожака. */
@@ -358,7 +366,17 @@ export type GoalDef =
   /** Глава 28: поселение курочек защищено от волков. */
   | { kind: 'defend' }
   /** Глава 28: торговое соглашение заключено (флаг `tradePact`) и король рассказал легенду. */
-  | { kind: 'pact' };
+  | { kind: 'pact' }
+  /** Глава 29: исследованы все точки руин (надписи, фрески, колонны). */
+  | { kind: 'ruins' }
+  /** Глава 29: найдено `need` древних табличек (общие сюжетные предметы королевства, в рюкзак не попадают). */
+  | { kind: 'tablets'; need: number }
+  /** Глава 29: решены все древние загадки (механизм, каменные диски, нажимные плиты). */
+  | { kind: 'riddles' }
+  /** Глава 29: послание расшифровано у алтаря (три таблички и открытый алтарь). */
+  | { kind: 'decipher' }
+  /** Глава 29: вход в храм открыт (ворота разошлись). */
+  | { kind: 'temple' };
 /** Ресурсы, которые передают королевству курочек: дерево, камень, еда (любые съедобные коды склада), железо. */
 export type HenRes = 'w' | 's' | 'f' | 'i';
 
@@ -470,6 +488,20 @@ export const CHAPTERS: readonly ChapterDef[] = [
       { kind: 'repair', need: 3 },
       { kind: 'defend' },
       { kind: 'pact' },
+    ],
+  },
+  // Глава 29: следы исчезнувших. Добраться до древнего острова, осмотреть руины, найти три таблички (завал, механизм, стражи), решить загадки,
+  // расшифровать послание у алтаря и открыть ворота храма. Подземный храм - глава 30.
+  {
+    id: 29,
+    rubies: 190,
+    goals: [
+      { kind: 'clue', id: 22 },
+      { kind: 'ruins' },
+      { kind: 'tablets', need: 3 },
+      { kind: 'riddles' },
+      { kind: 'decipher' },
+      { kind: 'temple' },
     ],
   },
 ];
@@ -914,6 +946,8 @@ export const LANDINGS: readonly Landing[] = [
   { id: 10, territory: 10, edge: 's', at: 2820 },
   /** Остров курочек (глава 28): причал на западном берегу, дорога ведёт на восток к рынку и замку. */
   { id: 11, territory: 11, edge: 'w', at: 1680 },
+  /** Древний остров (глава 29): причал на западном берегу, каменная дорога ведёт на восток к площади. */
+  { id: 12, territory: 12, edge: 'w', at: 1680 },
 ];
 /** Причал: настил идёт от берега в воду вдоль оси y (x = `x`), по нему можно ходить (см. `walkRects`). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
@@ -1038,6 +1072,8 @@ export const CLUES: readonly { id: number; chapter: number; x: number; y: number
   { id: 20, chapter: 27, x: 2810, y: 1838, r: 120 },
   // глава 28: берег королевства курочек (причал и начало дороги)
   { id: 21, chapter: 28, x: 3440, y: 1680, r: 150 },
+  // глава 29: берег древнего острова (причал и начало каменной дороги)
+  { id: 22, chapter: 29, x: 4440, y: 1680, r: 150 },
 ];
 /** Расстояние от точки до ближайшего канала (0 - внутри). */
 export function distToWater(x: number, y: number): number {
@@ -1382,6 +1418,12 @@ export const DIALOGS: readonly DialogDef[] = [
   { id: 6, key: 'henPact', speaker: 'king-hen', lines: 4 },
   /** Глава 28: легенда о древних; наступает после того, как кто-то закрыл диалог соглашения. */
   { id: 7, key: 'henLegend', speaker: 'king-hen', lines: 4 },
+  /** Глава 29: послание расшифровано (три таблички соединены на алтаре): рассказ о храме и его стражах. */
+  { id: 8, key: 'ancientDecipher', speaker: 'ancient', lines: 5 },
+  /** Глава 29: ворота храма разошлись. */
+  { id: 9, key: 'ancientTemple', speaker: 'ancient', lines: 3 },
+  /** Глава 29 завершена: путешественник подводит итог и указывает на подземелье под храмом. */
+  { id: 10, key: 'ancientEnd', speaker: 'traveler', lines: 4 },
 ];
 export const DIALOG_MAX = 30;
 /** Маска всех известных диалогов. */
@@ -1395,6 +1437,9 @@ export const DIALOG_HEN_MEET = 4;
 export const DIALOG_HEN_PROBLEMS = 5;
 export const DIALOG_HEN_PACT = 6;
 export const DIALOG_HEN_LEGEND = 7;
+export const DIALOG_ANCIENT_DECIPHER = 8;
+export const DIALOG_ANCIENT_TEMPLE = 9;
+export const DIALOG_ANCIENT_END = 10;
 
 // ------------------------------------------------------------------------------------------------ интерьерные зоны (шахта, позже храм)
 
@@ -1575,3 +1620,116 @@ export const HEN = {
 export const HEN_RES: readonly HenRes[] = ['w', 's', 'f', 'i'];
 /** Предел одной передачи (защита от мусора; реально ограничено остатком потребности). */
 export const HEN_GIVE_MAX = 500;
+
+// ------------------------------------------------------------------------------------------------ глава 29: древний остров
+
+/**
+ * Древний остров (территория 12): руины исчезнувшей цивилизации и большой закрытый храм. Всё состояние - в `PersistedRoom.anc`.
+ * Три таблички (общие сюжетные предметы королевства, маска `t`; в рюкзак и склад не попадают): 1) завал из камней (киркой), 2) древний механизм
+ * (три найденные шестерни), 3) каменные стражи площади. Загадки: каменные диски (порядок символов на фреске), нажимные плиты (порядок на колонне),
+ * механизм. Порядок и символы - константы, одинаковые для всех королевств (никакой случайности). Зеркало: ANCIENT в kingdomMap.ts.
+ *
+ * Для главы 30 (подземный храм): ворота открыты (`anc.f & 2`, `templeOpen`), точка входа - `TEMPLE_ENTRANCE`; интерьер добавляется записью в `INTERIORS`.
+ */
+export const ANCIENT = {
+  territory: 12,
+  chapter: 29,
+  reach: 30,
+  /** Оживание погибших на острове: у берега, вне радиуса пробуждения стражей. */
+  safe: { x: 4500, y: 1700 },
+  /** Расчистка завала требует кирку не ниже этого уровня и держится `clearMs` на валун. */
+  pickLevel: 1,
+  clearMs: 2200,
+  /** Валуны завала над первой табличкой. */
+  rubble: [
+    { id: 0, x: 4495, y: 1425, r: 44 },
+    { id: 1, x: 4535, y: 1415, r: 44 },
+    { id: 2, x: 4578, y: 1428, r: 44 },
+    { id: 3, x: 4508, y: 1462, r: 44 },
+    { id: 4, x: 4552, y: 1455, r: 44 },
+    { id: 5, x: 4592, y: 1470, r: 44 },
+    { id: 6, x: 4540, y: 1492, r: 44 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+  /** Где лежат таблички: за завалом, в нише механизма, на постаменте площади. */
+  tablets: [
+    { id: 0, x: 4540, y: 1380 },
+    { id: 1, x: 4745, y: 1968 },
+    { id: 2, x: 4680, y: 1730 },
+  ] as readonly { id: number; x: number; y: number }[],
+  /** Потерянные шестерни (видны на земле, подсказки - точки 1 и 6). */
+  gears: [
+    { id: 0, x: 4560, y: 1860, r: 46 },
+    { id: 1, x: 4940, y: 1930, r: 46 },
+    { id: 2, x: 5120, y: 1890, r: 46 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+  /** Древний механизм: вставка найденных шестерён; восстановлен - открывается ниша с табличкой. */
+  machine: { x: 4690, y: 1900, r: 90 },
+  /** Каменные диски: символов `symbols`, стартовое положение, верное положение (на фреске точки 4), расстановка. */
+  discs: {
+    symbols: 6,
+    start: [0, 0, 0, 0] as readonly number[],
+    solution: [3, 1, 4, 2] as readonly number[],
+    at: [{ x: 5000, y: 1680 }, { x: 5045, y: 1680 }, { x: 5090, y: 1680 }, { x: 5135, y: 1680 }] as readonly { x: number; y: number }[],
+    r: 34,
+  },
+  /** Нажимные плиты: символ плиты = её номер; верный порядок наступания (подсказка на колонне порядка, точка 3). */
+  plates: {
+    order: [2, 0, 4, 1, 3] as readonly number[],
+    at: [{ x: 4690, y: 1545 }, { x: 4755, y: 1515 }, { x: 4830, y: 1505 }, { x: 4905, y: 1515 }, { x: 4970, y: 1545 }] as readonly { x: number; y: number }[],
+    r: 30,
+  },
+  /** Алтарь: здесь соединяют таблички и расшифровывают послание. */
+  altar: { x: 5075, y: 1780, r: 80 },
+  /** Площадь стражей: пробуждаются, когда игрок ближе `awake`; волна из `kinds` (3 - сторож, 2 - голем), стоят кольцом радиуса `ring`. */
+  plaza: { x: 4680, y: 1730, awake: 150, ring: 110 },
+  guards: {
+    hpSolo: 0.7,
+    kinds: [3, 2, 3, 3, 2, 3] as readonly number[],
+    /** Сторож: быстрый каменный пёс, кусает вплотную. Голем: медленный, замах и тяжёлый удар по площади перед собой. */
+    sentinel: { hp: 6, speed: 138, aggro: 330, leash: 560, hitRange: 28, hitMs: 1100, dmg: 1, radius: 13 },
+    golem: { hp: 14, speed: 62, aggro: 330, leash: 560, hitRange: 46, hitMs: 1700, windupMs: 650, dmg: 2, radius: 22 },
+  },
+  /** Точки исследования (надписи, фреска, колонна): осмотр читает подсказку; все осмотрены - цель `ruins`. */
+  points: [
+    { id: 0, x: 4500, y: 1640, r: 60 },
+    { id: 1, x: 4600, y: 1800, r: 60 },
+    { id: 2, x: 4612, y: 1482, r: 60 },
+    { id: 3, x: 4830, y: 1590, r: 60 },
+    { id: 4, x: 5080, y: 1610, r: 70 },
+    { id: 5, x: 4620, y: 1690, r: 60 },
+    { id: 6, x: 4950, y: 1860, r: 60 },
+    { id: 7, x: 4880, y: 1475, r: 60 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+} as const;
+/** Где стоит страж номер `i` волны (по кольцу площади; в одиночной игре берутся первые). */
+export function guardSpot(i: number): { x: number; y: number } {
+  const P = ANCIENT.plaza;
+  const a = 0.5 + (i * Math.PI * 2) / ANCIENT.guards.kinds.length;
+  return { x: Math.round(P.x + Math.cos(a) * P.ring), y: Math.round(P.y + Math.sin(a) * P.ring) };
+}
+/** Сколько стражей в волне: в одиночной игре меньше (`SOLO.wolfMaxMul`). */
+export function guardCount(solo: boolean): number {
+  const n = ANCIENT.guards.kinds.length;
+  return solo ? Math.max(1, Math.ceil(n * SOLO.wolfMaxMul)) : n;
+}
+/** Табличек всего и маска всех (завал, механизм, стражи). */
+export const ANCIENT_TABLETS = 3;
+export const ANCIENT_TABLETS_MASK = 7;
+/** Вход в храм (перед воротами): ворота открывает действие `open` на этом круге; для главы 30 это точка входа в подземелье. */
+export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
+/** Основание храма (для рисования и проверок геометрии): ворота - в южной (y1) стене, по центру. */
+export const TEMPLE_BODY = { x0: 4720, y0: 1325, x1: 4940, y1: 1420, gateHalf: 38 } as const;
+/** Верно ли положение дисков. */
+export function discsSolved(d: readonly number[]): boolean {
+  return ANCIENT.discs.solution.every((v, i) => d[i] === v);
+}
+/** Номер нажимной плиты под точкой (-1 - не на плите). */
+export function plateAt(x: number, y: number): number {
+  const P = ANCIENT.plates;
+  for (let i = 0; i < P.at.length; i++) if (Math.hypot(x - P.at[i].x, y - P.at[i].y) <= P.r) return i;
+  return -1;
+}
+/** Маска всех шестерён и валунов. */
+export const ANCIENT_GEARS_MASK = (1 << ANCIENT.gears.length) - 1;
+export const ANCIENT_RUBBLE_MASK = (1 << ANCIENT.rubble.length) - 1;
+export const ANCIENT_POINTS_MASK = (1 << ANCIENT.points.length) - 1;

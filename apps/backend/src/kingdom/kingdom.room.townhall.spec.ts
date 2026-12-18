@@ -42,7 +42,7 @@ describe('Великая ратуша: площадка и глава 26', () =>
   it('глава 26 в кампании: 9 целей, награда по возрастанию', () => {
     const c = CHAPTERS[25];
     expect(c.id).toBe(26);
-    expect(CHAPTERS.length).toBe(28);
+    expect(CHAPTERS.length).toBeGreaterThanOrEqual(28);
     expect(c.rubies).toBeGreaterThan(CHAPTERS[24].rubies);
     expect(c.rubies).toBeGreaterThanOrEqual(150);
     expect(c.rubies).toBeLessThanOrEqual(200);

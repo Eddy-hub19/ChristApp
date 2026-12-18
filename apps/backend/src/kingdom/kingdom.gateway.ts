@@ -322,6 +322,14 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
+  /** Древний остров: `['read', точка]`, `['clear', валун]`, `['gear', шестерня]`, `['place']`, `['turn', диск]`, `['decipher']`, `['open']`. Отказ - `ue`. */
+  @SubscribeMessage('an')
+  ancient(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const [op, a] = Array.isArray(b) ? b : [b];
+    const code = this.manager.ancient(c.id, op, a);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('ld')
   ferry(@ConnectedSocket() c: KingdomSocket) {
     const code = this.manager.ferry(c.id);

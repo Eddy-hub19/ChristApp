@@ -80,7 +80,7 @@ const NEED = HEN.need;
 describe('Королевство курочек: территория, геометрия, причал', () => {
   it('остров дописан в конец территорий: глава 28, большой, без моста, без пересечений и с запасом воды между островами', () => {
     expect(T11.id).toBe(11);
-    expect(TERRITORIES.length).toBe(12);
+    expect(TERRITORIES.length).toBeGreaterThanOrEqual(12);
     expect(T11.chapter).toBe(28);
     expect(T11.bridge).toBeUndefined();
     expect(T11.rect.x1 - T11.rect.x0).toBeGreaterThanOrEqual(700);
@@ -148,7 +148,7 @@ describe('Королевство курочек: территория, геом�
   it('глава 28 в кампании: цели, награда, CAMPAIGN_DONE после неё; улика берега в конце списка', () => {
     const c = CHAPTERS[27];
     expect(c.id).toBe(28);
-    expect(CHAPTERS.length).toBe(28);
+    expect(CHAPTERS.length).toBeGreaterThanOrEqual(28);
     expect(c.rubies).toBe(180);
     expect(c.goals).toEqual([
       { kind: 'clue', id: 21 },
@@ -169,7 +169,7 @@ describe('Королевство курочек: территория, геом�
   });
 
   it('диалоги дописаны в конец: король курочек, всего 8, речь не пустая', () => {
-    expect(DIALOGS.slice(4).map((d) => [d.id, d.key, d.speaker])).toEqual([
+    expect(DIALOGS.slice(4, 8).map((d) => [d.id, d.key, d.speaker])).toEqual([
       [4, 'henMeet', 'king-hen'],
       [5, 'henProblems', 'king-hen'],
       [6, 'henPact', 'king-hen'],
@@ -707,7 +707,7 @@ describe('Королевство курочек: соглашение, леге�
     expect(r.hasStory(DIALOG_HEN_LEGEND)).toBe(true);
     run(r, 300);
     expect(r.chapter).toBe(29);
-    expect(r.chapter).toBe(CHAPTERS.length + 1);
+    expect(r.chapter).toBe(CHAPTERS[28].id);
     const signals = r.drainSignals().filter((s) => s.kind === 'chapter' && s.chapter === 28);
     expect(signals.length).toBe(1);
     expect(r.rewardees[28].sort()).toEqual(['a', 'b']);

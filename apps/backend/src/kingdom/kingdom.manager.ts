@@ -361,6 +361,11 @@ export class KingdomManager {
     return c ? c.live.room.tradeAct(c.uid, op, id, qty) : 'bad';
   }
 
+  ancient(connKey: string, op: unknown, a: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.ancientAct(c.uid, op, a) : 'bad';
+  }
+
   ferry(connKey: string): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.ferry(c.uid) : 'bad';

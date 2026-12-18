@@ -2,6 +2,7 @@ import type { Sfx } from "./kingdomSound";
 import type { BeastSfx } from "./kingdomBeastSound";
 import type { MountainSfx } from "./kingdomMountainSound";
 import type { HenSfx } from "./kingdomHenSound";
+import type { AncientSfx } from "./kingdomAncientSound";
 import { EMOTE } from "./kingdomEmotes";
 import { TRADE_GOODS, TRADE_N, TRADE_SELLABLE, tradeInStock } from "./kingdomTrade";
 import { swingLift, type WorkPose } from "./kingdomTools";
@@ -87,6 +88,13 @@ import {
   goldSpots,
   HEN,
   HEN_RES,
+  ANCIENT,
+  ANCIENT_GEARS_MASK,
+  ANCIENT_POINTS_MASK,
+  ANCIENT_RUBBLE_MASK,
+  ANCIENT_TABLETS_MASK,
+  TEMPLE_ENTRANCE,
+  discsSolved,
   DIALOG_HEN_LEGEND,
   DIALOG_HEN_MEET,
   mushroomSpots,
@@ -247,6 +255,8 @@ export interface WelcomeMsg {
   smelt?: number[];
   /** Глава 28: [доставлено дерево, камень, еда, железо, маска ремонта, отбито волн, состояние обороны, соглашение, волков осталось, волн всего]. */
   hn?: number[];
+  /** Глава 29: [таблички, завал, найдено шестерён, вставлено, диск 0..3, плиты, точки, флаги, стражи, стражей осталось]. */
+  an?: number[];
   /** Глава 28: состояние лавки [период, оборот, куплено по товарам..., продано по принимаемым...]. Есть только после соглашения. */
   tr?: number[];
   /** Интерьерные зоны: [маска открытых участков, маска осмотренных точек] по зонам. */
@@ -669,11 +679,20 @@ export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: num
   | { kind: "henFixFailed"; id: number }
   | { kind: "henDefense"; state: number; wave: number; total: number }
   | { kind: "henPact" }
-  | { kind: "tradeDeal"; slot: number; dir: number; id: number; qty: number };
+  | { kind: "tradeDeal"; slot: number; dir: number; id: number; qty: number }
+  /** Древний остров: `code` - ключ текста (toast.ancient_<code>), `a` - номер точки/таблички/числа. */
+  | { kind: "ancient"; code: string; a: number };
 
 const RES_OF_KIND = { tree: "w", rock: "s", bush: "f", ore: "i", apple: "a", pear: "p", berry: "b" } as const;
 const CODE_OF: Record<string, ResCode> = { wood: "w", stone: "s", food: "f", iron: "i" };
 const MAX_FX = 140;
+function popCount(n: number): number {
+  let c = 0;
+  for (let v = n; v > 0; v >>= 1) c += v & 1;
+  return c;
+}
+/** Сколько мс расходятся ворота храма. */
+export const GATE_MS = 4200;
 
 function normalizeHave(h: Partial<Record<string, number>>): Partial<Record<ResCode, number>> {
   const out: Partial<Record<ResCode, number>> = {};
@@ -830,6 +849,98 @@ export class KingdomWorld {
   /** Когда последний раз что-то передали королю (локальные мс): король радуется. */
   henGaveAt = -1e9;
   onHenSfx?: (name: HenSfx, x: number, y: number) => void;
+  /**
+   * Глава 29, древний остров: таблички (маска), валуны, найденные и вставленные шестерни, диски, плиты, точки, флаги (1 расшифровано, 2 ворота открыты),
+   * стражи пробуждены, стражей осталось.
+   */
+  anc = { t: 0, r: 0, g: 0, gp: 0, d: [0, 0, 0, 0], p: 0, x: 0, f: 0, guards: 0, left: 0 };
+  /** Идущая расчистка: валун -> кто и когда начал (локальные мс), когда последний раз стучала кирка. */
+  ancJobs = new Map<number, { slot: number; at: number; hit: number }>();
+  /** Моменты событий для анимаций (локальные мс): валуны, диски, плиты (верно/неверно), таблички, шестерни, механизм. Только вид. */
+  ancAt = { gate: null as number | null, wrong: -1e9, plates: new Map<number, number>(), discs: new Map<number, number>(), tablets: new Map<number, number>(), rubble: new Map<number, number>(), mech: -1e9, solved: -1e9, gears: new Map<number, number>() };
+  onAncientSfx?: (name: AncientSfx, x: number, y: number) => void;
+  private setAnc(a: number[], live: boolean) {
+    const n = (i: number) => Math.max(0, Number(a[i]) | 0);
+    const was = this.anc.f;
+    this.anc = {
+      t: n(0) & ANCIENT_TABLETS_MASK,
+      r: n(1) & ANCIENT_RUBBLE_MASK,
+      g: n(2) & ANCIENT_GEARS_MASK,
+      gp: n(3) & ANCIENT_GEARS_MASK,
+      d: ANCIENT.discs.start.map((v, i) => (Number.isInteger(a[4 + i]) && a[4 + i] >= 0 && a[4 + i] < ANCIENT.discs.symbols ? a[4 + i] : v)),
+      p: Math.min(ANCIENT.plates.order.length, n(8)),
+      x: n(9) & ANCIENT_POINTS_MASK,
+      f: n(10) & 3,
+      guards: n(11) ? 1 : 0,
+      left: n(12),
+    };
+    // ворота уже были открыты к моменту загрузки (или событие пропущено): без анимации, сразу открыты
+    if (this.anc.f & 2 && this.ancAt.gate === null && (!live || !(was & 2))) this.ancAt.gate = -1e9;
+    if (!(this.anc.f & 2)) this.ancAt.gate = null;
+  }
+  /** Ворота храма открыты (флаг templeOpen сервера). */
+  get templeOpen(): boolean {
+    return (this.anc.f & 2) !== 0;
+  }
+  /** Открытие ворот: 0 закрыты .. 1 открыты полностью (плавная анимация по событию, при загрузке уже открытых - сразу 1). */
+  gateProgress(now: number): number {
+    if (!this.templeOpen || this.ancAt.gate === null) return 0;
+    return Math.max(0, Math.min(1, (now - this.ancAt.gate) / GATE_MS));
+  }
+  discSolved(): boolean {
+    return discsSolved(this.anc.d);
+  }
+  platesSolved(): boolean {
+    return this.anc.p >= ANCIENT.plates.order.length;
+  }
+  machineSolved(): boolean {
+    return this.anc.gp === ANCIENT_GEARS_MASK;
+  }
+  /** Сколько загадок решено (механизм, диски, плиты). */
+  riddlesSolved(): number {
+    return (this.machineSolved() ? 1 : 0) + (this.discSolved() ? 1 : 0) + (this.platesSolved() ? 1 : 0);
+  }
+  private onAncientIsland(x: number, y: number): boolean {
+    const r = TERRITORIES[ANCIENT.territory].rect;
+    return this.chapter >= ANCIENT.chapter && x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1 && interiorAt(x, y) < 0;
+  }
+  /**
+   * Действия древнего острова, доступные своей овечке сейчас (зеркало проверок сервера: дальность, лодка/тележка/крылья): расчистить завал, взять шестерню,
+   * вставить шестерни, повернуть диск, расшифровать, открыть ворота, прочитать надпись. Не больше трёх, по приоритету.
+   */
+  ancientActions(): { op: string; arg: number }[] {
+    const p = this.me;
+    if (!p || p.hp <= 0 || p.boat || p.cart || p.flying || !this.onAncientIsland(p.x, p.y)) return [];
+    const R = ANCIENT.reach;
+    const A = this.anc;
+    const out: { op: string; arg: number }[] = [];
+    const nearest = <T extends { x: number; y: number; r?: number }>(list: readonly T[], r: (o: T) => number, skip: (o: T) => boolean): number => {
+      let best = -1;
+      let bd = Infinity;
+      list.forEach((o, i) => {
+        if (skip(o)) return;
+        const d = Math.hypot(p.x - o.x, p.y - o.y);
+        if (d <= r(o) + R && d < bd) [best, bd] = [i, d];
+      });
+      return best;
+    };
+    const rb = nearest(ANCIENT.rubble, (o) => o.r, (o) => !!(A.r & (1 << o.id)) || this.ancJobs.has(o.id));
+    if (rb >= 0) out.push({ op: "clear", arg: rb });
+    const gr = nearest(ANCIENT.gears, (o) => o.r, (o) => !!(A.g & (1 << o.id)));
+    if (gr >= 0) out.push({ op: "gear", arg: gr });
+    if (!this.machineSolved() && (A.g & ~A.gp) && Math.hypot(p.x - ANCIENT.machine.x, p.y - ANCIENT.machine.y) <= ANCIENT.machine.r + R) out.push({ op: "place", arg: 0 });
+    if (!this.discSolved()) {
+      const dk = nearest(ANCIENT.discs.at, () => ANCIENT.discs.r, () => false);
+      if (dk >= 0) out.push({ op: "turn", arg: dk });
+    }
+    if (!(A.f & 1) && Math.hypot(p.x - ANCIENT.altar.x, p.y - ANCIENT.altar.y) <= ANCIENT.altar.r + R) out.push({ op: "decipher", arg: 0 });
+    if (!(A.f & 2) && Math.hypot(p.x - TEMPLE_ENTRANCE.x, p.y - TEMPLE_ENTRANCE.y) <= TEMPLE_ENTRANCE.r + R) out.push({ op: "open", arg: 0 });
+    // надпись: непрочитанная важнее, но прочитанную тоже можно перечитать (подсказка)
+    const unread = nearest(ANCIENT.points, (o) => o.r, (o) => !!(A.x & (1 << o.id)));
+    const any = unread >= 0 ? unread : nearest(ANCIENT.points, (o) => o.r, () => false);
+    if (any >= 0) out.push({ op: "read", arg: any });
+    return out.slice(0, 3);
+  }
   /** Глава 28, лавка курочек (за слитки): период ассортимента, оборот в слитках, куплено партий по товарам, продано партий по принимаемым товарам. */
   shop = { p: 0, v: 0, b: TRADE_GOODS.map(() => 0), s: TRADE_GOODS.map(() => 0) };
   private setShop(a: number[]) {
@@ -907,6 +1018,150 @@ export class KingdomWorld {
   get henLegendTold(): boolean {
     return (this.lore & (1 << DIALOG_HEN_LEGEND)) !== 0;
   }
+  /** Расчистка: пока идёт работа, кирка стучит и летят осколки. */
+  private updateAncient(now: number) {
+    if (this.ancJobs.size === 0) return;
+    for (const [id, j] of [...this.ancJobs]) {
+      if (now - j.at > ANCIENT.clearMs + 1500) {
+        this.ancJobs.delete(id);
+        continue;
+      }
+      if (now - j.hit < 520) continue;
+      j.hit = now;
+      const o = ANCIENT.rubble[id];
+      const p = this.players[j.slot];
+      if (p) this.startWork(p, 2, o.x, o.y, now);
+      for (let k = 0; k < 3; k++) this.pushFx({ kind: "chip", x: o.x, y: o.y, vx: (Math.random() - 0.5) * 100, vy: (Math.random() - 0.5) * 100, born: now, life: 480, code: "s", n: k });
+      this.onAncientSfx?.("chisel", o.x, o.y);
+    }
+  }
+
+  /** Событие древнего острова (`Aa`): вид, звук, уведомление. `slot` - кто сделал (для личных уведомлений только своему). */
+  private onAncientEvent(kind: number, a: number, b: number, now: number) {
+    const mine = (slot: number) => !!this.me && this.players[slot] === this.me;
+    const note = (code: string, n = a) => this.onNote?.({ kind: "ancient", code, a: n });
+    switch (kind) {
+      case 0: {
+        const o = ANCIENT.rubble[a];
+        if (!o) break;
+        this.ancJobs.set(a, { slot: b, at: now, hit: -1e9 });
+        if (mine(b)) note("clearStart");
+        break;
+      }
+      case 1: {
+        const o = ANCIENT.rubble[a];
+        if (!o) break;
+        this.ancJobs.delete(a);
+        this.ancAt.rubble.set(a, now);
+        for (let k = 0; k < 10; k++) this.pushFx({ kind: "chip", x: o.x, y: o.y, vx: (Math.random() - 0.5) * 150, vy: (Math.random() - 0.5) * 150, born: now, life: 640, code: "s", n: k });
+        this.pushFx({ kind: "dust", x: o.x, y: o.y, vx: 0, vy: 0, born: now, life: 900, code: "s" });
+        this.onAncientSfx?.("rubbleDone", o.x, o.y);
+        if (mine(b)) note("cleared");
+        break;
+      }
+      case 2:
+        this.ancJobs.delete(a);
+        note("clearFail");
+        break;
+      case 3: {
+        const o = ANCIENT.gears[a];
+        if (!o) break;
+        this.ancAt.gears.set(a, now);
+        this.pushFx({ kind: "star", x: o.x, y: o.y - 8, vx: 0, vy: 0, born: now, life: 700 });
+        this.onAncientSfx?.("gear", o.x, o.y);
+        if (mine(b)) note("gear");
+        break;
+      }
+      case 4:
+        this.ancAt.mech = now;
+        this.onAncientSfx?.("gearPlace", ANCIENT.machine.x, ANCIENT.machine.y);
+        if (mine(b)) note("placed", a);
+        break;
+      case 5:
+        this.ancAt.mech = now;
+        this.onAncientSfx?.("mechanism", ANCIENT.machine.x, ANCIENT.machine.y);
+        for (let k = 0; k < 8; k++) this.pushFx({ kind: "star", x: ANCIENT.machine.x + (k - 3.5) * 10, y: ANCIENT.machine.y - 10, vx: 0, vy: 0, born: now, life: 800 });
+        note("mechanism");
+        break;
+      case 6: {
+        const o = ANCIENT.discs.at[a];
+        if (!o) break;
+        this.ancAt.discs.set(a, now);
+        this.onAncientSfx?.("disc", o.x, o.y);
+        break;
+      }
+      case 7:
+        this.ancAt.solved = now;
+        this.onAncientSfx?.("discsSolved", ANCIENT.altar.x, ANCIENT.discs.at[0].y);
+        this.pushFx({ kind: "ring", x: ANCIENT.altar.x, y: ANCIENT.discs.at[0].y, vx: 0, vy: 0, born: now, life: 700 });
+        note("discs");
+        break;
+      case 8: {
+        const o = ANCIENT.plates.at[a];
+        if (!o) break;
+        this.ancAt.plates.set(a, now);
+        this.onAncientSfx?.("plateOk", o.x, o.y);
+        this.pushFx({ kind: "star", x: o.x, y: o.y - 6, vx: 0, vy: 0, born: now, life: 600 });
+        break;
+      }
+      case 9: {
+        const o = ANCIENT.plates.at[a];
+        if (!o) break;
+        this.ancAt.wrong = now;
+        this.onAncientSfx?.("plateBad", o.x, o.y);
+        this.pushFx({ kind: "dust", x: o.x, y: o.y, vx: 0, vy: 0, born: now, life: 600, code: "s" });
+        note("plateBad");
+        break;
+      }
+      case 10:
+        this.ancAt.solved = now;
+        this.onAncientSfx?.("platesSolved", TEMPLE_ENTRANCE.x, ANCIENT.plates.at[2].y);
+        note("plates");
+        break;
+      case 11: {
+        const o = ANCIENT.tablets[a];
+        if (!o) break;
+        this.ancAt.tablets.set(a, now);
+        this.pushFx({ kind: "ring", x: o.x, y: o.y, vx: 0, vy: 0, born: now, life: 900 });
+        this.pushFx({ kind: "star", x: o.x, y: o.y - 14, vx: 0, vy: 0, born: now, life: 900 });
+        this.onAncientSfx?.("tablet", o.x, o.y);
+        note("tablet", a);
+        break;
+      }
+      case 12:
+        if (mine(b)) note("read", a);
+        this.onAncientSfx?.("read", ANCIENT.points[a]?.x ?? 0, ANCIENT.points[a]?.y ?? 0);
+        break;
+      case 13:
+        this.onAncientSfx?.("decipher", ANCIENT.altar.x, ANCIENT.altar.y);
+        this.pushFx({ kind: "ring", x: ANCIENT.altar.x, y: ANCIENT.altar.y, vx: 0, vy: 0, born: now, life: 1100 });
+        note("decipher");
+        break;
+      case 14: {
+        this.ancAt.gate = now;
+        const gx = (TEMPLE_ENTRANCE.x);
+        const gy = TEMPLE_ENTRANCE.y - 20;
+        this.onAncientSfx?.("gate", gx, gy);
+        for (let k = 0; k < 14; k++) this.pushFx({ kind: "dust", x: gx + (Math.random() - 0.5) * 60, y: gy + (Math.random() - 0.5) * 16, vx: (Math.random() - 0.5) * 30, vy: -10, born: now + k * 120, life: 1400, code: "s" });
+        note("open");
+        break;
+      }
+      case 15:
+        this.onAncientSfx?.("guardWake", ANCIENT.plaza.x, ANCIENT.plaza.y);
+        this.pushFx({ kind: "ring", x: ANCIENT.plaza.x, y: ANCIENT.plaza.y, vx: 0, vy: 0, born: now, life: 900 });
+        note("guardsWake");
+        break;
+      case 16:
+        note("guardsReset");
+        break;
+      case 17:
+        note("guardsDown");
+        break;
+      default:
+        break;
+    }
+  }
+
   /** Звук горной добычи, плавильни, капель шахты в точке мира. */
   onMountainSfx?: (name: MountainSfx, x: number, y: number) => void;
   /** Благодарность жителя после лечения: id -> до какого момента показывать эмоцию (локальные мс). */
@@ -994,6 +1249,9 @@ export class KingdomWorld {
     (w.gold ?? []).slice(0, this.goldRes.length).forEach((g, i) => this.setGold(i, Number(g?.[0]), Number(g?.[1]), now));
     this.setSmelt(w.smelt ?? [0, 0, 0], now);
     if (Array.isArray(w.hn)) this.setHen(w.hn);
+    this.ancAt.gate = null;
+    this.ancJobs.clear();
+    if (Array.isArray(w.an)) this.setAnc(w.an, false);
     if (Array.isArray(w.tr)) this.setShop(w.tr);
     this.caveMobs.clear();
     this.applyCave(w.cm ?? [], now);
@@ -1270,6 +1528,22 @@ export class KingdomWorld {
     }
     if (g.kind === "pact") {
       const d = this.hen.pact && this.henLegendTold ? 1 : 0;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "ruins") {
+      const have = popCount(this.anc.x & ANCIENT_POINTS_MASK);
+      return { have, need: ANCIENT.points.length, done: have >= ANCIENT.points.length };
+    }
+    if (g.kind === "tablets") {
+      const have = Math.min(g.need, popCount(this.anc.t & ANCIENT_TABLETS_MASK));
+      return { have, need: g.need, done: have >= g.need };
+    }
+    if (g.kind === "riddles") {
+      const have = this.riddlesSolved();
+      return { have, need: 3, done: have >= 3 };
+    }
+    if (g.kind === "decipher" || g.kind === "temple") {
+      const d = this.anc.f & (g.kind === "decipher" ? 1 : 2) ? 1 : 0;
       return { have: d, need: 1, done: !!d };
     }
     if (g.kind === "alpha") return { have: this.stats.alpha ? 1 : 0, need: 1, done: !!this.stats.alpha };
@@ -1701,7 +1975,7 @@ export class KingdomWorld {
         m.hp = r[4];
         m.ang = (r[5] * Math.PI) / 180;
         m.mode = r[6];
-      } else this.caveMobs.set(r[0], { id: r[0], kind: r[1] === 1 ? 1 : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], ang: (r[5] * Math.PI) / 180, mode: r[6], hitAt: -1e9, biteAt: -1e9, swoopAt: -1e9, walk: 0 });
+      } else this.caveMobs.set(r[0], { id: r[0], kind: r[1] >= 0 && r[1] <= 3 ? r[1] : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], ang: (r[5] * Math.PI) / 180, mode: r[6], hitAt: -1e9, biteAt: -1e9, swoopAt: -1e9, walk: 0 });
       void now;
     }
     for (const id of [...this.caveMobs.keys()]) if (!seen.has(id)) this.caveMobs.delete(id);
@@ -2505,12 +2779,19 @@ export class KingdomWorld {
         if (m) {
           m.hp = e[3] as number;
           m.hitAt = now;
-          this.onBeastSfx?.(m.kind === 1 ? "batHurt" : "ratHurt", m.x, m.y);
+          if (m.kind >= 2) {
+            this.onAncientSfx?.("guardHit", m.x, m.y);
+            for (let k = 0; k < 4; k++) this.pushFx({ kind: "chip", x: m.x, y: m.y, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, born: now, life: 480, code: "s", n: k });
+          } else this.onBeastSfx?.(m.kind === 1 ? "batHurt" : "ratHurt", m.x, m.y);
         }
         break;
       }
       case "Ck": {
-        this.onBeastSfx?.((e[4] as number) === 1 ? "batHurt" : "ratHurt", e[2] as number, e[3] as number);
+        if ((e[4] as number) >= 2) {
+          this.onAncientSfx?.("guardDown", e[2] as number, e[3] as number);
+          for (let k = 0; k < 9; k++) this.pushFx({ kind: "chip", x: e[2] as number, y: e[3] as number, vx: (Math.random() - 0.5) * 150, vy: (Math.random() - 0.5) * 150, born: now, life: 640, code: "s", n: k });
+          this.pushFx({ kind: "dust", x: e[2] as number, y: e[3] as number, vx: 0, vy: 0, born: now, life: 800, code: "s" });
+        } else this.onBeastSfx?.((e[4] as number) === 1 ? "batHurt" : "ratHurt", e[2] as number, e[3] as number);
         this.pushFx({ kind: "ring", x: e[2] as number, y: e[3] as number, vx: 0, vy: 0, born: now, life: 500 });
         this.caveMobs.delete(e[1] as number);
         break;
@@ -2519,7 +2800,8 @@ export class KingdomWorld {
         const m = this.caveMobs.get(e[1] as number);
         if (m) {
           m.biteAt = now;
-          this.onBeastSfx?.(m.kind === 1 ? "batBite" : "ratBite", m.x, m.y);
+          if (m.kind >= 2) this.onAncientSfx?.(m.kind === 2 ? "golemSlam" : "guardBite", m.x, m.y);
+          else this.onBeastSfx?.(m.kind === 1 ? "batBite" : "ratBite", m.x, m.y);
         }
         break;
       }
@@ -2527,7 +2809,8 @@ export class KingdomWorld {
         const m = this.caveMobs.get(e[1] as number);
         if (m) {
           m.swoopAt = now;
-          this.onBeastSfx?.("batScreech", m.x, m.y);
+          if (m.kind >= 2) this.onAncientSfx?.("golemWind", m.x, m.y);
+          else this.onBeastSfx?.("batScreech", m.x, m.y);
         }
         break;
       }
@@ -2661,6 +2944,12 @@ export class KingdomWorld {
         if (h.def === 2 && was.def !== 2) this.onHenSfx?.("alarm", HEN.center.x, HEN.center.y);
         break;
       }
+      case "An":
+        this.setAnc((e as number[]).slice(1), true);
+        break;
+      case "Aa":
+        this.onAncientEvent(e[1] as number, e[2] as number, e[3] as number, now);
+        break;
       case "Ts":
         this.setShop((e as number[]).slice(1));
         break;
@@ -3064,6 +3353,7 @@ export class KingdomWorld {
         }
       }
     }
+    this.updateAncient(now);
     this.updateBeast(dt, now);
     // эффекты и тряска без создания массивов в каждом кадре
     let j = 0;

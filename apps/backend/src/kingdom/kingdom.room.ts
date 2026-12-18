@@ -62,6 +62,19 @@ import {
   DIALOG_HEN_PROBLEMS,
   DIALOG_HEN_PACT,
   DIALOG_HEN_LEGEND,
+  DIALOG_ANCIENT_DECIPHER,
+  DIALOG_ANCIENT_TEMPLE,
+  DIALOG_ANCIENT_END,
+  ANCIENT,
+  ANCIENT_TABLETS_MASK,
+  ANCIENT_GEARS_MASK,
+  ANCIENT_RUBBLE_MASK,
+  ANCIENT_POINTS_MASK,
+  TEMPLE_ENTRANCE,
+  discsSolved,
+  plateAt,
+  guardSpot,
+  guardCount,
   HEN,
   HEN_RES,
   HEN_GIVE_MAX,
@@ -144,7 +157,7 @@ const PICK = 2;
 const BAG = 3;
 
 /** Результат `use`: ok - зроблено; bad - некоректний запит; far - далеко; poor - не вистачає ресурсів на складі; cap - склад/рюкзак повні; none - нема що переносити; cooldown; locked - не відкрито/не збудовано/глава. */
-export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked' | 'closed' | 'guard' | 'noammo' | 'held' | 'stock';
+export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked' | 'closed' | 'guard' | 'noammo' | 'held' | 'stock' | 'tool';
 export type Tools = [number, number, number, number];
 const RES_OF_NODE: Partial<Record<NodeKind, ResType>> = { tree: 'wood', rock: 'stone', bush: 'food', ore: 'iron' };
 const STORAGE_SITE = 1;
@@ -587,6 +600,8 @@ export interface PersistedRoom {
   lore?: number;
   /** Глава 28, королевство курочек: доставлено [дерево, камень, еда, железо], маска отремонтированных построек, отбито волн обороны, оборона завершена (1), торговое соглашение заключено (1). Нет в старых сохранениях. */
   hen?: { d: number[]; f: number; w: number; k: number; p: number };
+  /** Глава 29, древний остров: маска табличек, расчищенные валуны, найденные и вставленные шестерни, положение дисков, прогресс плит, осмотренные точки, флаги (1 - расшифровано, 2 - ворота храма открыты). Нет в старых сохранениях. */
+  anc?: { t: number; r: number; g: number; gp: number; d: number[]; p: number; x: number; f: number };
   /** Глава 28, торговля за слитки: период ассортимента, купленные партии по товарам, проданные партии, оборот в слитках. Нет в старых сохранениях. */
   trade?: { p: number; b: number[]; s: number[]; v: number };
   /** Режим; немає в старих збереженнях (там завжди кооператив). */
@@ -761,6 +776,17 @@ export class KingdomRoom {
    */
   hen = { d: [0, 0, 0, 0], f: 0, w: 0, k: 0, p: 0 };
   /** Оборона идёт (запущена у короля), волна идёт сейчас, время следующей волны; работы по ремонту [постройка, игрок, до какого момента]. Не сохраняются. */
+  /**
+   * Глава 29: древний остров. `t` - таблички (бит 0 завал, 1 механизм, 2 стражи; общие сюжетные предметы королевства, не рюкзак), `r` - расчищенные валуны, `g`/`gp` - найденные и вставленные
+   * шестерни, `d` - положение каменных дисков, `p` - сколько плит нажато по порядку (5 - решено), `x` - осмотренные точки, `f` - флаги: 1 расшифровано, 2 ворота храма открыты (`templeOpen`).
+   */
+  anc = { t: 0, r: 0, g: 0, gp: 0, d: [...ANCIENT.discs.start], p: 0, x: 0, f: 0 };
+  /** Работы по расчистке [валун, игрок, до какого момента]; на какой плите стоит игрок; стражи пробуждены. Не сохраняются. */
+  private ancJobs: { id: number; uid: string; until: number }[] = [];
+  private plateOn = new Map<string, number>();
+  private agActive = false;
+  private nextGuardMobId = 1_000_000;
+  private lastAnc = '';
   private henOn = false;
   private henLive = false;
   private henAt = 0;
@@ -1027,6 +1053,7 @@ export class KingdomRoom {
     }
     room.lore = typeof p.lore === 'number' && Number.isInteger(p.lore) ? p.lore & DIALOG_MASK : 0;
     room.restoreHen(p.hen);
+    room.restoreAncient(p.anc);
     room.restoreTrade(p.trade);
     room.syncHomes(true);
     // стражники, здоровье строений, проклятые волки (волки не сохраняются: проклятый житель возвращается волком в логове)
@@ -1123,6 +1150,7 @@ export class KingdomRoom {
       zn: this.zones.some((z) => z[0] !== 1 || z[1] !== 0) ? this.zones.map((z) => [z[0], z[1]]) : undefined,
       smelt: this.smelt.q || this.smelt.d ? { q: this.smelt.q, p: Math.round(this.smelt.p), d: this.smelt.d } : undefined,
       lore: this.lore || undefined,
+      anc: this.ancientTouched() ? { t: this.anc.t, r: this.anc.r, g: this.anc.g, gp: this.anc.gp, d: [...this.anc.d], p: this.anc.p, x: this.anc.x, f: this.anc.f } : undefined,
       hen: this.hen.d.some((n) => n > 0) || this.hen.f || this.hen.w || this.hen.k || this.hen.p ? { d: [...this.hen.d], f: this.hen.f, w: this.hen.w, k: this.hen.k, p: this.hen.p } : undefined,
       trade: this.shop.v > 0 || this.shop.b.some((n) => n > 0) || this.shop.s.some((n) => n > 0) ? { p: this.shop.p, b: [...this.shop.b], s: [...this.shop.s], v: this.shop.v } : undefined,
       mode: this.mode,
@@ -1532,6 +1560,7 @@ export class KingdomRoom {
     this.stepSmelter(dt, T);
     this.stepGold(T);
     this.stepHen(T);
+    this.stepAncient(dt, T);
     this.stepTrade();
     if (T >= this.clueAt) this.stepClues(T);
     this.stepRaid(T);
@@ -1829,6 +1858,8 @@ export class KingdomRoom {
     if (this.sites[TOWNHALL_SITE]?.built) this.fireStory(DIALOG_TRAVELER);
     // глава 27 пройдена: путешественник рассказывает о соседнем королевстве, которому нужно золото
     if (this.chapter > GOLD.chapter || this.done.has(GOLD.chapter)) this.fireStory(DIALOG_NEIGHBORS);
+    // глава 29 пройдена: вывод о храме
+    if (this.chapter > ANCIENT.chapter || this.done.has(ANCIENT.chapter)) this.fireStory(DIALOG_ANCIENT_END);
   }
 
   // ---------------------------------------------------------------- глава 28: королевство курочек
@@ -2146,6 +2177,355 @@ export class KingdomRoom {
   private clearHenWolves() {
     for (const w of this.wolves.filter((x) => x.def)) this.emit('k', w.id, 0);
     this.wolves = this.wolves.filter((w) => !w.def);
+  }
+
+  // ---------------------------------------------------------------- глава 29: древний остров
+
+  private popBits(n: number): number {
+    let c = 0;
+    for (let v = n; v > 0; v >>= 1) c += v & 1;
+    return c;
+  }
+
+  /** В состоянии есть хоть что-то, что стоит сохранить. */
+  private ancientTouched(): boolean {
+    const a = this.anc;
+    return !!(a.t || a.r || a.g || a.gp || a.p || a.x || a.f || a.d.some((v, i) => v !== ANCIENT.discs.start[i]));
+  }
+
+  /**
+   * Загрузка сохранённого состояния древнего острова: всё необязательно, мусор отбрасывается, маски обрезаются, вставленные шестерни - только найденные,
+   * расшифровка - только при трёх табличках и решённых дисках, открытые ворота - только после расшифровки и при пройденных плитах.
+   */
+  private restoreAncient(a: PersistedRoom['anc']) {
+    if (!a || typeof a !== 'object') return;
+    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : 0);
+    const mask = (v: unknown, m: number) => Math.max(0, num(v)) & m;
+    const A = this.anc;
+    A.t = mask(a.t, ANCIENT_TABLETS_MASK);
+    A.r = mask(a.r, ANCIENT_RUBBLE_MASK);
+    A.gp = mask(a.gp, ANCIENT_GEARS_MASK);
+    A.g = mask(a.g, ANCIENT_GEARS_MASK) | A.gp;
+    const d = Array.isArray(a.d) ? a.d : [];
+    A.d = ANCIENT.discs.start.map((v, i) => {
+      const n = typeof d[i] === 'number' && Number.isInteger(d[i]) ? d[i] : -1;
+      return n >= 0 && n < ANCIENT.discs.symbols ? n : v;
+    });
+    A.p = Math.max(0, Math.min(ANCIENT.plates.order.length, num(a.p)));
+    A.x = mask(a.x, ANCIENT_POINTS_MASK);
+    let f = mask(a.f, 3);
+    if (f & 1 && !(A.t === ANCIENT_TABLETS_MASK && discsSolved(A.d))) f = 0;
+    if (f & 2 && (!(f & 1) || A.p < ANCIENT.plates.order.length)) f &= ~2;
+    A.f = f;
+  }
+
+  /** Сколько загадок решено: механизм (все шестерни вставлены), диски, плиты. */
+  riddlesSolved(): number {
+    const A = this.anc;
+    return (A.gp === ANCIENT_GEARS_MASK ? 1 : 0) + (discsSolved(A.d) ? 1 : 0) + (A.p >= ANCIENT.plates.order.length ? 1 : 0);
+  }
+
+  /** Строка состояния для клиента: [таблички, завал, найдено шестерён, вставлено, диск 0..3, плиты, точки, флаги, стражи (0 спят, 1 пробуждены), стражей осталось]. */
+  ancRow(): number[] {
+    const A = this.anc;
+    return [A.t, A.r, A.g, A.gp, ...A.d, A.p, A.x, A.f, this.agActive ? 1 : 0, this.cave.filter((m) => m.kind >= 2).length];
+  }
+
+  private emitAnc() {
+    const row = this.ancRow();
+    const key = row.join(',');
+    if (key === this.lastAnc) return;
+    this.lastAnc = key;
+    this.emit('An', ...row);
+  }
+
+  private onAncient(p: Player): boolean {
+    return p.online && !p.boat && p.flyUntil <= 0 && interiorAt(p.x, p.y) < 0 && territoryAt(p.x, p.y) === ANCIENT.territory;
+  }
+
+  private ancId(a: unknown, n: number): number {
+    return typeof a === 'number' && Number.isInteger(a) && a >= 0 && a < n ? a : -1;
+  }
+
+  /** Таблички завала и механизма выдаются сами, как только условие выполнено (идемпотентно: бит ставится один раз, событие уходит один раз). */
+  private ancientTablets() {
+    const A = this.anc;
+    const want = (A.r === ANCIENT_RUBBLE_MASK ? 1 : 0) | (A.gp === ANCIENT_GEARS_MASK ? 2 : 0);
+    const add = want & ~A.t;
+    if (!add) return;
+    for (let i = 0; i < 2; i++) {
+      if (!(add & (1 << i))) continue;
+      A.t |= 1 << i;
+      this.emit('Aa', 11, i, 0);
+    }
+    this.dirty = true;
+  }
+
+  /**
+   * Действие на древнем острове: `['read', точка]`, `['clear', валун]`, `['gear', шестерня]`, `['place']`, `['turn', диск]`, `['decipher']`, `['open']`.
+   * Всё проверяет сервер: глава, остров, дальность, состояние игрока (лодка, тележка и крылья запрещены), порядок решений.
+   */
+  ancientAct(uid: string, op: unknown, a?: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0 || p.flyUntil > 0 || p.boat || p.cart) return 'bad';
+    if (this.chapter < ANCIENT.chapter) return 'locked';
+    if (!this.onAncient(p)) return 'far';
+    const A = this.anc;
+    const R = ANCIENT.reach;
+    const slot = this.slotIndex(p);
+    const near = (o: { x: number; y: number }, r: number) => Math.hypot(p.x - o.x, p.y - o.y) <= r + R;
+    if (op === 'read') {
+      const id = this.ancId(a, ANCIENT.points.length);
+      if (id < 0) return 'bad';
+      const o = ANCIENT.points[id];
+      if (!near(o, o.r)) return 'far';
+      this.emit('Aa', 12, id, slot);
+      if (!(A.x & (1 << id))) {
+        A.x |= 1 << id;
+        this.dirty = true;
+        this.emitAnc();
+      }
+      return 'ok';
+    }
+    if (op === 'clear') {
+      const id = this.ancId(a, ANCIENT.rubble.length);
+      if (id < 0) return 'bad';
+      if (A.r & (1 << id)) return 'none';
+      const o = ANCIENT.rubble[id];
+      if (!near(o, o.r)) return 'far';
+      if (this.tools[PICK] < ANCIENT.pickLevel) return 'tool';
+      if (this.ancJobs.some((j) => j.id === id)) return 'held';
+      this.ancJobs = this.ancJobs.filter((j) => j.uid !== p.uid);
+      this.ancJobs.push({ id, uid: p.uid, until: this.time + ANCIENT.clearMs });
+      p.pw = 0;
+      this.emit('Aa', 0, id, slot);
+      return 'ok';
+    }
+    if (op === 'gear') {
+      const id = this.ancId(a, ANCIENT.gears.length);
+      if (id < 0) return 'bad';
+      if (A.g & (1 << id)) return 'none';
+      const o = ANCIENT.gears[id];
+      if (!near(o, o.r)) return 'far';
+      A.g |= 1 << id;
+      this.dirty = true;
+      this.emit('Aa', 3, id, slot);
+      this.emitAnc();
+      return 'ok';
+    }
+    if (op === 'place') {
+      if (!near(ANCIENT.machine, ANCIENT.machine.r)) return 'far';
+      if (A.gp === ANCIENT_GEARS_MASK) return 'none';
+      const add = A.g & ~A.gp;
+      if (!add) return 'locked';
+      A.gp |= add;
+      this.dirty = true;
+      this.emit('Aa', 4, this.popBits(add), slot);
+      if (A.gp === ANCIENT_GEARS_MASK) {
+        this.emit('Aa', 5, 0, slot);
+        this.ancientTablets();
+      }
+      this.emitAnc();
+      return 'ok';
+    }
+    if (op === 'turn') {
+      const id = this.ancId(a, ANCIENT.discs.at.length);
+      if (id < 0) return 'bad';
+      if (discsSolved(A.d)) return 'none';
+      if (!near(ANCIENT.discs.at[id], ANCIENT.discs.r)) return 'far';
+      A.d[id] = (A.d[id] + 1) % ANCIENT.discs.symbols;
+      this.dirty = true;
+      this.emit('Aa', 6, id, A.d[id]);
+      if (discsSolved(A.d)) this.emit('Aa', 7, 0, slot);
+      this.emitAnc();
+      return 'ok';
+    }
+    if (op === 'decipher') {
+      if (!near(ANCIENT.altar, ANCIENT.altar.r)) return 'far';
+      if (A.f & 1) return 'none';
+      if (A.t !== ANCIENT_TABLETS_MASK || !discsSolved(A.d)) return 'locked';
+      A.f |= 1;
+      this.dirty = true;
+      this.emit('Aa', 13, 0, slot);
+      this.fireStory(DIALOG_ANCIENT_DECIPHER);
+      this.emitAnc();
+      return 'ok';
+    }
+    if (op === 'open') {
+      if (!near(TEMPLE_ENTRANCE, TEMPLE_ENTRANCE.r)) return 'far';
+      if (A.f & 2) return 'none';
+      if (!(A.f & 1) || A.p < ANCIENT.plates.order.length) return 'locked';
+      A.f |= 2;
+      this.dirty = true;
+      this.emit('Aa', 14, 0, slot);
+      this.fireStory(DIALOG_ANCIENT_TEMPLE);
+      this.emitAnc();
+      return 'ok';
+    }
+    return 'bad';
+  }
+
+  /** Древний остров за тик: расчистка, плиты, стражи (только пока на острове есть живой игрок). */
+  private stepAncient(dt: number, T: number) {
+    if (this.chapter < ANCIENT.chapter) return;
+    const here = this.players.filter((p) => p.deadUntil <= 0 && this.onAncient(p));
+    this.stepAncientJobs(T);
+    if (here.length === 0 && !this.agActive && this.plateOn.size === 0) return;
+    this.stepPlates(here);
+    this.stepAncientGuards(dt, T, here);
+    this.emitAnc();
+  }
+
+  private stepAncientJobs(T: number) {
+    if (this.ancJobs.length === 0) return;
+    for (const j of [...this.ancJobs]) {
+      const p = this.players.find((q) => q.uid === j.uid);
+      const o = ANCIENT.rubble[j.id];
+      const ok = !!p && this.onAncient(p) && p.deadUntil <= 0 && !p.cart && Math.hypot(p.x - o.x, p.y - o.y) <= o.r + ANCIENT.reach + 40 && !(this.anc.r & (1 << j.id)) && this.tools[PICK] >= ANCIENT.pickLevel;
+      if (!ok || p!.pw > 0) {
+        this.ancJobs = this.ancJobs.filter((x) => x !== j);
+        this.emit('Aa', 2, j.id, 0);
+        continue;
+      }
+      if (T < j.until) continue;
+      this.ancJobs = this.ancJobs.filter((x) => x !== j);
+      this.anc.r |= 1 << j.id;
+      this.dirty = true;
+      this.emit('Aa', 1, j.id, this.slotIndex(p!));
+      this.ancientTablets();
+      this.emitAnc();
+    }
+  }
+
+  /** Нажимные плиты: срабатывает вход на плиту (не стояние). Верная по порядку - загорается и остаётся; неверная - сброс; уже горящая - ничего. */
+  private stepPlates(here: Player[]) {
+    for (const p of this.players) {
+      const idx = here.includes(p) && !p.cart ? plateAt(p.x, p.y) : -1;
+      const prev = this.plateOn.get(p.uid) ?? -1;
+      if (idx === prev) continue;
+      if (idx < 0) this.plateOn.delete(p.uid);
+      else this.plateOn.set(p.uid, idx);
+      if (idx >= 0) this.pressPlate(idx);
+    }
+  }
+
+  private pressPlate(idx: number) {
+    const A = this.anc;
+    const order = ANCIENT.plates.order;
+    if (A.p >= order.length) return;
+    if (order[A.p] === idx) {
+      A.p++;
+      this.dirty = true;
+      this.emit('Aa', 8, idx, A.p);
+      if (A.p >= order.length) this.emit('Aa', 10, 0, 0);
+      return;
+    }
+    if (order.indexOf(idx) < A.p) return;
+    if (A.p > 0) this.dirty = true;
+    A.p = 0;
+    this.emit('Aa', 9, idx, 0);
+  }
+
+  /**
+   * Каменные стражи площади: пробуждаются, когда игрок ближе `plaza.awake`; волна фиксирована (в одиночной игре меньше, здоровье ниже).
+   * Все погибли - третья табличка (бесконечного возрождения нет). Остров опустел или все погибли - стражи исчезают, площадь спит, повтор возможен.
+   */
+  private stepAncientGuards(dt: number, T: number, here: Player[]) {
+    const G = ANCIENT.guards;
+    const A = this.anc;
+    const guards = () => this.cave.filter((m) => m.kind >= 2);
+    if (A.t & 4) {
+      if (this.agActive || guards().length) {
+        this.cave = this.cave.filter((m) => m.kind < 2);
+        this.agActive = false;
+      }
+      return;
+    }
+    if (!this.agActive) {
+      const P = ANCIENT.plaza;
+      if (!here.some((p) => Math.hypot(p.x - P.x, p.y - P.y) <= P.awake)) return;
+      const n = guardCount(this.solo);
+      for (let i = 0; i < n; i++) {
+        const kind = G.kinds[i];
+        const D = kind === 2 ? G.golem : G.sentinel;
+        const { x, y } = guardSpot(i);
+        const hp = Math.max(1, Math.ceil(D.hp * (this.solo ? G.hpSolo : 1)));
+        this.cave.push({ id: this.nextGuardMobId++, slot: -1, kind, x, y, hx: x, hy: y, hp, maxHp: hp, atkAt: T + 1200, face: 0, mode: 0, until: 0, tx: x, ty: y });
+      }
+      this.agActive = true;
+      this.dirty = true;
+      this.emit('Aa', 15, 0, 0);
+      return;
+    }
+    if (here.length === 0) {
+      this.cave = this.cave.filter((m) => m.kind < 2);
+      this.agActive = false;
+      this.emit('Aa', 16, 0, 0);
+      return;
+    }
+    const list = guards();
+    if (list.length === 0) {
+      A.t |= 4;
+      this.agActive = false;
+      this.dirty = true;
+      this.emit('Aa', 17, 0, 0);
+      this.emit('Aa', 11, 2, 0);
+      return;
+    }
+    for (const m of list) {
+      const D = m.kind === 2 ? G.golem : G.sentinel;
+      const step = (D.speed * dt) / 1000;
+      let tgt: Player | null = null;
+      let td: number = D.aggro;
+      for (const p of here) {
+        const d = Math.hypot(p.x - m.x, p.y - m.y);
+        if (d < td && Math.hypot(p.x - m.hx, p.y - m.hy) <= D.leash) {
+          td = d;
+          tgt = p;
+        }
+      }
+      const go = (x: number, y: number, st: number) => {
+        const d = Math.hypot(x - m.x, y - m.y) || 1;
+        [m.x, m.y] = moveWithin(this.walk, m.x, m.y, m.x + ((x - m.x) / d) * Math.min(st, d), m.y + ((y - m.y) / d) * Math.min(st, d));
+        m.face = Math.atan2(y - m.y, x - m.x);
+      };
+      if (!tgt) {
+        m.mode = 0;
+        if (Math.hypot(m.hx - m.x, m.hy - m.y) > 6) go(m.hx, m.hy, step * 0.7);
+        continue;
+      }
+      const reach = D.hitRange + KINGDOM.player.radius * 0.5;
+      if (m.kind === 3) {
+        if (td > reach * 0.8) go(tgt.x, tgt.y, step);
+        else m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
+        if (td <= reach && T >= m.atkAt) {
+          m.atkAt = T + D.hitMs;
+          this.emit('Ch', m.id);
+          this.hurtPlayer(tgt, D.dmg, T, m.x, m.y);
+        }
+        continue;
+      }
+      // голем: подходит, замахивается (видно по предупреждению), бьёт, если цель всё ещё рядом
+      if (m.mode === 1) {
+        m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
+        if (T >= m.until) {
+          m.mode = 0;
+          m.atkAt = T + G.golem.hitMs;
+          if (td <= reach + 24) {
+            this.emit('Ch', m.id);
+            this.hurtPlayer(tgt, D.dmg, T, m.x, m.y);
+          }
+        }
+        continue;
+      }
+      if (td > reach * 0.8) go(tgt.x, tgt.y, step);
+      else m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
+      if (td <= reach + 10 && T >= m.atkAt) {
+        m.mode = 1;
+        m.until = T + G.golem.windupMs;
+        this.emit('Cw', m.id);
+      }
+    }
   }
 
   /** Ціна з урахуванням режиму (у соло дешевше). */
@@ -3590,7 +3970,7 @@ export class KingdomRoom {
     for (const q of this.players) {
       if (q === except || !q.online || q.deadUntil > 0) continue;
       if (q.boat > 0 && q.boatId === b.id) return true;
-      if (!q.boat && (this.onIsle(q) || territoryAt(q.x, q.y) === MOUNTAIN.territory)) return true;
+      if (!q.boat && (this.onIsle(q) || territoryAt(q.x, q.y) === MOUNTAIN.territory || territoryAt(q.x, q.y) === ANCIENT.territory)) return true;
       if (Math.hypot(q.x - b.x, q.y - b.y) <= BOATS.holdRange) return true;
     }
     return false;
@@ -4341,6 +4721,8 @@ export class KingdomRoom {
   }
 
   private caveR(m: CaveMob): number {
+    if (m.kind === 2) return ANCIENT.guards.golem.radius;
+    if (m.kind === 3) return ANCIENT.guards.sentinel.radius;
     return m.kind === 1 ? CAVE_MOB.bat.radius : CAVE_MOB.rat.radius;
   }
 
@@ -4420,8 +4802,8 @@ export class KingdomRoom {
   private stepInterior(dt: number, T: number) {
     const inside = this.players.filter((p) => p.online && interiorAt(p.x, p.y) >= 0);
     if (inside.length === 0) {
-      if (this.cave.length) {
-        this.cave = [];
+      if (this.cave.some((m) => m.kind < 2)) {
+        this.cave = this.cave.filter((m) => m.kind >= 2);
         this.dirty = true;
       }
       return;
@@ -4440,8 +4822,8 @@ export class KingdomRoom {
   /** Пещерные противники: рождаются на открытых участках, пока медведь жив; крыса бежит и кусает, летучая мышь пикирует и отлетает. */
   private stepCave(dt: number, T: number, inside: Player[]) {
     if (this.beasts & 4 || this.chapter !== GOLD.chapter) {
-      if (this.cave.length) {
-        this.cave = [];
+      if (this.cave.some((m) => m.kind < 2)) {
+        this.cave = this.cave.filter((m) => m.kind >= 2);
         this.dirty = true;
       }
       return;
@@ -4455,6 +4837,7 @@ export class KingdomRoom {
       this.dirty = true;
     });
     for (const m of this.cave) {
+      if (m.kind >= 2) continue;
       const D = m.kind === 1 ? CAVE_MOB.bat : CAVE_MOB.rat;
       const step = (D.speed * dt) / 1000;
       let tgt: Player | null = null;
@@ -4534,14 +4917,14 @@ export class KingdomRoom {
       return;
     }
     this.cave = this.cave.filter((x) => x !== m);
-    this.caveBack[m.slot] = T + CAVE_MOB.respawnMs;
+    if (m.slot >= 0) this.caveBack[m.slot] = T + CAVE_MOB.respawnMs;
     this.emit('Ck', m.id, Math.round(m.x), Math.round(m.y), m.kind);
     this.dirty = true;
   }
 
   /** Пещерный медведь побеждён: шахта открыта для добычи (однократно: флаг зверя + идемпотентный `setMineOpen`), противники уходят, диалог путешественника. */
   private caveBearDown() {
-    this.cave = [];
+    this.cave = this.cave.filter((m) => m.kind >= 2);
     this.setMineOpen(true);
     this.fireStory(DIALOG_BEAR_DOWN);
     this.emit('Zb', 0);
@@ -5971,6 +6354,10 @@ export class KingdomRoom {
       const cp = checkpointOf(INTERIORS[zone], this.zones[zone][0]);
       p.x = cp.x + (slot === 0 ? -24 : 24);
       p.y = cp.y;
+    } else if (this.chapter >= ANCIENT.chapter && territoryAt(p.x, p.y) === ANCIENT.territory) {
+      // погиб на древнем острове: оживает у берега (вне радиуса пробуждения стражей)
+      p.x = ANCIENT.safe.x + (slot === 0 ? -20 : 20);
+      p.y = ANCIENT.safe.y + 14;
     } else if (this.chapter >= HEN.chapter && territoryAt(p.x, p.y) === HEN.territory) {
       // погиб на острове курочек: оживает у трона короля (обратно на лодке не плыть)
       p.x = HEN.safe.x + (slot === 0 ? -40 : 40);
@@ -6664,6 +7051,16 @@ export class KingdomRoom {
         return this.hen.k ? 1 : 0;
       case 'pact':
         return this.hen.p && this.hasStory(DIALOG_HEN_LEGEND) ? 1 : 0;
+      case 'ruins':
+        return this.popBits(this.anc.x & ANCIENT_POINTS_MASK);
+      case 'tablets':
+        return this.popBits(this.anc.t & ANCIENT_TABLETS_MASK);
+      case 'riddles':
+        return this.riddlesSolved();
+      case 'decipher':
+        return this.anc.f & 1 ? 1 : 0;
+      case 'temple':
+        return this.anc.f & 2 ? 1 : 0;
       case 'trade':
         return this.stats.trade;
       case 'stock':
@@ -6762,7 +7159,12 @@ export class KingdomRoom {
       case 'deliver':
         return scaled(g.need, this.solo);
       case 'repair':
+      case 'tablets':
         return g.need;
+      case 'ruins':
+        return ANCIENT.points.length;
+      case 'riddles':
+        return 3;
       case 'curefree':
         // Когда лисий налёт завершён, новых проклятых жителей может уже не быть.
         return this.story15 === 3 ? Math.min(this.stats.cfree, scaled(g.need, this.solo)) : scaled(g.need, this.solo);
@@ -6890,6 +7292,7 @@ export class KingdomRoom {
       zn: this.zones.map((z) => [z[0], z[1]]),
       smelt: this.smeltRow(),
       hn: this.henRow(),
+      an: this.ancRow(),
       tr: this.hen.p ? this.tradeRow() : undefined,
       storeCap: this.storeCap(),
       tools: [...this.tools],

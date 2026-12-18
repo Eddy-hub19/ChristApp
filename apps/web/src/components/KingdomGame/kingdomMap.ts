@@ -225,6 +225,7 @@ export const TERRITORIES: readonly TerritoryDef[] = [
   { id: 9, chapter: 24, rect: { x0: 1250, y0: 4220, x1: 1850, y1: 4820 }, bridge: { rect: { x0: 1440, y0: 4060, x1: 1560, y1: 4220 }, axis: "y", from: 8 } },
   { id: 10, chapter: 27, rect: { x0: 2520, y0: 1740, x1: 3120, y1: 2340 } },
   { id: 11, chapter: 28, rect: { x0: 3440, y0: 1300, x1: 4200, y1: 2060 } },
+  { id: 12, chapter: 29, rect: { x0: 4440, y0: 1300, x1: 5200, y1: 2060 } },
 ];
 
 export type StatGoal = "zones" | "freed" | "wait" | "loaded" | "arr" | "homed" | "plant" | "watered" | "harvest" | "wool" | "crops" | "gold" | "ingot";
@@ -263,7 +264,12 @@ export type GoalDef =
   | { kind: "deliver"; res: HenRes; need: number }
   | { kind: "repair"; need: number }
   | { kind: "defend" }
-  | { kind: "pact" };
+  | { kind: "pact" }
+  | { kind: "ruins" }
+  | { kind: "tablets"; need: number }
+  | { kind: "riddles" }
+  | { kind: "decipher" }
+  | { kind: "temple" };
 /** Ресурсы помощи королевству курочек: дерево, камень, еда (любые съедобные коды), железо. */
 export type HenRes = "w" | "s" | "f" | "i";
 
@@ -365,6 +371,11 @@ export const CHAPTERS: readonly ChapterDef[] = [
       { kind: "defend" },
       { kind: "pact" },
     ],
+  },
+  {
+    id: 29,
+    rubies: 190,
+    goals: [{ kind: "clue", id: 22 }, { kind: "ruins" }, { kind: "tablets", need: 3 }, { kind: "riddles" }, { kind: "decipher" }, { kind: "temple" }],
   },
 ];
 /** Глава `CHAPTERS.length + 1` = кампания пройдена (свободная игра): считается от числа глав, этапы дописывают главы. */
@@ -1104,6 +1115,7 @@ export const LANDINGS: readonly Landing[] = [
   { id: 9, territory: 8, edge: 'w', at: 3760 },
   { id: 10, territory: 10, edge: 's', at: 2820 },
   { id: 11, territory: 11, edge: 'w', at: 1680 },
+  { id: 12, territory: 12, edge: 'w', at: 1680 },
 ];
 /** Причал и места швартовки лодок (зеркало сервера). */
 export const PIER = { x: 1330, y0: 1548, y1: 1790, half: 26, walkHalf: 16, shore: 1600, territory: 0, direction: 1 } as const;
@@ -1168,6 +1180,7 @@ export const CLUES: readonly { id: number; chapter: number; x: number; y: number
   { id: 19, chapter: 24, x: 1500, y: 4260, r: 150 },
   { id: 20, chapter: 27, x: 2810, y: 1838, r: 120 },
   { id: 21, chapter: 28, x: 3440, y: 1680, r: 150 },
+  { id: 22, chapter: 29, x: 4440, y: 1680, r: 150 },
 ];
 export function distToWater(x: number, y: number): number {
   let best = Infinity;
@@ -1409,6 +1422,9 @@ export const DIALOGS: readonly DialogDef[] = [
   { id: 5, key: "henProblems", speaker: "king-hen", lines: 4 },
   { id: 6, key: "henPact", speaker: "king-hen", lines: 4 },
   { id: 7, key: "henLegend", speaker: "king-hen", lines: 4 },
+  { id: 8, key: "ancientDecipher", speaker: "ancient", lines: 5 },
+  { id: 9, key: "ancientTemple", speaker: "ancient", lines: 3 },
+  { id: 10, key: "ancientEnd", speaker: "traveler", lines: 4 },
 ];
 export const DIALOG_MAX = 30;
 export const DIALOG_TRAVELER = 0;
@@ -1419,6 +1435,9 @@ export const DIALOG_HEN_MEET = 4;
 export const DIALOG_HEN_PROBLEMS = 5;
 export const DIALOG_HEN_PACT = 6;
 export const DIALOG_HEN_LEGEND = 7;
+export const DIALOG_ANCIENT_DECIPHER = 8;
+export const DIALOG_ANCIENT_TEMPLE = 9;
+export const DIALOG_ANCIENT_END = 10;
 
 // ------------------------------------------------------------------------------------------------ интерьерные зоны (зеркало kingdom.config.ts / kingdom.interior.ts)
 
@@ -1576,3 +1595,88 @@ export const HEN = {
 } as const;
 export const HEN_RES: readonly HenRes[] = ["w", "s", "f", "i"];
 export const HEN_GIVE_MAX = 500;
+
+// ------------------------------------------------------------------------------------------------ глава 29: древний остров (зеркало ANCIENT сервера)
+
+export const ANCIENT = {
+  territory: 12,
+  chapter: 29,
+  reach: 30,
+  safe: { x: 4500, y: 1700 },
+  pickLevel: 1,
+  clearMs: 2200,
+  rubble: [
+    { id: 0, x: 4495, y: 1425, r: 44 },
+    { id: 1, x: 4535, y: 1415, r: 44 },
+    { id: 2, x: 4578, y: 1428, r: 44 },
+    { id: 3, x: 4508, y: 1462, r: 44 },
+    { id: 4, x: 4552, y: 1455, r: 44 },
+    { id: 5, x: 4592, y: 1470, r: 44 },
+    { id: 6, x: 4540, y: 1492, r: 44 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+  tablets: [
+    { id: 0, x: 4540, y: 1380 },
+    { id: 1, x: 4745, y: 1968 },
+    { id: 2, x: 4680, y: 1730 },
+  ] as readonly { id: number; x: number; y: number }[],
+  gears: [
+    { id: 0, x: 4560, y: 1860, r: 46 },
+    { id: 1, x: 4940, y: 1930, r: 46 },
+    { id: 2, x: 5120, y: 1890, r: 46 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+  machine: { x: 4690, y: 1900, r: 90 },
+  discs: {
+    symbols: 6,
+    start: [0, 0, 0, 0] as readonly number[],
+    solution: [3, 1, 4, 2] as readonly number[],
+    at: [{ x: 5000, y: 1680 }, { x: 5045, y: 1680 }, { x: 5090, y: 1680 }, { x: 5135, y: 1680 }] as readonly { x: number; y: number }[],
+    r: 34,
+  },
+  plates: {
+    order: [2, 0, 4, 1, 3] as readonly number[],
+    at: [{ x: 4690, y: 1545 }, { x: 4755, y: 1515 }, { x: 4830, y: 1505 }, { x: 4905, y: 1515 }, { x: 4970, y: 1545 }] as readonly { x: number; y: number }[],
+    r: 30,
+  },
+  altar: { x: 5075, y: 1780, r: 80 },
+  plaza: { x: 4680, y: 1730, awake: 150, ring: 110 },
+  guards: {
+    hpSolo: 0.7,
+    kinds: [3, 2, 3, 3, 2, 3] as readonly number[],
+    sentinel: { hp: 6, speed: 138, aggro: 330, leash: 560, hitRange: 28, hitMs: 1100, dmg: 1, radius: 13 },
+    golem: { hp: 14, speed: 62, aggro: 330, leash: 560, hitRange: 46, hitMs: 1700, windupMs: 650, dmg: 2, radius: 22 },
+  },
+  points: [
+    { id: 0, x: 4500, y: 1640, r: 60 },
+    { id: 1, x: 4600, y: 1800, r: 60 },
+    { id: 2, x: 4612, y: 1482, r: 60 },
+    { id: 3, x: 4830, y: 1590, r: 60 },
+    { id: 4, x: 5080, y: 1610, r: 70 },
+    { id: 5, x: 4620, y: 1690, r: 60 },
+    { id: 6, x: 4950, y: 1860, r: 60 },
+    { id: 7, x: 4880, y: 1475, r: 60 },
+  ] as readonly { id: number; x: number; y: number; r: number }[],
+} as const;
+export function guardSpot(i: number): { x: number; y: number } {
+  const P = ANCIENT.plaza;
+  const a = 0.5 + (i * Math.PI * 2) / ANCIENT.guards.kinds.length;
+  return { x: Math.round(P.x + Math.cos(a) * P.ring), y: Math.round(P.y + Math.sin(a) * P.ring) };
+}
+export function guardCount(solo: boolean): number {
+  const n = ANCIENT.guards.kinds.length;
+  return solo ? Math.max(1, Math.ceil(n * SOLO_MUL)) : n;
+}
+export const ANCIENT_TABLETS = 3;
+export const ANCIENT_TABLETS_MASK = 7;
+export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
+export const TEMPLE_BODY = { x0: 4720, y0: 1325, x1: 4940, y1: 1420, gateHalf: 38 } as const;
+export function discsSolved(d: readonly number[]): boolean {
+  return ANCIENT.discs.solution.every((v, i) => d[i] === v);
+}
+export function plateAt(x: number, y: number): number {
+  const P = ANCIENT.plates;
+  for (let i = 0; i < P.at.length; i++) if (Math.hypot(x - P.at[i].x, y - P.at[i].y) <= P.r) return i;
+  return -1;
+}
+export const ANCIENT_GEARS_MASK = (1 << ANCIENT.gears.length) - 1;
+export const ANCIENT_RUBBLE_MASK = (1 << ANCIENT.rubble.length) - 1;
+export const ANCIENT_POINTS_MASK = (1 << ANCIENT.points.length) - 1;

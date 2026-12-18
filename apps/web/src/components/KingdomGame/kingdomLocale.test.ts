@@ -3,7 +3,7 @@ import ru from "../../../messages/ru.json";
 import ua from "../../../messages/ua.json";
 import en from "../../../messages/en.json";
 import { TRADE_GOODS } from "./kingdomTrade";
-import { CAMPAIGN_DONE, CHAPTERS, DIALOGS, HEN, HEN_RES, INTERIORS, SITES, STORE_BUILT, STORE_RES, TERRITORIES, TOOL_KEYS, type GoalDef } from "./kingdomMap";
+import { ANCIENT, CAMPAIGN_DONE, CHAPTERS, DIALOGS, HEN, HEN_RES, INTERIORS, SITES, STORE_BUILT, STORE_RES, TERRITORIES, TOOL_KEYS, type GoalDef } from "./kingdomMap";
 
 const LOCALES = { ru, ua, en } as const;
 
@@ -39,6 +39,17 @@ const HEN_KEYS: string[] = [
   ...[0, 1, 2, 3].map((n) => `townhall.hen.status.${n}`),
 ];
 
+/** Древний остров (глава 29): надписи, действия, тосты, ошибки, сюжет. */
+const ANCIENT_KEYS: string[] = [
+  "done.story29", "story.clue22", "use.tool",
+  ...["clearStart", "cleared", "clearFail", "gear", "placed", "mechanism", "discs", "plateBad", "plates", "tablet", "decipher", "open", "guardsWake", "guardsReset", "guardsDown"].map((k) => `toast.ancient_${k}`),
+  ...["clear", "gear", "place", "turn", "decipher", "open", "read"].map((k) => `ancient.act.${k}`),
+  "ancient.guards",
+  ...[0, 1, 2].map((n) => `ancient.tablet.${n}`),
+  ...ANCIENT.points.flatMap((p) => [`ancient.point.${p.id}.title`, `ancient.point.${p.id}.text`]),
+  ...["far", "bad", "locked", "none", "clear.tool", "clear.held", "clear.far", "clear.none", "gear.far", "gear.none", "place.locked", "place.none", "place.far", "turn.none", "turn.far", "decipher.locked", "decipher.none", "decipher.far", "open.locked", "open.none", "open.far"].map((k) => `ancient.err.${k}`),
+];
+
 function visibleKeys(): string[] {
   const keys: string[] = [];
   for (const s of SITES) keys.push(`buildings.${s.type}`);
@@ -55,7 +66,7 @@ function visibleKeys(): string[] {
     for (let i = 1; i <= d.lines; i++) keys.push(`dialogs.${d.key}.${i}`);
   }
   for (const k of ["storyDialog.title", "storyDialog.next", "storyDialog.done", "done.story26", "done.story27", "story.clue20", "toast.beastWake2", "toast.beastDown2", "toast.beastPhaseCave", "toast.zoneEnter", "toast.zoneExit", "toast.sectionOpen", "toast.mineOpened", "hud.boss.cave", "hud.zone.enter", "hud.zone.exit", "hud.zone.inspect", ...INTERIORS[0].points.map((p) => `interior.mine.point${p.id}`), ...INTERIORS[0].sections.map((s) => `interior.mine.section${s.id}`), "townhall.build", "townhall.locked", "townhall.tab.overview", "townhall.tab.treasury", "townhall.tab.diplomacy", "townhall.tab.trade"]) keys.push(k);
-  keys.push(...HEN_KEYS);
+  keys.push(...HEN_KEYS, ...ANCIENT_KEYS);
   for (const r of STORE_RES) keys.push(`res.${r.code}`);
   for (const k of TOOL_KEYS) keys.push(`tool.${k}`);
   return keys;

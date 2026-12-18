@@ -14,10 +14,11 @@ import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { drawSmelterLive, smelterLights, smelterSprite } from "./kingdomSmelter";
 import { mountainPieces } from "./kingdomMountain";
 import { HenCrowd, henPieces } from "./kingdomHens";
+import { ancientFlies, ancientFog, ancientPieces, ancientVisible, drawAncientGuard } from "./kingdomAncient";
 import { HEN_COUNT } from "./kingdomHenLayout";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { HEN, MOUNTAIN, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
+import { ANCIENT, HEN, MOUNTAIN, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
@@ -404,6 +405,19 @@ export class KingdomRenderer {
       }
       this.add(HEN.king.x + HEN.king.y + 2, 19, 0, null, HEN.king.x, HEN.king.y);
     }
+    if (world.chapter >= ANCIENT.chapter && world.territoryOpen(ANCIENT.territory)) {
+      const pcs = ancientPieces();
+      for (let i = 0; i < pcs.length; i++) {
+        const pc = pcs[i];
+        const X = ((pc.x - pc.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+        const Y = ((pc.x + pc.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+        const m = pc.margin * this.zoom;
+        if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
+        this.add(pc.d, 24, i, null);
+      }
+      // каменные стражи руин (моб сервера, виды 2 и 3)
+      for (const m of world.caveMobs.values()) if (m.kind >= 2) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
+    }
     this.overlays.length = 0;
     this.lights.length = 0;
     this.plate = null;
@@ -435,8 +449,11 @@ export class KingdomRenderer {
     this.foeShotsPass(world, now);
     drawFishing(c, (x, y) => this.scrPt(x, y), this.zoom, world, now);
     this.effects(world, A, now);
+    const anc = ancientVisible(world);
+    if (anc) ancientFog(c, this.pointer, this.zoom, this.W, this.H, now, world.nightK);
     this.night(world, now);
     for (const l of this.lights) l();
+    if (anc) ancientFlies(c, this.pointer, this.zoom, this.W, this.H, now, world.nightK);
     if (opts.hint) this.hint(world, now);
     this.cw = null;
     this.ca = null;
@@ -721,7 +738,8 @@ export class KingdomRenderer {
       case 17: {
         const m = it.o as unknown as CaveMobView;
         const p = this.scr(m.x, m.y);
-        drawCaveMob(this.ctx, p.X, p.Y, this.zoom, m, now);
+        if (m.kind >= 2) drawAncientGuard(this.ctx, p.X, p.Y, this.zoom, m, now);
+        else drawCaveMob(this.ctx, p.X, p.Y, this.zoom, m, now);
         break;
       }
       case 15: {
@@ -731,6 +749,9 @@ export class KingdomRenderer {
       }
       case 23:
         henPieces()[it.i].draw(this.pieceEnv(world, now));
+        break;
+      case 24:
+        ancientPieces()[it.i].draw(this.pieceEnv(world, now));
         break;
       case 18: {
         const p = this.scr(it.vx, it.vy);

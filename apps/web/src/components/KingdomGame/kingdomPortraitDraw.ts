@@ -173,6 +173,59 @@ function henKingPortrait(c: CanvasRenderingContext2D, s: number) {
   c.fill();
 }
 
+/** Говорящая древняя табличка: каменная плита с мягко светящимися глифами (посланник исчезнувших). */
+function ancientPortrait(c: CanvasRenderingContext2D, s: number) {
+  const bg = c.createLinearGradient(0, 0, 0, s);
+  bg.addColorStop(0, "#3c5560");
+  bg.addColorStop(1, "#7f9a8a");
+  c.fillStyle = bg;
+  c.beginPath();
+  c.roundRect(0, 0, s, s, s * 0.18);
+  c.fill();
+  const g = c.createRadialGradient(s / 2, s * 0.5, s * 0.05, s / 2, s * 0.5, s * 0.6);
+  g.addColorStop(0, "rgba(255,196,100,0.55)");
+  g.addColorStop(1, "rgba(120,205,255,0)");
+  c.fillStyle = g;
+  c.fillRect(0, 0, s, s);
+  c.fillStyle = "#a9b5ae";
+  c.beginPath();
+  c.roundRect(s * 0.24, s * 0.12, s * 0.52, s * 0.76, s * 0.06);
+  c.fill();
+  c.fillStyle = "#8a9893";
+  c.beginPath();
+  c.roundRect(s * 0.54, s * 0.12, s * 0.22, s * 0.76, s * 0.06);
+  c.fill();
+  c.strokeStyle = "rgba(30,48,50,0.6)";
+  c.lineWidth = s * 0.018;
+  c.beginPath();
+  c.roundRect(s * 0.24, s * 0.12, s * 0.52, s * 0.76, s * 0.06);
+  c.stroke();
+  c.strokeStyle = "rgba(255,190,90,0.95)";
+  c.lineWidth = s * 0.025;
+  c.lineCap = "round";
+  c.beginPath();
+  c.arc(s / 2, s * 0.3, s * 0.07, 0, Math.PI * 2);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    c.moveTo(s / 2 + Math.cos(a) * s * 0.095, s * 0.3 + Math.sin(a) * s * 0.095);
+    c.lineTo(s / 2 + Math.cos(a) * s * 0.14, s * 0.3 + Math.sin(a) * s * 0.14);
+  }
+  c.stroke();
+  c.strokeStyle = "rgba(120,205,255,0.95)";
+  c.beginPath();
+  c.moveTo(s * 0.36, s * 0.52);
+  for (let i = 1; i <= 4; i++) c.quadraticCurveTo(s * 0.36 + (i - 0.5) * s * 0.07, s * 0.52 + (i % 2 ? -s * 0.03 : s * 0.03), s * 0.36 + i * s * 0.07, s * 0.52);
+  c.moveTo(s * 0.5, s * 0.72);
+  c.lineTo(s * 0.5, s * 0.62);
+  c.moveTo(s * 0.45, s * 0.67);
+  c.lineTo(s * 0.55, s * 0.67);
+  c.stroke();
+  c.fillStyle = "#5f8a62";
+  c.beginPath();
+  c.ellipse(s * 0.4, s * 0.88, s * 0.14, s * 0.035, 0, 0, Math.PI * 2);
+  c.fill();
+}
+
 export function drawPortrait(c: CanvasRenderingContext2D, s: number, speaker: string) {
   c.clearRect(0, 0, s, s);
   const bg = c.createLinearGradient(0, 0, 0, s);
@@ -184,6 +237,10 @@ export function drawPortrait(c: CanvasRenderingContext2D, s: number, speaker: st
   c.fill();
   if (speaker === "king-hen") {
     henKingPortrait(c, s);
+    return;
+  }
+  if (speaker === "ancient") {
+    ancientPortrait(c, s);
     return;
   }
   if (speaker === "traveler") {

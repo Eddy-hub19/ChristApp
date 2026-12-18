@@ -85,7 +85,7 @@ describe("KingdomWorld: story and new goals", () => {
     const w = new KingdomWorld(welcome(), 0);
     const notes: Note[] = [];
     w.onNote = (n) => notes.push(n);
-    w.applySnapshot({ t: 1, p: [[0, 860, 1285, 0, 0, 1, "", 0]], w: [], e: [["Dg", 0], ["Dg", 9]] }, 100);
+    w.applySnapshot({ t: 1, p: [[0, 860, 1285, 0, 0, 1, "", 0]], w: [], e: [["Dg", 0], ["Dg", 99]] }, 100);
     expect(w.lore).toBe(1);
     expect(notes.filter((n) => n.kind === "dialog")).toEqual([{ kind: "dialog", id: 0 }]);
   });
