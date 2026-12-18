@@ -31,6 +31,7 @@ export const EMERALD_REASONS = [
   "SKIN_PURCHASE_EMERALD",
   "ARENA_TIGER_DROP",
   "ARENA_COLISEUM_SKIN_FALLBACK",
+  "KINGDOM_WINGS_PURCHASE",
   "ADMIN_ADJUST",
 ] as const;
 export type EmeraldReason = (typeof EMERALD_REASONS)[number];

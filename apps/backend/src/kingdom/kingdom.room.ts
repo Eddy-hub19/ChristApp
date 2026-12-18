@@ -245,8 +245,8 @@ export interface Player {
   shieldDebt: number;
   /** Автодобыча ресурсов рядом (настройка игрока, сохраняется). */
   auto: boolean;
-  /** VIP (приходит при входе/обновлении перков, не сохраняется) и надетые крылья (сохраняется, действует только при vip). */
-  vip: boolean;
+  /** Право на крылья проверяется на сервере, состояние экипировки сохраняется в комнате. */
+  canUseWings: boolean;
   wings: boolean;
   /** Полёт: до какого момента (мс комнаты), 0 - на земле. Перезарядка: до какого момента нельзя взлетать. */
   flyUntil: number;
@@ -1228,7 +1228,7 @@ export class KingdomRoom {
       sit: 0,
       shieldDebt: 0,
       auto: true,
-      vip: false,
+      canUseWings: false,
       wings: false,
       flyUntil: 0,
       flyCdUntil: 0,
@@ -1409,23 +1409,22 @@ export class KingdomRoom {
   }
 
   /** Покупки магазина игрока (скорость, телосложение) и скин; вызывается при входе и после покупки. */
-  setPerks(uid: string, skin: number, speedMul: number, body: number, vip = false) {
+  setPerks(uid: string, skin: number, speedMul: number, body: number, canUseWings = false) {
     const p = this.players[this.slotOf(uid)];
     if (!p) return;
     if (p.skin !== skin) this.dirty = true;
     p.skin = skin;
     p.speedMul = speedMul;
     p.body = body;
-    this.setVip(uid, vip);
+    this.setWingsAccess(uid, canUseWings);
   }
 
-  /** Статус VIP игрока (серверная проверка); без VIP крылья снимаются. */
-  setVip(uid: string, vip: boolean) {
+  /** При потере доступа крылья снимаются и полёт заканчивается. */
+  setWingsAccess(uid: string, canUseWings: boolean) {
     const p = this.players[this.slotOf(uid)];
     if (!p) return;
-    p.vip = vip;
-    // без VIP крылья не работают: полёт прекращается, крылья снимаются
-    if (!vip && (p.wings || p.flyUntil > 0)) {
+    p.canUseWings = canUseWings;
+    if (!canUseWings && (p.wings || p.flyUntil > 0)) {
       if (p.flyUntil > 0) this.endFlight(p, this.time);
       p.wings = false;
       this.dirty = true;
@@ -1433,23 +1432,23 @@ export class KingdomRoom {
     }
   }
 
-  /** Состояние крыльев для клиента: VIP, надеты, мс до конца полёта, мс перезарядки. */
+  /** Состояние крыльев для клиента: доступ (`vip`), экипировка, время полёта и перезарядки. */
   wingsOf(uid: string) {
     const p = this.players[this.slotOf(uid)];
     if (!p) return { vip: false, on: false, fly: 0, cd: 0 };
     return {
-      vip: p.vip,
+      vip: p.canUseWings,
       on: p.wings,
       fly: p.flyUntil > 0 ? Math.max(0, Math.round(p.flyUntil - this.time)) : 0,
       cd: Math.max(0, Math.round(p.flyCdUntil - this.time)),
     };
   }
 
-  /** Надеть/снять крылья (только VIP; сервер сам проверяет). */
+  /** Надеть или снять крылья. */
   setWings(uid: string, on: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online || typeof on !== 'boolean') return 'bad';
-    if (on && !p.vip) return 'locked';
+    if (on && !p.canUseWings) return 'locked';
     if (on === p.wings) return 'ok';
     if (!on && p.flyUntil > 0) this.endFlight(p, this.time);
     if (on && (p.boat || p.cart || p.deadUntil > 0)) return 'bad';
@@ -1459,11 +1458,11 @@ export class KingdomRoom {
     return 'ok';
   }
 
-  /** Взлёт: нужны VIP и надетые крылья, не в лодке/тележке, не оглушён, перезарядка прошла. */
+  /** Взлёт: нужны доступ и надетые крылья, не в лодке/тележке, не оглушён, перезарядка прошла. */
   takeoff(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online) return 'bad';
-    if (!p.vip || !p.wings) return 'locked';
+    if (!p.canUseWings || !p.wings) return 'locked';
     if (p.flyUntil > 0) return 'ok';
     const T = this.time;
     if (p.deadUntil > 0 || p.boat || p.cart || p.fish || p.sit || T < p.stunUntil) return 'bad';
@@ -1679,7 +1678,7 @@ export class KingdomRoom {
   /** Полёт: движение по воздушной области, без добычи/боя; по таймеру или потере VIP - посадка. */
   private stepFlight(p: Player, dt: number, T: number) {
     const C = KINGDOM.player;
-    if (!p.vip || !p.wings || T >= p.flyUntil || T < p.stunUntil) {
+    if (!p.canUseWings || !p.wings || T >= p.flyUntil || T < p.stunUntil) {
       this.endFlight(p, T);
       return;
     }
@@ -7724,6 +7723,6 @@ export class KingdomRoom {
 
   /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена. */
   private stance(p: Player): number {
-    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.vip && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0);
+    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0);
   }
 }

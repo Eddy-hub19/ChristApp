@@ -519,6 +519,7 @@ enum EmeraldReason {
   ACHIEVEMENT_EMERALD
   BACKGROUND_PURCHASE_EMERALD
   DOODLE_WIN
+  KINGDOM_WINGS_PURCHASE
 }
 
 /// Журнал смарагдів: тільки додавання рядків.
@@ -1002,13 +1003,14 @@ model KingdomReward {
   @@id([userId, key])
 }
 
-/// Покупки магазина «Королевства отары»: уровень скорости, телосложение. Одна строка на пользователя.
+/// Покупки магазина «Королевства отары». Одна строка на пользователя.
 model KingdomPerk {
-  userId   String @id
+  userId     String  @id
   /// Уровень скорости овечки: 0..3 (множитель в kingdom.shop.ts).
-  speedLvl Int    @default(0)
+  speedLvl   Int     @default(0)
   /// Телосложение: 0 обычная, 1 стройная, 2 крепкая (купленные телосложения в bodies).
-  body     Int    @default(0)
-  bodies   Int[]  @default([0])
-  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body       Int     @default(0)
+  bodies     Int[]   @default([0])
+  wingsOwned Boolean @default(false)
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

@@ -1,3 +1,8 @@
+import { randomUUID } from 'node:crypto';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { EmeraldReason, PrismaClient } from '@prisma/client';
+import { FlockRubiesService } from 'src/flock/flock.rubies.service';
+import { PrismaService } from 'src/prisma/prisma.service';
 import { KingdomShopService, SHOP, VIP_SKINS, isVipSkin } from './kingdom.shop';
 import { KingdomRoom } from './kingdom.room';
 
@@ -84,5 +89,59 @@ describe('магазин королевства', () => {
       return p.x - x0;
     };
     expect(run(1.18)).toBeGreaterThan(run(1) * 1.1);
+  });
+});
+
+const dbUrl = process.env.TEST_DATABASE_URL;
+const describeWithDb = dbUrl ? describe : describe.skip;
+
+describeWithDb('покупка крыльев в PostgreSQL', () => {
+  let prisma: PrismaClient;
+  let shop: KingdomShopService;
+
+  beforeAll(() => {
+    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: dbUrl }) });
+    const db = prisma as PrismaService;
+    shop = new KingdomShopService(db, new FlockRubiesService(db));
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it.each([
+    { vip: false, emeralds: 20, code: 'locked' },
+    { vip: true, emeralds: 9, code: 'not_enough_emeralds' },
+  ])('отклоняет покупку с кодом $code без списания', async ({ vip, emeralds, code }) => {
+    const id = randomUUID();
+    const user = await prisma.user.create({
+      data: { email: `${id}@t.io`, username: id, password: 'x', isVip: vip },
+    });
+    await prisma.flockProfile.create({ data: { userId: user.id, emeralds, rubies: 30 } });
+
+    await expect(shop.buyWings(user.id)).rejects.toMatchObject({ response: { code } });
+    await expect(shop.state(user.id)).resolves.toMatchObject({ emeralds, rubies: 30, wingsOwned: false });
+    await expect(shop.canUseWings(user.id)).resolves.toBe(false);
+    await expect(prisma.emeraldTransaction.count({ where: { userId: user.id } })).resolves.toBe(0);
+  });
+
+  it('при одновременных покупках списывает ровно 10 изумрудов один раз', async () => {
+    const id = randomUUID();
+    const user = await prisma.user.create({
+      data: { email: `${id}@t.io`, username: id, password: 'x', isVip: true },
+    });
+    await prisma.flockProfile.create({ data: { userId: user.id, emeralds: 10, rubies: 30 } });
+    await prisma.kingdomPerk.create({ data: { userId: user.id, speedLvl: 2 } });
+    await expect(shop.canUseWings(user.id)).resolves.toBe(false);
+
+    const purchases = await Promise.all([shop.buyWings(user.id), shop.buyWings(user.id)]);
+    expect(purchases).toEqual(Array(2).fill({ emeralds: 0, wingsOwned: true }));
+    await expect(shop.state(user.id)).resolves.toMatchObject({ emeralds: 0, rubies: 30, speedLvl: 2, wingsOwned: true });
+    await expect(shop.canUseWings(user.id)).resolves.toBe(true);
+    await expect(prisma.emeraldTransaction.findMany({ where: { userId: user.id } })).resolves.toEqual([
+      expect.objectContaining({ delta: -10, balanceAfter: 0, reason: EmeraldReason.KINGDOM_WINGS_PURCHASE }),
+    ]);
+    await prisma.user.update({ where: { id: user.id }, data: { isVip: false } });
+    await expect(shop.canUseWings(user.id)).resolves.toBe(false);
   });
 });
