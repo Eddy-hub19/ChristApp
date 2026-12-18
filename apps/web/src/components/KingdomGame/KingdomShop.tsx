@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import { EmeraldIcon } from "@/components/icons/game";
 import { isLegendarySkin } from "@/lib/rubies";
+import { WINGS } from "./kingdomMap";
 import KingdomSkinPreview from "./kingdomSkins";
 import { BODY_SCALE } from "./kingdomSkins";
 import { buyKingdomBody, buyKingdomSkin, buyKingdomSpeed, buyKingdomWings, fetchKingdomShop, KingdomRequestError, type KingdomShopState } from "./kingdomApi";
@@ -152,7 +153,11 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
                   <small>{s.wingsOwned ? (wingsOn ? t("wingsOff") : t("wingsOn")) : <>{t("buyWings")} {emeraldAmount(s.wingsPrice)}</>}</small>
                 </button>
               </div>
-              <p className={styles.note}>{t("wingsNote")}</p>
+              <p className={styles.note}>{t("wingsNote", {
+                speed: WINGS.speedMul,
+                duration: WINGS.maxMs / 1000,
+                cooldown: WINGS.cooldownMs / 1000,
+              })}</p>
             </section>
           ) : null}
 

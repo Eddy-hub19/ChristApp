@@ -920,7 +920,7 @@ export function scaled(n: number, solo: boolean): number {
 
 /** 1.2, этап 3Б: река (судоходный канал между островами), рыбалка, лодка, сюжетные места. */
 /** VIP-крылья: полёт ускоряет ходьбу, ограничен по времени и перезаряжается после посадки. */
-export const WINGS = { speedMul: 2.5, maxMs: 15000, cooldownMs: 40000, margin: 300 } as const;
+export const WINGS = { speedMul: 1.7, maxMs: 15000, cooldownMs: 40000, margin: 300 } as const;
 
 export const NAV: Rect[] = [{ x0: 1100, y0: 1625, x1: 1740, y1: 2690 }];
 

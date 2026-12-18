@@ -4900,7 +4900,7 @@
       "wingsName": "White wings",
       "wingsOn": "Put on",
       "wingsOff": "Take off",
-      "wingsNote": "Flight up to 15 s, then 40 s rest",
+      "wingsNote": "Flight speed is {speed, number}× your walking speed. Fly for up to {duration, number} s, with a {cooldown, number} s cooldown.",
       "skinName": {
         "100": "Crimson Weaver",
         "101": "Ember Scout",

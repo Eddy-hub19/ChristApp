@@ -838,7 +838,7 @@ export function insideRects(x: number, y: number, rects: Rect[]): boolean {
 }
 
 /** VIP-крылья (зеркало WINGS сервера). */
-export const WINGS = { speedMul: 2.5, maxMs: 15000, cooldownMs: 40000, margin: 300 } as const;
+export const WINGS = { speedMul: 1.7, maxMs: 15000, cooldownMs: 40000, margin: 300 } as const;
 
 const AIR_BOX: Rect = TERRITORIES.reduce(
   (b, t) => ({ x0: Math.min(b.x0, t.rect.x0), y0: Math.min(b.y0, t.rect.y0), x1: Math.max(b.x1, t.rect.x1), y1: Math.max(b.y1, t.rect.y1) }),

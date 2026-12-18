@@ -3360,7 +3360,7 @@ export class KingdomWorld {
         }
       } else if (p.slot === this.you) {
         if (p.online && !p.stunned && p.hp > 0 && this.inputPw > 0) {
-          const gm = (p.guard ? SHIELD.speedMul : 1) * (p.flying ? WINGS.speedMul : 1);
+          const gm = p.flying ? WINGS.speedMul : (p.guard ? SHIELD.speedMul : 1);
           const nx = p.x + Math.cos(this.inputAng) * this.speed * gm * this.inputPw * dt;
           const ny = p.y + Math.sin(this.inputAng) * this.speed * gm * this.inputPw * dt;
           [p.x, p.y] = p.flying ? moveFlying(this.chapter, this.walk, p.x, p.y, nx, ny) : moveWithin(this.walk, p.x, p.y, nx, ny);

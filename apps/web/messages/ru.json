@@ -4900,7 +4900,7 @@
       "wingsName": "Белые крылья",
       "wingsOn": "Надеть",
       "wingsOff": "Снять",
-      "wingsNote": "Полёт до 15 с, затем отдых 40 с",
+      "wingsNote": "Скорость полёта ×{speed, number} от скорости ходьбы. Полёт до {duration, number} с, перезарядка {cooldown, number} с.",
       "skinName": {
         "100": "Алый ткач",
         "101": "Огненный дозорный",
