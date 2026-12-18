@@ -1014,3 +1014,42 @@ model KingdomPerk {
   wingsOwned Boolean @default(false)
   user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+
+/// Аудит административных операций (только изменяющие запросы /admin/*): кто, что и с каким результатом. Тела запросов не сохраняются.
+model AdminAuditLog {
+  id        String   @id @default(uuid())
+  actorId   String
+  actorName String
+  method    String   @db.VarChar(8)
+  path      String   @db.VarChar(200)
+  status    Int
+  createdAt DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+}
+
+/// Промокоды: награда (рубины или изумруды) выдаётся один раз на пользователя (PromoRedemption), общий лимит - maxUses.
+model PromoCode {
+  id          String    @id @default(uuid())
+  code        String    @unique @db.VarChar(32)
+  /// 'rubies' | 'emeralds'
+  rewardType  String    @db.VarChar(16)
+  amount      Int
+  maxUses     Int?
+  uses        Int       @default(0)
+  expiresAt   DateTime?
+  active      Boolean   @default(true)
+  note        String?   @db.VarChar(200)
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model PromoRedemption {
+  promoId   String
+  userId    String
+  createdAt DateTime @default(now())
+
+  @@id([promoId, userId])
+  @@index([userId])
+}
