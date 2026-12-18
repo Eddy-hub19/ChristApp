@@ -935,30 +935,42 @@ export default function ChatPageDetails() {
       setGamePingMs(null);
       return;
     }
-    let cancelled = false;
+    let pending = false;
+    let timeout = 0;
+    let interval = 0;
+    let generation = 0;
     const measure = () => {
       const socket = socketRef.current;
-      if (!socket?.connected) return;
+      if (!socket?.connected || document.hidden || pending) return;
       const startedAt = performance.now();
-      let settled = false;
-      // Без ответа сервера (старый бэкенд, обрыв) показываем «—», а не устаревшее число.
-      const giveUp = window.setTimeout(() => {
-        if (settled || cancelled) return;
-        settled = true;
-        setGamePingMs(null);
-      }, 4000);
-      socket.emit("latency-ping", () => {
-        window.clearTimeout(giveUp);
-        if (settled || cancelled) return;
-        settled = true;
-        setGamePingMs(Math.max(1, Math.round(performance.now() - startedAt)));
-      });
+      const request = ++generation;
+      pending = true;
+      const finish = (result: number | null) => {
+        if (generation !== request || !pending) return;
+        pending = false;
+        window.clearTimeout(timeout);
+        setGamePingMs(result);
+      };
+      timeout = window.setTimeout(() => finish(null), 4000);
+      socket.emit("latency-ping", () => finish(Math.max(1, Math.round(performance.now() - startedAt))));
     };
-    measure();
-    const timer = window.setInterval(measure, 3000);
+    const stop = () => {
+      generation++;
+      pending = false;
+      window.clearInterval(interval);
+      window.clearTimeout(timeout);
+    };
+    const sync = () => {
+      stop();
+      if (document.hidden) return;
+      measure();
+      interval = window.setInterval(measure, 3000);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
     return () => {
-      cancelled = true;
-      window.clearInterval(timer);
+      stop();
+      document.removeEventListener("visibilitychange", sync);
     };
   }, [isGameOpen, isSocketConnected]);
 
@@ -1362,13 +1374,6 @@ export default function ChatPageDetails() {
     setPeerDoodleState(null);
   }, [roomId, routeRoomId, effectiveSocketRoomId]);
   /* eslint-enable react-hooks/set-state-in-effect */
-
-  useEffect(() => {
-    const tickId = window.setInterval(() => {
-      setNowTs(Date.now());
-    }, 1000);
-    return () => window.clearInterval(tickId);
-  }, []);
 
   useEffect(() => {
     currentRoomRef.current = effectiveSocketRoomId ?? undefined;
@@ -2661,6 +2666,32 @@ export default function ChatPageDetails() {
       directChatTargetUser?.lastSeenAt ??
       undefined)
     : undefined;
+  useEffect(() => {
+    if (!directTargetLastSeenAt && !showUserProfileModal) return;
+    let timer = 0;
+    const lastSeen = Date.parse(directTargetLastSeenAt ?? "");
+    const joined = Date.parse(profileModalUser?.createdAt ?? "");
+    const update = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const now = Date.now();
+      setNowTs(now);
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      const endOfJustNow = lastSeen + 60_000;
+      const day = 86_400_000;
+      const nextJoinedDay = showUserProfileModal && Number.isFinite(joined) ? joined + Math.max(1, Math.floor((now - joined) / day) + 1) * day : Infinity;
+      const next = Math.min(midnight.getTime(), endOfJustNow > now ? endOfJustNow : Infinity, nextJoinedDay);
+      timer = window.setTimeout(update, Math.max(100, next - now + 25));
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [directTargetLastSeenAt, profileModalUser?.createdAt, showUserProfileModal]);
+
   const roomGameActivities = useMemo(
     () =>
       isGameActivityRoom(effectiveSocketRoomId)

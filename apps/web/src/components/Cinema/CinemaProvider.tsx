@@ -26,7 +26,7 @@ import {
   expectedPosition,
   type WatchState,
 } from "@/lib/watchSync";
-import CinemaStageHost from "./CinemaStageHost";
+import dynamic from "next/dynamic";
 import ChatOverlay from "./ChatOverlay";
 import { useChatOverlayEnabled } from "./chatOverlayStore";
 import FloatingReactions, {
@@ -35,6 +35,8 @@ import FloatingReactions, {
 import ManualMiniBadge from "./ManualMiniBadge";
 import type { PlayerAdapterHandle, StageStatus } from "./players/types";
 import { useWatchHall, type HallEvent } from "./useWatchHall";
+
+const CinemaStageHost = dynamic(() => import("./CinemaStageHost"), { ssr: false });
 
 const VOLUME_KEY = "cinema:volume";
 

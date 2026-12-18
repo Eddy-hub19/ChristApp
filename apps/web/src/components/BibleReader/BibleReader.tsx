@@ -22,7 +22,6 @@ import {
   type DesignBackgroundId,
 } from "@/lib/designBackground";
 import Verse from "@/components/Verse/Verse";
-import ShareToChatModal from "@/components/Verse/ShareToChatModal";
 import styles from "./BibleReader.module.scss";
 import Image from "next/image";
 import { useAutoHideOnScroll } from "@/hooks/useAutoHideOnScroll";
@@ -132,6 +131,7 @@ type ModalStep =
   | "memorize";
 
 /** Раздел «Заучивание» грузится только при открытии вкладки: основной чанк Библии не растёт. */
+const ShareToChatModal = dynamic(() => import("@/components/Verse/ShareToChatModal"), { ssr: false });
 const MemorizeSection = dynamic(() => import("@/components/Memorize/MemorizeSection"), { ssr: false });
 
 const SHOW_VERSE_ACTIONS = true;
@@ -1934,8 +1934,8 @@ export default function BibleReader({
           {memorizeNotice}
         </div>
       ) : null}
-      <ShareToChatModal
-        open={isShareModalOpen}
+      {isShareModalOpen ? <ShareToChatModal
+        open
         targets={shareTargets}
         onClose={() => {
           setIsShareModalOpen(false);
@@ -1944,7 +1944,7 @@ export default function BibleReader({
         onSelectTarget={
           commentaryShareText ? handleShareCommentary : handleShareToTarget
         }
-      />
+      /> : null}
     </section>
   );
 }

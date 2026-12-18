@@ -1,8 +1,10 @@
 "use client";
 
-import { Fluri } from "@fluritheme/fluri-react";
+import dynamic from "next/dynamic";
 import { usePathname } from "@/i18n/navigation";
 import { fluriOptions, snowAllowedOnPath, useSnowEnabled } from "@/lib/snow";
+
+const Fluri = dynamic(() => import("@fluritheme/fluri-react").then((m) => m.Fluri), { ssr: false });
 
 /** Снегопад поверх всего приложения (@fluritheme/fluri). Выключается в «Настройках» и при «уменьшить движение»; на экранах входа и в играх (/games) его нет: компонент размонтируется, Fluri останавливает анимацию. */
 export default function SnowEffect() {

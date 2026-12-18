@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useSyncExternalStore } from "react";
-import { useAuth } from "@/hooks/useAuth";
+import { getAuthSessionSnapshot, subscribeAuthSession } from "@/lib/authSession";
 import { getActiveChatBackgroundKey, setActiveChatBackgroundKey, subscribeActiveChatBackgroundKey } from "@/lib/appBackgroundStore";
 import {
   CHAT_BG_DIM_MAX,
@@ -29,14 +29,13 @@ export function ChatBackgroundLayer({ id, dim, fixed = false }: { id: ChatBackgr
 
 /** Фон, который действует в чате roomKey у текущего пользователя (свой фон чата, иначе фон по умолчанию). */
 export function useResolvedChatBackground(roomKey: string | null | undefined): ResolvedBackground {
-  const { user } = useAuth();
-  const prefs = useMemo(() => normalizeChatBackgrounds(user?.chatBackgrounds), [user?.chatBackgrounds]);
+  const prefs = useChatBackgroundPrefs();
   return useMemo(() => resolveChatBackground(prefs, roomKey), [prefs, roomKey]);
 }
 
 export function useChatBackgroundPrefs() {
-  const { user } = useAuth();
-  return useMemo(() => normalizeChatBackgrounds(user?.chatBackgrounds), [user?.chatBackgrounds]);
+  const backgrounds = useSyncExternalStore(subscribeAuthSession, () => getAuthSessionSnapshot().user?.chatBackgrounds, () => undefined);
+  return useMemo(() => normalizeChatBackgrounds(backgrounds), [backgrounds]);
 }
 
 /**
