@@ -3,7 +3,7 @@
  * заброшенные инструменты, завалы закрытых участков, пещерные противники и затемнение с фонарём. Всё детерминировано (без случайных чисел
  * в кадре) и рисуется «кусочками» с глубиной вместе с овечками и зверями.
  */
-import { TEMPLE_TRAPS, TEMPLE_BRIDGES, TEMPLE_PITS, ALTAR, BOSS_ARENA, trapState, GOLD_SPOTS, ISO_X, ISO_Y, interiorWalk, insideRects, rng, type InteriorDef, type Rect } from "./kingdomMap";
+import { TEMPLE_TRAPS, TEMPLE_BRIDGES, TEMPLE_PITS, ALTAR, BOSS_ARENA, TEMPLE_GUARDIAN, TEMPLE_WARD_FIRST, TEMPLE_BOSS_BIT, trapState, GOLD_SPOTS, ISO_X, ISO_Y, interiorWalk, insideRects, rng, type InteriorDef, type Rect } from "./kingdomMap";
 import { ell, flame, post, prism, poly, WOOD, type Piece, type Cols } from "./kingdomFort";
 import { mineProps } from "./kingdomMountain";
 import type { CaveMobView, KingdomWorld } from "./kingdomWorld";
@@ -67,6 +67,58 @@ function drawTempleFloor(c: CanvasRenderingContext2D, P: (x: number, y: number) 
         else poly(c, [{ X: x - 4 * z, Y: q.Y + 2 * z }, { X: x, Y: q.Y - 20 * z }, { X: x + 4 * z, Y: q.Y + 2 * z }], "#d2c8b9");
       }
     }
+  }
+  const wave = world.guardianWave;
+  if (wave && now <= wave.at + 1000 * TEMPLE_GUARDIAN.wave.range / TEMPLE_GUARDIAN.wave.speed) {
+    const warning = now < wave.at;
+    const radius = warning ? TEMPLE_GUARDIAN.wave.range : Math.max(1, (now - wave.at) * TEMPLE_GUARDIAN.wave.speed / 1000);
+    const arc = TEMPLE_GUARDIAN.wave.arc;
+    const center = P(wave.x, wave.y);
+    for (const direction of [wave.ang, wave.ang + Math.PI]) {
+      c.beginPath();
+      if (warning) c.moveTo(center.X, center.Y);
+      for (let i = 0; i <= 20; i++) {
+        const ang = direction + (i / 20 - 0.5) * arc;
+        const edge = P(wave.x + Math.cos(ang) * radius, wave.y + Math.sin(ang) * radius);
+        if (i === 0 && !warning) c.moveTo(edge.X, edge.Y);
+        else c.lineTo(edge.X, edge.Y);
+      }
+      if (warning) {
+        c.closePath();
+        c.fillStyle = "rgba(225,112,49,0.25)";
+        c.fill();
+      }
+      c.strokeStyle = warning ? "#e59954" : "#ffe1af";
+      c.lineWidth = (warning ? 2 : 10) * z;
+      c.stroke();
+    }
+  }
+  for (const crack of world.guardianCracks) {
+    if (crack.until <= now) continue;
+    const q = P(crack.x, crack.y);
+    const r = TEMPLE_GUARDIAN.crack.radius * z;
+    ell(c, q.X, q.Y, r, r * 0.58, "rgba(140,42,34,0.62)");
+    for (let i = 0; i < 7; i++) {
+      const a = i * Math.PI * 2 / 7;
+      const dx = Math.cos(a) * r;
+      const dy = Math.sin(a) * r * 0.55;
+      c.strokeStyle = "#feb35a";
+      c.lineWidth = 1.6 * z;
+      c.beginPath();
+      c.moveTo(q.X, q.Y);
+      c.lineTo(q.X + dx * 0.48 + dy * 0.32, q.Y + dy * 0.45);
+      c.lineTo(q.X + dx, q.Y + dy);
+      c.stroke();
+    }
+  }
+  for (const rock of world.guardianRocks) {
+    const left = rock.until - now;
+    if (left > 320 || left < -80) continue;
+    const q = P(rock.x, rock.y);
+    const h = (Math.max(0, left) / 320) * 155 * z;
+    const X = q.X;
+    const Y = q.Y - h;
+    poly(c, [{ X: X - 17 * z, Y: Y - 3 * z }, { X: X - 11 * z, Y: Y - 18 * z }, { X: X + 5 * z, Y: Y - 20 * z }, { X: X + 17 * z, Y: Y - 9 * z }, { X: X + 12 * z, Y: Y + 5 * z }, { X: X - 4 * z, Y: Y + 8 * z }], "#aca0a1");
   }
   if (world.zoneOpen(def.id, 5)) {
     const center = P(BOSS_ARENA.x, BOSS_ARENA.y);
@@ -379,7 +431,10 @@ function pointPiece(def: InteriorDef, id: number): Piece {
       if ((id === 8 || id === 9) && !world.pointSeen(def.id, 7)) return;
       if ((id === 16 || id === 17) && !world.pointSeen(def.id, 15)) return;
       const stone = { l: "#514b57", r: "#34313c", t: "#817887", line: "#302a34" };
-      const color = seen ? "#74dbc6" : "#f8ba62";
+      const ward = pt.kind === "ward";
+      const active = ward && !!((world.beast?.wards ?? 0) & (1 << (id - TEMPLE_WARD_FIRST)));
+      if (pt.kind === "altar") return;
+      const color = active ? "#76f2ed" : seen ? "#74dbc6" : ward ? "#665872" : "#f8ba62";
       if (pt.kind === "chest") {
         prism(c, P, z, pt.x - 22, pt.y - 15, pt.x + 22, pt.y + 15, 0, 19, WOOD);
         prism(c, P, z, pt.x - 22, pt.y - 15, pt.x + 22, pt.y + (seen ? -8 : 15), seen ? 29 : 19, 6, stone);
@@ -391,7 +446,15 @@ function pointPiece(def: InteriorDef, id: number): Piece {
         const tall = pt.kind === "statue" || pt.kind === "seal" || pt.kind === "gate";
         prism(c, P, z, pt.x - 16, pt.y - 12, pt.x + 16, pt.y + 12, 0, tall ? 49 : 24, stone);
         if (tall) prism(c, P, z, pt.x - 8, pt.y - 8, pt.x + 8, pt.y + 8, 49, 19, stone);
-        ell(c, p.X, p.Y - (tall ? 56 : 27) * z, 5 * z, 3 * z, color);
+        ell(c, p.X, p.Y - (tall ? 56 : 27) * z, (active ? 10 : 5) * z, (active ? 6 : 3) * z, color);
+        if (pt.kind === "pedestal") {
+          c.save();
+          c.font = `bold ${16 * z}px system-ui`;
+          c.textAlign = "center";
+          c.fillStyle = color;
+          c.fillText(["☀", "≈", "✦"][id - 3], p.X, p.Y - 35 * z);
+          c.restore();
+        }
       }
       return;
     }
@@ -650,14 +713,28 @@ export function zonePieces(world: KingdomWorld, def: InteriorDef): Piece[] {
     for (const sec of def.sections) {
       if (!world.zoneOpen(def.id, sec.id)) continue;
       if (sec.id < 5) out.push(gatePiece(def, sec.id + 1));
-      for (const lamp of templeLamps(def, sec.id)) out.push(hangLamp(lamp.x, lamp.y, lamp.x));
+      for (const lamp of templeLamps(def, sec.id)) {
+        const { x, y } = lamp;
+        out.push(hangLamp(x, y, x));
+        if (sec.id >= 3) out.push(mk(x + 32, y, 100, ({ c, P, z }) => {
+          const stone = { l: "#595360", r: "#302d39", t: "#817785", line: "#292630" };
+          const cx = x + 32;
+          prism(c, P, z, cx - 14, y - 14, cx + 14, y + 14, 0, 10, stone);
+          prism(c, P, z, cx - 9, y - 9, cx + 9, y + 9, 10, 72, stone);
+          prism(c, P, z, cx - 13, y - 13, cx + 13, y + 13, 82, 7, stone);
+        }));
+      }
     }
     if (world.zoneOpen(def.id, 5)) {
       const { x, y } = ALTAR;
-      out.push(mk(x, y, 90, ({ c, P, z }) => {
+      out.push(mk(x, y, 90, ({ c, P, z, world }) => {
         const stone = { l: "#5c4c52", r: "#35313a", t: "#938077", line: "#29252b" };
         prism(c, P, z, x - 32, y - 24, x + 32, y + 24, 0, 30, stone);
-        prism(c, P, z, x - 26, y - 20, x + 26, y + 20, 30, 13, stone);
+        if (!(world.beasts & TEMPLE_BOSS_BIT)) prism(c, P, z, x - 26, y - 20, x + 26, y + 20, 30, 13, stone);
+        else if (!world.ancientCrown) {
+          const q = P(x, y);
+          poly(c, [{ X: q.X - 16 * z, Y: q.Y - 56 * z }, { X: q.X - 7 * z, Y: q.Y - 51 * z }, { X: q.X, Y: q.Y - 62 * z }, { X: q.X + 7 * z, Y: q.Y - 51 * z }, { X: q.X + 16 * z, Y: q.Y - 56 * z }, { X: q.X + 11 * z, Y: q.Y - 40 * z }, { X: q.X - 11 * z, Y: q.Y - 40 * z }], "#edbb58");
+        }
       }));
     }
   }

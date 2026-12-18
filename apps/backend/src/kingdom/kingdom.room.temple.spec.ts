@@ -123,3 +123,117 @@ describe('Chapter 30 underground temple', () => {
     expect(a.hp).toBe(10 - TEMPLE.trapDmg - TEMPLE.fallDmg);
   });
 });
+
+describe('Ancient Guardian and campaign completion', () => {
+  function arena(mode: 'solo' | 'coop') {
+    const room = start(mode);
+    advanceToGuards(room);
+    for (const guard of room.cave) defeatGuard(room, guard);
+    room.step(tick);
+    expect(inspect(room, 12)).toBe('ok');
+    expect(inspect(room, 23)).toBe('ok');
+    expect(inspect(room, 18)).toBe('ok');
+    at(room, 'a', { x: 8690, y: 1075 });
+    room.step(tick);
+    expect(room.beast?.type).toBe(3);
+    return room;
+  }
+
+  it.each(['solo', 'coop'] as const)('requires all wards and keeps all final rewards through restart in %s', (mode) => {
+    const room = arena(mode);
+    const boss = room.beast!;
+    const a = room.players[0];
+    const partner = mode === 'coop' ? 'b' : 'a';
+    expect(boss.maxHp).toBe(mode === 'solo' ? 228 : 350);
+    expect(boss.phase).toBe(1);
+
+    at(room, 'a', { x: boss.x - 65, y: boss.y });
+    a.ang = 0;
+    expect(room.swing('a')).toBe('ok');
+    expect(boss.hp).toBeLessThan(boss.maxHp);
+    room['hitBeast'](boss, boss.maxHp, 0);
+    expect(boss.phase).toBe(2);
+    const shielded = boss.hp;
+    expect(room.cave.filter((m) => m.slot === -3)).toHaveLength(mode === 'solo' ? 2 : 3);
+    room['hitBeast'](boss, 60, 0);
+    expect(boss.hp).toBe(shielded);
+    expect(inspect(room, 19, partner)).toBe('ok');
+    expect(inspect(room, 19, partner)).toBe('ok');
+    expect(inspect(room, 20)).toBe('ok');
+    room['hitBeast'](boss, 60, 0);
+    expect(boss.hp).toBe(shielded);
+    expect(inspect(room, 21, partner)).toBe('ok');
+    room['hitBeast'](boss, 350, 0);
+    expect(boss.phase).toBe(3);
+    expect(boss.hp).toBe(Math.floor(boss.maxHp * 0.35));
+    expect(inspect(room, 22)).toBe('locked');
+
+    room['hitBeast'](boss, 350, 0);
+    expect(room.beast).toBeNull();
+    expect(room.cave.filter((m) => m.slot === -3)).toHaveLength(0);
+    const storage = room.sites[1];
+    storage.built = true;
+    storage.level = 2;
+    const capacity = room.storeCap();
+    room.store.w = capacity;
+    expect(inspect(room, 22)).toBe('ok');
+    expect(inspect(room, 22, partner)).toBe('ok');
+    room.step(tick);
+    expect(room.chapter).toBe(31);
+    expect(room.rewardees[30]).toEqual(mode === 'solo' ? ['a'] : ['a', 'b']);
+    expect(room.hasStory(13)).toBe(true);
+    expect(room.storeTotal()).toBe(capacity);
+    expect(room.serialize().templeReserve).toEqual({ B: 50, i: 150, s: 200 });
+
+    const restored = KingdomRoom.restore(JSON.parse(JSON.stringify(room.serialize())));
+    restored.setOnline('a', true);
+    expect(restored.welcome('a').tq).toBe(400);
+    expect(restored.welcome('a').beasts & 8).toBe(8);
+    delete restored.store.w;
+    restored.step(tick);
+    expect(restored.store.B).toBe(50);
+    expect(restored.store.i).toBe(150);
+    expect(restored.store.s).toBe(200);
+    expect(restored.serialize().templeReserve).toBeUndefined();
+    expect(inspect(restored, 22)).toBe('ok');
+    restored.step(tick);
+    expect(restored.storeTotal()).toBe(400);
+    expect(restored.drainSignals().filter((s) => s.kind === 'chapter')).toHaveLength(0);
+  });
+
+  it('reconnects mid-warning, dodges a marked impact and resets after a full wipe', () => {
+    const room = arena('coop');
+    const boss = room.beast!;
+    const a = room.players[0];
+    const b = room.players[1];
+    room['hitBeast'](boss, 350, 0);
+    for (const id of [19, 20, 21]) expect(inspect(room, id)).toBe('ok');
+    room['hitBeast'](boss, 350, 0);
+    room['cancelBeast'](boss);
+    at(room, 'a', { x: 8530, y: 1045 });
+    at(room, 'b', { x: 8850, y: 1125 });
+    expect(room['chooseGuardianAttack'](boss, [a, b], room.time, 0, 100)).toBe(true);
+    expect(boss.atk?.kind).toBe('rocks');
+    room.setOnline('a', false);
+    room.setOnline('a', true);
+    expect(room.welcome('a').guardianFx?.filter((e) => e[0] === 'Tl')).toHaveLength(2);
+    expect(room.welcome('a').bs?.[6]).toBe(3);
+    at(room, 'a', { x: 8460, y: 1190 });
+    const until = boss.atk!.goAt;
+    room['stepGuardianAttack'](boss, [a, b], tick, until - 1);
+    expect(b.hp).toBe(10);
+    room['stepGuardianAttack'](boss, [a, b], tick, until);
+    expect(a.hp).toBe(10);
+    expect(b.hp).toBe(7);
+
+    for (const p of [a, b]) room['hurtPlayer'](p, 20, room.time, p.x, p.y);
+    room.step(tick);
+    expect(room.beast).toBeNull();
+    expect(room.cave.filter((m) => m.slot === -3)).toHaveLength(0);
+    while (a.deadUntil > 0) room.step(tick);
+    expect(a.x).toBe(def.sections[5].checkpoint.x - 24);
+    at(room, 'a', { x: 8690, y: 1075 });
+    room.step(tick);
+    expect(room.beast).toMatchObject({ hp: 350, phase: 1 });
+  });
+});

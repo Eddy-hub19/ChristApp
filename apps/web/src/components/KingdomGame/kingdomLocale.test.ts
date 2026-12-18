@@ -73,7 +73,8 @@ function visibleKeys(): string[] {
     for (const p of d.points) keys.push(`interior.${d.key}.point${p.id}`);
     for (const s of d.sections) keys.push(`interior.${d.key}.section${s.id}`);
   }
-  keys.push("hud.zone.templeEnter");
+  keys.push("hud.zone.templeEnter", "hud.zone.ward", "hud.zone.crown", "hud.zone.armor", "hud.boss.guardian", "hud.boss.barrier",
+    "toast.beastWake3", "toast.beastDown3", "toast.guardianPhase2", "toast.guardianPhase3", "done.artifacts", "done.campaignLoot", "done.toBeContinued", "done.overflow");
   return keys;
 }
 

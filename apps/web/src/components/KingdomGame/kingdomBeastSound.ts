@@ -4,9 +4,13 @@ import { cave, zoneReverb } from "./kingdomMountainSound";
 import { playSynth, sample, audioReady, soundSettings, type Sfx } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
 
-export type BeastSfx = "bearRoar" | "bearStep" | "bearSwipe" | "bearSlam" | "kingLaugh" | "kingRoar" | "kingStep" | "kingSlash" | "kingDash" | "kingTrap" | "kingThrow" | "foxShield" | "archerShot" | "gateOpen" | "cageOpen" | "torch" | "caveRoar" | "caveStep" | "caveSwipe" | "caveCharge" | "rockWarn" | "rockfall" | "zoneEnter" | "inspect" | "ratBite" | "ratHurt" | "batBite" | "batHurt" | "batScreech";
+export type BeastSfx = "guardianWake" | "guardianWindup" | "guardianImpact" | "guardianWard" | "bearRoar" | "bearStep" | "bearSwipe" | "bearSlam" | "kingLaugh" | "kingRoar" | "kingStep" | "kingSlash" | "kingDash" | "kingTrap" | "kingThrow" | "foxShield" | "archerShot" | "gateOpen" | "cageOpen" | "torch" | "caveRoar" | "caveStep" | "caveSwipe" | "caveCharge" | "rockWarn" | "rockfall" | "zoneEnter" | "inspect" | "ratBite" | "ratHurt" | "batBite" | "batHurt" | "batScreech";
 /** Дальность слышимости и минимальная пауза между одинаковыми звуками (мс). */
 const SPEC: Record<BeastSfx, { range: number; gap: number; vol: number }> = {
+  guardianWake: { range: 1200, gap: 420, vol: 0.84 },
+  guardianWindup: { range: 780, gap: 230, vol: 0.68 },
+  guardianImpact: { range: 850, gap: 150, vol: 0.83 },
+  guardianWard: { range: 650, gap: 230, vol: 0.64 },
   bearRoar: { range: 1500, gap: 600, vol: 1 },
   bearStep: { range: 600, gap: 200, vol: 0.8 },
   bearSwipe: { range: 800, gap: 200, vol: 0.9 },
@@ -83,6 +87,23 @@ function hiss(c: AudioContext, out: AudioNode, kind: BiquadFilterType, freq: num
 
 function draw(name: BeastSfx, c: AudioContext, out: AudioNode) {
   switch (name) {
+    case "guardianWake":
+      tone(c, out, "triangle", 82, 43, 0.72, 0.05, 0.64);
+      tone(c, out, "sine", 311, 155, 0.3, 0.09, 0.72, 0.08);
+      hiss(c, out, "lowpass", 620, 0.33, 0.03, 0.58);
+      break;
+    case "guardianWindup":
+      tone(c, out, "triangle", 115, 218, 0.35, 0.06, 0.46);
+      hiss(c, out, "bandpass", 1200, 0.18, 0.1, 0.41);
+      break;
+    case "guardianImpact":
+      tone(c, out, "sine", 98, 33, 0.6, 0.002, 0.30);
+      hiss(c, out, "lowpass", 800, 0.46, 0.006, 0.24);
+      break;
+    case "guardianWard":
+      tone(c, out, "sine", 650, 330, 0.37, 0.005, 0.32);
+      tone(c, out, "triangle", 950, 470, 0.11, 0.025, 0.3, 0.08);
+      break;
     case "bearRoar":
       // низкий хриплый рёв с дрожанием
       tone(c, out, "sawtooth", 95, 55, 0.5, 0.08, 0.9, 0, 11);

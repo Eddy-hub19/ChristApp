@@ -7,7 +7,7 @@ import { drawTool } from "./kingdomTools";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank } from "./kingdomBoat";
 import { drawCart } from "./kingdomCart";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
-import { drawBear, drawCone, drawFoeShot, drawKing } from "./kingdomBeast";
+import { drawBear, drawCone, drawFoeShot, drawGuardian, drawKing } from "./kingdomBeast";
 import { cageFront, type Piece, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
 import { drawFox, drawGarden, drawHerbs, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
@@ -18,7 +18,7 @@ import { ancientFlies, ancientFog, ancientPieces, ancientVisible, drawAncientGua
 import { HEN_COUNT } from "./kingdomHenLayout";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { ANCIENT, HEN, MOUNTAIN, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
+import { ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
@@ -491,7 +491,7 @@ export class KingdomRenderer {
       this.add(p.x + p.y + 2, 2, p.slot, p);
     }
     for (const m of world.caveMobs.values()) if (interiorAt(m.x, m.y) === def.id) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
-    if (world.beast && world.beast.type === 2) this.add(world.beast.x + world.beast.y + 3, 14, 0, null);
+    if (world.beast && world.beast.type >= 2) this.add(world.beast.x + world.beast.y + 3, 14, 0, null);
     this.overlays.length = 0;
     this.lights.length = 0;
     this.plate = null;
@@ -531,9 +531,9 @@ export class KingdomRenderer {
       holes.push({ X: q.X, Y: q.Y, r: s.r * 1.3, k: 0.7 });
     }
     const b = world.beast;
-    if (b && b.type === 2) {
+    if (b && b.type >= 2) {
       const q = this.scrPt(b.x, b.y);
-      holes.push({ X: q.X, Y: q.Y, r: 70, k: 0.55 });
+      holes.push({ X: q.X, Y: q.Y - (b.type === 3 ? 93 * z : 0), r: b.type === 3 ? 145 : 70, k: b.type === 3 ? 0.84 : 0.55 });
     }
     this.mineDark.draw(c, this.W, this.H, this.dpr, z, def.dark, holes);
     for (const l of lights) {
@@ -548,6 +548,7 @@ export class KingdomRenderer {
       c.fillRect(0, 0, this.W, this.H);
     }
     for (const l of this.lights) l();
+    if (opts.hint && def.id === TEMPLE_ZONE && world.chapter === 30) this.hint(world, now);
     this.cw = null;
     this.ca = null;
   }
@@ -768,6 +769,7 @@ export class KingdomRenderer {
         if (!b) break;
         const p = this.scr(b.x, b.y);
         if (b.type === 0 || b.type === 2) drawBear(this.ctx, p.X, p.Y, this.zoom, b, now, b.type === 2);
+        else if (b.type === 3) drawGuardian(this.ctx, p.X, p.Y, this.zoom, b, now);
         else drawKing(this.ctx, p.X, p.Y, this.zoom, b, now);
         break;
       }
@@ -863,6 +865,43 @@ export class KingdomRenderer {
     }
   }
 
+  private ancientBanner(x: number, y: number, z: number, now: number) {
+    const c = this.ctx;
+    const lift = Math.sin(now / 210) * 3;
+    c.save();
+    c.translate(x, y);
+    c.scale(z, z);
+    c.strokeStyle = "#c89b51";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.moveTo(0, 13);
+    c.lineTo(0, -32);
+    c.stroke();
+    c.fillStyle = "#312552";
+    c.beginPath();
+    c.moveTo(1, -31);
+    c.quadraticCurveTo(19, -38, 44, -30 + lift);
+    c.lineTo(36, -19 + lift);
+    c.lineTo(44, -9 + lift);
+    c.quadraticCurveTo(19, -15, 1, -10);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = "#e9b761";
+    c.lineWidth = 1.8;
+    c.stroke();
+    c.beginPath();
+    c.moveTo(12, -24);
+    c.lineTo(16, -16);
+    c.lineTo(29, -16);
+    c.lineTo(32, -24);
+    c.lineTo(26, -21);
+    c.lineTo(22, -27);
+    c.lineTo(18, -21);
+    c.closePath();
+    c.stroke();
+    c.restore();
+  }
+
   private spriteOfSite(A: Assets, type: BuildingType): Sprite {
     return A.buildings[type];
   }
@@ -891,6 +930,7 @@ export class KingdomRenderer {
       }
       if (def.type === "townhall") {
         drawTownhallLive(c, X, Y, z * pop, now, world.hour(now));
+        if (world.ancientCrown) this.ancientBanner(X, Y - top + 12 * z, z, now);
         if (world.nightK > 0.12) this.townhallNight(world, X, Y, now);
       }
       // здоровье строения обороны: полоска над крышей, когда оно повреждено, и «дымок» у сломанного
@@ -1226,6 +1266,13 @@ export class KingdomRenderer {
       // огонь греет бок овечки, обращённый к костру
       const f = this.scrPt(sitCamp.x, sitCamp.y);
       drawFireTint(c, X, Y, r, f.X - X, f.Y - Y, 0.8 + 0.2 * Math.sin(now / 90 + sitCamp.id));
+    }
+    if (p.templeArmor && !dead && world.myZone === 1) {
+      c.strokeStyle = "#b5adbc";
+      c.lineWidth = 3 * z;
+      c.beginPath();
+      c.ellipse(X, Y + 2 * z, r * 0.72, r * 0.34, 0, 0.2, Math.PI - 0.2);
+      c.stroke();
     }
     if (dead) {
       // призрак: только бледная овечка и подпись, без меча и рюкзака
@@ -2292,9 +2339,29 @@ export class KingdomRenderer {
   }
 
   /** Подсказка-стрелка для глав 23-25: следы и пещера, охрана, ворота, клетки, главный двор, король, лодка с освобождёнными. */
+  private templeObjective(world: KingdomWorld): { x: number; y: number } | null {
+    const def = INTERIORS[TEMPLE_ZONE];
+    if (world.myZone !== TEMPLE_ZONE) return world.templeOpen ? TEMPLE_ENTRANCE : null;
+    const closed = def.sections.find((s) => !world.zoneOpen(def.id, s.id));
+    const rule = closed?.open;
+    if (rule?.kind === "all") {
+      const next = rule.points.find((id) => !world.pointSeen(def.id, id));
+      return next === undefined ? null : def.points[next];
+    }
+    if (rule?.kind === "trigger") return world.pointSeen(def.id, 10) ? rule : def.points[10];
+    if (rule?.kind === "inspect") return def.points[rule.point];
+    if (world.beasts & TEMPLE_BOSS_BIT) return world.ancientCrown ? null : def.points[TEMPLE_CROWN_POINT];
+    if (world.beast?.wards) {
+      const ward = def.points.find((p) => p.kind === "ward" && ((world.beast?.wards ?? 0) & (1 << (p.id - TEMPLE_WARD_FIRST))));
+      if (ward) return ward;
+    }
+    return world.beast?.type === 3 ? world.beast : BOSS_ARENA;
+  }
+
   private storyObjective(world: KingdomWorld): { x: number; y: number } | null {
     const ch = world.chapter;
     if (ch === 27) return this.mineObjective(world);
+    if (ch === 30) return this.templeObjective(world);
     if (ch < 23 || ch > 25) return null;
     const clue = (id: number) => (world.clues >> id) & 1;
     if (ch === 23) {

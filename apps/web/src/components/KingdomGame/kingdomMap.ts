@@ -1442,6 +1442,7 @@ export const DIALOGS: readonly DialogDef[] = [
   { id: 10, key: "ancientEnd", speaker: "traveler", lines: 4 },
   { id: 11, key: "templeEntry", speaker: "ancient", lines: 2 },
   { id: 12, key: "templeHall", speaker: "ancient", lines: 2 },
+  { id: 13, key: "ancientFinale", speaker: "traveler", lines: 5 },
 ];
 export const DIALOG_MAX = 30;
 export const DIALOG_TRAVELER = 0;
@@ -1586,6 +1587,11 @@ export const INTERIORS: readonly InteriorDef[] = [
       { id: 16, section: 4, x: 8265, y: 805, r: 40, kind: 'chest' },
       { id: 17, section: 4, x: 8225, y: 800, r: 36, kind: 'lore' },
       { id: 18, section: 4, x: 8262, y: 1075, r: 72, kind: 'gate' },
+      { id: 19, section: 5, x: 8515, y: 966, r: 38, kind: 'ward' },
+      { id: 20, section: 5, x: 8825, y: 966, r: 38, kind: 'ward' },
+      { id: 21, section: 5, x: 8765, y: 1190, r: 38, kind: 'ward' },
+      { id: 22, section: 5, x: 8660, y: 1075, r: 42, kind: 'altar' },
+      { id: 23, section: 4, x: 7860, y: 1200, r: 44, kind: 'armor' },
     ],
     light: 200,
     dark: 0.95,
@@ -1650,6 +1656,25 @@ export function pitAt(x: number, y: number, margin = 0): boolean {
 export const BOSS_ARENA = { x: 8660, y: 1075, r: 170 } as const;
 export const ALTAR = { x: 8660, y: 1075 } as const;
 export const BOSS_SPAWN = { x: 8790, y: 1075 } as const;
+export const TEMPLE_WARD_FIRST = 19;
+export const TEMPLE_WARD_MASK = 7;
+export const TEMPLE_CROWN_POINT = 22;
+export const TEMPLE_BOSS_BIT = 8;
+export const TEMPLE_ARENA = { x0: 8360, y0: 900, x1: 8960, y1: 1250 } as const;
+export const TEMPLE_FINAL_LOOT = { B: 50, i: 150, s: 200 } as const;
+export const TEMPLE_GUARDIAN = {
+  hp: 350,
+  radius: 49,
+  speed: 67,
+  rageSpeed: 101,
+  shieldAt: 0.7,
+  rageAt: 0.35,
+  slash: { range: 125, arc: 125, dmg: 4 },
+  slam: { radius: 120, dmg: 3 },
+  wave: { range: 300, speed: 360, width: 25, arc: Math.PI * 0.57, dmg: 3 },
+  rocks: { radius: 55, dmg: 3 },
+  crack: { radius: 51, activeMs: 2200, dmg: 2 },
+} as const;
 
 
 export const CAVE_MOB = {

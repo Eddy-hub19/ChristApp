@@ -627,3 +627,29 @@ describe("KingdomWorld: этап 3", () => {
     });
   });
 });
+
+describe("chapter 30 client state", () => {
+  it("restores an active barrier and attack warning, then updates the campaign on crown claim", () => {
+    const now = 5000;
+    const ward = INTERIORS[1].points[19];
+    const w = new KingdomWorld(welcome({
+      chapter: 30,
+      zn: [[1, 0], [63, 524287]],
+      snap: [[0, ward.x, ward.y, 0, 0, 1, "", 0]],
+      bs: [9, 3, 8750, 1075, 245, 350, 2, 0, 1, 7],
+      guardianFx: [["Tj", 8750, 1075, 700], ["Tk", 8660, 1080, 900]],
+      tq: 400,
+    }), now);
+    expect(w.beast).toMatchObject({ type: 3, phase: 2, wards: 7 });
+    expect(w.zoneButton()).toEqual({ kind: "inspect", zone: 1, point: 19 });
+    expect(w.guardianWave?.at).toBe(now + 700);
+    expect(w.guardianCracks).toHaveLength(1);
+    expect(w.goalProgress({ kind: "crown" }).done).toBe(false);
+    w.applySnapshot({ t: 51, p: [], w: [], e: [["Tm", 19, 6], ["Yk", 3, 8750, 1075], ["Tc"], ["Zp", 1, 22], ["Tq", 120], ["C", 31]] }, now + 100);
+    expect(w.guardianWave).toBeNull();
+    expect(w.guardianCracks).toHaveLength(0);
+    expect(w.ancientCrown).toBe(true);
+    expect(w.templeReserve).toBe(120);
+    expect(w.chapter).toBe(31);
+  });
+});

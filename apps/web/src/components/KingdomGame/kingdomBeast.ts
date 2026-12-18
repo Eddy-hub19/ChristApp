@@ -794,3 +794,101 @@ export function drawFoeShot(c: CanvasRenderingContext2D, P: (x: number, y: numbe
   }
   c.restore();
 }
+
+/** Stone armor, animated sword and the barrier powered by the three ward pedestals. */
+export function drawGuardian(c: CanvasRenderingContext2D, X: number, Y: number, z: number, b: BeastView, now: number) {
+  const face = Math.cos(b.ang) - Math.sin(b.ang) >= 0 ? 1 : -1;
+  const stride = Math.sin(b.walk / 18);
+  const wind = b.atk ? Math.max(0, Math.min(1, (now - b.atk.from) / Math.max(1, b.atk.until - b.atk.from))) : 0;
+  const dying = b.dyingAt ? Math.min(1, (now - b.dyingAt) / 1100) : 0;
+  const rage = b.phase === 3;
+  const rune = rage ? "#ff7c49" : "#ffce74";
+  const plate = (coords: number[][], fill: string | CanvasGradient) => {
+    c.fillStyle = fill;
+    c.strokeStyle = "#29242e";
+    c.lineWidth = 2.4;
+    c.beginPath();
+    coords.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y));
+    c.closePath();
+    c.fill();
+    c.stroke();
+  };
+  c.save();
+  c.translate(X, Y);
+  c.scale(z * face, z);
+  c.globalAlpha = 1 - dying;
+  c.fillStyle = "rgba(12,9,16,0.55)";
+  c.beginPath();
+  c.ellipse(0, 0, 59, 22, 0, 0, Math.PI * 2);
+  c.fill();
+  c.translate(0, 22 * dying);
+  for (const side of [-1, 1]) {
+    const x = side * 19 + stride * side * 8;
+    plate([[x - 11, -53], [x + 11, -51], [x + 13, -8], [x + 20, 1], [x - 14, 1], [x - 12, -18]], "#6e6573");
+  }
+  const body = c.createLinearGradient(-38, -80, 33, -43);
+  body.addColorStop(0, "#988d96");
+  body.addColorStop(0.45, "#6f6571");
+  body.addColorStop(1, "#4e4657");
+  plate([[-42, -95], [-23, -113], [25, -113], [43, -94], [33, -65], [22, -43], [-22, -43], [-34, -62]], body);
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    plate([[23, -110], [44, -113], [60, -97], [51, -74], [30, -79]], "#938591");
+    plate([[42, -80], [55, -77], [56, -53], [46, -44], [37, -53]], "#716676");
+    c.restore();
+  }
+  c.save();
+  c.translate(47, -59);
+  c.rotate(b.atk?.code === 7 ? -1.45 * Math.sin(wind * Math.PI) : -0.25 + stride * 0.06);
+  plate([[-4, 13], [5, 13], [7, -11], [19, -13], [18, -20], [8, -19], [14, -66], [1, -93], [-13, -70], [-8, -18], [-19, -19], [-19, -11], [-6, -12]], "#aaa1a6");
+  c.fillStyle = "#ded1c4";
+  c.fillRect(-2, -71, 3, 52);
+  c.restore();
+  plate([[-20, -145], [-8, -157], [13, -155], [24, -142], [21, -121], [11, -113], [-12, -117], [-24, -127]], "#726878");
+  plate([[-17, -141], [17, -143], [18, -128], [-16, -128]], "#29222b");
+  c.shadowColor = rune;
+  c.shadowBlur = 11;
+  c.fillStyle = rune;
+  c.fillRect(-12, -137, 8, 3);
+  c.fillRect(5, -137, 8, 3);
+  c.strokeStyle = rune;
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(-12, -83);
+  c.lineTo(0, -98);
+  c.lineTo(12, -83);
+  c.lineTo(0, -69);
+  c.closePath();
+  c.stroke();
+  c.shadowBlur = 0;
+  c.strokeStyle = rage ? "#f8895d" : "#382e3b";
+  c.lineWidth = rage ? 2.5 : 1.7;
+  for (const [x, y] of [[-31, -90], [15, -57], [38, -100], [-7, -148]]) {
+    c.beginPath();
+    c.moveTo(x - 6, y - 5);
+    c.lineTo(x + 3, y);
+    c.lineTo(x, y + 7);
+    c.lineTo(x + 12, y + 11);
+    c.stroke();
+  }
+  if (b.wards) {
+    c.strokeStyle = "#6de5e2";
+    c.lineWidth = 3;
+    c.setLineDash([13, 8]);
+    c.lineDashOffset = -now / 24;
+    c.beginPath();
+    c.ellipse(0, -67, 71, 92, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.setLineDash([]);
+  }
+  if (b.atk || b.walk > 0) {
+    for (let i = 0; i < 8; i++) {
+      const k = (now / 600 + i / 8) % 1;
+      const a = i * 2.4;
+      c.fillStyle = rage ? `rgba(255,133,88,${0.6 * (1 - k)})` : `rgba(205,179,164,${0.45 * (1 - k)})`;
+      c.fillRect(Math.cos(a) * (17 + k * 32), Math.sin(a) * 13 - k * 28, 4, 3);
+    }
+  }
+  c.restore();
+}

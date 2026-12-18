@@ -58,6 +58,9 @@ import {
   moveFlying,
   INTERIORS,
   TEMPLE_ZONE,
+  TEMPLE_WARD_FIRST,
+  TEMPLE_CROWN_POINT,
+  TEMPLE_BOSS_BIT,
   checkpointOf,
   explored,
   freshZones,
@@ -221,6 +224,8 @@ export interface WelcomeMsg {
   cap: number;
   speed: number;
   /** Оружейная: луки, щиты, стрелы. */
+  tq?: number;
+  guardianFx?: (string | number)[][];
   armory?: [number, number, number];
   /** VIP-крылья: статус, надеты ли, остаток полёта и перезарядки (мс). */
   wings?: { vip: boolean; on: boolean; fly: number; cd: number };
@@ -364,6 +369,7 @@ export interface PlayerView {
   /** Оружие: 0 меч, 1 лук; щит поднят; есть ли лук/щит; стрелы в колчане; автодобыча включена. */
   weapon: number;
   guard: boolean;
+  templeArmor: boolean;
   hasBow: boolean;
   hasShield: boolean;
   arrows: number;
@@ -551,7 +557,7 @@ export interface CaveMobView {
 export interface BeastView {
   id: number;
   /** 0 лесной медведь, 1 король лисиц, 2 пещерный медведь. */
-  type: 0 | 1 | 2;
+  type: 0 | 1 | 2 | 3;
   x: number;
   y: number;
   tx: number;
@@ -561,6 +567,7 @@ export interface BeastView {
   phase: number;
   ang: number;
   engaged: boolean;
+  wards?: number;
   atk: { code: number; from: number; until: number } | null;
   hitAt: number;
   phaseAt: number;
@@ -1234,9 +1241,14 @@ export class KingdomWorld {
     this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0, food: r[8] ?? 80, water: r[9] ?? 80, job: r[10] ?? 0, cell: r[11] ?? 0, shornUntil: r[12] ? now + r[12] : 0, boatId: r[13] ?? 0 }));
     this.foxCleared = w.foxCleared ?? 0;
     this.beasts = w.beasts ?? 0;
+    this.templeReserve = w.tq ?? 0;
     this.fort = w.fort ?? 0;
     this.beast = null;
     if (w.bs) this.applyBeast(w.bs, now);
+    this.guardianWave = null;
+    this.guardianCracks = [];
+    this.guardianRocks = [];
+    for (const event of w.guardianFx ?? []) this.applyEvent(event, now);
     if (w.camps) this.applyCamps(w.camps, now);
     this.gtools = w.gt ?? 0;
     (w.beds ?? []).slice(0, GARDEN.beds).forEach((b, i) => (this.beds[i] = { c: b[0] ?? 0, soil: b[1] ?? 0, g: b[2] ?? 0, u: 0, w: b[3] ?? 0 }));
@@ -1544,7 +1556,7 @@ export class KingdomWorld {
       return { have, need: 3, done: have >= 3 };
     }
     if (g.kind === "templeStage" || g.kind === "crown") {
-      const done = g.kind === "templeStage" && this.zoneOpen(TEMPLE_ZONE, g.section);
+      const done = g.kind === "templeStage" ? this.zoneOpen(TEMPLE_ZONE, g.section) : this.ancientCrown;
       return { have: Number(done), need: 1, done };
     }
     if (g.kind === "decipher" || g.kind === "temple") {
@@ -1659,7 +1671,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, templeArmor: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -1758,6 +1770,7 @@ export class KingdomWorld {
     const stance = Number(r[13] ?? 0);
     p.weapon = stance & 1 ? 1 : 0;
     p.guard = (stance & 2) !== 0;
+    p.templeArmor = (stance & 256) !== 0;
     p.wings = (stance & 64) !== 0;
     this.setFlying(p, (stance & 128) !== 0, this.lastNow);
     p.hasBow = (stance & 4) !== 0;
@@ -1932,7 +1945,8 @@ export class KingdomWorld {
       b.phase = r[6];
       b.ang = ang;
       b.engaged = r[8] === 1;
-    } else this.beast = { id: r[0], type: r[1] === 2 ? 2 : r[1] === 1 ? 1 : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], maxHp: r[5], phase: r[6], ang, engaged: r[8] === 1, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
+      b.wards = r[9] ?? 0;
+    } else this.beast = { id: r[0], type: r[1] === 3 ? 3 : r[1] === 2 ? 2 : r[1] === 1 ? 1 : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], maxHp: r[5], phase: r[6], ang, engaged: r[8] === 1, wards: r[9] ?? 0, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
   }
 
   private applyCartPose(pose: CartPose, st: number): CartView {
@@ -1986,6 +2000,15 @@ export class KingdomWorld {
     for (const id of [...this.caveMobs.keys()]) if (!seen.has(id)) this.caveMobs.delete(id);
   }
 
+  templeReserve = 0;
+  guardianWave: { x: number; y: number; at: number; ang: number } | null = null;
+  guardianCracks: { x: number; y: number; until: number }[] = [];
+  guardianRocks: { x: number; y: number; until: number }[] = [];
+
+  get ancientCrown(): boolean {
+    return this.pointSeen(TEMPLE_ZONE, TEMPLE_CROWN_POINT);
+  }
+
   /** Зона, где сейчас стоит своя овечка (-1 - снаружи). */
   get myZone(): number {
     const p = this.me;
@@ -2020,6 +2043,9 @@ export class KingdomWorld {
     const def = INTERIORS[here];
     for (const pt of def.points) {
       if (!this.zoneOpen(here, pt.section) || this.pointSeen(here, pt.id)) continue;
+      if (pt.kind === "ward" && !((this.beast?.wards ?? 0) & (1 << (pt.id - TEMPLE_WARD_FIRST)))) continue;
+      if (pt.kind === "altar" && !(this.beasts & TEMPLE_BOSS_BIT)) continue;
+      if (pt.kind === "armor" && p.templeArmor) continue;
       if (Math.hypot(p.x - pt.x, p.y - pt.y) <= pt.r + def.reach) return { kind: "inspect", zone: here, point: pt.id };
     }
     if (Math.hypot(p.x - def.exit.x, p.y - def.exit.y) <= def.exit.r + def.reach) return { kind: "exit", zone: here, point: -1 };
@@ -2670,8 +2696,8 @@ export class KingdomWorld {
         if (this.cones.length > 4) this.cones.shift();
         break;
       case "Yw":
-        this.beast = { id: -1, type: (e[1] as number) === 2 ? 2 : (e[1] as number) === 1 ? 1 : 0, x: e[2] as number, y: e[3] as number, tx: e[2] as number, ty: e[3] as number, hp: e[4] as number, maxHp: e[4] as number, phase: 1, ang: Math.PI / 2, engaged: false, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
-        this.onBeastSfx?.((e[1] as number) === 0 ? "bearRoar" : (e[1] as number) === 2 ? "caveRoar" : "kingLaugh", e[2] as number, e[3] as number);
+        this.beast = { id: -1, type: e[1] === 3 ? 3 : e[1] === 2 ? 2 : e[1] === 1 ? 1 : 0, x: e[2] as number, y: e[3] as number, tx: e[2] as number, ty: e[3] as number, hp: e[4] as number, maxHp: e[4] as number, phase: 1, ang: Math.PI / 2, engaged: false, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
+        this.onBeastSfx?.(e[1] === 3 ? "guardianWake" : (e[1] as number) === 0 ? "bearRoar" : (e[1] as number) === 2 ? "caveRoar" : "kingLaugh", e[2] as number, e[3] as number);
         this.onNote?.({ kind: "beastWake", type: e[1] as number });
         break;
       case "Ya": {
@@ -2691,7 +2717,7 @@ export class KingdomWorld {
       case "Yp":
         if (this.beast) {
           this.beast.phaseAt = now;
-          this.onBeastSfx?.(this.beast.type === 0 ? "bearRoar" : this.beast.type === 2 ? "caveRoar" : "kingRoar", this.beast.x, this.beast.y);
+          this.onBeastSfx?.(this.beast.type === 3 ? "guardianWake" : this.beast.type === 0 ? "bearRoar" : this.beast.type === 2 ? "caveRoar" : "kingRoar", this.beast.x, this.beast.y);
         }
         this.onNote?.({ kind: "beastPhase", type: e[1] as number, phase: e[2] as number });
         break;
@@ -2702,7 +2728,7 @@ export class KingdomWorld {
           this.beast.hp = 0;
         }
         this.foeShots.clear();
-        this.onBeastSfx?.((e[1] as number) === 0 ? "bearRoar" : (e[1] as number) === 2 ? "caveRoar" : "kingRoar", e[2] as number, e[3] as number);
+        this.onBeastSfx?.(e[1] === 3 ? "guardianWake" : (e[1] as number) === 0 ? "bearRoar" : (e[1] as number) === 2 ? "caveRoar" : "kingRoar", e[2] as number, e[3] as number);
         this.onNote?.({ kind: "beastDown", type: e[1] as number });
         break;
       case "Yr":
@@ -2779,12 +2805,52 @@ export class KingdomWorld {
       case "Zb":
         this.onNote?.({ kind: "mineOpened" });
         break;
+      case "Tp":
+        if (e[1] === this.you) this.onNote?.({ kind: "pointSeen", zone: TEMPLE_ZONE, point: Number(e[2]) });
+        break;
+      case "Tq":
+        this.templeReserve = Number(e[1]);
+        break;
+      case "Tm": {
+        if (this.beast?.type === 3) this.beast.wards = Number(e[2]);
+        const pt = INTERIORS[TEMPLE_ZONE].points[Number(e[1])];
+        if (pt) this.onBeastSfx?.("guardianWard", pt.x, pt.y);
+        break;
+      }
+      case "Tb":
+        if (this.beast?.type === 3) this.onBeastSfx?.("guardianWard", this.beast.x, this.beast.y);
+        break;
+      case "Tc":
+        this.guardianWave = null;
+        this.guardianCracks = [];
+        this.guardianRocks = [];
+        if (this.myZone === TEMPLE_ZONE) {
+          this.slams.length = 0;
+          this.cones.length = 0;
+        }
+        break;
+      case "Tj":
+        this.guardianWave = { x: Number(e[1]), y: Number(e[2]), at: now + Number(e[3]), ang: Number(e[4] ?? 0) };
+        break;
+      case "Tl":
+        this.guardianRocks = this.guardianRocks.filter((q) => q.until > now);
+        this.guardianRocks.push({ x: Number(e[1]), y: Number(e[2]), until: now + Number(e[4]) });
+        this.applyEvent(["Z", e[1], e[2], e[3], e[4]], now);
+        break;
+      case "Tk":
+        this.guardianCracks = this.guardianCracks.filter((q) => q.until > now);
+        this.guardianCracks.push({ x: Number(e[1]), y: Number(e[2]), until: now + Number(e[3]) });
+        break;
       case "Tw":
         this.onBeastSfx?.("inspect", Number(e[1]), Number(e[2]));
         break;
       case "Cr": {
-        this.onBeastSfx?.("rockfall", e[1] as number, e[2] as number);
-        this.shake.set(2000, now + 400);
+        const x = Number(e[1]);
+        const y = Number(e[2]);
+        this.onBeastSfx?.("rockfall", x, y);
+        if (interiorAt(x, y) !== TEMPLE_ZONE || (this.me && Math.hypot(this.me.x - x, this.me.y - y) < 450)) {
+          this.shake.set(2000, now + 400);
+        }
         break;
       }
       case "Ca": {
@@ -3381,6 +3447,11 @@ export class KingdomWorld {
     const bear = type === 0;
     const sfx = this.onBeastSfx;
     if (!sfx) return;
+    if (type === 3) {
+      sfx(code === 3 ? "guardianWake" : code === 9 ? "rockWarn" : "guardianWindup", x, y);
+      if (code === 10 || code === 7 || code === 2) later("guardianImpact");
+      return;
+    }
     if (type === 2) {
       // пещерный медведь: предупреждение сейчас, удар - когда оно закончится (обвал звучит по событию `Cr`)
       if (code === 0) later("caveSwipe");
@@ -3454,7 +3525,7 @@ export class KingdomWorld {
           const step = Math.floor(b.walk / stride);
           if (step !== this.beastStep) {
             this.beastStep = step;
-            this.onBeastSfx?.(b.type === 0 ? "bearStep" : b.type === 2 ? "caveStep" : "kingStep", b.x, b.y);
+            this.onBeastSfx?.(b.type === 3 ? "guardianImpact" : b.type === 0 ? "bearStep" : b.type === 2 ? "caveStep" : "kingStep", b.x, b.y);
           }
         }
         if (b.atk && now > b.atk.until + 400) b.atk = null;

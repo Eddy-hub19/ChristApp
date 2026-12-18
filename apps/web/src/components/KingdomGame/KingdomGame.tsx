@@ -81,6 +81,8 @@ interface GoalView {
 }
 
 interface Hud {
+  templeReserve: number;
+  ancientCrown: boolean;
   /** VIP-крылья: кнопка видна (VIP и крылья надеты), в полёте, мс до конца полёта / перезарядки, можно ли сейчас взлететь. */
   wings: { show: boolean; flying: boolean; fly: number; cd: number; can: boolean };
   /** 3В: открыть клетки, лодка с жителями (1 посадить, 2 высадить), стрижка (id жителя или 0), пассажиров. */
@@ -91,7 +93,7 @@ interface Hud {
   campNear: number;
   campBuild: "" | "ok" | "poor" | "cap";
   /** Сюжетный зверь в бою: тип, здоровье, фазы, вспышка при попадании. */
-  boss: { type: number; hp: number; max: number; phase: number; hit: boolean } | null;
+  boss: { type: number; hp: number; max: number; phase: number; hit: boolean; warded?: boolean } | null;
   /** Кнопка внутренней зоны (шахта): войти, выйти, осмотреть. */
   zoneBtn: { kind: "enter" | "exit" | "inspect"; zone: number; point: number } | null;
   /** Рядом король курочек (можно открыть панель помощи) и id ближайшей сломанной постройки (-1 нет). */
@@ -149,12 +151,12 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = { templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, day: 1, time: "07:00", market: false, night: false, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
   const now = performance.now();
-  if (w.beast && !w.beast.dyingAt) return { type: w.beast.type === 2 ? 3 : w.beast.type, hp: w.beast.hp, max: w.beast.maxHp, phase: w.beast.phase, hit: now - w.beast.hitAt < 160 };
+  if (w.beast && !w.beast.dyingAt && (w.beast.type !== 3 || w.mySection() === 5)) return { type: w.beast.type === 3 ? 4 : w.beast.type === 2 ? 3 : w.beast.type, hp: w.beast.hp, max: w.beast.maxHp, phase: w.beast.phase, warded: !!w.beast.wards, hit: now - w.beast.hitAt < 160 };
   for (const wolf of w.wolves.values()) {
     if (wolf.kind !== "alpha" || wolf.hp <= 0) continue;
     const f = wolf.hp / Math.max(1, wolf.maxHp);
@@ -228,7 +230,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   } : null;
   const wingsOn = w.vip && !!me?.wings && me.hp > 0;
   const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit };
-  return { ...clock, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  return { ...clock, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -578,7 +580,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "beastWake") say(t(`toast.beastWake${n.type}`));
       else if (n.kind === "beastDown") say(t(`toast.beastDown${n.type}`));
       else if (n.kind === "beastReset") say(t("toast.beastReset"));
-      else if (n.kind === "beastPhase") say(t(n.type === 0 ? "toast.beastPhase0" : n.type === 2 ? "toast.beastPhaseCave" : `toast.beastPhase${n.phase}`));
+      else if (n.kind === "beastPhase") say(t(n.type === 3 ? `toast.guardianPhase${n.phase}` : n.type === 0 ? "toast.beastPhase0" : n.type === 2 ? "toast.beastPhaseCave" : `toast.beastPhase${n.phase}`));
       else if (n.kind === "zoneEnter") say(t("toast.zoneEnter"));
       else if (n.kind === "zoneExit") say(t("toast.zoneExit"));
       else if (n.kind === "sectionOpen") say(t("toast.sectionOpen"));
@@ -1224,6 +1226,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           {last ? (
             <>
               <p className={styles.modalText}>{t("done.campaignText")}</p>
+              <p className={styles.modalText}>{t("done.campaignLoot")}</p>
+              <p className={styles.modalText}>{t("done.toBeContinued")}</p>
               {worldRef.current ? (
                 <ul className={styles.victoryStats} aria-label={t("done.statsTitle")}>
                   {victoryStats(worldRef.current).map(([k, v]) => (
@@ -1777,7 +1781,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                   </div>
                 ) : null}
                 {campaignDone ? (
-                  taskOpen ? <span className={styles.taskSub}>{t("allDoneSub")}</span> : null
+                  taskOpen ? <>
+                    <span className={styles.taskSub}>{t("done.toBeContinued")}</span>
+                    {hud.ancientCrown ? <span className={styles.taskSub}>{t("done.artifacts")}</span> : null}
+                    {hud.templeReserve > 0 ? <span className={styles.taskSub}>{t("done.overflow", { n: hud.templeReserve })}</span> : null}
+                  </> : null
                 ) : taskOpen ? (
                   <>
                     <ul className={styles.goalList}>
@@ -1809,7 +1817,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               </span>
             ) : null}
           </div>
-          {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : "hud.boss.king")} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
+          {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t("hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
         </div>
 
         <div className={styles.rightCol}>
@@ -1970,7 +1978,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
                 }}
               >
                 <span aria-hidden>{hud.zoneBtn.kind === "inspect" ? "🔍" : hud.zoneBtn.kind === "enter" ? "⛏️" : "🚪"}</span>
-                <span>{t(hud.zoneBtn.zone === 1 && hud.zoneBtn.kind === "enter" ? "hud.zone.templeEnter" : `hud.zone.${hud.zoneBtn.kind}`)}</span>
+                <span>{t(hud.zoneBtn.zone === 1 && hud.zoneBtn.kind === "enter" ? "hud.zone.templeEnter" :
+                  hud.zoneBtn.point >= 19 && hud.zoneBtn.point <= 21 ? "hud.zone.ward" :
+                  hud.zoneBtn.point === 22 ? "hud.zone.crown" :
+                  hud.zoneBtn.point === 23 ? "hud.zone.armor" : `hud.zone.${hud.zoneBtn.kind}`)}</span>
               </button>
             ) : null}
             {hud.ferryBtn ? (

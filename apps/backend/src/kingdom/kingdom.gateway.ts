@@ -47,6 +47,8 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
       store,
       send: (key, event, payload) => this.ns?.sockets.get(key)?.emit(event, payload),
       reward: (userId, chapter, amount) => this.rubies.awardKingdomChapter(userId, chapter, amount),
+      finale: (id, state, chapter, uids, amount) =>
+        this.rubies.awardKingdomFinale(uids, chapter - 1, amount, (tx) => store.saveFinale(tx, id, state, chapter)),
       claimed: async (userId) => {
         const rows = await this.prisma.kingdomReward.findMany({ where: { userId, key: { startsWith: 'chapter:' } }, select: { key: true } });
         return rows.map((r) => Number(r.key.slice('chapter:'.length))).filter((n) => Number.isInteger(n)).sort((a, b) => a - b);

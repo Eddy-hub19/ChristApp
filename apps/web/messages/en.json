@@ -3480,7 +3480,7 @@
       "menu": "Menu",
       "defaultName": "Kingdom {code}",
       "chapterOf": "chapter {n} of {total}",
-      "campaignDone": "campaign complete",
+      "campaignDone": "All available chapters completed: 30 of 30",
       "limit": "Limit reached: {n} kingdoms. Delete one you no longer need."
     },
     "share": {
@@ -3542,14 +3542,19 @@
         "enter": "Enter mine",
         "exit": "Leave mine",
         "inspect": "Inspect",
-        "templeEnter": "Enter the temple"
+        "templeEnter": "Enter the temple",
+        "ward": "Disable mechanism",
+        "crown": "Take the crown",
+        "armor": "Equip armor"
       },
       "boss": {
         "bear": "Lord of the Forest",
         "king": "The Fox King",
         "alpha": "Alpha wolf",
         "cave": "Cave Bear",
-        "phase": "Phase {n} of {total}"
+        "phase": "Phase {n} of {total}",
+        "guardian": "Ancient Guardian",
+        "barrier": "Barrier active"
       },
       "campBuild": {
         "ok": "Build campfire (5 wood, 3 stone)",
@@ -3673,7 +3678,11 @@
       "ancient_guardsReset": "The guards fell asleep: the square is quiet again. Come back when ready",
       "ancient_guardsDown": "The guards are defeated!",
       "tradeBuy": "Bought {n} × {name} for {price} 🥇",
-      "tradeSell": "Sold {n} × {name} for {price} 🥇"
+      "tradeSell": "Sold {n} × {name} for {price} 🥇",
+      "beastWake3": "The Ancient Guardian has awakened.",
+      "beastDown3": "The Ancient Guardian is down. Examine the altar.",
+      "guardianPhase2": "Disable all three mechanisms to lower the Guardian’s barrier.",
+      "guardianPhase3": "The hall is collapsing! Move away from cracks and marked circles."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -4034,7 +4043,7 @@
       "story15": "While you fought, foxes raided the kingdom and shipped every resident off to their island. You return to silence.",
       "soonText": "To be continued: new chapters arrive in the next updates.",
       "campaignTitle": "Victory!",
-      "campaignText": "You completed all chapters and the kingdom is thriving. New chapters will come later and your progress will be kept. Keep building in free mode: wolves still come, residents still need you.",
+      "campaignText": "All available chapters completed: 30 of 30",
       "next": "Chapter {n} unlocked: {name}",
       "claimed": "Reward for this chapter was already claimed",
       "victoryContinue": "Continue development",
@@ -4064,7 +4073,11 @@
       "story26": "The Great Town Hall is finished and the kingdom has become a true realm. A traveler stopped at its doors and told of an abandoned gold mine beyond the river. To be continued.",
       "story27": "The Cave Bear is defeated and the mine is free. Neighbors have heard of your gold and want to trade. To be continued.",
       "story28": "The Hen King told of the ancients who lived here before us. The trade road is open. To be continued.",
-      "story29": "The temple gate is open and a staircase leads underground. The traveler says the real mystery lies below. To be continued."
+      "story29": "The temple gate is open and a staircase leads underground. The traveler says the real mystery lies below. To be continued.",
+      "toBeContinued": "To be continued…",
+      "campaignLoot": "The kingdom received 50 gold ingots, 150 iron, 200 stone, the crown, the map and a new banner.",
+      "overflow": "The temple reserve holds {n} units. They will move into storage as space opens.",
+      "artifacts": "Ancient Crown · Banner of the Ancients · Ancient Map"
     },
     "partner": {
       "show": "Partner is away",
@@ -4073,7 +4086,7 @@
       "close": "Close"
     },
     "campaign": "All current chapters complete",
-    "allDone": "Free mode",
+    "allDone": "All available chapters completed: 30 of 30",
     "allDoneSub": "You finished all chapters. Build, upgrade, trade and defend the flock; new chapters will come later.",
     "mode": {
       "solo": "Solo",
@@ -4179,6 +4192,14 @@
         "name": "Echo of the Ancients",
         "1": "The last of our guardians waits beyond this door.",
         "2": "Keep your distance when the floor lights up. The temple itself will answer the Guardian."
+      },
+      "ancientFinale": {
+        "name": "Traveler",
+        "1": "I saw the banner above the Town Hall and knew you had returned. Let me see what you found.",
+        "2": "A thin sheet was tucked into the base of the crown. Look how the lines follow the shapes of the land.",
+        "3": "I recognize our shores. Beyond them lie desert cities, harbors amid ice, and routes across waters our boats have never crossed.",
+        "4": "Each shore has its own script. The ancients knew these civilizations and charted the routes between them.",
+        "5": "Let us keep the Ancient Map in the Town Hall. When the time comes to sail again, we will know where to set our course."
       }
     },
     "interior": {
@@ -4221,7 +4242,12 @@
         "point15": "A concealed stairway opens.",
         "point16": "You opened the archivists’ supply chest.",
         "point17": "Inscription: “The crown remembers the routes. The Guardian remembers its vow.”",
-        "point18": "The stone door opens into the Guardian’s hall."
+        "point18": "The stone door opens into the Guardian’s hall.",
+        "point19": "The mechanism is disabled.",
+        "point20": "The mechanism is disabled.",
+        "point21": "The mechanism is disabled.",
+        "point22": "The altar is open. The crown and map belong to the kingdom.",
+        "point23": "Stone armor equipped. It softens heavy blows inside the temple."
       }
     },
     "storyDialog": {
