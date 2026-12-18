@@ -4,7 +4,7 @@
  */
 import { spatialMix } from "./kingdomAmbience";
 import { INTERIORS, MINE_ENTRANCE, MOUNTAIN, SITES, SMELTER_SITE, TERRITORIES } from "./kingdomMap";
-import { playSynth, synthBus } from "./kingdomSound";
+import { playSynth, synthBus, trackAmbientSource } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
 
 export type MountainSfx = "goldPing" | "smeltDone" | "drip" | "echoDrip" | "creak";
@@ -201,6 +201,7 @@ export class MountainSound {
     f.Q.value = kind === "furnace" ? 0.7 : 0.4;
     gain.gain.value = 0;
     src.connect(f).connect(gain).connect(pan).connect(bus.out);
+    trackAmbientSource(src, f);
     src.start(0, Math.random() * 2);
     return { src, gain, pan };
   }

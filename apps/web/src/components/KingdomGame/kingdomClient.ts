@@ -5,9 +5,16 @@ import type { VoicePayload } from "./kingdomVoice";
 
 export type KingdomErrorCode = "full" | "busy" | "notfound" | "skin" | "taken" | "error" | "connect" | "limit";
 export type KingdomClosedReason = "deleted" | "reset" | "left";
-type Sock = ReturnType<typeof createSocket>;
+type TrafficListener = (event: string, ...args: unknown[]) => void;
+type Sock = ReturnType<typeof createSocket> & {
+  onAny?: (listen: TrafficListener) => void;
+  offAny?: (listen: TrafficListener) => void;
+  onAnyOutgoing?: (listen: TrafficListener) => void;
+  offAnyOutgoing?: (listen: TrafficListener) => void;
+};
 
 export interface KingdomClientOpts {
+  traffic?: import("./kingdomGraphics").KingdomTraffic;
   url: string;
   token: string;
   onWelcome: (w: WelcomeMsg, reconnected: boolean) => void;
@@ -39,7 +46,7 @@ export class KingdomClient {
   private keepalive: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly o: KingdomClientOpts) {
-    const s = createSocket(o.url, {
+    const s: Sock = createSocket(o.url, {
       path: getSocketPath(),
       auth: { token: o.token },
       transports: ["websocket"],
@@ -49,6 +56,10 @@ export class KingdomClient {
       reconnectionDelayMax: 2000,
     });
     this.socket = s;
+    if (o.traffic) {
+      s.onAny?.(o.traffic.incoming);
+      s.onAnyOutgoing?.(o.traffic.outgoing);
+    }
     s.on("connect", () => {
       o.onLink(true);
       // обрыв посреди игры: повторяем тот же вход, сервер вернёт ту же овечку
@@ -308,5 +319,9 @@ export class KingdomClient {
     if (this.pendingTimer) clearTimeout(this.pendingTimer);
     this.socket.emit("x");
     this.socket.disconnect();
+    if (this.o.traffic) {
+      this.socket.offAny?.(this.o.traffic.incoming);
+      this.socket.offAnyOutgoing?.(this.o.traffic.outgoing);
+    }
   }
 }

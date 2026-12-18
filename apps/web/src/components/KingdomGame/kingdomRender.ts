@@ -1,3 +1,4 @@
+import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, EMOTE_LOVE, drawEmote, npcEmote } from "./kingdomEmotes";
@@ -96,6 +97,7 @@ interface Assets {
 }
 
 export interface RenderOpts {
+  quality?: GraphicsQuality;
   /** Подсказка-цель: показывать стрелку к следующей цели. */
   hint: boolean;
   dark: boolean;
@@ -115,7 +117,13 @@ export class KingdomRenderer {
   private zoom = 1;
   private cam = { sx: 0, sy: 0, init: false };
   private lastDraw = 0;
-  private frameNo = 0;
+  private quality: GraphicsQuality = QUALITY.high;
+  private islandSeen = new Float64Array(TERRITORIES.length);
+  private pieceCache = new Map<Piece, { canvas: HTMLCanvasElement; last: number; tick: number }>();
+  private piecePixels = 0;
+  private drawnObjects = 0;
+  private inspectedObjects = 0;
+  private particles = 0;
   private obj: { x: number; y: number } | null = null;
   private objAt = -1e9;
   private bg: CanvasGradient | null = null;
@@ -136,14 +144,43 @@ export class KingdomRenderer {
     this.W = w;
     this.H = h;
     this.dpr = dpr;
-    this.canvas.width = Math.round(w * dpr);
-    this.canvas.height = Math.round(h * dpr);
+    const width = Math.round(w * dpr), height = Math.round(h * dpr);
+    if (this.canvas.width !== width || this.canvas.height !== height) {
+      this.canvas.width = width;
+      this.canvas.height = height;
+    }
     // ~11 екранних одиниць на овечку: чим вужчий екран, тим менший зум, але не менше 0.7
     this.zoom = Math.max(0.7, Math.min(1.35, Math.min(w, h) / 520));
     const g = this.ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, "#bfe6f7");
     g.addColorStop(1, "#8ecfdc");
     this.bg = g;
+  }
+
+  dispose() {
+    for (const entry of this.pieceCache.values()) entry.canvas.width = entry.canvas.height = 0;
+    this.pieceCache.clear();
+    this.piecePixels = 0;
+    if (this.assets) for (const layer of this.assets.islands) if (layer) layer.cv.width = layer.cv.height = 0;
+    this.assets = null;
+    this.mineDark.dispose();
+    this.pool.length = 0;
+    this.overlays.length = this.lights.length = 0;
+    this.pieceEnvObj = null;
+    this.canvas.width = this.canvas.height = 0;
+  }
+
+  performanceStats() {
+    const images = new Set<HTMLCanvasElement>();
+    const visit = (item: unknown) => {
+      if (!item || typeof item !== "object") return;
+      if (item instanceof HTMLCanvasElement) images.add(item);
+      else for (const value of Object.values(item)) visit(value);
+    };
+    visit(this.assets);
+    let pixels = this.piecePixels + this.mineDark.pixels;
+    for (const image of images) pixels += image.width * image.height;
+    return { dpr: this.dpr, visible: this.drawnObjects, processed: this.inspectedObjects, particles: this.particles, cacheBytes: pixels * 4 };
   }
 
   private prepare(seed: number): Assets {
@@ -221,6 +258,10 @@ export class KingdomRenderer {
 
   draw(world: KingdomWorld, now: number, opts: RenderOpts) {
     const c = this.ctx;
+    this.quality = opts.quality ?? QUALITY.high;
+    const decorNow = this.quality.decorFps === 60 ? now : Math.floor(now * this.quality.decorFps / 1000) * 1000 / this.quality.decorFps;
+    this.drawnObjects = this.inspectedObjects = 0;
+    this.particles = world.fx.length + world.wake.length;
     const A = this.prepare(world.map.seed);
     const dt = Math.min(0.1, Math.max(0.001, (now - (this.lastDraw || now)) / 1000));
     this.lastDraw = now;
@@ -252,44 +293,60 @@ export class KingdomRenderer {
     this.zoneWas = -1;
     c.fillStyle = this.bg ?? "#bfe6f7";
     c.fillRect(0, 0, this.W, this.H);
-    this.clouds(now);
-    drawRiver(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
-    if (world.chapter >= 16) drawWater(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
+    this.clouds(decorNow);
+    drawRiver(c, this.pointer, this.zoom, this.W, this.H, world, now, decorNow, this.quality.rippleStride);
+    if (world.chapter >= 16) drawWater(c, this.pointer, this.zoom, this.W, this.H, world, now, decorNow);
 
-    // острова и мосты (только открытые; новые появляются плавно). Острова строятся лениво: открытые сразу,
-    // закрытые - по одному раз в ~1.5 с в фоне, чтобы смена главы не вызывала паузу.
-    this.frameNo++;
     const homePier = !!world.sites[DOCK_SITE]?.built;
+    const river = world.chapter >= RIVER.chapter;
     if (A.homePier !== homePier) {
       A.homePier = homePier;
+      if (A.islands[PIER.territory]) A.islands[PIER.territory]!.cv.width = A.islands[PIER.territory]!.cv.height = 0;
       A.islands[PIER.territory] = null;
     }
-    let rebuilt = false;
+    let islandPixels = 0;
     for (let t = 0; t < TERRITORIES.length; t++) {
       if (!world.territoryOpen(t)) continue;
-      // остров с проёмами в заборе под причалы: после разлива пересобираем по одному за кадр, без паузы
-      const river = world.chapter >= RIVER.chapter;
-      if (A.islands[t] && A.islandRiver[t] !== river && !rebuilt) {
-        A.islands[t] = null;
-        rebuilt = true;
-      }
-      if (!A.islands[t]) {
-        A.islands[t] = islandSprite(t, A.seed, homePier, river);
-        A.islandRiver[t] = river;
-      }
       const born = world.territoryAt.get(t);
       const alpha = born ? Math.min(1, (now - born) / 1400) : 1;
       if (A.bridges[t]) this.layer(A.bridges[t]!, alpha);
-      this.layer(A.islands[t]!, alpha);
+      const r = TERRITORIES[t].rect;
+      const { X: left } = this.scr(r.x0, r.y1);
+      const { X: right } = this.scr(r.x1, r.y0);
+      const { Y: top } = this.scr(r.x0, r.y0);
+      const { Y: south } = this.scr(r.x1, r.y1);
+      const margin = 110 * this.zoom;
+      if (right >= -margin && left <= this.W + margin && south >= -margin && top <= this.H + margin) {
+        this.islandSeen[t] = now;
+        if (A.islands[t] && A.islandRiver[t] !== river) {
+          A.islands[t]!.cv.width = A.islands[t]!.cv.height = 0;
+          A.islands[t] = null;
+        }
+        if (!A.islands[t]) {
+          A.islands[t] = islandSprite(t, A.seed, homePier, river);
+          A.islandRiver[t] = river;
+        }
+        this.layer(A.islands[t]!, alpha);
+      }
+      const layer = A.islands[t];
+      if (layer) islandPixels += layer.cv.width * layer.cv.height;
     }
-    if (this.frameNo % 90 === 0) {
-      const next = TERRITORIES.findIndex((t, i) => !A.islands[i] && t.chapter <= world.chapter + 1);
-      if (next >= 0) A.islands[next] = islandSprite(next, A.seed);
+    // Keep nearby terrain warm. Evict the least recently visible layer when the cache fills.
+    while (islandPixels > 5_000_000) {
+      let oldest = -1;
+      for (let i = 0; i < A.islands.length; i++) {
+        if (A.islands[i] && this.islandSeen[i] !== now && (oldest === -1 || this.islandSeen[i] < this.islandSeen[oldest])) oldest = i;
+      }
+      if (oldest < 0) break;
+      const cv = A.islands[oldest]!.cv;
+      islandPixels -= cv.width * cv.height;
+      cv.width = cv.height = 0;
+      A.islands[oldest] = null;
     }
-    if (world.chapter >= 16) drawBanks(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, now);
-    drawRiverBanks(c, (x, y) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
+    if (world.chapter >= 16) drawBanks(c, this.pointer, this.zoom, this.W, this.H, decorNow);
+    drawRiverBanks(c, this.pointer, this.zoom, this.W, this.H, world, now, decorNow);
     for (const l of openLandings(world.chapter)) {
-      if (!A.islandRiver[l.territory]) continue;
+      if (A.islands[l.territory] && !A.islandRiver[l.territory]) continue;
       this.layer((A.landings[l.id] ??= landingSprite(l.id)), 1);
     }
     const foxPier = world.territoryOpen(FOX_PIER.territory);
@@ -307,6 +364,7 @@ export class KingdomRenderer {
     this.ca = A;
     this.cnow = now;
     const nodes = world.map.nodes;
+    this.inspectedObjects += nodes.length + SITES.length;
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       if (!world.nodeAlive(i)) continue;
@@ -439,6 +497,7 @@ export class KingdomRenderer {
     this.coneZones(world, now);
     this.dashLines(world, now);
     this.foxRaid(world, now);
+    this.drawnObjects = this.cn;
     for (let i = 0; i < this.cn; i++) this.drawItem(pool[i]);
     for (const o of this.overlays) o();
     this.arrowsPass(world, now);
@@ -450,10 +509,10 @@ export class KingdomRenderer {
     drawFishing(c, (x, y) => this.scrPt(x, y), this.zoom, world, now);
     this.effects(world, A, now);
     const anc = ancientVisible(world);
-    if (anc) ancientFog(c, this.pointer, this.zoom, this.W, this.H, now, world.nightK);
+    if (anc) ancientFog(c, this.pointer, this.zoom, this.W, this.H, decorNow, world.nightK);
     this.night(world, now);
     for (const l of this.lights) l();
-    if (anc) ancientFlies(c, this.pointer, this.zoom, this.W, this.H, now, world.nightK);
+    if (anc) ancientFlies(c, this.pointer, this.zoom, this.W, this.H, decorNow, world.nightK);
     if (opts.hint) this.hint(world, now);
     this.cw = null;
     this.ca = null;
@@ -470,7 +529,6 @@ export class KingdomRenderer {
     const def = INTERIORS[world.myZone];
     c.fillStyle = "#050506";
     c.fillRect(0, 0, this.W, this.H);
-    this.frameNo++;
     drawMineFloor(c, this.pointer, z, world, def, now);
     const pcs = zonePieces(world, def);
     this.zonePcs = pcs;
@@ -510,6 +568,7 @@ export class KingdomRenderer {
     this.slamZones(world, now);
     this.coneZones(world, now);
     this.dashLines(world, now);
+    this.drawnObjects = this.cn;
     for (let i = 0; i < this.cn; i++) this.drawItem(pool[i]);
     for (const o of this.overlays) o();
     this.arrowsPass(world, now);
@@ -592,6 +651,7 @@ export class KingdomRenderer {
   private campDraw: CampDraw = { id: 0, lit: false, fuelK: 0, pot: false, cooking: 0, recipe: -1, progress: 0, ready: "", doneAge: -1, outAge: 0, night: 0, now: 0 };
 
   private add(d: number, k: number, i: number, o: PlayerView | WolfView | null, vx = 0, vy = 0, va = 0) {
+    this.inspectedObjects++;
     let it = this.pool[this.cn];
     if (!it) {
       it = { d: 0, k: 0, i: 0, o: null, vx: 0, vy: 0, va: 0 };
@@ -605,6 +665,55 @@ export class KingdomRenderer {
     it.vy = vy;
     it.va = va;
     this.cn++;
+  }
+
+  private drawPiece(piece: Piece, env: PieceEnv) {
+    const bounds = piece.raster;
+    if (!bounds) { piece.draw(env); return; }
+    const { X, Y } = this.scr(piece.x, piece.y);
+    const [left, top, right, bottom] = bounds;
+    const z = env.z;
+    if (X + right * z < -8 || X + left * z > this.W + 8 || Y + bottom * z < -8 || Y + top * z > this.H + 8) return;
+    const scale = 2;
+    const period = piece.rasterPeriod;
+    const tick = period ? env.now - (env.now + piece.x * 0.31) % period : 0;
+    let entry = this.pieceCache.get(piece);
+    if (!entry) {
+      const cv = document.createElement("canvas");
+      const pw = Math.ceil((right - left) * scale);
+      const ph = Math.ceil((bottom - top) * scale);
+      while (this.pieceCache.size && this.piecePixels + pw * ph > 2_000_000) {
+        let oldest: Piece | undefined;
+        let time = Infinity;
+        for (const [key, value] of this.pieceCache) {
+          if (value.last < time) { oldest = key; time = value.last; }
+        }
+        const old = this.pieceCache.get(oldest!)!.canvas;
+        this.piecePixels -= old.width * old.height;
+        old.width = old.height = 0;
+        this.pieceCache.delete(oldest!);
+      }
+      cv.width = pw;
+      cv.height = ph;
+      entry = { canvas: cv, last: env.now, tick: -Infinity };
+      this.pieceCache.set(piece, entry);
+      this.piecePixels += pw * ph;
+    }
+    if (Math.abs(entry.tick - tick) >= 1) {
+      const c = entry.canvas.getContext("2d");
+      if (!c) { piece.draw(env); return; }
+      c.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+      c.clearRect(left, top, right - left, bottom - top);
+      const P = (x: number, y: number) => ({
+        X: ((x - piece.x) - (y - piece.y)) * ISO_X,
+        Y: ((x - piece.x) + (y - piece.y)) * ISO_Y,
+      });
+      piece.draw({ ...env, c, P, z: 1, now: tick, lights: [] });
+      entry.tick = tick;
+    }
+    entry.last = env.now;
+    const sway = piece.sway ? Math.sin(env.now / 2100 + piece.x) * 0.65 * z : 0;
+    this.ctx.drawImage(entry.canvas, X + left * z + sway, Y + top * z, (right - left) * z, (bottom - top) * z);
   }
 
   private drawItem(it: DrawItem) {
@@ -749,10 +858,10 @@ export class KingdomRenderer {
         break;
       }
       case 23:
-        henPieces()[it.i].draw(this.pieceEnv(world, now));
+        this.drawPiece(henPieces()[it.i], this.pieceEnv(world, now));
         break;
       case 24:
-        ancientPieces()[it.i].draw(this.pieceEnv(world, now));
+        this.drawPiece(ancientPieces()[it.i], this.pieceEnv(world, now));
         break;
       case 18: {
         const p = this.scr(it.vx, it.vy);

@@ -764,7 +764,7 @@ function fieldPiece(i: number): Piece {
   const f = HEN_FIELDS[i];
   const cx = (f.x0 + f.x1) / 2;
   const cy = (f.y0 + f.y1) / 2;
-  return mk(cx, cy, 120, (e) => {
+  const piece = mk(cx, cy, 120, (e) => {
     const { c, P, z, now } = e;
     // колосья рядами: при порывах ветра волна идёт по полю (фаза зависит от координат)
     for (let y = f.y0 + 8; y < f.y1; y += 11) {
@@ -794,6 +794,9 @@ function fieldPiece(i: number): Piece {
       }
     }
   });
+  const halfX = (f.x1 - f.x0 + f.y1 - f.y0) * ISO_X / 2;
+  const halfY = (f.x1 - f.x0 + f.y1 - f.y0) * ISO_Y / 2;
+  return { ...piece, raster: [-halfX - 8, -halfY - 36, halfX + 8, halfY + 4], rasterPeriod: 125 };
 }
 
 function wickerRun(x0: number, y0: number, x1: number, y1: number, h = 15): Piece {

@@ -1196,9 +1196,9 @@ export class KingdomWorld {
   structHp: number[] = SITES.map(() => -1);
   siege = { wave: 0, total: 0, left: 0, night: false };
   nightK = 0;
-  /** Показываемые жители (кэш по residentsRev и составу построек). */
+  /** Показываемые жители (кэш по состоянию населения). */
   private shownList: ResidentView[] = [];
-  private shownKey = "";
+  private shownRev = -1;
   /** Серверная шкала времени: смещение (локальное время - tick*100), оценка джиттера и текущая задержка показа. */
   private off: number | null = null;
   private jit = 0;
@@ -1334,10 +1334,8 @@ export class KingdomWorld {
 
   /** Показываемые жители: как на сервере - малыши первыми, затем взрослые, только дома или раненые, не больше POP.active. */
   shownResidents(): ResidentView[] {
-    let key = this.residentsRev + ":";
-    for (let i = 0; i < SITES.length; i++) key += this.sites[i].built ? 1 : 0;
-    if (key === this.shownKey) return this.shownList;
-    this.shownKey = key;
+    if (this.residentsRev === this.shownRev) return this.shownList;
+    this.shownRev = this.residentsRev;
     const out: ResidentView[] = [];
     for (const r of this.residents) if (r.kid && r.st <= RES_WOUNDED && out.length < POP.active) out.push(r);
     for (const r of this.residents) if (!r.kid && r.st <= RES_WOUNDED && out.length < POP.active) out.push(r);
@@ -1355,16 +1353,9 @@ export class KingdomWorld {
     return RESIDENT_POS.o >= 0.05;
   }
 
-  private worksKey = "";
-  private worksList: (typeof SITES)[number][] = [];
+  private worksList: (typeof SITES)[number][] | null = null;
   private workList() {
-    let key = "";
-    for (let i = 0; i < SITES.length; i++) key += this.sites[i].built ? 1 : 0;
-    if (key !== this.worksKey) {
-      this.worksKey = key;
-      this.worksList = SITES.filter((d, i) => d.type !== "house" && d.type !== "tower" && this.sites[i].built);
-    }
-    return this.worksList;
+    return this.worksList ??= SITES.filter((d, i) => d.type !== "house" && d.type !== "tower" && this.sites[i].built);
   }
 
   /** Сколько жителей в каком состоянии (+ стражники). */
@@ -2184,6 +2175,7 @@ export class KingdomWorld {
         const st = this.sites[id];
         if (st) {
           st.built = true;
+          this.worksList = null;
           st.level = 1;
           st.have = {};
           st.builtAt = now;

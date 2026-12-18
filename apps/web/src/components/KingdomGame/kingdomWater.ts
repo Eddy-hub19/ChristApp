@@ -1,5 +1,5 @@
 /** Река, берега, лодка, поплавок и следы лис: всё рисуется на клиенте, на сервере ничего из этого нет. */
-import { BOAT, DOCK_SITE, FOX_PIER, LANDING, NAV, PIER, RIVER, TERRITORIES, darknessOf, inWater, insideRects, landingGeom, nearestWater, openLandings, riverRects, warmthOf, type Pier, type Rect } from "./kingdomMap";
+import { BOAT, DOCK_SITE, FOX_PIER, LANDING, ISO_X, ISO_Y, NAV, PIER, RIVER, TERRITORIES, darknessOf, inWater, insideRects, landingGeom, nearestWater, openLandings, riverRects, warmthOf, type Pier, type Rect } from "./kingdomMap";
 import type { KingdomWorld, PlayerView } from "./kingdomWorld";
 
 export type Proj = (x: number, y: number) => { X: number; Y: number };
@@ -48,14 +48,14 @@ function contour(c: CanvasRenderingContext2D, P: Proj, inset = 0) {
   c.closePath();
 }
 
-export function drawWater(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number, world: KingdomWorld, now: number) {
+export function drawWater(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number, world: KingdomWorld, now: number, decorNow = now) {
   const r = channel;
   const left = P(1040, 2730), right = P(1810, 1570);
   if (left.X > W || right.X < 0 || P(1040, 1570).Y > H || P(1810, 2730).Y < 0) return;
   const h = world.hour(now);
   const night = darknessOf(h);
   const col = waterColor(h);
-  const t = now / 1000;
+  const t = decorNow / 1000;
   const rgb = (v: number[]) => `rgb(${v.join(",")})`;
   c.save();
   contour(c, P);
@@ -101,6 +101,7 @@ export function drawWater(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
     const fy = r.y0 + 100 + ((slot * 277 + i * 331) % (r.y1 - r.y0 - 200));
     const f = k / 0.07;
     const p = P(fx, fy);
+    if (!visible(p, W, H, 38 * zoom)) continue;
     const arc = Math.sin(f * Math.PI);
     c.fillStyle = i % 5 === 0 ? "#f4c542" : "#c9d6e0";
     c.beginPath();
@@ -116,6 +117,7 @@ export function drawWater(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
     const age = (now - w.born) / 1800;
     if (age >= 1) continue;
     const p = P(w.x, w.y);
+    if (!visible(p, W, H, 42 * zoom)) continue;
     c.strokeStyle = `rgba(255,255,255,${0.55 * (1 - age)})`;
     c.beginPath();
     c.ellipse(p.X, p.Y, (5 + 16 * age) * zoom, (2.5 + 8 * age) * zoom, 0, 0, Math.PI * 2);
@@ -363,11 +365,27 @@ const RIVER_REACH = 4600;
 
 interface RiverCache {
   key: Rect[];
-  ripples: Coord[];
+  ripples: Map<number, Map<number, Coord[]>>;
   decor: { x: number; y: number; k: number; kind: number }[];
   jumps: Coord[];
 }
 let riverCache: RiverCache | null = null;
+const WAVE_CELL = 180;
+
+const rippleIndex = (ripples: Coord[]) => {
+  const index: RiverCache["ripples"] = new Map();
+  for (const point of ripples) {
+    const [x, y] = point;
+    const sx = Math.floor((x - y) * ISO_X / WAVE_CELL);
+    const sy = Math.floor((x + y) * ISO_Y / WAVE_CELL);
+    let column = index.get(sx);
+    if (!column) index.set(sx, column = new Map());
+    let bucket = column.get(sy);
+    if (!bucket) column.set(sy, bucket = []);
+    bucket.push(point);
+  }
+  return index;
+};
 
 function riverData(rects: Rect[], chapter: number): RiverCache {
   if (riverCache && riverCache.key === rects) return riverCache;
@@ -405,12 +423,12 @@ function riverData(rects: Rect[], chapter: number): RiverCache {
     const r = rects[(i * 5 + 1) % rects.length];
     jumps.push([r.x0 + (r.x1 - r.x0) * (0.3 + (i % 3) * 0.2), r.y0 + (r.y1 - r.y0) * (0.35 + (i % 2) * 0.3)]);
   }
-  riverCache = { key: rects, ripples, decor, jumps };
+  riverCache = { key: rects, ripples: rippleIndex(ripples), decor, jumps };
   return riverCache;
 }
 
 /** Разлившаяся река: вода между островами. Волна разлива идёт от старого русла, потом вода остаётся навсегда. */
-export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number, world: KingdomWorld, now: number) {
+export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number, world: KingdomWorld, now: number, decorNow = now, rippleStride = 1) {
   const rects = riverRects(world.chapter);
   if (!rects.length) return;
   const since = world.riverAt ? now - world.riverAt : Infinity;
@@ -419,7 +437,7 @@ export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
   const h = world.hour(now);
   const night = darknessOf(h);
   const col = waterColor(h);
-  const t = now / 1000;
+  const t = decorNow / 1000;
   const rgb = (v: number[]) => `rgb(${v.join(",")})`;
   const left = P(-200, 4900), right = P(3300, -200);
   const deep = c.createLinearGradient(left.X, left.Y, right.X, right.Y);
@@ -427,32 +445,39 @@ export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
   deep.addColorStop(0.55, rgb(col));
   deep.addColorStop(1, rgb(mix(col, [21, 68, 112], 0.27)));
   const E = 2;
-  const quad = (r: Rect, e: number) => {
-    const a = P(r.x0 - e, r.y0 - e), b = P(r.x1 + e, r.y0 - e), d = P(r.x1 + e, r.y1 + e), f = P(r.x0 - e, r.y1 + e);
-    if (Math.max(a.X, b.X, d.X, f.X) < -40 || Math.min(a.X, b.X, d.X, f.X) > W + 40 || Math.max(a.Y, b.Y, d.Y, f.Y) < -40 || Math.min(a.Y, b.Y, d.Y, f.Y) > H + 40) return false;
-    c.moveTo(a.X, a.Y);
-    c.lineTo(b.X, b.Y);
-    c.lineTo(d.X, d.Y);
-    c.lineTo(f.X, f.Y);
-    c.closePath();
-    return true;
-  };
+  const zero = P(0, 0);
+  const waveMargin = 38 * zoom;
+  const cell = WAVE_CELL * zoom;
+  const minX = Math.floor((-waveMargin - zero.X) / cell);
+  const maxX = Math.floor((W + waveMargin - zero.X) / cell);
+  const minY = Math.floor((-waveMargin - zero.Y) / cell);
+  const maxY = Math.floor((H + waveMargin - zero.Y) / cell);
+  const sx = ISO_X * zoom;
+  const sy = ISO_Y * zoom;
+  const spanX = E * 2 * sx, spanY = E * 2 * sy;
   const paint = () => {
-    // мелководье по внешнему краю, затем глубокая вода
     c.beginPath();
-    for (const r of rects) quad(r, E);
+    for (const r of rects) {
+      const min = zero.X + (r.x0 - r.y1) * sx - spanX;
+      const max = zero.X + (r.x1 - r.y0) * sx + spanX;
+      const top = zero.Y + (r.x0 + r.y0) * sy - spanY;
+      const bottom = zero.Y + (r.x1 + r.y1) * sy + spanY;
+      if (max < -40 || min > W + 40 || bottom < -40 || top > H + 40) continue;
+      c.moveTo(zero.X + (r.x0 - r.y0) * sx, top);
+      c.lineTo(max, zero.Y + (r.x1 + r.y0) * sy);
+      c.lineTo(zero.X + (r.x1 - r.y1) * sx, bottom);
+      c.lineTo(min, zero.Y + (r.x0 + r.y1) * sy);
+      c.closePath();
+    }
+    // Both contours share the same geometry.
     c.lineJoin = "round";
     c.lineWidth = 20 * zoom;
-    c.strokeStyle = `rgba(146,214,196,${0.5 - night * 0.28})`;
+    c.fillStyle = c.strokeStyle = `rgba(146,214,196,${0.5 - night * 0.28})`;
     c.stroke();
-    c.fillStyle = `rgba(146,214,196,${0.5 - night * 0.28})`;
     c.fill();
-    c.beginPath();
-    for (const r of rects) quad(r, E);
     c.lineWidth = 8 * zoom;
-    c.strokeStyle = deep;
+    c.fillStyle = c.strokeStyle = deep;
     c.stroke();
-    c.fillStyle = deep;
     c.fill();
   };
   c.save();
@@ -489,14 +514,24 @@ export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
   c.lineWidth = Math.max(0.7, 1.3 * zoom);
   c.lineCap = "round";
   c.beginPath();
-  for (const [wx, wy] of data.ripples) {
-    if (k < 1 && Math.hypot(wx - RIVER_CENTER.x, wy - RIVER_CENTER.y) > k * RIVER_REACH) continue;
-    const p = P(wx, wy);
-    if (!visible(p, W, H, 38 * zoom)) continue;
-    const ph = Math.sin(t * 0.75 + wx * 0.013 + wy * 0.011);
-    const len = (12 + 7 * ph) * zoom;
-    c.moveTo(p.X - len + ph * 6 * zoom, p.Y);
-    c.quadraticCurveTo(p.X, p.Y - (1.8 + ph) * zoom, p.X + len + ph * 6 * zoom, p.Y);
+  for (let bx = minX; bx <= maxX; bx++) {
+    const column = data.ripples.get(bx);
+    if (!column) continue;
+    for (let by = minY; by <= maxY; by++) {
+      const bucket = column.get(by);
+      if (!bucket) continue;
+      for (let i = 0; i < bucket.length; i += rippleStride) {
+        const [wx, wy] = bucket[i];
+        if (k < 1 && Math.hypot(wx - RIVER_CENTER.x, wy - RIVER_CENTER.y) > k * RIVER_REACH) continue;
+        const X = zero.X + (wx - wy) * sx;
+        const Y = zero.Y + (wx + wy) * sy;
+        if (X < -waveMargin || X > W + waveMargin || Y < -waveMargin || Y > H + waveMargin) continue;
+        const ph = Math.sin(t * 0.75 + wx * 0.013 + wy * 0.011);
+        const len = (12 + 7 * ph) * zoom;
+        c.moveTo(X - len + ph * 6 * zoom, Y);
+        c.quadraticCurveTo(X, Y - (1.8 + ph) * zoom, X + len + ph * 6 * zoom, Y);
+      }
+    }
   }
   c.stroke();
   // пена вдоль островов: у дальних краёв на линии берега, у передних - у подножия обрыва
@@ -527,6 +562,7 @@ export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
     const [fx, fy] = data.jumps[i];
     if (k < 1 && Math.hypot(fx - RIVER_CENTER.x, fy - RIVER_CENTER.y) > k * RIVER_REACH) continue;
     const p = P(fx, fy);
+    if (!visible(p, W, H, 38 * zoom)) continue;
     const arc = Math.sin(f * Math.PI);
     c.fillStyle = i % 4 === 0 ? "#f4c542" : "#c9d6e0";
     c.beginPath();
@@ -543,6 +579,7 @@ export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
     const age = (now - w.born) / 1800;
     if (age >= 1) continue;
     const p = P(w.x, w.y);
+    if (!visible(p, W, H, 42 * zoom)) continue;
     c.strokeStyle = `rgba(255,255,255,${0.55 * (1 - age)})`;
     c.beginPath();
     c.ellipse(p.X, p.Y, (5 + 16 * age) * zoom, (2.5 + 8 * age) * zoom, 0, 0, Math.PI * 2);
@@ -565,12 +602,13 @@ export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
 }
 
 /** Камыш и камни на берегах новой воды (после островов, как у старого русла). */
-export function drawRiverBanks(c: CanvasRenderingContext2D, P: Proj, z: number, W: number, H: number, world: KingdomWorld, now: number) {
+export function drawRiverBanks(c: CanvasRenderingContext2D, P: Proj, z: number, W: number, H: number, world: KingdomWorld, now: number, decorNow = now) {
   const rects = riverRects(world.chapter);
   if (!rects.length) return;
   const k = world.riverAt ? Math.min(1, (now - world.riverAt) / RIVER_MS) : 1;
-  const list = riverData(rects, world.chapter).decor.filter((d) => k >= 1 || Math.hypot(d.x - RIVER_CENTER.x, d.y - RIVER_CENTER.y) <= k * RIVER_REACH);
-  drawBankList(c, P, z, W, H, now, list);
+  const decor = riverData(rects, world.chapter).decor;
+  const list = k >= 1 ? decor : decor.filter((d) => Math.hypot(d.x - RIVER_CENTER.x, d.y - RIVER_CENTER.y) <= k * RIVER_REACH);
+  drawBankList(c, P, z, W, H, decorNow, list);
 }
 
 void RIVER;

@@ -7,7 +7,7 @@ import { spatialMix } from "./kingdomAmbience";
 import { hiss, tone } from "./kingdomMountainSound";
 import { ANCIENT, TEMPLE_ENTRANCE, TERRITORIES } from "./kingdomMap";
 import { ANCIENT_GLYPHS } from "./kingdomAncient";
-import { playSynth, synthBus } from "./kingdomSound";
+import { playSynth, synthBus, trackAmbientSource } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
 
 export type AncientSfx =
@@ -246,6 +246,7 @@ export class AncientSound {
     f.Q.value = 0.5;
     gain.gain.value = 0;
     src.connect(f).connect(gain).connect(pan).connect(bus.out);
+    trackAmbientSource(src, f);
     src.start(0, Math.random() * 2);
     return { src, gain, pan };
   }
@@ -266,6 +267,8 @@ export class AncientSound {
     a.connect(gain);
     b.connect(gain);
     gain.connect(pan).connect(bus.out);
+    trackAmbientSource(a);
+    trackAmbientSource(b);
     a.start();
     b.start();
     return { a, b, gain, pan };

@@ -4870,6 +4870,13 @@
       "send": "Send",
       "unread": "Unread: {n}"
     },
+    "graphics": {
+      "title": "Graphics",
+      "auto": "Auto",
+      "high": "High quality",
+      "balanced": "Balanced",
+      "saver": "Power saving"
+    },
     "shop": {
       "currency": "Rubies",
       "title": "Shop",
