@@ -2264,3 +2264,63 @@ $grass: #5fae4b;
   background: var(--background, #132219);
   font: inherit;
 }
+
+/* Fantasy lobby only; chapter screen and in-game HUD retain their own styles. */
+.fantasyLobby {
+  padding: 0;
+  background: #0e1e2b;
+  color: #f4f6f8;
+  .lobbyCard {
+    width: min(620px, 100%);
+    height: 100%;
+    max-height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: linear-gradient(#14283b, #0e1e2b 55%, #162a2a);
+    color: inherit;
+  }
+  .lobbyHead {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    min-height: clamp(156px, 27vh, 240px);
+    padding: max(18px, env(safe-area-inset-top)) 48px 26px;
+    text-align: center;
+    background: linear-gradient(0deg, #14283b, transparent 35%), radial-gradient(ellipse at 50% 75%, #efb66b 0%, #77638e 32%, #18334f 76%);
+    background-size: cover;
+    background-position: center;
+    h2 { color: #fff0bd; font-family: Georgia, serif; text-shadow: 0 2px 3px #1f140b; font-size: clamp(25px, 5vw, 39px); }
+    .tagline { color: #fff; text-shadow: 0 1px 3px #14202e; opacity: 1; }
+    .iconBtn { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; background: #203247e8; color: white; border-color: #ffffff35; }
+  }
+  .scroll { gap: 14px; padding: 12px max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  .skinLine { padding: 10px; border-radius: 20px; background: #192b38; }
+  .skin { background: #21313e; border-color: #ffffff12; }
+  .skinOn { border-color: #94d350; box-shadow: 0 0 8px #94d35070; }
+  .label { font-weight: 700; color: #f5f7fa; opacity: 1; }
+  .listHead { align-items: center; gap: 12px; }
+  .listHead b { display: flex; align-items: center; justify-content: center; flex: 1; gap: 8px; padding: 10px; border-radius: 14px; color: #fff1cc; border: 1px solid #ecca70; background: linear-gradient(#68502e, #392c20); box-shadow: inset 0 0 10px #f9cc6c33; }
+  .kcard { display: grid; grid-template-columns: minmax(76px, 29%) minmax(0, 1fr); gap: 8px 10px; padding: 8px; background: linear-gradient(140deg,#233341,#182733); border: 1px solid #8b9bab45; border-radius: 16px; }
+  .kArtwork { grid-column: 1; grid-row: 1 / 4; min-height: 100px; display: grid; place-items: center; border-radius: 11px; color: #fff0b4; background: linear-gradient(150deg, #6c9ec5, #346838); background-size: cover; background-position: center; overflow: hidden; }
+  .kArtwork[data-stage="village"] { background-color: #796339; }
+  .kArtwork[data-stage="harbor"] { background-color: #327b8a; }
+  .kArtwork[data-stage="castle"] { background-color: #445b9b; }
+  .kTop { grid-column: 2; gap: 6px; align-items: flex-start; }
+  .kBadge { display: none; }
+  .kTitle b { display: flex; align-items: center; gap: 4px; white-space: normal; overflow-wrap: anywhere; }
+  .kTitle b svg { flex: none; color: #ffd36b; }
+  .kTitle span { line-height: 1.4; }
+  .kProgress { grid-column: 2; display: flex; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .kProgress .bar { flex: 1; height: 6px; background: #ffffff24; }
+  .kProgress .bar span { background: linear-gradient(#ffe38b, #e6ab39); }
+  .kcard > .primary { grid-column: 2; justify-self: end; padding: 0 10px; min-height: 36px; font-size: 13px; }
+  .kPending { grid-column: 1 / -1; }
+  .kMenu { background: #253645; color: white; border-color: #ffffff35; }
+  .primary { background: linear-gradient(#a1d94f, #4a9e1c 55%, #327c1c); border: 1px solid #9cdb59; box-shadow: inset 0 1px 1px #ffffff66, 0 2px 4px #0005; }
+  .newKingdom { min-height: 54px; font-size: 18px; border-color: #f0d77b; box-shadow: 0 0 14px #9cd44e30; }
+  .input, .secondary { background: #223341; color: #f5f7fa; border-color: #ffffff38; }
+  .lobbyLinks { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+  .lobbyLinks .linkBtn { justify-content: center; align-self: stretch; text-decoration: none; border: 1px solid #ffffff35; border-radius: 12px; background: #223341; padding: 8px 4px; font-size: 12px; opacity: 1; white-space: normal; }
+  .lobbySettings { display: grid; gap: 12px; background: #233645; border: 1px solid #ffffff30; border-radius: 14px; padding: 14px; }
+}
