@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
+import { Castle, Crown, Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { getAuthToken } from "@/lib/auth";
@@ -1403,12 +1403,13 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     const pct = Math.round((100 * (Math.min(it.chapter, CAMPAIGN_DONE) - 1)) / total);
     return (
       <li key={it.code} className={styles.kcard}>
+        <div className={styles.kArtwork} data-stage={it.chapter <= 5 ? "camp" : it.chapter <= 14 ? "village" : it.chapter <= 21 ? "harbor" : "castle"} aria-hidden="true"><Castle size={34} /></div>
         <div className={styles.kTop}>
           <span className={styles.kBadge} title={it.mode === "solo" ? t("mode.solo") : t("mode.coop")}>
             {it.mode === "solo" ? <User size={16} /> : <Users size={16} />}
           </span>
           <div className={styles.kTitle}>
-            <b>{nameOf(it)}</b>
+            <b><Crown size={15} aria-hidden="true" /> {nameOf(it)}</b>
             <span>
               {it.mode === "solo" ? t("mode.solo") : it.partner ? t("lobby.withPartner", { name: it.partner }) : t("lobby.alone")} · {done ? (isFinale() ? t("lobby.campaignDone") : t("lobby.chaptersAll", { total })) : t("lobby.chapterOf", { n: it.chapter, total })}
             </span>
@@ -1417,9 +1418,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <MoreVertical size={18} />
           </button>
         </div>
-        <span className={styles.bar}>
+        <div className={styles.kProgress}><span className={styles.bar} role="progressbar" aria-label={t("chapters.open")} aria-valuenow={done ? 100 : pct} aria-valuemin={0} aria-valuemax={100}>
           <span style={{ width: `${done ? 100 : pct}%` }} />
-        </span>
+        </span><span>{done ? 100 : pct}%</span></div>
         {menu === it.code ? (
           <div className={styles.kMenu} role="menu">
             <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog({ kind: "rename", item: it, name: it.name }); }}>
@@ -1468,7 +1469,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>
         ) : null}
         <button type="button" className={styles.primary} disabled={phase === "joining"} onClick={() => resume(it.code)}>
-          {phase === "joining" ? t("connecting") : t("lobby.continue")}
+          <Play size={14} fill="currentColor" aria-hidden="true" /> {phase === "joining" ? t("connecting") : t("lobby.continue")}
         </button>
       </li>
     );
@@ -1540,7 +1541,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   };
 
   const lobby = (
-    <div className={styles.lobbyWrap}>
+    <div className={`${styles.lobbyWrap} ${styles.fantasyLobby}`}>
       <div className={styles.lobbyCard}>
         <div className={styles.lobbyHead}>
           <div>
@@ -1579,7 +1580,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           ) : null}
 
           <div className={styles.listHead}>
-            <b>{t("lobby.yourKingdoms")}</b>
+            <b><Castle size={18} aria-hidden="true" /> {t("lobby.yourKingdoms")}</b>
             {list ? (
               <span>
                 {list.rooms.length}/{list.limit}
@@ -1588,7 +1589,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>
           {list && list.rooms.length ? <ul className={styles.klist}>{list.rooms.map(card)}</ul> : <p className={styles.empty}>{loaded ? t("lobby.empty") : t("connecting")}</p>}
 
-          <button type="button" className={styles.primary} disabled={phase === "joining" || !loaded || atLimit} onClick={() => { setNewName(""); setDialog({ kind: "create" }); }}>
+          <button type="button" className={`${styles.primary} ${styles.newKingdom}`} disabled={phase === "joining" || !loaded || atLimit} onClick={() => { setNewName(""); setDialog({ kind: "create" }); }}>
             <Plus size={18} /> {t("lobby.create")}
           </button>
           {atLimit ? <p className={styles.hintLine}>{t("lobby.limit", { n: list!.limit })}</p> : null}
@@ -1616,7 +1617,13 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <button type="button" className={styles.linkBtn} onClick={() => guideRef.current?.showModal()}>
               <CircleHelp size={16} /> {t("guide.title")}
             </button>
+            <button type="button" className={styles.linkBtn} aria-expanded={soundOpen} onClick={() => setSoundOpen(v => !v)}><Settings size={16} /> {t("sound.settings")}</button>
           </div>
+          {soundOpen ? <div className={styles.lobbySettings}>
+            <label className={styles.soundRow}><span>{t("graphics.title")}</span><select value={graphics} onChange={e => changeGraphics(e.target.value as GraphicsMode)}>{(["auto", "high", "balanced", "saver"] as const).map(mode => <option key={mode} value={mode}>{t(`graphics.${mode}`)}</option>)}</select></label>
+            {(["master", "ambient", "effects"] as const).map(k => <label className={styles.soundRow} key={k}><span>{t(`sound.${k}`)}</span><input type="range" min={0} max={100} value={Math.round(mix[k] * 100)} onChange={e => changeMix({ [k]: Number(e.target.value) / 100 })} /></label>)}
+            <button type="button" className={styles.soundSwitch} role="switch" aria-checked={!sound} onClick={() => { changeMix({ muted: sound }); unlockSound(); }}><span>{t("sound.muteAll")}</span><b>{sound ? t("sound.off3") : t("sound.on3")}</b></button>
+          </div> : null}
         </div>
       </div>
 
