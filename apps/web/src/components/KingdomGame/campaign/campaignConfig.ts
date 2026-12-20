@@ -1,11 +1,15 @@
 /**
- * Конфигурация живой карты кампании. Мир карты - это настоящий мир игры (острова, мосты, площадки зданий из kingdomMap),
- * а не картинка: координаты игры переводятся в изометрию (toIso), единица карты = 1 экранная единица игры до зума.
+ * Конфигурация живой карты кампании. Мир карты - настоящий мир игры (острова, мосты, площадки зданий, сюжетные места из kingdomMap),
+ * а не картинка: игровые координаты переводятся в изометрию игры (toIso), единица карты = 1 экранная единица игры до зума.
  *
- * Как добавить главу: допишите узел в MAP_NODES (его остров и площадки уже есть в игре), путевые точки дороги к нему в
- * MAP_SEGMENTS, поднимите lastMapChapter и добавьте территорию в MAP_TERRITORIES. Остальной код менять не нужно.
+ * Как добавить главу (31+): допишите запись в CHAPTER_PLACES (территория берётся из игры, координаты - место главы в мире),
+ * при необходимости море между островами в SEA_LINKS. Дорога строится сама (мосты, обход зданий), камера берёт `cam` из записи.
+ * Остальной код менять не нужно: компонент и рендер работают с этими данными.
  */
-import { SITES, TERRITORIES, toIso, type Rect as GameRect, type SiteDef } from "../kingdomMap";
+import { FOREST_TRAIL, INTERIORS, SITES, TERRITORIES, toIso, type Rect as GameRect } from "../kingdomMap";
+import { ANCIENT_ROAD } from "../kingdomAncient";
+import { HEN_ROADS } from "../kingdomHenLayout";
+import { MOUNTAIN_TRAIL } from "../kingdomMountain";
 
 export interface Pt {
   x: number;
@@ -17,6 +21,7 @@ export interface Rect {
   x1: number;
   y1: number;
 }
+export type G = readonly [number, number];
 
 /** Игровые координаты -> координаты карты (изометрия игры). */
 export const iso = (gx: number, gy: number): Pt => {
@@ -24,125 +29,157 @@ export const iso = (gx: number, gy: number): Pt => {
   return { x: p.sx, y: p.sy };
 };
 
-/** Последняя глава, чья территория готова. Дальше дорога уходит за край готовой карты. */
-export const lastMapChapter = 2;
+/** Сюжетные противники: у каждого есть модель в игре. */
+export type BossKind = "wolfLeader" | "alpha" | "bear" | "foxKing" | "caveBear" | "ancientGuard" | "guardian";
 
-/** Острова, которые попадают в рамку карты. Раскрываются (когда игрок дошёл) только те, чья глава уже готова; остальные остаются под туманом. */
-export const MAP_TERRITORIES: readonly number[] = [0, 1, 2, 3];
-export const isMapped = (territory: number) => (TERRITORIES[territory]?.chapter ?? Infinity) <= lastMapChapter;
+/** Подземные сцены (отдельные изометрические локации; номера = INTERIORS игры). */
+export type SceneId = "mine" | "temple";
+export const SCENE_INTERIOR: Record<SceneId, number> = { mine: 0, temple: 1 };
 
-/** Здания, которые карта рисует: площадки глав готовой части карты. */
-export const mapSites = (): SiteDef[] => SITES.filter((s) => s.chapter <= lastMapChapter && MAP_TERRITORIES.includes(s.territory));
+export interface ChapterPlace {
+  chapter: number;
+  /** Точка главы на карте (игровые координаты): рядом с её зданием или местом сюжета. */
+  at: G;
+  /** Точка на воде (лодка): не принадлежит острову. */
+  water?: boolean;
+  /** Остров, к которому относится глава (его туман рассеивается с этой главой). Нужен для точек на воде; иначе вычисляется по координатам. */
+  territory?: number;
+  /** Камера при выборе: центр кадра (по умолчанию точка главы) и масштаб (по умолчанию DETAIL_ZOOM). */
+  cam?: { focus?: G; zoom?: number };
+  /** Сюжетный противник и место сражения. Показывается на текущей и пройденной главе; у закрытой скрыт. */
+  boss?: { kind: BossKind; at: G; scene?: SceneId };
+  /** Подземная сцена, куда ведёт эта глава (вход - в игровом мире рядом с точкой). */
+  scene?: SceneId;
+  /** Путевые точки дороги к этой главе внутри острова (после входа на остров или от точки прошлой главы): настоящие тропы игры. */
+  via?: readonly G[];
+}
+
+const p = (chapter: number, at: G, extra: Partial<ChapterPlace> = {}): ChapterPlace => ({ chapter, at, ...extra });
+
+/**
+ * Места всех глав. Координаты - игровые (kingdomMap.SITES, CLUES, LAIRS, FORT, FOREST, MOUNTAIN, HEN, ANCIENT):
+ * точка стоит чуть впереди здания/места, чтобы значок не закрывал крышу.
+ */
+export const CHAPTER_PLACES: readonly ChapterPlace[] = [
+  p(1, [760, 850], { cam: { focus: [740, 790] } }),
+  p(2, [2050, 590], { cam: { focus: [2020, 560] } }),
+  p(3, [810, 2110], { cam: { focus: [810, 2040] } }),
+  p(4, [1900, 1350], { cam: { focus: [1960, 1300] } }),
+  p(5, [1000, 780], { cam: { focus: [830, 880], zoom: 0.8 } }),
+  p(6, [740, 610], { cam: { focus: [860, 600], zoom: 0.95 }, boss: { kind: "wolfLeader", at: [940, 650] } }),
+  p(7, [2060, 2040], { cam: { zoom: 0.9 } }),
+  p(8, [1090, 1075], { cam: { focus: [800, 900], zoom: 0.85 } }),
+  p(9, [1170, 880], { cam: { focus: [1180, 830] } }),
+  p(10, [2130, 1350], { cam: { focus: [2040, 1300] } }),
+  p(11, [340, 370], { cam: { focus: [310, 320], zoom: 1.0 } }),
+  p(12, [1050, 545], { cam: { focus: [1060, 500] } }),
+  p(13, [2820, 600], { cam: { focus: [2820, 560], zoom: 0.95 } }),
+  p(14, [640, 1150], { cam: { focus: [760, 960], zoom: 0.8 } }),
+  p(15, [2850, 1290], { cam: { focus: [2930, 1280], zoom: 0.9 }, boss: { kind: "alpha", at: [3000, 1280] } }),
+  p(16, [1200, 1260], { cam: { focus: [1000, 1100], zoom: 0.75 } }),
+  p(17, [1270, 1535], { cam: { focus: [1320, 1580] } }),
+  p(18, [1365, 1990], { water: true, territory: 0, cam: { focus: [1400, 2200], zoom: 0.55 } }),
+  p(19, [1560, 2860], { cam: { focus: [1540, 2900], zoom: 0.8 } }),
+  p(20, [1630, 2980], { cam: { focus: [1580, 2960], zoom: 0.95 } }),
+  p(21, [1500, 2520], { water: true, territory: 7, cam: { focus: [1500, 2640], zoom: 0.7 } }),
+  p(22, [1390, 1370], { cam: { focus: [1390, 1310] } }),
+  p(23, [1540, 3900], { cam: { focus: [1540, 3930], zoom: 1.0 }, boss: { kind: "bear", at: [1540, 3990] }, via: FOREST_TRAIL.slice(1, 4) }),
+  p(24, [1550, 4390], { cam: { focus: [1550, 4480], zoom: 0.8 } }),
+  p(25, [1550, 4590], { cam: { focus: [1550, 4660], zoom: 0.95 }, boss: { kind: "foxKing", at: [1550, 4670] }, via: [[1550, 4520]] }),
+  p(26, [900, 1270], { cam: { focus: [860, 1180], zoom: 0.95 } }),
+  p(27, [2810, 1905], { via: MOUNTAIN_TRAIL.slice(0, 6), cam: { focus: [2810, 1860], zoom: 1.0 }, scene: "mine", boss: { kind: "caveBear", at: [6200, 540], scene: "mine" } }),
+  p(28, [3930, 1650], { via: HEN_ROADS[0].slice(0, 5), cam: { focus: [3930, 1580], zoom: 0.8 } }),
+  p(29, [4700, 1690], { via: ANCIENT_ROAD.slice(0, 4), cam: { focus: [4740, 1640], zoom: 0.8 }, boss: { kind: "ancientGuard", at: [4680, 1730] } }),
+  p(30, [4830, 1530], { via: ANCIENT_ROAD.slice(4, 7), cam: { focus: [4830, 1450], zoom: 1.0 }, scene: "temple", boss: { kind: "guardian", at: [8790, 1075], scene: "temple" } }),
+];
+
+export const placeOf = (chapter: number): ChapterPlace | undefined => CHAPTER_PLACES[chapter - 1];
 
 export interface MapNode {
   chapter: number;
   territory: number;
-  /** Игровые координаты точки. */
   gx: number;
   gy: number;
-  /** Координаты на карте. */
   x: number;
   y: number;
-}
-const node = (chapter: number, territory: number, gx: number, gy: number): MapNode => ({ chapter, territory, gx, gy, ...iso(gx, gy) });
-
-/** Сюжетные точки: чуть впереди (ближе к зрителю) здания главы, чтобы значок не закрывал крышу. */
-export const MAP_NODES: readonly MapNode[] = [node(1, 0, 760, 850), node(2, 1, 2050, 590)];
-
-export const nodeOf = (chapter: number): MapNode | undefined => MAP_NODES.find((n) => n.chapter === chapter);
-
-/** Конец готового маршрута: дорога уходит по мосту на юг (остров главы 4 ещё под туманом). */
-export const FRONTIER_G = { x: 2000, y: 905 } as const;
-export const FRONTIER: Pt = iso(FRONTIER_G.x, FRONTIER_G.y);
-
-export interface MapSegment {
-  id: string;
-  /** Глава, из которой выходит отрезок: он золотой, когда эта глава пройдена. */
-  from: number;
-  /** Путевые точки в игровых координатах (проходят между площадками, по мосту). */
-  g: readonly Pt[];
-  toFrontier: boolean;
+  water: boolean;
 }
 
-export const MAP_SEGMENTS: readonly MapSegment[] = [
-  {
-    id: "1-2",
-    from: 1,
-    toFrontier: false,
-    g: [
-      { x: 760, y: 850 },
-      { x: 800, y: 760 },
-      { x: 910, y: 700 },
-      { x: 960, y: 620 },
-      { x: 1080, y: 580 },
-      { x: 1220, y: 560 },
-      { x: 1380, y: 545 },
-      { x: 1560, y: 540 },
-      { x: 1680, y: 540 },
-      { x: 1790, y: 545 },
-      { x: 1900, y: 570 },
-      { x: 2050, y: 590 },
-    ],
-  },
-  {
-    id: "2-end",
-    from: 2,
-    toFrontier: true,
-    g: [
-      { x: 2050, y: 590 },
-      { x: 2020, y: 680 },
-      { x: 2000, y: 770 },
-      { x: 2000, y: 840 },
-      { x: FRONTIER_G.x, y: FRONTIER_G.y },
-    ],
-  },
-];
-
-/** Сглаживание Catmull-Rom: точки дороги в координатах карты, плотные настолько, чтобы рисовать обычной ломаной. */
-export function smoothRoad(g: readonly Pt[], steps = 8): Pt[] {
-  const p = g.map((q) => iso(q.x, q.y));
-  if (p.length < 3) return p;
-  const out: Pt[] = [];
-  for (let i = 0; i < p.length - 1; i++) {
-    const a = p[Math.max(0, i - 1)];
-    const b = p[i];
-    const c = p[i + 1];
-    const d = p[Math.min(p.length - 1, i + 2)];
-    for (let s = 0; s < steps; s++) {
-      const t = s / steps;
-      const t2 = t * t;
-      const t3 = t2 * t;
-      out.push({
-        x: 0.5 * (2 * b.x + (-a.x + c.x) * t + (2 * a.x - 5 * b.x + 4 * c.x - d.x) * t2 + (-a.x + 3 * b.x - 3 * c.x + d.x) * t3),
-        y: 0.5 * (2 * b.y + (-a.y + c.y) * t + (2 * a.y - 5 * b.y + 4 * c.y - d.y) * t2 + (-a.y + 3 * b.y - 3 * c.y + d.y) * t3),
-      });
-    }
+/** Остров, в чьих границах лежит игровая точка (-1 - вода). */
+export function territoryAtG(gx: number, gy: number): number {
+  for (const t of TERRITORIES) {
+    const r = t.rect;
+    if (gx >= r.x0 && gx <= r.x1 && gy >= r.y0 && gy <= r.y1) return t.id;
   }
-  out.push(p[p.length - 1]);
-  return out;
+  return -1;
 }
 
-const polyCache = new Map<string, Pt[]>();
-export const roadPoly = (seg: MapSegment): Pt[] => {
-  let v = polyCache.get(seg.id);
-  if (!v) polyCache.set(seg.id, (v = smoothRoad(seg.g)));
-  return v;
+export const MAP_NODES: readonly MapNode[] = CHAPTER_PLACES.map((pl) => {
+  const [gx, gy] = pl.at;
+  const terr = pl.territory ?? territoryAtG(gx, gy);
+  return { chapter: pl.chapter, territory: terr, gx, gy, water: !!pl.water, ...iso(gx, gy) };
+});
+
+export const nodeOf = (chapter: number): MapNode | undefined => MAP_NODES[chapter - 1];
+
+/** Масштаб «рассмотреть территорию» по умолчанию. */
+export const DETAIL_ZOOM = 1.1;
+
+/** Центр кадра и масштаб при выборе главы (индивидуальная композиция камеры). */
+export function cameraOf(chapter: number): { focus: Pt; zoom: number } {
+  const pl = placeOf(chapter);
+  const n = nodeOf(chapter);
+  const f = pl?.cam?.focus;
+  return { focus: f ? iso(f[0], f[1]) : n ? { x: n.x, y: n.y } : { x: 0, y: 0 }, zoom: pl?.cam?.zoom ?? DETAIL_ZOOM };
+}
+
+/** Куда смотреть, чтобы видеть главу (точка главы на карте). */
+export const focusOf = (chapter: number): Pt => {
+  const n = nodeOf(Math.min(Math.max(1, chapter), MAP_NODES.length));
+  return n ? { x: n.x, y: n.y } : { x: 0, y: 0 };
 };
 
-/** Игровая точка близко к дороге (для чистки декора вдоль неё): считается по путевым точкам игры. */
-export function nearRoadG(gx: number, gy: number, r: number): boolean {
-  for (const seg of MAP_SEGMENTS) {
-    for (let i = 0; i + 1 < seg.g.length; i++) {
-      const a = seg.g[i];
-      const b = seg.g[i + 1];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const t = Math.max(0, Math.min(1, ((gx - a.x) * dx + (gy - a.y) * dy) / (dx * dx + dy * dy || 1)));
-      if (Math.hypot(gx - (a.x + dx * t), gy - (a.y + dy * t)) < r) return true;
-    }
-  }
-  return false;
+// ------------------------------------------------------------------------------------------------ море и мосты
+
+/** Морской переход между островами без моста: путевые точки по воде от причала до причала (игровые координаты). */
+export interface SeaLink {
+  a: number;
+  b: number;
+  /** От острова `a` к острову `b`: первая точка - причал `a`, последняя - причал `b`. */
+  pts: readonly G[];
 }
+export const SEA_LINKS: readonly SeaLink[] = [
+  // дом -> лисий остров: вниз по реке от причала базового острова (PIER -> FOX_PIER)
+  { a: 0, b: 7, pts: [[1330, 1790], [1360, 1980], [1430, 2260], [1490, 2480], [1500, 2614]] },
+  // лисий остров -> горный: на восток между фруктовым и лисьим к южному причалу горы (LANDINGS id 10)
+  { a: 7, b: 10, pts: [[1500, 2614], [1700, 2560], [2050, 2540], [2450, 2500], [2820, 2424]] },
+  // гора -> курочки: вокруг гор на восток, к западному причалу острова курочек (LANDINGS id 11)
+  { a: 10, b: 11, pts: [[2820, 2424], [3150, 2480], [3330, 2280], [3320, 1900], [3356, 1680]] },
+  // курочки -> древний остров: вокруг острова курочек с юга, к западному причалу древнего (LANDINGS id 12)
+  { a: 11, b: 12, pts: [[3356, 1680], [3330, 2060], [3800, 2200], [4300, 2150], [4356, 1680]] },
+];
+
+/** Мостовой переход между островами: подход, центр моста, подход (игровые координаты). Строится из TERRITORIES игры. */
+export interface Crossing {
+  from: number;
+  to: number;
+  pts: readonly [G, G, G];
+}
+export const BRIDGE_CROSSINGS: readonly Crossing[] = TERRITORIES.filter((t) => t.bridge).map((t) => {
+  const b = t.bridge!;
+  const r = b.rect;
+  const cx = (r.x0 + r.x1) / 2;
+  const cy = (r.y0 + r.y1) / 2;
+  const reach = 90;
+  const A = TERRITORIES[b.from].rect;
+  const dir: [number, number] = b.axis === "x" ? [Math.sign(t.rect.x0 + t.rect.x1 - (A.x0 + A.x1)) || 1, 0] : [0, Math.sign(t.rect.y0 + t.rect.y1 - (A.y0 + A.y1)) || 1];
+  const half = b.axis === "x" ? (r.x1 - r.x0) / 2 : (r.y1 - r.y0) / 2;
+  const back: G = [cx - dir[0] * (half + reach), cy - dir[1] * (half + reach)];
+  const front: G = [cx + dir[0] * (half + reach), cy + dir[1] * (half + reach)];
+  return { from: b.from, to: t.id, pts: [back, [cx, cy], front] as const };
+});
+
+// ------------------------------------------------------------------------------------------------ границы мира
 
 const isoBounds = (rects: readonly GameRect[]): Rect => {
   let x0 = Infinity;
@@ -156,29 +193,30 @@ const isoBounds = (rects: readonly GameRect[]): Rect => {
       [r.x1, r.y1],
       [r.x0, r.y1],
     ]) {
-      const p = iso(gx, gy);
-      x0 = Math.min(x0, p.x);
-      x1 = Math.max(x1, p.x);
-      y0 = Math.min(y0, p.y);
-      y1 = Math.max(y1, p.y);
+      const q = iso(gx, gy);
+      x0 = Math.min(x0, q.x);
+      x1 = Math.max(x1, q.x);
+      y0 = Math.min(y0, q.y);
+      y1 = Math.max(y1, q.y);
     }
   }
   return { x0, y0, x1, y1 };
 };
 
-/** Рамка карты: готовые и ближайшие острова плюс полоса океана. */
+/** Рамка всей карты: все территории игры плюс полоса океана. */
 export const WORLD_BOUNDS: Rect = (() => {
-  const b = isoBounds(MAP_TERRITORIES.map((id) => TERRITORIES[id].rect));
-  return { x0: b.x0 - 260, x1: b.x1 + 260, y0: b.y0 - 240, y1: b.y1 + 300 };
+  const b = isoBounds(TERRITORIES.map((t) => t.rect));
+  return { x0: b.x0 - 300, x1: b.x1 + 300, y0: b.y0 - 260, y1: b.y1 + 320 };
 })();
 
-/** Куда смотреть, если текущая глава за пределами готовой карты: середина между последней точкой и концом маршрута. */
-export const ROUTE_END: Pt = (() => {
-  const last = MAP_NODES[MAP_NODES.length - 1];
-  return { x: (last.x + FRONTIER.x) / 2, y: (last.y + FRONTIER.y) / 2 };
-})();
+/** Рамка подземной сцены: проходимые участки зоны плюс поле вокруг. */
+export function sceneBounds(scene: SceneId): Rect {
+  const def = INTERIORS[SCENE_INTERIOR[scene]];
+  const rects: GameRect[] = [];
+  for (const s of def.sections) for (const r of s.walk) rects.push(r);
+  const b = isoBounds(rects);
+  return { x0: b.x0 - 180, x1: b.x1 + 180, y0: b.y0 - 200, y1: b.y1 + 220 };
+}
 
-export const focusOf = (chapter: number): Pt => (chapter <= lastMapChapter ? (nodeOf(chapter) ?? ROUTE_END) : ROUTE_END);
-
-/** Масштаб «рассмотреть территорию»: здания видны крупно. */
-export const DETAIL_ZOOM = 1.15;
+/** Здания: все площадки игры (карта показывает их по реальному прогрессу). */
+export const MAP_SITES = SITES;

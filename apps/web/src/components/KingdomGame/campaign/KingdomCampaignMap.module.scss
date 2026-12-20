@@ -551,3 +551,75 @@ $sea: #12303f;
     transition: none;
   }
 }
+
+/* ---------- 2.0: все главы ---------- */
+.world[data-far="1"] .cap {
+  display: none;
+}
+.world[data-scene="1"] {
+  display: none;
+}
+.fade {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  background: #0d1626;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.26s ease;
+
+  &[data-on="1"] {
+    opacity: 1;
+  }
+}
+.sceneBack {
+  position: absolute;
+  z-index: 8;
+  left: max(12px, env(safe-area-inset-left, 0px));
+  top: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 0 16px 0 10px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 226, 138, 0.9);
+  background: rgba(13, 22, 38, 0.92);
+  color: $gold;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+}
+.sceneTitle {
+  position: absolute;
+  z-index: 8;
+  right: max(12px, env(safe-area-inset-right, 0px));
+  top: 14px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(13, 22, 38, 0.8);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  pointer-events: none;
+}
+.enter {
+  pointer-events: auto;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 226, 138, 0.9);
+  background: rgba(30, 41, 66, 0.95);
+  color: $gold;
+  font-weight: 800;
+  font-size: 14px;
+  cursor: pointer;
+}
+.got {
+  color: #7fe08a;
+  font-weight: 700;
+}
+.boss {
+  color: #ff9d8a;
+}
