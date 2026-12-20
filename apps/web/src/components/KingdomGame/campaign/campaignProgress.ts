@@ -1,6 +1,6 @@
 /** Состояния карты из реального прогресса королевства. `current` - номер текущей главы (как в KingdomListItem.chapter и hud.chapter). */
-import { CAMPAIGN_DONE, CHAPTERS, type GoalDef } from "../kingdomMap";
-import type { MapSegment } from "./campaignConfig";
+import { CAMPAIGN_DONE, CHAPTERS, TERRITORIES, type GoalDef, type SiteDef } from "../kingdomMap";
+import { isMapped, type MapSegment } from "./campaignConfig";
 
 export type NodeState = "done" | "current" | "locked";
 
@@ -34,3 +34,18 @@ export const WIN_KINDS: ReadonlySet<GoalDef["kind"]> = new Set(["boss", "kills",
 export const BUILD_KINDS: ReadonlySet<GoalDef["kind"]> = new Set(["build", "level"]);
 
 export const hasBoss = (chapter: number) => !!CHAPTERS[chapter - 1]?.goals.some((g) => g.kind === "boss" || g.kind === "alpha" || g.kind === "beast");
+
+/** Остров раскрыт (туман рассеян): он нарисован на карте, и игрок дошёл до главы, которая его открывает. */
+export const territoryOpen = (territory: number, current: number) => isMapped(territory) && (TERRITORIES[territory]?.chapter ?? Infinity) <= normChapter(current);
+
+/**
+ * Площадка построена: глава пройдена, либо это цель текущей главы и она выполнена (только если известно живое состояние заданий).
+ * Здание текущей главы без подтверждённого выполнения не рисуем построенным.
+ */
+export const siteBuilt = (site: Pick<SiteDef, "id" | "chapter">, current: number, goalDone?: (siteId: number) => boolean) => {
+  const cur = normChapter(current);
+  return site.chapter < cur || (site.chapter === cur && !!goalDone?.(site.id));
+};
+
+/** «Призрак» будущего здания: площадка текущей главы, которую ещё предстоит построить. */
+export const siteGhost = (site: Pick<SiteDef, "id" | "chapter">, current: number, goalDone?: (siteId: number) => boolean) => site.chapter === normChapter(current) && !siteBuilt(site, current, goalDone);

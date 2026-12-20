@@ -1,127 +1,157 @@
-import { existsSync, statSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CAMPAIGN_DONE, CHAPTERS } from "../kingdomMap";
-import { EDGE_PAD, centerOn, clampCamera, fitZoom, lerpCamera, minZoomFor, MAX_ZOOM, toScreen, toWorldPt, visibleRect, zoomAt } from "./campaignCamera";
-import { FRONTIER, MAP_NODES, MAP_SEGMENTS, ROUTE_END, TERRITORIES, WORLD_BOUNDS, artUrl, lastMapChapter, mapChapterIds, placeholderCount, smoothPath, tileRect } from "./campaignConfig";
-import { campaignFinished, completedCount, hasBoss, nodeState, normChapter, progressPercent, segmentGold, territoryRevealed } from "./campaignProgress";
+import { CAMPAIGN_DONE, CHAPTERS, SITES, TERRITORIES } from "../kingdomMap";
+import { clampCamera, centerOn, EDGE_PAD, fitZoom, lerpCamera, MAX_ZOOM, minZoomFor, startZoomFor, toScreen, toWorldPt, visibleRect, zoomAt } from "./campaignCamera";
+import { FRONTIER, FRONTIER_G, iso, lastMapChapter, MAP_NODES, MAP_SEGMENTS, MAP_TERRITORIES, mapSites, nearRoadG, nodeOf, ROUTE_END, roadPoly, smoothRoad, WORLD_BOUNDS } from "./campaignConfig";
+import { campaignFinished, completedCount, hasBoss, nodeState, normChapter, progressPercent, segmentGold, siteBuilt, siteGhost, territoryOpen } from "./campaignProgress";
+import { buildProps, ROAD_CLEAR, seedOf } from "./campaignScene";
 
-describe("конфигурация карты", () => {
-  it("главы идут подряд с 1 без пропусков и дублей, у каждой уникальная территория и клетка", () => {
-    expect(mapChapterIds()).toEqual(TERRITORIES.map((_, i) => i + 1));
-    expect(new Set(TERRITORIES.map((t) => t.id)).size).toBe(TERRITORIES.length);
-    expect(new Set(TERRITORIES.map((t) => `${t.col}:${t.row}`)).size).toBe(TERRITORIES.length);
-    expect(new Set(MAP_NODES.map((n) => `${n.x}:${n.y}`)).size).toBe(MAP_NODES.length);
-  });
-
-  it("каждая нарисованная глава существует в сюжетной конфигурации игры", () => {
-    for (const t of TERRITORIES) expect(CHAPTERS[t.chapter - 1]?.id).toBe(t.chapter);
-  });
-
-  it("соседние территории стоят рядом по сетке; точка лежит внутри своего тайла и не ближе 150 мю к другим точкам", () => {
-    const sorted = [...TERRITORIES].sort((a, b) => a.chapter - b.chapter);
-    for (let i = 0; i < sorted.length - 1; i++) {
-      const a = sorted[i];
-      const b = sorted[i + 1];
-      expect(Math.abs(a.col - b.col) + Math.abs(a.row - b.row), `${a.id}->${b.id}`).toBe(1);
-    }
-    for (const t of TERRITORIES) {
-      const r = tileRect(t);
-      expect(t.node.x, t.id).toBeGreaterThan(r.x0 + 40);
-      expect(t.node.x, t.id).toBeLessThan(r.x1 - 40);
-      expect(t.node.y, t.id).toBeGreaterThan(r.y0 + 40);
-      expect(t.node.y, t.id).toBeLessThan(r.y1 - 40);
-      for (const o of TERRITORIES) if (o !== t) expect(Math.hypot(o.node.x - t.node.x, o.node.y - t.node.y)).toBeGreaterThan(150);
-    }
-  });
-
-  it("все шесть территорий готовы: есть тайлы, нет плейсхолдеров, пути к файлам корректны", () => {
-    expect(placeholderCount()).toBe(0);
-    for (const t of TERRITORIES) expect(artUrl(t), t.id).toBe(`/campaign-map/territories/${t.artFile}`);
-    expect(new Set(TERRITORIES.map((t) => t.artFile)).size).toBe(TERRITORIES.length);
-  });
-
-  it("файлы тайлов лежат в public/campaign-map и не пустые", () => {
-    for (const t of TERRITORIES) {
-      const p = fileURLToPath(new URL(`../../../../public/campaign-map/territories/${t.artFile}`, import.meta.url));
-      expect(existsSync(p), t.artFile).toBe(true);
-      expect(statSync(p).size, t.artFile).toBeGreaterThan(20_000);
-      expect(statSync(p).size, t.artFile).toBeLessThan(450_000);
-    }
-  });
-
-  it("дорога: по отрезку на главу, непрерывная цепочка, конец маршрута уходит за край готовой карты (в море)", () => {
-    expect(MAP_SEGMENTS.map((s) => s.from)).toEqual(mapChapterIds());
-    MAP_SEGMENTS.forEach((s, i) => {
-      expect(s.d.startsWith("M")).toBe(true);
-      expect(s.d + (s.seaD ?? "")).not.toMatch(/NaN|undefined/);
-      expect(s.points[0]).toMatchObject({ x: MAP_NODES[i].x, y: MAP_NODES[i].y });
-      const next = MAP_NODES[i + 1];
-      if (next) expect(s.points[s.points.length - 1]).toMatchObject({ x: next.x, y: next.y });
-    });
-    const last = MAP_SEGMENTS[MAP_SEGMENTS.length - 1];
-    expect(last.toFrontier).toBe(true);
-    expect(last.seaPoints?.[last.seaPoints.length - 1]).toEqual(FRONTIER);
-    // последняя глава не соединяется ни с одной нарисованной точкой, а маркер продолжения лежит за пределами мастера
-    expect(FRONTIER.x).toBeGreaterThan(Math.max(...TERRITORIES.map((t) => tileRect(t).x1)));
-    expect(lastMapChapter).toBe(TERRITORIES.length);
-    expect(ROUTE_END.x).toBeGreaterThan(MAP_NODES[MAP_NODES.length - 1].x);
-  });
-
-  it("границы мира включают все тайлы, точки и маркер продолжения", () => {
+describe("конфигурация мира карты", () => {
+  it("узлы привязаны к настоящим островам и лежат внутри них", () => {
+    expect(MAP_NODES.map((n) => n.chapter)).toEqual([1, 2]);
     for (const n of MAP_NODES) {
-      expect(n.x).toBeGreaterThan(WORLD_BOUNDS.x0);
-      expect(n.x).toBeLessThan(WORLD_BOUNDS.x1);
-      expect(n.y).toBeGreaterThan(WORLD_BOUNDS.y0);
-      expect(n.y).toBeLessThan(WORLD_BOUNDS.y1);
+      const R = TERRITORIES[n.territory].rect;
+      expect(n.gx).toBeGreaterThan(R.x0 + 60);
+      expect(n.gx).toBeLessThan(R.x1 - 60);
+      expect(n.gy).toBeGreaterThan(R.y0 + 60);
+      expect(n.gy).toBeLessThan(R.y1 - 60);
+      expect(TERRITORIES[n.territory].chapter).toBeLessThanOrEqual(n.chapter);
+      expect(nodeOf(n.chapter)).toBe(n);
     }
-    expect(FRONTIER.x).toBeLessThan(WORLD_BOUNDS.x1);
-    expect(FRONTIER.y).toBeLessThan(WORLD_BOUNDS.y1);
+    expect(lastMapChapter).toBe(2);
   });
 
-  it("smoothPath: пусто, одна точка, много точек", () => {
-    expect(smoothPath([])).toBe("");
-    expect(smoothPath([{ x: 1, y: 2 }])).toBe("M1 2");
-    expect(smoothPath([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 10 }]).match(/C/g)).toHaveLength(2);
+  it("узел главы стоит рядом с площадкой её здания и не накрывает другие площадки", () => {
+    for (const n of MAP_NODES) {
+      const own = SITES.filter((s) => s.chapter === n.chapter);
+      expect(Math.min(...own.map((s) => Math.hypot(s.x - n.gx, s.y - n.gy)))).toBeLessThan(260);
+      for (const s of SITES) if (s.territory === n.territory) expect(Math.hypot(s.x - n.gx, s.y - n.gy)).toBeGreaterThan(70);
+    }
+  });
+
+  it("площадки карты - настоящие площадки игры только готовых глав", () => {
+    const sites = mapSites();
+    expect(sites.length).toBeGreaterThan(0);
+    for (const s of sites) {
+      expect(SITES[s.id]).toBe(s);
+      expect(s.chapter).toBeLessThanOrEqual(lastMapChapter);
+      expect(MAP_TERRITORIES).toContain(s.territory);
+    }
+  });
+
+  it("дорога идёт цепочкой от точки к точке, по мосту, и заканчивается у границы готовой карты", () => {
+    expect(MAP_SEGMENTS[0].g[0]).toMatchObject({ x: MAP_NODES[0].gx, y: MAP_NODES[0].gy });
+    expect(MAP_SEGMENTS[0].g[MAP_SEGMENTS[0].g.length - 1]).toMatchObject({ x: MAP_NODES[1].gx, y: MAP_NODES[1].gy });
+    expect(MAP_SEGMENTS[1].g[0]).toMatchObject({ x: MAP_NODES[1].gx, y: MAP_NODES[1].gy });
+    expect(MAP_SEGMENTS[1].toFrontier).toBe(true);
+    expect(MAP_SEGMENTS[1].g[MAP_SEGMENTS[1].g.length - 1]).toMatchObject(FRONTIER_G);
+    // мост на остров главы 2 (между островами 0 и 1) перекрыт путевой точкой
+    const b = TERRITORIES[1].bridge!.rect;
+    expect(MAP_SEGMENTS[0].g.some((p) => p.x > b.x0 && p.x < b.x1 && p.y > b.y0 && p.y < b.y1)).toBe(true);
+    // дорога не проходит через площадки зданий
+    for (const seg of MAP_SEGMENTS) for (const p of roadPoly(seg).filter((_, i) => i % 3 === 0)) for (const s of mapSites()) {
+      const q = iso(s.x, s.y);
+      expect(Math.hypot(q.x - p.x, (q.y - p.y) * 2)).toBeGreaterThan(30);
+    }
+  });
+
+  it("сглаживание сохраняет концы; конец маршрута между последней точкой и краем", () => {
+    const p = smoothRoad(MAP_SEGMENTS[0].g);
+    expect(p[0]).toEqual(iso(MAP_NODES[0].gx, MAP_NODES[0].gy));
+    expect(p[p.length - 1]).toEqual(iso(MAP_NODES[1].gx, MAP_NODES[1].gy));
+    expect(ROUTE_END.y).toBeGreaterThan(MAP_NODES[1].y);
+    expect(ROUTE_END.y).toBeLessThan(FRONTIER.y);
+  });
+
+  it("рамка мира накрывает готовые и ближайшие острова с водой по краям", () => {
+    for (const id of MAP_TERRITORIES) {
+      const R = TERRITORIES[id].rect;
+      for (const [gx, gy] of [[R.x0, R.y0], [R.x1, R.y1], [R.x1, R.y0], [R.x0, R.y1]]) {
+        const p = iso(gx, gy);
+        expect(p.x).toBeGreaterThan(WORLD_BOUNDS.x0);
+        expect(p.x).toBeLessThan(WORLD_BOUNDS.x1);
+        expect(p.y).toBeGreaterThan(WORLD_BOUNDS.y0);
+        expect(p.y).toBeLessThan(WORLD_BOUNDS.y1);
+      }
+    }
   });
 });
 
 describe("прогресс", () => {
-  it("26-я глава текущая = 25 завершённых; кампания пройдена = все", () => {
+  it("normChapter и завершённые главы: глава 26 значит 25 завершённых", () => {
+    expect(normChapter(26)).toBe(26);
     expect(completedCount(26)).toBe(25);
     expect(completedCount(1)).toBe(0);
     expect(completedCount(CAMPAIGN_DONE)).toBe(CHAPTERS.length);
-    expect(completedCount(999)).toBe(CHAPTERS.length);
-    expect(completedCount(NaN)).toBe(0);
-    expect(campaignFinished(CAMPAIGN_DONE)).toBe(true);
-    expect(campaignFinished(CAMPAIGN_DONE - 1)).toBe(false);
     expect(progressPercent(CAMPAIGN_DONE)).toBe(100);
-    expect(progressPercent(1)).toBe(0);
+    expect(campaignFinished(CAMPAIGN_DONE)).toBe(true);
     expect(normChapter(0)).toBe(1);
+    expect(normChapter(Number.NaN)).toBe(1);
   });
 
-  it("состояния точек: пройдена / текущая / закрыта, ровно одна текущая до финала", () => {
-    for (const cur of [1, 3, 6, 7, 26, CAMPAIGN_DONE]) {
-      const states = mapChapterIds().map((id) => nodeState(id, cur));
-      expect(states.filter((s) => s === "current").length).toBeLessThanOrEqual(1);
-      mapChapterIds().forEach((id) => expect(nodeState(id, cur)).toBe(id < cur ? "done" : id === cur ? "current" : "locked"));
+  it("состояния точек: пройдена / текущая / закрыта", () => {
+    for (const cur of [1, 2, 3, 26, CAMPAIGN_DONE]) {
+      for (const n of MAP_NODES) expect(nodeState(n.chapter, cur)).toBe(n.chapter < cur ? "done" : n.chapter === cur ? "current" : "locked");
     }
-    expect(nodeState(6, 6)).toBe("current");
-    expect(nodeState(6, 7)).toBe("done");
   });
 
-  it("золотая дорога доходит ровно до текущей точки; туман скрывает только будущие территории", () => {
+  it("золотая дорога доходит ровно до текущей точки", () => {
     const gold = (cur: number) => MAP_SEGMENTS.filter((s) => segmentGold(s, cur)).map((s) => s.from);
     expect(gold(1)).toEqual([]);
-    expect(gold(4)).toEqual([1, 2, 3]);
-    expect(gold(CAMPAIGN_DONE)).toEqual(mapChapterIds());
-    expect(territoryRevealed(4, 4)).toBe(true);
-    expect(territoryRevealed(5, 4)).toBe(false);
+    expect(gold(2)).toEqual([1]);
+    expect(gold(3)).toEqual([1, 2]);
   });
 
-  it("бой с боссом определяется по реальным целям главы (6), а не по догадке", () => {
+  it("туман: остров открыт, когда игрок дошёл до его главы и территория готова; готовые только 0 и 1", () => {
+    expect(territoryOpen(0, 1)).toBe(true);
+    expect(territoryOpen(1, 1)).toBe(false);
+    expect(territoryOpen(1, 2)).toBe(true);
+    // остров главы 3 нарисован, но до готовой территории остаётся под туманом даже у игрока на 10 главе
+    expect(territoryOpen(2, 10)).toBe(false);
+    expect(territoryOpen(3, CAMPAIGN_DONE)).toBe(false);
+  });
+
+  it("здание построено только у пройденной главы, либо у текущей при подтверждённом выполнении", () => {
+    const house = SITES[0];
+    expect(siteBuilt(house, 1)).toBe(false);
+    expect(siteGhost(house, 1)).toBe(true);
+    expect(siteBuilt(house, 1, (id) => id === 0)).toBe(true);
+    expect(siteGhost(house, 1, (id) => id === 0)).toBe(false);
+    expect(siteBuilt(house, 2)).toBe(true);
+    const sawmill = SITES[2];
+    expect(siteBuilt(sawmill, 2)).toBe(false);
+    expect(siteBuilt(sawmill, 3)).toBe(true);
+    expect(siteGhost(sawmill, 3)).toBe(false);
+  });
+
+  it("победа над противниками - по реальным целям главы", () => {
     expect(hasBoss(6)).toBe(true);
     expect(hasBoss(1)).toBe(false);
+  });
+});
+
+describe("сцена", () => {
+  it("декор берётся из настоящего генератора игры, детерминирован и не лежит на дороге", () => {
+    const seed = seedOf("ABC123");
+    const a = buildProps(seed, 3);
+    expect(buildProps(seed, 3)).toEqual(a);
+    expect(a.length).toBeGreaterThan(20);
+    for (const p of a) {
+      expect(MAP_TERRITORIES).toContain(p.territory);
+      if (p.kind !== "bush") expect(nearRoadG(p.gx, p.gy, ROAD_CLEAR - 1)).toBe(false);
+    }
+    // отсортировано по глубине
+    for (let i = 1; i < a.length; i++) expect(a[i].y).toBeGreaterThanOrEqual(a[i - 1].y);
+  });
+
+  it("после первой главы у места добычи древесины остаются пни, до неё их нет", () => {
+    const seed = seedOf("ROOM1");
+    expect(buildProps(seed, 1).filter((p) => p.kind === "stump").length).toBe(0);
+    expect(buildProps(seed, 2).filter((p) => p.kind === "stump").length).toBe(4);
+  });
+
+  it("сид зависит от кода комнаты", () => {
+    expect(seedOf("A")).not.toBe(seedOf("B"));
+    expect(seedOf(undefined)).toBe(seedOf(undefined));
   });
 });
 
@@ -136,11 +166,17 @@ describe("камера", () => {
     expect(s.y).toBeCloseTo(300, 6);
   });
 
+  it("минимальный масштаб: весь мир в окне; стартовый крупнее, но не меньше минимума", () => {
+    for (const v of [view, { w: 1280, h: 800 }, { w: 320, h: 640 }]) {
+      const min = minZoomFor(v, WORLD_BOUNDS);
+      expect(min).toBeLessThanOrEqual(fitZoom(v, WORLD_BOUNDS));
+      expect(startZoomFor(v, WORLD_BOUNDS)).toBeGreaterThanOrEqual(min);
+      expect(startZoomFor(v, WORLD_BOUNDS)).toBeLessThanOrEqual(MAX_ZOOM);
+    }
+  });
+
   it("clampCamera ограничивает масштаб и границы, не падает на нулевом окне", () => {
     const min = minZoomFor(view, WORLD_BOUNDS);
-    // телефон (портрет): мир накрывает окно, пустых полос нет; альбом: можно увидеть весь мир
-    expect(min).toBeGreaterThanOrEqual(fitZoom(view, WORLD_BOUNDS));
-    expect(minZoomFor({ w: 1280, h: 800 }, WORLD_BOUNDS)).toBeLessThanOrEqual(fitZoom({ w: 1280, h: 800 }, WORLD_BOUNDS));
     expect(clampCamera({ x: 0, y: 0, z: 100 }, view, WORLD_BOUNDS).z).toBe(MAX_ZOOM);
     expect(clampCamera({ x: 0, y: 0, z: 0.0001 }, view, WORLD_BOUNDS).z).toBeCloseTo(min, 9);
     const far = clampCamera({ x: 99999, y: 99999, z: 1 }, view, WORLD_BOUNDS);
@@ -150,29 +186,17 @@ describe("камера", () => {
     expect(Number.isFinite(clampCamera({ x: 0, y: 0, z: 1 }, { w: 0, h: 0 }, WORLD_BOUNDS).x)).toBe(true);
   });
 
-  it("при полном отдалении на телефоне нет пустых полос: края мира не заходят внутрь окна (с допуском на запас)", () => {
-    const z = minZoomFor(view, WORLD_BOUNDS);
-    for (const [x, y] of [[500, 500], [-9999, -9999], [0, 0]]) {
-      const c = clampCamera({ x, y, z }, view, WORLD_BOUNDS);
-      const top = WORLD_BOUNDS.y0 * c.z + c.y;
-      const bottom = WORLD_BOUNDS.y1 * c.z + c.y;
-      expect(top).toBeLessThanOrEqual(EDGE_PAD + 1e-6);
-      expect(bottom).toBeGreaterThanOrEqual(view.h - EDGE_PAD - 1e-6);
-      expect(bottom - top).toBeGreaterThanOrEqual(view.h - 1e-6);
+  it("при полном отдалении мир центрируется", () => {
+    for (const v of [view, { w: 1280, h: 800 }]) {
+      const z = minZoomFor(v, WORLD_BOUNDS);
+      const c = clampCamera({ x: 500, y: 500, z }, v, WORLD_BOUNDS);
+      expect(((WORLD_BOUNDS.x0 + WORLD_BOUNDS.x1) / 2) * c.z + c.x).toBeCloseTo(v.w / 2, 3);
     }
-  });
-
-  it("на широком окне при полном отдалении мир центрируется", () => {
-    const wide = { w: 1280, h: 800 };
-    const z = minZoomFor(wide, WORLD_BOUNDS);
-    const c = clampCamera({ x: 500, y: 500, z }, wide, WORLD_BOUNDS);
-    expect(((WORLD_BOUNDS.x0 + WORLD_BOUNDS.x1) / 2) * c.z + c.x).toBeCloseTo(wide.w / 2, 3);
   });
 
   it("centerOn ставит точку в центр; visibleRect согласован с toWorldPt", () => {
     const c = centerOn(view, 300, 400, 1);
-    const s = toScreen(c, { x: 300, y: 400 });
-    expect(s).toEqual({ x: 195, y: 350 });
+    expect(toScreen(c, { x: 300, y: 400 })).toEqual({ x: 195, y: 350 });
     const v = visibleRect(c, view, 0);
     expect(v.x0).toBeCloseTo(toWorldPt(c, 0, 0).x, 9);
     expect(v.y1).toBeCloseTo(toWorldPt(c, 390, 700).y, 9);

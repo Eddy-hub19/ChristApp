@@ -1,24 +1,18 @@
 "use client";
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import Image from "next/image";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronLeft, ChevronUp, Crown, Lock, Navigation, Trophy } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronUp, Crown, Lock, Map as MapIcon, Navigation, Trophy } from "lucide-react";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview from "../kingdomSkins";
 import { CHAPTERS, SITES, territoriesOfChapter, type GoalDef } from "../kingdomMap";
-import { centerOn, lruTouch, rectsOverlap, START_ZOOM, visibleRect, type Camera, type View } from "./campaignCamera";
-import { artUrl, FRONTIER, lastMapChapter, MAP_BLEED_RECT, MAP_NODES, MAP_SEGMENTS, nodeOf, objectUrl, placeholderCount, ROUTE_END, TERRITORIES, TILE, tileRect, WORLD_BOUNDS, type MapObjectDef, type MapTerritory } from "./campaignConfig";
-import { BUILD_KINDS, campaignFinished, completedCount, hasBoss, nodeState, normChapter, progressPercent, segmentGold, totalChapters, WIN_KINDS, type NodeState } from "./campaignProgress";
-import CampaignFogLayer from "./CampaignFogLayer";
+import { centerOn, startZoomFor, type Camera, type View } from "./campaignCamera";
+import { DETAIL_ZOOM, focusOf, FRONTIER, lastMapChapter, MAP_NODES, WORLD_BOUNDS, type Pt } from "./campaignConfig";
+import { BUILD_KINDS, campaignFinished, completedCount, hasBoss, nodeState, normChapter, progressPercent, totalChapters, WIN_KINDS, type NodeState } from "./campaignProgress";
+import { seedOf } from "./campaignScene";
+import { CampaignWorldRenderer } from "./campaignWorldRenderer";
 import { useCampaignCamera } from "./useCampaignCamera";
 import styles from "./KingdomCampaignMap.module.scss";
-
-const TILE_CACHE = 8;
-const BW = WORLD_BOUNDS.x1 - WORLD_BOUNDS.x0;
-const BH = WORLD_BOUNDS.y1 - WORLD_BOUNDS.y0;
-const FULL_W = TILE.w + TILE.bleed * 2;
-const FULL_H = TILE.h + TILE.bleed * 2;
 
 export interface CampaignRoom {
   code: string;
@@ -77,56 +71,8 @@ const writeSeen = (key: string | undefined, v: number) => {
   } catch {}
 };
 
-/** Куда смотрит камера: на точку текущей главы, а если её территория ещё не нарисована, на конец готового маршрута. */
-const focusOf = (chapter: number) => (chapter <= lastMapChapter ? (nodeOf(chapter) ?? ROUTE_END) : ROUTE_END);
-
 /** Условный номер панели «Дорога продолжается» (маркер за краем готовой карты). */
 const FRONTIER_SEL = 0;
-
-const ObjectView = memo(function ObjectView({ o, origin, hidden }: { o: MapObjectDef; origin: { x: number; y: number }; hidden?: boolean }) {
-  if (hidden) return null;
-  const url = objectUrl(o);
-  const style: CSSProperties = { left: o.x - o.w / 2 - origin.x, top: o.y - o.h - origin.y, width: o.w, height: o.h };
-  if (url) return <Image className={styles.obj} style={style} src={url} alt="" width={o.w} height={o.h} unoptimized loading="eager" draggable={false} />;
-  return (
-    <span className={`${styles.obj} ${styles.objPh} ${styles[`role_${o.role}`]}`} style={style}>
-      <i>{o.label}</i>
-    </span>
-  );
-});
-
-const TerritoryView = memo(function TerritoryView({ terr, state }: { terr: MapTerritory; state: NodeState }) {
-  const url = artUrl(terr);
-  const r = MAP_BLEED_RECT(terr);
-  return (
-    <div className={styles.terr} data-theme={terr.theme} data-state={state} style={{ left: r.x0, top: r.y0, width: FULL_W, height: FULL_H }}>
-      {url ? (
-        <Image className={styles.terrArt} src={url} alt="" width={FULL_W} height={FULL_H} unoptimized loading="eager" draggable={false} />
-      ) : (
-        <span className={styles.terrPh}>
-          <i>
-            {terr.id} · {terr.artFile}
-          </i>
-        </span>
-      )}
-      {terr.objects.map((o) => (
-        <ObjectView key={o.id} o={o} origin={{ x: r.x0, y: r.y0 }} hidden={o.role === "boss" && state !== "done"} />
-      ))}
-    </div>
-  );
-});
-
-function Thumb({ chapter }: { chapter: number }) {
-  const terr = TERRITORIES.find((x) => x.chapter === chapter);
-  const url = terr ? artUrl(terr) : null;
-  const rect = terr ? tileRect(terr) : null;
-  const pos = terr && rect ? `${Math.round(((terr.node.x - rect.x0 + TILE.bleed) / FULL_W) * 100)}% ${Math.round(((terr.node.y - rect.y0 + TILE.bleed) / FULL_H) * 100)}%` : "50% 50%";
-  return (
-    <span className={styles.thumb} data-theme={terr?.theme ?? "valley"} style={url ? { backgroundImage: `url(${url})`, backgroundSize: "260%", backgroundPosition: pos } : undefined} aria-hidden>
-      {!url ? <Crown size={20} /> : null}
-    </span>
-  );
-}
 
 export default function KingdomCampaignMap(props: CampaignMapProps) {
   const { current, mode, partnerName, mySkin, partnerSkin, goalProgress, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, onContinue, onClose } = props;
@@ -156,24 +102,83 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     return () => window.clearTimeout(id);
   }, [shown, cur, seenKey, reduced]);
 
-  const [loaded, setLoaded] = useState<string[]>([]);
   const [sel, setSel] = useState<number | null>(initialSel ?? null);
   const [open, setOpen] = useState(true);
 
-  const onSettle = useCallback((c: Camera, v: View) => {
-    if (v.w <= 0) return;
-    const vr = visibleRect(c, v, 320);
-    const vis = TERRITORIES.filter((tt) => rectsOverlap(vr, MAP_BLEED_RECT(tt))).map((tt) => tt.id);
-    setLoaded((prev) => {
-      const next = lruTouch(prev, vis, TILE_CACHE);
-      return next.length === prev.length && next.every((id, i) => id === prev[i]) ? prev : next;
-    });
+  // Состояние цели «построить» у текущей главы: из живых заданий (внутри игры). Из лобби их нет: здание текущей главы не считаем построенным.
+  const goalDone = useMemo(() => {
+    if (!goalProgress) return undefined;
+    const goals = CHAPTERS[cur - 1]?.goals ?? [];
+    return (siteId: number) => goals.some((g, i) => g.kind === "build" && g.site === siteId && !!goalProgress[i]?.done);
+  }, [goalProgress, cur]);
+  const seed = useMemo(() => seedOf(roomCode ?? seenKey), [roomCode, seenKey]);
+
+  // Мир: один canvas, свой цикл кадров. Кадры идут только пока карта открыта и видна; при закрытии всё освобождается.
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const rendererRef = useRef<CampaignWorldRenderer | null>(null);
+  const dirty = useRef(true);
+  const camState = useRef<() => { cam: Camera; view: View }>(() => ({ cam: { x: 0, y: 0, z: 1 }, view: { w: 0, h: 0 } }));
+  const reducedRef = useRef(reduced);
+  useEffect(() => {
+    reducedRef.current = reduced;
+  }, [reduced]);
+
+  const onCamera = useCallback(() => {
+    dirty.current = true;
   }, []);
-  const initialCamera = useCallback((v: View) => {
-    const f = focusOf(initial);
-    return centerOn(v, f.x, f.y, START_ZOOM, 0.46);
-  }, [initial]);
-  const { viewportRef, worldRef, flyToPoint, needsLift, wasDragging } = useCampaignCamera({ bounds: WORLD_BOUNDS, reducedMotion: reduced, onSettle, initialCamera });
+  const initialCamera = useCallback(
+    (v: View) => {
+      // обзор: между первой точкой и текущей, чтобы в кадре был весь пройденный путь
+      const f = focusOf(initial);
+      const o = focusOf(1);
+      return centerOn(v, (f.x + o.x) / 2, (f.y + o.y) / 2, startZoomFor(v, WORLD_BOUNDS), 0.46);
+    },
+    [initial],
+  );
+  const { viewportRef, worldRef, flyToPoint, needsLift, wasDragging, state: cameraState } = useCampaignCamera({ bounds: WORLD_BOUNDS, reducedMotion: reduced, onSettle: () => {}, initialCamera, onCamera });
+  useEffect(() => {
+    camState.current = cameraState;
+  }, [cameraState]);
+
+  useEffect(() => {
+    const cv = canvasRef.current;
+    const vp = viewportRef.current;
+    if (!cv || !vp) return;
+    const r = new CampaignWorldRenderer(cv);
+    rendererRef.current = r;
+    const resize = () => {
+      const b = vp.getBoundingClientRect();
+      r.resize(b.width, b.height, Math.min(2, window.devicePixelRatio || 1));
+      dirty.current = true;
+    };
+    const ro = new ResizeObserver(resize);
+    ro.observe(vp);
+    resize();
+    let raf = 0;
+    let last = 0;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (document.hidden) return;
+      const idle = !reducedRef.current && now - last >= 33;
+      if (!dirty.current && !r.animating && !idle) return;
+      last = now;
+      dirty.current = false;
+      const { cam, view } = camState.current();
+      if (view.w > 0) r.draw(cam, now);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      r.dispose();
+      rendererRef.current = null;
+    };
+  }, [viewportRef]);
+
+  useEffect(() => {
+    rendererRef.current?.setState({ seed, cur: shown, goalDone, reduced });
+    dirty.current = true;
+  }, [seed, shown, goalDone, reduced]);
 
   // перелёт к новой текущей точке, когда этап сменился при открытой карте
   const lastShown = useRef(shown);
@@ -183,25 +188,29 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     flyToPoint(focusOf(shown), { yFrac: 0.46, ms: 900 });
   }, [shown, flyToPoint]);
 
-  const goHome = useCallback(() => flyToPoint(focusOf(shown), { z: START_ZOOM, yFrac: 0.42, ms: 650 }), [shown, flyToPoint]);
+  const goHome = useCallback(() => flyToPoint(focusOf(shown), { z: DETAIL_ZOOM, yFrac: 0.4, ms: 700 }), [shown, flyToPoint]);
+  const goOverview = useCallback(() => {
+    const { view } = camState.current();
+    flyToPoint(focusOf(shown), { z: startZoomFor(view, WORLD_BOUNDS), yFrac: 0.46, ms: 800 });
+  }, [shown, flyToPoint]);
 
   const choose = useCallback(
-    (chapter: number, at: { x: number; y: number }) => {
+    (chapter: number, at: Pt) => {
       if (wasDragging()) return;
       setSel(chapter);
       setOpen(true);
-      // точка не должна оказаться под нижней панелью
-      if (needsLift(at)) flyToPoint(at, { yFrac: 0.3, ms: 450 });
+      // территория открыта: камера плавно приближается к ней (над панелью); закрытая: только подъём из-под панели
+      if (chapter >= 1 && nodeState(chapter, shown) !== "locked") flyToPoint(at, { z: DETAIL_ZOOM, yFrac: 0.32, ms: 800 });
+      else if (needsLift(at)) flyToPoint(at, { yFrac: 0.3, ms: 450 });
     },
-    [flyToPoint, needsLift, wasDragging],
+    [flyToPoint, needsLift, shown, wasDragging],
   );
 
   const done = completedCount(shown);
   const total = totalChapters();
   const pct = progressPercent(shown);
   const beyondMap = shown > lastMapChapter;
-  const sheepAt = !finished && !beyondMap ? nodeOf(shown) : undefined;
-  const devPlaceholders = process.env.NODE_ENV !== "production" ? placeholderCount() : 0;
+  const sheepAt = !finished && !beyondMap ? MAP_NODES.find((n) => n.chapter === shown) : undefined;
   const partnerLine = mode === "solo" ? t("chapters.map.solo") : partnerName ? t("chapters.map.withPartner", { name: partnerName }) : t("chapters.map.alone");
   const sheepSet = useMemo(() => (mode === "coop" ? [mySkin, partnerSkin ?? 0] : [mySkin]), [mode, mySkin, partnerSkin]);
 
@@ -231,7 +240,6 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     return (
       <div className={styles.sheetBody}>
         <div className={styles.sheetTop}>
-          <Thumb chapter={chapter} />
           <p className={styles.desc}>{t(`chapters.list.${chapter}.goal`)}</p>
         </div>
         <h4>{t("chapters.map.tasks")}</h4>
@@ -332,29 +340,8 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
       </header>
 
       <div className={styles.viewport} ref={viewportRef} tabIndex={0} role="application" aria-label={t("chapters.map.aria")}>
+        <canvas ref={canvasRef} className={styles.worldCanvas} aria-hidden />
         <div className={styles.world} ref={worldRef} data-reduced={reduced ? "1" : undefined}>
-          {TERRITORIES.filter((tt) => loaded.includes(tt.id)).map((tt) => (
-            <TerritoryView key={tt.id} terr={tt} state={nodeState(tt.chapter, shown)} />
-          ))}
-          <CampaignFogLayer current={shown} reduced={reduced} />
-          <svg className={styles.roads} style={{ left: WORLD_BOUNDS.x0, top: WORLD_BOUNDS.y0, width: BW, height: BH }} viewBox={`${WORLD_BOUNDS.x0} ${WORLD_BOUNDS.y0} ${BW} ${BH}`} aria-hidden>
-            {/* слои: сначала все основания, затем свечение и золото, чтобы на общих участках (развилки) золото не перекрывалось серым */}
-            {(["edge", "bed", "glow", "gold"] as const).map((layer) => (
-              <g key={layer}>
-                {MAP_SEGMENTS.map((seg) => {
-                  const gold = segmentGold(seg, shown);
-                  const cls = `${styles[layer]} ${gold ? styles.isGold : styles.isGrey}`;
-                  const norm = layer === "glow" || layer === "gold" ? 1 : undefined;
-                  return (
-                    <g key={seg.id}>
-                      <path className={cls} d={seg.d} pathLength={norm} />
-                      {seg.seaD ? <path className={`${cls} ${styles.sea}`} d={seg.seaD} pathLength={norm} /> : null}
-                    </g>
-                  );
-                })}
-              </g>
-            ))}
-          </svg>
           {MAP_NODES.map((n) => {
             const st = nodeState(n.chapter, shown);
             return (
@@ -416,9 +403,10 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
         </div>
       </div>
 
-      {devPlaceholders > 0 ? <p className={styles.devBadge}>placeholders: {devPlaceholders}</p> : null}
-
       <div className={styles.bottom}>
+        <button type="button" className={styles.locate} onClick={goOverview} aria-label={t("chapters.map.overview")} title={t("chapters.map.overview")}>
+          <MapIcon size={20} aria-hidden />
+        </button>
         <button type="button" className={styles.locate} onClick={goHome} aria-label={t("chapters.map.recenter")} title={t("chapters.map.recenter")}>
           <Navigation size={20} aria-hidden />
         </button>

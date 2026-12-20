@@ -13,13 +13,15 @@ interface Opts {
   onSettle: (cam: Camera, view: View) => void;
   /** Начальная камера, когда окно получило первый размер. */
   initialCamera: (view: View) => Camera;
+  /** Камера сдвинулась (каждый кадр жеста или перелёта): здесь перерисовывается canvas мира. */
+  onCamera?: (cam: Camera, view: View) => void;
 }
 
 /**
  * Камера карты: жесты и перелёты меняют transform мира напрямую (без React-рендеров), цикл rAF живёт только во время
  * инерции и перелёта. Один палец - перемещение, два - масштаб, колёсико - масштаб к курсору, стрелки и +/- с клавиатуры.
  */
-export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCamera }: Opts) {
+export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCamera, onCamera }: Opts) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const worldRef = useRef<HTMLDivElement | null>(null);
   const cam = useRef<Camera>({ x: 0, y: 0, z: 1 });
@@ -27,11 +29,12 @@ export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCame
   const raf = useRef(0);
   const lastDrag = useRef(0);
   const settleTimer = useRef(0);
-  const cb = useRef({ onSettle, initialCamera, reducedMotion });
-  cb.current = { onSettle, initialCamera, reducedMotion };
+  const cb = useRef({ onSettle, initialCamera, reducedMotion, onCamera });
+  cb.current = { onSettle, initialCamera, reducedMotion, onCamera };
 
   const apply = useCallback((c: Camera) => {
     cam.current = c;
+    cb.current.onCamera?.(c, view.current);
     const el = worldRef.current;
     if (!el) return;
     el.style.transform = `translate3d(${c.x}px,${c.y}px,0) scale(${c.z})`;
@@ -266,5 +269,8 @@ export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCame
   /** Нажатие сразу после перетаскивания не должно открывать главу. */
   const wasDragging = useCallback(() => performance.now() - lastDrag.current < 250, []);
 
-  return { viewportRef, worldRef, flyToPoint, needsLift, zoomBy, wasDragging };
+  /** Текущая камера и окно (для рендера и кнопок «весь мир»). */
+  const state = useCallback(() => ({ cam: cam.current, view: view.current }), []);
+
+  return { viewportRef, worldRef, flyToPoint, needsLift, zoomBy, wasDragging, state, flyTo };
 }

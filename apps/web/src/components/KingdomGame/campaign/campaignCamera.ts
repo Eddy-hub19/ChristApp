@@ -12,7 +12,6 @@ export interface View {
 }
 
 export const MAX_ZOOM = 1.6;
-export const START_ZOOM = 0.75;
 /** Разрешённый «выход» за край мира в экранных пикселях: туман за картой не обрезается резко. */
 export const EDGE_PAD = 16;
 
@@ -22,15 +21,13 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 export const fitZoom = (view: View, b: Rect) => Math.min(view.w / (b.x1 - b.x0), view.h / (b.y1 - b.y0));
 
 /**
- * Минимальный масштаб. Портрет (телефон): мир всегда накрывает окно целиком, без пустых полос сверху и снизу.
- * Альбом (планшет, десктоп): можно отдалиться до «весь мир» с небольшим запасом.
+ * Минимальный масштаб: вся рамка мира целиком в окне (мир - острова в океане, свободные края занимает вода).
+ * Мир шире, чем выше, поэтому на телефоне вода остаётся сверху и снизу.
  */
-export const minZoomFor = (view: View, b: Rect) => {
-  const bw = b.x1 - b.x0;
-  const bh = b.y1 - b.y0;
-  if (view.h >= view.w) return Math.max(view.w / bw, view.h / bh);
-  return Math.min(0.9, fitZoom(view, b) * 0.92);
-};
+export const minZoomFor = (view: View, b: Rect) => Math.min(0.9, fitZoom(view, b) * 0.94);
+
+/** Стартовый масштаб «глобальной карты»: маршрут крупнее, чем весь мир, но острова ещё целиком. */
+export const startZoomFor = (view: View, b: Rect) => Math.min(0.7, Math.max(minZoomFor(view, b), fitZoom(view, b) * 2));
 
 export function clampCamera(c: Camera, view: View, b: Rect, minZ = minZoomFor(view, b), maxZ = MAX_ZOOM): Camera {
   const z = clamp(c.z, minZ, maxZ);

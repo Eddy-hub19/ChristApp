@@ -3734,7 +3734,8 @@
         "frontier": "The road continues",
         "frontierText": "You are on chapter {n}: {name}. The road leads across the sea: new territories will appear on the map later.",
         "finishedTitle": "Campaign complete",
-        "finishedText": "All available chapters are complete. New territories will appear on the map later."
+        "finishedText": "All available chapters are complete. New territories will appear on the map later.",
+        "overview": "Whole map"
       },
       "open": "Chapters",
       "title": "Chapters",
