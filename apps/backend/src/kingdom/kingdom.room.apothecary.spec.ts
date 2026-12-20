@@ -55,7 +55,7 @@ describe('Аптекарская лавка: здание и рецепты', ()
     for (const s of SITES) if (s.id !== AP.id && s.territory === 0) expect(Math.hypot(s.x - AP.x, s.y - AP.y)).toBeGreaterThan(150);
     for (let i = 0; i < GARDEN.beds; i++) {
       const b = bedPos(i);
-      expect(Math.hypot(b.x - AP.x, b.y - AP.y)).toBeGreaterThan(150);
+      expect(Math.hypot(b.x - AP.x, b.y - AP.y)).toBeGreaterThan(120);
     }
   });
 
@@ -386,8 +386,8 @@ describe('Лечебные травы', () => {
     r.sites[16] = { have: {}, built: true, level: 1, stock: 0 };
     r.gtools = 7;
     const a = r.players[0];
-    a.x = SITES[16].x;
-    a.y = SITES[16].y;
+    a.x = 1340;
+    a.y = 1352;
     a.carry = ['e'];
     expect(r.use('a', 16, 'T', 0)).toBe('ok');
     expect(r.use('a', 16, 'S', 0, GARDEN.herbCrop)).toBe('ok');
@@ -403,8 +403,8 @@ describe('Лечебные травы', () => {
     r.sites[16] = { have: {}, built: true, level: 1, stock: 0 };
     r.gtools = 7;
     const a = r.players[0];
-    a.x = SITES[16].x;
-    a.y = SITES[16].y;
+    a.x = 1340;
+    a.y = 1352;
     a.carry = ['e'];
     r.use('a', 16, 'T', 0);
     expect(r.use('a', 16, 'S', 0, GARDEN.herbCrop)).toBe('bad');

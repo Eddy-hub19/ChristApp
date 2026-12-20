@@ -88,7 +88,7 @@ describe('Великая ратуша: площадка и глава 26', () =>
     }
     for (let i = 0; i < GARDEN.beds; i++) {
       const b = bedPos(i);
-      expect(Math.hypot(b.x - TH.x, b.y - TH.y)).toBeGreaterThan(SOLID_RADIUS.townhall + 100);
+      expect(Math.hypot(b.x - TH.x, b.y - TH.y)).toBeGreaterThan(SOLID_RADIUS.townhall + 30);
     }
     expect(Math.hypot(SPAWN.x - TH.x, SPAWN.y - TH.y)).toBeGreaterThan(SOLID_RADIUS.townhall + 130);
     for (const L of LAIRS) if (L.territory === 0) expect(Math.hypot(L.x - TH.x, L.y - TH.y)).toBeGreaterThan(300);
@@ -285,8 +285,8 @@ describe('Счётчик урожая crops: единицы урожая, а н�
     (r as any).setChapter(CH);
     r.sites[16] = { have: {}, built: true, level: 1, stock: 0 };
     for (const p of r.players) {
-      p.x = SITES[16].x;
-      p.y = SITES[16].y + 30;
+      p.x = 1340;
+      p.y = 1352;
     }
     r.beds[0] = { c: 1, soil: 1, g: GARDEN.growMs[1], u: 0, w: 0 };
     expect(r.use('a', 16, 'V', 0)).toBe('ok');

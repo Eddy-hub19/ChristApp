@@ -2495,6 +2495,51 @@ export class KingdomRenderer {
           c.fill();
         }
         c.globalAlpha = 1;
+      } else if (f.kind === "soil") {
+        // комочки земли от мотыги: вылетают и падают
+        const { X, Y } = this.scr(f.x + f.vx * t * 0.5, f.y + f.vy * t * 0.5);
+        const lift = (Math.sin(t * Math.PI) * 22 - t * 6) * z;
+        c.globalAlpha = 1 - t * t;
+        c.fillStyle = (f.n ?? 0) % 2 ? "#6b4a2c" : "#8c6a44";
+        c.fillRect(X - 2 * z, Y - lift - 2 * z, 4 * z, 3 * z);
+        c.globalAlpha = 1;
+      } else if (f.kind === "seed") {
+        // семена падают сверху на грядку
+        const { X, Y } = this.scr(f.x, f.y);
+        const e = t * t;
+        c.globalAlpha = Math.min(1, (1 - t) * 3);
+        c.fillStyle = "#6b4426";
+        c.beginPath();
+        c.ellipse(X, Y - (1 - e) * 30 * z, 1.8 * z, 1.1 * z, 0.6, 0, Math.PI * 2);
+        c.fill();
+        c.globalAlpha = 1;
+      } else if (f.kind === "jet" && f.x2 !== undefined && f.y2 !== undefined) {
+        // струя из лейки: дуга из капель от овечки к грядке
+        const a = this.scrPt(f.x, f.y);
+        const b = this.scrPt(f.x2, f.y2);
+        const reach = Math.min(1, t * 2.4);
+        c.fillStyle = "rgba(150,200,240,0.85)";
+        for (let k = 0; k < 9; k++) {
+          const u = (k / 8) * reach;
+          const wob = Math.sin(now / 40 + k * 1.7) * 1.2 * z;
+          const px = a.X + (b.X - a.X) * u + wob;
+          const py = a.Y - 16 * z + (b.Y - a.Y + 16 * z) * u - Math.sin(u * Math.PI) * 14 * z;
+          c.globalAlpha = (1 - t) * (0.5 + 0.5 * (k / 8));
+          c.beginPath();
+          c.arc(px, py, (1.2 + (k % 3) * 0.35) * z, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.globalAlpha = 1;
+      } else if (f.kind === "drop") {
+        // брызги и капли у грядки
+        const { X, Y } = this.scr(f.x + f.vx * t * 0.5, f.y + f.vy * t * 0.5);
+        const lift = (Math.sin(t * Math.PI) * 14) * z;
+        c.globalAlpha = (1 - t) * 0.9;
+        c.fillStyle = (f.n ?? 0) % 2 ? "#a9d2f2" : "#7fb6e6";
+        c.beginPath();
+        c.arc(X, Y - lift, (1.1 + ((f.n ?? 0) % 3) * 0.3) * z, 0, Math.PI * 2);
+        c.fill();
+        c.globalAlpha = 1;
       } else if (f.kind === "fly" && f.x2 !== undefined && f.y2 !== undefined) {
         const e = t * t * (3 - 2 * t);
         const x = f.x + (f.x2 - f.x) * e;

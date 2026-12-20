@@ -1,5 +1,5 @@
 import { interiorWalk } from './kingdom.interior';
-import { BOAT_CLEARANCE, CART, FOREST, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, TERRITORIES, TOWNHALL_CLEAR, WINGS, WOLF_SPAWNS, type Landing, type Pier, type Rect } from './kingdom.config';
+import { BOAT_CLEARANCE, CART, FOREST, GARDEN_BED_POS, GARDEN_SITE, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, TERRITORIES, TOWNHALL_CLEAR, WINGS, WOLF_SPAWNS, type Landing, type Pier, type Rect } from './kingdom.config';
 
 /**
  * Детермінована карта за seed. ВАЖЛИВО: файл дзеркальний до `apps/web/src/components/KingdomGame/kingdomMap.ts`,
@@ -145,6 +145,12 @@ export function generateMap(seed: number): GameMap {
   for (const s of SITES) {
     if (s.type !== 'armory' && s.type !== 'apothecary' && s.type !== 'smelter') continue;
     for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < 105) n.cleared = true;
+  }
+  // Грядки огорода на всех уровнях: деревья и камни под ними выключаем (только флаг, как у ратуши; индексы и позиции узлов те же)
+  if (SITES[GARDEN_SITE].territory === 0) {
+    for (const n of nodes) {
+      if (n.t === 0 && GARDEN_BED_POS.some((b) => Math.hypot(n.x - b.x, n.y - b.y) < 48)) n.cleared = true;
+    }
   }
   // Великая ратуша большая: расчищаем площадь вокруг неё (тоже только флаг, индексы и позиции узлов не меняются)
   for (const s of SITES) {

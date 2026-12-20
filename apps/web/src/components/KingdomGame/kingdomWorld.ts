@@ -5,7 +5,8 @@ import type { HenSfx } from "./kingdomHenSound";
 import type { AncientSfx } from "./kingdomAncientSound";
 import { EMOTE } from "./kingdomEmotes";
 import { TRADE_GOODS, TRADE_N, TRADE_SELLABLE, tradeInStock } from "./kingdomTrade";
-import { swingLift, type WorkPose } from "./kingdomTools";
+import { swingLift, type ToolKind, type WorkPose } from "./kingdomTools";
+import { FARM_MS, FARM_PENDING_MS, nearOpenBed, pickBed, type FarmTool } from "./kingdomFarm";
 import { cartNearForge, cartTakeLocked, cartUpgradeState, chestsNearOf, countCodes, upsertChest, type ChestView } from "./kingdomStashLogic";
 import {
   CLOCK,
@@ -85,6 +86,9 @@ import {
   RECIPES,
   FERRY,
   GARDEN,
+  GARDEN_SITE,
+  gardenBedsOf,
+  bedPos,
   MUSH,
   HERB,
   MEDICINES,
@@ -490,7 +494,7 @@ export interface SiteView {
 
 /** Короткоживучі ефекти (частинки, плаваючі значки). Кількість обмежена. */
 export interface Fx {
-  kind: "chip" | "dust" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop" | "leaf" | "healnum";
+  kind: "chip" | "dust" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop" | "leaf" | "healnum" | "soil" | "seed" | "jet" | "drop";
   x: number;
   y: number;
   /** Для fly: куди летить (світові координати). */
@@ -831,6 +835,12 @@ export class KingdomWorld {
   }
   beds: BedView[] = Array.from({ length: GARDEN.beds }, () => ({ c: 0, soil: 0, g: 0, u: 0, w: 0 }));
   private bedsBase = false;
+  /**
+   * Работа на грядках: выбранный инструмент, культура, удержание кнопки действия и причина, почему сейчас нечего делать.
+   * Всё считается локально по снимку мира; в сеть уходит только само действие (событие `u`), не чаще FARM_MS.
+   */
+  farm: { tool: 0 | FarmTool; crop: number; hold: boolean; nextAt: number; blocked: "" | "noTool" | "noSeed" | "noWater" | "full" } = { tool: 0, crop: 1, hold: false, nextAt: 0, blocked: "" };
+  private farmPend = new Map<number, number>();
   gtools = 0;
   mushAt: number[] = Array.from({ length: MUSH.count }, () => 0);
   mushSpots: { x: number; y: number }[] = [];
@@ -1600,7 +1610,7 @@ export class KingdomWorld {
     let any = false;
     for (let i = 0; i < SITES.length; i++) {
       const st = this.sites[i];
-      if (!st.built || SITES[i].type === "market" || maxLevelOf(SITES[i].type) <= 1) continue;
+      if (!st.built || SITES[i].type === "market" || SITES[i].type === "garden" || maxLevelOf(SITES[i].type) <= 1) continue;
       any = true;
       if (st.level < maxLevelOf(SITES[i].type)) return false;
     }
@@ -2104,6 +2114,21 @@ export class KingdomWorld {
 
   /** Поза добычи: инструмент виден, пока идут удары (с запасом на один цикл); бой, лодка, тележка, полёт и уход от цели его убирают. */
   workPose(p: PlayerView, now: number): WorkPose | null {
+    const w = this.workPoseBase(p, now);
+    if (w || !this.farm?.tool || p !== this.me) return w;
+    // инструмент огорода в лапах, пока игрок рядом с грядками (или держит кнопку действия)
+    const kind = this.farmKindOf(this.farm.tool);
+    if (!kind || p.hp <= 0 || p.boat || p.cart || p.flying || p.sit || !this.sites[GARDEN_SITE]?.built) return null;
+    if (!this.farm.hold && !nearOpenBed(p.x, p.y, this.sites[GARDEN_SITE].level)) return null;
+    return { kind, k: 0.12, alpha: 1, ang: p.ang };
+  }
+
+  /** Вид инструмента огорода в лапах (0 - ничего не рисуем: сбор лапами, если ножниц ещё нет). */
+  private farmKindOf(tool: number): ToolKind | 0 {
+    return tool === 1 ? 3 : tool === 3 ? 4 : tool === 2 ? 5 : tool === 4 && this.gtools & 4 ? 6 : 0;
+  }
+
+  private workPoseBase(p: PlayerView, now: number): WorkPose | null {
     if (!p.workKind || !p.online || p.hp <= 0 || p.boat || p.cart || p.flying || p.sit) return null;
     const hold = p.workPeriod * 1.4 + 200;
     const since = now - p.workAt;
@@ -2111,7 +2136,7 @@ export class KingdomWorld {
     if (now - p.swingAt < 600 || now - p.shotAt < 600 || p.guard) return null;
     if (p.moving && Math.hypot(p.workX - p.x, p.workY - p.y) > 90) return null;
     const alpha = Math.min(1, (now - p.workStart) / 140 + 0.15, (hold - since) / 160);
-    return { kind: p.workKind as 1 | 2, k: swingLift(since / p.workPeriod), alpha: Math.max(0, alpha), ang: Math.atan2(p.workY - p.y, p.workX - p.x) };
+    return { kind: p.workKind as ToolKind, k: swingLift(since / p.workPeriod), alpha: Math.max(0, alpha), ang: Math.atan2(p.workY - p.y, p.workX - p.x) };
   }
 
   private setGold(i: number, res: number, ms: number, now: number) {
@@ -2150,6 +2175,98 @@ export class KingdomWorld {
   private spawnHeal(x: number, y: number, healed: number, now: number) {
     for (let k = 0; k < 10; k++) this.pushFx({ kind: "leaf", x: x + (Math.random() - 0.5) * 26, y: y + (Math.random() - 0.5) * 10, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 30, born: now, life: 900, n: k });
     if (healed > 0) this.pushFx({ kind: "healnum", x, y, vx: 0, vy: -40, born: now, life: 1100, n: healed });
+  }
+
+  /** Действие на грядке (своё и напарника): взмах инструмента, частицы и звук. Состояние самой грядки приходит событием Gb. */
+  private farmAction(slot: number, op: string, idx: number, crop: number, now: number) {
+    const p = this.players[slot];
+    const bp = bedPos(idx);
+    if (!p || !bp) return;
+    const kind = op === "T" ? 3 : op === "A" ? 4 : op === "S" ? 5 : op === "V" ? (this.gtools & 4 ? 6 : 0) : 0;
+    if (kind) this.startWork(p, kind, bp.x, bp.y, now);
+    const r = () => Math.random() - 0.5;
+    const sfx = op === "T" ? "hoe" : op === "S" ? "seedDrop" : op === "A" ? "water" : "harvest";
+    if (op === "T") {
+      for (let k = 0; k < 7; k++) this.pushFx({ kind: "soil", x: bp.x, y: bp.y, vx: r() * 90, vy: r() * 50, born: now, life: 520, n: k });
+      this.pushFx({ kind: "dust", x: bp.x, y: bp.y, vx: 0, vy: 0, born: now, life: 480, code: "w" });
+    } else if (op === "S") {
+      for (let k = 0; k < 5; k++) this.pushFx({ kind: "seed", x: bp.x + r() * 22, y: bp.y + r() * 10, vx: 0, vy: 0, born: now, life: 480 + k * 40, n: k });
+    } else if (op === "A") {
+      this.pushFx({ kind: "jet", x: p.x, y: p.y, x2: bp.x, y2: bp.y, vx: 0, vy: 0, born: now, life: 420 });
+      for (let k = 0; k < 7; k++) this.pushFx({ kind: "drop", x: bp.x, y: bp.y, vx: r() * 70, vy: r() * 36, born: now + 160, life: 460, n: k });
+    } else if (op === "V") {
+      const code = GARDEN.crop[crop] || "v";
+      for (let k = 0; k < 3; k++) this.pushFx({ kind: "fly", x: bp.x + r() * 14, y: bp.y, x2: p.x, y2: p.y, vx: 0, vy: 0, born: now + k * 70, life: 420, code });
+      for (let k = 0; k < 5; k++) this.pushFx({ kind: "leaf", x: bp.x + r() * 26, y: bp.y + r() * 10, vx: r() * 50, vy: -20 - Math.random() * 30, born: now, life: 800, n: k });
+    }
+    if (slot === this.you) this.onSfx?.(sfx);
+    else this.onSfxAt?.(sfx, bp.x, bp.y);
+  }
+
+  /** Выбрать инструмент огорода (повторный выбор убирает его из лап). */
+  farmEquip(tool: 0 | FarmTool) {
+    this.farm.tool = this.farm.tool === tool ? 0 : tool;
+    this.farm.blocked = "";
+    if (!this.farm.tool) this.farm.hold = false;
+  }
+
+  farmHold(on: boolean) {
+    this.farm.hold = on && this.farm.tool > 0;
+    if (!on) this.farm.blocked = "";
+  }
+
+  /** Овечка может заниматься грядками прямо сейчас. */
+  private farmAble(): PlayerView | undefined {
+    const p = this.me;
+    if (!p || !p.online || p.hp <= 0 || p.boat || p.cart || p.flying || p.sit || this.carriedChest) return undefined;
+    return this.sites[GARDEN_SITE]?.built ? p : undefined;
+  }
+
+  /** Рядом с грядками: показать панель инструментов и кнопку действия. */
+  farmNear(): boolean {
+    const p = this.farmAble();
+    return !!p && nearOpenBed(p.x, p.y, this.sites[GARDEN_SITE].level);
+  }
+
+  /**
+   * Тик удержания кнопки: если пора и рядом есть подходящая грядка - возвращает действие для сервера `u`.
+   * Подряд одну грядку не трогаем (ждём ответ сервера), между действиями FARM_MS.
+   */
+  farmTick(now: number): { op: "T" | "S" | "A" | "V"; idx: number; crop?: number } | null {
+    const f = this.farm;
+    const p = this.farmAble();
+    if (!p || !f.hold || !f.tool) return null;
+    if (now < f.nextAt) return null;
+    const level = this.sites[GARDEN_SITE].level;
+    const idx = pickBed(f.tool, {
+      x: p.x,
+      y: p.y,
+      open: gardenBedsOf(level),
+      beds: this.beds,
+      stage: (i) => this.bedStageOf(i, now),
+      wetLeft: (i) => Math.max(0, this.beds[i].w - this.srvNow(now)),
+      pending: this.farmPend,
+      now,
+    });
+    if (idx < 0) {
+      f.blocked = "";
+      return null;
+    }
+    const have = (code: string) => this.carriedOf(code);
+    f.blocked = "";
+    if (f.tool === 1 && !(this.gtools & 1)) f.blocked = "noTool";
+    else if (f.tool === 2 && have("e") <= 0) f.blocked = "noSeed";
+    else if (f.tool === 3 && !(this.gtools & 2)) f.blocked = "noTool";
+    else if (f.tool === 3 && have("q") <= 0) f.blocked = "noWater";
+    else if (f.tool === 4) {
+      const [n, seeds] = GARDEN.yield[this.beds[idx].c] as readonly number[];
+      if (this.carried + n + seeds > this.cap) f.blocked = "full";
+    }
+    if (f.blocked) return null;
+    f.nextAt = now + FARM_MS;
+    this.farmPend.set(idx, now + FARM_PENDING_MS);
+    const op = f.tool === 1 ? "T" : f.tool === 2 ? "S" : f.tool === 3 ? "A" : "V";
+    return op === "S" ? { op, idx, crop: f.crop } : { op, idx };
   }
 
   private pushFx(f: Fx) {
@@ -3141,11 +3258,15 @@ export class KingdomWorld {
         break;
       }
       case "Gb": {
+        this.farmPend.delete(e[1] as number);
         this.beds[e[1] as number] = { c: e[2] as number, soil: e[3] as number, g: e[4] as number, u: this.srvNow(now), w: this.srvNow(now) + (e[5] as number) };
         break;
       }
       case "Gt":
         this.gtools = e[1] as number;
+        break;
+      case "Gf":
+        this.farmAction(e[1] as number, e[2] as string, e[3] as number, e[4] as number, now);
         break;
       case "Jb": {
         const r = this.residents.find((x) => x.id === e[1]);

@@ -805,6 +805,17 @@ function drawGarden(lv: number): Sprite {
     const lp = rel(anchor, [cx - 23, by + b - 4]);
     cur.lamps = [{ dx: lp[0], dy: lp[1] }];
   }
+  if (lv >= 4) {
+    // уровень 4: резной забор справа, подсолнухи и каменная окантовка у фундамента
+    fence(g, cx + 40, by + b + 12, cx + 68, by - 1, 5, 12, "#e0b985", true);
+    flowerBed(g, cx + 34, by + b + 9, 7, ["#ffd24a", "#ff9a3a", "#fff4f0"], 12);
+    g.fillStyle = "rgba(160,162,168,0.9)";
+    for (let i = 0; i < 6; i++) {
+      g.beginPath();
+      g.ellipse(cx - 34 + i * 8, by + b + 14 - i * 0.2, 3.2, 1.8, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
   // цветы у фундамента
   flowerBed(g, cx - 20, by + b + 6, 7, lv >= 3 ? ["#ff8aa6", "#ffd24a", "#fff4f0", "#9a7ad8"] : ["#ffd24a", "#fff4f0"], 12);
 
@@ -813,7 +824,9 @@ function drawGarden(lv: number): Sprite {
       ? { light: "#d66a4a", dark: "#b24a33", trim: "#6b3a22" }
       : lv === 2
         ? { light: "#d9593f", dark: "#a63a28", trim: "#5a3220" }
-        : { light: "#5f9a6a", dark: "#3f7a50", trim: "#3a2c1c" };
+        : lv === 3
+          ? { light: "#5f9a6a", dark: "#3f7a50", trim: "#3a2c1c" }
+          : { light: "#6fb27c", dark: "#488a5c", trim: "#c8a24a" };
   gableRoof(g, geo, { r: 20, ...roofCol, courses: 4, scallop: lv >= 2, over: 0.16, gableOver: 0.1 }, (tri) => {
     const grd = g.createLinearGradient(0, tri[2][1], 0, tri[0][1]);
     grd.addColorStop(0, woodR[0]);
@@ -1057,6 +1070,6 @@ function drawDock(lv: number): Sprite {
 export const MORE_DEFS: Record<string, BuildingDef> = {
   market: wrap("market", 3, drawMarket),
   well: wrap("well", 3, drawWell),
-  garden: wrap("garden", 3, drawGarden),
+  garden: wrap("garden", 4, drawGarden),
   dock: wrap("dock", 3, drawDock),
 };

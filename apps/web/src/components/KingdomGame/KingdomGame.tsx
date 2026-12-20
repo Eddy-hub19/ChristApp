@@ -30,7 +30,8 @@ import {
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
-import { CART_MAX_LEVEL, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
+import { CART_MAX_LEVEL, GARDEN, GARDEN_SITE, HERB, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
+import { FARM_TOOLS, type FarmTool } from "./kingdomFarm";
 import { CAMP, CAMPAIGN_DONE, CHAPTERS, DIALOGS, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, storeGraphics, type GraphicsMode } from "./kingdomGraphics";
@@ -89,6 +90,7 @@ interface GoalView {
 }
 
 interface Hud {
+  farm: { near: boolean; tool: number; crop: number; hold: boolean; blocked: string; seeds: number; water: number; gt: number; herbs: boolean };
   templeReserve: number;
   ancientCrown: boolean;
   /** VIP-крылья: кнопка видна (VIP и крылья надеты), в полёте, мс до конца полёта / перезарядки, можно ли сейчас взлететь. */
@@ -156,7 +158,8 @@ interface Hud {
   h: { ok: number; wounded: number; taken: number; cursed: number; guards: number };
 }
 
-const HUD0: Hud = { templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+const HUD0: Hud = {
+  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -236,7 +239,8 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   } : null;
   const wingsOn = w.vip && !!me?.wings && me.hp > 0;
   const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit && !w.carriedChest };
-  return { templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  const farm = { near: w.farmNear(), tool: w.farm.tool, crop: w.farm.crop, hold: w.farm.hold, blocked: w.farm.blocked, seeds: w.carriedOf("e"), water: w.carriedOf("q"), gt: w.gtools, herbs: w.chapter >= HERB.unlockChapter };
+  return { farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -351,6 +355,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [henOpen, setHenOpen] = useState(false);
   const campOpRef = useRef({ op: "", at: -1e9 });
   const tradeAtRef = useRef(-1e9);
+  /** Когда в последний раз ушло действие на грядке: ответы-отказы сервера в это время не показываем всплывашкой (гонка с напарником - обычное дело). */
+  const farmAtRef = useRef(-1e9);
   // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
   const [bagOpen, setBagOpen] = useState(false);
   const [emoteOpen, setEmoteOpen] = useState(false);
@@ -751,6 +757,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         },
         onLink: (up) => setLink(up),
         onUseError: (code) => {
+          if (performance.now() - farmAtRef.current < 900) {
+            if (code === "none" || code === "far" || code === "bad") return;
+            const key = `farm.err.${code}`;
+            if (t.has(key)) say(t(key));
+            return;
+          }
           // ответ на действие у костра: свои тексты (одни и те же коды значат другое, чем у зданий)
           const c = campOpRef.current;
           if (performance.now() - c.at < 2500) {
@@ -869,6 +881,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       const quality = clock.quality;
       w.showTyping = typeModeRef.current !== 0;
       w.update(now);
+      // работа на грядках: удержание кнопки действия отправляет одно действие не чаще раза в FARM_MS
+      const fa = w.farmTick(now);
+      if (fa) {
+        farmAtRef.current = now;
+        clientRef.current?.use(GARDEN_SITE, fa.op, fa.idx, fa.crop);
+      }
       if (now - lastAudio >= 80) {
         lastAudio = now;
         ambience.update(w, now);
@@ -1136,6 +1154,16 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         if (!e.repeat) clientRef.current?.board();
         return;
       }
+      // огород: 1-4 - взять инструмент, R (удерживать) - работать на ближайших грядках
+      if (e.code >= "Digit1" && e.code <= "Digit4") {
+        const w = worldRef.current;
+        if (!e.repeat && w?.farmNear()) w.farmEquip((Number(e.code.slice(5)) as FarmTool));
+        return;
+      }
+      if (e.code === "KeyR") {
+        worldRef.current?.farmHold(true);
+        return;
+      }
       if (e.code === "KeyG") {
         if (!e.repeat) clientRef.current?.fish();
         return;
@@ -1157,10 +1185,12 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       recomputeKeys();
     };
     const up = (e: KeyboardEvent) => {
+      if (e.code === "KeyR") worldRef.current?.farmHold(false);
       if (keysRef.current.delete(e.code)) recomputeKeys();
     };
     const hidden = () => {
       if (document.hidden) {
+        worldRef.current?.farmHold(false);
         keysRef.current.clear();
         joyRef.current = null;
         hideJoy();
@@ -1976,6 +2006,74 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       <div className={`${styles.dock} ${panelUp ? styles.dockPanel : ""} ${chatOpen ? styles.dockChat : ""}`}>
         {chatOpen ? null : (
           <div className={styles.ctx}>
+            {hud.farm.near || hud.farm.tool ? (
+              <div className={styles.farmBar} role="group" aria-label={t("farm.tools")}>
+                <div className={styles.farmTools}>
+                  {FARM_TOOLS.map((tl) => {
+                    const owned = tl.id === 1 ? !!(hud.farm.gt & 1) : tl.id === 3 ? !!(hud.farm.gt & 2) : true;
+                    const count = tl.id === 2 ? hud.farm.seeds : tl.id === 3 ? hud.farm.water : null;
+                    return (
+                      <button
+                        key={tl.id}
+                        type="button"
+                        className={`${styles.farmTool} ${hud.farm.tool === tl.id ? styles.farmOn : ""}`}
+                        aria-pressed={hud.farm.tool === tl.id}
+                        disabled={!owned}
+                        title={owned ? t(`farm.tool_${tl.key}`) : t("farm.needTool")}
+                        aria-label={t(`farm.tool_${tl.key}`)}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          playSfx("tap");
+                          worldRef.current?.farmEquip(tl.id);
+                        }}
+                      >
+                        <span aria-hidden>{tl.emoji}</span>
+                        {count !== null ? <small>{count}</small> : null}
+                      </button>
+                    );
+                  })}
+                </div>
+                {hud.farm.tool === 2 ? (
+                  <div className={styles.farmTools} role="group" aria-label={t("panel.gardenCrop")}>
+                    {(hud.farm.herbs ? [1, 2, 3, GARDEN.herbCrop] : [1, 2, 3]).map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        className={`${styles.farmTool} ${hud.farm.crop === c ? styles.farmOn : ""}`}
+                        aria-pressed={hud.farm.crop === c}
+                        aria-label={t(`res.${GARDEN.crop[c]}`)}
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          if (worldRef.current) worldRef.current.farm.crop = c;
+                        }}
+                      >
+                        <span aria-hidden>{RES_EMOJI[GARDEN.crop[c]]}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {hud.farm.tool ? (
+                  <button
+                    type="button"
+                    className={`${styles.act} ${styles.farmGo} ${hud.farm.hold ? styles.farmHeld : ""}`}
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      worldRef.current?.farmHold(true);
+                    }}
+                    onPointerUp={() => worldRef.current?.farmHold(false)}
+                    onPointerCancel={() => worldRef.current?.farmHold(false)}
+                    onLostPointerCapture={() => worldRef.current?.farmHold(false)}
+                    onContextMenu={(e) => e.preventDefault()}
+                  >
+                    <span>{t(`farm.act_${hud.farm.tool}`)}</span>
+                  </button>
+                ) : (
+                  <small className={styles.farmHint}>{t("farm.pickTool")}</small>
+                )}
+                {hud.farm.blocked ? <small className={styles.farmHint}>{t(`farm.blocked_${hud.farm.blocked}`)}</small> : null}
+              </div>
+            ) : null}
             {hud.near >= 0 && panelSite === null ? (
               <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setPanelSite(hud.near); }} aria-label={t("panel.open", { name: t(`buildings.${SITES[hud.near].type}`) })}>
                 <Hand size={16} />

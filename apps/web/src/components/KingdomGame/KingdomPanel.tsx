@@ -49,6 +49,8 @@ import {
   CHEST,
   ROD,
   GARDEN,
+  GARDEN_MAX_LEVEL,
+  gardenBedsOf,
   RES_WAIT,
   scaled,
   STORE_BUILT,
@@ -83,7 +85,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
   const t = useTranslations("kingdom");
   const locale = useLocale();
   const [nowMs, setNowMs] = useState(0);
-  const [crop, setCrop] = useState(1);
+  const [, setCrop] = useState(1);
   const [give, setGive] = useState("w");
   const [get, setGet] = useState("s");
   const [lots, setLots] = useState(1);
@@ -137,7 +139,8 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
   if (!st.built) return null;
   const solo = world.solo;
   const name = t(`buildings.${def.type}`);
-  const canUpgrade = world.chapter > def.chapter && st.level < maxLevelOf(def.type) && def.type !== "market";
+  // у огорода своё улучшение внутри панели (уровень, грядки, цена), общий блок ему не нужен
+  const canUpgrade = world.chapter > def.chapter && st.level < maxLevelOf(def.type) && def.type !== "market" && def.type !== "garden";
 
   const costRow = (costs: [string, number][]) => (
     <span className={styles.costs}>
@@ -401,10 +404,30 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
     const fmt = (cs: [string, number][]) => cs.map(([c, n]) => `${n} ${RES_EMOJI[c]}`).join(" ");
     const seeds = world.carriedOf("e") ?? 0;
     const water = world.carriedOf("q") ?? 0;
-    const tools: [string, number, string][] = [["hoe", 1, "🪓"], ["can", 2, "🚿"], ["shears", 4, "✂️"]];
+    const tools: [string, number, string][] = [["hoe", 1, "⛏️"], ["can", 2, "🚿"], ["shears", 4, "✂️"]];
+    const gardenLevel = st.level;
+    const openBeds = gardenBedsOf(gardenLevel);
+    const nextCost = gardenLevel < GARDEN_MAX_LEVEL ? (upgradeCost(def, gardenLevel + 1, solo) as [string, number][]) : [];
+    const nextOk = nextCost.length > 0 && afford(nextCost);
+    const stats = world.stats;
     return (
       <>
-        <p className={styles.line}>{t("panel.gardenInfo")}</p>
+        <div className={styles.upgrade} data-testid="garden-upgrade">
+          <span>{t("panel.gardenLevel", { n: gardenLevel, max: GARDEN_MAX_LEVEL, beds: openBeds })}</span>
+          {gardenLevel < GARDEN_MAX_LEVEL ? (
+            <>
+              <span>{t("panel.gardenNext", { beds: gardenBedsOf(gardenLevel + 1) })}</span>
+              {costRow(nextCost)}
+              <button type="button" className={styles.small} disabled={!nextOk} onClick={() => onUse(site, "g", gardenLevel + 1)}>
+                {t("panel.upgrade")}
+              </button>
+              <small>{t("panel.fromStorage")}</small>
+            </>
+          ) : (
+            <b>{t("panel.gardenMax")}</b>
+          )}
+        </div>
+        <p className={styles.line}>{t("farm.panelInfo")}</p>
         <div className={styles.gardenTools}>
           {tools.map(([k, bit, em]) =>
             world.gtools & bit ? (
@@ -419,11 +442,11 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
           )}
         </div>
         <p className={styles.line}>
-          🌱 {seeds} · 💧 {water}
+          🌱 {seeds} · 💧 {water} · {t("farm.stats", { plant: stats.plant, water: stats.watered, harvest: stats.harvest, crops: stats.crops })}
         </p>
         <div className={styles.gardenCrops} role="group" aria-label={t("panel.gardenCrop")}>
           {(world.chapter >= HERB.unlockChapter ? [1, 2, 3, GARDEN.herbCrop] : [1, 2, 3]).map((c) => (
-            <button key={c} type="button" className={crop === c ? styles.primary : styles.small} aria-pressed={crop === c} onClick={() => setCrop(c)}>
+            <button key={c} type="button" className={world.farm.crop === c ? styles.primary : styles.small} aria-pressed={world.farm.crop === c} onClick={() => { world.farm.crop = c; setCrop(c); }}>
               {RES_EMOJI[GARDEN.crop[c]]} {t(`res.${GARDEN.crop[c]}`)}
             </button>
           ))}
@@ -431,33 +454,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
             📦 {t("panel.gardenSeedBox")}
           </button>
         </div>
-        <div className={styles.beds}>
-          {world.beds.map((b, i) => {
-            const st = world.bedStageOf(i, nowMs || performance.now());
-            const wet = world.bedWet(i, nowMs || performance.now());
-            const [label, op, arg, on] = !b.soil
-              ? ["⛏️", "T", undefined, !!(world.gtools & 1)]
-              : !b.c
-                ? ["🌱", "S", crop, seeds > 0]
-                : st >= 4
-                  ? ["🧺", "V", undefined, true]
-                  : ["💧", "A", undefined, !!(world.gtools & 2) && water > 0];
-            return (
-              <button
-                key={i}
-                type="button"
-                className={`${styles.bed} ${wet ? styles.bedWet : ""}`}
-                disabled={!on}
-                aria-label={t("panel.gardenBed", { n: i + 1 })}
-                onClick={() => (arg === undefined ? onUse(site, op as string, i) : onUse(site, op as string, i, arg as number))}
-              >
-                <span aria-hidden>{b.c ? (st >= 4 ? RES_EMOJI[GARDEN.crop[b.c]] : ["", "·", "🌿", "🌱"][st] || "·") : b.soil ? "▫️" : "▪️"}</span>
-                <small>{label}</small>
-              </button>
-            );
-          })}
-        </div>
-        <small className={styles.dim}>{t("panel.gardenHint")}</small>
+        <small className={styles.dim}>{t("farm.panelHint")}</small>
       </>
     );
   };
