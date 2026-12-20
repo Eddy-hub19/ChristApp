@@ -3707,6 +3707,35 @@
       "limit": "Kingdom limit reached"
     },
     "chapters": {
+      "map": {
+        "aria": "Kingdom story map",
+        "chaptersDone": "{done} of {total} complete",
+        "withPartner": "With {name}",
+        "alone": "Waiting for a partner",
+        "solo": "Solo kingdom",
+        "room": "Kingdom",
+        "recenter": "Go to current chapter",
+        "collapse": "Collapse panel",
+        "expand": "Expand panel",
+        "chapterN": "Chapter {n}",
+        "status": {
+          "done": "Completed",
+          "current": "Current chapter",
+          "closed": "Locked"
+        },
+        "unlock": "Opens after you finish chapter {n}",
+        "tasks": "Tasks",
+        "wins": "Victories",
+        "built": "Built",
+        "lands": "Territories opened",
+        "reward": "Reward",
+        "continue": "Continue game",
+        "noProgress": "Task progress is shown in the game.",
+        "frontier": "The road continues",
+        "frontierText": "You are on chapter {n}: {name}. The road leads across the sea: new territories will appear on the map later.",
+        "finishedTitle": "Campaign complete",
+        "finishedText": "All available chapters are complete. New territories will appear on the map later."
+      },
       "open": "Chapters",
       "title": "Chapters",
       "sub": "Stages of growing the kingdom (more are coming)",

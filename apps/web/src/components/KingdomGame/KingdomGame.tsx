@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Castle, Crown, Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
+import { Castle, Crown, Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Plus, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { getAuthToken } from "@/lib/auth";
@@ -46,6 +46,7 @@ import { activeAudioSources, disposeSound, playSfx, soundSettings, unlockSound, 
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
+import KingdomCampaignMap from "./campaign/KingdomCampaignMap";
 import { KingdomStashHost, type StashApi } from "./KingdomStash";
 import { playGearAt } from "./kingdomChestSound";
 import KingdomCampPanel from "./KingdomCampPanel";
@@ -262,6 +263,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [list, setList] = useState<KingdomList | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
+  const [chapterRoom, setChapterRoom] = useState<string>("");
+  const [mapSkins, setMapSkins] = useState<{ me: number; partner: number | null }>({ me: 0, partner: null });
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [soloMode, setSoloMode] = useState(false);
@@ -1220,7 +1223,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   };
 
   const errorText = error ? t(`error.${error}`) : null;
-  const chapterNow = phase === "playing" ? hud.chapter : (list?.rooms[0]?.chapter ?? 1);
 
   const chapterDef = CHAPTERS[Math.min(hud.chapter, CAMPAIGN_DONE) - 1];
   const campaignDone = hud.chapter >= CAMPAIGN_DONE;
@@ -1393,6 +1395,13 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   };
   const copyInvite = async (code: string) => {
     flash((await copyText(inviteOf(code))) ? t("share.copied") : t("share.failed"));
+  };
+  /** Открывает карту глав; облики овечек читаем из мира один раз при открытии. */
+  const openChapters = () => {
+    const w = worldRef.current;
+    const other = w?.players.find((p) => p && p.slot !== w.you);
+    setMapSkins({ me: w?.me?.skin ?? skin, partner: other ? other.skin : null });
+    setScreen("chapters");
   };
   const atLimit = !!list && list.rooms.length >= list.limit;
   const total = CAMPAIGN_DONE - 1;
@@ -1611,7 +1620,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>
 
           <div className={styles.lobbyLinks}>
-            <button type="button" className={styles.linkBtn} onClick={() => setScreen("chapters")}>
+            <button type="button" className={styles.linkBtn} onClick={openChapters}>
               <BookOpen size={16} /> {t("chapters.open")}
             </button>
             <button type="button" className={styles.linkBtn} onClick={() => guideRef.current?.showModal()}>
@@ -1652,52 +1661,33 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     </div>
   );
 
-  const chapters = (
-    <div className={styles.lobbyWrap}>
-      <div className={styles.lobbyCard}>
-        <div className={styles.lobbyHead}>
-          <div>
-            <h2>{t("chapters.title")}</h2>
-            <p className={styles.tagline}>{t("chapters.sub")}</p>
-          </div>
-          <button type="button" className={styles.iconBtn} onClick={() => setScreen(phase === "playing" ? "world" : "lobby")} aria-label={t("back")}>
-            <X size={20} />
-          </button>
-        </div>
-        <ol className={styles.chapterList}>
-          {CHAPTERS.map((c) => {
-            const isDone = c.id < chapterNow;
-            const current = c.id === chapterNow;
-            const state = isDone ? "done" : current ? "current" : "locked";
-            return (
-              <li key={c.id} className={`${styles.chapter} ${styles[`ch_${state}`]}`}>
-                <span className={styles.chNum}>{isDone ? <Check size={16} /> : state === "locked" ? <Lock size={14} /> : c.id}</span>
-                <div className={styles.chBody}>
-                  <b>{t(`chapters.list.${c.id}.title`)}</b>
-                  <span>{t(`chapters.list.${c.id}.goal`)}</span>
-                  {state === "done" ? <em>{t("chapters.doneMark")}</em> : null}
-                  {state === "locked" ? <em>{t("chapters.locked")}</em> : null}
-                  {state === "current" && screen === "chapters" && phase === "playing" ? (
-                    <ul className={styles.chGoals}>
-                      {c.goals.map((g, i) => (
-                        <li key={i} className={hud.goals[i]?.done ? styles.goalDone : ""}>
-                          {hud.goals[i]?.done ? <Check size={12} /> : <span className={styles.dot} />} {goalLabel(g)} · {hud.goals[i]?.have ?? 0}/{hud.goals[i]?.need ?? 0}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-                <span className={styles.chReward}>
-                  <RubyIcon size="1em" />+{c.rubies}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-        <p className={styles.note}>{t("chapters.after")}</p>
-      </div>
-    </div>
-  );
+  const chaptersRoom = list?.rooms.find((r) => r.code === chapterRoom) ?? list?.rooms[0];
+  const chapters = (() => {
+    const playing = phase === "playing";
+    const coop = playing ? !soloMode : chaptersRoom?.mode === "coop";
+    return (
+      <KingdomCampaignMap
+        key={playing ? `in:${roomCode}` : `lobby:${chaptersRoom?.code ?? ""}`}
+        current={playing ? hud.chapter : (chaptersRoom?.chapter ?? 1)}
+        mode={coop ? "coop" : "solo"}
+        partnerName={playing ? hud.partnerName || null : (chaptersRoom?.partner ?? null)}
+        mySkin={playing ? mapSkins.me : skin}
+        partnerSkin={playing ? mapSkins.partner : null}
+        goalProgress={playing ? hud.goals : null}
+        goalLabel={goalLabel}
+        seenKey={(playing ? roomCode : chaptersRoom?.code) ? `kingdom.mapseen.${playing ? roomCode : chaptersRoom?.code}` : undefined}
+        rooms={playing ? undefined : list?.rooms}
+        roomCode={chaptersRoom?.code}
+        onSelectRoom={setChapterRoom}
+        onContinue={() => {
+          if (playing) setScreen("world");
+          else if (chaptersRoom) resume(chaptersRoom.code);
+          else setScreen("lobby");
+        }}
+        onClose={() => setScreen(playing ? "world" : "lobby")}
+      />
+    );
+  })();
 
   /** Панель здания или костра перекрывает низ экрана: контекстные действия прячем, чтобы кнопки не лезли поверх неё. */
   const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0) || (henOpen && hud.henNear) || (stash !== null && panelSite === null);
@@ -1899,7 +1889,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <span aria-hidden>💬</span>
             {!chatOpen && hud.chatOther > chatSeen ? <i className={styles.chatDot} aria-label={t("chat.unread", { n: hud.chatOther - chatSeen })}>{Math.min(9, hud.chatOther - chatSeen)}</i> : null}
           </button>
-          <button type="button" className={styles.hudBtn} onClick={() => setScreen("chapters")} aria-label={t("chapters.open")}>
+          <button type="button" className={styles.hudBtn} onClick={openChapters} aria-label={t("chapters.open")}>
             <BookOpen size={17} />
           </button>
         </div>
