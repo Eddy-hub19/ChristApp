@@ -191,12 +191,26 @@ function serviceWorkerConnectSrc(): string {
 const allowedDevOrigins = computeAllowedDevOrigins();
 const workspaceRoot = path.resolve(__dirname, "../..");
 
+const fluriAliases: Record<string, string> = {
+  "@fluritheme/fluri-react": "./node_modules/@fluritheme/fluri-react/dist/index.js",
+  "@fluritheme/fluri": "./node_modules/@fluritheme/fluri/dist/index.js",
+};
+
 const nextConfig: NextConfig = {
   ...(process.env.NEXT_OUTPUT === "standalone"
     ? { output: "standalone" as const }
     : {}),
   turbopack: {
     root: workspaceRoot,
+    resolveAlias: fluriAliases,
+  },
+  /** Пакеты fluri экспортируют только условие "import": без алиаса webpack-dev падает с "Package path . is not exported". */
+  webpack(config) {
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      ...Object.fromEntries(Object.entries(fluriAliases).map(([k, v]) => [`${k}$`, path.resolve(__dirname, v)])),
+    };
+    return config;
   },
   env: {
     NEXT_PUBLIC_BUILD_SHA: BUILD_SHA,
