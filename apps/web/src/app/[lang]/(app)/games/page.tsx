@@ -110,6 +110,7 @@ export default function GamesPage() {
           </span>
           <span className={styles.cta}>{t("kingdom.cta")}</span>
         </Link>
+        <div className={styles.tiles}>
         <button type="button" className={styles.card} onClick={() => setSoloGame("puzzle")}>
           <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
             <GameIcon game="puzzle" size={72} />
@@ -150,6 +151,7 @@ export default function GamesPage() {
           </span>
           <span className={styles.cta}>{t("doodle.cta")}</span>
         </button>
+        </div>
       </div>
 
       <Sheet open={guessChoice} onClose={() => setGuessChoice(false)} title={t("guess.chooseTitle")}>

@@ -4,7 +4,6 @@
   gap: 16px;
   padding: max(16px, env(safe-area-inset-top, 0px)) 16px 16px;
   color: var(--foreground);
-  background: var(--page-surface, var(--background));
 }
 
 .header {
@@ -47,6 +46,40 @@
 .cards {
   display: grid;
   gap: 12px;
+}
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  .card {
+    flex: 1 1 calc(50% - 6px);
+    min-width: 0;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    text-align: center;
+    padding: 12px;
+  }
+  .art {
+    width: 72px;
+  }
+  .cardBody {
+    flex: 1 1 auto;
+    align-items: center;
+  }
+  .cardTitle {
+    font-size: 16px;
+  }
+  .cardDesc {
+    font-size: 12px;
+  }
+  .cta {
+    width: 100%;
+    padding: 7px 10px;
+    text-align: center;
+  }
 }
 
 .card {
@@ -174,16 +207,57 @@
   color: var(--foreground);
 }
 
+@media (max-width: 500px) {
+  .tiles {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 10px;
+
+    .card {
+      flex: none;
+      flex-direction: row;
+      flex-wrap: nowrap;
+      justify-content: flex-start;
+      text-align: left;
+      gap: 12px;
+      padding: 10px 12px;
+    }
+    .art {
+      width: 64px;
+    }
+    .cardBody {
+      flex: 1;
+      align-items: flex-start;
+    }
+    .cta {
+      width: auto;
+      padding: 7px 14px;
+    }
+  }
+}
+
 @media (max-width: 520px) {
+  .cards {
+    gap: 10px;
+  }
   .card {
     flex-wrap: wrap;
-    padding: 12px 14px;
+    gap: 10px 12px;
+    padding: 10px 12px;
+    border-radius: 16px;
   }
   .art {
-    width: 96px;
+    width: 76px;
+  }
+  .cardTitle {
+    font-size: 16px;
+  }
+  .cardDesc {
+    font-size: 12px;
   }
   .cta {
     width: 100%;
+    padding: 7px 14px;
     text-align: center;
   }
 }
