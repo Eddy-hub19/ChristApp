@@ -39,6 +39,7 @@ import KingdomPortrait from "./KingdomPortrait";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
 import { MountainSound, playMountainAt } from "./kingdomMountainSound";
+import { SecretSound } from "./kingdomSecretSound";
 import { HenSound, playHenAt, playTradeSfx } from "./kingdomHenSound";
 import { AncientSound, playAncientAt } from "./kingdomAncientSound";
 import { TRADE_GOODS } from "./kingdomTrade";
@@ -106,6 +107,8 @@ interface Hud {
   boss: { type: number; hp: number; max: number; phase: number; hit: boolean; warded?: boolean } | null;
   /** Кнопка внутренней зоны (шахта): войти, выйти, осмотреть. */
   zoneBtn: { kind: "enter" | "exit" | "inspect"; zone: number; point: number } | null;
+  /** Алмазные врата: кнопка (осмотр/вставить ключ), рядом ли врата, ключи найдено/вставлено, флаги. */
+  gate: { btn: "look" | "put" | null; near: boolean; k: number; i: number; f: number };
   /** Рядом король курочек (можно открыть панель помощи) и id ближайшей сломанной постройки (-1 нет). */
   henNear: boolean;
   fixNear: number;
@@ -159,12 +162,12 @@ interface Hud {
 }
 
 const HUD0: Hud = {
-  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
   const now = performance.now();
-  if (w.beast && !w.beast.dyingAt && (w.beast.type !== 3 || w.mySection() === 5)) return { type: w.beast.type === 3 ? 4 : w.beast.type === 2 ? 3 : w.beast.type, hp: w.beast.hp, max: w.beast.maxHp, phase: w.beast.phase, warded: !!w.beast.wards, hit: now - w.beast.hitAt < 160 };
+  if (w.beast && !w.beast.dyingAt && (w.beast.type < 3 || w.beast.type === 4 || w.mySection() === 5)) return { type: w.beast.type === 4 ? 5 : w.beast.type === 3 ? 4 : w.beast.type === 2 ? 3 : w.beast.type, hp: w.beast.hp, max: w.beast.maxHp, phase: w.beast.phase, warded: !!w.beast.wards, hit: now - w.beast.hitAt < 160 };
   for (const wolf of w.wolves.values()) {
     if (wolf.kind !== "alpha" || wolf.hp <= 0) continue;
     const f = wolf.hp / Math.max(1, wolf.maxHp);
@@ -240,7 +243,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const wingsOn = w.vip && !!me?.wings && me.hp > 0;
   const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit && !w.carriedChest };
   const farm = { near: w.farmNear(), tool: w.farm.tool, crop: w.farm.crop, hold: w.farm.hold, blocked: w.farm.blocked, seeds: w.carriedOf("e"), water: w.carriedOf("q"), gt: w.gtools, herbs: w.chapter >= HERB.unlockChapter };
-  return { farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  return { farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -598,12 +601,17 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "beastWake") say(t(`toast.beastWake${n.type}`));
       else if (n.kind === "beastDown") say(t(`toast.beastDown${n.type}`));
       else if (n.kind === "beastReset") say(t("toast.beastReset"));
-      else if (n.kind === "beastPhase") say(t(n.type === 3 ? `toast.guardianPhase${n.phase}` : n.type === 0 ? "toast.beastPhase0" : n.type === 2 ? "toast.beastPhaseCave" : `toast.beastPhase${n.phase}`));
-      else if (n.kind === "zoneEnter") say(t("toast.zoneEnter"));
+      else if (n.kind === "beastPhase") say(t(n.type === 4 ? `toast.diamondPhase${n.phase}` : n.type === 3 ? `toast.guardianPhase${n.phase}` : n.type === 0 ? "toast.beastPhase0" : n.type === 2 ? "toast.beastPhaseCave" : `toast.beastPhase${n.phase}`));
+      else if (n.kind === "zoneEnter") say(t(n.zone === 2 ? "toast.sanctumEnter" : "toast.zoneEnter"));
       else if (n.kind === "zoneExit") say(t("toast.zoneExit"));
       else if (n.kind === "sectionOpen") say(t("toast.sectionOpen"));
-      else if (n.kind === "pointSeen") say(t(`interior.${n.zone === 1 ? "temple" : "mine"}.point${n.point}`));
+      else if (n.kind === "pointSeen") say(t(`interior.${n.zone === 2 ? "sanctum" : n.zone === 1 ? "temple" : "mine"}.point${n.point}`));
       else if (n.kind === "mineOpened") say(t("toast.mineOpened"));
+      else if (n.kind === "keyFound") say(t(n.mine ? "secret.keyFound" : "secret.keyFoundPartner", { name: t(n.bit === 1 ? "secret.keyTree" : n.bit === 2 ? "secret.keyRiver" : "secret.keyStone") }));
+      else if (n.kind === "gatePut") say(t("secret.inserted"));
+      else if (n.kind === "gateOpened") say(t("secret.opened"));
+      else if (n.kind === "secretWon") say(t("secret.won"));
+      else if (n.kind === "secretLoot") say(t("secret.loot"));
       else if (n.kind === "gateOpen") say(t("toast.gateOpen"));
       else if (n.kind === "courtReached") say(t("toast.courtReached"));
       else if (n.kind === "surrender") {
@@ -740,6 +748,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           else say(t("toast.partnerOut"));
         },
         onReward: (r) => {
+          if (r.secret) {
+            say(t("secret.lootRubies", { n: r.rubies }));
+            refreshWallet();
+            return;
+          }
           paidRef.current.set(r.chapter, r.rubies);
           worldRef.current?.claimed.add(r.chapter);
           setDone((d) => (d && d.chapter === r.chapter ? { ...d, rubies: r.rubies, claimed: r.rubies === 0 } : d));
@@ -863,6 +876,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     const mountainSound = new MountainSound();
     const ancientSound = new AncientSound();
     const henSound = new HenSound();
+    const secretSound = new SecretSound();
     let raf = 0;
     let lastHud = 0;
     let lastAudio = 0;
@@ -894,6 +908,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         mountainSound.update(w, now);
         ancientSound.update(w, now);
         henSound.update(w, now);
+        secretSound.update(w, now);
       }
       renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality] });
       if (now - lastHud >= 200) {
@@ -943,6 +958,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       mountainSound.dispose();
       ancientSound.dispose();
       henSound.dispose();
+      secretSound.dispose();
       disposeSound();
       renderer.dispose();
       releaseBackdrop();
@@ -1897,7 +1913,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </div>
             ) : null}
           </div>
-          {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t("hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
+          {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : hud.boss.type === 5 ? "hud.boss.diamond" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t(hud.boss.type === 5 ? "hud.boss.crystalBarrier" : "hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
         </div>
 
         <div className={styles.rightCol}>
@@ -2121,6 +2137,26 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 <span>{t(hud.freeMode === 2 ? "hud.openGate" : "hud.freeCells")}</span>
               </button>
             ) : null}
+            {hud.gate.near && !(hud.gate.f & 1) ? (
+              <div className={styles.gatePanel} role="status" aria-live="polite" onPointerDown={(e) => e.stopPropagation()}>
+                <strong>{t("secret.title")}</strong>
+                <span className={styles.gateKeys} aria-label={t("secret.progress", { n: [1, 2, 4].filter((b) => hud.gate.k & b).length })}>
+                  {[1, 2, 4].map((b) => (
+                    <i key={b} className={`${hud.gate.i & b ? styles.keyIn : hud.gate.k & b ? styles.keyHave : ""}`} aria-hidden>
+                      💎
+                    </i>
+                  ))}
+                  <b>{t("secret.progress", { n: [1, 2, 4].filter((b) => hud.gate.k & b).length })}</b>
+                </span>
+                <small>{hud.gate.f & 2 || hud.gate.k ? t("secret.firstText") : t("secret.hint")}</small>
+              </div>
+            ) : null}
+            {hud.gate.btn ? (
+              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.secretGate(hud.gate.btn === "put" ? "put" : "look"); }}>
+                <span aria-hidden>{hud.gate.btn === "put" ? "🗝️" : "🔍"}</span>
+                <span>{t(hud.gate.btn === "put" ? "secret.put" : "secret.look")}</span>
+              </button>
+            ) : null}
             {hud.zoneBtn ? (
               <button
                 type="button"
@@ -2135,7 +2171,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 }}
               >
                 <span aria-hidden>{hud.zoneBtn.kind === "inspect" ? "🔍" : hud.zoneBtn.kind === "enter" ? "⛏️" : "🚪"}</span>
-                <span>{t(hud.zoneBtn.zone === 1 && hud.zoneBtn.kind === "enter" ? "hud.zone.templeEnter" :
+                <span>{t(hud.zoneBtn.zone === 2 && hud.zoneBtn.kind === "enter" ? "hud.zone.sanctumEnter" : hud.zoneBtn.zone === 1 && hud.zoneBtn.kind === "enter" ? "hud.zone.templeEnter" :
                   hud.zoneBtn.point >= 19 && hud.zoneBtn.point <= 21 ? "hud.zone.ward" :
                   hud.zoneBtn.point === 22 ? "hud.zone.crown" :
                   hud.zoneBtn.point === 23 ? "hud.zone.armor" : `hud.zone.${hud.zoneBtn.kind}`)}</span>

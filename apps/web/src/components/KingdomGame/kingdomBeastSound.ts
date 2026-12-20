@@ -4,7 +4,7 @@ import { cave, zoneReverb } from "./kingdomMountainSound";
 import { playSynth, sample, audioReady, soundSettings, type Sfx } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
 
-export type BeastSfx = "guardianWake" | "guardianWindup" | "guardianImpact" | "guardianWard" | "bearRoar" | "bearStep" | "bearSwipe" | "bearSlam" | "kingLaugh" | "kingRoar" | "kingStep" | "kingSlash" | "kingDash" | "kingTrap" | "kingThrow" | "foxShield" | "archerShot" | "gateOpen" | "cageOpen" | "torch" | "caveRoar" | "caveStep" | "caveSwipe" | "caveCharge" | "rockWarn" | "rockfall" | "zoneEnter" | "inspect" | "ratBite" | "ratHurt" | "batBite" | "batHurt" | "batScreech";
+export type BeastSfx = "guardianWake" | "guardianWindup" | "guardianImpact" | "guardianWard" | "bearRoar" | "bearStep" | "bearSwipe" | "bearSlam" | "kingLaugh" | "kingRoar" | "kingStep" | "kingSlash" | "kingDash" | "kingTrap" | "kingThrow" | "foxShield" | "archerShot" | "gateOpen" | "cageOpen" | "torch" | "caveRoar" | "caveStep" | "caveSwipe" | "caveCharge" | "rockWarn" | "rockfall" | "zoneEnter" | "inspect" | "ratBite" | "ratHurt" | "batBite" | "batHurt" | "batScreech" | "keyFound" | "gateSocket" | "gateRumble" | "crystalHit" | "crystalBreak";
 /** Дальность слышимости и минимальная пауза между одинаковыми звуками (мс). */
 const SPEC: Record<BeastSfx, { range: number; gap: number; vol: number }> = {
   guardianWake: { range: 1200, gap: 420, vol: 0.84 },
@@ -40,6 +40,11 @@ const SPEC: Record<BeastSfx, { range: number; gap: number; vol: number }> = {
   batBite: { range: 500, gap: 120, vol: 0.5 },
   batHurt: { range: 500, gap: 80, vol: 0.5 },
   batScreech: { range: 600, gap: 200, vol: 0.45 },
+  keyFound: { range: 2200, gap: 400, vol: 0.9 },
+  gateSocket: { range: 1200, gap: 200, vol: 0.8 },
+  gateRumble: { range: 2600, gap: 1200, vol: 1 },
+  crystalHit: { range: 900, gap: 90, vol: 0.55 },
+  crystalBreak: { range: 1300, gap: 150, vol: 0.9 },
 };
 const last: Partial<Record<BeastSfx, number>> = {};
 
@@ -87,6 +92,31 @@ function hiss(c: AudioContext, out: AudioNode, kind: BiquadFilterType, freq: num
 
 function draw(name: BeastSfx, c: AudioContext, out: AudioNode) {
   switch (name) {
+    case "keyFound":
+      // чистый хрустальный аккорд, поднимающийся вверх
+      for (const [i, f] of [660, 880, 1320, 1760].entries()) tone(c, out, "sine", f, f * 1.01, 0.28, 0.01, 0.9, i * 0.09);
+      tone(c, out, "triangle", 330, 330, 0.12, 0.05, 1.2);
+      hiss(c, out, "highpass", 5200, 0.05, 0.02, 0.7, 0.05);
+      break;
+    case "gateSocket":
+      tone(c, out, "sine", 120, 60, 0.6, 0.004, 0.3);
+      hiss(c, out, "bandpass", 1800, 0.2, 0.004, 0.14, 0, 3);
+      tone(c, out, "sine", 990, 990, 0.2, 0.01, 0.8, 0.12);
+      break;
+    case "gateRumble":
+      tone(c, out, "sawtooth", 48, 30, 0.5, 0.4, 2.4, 0, 5);
+      hiss(c, out, "lowpass", 220, 0.55, 0.3, 2.2);
+      tone(c, out, "sine", 72, 36, 0.6, 1.2, 1.2, 0.8);
+      break;
+    case "crystalHit":
+      tone(c, out, "sine", 1400, 1000, 0.22, 0.002, 0.25);
+      tone(c, out, "triangle", 2100, 1500, 0.1, 0.002, 0.3, 0.02);
+      break;
+    case "crystalBreak":
+      hiss(c, out, "highpass", 3400, 0.4, 0.002, 0.4);
+      tone(c, out, "sine", 1800, 400, 0.25, 0.002, 0.5);
+      tone(c, out, "sine", 90, 40, 0.5, 0.004, 0.3);
+      break;
     case "guardianWake":
       tone(c, out, "triangle", 82, 43, 0.72, 0.05, 0.64);
       tone(c, out, "sine", 311, 155, 0.3, 0.09, 0.72, 0.08);

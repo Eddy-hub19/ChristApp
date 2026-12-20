@@ -6,6 +6,7 @@
 import { TEMPLE_TRAPS, TEMPLE_BRIDGES, TEMPLE_PITS, ALTAR, BOSS_ARENA, TEMPLE_GUARDIAN, TEMPLE_WARD_FIRST, TEMPLE_BOSS_BIT, trapState, GOLD_SPOTS, ISO_X, ISO_Y, interiorWalk, insideRects, rng, type InteriorDef, type Rect } from "./kingdomMap";
 import { ell, flame, post, prism, poly, WOOD, type Piece, type Cols } from "./kingdomFort";
 import { mineProps } from "./kingdomMountain";
+import { drawSanctumFloor, sanctumLights, sanctumPieces } from "./kingdomSecret";
 import type { CaveMobView, KingdomWorld } from "./kingdomWorld";
 
 type XY = readonly [number, number];
@@ -156,6 +157,10 @@ const DRIPS: readonly (readonly [number, number, number, number])[] = [
 
 /** Пол открытых участков, рельсы, лужи и россыпь камешков. Рисуется до предметов. */
 export function drawMineFloor(c: CanvasRenderingContext2D, P: (x: number, y: number) => { X: number; Y: number }, z: number, world: KingdomWorld, def: InteriorDef, now: number) {
+  if (def.id === 2) {
+    drawSanctumFloor(c, P, z, world, def, now);
+    return;
+  }
   const rects = openRects(world, def);
   const quad = (r: Rect, fill: string) => poly(c, [P(r.x0, r.y0), P(r.x1, r.y0), P(r.x1, r.y1), P(r.x0, r.y1)], fill);
   for (const r of rects) quad(r, def.id === 1 ? "#464345" : "#34302b");
@@ -704,6 +709,7 @@ const cache = new Map<string, Piece[]>();
 export function zonePieces(world: KingdomWorld, def: InteriorDef): Piece[] {
   const mask = world.zones[def.id]?.[0] ?? 1;
   const key = `${def.id}:${mask}:${def.id === 1 ? ((world.zones[1]?.[1] ?? 0) & ((1 << 7) | (1 << 10) | (1 << 15))) : 0}`;
+  if (def.id === 2) return sanctumPieces(world, def);
   const hit = cache.get(key);
   if (hit) return hit;
   const out: Piece[] = [];
@@ -779,6 +785,7 @@ function templeLamps(def: InteriorDef, section: number) {
 
 /** Источники света зоны (кроме игроков): кристаллы открытых участков, лампы, выход. */
 export function zoneLights(world: KingdomWorld, def: InteriorDef): MineLight[] {
+  if (def.id === 2) return sanctumLights(world, def);
   const out: MineLight[] = [{ x: def.exit.x + 4, y: def.exit.y, r: 170, k: 0.9, tint: "rgba(255,240,190,0.22)" }];
   if (def.id === 1) {
     for (const sec of def.sections) {

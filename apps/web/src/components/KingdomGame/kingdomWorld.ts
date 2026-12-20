@@ -118,6 +118,7 @@ import {
   GUARD_HP,
   RESIDENT_POS,
   residentPos,
+  SECRET,
   guardPatrol,
   structMaxOf,
   wolfKindOf,
@@ -277,6 +278,8 @@ export interface WelcomeMsg {
   tr?: number[];
   /** Интерьерные зоны: [маска открытых участков, маска осмотренных точек] по зонам. */
   zn?: number[][];
+  /** Секретная ветка «Алмазные врата»: [найденные ключи, вставленные, флаги: 1 открыты, 2 осмотрены, 4 хранитель побеждён, 8 сундук вскрыт]. */
+  sx?: number[];
   /** Пещерные противники шахты [id, вид, x, y, hp, угол°, режим]. */
   cm?: number[][];
   /** Сюжет главы 15: 0 не начат, 2 налёт лисиц идёт, 3 завершён. */
@@ -563,13 +566,25 @@ export interface CaveMobView {
   biteAt: number;
   swoopAt: number;
   walk: number;
+  /** Наибольшее здоровье, которое мы видели (для полоски энергокристалла). */
+  maxHp?: number;
 }
 
 /** Сюжетный зверь: 0 медведь, 1 король лисиц. `x/y` сглажены, `tx/ty` - позиция сервера. `atk` - текущая атака (код как в событии `Ya`), `dyingAt` - когда побеждён. */
+/** Анимации секретной ветки: времена в шкале кадра. */
+export interface SecretFx {
+  openAt: number;
+  putAt: Record<number, number>;
+  hit: Record<number, { at: number; left: number; max: number }>;
+  key: { slot: number; bit: number; at: number; x: number; y: number } | null;
+  lootAt: number;
+  winAt: number;
+}
+
 export interface BeastView {
   id: number;
   /** 0 лесной медведь, 1 король лисиц, 2 пещерный медведь. */
-  type: 0 | 1 | 2 | 3;
+  type: 0 | 1 | 2 | 3 | 4;
   x: number;
   y: number;
   tx: number;
@@ -693,6 +708,13 @@ export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: num
   | { kind: "sectionOpen"; zone: number; section: number }
   | { kind: "pointSeen"; zone: number; point: number }
   | { kind: "mineOpened" }
+  | { kind: "keyFound"; bit: number; mine: boolean }
+  | { kind: "gateLook" }
+  | { kind: "gatePut"; bit: number }
+  | { kind: "gateOpened" }
+  | { kind: "secretWon" }
+  | { kind: "secretLoot" }
+  | { kind: "secretBlocked" }
   | { kind: "henGave"; slot: number; res: number; n: number }
   | { kind: "henFixStart"; id: number }
   | { kind: "henFixed"; id: number }
@@ -1321,6 +1343,8 @@ export class KingdomWorld {
     this.claimed = new Set(w.claimed ?? []);
     this.speed = w.speed || PLAYER_SPEED;
     this.zones = INTERIORS.map((d, i) => this.cleanZoneRow(d.id, w.zn?.[i]));
+    this.secret = { k: (w.sx?.[0] ?? 0) & 7, i: (w.sx?.[1] ?? 0) & 7, f: (w.sx?.[2] ?? 0) & 15 };
+    if (this.secret.f & 1) this.zones[SECRET.sanctum][0] |= 2;
     this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (w.fort ?? 0) & 2 ? true : false, this.zones);
     for (const p of w.players) this.ensurePlayer(p.i, p.name, p.skin, p.online, p.body ?? 0);
     for (const r of w.snap) this.applyPlayerRow(r, null);
@@ -1970,7 +1994,7 @@ export class KingdomWorld {
       b.ang = ang;
       b.engaged = r[8] === 1;
       b.wards = r[9] ?? 0;
-    } else this.beast = { id: r[0], type: r[1] === 3 ? 3 : r[1] === 2 ? 2 : r[1] === 1 ? 1 : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], maxHp: r[5], phase: r[6], ang, engaged: r[8] === 1, wards: r[9] ?? 0, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
+    } else this.beast = { id: r[0], type: r[1] === 4 ? 4 : r[1] === 3 ? 3 : r[1] === 2 ? 2 : r[1] === 1 ? 1 : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], maxHp: r[5], phase: r[6], ang, engaged: r[8] === 1, wards: r[9] ?? 0, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
   }
 
   private applyCartPose(pose: CartPose, st: number): CartView {
@@ -2001,7 +2025,7 @@ export class KingdomWorld {
     const def = INTERIORS[zone];
     const a = Array.isArray(raw) ? raw : [];
     const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.trunc(v) : 0);
-    let open = (num(a[0]) & ((1 << def.sections.length) - 1)) | 1;
+    let open = (num(a[0]) & ((1 << def.sections.length) - 1)) | 1 | (def.needs === "gateOpen" ? num(a[0]) & 2 : 0);
     for (let i = 1; i < def.sections.length; i++) if (((open >> i) & 1) && !((open >> (i - 1)) & 1)) open &= ~(1 << i);
     return [open, num(a[1]) & ((1 << def.points.length) - 1)];
   }
@@ -2016,9 +2040,10 @@ export class KingdomWorld {
         m.tx = r[2];
         m.ty = r[3];
         m.hp = r[4];
+        m.maxHp = Math.max(m.maxHp ?? 0, r[4]);
         m.ang = (r[5] * Math.PI) / 180;
         m.mode = r[6];
-      } else this.caveMobs.set(r[0], { id: r[0], kind: r[1] >= 0 && r[1] <= 3 ? r[1] : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], ang: (r[5] * Math.PI) / 180, mode: r[6], hitAt: -1e9, biteAt: -1e9, swoopAt: -1e9, walk: 0 });
+      } else this.caveMobs.set(r[0], { id: r[0], kind: r[1] >= 0 && r[1] <= 6 ? r[1] : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], ang: (r[5] * Math.PI) / 180, mode: r[6], hitAt: -1e9, biteAt: -1e9, swoopAt: -1e9, walk: 0, maxHp: r[4] });
       void now;
     }
     for (const id of [...this.caveMobs.keys()]) if (!seen.has(id)) this.caveMobs.delete(id);
@@ -2026,6 +2051,45 @@ export class KingdomWorld {
 
   templeReserve = 0;
   guardianWave: { x: number; y: number; at: number; ang: number } | null = null;
+
+  // ---- секретная ветка «Алмазные врата»
+  /** Найденные ключи, вставленные в гнёзда (биты 1 дерево, 2 река, 4 камень) и флаги (1 открыты, 2 осмотрены, 4 хранитель побеждён, 8 сундук вскрыт). */
+  secret = { k: 0, i: 0, f: 0 };
+  /** Анимации (время `now`, мс): открытие врат, вставка ключей по битам, удары по объектам, ключ над овечкой. */
+  secretFx: SecretFx = { openAt: 0, putAt: {}, hit: {}, key: null, lootAt: 0, winAt: 0 };
+  get secretOpen(): boolean {
+    return (this.secret.f & 1) !== 0;
+  }
+  get secretMet(): boolean {
+    return (this.secret.f & 2) !== 0 || this.secret.k > 0;
+  }
+  get secretWon(): boolean {
+    return (this.secret.f & 4) !== 0;
+  }
+  get secretClaimed(): boolean {
+    return (this.secret.f & 8) !== 0;
+  }
+  /** Число найденных ключей (0..3) и вставленных в гнёзда. */
+  keysFound(): number {
+    return [1, 2, 4].filter((b) => this.secret.k & b).length;
+  }
+  keysPlaced(): number {
+    return [1, 2, 4].filter((b) => this.secret.i & b).length;
+  }
+  /** Кнопка врат: осмотреть (первый раз), вставить найденный ключ, войти (открыты). Нет - рядом нет врат. */
+  gateButton(): "look" | "put" | null {
+    const p = this.me;
+    if (!p || p.hp <= 0 || p.boat || p.cart || p.flying || interiorAt(p.x, p.y) >= 0) return null;
+    if (Math.hypot(p.x - SECRET.gate.x, p.y - SECRET.gate.y) > SECRET.reach + SECRET.gate.r) return null;
+    if (this.secretOpen) return null;
+    if (this.secret.k & ~this.secret.i) return "put";
+    return this.secretMet ? null : "look";
+  }
+  /** Врата рядом (панель прогресса). */
+  nearGate(): boolean {
+    const p = this.me;
+    return !!p && p.hp > 0 && !p.boat && interiorAt(p.x, p.y) < 0 && Math.hypot(p.x - SECRET.gate.x, p.y - SECRET.gate.y) <= SECRET.reach + SECRET.gate.r + 60;
+  }
   guardianCracks: { x: number; y: number; until: number }[] = [];
   guardianRocks: { x: number; y: number; until: number }[] = [];
 
@@ -2059,7 +2123,7 @@ export class KingdomWorld {
     if (here < 0) {
       if (p.cart || p.flying) return null;
       for (const d of INTERIORS) {
-        if (this.chapter < d.chapter || (d.needs === "templeOpen" && !this.templeOpen)) continue;
+        if (this.chapter < d.chapter || (d.needs === "templeOpen" && !this.templeOpen) || (d.needs === "gateOpen" && !this.secretOpen)) continue;
         if (Math.hypot(p.x - d.entrance.x, p.y - d.entrance.y) <= d.entrance.r + d.reach) return { kind: "enter", zone: d.id, point: -1 };
       }
       return null;
@@ -2849,8 +2913,8 @@ export class KingdomWorld {
         if (this.cones.length > 4) this.cones.shift();
         break;
       case "Yw":
-        this.beast = { id: -1, type: e[1] === 3 ? 3 : e[1] === 2 ? 2 : e[1] === 1 ? 1 : 0, x: e[2] as number, y: e[3] as number, tx: e[2] as number, ty: e[3] as number, hp: e[4] as number, maxHp: e[4] as number, phase: 1, ang: Math.PI / 2, engaged: false, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
-        this.onBeastSfx?.(e[1] === 3 ? "guardianWake" : (e[1] as number) === 0 ? "bearRoar" : (e[1] as number) === 2 ? "caveRoar" : "kingLaugh", e[2] as number, e[3] as number);
+        this.beast = { id: -1, type: e[1] === 4 ? 4 : e[1] === 3 ? 3 : e[1] === 2 ? 2 : e[1] === 1 ? 1 : 0, x: e[2] as number, y: e[3] as number, tx: e[2] as number, ty: e[3] as number, hp: e[4] as number, maxHp: e[4] as number, phase: 1, ang: Math.PI / 2, engaged: false, atk: null, hitAt: -1e9, phaseAt: -1e9, bornAt: now, dyingAt: 0, walk: 0 };
+        this.onBeastSfx?.((e[1] as number) >= 3 ? "guardianWake" : (e[1] as number) === 0 ? "bearRoar" : (e[1] as number) === 2 ? "caveRoar" : "kingLaugh", e[2] as number, e[3] as number);
         this.onNote?.({ kind: "beastWake", type: e[1] as number });
         break;
       case "Ya": {
@@ -2870,18 +2934,18 @@ export class KingdomWorld {
       case "Yp":
         if (this.beast) {
           this.beast.phaseAt = now;
-          this.onBeastSfx?.(this.beast.type === 3 ? "guardianWake" : this.beast.type === 0 ? "bearRoar" : this.beast.type === 2 ? "caveRoar" : "kingRoar", this.beast.x, this.beast.y);
+          this.onBeastSfx?.(this.beast.type >= 3 ? "guardianWake" : this.beast.type === 0 ? "bearRoar" : this.beast.type === 2 ? "caveRoar" : "kingRoar", this.beast.x, this.beast.y);
         }
         this.onNote?.({ kind: "beastPhase", type: e[1] as number, phase: e[2] as number });
         break;
       case "Yk":
-        this.beasts |= 1 << (e[1] as number);
+        if (e[1] !== 4) this.beasts |= 1 << (e[1] as number);
         if (this.beast) {
           this.beast.dyingAt = now;
           this.beast.hp = 0;
         }
         this.foeShots.clear();
-        this.onBeastSfx?.(e[1] === 3 ? "guardianWake" : (e[1] as number) === 0 ? "bearRoar" : (e[1] as number) === 2 ? "caveRoar" : "kingRoar", e[2] as number, e[3] as number);
+        this.onBeastSfx?.((e[1] as number) >= 3 ? "guardianWake" : (e[1] as number) === 0 ? "bearRoar" : (e[1] as number) === 2 ? "caveRoar" : "kingRoar", e[2] as number, e[3] as number);
         this.onNote?.({ kind: "beastDown", type: e[1] as number });
         break;
       case "Yr":
@@ -2958,6 +3022,58 @@ export class KingdomWorld {
       case "Zb":
         this.onNote?.({ kind: "mineOpened" });
         break;
+      case "Xg": {
+        const [, k, i, f, extra] = e as number[];
+        const wasOpen = this.secretOpen;
+        this.secret = { k: k & 7, i: i & 7, f: f & 15 };
+        if (extra === 16) this.onNote?.({ kind: "gateLook" });
+        if (extra === 1 || extra === 2 || extra === 4) {
+          this.secretFx.putAt[extra] = now;
+          this.onBeastSfx?.("gateSocket", SECRET.gate.x, SECRET.gate.y);
+          this.onNote?.({ kind: "gatePut", bit: extra });
+        }
+        if (this.secretOpen && !wasOpen) {
+          this.secretFx.openAt = now;
+          this.zones[SECRET.sanctum][0] |= 2;
+          this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
+          this.onBeastSfx?.("gateRumble", SECRET.gate.x, SECRET.gate.y);
+          this.onNote?.({ kind: "gateOpened" });
+        }
+        if (extra === 32) {
+          this.secretFx.winAt = now;
+          this.onNote?.({ kind: "secretWon" });
+        }
+        break;
+      }
+      case "Xk": {
+        const [, slot, bit, x, y] = e as number[];
+        this.secretFx.key = { slot, bit, at: now, x, y };
+        this.onBeastSfx?.("keyFound", x, y);
+        for (let q = 0; q < 14; q++) this.pushFx({ kind: "chip", x, y, vx: (Math.random() - 0.5) * 170, vy: (Math.random() - 0.5) * 170, born: now, life: 900, code: "c", n: q });
+        this.pushFx({ kind: "ring", x, y, vx: 0, vy: 0, born: now, life: 800 });
+        this.onNote?.({ kind: "keyFound", bit, mine: slot === this.you });
+        break;
+      }
+      case "Xh": {
+        const [, slot, bit, left, max] = e as number[];
+        const o = bit === 1 ? SECRET.tree : bit === 4 ? SECRET.rock : null;
+        if (!o) break;
+        this.secretFx.hit[bit] = { at: now, left, max };
+        const p = this.players[slot];
+        if (p) this.startWork(p, bit === 1 ? 1 : 2, o.x, o.y, now);
+        for (let k = 0; k < 4; k++) this.pushFx({ kind: "chip", x: o.x, y: o.y, vx: (Math.random() - 0.5) * 110, vy: (Math.random() - 0.5) * 110, born: now, life: 520, code: bit === 1 ? "w" : "c", n: k });
+        const sfx = bit === 1 ? "chop" : "mine";
+        if (slot === this.you) this.onSfx?.(sfx);
+        else this.onSfxAt?.(sfx, o.x, o.y);
+        break;
+      }
+      case "Xw":
+        if (this.beast && this.beast.type === 4) this.beast.wards = Number(e[1]);
+        break;
+      case "Xr":
+        this.secretFx.lootAt = now;
+        this.onNote?.({ kind: "secretLoot" });
+        break;
       case "Tp":
         if (e[1] === this.you) this.onNote?.({ kind: "pointSeen", zone: TEMPLE_ZONE, point: Number(e[2]) });
         break;
@@ -2971,7 +3087,7 @@ export class KingdomWorld {
         break;
       }
       case "Tb":
-        if (this.beast?.type === 3) this.onBeastSfx?.("guardianWard", this.beast.x, this.beast.y);
+        if (this.beast && this.beast.type >= 3) this.onBeastSfx?.("guardianWard", this.beast.x, this.beast.y);
         break;
       case "Tc":
         this.guardianWave = null;
@@ -3011,7 +3127,10 @@ export class KingdomWorld {
         if (m) {
           m.hp = e[3] as number;
           m.hitAt = now;
-          if (m.kind >= 2) {
+          if (m.kind === 6) {
+            this.onBeastSfx?.("crystalHit", m.x, m.y);
+            for (let k = 0; k < 4; k++) this.pushFx({ kind: "chip", x: m.x, y: m.y, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, born: now, life: 480, code: "c", n: k });
+          } else if (m.kind >= 2) {
             this.onAncientSfx?.("guardHit", m.x, m.y);
             for (let k = 0; k < 4; k++) this.pushFx({ kind: "chip", x: m.x, y: m.y, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, born: now, life: 480, code: "s", n: k });
           } else this.onBeastSfx?.(m.kind === 1 ? "batHurt" : "ratHurt", m.x, m.y);
@@ -3019,7 +3138,10 @@ export class KingdomWorld {
         break;
       }
       case "Ck": {
-        if ((e[4] as number) >= 2) {
+        if ((e[4] as number) === 6) {
+          this.onBeastSfx?.("crystalBreak", e[2] as number, e[3] as number);
+          for (let k = 0; k < 10; k++) this.pushFx({ kind: "chip", x: e[2] as number, y: e[3] as number, vx: (Math.random() - 0.5) * 170, vy: (Math.random() - 0.5) * 170, born: now, life: 700, code: "c", n: k });
+        } else if ((e[4] as number) >= 2) {
           this.onAncientSfx?.("guardDown", e[2] as number, e[3] as number);
           for (let k = 0; k < 9; k++) this.pushFx({ kind: "chip", x: e[2] as number, y: e[3] as number, vx: (Math.random() - 0.5) * 150, vy: (Math.random() - 0.5) * 150, born: now, life: 640, code: "s", n: k });
           this.pushFx({ kind: "dust", x: e[2] as number, y: e[3] as number, vx: 0, vy: 0, born: now, life: 800, code: "s" });
@@ -3604,7 +3726,7 @@ export class KingdomWorld {
     const bear = type === 0;
     const sfx = this.onBeastSfx;
     if (!sfx) return;
-    if (type === 3) {
+    if (type >= 3) {
       sfx(code === 3 ? "guardianWake" : code === 9 ? "rockWarn" : "guardianWindup", x, y);
       if (code === 10 || code === 7 || code === 2) later("guardianImpact");
       return;
@@ -3682,7 +3804,7 @@ export class KingdomWorld {
           const step = Math.floor(b.walk / stride);
           if (step !== this.beastStep) {
             this.beastStep = step;
-            this.onBeastSfx?.(b.type === 3 ? "guardianImpact" : b.type === 0 ? "bearStep" : b.type === 2 ? "caveStep" : "kingStep", b.x, b.y);
+            this.onBeastSfx?.(b.type >= 3 ? "guardianImpact" : b.type === 0 ? "bearStep" : b.type === 2 ? "caveStep" : "kingStep", b.x, b.y);
           }
         }
         if (b.atk && now > b.atk.until + 400) b.atk = null;

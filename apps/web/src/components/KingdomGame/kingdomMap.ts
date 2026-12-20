@@ -84,7 +84,7 @@ export const WOLF_HP = 4;
 export const STORAGE_BONUS = 4;
 
 /** Любой ресурс, который можно носить и хранить на складе (первые четыре добываются с главы 1, остальные открываются главами). */
-export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g" | "u" | "e" | "v" | "t" | "d" | "l" | "n" | "j" | "m" | "x" | "z" | "H" | "Y" | "D" | "K" | "G" | "B";
+export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g" | "u" | "e" | "v" | "t" | "d" | "l" | "n" | "j" | "m" | "x" | "z" | "H" | "Y" | "D" | "K" | "G" | "B" | "M";
 /** Зеркало STORE_RES сервера: порядок и главы открытия. */
 export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "w", chapter: 1 },
@@ -118,6 +118,7 @@ export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "K", chapter: 26 },
   { code: "G", chapter: 27 },
   { code: "B", chapter: 27 },
+  { code: "M", chapter: 1 },
 ];
 export const WATER_CODE = "q";
 export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
@@ -126,7 +127,7 @@ export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
 /** Категории склада (зеркало сервера): код -> категория; новые коды без записи идут в «редкие». */
 export type StoreCategory = "build" | "food" | "plants" | "animal" | "rare" | "medicine" | "metal";
 export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "plants", "animal", "rare", "medicine", "metal"];
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build", H: "plants", Y: "medicine", D: "medicine", K: "medicine", G: "metal", B: "metal" };
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build", H: "plants", Y: "medicine", D: "medicine", K: "medicine", G: "metal", B: "metal", M: "rare" };
 export const categoryOf = (code: string): StoreCategory => STORE_CATEGORY[code] ?? "rare";
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
 export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66, apothecary: 66, townhall: 100, smelter: 72 };
@@ -547,6 +548,10 @@ export function generateMap(seed: number): GameMap {
   for (const s of SITES) {
     if (s.type !== "townhall") continue;
     for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < TOWNHALL_CLEAR) n.cleared = true;
+  }
+  for (const n of nodes) {
+    if (n.t === 0 && Math.hypot(n.x - SECRET.gate.x, n.y - SECRET.gate.y) < SECRET.clear.gate) n.cleared = true;
+    for (const o of [SECRET.tree, SECRET.rock]) if (n.t === o.territory && Math.hypot(n.x - o.x, n.y - o.y) < SECRET.clear.object) n.cleared = true;
   }
   return { seed, nodes };
 }
@@ -1358,6 +1363,7 @@ export function herbSpots(nodes: readonly { kind: string; x: number; y: number; 
       if (Math.hypot(b.x - x, b.y - y) < 60) return false;
     }
     if (Math.hypot(SPAWN.x - x, SPAWN.y - y) < 130) return false;
+    if (Math.hypot(SECRET.gate.x - x, SECRET.gate.y - y) < 110) return false;
     for (const m of mush) if (Math.hypot(m.x - x, m.y - y) < 50) return false;
     for (const o of out) if (Math.hypot(o.x - x, o.y - y) < 90) return false;
     for (const n of nodes) if (n.t === 0 && !n.cleared && Math.hypot(n.x - x, n.y - y) < 30) return false;
@@ -1538,7 +1544,7 @@ export interface InteriorDef {
   light: number;
   dark: number;
   reach: number;
-  needs?: "templeOpen";
+  needs?: "templeOpen" | "gateOpen";
 }
 export const INTERIOR_MAX = 8;
 export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
@@ -1648,7 +1654,63 @@ export const INTERIORS: readonly InteriorDef[] = [
     dark: 0.95,
     reach: 30,
   },
+  {
+    id: 2,
+    key: 'sanctum',
+    chapter: 1,
+    needs: 'gateOpen',
+    entrance: { x: 1380, y: 300, r: 70, out: { x: 1380, y: 380 } },
+    spawn: { x: 9460, y: 1055 },
+    exit: { x: 9426, y: 1055, r: 54 },
+    sections: [
+      { id: 0, walk: [{ x0: 9400, y0: 1000, x1: 9720, y1: 1110 }, { x0: 9700, y0: 880, x1: 10010, y1: 1230 }, { x0: 9990, y0: 810, x1: 10320, y1: 1300 }], open: null, checkpoint: { x: 9460, y: 1055 }, reverb: 1 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 9830, y: 925, r: 60, kind: 'statue' },
+      { id: 1, section: 0, x: 9830, y: 1185, r: 60, kind: 'statue' },
+      { id: 2, section: 0, x: 10290, y: 1055, r: 60, kind: 'chest' },
+    ],
+    light: 260,
+    dark: 0.55,
+    reach: 30,
+  },
 ];
+
+/** Зеркало SECRET сервера: секретная ветка «Алмазные врата». */
+export const SECRET = {
+  gate: { x: 1380, y: 300, r: 86 },
+  tree: { x: 1330, y: 3760, r: 52, hp: 26, territory: 8 },
+  rock: { x: 2960, y: 1180, r: 46, hp: 20, territory: 6 },
+  fish: { x: 520, y: 1655, r: 96, castR: 150 },
+  clear: { gate: 120, object: 70 },
+  reach: 120,
+  sanctum: 2,
+  arena: { x0: 9990, y0: 810, x1: 10310, y1: 1300 },
+  center: { x: 10150, y: 1055 },
+  spawn: { x: 10210, y: 1055 },
+  chest: { x: 10290, y: 1055 },
+  loot: { rubies: 500, M: 15, B: 30, i: 100, s: 150 },
+  rewardKey: 'secret:diamond',
+  skin: 109,
+} as const;
+export const SECRET_KEY_TREE = 1;
+export const SECRET_KEY_FISH = 2;
+export const SECRET_KEY_ROCK = 4;
+export const SECRET_KEYS_ALL = 7;
+export const DIAMOND_GUARDIAN = {
+  hp: 250,
+  radius: 50,
+  speed: 62,
+  rageSpeed: 98,
+  shieldAt: 0.7,
+  rageAt: 0.35,
+  slash: { range: 122, arc: 125, dmg: 3 },
+  slam: { radius: 116, dmg: 3 },
+  wave: { range: 290, speed: 340, width: 25, arc: Math.PI * 0.57, dmg: 3 },
+  rocks: { radius: 54, dmg: 3 },
+  crack: { radius: 50, activeMs: 2200, dmg: 2 },
+  crystal: { hp: 8, hpSolo: 0.6, radius: 26, spots: [{ x: 10150, y: 915 }, { x: 10250, y: 1130 }, { x: 10050, y: 1130 }] as readonly { x: number; y: number }[] },
+} as const;
 
 // ------------------------------------------------------------------------------------------------ глава 30: подземный храм
 
@@ -1780,6 +1842,8 @@ export function interiorWalk(chapter: number, zones: readonly (readonly number[]
     if (d.chapter > chapter) continue;
     const open = zones[d.id]?.[0] ?? 1;
     const seen = zones[d.id]?.[1] ?? 0;
+    // зона за секретными вратами: проходима только когда врата открыты (бит 2 маски участков - «врата открыты»)
+    if (d.needs === "gateOpen" && !(open & 2)) continue;
     for (const s of d.sections) {
       if (s.id !== 0 && !(open & (1 << s.id))) continue;
       for (const r of s.walk) out.push({ ...r });

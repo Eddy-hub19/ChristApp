@@ -13,8 +13,8 @@ interface Props {
 }
 
 /** Фазы: отметки на полосе (доли здоровья, где зверь меняет поведение). */
-const TICKS: readonly (readonly number[])[] = [[50], [66, 33], [66, 33], [50], [70, 35]];
-const ICONS = ["🐻", "👑", "🐺", "🐻", "⚔️"] as const;
+const TICKS: readonly (readonly number[])[] = [[50], [66, 33], [66, 33], [50], [70, 35], [70, 35]];
+const ICONS = ["🐻", "👑", "🐺", "🐻", "⚔️", "💎"] as const;
 
 /** Компактная полоса здоровья сюжетного зверя: имя, здоровье и фазы. Живёт в колонке HUD под заданиями, поэтому ничего не перекрывает. */
 export default function KingdomBossBar({ type, hp, max, phase, hit, name, phaseLabel, shieldLabel }: Props) {
@@ -27,7 +27,7 @@ export default function KingdomBossBar({ type, hp, max, phase, hit, name, phaseL
       </span>
       <span className={styles.body}>
         <span className={styles.name}>{name}</span>
-        {type === 4 ? <span className={styles.phase}>{shieldLabel ? `${phaseLabel} · ${shieldLabel}` : phaseLabel}</span> : null}
+        {type === 4 || type === 5 ? <span className={styles.phase}>{shieldLabel ? `${phaseLabel} · ${shieldLabel}` : phaseLabel}</span> : null}
         <span className={styles.track}>
           <span className={styles.fill} style={{ width: `${pct}%` }} />
           {ticks.map((m) => (

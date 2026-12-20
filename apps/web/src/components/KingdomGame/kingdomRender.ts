@@ -20,6 +20,7 @@ import { HenCrowd, henPieces } from "./kingdomHens";
 import { ancientFlies, ancientFog, ancientPieces, ancientVisible, drawAncientGuard } from "./kingdomAncient";
 import { HEN_COUNT } from "./kingdomHenLayout";
 import { HOUSE_WINDOW, buildingFx, forgeSprite, hasLeveled, houseSprite, leveledSprite, storageSprite } from "./kingdomBuildings";
+import { drawDiamondGuardian, drawEnergyCrystal, drawKeyFound, secretPieces } from "./kingdomSecret";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
 import { ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP } from "./kingdomMap";
@@ -434,6 +435,19 @@ export class KingdomRenderer {
       const P = world.guardPos(world.guards[gi], now);
       this.add(P.x + P.y + 2, 6, gi, null, P.x, P.y, world.guards[gi].mode === 1 ? Math.atan2(world.guards[gi].ty - world.guards[gi].y, world.guards[gi].tx - world.guards[gi].x) : 0);
     }
+    {
+      const pcs = secretPieces();
+      const open = (t: number) => world.territoryOpen(t);
+      for (let i = 0; i < pcs.length; i++) {
+        const pc = pcs[i];
+        if (!pieceActive(pc, world.chapter, open)) continue;
+        const X = ((pc.x - pc.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
+        const Y = ((pc.x + pc.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+        const m = pc.margin * this.zoom;
+        if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
+        this.add(pc.d, 26, i, null);
+      }
+    }
     if (world.chapter >= 23) {
       const pcs = structPieces();
       const open = (t: number) => world.territoryOpen(t);
@@ -608,7 +622,7 @@ export class KingdomRenderer {
     const b = world.beast;
     if (b && b.type >= 2) {
       const q = this.scrPt(b.x, b.y);
-      holes.push({ X: q.X, Y: q.Y - (b.type === 3 ? 93 * z : 0), r: b.type === 3 ? 145 : 70, k: b.type === 3 ? 0.84 : 0.55 });
+      holes.push({ X: q.X, Y: q.Y - (b.type >= 3 ? 93 * z : 0), r: b.type >= 3 ? 145 : 70, k: b.type >= 3 ? 0.84 : 0.55 });
     }
     this.mineDark.draw(c, this.W, this.H, this.dpr, z, def.dark, holes);
     for (const l of lights) {
@@ -858,13 +872,17 @@ export class KingdomRenderer {
         structPieces()[it.i].draw(env);
         break;
       }
+      case 26:
+        secretPieces()[it.i].draw(this.pieceEnv(world, now));
+        break;
       case 16:
         this.zonePcs[it.i].draw(this.pieceEnv(world, now));
         break;
       case 17: {
         const m = it.o as unknown as CaveMobView;
         const p = this.scr(m.x, m.y);
-        if (m.kind >= 2) drawAncientGuard(this.ctx, p.X, p.Y, this.zoom, m, now);
+        if (m.kind === 6) drawEnergyCrystal(this.ctx, p.X, p.Y, this.zoom, m, now);
+        else if (m.kind >= 2) drawAncientGuard(this.ctx, p.X, p.Y, this.zoom, m, now);
         else drawCaveMob(this.ctx, p.X, p.Y, this.zoom, m, now);
         break;
       }
@@ -901,6 +919,7 @@ export class KingdomRenderer {
         if (!b) break;
         const p = this.scr(b.x, b.y);
         if (b.type === 0 || b.type === 2) drawBear(this.ctx, p.X, p.Y, this.zoom, b, now, b.type === 2);
+        else if (b.type === 4) drawDiamondGuardian(this.ctx, p.X, p.Y, this.zoom, b, now);
         else if (b.type === 3) drawGuardian(this.ctx, p.X, p.Y, this.zoom, b, now);
         else drawKing(this.ctx, p.X, p.Y, this.zoom, b, now);
         break;
@@ -1627,8 +1646,10 @@ export class KingdomRenderer {
     const c = this.ctx;
     const f = this.cw?.sites[6];
     const tier = f?.built ? (f.level >= 3 ? 2 : 1) : 0;
-    const blade = ["#d2ad74", "#e3eaf2", "#ffd75a"][tier];
-    const edge = ["#8a6a3c", "#9aa6b4", "#d49a1c"][tier];
+    // награда секретной ветки: алмазный облик клинка (чисто декоративный, урон не меняется)
+    const diamond = !!this.cw?.secretClaimed;
+    const blade = diamond ? "#9fe3ff" : ["#d2ad74", "#e3eaf2", "#ffd75a"][tier];
+    const edge = diamond ? "#2f78c4" : ["#8a6a3c", "#9aa6b4", "#d49a1c"][tier];
     const t = (now - p.swingAt) / 260;
     const swinging = t >= 0 && t < 1;
     const sa = this.screenAngle(swinging ? p.swingAng : p.ang);
@@ -1684,6 +1705,23 @@ export class KingdomRenderer {
     c.moveTo(r * 0.7, -r * 0.03);
     c.lineTo(r * 0.64 + L * 0.8, -r * 0.03);
     c.stroke();
+    if (diamond) {
+      // грани и мерцание алмазного клинка
+      c.strokeStyle = "rgba(255,255,255,0.55)";
+      c.lineWidth = Math.max(1, r * 0.03);
+      for (let i = 1; i < 4; i++) {
+        const x = r * 0.64 + L * 0.2 * i;
+        c.beginPath();
+        c.moveTo(x, -r * 0.15);
+        c.lineTo(x + L * 0.08, r * 0.15);
+        c.stroke();
+      }
+      const gl = 0.5 + 0.5 * Math.sin(now / 260 + p.slot);
+      c.fillStyle = `rgba(255,255,255,${0.35 + 0.4 * gl})`;
+      c.beginPath();
+      c.arc(r * 0.64 + L * (0.3 + 0.5 * gl), 0, r * 0.05, 0, Math.PI * 2);
+      c.fill();
+    }
     c.restore();
   }
 
@@ -2471,6 +2509,7 @@ export class KingdomRenderer {
   private effects(world: KingdomWorld, A: Assets, now: number) {
     const c = this.ctx;
     const z = this.zoom;
+    drawKeyFound(c, this.pointer, z, world, now);
     for (const f of world.fx) {
       const t = (now - f.born) / f.life;
       if (t < 0 || t > 1) continue;

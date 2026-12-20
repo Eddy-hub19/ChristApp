@@ -20,6 +20,8 @@ export interface MapSummary {
   /** Строка `an` как в welcome: таблички, валуны, шестерни, ... */
   an?: number[];
   zn?: number[][];
+  /** Секретная ветка: [ключи, вставлено, флаги]. Только если врата уже осмотрены (иначе ветка скрыта). */
+  sx?: number[];
   /** Главы, награду за которые этот игрок получил в этом королевстве. */
   rewarded: number[];
 }
@@ -39,6 +41,7 @@ export function mapSummary(state: PersistedRoom | undefined | null, userId: stri
   const out: MapSummary = { seed: state.seed, sites, res, beasts: state.beasts ?? 0, fort: state.fort ?? 0, fox: state.foxCleared ?? 0, rewarded };
   if (state.hen) out.hn = [...state.hen.d, state.hen.f, state.hen.w, state.hen.k ? 3 : 0, state.hen.p, 0, HEN.defense.waves.length];
   if (state.anc) out.an = [state.anc.t, state.anc.r, state.anc.g, state.anc.gp, ...state.anc.d, state.anc.p, state.anc.x, state.anc.f, 0, 0];
+  if (state.secret && (state.secret.k > 0 || state.secret.m || state.secret.o)) out.sx = [state.secret.k | 0, state.secret.i | 0, (state.secret.o ? 1 : 0) | 2 | (state.secret.w ? 4 : 0) | (state.secret.c ? 8 : 0)];
   if (state.zn) out.zn = state.zn.map((z) => [z[0], z[1]]);
   return out;
 }
