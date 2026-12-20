@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Castle, Crown, Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Plus, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
+import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, Lock, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { getAuthToken } from "@/lib/auth";
@@ -42,6 +42,8 @@ import { HenSound, playHenAt, playTradeSfx } from "./kingdomHenSound";
 import { AncientSound, playAncientAt } from "./kingdomAncientSound";
 import { TRADE_GOODS } from "./kingdomTrade";
 import KingdomHenPanel from "./KingdomHenPanel";
+import { kingdomStageFor } from "./kingdomLobbyStages";
+import { kingdomTitleFont } from "./kingdomFonts";
 import { activeAudioSources, disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
@@ -1403,15 +1405,17 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     const pct = Math.round((100 * (Math.min(it.chapter, CAMPAIGN_DONE) - 1)) / total);
     return (
       <li key={it.code} className={styles.kcard}>
-        <div className={styles.kArtwork} data-stage={it.chapter <= 5 ? "camp" : it.chapter <= 14 ? "village" : it.chapter <= 21 ? "harbor" : "castle"} aria-hidden="true"><Castle size={34} /></div>
+        <div className={styles.kArt} aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={kingdomStageFor(it.chapter).image} alt="" width={363} height={277} loading="lazy" decoding="async" draggable={false} />
+        </div>
         <div className={styles.kTop}>
-          <span className={styles.kBadge} title={it.mode === "solo" ? t("mode.solo") : t("mode.coop")}>
-            {it.mode === "solo" ? <User size={16} /> : <Users size={16} />}
-          </span>
           <div className={styles.kTitle}>
-            <b><Crown size={15} aria-hidden="true" /> {nameOf(it)}</b>
-            <span>
-              {it.mode === "solo" ? t("mode.solo") : it.partner ? t("lobby.withPartner", { name: it.partner }) : t("lobby.alone")} · {done ? (isFinale() ? t("lobby.campaignDone") : t("lobby.chaptersAll", { total })) : t("lobby.chapterOf", { n: it.chapter, total })}
+            <b>{nameOf(it)}</b>
+            <span className={styles.kMeta}>
+              {it.mode === "solo" ? t("mode.solo") : it.partner ? t("lobby.withPartner", { name: it.partner }) : t("lobby.alone")}
+              {" · "}
+              <i>{done ? (isFinale() ? t("lobby.campaignDone") : t("lobby.chaptersAll", { total })) : t("lobby.chapterOf", { n: it.chapter, total })}</i>
             </span>
           </div>
           <button type="button" className={styles.iconBtnSm} onClick={(e) => { e.stopPropagation(); setMenu(menu === it.code ? null : it.code); }} aria-label={t("lobby.menu")} aria-expanded={menu === it.code}>
@@ -1541,9 +1545,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   };
 
   const lobby = (
-    <div className={`${styles.lobbyWrap} ${styles.fantasyLobby}`}>
+    <div className={`${styles.lobbyWrap} ${styles.fantasyLobby} ${kingdomTitleFont.variable}`}>
       <div className={styles.lobbyCard}>
-        <div className={styles.lobbyHead}>
+        <div className={`${styles.lobbyHead} ${styles.lobbyBanner}`}>
           <div>
             <h2>{t("title")}</h2>
             <p className={styles.tagline}>{t("tagline")}</p>
@@ -1580,7 +1584,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           ) : null}
 
           <div className={styles.listHead}>
-            <b><Castle size={18} aria-hidden="true" /> {t("lobby.yourKingdoms")}</b>
+            <b>{t("lobby.yourKingdoms")}</b>
             {list ? (
               <span>
                 {list.rooms.length}/{list.limit}
@@ -1590,7 +1594,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           {list && list.rooms.length ? <ul className={styles.klist}>{list.rooms.map(card)}</ul> : <p className={styles.empty}>{loaded ? t("lobby.empty") : t("connecting")}</p>}
 
           <button type="button" className={`${styles.primary} ${styles.newKingdom}`} disabled={phase === "joining" || !loaded || atLimit} onClick={() => { setNewName(""); setDialog({ kind: "create" }); }}>
-            <Plus size={18} /> {t("lobby.create")}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={styles.newArt} src="/kingdom-lobby/new-kingdom.webp" alt="" width={504} height={270} decoding="async" draggable={false} aria-hidden="true" />
+            <span>{t("lobby.create")}</span>
           </button>
           {atLimit ? <p className={styles.hintLine}>{t("lobby.limit", { n: list!.limit })}</p> : null}
 
