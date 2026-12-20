@@ -49,6 +49,7 @@ import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
 import KingdomCampaignMap from "./campaign/KingdomCampaignMap";
+import { snapshotOfWorld, type CampaignSnapshot } from "./campaign/campaignData";
 import { KingdomStashHost, type StashApi } from "./KingdomStash";
 import { playGearAt } from "./kingdomChestSound";
 import KingdomCampPanel from "./KingdomCampPanel";
@@ -266,6 +267,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [chapterRoom, setChapterRoom] = useState<string>("");
+  const [mapSnap, setMapSnap] = useState<CampaignSnapshot | null>(null);
   const [mapSkins, setMapSkins] = useState<{ me: number; partner: number | null }>({ me: 0, partner: null });
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1403,6 +1405,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     const w = worldRef.current;
     const other = w?.players.find((p) => p && p.slot !== w.you);
     setMapSkins({ me: w?.me?.skin ?? skin, partner: other ? other.skin : null });
+    setMapSnap(w ? snapshotOfWorld(w) : null);
     setScreen("chapters");
   };
   const atLimit = !!list && list.rooms.length >= list.limit;
@@ -1682,6 +1685,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         mySkin={playing ? mapSkins.me : skin}
         partnerSkin={playing ? mapSkins.partner : null}
         goalProgress={playing ? hud.goals : null}
+        snapshot={playing ? mapSnap : (chaptersRoom?.map ?? null)}
         goalLabel={goalLabel}
         seenKey={(playing ? roomCode : chaptersRoom?.code) ? `kingdom.mapseen.${playing ? roomCode : chaptersRoom?.code}` : undefined}
         rooms={playing ? undefined : list?.rooms}

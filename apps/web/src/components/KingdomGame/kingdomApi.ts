@@ -10,6 +10,8 @@ async function call<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+import type { CampaignSnapshot } from "./campaign/campaignData";
+
 export interface KingdomListItem {
   code: string;
   name: string;
@@ -20,6 +22,8 @@ export interface KingdomListItem {
   updatedAt: string;
   /** Запрос на удаление/сброс, ждущий согласия: `by` - кто просит. */
   pending: { action: "delete" | "reset"; by: "me" | "partner" } | null;
+  /** Сводка сохранения для карты глав: здания и уровни, жители, противники, награды (нет у старых ответов). */
+  map?: CampaignSnapshot;
 }
 export interface KingdomList {
   limit: number;

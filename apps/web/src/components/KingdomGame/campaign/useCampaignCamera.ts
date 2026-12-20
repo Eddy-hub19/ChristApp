@@ -40,6 +40,8 @@ export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCame
     el.style.transform = `translate3d(${c.x}px,${c.y}px,0) scale(${c.z})`;
     // Метки не должны становиться крошечными при отдалении: масштабируем их мягче, чем мир.
     el.style.setProperty("--ns", String(Math.min(2.6, Math.pow(c.z, -0.55)).toFixed(3)));
+    // далеко от карты подписи точек не нужны: остаются только номера
+    el.dataset.far = c.z < 0.22 ? "1" : "0";
   }, []);
 
   const clampNow = useCallback((c: Camera) => clampCamera(c, view.current, bounds), [bounds]);

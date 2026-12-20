@@ -2,6 +2,7 @@ import { CHAPTERS, KINGDOM, TEMPLE, type KingdomMode } from './kingdom.config';
 import { KingdomRoom, type PersistedRoom, type UseResult } from './kingdom.room';
 import { sanitizeVoiceSignal, voiceIceServers } from './kingdom.voice';
 import type { KingdomRow, KingdomStore, PendingAction } from './kingdom.store';
+import { mapSummary, type MapSummary } from './kingdom.summary';
 
 export type EnterError = 'full' | 'busy' | 'notfound' | 'limit' | 'error';
 
@@ -24,6 +25,8 @@ export interface KingdomListItem {
   partner: string | null;
   updatedAt: number;
   pending: null | { action: PendingAction; by: 'me' | 'partner' };
+  /** Сводка для карты глав (из сохранения, без загрузки комнаты). Нет у королевств с повреждённым сохранением. */
+  map?: MapSummary;
 }
 
 /** Название: без управляющих символов, схлопнутые пробелы, не длиннее nameMax. */
@@ -471,6 +474,7 @@ export class KingdomManager {
           partner: pid ? await this.d.nameOf(pid).catch(() => null) : null,
           updatedAt: r.updatedAt ?? 0,
           pending: r.pendingAction ? { action: r.pendingAction, by: r.pendingBy === userId ? 'me' : 'partner' } : null,
+          map: mapSummary(r.state, userId),
         };
       }),
     );

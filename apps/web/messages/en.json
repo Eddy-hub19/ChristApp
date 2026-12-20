@@ -3735,7 +3735,22 @@
         "frontierText": "You are on chapter {n}: {name}. The road leads across the sea: new territories will appear on the map later.",
         "finishedTitle": "Campaign complete",
         "finishedText": "All available chapters are complete. New territories will appear on the map later.",
-        "overview": "Whole map"
+        "overview": "Whole map",
+        "rewardGot": "received",
+        "rewardPending": "not received yet",
+        "enter": {
+          "mine": "Enter the mine",
+          "temple": "Enter the temple"
+        },
+        "back": "Back to the map",
+        "scene": {
+          "mine": "Underground mine",
+          "temple": "Underground temple"
+        },
+        "freed": "Residents freed",
+        "level": "lvl {n}",
+        "defeated": "Defeated",
+        "bossAlive": "Enemy here"
       },
       "open": "Chapters",
       "title": "Chapters",
