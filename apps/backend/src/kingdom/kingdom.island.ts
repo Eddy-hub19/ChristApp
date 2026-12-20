@@ -1,4 +1,4 @@
-import { FOX_ISLE, GARDEN, GARDEN_SITE, HERB, MUSH, SITES, SPAWN, TOWNHALL_CLEAR } from './kingdom.config';
+import { FOX_ISLE, GARDEN, GARDEN_BED_POS, HERB, MUSH, SITES, SPAWN, TOWNHALL_CLEAR } from './kingdom.config';
 import type { MapNode } from './kingdom.map';
 
 /** Чистые функции этапа 3В: клиент считает их так же (зеркало в kingdomMap.ts), на сервере и клиенте результат совпадает. */
@@ -11,7 +11,11 @@ export function mushroomSpots(nodes: readonly MapNode[]): { x: number; y: number
   const out: { x: number; y: number }[] = [];
   for (let j = 0; j < MUSH.count; j++) {
     const t = trees[(j * step + 3) % trees.length];
-    out.push({ x: Math.round(t.x + 34 + (j % 3) * 9), y: Math.round(t.y + 32 + (j % 2) * 6) });
+    const x = Math.round(t.x + 34 + (j % 3) * 9);
+    const y = Math.round(t.y + 32 + (j % 2) * 6);
+    // гриб не растёт на грядках огорода (любого уровня): тогда он выходит с другой стороны дерева
+    const onBed = (px: number, py: number) => GARDEN_BED_POS.some((b) => Math.hypot(b.x - px, b.y - py) < 44);
+    out.push(onBed(x, y) ? { x: Math.round(t.x - 34 - (j % 3) * 9), y: Math.round(t.y - 32 - (j % 2) * 6) } : { x, y });
   }
   return out;
 }
@@ -69,12 +73,9 @@ export function herbSpots(nodes: readonly MapNode[]): { x: number; y: number }[]
   return out;
 }
 
-/** Грядка i: сетка `cols` в ряд вокруг площадки огорода. */
+/** Грядка i: место из общей раскладки огорода (индекс не зависит от уровня). */
 export function bedPos(i: number): { x: number; y: number } {
-  const g = SITES[GARDEN_SITE];
-  const col = i % GARDEN.cols;
-  const row = Math.floor(i / GARDEN.cols);
-  return { x: g.x - 90 + col * 60, y: g.y + 70 + row * 44 };
+  return GARDEN_BED_POS[i];
 }
 
 /** Место пленницы в зоне содержания (cell 1 рынок, 2 клетки, 3 крепость): детерминированно от id. */

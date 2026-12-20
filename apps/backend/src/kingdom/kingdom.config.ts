@@ -169,7 +169,9 @@ export const DOCK_SITE = 15;
 export const MAX_LEVEL = 3;
 /** Склад прокачивается до 5 уровня (1.2); остальные здания по-прежнему до `MAX_LEVEL`. */
 export const STORAGE_MAX_LEVEL = 5;
-export const maxLevelOf = (type: BuildingType): number => (type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' || type === 'smelter' ? 1 : MAX_LEVEL);
+/** Огород улучшается до 4 уровня: каждый уровень добавляет грядки (см. `GARDEN_LEVELS`). */
+export const GARDEN_MAX_LEVEL = 4;
+export const maxLevelOf = (type: BuildingType): number => (type === 'garden' ? GARDEN_MAX_LEVEL : type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' || type === 'smelter' ? 1 : MAX_LEVEL);
 
 /** Цена уровней склада 4 и 5 (уровни 2-3 считаются по общей формуле, как раньше). */
 const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
@@ -177,8 +179,16 @@ const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
   5: [['wood', 60], ['stone', 44], ['iron', 20]],
 };
 
+/** Цена уровней огорода 2-4 (общий уровень королевства, списывается со склада). */
+const GARDEN_UPGRADE_COST: Record<number, [ResType, number][]> = {
+  2: [['wood', 30], ['stone', 15]],
+  3: [['wood', 60], ['stone', 30]],
+  4: [['wood', 100], ['stone', 50], ['iron', 15]],
+};
+
 /** Ціна переходу на рівень `level` (2..max): від ціни першого рівня. */
 export function upgradeCost(def: SiteDef, level: number): [ResType, number][] {
+  if (def.type === 'garden') return (GARDEN_UPGRADE_COST[level] ?? []).map(([t, n]) => [t, n]);
   if (def.type === 'storage' && STORAGE_TOP_COST[level]) return STORAGE_TOP_COST[level].map(([t, n]) => [t, n]);
   return (Object.entries(def.cost) as [ResType, number][]).map(([t, n]) => [t, Math.ceil(n * 0.6 * level)]);
 }
@@ -1172,9 +1182,31 @@ export const FOX_ISLE = {
 /** Лодка перевозит жителей: не больше столько за рейс; погрузка - вблизи места ожидания, высадка - у домашнего причала. */
 export const FERRY = { cap: 6, loadRange: 200, homeRange: 190 } as const;
 
-/** Огород: грядки (до `beds`), рост считается по игровому времени комнаты и только пока грядка полита. */
+/** Уровни огорода: сколько грядок открыто на каждом (индекс = уровень - 1). */
+export const GARDEN_LEVEL_BEDS: readonly number[] = [12, 18, 24, 36];
+/** Сколько грядок открыто на уровне огорода (уровень вне диапазона прижимается к границам). */
+export const gardenBedsOf = (level: number): number => GARDEN_LEVEL_BEDS[Math.min(GARDEN_LEVEL_BEDS.length, Math.max(1, Math.floor(level) || 1)) - 1];
+
+/**
+ * Места всех 36 грядок: индекс грядки не меняется между уровнями, поэтому растения при расширении остаются на своих местах.
+ * Две делянки по 6x3 с проходом между ними (шаг 60 x 44, как у первых 12 грядок):
+ *  - южная (под зданием, y 1360-1448): 0-11 - исходные 4 колонки справа, 12-17 - две колонки слева (уровень 2);
+ *  - западная (x 1000-1300): 18-23 - ряд y 1272 (уровень 3), 24-35 - два ряда y 1228 и 1184 (уровень 4).
+ * Между южной и западной делянками остаётся проход 88 по y; здание, плавильня, аптека, ратуша и причал дальше радиуса грядки.
+ * Зеркало: kingdomMap.ts на клиенте.
+ */
+function gardenBedLayout(): readonly { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  const g = SITES[GARDEN_SITE];
+  for (let i = 0; i < 12; i++) out.push({ x: g.x - 90 + (i % 4) * 60, y: g.y + 70 + Math.floor(i / 4) * 44 });
+  for (let r = 0; r < 3; r++) for (const x of [1240, 1180]) out.push({ x, y: g.y + 70 + r * 44 });
+  for (const y of [1272, 1228, 1184]) for (let c = 0; c < 6; c++) out.push({ x: 1000 + c * 60, y });
+  return out;
+}
+
+/** Огород: грядки (до `beds` на последнем уровне), рост считается по игровому времени комнаты и только пока грядка полита. */
 export const GARDEN = {
-  beds: 12,
+  beds: 36,
   cols: 4,
   /** Сколько мс грядка остаётся политой. */
   wetMs: 60_000,
@@ -1194,6 +1226,8 @@ export const GARDEN = {
   tools: { hoe: { w: 4, s: 2 }, can: { w: 4, s: 2 }, shears: { w: 3, s: 4 } } as Record<string, Record<string, number>>,
   /** Зеркало: рост фермерами - грядки считаются политыми, пока есть работающий фермер. */
 } as const;
+
+export const GARDEN_BED_POS: readonly { x: number; y: number }[] = gardenBedLayout();
 
 /** Грибы: места в лесу (детерминированно от seed), срезанный гриб отрастает через regrowMs (общее время комнаты). */
 export const MUSH = { count: 12, regrowMs: 240_000, range: 46, unlockChapter: 19 } as const;

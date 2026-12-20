@@ -128,6 +128,7 @@ import {
   FOX_ISLE,
   GARDEN,
   GARDEN_SITE,
+  gardenBedsOf,
   MUSH,
   prodCode,
   JOBS,
@@ -2719,12 +2720,14 @@ export class KingdomRoom {
         this.prodAt[id] = 0;
         continue;
       }
-      const cap = STOCK_CAP + 2 * (st.level - 1);
+      // выработка не зависит от уровней огорода сверх прежнего максимума: новые уровни добавляют только грядки
+      const lvl = def.type === 'garden' ? Math.min(MAX_LEVEL, st.level) : st.level;
+      const cap = STOCK_CAP + 2 * (lvl - 1);
       if (st.stock >= cap) {
         this.prodAt[id] = 0;
         continue;
       }
-      const every = prod.everyMs / (1 + 0.15 * (this.crew[def.type] ?? this.villagers())) / (1 + 0.25 * (st.level - 1));
+      const every = prod.everyMs / (1 + 0.15 * (this.crew[def.type] ?? this.villagers())) / (1 + 0.25 * (lvl - 1));
       if (this.prodAt[id] === 0) {
         this.prodAt[id] = T + every;
         continue;
@@ -3534,7 +3537,7 @@ export class KingdomRoom {
       case 'r':
         return def.type === 'house' ? this.rest(p) : 'bad';
       case 'g':
-        return this.upgradeSite(siteId);
+        return def.type === 'garden' ? this.upgradeGarden(siteId, a) : this.upgradeSite(siteId);
       case 'Y':
       case 'Z':
         return def.type === 'armory' ? this.armoryOp(p, op === 'Y', a, b) : 'bad';
@@ -6218,7 +6221,7 @@ export class KingdomRoom {
       this.posDirty = true;
       return 'ok';
     }
-    if (typeof a !== 'number' || !Number.isInteger(a) || a < 0 || a >= GARDEN.beds) return 'bad';
+    if (typeof a !== 'number' || !Number.isInteger(a) || a < 0 || a >= gardenBedsOf(this.sites[GARDEN_SITE].level)) return 'bad';
     const bed = this.beds[a];
     this.advBed(bed, T);
     if (op === 'T') {
@@ -6435,6 +6438,25 @@ export class KingdomRoom {
     this.emit('U', id, st.level);
     this.emitCap(capBefore);
     this.signals.push({ kind: 'built', siteId: id });
+    return 'ok';
+  }
+
+  /**
+   * Улучшение огорода (общий уровень королевства, 1..GARDEN_MAX_LEVEL). `target` - уровень, до которого игрок хочет улучшить:
+   * если второй игрок успел раньше, комната уже на этом уровне и запрос отклоняется, ресурсы не списываются повторно.
+   * Не засчитывается в цель «улучшения» глав и не меняет выработку.
+   */
+  private upgradeGarden(id: number, target: unknown): UseResult {
+    const st = this.sites[id];
+    if (typeof target !== 'number' || !Number.isInteger(target)) return 'bad';
+    if (st.level >= maxLevelOf('garden')) return 'bad';
+    if (target !== st.level + 1) return 'none';
+    const cost = this.priced(upgradeCost(SITES[id], target));
+    if (!this.canPay(cost)) return 'poor';
+    this.pay(cost);
+    st.level = target;
+    this.dirty = true;
+    this.emit('U', id, st.level);
     return 'ok';
   }
 
@@ -7784,7 +7806,7 @@ export class KingdomRoom {
     for (let i = 0; i < SITES.length; i++) {
       const d = SITES[i];
       const st = this.sites[i];
-      if (!st.built || d.type === 'market' || maxLevelOf(d.type) <= 1) continue;
+      if (!st.built || d.type === 'market' || d.type === 'garden' || maxLevelOf(d.type) <= 1) continue;
       any = true;
       if (st.level < maxLevelOf(d.type)) return false;
     }

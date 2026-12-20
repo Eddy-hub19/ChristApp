@@ -49,6 +49,8 @@ import {
   CHEST,
   ROD,
   GARDEN,
+  GARDEN_MAX_LEVEL,
+  gardenBedsOf,
   RES_WAIT,
   scaled,
   STORE_BUILT,
@@ -137,7 +139,8 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
   if (!st.built) return null;
   const solo = world.solo;
   const name = t(`buildings.${def.type}`);
-  const canUpgrade = world.chapter > def.chapter && st.level < maxLevelOf(def.type) && def.type !== "market";
+  // у огорода своё улучшение внутри панели (уровень, грядки, цена), общий блок ему не нужен
+  const canUpgrade = world.chapter > def.chapter && st.level < maxLevelOf(def.type) && def.type !== "market" && def.type !== "garden";
 
   const costRow = (costs: [string, number][]) => (
     <span className={styles.costs}>
@@ -402,8 +405,27 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
     const seeds = world.carriedOf("e") ?? 0;
     const water = world.carriedOf("q") ?? 0;
     const tools: [string, number, string][] = [["hoe", 1, "🪓"], ["can", 2, "🚿"], ["shears", 4, "✂️"]];
+    const gardenLevel = st.level;
+    const openBeds = gardenBedsOf(gardenLevel);
+    const nextCost = gardenLevel < GARDEN_MAX_LEVEL ? (upgradeCost(def, gardenLevel + 1, solo) as [string, number][]) : [];
+    const nextOk = nextCost.length > 0 && afford(nextCost);
     return (
       <>
+        <div className={styles.upgrade} data-testid="garden-upgrade">
+          <span>{t("panel.gardenLevel", { n: gardenLevel, max: GARDEN_MAX_LEVEL, beds: openBeds })}</span>
+          {gardenLevel < GARDEN_MAX_LEVEL ? (
+            <>
+              <span>{t("panel.gardenNext", { beds: gardenBedsOf(gardenLevel + 1) })}</span>
+              {costRow(nextCost)}
+              <button type="button" className={styles.small} disabled={!nextOk} onClick={() => onUse(site, "g", gardenLevel + 1)}>
+                {t("panel.upgrade")}
+              </button>
+              <small>{t("panel.fromStorage")}</small>
+            </>
+          ) : (
+            <b>{t("panel.gardenMax")}</b>
+          )}
+        </div>
         <p className={styles.line}>{t("panel.gardenInfo")}</p>
         <div className={styles.gardenTools}>
           {tools.map(([k, bit, em]) =>
@@ -432,7 +454,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
           </button>
         </div>
         <div className={styles.beds}>
-          {world.beds.map((b, i) => {
+          {world.beds.slice(0, openBeds).map((b, i) => {
             const st = world.bedStageOf(i, nowMs || performance.now());
             const wet = world.bedWet(i, nowMs || performance.now());
             const [label, op, arg, on] = !b.soil

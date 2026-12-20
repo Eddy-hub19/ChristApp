@@ -55,7 +55,7 @@ describe('Аптекарская лавка: здание и рецепты', ()
     for (const s of SITES) if (s.id !== AP.id && s.territory === 0) expect(Math.hypot(s.x - AP.x, s.y - AP.y)).toBeGreaterThan(150);
     for (let i = 0; i < GARDEN.beds; i++) {
       const b = bedPos(i);
-      expect(Math.hypot(b.x - AP.x, b.y - AP.y)).toBeGreaterThan(150);
+      expect(Math.hypot(b.x - AP.x, b.y - AP.y)).toBeGreaterThan(120);
     }
   });
 

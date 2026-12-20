@@ -71,7 +71,9 @@ export const GARDEN_SITE = 16;
 export const MAX_LEVEL = 3;
 /** Склад улучшается до 5 уровня, остальные здания до MAX_LEVEL (зеркало сервера). */
 export const STORAGE_MAX_LEVEL = 5;
-export const maxLevelOf = (type: string): number => (type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" || type === "apothecary" || type === "townhall" || type === "smelter" ? 1 : MAX_LEVEL);
+/** Огород улучшается до 4 уровня: каждый уровень добавляет грядки (зеркало сервера). */
+export const GARDEN_MAX_LEVEL = 4;
+export const maxLevelOf = (type: string): number => (type === "garden" ? GARDEN_MAX_LEVEL : type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" || type === "apothecary" || type === "townhall" || type === "smelter" ? 1 : MAX_LEVEL);
 export const STOCK_CAP = 8;
 export const MAX_VILLAGERS = 10;
 export const TOWER = { range: 280, everyMs: 1400 } as const;
@@ -184,8 +186,16 @@ const STORAGE_TOP_COST: Record<number, [ResCode, number][]> = {
   5: [["w", 60], ["s", 44], ["i", 20]],
 };
 
+/** Цена уровней огорода 2-4 (зеркало сервера). */
+const GARDEN_UPGRADE_COST: Record<number, [ResCode, number][]> = {
+  2: [["w", 30], ["s", 15]],
+  3: [["w", 60], ["s", 30]],
+  4: [["w", 100], ["s", 50], ["i", 15]],
+};
+
 /** Цена перехода на уровень `level` (2..max) с учётом режима. */
 export function upgradeCost(def: SiteDef, level: number, solo = false): [ResCode, number][] {
+  if (def.type === "garden") return (GARDEN_UPGRADE_COST[level] ?? []).map(([t, n]) => [t, scaled(n, solo)]);
   if (def.type === "storage" && STORAGE_TOP_COST[level]) return STORAGE_TOP_COST[level].map(([t, n]) => [t, scaled(n, solo)]);
   return (Object.entries(def.cost) as [ResCode, number][]).map(([t, n]) => [t, scaled(Math.ceil(n * 0.6 * level), solo)]);
 }
@@ -528,6 +538,11 @@ export function generateMap(seed: number): GameMap {
   for (const s of SITES) {
     if (s.type !== "armory" && s.type !== "apothecary" && s.type !== "smelter") continue;
     for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < 105) n.cleared = true;
+  }
+  if (SITES[GARDEN_SITE].territory === 0) {
+    for (const n of nodes) {
+      if (n.t === 0 && GARDEN_BED_POS.some((b) => Math.hypot(n.x - b.x, n.y - b.y) < 48)) n.cleared = true;
+    }
   }
   for (const s of SITES) {
     if (s.type !== "townhall") continue;
@@ -1247,7 +1262,7 @@ export const FOX_ISLE = {
   homeMs: 9000,
 } as const;
 export const FERRY = { cap: 6, loadRange: 200, homeRange: 190 } as const;
-export const GARDEN = { beds: 12, cols: 4, wetMs: 60_000, growMs: [0, 150_000, 210_000, 270_000, 180_000] as readonly number[], crop: ["", "v", "t", "d", "H"] as readonly string[], herbCrop: 4, tools: { hoe: { w: 4, s: 2 }, can: { w: 4, s: 2 }, shears: { w: 3, s: 4 } } as Record<string, Record<string, number>>, wool: 2, regrowMs: 360_000 } as const;
+export const GARDEN = { beds: 36, cols: 4, wetMs: 60_000, growMs: [0, 150_000, 210_000, 270_000, 180_000] as readonly number[], crop: ["", "v", "t", "d", "H"] as readonly string[], herbCrop: 4, tools: { hoe: { w: 4, s: 2 }, can: { w: 4, s: 2 }, shears: { w: 3, s: 4 } } as Record<string, Record<string, number>>, wool: 2, regrowMs: 360_000 } as const;
 export const MUSH = { count: 12, regrowMs: 240_000, range: 46, unlockChapter: 19 } as const;
 
 export function mushroomSpots(nodes: readonly { kind: string; x: number; y: number; t: number; cleared?: boolean }[]): { x: number; y: number }[] {
@@ -1257,7 +1272,10 @@ export function mushroomSpots(nodes: readonly { kind: string; x: number; y: numb
   const out: { x: number; y: number }[] = [];
   for (let j = 0; j < MUSH.count; j++) {
     const t = trees[(j * step + 3) % trees.length];
-    out.push({ x: Math.round(t.x + 34 + (j % 3) * 9), y: Math.round(t.y + 32 + (j % 2) * 6) });
+    const x = Math.round(t.x + 34 + (j % 3) * 9);
+    const y = Math.round(t.y + 32 + (j % 2) * 6);
+    const onBed = (px: number, py: number) => GARDEN_BED_POS.some((b) => Math.hypot(b.x - px, b.y - py) < 44);
+    out.push(onBed(x, y) ? { x: Math.round(t.x - 34 - (j % 3) * 9), y: Math.round(t.y - 32 - (j % 2) * 6) } : { x, y });
   }
   return out;
 }
@@ -1310,9 +1328,22 @@ export const goldSpots = (): readonly GoldSpot[] => GOLD_SPOTS;
 export const GOLD_MAX_SPOTS = 40;
 export const SMELTER = { ms: 12_000, ore: 3, fuel: 2, queueMax: 20, readyMax: 50, maxBatch: 10 } as const;
 
-export function bedPos(i: number): { x: number; y: number } {
+/** Сколько грядок открыто на каждом уровне огорода (индекс = уровень - 1). */
+export const GARDEN_LEVEL_BEDS: readonly number[] = [12, 18, 24, 36];
+export const gardenBedsOf = (level: number): number => GARDEN_LEVEL_BEDS[Math.min(GARDEN_LEVEL_BEDS.length, Math.max(1, Math.floor(level) || 1)) - 1];
+
+/** Места всех 36 грядок (зеркало GARDEN_BED_POS сервера): южная делянка 0-17, западная 18-35, проход между ними. */
+function gardenBedLayout(): readonly { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
   const g = SITES[GARDEN_SITE];
-  return { x: g.x - 90 + (i % GARDEN.cols) * 60, y: g.y + 70 + Math.floor(i / GARDEN.cols) * 44 };
+  for (let i = 0; i < 12; i++) out.push({ x: g.x - 90 + (i % 4) * 60, y: g.y + 70 + Math.floor(i / 4) * 44 });
+  for (let r = 0; r < 3; r++) for (const x of [1240, 1180]) out.push({ x, y: g.y + 70 + r * 44 });
+  for (const y of [1272, 1228, 1184]) for (let c = 0; c < 6; c++) out.push({ x: 1000 + c * 60, y });
+  return out;
+}
+export const GARDEN_BED_POS: readonly { x: number; y: number }[] = gardenBedLayout();
+export function bedPos(i: number): { x: number; y: number } {
+  return GARDEN_BED_POS[i];
 }
 /** Места лечебных трав (зеркало herbSpots сервера). */
 export function herbSpots(nodes: readonly { kind: string; x: number; y: number; t: number; cleared?: boolean }[]): { x: number; y: number }[] {

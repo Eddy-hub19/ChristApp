@@ -1600,7 +1600,7 @@ export class KingdomWorld {
     let any = false;
     for (let i = 0; i < SITES.length; i++) {
       const st = this.sites[i];
-      if (!st.built || SITES[i].type === "market" || maxLevelOf(SITES[i].type) <= 1) continue;
+      if (!st.built || SITES[i].type === "market" || SITES[i].type === "garden" || maxLevelOf(SITES[i].type) <= 1) continue;
       any = true;
       if (st.level < maxLevelOf(SITES[i].type)) return false;
     }

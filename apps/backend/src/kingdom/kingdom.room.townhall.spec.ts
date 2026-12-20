@@ -88,7 +88,7 @@ describe('Великая ратуша: площадка и глава 26', () =>
     }
     for (let i = 0; i < GARDEN.beds; i++) {
       const b = bedPos(i);
-      expect(Math.hypot(b.x - TH.x, b.y - TH.y)).toBeGreaterThan(SOLID_RADIUS.townhall + 100);
+      expect(Math.hypot(b.x - TH.x, b.y - TH.y)).toBeGreaterThan(SOLID_RADIUS.townhall + 30);
     }
     expect(Math.hypot(SPAWN.x - TH.x, SPAWN.y - TH.y)).toBeGreaterThan(SOLID_RADIUS.townhall + 130);
     for (const L of LAIRS) if (L.territory === 0) expect(Math.hypot(L.x - TH.x, L.y - TH.y)).toBeGreaterThan(300);

@@ -1,5 +1,5 @@
 /** Остров лисиц, огород, грибы: рисуем на клиенте (поселение - только вид, лисы-враги приходят с сервера). Стиль: Canvas 2.5D. */
-import { FOX_ISLE, FOX_TOWN, GARDEN, HERB, SITES, GARDEN_SITE, bedPos, type Rect } from "./kingdomMap";
+import { FOX_ISLE, FOX_TOWN, GARDEN, HERB, SITES, GARDEN_SITE, bedPos, gardenBedsOf, type Rect } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
 
 export type Proj = (x: number, y: number) => { X: number; Y: number };
@@ -190,13 +190,13 @@ function captive(id: number, cell: number) {
 /** Грядки огорода: пустая / вспаханная / семена / росток / растёт / урожай; политая земля темнее. */
 export function drawGarden(c: CanvasRenderingContext2D, P: Proj, z: number, W: number, H: number, world: KingdomWorld, now: number) {
   if (!world.sites[GARDEN_SITE]?.built) return;
-  const m = P(SITES[GARDEN_SITE].x, SITES[GARDEN_SITE].y + 100);
-  if (m.X < -300 || m.X > W + 300 || m.Y < -300 || m.Y > H + 300) return;
-  // забор вокруг
-  for (let i = 0; i < GARDEN.beds; i++) {
+  // открыты только грядки текущего уровня огорода; остальные места пустые (трава)
+  const open = Math.min(GARDEN.beds, gardenBedsOf(world.sites[GARDEN_SITE].level));
+  for (let i = 0; i < open; i++) {
     const b = world.beds[i];
     const bp = bedPos(i);
     const p = P(bp.x, bp.y);
+    if (p.X < -80 || p.X > W + 80 || p.Y < -80 || p.Y > H + 80) continue;
     const wet = world.bedWet(i, now);
     const hw = 26 * z, hh = 13 * z;
     c.fillStyle = b.soil ? (wet ? "#4a3322" : "#8c6a44") : "#7f9a58";

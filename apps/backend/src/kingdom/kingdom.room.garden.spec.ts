@@ -1,0 +1,290 @@
+import { GARDEN, GARDEN_BED_POS, GARDEN_LEVEL_BEDS, GARDEN_MAX_LEVEL, GARDEN_SITE, KINGDOM, SITES, SOLID_RADIUS, TERRITORIES, TOWNHALL_CLEAR, gardenBedsOf, maxLevelOf, upgradeCost } from './kingdom.config';
+import { KingdomRoom } from './kingdom.room';
+import { generateMap, nodeActive } from './kingdom.map';
+import { bedPos, herbSpots, mushroomSpots } from './kingdom.island';
+
+const DT = 1000 / KINGDOM.tickHz;
+const G = SITES[GARDEN_SITE];
+
+function setup(level = 1, chapter = 23) {
+  const r = new KingdomRoom(31, () => 0.1, 'coop');
+  r.addPlayer('a', 'A', 0);
+  r.addPlayer('b', 'B', 1);
+  r.setOnline('a', true);
+  r.setOnline('b', true);
+  (r as any).setChapter(chapter);
+  (r as any).nextWolfAt = 1e12;
+  r.sites[GARDEN_SITE] = { have: {}, built: true, level, stock: 0 };
+  r.gtools = 7;
+  for (const p of r.players) {
+    p.x = G.x + 10;
+    p.y = G.y + 60;
+  }
+  return r;
+}
+const events = (r: KingdomRoom) => (r as any).events as any[][];
+const run = (r: KingdomRoom, ms: number) => {
+  for (let t = 0; t < ms; t += DT) r.step(DT);
+};
+
+describe('Огород: уровни и цены', () => {
+  it('грядок 12/18/24/36, максимум 4 уровня', () => {
+    expect(GARDEN_LEVEL_BEDS).toEqual([12, 18, 24, 36]);
+    expect([1, 2, 3, 4].map(gardenBedsOf)).toEqual([12, 18, 24, 36]);
+    expect(gardenBedsOf(0)).toBe(12);
+    expect(gardenBedsOf(99)).toBe(36);
+    expect(GARDEN.beds).toBe(36);
+    expect(maxLevelOf('garden')).toBe(GARDEN_MAX_LEVEL);
+    expect(GARDEN_MAX_LEVEL).toBe(4);
+  });
+
+  it('цены по заданию (дерево, камень, железо)', () => {
+    expect(upgradeCost(G, 2)).toEqual([['wood', 30], ['stone', 15]]);
+    expect(upgradeCost(G, 3)).toEqual([['wood', 60], ['stone', 30]]);
+    expect(upgradeCost(G, 4)).toEqual([['wood', 100], ['stone', 50], ['iron', 15]]);
+  });
+
+  it('скорость роста и урожай не изменены', () => {
+    expect(GARDEN.growMs).toEqual([0, 150_000, 210_000, 270_000, 180_000]);
+    expect(GARDEN.yield).toEqual([0, [3, 1], [4, 1], [3, 2], [3, 1]]);
+    expect(GARDEN.wetMs).toBe(60_000);
+  });
+});
+
+describe('Огород: раскладка грядок', () => {
+  const R = 17; // половина стороны грядки в мире
+  it('36 уникальных мест, первые 12 на прежних местах', () => {
+    expect(GARDEN_BED_POS).toHaveLength(36);
+    for (let i = 0; i < 12; i++) expect(bedPos(i)).toEqual({ x: G.x - 90 + (i % 4) * 60, y: G.y + 70 + Math.floor(i / 4) * 44 });
+    expect(new Set(GARDEN_BED_POS.map((b) => `${b.x},${b.y}`)).size).toBe(36);
+  });
+
+  it('грядки не слипаются: шаг по x не меньше 60 или по y не меньше 44', () => {
+    for (let i = 0; i < 36; i++) {
+      for (let j = i + 1; j < 36; j++) {
+        const a = bedPos(i);
+        const b = bedPos(j);
+        expect(Math.abs(a.x - b.x) >= 60 || Math.abs(a.y - b.y) >= 44).toBe(true);
+      }
+    }
+  });
+
+  it('ряды ровные: все грядки на общей сетке 60 x 44', () => {
+    for (const b of GARDEN_BED_POS) {
+      expect((b.x - 1000) % 60).toBe(0);
+      expect((b.y - 1184) % 44).toBe(0);
+    }
+  });
+
+  it('каждый уровень добавляет новые ряды: уровни 3 и 4 - целые ряды по 6, уровень 2 - две колонки по 3', () => {
+    const rowsOf = (from: number, to: number) => {
+      const m = new Map<number, number>();
+      for (const b of GARDEN_BED_POS.slice(from, to)) m.set(b.y, (m.get(b.y) ?? 0) + 1);
+      return [...m.values()];
+    };
+    expect(rowsOf(12, 18)).toEqual([2, 2, 2]);
+    expect(rowsOf(18, 24)).toEqual([6]);
+    expect(rowsOf(24, 36)).toEqual([6, 6]);
+  });
+
+  it('между южной и западной делянками есть проход', () => {
+    const south = GARDEN_BED_POS.slice(0, 18);
+    const west = GARDEN_BED_POS.slice(18);
+    expect(Math.min(...south.map((b) => b.y)) - Math.max(...west.map((b) => b.y))).toBeGreaterThanOrEqual(80);
+  });
+
+  it('не пересекаются со зданиями, причалом, забором, ратушей и спавном', () => {
+    const rect = TERRITORIES[0].rect;
+    for (let i = 0; i < 36; i++) {
+      const b = bedPos(i);
+      for (const s of SITES) {
+        if (s.territory !== 0 || s.id === GARDEN_SITE) continue;
+        expect(Math.hypot(b.x - s.x, b.y - s.y)).toBeGreaterThan(SOLID_RADIUS[s.type] + R);
+      }
+      expect(Math.hypot(b.x - G.x, b.y - G.y)).toBeGreaterThan(SOLID_RADIUS.garden + R + 10);
+      expect(b.x - R).toBeGreaterThan(rect.x0 + 60);
+      expect(b.x + R).toBeLessThan(rect.x1 - 60);
+      expect(b.y + R).toBeLessThan(rect.y1 - 60);
+      // настил причала (x 1330 +-26, от y 1548)
+      expect(Math.abs(b.x - 1330) > 26 + R || b.y + R < 1548).toBe(true);
+      expect(Math.hypot(b.x - 860, b.y - 1170)).toBeGreaterThan(TOWNHALL_CLEAR - 40);
+    }
+  });
+
+  it('на любой карте под грядками нет активных деревьев и камней, травы и грибы стоят в стороне', () => {
+    for (let seed = 1; seed <= 400; seed++) {
+      const m = generateMap(seed * 7919);
+      for (const n of m.nodes) {
+        if (n.t !== 0 || !nodeActive(n, 99)) continue;
+        for (let i = 0; i < 36; i++) expect(Math.hypot(n.x - bedPos(i).x, n.y - bedPos(i).y)).toBeGreaterThanOrEqual(48);
+      }
+      if (seed % 20 === 0) {
+        for (const h of [...herbSpots(m.nodes), ...mushroomSpots(m.nodes)]) {
+          for (let i = 0; i < 36; i++) expect(Math.hypot(h.x - bedPos(i).x, h.y - bedPos(i).y)).toBeGreaterThan(30);
+        }
+      }
+    }
+  });
+});
+
+describe('Огород: улучшение', () => {
+  it('нельзя без ресурсов; успех списывает ровно цену со склада и поднимает уровень для всех', () => {
+    const r = setup();
+    r.store = { w: 29, s: 15 };
+    expect(r.use('a', GARDEN_SITE, 'g', 2)).toBe('poor');
+    expect(r.sites[GARDEN_SITE].level).toBe(1);
+    r.store = { w: 100, s: 100, i: 100 };
+    expect(r.use('a', GARDEN_SITE, 'g', 2)).toBe('ok');
+    expect(r.sites[GARDEN_SITE].level).toBe(2);
+    expect(r.store).toMatchObject({ w: 70, s: 85, i: 100 });
+    expect(events(r).some((e) => e[0] === 'U' && e[1] === GARDEN_SITE && e[2] === 2)).toBe(true);
+    expect(r.welcome('b').sites[GARDEN_SITE].level).toBe(2);
+  });
+
+  it('все четыре уровня подряд с нужными ценами, на 4-м нужно железо', () => {
+    const r = setup();
+    r.store = { w: 190, s: 95 };
+    expect(r.use('a', GARDEN_SITE, 'g', 2)).toBe('ok');
+    expect(r.use('a', GARDEN_SITE, 'g', 3)).toBe('ok');
+    expect(r.store).toEqual({ w: 100, s: 50 });
+    expect(r.use('a', GARDEN_SITE, 'g', 4)).toBe('poor');
+    r.store.i = 15;
+    expect(r.use('a', GARDEN_SITE, 'g', 4)).toBe('ok');
+    expect(r.store).toEqual({});
+    expect(r.sites[GARDEN_SITE].level).toBe(4);
+    r.store = { w: 999, s: 999, i: 999 };
+    expect(r.use('a', GARDEN_SITE, 'g', 5)).toBe('bad');
+    expect(r.store).toEqual({ w: 999, s: 999, i: 999 });
+  });
+
+  it('два игрока жмут одновременно: списывается один раз', () => {
+    const r = setup();
+    r.store = { w: 500, s: 500, i: 500 };
+    expect(r.use('a', GARDEN_SITE, 'g', 2)).toBe('ok');
+    expect(r.use('b', GARDEN_SITE, 'g', 2)).toBe('none');
+    expect(r.sites[GARDEN_SITE].level).toBe(2);
+    expect(r.store).toMatchObject({ w: 470, s: 485 });
+  });
+
+  it('без указания уровня или с чужим уровнем ничего не списывается', () => {
+    const r = setup();
+    r.store = { w: 500, s: 500, i: 500 };
+    expect(r.use('a', GARDEN_SITE, 'g')).toBe('bad');
+    expect(r.use('a', GARDEN_SITE, 'g', 3)).toBe('none');
+    expect(r.use('a', GARDEN_SITE, 'g', 1.5)).toBe('bad');
+    expect(r.use('a', GARDEN_SITE, 'g', '2')).toBe('bad');
+    expect(r.store).toEqual({ w: 500, s: 500, i: 500 });
+    expect(r.sites[GARDEN_SITE].level).toBe(1);
+  });
+
+  it('издалека улучшить нельзя; сам огород должен быть построен', () => {
+    const r = setup();
+    r.store = { w: 500, s: 500 };
+    for (const p of r.players) p.x = G.x + 600;
+    expect(r.use('a', GARDEN_SITE, 'g', 2)).toBe('far');
+    const q = setup();
+    q.sites[GARDEN_SITE].built = false;
+    q.store = { w: 500, s: 500 };
+    expect(q.use('a', GARDEN_SITE, 'g', 2)).toBe('locked');
+  });
+
+  it('улучшение не засчитывается в цель глав «улучшения»', () => {
+    const r = setup();
+    r.store = { w: 500, s: 500, i: 500 };
+    const before = r.stats.upg;
+    r.use('a', GARDEN_SITE, 'g', 2);
+    expect(r.stats.upg).toBe(before);
+    expect(r.upgradesExhausted()).toBe(false);
+  });
+
+  it('грядки сверх уровня закрыты, после улучшения работают; растения не пропадают', () => {
+    const r = setup();
+    r.store = { w: 500, s: 500, i: 500 };
+    r.players[0].carry = ['e', 'e', 'e', 'q'];
+    expect(r.use('a', GARDEN_SITE, 'T', 0)).toBe('ok');
+    expect(r.use('a', GARDEN_SITE, 'S', 0, 1)).toBe('ok');
+    expect(r.use('a', GARDEN_SITE, 'A', 0)).toBe('ok');
+    run(r, 5000);
+    const before = { ...r.beds[0] };
+    expect(r.use('a', GARDEN_SITE, 'T', 12)).toBe('bad');
+    expect(r.use('a', GARDEN_SITE, 'T', 35)).toBe('bad');
+    r.use('a', GARDEN_SITE, 'g', 2);
+    expect(r.beds[0].c).toBe(before.c);
+    expect(r.beds[0].g).toBeGreaterThanOrEqual(before.g);
+    expect(r.use('a', GARDEN_SITE, 'T', 12)).toBe('ok');
+    expect(r.use('a', GARDEN_SITE, 'T', 18)).toBe('bad');
+    r.use('a', GARDEN_SITE, 'g', 3);
+    expect(r.use('a', GARDEN_SITE, 'T', 18)).toBe('ok');
+    expect(r.use('a', GARDEN_SITE, 'T', 24)).toBe('bad');
+    r.use('a', GARDEN_SITE, 'g', 4);
+    expect(r.use('a', GARDEN_SITE, 'T', 35)).toBe('ok');
+    expect(r.use('a', GARDEN_SITE, 'T', 36)).toBe('bad');
+  });
+
+  it('новая грядка полностью работает: посадка, полив, рост, урожай и счётчики глав', () => {
+    const r = setup(4);
+    r.store = {};
+    const p = r.players[0];
+    p.carry = ['e', 'q'];
+    const idx = 35;
+    expect(r.use('a', GARDEN_SITE, 'T', idx)).toBe('ok');
+    expect(r.use('a', GARDEN_SITE, 'S', idx, 1)).toBe('ok');
+    expect(r.use('a', GARDEN_SITE, 'V', idx)).toBe('none');
+    expect(r.use('a', GARDEN_SITE, 'A', idx)).toBe('ok');
+    expect(r.stats.plant).toBe(1);
+    expect(r.stats.watered).toBe(1);
+    run(r, 2000);
+    r.beds[idx].g = GARDEN.growMs[1];
+    const harvest0 = r.stats.harvest;
+    const crops0 = r.stats.crops;
+    expect(r.use('a', GARDEN_SITE, 'V', idx)).toBe('ok');
+    expect(p.carry.filter((c) => c === 'v')).toHaveLength(3);
+    expect(r.stats.harvest).toBe(harvest0 + 1);
+    expect(r.stats.crops).toBe(crops0 + 3);
+  });
+});
+
+describe('Огород: сохранение', () => {
+  it('уровень и грядки переживают сохранение и загрузку', () => {
+    const r = setup(3);
+    r.players[0].carry = ['e', 'q'];
+    r.use('a', GARDEN_SITE, 'T', 20);
+    r.use('a', GARDEN_SITE, 'S', 20, 2);
+    r.use('a', GARDEN_SITE, 'A', 20);
+    run(r, 3000);
+    r.beds[20].g = 1234;
+    const saved = JSON.parse(JSON.stringify(r.serialize()));
+    const back = KingdomRoom.restore(saved, () => 0.1);
+    expect(back.sites[GARDEN_SITE].level).toBe(3);
+    expect(back.beds).toHaveLength(36);
+    expect(back.beds[20].c).toBe(2);
+    expect(back.beds[20].soil).toBe(1);
+    expect(back.beds[20].g).toBeGreaterThan(0);
+  });
+
+  it('старое сохранение: уровень 1 и 12 грядок, урожай на месте', () => {
+    const r = setup(1);
+    r.players[0].carry = ['e'];
+    r.use('a', GARDEN_SITE, 'T', 3);
+    r.use('a', GARDEN_SITE, 'S', 3, 3);
+    r.beds[3].g = 50_000;
+    const saved = JSON.parse(JSON.stringify(r.serialize()));
+    saved.beds = saved.beds.slice(0, 12);
+    delete saved.sites[GARDEN_SITE].level;
+    const back = KingdomRoom.restore(saved, () => 0.1);
+    expect(back.sites[GARDEN_SITE].level).toBe(1);
+    expect(back.beds).toHaveLength(36);
+    expect(back.beds[3].c).toBe(3);
+    expect(back.beds[3].g).toBe(50_000);
+    expect(back.beds.slice(12).every((b) => !b.c && !b.soil)).toBe(true);
+    back.setOnline('a', true);
+    expect(back.use('a', GARDEN_SITE, 'T', 12)).toBe('bad');
+  });
+
+  it('мусорный уровень из сохранения прижимается к границам', () => {
+    const r = setup(1);
+    const saved = JSON.parse(JSON.stringify(r.serialize()));
+    saved.sites[GARDEN_SITE].level = 99;
+    expect(KingdomRoom.restore(saved, () => 0.1).sites[GARDEN_SITE].level).toBe(4);
+  });
+});
