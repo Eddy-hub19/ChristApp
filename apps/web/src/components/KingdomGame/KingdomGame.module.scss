@@ -2290,36 +2290,39 @@ $grass: #5fae4b;
     position: relative;
     flex: none;
     display: block;
-    aspect-ratio: 1014 / 728;
+    aspect-ratio: 1014 / 668;
     container-type: inline-size;
     padding: 0;
-    background: linear-gradient(0deg, #0e2033 15.4%, rgba(14, 32, 51, 0) 38%), url("/kingdom-lobby/lobby-banner-sm.webp") center top / 100% auto no-repeat, #0e2033;
+    background: linear-gradient(0deg, #0e2033 7.8%, rgba(14, 32, 51, 0) 32%), url("/kingdom-lobby/lobby-banner-sm.webp") center top / 100% auto no-repeat, #0e2033;
     @media (min-width: 640px) {
-      background-image: linear-gradient(0deg, #0e2033 15.4%, rgba(14, 32, 51, 0) 38%), url("/kingdom-lobby/lobby-banner.webp");
+      background-image: linear-gradient(0deg, #0e2033 7.8%, rgba(14, 32, 51, 0) 32%), url("/kingdom-lobby/lobby-banner.webp");
     }
     > div { display: contents; }
     h2 {
       position: absolute;
       left: 50.1%;
-      top: 23.2%;
-      width: 40%;
+      top: 25.3%;
+      width: 44%;
       transform: translate(-50%, -50%);
       margin: 0;
       text-align: center;
-      text-wrap: balance;
+      white-space: nowrap;
       color: #fff2c9;
       font-family: var(--kingdom-title-font), Georgia, serif;
-      font-weight: 400;
-      font-size: 5.8cqw;
-      line-height: 1.02;
-      letter-spacing: 0.01em;
-      text-shadow: 0 1px 0 #6b4210, 0 2px 3px #1f140b, 0 0 10px #1f140baa;
+      font-weight: 700;
+      font-synthesis: weight;
+      font-size: 4.9cqw;
+      line-height: 1;
+      letter-spacing: 0.015em;
+      -webkit-text-stroke: 0.025em #5a3510;
+      paint-order: stroke fill;
+      text-shadow: 0 0.04em 0 #6b4210, 0 0.08em 0.1em #1f140bcc;
     }
     .tagline {
       position: absolute;
       left: 8%;
       right: 8%;
-      bottom: 6px;
+      bottom: 3px;
       margin: 0;
       text-align: center;
       text-wrap: balance;
@@ -2329,14 +2332,16 @@ $grass: #5fae4b;
       text-shadow: 0 1px 3px #0a1624, 0 0 8px #0a1624;
       opacity: 1;
     }
-    .iconBtn { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); background: #14263ae6; color: white; border-color: #ffffff35; }
   }
+  /* кнопка закрытия не уезжает при прокрутке: «причал» нулевой высоты, прилипший к верху */
+  .closeDock { position: sticky; top: 0; z-index: 4; flex: none; height: 0; }
+  .closeDock .iconBtn { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); background: #14263ae6; color: white; border-color: #ffffff35; }
   /* планшет/десктоп: баннер уезжает вместе с контентом, чтобы список не оставался в узкой полосе */
   @media (min-width: 640px) {
     .lobbyCard { overflow-y: auto; overscroll-behavior: contain; }
     .scroll { flex: none; overflow: visible; }
   }
-  .scroll { gap: 12px; padding: 4px max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  .scroll { gap: 10px; padding: 4px max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
 
   /* выбор овечки: крупная выбранная слева, список справа */
   .skinLine { gap: 12px; padding: 0; background: none; }
@@ -2349,8 +2354,8 @@ $grass: #5fae4b;
   .label { margin: 0; font-weight: 700; font-size: 13px; color: #f5f7fa; opacity: 1; }
 
   /* «Мои королевства»: обычный заголовок раздела */
-  .listHead { align-items: baseline; gap: 12px; margin-top: 2px; }
-  .listHead b { flex: 1; font-size: 18px; font-weight: 800; color: #fff1cc; font-family: var(--kingdom-title-font), Georgia, serif; font-weight: 400; letter-spacing: 0.01em; }
+  .listHead { align-items: baseline; gap: 12px; }
+  .listHead b { flex: 1; font-size: 18px; font-weight: 800; color: #fff1cc; }
   .listHead span { font-size: 15px; color: #c9d3de; opacity: 1; }
   .empty { margin: 0; color: #c9d3de; font-size: 14px; }
 
@@ -2358,7 +2363,7 @@ $grass: #5fae4b;
   .klist { gap: 8px; }
   .kcard {
     display: grid;
-    grid-template-columns: 86px minmax(0, 1fr);
+    grid-template-columns: 100px minmax(0, 1fr);
     column-gap: 10px;
     row-gap: 6px;
     align-items: start;
@@ -2368,12 +2373,12 @@ $grass: #5fae4b;
     border-radius: 14px;
     box-shadow: 0 3px 8px -4px #000a;
   }
-  .kArt { grid-column: 1; grid-row: 1 / span 3; align-self: stretch; border-radius: 10px; overflow: hidden; background: #243b52; min-height: 84px; }
+  .kArt { grid-column: 1; grid-row: 1 / span 3; align-self: stretch; border-radius: 10px; overflow: hidden; background: #243b52; min-height: 96px; }
   .kArt img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .kTop { grid-column: 2; display: flex; gap: 4px; align-items: flex-start; }
   .kTitle { gap: 1px; }
   .kTitle b {
-    font-size: 15px;
+    font-size: 16.5px;
     line-height: 1.2;
     color: #fff;
     display: -webkit-box;
@@ -2390,7 +2395,7 @@ $grass: #5fae4b;
   .kProgress { grid-column: 2; display: flex; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; color: #f3d98c; }
   .kProgress .bar { flex: 1; height: 6px; background: #ffffff22; border-radius: 4px; overflow: hidden; }
   .kProgress .bar span { background: linear-gradient(#ffe38b, #e2a52f); }
-  .kcard > .primary { grid-column: 2; justify-self: end; min-height: 32px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+  .kcard > .primary { grid-column: 2; justify-self: stretch; min-height: 34px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
   .kPending { grid-column: 1 / -1; }
   .kMenu { background: #1d3550; color: white; border-color: #ffffff30; }
   .primary { background: linear-gradient(#a1d94f, #4a9e1c 55%, #327c1c); border: 1px solid #9cdb59; box-shadow: inset 0 1px 1px #ffffff66, 0 2px 4px #0005; }
@@ -2398,18 +2403,24 @@ $grass: #5fae4b;
   /* новое королевство: декоративная иллюстрация слева, может немного выступать */
   .newKingdom {
     position: relative;
+    container-type: inline-size;
     display: flex;
     align-items: center;
     justify-content: center;
     min-height: 52px;
-    margin-top: 6px;
-    padding: 0 16px 0 108px;
-    font-size: 18px;
+    margin-top: 12px;
+    padding: 0 12px;
     border-color: #f0d77b;
     box-shadow: inset 0 1px 1px #ffffff66, 0 0 14px #9cd44e30, 0 3px 6px #0006;
   }
-  .newKingdom > span { position: relative; z-index: 1; text-align: left; line-height: 1.15; }
-  .newArt { position: absolute; left: 4px; bottom: -3px; width: 98px; height: auto; pointer-events: none; filter: drop-shadow(0 3px 3px #0008); }
+  /* текст строго по центру всей кнопки; иллюстрация абсолютная и в раскладке не участвует */
+  .newKingdom > span {
+    white-space: nowrap;
+    text-align: center;
+    font-size: clamp(13px, 5cqw, 18px);
+    line-height: 1.15;
+  }
+  .newArt { position: absolute; left: 0; top: 50%; transform: translateY(-52%); width: min(23cqw, 130px); height: auto; pointer-events: none; filter: drop-shadow(0 3px 3px #0008); }
   .newKingdom:disabled .newArt { opacity: 0.6; }
 
   .input, .secondary { background: #1a2f45; color: #f5f7fa; border-color: #ffffff30; }

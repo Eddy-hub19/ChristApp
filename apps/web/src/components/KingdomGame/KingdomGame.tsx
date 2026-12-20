@@ -1547,14 +1547,16 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const lobby = (
     <div className={`${styles.lobbyWrap} ${styles.fantasyLobby} ${kingdomTitleFont.variable}`}>
       <div className={styles.lobbyCard}>
+        <div className={styles.closeDock}>
+          <button type="button" className={styles.iconBtn} onClick={onClose} aria-label={t("close")}>
+            <X size={20} />
+          </button>
+        </div>
         <div className={`${styles.lobbyHead} ${styles.lobbyBanner}`}>
           <div>
             <h2>{t("title")}</h2>
             <p className={styles.tagline}>{t("tagline")}</p>
           </div>
-          <button type="button" className={styles.iconBtn} onClick={onClose} aria-label={t("close")}>
-            <X size={20} />
-          </button>
         </div>
 
         <div className={styles.scroll} onClick={() => setMenu(null)}>
