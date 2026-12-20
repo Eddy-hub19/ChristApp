@@ -300,86 +300,6 @@ $grass: #5fae4b;
   }
 }
 
-.chapterList {
-  list-style: none;
-  margin: 0;
-  padding: 10px 16px 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-y: auto;
-  min-height: 0;
-}
-
-.chapter {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
-  background: color-mix(in srgb, var(--surface-elevated) 90%, var(--background));
-}
-
-.ch_done {
-  border-color: color-mix(in srgb, $grass 55%, transparent);
-  background: color-mix(in srgb, $grass 12%, transparent);
-}
-
-.ch_current {
-  border-color: $grass;
-  box-shadow: 0 0 0 2px color-mix(in srgb, $grass 25%, transparent);
-}
-
-.ch_locked {
-  opacity: 0.6;
-}
-
-.chNum {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  background: color-mix(in srgb, $grass 22%, transparent);
-}
-
-.chBody {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-
-  span {
-    font-size: 13px;
-    opacity: 0.78;
-  }
-
-  em {
-    font-size: 12px;
-    opacity: 0.6;
-  }
-}
-
-.chReward {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-weight: 800;
-  color: $ruby;
-}
-
-.note {
-  margin: 0;
-  padding: 8px 16px 16px;
-  font-size: 13px;
-  opacity: 0.7;
-}
-
 /* ---------- мир ---------- */
 .world {
   position: absolute;
@@ -515,23 +435,6 @@ $grass: #5fae4b;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.55);
   flex: none;
-}
-
-.chGoals {
-  list-style: none;
-  margin: 4px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12.5px;
-  opacity: 0.9;
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
 }
 
 .taskTitle {
