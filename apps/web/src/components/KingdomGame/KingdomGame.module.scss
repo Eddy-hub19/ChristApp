@@ -2198,11 +2198,25 @@ $grass: #5fae4b;
     aspect-ratio: 1014 / 668;
     container-type: inline-size;
     padding: 0;
-    background: linear-gradient(0deg, #0e2033 7.8%, rgba(14, 32, 51, 0) 32%), url("/kingdom-lobby/lobby-banner-sm.webp") center top / 100% auto no-repeat, #0e2033;
-    @media (min-width: 640px) {
-      background-image: linear-gradient(0deg, #0e2033 7.8%, rgba(14, 32, 51, 0) 32%), url("/kingdom-lobby/lobby-banner.webp");
+    background: #0e2033;
+    /* картинка отдельным слоем: приглушаем цвет, не трогая текст */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: url("/kingdom-lobby/lobby-banner-sm.webp") center top / 100% auto no-repeat;
+      filter: saturate(0.77) brightness(0.93) contrast(0.93);
+      @media (min-width: 640px) { background-image: url("/kingdom-lobby/lobby-banner.webp"); }
+    }
+    /* мягкий многоступенчатый переход в фон */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(0deg, #0e2033 6%, rgba(14, 32, 51, 0.82) 14%, rgba(14, 32, 51, 0.45) 24%, rgba(14, 32, 51, 0.14) 34%, rgba(14, 32, 51, 0) 44%);
     }
     > div { display: contents; }
+    h2, .tagline { z-index: 1; }
     h2 {
       position: absolute;
       left: 50.1%;
@@ -2255,12 +2269,12 @@ $grass: #5fae4b;
   .skinRow { padding: 4px 2px 6px; gap: 8px; }
   .skin { background: #1a2f45; border-color: #ffffff14; }
   .skinLine .skin { width: 46px; height: 46px; }
-  .skinOn { border-color: #94d350; box-shadow: 0 0 8px #94d35070; }
+  .skinOn { border-color: #5e8a47; box-shadow: none; }
   .label { margin: 0; font-weight: 700; font-size: 13px; color: #f5f7fa; opacity: 1; }
 
   /* «Мои королевства»: обычный заголовок раздела */
   .listHead { align-items: baseline; gap: 12px; }
-  .listHead b { flex: 1; font-size: 18px; font-weight: 800; color: #fff1cc; }
+  .listHead b { flex: 1; font-size: 18px; font-weight: 800; color: #eef1f4; }
   .listHead span { font-size: 15px; color: #c9d3de; opacity: 1; }
   .empty { margin: 0; color: #c9d3de; font-size: 14px; }
 
@@ -2273,13 +2287,12 @@ $grass: #5fae4b;
     row-gap: 6px;
     align-items: start;
     padding: 8px;
-    background: #172c42;
-    border: 1px solid #ffffff1f;
+    background: #14212e;
+    border: 1px solid #ffffff12;
     border-radius: 14px;
-    box-shadow: 0 3px 8px -4px #000a;
   }
   .kArt { grid-column: 1; grid-row: 1 / span 3; align-self: stretch; border-radius: 10px; overflow: hidden; background: #243b52; min-height: 96px; }
-  .kArt img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .kArt img { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.78) brightness(0.94) contrast(0.94); }
   .kTop { grid-column: 2; display: flex; gap: 4px; align-items: flex-start; }
   .kTitle { gap: 1px; }
   .kTitle b {
@@ -2294,16 +2307,16 @@ $grass: #5fae4b;
     overflow-wrap: anywhere;
   }
   .kTitle .kMeta { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .kTitle .kMeta i { font-style: normal; color: #e9d9a6; }
+  .kTitle .kMeta i { font-style: normal; color: #c9bd97; }
   .kTitle span { font-size: 12px; line-height: 1.3; color: #c3cfdb; opacity: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .iconBtnSm { flex: none; margin: -4px -4px 0 0; color: #dbe4ee; }
-  .kProgress { grid-column: 2; display: flex; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; color: #f3d98c; }
-  .kProgress .bar { flex: 1; height: 6px; background: #ffffff22; border-radius: 4px; overflow: hidden; }
-  .kProgress .bar span { background: linear-gradient(#ffe38b, #e2a52f); }
+  .kProgress { grid-column: 2; display: flex; align-items: center; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; color: #aab4be; }
+  .kProgress .bar { flex: 1; height: 4px; background: #ffffff1a; border-radius: 4px; overflow: hidden; }
+  .kProgress .bar span { background: #b39a5c; }
   .kcard > .primary { grid-column: 2; justify-self: stretch; min-height: 34px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
   .kPending { grid-column: 1 / -1; }
   .kMenu { background: #1d3550; color: white; border-color: #ffffff30; }
-  .primary { background: linear-gradient(#a1d94f, #4a9e1c 55%, #327c1c); border: 1px solid #9cdb59; box-shadow: inset 0 1px 1px #ffffff66, 0 2px 4px #0005; }
+  .primary { background: #527d3b; border: 1px solid #446931; box-shadow: none; }
 
   /* новое королевство: декоративная иллюстрация слева, может немного выступать */
   .newKingdom {
@@ -2315,9 +2328,9 @@ $grass: #5fae4b;
     min-height: 52px;
     margin-top: 12px;
     padding: 0 12px;
-    background: linear-gradient(#5f9c2c, #2f6f16 55%, #1f5410);
-    border-color: #f0d77b;
-    box-shadow: inset 0 1px 1px #ffffff66, 0 0 14px #9cd44e30, 0 3px 6px #0006;
+    background: #527d3b;
+    border-color: #44693a;
+    box-shadow: none;
   }
   /* текст строго по центру всей кнопки; иллюстрация абсолютная и в раскладке не участвует */
   .newKingdom > span {
@@ -2326,12 +2339,12 @@ $grass: #5fae4b;
     font-size: clamp(13px, 5cqw, 18px);
     line-height: 1.15;
   }
-  .newArt { position: absolute; left: 0; top: 50%; transform: translateY(-52%); width: min(23cqw, 130px); height: auto; pointer-events: none; filter: drop-shadow(0 3px 3px #0008); }
+  .newArt { position: absolute; left: 0; top: 50%; transform: translateY(-52%); width: min(23cqw, 130px); height: auto; pointer-events: none; filter: drop-shadow(0 2px 2px #0006); }
   .newKingdom:disabled .newArt { opacity: 0.6; }
 
   .input, .secondary { background: #1a2f45; color: #f5f7fa; border-color: #ffffff30; }
   .lobbyLinks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .lobbyLinks .linkBtn { justify-content: center; align-self: stretch; text-decoration: none; border: 1px solid #ffffff30; border-radius: 12px; background: #172c42; padding: 9px 4px; font-size: 12.5px; opacity: 1; white-space: normal; }
+  .lobbyLinks .linkBtn { justify-content: center; align-self: stretch; text-decoration: none; border: 1px solid #ffffff1c; border-radius: 12px; background: #14212e; padding: 9px 4px; font-size: 12.5px; opacity: 1; white-space: normal; }
   .lobbySettings { display: grid; gap: 12px; background: #172c42; border: 1px solid #ffffff2a; border-radius: 14px; padding: 14px; }
 }
 
