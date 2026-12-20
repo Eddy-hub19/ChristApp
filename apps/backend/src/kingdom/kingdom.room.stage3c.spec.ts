@@ -283,7 +283,7 @@ describe('этап 3В: огород, шерсть, грибы, професси
     const r = setup('coop', 22);
     built(r, 16);
     r.store = { w: 50, s: 50, q: 0 };
-    put(r, 'a', SITES[16].x, SITES[16].y + 30);
+    put(r, 'a', 1340, 1352);
     return r;
   };
 

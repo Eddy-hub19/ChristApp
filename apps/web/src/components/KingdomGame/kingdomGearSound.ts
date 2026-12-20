@@ -1,7 +1,7 @@
 /** Звуки лука и щита: короткий синтез на Web Audio (без файлов), чтобы не трогать ресурсы звуковой системы. */
-export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise" | "wingsUp" | "wingsDown" | "wingFlap" | "heal" | "townhall" | "chestOpen" | "chestClose" | "chestLift" | "chestPlace" | "cartUpgrade";
-export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise", "wingsUp", "wingsDown", "wingFlap", "heal", "townhall", "chestOpen", "chestClose", "chestLift", "chestPlace", "cartUpgrade"];
-export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250, wingsUp: 600, wingsDown: 600, wingFlap: 300, heal: 400, townhall: 2500, chestOpen: 180, chestClose: 180, chestLift: 250, chestPlace: 250, cartUpgrade: 900 };
+export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise" | "wingsUp" | "wingsDown" | "wingFlap" | "heal" | "townhall" | "chestOpen" | "chestClose" | "chestLift" | "chestPlace" | "cartUpgrade" | "hoe" | "seedDrop" | "water" | "harvest";
+export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise", "wingsUp", "wingsDown", "wingFlap", "heal", "townhall", "chestOpen", "chestClose", "chestLift", "chestPlace", "cartUpgrade", "hoe", "seedDrop", "water", "harvest"];
+export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250, wingsUp: 600, wingsDown: 600, wingFlap: 300, heal: 400, townhall: 2500, chestOpen: 180, chestClose: 180, chestLift: 250, chestPlace: 250, cartUpgrade: 900, hoe: 120, seedDrop: 90, water: 140, harvest: 110 };
 
 function noise(c: AudioContext, sec: number) {
   const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * sec)), c.sampleRate);
@@ -89,6 +89,25 @@ export function playGear(name: GearSfx, c: AudioContext, out: AudioNode) {
       // мягкий лечебный звон: две тихие ноты вверх
       tone(c, out, "sine", 523, 523, 0.1, 0.01, 0.28);
       tone(c, out, "sine", 784, 784, 0.08, 0.09, 0.34);
+      break;
+    case "hoe":
+      // мотыга входит в землю: глухой удар и шорох грунта
+      tone(c, out, "sine", 130, 70, 0.12, 0.005, 0.12);
+      hiss(c, out, "lowpass", 900, 0.07, 0.01, 0.14);
+      break;
+    case "seedDrop":
+      // семена сыплются: несколько тихих сухих щелчков
+      for (let i = 0; i < 3; i++) setTimeout(() => hiss(c, out, "highpass", 3200 + i * 500, 0.03, 0.004, 0.05), i * 55);
+      break;
+    case "water":
+      // струя из лейки: мягкий шум с плеском в конце
+      hiss(c, out, "bandpass", 2200, 0.05, 0.03, 0.26);
+      tone(c, out, "sine", 520, 330, 0.03, 0.12, 0.14);
+      break;
+    case "harvest":
+      // срез и мягкий хруст
+      hiss(c, out, "highpass", 2600, 0.05, 0.004, 0.07);
+      tone(c, out, "triangle", 420, 620, 0.05, 0.01, 0.12);
       break;
     case "chestOpen":
       // скрип петель и глухой стук крышки о ограничитель

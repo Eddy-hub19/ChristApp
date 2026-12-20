@@ -1,5 +1,5 @@
 /** Остров лисиц, огород, грибы: рисуем на клиенте (поселение - только вид, лисы-враги приходят с сервера). Стиль: Canvas 2.5D. */
-import { FOX_ISLE, FOX_TOWN, GARDEN, HERB, SITES, GARDEN_SITE, bedPos, gardenBedsOf, type Rect } from "./kingdomMap";
+import { FOX_ISLE, FOX_TOWN, GARDEN, HERB, GARDEN_SITE, bedPos, gardenBedsOf, type Rect } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
 
 export type Proj = (x: number, y: number) => { X: number; Y: number };
@@ -215,11 +215,11 @@ export function drawGarden(c: CanvasRenderingContext2D, P: Proj, z: number, W: n
       c.beginPath(); c.ellipse(p.X, p.Y, hw * 0.7, hh * 0.7, 0, 0, Math.PI * 2); c.fill();
     }
     const st = world.bedStageOf(i, now);
-    if (st > 0) plant(c, p.X, p.Y, z, b.c, st);
+    if (st > 0) plant(c, p.X, p.Y, z, b.c, st, now);
   }
 }
 
-function plant(c: CanvasRenderingContext2D, X: number, Y: number, z: number, crop: number, st: number) {
+function plant(c: CanvasRenderingContext2D, X: number, Y: number, z: number, crop: number, st: number, now: number) {
   if (st === 1) {
     c.fillStyle = "#5a3a1c";
     for (const dx of [-10, 0, 10]) { c.beginPath(); c.arc(X + dx * z, Y, 1.8 * z, 0, Math.PI * 2); c.fill(); }
@@ -228,6 +228,14 @@ function plant(c: CanvasRenderingContext2D, X: number, Y: number, z: number, cro
   const h = (st === 2 ? 7 : st === 3 ? 13 : 16) * z;
   for (const dx of [-12, 0, 12]) {
     const x = X + dx * z;
+    // созревшие растения слегка покачиваются: сдвиг верхушки (shear вокруг основания), у каждого стебля своя фаза
+    const sway = st === 4 ? Math.sin(now / 520 + dx * 0.4 + X * 0.03) * 1.8 * z : 0;
+    if (sway) {
+      c.save();
+      c.translate(x, Y);
+      c.transform(1, 0, -sway / h, 1, 0, 0);
+      c.translate(-x, -Y);
+    }
     c.strokeStyle = crop === 3 ? "#3f8f3a" : "#4fa23f";
     c.lineWidth = 2 * z;
     c.beginPath(); c.moveTo(x, Y); c.lineTo(x, Y - h); c.stroke();
@@ -243,6 +251,7 @@ function plant(c: CanvasRenderingContext2D, X: number, Y: number, z: number, cro
         c.fillStyle = "#f2d04a";
         c.beginPath(); c.arc(x, Y - h - 2 * z, 0.8 * z, 0, Math.PI * 2); c.fill();
       }
+      if (sway) c.restore();
       continue;
     }
     if (st === 4) {
@@ -252,6 +261,7 @@ function plant(c: CanvasRenderingContext2D, X: number, Y: number, z: number, cro
       else c.ellipse(x, Y - 2 * z, 3 * z, 4 * z, 0, 0, Math.PI * 2);
       c.fill();
     }
+    if (sway) c.restore();
   }
 }
 

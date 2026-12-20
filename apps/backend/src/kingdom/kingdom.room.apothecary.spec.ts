@@ -386,8 +386,8 @@ describe('Лечебные травы', () => {
     r.sites[16] = { have: {}, built: true, level: 1, stock: 0 };
     r.gtools = 7;
     const a = r.players[0];
-    a.x = SITES[16].x;
-    a.y = SITES[16].y;
+    a.x = 1340;
+    a.y = 1352;
     a.carry = ['e'];
     expect(r.use('a', 16, 'T', 0)).toBe('ok');
     expect(r.use('a', 16, 'S', 0, GARDEN.herbCrop)).toBe('ok');
@@ -403,8 +403,8 @@ describe('Лечебные травы', () => {
     r.sites[16] = { have: {}, built: true, level: 1, stock: 0 };
     r.gtools = 7;
     const a = r.players[0];
-    a.x = SITES[16].x;
-    a.y = SITES[16].y;
+    a.x = 1340;
+    a.y = 1352;
     a.carry = ['e'];
     r.use('a', 16, 'T', 0);
     expect(r.use('a', 16, 'S', 0, GARDEN.herbCrop)).toBe('bad');

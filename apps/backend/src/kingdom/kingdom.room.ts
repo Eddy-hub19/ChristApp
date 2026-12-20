@@ -166,7 +166,7 @@ import {
   type ResType,
   type SiteDef,
 } from './kingdom.config';
-import { bedStage, herbSpots, mushroomSpots } from './kingdom.island';
+import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
 import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
@@ -3526,6 +3526,8 @@ export class KingdomRoom {
     if (!st.built) return 'locked';
     if (op === 'c+' || op === 'c-') return def.type === 'storage' ? this.transferCart(p, def, op, a, b) : 'bad';
     if (op === 'U') return def.type === 'forge' ? this.upgradeCart(p, def, a) : 'bad';
+    // работа на грядках идёт прямо в мире: расстояние считается до самой грядки, а не до здания огорода
+    if (def.type === 'garden' && (op === 'T' || op === 'S' || op === 'A' || op === 'V')) return this.gardenOp(p, op, a, b);
     if (Math.hypot(def.x - p.x, def.y - p.y) > this.reach(siteId) + 20) return 'far';
     switch (op) {
       case 'D':
@@ -3574,10 +3576,6 @@ export class KingdomRoom {
         return def.type === 'sawmill' ? this.buildCart(siteId, p) : 'bad';
       case 'K':
         return def.type === 'sawmill' ? this.craftChest(siteId, p) : 'bad';
-      case 'T':
-      case 'S':
-      case 'A':
-      case 'V':
       case 'M':
       case 'E':
         return def.type === 'garden' ? this.gardenOp(p, op, a, b) : 'bad';
@@ -6223,6 +6221,9 @@ export class KingdomRoom {
     }
     if (typeof a !== 'number' || !Number.isInteger(a) || a < 0 || a >= gardenBedsOf(this.sites[GARDEN_SITE].level)) return 'bad';
     const bed = this.beds[a];
+    const cropBefore = bed.c;
+    const spot = bedPos(a);
+    if (Math.hypot(spot.x - p.x, spot.y - p.y) > GARDEN.reach) return 'far';
     this.advBed(bed, T);
     if (op === 'T') {
       if (!(this.gtools & 1)) return 'locked';
@@ -6242,6 +6243,8 @@ export class KingdomRoom {
     } else if (op === 'A') {
       if (!(this.gtools & 2)) return 'locked';
       if (!bed.c || bedStage(bed.c, bed.g) >= 4) return 'none';
+      // уже достаточно мокрая грядка (больше половины срока) повторно не поливается: вода не тратится зря
+      if (bed.w >= T + GARDEN.wetMs / 2) return 'none';
       if (!this.takeCarry(p, WATER_CODE)) return 'poor';
       bed.w = T + GARDEN.wetMs;
       this.stats.watered++;
@@ -6263,6 +6266,8 @@ export class KingdomRoom {
     } else return 'bad';
     this.dirty = true;
     this.emitBed(a, T);
+    // для напарника: анимация действия (кто, что, где); состояние самой грядки приходит событием Gb
+    this.emit('Gf', this.slotIndex(p), op, a, op === 'S' ? (b as number) : cropBefore);
     return 'ok';
   }
 

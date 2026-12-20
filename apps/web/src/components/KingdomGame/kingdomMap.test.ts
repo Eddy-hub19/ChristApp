@@ -125,12 +125,12 @@ describe("kingdomMap", () => {
     expect(FOX_ISLE.zones).toEqual(srv.FOX_ISLE.zones);
     expect(FOX_ISLE.fortress).toEqual(srv.FOX_ISLE.fortress);
     expect(FOX_ISLE.homeMs).toBe(srv.FOX_ISLE.homeMs);
-    expect({ ...GARDEN, tools: undefined, crop: undefined }).toEqual({ beds: srv.GARDEN.beds, cols: srv.GARDEN.cols, wetMs: srv.GARDEN.wetMs, growMs: srv.GARDEN.growMs, wool: srv.GARDEN.wool, regrowMs: srv.GARDEN.regrowMs, herbCrop: srv.GARDEN.herbCrop, tools: undefined, crop: undefined });
+    expect({ ...GARDEN, tools: undefined, crop: undefined }).toEqual({ beds: srv.GARDEN.beds, cols: srv.GARDEN.cols, reach: srv.GARDEN.reach, yield: srv.GARDEN.yield, wetMs: srv.GARDEN.wetMs, growMs: srv.GARDEN.growMs, wool: srv.GARDEN.wool, regrowMs: srv.GARDEN.regrowMs, herbCrop: srv.GARDEN.herbCrop, tools: undefined, crop: undefined });
     expect(GARDEN.tools).toEqual(srv.GARDEN.tools);
     expect(GARDEN.crop).toEqual(srv.GARDEN.crop);
     expect(MUSH).toEqual(srv.MUSH);
     for (const seed of [1, 99, 12345]) expect(mushroomSpots(generateMap(seed).nodes)).toEqual(isle.mushroomSpots(srvMap.generateMap(seed).nodes));
-    for (let i = 0; i < 12; i++) expect(bedPos(i)).toEqual(isle.bedPos(i));
+    for (let i = 0; i < 36; i++) expect(bedPos(i)).toEqual(isle.bedPos(i));
     for (const id of [1, 7, 33, 120]) {
       for (const c of [1, 2, 3]) expect(captivePos(id, c)).toEqual(isle.captivePos(id, c));
       expect(waitPos(id)).toEqual(isle.waitPos(id));

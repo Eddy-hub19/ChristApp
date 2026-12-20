@@ -23,6 +23,24 @@ function setup(level = 1, chapter = 23) {
   return r;
 }
 const events = (r: KingdomRoom) => (r as any).events as any[][];
+/** Овечки встают у грядки i (работа на грядках идёт в мире, расстояние считается до самой грядки). */
+const at = (r: KingdomRoom, i: number) => {
+  for (const p of r.players) {
+    p.x = bedPos(i).x + 6;
+    p.y = bedPos(i).y + 10;
+  }
+};
+const act = (r: KingdomRoom, op: string, i: number, crop?: number) => {
+  if (i >= 0 && i < 36) at(r, i);
+  return r.use('a', GARDEN_SITE, op, i, crop);
+};
+const up = (r: KingdomRoom, level: number) => {
+  for (const p of r.players) {
+    p.x = G.x + 10;
+    p.y = G.y + 60;
+  }
+  return r.use('a', GARDEN_SITE, 'g', level);
+};
 const run = (r: KingdomRoom, ms: number) => {
   for (let t = 0; t < ms; t += DT) r.step(DT);
 };
@@ -201,24 +219,24 @@ describe('Огород: улучшение', () => {
     const r = setup();
     r.store = { w: 500, s: 500, i: 500 };
     r.players[0].carry = ['e', 'e', 'e', 'q'];
-    expect(r.use('a', GARDEN_SITE, 'T', 0)).toBe('ok');
-    expect(r.use('a', GARDEN_SITE, 'S', 0, 1)).toBe('ok');
-    expect(r.use('a', GARDEN_SITE, 'A', 0)).toBe('ok');
+    expect(act(r, 'T', 0)).toBe('ok');
+    expect(act(r, 'S', 0, 1)).toBe('ok');
+    expect(act(r, 'A', 0)).toBe('ok');
     run(r, 5000);
     const before = { ...r.beds[0] };
-    expect(r.use('a', GARDEN_SITE, 'T', 12)).toBe('bad');
-    expect(r.use('a', GARDEN_SITE, 'T', 35)).toBe('bad');
-    r.use('a', GARDEN_SITE, 'g', 2);
+    expect(act(r, 'T', 12)).toBe('bad');
+    expect(act(r, 'T', 35)).toBe('bad');
+    up(r, 2);
     expect(r.beds[0].c).toBe(before.c);
     expect(r.beds[0].g).toBeGreaterThanOrEqual(before.g);
-    expect(r.use('a', GARDEN_SITE, 'T', 12)).toBe('ok');
-    expect(r.use('a', GARDEN_SITE, 'T', 18)).toBe('bad');
-    r.use('a', GARDEN_SITE, 'g', 3);
-    expect(r.use('a', GARDEN_SITE, 'T', 18)).toBe('ok');
-    expect(r.use('a', GARDEN_SITE, 'T', 24)).toBe('bad');
-    r.use('a', GARDEN_SITE, 'g', 4);
-    expect(r.use('a', GARDEN_SITE, 'T', 35)).toBe('ok');
-    expect(r.use('a', GARDEN_SITE, 'T', 36)).toBe('bad');
+    expect(act(r, 'T', 12)).toBe('ok');
+    expect(act(r, 'T', 18)).toBe('bad');
+    up(r, 3);
+    expect(act(r, 'T', 18)).toBe('ok');
+    expect(act(r, 'T', 24)).toBe('bad');
+    up(r, 4);
+    expect(act(r, 'T', 35)).toBe('ok');
+    expect(act(r, 'T', 36)).toBe('bad');
   });
 
   it('новая грядка полностью работает: посадка, полив, рост, урожай и счётчики глав', () => {
@@ -227,17 +245,17 @@ describe('Огород: улучшение', () => {
     const p = r.players[0];
     p.carry = ['e', 'q'];
     const idx = 35;
-    expect(r.use('a', GARDEN_SITE, 'T', idx)).toBe('ok');
-    expect(r.use('a', GARDEN_SITE, 'S', idx, 1)).toBe('ok');
-    expect(r.use('a', GARDEN_SITE, 'V', idx)).toBe('none');
-    expect(r.use('a', GARDEN_SITE, 'A', idx)).toBe('ok');
+    expect(act(r, 'T', idx)).toBe('ok');
+    expect(act(r, 'S', idx, 1)).toBe('ok');
+    expect(act(r, 'V', idx)).toBe('none');
+    expect(act(r, 'A', idx)).toBe('ok');
     expect(r.stats.plant).toBe(1);
     expect(r.stats.watered).toBe(1);
     run(r, 2000);
     r.beds[idx].g = GARDEN.growMs[1];
     const harvest0 = r.stats.harvest;
     const crops0 = r.stats.crops;
-    expect(r.use('a', GARDEN_SITE, 'V', idx)).toBe('ok');
+    expect(act(r, 'V', idx)).toBe('ok');
     expect(p.carry.filter((c) => c === 'v')).toHaveLength(3);
     expect(r.stats.harvest).toBe(harvest0 + 1);
     expect(r.stats.crops).toBe(crops0 + 3);
@@ -248,9 +266,9 @@ describe('Огород: сохранение', () => {
   it('уровень и грядки переживают сохранение и загрузку', () => {
     const r = setup(3);
     r.players[0].carry = ['e', 'q'];
-    r.use('a', GARDEN_SITE, 'T', 20);
-    r.use('a', GARDEN_SITE, 'S', 20, 2);
-    r.use('a', GARDEN_SITE, 'A', 20);
+    act(r, 'T', 20);
+    act(r, 'S', 20, 2);
+    act(r, 'A', 20);
     run(r, 3000);
     r.beds[20].g = 1234;
     const saved = JSON.parse(JSON.stringify(r.serialize()));
@@ -265,8 +283,8 @@ describe('Огород: сохранение', () => {
   it('старое сохранение: уровень 1 и 12 грядок, урожай на месте', () => {
     const r = setup(1);
     r.players[0].carry = ['e'];
-    r.use('a', GARDEN_SITE, 'T', 3);
-    r.use('a', GARDEN_SITE, 'S', 3, 3);
+    act(r, 'T', 3);
+    act(r, 'S', 3, 3);
     r.beds[3].g = 50_000;
     const saved = JSON.parse(JSON.stringify(r.serialize()));
     saved.beds = saved.beds.slice(0, 12);
@@ -278,7 +296,7 @@ describe('Огород: сохранение', () => {
     expect(back.beds[3].g).toBe(50_000);
     expect(back.beds.slice(12).every((b) => !b.c && !b.soil)).toBe(true);
     back.setOnline('a', true);
-    expect(back.use('a', GARDEN_SITE, 'T', 12)).toBe('bad');
+    expect(act(back, 'T', 12)).toBe('bad');
   });
 
   it('мусорный уровень из сохранения прижимается к границам', () => {
@@ -286,5 +304,105 @@ describe('Огород: сохранение', () => {
     const saved = JSON.parse(JSON.stringify(r.serialize()));
     saved.sites[GARDEN_SITE].level = 99;
     expect(KingdomRoom.restore(saved, () => 0.1).sites[GARDEN_SITE].level).toBe(4);
+  });
+});
+
+describe('Огород в мире: работа у грядки', () => {
+  const far = (r: KingdomRoom, i: number) => {
+    for (const p of r.players) {
+      p.x = bedPos(i).x + GARDEN.reach + 30;
+      p.y = bedPos(i).y;
+    }
+  };
+
+  it('расстояние считается до самой грядки: от здания огорода дальние грядки недоступны', () => {
+    const r = setup(4);
+    r.players[0].carry = ['e'];
+    for (const p of r.players) {
+      p.x = G.x;
+      p.y = G.y + 60;
+    }
+    expect(r.use('a', GARDEN_SITE, 'T', 20)).toBe('far');
+    far(r, 3);
+    expect(r.use('a', GARDEN_SITE, 'T', 3)).toBe('far');
+    expect(r.beds[3].soil).toBe(0);
+    expect(act(r, 'T', 3)).toBe('ok');
+  });
+
+  it('вспахать нужна мотыга, полить - лейка и вода, посадить - семя; ничего не списывается при отказе', () => {
+    const r = setup(1);
+    r.gtools = 0;
+    r.players[0].carry = [];
+    expect(act(r, 'T', 0)).toBe('locked');
+    r.gtools = 1;
+    expect(act(r, 'T', 0)).toBe('ok');
+    expect(act(r, 'S', 0, 1)).toBe('poor');
+    r.players[0].carry = ['e', 'q'];
+    expect(act(r, 'S', 0, 1)).toBe('ok');
+    expect(act(r, 'A', 0)).toBe('locked');
+    expect(r.players[0].carry).toEqual(['q']);
+    r.gtools = 3;
+    r.players[0].carry = [];
+    expect(act(r, 'A', 0)).toBe('poor');
+    r.players[0].carry = ['q'];
+    expect(act(r, 'A', 0)).toBe('ok');
+    expect(r.players[0].carry).toEqual([]);
+  });
+
+  it('мокрую грядку повторно не поливают, вода не тратится', () => {
+    const r = setup(1);
+    r.players[0].carry = ['e', 'q', 'q'];
+    act(r, 'T', 0);
+    act(r, 'S', 0, 1);
+    expect(act(r, 'A', 0)).toBe('ok');
+    expect(act(r, 'A', 0)).toBe('none');
+    expect(r.players[0].carry.filter((c) => c === 'q')).toHaveLength(1);
+    run(r, GARDEN.wetMs / 2 + 1500);
+    expect(act(r, 'A', 0)).toBe('ok');
+  });
+
+  it('два игрока: один вспахивает, второй собирает; двойной сбор и двойная посадка невозможны', () => {
+    const r = setup(1);
+    const [a, b] = r.players;
+    a.carry = ['e'];
+    r.beds[1] = { c: 1, soil: 1, g: GARDEN.growMs[1], u: 0, w: 0 };
+    a.x = bedPos(0).x;
+    a.y = bedPos(0).y + 10;
+    b.x = bedPos(1).x;
+    b.y = bedPos(1).y + 10;
+    expect(r.use('a', GARDEN_SITE, 'T', 0)).toBe('ok');
+    expect(r.use('b', GARDEN_SITE, 'V', 1)).toBe('ok');
+    expect(r.use('a', GARDEN_SITE, 'V', 1)).toBe('none');
+    expect(b.carry.filter((c) => c === 'v')).toHaveLength(3);
+    expect(a.carry.filter((c) => c === 'v')).toHaveLength(0);
+    expect(r.stats.harvest).toBe(1);
+    expect(r.stats.crops).toBe(3);
+    // оба сажают в одну грядку: семя тратится один раз
+    b.carry = ['e'];
+    a.x = b.x = bedPos(0).x;
+    a.y = b.y = bedPos(0).y + 10;
+    expect(r.use('a', GARDEN_SITE, 'S', 0, 1)).toBe('ok');
+    expect(r.use('b', GARDEN_SITE, 'S', 0, 1)).toBe('none');
+    expect(b.carry).toEqual(['e']);
+  });
+
+  it('рюкзак полон: сбор отклоняется, урожай остаётся на грядке', () => {
+    const r = setup(1);
+    r.beds[0] = { c: 1, soil: 1, g: GARDEN.growMs[1], u: 0, w: 0 };
+    r.players[0].carry = new Array(r.capacity()).fill('w');
+    expect(act(r, 'V', 0)).toBe('cap');
+    expect(r.beds[0].c).toBe(1);
+    r.players[0].carry = [];
+    expect(act(r, 'V', 0)).toBe('ok');
+  });
+
+  it('действие рассылается событием Gf для анимации напарника, а состояние грядки - Gb', () => {
+    const r = setup(1);
+    r.players[0].carry = [];
+    const before = events(r).length;
+    expect(act(r, 'T', 5)).toBe('ok');
+    const ev = events(r).slice(before);
+    expect(ev.some((e) => e[0] === 'Gf' && e[1] === 0 && e[2] === 'T' && e[3] === 5)).toBe(true);
+    expect(ev.some((e) => e[0] === 'Gb' && e[1] === 5 && e[3] === 1)).toBe(true);
   });
 });

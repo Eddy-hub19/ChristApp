@@ -1262,7 +1262,7 @@ export const FOX_ISLE = {
   homeMs: 9000,
 } as const;
 export const FERRY = { cap: 6, loadRange: 200, homeRange: 190 } as const;
-export const GARDEN = { beds: 36, cols: 4, wetMs: 60_000, growMs: [0, 150_000, 210_000, 270_000, 180_000] as readonly number[], crop: ["", "v", "t", "d", "H"] as readonly string[], herbCrop: 4, tools: { hoe: { w: 4, s: 2 }, can: { w: 4, s: 2 }, shears: { w: 3, s: 4 } } as Record<string, Record<string, number>>, wool: 2, regrowMs: 360_000 } as const;
+export const GARDEN = { beds: 36, cols: 4, reach: 64, wetMs: 60_000, growMs: [0, 150_000, 210_000, 270_000, 180_000] as readonly number[], yield: [0, [3, 1], [4, 1], [3, 2], [3, 1]] as readonly (number | readonly number[])[], crop: ["", "v", "t", "d", "H"] as readonly string[], herbCrop: 4, tools: { hoe: { w: 4, s: 2 }, can: { w: 4, s: 2 }, shears: { w: 3, s: 4 } } as Record<string, Record<string, number>>, wool: 2, regrowMs: 360_000 } as const;
 export const MUSH = { count: 12, regrowMs: 240_000, range: 46, unlockChapter: 19 } as const;
 
 export function mushroomSpots(nodes: readonly { kind: string; x: number; y: number; t: number; cleared?: boolean }[]): { x: number; y: number }[] {

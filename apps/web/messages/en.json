@@ -4637,6 +4637,31 @@
       "carry": "Can't do this while carrying a chest",
       "spot": "Can't put the chest down here"
     },
+    "farm": {
+      "tools": "Garden tools",
+      "tool_hoe": "Hoe",
+      "tool_seed": "Seeds",
+      "tool_can": "Watering can",
+      "tool_shears": "Shears / harvest",
+      "needTool": "Get this tool at the garden",
+      "act_1": "Till",
+      "act_2": "Sow",
+      "act_3": "Water",
+      "act_4": "Harvest",
+      "pickTool": "Pick a tool",
+      "blocked_noTool": "No tool yet: get it at the garden",
+      "blocked_noSeed": "No seeds: take some from the seed box",
+      "blocked_noWater": "No water: fill up at the well",
+      "blocked_full": "Backpack is full",
+      "err": {
+        "poor": "Not enough seeds, water or materials",
+        "cap": "Backpack is full",
+        "locked": "You need the tool first"
+      },
+      "panelInfo": "Walk between the beds, pick a tool and hold the button: nearby beds are worked automatically.",
+      "panelHint": "1-4 pick a tool · hold R to work",
+      "stats": "planted {plant} · watered {water} · harvests {harvest} · crops {crops}"
+    },
     "panel": {
       "useHint": "Tap the button to interact",
       "open": "Open: {name}",
