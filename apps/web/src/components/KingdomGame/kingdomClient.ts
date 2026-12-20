@@ -20,7 +20,7 @@ export interface KingdomClientOpts {
   onWelcome: (w: WelcomeMsg, reconnected: boolean) => void;
   onSnapshot: (s: SnapshotMsg) => void;
   onPartner: (m: { i: number; name?: string; skin?: number; online: boolean }) => void;
-  onReward: (r: { chapter: number; rubies: number; balance: number }) => void;
+  onReward: (r: { chapter: number; rubies: number; balance: number; secret?: number }) => void;
   onError: (code: KingdomErrorCode) => void;
   /** Отказ действия со зданием: poor/cap/far/cooldown/locked/none/bad. */
   onUseError?: (code: string) => void;
@@ -234,6 +234,11 @@ export class KingdomClient {
   }
 
   /** Интерьерная зона (шахта): войти, выйти, осмотреть точку. Сервер проверяет дальность и состояние. */
+  /** Алмазные врата: `look` - осмотреть, `put` - вставить найденный ключ. */
+  secretGate(op: "look" | "put") {
+    if (this.socket.connected && this.joined) this.socket.emit("sg", [op]);
+  }
+
   zoneEnter(zone: number) {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["enter", zone]);
   }

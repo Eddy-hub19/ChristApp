@@ -39,6 +39,8 @@ export interface CampaignSnapshot {
   hn?: readonly number[];
   an?: readonly number[];
   zn?: readonly (readonly number[])[];
+  /** Секретная ветка: [найденные ключи, вставленные, флаги: 1 врата открыты, 2 осмотрены, 4 хранитель побеждён, 8 сундук вскрыт]. Нет в старых сохранениях. */
+  sx?: readonly number[];
   /** Главы, награду за которые игрок получил в этом королевстве. */
   rewarded?: readonly number[];
 }
@@ -73,7 +75,7 @@ export function confirmedBy(cur: number, live?: LiveGoals): Confirmed {
 /** Состояния зон шахты и храма по конфигурации: пройденная глава значит, что зона исследована. */
 function zonesFor(cur: number, snap?: CampaignSnapshot) {
   return INTERIORS.map((def, i) => {
-    if (cur > def.chapter) return [...fullMasks(def)];
+    if (def.needs !== "gateOpen" && cur > def.chapter) return [...fullMasks(def)];
     const z = snap?.zn?.[i];
     return z && z.length >= 2 ? [z[0], z[1]] : [1, 0];
   });
@@ -138,6 +140,7 @@ export function buildWelcome(input: WorldInput): WelcomeMsg {
     fort: (snap?.fort ?? 0) | conf.fort,
     foxCleared: snap?.fox ?? 0,
     zn: zonesFor(cur, snap ?? undefined),
+    sx: snap?.sx ? [...snap.sx] : undefined,
     hn: hensFor(cur, snap ?? undefined, !!input.solo),
     an: ancientFor(cur, snap ?? undefined),
     mo: cur > 27 ? 1 : 0,
@@ -159,6 +162,7 @@ export function snapshotOfWorld(w: KingdomWorld): CampaignSnapshot {
     res: w.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st] as const),
     beasts: w.beasts,
     fort: w.fort,
+    sx: [w.secret.k, w.secret.i, w.secret.f],
     rewarded: [...w.claimed],
   };
 }

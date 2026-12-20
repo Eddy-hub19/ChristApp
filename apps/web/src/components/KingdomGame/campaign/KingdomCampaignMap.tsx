@@ -6,11 +6,11 @@ import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronUp, Lock, Map as Map
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview from "../kingdomSkins";
 import { QUALITY, readGraphics } from "../kingdomGraphics";
-import { CHAPTERS, SITES, territoriesOfChapter, type GoalDef } from "../kingdomMap";
+import { CHAPTERS, SECRET, SITES, territoriesOfChapter, type GoalDef } from "../kingdomMap";
 import { centerOn, fitZoom, MAX_ZOOM, minZoomFor, startZoomFor, toScreen, type Camera, type View } from "./campaignCamera";
 import { cameraOf, CHAPTER_PLACES, iso, MAP_NODES, placeOf, sceneBounds, WORLD_BOUNDS, type Pt, type SceneId } from "./campaignConfig";
 import { siteLevels, type CampaignSnapshot } from "./campaignData";
-import { BUILD_KINDS, campaignFinished, completedCount, hasBoss, nodeState, normChapter, progressPercent, totalChapters, WIN_KINDS, type NodeState } from "./campaignProgress";
+import { BUILD_KINDS, secretKeyCount, secretNodeState, campaignFinished, completedCount, hasBoss, nodeState, normChapter, progressPercent, totalChapters, WIN_KINDS, type NodeState } from "./campaignProgress";
 import { pointAlong, routeBetween } from "./campaignRoute";
 import { seedOf } from "./campaignScene";
 import { CampaignWorldRenderer } from "./campaignWorldRenderer";
@@ -124,10 +124,14 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
 
   const [sel, setSel] = useState<number | null>(initialSel ?? null);
   const [open, setOpen] = useState(true);
+  const [secretSel, setSecretSel] = useState(false);
   const [scene, setScene] = useState<SceneId | null>(initialScene ?? null);
   const [fade, setFade] = useState(false);
 
   const seed = useMemo(() => snapshot?.seed ?? seedOf(roomCode ?? seenKey), [snapshot, roomCode, seenKey]);
+  const secretSt = secretNodeState(snapshot?.sx);
+  const secretAt = useMemo(() => iso(SECRET.gate.x, SECRET.gate.y), []);
+  const sanctumAt = useMemo(() => iso(SECRET.gate.x + 170, SECRET.gate.y - 110), []);
   const levels = useMemo(() => siteLevels({ cur: shown, snapshot, live: goalProgress }), [shown, snapshot, goalProgress]);
 
   // Мир: один canvas, свой цикл кадров. Кадры идут только пока карта открыта и видна; при закрытии всё освобождается.
@@ -308,6 +312,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
   const choose = useCallback(
     (chapter: number) => {
       if (wasDragging()) return;
+      setSecretSel(false);
       setSel(chapter);
       setOpen(true);
       const c = cameraOf(chapter);
@@ -452,6 +457,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     if (wasDragging() || scene) return;
     if ((e.target as HTMLElement).closest("button")) return;
     setSel(null);
+    setSecretSel(false);
   };
 
   return (
@@ -529,6 +535,35 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
               </button>
             );
           })}
+          {secretSt !== "hidden" ? (
+            <>
+              {secretSt !== "gate" ? <span className={`${styles.secretRoute} ${secretSt === "done" ? styles.secretRouteDone : ""}`} style={{ left: secretAt.x, top: secretAt.y, width: Math.hypot(sanctumAt.x - secretAt.x, sanctumAt.y - secretAt.y), transform: `rotate(${Math.atan2(sanctumAt.y - secretAt.y, sanctumAt.x - secretAt.x)}rad)` }} aria-hidden /> : null}
+              <button
+                type="button"
+                className={`${styles.node} ${styles.secretNode} ${secretSel ? styles.sel : ""}`}
+                style={{ left: secretAt.x, top: secretAt.y }}
+                onClick={() => {
+                  if (wasDragging()) return;
+                  setSel(null);
+                  setSecretSel(true);
+                  setOpen(true);
+                }}
+                aria-label={t("secret.mapNode")}
+              >
+                <span className={styles.nodeScale}>
+                  <span className={styles.medal}>
+                    <b aria-hidden>💎</b>
+                  </span>
+                  <span className={styles.cap}>{t("secret.mapNode")}</span>
+                </span>
+              </button>
+              {secretSt !== "gate" ? (
+                <span className={`${styles.secretSanctum} ${secretSt === "done" ? styles.secretSanctumDone : ""}`} style={{ left: sanctumAt.x, top: sanctumAt.y }} aria-hidden>
+                  {secretSt === "done" ? <Check size={11} strokeWidth={3.2} /> : "◆"}
+                </span>
+              ) : null}
+            </>
+          ) : null}
           {sheepAt ? (
             <div ref={sheepRef} className={styles.sheep} style={{ left: sheepAt.x, top: sheepAt.y }} aria-hidden data-reduced={reduced ? "1" : undefined}>
               <span className={styles.sheepScale}>
@@ -562,6 +597,24 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
               <Navigation size={20} aria-hidden />
             </button>
           </>
+        ) : null}
+        {secretSel && secretSt !== "hidden" && !scene ? (
+          <section className={`${styles.sheet} ${open ? styles.sheetOpen : ""}`} aria-label={t("secret.mapNode")}>
+            <button type="button" className={styles.sheetHead} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+              <span className={styles.sheetNum}>💎</span>
+              <span className={styles.sheetTitle}>
+                <b>{t("secret.mapNode")}</b>
+                <small>{secretSt === "done" ? t("secret.mapNodeDone") : secretSt === "open" ? t("secret.mapNodeOpen") : t("secret.mapNodeKeys", { n: secretKeyCount(snapshot?.sx) })}</small>
+              </span>
+              {open ? <ChevronDown size={20} aria-hidden /> : <ChevronUp size={20} aria-hidden />}
+            </button>
+            {open ? (
+              <div className={styles.sheetBody}>
+                <p className={styles.desc}>{secretSt === "gate" ? t("secret.firstText") : secretSt === "open" ? t("secret.mapNodeOpen") : t("secret.mapNodeDone")}</p>
+                <p className={styles.hint}>{t("secret.mapNodeKeys", { n: secretKeyCount(snapshot?.sx) })}</p>
+              </div>
+            ) : null}
+          </section>
         ) : null}
         {sel !== null && !scene ? (
           <section ref={panelRef} className={`${styles.sheet} ${open ? styles.sheetOpen : ""}`} data-state={selState ?? undefined} aria-label={sheetTitle}>

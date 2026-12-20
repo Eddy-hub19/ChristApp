@@ -2,6 +2,18 @@
 import { CAMPAIGN_DONE, CHAPTERS, TERRITORIES, type GoalDef } from "../kingdomMap";
 import { placeOf, type BossKind } from "./campaignConfig";
 
+/** Секретный узел карты: скрыт, пока врата не обнаружены; затем показывает ключи, путь в святилище и «исследовано». Не влияет на счётчик 30/30. */
+export type SecretNodeState = "hidden" | "gate" | "open" | "done";
+export function secretNodeState(sx: readonly number[] | null | undefined): SecretNodeState {
+  if (!sx) return "hidden";
+  const k = (sx[0] ?? 0) & 7;
+  const f = (sx[2] ?? 0) & 15;
+  if (f & 4) return "done";
+  if (f & 1) return "open";
+  return k > 0 || f & 2 ? "gate" : "hidden";
+}
+export const secretKeyCount = (sx: readonly number[] | null | undefined) => [1, 2, 4].filter((b) => ((sx?.[0] ?? 0) & b) !== 0).length;
+
 export type NodeState = "done" | "current" | "locked";
 
 /** Нормализует номер текущей главы: 1..CAMPAIGN_DONE (CAMPAIGN_DONE = кампания пройдена). */

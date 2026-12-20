@@ -35,6 +35,8 @@ export function interiorWalk(chapter: number, zones: readonly (readonly number[]
     if (d.chapter > chapter) continue;
     const open = zones[d.id]?.[0] ?? 1;
     const seen = zones[d.id]?.[1] ?? 0;
+    // зона за секретными вратами: проходима только когда врата открыты (бит 2 маски участков - «врата открыты»)
+    if (d.needs === 'gateOpen' && !(open & 2)) continue;
     for (const s of d.sections) {
       if (s.id !== 0 && !(open & (1 << s.id))) continue;
       for (const r of s.walk) out.push({ ...r });

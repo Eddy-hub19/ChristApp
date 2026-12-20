@@ -3557,7 +3557,8 @@
         "templeEnter": "Enter the temple",
         "ward": "Disable mechanism",
         "crown": "Take the crown",
-        "armor": "Equip armor"
+        "armor": "Equip armor",
+        "sanctumEnter": "Enter the sanctuary"
       },
       "boss": {
         "bear": "Lord of the Forest",
@@ -3566,7 +3567,9 @@
         "cave": "Cave Bear",
         "phase": "Phase {n} of {total}",
         "guardian": "Ancient Guardian",
-        "barrier": "Barrier active"
+        "barrier": "Barrier active",
+        "diamond": "Diamond Guardian",
+        "crystalBarrier": "Crystal barrier"
       },
       "campBuild": {
         "ok": "Build campfire (5 wood, 3 stone)",
@@ -3694,7 +3697,12 @@
       "beastWake3": "The Ancient Guardian has awakened.",
       "beastDown3": "The Ancient Guardian is down. Examine the altar.",
       "guardianPhase2": "Disable all three mechanisms to lower the Guardian’s barrier.",
-      "guardianPhase3": "The hall is collapsing! Move away from cracks and marked circles."
+      "guardianPhase3": "The hall is collapsing! Move away from cracks and marked circles.",
+      "beastWake4": "The Diamond Guardian awakens!",
+      "beastDown4": "The Diamond Guardian shatters into crystal dust.",
+      "diamondPhase2": "Destroy the three energy crystals to break the barrier!",
+      "diamondPhase3": "The sanctuary cracks! Watch the floor and falling rocks.",
+      "sanctumEnter": "You step into the sanctuary. Blue light hums in the stone."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -4305,6 +4313,12 @@
         "point21": "The mechanism is disabled.",
         "point22": "The altar is open. The crown and map belong to the kingdom.",
         "point23": "Stone armor equipped. It softens heavy blows inside the temple."
+      },
+      "sanctum": {
+        "point0": "A kneeling statue of a guardian, its eyes carved from blue crystal.",
+        "point1": "A broken statue. Its stone hand points toward the arena.",
+        "point2": "The ancient chest.",
+        "section0": "Sanctuary"
       }
     },
     "storyDialog": {
@@ -4533,7 +4547,8 @@
       "D": "Healing tonic",
       "K": "First-aid kit",
       "G": "Gold ore",
-      "B": "Gold ingot"
+      "B": "Gold ingot",
+      "M": "Diamonds"
     },
     "tool": {
       "sword": "Sword",
@@ -5004,7 +5019,8 @@
         "105": "Winter Rime",
         "106": "Obsidian Ridge",
         "107": "Turquoise Tide",
-        "108": "Midnight Weaver"
+        "108": "Midnight Weaver",
+        "109": "Diamond Sheep"
       }
     },
     "finale": {
@@ -5154,6 +5170,33 @@
       "craft_cap": "Chest limit reached",
       "craft_poor": "Not enough resources in storage",
       "craft_locked": "Iron is not open yet"
+    },
+    "secret": {
+      "title": "Ancient gate",
+      "firstText": "Three keys are scattered across these lands. Only the one who gathers them will learn what lies beyond the gate.",
+      "progress": "Keys: {n}/3",
+      "placed": "In sockets: {n}/3",
+      "look": "Inspect the gate",
+      "put": "Insert key",
+      "hint": "The sockets are waiting for the three keys.",
+      "opened": "The ground shakes — the diamond gate is open!",
+      "keyTree": "Key of the ancient tree",
+      "keyRiver": "Key of the river",
+      "keyStone": "Key of the strange rock",
+      "keyFound": "You found a diamond key! {name}",
+      "keyFoundPartner": "Your partner found a diamond key: {name}",
+      "inserted": "The key slides into its socket and glows.",
+      "won": "The Diamond Guardian has fallen. Open the ancient chest.",
+      "loot": "The chest is open: rewards were sent to the kingdom.",
+      "lootRubies": "Diamond sanctuary reward: +{n} rubies",
+      "blocked": "The sanctuary is sealed.",
+      "enter": "Enter the sanctuary",
+      "leaveHint": "Sanctuary",
+      "crystals": "Energy crystals protect the Guardian",
+      "mapNode": "Diamond gate",
+      "mapNodeKeys": "Keys found: {n}/3",
+      "mapNodeOpen": "The way to the sanctuary is open",
+      "mapNodeDone": "Sanctuary explored"
     }
   },
   "promoRedeem": {

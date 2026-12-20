@@ -623,3 +623,43 @@ $sea: #12303f;
 .boss {
   color: #ff9d8a;
 }
+
+
+/* Секретный узел «Алмазные врата»: появляется только после осмотра врат, не входит в счёт глав */
+.secretNode .medal {
+  background: #12305c;
+  border-color: #6cc4ff;
+  box-shadow: 0 0 14px rgba(108, 196, 255, 0.6);
+  font-size: 18px;
+}
+.secretRoute {
+  position: absolute;
+  height: 0;
+  border-top: 2px dashed rgba(120, 200, 255, 0.75);
+  transform-origin: 0 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.secretRouteDone {
+  border-top-style: solid;
+  border-top-color: rgba(255, 224, 120, 0.9);
+}
+.secretSanctum {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #12305c;
+  border: 2px solid #6cc4ff;
+  color: #bfe6ff;
+  font-size: 11px;
+  pointer-events: none;
+  z-index: 4;
+}
+.secretSanctumDone {
+  border-color: #ffe078;
+  color: #ffe078;
+}

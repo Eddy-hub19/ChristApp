@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { SECRET } from './kingdom.config';
 import { EmeraldReason } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
@@ -56,6 +57,11 @@ export class KingdomShopService {
       select: { isVip: true, kingdomPerk: { select: { wingsOwned: true } } },
     });
     return user?.isVip === true && user.kingdomPerk?.wingsOwned === true;
+  }
+
+  /** Алмазная овечка: награда секретной ветки, подтверждается записью разовой нагороды (покупок в «Отаре» не касается). */
+  async ownsDiamondSkin(userId: string): Promise<boolean> {
+    return (await this.prisma.kingdomReward.count({ where: { userId, key: SECRET.rewardKey } })) > 0;
   }
 
   /** Можно ли игроку выйти в королевство с таким VIP-скином. */

@@ -1,4 +1,5 @@
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
+import { SECRET } from './kingdom.config';
 import { JwtService } from '@nestjs/jwt';
 import {
   ConnectedSocket,
@@ -47,6 +48,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
       store,
       send: (key, event, payload) => this.ns?.sockets.get(key)?.emit(event, payload),
       reward: (userId, chapter, amount) => this.rubies.awardKingdomChapter(userId, chapter, amount),
+      rewardKey: (userId, key, amount) => this.rubies.awardKingdomKey(userId, key, amount),
       finale: (id, state, chapter, uids, amount) =>
         this.rubies.awardKingdomFinale(uids, chapter - 1, amount, (tx) => store.saveFinale(tx, id, state, chapter)),
       claimed: async (userId) => {
@@ -111,6 +113,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   private async skinOk(userId: string, skin: number): Promise<boolean> {
     if (!Number.isInteger(skin) || skin < 0) return false;
     if (isVipSkin(skin)) return this.shop.canUseVipSkin(userId, skin);
+    if (skin === SECRET.skin) return this.shop.ownsDiamondSkin(userId);
     return skin < NUM_SKINS && !isRemovedSkin(skin) && !isLobbyHiddenSkin(skin) && (await this.rubies.canUseSkin(userId, skin));
   }
 
@@ -309,6 +312,13 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   }
 
   /** Интерьерная зона (шахта): `['enter', зона]`, `['exit']`, `['inspect', точка]`. Отказ - `ue`. */
+  /** Алмазные врата: `'look'` (осмотр) или `'put'` (вставить ключ). Отказ - `ue`. */
+  @SubscribeMessage('sg')
+  secretGate(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const code = this.manager.secretGate(c.id, Array.isArray(b) ? b[0] : b);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('zn')
   zone(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, arg] = Array.isArray(b) ? b : [b];

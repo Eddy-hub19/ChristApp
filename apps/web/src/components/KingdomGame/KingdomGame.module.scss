@@ -2420,3 +2420,56 @@ $grass: #5fae4b;
   text-align: right;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
+
+
+/* Алмазные врата: компактная непрозрачная панель прогресса ключей */
+.gatePanel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: min(300px, 86vw);
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid #3b6fb6;
+  background: #0f1a30;
+  color: #eaf3ff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), 0 0 14px rgba(90, 160, 255, 0.25);
+  font-size: 12px;
+  line-height: 1.35;
+
+  strong {
+    font-size: 13px;
+    color: #9fd0ff;
+  }
+
+  small {
+    color: #bcd2ee;
+    font-size: 11.5px;
+  }
+}
+
+.gateKeys {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  i {
+    font-style: normal;
+    filter: grayscale(1) brightness(0.45);
+    font-size: 16px;
+  }
+
+  i.keyHave {
+    filter: none;
+    opacity: 0.8;
+  }
+
+  i.keyIn {
+    filter: drop-shadow(0 0 6px #6cc4ff);
+  }
+
+  b {
+    margin-left: auto;
+    color: #cfe6ff;
+  }
+}

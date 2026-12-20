@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { SECRET } from './kingdom.config';
 import type { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
 import { NUM_SKINS, isLobbyHiddenSkin, isPaidSkin, isSelectableSkin } from 'src/flock/flock.config';
@@ -84,6 +85,7 @@ export class KingdomController {
       if (!isPaidSkin(i) || owned.has(i)) skins.push(i);
     }
     if (isVip) skins.push(...VIP_SKINS);
+    if (await this.shop.ownsDiamondSkin(userId)) skins.push(SECRET.skin);
     return { skins, selected: skins.includes(selected) ? selected : (skins[0] ?? 0) };
   }
 
