@@ -1236,6 +1236,8 @@ export class KingdomWorld {
   private walk: Rect[];
   /** Когда территория открылась (для анимации появления): id -> время. */
   territoryAt = new Map<number, number>();
+  /** Когда участок здания открылся главой (для плавного проявления); нет записи - открыт давно/при входе. */
+  siteAt = new Map<number, number>();
   /** Когда река разлилась на глазах (мс клиента); 0 - вода уже была при входе. */
   riverAt = 0;
 
@@ -1250,6 +1252,7 @@ export class KingdomWorld {
     this.res = this.map.nodes.map((n) => nodeMax(n.kind));
     for (const [i, left] of w.nodes) if (i >= 0 && i < this.res.length) this.res[i] = left;
     this.sites = SITES.map(() => ({ have: {}, built: false, level: 1, stock: 0, builtAt: 0 }));
+    this.siteAt.clear();
     for (const s of w.sites) {
       if (this.sites[s.id]) this.sites[s.id] = { have: normalizeHave(s.have), built: s.built, level: Math.max(1, s.level ?? 1), stock: s.stock ?? 0, builtAt: 0 };
     }
@@ -2384,6 +2387,7 @@ export class KingdomWorld {
           this.onNote?.({ kind: "river" });
         }
         this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
+        if (prev > 0) for (const d of SITES) if (d.chapter > prev && d.chapter <= this.chapter) this.siteAt.set(d.id, now);
         for (const t of TERRITORIES) {
           if (t.chapter > prev && t.chapter <= this.chapter) {
             this.territoryAt.set(t.id, now);
