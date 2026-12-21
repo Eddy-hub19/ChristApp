@@ -74,6 +74,7 @@ import {
   ANCIENT_GEARS_MASK,
   ANCIENT_RUBBLE_MASK,
   ANCIENT_POINTS_MASK,
+  MINE_ENTRANCE,
   TEMPLE_ENTRANCE,
   TEMPLE_ZONE,
   TEMPLE_ARENA,
@@ -174,7 +175,7 @@ import {
 } from './kingdom.config';
 import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
-import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
+import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
 const RETIRED_LANDING_GEOMETRY = RETIRED_LANDINGS.map((landing) => ({
@@ -190,6 +191,8 @@ const RETIRED_LANDING_GEOMETRY = RETIRED_LANDINGS.map((landing) => ({
 
 const CODE_TO_RES: Record<string, ResType> = { w: 'wood', s: 'stone', f: 'food', i: 'iron' };
 const TOOL_COUNT = TOOLS.names.length;
+const BENCH = { max: 10, cost: 5, reach: 115, ahead: 76, radius: 54 };
+type Bench = [id: number, x: number, y: number, rotation: number];
 const TORCH_COST = { w: 3, l: 1 };
 const GEAR_TORCH = 4;
 const SAWMILL_SITE = SITES.findIndex((site) => site.type === 'sawmill');
@@ -651,6 +654,7 @@ export interface PersistedRoom {
   beasts?: number;
   fort?: number;
   /** Костры: [id, x, y, мс топлива, горит, казан, рецепт (-1), мс варки, готовые блюда, потраченные ингредиенты]. Нет в старых сохранениях. */
+  benches?: Bench[];
   camps?: (number | string)[][];
   beds?: [number, number, number, number][];
   gtools?: number;
@@ -1228,6 +1232,13 @@ export class KingdomRoom {
     }
     // місткість могла впасти (рюкзак повинен вміщатись)
     for (const pl of room.players) pl.carry.length = Math.min(pl.carry.length, room.capacity());
+    for (const row of (p.benches ?? []).slice(0, BENCH.max)) {
+      if (!Array.isArray(row) || row.length !== 4 || !row.every(Number.isSafeInteger)) continue;
+      const [id, x, y, rotation] = row;
+      if (id < 1 || rotation < 0 || rotation > 3 || room.benches.some(b => b[0] === id)) continue;
+      if (insideRects(x, y, room.walk) && interiorAt(x, y) < 0) room.benches.push(row.slice() as Bench);
+    }
+    room.nextBenchId = Math.max(0, ...room.benches.map(b => b[0])) + 1;
     return room;
   }
 
@@ -1283,6 +1294,7 @@ export class KingdomRoom {
       clues: this.clues || undefined,
       foxCleared: this.foxCleared || undefined,
       beasts: this.beasts || undefined,
+      benches: this.benches.length ? this.benches.map(b => b.slice() as Bench) : undefined,
       camps: this.camps.length ? this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.fuel), c.lit ? 1 : 0, c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join(''), c.cook ? c.cook.spent.join('') : '']) : undefined,
       fort: this.fort || undefined,
       beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
@@ -1660,6 +1672,7 @@ export class KingdomRoom {
     if (!online) {
       p.pw = 0;
       p.guard = false;
+      if (p.sit < 0) this.standUp(p);
       this.clearTyping(this.slotIndex(p));
       this.endFlight(p, this.time);
       this.dropSeat(p);
@@ -4951,7 +4964,7 @@ export class KingdomRoom {
   }
 
   /** Подходит ли место: костёр не твёрдый, но не должен стоять на дорогах, причалах, мостах, зданиях и сюжетных местах. */
-  private campSpotOk(x: number, y: number): boolean {
+  private campSpotOk(x: number, y: number, campGap: number = CAMP.minGap): boolean {
     if (interiorAt(x, y) >= 0) return false;
     for (const [dx, dy] of [[0, 0], [26, 0], [-26, 0], [0, 26], [0, -26]]) if (!insideRects(x + dx, y + dy, this.walk)) return false;
     for (let i = 0; i < SITES.length; i++) if (Math.hypot(x - SITES[i].x, y - SITES[i].y) < SOLID_RADIUS[SITES[i].type] + CAMP.clear.site) return false;
@@ -4981,8 +4994,85 @@ export class KingdomRoom {
         if (Math.hypot(x - (ax + dx * t), y - (ay + dy * t)) < 70) return false;
       }
     }
-    for (const c of this.camps) if (Math.hypot(x - c.x, y - c.y) < CAMP.minGap) return false;
+    for (const c of this.camps) if (Math.hypot(x - c.x, y - c.y) < campGap) return false;
     return true;
+  }
+
+  readonly benches: Bench[] = [];
+  private nextBenchId = 1;
+
+  private benchSpotOk(x: number, y: number, ignore?: Bench): boolean {
+    const R = BENCH.radius;
+    if (!this.campSpotOk(x, y, 78)) return false;
+    const island = TERRITORIES.find(t => insideRects(x, y, [t.rect]));
+    if (!island) return false;
+    for (const dx of [-R, 0, R]) {
+      for (const dy of [-R, 0, R]) {
+        if (!insideRects(x + dx, y + dy, [island.rect]) || inWater(this.chapter, x + dx, y + dy)) return false;
+      }
+    }
+    if (openLandings(this.chapter).some(l => {
+      const d = landingGeom(l).deck;
+      return x >= d.x0 - R && x <= d.x1 + R && y >= d.y0 - R && y <= d.y1 + R;
+    })) return false;
+    const near = (q: { x: number; y: number }, r: number) => Math.hypot(x - q.x, y - q.y) < r;
+    if (near(SPAWN, 90) || CLUES.some(q => near(q, q.r + R)) ||
+      [MINE_ENTRANCE, TEMPLE_ENTRANCE, SECRET.gate, HEN.king, ANCIENT.altar, ANCIENT.machine,
+        ...ANCIENT.points, ...ANCIENT.rubble, ...ANCIENT.gears].some(q => near(q, q.r + R)) ||
+      [SECRET.tree, SECRET.rock, ...ANCIENT.tablets, ...ANCIENT.discs.at, ...ANCIENT.plates.at, ...HEN.repairs].some(q => near(q, R + 40))) return false;
+    if (this.map.nodes.some(q => near(q, R + (q.kind === 'tree' ? 32 : 18)))) return false;
+    if (this.chests.some(q => near(q, R + CHEST.radius)) || (this.cart && near(this.cart, R + 45))) return false;
+    return !this.benches.some(b => b !== ignore && near({ x: b[1], y: b[2] }, R * 2));
+  }
+
+  private benchOp(p: Player, op: string, id: unknown, rotation: unknown): UseResult {
+    if (op === 'benchStand') {
+      if (p.sit < 0) this.standUp(p);
+      return 'ok';
+    }
+    if (p.fish || p.chest || p.guard || this.time < p.stunUntil || interiorAt(p.x, p.y) >= 0) return 'bad';
+    if (!this.sites[SAWMILL_SITE].built) return 'locked';
+    const b = this.benches.find(q => q[0] === id);
+    if (op !== 'benchBuild' && !b) return 'bad';
+    if (b && Math.hypot(b[1] - p.x, b[2] - p.y) > BENCH.reach) return 'far';
+    if (op === 'benchSit' && b) {
+      if (p.sit === -b[0]) return 'ok';
+      const angle = b[3] * Math.PI / 2;
+      const seat = this.slotIndex(p) === 0 ? -23 : 23;
+      p.x = b[1] + Math.cos(angle) * seat;
+      p.y = b[2] + Math.sin(angle) * seat;
+      p.ang = angle + Math.PI / 2;
+      p.pw = 0;
+      p.sit = -b[0];
+      this.posDirty = true;
+      this.emit('Ks', this.slotIndex(p), p.sit);
+      return 'ok';
+    }
+    if (p.sit) return 'bad';
+    if (b && this.players.some(q => q.online && q.sit === -b[0])) return 'held';
+    if (op === 'benchRemove' && b) {
+      this.benches.splice(this.benches.indexOf(b), 1);
+      this.emit('Qr', b[0]);
+      this.dirty = true;
+      return 'ok';
+    }
+    if (op !== 'benchBuild' && op !== 'benchMove') return 'bad';
+    if (typeof rotation !== 'number' || !Number.isInteger(rotation) || rotation < 0 || rotation > 3) return 'bad';
+    if (op === 'benchBuild' && id !== 0) return 'bad';
+    if (!b && this.benches.length >= BENCH.max) return 'cap';
+    if (!b && (this.store.w ?? 0) < BENCH.cost) return 'poor';
+    const x = Math.round(p.x + Math.cos(p.ang) * BENCH.ahead);
+    const y = Math.round(p.y + Math.sin(p.ang) * BENCH.ahead);
+    if (!this.benchSpotOk(x, y, b)) return 'closed';
+    const next: Bench = [b?.[0] ?? this.nextBenchId++, x, y, rotation];
+    if (b) this.benches[this.benches.indexOf(b)] = next;
+    else {
+      this.setStore('w', this.store.w - BENCH.cost);
+      this.benches.push(next);
+    }
+    this.emit('Qb', ...next, this.slotIndex(p));
+    this.dirty = true;
+    return 'ok';
   }
 
   private standUp(p: Player) {
@@ -4997,6 +5087,7 @@ export class KingdomRoom {
   campOp(uid: string, op: unknown, a?: unknown, b?: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online || p.deadUntil > 0 || p.boat || p.cart || p.flyUntil > 0 || typeof op !== 'string') return 'bad';
+    if (op.startsWith('bench')) return this.benchOp(p, op, a, b);
     if (op === 'b') return this.buildCamp(p);
     const c = this.campOf(a);
     if (!c) return 'bad';
@@ -5128,7 +5219,7 @@ export class KingdomRoom {
     if (!Object.entries(CAMP.cost).every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
     const x = p.x + Math.cos(p.ang) * CAMP.ahead;
     const y = p.y + Math.sin(p.ang) * CAMP.ahead;
-    if (!this.campSpotOk(x, y)) return 'closed';
+    if (!this.campSpotOk(x, y) || this.benches.some(b => Math.hypot(x - b[1], y - b[2]) < 78)) return 'closed';
     for (const [c, n] of Object.entries(CAMP.cost)) this.setStore(c, (this.store[c] ?? 0) - n);
     const camp: Camp = { id: this.nextCampId++, x: Math.round(x), y: Math.round(y), fuel: 0, lit: false, pot: false, cook: null, ready: [] };
     this.camps.push(camp);
@@ -8183,6 +8274,7 @@ export class KingdomRoom {
         p.boatId,
         this.stance(p),
         p.arrows,
+        ...(p.sit < 0 ? [p.sit] : []),
       ]),
       w: this.wolves.map((w) => [w.id, Math.round(w.x), Math.round(w.y), w.hp, this.wolfCode(w)]),
     };
@@ -8264,6 +8356,7 @@ export class KingdomRoom {
       fort: this.fort,
       bs: this.beast ? this.beastRow() : null,
       cm: this.cave.map((m) => [m.id, m.kind, Math.round(m.x), Math.round(m.y), Math.ceil(m.hp), this.deg(m.face), m.mode]),
+      benches: this.benches,
       camps: this.campRows(),
       beds: this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]),
       gt: this.gtools,
@@ -8305,6 +8398,7 @@ export class KingdomRoom {
       p.boatId,
       this.stance(p),
       p.arrows,
+      ...(p.sit < 0 ? [p.sit] : []),
     ]);
   }
 

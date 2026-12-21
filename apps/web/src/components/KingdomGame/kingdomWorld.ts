@@ -1,3 +1,4 @@
+import { BENCH, type BenchPlacement, type BenchView } from "./kingdomBench";
 import type { Sfx } from "./kingdomSound";
 import type { BeastSfx } from "./kingdomBeastSound";
 import type { MountainSfx } from "./kingdomMountainSound";
@@ -258,6 +259,7 @@ export interface WelcomeMsg {
   beasts?: number;
   fort?: number;
   bs?: number[] | null;
+  benches?: [number, number, number, number][];
   camps?: (number | string)[][];
   beds?: number[][];
   gt?: number;
@@ -850,6 +852,8 @@ export class KingdomWorld {
   fort = 0;
   beast: BeastView | null = null;
   /** Костры королевства и предпросмотр места постройки (перед своей овечкой). */
+  benches: BenchView[] = [];
+  benchPlacement: BenchPlacement | null = null;
   camps: CampView[] = [];
   campGhost: { x: number; y: number; ok: boolean } | null = null;
   foeShots = new Map<number, FoeShotView>();
@@ -1314,6 +1318,7 @@ export class KingdomWorld {
     this.guardianCracks = [];
     this.guardianRocks = [];
     for (const event of w.guardianFx ?? []) this.applyEvent(event, now);
+    this.benches = (w.benches ?? []).map(([id, x, y, rotation]) => ({ id, x, y, rotation }));
     if (w.camps) this.applyCamps(w.camps, now);
     this.gtools = w.gt ?? 0;
     (w.beds ?? []).slice(0, GARDEN.beds).forEach((b, i) => (this.beds[i] = { c: b[0] ?? 0, soil: b[1] ?? 0, g: b[2] ?? 0, u: 0, w: b[3] ?? 0 }));
@@ -1838,8 +1843,10 @@ export class KingdomWorld {
     p.hasShield = (stance & 8) !== 0;
     if (slot !== this.you || this.lastNow - this.autoAt > 1000) p.auto = (stance & 16) === 0;
     p.arrows = Number(r[14] ?? 0);
-    if (slot === this.you && this.inputPw > 0) p.sit = 0;
-    else if (stance & 32) p.sit = p.sit || 1;
+    const benchSeat = Number(r[15] ?? 0);
+    const satOnBench = benchSeat < 0 && p.sit !== benchSeat;
+    if (slot === this.you && this.inputPw > 0 && !satOnBench) p.sit = 0;
+    else if (stance & 32) p.sit = benchSeat || (p.sit > 0 ? p.sit : 1);
     else p.sit = 0;
     const cartRole = Number(r[11] ?? 0);
     const changedCartSeat = p.cart !== cartRole;
@@ -1850,7 +1857,7 @@ export class KingdomWorld {
       p.ty = y;
       p.srvStill = !moving;
       if (p.boat === 1 && (changedSeat || st === null)) this.boatAng = p.ang;
-      if (st === null || p.stunned || changedCartSeat || changedSeat) {
+      if (st === null || p.stunned || changedCartSeat || changedSeat || satOnBench) {
         p.x = x;
         p.y = y;
       } else if (Math.hypot(x - p.x, y - p.y) > SNAP_DIST) {
@@ -1965,6 +1972,17 @@ export class KingdomWorld {
   campCooking(c: CampView, now: number): boolean {
     const rc = RECIPES[c.recipe];
     return !!rc && c.lit && this.campFuel(c, now) > 0 && (!rc.needsPot || c.pot);
+  }
+
+  benchActions() {
+    const p = this.me;
+    if (!p?.online || p.hp <= 0 || p.boat || p.cart || p.flying || this.myZone >= 0) return null;
+    const near = this.benches.find(b => Math.hypot(p.x - b.x, p.y - b.y) <= BENCH.reach);
+    const seated = p.sit < 0;
+    const free = !!near && !this.players.some(q => q?.online && q.sit === -near.id);
+    const unlocked = this.sites[SITES.findIndex(s => s.type === "sawmill")]?.built ?? false;
+    const build = unlocked && !p.sit && this.benches.length < BENCH.max && (this.store.w ?? 0) >= BENCH.cost;
+    return { near: near?.id ?? 0, seated, free, unlocked, build, placement: this.benchPlacement };
   }
 
   private campNearId = 0;
@@ -2882,9 +2900,25 @@ export class KingdomWorld {
         this.onNote?.({ kind: "dishTaken", n: e[2] as number });
         break;
       }
+      case "Qb": {
+        const [id, x, y, rotation] = e.slice(1, 5).map(Number);
+        this.benches = [...this.benches.filter(b => b.id !== id), { id, x, y, rotation }];
+        if (e[5] === this.you) this.benchPlacement = null;
+        this.onCampSfx?.("campWood", x, y);
+        break;
+      }
+      case "Qr": {
+        const b = this.benches.find(b => b.id === e[1]);
+        if (b) this.onCampSfx?.("campWood", b.x, b.y);
+        this.benches = this.benches.filter(b => b.id !== e[1]);
+        break;
+      }
       case "Ks": {
         const p = this.players[e[1] as number];
-        if (p) p.sit = e[2] as number;
+        if (p) {
+          p.sit = e[2] as number;
+          if (p.sit < 0) this.onCampSfx?.("campWood", p.tx, p.ty);
+        }
         break;
       }
       case "Ku": {

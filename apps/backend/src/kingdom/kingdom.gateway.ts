@@ -294,7 +294,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   camp(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, a, x] = Array.isArray(b) ? b : [b];
     const code = this.manager.camp(c.id, op, a, x);
-    if (code !== 'ok') c.emit('ue', { c: code });
+    if (code !== 'ok') c.emit('ue', { c: code, scope: typeof op === 'string' && op.startsWith('bench') ? 'bench' : undefined });
   }
 
   /** Эмоция над овечкой: `[id]`; шлём только номер. */

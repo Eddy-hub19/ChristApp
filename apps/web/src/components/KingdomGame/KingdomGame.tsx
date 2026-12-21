@@ -59,6 +59,7 @@ import KingdomCampaignMap from "./campaign/KingdomCampaignMap";
 import { snapshotOfWorld, type CampaignSnapshot } from "./campaign/campaignData";
 import { KingdomStashHost, type StashApi } from "./KingdomStash";
 import { playGearAt } from "./kingdomChestSound";
+import { BENCH } from "./kingdomBench";
 import KingdomCampPanel from "./KingdomCampPanel";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import KingdomNews from "./KingdomNews";
@@ -109,6 +110,7 @@ interface Hud {
   freeMode: number;
   /** Костёр рядом (id или 0) и можно ли построить новый: "" не показывать, ok, poor (нет ресурсов), cap (предел). */
   torch: { owned: boolean; on: boolean };
+  bench: ReturnType<KingdomWorld["benchActions"]>;
   campNear: number;
   campBuild: "" | "ok" | "poor" | "cap";
   /** Сюжетный зверь в бою: тип, здоровье, фазы, вспышка при попадании. */
@@ -172,7 +174,7 @@ interface Hud {
 }
 
 const HUD0: Hud = {
-  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, torch: { owned: false, on: false },campNear: 0, campBuild: "", boss: null, zoneBtn: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -253,7 +255,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const wingsOn = w.vip && !!me?.wings && me.hp > 0;
   const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit && !w.carriedChest };
   const farm = { near: w.farmNear(), tool: w.farm.tool, crop: w.farm.crop, hold: w.farm.hold, blocked: w.farm.blocked, seeds: w.carriedOf("e"), water: w.carriedOf("q"), gt: w.gtools, herbs: w.chapter >= HERB.unlockChapter };
-  return { farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch },campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  return { farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -820,7 +822,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setScreen("lobby");
         },
         onLink: (up) => setLink(up),
-        onUseError: (code) => {
+        onUseError: (code, scope) => {
+          if (scope === "bench") {
+            const key = `bench.errors.${code}`;
+            say(t(t.has(key) ? key : `use.${code}`));
+            return;
+          }
           if (performance.now() - farmAtRef.current < 900) {
             if (code === "none" || code === "far" || code === "bad") return;
             const key = `farm.err.${code}`;
@@ -1059,6 +1066,10 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     campOpRef.current = { op, at: performance.now() };
     clientRef.current?.camp(op, id, arg);
   }, []);
+  const startBenchPlacement = (id: number) => {
+    const w = worldRef.current;
+    if (w) w.benchPlacement = { id, rotation: w.benches.find(b => b.id === id)?.rotation ?? 0 };
+  };
   // Панель костра закрываем, когда игрок отошёл (так кнопка «Костёр» не пропадёт под открытой панелью).
   useEffect(() => {
     if (!campOpen || hud.campNear) return;
@@ -1852,6 +1863,13 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           >
             <Pickaxe size={17} />
           </button>
+          {hud.bench?.unlocked && !hud.bench.seated && !hud.bench.placement ? (
+            <button type="button" className={styles.hudBtn} disabled={!hud.bench.build}
+              onPointerDown={e => e.stopPropagation()} onClick={() => startBenchPlacement(0)}
+              aria-label={t("bench.build", { n: BENCH.cost })} title={t("bench.build", { n: BENCH.cost })}>
+              <span aria-hidden>🪑</span>
+            </button>
+          ) : null}
           {hud.campBuild ? (
             <button
               type="button"
@@ -2197,6 +2215,39 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             ))}
             {hud.guardsLeft > 0 ? <span className={`${styles.act} ${styles.actInfo}`}>🗿 {t("ancient.guards", { n: hud.guardsLeft })}</span> : null}
             {hud.henDef.state === 2 ? <span className={`${styles.act} ${styles.actInfo}`}>🛡️ {t("hen.banner", { n: hud.henDef.wave, total: hud.henDef.total, left: hud.henDef.left })}</span> : null}
+            {hud.bench?.placement ? (
+              <>
+                <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()} onClick={() => {
+                  const w = worldRef.current;
+                  const p = w?.benchPlacement;
+                  if (w && p) w.benchPlacement = { ...p, rotation: (p.rotation + 1) % 4 };
+                }}>{t("bench.rotate")}</button>
+                <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()} onClick={() => {
+                  const p = worldRef.current?.benchPlacement;
+                  if (p) clientRef.current?.camp(p.id ? "benchMove" : "benchBuild", p.id, p.rotation);
+                }}>{hud.bench.placement.id ? t("bench.place") : t("bench.placeCost", { n: BENCH.cost })}</button>
+                <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()} onClick={() => {
+                  const w = worldRef.current;
+                  if (w) w.benchPlacement = null;
+                }}>{t("bench.cancel")}</button>
+              </>
+            ) : hud.bench?.seated ? (
+              <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()}
+                onClick={() => clientRef.current?.camp("benchStand")}>{t("bench.stand")}</button>
+            ) : hud.bench?.near ? (
+              <>
+                <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()}
+                  onClick={() => clientRef.current?.camp("benchSit", hud.bench?.near)}>{t("bench.sit")}</button>
+                {hud.bench.free ? (
+                  <>
+                    <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()}
+                      onClick={() => startBenchPlacement(hud.bench!.near)}>{t("bench.move")}</button>
+                    <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()}
+                      onClick={() => clientRef.current?.camp("benchRemove", hud.bench?.near)}>{t("bench.remove")}</button>
+                  </>
+                ) : null}
+              </>
+            ) : null}
             {hud.campNear && !campOpen ? (
               <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setCampOpen(true); setPanelSite(null); }} aria-label={t("camp.open")}>
                 <span aria-hidden>🔥</span>
