@@ -35,13 +35,6 @@ $grass: #5fae4b;
   touch-action: auto;
 }
 
-/* Настройки поверх игры не должны просвечивать. */
-.soundPanel {
-  background: #14283d;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
 .lobbyCard {
   display: flex;
   flex-direction: column;
@@ -1777,6 +1770,13 @@ $grass: #5fae4b;
   flex-direction: column;
   gap: 8px;
   touch-action: auto;
+}
+
+/* Настройки поверх игры не должны просвечивать. */
+.soundPanel {
+  background: #14283d;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .waiting {
