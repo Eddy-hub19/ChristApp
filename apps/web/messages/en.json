@@ -3493,7 +3493,14 @@
       "defaultName": "Kingdom {code}",
       "chapterOf": "chapter {n} of {total}",
       "campaignDone": "All available chapters completed: 30 of 30",
-      "limit": "Limit reached: {n} kingdoms. Delete one you no longer need."
+      "limit": "Limit reached: {n} kingdoms. Delete one you no longer need.",
+      "playTime": "Play time: {time}",
+      "playTimeSince": "Play time since the update: {time}",
+      "finishedIn": "Completed in {time}",
+      "finishedInSince": "Completed, counted since the update: {time}",
+      "finishedUnknown": "Completion time unknown",
+      "durationHM": "{h} h {m} min",
+      "durationM": "{m} min"
     },
     "share": {
       "title": "Sheep Kingdom",
