@@ -22,6 +22,8 @@ export interface KingdomListItem {
   updatedAt: string;
   /** Запрос на удаление/сброс, ждущий согласия: `by` - кто просит. */
   pending: { action: "delete" | "reset"; by: "me" | "partner" } | null;
+  /** Время игры/прохождения: ms (null - неизвестно), done - пройдено, partial - счёт с момента обновления. */
+  play?: { ms: number | null; done: boolean; partial: boolean };
   /** Сводка сохранения для карты глав: здания и уровни, жители, противники, награды (нет у старых ответов). */
   map?: CampaignSnapshot;
 }

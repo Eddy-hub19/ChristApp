@@ -3493,7 +3493,14 @@
       "defaultName": "Королівство {code}",
       "chapterOf": "розділ {n} з {total}",
       "campaignDone": "Усі доступні розділи пройдено: 30 з 30",
-      "limit": "Досягнуто ліміт: {n} королівств. Видали непотрібне."
+      "limit": "Досягнуто ліміт: {n} королівств. Видали непотрібне.",
+      "playTime": "Час гри: {time}",
+      "playTimeSince": "Час гри з оновлення: {time}",
+      "finishedIn": "Пройдено за {time}",
+      "finishedInSince": "Пройдено, враховано з оновлення: {time}",
+      "finishedUnknown": "Час проходження невідомий",
+      "durationHM": "{h} год {m} хв",
+      "durationM": "{m} хв"
     },
     "share": {
       "title": "Королівство отари",

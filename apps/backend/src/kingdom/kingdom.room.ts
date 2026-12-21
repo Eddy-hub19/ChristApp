@@ -593,6 +593,13 @@ interface Chest {
 }
 
 /** Що пишемо в БД (JSON): лише зміни відносно карти за seed і мінімум про гравців. Вовки не зберігаються. Нові поля - необовʼязкові (формат MVP читається). */
+/** Что показать в карточке: единая логика для живой комнаты и сохранённой строки. */
+export function playInfoOf(o: { play: number; playDone?: number; chapter: number; legacy: boolean }): { ms: number | null; done: boolean; partial: boolean } {
+  if (o.playDone !== undefined) return { ms: o.playDone, done: true, partial: o.legacy };
+  if (o.chapter >= LAST_CHAPTER) return { ms: null, done: true, partial: true };
+  return { ms: o.play, done: false, partial: o.legacy };
+}
+
 export interface PersistedRoom {
   v: 1;
   seed: number;
@@ -618,6 +625,10 @@ export interface PersistedRoom {
   popIn?: number;
   /** Игровые часы королевства, мс с начала первого дня. Нет в старых сохранениях: начинается 07:00 первого дня. */
   clock?: number;
+  /** Время игры, мс: считается, пока в комнате есть хотя бы один онлайн-игрок. Нет в старых сохранениях (счёт идёт с обновления). */
+  play?: number;
+  /** Время прохождения, мс: фиксируется один раз при завершении последней главы. */
+  playDone?: number;
   /** Сюжет главы 15 (2 налёт идёт, 3 завершён). Нет в старых сохранениях: если глава 15 уже пройдена - короткое вступление в новый сюжет. */
   story15?: number;
   /** 1.2, этап 3Б: удочка, лодка [x, y, угол°], выходили ли в плавание, найденные места (биты). Нет в старых сохранениях. */
@@ -838,6 +849,12 @@ export class KingdomRoom {
   tick = 0;
   /** Є зміни прогресу, які ще не збережені в БД. */
   dirty = false;
+  /** Время игры, мс (один счётчик на комнату: двое онлайн не удваивают). */
+  play = 0;
+  /** Зафиксированное время прохождения; undefined, пока не пройдено (или пройдено до появления счётчика). */
+  playDone: number | undefined = undefined;
+  /** Старое сохранение: время до обновления неизвестно, счёт идёт с момента обновления. */
+  playLegacy = false;
   /** Змінились лише позиції/рюкзаки (зберігаємо при вивантаженні, але не раз на 60 с). */
   posDirty = false;
   private events: WorldEvent[] = [];
@@ -960,6 +977,10 @@ export class KingdomRoom {
   /** Глава змінює відкриті території: перераховуємо область ходьби й доступні вузли. */
   private setChapter(ch: number) {
     this.chapter = Math.max(1, Math.min(LAST_CHAPTER, ch | 0));
+    if (this.chapter >= LAST_CHAPTER && this.playDone === undefined && this.play > 0) {
+      this.playDone = Math.round(this.play);
+      this.dirty = true;
+    }
     if (this.chapter === SIEGE.chapter) this.siegeAt = this.time + SIEGE.prepMs;
     this.refreshWalk();
     if (this.chapter >= 24) this.splitFort();
@@ -978,6 +999,9 @@ export class KingdomRoom {
     room.secret = cleanSecret(p.secret);
     if (room.secret.o) room.zones[SECRET.sanctum][0] |= 2;
     room.setChapter(p.chapter);
+    room.playLegacy = typeof p.play !== 'number';
+    room.play = typeof p.play === 'number' && Number.isFinite(p.play) ? Math.max(0, Math.round(p.play)) : 0;
+    room.playDone = typeof p.playDone === 'number' && Number.isFinite(p.playDone) ? Math.max(0, Math.round(p.playDone)) : undefined;
     room.done = new Set(p.done ?? []);
     if (room.done.has(30) && p.templeReserve) {
       for (const code of Object.keys(room.templeReserve) as Array<keyof typeof TEMPLE_FINAL_LOOT>) {
@@ -1241,6 +1265,8 @@ export class KingdomRoom {
       nextRes: this.nextResId,
       popIn: Math.max(0, Math.round(this.popAt - this.time)),
       clock: Math.round(this.clock()),
+      play: Math.round(this.play),
+      playDone: this.playDone,
       story15: this.story15 >= 2 ? this.story15 : undefined,
       rod: this.rod || undefined,
       boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360)] : undefined,
@@ -1642,6 +1668,11 @@ export class KingdomRoom {
     this.posDirty = true;
   }
 
+  /** Время игры для лобби: ms (null - прошло до появления счётчика), готово ли прохождение, неполные ли данные. */
+  playInfo(): { ms: number | null; done: boolean; partial: boolean } {
+    return playInfoOf({ play: this.play, playDone: this.playDone, chapter: this.chapter, legacy: this.playLegacy });
+  }
+
   get onlineCount(): number {
     return this.players.reduce((n, p) => n + (p.online ? 1 : 0), 0);
   }
@@ -1672,6 +1703,12 @@ export class KingdomRoom {
     // пока в комнате никого нет, время стоит: таймеры спасения, превращения и осады не идут
     if (!this.players.some((p) => p.online)) return;
     this.time += dt;
+    if (this.playDone === undefined && this.chapter < LAST_CHAPTER) {
+      const before = this.play;
+      this.play += dt;
+      // раз в минуту игры помечаем комнату изменённой, чтобы время ушло в обычное автосохранение
+      if (Math.floor(before / 60000) !== Math.floor(this.play / 60000)) this.dirty = true;
+    }
     this.tick++;
     const T = this.time;
     this.regrow(T);

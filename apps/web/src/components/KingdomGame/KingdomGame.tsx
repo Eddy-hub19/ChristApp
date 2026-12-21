@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
+import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { getAuthToken } from "@/lib/auth";
@@ -1457,6 +1457,14 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const atLimit = !!list && list.rooms.length >= list.limit;
   const total = CAMPAIGN_DONE - 1;
 
+  const playText = (pl: NonNullable<KingdomListItem["play"]>) => {
+    if (pl.ms === null) return t("lobby.finishedUnknown");
+    const min = Math.floor(pl.ms / 60000);
+    const time = min >= 60 ? t("lobby.durationHM", { h: Math.floor(min / 60), m: min % 60 }) : t("lobby.durationM", { m: min });
+    if (pl.done) return t(pl.partial ? "lobby.finishedInSince" : "lobby.finishedIn", { time });
+    return t(pl.partial ? "lobby.playTimeSince" : "lobby.playTime", { time });
+  };
+
   const card = (it: KingdomListItem) => {
     // последняя доступная глава пройдена: «Кампания пройдена» (финал) или «25 из 25 глав», а не «глава 26 из 25»
     const done = it.chapter >= CAMPAIGN_DONE;
@@ -1483,6 +1491,12 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         <div className={styles.kProgress}><span className={styles.bar} role="progressbar" aria-label={t("chapters.open")} aria-valuenow={done ? 100 : pct} aria-valuemin={0} aria-valuemax={100}>
           <span style={{ width: `${done ? 100 : pct}%` }} />
         </span><span>{done ? 100 : pct}%</span></div>
+        {it.play ? (
+          <div className={styles.kPlay}>
+            <Clock size={12} aria-hidden="true" />
+            <span>{playText(it.play)}</span>
+          </div>
+        ) : null}
         {menu === it.code ? (
           <div className={styles.kMenu} role="menu">
             <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog({ kind: "rename", item: it, name: it.name }); }}>
