@@ -1827,36 +1827,76 @@ $grass: #5fae4b;
 }
 
 .act {
-  @include flock-glass(999px);
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
+  gap: 7px;
+  min-height: 38px;
   max-width: 100%;
-  padding: 0 12px;
-  border: 0;
+  padding: 0 15px;
+  border: 2px solid #f6d77a;
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 50%),
+    linear-gradient(180deg, #4f7fc4 0%, #2f5596 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 0 rgba(10, 24, 60, 0.35),
+    0 3px 0 #1c3566,
+    0 6px 10px rgba(8, 20, 48, 0.4);
   color: #fff;
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  text-shadow: 0 1px 0 rgba(10, 20, 50, 0.8), 0 0 3px rgba(10, 20, 50, 0.7);
   white-space: nowrap;
   cursor: pointer;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out, filter 0.12s;
 
   span:last-child {
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
+  span[aria-hidden] {
+    font-size: 16px;
+    filter: drop-shadow(0 1px 1px rgba(10, 20, 50, 0.6));
+  }
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+
   &:active {
-    background: rgba(255, 226, 122, 0.35);
+    transform: translateY(3px);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 50%),
+      linear-gradient(180deg, #e0a020 0%, #b87a10 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      0 0 0 #1c3566,
+      0 2px 4px rgba(8, 20, 48, 0.4);
+  }
+
+  &:disabled {
+    filter: grayscale(0.7) brightness(0.8);
+    cursor: not-allowed;
   }
 }
 
 .actInfo {
   min-height: 28px;
+  padding: 0 12px;
+  border-width: 1px;
+  border-color: rgba(255, 255, 255, 0.4);
+  border-radius: 999px;
+  background: rgba(28, 40, 66, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 6px rgba(8, 20, 48, 0.3);
   font-size: 11.5px;
   pointer-events: none;
 }
@@ -1870,7 +1910,7 @@ $grass: #5fae4b;
   }
 
   &:active {
-    background: rgba(111, 207, 95, 0.4);
+    background: linear-gradient(180deg, #7fd060 0%, #4a9a36 100%);
   }
 }
 
@@ -1930,17 +1970,31 @@ $grass: #5fae4b;
 }
 
 .sheatheBtn {
-  @include flock-glass(999px);
-  min-height: 28px;
-  padding: 0 12px;
-  border: 0;
+  min-height: 30px;
+  padding: 0 14px;
+  border: 2px solid #c9d3e6;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0) 55%),
+    linear-gradient(180deg, #5b6b88 0%, #364260 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 2px 0 #1e2740,
+    0 5px 8px rgba(8, 14, 32, 0.4);
   color: #fff;
   font: inherit;
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: 12px;
+  font-weight: 800;
+  text-shadow: 0 1px 0 rgba(10, 16, 36, 0.85);
   cursor: pointer;
   touch-action: none;
   -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out;
+
+  &:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 0 0 #1e2740;
+  }
 }
 
 .swordBtn {
