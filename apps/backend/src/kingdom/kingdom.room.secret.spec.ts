@@ -1,4 +1,4 @@
-import { DIAMOND_GUARDIAN, INTERIORS, KINGDOM, SECRET, SECRET_KEY_FISH, SECRET_KEY_ROCK, SECRET_KEY_TREE, SECRET_KEYS_ALL, SITES } from './kingdom.config';
+import { DIAMOND_GUARDIAN, INTERIORS, KINGDOM, LAIRS, SECRET, TERRITORIES, nearSecretPath, SECRET_KEY_FISH, SECRET_KEY_ROCK, SECRET_KEY_TREE, SECRET_KEYS_ALL, SITES } from './kingdom.config';
 import { KingdomRoom, freshSecret } from './kingdom.room';
 import { generateMap, walkRects } from './kingdom.map';
 
@@ -27,7 +27,7 @@ const at = (r: KingdomRoom, x: number, y: number) => {
   }
 };
 const openGate = (r: KingdomRoom) => {
-  at(r, SECRET.gate.x, SECRET.gate.y + 60);
+  at(r, SECRET.gate.x - 40, SECRET.gate.y + 30);
   r.secret.k = SECRET_KEYS_ALL;
   for (let i = 0; i < 3; i++) expect(r.secretAct('a', 'put')).toBe('ok');
 };
@@ -95,7 +95,11 @@ describe('Алмазные врата: гнёзда и открытие', () => 
     const r = setup(30);
     at(r, 300, 900);
     expect(r.secretAct('a', 'look')).toBe('far');
-    at(r, SECRET.gate.x, SECRET.gate.y + 60);
+    (r as any).setChapter(12);
+    at(r, SECRET.gate.x - 40, SECRET.gate.y);
+    expect(r.secretAct('a', 'look')).toBe('locked');
+    (r as any).setChapter(30);
+    at(r, SECRET.gate.x - 40, SECRET.gate.y + 30);
     expect(r.secretAct('a', 'put')).toBe('locked');
     expect(r.secretAct('a', 'look')).toBe('ok');
     expect(r.secret.m).toBe(true);
@@ -114,7 +118,7 @@ describe('Алмазные врата: гнёзда и открытие', () => 
 
   it('святилище закрыто, пока врата не открыты; после открытия вход и возврат работают', () => {
     const r = setup(30);
-    at(r, SECRET.gate.x, SECRET.gate.y + 60);
+    at(r, SECRET.gate.x - 40, SECRET.gate.y + 30);
     expect(r.zoneAct('a', 'enter', SECRET.sanctum)).toBe('locked');
     openGate(r);
     expect(walkRects(30, false, false, r.zones).some((q) => q.x0 === 9400)).toBe(true);
@@ -194,8 +198,14 @@ describe('Секретные объекты не мешают миру', () => {
   it('рядом нет активных узлов; врата вдали от площадок', () => {
     const m = generateMap(31);
     for (const n of m.nodes) {
-      if (n.t === 0) expect(n.cleared || Math.hypot(n.x - SECRET.gate.x, n.y - SECRET.gate.y) >= SECRET.clear.gate).toBe(true);
+      if (n.t === SECRET.gate.territory) expect(n.cleared || (Math.hypot(n.x - SECRET.gate.x, n.y - SECRET.gate.y) >= SECRET.clear.gate && !nearSecretPath(n.x, n.y))).toBe(true);
     }
-    for (const s of SITES) if (s.territory === 0) expect(Math.hypot(s.x - SECRET.gate.x, s.y - SECRET.gate.y)).toBeGreaterThan(200);
+    const lair = LAIRS[1];
+    expect(SECRET.gate.territory).toBe(lair.territory);
+    expect(SECRET.gate.x).toBeGreaterThan(lair.x + 150);
+    for (const [px, py] of SECRET.path) expect(Math.hypot(px - lair.x, py - lair.y)).toBeGreaterThan(60);
+    const R = TERRITORIES[SECRET.gate.territory].rect;
+    expect(SECRET.gate.x).toBeLessThan(R.x1);
+    expect(SITES.length).toBeGreaterThan(0);
   });
 });

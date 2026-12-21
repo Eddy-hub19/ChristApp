@@ -1694,9 +1694,9 @@ export const INTERIORS: readonly InteriorDef[] = [
   {
     id: 2,
     key: 'sanctum',
-    chapter: 1,
+    chapter: 13,
     needs: 'gateOpen',
-    entrance: { x: 1380, y: 300, r: 70, out: { x: 1380, y: 380 } },
+    entrance: { x: 3066, y: 520, r: 70, out: { x: 3020, y: 520 } },
     spawn: { x: 9460, y: 1055 },
     exit: { x: 9426, y: 1055, r: 54 },
     sections: [
@@ -1720,13 +1720,17 @@ export const INTERIORS: readonly InteriorDef[] = [
  * Состояние общее для королевства и хранится в `secret` сохранения; ключи не лежат в рюкзаке и складе. Зеркало: SECRET в kingdomMap.ts.
  */
 export const SECRET = {
-  gate: { x: 1380, y: 300, r: 86 },
+  /** Врата: на острове волчьего логова (территория 5, глава 13), у восточной границы за логовом (2820,520); проход вдоль x, фасад смотрит на +x. */
+  gate: { x: 3066, y: 520, r: 86, territory: 5 },
   tree: { x: 1330, y: 3760, r: 52, hp: 26, territory: 8 },
   rock: { x: 2960, y: 1180, r: 46, hp: 20, territory: 6 },
   /** Место на воде: игрок стоит на южном берегу в радиусе `castR` от центра пятна. */
   fish: { x: 520, y: 1655, r: 96, castR: 150 },
   /** Радиус расчистки узлов (деревья, камни) вокруг врат и объектов-ключей. */
-  clear: { gate: 120, object: 70 },
+  clear: { gate: 130, object: 70, path: 46 },
+  /** Каменная тропа от логова к вратам (ломаная, мировые координаты) и проём в заборе по восточному краю. */
+  path: [[2890, 530], [2950, 512], [3000, 522], [3046, 520]] as readonly (readonly [number, number])[],
+  fenceGap: 92,
   /** Расстояние осмотра врат. */
   reach: 120,
   sanctum: 2,
@@ -1741,6 +1745,20 @@ export const SECRET = {
   skin: 109,
 } as const;
 export const SECRET_KEY_TREE = 1;
+/** Точка рядом с тропой к вратам (для расчистки узлов). */
+export function nearSecretPath(x: number, y: number): boolean {
+  const P = SECRET.path;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const [ax, ay] = P[i];
+    const [bx, by] = P[i + 1];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    if (Math.hypot(x - (ax + dx * t), y - (ay + dy * t)) < SECRET.clear.path) return true;
+  }
+  return false;
+}
+
 export const SECRET_KEY_FISH = 2;
 export const SECRET_KEY_ROCK = 4;
 export const SECRET_KEYS_ALL = 7;

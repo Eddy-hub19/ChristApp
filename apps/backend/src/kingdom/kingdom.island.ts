@@ -1,4 +1,4 @@
-import { FOX_ISLE, GARDEN, GARDEN_BED_POS, HERB, MUSH, SECRET, SITES, SPAWN, TOWNHALL_CLEAR } from './kingdom.config';
+import { FOX_ISLE, GARDEN, GARDEN_BED_POS, HERB, MUSH, SITES, SPAWN, TOWNHALL_CLEAR } from './kingdom.config';
 import type { MapNode } from './kingdom.map';
 
 /** Чистые функции этапа 3В: клиент считает их так же (зеркало в kingdomMap.ts), на сервере и клиенте результат совпадает. */
@@ -36,7 +36,6 @@ export function herbSpots(nodes: readonly MapNode[]): { x: number; y: number }[]
       if (Math.hypot(b.x - x, b.y - y) < 60) return false;
     }
     if (Math.hypot(SPAWN.x - x, SPAWN.y - y) < 130) return false;
-    if (Math.hypot(SECRET.gate.x - x, SECRET.gate.y - y) < 110) return false;
     for (const m of mush) if (Math.hypot(m.x - x, m.y - y) < 50) return false;
     for (const o of out) if (Math.hypot(o.x - x, o.y - y) < 90) return false;
     for (const n of nodes) if (n.t === 0 && !n.cleared && Math.hypot(n.x - x, n.y - y) < 30) return false;

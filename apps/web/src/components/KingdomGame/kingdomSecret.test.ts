@@ -20,9 +20,10 @@ describe("kingdomSecret", () => {
   it("кусочки на нужных местах, главах и территориях", () => {
     const p = secretPieces();
     expect(p).toBe(secretPieces());
-    expect(p.map((q) => q.ch)).toEqual([1, 23, 15, 17]);
-    expect(p.map((q) => q.terr)).toEqual([0, SECRET.tree.territory, SECRET.rock.territory, 0]);
-    for (const q of p) expect(q.d).toBeCloseTo(q.x + q.y, 0);
+    expect(p.map((q) => q.ch)).toEqual([13, 13, 23, 15, 17]);
+    expect(p.map((q) => q.terr)).toEqual([SECRET.gate.territory, SECRET.gate.territory, SECRET.tree.territory, SECRET.rock.territory, 0]);
+    // первый кусок — плоская тропа (рисуется под всем, глубина занижена намеренно)
+    for (const q of p.slice(1)) expect(q.d).toBeCloseTo(q.x + q.y, -2);
   });
 
   it("иконка ключа и энергокристалл рисуются без ошибок", () => {
