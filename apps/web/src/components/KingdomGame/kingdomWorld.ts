@@ -395,6 +395,9 @@ export interface PlayerView {
   /** Удар по щиту: до какого момента показываем отдачу. */
   blockAt: number;
   /** Костёр, у которого сидит овечка (id), 0 - не сидит. */
+  hasTorch: boolean;
+  torch: boolean;
+  torchVisible: boolean;
   sit: number;
   /** Крылья надеты / в полёте; когда взлёт и посадка начались (мс клиента) - для плавной анимации. */
   wings: boolean;
@@ -1726,7 +1729,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, templeArmor: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, templeArmor: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, hasTorch: false, torch: false, torchVisible: false, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -1825,6 +1828,9 @@ export class KingdomWorld {
     const stance = Number(r[13] ?? 0);
     p.weapon = stance & 1 ? 1 : 0;
     p.guard = (stance & 2) !== 0;
+    p.hasTorch = (stance & 512) !== 0;
+    p.torch = (stance & 1024) !== 0;
+    p.torchVisible = (stance & 2048) !== 0;
     p.templeArmor = (stance & 256) !== 0;
     p.wings = (stance & 64) !== 0;
     this.setFlying(p, (stance & 128) !== 0, this.lastNow);

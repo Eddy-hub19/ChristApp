@@ -4656,6 +4656,12 @@
         }
       }
     },
+    "torch": {
+      "craft": "Craft torch",
+      "owned": "Torch crafted",
+      "on": "Light torch",
+      "off": "Put away torch"
+    },
     "use": {
       "tool": "You need a better tool",
       "bad": "Can't do that now",

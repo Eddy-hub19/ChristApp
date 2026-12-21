@@ -108,6 +108,7 @@ interface Hud {
   /** 1 открыть клетки, 2 открыть ворота крепости. */
   freeMode: number;
   /** Костёр рядом (id или 0) и можно ли построить новый: "" не показывать, ok, poor (нет ресурсов), cap (предел). */
+  torch: { owned: boolean; on: boolean };
   campNear: number;
   campBuild: "" | "ok" | "poor" | "cap";
   /** Сюжетный зверь в бою: тип, здоровье, фазы, вспышка при попадании. */
@@ -171,7 +172,7 @@ interface Hud {
 }
 
 const HUD0: Hud = {
-  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, campNear: 0, campBuild: "", boss: null, zoneBtn: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, torch: { owned: false, on: false },campNear: 0, campBuild: "", boss: null, zoneBtn: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -252,7 +253,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const wingsOn = w.vip && !!me?.wings && me.hp > 0;
   const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit && !w.carriedChest };
   const farm = { near: w.farmNear(), tool: w.farm.tool, crop: w.farm.crop, hold: w.farm.hold, blocked: w.farm.blocked, seeds: w.carriedOf("e"), water: w.carriedOf("q"), gt: w.gtools, herbs: w.chapter >= HERB.unlockChapter };
-  return { farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  return { farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch },campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -2332,8 +2333,15 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>
         )}
         <div className={styles.combat}>
-          {hud.hasBow || hud.hasShield || hud.wings.show ? (
+          {hud.hasBow || hud.hasShield || hud.wings.show || hud.torch.owned ? (
             <div className={styles.gearCol} onPointerDown={(e) => e.stopPropagation()}>
+              {hud.torch.owned ? (
+                <button type="button" className={`${styles.gearBtn} ${hud.torch.on ? styles.gearOn : ""}`} aria-pressed={hud.torch.on}
+                  aria-label={t(hud.torch.on ? "torch.off" : "torch.on")} title={t(hud.torch.on ? "torch.off" : "torch.on")}
+                  onClick={() => clientRef.current?.torch(!hud.torch.on)}>
+                  <span aria-hidden>🔥</span>
+                </button>
+              ) : null}
               {hud.wings.show ? (
                 <button
                   type="button"

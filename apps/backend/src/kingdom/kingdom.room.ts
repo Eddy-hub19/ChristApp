@@ -190,6 +190,8 @@ const RETIRED_LANDING_GEOMETRY = RETIRED_LANDINGS.map((landing) => ({
 
 const CODE_TO_RES: Record<string, ResType> = { w: 'wood', s: 'stone', f: 'food', i: 'iron' };
 const TOOL_COUNT = TOOLS.names.length;
+const TORCH_COST = { w: 3, l: 1 };
+const GEAR_TORCH = 4;
 const SAWMILL_SITE = SITES.findIndex((site) => site.type === 'sawmill');
 const SWORD = 0;
 const AXE = 1;
@@ -259,6 +261,7 @@ export interface Player {
   weapon: number;
   /** Снаряжение (биты GEAR_*), стрелы в колчане. Личное, сохраняется. */
   gear: number;
+  torch: boolean;
   arrows: number;
   /** Щит поднят (активная защита). */
   guard: boolean;
@@ -611,7 +614,7 @@ export interface PersistedRoom {
   /** Вузли, що відрізняються від повних: [індекс, залишок, мс до відновлення]. */
   nodes: [number, number, number][];
   sites: { id: number; have: Partial<Record<ResType, number>>; built: boolean; level?: number; stock?: number }[];
-  players: { uid: string; name: string; skin: number; x: number; y: number; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean; wings?: boolean; wc?: number; ds?: number; ta?: boolean }[];
+  players: { uid: string; name: string; skin: number; x: number; y: number; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean; wings?: boolean; wc?: number; ds?: number; ta?: boolean; torch?: boolean }[];
   stats?: Partial<Stats>;
   /** Жители: [id, kid 0|1, дом, мс до роста, hp, состояние]. Нет в старых сохранениях: взрослые создаются по правилам домов. */
   residents?: [number, number, number, number, number, number, number?, number?, number?, number?, number?, number?, number?, number?, number?][];
@@ -1210,7 +1213,8 @@ export class KingdomRoom {
     if (room.chapter === SIEGE.chapter) room.siegeAt = SIEGE.prepMs;
     for (const pl of (p.players ?? []).slice(0, room.mode === 'solo' ? 1 : 2)) {
       const np = room.makePlayer(pl.uid, pl.name, pl.skin, pl.x, pl.y, pl.carry);
-      np.gear = Math.max(0, (pl.gear ?? 0) | 0) & (GEAR_BOW | GEAR_SHIELD);
+      np.gear = Math.max(0, (pl.gear ?? 0) | 0) & (GEAR_BOW | GEAR_SHIELD | GEAR_TORCH);
+      np.torch = !!(np.gear & GEAR_TORCH) && pl.torch === true;
       // стрелы остаются у игрока и без лука (лук мог остаться в оружейной)
       np.arrows = Math.max(0, Math.min(BOW.quiverMax, (pl.arrows ?? 0) | 0));
       np.weapon = np.gear & GEAR_BOW && pl.weapon === 1 ? 1 : 0;
@@ -1249,6 +1253,7 @@ export class KingdomRoom {
         y: Math.round(p.y),
         carry: [...p.carry],
         gear: p.gear || undefined,
+        torch: p.torch || undefined,
         arrows: p.arrows || undefined,
         weapon: p.weapon || undefined,
         auto: p.auto ? undefined : false,
@@ -1335,6 +1340,7 @@ export class KingdomRoom {
       boatId: 0,
       weapon: 0,
       gear: 0,
+      torch: false,
       arrows: 0,
       guard: false,
       sit: 0,
@@ -3017,6 +3023,21 @@ export class KingdomRoom {
     return 'ok';
   }
 
+  setTorch(uid: string, on: boolean) {
+    const p = this.players[this.slotOf(uid)];
+    if (!p?.online || !(p.gear & GEAR_TORCH) || p.torch === on) return;
+    p.torch = on;
+    this.dirty = this.posDirty = true;
+    this.emit('Qt', this.slotIndex(p), on ? 1 : 0);
+  }
+
+  private torchStance(p: Player): number {
+    if (!(p.gear & GEAR_TORCH)) return 0;
+    const visible = p.torch && p.online && !p.deadUntil && !p.boat && !p.cart && !p.chest &&
+      !p.fish && !p.guard && !(p.armed && p.weapon === 1);
+    return 512 | (p.torch ? 1024 : 0) | (visible ? 2048 : 0);
+  }
+
   /** Активная защита щитом: поднять / опустить. */
   setGuard(uid: string, on: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
@@ -3229,18 +3250,20 @@ export class KingdomRoom {
   /** Ковка в кузнице: 0 лук, 1 щит, 2 партия стрел (уходит на склад). Ресурсы берутся со склада в этом же тике. */
   private craft(p: Player, item: unknown): UseResult {
     if (typeof item !== 'number' || !Number.isInteger(item)) return 'bad';
-    const table: Record<number, Record<string, number>> = { 0: BOW.cost, 1: SHIELD.cost, 2: BOW.arrowCost, 3: CAMP.potCost };
+    const table: Record<number, Record<string, number>> = { 0: BOW.cost, 1: SHIELD.cost, 2: BOW.arrowCost, 3: CAMP.potCost, 4: TORCH_COST };
     const base = table[item];
     if (!base) return 'bad';
     if (item === 0 && p.gear & GEAR_BOW) return 'bad';
     if (item === 1 && p.gear & GEAR_SHIELD) return 'bad';
-    const cost = Object.entries(base).map(([c, n]) => [c, scaled(n, this.solo)] as [string, number]);
+    if (item === 4 && p.gear & GEAR_TORCH) return 'bad';
+    const cost = Object.entries(base).map(([c, n]) => [c, item === 4 ? n : scaled(n, this.solo)] as [string, number]);
     if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
     if (item === 2 && this.storeTotal() - cost.reduce((a, [, n]) => a + n, 0) + BOW.arrowBatch > this.storeCap()) return 'cap';
     if (item === 3 && this.storeTotal() - cost.reduce((a, [, n]) => a + n, 0) + 1 > this.storeCap()) return 'cap';
     for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
     if (item === 0) p.gear |= GEAR_BOW;
     else if (item === 1) p.gear |= GEAR_SHIELD;
+    else if (item === 4) p.gear |= GEAR_TORCH;
     else if (item === 3) this.setStore(POT_CODE, (this.store[POT_CODE] ?? 0) + 1);
     else this.setStore(ARROW_CODE, (this.store[ARROW_CODE] ?? 0) + BOW.arrowBatch);
     this.dirty = true;
@@ -3630,7 +3653,7 @@ export class KingdomRoom {
       case 'k':
         return def.type === 'forge' ? this.upgradeTool(a) : 'bad';
       case 'm':
-        return def.type === 'forge' ? this.craft(p, a) : 'bad';
+        return def.type === (a === 4 ? 'sawmill' : 'forge') ? this.craft(p, a) : 'bad';
       case 'Q':
         return def.type === 'dock' ? this.callBoats(uid) : 'bad';
       case 'x':
@@ -8313,6 +8336,6 @@ export class KingdomRoom {
 
   /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена. */
   private stance(p: Player): number {
-    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0);
+    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p);
   }
 }

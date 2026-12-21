@@ -9,6 +9,7 @@ import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank
 import { cartLamps, drawCart } from "./kingdomCart";
 import { drawChestCarried, drawChestOnGround } from "./kingdomChest";
 import { chestHop, chestLid } from "./kingdomStashLogic";
+import { drawTorch } from "./kingdomTorch";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
 import { drawBear, drawCone, drawFoeShot, drawGuardian, drawKing } from "./kingdomBeast";
 import { cageFront, type Piece, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
@@ -611,7 +612,7 @@ export class KingdomRenderer {
     for (const p of world.players) {
       if (!p || !p.online || interiorAt(p.x, p.y) !== def.id) continue;
       const q = this.scrPt(p.x, p.y);
-      holes.push({ X: q.X, Y: q.Y, r: def.light * (1 + 0.025 * Math.sin(now / 130 + p.slot * 2)), k: 1 });
+      holes.push({ X: q.X, Y: q.Y, r: (def.light + (p.torchVisible ? 36 : 0)) * (1 + 0.025 * Math.sin(now / 130 + p.slot * 2)), k: 1 });
     }
     const lights = zoneLights(world, def);
     for (const l of lights) {
@@ -1503,6 +1504,16 @@ export class KingdomRenderer {
     if (pose && !wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
     if (work && !toolBehind) drawTool(c, work.kind, X, Y, r, ang, work.k, work.alpha);
     if (!seated || sitCamp) this.gear(p, X, Y, r, now, !!work);
+    if (p.torchVisible && !work && now - p.swingAt > 260) {
+      const side = Math.cos(ang + lowerFlank(ang, 1.1) * 1.1) < 0 ? -1 : 1;
+      const handX = X + side * r * 0.79;
+      const handY = Y + r * (0.25 + Math.sin(ang) * 0.1);
+      const fx = handX + side * r * 0.24;
+      const fy = handY - r * 1.19;
+      const flicker = drawTorch(c, handX, handY, r, side, now + p.slot * 1529, this.quality.decorFps);
+      const light = world.myZone >= 0 ? 0.29 : 0.09 + world.nightK * 0.33;
+      this.lights.push(() => this.glow(fx, fy, r * 4.6, "255,162,65", light * flicker));
+    }
     if (chestK < 0) this.bag(A, p, X, Y, r, now);
     // имя
     const label = mine ? p.name : p.name;

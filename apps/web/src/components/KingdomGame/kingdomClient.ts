@@ -160,6 +160,10 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("q", armed);
   }
 
+  torch(on: boolean) {
+    if (this.socket.connected && this.joined) this.socket.emit("q", ["torch", on]);
+  }
+
   /** Змах мечем (кнопка/пробіл). Кулдаун рахує сервер. */
   swing() {
     if (this.socket.connected && this.joined) this.socket.emit("z");
