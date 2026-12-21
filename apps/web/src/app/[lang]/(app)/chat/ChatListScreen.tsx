@@ -32,6 +32,7 @@ import { useGameActivityFeed } from "@/hooks/useGameActivity";
 import { useUserActivities } from "@/hooks/useUserActivities";
 import { userActivityKey } from "@/lib/userActivity";
 import { chatMessagePreview } from "@/lib/chatMessagePreview";
+import { onIncomingMessage } from "@/lib/chatIncomingSound";
 import {
   normalizeNotificationBody,
   showChatNotification,
@@ -1204,6 +1205,23 @@ export default function ChatListScreen() {
         tShared,
       );
 
+      // Звук входящего: из любого состояния списка (в том числе без открытой переписки). Дубли по id отсекаются внутри.
+      {
+        const ownForSound = Boolean(
+          (msg.senderId && user?.id && msg.senderId === user.id) ||
+          (msg.handle && user?.username && msg.handle === user.username) ||
+          (msg.username && user?.username && msg.username === user.username),
+        );
+        const activeNow = activeRoomIdRef.current;
+        const viewing =
+          activeNow != null &&
+          [mappedId, msg.roomId].some(
+            (id) => id != null && canonicalChatUuidKey(String(activeNow)) === canonicalChatUuidKey(String(id)),
+          ) &&
+          document.visibilityState === "visible";
+        onIncomingMessage(msg, ownForSound, viewing);
+      }
+
       if (!mappedId) {
         requestMyRooms(socket);
         void refreshUnreadSummary();
@@ -1266,6 +1284,9 @@ export default function ChatListScreen() {
           tag: `room-${mappedId}`,
         });
       }
+
+      // Общий счётчик и бейдж PWA: сервер - источник правды; запрос троттлится внутри requestUnreadSummaryRefresh.
+      if (!isOwnMessage && !isActiveRoom) void refreshUnreadSummary();
 
       const previewContent =
         mappedId === GLOBAL_ROOM_ID && msg.username

@@ -181,18 +181,10 @@ export class ChatGateway
     { at: number; ids: string[] }
   >();
 
-  /**
-   * Оповещает остальных участников комнаты на их личные каналы (`user:<id>`), что `userId` прочитал чат:
-   * список чатов отправителя обновляет галочки сразу. Общий чат не трогаем: в нём все сокеты и так в комнате.
-   */
-  private async notifyReadToMembers(
-    roomId: string,
-    userId: string,
-    lastReadAt: string,
-  ): Promise<void> {
-    if (roomId === this.GLOBAL_ROOM) return;
+  /** Участники комнаты из кеша не старше `maxAgeMs`. */
+  private async roomMemberIds(roomId: string, maxAgeMs: number): Promise<string[]> {
     let entry = this.roomMemberIdsCache.get(roomId);
-    if (!entry || Date.now() - entry.at > 60_000) {
+    if (!entry || Date.now() - entry.at > maxAgeMs) {
       const members = await this.prisma.roomMember.findMany({
         where: { roomId },
         select: { userId: true },
@@ -204,7 +196,21 @@ export class ChatGateway
         if (oldest !== undefined) this.roomMemberIdsCache.delete(oldest);
       }
     }
-    for (const memberId of entry.ids) {
+    return entry.ids;
+  }
+
+  /**
+   * Оповещает остальных участников комнаты на их личные каналы (`user:<id>`), что `userId` прочитал чат:
+   * список чатов отправителя обновляет галочки сразу. Общий чат не трогаем: в нём все сокеты и так в комнате.
+   */
+  private async notifyReadToMembers(
+    roomId: string,
+    userId: string,
+    lastReadAt: string,
+  ): Promise<void> {
+    if (roomId === this.GLOBAL_ROOM) return;
+    const ids = await this.roomMemberIds(roomId, 60_000);
+    for (const memberId of ids) {
       if (memberId === userId) continue;
       this.server
         ?.to(`user:${memberId}`)
@@ -2928,8 +2934,23 @@ export class ChatGateway
         });
       });
 
+    // Список чатов не входит в комнаты (сокет входит в комнату только при открытии переписки), поэтому, кроме
+    // самой комнаты, шлём и на личные каналы участников. Одна рассылка на несколько комнат: сокет, который в
+    // обеих (открытая переписка), получает событие один раз. Общий чат не трогаем: в нём и так все сокеты.
+    let targets: string[] = [roomId];
+    if (roomId !== this.GLOBAL_ROOM) {
+      try {
+        const ids = await this.roomMemberIds(roomId, 5_000);
+        targets = [roomId, ...ids.map((id) => `user:${id}`)];
+      } catch (err) {
+        console.error(
+          '[WS] member lookup for newMessage failed:',
+          err instanceof Error ? err.message : err,
+        );
+      }
+    }
     this.server
-      .to(roomId)
+      .to(targets)
       .emit('newMessage', this.buildNewMessagePayload(roomId, message));
 
     void this.pushService

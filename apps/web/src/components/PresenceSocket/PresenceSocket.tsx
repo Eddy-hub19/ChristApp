@@ -19,6 +19,8 @@ import { attachPresenceReporter } from "@/lib/presenceReporter";
 import { attachBubbleStyleListener } from "@/lib/bubbleStyles";
 import { attachFriendsListener } from "@/lib/friendsSocket";
 import { usePathname } from "@/i18n/navigation";
+import { useChatSplit } from "@/hooks/useChatSplit";
+import { installIncomingSoundUnlock } from "@/lib/chatIncomingSound";
 import { getCinemaSessionActive, subscribeCinemaSession } from "@/lib/cinemaSessionStore";
 import { track } from "@/lib/analytics";
 import { secondsSince } from "@/lib/analyticsEvents";
@@ -53,14 +55,20 @@ const PresenceSocketProvider = ({ children }: PresenceSocketProviderProps) => {
     getCinemaSessionActive,
     () => false,
   );
+  // Двухколоночный чат на ПК: список слева живёт и при открытой переписке, ему нужен свой сокет (сокет комнаты в списке не участвует).
+  const chatSplit = useChatSplit();
   const shouldUsePresenceSocket =
-    cinemaSessionActive || pathname === "/chat" || !pathname?.startsWith("/chat/");
+    cinemaSessionActive || pathname === "/chat" || !pathname?.startsWith("/chat/") || chatSplit;
   const socketRef = useRef<PresenceSocket | null>(null);
   const currentTokenRef = useRef<string | null>(null);
   const detachPresenceRef = useRef<(() => void) | null>(null);
   const detachBubbleRef = useRef<(() => void) | null>(null);
   const detachFriendsRef = useRef<(() => void) | null>(null);
   const [socket, setSocket] = useState<PresenceSocket | null>(null);
+  // Звук входящих: контекст разблокируется первым жестом пользователя.
+  useEffect(() => {
+    installIncomingSoundUnlock();
+  }, []);
   const [isConnected, setIsConnected] = useState(false);
 
   useEffect(() => {
