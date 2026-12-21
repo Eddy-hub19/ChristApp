@@ -5,7 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { Check, Copy, Search, Trophy } from "lucide-react";
 import { hubFetch, qs, type KingdomRow, type KingdomStats, type Paged } from "@/lib/queries/adminHubQueries";
-import { BarList, Badge, Card, Drawer, Pager, Person, QueryState, Stat, ago, cx, shortDate, useDebounced } from "../hub/ui";
+import { BarList, Badge, Card, Drawer, Pager, Person, QueryState, Stat, ago, cx, shortDate, useDebounced, DataTable } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 
 const PAGE_SIZE = 20;
@@ -84,7 +84,7 @@ export default function KingdomsSection() {
           <QueryState loading={list.isLoading} error={list.isError} empty={!!list.data && list.data.items.length === 0} onRetry={() => void list.refetch()} />
           {list.data && list.data.items.length > 0 ? (
             <div className={s.tableWrap} style={{ opacity: list.isPlaceholderData ? 0.6 : 1 }}>
-              <table className={s.table}>
+              <DataTable>
                 <thead>
                   <tr>
                     <th>{t("king.name")}</th><th>{t("king.owner")}</th><th>{t("king.mode")}</th><th className={s.num}>{t("king.chapterShort")}</th>
@@ -110,7 +110,7 @@ export default function KingdomsSection() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </DataTable>
             </div>
           ) : null}
           {list.data ? <Pager page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} /> : null}

@@ -9,6 +9,31 @@ import s from "./hub.module.scss";
 export const cx = (...a: Array<string | false | null | undefined>) => a.filter(Boolean).join(" ");
 export const fmt = (n: number) => new Intl.NumberFormat("ru-RU").format(n).replace(/\u00a0/g, " ");
 
+/**
+ * Таблица, которая на телефоне превращается в карточки: каждой ячейке проставляется подпись из заголовка колонки
+ * (`data-label`), а стили в hub.module.scss раскладывают строку карточкой. На десктопе это обычная таблица.
+ */
+export function DataTable({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLTableElement>(null);
+  // после каждого рендера: строки приходят от родителя и меняются; дешёвый проход по уже отрисованным ячейкам
+  useEffect(() => {
+    const table = ref.current;
+    if (!table) return;
+    const heads = Array.from(table.querySelectorAll("thead th")).map((h) => h.textContent?.trim() ?? "");
+    table.querySelectorAll("tbody tr").forEach((tr) => {
+      Array.from(tr.children).forEach((td, i) => {
+        const label = heads[i] ?? "";
+        if (td.getAttribute("data-label") !== label) td.setAttribute("data-label", label);
+      });
+    });
+  });
+  return (
+    <table ref={ref} className={cx(s.table, className)}>
+      {children}
+    </table>
+  );
+}
+
 export function Card({ title, actions, children, flush }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; flush?: boolean }) {
   return (
     <section className={s.card}>

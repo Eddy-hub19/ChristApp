@@ -100,7 +100,7 @@ export default function KingdomBugsSection() {
         </div>
         <QueryState loading={list.isLoading} error={list.isError} empty={!!list.data && list.data.items.length === 0} onRetry={() => void list.refetch()} />
         {list.data && list.data.items.length > 0 ? (
-          <div className={s.tableWrap} style={{ opacity: list.isPlaceholderData ? 0.6 : 1 }}>
+          <div className={cx(s.tableWrap, s.bugTable)} style={{ opacity: list.isPlaceholderData ? 0.6 : 1 }}>
             <table className={s.table}>
               <thead>
                 <tr>
@@ -126,6 +126,32 @@ export default function KingdomBugsSection() {
                 ))}
               </tbody>
             </table>
+          </div>
+        ) : null}
+        {list.data && list.data.items.length > 0 ? (
+          <div className={s.bugCards} style={{ opacity: list.isPlaceholderData ? 0.6 : 1 }}>
+            {list.data.items.map((b) => (
+              <button key={b.id} type="button" className={s.bugCard} onClick={() => setOpen(b)}>
+                <span className={s.bugCardTop}>
+                  <span className={s.bugSender}>{b.username}</span>
+                  <Badge tone={TONE[b.status]}>{t(`bugs.status.${b.status}`)}</Badge>
+                </span>
+                <span className={s.bugText}>{b.text || <span className={s.muted}>{t("bugs.noText")}</span>}</span>
+                {b.images.length ? (
+                  <span className={s.bugThumbs}>
+                    {b.images.slice(0, 4).map((u) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img key={u} src={thumb(u)} alt="" width={64} height={48} loading="lazy" decoding="async" />
+                    ))}
+                    {b.images.length > 4 ? <span className={s.muted}>+{b.images.length - 4}</span> : null}
+                  </span>
+                ) : null}
+                <span className={s.bugMeta}>
+                  <span>{t("king.chapter", { n: b.chapter || 0 })}</span>
+                  <span>{shortDate(b.createdAt, lang)}</span>
+                </span>
+              </button>
+            ))}
           </div>
         ) : null}
         {list.data ? <Pager page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} /> : null}

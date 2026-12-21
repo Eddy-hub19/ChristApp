@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { hubFetch, qs, type AuditItem, type Paged } from "@/lib/queries/adminHubQueries";
 import AdminTabBarSettings from "../AdminTabBarSettings";
 import AdminPromoCards from "../AdminPromoCards";
-import { Badge, Card, Pager, QueryState, ago, cx } from "../hub/ui";
+import { Badge, Card, Pager, QueryState, ago, cx, DataTable } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 
 const PAGE_SIZE = 15;
@@ -35,7 +35,7 @@ export default function SettingsSection() {
         <QueryState loading={audit.isLoading} error={audit.isError} empty={!!audit.data && audit.data.items.length === 0} onRetry={() => void audit.refetch()} rows={4} />
         {audit.data && audit.data.items.length > 0 ? (
           <div className={s.tableWrap}>
-            <table className={s.table}>
+            <DataTable>
               <thead>
                 <tr><th>{t("c.date")}</th><th>{t("sys.who")}</th><th>{t("sys.what")}</th><th>{t("sys.result")}</th></tr>
               </thead>
@@ -49,7 +49,7 @@ export default function SettingsSection() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         ) : null}
         {audit.data ? <Pager page={page} pageSize={PAGE_SIZE} total={audit.data.total} onPage={setPage} /> : null}

@@ -9,7 +9,7 @@ import { hubFetch, qs, type HubUser, type HubUserDetail, type Paged } from "@/li
 import AdminMemberRubies from "../AdminMemberRubies";
 import AdminFlockMute from "../AdminFlockMute";
 import AdminPasswordReset from "../AdminPasswordReset";
-import { Badge, Card, Confirm, Drawer, Pager, Person, QueryState, Stat, ago, cx, shortDate, useDebounced } from "../hub/ui";
+import { Badge, Card, Confirm, Drawer, Pager, Person, QueryState, Stat, ago, cx, shortDate, useDebounced, DataTable } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 
 const FILTERS = ["all", "new", "online", "active", "vip", "disabled"] as const;
@@ -62,7 +62,7 @@ export default function UsersSection() {
         <QueryState loading={list.isLoading} error={list.isError} empty={!!list.data && list.data.items.length === 0} onRetry={() => void list.refetch()} />
         {list.data && list.data.items.length > 0 ? (
           <div className={s.tableWrap} style={{ opacity: list.isPlaceholderData ? 0.6 : 1 }}>
-            <table className={s.table}>
+            <DataTable>
               <thead>
                 <tr>
                   <th>{t("users.user")}</th>
@@ -98,7 +98,7 @@ export default function UsersSection() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         ) : null}
         {list.data ? <Pager page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} /> : null}
