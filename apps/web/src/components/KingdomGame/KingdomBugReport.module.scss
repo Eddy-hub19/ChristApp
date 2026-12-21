@@ -172,3 +172,58 @@
     box-shadow: none;
   }
 }
+
+.myList {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.myItem {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #ffffff22;
+  background: #ffffff0d;
+
+  p {
+    margin: 0 0 3px;
+    font-size: 13px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    color: #a9bfd8;
+  }
+}
+
+.myFixed {
+  border-color: #3fb56d;
+  background: #2a9a5830;
+
+  span {
+    color: #8ff0b3;
+    font-weight: 700;
+  }
+}
+
+.thanks {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #3fb56d;
+  background: #2a9a5838;
+  color: #c8ffd9;
+  font-size: 13px;
+  font-weight: 700;
+}

@@ -136,7 +136,7 @@ export default function KingdomBugsSection() {
           <>
             <div className={s.row} role="group" aria-label={t("bugs.statusCol")}>
               {STATUSES.map((v) => (
-                <button key={v} type="button" className={cx(s.btn, s.btnSm)} aria-pressed={open.status === v} disabled={setSt.isPending} onClick={() => setSt.mutate({ id: open.id, st: v })}>
+                <button key={v} type="button" className={cx(s.btn, s.btnSm, s.statusBtn, v === "new" ? s.statusNew : v === "work" ? s.statusWork : s.statusFixed)} aria-pressed={open.status === v} disabled={setSt.isPending} onClick={() => setSt.mutate({ id: open.id, st: v })}>
                   {t(`bugs.status.${v}`)}
                 </button>
               ))}

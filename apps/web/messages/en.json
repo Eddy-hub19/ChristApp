@@ -5223,7 +5223,15 @@
       "failed": "Could not send. Your text and images are kept, try again.",
       "rate": "Too many reports, try again in a few minutes.",
       "badImage": "This image could not be read.",
-      "noShot": "The screenshot could not be taken. You can attach one manually."
+      "noShot": "The screenshot could not be taken. You can attach one manually.",
+      "testing": "Testing",
+      "mine": "My bug reports",
+      "mineEmpty": "No reports yet.",
+      "mineFailed": "Could not load reports.",
+      "fixedThanks": "Your bug is fixed! Thanks for helping improve the kingdom!",
+      "noText": "No text",
+      "unread": "Unread notifications: {n}",
+      "status": { "new": "New", "work": "In progress", "fixed": "Fixed" }
     }
   },
   "promoRedeem": {

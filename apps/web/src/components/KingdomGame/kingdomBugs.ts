@@ -103,3 +103,45 @@ export async function sendBug(args: { text: string; images: Blob[]; code: string
   }
   if (!res.ok) throw new BugSendError(res.status === 429 ? "rate" : "server");
 }
+
+export interface MyBug {
+  id: string;
+  text: string;
+  status: "new" | "work" | "fixed";
+  createdAt: string;
+  fixedAt: string | null;
+  /** Исправлен, а автор ещё не видел уведомление. */
+  unseen: boolean;
+}
+export interface MyBugs {
+  unread: number;
+  items: MyBug[];
+}
+
+/** Мои репорты и число непрочитанных уведомлений: один запрос по открытию, без опроса. Ошибка - null. */
+export async function fetchMyBugs(): Promise<MyBugs | null> {
+  const token = getAuthToken();
+  if (!token) return null;
+  try {
+    const res = await apiFetch(`${getHttpApiBase()}/kingdom-bugs/mine`, { headers: { Authorization: `Bearer ${token}` }, timeoutMs: 15_000 });
+    if (!res.ok) return null;
+    const d = (await res.json()) as MyBugs;
+    return Array.isArray(d?.items) && Number.isFinite(d.unread) ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Уведомления просмотрены (все). Возвращает остаток или null при ошибке. */
+export async function markBugsSeen(): Promise<number | null> {
+  const token = getAuthToken();
+  if (!token) return null;
+  try {
+    const res = await apiFetch(`${getHttpApiBase()}/kingdom-bugs/seen`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({}), timeoutMs: 15_000 });
+    if (!res.ok) return null;
+    const d = (await res.json()) as { unread?: number };
+    return Number.isFinite(d?.unread) ? Number(d.unread) : null;
+  } catch {
+    return null;
+  }
+}

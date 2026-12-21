@@ -147,3 +147,21 @@
 
 /* Активации промокода */
 .promoTotals { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--a-muted); b { color: var(--a-text); font-weight: 650; font-variant-numeric: tabular-nums; } }
+
+/* Кнопки статуса баг-репорта: активная окрашена по статусу, остальные нейтральные. */
+.statusBtn {
+  &[aria-pressed="true"] {
+    color: #fff;
+    border-color: transparent;
+  }
+}
+.statusNew[aria-pressed="true"] {
+  background: #d99a00;
+  color: #1c1400;
+}
+.statusWork[aria-pressed="true"] {
+  background: #2f6fe0;
+}
+.statusFixed[aria-pressed="true"] {
+  background: #2a9a58;
+}

@@ -1076,7 +1076,12 @@ model KingdomBugReport {
   version   String   @default("") @db.VarChar(40)
   device    String   @default("") @db.VarChar(200)
   createdAt DateTime @default(now())
+  /// Когда баг впервые переведён в «Исправлен» (уведомление автору создаётся один раз на репорт).
+  fixedAt   DateTime?
+  /// Когда автор посмотрел уведомление об исправлении (null - непрочитано).
+  seenAt    DateTime?
 
   @@index([status, createdAt(sort: Desc)])
   @@index([chapter])
+  @@index([userId, status])
 }

@@ -90,9 +90,45 @@ export class KingdomBugsService {
     return this.prisma.kingdomBugReport.count({ where: { status: 'new' } });
   }
 
+  /**
+   * Смена статуса. Уведомление автору - это `fixedAt` без `seenAt`: ставится один раз, при первом переходе в «Исправлен»;
+   * повторное нажатие на тот же статус ничего не меняет.
+   */
   async setStatus(id: string, status: BugStatus) {
-    const r = await this.prisma.kingdomBugReport.updateMany({ where: { id }, data: { status } });
-    return r.count > 0;
+    const r = await this.prisma.kingdomBugReport.updateMany({ where: { id, status: { not: status } }, data: { status } });
+    if (r.count === 0) return (await this.prisma.kingdomBugReport.count({ where: { id } })) > 0;
+    if (status === 'fixed') await this.prisma.kingdomBugReport.updateMany({ where: { id, fixedAt: null }, data: { fixedAt: new Date() } });
+    return true;
+  }
+
+  /** Мои репорты (последние) и число непрочитанных уведомлений об исправлении. */
+  async mine(userId: string) {
+    const [rows, unread] = await Promise.all([
+      this.prisma.kingdomBugReport.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: 30,
+        select: { id: true, text: true, status: true, createdAt: true, fixedAt: true, seenAt: true },
+      }),
+      this.unread(userId),
+    ]);
+    return {
+      unread,
+      items: rows.map((r) => ({ id: r.id, text: r.text, status: r.status, createdAt: r.createdAt, fixedAt: r.fixedAt, unseen: r.status === 'fixed' && !r.seenAt })),
+    };
+  }
+
+  unread(userId: string) {
+    return this.prisma.kingdomBugReport.count({ where: { userId, status: 'fixed', seenAt: null } });
+  }
+
+  /** Автор посмотрел уведомления: помечаем только его собственные исправленные репорты (все или перечисленные). Возвращает остаток. */
+  async markSeen(userId: string, ids?: string[]) {
+    await this.prisma.kingdomBugReport.updateMany({
+      where: { userId, status: 'fixed', seenAt: null, ...(ids ? { id: { in: ids } } : {}) },
+      data: { seenAt: new Date() },
+    });
+    return this.unread(userId);
   }
 
   async remove(id: string) {
