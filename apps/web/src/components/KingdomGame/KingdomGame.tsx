@@ -1990,12 +1990,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
       {soundOpen ? (
         <div className={styles.soundPanel} onPointerDown={(e) => e.stopPropagation()}>
-          <label className={styles.soundRow}>
-            <span>{t("graphics.title")}</span>
-            <select value={graphics} onChange={(e) => changeGraphics(e.target.value as GraphicsMode)}>
-              {(["auto", "high", "balanced", "saver"] as const).map((mode) => <option key={mode} value={mode}>{t(`graphics.${mode}`)}</option>)}
-            </select>
-          </label>
           <label className={styles.soundRow}><span>{t("bugs.tester")}</span><input type="checkbox" checked={tester} onChange={e => changeTester(e.target.checked)} /></label>
           {(["master", "ambient", "effects"] as const).map((k) => (
             <label key={k} className={styles.soundRow}>
