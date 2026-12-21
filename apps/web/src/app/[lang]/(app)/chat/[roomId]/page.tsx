@@ -37,6 +37,7 @@ import {
   SHARE_WITH_JESUS_SLUG,
 } from "@/lib/chatRooms";
 import { chatMessagePreview } from "@/lib/chatMessagePreview";
+import { onIncomingMessage } from "@/lib/chatIncomingSound";
 import PinnedBar from "@/components/ChatShared/PinnedBar";
 import SheepPlayer from "@/components/SheepPlayer/SheepPlayer";
 import type { RoomPin } from "@/types/pin";
@@ -1485,7 +1486,14 @@ export default function ChatPageDetails() {
 
     const onNewMessage = (msg: IncomingSocketMessage) => {
       const joinedId = joinedRoomRef.current;
-      if (joinedId && msg.roomId && msg.roomId !== joinedId) {
+      // Сервер шлёт `newMessage` и на личный канал (для списка чатов), поэтому сюда приходят сообщения других
+      // переписок: для них только звук, в историю этой комнаты они не попадают. До входа в комнату тоже не принимаем.
+      if (!joinedId || (msg.roomId && msg.roomId !== joinedId)) {
+        onIncomingMessage(
+          msg,
+          Boolean((msg.senderId && user?.id && msg.senderId === user.id) || (msg.handle && user?.username && msg.handle === user.username)),
+          false,
+        );
         return;
       }
 
