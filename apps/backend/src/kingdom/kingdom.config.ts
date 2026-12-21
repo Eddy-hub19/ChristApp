@@ -124,6 +124,9 @@ export interface SiteDef {
  * Фіксовані будівельні майданчики. Порядок і id НЕЗМІННІ: у збережених королівствах стан лежить за id (0 і 1 були в MVP).
  * Нові - лише в кінець.
  */
+/** Прежние места перенесённых зданий (дом №11 - от склада к домам, домик огородника - к краю острова): узлы там по-прежнему расчищены, трава естественная. */
+export const MOVED_SITE_SPOTS: readonly { x: number; y: number }[] = [{ x: 1090, y: 1000 }, { x: 1390, y: 1290 }];
+
 export const SITES: readonly SiteDef[] = [
   { id: 0, type: 'house', x: 690, y: 760, cost: { wood: 8 }, chapter: 1, territory: 0 },
   { id: 1, type: 'storage', x: 900, y: 880, cost: { wood: 6, stone: 4 }, chapter: 2, territory: 0 },
@@ -136,7 +139,7 @@ export const SITES: readonly SiteDef[] = [
   { id: 8, type: 'tower', x: 620, y: 1070, cost: { stone: 10, wood: 6, iron: 4 }, chapter: 5, territory: 0 },
   { id: 9, type: 'castle', x: 800, y: 520, cost: { wood: 20, stone: 24, iron: 10, food: 8 }, chapter: 6, territory: 0 },
   { id: 10, type: 'house', x: 480, y: 700, cost: { wood: 14, stone: 6 }, chapter: 8, territory: 0 },
-  { id: 11, type: 'house', x: 1090, y: 1000, cost: { wood: 16, stone: 8 }, chapter: 8, territory: 0 },
+  { id: 11, type: 'house', x: 400, y: 860, cost: { wood: 16, stone: 8 }, chapter: 8, territory: 0 },
   { id: 12, type: 'market', x: 1180, y: 800, cost: { wood: 18, stone: 12, iron: 4 }, chapter: 9, territory: 0 },
   { id: 13, type: 'barracks', x: 1060, y: 470, cost: { wood: 24, stone: 20, iron: 8 }, chapter: 12, territory: 0 },
   /** 1.2: колодец - постоянный источник воды (до появления реки). */
@@ -144,7 +147,7 @@ export const SITES: readonly SiteDef[] = [
   /** 1.2, этап 3Б: причал на южном берегу у реки (нужен для удочки и лодки). */
   { id: 15, type: 'dock', x: 1330, y: 1520, cost: { wood: 20, stone: 8 }, chapter: 17, territory: 0 },
   /** 1.2, этап 3В: огород (грядки вокруг площадки) в свободном углу острова. */
-  { id: 16, type: 'garden', x: 1390, y: 1290, cost: { wood: 18, stone: 6 }, chapter: 22, territory: 0 },
+  { id: 16, type: 'garden', x: 1535, y: 1210, cost: { wood: 18, stone: 6 }, chapter: 22, territory: 0 },
   { id: 17, type: 'armory', x: 1860, y: 1350, cost: { wood: 20, stone: 10, iron: 5 }, chapter: 24, territory: 3 },
   /** Аптекарская лавка (с главы 26): на главном острове у южного берега, вдали от зданий, огорода, причала и мостов. */
   { id: 18, type: 'apothecary', x: 1040, y: 1400, cost: { wood: 120, stone: 80, iron: 20 }, chapter: 26, territory: 0 },
@@ -1190,21 +1193,26 @@ export const GARDEN_LEVEL_BEDS: readonly number[] = [12, 18, 24, 36];
 export const gardenBedsOf = (level: number): number => GARDEN_LEVEL_BEDS[Math.min(GARDEN_LEVEL_BEDS.length, Math.max(1, Math.floor(level) || 1)) - 1];
 
 /**
- * Места всех 36 грядок: индекс грядки не меняется между уровнями, поэтому растения при расширении остаются на своих местах.
- * Две делянки по 6x3 с проходом между ними (шаг 60 x 44, как у первых 12 грядок):
- *  - южная (под зданием, y 1360-1448): 0-11 - исходные 4 колонки справа, 12-17 - две колонки слева (уровень 2);
- *  - западная (x 1000-1300): 18-23 - ряд y 1272 (уровень 3), 24-35 - два ряда y 1228 и 1184 (уровень 4).
- * Между южной и западной делянками остаётся проход 88 по y; здание, плавильня, аптека, ратуша и причал дальше радиуса грядки.
- * Зеркало: kingdomMap.ts на клиенте.
+ * Места всех 36 грядок: единая ровная сетка, 4 грядки в ряду (вдоль y, шаг 44), ряды идут по x с шагом 58 (проход между рядами 25).
+ * Индекс грядки не меняется между уровнями и сохранениями (растения привязаны к индексу), новые грядки открываются по порядку:
+ * ряд 0 стоит у домика огородника (правый край), каждый следующий ряд - левее. Уровни 12/18/24/36 грядок = 3/4.5/6/9 рядов.
+ * Сетка не заходит на ратушу, аптеку, плавильню и причал. Зеркало: kingdomMap.ts на клиенте.
  */
+export const GARDEN_GRID = { x0: 1458, y0: 1144, rowStep: 58, colStep: 44, cols: 4 } as const;
 function gardenBedLayout(): readonly { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
-  const g = SITES[GARDEN_SITE];
-  for (let i = 0; i < 12; i++) out.push({ x: g.x - 90 + (i % 4) * 60, y: g.y + 70 + Math.floor(i / 4) * 44 });
-  for (let r = 0; r < 3; r++) for (const x of [1240, 1180]) out.push({ x, y: g.y + 70 + r * 44 });
-  for (const y of [1272, 1228, 1184]) for (let c = 0; c < 6; c++) out.push({ x: 1000 + c * 60, y });
+  for (let i = 0; i < 36; i++) out.push({ x: GARDEN_GRID.x0 - Math.floor(i / GARDEN_GRID.cols) * GARDEN_GRID.rowStep, y: GARDEN_GRID.y0 + (i % GARDEN_GRID.cols) * GARDEN_GRID.colStep });
   return out;
 }
+
+/** Прежняя раскладка грядок (до выравнивания в сетку): узлы там остаются расчищенными, как раньше. */
+export const LEGACY_BED_POS: readonly { x: number; y: number }[] = (() => {
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < 12; i++) out.push({ x: 1390 - 90 + (i % 4) * 60, y: 1290 + 70 + Math.floor(i / 4) * 44 });
+  for (let r = 0; r < 3; r++) for (const x of [1240, 1180]) out.push({ x, y: 1290 + 70 + r * 44 });
+  for (const y of [1272, 1228, 1184]) for (let c = 0; c < 6; c++) out.push({ x: 1000 + c * 60, y });
+  return out;
+})();
 
 /** Огород: грядки (до `beds` на последнем уровне), рост считается по игровому времени комнаты и только пока грядка полита. */
 export const GARDEN = {

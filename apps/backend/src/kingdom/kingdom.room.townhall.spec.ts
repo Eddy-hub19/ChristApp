@@ -285,8 +285,8 @@ describe('Счётчик урожая crops: единицы урожая, а н�
     (r as any).setChapter(CH);
     r.sites[16] = { have: {}, built: true, level: 1, stock: 0 };
     for (const p of r.players) {
-      p.x = 1340;
-      p.y = 1352;
+      p.x = 1494;
+      p.y = 1166;
     }
     r.beds[0] = { c: 1, soil: 1, g: GARDEN.growMs[1], u: 0, w: 0 };
     expect(r.use('a', 16, 'V', 0)).toBe('ok');

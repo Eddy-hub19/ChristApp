@@ -138,6 +138,20 @@
   background: rgba(255, 255, 255, 0.07);
 }
 
+/* строка поставок королю курочек: имя и шкала сверху, кнопки отдельной строкой справа */
+.henRow {
+  grid-template-columns: auto 1fr;
+
+  .stepper {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .toolHint {
+    grid-column: 1 / -1;
+  }
+}
+
 .rowName {
   display: flex;
   align-items: center;
@@ -320,10 +334,12 @@
 
 .stepper {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 
-  button {
+  /* круглые «−» и «+»; кнопки с текстом (.small) остаются обычными */
+  button:not(.small) {
     width: 34px;
     height: 34px;
     border: 0;

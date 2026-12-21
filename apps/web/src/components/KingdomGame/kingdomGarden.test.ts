@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GARDEN, GARDEN_BED_POS, GARDEN_LEVEL_BEDS, GARDEN_MAX_LEVEL, GARDEN_SITE, SITES, bedPos, gardenBedsOf, generateMap, maxLevelOf, upgradeCost } from "./kingdomMap";
+import { GARDEN, GARDEN_GRID, GARDEN_BED_POS, GARDEN_LEVEL_BEDS, GARDEN_MAX_LEVEL, GARDEN_SITE, SITES, bedPos, gardenBedsOf, generateMap, maxLevelOf, upgradeCost } from "./kingdomMap";
 
 const G = SITES[GARDEN_SITE];
 
@@ -14,9 +14,11 @@ describe("огород: уровни на клиенте (зеркало сер�
     expect(upgradeCost(G, 4)).toEqual([["w", 100], ["s", 50], ["i", 15]]);
   });
 
-  it("раскладка: 36 мест, первые 12 на прежних местах, без активных узлов под грядками", () => {
+  it("раскладка: 36 мест в ровной сетке (4 в ряду, ряды по порядку), без активных узлов под грядками", () => {
     expect(GARDEN_BED_POS).toHaveLength(36);
-    for (let i = 0; i < 12; i++) expect(bedPos(i)).toEqual({ x: G.x - 90 + (i % 4) * 60, y: G.y + 70 + Math.floor(i / 4) * 44 });
+    for (let i = 0; i < 36; i++) expect(bedPos(i)).toEqual({ x: GARDEN_GRID.x0 - Math.floor(i / 4) * GARDEN_GRID.rowStep, y: GARDEN_GRID.y0 + (i % 4) * GARDEN_GRID.colStep });
+    // домик огородника правее всех грядок
+    expect(G.x).toBeGreaterThan(Math.max(...GARDEN_BED_POS.map((b) => b.x)) + 50);
     for (let seed = 1; seed <= 100; seed++) {
       for (const n of generateMap(seed * 7919).nodes) {
         if (n.t !== 0 || n.cleared) continue;

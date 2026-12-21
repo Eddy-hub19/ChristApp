@@ -1233,6 +1233,8 @@ export class KingdomWorld {
   emotes = new Map<number, { id: number; until: number }>();
   /** Чат: последние 50 сообщений, пузырьки над овечками (4 с), счётчик чужих сообщений для индикатора. */
   chat: { slot: number; text: string }[] = [];
+  /** Сколько сообщений пришло всего (растёт всегда, в отличие от длины обрезаемого журнала): по нему HUD перерисовывает чат. */
+  chatTotal = 0;
   bubbles = new Map<number, { text: string; until: number }>();
   /** Набор текста: 1 точки, 2 живой текст; когда началось/последний раз обновилось (мс клиента). Только в памяти. */
   typing = new Map<number, { mode: number; text: string; since: number; until: number }>();
@@ -2786,6 +2788,7 @@ export class KingdomWorld {
         const text = typeof e[2] === "string" ? e[2].slice(0, 250) : "";
         if (!text) break;
         this.chat.push({ slot, text });
+        this.chatTotal++;
         if (this.chat.length > 50) this.chat.shift();
         this.bubbles.set(slot, { text, until: now + 4000 });
         this.typing.delete(slot);

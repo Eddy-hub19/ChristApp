@@ -263,7 +263,7 @@ export function smelterLights(): [number, number, number, number][] {
 const CHIM: Pt = [SM.chX, SM.chY - SM.h - SM.chH - 6];
 
 /**
- * Живые детали: огонь в топке (сильнее при плавке, тлеющие угли в простое), расплав в тигле, дым и искры над трубой, стопка слитков на поддоне.
+ * Живые детали: огонь в топке (только при плавке; в простое топка холодная), расплав в тигле, дым и искры над трубой, стопка слитков на поддоне.
  * (X, Y) - экранная точка якоря спрайта, `z` - полный масштаб, `working` - идёт плавка, `ingots` - готовых слитков в плавильне.
  */
 export function drawSmelterLive(c: CanvasRenderingContext2D, X: number, Y: number, z: number, now: number, working: boolean, ingots: number, night: number) {
@@ -271,16 +271,17 @@ export function drawSmelterLive(c: CanvasRenderingContext2D, X: number, Y: numbe
   // топка: свечение и языки пламени внутри арки
   const [mx, my] = P(FL(0.5, 17)[0], FL(0.5, 17)[1] - 6);
   const flick = 1 + Math.sin(now / 90) * 0.1 + Math.sin(now / 47 + 1.3) * 0.07;
-  const power = working ? 1 : 0.16;
-  const gl = c.createRadialGradient(mx, my, 1, mx, my, 22 * z * flick);
-  gl.addColorStop(0, `rgba(255,208,90,${0.95 * power})`);
-  gl.addColorStop(0.45, `rgba(240,110,30,${0.7 * power})`);
-  gl.addColorStop(1, "rgba(240,90,20,0)");
-  c.fillStyle = gl;
-  c.beginPath();
-  c.ellipse(mx, my, 17 * z, 15 * z, 0, 0, Math.PI * 2);
-  c.fill();
-  const tongues = working ? 4 : 1;
+  if (working) {
+    const gl = c.createRadialGradient(mx, my, 1, mx, my, 22 * z * flick);
+    gl.addColorStop(0, "rgba(255,208,90,0.95)");
+    gl.addColorStop(0.45, "rgba(240,110,30,0.7)");
+    gl.addColorStop(1, "rgba(240,90,20,0)");
+    c.fillStyle = gl;
+    c.beginPath();
+    c.ellipse(mx, my, 17 * z, 15 * z, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  const tongues = working ? 4 : 0;
   for (let i = 0; i < tongues; i++) {
     const fx = mx + (i - (tongues - 1) / 2) * 6.5 * z;
     const fh = (working ? 13 : 5) * z * (0.8 + 0.3 * Math.sin(now / (70 + i * 23) + i * 2));
@@ -300,9 +301,9 @@ export function drawSmelterLive(c: CanvasRenderingContext2D, X: number, Y: numbe
   const [tx, ty] = P(58, 14);
   const ty0 = ty;
   const mg = c.createRadialGradient(tx - 3 * z, ty0 - 1 * z, 1, tx, ty0, 13 * z);
-  mg.addColorStop(0, working ? "#fff0a0" : "#ffd45a");
-  mg.addColorStop(0.55, working ? "#f5b82e" : "#c88a28");
-  mg.addColorStop(1, working ? "#e4601c" : "#8a4a1c");
+  mg.addColorStop(0, working ? "#fff0a0" : "#8d8a86");
+  mg.addColorStop(0.55, working ? "#f5b82e" : "#625f5c");
+  mg.addColorStop(1, working ? "#e4601c" : "#3f3d3b");
   c.fillStyle = mg;
   c.beginPath();
   c.ellipse(tx, ty0, 13 * z, 5.8 * z, 0, 0, Math.PI * 2);
@@ -345,7 +346,7 @@ export function drawSmelterLive(c: CanvasRenderingContext2D, X: number, Y: numbe
   }
   // дым и искры над трубой
   const [sx, sy] = P(CHIM[0], CHIM[1]);
-  const puffs = working ? 7 : 2;
+  const puffs = working ? 7 : 0;
   for (let k = 0; k < puffs; k++) {
     const ph = (now / (working ? 2200 : 4200) + k / puffs) % 1;
     const rise = ph * (working ? 78 : 42) * z;

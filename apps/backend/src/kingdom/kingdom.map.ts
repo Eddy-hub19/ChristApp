@@ -1,5 +1,5 @@
 import { interiorWalk } from './kingdom.interior';
-import { BOAT_CLEARANCE, CART, FOREST, GARDEN_BED_POS, GARDEN_SITE, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, SECRET, TERRITORIES, TOWNHALL_CLEAR, nearSecretPath, WINGS, WOLF_SPAWNS, type Landing, type Pier, type Rect } from './kingdom.config';
+import { MOVED_SITE_SPOTS, BOAT_CLEARANCE, CART, FOREST, GARDEN_BED_POS, GARDEN_SITE, LEGACY_BED_POS, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, SECRET, TERRITORIES, TOWNHALL_CLEAR, nearSecretPath, WINGS, WOLF_SPAWNS, type Landing, type Pier, type Rect } from './kingdom.config';
 
 /**
  * Детермінована карта за seed. ВАЖЛИВО: файл дзеркальний до `apps/web/src/components/KingdomGame/kingdomMap.ts`,
@@ -115,6 +115,7 @@ export function generateMap(seed: number): GameMap {
     for (const s of SITES.slice(2)) {
       if (s.territory === 0 && Math.hypot(n.x - s.x, n.y - s.y) < 110) n.cleared = true;
     }
+    for (const s of MOVED_SITE_SPOTS) if (Math.hypot(n.x - s.x, n.y - s.y) < 110) n.cleared = true;
   }
   // нові території: окремий потік випадкових чисел на територію, додаємо ПІСЛЯ старих вузлів (індекси старих не рухаються)
   const NODE_PLAN: Record<number, [NodeKind, number][]> = {
@@ -149,7 +150,7 @@ export function generateMap(seed: number): GameMap {
   // Грядки огорода на всех уровнях: деревья и камни под ними выключаем (только флаг, как у ратуши; индексы и позиции узлов те же)
   if (SITES[GARDEN_SITE].territory === 0) {
     for (const n of nodes) {
-      if (n.t === 0 && GARDEN_BED_POS.some((b) => Math.hypot(n.x - b.x, n.y - b.y) < 48)) n.cleared = true;
+      if (n.t === 0 && (GARDEN_BED_POS.some((b) => Math.hypot(n.x - b.x, n.y - b.y) < 48) || LEGACY_BED_POS.some((b) => Math.hypot(n.x - b.x, n.y - b.y) < 48))) n.cleared = true;
     }
   }
   // Великая ратуша большая: расчищаем площадь вокруг неё (тоже только флаг, индексы и позиции узлов не меняются)

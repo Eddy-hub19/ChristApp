@@ -173,6 +173,71 @@ function brownBuffer(c: AudioContext, sec: number, crackle: boolean): AudioBuffe
   return b;
 }
 
+/** Лёгкий огонёк: еле слышное мягкое колыхание пламени и редкие тихие щелчки (около пяти в секунду), без шипения и гула. */
+function fireBuffer(c: AudioContext, sec: number): AudioBuffer {
+  const rate = c.sampleRate;
+  const b = c.createBuffer(1, Math.floor(rate * sec), rate);
+  const d = b.getChannelData(0);
+  let soft = 0;
+  let pop = 0;
+  let popLp = 0;
+  const decay = Math.exp(-1 / (rate * 0.007));
+  for (let i = 0; i < d.length; i++) {
+    // колыхание: сглаженный шум под медленной «дышащей» огибающей
+    soft += ((Math.random() * 2 - 1) - soft) * 0.06;
+    const breath = 0.5 + 0.5 * Math.sin((i / rate) * Math.PI * 2 * 0.5);
+    if (Math.random() < 0.00011) pop = 0.12 + Math.random() * 0.22;
+    pop *= decay;
+    // щелчок смягчён однополюсным фильтром: звучит как тёплое «пок», а не как статика
+    popLp += ((Math.random() * 2 - 1) * pop - popLp) * 0.3;
+    d[i] = soft * 0.16 * (0.4 + 0.6 * breath) + popLp;
+  }
+  // стык петли без щелчка
+  const fade = Math.floor(rate * 0.03);
+  for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
+  for (let i = 0; i < fade; i++) d[i] *= i / fade;
+  return b;
+}
+
+/** Вагонетка в шахте: низкий перекат колёс и стыки рельсов («так-так, так-так»), волной накатывает и затихает. */
+function cartBuffer(c: AudioContext, sec: number): AudioBuffer {
+  const rate = c.sampleRate;
+  const n = Math.floor(rate * sec);
+  const b = c.createBuffer(1, n, rate);
+  const d = b.getChannelData(0);
+  let v = 0;
+  for (let i = 0; i < n; i++) {
+    v = (v + (Math.random() * 2 - 1) * 0.03) / 1.002;
+    const swell = 0.3 + 0.7 * Math.pow(Math.sin((Math.PI * i) / n), 2);
+    d[i] = Math.max(-1, Math.min(1, v * 4)) * 0.5 * swell;
+  }
+  const click = (at: number, amp: number) => {
+    const len = Math.floor(rate * 0.035);
+    let prev = 0;
+    for (let k = 0; k < len && at + k < n; k++) {
+      const x = Math.random() * 2 - 1;
+      const hp = x - prev;
+      prev = x;
+      d[at + k] += hp * amp * Math.exp(-k / (rate * 0.006));
+    }
+  };
+  // стыки рельсов: пара ударов (передняя и задняя пара колёс), темп чуть плывёт вместе с «разгоном»
+  let t = 0.1;
+  while (t < sec - 0.1) {
+    const swell = 0.3 + 0.7 * Math.pow(Math.sin((Math.PI * t) / sec), 2);
+    const at = Math.floor(t * rate);
+    click(at, 0.5 * swell);
+    click(at + Math.floor(rate * 0.075), 0.38 * swell);
+    t += 0.3 - 0.1 * swell + Math.random() * 0.012;
+  }
+  const fade = Math.floor(rate * 0.03);
+  for (let i = 0; i < fade; i++) {
+    d[i] *= i / fade;
+    d[n - 1 - i] *= i / fade;
+  }
+  return b;
+}
+
 /**
  * Петли и редкие звуки горного острова. Гул печи слышен рядом с работающей плавильней (громче при приближении), на самом острове
  * дует горный ветер, у входа в шахту падают капли и слышно эхо. Вызывается раз в кадр.
@@ -180,25 +245,26 @@ function brownBuffer(c: AudioContext, sec: number, crackle: boolean): AudioBuffe
 export class MountainSound {
   private furnace: Loop | null = null;
   private wind: Loop | null = null;
-  private bufs: { c: AudioContext; furnace: AudioBuffer; wind: AudioBuffer } | null = null;
+  private cart: Loop | null = null;
+  private bufs: { c: AudioContext; furnace: AudioBuffer; wind: AudioBuffer; cart: AudioBuffer } | null = null;
   private nextDrip = 0;
   private nextEcho = 0;
   private nextCreak = 0;
 
-  private start(kind: "furnace" | "wind"): Loop | null {
+  private start(kind: "furnace" | "wind" | "cart"): Loop | null {
     const bus = synthBus();
     if (!bus) return null;
     const { c } = bus;
-    if (!this.bufs || this.bufs.c !== c) this.bufs = { c, furnace: brownBuffer(c, 3, true), wind: brownBuffer(c, 4, false) };
+    if (!this.bufs || this.bufs.c !== c) this.bufs = { c, furnace: fireBuffer(c, 4), wind: brownBuffer(c, 4, false), cart: cartBuffer(c, 9) };
     const src = c.createBufferSource();
     const gain = c.createGain();
     const pan = c.createStereoPanner();
     const f = c.createBiquadFilter();
-    src.buffer = kind === "furnace" ? this.bufs.furnace : this.bufs.wind;
+    src.buffer = this.bufs[kind];
     src.loop = true;
-    f.type = kind === "furnace" ? "lowpass" : "bandpass";
-    f.frequency.value = kind === "furnace" ? 1400 : 520;
-    f.Q.value = kind === "furnace" ? 0.7 : 0.4;
+    f.type = kind === "wind" ? "bandpass" : "lowpass";
+    f.frequency.value = kind === "furnace" ? 1800 : kind === "cart" ? 3200 : 520;
+    f.Q.value = kind === "wind" ? 0.4 : 0.5;
     gain.gain.value = 0;
     src.connect(f).connect(gain).connect(pan).connect(bus.out);
     trackAmbientSource(src, f);
@@ -233,10 +299,10 @@ export class MountainSound {
     // печь: гул и потрескивание, пока идёт плавка
     const s = SITES[SMELTER_SITE];
     const mix = spatialMix(me, s, 600);
-    // огонь в печи горит всегда, когда плавильня построена: тише в простое, громче при плавке
-    if (w.sites[SMELTER_SITE]?.built && mix.gain > 0.01) {
+    // лёгкий огонь слышен только пока что-то плавится
+    if (w.sites[SMELTER_SITE]?.built && w.smelting() && mix.gain > 0.01) {
       this.furnace ??= this.start("furnace");
-      if (this.furnace) this.drive(this.furnace, (w.smelting() ? 0.55 : 0.3) * mix.gain, mix.pan);
+      if (this.furnace) this.drive(this.furnace, 0.32 * mix.gain, mix.pan);
     } else if (this.furnace) {
       this.stop(this.furnace);
       this.furnace = null;
@@ -248,6 +314,14 @@ export class MountainSound {
     } else if (this.wind) {
       this.stop(this.wind);
       this.wind = null;
+    }
+    // в шахте (зона 0) катятся вагонетки
+    if (w.myZone === 0) {
+      this.cart ??= this.start("cart");
+      if (this.cart) this.drive(this.cart, 0.3, 0);
+    } else if (this.cart) {
+      this.stop(this.cart);
+      this.cart = null;
     }
     // внутри шахты: капли и эхо со всех сторон, гулкость зависит от участка; изредка скрип крепи
     const zr = w.myZone;
@@ -286,7 +360,9 @@ export class MountainSound {
   dispose() {
     this.stop(this.furnace);
     this.stop(this.wind);
+    this.stop(this.cart);
     this.furnace = null;
     this.wind = null;
+    this.cart = null;
   }
 }

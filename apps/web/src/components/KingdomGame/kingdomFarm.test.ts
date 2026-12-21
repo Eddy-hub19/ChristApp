@@ -36,7 +36,7 @@ describe("farm: выбор грядки", () => {
 
   it("берёт ближайшую подходящую грядку в радиусе и пропускает ожидающие ответа", () => {
     expect(pickBed(1, base)).toBe(0);
-    expect(pickBed(1, { ...base, pending: new Map([[0, 5000]]) })).toBe(4);
+    expect(pickBed(1, { ...base, pending: new Map([[0, 5000]]) })).toBe(1);
     expect(pickBed(1, { ...base, pending: new Map([[0, 500]]) })).toBe(0);
     expect(pickBed(1, { ...base, x: 50, y: 50 })).toBe(-1);
     expect(pickBed(4, base)).toBe(-1);

@@ -1772,6 +1772,13 @@ $grass: #5fae4b;
   touch-action: auto;
 }
 
+/* Настройки поверх игры не должны просвечивать. */
+.soundPanel {
+  background: #14283d;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .waiting {
   width: min(320px, calc(100% - 56px - env(safe-area-inset-left, 0px)));
   gap: 4px;

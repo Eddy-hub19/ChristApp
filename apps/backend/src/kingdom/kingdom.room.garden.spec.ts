@@ -1,4 +1,4 @@
-import { GARDEN, GARDEN_BED_POS, GARDEN_LEVEL_BEDS, GARDEN_MAX_LEVEL, GARDEN_SITE, KINGDOM, SITES, SOLID_RADIUS, TERRITORIES, TOWNHALL_CLEAR, gardenBedsOf, maxLevelOf, upgradeCost } from './kingdom.config';
+import { GARDEN, GARDEN_BED_POS, GARDEN_GRID, GARDEN_LEVEL_BEDS, GARDEN_MAX_LEVEL, GARDEN_SITE, KINGDOM, SITES, SOLID_RADIUS, TERRITORIES, TOWNHALL_CLEAR, gardenBedsOf, maxLevelOf, upgradeCost } from './kingdom.config';
 import { KingdomRoom } from './kingdom.room';
 import { generateMap, nodeActive } from './kingdom.map';
 import { bedPos, herbSpots, mushroomSpots } from './kingdom.island';
@@ -71,44 +71,32 @@ describe('Огород: уровни и цены', () => {
 
 describe('Огород: раскладка грядок', () => {
   const R = 17; // половина стороны грядки в мире
-  it('36 уникальных мест, первые 12 на прежних местах', () => {
+  it('36 уникальных мест в единой сетке: по 4 грядки в ряду, ряды идут по порядку от домика огородника', () => {
     expect(GARDEN_BED_POS).toHaveLength(36);
-    for (let i = 0; i < 12; i++) expect(bedPos(i)).toEqual({ x: G.x - 90 + (i % 4) * 60, y: G.y + 70 + Math.floor(i / 4) * 44 });
     expect(new Set(GARDEN_BED_POS.map((b) => `${b.x},${b.y}`)).size).toBe(36);
-  });
-
-  it('грядки не слипаются: шаг по x не меньше 60 или по y не меньше 44', () => {
     for (let i = 0; i < 36; i++) {
-      for (let j = i + 1; j < 36; j++) {
-        const a = bedPos(i);
-        const b = bedPos(j);
-        expect(Math.abs(a.x - b.x) >= 60 || Math.abs(a.y - b.y) >= 44).toBe(true);
-      }
+      const row = Math.floor(i / 4);
+      expect(bedPos(i)).toEqual({ x: GARDEN_GRID.x0 - row * GARDEN_GRID.rowStep, y: GARDEN_GRID.y0 + (i % 4) * GARDEN_GRID.colStep });
     }
+    // домик правее всех грядок и ряд 0 стоит рядом с ним
+    expect(G.x).toBeGreaterThan(Math.max(...GARDEN_BED_POS.map((b) => b.x)) + R + SOLID_RADIUS.garden - 20);
   });
 
-  it('ряды ровные: все грядки на общей сетке 60 x 44', () => {
-    for (const b of GARDEN_BED_POS) {
-      expect((b.x - 1000) % 60).toBe(0);
-      expect((b.y - 1184) % 44).toBe(0);
-    }
+  it('одинаковые размеры и расстояния: шаг по x между рядами и по y между грядками постоянный, проход между рядами не уже 24', () => {
+    const xs = [...new Set(GARDEN_BED_POS.map((b) => b.x))].sort((a, b) => b - a);
+    const ys = [...new Set(GARDEN_BED_POS.map((b) => b.y))].sort((a, b) => a - b);
+    expect(xs).toHaveLength(9);
+    expect(ys).toHaveLength(4);
+    for (let i = 1; i < xs.length; i++) expect(xs[i - 1] - xs[i]).toBe(GARDEN_GRID.rowStep);
+    for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBe(GARDEN_GRID.colStep);
+    expect(GARDEN_GRID.rowStep - 2 * R).toBeGreaterThanOrEqual(24);
   });
 
-  it('каждый уровень добавляет новые ряды: уровни 3 и 4 - целые ряды по 6, уровень 2 - две колонки по 3', () => {
-    const rowsOf = (from: number, to: number) => {
-      const m = new Map<number, number>();
-      for (const b of GARDEN_BED_POS.slice(from, to)) m.set(b.y, (m.get(b.y) ?? 0) + 1);
-      return [...m.values()];
-    };
-    expect(rowsOf(12, 18)).toEqual([2, 2, 2]);
-    expect(rowsOf(18, 24)).toEqual([6]);
-    expect(rowsOf(24, 36)).toEqual([6, 6]);
-  });
-
-  it('между южной и западной делянками есть проход', () => {
-    const south = GARDEN_BED_POS.slice(0, 18);
-    const west = GARDEN_BED_POS.slice(18);
-    expect(Math.min(...south.map((b) => b.y)) - Math.max(...west.map((b) => b.y))).toBeGreaterThanOrEqual(80);
+  it('каждый уровень добавляет новые целые ряды по порядку: 12/18/24/36 грядок = 3/4.5/6/9 рядов, лишних грядок раньше времени нет', () => {
+    const rowsOpen = (n: number) => new Set(GARDEN_BED_POS.slice(0, n).map((b) => b.x)).size;
+    expect([12, 18, 24, 36].map(rowsOpen)).toEqual([3, 5, 6, 9]);
+    // уже открытые грядки не двигаются при расширении: индекс -> место фиксирован
+    expect(bedPos(0)).toEqual({ x: GARDEN_GRID.x0, y: GARDEN_GRID.y0 });
   });
 
   it('не пересекаются со зданиями, причалом, забором, ратушей и спавном', () => {

@@ -2283,8 +2283,8 @@ export class KingdomRenderer {
   private smelterNight(world: KingdomWorld, X: number, Y: number, now: number) {
     const z = this.zoom;
     if (X < -160 || X > this.W + 160 || Y < -100 || Y > this.H + 260) return;
+    if (!world.smelting()) return;
     const k = Math.min(1, (world.nightK - 0.12) / 0.5);
-    const power = world.smelting() ? 1 : 0.3;
     this.lights.push(() => {
       const c = this.ctx;
       const flick = 0.92 + 0.08 * Math.sin(now / 90 + X) + 0.04 * Math.sin(now / 47);
@@ -2292,7 +2292,7 @@ export class KingdomRenderer {
         const wx = X + dx * z;
         const wy = Y + dy * z;
         const g = c.createRadialGradient(wx, wy, 1, wx, wy, r * z);
-        g.addColorStop(0, `rgba(255,170,70,${a * k * power * flick})`);
+        g.addColorStop(0, `rgba(255,170,70,${a * k * flick})`);
         g.addColorStop(1, "rgba(255,150,50,0)");
         c.fillStyle = g;
         c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);

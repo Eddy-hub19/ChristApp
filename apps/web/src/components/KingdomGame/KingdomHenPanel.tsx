@@ -71,7 +71,7 @@ export default function KingdomHenPanel({ world, onGive, onFix, onStart, onClose
           const full = got >= need;
           const asking = ask?.res === res;
           return (
-            <li key={res} className={styles.row}>
+            <li key={res} className={`${styles.row} ${styles.henRow}`}>
               <span className={styles.rowName}>
                 {RES_EMOJI[res]} {t(`hen.res.${res}`)}
               </span>
