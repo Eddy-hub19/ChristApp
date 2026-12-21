@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronLeft, ChevronUp, Crown, Lock, Map as MapIcon, Navigation, Trophy } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronUp, Lock, Map as MapIcon, Navigation, Trophy } from "lucide-react";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview from "../kingdomSkins";
-import { CHAPTERS, SITES, territoriesOfChapter, type GoalDef } from "../kingdomMap";
-import { centerOn, startZoomFor, type Camera, type View } from "./campaignCamera";
-import { DETAIL_ZOOM, focusOf, FRONTIER, lastMapChapter, MAP_NODES, WORLD_BOUNDS, type Pt } from "./campaignConfig";
-import { BUILD_KINDS, campaignFinished, completedCount, hasBoss, nodeState, normChapter, progressPercent, totalChapters, WIN_KINDS, type NodeState } from "./campaignProgress";
+import { QUALITY, readGraphics } from "../kingdomGraphics";
+import { CHAPTERS, LAIRS, SECRET, SITES, territoriesOfChapter, type GoalDef } from "../kingdomMap";
+import { centerOn, fitZoom, MAX_ZOOM, minZoomFor, startZoomFor, toScreen, type Camera, type View } from "./campaignCamera";
+import { cameraOf, CHAPTER_PLACES, iso, MAP_NODES, placeOf, sceneBounds, WORLD_BOUNDS, type Pt, type SceneId } from "./campaignConfig";
+import { siteLevels, type CampaignSnapshot } from "./campaignData";
+import { BUILD_KINDS, secretKeyCount, secretNodeState, campaignFinished, completedCount, hasBoss, nodeState, normChapter, progressPercent, totalChapters, WIN_KINDS, type NodeState } from "./campaignProgress";
+import { pointAlong, routeBetween } from "./campaignRoute";
 import { seedOf } from "./campaignScene";
 import { CampaignWorldRenderer } from "./campaignWorldRenderer";
 import { useCampaignCamera } from "./useCampaignCamera";
@@ -32,6 +35,8 @@ export interface CampaignMapProps {
   partnerSkin: number | null;
   /** Живой прогресс заданий текущей главы; есть только внутри игры. */
   goalProgress?: readonly { have: number; need: number; done: boolean }[] | null;
+  /** Настоящее сохранение королевства: здания и уровни, жители, противники, награды. Нет у очень старых ответов сервера. */
+  snapshot?: CampaignSnapshot | null;
   goalLabel: (g: GoalDef) => string;
   /** Ключ localStorage для анимации «глава пройдена → дорога золотится, туман рассеивается». */
   seenKey?: string;
@@ -41,6 +46,8 @@ export interface CampaignMapProps {
   onSelectRoom?: (code: string) => void;
   /** Глава, панель которой открыта сразу (глубокая ссылка, стенд). */
   initialSel?: number;
+  /** Сцена, открытая сразу (стенд). */
+  initialScene?: SceneId;
   onContinue: () => void;
   onClose: () => void;
 }
@@ -71,11 +78,24 @@ const writeSeen = (key: string | undefined, v: number) => {
   } catch {}
 };
 
-/** Условный номер панели «Дорога продолжается» (маркер за краем готовой карты). */
-const FRONTIER_SEL = 0;
+/** Масштаб при открытии: глобальная карта вокруг текущей главы, острова уже узнаваемы. */
+const OPEN_ZOOM = 0.34;
+const SHEEP_STEP_MS = 1500;
+
+/** Кадр подземной сцены: у места сражения (если оно есть), крупнее, чем «вся сцена»; остальное доступно перетаскиванием. */
+function sceneCamera(v: View, scene: SceneId): Camera {
+  const b = sceneBounds(scene);
+  const boss = CHAPTER_PLACES.find((p) => p.boss?.scene === scene)?.boss;
+  const z = Math.min(MAX_ZOOM, Math.max(fitZoom(v, b) * 1.05, 0.62));
+  const f = boss ? iso(boss.at[0], boss.at[1]) : { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
+  return centerOn(v, f.x, f.y, z, 0.45);
+}
+
+/** Цели про освобождение жителей: показываем в панели пройденной главы. */
+const isFreedGoal = (g: GoalDef) => g.kind === "curefree" || (g.kind === "stat" && (g.key === "freed" || g.key === "homed"));
 
 export default function KingdomCampaignMap(props: CampaignMapProps) {
-  const { current, mode, partnerName, mySkin, partnerSkin, goalProgress, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, onContinue, onClose } = props;
+  const { current, mode, partnerName, mySkin, partnerSkin, goalProgress, snapshot, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, initialScene, onContinue, onClose } = props;
   const t = useTranslations("kingdom");
   const reduced = usePrefersReducedMotion();
   const cur = normChapter(current);
@@ -104,38 +124,55 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
 
   const [sel, setSel] = useState<number | null>(initialSel ?? null);
   const [open, setOpen] = useState(true);
+  const [secretSel, setSecretSel] = useState(false);
+  const [scene, setScene] = useState<SceneId | null>(initialScene ?? null);
+  const [fade, setFade] = useState(false);
 
-  // Состояние цели «построить» у текущей главы: из живых заданий (внутри игры). Из лобби их нет: здание текущей главы не считаем построенным.
-  const goalDone = useMemo(() => {
-    if (!goalProgress) return undefined;
-    const goals = CHAPTERS[cur - 1]?.goals ?? [];
-    return (siteId: number) => goals.some((g, i) => g.kind === "build" && g.site === siteId && !!goalProgress[i]?.done);
-  }, [goalProgress, cur]);
-  const seed = useMemo(() => seedOf(roomCode ?? seenKey), [roomCode, seenKey]);
+  const seed = useMemo(() => snapshot?.seed ?? seedOf(roomCode ?? seenKey), [snapshot, roomCode, seenKey]);
+  const secretSt = secretNodeState(snapshot?.sx);
+  const secretAt = useMemo(() => iso(SECRET.gate.x, SECRET.gate.y), []);
+  const sanctumAt = useMemo(() => iso(SECRET.gate.x + 20, SECRET.gate.y - 150), []);
+  const lairAt = useMemo(() => {
+    const L = LAIRS.find((l) => l.territory === SECRET.gate.territory) ?? LAIRS[0];
+    return iso(L.x, L.y);
+  }, []);
+  const levels = useMemo(() => siteLevels({ cur: shown, snapshot, live: goalProgress }), [shown, snapshot, goalProgress]);
 
   // Мир: один canvas, свой цикл кадров. Кадры идут только пока карта открыта и видна; при закрытии всё освобождается.
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<CampaignWorldRenderer | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
   const dirty = useRef(true);
   const camState = useRef<() => { cam: Camera; view: View }>(() => ({ cam: { x: 0, y: 0, z: 1 }, view: { w: 0, h: 0 } }));
   const reducedRef = useRef(reduced);
+  const touched = useRef(0);
   useEffect(() => {
     reducedRef.current = reduced;
   }, [reduced]);
 
+  const bounds = useMemo(() => (scene ? sceneBounds(scene) : WORLD_BOUNDS), [scene]);
   const onCamera = useCallback(() => {
     dirty.current = true;
   }, []);
+
+  /** Доля высоты окна, на которой должна оказаться цель кадра, чтобы она была над нижней панелью. */
+  const yFracAbove = useCallback(() => {
+    const { view } = camState.current();
+    const ph = panelRef.current?.getBoundingClientRect().height ?? 0;
+    if (view.h <= 0 || ph <= 0) return 0.5;
+    return Math.min(0.5, Math.max(0.26, (view.h - ph) / 2 / view.h));
+  }, []);
+
   const initialCamera = useCallback(
     (v: View) => {
-      // обзор: между первой точкой и текущей, чтобы в кадре был весь пройденный путь
-      const f = focusOf(initial);
-      const o = focusOf(1);
-      return centerOn(v, (f.x + o.x) / 2, (f.y + o.y) / 2, startZoomFor(v, WORLD_BOUNDS), 0.46);
+      if (scene) return sceneCamera(v, scene);
+      // вход: вокруг текущей главы выбранного королевства
+      const f = cameraOf(Math.min(initial, MAP_NODES.length)).focus;
+      return centerOn(v, f.x, f.y, Math.max(OPEN_ZOOM, startZoomFor(v, WORLD_BOUNDS)), 0.45);
     },
-    [initial],
+    [initial, scene],
   );
-  const { viewportRef, worldRef, flyToPoint, needsLift, wasDragging, state: cameraState } = useCampaignCamera({ bounds: WORLD_BOUNDS, reducedMotion: reduced, onSettle: () => {}, initialCamera, onCamera });
+  const { viewportRef, worldRef, flyTo, flyToPoint, wasDragging, state: cameraState } = useCampaignCamera({ bounds, reducedMotion: reduced, onSettle: () => {}, initialCamera, onCamera });
   useEffect(() => {
     camState.current = cameraState;
   }, [cameraState]);
@@ -146,9 +183,11 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     if (!cv || !vp) return;
     const r = new CampaignWorldRenderer(cv);
     rendererRef.current = r;
+    const mode = readGraphics();
+    const q = QUALITY[mode === "auto" ? "balanced" : mode];
     const resize = () => {
       const b = vp.getBoundingClientRect();
-      r.resize(b.width, b.height, Math.min(2, window.devicePixelRatio || 1));
+      r.resize(b.width, b.height, Math.min(q.dpr, window.devicePixelRatio || 1));
       dirty.current = true;
     };
     const ro = new ResizeObserver(resize);
@@ -156,10 +195,11 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     resize();
     let raf = 0;
     let last = 0;
+    const idleMs = 1000 / q.decorFps;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       if (document.hidden) return;
-      const idle = !reducedRef.current && now - last >= 33;
+      const idle = !reducedRef.current && now - last >= idleMs;
       if (!dirty.current && !r.animating && !idle) return;
       last = now;
       dirty.current = false;
@@ -176,52 +216,135 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
   }, [viewportRef]);
 
   useEffect(() => {
-    rendererRef.current?.setState({ seed, cur: shown, goalDone, reduced });
+    const q = readGraphics();
+    rendererRef.current?.setState({ seed, cur: shown, snapshot, live: goalProgress, solo: mode === "solo", reduced, fx: q === "saver" ? 0 : q === "high" ? 2 : 1 });
     dirty.current = true;
-  }, [seed, shown, goalDone, reduced]);
+  }, [seed, shown, snapshot, goalProgress, mode, reduced]);
 
-  // перелёт к новой текущей точке, когда этап сменился при открытой карте
-  const lastShown = useRef(shown);
+  // смена сцены: камера встаёт на новые границы (мир или подземелье)
+  const prevScene = useRef<SceneId | null>(scene);
   useEffect(() => {
-    if (lastShown.current === shown) return;
-    lastShown.current = shown;
-    flyToPoint(focusOf(shown), { yFrac: 0.46, ms: 900 });
-  }, [shown, flyToPoint]);
+    rendererRef.current?.setScene(scene);
+    dirty.current = true;
+    // повторный запуск эффекта (StrictMode) и первый показ не двигают камеру
+    if (prevScene.current === scene) return;
+    prevScene.current = scene;
+    const { view } = camState.current();
+    if (scene) flyTo(sceneCamera(view, scene), 0);
+    else {
+      const c = cameraOf(Math.min(shown, MAP_NODES.length));
+      flyTo(centerOn(view, c.focus.x, c.focus.y, c.zoom, yFracAbove()), 0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene]);
 
-  const goHome = useCallback(() => flyToPoint(focusOf(shown), { z: DETAIL_ZOOM, yFrac: 0.4, ms: 700 }), [shown, flyToPoint]);
+  const changeScene = useCallback(
+    (next: SceneId | null) => {
+      if (reduced) {
+        setScene(next);
+        return;
+      }
+      setFade(true);
+      window.setTimeout(() => {
+        setScene(next);
+        window.setTimeout(() => setFade(false), 40);
+      }, 280);
+    },
+    [reduced],
+  );
+
+  // овечка идёт по дороге к новой текущей точке; камера следует, если игрок не двигает карту сам
+  const sheepRef = useRef<HTMLDivElement | null>(null);
+  const walkRaf = useRef(0);
+  const lastShown = useRef(shown);
+  const placeSheep = useCallback((p: Pt) => {
+    const el = sheepRef.current;
+    if (el) {
+      el.style.left = `${p.x}px`;
+      el.style.top = `${p.y}px`;
+    }
+  }, []);
+  useEffect(() => {
+    const from = lastShown.current;
+    if (from === shown) return;
+    lastShown.current = shown;
+    const follow = (p: Pt) => {
+      if (performance.now() - touched.current > 4500) flyToPoint(p, { yFrac: yFracAbove(), ms: 900 });
+    };
+    const last = Math.min(shown, MAP_NODES.length);
+    const first = Math.min(from, MAP_NODES.length);
+    if (shown < from || reduced || first >= last) {
+      const n = MAP_NODES[last - 1];
+      if (n) placeSheep(n);
+      follow(cameraOf(last).focus);
+      return;
+    }
+    // отрезки по очереди: from -> from+1 -> ... -> shown
+    let ch = first;
+    let t0 = performance.now();
+    let seg = routeBetween(ch, ch + 1);
+    const step = (now: number) => {
+      const k = Math.min(1, (now - t0) / SHEEP_STEP_MS);
+      const e = k * k * (3 - 2 * k);
+      placeSheep(pointAlong(seg, e));
+      if (k >= 1) {
+        ch++;
+        if (ch >= last) {
+          walkRaf.current = 0;
+          return;
+        }
+        seg = routeBetween(ch, ch + 1);
+        t0 = now;
+      }
+      walkRaf.current = requestAnimationFrame(step);
+    };
+    cancelAnimationFrame(walkRaf.current);
+    walkRaf.current = requestAnimationFrame(step);
+    follow(cameraOf(last).focus);
+  }, [shown, flyToPoint, placeSheep, reduced, yFracAbove]);
+  useEffect(() => () => cancelAnimationFrame(walkRaf.current), []);
+
+  const goHome = useCallback(() => {
+    const c = cameraOf(Math.min(shown, MAP_NODES.length));
+    flyToPoint(c.focus, { z: c.zoom, yFrac: yFracAbove(), ms: 700 });
+  }, [shown, flyToPoint, yFracAbove]);
   const goOverview = useCallback(() => {
     const { view } = camState.current();
-    flyToPoint(focusOf(shown), { z: startZoomFor(view, WORLD_BOUNDS), yFrac: 0.46, ms: 800 });
-  }, [shown, flyToPoint]);
+    flyTo(centerOn(view, (WORLD_BOUNDS.x0 + WORLD_BOUNDS.x1) / 2, (WORLD_BOUNDS.y0 + WORLD_BOUNDS.y1) / 2, minZoomFor(view, WORLD_BOUNDS)), 800);
+  }, [flyTo]);
 
   const choose = useCallback(
-    (chapter: number, at: Pt) => {
+    (chapter: number) => {
       if (wasDragging()) return;
+      setSecretSel(false);
       setSel(chapter);
       setOpen(true);
-      // территория открыта: камера плавно приближается к ней (над панелью); закрытая: только подъём из-под панели
-      if (chapter >= 1 && nodeState(chapter, shown) !== "locked") flyToPoint(at, { z: DETAIL_ZOOM, yFrac: 0.32, ms: 800 });
-      else if (needsLift(at)) flyToPoint(at, { yFrac: 0.3, ms: 450 });
+      const c = cameraOf(chapter);
+      const locked = nodeState(chapter, shown) === "locked";
+      // панель появляется после рендера: берём её высоту и ставим кадр так, чтобы точка была над панелью
+      requestAnimationFrame(() => {
+        const yFrac = yFracAbove();
+        if (!locked) flyToPoint(c.focus, { z: c.zoom, yFrac, ms: 800 });
+        else {
+          const { cam, view } = camState.current();
+          const s = toScreen(cam, c.focus);
+          if (s.y > view.h * yFrac * 1.9 || s.y < 80) flyToPoint(c.focus, { yFrac, ms: 450 });
+        }
+      });
     },
-    [flyToPoint, needsLift, shown, wasDragging],
+    [flyToPoint, shown, wasDragging, yFracAbove],
   );
 
   const done = completedCount(shown);
   const total = totalChapters();
   const pct = progressPercent(shown);
-  const beyondMap = shown > lastMapChapter;
-  const sheepAt = !finished && !beyondMap ? MAP_NODES.find((n) => n.chapter === shown) : undefined;
   const partnerLine = mode === "solo" ? t("chapters.map.solo") : partnerName ? t("chapters.map.withPartner", { name: partnerName }) : t("chapters.map.alone");
-  const sheepSet = useMemo(() => (mode === "coop" ? [mySkin, partnerSkin ?? 0] : [mySkin]), [mode, mySkin, partnerSkin]);
+  // овечки на карте только настоящие: соло - одна, кооператив - две, если напарник есть; ожидающего напарника не рисуем
+  const sheepSet = useMemo(() => (mode === "coop" && partnerName ? [mySkin, partnerSkin ?? 0] : [mySkin]), [mode, mySkin, partnerSkin, partnerName]);
+  const sheepAt = !finished ? MAP_NODES[Math.min(shown, MAP_NODES.length) - 1] : undefined;
+  const hasMore = CHAPTERS.length > MAP_NODES.length;
 
   const panel = (chapter: number) => {
-    if (chapter === FRONTIER_SEL) {
-      return (
-        <div className={styles.sheetBody}>
-          <p className={styles.desc}>{finished ? t("chapters.map.finishedText") : t("chapters.map.frontierText", { n: shown, name: t(`chapters.list.${shown}.title`) })}</p>
-        </div>
-      );
-    }
     const def = CHAPTERS[chapter - 1];
     const st = nodeState(chapter, shown);
     if (!def) return null;
@@ -234,9 +357,16 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
         </div>
       );
     }
+    const place = placeOf(chapter);
     const wins = def.goals.filter((g) => WIN_KINDS.has(g.kind));
-    const built = def.goals.filter((g) => BUILD_KINDS.has(g.kind));
+    const builds = def.goals.filter((g) => BUILD_KINDS.has(g.kind));
+    const freed = def.goals.filter(isFreedGoal);
     const lands = st === "done" ? territoriesOfChapter(chapter) : [];
+    const got = !!snapshot?.rewarded?.includes(chapter);
+    const lvl = (siteId: number) => {
+      const l = levels[SITES.findIndex((s) => s.id === siteId)] ?? 0;
+      return l > 1 ? ` · ${t("chapters.map.level", { n: l })}` : "";
+    };
     return (
       <div className={styles.sheetBody}>
         <div className={styles.sheetTop}>
@@ -262,7 +392,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
         </ul>
         {st === "done" && wins.length ? (
           <>
-            <h4>{t("chapters.map.wins")}</h4>
+            <h4>{t("chapters.map.defeated")}</h4>
             <ul className={styles.tags}>
               {[...new Set(wins.map(goalLabel))].map((l) => (
                 <li key={l}>
@@ -272,11 +402,21 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
             </ul>
           </>
         ) : null}
-        {st === "done" && built.length ? (
+        {st === "done" && builds.length ? (
           <>
             <h4>{t("chapters.map.built")}</h4>
             <ul className={styles.tags}>
-              {[...new Set(built.map((g) => (g.kind === "build" ? t(`buildings.${SITES[g.site].type}`) : goalLabel(g))))].map((l) => (
+              {[...new Set(builds.map((g) => (g.kind === "build" || g.kind === "level" ? `${t(`buildings.${SITES[g.site].type}`)}${lvl(SITES[g.site].id)}` : goalLabel(g))))].map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+        {st === "done" && freed.length ? (
+          <>
+            <h4>{t("chapters.map.freed")}</h4>
+            <ul className={styles.tags}>
+              {[...new Set(freed.map(goalLabel))].map((l) => (
                 <li key={l}>{l}</li>
               ))}
             </ul>
@@ -295,7 +435,13 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
         <div className={styles.rewardRow}>
           <span className={styles.reward}>
             {t("chapters.map.reward")}: <RubyIcon size="1em" />+{def.rubies}
+            {st === "done" && snapshot?.rewarded ? <span className={got ? styles.got : ""}> · {got ? t("chapters.map.rewardGot") : t("chapters.map.rewardPending")}</span> : null}
           </span>
+          {place?.scene ? (
+            <button type="button" className={styles.enter} onClick={() => changeScene(place.scene!)}>
+              {t(`chapters.map.enter.${place.scene}`)}
+            </button>
+          ) : null}
           {st === "current" ? (
             <button type="button" className={styles.cta} onClick={onContinue}>
               {t("chapters.map.continue")}
@@ -307,9 +453,16 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     );
   };
 
-  const selState: NodeState | null = sel === null || sel === FRONTIER_SEL ? null : nodeState(sel, shown);
-  const sheetTitle = sel === null ? "" : sel === FRONTIER_SEL ? (finished ? t("chapters.map.finishedTitle") : t("chapters.map.frontier")) : selState === "locked" ? t("chapters.map.chapterN", { n: sel }) : t(`chapters.list.${sel}.title`);
-  const statusLabel = sel === FRONTIER_SEL ? "" : selState === "done" ? t("chapters.map.status.done") : selState === "current" ? t("chapters.map.status.current") : t("chapters.map.status.closed");
+  const selState: NodeState | null = sel === null ? null : nodeState(sel, shown);
+  const sheetTitle = sel === null ? "" : selState === "locked" ? t("chapters.map.chapterN", { n: sel }) : t(`chapters.list.${sel}.title`);
+  const statusLabel = selState === "done" ? t("chapters.map.status.done") : selState === "current" ? t("chapters.map.status.current") : t("chapters.map.status.closed");
+
+  const closeOnEmpty = (e: React.MouseEvent) => {
+    if (wasDragging() || scene) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    setSel(null);
+    setSecretSel(false);
+  };
 
   return (
     <div className={styles.root}>
@@ -339,9 +492,18 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
         </div>
       </header>
 
-      <div className={styles.viewport} ref={viewportRef} tabIndex={0} role="application" aria-label={t("chapters.map.aria")}>
+      <div
+        className={styles.viewport}
+        ref={viewportRef}
+        tabIndex={0}
+        role="application"
+        aria-label={t("chapters.map.aria")}
+        onPointerDown={() => (touched.current = performance.now())}
+        onWheel={() => (touched.current = performance.now())}
+        onClick={closeOnEmpty}
+      >
         <canvas ref={canvasRef} className={styles.worldCanvas} aria-hidden />
-        <div className={styles.world} ref={worldRef} data-reduced={reduced ? "1" : undefined}>
+        <div className={styles.world} ref={worldRef} data-reduced={reduced ? "1" : undefined} data-scene={scene ? "1" : undefined}>
           {MAP_NODES.map((n) => {
             const st = nodeState(n.chapter, shown);
             return (
@@ -350,7 +512,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
                 type="button"
                 className={`${styles.node} ${styles[st]} ${sel === n.chapter ? styles.sel : ""}`}
                 style={{ left: n.x, top: n.y }}
-                onClick={() => choose(n.chapter, n)}
+                onClick={() => choose(n.chapter)}
                 aria-label={st === "locked" ? `${t("chapters.map.chapterN", { n: n.chapter })} · ${t("chapters.map.status.closed")}` : `${t("chapters.map.chapterN", { n: n.chapter })} · ${t(`chapters.list.${n.chapter}.title`)}`}
               >
                 <span className={styles.nodeScale}>
@@ -377,20 +539,45 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
               </button>
             );
           })}
-          <button
-            type="button"
-            className={`${styles.node} ${styles.frontier} ${styles.locked} ${sel === FRONTIER_SEL ? styles.sel : ""}`}
-            style={{ left: FRONTIER.x, top: FRONTIER.y }}
-            onClick={() => choose(beyondMap || finished ? FRONTIER_SEL : lastMapChapter + 1, FRONTIER)}
-            aria-label={t("chapters.map.frontier")}
-          >
-            <span className={styles.nodeScale}>
-              <span className={styles.medal}>{finished ? <Crown size={20} aria-hidden /> : <b>…</b>}</span>
-              <span className={styles.cap}>{t("chapters.map.frontier")}</span>
-            </span>
-          </button>
+          {secretSt !== "hidden" ? (
+            <>
+              <span className={styles.secretTrail} style={{ left: lairAt.x, top: lairAt.y, width: Math.hypot(secretAt.x - lairAt.x, secretAt.y - lairAt.y), transform: `rotate(${Math.atan2(secretAt.y - lairAt.y, secretAt.x - lairAt.x)}rad)` }} aria-hidden />
+              {secretSt !== "gate" ? <span className={`${styles.secretRoute} ${secretSt === "done" ? styles.secretRouteDone : ""}`} style={{ left: secretAt.x, top: secretAt.y, width: Math.hypot(sanctumAt.x - secretAt.x, sanctumAt.y - secretAt.y), transform: `rotate(${Math.atan2(sanctumAt.y - secretAt.y, sanctumAt.x - secretAt.x)}rad)` }} aria-hidden /> : null}
+              <button
+                type="button"
+                className={`${styles.node} ${styles.secretNode} ${secretSel ? styles.sel : ""}`}
+                style={{ left: secretAt.x, top: secretAt.y }}
+                onClick={() => {
+                  if (wasDragging()) return;
+                  setSel(null);
+                  setSecretSel(true);
+                  setOpen(true);
+                }}
+                aria-label={t("secret.mapNode")}
+              >
+                <span className={styles.nodeScale}>
+                  <span className={`${styles.medal} ${styles.gateMini}`}>
+                    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden>
+                      <path d="M5 29V12l4-4h14l4 4v17h-6V15a5 5 0 0 0-10 0v14z" fill="#8d94a3" stroke="#3a4050" strokeWidth="1.4" strokeLinejoin="round" />
+                      <path d="M5 12l4-4h14l4 4z" fill="#b7bdca" stroke="#3a4050" strokeWidth="1.2" strokeLinejoin="round" />
+                      <path d="M11 29V15a5 5 0 0 1 10 0v14z" fill={secretSt === "open" || secretSt === "done" ? "#5db7ff" : "#141a28"} />
+                      <circle cx="11" cy="10.2" r="1.3" fill={secretKeyCount(snapshot?.sx) > 0 ? "#6be8ff" : "#4a5060"} />
+                      <circle cx="16" cy="9.4" r="1.3" fill={secretKeyCount(snapshot?.sx) > 1 ? "#6be8ff" : "#4a5060"} />
+                      <circle cx="21" cy="10.2" r="1.3" fill={secretKeyCount(snapshot?.sx) > 2 ? "#6be8ff" : "#4a5060"} />
+                    </svg>
+                  </span>
+                  <span className={styles.cap}>{t("secret.mapNode")}</span>
+                </span>
+              </button>
+              {secretSt !== "gate" ? (
+                <span className={`${styles.secretSanctum} ${secretSt === "done" ? styles.secretSanctumDone : ""}`} style={{ left: sanctumAt.x, top: sanctumAt.y }} aria-hidden>
+                  {secretSt === "done" ? <Check size={11} strokeWidth={3.2} /> : "◆"}
+                </span>
+              ) : null}
+            </>
+          ) : null}
           {sheepAt ? (
-            <div className={styles.sheep} style={{ left: sheepAt.x, top: sheepAt.y }} aria-hidden data-reduced={reduced ? "1" : undefined}>
+            <div ref={sheepRef} className={styles.sheep} style={{ left: sheepAt.x, top: sheepAt.y }} aria-hidden data-reduced={reduced ? "1" : undefined}>
               <span className={styles.sheepScale}>
                 {sheepSet.map((sk, i) => (
                   <span key={i} className={styles.sheepOne} style={{ animationDelay: `${i * 0.35}s` }}>
@@ -401,19 +588,50 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
             </div>
           ) : null}
         </div>
+        {scene ? (
+          <>
+            <button type="button" className={styles.sceneBack} onClick={() => changeScene(null)}>
+              <ArrowLeft size={18} aria-hidden /> {t("chapters.map.back")}
+            </button>
+            <span className={styles.sceneTitle}>{t(`chapters.map.scene.${scene}`)}</span>
+          </>
+        ) : null}
+        <div className={styles.fade} data-on={fade ? "1" : undefined} aria-hidden />
       </div>
 
       <div className={styles.bottom}>
-        <button type="button" className={styles.locate} onClick={goOverview} aria-label={t("chapters.map.overview")} title={t("chapters.map.overview")}>
-          <MapIcon size={20} aria-hidden />
-        </button>
-        <button type="button" className={styles.locate} onClick={goHome} aria-label={t("chapters.map.recenter")} title={t("chapters.map.recenter")}>
-          <Navigation size={20} aria-hidden />
-        </button>
-        {sel !== null ? (
-          <section className={`${styles.sheet} ${open ? styles.sheetOpen : ""}`} data-state={selState ?? undefined} aria-label={sheetTitle}>
+        {!scene ? (
+          <>
+            <button type="button" className={styles.locate} onClick={goOverview} aria-label={t("chapters.map.overview")} title={t("chapters.map.overview")}>
+              <MapIcon size={20} aria-hidden />
+            </button>
+            <button type="button" className={styles.locate} onClick={goHome} aria-label={t("chapters.map.recenter")} title={t("chapters.map.recenter")}>
+              <Navigation size={20} aria-hidden />
+            </button>
+          </>
+        ) : null}
+        {secretSel && secretSt !== "hidden" && !scene ? (
+          <section className={`${styles.sheet} ${open ? styles.sheetOpen : ""}`} aria-label={t("secret.mapNode")}>
+            <button type="button" className={styles.sheetHead} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+              <span className={styles.sheetNum}>◆</span>
+              <span className={styles.sheetTitle}>
+                <b>{t("secret.mapNode")}</b>
+                <small>{secretSt === "done" ? t("secret.mapNodeDone") : secretSt === "open" ? t("secret.mapNodeOpen") : t("secret.mapNodeKeys", { n: secretKeyCount(snapshot?.sx) })}</small>
+              </span>
+              {open ? <ChevronDown size={20} aria-hidden /> : <ChevronUp size={20} aria-hidden />}
+            </button>
+            {open ? (
+              <div className={styles.sheetBody}>
+                <p className={styles.desc}>{secretSt === "gate" ? t("secret.firstText") : secretSt === "open" ? t("secret.mapNodeOpen") : t("secret.mapNodeDone")}</p>
+                <p className={styles.hint}>{t("secret.mapNodeKeys", { n: secretKeyCount(snapshot?.sx) })}</p>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+        {sel !== null && !scene ? (
+          <section ref={panelRef} className={`${styles.sheet} ${open ? styles.sheetOpen : ""}`} data-state={selState ?? undefined} aria-label={sheetTitle}>
             <button type="button" className={styles.sheetHead} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={open ? t("chapters.map.collapse") : t("chapters.map.expand")}>
-              <span className={styles.sheetNum}>{sel === FRONTIER_SEL ? finished ? <Crown size={16} aria-hidden /> : <Navigation size={15} aria-hidden /> : sel}</span>
+              <span className={styles.sheetNum}>{sel}</span>
               <span className={styles.sheetTitle}>
                 <b>{sheetTitle}</b>
                 <small className={styles[`st_${selState}`]}>{statusLabel}</small>
@@ -421,6 +639,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
               {open ? <ChevronDown size={20} aria-hidden /> : <ChevronUp size={20} aria-hidden />}
             </button>
             {open ? panel(sel) : null}
+            {hasMore && sel === MAP_NODES.length ? <p className={styles.hint}>{t("chapters.map.frontier")}</p> : null}
           </section>
         ) : null}
       </div>

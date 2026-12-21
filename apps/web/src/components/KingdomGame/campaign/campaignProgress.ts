@@ -1,6 +1,18 @@
 /** Состояния карты из реального прогресса королевства. `current` - номер текущей главы (как в KingdomListItem.chapter и hud.chapter). */
-import { CAMPAIGN_DONE, CHAPTERS, TERRITORIES, type GoalDef, type SiteDef } from "../kingdomMap";
-import { isMapped, type MapSegment } from "./campaignConfig";
+import { CAMPAIGN_DONE, CHAPTERS, TERRITORIES, type GoalDef } from "../kingdomMap";
+import { placeOf, type BossKind } from "./campaignConfig";
+
+/** Секретный узел карты: скрыт, пока врата не обнаружены; затем показывает ключи, путь в святилище и «исследовано». Не влияет на счётчик 30/30. */
+export type SecretNodeState = "hidden" | "gate" | "open" | "done";
+export function secretNodeState(sx: readonly number[] | null | undefined): SecretNodeState {
+  if (!sx) return "hidden";
+  const k = (sx[0] ?? 0) & 7;
+  const f = (sx[2] ?? 0) & 15;
+  if (f & 4) return "done";
+  if (f & 1) return "open";
+  return k > 0 || f & 2 ? "gate" : "hidden";
+}
+export const secretKeyCount = (sx: readonly number[] | null | undefined) => [1, 2, 4].filter((b) => ((sx?.[0] ?? 0) & b) !== 0).length;
 
 export type NodeState = "done" | "current" | "locked";
 
@@ -24,28 +36,58 @@ export function nodeState(chapter: number, current: number): NodeState {
 }
 
 /** Отрезок дороги золотой, если глава, из которой он выходит, пройдена. */
-export const segmentGold = (seg: Pick<MapSegment, "from">, current: number) => seg.from < normChapter(current);
+export const segmentGold = (seg: { from: number }, current: number) => seg.from < normChapter(current);
 
-/** Территория главы открыта (туман рассеян), когда глава пройдена или текущая. */
-export const territoryRevealed = (chapter: number, current: number) => chapter <= normChapter(current);
+/** Территория открыта (туман рассеян), когда игрок дошёл до главы, которая её открывает. */
+export const territoryOpen = (territory: number, current: number) => (TERRITORIES[territory]?.chapter ?? Infinity) <= normChapter(current);
 
 /** Цели, по которым можно честно показать «победы»: данные берутся только из конфигурации глав. */
-export const WIN_KINDS: ReadonlySet<GoalDef["kind"]> = new Set(["boss", "kills", "alpha", "beast", "siege", "defend", "protect"]);
+export const WIN_KINDS: ReadonlySet<GoalDef["kind"]> = new Set(["boss", "kills", "alpha", "beast", "siege", "defend", "protect", "templeStage"]);
 export const BUILD_KINDS: ReadonlySet<GoalDef["kind"]> = new Set(["build", "level"]);
+/** Цели про освобождение жителей: достоверно известно только то, что записано в самой цели. */
+export const FREE_KINDS: ReadonlySet<GoalDef["kind"]> = new Set(["curefree", "stat", "fort", "protect"]);
 
-export const hasBoss = (chapter: number) => !!CHAPTERS[chapter - 1]?.goals.some((g) => g.kind === "boss" || g.kind === "alpha" || g.kind === "beast");
+export const hasBoss = (chapter: number) => !!placeOf(chapter)?.boss;
 
-/** Остров раскрыт (туман рассеян): он нарисован на карте, и игрок дошёл до главы, которая его открывает. */
-export const territoryOpen = (territory: number, current: number) => isMapped(territory) && (TERRITORIES[territory]?.chapter ?? Infinity) <= normChapter(current);
+/** Здание-цель текущей главы: стоит полупрозрачным, пока не построено. */
+export function ghostSites(current: number): ReadonlySet<number> {
+  const out = new Set<number>();
+  for (const g of CHAPTERS[normChapter(current) - 1]?.goals ?? []) if (g.kind === "build") out.add(g.site);
+  return out;
+}
 
+export type SiteState = "built" | "ghost" | "none";
+/** `level` - известный уровень здания (0 - не построено). Призрак - только для цели текущей главы. */
+export function siteState(siteId: number, level: number, current: number): SiteState {
+  if (level > 0) return "built";
+  return ghostSites(current).has(siteId) ? "ghost" : "none";
+}
+
+export type BossState = "hidden" | "alive" | "defeated";
 /**
- * Площадка построена: глава пройдена, либо это цель текущей главы и она выполнена (только если известно живое состояние заданий).
- * Здание текущей главы без подтверждённого выполнения не рисуем построенным.
+ * Противник главы: у закрытой главы скрыт (без спойлеров), у текущей - живой (победа - если живые цели подтвердили),
+ * у пройденной - побеждён (глава не завершилась бы иначе).
  */
-export const siteBuilt = (site: Pick<SiteDef, "id" | "chapter">, current: number, goalDone?: (siteId: number) => boolean) => {
-  const cur = normChapter(current);
-  return site.chapter < cur || (site.chapter === cur && !!goalDone?.(site.id));
-};
+export function bossState(chapter: number, current: number, kind?: BossKind, liveBossDone = false): BossState {
+  void kind;
+  const st = nodeState(chapter, current);
+  if (st === "locked") return "hidden";
+  if (st === "done") return "defeated";
+  return liveBossDone ? "defeated" : "alive";
+}
 
-/** «Призрак» будущего здания: площадка текущей главы, которую ещё предстоит построить. */
-export const siteGhost = (site: Pick<SiteDef, "id" | "chapter">, current: number, goalDone?: (siteId: number) => boolean) => site.chapter === normChapter(current) && !siteBuilt(site, current, goalDone);
+/** Живая цель с противником у текущей главы выполнена? (индексы целей главы). */
+export function liveBossDone(chapter: number, live: readonly { done: boolean }[] | null | undefined): boolean {
+  if (!live) return false;
+  const goals = CHAPTERS[chapter - 1]?.goals ?? [];
+  const idx = goals.findIndex((g) => g.kind === "boss" || g.kind === "alpha" || g.kind === "beast");
+  return idx >= 0 && !!live[idx]?.done;
+}
+
+/** Выполнена ли в живых целях главы цель данного вида (индексы целей главы). */
+export function liveGoalDone(chapter: number, kind: string, live: readonly { done: boolean }[] | null | undefined): boolean {
+  if (!live) return false;
+  const goals = CHAPTERS[chapter - 1]?.goals ?? [];
+  const idx = goals.findIndex((g) => g.kind === kind);
+  return idx >= 0 && !!live[idx]?.done;
+}

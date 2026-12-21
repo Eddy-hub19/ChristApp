@@ -1,4 +1,4 @@
-import { ANCIENT, HEN, MOUNTAIN, LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
+import { ANCIENT, HEN, MOUNTAIN, LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SECRET, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
 import { hipRoof } from "./kingdomBuild";
 import { mountainGround } from "./kingdomMountain";
 import { hensGround } from "./kingdomHens";
@@ -1110,6 +1110,8 @@ export function fenceGaps(terr: number, homePier = false, river = false): { edge
       if (t.bridge.from === terr) out.push({ edge: "s", a: r.x0 - 12, b: r.x1 + 12 });
     }
   }
+  // секретные врата встроены в восточную границу острова логова: секции забора вынимаются
+  if (terr === SECRET.gate.territory) out.push({ edge: "e", a: SECRET.gate.y - SECRET.fenceGap, b: SECRET.gate.y + SECRET.fenceGap });
   const pier = terr === FOX_PIER.territory ? FOX_PIER : terr === PIER.territory && homePier ? PIER : null;
   if (pier) out.push({ edge: pier.direction === 1 ? "s" : "n", a: pier.x - pier.half - 10, b: pier.x + pier.half + 10 });
   if (river) {

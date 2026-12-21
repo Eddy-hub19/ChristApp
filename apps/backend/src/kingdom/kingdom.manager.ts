@@ -1,7 +1,8 @@
-import { CHAPTERS, KINGDOM, TEMPLE, type KingdomMode } from './kingdom.config';
+import { CHAPTERS, KINGDOM, SECRET, TEMPLE, type KingdomMode } from './kingdom.config';
 import { KingdomRoom, playInfoOf, type PersistedRoom, type UseResult } from './kingdom.room';
 import { sanitizeVoiceSignal, voiceIceServers } from './kingdom.voice';
 import type { KingdomRow, KingdomStore, PendingAction } from './kingdom.store';
+import { mapSummary, type MapSummary } from './kingdom.summary';
 
 export type EnterError = 'full' | 'busy' | 'notfound' | 'limit' | 'error';
 
@@ -26,6 +27,8 @@ export interface KingdomListItem {
   pending: null | { action: PendingAction; by: 'me' | 'partner' };
   /** Время игры/прохождения: ms (null - неизвестно), done - пройдено, partial - счёт с момента обновления. */
   play: { ms: number | null; done: boolean; partial: boolean };
+  /** Сводка для карты глав (из сохранения, без загрузки комнаты). Нет у королевств с повреждённым сохранением. */
+  map?: MapSummary;
 }
 
 /** Название: без управляющих символов, схлопнутые пробелы, не длиннее nameMax. */
@@ -40,6 +43,8 @@ export interface KingdomDeps {
   send: (connKey: string, event: string, payload: unknown) => void;
   /** Атомарна разова нагорода за главу (див. FlockRubiesService.awardKingdomChapter). */
   reward: (userId: string, chapter: number, amount: number) => Promise<{ rubies: number; balance: number; duplicate: boolean }>;
+  /** Разовая нагорода за произвольный ключ (секретная ветка). */
+  rewardKey?: (userId: string, key: string, amount: number) => Promise<{ rubies: number; balance: number; duplicate: boolean }>;
   finale?: (id: string, state: PersistedRoom, chapter: number, uids: readonly string[], amount: number) =>
     Promise<{ userId: string; rubies: number; balance: number; duplicate: boolean }[]>;
   /** Главы, за которые пользователь уже получил награду (история наград не зависит от удаления королевств). */
@@ -357,6 +362,11 @@ export class KingdomManager {
     return c ? c.live.room.freeCells(c.uid) : 'bad';
   }
 
+  secretGate(connKey: string, op: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.secretAct(c.uid, op) : 'bad';
+  }
+
   zone(connKey: string, op: unknown, arg: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.zoneAct(c.uid, op, arg) : 'bad';
@@ -474,6 +484,7 @@ export class KingdomManager {
           updatedAt: r.updatedAt ?? 0,
           pending: r.pendingAction ? { action: r.pendingAction, by: r.pendingBy === userId ? 'me' : 'partner' } : null,
           play: this.rooms.get(r.id)?.room.playInfo() ?? playInfoOf({ play: r.state?.play ?? 0, playDone: r.state?.playDone, chapter: r.chapter, legacy: typeof r.state?.play !== 'number' }),
+          map: mapSummary(r.state, userId),
         };
       }),
     );
@@ -597,6 +608,7 @@ export class KingdomManager {
       for (let i = 0; i < steps; i++) room.step(dtMs);
       for (const s of room.drainSignals()) {
         if (s.kind === 'built') void this.saveLive(live);
+        else if (s.kind === 'secret') void this.rewardSecret(live);
         else void this.rewardChapter(live, s.chapter);
       }
       const snap = room.snapshot();
@@ -605,6 +617,26 @@ export class KingdomManager {
     if (!any && this.tickTimer) {
       clearInterval(this.tickTimer);
       this.tickTimer = null;
+    }
+  }
+
+  /** Секретная ветка: сохранить и, если сундук вскрыт, выдать рубины участникам (ключ в БД не даст выдать дважды). */
+  private async rewardSecret(live: Live, only?: string) {
+    const s = live.room.secret;
+    if (!only) void this.saveLive(live);
+    if (!s.c || !this.d.rewardKey) return;
+    for (const uid of s.who) {
+      if (only && uid !== only) continue;
+      const k = `${uid}:secret`;
+      if (live.tried.has(k)) continue;
+      try {
+        const res = await this.d.rewardKey(uid, SECRET.rewardKey, SECRET.loot.rubies);
+        live.tried.add(k);
+        const key = live.conns.get(uid);
+        if (key && res.rubies > 0) this.d.send(key, 'r', { chapter: 0, rubies: res.rubies, balance: res.balance, secret: 1 });
+      } catch (e) {
+        this.log(`secret reward ${k}: ${String(e)}`);
+      }
     }
   }
 
@@ -638,6 +670,7 @@ export class KingdomManager {
 
   /** Нагорода, що не дійшла (збій БД в момент глави): при наступному вході повторюємо - ключ в БД не дасть видати двічі. */
   private async retryRewards(live: Live, uid: string) {
+    await this.rewardSecret(live, uid);
     for (const ch of live.room.done) {
       if (ch === TEMPLE.chapter && this.d.finale) {
         if (!live.finaleSaved) await this.saveLive(live);

@@ -761,6 +761,18 @@ export class FlockRubiesService {
     return this.prisma.$transaction((tx) => this.awardKingdomChapterIn(tx, userId, chapter, amount));
   }
 
+  /** Разовая нагорода «Королівства» за произвольный ключ (напр. `secret:diamond`): та же гарантія, що й за главу (PK userId+key, одна транзакція з балансом). */
+  async awardKingdomKey(userId: string, key: string, amount: number): Promise<{ rubies: number; balance: number; duplicate: boolean }> {
+    return this.prisma.$transaction(async (tx) => {
+      const balance = await this.lockProfile(tx, userId);
+      const done = await tx.kingdomReward.findUnique({ where: { userId_key: { userId, key } } });
+      if (done || amount <= 0) return { rubies: 0, balance, duplicate: true };
+      await tx.kingdomReward.create({ data: { userId, key, amount } });
+      const next = await this.apply(tx, userId, balance, { delta: amount, reason: RubyReason.KINGDOM_CHAPTER, note: key });
+      return { rubies: amount, balance: next, duplicate: false };
+    });
+  }
+
   async awardKingdomFinale(
     userIds: readonly string[],
     chapter: number,

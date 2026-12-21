@@ -19,6 +19,7 @@ const SPARK: Mark = [[[-0.16, -0.27], [0.17, -0.21], [-0.05, -0.02], [0.16, 0.04
 const FROST: Mark = [[[0, -0.28], [0, 0.28]], [[-0.24, -0.14], [0.24, 0.14]], [[-0.24, 0.14], [0.24, -0.14]], [[-0.12, 0], [0, -0.14], [0.12, 0], [0, 0.14], [-0.12, 0]]];
 const RIDGE: Mark = [[[-0.27, 0.19], [-0.12, -0.1], [-0.02, 0.02], [0.11, -0.26], [0.28, 0.19], [-0.27, 0.19]]];
 const TIDE: Mark = [[[-0.28, -0.06], [-0.15, -0.18], [0.04, -0.09], [0.19, -0.13], [0.28, -0.24]], [[-0.28, 0.16], [-0.15, 0.04], [0.04, 0.13], [0.19, 0.09], [0.28, -0.02]]];
+const DIAMOND: Mark = [[[0, -0.3], [0.2, -0.04], [0, 0.3], [-0.2, -0.04], [0, -0.3]], [[-0.2, -0.04], [0.2, -0.04]], [[0, -0.3], [0, 0.3]]];
 const WINGS: Mark = [[[-0.25, -0.19], [0.14, -0.08], [0.26, 0], [0.14, 0.08], [-0.25, 0.19]], [[-0.22, 0], [0.26, 0]]];
 
 // IDs 100–102 are already stored in kingdoms.
@@ -31,6 +32,7 @@ export const VIP_COSTUMES: ReadonlyMap<number, Costume> = new Map([
   [107, { style: "wrap", cloth: "#187e86", shadow: "#194658", hood: "#208d92", boots: "#205c72", trim: "#c2f5e9", lining: "#54c3b4", mark: TIDE }],
   [100, { style: "weaver", cloth: "#263e87", shadow: "#14234d", hood: "#9c233c", boots: "#aa2542", trim: "#f1dfb6", lining: "#bc3149", mark: [] }],
   [108, { style: "weaver", cloth: "#252931", shadow: "#11141c", hood: "#323941", boots: "#262933", trim: "#fff4df", lining: "#454e56", mark: [] }],
+  [109, { style: "wrap", cloth: "#9fd8f5", shadow: "#3f78ad", hood: "#c6ecff", boots: "#2f5f98", trim: "#ffffff", lining: "#5bb2ee", mark: DIAMOND }],
   [102, { style: "acrobat", cloth: "#65417d", shadow: "#31233f", hood: "#403051", boots: "#492e60", trim: "#ffcc73", lining: "#c083ae", mark: WINGS }],
 ]);
 

@@ -10,6 +10,8 @@ async function call<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
+import type { CampaignSnapshot } from "./campaign/campaignData";
+
 export interface KingdomListItem {
   code: string;
   name: string;
@@ -22,6 +24,8 @@ export interface KingdomListItem {
   pending: { action: "delete" | "reset"; by: "me" | "partner" } | null;
   /** Время игры/прохождения: ms (null - неизвестно), done - пройдено, partial - счёт с момента обновления. */
   play?: { ms: number | null; done: boolean; partial: boolean };
+  /** Сводка сохранения для карты глав: здания и уровни, жители, противники, награды (нет у старых ответов). */
+  map?: CampaignSnapshot;
 }
 export interface KingdomList {
   limit: number;

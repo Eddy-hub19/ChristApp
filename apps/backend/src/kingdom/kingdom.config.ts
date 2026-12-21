@@ -862,6 +862,8 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   /** Глава 27: золотая руда и золотые слитки (плавильня). В обмене на рынке и рубинах не участвуют. */
   G: { unlockChapter: 27 },
   B: { unlockChapter: 27 },
+  /** Алмазы (секретная ветка «Алмазные врата»); не изумруды (валюта) и не кристаллы 'c'. */
+  M: { unlockChapter: 1 },
 };
 export const WATER_CODE = 'q';
 
@@ -872,7 +874,7 @@ export const STORAGE_BAG_LEVELS = 3;
 
 /** Категории склада (показ): код -> категория. Неизвестные новые коды попадают в «редкие». */
 export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare' | 'medicine' | 'metal';
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build', H: 'plants', Y: 'medicine', D: 'medicine', K: 'medicine', G: 'metal', B: 'metal' };
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build', H: 'plants', Y: 'medicine', D: 'medicine', K: 'medicine', G: 'metal', B: 'metal', M: 'rare' };
 
 /** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
 export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
@@ -1578,7 +1580,7 @@ export interface InteriorDef {
   /** Дальность, с которой разрешено нажать «войти/выйти/осмотреть» сверх радиуса. */
   reach: number;
   /** Вход открыт только при условии (храм: ворота острова открыты, `templeOpen`). */
-  needs?: 'templeOpen';
+  needs?: 'templeOpen' | 'gateOpen';
 }
 export const INTERIOR_MAX = 8;
 export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
@@ -1688,7 +1690,93 @@ export const INTERIORS: readonly InteriorDef[] = [
     dark: 0.95,
     reach: 30,
   },
+  // Тайное святилище алмазных врат: отдельная малая территория (x 9400..10320, y 760..1320; вне карты, шахты и храма). Один участок: коридор, зал колонн и арена.
+  {
+    id: 2,
+    key: 'sanctum',
+    chapter: 13,
+    needs: 'gateOpen',
+    entrance: { x: 3066, y: 520, r: 70, out: { x: 3020, y: 520 } },
+    spawn: { x: 9460, y: 1055 },
+    exit: { x: 9426, y: 1055, r: 54 },
+    sections: [
+      { id: 0, walk: [{ x0: 9400, y0: 1000, x1: 9720, y1: 1110 }, { x0: 9700, y0: 880, x1: 10010, y1: 1230 }, { x0: 9990, y0: 810, x1: 10320, y1: 1300 }], open: null, checkpoint: { x: 9460, y: 1055 }, reverb: 1 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 9830, y: 925, r: 60, kind: 'statue' },
+      { id: 1, section: 0, x: 9830, y: 1185, r: 60, kind: 'statue' },
+      { id: 2, section: 0, x: 10290, y: 1055, r: 60, kind: 'chest' },
+    ],
+    light: 260,
+    dark: 0.55,
+    reach: 30,
+  },
 ];
+
+// ------------------------------------------------------------------------------------------------ тайна алмазных врат
+
+/**
+ * Секретная ветка «Алмазные врата» (не зависит от 30 глав). Три ключа - дерево (территория 8), река (юг главного острова), камень (территория 6).
+ * Состояние общее для королевства и хранится в `secret` сохранения; ключи не лежат в рюкзаке и складе. Зеркало: SECRET в kingdomMap.ts.
+ */
+export const SECRET = {
+  /** Врата: на острове волчьего логова (территория 5, глава 13), у восточной границы за логовом (2820,520); проход вдоль x, фасад смотрит на +x. */
+  gate: { x: 3066, y: 520, r: 86, territory: 5 },
+  tree: { x: 1330, y: 3760, r: 52, hp: 26, territory: 8 },
+  rock: { x: 2960, y: 1180, r: 46, hp: 20, territory: 6 },
+  /** Место на воде: игрок стоит на южном берегу в радиусе `castR` от центра пятна. */
+  fish: { x: 520, y: 1655, r: 96, castR: 150 },
+  /** Радиус расчистки узлов (деревья, камни) вокруг врат и объектов-ключей. */
+  clear: { gate: 130, object: 70, path: 46 },
+  /** Каменная тропа от логова к вратам (ломаная, мировые координаты) и проём в заборе по восточному краю. */
+  path: [[2890, 530], [2950, 512], [3000, 522], [3046, 520]] as readonly (readonly [number, number])[],
+  fenceGap: 92,
+  /** Расстояние осмотра врат. */
+  reach: 120,
+  sanctum: 2,
+  arena: { x0: 9990, y0: 810, x1: 10310, y1: 1300 },
+  center: { x: 10150, y: 1055 },
+  spawn: { x: 10210, y: 1055 },
+  chest: { x: 10290, y: 1055 },
+  /** Награда за победу: рубины каждому участнику, остальное - на общий склад (код 'M' - алмазы, 'B' слитки, 'i' железо, 's' камень). */
+  loot: { rubies: 500, M: 15, B: 30, i: 100, s: 150 },
+  /** Id награды и скина в KingdomReward. */
+  rewardKey: 'secret:diamond',
+  skin: 109,
+} as const;
+export const SECRET_KEY_TREE = 1;
+/** Точка рядом с тропой к вратам (для расчистки узлов). */
+export function nearSecretPath(x: number, y: number): boolean {
+  const P = SECRET.path;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const [ax, ay] = P[i];
+    const [bx, by] = P[i + 1];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    if (Math.hypot(x - (ax + dx * t), y - (ay + dy * t)) < SECRET.clear.path) return true;
+  }
+  return false;
+}
+
+export const SECRET_KEY_FISH = 2;
+export const SECRET_KEY_ROCK = 4;
+export const SECRET_KEYS_ALL = 7;
+/** Алмазный хранитель (зверь 4): три фазы, во второй - три энергокристалла, пока жив хоть один, урон не проходит. */
+export const DIAMOND_GUARDIAN = {
+  hp: 250,
+  radius: 50,
+  speed: 62,
+  rageSpeed: 98,
+  shieldAt: 0.7,
+  rageAt: 0.35,
+  slash: { range: 122, arc: 125, dmg: 3 },
+  slam: { radius: 116, dmg: 3 },
+  wave: { range: 290, speed: 340, width: 25, arc: Math.PI * 0.57, dmg: 3 },
+  rocks: { radius: 54, dmg: 3 },
+  crack: { radius: 50, activeMs: 2200, dmg: 2 },
+  crystal: { hp: 8, hpSolo: 0.6, radius: 26, spots: [{ x: 10150, y: 915 }, { x: 10250, y: 1130 }, { x: 10050, y: 1130 }] as readonly { x: number; y: number }[] },
+} as const;
 
 // ------------------------------------------------------------------------------------------------ глава 30: подземный храм
 

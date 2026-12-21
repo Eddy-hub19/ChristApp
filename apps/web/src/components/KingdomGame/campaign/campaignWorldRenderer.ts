@@ -1,54 +1,104 @@
 /**
- * Живая карта кампании: Canvas-рендер настоящего мира игры (острова, мосты, деревья, здания) его же процедурными спрайтами.
- * Никакой серверной симуляции и сокетов: только статичные кэшированные слои и лёгкие клиентские анимации
- * (вода, облака, туман, дым, флаги, окна, жители). Один canvas, рисуются только видимые части, всё освобождается в dispose().
+ * Живая карта кампании: Canvas-рендер настоящего мира игры. Острова, мосты, причалы, здания (с уровнями), деревья, сюжетные сооружения
+ * (крепость, горы, королевство курочек, древний остров), жители и противники рисуются теми же функциями и спрайтами, что в игре; мир
+ * для рисования - настоящий KingdomWorld, собранный из сохранения королевства. Серверной симуляции и сокетов нет: только кэшированные
+ * слои и лёгкие клиентские анимации (вода, водопады, облака, туман, дым, флаги, окна, жители).
+ *
+ * Один canvas, рисуется только видимое, уровни детализации по масштабу, ограниченные кэши, всё освобождается в dispose().
+ * Общие игровые кэши (спрайты зданий и деревьев) не трогаем.
  */
 import { drawCreatureCached } from "../../FlockMiniGame/flockSprites";
 import { WOOL_SKINS, residentColor } from "../kingdomPeople";
-import { buildingFx, forgeSprite, houseSprite, storageSprite } from "../kingdomBuildings";
-import { ISO_X, ISO_Y, PLAYER_RADIUS, SITES, TERRITORIES, type BuildingType, type SiteDef } from "../kingdomMap";
+import { buildingFx, hasLeveled, leveledSprite } from "../kingdomBuildings";
+import { drawBoatBack, drawBoatFront } from "../kingdomBoat";
+import { drawIsle } from "../kingdomIsle";
+import { drawSmelterLive, smelterSprite } from "../kingdomSmelter";
+import { drawMineFloor, tintGlow, zoneLights, zonePieces } from "../kingdomMine";
+import { structPieces, pieceActive, type Piece, type PieceEnv } from "../kingdomFort";
+import { mountainPieces } from "../kingdomMountain";
+import { henPieces } from "../kingdomHens";
+import { ancientPieces } from "../kingdomAncient";
 import {
+  ANCIENT,
+  BOAT_BERTHS,
+  DOCK_SITE,
+  FOX_PIER,
+  HEN,
+  INTERIORS,
+  ISO_X,
+  ISO_Y,
+  LAIRS,
+  MOUNTAIN,
+  NAV,
+  PIER,
+  PLAYER_RADIUS,
+  RESIDENT_POS,
+  RIVER,
+  SITES,
+  TERRITORIES,
+  openLandings,
+  type BuildingType,
+} from "../kingdomMap";
+import {
+  armorySprite,
+  apothecarySprite,
   bakerySprite,
   barracksSprite,
   berryBushSprite,
   bridgeSprite,
   bushSprite,
   castleSprite,
+  dockSprite,
+  drawTownhallLive,
   farmSprite,
   fruitTreeSprite,
+  gardenSprite,
   islandSprite,
+  lairSprite,
+  landingSprite,
   marketSprite,
   oreSprite,
+  pierSprite,
   rockSprite,
   sawmillSprite,
   stumpSprite,
   towerSprite,
+  townhallSprite,
   treeSprite,
+  wellSprite,
   type Layer,
   type Sprite,
 } from "../kingdomSprites";
-import { iso, MAP_SEGMENTS, MAP_TERRITORIES, mapSites, roadPoly, WORLD_BOUNDS, type Pt } from "./campaignConfig";
-import { segmentGold, siteBuilt, siteGhost, territoryOpen } from "./campaignProgress";
-import { buildProps, type SceneProp } from "./campaignScene";
+import type { BoatView, KingdomWorld } from "../kingdomWorld";
+import { drawBossMini } from "./campaignBosses";
 import { visibleRect, type Camera } from "./campaignCamera";
+import { CHAPTER_PLACES, SCENE_INTERIOR, WORLD_BOUNDS, iso, type Pt, type SceneId } from "./campaignConfig";
+import { createMapWorld, siteLevels, type CampaignSnapshot, type LiveGoals } from "./campaignData";
+import { FogField } from "./campaignFog";
+import { bossState, liveBossDone, liveGoalDone, segmentGold, siteState, territoryOpen } from "./campaignProgress";
+import { routeSegments, type RoutePart } from "./campaignRoute";
+import { buildProps, type SceneProp } from "./campaignScene";
 
-export interface WorldState {
-  /** Стабильный сид вида мира (из кода комнаты). */
+export interface MapState {
+  /** Сид карты королевства (настоящий серверный, если известен; иначе стабильный из кода комнаты). */
   seed: number;
   /** Показываемая текущая глава. */
   cur: number;
-  /** Живое состояние целей текущей главы по площадкам (только внутри игры). */
-  goalDone?: (siteId: number) => boolean;
+  snapshot?: CampaignSnapshot | null;
+  live?: LiveGoals;
+  solo: boolean;
   reduced: boolean;
+  /** Уровень эффектов по настройке графики игры: 0 экономный, 1 обычный, 2 высокий. */
+  fx: 0 | 1 | 2;
 }
 
 interface Item {
   y: number;
   draw: () => void;
 }
-
-interface Fx {
+interface FxPoint {
   type: BuildingType;
+  level: number;
   x: number;
   y: number;
   id: number;
@@ -57,34 +107,59 @@ interface Fx {
 
 const SHEEP_R = PLAYER_RADIUS * 1.35;
 const TWO_PI = Math.PI * 2;
-/** Скорость анимации туманности/раскрытия, 1/сек. */
-const REVEAL_SPEED = 0.75;
+/** Скорость раскрытия тумана и золота дороги, 1/сек. */
+const REVEAL_SPEED = 0.7;
+const GOLD_SPEED = 0.55;
+/** С какого масштаба острова рисуются полными спрайтами (ниже - лёгкие силуэты). */
+const LOD_ISLAND = 0.1;
+const ISLAND_PIXEL_BUDGET = 6_000_000;
+const PIECE_PIXEL_BUDGET = 1_600_000;
+const GAME_CLOCK_OFFSET = 3_600_000;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const ease = (t: number) => t * t * (3 - 2 * t);
+
+/** Водопады - декоративные: белые потоки по скальным граням островов. */
+const WATERFALLS: readonly { territory: number; edge: "e" | "s"; at: number }[] = [
+  { territory: 1, edge: "e", at: 0.72 },
+  { territory: 3, edge: "e", at: 0.34 },
+  { territory: 5, edge: "e", at: 0.4 },
+  { territory: 8, edge: "e", at: 0.55 },
+  { territory: 10, edge: "s", at: 0.3 },
+];
 
 export class CampaignWorldRenderer {
   private ctx: CanvasRenderingContext2D;
   private W = 0;
   private H = 0;
   private dpr = 1;
-  private state: WorldState | null = null;
+  private state: MapState | null = null;
+  private world: KingdomWorld | null = null;
+  private levels: number[] = [];
   private props: SceneProp[] = [];
-  private sites: SiteDef[] = [];
-  private islands = new Map<number, Layer>();
+  private scene: SceneId | null = null;
+  private islands = new Map<number, { layer: Layer; river: boolean; pier: boolean; seen: number }>();
   private bridges = new Map<number, Layer>();
-  private sprites = new Map<string, Sprite>();
+  private landings = new Map<number, Layer>();
+  private piers = new Map<number, Layer>();
+  private statics = new Map<string, Sprite>();
   private rev = new Map<number, number>();
   private revTo = new Map<number, number>();
   private gold = new Map<string, number>();
   private goldTo = new Map<string, number>();
+  private fog = new FogField();
   private waterTile: HTMLCanvasElement | null = null;
   private waterPattern: CanvasPattern | null = null;
   private cloud: HTMLCanvasElement | null = null;
   private glowTex = new Map<string, HTMLCanvasElement>();
+  private pieceCache = new Map<Piece, { canvas: HTMLCanvasElement; last: number; tick: number }>();
+  private piecePixels = 0;
   private lastNow = 0;
   private items: Item[] = [];
-  private fx: Fx[] = [];
+  private fx: FxPoint[] = [];
   private ns = 1;
+  private env: PieceEnv | null = null;
+  private sig = "";
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext("2d", { alpha: false })!;
@@ -97,78 +172,121 @@ export class CampaignWorldRenderer {
     return false;
   }
 
+  get inScene(): SceneId | null {
+    return this.scene;
+  }
+
   resize(w: number, h: number, dpr: number) {
     this.W = w;
     this.H = h;
     this.dpr = dpr;
-    const width = Math.round(w * dpr);
-    const height = Math.round(h * dpr);
+    const width = Math.max(1, Math.round(w * dpr));
+    const height = Math.max(1, Math.round(h * dpr));
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;
       this.canvas.height = height;
     }
   }
 
-  setState(s: WorldState) {
+  setState(s: MapState) {
     const first = !this.state;
-    const prev = this.state;
     this.state = s;
-    if (!prev || prev.seed !== s.seed || prev.cur !== s.cur) this.props = buildProps(s.seed, s.cur);
-    if (!this.sites.length) this.sites = mapSites();
-    for (const id of MAP_TERRITORIES) {
-      this.revTo.set(id, territoryOpen(id, s.cur) ? 1 : 0);
-      if (first || s.reduced) this.rev.set(id, this.revTo.get(id)!);
+    const sig = JSON.stringify([s.seed, s.cur, s.snapshot ?? null, s.live?.map((g) => g.done) ?? null, s.solo]);
+    if (sig !== this.sig) {
+      this.sig = sig;
+      this.world = createMapWorld({ cur: s.cur, seed: s.seed, snapshot: s.snapshot, live: s.live, solo: s.solo });
+      this.levels = siteLevels({ cur: s.cur, snapshot: s.snapshot, live: s.live });
+      this.props = buildProps(this.world, s.cur);
+      for (const v of this.islands.values()) v.layer.cv.width = v.layer.cv.height = 0;
+      this.islands.clear();
+      this.env = null;
     }
-    for (const seg of MAP_SEGMENTS) {
+    for (const t of TERRITORIES) {
+      this.revTo.set(t.id, territoryOpen(t.id, s.cur) ? 1 : 0);
+      if (first || s.reduced) this.rev.set(t.id, this.revTo.get(t.id)!);
+    }
+    for (const seg of routeSegments()) {
       this.goldTo.set(seg.id, segmentGold(seg, s.cur) ? 1 : 0);
       if (first || s.reduced) this.gold.set(seg.id, this.goldTo.get(seg.id)!);
     }
   }
 
-  /** Спрайты островов и зданий берутся из общего кэша игры: их не трогаем, освобождаем только свои текстуры. */
+  setScene(scene: SceneId | null) {
+    this.scene = scene;
+  }
+
   dispose() {
+    for (const v of this.islands.values()) v.layer.cv.width = v.layer.cv.height = 0;
+    for (const l of this.bridges.values()) l.cv.width = l.cv.height = 0;
+    for (const l of this.landings.values()) l.cv.width = l.cv.height = 0;
+    for (const l of this.piers.values()) l.cv.width = l.cv.height = 0;
+    for (const v of this.pieceCache.values()) v.canvas.width = v.canvas.height = 0;
     for (const c of this.glowTex.values()) c.width = c.height = 0;
     for (const c of [this.waterTile, this.cloud]) if (c) c.width = c.height = 0;
     this.islands.clear();
     this.bridges.clear();
-    this.sprites.clear();
+    this.landings.clear();
+    this.piers.clear();
+    this.pieceCache.clear();
+    this.piecePixels = 0;
     this.glowTex.clear();
+    this.statics.clear();
+    this.fog.dispose();
     this.waterTile = this.cloud = this.waterPattern = null;
     this.items.length = this.fx.length = 0;
     this.props = [];
+    this.world = null;
+    this.env = null;
     this.canvas.width = this.canvas.height = 0;
+  }
+
+  /** Сколько пикселей занимают собственные кэши карты (для отладки и сравнения производительности). */
+  get cachePixels() {
+    let px = this.piecePixels;
+    for (const v of this.islands.values()) px += v.layer.cv.width * v.layer.cv.height;
+    for (const l of this.bridges.values()) px += l.cv.width * l.cv.height;
+    return px;
   }
 
   /* ------------------------------------------------------------ ресурсы ---- */
 
-  private sprite(key: string, make: () => Sprite): Sprite {
-    let s = this.sprites.get(key);
-    if (!s) this.sprites.set(key, (s = make()));
+  private stat(key: string, make: () => Sprite): Sprite {
+    let s = this.statics.get(key);
+    if (!s) this.statics.set(key, (s = make()));
     return s;
   }
 
-  private buildingSprite(type: BuildingType): Sprite | null {
+  private buildingSprite(type: BuildingType, level: number): Sprite | null {
+    if (hasLeveled(type)) return leveledSprite(type, level);
     switch (type) {
-      case "house":
-        return this.sprite("house", () => houseSprite(1));
-      case "storage":
-        return this.sprite("storage", () => storageSprite(1));
-      case "forge":
-        return this.sprite("forge", () => forgeSprite(1));
       case "sawmill":
-        return this.sprite("sawmill", sawmillSprite);
+        return this.stat("sawmill", sawmillSprite);
       case "farm":
-        return this.sprite("farm", farmSprite);
+        return this.stat("farm", farmSprite);
       case "bakery":
-        return this.sprite("bakery", bakerySprite);
+        return this.stat("bakery", bakerySprite);
       case "tower":
-        return this.sprite("tower", towerSprite);
+        return this.stat("tower", towerSprite);
       case "castle":
-        return this.sprite("castle", castleSprite);
+        return this.stat("castle", castleSprite);
       case "market":
-        return this.sprite("market", marketSprite);
+        return this.stat("market", marketSprite);
       case "barracks":
-        return this.sprite("barracks", barracksSprite);
+        return this.stat("barracks", barracksSprite);
+      case "well":
+        return this.stat("well", wellSprite);
+      case "dock":
+        return this.stat("dock", dockSprite);
+      case "garden":
+        return this.stat("garden", gardenSprite);
+      case "armory":
+        return this.stat("armory", armorySprite);
+      case "apothecary":
+        return this.stat("apothecary", apothecarySprite);
+      case "townhall":
+        return this.stat("townhall", townhallSprite);
+      case "smelter":
+        return this.stat("smelter", smelterSprite);
       default:
         return null;
     }
@@ -178,30 +296,65 @@ export class CampaignWorldRenderer {
     const i = p.variant;
     switch (p.kind) {
       case "tree":
-        return { s: this.sprite(`tree${i % 3}`, () => treeSprite(i % 3)), scale: 0.95 };
+        return { s: this.stat(`tree${i % 3}`, () => treeSprite(i % 3)), scale: 0.95 };
       case "stump":
-        return { s: this.sprite("stump", stumpSprite), scale: 0.9 };
+        return { s: this.stat("stump", stumpSprite), scale: 0.9 };
       case "rock":
-        return { s: this.sprite(`rock${i % 2}`, () => rockSprite(i % 2)), scale: 0.95 };
+        return { s: this.stat(`rock${i % 2}`, () => rockSprite(i % 2)), scale: 0.95 };
       case "bush":
-        return { s: this.sprite(`bush${i % 3}`, () => bushSprite(i % 3)), scale: 0.9 };
+        return { s: this.stat(`bush${i % 3}`, () => bushSprite(i % 3)), scale: 0.9 };
       case "ore":
-        return { s: this.sprite(`ore${i % 2}`, () => oreSprite(i % 2)), scale: 0.95 };
+        return { s: this.stat(`ore${i % 2}`, () => oreSprite(i % 2)), scale: 0.95 };
       case "apple":
-        return { s: this.sprite(`apple${i % 3}`, () => fruitTreeSprite("apple", i % 3, true)), scale: 0.9 };
+        return { s: this.stat(`apple${i % 3}`, () => fruitTreeSprite("apple", i % 3, true)), scale: 0.9 };
       case "pear":
-        return { s: this.sprite(`pear${i % 3}`, () => fruitTreeSprite("pear", i % 3, true)), scale: 0.9 };
+        return { s: this.stat(`pear${i % 3}`, () => fruitTreeSprite("pear", i % 3, true)), scale: 0.9 };
       case "berry":
-        return { s: this.sprite(`berry${i % 3}`, () => berryBushSprite(i % 3, true)), scale: 0.85 };
+        return { s: this.stat(`berry${i % 3}`, () => berryBushSprite(i % 3, true)), scale: 0.85 };
       default:
         return null;
     }
   }
 
-  private island(id: number): Layer {
-    let l = this.islands.get(id);
-    if (!l) this.islands.set(id, (l = islandSprite(id, this.state?.seed ?? 1)));
-    return l;
+  private dockBuilt() {
+    return (this.levels[DOCK_SITE] ?? 0) > 0;
+  }
+
+  private island(id: number, now: number): Layer {
+    const river = (this.state?.cur ?? 1) >= RIVER.chapter;
+    const pier = id === PIER.territory && this.dockBuilt();
+    let e = this.islands.get(id);
+    if (e && (e.river !== river || e.pier !== pier)) {
+      e.layer.cv.width = e.layer.cv.height = 0;
+      this.islands.delete(id);
+      e = undefined;
+    }
+    if (!e) {
+      e = { layer: islandSprite(id, this.state?.seed ?? 1, pier, river), river, pier, seen: now };
+      this.islands.set(id, e);
+    }
+    e.seen = now;
+    return e.layer;
+  }
+
+  private evictIslands(now: number) {
+    let px = 0;
+    for (const v of this.islands.values()) px += v.layer.cv.width * v.layer.cv.height;
+    while (px > ISLAND_PIXEL_BUDGET) {
+      let oldest = -1;
+      let t = Infinity;
+      for (const [id, v] of this.islands) {
+        if (v.seen !== now && v.seen < t) {
+          t = v.seen;
+          oldest = id;
+        }
+      }
+      if (oldest < 0) break;
+      const v = this.islands.get(oldest)!;
+      px -= v.layer.cv.width * v.layer.cv.height;
+      v.layer.cv.width = v.layer.cv.height = 0;
+      this.islands.delete(oldest);
+    }
   }
 
   private bridge(id: number): Layer | null {
@@ -277,90 +430,94 @@ export class CampaignWorldRenderer {
 
   /* ----------------------------------------------------------- рисование ---- */
 
-  draw(cam: Camera, now: number) {
+  draw(cam: Camera, clock: number) {
+    // игровые функции рисования ждут «взрослые» часы страницы (часть анимаций считает время минус смещение): добавляем запас
+    const now = clock + GAME_CLOCK_OFFSET;
     const st = this.state;
-    if (!st || this.W === 0) return;
+    const world = this.world;
+    if (!st || !world || this.W === 0) return;
     const c = this.ctx;
     const dt = Math.min(0.1, Math.max(0, (now - (this.lastNow || now)) / 1000));
     this.lastNow = now;
-    // раскрытие тумана и золото дороги плавно подходят к цели
     for (const [id, to] of this.revTo) {
       const v = this.rev.get(id) ?? 0;
       this.rev.set(id, v < to ? Math.min(to, v + dt * REVEAL_SPEED) : Math.max(to, v - dt * REVEAL_SPEED));
     }
     for (const [id, to] of this.goldTo) {
       const v = this.gold.get(id) ?? 0;
-      this.gold.set(id, v < to ? Math.min(to, v + dt * 0.9) : Math.max(to, v - dt * 0.9));
+      this.gold.set(id, v < to ? Math.min(to, v + dt * GOLD_SPEED) : Math.max(to, v - dt * GOLD_SPEED));
     }
     const t = st.reduced ? 12 : now / 1000;
     const z = cam.z;
-    this.ns = Math.min(2.6, Math.pow(z, -0.55));
+    // дорога чуть расширяется при отдалении (в экранных пикселях), но не исчезает
+    this.ns = Math.min(2.4, Math.pow(z, -0.5));
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.globalAlpha = 1;
-    const vr = visibleRect(cam, { w: this.W, h: this.H }, 260);
+
+    if (this.scene) {
+      this.drawScene(cam, now);
+      return;
+    }
+    const vr = visibleRect(cam, { w: this.W, h: this.H }, 240);
+    const P = (gx: number, gy: number) => ({ X: (gx - gy) * ISO_X * z + cam.x, Y: (gx + gy) * ISO_Y * z + cam.y });
 
     this.drawWater(cam, t);
-    const P = (p: Pt): Pt => ({ x: p.x * z + cam.x, y: p.y * z + cam.y });
-    const vis = (l: Layer) => {
-      const x0 = l.sx0;
-      const y0 = l.sy0;
-      const x1 = x0 + l.cv.width * l.k;
-      const y1 = y0 + l.cv.height * l.k;
-      return x1 > vr.x0 && x0 < vr.x1 && y1 > vr.y0 && y0 < vr.y1;
-    };
-    const layer = (l: Layer) => c.drawImage(l.cv, l.sx0 * z + cam.x, l.sy0 * z + cam.y, l.cv.width * l.k * z, l.cv.height * l.k * z);
+    this.drawRiver(cam, t);
 
-    // острова и мосты
-    for (const id of MAP_TERRITORIES) {
-      const br = this.bridge(id);
-      if (br && vis(br)) layer(br);
-      const isl = this.island(id);
-      if (vis(isl)) {
-        this.shore(id, cam, t);
-        layer(isl);
+    const vis = (l: Layer) => {
+      const x1 = l.sx0 + l.cv.width * l.k;
+      const y1 = l.sy0 + l.cv.height * l.k;
+      return x1 > vr.x0 && l.sx0 < vr.x1 && y1 > vr.y0 && l.sy0 < vr.y1;
+    };
+    const layer = (l: Layer, a = 1) => {
+      if (a < 1) c.globalAlpha = a;
+      c.drawImage(l.cv, l.sx0 * z + cam.x, l.sy0 * z + cam.y, l.cv.width * l.k * z, l.cv.height * l.k * z);
+      if (a < 1) c.globalAlpha = 1;
+    };
+
+    // острова, мосты
+    for (const tt of TERRITORIES) {
+      const k = this.rev.get(tt.id) ?? 0;
+      const R = tt.rect;
+      const west = iso(R.x0, R.y1).x;
+      const east = iso(R.x1, R.y0).x;
+      const top = iso(R.x0, R.y0).y;
+      const bottom = iso(R.x1, R.y1).y;
+      if (!(east + 90 > vr.x0 && west - 90 < vr.x1 && bottom + 90 > vr.y0 && top - 90 < vr.y1)) continue;
+      const br = this.bridge(tt.id);
+      if (br && k > 0.02) layer(br, ease(clamp01(k * 1.4)));
+      this.shore(tt.id, cam, t);
+      // силуэт: закрытая или далёкая территория - без деталей (и без спойлеров)
+      this.silhouette(tt.id, cam);
+      if (k > 0.02 && z >= LOD_ISLAND) {
+        const l = this.island(tt.id, now);
+        if (vis(l)) layer(l, ease(clamp01(k * 1.3)));
       }
     }
+    this.evictIslands(now);
+    this.drawPiers(cam, vis, layer);
+    this.drawWaterfalls(cam, t);
+    this.drawRoads(cam, t);
 
-    this.drawRoads(cam);
-
-    // предметы мира, отсортированные по глубине
+    const open = (terr: number) => this.rev.get(terr) ?? 0;
     const items = this.items;
     items.length = 0;
     this.fx.length = 0;
-    const open = (terr: number) => this.rev.get(terr) ?? 0;
-    for (const p of this.props) {
-      const k = open(p.territory);
-      if (k <= 0.03) continue;
-      const X = p.x * z + cam.x;
-      const Y = p.y * z + cam.y;
-      if (X < -140 || X > this.W + 140 || Y < -60 || Y > this.H + 260) continue;
-      const ps = this.propSprite(p);
-      if (!ps) continue;
-      items.push({ y: p.y, draw: () => this.spr(ps.s, X, Y, z * ps.scale, clamp01(k * 1.6)) });
-    }
-    for (const s of this.sites) {
-      const k = open(s.territory);
-      if (k <= 0.03) continue;
-      const built = siteBuilt(s, st.cur, st.goalDone);
-      const ghost = !built && siteGhost(s, st.cur, st.goalDone);
-      if (!built && !ghost) continue;
-      const sp = this.buildingSprite(s.type);
-      if (!sp) continue;
-      const q = iso(s.x, s.y);
-      const X = q.x * z + cam.x;
-      const Y = q.y * z + cam.y;
-      if (X < -260 || X > this.W + 260 || Y < -80 || Y > this.H + 360) continue;
-      const a = clamp01(k * 1.6) * (built ? 1 : 0.28 + 0.07 * Math.sin(t * 2.2));
-      items.push({ y: q.y, draw: () => this.spr(sp, X, Y, z, a) });
-      if (built) this.fx.push({ type: s.type, x: X, y: Y, id: s.id, fade: k });
-    }
-    this.residents(st, cam, t, items);
+    this.collectProps(items, cam, open);
+    this.collectBuildings(items, cam, open, st, t, now);
+    this.collectPieces(items, cam, open, st, now);
+    this.collectLairs(items, cam, open, st);
+    this.collectBosses(items, cam, open, st, now);
+    this.collectResidents(items, cam, now);
+    this.collectBoat(items, cam, st, now);
+    // лисий остров: поселение лисиц рисует игра (только вид)
+    if (open(7) > 0.5 && z >= 0.18) drawIsle(c, (x: number, y: number) => P(x, y), z, this.W, this.H, world, now);
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
-    this.drawFx(t, z);
+    if (st.fx > 0) this.drawFx(t, z, st);
 
-    this.drawFog(cam, t);
-    this.drawClouds(cam, t);
+    this.drawFog(cam, t, st);
+    if (st.fx > 0) this.drawClouds(cam, t);
   }
 
   private spr(s: Sprite, X: number, Y: number, z: number, alpha = 1) {
@@ -379,7 +536,7 @@ export class CampaignWorldRenderer {
     c.fillRect(0, 0, this.W, this.H);
     const pat = this.waterPat();
     if (!pat) return;
-    const sc = Math.min(1.6, Math.max(0.55, cam.z * 1.1));
+    const sc = Math.min(1.6, Math.max(0.5, cam.z * 1.1));
     for (const [speed, dir, a] of [
       [14, 1, 0.9],
       [9, -1, 0.55],
@@ -394,6 +551,32 @@ export class CampaignWorldRenderer {
     c.globalAlpha = 1;
   }
 
+  /** Русло реки игры (NAV): светлее воды вокруг, течение идёт вниз по склону. */
+  private drawRiver(cam: Camera, t: number) {
+    if (cam.z < 0.08) return;
+    const c = this.ctx;
+    const z = cam.z;
+    const R = NAV[0];
+    const pts = [iso(R.x0, R.y0), iso(R.x1, R.y0), iso(R.x1, R.y1), iso(R.x0, R.y1)].map((p) => ({ x: p.x * z + cam.x, y: p.y * z + cam.y }));
+    if (Math.max(...pts.map((p) => p.x)) < 0 || Math.min(...pts.map((p) => p.x)) > this.W || Math.max(...pts.map((p) => p.y)) < 0 || Math.min(...pts.map((p) => p.y)) > this.H) return;
+    c.save();
+    c.beginPath();
+    pts.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
+    c.closePath();
+    c.clip();
+    c.fillStyle = "rgba(190,240,250,0.16)";
+    c.fillRect(0, 0, this.W, this.H);
+    const pat = this.waterPat();
+    if (pat) {
+      pat.setTransform(new DOMMatrix().translate(cam.x * 0.2 - t * 26, cam.y * 0.2 + t * 38).scale(Math.min(1.6, Math.max(0.5, z * 1.2))));
+      c.globalAlpha = 0.7;
+      c.fillStyle = pat;
+      c.fillRect(0, 0, this.W, this.H);
+    }
+    c.restore();
+    c.globalAlpha = 1;
+  }
+
   /** Пена у берега: светлый контур острова с лёгким дыханием. */
   private shore(id: number, cam: Camera, t: number) {
     const c = this.ctx;
@@ -405,131 +588,485 @@ export class CampaignWorldRenderer {
     c.closePath();
     c.lineJoin = "round";
     c.strokeStyle = "rgba(210,245,250,0.22)";
-    c.lineWidth = Math.max(6, 70 * z);
+    c.lineWidth = Math.max(5, 70 * z);
     c.stroke();
     c.strokeStyle = `rgba(255,255,255,${0.38 + 0.14 * Math.sin(t * 1.3 + id)})`;
-    c.lineWidth = Math.max(2, 22 * z);
+    c.lineWidth = Math.max(1.5, 22 * z);
     c.stroke();
   }
 
-  private strokePoly(pts: readonly Pt[], cam: Camera, frac: number) {
+  /** Лёгкий силуэт острова. Под туманом и вдали заменяет полный спрайт. */
+  private silhouette(id: number, cam: Camera) {
+    const c = this.ctx;
+    const z = cam.z;
+    const R = TERRITORIES[id].rect;
+    const tl = iso(R.x0, R.y0);
+    const rr = iso(R.x1, R.y0);
+    const bb = iso(R.x1, R.y1);
+    const ll = iso(R.x0, R.y1);
+    const X = (p: Pt) => p.x * z + cam.x;
+    const Y = (p: Pt, d = 0) => p.y * z + cam.y + d * z;
+    c.fillStyle = "#6e5338";
+    c.beginPath();
+    c.moveTo(X(ll), Y(ll));
+    c.lineTo(X(bb), Y(bb));
+    c.lineTo(X(rr), Y(rr));
+    c.lineTo(X(rr), Y(rr, 46));
+    c.lineTo(X(bb), Y(bb, 46));
+    c.lineTo(X(ll), Y(ll, 46));
+    c.closePath();
+    c.fill();
+    c.fillStyle = (this.rev.get(id) ?? 0) > 0.02 ? "#7fc063" : "#5f8a62";
+    c.beginPath();
+    c.moveTo(X(tl), Y(tl));
+    c.lineTo(X(rr), Y(rr));
+    c.lineTo(X(bb), Y(bb));
+    c.lineTo(X(ll), Y(ll));
+    c.closePath();
+    c.fill();
+  }
+
+  private pierLayer(kind: "home" | "fox"): Layer {
+    const key = kind === "home" ? 0 : 1;
+    let l = this.piers.get(key);
+    if (!l) this.piers.set(key, (l = pierSprite(kind === "home" ? PIER : FOX_PIER)));
+    return l;
+  }
+
+  private drawPiers(cam: Camera, vis: (l: Layer) => boolean, layer: (l: Layer, a?: number) => void) {
+    const st = this.state!;
+    if (cam.z < LOD_ISLAND) return;
+    if (this.dockBuilt() && (this.rev.get(PIER.territory) ?? 0) > 0.5) {
+      const l = this.pierLayer("home");
+      if (vis(l)) layer(l);
+    }
+    if ((this.rev.get(FOX_PIER.territory) ?? 0) > 0.5) {
+      const l = this.pierLayer("fox");
+      if (vis(l)) layer(l, ease(clamp01(this.rev.get(FOX_PIER.territory) ?? 0)));
+    }
+    for (const lg of openLandings(st.cur)) {
+      if ((this.rev.get(lg.territory) ?? 0) < 0.5) continue;
+      let l = this.landings.get(lg.id);
+      if (!l) this.landings.set(lg.id, (l = landingSprite(lg.id)));
+      if (vis(l)) layer(l);
+    }
+  }
+
+  /** Водопады: белые потоки по скальным граням островов (декор), пена у основания. */
+  private drawWaterfalls(cam: Camera, t: number) {
+    const z = cam.z;
+    if (z < 0.16) return;
+    const c = this.ctx;
+    for (const wf of WATERFALLS) {
+      if ((this.rev.get(wf.territory) ?? 0) < 0.6) continue;
+      const R = TERRITORIES[wf.territory].rect;
+      const a = wf.edge === "e" ? iso(R.x1, R.y0 + (R.y1 - R.y0) * wf.at) : iso(R.x0 + (R.x1 - R.x0) * wf.at, R.y1);
+      const X = a.x * z + cam.x;
+      const Y = a.y * z + cam.y;
+      if (X < -60 || X > this.W + 60 || Y < -60 || Y > this.H + 100) continue;
+      const H = 46 * z;
+      const w = 15 * z;
+      c.save();
+      c.fillStyle = "rgba(220,246,255,0.55)";
+      c.fillRect(X - w / 2, Y, w, H);
+      c.lineCap = "round";
+      for (let i = 0; i < 4; i++) {
+        const off = (t * (0.9 + i * 0.13) + i * 0.27) % 1;
+        c.strokeStyle = `rgba(255,255,255,${0.85 - off * 0.5})`;
+        c.lineWidth = Math.max(1, 2.2 * z);
+        const x = X - w / 2 + (w * (i + 0.5)) / 4;
+        c.beginPath();
+        c.moveTo(x, Y + H * off);
+        c.lineTo(x, Y + Math.min(H, H * off + 12 * z));
+        c.stroke();
+      }
+      for (let i = 0; i < 3; i++) {
+        const ph = (t * 0.7 + i / 3) % 1;
+        c.fillStyle = `rgba(255,255,255,${0.35 * (1 - ph)})`;
+        c.beginPath();
+        c.ellipse(X + (i - 1) * 5 * z, Y + H + 2 * z, (7 + ph * 12) * z, (3 + ph * 4) * z, 0, 0, TWO_PI);
+        c.fill();
+      }
+      c.restore();
+    }
+  }
+
+  /** Ломаная отрезка от доли `from` до доли `to` (по длине), только части нужного вида. */
+  private strokeRange(parts: readonly RoutePart[], cam: Camera, from: number, to: number, only: "land" | "sea") {
+    if (to <= from) return;
     const c = this.ctx;
     const z = cam.z;
     let total = 0;
-    for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-    let left = total * frac;
-    c.beginPath();
-    c.moveTo(pts[0].x * z + cam.x, pts[0].y * z + cam.y);
-    for (let i = 1; i < pts.length && left > 0; i++) {
-      const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-      if (d <= left) {
-        c.lineTo(pts[i].x * z + cam.x, pts[i].y * z + cam.y);
-        left -= d;
-      } else {
-        const k = left / d;
-        c.lineTo((pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k) * z + cam.x, (pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k) * z + cam.y);
-        left = 0;
+    for (const p of parts) total += p.len;
+    const a = total * from;
+    const b = total * to;
+    let acc = 0;
+    for (const part of parts) {
+      const p0 = acc;
+      const p1 = acc + part.len;
+      acc = p1;
+      if (p1 <= a || p0 >= b || part.kind !== only) continue;
+      const s = Math.max(a, p0) - p0;
+      const e = Math.min(b, p1) - p0;
+      const pts = part.pts;
+      let run = 0;
+      let started = false;
+      c.beginPath();
+      for (let i = 1; i < pts.length; i++) {
+        const d = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        const r0 = run;
+        const r1 = run + d;
+        run = r1;
+        if (r1 <= s || r0 >= e) continue;
+        const k0 = d ? Math.max(0, (s - r0) / d) : 0;
+        const k1 = d ? Math.min(1, (e - r0) / d) : 1;
+        const x0 = pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k0;
+        const y0 = pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k0;
+        if (!started) {
+          c.moveTo(x0 * z + cam.x, y0 * z + cam.y);
+          started = true;
+        }
+        c.lineTo((pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k1) * z + cam.x, (pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k1) * z + cam.y);
       }
+      if (started) c.stroke();
     }
-    c.stroke();
   }
 
-  private drawRoads(cam: Camera) {
+  /**
+   * Дорога главного маршрута: тонкая, по суше между зданиями; по воде - пунктир маршрута лодки. Пройденное золотое, дальше серое
+   * (суша - серая дорога, море - серый пунктир). Туман поверх скрывает закрытые территории.
+   */
+  private drawRoads(cam: Camera, t: number) {
     const c = this.ctx;
     const z = cam.z;
     const w = this.ns * z;
+    const segs = routeSegments();
     c.lineCap = "round";
     c.lineJoin = "round";
-    for (const layer of ["edge", "bed", "glow", "gold"] as const) {
-      for (const seg of MAP_SEGMENTS) {
-        const pts = roadPoly(seg);
-        const g = this.gold.get(seg.id) ?? 0;
-        if ((layer === "glow" || layer === "gold") && g <= 0.001) continue;
-        c.setLineDash(seg.toFrontier ? [26 * w, 20 * w] : []);
-        if (layer === "edge") {
-          c.strokeStyle = "rgba(70,48,24,0.5)";
-          c.lineWidth = 36 * w;
-          this.strokePoly(pts, cam, 1);
-        } else if (layer === "bed") {
-          c.strokeStyle = "#c8b896";
-          c.lineWidth = 27 * w;
-          this.strokePoly(pts, cam, 1);
-        } else if (layer === "glow") {
-          c.strokeStyle = "rgba(255,214,90,0.3)";
-          c.lineWidth = 46 * w;
-          this.strokePoly(pts, cam, g);
-        } else {
-          c.strokeStyle = "#f1bf3f";
-          c.lineWidth = 24 * w;
-          this.strokePoly(pts, cam, g);
-          c.strokeStyle = "rgba(255,240,168,0.85)";
-          c.lineWidth = 8 * w;
-          this.strokePoly(pts, cam, g);
+    const onScreen = (seg: (typeof segs)[number]) => {
+      for (const part of seg.parts) {
+        for (const p of part.pts) {
+          const X = p.x * z + cam.x;
+          const Y = p.y * z + cam.y;
+          if (X > -60 && X < this.W + 60 && Y > -60 && Y < this.H + 60) return true;
         }
+      }
+      return seg.len * z > Math.min(this.W, this.H) * 0.5;
+    };
+    const live = segs.filter(onScreen);
+    // основа суши: бордюр и полотно (серая дорога для непройденного, золотое поверх пройденного)
+    c.setLineDash([]);
+    for (const seg of live) {
+      c.strokeStyle = "rgba(70,48,24,0.5)";
+      c.lineWidth = 21 * w;
+      this.strokeRange(seg.parts, cam, 0, 1, "land");
+    }
+    for (const seg of live) {
+      const g = this.gold.get(seg.id) ?? 0;
+      c.strokeStyle = "#b9b4a8";
+      c.lineWidth = 16 * w;
+      this.strokeRange(seg.parts, cam, g, 1, "land");
+      c.strokeStyle = "#c8b896";
+      c.lineWidth = 16 * w;
+      this.strokeRange(seg.parts, cam, 0, g, "land");
+    }
+    for (const seg of live) {
+      const g = this.gold.get(seg.id) ?? 0;
+      if (g <= 0.001) continue;
+      c.strokeStyle = "rgba(255,214,90,0.26)";
+      c.lineWidth = 28 * w;
+      this.strokeRange(seg.parts, cam, 0, g, "land");
+      c.strokeStyle = "#f1bf3f";
+      c.lineWidth = 14.5 * w;
+      this.strokeRange(seg.parts, cam, 0, g, "land");
+      c.strokeStyle = "rgba(255,240,168,0.85)";
+      c.lineWidth = 5 * w;
+      this.strokeRange(seg.parts, cam, 0, g, "land");
+    }
+    // морской маршрут: пунктир по воде
+    for (const seg of live) {
+      const g = this.gold.get(seg.id) ?? 0;
+      c.setLineDash([16 * w, 14 * w]);
+      c.lineDashOffset = -t * 10 * w;
+      c.strokeStyle = "rgba(235,240,248,0.6)";
+      c.lineWidth = 5.5 * w;
+      this.strokeRange(seg.parts, cam, g, 1, "sea");
+      if (g > 0.001) {
+        c.strokeStyle = "rgba(255,226,140,0.3)";
+        c.lineWidth = 12 * w;
+        this.strokeRange(seg.parts, cam, 0, g, "sea");
+        c.strokeStyle = "#ffd75e";
+        c.lineWidth = 6 * w;
+        this.strokeRange(seg.parts, cam, 0, g, "sea");
       }
     }
     c.setLineDash([]);
+    c.lineDashOffset = 0;
   }
 
-  /** Жители: бродят по кругу у домов и лесопилки (только вид, без привязки к игровым жителям). */
-  private residents(st: WorldState, cam: Camera, t: number, items: Item[]) {
+  /* ----------------------------------------------------------- предметы ---- */
+
+  private collectProps(items: Item[], cam: Camera, open: (t: number) => number) {
     const z = cam.z;
-    if (z < 0.5) return;
+    if (z < 0.07) return;
+    // на дальнем плане рисуем не все деревья: острова выглядят живыми, а кадр лёгким
+    const stride = z < 0.12 ? 4 : z < 0.2 ? 2 : 1;
     let n = 0;
-    for (const s of this.sites) {
-      if (!siteBuilt(s, st.cur, st.goalDone)) continue;
-      const k = this.rev.get(s.territory) ?? 0;
-      if (k < 0.9) continue;
-      const count = s.type === "house" ? 2 : s.type === "sawmill" || s.type === "storage" ? 1 : 0;
-      for (let i = 0; i < count; i++) {
-        const idx = n++;
-        const rx = 84 + 22 * i;
-        const ry = 56 + 14 * i;
-        const w = (0.34 + 0.07 * (idx % 3)) * (i ? -1 : 1);
-        const a = t * w + idx * 2.1;
-        const gx = s.x + Math.cos(a) * rx;
-        const gy = s.y + 60 + Math.sin(a) * ry;
-        // направление движения (мировой угол) -> экранный угол
-        const mx = -Math.sin(a) * rx * w;
-        const my = Math.cos(a) * ry * w;
-        const ang = Math.atan2(my * ISO_Y + mx * ISO_Y, mx * ISO_X - my * ISO_X);
-        const p = iso(gx, gy);
-        const X = p.x * z + cam.x;
-        const Y = p.y * z + cam.y;
-        if (X < -60 || X > this.W + 60 || Y < -60 || Y > this.H + 60) continue;
-        const skin = WOOL_SKINS[residentColor(s.id * 3 + i)];
-        items.push({
-          y: p.y,
-          draw: () => {
-            const c = this.ctx;
-            const r = SHEEP_R * 0.7 * z;
-            c.fillStyle = "rgba(20,40,20,0.22)";
-            c.beginPath();
-            c.ellipse(X, Y + r * 0.15, r * 0.85, r * 0.38, 0, 0, TWO_PI);
-            c.fill();
-            c.save();
-            c.translate(X, Y);
-            c.scale(1, 0.86);
-            drawCreatureCached(c, skin, 0, 0, r, ang, t * 4.6 + idx, 1, 1, this.dpr, t);
-            c.restore();
-          },
-        });
-      }
+    for (const p of this.props) {
+      n++;
+      if (stride > 1 && n % stride) continue;
+      if (z < 0.22 && (p.kind === "bush" || p.kind === "stump" || p.kind === "berry")) continue;
+      const k = open(p.territory);
+      if (k <= 0.03) continue;
+      const X = p.x * z + cam.x;
+      const Y = p.y * z + cam.y;
+      if (X < -140 || X > this.W + 140 || Y < -60 || Y > this.H + 260) continue;
+      const ps = this.propSprite(p);
+      if (!ps) continue;
+      items.push({ y: p.y, draw: () => this.spr(ps.s, X, Y, z * ps.scale, clamp01(k * 1.6)) });
     }
   }
 
+  private collectBuildings(items: Item[], cam: Camera, open: (t: number) => number, st: MapState, t: number, now: number) {
+    const z = cam.z;
+    const world = this.world!;
+    for (const s of SITES) {
+      const k = open(s.territory);
+      if (k <= 0.03) continue;
+      const level = this.levels[s.id] ?? 0;
+      const state = siteState(s.id, level, st.cur);
+      if (state === "none") continue;
+      if (state === "ghost" && z < 0.2) continue;
+      const sp = this.buildingSprite(s.type, Math.max(1, level));
+      if (!sp) continue;
+      const q = iso(s.x, s.y);
+      const X = q.x * z + cam.x;
+      const Y = q.y * z + cam.y;
+      if (X < -280 || X > this.W + 280 || Y < -80 || Y > this.H + 380) continue;
+      const built = state === "built";
+      const a = clamp01(k * 1.6) * (built ? 1 : 0.28 + 0.07 * Math.sin(t * 2.2));
+      items.push({
+        y: q.y,
+        draw: () => {
+          this.spr(sp, X, Y, z, a);
+          if (built && k > 0.9 && z >= 0.3) {
+            if (s.type === "smelter") drawSmelterLive(this.ctx, X, Y, z, now, false, 0, 0);
+            else if (s.type === "townhall") drawTownhallLive(this.ctx, X, Y, z, now, world.hour(now));
+          }
+        },
+      });
+      if (built && st.fx > 0 && hasLeveled(s.type)) this.fx.push({ type: s.type, level: Math.max(1, level), x: X, y: Y, id: s.id, fade: k });
+    }
+  }
+
+  private pieceEnv(cam: Camera, now: number): PieceEnv {
+    const z = cam.z;
+    const e = (this.env ??= { c: this.ctx, P: (x: number, y: number) => ({ X: x, Y: y }), z: 1, world: this.world!, now: 0, night: 0, gate: 0, W: 0, H: 0, lights: [] });
+    e.c = this.ctx;
+    e.P = (x: number, y: number) => ({ X: (x - y) * ISO_X * z + cam.x, Y: (x + y) * ISO_Y * z + cam.y });
+    e.z = z;
+    e.world = this.world!;
+    e.now = now;
+    e.night = 0;
+    e.gate = this.world!.gateOpen ? 1 : 0;
+    e.W = this.W;
+    e.H = this.H;
+    e.lights = [];
+    return e;
+  }
+
+  private addPieces(items: Item[], cam: Camera, pcs: readonly Piece[], active: (p: Piece) => number, now: number) {
+    const z = cam.z;
+    const far = z < 0.25;
+    for (const pc of pcs) {
+      if (far && pc.margin < 70) continue;
+      const k = active(pc);
+      if (k <= 0.03) continue;
+      const X = (pc.x - pc.y) * ISO_X * z + cam.x;
+      const Y = (pc.x + pc.y) * ISO_Y * z + cam.y;
+      const m = pc.margin * z;
+      if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
+      items.push({
+        y: (pc.x + pc.y) * ISO_Y,
+        draw: () => {
+          if (k < 1) this.ctx.globalAlpha = clamp01(k * 1.6);
+          this.drawPiece(pc, this.pieceEnv(cam, now));
+          if (k < 1) this.ctx.globalAlpha = 1;
+        },
+      });
+    }
+  }
+
+  private collectPieces(items: Item[], cam: Camera, open: (t: number) => number, st: MapState, now: number) {
+    if (cam.z < 0.07) return;
+    const cur = st.cur;
+    this.addPieces(items, cam, structPieces(), (pc) => (pieceActive(pc, cur, () => true) ? open(pc.terr) : 0), now);
+    if (cur >= MOUNTAIN.chapter) this.addPieces(items, cam, mountainPieces(), () => open(MOUNTAIN.territory), now);
+    if (cur >= HEN.chapter) this.addPieces(items, cam, henPieces(), () => open(HEN.territory), now);
+    if (cur >= ANCIENT.chapter) this.addPieces(items, cam, ancientPieces(), () => open(ANCIENT.territory), now);
+  }
+
+  /** Кусочек сооружения: статичные кэшируем в небольшом растре (как в игре), остальные рисуем напрямую. */
+  private drawPiece(piece: Piece, env: PieceEnv) {
+    const bounds = piece.raster;
+    if (!bounds || env.z > 1.05) {
+      piece.draw(env);
+      return;
+    }
+    const [left, top, right, bottom] = bounds;
+    const z = env.z;
+    const o = env.P(piece.x, piece.y);
+    const scale = 2;
+    const period = piece.rasterPeriod;
+    const tick = period ? env.now - ((env.now + piece.x * 0.31) % period) : 0;
+    let entry = this.pieceCache.get(piece);
+    if (!entry) {
+      const pw = Math.ceil((right - left) * scale);
+      const ph = Math.ceil((bottom - top) * scale);
+      while (this.pieceCache.size && this.piecePixels + pw * ph > PIECE_PIXEL_BUDGET) {
+        let oldest: Piece | undefined;
+        let time = Infinity;
+        for (const [key, v] of this.pieceCache) {
+          if (v.last < time) {
+            oldest = key;
+            time = v.last;
+          }
+        }
+        const old = this.pieceCache.get(oldest!)!.canvas;
+        this.piecePixels -= old.width * old.height;
+        old.width = old.height = 0;
+        this.pieceCache.delete(oldest!);
+      }
+      const cv = document.createElement("canvas");
+      cv.width = pw;
+      cv.height = ph;
+      entry = { canvas: cv, last: env.now, tick: -Infinity };
+      this.pieceCache.set(piece, entry);
+      this.piecePixels += pw * ph;
+    }
+    if (Math.abs(entry.tick - tick) >= 1) {
+      const g = entry.canvas.getContext("2d");
+      if (!g) {
+        piece.draw(env);
+        return;
+      }
+      g.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
+      g.clearRect(left, top, right - left, bottom - top);
+      const P = (x: number, y: number) => ({ X: (x - piece.x - (y - piece.y)) * ISO_X, Y: (x - piece.x + (y - piece.y)) * ISO_Y });
+      piece.draw({ ...env, c: g, P, z: 1, now: tick, lights: [] });
+      entry.tick = tick;
+    }
+    entry.last = env.now;
+    this.ctx.drawImage(entry.canvas, o.X + left * z, o.Y + top * z, (right - left) * z, (bottom - top) * z);
+  }
+
+  private collectLairs(items: Item[], cam: Camera, open: (t: number) => number, st: MapState) {
+    const z = cam.z;
+    if (z < 0.2) return;
+    for (const l of LAIRS) {
+      if (st.cur < l.chapter) continue;
+      const k = open(l.territory);
+      if (k <= 0.03) continue;
+      const q = iso(l.x, l.y);
+      const X = q.x * z + cam.x;
+      const Y = q.y * z + cam.y;
+      if (X < -160 || X > this.W + 160 || Y < -120 || Y > this.H + 200) continue;
+      const sp = this.stat("lair", lairSprite);
+      items.push({ y: q.y, draw: () => this.spr(sp, X, Y, z, clamp01(k * 1.6)) });
+    }
+  }
+
+  private collectBosses(items: Item[], cam: Camera, open: (t: number) => number, st: MapState, now: number) {
+    const z = cam.z;
+    if (z < 0.3) return;
+    for (const pl of CHAPTER_PLACES) {
+      const b = pl.boss;
+      if (!b || b.scene) continue;
+      const state = bossState(pl.chapter, st.cur, b.kind, liveBossDone(pl.chapter, st.live));
+      if (state === "hidden") continue;
+      const terr = TERRITORIES.find((tt) => b.at[0] >= tt.rect.x0 && b.at[0] <= tt.rect.x1 && b.at[1] >= tt.rect.y0 && b.at[1] <= tt.rect.y1);
+      if (terr && open(terr.id) < 0.9) continue;
+      const q = iso(b.at[0], b.at[1]);
+      const X = q.x * z + cam.x;
+      const Y = q.y * z + cam.y;
+      if (X < -160 || X > this.W + 160 || Y < -200 || Y > this.H + 200) continue;
+      items.push({ y: q.y + 1, draw: () => drawBossMini(this.ctx, { kind: b.kind, X, Y, z, now, dpr: this.dpr, defeated: state === "defeated" }) });
+    }
+  }
+
+  /** Жители: только настоящие из сохранения, положение считает та же формула, что в игре. */
+  private collectResidents(items: Item[], cam: Camera, now: number) {
+    const z = cam.z;
+    const world = this.world!;
+    if (z < 0.4 || !world.residents.length) return;
+    const t = now / 1000;
+    for (const r of world.shownResidents()) {
+      if (!world.residentAt(r, now)) continue;
+      const a = RESIDENT_POS.a;
+      const o = RESIDENT_POS.o;
+      const q = iso(RESIDENT_POS.x, RESIDENT_POS.y);
+      const X = q.x * z + cam.x;
+      const Y = q.y * z + cam.y;
+      if (X < -60 || X > this.W + 60 || Y < -60 || Y > this.H + 60) continue;
+      const ang = Math.atan2((Math.sin(a) + Math.cos(a)) * ISO_Y, (Math.cos(a) - Math.sin(a)) * ISO_X);
+      const skin = WOOL_SKINS[residentColor(r.id)];
+      const kid = r.kid;
+      const id = r.id;
+      items.push({
+        y: q.y,
+        draw: () => {
+          const c = this.ctx;
+          const rad = SHEEP_R * (kid ? 0.5 : 0.7) * z;
+          c.globalAlpha = clamp01(o);
+          c.fillStyle = "rgba(20,40,20,0.22)";
+          c.beginPath();
+          c.ellipse(X, Y + rad * 0.15, rad * 0.85, rad * 0.38, 0, 0, TWO_PI);
+          c.fill();
+          c.save();
+          c.translate(X, Y);
+          c.scale(1, 0.86);
+          drawCreatureCached(c, skin, 0, 0, rad, ang, t * 4.6 + id, 1, 1, this.dpr, t);
+          c.restore();
+          c.globalAlpha = 1;
+        },
+      });
+    }
+  }
+
+  /** Лодка построена целью главы 18: до неё её нет, после - стоит у причала дома. */
+  private collectBoat(items: Item[], cam: Camera, st: MapState, now: number) {
+    const z = cam.z;
+    const built = st.cur > 18 || (st.cur === 18 && liveGoalDone(18, "boat", st.live));
+    if (!built || z < 0.25 || (this.rev.get(0) ?? 0) < 0.9) return;
+    const b = BOAT_BERTHS[0];
+    const q = iso(b.x, b.y);
+    const X = q.x * z + cam.x;
+    const Y = q.y * z + cam.y;
+    if (X < -140 || X > this.W + 140 || Y < -140 || Y > this.H + 140) return;
+    const view = { id: 1, built: true, x: b.x, y: b.y, ang: b.ang, sang: b.ang, track: "idle", back: false, oar: 0, speed: 0, px: b.x, py: b.y, wakeAt: -1e9 } as unknown as BoatView;
+    const P = (x: number, y: number) => ({ X: (x - y) * ISO_X * z + cam.x, Y: (x + y) * ISO_Y * z + cam.y });
+    items.push({
+      y: q.y,
+      draw: () => {
+        drawBoatBack(this.ctx, P, z, view, now, 12);
+        drawBoatFront(this.ctx, P, z, view, now, 12);
+      },
+    });
+  }
+
   /** Дым, огонь, окна, флаги: поверх зданий, по точкам эффектов самих спрайтов. */
-  private drawFx(t: number, z: number) {
+  private drawFx(t: number, z: number, st: MapState) {
+    if (z < 0.25) return;
     const c = this.ctx;
     for (const f of this.fx) {
-      const fx = buildingFx(f.type, 1);
+      const fx = buildingFx(f.type, f.level);
       if (!fx.windows && !fx.fire && !fx.smoke && !fx.flags && !fx.lamps) continue;
       const a = clamp01(f.fade * 1.6);
       for (const w of fx.windows ?? []) this.glow(f.x + w.dx * z, f.y + w.dy * z, 26 * z, "255,214,120", (0.3 + 0.08 * Math.sin(t * 1.7 + f.id)) * a);
       for (const l of fx.lamps ?? []) this.glow(f.x + l.dx * z, f.y + l.dy * z, 30 * z, "255,214,120", 0.32 * a);
       for (const fi of fx.fire ?? []) this.glow(f.x + fi.dx * z, f.y + fi.dy * z, fi.r * 1.4 * z, "255,140,50", (0.45 + 0.12 * Math.sin(t * 9 + f.id) * Math.sin(t * 5.3)) * a);
       for (const s of fx.smoke ?? []) {
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < (st.fx > 1 ? 3 : 2); i++) {
           const ph = (t / 3.2 + i / 3 + f.id * 0.37) % 1;
           const al = Math.min(1, ph * 6) * (1 - ph) * 0.55 * a;
           c.fillStyle = `rgba(240,240,240,${al})`;
@@ -558,49 +1095,30 @@ export class CampaignWorldRenderer {
     }
   }
 
-  /** Туман войны: тёмная дымка и плывущие облака над ещё не открытыми островами; при открытии расходятся. */
-  private drawFog(cam: Camera, t: number) {
+  /** Туман: одна мягкая маска на весь мир (границы естественные) + дрейфующие облака над закрытыми островами. */
+  private drawFog(cam: Camera, t: number, st: MapState) {
     const c = this.ctx;
     const z = cam.z;
+    this.fog.update(this.rev);
+    this.fog.draw(c, cam);
     const tex = this.cloudTex();
-    for (const id of MAP_TERRITORIES) {
-      const k = this.rev.get(id) ?? 0;
+    for (const tt of TERRITORIES) {
+      const k = this.rev.get(tt.id) ?? 0;
       if (k >= 0.999) continue;
       const fog = 1 - k;
-      const R = TERRITORIES[id].rect;
-      const pad = 70;
-      const corners = [iso(R.x0 - pad, R.y0 - pad), iso(R.x1 + pad, R.y0 - pad), iso(R.x1 + pad, R.y1 + pad), iso(R.x0 - pad, R.y1 + pad)];
-      const sx = corners.map((p) => p.x * z + cam.x);
-      const sy = corners.map((p) => p.y * z + cam.y);
-      if (Math.max(...sx) < -40 || Math.min(...sx) > this.W + 40 || Math.max(...sy) < -40 || Math.min(...sy) > this.H + 40) continue;
-      c.beginPath();
-      corners.forEach((_, i) => (i ? c.lineTo(sx[i], sy[i] + 20 * z) : c.moveTo(sx[i], sy[i] + 20 * z)));
-      c.closePath();
-      c.fillStyle = `rgba(14,28,54,${0.55 * fog})`;
-      c.fill();
-      // облака
-      const mid = iso((R.x0 + R.x1) / 2, (R.y0 + R.y1) / 2);
-      const spreadX = ((R.x1 - R.x0) + (R.y1 - R.y0)) * ISO_X * 0.5;
-      const spreadY = ((R.x1 - R.x0) + (R.y1 - R.y0)) * ISO_Y * 0.5;
-      let seed = id * 7919 + 17;
-      const rnd = () => {
-        seed = (seed * 1664525 + 1013904223) >>> 0;
-        return seed / 4294967296;
-      };
-      const n = 15;
+      const mid = FogField.center(tt.id);
+      const X0 = mid.x * z + cam.x;
+      const Y0 = mid.y * z + cam.y;
+      if (X0 < -700 * z || X0 > this.W + 700 * z || Y0 < -400 * z || Y0 > this.H + 400 * z) continue;
+      const n = st.fx > 0 ? 6 : 3;
       for (let i = 0; i < n; i++) {
-        const ax = (rnd() * 2 - 1) * spreadX * 0.95;
-        const ay = (rnd() * 2 - 1) * spreadY * 0.95;
-        const rad = 130 + rnd() * 150;
-        const ph = rnd() * TWO_PI;
-        // при раскрытии облака расходятся от центра и тают
+        const ph = i * 1.7 + tt.id;
         const out = 1 + k * 1.6;
-        const X = (mid.x + ax * out + Math.sin(t * 0.07 + ph) * 55) * z + cam.x;
-        const Y = (mid.y + ay * out + Math.cos(t * 0.06 + ph) * 22) * z + cam.y;
-        const r = rad * z;
-        if (X + r < 0 || X - r > this.W || Y + r < 0 || Y - r > this.H) continue;
-        c.globalAlpha = Math.min(0.85, 0.9 * fog) * (0.7 + 0.3 * Math.sin(t * 0.4 + ph));
-        c.drawImage(tex, X - r, Y - r * 0.62, r * 2, r * 1.24);
+        const X = X0 + (Math.cos(ph) * 340 * out + Math.sin(t * 0.07 + ph) * 60) * z;
+        const Y = Y0 + (Math.sin(ph * 1.3) * 150 * out + Math.cos(t * 0.06 + ph) * 24) * z;
+        const r = (190 + (i % 3) * 50) * z;
+        c.globalAlpha = Math.min(0.8, 0.85 * fog) * (0.65 + 0.35 * Math.sin(t * 0.4 + ph));
+        c.drawImage(tex, X - r, Y - r * 0.6, r * 2, r * 1.2);
       }
       c.globalAlpha = 1;
     }
@@ -614,9 +1132,9 @@ export class CampaignWorldRenderer {
     const b = WORLD_BOUNDS;
     const w = b.x1 - b.x0;
     c.globalAlpha = 0.2;
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 10; i++) {
       const rad = 260 + (i % 4) * 90;
-      const x = b.x0 + ((i * 0.137 + 0.05 + t * (0.0036 + (i % 3) * 0.0009)) % 1.0) * w;
+      const x = b.x0 + ((i * 0.137 + 0.05 + t * (0.0024 + (i % 3) * 0.0006)) % 1.0) * w;
       const y = b.y0 + ((i * 0.31 + 0.1) % 1) * (b.y1 - b.y0);
       const X = x * z + cam.x;
       const Y = y * z + cam.y;
@@ -626,6 +1144,48 @@ export class CampaignWorldRenderer {
     }
     c.globalAlpha = 1;
   }
-}
 
-export { SITES };
+  /* ----------------------------------------------------- подземные сцены ---- */
+
+  /** Подземная изометрическая сцена (шахта, храм): пол и стены зоны, её предметы и противник сцены; без полной темноты, чтобы читалась. */
+  private drawScene(cam: Camera, now: number) {
+    const c = this.ctx;
+    const z = cam.z;
+    const st = this.state!;
+    const scene = this.scene!;
+    const world = this.world!;
+    const def = INTERIORS[SCENE_INTERIOR[scene]];
+    c.fillStyle = "#12141b";
+    c.fillRect(0, 0, this.W, this.H);
+    const P = (x: number, y: number) => ({ X: (x - y) * ISO_X * z + cam.x, Y: (x + y) * ISO_Y * z + cam.y });
+    drawMineFloor(c, P, z, world, def, now);
+    const items: Item[] = [];
+    const env = this.pieceEnv(cam, now);
+    for (const pc of zonePieces(world, def)) {
+      const X = (pc.x - pc.y) * ISO_X * z + cam.x;
+      const Y = (pc.x + pc.y) * ISO_Y * z + cam.y;
+      const m = pc.margin * z;
+      if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
+      items.push({ y: (pc.x + pc.y) * ISO_Y, draw: () => pc.draw(env) });
+    }
+    for (const pl of CHAPTER_PLACES) {
+      if (!pl.boss || pl.boss.scene !== scene) continue;
+      const state = bossState(pl.chapter, st.cur, pl.boss.kind, liveBossDone(pl.chapter, st.live));
+      if (state === "hidden") continue;
+      const q = iso(pl.boss.at[0], pl.boss.at[1]);
+      const X = q.x * z + cam.x;
+      const Y = q.y * z + cam.y;
+      const kind = pl.boss.kind;
+      items.push({ y: q.y + 1, draw: () => drawBossMini(c, { kind, X, Y, z, now, dpr: this.dpr, defeated: state === "defeated" }) });
+    }
+    items.sort((a, b) => a.y - b.y);
+    for (const it of items) it.draw();
+    for (const l of zoneLights(world, def)) {
+      const q = P(l.x, l.y);
+      if (q.X < -300 || q.X > this.W + 300 || q.Y < -300 || q.Y > this.H + 300) continue;
+      if (l.tint) tintGlow(c, q.X, q.Y, l.r, z, l.tint);
+    }
+    c.fillStyle = "rgba(10,14,28,0.28)";
+    c.fillRect(0, 0, this.W, this.H);
+  }
+}

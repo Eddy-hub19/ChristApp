@@ -81,6 +81,12 @@ import {
   TEMPLE_CROWN_POINT,
   TEMPLE_FINAL_LOOT,
   TEMPLE_GUARDIAN,
+  DIAMOND_GUARDIAN,
+  SECRET,
+  SECRET_KEY_TREE,
+  SECRET_KEY_FISH,
+  SECRET_KEY_ROCK,
+  SECRET_KEYS_ALL,
   TEMPLE_WARD_FIRST,
   TEMPLE_WARD_MASK,
   BOSS_SPAWN,
@@ -521,7 +527,7 @@ export interface Camp {
 export interface Beast {
   id: number;
   /** 0 лесной медведь, 1 король лисиц, 2 пещерный медведь. */
-  type: 0 | 1 | 2 | 3;
+  type: 0 | 1 | 2 | 3 | 4;
   x: number;
   y: number;
   hx: number;
@@ -659,6 +665,8 @@ export interface PersistedRoom {
   templeReserve?: Partial<Record<keyof typeof TEMPLE_FINAL_LOOT, number>>;
   /** Интерьерные зоны (шахта): [маска открытых участков, маска осмотренных точек] по зонам `INTERIORS`. Нет в старых сохранениях. */
   zn?: number[][];
+  /** Секретная ветка «Алмазные врата». Нет в старых сохранениях (там всё с нуля). */
+  secret?: { k: number; i: number; o?: number; m?: number; w?: number; c?: number; who?: string[]; r?: Partial<SecretState['r']> };
   smelt?: { q: number; p: number; d: number };
   /** Сюжетные флаги королевства (биты DIALOGS): диалог уже наступил. Нет в старых сохранениях. */
   lore?: number;
@@ -677,7 +685,34 @@ export interface PersistedRoom {
 }
 
 /** Подія для менеджера (збереження, нагороди), не для клієнта. */
-export type RoomSignal = { kind: 'built'; siteId: number } | { kind: 'chapter'; chapter: number };
+export type RoomSignal = { kind: 'built'; siteId: number } | { kind: 'chapter'; chapter: number } | { kind: 'secret' };
+
+/** Секретная ветка «Алмазные врата»: k - найденные ключи (биты), i - вставленные в гнёзда, o - врата открыты, m - врата осмотрены, w - хранитель побеждён, c - сундук вскрыт, who - получатели рубинов, r - награда на склад, ждущая места. */
+export interface SecretState {
+  k: number;
+  i: number;
+  o: boolean;
+  m: boolean;
+  w: boolean;
+  c: boolean;
+  who: string[];
+  r: { M: number; B: number; i: number; s: number };
+}
+export function cleanSecret(raw: PersistedRoom['secret']): SecretState {
+  const out = freshSecret();
+  if (!raw || typeof raw !== 'object') return out;
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.trunc(v)) : 0);
+  out.k = n(raw.k) & SECRET_KEYS_ALL;
+  out.i = n(raw.i) & out.k;
+  out.o = n(raw.o) === 1 && out.i === SECRET_KEYS_ALL;
+  out.m = n(raw.m) === 1 || out.k > 0 || out.o;
+  out.w = out.o && n(raw.w) === 1;
+  out.c = out.w && n(raw.c) === 1;
+  out.who = Array.isArray(raw.who) ? raw.who.filter((u): u is string => typeof u === 'string').slice(0, 4) : [];
+  for (const c of ['M', 'B', 'i', 's'] as const) out.r[c] = n(raw.r?.[c]) > 0 ? Math.min(n(raw.r?.[c]), SECRET.loot[c]) : 0;
+  return out;
+}
+export const freshSecret = (): SecretState => ({ k: 0, i: 0, o: false, m: false, w: false, c: false, who: [], r: { M: 0, B: 0, i: 0, s: 0 } });
 
 /** Подія світу для клієнта (йде в знімку `e`). */
 export type WorldEvent = (string | number)[];
@@ -961,6 +996,8 @@ export class KingdomRoom {
     room.templeGuardClear = p.templeGuardClear === true;
     room.zones = INTERIORS.map((d, i) => cleanZone(d, Array.isArray(p.zn) ? p.zn[i] : undefined));
     room.fort = Number.isInteger(p.fort) ? Math.max(0, p.fort!) & 15 : 0;
+    room.secret = cleanSecret(p.secret);
+    if (room.secret.o) room.zones[SECRET.sanctum][0] |= 2;
     room.setChapter(p.chapter);
     room.playLegacy = typeof p.play !== 'number';
     room.play = typeof p.play === 'number' && Number.isFinite(p.play) ? Math.max(0, Math.round(p.play)) : 0;
@@ -1253,7 +1290,8 @@ export class KingdomRoom {
       templeGuardClear: this.templeGuardClear || undefined,
       templeReserve: this.templeReserveTotal() > 0 ? { ...this.templeReserve } : undefined,
       mine: this.mineOpen ? 1 : undefined,
-      zn: this.zones.some((z) => z[0] !== 1 || z[1] !== 0) ? this.zones.slice(0, this.chapter >= 30 ? INTERIORS.length : 1).map((z) => [z[0], z[1]]) : undefined,
+      zn: this.zones.some((z) => z[0] !== 1 || z[1] !== 0) ? this.zones.slice(0, this.zoneCount()).map((z) => [z[0], z[1]]) : undefined,
+      secret: this.secretTouched() ? { k: this.secret.k, i: this.secret.i, o: this.secret.o ? 1 : 0, m: this.secret.m ? 1 : 0, w: this.secret.w ? 1 : 0, c: this.secret.c ? 1 : 0, who: [...this.secret.who], r: { ...this.secret.r } } : undefined,
       smelt: this.smelt.q || this.smelt.d ? { q: this.smelt.q, p: Math.round(this.smelt.p), d: this.smelt.d } : undefined,
       lore: this.lore || undefined,
       anc: this.ancientTouched() ? { t: this.anc.t, r: this.anc.r, g: this.anc.g, gp: this.anc.gp, d: [...this.anc.d], p: this.anc.p, x: this.anc.x, f: this.anc.f } : undefined,
@@ -1807,6 +1845,7 @@ export class KingdomRoom {
     if (p.chest) return 'carry';
     if (!manual && !p.auto) return 'none';
     if (T < p.gatherAt) return 'cooldown';
+    if (this.hitSecretObject(p, T)) return 'ok';
     if (p.carry.length >= this.capacity()) return 'cap';
     let best = -1;
     let bestD: number = C.gatherRange;
@@ -4499,7 +4538,14 @@ export class KingdomRoom {
   }
 
   private hookFish(p: Player): UseResult {
+    const cast = p.fish;
     p.fish = null;
+    if (cast && !(this.secret.k & SECRET_KEY_FISH) && Math.hypot(cast.x - SECRET.fish.x, cast.y - SECRET.fish.y) <= SECRET.fish.castR) {
+      // особое место на реке: удачная подсечка даёт ключ вместо рыбы (без случайности и без места в рюкзаке)
+      this.emit('Fx', this.slotIndex(p), 2);
+      this.giveKey(SECRET_KEY_FISH, this.slotIndex(p), SECRET.fish.x, SECRET.fish.y);
+      return 'ok';
+    }
     if (p.carry.length >= this.capacity()) {
       this.emit('Fm', this.slotIndex(p));
       return 'cap';
@@ -4554,6 +4600,7 @@ export class KingdomRoom {
       }
     }
     this.stepMush(T);
+    this.depositSecretReserve();
     if (!this.stats.arr && this.boats.some((b) => this.boatPassengers(b.id) > 0 && Math.hypot(b.x - BOAT_DOCK.x, b.y - BOAT_DOCK.y) <= FERRY.homeRange)) {
       this.stats.arr = 1;
       this.statsDirty = true;
@@ -5115,6 +5162,125 @@ export class KingdomRoom {
   private templeGuardClear = false;
   private templeReserve = { B: 0, i: 0, s: 0 };
   private guardianWards = 0;
+
+  // ---------------------------------------------------------------- секретная ветка «Алмазные врата»
+  secret: SecretState = freshSecret();
+  private secretHp: Record<number, number> = { [SECRET_KEY_TREE]: SECRET.tree.hp, [SECRET_KEY_ROCK]: SECRET.rock.hp };
+
+  private zoneCount(): number {
+    return this.chapter >= 30 || this.secret.o ? INTERIORS.length : 1;
+  }
+
+  private secretTouched(): boolean {
+    const s = this.secret;
+    return s.k > 0 || s.i > 0 || s.o || s.m || s.w || s.c || s.who.length > 0 || s.r.M + s.r.B + s.r.i + s.r.s > 0;
+  }
+
+  /** Состояние для клиента: [найденные ключи, вставленные, флаги: 1 врата открыты, 2 осмотрены, 4 хранитель побеждён, 8 сундук вскрыт]. */
+  secretRow(): number[] {
+    const s = this.secret;
+    return [s.k, s.i, (s.o ? 1 : 0) | (s.m ? 2 : 0) | (s.w ? 4 : 0) | (s.c ? 8 : 0)];
+  }
+
+  private emitSecret(extra = 0) {
+    this.dirty = true;
+    this.emit('Xg', ...this.secretRow(), extra);
+    this.signals.push({ kind: 'secret' });
+  }
+
+  /** Ключ найден (однократно, общий для королевства). */
+  private giveKey(bit: number, slot: number, x: number, y: number): boolean {
+    if (this.secret.k & bit) return false;
+    this.secret.k |= bit;
+    this.secret.m = true;
+    this.emit('Xk', slot, bit, Math.round(x), Math.round(y));
+    this.emitSecret();
+    return true;
+  }
+
+  /** Удар по древнему дереву или странному камню (часть автодобычи). Ключи не занимают место в рюкзаке. */
+  private hitSecretObject(p: Player, T: number): boolean {
+    for (const [bit, def, kind] of [[SECRET_KEY_TREE, SECRET.tree, 'tree'], [SECRET_KEY_ROCK, SECRET.rock, 'rock']] as const) {
+      if (this.secret.k & bit || TERRITORIES[def.territory].chapter > this.chapter) continue;
+      if (Math.hypot(def.x - p.x, def.y - p.y) - def.r > KINGDOM.player.gatherRange) continue;
+      p.gatherAt = T + this.gatherMs(kind);
+      const left = Math.max(0, (this.secretHp[bit] ?? def.hp) - 1);
+      this.secretHp[bit] = left;
+      this.emit('Xh', this.slotIndex(p), bit, left, def.hp);
+      this.posDirty = true;
+      if (left <= 0) this.giveKey(bit, this.slotIndex(p), def.x, def.y);
+      return true;
+    }
+    return false;
+  }
+
+  /** Врата: `look` (первый осмотр) и `put` (вставить следующий найденный ключ в гнездо). Всё проверяет сервер. */
+  secretAct(uid: string, op: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0 || p.boat || p.cart || p.flyUntil > 0 || interiorAt(p.x, p.y) >= 0) return 'bad';
+    if (this.chapter < TERRITORIES[SECRET.gate.territory].chapter) return 'locked';
+    if (Math.hypot(p.x - SECRET.gate.x, p.y - SECRET.gate.y) > SECRET.reach + SECRET.gate.r) return 'far';
+    const s = this.secret;
+    if (op === 'look') {
+      if (!s.m) {
+        s.m = true;
+        this.emitSecret(16);
+      }
+      return 'ok';
+    }
+    if (op !== 'put') return 'bad';
+    if (s.o) return 'ok';
+    const avail = s.k & ~s.i;
+    if (!avail) return 'locked';
+    const bit = avail & -avail;
+    s.i |= bit;
+    s.m = true;
+    if (s.i === SECRET_KEYS_ALL) {
+      s.o = true;
+      this.zones[SECRET.sanctum][0] |= 2;
+      this.refreshWalk();
+    }
+    this.emitSecret(bit);
+    return 'ok';
+  }
+
+  /** Сундук святилища после победы: награда выдаётся один раз (флаг ставится до любых начислений), склад пополняется с учётом места. */
+  private claimSecret(): UseResult {
+    const s = this.secret;
+    if (!s.w) return 'locked';
+    if (s.c) return 'ok';
+    s.c = true;
+    s.who = [...new Set(this.players.map((q) => q.uid).filter((u) => !!u))];
+    s.r = { M: SECRET.loot.M, B: SECRET.loot.B, i: SECRET.loot.i, s: SECRET.loot.s };
+    this.depositSecretReserve();
+    this.emit('Xr');
+    this.emitSecret();
+    return 'ok';
+  }
+
+  /** Часть награды, не влезшая на склад, ждёт места (сохраняется) и перекладывается по мере освобождения. */
+  private depositSecretReserve() {
+    const r = this.secret.r;
+    if (r.M + r.B + r.i + r.s <= 0) return;
+    let free = Math.max(0, this.storeCap() - this.storeTotal());
+    if (free <= 0) return;
+    for (const code of ['M', 'B', 'i', 's'] as const) {
+      const n = Math.min(free, r[code]);
+      if (!n) continue;
+      r[code] -= n;
+      free -= n;
+      this.setStore(code, (this.store[code] ?? 0) + n);
+    }
+    this.dirty = true;
+  }
+
+  private gcfg(b: Beast) {
+    return b.type === 4 ? DIAMOND_GUARDIAN : TEMPLE_GUARDIAN;
+  }
+
+  private guardianArena(b: Beast) {
+    return b.type === 4 ? SECRET.arena : TEMPLE_ARENA;
+  }
   private guardianCracks: { x: number; y: number; until: number; hit: Set<Player> }[] = [];
 
   private templeReserveTotal(): number {
@@ -5155,6 +5321,7 @@ export class KingdomRoom {
   private caveR(m: CaveMob): number {
     if (m.kind === 2) return ANCIENT.guards.golem.radius;
     if (m.kind === 3) return ANCIENT.guards.sentinel.radius;
+    if (m.kind === 6) return DIAMOND_GUARDIAN.crystal.radius;
     return m.kind === 1 ? CAVE_MOB.bat.radius : CAVE_MOB.rat.radius;
   }
 
@@ -5169,7 +5336,7 @@ export class KingdomRoom {
       const id = typeof arg === 'number' && Number.isInteger(arg) ? arg : -1;
       const def = INTERIORS[id];
       if (!def) return 'bad';
-      if (this.chapter < def.chapter || (def.needs === 'templeOpen' && !(this.anc.f & 2))) return 'locked';
+      if (this.chapter < def.chapter || (def.needs === 'templeOpen' && !(this.anc.f & 2)) || (def.needs === 'gateOpen' && !this.secret.o)) return 'locked';
       if (interiorAt(p.x, p.y) >= 0) return 'bad';
       if (p.boat || p.cart || p.flyUntil > 0) return 'locked';
       const E = def.entrance;
@@ -5211,6 +5378,10 @@ export class KingdomRoom {
       if (!this.zoneOpen(zone, pt.section)) return 'locked';
       if (Math.hypot(p.x - pt.x, p.y - pt.y) > pt.r + def.reach) return 'far';
       if ((this.zones[zone][1] >> id) & 1) return 'ok';
+      if (zone === SECRET.sanctum && pt.kind === 'chest') {
+        const claimed = this.claimSecret();
+        if (claimed !== 'ok') return claimed;
+      }
       if (zone === TEMPLE_ZONE && pt.kind === 'ward') return this.disableGuardianWard(id);
       if (zone === TEMPLE_ZONE && pt.kind === 'armor') {
         if (!p.templeArmor) {
@@ -5451,6 +5622,10 @@ export class KingdomRoom {
       return;
     }
     this.cave = this.cave.filter((x) => x !== m);
+    if (m.kind === 6) {
+      this.guardianWards &= ~(1 << m.mode);
+      this.emit('Xw', this.guardianWards);
+    }
     if (m.slot >= 0) this.caveBack[m.slot] = T + CAVE_MOB.respawnMs;
     this.emit('Ck', m.id, Math.round(m.x), Math.round(m.y), m.kind);
     this.dirty = true;
@@ -5477,12 +5652,14 @@ export class KingdomRoom {
 
   private beastRadius(b: Beast): number {
     if (b.type === 3) return TEMPLE_GUARDIAN.radius;
+    if (b.type === 4) return DIAMOND_GUARDIAN.radius;
     return b.type === 0 ? BEAR.radius : b.type === 2 ? CAVE_BEAR.radius : KING.radius;
   }
 
   /** Здоровье зверя: 0 лесной медведь, 1 король лисиц, 2 пещерный медведь (в соло по `hpSolo` каждого). */
   private beastMaxHp(type: number): number {
     if (type === 3) return Math.round(TEMPLE_GUARDIAN.hp * (this.solo ? SOLO.bossHpMul : 1));
+    if (type === 4) return Math.round(DIAMOND_GUARDIAN.hp * (this.solo ? SOLO.bossHpMul : 1));
     const C = type === 0 ? BEAR : type === 2 ? CAVE_BEAR : KING;
     return Math.max(1, Math.round(C.hp * (this.solo ? C.hpSolo : 1)));
   }
@@ -5490,11 +5667,11 @@ export class KingdomRoom {
   /** Попадание по зверю (меч или стрела). */
   private hitBeast(b: Beast, dmg: number, slot: number) {
     if (b.hp <= 0) return;
-    if (b.type === 3 && this.guardianWards) {
+    if (b.type >= 3 && this.guardianWards) {
       this.emit('Tb', b.id);
       return;
     }
-    const transition = b.type === 3 && b.phase < 3 ? (b.phase === 1 ? TEMPLE_GUARDIAN.shieldAt : TEMPLE_GUARDIAN.rageAt) : 0;
+    const transition = b.type >= 3 && b.phase < 3 ? (b.phase === 1 ? this.gcfg(b).shieldAt : this.gcfg(b).rageAt) : 0;
     b.hp = Math.max(Math.floor(b.maxHp * transition), b.hp - dmg);
     this.emit('Yh', slot, b.hp, dmg);
     if (transition && b.hp <= Math.floor(b.maxHp * transition)) this.enterGuardianPhase(b, this.time);
@@ -5505,12 +5682,15 @@ export class KingdomRoom {
     this.beast = null;
     this.foeShots = [];
     this.emit('Yk', b.type, Math.round(b.x), Math.round(b.y));
-    this.beasts |= 1 << b.type;
+    if (b.type === 4) {
+      this.secret.w = true;
+      this.emitSecret(32);
+    } else this.beasts |= 1 << b.type;
     this.dirty = true;
     this.statsDirty = true;
     if (b.type === 1) this.surrenderFortress();
     if (b.type === 2) this.caveBearDown();
-    if (b.type === 3) this.clearGuardian();
+    if (b.type >= 3) this.clearGuardian();
   }
 
   /** Король повержен: охрана сдаётся, все оставшиеся пленные свободны (ждут лодку), лисы больше не враги. */
@@ -5563,6 +5743,10 @@ export class KingdomRoom {
   }
 
   private trySpawnBeast(T: number) {
+    if (this.secret.o && !this.secret.w) {
+      if (this.players.some((p) => p.online && p.deadUntil <= 0 && insideRects(p.x, p.y, [SECRET.arena]))) this.spawnBeast(4, T);
+      return;
+    }
     if (this.chapter === 30 && !(this.beasts & TEMPLE_BOSS_BIT) && this.zoneOpen(TEMPLE_ZONE, 5)) {
       if (this.liveNear(BOSS_ARENA.x, BOSS_ARENA.y, BOSS_ARENA.r + 30).length) this.spawnBeast(3, T);
       return;
@@ -5576,11 +5760,11 @@ export class KingdomRoom {
     }
   }
 
-  private spawnBeast(type: 0 | 1 | 2 | 3, T: number) {
-    const home = type === 3 ? BOSS_SPAWN : type === 0 ? FOREST.cave : type === 2 ? CAVE_BEAR.home : FORT.arena;
+  private spawnBeast(type: 0 | 1 | 2 | 3 | 4, T: number) {
+    const home = type === 4 ? SECRET.spawn : type === 3 ? BOSS_SPAWN : type === 0 ? FOREST.cave : type === 2 ? CAVE_BEAR.home : FORT.arena;
     const maxHp = this.beastMaxHp(type);
     const b: Beast = { id: this.nextBeastId++, type, x: home.x, y: home.y, hx: home.x, hy: home.y, hp: maxHp, maxHp, phase: 1, face: Math.PI / 2, engaged: false, atk: null, gcd: T + (type === 0 ? BEAR.firstMs : type === 2 ? CAVE_BEAR.firstMs : KING.firstMs), cd: {}, chain: null };
-    if (type === 3) {
+    if (type >= 3) {
       b.gcd = T + 1800;
       b.cd.pattern = 0;
     } else if (type === 0) {
@@ -5594,7 +5778,7 @@ export class KingdomRoom {
     }
     this.beast = b;
     this.emit('Yw', type, Math.round(b.x), Math.round(b.y), maxHp);
-    this.beginAttack(b, 'roar', T, type === 0 ? BEAR.roarMs : type === 2 ? CAVE_BEAR.roarMs : type === 3 ? 1300 : KING.roarMs, 0, 0, 0);
+    this.beginAttack(b, 'roar', T, type === 0 ? BEAR.roarMs : type === 2 ? CAVE_BEAR.roarMs : type >= 3 ? 1300 : KING.roarMs, 0, 0, 0);
     this.dirty = true;
   }
 
@@ -5605,7 +5789,7 @@ export class KingdomRoom {
   private beginAttack(b: Beast, kind: BeastAtk['kind'], T: number, windup: number, ang: number, tx: number, ty: number, zones: { x: number; y: number }[] = []) {
     const code = { swipe: 0, charge: 1, slam: 2, roar: 3, summon: 4, shots: 5, traps: 6, slash: 7, dash: 8, rocks: 9, wave: 10 }[kind];
     b.atk = { kind, goAt: T + windup, until: T + windup, ang, tx, ty, zones, hit: [] };
-    b.face = b.type === 3 ? ang : ang || b.face;
+    b.face = b.type >= 3 ? ang : ang || b.face;
     this.emit('Ya', b.type, code, this.deg(b.face), windup);
   }
 
@@ -5627,7 +5811,7 @@ export class KingdomRoom {
       if (!this.beast) return;
     }
     const b = this.beast;
-    if (b.type === 3) {
+    if (b.type >= 3) {
       this.stepGuardian(b, dt, T);
       return;
     }
@@ -5732,11 +5916,22 @@ export class KingdomRoom {
     b.phase++;
     this.cancelBeast(b);
     this.emit('Tc');
-    this.emit('Yp', 3, b.phase);
+    this.emit('Yp', b.type, b.phase);
     this.beginAttack(b, 'roar', T, 1050, b.face, 0, 0);
     b.gcd = T + 1500;
     b.cd.pattern = 0;
     if (b.phase !== 2) return;
+    if (b.type === 4) {
+      const C = DIAMOND_GUARDIAN.crystal;
+      this.guardianWards = (1 << C.spots.length) - 1;
+      C.spots.forEach((q, i) => {
+        const hp = Math.max(1, Math.ceil(C.hp * (this.solo ? C.hpSolo : 1)));
+        this.cave.push({ id: this.nextGuardMobId++, slot: -4, kind: 6, x: q.x, y: q.y, hx: q.x, hy: q.y, hp, maxHp: hp, atkAt: 0, face: 0, mode: i, until: 0, tx: q.x, ty: q.y });
+      });
+      this.emit('Xw', this.guardianWards);
+      this.dirty = true;
+      return;
+    }
     this.guardianWards = TEMPLE_WARD_MASK;
     this.spawnStoneGuard(2, 8550, 1020, -3, T);
     this.spawnStoneGuard(3, 8820, 1130, -3, T);
@@ -5746,19 +5941,20 @@ export class KingdomRoom {
   private clearGuardian() {
     this.guardianWards = 0;
     this.guardianCracks = [];
-    for (const m of this.cave.filter((m) => m.slot === -3)) this.emit('Ck', m.id, m.x, m.y, m.kind);
-    this.cave = this.cave.filter((m) => m.slot !== -3);
+    for (const m of this.cave.filter((m) => m.slot === -3 || m.slot === -4)) this.emit('Ck', m.id, m.x, m.y, m.kind);
+    this.cave = this.cave.filter((m) => m.slot !== -3 && m.slot !== -4);
     this.emit('Tc');
   }
 
   private stepGuardian(b: Beast, dt: number, T: number) {
-    const C = TEMPLE_GUARDIAN;
-    const live = this.players.filter((p) => p.online && p.deadUntil <= 0 && insideRects(p.x, p.y, [TEMPLE_ARENA]));
+    const C = this.gcfg(b);
+    const arena = this.guardianArena(b);
+    const live = this.players.filter((p) => p.online && p.deadUntil <= 0 && insideRects(p.x, p.y, [arena]));
     if (!live.length) {
       this.clearGuardian();
       this.beast = null;
-      this.emit('Yr', 3);
-      this.emit('Yd', 3);
+      this.emit('Yr', b.type);
+      this.emit('Yd', b.type);
       return;
     }
     b.engaged = true;
@@ -5782,11 +5978,11 @@ export class KingdomRoom {
     b.face = ang;
     if (T >= b.gcd && this.chooseGuardianAttack(b, live, T, ang, d)) return;
     const step = Math.max(0, Math.min(d - 75, (b.phase === 3 ? C.rageSpeed : C.speed) * dt / 1000));
-    [b.x, b.y] = this.clampToBounds(b.x + Math.cos(ang) * step, b.y + Math.sin(ang) * step, TEMPLE_ARENA);
+    [b.x, b.y] = this.clampToBounds(b.x + Math.cos(ang) * step, b.y + Math.sin(ang) * step, arena);
   }
 
   private chooseGuardianAttack(b: Beast, live: Player[], T: number, ang: number, distance: number): boolean {
-    const C = TEMPLE_GUARDIAN;
+    const C = this.gcfg(b);
     const sequence = b.phase === 3 ? ['rocks', 'slash', 'traps', 'wave', 'slam'] as const : ['slash', 'slam', 'wave'] as const;
     const kind = sequence[b.cd.pattern % sequence.length];
     if ((kind === 'slash' || kind === 'slam') && distance > 110) return false;
@@ -5806,7 +6002,7 @@ export class KingdomRoom {
 
   private stepGuardianAttack(b: Beast, live: Player[], dt: number, T: number) {
     const a = b.atk!;
-    const C = TEMPLE_GUARDIAN;
+    const C = this.gcfg(b);
     if (T < a.goAt) return;
     if (a.kind === 'wave') {
       const outer = Math.min(C.wave.range, (T - a.goAt) * C.wave.speed / 1000 + C.wave.width);
@@ -8017,7 +8213,8 @@ export class KingdomRoom {
       apoth: this.apothRow(),
       gold: this.goldRows(),
       mo: this.mineOpen ? 1 : 0,
-      zn: this.zones.slice(0, this.chapter >= 30 ? INTERIORS.length : 1).map((z) => [z[0], z[1]]),
+      zn: this.zones.slice(0, this.zoneCount()).map((z) => [z[0], z[1]]),
+      sx: this.secretRow(),
       smelt: this.smeltRow(),
       hn: this.henRow(),
       an: this.ancRow(),
@@ -8090,8 +8287,8 @@ export class KingdomRoom {
 
   private guardianWelcomeFx(): WorldEvent[] | undefined {
     const b = this.beast;
-    if (b?.type !== 3) return undefined;
-    const C = TEMPLE_GUARDIAN;
+    if (!b || b.type < 3) return undefined;
+    const C = this.gcfg(b);
     const lines: WorldEvent[] = this.guardianCracks.map((q) => ['Tk', q.x, q.y, Math.max(0, q.until - this.time)]);
     const a = b.atk;
     if (!a) return lines;
@@ -8110,7 +8307,7 @@ export class KingdomRoom {
   private beastRow(): number[] {
     const b = this.beast!;
     const row = [b.id, b.type, Math.round(b.x), Math.round(b.y), Math.ceil(b.hp), b.maxHp, b.phase, this.deg(b.face), b.engaged ? 1 : 0];
-    if (b.type === 3) row.push(this.guardianWards);
+    if (b.type >= 3) row.push(this.guardianWards);
     return row;
   }
 
