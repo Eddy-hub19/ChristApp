@@ -4866,6 +4866,7 @@
       "ambient": "Ambience",
       "effects": "Game effects",
       "spatial": "Spatial audio",
+      "chat": "Message sound",
       "muteAll": "Mute all sounds",
       "on3": "On",
       "off3": "Off"

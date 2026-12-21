@@ -1241,6 +1241,8 @@ export class KingdomWorld {
   /** Свой режим показа: при «выключено» чужие индикаторы тоже не показываем. */
   showTyping = true;
   chatOther = 0;
+  /** Последнее чужое сообщение (для защиты звука от повторной доставки того же события). */
+  private lastIn: { slot: number; text: string; at: number } | null = null;
   popCapServer = 0;
   /** Стражники, здоровье строений обороны (-1 нет), осада и затемнение ночи (0..1, плавно). */
   guards: GuardView[] = [];
@@ -2792,7 +2794,13 @@ export class KingdomWorld {
         if (this.chat.length > 50) this.chat.shift();
         this.bubbles.set(slot, { text, until: now + 4000 });
         this.typing.delete(slot);
-        if (slot !== this.you) this.chatOther++;
+        if (slot !== this.you) {
+          const prev = this.lastIn;
+          const dup = !!prev && prev.slot === slot && prev.text === text && now - prev.at < 1000;
+          this.lastIn = { slot, text, at: now };
+          this.chatOther++;
+          if (!dup) this.onSfx?.("chatIn");
+        }
         break;
       }
       case "Kb": {
