@@ -173,6 +173,25 @@ function brownBuffer(c: AudioContext, sec: number, crackle: boolean): AudioBuffe
   return b;
 }
 
+/** Лёгкий огонь: тихое шипение и частые мелкие потрескивания (без низкого гула). */
+function fireBuffer(c: AudioContext, sec: number): AudioBuffer {
+  const b = c.createBuffer(1, Math.floor(c.sampleRate * sec), c.sampleRate);
+  const d = b.getChannelData(0);
+  let hiss = 0;
+  let pop = 0;
+  const decay = Math.exp(-1 / (c.sampleRate * 0.004));
+  for (let i = 0; i < d.length; i++) {
+    hiss += ((Math.random() * 2 - 1) * 0.05 - hiss) * 0.6;
+    if (Math.random() < 0.0016) pop = 0.25 + Math.random() * 0.55;
+    pop *= decay;
+    d[i] = hiss * 0.6 + pop * (Math.random() * 2 - 1);
+  }
+  // стык петли без щелчка
+  const fade = Math.floor(c.sampleRate * 0.02);
+  for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
+  return b;
+}
+
 /**
  * Петли и редкие звуки горного острова. Гул печи слышен рядом с работающей плавильней (громче при приближении), на самом острове
  * дует горный ветер, у входа в шахту падают капли и слышно эхо. Вызывается раз в кадр.
@@ -189,15 +208,15 @@ export class MountainSound {
     const bus = synthBus();
     if (!bus) return null;
     const { c } = bus;
-    if (!this.bufs || this.bufs.c !== c) this.bufs = { c, furnace: brownBuffer(c, 3, true), wind: brownBuffer(c, 4, false) };
+    if (!this.bufs || this.bufs.c !== c) this.bufs = { c, furnace: fireBuffer(c, 4), wind: brownBuffer(c, 4, false) };
     const src = c.createBufferSource();
     const gain = c.createGain();
     const pan = c.createStereoPanner();
     const f = c.createBiquadFilter();
     src.buffer = kind === "furnace" ? this.bufs.furnace : this.bufs.wind;
     src.loop = true;
-    f.type = kind === "furnace" ? "lowpass" : "bandpass";
-    f.frequency.value = kind === "furnace" ? 1400 : 520;
+    f.type = kind === "furnace" ? "highpass" : "bandpass";
+    f.frequency.value = kind === "furnace" ? 700 : 520;
     f.Q.value = kind === "furnace" ? 0.7 : 0.4;
     gain.gain.value = 0;
     src.connect(f).connect(gain).connect(pan).connect(bus.out);
@@ -233,10 +252,10 @@ export class MountainSound {
     // печь: гул и потрескивание, пока идёт плавка
     const s = SITES[SMELTER_SITE];
     const mix = spatialMix(me, s, 600);
-    // огонь в печи горит всегда, когда плавильня построена: тише в простое, громче при плавке
-    if (w.sites[SMELTER_SITE]?.built && mix.gain > 0.01) {
+    // лёгкий огонь слышен только пока что-то плавится
+    if (w.sites[SMELTER_SITE]?.built && w.smelting() && mix.gain > 0.01) {
       this.furnace ??= this.start("furnace");
-      if (this.furnace) this.drive(this.furnace, (w.smelting() ? 0.55 : 0.3) * mix.gain, mix.pan);
+      if (this.furnace) this.drive(this.furnace, 0.5 * mix.gain, mix.pan);
     } else if (this.furnace) {
       this.stop(this.furnace);
       this.furnace = null;
