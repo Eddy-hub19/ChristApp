@@ -282,6 +282,6 @@ export function playSynth(draw: (c: AudioContext, out: AudioNode) => void, volum
 }
 
 /** Шина эффектов для долгих синтезированных звуков (костёр): контекст и выход, пока звук включён. */
-export function synthBus(): { c: AudioContext; out: AudioNode } | null {
-  return engine && audioReady() && soundSettings().effects ? { c: engine.c, out: engine.effects } : null;
+export function synthBus(channel: Channel = "effects"): { c: AudioContext; out: AudioNode } | null {
+  return engine && audioReady() && soundSettings()[channel] ? { c: engine.c, out: engine[channel] } : null;
 }

@@ -1,3 +1,4 @@
+import { KingdomWeather, type SavedWeather } from './kingdom.weather';
 import { CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
 import { FOREST_TRAIL } from './kingdom.map';
@@ -655,6 +656,7 @@ export interface PersistedRoom {
   beasts?: number;
   fort?: number;
   /** Костры: [id, x, y, мс топлива, горит, казан, рецепт (-1), мс варки, готовые блюда, потраченные ингредиенты]. Нет в старых сохранениях. */
+  weather?: SavedWeather;
   bellLeft?: number;
   benches?: Bench[];
   camps?: (number | string)[][];
@@ -966,6 +968,7 @@ export class KingdomRoom {
     this.mode = mode === 'solo' ? 'solo' : 'coop';
     this.seed = seed;
     this.map = generateMap(seed);
+    this.weather = new KingdomWeather(seed);
     this.res = this.map.nodes.map((n) => nodeMax(n.kind));
     this.regenAt = this.map.nodes.map(() => 0);
     this.sites = SITES.map(() => ({ have: {}, built: false, level: 0, stock: 0 }));
@@ -1234,6 +1237,7 @@ export class KingdomRoom {
     }
     // місткість могла впасти (рюкзак повинен вміщатись)
     for (const pl of room.players) pl.carry.length = Math.min(pl.carry.length, room.capacity());
+    room.weather.restore(p.weather, room.clock());
     if (typeof p.bellLeft === 'number' && Number.isFinite(p.bellLeft)) {
       room.bellReadyAt = Math.min(BELL_COOLDOWN, Math.max(0, p.bellLeft));
     }
@@ -1299,6 +1303,7 @@ export class KingdomRoom {
       clues: this.clues || undefined,
       foxCleared: this.foxCleared || undefined,
       beasts: this.beasts || undefined,
+      weather: this.weather.save(this.clock()),
       bellLeft: Math.max(0, this.bellReadyAt - this.time) || undefined,
       benches: this.benches.length ? this.benches.map(b => b.slice() as Bench) : undefined,
       camps: this.camps.length ? this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.fuel), c.lit ? 1 : 0, c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join(''), c.cook ? c.cook.spent.join('') : '']) : undefined,
@@ -1755,6 +1760,13 @@ export class KingdomRoom {
     this.stepFoeShots(dt, T);
     this.stepFort();
     this.stepCamps(dt, T);
+    const weather = this.weather.step(this.clock());
+    if (weather?.kind === 'change') {
+      this.dirty = true;
+      this.emit('Qw', ...weather.row);
+    } else if (weather?.kind === 'lightning') {
+      this.emit('Qf', weather.at, weather.variant);
+    }
     this.stepApoth(dt, T);
     this.stepSmelter(dt, T);
     this.depositTempleReserve();
@@ -5006,6 +5018,7 @@ export class KingdomRoom {
     return true;
   }
 
+  private readonly weather: KingdomWeather;
   private bellReadyAt = 0;
 
   private ringBell(p: Player): UseResult {
@@ -8375,6 +8388,7 @@ export class KingdomRoom {
       fort: this.fort,
       bs: this.beast ? this.beastRow() : null,
       cm: this.cave.map((m) => [m.id, m.kind, Math.round(m.x), Math.round(m.y), Math.ceil(m.hp), this.deg(m.face), m.mode]),
+      weather: this.weather.view(this.clock()),
       bellReadyAt: this.bellReadyAt || undefined,
       benches: this.benches,
       camps: this.campRows(),

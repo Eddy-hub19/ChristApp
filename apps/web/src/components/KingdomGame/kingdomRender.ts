@@ -9,6 +9,7 @@ import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank
 import { cartLamps, drawCart } from "./kingdomCart";
 import { drawChestCarried, drawChestOnGround } from "./kingdomChest";
 import { chestHop, chestLid } from "./kingdomStashLogic";
+import { KingdomWeatherFx } from "./kingdomWeather";
 import { drawHallBell } from "./kingdomBell";
 import { BENCH, benchSprite } from "./kingdomBench";
 import { drawTorch } from "./kingdomTorch";
@@ -109,6 +110,7 @@ const OWN_NIGHT = new Set<BuildingType>(["house", "armory", "apothecary", "smelt
 const GLOW_TEX = new Map<string, HTMLCanvasElement>();
 
 export interface RenderOpts {
+  flashes?: boolean;
   quality?: GraphicsQuality;
   /** Подсказка-цель: показывать стрелку к следующей цели. */
   hint: boolean;
@@ -552,12 +554,16 @@ export class KingdomRenderer {
     const anc = ancientVisible(world);
     if (anc) ancientFog(c, this.pointer, this.zoom, this.W, this.H, decorNow, world.nightK);
     this.night(world, now);
+    const sky = this.weatherFx.tint(c, world, now, this.W, this.H, opts.flashes !== false);
     for (const l of this.lights) l();
+    this.particles += this.weatherFx.rain(c, world, decorNow, this.W, this.H, this.quality, sky, this.cam.sx, this.cam.sy, this.zoom);
     if (anc) ancientFlies(c, this.pointer, this.zoom, this.W, this.H, decorNow, world.nightK);
     if (opts.hint) this.hint(world, now);
     this.cw = null;
     this.ca = null;
   }
+
+  private readonly weatherFx = new KingdomWeatherFx();
 
   private zoneWas = -1;
   private zonePcs: Piece[] = [];

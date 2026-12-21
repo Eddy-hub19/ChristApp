@@ -66,7 +66,11 @@ function visibleKeys(): string[] {
     for (let i = 1; i <= d.lines; i++) keys.push(`dialogs.${d.key}.${i}`);
   }
   for (const k of ["storyDialog.title", "storyDialog.next", "storyDialog.done", "done.story26", "done.story27", "story.clue20", "toast.beastWake2", "toast.beastDown2", "toast.beastPhaseCave", "toast.zoneEnter", "toast.zoneExit", "toast.sectionOpen", "toast.mineOpened", "hud.boss.cave", "hud.zone.enter", "hud.zone.exit", "hud.zone.inspect", ...INTERIORS[0].points.map((p) => `interior.mine.point${p.id}`), ...INTERIORS[0].sections.map((s) => `interior.mine.section${s.id}`), "townhall.build", "townhall.locked", "townhall.tab.overview", "townhall.tab.treasury", "townhall.tab.diplomacy", "townhall.tab.trade"]) keys.push(k);
-  keys.push(...HEN_KEYS, ...ANCIENT_KEYS);
+  keys.push(...HEN_KEYS, ...ANCIENT_KEYS,
+    ...["craft", "owned", "on", "off"].map(k => `torch.${k}`),
+    ...["build", "rotate", "place", "placeCost", "cancel", "stand", "sit", "move", "remove", "errors.closed", "errors.held", "errors.far"].map(k => `bench.${k}`),
+    ...["ring", "cooldown", "notification"].map(k => `bell.${k}`),
+    ...["1", "2", "3", "flashes"].map(k => `weather.${k}`));
   for (const r of STORE_RES) keys.push(`res.${r.code}`);
   for (const k of TOOL_KEYS) keys.push(`tool.${k}`);
   for (const d of INTERIORS) {

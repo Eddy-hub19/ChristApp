@@ -4683,6 +4683,12 @@
       "cooldown": "Bell is resting",
       "notification": "{name} is ringing the town hall bell"
     },
+    "weather": {
+      "1": "Cloudy",
+      "2": "Rain",
+      "3": "Thunderstorm",
+      "flashes": "{state} · Lightning flashes"
+    },
     "use": {
       "tool": "You need a better tool",
       "bad": "Can't do that now",

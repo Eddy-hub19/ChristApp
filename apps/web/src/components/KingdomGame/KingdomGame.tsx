@@ -59,6 +59,8 @@ import KingdomCampaignMap from "./campaign/KingdomCampaignMap";
 import { snapshotOfWorld, type CampaignSnapshot } from "./campaign/campaignData";
 import { KingdomStashHost, type StashApi } from "./KingdomStash";
 import { playGearAt } from "./kingdomChestSound";
+import { readWeatherFlashes, storeWeatherFlashes } from "./kingdomWeather";
+import { WeatherSound } from "./kingdomWeatherSound";
 import { BENCH } from "./kingdomBench";
 import KingdomCampPanel from "./KingdomCampPanel";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
@@ -110,6 +112,7 @@ interface Hud {
   freeMode: number;
   /** Костёр рядом (id или 0) и можно ли построить новый: "" не показывать, ok, poor (нет ресурсов), cap (предел). */
   torch: { owned: boolean; on: boolean };
+  weather: number;
   bell: ReturnType<KingdomWorld["bellAction"]>;
   bench: ReturnType<KingdomWorld["benchActions"]>;
   campNear: number;
@@ -175,7 +178,7 @@ interface Hud {
 }
 
 const HUD0: Hud = {
-  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, bell: null, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -256,7 +259,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const wingsOn = w.vip && !!me?.wings && me.hp > 0;
   const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit && !w.carriedChest };
   const farm = { near: w.farmNear(), tool: w.farm.tool, crop: w.farm.crop, hold: w.farm.hold, blocked: w.farm.blocked, seeds: w.carriedOf("e"), water: w.carriedOf("q"), gt: w.gtools, herbs: w.chapter >= HERB.unlockChapter };
-  return { farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, bell: w.bellAction(now), bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  return { farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, weather: w.myZone < 0 ? w.weather[0] : 0, bell: w.bellAction(now), bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -338,6 +341,23 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const changeMix = (change: Partial<SoundSettings>) => setMix({ ...updateSound(change) });
   const [graphics, setGraphics] = useState<GraphicsMode>(readGraphics);
   const graphicsRef = useRef(graphics);
+  const [weatherFlashes, setWeatherFlashes] = useState(true);
+  const weatherFlashesRef = useRef(true);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const reduceMotionRef = useRef(false);
+  useEffect(() => {
+    const enabled = readWeatherFlashes();
+    weatherFlashesRef.current = enabled;
+    setWeatherFlashes(enabled);
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => {
+      reduceMotionRef.current = motion.matches;
+      setReduceMotion(motion.matches);
+    };
+    update();
+    motion.addEventListener("change", update);
+    return () => motion.removeEventListener("change", update);
+  }, []);
   const diagnosticsRef = useRef<HTMLPreElement | null>(null);
   const [diagnostics] = useState(diagnosticsEnabled);
   const [traffic] = useState(() => diagnostics ? new KingdomTraffic() : undefined);
@@ -935,6 +955,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     fit();
     window.addEventListener("resize", fit);
     const ambience = new KingdomAmbience();
+    const weatherSound = new WeatherSound();
     const campSound = new CampSound();
     const mountainSound = new MountainSound();
     const ancientSound = new AncientSound();
@@ -967,13 +988,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (now - lastAudio >= 80) {
         lastAudio = now;
         ambience.update(w, now);
+        weatherSound.update(w, now);
         campSound.update(w, now);
         mountainSound.update(w, now);
         ancientSound.update(w, now);
         henSound.update(w, now);
         secretSound.update(w, now);
       }
-      renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality] });
+      renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality], flashes: weatherFlashesRef.current && !reduceMotionRef.current });
       if (now - lastHud >= 200) {
         lastHud = now;
         const next = hudOf(w, now);
@@ -1017,6 +1039,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisible);
       ambience.dispose();
+      weatherSound.dispose();
       campSound.dispose();
       mountainSound.dispose();
       ancientSound.dispose();
@@ -1868,6 +1891,19 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           >
             <Pickaxe size={17} />
           </button>
+          {hud.weather > 0 ? (
+            <button type="button" className={styles.hudBtn} disabled={reduceMotion} aria-pressed={weatherFlashes && !reduceMotion}
+              onPointerDown={e => e.stopPropagation()} onClick={() => {
+                const enabled = !weatherFlashesRef.current;
+                weatherFlashesRef.current = enabled;
+                setWeatherFlashes(enabled);
+                storeWeatherFlashes(enabled);
+              }}
+              aria-label={t("weather.flashes", { state: t(`weather.${hud.weather}`) })}
+              title={t("weather.flashes", { state: t(`weather.${hud.weather}`) })}>
+              <span aria-hidden>{["", "☁️", "🌧️", "⛈️"][hud.weather]}</span>
+            </button>
+          ) : null}
           {hud.bench?.unlocked && !hud.bench.seated && !hud.bench.placement ? (
             <button type="button" className={styles.hudBtn} disabled={!hud.bench.build}
               onPointerDown={e => e.stopPropagation()} onClick={() => startBenchPlacement(0)}

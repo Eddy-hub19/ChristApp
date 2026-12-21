@@ -1,3 +1,4 @@
+import { type WeatherRow } from "./kingdomWeather";
 import { BELL_COOLDOWN, playBellAt } from "./kingdomBell";
 import { BENCH, type BenchPlacement, type BenchView } from "./kingdomBench";
 import type { Sfx } from "./kingdomSound";
@@ -62,6 +63,7 @@ import {
   popCapOf,
   POP,
   walkRects,
+  insideRects,
   moveFlying,
   INTERIORS,
   TEMPLE_ZONE,
@@ -260,6 +262,7 @@ export interface WelcomeMsg {
   beasts?: number;
   fort?: number;
   bs?: number[] | null;
+  weather?: WeatherRow;
   bellReadyAt?: number;
   benches?: [number, number, number, number][];
   camps?: (number | string)[][];
@@ -854,6 +857,9 @@ export class KingdomWorld {
   fort = 0;
   beast: BeastView | null = null;
   /** Костры королевства и предпросмотр места постройки (перед своей овечкой). */
+  weather: WeatherRow = [0, 0, 0, 0];
+  lightningAt = -Infinity;
+  thunderVariant = 0;
   bellAt = -Infinity;
   bellReadyAt = 0;
   benches: BenchView[] = [];
@@ -1322,6 +1328,7 @@ export class KingdomWorld {
     this.guardianCracks = [];
     this.guardianRocks = [];
     for (const event of w.guardianFx ?? []) this.applyEvent(event, now);
+    if (w.weather) this.weather = w.weather;
     this.bellReadyAt = w.bellReadyAt ?? 0;
     this.benches = (w.benches ?? []).map(([id, x, y, rotation]) => ({ id, x, y, rotation }));
     if (w.camps) this.applyCamps(w.camps, now);
@@ -1977,6 +1984,10 @@ export class KingdomWorld {
   campCooking(c: CampView, now: number): boolean {
     const rc = RECIPES[c.recipe];
     return !!rc && c.lit && this.campFuel(c, now) > 0 && (!rc.needsPot || c.pot);
+  }
+
+  weatherGroundAt(x: number, y: number) {
+    return insideRects(x, y, this.walk);
   }
 
   bellAction(now: number) {
@@ -2912,6 +2923,15 @@ export class KingdomWorld {
         this.onNote?.({ kind: "dishTaken", n: e[2] as number });
         break;
       }
+      case "Qw":
+        if (Number(e[3]) >= this.weather[2]) this.weather = [Number(e[1]), Number(e[2]), Number(e[3]), Number(e[4])];
+        break;
+      case "Qf":
+        if (Number(e[1]) > this.lightningAt) {
+          this.lightningAt = Number(e[1]);
+          this.thunderVariant = Number(e[2]);
+        }
+        break;
       case "Ql": {
         const at = Number(e[2]);
         if (at <= this.bellAt) break;
