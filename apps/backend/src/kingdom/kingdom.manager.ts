@@ -259,7 +259,12 @@ export class KingdomManager {
   /** Достать/убрать меч. */
   equip(connKey: string, armed?: unknown) {
     const c = this.byConn.get(connKey);
-    if (c) c.live.room.setArmed(c.uid, typeof armed === 'boolean' ? armed : undefined);
+    if (!c) return;
+    if (Array.isArray(armed) && armed[0] === 'torch') {
+      if (typeof armed[1] === 'boolean') c.live.room.setTorch(c.uid, armed[1]);
+      return;
+    }
+    c.live.room.setArmed(c.uid, typeof armed === 'boolean' ? armed : undefined);
   }
 
   /** Змах мечем. */

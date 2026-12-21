@@ -1,3 +1,6 @@
+import { type WeatherRow } from "./kingdomWeather";
+import { BELL_COOLDOWN, playBellAt } from "./kingdomBell";
+import { BENCH, type BenchPlacement, type BenchView } from "./kingdomBench";
 import type { Sfx } from "./kingdomSound";
 import type { BeastSfx } from "./kingdomBeastSound";
 import type { MountainSfx } from "./kingdomMountainSound";
@@ -60,6 +63,7 @@ import {
   popCapOf,
   POP,
   walkRects,
+  insideRects,
   moveFlying,
   INTERIORS,
   TEMPLE_ZONE,
@@ -258,6 +262,9 @@ export interface WelcomeMsg {
   beasts?: number;
   fort?: number;
   bs?: number[] | null;
+  weather?: WeatherRow;
+  bellReadyAt?: number;
+  benches?: [number, number, number, number][];
   camps?: (number | string)[][];
   beds?: number[][];
   gt?: number;
@@ -395,6 +402,9 @@ export interface PlayerView {
   /** Удар по щиту: до какого момента показываем отдачу. */
   blockAt: number;
   /** Костёр, у которого сидит овечка (id), 0 - не сидит. */
+  hasTorch: boolean;
+  torch: boolean;
+  torchVisible: boolean;
   sit: number;
   /** Крылья надеты / в полёте; когда взлёт и посадка начались (мс клиента) - для плавной анимации. */
   wings: boolean;
@@ -659,7 +669,7 @@ export interface CaptiveInfo {
 
 export const MAX_HP = 10;
 
-export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "river" } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" } | { kind: "newResident"; kid: boolean } | { kind: "grownUp" }
+export type Note = { kind: "bell"; name: string } | { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "river" } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" } | { kind: "newResident"; kid: boolean } | { kind: "grownUp" }
   | { kind: "grabbed"; id: number; lair: number }
   | { kind: "grabStopped" }
   | { kind: "delivered"; id: number; lair: number }
@@ -847,6 +857,13 @@ export class KingdomWorld {
   fort = 0;
   beast: BeastView | null = null;
   /** Костры королевства и предпросмотр места постройки (перед своей овечкой). */
+  weather: WeatherRow = [0, 0, 0, 0];
+  lightningAt = -Infinity;
+  thunderVariant = 0;
+  bellAt = -Infinity;
+  bellReadyAt = 0;
+  benches: BenchView[] = [];
+  benchPlacement: BenchPlacement | null = null;
   camps: CampView[] = [];
   campGhost: { x: number; y: number; ok: boolean } | null = null;
   foeShots = new Map<number, FoeShotView>();
@@ -1311,6 +1328,9 @@ export class KingdomWorld {
     this.guardianCracks = [];
     this.guardianRocks = [];
     for (const event of w.guardianFx ?? []) this.applyEvent(event, now);
+    if (w.weather) this.weather = w.weather;
+    this.bellReadyAt = w.bellReadyAt ?? 0;
+    this.benches = (w.benches ?? []).map(([id, x, y, rotation]) => ({ id, x, y, rotation }));
     if (w.camps) this.applyCamps(w.camps, now);
     this.gtools = w.gt ?? 0;
     (w.beds ?? []).slice(0, GARDEN.beds).forEach((b, i) => (this.beds[i] = { c: b[0] ?? 0, soil: b[1] ?? 0, g: b[2] ?? 0, u: 0, w: b[3] ?? 0 }));
@@ -1726,7 +1746,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, templeArmor: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, templeArmor: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, hasTorch: false, torch: false, torchVisible: false, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -1825,6 +1845,9 @@ export class KingdomWorld {
     const stance = Number(r[13] ?? 0);
     p.weapon = stance & 1 ? 1 : 0;
     p.guard = (stance & 2) !== 0;
+    p.hasTorch = (stance & 512) !== 0;
+    p.torch = (stance & 1024) !== 0;
+    p.torchVisible = (stance & 2048) !== 0;
     p.templeArmor = (stance & 256) !== 0;
     p.wings = (stance & 64) !== 0;
     this.setFlying(p, (stance & 128) !== 0, this.lastNow);
@@ -1832,8 +1855,10 @@ export class KingdomWorld {
     p.hasShield = (stance & 8) !== 0;
     if (slot !== this.you || this.lastNow - this.autoAt > 1000) p.auto = (stance & 16) === 0;
     p.arrows = Number(r[14] ?? 0);
-    if (slot === this.you && this.inputPw > 0) p.sit = 0;
-    else if (stance & 32) p.sit = p.sit || 1;
+    const benchSeat = Number(r[15] ?? 0);
+    const satOnBench = benchSeat < 0 && p.sit !== benchSeat;
+    if (slot === this.you && this.inputPw > 0 && !satOnBench) p.sit = 0;
+    else if (stance & 32) p.sit = benchSeat || (p.sit > 0 ? p.sit : 1);
     else p.sit = 0;
     const cartRole = Number(r[11] ?? 0);
     const changedCartSeat = p.cart !== cartRole;
@@ -1844,7 +1869,7 @@ export class KingdomWorld {
       p.ty = y;
       p.srvStill = !moving;
       if (p.boat === 1 && (changedSeat || st === null)) this.boatAng = p.ang;
-      if (st === null || p.stunned || changedCartSeat || changedSeat) {
+      if (st === null || p.stunned || changedCartSeat || changedSeat || satOnBench) {
         p.x = x;
         p.y = y;
       } else if (Math.hypot(x - p.x, y - p.y) > SNAP_DIST) {
@@ -1959,6 +1984,28 @@ export class KingdomWorld {
   campCooking(c: CampView, now: number): boolean {
     const rc = RECIPES[c.recipe];
     return !!rc && c.lit && this.campFuel(c, now) > 0 && (!rc.needsPot || c.pot);
+  }
+
+  weatherGroundAt(x: number, y: number) {
+    return insideRects(x, y, this.walk);
+  }
+
+  bellAction(now: number) {
+    const p = this.me, site = SITES[TOWNHALL_SITE];
+    if (!p?.online || p.hp <= 0 || p.boat || p.cart || p.flying || this.myZone >= 0 || !this.sites[TOWNHALL_SITE]?.built) return null;
+    if (Math.hypot(p.x - site.x, p.y - site.y) > reachOf(site) + 20) return null;
+    return { ready: this.srvNow(now) >= this.bellReadyAt };
+  }
+
+  benchActions() {
+    const p = this.me;
+    if (!p?.online || p.hp <= 0 || p.boat || p.cart || p.flying || this.myZone >= 0) return null;
+    const near = this.benches.find(b => Math.hypot(p.x - b.x, p.y - b.y) <= BENCH.reach);
+    const seated = p.sit < 0;
+    const free = !!near && !this.players.some(q => q?.online && q.sit === -near.id);
+    const unlocked = this.sites[SITES.findIndex(s => s.type === "sawmill")]?.built ?? false;
+    const build = unlocked && !p.sit && this.benches.length < BENCH.max && (this.store.w ?? 0) >= BENCH.cost;
+    return { near: near?.id ?? 0, seated, free, unlocked, build, placement: this.benchPlacement };
   }
 
   private campNearId = 0;
@@ -2876,9 +2923,43 @@ export class KingdomWorld {
         this.onNote?.({ kind: "dishTaken", n: e[2] as number });
         break;
       }
+      case "Qw":
+        if (Number(e[3]) >= this.weather[2]) this.weather = [Number(e[1]), Number(e[2]), Number(e[3]), Number(e[4])];
+        break;
+      case "Qf":
+        if (Number(e[1]) > this.lightningAt) {
+          this.lightningAt = Number(e[1]);
+          this.thunderVariant = Number(e[2]);
+        }
+        break;
+      case "Ql": {
+        const at = Number(e[2]);
+        if (at <= this.bellAt) break;
+        this.bellAt = at;
+        this.bellReadyAt = at + BELL_COOLDOWN;
+        playBellAt(this);
+        if (e[1] !== this.you) this.onNote?.({ kind: "bell", name: this.players[Number(e[1])]?.name ?? "" });
+        break;
+      }
+      case "Qb": {
+        const [id, x, y, rotation] = e.slice(1, 5).map(Number);
+        this.benches = [...this.benches.filter(b => b.id !== id), { id, x, y, rotation }];
+        if (e[5] === this.you) this.benchPlacement = null;
+        this.onCampSfx?.("campWood", x, y);
+        break;
+      }
+      case "Qr": {
+        const b = this.benches.find(b => b.id === e[1]);
+        if (b) this.onCampSfx?.("campWood", b.x, b.y);
+        this.benches = this.benches.filter(b => b.id !== e[1]);
+        break;
+      }
       case "Ks": {
         const p = this.players[e[1] as number];
-        if (p) p.sit = e[2] as number;
+        if (p) {
+          p.sit = e[2] as number;
+          if (p.sit < 0) this.onCampSfx?.("campWood", p.tx, p.ty);
+        }
         break;
       }
       case "Ku": {

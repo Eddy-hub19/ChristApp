@@ -315,19 +315,11 @@ export function drawTownhall(): { sprite: Sprite; fx: BuildingFx } {
   // колокольные проёмы над часами
   for (const f of [TL, TR]) {
     g.fillStyle = "#2b2219";
-    archPath(g, f, 0.32, 0.68, 50, 59.5);
-    g.fill();
-    g.fillStyle = "#e0b84a";
-    const [bx, byy] = f(0.5, 54.4);
-    g.beginPath();
-    g.moveTo(bx - 2.4, byy + 2.4);
-    g.quadraticCurveTo(bx - 2.4, byy - 2, bx, byy - 2.6);
-    g.quadraticCurveTo(bx + 2.4, byy - 2, bx + 2.4, byy + 2.4);
-    g.closePath();
+    archPath(g, f, 0.21, 0.79, 48, 60.8);
     g.fill();
     g.strokeStyle = "rgba(60,50,38,0.6)";
     g.lineWidth = 1;
-    archPath(g, f, 0.32, 0.68, 50, 59.5);
+    archPath(g, f, 0.21, 0.79, 48, 60.8);
     g.stroke();
   }
   // циферблаты: центр и радиус те же, что у drawTownhallLive (стрелки)

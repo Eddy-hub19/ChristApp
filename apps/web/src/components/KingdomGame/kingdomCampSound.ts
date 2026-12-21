@@ -1,6 +1,6 @@
 /** Звуки костра и казана: синтез на Web Audio (без файлов), позиционные. Треск и кипение - петли у двух ближайших костров. */
 import { spatialMix } from "./kingdomAmbience";
-import { playSynth, synthBus, trackAmbientSource } from "./kingdomSound";
+import { playSynth, soundSettings, synthBus, trackAmbientSource } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
 
 export type CampSfx = "campLight" | "campOut" | "campWood" | "campDone";
@@ -125,6 +125,7 @@ interface Loop {
 /** Петли: треск у горящих костров и кипение над варящимися; слышны только два ближайших. Звук растёт при приближении и затихает с расстоянием. */
 export class CampSound {
   private fire = new Map<number, Loop>();
+  private torches = new Map<number, Loop>();
   private boil = new Map<number, Loop>();
   private bufs: { c: AudioContext; crackle: AudioBuffer; boil: AudioBuffer } | null = null;
 
@@ -174,15 +175,15 @@ export class CampSound {
       }
       const c = l.gain.context;
       l.gain.gain.setTargetAtTime(vol * m.gain, c.currentTime, 0.2);
-      l.pan.pan.setTargetAtTime(m.pan, c.currentTime, 0.15);
+      l.pan.pan.setTargetAtTime(soundSettings().spatial ? m.pan : 0, c.currentTime, 0.15);
     }
   }
 
   /** Раз в кадр: выбирает два ближайших костра в радиусе слышимости. */
   update(w: KingdomWorld, now: number) {
     const me = w.me;
-    if (!me || !synthBus() || w.camps.length === 0) {
-      if (this.fire.size || this.boil.size) this.dispose();
+    if (!me || !synthBus()) {
+      if (this.fire.size || this.boil.size || this.torches.size) this.dispose();
       return;
     }
     const near = w.camps
@@ -193,6 +194,13 @@ export class CampSound {
     const fire = new Map(near.map((x) => [x.c.id, x.mix]));
     const boil = new Map<number, { gain: number; pan: number }>();
     for (const x of near) if (w.campCooking(x.c, now) && x.c.recipe >= 0 && x.c.pot) boil.set(x.c.id, spatialMix(me, x.c, 380));
+    const torches = new Map<number, { gain: number; pan: number }>();
+    for (const p of w.players) {
+      if (!p?.online || !p.torchVisible) continue;
+      const m = spatialMix(me, p, 320);
+      if (m.gain > 0.02) torches.set(p.slot, m);
+    }
+    this.sync(this.torches, "fire", torches, 0.16);
     this.sync(this.fire, "fire", fire, 0.55);
     this.sync(this.boil, "boil", new Map([...boil].filter(([, m]) => m.gain > 0.01)), 0.5);
   }
@@ -200,6 +208,8 @@ export class CampSound {
   dispose() {
     for (const l of this.fire.values()) this.stop(l);
     for (const l of this.boil.values()) this.stop(l);
+    for (const l of this.torches.values()) this.stop(l);
+    this.torches.clear();
     this.fire.clear();
     this.boil.clear();
   }

@@ -23,7 +23,7 @@ export interface KingdomClientOpts {
   onReward: (r: { chapter: number; rubies: number; balance: number; secret?: number }) => void;
   onError: (code: KingdomErrorCode) => void;
   /** Отказ действия со зданием: poor/cap/far/cooldown/locked/none/bad. */
-  onUseError?: (code: string) => void;
+  onUseError?: (code: string, scope?: "bench") => void;
   /** Связь оборвалась/вернулась: UI показывает «Переподключаемся…». */
   onLink: (up: boolean) => void;
   /** Скин/телосложение/скорость обновлены (после покупки в магазине). */
@@ -80,7 +80,7 @@ export class KingdomClient {
     s.on("vs", (m: { f?: number; d?: VoicePayload }) => o.onVoice?.(m));
     s.on("pj", (m: Parameters<KingdomClientOpts["onPartner"]>[0]) => o.onPartner(m));
     s.on("r", (m: Parameters<KingdomClientOpts["onReward"]>[0]) => o.onReward(m));
-    s.on("ue", (m: { c?: string }) => o.onUseError?.(m?.c ?? "bad"));
+    s.on("ue", (m: { c?: string; scope?: "bench" }) => o.onUseError?.(m?.c ?? "bad", m?.scope));
     s.on("e", (m: { code?: string; reason?: KingdomClosedReason }) => {
       if (m?.code === "closed") {
         this.entry = null;
@@ -158,6 +158,10 @@ export class KingdomClient {
   /** Достать/убрать меч. */
   equip(armed: boolean) {
     if (this.socket.connected && this.joined) this.socket.emit("q", armed);
+  }
+
+  torch(on: boolean) {
+    if (this.socket.connected && this.joined) this.socket.emit("q", ["torch", on]);
   }
 
   /** Змах мечем (кнопка/пробіл). Кулдаун рахує сервер. */

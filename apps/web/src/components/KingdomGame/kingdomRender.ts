@@ -9,6 +9,10 @@ import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank
 import { cartLamps, drawCart } from "./kingdomCart";
 import { drawChestCarried, drawChestOnGround } from "./kingdomChest";
 import { chestHop, chestLid } from "./kingdomStashLogic";
+import { KingdomWeatherFx } from "./kingdomWeather";
+import { drawHallBell } from "./kingdomBell";
+import { BENCH, benchSprite } from "./kingdomBench";
+import { drawTorch } from "./kingdomTorch";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
 import { drawBear, drawCone, drawFoeShot, drawGuardian, drawKing } from "./kingdomBeast";
 import { cageFront, type Piece, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
@@ -106,6 +110,7 @@ const OWN_NIGHT = new Set<BuildingType>(["house", "armory", "apothecary", "smelt
 const GLOW_TEX = new Map<string, HTMLCanvasElement>();
 
 export interface RenderOpts {
+  flashes?: boolean;
   quality?: GraphicsQuality;
   /** Подсказка-цель: показывать стрелку к следующей цели. */
   hint: boolean;
@@ -407,6 +412,11 @@ export class KingdomRenderer {
       this.add(cp.x + cp.y + 0.5, 20, i, null);
     }
     if (world.travelerHere) this.add(TRAVELER.x + TRAVELER.y + 2, 22, 0, null, TRAVELER.x, TRAVELER.y, 0);
+    for (let i = 0; i < world.benches.length; i++) {
+      const b = world.benches[i];
+      this.add(b.x + b.y + (b.rotation === 0 || b.rotation === 3 ? -26 : 26), 27, i, null);
+    }
+    if (world.benchPlacement && me) this.add(me.x + me.y + 80, 27, -1, null);
     if (world.campGhost) this.add(world.campGhost.x + world.campGhost.y + 0.5, 21, 0, null);
     if (world.cart) this.add(world.cart.x + world.cart.y + 2, 10, 0, null);
     for (let i = 0; i < world.chests.length; i++) {
@@ -544,12 +554,16 @@ export class KingdomRenderer {
     const anc = ancientVisible(world);
     if (anc) ancientFog(c, this.pointer, this.zoom, this.W, this.H, decorNow, world.nightK);
     this.night(world, now);
+    const sky = this.weatherFx.tint(c, world, now, this.W, this.H, opts.flashes !== false);
     for (const l of this.lights) l();
+    this.particles += this.weatherFx.rain(c, world, decorNow, this.W, this.H, this.quality, sky, this.cam.sx, this.cam.sy, this.zoom);
     if (anc) ancientFlies(c, this.pointer, this.zoom, this.W, this.H, decorNow, world.nightK);
     if (opts.hint) this.hint(world, now);
     this.cw = null;
     this.ca = null;
   }
+
+  private readonly weatherFx = new KingdomWeatherFx();
 
   private zoneWas = -1;
   private zonePcs: Piece[] = [];
@@ -611,7 +625,7 @@ export class KingdomRenderer {
     for (const p of world.players) {
       if (!p || !p.online || interiorAt(p.x, p.y) !== def.id) continue;
       const q = this.scrPt(p.x, p.y);
-      holes.push({ X: q.X, Y: q.Y, r: def.light * (1 + 0.025 * Math.sin(now / 130 + p.slot * 2)), k: 1 });
+      holes.push({ X: q.X, Y: q.Y, r: (def.light + (p.torchVisible ? 36 : 0)) * (1 + 0.025 * Math.sin(now / 130 + p.slot * 2)), k: 1 });
     }
     const lights = zoneLights(world, def);
     for (const l of lights) {
@@ -877,6 +891,23 @@ export class KingdomRenderer {
       case 10:
         this.landCart(world, A, now);
         break;
+      case 27: {
+        const ghost = it.i < 0;
+        const placement = world.benchPlacement;
+        const player = world.me;
+        const b = ghost && player && placement ? {
+          x: player.x + Math.cos(player.ang) * BENCH.ahead,
+          y: player.y + Math.sin(player.ang) * BENCH.ahead, rotation: placement.rotation,
+        } : world.benches[it.i];
+        if (!b) break;
+        const { X, Y } = this.scrPt(b.x, b.y);
+        if (X < -105 || X > this.W + 105 || Y < -80 || Y > this.H + 100) break;
+        const c = this.ctx;
+        if (ghost) c.globalAlpha = 0.52;
+        c.drawImage(benchSprite(b.rotation), X - 61 * this.zoom, Y - 70 * this.zoom, 122 * this.zoom, 110 * this.zoom);
+        if (ghost) c.globalAlpha = 1;
+        break;
+      }
       case 20: {
         const cp = world.camps[it.i];
         if (!cp) break;
@@ -1135,6 +1166,7 @@ export class KingdomRenderer {
       }
       if (def.type === "townhall") {
         drawTownhallLive(c, X, Y, z * pop, now, world.hour(now));
+        drawHallBell(c, X, Y, z * pop, world.srvNow(now) - world.bellAt);
         if (world.ancientCrown) this.ancientBanner(X, Y - top + 12 * z, z, now);
         if (world.nightK > 0.12) this.townhallNight(world, X, Y, now);
       }
@@ -1441,10 +1473,12 @@ export class KingdomRenderer {
     const z = this.zoom;
     const { X, Y: ground } = this.scr(x, y);
     const sitCamp = p.sit > 0 ? world.camps.find((q) => q.id === p.sit) : undefined;
-    const seated = p.boat > 0 || !!sitCamp;
+    const sitBench = p.sit < 0;
+    const resting = !!sitCamp || sitBench;
+    const seated = p.boat > 0 || resting;
     const pose = p.wings && !seated ? wingPose(p.flying, p.flyAt, p.landAt, now) : null;
     const air = pose ? pose.lift * 26 * z : 0;
-    const Y = ground - lift * z - air + (sitCamp ? 3 * z : 0);
+    const Y = ground - lift * z - air + (sitCamp ? 3 * z : sitBench ? -15 * z : 0);
     if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) return;
     const r = SHEEP_R * z * (lift ? 0.78 : seated ? 0.84 : 1);
     if (!lift && (!seated || sitCamp)) {
@@ -1476,8 +1510,8 @@ export class KingdomRenderer {
     // 2.5D: овечка чуть приплюснута по вертикали
     c.translate(X, Y);
     const bs = BODY_SCALE[p.body] ?? 1;
-    c.scale(bs, (sitCamp ? 0.78 : 0.86) * bs);
-    drawKingdomSheep(c, p.skin, r * (sitCamp ? 0.94 : 1), ang, sitCamp ? 0 : p.phase, !seated && p.moving ? 1 : sitCamp ? 0.1 : 0.25, this.dpr, now / 1000);
+    c.scale(bs, (resting ? 0.78 : 0.86) * bs);
+    drawKingdomSheep(c, p.skin, r * (resting ? 0.94 : 1), ang, resting ? 0 : p.phase, !seated && p.moving ? 1 : resting ? 0.1 : 0.25, this.dpr, now / 1000);
     c.restore();
     if (sitCamp && sitCamp.lit && world.campFuel(sitCamp, now) > 0) {
       // огонь греет бок овечки, обращённый к костру
@@ -1503,6 +1537,16 @@ export class KingdomRenderer {
     if (pose && !wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
     if (work && !toolBehind) drawTool(c, work.kind, X, Y, r, ang, work.k, work.alpha);
     if (!seated || sitCamp) this.gear(p, X, Y, r, now, !!work);
+    if (p.torchVisible && !work && now - p.swingAt > 260) {
+      const side = Math.cos(ang + lowerFlank(ang, 1.1) * 1.1) < 0 ? -1 : 1;
+      const handX = X + side * r * 0.79;
+      const handY = Y + r * (0.25 + Math.sin(ang) * 0.1);
+      const fx = handX + side * r * 0.24;
+      const fy = handY - r * 1.19;
+      const flicker = drawTorch(c, handX, handY, r, side, now + p.slot * 1529, this.quality.decorFps);
+      const light = world.myZone >= 0 ? 0.29 : 0.09 + world.nightK * 0.33;
+      this.lights.push(() => this.glow(fx, fy, r * 4.6, "255,162,65", light * flicker));
+    }
     if (chestK < 0) this.bag(A, p, X, Y, r, now);
     // имя
     const label = mine ? p.name : p.name;

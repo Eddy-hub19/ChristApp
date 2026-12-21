@@ -990,12 +990,19 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
       case "market":
         return <p className={styles.line}>{t("panel.trades", { n: world.stats.trade })}</p>;
       case "sawmill": {
+        const torchCost: [string, number][] = [["w", 3], ["l", 1]];
         const cost = Object.entries(CART.cost);
         const chestCost = Object.entries(CHEST.cost);
         const chestState = chestCraftState(world.chests.length, world.store, storeResOf(world.chapter).some((r) => r.code === "i"));
         return (
           <>
             <p className={styles.line}>{t("panel.stock", { n: st.stock })} · {t("panel.sawmillInfo")}</p>
+            <div className={styles.cartCargo}>
+              <button type="button" className={styles.small} disabled={world.me?.hasTorch || !torchCost.every(([code, n]) => (world.store[code] ?? 0) >= n)} onClick={() => onUse(site, "m", 4)}>
+                <span aria-hidden>🔥</span> {t(world.me?.hasTorch ? "torch.owned" : "torch.craft")}
+              </button>
+              {costRow(torchCost)}
+            </div>
             {world.cart ? (
               <p className={styles.line}>{t("cart.built")}</p>
             ) : (

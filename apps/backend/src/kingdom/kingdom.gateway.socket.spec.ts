@@ -10,7 +10,9 @@ import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PrismaKingdomStore } from './kingdom.store';
 import { KingdomShopService } from './kingdom.shop';
 import { MemStore } from './kingdom.memstore';
-import { SITES, TOOLS } from './kingdom.config';
+import { INTERIORS, SITES, TOOLS, TOWNHALL_SITE } from './kingdom.config';
+import type { KingdomRoom, Snapshot } from './kingdom.room';
+import type { KingdomWeather } from './kingdom.weather';
 
 /** Реальные socket.io-подключения двух игроков к настоящему шлюзу: обработчик `u`, гонки, отсутствие дублирования. */
 describe('KingdomGateway: два реальных сокета', () => {
@@ -275,5 +277,102 @@ describe('KingdomGateway: два реальных сокета', () => {
     mgr.use = orig;
     expect(ok).toBe(20);
   });
+
+  it('synchronizes living kingdom actions and restores them for two reconnecting clients', async () => {
+    const uidA = 'living-a', uidB = 'living-b';
+    const a = await connect(uidA), b = await connect(uidB);
+    const welcomeA = once(a, 'w');
+    a.emit('kc', { skin: 0, mode: 'coop', name: 'Living Kingdom' });
+    const { code } = await welcomeA;
+    const welcomeB = once(b, 'w');
+    b.emit('kj', { skin: 0, code });
+    await welcomeB;
+
+    type SceneRoom = {
+      setChapter(chapter: number): void;
+      benchSpotOk(x: number, y: number): boolean;
+      weather: KingdomWeather;
+      mineOpen: boolean;
+    };
+    const rooms = (gw.manager as unknown as { rooms: Map<string, { room: KingdomRoom }> }).rooms;
+    const r = rooms.get(code)!.room;
+    const scene = r as unknown as SceneRoom;
+    scene.setChapter(27);
+    scene.mineOpen = true;
+    const mill = SITES.findIndex(s => s.type === 'sawmill');
+    for (const site of [mill, TOWNHALL_SITE]) Object.assign(r.sites[site], { built: true, level: 1 });
+    const [pa, pb] = r.players;
+    Object.assign(r.store, { w: 20, l: 2 });
+    const snapshots = new Map<Socket, Snapshot>();
+    for (const s of [a, b]) s.on('s', (snap: Snapshot) => snapshots.set(s, snap));
+    const waitFor = async (condition: () => boolean) => {
+      for (let i = 0; i < 60 && !condition(); i++) await wait(30);
+      expect(condition()).toBe(true);
+    };
+    const events: Snapshot['e'] = [];
+    b.on('s', (snap: Snapshot) => { if (snap.e) events.push(...snap.e); });
+
+    Object.assign(pa, { x: SITES[mill].x - 80, y: SITES[mill].y, auto: false });
+    a.emit('u', [mill, 'm', 4]);
+    a.emit('q', ['torch', true]);
+    await waitFor(() => !!(Number(snapshots.get(b)?.p[0][13]) & 2048));
+    expect(r.store.w).toBe(17);
+
+    let spot: { x: number; y: number } | undefined;
+    for (let y = 750; !spot && y < 1400; y += 40) {
+      for (let x = 320; x < 1450; x += 40) {
+        if (scene.benchSpotOk(x, y)) { spot = { x, y }; break; }
+      }
+    }
+    if (!spot) throw Error('No open bench spot on the home island');
+    Object.assign(pa, { x: spot.x - 76, y: spot.y, ang: 0 });
+    a.emit('cf', ['benchBuild', 0, 1]);
+    await waitFor(() => r.benches.length === 1);
+    const bench = r.benches[0];
+    Object.assign(pb, { x: bench[1] + 60, y: bench[2], auto: false });
+    a.emit('cf', ['benchSit', bench[0]]);
+    b.emit('cf', ['benchSit', bench[0]]);
+    await waitFor(() => snapshots.get(b)?.p.every(p => p[15] === -bench[0]) === true);
+    a.emit('cf', ['benchStand']);
+    b.emit('cf', ['benchStand']);
+    await waitFor(() => r.players.every(p => p.sit === 0));
+
+    const hall = SITES[TOWNHALL_SITE], error = once(b, 'ue');
+    Object.assign(pa, { x: hall.x + 110, y: hall.y });
+    Object.assign(pb, { x: hall.x + 110, y: hall.y });
+    a.emit('u', [TOWNHALL_SITE, 'bell']);
+    await waitFor(() => events.some(e => e[0] === 'Ql'));
+    b.emit('u', [TOWNHALL_SITE, 'bell']);
+    await expect(error).resolves.toMatchObject({ c: 'cooldown' });
+
+    const now = r.clock();
+    scene.weather.restore([3, 2, now - 9000, now + 35_000, now + 100], now);
+    await waitFor(() => events.some(e => e[0] === 'Qf'));
+    const mine = INTERIORS[0];
+    Object.assign(pa, mine.entrance);
+    a.emit('zn', ['enter', 0]);
+    await waitFor(() => events.some(e => e[0] === 'Zi' && e[1] === 0 && e[3] === 1));
+    expect(Number(r.welcome(uidA).snap[0][13]) & 2048).toBe(2048);
+    Object.assign(pa, mine.exit);
+    a.emit('zn', ['exit', 0]);
+    await waitFor(() => events.some(e => e[0] === 'Zi' && e[1] === 0 && e[3] === 0));
+    expect(r.welcome(uidB).weather[0]).toBe(3);
+
+    a.close();
+    b.close();
+    await waitFor(() => r.onlineCount === 0);
+    const reconnect = async (uid: string) => {
+      const s = await connect(uid);
+      const welcome = once(s, 'w');
+      s.emit('kk', { skin: 0, code });
+      return welcome;
+    };
+    const sameA = await reconnect(uidA), sameB = await reconnect(uidB);
+    expect(sameA.weather).toEqual(sameB.weather);
+    expect(sameA.weather[0]).toBe(3);
+    expect(sameB.benches).toEqual([bench]);
+    expect(Number(sameB.snap[0][13]) & 2048).toBe(2048);
+    expect(sameA.snap.every((p: Snapshot['p'][number]) => p[15] === undefined)).toBe(true);
+  }, 15_000);
 });
 

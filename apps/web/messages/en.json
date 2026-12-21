@@ -4656,6 +4656,39 @@
         }
       }
     },
+    "torch": {
+      "craft": "Craft torch",
+      "owned": "Torch crafted",
+      "on": "Light torch",
+      "off": "Put away torch"
+    },
+    "bench": {
+      "build": "Craft bench ({n} wood)",
+      "rotate": "Rotate",
+      "place": "Place",
+      "cancel": "Cancel",
+      "stand": "Stand up",
+      "sit": "Sit",
+      "move": "Move bench",
+      "remove": "Remove bench",
+      "placeCost": "Place ({n} wood)",
+      "errors": {
+        "closed": "This spot is blocked",
+        "held": "Someone is sitting on the bench",
+        "far": "Move closer to the bench"
+      }
+    },
+    "bell": {
+      "ring": "Ring the bell",
+      "cooldown": "Bell is resting",
+      "notification": "{name} is ringing the town hall bell"
+    },
+    "weather": {
+      "1": "Cloudy",
+      "2": "Rain",
+      "3": "Thunderstorm",
+      "flashes": "{state} · Lightning flashes"
+    },
     "use": {
       "tool": "You need a better tool",
       "bad": "Can't do that now",
