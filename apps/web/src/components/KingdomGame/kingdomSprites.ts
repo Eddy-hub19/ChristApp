@@ -1285,7 +1285,7 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
     g.fill();
   };
   if (terr === 0) dirt(SPAWN.x, SPAWN.y, 230);
-  for (const s of SITES) if (s.territory === terr && s.id > 1) dirt(s.x, s.y, s.type === "castle" ? 190 : 120);
+  // земляные пятна под здания рисуются динамически (kingdomRender.siteDirt): только под открытыми участками
   const tufts = fort ? 0 : Math.round(((forest ? 1400 : 900) * w * h) / (1600 * 1600)) + 80;
   for (let i = 0; i < tufts; i++) {
     const [x, y] = P(rx(), ry());

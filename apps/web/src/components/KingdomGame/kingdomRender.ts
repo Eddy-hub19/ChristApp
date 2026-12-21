@@ -385,6 +385,8 @@ export class KingdomRenderer {
     for (let id = 0; id < SITES.length; id++) {
       const def = SITES[id];
       if (!world.territoryOpen(def.territory)) continue;
+      // недоступный участок скрыт полностью: там обычная трава
+      if (!world.sites[id].built && def.chapter > world.chapter) continue;
       const X = ((def.x - def.y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
       const Y = ((def.x + def.y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
       if (X < -320 || Y < -380 || X > this.W + 320 || Y > this.H + 320) continue;
@@ -523,6 +525,7 @@ export class KingdomRenderer {
       pool[j + 1] = it;
     }
     this.gateAnim(world, now);
+    this.siteDirt(world, now);
     this.slamZones(world, now);
     this.coneZones(world, now);
     this.dashLines(world, now);
@@ -661,6 +664,55 @@ export class KingdomRenderer {
     e.H = this.H;
     e.lights = this.lights;
     return e;
+  }
+
+  /** Прозрачность проявления участка: 0..1 за 700 мс после открытия главой, иначе 1. */
+  private siteReveal(world: KingdomWorld, id: number, now: number) {
+    const at = world.siteAt.get(id);
+    if (at === undefined) return 1;
+    const k = (now - at) / 700;
+    if (k >= 1) {
+      world.siteAt.delete(id);
+      return 1;
+    }
+    return Math.max(0, k) * (2 - Math.max(0, k));
+  }
+
+  private dirtCache = new Map<number, HTMLCanvasElement>();
+  /** Земляное пятно под участком/зданием: только у открытых (или построенных), проявляется плавно. */
+  private siteDirt(world: KingdomWorld, now: number) {
+    const c = this.ctx;
+    const z = this.zoom;
+    for (let id = 2; id < SITES.length; id++) {
+      const def = SITES[id];
+      if (!world.territoryOpen(def.territory)) continue;
+      if (!world.sites[id].built && def.chapter > world.chapter) continue;
+      const { X, Y } = this.scr(def.x, def.y);
+      const rad = def.type === "castle" ? 190 : 120;
+      if (X < -rad * z || Y < -rad * z || X > this.W + rad * z || Y > this.H + rad * z) continue;
+      let cv = this.dirtCache.get(rad);
+      if (!cv) {
+        cv = document.createElement("canvas");
+        cv.width = rad * 2;
+        cv.height = rad;
+        const g = cv.getContext("2d")!;
+        g.translate(rad, rad / 2);
+        g.scale(1, 0.5);
+        const gr = g.createRadialGradient(0, 0, 6, 0, 0, rad);
+        gr.addColorStop(0, "rgba(231,205,150,0.95)");
+        gr.addColorStop(0.7, "rgba(222,196,142,0.75)");
+        gr.addColorStop(1, "rgba(222,196,142,0)");
+        g.fillStyle = gr;
+        g.beginPath();
+        g.arc(0, 0, rad, 0, Math.PI * 2);
+        g.fill();
+        this.dirtCache.set(rad, cv);
+      }
+      const a = this.siteReveal(world, id, now);
+      if (a < 1) c.globalAlpha = a;
+      c.drawImage(cv, X - rad * z, Y - (rad / 2) * z, rad * 2 * z, rad * z);
+      if (a < 1) c.globalAlpha = 1;
+    }
   }
 
   /** Запоминает момент открытия ворот для анимации створок. */
@@ -1133,16 +1185,21 @@ export class KingdomRenderer {
     const total = costs.reduce((n, [, v]) => n + v, 0);
     const have = costs.reduce((n, [k, v]) => n + Math.min(v, storeBuilt ? (world.store[k] ?? 0) : (st.have[k as ResCode] ?? 0)), 0);
     const p = total ? have / total : 0;
-    // контур-«площадка» (пульсирует, когда можно строить)
-    const pulse = open ? 0.55 + 0.25 * Math.sin(now / 280) : 0.25;
+    // закрытые участки не рисуются вовсе (см. цикл добавления); здесь площадка всегда доступна
+    if (!open) return;
+    const rev = this.siteReveal(world, id, now);
+    // мягкая пульсация только у здания из текущего сюжетного задания
+    const story = !!CHAPTERS[world.chapter - 1]?.goals.some((g) => g.kind === "build" && g.site === id);
+    const pulse = story ? 0.5 + 0.14 * Math.sin(now / 520) : 0.5;
     c.save();
+    c.globalAlpha = rev;
     c.beginPath();
     c.moveTo(X - a, Y);
     c.lineTo(X, Y + b);
     c.lineTo(X + a, Y);
     c.lineTo(X, Y - b);
     c.closePath();
-    c.fillStyle = open ? `rgba(255,255,255,${0.16 + 0.12 * p})` : "rgba(80,80,80,0.1)";
+    c.fillStyle = `rgba(255,255,255,${0.16 + 0.12 * p})`;
     c.fill();
     c.setLineDash([8 * z, 6 * z]);
     c.lineDashOffset = -now / 60;
@@ -1150,13 +1207,9 @@ export class KingdomRenderer {
     c.strokeStyle = `rgba(255,255,255,${pulse + 0.2})`;
     c.stroke();
     c.restore();
-    if (!open) {
-      this.lock(X, Y - 10 * z);
-      return;
-    }
     // «чертёж»: призрак здания проявляется по мере доставки
-    if (storeBuilt) this.sprite(spr, def.x, def.y, 1, 0.16 + 0.3 * p);
-    else if (p > 0) this.sprite(spr, def.x, def.y, 1, 0.18 + 0.5 * p);
+    if (storeBuilt) this.sprite(spr, def.x, def.y, 1, (0.16 + 0.3 * p) * rev);
+    else if (p > 0) this.sprite(spr, def.x, def.y, 1, (0.18 + 0.5 * p) * rev);
     // стройка: табличка только у ближайшей площадки в пределах видимости игрока
     const me = world.me;
     const d = me ? Math.hypot(me.x - def.x, me.y - def.y) : Infinity;
