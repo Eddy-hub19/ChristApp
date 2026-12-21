@@ -33,7 +33,7 @@ export interface SiteDef {
 
 /** Зеркало SITES сервера: id и порядок неизменны (сохранённые королевства). */
 /** Прежнее место дома №11 (зеркало MOVED_SITE_SPOTS): узлы там расчищены. */
-export const MOVED_SITE_SPOTS: readonly { x: number; y: number }[] = [{ x: 1090, y: 1000 }];
+export const MOVED_SITE_SPOTS: readonly { x: number; y: number }[] = [{ x: 1090, y: 1000 }, { x: 1390, y: 1290 }];
 
 export const SITES: readonly SiteDef[] = [
   { id: 0, type: "house", x: 690, y: 760, cost: { w: 8 }, chapter: 1, territory: 0 },
@@ -52,7 +52,7 @@ export const SITES: readonly SiteDef[] = [
   { id: 13, type: "barracks", x: 1060, y: 470, cost: { w: 24, s: 20, i: 8 }, chapter: 12, territory: 0 },
   { id: 14, type: "well", x: 840, y: 680, cost: { w: 6, s: 6 }, chapter: 2, territory: 0 },
   { id: 15, type: "dock", x: 1330, y: 1520, cost: { w: 20, s: 8 }, chapter: 17, territory: 0 },
-  { id: 16, type: "garden", x: 1390, y: 1290, cost: { w: 18, s: 6 }, chapter: 22, territory: 0 },
+  { id: 16, type: "garden", x: 1535, y: 1210, cost: { w: 18, s: 6 }, chapter: 22, territory: 0 },
   { id: 17, type: "armory", x: 1860, y: 1350, cost: { w: 20, s: 10, i: 5 }, chapter: 24, territory: 3 },
   { id: 18, type: "apothecary", x: 1040, y: 1400, cost: { w: 120, s: 80, i: 20 }, chapter: 26, territory: 0 },
   { id: 19, type: "townhall", x: 860, y: 1170, cost: { w: 500, s: 350, i: 150 }, extra: { l: 50 }, chapter: 26, territory: 0 },
@@ -546,7 +546,7 @@ export function generateMap(seed: number): GameMap {
   }
   if (SITES[GARDEN_SITE].territory === 0) {
     for (const n of nodes) {
-      if (n.t === 0 && GARDEN_BED_POS.some((b) => Math.hypot(n.x - b.x, n.y - b.y) < 48)) n.cleared = true;
+      if (n.t === 0 && (GARDEN_BED_POS.some((b) => Math.hypot(n.x - b.x, n.y - b.y) < 48) || LEGACY_BED_POS.some((b) => Math.hypot(n.x - b.x, n.y - b.y) < 48))) n.cleared = true;
     }
   }
   for (const s of SITES) {
@@ -1341,15 +1341,21 @@ export const SMELTER = { ms: 12_000, ore: 3, fuel: 2, queueMax: 20, readyMax: 50
 export const GARDEN_LEVEL_BEDS: readonly number[] = [12, 18, 24, 36];
 export const gardenBedsOf = (level: number): number => GARDEN_LEVEL_BEDS[Math.min(GARDEN_LEVEL_BEDS.length, Math.max(1, Math.floor(level) || 1)) - 1];
 
-/** Места всех 36 грядок (зеркало GARDEN_BED_POS сервера): южная делянка 0-17, западная 18-35, проход между ними. */
+/** Места всех 36 грядок (зеркало GARDEN_BED_POS сервера): ровная сетка, 4 грядки в ряду, ряд 0 у домика огородника, новые ряды левее. */
+export const GARDEN_GRID = { x0: 1458, y0: 1144, rowStep: 58, colStep: 44, cols: 4 } as const;
 function gardenBedLayout(): readonly { x: number; y: number }[] {
   const out: { x: number; y: number }[] = [];
-  const g = SITES[GARDEN_SITE];
-  for (let i = 0; i < 12; i++) out.push({ x: g.x - 90 + (i % 4) * 60, y: g.y + 70 + Math.floor(i / 4) * 44 });
-  for (let r = 0; r < 3; r++) for (const x of [1240, 1180]) out.push({ x, y: g.y + 70 + r * 44 });
-  for (const y of [1272, 1228, 1184]) for (let c = 0; c < 6; c++) out.push({ x: 1000 + c * 60, y });
+  for (let i = 0; i < 36; i++) out.push({ x: GARDEN_GRID.x0 - Math.floor(i / GARDEN_GRID.cols) * GARDEN_GRID.rowStep, y: GARDEN_GRID.y0 + (i % GARDEN_GRID.cols) * GARDEN_GRID.colStep });
   return out;
 }
+/** Прежняя раскладка грядок (зеркало LEGACY_BED_POS): узлы там расчищены, как раньше. */
+export const LEGACY_BED_POS: readonly { x: number; y: number }[] = (() => {
+  const out: { x: number; y: number }[] = [];
+  for (let i = 0; i < 12; i++) out.push({ x: 1390 - 90 + (i % 4) * 60, y: 1290 + 70 + Math.floor(i / 4) * 44 });
+  for (let r = 0; r < 3; r++) for (const x of [1240, 1180]) out.push({ x, y: 1290 + 70 + r * 44 });
+  for (const y of [1272, 1228, 1184]) for (let c = 0; c < 6; c++) out.push({ x: 1000 + c * 60, y });
+  return out;
+})();
 export const GARDEN_BED_POS: readonly { x: number; y: number }[] = gardenBedLayout();
 export function bedPos(i: number): { x: number; y: number } {
   return GARDEN_BED_POS[i];
