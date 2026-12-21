@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy } from "lucide-react";
+import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Bug } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { getAuthToken } from "@/lib/auth";
@@ -34,6 +34,8 @@ import { CART_MAX_LEVEL, GARDEN, GARDEN_SITE, HERB, RES_FOX, RIVER, SITE_STORAGE
 import { FARM_TOOLS, type FarmTool } from "./kingdomFarm";
 import { CAMP, CAMPAIGN_DONE, CHAPTERS, DIALOGS, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
+import KingdomBugReport from "./KingdomBugReport";
+import { captureCanvas, readTester, storeTester } from "./kingdomBugs";
 import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, storeGraphics, type GraphicsMode } from "./kingdomGraphics";
 import KingdomPortrait from "./KingdomPortrait";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
@@ -331,6 +333,19 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   }, []);
   const [link, setLink] = useState(true);
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
+  const [tester, setTester] = useState(false);
+  const [bug, setBug] = useState<{ shot: Blob | null } | null>(null);
+  useEffect(() => setTester(readTester()), []);
+  const changeTester = (on: boolean) => {
+    setTester(on);
+    storeTester(on);
+  };
+  /** Кадр снимается в момент нажатия (drawImage выполняется синхронно), окно открывается после. */
+  const openBug = () => {
+    playSfx("tap");
+    const p = captureCanvas(canvasRef.current);
+    void p.then((shot) => setBug({ shot }));
+  };
   const [copied, setCopied] = useState(false);
   const [taskOpen, setTaskOpen] = useState(true);
   const [partnerOpen, setPartnerOpen] = useState(false);
@@ -1687,6 +1702,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>
           {soundOpen ? <div className={styles.lobbySettings}>
             <label className={styles.soundRow}><span>{t("graphics.title")}</span><select value={graphics} onChange={e => changeGraphics(e.target.value as GraphicsMode)}>{(["auto", "high", "balanced", "saver"] as const).map(mode => <option key={mode} value={mode}>{t(`graphics.${mode}`)}</option>)}</select></label>
+            <label className={styles.soundRow}><span>{t("bugs.tester")}</span><input type="checkbox" checked={tester} onChange={e => changeTester(e.target.checked)} /></label>
           </div> : null}
         </div>
       </div>
@@ -1948,6 +1964,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <button type="button" className={styles.hudBtn} onClick={openChapters} aria-label={t("chapters.open")}>
             <BookOpen size={17} />
           </button>
+          {tester ? (
+            <button type="button" className={`${styles.chip} ${styles.chipBtn} ${styles.bugBtn}`} onClick={openBug} aria-label={t("bugs.button")}>
+              <Bug size={13} aria-hidden /> {t("bugs.button")}
+            </button>
+          ) : null}
         </div>
       </div>
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
@@ -1959,6 +1980,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               {(["auto", "high", "balanced", "saver"] as const).map((mode) => <option key={mode} value={mode}>{t(`graphics.${mode}`)}</option>)}
             </select>
           </label>
+          <label className={styles.soundRow}><span>{t("bugs.tester")}</span><input type="checkbox" checked={tester} onChange={e => changeTester(e.target.checked)} /></label>
           {(["master", "ambient", "effects"] as const).map((k) => (
             <label key={k} className={styles.soundRow}>
               <span>{t(`sound.${k}`)}</span>
@@ -2521,6 +2543,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <div>{inscription.text}</div>
         </div>
       ) : null}
+      {bug ? <KingdomBugReport shot={bug.shot} code={roomCodeRef.current} onClose={() => setBug(null)} onSent={() => { setBug(null); say(t("bugs.sent")); }} /> : null}
       {toast ? (
         <div key={toast.id} className={styles.toast} role="status">
           {toast.text}

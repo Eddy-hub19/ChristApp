@@ -1053,3 +1053,30 @@ model PromoRedemption {
   @@id([promoId, userId])
   @@index([userId])
 }
+
+/// Баг-репорт тестировщика из «Королевства отары». Картинки лежат в Cloudinary, здесь только URL.
+model KingdomBugReport {
+  id        String   @id @default(uuid())
+  userId    String?
+  username  String   @db.VarChar(64)
+  text      String   @default("") @db.VarChar(4000)
+  images    String[]
+  /// new | work | fixed
+  status    String   @default("new") @db.VarChar(8)
+  roomCode  String   @default("") @db.VarChar(8)
+  roomName  String   @default("") @db.VarChar(80)
+  chapter   Int      @default(0)
+  territory Int      @default(-1)
+  /// Зона-интерьер (шахта, храм, святилище) или -1.
+  interior  Int      @default(-1)
+  x         Int      @default(0)
+  y         Int      @default(0)
+  mode      String   @default("coop") @db.VarChar(8)
+  /// Версия игры, устройство и браузер (то, что прислал клиент, ограниченное по длине).
+  version   String   @default("") @db.VarChar(40)
+  device    String   @default("") @db.VarChar(200)
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([chapter])
+}

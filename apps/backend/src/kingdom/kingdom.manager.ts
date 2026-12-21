@@ -2,6 +2,8 @@ import { CHAPTERS, KINGDOM, SECRET, TEMPLE, type KingdomMode } from './kingdom.c
 import { KingdomRoom, type PersistedRoom, type UseResult } from './kingdom.room';
 import { sanitizeVoiceSignal, voiceIceServers } from './kingdom.voice';
 import type { KingdomRow, KingdomStore, PendingAction } from './kingdom.store';
+import { interiorAt } from './kingdom.interior';
+import { territoryAt } from './kingdom.map';
 import { mapSummary, type MapSummary } from './kingdom.summary';
 
 export type EnterError = 'full' | 'busy' | 'notfound' | 'limit' | 'error';
@@ -493,6 +495,40 @@ export class KingdomManager {
     if (!row) return { error: 'notfound' };
     if (row.ownerId !== userId && row.guestId !== userId) return { error: 'forbidden' };
     return { row };
+  }
+
+  /** Контекст баг-репорта: берётся на сервере (живая комната или сохранение), а не от клиента. null - не участник. */
+  async bugContext(userId: string, code: string) {
+    const row = await this.d.store.find(code);
+    if (!row || (row.ownerId !== userId && row.guestId !== userId)) return null;
+    const live = this.rooms.get(code)?.room;
+    let x = 0;
+    let y = 0;
+    if (live) {
+      const p = live.players[live.slotOf(userId)];
+      if (p) {
+        x = p.x;
+        y = p.y;
+      }
+    } else {
+      const p = row.state?.players?.find((q) => q.uid === userId);
+      if (p) {
+        x = p.x;
+        y = p.y;
+      }
+    }
+    x = Math.round(x);
+    y = Math.round(y);
+    return {
+      code: row.id,
+      name: row.name,
+      mode: row.mode,
+      chapter: live ? live.chapter : row.chapter,
+      territory: territoryAt(x, y),
+      interior: interiorAt(x, y),
+      x,
+      y,
+    };
   }
 
   async rename(userId: string, code: string, name: unknown): Promise<OpResult> {

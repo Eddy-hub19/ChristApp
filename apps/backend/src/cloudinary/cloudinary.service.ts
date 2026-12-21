@@ -104,6 +104,44 @@ export class CloudinaryService {
     });
   }
 
+  /** Скриншот баг-репорта Kingdom (папка `christapp/kingdom-bugs`): без потери читаемости, до 1920 px. */
+  async uploadBugImage(buffer: Buffer): Promise<string> {
+    if (!this.ready) {
+      throw new Error('Cloudinary is not configured');
+    }
+    return new Promise((resolve, reject) => {
+      const uploadStream = cloudinary.uploader.upload_stream(
+        {
+          folder: 'christapp/kingdom-bugs',
+          resource_type: 'image',
+          transformation: [{ width: 1920, height: 1920, crop: 'limit' }],
+        },
+        (err, result) => {
+          if (err || !result?.secure_url) {
+            reject(err ?? new Error('Cloudinary returned no URL'));
+            return;
+          }
+          resolve(result.secure_url);
+        },
+      );
+      Readable.from(buffer).pipe(uploadStream);
+    });
+  }
+
+  /** Удаляет картинки из `christapp/kingdom-bugs` по URL. Ошибки не пробрасываются (best effort). */
+  async destroyBugImages(urls: string[]): Promise<void> {
+    if (!this.ready) return;
+    for (const url of urls) {
+      const m = /\/upload\/(?:v\d+\/)?(christapp\/kingdom-bugs\/[A-Za-z0-9_-]+)\.[A-Za-z0-9]+$/.exec(url);
+      if (!m) continue;
+      try {
+        await cloudinary.uploader.destroy(m[1], { resource_type: 'image' });
+      } catch (e) {
+        this.logger.warn(`destroy ${m[1]}: ${String(e)}`);
+      }
+    }
+  }
+
   /** Личный стикер (PNG с прозрачностью, до 512 px): отдельная папка, без «quality:auto», чтобы не портить альфу. */
   async uploadUserSticker(
     buffer: Buffer,
