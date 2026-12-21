@@ -293,7 +293,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [error, setError] = useState<KingdomErrorCode | null>(null);
   const [roomCode, setRoomCode] = useState<string>("");
   const [hud, setHud] = useState<Hud>(HUD0);
-  const [mix, setMix] = useState<SoundSettings>(() => ({ master: 0.85, ambient: 0.6, effects: 1, spatial: true, muted: false }));
+  const [mix, setMix] = useState<SoundSettings>(() => ({ master: 0.85, ambient: 0.6, effects: 1, spatial: true, muted: false, chat: true }));
   const [soundOpen, setSoundOpen] = useState(false);
   const sound = !mix.muted;
   const [voiceCfg, setVoiceCfg] = useState<VoiceSettings>(() => ({ enabled: true, volume: 1, mutePartner: false }));
@@ -1162,13 +1162,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     }
   }, [chatOpen, hud.chatOther, hud.chatN]);
 
-  /** Новое сообщение от другого игрока: тихий «динь». */
-  const chatOtherPrev = useRef(0);
-  useEffect(() => {
-    if (hud.chatOther > chatOtherPrev.current) playSfx("chatIn");
-    chatOtherPrev.current = hud.chatOther;
-  }, [hud.chatOther]);
-
   const sendChat = useCallback(() => {
     const text = chatText.trim();
     const nowT = performance.now();
@@ -2015,6 +2008,10 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <button type="button" className={styles.soundSwitch} role="switch" aria-checked={mix.spatial} disabled={!sound} onClick={() => changeMix({ spatial: !mix.spatial })}>
             <span>{t("sound.spatial")}</span>
             <b>{mix.spatial ? t("sound.on3") : t("sound.off3")}</b>
+          </button>
+          <button type="button" className={styles.soundSwitch} role="switch" aria-checked={mix.chat} disabled={!sound} onClick={() => changeMix({ chat: !mix.chat })}>
+            <span>{t("sound.chat")}</span>
+            <b>{mix.chat ? t("sound.on3") : t("sound.off3")}</b>
           </button>
           <button
             type="button"

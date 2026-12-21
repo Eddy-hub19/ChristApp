@@ -13,9 +13,11 @@ export interface SoundSettings {
   effects: number;
   spatial: boolean;
   muted: boolean;
+  /** Звук входящих сообщений чата. */
+  chat: boolean;
 }
 
-export const defaultSound: SoundSettings = { master: 0.85, ambient: 0.6, effects: 1, spatial: true, muted: false };
+export const defaultSound: SoundSettings = { master: 0.85, ambient: 0.6, effects: 1, spatial: true, muted: false, chat: true };
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 let settings: SoundSettings | undefined;
 export function soundSettings(): SoundSettings {
@@ -28,6 +30,7 @@ export function soundSettings(): SoundSettings {
       if (Number.isFinite(stored[key])) result[key] = clamp(stored[key]);
     }
     if (typeof stored.spatial === "boolean") result.spatial = stored.spatial;
+    if (typeof stored.chat === "boolean") result.chat = stored.chat;
   } catch { /* Storage may be unavailable. */ }
   return settings = result;
 }
@@ -205,7 +208,36 @@ export async function sample(file: string, channel: Channel, loop: boolean, rate
   return voice;
 }
 
+let chatBusyUntil = 0;
+/**
+ * Входящее сообщение чата: короткий (около 0,3 с) двухнотный «динь», синтез в общем движке (без файлов и отдельного AudioContext).
+ * Без панорамы: от расстояния до напарника не зависит. Пока звучит предыдущий, новый не запускается, поэтому звуки не накладываются.
+ */
+export function playChatIn(now = Date.now()) {
+  if (!soundSettings().chat || now < chatBusyUntil) return;
+  const before = engine?.synths ?? 0;
+  playSynth((c, out) => {
+    const t0 = c.currentTime;
+    for (const [i, hz] of [988, 1319].entries()) {
+      const at = t0 + i * 0.11, osc = c.createOscillator(), g = c.createGain();
+      osc.type = "sine";
+      osc.frequency.value = hz;
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(0.32, at + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.17);
+      osc.connect(g).connect(out);
+      osc.start(at);
+      osc.stop(at + 0.19);
+    }
+  }, 1, 0, 0.4, true);
+  if ((engine?.synths ?? 0) > before) chatBusyUntil = now + 320;
+}
+
 export function playSfx(name: Sfx, now = Date.now()) {
+  if (name === "chatIn") {
+    if (audioReady() && soundSettings().effects) playChatIn(now);
+    return;
+  }
   if (!audioReady() || !soundSettings().effects || now - (last[name] ?? -1e9) < GAP[name]) return;
   last[name] = now;
   if (GEAR_SFX.includes(name)) {
