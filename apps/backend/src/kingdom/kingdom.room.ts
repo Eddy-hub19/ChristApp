@@ -191,6 +191,7 @@ const RETIRED_LANDING_GEOMETRY = RETIRED_LANDINGS.map((landing) => ({
 
 const CODE_TO_RES: Record<string, ResType> = { w: 'wood', s: 'stone', f: 'food', i: 'iron' };
 const TOOL_COUNT = TOOLS.names.length;
+const BELL_COOLDOWN = 15_000;
 const BENCH = { max: 10, cost: 5, reach: 115, ahead: 76, radius: 54 };
 type Bench = [id: number, x: number, y: number, rotation: number];
 const TORCH_COST = { w: 3, l: 1 };
@@ -654,6 +655,7 @@ export interface PersistedRoom {
   beasts?: number;
   fort?: number;
   /** Костры: [id, x, y, мс топлива, горит, казан, рецепт (-1), мс варки, готовые блюда, потраченные ингредиенты]. Нет в старых сохранениях. */
+  bellLeft?: number;
   benches?: Bench[];
   camps?: (number | string)[][];
   beds?: [number, number, number, number][];
@@ -1232,6 +1234,9 @@ export class KingdomRoom {
     }
     // місткість могла впасти (рюкзак повинен вміщатись)
     for (const pl of room.players) pl.carry.length = Math.min(pl.carry.length, room.capacity());
+    if (typeof p.bellLeft === 'number' && Number.isFinite(p.bellLeft)) {
+      room.bellReadyAt = Math.min(BELL_COOLDOWN, Math.max(0, p.bellLeft));
+    }
     for (const row of (p.benches ?? []).slice(0, BENCH.max)) {
       if (!Array.isArray(row) || row.length !== 4 || !row.every(Number.isSafeInteger)) continue;
       const [id, x, y, rotation] = row;
@@ -1294,6 +1299,7 @@ export class KingdomRoom {
       clues: this.clues || undefined,
       foxCleared: this.foxCleared || undefined,
       beasts: this.beasts || undefined,
+      bellLeft: Math.max(0, this.bellReadyAt - this.time) || undefined,
       benches: this.benches.length ? this.benches.map(b => b.slice() as Bench) : undefined,
       camps: this.camps.length ? this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.fuel), c.lit ? 1 : 0, c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join(''), c.cook ? c.cook.spent.join('') : '']) : undefined,
       fort: this.fort || undefined,
@@ -3648,6 +3654,8 @@ export class KingdomRoom {
       case 't':
       case 'f':
         return def.type === 'storage' ? this.takeFromStore(p, a, op === 't' ? b : Infinity) : 'bad';
+      case 'bell':
+        return def.type === 'townhall' ? this.ringBell(p) : 'bad';
       case 'r':
         return def.type === 'house' ? this.rest(p) : 'bad';
       case 'g':
@@ -4996,6 +5004,17 @@ export class KingdomRoom {
     }
     for (const c of this.camps) if (Math.hypot(x - c.x, y - c.y) < campGap) return false;
     return true;
+  }
+
+  private bellReadyAt = 0;
+
+  private ringBell(p: Player): UseResult {
+    if (p.boat || p.cart || interiorAt(p.x, p.y) >= 0) return 'bad';
+    if (this.time < this.bellReadyAt) return 'cooldown';
+    this.bellReadyAt = this.time + BELL_COOLDOWN;
+    this.dirty = true;
+    this.emit('Ql', this.slotIndex(p), this.time);
+    return 'ok';
   }
 
   readonly benches: Bench[] = [];
@@ -8356,6 +8375,7 @@ export class KingdomRoom {
       fort: this.fort,
       bs: this.beast ? this.beastRow() : null,
       cm: this.cave.map((m) => [m.id, m.kind, Math.round(m.x), Math.round(m.y), Math.ceil(m.hp), this.deg(m.face), m.mode]),
+      bellReadyAt: this.bellReadyAt || undefined,
       benches: this.benches,
       camps: this.campRows(),
       beds: this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]),

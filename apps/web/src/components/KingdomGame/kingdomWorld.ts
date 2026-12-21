@@ -1,3 +1,4 @@
+import { BELL_COOLDOWN, playBellAt } from "./kingdomBell";
 import { BENCH, type BenchPlacement, type BenchView } from "./kingdomBench";
 import type { Sfx } from "./kingdomSound";
 import type { BeastSfx } from "./kingdomBeastSound";
@@ -259,6 +260,7 @@ export interface WelcomeMsg {
   beasts?: number;
   fort?: number;
   bs?: number[] | null;
+  bellReadyAt?: number;
   benches?: [number, number, number, number][];
   camps?: (number | string)[][];
   beds?: number[][];
@@ -664,7 +666,7 @@ export interface CaptiveInfo {
 
 export const MAX_HP = 10;
 
-export type Note = { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "river" } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" } | { kind: "newResident"; kid: boolean } | { kind: "grownUp" }
+export type Note = { kind: "bell"; name: string } | { kind: "died"; slot: number } | { kind: "respawn"; slot: number } | { kind: "built"; site: number } | { kind: "upgraded"; site: number; level: number } | { kind: "territory"; id: number } | { kind: "river" } | { kind: "bossDown" } | { kind: "chapter"; chapter: number } | { kind: "bite"; slot: number } | { kind: "wolfDown" } | { kind: "full" } | { kind: "newResident"; kid: boolean } | { kind: "grownUp" }
   | { kind: "grabbed"; id: number; lair: number }
   | { kind: "grabStopped" }
   | { kind: "delivered"; id: number; lair: number }
@@ -852,6 +854,8 @@ export class KingdomWorld {
   fort = 0;
   beast: BeastView | null = null;
   /** Костры королевства и предпросмотр места постройки (перед своей овечкой). */
+  bellAt = -Infinity;
+  bellReadyAt = 0;
   benches: BenchView[] = [];
   benchPlacement: BenchPlacement | null = null;
   camps: CampView[] = [];
@@ -1318,6 +1322,7 @@ export class KingdomWorld {
     this.guardianCracks = [];
     this.guardianRocks = [];
     for (const event of w.guardianFx ?? []) this.applyEvent(event, now);
+    this.bellReadyAt = w.bellReadyAt ?? 0;
     this.benches = (w.benches ?? []).map(([id, x, y, rotation]) => ({ id, x, y, rotation }));
     if (w.camps) this.applyCamps(w.camps, now);
     this.gtools = w.gt ?? 0;
@@ -1972,6 +1977,13 @@ export class KingdomWorld {
   campCooking(c: CampView, now: number): boolean {
     const rc = RECIPES[c.recipe];
     return !!rc && c.lit && this.campFuel(c, now) > 0 && (!rc.needsPot || c.pot);
+  }
+
+  bellAction(now: number) {
+    const p = this.me, site = SITES[TOWNHALL_SITE];
+    if (!p?.online || p.hp <= 0 || p.boat || p.cart || p.flying || this.myZone >= 0 || !this.sites[TOWNHALL_SITE]?.built) return null;
+    if (Math.hypot(p.x - site.x, p.y - site.y) > reachOf(site) + 20) return null;
+    return { ready: this.srvNow(now) >= this.bellReadyAt };
   }
 
   benchActions() {
@@ -2898,6 +2910,15 @@ export class KingdomWorld {
         const c = this.camps.find((q) => q.id === e[1]);
         if (c) c.ready = c.ready.slice(e[2] as number);
         this.onNote?.({ kind: "dishTaken", n: e[2] as number });
+        break;
+      }
+      case "Ql": {
+        const at = Number(e[2]);
+        if (at <= this.bellAt) break;
+        this.bellAt = at;
+        this.bellReadyAt = at + BELL_COOLDOWN;
+        playBellAt(this);
+        if (e[1] !== this.you) this.onNote?.({ kind: "bell", name: this.players[Number(e[1])]?.name ?? "" });
         break;
       }
       case "Qb": {

@@ -4678,6 +4678,11 @@
         "far": "Move closer to the bench"
       }
     },
+    "bell": {
+      "ring": "Ring the bell",
+      "cooldown": "Bell is resting",
+      "notification": "{name} is ringing the town hall bell"
+    },
     "use": {
       "tool": "You need a better tool",
       "bad": "Can't do that now",

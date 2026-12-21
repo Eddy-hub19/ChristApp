@@ -9,6 +9,7 @@ import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank
 import { cartLamps, drawCart } from "./kingdomCart";
 import { drawChestCarried, drawChestOnGround } from "./kingdomChest";
 import { chestHop, chestLid } from "./kingdomStashLogic";
+import { drawHallBell } from "./kingdomBell";
 import { BENCH, benchSprite } from "./kingdomBench";
 import { drawTorch } from "./kingdomTorch";
 import { drawCamp, drawCampBadges, drawCampGhost, drawFireTint, type CampDraw } from "./kingdomCamp";
@@ -1159,6 +1160,7 @@ export class KingdomRenderer {
       }
       if (def.type === "townhall") {
         drawTownhallLive(c, X, Y, z * pop, now, world.hour(now));
+        drawHallBell(c, X, Y, z * pop, world.srvNow(now) - world.bellAt);
         if (world.ancientCrown) this.ancientBanner(X, Y - top + 12 * z, z, now);
         if (world.nightK > 0.12) this.townhallNight(world, X, Y, now);
       }
