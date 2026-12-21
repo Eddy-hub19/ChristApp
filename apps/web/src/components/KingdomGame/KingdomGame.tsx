@@ -58,6 +58,8 @@ import { KingdomStashHost, type StashApi } from "./KingdomStash";
 import { playGearAt } from "./kingdomChestSound";
 import KingdomCampPanel from "./KingdomCampPanel";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
+import KingdomNews from "./KingdomNews";
+import { KINGDOM_NEWS, loadNewsSeen, pendingNews, type NewsEntry } from "./kingdomNewsData";
 import styles from "./KingdomGame.module.scss";
 
 type Screen = "lobby" | "world" | "chapters";
@@ -484,6 +486,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   useHintRef.current = t("panel.useHint");
   const worldRef = useRef<KingdomWorld | null>(null);
   const guideRef = useRef<HTMLDialogElement | null>(null);
+  const [news, setNews] = useState<NewsEntry[]>([]);
+  useEffect(() => {
+    setNews(pendingNews(loadNewsSeen(), KINGDOM_NEWS));
+  }, []);
   const skinRef = useRef(0);
   const keysRef = useRef(new Set<string>());
   const joyRef = useRef<{ id: number; bx: number; by: number } | null>(null);
@@ -1744,6 +1750,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </ul>
         </div>
       </dialog>
+      {news.length > 0 ? <KingdomNews entries={news} onClose={() => setNews([])} /> : null}
       {dialog ? renderDialog(dialog) : null}
     </div>
   );

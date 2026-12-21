@@ -221,6 +221,15 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "palette", ua: "Новий вигляд нижнього меню", ru: "Новый вид нижнего меню", en: "New bottom menu look" },
     ],
   },
+  {
+    version: 28,
+    date: "2026-12-21",
+    items: [
+      { icon: "castle", ua: "Королівство: новий город і ділянки", ru: "Королевство: новый огород и участки", en: "Kingdom: new garden and plots" },
+      { icon: "ticks", ua: "Час проходження в Королівстві", ru: "Время прохождения в Королевстве", en: "Kingdom playtime" },
+      { icon: "gear", ua: "Режим тестувальника", ru: "Режим тестировщика", en: "Tester mode" },
+    ],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */
