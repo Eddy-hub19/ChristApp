@@ -56,6 +56,16 @@ describe('уведомления об исправленных багах', () =
     expect(m.items[0].unseen).toBe(true);
   });
 
+  it('мои репорты: непрочитанные исправления первыми, скриншоты и дата исправления на месте', async () => {
+    const rows = [row('old', 'u1', 'new'), row('fix', 'u1', 'fixed'), row('mid', 'u1', 'work')];
+    (rows[1] as any).images = ['https://img/1.jpg'];
+    rows[1].fixedAt = new Date();
+    const m = await store(rows).mine('u1');
+    expect(m.items.map((i) => i.id)).toEqual(['fix', 'old', 'mid']);
+    expect(m.items[0]).toMatchObject({ unseen: true, images: ['https://img/1.jpg'] });
+    expect(m.items[0].fixedAt).toBeInstanceOf(Date);
+  });
+
   it('несуществующий репорт - false', async () => {
     expect(await store([]).setStatus('x', 'fixed')).toBe(false);
   });

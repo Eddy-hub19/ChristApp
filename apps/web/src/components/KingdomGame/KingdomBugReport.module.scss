@@ -173,48 +173,129 @@
   }
 }
 
+.overlayOpaque {
+  background: #0b1626;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+.listPanel {
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+}
+
+.listScroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+
 .myList {
   display: grid;
-  gap: 6px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .myItem {
-  padding: 8px 10px;
-  border-radius: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
   border: 1px solid #ffffff22;
-  background: #ffffff0d;
+  background: #17304a;
+}
 
-  p {
-    margin: 0 0 3px;
-    font-size: 13px;
-    line-height: 1.35;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
+.myTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.stBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.stNew {
+  background: #f2c230;
+  color: #3a2c00;
+}
+
+.stWork {
+  background: #3b82f6;
+  color: #fff;
+}
+
+.stFixed {
+  background: #2ea866;
+  color: #fff;
+}
+
+.newDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e5304f;
+  box-shadow: 0 0 0 2px #17304a;
+}
+
+.myText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.myShots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+
+  a {
+    display: block;
+    width: 72px;
+    height: 72px;
+    border-radius: 8px;
     overflow: hidden;
-    overflow-wrap: anywhere;
+    border: 1px solid #ffffff2a;
   }
 
-  span {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 11.5px;
-    color: #a9bfd8;
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
   }
+}
+
+.myFixedMsg {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #8ff0b3;
+}
+
+.myDates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: #a9bfd8;
 }
 
 .myFixed {
   border-color: #3fb56d;
-  background: #2a9a5830;
-
-  span {
-    color: #8ff0b3;
-    font-weight: 700;
-  }
+  background: #17402f;
 }
 
 .thanks {

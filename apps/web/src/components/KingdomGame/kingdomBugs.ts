@@ -108,6 +108,7 @@ export interface MyBug {
   id: string;
   text: string;
   status: "new" | "work" | "fixed";
+  images: string[];
   createdAt: string;
   fixedAt: string | null;
   /** Исправлен, а автор ещё не видел уведомление. */

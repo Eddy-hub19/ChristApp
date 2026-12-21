@@ -101,21 +101,35 @@ export class KingdomBugsService {
     return true;
   }
 
-  /** Мои репорты (последние) и число непрочитанных уведомлений об исправлении. */
+  /** Автор репорта (для уведомления по WebSocket после смены статуса). */
+  async ownerOf(id: string): Promise<string | null> {
+    const r = await this.prisma.kingdomBugReport.findUnique({ where: { id }, select: { userId: true } });
+    return r?.userId ?? null;
+  }
+
+  /** Мои репорты: новые исправленные первыми, дальше по дате отправки; со скриншотами. Плюс число непрочитанных уведомлений. */
   async mine(userId: string) {
     const [rows, unread] = await Promise.all([
       this.prisma.kingdomBugReport.findMany({
         where: { userId },
         orderBy: { createdAt: 'desc' },
-        take: 30,
-        select: { id: true, text: true, status: true, createdAt: true, fixedAt: true, seenAt: true },
+        take: 100,
+        select: { id: true, text: true, status: true, images: true, createdAt: true, fixedAt: true, seenAt: true },
       }),
       this.unread(userId),
     ]);
-    return {
-      unread,
-      items: rows.map((r) => ({ id: r.id, text: r.text, status: r.status, createdAt: r.createdAt, fixedAt: r.fixedAt, unseen: r.status === 'fixed' && !r.seenAt })),
-    };
+    const items = rows.map((r) => ({
+      id: r.id,
+      text: r.text,
+      status: r.status,
+      images: r.images,
+      createdAt: r.createdAt,
+      fixedAt: r.fixedAt,
+      unseen: r.status === 'fixed' && !r.seenAt,
+    }));
+    // стабильная сортировка: непрочитанные исправления сверху, порядок по дате отправки сохраняется
+    items.sort((a, b) => Number(b.unseen) - Number(a.unseen));
+    return { unread, items };
   }
 
   unread(userId: string) {
