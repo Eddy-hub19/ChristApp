@@ -8,7 +8,7 @@ import { AdminHttpError } from "@/lib/queries/adminQueries";
 import { hubFetch, qs, type AuditItem, type Paged } from "@/lib/queries/adminHubQueries";
 import AdminAnnouncements from "../AdminAnnouncements";
 import AdminWhatsNewToggle from "../AdminWhatsNewToggle";
-import { Badge, Card, Confirm, QueryState, ago, cx } from "../hub/ui";
+import { Badge, Card, Confirm, QueryState, ago, cx, DataTable } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 
 type Recipients = { enabled: boolean; devices: number; users: number };
@@ -99,7 +99,7 @@ export default function NotificationsSection() {
       <Card title={t("notif.history")} flush>
         <QueryState loading={history.isLoading} error={history.isError} empty={!!history.data && history.data.items.length === 0} onRetry={() => void history.refetch()} rows={2} />
         {history.data && history.data.items.length > 0 ? (
-          <table className={s.table}>
+          <DataTable>
             <tbody>
               {history.data.items.map((e) => (
                 <tr key={e.id}>
@@ -109,7 +109,7 @@ export default function NotificationsSection() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         ) : null}
         <p className={cx(s.muted, s.small)} style={{ margin: 0, padding: "8px 14px" }}>{t("notif.historyNote")}</p>
       </Card>

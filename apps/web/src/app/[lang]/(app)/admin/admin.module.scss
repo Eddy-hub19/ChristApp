@@ -1346,3 +1346,8 @@
     color: var(--text-muted);
   }
 }
+
+/* Телефон и планшет: старые панели - те же 44px для нажатий */
+@media (max-width: 899px) {
+  .filterPill, .pill { min-height: 44px; }
+}

@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Check, Copy, Plus, Search, Trash2, Users } from "lucide-react";
 import { AdminHttpError } from "@/lib/queries/adminQueries";
 import { hubFetch, qs, type Paged, type PromoRow, type PromoTotals, type PromoRedemptions } from "@/lib/queries/adminHubQueries";
-import { Badge, Card, Confirm, Drawer, Pager, Person, QueryState, cx, fmt, shortDate, useDebounced } from "../hub/ui";
+import { Badge, Card, Confirm, Drawer, Pager, Person, QueryState, cx, fmt, shortDate, useDebounced, DataTable } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 
 const STATUSES = ["all", "active", "inactive", "expired", "exhausted"] as const;
@@ -118,7 +118,7 @@ export default function PromoSection() {
         <QueryState loading={list.isLoading} error={list.isError} empty={!!list.data && list.data.items.length === 0} onRetry={() => void list.refetch()} />
         {list.data && list.data.items.length > 0 ? (
           <div className={s.tableWrap} style={{ opacity: list.isPlaceholderData ? 0.6 : 1 }}>
-            <table className={s.table}>
+            <DataTable>
               <thead>
                 <tr>
                   <th>{t("promo.code")}</th><th>{t("promo.reward")}</th><th className={s.num}>{t("promo.uses")}</th><th>{t("promo.expires")}</th><th>{t("c.status")}</th><th>{t("promo.note")}</th><th />
@@ -151,7 +151,7 @@ export default function PromoSection() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         ) : null}
         {list.data ? <Pager page={page} pageSize={PAGE_SIZE} total={list.data.total} onPage={setPage} /> : null}
@@ -234,7 +234,7 @@ function Redemptions({ promo, lang }: { promo: PromoRow; lang: string }) {
         <QueryState loading={q.isLoading} error={q.isError} empty={!!q.data && q.data.items.length === 0} onRetry={() => void q.refetch()} rows={4} />
         {q.data && q.data.items.length > 0 ? (
           <div className={s.tableWrap}>
-            <table className={s.table}>
+            <DataTable>
               <thead>
                 <tr><th>{t("promo.who")}</th><th>{t("promo.when")}</th></tr>
               </thead>
@@ -246,7 +246,7 @@ function Redemptions({ promo, lang }: { promo: PromoRow; lang: string }) {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         ) : null}
         {q.data ? <Pager page={page} pageSize={20} total={q.data.total} onPage={setPage} /> : null}
