@@ -13,6 +13,7 @@
   "cinema": "Cinema",
   "puzzles": "Puzzles",
   "kingdoms": "Kingdoms",
+  "kingdomBugs": "Kingdom bugs",
   "processes": "Processes",
   "health": "Service health",
   "settings": "Settings",
@@ -443,5 +444,34 @@
   "loading": "Loading…",
   "error": "Failed to load data"
  },
- "denied": "Access denied"
+ "denied": "Access denied",
+ "bugs": {
+  "title": "Kingdom bugs",
+  "allStatuses": "All statuses",
+  "status": {
+   "new": "New",
+   "work": "In progress",
+   "fixed": "Fixed"
+  },
+  "sender": "Sender",
+  "text": "Description",
+  "shot": "Screenshot",
+  "kingdom": "Kingdom",
+  "sent": "Sent",
+  "statusCol": "Status",
+  "noText": "(no text)",
+  "report": "Bug report",
+  "enlarge": "Enlarge image",
+  "where": "Location",
+  "coords": "Coordinates",
+  "mode": "Mode",
+  "version": "Game version",
+  "device": "Device",
+  "territory": "Territory {n}",
+  "interior": "Zone {n}",
+  "confirmDelete": "Delete this report?",
+  "delete": "Delete",
+  "cancel": "Cancel",
+  "newCount": "{n} new"
+ }
 }

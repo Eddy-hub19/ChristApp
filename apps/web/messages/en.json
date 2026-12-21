@@ -5204,6 +5204,25 @@
       "mapNodeKeys": "Keys found: {n}/3",
       "mapNodeOpen": "The way to the sanctuary is open",
       "mapNodeDone": "Sanctuary explored"
+    },
+    "bugs": {
+      "tester": "Tester mode",
+      "button": "Bugs",
+      "title": "Report a bug",
+      "close": "Close",
+      "question": "What needs fixing?",
+      "placeholder": "Describe what went wrong…",
+      "autoShot": "Screenshot",
+      "attached": "Attached image",
+      "remove": "Remove image",
+      "add": "Add image",
+      "send": "Send",
+      "sending": "Sending…",
+      "sent": "Bug sent",
+      "failed": "Could not send. Your text and images are kept, try again.",
+      "rate": "Too many reports, try again in a few minutes.",
+      "badImage": "This image could not be read.",
+      "noShot": "The screenshot could not be taken. You can attach one manually."
     }
   },
   "promoRedeem": {

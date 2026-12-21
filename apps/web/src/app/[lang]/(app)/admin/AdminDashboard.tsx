@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { useIsFetching, useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NextIntlClientProvider, useLocale, useMessages, useTranslations } from "next-intl";
 import { ArrowLeft, ChevronRight, Menu, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Sun } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { ADMIN_GROUPS, ADMIN_TAB_ICONS, ADMIN_TAB_PARAM, adminTabHref, groupOfTab, parseAdminTab, type AdminTab } from "./adminNav";
 import { QueryState } from "./hub/ui";
+import { hubFetch } from "@/lib/queries/adminHubQueries";
 import hub from "./hub/hub.module.scss";
 import s from "./shell.module.scss";
 
@@ -24,6 +25,7 @@ const SECTIONS: Record<AdminTab, React.ComponentType> = {
   cinema: Section({ loader: () => import("./sections/CinemaSection") }),
   puzzles: Section({ loader: () => import("./sections/PuzzlesSection") }),
   kingdoms: Section({ loader: () => import("./sections/KingdomsSection") }),
+  kingdomBugs: Section({ loader: () => import("./sections/KingdomBugsSection") }),
   processes: Section({ loader: () => import("./sections/ProcessesSection") }),
   health: Section({ loader: () => import("./sections/HealthSection") }),
   settings: Section({ loader: () => import("./sections/SettingsSection") }),
@@ -75,6 +77,7 @@ function Shell() {
     }
   });
   const [open, setOpen] = useState(false);
+  const bugCount = useQuery({ queryKey: ["admin-hub", "bug-count"], queryFn: () => hubFetch<{ count: number }>("/admin/kingdom-bugs/new-count"), refetchInterval: 60_000, staleTime: 30_000 }).data?.count ?? 0;
   const [dark, setDark] = useState(() => document.documentElement.getAttribute("data-theme") !== "light");
 
   const select = (next: AdminTab) => {
@@ -133,6 +136,7 @@ function Shell() {
                   <button key={id} type="button" className={`${s.item} ${active ? s.itemActive : ""}`} aria-current={active ? "page" : undefined} title={t(`nav.${id}`)} onClick={() => select(id)}>
                     <Icon size={16} aria-hidden />
                     <span className={s.itemLabel}>{t(`nav.${id}`)}</span>
+                    {id === "kingdomBugs" && bugCount > 0 ? <span className={s.navBadge} aria-label={t("bugs.newCount", { n: bugCount })}>{bugCount > 99 ? "99+" : bugCount}</span> : null}
                   </button>
                 );
               })}

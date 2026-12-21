@@ -1,7 +1,7 @@
-import { Activity, BarChart3, Bell, Castle, Clapperboard, Gauge, HeartPulse, Puzzle, Settings, Ticket, Users, type LucideIcon } from "lucide-react";
+import { Activity, Bug, BarChart3, Bell, Castle, Clapperboard, Gauge, HeartPulse, Puzzle, Settings, Ticket, Users, type LucideIcon } from "lucide-react";
 
 /** Разделы админки. «Обзор» открывается по умолчанию; раздел живёт в адресе: /admin?tab=users. */
-export type AdminTab = "overview" | "analytics" | "users" | "notifications" | "promo" | "cinema" | "puzzles" | "kingdoms" | "processes" | "health" | "settings";
+export type AdminTab = "overview" | "analytics" | "users" | "notifications" | "promo" | "cinema" | "puzzles" | "kingdoms" | "kingdomBugs" | "processes" | "health" | "settings";
 
 export type AdminGroup = "main" | "comms" | "content" | "games" | "system";
 
@@ -10,7 +10,7 @@ export const ADMIN_GROUPS: ReadonlyArray<{ id: AdminGroup; tabs: readonly AdminT
   { id: "main", tabs: ["overview", "analytics", "users"] },
   { id: "comms", tabs: ["notifications", "promo"] },
   { id: "content", tabs: ["cinema", "puzzles"] },
-  { id: "games", tabs: ["kingdoms"] },
+  { id: "games", tabs: ["kingdoms", "kingdomBugs"] },
   { id: "system", tabs: ["processes", "health", "settings"] },
 ];
 
@@ -27,6 +27,7 @@ export const ADMIN_TAB_ICONS: Record<AdminTab, LucideIcon> = {
   cinema: Clapperboard,
   puzzles: Puzzle,
   kingdoms: Castle,
+  kingdomBugs: Bug,
   processes: Activity,
   health: HeartPulse,
   settings: Settings,
