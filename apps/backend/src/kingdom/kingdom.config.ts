@@ -124,6 +124,9 @@ export interface SiteDef {
  * Фіксовані будівельні майданчики. Порядок і id НЕЗМІННІ: у збережених королівствах стан лежить за id (0 і 1 були в MVP).
  * Нові - лише в кінець.
  */
+/** Прежнее место дома №11 (перенесён к остальным домам, чтобы не загораживать склад): узлы там по-прежнему расчищены, трава естественная. */
+export const MOVED_SITE_SPOTS: readonly { x: number; y: number }[] = [{ x: 1090, y: 1000 }];
+
 export const SITES: readonly SiteDef[] = [
   { id: 0, type: 'house', x: 690, y: 760, cost: { wood: 8 }, chapter: 1, territory: 0 },
   { id: 1, type: 'storage', x: 900, y: 880, cost: { wood: 6, stone: 4 }, chapter: 2, territory: 0 },
@@ -136,7 +139,7 @@ export const SITES: readonly SiteDef[] = [
   { id: 8, type: 'tower', x: 620, y: 1070, cost: { stone: 10, wood: 6, iron: 4 }, chapter: 5, territory: 0 },
   { id: 9, type: 'castle', x: 800, y: 520, cost: { wood: 20, stone: 24, iron: 10, food: 8 }, chapter: 6, territory: 0 },
   { id: 10, type: 'house', x: 480, y: 700, cost: { wood: 14, stone: 6 }, chapter: 8, territory: 0 },
-  { id: 11, type: 'house', x: 1090, y: 1000, cost: { wood: 16, stone: 8 }, chapter: 8, territory: 0 },
+  { id: 11, type: 'house', x: 400, y: 860, cost: { wood: 16, stone: 8 }, chapter: 8, territory: 0 },
   { id: 12, type: 'market', x: 1180, y: 800, cost: { wood: 18, stone: 12, iron: 4 }, chapter: 9, territory: 0 },
   { id: 13, type: 'barracks', x: 1060, y: 470, cost: { wood: 24, stone: 20, iron: 8 }, chapter: 12, territory: 0 },
   /** 1.2: колодец - постоянный источник воды (до появления реки). */

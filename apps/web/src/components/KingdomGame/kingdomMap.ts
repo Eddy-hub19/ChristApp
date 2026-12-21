@@ -32,6 +32,9 @@ export interface SiteDef {
 }
 
 /** Зеркало SITES сервера: id и порядок неизменны (сохранённые королевства). */
+/** Прежнее место дома №11 (зеркало MOVED_SITE_SPOTS): узлы там расчищены. */
+export const MOVED_SITE_SPOTS: readonly { x: number; y: number }[] = [{ x: 1090, y: 1000 }];
+
 export const SITES: readonly SiteDef[] = [
   { id: 0, type: "house", x: 690, y: 760, cost: { w: 8 }, chapter: 1, territory: 0 },
   { id: 1, type: "storage", x: 900, y: 880, cost: { w: 6, s: 4 }, chapter: 2, territory: 0 },
@@ -44,7 +47,7 @@ export const SITES: readonly SiteDef[] = [
   { id: 8, type: "tower", x: 620, y: 1070, cost: { s: 10, w: 6, i: 4 }, chapter: 5, territory: 0 },
   { id: 9, type: "castle", x: 800, y: 520, cost: { w: 20, s: 24, i: 10, f: 8 }, chapter: 6, territory: 0 },
   { id: 10, type: "house", x: 480, y: 700, cost: { w: 14, s: 6 }, chapter: 8, territory: 0 },
-  { id: 11, type: "house", x: 1090, y: 1000, cost: { w: 16, s: 8 }, chapter: 8, territory: 0 },
+  { id: 11, type: "house", x: 400, y: 860, cost: { w: 16, s: 8 }, chapter: 8, territory: 0 },
   { id: 12, type: "market", x: 1180, y: 800, cost: { w: 18, s: 12, i: 4 }, chapter: 9, territory: 0 },
   { id: 13, type: "barracks", x: 1060, y: 470, cost: { w: 24, s: 20, i: 8 }, chapter: 12, territory: 0 },
   { id: 14, type: "well", x: 840, y: 680, cost: { w: 6, s: 6 }, chapter: 2, territory: 0 },
@@ -512,6 +515,7 @@ export function generateMap(seed: number): GameMap {
     for (const s of SITES.slice(2)) {
       if (s.territory === 0 && Math.hypot(n.x - s.x, n.y - s.y) < 110) n.cleared = true;
     }
+    for (const s of MOVED_SITE_SPOTS) if (Math.hypot(n.x - s.x, n.y - s.y) < 110) n.cleared = true;
   }
   const NODE_PLAN: Record<number, [NodeKind, number][]> = {
     1: [["tree", 22]],
@@ -1358,6 +1362,7 @@ export function herbSpots(nodes: readonly { kind: string; x: number; y: number; 
   const ok = (x: number, y: number): boolean => {
     if (x < 80 || x > 1520 || y < 80 || y > 1520) return false;
     for (const s of SITES) if (s.territory === 0 && Math.hypot(s.x - x, s.y - y) < (s.type === "townhall" ? TOWNHALL_CLEAR : 120)) return false;
+    for (const s of MOVED_SITE_SPOTS) if (Math.hypot(s.x - x, s.y - y) < 120) return false;
     for (let i = 0; i < GARDEN.beds; i++) {
       const b = bedPos(i);
       if (Math.hypot(b.x - x, b.y - y) < 60) return false;

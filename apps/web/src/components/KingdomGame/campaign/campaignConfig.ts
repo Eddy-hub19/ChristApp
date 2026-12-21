@@ -68,7 +68,7 @@ export const CHAPTER_PLACES: readonly ChapterPlace[] = [
   p(5, [1000, 780], { cam: { focus: [830, 880], zoom: 0.8 } }),
   p(6, [740, 610], { cam: { focus: [860, 600], zoom: 0.95 }, boss: { kind: "wolfLeader", at: [940, 650] } }),
   p(7, [2060, 2040], { cam: { zoom: 0.9 } }),
-  p(8, [1090, 1075], { cam: { focus: [800, 900], zoom: 0.85 } }),
+  p(8, [400, 935], { cam: { focus: [520, 860], zoom: 0.85 } }),
   p(9, [1170, 880], { cam: { focus: [1180, 830] } }),
   p(10, [2130, 1350], { cam: { focus: [2040, 1300] } }),
   p(11, [340, 370], { cam: { focus: [310, 320], zoom: 1.0 } }),

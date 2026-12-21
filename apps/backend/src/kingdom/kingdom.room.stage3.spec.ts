@@ -93,9 +93,9 @@ describe('этап 3: типы волков и урон', () => {
     put(r, 'a', 100, 100);
     put(r, 'b', 100, 100);
     const total = r.residents.length;
-    const res = resOf(r);
+    const first = resOf(r);
     (r as any).refreshShown(r.time);
-    const i = (r as any).shown.indexOf(res);
+    const i = (r as any).shown.indexOf(first);
     mkWolf(r, 'fast', (r as any).shownX[i], (r as any).shownY[i]);
     const seen: string[] = [];
     run(r, 14_000, () => {
@@ -104,7 +104,9 @@ describe('этап 3: типы волков и урон', () => {
     expect(seen).toContain('r');
     expect(seen).toContain('V');
     expect(r.residents.length).toBe(total);
-    expect(res.st).toBe(RES_WOUNDED);
+    // раненым может оказаться любой из стоящих рядом жителей (зависит от раскладки домов и случайных блужданий)
+    const res = r.residents.find((x) => x.st === RES_WOUNDED)!;
+    expect(res).toBeDefined();
     r.wolves = [];
     run(r, RAID.woundMs + 1000);
     expect(res.st).toBe(RES_OK);
