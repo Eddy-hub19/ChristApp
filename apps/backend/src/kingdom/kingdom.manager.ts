@@ -1,5 +1,5 @@
 import { CHAPTERS, KINGDOM, TEMPLE, type KingdomMode } from './kingdom.config';
-import { KingdomRoom, type PersistedRoom, type UseResult } from './kingdom.room';
+import { KingdomRoom, playInfoOf, type PersistedRoom, type UseResult } from './kingdom.room';
 import { sanitizeVoiceSignal, voiceIceServers } from './kingdom.voice';
 import type { KingdomRow, KingdomStore, PendingAction } from './kingdom.store';
 
@@ -24,6 +24,8 @@ export interface KingdomListItem {
   partner: string | null;
   updatedAt: number;
   pending: null | { action: PendingAction; by: 'me' | 'partner' };
+  /** Время игры/прохождения: ms (null - неизвестно), done - пройдено, partial - счёт с момента обновления. */
+  play: { ms: number | null; done: boolean; partial: boolean };
 }
 
 /** Название: без управляющих символов, схлопнутые пробелы, не длиннее nameMax. */
@@ -471,6 +473,7 @@ export class KingdomManager {
           partner: pid ? await this.d.nameOf(pid).catch(() => null) : null,
           updatedAt: r.updatedAt ?? 0,
           pending: r.pendingAction ? { action: r.pendingAction, by: r.pendingBy === userId ? 'me' : 'partner' } : null,
+          play: this.rooms.get(r.id)?.room.playInfo() ?? playInfoOf({ play: r.state?.play ?? 0, playDone: r.state?.playDone, chapter: r.chapter, legacy: typeof r.state?.play !== 'number' }),
         };
       }),
     );
