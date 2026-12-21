@@ -37,6 +37,7 @@ import { KingdomRenderer } from "./kingdomRender";
 import KingdomBugReport from "./KingdomBugReport";
 import KingdomBugList from "./KingdomBugList";
 import { fetchMyBugs } from "./kingdomBugs";
+import { usePresenceSocket } from "@/components/PresenceSocket/PresenceSocket";
 import { captureCanvas, readTester, storeTester } from "./kingdomBugs";
 import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, storeGraphics, type GraphicsMode } from "./kingdomGraphics";
 import KingdomPortrait from "./KingdomPortrait";
@@ -300,6 +301,20 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [bugList, setBugList] = useState(false);
   /** Непрочитанные уведомления об исправленных багах: один запрос при открытии игры, без опроса. */
   const [bugUnread, setBugUnread] = useState(0);
+  const [bugTick, setBugTick] = useState(0);
+  const { socket: appSocket } = usePresenceSocket();
+  // Администратор сменил статус моего репорта: сервер шлёт сигнал по общему WebSocket приложения (работает и в лобби, и в игре).
+  useEffect(() => {
+    if (!appSocket) return;
+    const onFeedback = () => {
+      setBugTick((n) => n + 1);
+      void fetchMyBugs().then((d) => d && setBugUnread(d.unread));
+    };
+    appSocket.on("kingdomBugFeedback", onFeedback);
+    return () => {
+      appSocket.off("kingdomBugFeedback", onFeedback);
+    };
+  }, [appSocket]);
   useEffect(() => {
     let live = true;
     void fetchMyBugs().then((d) => live && d && setBugUnread(d.unread));
@@ -1738,6 +1753,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         </div>
       </div>
 
+      {bugList ? <KingdomBugList onClose={() => setBugList(false)} onUnread={setBugUnread} tick={bugTick} /> : null}
       <dialog ref={guideRef} className={styles.guide} aria-labelledby="kingdom-guide-title">
         <div className={styles.lobbyHead}>
           <h2 id="kingdom-guide-title">{t("guide.title")}</h2>
@@ -2578,7 +2594,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <div>{inscription.text}</div>
         </div>
       ) : null}
-      {bugList ? <KingdomBugList onClose={() => setBugList(false)} onUnread={setBugUnread} /> : null}
+      {bugList ? <KingdomBugList onClose={() => setBugList(false)} onUnread={setBugUnread} tick={bugTick} /> : null}
       {bug ? <KingdomBugReport shot={bug.shot} code={roomCodeRef.current} onClose={() => setBug(null)} onSent={() => { setBug(null); say(t("bugs.sent")); }} /> : null}
       {toast ? (
         <div key={toast.id} className={styles.toast} role="status">

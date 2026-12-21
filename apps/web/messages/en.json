@@ -5229,6 +5229,10 @@
       "mineEmpty": "No reports yet.",
       "mineFailed": "Could not load reports.",
       "fixedThanks": "Your bug is fixed! Thanks for helping improve the kingdom!",
+      "fixedOne": "Your bug is fixed!",
+      "newFix": "New fix",
+      "sentOn": "Sent: {date}",
+      "fixedOn": "Fixed: {date}",
       "noText": "No text",
       "unread": "Unread notifications: {n}",
       "status": { "new": "New", "work": "In progress", "fixed": "Fixed" }

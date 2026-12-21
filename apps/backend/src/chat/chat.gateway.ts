@@ -181,6 +181,11 @@ export class ChatGateway
     { at: number; ids: string[] }
   >();
 
+  /** Автору баг-репорта Kingdom: статус его репорта изменился (клиент перечитывает список и счётчик). */
+  notifyKingdomBugFeedback(userId: string) {
+    this.server?.to(`user:${userId}`).emit('kingdomBugFeedback', {});
+  }
+
   /** Участники комнаты из кеша не старше `maxAgeMs`. */
   private async roomMemberIds(roomId: string, maxAgeMs: number): Promise<string[]> {
     let entry = this.roomMemberIdsCache.get(roomId);
