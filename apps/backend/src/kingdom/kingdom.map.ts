@@ -1,5 +1,5 @@
 import { interiorWalk } from './kingdom.interior';
-import { BOAT_CLEARANCE, CART, FOREST, GARDEN_BED_POS, GARDEN_SITE, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, SECRET, TERRITORIES, TOWNHALL_CLEAR, WINGS, WOLF_SPAWNS, type Landing, type Pier, type Rect } from './kingdom.config';
+import { BOAT_CLEARANCE, CART, FOREST, GARDEN_BED_POS, GARDEN_SITE, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, SECRET, TERRITORIES, TOWNHALL_CLEAR, nearSecretPath, WINGS, WOLF_SPAWNS, type Landing, type Pier, type Rect } from './kingdom.config';
 
 /**
  * Детермінована карта за seed. ВАЖЛИВО: файл дзеркальний до `apps/web/src/components/KingdomGame/kingdomMap.ts`,
@@ -159,7 +159,7 @@ export function generateMap(seed: number): GameMap {
   }
   // Секретные врата и объекты-ключи: узлы вокруг расчищаются (только флаг, индексы и позиции не меняются)
   for (const n of nodes) {
-    if (n.t === 0 && Math.hypot(n.x - SECRET.gate.x, n.y - SECRET.gate.y) < SECRET.clear.gate) n.cleared = true;
+    if (n.t === SECRET.gate.territory && (Math.hypot(n.x - SECRET.gate.x, n.y - SECRET.gate.y) < SECRET.clear.gate || nearSecretPath(n.x, n.y))) n.cleared = true;
     for (const o of [SECRET.tree, SECRET.rock]) if (n.t === o.territory && Math.hypot(n.x - o.x, n.y - o.y) < SECRET.clear.object) n.cleared = true;
   }
   return { seed, nodes };

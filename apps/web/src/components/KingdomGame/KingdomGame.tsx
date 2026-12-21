@@ -1687,8 +1687,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>
           {soundOpen ? <div className={styles.lobbySettings}>
             <label className={styles.soundRow}><span>{t("graphics.title")}</span><select value={graphics} onChange={e => changeGraphics(e.target.value as GraphicsMode)}>{(["auto", "high", "balanced", "saver"] as const).map(mode => <option key={mode} value={mode}>{t(`graphics.${mode}`)}</option>)}</select></label>
-            {(["master", "ambient", "effects"] as const).map(k => <label className={styles.soundRow} key={k}><span>{t(`sound.${k}`)}</span><input type="range" min={0} max={100} value={Math.round(mix[k] * 100)} onChange={e => changeMix({ [k]: Number(e.target.value) / 100 })} /></label>)}
-            <button type="button" className={styles.soundSwitch} role="switch" aria-checked={!sound} onClick={() => { changeMix({ muted: sound }); unlockSound(); }}><span>{t("sound.muteAll")}</span><b>{sound ? t("sound.off3") : t("sound.on3")}</b></button>
           </div> : null}
         </div>
       </div>

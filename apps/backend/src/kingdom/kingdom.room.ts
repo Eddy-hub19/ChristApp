@@ -5181,6 +5181,7 @@ export class KingdomRoom {
   secretAct(uid: string, op: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online || p.deadUntil > 0 || p.boat || p.cart || p.flyUntil > 0 || interiorAt(p.x, p.y) >= 0) return 'bad';
+    if (this.chapter < TERRITORIES[SECRET.gate.territory].chapter) return 'locked';
     if (Math.hypot(p.x - SECRET.gate.x, p.y - SECRET.gate.y) > SECRET.reach + SECRET.gate.r) return 'far';
     const s = this.secret;
     if (op === 'look') {

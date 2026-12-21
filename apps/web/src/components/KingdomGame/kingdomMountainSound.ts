@@ -232,10 +232,11 @@ export class MountainSound {
     }
     // печь: гул и потрескивание, пока идёт плавка
     const s = SITES[SMELTER_SITE];
-    const mix = spatialMix(me, s, 520);
-    if (w.smelting() && mix.gain > 0.01) {
+    const mix = spatialMix(me, s, 600);
+    // огонь в печи горит всегда, когда плавильня построена: тише в простое, громче при плавке
+    if (w.sites[SMELTER_SITE]?.built && mix.gain > 0.01) {
       this.furnace ??= this.start("furnace");
-      if (this.furnace) this.drive(this.furnace, 0.5 * mix.gain, mix.pan);
+      if (this.furnace) this.drive(this.furnace, (w.smelting() ? 0.55 : 0.3) * mix.gain, mix.pan);
     } else if (this.furnace) {
       this.stop(this.furnace);
       this.furnace = null;

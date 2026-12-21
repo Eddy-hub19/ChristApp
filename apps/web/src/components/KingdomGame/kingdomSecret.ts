@@ -6,6 +6,7 @@ import { prism, poly, ell, type Piece, type PieceEnv, type Cols, type Proj } fro
 import { ISO_X, ISO_Y, SECRET, SECRET_KEY_FISH, SECRET_KEY_ROCK, SECRET_KEY_TREE, type InteriorDef, type Rect } from "./kingdomMap";
 import type { BeastView, CaveMobView, KingdomWorld } from "./kingdomWorld";
 import type { MineLight } from "./kingdomMine";
+import { gatePieces } from "./kingdomGate";
 
 const TAU = Math.PI * 2;
 /** Круг радиуса R в мире на экране - эллипс с этими полуосями (на единицу R). */
@@ -88,181 +89,6 @@ export function drawKeyIcon(c: CanvasRenderingContext2D, x: number, y: number, s
   pts(c, [[0, -10], [6, -5], [0, -4]], hi);
   pts(c, [[0, -10], [-6, -5], [0, -4]], "rgba(255,255,255,0.85)");
   c.shadowBlur = 0;
-  c.restore();
-}
-
-// ---------------------------------------------------------------------------------------------- ворота
-
-const GATE_STONE: Cols = { l: "#5f6269", r: "#484b54", t: "#767a82", line: "rgba(10,14,24,0.4)" };
-
-/** Резные символы на столбе: сегменты, светятся синим с силой k. */
-function runes(c: CanvasRenderingContext2D, x: number, y0: number, n: number, k: number, now: number) {
-  c.strokeStyle = `rgba(${BLUE},${0.25 + 0.65 * k})`;
-  c.lineWidth = 1.6;
-  c.beginPath();
-  for (let i = 0; i < n; i++) {
-    const y = y0 + i * 14;
-    const v = Math.floor(hash(i * 7.3 + x) * 3);
-    if (v === 0) {
-      c.moveTo(x - 4, y);
-      c.lineTo(x + 4, y);
-      c.moveTo(x, y - 4);
-      c.lineTo(x, y + 4);
-    } else if (v === 1) {
-      c.moveTo(x - 4, y - 4);
-      c.lineTo(x + 4, y + 4);
-      c.moveTo(x + 4, y - 4);
-      c.lineTo(x, y);
-    } else {
-      c.moveTo(x - 4, y + 4);
-      c.lineTo(x, y - 4);
-      c.lineTo(x + 4, y + 4);
-    }
-  }
-  c.stroke();
-  if (k > 0.3) {
-    c.shadowColor = `rgba(${BLUE},1)`;
-    c.shadowBlur = 6 * k * (0.8 + Math.sin(now / 300) * 0.2);
-    c.stroke();
-    c.shadowBlur = 0;
-  }
-}
-
-function moss(c: CanvasRenderingContext2D, x: number, y: number, w: number, seed: number) {
-  c.fillStyle = "rgba(78,112,58,0.85)";
-  for (let i = 0; i < 4; i++) {
-    const mx = x + (hash(seed + i) - 0.5) * w;
-    ell(c, mx, y + hash(seed + i * 3) * 10, 4 + hash(seed + i * 5) * 5, 2.2, "rgba(86,120,62,0.85)");
-  }
-}
-
-function drawGate(e: PieceEnv) {
-  const { c, P, z, world, now } = e;
-  const g = SECRET.gate;
-  const open = world.secretOpen;
-  const fx = world.secretFx;
-  const t = open ? (fx.openAt > 0 ? now - fx.openAt : 1e9) : -1;
-  const slide = open ? clamp01(t / 3500) : 0;
-  const ease = slide * slide * (3 - 2 * slide);
-  const base = P(g.x, g.y);
-  const shake = open && t >= 0 && t < 2000 ? (1 - t / 2000) * 3 : 0;
-  const ox = shake ? Math.sin(now / 23) * shake : 0;
-  const oy = shake ? Math.cos(now / 31) * shake * 0.6 : 0;
-  const pulse = 0.5 + Math.sin(now / 900) * 0.5;
-  const glowA = (0.1 + pulse * 0.08 + world.nightK * 0.18) * (open ? 1.6 : 1);
-  // подсветка земли и ночное свечение
-  blob(c, base.X, base.Y - 40 * z, 120 * z, 70 * z, BLUE, glowA);
-  if (e.night > 0.15) {
-    const bx = base.X;
-    const by = base.Y - 60 * z;
-    const k = e.night * (0.35 + pulse * 0.2) * (open ? 1.5 : 1);
-    e.lights.push(() => blob(c, bx, by, 150 * z, 110 * z, BLUE, Math.min(0.6, k)));
-  }
-  c.save();
-  c.translate(base.X + ox * z, base.Y + oy * z);
-  c.scale(z, z);
-  ell(c, 0, 4, 78, 18, "rgba(10,14,20,0.38)");
-  // проход за дверями
-  const pw = 34;
-  const px = -pw;
-  const py = -128;
-  const ph = 128;
-  const pg = c.createLinearGradient(0, py, 0, py + ph);
-  pg.addColorStop(0, open ? "#102a4a" : "#0b1424");
-  pg.addColorStop(1, open ? `rgba(60,140,220,${0.55 * (0.4 + ease)})` : "#101a2c");
-  c.fillStyle = pg;
-  c.fillRect(px, py, pw * 2, ph);
-  if (open) {
-    c.fillStyle = `rgba(${BLUE},${0.1 + 0.2 * ease})`;
-    c.fillRect(-pw * 0.4, py, pw * 0.8, ph);
-  }
-  // створки: сдвигаются в стороны
-  const off = ease * pw * 0.92;
-  c.save();
-  c.beginPath();
-  c.rect(px, py, pw * 2, ph);
-  c.clip();
-  for (const s of [-1, 1]) {
-    const x0 = s < 0 ? -pw - off : off;
-    pts(c, [[x0, py], [x0 + pw, py], [x0 + pw, 0], [x0, 0]], "#2d3038", "rgba(5,8,16,0.6)");
-    c.strokeStyle = "rgba(0,0,0,0.35)";
-    c.lineWidth = 1;
-    c.beginPath();
-    for (let i = 1; i < 5; i++) {
-      c.moveTo(x0, py + (ph * i) / 5);
-      c.lineTo(x0 + pw, py + (ph * i) / 5);
-    }
-    c.stroke();
-    // знак на створке
-    const gl = open ? 0.4 + ease * 0.6 : 0.25 + pulse * 0.1;
-    c.strokeStyle = `rgba(${BLUE},${gl})`;
-    c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(x0 + pw / 2, py + 40);
-    c.lineTo(x0 + pw / 2 + 9, py + 62);
-    c.lineTo(x0 + pw / 2, py + 84);
-    c.lineTo(x0 + pw / 2 - 9, py + 62);
-    c.closePath();
-    c.stroke();
-  }
-  c.restore();
-  // столбы
-  const symK = open ? 1 : 0.2 + pulse * 0.15;
-  for (const s of [-1, 1]) {
-    const x0 = s < 0 ? -66 : 40;
-    pts(c, [[x0, 0], [x0 + 26, 0], [x0 + 24, -152], [x0 + 2, -152]], "#5a5d66", "rgba(10,14,24,0.5)");
-    pts(c, [[x0 + 17, 0], [x0 + 26, 0], [x0 + 24, -152], [x0 + 17, -152]], "#454851");
-    pts(c, [[x0 - 4, 0], [x0 + 30, 0], [x0 + 30, -8], [x0 - 4, -8]], "#6a6d76");
-    c.strokeStyle = "rgba(0,0,0,0.4)";
-    c.lineWidth = 1.2;
-    c.beginPath();
-    c.moveTo(x0 + 6, -40);
-    c.lineTo(x0 + 11, -58);
-    c.lineTo(x0 + 8, -74);
-    c.moveTo(x0 + 18, -112);
-    c.lineTo(x0 + 13, -126);
-    c.stroke();
-    runes(c, x0 + 12, -30, 8, symK, now);
-    moss(c, x0 + 13, -4, 26, s * 11);
-    moss(c, x0 + 12, -90, 14, s * 5 + 40);
-  }
-  // притолок
-  pts(c, [[-76, -146], [76, -146], [72, -126], [-72, -126]], "#666a73", "rgba(10,14,24,0.5)");
-  pts(c, [[-70, -164], [70, -164], [76, -146], [-76, -146]], "#7a7e87", "rgba(10,14,24,0.5)");
-  moss(c, -40, -164, 60, 91);
-  moss(c, 44, -163, 40, 17);
-  c.strokeStyle = `rgba(${BLUE},${0.2 + symK * 0.4})`;
-  c.lineWidth = 1.4;
-  c.beginPath();
-  c.moveTo(-64, -155);
-  c.lineTo(64, -155);
-  c.stroke();
-  // три гнезда ключей: порядок бит 1, 2, 4
-  for (let i = 0; i < 3; i++) {
-    const bit = 1 << i;
-    const sx = (i - 1) * 24;
-    const sy = -136;
-    const has = (world.secret.i & bit) !== 0 || open;
-    const since = now - (fx.putAt[bit] ?? -1e9);
-    const flash = since >= 0 && since < 700 ? 1 - since / 700 : 0;
-    ell(c, sx, sy, 8.5, 8.5, "#1a1d26");
-    c.strokeStyle = "#8b8f98";
-    c.lineWidth = 1.6;
-    c.beginPath();
-    c.arc(sx, sy, 8.5, 0, TAU);
-    c.stroke();
-    if (has) {
-      const a = open ? 0.75 + Math.sin(now / 200 + i) * 0.25 : 0.7;
-      blob(c, sx, sy, 20 + flash * 18, 20 + flash * 18, BLUE, 0.35 * a + flash * 0.6);
-      drawKeyIcon(c, sx, sy, 15, bit, now);
-    } else {
-      c.strokeStyle = "rgba(70,100,140,0.5)";
-      c.lineWidth = 1;
-      c.beginPath();
-      c.arc(sx, sy, 4, 0, TAU);
-      c.stroke();
-    }
-  }
   c.restore();
 }
 
@@ -502,12 +328,11 @@ let cached: Piece[] | null = null;
 /** Уличные кусочки секретной ветки (строятся один раз). Каждый сам проверяет состояние мира. */
 export function secretPieces(): Piece[] {
   if (cached) return cached;
-  const g = SECRET.gate;
   const t = SECRET.tree;
   const r = SECRET.rock;
   const f = SECRET.fish;
   cached = [
-    { d: g.x + g.y + 0.02, x: g.x, y: g.y, ch: 1, terr: 0, margin: 160, draw: drawGate },
+    ...gatePieces(),
     { d: t.x + t.y + 0.02, x: t.x, y: t.y, ch: 23, terr: t.territory, margin: 160, draw: drawTree },
     { d: r.x + r.y + 0.02, x: r.x, y: r.y, ch: 15, terr: r.territory, margin: 120, draw: drawRock },
     { d: f.x + f.y + 0.02, x: f.x, y: f.y, ch: 17, terr: 0, margin: 180, draw: drawFish },

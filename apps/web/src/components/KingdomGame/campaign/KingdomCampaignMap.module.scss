@@ -640,6 +640,18 @@ $sea: #12303f;
   pointer-events: none;
   z-index: 4;
 }
+.secretTrail {
+  position: absolute;
+  height: 0;
+  border-top: 2px dotted rgba(190, 215, 240, 0.7);
+  transform-origin: 0 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.gateMini {
+  display: grid;
+  place-items: center;
+}
 .secretRouteDone {
   border-top-style: solid;
   border-top-color: rgba(255, 224, 120, 0.9);

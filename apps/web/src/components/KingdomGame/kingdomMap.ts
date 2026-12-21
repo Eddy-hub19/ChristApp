@@ -550,7 +550,7 @@ export function generateMap(seed: number): GameMap {
     for (const n of nodes) if (n.t === s.territory && Math.hypot(n.x - s.x, n.y - s.y) < TOWNHALL_CLEAR) n.cleared = true;
   }
   for (const n of nodes) {
-    if (n.t === 0 && Math.hypot(n.x - SECRET.gate.x, n.y - SECRET.gate.y) < SECRET.clear.gate) n.cleared = true;
+    if (n.t === SECRET.gate.territory && (Math.hypot(n.x - SECRET.gate.x, n.y - SECRET.gate.y) < SECRET.clear.gate || nearSecretPath(n.x, n.y))) n.cleared = true;
     for (const o of [SECRET.tree, SECRET.rock]) if (n.t === o.territory && Math.hypot(n.x - o.x, n.y - o.y) < SECRET.clear.object) n.cleared = true;
   }
   return { seed, nodes };
@@ -1363,7 +1363,6 @@ export function herbSpots(nodes: readonly { kind: string; x: number; y: number; 
       if (Math.hypot(b.x - x, b.y - y) < 60) return false;
     }
     if (Math.hypot(SPAWN.x - x, SPAWN.y - y) < 130) return false;
-    if (Math.hypot(SECRET.gate.x - x, SECRET.gate.y - y) < 110) return false;
     for (const m of mush) if (Math.hypot(m.x - x, m.y - y) < 50) return false;
     for (const o of out) if (Math.hypot(o.x - x, o.y - y) < 90) return false;
     for (const n of nodes) if (n.t === 0 && !n.cleared && Math.hypot(n.x - x, n.y - y) < 30) return false;
@@ -1657,9 +1656,9 @@ export const INTERIORS: readonly InteriorDef[] = [
   {
     id: 2,
     key: 'sanctum',
-    chapter: 1,
+    chapter: 13,
     needs: 'gateOpen',
-    entrance: { x: 1380, y: 300, r: 70, out: { x: 1380, y: 380 } },
+    entrance: { x: 3066, y: 520, r: 70, out: { x: 3020, y: 520 } },
     spawn: { x: 9460, y: 1055 },
     exit: { x: 9426, y: 1055, r: 54 },
     sections: [
@@ -1678,11 +1677,13 @@ export const INTERIORS: readonly InteriorDef[] = [
 
 /** Зеркало SECRET сервера: секретная ветка «Алмазные врата». */
 export const SECRET = {
-  gate: { x: 1380, y: 300, r: 86 },
+  gate: { x: 3066, y: 520, r: 86, territory: 5 },
   tree: { x: 1330, y: 3760, r: 52, hp: 26, territory: 8 },
   rock: { x: 2960, y: 1180, r: 46, hp: 20, territory: 6 },
   fish: { x: 520, y: 1655, r: 96, castR: 150 },
-  clear: { gate: 120, object: 70 },
+  clear: { gate: 130, object: 70, path: 46 },
+  path: [[2890, 530], [2950, 512], [3000, 522], [3046, 520]] as readonly (readonly [number, number])[],
+  fenceGap: 92,
   reach: 120,
   sanctum: 2,
   arena: { x0: 9990, y0: 810, x1: 10310, y1: 1300 },
@@ -1694,6 +1695,20 @@ export const SECRET = {
   skin: 109,
 } as const;
 export const SECRET_KEY_TREE = 1;
+/** Точка рядом с тропой к вратам (для расчистки узлов). */
+export function nearSecretPath(x: number, y: number): boolean {
+  const P = SECRET.path;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const [ax, ay] = P[i];
+    const [bx, by] = P[i + 1];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    if (Math.hypot(x - (ax + dx * t), y - (ay + dy * t)) < SECRET.clear.path) return true;
+  }
+  return false;
+}
+
 export const SECRET_KEY_FISH = 2;
 export const SECRET_KEY_ROCK = 4;
 export const SECRET_KEYS_ALL = 7;

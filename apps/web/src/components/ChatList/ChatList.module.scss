@@ -1273,6 +1273,11 @@ html[data-theme="light"] .chatListSection {
     filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
   }
 
+  /* Кнопки шапки по верхней плашке: на уровне логотипа и VIP, а не по центру всей шапки (название переносится на вторую строку). */
+  .headerActions {
+    align-self: flex-start;
+  }
+
   .brandTitle {
     position: relative;
 

@@ -6,7 +6,7 @@ import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronUp, Lock, Map as Map
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview from "../kingdomSkins";
 import { QUALITY, readGraphics } from "../kingdomGraphics";
-import { CHAPTERS, SECRET, SITES, territoriesOfChapter, type GoalDef } from "../kingdomMap";
+import { CHAPTERS, LAIRS, SECRET, SITES, territoriesOfChapter, type GoalDef } from "../kingdomMap";
 import { centerOn, fitZoom, MAX_ZOOM, minZoomFor, startZoomFor, toScreen, type Camera, type View } from "./campaignCamera";
 import { cameraOf, CHAPTER_PLACES, iso, MAP_NODES, placeOf, sceneBounds, WORLD_BOUNDS, type Pt, type SceneId } from "./campaignConfig";
 import { siteLevels, type CampaignSnapshot } from "./campaignData";
@@ -131,7 +131,11 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
   const seed = useMemo(() => snapshot?.seed ?? seedOf(roomCode ?? seenKey), [snapshot, roomCode, seenKey]);
   const secretSt = secretNodeState(snapshot?.sx);
   const secretAt = useMemo(() => iso(SECRET.gate.x, SECRET.gate.y), []);
-  const sanctumAt = useMemo(() => iso(SECRET.gate.x + 170, SECRET.gate.y - 110), []);
+  const sanctumAt = useMemo(() => iso(SECRET.gate.x + 20, SECRET.gate.y - 150), []);
+  const lairAt = useMemo(() => {
+    const L = LAIRS.find((l) => l.territory === SECRET.gate.territory) ?? LAIRS[0];
+    return iso(L.x, L.y);
+  }, []);
   const levels = useMemo(() => siteLevels({ cur: shown, snapshot, live: goalProgress }), [shown, snapshot, goalProgress]);
 
   // Мир: один canvas, свой цикл кадров. Кадры идут только пока карта открыта и видна; при закрытии всё освобождается.
@@ -537,6 +541,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
           })}
           {secretSt !== "hidden" ? (
             <>
+              <span className={styles.secretTrail} style={{ left: lairAt.x, top: lairAt.y, width: Math.hypot(secretAt.x - lairAt.x, secretAt.y - lairAt.y), transform: `rotate(${Math.atan2(secretAt.y - lairAt.y, secretAt.x - lairAt.x)}rad)` }} aria-hidden />
               {secretSt !== "gate" ? <span className={`${styles.secretRoute} ${secretSt === "done" ? styles.secretRouteDone : ""}`} style={{ left: secretAt.x, top: secretAt.y, width: Math.hypot(sanctumAt.x - secretAt.x, sanctumAt.y - secretAt.y), transform: `rotate(${Math.atan2(sanctumAt.y - secretAt.y, sanctumAt.x - secretAt.x)}rad)` }} aria-hidden /> : null}
               <button
                 type="button"
@@ -551,8 +556,15 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
                 aria-label={t("secret.mapNode")}
               >
                 <span className={styles.nodeScale}>
-                  <span className={styles.medal}>
-                    <b aria-hidden>💎</b>
+                  <span className={`${styles.medal} ${styles.gateMini}`}>
+                    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden>
+                      <path d="M5 29V12l4-4h14l4 4v17h-6V15a5 5 0 0 0-10 0v14z" fill="#8d94a3" stroke="#3a4050" strokeWidth="1.4" strokeLinejoin="round" />
+                      <path d="M5 12l4-4h14l4 4z" fill="#b7bdca" stroke="#3a4050" strokeWidth="1.2" strokeLinejoin="round" />
+                      <path d="M11 29V15a5 5 0 0 1 10 0v14z" fill={secretSt === "open" || secretSt === "done" ? "#5db7ff" : "#141a28"} />
+                      <circle cx="11" cy="10.2" r="1.3" fill={secretKeyCount(snapshot?.sx) > 0 ? "#6be8ff" : "#4a5060"} />
+                      <circle cx="16" cy="9.4" r="1.3" fill={secretKeyCount(snapshot?.sx) > 1 ? "#6be8ff" : "#4a5060"} />
+                      <circle cx="21" cy="10.2" r="1.3" fill={secretKeyCount(snapshot?.sx) > 2 ? "#6be8ff" : "#4a5060"} />
+                    </svg>
                   </span>
                   <span className={styles.cap}>{t("secret.mapNode")}</span>
                 </span>
@@ -601,7 +613,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
         {secretSel && secretSt !== "hidden" && !scene ? (
           <section className={`${styles.sheet} ${open ? styles.sheetOpen : ""}`} aria-label={t("secret.mapNode")}>
             <button type="button" className={styles.sheetHead} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-              <span className={styles.sheetNum}>💎</span>
+              <span className={styles.sheetNum}>◆</span>
               <span className={styles.sheetTitle}>
                 <b>{t("secret.mapNode")}</b>
                 <small>{secretSt === "done" ? t("secret.mapNodeDone") : secretSt === "open" ? t("secret.mapNodeOpen") : t("secret.mapNodeKeys", { n: secretKeyCount(snapshot?.sx) })}</small>
