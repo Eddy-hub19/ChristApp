@@ -2266,7 +2266,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             ) : null}
             {hud.chest.pick ? (
               <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.chest(["pick", hud.chest.near]); }}>
-                ⬆️ {t("chest.pick")}
+                🤲 {t("chest.pick")}
               </button>
             ) : null}
             {hud.chest.place ? (
