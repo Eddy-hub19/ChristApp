@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Post, Req, ServiceUnavailableException, UnauthorizedException, UploadedFiles, UseGuards, UseInterceptors, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Post, Req, ServiceUnavailableException, UnauthorizedException, UploadedFiles, UseGuards, UseInterceptors, ForbiddenException } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import type { Request } from 'express';
@@ -17,6 +17,23 @@ export class KingdomBugsController {
     private readonly gateway: KingdomGateway,
     private readonly prisma: PrismaService,
   ) {}
+
+  /** Мои репорты и счётчик непрочитанных уведомлений (доступно и при выключенном режиме тестировщика). */
+  @Get('mine')
+  async mine(@Req() req: Request) {
+    const userId = (req.user as { id?: string } | undefined)?.id;
+    if (!userId) throw new UnauthorizedException();
+    return this.bugs.mine(userId);
+  }
+
+  /** Уведомления просмотрены: `{ ids? }`, без ids - все. Чужие репорты не затрагиваются. */
+  @Post('seen')
+  async seen(@Body() body: { ids?: unknown }, @Req() req: Request) {
+    const userId = (req.user as { id?: string } | undefined)?.id;
+    if (!userId) throw new UnauthorizedException();
+    const ids = Array.isArray(body?.ids) ? body.ids.filter((v): v is string => typeof v === 'string').slice(0, 50) : undefined;
+    return { unread: await this.bugs.markSeen(userId, ids) };
+  }
 
   @Post()
   @UseInterceptors(

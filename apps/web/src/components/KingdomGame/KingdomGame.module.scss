@@ -2573,3 +2573,34 @@ $grass: #5fae4b;
   gap: 4px;
   font-weight: 700;
 }
+
+/* Красный счётчик непрочитанных уведомлений рядом с настройками и разделом «Тестирование». */
+.redDot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #e5304f;
+  border: 1px solid #fff;
+  color: #fff;
+  font: 800 10px/1 system-ui, sans-serif;
+  font-style: normal;
+  pointer-events: none;
+}
+
+.linkBtn,
+.soundSwitch {
+  position: relative;
+  .redDot {
+    position: static;
+    margin-left: auto;
+  }
+}
+.linkBtn .redDot {
+  margin-left: 2px;
+}

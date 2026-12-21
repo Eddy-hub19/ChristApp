@@ -11,7 +11,6 @@ import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PrismaKingdomStore } from './kingdom.store';
 import { KingdomShopService } from './kingdom.shop';
 import { MemStore } from './kingdom.memstore';
-import { SITES, TOOLS } from './kingdom.config';
 
 /**
  * Карта глав на настоящем шлюзе: два реальных socket.io-подключения играют, сервер сохраняет комнату, а /kingdom/list отдаёт

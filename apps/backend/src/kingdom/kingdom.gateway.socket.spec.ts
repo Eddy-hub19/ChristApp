@@ -50,6 +50,10 @@ describe('KingdomGateway: два реальных сокета', () => {
     });
   const once = <T = any>(s: Socket, ev: string) => new Promise<T>((r) => s.once(ev, r));
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  /** Ждёт условие (не фиксированное время): серверное состояние видно сразу, а событие до клиента идёт по сети и может отстать на кадр-два. */
+  const until = async (cond: () => boolean, ms = 3000) => {
+    for (let t = 0; !cond() && t < ms; t += 20) await wait(20);
+  };
   const room = () => [...((gw.manager as any).rooms.values() as Iterable<any>)][0].room;
 
   it('склад: гонка двух игроков не дублирует ресурсы; инструмент оплачивается один раз; мусор не роняет шлюз', async () => {
@@ -207,6 +211,7 @@ describe('KingdomGateway: два реальных сокета', () => {
     const wolf = r.addWolf(r.shownX[i] + 10, r.shownY[i], r.time, false, 'kidnapper', { keep: true, force: true });
     for (let i = 0; i < 80 && res.st !== 2; i++) await wait(100); // 3 секунды предупреждения «!» перед захватом
     expect(res.st).toBe(2);
+    await until(() => evA.some((e) => e[0] === 'A' && e[1] === res.id) && evB.some((e) => e[0] === 'A' && e[1] === res.id));
     expect(evA.some((e) => e[0] === 'A' && e[1] === res.id)).toBe(true);
     expect(evB.some((e) => e[0] === 'A' && e[1] === res.id)).toBe(true);
     // игрок убивает носильщика: житель свободен, тот же id
@@ -222,6 +227,7 @@ describe('KingdomGateway: два реальных сокета', () => {
     }
     expect(r.residents.length).toBe(total);
     expect(res.st).toBe(0);
+    await until(() => evB.some((e) => e[0] === 'F' && e[1] === res.id));
     expect(evB.some((e) => e[0] === 'F' && e[1] === res.id)).toBe(true);
     // новый вход: welcome содержит жителей с состоянием и стражников
     const c = await connect('gc');
