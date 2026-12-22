@@ -88,16 +88,21 @@ export function watchRoomsQueryKey(userId: string | undefined) {
   return queryKeys.cinema.rooms(userId);
 }
 
-/** Кімнати кінотеатру: рідко змінюються, оновлюємо подіями (`watch:invited`, створення) і повільним опитуванням у видимій вкладці. */
+/**
+ * Кімнати кінотеатру: рідко змінюються, оновлюються подіями сокета (`watch:invited`, `watch:roomDeleted`, створення).
+ * Опитування тут немає: його вмикає лише сторінка «Кіношка» (CINEMA_LIST_POLL_MS), а не TabBar на кожній сторінці.
+ */
 export function watchRoomsQueryOptions(userId: string | undefined) {
   return {
     queryKey: watchRoomsQueryKey(userId),
     queryFn: fetchWatchRooms,
     enabled: Boolean(userId),
     staleTime: STALE.live,
-    refetchInterval: 60_000,
   };
 }
+
+/** Повільне опитування списків лише на відкритій сторінці «Кіношка» (у видимій вкладці). */
+export const CINEMA_LIST_POLL_MS = 60_000;
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getAuthToken();
@@ -153,7 +158,6 @@ export function publicWatchRoomsQueryOptions(userId: string | undefined) {
     queryFn: fetchPublicWatchRooms,
     enabled: Boolean(userId),
     staleTime: STALE.live,
-    refetchInterval: 60_000,
   };
 }
 

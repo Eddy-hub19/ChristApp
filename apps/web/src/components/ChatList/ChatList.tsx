@@ -146,11 +146,11 @@ const ChatList = ({
   const t = useTranslations("chat");
   const { user: authUser } = useAuth();
   const showAdminButton = canSeeAdminPanelNav(authUser?.username);
-  // статус VIP может поменять админ: при возвращении на вкладку (не чаще раза в минуту) перечитываем профиль
+  // статус VIP может поменять админ: при возвращении на вкладку (не чаще раза в 5 минут) перечитываем профиль
   useEffect(() => {
     let last = Date.now();
     const onVisible = () => {
-      if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return;
+      if (document.visibilityState !== "visible" || Date.now() - last < 5 * 60_000) return;
       last = Date.now();
       void fetchCurrentUser().catch(() => undefined);
     };
@@ -164,7 +164,7 @@ const ChatList = ({
     queryKey: queryKeys.announcements.promoCards(),
     queryFn: fetchPromoCards,
     enabled: Boolean(getAuthToken()),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000, // админ меняет редко; фокус перезапрашивает только устаревшее
     refetchInterval: 5 * 60_000,
     refetchOnWindowFocus: true,
   });

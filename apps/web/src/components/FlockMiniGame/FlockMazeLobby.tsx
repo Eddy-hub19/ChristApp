@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { fetchMazeLobby, type MazeLobbyInfo } from "./flockApi";
 import FlockSheet from "./FlockSheet";
 import { MAZE_UI } from "./flockMaze";
+import { startVisiblePolling } from "@/lib/visiblePolling";
 import styles from "./FlockInfo.module.scss";
 
 type Props = {
@@ -29,11 +30,10 @@ export default function FlockMazeLobby({ canPlay, error, nums, onPlay, onClose }
         .then((l) => alive && setLive(l))
         .catch(() => undefined);
     };
-    tick();
-    const id = setInterval(tick, 4000);
+    const stop = startVisiblePolling(tick, 4000);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
     };
   }, []);
   const params = {

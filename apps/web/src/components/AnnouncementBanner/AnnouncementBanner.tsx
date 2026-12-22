@@ -45,7 +45,7 @@ export default function AnnouncementBanner() {
     queryKey: queryKeys.announcements.active(),
     queryFn: fetchActive,
     enabled: hydrated && Boolean(getAuthToken()),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000, // админ меняет редко; фокус перезапрашивает только устаревшее
     refetchInterval: 5 * 60_000,
     refetchOnWindowFocus: true,
     retry: false,
