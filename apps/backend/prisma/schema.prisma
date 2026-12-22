@@ -164,6 +164,8 @@ model RefreshSession {
 
   @@index([userId])
   @@index([isRevoked, revokedAt])
+  /// Периодическая чистка просроченных сессий (deleteMany по expiresAt).
+  @@index([expiresAt])
 }
 
 /// * Одноразовый токен сброса пароля, выданный админом (хеш в БД, сырое значение только в ссылке).
@@ -215,6 +217,8 @@ model Message {
 
   @@unique([senderId, clientMessageId])
   @@index([roomId, createdAt])
+  /// MAX(createdAt) по отправителю (последняя активность в /users): index-only scan вместо чтения всех его сообщений.
+  @@index([senderId, createdAt])
 }
 
 model VoiceMessageListen {

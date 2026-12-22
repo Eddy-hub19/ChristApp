@@ -9,6 +9,8 @@ import { AuthRateLimiter } from './auth-rate-limiter';
 import { GoogleAuthService } from './google-auth.service';
 import { PasswordResetService } from './password-reset.service';
 
+import { RefreshSessionCleanupService } from './refresh-session-cleanup.service';
+
 @Module({
   imports: [
     ConfigModule,
@@ -36,7 +38,7 @@ import { PasswordResetService } from './password-reset.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, AuthRateLimiter, GoogleAuthService, PasswordResetService],
+  providers: [AuthService, JwtStrategy, AuthRateLimiter, GoogleAuthService, PasswordResetService, RefreshSessionCleanupService],
   exports: [JwtModule, AuthService, PasswordResetService],
 })
 export class AuthModule {}

@@ -6,6 +6,7 @@ import {
   HttpCode,
   Logger,
   Param,
+  Query,
   Patch,
   Post,
   Req,
@@ -140,8 +141,21 @@ export class UsersController {
 
   @UseGuards(JwtAuthGuard)
   @Get()
-  getAllUsers(@Req() req: { user: { id: string } }) {
-    return this.usersService.getAllUsers(req.user.id);
+  getAllUsers(
+    @Req() req: { user: { id: string } },
+    @Query('q') q?: string,
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
+  ) {
+    // Без параметров — прежний контракт (полный массив). С q/limit/cursor — страница `{ items, nextCursor }`.
+    if (q === undefined && limit === undefined && cursor === undefined) {
+      return this.usersService.getAllUsers(req.user.id);
+    }
+    return this.usersService.searchUsers(req.user.id, {
+      q,
+      limit: limit === undefined ? undefined : Number(limit),
+      cursor: cursor || undefined,
+    });
   }
 
   @UseGuards(JwtAuthGuard)

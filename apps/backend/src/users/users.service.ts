@@ -14,6 +14,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { authUserCache } from '../auth/auth-user-cache';
 import { PrismaService } from '../prisma/prisma.service';
+import { TtlCache } from '../common/ttl-cache';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { normalizeUsernameHandle } from './username.util';
 import { PUBLIC_USER_PROFILE_SELECT } from '../common/public-user';
@@ -60,21 +61,43 @@ export class UsersService {
     private friends: FriendsService,
   ) {}
 
+  /** Каталог для одного зрителя: single-flight + 5 с кэша — всплеск запросов (старт приложения, friends:changed) не множит запросы. */
+  private readonly directoryCache = new TtlCache<Array<Record<string, unknown> & { id: string }>>(5_000, 500);
+
   // Отримати всіх користувачів. «Був у мережі» бачать лише друзі (і сам користувач): в решти lastSeenAt = null.
-  async getAllUsers(viewerId: string) {
-    const [users, activity, friendIds] = await Promise.all([
+  getAllUsers(viewerId: string) {
+    return this.directoryCache.get(viewerId, () => this.buildDirectory(viewerId));
+  }
+
+  private async buildDirectory(viewerId: string) {
+    const [users, friendIds] = await Promise.all([
       this.prisma.user.findMany({
         // справочник виден всем: без email и прочего приватного
         select: PUBLIC_USER_PROFILE_SELECT,
         orderBy: { createdAt: 'asc' },
       }),
-      this.getLastActivityByUser(),
       this.friends.friendIds(viewerId),
     ]);
     // Админ видит «был в сети» у всех.
     const viewerIsAdmin = isAdminDashboardUsername(
       users.find((u) => u.id === viewerId)?.username,
     );
+    // Активность нужна только тем, чей lastSeenAt зритель вправе увидеть (он сам, друзья, у админа - все):
+    // раньше считалась по ВСЕЙ таблице сообщений для всех пользователей.
+    const visibleIds = viewerIsAdmin
+      ? users.map((u) => u.id)
+      : [viewerId, ...friendIds];
+    const activity = await this.getLastActivityFor(visibleIds);
+    return this.applyLastSeen(users, viewerId, viewerIsAdmin, friendIds, activity);
+  }
+
+  private applyLastSeen<T extends { id: string; lastSeenAt: Date | null }>(
+    users: T[],
+    viewerId: string,
+    viewerIsAdmin: boolean,
+    friendIds: ReadonlySet<string>,
+    activity: Map<string, Date>,
+  ) {
     // `lastSeenAt` пишеться лише при відключенні сокета; у кого його ще немає, відновлюємо
     // з останнього повідомлення чи входу — щоб список учасників мав чесний порядок.
     return users.map((user) => ({
@@ -86,35 +109,82 @@ export class UsersService {
     }));
   }
 
-  private activityCache: { at: number; map: Map<string, Date> } | null = null;
-
-  /** Остання активність (повідомлення / вхід) по користувачу; кеш на хвилину, бо `/users` викликають часто. */
-  private async getLastActivityByUser(): Promise<Map<string, Date>> {
-    const now = Date.now();
-    if (this.activityCache && now - this.activityCache.at < ACTIVITY_CACHE_MS) {
-      return this.activityCache.map;
-    }
-    const [messages, sessions] = await Promise.all([
-      this.prisma.message.groupBy({
-        by: ['senderId'],
-        _max: { createdAt: true },
+  /**
+   * Серверная пагинация и поиск по каталогу: `q` — подстрока ника/логина, `cursor` — id последнего элемента
+   * предыдущей страницы. Правила видимости lastSeenAt те же, что у полного списка.
+   */
+  async searchUsers(
+    viewerId: string,
+    opts: { q?: string; limit?: number; cursor?: string },
+  ) {
+    const limit = Math.min(Math.max(Math.floor(opts.limit ?? 50) || 50, 1), 200);
+    const q = opts.q?.trim().slice(0, 64);
+    const where: Prisma.UserWhereInput = q
+      ? {
+          OR: [
+            { username: { contains: q, mode: 'insensitive' } },
+            { nickname: { contains: q, mode: 'insensitive' } },
+          ],
+        }
+      : {};
+    const [rows, friendIds, viewer] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        select: PUBLIC_USER_PROFILE_SELECT,
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: limit + 1,
+        ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
       }),
-      this.prisma.refreshSession.groupBy({
-        by: ['userId'],
-        _max: { createdAt: true },
-      }),
+      this.friends.friendIds(viewerId),
+      this.prisma.user.findUnique({ where: { id: viewerId }, select: { username: true } }),
     ]);
-    const map = new Map<string, Date>();
-    for (const row of messages) {
-      const merged = latestDate(map.get(row.senderId), row._max.createdAt);
-      if (merged) map.set(row.senderId, merged);
+    const hasMore = rows.length > limit;
+    const page = hasMore ? rows.slice(0, limit) : rows;
+    const viewerIsAdmin = isAdminDashboardUsername(viewer?.username);
+    const visibleIds = page
+      .map((u) => u.id)
+      .filter((id) => viewerIsAdmin || id === viewerId || friendIds.has(id));
+    const activity = await this.getLastActivityFor(visibleIds);
+    return {
+      items: this.applyLastSeen(page, viewerId, viewerIsAdmin, friendIds, activity),
+      nextCursor: hasMore ? page[page.length - 1].id : null,
+    };
+  }
+
+  private readonly activityById = new Map<string, { at: number; date: Date | null }>();
+
+  /**
+   * Остання активність (повідомлення / вхід) для заданих користувачів; кеш на хвилину по id.
+   * Запит — по індексу (senderId, createdAt): MAX без сканування всієї таблиці повідомлень.
+   */
+  private async getLastActivityFor(ids: string[]): Promise<Map<string, Date>> {
+    const now = Date.now();
+    const result = new Map<string, Date>();
+    const missing: string[] = [];
+    for (const id of new Set(ids)) {
+      const hit = this.activityById.get(id);
+      if (hit && now - hit.at < ACTIVITY_CACHE_MS) {
+        if (hit.date) result.set(id, hit.date);
+      } else {
+        missing.push(id);
+      }
     }
-    for (const row of sessions) {
-      const merged = latestDate(map.get(row.userId), row._max.createdAt);
-      if (merged) map.set(row.userId, merged);
+    if (missing.length) {
+      const rows = await this.prisma.$queryRaw<Array<{ id: string; last: Date | null }>>`
+        SELECT s.id AS id,
+               GREATEST(
+                 (SELECT MAX(m."createdAt") FROM "Message" m WHERE m."senderId" = s.id),
+                 (SELECT MAX(rs."createdAt") FROM "RefreshSession" rs WHERE rs."userId" = s.id)
+               ) AS last
+        FROM unnest(${missing}::text[]) AS s(id)
+      `;
+      if (this.activityById.size > 20_000) this.activityById.clear();
+      for (const row of rows) {
+        this.activityById.set(row.id, { at: now, date: row.last });
+        if (row.last) result.set(row.id, row.last);
+      }
     }
-    this.activityCache = { at: now, map };
-    return map;
+    return result;
   }
 
   // Отримати одного користувача за id
