@@ -41,9 +41,11 @@ import {
   canUserPostToRoom,
   canUserReadRoom,
 } from 'src/chat/user-may-post-to-room';
-import { MessageType } from '@prisma/client';
+import { MessageType, Prisma } from '@prisma/client';
 import { ACCEPTED_CHAT_REACTIONS } from 'src/common/chat-reactions';
 import { PUBLIC_USER_SELECT } from 'src/common/public-user';
+import { TtlCache } from 'src/common/ttl-cache';
+import { UserRateLimiter } from 'src/chat/user-rate-limiter';
 import { FriendsService } from 'src/friends/friends.service';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import {
@@ -388,6 +390,7 @@ export class ChatGateway
    * звідти) і повідомляємо всіх - клієнти перемальовують його повідомлення без перезавантаження.
    */
   notifyBubbleStyleChanged(userId: string, bubbleStyle: string) {
+    this.socketUserCache.invalidate(userId);
     for (const socket of this.server.sockets.sockets.values()) {
       const data = (socket as SocketWithUser).data;
       if (data.user?.id === userId) data.user.bubbleStyle = bubbleStyle;
@@ -404,7 +407,7 @@ export class ChatGateway
       // Пишемо лише при переході в офлайн і не частіше за раз на 15 с на людину (швидке «згорнув-розгорнув»).
       this.lastSeen.schedule(change.userId, change.lastSeenAt ?? new Date());
     }
-    this.server.emit('onlineCount', presence.onlineUserIds().length);
+    // «Онлайн: N» уходит вместе со списком id одним коалесцированным вызовом (раз в 2 с), а не каждому сокету на каждый переход.
     this.scheduleGlobalOnlineIds();
     const presencePayload = {
       userId: change.userId,
@@ -434,6 +437,7 @@ export class ChatGateway
     if (this.globalIdsTimer) return;
     this.globalIdsTimer = setTimeout(() => {
       this.globalIdsTimer = null;
+      this.server.emit('onlineCount', presence.onlineCount());
       this.server
         .to(this.GLOBAL_ROOM)
         .emit('globalOnlineIds', { ids: presence.onlineUserIds() });
@@ -482,7 +486,7 @@ export class ChatGateway
         const activity = userActivity.get(id);
         if (activity) activities[id] = activity;
       }
-      const count = presence.onlineUserIds().length;
+      const count = presence.onlineCount();
       target.emit('onlineCount', count);
       target.emit('onlineUsers', { userIds, count, activities });
       target.emit('globalOnlineIds', { ids: presence.onlineUserIds() });
@@ -587,9 +591,14 @@ export class ChatGateway
     return `${SHARE_WITH_JESUS_ROOM_PREFIX}${userId}`;
   }
 
+  /** Комната «Поделись с Иисусом» уже создана и пользователь в ней: повторные upsert при каждом (пере)подключении не нужны. */
+  private readonly jesusRoomEnsured = new Map<string, string>();
+
   private async ensureShareWithJesusRoomForUser(
     userId: string,
   ): Promise<string> {
+    const known = this.jesusRoomEnsured.get(userId);
+    if (known) return known;
     const roomTitle = this.getShareWithJesusRoomTitle(userId);
 
     const room = await this.prisma.room.upsert({
@@ -619,18 +628,26 @@ export class ChatGateway
       },
     });
 
+    if (this.jesusRoomEnsured.size >= 5000) {
+      const oldest = this.jesusRoomEnsured.keys().next().value;
+      if (oldest !== undefined) this.jesusRoomEnsured.delete(oldest);
+    }
+    this.jesusRoomEnsured.set(userId, room.id);
     return room.id;
-  }
-
-  private async getSocketsByUserId(targetUserId: string) {
-    const sockets = await this.server.fetchSockets();
-    return sockets.filter((socket) => socket.data?.user?.id === targetUserId);
   }
 
   private normalizeToken(tokenCandidate: unknown) {
     if (typeof tokenCandidate !== 'string') return '';
     return tokenCandidate.replace(/^Bearer\s+/i, '').trim();
   }
+
+  /** Лимиты по пользователю (все его вкладки вместе). Запас большой: обычный человек их не заметит. */
+  private readonly sendLimiter = new UserRateLimiter(30, 10_000);
+  private readonly typingLimiter = new UserRateLimiter(1, 1_000);
+
+  private readonly socketUserCache = new TtlCache<
+    Prisma.UserGetPayload<{ select: typeof SOCKET_USER_SELECT }> | null
+  >(15_000, 2000);
 
   private async resolveSocketUser(client: SocketWithUser) {
     if (client.data.user) return client.data.user;
@@ -644,10 +661,14 @@ export class ChatGateway
     try {
       const payload = this.jwt.verify(token);
       // явный select: в снимок сокета (живёт всё соединение) не должны попадать пароль и email
-      const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub },
-        select: SOCKET_USER_SELECT,
-      });
+      // Короткий кэш + single-flight: при массовом переподключении (деплой, обрыв сети) тысячи сокетов
+      // не превращаются в тысячи одинаковых SELECT User. Снимок и так живёт всё соединение.
+      const user = await this.socketUserCache.get(payload.sub, () =>
+        this.prisma.user.findUnique({
+          where: { id: payload.sub },
+          select: SOCKET_USER_SELECT,
+        }),
+      );
 
       if (!user) return undefined;
 
@@ -807,7 +828,11 @@ export class ChatGateway
 
     try {
       // Перевіряємо доступ до кімнати
-      const hasAccess = await canUserReadRoom(this.prisma, user.id, roomId);
+      // Сначала кэш положительных результатов (RoomAccessCache): повторный вход в чат не стоит 2-3 запросов.
+      // Отказ и «dm: читать можно без членства» по-прежнему проверяются в БД.
+      const hasAccess =
+        (await this.roomAccess.resolve(this.prisma, user.id, roomId)) !== null ||
+        (await canUserReadRoom(this.prisma, user.id, roomId));
       if (!hasAccess) {
         client.emit('error', 'Нет доступа');
         return;
@@ -836,6 +861,8 @@ export class ChatGateway
       // Кімната відкрита у користувача: вважаємо поточний зріз прочитаним.
       const readAt = new Date();
       await this.messagesService.markRoomAsRead(roomId, user.id, readAt);
+      // Інші пристрої/вкладки цього користувача звіряють лічильник одразу, без періодичного опитування.
+      client.to(`user:${user.id}`).emit('unreadChanged', { roomId });
       client.to(roomId).emit('roomReadUpdated', {
         roomId,
         userId: user.id,
@@ -945,6 +972,7 @@ export class ChatGateway
 
     const readAt = new Date();
     await this.messagesService.markRoomAsRead(roomId, user.id, readAt);
+    client.to(`user:${user.id}`).emit('unreadChanged', { roomId });
     client.to(roomId).emit('roomReadUpdated', {
       roomId,
       userId: user.id,
@@ -981,6 +1009,9 @@ export class ChatGateway
     const roomId = typeof body?.roomId === 'string' ? body.roomId.trim() : '';
     if (!roomId) return;
 
+    // «Печатает…» — не чаще раза в секунду на пользователя; «перестал» (isTyping: false) пропускаем всегда.
+    if (body?.isTyping && !this.typingLimiter.allow(`${user.id}:${roomId}`)) return;
+
     const hasAccess = await this.roomAccess.resolve(
       this.prisma,
       user.id,
@@ -1005,13 +1036,11 @@ export class ChatGateway
     if (!this.server) return;
     for (const roomId of new Set(roomIds)) {
       try {
-        const members = await this.prisma.roomMember.findMany({
-          where: { roomId },
-          select: { userId: true },
-        });
-        if (members.length === 0) continue;
+        // кэш участников (15 с): sweep раз в 5 с и каждое включение/выключение игры больше не бьют в БД каждый раз
+        const memberIds = await this.roomMemberIds(roomId, 15_000);
+        if (memberIds.length === 0) continue;
         this.server
-          .to(members.map((m) => `user:${m.userId}`))
+          .to(memberIds.map((id) => `user:${id}`))
           .emit('presence:activity', {
             roomId,
             activities: this.gameActivity.snapshot(roomId),
@@ -2094,6 +2123,8 @@ export class ChatGateway
       },
     });
     this.roomAccess.invalidate(user.id, roomId);
+    // вышел из своей комнаты «Поделись с Иисусом» — следующий ensure обязан вернуть членство
+    if (this.jesusRoomEnsured.get(user.id) === roomId) this.jesusRoomEnsured.delete(user.id);
 
     await this.prisma.roomReadState.deleteMany({
       where: { roomId, userId: user.id },
@@ -2253,13 +2284,17 @@ export class ChatGateway
 
     await this.emitMyRooms(client, user.id);
 
-    const sockets = await this.server.fetchSockets();
-    for (const socket of sockets) {
-      if (socket.data?.user?.id === targetUser.id) {
-        const rooms = await this.getMyRoomsForUser(targetUser.id);
-        socket.emit('myRooms', { rooms });
-      }
+    // Одним расчётом и одной рассылкой в личную комнату `user:<id>` (все сокеты/вкладки человека),
+    // а не fetchSockets() по всем соединениям + отдельный подсчёт на каждый сокет.
+    if (this.hasUserSockets(targetUser.id)) {
+      const rooms = await this.getMyRoomsForUser(targetUser.id);
+      this.server.to(`user:${targetUser.id}`).emit('myRooms', { rooms });
     }
+  }
+
+  /** Есть ли у пользователя открытые сокеты (комната `user:<id>` в адаптере) — без перебора всех соединений. */
+  private hasUserSockets(userId: string): boolean {
+    return (this.server.sockets.adapter.rooms.get(`user:${userId}`)?.size ?? 0) > 0;
   }
 
   // ================= ЗАПРОШЕННЯ КОРИСТУВАЧА ДО КІМНАТИ =================
@@ -2368,15 +2403,10 @@ export class ChatGateway
       username: invitedUser.nickname || invitedUser.username,
     });
 
-    const sockets = await this.server.fetchSockets();
-    for (const socket of sockets) {
-      if (socket.data?.user?.id === invitedUser.id) {
-        socket.emit('userInvitedToRoom', {
-          roomId,
-          invitedUserId: invitedUser.id,
-        });
-      }
-    }
+    this.server.to(`user:${invitedUser.id}`).emit('userInvitedToRoom', {
+      roomId,
+      invitedUserId: invitedUser.id,
+    });
   }
 
   /** Поточний список онлайну на вимогу: списки людей (кінотеатр) відкриваються вже після підключення. */
@@ -2424,6 +2454,11 @@ export class ChatGateway
   ) {
     const user = await this.resolveSocketUser(client);
     if (!user) return;
+
+    if (!this.sendLimiter.allow(user.id)) {
+      client.emit('error', 'Слишком много сообщений. Подождите несколько секунд.');
+      return;
+    }
 
     if (this.isUserTemporarilyBlocked(user.id)) {
       const blockedUntil = this.tempBlockedUsers.get(user.id) ?? Date.now();
@@ -2910,7 +2945,7 @@ export class ChatGateway
   getRealtimeStats() {
     return {
       connectedSockets: this.server?.engine?.clientsCount ?? 0,
-      onlineUsers: presence.onlineUserIds().length,
+      onlineUsers: presence.onlineCount(),
       activeRooms: this.server?.sockets?.adapter?.rooms?.size ?? 0,
     };
   }
@@ -3053,6 +3088,28 @@ export class ChatGateway
     }
   }
 
+  /** Из переданных личных комнат оставляет те, где есть хотя бы одно сообщение (известные — из кэша, остальные одним запросом). */
+  private async nonEmptyDirectRoomIds(roomIds: string[]): Promise<Set<string>> {
+    const result = new Set<string>();
+    const unknown: string[] = [];
+    for (const id of roomIds) {
+      if (this.nonEmptyDirectRooms.has(id)) result.add(id);
+      else unknown.push(id);
+    }
+    if (!unknown.length) return result;
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT r.id::text AS id
+      FROM unnest(${unknown}::uuid[]) AS r(id)
+      WHERE EXISTS (SELECT 1 FROM "Message" m WHERE m."roomId" = r.id)
+    `;
+    if (this.nonEmptyDirectRooms.size > 20_000) this.nonEmptyDirectRooms.clear();
+    for (const row of rows) {
+      result.add(row.id);
+      this.nonEmptyDirectRooms.add(row.id);
+    }
+    return result;
+  }
+
   private async getMyRoomsForUser(
     userId: string,
     opts?: { withLastMessageAt?: boolean },
@@ -3077,8 +3134,6 @@ export class ChatGateway
           id: true,
           title: true,
           createdAt: true,
-          // Личный чат без единого сообщения в списке не показываем (открыли профиль -> «Написать» -> вышли).
-          _count: { select: { messages: true } },
           ...(opts?.withLastMessageAt
             ? {
                 messages: {
@@ -3104,13 +3159,20 @@ export class ChatGateway
         },
       });
 
-      const friendIds = await this.friends.friendIds(userId);
+      // Личный чат без единого сообщения в списке не показываем (открыли профиль -> «Написать» -> вышли).
+      // Достаточно знать «есть ли хоть одно» — EXISTS по индексу, а не COUNT(*) по каждой комнате (включая общую).
+      const [friendIds, nonEmptyDms] = await Promise.all([
+        this.friends.friendIds(userId),
+        this.nonEmptyDirectRoomIds(
+          rooms.filter((r) => r.title.startsWith('dm:')).map((r) => r.id),
+        ),
+      ]);
       return rooms
         .filter(
           (room) =>
             room.id === this.GLOBAL_ROOM ||
             (userMayAccessRoomByTitle(userId, room.title) &&
-              !(room.title.startsWith('dm:') && room._count.messages === 0)),
+              !(room.title.startsWith('dm:') && !nonEmptyDms.has(room.id))),
         )
         .map((room) => {
           const directPeer = room.members[0]?.user;

@@ -121,6 +121,11 @@ export class PresenceRegistry {
     return Array.from(this.online);
   }
 
+  /** Сколько пользователей онлайн — без копирования Set в массив (раньше `onlineUserIds().length` на каждый переход). */
+  onlineCount() {
+    return this.online.size;
+  }
+
   /** Скільки сокетів користувача відкрито (незалежно від того, активні вони чи ні). */
   socketCount(userId: string) {
     let count = 0;
