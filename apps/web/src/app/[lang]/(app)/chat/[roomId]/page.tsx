@@ -30,6 +30,7 @@ import { useChatSplit } from "@/hooks/useChatSplit";
 import { useEnsureUsers } from "@/hooks/useEnsureUsers";
 import { useUserSearch } from "@/hooks/useUserSearch";
 import { useUsersTotal } from "@/hooks/useUsersTotal";
+import { useDirectoryPager } from "@/hooks/useDirectoryPager";
 import { track } from "@/lib/analytics";
 import { trackChatMessageSent } from "@/lib/analyticsEvents";
 import { showChatNotification } from "@/lib/notifications";
@@ -2511,6 +2512,7 @@ export default function ChatPageDetails() {
   const usersTotal = useUsersTotal();
   const [participantSearch, setParticipantSearch] = useState("");
   const participantSearchState = useUserSearch(participantSearch, isGlobalRoom);
+  const directoryPager = useDirectoryPager();
   useEffect(() => {
     // панель закрыта — поле поиска в ней сбрасывается, сбрасываем и серверный запрос
     if (!isParticipantsDrawerOpen) setParticipantSearch("");
@@ -4240,6 +4242,9 @@ export default function ChatPageDetails() {
                 title={t("participantsTitle")}
                 onParticipantClick={handleParticipantClick}
                 onQueryChange={isGlobalRoom ? setParticipantSearch : undefined}
+                hasMore={isGlobalRoom && directoryPager.hasMore}
+                loadingMore={directoryPager.loading}
+                onLoadMore={directoryPager.loadMore}
               />
             ) : null}
           </div>
@@ -4340,6 +4345,9 @@ export default function ChatPageDetails() {
           title={t("participantsTitle")}
           onParticipantClick={handleParticipantClick}
           onQueryChange={isGlobalRoom ? setParticipantSearch : undefined}
+          hasMore={isGlobalRoom && directoryPager.hasMore}
+          loadingMore={directoryPager.loading}
+          onLoadMore={directoryPager.loadMore}
         />
 
         {isAvatarPreviewOpen && canOpenAvatarPreview ? (

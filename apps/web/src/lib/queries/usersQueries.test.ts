@@ -8,6 +8,7 @@ vi.mock("@/lib/apiBase", () => ({ getHttpApiBase: () => "http://api" }));
 
 import {
   ensureUsers,
+  loadMoreDirectoryUsers,
   fetchUsersByIds,
   fetchUsersDirectory,
   rememberUsers,
@@ -83,5 +84,39 @@ describe("usersQueries", () => {
     client.setQueryData(usersDirectoryQueryKey(), [{ id: "a", bubbleStyle: "s" }]);
     rememberUsers(client, [{ id: "a", username: "a" }]);
     expect(client.getQueryData(usersDirectoryQueryKey())).toEqual([{ id: "a", bubbleStyle: "s", username: "a" }]);
+  });
+
+  it("ленивая пагинация: страницы идут по курсору до конца, параллельные вызовы делят запрос, курсор не откатывается", async () => {
+    apiFetch.mockResolvedValueOnce(ok({ items: [{ id: "a" }], nextCursor: "a", total: 3 }));
+    await client.fetchQuery(usersDirectoryQueryOptions());
+    expect(client.getQueryData(queryKeys.user.directoryCursor())).toBe("a");
+
+    apiFetch.mockResolvedValueOnce(ok({ items: [{ id: "b" }], nextCursor: "b" }));
+    const [n1, n2] = await Promise.all([loadMoreDirectoryUsers(client), loadMoreDirectoryUsers(client)]);
+    expect([n1, n2]).toEqual([1, 1]);
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+    expect(apiFetch.mock.calls[1][0]).toContain("cursor=a");
+
+    // обновление первой страницы не возвращает курсор назад
+    apiFetch.mockResolvedValueOnce(ok({ items: [{ id: "a" }], nextCursor: "a", total: 3 }));
+    await client.fetchQuery({ ...usersDirectoryQueryOptions(), staleTime: 0 });
+    expect(client.getQueryData(queryKeys.user.directoryCursor())).toBe("b");
+
+    apiFetch.mockResolvedValueOnce(ok({ items: [{ id: "c" }], nextCursor: null }));
+    await loadMoreDirectoryUsers(client);
+    expect(client.getQueryData(queryKeys.user.directoryCursor())).toBeNull();
+    expect(await loadMoreDirectoryUsers(client)).toBe(0); // страниц больше нет — запроса нет
+    expect(apiFetch).toHaveBeenCalledTimes(4);
+    expect(client.getQueryData<Array<{ id: string }>>(usersDirectoryQueryKey())!.map((u) => u.id).sort()).toEqual(["a", "b", "c"]);
+  });
+
+  it("ошибка страницы оставляет курсор прежним (повтор при следующей прокрутке)", async () => {
+    client.setQueryData(usersDirectoryQueryKey(), [{ id: "a" }]);
+    client.setQueryData(queryKeys.user.directoryCursor(), "a");
+    apiFetch.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) });
+    await expect(loadMoreDirectoryUsers(client)).rejects.toThrow();
+    expect(client.getQueryData(queryKeys.user.directoryCursor())).toBe("a");
+    apiFetch.mockResolvedValueOnce(ok({ items: [{ id: "b" }], nextCursor: null }));
+    expect(await loadMoreDirectoryUsers(client)).toBe(1);
   });
 });

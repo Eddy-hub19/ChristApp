@@ -98,6 +98,10 @@ export async function fetchUsersDirectory(
   if (typeof page.total === "number") {
     client.setQueryData(queryKeys.user.directoryTotal(), page.total);
   }
+  // Курсор запоминаем один раз: повторная загрузка первой страницы не откатывает уже пройденную пагинацию.
+  if (client.getQueryData(queryKeys.user.directoryCursor()) === undefined) {
+    client.setQueryData(queryKeys.user.directoryCursor(), page.nextCursor);
+  }
   // Подгруженные раньше (вне первой страницы) не теряем при обновлении каталога.
   return mergeUsers(
     client.getQueryData<DirectoryUser[]>(usersDirectoryQueryKey()),
@@ -111,6 +115,28 @@ export function usersDirectoryQueryOptions() {
     queryFn: ({ client }: { client: QueryClient }) => fetchUsersDirectory(client),
     staleTime: STALE.slow,
   };
+}
+
+/**
+ * Следующая страница каталога (ленивая подгрузка при прокрутке списка участников). Возвращает число добавленных людей.
+ * Курсор хранится в кеше; `null` — страниц больше нет. Параллельные вызовы делят один запрос.
+ */
+let loadMoreInFlight: Promise<number> | null = null;
+export function loadMoreDirectoryUsers(client: QueryClient): Promise<number> {
+  if (loadMoreInFlight) return loadMoreInFlight;
+  const cursor = client.getQueryData<string | null>(queryKeys.user.directoryCursor());
+  if (!cursor) return Promise.resolve(0);
+  loadMoreInFlight = (async () => {
+    try {
+      const page = await fetchUsersPage({ cursor, limit: USERS_PAGE_SIZE });
+      client.setQueryData(queryKeys.user.directoryCursor(), page.nextCursor);
+      rememberUsers(client, page.items);
+      return page.items.length;
+    } finally {
+      loadMoreInFlight = null;
+    }
+  })();
+  return loadMoreInFlight;
 }
 
 /** Добавляет людей в общий каталог (после загрузки по id / поиска). Без загруженного каталога ничего не делает. */
