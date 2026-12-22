@@ -72,11 +72,15 @@ export const UNREAD_COUNT_CAP = 1000;
 type RoomUnreadSummary = {
   roomId: string;
   unread: number;
+  /** true: в комнате непрочитанного не меньше UNREAD_COUNT_CAP, `unread` — нижняя граница (клиент показывает «999+»). */
+  capped: boolean;
   lastMessage: RoomLastMessageSummary | null;
 };
 
 export type UnreadSummaryResult = {
   totalUnread: number;
+  /** true, если хотя бы в одной комнате счётчик упёрся в лимит: `totalUnread` — нижняя граница. */
+  totalCapped?: boolean;
   rooms: RoomUnreadSummary[];
 };
 
@@ -983,6 +987,7 @@ export class MessagesService {
       .map((row) => ({
         roomId: String(row.roomId),
         unread: Number(row.unreadCount) || 0,
+        capped: (Number(row.unreadCount) || 0) >= UNREAD_COUNT_CAP,
         lastMessage: this.toLastMessageSummary(row),
       }))
       .sort((left, right) => {
@@ -1004,6 +1009,7 @@ export class MessagesService {
 
     return {
       totalUnread,
+      totalCapped: rooms.some((room) => room.capped),
       rooms,
     };
   }

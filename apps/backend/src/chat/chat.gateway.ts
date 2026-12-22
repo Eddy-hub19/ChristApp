@@ -46,6 +46,7 @@ import { ACCEPTED_CHAT_REACTIONS } from 'src/common/chat-reactions';
 import { PUBLIC_USER_SELECT } from 'src/common/public-user';
 import { TtlCache } from 'src/common/ttl-cache';
 import { UserRateLimiter } from 'src/chat/user-rate-limiter';
+import { OnlineDeltaBuffer } from 'src/chat/online-delta';
 import { FriendsService } from 'src/friends/friends.service';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import {
@@ -408,6 +409,7 @@ export class ChatGateway
       this.lastSeen.schedule(change.userId, change.lastSeenAt ?? new Date());
     }
     // «Онлайн: N» уходит вместе со списком id одним коалесцированным вызовом (раз в 2 с), а не каждому сокету на каждый переход.
+    this.onlineDelta.record(change.userId, change.isOnline);
     this.scheduleGlobalOnlineIds();
     const presencePayload = {
       userId: change.userId,
@@ -428,6 +430,9 @@ export class ChatGateway
   }
 
   private globalIdsTimer: NodeJS.Timeout | null = null;
+  private readonly onlineDelta = new OnlineDeltaBuffer();
+  /** Сокеты, заявившие поддержку дельт (`auth.onlineDeltas`). */
+  private readonly ONLINE_DELTA_ROOM = 'online:delta';
 
   /**
    * Список всех, кто сейчас в сети, - для общего чата («1/120 в сети», раздел «В сети»). Не чаще раза в 2 с: пачка входов/выходов
@@ -438,8 +443,13 @@ export class ChatGateway
     this.globalIdsTimer = setTimeout(() => {
       this.globalIdsTimer = null;
       this.server.emit('onlineCount', presence.onlineCount());
+      const delta = this.onlineDelta.take();
+      if (!delta) return;
+      // Клиенты с поддержкой дельт получают только изменения; остальным (старые версии) — прежний полный список.
+      this.server.to(this.ONLINE_DELTA_ROOM).emit('globalOnlineDelta', delta);
       this.server
         .to(this.GLOBAL_ROOM)
+        .except(this.ONLINE_DELTA_ROOM)
         .emit('globalOnlineIds', { ids: presence.onlineUserIds() });
     }, 2000);
     this.globalIdsTimer.unref?.();
@@ -489,7 +499,10 @@ export class ChatGateway
       const count = presence.onlineCount();
       target.emit('onlineCount', count);
       target.emit('onlineUsers', { userIds, count, activities });
-      target.emit('globalOnlineIds', { ids: presence.onlineUserIds() });
+      target.emit('globalOnlineIds', {
+        ids: presence.onlineUserIds(),
+        seq: this.onlineDelta.seq,
+      });
     } catch (err) {
       console.error(
         '[WS] emitOnlinePresence failed:',
@@ -720,6 +733,8 @@ export class ChatGateway
       client.join(this.GLOBAL_ROOM);
       // Персональна кімната: сюди йдуть події, потрібні й екрану зі списком чатів (він не входить у кімнати).
       client.join(`user:${user.id}`);
+      // Подписка на дельты «кто в сети» ДО отправки полного снимка: так между снимком и дельтами нет окна, где событие теряется.
+      if (client.handshake.auth?.onlineDeltas) client.join(this.ONLINE_DELTA_ROOM);
       // Админ видит сеть и «был в сети» всех: ему уходят те же события присутствия, что друзьям человека.
       if (isAdminDashboardUsername(user.username)) {
         client.join(this.ADMINS_ROOM);

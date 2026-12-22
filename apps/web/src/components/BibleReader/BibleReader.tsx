@@ -26,6 +26,8 @@ import styles from "./BibleReader.module.scss";
 import Image from "next/image";
 import { useAutoHideOnScroll } from "@/hooks/useAutoHideOnScroll";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ensureUsers } from "@/lib/queries/usersQueries";
+import { getDirectTargetUserId } from "@/lib/chatRooms";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   bibleBooksQueryKey,
@@ -469,6 +471,11 @@ export default function BibleReader({
     }
 
     const onMyRooms = (payload: { rooms?: RoomSocketItem[] }) => {
+      // каталог содержит только первую страницу: собеседников личных чатов добираем по id (повторный myRooms подставит имена)
+      ensureUsers(
+        queryClient,
+        (payload.rooms ?? []).map((room) => getDirectTargetUserId(room.title, user?.id)),
+      );
       const mapped = createShareTargetsFromRooms({
         rooms: payload.rooms ?? [],
         currentUserId: user?.id,
@@ -491,7 +498,7 @@ export default function BibleReader({
     return () => {
       socket.off("myRooms", onMyRooms);
     };
-  }, [socket, tChat, user?.id, users]);
+  }, [queryClient, socket, tChat, user?.id, users]);
 
   const handleShareCommentary = useCallback(
     (target: ShareTarget): boolean => {

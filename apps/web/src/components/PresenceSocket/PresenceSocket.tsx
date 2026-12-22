@@ -127,8 +127,15 @@ const PresenceSocketProvider = ({ children }: PresenceSocketProviderProps) => {
 
       const nextSocket = createSocket(WS_URL, {
         path: getSocketPath(),
-        auth: { token },
+        // onlineDeltas: сервер шлёт изменения списка «кто в сети», а не полный список каждые 2 с.
+        auth: { token, onlineDeltas: true },
         transports: ["websocket"],
+        // те же параметры переподключения, что у сокета комнаты: в split-режиме страница чата использует этот сокет
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 400,
+        reconnectionDelayMax: 4000,
+        randomizationFactor: 0.35,
       });
       // Аналитика: долгий обрыв связи (≥30 с) фиксируется при восстановлении, только длительность.
       let lostAt: number | null = null;

@@ -146,15 +146,17 @@ export class UsersController {
     @Query('q') q?: string,
     @Query('limit') limit?: string,
     @Query('cursor') cursor?: string,
+    @Query('ids') ids?: string,
   ) {
     // Без параметров — прежний контракт (полный массив). С q/limit/cursor — страница `{ items, nextCursor }`.
-    if (q === undefined && limit === undefined && cursor === undefined) {
+    if (q === undefined && limit === undefined && cursor === undefined && ids === undefined) {
       return this.usersService.getAllUsers(req.user.id);
     }
     return this.usersService.searchUsers(req.user.id, {
       q,
       limit: limit === undefined ? undefined : Number(limit),
       cursor: cursor || undefined,
+      ids: ids === undefined ? undefined : ids.split(',').map((id) => id.trim()),
     });
   }
 

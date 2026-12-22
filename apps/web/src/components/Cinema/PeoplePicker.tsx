@@ -16,6 +16,8 @@ type PeoplePickerProps = {
   onToggle: (userId: string) => void;
   /** userId → підпис замість чекбокса (уже в кімнаті / уже запрошено). */
   lockedLabels?: Map<string, string>;
+  /** Рядок пошуку змінився: хук людей шукає на сервері (довідник містить лише першу сторінку). */
+  onQueryChange?: (query: string) => void;
 };
 
 export default function PeoplePicker({
@@ -24,6 +26,7 @@ export default function PeoplePicker({
   selectedIds,
   onToggle,
   lockedLabels,
+  onQueryChange,
 }: PeoplePickerProps) {
   const t = useTranslations("cinema.people");
   const [query, setQuery] = useState("");
@@ -98,7 +101,10 @@ export default function PeoplePicker({
         <input
           type="search"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            onQueryChange?.(e.target.value);
+          }}
           placeholder={t("search")}
           aria-label={t("search")}
         />

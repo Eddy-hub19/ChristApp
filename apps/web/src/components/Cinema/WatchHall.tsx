@@ -127,7 +127,7 @@ export default function WatchHall({ roomId }: { roomId: string }) {
 
   const isActiveRoom = cinema.activeRoomId === roomId;
   const hall = cinema.hall;
-  const lastSeenById = useDirectoryLastSeen();
+  const lastSeenById = useDirectoryLastSeen(cinema.hall.members.map((m) => m.id));
   useEffect(() => {
     membersRef.current = hall.members;
   }, [hall.members]);

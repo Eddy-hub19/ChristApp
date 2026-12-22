@@ -30,6 +30,8 @@ import {
 import { canUseBubbleStyles } from '../config/bubble-styles';
 
 const ACTIVITY_CACHE_MS = 60_000;
+/** Префиксы тестовых логинов: `autotest|autoui|autoreopen` и `test*` (зеркало apps/web/src/lib/testerUsers.ts). */
+const TESTER_USERNAME_PREFIXES = ['autotest', 'autoui', 'autoreopen', 'test'];
 
 function latestDate(a?: Date | null, b?: Date | null): Date | undefined {
   if (a && b) return a.getTime() >= b.getTime() ? a : b;
@@ -115,30 +117,42 @@ export class UsersService {
    */
   async searchUsers(
     viewerId: string,
-    opts: { q?: string; limit?: number; cursor?: string },
+    opts: { q?: string; limit?: number; cursor?: string; ids?: string[] },
   ) {
     const limit = Math.min(Math.max(Math.floor(opts.limit ?? 50) || 50, 1), 200);
     const q = opts.q?.trim().slice(0, 64);
-    const where: Prisma.UserWhereInput = q
-      ? {
-          OR: [
-            { username: { contains: q, mode: 'insensitive' } },
-            { nickname: { contains: q, mode: 'insensitive' } },
-          ],
-        }
-      : {};
-    const [rows, friendIds, viewer] = await Promise.all([
+    // Пакетный поиск по id (имена/аватары отправителей): до 100 id за запрос, без пагинации.
+    const ids = opts.ids?.filter(Boolean).slice(0, 100);
+    const where: Prisma.UserWhereInput = ids
+      ? { id: { in: ids } }
+      : {
+          // тестовые аккаунты не показываем (то же правило, что lib/testerUsers на клиенте)
+          NOT: TESTER_USERNAME_PREFIXES.map((prefix) => ({
+            username: { startsWith: prefix, mode: 'insensitive' as const },
+          })),
+          ...(q
+            ? {
+                OR: [
+                  { username: { contains: q, mode: 'insensitive' as const } },
+                  { nickname: { contains: q, mode: 'insensitive' as const } },
+                ],
+              }
+            : {}),
+        };
+    const [rows, friendIds, viewer, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
         select: PUBLIC_USER_PROFILE_SELECT,
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        take: limit + 1,
+        take: ids ? undefined : limit + 1,
         ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
       }),
       this.friends.friendIds(viewerId),
       this.prisma.user.findUnique({ where: { id: viewerId }, select: { username: true } }),
+      // общее число нужно только первой странице (счётчик «в сети из N»)
+      opts.cursor || ids ? Promise.resolve<number | null>(null) : this.prisma.user.count({ where }),
     ]);
-    const hasMore = rows.length > limit;
+    const hasMore = !ids && rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
     const viewerIsAdmin = isAdminDashboardUsername(viewer?.username);
     const visibleIds = page
@@ -148,6 +162,7 @@ export class UsersService {
     return {
       items: this.applyLastSeen(page, viewerId, viewerIsAdmin, friendIds, activity),
       nextCursor: hasMore ? page[page.length - 1].id : null,
+      ...(total === null ? {} : { total }),
     };
   }
 

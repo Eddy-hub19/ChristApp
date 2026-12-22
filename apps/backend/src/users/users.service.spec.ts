@@ -13,6 +13,7 @@ describe('UsersService', () => {
       findFirst: jest.Mock;
       update: jest.Mock;
       findMany: jest.Mock;
+      count: jest.Mock;
       findUnique: jest.Mock;
     };
     $queryRaw: jest.Mock;
@@ -22,6 +23,7 @@ describe('UsersService', () => {
     prisma = {
       user: {
         findFirst: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
         update: jest.fn(),
         findMany: jest.fn(),
         findUnique: jest.fn().mockResolvedValue({ username: 'viewer' }),
@@ -143,6 +145,34 @@ describe('UsersService', () => {
       expect(args.take).toBe(201);
       expect(args.cursor).toEqual({ id: 'u2' });
       expect(args.skip).toBe(1);
+    });
+
+    it('первая страница отдаёт total, следующие — нет; тестовые аккаунты исключены', async () => {
+      prisma.user.findMany.mockResolvedValue([{ id: 'x', lastSeenAt: null }]);
+      prisma.user.count.mockResolvedValue(42);
+      const first = await service.searchUsers('viewer', {});
+      expect(first.total).toBe(42);
+      const where = prisma.user.findMany.mock.calls[0][0].where;
+      expect(where.NOT.map((c: { username: { startsWith: string } }) => c.username.startsWith)).toEqual([
+        'autotest', 'autoui', 'autoreopen', 'test',
+      ]);
+      prisma.user.count.mockClear();
+      const next = await service.searchUsers('viewer', { cursor: 'x' });
+      expect('total' in next).toBe(false);
+      expect(prisma.user.count).not.toHaveBeenCalled();
+    });
+
+    it('ids: пакетный поиск без пагинации, максимум 100 id, без total', async () => {
+      prisma.user.findMany.mockClear();
+      prisma.user.findMany.mockResolvedValue([{ id: 'a', lastSeenAt: null }, { id: 'b', lastSeenAt: null }]);
+      const ids = Array.from({ length: 150 }, (_, i) => `id${i}`);
+      const res = await service.searchUsers('viewer', { ids, limit: 1 });
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({ id: { in: ids.slice(0, 100) } });
+      expect(args.take).toBeUndefined();
+      expect(res.items).toHaveLength(2);
+      expect(res.nextCursor).toBeNull();
+      expect('total' in res).toBe(false);
     });
   });
 

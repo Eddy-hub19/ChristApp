@@ -33,6 +33,8 @@ type OnlineUsersDrawerProps = {
   exactLastSeen?: boolean;
   onClose?: () => void;
   onParticipantClick?: (participant: DrawerUser) => void;
+  /** Общий чат: список содержит не всех участников, поле поиска показываем всегда и сообщаем строку наружу (поиск на сервере). */
+  onQueryChange?: (query: string) => void;
 };
 
 /** З якої кількості учасників показуємо поле пошуку. */
@@ -59,6 +61,7 @@ export default function OnlineUsersDrawer({
   exactLastSeen = false,
   onClose,
   onParticipantClick,
+  onQueryChange,
 }: OnlineUsersDrawerProps) {
   const t = useTranslations("chat");
   const locale = useLocale();
@@ -161,13 +164,16 @@ export default function OnlineUsersDrawer({
 
   const body = (
     <>
-      {sorted.length >= SEARCH_MIN_PARTICIPANTS ? (
+      {sorted.length >= SEARCH_MIN_PARTICIPANTS || onQueryChange ? (
         <label className={styles.search}>
           <Search size={15} aria-hidden />
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              onQueryChange?.(event.target.value);
+            }}
             placeholder={t("participantsSearch")}
             aria-label={t("participantsSearch")}
           />

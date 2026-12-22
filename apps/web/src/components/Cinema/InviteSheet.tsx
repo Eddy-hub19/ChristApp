@@ -37,7 +37,7 @@ export default function InviteSheet({
   onToast,
 }: InviteSheetProps) {
   const t = useTranslations("cinema");
-  const { people, isLoading } = usePeopleDirectory(open ? currentUserId : undefined);
+  const { people, isLoading, setSearch } = usePeopleDirectory(open ? currentUserId : undefined);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [token, setToken] = useState(inviteToken);
   const [submitting, setSubmitting] = useState(false);
@@ -147,6 +147,7 @@ export default function InviteSheet({
         selectedIds={selected}
         onToggle={toggle}
         lockedLabels={locked}
+        onQueryChange={setSearch}
       />
     </Sheet>
   );

@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useQuery } from "@tanstack/react-query";
+import { useAfterFirstPaint } from "@/hooks/useAfterFirstPaint";
 import { useTranslations } from "next-intl";
 import { ChevronDown, X } from "lucide-react";
 import { Link } from "@/i18n/navigation";
@@ -41,10 +42,11 @@ export default function AnnouncementBanner() {
     setDismissed(readDismissed(window.localStorage));
   }, []);
 
+  const afterFirstPaint = useAfterFirstPaint();
   const { data } = useQuery({
     queryKey: queryKeys.announcements.active(),
     queryFn: fetchActive,
-    enabled: hydrated && Boolean(getAuthToken()),
+    enabled: hydrated && afterFirstPaint && Boolean(getAuthToken()),
     staleTime: 5 * 60_000, // админ меняет редко; фокус перезапрашивает только устаревшее
     refetchInterval: 5 * 60_000,
     refetchOnWindowFocus: true,
