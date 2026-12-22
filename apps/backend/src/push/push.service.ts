@@ -7,7 +7,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import * as webPush from 'web-push';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { MessagesService } from 'src/messages/messages.service';
+import {
+  MessagesService,
+  type UnreadSummaryResult,
+} from 'src/messages/messages.service';
 import { resolveGlobalRoomId } from 'src/config/global-room';
 import { AsyncLimiter, mapWithConcurrency } from './async-limiter';
 import { userMayAccessRoomByTitle } from 'src/chat/room-access.util';
@@ -829,9 +832,60 @@ export class PushService implements OnModuleDestroy {
   async getBadgeSnapshot(
     userId: string,
   ): Promise<{ unreadCount: number; version: number } | null> {
+    return this.chainBadgeSnapshot(userId, () => this.takeBadgeSnapshot(userId));
+  }
+
+  /**
+   * Зведення непрочитаного + бейдж за ОДИН підрахунок: чат-частина бейджа береться з тієї самої
+   * сводки (сума unread по кімнатах), а не рахується другим запитом. Версія знімка береться до
+   * підрахунку і йде в тій самій черзі, що й `getBadgeSnapshot`, тож порядок версій зберігається.
+   */
+  async getUnreadSummaryWithBadge(userId: string): Promise<{
+    summary: UnreadSummaryResult;
+    badge: { unreadCount: number; version: number } | null;
+  }> {
+    let summary: UnreadSummaryResult | null = null;
+    let summaryError: unknown = null;
+    const badge = await this.chainBadgeSnapshot(userId, async () => {
+      this.lastBadgeVersion = Math.max(Date.now(), this.lastBadgeVersion + 1);
+      const version = this.lastBadgeVersion;
+      const [summaryResult, watchResult] = await Promise.allSettled([
+        this.messagesService.getUnreadSummary(userId),
+        this.getWatchUnreadTotalsForUsers([userId]),
+      ]);
+      if (summaryResult.status === 'rejected') {
+        summaryError = summaryResult.reason;
+        return null;
+      }
+      summary = summaryResult.value;
+      let watchUnread = 0;
+      if (watchResult.status === 'fulfilled') {
+        watchUnread = watchResult.value.get(userId) ?? 0;
+      } else {
+        const reason =
+          watchResult.reason instanceof Error
+            ? watchResult.reason.message
+            : String(watchResult.reason);
+        this.logger.warn(`Не удалось посчитать badge Киношки: ${reason}`);
+      }
+      return { unreadCount: summary.totalUnread + watchUnread, version };
+    });
+    if (summaryError) {
+      throw summaryError;
+    }
+    if (!summary) {
+      throw new Error('unread summary unavailable');
+    }
+    return { summary, badge };
+  }
+
+  private chainBadgeSnapshot(
+    userId: string,
+    take: () => Promise<{ unreadCount: number; version: number } | null>,
+  ): Promise<{ unreadCount: number; version: number } | null> {
     // Знімки одного користувача виконуємо послідовно: тоді порядок версій збігається з порядком читання БД.
     const prev = this.snapshotChain.get(userId) ?? Promise.resolve();
-    const run = prev.then(() => this.takeBadgeSnapshot(userId));
+    const run = prev.then(take);
     const tail = run.then(
       () => undefined,
       () => undefined,
