@@ -1,0 +1,102 @@
+{
+ "label": "before",
+ "endpoints": {
+  "/auth/me": {
+   "status": 200,
+   "bytes": 385,
+   "sql": 1,
+   "n": 100,
+   "p50": 1,
+   "p95": 4,
+   "p99": 9.5
+  },
+  "/push/unread-summary": {
+   "status": 200,
+   "bytes": 18594,
+   "sql": 7,
+   "n": 40,
+   "p50": 425.6,
+   "p95": 510.3,
+   "p99": 517.3
+  },
+  "/messages/room": {
+   "status": 200,
+   "bytes": 24740,
+   "sql": 4,
+   "n": 100,
+   "p50": 2.6,
+   "p95": 4.5,
+   "p99": 10.1
+  },
+  "/chat/history": {
+   "status": 200,
+   "bytes": 45193,
+   "sql": 4,
+   "n": 100,
+   "p50": 4.1,
+   "p95": 6.6,
+   "p99": 14.8
+  },
+  "/friends": {
+   "status": 200,
+   "bytes": 8834,
+   "sql": 3,
+   "n": 100,
+   "p50": 2.6,
+   "p95": 4.8,
+   "p99": 8
+  },
+  "/users": {
+   "status": 200,
+   "bytes": 392237,
+   "sql": 1,
+   "n": 40,
+   "p50": 12.3,
+   "p95": 20.3,
+   "p99": 26.1
+  },
+  "/app/tab-bar": {
+   "status": 200,
+   "bytes": 36,
+   "sql": 1,
+   "n": 100,
+   "p50": 1,
+   "p95": 2.1,
+   "p99": 10.3
+  },
+  "/announcements/active": {
+   "status": 200,
+   "bytes": 0,
+   "sql": 1,
+   "n": 100,
+   "p50": 1.1,
+   "p95": 3.4,
+   "p99": 6.4
+  },
+  "/watch-rooms": {
+   "status": 200,
+   "bytes": 29,
+   "sql": 3,
+   "n": 100,
+   "p50": 1.9,
+   "p95": 3.4,
+   "p99": 7.8
+  },
+  "/push/status": {
+   "status": 200,
+   "bytes": 266,
+   "sql": 1,
+   "n": 100,
+   "p50": 1,
+   "p95": 2.4,
+   "p99": 5
+  }
+ },
+ "burst100_unread_ms": 14991,
+ "eventLoopLagMs": {
+  "p50": 11.1,
+  "p99": 11.9,
+  "max": 67
+ },
+ "rssMB": 172
+}
