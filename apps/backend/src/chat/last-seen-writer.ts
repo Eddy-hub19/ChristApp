@@ -54,11 +54,14 @@ export class LastSeenWriter {
   }
 
   /** Зупинка сервера: відкладені записи скидаємо одразу, таймери знімаємо. */
-  dispose() {
+  dispose(): Promise<void> {
+    const writes: Promise<unknown>[] = [];
     for (const [userId, { at, timer }] of this.pending) {
       clearTimeout(timer);
-      void this.write(userId, at).catch(() => undefined);
+      writes.push(Promise.resolve(this.write(userId, at)).catch(() => undefined));
     }
     this.pending.clear();
+    // повертаємо проміс, щоб зупинка дочекалась записів до закриття пулу БД
+    return Promise.all(writes).then(() => undefined);
   }
 }

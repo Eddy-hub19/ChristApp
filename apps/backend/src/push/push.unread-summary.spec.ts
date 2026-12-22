@@ -69,7 +69,9 @@ describe('PushService.getUnreadSummaryWithBadge', () => {
       service.getUnreadSummaryWithBadge('bob'),
       service.getBadgeSnapshot('bob'),
     ]);
-    const versions = results.map((r) => ('badge' in r ? r.badge!.version : r!.version));
+    const versions = results.map((r) =>
+      r && 'badge' in r ? (r.badge as { version: number }).version : (r as { version: number }).version,
+    );
     expect(new Set(versions).size).toBe(4);
     expect([...versions].sort((a, b) => a - b)).toEqual(versions);
   });

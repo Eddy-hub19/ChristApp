@@ -362,7 +362,7 @@ export class ChatGateway
     );
   }
 
-  onModuleDestroy() {
+  async onModuleDestroy() {
     this.destroyed = true;
     this.unsubscribePresence?.();
     this.unsubscribePresence = null;
@@ -371,7 +371,7 @@ export class ChatGateway
     this.unsubscribeFriends?.();
     this.unsubscribeFriends = null;
     presence.stop();
-    this.lastSeen.dispose();
+    const lastSeenFlushed = this.lastSeen.dispose();
     for (const timer of this.pendingReadSync.values()) clearTimeout(timer);
     this.pendingReadSync.clear();
     this.guessCharacter.disposeAll();
@@ -380,6 +380,7 @@ export class ChatGateway
     if (this.globalIdsTimer) clearTimeout(this.globalIdsTimer);
     if (this.gameActivitySweeper) clearInterval(this.gameActivitySweeper);
     this.gameActivitySweeper = null;
+    await lastSeenFlushed;
   }
 
   /**
