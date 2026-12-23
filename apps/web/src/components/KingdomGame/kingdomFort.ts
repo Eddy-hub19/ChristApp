@@ -54,6 +54,17 @@ export function poly(c: CanvasRenderingContext2D, pts: Pt[], fill: string) {
   c.fill();
 }
 
+function quad(c: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, fill: string) {
+  c.fillStyle = fill;
+  c.beginPath();
+  c.moveTo(x0, y0);
+  c.lineTo(x1, y1);
+  c.lineTo(x2, y2);
+  c.lineTo(x3, y3);
+  c.closePath();
+  c.fill();
+}
+
 export interface Cols {
   l: string;
   r: string;
@@ -69,10 +80,10 @@ export function prism(c: CanvasRenderingContext2D, P: Proj, z: number, x0: numbe
   const e = P(x0, y0);
   const lo = base * z;
   const hi = (base + h) * z;
-  const up = (p: Pt, k: number): Pt => ({ X: p.X, Y: p.Y - k });
-  poly(c, [up(a, lo), up(b, lo), up(b, hi), up(a, hi)], cols.l);
-  poly(c, [up(b, lo), up(d, lo), up(d, hi), up(b, hi)], cols.r);
-  poly(c, [up(e, hi), up(d, hi), up(b, hi), up(a, hi)], cols.t);
+  // без временных массивов и объектов: призма рисуется сотни раз за кадр на островах с крепостью и храмом
+  quad(c, a.X, a.Y - lo, b.X, b.Y - lo, b.X, b.Y - hi, a.X, a.Y - hi, cols.l);
+  quad(c, b.X, b.Y - lo, d.X, d.Y - lo, d.X, d.Y - hi, b.X, b.Y - hi, cols.r);
+  quad(c, e.X, e.Y - hi, d.X, d.Y - hi, b.X, b.Y - hi, a.X, a.Y - hi, cols.t);
   if (courses > 0) {
     c.strokeStyle = cols.line;
     c.lineWidth = Math.max(0.6, z * 0.9);
