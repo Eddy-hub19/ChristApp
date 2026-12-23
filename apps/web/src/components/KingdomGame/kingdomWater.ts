@@ -428,6 +428,24 @@ function riverData(rects: Rect[], chapter: number): RiverCache {
 }
 
 /** Разлившаяся река: вода между островами. Волна разлива идёт от старого русла, потом вода остаётся навсегда. */
+/**
+ * Вода до края экрана: за пределами речных прямоугольников оставался светлый фон («белые квадраты»).
+ * Тот же градиент, что у реки, поэтому шва на границе нет; волны и рябь рисует drawRiver поверх.
+ */
+export function drawWaterBackdrop(c: CanvasRenderingContext2D, P: Proj, W: number, H: number, world: KingdomWorld, now: number) {
+  const h = world.hour(now);
+  const night = darknessOf(h);
+  const col = waterColor(h);
+  const rgb = (v: number[]) => `rgb(${v.join(",")})`;
+  const left = P(-200, 4900), right = P(3300, -200);
+  const g = c.createLinearGradient(left.X, left.Y, right.X, right.Y);
+  g.addColorStop(0, rgb(mix(col, [79, 163, 155], 0.28 - night * 0.19)));
+  g.addColorStop(0.55, rgb(col));
+  g.addColorStop(1, rgb(mix(col, [21, 68, 112], 0.27)));
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, H);
+}
+
 export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number, world: KingdomWorld, now: number, decorNow = now, rippleStride = 1) {
   const rects = riverRects(world.chapter);
   if (!rects.length) return;

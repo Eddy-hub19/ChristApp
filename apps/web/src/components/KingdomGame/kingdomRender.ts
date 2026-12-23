@@ -2,7 +2,7 @@ import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, EMOTE_LOVE, drawEmote, npcEmote } from "./kingdomEmotes";
-import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater } from "./kingdomWater";
+import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater, drawWaterBackdrop } from "./kingdomWater";
 import { drawWings, wingPose } from "./kingdomWings";
 import { drawTool } from "./kingdomTools";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank } from "./kingdomBoat";
@@ -310,6 +310,7 @@ export class KingdomRenderer {
     this.zoneWas = -1;
     c.fillStyle = this.bg ?? "#bfe6f7";
     c.fillRect(0, 0, this.W, this.H);
+    if (world.chapter >= RIVER.chapter) drawWaterBackdrop(c, this.pointer, this.W, this.H, world, now);
     this.clouds(decorNow);
     drawRiver(c, this.pointer, this.zoom, this.W, this.H, world, now, decorNow, this.quality.rippleStride);
     if (world.chapter >= 16) drawWater(c, this.pointer, this.zoom, this.W, this.H, world, now, decorNow);
