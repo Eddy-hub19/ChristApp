@@ -109,6 +109,11 @@ const PRODUCERS = new Set<BuildingType>(["sawmill", "farm", "bakery", "forge"]);
 /** У этих зданий ночной свет рисуют отдельные функции (окно дома, оружейная, аптека, плавильня, ратуша). */
 const OWN_NIGHT = new Set<BuildingType>(["house", "armory", "apothecary", "smelter", "townhall"]);
 
+/** Бюджет растров кусочков: мягкий (вытесняем давно не виденные) и жёсткий потолок (~24 МиБ). */
+const PIECE_SOFT_PIXELS = 2_000_000;
+const PIECE_HARD_PIXELS = 6_000_000;
+const PIECE_KEEP_MS = 1500;
+
 /** Текстуры мягкого света по цвету (общие для всех зданий). */
 const GLOW_TEX = new Map<string, HTMLCanvasElement>();
 
@@ -308,9 +313,12 @@ export class KingdomRenderer {
       return;
     }
     this.zoneWas = -1;
-    c.fillStyle = this.bg ?? "#bfe6f7";
-    c.fillRect(0, 0, this.W, this.H);
+    // сплошная вода после разлива реки перекрывает весь экран: фон неба под ней не нужен (лишний полноэкранный проход)
     if (world.chapter >= RIVER.chapter) drawWaterBackdrop(c, this.pointer, this.W, this.H, world, now);
+    else {
+      c.fillStyle = this.bg ?? "#bfe6f7";
+      c.fillRect(0, 0, this.W, this.H);
+    }
     this.clouds(decorNow);
     drawRiver(c, this.pointer, this.zoom, this.W, this.H, world, now, decorNow, this.quality.rippleStride);
     if (world.chapter >= 16) drawWater(c, this.pointer, this.zoom, this.W, this.H, world, now, decorNow);
@@ -779,20 +787,25 @@ export class KingdomRenderer {
     const tick = period ? env.now - (env.now + piece.x * 0.31) % period : 0;
     let entry = this.pieceCache.get(piece);
     if (!entry) {
-      const cv = document.createElement("canvas");
       const pw = Math.ceil((right - left) * scale);
       const ph = Math.ceil((bottom - top) * scale);
-      while (this.pieceCache.size && this.piecePixels + pw * ph > 2_000_000) {
+      // Вытесняем только давно не показанные кусочки. Раньше бюджет в 2 Мпикс на сценах, где видимых кусочков больше,
+      // выбивал кусочки текущего кадра и каждый кадр заново создавал сотни canvas (GC, память GPU, лишняя растеризация).
+      while (this.pieceCache.size && this.piecePixels + pw * ph > PIECE_SOFT_PIXELS) {
         let oldest: Piece | undefined;
-        let time = Infinity;
+        let time = env.now - PIECE_KEEP_MS;
         for (const [key, value] of this.pieceCache) {
           if (value.last < time) { oldest = key; time = value.last; }
         }
-        const old = this.pieceCache.get(oldest!)!.canvas;
+        if (!oldest) break;
+        const old = this.pieceCache.get(oldest)!.canvas;
         this.piecePixels -= old.width * old.height;
         old.width = old.height = 0;
-        this.pieceCache.delete(oldest!);
+        this.pieceCache.delete(oldest);
       }
+      // всё ещё не влезает и жёсткий потолок достигнут: рисуем напрямую, без растра
+      if (this.piecePixels + pw * ph > PIECE_HARD_PIXELS) { piece.draw(env); return; }
+      const cv = document.createElement("canvas");
       cv.width = pw;
       cv.height = ph;
       entry = { canvas: cv, last: env.now, tick: -Infinity };

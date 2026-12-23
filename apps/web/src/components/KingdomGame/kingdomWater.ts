@@ -4,6 +4,19 @@ import type { KingdomWorld, PlayerView } from "./kingdomWorld";
 
 export type Proj = (x: number, y: number) => { X: number; Y: number };
 
+/**
+ * Изометрическая проекция линейна: X = ox + x*ax + y*bx, Y = oy + x*ay + y*by. Три вызова P за функцию вместо тысяч
+ * (P создаёт объект на каждый вызов). Общий объект: читать поля в локальные переменные сразу, функции не вложены друг в друга.
+ */
+const aff = { ox: 0, oy: 0, ax: 0, ay: 0, bx: 0, by: 0 };
+function affine(P: Proj) {
+  const o = P(0, 0), a = P(1, 0), b = P(0, 1);
+  aff.ox = o.X; aff.oy = o.Y;
+  aff.ax = a.X - o.X; aff.ay = a.Y - o.Y;
+  aff.bx = b.X - o.X; aff.by = b.Y - o.Y;
+  return aff;
+}
+
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 const DAY = [52, 140, 196];
 const DUSK = [196, 112, 96];
@@ -36,14 +49,23 @@ function visible(p: Point, W: number, H: number, margin: number) {
   return p.X >= -margin && p.X <= W + margin && p.Y >= -margin && p.Y <= H + margin;
 }
 
+const contourXY = new Float64Array(shore.length * 2);
+
 function contour(c: CanvasRenderingContext2D, P: Proj, inset = 0) {
-  const pts = shore.map(([x, y]) => P(x + (1420 - x) * inset, y + (2150 - y) * inset));
-  const last = pts[pts.length - 1];
+  const { ox, oy, ax, ay, bx, by } = affine(P);
+  const n = shore.length;
+  const xy = contourXY;
+  for (let i = 0; i < n; i++) {
+    const [sx, sy] = shore[i];
+    const x = sx + (1420 - sx) * inset, y = sy + (2150 - sy) * inset;
+    xy[i * 2] = ox + x * ax + y * bx;
+    xy[i * 2 + 1] = oy + x * ay + y * by;
+  }
   c.beginPath();
-  c.moveTo((last.X + pts[0].X) / 2, (last.Y + pts[0].Y) / 2);
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], n = pts[(i + 1) % pts.length];
-    c.quadraticCurveTo(p.X, p.Y, (p.X + n.X) / 2, (p.Y + n.Y) / 2);
+  c.moveTo((xy[(n - 1) * 2] + xy[0]) / 2, (xy[(n - 1) * 2 + 1] + xy[1]) / 2);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    c.quadraticCurveTo(xy[i * 2], xy[i * 2 + 1], (xy[i * 2] + xy[j * 2]) / 2, (xy[i * 2 + 1] + xy[j * 2 + 1]) / 2);
   }
   c.closePath();
 }
@@ -79,13 +101,16 @@ export function drawWater(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
   c.lineWidth = Math.max(0.7, 1.3 * zoom);
   c.lineCap = "round";
   c.beginPath();
-  for (const [wx, wy] of ripples) {
-    const p = P(wx, wy);
-    if (!visible(p, W, H, 38 * zoom)) continue;
+  const { ox, oy, ax, ay, bx, by } = affine(P);
+  const margin = 38 * zoom;
+  for (let i = 0; i < ripples.length; i++) {
+    const wx = ripples[i][0], wy = ripples[i][1];
+    const X = ox + wx * ax + wy * bx, Y = oy + wx * ay + wy * by;
+    if (X < -margin || X > W + margin || Y < -margin || Y > H + margin) continue;
     const ph = Math.sin(t * 0.75 + wx * 0.013 + wy * 0.011);
     const len = (12 + 7 * ph) * zoom;
-    c.moveTo(p.X - len + ph * 6 * zoom, p.Y);
-    c.quadraticCurveTo(p.X, p.Y - (1.8 + ph) * zoom, p.X + len + ph * 6 * zoom, p.Y);
+    c.moveTo(X - len + ph * 6 * zoom, Y);
+    c.quadraticCurveTo(X, Y - (1.8 + ph) * zoom, X + len + ph * 6 * zoom, Y);
   }
   c.stroke();
 
@@ -218,12 +243,31 @@ export function drawBanks(c: CanvasRenderingContext2D, P: Proj, z: number, W: nu
   drawBankList(c, P, z, W, H, now, bankDetails);
 }
 
+/** Камень отмели: две закрашенные грани по неизменным контурам (без временных массивов и объектов). */
+const ROCK_BASE = [-1, 0.2, -0.55, -0.8, 0.25, -1, 0.85, -0.53, 1, 0.3, 0.32, 0.65, -0.7, 0.55];
+const ROCK_LIGHT = [-1, 0.2, -0.55, -0.8, 0.25, -1, 0.85, -0.53, 0.32, -0.25, -0.55, -0.05];
+function rockFace(c: CanvasRenderingContext2D, pts: number[], X: number, Y: number, size: number, ox: number, oy: number, r: number, fill: string) {
+  c.beginPath();
+  c.moveTo(X + (ox + pts[0] * r) * size, Y + (oy + pts[1] * r) * size);
+  for (let i = 2; i < pts.length; i += 2) c.lineTo(X + (ox + pts[i] * r) * size, Y + (oy + pts[i + 1] * r) * size);
+  c.closePath();
+  c.fillStyle = fill;
+  c.fill();
+}
+function bankRock(c: CanvasRenderingContext2D, X: number, Y: number, size: number, ox: number, oy: number, r: number) {
+  rockFace(c, ROCK_BASE, X, Y, size, ox, oy, r, "#62747a");
+  rockFace(c, ROCK_LIGHT, X, Y, size, ox, oy, r, "#a5aea4");
+}
+
 function drawBankList(c: CanvasRenderingContext2D, P: Proj, z: number, W: number, H: number, now: number, details: { x: number; y: number; k: number; kind: number }[]) {
   c.save();
   c.lineCap = "round";
-  for (const { x, y, k, kind } of details) {
-    const { X, Y } = P(x, y);
-    if (!visible({ X, Y }, W, H, 36 * z)) continue;
+  const { ox, oy, ax, ay, bx, by } = affine(P);
+  const margin = 36 * z;
+  for (let d = 0; d < details.length; d++) {
+    const { x, y, k, kind } = details[d];
+    const X = ox + x * ax + y * bx, Y = oy + x * ay + y * by;
+    if (X < -margin || X > W + margin || Y < -margin || Y > H + margin) continue;
     const size = (0.75 + (k * 3 % 8) * 0.065) * z;
     c.strokeStyle = "rgba(215,244,234,0.38)";
     c.lineWidth = size;
@@ -233,17 +277,8 @@ function drawBankList(c: CanvasRenderingContext2D, P: Proj, z: number, W: number
     if (kind === 2) continue;
     if (kind === 0) {
       ellipse(c, X + 2 * size, Y + 2 * size, 13 * size, 5 * size, "rgba(31,62,67,0.24)");
-      const rock = (ox: number, oy: number, r: number) => {
-        const v = (dx: number, dy: number) => ({ X: X + (ox + dx * r) * size, Y: Y + (oy + dy * r) * size });
-        polygon(c, [v(-1, 0.2), v(-0.55, -0.8), v(0.25, -1), v(0.85, -0.53), v(1, 0.3), v(0.32, 0.65), v(-0.7, 0.55)]);
-        c.fillStyle = "#62747a";
-        c.fill();
-        polygon(c, [v(-1, 0.2), v(-0.55, -0.8), v(0.25, -1), v(0.85, -0.53), v(0.32, -0.25), v(-0.55, -0.05)]);
-        c.fillStyle = "#a5aea4";
-        c.fill();
-      };
-      rock(7, 1, 4);
-      rock(-3, -1, 8);
+      bankRock(c, X, Y, size, 7, 1, 4);
+      bankRock(c, X, Y, size, -3, -1, 8);
     } else {
       ellipse(c, X, Y + size, 12 * size, 4 * size, "rgba(54,81,59,0.43)");
       for (let i = -2; i <= 2; i++) {
@@ -371,6 +406,11 @@ interface RiverCache {
 }
 let riverCache: RiverCache | null = null;
 const WAVE_CELL = 180;
+/** Линии пены вдоль краёв территорий: [x0, y0, x1, y1, передний край 0|1] подряд, считаются один раз. */
+const FOAM = TERRITORIES.map((tr) => {
+  const R = tr.rect;
+  return { chapter: tr.chapter, edges: [R.x0, R.y0, R.x1, R.y0, 0, R.x0, R.y0, R.x0, R.y1, 0, R.x0, R.y1, R.x1, R.y1, 1, R.x1, R.y0, R.x1, R.y1, 1] };
+});
 
 const rippleIndex = (ripples: Coord[]) => {
   const index: RiverCache["ripples"] = new Map();
@@ -539,7 +579,7 @@ export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
       const bucket = column.get(by);
       if (!bucket) continue;
       for (let i = 0; i < bucket.length; i += rippleStride) {
-        const [wx, wy] = bucket[i];
+        const wx = bucket[i][0], wy = bucket[i][1];
         if (k < 1 && Math.hypot(wx - RIVER_CENTER.x, wy - RIVER_CENTER.y) > k * RIVER_REACH) continue;
         const X = zero.X + (wx - wy) * sx;
         const Y = zero.Y + (wx + wy) * sy;
@@ -556,18 +596,19 @@ export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
   c.strokeStyle = `rgba(230,250,244,${(0.5 - night * 0.25) * alpha})`;
   c.lineWidth = 2.2 * zoom;
   c.setLineDash([18 * zoom, 14 * zoom]);
-  for (const tr of TERRITORIES) {
+  const front = 48 * zoom;
+  for (const tr of FOAM) {
     if (tr.chapter > world.chapter) continue;
-    const R = tr.rect;
-    const front = 48 * zoom;
-    const pts: [Coord, Coord, number][] = [[[R.x0, R.y0], [R.x1, R.y0], -1], [[R.x0, R.y0], [R.x0, R.y1], -1], [[R.x0, R.y1], [R.x1, R.y1], front], [[R.x1, R.y0], [R.x1, R.y1], front]];
-    for (const [a, b, dy] of pts) {
-      const pa = P(a[0], a[1]), pb = P(b[0], b[1]);
-      if (Math.max(pa.X, pb.X) < -40 || Math.min(pa.X, pb.X) > W + 40 || Math.max(pa.Y, pb.Y) + front < -40 || Math.min(pa.Y, pb.Y) - 40 > H) continue;
+    const e = tr.edges;
+    for (let i = 0; i < e.length; i += 5) {
+      const ax = zero.X + (e[i] - e[i + 1]) * sx, ay = zero.Y + (e[i] + e[i + 1]) * sy;
+      const bx = zero.X + (e[i + 2] - e[i + 3]) * sx, by = zero.Y + (e[i + 2] + e[i + 3]) * sy;
+      if (Math.max(ax, bx) < -40 || Math.min(ax, bx) > W + 40 || Math.max(ay, by) + front < -40 || Math.min(ay, by) - 40 > H) continue;
+      const dy = e[i + 4] ? front : -1;
       c.lineDashOffset = -t * 6 * zoom;
       c.beginPath();
-      c.moveTo(pa.X, pa.Y + dy);
-      c.lineTo(pb.X, pb.Y + dy);
+      c.moveTo(ax, ay + dy);
+      c.lineTo(bx, by + dy);
       c.stroke();
     }
   }

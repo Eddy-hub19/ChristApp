@@ -42,3 +42,4 @@ pnpm-debug.log*
 # Секреты бэкенда (cookies YouTube и т.п.)
 apps/backend/secrets/
 docs/admin-redesign-screenshots/
+apps/web/public/kingdom-bench/

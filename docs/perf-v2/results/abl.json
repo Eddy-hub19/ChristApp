@@ -1,0 +1,59 @@
+[
+ {
+  "scene": "campaign-12-pan",
+  "mode": "high",
+  "seconds": 8,
+  "frames": 480,
+  "fps": 60,
+  "cpuMean": 2.617500000509123,
+  "cpuP50": 2.5,
+  "cpuP95": 3.5,
+  "cpuP99": 3.9000000059604645,
+  "cpuMax": 4.199999988079071,
+  "intervalP95": 16.799999999999272,
+  "intervalP99": 16.80000000000109,
+  "longFrames": 0,
+  "ops": {
+   "setTransform": 480,
+   "set:globalAlpha": 18082,
+   "createLinearGradient": 482,
+   "set:fillStyle": 8002,
+   "fillRect": 1440,
+   "set:strokeStyle": 83512,
+   "set:lineWidth": 83512,
+   "drawImage": 14212,
+   "save": 1105,
+   "translate": 738,
+   "scale": 740,
+   "rotate": 369,
+   "restore": 1105,
+   "set:shadowBlur": 736,
+   "createRadialGradient": 5
+  },
+  "opsPerFrame": 43.075,
+  "stateChanges": 403.84166666666664,
+  "canvasesCreated": 4,
+  "pixelsCreated": 144750,
+  "heapStart": 10304156,
+  "heapEnd": 10215313,
+  "heapMax": 11520646,
+  "objects": "",
+  "cacheMiB": 0,
+  "chrome": {
+   "taskMsPerSec": 194.48475000000002,
+   "scriptMsPerSec": 161.703625,
+   "layoutCount": 0,
+   "jsHeapMiB": 7.901817321777344,
+   "nodes": 231
+  },
+  "procPct": {
+   "browser": 0.36058750000000084,
+   "renderer": 23.022887499999996,
+   "gpu": 14.34385,
+   "network.mojom.NetworkService": 0.01653750000000006,
+   "storage.mojom.StorageService": 0.0017500000000000154
+  },
+  "engine": "chrome",
+  "throttle": 1
+ }
+]

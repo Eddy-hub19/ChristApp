@@ -114,6 +114,9 @@ const GOLD_SPEED = 0.55;
 const LOD_ISLAND = 0.1;
 const ISLAND_PIXEL_BUDGET = 6_000_000;
 const PIECE_PIXEL_BUDGET = 1_600_000;
+/** Жёсткий потолок растров кусочков (~24 МиБ) и срок, в течение которого недавно показанный кусочек не вытесняется. */
+const PIECE_HARD_PIXELS = 6_000_000;
+const PIECE_KEEP_MS = 1500;
 const GAME_CLOCK_OFFSET = 3_600_000;
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -923,19 +926,26 @@ export class CampaignWorldRenderer {
     if (!entry) {
       const pw = Math.ceil((right - left) * scale);
       const ph = Math.ceil((bottom - top) * scale);
+      // вытесняем только давно не показанные кусочки: бюджет, не вмещающий видимые, раньше выбивал кусочки текущего кадра
+      // и каждый кадр заново создавал тысячи canvas
       while (this.pieceCache.size && this.piecePixels + pw * ph > PIECE_PIXEL_BUDGET) {
         let oldest: Piece | undefined;
-        let time = Infinity;
+        let time = env.now - PIECE_KEEP_MS;
         for (const [key, v] of this.pieceCache) {
           if (v.last < time) {
             oldest = key;
             time = v.last;
           }
         }
-        const old = this.pieceCache.get(oldest!)!.canvas;
+        if (!oldest) break;
+        const old = this.pieceCache.get(oldest)!.canvas;
         this.piecePixels -= old.width * old.height;
         old.width = old.height = 0;
-        this.pieceCache.delete(oldest!);
+        this.pieceCache.delete(oldest);
+      }
+      if (this.piecePixels + pw * ph > PIECE_HARD_PIXELS) {
+        piece.draw(env);
+        return;
       }
       const cv = document.createElement("canvas");
       cv.width = pw;
