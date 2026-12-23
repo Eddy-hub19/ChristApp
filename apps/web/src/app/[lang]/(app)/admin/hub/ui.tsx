@@ -186,7 +186,7 @@ export function Drawer({ open, title, onClose, children }: { open: boolean; titl
   if (!open) return null;
   return (
     <div className={s.drawerOverlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <aside className={s.drawer} role="dialog" aria-modal="true">
+      <aside className={s.drawer} role="dialog" aria-modal="true" data-allow-select>
         <div className={s.drawerHead}>
           <div className={s.grow}>{title}</div>
           <button type="button" className={cx(s.btn, s.btnIcon, s.btnGhost)} onClick={onClose} aria-label={t("close")}>
