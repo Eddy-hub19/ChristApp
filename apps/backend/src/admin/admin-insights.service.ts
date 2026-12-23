@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { presence } from 'src/chat/presence.registry';
 import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { TtlCache } from 'src/common/ttl-cache';
 import { activeMemberWhere } from './member-activity';
 
 const TZ = 'Europe/Kyiv';
@@ -30,20 +31,19 @@ export function resolvePeriod(q: { days?: string; from?: string; to?: string }, 
   return { from: new Date(now - days * DAY), to: new Date(now), days };
 }
 
-type Cached<T> = { at: number; v: T };
-
 @Injectable()
 export class AdminInsightsService {
-  private cache = new Map<string, Cached<unknown>>();
+  /** TTL у каждого ключа свой, поэтому кэши по TTL; single-flight: несколько вкладок админки не повторяют тяжёлый подсчёт. */
+  private readonly caches = new Map<number, TtlCache<unknown>>();
   constructor(private readonly prisma: PrismaService) {}
 
-  private async memo<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
-    const hit = this.cache.get(key) as Cached<T> | undefined;
-    if (hit && Date.now() - hit.at < ttlMs) return hit.v;
-    const v = await fn();
-    this.cache.set(key, { at: Date.now(), v });
-    if (this.cache.size > 60) this.cache.delete(this.cache.keys().next().value as string);
-    return v;
+  private memo<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
+    let cache = this.caches.get(ttlMs);
+    if (!cache) {
+      cache = new TtlCache<unknown>(ttlMs, 60);
+      this.caches.set(ttlMs, cache);
+    }
+    return cache.get(key, fn) as Promise<T>;
   }
 
   /** Сводка для «Обзора»: только счётчики (дешёвые count / один raw), кэш 30 с. */
@@ -51,7 +51,8 @@ export class AdminInsightsService {
     return this.memo('dashboard', 30_000, async () => {
       const now = Date.now();
       const d = (n: number) => new Date(now - n * DAY);
-      const [users, new24h, new7d, vip, active, dau, wau, mau, messages, kingdoms, kingdomsActive, watchRooms, promoUses, announcements, subs, audit] = await Promise.all([
+      // $transaction([...]) выполняет запросы последовательно на ОДНОМ соединении: 16 параллельных count больше не занимают весь пул (max 10).
+      const [users, new24h, new7d, vip, active, dau, wau, mau, messages, kingdoms, kingdomsActive, watchRooms, promoUses, announcements, subs, audit] = await this.prisma.$transaction([
         this.prisma.user.count(),
         this.prisma.user.count({ where: { createdAt: { gte: d(1) } } }),
         this.prisma.user.count({ where: { createdAt: { gte: d(7) } } }),
@@ -71,7 +72,7 @@ export class AdminInsightsService {
       ]);
       return {
         generatedAt: new Date(now).toISOString(),
-        online: presence.onlineUserIds().length,
+        online: presence.onlineCount(),
         users, new24h, new7d, vip, active, dau, wau, mau, messages,
         kingdoms, kingdomsActive, watchRooms, promoUses, announcements, pushSubscriptions: subs,
         recentAudit: audit,
@@ -226,7 +227,7 @@ export class AdminInsightsService {
     return this.memo(key, 60_000, async () => {
       const now = Date.now();
       const { from, to } = p;
-      const [reg, msg, kingdoms, watch, cohort, dau, wau, mau] = await Promise.all([
+      const [reg, msg, kingdoms, watch, cohort, dau, wau, mau] = await this.prisma.$transaction([
         this.prisma.$queryRaw<Array<{ d: string; c: number }>>(Prisma.sql`
           SELECT to_char(("createdAt" AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "User"
           WHERE "createdAt" >= ${from} AND "createdAt" < ${to} GROUP BY 1`),

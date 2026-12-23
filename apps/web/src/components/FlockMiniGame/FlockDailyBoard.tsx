@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
 import { fetchFlockDaily, type FlockDailyBoard as Board } from "./flockApi";
+import { startVisiblePolling } from "@/lib/visiblePolling";
 import styles from "./FlockDailyBoard.module.scss";
 
 const REFRESH_MS = 30_000;
@@ -28,7 +29,13 @@ export default function FlockDailyBoard({ initial }: Props) {
   }, [initial]);
 
   useEffect(() => {
-    const id = setInterval(() => {
+    // Первый запрос не нужен: `initial` приходит от родителя; дальше — только пока вкладка видима.
+    let first = true;
+    return startVisiblePolling(() => {
+      if (first) {
+        first = false;
+        return;
+      }
       void fetchFlockDaily()
         .then((b) => {
           setBoard(b);
@@ -37,7 +44,6 @@ export default function FlockDailyBoard({ initial }: Props) {
         .catch(() => undefined)
         .finally(() => setTick((n) => n + 1));
     }, REFRESH_MS);
-    return () => clearInterval(id);
   }, []);
 
   if (!board) return null;

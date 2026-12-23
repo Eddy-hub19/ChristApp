@@ -325,19 +325,7 @@ export class AuthService {
       `refresh requested: tokenHash=${this.maskTokenHash(tokenHash)}; ${cookieInfo}; ${meta}`,
     );
 
-    const cleanup = await this.prisma.refreshSession.deleteMany({
-      where: {
-        isRevoked: true,
-        revokedAt: {
-          lt: new Date(Date.now() - REFRESH_ROTATION_GRACE_MS),
-        },
-      },
-    });
-    if (cleanup.count > 0) {
-      this.logger.log(
-        `refresh cleanup: deletedRevokedSessions=${cleanup.count}; ${meta}`,
-      );
-    }
+    // Чистка просроченных и давно ротированных сессий — периодическая (RefreshSessionCleanupService), а не на каждый refresh.
 
     const session = await this.prisma.refreshSession.findUnique({
       where: { tokenHash },

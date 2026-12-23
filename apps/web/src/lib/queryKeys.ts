@@ -11,6 +11,11 @@ export const queryKeys = {
   },
   user: {
     directory: () => ["users", "directory"] as const,
+    /** Общее число участников (без тестовых аккаунтов): приходит с первой страницей каталога. */
+    directoryTotal: () => ["users", "directory-total"] as const,
+    /** Курсор следующей страницы каталога: по нему панель участников подгружает остальных при прокрутке. */
+    directoryCursor: () => ["users", "directory-cursor"] as const,
+    search: (q: string) => ["users", "search", q] as const,
   },
   chat: {
     /** Список кімнат поточного користувача (наповнюється сокетом `myRooms`). */

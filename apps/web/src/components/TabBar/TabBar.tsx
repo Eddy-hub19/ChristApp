@@ -71,7 +71,8 @@ async function fetchTabBarConfig(): Promise<TabBarConfig> {
   return cfg;
 }
 
-const UNREAD_REFRESH_INTERVAL_MS = 30_000;
+/** Страховочный опрос: основное обновление идёт событиями сокета (newMessage, unreadChanged, connect), фокусом и возвратом из фона. */
+const UNREAD_REFRESH_INTERVAL_MS = 300_000;
 
 export default function TabBar() {
   const t = useTranslations("nav");
@@ -229,8 +230,9 @@ export default function TabBar() {
       return;
     }
 
+    // Только личный список/приглашения: публичный список (больше) обновляет страница «Кіношка» сама.
     const refetchWatchRooms = () =>
-      void queryClient.invalidateQueries({ queryKey: queryKeys.cinema.root() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.cinema.rooms(userId), exact: true });
 
     /** Нове повідомлення: бейдж оновлюємо, а історію закешованої (не відкритої) кімнати дописуємо прямо в кеш. */
     const onNewMessage = (message: RawHistoryMessage) => {
@@ -240,6 +242,8 @@ export default function TabBar() {
     socket.on("newMessage", onNewMessage);
     // Після відновлення сокета могли пропустити події — звіряємо лічильник із сервером.
     socket.on("connect", refetchUnread);
+    // Чат прочитан на другом устройстве/вкладке — сверяем счётчик сразу (без 30-секундного опроса).
+    socket.on("unreadChanged", refetchUnread);
     socket.on("watch:invited", refetchWatchRooms);
     // Комнату удалил хост (или меня убрали из неё): список обновляем сразу, даже если я сейчас не в зале.
     const onRoomGone = (p: { roomId?: string } | undefined) => {
@@ -252,11 +256,12 @@ export default function TabBar() {
     return () => {
       socket.off("newMessage", onNewMessage);
       socket.off("connect", refetchUnread);
+      socket.off("unreadChanged", refetchUnread);
       socket.off("watch:invited", refetchWatchRooms);
       socket.off("watch:roomDeleted", onRoomGone);
       socket.off("watch:removedFromRoom", onRoomGone);
     };
-  }, [socket, refetchUnread, queryClient]);
+  }, [socket, refetchUnread, queryClient, userId]);
 
   useEffect(() => {
     window.addEventListener(CHAT_UNREAD_CHANGED_EVENT, refetchUnread);

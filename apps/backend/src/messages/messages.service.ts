@@ -66,14 +66,21 @@ type RoomLastMessageSummary = {
   readByCount: number;
 };
 
+/** Верхня межа лічильника непрочитаного на одну кімнату (інтерфейс показує «99+»). */
+export const UNREAD_COUNT_CAP = 1000;
+
 type RoomUnreadSummary = {
   roomId: string;
   unread: number;
+  /** true: в комнате непрочитанного не меньше UNREAD_COUNT_CAP, `unread` — нижняя граница (клиент показывает «999+»). */
+  capped: boolean;
   lastMessage: RoomLastMessageSummary | null;
 };
 
 export type UnreadSummaryResult = {
   totalUnread: number;
+  /** true, если хотя бы в одной комнате счётчик упёрся в лимит: `totalUnread` — нижняя граница. */
+  totalCapped?: boolean;
   rooms: RoomUnreadSummary[];
 };
 
@@ -848,16 +855,23 @@ export class MessagesService {
       )
       SELECT
         s."userId" AS "userId",
-        COUNT(m.id)::int AS "unreadCount"
+        SUM(c.n)::int AS "unreadCount"
       FROM scope s
       LEFT JOIN "RoomReadState" rrs
         ON rrs."roomId" = s."roomId"
        AND rrs."userId" = s."userId"
-      LEFT JOIN "Message" m
-        ON m."roomId" = s."roomId"
-       AND m."senderId" <> s."userId"
-       AND m."type" <> 'SYSTEM'::"MessageType"
-       AND m."createdAt" > COALESCE(rrs."lastReadAt", to_timestamp(0))
+      CROSS JOIN LATERAL (
+        SELECT COUNT(*)::int AS n
+        FROM (
+          SELECT 1
+          FROM "Message" m
+          WHERE m."roomId" = s."roomId"
+            AND m."senderId" <> s."userId"
+            AND m."type" <> 'SYSTEM'::"MessageType"
+            AND m."createdAt" > COALESCE(rrs."lastReadAt", to_timestamp(0))
+          LIMIT ${UNREAD_COUNT_CAP}
+        ) capped
+      ) c
       GROUP BY s."userId"
     `;
 
@@ -914,30 +928,38 @@ export class MessagesService {
       return userMayAccessRoomByTitle(userId, room.title);
     });
 
+    // Останнє повідомлення кімнати — LATERAL ... LIMIT 1 по індексу (roomId, createdAt):
+    // DISTINCT ON сканував усі повідомлення доступних кімнат (у загальній їх сотні тисяч).
+    // Лічильник непрочитаного обмежений UNREAD_COUNT_CAP на кімнату: інтерфейс і так показує «99+»,
+    // а повний COUNT по загальній кімнаті для того, хто її не відкривав, сканує всю історію.
     const rows = await this.prisma.$queryRaw<UnreadRoomSummaryRow[]>`
-      WITH accessible_rooms AS (
-        SELECT r.id AS "roomId"
-        FROM "Room" r
-        WHERE r.id IN (${Prisma.join(roomIdsForAccess)})
-      ),
-      unread_counts AS (
+      SELECT
+        ar.id AS "roomId",
+        (
+          SELECT COUNT(*)::int
+          FROM (
+            SELECT 1
+            FROM "Message" m
+            WHERE m."roomId" = ar.id
+              AND m."senderId" <> ${userId}
+              AND m."type" <> 'SYSTEM'::"MessageType"
+              AND m."createdAt" > COALESCE(rrs."lastReadAt", to_timestamp(0))
+            LIMIT ${UNREAD_COUNT_CAP}
+          ) capped
+        ) AS "unreadCount",
+        lm."messageId" AS "messageId",
+        lm."messageContent" AS "messageContent",
+        lm."messageType" AS "messageType",
+        lm."messageCreatedAt" AS "messageCreatedAt",
+        lm."messageSenderId" AS "messageSenderId",
+        lm."messageSenderUsername" AS "messageSenderUsername",
+        lm."messageReadByCount" AS "messageReadByCount"
+      FROM "Room" ar
+      LEFT JOIN "RoomReadState" rrs
+        ON rrs."roomId" = ar.id
+       AND rrs."userId" = ${userId}
+      LEFT JOIN LATERAL (
         SELECT
-          m."roomId" AS "roomId",
-          COUNT(*)::int AS unread_n
-        FROM "Message" m
-        INNER JOIN accessible_rooms ar
-          ON ar."roomId" = m."roomId"
-        LEFT JOIN "RoomReadState" rrs
-          ON rrs."roomId" = m."roomId"
-         AND rrs."userId" = ${userId}
-        WHERE m."senderId" <> ${userId}
-          AND m."type" <> 'SYSTEM'::"MessageType"
-          AND m."createdAt" > COALESCE(rrs."lastReadAt", to_timestamp(0))
-        GROUP BY m."roomId"
-      ),
-      latest_messages AS (
-        SELECT DISTINCT ON (m."roomId")
-          m."roomId" AS "roomId",
           m.id AS "messageId",
           m.content AS "messageContent",
           m.type AS "messageType",
@@ -952,34 +974,20 @@ export class MessagesService {
               AND rr."lastReadAt" >= m."createdAt"
           ) AS "messageReadByCount"
         FROM "Message" m
-        INNER JOIN accessible_rooms ar
-          ON ar."roomId" = m."roomId"
-        INNER JOIN "User" u
-          ON u.id = m."senderId"
-        ORDER BY m."roomId", m."createdAt" DESC
-      )
-      SELECT
-        ar."roomId" AS "roomId",
-        COALESCE(uc.unread_n, 0)::int AS "unreadCount",
-        lm."messageId" AS "messageId",
-        lm."messageContent" AS "messageContent",
-        lm."messageType" AS "messageType",
-        lm."messageCreatedAt" AS "messageCreatedAt",
-        lm."messageSenderId" AS "messageSenderId",
-        lm."messageSenderUsername" AS "messageSenderUsername",
-        lm."messageReadByCount" AS "messageReadByCount"
-      FROM accessible_rooms ar
-      LEFT JOIN unread_counts uc
-        ON uc."roomId" = ar."roomId"
-      LEFT JOIN latest_messages lm
-        ON lm."roomId" = ar."roomId"
-      ORDER BY lm."messageCreatedAt" DESC NULLS LAST, ar."roomId" ASC
+        INNER JOIN "User" u ON u.id = m."senderId"
+        WHERE m."roomId" = ar.id
+        ORDER BY m."createdAt" DESC
+        LIMIT 1
+      ) lm ON TRUE
+      WHERE ar.id IN (${Prisma.join(roomIdsForAccess)})
+      ORDER BY lm."messageCreatedAt" DESC NULLS LAST, ar.id ASC
     `;
 
     const rooms = rows
       .map((row) => ({
         roomId: String(row.roomId),
         unread: Number(row.unreadCount) || 0,
+        capped: (Number(row.unreadCount) || 0) >= UNREAD_COUNT_CAP,
         lastMessage: this.toLastMessageSummary(row),
       }))
       .sort((left, right) => {
@@ -1001,6 +1009,7 @@ export class MessagesService {
 
     return {
       totalUnread,
+      totalCapped: rooms.some((room) => room.capped),
       rooms,
     };
   }

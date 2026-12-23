@@ -1,5 +1,6 @@
 "use client";
 
+import { formatUnreadCount } from "@/lib/formatUnread";
 import {
   Fragment,
   useCallback,
@@ -20,6 +21,7 @@ import { getHttpApiBase } from "@/lib/apiBase";
 import { queryKeys } from "@/lib/queryKeys";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@/hooks/useAuth";
+import { useAfterFirstPaint } from "@/hooks/useAfterFirstPaint";
 import VipBadge from "@/components/VipBadge/VipBadge";
 import { fetchCurrentUser } from "@/lib/authSession";
 import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
@@ -95,6 +97,8 @@ type ChatListProps = {
   items: ChatListItem[];
   onCreateChat?: (targetUserId: string) => void;
   chatCandidates?: ChatCreateCandidate[];
+  /** Строка поиска в выборе собеседника: экран ищет людей на сервере (в каталоге только первая страница). */
+  onCandidateSearch?: (query: string) => void;
   onDeleteChat?: (listItemId: string) => void;
   onPrefetchChat?: (listItemId: string) => void;
   /** Игрок уже заходил в «Отару» (получил 20 рубинов за первый вход): промо зовёт на новую карту, а не за рубинами. */
@@ -137,6 +141,7 @@ const ChatList = ({
   items,
   onCreateChat,
   chatCandidates = [],
+  onCandidateSearch,
   onDeleteChat,
   onPrefetchChat,
   flockEntered = false,
@@ -146,11 +151,11 @@ const ChatList = ({
   const t = useTranslations("chat");
   const { user: authUser } = useAuth();
   const showAdminButton = canSeeAdminPanelNav(authUser?.username);
-  // статус VIP может поменять админ: при возвращении на вкладку (не чаще раза в минуту) перечитываем профиль
+  // статус VIP может поменять админ: при возвращении на вкладку (не чаще раза в 5 минут) перечитываем профиль
   useEffect(() => {
     let last = Date.now();
     const onVisible = () => {
-      if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return;
+      if (document.visibilityState !== "visible" || Date.now() - last < 5 * 60_000) return;
       last = Date.now();
       void fetchCurrentUser().catch(() => undefined);
     };
@@ -160,11 +165,12 @@ const ChatList = ({
   const list: ChatListItem[] = items;
   const [nowMs, setNowMs] = useState(() => Date.now());
   // Промо-плашки: что крутится, задаёт админ; карточка меняется каждые 30 минут. Окно считаем после монтирования, чтобы не ломать гидрацию.
+  const afterFirstPaint = useAfterFirstPaint();
   const { data: promoCfg = PROMO_DEFAULT } = useQuery({
     queryKey: queryKeys.announcements.promoCards(),
     queryFn: fetchPromoCards,
-    enabled: Boolean(getAuthToken()),
-    staleTime: 60_000,
+    enabled: Boolean(getAuthToken()) && afterFirstPaint, // постер с дефолтным конфигом показывается сразу
+    staleTime: 5 * 60_000, // админ меняет редко; фокус перезапрашивает только устаревшее
     refetchInterval: 5 * 60_000,
     refetchOnWindowFocus: true,
   });
@@ -209,6 +215,11 @@ const ChatList = ({
       );
     });
   }, [list, normalizedSearch]);
+
+  useEffect(() => {
+    // сервер опрашиваем только пока открыт выбор собеседника, а не при любом поиске по списку чатов
+    onCandidateSearch?.(isUserPickerOpen ? normalizedSearch : "");
+  }, [isUserPickerOpen, normalizedSearch, onCandidateSearch]);
 
   const filteredCandidates = useMemo(() => {
     if (!normalizedSearch) {
@@ -843,7 +854,7 @@ const ChatList = ({
                             )}
                             {unreadCount > 0 ? (
                               <span className={styles.unreadBadge}>
-                                {unreadCount}
+                                {formatUnreadCount(unreadCount)}
                               </span>
                             ) : null}
                           </div>

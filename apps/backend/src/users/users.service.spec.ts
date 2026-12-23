@@ -13,20 +13,22 @@ describe('UsersService', () => {
       findFirst: jest.Mock;
       update: jest.Mock;
       findMany: jest.Mock;
+      count: jest.Mock;
+      findUnique: jest.Mock;
     };
-    message: { groupBy: jest.Mock };
-    refreshSession: { groupBy: jest.Mock };
+    $queryRaw: jest.Mock;
   };
 
   beforeEach(async () => {
     prisma = {
       user: {
         findFirst: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
         update: jest.fn(),
         findMany: jest.fn(),
+        findUnique: jest.fn().mockResolvedValue({ username: 'viewer' }),
       },
-      message: { groupBy: jest.fn() },
-      refreshSession: { groupBy: jest.fn() },
+      $queryRaw: jest.fn().mockResolvedValue([]),
     };
 
     module = await Test.createTestingModule({
@@ -65,13 +67,12 @@ describe('UsersService', () => {
         { id: 'c', lastSeenAt: d('2026-01-01T00:00:00Z') },
         { id: 'd', lastSeenAt: null },
       ]);
-      prisma.message.groupBy.mockResolvedValue([
-        { senderId: 'a', _max: { createdAt: d('2026-01-02T00:00:00Z') } },
-        { senderId: 'c', _max: { createdAt: d('2026-01-03T00:00:00Z') } },
-      ]);
-      prisma.refreshSession.groupBy.mockResolvedValue([
-        { userId: 'a', _max: { createdAt: d('2026-01-04T00:00:00Z') } },
-        { userId: 'b', _max: { createdAt: d('2026-01-02T00:00:00Z') } },
+      // SQL берёт GREATEST(последнее сообщение, последний вход) по каждому видимому пользователю
+      prisma.$queryRaw.mockResolvedValue([
+        { id: 'a', last: d('2026-01-04T00:00:00Z') },
+        { id: 'b', last: d('2026-01-02T00:00:00Z') },
+        { id: 'c', last: d('2026-01-03T00:00:00Z') },
+        { id: 'd', last: null },
       ]);
 
       const result = await service.getAllUsers('viewer');
@@ -91,8 +92,7 @@ describe('UsersService', () => {
         { id: 'b', lastSeenAt: d('2026-01-05T00:00:00Z') },
         { id: 'viewer', lastSeenAt: d('2026-01-05T00:00:00Z') },
       ]);
-      prisma.message.groupBy.mockResolvedValue([]);
-      prisma.refreshSession.groupBy.mockResolvedValue([]);
+      prisma.$queryRaw.mockResolvedValue([]);
 
       const result = await service.getAllUsers('viewer');
       const byId = Object.fromEntries(result.map((u) => [u.id, u.lastSeenAt]));
@@ -100,6 +100,79 @@ describe('UsersService', () => {
       expect(byId.a).toEqual(d('2026-01-05T00:00:00Z'));
       expect(byId.b).toBeNull();
       expect(byId.viewer).toEqual(d('2026-01-05T00:00:00Z'));
+    });
+
+    it('считает активность только для видимых (сам + друзья), а не для всей таблицы', async () => {
+      const friends = module.get(FriendsService);
+      (friends.friendIds as jest.Mock).mockResolvedValue(new Set(['a']));
+      prisma.user.findMany.mockResolvedValue([
+        { id: 'a', lastSeenAt: null },
+        { id: 'b', lastSeenAt: null },
+        { id: 'viewer', lastSeenAt: null },
+      ]);
+      await service.getAllUsers('viewer');
+      const ids = prisma.$queryRaw.mock.calls[0].slice(1)[0] as string[];
+      expect([...ids].sort()).toEqual(['a', 'viewer']);
+    });
+
+    it('параллельные запросы одного зрителя делят одно построение каталога (single-flight)', async () => {
+      prisma.user.findMany.mockResolvedValue([{ id: 'a', lastSeenAt: null }]);
+      await Promise.all([service.getAllUsers('v1'), service.getAllUsers('v1'), service.getAllUsers('v1')]);
+      expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('searchUsers (серверная пагинация и поиск)', () => {
+    const d = (iso: string) => new Date(iso);
+    it('отдаёт страницу, курсор и ищет по нику/логину без учёта регистра', async () => {
+      const rows = ['u1', 'u2', 'u3'].map((id) => ({ id, lastSeenAt: d('2026-01-05T00:00:00Z') }));
+      prisma.user.findMany.mockResolvedValue(rows);
+      const page = await service.searchUsers('viewer', { q: ' Ann ', limit: 2 });
+      expect(page.items.map((u) => u.id)).toEqual(['u1', 'u2']);
+      expect(page.nextCursor).toBe('u2');
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.take).toBe(3);
+      expect(args.where.OR[0]).toEqual({ username: { contains: 'Ann', mode: 'insensitive' } });
+      // не друзья: lastSeenAt скрыт, как и в полном списке
+      expect(page.items.every((u) => u.lastSeenAt === null)).toBe(true);
+    });
+
+    it('последняя страница без курсора; limit ограничен 200; cursor передаётся в Prisma', async () => {
+      prisma.user.findMany.mockResolvedValue([{ id: 'x', lastSeenAt: null }]);
+      const page = await service.searchUsers('viewer', { limit: 99999, cursor: 'u2' });
+      expect(page.nextCursor).toBeNull();
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.take).toBe(201);
+      expect(args.cursor).toEqual({ id: 'u2' });
+      expect(args.skip).toBe(1);
+    });
+
+    it('первая страница отдаёт total, следующие — нет; тестовые аккаунты исключены', async () => {
+      prisma.user.findMany.mockResolvedValue([{ id: 'x', lastSeenAt: null }]);
+      prisma.user.count.mockResolvedValue(42);
+      const first = await service.searchUsers('viewer', {});
+      expect(first.total).toBe(42);
+      const where = prisma.user.findMany.mock.calls[0][0].where;
+      expect(where.NOT.map((c: { username: { startsWith: string } }) => c.username.startsWith)).toEqual([
+        'autotest', 'autoui', 'autoreopen', 'test',
+      ]);
+      prisma.user.count.mockClear();
+      const next = await service.searchUsers('viewer', { cursor: 'x' });
+      expect('total' in next).toBe(false);
+      expect(prisma.user.count).not.toHaveBeenCalled();
+    });
+
+    it('ids: пакетный поиск без пагинации, максимум 100 id, без total', async () => {
+      prisma.user.findMany.mockClear();
+      prisma.user.findMany.mockResolvedValue([{ id: 'a', lastSeenAt: null }, { id: 'b', lastSeenAt: null }]);
+      const ids = Array.from({ length: 150 }, (_, i) => `id${i}`);
+      const res = await service.searchUsers('viewer', { ids, limit: 1 });
+      const args = prisma.user.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({ id: { in: ids.slice(0, 100) } });
+      expect(args.take).toBeUndefined();
+      expect(res.items).toHaveLength(2);
+      expect(res.nextCursor).toBeNull();
+      expect('total' in res).toBe(false);
     });
   });
 

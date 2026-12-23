@@ -43,4 +43,19 @@ describe('LastSeenWriter', () => {
     expect(write).toHaveBeenCalledTimes(2);
     await Promise.resolve();
   });
+
+  it('dispose() resolves only after pending writes finished (shutdown awaits it before closing the DB pool)', async () => {
+    let finished = 0;
+    const write = jest.fn().mockImplementation(
+      () => new Promise<void>((resolve) => setTimeout(() => { finished++; resolve(); }, 20)),
+    );
+    const w = new LastSeenWriter(write, 15_000);
+    w.schedule('u1', new Date(1));
+    w.schedule('u1', new Date(2));
+    const done = w.dispose();
+    await jest.advanceTimersByTimeAsync(25);
+    await done;
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(finished).toBe(2);
+  });
 });

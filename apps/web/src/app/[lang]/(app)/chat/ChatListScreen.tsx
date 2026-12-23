@@ -10,6 +10,8 @@ import ChatList, {
 import { getInitials } from "@/lib/utils";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/hooks/useAuth";
+import { useEnsureUsers } from "@/hooks/useEnsureUsers";
+import { useUserSearch } from "@/hooks/useUserSearch";
 import { getAuthToken } from "@/lib/auth";
 import {
   type UnreadSummaryResponse,
@@ -700,6 +702,19 @@ export default function ChatListScreen() {
     );
   }, [users]);
 
+  // Каталог — только первая страница: собеседников личных чатов добираем по id, кандидатов для нового чата ищем на сервере.
+  useEnsureUsers(
+    rooms
+      .filter((room) => room.id !== GLOBAL_ROOM_ID && room.id !== SHARE_WITH_JESUS_CHAT_ID)
+      .map((room) => room.id),
+  );
+  const [candidateSearch, setCandidateSearch] = useState("");
+  const candidateSearchState = useUserSearch(candidateSearch);
+  const candidateSource =
+    candidateSearchState.hasQuery && !candidateSearchState.isSearching
+      ? (candidateSearchState.results as unknown as typeof users)
+      : users;
+
   const chatCreateCandidates = useMemo<ChatCreateCandidate[]>(() => {
     const directChatUserIds = new Set(
       rooms
@@ -710,7 +725,7 @@ export default function ChatListScreen() {
         .map((room) => canonicalChatUuidKey(room.id)),
     );
 
-    return users
+    return candidateSource
       .filter((existingUser) => existingUser.id !== user?.id)
       .map((existingUser) => ({
         id: existingUser.id,
@@ -735,7 +750,7 @@ export default function ChatListScreen() {
           sensitivity: "base",
         });
       });
-  }, [onlineUserIds, rooms, sortLang, user?.id, users]);
+  }, [onlineUserIds, rooms, sortLang, user?.id, candidateSource]);
 
   useEffect(() => {
     activeRoomIdRef.current = activeRoomId;
@@ -1677,6 +1692,7 @@ export default function ChatListScreen() {
       items={chatItems}
       onCreateChat={handleCreateChat}
       chatCandidates={chatCreateCandidates}
+      onCandidateSearch={setCandidateSearch}
       onDeleteChat={handleDeleteChat}
       onPrefetchChat={handlePrefetchChat}
       flockEntered={Boolean(user?.flockEntered)}

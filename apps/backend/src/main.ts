@@ -108,6 +108,10 @@ async function bootstrap() {
     }),
   );
 
+  // SIGTERM/SIGINT (docker stop): викликає onModuleDestroy — Kingdom зберігає кімнати, lastSeen скидається,
+  // потім закривається пул БД. Без цього Node просто виходив і до 60 с прогресу Kingdom губилось.
+  app.enableShutdownHooks();
+
   const port = process.env.PORT ? parseInt(process.env.PORT) : 3001;
   await app.listen(port, '0.0.0.0');
 }

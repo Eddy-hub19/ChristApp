@@ -38,11 +38,14 @@ export type UnreadSummaryRoomLastMessage = {
 export type UnreadSummaryRoom = {
   roomId: string;
   unread: number;
+  /** Сервер ограничивает счётчик комнаты (1000): `unread` — нижняя граница. */
+  capped?: boolean;
   lastMessage: UnreadSummaryRoomLastMessage | null;
 };
 
 export type UnreadSummaryResponse = {
   totalUnread: number;
+  totalCapped?: boolean;
   /** Лічильник для бейджа іконки (чати + Киношка) і версія знімка: те саме, що в push payload. */
   badgeCount?: number;
   badgeVersion?: number;

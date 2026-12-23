@@ -9,6 +9,7 @@ import { apiFetch } from "@/lib/apiFetch";
 import { getHttpApiBase } from "@/lib/apiBase";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAnnouncementGate } from "@/components/OtaraAnnouncement/announcementGate";
+import { useAfterFirstPaint } from "@/hooks/useAfterFirstPaint";
 import { useOnboardingBusy } from "@/components/Onboarding/onboardingBus";
 import UpdateIcon from "@/components/AppUpdates/UpdateIcon";
 import { APP_WHATS_NEW, APP_WHATS_NEW_TEXT, DEFAULT_ICON, MIGRATION_DATE, latestAppVersion, type AppWhatsNewLang } from "./appWhatsNewData";
@@ -50,6 +51,7 @@ export default function AppWhatsNew() {
   const pathname = usePathname();
   const gate = useAnnouncementGate();
   const onboardingBusy = useOnboardingBusy();
+  const afterFirstPaint = useAfterFirstPaint();
 
   useEffect(() => {
     const check = () => setAuthed(Boolean(getAuthToken()));
@@ -61,7 +63,7 @@ export default function AppWhatsNew() {
   const popup = useQuery({
     queryKey: queryKeys.announcements.whatsNewPopup(),
     queryFn: fetchPopupEnabled,
-    enabled: authed,
+    enabled: authed && afterFirstPaint, // не нужно для первого экрана
     staleTime: 60_000,
     retry: false,
   });

@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnApplicationShutdown,
+  OnModuleInit,
+} from '@nestjs/common';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -8,7 +13,7 @@ import { DbQueryStats, queryLabel } from './db-query-stats';
 @Injectable()
 export class PrismaService
   extends PrismaClient<Prisma.PrismaClientOptions, 'query'>
-  implements OnModuleInit
+  implements OnModuleInit, OnApplicationShutdown
 {
   /** Пул pg: доступний для діагностики (адмін-панель «Процеси» показує його заповненість). */
   readonly pool: Pool;
@@ -42,5 +47,11 @@ export class PrismaService
 
   async onModuleInit() {
     await this.$connect();
+  }
+
+  /** Останнім кроком зупинки (після всіх onModuleDestroy, що ще пишуть у БД) закриваємо з'єднання. */
+  async onApplicationShutdown() {
+    await this.$disconnect().catch(() => undefined);
+    await this.pool.end().catch(() => undefined);
   }
 }

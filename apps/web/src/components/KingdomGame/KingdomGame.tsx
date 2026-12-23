@@ -2054,6 +2054,12 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               {hud.h.cursed > 0 ? ` · 🐺${hud.h.cursed}` : ""}
             </span>
           ) : null}
+          {hud.gate.k > 0 && !(hud.gate.f & 1) ? (
+            // найденные ключи от древних врат видны всегда, а не только рядом с ними
+            <span className={styles.chip} title={t("secret.progress", { n: [1, 2, 4].filter((bit) => hud.gate.k & bit).length })} aria-label={t("secret.progress", { n: [1, 2, 4].filter((bit) => hud.gate.k & bit).length })}>
+              💎 {[1, 2, 4].filter((bit) => hud.gate.k & bit).length}/3
+            </span>
+          ) : null}
           {hud.siege.night ? (
             <span className={`${styles.chip} ${styles.pillNight}`} title={t("hud.siege")}>
               🌙 {hud.siege.wave}/{hud.siege.total}
@@ -2398,17 +2404,17 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             ) : null}
             {hud.chest.open && typeof stash !== "number" ? (
               <button type="button" className={styles.act} onClick={() => { playSfx("tap"); setPanelSite(null); setStash(hud.chest.near); }}>
-                🧰 {t("chest.open")}
+                {t("chest.open")}
               </button>
             ) : null}
             {hud.chest.pick ? (
               <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.chest(["pick", hud.chest.near]); }}>
-                🤲 {t("chest.pick")}
+                {t("chest.pick")}
               </button>
             ) : null}
             {hud.chest.place ? (
               <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.chest(["place"]); }}>
-                ⬇️ {t("chest.place")}
+                {t("chest.place")}
               </button>
             ) : null}
             {hud.gather ? (

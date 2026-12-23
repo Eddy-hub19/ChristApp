@@ -23,7 +23,7 @@ import {
 import CrossLoader from "@/components/CrossLoader/CrossLoader";
 import styles from "./PushNotificationCenter.module.scss";
 
-const REFRESH_INTERVAL_MS = 45_000;
+const REFRESH_INTERVAL_MS = 120_000;
 
 type PermissionState = NotificationPermission | "unsupported";
 
@@ -97,8 +97,8 @@ export default function PushNotificationCenter() {
     queryKey: pushStatusQueryKey(userId),
     queryFn: fetchPushStatusForQuery,
     enabled: Boolean(token && userId),
-    staleTime: 45_000,
-    refetchInterval: REFRESH_INTERVAL_MS,
+    // Статус меняется только действиями пользователя (они сами обновляют кэш), поэтому без опроса.
+    staleTime: REFRESH_INTERVAL_MS,
   });
 
   /** Зведення опитує TabBar (єдиний інтервал) і оновлюють події сокета — тут лише читаємо з кешу. */
@@ -112,7 +112,7 @@ export default function PushNotificationCenter() {
   const unreadTotal = Number(unreadQuery.data?.totalUnread ?? 0);
 
   const refreshState = useCallback(
-    async (options?: { syncSubscription?: boolean }) => {
+    async (options?: { syncSubscription?: boolean; force?: boolean }) => {
       const nextPermission = getPermissionState();
       setPermissionState(nextPermission);
       setLocalEndpoint(await getLocalPushEndpoint());
@@ -125,7 +125,7 @@ export default function PushNotificationCenter() {
       const pushStatus = await queryClient.fetchQuery({
         queryKey: pushStatusQueryKey(userId),
         queryFn: fetchPushStatusForQuery,
-        staleTime: 45_000,
+        staleTime: options?.force ? 0 : REFRESH_INTERVAL_MS,
       });
 
       await queryClient.fetchQuery(unreadSummaryQueryOptions(userId));
@@ -153,7 +153,7 @@ export default function PushNotificationCenter() {
         const refreshedStatus = await queryClient.fetchQuery({
           queryKey: pushStatusQueryKey(userId),
           queryFn: fetchPushStatusForQuery,
-          staleTime: 45_000,
+          staleTime: 0, // только что синхронизировали подписку — нужен свежий статус
         });
         if (refreshedStatus?.hasSubscription) {
           setSyncErrorMessage(null);
@@ -240,7 +240,7 @@ export default function PushNotificationCenter() {
     if (permission !== "granted") {
       setSyncErrorMessage(null);
     }
-    await refreshState({ syncSubscription: true });
+    await refreshState({ syncSubscription: true, force: true });
   };
 
   const handleConnectPush = async () => {
@@ -249,7 +249,7 @@ export default function PushNotificationCenter() {
     setSyncErrorMessage(
       syncResult.success ? null : syncError(syncResult.reason),
     );
-    await refreshState();
+    await refreshState({ force: true });
   };
 
   if (isPublicRoute || !token) {

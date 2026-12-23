@@ -2,7 +2,7 @@ import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { EMOTE, EMOTE_LOVE, drawEmote, npcEmote } from "./kingdomEmotes";
-import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater } from "./kingdomWater";
+import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater, drawWaterBackdrop } from "./kingdomWater";
 import { drawWings, wingPose } from "./kingdomWings";
 import { drawTool } from "./kingdomTools";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank } from "./kingdomBoat";
@@ -70,6 +70,9 @@ const SHEEP_R = PLAYER_RADIUS * 1.35;
 const WOLF_R = 26;
 const WOLF_SKIN = Math.max(0, SKINS.findIndex((s) => s.kind === "wolf"));
 const MAX_BAG_PER_LAYER = 3;
+/** Сколько слоёв ноши рисуем: при полном рюкзаке стопка иначе вырастала башней выше овечки («дрова растут из земли»). */
+const MAX_BAG_LAYERS = 4;
+const bagLayers = (n: number) => Math.min(MAX_BAG_LAYERS, Math.ceil(n / MAX_BAG_PER_LAYER));
 /** Цвет ауры по виду волка (обычный - без ауры). */
 const KIND_COLOR: Record<string, string | undefined> = { fast: "#4fd0ff", kidnapper: "#e0a030", armored: "#9aa6b4", cursed: "#b06cff", alpha: "#ff5a4a", shield: "#7fa6d8" };
 const FOX_SKIN = Math.max(0, SKINS.findIndex((s) => s.kind === "dog"));
@@ -307,6 +310,7 @@ export class KingdomRenderer {
     this.zoneWas = -1;
     c.fillStyle = this.bg ?? "#bfe6f7";
     c.fillRect(0, 0, this.W, this.H);
+    if (world.chapter >= RIVER.chapter) drawWaterBackdrop(c, this.pointer, this.W, this.H, world, now);
     this.clouds(decorNow);
     drawRiver(c, this.pointer, this.zoom, this.W, this.H, world, now, decorNow, this.quality.rippleStride);
     if (world.chapter >= 16) drawWater(c, this.pointer, this.zoom, this.W, this.H, world, now, decorNow);
@@ -1554,7 +1558,7 @@ export class KingdomRenderer {
     c.textAlign = "center";
     c.textBaseline = "middle";
     const tw = c.measureText(label).width + 12 * z;
-    const ty = Y - r - (p.carry.length ? Math.ceil(p.carry.length / MAX_BAG_PER_LAYER) * 6.5 * z : 0) - 12 * z;
+    const ty = Y - r - (p.carry.length ? bagLayers(p.carry.length) * 6.5 * z : 0) - 12 * z;
     c.fillStyle = mine ? "rgba(255,255,255,0.92)" : "rgba(255,236,179,0.92)";
     c.beginPath();
     c.roundRect(X - tw / 2, ty - 8 * z, tw, 16 * z, 8 * z);
@@ -1826,9 +1830,11 @@ export class KingdomRenderer {
     const c = this.ctx;
     const z = this.zoom;
     const n = p.carry.length;
-    for (let i = 0; i < n; i++) {
-      const layer = Math.floor(i / MAX_BAG_PER_LAYER);
-      const col = (i % MAX_BAG_PER_LAYER) - 1;
+    // рисуем последние (верхние) предметы: лишнее скрыто, стопка не растёт выше MAX_BAG_LAYERS слоёв
+    const first = Math.max(0, n - MAX_BAG_LAYERS * MAX_BAG_PER_LAYER);
+    for (let i = first; i < n; i++) {
+      const layer = Math.floor((i - first) / MAX_BAG_PER_LAYER);
+      const col = ((i - first) % MAX_BAG_PER_LAYER) - 1;
       const sway = Math.sin(now / 160 + layer * 0.9) * (p.moving ? 1.6 : 0.4) * Math.min(1, layer / 2) * z;
       const ic = A.icons[p.carry[i]] ?? A.icons.w;
       const w = 20 * z * 0.95;

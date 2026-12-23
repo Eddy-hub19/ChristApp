@@ -1,0 +1,111 @@
+{
+ "label": "before",
+ "width": 390,
+ "total": 17,
+ "sockets": 1,
+ "bytes": 515204,
+ "rows": [
+  {
+   "at": 456,
+   "k": "GET /api/nest/health",
+   "size": 11,
+   "ms": 0
+  },
+  {
+   "at": 1131,
+   "k": "GET /api/nest/auth/me",
+   "size": 385,
+   "ms": 0
+  },
+  {
+   "at": 1492,
+   "k": "GET /api/nest/push/unread-summary",
+   "size": 18656,
+   "ms": 0
+  },
+  {
+   "at": 1492,
+   "k": "GET /api/nest/watch-rooms",
+   "size": 29,
+   "ms": 0
+  },
+  {
+   "at": 1492,
+   "k": "POST /api/nest/users/me/streak",
+   "size": 32,
+   "ms": 0
+  },
+  {
+   "at": 1520,
+   "k": "GET /api/nest/users",
+   "size": 392593,
+   "ms": 0
+  },
+  {
+   "at": 1563,
+   "k": "GET /api/nest/app/whats-new-popup",
+   "size": 16,
+   "ms": 0
+  },
+  {
+   "at": 1599,
+   "k": "GET /api/nest/backgrounds",
+   "size": 50,
+   "ms": 0
+  },
+  {
+   "at": 1599,
+   "k": "GET /api/nest/app/promo-cards",
+   "size": 46,
+   "ms": 0
+  },
+  {
+   "at": 1599,
+   "k": "GET /api/nest/app/tab-bar",
+   "size": 36,
+   "ms": 0
+  },
+  {
+   "at": 1600,
+   "k": "GET /api/nest/friends",
+   "size": 8834,
+   "ms": 0
+  },
+  {
+   "at": 1600,
+   "k": "GET /api/nest/onboarding",
+   "size": 315,
+   "ms": 0
+  },
+  {
+   "at": 1600,
+   "k": "GET /api/nest/announcements/active",
+   "size": 0,
+   "ms": 0
+  },
+  {
+   "at": 1689,
+   "k": "GET /api/nest/messages/room?roomId=00000000-000",
+   "size": 23601,
+   "ms": 0
+  },
+  {
+   "at": 2092,
+   "k": "GET /api/nest/messages/room?roomId=7244842e-31d",
+   "size": 25922,
+   "ms": 0
+  },
+  {
+   "at": 2492,
+   "k": "GET /api/nest/messages/room?roomId=72213fe9-69d",
+   "size": 26022,
+   "ms": 0
+  },
+  {
+   "at": 4096,
+   "k": "GET /api/nest/push/unread-summary",
+   "size": 18656,
+   "ms": 0
+  }
+ ]
+}

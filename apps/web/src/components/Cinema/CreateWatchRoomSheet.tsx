@@ -30,7 +30,7 @@ export default function CreateWatchRoomSheet({
   const t = useTranslations("cinema");
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { people, isLoading } = usePeopleDirectory(open ? currentUserId : undefined);
+  const { people, isLoading, setSearch } = usePeopleDirectory(open ? currentUserId : undefined);
 
   const [title, setTitle] = useState("");
   const [video, setVideo] = useState<PickedVideo | null>(null);
@@ -169,6 +169,7 @@ export default function CreateWatchRoomSheet({
           isLoading={isLoading}
           selectedIds={selected}
           onToggle={toggle}
+          onQueryChange={setSearch}
         />
       </div>
     </Sheet>

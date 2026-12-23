@@ -1,0 +1,3 @@
+{"label":"before","online":300,"deltas":false,"onlineEventBytes":24190,"events":{"onlineCount":10,"globalOnlineIds":10}}
+{"label":"after-legacy-client","online":300,"deltas":false,"onlineEventBytes":24190,"events":{"onlineCount":10,"globalOnlineIds":10}}
+{"label":"after-delta-client","online":300,"deltas":true,"onlineEventBytes":460,"events":{"onlineCount":10,"globalOnlineDelta":10}}

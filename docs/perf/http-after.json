@@ -1,0 +1,39 @@
+{
+ "label": "after",
+ "idleSec": 330,
+ "cold": {
+  "total": 17,
+  "by": {
+   "GET /api/nest/health": 1,
+   "GET /api/nest/auth/me": 1,
+   "POST /api/nest/users/me/streak": 1,
+   "GET /api/nest/users": 1,
+   "GET /api/nest/watch-rooms": 1,
+   "GET /api/nest/push/unread-summary": 2,
+   "GET /api/nest/app/whats-new-popup": 1,
+   "GET /api/nest/backgrounds": 1,
+   "GET /api/nest/messages/room": 3,
+   "GET /api/nest/announcements/active": 1,
+   "GET /api/nest/onboarding": 1,
+   "GET /api/nest/app/promo-cards": 1,
+   "GET /api/nest/app/tab-bar": 1,
+   "GET /api/nest/friends": 1
+  }
+ },
+ "idle": {
+  "total": 3,
+  "by": {
+   "GET /api/nest/announcements/active": 1,
+   "GET /api/nest/app/promo-cards": 1,
+   "GET /api/nest/push/unread-summary": 1
+  }
+ },
+ "background": {
+  "total": 4,
+  "by": {
+   "POST /api/nest/push/view-state/clear": 1,
+   "GET /api/nest/auth/me": 1,
+   "GET /api/nest/push/unread-summary": 2
+  }
+ }
+}

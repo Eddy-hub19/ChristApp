@@ -10,7 +10,7 @@ import { isTesterUsername } from "@/lib/testerUsers";
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "framer-motion";
 import { Search, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styles from "./OnlineUsersDrawer.module.scss";
 
@@ -33,6 +33,12 @@ type OnlineUsersDrawerProps = {
   exactLastSeen?: boolean;
   onClose?: () => void;
   onParticipantClick?: (participant: DrawerUser) => void;
+  /** Общий чат: список содержит не всех участников, поле поиска показываем всегда и сообщаем строку наружу (поиск на сервере). */
+  onQueryChange?: (query: string) => void;
+  /** Ленивая пагинация: есть ещё страницы, и вызывается при прокрутке к концу списка (не при активном поиске). */
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
 };
 
 /** З якої кількості учасників показуємо поле пошуку. */
@@ -59,6 +65,10 @@ export default function OnlineUsersDrawer({
   exactLastSeen = false,
   onClose,
   onParticipantClick,
+  onQueryChange,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
 }: OnlineUsersDrawerProps) {
   const t = useTranslations("chat");
   const locale = useLocale();
@@ -98,6 +108,25 @@ export default function OnlineUsersDrawer({
         (p.nickname ?? "").toLowerCase().includes(needle),
     );
   }, [settled, query]);
+  const sentinelRef = useRef<HTMLLIElement | null>(null);
+  const canLoadMore = hasMore && !loadingMore && !query.trim();
+  const loadMoreRef = useRef(onLoadMore);
+  useEffect(() => {
+    loadMoreRef.current = onLoadMore;
+  }, [onLoadMore]);
+  // Достигли конца списка (с запасом 200 px) — просим следующую страницу. Пока панель закрыта или идёт загрузка, не следим.
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!isOpen || !canLoadMore || !el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) loadMoreRef.current?.();
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isOpen, canLoadMore, filtered.length]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -161,13 +190,16 @@ export default function OnlineUsersDrawer({
 
   const body = (
     <>
-      {sorted.length >= SEARCH_MIN_PARTICIPANTS ? (
+      {sorted.length >= SEARCH_MIN_PARTICIPANTS || onQueryChange ? (
         <label className={styles.search}>
           <Search size={15} aria-hidden />
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              onQueryChange?.(event.target.value);
+            }}
             placeholder={t("participantsSearch")}
             aria-label={t("participantsSearch")}
           />
@@ -242,8 +274,11 @@ export default function OnlineUsersDrawer({
             </Fragment>
           );
         })}
-        {filtered.length === 0 ? (
+        {filtered.length === 0 && !hasMore ? (
           <li className={styles.empty}>{t("participantsEmpty")}</li>
+        ) : null}
+        {hasMore && !query.trim() ? (
+          <li ref={sentinelRef} aria-hidden className={styles.loadMore} data-load-more />
         ) : null}
       </ul>
     </>

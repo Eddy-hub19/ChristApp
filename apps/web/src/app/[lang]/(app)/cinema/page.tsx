@@ -15,6 +15,7 @@ import {
   acceptWatchInvite,
   declineWatchInvite,
   joinPublicWatchRoom,
+  CINEMA_LIST_POLL_MS,
   publicWatchRoomsQueryOptions,
   watchRoomsQueryOptions,
 } from "@/lib/queries/watchRoomsQueries";
@@ -28,8 +29,8 @@ export default function CinemaPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const query = useQuery(watchRoomsQueryOptions(user?.id));
-  const publicQuery = useQuery(publicWatchRoomsQueryOptions(user?.id));
+  const query = useQuery({ ...watchRoomsQueryOptions(user?.id), refetchInterval: CINEMA_LIST_POLL_MS });
+  const publicQuery = useQuery({ ...publicWatchRoomsQueryOptions(user?.id), refetchInterval: CINEMA_LIST_POLL_MS });
 
   const joinPublic = async (roomId: string) => {
     setBusyId(roomId);

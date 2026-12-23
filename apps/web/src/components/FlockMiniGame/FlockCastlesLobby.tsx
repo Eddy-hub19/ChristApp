@@ -8,6 +8,7 @@ import { SNOWFIGHT_MAP_ID, SWAMP_MAP_ID, TERRACES_MAP_ID, sideSkins, type Castle
 import { drawCreature } from "./flockRender";
 import { skinOf } from "./flockSkins";
 import { FESTIVE_SKIN_IDS } from "@/lib/rubies";
+import { startVisiblePolling } from "@/lib/visiblePolling";
 import styles from "./FlockInfo.module.scss";
 
 type Props = {
@@ -83,11 +84,10 @@ export default function FlockCastlesLobby({ canPlay, error, onJoin, onClose, var
         .then((l) => alive && setLobby(l))
         .catch(() => undefined);
     };
-    tick();
-    const id = setInterval(tick, POLL_MS);
+    const stop = startVisiblePolling(tick, POLL_MS);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
     };
   }, [snow]);
 

@@ -1,0 +1,6 @@
+{"label":"before","rooms":25,"seconds":20,"connected":25,"welcomes":25,"errs":{},"cpuAvgPct":10.1,"cpuMaxPct":23.1,"rssMB":282,"lagP50ms":12.1,"lagP99ms":14.7,"lagMaxMs":24.6,"snapshotsPerSec":251,"kbPerSec":15}
+{"label":"before","rooms":50,"seconds":20,"connected":50,"welcomes":50,"errs":{},"cpuAvgPct":12.5,"cpuMaxPct":24,"rssMB":337,"lagP50ms":12.1,"lagP99ms":16.1,"lagMaxMs":18.4,"snapshotsPerSec":500,"kbPerSec":31}
+{"label":"before","rooms":100,"seconds":20,"connected":100,"welcomes":60,"errs":{"busy":40},"cpuAvgPct":15.7,"cpuMaxPct":28.1,"rssMB":405,"lagP50ms":12.1,"lagP99ms":16.8,"lagMaxMs":22.2,"snapshotsPerSec":600,"kbPerSec":38}
+{"label":"after","rooms":25,"seconds":20,"connected":25,"welcomes":25,"errs":{},"cpuAvgPct":9,"cpuMaxPct":23.1,"rssMB":313,"lagP50ms":12.1,"lagP99ms":14.3,"lagMaxMs":20.9,"snapshotsPerSec":265,"kbPerSec":16}
+{"label":"after","rooms":50,"seconds":20,"connected":50,"welcomes":50,"errs":{},"cpuAvgPct":10.8,"cpuMaxPct":20,"rssMB":206,"lagP50ms":12,"lagP99ms":15.9,"lagMaxMs":57.4,"snapshotsPerSec":532,"kbPerSec":33}
+{"label":"after","rooms":100,"seconds":20,"connected":100,"welcomes":60,"errs":{"busy":40},"cpuAvgPct":15,"cpuMaxPct":29.9,"rssMB":332,"lagP50ms":12.1,"lagP99ms":17.3,"lagMaxMs":33.9,"snapshotsPerSec":636,"kbPerSec":40}
