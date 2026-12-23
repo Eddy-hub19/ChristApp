@@ -1164,11 +1164,137 @@ function fenceEdge(g: CanvasRenderingContext2D, pts: (t: number) => [number, num
   }
 }
 
+/** Смешивание двух #rrggbb (k = 0 - a, 1 - b). */
+function mixHex(a: string, b: string, k: number) {
+  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+  const ch = (sh: number) => Math.round(((pa >> sh) & 255) * (1 - k) + ((pb >> sh) & 255) * k);
+  return "#" + ((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1);
+}
+
+/**
+ * Основание острова: две видимые боковые грани (юго-западная светлее юго-восточной), тонкая травяная кромка сверху,
+ * слои почвы, камешки и редкие корни, бирюзовая полоска воды у подножия. Всё рисуется один раз в кэш спрайта острова.
+ * Грани - параллелограммы по рёбрам ромба `ll`-`bb` и `bb`-`rr`; на углах они сходятся без щелей (перекрытие в 1 px под общей вертикальной кромкой).
+ */
+function earthPolished(g: CanvasRenderingContext2D, c: { ll: [number, number]; bb: [number, number]; rr: [number, number] }, th: number, seed: number, top: string, bot: string) {
+  const { ll, bb, rr } = c;
+  const r = rng(seed ^ 0x2ac3d1);
+  const faces: { a: [number, number]; b: [number, number]; light: number }[] = [
+    { a: ll, b: bb, light: 1 },
+    { a: bb, b: rr, light: 0 },
+  ];
+  // вода у основания: бирюзовая полоска под нижней кромкой (две линии, без размытия)
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  for (const [w, col] of [[9, "rgba(96,200,200,0.30)"], [4, "rgba(176,238,228,0.55)"]] as [number, string][]) {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(ll[0], ll[1] + th + 3);
+    g.lineTo(bb[0], bb[1] + th + 3);
+    g.lineTo(rr[0], rr[1] + th + 3);
+    g.stroke();
+  }
+  for (const f of faces) {
+    const { a, b, light } = f;
+    // цвета грани: светлая юго-западная и более тёмная юго-восточная
+    const k0 = light ? 0.0 : 0.17, k1 = light ? 0.0 : 0.17;
+    const topC = mixHex(light ? mixHex(top, "#ffffff", 0.1) : top, "#000000", k0);
+    const botC = mixHex(light ? mixHex(bot, "#ffffff", 0.08) : bot, "#000000", k1);
+    const grad = g.createLinearGradient(0, Math.min(a[1], b[1]), 0, Math.max(a[1], b[1]) + th);
+    grad.addColorStop(0, topC);
+    grad.addColorStop(1, botC);
+    const ext = light ? 1 : 0; // светлая грань заходит на 1 px под соседнюю: шва нет
+    g.fillStyle = grad;
+    g.beginPath();
+    g.moveTo(a[0], a[1]);
+    g.lineTo(b[0] + ext, b[1]);
+    g.lineTo(b[0] + ext, b[1] + th);
+    g.lineTo(a[0], a[1] + th);
+    g.closePath();
+    g.fill();
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const at = (t: number, d: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + d * th];
+    // слои почвы: две мягкие волнистые полосы
+    for (const [d0, col] of [[0.42, "rgba(40,22,8,0.10)"], [0.7, "rgba(255,225,170,0.07)"]] as [number, string][]) {
+      g.strokeStyle = col;
+      g.lineWidth = d0 < 0.5 ? 5 : 4;
+      g.beginPath();
+      const ph = r() * 6;
+      const n = Math.max(6, Math.round(len / 26));
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        const [x, y] = at(t, d0 + Math.sin(t * len * 0.045 + ph) * 0.035);
+        if (i) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      }
+      g.stroke();
+    }
+    // камешки
+    const stones = Math.max(3, Math.round(len / 70));
+    for (let i = 0; i < stones; i++) {
+      const [x, y] = at(0.05 + r() * 0.9, 0.3 + r() * 0.55);
+      const rx = 3.2 + r() * 2.6;
+      g.fillStyle = r() < 0.5 ? "rgba(168,150,128,0.9)" : "rgba(122,106,90,0.9)";
+      g.beginPath();
+      g.ellipse(x, y, rx, rx * 0.62, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "rgba(255,255,255,0.28)";
+      g.beginPath();
+      g.ellipse(x - rx * 0.25, y - rx * 0.2, rx * 0.45, rx * 0.24, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    // корни: редкие тонкие корешки, спускающиеся от травяной кромки
+    const roots = Math.max(1, Math.round(len / 220));
+    g.lineCap = "round";
+    for (let i = 0; i < roots; i++) {
+      const [x, y] = at(0.08 + r() * 0.84, 0.1);
+      const dx = (r() - 0.5) * 10, h = 10 + r() * 9;
+      g.strokeStyle = "rgba(70,44,22,0.75)";
+      g.lineWidth = 1.7;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + dx * 0.2, y + h * 0.5, x + dx, y + h);
+      g.moveTo(x + dx * 0.45, y + h * 0.55);
+      g.lineTo(x + dx * 0.45 + (r() - 0.5) * 9, y + h * 0.9);
+      g.stroke();
+    }
+    // травяная кромка по верху грани: тонкий зелёный слой с мелкими «сосульками» травы
+    const lip = 6;
+    g.fillStyle = light ? "#6fb04c" : "#5c9a41";
+    g.beginPath();
+    g.moveTo(a[0], a[1]);
+    g.lineTo(b[0], b[1]);
+    const n = Math.max(8, Math.round(len / 14));
+    for (let i = n; i >= 0; i--) {
+      const t = i / n;
+      const [x, y] = at(t, 0);
+      g.lineTo(x, y + lip * (0.7 + 0.5 * Math.abs(Math.sin(i * 1.7 + seed))));
+    }
+    g.closePath();
+    g.fill();
+  }
+  // углы: общая вертикальная кромка под ближним углом и тонкие линии света/тени на крайних углах
+  g.lineWidth = 1.4;
+  g.strokeStyle = "rgba(255,236,200,0.18)";
+  g.beginPath();
+  g.moveTo(bb[0], bb[1] + 1);
+  g.lineTo(bb[0], bb[1] + th);
+  g.stroke();
+  g.strokeStyle = "rgba(30,16,4,0.22)";
+  g.beginPath();
+  g.moveTo(ll[0] + 0.5, ll[1]);
+  g.lineTo(ll[0] + 0.5, ll[1] + th);
+  g.moveTo(rr[0] - 0.5, rr[1]);
+  g.lineTo(rr[0] - 0.5, rr[1] + th);
+  g.stroke();
+}
+
 /**
  * Остров территории одним offscreen-полотном: земляной бок, трава с клеточками, пятна, площадки под здания, травинки и цветы, забор по
  * краю с проёмами под мосты. Для территории 0 - площадь у точки появления. Декор зависит от seed и номера острова.
  */
-export function islandSprite(terr: number, seed: number, homePier = false, river = false): Layer {
+export function islandSprite(terr: number, seed: number, homePier = false, river = false, polish = true): Layer {
   const R = TERRITORIES[terr].rect;
   const thick = 46;
   const pad = 30;
@@ -1177,7 +1303,7 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
   const minSx = Math.min(...corners.map((c) => c[0])) - pad;
   const maxSx = Math.max(...corners.map((c) => c[0])) + pad;
   const minSy = Math.min(...corners.map((c) => c[1])) - padTop;
-  const maxSy = Math.max(...corners.map((c) => c[1])) + thick + pad;
+  const maxSy = Math.max(...corners.map((c) => c[1])) + thick + pad + (polish ? 10 : 0);
   const cv = document.createElement("canvas");
   cv.width = Math.ceil((maxSx - minSx) * GS);
   cv.height = Math.ceil((maxSy - minSy) * GS);
@@ -1202,28 +1328,33 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
   const mountain = terr === MOUNTAIN.territory;
   const hen = terr === HEN.territory;
   const ancient = terr === ANCIENT.territory;
-  earth.addColorStop(0, ancient ? "#9a8a64" : hen ? "#a8814f" : fort ? "#7b7782" : mountain ? "#85786a" : forest ? "#6e5538" : "#8b6a45");
-  earth.addColorStop(1, ancient ? "#5f5538" : hen ? "#6e5230" : fort ? "#4b4853" : mountain ? "#53483d" : forest ? "#4a3822" : "#5d452c");
-  g.fillStyle = earth;
-  g.beginPath();
-  g.moveTo(tl[0], tl[1]);
-  g.lineTo(ll[0], ll[1]);
-  g.lineTo(bb[0], bb[1]);
-  g.lineTo(rr[0], rr[1]);
-  g.lineTo(rr[0], rr[1] + thick);
-  g.lineTo(bb[0], bb[1] + thick);
-  g.lineTo(ll[0], ll[1] + thick);
-  g.lineTo(tl[0], tl[1] + thick);
-  g.closePath();
-  g.fill();
-  g.fillStyle = "rgba(0,0,0,0.18)";
-  g.beginPath();
-  g.moveTo(bb[0], bb[1]);
-  g.lineTo(rr[0], rr[1]);
-  g.lineTo(rr[0], rr[1] + thick);
-  g.lineTo(bb[0], bb[1] + thick);
-  g.closePath();
-  g.fill();
+  const earthTop = ancient ? "#9a8a64" : hen ? "#a8814f" : fort ? "#7b7782" : mountain ? "#85786a" : forest ? "#6e5538" : "#8b6a45";
+  const earthBot = ancient ? "#5f5538" : hen ? "#6e5230" : fort ? "#4b4853" : mountain ? "#53483d" : forest ? "#4a3822" : "#5d452c";
+  earth.addColorStop(0, earthTop);
+  earth.addColorStop(1, earthBot);
+  if (polish) {
+    earthPolished(g, { ll, bb, rr }, thick, seed ^ (terr * 0x9e37), earthTop, earthBot);
+  } else {
+    g.fillStyle = earth;
+    // силуэт выдавленного основания: левый угол, низ, правый угол. Раньше последней точкой шла tl+thick: у левого угла срезался клин, и стенка не доходила до кромки травы
+    g.beginPath();
+    g.moveTo(tl[0], tl[1]);
+    g.lineTo(ll[0], ll[1]);
+    g.lineTo(ll[0], ll[1] + thick);
+    g.lineTo(bb[0], bb[1] + thick);
+    g.lineTo(rr[0], rr[1] + thick);
+    g.lineTo(rr[0], rr[1]);
+    g.closePath();
+    g.fill();
+    g.fillStyle = "rgba(0,0,0,0.18)";
+    g.beginPath();
+    g.moveTo(bb[0], bb[1]);
+    g.lineTo(rr[0], rr[1]);
+    g.lineTo(rr[0], rr[1] + thick);
+    g.lineTo(bb[0], bb[1] + thick);
+    g.closePath();
+    g.fill();
+  }
   // трава
   const dark = terr >= 5 && !forest && !fort && !mountain && !hen && !ancient;
   const grass = g.createLinearGradient(0, tl[1], 0, bb[1]);
