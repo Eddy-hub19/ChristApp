@@ -2404,17 +2404,17 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             ) : null}
             {hud.chest.open && typeof stash !== "number" ? (
               <button type="button" className={styles.act} onClick={() => { playSfx("tap"); setPanelSite(null); setStash(hud.chest.near); }}>
-                🧰 {t("chest.open")}
+                {t("chest.open")}
               </button>
             ) : null}
             {hud.chest.pick ? (
               <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.chest(["pick", hud.chest.near]); }}>
-                🤲 {t("chest.pick")}
+                {t("chest.pick")}
               </button>
             ) : null}
             {hud.chest.place ? (
               <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.chest(["place"]); }}>
-                ⬇️ {t("chest.place")}
+                {t("chest.place")}
               </button>
             ) : null}
             {hud.gather ? (
