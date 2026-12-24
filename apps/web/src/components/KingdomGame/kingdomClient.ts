@@ -322,6 +322,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("ex", arg === undefined ? [op] : [op, arg]);
   }
 
+  /** Управление кораблём: `helm`, `unhelm`, `pass`, `anchor`, `sail`, `dock`, `cast`, `gw` (у части есть аргумент 0/1). Отказ - `ue`. */
+  ship(op: string, arg?: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("sh", arg === undefined ? [op] : [op, arg]);
+  }
+
   /** Игрок увидел уведомление о новом блоке кампании: сервер запоминает (идемпотентно), больше не покажет. */
   ackCampaign(id: number) {
     if (this.socket.connected && this.joined) this.socket.emit("cba", [id]);

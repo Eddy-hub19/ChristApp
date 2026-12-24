@@ -4,10 +4,11 @@ import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tr
 import { FOREST_TRAIL } from './kingdom.map';
 import { Expedition, type ExHost, type PersistedEx } from './kingdom.expedition';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
+import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
-import { SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
+import { SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
 import { PRODUCTION_CAMPAIGN, availableEnd, blockOf, campaignView, chapterDefOf, endForSaved, reachedUnpublished, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
-import { BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
+import { BAY, BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
   BOSS,
   BARRACKS_HOUSING,
@@ -184,7 +185,7 @@ import {
 } from './kingdom.config';
 import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
-import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
+import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, shipDeckLocal, shipDeckRects, deckToWorld, worldToDeck, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
 const RETIRED_LANDING_GEOMETRY = RETIRED_LANDINGS.map((landing) => ({
@@ -212,7 +213,7 @@ const PICK = 2;
 const BAG = 3;
 
 /** Результат `use`: ok - зроблено; bad - некоректний запит; far - далеко; poor - не вистачає ресурсів на складі; cap - склад/рюкзак повні; none - нема що переносити; cooldown; locked - не відкрито/не збудовано/глава. */
-export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked' | 'closed' | 'guard' | 'noammo' | 'held' | 'stock' | 'tool' | 'lvl' | 'carry' | 'spot';
+export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked' | 'closed' | 'guard' | 'noammo' | 'held' | 'stock' | 'tool' | 'lvl' | 'carry' | 'spot' | 'busy' | 'anchor' | 'ramp' | 'speed' | 'angle';
 export type Tools = [number, number, number, number];
 const RES_OF_NODE: Partial<Record<NodeKind, ResType>> = { tree: 'wood', rock: 'stone', bush: 'food', ore: 'iron' };
 const STORAGE_SITE = 1;
@@ -258,6 +259,10 @@ export interface Player {
   emoteAt: number;
   /** Лодка: 0 на суше, 1 пилот, 2 пассажир. */
   boat: number;
+  /** На палубе идущего корабля: положение (v поперёк, u от кормы) в координатах корабля; мир считается от положения корабля. */
+  deck: boolean;
+  lv: number;
+  lu: number;
   cart: 0 | 1 | 2;
   /** id несомого сундука (0 - ничего не несёт). Не сохраняется. */
   chest: number;
@@ -630,7 +635,7 @@ export interface PersistedRoom {
   /** Вузли, що відрізняються від повних: [індекс, залишок, мс до відновлення]. */
   nodes: [number, number, number][];
   sites: { id: number; have: Partial<Record<ResType, number>>; built: boolean; level?: number; stock?: number }[];
-  players: { uid: string; name: string; skin: number; x: number; y: number; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean; wings?: boolean; wc?: number; ds?: number; ta?: boolean; torch?: boolean }[];
+  players: { uid: string; name: string; skin: number; x: number; y: number; dk?: [number, number]; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean; wings?: boolean; wc?: number; ds?: number; ta?: boolean; torch?: boolean }[];
   stats?: Partial<Stats>;
   /** Жители: [id, kid 0|1, дом, мс до роста, hp, состояние]. Нет в старых сохранениях: взрослые создаются по правилам домов. */
   residents?: [number, number, number, number, number, number, number?, number?, number?, number?, number?, number?, number?, number?, number?][];
@@ -773,6 +778,10 @@ export interface Snapshot {
   cm?: number[][];
   /** Костры: [id, x, y, горит, мс топлива, казан, рецепт|-1, мс варки, готовые блюда]. */
   ck?: (number | string)[][];
+  /** Корабль на ходу: [x, y, курс*1000, скорость*10, ω*1000, якорь%, паруса%, флаги, рулевой+1, трап%]. */
+  sn?: number[];
+  /** Игроки на палубе идущего корабля: [слот, v, u] в координатах корабля. */
+  dk?: number[][];
   e?: WorldEvent[];
 }
 
@@ -902,6 +911,15 @@ export class KingdomRoom {
   ex: Expedition = new Expedition(this.exHost());
   yard: Shipyard = new Shipyard(this.yardHost());
   ship: ShipBuild = new ShipBuild(this.shipHost());
+  /** Ход корабля после спуска: положение, якорь, паруса, швартовка. */
+  nav: ShipNav = new ShipNav(this.navHost());
+  /** Палуба идущего корабля сейчас в режиме «корабль» (не у причала): игроки на ней ходят в координатах корабля. */
+  private deckMode = false;
+  private navSent = false;
+  private navBumpAt = -1e9;
+  /** Слот, которому рулевой передал штурвал, и до какого времени он держится за ним. */
+  private helmFor = -1;
+  private helmForUntil = 0;
   exDirty = false;
   /** Время текущего блока 2+ (мс), завершённые блоки и активное время по главам. */
   playCur = 0;
@@ -1030,7 +1048,7 @@ export class KingdomRoom {
 
   /** Область ходьби: открытые территории и причал (когда построен). */
   private refreshWalk() {
-    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (this.fort & FORT_BIT.gate) !== 0, this.zones, !!this.sites[BIGPIER_SITE]?.built, this.shipOnSlip(), this.ship.launch === 2);
+    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (this.fort & FORT_BIT.gate) !== 0, this.zones, !!this.sites[BIGPIER_SITE]?.built, this.shipOnSlip(), this.shipDeckMode());
   }
 
   /** Корпус корабля стоит на стапеле (непроходим). */
@@ -1111,6 +1129,7 @@ export class KingdomRoom {
       touch: () => {
         this.dirty = true;
         this.exDirty = true;
+        this.deckSync();
         if (this.shipSlipWas !== this.shipWalkKey()) {
           this.shipSlipWas = this.shipWalkKey();
           this.refreshWalk();
@@ -1119,9 +1138,93 @@ export class KingdomRoom {
     };
   }
   private shipSlipWas = 0;
+
+  private shipPersist(): PersistedShip | undefined {
+    const s = this.ship.serialize();
+    if (this.ship.launch !== 2) return s;
+    return { ...(s ?? {}), n: this.nav.serialize() };
+  }
+
+  /** Режим проходимости палубы: 0 - нет (корабль ещё не на воде или в плавании), 1 - у причала при поднятом трапе, 2 - у причала, трап опущен. */
+  private shipDeckMode(): 0 | 1 | 2 {
+    if (this.ship.launch !== 2 || !this.nav.atBerth()) return 0;
+    return this.nav.rampOpen() ? 2 : 1;
+  }
+
+  /** Мост для хода корабля: вода без берега и причала, трап, дискретные изменения. */
+  private navHost(): NavHost {
+    const basin: Rect = { x0: BAY.basin.x0 + 8, y0: BAY.basin.y0 + 8, x1: BAY.basin.x1 - 8, y1: BAY.basin.y1 - 8 };
+    const pier: Rect = { x0: BAY.pier.x - BAY.pier.half, x1: BAY.pier.x + BAY.pier.half, y0: BAY.pier.y0, y1: BAY.pier.y1 };
+    return {
+      clear: (x, y) => insideRects(x, y, [basin]) && inWater(this.chapter, x, y) && !insideRects(x, y, [pier]),
+      rampEmpty: () => {
+        const R = SHIP.deck.ramp;
+        const rect: Rect = { x0: -200, x1: -146, y0: SHIP.berth.y0 + R.u - R.hw - 6, y1: SHIP.berth.y0 + R.u + R.hw + 6 };
+        return !this.players.some((p) => !p.deck && insideRects(p.x, p.y, [rect]));
+      },
+      touch: () => {
+        this.dirty = true;
+        this.exDirty = true;
+        this.deckSync();
+        if (this.shipSlipWas !== this.shipWalkKey()) {
+          this.shipSlipWas = this.shipWalkKey();
+          this.refreshWalk();
+        }
+      },
+      bump: () => {
+        if (this.time - this.navBumpAt > 600) this.emit('Sk');
+        this.navBumpAt = this.time;
+      },
+    };
+  }
+
+  /** Игрок на борту (на палубе или у причала внутри борта). */
+  private aboard(p: Player): boolean {
+    if (p.deck) return true;
+    return this.ship.launch === 2 && this.nav.atBerth() && insideRects(p.x, p.y, shipDeckRects(false));
+  }
+
+  /** Положение игрока в координатах корабля (v, u), если он на борту. */
+  private deckPos(p: Player): [number, number] | null {
+    if (p.deck) return [p.lv, p.lu];
+    if (!this.aboard(p)) return null;
+    return worldToDeck(this.nav.x, this.nav.y, this.nav.h, p.x, p.y);
+  }
+
+  /** Пересчёт мира от положения корабля для игроков на палубе. */
+  private placeDeckPlayers() {
+    for (const p of this.players) {
+      if (!p.deck) continue;
+      [p.x, p.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, p.lv, p.lu);
+    }
+  }
+
+  /** Корабль отошёл от причала или пришвартовался: игроки на палубе переходят между «миром» и «кораблём» без скачка. */
+  private deckSync() {
+    const want = this.ship.launch === 2 && !this.nav.atBerth();
+    if (want === this.deckMode) return;
+    if (want) {
+      // отход: все на палубе (у причала в мире) становятся частью корабля на тех же местах
+      const rects = shipDeckRects(false);
+      for (const p of this.players) {
+        if (!insideRects(p.x, p.y, rects)) continue;
+        [p.lv, p.lu] = worldToDeck(BERTH_X, BERTH_Y, BERTH_H, p.x, p.y);
+        p.deck = true;
+      }
+    } else {
+      for (const p of this.players) {
+        if (!p.deck) continue;
+        [p.x, p.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, p.lv, p.lu);
+        p.deck = false;
+      }
+    }
+    this.deckMode = want;
+    this.posDirty = true;
+  }
+
   /** Состояние корабля, меняющее область ходьбы: 1 - корпус на стапеле, 2 - на плаву у причала (палуба проходима). */
   private shipWalkKey(): number {
-    return (this.shipOnSlip() ? 1 : 0) + (this.ship.launch === 2 ? 2 : 0);
+    return (this.shipOnSlip() ? 1 : 0) + this.shipDeckMode() * 2;
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
@@ -1130,7 +1233,7 @@ export class KingdomRoom {
     if (!live) return undefined;
     const v: { y?: number[]; sh?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
-    if (this.chapter >= 35 || this.ship.touched()) v.sh = this.ship.row();
+    if (this.chapter >= 35 || this.ship.touched()) v.sh = this.ship.launch === 2 ? [...this.ship.row(), ...this.nav.row()] : this.ship.row();
     return v;
   }
 
@@ -1397,6 +1500,8 @@ export class KingdomRoom {
     room.ex = Expedition.restore(room.exHost(), p.ex);
     room.yard = Shipyard.restore(room.yardHost(), p.yard);
     room.ship = ShipBuild.restore(room.shipHost(), p.ship);
+    room.nav = ShipNav.restore(room.navHost(), room.ship.launch === 2 ? p.ship?.n : undefined);
+    room.deckMode = room.ship.launch === 2 && !room.nav.atBerth();
     room.shipSlipWas = room.shipWalkKey();
     room.refreshWalk();
     room.restoreHen(p.hen);
@@ -1432,7 +1537,13 @@ export class KingdomRoom {
       np.templeArmor = pl.ta === true;
       np.dlgSeen = typeof pl.ds === 'number' && Number.isInteger(pl.ds) ? pl.ds & DIALOG_MASK : 0;
       np.flyCdUntil = typeof pl.wc === 'number' && Number.isFinite(pl.wc) ? Math.max(0, Math.min(WINGS.cooldownMs, pl.wc)) : 0;
-      room.restorePlayerShore(np);
+      if (room.deckMode && Array.isArray(pl.dk) && Number.isFinite(pl.dk[0]) && Number.isFinite(pl.dk[1])) {
+        // на палубе идущего корабля: возвращается на то же место корабля
+        np.deck = true;
+        np.lv = Math.max(-200, Math.min(200, pl.dk[0]));
+        np.lu = Math.max(0, Math.min(SHIP.len, pl.dk[1]));
+        [np.x, np.y] = deckToWorld(room.nav.x, room.nav.y, room.nav.h, np.lv, np.lu);
+      } else room.restorePlayerShore(np);
       room.players.push(np);
     }
     // місткість могла впасти (рюкзак повинен вміщатись)
@@ -1471,6 +1582,7 @@ export class KingdomRoom {
         skin: p.skin,
         x: Math.round(p.x),
         y: Math.round(p.y),
+        dk: p.deck ? [Math.round(p.lv * 10) / 10, Math.round(p.lu * 10) / 10] : undefined,
         carry: [...p.carry],
         gear: p.gear || undefined,
         torch: p.torch || undefined,
@@ -1528,7 +1640,7 @@ export class KingdomRoom {
       lore: this.lore || undefined,
       ex: this.ex.serialize(),
       yard: this.yard.serialize(),
-      ship: this.ship.serialize(),
+      ship: this.shipPersist(),
       anc: this.ancientTouched() ? { t: this.anc.t, r: this.anc.r, g: this.anc.g, gp: this.anc.gp, d: [...this.anc.d], p: this.anc.p, x: this.anc.x, f: this.anc.f } : undefined,
       hen: this.hen.d.some((n) => n > 0) || this.hen.f || this.hen.w || this.hen.k || this.hen.p ? { d: [...this.hen.d], f: this.hen.f, w: this.hen.w, k: this.hen.k, p: this.hen.p } : undefined,
       trade: this.shop.v > 0 || this.shop.b.some((n) => n > 0) || this.shop.s.some((n) => n > 0) ? { p: this.shop.p, b: [...this.shop.b], s: [...this.shop.s], v: this.shop.v } : undefined,
@@ -1560,6 +1672,9 @@ export class KingdomRoom {
       deadUntil: 0,
       emoteAt: -1e9,
       boat: 0,
+      deck: false,
+      lv: 0,
+      lu: 0,
       cart: 0,
       chest: 0,
       fish: null,
@@ -1889,6 +2004,7 @@ export class KingdomRoom {
     p.online = online;
     if (!online) {
       p.pw = 0;
+      if (this.nav.helm === this.slotIndex(p)) this.releaseHelm();
       p.guard = false;
       if (p.sit < 0) this.standUp(p);
       this.clearTyping(this.slotIndex(p));
@@ -1988,6 +2104,7 @@ export class KingdomRoom {
     this.stepSmelter(dt, T);
     this.yard.step(dt, T);
     this.ship.step(dt, T);
+    if (this.ship.launch === 2) this.stepNav(dt, T);
     this.depositTempleReserve();
     this.stepGold(T);
     this.stepHen(T);
@@ -2035,6 +2152,10 @@ export class KingdomRoom {
       this.stepAboard(p, dt, T);
       return;
     }
+    if (p.deck) {
+      this.stepDeck(p, dt, T);
+      return;
+    }
     const stunned = T < p.stunUntil;
     if (p.cart) {
       p.guard = false;
@@ -2070,6 +2191,128 @@ export class KingdomRoom {
     this.autoGather(p, T);
     this.autoDeliver(p, T);
     this.autoAttack(p, T);
+  }
+
+  /** Свободное хождение по палубе идущего корабля: движение в координатах корабля, с теми же скоростью и препятствиями, что и у причала. */
+  private stepDeck(p: Player, dt: number, T: number) {
+    const C = KINGDOM.player;
+    if (this.nav.helm === this.slotIndex(p)) {
+      // у штурвала стоит на месте
+      return;
+    }
+    if (T < p.stunUntil || p.pw <= 0) return;
+    const rel = angDiff(p.ang, this.nav.h);
+    const sp = C.speed * p.speedMul * p.pw * (dt / 1000);
+    // мелкими шагами (как кадры клиента): столкновения не зависят от размера шага, сервер и предсказание клиента не расходятся у узких мест
+    const n = Math.max(1, Math.ceil(sp / 2.5));
+    for (let i = 0; i < n; i++) {
+      const nv = p.lv - (Math.sin(rel) * sp) / n;
+      const nu = p.lu + (Math.cos(rel) * sp) / n;
+      [p.lv, p.lu] = moveWithin(shipDeckLocal(), p.lv, p.lu, nv, nu);
+    }
+    [p.x, p.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, p.lv, p.lu);
+    this.posDirty = true;
+  }
+
+  /** Ход корабля за тик: руль от рулевого, движение, игроки на палубе едут вместе с ним. */
+  private stepNav(dt: number, T: number) {
+    const slot = this.nav.helm;
+    const hp = slot >= 0 ? this.players[slot] : undefined;
+    if (slot >= 0 && (!hp || !hp.online || hp.deadUntil > 0 || !this.aboard(hp))) this.releaseHelm();
+    const helmsman = this.nav.helm >= 0 ? this.players[this.nav.helm] : undefined;
+    if (helmsman && !this.nav.moored) {
+      const da = angDiff(helmsman.ang, this.nav.h);
+      this.nav.setRudder(helmsman.pw > 0 && T >= helmsman.stunUntil ? Math.max(-1, Math.min(1, da / 0.5)) : 0);
+    } else this.nav.setRudder(0);
+    // без людей на борту корабль не уходит сам: паруса убираются, ход гасится (якорь и швартовы - как оставили)
+    if (!this.nav.moored && !this.players.some((p) => p.online && this.aboard(p)) && this.nav.sailWant) this.nav.setSail(false);
+    if (this.helmFor >= 0 && T > this.helmForUntil) this.helmFor = -1;
+    const wasActive = this.nav.active();
+    this.nav.step(dt);
+    const active = this.nav.active();
+    if (active || wasActive) {
+      this.placeDeckPlayers();
+      this.posDirty = true;
+    }
+    this.navLive = active || wasActive;
+  }
+  private navLive = false;
+
+  private releaseHelm() {
+    if (this.nav.helm < 0) return;
+    this.nav.helm = -1;
+    this.nav.setRudder(0);
+    this.dirty = true;
+    this.exDirty = true;
+  }
+
+  /** Команды кораблю с палубы: `helm|unhelm|pass|anchor|sail|dock|cast|gw`. Рулевое управление - только с места у штурвала. */
+  shipCmd(uid: string, op: unknown, arg?: unknown): UseResult {
+    const slot = this.slotOf(uid);
+    const p = this.players[slot];
+    if (!p || !p.online || p.deadUntil > 0 || p.flyUntil > 0 || typeof op !== 'string') return 'bad';
+    if (this.ship.launch !== 2) return 'locked';
+    const pos = this.deckPos(p);
+    const D = SHIP.nav;
+    const nearHelm = !!pos && Math.hypot(pos[0] - D.helm.v, pos[1] - D.helm.u) <= D.helmReach;
+    const code = (r: NavResult): UseResult => (r === 'ok' ? 'ok' : r === 'anchor' ? 'anchor' : r === 'far' ? 'far' : r === 'busy' ? 'busy' : r === 'ramp' ? 'ramp' : r === 'speed' ? 'speed' : r === 'angle' ? 'angle' : 'bad');
+    const helming = this.nav.helm === slot;
+    switch (op) {
+      case 'helm': {
+        if (!pos || !nearHelm) return 'far';
+        if (this.nav.helm >= 0 && this.nav.helm !== slot) return 'busy';
+        if (this.helmFor >= 0 && this.helmFor !== slot && this.time < this.helmForUntil) return 'busy';
+        this.nav.helm = slot;
+        this.helmFor = -1;
+        p.pw = 0;
+        break;
+      }
+      case 'unhelm':
+        if (!helming) return 'bad';
+        this.releaseHelm();
+        return 'ok';
+      case 'pass': {
+        if (!helming) return 'bad';
+        const other = this.players.findIndex((q, i) => i !== slot && q.online && q.deadUntil <= 0 && this.aboard(q));
+        if (other < 0) return 'none';
+        this.releaseHelm();
+        this.helmFor = other;
+        this.helmForUntil = this.time + 30_000;
+        break;
+      }
+      case 'anchor':
+        if (!helming) return 'bad';
+        return this.afterNav(code(this.nav.setAnchor(arg === undefined ? !this.nav.anchorWant : !!arg)));
+      case 'sail':
+        if (!helming) return 'bad';
+        return this.afterNav(code(this.nav.setSail(arg === undefined ? !this.nav.sailWant : !!arg)));
+      case 'dock':
+        if (!helming) return 'bad';
+        return this.afterNav(code(this.nav.dock()));
+      case 'cast':
+        if (!helming) return 'bad';
+        return this.afterNav(code(this.nav.castOff()));
+      case 'gw': {
+        // трап ставят с палубы или с причала у трапа
+        const R = SHIP.deck.ramp;
+        const nearRamp = Math.hypot(p.x - (R.x0 + R.x1) / 2, p.y - (SHIP.berth.y0 + R.u)) <= 110;
+        if (!nearRamp && !(pos && nearHelm)) return 'far';
+        return this.afterNav(code(this.nav.setGangway(arg === undefined ? !this.nav.gwWant : !!arg)));
+      }
+      default:
+        return 'bad';
+    }
+    this.dirty = true;
+    this.exDirty = true;
+    return 'ok';
+  }
+
+  private afterNav(r: UseResult): UseResult {
+    if (r === 'ok') {
+      this.dirty = true;
+      this.exDirty = true;
+    }
+    return r;
   }
 
   /** Полёт: движение по воздушной области, без добычи/боя; по таймеру или потере VIP - посадка. */
@@ -7682,6 +7925,11 @@ export class KingdomRoom {
     p.pw = 0;
     p.guard = false;
     p.sit = 0;
+    if (p.deck) {
+      // погиб на борту: оживает на суше, как всегда (не остаётся «привязан» к кораблю)
+      p.deck = false;
+      if (this.nav.helm === slot) this.releaseHelm();
+    }
     const zone = interiorAt(p.x, p.y);
     if (zone >= 0) {
       // погиб в интерьере (шахта): оживает на контрольной точке последнего открытого участка, открытые участки не теряются
@@ -7706,6 +7954,15 @@ export class KingdomRoom {
     this.dirty = true;
     this.posDirty = true;
     this.emit('R', slot);
+  }
+
+  /** Положения игроков на палубе: [слот, v*10, u*10]. */
+  deckRows(): number[][] {
+    const out: number[][] = [];
+    this.players.forEach((p, i) => {
+      if (p.deck) out.push([i, Math.round(p.lv * 10), Math.round(p.lu * 10)]);
+    });
+    return out;
   }
 
   private guardRows(): number[][] {
@@ -8588,7 +8845,8 @@ export class KingdomRoom {
     const moving = this.players.some((p) => p.online && p.pw > 0 && this.time >= p.stunUntil);
     const guardsLive = this.guardDirty || this.guards.some((g) => g.mode === 1);
     const foxSnapshot = this.foxLive || this.foxSentLive || this.foxSentCount !== this.foxes.length;
-    const active = moving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || foxSnapshot || !!this.beast || this.foeShots.length > 0 || this.campsDirty || this.cave.length > 0 || this.caveSent;
+    const deckMoving = this.players.some((p) => p.online && p.deck && p.pw > 0 && this.time >= p.stunUntil);
+    const active = moving || this.navLive || this.navSent || deckMoving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || foxSnapshot || !!this.beast || this.foeShots.length > 0 || this.campsDirty || this.cave.length > 0 || this.caveSent;
     this.lastMoving = moving;
     if (!active && this.time - this.lastSentAt < KINGDOM.keepaliveMs) return null;
     this.lastSentAt = this.time;
@@ -8614,6 +8872,11 @@ export class KingdomRoom {
       ]),
       w: this.wolves.map((w) => [w.id, Math.round(w.x), Math.round(w.y), w.hp, this.wolfCode(w)]),
     };
+    if (this.ship.launch === 2 && (this.navLive || this.navSent)) {
+      snap.sn = this.nav.row();
+      this.navSent = this.navLive;
+    }
+    if (this.deckMode && (this.navLive || deckMoving)) snap.dk = this.deckRows();
     if (this.cart) snap.ct = this.cartPose(this.cart);
     this.cartChanged = false;
     const moved = this.boats.filter((b) => b.moved);
@@ -8676,6 +8939,7 @@ export class KingdomRoom {
       tools: [...this.tools],
       speed: KINGDOM.player.speed * (this.players[this.slotOf(uid)]?.speedMul ?? 1),
       players: this.players.map((p, i) => ({ i, name: p.name, skin: p.skin, online: p.online, body: p.body })),
+      dk: this.deckRows(),
       wings: this.wingsOf(uid),
       nodes: this.res
         .map((left, i) => [i, left] as [number, number])

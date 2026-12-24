@@ -223,7 +223,7 @@ describe('корабль в комнате', () => {
 
 describe('палуба и трап у причала', () => {
   const W = SHIP.berth;
-  const deckWalk = () => walkRects(36, false, false, [], true, false, true);
+  const deckWalk = () => walkRects(36, false, false, [], true, false, 2);
   /** Достижима ли точка пешком (шаг сетки 4) из точки старта по объединению прямоугольников. */
   const reach = (walk: ReturnType<typeof walkRects>, from: [number, number], to: [number, number]): boolean => {
     const step = 4;
@@ -246,7 +246,7 @@ describe('палуба и трап у причала', () => {
   };
 
   it('пока корабль не на плаву, палуба - вода: пройти нельзя', () => {
-    expect(insideRects(W.cx, W.y0 + 200, walkRects(36, false, false, [], true, false, false))).toBe(false);
+    expect(insideRects(W.cx, W.y0 + 200, walkRects(36, false, false, [], true, false, 0))).toBe(false);
     expect(insideRects(W.cx - 40, W.y0 + 150, deckWalk())).toBe(true);
   });
 

@@ -185,28 +185,52 @@ export function shipSlipRect(): Rect {
   return { x0: SHIP.slip.cx - hb, x1: SHIP.slip.cx + hb, y0: SHIP.slip.y0 + 8, y1: SHIP.slip.y0 + SHIP.len - 8 };
 }
 
-/** Проходимая палуба и трап у причала (корабль на плаву у большого причала): прямоугольники в мире, шов с нахлёстом 1. */
-export function shipDeckRects(): Rect[] {
-  const { cx, y0 } = SHIP.berth;
+let deckLocalCache: Rect[] | null = null;
+/** Проходимая палуба в координатах корабля (x = v поперёк, y = u вдоль от кормы): полосы по таблице минус каюта, мачты, штурвал, люк и шпиль. Шов с нахлёстом 1. */
+export function shipDeckLocal(): Rect[] {
+  if (deckLocalCache) return deckLocalCache;
   const D = SHIP.deck;
   const out: Rect[] = [];
   // кормовая часть до u = step скрыта каютой: проходимая палуба начинается со второй полосы
   for (let i = 1; i + 1 < D.half.length; i++) {
     const h = Math.min(D.half[i], D.half[i + 1]);
     if (h < 12) continue;
-    let pieces: Rect[] = [{ x0: cx - h, x1: cx + h, y0: y0 + i * D.step, y1: y0 + (i + 1) * D.step + 1 }];
+    let pieces: Rect[] = [{ x0: -h, x1: h, y0: i * D.step, y1: (i + 1) * D.step + 1 }];
     for (const b of D.blocks) {
-      const block: Rect = { x0: cx + b[0], y0: y0 + b[1], x1: cx + b[2], y1: y0 + b[3] };
+      const block: Rect = { x0: b[0], y0: b[1], x1: b[2], y1: b[3] };
       pieces = pieces.flatMap((r) => subtractRect(r, block));
     }
     out.push(...pieces);
   }
-  const R = D.ramp;
-  out.push({ x0: R.x0, x1: R.x1, y0: y0 + R.u - R.hw, y1: y0 + R.u + R.hw });
+  deckLocalCache = out;
   return out;
 }
 
-export function walkRects(chapter: number, pier = false, gate = false, zones: readonly (readonly number[])[] = [], bigPier = false, shipSlip = false, shipDeck = false): Rect[] {
+/** Палуба корабля у причала (мир) и, если трап опущен, сам трап. */
+export function shipDeckRects(ramp = true): Rect[] {
+  const { cx, y0 } = SHIP.berth;
+  const out: Rect[] = shipDeckLocal().map((r) => ({ x0: cx + r.x0, x1: cx + r.x1, y0: y0 + r.y0, y1: y0 + r.y1 }));
+  if (ramp) {
+    const R = SHIP.deck.ramp;
+    out.push({ x0: R.x0, x1: R.x1, y0: y0 + R.u - R.hw, y1: y0 + R.u + R.hw });
+  }
+  return out;
+}
+
+/** Точка на палубе (v поперёк, u от кормы) -> мир, для корабля с центром (px, py) и курсом h (рад; носом по +y курс π/2). */
+export function deckToWorld(px: number, py: number, h: number, v: number, u: number): [number, number] {
+  const uc = u - SHIP.len / 2;
+  return [px + v * Math.sin(h) + uc * Math.cos(h), py - v * Math.cos(h) + uc * Math.sin(h)];
+}
+
+/** Обратное: точка мира -> (v, u) корабля. */
+export function worldToDeck(px: number, py: number, h: number, x: number, y: number): [number, number] {
+  const dx = x - px;
+  const dy = y - py;
+  return [dx * Math.sin(h) - dy * Math.cos(h), dx * Math.cos(h) + dy * Math.sin(h) + SHIP.len / 2];
+}
+
+export function walkRects(chapter: number, pier = false, gate = false, zones: readonly (readonly number[])[] = [], bigPier = false, shipSlip = false, shipDeck: 0 | 1 | 2 = 0): Rect[] {
   const B = KINGDOM.player.border;
   const out: Rect[] = [];
   for (const t of TERRITORIES) {
@@ -236,7 +260,7 @@ export function walkRects(chapter: number, pier = false, gate = false, zones: re
   // большой причал бухты: настил появляется, когда причал построен
   if (bigPier && chapter >= BAY.chapter) out.push(pierWalk(BAY.pier));
   // палуба и трап корабля, стоящего у большого причала
-  if (shipDeck && chapter >= BAY.chapter) out.push(...shipDeckRects());
+  if (shipDeck && chapter >= BAY.chapter) out.push(...shipDeckRects(shipDeck === 2));
   for (const l of openLandings(chapter)) out.push(landingGeom(l).walk);
   // интерьерные зоны (шахта, храм): открытые участки, далеко за пределами карты
   out.push(...interiorWalk(chapter, zones));

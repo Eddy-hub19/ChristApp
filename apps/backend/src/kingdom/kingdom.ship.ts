@@ -3,6 +3,7 @@
  * Не знает про комнату: нужное берёт через `ShipHost`, поэтому проверяется без сети и таймеров.
  */
 import { SHIP, SHIP_STAGES, type ShipCode } from './kingdom.block2';
+import type { PersistedNav } from './kingdom.sail';
 
 export type ShipResult = 'ok' | 'bad' | 'poor' | 'busy' | 'none' | 'locked';
 
@@ -29,6 +30,8 @@ export interface PersistedShip {
   l?: number;
   /** Сколько мс спуска прошло. */
   t?: number;
+  /** Ход корабля после спуска (положение, якорь, паруса, швартовка). */
+  n?: PersistedNav;
 }
 
 const STAGES = SHIP_STAGES.length;

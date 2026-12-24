@@ -1,4 +1,4 @@
-import { ISO_X, ISO_Y, SHIP } from "./kingdomMap";
+import { ISO_X, ISO_Y, SHIP, deckToWorld } from "./kingdomMap";
 import type { ShipView } from "./kingdomWorld";
 import type { Sprite } from "./kingdomSprites";
 
@@ -98,14 +98,40 @@ const C = {
   glass: "#ffd98a",
 };
 
-const hex2 = (n: number) => clamp(Math.round(n), 0, 255).toString(16).padStart(2, "0");
+const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
+const RGB = new Map<string, [number, number, number]>();
+const byte = (n: number) => HEX[n <= 0 ? 0 : n >= 255 ? 255 : Math.round(n)];
+/** Оттенок цвета (с кэшем разбора и таблицей байтов: сборка варианта поворота рисует тысячи граней). */
 function shade(hex: string, s: number): string {
-  const f = (i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
-  return `#${hex2(f(0) * s)}${hex2(f(1) * s)}${hex2(f(2) * s)}`;
+  let c = RGB.get(hex);
+  if (!c) {
+    c = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+    RGB.set(hex, c);
+  }
+  return `#${byte(c[0] * s)}${byte(c[1] * s)}${byte(c[2] * s)}`;
 }
 
 // ───── проекция и малярный алгоритм ─────
-const proj = (p: V3): [number, number] => [(p[0] - p[1]) * ISO_X, (p[0] + p[1]) * ISO_Y - p[2]];
+/** Поворот корабля вокруг центра палубы (0, LEN/2) относительно положения у причала (нос на юг): рисуется как модель, а не как картинка, поэтому изометрия, свет и глубина остаются верными. */
+const ROT = { a: 0, c: 1, s: 0 };
+/** Собирается вид «у причала» (каюта с корпусом, ограждение полосами) или вид на ходу (каюта отдельно, ближний борт в оснастке). */
+let DOCKED = true;
+export function setShipRot(a: number) {
+  ROT.a = a;
+  ROT.c = Math.cos(a);
+  ROT.s = Math.sin(a);
+}
+/** Локальная точка (v, u) -> мировое смещение с учётом поворота (начало - корма при курсе у причала). */
+const rotX = (v: number, u: number) => (ROT.a === 0 ? v : v * ROT.c - (u - LEN / 2) * ROT.s);
+const rotY = (v: number, u: number) => (ROT.a === 0 ? u : v * ROT.s + (u - LEN / 2) * ROT.c + LEN / 2);
+const proj = (p: V3): [number, number] => {
+  const x = rotX(p[0], p[1]);
+  const y = rotY(p[0], p[1]);
+  return [(x - y) * ISO_X, (x + y) * ISO_Y - p[2]];
+};
+/** Глубина точки в изометрии с учётом поворота. */
+const depthOf = (p: V3) => rotX(p[0], p[1]) + rotY(p[0], p[1]) + 0.8 * p[2];
+const rotN = (n: V3): V3 => (ROT.a === 0 ? n : [n[0] * ROT.c - n[1] * ROT.s, n[0] * ROT.s + n[1] * ROT.c, n[2]]);
 /** Свет: сверху и чуть с юга (юг светлее востока, как у строений бухты). */
 const LIGHT: V3 = (() => {
   const l: V3 = [-0.25, 0.5, 0.82];
@@ -124,19 +150,29 @@ const norm = (a: V3): V3 => {
 interface Prim {
   key: number;
   draw: (g: G) => void;
+  /** Парус: рисуется отдельно, когда его убирают или ставят. */
+  sail?: boolean;
+}
+/** Парус (или группа полотнищ) и линия, к которой он собирается при уборке: две точки в единицах проекции. */
+interface SailGroup {
+  prims: Prim[];
+  line: [[number, number], [number, number]];
 }
 interface Scene {
   base: Prim[];
   rig: Prim[];
   /** Ограждение восточного борта: отдельный слой, рисуется полосами по длине, чтобы персонажи на палубе и на причале ложились между его секциями. */
   rail: Prim[];
+  /** Каюта отдельным слоем: при повороте персонажи могут быть и перед ней, и за ней. */
+  cab: Prim[];
+  groups: SailGroup[];
   /** Линии такелажа поверх оснастки (без сортировки). */
   lines: ((g: G) => void)[];
   /** Под корпусом: тень, пена, подпорки. */
   under: ((g: G) => void)[];
   zoff: number;
 }
-type Layer = "base" | "rig" | "rail";
+type Layer = "base" | "rig" | "rail" | "cab";
 
 const at = (sc: Scene, v: number, u: number, z: number): V3 => [v, u, z + sc.zoff];
 
@@ -152,6 +188,7 @@ interface QOpt {
 function quad(sc: Scene, layer: Layer, pts: V3[], col: string, hint: V3, o: QOpt = {}) {
   let n = norm(cross(sub(pts[1], pts[0]), sub(pts[pts.length - 1], pts[0])));
   if (dot(n, hint) < 0) n = [-n[0], -n[1], -n[2]];
+  n = rotN(n);
   const facing = dot(n, VIEW);
   if (facing <= 0.02 && !o.both) return;
   if (facing <= 0.02) n = [-n[0], -n[1], -n[2]];
@@ -160,7 +197,7 @@ function quad(sc: Scene, layer: Layer, pts: V3[], col: string, hint: V3, o: QOpt
   const seam = o.seam === undefined ? "rgba(38,24,12,0.30)" : o.seam;
   const lw = o.lw ?? 0.7;
   let key = 0;
-  for (const p of pts) key += p[0] + p[1] + 0.8 * p[2];
+  for (const p of pts) key += depthOf(p);
   key /= pts.length;
   const sp = pts.map(proj);
   sc[layer].push({
@@ -213,7 +250,7 @@ function mast(sc: Scene, layer: Layer, v: number, u: number, z0: number, z1: num
   const [ax, ay] = proj(a);
   const [bx, by] = proj(b);
   sc[layer].push({
-    key: v + u + 0.8 * z0 + 2,
+    key: depthOf([v, u, z0]) + 2,
     draw: (g) => {
       const side = (k: number, col: string) => {
         g.fillStyle = col;
@@ -400,7 +437,8 @@ function deck(sc: Scene) {
 
 /** Ограждение борта: стойки и два поручня на планшире; `gaps` - проходы (по u). Восточный борт в слое `rig` (перед персонажами), западный - в `base`. */
 function bulwarkFence(sc: Scene, side: 1 | -1, u0: number, u1: number, gaps: readonly (readonly [number, number])[]) {
-  const layer: Layer = side === 1 ? "rail" : "base";
+  // у причала: восточный борт - полосами перед персонажами; на повороте борт, обращённый к зрителю, - в оснастке (над палубой), дальний - под ней
+  const layer: Layer = DOCKED ? (side === 1 ? "rail" : "base") : side * (ROT.c + ROT.s) > 0 ? "rig" : "base";
   const H = 12;
   const pos = (u: number) => ({ v: side * (widthAt(u / LEN, sheer(u / LEN)) - 3), z: sheer(u / LEN) });
   const inGap = (u: number) => gaps.some((g) => u > g[0] - 0.01 && u < g[1] + 0.01);
@@ -424,6 +462,9 @@ function bulwarkFence(sc: Scene, side: 1 | -1, u0: number, u1: number, gaps: rea
 }
 
 /** Круглый иллюминатор с латунным кольцом в вертикальной плоскости: ось `ax` (0 - стена к востоку, 1 - стена к югу). */
+/** Слой каюты: при курсе у причала - вместе с корпусом (утверждённый вид), иначе отдельно. */
+const cabLayer = (): Layer => (DOCKED ? "base" : "cab");
+
 function porthole(sc: Scene, ax: 0 | 1, c1: number, c2: number, z: number, r: number) {
   const ring = (rr: number, col: string, off: number, o: QOpt) => {
     const pts: V3[] = [];
@@ -433,7 +474,7 @@ function porthole(sc: Scene, ax: 0 | 1, c1: number, c2: number, z: number, r: nu
       const h = z + Math.sin(a) * rr;
       pts.push(ax === 0 ? at(sc, c1 + off, q, h) : at(sc, q, c1 + off, h));
     }
-    quad(sc, "base", pts, col, ax === 0 ? [1, 0, 0] : [0, 1, 0], o);
+    quad(sc, cabLayer(), pts, col, ax === 0 ? [1, 0, 0] : [0, 1, 0], o);
   };
   ring(r + 2.2, C.gold, 0.35, { seam: "#7a5416", lw: 0.8, flat: true });
   ring(r, "#335a78", 0.6, { seam: null, flat: true });
@@ -455,16 +496,16 @@ function cabin(sc: Scene) {
     const za = band + k * hS;
     const zb = za + hS;
     const col = wood[k % 2];
-    quad(sc, "base", [at(sc, hv, u0, zz(u0) + za), at(sc, hv, u1, zz(u1) + za), at(sc, hv, u1, zz(u1) + zb), at(sc, hv, u0, zz(u0) + zb)], col, [1, 0, 0], { seam: "rgba(50,30,12,0.34)" });
-    quad(sc, "base", [at(sc, -hv, u1, zz(u1) + za), at(sc, hv, u1, zz(u1) + za), at(sc, hv, u1, zz(u1) + zb), at(sc, -hv, u1, zz(u1) + zb)], col, [0, 1, 0], { seam: "rgba(50,30,12,0.34)" });
+    quad(sc, cabLayer(), [at(sc, hv, u0, zz(u0) + za), at(sc, hv, u1, zz(u1) + za), at(sc, hv, u1, zz(u1) + zb), at(sc, hv, u0, zz(u0) + zb)], col, [1, 0, 0], { seam: "rgba(50,30,12,0.34)" });
+    quad(sc, cabLayer(), [at(sc, -hv, u1, zz(u1) + za), at(sc, hv, u1, zz(u1) + za), at(sc, hv, u1, zz(u1) + zb), at(sc, -hv, u1, zz(u1) + zb)], col, [0, 1, 0], { seam: "rgba(50,30,12,0.34)" });
   }
-  quad(sc, "base", [at(sc, hv, u0, zz(u0)), at(sc, hv, u1, zz(u1)), at(sc, hv, u1, zz(u1) + band), at(sc, hv, u0, zz(u0) + band)], C.band, [1, 0, 0]);
-  quad(sc, "base", [at(sc, -hv, u1, zz(u1)), at(sc, hv, u1, zz(u1)), at(sc, hv, u1, zz(u1) + band), at(sc, -hv, u1, zz(u1) + band)], C.band, [0, 1, 0]);
+  quad(sc, cabLayer(), [at(sc, hv, u0, zz(u0)), at(sc, hv, u1, zz(u1)), at(sc, hv, u1, zz(u1) + band), at(sc, hv, u0, zz(u0) + band)], C.band, [1, 0, 0]);
+  quad(sc, cabLayer(), [at(sc, -hv, u1, zz(u1)), at(sc, hv, u1, zz(u1)), at(sc, hv, u1, zz(u1) + band), at(sc, -hv, u1, zz(u1) + band)], C.band, [0, 1, 0]);
   // угловые стойки и золотой багет под карнизом
-  for (const [v, u] of [[hv, u0], [hv, u1], [-hv, u1]] as const) box(sc, "base", v - 2.4, u - 2.4, zz(u), v + 2.4, u + 2.4, zz(u) + H, C.cabinTrim, { seam: "rgba(40,24,10,0.3)" });
+  for (const [v, u] of [[hv, u0], [hv, u1], [-hv, u1]] as const) box(sc, cabLayer(), v - 2.4, u - 2.4, zz(u), v + 2.4, u + 2.4, zz(u) + H, C.cabinTrim, { seam: "rgba(40,24,10,0.3)" });
   for (const k of [1, 2, 3]) {
     const u = u0 + k * 22.5;
-    box(sc, "base", hv, u - 1.2, zz(u) + band, hv + 1.6, u + 1.2, zz(u) + H, C.cabinTrim, { seam: null });
+    box(sc, cabLayer(), hv, u - 1.2, zz(u) + band, hv + 1.6, u + 1.2, zz(u) + H, C.cabinTrim, { seam: null });
   }
   // иллюминаторы по восточной стене, окна-«розы» на носовой
   for (let k = 0; k < 4; k++) {
@@ -474,23 +515,23 @@ function cabin(sc: Scene) {
   for (const v of [-28, 28]) porthole(sc, 1, u1, v, zz(u1) + 24, 6.4);
   // дверь на носовой стене: синяя рама, золотая ручка, латунный иллюминатор
   const dz = zz(u1);
-  quad(sc, "base", [at(sc, -10.5, u1 + 0.3, dz + band - 1), at(sc, 10.5, u1 + 0.3, dz + band - 1), at(sc, 10.5, u1 + 0.3, dz + 33), at(sc, -10.5, u1 + 0.3, dz + 33)], C.band, [0, 1, 0], { seam: C.gold, lw: 1.1 });
-  quad(sc, "base", [at(sc, -8, u1 + 0.5, dz + band), at(sc, 8, u1 + 0.5, dz + band), at(sc, 8, u1 + 0.5, dz + 31), at(sc, -8, u1 + 0.5, dz + 31)], "#7a5230", [0, 1, 0], { seam: "rgba(30,16,6,0.4)" });
+  quad(sc, cabLayer(), [at(sc, -10.5, u1 + 0.3, dz + band - 1), at(sc, 10.5, u1 + 0.3, dz + band - 1), at(sc, 10.5, u1 + 0.3, dz + 33), at(sc, -10.5, u1 + 0.3, dz + 33)], C.band, [0, 1, 0], { seam: C.gold, lw: 1.1 });
+  quad(sc, cabLayer(), [at(sc, -8, u1 + 0.5, dz + band), at(sc, 8, u1 + 0.5, dz + band), at(sc, 8, u1 + 0.5, dz + 31), at(sc, -8, u1 + 0.5, dz + 31)], "#7a5230", [0, 1, 0], { seam: "rgba(30,16,6,0.4)" });
   porthole(sc, 1, u1 + 0.4, 0, dz + 22, 3.4);
-  box(sc, "base", 5, u1 + 0.5, dz + 14, 6.6, u1 + 1.8, dz + 17, C.gold, { seam: null });
+  box(sc, cabLayer(), 5, u1 + 0.5, dz + 14, 6.6, u1 + 1.8, dz + 17, C.gold, { seam: null });
   // карниз и плоская крыша из досок с бортиком и ограждением (как продолжение палубы)
   const rz = zz(u1) + H;
   const ov = 4;
-  box(sc, "base", -hv - ov, u0 - ov, rz, hv + ov, u1 + ov, rz + 4, C.cap, { seam: "rgba(60,38,16,0.3)" });
+  box(sc, cabLayer(), -hv - ov, u0 - ov, rz, hv + ov, u1 + ov, rz + 4, C.cap, { seam: "rgba(60,38,16,0.3)" });
   for (let k = 0; k < 6; k++) {
     const va = -hv - ov + (k * (2 * (hv + ov))) / 6;
     const vb = -hv - ov + ((k + 1) * (2 * (hv + ov))) / 6;
-    quad(sc, "base", [at(sc, va, u0 - ov, rz + 4.2), at(sc, vb, u0 - ov, rz + 4.2), at(sc, vb, u1 + ov, rz + 4.2), at(sc, va, u1 + ov, rz + 4.2)], k % 2 ? C.deckA : C.deckB, [0, 0, 1], { seam: "rgba(70,44,20,0.28)", lw: 0.6 });
+    quad(sc, cabLayer(), [at(sc, va, u0 - ov, rz + 4.2), at(sc, vb, u0 - ov, rz + 4.2), at(sc, vb, u1 + ov, rz + 4.2), at(sc, va, u1 + ov, rz + 4.2)], k % 2 ? C.deckA : C.deckB, [0, 0, 1], { seam: "rgba(70,44,20,0.28)", lw: 0.6 });
   }
-  box(sc, "base", -hv - ov, u1 + ov - 1, rz + 4, hv + ov, u1 + ov + 1.4, rz + 5, C.band, { seam: null });
+  box(sc, cabLayer(), -hv - ov, u1 + ov - 1, rz + 4, hv + ov, u1 + ov + 1.4, rz + 5, C.band, { seam: null });
   // световой люк на крыше
-  box(sc, "base", -12, 52, rz + 4, 12, 80, rz + 9, "#8a6038");
-  box(sc, "base", -9, 55, rz + 9, 9, 77, rz + 10.4, C.glass, { seam: "#6a4524", flat: true });
+  box(sc, cabLayer(), -12, 52, rz + 4, 12, 80, rz + 9, "#8a6038");
+  box(sc, cabLayer(), -9, 55, rz + 9, 9, 77, rz + 10.4, C.glass, { seam: "#6a4524", flat: true });
   // ограждение крыши
   const fz = rz + 4;
   const rails: [number, number, number, number][] = [[-hv - ov + 2, u1 + ov - 2, hv + ov - 2, u1 + ov - 2], [hv + ov - 2, u0 - ov + 2, hv + ov - 2, u1 + ov - 2], [-hv - ov + 2, u0 - ov + 2, -hv - ov + 2, u1 + ov - 2]];
@@ -499,13 +540,13 @@ function cabin(sc: Scene) {
     for (let k = 0; k <= n; k++) {
       const v = va + ((vb - va) * k) / n;
       const u = ua + ((ub - ua) * k) / n;
-      box(sc, "base", v - 1.2, u - 1.2, fz + 1, v + 1.2, u + 1.2, fz + 11, "#a8794a", { seam: null });
+      box(sc, cabLayer(), v - 1.2, u - 1.2, fz + 1, v + 1.2, u + 1.2, fz + 11, "#a8794a", { seam: null });
     }
     const x0 = Math.min(va, vb) - 1;
     const x1 = Math.max(va, vb) + 1;
     const y0 = Math.min(ua, ub) - 1;
     const y1 = Math.max(ua, ub) + 1;
-    box(sc, "base", x0, y0, fz + 10, x1, y1, fz + 12, "#cfa468", { seam: null });
+    box(sc, cabLayer(), x0, y0, fz + 10, x1, y1, fz + 12, "#cfa468", { seam: null });
   }
 }
 
@@ -530,6 +571,21 @@ function mastsAndYards(sc: Scene, withYards: boolean) {
 }
 
 function sail(sc: Scene, mUi: number, zb: number, zt: number, hw: number, belly: number, emblem: boolean) {
+  const first = sc.rig.length;
+  sailBody(sc, mUi, zb, zt, hw, belly, emblem);
+  const m = MASTS[mUi];
+  const z = deckU(m.u) + zt;
+  groupSail(sc, first, proj(at(sc, -hw * 0.9, m.u + 7, z)), proj(at(sc, hw * 0.9, m.u + 7, z)));
+}
+
+/** Полотнища с индекса `first` слоя `rig` - один парус: помечаются и запоминается линия, к которой он собирается. */
+function groupSail(sc: Scene, first: number, a: [number, number], b: [number, number]) {
+  const prims = sc.rig.slice(first);
+  for (const q of prims) q.sail = true;
+  sc.groups.push({ prims, line: [a, b] });
+}
+
+function sailBody(sc: Scene, mUi: number, zb: number, zt: number, hw: number, belly: number, emblem: boolean) {
   const m = MASTS[mUi];
   const z0 = deckU(m.u);
   const NI = 10;
@@ -554,12 +610,17 @@ function sail(sc: Scene, mUi: number, zb: number, zt: number, hw: number, belly:
     let key = -1e9;
     for (let q = first; q < sc.rig.length; q++) key = Math.max(key, sc.rig[q].key);
     key += 0.01;
-    sc.rig.push({
+    // герб лежит в плоскости паруса (поперечная ось корабля и вертикаль); виден, пока парус не стоит ребром
+    const ex = rotX(1, m.u) - rotX(0, m.u);
+    const ey = rotY(1, m.u) - rotY(0, m.u);
+    const bx = (ex - ey) * ISO_X;
+    const by = (ex + ey) * ISO_Y;
+    if (Math.abs(bx) > 0.25) sc.rig.push({
       key,
       draw: (g) => {
         g.save();
         g.translate(c[0], c[1]);
-        g.transform(ISO_X, ISO_Y, 0, -1, 0, 0);
+        g.transform(bx, by, 0, -1, 0, 0);
         g.fillStyle = "#3f6fb5";
         g.beginPath();
         g.arc(0, 0, 21, 0, Math.PI * 2);
@@ -587,6 +648,12 @@ function sail(sc: Scene, mUi: number, zb: number, zt: number, hw: number, belly:
 }
 
 function jib(sc: Scene, a: V3, b: V3, c: V3, belly: number) {
+  const first = sc.rig.length;
+  jibBody(sc, a, b, c, belly);
+  groupSail(sc, first, proj(at(sc, a[0], a[1], a[2])), proj(at(sc, b[0], b[1], b[2])));
+}
+
+function jibBody(sc: Scene, a: V3, b: V3, c: V3, belly: number) {
   // треугольный парус: сетка по двум рёбрам, с выпуклостью поперёк (к востоку)
   const N = 6;
   const L = (p: V3, q: V3, t: number): V3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
@@ -737,14 +804,25 @@ function cargo(sc: Scene) {
 export interface ShipSprites {
   base: Sprite;
   rig: Sprite;
-  /** Ограждение восточного борта (полосы по длине, `railSlice`). */
-  rail: Sprite;
+  /** Ограждение восточного борта (полосы по длине, `railSlice`): только у причала (поворот 0). */
+  rail?: Sprite;
+  /** Каюта отдельным слоем (только при повороте). */
+  cab?: Sprite;
   stage: number;
   floating: boolean;
+  /** Номер поворота. */
+  idx: number;
+  /** Вид у причала (с полосами ограждения), иначе вид на ходу. */
+  docked: boolean;
+  /** Паруса по отдельности: рисуются живыми, пока их ставят или убирают. */
+  groups: SailGroup[];
+  /** Оснастка без парусов (строится по требованию). */
+  rigBare: () => Sprite;
+  freeBare: () => void;
 }
 
 function buildScene(stage: number, floating: boolean): Scene {
-  const sc: Scene = { base: [], rig: [], rail: [], lines: [], under: [], zoff: floating ? -WL : KZ };
+  const sc: Scene = { base: [], rig: [], rail: [], cab: [], groups: [], lines: [], under: [], zoff: floating ? -WL : KZ };
   if (stage <= 0) {
     // подготовка: брусья киля лежат на блоках, рядом стопка досок
     for (const [off, len] of [[-9, 300], [9, 340]] as const) box(sc, "base", off - 5, 70, 0.5, off + 5, 70 + len, 9, "#d4ab6c");
@@ -848,9 +926,73 @@ function paint(prims: Prim[], g: G) {
   for (const p of prims) p.draw(g);
 }
 
-/** Спрайты корабля для этапа 0-8: на стапеле или на воде (ватерлиния, пена). */
-export function buildShipSprites(stage: number, floating: boolean): ShipSprites {
-  const sc = buildScene(stage, floating);
+/** Число готовых поворотов корабля (шаг 360 / 32 = 11.25°); между соседними - плавный переход. */
+export const HEADINGS = 32;
+const HSTEP = (Math.PI * 2) / HEADINGS;
+const HEAD0 = Math.PI / 2;
+/** Номер спрайта для курса `h` (рад): 0 - нос на юг, как у причала. */
+export function headIndex(h: number): number {
+  const k = Math.round((h - HEAD0) / HSTEP);
+  return ((k % HEADINGS) + HEADINGS) % HEADINGS;
+}
+/** Дробный номер (для перехода между соседними спрайтами): целая часть и доля. */
+export function headPos(h: number): number {
+  const k = (h - HEAD0) / HSTEP;
+  return ((k % HEADINGS) + HEADINGS) % HEADINGS;
+}
+export const headAngle = (idx: number) => idx * HSTEP;
+
+function cabBounds(): { x0: number; y0: number; x1: number; y1: number } {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const u of [10, 126]) for (const v of [-56, 56]) for (const z of [-40, 170]) {
+    const [x, y] = proj([v, u, z]);
+    xs.push(x);
+    ys.push(y);
+  }
+  return { x0: Math.min(...xs) - 8, y0: Math.min(...ys) - 8, x1: Math.max(...xs) + 8, y1: Math.max(...ys) + 8 };
+}
+
+/**
+ * Спрайты корабля для этапа 0-8: на стапеле или на воде (ватерлиния, пена). `idx` - поворот на воде (0 - у причала, как утверждено);
+ * при повороте каюта идёт отдельным слоем, а борт, обращённый к зрителю, - в слое оснастки.
+ */
+export function buildShipSprites(stage: number, floating: boolean, idx = 0, docked = true): ShipSprites {
+  setShipRot(floating ? headAngle(idx) : 0);
+  DOCKED = docked;
+  try {
+    return buildSprites(stage, floating, idx, docked);
+  } finally {
+    setShipRot(0);
+    DOCKED = true;
+  }
+}
+
+/** Сборка варианта в два приёма (для простоя браузера, чтобы один кадр не ждал всю сборку): сначала геометрия, затем рисование. */
+export function beginShipBuild(stage: number, floating: boolean, idx = 0, docked = true): () => ShipSprites {
+  setShipRot(floating ? headAngle(idx) : 0);
+  DOCKED = docked;
+  let sc: Scene;
+  try {
+    sc = buildScene(stage, floating);
+  } finally {
+    setShipRot(0);
+    DOCKED = true;
+  }
+  return () => {
+    setShipRot(floating ? headAngle(idx) : 0);
+    DOCKED = docked;
+    try {
+      return buildSprites(stage, floating, idx, docked, sc);
+    } finally {
+      setShipRot(0);
+      DOCKED = true;
+    }
+  };
+}
+
+function buildSprites(stage: number, floating: boolean, idx: number, docked: boolean, scIn?: Scene): ShipSprites {
+  const sc = scIn ?? buildScene(stage, floating);
   const b = bounds();
   const W = Math.ceil((b.x1 - b.x0) * SC);
   const H = Math.ceil((b.y1 - b.y0) * SC);
@@ -865,14 +1007,18 @@ export function buildShipSprites(stage: number, floating: boolean): ShipSprites 
   };
   const base = mk();
   const rig = mk();
-  const rb = railBounds();
-  const railCv = document.createElement("canvas");
-  railCv.width = Math.ceil((rb.x1 - rb.x0) * SC);
-  railCv.height = Math.ceil((rb.y1 - rb.y0) * SC);
-  const rg = railCv.getContext("2d")!;
-  rg.scale(SC, SC);
-  rg.translate(-rb.x0, -rb.y0);
-  paint(sc.rail, rg);
+  let railSpr: Sprite | undefined;
+  if (docked) {
+    const rb = railBounds();
+    const railCv = document.createElement("canvas");
+    railCv.width = Math.ceil((rb.x1 - rb.x0) * SC);
+    railCv.height = Math.ceil((rb.y1 - rb.y0) * SC);
+    const rg = railCv.getContext("2d")!;
+    rg.scale(SC, SC);
+    rg.translate(-rb.x0, -rb.y0);
+    paint(sc.rail, rg);
+    railSpr = { cv: railCv, ax: -rb.x0 * SC, ay: -rb.y0 * SC, k: 1 / SC };
+  }
   const wl = floating ? waterline().map(([v, u]) => proj([v, u, 0])) : [];
   if (floating) {
     const g = base.g;
@@ -936,7 +1082,53 @@ export function buildShipSprites(stage: number, floating: boolean): ShipSprites 
   paint(sc.rig, rig.g);
   for (const l of sc.lines) l(rig.g);
   const sprite = (c: { cv: HTMLCanvasElement }): Sprite => ({ cv: c.cv, ax: -b.x0 * SC, ay: -b.y0 * SC, k: 1 / SC });
-  return { base: sprite(base), rig: sprite(rig), rail: { cv: railCv, ax: -rb.x0 * SC, ay: -rb.y0 * SC, k: 1 / SC }, stage, floating };
+  let cab: Sprite | undefined;
+  if (sc.cab.length) {
+    const cb = cabBounds();
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil((cb.x1 - cb.x0) * SC);
+    cv.height = Math.ceil((cb.y1 - cb.y0) * SC);
+    const g = cv.getContext("2d")!;
+    g.scale(SC, SC);
+    g.translate(-cb.x0, -cb.y0);
+    paint(sc.cab, g);
+    cab = { cv, ax: -cb.x0 * SC, ay: -cb.y0 * SC, k: 1 / SC };
+  }
+  // оснастка без парусов строится при первой уборке парусов (прочее держится только как замыкания)
+  const rigPrims = sc.rig.filter((q) => !q.sail);
+  const lines = sc.lines;
+  let bare: Sprite | undefined;
+  const out: ShipSprites = {
+    base: sprite(base),
+    rig: sprite(rig),
+    rail: railSpr,
+    cab,
+    stage,
+    floating,
+    idx,
+    docked,
+    groups: sc.groups,
+    rigBare: () => {
+      if (bare) return bare;
+      setShipRot(floating ? headAngle(idx) : 0);
+      DOCKED = docked;
+      try {
+        const r = mk();
+        paint(rigPrims, r.g);
+        for (const l of lines) l(r.g);
+        bare = sprite(r);
+      } finally {
+        setShipRot(0);
+        DOCKED = true;
+      }
+      return bare;
+    },
+    freeBare: () => {
+      if (bare) bare.cv.width = bare.cv.height = 0;
+      bare = undefined;
+    },
+  };
+  return out;
 }
 
 /** Освобождение памяти полотен спрайта (кэш держит только нужное). */
@@ -944,12 +1136,19 @@ export function freeShipSprites(s: ShipSprites | undefined) {
   if (!s) return;
   s.base.cv.width = s.base.cv.height = 0;
   s.rig.cv.width = s.rig.cv.height = 0;
-  s.rail.cv.width = s.rail.cv.height = 0;
+  if (s.rail) s.rail.cv.width = s.rail.cv.height = 0;
+  if (s.cab) s.cab.cv.width = s.cab.cv.height = 0;
+  s.freeBare();
 }
 
 /** Точка локальной системы корабля -> смещение на экране (в пикселях спрайта) от начала координат корабля. */
-export function shipScreenOffset(v: number, u: number, z: number, floating: boolean): [number, number] {
-  return proj([v, u, z + (floating ? -WL : KZ)]);
+export function shipScreenOffset(v: number, u: number, z: number, floating: boolean, a = 0): [number, number] {
+  if (a === 0) return proj([v, u, z + (floating ? -WL : KZ)]);
+  const was = ROT.a;
+  setShipRot(a);
+  const r = proj([v, u, z + (floating ? -WL : KZ)]);
+  setShipRot(was);
+  return r;
 }
 
 // ───── положение и спуск ─────
@@ -997,7 +1196,8 @@ export function shipPlace(sh: ShipView, now: number): ShipPlace | null {
 }
 
 /** Флаг королевства на топе грот-мачты: рисуется каждый кадр (развевается), остальной корабль - готовый спрайт. */
-export function drawShipFlag(c: CanvasRenderingContext2D, x: number, y: number, z: number, now: number) {
+/** `dx, dy` - направление полотнища на экране (по ветру; при ходе - к корме), `amp` - сила ветра 0..1. */
+export function drawShipFlag(c: CanvasRenderingContext2D, x: number, y: number, z: number, now: number, dx = 0.89, dy = -0.45, amp = 0.6) {
   // древко вверх, полотнище по ветру к корме (вправо-вверх в изометрии)
   const pole = 30 * z;
   c.strokeStyle = "#5a3d22";
@@ -1010,17 +1210,15 @@ export function drawShipFlag(c: CanvasRenderingContext2D, x: number, y: number, 
   c.beginPath();
   c.arc(x, y - pole, 2.4 * z, 0, Math.PI * 2);
   c.fill();
-  const W = 44 * z;
+  const W = (34 + 12 * amp) * z;
   const Hh = 24 * z;
   const n = 9;
-  const dx = 0.89;
-  const dy = -0.45;
   const top: [number, number][] = [];
   const bot: [number, number][] = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n;
-    const wave = Math.sin(now / 150 + t * 3.6) * 3.2 * t * z;
-    const droop = t * 5 * z;
+    const wave = Math.sin(now / (190 - 60 * amp) + t * 3.6) * (1.6 + 3.2 * amp) * t * z;
+    const droop = t * (7 - 4 * amp) * z;
     top.push([x + dx * t * W, y - pole + 2 * z + dy * t * W + wave + droop]);
     bot.push([x + dx * t * W, y - pole + 2 * z + Hh * (1 - t * 0.28) + dy * t * W + wave + droop]);
   }
@@ -1050,7 +1248,7 @@ export function drawShipFlag(c: CanvasRenderingContext2D, x: number, y: number, 
 const smooth = (t: number) => sm(clamp(t, 0, 1));
 
 /** Якорь у носа по восточному борту. `k`: 0 - закреплён на корпусе (по-походному), 1 - спущен на дно; между - подъём или спуск на цепи. */
-export function drawShipAnchor(c: CanvasRenderingContext2D, X: number, Y: number, zm: number, k: number, now: number, floating: boolean) {
+export function drawShipAnchor(c: CanvasRenderingContext2D, X: number, Y: number, zm: number, k: number, now: number, floating: boolean, a = 0) {
   const e = smooth(k);
   const u = ANCHOR_U;
   const hz = anchorHawseZ();
@@ -1058,7 +1256,7 @@ export function drawShipAnchor(c: CanvasRenderingContext2D, X: number, Y: number
   const sway = Math.sin(now / 900) * e * 3;
   const side = (z: number, extra = 0) => widthAt(u / LEN, Math.max(z, 6)) + 2.4 + extra;
   const P = (v: number, uu: number, z: number): [number, number] => {
-    const [ox, oy] = shipScreenOffset(v, uu, z, floating);
+    const [ox, oy] = shipScreenOffset(v, uu, z, floating, a);
     return [X + ox * zm, Y + oy * zm];
   };
   const deep = clamp((WL + 6 - (zr - 24)) / 36, 0, 1);
@@ -1098,54 +1296,286 @@ export function drawShipAnchor(c: CanvasRenderingContext2D, X: number, Y: number
   c.restore();
 }
 
-/** След: два расходящихся уса за кормой от плеч корпуса, буруны у носа и вода за кормой. Виден, пока корабль идёт (`speed` 0..1). */
-export function drawShipWake(c: CanvasRenderingContext2D, X: number, Y: number, zm: number, speed: number, now: number) {
-  if (speed <= 0.03) return;
-  const P = (v: number, u: number): [number, number] => {
-    const [ox, oy] = shipScreenOffset(v, u, WL, true);
-    return [X + ox * zm, Y + oy * zm];
+// ───── вода: пена, волны, след ─────
+const fract = (x: number) => x - Math.floor(x);
+/** Детерминированный «шум» 0..1 от числа: неправильность пены без случайных чисел на кадр. */
+export const noise1 = (n: number) => fract(Math.sin(n * 127.1 + 311.7) * 43758.5453);
+
+/** Точка следа: где был корабль (центр) и какой у него был ход. */
+export interface WakePt {
+  x: number;
+  y: number;
+  h: number;
+  t: number;
+  sp: number;
+}
+export const WAKE_LIFE = 6500;
+export const WAKE_STEP = 90;
+
+type Scr = (x: number, y: number) => { X: number; Y: number };
+
+/** Неправильное кольцо на воде (изометрический «круг»): радиус дышит, дуга то ярче, то пропадает - как круги от кормы, не как циркуль. */
+function ripple(c: CanvasRenderingContext2D, scr: Scr, cx: number, cy: number, r: number, alpha: number, seed: number, zm: number, segs: number) {
+  if (alpha <= 0.01) return;
+  let px = 0;
+  let py = 0;
+  c.lineWidth = (1.1 + 0.8 * alpha) * zm;
+  for (let i = 0; i <= segs; i++) {
+    const th = (i / segs) * Math.PI * 2;
+    const rr = r * (1 + 0.14 * Math.sin(th * 3 + seed) + 0.08 * Math.sin(th * 5 + seed * 2.3) + 0.05 * Math.sin(th * 9 + seed * 0.7));
+    const q = scr(cx + Math.cos(th) * rr, cy + Math.sin(th) * rr);
+    if (i) {
+      const a = alpha * Math.max(0, 0.25 + 0.75 * Math.sin(th * 2 + seed * 1.7) * Math.sin(th * 3 + seed));
+      if (a > 0.02) {
+        c.strokeStyle = `rgba(236,250,255,${a.toFixed(3)})`;
+        c.beginPath();
+        c.moveTo(px, py);
+        c.lineTo(q.X, q.Y);
+        c.stroke();
+      }
+    }
+    px = q.X;
+    py = q.Y;
+  }
+}
+export { ripple as drawRipple };
+
+/**
+ * Вода у корабля: пена вдоль бортов и у носа (течёт назад со скоростью хода), волны от кормы и расходящийся след из точек пути (изгибается вместе с поворотом).
+ * `cx, cy, h` - центр и курс корабля, `sp` - ход 0..1, `lod` 0..2 - число деталей (экономия на слабых устройствах).
+ */
+export function drawShipWake(c: CanvasRenderingContext2D, scr: Scr, zm: number, now: number, cx: number, cy: number, h: number, sp: number, trail: readonly WakePt[], lod: number) {
+  const W = (v: number, u: number): [number, number] => deckToWorld(cx, cy, h, v, u);
+  const G = (v: number, u: number): [number, number] => {
+    const [x, y] = W(v, u);
+    const q = scr(x, y);
+    return [q.X, q.Y];
   };
   c.save();
   c.lineCap = "round";
   c.lineJoin = "round";
-  for (const s of [-1, 1]) {
-    const arm = (spread: number, a: number, lw: number, dash: number) => {
-      c.strokeStyle = `rgba(240,252,255,${a * speed})`;
-      c.lineWidth = lw * zm;
-      c.setLineDash([dash * zm, dash * 0.7 * zm]);
-      c.lineDashOffset = -(now / 40) * speed;
+  // след: пена, усы, круги - по точкам пути
+  const n = trail.length;
+  const step = lod >= 2 ? 1 : 2;
+  for (let i = 0; i < n; i += step) {
+    const p = trail[i];
+    const age = now - p.t;
+    if (age < 0 || age > WAKE_LIFE) continue;
+    const k = age / WAKE_LIFE;
+    const fade = Math.pow(1 - k, 1.5) * Math.min(1, p.sp * 1.3);
+    if (fade < 0.02) continue;
+    const nx = -Math.sin(p.h);
+    const ny = Math.cos(p.h);
+    const bx = p.x - Math.cos(p.h) * (SHIP.len * 0.5 - 6);
+    const by = p.y - Math.sin(p.h) * (SHIP.len * 0.5 - 6);
+    const seed = p.t * 0.013;
+    // пена: два-три неровных пятна, растущих и тающих
+    for (let b = 0; b < (lod >= 2 ? 4 : 2); b++) {
+      const jr = noise1(seed + b * 3.1);
+      const jl = (noise1(seed + b * 7.7) - 0.5) * (8 + 70 * k);
+      const dl = (noise1(seed + b * 5.3) - 0.5) * (6 + 24 * k);
+      const q = scr(bx + nx * jl + Math.cos(p.h) * dl, by + ny * jl + Math.sin(p.h) * dl);
+      const rad = (2.5 + 15 * k + jr * 5) * zm;
+      c.fillStyle = `rgba(238,250,255,${(0.3 * fade * (0.35 + 0.65 * jr)).toFixed(3)})`;
       c.beginPath();
-      for (let i = 0; i <= 10; i++) {
-        const f = i / 10;
-        const u = LEN * 0.74 - f * (LEN * 0.74 + 140);
-        const v = s * (widthAt(0.74, WL) + 3 + f * (spread + 40 * speed));
-        const [x, y] = P(v, u);
-        if (i) c.lineTo(x, y);
-        else c.moveTo(x, y);
+      c.ellipse(q.X, q.Y, rad * 1.25, rad * 0.62, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    // усы: мягкие полосы по сторонам, расходятся с возрастом
+    if (i % (step * 2) === 0 && i + step < n) {
+      const nxt = trail[Math.min(n - 1, i + step * 2)];
+      for (const sd of [-1, 1]) {
+        const off = (12 + 150 * k * k + 40 * k) * sd + (noise1(seed + sd) - 0.5) * 4;
+        const nx2 = -Math.sin(nxt.h);
+        const ny2 = Math.cos(nxt.h);
+        const k2 = (now - nxt.t) / WAKE_LIFE;
+        const off2 = (12 + 150 * k2 * k2 + 40 * k2) * sd + (noise1(nxt.t * 0.013 + sd) - 0.5) * 4;
+        const a0 = scr(bx + nx * off, by + ny * off);
+        const a = { X: a0.X, Y: a0.Y };
+        const bq = scr(nxt.x - Math.cos(nxt.h) * (SHIP.len * 0.5 - 6) + nx2 * off2, nxt.y - Math.sin(nxt.h) * (SHIP.len * 0.5 - 6) + ny2 * off2);
+        c.strokeStyle = `rgba(232,248,255,${(0.2 * fade).toFixed(3)})`;
+        c.lineWidth = (6 + 10 * k) * zm;
+        c.beginPath();
+        c.moveTo(a.X, a.Y);
+        c.lineTo(bq.X, bq.Y);
+        c.stroke();
+        c.strokeStyle = `rgba(250,255,255,${(0.5 * fade).toFixed(3)})`;
+        c.lineWidth = (1.4 + 1.6 * (1 - k)) * zm;
+        c.beginPath();
+        c.moveTo(a.X, a.Y);
+        c.lineTo(bq.X, bq.Y);
+        c.stroke();
       }
-      c.stroke();
-    };
-    arm(46, 0.7, 2.4, 9);
-    arm(78, 0.38, 1.6, 6);
-    // буруны у носа
-    c.setLineDash([]);
-    c.strokeStyle = `rgba(250,255,255,${0.75 * speed})`;
+    }
+    // круги от кормы: каждые несколько точек, растут и гаснут
+    if (i % (lod >= 2 ? 5 : 8) === 0 && k < 0.9) ripple(c, scr, bx, by, 14 + 120 * k, 0.5 * fade, seed, zm, lod >= 2 ? 24 : 16);
+  }
+  // пена вдоль бортов: пятна текут от носа к корме со скоростью хода
+  if (sp > 0.03) {
+    const flow = (now * 0.018 * (0.4 + sp)) % 1;
+    const cnt = lod >= 2 ? 14 : lod >= 1 ? 10 : 6;
+    for (const sd of [-1, 1]) {
+      for (let i = 0; i < cnt; i++) {
+        const f = (i / cnt + flow + noise1(i + sd * 9) * 0.04) % 1;
+        const u = LEN * 0.94 - f * LEN * 0.66;
+        const v = sd * (widthAt(u / LEN, WL) + 1.5 + f * (3 + 9 * sp) + (noise1(i * 3 + sd) - 0.5) * 3);
+        const [x, y] = G(v, u);
+        const a = (1 - f) * (0.55 * sp) * (0.5 + noise1(i + 5) * 0.5);
+        const r = (3 + 7 * f + noise1(i) * 3) * zm;
+        c.fillStyle = `rgba(248,254,255,${a.toFixed(3)})`;
+        c.beginPath();
+        c.ellipse(x, y, r * 1.3, r * 0.62, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+      // валик пены вдоль борта: полоса, густеющая к носу
+      const segs = 8;
+      let prev: [number, number] | null = null;
+      for (let i = 0; i <= segs; i++) {
+        const u = LEN * 0.92 - (i / segs) * LEN * 0.55;
+        const v = sd * (widthAt(u / LEN, WL) + 2 + (i / segs) * 6 * sp);
+        const q = G(v, u);
+        if (prev) {
+          c.strokeStyle = `rgba(245,253,255,${((1 - i / segs) * 0.5 * sp).toFixed(3)})`;
+          c.lineWidth = (2.2 + 2.6 * (1 - i / segs)) * zm;
+          c.beginPath();
+          c.moveTo(prev[0], prev[1]);
+          c.lineTo(q[0], q[1]);
+          c.stroke();
+        }
+        prev = q;
+      }
+    }
+    // бурун у форштевня и пена под кормой
+    for (let i = 0; i < 6; i++) {
+      const th = now / 300 + i * 1.7;
+      const f = (now * 0.004 * (0.5 + sp) + i * 0.17) % 1;
+      const sd = i % 2 ? 1 : -1;
+      const [bx, by] = G(sd * (2 + f * 14 * sp), LEN - 14 - f * 30);
+      const r = (2 + 3.5 * sp * (1 - f) + Math.sin(th) * 0.8) * zm;
+      c.fillStyle = `rgba(252,255,255,${(0.55 * sp * (1 - f)).toFixed(3)})`;
+      c.beginPath();
+      c.ellipse(bx, by, r * 1.3, r * 0.65, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = G(Math.sin(now / 330 + i * 2) * 10, -6 - i * 14);
+      c.fillStyle = `rgba(240,252,255,${(0.34 * sp * (1 - i / 4)).toFixed(3)})`;
+      c.beginPath();
+      c.ellipse(x, y, (14 + i * 6) * zm, (6.5 + i * 3) * zm, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+  c.restore();
+}
+
+/** Лёгкая зыбь у стоящего корабля: два неровных кольца от борта, медленно расходятся. */
+export function drawShipIdleWater(c: CanvasRenderingContext2D, scr: Scr, zm: number, now: number, cx: number, cy: number, h: number, alpha: number) {
+  if (alpha < 0.02) return;
+  c.save();
+  c.lineCap = "round";
+  for (let i = 0; i < 2; i++) {
+    const k = ((now / 5200 + i * 0.5) % 1);
+    const [x, y] = deckToWorld(cx, cy, h, 0, SHIP.len * (0.3 + 0.4 * i));
+    ripple(c, scr, x, y, 70 + 62 * k, 0.2 * alpha * (1 - k), i * 2.1 + 0.4, zm, 20);
+  }
+  c.restore();
+}
+
+// ───── швартовы ─────
+/** Швартовные канаты: от утки на палубе к тумбам причала; обвисают, пока корабль подходит, и натягиваются у причала. `k` 0..1 - сколько каната выбрано. */
+export function drawMoorLines(c: CanvasRenderingContext2D, scr: Scr, zm: number, now: number, px: number, py: number, h: number, bob: number, k: number, slack: number) {
+  if (k < 0.03) return;
+  const pierX = BAY_PIER_EDGE;
+  c.save();
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  // кормовой, носовой и два шпринга: от борта к тумбам большого причала (он тянется вдоль кормовой половины корабля)
+  const ropes: [number, number, number][] = [[64, 0, 22], [150, 0, 150], [92, 1, 150], [124, 1, 40]];
+  for (const [u, spring, pu] of ropes) {
+    const w = widthAt(u / LEN, deckU(u)) - 3;
+    const [ax, ay] = deckToWorld(px, py, h, w, u);
+    const za = deckU(u) - WL + 13 + bob;
+    const by = SHIP.berth.y0 + pu;
+    const zb = 6;
+    const sa = scr(ax, ay);
+    const A = { X: sa.X, Y: sa.Y };
+    const sb = scr(pierX, by);
+    const B = { X: sb.X, Y: sb.Y };
+    const steps = 10;
+    const sag = (6 + 24 * slack) * (spring ? 0.7 : 1) * (1 - 0.7 * smooth(k));
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const reach = Math.min(1, t / Math.max(0.2, k));
+      const x = A.X + (B.X - A.X) * reach;
+      const yy = A.Y - za * zm + (B.Y - zb * zm - (A.Y - za * zm)) * reach + Math.sin(Math.PI * reach) * sag * zm;
+      pts.push([x, yy]);
+      if (reach >= 1) break;
+    }
+    c.strokeStyle = "rgba(30,22,14,0.35)";
+    c.lineWidth = 3 * zm;
+    c.beginPath();
+    pts.forEach(([x, y], i) => (i ? c.lineTo(x, y + 2.2 * zm) : c.moveTo(x, y + 2.2 * zm)));
+    c.stroke();
+    c.strokeStyle = "#9c8456";
     c.lineWidth = 2.2 * zm;
     c.beginPath();
-    const [bx, by] = P(s * 6, LEN - 6);
-    const [cx2, cy2] = P(s * 20, LEN - 34);
-    c.moveTo(bx, by);
-    c.lineTo(cx2, cy2);
+    pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.stroke();
+    c.strokeStyle = "rgba(220,200,150,0.5)";
+    c.lineWidth = 0.8 * zm;
     c.stroke();
   }
-  c.setLineDash([]);
-  // вода за кормой: расходящиеся пятна пены
-  for (let i = 0; i < 4; i++) {
-    const [x, y] = P(Math.sin(now / 300 + i) * 8, -12 - i * 26);
-    c.fillStyle = `rgba(240,252,255,${0.32 * speed * (1 - i / 4)})`;
+  c.restore();
+}
+/** Край настила большого причала со стороны корабля (x). */
+const BAY_PIER_EDGE = -148;
+
+// ───── паруса ─────
+/** Живые паруса при уборке и постановке: каждое полотнище собирается к своей рее по вертикали (аффинно), готовая оснастка - спрайт. `k` 0..1 - сколько развёрнуто. */
+export function drawSailsLive(c: CanvasRenderingContext2D, groups: readonly SailGroup[], k: number, zm: number) {
+  const e = smooth(k);
+  for (const gr of groups) {
+    const [[x0, y0], [x1, y1]] = gr.line;
+    let m = Math.abs(x1 - x0) < 1 ? 0 : (y1 - y0) / (x1 - x0);
+    m = clamp(m, -40, 40);
+    c.save();
+    // y' = e*y + (1-e)*(m*(x-x0)+y0): сжатие к линии реи
+    c.transform(1, (1 - e) * m, 0, e, 0, (1 - e) * (y0 - m * x0));
+    for (const q of gr.prims) q.draw(c);
+    c.restore();
+  }
+  void zm;
+}
+
+/** Сложенный парус на рее: тугой валик. */
+export function drawSailBundles(c: CanvasRenderingContext2D, groups: readonly SailGroup[], alpha: number) {
+  if (alpha < 0.02) return;
+  c.save();
+  c.lineCap = "round";
+  for (const gr of groups) {
+    const [[x0, y0], [x1, y1]] = gr.line;
+    const len = Math.hypot(x1 - x0, y1 - y0);
+    const w = clamp(len * 0.07, 2.4, 6.5);
+    c.globalAlpha = alpha;
+    c.strokeStyle = "#8d7a52";
+    c.lineWidth = w + 1.6;
     c.beginPath();
-    c.ellipse(x, y, (14 + i * 7) * zm, (6 + i * 3) * zm, 0, 0, Math.PI * 2);
-    c.fill();
+    c.moveTo(x0, y0 + 1.2);
+    c.lineTo(x1, y1 + 1.2);
+    c.stroke();
+    c.strokeStyle = "#e9dcb6";
+    c.lineWidth = w;
+    c.beginPath();
+    c.moveTo(x0, y0);
+    c.lineTo(x1, y1);
+    c.stroke();
+    c.strokeStyle = "rgba(255,248,224,0.7)";
+    c.lineWidth = w * 0.3;
+    c.beginPath();
+    c.moveTo(x0, y0 - w * 0.25);
+    c.lineTo(x1, y1 - w * 0.25);
+    c.stroke();
   }
   c.restore();
 }
@@ -1170,14 +1600,19 @@ const RAMP_FOOT = -150;
 const RAMP_TOP = -198;
 
 /** Трап от настила причала к палубе: доски, боковые брусья, стойки и леер. Конец у борта качается вместе с палубой (`bob`). */
-export function drawShipGangway(c: CanvasRenderingContext2D, scr: (x: number, y: number) => { X: number; Y: number }, zm: number, bob: number) {
-  const R = SHIP.deck.ramp;
+export function drawShipGangway(c: CanvasRenderingContext2D, scr: (x: number, y: number) => { X: number; Y: number }, zm: number, bob: number, gk = 1) {
+  const R0 = SHIP.deck.ramp;
+  const e = smooth(gk);
+  if (e < 0.03) return;
+  // трап поднимается лебёдкой: конец у причала подтягивается к борту и вверх, шарнир у палубы остаётся
+  const R = { ...R0, x1: R0.x1 - (R0.x1 - R0.x0) * (1 - e) * 0.6 };
   const yc = SHIP.berth.y0 + R.u;
   const top = deckU(R.u) - WL;
   const N = 12;
   const zAt = (x: number) => {
     const t = clamp((RAMP_FOOT - x) / (RAMP_FOOT - RAMP_TOP), 0, 1);
-    return t * (top + bob);
+    const lifted = (top + bob) * (1 - 0.12 * clamp((x - R.x0) / (R.x1 - R.x0), 0, 1));
+    return t * (top + bob) * e + lifted * (1 - e);
   };
   const pt = (x: number, y: number, z: number): [number, number] => {
     const q = scr(x, y);

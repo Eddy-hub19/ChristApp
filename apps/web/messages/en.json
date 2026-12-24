@@ -4802,6 +4802,33 @@
         "far": "Move closer to the bench"
       }
     },
+    "ship": {
+      "helm": "Take the helm",
+      "leave": "Leave the helm",
+      "pass": "Hand over the helm",
+      "passed": "The helm is waiting for your partner",
+      "helmBy": "At the helm: {name}",
+      "anchorUp": "Raise anchor",
+      "anchorDown": "Drop anchor",
+      "sailUp": "Set sails",
+      "sailDown": "Furl sails",
+      "gwDown": "Lower gangway",
+      "gwUp": "Raise gangway",
+      "cast": "Cast off",
+      "dock": "Dock",
+      "hintHelm": "Walk to the helm to steer the ship",
+      "err": {
+        "far": "Move closer: to the helm or the gangway",
+        "busy": "The helm is already taken",
+        "anchor": "Raise the anchor first",
+        "ramp": "The gangway is busy or lowered: raise it when nobody is on it",
+        "speed": "Too fast: furl the sails and wait until the ship stops",
+        "angle": "Line the ship up along the pier",
+        "bad": "Not right now",
+        "none": "Your partner is not nearby",
+        "locked": "The ship is not afloat yet"
+      }
+    },
     "bell": {
       "ring": "Ring the bell",
       "cooldown": "Bell is resting",

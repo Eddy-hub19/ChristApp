@@ -1,3 +1,4 @@
+import { emptyNavState } from "./kingdomNav";
 import { describe, expect, it } from "vitest";
 import * as srv2 from "../../../../backend/src/kingdom/kingdom.block2";
 import * as srvMap from "../../../../backend/src/kingdom/kingdom.map";
@@ -89,11 +90,11 @@ describe("палуба, трап и якорь", () => {
   it("таблица палубы сервера равна формуле корпуса, область ходьбы совпадает с сервером", () => {
     expect(SHIP.deck).toEqual(srv2.SHIP.deck);
     SHIP.deck.half.forEach((h, i) => expect(Math.abs(h - deckHalf(i * SHIP.deck.step))).toBeLessThan(0.06));
-    expect(walkRects(36, false, false, [], true, false, true)).toEqual(srvMap.walkRects(36, false, false, [], true, false, true));
+    expect(walkRects(36, false, false, [], true, false, 2)).toEqual(srvMap.walkRects(36, false, false, [], true, false, 2));
   });
 
   it("восемь мест на палубе проходимы и поднимаются над водой вместе с палубой", () => {
-    const walk = walkRects(36, false, false, [], true, false, true);
+    const walk = walkRects(36, false, false, [], true, false, 2);
     for (const [v, u] of DECK_SPOTS) {
       expect(insideRects(SHIP.berth.cx + v, SHIP.berth.y0 + u, walk)).toBe(true);
       expect(shipDeckLift(SHIP.berth.cx + v, SHIP.berth.y0 + u)).toBeCloseTo(deckU(u) - 18, 5);
@@ -114,7 +115,7 @@ describe("палуба, трап и якорь", () => {
   });
 
   it("корабль на ходу: скорость только при спуске, у причала след отсутствует", () => {
-    const mk = (launch: 0 | 1 | 2, k: number) => ({ stage: 8, p: 0, building: false, launch, launchT: 0, launchAt: launch === 1 ? 0 : null, rate: 1, at: 0, _k: k });
+    const mk = (launch: 0 | 1 | 2, k: number) => ({ stage: 8, p: 0, building: false, launch, launchT: 0, launchAt: launch === 1 ? 0 : null, rate: 1, at: 0, _k: k, nav: emptyNavState(), navRow: null });
     expect(shipPlace(mk(2, 0), 0)?.speed).toBe(0);
     expect(shipPlace(mk(1, 0), SHIP.launchMs * 0.8)?.speed).toBeGreaterThan(0.05);
     expect(shipPlace(mk(1, 0), SHIP.launchMs * 1.2)?.speed).toBe(0);
