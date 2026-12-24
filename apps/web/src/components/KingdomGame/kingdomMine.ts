@@ -3,9 +3,10 @@
  * заброшенные инструменты, завалы закрытых участков, пещерные противники и затемнение с фонарём. Всё детерминировано (без случайных чисел
  * в кадре) и рисуется «кусочками» с глубиной вместе с овечками и зверями.
  */
-import { INTERIORS, TEMPLE_TRAPS, TEMPLE_BRIDGES, TEMPLE_PITS, ALTAR, BOSS_ARENA, TEMPLE_GUARDIAN, TEMPLE_WARD_FIRST, TEMPLE_BOSS_BIT, trapState, GOLD_SPOTS, ISO_X, ISO_Y, interiorWalk, insideRects, rng, type InteriorDef, type Rect } from "./kingdomMap";
+import { INTERIORS, ISLE, TEMPLE_TRAPS, TEMPLE_BRIDGES, TEMPLE_PITS, ALTAR, BOSS_ARENA, TEMPLE_GUARDIAN, TEMPLE_WARD_FIRST, TEMPLE_BOSS_BIT, trapState, GOLD_SPOTS, ISO_X, ISO_Y, interiorWalk, insideRects, rng, type InteriorDef, type Rect } from "./kingdomMap";
 import { ell, flame, post, prism, poly, WOOD, type Piece, type Cols } from "./kingdomFort";
 import { mineProps } from "./kingdomMountain";
+import { isleLights, islePieces } from "./kingdomCastaway";
 import { drawSanctumFloor, sanctumLights, sanctumPieces } from "./kingdomSecret";
 import type { CaveMobView, KingdomWorld } from "./kingdomWorld";
 
@@ -710,6 +711,7 @@ export function zonePieces(world: KingdomWorld, def: InteriorDef): Piece[] {
   const mask = world.zones[def.id]?.[0] ?? 1;
   const key = `${def.id}:${mask}:${def.id === 1 ? ((world.zones[1]?.[1] ?? 0) & ((1 << 7) | (1 << 10) | (1 << 15))) : 0}:${def.id === 1 && world.chapter >= 31 ? 1 : 0}`;
   if (def.id === 2) return sanctumPieces(world, def);
+  if (def.id === ISLE.zone) return islePieces(world, def);
   const hit = cache.get(key);
   if (hit) return hit;
   const out: Piece[] = [];
@@ -828,6 +830,7 @@ function templeLamps(def: InteriorDef, section: number) {
 /** Источники света зоны (кроме игроков): кристаллы открытых участков, лампы, выход. */
 export function zoneLights(world: KingdomWorld, def: InteriorDef): MineLight[] {
   if (def.id === 2) return sanctumLights(world, def);
+  if (def.id === ISLE.zone) return isleLights(world, def);
   const out: MineLight[] = [{ x: def.exit.x + 4, y: def.exit.y, r: 170, k: 0.9, tint: "rgba(255,240,190,0.22)" }];
   if (def.id === 1 && world.chapter >= 31) out.push({ x: INTERIORS[3].entrance.x, y: INTERIORS[3].entrance.y, r: 200, k: 0.85, tint: "rgba(255,190,90,0.26)" });
   if (def.id === 1) {

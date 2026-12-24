@@ -83,7 +83,7 @@ export class Expedition {
   static restore(host: ExHost, p?: PersistedEx): Expedition {
     const e = new Expedition(host);
     if (!p) return e;
-    e.ms = Number.isInteger(p.ms) ? Math.max(0, p.ms!) & 0xffff : 0;
+    e.ms = Number.isInteger(p.ms) ? Math.max(0, p.ms!) & 0x1ffff : 0;
     e.mentions = Number.isInteger(p.m) ? Math.max(0, p.m!) & MENTIONS_MASK : 0;
     if (Array.isArray(p.h)) e.hold = HOLD_KEYS.map((_, i) => (Number.isInteger(p.h![i]) ? Math.max(0, Math.min(9999, p.h![i])) : 0));
     e.trial = Number.isInteger(p.t) ? Math.max(0, p.t!) & TRIAL_MASK : 0;

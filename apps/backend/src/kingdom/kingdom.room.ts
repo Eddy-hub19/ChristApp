@@ -117,6 +117,10 @@ import {
   HEN_GIVE_MAX,
   type HenRes,
   INTERIORS,
+  ISLE,
+  DIALOG_ISLE_STORM,
+  DIALOG_ISLE_CAMP,
+  DIALOG_ISLE_RESCUE,
   CAVE_MOB,
   CAVE_BEAR,
   STORE_BUILT,
@@ -2273,6 +2277,12 @@ export class KingdomRoom {
     }
     this.navLive = active || wasActive;
     if (this.chapter >= 38) this.ex.onShip(this.nav.x, this.nav.y, this.nav.moored, this.nav.docking);
+    if (this.chapter >= ISLE.first && this.chapter <= ISLE.last && !this.nav.moored && !this.nav.docking && !this.ex.has(ISLE.storm)) {
+      // шторм: корабль выходит из порта и разбивается о риф; сам он возвращается к причалу, а королевство оказывается на острове (stepIsle)
+      this.ex.set(ISLE.storm);
+      this.releaseHelm();
+      this.nav.homeNow();
+    }
   }
   private navLive = false;
 
@@ -6070,6 +6080,7 @@ export class KingdomRoom {
     const def = INTERIORS[zone];
     if (op === 'exit') {
       if (p.cart || p.boat) return 'locked';
+      if (zone === ISLE.zone && !this.isleRescued()) return 'locked';
       const X = def.exit;
       if (Math.hypot(p.x - X.x, p.y - X.y) > X.r + def.reach) return 'far';
       p.x = def.entrance.out.x + (this.slotIndex(p) === 0 ? -22 : 22);
@@ -6088,6 +6099,10 @@ export class KingdomRoom {
       if (!this.zoneOpen(zone, pt.section)) return 'locked';
       if (Math.hypot(p.x - pt.x, p.y - pt.y) > pt.r + def.reach) return 'far';
       if ((this.zones[zone][1] >> id) & 1) return 'ok';
+      if (zone === ISLE.zone) {
+        const gate = this.inspectIsle(p, id, pt.kind);
+        if (gate !== 'ok') return gate;
+      }
       if (zone === SECRET.sanctum && pt.kind === 'chest') {
         const claimed = this.claimSecret();
         if (claimed !== 'ok') return claimed;
@@ -6109,6 +6124,7 @@ export class KingdomRoom {
       this.dirty = true;
       this.emit('Zp', zone, id);
       if (zone === 3) this.ex.onArchivePoint(pt.kind);
+      if (zone === ISLE.zone) this.onIslePoint(id);
       if (def.sections.some((s) => s.gates?.some((g) => g.point === id))) this.refreshWalk();
       const seen = this.zones[zone][1];
       for (const s of def.sections) {
@@ -6132,13 +6148,155 @@ export class KingdomRoom {
     return true;
   }
 
+  // ---------------------------------------------------------------- глава 11: остров потерпевших
+
+  private isleWave = 0;
+  private isleMax = 0;
+
+  /** Плот осмотрен: остров можно покинуть. */
+  private isleRescued(): boolean {
+    return (((this.zones[ISLE.zone]?.[1] ?? 0) >> ISLE.raft) & 1) === 1;
+  }
+
+  private isleSeen(id: number): boolean {
+    return (((this.zones[ISLE.zone]?.[1] ?? 0) >> id) & 1) === 1;
+  }
+
+  private isleCrabs(): CaveMob[] {
+    return this.cave.filter((m) => m.x >= ISLE.x && m.kind === 0);
+  }
+
+  /** Правила точек острова: порядок маяков (ошибка гасит огни), волны крабов (точки «после победы» открыты только когда волна побеждена), плот после сигнала. */
+  private inspectIsle(p: Player, id: number, kind: string): UseResult {
+    if (kind === 'beacon') {
+      const at = ISLE.beacons.indexOf(id);
+      if (at > 0 && !this.isleSeen(ISLE.beacons[at - 1])) {
+        let clear = 0;
+        for (const b of ISLE.beacons) if (this.isleSeen(b)) clear |= 1 << b;
+        this.zones[ISLE.zone][1] &= ~clear;
+        this.dirty = true;
+        this.emit('Zr', ISLE.zone, clear);
+        return 'locked';
+      }
+    }
+    const need = ISLE.after[id];
+    if (need !== undefined && (!this.isleSeen(need) || this.isleWave > 0 || this.isleCrabs().length > 0)) return 'guard';
+    if (id === ISLE.raft && !this.isleSeen(28)) return 'locked';
+    return 'ok';
+  }
+
+  /** Точка осмотрена на острове: волны, диалоги. */
+  private onIslePoint(id: number) {
+    const waves = ISLE.waves[id];
+    if (waves) {
+      this.isleWave = 1;
+      this.isleMax = waves;
+      this.spawnCrabs();
+    }
+    if (id === 5) this.fireStory(DIALOG_ISLE_CAMP);
+    if (id === ISLE.raft) this.fireStory(DIALOG_ISLE_RESCUE);
+  }
+
+  private spawnCrabs() {
+    const pt = INTERIORS[ISLE.zone].points[this.isleMax > 1 ? 25 : 15];
+    const n = this.solo ? ISLE.countSolo : ISLE.count;
+    const hp = Math.max(1, Math.ceil(ISLE.crab.hp * (this.solo ? CAVE_MOB.hpSolo : 1)));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + this.isleWave;
+      const x = pt.x + Math.cos(a) * 112;
+      const y = pt.y + Math.sin(a) * 100;
+      this.cave.push({ id: this.nextCaveId++, slot: -5, kind: 0, x, y, hx: x, hy: y, hp, maxHp: hp, atkAt: this.time + 1100, face: 0, mode: 0, until: 0, tx: x, ty: y });
+    }
+    this.dirty = true;
+  }
+
+  /** Остров: вынужденная высадка (главы 41-50), выход после спасения, волны и крабы. */
+  private stepIsle(dt: number, T: number) {
+    const def = INTERIORS[ISLE.zone];
+    const stranded = this.chapter >= ISLE.first && this.chapter <= ISLE.last && this.ex.has(ISLE.storm) && !this.isleRescued();
+    for (const p of this.players) {
+      if (!p.online || p.deadUntil > 0) continue;
+      const z = interiorAt(p.x, p.y);
+      if (stranded && z !== ISLE.zone) {
+        this.standUp(p);
+        this.cancelFish(p, 0);
+        p.boat = 0;
+        p.deck = false;
+        p.guard = false;
+        p.pw = 0;
+        p.x = def.spawn.x + (this.slotIndex(p) === 0 ? -16 : 16);
+        p.y = def.spawn.y;
+        this.dirty = true;
+        this.posDirty = true;
+        this.emit('Zi', this.slotIndex(p), ISLE.zone, 1);
+        this.fireStory(DIALOG_ISLE_STORM);
+      } else if (!stranded && z === ISLE.zone && this.chapter > ISLE.last) {
+        p.x = def.entrance.out.x + (this.slotIndex(p) === 0 ? -22 : 22);
+        p.y = def.entrance.out.y;
+        this.dirty = true;
+        this.posDirty = true;
+        this.emit('Zi', this.slotIndex(p), ISLE.zone, 0);
+      }
+    }
+    const here = this.players.filter((p) => p.online && p.deadUntil <= 0 && interiorAt(p.x, p.y) === ISLE.zone);
+    const crabs = this.isleCrabs();
+    if (here.length === 0) {
+      if (crabs.length) {
+        this.cave = this.cave.filter((m) => m.x < ISLE.x);
+        this.dirty = true;
+      }
+      this.isleWave = 0;
+      return;
+    }
+    if (this.isleWave > 0 && crabs.length === 0) {
+      if (this.isleWave < this.isleMax) {
+        this.isleWave++;
+        this.spawnCrabs();
+      } else {
+        this.isleWave = 0;
+        this.emit('Zw', ISLE.zone);
+      }
+    }
+    const C = ISLE.crab;
+    const step = (C.speed * dt) / 1000;
+    for (const m of crabs) {
+      let tgt: Player | null = null;
+      let td: number = C.aggro;
+      for (const p of here) {
+        const d = Math.hypot(p.x - m.x, p.y - m.y);
+        if (d < td && Math.hypot(p.x - m.hx, p.y - m.hy) <= C.leash) {
+          td = d;
+          tgt = p;
+        }
+      }
+      const go = (x: number, y: number, st: number) => {
+        const d = Math.hypot(x - m.x, y - m.y) || 1;
+        [m.x, m.y] = moveWithin(this.walk, m.x, m.y, m.x + ((x - m.x) / d) * Math.min(st, d), m.y + ((y - m.y) / d) * Math.min(st, d));
+        m.face = Math.atan2(y - m.y, x - m.x);
+      };
+      if (!tgt) {
+        if (Math.hypot(m.hx - m.x, m.hy - m.y) > 6) go(m.hx, m.hy, step * 0.7);
+        continue;
+      }
+      const reach = C.biteRange + KINGDOM.player.radius * 0.5;
+      if (td > reach * 0.8) go(tgt.x, tgt.y, step);
+      else m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
+      if (td <= reach && T >= m.atkAt) {
+        m.atkAt = T + C.biteMs;
+        this.emit('Ch', m.id);
+        this.hurtPlayer(tgt, C.dmg, T, m.x, m.y);
+      }
+    }
+  }
+
   /** Игрок на контрольной точке/в зоне: триггеры участков, противники шахты (только пока в зоне есть игрок). */
   private stepInterior(dt: number, T: number) {
+    this.stepIsle(dt, T);
     const inside = this.players.filter((p) => p.online && interiorAt(p.x, p.y) >= 0);
     this.stepTemple(dt, T, inside.filter((p) => interiorAt(p.x, p.y) === TEMPLE_ZONE));
     if (inside.length === 0) {
-      if (this.cave.some((m) => m.kind < 2)) {
-        this.cave = this.cave.filter((m) => m.kind >= 2);
+      if (this.cave.some((m) => m.kind < 2 && m.x < ISLE.x)) {
+        this.cave = this.cave.filter((m) => m.kind >= 2 || m.x >= ISLE.x);
         this.dirty = true;
       }
       return;
@@ -6153,7 +6311,7 @@ export class KingdomRoom {
     }
     const mine = inside.filter((p) => interiorAt(p.x, p.y) === 0);
     if (mine.length) this.stepCave(dt, T, mine);
-    else if (this.cave.some((m) => m.kind < 2)) this.cave = this.cave.filter((m) => m.kind >= 2);
+    else if (this.cave.some((m) => m.kind < 2 && m.x < ISLE.x)) this.cave = this.cave.filter((m) => m.kind >= 2 || m.x >= ISLE.x);
   }
 
   private inspectTemple(p: Player, id: number): UseResult {
@@ -6238,8 +6396,8 @@ export class KingdomRoom {
   /** Пещерные противники: рождаются на открытых участках, пока медведь жив; крыса бежит и кусает, летучая мышь пикирует и отлетает. */
   private stepCave(dt: number, T: number, inside: Player[]) {
     if (this.beasts & 4 || this.chapter !== GOLD.chapter) {
-      if (this.cave.some((m) => m.kind < 2)) {
-        this.cave = this.cave.filter((m) => m.kind >= 2);
+      if (this.cave.some((m) => m.kind < 2 && m.x < ISLE.x)) {
+        this.cave = this.cave.filter((m) => m.kind >= 2 || m.x >= ISLE.x);
         this.dirty = true;
       }
       return;
@@ -6253,7 +6411,7 @@ export class KingdomRoom {
       this.dirty = true;
     });
     for (const m of this.cave) {
-      if (m.kind >= 2) continue;
+      if (m.kind >= 2 || m.x >= ISLE.x) continue;
       const D = m.kind === 1 ? CAVE_MOB.bat : CAVE_MOB.rat;
       const step = (D.speed * dt) / 1000;
       let tgt: Player | null = null;
@@ -6344,7 +6502,7 @@ export class KingdomRoom {
 
   /** Пещерный медведь побеждён: шахта открыта для добычи (однократно: флаг зверя + идемпотентный `setMineOpen`), противники уходят, диалог путешественника. */
   private caveBearDown() {
-    this.cave = this.cave.filter((m) => m.kind >= 2);
+    this.cave = this.cave.filter((m) => m.kind >= 2 || m.x >= ISLE.x);
     this.setMineOpen(true);
     this.fireStory(DIALOG_BEAR_DOWN);
     this.emit('Zb', 0);
@@ -8682,6 +8840,8 @@ export class KingdomRoom {
         return this.upgradesExhausted() ? this.goalNeed(g) : this.stats.upg;
       case 'ms':
         return this.ex.has(g.id) ? 1 : 0;
+      case 'zp':
+        return g.points.filter((i) => ((this.zones[g.zone]?.[1] ?? 0) >> i) & 1).length;
       case 'depot':
         return Math.min(this.yard.depotOf(g.code), this.goalNeed(g));
       case 'job':
@@ -8824,6 +8984,8 @@ export class KingdomRoom {
       case 'repair':
       case 'tablets':
         return g.need;
+      case 'zp':
+        return g.points.length;
       case 'ruins':
         return ANCIENT.points.length;
       case 'riddles':

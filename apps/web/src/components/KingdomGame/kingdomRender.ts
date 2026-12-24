@@ -28,9 +28,10 @@ import { ancientFlies, ancientFog, ancientPieces, ancientVisible, drawAncientGua
 import { HEN_COUNT } from "./kingdomHenLayout";
 import { HOUSE_WINDOW, buildingFx, forgeSprite, hasLeveled, houseSprite, leveledSprite, storageSprite } from "./kingdomBuildings";
 import { drawDiamondGuardian, drawEnergyCrystal, drawKeyFound, secretPieces } from "./kingdomSecret";
+import { drawIsleFloor, isleDark } from "./kingdomCastaway";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BAY, BIGPIER_SITE, SHIP, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP, TRIAL, deckToWorld } from "./kingdomMap";
+import { BAY, BIGPIER_SITE, SHIP, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, ISLE, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP, TRIAL, deckToWorld } from "./kingdomMap";
 import { MS } from "./campaign/block2";
 import {
   bakerySprite,
@@ -646,9 +647,12 @@ export class KingdomRenderer {
     const c = this.ctx;
     const z = this.zoom;
     const def = INTERIORS[world.myZone];
-    c.fillStyle = "#050506";
-    c.fillRect(0, 0, this.W, this.H);
-    drawMineFloor(c, this.pointer, z, world, def, now);
+    if (def.id === ISLE.zone) drawIsleFloor(c, this.pointer, z, world, def, now, this.W, this.H);
+    else {
+      c.fillStyle = "#050506";
+      c.fillRect(0, 0, this.W, this.H);
+      drawMineFloor(c, this.pointer, z, world, def, now);
+    }
     const pcs = zonePieces(world, def);
     this.zonePcs = pcs;
     this.cn = 0;
@@ -713,7 +717,7 @@ export class KingdomRenderer {
       const q = this.scrPt(b.x, b.y);
       holes.push({ X: q.X, Y: q.Y - (b.type >= 3 ? 93 * z : 0), r: b.type >= 3 ? 145 : 70, k: b.type >= 3 ? 0.84 : 0.55 });
     }
-    this.mineDark.draw(c, this.W, this.H, this.dpr, z, def.dark, holes);
+    this.mineDark.draw(c, this.W, this.H, this.dpr, z, def.id === ISLE.zone ? isleDark(world, def) : def.dark, holes);
     for (const l of lights) {
       if (!l.tint) continue;
       const q = this.scrPt(l.x, l.y);

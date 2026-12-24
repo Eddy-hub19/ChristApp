@@ -303,6 +303,7 @@ export type GoalDef =
   | { kind: "crown" }
   /** Блок 2 (глава 10): сюжетная веха, этап корабля, изготовлено на верфи, содержимое трюма (зеркало сервера). */
   | { kind: "ms"; id: number }
+  | { kind: "zp"; zone: number; points: readonly number[] }
   | { kind: "ship"; stage: number }
   | { kind: "craft"; code: string; need: number }
   | { kind: "hold"; code: string; need: number };
@@ -1824,6 +1825,12 @@ export const DIALOGS: readonly DialogDef[] = [
   { id: 13, key: "ancientFinale", speaker: "traveler", lines: 5 },
   { id: 14, key: "farewell", speaker: "traveler", lines: 4 },
   { id: 15, key: "horizon", speaker: "traveler", lines: 4 },
+  /** Глава 41: шторм разбил корабль, королевство выброшено на остров. */
+  { id: 16, key: 'isleStorm', speaker: 'traveler', lines: 4 },
+  /** Глава 42: лагерь выживших найден. */
+  { id: 17, key: 'isleCamp', speaker: 'traveler', lines: 4 },
+  /** Глава 50: сигнал замечен, плот готов. */
+  { id: 18, key: 'isleRescue', speaker: 'traveler', lines: 4 },
 ];
 export const DIALOG_MAX = 30;
 export const DIALOG_TRAVELER = 0;
@@ -1875,6 +1882,8 @@ export interface InteriorDef {
   parent?: number;
 }
 export const INTERIOR_MAX = 8;
+/** Остров потерпевших (зеркало ISLE сервера). */
+export const ISLE = { zone: 4, x: 11300, storm: 16, first: 41, last: 50, raft: 29, beacons: [23, 21, 24, 22] as readonly number[] } as const;
 export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
 export const TEMPLE_ZONE = 1;
 export const INTERIORS: readonly InteriorDef[] = [
@@ -2025,6 +2034,62 @@ export const INTERIORS: readonly InteriorDef[] = [
     ],
     light: 230,
     dark: 0.6,
+    reach: 30,
+  },
+  {
+    // Глава 11 «Кораблекрушение» (41-50): зеркало сервера.
+    id: 4,
+    key: 'isle',
+    chapter: 41,
+    entrance: { x: -9000, y: -9000, r: 0, out: { x: -130, y: 2300 } },
+    spawn: { x: 11440, y: 840 },
+    exit: { x: 14150, y: 1150, r: 60 },
+    sections: [
+      { id: 0, walk: [{ x0: 11400, y0: 700, x1: 11780, y1: 980 }], open: null, checkpoint: { x: 11440, y: 840 }, reverb: 0.1 },
+      { id: 1, walk: [{ x0: 11760, y0: 780, x1: 12180, y1: 1000 }], open: { kind: 'inspect', point: 2 }, checkpoint: { x: 11800, y: 880 }, reverb: 0.1 },
+      { id: 2, walk: [{ x0: 12160, y0: 860, x1: 12420, y1: 1260 }], open: { kind: 'inspect', point: 5 }, checkpoint: { x: 12200, y: 920 }, reverb: 0.1 },
+      { id: 3, walk: [{ x0: 12300, y0: 1240, x1: 12720, y1: 1480 }], open: { kind: 'inspect', point: 8 }, checkpoint: { x: 12340, y: 1300 }, reverb: 0.7 },
+      { id: 4, walk: [{ x0: 12700, y0: 1300, x1: 13000, y1: 1540 }], open: { kind: 'inspect', point: 11 }, checkpoint: { x: 12740, y: 1400 }, reverb: 0.8 },
+      { id: 5, walk: [{ x0: 12980, y0: 1060, x1: 13300, y1: 1500 }], open: { kind: 'inspect', point: 14 }, checkpoint: { x: 13020, y: 1400 }, reverb: 0.2 },
+      { id: 6, walk: [{ x0: 13020, y0: 820, x1: 13440, y1: 1100 }], open: { kind: 'inspect', point: 17 }, checkpoint: { x: 13080, y: 1040 }, reverb: 0.3 },
+      { id: 7, walk: [{ x0: 13420, y0: 860, x1: 13780, y1: 1100 }], open: { kind: 'inspect', point: 20 }, checkpoint: { x: 13460, y: 980 }, reverb: 0.1 },
+      { id: 8, walk: [{ x0: 13760, y0: 680, x1: 14060, y1: 1040 }], open: { kind: 'inspect', point: 24 }, checkpoint: { x: 13800, y: 900 }, reverb: 0.1 },
+      { id: 9, walk: [{ x0: 13940, y0: 1000, x1: 14280, y1: 1280 }], open: { kind: 'inspect', point: 27 }, checkpoint: { x: 13990, y: 1100 }, reverb: 0.1 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 11500, y: 800, r: 70, kind: 'wreck' },
+      { id: 1, section: 0, x: 11600, y: 910, r: 70, kind: 'crate' },
+      { id: 2, section: 0, x: 11720, y: 780, r: 70, kind: 'fire' },
+      { id: 3, section: 1, x: 11860, y: 850, r: 70, kind: 'tracks' },
+      { id: 4, section: 1, x: 11990, y: 920, r: 70, kind: 'journal' },
+      { id: 5, section: 1, x: 12120, y: 860, r: 70, kind: 'camp' },
+      { id: 6, section: 2, x: 12230, y: 960, r: 70, kind: 'spring' },
+      { id: 7, section: 2, x: 12320, y: 1070, r: 70, kind: 'vines' },
+      { id: 8, section: 2, x: 12340, y: 1210, r: 70, kind: 'rock' },
+      { id: 9, section: 3, x: 12400, y: 1310, r: 70, kind: 'claws' },
+      { id: 10, section: 3, x: 12520, y: 1390, r: 70, kind: 'shell' },
+      { id: 11, section: 3, x: 12660, y: 1330, r: 70, kind: 'lever' },
+      { id: 12, section: 4, x: 12770, y: 1400, r: 70, kind: 'tide' },
+      { id: 13, section: 4, x: 12880, y: 1480, r: 70, kind: 'idol' },
+      { id: 14, section: 4, x: 12950, y: 1390, r: 70, kind: 'chest' },
+      { id: 15, section: 5, x: 13140, y: 1300, r: 70, kind: 'nest' },
+      { id: 16, section: 5, x: 13220, y: 1150, r: 70, kind: 'pearl' },
+      { id: 17, section: 5, x: 13060, y: 1110, r: 70, kind: 'lever' },
+      { id: 18, section: 6, x: 13100, y: 930, r: 70, kind: 'stairs' },
+      { id: 19, section: 6, x: 13240, y: 880, r: 70, kind: 'lens' },
+      { id: 20, section: 6, x: 13380, y: 960, r: 70, kind: 'lamp' },
+      { id: 21, section: 7, x: 13480, y: 900, r: 60, kind: 'beacon' },
+      { id: 22, section: 7, x: 13570, y: 1020, r: 60, kind: 'beacon' },
+      { id: 23, section: 7, x: 13670, y: 920, r: 60, kind: 'beacon' },
+      { id: 24, section: 7, x: 13740, y: 1040, r: 60, kind: 'beacon' },
+      { id: 25, section: 8, x: 13880, y: 800, r: 70, kind: 'watch' },
+      { id: 26, section: 8, x: 13990, y: 920, r: 70, kind: 'dawn' },
+      { id: 27, section: 8, x: 13820, y: 960, r: 70, kind: 'banner' },
+      { id: 28, section: 9, x: 14040, y: 1100, r: 70, kind: 'signal' },
+      { id: 29, section: 9, x: 14200, y: 1190, r: 70, kind: 'raft' },
+    ],
+    light: 260,
+    dark: 0.12,
     reach: 30,
   },
 ];

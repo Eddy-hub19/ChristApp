@@ -3771,7 +3771,8 @@
       "beastDown4": "The Diamond Guardian shatters into crystal dust.",
       "diamondPhase2": "Destroy the three energy crystals to break the barrier!",
       "diamondPhase3": "The sanctuary cracks! Watch the floor and falling rocks.",
-      "sanctumEnter": "You step into the sanctuary. Blue light hums in the stone."
+      "sanctumEnter": "You step into the sanctuary. Blue light hums in the stone.",
+      "isleEnter": "The storm cast you onto an unknown shore."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3853,7 +3854,8 @@
         "7": { "title": "March on the Fox Fortress", "desc": "The kingdom reborn, the forest master, the fortress and the Fox King." },
         "8": { "title": "The Golden Age", "desc": "The Great Town Hall and a golden vein in the mountain mine." },
         "9": { "title": "Secret of the Ancients", "desc": "Feathered neighbours, traces of the vanished and the temple awakens." },
-        "10": { "title": "Beyond the Horizon", "desc": "The ancient archive, a map of unknown lands, a harbour, a great ship and the first voyage beyond the horizon." }
+        "10": { "title": "Beyond the Horizon", "desc": "The ancient archive, a map of unknown lands, a harbour, a great ship and the first voyage beyond the horizon." },
+        "11": {"title": "Shipwreck", "desc": "A storm wrecks the ship. Stranded on an island, survive, find the castaways, light the lighthouse and signal for rescue."}
       },
       "list": {
         "1": {
@@ -4009,7 +4011,17 @@
         "40": {
           "title": "Beyond the Horizon",
           "goal": "Sail through the horizon gate and set out to sea."
-        }
+        },
+        "41": {"title": "The Storm", "goal": "Set out to sea, survive the storm, search the wreck and light a fire on the beach."},
+        "42": {"title": "Castaways", "goal": "Follow the tracks and find the survivors’ camp."},
+        "43": {"title": "Fresh Water", "goal": "Find the spring and clear the way to the cave."},
+        "44": {"title": "Claws in the Dark", "goal": "Follow the claw marks into the cave and open the sluice."},
+        "45": {"title": "Cave of the Tide", "goal": "Decipher the tide idols and open the chest with the lens."},
+        "46": {"title": "King of the Crabs", "goal": "Defeat the crab brood, take the pearl and open the way to the lighthouse."},
+        "47": {"title": "The Lighthouse", "goal": "Climb the lighthouse, set the lens and light the lamp."},
+        "48": {"title": "Signal Fires", "goal": "Light the four beacons in the order the keeper left."},
+        "49": {"title": "Night on the Island", "goal": "Hold the night watch against three waves, wait for dawn and raise the banner."},
+        "50": {"title": "Rescue", "goal": "Light the signal fire and board the raft when the ship comes."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4162,7 +4174,31 @@
       "ms12": "Repair the frayed rope",
       "ms13": "Gather for the farewell evening",
       "ms14": "Sail through the horizon gate",
-      "ms15": "Set out beyond the horizon"
+      "ms15": "Set out beyond the horizon",
+      "zp4_0": "Search the wreck and the crate",
+      "zp4_2": "Light a fire on the beach",
+      "zp4_3": "Find tracks on the sand",
+      "zp4_4": "Read the survivor’s journal",
+      "zp4_5": "Find the survivors’ camp",
+      "zp4_6": "Find the fresh spring",
+      "zp4_7": "Clear the way to the cave",
+      "zp4_9": "Follow the claw marks",
+      "zp4_11": "Open the sluice",
+      "zp4_12": "Decipher the tide idols",
+      "zp4_14": "Open the chest with the lens",
+      "zp4_15": "Defeat the crab brood",
+      "zp4_16": "Take the pearl",
+      "zp4_17": "Open the way to the lighthouse",
+      "zp4_18": "Climb the lighthouse stairs",
+      "zp4_19": "Set the lens",
+      "zp4_20": "Light the lighthouse lamp",
+      "zp4_21": "Light the beacons in order",
+      "zp4_25": "Hold the night watch",
+      "zp4_26": "Wait for dawn",
+      "zp4_27": "Raise the banner",
+      "zp4_28": "Light the signal fire",
+      "zp4_29": "Board the raft",
+      "ms16": "Set out to sea"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4278,7 +4314,31 @@
       "ms12": "Press “Repair” once more for the second fault.",
       "ms13": "With the hold stocked, stand by the pier and press “Farewell evening”. It begins when everyone in the game is ready.",
       "ms14": "Cast off and steer the ship to the glowing gate at the far end of the bay.",
-      "ms15": "Watch the departure together: the scene plays on its own."
+      "ms15": "Watch the departure together: the scene plays on its own.",
+      "zp4_0": "Walk to the glowing marks on the beach and press Inspect.",
+      "zp4_2": "Flint and dry wood lie by the dune. The fire opens the way inland.",
+      "zp4_3": "The tracks lead east through the palms.",
+      "zp4_4": "It lies in the half-collapsed hut by the trail.",
+      "zp4_5": "Follow the smoke at the end of the trail.",
+      "zp4_6": "Look in the green cove south of the camp.",
+      "zp4_7": "Cut the vines and move the boulder that blocks the shore path.",
+      "zp4_9": "Inspect the marks and the shell at the cave mouth.",
+      "zp4_11": "A rusty lever at the end of the passage lets the sea out.",
+      "zp4_12": "Inspect the tide pool and the idol: they show when the water leaves.",
+      "zp4_14": "The chest stands at the far end of the cave.",
+      "zp4_15": "Inspect the nest and fight off the crabs that rush out. Stay together and use a shield.",
+      "zp4_16": "When the nest falls quiet, the pearl can be taken.",
+      "zp4_17": "The stone door lever is on the cliff above the nest.",
+      "zp4_18": "The keeper’s stairs are at the foot of the tower.",
+      "zp4_19": "The lens from the chest goes into the lantern room.",
+      "zp4_20": "Without light the ships will not see you.",
+      "zp4_21": "The keeper’s note: gold, red, green, blue. A wrong beacon puts every fire out.",
+      "zp4_25": "Inspect the watch post: three waves of crabs will come. Stay near the fire.",
+      "zp4_26": "When the last crab falls, look east.",
+      "zp4_27": "A red banner on the ridge can be seen from afar.",
+      "zp4_28": "In the rescue bay stack the driftwood and set it alight.",
+      "zp4_29": "When sails appear on the horizon, inspect the raft and press Exit.",
+      "ms16": "Cast off and take the ship out of the bay. The ship will not go anywhere, but the weather is already turning."
     },
     "expedition": {
       "title": "Expedition",
@@ -4502,7 +4562,10 @@
         "2": "Then the wind turned, and the ship brought you back to the pier at first light.",
         "3": "Your kingdom is yours to tend as before. The ship waits at the pier whenever you want to sail.",
         "4": "The next voyage is not far off. Rest well: the horizon is not going anywhere."
-      }
+      },
+      "isleStorm": {"name": "Kingdom", "1": "A wave lifted the ship and hurled it onto the reef. Everything cracked and drowned in foam.", "2": "You came to on wet sand. The wreck of the “Horizon” lay beside you and the sky still rumbled.", "3": "The ship is gone. But you are alive, and while you live the island can be crossed.", "4": "Search the wreck, find the flint and light a fire. Then look for the others."},
+      "isleCamp": {"name": "Traveler", "1": "You found a camp! People were here: this fire burned only a few days ago.", "2": "The note says the survivors went to the lighthouse on the hill. It once guarded this reef.", "3": "If it is lit, ships will see the island. But the road leads through caves, and crabs rule them.", "4": "Look after each other. We press on while this fire still burns."},
+      "isleRescue": {"name": "Traveler", "1": "The signal is answered! There are sails on the horizon and they head for the island.", "2": "You see a boat lowered from the ship. This island is no longer empty.", "3": "The raft is ready. When you want to sail, go to the edge and press Exit.", "4": "But do you hear that? Other voices already sing in the night wind. There are more lands beyond the sea."}
     },
     "interior": {
       "mine": {
@@ -4566,7 +4629,8 @@
         "point5": "A sealed chest. Inside is a map of unknown lands.",
         "section0": "Secret archive",
         "section1": "Inner hall"
-      }
+      },
+      "isle": {"point0": "The hull is smashed on the reef. A name is still legible on a plank: “Horizon”.", "point1": "A crate of supplies washed ashore: biscuits, rope and a flint.", "point2": "You strike a spark. The fire catches and its smoke can be seen far away. The trail inland is open.", "point3": "Fresh hoof prints lead east. Someone survived.", "point4": "The journal: “Day 9. Water at the south cove. Do not go to the cave at night: something is scratching in there.”", "point5": "The survivors’ camp: a dead fire, tents and a note: “Gone to the lighthouse. Wait for us.”", "point6": "A spring of clean fresh water. You can drink and fill the flasks.", "point7": "You cut the vines and move the boulder. The way to the cave is clear.", "point8": "The trail ends at a cliff. Beyond it is only the tide sluice grate.", "point9": "Deep gouges of claws in the stone. This is no land beast.", "point10": "A huge shell, empty and strong. Crabs live here.", "point11": "You turn the rusty lever: the sluice opens, the water drains and the passage is clear.", "point12": "A tide pool with marks on its wall. The water leaves every half hour.", "point13": "The tide idol points to the far corner of the cave, where the water never rises.", "point14": "The chest holds a huge glass lens: part of the lighthouse. The lid reads: “Keep the light.”", "point15": "A giant crab’s nest. A brood rushes out from under the stones and the fight begins.", "point16": "A pearl the size of an apple, glowing from within. The brood is defeated.", "point17": "You pull the lever: the stone door slides into the cliff and the lighthouse stands before you.", "point18": "The keeper’s spiral stairs. The steps creak but hold.", "point19": "You set the lens in the lantern room. The glass is clear: the light will carry far.", "point20": "The lighthouse lamp flares up. The beam crosses the sea and cuts the dark.", "point21": "A fire flares up. The others must burn in the right order.", "point22": "A fire flares up. The others must burn in the right order.", "point23": "A fire flares up. The others must burn in the right order.", "point24": "All four fires burn. A pillar of light rises over the sea.", "point25": "The night watch: crabs crawl out of the surf. Keep the fire and stay together.", "point26": "Dawn. The sea is pink and gulls fill the sky. The night is behind you.", "point27": "The red banner flies on the ridge. It can be seen for many miles.", "point28": "The signal fire burns bright. Sails appear on the horizon.", "point29": "The raft is ready. Go to the edge and press Exit when you are ready to sail.", "section0": "Wreck beach", "section1": "Palm trail", "section2": "Green cove", "section3": "Claw cave", "section4": "Tide cave", "section5": "Crab nest", "section6": "Lighthouse hill", "section7": "Beacon ridge", "section8": "Night cliffs", "section9": "Rescue bay"}
     },
     "storyDialog": {
       "title": "Conversation",
