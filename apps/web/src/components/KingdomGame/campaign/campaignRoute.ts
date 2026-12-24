@@ -6,6 +6,7 @@
  * Чистая математика без DOM; результат кэшируется и покрыт тестами. Для новых глав ничего менять не нужно: достаточно записи в CHAPTER_PLACES.
  */
 import { LANDINGS, PIER, FOX_PIER, SITES, SOLID_RADIUS, TERRITORIES, landingGeom } from "../kingdomMap";
+import { ARCS } from "./campaignArcs";
 import { BRIDGE_CROSSINGS, CHAPTER_PLACES, SEA_LINKS, iso, placeOf, type G, type Pt } from "./campaignConfig";
 
 export type PartKind = "land" | "sea";
@@ -335,6 +336,24 @@ export function routeSegments(): readonly RouteSegment[] {
     for (let c = 1; c < CHAPTER_PLACES.length; c++) routeCache.push(routeBetween(c, c + 1));
   }
   return routeCache;
+}
+
+let arcCache: RouteSegment[] | null = null;
+/**
+ * Маршрут для показа на карте: одна дорога на каждый переход между соседними большими главами (от места одной до места следующей).
+ * Золотой он становится, когда большая глава, из которой выходит, пройдена (`from` = её последняя подглава).
+ * Игровой мир, расчёт мест без деревьев и движение овечки идут по `routeSegments` (подглава за подглавой) и не меняются.
+ */
+export function arcRouteSegments(): readonly RouteSegment[] {
+  if (!arcCache) {
+    arcCache = [];
+    for (let i = 0; i + 1 < ARCS.length; i++) {
+      const a = ARCS[i];
+      const seg = routeBetween(a.anchor, ARCS[i + 1].anchor);
+      arcCache.push({ ...seg, id: `arc-${a.n}`, from: a.to });
+    }
+  }
+  return arcCache;
 }
 
 /** Точка на отрезке по доле длины (для движения овечек вдоль дороги). */

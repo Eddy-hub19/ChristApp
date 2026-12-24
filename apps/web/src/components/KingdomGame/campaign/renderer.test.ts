@@ -124,9 +124,10 @@ describe("отрисовка карты всех глав (пустой canvas)"
 
   it("анимация золота и тумана идёт при смене главы и заканчивается", () => {
     const r = makeRenderer();
-    r.setState(st(5, { reduced: false }));
-    r.draw(centerOn(view, 0, 0, 0.3), 0);
+    // золото на карте идёт по дорогам между большими главами: 6 -> 7 - граница главы 2 и 3
     r.setState(st(6, { reduced: false }));
+    r.draw(centerOn(view, 0, 0, 0.3), 0);
+    r.setState(st(7, { reduced: false }));
     expect(r.animating).toBe(true);
     for (let t = 0; t < 8000; t += 100) r.draw(centerOn(view, 0, 0, 0.3), t);
     expect(r.animating).toBe(false);

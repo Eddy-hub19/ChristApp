@@ -3426,7 +3426,7 @@
   "kingdom": {
     "guide": {
       "title": "How to play",
-      "purpose": "Build a kingdom and protect your flock from wolves. Complete the current chapter’s goals to unlock new lands and buildings.",
+      "purpose": "Build a kingdom and protect your flock from wolves. Complete the current subchapter’s goals to unlock new lands and buildings.",
       "move": {
         "title": "Move around",
         "text": "On mobile, touch and drag on the game field to use the joystick. On a computer, use WASD or the arrow keys."
@@ -3479,20 +3479,20 @@
     "reconnecting": "Connection lost, reconnecting…",
     "chooseSheep": "Your sheep",
     "lobby": {
-      "chaptersAll": "{total} of {total} chapters",
+      "chaptersAll": "{arcs} of {arcs} chapters",
       "create": "New kingdom",
       "continue": "Continue",
       "withPartner": "with {name}",
       "alone": "waiting for a friend",
-      "chapter": "chapter {n}",
+      "chapter": "subchapter {n}",
       "codePlaceholder": "Friend's code",
       "join": "Join",
       "yourKingdoms": "My kingdoms",
       "empty": "No kingdoms yet. Create your first!",
       "menu": "Menu",
       "defaultName": "Kingdom {code}",
-      "chapterOf": "chapter {n} of {total}",
-      "campaignDone": "All available chapters completed: 30 of 30",
+      "chapterOf": "Chapter {arc} of {arcs} · subchapter {n}",
+      "campaignDone": "All available chapters completed",
       "limit": "Limit reached: {n} kingdoms. Delete one you no longer need.",
       "playTime": "Play time: {time}",
       "playTimeSince": "Play time since the update: {time}",
@@ -3595,12 +3595,12 @@
     "toast": {
       "houseBuilt": "House built!",
       "storageBuilt": "Storage built: bigger backpack!",
-      "chapterDone": "Chapter {n} complete!",
+      "chapterDone": "Subchapter {n} complete!",
       "bite": "A wolf bit you! Some cargo was lost",
       "wolfDown": "Wolf defeated!",
       "partnerIn": "{name} joined the kingdom",
       "partnerOut": "Your friend left, the kingdom waits",
-      "reward": "Chapter reward: +{n} rubies",
+      "reward": "Subchapter reward: +{n} rubies",
       "reconnected": "Connection restored",
       "upgraded": "{name}: level {level}",
       "territory": "New territory unlocked!",
@@ -3724,21 +3724,27 @@
     "chapters": {
       "map": {
         "aria": "Kingdom story map",
-        "chaptersDone": "{done} of {total} complete",
+        "chaptersDone": "Chapters: {done}/{total}",
+        "subsProg": "Subchapters: {done}/{total}",
         "withPartner": "With {name}",
         "alone": "Waiting for a partner",
         "solo": "Solo kingdom",
         "room": "Kingdom",
-        "recenter": "Go to current chapter",
+        "recenter": "Go to current subchapter",
         "collapse": "Collapse panel",
         "expand": "Expand panel",
-        "chapterN": "Chapter {n}",
+        "chapterN": "Subchapter {n}",
+        "arcN": "Chapter {n}",
+        "arcUnlock": "Opens after you finish chapter {n}",
+        "subDone": "{done} of {total} subchapters",
+        "subs": "Subchapters",
+        "subN": "Subchapter {n}",
         "status": {
           "done": "Completed",
-          "current": "Current chapter",
+          "current": "Current",
           "closed": "Locked"
         },
-        "unlock": "Opens after you finish chapter {n}",
+        "unlock": "Opens after you finish subchapter {n}",
         "tasks": "Tasks",
         "wins": "Victories",
         "built": "Built",
@@ -3747,7 +3753,7 @@
         "continue": "Continue game",
         "noProgress": "Task progress is shown in the game.",
         "frontier": "The road continues",
-        "frontierText": "You are on chapter {n}: {name}. The road leads across the sea: new territories will appear on the map later.",
+        "frontierText": "You are on subchapter {n}: {name}. The road leads across the sea: new territories will appear on the map later.",
         "finishedTitle": "Campaign complete",
         "finishedText": "All available chapters are complete. New territories will appear on the map later.",
         "overview": "Whole map",
@@ -3774,6 +3780,17 @@
       "teaser16Goal": "Something happened after the battle… find the missing residents",
       "soon": "Soon",
       "after": "More chapters are coming soon. Meanwhile keep growing the kingdom.",
+      "arcs": {
+        "1": { "title": "Founding the Kingdom", "desc": "The first houses, sawmill, farm and forge: the flock settles new lands." },
+        "2": { "title": "The Wolf Threat", "desc": "Towers, shared defence and the battle for the castle." },
+        "3": { "title": "The Flock Flourishes", "desc": "The fruit island, a growing family, the market and master toolmakers." },
+        "4": { "title": "The Missing Sheep", "desc": "Kidnappers, guards, the night siege and the cursed flock." },
+        "5": { "title": "On the Fox Trail", "desc": "A silent kingdom, tracks by the river and the first sea voyage." },
+        "6": { "title": "Fox Island", "desc": "An unfamiliar shore, the fox market and the rescue of the captives." },
+        "7": { "title": "March on the Fox Fortress", "desc": "The kingdom reborn, the forest master, the fortress and the Fox King." },
+        "8": { "title": "The Golden Age", "desc": "The Great Town Hall and a golden vein in the mountain mine." },
+        "9": { "title": "Secret of the Ancients", "desc": "Feathered neighbours, traces of the vanished and the temple awakens." }
+      },
       "list": {
         "1": {
           "title": "A New Beginning",
@@ -3896,8 +3913,8 @@
           "goal": "Explore the underground temple and discover what the ancients left behind."
         }
       },
-      "goals": "Chapter tasks",
-      "locked": "Unlocks after the previous chapter",
+      "goals": "Subchapter tasks",
+      "locked": "Unlocks after the previous subchapter",
       "doneMark": "Completed"
     },
     "og": {
@@ -4105,8 +4122,9 @@
       "crown": "Look for the crown at the altar after the fight."
     },
     "done": {
-      "allChapters": "All available chapters complete: {n} of {n}",
-      "title": "Chapter {n} complete!",
+      "allChapters": "All available chapters complete: {arcs} of {arcs} ({subs} of {subs} subchapters)",
+      "title": "Subchapter {n} complete!",
+      "arcDone": "Chapter {n} “{title}” complete!",
       "reward": "Reward",
       "continue": "Continue",
       "newLand": "New territory",
@@ -4115,13 +4133,14 @@
       "story15": "While you fought, foxes raided the kingdom and shipped every resident off to their island. You return to silence.",
       "soonText": "To be continued: new chapters arrive in the next updates.",
       "campaignTitle": "Victory!",
-      "campaignText": "All available chapters completed: 30 of 30",
-      "next": "Chapter {n} unlocked: {name}",
-      "claimed": "Reward for this chapter was already claimed",
+      "campaignText": "All available chapters completed: {arcs} of {arcs} ({subs} of {subs} subchapters)",
+      "next": "Subchapter {n} unlocked: {name}",
+      "claimed": "Reward for this subchapter was already claimed",
       "victoryContinue": "Continue development",
       "statsTitle": "Kingdom stats",
       "stat": {
         "chapters": "Chapters",
+        "subchapters": "Subchapters",
         "residents": "Residents",
         "guards": "Guards",
         "buildings": "Buildings",
@@ -4158,7 +4177,7 @@
       "close": "Close"
     },
     "campaign": "All current chapters complete",
-    "allDone": "All available chapters completed: 30 of 30",
+    "allDone": "All available chapters completed",
     "allDoneSub": "You finished all chapters. Build, upgrade, trade and defend the flock; new chapters will come later.",
     "mode": {
       "solo": "Solo",
@@ -4754,7 +4773,7 @@
       "farmInfo": "Grows food",
       "bakeryInfo": "Bakes food",
       "towerStats": "Damage {dmg}, range {range}",
-      "campaign": "Chapter {n} of {total}",
+      "campaign": "Chapter {arc} · subchapter {n}",
       "kills": "Wolves defeated: {n}",
       "adults": "Adults: {n}",
       "kids": "Little sheep: {n}",

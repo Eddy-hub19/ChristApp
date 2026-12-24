@@ -78,7 +78,7 @@ $sea: #12303f;
 
 .prog {
   flex: none;
-  width: min(36vw, 150px);
+  width: min(40vw, 170px);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -89,6 +89,13 @@ $sea: #12303f;
     font-weight: 700;
     color: $gold;
     white-space: nowrap;
+  }
+  small {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.72);
+    white-space: nowrap;
+    margin-top: -3px;
   }
 }
 .bar {
@@ -155,9 +162,9 @@ $sea: #12303f;
 
 .node {
   position: absolute;
-  width: 50px;
-  height: 50px;
-  margin: -25px 0 0 -25px;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
   padding: 0;
   border: 0;
   background: none;
@@ -184,12 +191,12 @@ $sea: #12303f;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font-size: 20px;
+  font-size: 15px;
   font-weight: 900;
   color: #fff;
   background: radial-gradient(circle at 35% 28%, #5fd06a, #1f8a3c 70%);
-  border: 3px solid #e9fbe9;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  border: 2px solid #e9fbe9;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.5);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 .cap {
@@ -197,10 +204,10 @@ $sea: #12303f;
   left: 50%;
   top: calc(100% + 6px);
   transform: translateX(-50%);
-  max-width: 210px;
-  padding: 2px 9px;
+  max-width: 190px;
+  padding: 1px 8px;
   border-radius: 99px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
@@ -216,14 +223,14 @@ $sea: #12303f;
   position: absolute;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
-  border: 2px solid #fff;
+  border: 1.5px solid #fff;
 }
 .tick {
-  right: -6px;
-  top: -6px;
+  right: -5px;
+  top: -5px;
   background: #22a447;
   color: #fff;
 }
@@ -234,18 +241,18 @@ $sea: #12303f;
   color: #5a3a00;
 }
 .lock {
-  right: -6px;
-  top: -6px;
+  right: -5px;
+  top: -5px;
   background: #4a5568;
   color: #e5e9f0;
 }
 
 .current .medal {
   background: radial-gradient(circle at 35% 28%, #ffe28a, $gold 55%, $gold-deep);
-  border: 3px solid #fff4c9;
+  border: 2px solid #fff4c9;
   color: #4a2f00;
   text-shadow: none;
-  box-shadow: 0 0 0 4px rgba(245, 197, 66, 0.35), 0 0 22px 6px rgba(245, 197, 66, 0.7), 0 4px 12px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.35), 0 0 9px 2px rgba(245, 197, 66, 0.5), 0 2px 7px rgba(0, 0, 0, 0.5);
   animation: pulse 1.9s ease-in-out infinite;
 }
 .locked .medal {
@@ -271,7 +278,7 @@ $sea: #12303f;
 @keyframes pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 4px rgba(245, 197, 66, 0.35), 0 0 18px 4px rgba(245, 197, 66, 0.55), 0 4px 12px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.35), 0 0 8px 1px rgba(245, 197, 66, 0.4), 0 2px 7px rgba(0, 0, 0, 0.5);
   }
   50% {
     box-shadow: 0 0 0 8px rgba(245, 197, 66, 0.2), 0 0 30px 10px rgba(245, 197, 66, 0.85), 0 4px 12px rgba(0, 0, 0, 0.55);
@@ -674,4 +681,106 @@ $sea: #12303f;
 .secretSanctumDone {
   border-color: #ffe078;
   color: #ffe078;
+}
+
+/* ---------- большие главы ---------- */
+.arcProg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 2px;
+  font-size: 12.5px;
+
+  .bar {
+    flex: 1;
+    width: auto;
+  }
+}
+.subList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.subItem {
+  border-radius: 10px;
+}
+.subRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+  &:not(:disabled):hover {
+    background: rgba(255, 255, 255, 0.07);
+  }
+  small {
+    flex: none;
+    font-size: 11px;
+    font-weight: 700;
+  }
+}
+.subMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+}
+.sub_done .subMark {
+  background: #1f8a3c;
+  border-color: #e9fbe9;
+  color: #fff;
+}
+.sub_current .subMark {
+  background: $gold;
+  border-color: #fff4c9;
+  color: #4a2f00;
+}
+.subDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.subName {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.subNum {
+  display: inline-block;
+  min-width: 1.6em;
+  opacity: 0.55;
+  font-weight: 800;
+}
+.subBody {
+  padding: 0 6px 8px 32px;
+
+  h4 {
+    margin: 10px 0 4px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.6;
+  }
 }

@@ -199,6 +199,30 @@ export default function KingdomPerfHarness() {
         g.drawImage(L.cv, 0, 0);
         return c.toDataURL("image/png");
       },
+      /** Открыть и закрыть карту кампании n раз подряд: куча и число созданных canvas после каждого цикла (проверка утечек). */
+      async cycleCampaign(n: number, cur: number): Promise<{ heap: (number | null)[]; canvases: number[] }> {
+        cancelAnimationFrame(raf);
+        const heaps: (number | null)[] = [];
+        const made: number[] = [];
+        const view = { w: window.innerWidth, h: window.innerHeight };
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        counting = true;
+        canvasesCreated = 0;
+        for (let i = 0; i < n; i++) {
+          const c = new CampaignWorldRenderer(cv);
+          c.resize(view.w, view.h, dpr);
+          c.setState({ seed: 1234, cur, snapshot: null, solo: false, reduced: false, fx: 2 });
+          const f = cameraOf(cur);
+          for (let k = 0; k < 40; k++) c.draw(centerOn(view, f.focus.x + Math.sin(k / 6) * 300, f.focus.y, f.zoom, 0.5), 1000 + i * 1000 + k * 16.6667);
+          c.dispose();
+          await new Promise((r) => setTimeout(r, 30));
+          (window as unknown as { gc?: () => void }).gc?.();
+          heaps.push(heap());
+          made.push(canvasesCreated);
+        }
+        counting = false;
+        return { heap: heaps, canvases: made };
+      },
       async captureCampaign(cur: number): Promise<string> {
         cancelAnimationFrame(raf);
         const c = new CampaignWorldRenderer(cv);
