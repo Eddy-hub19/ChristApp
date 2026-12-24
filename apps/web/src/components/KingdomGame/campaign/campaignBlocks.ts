@@ -58,6 +58,8 @@ export const CLIENT_BLOCKS: readonly ClientBlock[] = [
   { id: 3, first: 41, last: 50, arcs: [{ n: 11, from: 41, to: 50, anchor: 41 }], load: async () => (await import("./block3")).default() },
   // глава 12 «Королевство кроликов»: нора Варрен
   { id: 4, first: 51, last: 60, arcs: [{ n: 12, from: 51, to: 60, anchor: 51 }], load: async () => (await import("./block4")).default() },
+  // глава 13 «Проклятые болота»
+  { id: 5, first: 61, last: 70, arcs: [{ n: 13, from: 61, to: 70, anchor: 61 }], load: async () => (await import("./block5")).default() },
 ];
 
 /** Конец кампании по умолчанию (старый сервер не присылает `campaign`): только блок 1. */

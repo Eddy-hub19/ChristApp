@@ -3857,7 +3857,8 @@
         "9": { "title": "Secret of the Ancients", "desc": "Feathered neighbours, traces of the vanished and the temple awakens." },
         "10": { "title": "Beyond the Horizon", "desc": "The ancient archive, a map of unknown lands, a harbour, a great ship and the first voyage beyond the horizon." },
         "11": {"title": "Shipwreck", "desc": "A storm wrecks the ship. Stranded on an island, survive, find the castaways, light the lighthouse and signal for rescue."},
-        "12": {"title": "Kingdom of the Rabbits", "desc": "The rabbits rescue you and lead you to the underground city of Warren. A strange mold ruins their stores, and the trail leads to the cursed swamps."}
+        "12": {"title": "Kingdom of the Rabbits", "desc": "The rabbits rescue you and lead you to the underground city of Warren. A strange mold ruins their stores, and the trail leads to the cursed swamps."},
+        "13": {"title": "The Cursed Swamps", "desc": "The rabbits take you south, into the marsh. The frog folk are dying of black water, and an ancient curse runs to a tower in the heart of the swamps."}
       },
       "list": {
         "1": {
@@ -4033,7 +4034,17 @@
         "57": {"title": "The Dark Passages", "goal": "Light the torch, fight off the moldlings and plant a sprout on the cleared ground."},
         "58": {"title": "The Plot", "goal": "Find the clues and accuse the culprit."},
         "59": {"title": "The Council", "goal": "Call the council, sign the pact and hold the vote."},
-        "60": {"title": "Harvest Festival", "goal": "Step onto the festival square, share the feast and accept the queen’s gift."}
+        "60": {"title": "Harvest Festival", "goal": "Step onto the festival square, share the feast and accept the queen’s gift."},
+        "61": {"title": "Landing in the Marsh", "goal": "Moor, read the warning sign and follow the tracks."},
+        "62": {"title": "The Frog Village", "goal": "Find the village, read the diary and speak to the totem."},
+        "63": {"title": "Black Water", "goal": "Purify the spring with the Key of Clear Water and open the sluice."},
+        "64": {"title": "Wandering Lights", "goal": "Follow the lights in the right order before they go out."},
+        "65": {"title": "The Bog", "goal": "Cross the bog by the right stepping stones."},
+        "66": {"title": "Leech Hunt", "goal": "Raid the leech nest, clear the shore and open the way."},
+        "67": {"title": "The Marsh Witch", "goal": "Reach the witch’s hut and learn the potion recipe."},
+        "68": {"title": "Three Herbs", "goal": "Gather three marsh herbs for the potion."},
+        "69": {"title": "The Cursed Tower", "goal": "Read two steles and open the tower gate."},
+        "70": {"title": "Heart of the Marsh", "goal": "Defeat the spawn of the marsh heart, purify it and take the gift."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4234,7 +4245,31 @@
       "zp5_26": "Hold the vote",
       "zp5_27": "Step onto the festival stage",
       "zp5_28": "Share the harvest feast",
-      "zp5_29": "Accept the queen’s gift"
+      "zp5_29": "Accept the queen’s gift",
+      "zp6_0": "Moor at the marsh shore",
+      "zp6_1": "Find tracks on the muddy shore",
+      "zp6_2": "Read the warning sign",
+      "zp6_3": "Find the frogs’ house",
+      "zp6_4": "Read the elder’s diary",
+      "zp6_5": "Speak to the totem",
+      "zp6_6": "Find the poisoned spring",
+      "zp6_7": "Purify the spring with the key",
+      "zp6_8": "Open the sluice",
+      "zp6_10": "Follow the lights in order",
+      "zp6_13": "Cross the bog on the stones",
+      "zp6_15": "Raid the leech nest",
+      "zp6_16": "Clear the shore",
+      "zp6_17": "Open the way to the hut",
+      "zp6_18": "Knock at the witch’s hut",
+      "zp6_19": "Look into the cauldron",
+      "zp6_20": "Read the recipe",
+      "zp6_21": "Gather three herbs",
+      "zp6_24": "Read the first stele",
+      "zp6_25": "Read the second stele",
+      "zp6_26": "Open the tower gate",
+      "zp6_27": "Defeat the spawn of the marsh heart",
+      "zp6_28": "Purify the heart of the marsh",
+      "zp6_29": "Take the gift of the marsh"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4398,7 +4433,31 @@
       "zp5_26": "Three jars by the far wall: cast your lots.",
       "zp5_27": "The square is hung with bunting.",
       "zp5_28": "The long table groans with carrots.",
-      "zp5_29": "The golden chest by the edge of the stage."
+      "zp5_29": "The golden chest by the edge of the stage.",
+      "zp6_0": "The lantern on the jetty still glows.",
+      "zp6_1": "The tracks lead deeper into the marsh.",
+      "zp6_2": "The sign at the start of the trail.",
+      "zp6_3": "The door stands on stilts above the water.",
+      "zp6_4": "It lies on the doorstep.",
+      "zp6_5": "The totem stands on the village square.",
+      "zp6_6": "The water is black as ink.",
+      "zp6_7": "The Key of Clear Water fits the altar by the water.",
+      "zp6_8": "The lever releases clean water into the marsh.",
+      "zp6_10": "The far, the near, then the middle light. You have fifteen seconds.",
+      "zp6_13": "The middle, the left, then the right. A mistake starts it over.",
+      "zp6_15": "Two waves. Stay together and keep out of the water.",
+      "zp6_16": "Once the leeches are beaten, the shore can be searched.",
+      "zp6_17": "The lever lowers the bridge.",
+      "zp6_18": "The hut stands on chicken legs.",
+      "zp6_19": "The cauldron bubbles though there is no fire.",
+      "zp6_20": "A scroll on the wall. It asks for three herbs.",
+      "zp6_21": "The herbs glow on the tussocks: red, blue, yellow.",
+      "zp6_24": "A stele at the foot of the tower.",
+      "zp6_25": "The second stele stands behind the first.",
+      "zp6_26": "The gate answers to the two words.",
+      "zp6_27": "Three waves. The last fight of the chapter.",
+      "zp6_28": "The Key of Clear Water finishes the purification.",
+      "zp6_29": "The gift waits on the cleansed islet."
     },
     "expedition": {
       "title": "Expedition",
@@ -4628,7 +4687,8 @@
       "isleRescue": {"name": "Traveler", "1": "The signal is answered! There are sails on the horizon and they head for the island.", "2": "You see a boat lowered from the ship. This island is no longer empty.", "3": "The raft is ready. When you want to sail, go to the edge and press Exit.", "4": "But do you hear that? Other voices already sing in the night wind. There are more lands beyond the sea."},
       "warrenArrive": {"name": "Traveler", "1": "Rabbit sailors pulled you from the waves. Their ship runs under a sail of burdock leaf.", "2": "A shore, a tunnel, and then the gates of the underground city of Warren.", "3": "Queen Clover lives here. They say she is kind, but she is in trouble.", "4": "Let us go. Rabbits do not like late guests."},
       "warrenQueen": {"name": "Queen Clover", "1": "Welcome, travelers. You came from the sea and the mold came from the south.", "2": "It spoils our stores and quietly kills our beds. Winter is near.", "3": "Help us, and Warren will forget what debt means. We stand by those who stood by us.", "4": "Here is the seal. It opens every door of our kingdom."},
-      "warrenGift": {"name": "Traveler", "1": "The feast is over and the queen handed you the Key of Clear Water.", "2": "It purifies swamp water. Without it nobody goes south.", "3": "The mold came from there: from the cursed swamps, where a dark tower stands and something ancient lives.", "4": "The rabbits will lend you a boat. The road south to the swamps is open."}
+      "warrenGift": {"name": "Traveler", "1": "The feast is over and the queen handed you the Key of Clear Water.", "2": "It purifies swamp water. Without it nobody goes south.", "3": "The mold came from there: from the cursed swamps, where a dark tower stands and something ancient lives.", "4": "The rabbits will lend you a boat. The road south to the swamps is open."},
+      "swampArrive": {"name": "Traveler", "1": "The rabbit ship set you down on a rotten jetty and left at once: rabbits do not like marshes.", "2": "Reeds, fog and silence all around. Only water squelches under your paws.", "3": "Somewhere in the heart of the swamp stands a tower. The mold that ruined Warren came from there.", "4": "Stay together. It is easy to lose one another here."}
     },
     "interior": {
       "mine": {
@@ -4694,7 +4754,8 @@
         "section1": "Inner hall"
       },
       "isle": {"point0": "The hull is smashed on the reef. A name is still legible on a plank: “Horizon”.", "point1": "A crate of supplies washed ashore: biscuits, rope and a flint.", "point2": "You strike a spark. The fire catches and its smoke can be seen far away. The trail inland is open.", "point3": "Fresh hoof prints lead east. Someone survived.", "point4": "The journal: “Day 9. Water at the south cove. Do not go to the cave at night: something is scratching in there.”", "point5": "The survivors’ camp: a dead fire, tents and a note: “Gone to the lighthouse. Wait for us.”", "point6": "A spring of clean fresh water. You can drink and fill the flasks.", "point7": "You cut the vines and move the boulder. The way to the cave is clear.", "point8": "The trail ends at a cliff. Beyond it is only the tide sluice grate.", "point9": "Deep gouges of claws in the stone. This is no land beast.", "point10": "A huge shell, empty and strong. Crabs live here.", "point11": "You turn the rusty lever: the sluice opens, the water drains and the passage is clear.", "point12": "A tide pool with marks on its wall. The water leaves every half hour.", "point13": "The tide idol points to the far corner of the cave, where the water never rises.", "point14": "The chest holds a huge glass lens: part of the lighthouse. The lid reads: “Keep the light.”", "point15": "A giant crab’s nest. A brood rushes out from under the stones and the fight begins.", "point16": "A pearl the size of an apple, glowing from within. The brood is defeated.", "point17": "You pull the lever: the stone door slides into the cliff and the lighthouse stands before you.", "point18": "The keeper’s spiral stairs. The steps creak but hold.", "point19": "You set the lens in the lantern room. The glass is clear: the light will carry far.", "point20": "The lighthouse lamp flares up. The beam crosses the sea and cuts the dark.", "point21": "A fire flares up. The others must burn in the right order.", "point22": "A fire flares up. The others must burn in the right order.", "point23": "A fire flares up. The others must burn in the right order.", "point24": "All four fires burn. A pillar of light rises over the sea.", "point25": "The night watch: crabs crawl out of the surf. Keep the fire and stay together.", "point26": "Dawn. The sea is pink and gulls fill the sky. The night is behind you.", "point27": "The red banner flies on the ridge. It can be seen for many miles.", "point28": "The signal fire burns bright. Sails appear on the horizon.", "point29": "The raft is ready. Go to the edge and press Exit when you are ready to sail.", "section0": "Wreck beach", "section1": "Palm trail", "section2": "Green cove", "section3": "Claw cave", "section4": "Tide cave", "section5": "Crab nest", "section6": "Lighthouse hill", "section7": "Beacon ridge", "section8": "Night cliffs", "section9": "Rescue bay"},
-      "warren": {"point0": "The gates of Warren: oak doors wrapped in roots. Warm bread drifts through the crack.", "point1": "The scouts doff their caps: “The storm brought you; duty brought us. Welcome to Warren.”", "point2": "The guiding lantern flares and lights the tunnel deeper into the burrow.", "point3": "The tunnel map: hundreds of passages, but only one route to the throne is marked.", "point4": "Blue mushrooms glow where the path is true. You follow them.", "point5": "The heavy door gives way. Beyond it lies the throne room.", "point6": "Queen Clover waits on her throne. “You came in our hour of need,” she says.", "point7": "The petition: “Mold ruins our stores. Find its source before winter comes.”", "point8": "The queen hands you a seal: every vault of Warren is open to you now.", "point9": "The vaults hold thousands of carrot crates. Many smell fresh.", "point10": "Crates furred with green mold. It creeps along the boards.", "point11": "The shutters open: fresh air blows the spores away and the mold retreats.", "point12": "The first flag: red. The timer ticks, run for the next.", "point13": "The second flag: yellow. One last dash.", "point14": "The finish. The rabbits cheer: you are faster than the wind.", "point15": "The pale half moon. Its flower opens second.", "point16": "The blue crescent moon. Its flower opens first.", "point17": "The golden full moon. Its flower opens last: the beds bloom.", "point18": "The torch flares up and lights the dark passages brightly.", "point19": "The mold mound stirs: moldlings crawl out of it.", "point20": "The mold is beaten. The first green sprout pushes out of the soil.", "point21": "A trail of paw prints leads from the vault toward the southern swamps.", "point22": "A tuft of fur smeared with swamp mud. Someone went to the swamps.", "point23": "The accusation board: you name the culprit. Chief storekeeper Burdock confesses: he secretly took sacks from the swamps.", "point24": "The council is called: four rabbits sit at the long table.", "point25": "The pact is signed: Warren and your kingdom will help each other.", "point26": "The vote: unanimous! Warren marches against the mold alongside you.", "point27": "The festival stage is hung with bunting. The rabbits dance.", "point28": "The feast: carrot pie, clover salad and juice. Everybody laughs.", "point29": "The golden chest: “Key of Clear Water”. The queen says: “The mold comes from the south, from the cursed swamps. Take care.”", "section0": "Gates of Warren", "section1": "Tunnels", "section2": "Throne room", "section3": "Carrot vaults", "section4": "Racetrack", "section5": "Moon beds", "section6": "Dark passages", "section7": "Hidden chamber", "section8": "Council hall", "section9": "Festival square"}
+      "warren": {"point0": "The gates of Warren: oak doors wrapped in roots. Warm bread drifts through the crack.", "point1": "The scouts doff their caps: “The storm brought you; duty brought us. Welcome to Warren.”", "point2": "The guiding lantern flares and lights the tunnel deeper into the burrow.", "point3": "The tunnel map: hundreds of passages, but only one route to the throne is marked.", "point4": "Blue mushrooms glow where the path is true. You follow them.", "point5": "The heavy door gives way. Beyond it lies the throne room.", "point6": "Queen Clover waits on her throne. “You came in our hour of need,” she says.", "point7": "The petition: “Mold ruins our stores. Find its source before winter comes.”", "point8": "The queen hands you a seal: every vault of Warren is open to you now.", "point9": "The vaults hold thousands of carrot crates. Many smell fresh.", "point10": "Crates furred with green mold. It creeps along the boards.", "point11": "The shutters open: fresh air blows the spores away and the mold retreats.", "point12": "The first flag: red. The timer ticks, run for the next.", "point13": "The second flag: yellow. One last dash.", "point14": "The finish. The rabbits cheer: you are faster than the wind.", "point15": "The pale half moon. Its flower opens second.", "point16": "The blue crescent moon. Its flower opens first.", "point17": "The golden full moon. Its flower opens last: the beds bloom.", "point18": "The torch flares up and lights the dark passages brightly.", "point19": "The mold mound stirs: moldlings crawl out of it.", "point20": "The mold is beaten. The first green sprout pushes out of the soil.", "point21": "A trail of paw prints leads from the vault toward the southern swamps.", "point22": "A tuft of fur smeared with swamp mud. Someone went to the swamps.", "point23": "The accusation board: you name the culprit. Chief storekeeper Burdock confesses: he secretly took sacks from the swamps.", "point24": "The council is called: four rabbits sit at the long table.", "point25": "The pact is signed: Warren and your kingdom will help each other.", "point26": "The vote: unanimous! Warren marches against the mold alongside you.", "point27": "The festival stage is hung with bunting. The rabbits dance.", "point28": "The feast: carrot pie, clover salad and juice. Everybody laughs.", "point29": "The golden chest: “Key of Clear Water”. The queen says: “The mold comes from the south, from the cursed swamps. Take care.”", "section0": "Gates of Warren", "section1": "Tunnels", "section2": "Throne room", "section3": "Carrot vaults", "section4": "Racetrack", "section5": "Moon beds", "section6": "Dark passages", "section7": "Hidden chamber", "section8": "Council hall", "section9": "Festival square"},
+      "swamp": {"point0": "An old jetty. The lantern burns with a dim green light.", "point1": "Deep prints filled with black water. They lead deeper into the marsh.", "point2": "A sign: “Do not drink the water. Do not follow the lights. Do not listen to what whispers in the reeds.”", "point3": "A hut on stilts. The door is ajar, and inside it is dark and damp.", "point4": "The elder’s diary: “The water blackened after something ancient woke in the tower. The tadpoles are sick.”", "point5": "The village totem nods: “Purify the spring and we will show you the road to the tower.”", "point6": "The spring is choked with black silt. The water smells of iron and cold.", "point7": "You set the Key of Clear Water in the altar. The water brightens before your eyes.", "point8": "The sluice is open: clean water spreads across the marsh.", "point9": "A far light drifts above the reeds.", "point10": "The near light flickers: reach it before it goes out.", "point11": "The middle light flares and leads to the path.", "point12": "The left tussock sinks under your paw. No, not this one.", "point13": "The middle tussock is solid: you can step.", "point14": "The right tussock holds. The bog is behind you.", "point15": "The leech nest: black slime, wriggling clumps. They crawl out.", "point16": "The shore is clean. The leeches will not return.", "point17": "The lever creaks and the bridge lowers: the way to the witch’s hut is open.", "point18": "The hut on chicken legs turns its door to you. “Come in, do not be afraid,” a voice rasps.", "point19": "The cauldron bubbles green. A whisper rises with the steam.", "point20": "The recipe: “Three herbs: red from rot, blue from water, yellow from light. Brew at dawn.”", "point21": "Red herb grows on the most rotten tussock.", "point22": "Blue herb grows at the water’s edge.", "point23": "Yellow herb catches the last light. The recipe is ready.", "point24": "The first stele: “He who sleeps under the tower loved the marsh. We forgot it.”", "point25": "The second stele: “The Warden of the marsh swore an oath. We broke it first.”", "point26": "The tower gate answers to the two words and slowly opens.", "point27": "The heart of the marsh pulses black. Spawn come out of it.", "point28": "The heart is purified with the Key of Clear Water. The marsh sighs and brightens.", "point29": "On the islet lies the gift of the marsh: a green stone, warm as a palm.", "section0": "The jetty", "section1": "Frog village", "section2": "Black spring", "section3": "Marsh lights", "section4": "The bog", "section5": "Leech shore", "section6": "Witch’s hut", "section7": "Herb tussocks", "section8": "The cursed tower", "section9": "Heart of the marsh"}
     },
     "storyDialog": {
       "title": "Conversation",

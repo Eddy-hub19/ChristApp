@@ -66,7 +66,21 @@ const CH12: StoryZone = {
   mob: mold,
 };
 
-export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12];
+const leech: StoryMob = { hp: 6, speed: 104, aggro: 260, leash: 520, biteRange: 30, biteMs: 1050, dmg: 1 };
+
+/** Глава 13 «Проклятые болота»: блуждающие огни по порядку на время (10, 9, 11), кочки по порядку (13, 12, 14), пиявки (15), травы, башня, сердце топи (27: три волны). */
+const CH13: StoryZone = {
+  zone: 6,
+  from: 61,
+  to: 70,
+  waves: { 15: { at: 15, n: 4, nSolo: 2, rounds: 2 }, 27: { at: 27, n: 5, nSolo: 3, rounds: 3 } },
+  after: { 16: 15, 28: 27 },
+  needs: { 7: 6, 8: 7, 19: 18, 20: 19, 25: 24, 26: 25, 29: 28 },
+  orders: [{ seq: [10, 9, 11], limit: 15000 }, { seq: [13, 12, 14] }],
+  mob: leech,
+};
+
+export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13];
 
 export const storyOfZone = (zone: number): StoryZone | undefined => STORY_ZONES.find((s) => s.zone === zone);
 export const storyOfChapter = (chapter: number): StoryZone | undefined => STORY_ZONES.find((s) => chapter >= s.from && chapter <= s.to);
