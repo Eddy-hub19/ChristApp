@@ -41,7 +41,7 @@ import { useChatSplit } from "@/hooks/useChatSplit";
 import { apiFetch } from "@/lib/apiFetch";
 import { getHttpApiBase } from "@/lib/apiBase";
 
-type TabBarConfig = { labels: boolean; activeBubble: boolean; bethlehem: boolean };
+type TabBarConfig = { labels: boolean; activeBubble: boolean; bethlehem: boolean; bethlehemEndsAt?: string | null };
 const TAB_BAR_DEFAULT: TabBarConfig = { labels: true, activeBubble: false, bethlehem: false };
 const TAB_BAR_CACHE_KEY = "tabBarConfig";
 
@@ -49,7 +49,7 @@ const TAB_BAR_CACHE_KEY = "tabBarConfig";
 function readCachedTabBar(): TabBarConfig | undefined {
   try {
     const v = JSON.parse(localStorage.getItem(TAB_BAR_CACHE_KEY) ?? "null") as Partial<TabBarConfig> | null;
-    if (v && typeof v.labels === "boolean" && typeof v.activeBubble === "boolean") return { labels: v.labels, activeBubble: v.activeBubble, bethlehem: v.bethlehem === true };
+    if (v && typeof v.labels === "boolean" && typeof v.activeBubble === "boolean") return { labels: v.labels, activeBubble: v.activeBubble, bethlehem: v.bethlehem === true, bethlehemEndsAt: v.bethlehemEndsAt ?? null };
   } catch {
     /* нет кэша */
   }
@@ -62,7 +62,7 @@ async function fetchTabBarConfig(): Promise<TabBarConfig> {
   const res = await apiFetch(`${getHttpApiBase()}/app/tab-bar`, { headers: { Authorization: `Bearer ${token}` } });
   if (!res.ok) throw new Error("tab_bar_failed");
   const d = (await res.json()) as Partial<TabBarConfig>;
-  const cfg = { labels: d.labels !== false, activeBubble: d.activeBubble === true, bethlehem: d.bethlehem === true };
+  const cfg = { labels: d.labels !== false, activeBubble: d.activeBubble === true, bethlehem: d.bethlehem === true, bethlehemEndsAt: d.bethlehemEndsAt ?? null };
   try {
     localStorage.setItem(TAB_BAR_CACHE_KEY, JSON.stringify(cfg));
   } catch {

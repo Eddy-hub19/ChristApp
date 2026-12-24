@@ -92,7 +92,7 @@ export class AdminAnnouncementsService {
   }
 
   /** Вид таб-бара для всех пользователей: подписи, «пузырёк» активной вкладки и сезонная вкладка «Вифлеем» (активна по флагу и датам). */
-  async tabBarConfig(now: number = Date.now()): Promise<{ labels: boolean; activeBubble: boolean; bethlehem: boolean }> {
+  async tabBarConfig(now: number = Date.now()): Promise<{ labels: boolean; activeBubble: boolean; bethlehem: boolean; bethlehemEndsAt: string | null }> {
     const base = (await this.cache.get('tabBar', async () => {
       const row = await this.prisma.appSetting.findUnique({ where: { key: 'tabBar' } });
       let labels = true;
@@ -109,7 +109,8 @@ export class AdminAnnouncementsService {
       return { labels, activeBubble };
     })) as { labels: boolean; activeBubble: boolean };
     const b = await this.bethlehemConfig();
-    return { ...base, bethlehem: bethlehemActive(b, now) };
+    const on = bethlehemActive(b, now);
+    return { ...base, bethlehem: on, bethlehemEndsAt: on ? b.endsAt : null };
   }
 
   async setTabBarConfig(cfg: { labels: boolean; activeBubble: boolean }) {

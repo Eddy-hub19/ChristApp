@@ -29,7 +29,7 @@ describe('AdminAnnouncementsService: кэш app-config', () => {
 
   it('запись из админки сразу сбрасывает кэш: следующее чтение видит новое значение', async () => {
     const { prisma, service } = build();
-    expect(await service.tabBarConfig()).toEqual({ labels: true, activeBubble: false, bethlehem: false });
+    expect(await service.tabBarConfig()).toEqual({ labels: true, activeBubble: false, bethlehem: false, bethlehemEndsAt: null });
     prisma.appSetting.findUnique.mockResolvedValue({ value: JSON.stringify({ labels: false, activeBubble: true }) });
     await service.setTabBarConfig({ labels: false, activeBubble: true });
     expect(await service.tabBarConfig()).toMatchObject({ labels: false, activeBubble: true });
