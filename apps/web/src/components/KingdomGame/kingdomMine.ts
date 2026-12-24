@@ -3,7 +3,7 @@
  * заброшенные инструменты, завалы закрытых участков, пещерные противники и затемнение с фонарём. Всё детерминировано (без случайных чисел
  * в кадре) и рисуется «кусочками» с глубиной вместе с овечками и зверями.
  */
-import { TEMPLE_TRAPS, TEMPLE_BRIDGES, TEMPLE_PITS, ALTAR, BOSS_ARENA, TEMPLE_GUARDIAN, TEMPLE_WARD_FIRST, TEMPLE_BOSS_BIT, trapState, GOLD_SPOTS, ISO_X, ISO_Y, interiorWalk, insideRects, rng, type InteriorDef, type Rect } from "./kingdomMap";
+import { INTERIORS, TEMPLE_TRAPS, TEMPLE_BRIDGES, TEMPLE_PITS, ALTAR, BOSS_ARENA, TEMPLE_GUARDIAN, TEMPLE_WARD_FIRST, TEMPLE_BOSS_BIT, trapState, GOLD_SPOTS, ISO_X, ISO_Y, interiorWalk, insideRects, rng, type InteriorDef, type Rect } from "./kingdomMap";
 import { ell, flame, post, prism, poly, WOOD, type Piece, type Cols } from "./kingdomFort";
 import { mineProps } from "./kingdomMountain";
 import { drawSanctumFloor, sanctumLights, sanctumPieces } from "./kingdomSecret";
@@ -708,7 +708,7 @@ const cache = new Map<string, Piece[]>();
 /** Все кусочки зоны для текущего состояния участков (кэш по маске открытых участков). Отсортированы по глубине. */
 export function zonePieces(world: KingdomWorld, def: InteriorDef): Piece[] {
   const mask = world.zones[def.id]?.[0] ?? 1;
-  const key = `${def.id}:${mask}:${def.id === 1 ? ((world.zones[1]?.[1] ?? 0) & ((1 << 7) | (1 << 10) | (1 << 15))) : 0}`;
+  const key = `${def.id}:${mask}:${def.id === 1 ? ((world.zones[1]?.[1] ?? 0) & ((1 << 7) | (1 << 10) | (1 << 15))) : 0}:${def.id === 1 && world.chapter >= 31 ? 1 : 0}`;
   if (def.id === 2) return sanctumPieces(world, def);
   const hit = cache.get(key);
   if (hit) return hit;
@@ -744,10 +744,52 @@ export function zonePieces(world: KingdomWorld, def: InteriorDef): Piece[] {
       }));
     }
   }
+  if (def.id === 1 && world.chapter >= 31) out.push(archiveDoor());
   out.push(...wallPieces(world, def));
   out.sort((a, b) => a.d - b.d);
   cache.set(key, out);
   return out;
+}
+
+/** Тайная дверь в архив (с главы 31): светящаяся арка с рунами в южной стене первого зала храма, вход в зону 3. */
+function archiveDoor(): Piece {
+  const E = INTERIORS[3].entrance;
+  const frame = { l: "#4d4755", r: "#312e3a", t: "#7c7284", line: "#292630" };
+  return mk(E.x, E.y, 170, ({ c, P, z, now, world }) => {
+    const p = P(E.x, E.y);
+    const pulse = 0.55 + 0.25 * Math.sin(now / 520);
+    ell(c, p.X, p.Y + 3 * z, 46 * z, 15 * z, "rgba(255,196,96,0.20)");
+    // столб света вверх: заметно издали
+    const g = c.createLinearGradient(p.X, p.Y - 170 * z, p.X, p.Y);
+    g.addColorStop(0, "rgba(255,214,130,0)");
+    g.addColorStop(1, `rgba(255,214,130,${0.3 * pulse})`);
+    c.fillStyle = g;
+    c.beginPath();
+    c.moveTo(p.X - 16 * z, p.Y - 170 * z);
+    c.lineTo(p.X + 16 * z, p.Y - 170 * z);
+    c.lineTo(p.X + 38 * z, p.Y);
+    c.lineTo(p.X - 38 * z, p.Y);
+    c.closePath();
+    c.fill();
+    // арка: два столба и перемычка
+    prism(c, P, z, E.x - 34, E.y - 8, E.x - 22, E.y + 8, 0, 74, frame);
+    prism(c, P, z, E.x + 22, E.y - 8, E.x + 34, E.y + 8, 0, 74, frame);
+    prism(c, P, z, E.x - 36, E.y - 9, E.x + 36, E.y + 9, 74, 12, frame);
+    // створка с рунами
+    c.fillStyle = `rgba(255,190,90,${0.22 + 0.2 * pulse})`;
+    c.fillRect(p.X - 20 * z, p.Y - 70 * z, 40 * z, 70 * z);
+    c.strokeStyle = world.pointSeen(3, 5) ? "#74dbc6" : "#ffd27a";
+    c.lineWidth = 1.6 * z;
+    for (let i = 0; i < 3; i++) {
+      const y = p.Y - (18 + i * 18) * z;
+      c.beginPath();
+      c.moveTo(p.X - 11 * z, y);
+      c.lineTo(p.X - 3 * z, y - 6 * z);
+      c.lineTo(p.X + 5 * z, y);
+      c.lineTo(p.X + 11 * z, y - 7 * z);
+      c.stroke();
+    }
+  });
 }
 
 const CRYSTALS: readonly (readonly [number, number, number, 0 | 1])[] = [
@@ -787,6 +829,7 @@ function templeLamps(def: InteriorDef, section: number) {
 export function zoneLights(world: KingdomWorld, def: InteriorDef): MineLight[] {
   if (def.id === 2) return sanctumLights(world, def);
   const out: MineLight[] = [{ x: def.exit.x + 4, y: def.exit.y, r: 170, k: 0.9, tint: "rgba(255,240,190,0.22)" }];
+  if (def.id === 1 && world.chapter >= 31) out.push({ x: INTERIORS[3].entrance.x, y: INTERIORS[3].entrance.y, r: 200, k: 0.85, tint: "rgba(255,190,90,0.26)" });
   if (def.id === 1) {
     for (const sec of def.sections) {
       if (!world.zoneOpen(def.id, sec.id)) continue;
