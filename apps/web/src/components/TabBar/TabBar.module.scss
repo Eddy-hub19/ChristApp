@@ -361,3 +361,14 @@ html[data-theme="light"] .activeIcon img {
   height: 38px;
   padding: 7px 14px;
 }
+
+/* Сезонная вкладка «Вифлеем»: контурная звезда в цвет иконок, золотая в активном состоянии. */
+.starIcon {
+  display: block;
+  color: #fdf8f0;
+  transition: color 0.28s ease, filter 0.28s ease;
+}
+.starActive {
+  color: #ffe3a0;
+  filter: drop-shadow(0 0 6px rgba(255, 214, 130, 0.55));
+}
