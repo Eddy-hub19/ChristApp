@@ -7,6 +7,24 @@ const HOUR_MS = 60 * 60 * 1000;
 /** Конфиг приложения читают все клиенты при каждом запуске/фокусе, а меняет его только админ: 30 с кэша + сброс при записи. */
 const APP_CONFIG_TTL_MS = 30_000;
 
+export interface BethlehemConfig {
+  enabled: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+}
+function parseIso(v: unknown): string | null {
+  if (typeof v !== 'string' || !v) return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t).toISOString() : null;
+}
+/** Вкладка активна, если включена и сейчас внутри [startsAt, endsAt]; пустая дата - без ограничения. */
+export function bethlehemActive(c: BethlehemConfig, now: number): boolean {
+  if (!c.enabled) return false;
+  if (c.startsAt && now < Date.parse(c.startsAt)) return false;
+  if (c.endsAt && now > Date.parse(c.endsAt)) return false;
+  return true;
+}
+
 @Injectable()
 export class AdminAnnouncementsService {
   private readonly cache = new TtlCache<unknown>(APP_CONFIG_TTL_MS, 10);
@@ -73,9 +91,9 @@ export class AdminAnnouncementsService {
     return { enabled };
   }
 
-  /** Вид таб-бара для всех пользователей: подписи под иконками и «пузырёк» у активной вкладки. */
-  tabBarConfig(): Promise<{ labels: boolean; activeBubble: boolean }> {
-    return this.cache.get('tabBar', async () => {
+  /** Вид таб-бара для всех пользователей: подписи, «пузырёк» активной вкладки и сезонная вкладка «Вифлеем» (активна по флагу и датам). */
+  async tabBarConfig(now: number = Date.now()): Promise<{ labels: boolean; activeBubble: boolean; bethlehem: boolean; bethlehemEndsAt: string | null }> {
+    const base = (await this.cache.get('tabBar', async () => {
       const row = await this.prisma.appSetting.findUnique({ where: { key: 'tabBar' } });
       let labels = true;
       let activeBubble = false;
@@ -89,7 +107,10 @@ export class AdminAnnouncementsService {
         }
       }
       return { labels, activeBubble };
-    }) as Promise<{ labels: boolean; activeBubble: boolean }>;
+    })) as { labels: boolean; activeBubble: boolean };
+    const b = await this.bethlehemConfig();
+    const on = bethlehemActive(b, now);
+    return { ...base, bethlehem: on, bethlehemEndsAt: on ? b.endsAt : null };
   }
 
   async setTabBarConfig(cfg: { labels: boolean; activeBubble: boolean }) {
@@ -101,6 +122,33 @@ export class AdminAnnouncementsService {
     });
     this.cache.invalidate('tabBar');
     return cfg;
+  }
+
+  /** Сезонная вкладка «Вифлеем»: переключатель и даты начала/конца (ISO или null). Без передеплоя. */
+  bethlehemConfig(): Promise<BethlehemConfig> {
+    return this.cache.get('bethlehem', async () => {
+      const row = await this.prisma.appSetting.findUnique({ where: { key: 'bethlehem' } });
+      const out: BethlehemConfig = { enabled: false, startsAt: null, endsAt: null };
+      if (row) {
+        try {
+          const v = JSON.parse(row.value) as Partial<BethlehemConfig>;
+          out.enabled = v.enabled === true;
+          out.startsAt = parseIso(v.startsAt);
+          out.endsAt = parseIso(v.endsAt);
+        } catch {
+          /* битое значение: выключено */
+        }
+      }
+      return out;
+    }) as Promise<BethlehemConfig>;
+  }
+
+  async setBethlehemConfig(cfg: BethlehemConfig) {
+    const clean: BethlehemConfig = { enabled: cfg.enabled === true, startsAt: parseIso(cfg.startsAt), endsAt: parseIso(cfg.endsAt) };
+    const value = JSON.stringify(clean);
+    await this.prisma.appSetting.upsert({ where: { key: 'bethlehem' }, create: { key: 'bethlehem', value }, update: { value } });
+    this.cache.invalidate('bethlehem');
+    return clean;
   }
 
   /** Плашки над чатами: какие карточки слева (игры) и справа (разделы) крутятся каждые 30 минут. */

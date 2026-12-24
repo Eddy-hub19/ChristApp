@@ -8,6 +8,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import LoginServerWarmupPanel from "@/components/LoginServerWarmupPanel/LoginServerWarmupPanel";
+import { resolveStartPath } from "@/lib/startPath";
 import { consumePostLoginPath } from "@/lib/postLoginRedirect";
 import {
   GOOGLE_REDIRECT_ERRORS,
@@ -286,7 +287,7 @@ export default function AuthScreen({ initialMode }: { initialMode: Mode }) {
         })
       : await login(nick.trim(), password);
     if (ok) {
-      router.push(consumePostLoginPath() ?? "/chat");
+      router.push(consumePostLoginPath() ?? (await resolveStartPath()));
     }
   };
 

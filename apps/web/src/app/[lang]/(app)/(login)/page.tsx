@@ -6,6 +6,7 @@ import AuthScreen from "@/components/AuthScreen/AuthScreen";
 import ServerStartupScreen from "@/components/ServerStartupScreen/ServerStartupScreen";
 import { useServerStartupBoot } from "@/hooks/useServerStartupBoot";
 import { consumePostLoginPath } from "@/lib/postLoginRedirect";
+import { resolveStartPath } from "@/lib/startPath";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,9 +14,17 @@ export default function LoginPage() {
 
   // Сервер піднявся і сесія ціла (у т.ч. щойно повернулися з Google) — одразу ведемо в чати.
   useEffect(() => {
-    if (boot.shouldEnterApp) {
-      router.replace(consumePostLoginPath() ?? "/chat");
-    }
+    if (!boot.shouldEnterApp) return;
+    let cancelled = false;
+    const target = consumePostLoginPath();
+    if (target) router.replace(target);
+    else
+      void resolveStartPath().then((p) => {
+        if (!cancelled) router.replace(p);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [boot.shouldEnterApp, router]);
 
   // Поки бекенд прокидається, показуємо екран запуску: форма входу все одно не спрацює,

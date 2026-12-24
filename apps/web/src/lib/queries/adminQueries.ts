@@ -333,7 +333,7 @@ export const setAdminWhatsNewPopup = (enabled: boolean) =>
   adminJson<{ enabled: boolean }>("/whats-new-popup", { method: "POST", body: JSON.stringify({ enabled }) });
 
 /** Вид таб-бара для всех пользователей. */
-export type TabBarConfig = { labels: boolean; activeBubble: boolean };
+export type TabBarConfig = { labels: boolean; activeBubble: boolean; bethlehem?: boolean };
 export const fetchAdminTabBar = () => adminJson<TabBarConfig>("/tab-bar");
 export const setAdminTabBar = (cfg: TabBarConfig) =>
   adminJson<TabBarConfig>("/tab-bar", { method: "POST", body: JSON.stringify(cfg) });
@@ -370,3 +370,8 @@ export const adminVipQueryKey = (memberId: string) => ["admin", "vip", memberId]
 export const fetchAdminVip = (memberId: string) => adminJson<{ vip: boolean }>(`/members/${memberId}/vip`);
 export const setAdminVip = (memberId: string, vip: boolean) =>
   adminJson<{ vip: boolean }>(`/members/${memberId}/vip`, { method: "POST", body: JSON.stringify({ vip }) });
+
+export type BethlehemAdminConfig = { enabled: boolean; startsAt: string | null; endsAt: string | null };
+export const fetchAdminBethlehem = () => adminJson<BethlehemAdminConfig>("/bethlehem");
+export const setAdminBethlehem = (cfg: BethlehemAdminConfig) =>
+  adminJson<BethlehemAdminConfig>("/bethlehem", { method: "POST", body: JSON.stringify(cfg) });
