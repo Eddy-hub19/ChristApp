@@ -5,6 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { hubFetch, qs, type AuditItem, type Paged } from "@/lib/queries/adminHubQueries";
 import AdminTabBarSettings from "../AdminTabBarSettings";
+import AdminBethlehemSettings from "../AdminBethlehemSettings";
 import AdminPromoCards from "../AdminPromoCards";
 import { Badge, Card, Pager, QueryState, ago, cx, DataTable } from "../hub/ui";
 import s from "../hub/hub.module.scss";
@@ -26,6 +27,7 @@ export default function SettingsSection() {
       <div className={s.cols2}>
         <div className={s.grid}>
           <AdminTabBarSettings />
+          <AdminBethlehemSettings />
         </div>
         <div className={s.grid}>
           <AdminPromoCards />

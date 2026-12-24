@@ -330,6 +330,26 @@ export class AdminController {
     return this.announcements.setTabBarConfig({ labels: body.labels, activeBubble: body.activeBubble });
   }
 
+  /** Сезонная вкладка «Вифлеем»: включение и даты. */
+  @Get('bethlehem')
+  getBethlehem() {
+    return this.announcements.bethlehemConfig();
+  }
+
+  @Post('bethlehem')
+  setBethlehem(@Body() body: { enabled?: unknown; startsAt?: unknown; endsAt?: unknown }) {
+    if (typeof body?.enabled !== 'boolean') throw new BadRequestException('invalid_enabled');
+    for (const k of ['startsAt', 'endsAt'] as const) {
+      const v = body[k];
+      if (v !== null && v !== undefined && v !== '' && (typeof v !== 'string' || !Number.isFinite(Date.parse(v)))) throw new BadRequestException('invalid_date');
+    }
+    return this.announcements.setBethlehemConfig({
+      enabled: body.enabled,
+      startsAt: (body.startsAt as string | null | undefined) || null,
+      endsAt: (body.endsAt as string | null | undefined) || null,
+    });
+  }
+
   /** Промо-плашки над чатами: что крутится слева и справа. */
   @Get('promo-cards')
   getPromoCards() {

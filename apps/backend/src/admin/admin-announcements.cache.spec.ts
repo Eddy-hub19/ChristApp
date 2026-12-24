@@ -1,4 +1,4 @@
-import { AdminAnnouncementsService } from './admin-announcements.service';
+import { AdminAnnouncementsService, bethlehemActive } from './admin-announcements.service';
 
 describe('AdminAnnouncementsService: кэш app-config', () => {
   const build = () => {
@@ -24,15 +24,15 @@ describe('AdminAnnouncementsService: кэш app-config', () => {
     await service.promoCardsConfig();
     await service.whatsNewPopupEnabled();
     await service.whatsNewPopupEnabled();
-    expect(prisma.appSetting.findUnique).toHaveBeenCalledTimes(3);
+    expect(prisma.appSetting.findUnique).toHaveBeenCalledTimes(4); // tabBar, bethlehem, promoCards, whatsNew
   });
 
   it('запись из админки сразу сбрасывает кэш: следующее чтение видит новое значение', async () => {
     const { prisma, service } = build();
-    expect(await service.tabBarConfig()).toEqual({ labels: true, activeBubble: false });
+    expect(await service.tabBarConfig()).toEqual({ labels: true, activeBubble: false, bethlehem: false });
     prisma.appSetting.findUnique.mockResolvedValue({ value: JSON.stringify({ labels: false, activeBubble: true }) });
     await service.setTabBarConfig({ labels: false, activeBubble: true });
-    expect(await service.tabBarConfig()).toEqual({ labels: false, activeBubble: true });
+    expect(await service.tabBarConfig()).toMatchObject({ labels: false, activeBubble: true });
 
     expect(await service.whatsNewPopupEnabled()).toBe(true);
     prisma.appSetting.findUnique.mockResolvedValue({ value: 'off' });
@@ -54,5 +54,22 @@ describe('AdminAnnouncementsService: кэш app-config', () => {
     prisma.announcement.findFirst.mockResolvedValue({ id: 'a2', text: 'x', title: null, actionHref: null, createdAt: new Date(), expiresAt: new Date(Date.now() + 100000) });
     await service.stop('a2');
     expect((await service.active())?.id).toBe('a2');
+  });
+
+  it('вкладка «Вифлеем»: флаг и даты, смена настроек действует сразу', async () => {
+    const cfg = (enabled: boolean, startsAt: string | null, endsAt: string | null) => ({ enabled, startsAt, endsAt });
+    const now = Date.parse('2026-12-25T12:00:00Z');
+    expect(bethlehemActive(cfg(false, null, null), now)).toBe(false);
+    expect(bethlehemActive(cfg(true, null, null), now)).toBe(true);
+    expect(bethlehemActive(cfg(true, '2026-12-26T00:00:00Z', null), now)).toBe(false); // ещё не началось
+    expect(bethlehemActive(cfg(true, '2026-12-20T00:00:00Z', '2027-01-10T00:00:00Z'), now)).toBe(true);
+    expect(bethlehemActive(cfg(true, null, '2026-12-25T00:00:00Z'), now)).toBe(false); // закончилось
+    const { prisma, service } = build();
+    expect((await service.tabBarConfig(now)).bethlehem).toBe(false);
+    prisma.appSetting.findUnique.mockImplementation(({ where }: { where: { key: string } }) =>
+      Promise.resolve(where.key === 'bethlehem' ? { value: JSON.stringify(cfg(true, null, null)) } : null),
+    );
+    await service.setBethlehemConfig(cfg(true, null, null));
+    expect((await service.tabBarConfig(now)).bethlehem).toBe(true);
   });
 });
