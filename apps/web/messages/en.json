@@ -4121,6 +4121,13 @@
       "beast3": "Watch the warnings on the floor and use the room to dodge.",
       "crown": "Look for the crown at the altar after the fight."
     },
+    "newBlock": {
+      "eyebrow": "New adventure",
+      "title": "The story continues",
+      "text": "A new adventure is open: the story of your kingdom continues. Check the chapter map.",
+      "map": "Open the map",
+      "later": "Later"
+    },
     "done": {
       "allChapters": "All available chapters complete: {arcs} of {arcs} ({subs} of {subs} subchapters)",
       "title": "Subchapter {n} complete!",

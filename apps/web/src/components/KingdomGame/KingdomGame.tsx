@@ -32,7 +32,7 @@ import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
 import { CART_MAX_LEVEL, GARDEN, GARDEN_SITE, HERB, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
 import { FARM_TOOLS, type FarmTool } from "./kingdomFarm";
-import { CAMP, CAMPAIGN_DONE, CHAPTERS, DIALOGS, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, TOWNHALL_SITE, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { CAMP, CHAPTERS, DIALOGS, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, TOWNHALL_SITE, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import KingdomBugReport from "./KingdomBugReport";
 import KingdomBugList from "./KingdomBugList";
@@ -56,6 +56,7 @@ import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
 import KingdomCampaignMap from "./campaign/KingdomCampaignMap";
+import { DEFAULT_VIEW, chapterDefOf, parseCampaignView, viewForEnd, type CampaignView } from "./campaign/campaignBlocks";
 import { arcOf, arcsDone, arcsTotal, subLabel, subsTotal } from "./campaign/campaignArcs";
 import { useGoalLabel } from "./kingdomGoalLabel";
 import { snapshotOfWorld, type CampaignSnapshot } from "./campaign/campaignData";
@@ -203,13 +204,13 @@ function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
 }
 
 /** Итоги королевства для экрана победы: [ключ, значение]. */
-function victoryStats(w: KingdomWorld): [string, number | string][] {
+function victoryStats(w: KingdomWorld, end: number): [string, number | string][] {
   const built = w.sites.filter((s) => s.built).length;
   const levels = w.sites.reduce((n, s) => n + (s.built ? s.level : 0), 0);
   const h = w.health();
   return [
-    ["chapters", `${arcsDone(CAMPAIGN_DONE)}/${arcsTotal()}`],
-    ["subchapters", `${CHAPTERS.length}/${CHAPTERS.length}`],
+    ["chapters", `${arcsDone(end + 1, end)}/${arcsTotal(end)}`],
+    ["subchapters", `${end}/${end}`],
     ["residents", h.ok + h.wounded + h.taken + h.cursed],
     ["guards", h.guards],
     ["buildings", `${built}/${SITES.length}`],
@@ -413,6 +414,17 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [taskOpen, setTaskOpen] = useState(true);
   const [partnerOpen, setPartnerOpen] = useState(false);
   const [done, setDone] = useState<DoneInfo | null>(null);
+  /** Что сервер открыл в кампании этого королевства; блок 1 по умолчанию (старый сервер). */
+  const [campaign, setCampaign] = useState<CampaignView>(DEFAULT_VIEW);
+  const campaignRef = useRef<CampaignView>(DEFAULT_VIEW);
+  /** Блок, о котором показываем «Новое приключение» (подтверждение уходит на сервер один раз). */
+  const [newBlock, setNewBlock] = useState<number | null>(null);
+  const applyCampaign = useCallback((raw: unknown) => {
+    const v = parseCampaignView(raw);
+    campaignRef.current = v;
+    setCampaign(v);
+    if (v.notice !== null) setNewBlock((cur) => cur ?? v.notice);
+  }, []);
   /** Диалог о возвращении домой после победы над королём лисиц. */
   const [finale, setFinale] = useState(false);
   const paidRef = useRef(new Map<number, number>());
@@ -640,7 +652,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       }
       else if (n.kind === "bossDown") say(t("toast.bossDown"));
       else if (n.kind === "chapter") {
-        const finished = Math.min(n.chapter - 1, CAMPAIGN_DONE - 1);
+        const finished = Math.min(n.chapter - 1, campaignRef.current.end);
         // повторное событие той же главы (переподключение, повтор пакета) окно награды второй раз не открывает
         if (doneShownRef.current.has(finished)) return;
         doneShownRef.current.add(finished);
@@ -777,6 +789,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             setDialogQueue([]);
             setDialogLine(0);
           }
+          applyCampaign(w.campaign);
           const world = new KingdomWorld(w, performance.now());
           world.onNote = onNote;
           world.onSfx = (n) => playSfx(n);
@@ -833,6 +846,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           if (m.online) say(t("toast.partnerIn", { name: w.players[m.i]?.name ?? "" }));
           else say(t("toast.partnerOut"));
         },
+        onCampaign: applyCampaign,
         onReward: (r) => {
           if (r.secret) {
             say(t("secret.lootRubies", { n: r.rubies }));
@@ -906,7 +920,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       clientRef.current = c;
       action(c);
     },
-    [onNote, enqueueDialog, refreshWallet, reloadList, say, t, traffic],
+    [onNote, enqueueDialog, applyCampaign, refreshWallet, reloadList, say, t, traffic],
   );
 
   const create = (mode: "solo" | "coop", name: string) => {
@@ -1365,8 +1379,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
   const errorText = error ? t(`error.${error}`) : null;
 
-  const chapterDef = CHAPTERS[Math.min(hud.chapter, CAMPAIGN_DONE) - 1];
-  const campaignDone = hud.chapter >= CAMPAIGN_DONE;
+  const chapterDef = chapterDefOf(hud.chapter);
+  const campaignDone = hud.chapter > campaign.end;
   const goalLabel = useGoalLabel(t);
   const goalKey = (g: GoalDef) => (g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
   /** Подсказка постройки ратуши особая: её строят у площадки через панель, а не доставкой. */
@@ -1379,12 +1393,12 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
   const renderDone = (d: DoneInfo) => {
     const next = d.chapter + 1;
-    const finished = next >= CAMPAIGN_DONE;
+    const finished = next > campaign.end;
     const last = finished && isFinale();
     const soon = finished && !last;
     const lands = territoriesOfChapter(next);
     const sites = sitesOfChapter(next);
-    const goals = CHAPTERS[next - 1]?.goals ?? [];
+    const goals = chapterDefOf(next)?.goals ?? [];
     return (
       <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("done.title", { n: subLabel(d.chapter) })}>
         <div className={styles.modal}>
@@ -1409,15 +1423,15 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>
           {d.chapter === 15 ? <p className={styles.modalText}>{t("done.story15")}</p> : null}
           {d.chapter >= 16 && d.chapter <= 29 ? <p className={styles.modalText}>{t(`done.story${d.chapter}`)}</p> : null}
-          {soon ? <p className={styles.modalText}>{t("done.allChapters", { arcs: arcsTotal(), subs: subsTotal() })}</p> : null}
+          {soon ? <p className={styles.modalText}>{t("done.allChapters", { arcs: arcsTotal(campaign.end), subs: subsTotal(campaign.end) })}</p> : null}
           {last ? (
             <>
-              <p className={styles.modalText}>{t("done.campaignText", { arcs: arcsTotal(), subs: subsTotal() })}</p>
+              <p className={styles.modalText}>{t("done.campaignText", { arcs: arcsTotal(campaign.end), subs: subsTotal(campaign.end) })}</p>
               <p className={styles.modalText}>{t("done.campaignLoot")}</p>
               <p className={styles.modalText}>{t("done.toBeContinued")}</p>
               {worldRef.current ? (
                 <ul className={styles.victoryStats} aria-label={t("done.statsTitle")}>
-                  {victoryStats(worldRef.current).map(([k, v]) => (
+                  {victoryStats(worldRef.current, campaign.end).map(([k, v]) => (
                     <li key={k}>
                       <b>{v}</b>
                       <span>{t(`done.stat.${k}`)}</span>
@@ -1446,6 +1460,37 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     );
   };
 
+
+  /** «Новое приключение»: один раз на королевство. Любая кнопка подтверждает показ на сервере; «К карте» ещё и открывает карту глав. */
+  const renderNewBlock = () => {
+    const seen = (toMap: boolean) => {
+      if (newBlock !== null) clientRef.current?.ackCampaign(newBlock);
+      setNewBlock(null);
+      if (toMap) {
+        const w = worldRef.current;
+        const other = w?.players.find((p) => p && p.slot !== w.you);
+        setMapSkins({ me: w?.me?.skin ?? skin, partner: other ? other.skin : null });
+        setMapSnap(w ? snapshotOfWorld(w) : null);
+        setScreen("chapters");
+      }
+    };
+    return (
+      <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("newBlock.title")}>
+        <div className={styles.modal}>
+          <div className={styles.modalGlow} aria-hidden />
+          <p className={styles.modalEyebrow}>{t("newBlock.eyebrow")}</p>
+          <h3>{t("newBlock.title")}</h3>
+          <p className={styles.modalText}>{t("newBlock.text")}</p>
+          <button type="button" className={styles.primary} onClick={() => seen(true)}>
+            {t("newBlock.map")}
+          </button>
+          <button type="button" className={styles.secondary} onClick={() => seen(false)}>
+            {t("newBlock.later")}
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   /** Сюжетный диалог: портрет и имя говорящего, реплики по кнопке «Далее»; закрытие запоминает сервер (`seeDialog`). */
   const renderStory = (id: number) => {
@@ -1531,7 +1576,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     setScreen("chapters");
   };
   const atLimit = !!list && list.rooms.length >= list.limit;
-  const total = CAMPAIGN_DONE - 1;
 
   const playText = (pl: NonNullable<KingdomListItem["play"]>) => {
     if (pl.ms === null) return t("lobby.finishedUnknown");
@@ -1543,8 +1587,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
   const card = (it: KingdomListItem) => {
     // последняя доступная глава пройдена: «Кампания пройдена» (финал) или «25 из 25 глав», а не «глава 26 из 25»
-    const done = it.chapter >= CAMPAIGN_DONE;
-    const pct = Math.round((100 * (Math.min(it.chapter, CAMPAIGN_DONE) - 1)) / total);
+    const end = it.end ?? CHAPTERS.length;
+    const done = it.chapter > end;
+    const pct = Math.round((100 * (Math.min(it.chapter, end + 1) - 1)) / end);
     return (
       <li key={it.code} className={styles.kcard}>
         <div className={styles.kArt} aria-hidden="true">
@@ -1557,7 +1602,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <span className={styles.kMeta}>
               {it.mode === "solo" ? t("mode.solo") : it.partner ? t("lobby.withPartner", { name: it.partner }) : t("lobby.alone")}
               {" · "}
-              <i>{done ? (isFinale() ? t("lobby.campaignDone") : t("lobby.chaptersAll", { arcs: arcsTotal(), subs: subsTotal() })) : t("lobby.chapterOf", { arc: arcOf(it.chapter)?.n ?? 1, arcs: arcsTotal(), n: subLabel(it.chapter), done: arcsDone(it.chapter) })}</i>
+              <i>{done ? (isFinale() ? t("lobby.campaignDone") : t("lobby.chaptersAll", { arcs: arcsTotal(end), subs: subsTotal(end) })) : t("lobby.chapterOf", { arc: arcOf(it.chapter)?.n ?? 1, arcs: arcsTotal(end), n: subLabel(it.chapter), done: arcsDone(it.chapter, end) })}</i>
             </span>
           </div>
           <button type="button" className={styles.iconBtnSm} onClick={(e) => { e.stopPropagation(); setMenu(menu === it.code ? null : it.code); }} aria-label={t("lobby.menu")} aria-expanded={menu === it.code}>
@@ -1821,6 +1866,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       <KingdomCampaignMap
         key={playing ? `in:${roomCode}` : `lobby:${chaptersRoom?.code ?? ""}`}
         current={playing ? hud.chapter : (chaptersRoom?.chapter ?? 1)}
+        campaign={playing ? campaign : viewForEnd(chaptersRoom?.end ?? CHAPTERS.length)}
         mode={coop ? "coop" : "solo"}
         partnerName={playing ? hud.partnerName || null : (chaptersRoom?.partner ?? null)}
         mySkin={playing ? mapSkins.me : skin}
@@ -2672,6 +2718,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       ) : null}
 
       {!finale && done ? renderDone(done) : null}
+      {!finale && !done && newBlock !== null ? renderNewBlock() : null}
       {!finale && !done && dialogQueue.length > 0 ? renderStory(dialogQueue[0]) : null}
       {finale ? (
         <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("finale.title")}>

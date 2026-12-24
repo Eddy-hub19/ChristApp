@@ -383,6 +383,12 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
+  /** Игрок увидел уведомление о новом блоке кампании: `[id блока]` (идемпотентно). */
+  @SubscribeMessage('cba')
+  campaignSeen(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    this.manager.campaignSeen(c.id, Array.isArray(b) ? b[0] : b);
+  }
+
   @SubscribeMessage('y')
   eat(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const code = this.manager.eat(c.id, b);

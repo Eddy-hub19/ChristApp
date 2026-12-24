@@ -236,6 +236,8 @@ export interface WelcomeMsg {
   tickHz: number;
   you: number;
   chapter: number;
+  /** Что сервер открыл в кампании; нет у старого сервера (тогда только блок 1). */
+  campaign?: unknown;
   cap: number;
   speed: number;
   /** Оружейная: луки, щиты, стрелы. */

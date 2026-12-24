@@ -1,3 +1,4 @@
+import { PRODUCTION_CAMPAIGN, chapterDefOf, endForSaved, type CampaignRegistry } from './kingdom.campaign';
 import { CHAPTERS, KINGDOM, SECRET, TEMPLE, type KingdomMode } from './kingdom.config';
 import { KingdomRoom, playInfoOf, type PersistedRoom, type UseResult } from './kingdom.room';
 import { sanitizeVoiceSignal, voiceIceServers } from './kingdom.voice';
@@ -24,6 +25,8 @@ export interface KingdomListItem {
   mode: KingdomMode;
   owner: boolean;
   chapter: number;
+  /** Последняя доступная этому королевству глава (глава `end + 1` - пройдено). Растёт, когда выходит новый блок. */
+  end: number;
   partner: string | null;
   updatedAt: number;
   pending: null | { action: PendingAction; by: 'me' | 'partner' };
@@ -53,6 +56,8 @@ export interface KingdomDeps {
   claimed: (userId: string) => Promise<number[]>;
   /** Отображаемое имя пользователя (для списка королевств). */
   nameOf: (userId: string) => Promise<string | null>;
+  /** Реестр блоков кампании; по умолчанию - боевой (в тестах подставляются фикстуры). */
+  campaign?: CampaignRegistry;
   now?: () => number;
   rand?: () => number;
   log?: (msg: string) => void;
@@ -105,6 +110,10 @@ export class KingdomManager {
       if (n > 0) active++;
     }
     return { rooms: this.rooms.size, active, players };
+  }
+
+  private campaignOpts() {
+    return { registry: this.d.campaign ?? PRODUCTION_CAMPAIGN, now: this.now };
   }
 
   private log(m: string) {
@@ -208,7 +217,7 @@ export class KingdomManager {
   private async createNew(uid: string, mode: KingdomMode, name: string): Promise<KingdomRow> {
     for (let attempt = 0; ; attempt++) {
       const seed = Math.floor(this.rand() * 0x7fffffff);
-      const room = new KingdomRoom(seed, this.rand, mode);
+      const room = new KingdomRoom(seed, this.rand, mode, this.campaignOpts());
       try {
         return await this.d.store.create({
           id: this.newCode(),
@@ -238,7 +247,7 @@ export class KingdomManager {
       closed: false,
       tried: new Set(),
       // режим берём из строки (источник истины); в старых состояниях его нет - это кооператив
-      room: KingdomRoom.restore({ ...state, seed: row.seed, mode: row.mode }, this.rand),
+      room: KingdomRoom.restore({ ...state, seed: row.seed, mode: row.mode }, this.rand, this.campaignOpts()),
       conns: new Map(),
       savedAt: this.now(),
       emptyAt: null,
@@ -481,16 +490,19 @@ export class KingdomManager {
     const rooms = await Promise.all(
       rows.map(async (r): Promise<KingdomListItem> => {
         const pid = r.ownerId === userId ? r.guestId : r.ownerId;
+        const live = this.rooms.get(r.id)?.room;
+        const end = live ? live.campaignEnd : endForSaved(this.d.campaign ?? PRODUCTION_CAMPAIGN, r.chapter, this.now());
         return {
           code: r.id,
           name: r.name,
           mode: r.mode,
           owner: r.ownerId === userId,
           chapter: r.chapter,
+          end,
           partner: pid ? await this.d.nameOf(pid).catch(() => null) : null,
           updatedAt: r.updatedAt ?? 0,
           pending: r.pendingAction ? { action: r.pendingAction, by: r.pendingBy === userId ? 'me' : 'partner' } : null,
-          play: this.rooms.get(r.id)?.room.playInfo() ?? playInfoOf({ play: r.state?.play ?? 0, playDone: r.state?.playDone, chapter: r.chapter, legacy: typeof r.state?.play !== 'number' }),
+          play: this.rooms.get(r.id)?.room.playInfo() ?? playInfoOf({ play: r.state?.play ?? 0, playDone: r.state?.playDone, chapter: r.chapter, legacy: typeof r.state?.play !== 'number', last: end + 1 }),
           map: mapSummary(r.state, userId),
         };
       }),
@@ -650,7 +662,10 @@ export class KingdomManager {
       for (const s of room.drainSignals()) {
         if (s.kind === 'built') void this.saveLive(live);
         else if (s.kind === 'secret') void this.rewardSecret(live);
-        else void this.rewardChapter(live, s.chapter);
+        else {
+          void this.rewardChapter(live, s.chapter);
+          this.announceCampaign(live);
+        }
       }
       const snap = room.snapshot();
       if (snap) for (const key of live.conns.values()) this.d.send(key, 's', snap);
@@ -659,6 +674,24 @@ export class KingdomManager {
       clearInterval(this.tickTimer);
       this.tickTimer = null;
     }
+  }
+
+  /**
+   * Состав кампании изменился (открылся блок): сообщение `cmp` всем онлайн. Уведомление (`notice`) клиент показывает один раз и
+   * подтверждает (`cba`); пока не подтверждено, оно приходит и в welcome при перезаходе.
+   */
+  private announceCampaign(live: Live) {
+    const info = live.room.campaignInfo();
+    for (const key of live.conns.values()) this.d.send(key, 'cmp', info);
+  }
+
+  /** Игрок увидел «новое приключение»: запоминаем в королевстве, больше не показываем (ни при перезаходе, ни после перезапуска сервера). */
+  campaignSeen(connKey: string, id: unknown): boolean {
+    const c = this.byConn.get(connKey);
+    if (!c || typeof id !== 'number' || !Number.isInteger(id)) return false;
+    if (!c.live.room.ackCampaign(id)) return false;
+    void this.saveLive(c.live);
+    return true;
   }
 
   /** Секретная ветка: сохранить и, если сундук вскрыт, выдать рубины участникам (ключ в БД не даст выдать дважды). */
@@ -699,7 +732,7 @@ export class KingdomManager {
     const k = `${uid}:${chapter}`;
     if (live.tried.has(k)) return;
     try {
-      const def = CHAPTERS.find((c) => c.id === chapter);
+      const def = chapterDefOf(this.d.campaign ?? PRODUCTION_CAMPAIGN, chapter);
       const res = await this.d.reward(uid, chapter, def?.rubies ?? 0);
       live.tried.add(k);
       const key = live.conns.get(uid);
@@ -758,6 +791,8 @@ export class KingdomManager {
     const t = this.now();
     for (const live of [...this.rooms.values()]) {
       if (live.room.onlineCount > 0) {
+        // вышло обновление (дата публикации или контент): блок открывается без перезапуска комнаты
+        if (live.room.refreshCampaign()) this.announceCampaign(live);
         if (live.room.dirty && (t - live.savedAt >= KINGDOM.autosaveMs || (this.d.finale && live.room.chapter > TEMPLE.chapter && !live.finaleSaved))) await this.saveLive(live);
         continue;
       }

@@ -11,7 +11,8 @@ import { centerOn, fitZoom, MAX_ZOOM, minZoomFor, startZoomFor, toScreen, type C
 import { cameraOf, CHAPTER_PLACES, iso, MAP_NODES, placeOf, sceneBounds, WORLD_BOUNDS, type Pt, type SceneId } from "./campaignConfig";
 import { siteLevels, type CampaignSnapshot } from "./campaignData";
 import { BUILD_KINDS, secretKeyCount, secretNodeState, campaignFinished, nodeState, normChapter, WIN_KINDS, type NodeState } from "./campaignProgress";
-import { ARCS, arcChapters, arcDoneCount, arcOf, arcSize, arcState, arcsDone, arcsTotal, subLabel, subsDone, subsTotal, type Arc } from "./campaignArcs";
+import { arcChapters, arcDoneCount, arcOf, arcSize, arcState, arcsDone, arcsTotal, subLabel, subsDone, subsTotal, visibleArcs, type Arc } from "./campaignArcs";
+import { chapterDefOf, nodeOfChapter, useBlockAssets, DEFAULT_VIEW, type CampaignView } from "./campaignBlocks";
 import { pointAlong, routeBetween } from "./campaignRoute";
 import { seedOf } from "./campaignScene";
 import { CampaignWorldRenderer } from "./campaignWorldRenderer";
@@ -29,6 +30,8 @@ export interface CampaignRoom {
 export interface CampaignMapProps {
   /** Номер текущей главы выбранного королевства (CAMPAIGN_DONE = кампания пройдена). */
   current: number;
+  /** Что сервер открыл в кампании (блоки, последняя доступная глава). Нет у старого сервера: только блок 1. */
+  campaign?: CampaignView;
   mode: "solo" | "coop";
   partnerName: string | null;
   mySkin: number;
@@ -96,11 +99,14 @@ function sceneCamera(v: View, scene: SceneId): Camera {
 const isFreedGoal = (g: GoalDef) => g.kind === "curefree" || (g.kind === "stat" && (g.key === "freed" || g.key === "homed"));
 
 export default function KingdomCampaignMap(props: CampaignMapProps) {
-  const { current, mode, partnerName, mySkin, partnerSkin, goalProgress, snapshot, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, initialScene, onContinue, onClose } = props;
+  const { current, campaign = DEFAULT_VIEW, mode, partnerName, mySkin, partnerSkin, goalProgress, snapshot, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, initialScene, onContinue, onClose } = props;
   const t = useTranslations("kingdom");
   const reduced = usePrefersReducedMotion();
-  const cur = normChapter(current);
-  const finished = campaignFinished(cur);
+  const end = campaign.end;
+  useBlockAssets(campaign); // ресурсы новых блоков: только доступных, по требованию; подгрузка перерисовывает карту
+  const arcs = useMemo(() => visibleArcs(end), [end]);
+  const cur = normChapter(current, end);
+  const finished = campaignFinished(cur, end);
 
   // Показываемый этап: если с прошлого открытия глава завершилась, сначала рисуем старое состояние, затем «открываем» новое.
   const [initial] = useState(() => {
@@ -340,7 +346,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
   const flyToChapter = useCallback(
     (chapter: number) => {
       const c = cameraOf(chapter);
-      const locked = nodeState(chapter, shown) === "locked";
+      const locked = nodeState(chapter, shown, end) === "locked";
       // панель появляется после рендера: берём её высоту и ставим кадр так, чтобы точка была над панелью
       requestAnimationFrame(() => {
         const yFrac = yFracAbove();
@@ -362,7 +368,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
       setSel(arc.n);
       setOpen(true);
       // раскрыта текущая подглава идущей большой главы; у пройденной и закрытой - ничего, пока игрок сам не выберет
-      const st = arcState(arc, shown);
+      const st = arcState(arc, shown, end);
       const focus = st === "current" ? Math.min(shown, arc.to) : arc.anchor;
       setSub(st === "current" ? focus : null);
       flyToChapter(focus);
@@ -377,8 +383,8 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     [flyToChapter],
   );
 
-  const done = subsDone(shown);
-  const total = subsTotal();
+  const done = subsDone(shown, end);
+  const total = subsTotal(end);
   const pct = Math.round((100 * done) / Math.max(1, total));
   const partnerLine = mode === "solo" ? t("chapters.map.solo") : partnerName ? t("chapters.map.withPartner", { name: partnerName }) : t("chapters.map.alone");
   // овечки на карте только настоящие: соло - одна, кооператив - две, если напарник есть; ожидающего напарника не рисуем
@@ -387,8 +393,8 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
   const hasMore = CHAPTERS.length > MAP_NODES.length;
 
   const panel = (chapter: number) => {
-    const def = CHAPTERS[chapter - 1];
-    const st = nodeState(chapter, shown);
+    const def = chapterDefOf(chapter);
+    const st = nodeState(chapter, shown, end);
     if (!def) return null;
     if (st === "locked") return null;
     // одинаковые по названию цели (например, пять «Найди следы») показываем одной строкой со счётчиком
@@ -496,13 +502,13 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     );
   };
 
-  const selArc = sel === null ? undefined : ARCS.find((a) => a.n === sel);
-  const selState: NodeState | null = selArc ? arcState(selArc, shown) : null;
+  const selArc = sel === null ? undefined : arcs.find((a) => a.n === sel);
+  const selState: NodeState | null = selArc ? arcState(selArc, shown, end) : null;
   const sheetTitle = !selArc ? "" : selState === "locked" ? t("chapters.map.arcN", { n: selArc.n }) : t(`chapters.arcs.${selArc.n}.title`);
   const statusLabel = selState === "done" ? t("chapters.map.status.done") : selState === "current" ? t("chapters.map.status.current") : t("chapters.map.status.closed");
 
   const arcPanel = (a: Arc) => {
-    const st = arcState(a, shown);
+    const st = arcState(a, shown, end);
     if (st === "locked") {
       return (
         <div className={styles.sheetBody}>
@@ -512,7 +518,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
         </div>
       );
     }
-    const dn = arcDoneCount(a, shown);
+    const dn = arcDoneCount(a, shown, end);
     const size = arcSize(a);
     return (
       <div className={styles.sheetBody}>
@@ -526,7 +532,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
         <h4>{t("chapters.map.subs")}</h4>
         <ul className={styles.subList}>
           {arcChapters(a).map((c) => {
-            const cs = nodeState(c, shown);
+            const cs = nodeState(c, shown, end);
             const expandable = cs !== "locked";
             return (
               <li key={c} className={`${styles.subItem} ${styles[`sub_${cs}`]}`}>
@@ -578,7 +584,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
           )}
         </div>
         <div className={styles.prog}>
-          <b>{t("chapters.map.chaptersDone", { done: arcsDone(shown), total: arcsTotal() })}</b>
+          <b>{t("chapters.map.chaptersDone", { done: arcsDone(shown, end), total: arcsTotal(end) })}</b>
           <small>{t("chapters.map.subsProg", { done, total })}</small>
           <span className={styles.bar} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("chapters.title")}>
             <span style={{ width: `${pct}%` }} />
@@ -598,10 +604,10 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
       >
         <canvas ref={canvasRef} className={styles.worldCanvas} aria-hidden />
         <div className={styles.world} ref={worldRef} data-reduced={reduced ? "1" : undefined} data-scene={scene ? "1" : undefined}>
-          {ARCS.map((a) => {
-            const n = MAP_NODES[a.anchor - 1];
+          {arcs.map((a) => {
+            const n = MAP_NODES[a.anchor - 1] ?? nodeOfChapter(a.anchor);
             if (!n) return null;
-            const st = arcState(a, shown);
+            const st = arcState(a, shown, end);
             return (
               <button
                 key={a.n}

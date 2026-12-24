@@ -1,0 +1,117 @@
+/**
+ * Реестр сюжетных блоков кампании (серверный авторитет).
+ *
+ * Блок - подряд идущие внутренние главы `first..last`. Первый блок - существующие главы 1-30; следующие блоки добавляются обновлениями
+ * игры одной записью в `CAMPAIGN_BLOCKS` (без правок симуляции). Номера глав сквозные и не меняются: «глава N» всегда одна и та же,
+ * сохранения хранят только номер текущей главы.
+ *
+ * Три разных множества (не смешивать):
+ * - опубликованное: блок есть в реестре, его контент готов (`contentReady`) и наступила дата (`publishAt`);
+ * - доступное игроку (комнате): опубликованный блок, у которого пройден предыдущий блок; плюс блок, в который комната уже зашла
+ *   (прогресс не отбираем, даже если блок потом сняли с публикации);
+ * - завершённое: главы с номером меньше текущей главы комнаты.
+ *
+ * Состояние «кампания пройдена» - это текущая глава `доступный_конец + 1`. Когда выходит следующий блок, оно само превращается
+ * в первую главу нового блока: старые королевства не сбрасываются, награды за пройденные главы не выдаются повторно.
+ */
+import { CHAPTERS, type ChapterDef } from './kingdom.config';
+
+export interface CampaignBlock {
+  /** Порядковый номер блока (1..), без пропусков. */
+  id: number;
+  /** Первая и последняя внутренние главы блока (включительно). */
+  first: number;
+  last: number;
+  /** Определения глав: `chapters[i].id === first + i`. */
+  chapters: readonly ChapterDef[];
+  /** Контент (механики, острова, тексты) готов и выпущен. Пока false - блок никому не открывается. */
+  contentReady: boolean;
+  /** Не раньше этого момента (ISO-строка); без неё блок открывается сразу, как только `contentReady`. */
+  publishAt?: string;
+}
+
+export interface CampaignRegistry {
+  readonly blocks: readonly CampaignBlock[];
+}
+
+/** Что сервер сообщает клиенту о кампании комнаты. */
+export interface CampaignView {
+  /** Последняя доступная глава. Глава `end + 1` - «пройдено, ждём обновление». */
+  end: number;
+  /** Доступные блоки по порядку. Будущие блоки здесь не появляются совсем. */
+  blocks: { id: number; first: number; last: number }[];
+  /** Блок, о котором игроку ещё не сообщали (или null). */
+  notice: number | null;
+}
+
+/** Проверка реестра: сквозная нумерация, порядок, соответствие глав. Ошибка - при сборке реестра, а не в игре. */
+export function createCampaign(blocks: readonly CampaignBlock[]): CampaignRegistry {
+  let next = 1;
+  blocks.forEach((b, i) => {
+    if (b.id !== i + 1) throw new Error(`campaign block #${i + 1} has id ${b.id}`);
+    if (b.first !== next) throw new Error(`campaign block ${b.id} must start at chapter ${next}, got ${b.first}`);
+    if (b.last < b.first) throw new Error(`campaign block ${b.id} is empty`);
+    if (b.chapters.length !== b.last - b.first + 1) throw new Error(`campaign block ${b.id}: chapters count differs from ${b.first}..${b.last}`);
+    b.chapters.forEach((c, k) => {
+      if (c.id !== b.first + k) throw new Error(`campaign block ${b.id}: chapter id ${c.id} at position ${k}`);
+    });
+    if (b.publishAt !== undefined && !Number.isFinite(Date.parse(b.publishAt))) throw new Error(`campaign block ${b.id}: bad publishAt`);
+    next = b.last + 1;
+  });
+  return { blocks };
+}
+
+/** Блок 1 - все существующие главы. Следующие блоки дописываются сюда (контент и тексты добавляются вместе с блоком). */
+export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [{ id: 1, first: 1, last: CHAPTERS.length, chapters: CHAPTERS, contentReady: true }];
+export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(CAMPAIGN_BLOCKS);
+
+export const campaignTotal = (reg: CampaignRegistry) => (reg.blocks.length ? reg.blocks[reg.blocks.length - 1].last : 0);
+
+export function isPublished(b: CampaignBlock, nowMs: number): boolean {
+  return b.contentReady && (b.publishAt === undefined || nowMs >= Date.parse(b.publishAt));
+}
+
+/**
+ * Последняя доступная глава для комнаты.
+ * `chapter` - текущая глава (для «предыдущий блок пройден»), `reached` - наибольшая глава, в которую комната реально заходила.
+ */
+export function availableEnd(reg: CampaignRegistry, chapter: number, reached: number, nowMs: number): number {
+  let end = 0;
+  for (let i = 0; i < reg.blocks.length; i++) {
+    const b = reg.blocks[i];
+    const prev = reg.blocks[i - 1];
+    const open = i === 0 || (isPublished(b, nowMs) && chapter > prev.last) || reached >= b.first;
+    if (!open) break;
+    end = b.last;
+  }
+  return end;
+}
+
+/** Определение главы по сквозному номеру (в любом блоке) или undefined. Без перебора блоков: бинарный поиск, годится для 100+ глав. */
+export function chapterDefOf(reg: CampaignRegistry, n: number): ChapterDef | undefined {
+  let lo = 0;
+  let hi = reg.blocks.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const b = reg.blocks[mid];
+    if (n < b.first) hi = mid - 1;
+    else if (n > b.last) lo = mid + 1;
+    else return b.chapters[n - b.first];
+  }
+  return undefined;
+}
+
+export function campaignView(reg: CampaignRegistry, end: number, seen: number): CampaignView {
+  const blocks = reg.blocks.filter((b) => b.last <= end).map((b) => ({ id: b.id, first: b.first, last: b.last }));
+  // сообщаем только о новом блоке (не о первом): самый ранний ещё не показанный
+  const notice = blocks.find((b) => b.id > 1 && b.id > seen)?.id ?? null;
+  return { end, blocks, notice };
+}
+
+/** Последняя доступная глава для сохранённого королевства (список, карточки): та же логика, что при загрузке комнаты. */
+export function endForSaved(reg: CampaignRegistry, chapter: number, nowMs: number): number {
+  const ch = Math.max(1, chapter | 0);
+  const base = availableEnd(reg, ch, 0, nowMs);
+  const reached = ch > base + 1 ? ch : Math.min(ch, base);
+  return availableEnd(reg, ch, reached, nowMs);
+}

@@ -1,5 +1,5 @@
 /** Состояния карты из реального прогресса королевства. `current` - номер текущей главы (как в KingdomListItem.chapter и hud.chapter). */
-import { CAMPAIGN_DONE, CHAPTERS, TERRITORIES, type GoalDef } from "../kingdomMap";
+import { CHAPTERS, TERRITORIES, type GoalDef } from "../kingdomMap";
 import { placeOf, type BossKind } from "./campaignConfig";
 
 /** Секретный узел карты: скрыт, пока врата не обнаружены; затем показывает ключи, путь в святилище и «исследовано». Не влияет на счётчик 30/30. */
@@ -17,7 +17,7 @@ export const secretKeyCount = (sx: readonly number[] | null | undefined) => [1, 
 export type NodeState = "done" | "current" | "locked";
 
 /** Нормализует номер текущей главы: 1..CAMPAIGN_DONE (CAMPAIGN_DONE = кампания пройдена). */
-export const normChapter = (n: number | undefined | null) => Math.min(CAMPAIGN_DONE, Math.max(1, Math.floor(Number.isFinite(n) ? (n as number) : 1)));
+export const normChapter = (n: number | undefined | null, end: number = CHAPTERS.length) => Math.min(end + 1, Math.max(1, Math.floor(Number.isFinite(n) ? (n as number) : 1)));
 
 export const totalChapters = () => CHAPTERS.length;
 
@@ -26,10 +26,10 @@ export const completedCount = (current: number) => Math.min(totalChapters(), Mat
 
 export const progressPercent = (current: number) => Math.round((100 * completedCount(current)) / totalChapters());
 
-export const campaignFinished = (current: number) => normChapter(current) >= CAMPAIGN_DONE;
+export const campaignFinished = (current: number, end: number = CHAPTERS.length) => normChapter(current, end) > end;
 
-export function nodeState(chapter: number, current: number): NodeState {
-  const cur = normChapter(current);
+export function nodeState(chapter: number, current: number, end: number = CHAPTERS.length): NodeState {
+  const cur = normChapter(current, end);
   if (chapter < cur) return "done";
   if (chapter === cur) return "current";
   return "locked";

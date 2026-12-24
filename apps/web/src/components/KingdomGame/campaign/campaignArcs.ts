@@ -2,9 +2,9 @@
  * Большие главы: только способ показать 30 существующих глав на карте. Внутренние номера глав, сохранения, награды и условия не меняются:
  * прогресс по-прежнему считается по `current` (номер текущей маленькой главы), а большая глава - вычисляемая группа подряд идущих глав.
  *
- * Как добавить: допишите запись в ARCS (глава `from..to` включительно, без пропусков и пересечений) и тексты `chapters.arcs.N.*` в переводах.
+ * Как добавить: большие главы нового блока дописываются в его запись в `CLIENT_BLOCKS` (`campaignBlocks.ts`; `from..to` включительно, без пропусков и пересечений) вместе с текстами `chapters.arcs.N.*` в переводах. Все счётчики принимают `end` - последнюю доступную главу (её сообщает сервер); по умолчанию это конец блока 1.
  */
-import { CAMPAIGN_DONE, CHAPTERS } from "../kingdomMap";
+import { CLIENT_BLOCKS, DEFAULT_END } from "./campaignBlocks";
 import { normChapter, type NodeState } from "./campaignProgress";
 
 export interface Arc {
@@ -17,36 +17,30 @@ export interface Arc {
   anchor: number;
 }
 
-export const ARCS: readonly Arc[] = [
-  { n: 1, from: 1, to: 4, anchor: 1 },
-  { n: 2, from: 5, to: 6, anchor: 6 },
-  { n: 3, from: 7, to: 10, anchor: 7 },
-  { n: 4, from: 11, to: 15, anchor: 15 },
-  { n: 5, from: 16, to: 18, anchor: 17 },
-  { n: 6, from: 19, to: 21, anchor: 19 },
-  { n: 7, from: 22, to: 25, anchor: 25 },
-  { n: 8, from: 26, to: 27, anchor: 27 },
-  { n: 9, from: 28, to: 30, anchor: 30 },
-];
+/** Большие главы всех блоков реестра (данные блока - в `campaignBlocks.ts`). Для показа доступного игроку используйте `visibleArcs`. */
+export const ARCS: readonly Arc[] = CLIENT_BLOCKS.flatMap((b) => [...b.arcs]);
 
 export const arcOf = (chapter: number): Arc | undefined => ARCS.find((a) => chapter >= a.from && chapter <= a.to);
 
 export const arcChapters = (a: Arc): number[] => Array.from({ length: a.to - a.from + 1 }, (_, i) => a.from + i);
 
 /** Состояние большой главы: пройдена, когда пройдена её последняя подглава; текущая - когда текущая подглава внутри неё. */
-export function arcState(a: Arc, current: number): NodeState {
-  const cur = normChapter(current);
+export function arcState(a: Arc, current: number, end = DEFAULT_END): NodeState {
+  const cur = normChapter(current, end);
   if (cur > a.to) return "done";
   if (cur >= a.from) return "current";
   return "locked";
 }
 
 /** Сколько подглав завершено (0..размер). */
-export const arcDoneCount = (a: Arc, current: number) => Math.max(0, Math.min(a.to, normChapter(current) - 1) - a.from + 1);
+export const arcDoneCount = (a: Arc, current: number, end = DEFAULT_END) => Math.max(0, Math.min(a.to, normChapter(current, end) - 1) - a.from + 1);
 export const arcSize = (a: Arc) => a.to - a.from + 1;
 
 /** Большая глава, которая сейчас идёт (после конца кампании - последняя). */
-export const currentArc = (current: number): Arc => arcOf(Math.min(normChapter(current), CAMPAIGN_DONE - 1)) ?? ARCS[ARCS.length - 1];
+export const currentArc = (current: number, end = DEFAULT_END): Arc => arcOf(Math.min(normChapter(current, end), end)) ?? visibleArcs(end).slice(-1)[0] ?? ARCS[ARCS.length - 1];
+
+/** Большие главы, целиком доступные при последней доступной главе `end`. Будущие не попадают сюда совсем. */
+export const visibleArcs = (end = DEFAULT_END): readonly Arc[] => ARCS.filter((a) => a.to <= end);
 
 // ------------------------------------------------------------------------------------------------ нумерация и счётчики
 
@@ -57,8 +51,8 @@ export function subLabel(chapter: number): string {
 }
 
 /** Сколько больших глав пройдено и сколько всего. Всё считается от ARCS: новые главы и подглавы подхватываются без правок. */
-export const arcsDone = (current: number) => ARCS.filter((a) => arcState(a, current) === "done").length;
-export const arcsTotal = () => ARCS.length;
-/** Сколько подглав (внутренних глав) пройдено и сколько всего. */
-export const subsDone = (current: number) => Math.max(0, Math.min(CHAPTERS.length, normChapter(current) - 1));
-export const subsTotal = () => CHAPTERS.length;
+export const arcsDone = (current: number, end = DEFAULT_END) => visibleArcs(end).filter((a) => arcState(a, current, end) === "done").length;
+export const arcsTotal = (end = DEFAULT_END) => visibleArcs(end).length;
+/** Сколько подглав (внутренних глав) пройдено и сколько доступно. Считается от доступного конца, а не от числа 30. */
+export const subsDone = (current: number, end = DEFAULT_END) => Math.max(0, Math.min(end, normChapter(current, end) - 1));
+export const subsTotal = (end = DEFAULT_END) => end;
