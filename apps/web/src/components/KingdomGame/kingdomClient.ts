@@ -3,7 +3,7 @@ import { getSocketPath } from "@/lib/apiBase";
 import type { SnapshotMsg, WelcomeMsg } from "./kingdomWorld";
 import type { VoicePayload } from "./kingdomVoice";
 
-export type KingdomErrorCode = "full" | "busy" | "notfound" | "skin" | "taken" | "error" | "connect" | "limit";
+export type KingdomErrorCode = "full" | "busy" | "notfound" | "skin" | "taken" | "error" | "connect" | "limit" | "preview";
 export type KingdomClosedReason = "deleted" | "reset" | "left";
 type TrafficListener = (event: string, ...args: unknown[]) => void;
 type Sock = ReturnType<typeof createSocket> & {

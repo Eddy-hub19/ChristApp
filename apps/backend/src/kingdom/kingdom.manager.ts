@@ -1,4 +1,5 @@
 import { PRODUCTION_CAMPAIGN, chapterDefOf, endForSaved, type CampaignRegistry } from './kingdom.campaign';
+import { previewAllowed, previewUsersFromEnv } from './kingdom.preview';
 import { CHAPTERS, KINGDOM, SECRET, TEMPLE, type KingdomMode } from './kingdom.config';
 import { KingdomRoom, playInfoOf, type PersistedRoom, type UseResult } from './kingdom.room';
 import { sanitizeVoiceSignal, voiceIceServers } from './kingdom.voice';
@@ -7,7 +8,8 @@ import { interiorAt } from './kingdom.interior';
 import { territoryAt } from './kingdom.map';
 import { mapSummary, type MapSummary } from './kingdom.summary';
 
-export type EnterError = 'full' | 'busy' | 'notfound' | 'limit' | 'error';
+/** `preview`: комната зашла в ещё не опубликованный сюжетный блок, а у кого-то из участников нет доступа к закрытому тестированию. */
+export type EnterError = 'full' | 'busy' | 'notfound' | 'limit' | 'error' | 'preview';
 
 /** Как войти: создать новое, открыть своё (участник), принять приглашение, последнее (совместимость). */
 export type EnterOpts =
@@ -58,6 +60,8 @@ export interface KingdomDeps {
   nameOf: (userId: string) => Promise<string | null>;
   /** Реестр блоков кампании; по умолчанию - боевой (в тестах подставляются фикстуры). */
   campaign?: CampaignRegistry;
+  /** Закрытое тестирование блоков: разрешён ли аккаунт. По умолчанию - список `KINGDOM_PREVIEW_USERS`. */
+  preview?: (userId: string) => boolean;
   now?: () => number;
   rand?: () => number;
   log?: (msg: string) => void;
@@ -112,8 +116,19 @@ export class KingdomManager {
     return { rooms: this.rooms.size, active, players };
   }
 
-  private campaignOpts() {
-    return { registry: this.d.campaign ?? PRODUCTION_CAMPAIGN, now: this.now };
+  private readonly previewList = previewUsersFromEnv();
+
+  private isPreviewUser(uid: string): boolean {
+    return this.d.preview ? this.d.preview(uid) : this.previewList.has(uid);
+  }
+
+  /** Доступ комнаты к закрытому тестированию: все участники (владелец и гость) в списке. */
+  private previewOf(members: readonly (string | null | undefined)[]): boolean {
+    return previewAllowed(members, (u) => this.isPreviewUser(u));
+  }
+
+  private campaignOpts(members: readonly (string | null | undefined)[] = []) {
+    return { registry: this.d.campaign ?? PRODUCTION_CAMPAIGN, now: this.now, preview: this.previewOf(members) };
   }
 
   private log(m: string) {
@@ -165,6 +180,8 @@ export class KingdomManager {
         // повторная проверка после await: пока читали БД, другой вход мог уже загрузить комнату
         live = this.rooms.get(row.id) ?? this.load(row);
       }
+      // закрытое тестирование: комната уже в неопубликованном блоке - входят только если разрешены все участники, включая входящего
+      if (live.room.needsPreview() && !this.previewOf([row.ownerId, row.guestId, uid])) return { ok: false, error: 'preview' };
       // гость: занимаем место в БД до входа (свободное, иначе - полная)
       if (row.ownerId !== uid && row.guestId !== uid) {
         if (live.room.players.length >= 2 && live.room.slotOf(uid) < 0) return { ok: false, error: 'full' };
@@ -175,6 +192,9 @@ export class KingdomManager {
       const slot = live.room.addPlayer(uid, name, skin);
       if (slot < 0) return { ok: false, error: 'full' };
       live.room.setPerks(uid, skin, perks.speedMul, perks.body, perks.canUseWings === true);
+      // состав участников мог измениться (вошёл гость): доступ к закрытому блоку считаем заново
+      const members = [row.ownerId, row.guestId ?? uid];
+      if (live.room.setPreview(this.previewOf(members))) this.announceCampaign(live);
       // тот же игрок во втором окне забирает место
       const old = live.conns.get(uid);
       if (old && old !== connKey) {
@@ -217,7 +237,7 @@ export class KingdomManager {
   private async createNew(uid: string, mode: KingdomMode, name: string): Promise<KingdomRow> {
     for (let attempt = 0; ; attempt++) {
       const seed = Math.floor(this.rand() * 0x7fffffff);
-      const room = new KingdomRoom(seed, this.rand, mode, this.campaignOpts());
+      const room = new KingdomRoom(seed, this.rand, mode, this.campaignOpts([uid]));
       try {
         return await this.d.store.create({
           id: this.newCode(),
@@ -247,7 +267,7 @@ export class KingdomManager {
       closed: false,
       tried: new Set(),
       // режим берём из строки (источник истины); в старых состояниях его нет - это кооператив
-      room: KingdomRoom.restore({ ...state, seed: row.seed, mode: row.mode }, this.rand, this.campaignOpts()),
+      room: KingdomRoom.restore({ ...state, seed: row.seed, mode: row.mode }, this.rand, this.campaignOpts([row.ownerId, row.guestId])),
       conns: new Map(),
       savedAt: this.now(),
       emptyAt: null,
@@ -491,7 +511,7 @@ export class KingdomManager {
       rows.map(async (r): Promise<KingdomListItem> => {
         const pid = r.ownerId === userId ? r.guestId : r.ownerId;
         const live = this.rooms.get(r.id)?.room;
-        const end = live ? live.campaignEnd : endForSaved(this.d.campaign ?? PRODUCTION_CAMPAIGN, r.chapter, this.now());
+        const end = live ? live.campaignEnd : endForSaved(this.d.campaign ?? PRODUCTION_CAMPAIGN, r.chapter, this.now(), this.previewOf([r.ownerId, r.guestId]));
         return {
           code: r.id,
           name: r.name,
@@ -681,15 +701,14 @@ export class KingdomManager {
    * подтверждает (`cba`); пока не подтверждено, оно приходит и в welcome при перезаходе.
    */
   private announceCampaign(live: Live) {
-    const info = live.room.campaignInfo();
-    for (const key of live.conns.values()) this.d.send(key, 'cmp', info);
+    for (const [uid, key] of live.conns) this.d.send(key, 'cmp', live.room.campaignInfo(uid));
   }
 
-  /** Игрок увидел «новое приключение»: запоминаем в королевстве, больше не показываем (ни при перезаходе, ни после перезапуска сервера). */
+  /** Игрок увидел «новое приключение»: запоминаем за этим игроком (партнёру покажем его собственное), ни при перезаходе, ни после перезапуска сервера не повторяем. */
   campaignSeen(connKey: string, id: unknown): boolean {
     const c = this.byConn.get(connKey);
     if (!c || typeof id !== 'number' || !Number.isInteger(id)) return false;
-    if (!c.live.room.ackCampaign(id)) return false;
+    if (!c.live.room.ackCampaign(c.uid, id)) return false;
     void this.saveLive(c.live);
     return true;
   }

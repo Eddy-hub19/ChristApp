@@ -3,6 +3,7 @@ import { CAMPAIGN_BLOCKS, PRODUCTION_CAMPAIGN, availableEnd, campaignTotal, camp
 import { KingdomManager } from './kingdom.manager';
 import { MemStore } from './kingdom.memstore';
 import { KingdomRoom, type PersistedRoom } from './kingdom.room';
+import { previewAllowed, previewUsersFromEnv } from './kingdom.preview';
 
 // ---------- тестовые фикстуры: фиктивные блоки живут только здесь, в боевой реестр не попадают ----------
 const quick = (id: number): ChapterDef => ({ id, rubies: 20, goals: [{ kind: 'gather', res: 'w', need: 1 }] });
@@ -125,7 +126,7 @@ describe('сценарии комнаты', () => {
     const done = r.drainSignals().filter((s) => s.kind === 'chapter');
     expect(done).toEqual([{ kind: 'chapter', chapter: 30 }]);
     expect(r.chapter).toBe(31);
-    expect(r.campaignInfo()).toEqual({
+    expect(r.campaignInfo('a')).toEqual({
       end: 33,
       blocks: [
         { id: 1, first: 1, last: 30 },
@@ -147,7 +148,7 @@ describe('сценарии комнаты', () => {
     expect(saved.done ?? []).toBeDefined();
     const r = KingdomRoom.restore({ ...saved, playDone: 4321, done: [1, 2, 3, 30], rewardees: { 30: ['a'] } }, () => 0.1, { registry: reg(block(2, 31, 3)), now: () => T0 });
     expect(r.chapter).toBe(31);
-    expect(r.campaignInfo()).toMatchObject({ end: 33, notice: 2 });
+    expect(r.campaignInfo('a')).toMatchObject({ end: 33, notice: 2 });
     expect([...r.done].sort((a, b) => a - b)).toEqual([1, 2, 3, 30]);
     expect(r.rewardees[30]).toEqual(['a']);
     expect(r.drainSignals()).toEqual([]); // загрузка не награждает
@@ -158,10 +159,10 @@ describe('сценарии комнаты', () => {
     const r = roomAt(31);
     expect(r.welcome('a').campaign.notice).toBe(2);
     expect(r.welcome('a').campaign.notice).toBe(2); // перезаход без подтверждения: снова
-    expect(r.ackCampaign(3)).toBe(false); // блока 3 нет
-    expect(r.ackCampaign(1)).toBe(false); // блок 1 - не новинка
-    expect(r.ackCampaign(2)).toBe(true);
-    expect(r.ackCampaign(2)).toBe(false); // идемпотентно
+    expect(r.ackCampaign('a', 3)).toBe(false); // блока 3 нет
+    expect(r.ackCampaign('a', 1)).toBe(false); // блок 1 - не новинка
+    expect(r.ackCampaign('a', 2)).toBe(true);
+    expect(r.ackCampaign('a', 2)).toBe(false); // идемпотентно
     const again = KingdomRoom.restore(r.serialize(), () => 0.1, { registry: reg(block(2, 31, 3)), now: () => T0 });
     expect(again.welcome('a').campaign.notice).toBeNull();
     expect(again.campaignInfo().end).toBe(33);
@@ -174,7 +175,7 @@ describe('сценарии комнаты', () => {
     expect(r.refreshCampaign()).toBe(false);
     now = Date.parse('2030-01-02T00:00:01Z');
     expect(r.refreshCampaign()).toBe(true);
-    expect(r.campaignInfo()).toMatchObject({ end: 33, notice: 2 });
+    expect(r.campaignInfo('a')).toMatchObject({ end: 33, notice: 2 });
     r.stats.w = 1;
     run(r, 300);
     expect(r.chapter).toBe(32);
@@ -195,7 +196,7 @@ describe('сценарии комнаты', () => {
     const old = { ...base.serialize() } as Partial<PersistedRoom>;
     delete old.cs;
     const r = KingdomRoom.restore(old as PersistedRoom, () => 0.1, { registry: reg(block(2, 31, 3)), now: () => T0 });
-    expect(r.campaignSeen).toBe(0);
+    expect(r.campaignSeen).toEqual({});
     expect(r.chapter).toBe(1);
   });
 });
@@ -267,22 +268,31 @@ describe('менеджер: сервер определяет доступнос
     await m.dispose();
   });
 
-  it('кооператив и переподключение: оба видят одно и то же, подтверждение одним учитывается для королевства', async () => {
+  it('кооператив и переподключение: уведомление у каждого игрока своё, подтверждение одного не гасит его у партнёра', async () => {
     const { store, sent, mgr } = make();
     await seedRoom(store, 31, 'coop');
     const m = mgr();
     const a: any = await m.enter('ca', 'A', 'A', 0, { action: 'open', code: 'ROOM01' });
     const b: any = await m.enter('cb', 'B', 'B', 1, { action: 'join', code: 'ROOM01' });
     expect(a.welcome.campaign.blocks).toHaveLength(2);
-    expect(b.welcome.campaign).toEqual(a.welcome.campaign);
+    expect(b.welcome.campaign.blocks).toEqual(a.welcome.campaign.blocks);
     expect(a.welcome.campaign.notice).toBe(2);
+    expect(b.welcome.campaign.notice).toBe(2);
     m.campaignSeen('ca', 2);
     m.leave('cb');
     const b2: any = await m.enter('cb2', 'B', 'B', 1, { action: 'open', code: 'ROOM01' });
-    expect(b2.welcome.campaign.notice).toBeNull();
+    expect(b2.welcome.campaign.notice).toBe(2); // партнёр ещё не видел
+    expect(m.campaignSeen('cb2', 2)).toBe(true);
+    expect(m.campaignSeen('ca', 2)).toBe(false); // идемпотентно
     expect(sent.filter((x) => x.ev === 'cmp')).toHaveLength(0);
-    expect(m.campaignSeen('cb2', 2)).toBe(false);
     await m.dispose();
+    // после перезапуска сервера: ни у кого нет
+    const m2 = mgr();
+    const a2: any = await m2.enter('ca3', 'A', 'A', 0, { action: 'open', code: 'ROOM01' });
+    const b3: any = await m2.enter('cb3', 'B', 'B', 1, { action: 'open', code: 'ROOM01' });
+    expect(a2.welcome.campaign.notice).toBeNull();
+    expect(b3.welcome.campaign.notice).toBeNull();
+    await m2.dispose();
   });
 
   it('обновление выходит, пока комната в памяти: housekeeping открывает блок и уведомляет онлайн', async () => {
@@ -305,5 +315,138 @@ describe('менеджер: сервер определяет доступнос
     const w: any = await m.enter('c1', 'A', 'A', 0, { action: 'create', mode: 'solo' });
     expect(w.welcome.campaign).toEqual({ end: 30, blocks: [{ id: 1, first: 1, last: 30 }], notice: null });
     await m.dispose();
+  });
+});
+
+describe('P0: закрытое тестирование, время по блокам, телеметрия', () => {
+  const staged = (over: Partial<CampaignBlock> = {}) => block(2, 31, 3, { contentReady: false, staged: true, ...over });
+
+  it('staged-блок: разрешённым открыт, остальные не видят его совсем', () => {
+    const r = reg(staged());
+    expect(availableEnd(r, 31, 30, T0, true)).toBe(33);
+    expect(availableEnd(r, 31, 30, T0, false)).toBe(30);
+    expect(isPublished(staged(), T0, true)).toBe(true);
+    expect(isPublished(staged(), T0, false)).toBe(false);
+    // дата публикации не нужна разрешённым
+    expect(isPublished(staged({ publishAt: '2099-01-01T00:00:00Z' }), T0, true)).toBe(true);
+  });
+
+  it('комната: preview открывает блок, снятие доступа не отбирает прогресс, needsPreview для заходивших', () => {
+    const registry = reg(staged());
+    const base = new KingdomRoom(5, () => 0.1);
+    const st = { ...base.serialize(), chapter: 31 };
+    const allowed = KingdomRoom.restore(st, () => 0.1, { registry, now: () => T0, preview: true });
+    const normal = KingdomRoom.restore(st, () => 0.1, { registry, now: () => T0 });
+    expect(allowed.campaignInfo('x').end).toBe(33);
+    expect(normal.campaignInfo('x').end).toBe(30);
+    expect(normal.campaignInfo('x').blocks.map((b) => b.id)).toEqual([1]);
+    expect(allowed.needsPreview()).toBe(true);
+    expect(normal.needsPreview()).toBe(false);
+    // доступ сняли: комната, зашедшая в блок, остаётся в нём
+    const inside = KingdomRoom.restore({ ...base.serialize(), chapter: 32 }, () => 0.1, { registry, now: () => T0 });
+    expect(inside.chapter).toBe(32);
+    expect(inside.needsPreview()).toBe(true);
+    // доступ выдали позже
+    expect(normal.setPreview(true)).toBe(true);
+    expect(normal.campaignInfo('x').end).toBe(33);
+    expect(normal.setPreview(true)).toBe(false);
+  });
+
+  it('менеджер: список из конфигурации, кооператив требует доступ у обоих, обычный игрок не входит в комнату внутри блока', async () => {
+    const store = new MemStore();
+    const registry = reg(staged());
+    const allowedSet = new Set(['A']);
+    const sent: any[] = [];
+    const mk = () =>
+      new KingdomManager({ store, campaign: registry, now: () => T0, preview: (u) => allowedSet.has(u), send: (to, ev, p) => sent.push({ to, ev, p }), claimed: async () => [], nameOf: async (u) => u, reward: async () => ({ rubies: 0, balance: 0, duplicate: true }) });
+    const seed = async (id: string, chapter: number, guest: string | null, mode: 'solo' | 'coop' = guest ? 'coop' : 'solo') => {
+      const r = new KingdomRoom(11, () => 0.1, mode, { registry, now: () => T0, preview: true });
+      (r as any).setChapter(chapter);
+      await store.create({ id, ownerId: 'A', guestId: guest, seed: 11, chapter, state: r.serialize(), name: 'k', mode, pendingAction: null, pendingBy: null } as any);
+    };
+    await seed('SOLOA1', 31, null);
+    await seed('COOPAB', 31, 'B');
+    await seed('INSIDE', 32, null, 'coop');
+    const m = mk();
+    // соло-владелец из списка: блок открыт
+    const a: any = await m.enter('c1', 'A', 'A', 0, { action: 'open', code: 'SOLOA1' });
+    expect(a.welcome.campaign.end).toBe(33);
+    m.leave('c1');
+    // кооператив A (в списке) + B (нет): блок закрыт для обоих
+    const ab: any = await m.enter('c2', 'A', 'A', 0, { action: 'open', code: 'COOPAB' });
+    expect(ab.welcome.campaign.end).toBe(30);
+    expect(ab.welcome.campaign.blocks).toHaveLength(1);
+    m.leave('c2');
+    // B добавили в список: теперь открыт
+    allowedSet.add('B');
+    const m2 = mk();
+    const ab2: any = await m2.enter('c3', 'A', 'A', 0, { action: 'open', code: 'COOPAB' });
+    expect(ab2.welcome.campaign.end).toBe(33);
+    await m2.dispose();
+    // обычный игрок не входит в комнату, которая уже внутри закрытого блока
+    allowedSet.delete('B');
+    const m3 = mk();
+    const bad = await m3.enter('c4', 'B', 'B', 0, { action: 'join', code: 'INSIDE' });
+    expect(bad).toEqual({ ok: false, error: 'preview' });
+    expect((await store.find('INSIDE'))!.guestId).toBeNull(); // место не занято
+    // список в лобби тоже без закрытого блока
+    const list = await m3.list('B');
+    expect(list.rooms.find((r) => r.code === 'COOPAB')?.end).toBe(30);
+    await m3.dispose();
+  });
+
+  it('время по блокам: блок 2 считается отдельно, итог фиксируется, блок 1 не трогается', () => {
+    const r = online(roomAt(30, reg(block(2, 31, 2)), () => T0, { play: 600_000 }));
+    r.stats.w = 1;
+    run(r, 300);
+    expect(r.chapter).toBe(31);
+    run(r, 6000);
+    const info = r.playInfo();
+    expect(info.done).toBe(false);
+    expect(info.ms!).toBeGreaterThanOrEqual(5900);
+    expect(info.ms!).toBeLessThan(7000);
+    // блок 1: legacy-время зафиксировано и не растёт
+    const done1 = (r as any).playDone as number;
+    run(r, 2000);
+    expect((r as any).playDone).toBe(done1);
+    r.stats.w = 1;
+    run(r, 300);
+    r.stats.w = 1;
+    run(r, 300);
+    expect(r.chapter).toBe(33); // пройден весь блок 2
+    expect(r.playInfo()).toMatchObject({ done: true, partial: false });
+    const saved = r.serialize();
+    expect(saved.pb?.[2]).toBeGreaterThan(6000);
+    expect(saved.pc).toBeUndefined();
+    const back = KingdomRoom.restore(saved, () => 0.1, { registry: reg(block(2, 31, 2)), now: () => T0 });
+    expect(back.playInfo()).toEqual(r.playInfo());
+  });
+
+  it('телеметрия: активное время по главам копится и переживает сохранение', () => {
+    const r = online(roomAt(12));
+    run(r, 3000);
+    expect(r.chapterMs[12]).toBeGreaterThanOrEqual(2900);
+    const back = KingdomRoom.restore(r.serialize(), () => 0.1, { registry: reg(block(2, 31, 3)), now: () => T0 });
+    expect(Math.round(back.chapterMs[12])).toBeGreaterThanOrEqual(2900);
+  });
+
+  it('старый формат уведомлений (cs на комнату) читается как подтверждённый всеми сохранёнными игроками', () => {
+    const base = new KingdomRoom(5, () => 0.1);
+    base.addPlayer('a', 'A', 0);
+    base.addPlayer('b', 'B', 1);
+    const st = { ...base.serialize(), chapter: 31, cs: 2 } as PersistedRoom;
+    const r = KingdomRoom.restore(st, () => 0.1, { registry: reg(block(2, 31, 3)), now: () => T0 });
+    expect(r.campaignInfo('a').notice).toBeNull();
+    expect(r.campaignInfo('b').notice).toBeNull();
+    expect(r.campaignInfo('c').notice).toBe(2); // новый игрок
+    expect(r.serialize().csu).toEqual({ a: 2, b: 2 });
+  });
+
+  it('переменная окружения: список аккаунтов разбирается, пустой = закрытого доступа нет', () => {
+    expect([...previewUsersFromEnv({ KINGDOM_PREVIEW_USERS: ' u1, u2 ,,u3' })]).toEqual(['u1', 'u2', 'u3']);
+    expect(previewUsersFromEnv({}).size).toBe(0);
+    expect(previewAllowed([], () => true)).toBe(false);
+    expect(previewAllowed(['A', null], (u) => u === 'A')).toBe(true);
+    expect(previewAllowed(['A', 'B'], (u) => u === 'A')).toBe(false);
   });
 });

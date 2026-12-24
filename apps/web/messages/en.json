@@ -3719,7 +3719,8 @@
       "taken": "The game is open in another window",
       "error": "Something went wrong, please try again",
       "connect": "No connection to the server",
-      "limit": "Kingdom limit reached"
+      "limit": "Kingdom limit reached",
+      "preview": "This part of the story is not open to one of the players yet"
     },
     "chapters": {
       "map": {

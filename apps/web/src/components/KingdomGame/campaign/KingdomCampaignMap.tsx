@@ -358,7 +358,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
         }
       });
     },
-    [flyToPoint, shown, yFracAbove],
+    [flyToPoint, shown, end, yFracAbove],
   );
 
   const choose = useCallback(
@@ -373,7 +373,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
       setSub(st === "current" ? focus : null);
       flyToChapter(focus);
     },
-    [flyToChapter, shown, wasDragging],
+    [flyToChapter, shown, end, wasDragging],
   );
   const pickSub = useCallback(
     (chapter: number) => {

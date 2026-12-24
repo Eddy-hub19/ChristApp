@@ -28,6 +28,11 @@ export interface CampaignBlock {
   contentReady: boolean;
   /** Не раньше этого момента (ISO-строка); без неё блок открывается сразу, как только `contentReady`. */
   publishAt?: string;
+  /**
+   * Закрытое тестирование: контент есть, но не опубликован. Открыт только комнатам, где ВСЕ участники из разрешённого списка
+   * (`preview`), независимо от `contentReady` и `publishAt`. Обычные игроки его не видят.
+   */
+  staged?: boolean;
 }
 
 export interface CampaignRegistry {
@@ -67,7 +72,8 @@ export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(CAMPAIGN_BLO
 
 export const campaignTotal = (reg: CampaignRegistry) => (reg.blocks.length ? reg.blocks[reg.blocks.length - 1].last : 0);
 
-export function isPublished(b: CampaignBlock, nowMs: number): boolean {
+export function isPublished(b: CampaignBlock, nowMs: number, preview = false): boolean {
+  if (b.staged === true && preview) return true;
   return b.contentReady && (b.publishAt === undefined || nowMs >= Date.parse(b.publishAt));
 }
 
@@ -75,12 +81,12 @@ export function isPublished(b: CampaignBlock, nowMs: number): boolean {
  * Последняя доступная глава для комнаты.
  * `chapter` - текущая глава (для «предыдущий блок пройден»), `reached` - наибольшая глава, в которую комната реально заходила.
  */
-export function availableEnd(reg: CampaignRegistry, chapter: number, reached: number, nowMs: number): number {
+export function availableEnd(reg: CampaignRegistry, chapter: number, reached: number, nowMs: number, preview = false): number {
   let end = 0;
   for (let i = 0; i < reg.blocks.length; i++) {
     const b = reg.blocks[i];
     const prev = reg.blocks[i - 1];
-    const open = i === 0 || (isPublished(b, nowMs) && chapter > prev.last) || reached >= b.first;
+    const open = i === 0 || (isPublished(b, nowMs, preview) && chapter > prev.last) || reached >= b.first;
     if (!open) break;
     end = b.last;
   }
@@ -101,6 +107,14 @@ export function chapterDefOf(reg: CampaignRegistry, n: number): ChapterDef | und
   return undefined;
 }
 
+/** Блок, которому принадлежит глава (или undefined). */
+export const blockOf = (reg: CampaignRegistry, chapter: number): CampaignBlock | undefined => reg.blocks.find((b) => chapter >= b.first && chapter <= b.last);
+
+/** Заходила ли комната в контент, который ещё не опубликован для всех (закрытое тестирование). */
+export function reachedUnpublished(reg: CampaignRegistry, reached: number, nowMs: number): boolean {
+  return reg.blocks.some((b) => reached >= b.first && !isPublished(b, nowMs, false));
+}
+
 export function campaignView(reg: CampaignRegistry, end: number, seen: number): CampaignView {
   const blocks = reg.blocks.filter((b) => b.last <= end).map((b) => ({ id: b.id, first: b.first, last: b.last }));
   // сообщаем только о новом блоке (не о первом): самый ранний ещё не показанный
@@ -109,9 +123,9 @@ export function campaignView(reg: CampaignRegistry, end: number, seen: number): 
 }
 
 /** Последняя доступная глава для сохранённого королевства (список, карточки): та же логика, что при загрузке комнаты. */
-export function endForSaved(reg: CampaignRegistry, chapter: number, nowMs: number): number {
+export function endForSaved(reg: CampaignRegistry, chapter: number, nowMs: number, preview = false): number {
   const ch = Math.max(1, chapter | 0);
-  const base = availableEnd(reg, ch, 0, nowMs);
+  const base = availableEnd(reg, ch, 0, nowMs, preview);
   const reached = ch > base + 1 ? ch : Math.min(ch, base);
-  return availableEnd(reg, ch, reached, nowMs);
+  return availableEnd(reg, ch, reached, nowMs, preview);
 }
