@@ -1,0 +1,82 @@
+/**
+ * Противники сюжетных зон (блоки 3+): рисуются поверх «крысиной» механики сервера (вид 0), оформление зависит от зоны:
+ * 4 - берёговой краб, 5 - плесневик нор. Новые зоны добавляют свой вид в `SKINS`.
+ */
+import { interiorAt } from "./kingdomMap";
+import { ell } from "./kingdomFort";
+import type { CaveMobView } from "./kingdomWorld";
+
+type Skin = (c: CanvasRenderingContext2D, u: number, z: number, m: CaveMobView, now: number, hurt: boolean, bite: number) => void;
+
+const crab: Skin = (c, u, z, m, now, hurt, bite) => {
+  const run = Math.sin(m.walk * 0.45);
+  const shell = hurt ? "#ffd2c0" : "#d1553a";
+  const dark = hurt ? "#e8a898" : "#9b3524";
+  c.strokeStyle = dark;
+  c.lineWidth = 2.2 * z;
+  c.lineCap = "round";
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const ph = Math.sin(m.walk * 0.45 + i * 1.7 + (s > 0 ? Math.PI : 0)) * 0.22 * u;
+      c.beginPath();
+      c.moveTo(s * u * 0.5, -u * 0.35 + i * u * 0.12);
+      c.lineTo(s * u * 1.2, -u * 0.1 + i * u * 0.18 + ph);
+      c.stroke();
+    }
+  }
+  ell(c, 0, -u * 0.5, u * 0.95, u * 0.6, shell);
+  ell(c, 0, -u * 0.62, u * 0.6, u * 0.28, "rgba(255,255,255,0.22)");
+  // клешни: при укусе смыкаются вперёд
+  const open = 0.5 + 0.5 * Math.sin(now / 160 + m.id) - bite * 0.5;
+  for (const s of [-1, 1]) {
+    ell(c, s * u * 1.05, -u * (0.95 + run * 0.05), u * 0.42, u * 0.3, shell);
+    c.fillStyle = dark;
+    c.beginPath();
+    c.moveTo(s * u * 1.3, -u * 1.0);
+    c.lineTo(s * u * (1.7 + open * 0.15), -u * (1.25 + open * 0.2));
+    c.lineTo(s * u * 1.6, -u * 0.85);
+    c.closePath();
+    c.fill();
+  }
+  ell(c, -u * 0.25, -u * 1.05, u * 0.1, u * 0.14, "#111");
+  ell(c, u * 0.25, -u * 1.05, u * 0.1, u * 0.14, "#111");
+};
+
+const mold: Skin = (c, u, z, m, now, hurt, bite) => {
+  const sq = 1 + Math.sin(m.walk * 0.3) * 0.08 + bite * 0.12;
+  const body = hurt ? "#e8f2b8" : "#7a9a3a";
+  const deep = hurt ? "#c8d898" : "#4f6b24";
+  ell(c, 0, -u * 0.55, u * 1.0 * sq, u * 0.62 / sq, deep);
+  ell(c, 0, -u * 0.62, u * 0.88 * sq, u * 0.52 / sq, body);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.3 + m.id;
+    ell(c, Math.cos(a) * u * 0.5, -u * 0.7 + Math.sin(a) * u * 0.18, u * 0.14, u * 0.14, "#c8e070");
+  }
+  ell(c, -u * 0.28, -u * 0.8, u * 0.14, u * 0.18, "#fff6c0");
+  ell(c, u * 0.28, -u * 0.8, u * 0.14, u * 0.18, "#fff6c0");
+  ell(c, -u * 0.26, -u * 0.78, u * 0.06, u * 0.08, "#1b2a08");
+  ell(c, u * 0.3, -u * 0.78, u * 0.06, u * 0.08, "#1b2a08");
+  // споры поднимаются вверх
+  c.fillStyle = "rgba(200,230,120,0.5)";
+  for (let i = 0; i < 3; i++) {
+    const t = ((now / 900 + i / 3 + m.id * 0.37) % 1);
+    c.beginPath();
+    c.arc(Math.sin(i * 2 + m.id) * u * 0.6, -u * 1.0 - t * u * 1.2, (1 - t) * 2.4 * z, 0, Math.PI * 2);
+    c.fill();
+  }
+};
+
+const SKINS: Record<number, Skin> = { 4: crab, 5: mold };
+
+/** Рисует противника сюжетной зоны. X, Y - точка на земле. */
+export function drawStoryMob(c: CanvasRenderingContext2D, X: number, Y: number, z: number, m: CaveMobView, now: number) {
+  const skin = SKINS[interiorAt(m.x, m.y)] ?? crab;
+  const u = 14 * z;
+  const hurt = now - m.hitAt < 140;
+  const bite = Math.max(0, 1 - (now - m.biteAt) / 220);
+  c.save();
+  c.translate(X, Y);
+  ell(c, 0, 2 * z, u * 1.2, u * 0.4, "rgba(0,0,0,0.35)");
+  skin(c, u, z, m, now, hurt, bite);
+  c.restore();
+}

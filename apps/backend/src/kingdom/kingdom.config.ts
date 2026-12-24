@@ -1594,6 +1594,12 @@ export const DIALOGS: readonly DialogDef[] = [
   { id: 17, key: 'isleCamp', speaker: 'traveler', lines: 4 },
   /** Глава 50: сигнал замечен, плот готов. */
   { id: 18, key: 'isleRescue', speaker: 'traveler', lines: 4 },
+  /** Глава 51: спасённых привели в нору кроликов. */
+  { id: 19, key: 'warrenArrive', speaker: 'traveler', lines: 4 },
+  /** Глава 53: аудиенция у королевы кроликов. */
+  { id: 20, key: 'warrenQueen', speaker: 'traveler', lines: 4 },
+  /** Глава 60: дар кроликов и весть о болотах. */
+  { id: 21, key: 'warrenGift', speaker: 'traveler', lines: 4 },
 ];
 export const DIALOG_MAX = 30;
 /** Маска всех известных диалогов. */
@@ -1673,24 +1679,14 @@ export interface InteriorDef {
   parent?: number;
 }
 export const INTERIOR_MAX = 8;
-/** Остров потерпевших (глава 11): зона 4. Всё, что правее `x` по карте, - остров (для отбора противников). Волны крабов запускают точки гнезда и ночного дозора. */
+/** Остров потерпевших (глава 11): зона 4. Всё, что правее `x` по карте, - сюжетная зона (для отбора противников). Правила глав - kingdom.story.ts. */
 export const ISLE = {
   zone: 4,
   x: 11300,
   first: 41,
   last: 50,
-  /** Точки: что запускает волну (точка -> число волн), какие точки открываются только после победы, какие маяки зажигаются по порядку. */
-  waves: { 15: 1, 25: 3 } as Record<number, number>,
-  after: { 16: 15, 26: 25 } as Record<number, number>,
-  beacons: [23, 21, 24, 22] as readonly number[],
-  /** Точка плота: выход с острова открывается, когда она осмотрена. */
-  raft: 29,
   /** Веха «шторм» (бит `ms` экспедиции): корабль вышел из порта в главе 41, и начинается кораблекрушение. */
   storm: 16,
-  crab: { hp: 5, speed: 112, aggro: 260, leash: 520, biteRange: 30, biteMs: 1000, dmg: 1, radius: 15 },
-  /** Сколько крабов в волне (в одиночной игре меньше). */
-  count: 5,
-  countSolo: 3,
 } as const;
 export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
 export const TEMPLE_ZONE = 1;
@@ -1900,6 +1896,61 @@ export const INTERIORS: readonly InteriorDef[] = [
     ],
     light: 260,
     dark: 0.12,
+    reach: 30,
+  },
+  {
+    id: 5,
+    key: 'warren',
+    chapter: 51,
+    entrance: { x: -9000, y: -9000, r: 0, out: { x: -130, y: 2300 } },
+    spawn: { x: 15050, y: 730 },
+    exit: { x: 15024, y: 730, r: 40 },
+    sections: [
+      { id: 0, walk: [{ x0: 15000, y0: 600, x1: 15400, y1: 860 }], open: null, checkpoint: { x: 15060, y: 730 }, reverb: 0.5 },
+      { id: 1, walk: [{ x0: 15340, y0: 650, x1: 15740, y1: 910 }], open: { kind: 'inspect', point: 2 }, checkpoint: { x: 15400, y: 780 }, reverb: 0.5 },
+      { id: 2, walk: [{ x0: 15680, y0: 710, x1: 16080, y1: 970 }], open: { kind: 'inspect', point: 5 }, checkpoint: { x: 15740, y: 840 }, reverb: 0.5 },
+      { id: 3, walk: [{ x0: 16020, y0: 770, x1: 16420, y1: 1030 }], open: { kind: 'inspect', point: 8 }, checkpoint: { x: 16080, y: 900 }, reverb: 0.5 },
+      { id: 4, walk: [{ x0: 16360, y0: 710, x1: 16760, y1: 970 }], open: { kind: 'inspect', point: 11 }, checkpoint: { x: 16420, y: 840 }, reverb: 0.5 },
+      { id: 5, walk: [{ x0: 16700, y0: 650, x1: 17100, y1: 910 }], open: { kind: 'inspect', point: 14 }, checkpoint: { x: 16760, y: 780 }, reverb: 0.5 },
+      { id: 6, walk: [{ x0: 17040, y0: 600, x1: 17440, y1: 860 }], open: { kind: 'inspect', point: 17 }, checkpoint: { x: 17100, y: 730 }, reverb: 0.5 },
+      { id: 7, walk: [{ x0: 17380, y0: 550, x1: 17780, y1: 810 }], open: { kind: 'inspect', point: 20 }, checkpoint: { x: 17440, y: 680 }, reverb: 0.5 },
+      { id: 8, walk: [{ x0: 17720, y0: 500, x1: 18120, y1: 760 }], open: { kind: 'inspect', point: 23 }, checkpoint: { x: 17780, y: 630 }, reverb: 0.5 },
+      { id: 9, walk: [{ x0: 18060, y0: 550, x1: 18460, y1: 810 }], open: { kind: 'inspect', point: 26 }, checkpoint: { x: 18120, y: 680 }, reverb: 0.5 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 15090, y: 680, r: 70, kind: 'gate' },
+      { id: 1, section: 0, x: 15200, y: 790, r: 70, kind: 'scouts' },
+      { id: 2, section: 0, x: 15310, y: 690, r: 70, kind: 'lantern' },
+      { id: 3, section: 1, x: 15430, y: 730, r: 70, kind: 'map' },
+      { id: 4, section: 1, x: 15540, y: 840, r: 70, kind: 'mushroom' },
+      { id: 5, section: 1, x: 15650, y: 740, r: 70, kind: 'door' },
+      { id: 6, section: 2, x: 15770, y: 790, r: 70, kind: 'throne' },
+      { id: 7, section: 2, x: 15880, y: 900, r: 70, kind: 'petition' },
+      { id: 8, section: 2, x: 15990, y: 800, r: 70, kind: 'seal' },
+      { id: 9, section: 3, x: 16110, y: 850, r: 70, kind: 'carrot' },
+      { id: 10, section: 3, x: 16220, y: 960, r: 70, kind: 'rot' },
+      { id: 11, section: 3, x: 16330, y: 860, r: 70, kind: 'vent' },
+      { id: 12, section: 4, x: 16450, y: 790, r: 70, kind: 'flag' },
+      { id: 13, section: 4, x: 16560, y: 900, r: 70, kind: 'flag' },
+      { id: 14, section: 4, x: 16670, y: 800, r: 70, kind: 'flag' },
+      { id: 15, section: 5, x: 16790, y: 730, r: 70, kind: 'bed' },
+      { id: 16, section: 5, x: 16900, y: 840, r: 70, kind: 'bed' },
+      { id: 17, section: 5, x: 17010, y: 740, r: 70, kind: 'bed' },
+      { id: 18, section: 6, x: 17130, y: 680, r: 70, kind: 'torch' },
+      { id: 19, section: 6, x: 17240, y: 790, r: 70, kind: 'nest' },
+      { id: 20, section: 6, x: 17350, y: 690, r: 70, kind: 'cleared' },
+      { id: 21, section: 7, x: 17470, y: 630, r: 70, kind: 'clue' },
+      { id: 22, section: 7, x: 17580, y: 740, r: 70, kind: 'clue' },
+      { id: 23, section: 7, x: 17690, y: 640, r: 70, kind: 'accuse' },
+      { id: 24, section: 8, x: 17810, y: 580, r: 70, kind: 'table' },
+      { id: 25, section: 8, x: 17920, y: 690, r: 70, kind: 'pact' },
+      { id: 26, section: 8, x: 18030, y: 590, r: 70, kind: 'vote' },
+      { id: 27, section: 9, x: 18150, y: 630, r: 70, kind: 'stage' },
+      { id: 28, section: 9, x: 18260, y: 740, r: 70, kind: 'feast' },
+      { id: 29, section: 9, x: 18370, y: 640, r: 70, kind: 'gift' },
+    ],
+    light: 240,
+    dark: 0.5,
     reach: 30,
   },
 ];

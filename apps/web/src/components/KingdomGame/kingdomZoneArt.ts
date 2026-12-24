@@ -1,0 +1,21 @@
+/**
+ * Реестр оформления сюжетных зон (блоки 3+): зона -> пол, кусочки, свет, тьма. Новая зона = новый модуль и одна запись здесь.
+ */
+import type { InteriorDef } from "./kingdomMap";
+import type { Piece } from "./kingdomFort";
+import type { MineLight } from "./kingdomMine";
+import type { KingdomWorld } from "./kingdomWorld";
+import { drawIsleFloor, isleDark, isleLights, islePieces } from "./kingdomCastaway";
+import { drawWarrenFloor, warrenDark, warrenLights, warrenPieces } from "./kingdomWarren";
+
+export interface ZoneArt {
+  floor: (c: CanvasRenderingContext2D, P: (x: number, y: number) => { X: number; Y: number }, z: number, world: KingdomWorld, def: InteriorDef, now: number, W: number, H: number) => void;
+  pieces: (world: KingdomWorld, def: InteriorDef) => Piece[];
+  lights: (world: KingdomWorld, def: InteriorDef) => MineLight[];
+  dark: (world: KingdomWorld, def: InteriorDef) => number;
+}
+
+export const ZONE_ART: Record<number, ZoneArt> = {
+  4: { floor: drawIsleFloor, pieces: islePieces, lights: isleLights, dark: isleDark },
+  5: { floor: drawWarrenFloor, pieces: warrenPieces, lights: warrenLights, dark: warrenDark },
+};

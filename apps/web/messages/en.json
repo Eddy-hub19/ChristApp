@@ -3772,7 +3772,8 @@
       "diamondPhase2": "Destroy the three energy crystals to break the barrier!",
       "diamondPhase3": "The sanctuary cracks! Watch the floor and falling rocks.",
       "sanctumEnter": "You step into the sanctuary. Blue light hums in the stone.",
-      "isleEnter": "The storm cast you onto an unknown shore."
+      "isleEnter": "The storm cast you onto an unknown shore.",
+      "warrenEnter": "The rabbits brought you to Warren."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3855,7 +3856,8 @@
         "8": { "title": "The Golden Age", "desc": "The Great Town Hall and a golden vein in the mountain mine." },
         "9": { "title": "Secret of the Ancients", "desc": "Feathered neighbours, traces of the vanished and the temple awakens." },
         "10": { "title": "Beyond the Horizon", "desc": "The ancient archive, a map of unknown lands, a harbour, a great ship and the first voyage beyond the horizon." },
-        "11": {"title": "Shipwreck", "desc": "A storm wrecks the ship. Stranded on an island, survive, find the castaways, light the lighthouse and signal for rescue."}
+        "11": {"title": "Shipwreck", "desc": "A storm wrecks the ship. Stranded on an island, survive, find the castaways, light the lighthouse and signal for rescue."},
+        "12": {"title": "Kingdom of the Rabbits", "desc": "The rabbits rescue you and lead you to the underground city of Warren. A strange mold ruins their stores, and the trail leads to the cursed swamps."}
       },
       "list": {
         "1": {
@@ -4021,7 +4023,17 @@
         "47": {"title": "The Lighthouse", "goal": "Climb the lighthouse, set the lens and light the lamp."},
         "48": {"title": "Signal Fires", "goal": "Light the four beacons in the order the keeper left."},
         "49": {"title": "Night on the Island", "goal": "Hold the night watch against three waves, wait for dawn and raise the banner."},
-        "50": {"title": "Rescue", "goal": "Light the signal fire and board the raft when the ship comes."}
+        "50": {"title": "Rescue", "goal": "Light the signal fire and board the raft when the ship comes."},
+        "51": {"title": "The Rescuers", "goal": "Reach the gates of Warren, talk to the scouts and light the lantern."},
+        "52": {"title": "Burrows and Tunnels", "goal": "Study the tunnel map, follow the glowing mushrooms and open the door."},
+        "53": {"title": "Queen Clover", "goal": "Attend the audience, read the petition and receive the royal seal."},
+        "54": {"title": "The Carrot Vaults", "goal": "Inspect the vaults, find the moldy crates and open the ventilation."},
+        "55": {"title": "The Hare Race", "goal": "Run through the three flags in order within nine seconds."},
+        "56": {"title": "The Moon Beds", "goal": "Make the moon beds bloom in the order of the moon phases."},
+        "57": {"title": "The Dark Passages", "goal": "Light the torch, fight off the moldlings and plant a sprout on the cleared ground."},
+        "58": {"title": "The Plot", "goal": "Find the clues and accuse the culprit."},
+        "59": {"title": "The Council", "goal": "Call the council, sign the pact and hold the vote."},
+        "60": {"title": "Harvest Festival", "goal": "Step onto the festival square, share the feast and accept the queen’s gift."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4198,7 +4210,31 @@
       "zp4_27": "Raise the banner",
       "zp4_28": "Light the signal fire",
       "zp4_29": "Board the raft",
-      "ms16": "Set out to sea"
+      "ms16": "Set out to sea",
+      "zp5_0": "Reach the gates of Warren",
+      "zp5_1": "Talk to the scouts",
+      "zp5_2": "Light the guiding lantern",
+      "zp5_3": "Study the tunnel map",
+      "zp5_4": "Follow the glowing mushrooms",
+      "zp5_5": "Open the throne room door",
+      "zp5_6": "Attend the audience",
+      "zp5_7": "Read the queen’s petition",
+      "zp5_8": "Receive the royal seal",
+      "zp5_9": "Inspect the vaults and crates",
+      "zp5_11": "Open the ventilation",
+      "zp5_12": "Run past the flags in nine seconds",
+      "zp5_16": "Bloom the beds in moon-phase order",
+      "zp5_18": "Light the torch",
+      "zp5_19": "Fight off the moldlings",
+      "zp5_20": "Plant a sprout on the cleared ground",
+      "zp5_21": "Find the clues",
+      "zp5_23": "Accuse the culprit",
+      "zp5_24": "Take a seat at the council table",
+      "zp5_25": "Sign the pact",
+      "zp5_26": "Hold the vote",
+      "zp5_27": "Step onto the festival stage",
+      "zp5_28": "Share the harvest feast",
+      "zp5_29": "Accept the queen’s gift"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4338,7 +4374,31 @@
       "zp4_27": "A red banner on the ridge can be seen from afar.",
       "zp4_28": "In the rescue bay stack the driftwood and set it alight.",
       "zp4_29": "When sails appear on the horizon, inspect the raft and press Exit.",
-      "ms16": "Cast off and take the ship out of the bay. The ship will not go anywhere, but the weather is already turning."
+      "ms16": "Cast off and take the ship out of the bay. The ship will not go anywhere, but the weather is already turning.",
+      "zp5_0": "The burrow gate glows at the end of the shore tunnel.",
+      "zp5_1": "Two rabbits by the gate are waiting for you.",
+      "zp5_2": "The lantern at the entrance lights the way into the burrow.",
+      "zp5_3": "The map lies on a table at the first fork.",
+      "zp5_4": "Blue mushrooms glow where the path is true.",
+      "zp5_5": "A heavy door at the end of the corridor.",
+      "zp5_6": "Queen Clover waits on her throne.",
+      "zp5_7": "The scroll lies by the steps of the throne.",
+      "zp5_8": "The seal will open the vaults to you.",
+      "zp5_9": "Look for the carrot crates and the moldy ones.",
+      "zp5_11": "The lever by the far wall moves the shutters.",
+      "zp5_12": "Red, yellow, green: in order. If you are late, start over.",
+      "zp5_16": "First the blue crescent, then the pale half, then the golden full moon. A mistake withers them all.",
+      "zp5_18": "Without a torch the dark passages hide both the path and the enemies.",
+      "zp5_19": "Inspect the mold mound and fight two waves. Stay together.",
+      "zp5_20": "Once the mold is beaten, the soil lives again.",
+      "zp5_21": "Inspect the tracks and the tuft of fur, a few steps apart.",
+      "zp5_23": "With the clues gathered, go to the accusation board.",
+      "zp5_24": "The council table stands in the middle of the hall.",
+      "zp5_25": "The pact of aid against the mold lies on the table.",
+      "zp5_26": "Three jars by the far wall: cast your lots.",
+      "zp5_27": "The square is hung with bunting.",
+      "zp5_28": "The long table groans with carrots.",
+      "zp5_29": "The golden chest by the edge of the stage."
     },
     "expedition": {
       "title": "Expedition",
@@ -4565,7 +4625,10 @@
       },
       "isleStorm": {"name": "Kingdom", "1": "A wave lifted the ship and hurled it onto the reef. Everything cracked and drowned in foam.", "2": "You came to on wet sand. The wreck of the “Horizon” lay beside you and the sky still rumbled.", "3": "The ship is gone. But you are alive, and while you live the island can be crossed.", "4": "Search the wreck, find the flint and light a fire. Then look for the others."},
       "isleCamp": {"name": "Traveler", "1": "You found a camp! People were here: this fire burned only a few days ago.", "2": "The note says the survivors went to the lighthouse on the hill. It once guarded this reef.", "3": "If it is lit, ships will see the island. But the road leads through caves, and crabs rule them.", "4": "Look after each other. We press on while this fire still burns."},
-      "isleRescue": {"name": "Traveler", "1": "The signal is answered! There are sails on the horizon and they head for the island.", "2": "You see a boat lowered from the ship. This island is no longer empty.", "3": "The raft is ready. When you want to sail, go to the edge and press Exit.", "4": "But do you hear that? Other voices already sing in the night wind. There are more lands beyond the sea."}
+      "isleRescue": {"name": "Traveler", "1": "The signal is answered! There are sails on the horizon and they head for the island.", "2": "You see a boat lowered from the ship. This island is no longer empty.", "3": "The raft is ready. When you want to sail, go to the edge and press Exit.", "4": "But do you hear that? Other voices already sing in the night wind. There are more lands beyond the sea."},
+      "warrenArrive": {"name": "Traveler", "1": "Rabbit sailors pulled you from the waves. Their ship runs under a sail of burdock leaf.", "2": "A shore, a tunnel, and then the gates of the underground city of Warren.", "3": "Queen Clover lives here. They say she is kind, but she is in trouble.", "4": "Let us go. Rabbits do not like late guests."},
+      "warrenQueen": {"name": "Queen Clover", "1": "Welcome, travelers. You came from the sea and the mold came from the south.", "2": "It spoils our stores and quietly kills our beds. Winter is near.", "3": "Help us, and Warren will forget what debt means. We stand by those who stood by us.", "4": "Here is the seal. It opens every door of our kingdom."},
+      "warrenGift": {"name": "Traveler", "1": "The feast is over and the queen handed you the Key of Clear Water.", "2": "It purifies swamp water. Without it nobody goes south.", "3": "The mold came from there: from the cursed swamps, where a dark tower stands and something ancient lives.", "4": "The rabbits will lend you a boat. The road south to the swamps is open."}
     },
     "interior": {
       "mine": {
@@ -4630,7 +4693,8 @@
         "section0": "Secret archive",
         "section1": "Inner hall"
       },
-      "isle": {"point0": "The hull is smashed on the reef. A name is still legible on a plank: “Horizon”.", "point1": "A crate of supplies washed ashore: biscuits, rope and a flint.", "point2": "You strike a spark. The fire catches and its smoke can be seen far away. The trail inland is open.", "point3": "Fresh hoof prints lead east. Someone survived.", "point4": "The journal: “Day 9. Water at the south cove. Do not go to the cave at night: something is scratching in there.”", "point5": "The survivors’ camp: a dead fire, tents and a note: “Gone to the lighthouse. Wait for us.”", "point6": "A spring of clean fresh water. You can drink and fill the flasks.", "point7": "You cut the vines and move the boulder. The way to the cave is clear.", "point8": "The trail ends at a cliff. Beyond it is only the tide sluice grate.", "point9": "Deep gouges of claws in the stone. This is no land beast.", "point10": "A huge shell, empty and strong. Crabs live here.", "point11": "You turn the rusty lever: the sluice opens, the water drains and the passage is clear.", "point12": "A tide pool with marks on its wall. The water leaves every half hour.", "point13": "The tide idol points to the far corner of the cave, where the water never rises.", "point14": "The chest holds a huge glass lens: part of the lighthouse. The lid reads: “Keep the light.”", "point15": "A giant crab’s nest. A brood rushes out from under the stones and the fight begins.", "point16": "A pearl the size of an apple, glowing from within. The brood is defeated.", "point17": "You pull the lever: the stone door slides into the cliff and the lighthouse stands before you.", "point18": "The keeper’s spiral stairs. The steps creak but hold.", "point19": "You set the lens in the lantern room. The glass is clear: the light will carry far.", "point20": "The lighthouse lamp flares up. The beam crosses the sea and cuts the dark.", "point21": "A fire flares up. The others must burn in the right order.", "point22": "A fire flares up. The others must burn in the right order.", "point23": "A fire flares up. The others must burn in the right order.", "point24": "All four fires burn. A pillar of light rises over the sea.", "point25": "The night watch: crabs crawl out of the surf. Keep the fire and stay together.", "point26": "Dawn. The sea is pink and gulls fill the sky. The night is behind you.", "point27": "The red banner flies on the ridge. It can be seen for many miles.", "point28": "The signal fire burns bright. Sails appear on the horizon.", "point29": "The raft is ready. Go to the edge and press Exit when you are ready to sail.", "section0": "Wreck beach", "section1": "Palm trail", "section2": "Green cove", "section3": "Claw cave", "section4": "Tide cave", "section5": "Crab nest", "section6": "Lighthouse hill", "section7": "Beacon ridge", "section8": "Night cliffs", "section9": "Rescue bay"}
+      "isle": {"point0": "The hull is smashed on the reef. A name is still legible on a plank: “Horizon”.", "point1": "A crate of supplies washed ashore: biscuits, rope and a flint.", "point2": "You strike a spark. The fire catches and its smoke can be seen far away. The trail inland is open.", "point3": "Fresh hoof prints lead east. Someone survived.", "point4": "The journal: “Day 9. Water at the south cove. Do not go to the cave at night: something is scratching in there.”", "point5": "The survivors’ camp: a dead fire, tents and a note: “Gone to the lighthouse. Wait for us.”", "point6": "A spring of clean fresh water. You can drink and fill the flasks.", "point7": "You cut the vines and move the boulder. The way to the cave is clear.", "point8": "The trail ends at a cliff. Beyond it is only the tide sluice grate.", "point9": "Deep gouges of claws in the stone. This is no land beast.", "point10": "A huge shell, empty and strong. Crabs live here.", "point11": "You turn the rusty lever: the sluice opens, the water drains and the passage is clear.", "point12": "A tide pool with marks on its wall. The water leaves every half hour.", "point13": "The tide idol points to the far corner of the cave, where the water never rises.", "point14": "The chest holds a huge glass lens: part of the lighthouse. The lid reads: “Keep the light.”", "point15": "A giant crab’s nest. A brood rushes out from under the stones and the fight begins.", "point16": "A pearl the size of an apple, glowing from within. The brood is defeated.", "point17": "You pull the lever: the stone door slides into the cliff and the lighthouse stands before you.", "point18": "The keeper’s spiral stairs. The steps creak but hold.", "point19": "You set the lens in the lantern room. The glass is clear: the light will carry far.", "point20": "The lighthouse lamp flares up. The beam crosses the sea and cuts the dark.", "point21": "A fire flares up. The others must burn in the right order.", "point22": "A fire flares up. The others must burn in the right order.", "point23": "A fire flares up. The others must burn in the right order.", "point24": "All four fires burn. A pillar of light rises over the sea.", "point25": "The night watch: crabs crawl out of the surf. Keep the fire and stay together.", "point26": "Dawn. The sea is pink and gulls fill the sky. The night is behind you.", "point27": "The red banner flies on the ridge. It can be seen for many miles.", "point28": "The signal fire burns bright. Sails appear on the horizon.", "point29": "The raft is ready. Go to the edge and press Exit when you are ready to sail.", "section0": "Wreck beach", "section1": "Palm trail", "section2": "Green cove", "section3": "Claw cave", "section4": "Tide cave", "section5": "Crab nest", "section6": "Lighthouse hill", "section7": "Beacon ridge", "section8": "Night cliffs", "section9": "Rescue bay"},
+      "warren": {"point0": "The gates of Warren: oak doors wrapped in roots. Warm bread drifts through the crack.", "point1": "The scouts doff their caps: “The storm brought you; duty brought us. Welcome to Warren.”", "point2": "The guiding lantern flares and lights the tunnel deeper into the burrow.", "point3": "The tunnel map: hundreds of passages, but only one route to the throne is marked.", "point4": "Blue mushrooms glow where the path is true. You follow them.", "point5": "The heavy door gives way. Beyond it lies the throne room.", "point6": "Queen Clover waits on her throne. “You came in our hour of need,” she says.", "point7": "The petition: “Mold ruins our stores. Find its source before winter comes.”", "point8": "The queen hands you a seal: every vault of Warren is open to you now.", "point9": "The vaults hold thousands of carrot crates. Many smell fresh.", "point10": "Crates furred with green mold. It creeps along the boards.", "point11": "The shutters open: fresh air blows the spores away and the mold retreats.", "point12": "The first flag: red. The timer ticks, run for the next.", "point13": "The second flag: yellow. One last dash.", "point14": "The finish. The rabbits cheer: you are faster than the wind.", "point15": "The pale half moon. Its flower opens second.", "point16": "The blue crescent moon. Its flower opens first.", "point17": "The golden full moon. Its flower opens last: the beds bloom.", "point18": "The torch flares up and lights the dark passages brightly.", "point19": "The mold mound stirs: moldlings crawl out of it.", "point20": "The mold is beaten. The first green sprout pushes out of the soil.", "point21": "A trail of paw prints leads from the vault toward the southern swamps.", "point22": "A tuft of fur smeared with swamp mud. Someone went to the swamps.", "point23": "The accusation board: you name the culprit. Chief storekeeper Burdock confesses: he secretly took sacks from the swamps.", "point24": "The council is called: four rabbits sit at the long table.", "point25": "The pact is signed: Warren and your kingdom will help each other.", "point26": "The vote: unanimous! Warren marches against the mold alongside you.", "point27": "The festival stage is hung with bunting. The rabbits dance.", "point28": "The feast: carrot pie, clover salad and juice. Everybody laughs.", "point29": "The golden chest: “Key of Clear Water”. The queen says: “The mold comes from the south, from the cursed swamps. Take care.”", "section0": "Gates of Warren", "section1": "Tunnels", "section2": "Throne room", "section3": "Carrot vaults", "section4": "Racetrack", "section5": "Moon beds", "section6": "Dark passages", "section7": "Hidden chamber", "section8": "Council hall", "section9": "Festival square"}
     },
     "storyDialog": {
       "title": "Conversation",

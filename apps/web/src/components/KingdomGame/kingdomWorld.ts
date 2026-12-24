@@ -83,7 +83,7 @@ import {
   insideRects,
   moveFlying,
   INTERIORS,
-  ISLE,
+  STORY_RANGES,
   TEMPLE_ZONE,
   TEMPLE_WARD_FIRST,
   TEMPLE_CROWN_POINT,
@@ -2580,7 +2580,8 @@ export class KingdomWorld {
     const p = this.me;
     if (!p || p.hp <= 0 || p.boat) return null;
     const here = interiorAt(p.x, p.y);
-    const stranded = here === ISLE.zone && !this.pointSeen(ISLE.zone, ISLE.raft);
+    const range = STORY_RANGES[here];
+    const stranded = !!range && this.chapter >= range[0] && this.chapter <= range[1];
     if (!p.cart && !p.flying) {
       // вход в зону: снаружи или (тайный архив) из зоны-родителя
       for (const d of INTERIORS) {

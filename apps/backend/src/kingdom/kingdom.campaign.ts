@@ -16,6 +16,7 @@
  */
 import { BLOCK2_CHAPTERS } from './kingdom.block2';
 import { BLOCK3_CHAPTERS } from './kingdom.block3';
+import { BLOCK4_CHAPTERS } from './kingdom.block4';
 import { CHAPTERS, type ChapterDef } from './kingdom.config';
 
 export interface CampaignBlock {
@@ -75,6 +76,8 @@ export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [
   { id: 2, first: CHAPTERS.length + 1, last: CHAPTERS.length + BLOCK2_CHAPTERS.length, chapters: BLOCK2_CHAPTERS, contentReady: true },
   // Блок 3 (глава 11 «Кораблекрушение», главы 41-50).
   { id: 3, first: CHAPTERS.length + BLOCK2_CHAPTERS.length + 1, last: CHAPTERS.length + BLOCK2_CHAPTERS.length + BLOCK3_CHAPTERS.length, chapters: BLOCK3_CHAPTERS, contentReady: true },
+  // Блок 4 (глава 12 «Королевство кроликов», главы 51-60).
+  { id: 4, first: 51, last: 60, chapters: BLOCK4_CHAPTERS, contentReady: true },
 ];
 export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(CAMPAIGN_BLOCKS);
 
