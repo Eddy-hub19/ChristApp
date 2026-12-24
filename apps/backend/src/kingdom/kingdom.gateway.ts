@@ -327,6 +327,14 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   }
 
   /** Королевство курочек: `['give', ресурс, число]`, `['fix', постройка]`, `['start']`. Отказ - `ue`. */
+  /** Глава 10 «За горизонтом»: `['give'|'study'|'mark'|'site'|'plan', аргумент]`. Отказ - `ue`. */
+  @SubscribeMessage('ex')
+  expedition(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const [op, arg] = Array.isArray(b) ? b : [b];
+    const code = this.manager.expedition(c.id, op, arg);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('hn')
   hen(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, a, n] = Array.isArray(b) ? b : [b];

@@ -408,6 +408,12 @@ export class KingdomManager {
     return c ? c.live.room.zoneAct(c.uid, op, arg) : 'bad';
   }
 
+  /** Действие главы 10: сдать карту, изучить, выбрать порт и т. д. (см. Expedition.act). */
+  expedition(connKey: string, op: unknown, arg: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.exAct(c.uid, op, arg) : 'bad';
+  }
+
   hen(connKey: string, op: unknown, a: unknown, b: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.henAct(c.uid, op, a, b) : 'bad';
@@ -687,6 +693,8 @@ export class KingdomManager {
           this.announceCampaign(live);
         }
       }
+      // состояние экспедиции изменилось: короткое сообщение обоим (полное, оно маленькое)
+      if (room.takeExDirty()) for (const key of live.conns.values()) this.d.send(key, 'ex', room.ex.view());
       const snap = room.snapshot();
       if (snap) for (const key of live.conns.values()) this.d.send(key, 's', snap);
     }

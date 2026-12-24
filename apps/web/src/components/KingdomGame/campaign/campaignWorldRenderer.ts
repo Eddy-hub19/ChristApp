@@ -76,6 +76,7 @@ import { CHAPTER_PLACES, SCENE_INTERIOR, WORLD_BOUNDS, iso, type Pt, type SceneI
 import { createMapWorld, siteLevels, type CampaignSnapshot, type LiveGoals } from "./campaignData";
 import { FogField } from "./campaignFog";
 import { bossState, liveBossDone, liveGoalDone, segmentGold, siteState, territoryOpen } from "./campaignProgress";
+import { visibleArcs, type Arc } from "./campaignArcs";
 import { arcRouteSegments, type RoutePart } from "./campaignRoute";
 import { buildProps, type SceneProp } from "./campaignScene";
 
@@ -84,6 +85,8 @@ export interface MapState {
   seed: number;
   /** Показываемая текущая глава. */
   cur: number;
+  /** Большие главы, доступные игроку (блоки, которые открыл сервер). */
+  arcs?: readonly Arc[];
   snapshot?: CampaignSnapshot | null;
   live?: LiveGoals;
   solo: boolean;
@@ -191,6 +194,9 @@ export class CampaignWorldRenderer {
     }
   }
 
+  /** Доступные большие главы (для дорог). */
+  private arcs: readonly Arc[] = visibleArcs();
+
   setState(s: MapState) {
     const first = !this.state;
     this.state = s;
@@ -208,7 +214,8 @@ export class CampaignWorldRenderer {
       this.revTo.set(t.id, territoryOpen(t.id, s.cur) ? 1 : 0);
       if (first || s.reduced) this.rev.set(t.id, this.revTo.get(t.id)!);
     }
-    for (const seg of arcRouteSegments()) {
+    this.arcs = s.arcs ?? visibleArcs();
+    for (const seg of arcRouteSegments(this.arcs)) {
       this.goldTo.set(seg.id, segmentGold(seg, s.cur) ? 1 : 0);
       if (first || s.reduced) this.gold.set(seg.id, this.goldTo.get(seg.id)!);
     }
@@ -743,7 +750,7 @@ export class CampaignWorldRenderer {
     const c = this.ctx;
     const z = cam.z;
     const w = this.ns * z;
-    const segs = arcRouteSegments();
+    const segs = arcRouteSegments(this.arcs);
     c.lineCap = "round";
     c.lineJoin = "round";
     const onScreen = (seg: (typeof segs)[number]) => {

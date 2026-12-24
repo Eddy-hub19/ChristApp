@@ -14,6 +14,7 @@
  * Состояние «кампания пройдена» - это текущая глава `доступный_конец + 1`. Когда выходит следующий блок, оно само превращается
  * в первую главу нового блока: старые королевства не сбрасываются, награды за пройденные главы не выдаются повторно.
  */
+import { BLOCK2_CHAPTERS } from './kingdom.block2';
 import { CHAPTERS, type ChapterDef } from './kingdom.config';
 
 export interface CampaignBlock {
@@ -67,7 +68,11 @@ export function createCampaign(blocks: readonly CampaignBlock[]): CampaignRegist
 }
 
 /** Блок 1 - все существующие главы. Следующие блоки дописываются сюда (контент и тексты добавляются вместе с блоком). */
-export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [{ id: 1, first: 1, last: CHAPTERS.length, chapters: CHAPTERS, contentReady: true }];
+export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [
+  { id: 1, first: 1, last: CHAPTERS.length, chapters: CHAPTERS, contentReady: true },
+  // Блок 2 (глава 10 «За горизонтом»): в разработке, открыт только закрытому списку. Для всех - `contentReady: true` при релизе.
+  { id: 2, first: CHAPTERS.length + 1, last: CHAPTERS.length + BLOCK2_CHAPTERS.length, chapters: BLOCK2_CHAPTERS, contentReady: false, staged: true },
+];
 export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(CAMPAIGN_BLOCKS);
 
 export const campaignTotal = (reg: CampaignRegistry) => (reg.blocks.length ? reg.blocks[reg.blocks.length - 1].last : 0);

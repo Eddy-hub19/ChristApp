@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { CAMPAIGN_DONE, CHAPTERS } from "../kingdomMap";
-import { ARCS, arcChapters, arcDoneCount, arcOf, arcState, arcsDone, arcsTotal, currentArc, subLabel, subsDone, subsTotal } from "./campaignArcs";
+import { visibleArcs, arcChapters, arcDoneCount, arcOf, arcState, arcsDone, arcsTotal, currentArc, subLabel, subsDone, subsTotal } from "./campaignArcs";
+
+/** Тесты блока 1: арки второго блока проверяются отдельно (block2.test.ts). */
+const ARCS = visibleArcs(30);
 import { arcRouteSegments, routeSegments } from "./campaignRoute";
 import { MAP_NODES } from "./campaignConfig";
 import ru from "../../../../messages/ru.json";
@@ -75,8 +78,8 @@ describe("большие главы", () => {
   });
 
   it("маршрут на карте: по дороге между соседними большими главами, игровой маршрут не тронут", () => {
-    const segs = arcRouteSegments();
-    expect(segs.length).toBe(ARCS.length - 1);
+    const segs = arcRouteSegments(visibleArcs());
+    expect(segs.length).toBe(visibleArcs().length - 1);
     segs.forEach((seg, i) => {
       expect(seg.parts.length).toBeGreaterThan(0);
       expect(seg.from).toBe(ARCS[i].to);

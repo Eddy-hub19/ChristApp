@@ -246,9 +246,9 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
 
   useEffect(() => {
     const q = readGraphics();
-    rendererRef.current?.setState({ seed, cur: shown, snapshot, live: goalProgress, solo: mode === "solo", reduced, fx: q === "saver" ? 0 : q === "high" ? 2 : 1 });
+    rendererRef.current?.setState({ seed, cur: shown, arcs, snapshot, live: goalProgress, solo: mode === "solo", reduced, fx: q === "saver" ? 0 : q === "high" ? 2 : 1 });
     dirty.current = true;
-  }, [seed, shown, snapshot, goalProgress, mode, reduced]);
+  }, [seed, shown, arcs, snapshot, goalProgress, mode, reduced]);
 
   // смена сцены: камера встаёт на новые границы (мир или подземелье)
   const prevScene = useRef<SceneId | null>(scene);

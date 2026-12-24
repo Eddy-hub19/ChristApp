@@ -229,6 +229,12 @@ interface CartView {
   localDriver: boolean;
 }
 
+/** Состояние экспедиции главы 10 (зеркало сервера ExView). */
+export interface ExState {
+  ms: number;
+  m: number;
+}
+
 export interface WelcomeMsg {
   v: number;
   seed: number;
@@ -238,6 +244,8 @@ export interface WelcomeMsg {
   chapter: number;
   /** Что сервер открыл в кампании; нет у старого сервера (тогда только блок 1). */
   campaign?: unknown;
+  /** Глава 10: состояние экспедиции (вехи, найденные упоминания); есть, пока блок 2 доступен. */
+  ex?: ExState;
   cap: number;
   speed: number;
   /** Оружейная: луки, щиты, стрелы. */
@@ -1362,6 +1370,7 @@ export class KingdomWorld {
     this.nightK = Math.max(this.siege.night ? 1 : 0, this.off === null ? 0 : darknessOf(this.hour(now)));
     this.you = w.you;
     this.chapter = w.chapter;
+    this.ex = { ms: w.ex?.ms ?? 0, m: w.ex?.m ?? 0 };
     this.cap = w.cap;
     this.store = { ...(w.store ?? {}) };
     this.storeCap = w.storeCap ?? 0;
@@ -1595,6 +1604,11 @@ export class KingdomWorld {
       const have = this.upgradesExhausted() ? need : this.stats.upg;
       return { have: Math.min(have, need), need, done: have >= need };
     }
+    if (g.kind === "ms") {
+      const d = this.hasMs(g.id) ? 1 : 0;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "ship" || g.kind === "craft" || g.kind === "hold") return { have: 0, need: 1, done: false };
     if (g.kind === "explore") {
       const d = INTERIORS[g.zone] && explored(INTERIORS[g.zone], this.zones[g.zone] ?? [1, 0]) ? 1 : 0;
       return { have: d, need: 1, done: !!d };
@@ -2153,6 +2167,15 @@ export class KingdomWorld {
     return this.pointSeen(TEMPLE_ZONE, TEMPLE_CROWN_POINT);
   }
 
+  /** Глава 10: вехи и упоминания на карте неизведанных земель (сервер шлёт при каждом изменении). */
+  ex: ExState = { ms: 0, m: 0 };
+  hasMs(id: number): boolean {
+    return ((this.ex.ms >> id) & 1) === 1;
+  }
+  applyEx(m: Partial<ExState> | null | undefined) {
+    this.ex = { ms: m?.ms ?? 0, m: m?.m ?? 0 };
+  }
+
   /** Зона, где сейчас стоит своя овечка (-1 - снаружи). */
   get myZone(): number {
     const p = this.me;
@@ -2176,14 +2199,15 @@ export class KingdomWorld {
     const p = this.me;
     if (!p || p.hp <= 0 || p.boat) return null;
     const here = interiorAt(p.x, p.y);
-    if (here < 0) {
-      if (p.cart || p.flying) return null;
+    if (!p.cart && !p.flying) {
+      // вход в зону: снаружи или (тайный архив) из зоны-родителя
       for (const d of INTERIORS) {
+        if ((d.parent ?? -1) !== here) continue;
         if (this.chapter < d.chapter || (d.needs === "templeOpen" && !this.templeOpen) || (d.needs === "gateOpen" && !this.secretOpen)) continue;
         if (Math.hypot(p.x - d.entrance.x, p.y - d.entrance.y) <= d.entrance.r + d.reach) return { kind: "enter", zone: d.id, point: -1 };
       }
-      return null;
     }
+    if (here < 0) return null;
     const def = INTERIORS[here];
     for (const pt of def.points) {
       if (!this.zoneOpen(here, pt.section) || this.pointSeen(here, pt.id)) continue;

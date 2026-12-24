@@ -2,6 +2,7 @@ import { KingdomWeather, type SavedWeather } from './kingdom.weather';
 import { CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
 import { FOREST_TRAIL } from './kingdom.map';
+import { Expedition, type ExHost, type PersistedEx } from './kingdom.expedition';
 import { PRODUCTION_CAMPAIGN, availableEnd, blockOf, campaignView, chapterDefOf, endForSaved, reachedUnpublished, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
 import { BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
@@ -648,6 +649,8 @@ export interface PersistedRoom {
   pb?: Record<number, number>;
   /** Активное время по главам, мс (для калибровки баланса): глава -> мс. */
   cm?: Record<number, number>;
+  /** Экспедиция (глава 10). Нет в старых сохранениях. */
+  ex?: PersistedEx;
   /** Сюжет главы 15 (2 налёт идёт, 3 завершён). Нет в старых сохранениях: если глава 15 уже пройдена - короткое вступление в новый сюжет. */
   story15?: number;
   /** 1.2, этап 3Б: удочка, лодка [x, y, угол°], выходили ли в плавание, найденные места (биты). Нет в старых сохранениях. */
@@ -884,6 +887,9 @@ export class KingdomRoom {
   private preview = false;
   /** О каком блоке игроку уже сообщили: userId -> блок. */
   campaignSeen: Record<string, number> = {};
+  /** Глава 10 (блок 2): вехи, карта, дальше верфь и корабль. */
+  ex: Expedition = new Expedition(this.exHost());
+  exDirty = false;
   /** Время текущего блока 2+ (мс), завершённые блоки и активное время по главам. */
   playCur = 0;
   playBlocks: Record<number, number> = {};
@@ -1032,6 +1038,41 @@ export class KingdomRoom {
     this.setChapter(this.chapter);
     this.dirty = true;
     return true;
+  }
+
+  /** Мост для экспедиции: она видит только то, что нужно ей, и сообщает об изменениях. */
+  private exHost(): ExHost {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const room = this;
+    return {
+      get chapter() {
+        return room.chapter;
+      },
+      posOf: (uid) => {
+        const p = this.players[this.slotOf(uid)];
+        return p && p.online ? { x: p.x, y: p.y } : undefined;
+      },
+      townhallBuilt: () => this.built(TOWNHALL_SITE),
+      touch: () => {
+        this.dirty = true;
+        this.exDirty = true;
+        this.statsDirty = true;
+      },
+    };
+  }
+
+  /** Действие главы 10 от клиента. */
+  exAct(uid: string, op: unknown, arg?: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    return this.ex.act(uid, op, arg);
+  }
+
+  /** Сообщение `ex` клиентам нужно (состояние экспедиции изменилось): забирается менеджером один раз. */
+  takeExDirty(): boolean {
+    const d = this.exDirty;
+    this.exDirty = false;
+    return d;
   }
 
   /** Закрытое тестирование: менеджер сообщает, что все участники комнаты в списке (или нет). Блок мог открыться или закрыться. */
@@ -1287,6 +1328,7 @@ export class KingdomRoom {
       }
     }
     room.lore = typeof p.lore === 'number' && Number.isInteger(p.lore) ? p.lore & DIALOG_MASK : 0;
+    room.ex = Expedition.restore(room.exHost(), p.ex);
     room.restoreHen(p.hen);
     room.restoreAncient(p.anc);
     room.restoreTrade(p.trade);
@@ -1414,6 +1456,7 @@ export class KingdomRoom {
       secret: this.secretTouched() ? { k: this.secret.k, i: this.secret.i, o: this.secret.o ? 1 : 0, m: this.secret.m ? 1 : 0, w: this.secret.w ? 1 : 0, c: this.secret.c ? 1 : 0, who: [...this.secret.who], r: { ...this.secret.r } } : undefined,
       smelt: this.smelt.q || this.smelt.d ? { q: this.smelt.q, p: Math.round(this.smelt.p), d: this.smelt.d } : undefined,
       lore: this.lore || undefined,
+      ex: this.ex.serialize(),
       anc: this.ancientTouched() ? { t: this.anc.t, r: this.anc.r, g: this.anc.g, gp: this.anc.gp, d: [...this.anc.d], p: this.anc.p, x: this.anc.x, f: this.anc.f } : undefined,
       hen: this.hen.d.some((n) => n > 0) || this.hen.f || this.hen.w || this.hen.k || this.hen.p ? { d: [...this.hen.d], f: this.hen.f, w: this.hen.w, k: this.hen.k, p: this.hen.p } : undefined,
       trade: this.shop.v > 0 || this.shop.b.some((n) => n > 0) || this.shop.s.some((n) => n > 0) ? { p: this.shop.p, b: [...this.shop.b], s: [...this.shop.s], v: this.shop.v } : undefined,
@@ -5585,7 +5628,7 @@ export class KingdomRoom {
       const def = INTERIORS[id];
       if (!def) return 'bad';
       if (this.chapter < def.chapter || (def.needs === 'templeOpen' && !(this.anc.f & 2)) || (def.needs === 'gateOpen' && !this.secret.o)) return 'locked';
-      if (interiorAt(p.x, p.y) >= 0) return 'bad';
+      if (interiorAt(p.x, p.y) !== (def.parent ?? -1)) return 'bad';
       if (p.boat || p.cart || p.flyUntil > 0) return 'locked';
       const E = def.entrance;
       if (Math.hypot(p.x - E.x, p.y - E.y) > E.r + def.reach) return 'far';
@@ -5599,6 +5642,7 @@ export class KingdomRoom {
       this.dirty = true;
       this.posDirty = true;
       this.emit('Zi', this.slotIndex(p), id, 1);
+      this.ex.onZoneEnter(id);
       if (id === 0) this.fireStory(DIALOG_MINE_ENTER);
       if (id === TEMPLE_ZONE) this.fireStory(11);
       return 'ok';
@@ -5646,6 +5690,7 @@ export class KingdomRoom {
       this.zones[zone][1] |= 1 << id;
       this.dirty = true;
       this.emit('Zp', zone, id);
+      if (zone === 3) this.ex.onArchivePoint(pt.kind);
       if (def.sections.some((s) => s.gates?.some((g) => g.point === id))) this.refreshWalk();
       const seen = this.zones[zone][1];
       for (const s of def.sections) {
@@ -8194,6 +8239,12 @@ export class KingdomRoom {
         return this.stats.hv & (1 << this.goalIndex(g)) ? this.goalNeed(g) : this.haveCount(g.res);
       case 'upgrades':
         return this.upgradesExhausted() ? this.goalNeed(g) : this.stats.upg;
+      case 'ms':
+        return this.ex.has(g.id) ? 1 : 0;
+      case 'ship':
+      case 'craft':
+      case 'hold':
+        return 0;
       case 'explore':
         return INTERIORS[g.zone] && explored(INTERIORS[g.zone], this.zones[g.zone]) ? 1 : 0;
       case 'meet':
@@ -8464,6 +8515,7 @@ export class KingdomRoom {
       mode: this.mode,
       chapter: this.chapter,
       campaign: this.campaignInfo(uid),
+      ex: this.chapter >= 31 || this.ex.touched() ? this.ex.view() : undefined,
       cap: this.capacity(),
       store: { ...this.store },
       armory: [this.armory.b, this.armory.s, this.armory.n],

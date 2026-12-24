@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug } from "lucide-react";
@@ -56,7 +57,7 @@ import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
 import KingdomCampaignMap from "./campaign/KingdomCampaignMap";
-import { DEFAULT_VIEW, chapterDefOf, parseCampaignView, viewForEnd, type CampaignView } from "./campaign/campaignBlocks";
+import { DEFAULT_VIEW, chapterDefOf, parseCampaignView, useBlockAssets, viewForEnd, type CampaignView } from "./campaign/campaignBlocks";
 import { arcOf, arcsDone, arcsTotal, subLabel, subsTotal } from "./campaign/campaignArcs";
 import { useGoalLabel } from "./kingdomGoalLabel";
 import { snapshotOfWorld, type CampaignSnapshot } from "./campaign/campaignData";
@@ -70,6 +71,8 @@ import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./ki
 import KingdomNews from "./KingdomNews";
 import { KINGDOM_NEWS, loadNewsSeen, pendingNews, type NewsEntry } from "./kingdomNewsData";
 import styles from "./KingdomGame.module.scss";
+
+const KingdomExpedition = dynamic(() => import("./KingdomExpedition"), { ssr: false });
 
 type Screen = "lobby" | "world" | "chapters";
 type Phase = "idle" | "joining" | "playing";
@@ -245,7 +248,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
       return { id: c.id, state: c.state, left: Math.ceil(c.left / 1000), ang: Math.round((Math.atan2((dx + dy) * ISO_Y, (dx - dy) * ISO_X) * 180) / Math.PI), dist: Math.round(Math.hypot(dx, dy) / 10) };
     });
   const partner = w.players.find((p) => p && p.slot !== w.you);
-  const goals = (CHAPTERS[w.chapter - 1]?.goals ?? []).map((g) => w.goalProgress(g));
+  const goals = (chapterDefOf(w.chapter)?.goals ?? []).map((g) => w.goalProgress(g));
   const fs = w.me ? w.fishing.get(w.me.slot) : undefined;
   const boatBtn = w.me && w.me.hp > 0 ? (w.me.boat ? (w.canLeave() ? 2 : 0) : w.canBoard() ? 1 : 0) : 0;
   const fishBtn = w.canFish() || fs ? (fs ? (fs.st === 2 ? 3 : 2) : 1) : 0;
@@ -419,6 +422,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const campaignRef = useRef<CampaignView>(DEFAULT_VIEW);
   /** Блок, о котором показываем «Новое приключение» (подтверждение уходит на сервер один раз). */
   const [newBlock, setNewBlock] = useState<number | null>(null);
+  // ресурсы открытых блоков (цели глав 31+) нужны и без карты: подгружаем сразу, как только сервер открыл блок
+  useBlockAssets(campaign);
   const applyCampaign = useCallback((raw: unknown) => {
     const v = parseCampaignView(raw);
     campaignRef.current = v;
@@ -446,6 +451,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [stash, setStash] = useState<"cart" | number | null>(null);
   const [campOpen, setCampOpen] = useState(false);
   const [henOpen, setHenOpen] = useState(false);
+  const [exOpen, setExOpen] = useState(false);
+  const onExpAct = useCallback((op: string, arg?: number) => clientRef.current?.expedition(op, arg), []);
+  const closeExp = useCallback(() => setExOpen(false), []);
   const campOpRef = useRef({ op: "", at: -1e9 });
   const tradeAtRef = useRef(-1e9);
   /** Когда в последний раз ушло действие на грядке: ответы-отказы сервера в это время не показываем всплывашкой (гонка с напарником - обычное дело). */
@@ -847,6 +855,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           else say(t("toast.partnerOut"));
         },
         onCampaign: applyCampaign,
+        onExpedition: (m) => worldRef.current?.applyEx(m),
         onReward: (r) => {
           if (r.secret) {
             say(t("secret.lootRubies", { n: r.rubies }));
@@ -1382,7 +1391,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const chapterDef = chapterDefOf(hud.chapter);
   const campaignDone = hud.chapter > campaign.end;
   const goalLabel = useGoalLabel(t);
-  const goalKey = (g: GoalDef) => (g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
+  const goalKey = (g: GoalDef) => (g.kind === "ms" ? `ms${g.id}` : g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
   /** Подсказка постройки ратуши особая: её строят у площадки через панель, а не доставкой. */
   const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
   const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;
@@ -2115,6 +2124,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <span aria-hidden>💬</span>
             {!chatOpen && hud.chatOther > chatSeen ? <i className={styles.chatDot} aria-label={t("chat.unread", { n: hud.chatOther - chatSeen })}>{Math.min(9, hud.chatOther - chatSeen)}</i> : null}
           </button>
+          {hud.chapter >= 31 && hud.chapter <= campaign.end ? (
+            <button type="button" className={styles.hudBtn} title={t("expedition.title")} aria-label={t("expedition.title")} aria-expanded={exOpen} onClick={() => setExOpen((v) => !v)}>
+              <span aria-hidden>🧭</span>
+            </button>
+          ) : null}
           <button type="button" className={styles.hudBtn} onClick={openChapters} aria-label={t("chapters.open")}>
             <BookOpen size={17} />
           </button>
@@ -2188,6 +2202,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       ) : null}
 
       {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}
+      {exOpen && hud.chapter >= 31 ? <KingdomExpedition getWorld={getWorld} onAct={onExpAct} onClose={closeExp} /> : null}
       {henOpen && hud.henNear && worldRef.current ? (
         <KingdomHenPanel world={worldRef.current} onGive={(res, n) => clientRef.current?.henGive(res, n)} onFix={(id) => clientRef.current?.henFix(id)} onStart={() => clientRef.current?.henStart()} onClose={() => setHenOpen(false)} />
       ) : null}

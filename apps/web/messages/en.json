@@ -3790,7 +3790,8 @@
         "6": { "title": "Fox Island", "desc": "An unfamiliar shore, the fox market and the rescue of the captives." },
         "7": { "title": "March on the Fox Fortress", "desc": "The kingdom reborn, the forest master, the fortress and the Fox King." },
         "8": { "title": "The Golden Age", "desc": "The Great Town Hall and a golden vein in the mountain mine." },
-        "9": { "title": "Secret of the Ancients", "desc": "Feathered neighbours, traces of the vanished and the temple awakens." }
+        "9": { "title": "Secret of the Ancients", "desc": "Feathered neighbours, traces of the vanished and the temple awakens." },
+        "10": { "title": "Beyond the Horizon", "desc": "The ancient archive, a map of unknown lands and a harbour for a great ship." }
       },
       "list": {
         "1": {
@@ -3912,7 +3913,9 @@
         "30": {
           "title": "Awakening of the Ancients",
           "goal": "Explore the underground temple and discover what the ancients left behind."
-        }
+        },
+        "31": { "title": "Message of the Ancients", "goal": "Return to the temple, find the secret archive and bring the map to the town hall." },
+        "32": { "title": "Unknown Lands", "goal": "Study the map in the town hall, find the mentions of islands and choose a place for the port." }
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4034,7 +4037,14 @@
       "templeStage4": "Defeat the temple sentries",
       "templeStage5": "Open the Guardian’s hall",
       "beast3": "Defeat the Ancient Guardian",
-      "crown": "Recover the Ancient Crown"
+      "crown": "Recover the Ancient Crown",
+      "ms1": "Return to the ancient temple",
+      "ms2": "Find the map in the secret archive",
+      "ms3": "Hand the map over in the town hall",
+      "ms4": "Study the map in the town hall",
+      "ms5": "Find the three island mentions on the map",
+      "ms6": "Choose a place for the port",
+      "ms7": "Approve the port plan"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4120,7 +4130,43 @@
       "templeStage4": "Defeat the sentries and operate the control beside their gate.",
       "templeStage5": "Find the statue at the end of the central hall.",
       "beast3": "Watch the warnings on the floor and use the room to dodge.",
-      "crown": "Look for the crown at the altar after the fight."
+      "crown": "Look for the crown at the altar after the fight.",
+      "ms1": "Go into the temple again and look for a hidden door.",
+      "ms2": "Open the secret archive and inspect the chest at the far end.",
+      "ms3": "Take the map to the town hall and hand it over.",
+      "ms4": "Study the map next to the town hall.",
+      "ms5": "Open the expedition panel (compass) and mark all three mentions.",
+      "ms6": "Choose the shore for the port in the expedition panel.",
+      "ms7": "Approve the plan in the expedition panel."
+    },
+    "expedition": {
+      "title": "Expedition",
+      "step": {
+        "none": "Nothing to do yet.",
+        "give": "Bring the map to the town hall and hand it over.",
+        "study": "Study the map next to the town hall.",
+        "mark": "Find the three mentions of islands on the map.",
+        "site": "Choose a shore for the port: only one is deep and calm enough.",
+        "plan": "Everything is ready: approve the port plan.",
+        "done": "This stage is complete."
+      },
+      "act": {
+        "give": "Hand over the map",
+        "study": "Study the map",
+        "mark": "Mark",
+        "site": "Build the port here",
+        "plan": "Approve the plan"
+      },
+      "mention": [
+        "Mention of the northern isle",
+        "Mention of the sunken harbour",
+        "Mention of the far shore"
+      ],
+      "shore": [
+        "Northern cliffs",
+        "Southern bay",
+        "Eastern shallows"
+      ]
     },
     "newBlock": {
       "eyebrow": "New adventure",
@@ -4353,6 +4399,16 @@
         "point1": "A broken statue. Its stone hand points toward the arena.",
         "point2": "The ancient chest.",
         "section0": "Sanctuary"
+      },
+      "archive": {
+        "point0": "Shelves of rotten scrolls. One line is still readable: \"The sea keeps what the land forgot.\"",
+        "point1": "A heavy stone lever hidden behind the shelves. The wall begins to move.",
+        "point2": "A faded fresco: a great ship with three masts sails past a chain of islands.",
+        "point3": "Clay tablets with sailing notes. The ancients counted their journeys in tides.",
+        "point4": "An empty pedestal in the shape of a rolled chart.",
+        "point5": "A sealed chest. Inside is a map of unknown lands.",
+        "section0": "Secret archive",
+        "section1": "Inner hall"
       }
     },
     "storyDialog": {

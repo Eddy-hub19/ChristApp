@@ -36,10 +36,10 @@ export function nodeState(chapter: number, current: number, end: number = CHAPTE
 }
 
 /** Отрезок дороги золотой, если глава, из которой он выходит, пройдена. */
-export const segmentGold = (seg: { from: number }, current: number) => seg.from < normChapter(current);
+export const segmentGold = (seg: { from: number }, current: number) => seg.from < Math.max(1, Math.floor(current));
 
 /** Территория открыта (туман рассеян), когда игрок дошёл до главы, которая её открывает. */
-export const territoryOpen = (territory: number, current: number) => (TERRITORIES[territory]?.chapter ?? Infinity) <= normChapter(current);
+export const territoryOpen = (territory: number, current: number) => (TERRITORIES[territory]?.chapter ?? Infinity) <= Math.max(1, Math.floor(current));
 
 /** Цели, по которым можно честно показать «победы»: данные берутся только из конфигурации глав. */
 export const WIN_KINDS: ReadonlySet<GoalDef["kind"]> = new Set(["boss", "kills", "alpha", "beast", "siege", "defend", "protect", "templeStage"]);

@@ -14,14 +14,16 @@ const futureBlock = (id: number, first: number, n: number, load: () => Promise<B
   arcs: [{ n: 10, from: first, to: first + n - 1, anchor: first }],
   load,
 });
-const fixtureRegistry = (load: () => Promise<BlockAssets>) => [...CLIENT_BLOCKS, futureBlock(2, 31, 4, load)];
+const fixtureRegistry = (load: () => Promise<BlockAssets>) => [CLIENT_BLOCKS[0], futureBlock(2, 31, 4, load)];
 
 describe("реестр клиентских блоков", () => {
-  it("боевой реестр: только блок 1 (главы 1-30), 9 больших глав подряд без дыр", () => {
-    expect(CLIENT_BLOCKS).toHaveLength(1);
+  it("боевой реестр: блок 1 (главы 1-30) в бандле и ленивый блок 2; 9 больших глав блока 1 подряд без дыр", () => {
+    expect(CLIENT_BLOCKS).toHaveLength(2);
+    expect(CLIENT_BLOCKS[1]).toMatchObject({ id: 2, first: 31 });
+    expect(CLIENT_BLOCKS[1].load).toBeTypeOf("function");
     expect(CLIENT_BLOCKS[0]).toMatchObject({ id: 1, first: 1, last: CHAPTERS.length });
     expect(CLIENT_BLOCKS[0].load).toBeUndefined(); // блок 1 в основном бандле
-    expect(visibleArcs()).toHaveLength(9);
+    expect(visibleArcs(30)).toHaveLength(9);
   });
 
   it("старый сервер без `campaign`, мусор и неизвестные блоки: показываем только блок 1", () => {

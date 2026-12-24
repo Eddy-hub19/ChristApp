@@ -285,7 +285,12 @@ export type GoalDef =
   | { kind: "decipher" }
   | { kind: "temple" }
   | { kind: "templeStage"; section: number }
-  | { kind: "crown" };
+  | { kind: "crown" }
+  /** Блок 2 (глава 10): сюжетная веха, этап корабля, изготовлено на верфи, содержимое трюма (зеркало сервера). */
+  | { kind: "ms"; id: number }
+  | { kind: "ship"; stage: number }
+  | { kind: "craft"; code: string; need: number }
+  | { kind: "hold"; code: string; need: number };
 /** Ресурсы помощи королевству курочек: дерево, камень, еда (любые съедобные коды), железо. */
 export type HenRes = "w" | "s" | "f" | "i";
 
@@ -1555,6 +1560,8 @@ export interface InteriorDef {
   dark: number;
   reach: number;
   needs?: "templeOpen" | "gateOpen";
+  /** Зона внутри другой зоны (тайный архив в храме): вход в координатах родителя. */
+  parent?: number;
 }
 export const INTERIOR_MAX = 8;
 export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
@@ -1682,6 +1689,31 @@ export const INTERIORS: readonly InteriorDef[] = [
     ],
     light: 260,
     dark: 0.55,
+    reach: 30,
+  },
+  // Глава 31: тайный архив за скрытой дверью храма (зеркало сервера).
+  {
+    id: 3,
+    key: 'archive',
+    chapter: 31,
+    parent: 1,
+    entrance: { x: 5900, y: 1175, r: 40, out: { x: 5880, y: 1140 } },
+    spawn: { x: 10630, y: 1055 },
+    exit: { x: 10612, y: 1055, r: 50 },
+    sections: [
+      { id: 0, walk: [{ x0: 10600, y0: 1000, x1: 10780, y1: 1110 }], open: null, checkpoint: { x: 10630, y: 1055 }, reverb: 0.7 },
+      { id: 1, walk: [{ x0: 10760, y0: 1030, x1: 10860, y1: 1080 }, { x0: 10840, y0: 900, x1: 11120, y1: 1210 }], open: { kind: 'inspect', point: 1 }, checkpoint: { x: 10870, y: 1055 }, reverb: 0.9 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 10700, y: 1030, r: 56, kind: 'lore' },
+      { id: 1, section: 0, x: 10750, y: 1085, r: 56, kind: 'lever' },
+      { id: 2, section: 1, x: 10930, y: 940, r: 60, kind: 'fresco' },
+      { id: 3, section: 1, x: 10930, y: 1170, r: 60, kind: 'lore' },
+      { id: 4, section: 1, x: 11010, y: 1055, r: 60, kind: 'pedestal' },
+      { id: 5, section: 1, x: 11090, y: 1055, r: 50, kind: 'chest' },
+    ],
+    light: 230,
+    dark: 0.6,
     reach: 30,
   },
 ];

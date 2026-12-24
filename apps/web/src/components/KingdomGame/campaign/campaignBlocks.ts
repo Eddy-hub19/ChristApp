@@ -50,7 +50,11 @@ const BLOCK1_ARCS: readonly Arc[] = [
 ];
 
 /** Следующие блоки дописываются сюда. Нумерация глав сквозная; большие главы нумеруются дальше (10, 11, ...). */
-export const CLIENT_BLOCKS: readonly ClientBlock[] = [{ id: 1, first: 1, last: CHAPTERS.length, arcs: BLOCK1_ARCS }];
+export const CLIENT_BLOCKS: readonly ClientBlock[] = [
+  { id: 1, first: 1, last: CHAPTERS.length, arcs: BLOCK1_ARCS },
+  // глава 10 «За горизонтом»: сервер открывает блок только допущенным аккаунтам, пока он не опубликован
+  { id: 2, first: 31, last: 32, arcs: [{ n: 10, from: 31, to: 32, anchor: 31 }], load: async () => (await import("./block2")).default() },
+];
 
 /** Конец кампании по умолчанию (старый сервер не присылает `campaign`): только блок 1. */
 export const DEFAULT_END = CHAPTERS.length;

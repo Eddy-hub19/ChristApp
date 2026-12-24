@@ -391,7 +391,15 @@ export type GoalDef =
   /** Глава 29: вход в храм открыт (ворота разошлись). */
   | { kind: 'temple' }
   | { kind: 'templeStage'; section: number }
-  | { kind: 'crown' };
+  | { kind: 'crown' }
+  /** Блок 2 (глава 10 «За горизонтом»): сюжетная веха `id` (биты `ms` экспедиции, см. kingdom.expedition.ts). */
+  | { kind: 'ms'; id: number }
+  /** Корабль построен до этапа `stage` включительно. */
+  | { kind: 'ship'; stage: number }
+  /** На верфи изготовлено `need` штук предмета `code` за главу. */
+  | { kind: 'craft'; code: string; need: number }
+  /** В трюме корабля лежит не меньше `need` единиц `code` (для групп: `food`, `med`, `tool`). */
+  | { kind: 'hold'; code: string; need: number };
 /** Ресурсы, которые передают королевству курочек: дерево, камень, еда (любые съедобные коды склада), железо. */
 export type HenRes = 'w' | 's' | 'f' | 'i';
 
@@ -1589,6 +1597,8 @@ export interface InteriorDef {
   reach: number;
   /** Вход открыт только при условии (храм: ворота острова открыты, `templeOpen`). */
   needs?: 'templeOpen' | 'gateOpen';
+  /** Зона внутри другой зоны (тайный архив в храме): вход находится в координатах родителя и доступен только оттуда. */
+  parent?: number;
 }
 export const INTERIOR_MAX = 8;
 export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
@@ -1717,6 +1727,32 @@ export const INTERIORS: readonly InteriorDef[] = [
     ],
     light: 260,
     dark: 0.55,
+    reach: 30,
+  },
+  // Глава 31: тайный архив за скрытой дверью храма (x 10600..11120, y 900..1210; вне карты, шахты, храма и святилища). Два участка: прихожая и читальня.
+  {
+    id: 3,
+    key: 'archive',
+    chapter: 31,
+    parent: 1,
+    entrance: { x: 5900, y: 1175, r: 40, out: { x: 5880, y: 1140 } },
+    spawn: { x: 10630, y: 1055 },
+    exit: { x: 10612, y: 1055, r: 50 },
+    sections: [
+      { id: 0, walk: [{ x0: 10600, y0: 1000, x1: 10780, y1: 1110 }], open: null, checkpoint: { x: 10630, y: 1055 }, reverb: 0.7 },
+      // 1: читальня; открывает рычаг у входа (точка 1)
+      { id: 1, walk: [{ x0: 10760, y0: 1030, x1: 10860, y1: 1080 }, { x0: 10840, y0: 900, x1: 11120, y1: 1210 }], open: { kind: 'inspect', point: 1 }, checkpoint: { x: 10870, y: 1055 }, reverb: 0.9 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 10700, y: 1030, r: 56, kind: 'lore' },
+      { id: 1, section: 0, x: 10750, y: 1085, r: 56, kind: 'lever' },
+      { id: 2, section: 1, x: 10930, y: 940, r: 60, kind: 'fresco' },
+      { id: 3, section: 1, x: 10930, y: 1170, r: 60, kind: 'lore' },
+      { id: 4, section: 1, x: 11010, y: 1055, r: 60, kind: 'pedestal' },
+      { id: 5, section: 1, x: 11090, y: 1055, r: 50, kind: 'chest' },
+    ],
+    light: 230,
+    dark: 0.6,
     reach: 30,
   },
 ];
