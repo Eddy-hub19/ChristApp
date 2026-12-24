@@ -8,11 +8,18 @@ import { nodeOf, placeOf } from "./campaignConfig";
 import { visibleArcs } from "./campaignArcs";
 import { expeditionStep } from "../KingdomExpedition";
 import { KingdomWorld } from "../kingdomWorld";
+import { FAREWELL_REACH, FINALE_MS, HOLD_KEYS, HOLD_NEEDS, HOLD_REACH, KIT_COST, TRIAL } from "../kingdomMap";
 
 describe("блок 2 (глава 10): зеркало сервера", () => {
   it("главы и вехи совпадают с сервером", () => {
     expect(BLOCK2_CHAPTERS).toEqual(srv2.BLOCK2_CHAPTERS);
     expect(MS).toEqual(srv2.MS);
+    expect(HOLD_NEEDS).toEqual(srv2.HOLD_NEEDS);
+    expect(HOLD_KEYS).toEqual(srv2.HOLD_KEYS);
+    expect(TRIAL).toEqual(srv2.TRIAL);
+    expect(FINALE_MS).toBe(srv2.FINALE_MS);
+    expect(KIT_COST).toEqual(srv2.KIT_COST);
+    expect([FAREWELL_REACH, HOLD_REACH]).toEqual([srv2.FAREWELL_REACH, srv2.HOLD_REACH]);
   });
 
   it("реестр: блок 2 покрывает ровно свои главы, у каждой есть место", () => {
@@ -31,7 +38,7 @@ describe("карта: расширение блоком 2", () => {
   });
 
   it("после загрузки блока места появляются, дорога 9 -> 10 строится, кэш не смешивает наборы", async () => {
-    const view = { end: 36, blocks: [{ id: 1, first: 1, last: 30 }, { id: 2, first: 31, last: 36 }], notice: null };
+    const view = { end: 40, blocks: [{ id: 1, first: 1, last: 30 }, { id: 2, first: 31, last: 40 }], notice: null };
     const loader = createBlockLoader();
     await loader.load(2);
     expect(placeOf(31)).toBeDefined();

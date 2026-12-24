@@ -1582,12 +1582,18 @@ export const DIALOGS: readonly DialogDef[] = [
   { id: 11, key: 'templeEntry', speaker: 'ancient', lines: 2 },
   { id: 12, key: 'templeHall', speaker: 'ancient', lines: 2 },
   { id: 13, key: 'ancientFinale', speaker: 'traveler', lines: 5 },
+  /** Глава 39: вечер прощания у причала (по готовности каждого игрока). */
+  { id: 14, key: 'farewell', speaker: 'traveler', lines: 4 },
+  /** Глава 40: корабль вернулся из первого выхода за горизонт; королевство ждёт следующего плавания. */
+  { id: 15, key: 'horizon', speaker: 'traveler', lines: 4 },
 ];
 export const DIALOG_MAX = 30;
 /** Маска всех известных диалогов. */
 export const DIALOG_MASK = DIALOGS.reduce((m, d) => m | (1 << d.id), 0);
 /** Диалоги, привязанные к состоянию мира: id -> условие по зданиям (см. `stepStory` в комнате). */
 export const DIALOG_TRAVELER = 0;
+export const DIALOG_FAREWELL = 14;
+export const DIALOG_HORIZON = 15;
 export const DIALOG_MINE_ENTER = 1;
 export const DIALOG_BEAR_DOWN = 2;
 export const DIALOG_NEIGHBORS = 3;

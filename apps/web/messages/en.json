@@ -3791,7 +3791,7 @@
         "7": { "title": "March on the Fox Fortress", "desc": "The kingdom reborn, the forest master, the fortress and the Fox King." },
         "8": { "title": "The Golden Age", "desc": "The Great Town Hall and a golden vein in the mountain mine." },
         "9": { "title": "Secret of the Ancients", "desc": "Feathered neighbours, traces of the vanished and the temple awakens." },
-        "10": { "title": "Beyond the Horizon", "desc": "The ancient archive, a map of unknown lands and a harbour for a great ship." }
+        "10": { "title": "Beyond the Horizon", "desc": "The ancient archive, a map of unknown lands, a harbour, a great ship and the first voyage beyond the horizon." }
       },
       "list": {
         "1": {
@@ -3931,6 +3931,22 @@
         "36": {
           "title": "Raise the Sails",
           "goal": "Finish the ship: masts, sails, helm, anchor and lanterns."
+        },
+        "37": {
+          "title": "Supplies for the Voyage",
+          "goal": "Load the ship’s hold: food, water, medicine and repair kits."
+        },
+        "38": {
+          "title": "First Voyage",
+          "goal": "Take the helm, sail around the four buoys, return to the pier and repair the ship."
+        },
+        "39": {
+          "title": "The Last Evening at Home",
+          "goal": "Check the hold and gather at the pier for the farewell evening."
+        },
+        "40": {
+          "title": "Beyond the Horizon",
+          "goal": "Sail through the horizon gate and set out to sea."
         }
       },
       "goals": "Subchapter tasks",
@@ -4071,7 +4087,19 @@
       "depotS": "Sailcloth in the shipyard store",
       "job": "Shipwrights in the crew",
       "ship4": "Build the hull: keel, frame, planking, deck",
-      "ship8": "Finish the ship: masts, sails, helm, lanterns"
+      "ship8": "Finish the ship: masts, sails, helm, lanterns",
+      "holdf": "Food in the hold",
+      "holdq": "Water in the hold",
+      "holdm": "Medicine in the hold",
+      "holdk": "Repair kits in the hold",
+      "ms8": "Take the helm",
+      "ms9": "Sail around all four buoys",
+      "ms10": "Return to the pier",
+      "ms11": "Repair the leak",
+      "ms12": "Repair the frayed rope",
+      "ms13": "Gather for the farewell evening",
+      "ms14": "Sail through the horizon gate",
+      "ms15": "Set out beyond the horizon"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4174,7 +4202,19 @@
       "depotR": "Order rope at the shipyard (made from wool) and store it in the shipyard store.",
       "depotS": "Order sailcloth at the shipyard (made from wool) and store it in the shipyard store.",
       "ship4": "Start stages in the shipyard panel: materials come from the shipyard store, shipwrights build by day.",
-      "ship8": "Keep going in the shipyard panel: masts, sails, helm, anchor and lanterns."
+      "ship8": "Keep going in the shipyard panel: masts, sails, helm, anchor and lanterns.",
+      "holdf": "Stand by the ship and press “Load supplies”: food comes from the shared store.",
+      "holdq": "Water is taken from the shared store too (from the well or the river).",
+      "holdm": "Medicine comes from the apothecary: bandages, decoctions and first-aid kits.",
+      "holdk": "A repair kit is 4 wood and 1 iron from the shared store. It is made when you load supplies.",
+      "ms8": "Climb aboard, walk to the helm and take it.",
+      "ms9": "Raise the gangway, cast off, set the sails and steer through the four marked buoys in the bay.",
+      "ms10": "Furl the sails in good time, line up along the pier and press “Dock”.",
+      "ms11": "Stand by the ship and press “Repair”: it uses a repair kit from the hold.",
+      "ms12": "Press “Repair” once more for the second fault.",
+      "ms13": "With the hold stocked, stand by the pier and press “Farewell evening”. It begins when everyone in the game is ready.",
+      "ms14": "Cast off and steer the ship to the glowing gate at the far end of the bay.",
+      "ms15": "Watch the departure together: the scene plays on its own."
     },
     "expedition": {
       "title": "Expedition",
@@ -4257,6 +4297,8 @@
       "story28": "The Hen King told of the ancients who lived here before us. The trade road is open. To be continued.",
       "story29": "The temple gate is open and a staircase leads underground. The traveler says the real mystery lies below. To be continued.",
       "toBeContinued": "To be continued…",
+      "story40": "The ship crossed the horizon and returned at dawn. Chapter 10 is complete.",
+      "story40Free": "Your kingdom waits as before, and the ship stays at the pier: sail whenever you like. The next voyage comes in a future update.",
       "campaignLoot": "The kingdom received 50 gold ingots, 150 iron, 200 stone, the crown, the map and a new banner.",
       "overflow": "The temple reserve holds {n} units. They will move into storage as space opens.",
       "artifacts": "Ancient Crown · Banner of the Ancients · Ancient Map"
@@ -4382,6 +4424,20 @@
         "3": "I recognize our shores. Beyond them lie desert cities, harbors amid ice, and routes across waters our boats have never crossed.",
         "4": "Each shore has its own script. The ancients knew these civilizations and charted the routes between them.",
         "5": "Let us keep the Ancient Map in the Town Hall. When the time comes to sail again, we will know where to set our course."
+      },
+      "farewell": {
+        "name": "Traveler",
+        "1": "The hold is full and the sails are ready. Tonight the whole flock has come down to the pier.",
+        "2": "Lanterns, warm bread, a song by the water. Nobody speaks about what lies beyond the horizon, and everyone thinks about it.",
+        "3": "Remember this evening. Wherever the wind takes you, this shore is where you come home to.",
+        "4": "At dawn we cast off. Sail through the gate at the edge of the bay, and the sea will do the rest."
+      },
+      "horizon": {
+        "name": "Traveler",
+        "1": "You passed the gate, and the sea opened wider than any map promised.",
+        "2": "Then the wind turned, and the ship brought you back to the pier at first light.",
+        "3": "Your kingdom is yours to tend as before. The ship waits at the pier whenever you want to sail.",
+        "4": "The next voyage is not far off. Rest well: the horizon is not going anywhere."
       }
     },
     "interior": {
@@ -4817,6 +4873,20 @@
       "cast": "Cast off",
       "dock": "Dock",
       "hintHelm": "Walk to the helm to steer the ship",
+      "load": "Load supplies",
+      "fix": "Repair",
+      "ready": "Farewell evening",
+      "readyWait": "Waiting for your partner ({n}/{total})",
+      "loaded": "Supplies loaded",
+      "fixed": "Repaired",
+      "exErr": {
+        "far": "Go closer to the ship",
+        "locked": "Not yet",
+        "bad": "Not right now",
+        "loadPoor": "There is nothing to load: the shared store lacks what the hold needs",
+        "fixPoor": "There is no repair kit in the hold",
+        "readyPoor": "Check the hold first: food, water and medicine"
+      },
       "err": {
         "far": "Move closer: to the helm or the gangway",
         "busy": "The helm is already taken",
@@ -4828,6 +4898,13 @@
         "none": "Your partner is not nearby",
         "locked": "The ship is not afloat yet"
       }
+    },
+    "voyage": {
+      "title": "Beyond the horizon",
+      "l1": "The lanterns of the harbour grow small.",
+      "l2": "The island sinks into the sea.",
+      "l3": "Ahead there is only water and wind.",
+      "end": "The voyage begins"
     },
     "bell": {
       "ring": "Ring the bell",

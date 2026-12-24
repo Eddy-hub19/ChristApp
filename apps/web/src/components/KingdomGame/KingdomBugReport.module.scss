@@ -1,3 +1,4 @@
+@use "kingdomButton" as *;
 .overlay {
   position: fixed;
   inset: 0;
@@ -36,15 +37,12 @@
 }
 
 .x {
+  @include kg-btn(0, 12px, 14px);
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
-  border: 0;
-  border-radius: 10px;
-  background: #ffffff1a;
-  color: #fff;
-  cursor: pointer;
+  padding: 0;
 }
 
 .label {
@@ -96,6 +94,7 @@
   }
 
   button {
+    @include kg-btn(0, 8px, 12px);
     position: absolute;
     top: 3px;
     right: 3px;
@@ -103,11 +102,7 @@
     place-items: center;
     width: 24px;
     height: 24px;
-    border: 0;
-    border-radius: 8px;
-    background: rgba(10, 20, 40, 0.85);
-    color: #fff;
-    cursor: pointer;
+    padding: 0;
   }
 
   figcaption {
@@ -122,17 +117,13 @@
 }
 
 .add {
+  @include kg-btn(0, 12px, 12px);
   display: grid;
   place-items: center;
   gap: 2px;
   width: 96px;
   height: 72px;
-  border: 1px dashed #ffffff66;
-  border-radius: 10px;
-  background: transparent;
-  color: #cfe0f5;
-  font-size: 11px;
-  cursor: pointer;
+  border-style: dashed;
 }
 
 .hint,
@@ -150,27 +141,7 @@
 }
 
 .send {
-  min-height: 44px;
-  border: 2px solid #f6d77a;
-  border-radius: 14px;
-  background: linear-gradient(180deg, #6fae4e 0%, #467a32 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 3px 0 #2a4a1d;
-  color: #fff;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 800;
-  text-shadow: 0 1px 0 rgba(10, 30, 10, 0.7);
-  cursor: pointer;
-
-  &:disabled {
-    filter: grayscale(0.7) brightness(0.8);
-    cursor: not-allowed;
-  }
-
-  &:active:not(:disabled) {
-    transform: translateY(3px);
-    box-shadow: none;
-  }
+  @include kg-btn(44px, 13px, 15px);
 }
 
 .overlayOpaque {

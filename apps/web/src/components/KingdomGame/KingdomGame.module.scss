@@ -1,4 +1,5 @@
 @use "../FlockMiniGame/flockGlass" as *;
+@use "kingdomButton" as *;
 
 /* «Королівство отари»: лобби и главы - карточки в стиле лобби «Отари»; мир - полноэкранный canvas с HUD из матового стекла.
    Без backdrop-filter (canvas перерисовывается каждый кадр). */
@@ -69,16 +70,13 @@ $grass: #5fae4b;
 }
 
 .iconBtn {
+  @include kg-btn(40px, 12px);
   flex: none;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, transparent);
-  background: color-mix(in srgb, var(--surface-elevated) 88%, transparent);
-  color: var(--foreground);
   display: grid;
   place-items: center;
-  cursor: pointer;
+  padding: 0;
 }
 
 .scroll {
@@ -118,20 +116,17 @@ $grass: #5fae4b;
 }
 
 .skin {
+  @include kg-btn(0, 14px);
   flex: none;
   width: 58px;
   height: 58px;
-  border-radius: 14px;
-  border: 2px solid transparent;
-  background: color-mix(in srgb, var(--surface-elevated) 80%, var(--background));
   display: grid;
   place-items: center;
-  cursor: pointer;
+  padding: 0;
 }
 
 .skinOn {
-  border-color: $grass;
-  box-shadow: 0 0 0 2px color-mix(in srgb, $grass 30%, transparent);
+  @include kg-btn-on;
 }
 
 .error {
@@ -168,36 +163,13 @@ $grass: #5fae4b;
 
 .primary,
 .secondary {
+  @include kg-btn;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 46px;
   padding: 0 18px;
-  border-radius: 14px;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
   white-space: nowrap;
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-}
-
-.primary {
-  border: 0;
-  color: #fff;
-  background: linear-gradient(180deg, #74c25e, $grass);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 3px 0 #3f8a31;
-}
-
-.secondary {
-  min-height: 42px;
-  border: 1px solid color-mix(in srgb, var(--line-soft) 80%, transparent);
-  background: color-mix(in srgb, var(--surface-elevated) 90%, var(--background));
-  color: var(--foreground);
 }
 
 .joinRow {
@@ -910,18 +882,12 @@ $grass: #5fae4b;
 }
 
 .dangerBtn {
+  @include kg-btn;
+  @include kg-btn-danger;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 42px;
   padding: 0 16px;
-  border: 0;
-  border-radius: 14px;
-  color: #fff;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-  background: linear-gradient(180deg, #e8505f, $ruby);
 }
 
 .empty,
@@ -971,18 +937,13 @@ $grass: #5fae4b;
 }
 
 .modeCard {
+  @include kg-btn(0, 14px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
   padding: 12px;
-  border-radius: 14px;
-  border: 2px solid color-mix(in srgb, var(--line-soft) 80%, transparent);
-  background: color-mix(in srgb, var(--surface-elevated) 90%, var(--background));
-  color: inherit;
-  font: inherit;
   text-align: left;
-  cursor: pointer;
 
   span {
     font-size: 12.5px;
@@ -991,8 +952,7 @@ $grass: #5fae4b;
 }
 
 .modeOn {
-  border-color: $grass;
-  box-shadow: 0 0 0 2px color-mix(in srgb, $grass 25%, transparent);
+  @include kg-btn-on;
 }
 
 .dlgBtns {
@@ -1104,19 +1064,11 @@ $grass: #5fae4b;
 }
 
 .soundSwitch {
+  @include kg-btn(32px, 12px, 13px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 32px;
   padding: 0 10px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.08);
-  color: inherit;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
 
   &[aria-checked="true"] b {
     color: #7dffb0;
@@ -1231,18 +1183,13 @@ $grass: #5fae4b;
 }
 
 .bagItem {
+  @include kg-btn(38px, 12px, 14px);
   width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 38px;
   padding: 0 10px;
-  border: 0;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.1);
-  color: inherit;
   text-align: left;
-  cursor: pointer;
 
   b {
     margin-left: auto;
@@ -1250,7 +1197,7 @@ $grass: #5fae4b;
 }
 
 .bagItemOn {
-  background: rgba(255, 255, 255, 0.24);
+  @include kg-btn-on;
 }
 
 .bagActions {
@@ -1259,15 +1206,9 @@ $grass: #5fae4b;
   gap: 6px;
 
   > button {
+    @include kg-btn(40px, 12px, 14px);
     flex: 1 1 auto;
-    min-height: 36px;
     padding: 0 10px;
-    border: 0;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.16);
-    color: inherit;
-    font-weight: 700;
-    cursor: pointer;
   }
 }
 
@@ -1277,14 +1218,8 @@ $grass: #5fae4b;
   gap: 6px;
 
   button {
+    @include kg-btn(40px, 12px, 15px);
     width: 40px;
-    min-height: 36px;
-    border: 0;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.16);
-    color: inherit;
-    font-weight: 800;
-    cursor: pointer;
   }
 
   input {
@@ -1301,13 +1236,8 @@ $grass: #5fae4b;
 }
 
 .bagClear {
-  min-height: 36px;
-  border: 0;
-  border-radius: 10px;
-  background: rgba(200, 70, 60, 0.45);
-  color: inherit;
-  font-weight: 700;
-  cursor: pointer;
+  @include kg-btn(40px, 12px, 14px);
+  @include kg-btn-danger;
 }
 
 .bagAsk {
@@ -1321,19 +1251,13 @@ $grass: #5fae4b;
   }
 
   button {
+    @include kg-btn(40px, 12px, 14px);
     flex: 1;
-    min-height: 36px;
-    border: 0;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.16);
-    color: inherit;
-    font-weight: 700;
-    cursor: pointer;
   }
 }
 
 .bagDanger {
-  background: rgba(200, 70, 60, 0.7) !important;
+  @include kg-btn-danger;
 }
 
 .partnerDot {
@@ -1364,7 +1288,8 @@ $grass: #5fae4b;
 }
 
 .fishBite {
-  background: #e8a21a;
+  --kg-bg: rgba(128, 74, 30, 0.96);
+  --kg-bd: rgba(255, 255, 255, 0.8);
   animation: fishPulse 0.35s ease-in-out infinite alternate;
 }
 
@@ -1407,15 +1332,11 @@ $grass: #5fae4b;
   letter-spacing: 0.02em;
 
   button {
+    @include kg-btn(0, 50%, 13px);
     width: 26px;
     height: 26px;
-    border: 0;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.14);
-    color: inherit;
-    font-size: 13px;
+    padding: 0;
     line-height: 1;
-    cursor: pointer;
   }
 }
 
@@ -1482,7 +1403,7 @@ $grass: #5fae4b;
 }
 
 .gearOn {
-  background: rgba(255, 226, 122, 0.42);
+  @include kg-btn-on;
 }
 
 .bowIcon {
@@ -1558,7 +1479,8 @@ $grass: #5fae4b;
 }
 
 .micSpeaking {
-  box-shadow: 0 0 0 2px rgba(61, 220, 132, 0.55), 0 0 12px rgba(61, 220, 132, 0.6);
+  --kg-bd: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
 }
 
 .partnerMic {
@@ -1626,7 +1548,7 @@ $grass: #5fae4b;
 }
 
 .hudBtn {
-  @include flock-glass(11px);
+  @include kg-btn(0, 12px, 15px);
   position: relative;
   width: 34px;
   height: 34px;
@@ -1634,11 +1556,11 @@ $grass: #5fae4b;
   display: grid;
   place-items: center;
   padding: 0;
-  border-width: 1px;
-  color: #fff;
-  font-size: 15px;
   line-height: 1;
-  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .partnerIn {
@@ -1751,9 +1673,9 @@ $grass: #5fae4b;
 }
 
 .chipBtn {
-  border-width: 1px;
-  font-family: inherit;
-  cursor: pointer;
+  @include kg-btn(0, 12px, 12px);
+  padding: 3px 9px;
+  font-weight: 600;
 }
 
 /* Всплывающие панели от левой колонки. */
@@ -1834,36 +1756,17 @@ $grass: #5fae4b;
 }
 
 .act {
+  @include kg-btn;
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 38px;
   max-width: 100%;
   padding: 0 15px;
-  border: 2px solid #f6d77a;
-  border-radius: 14px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 50%),
-    linear-gradient(180deg, #4f7fc4 0%, #2f5596 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    inset 0 -2px 0 rgba(10, 24, 60, 0.35),
-    0 3px 0 #1c3566,
-    0 6px 10px rgba(8, 20, 48, 0.4);
-  color: #fff;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.2px;
-  text-shadow: 0 1px 0 rgba(10, 20, 50, 0.8), 0 0 3px rgba(10, 20, 50, 0.7);
   white-space: nowrap;
-  cursor: pointer;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out, filter 0.12s;
 
   span:last-child {
     overflow: hidden;
@@ -1872,27 +1775,6 @@ $grass: #5fae4b;
 
   span[aria-hidden] {
     font-size: 16px;
-    filter: drop-shadow(0 1px 1px rgba(10, 20, 50, 0.6));
-  }
-
-  &:hover {
-    filter: brightness(1.08);
-  }
-
-  &:active {
-    transform: translateY(3px);
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 50%),
-      linear-gradient(180deg, #e0a020 0%, #b87a10 100%);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.45),
-      0 0 0 #1c3566,
-      0 2px 4px rgba(8, 20, 48, 0.4);
-  }
-
-  &:disabled {
-    filter: grayscale(0.7) brightness(0.8);
-    cursor: not-allowed;
   }
 }
 
@@ -1910,19 +1792,14 @@ $grass: #5fae4b;
 }
 
 .actOn {
-  filter: brightness(1.25) saturate(1.1);
-  border-color: #fff3b0;
+  @include kg-btn-on;
 }
 
 .actInfo {
   min-height: 28px;
   padding: 0 12px;
-  border-width: 1px;
-  border-color: rgba(255, 255, 255, 0.4);
-  border-radius: 999px;
-  background: rgba(28, 40, 66, 0.6);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 6px rgba(8, 20, 48, 0.3);
-  font-size: 11.5px;
+  border-radius: 12px;
+  font-size: 12px;
   pointer-events: none;
 }
 
@@ -1932,10 +1809,6 @@ $grass: #5fae4b;
 
   b {
     font-size: 12.5px;
-  }
-
-  &:active {
-    background: linear-gradient(180deg, #7fd060 0%, #4a9a36 100%);
   }
 }
 
@@ -1952,20 +1825,17 @@ $grass: #5fae4b;
 }
 
 .gearBtn {
-  @include flock-glass(50%);
+  @include kg-btn(44px, 50%, 20px);
   position: relative;
   width: 44px;
   height: 44px;
-  border: 0;
-  border-radius: 50%;
   display: grid;
   place-items: center;
   padding: 0;
-  color: #fff;
-  font-size: 20px;
-  cursor: pointer;
   touch-action: none;
-  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 
   i {
     position: absolute;
@@ -1984,7 +1854,7 @@ $grass: #5fae4b;
 }
 
 .gearOn {
-  background: rgba(255, 226, 122, 0.42);
+  @include kg-btn-on;
 }
 
 .swordCol {
@@ -1995,31 +1865,9 @@ $grass: #5fae4b;
 }
 
 .sheatheBtn {
-  min-height: 30px;
+  @include kg-btn(32px, 12px, 13px);
   padding: 0 14px;
-  border: 2px solid #c9d3e6;
-  border-radius: 12px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0) 55%),
-    linear-gradient(180deg, #5b6b88 0%, #364260 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 2px 0 #1e2740,
-    0 5px 8px rgba(8, 14, 32, 0.4);
-  color: #fff;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 800;
-  text-shadow: 0 1px 0 rgba(10, 16, 36, 0.85);
-  cursor: pointer;
   touch-action: none;
-  -webkit-tap-highlight-color: transparent;
-  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out;
-
-  &:active {
-    transform: translateY(2px);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 0 0 #1e2740;
-  }
 }
 
 .swordBtn {
@@ -2115,36 +1963,24 @@ $grass: #5fae4b;
   }
 
   button[type="submit"] {
+    @include kg-btn(36px, 12px, 16px);
     flex: none;
     width: 40px;
-    height: 36px;
-    border: 0;
-    border-radius: 10px;
-    background: #3f9a4d;
-    color: #fff;
-    font-size: 16px;
-    cursor: pointer;
-
-    &:disabled {
-      opacity: 0.45;
-    }
+    padding: 0;
   }
 }
 
 .emoteToggle {
+  @include kg-btn(0, 12px, 18px);
   flex: none;
   width: 36px;
   height: 36px;
-  border: 0;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.16);
-  font-size: 18px;
+  padding: 0;
   line-height: 1;
-  cursor: pointer;
 }
 
 .emoteToggleOn {
-  background: rgba(255, 226, 122, 0.45);
+  @include kg-btn-on;
 }
 
 /* Эмоции - выбор над строкой ввода внутри чата. */
@@ -2162,13 +1998,10 @@ $grass: #5fae4b;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 
   button {
+    @include kg-btn(0, 10px, 18px);
     aspect-ratio: 1;
     min-width: 0;
-    border-radius: 9px;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.1);
     padding: 2px;
-    cursor: pointer;
   }
 }
 
@@ -2206,7 +2039,7 @@ $grass: #5fae4b;
 }
 
 .wingFly {
-  background: rgba(190, 220, 255, 0.45);
+  @include kg-btn-on;
 }
 
 .wingFly .wingArc {
@@ -2333,7 +2166,7 @@ $grass: #5fae4b;
   }
   /* кнопка закрытия не уезжает при прокрутке: «причал» нулевой высоты, прилипший к верху */
   .closeDock { position: sticky; top: 0; z-index: 4; flex: none; height: 0; }
-  .closeDock .iconBtn { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); background: #14263ae6; color: white; border-color: #ffffff35; }
+  .closeDock .iconBtn { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
   /* планшет/десктоп: баннер уезжает вместе с контентом, чтобы список не оставался в узкой полосе */
   @media (min-width: 640px) {
     .lobbyCard { overflow-y: auto; overscroll-behavior: contain; }
@@ -2346,9 +2179,7 @@ $grass: #5fae4b;
   .skinCol { display: flex; flex-direction: column; gap: 2px; }
   .skinLine > svg, .skinLine > span:first-child { flex: none; }
   .skinRow { padding: 4px 2px 6px; gap: 8px; }
-  .skin { background: #1a2f45; border-color: #ffffff14; }
   .skinLine .skin { width: 46px; height: 46px; }
-  .skinOn { border-color: #5e8a47; box-shadow: none; }
   .label { margin: 0; font-weight: 700; font-size: 13px; color: #f5f7fa; opacity: 1; }
 
   /* «Мои королевства»: обычный заголовок раздела */
@@ -2396,8 +2227,6 @@ $grass: #5fae4b;
   .kPlay svg { flex: none; opacity: 0.8; }
   .kcard > .primary { grid-column: 2; justify-self: stretch; min-height: 34px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
   .kPending { grid-column: 1 / -1; }
-  .kMenu { background: #1d3550; color: white; border-color: #ffffff30; }
-  .primary { background: #527d3b; border: 1px solid #446931; box-shadow: none; }
 
   /* новое королевство: декоративная иллюстрация слева, может немного выступать */
   .newKingdom {
@@ -2409,9 +2238,6 @@ $grass: #5fae4b;
     min-height: 52px;
     margin-top: 12px;
     padding: 0 12px;
-    background: #527d3b;
-    border-color: #44693a;
-    box-shadow: none;
   }
   /* текст строго по центру всей кнопки; иллюстрация абсолютная и в раскладке не участвует */
   .newKingdom > span {
@@ -2423,7 +2249,7 @@ $grass: #5fae4b;
   .newArt { position: absolute; left: 0; top: 50%; transform: translateY(-52%); width: min(23cqw, 130px); height: auto; pointer-events: none; filter: drop-shadow(0 2px 2px #0006); }
   .newKingdom:disabled .newArt { opacity: 0.6; }
 
-  .input, .secondary { background: #1a2f45; color: #f5f7fa; border-color: #ffffff30; }
+  .input { background: #1a2f45; color: #f5f7fa; border-color: #ffffff30; }
   .lobbyLinks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .lobbyLinks .linkBtn { justify-content: center; align-self: stretch; text-decoration: none; border: 1px solid #ffffff1c; border-radius: 12px; background: #14212e; padding: 9px 4px; font-size: 12.5px; opacity: 1; white-space: normal; }
   .lobbySettings { display: grid; gap: 12px; background: #172c42; border: 1px solid #ffffff2a; border-radius: 14px; padding: 14px; }

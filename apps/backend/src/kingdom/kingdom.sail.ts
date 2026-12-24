@@ -211,6 +211,25 @@ export class ShipNav {
     return 'ok';
   }
 
+  /** Сразу к причалу (финал главы 10): швартовы закреплены, якорь поднят, паруса убраны, трап опущен. */
+  homeNow() {
+    this.moored = true;
+    this.docking = false;
+    this.x = BERTH_X;
+    this.y = BERTH_Y;
+    this.h = BERTH_H;
+    this.v = 0;
+    this.w = 0;
+    this.rudder = 0;
+    this.helm = -1;
+    this.anchorWant = false;
+    this.anchorK = 0;
+    this.sailWant = false;
+    this.gwWant = true;
+    this.moving = true;
+    this.host.touch();
+  }
+
   /** Руль -1..1 от рулевого (вне хода игнорируется). */
   setRudder(r: number) {
     this.rudder = clamp(Number.isFinite(r) ? r : 0, -1, 1);

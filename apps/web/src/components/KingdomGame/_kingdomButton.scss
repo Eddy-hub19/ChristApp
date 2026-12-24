@@ -1,0 +1,67 @@
+/*
+ * Единый вид кнопок «Королевства отары»: тёмное матовое стекло.
+ * Без backdrop-filter, blur, градиентов, золотых рамок и свечения: канвас перерисовывается каждый кадр, а стекло здесь только из плотной полупрозрачной заливки.
+ *
+ * Любая новая кнопка игры подключает `@include kg-btn;` (или `kg-btn($h, $r, $fs)` для компактной) и больше ничего не красит.
+ * Состояния задаются переменными, поэтому :active, выбранность и опасность не требуют переписывать заливку:
+ *   @include kg-btn-on;      выбранная / включённая
+ *   @include kg-btn-danger;  опасное действие
+ * Заблокированная кнопка (:disabled, [aria-disabled="true"]) тускнеет сама.
+ */
+@mixin kg-btn($h: 44px, $r: 13px, $fs: 14.5px) {
+  --kg-bg: rgba(48, 62, 67, 0.9);
+  --kg-bd: rgba(255, 255, 255, 0.27);
+  box-sizing: border-box;
+  min-height: $h;
+  border: 1.5px solid var(--kg-bd);
+  border-radius: $r;
+  background: var(--kg-bg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  color: #fff;
+  font-family: inherit;
+  font-size: $fs;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-shadow: none;
+  filter: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease-out;
+
+  &:hover:not(:disabled) {
+    filter: none;
+  }
+
+  &:active:not(:disabled):not([aria-disabled="true"]) {
+    transform: scale(0.96);
+    background: var(--kg-bg);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  }
+
+  &:disabled,
+  &[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+    filter: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}
+
+/* Выбранная, включённая, текущая вкладка: светлее заливка и ярче белая рамка. */
+@mixin kg-btn-on {
+  --kg-bg: rgba(84, 106, 112, 0.96);
+  --kg-bd: rgba(255, 255, 255, 0.78);
+}
+
+/* Опасное действие: красноватая заливка и рамка. */
+@mixin kg-btn-danger {
+  --kg-bg: rgba(104, 48, 48, 0.92);
+  --kg-bd: rgba(255, 174, 164, 0.5);
+}

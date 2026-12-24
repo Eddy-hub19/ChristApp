@@ -656,6 +656,25 @@ export const SHIPWRIGHT_JOB = 9;
 export const SHIPWRIGHTS_NEED = 2;
 export const SHIP_NEEDS: Record<ShipCode, number> = { P: 86, F: 66, R: 16, S: 6 };
 
+/** Трюм, первое плавание и финал (зеркало kingdom.block2.ts). */
+export const HOLD_KEYS = ["f", "q", "m", "k"] as const;
+export type HoldKey = (typeof HOLD_KEYS)[number];
+export const HOLD_NEEDS: Record<HoldKey, number> = { f: 60, q: 40, m: 6, k: 4 };
+export const KIT_COST = { w: 4, i: 1 } as const;
+export const TRIAL = {
+  buoys: [
+    { x: -420, y: 3050 },
+    { x: -700, y: 2980 },
+    { x: -600, y: 2790 },
+    { x: -300, y: 2900 },
+  ] as readonly { x: number; y: number }[],
+  r: 120,
+  gate: { x: -760, y: 3040, r: 110 },
+} as const;
+export const FAREWELL_REACH = 460;
+export const HOLD_REACH = 330;
+export const FINALE_MS = 20_000;
+
 /** Бухта (зеркало BAY сервера): геометрия порта главы 10. */
 export const BAY = {
   territory: 13,
@@ -1803,9 +1822,13 @@ export const DIALOGS: readonly DialogDef[] = [
   { id: 11, key: "templeEntry", speaker: "ancient", lines: 2 },
   { id: 12, key: "templeHall", speaker: "ancient", lines: 2 },
   { id: 13, key: "ancientFinale", speaker: "traveler", lines: 5 },
+  { id: 14, key: "farewell", speaker: "traveler", lines: 4 },
+  { id: 15, key: "horizon", speaker: "traveler", lines: 4 },
 ];
 export const DIALOG_MAX = 30;
 export const DIALOG_TRAVELER = 0;
+export const DIALOG_FAREWELL = 14;
+export const DIALOG_HORIZON = 15;
 export const DIALOG_MINE_ENTER = 1;
 export const DIALOG_BEAR_DOWN = 2;
 export const DIALOG_NEIGHBORS = 3;

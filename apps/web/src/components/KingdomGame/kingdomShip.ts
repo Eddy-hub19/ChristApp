@@ -1362,7 +1362,7 @@ export function drawShipWake(c: CanvasRenderingContext2D, scr: Scr, zm: number, 
     const age = now - p.t;
     if (age < 0 || age > WAKE_LIFE) continue;
     const k = age / WAKE_LIFE;
-    const fade = Math.pow(1 - k, 1.5) * Math.min(1, p.sp * 1.3);
+    const fade = Math.pow(1 - k, 2.2) * Math.min(1, p.sp * 1.3);
     if (fade < 0.02) continue;
     const nx = -Math.sin(p.h);
     const ny = Math.cos(p.h);
@@ -1375,10 +1375,10 @@ export function drawShipWake(c: CanvasRenderingContext2D, scr: Scr, zm: number, 
       const jl = (noise1(seed + b * 7.7) - 0.5) * (8 + 70 * k);
       const dl = (noise1(seed + b * 5.3) - 0.5) * (6 + 24 * k);
       const q = scr(bx + nx * jl + Math.cos(p.h) * dl, by + ny * jl + Math.sin(p.h) * dl);
-      const rad = (2.5 + 15 * k + jr * 5) * zm;
-      c.fillStyle = `rgba(238,250,255,${(0.3 * fade * (0.35 + 0.65 * jr)).toFixed(3)})`;
+      const rad = (1.6 + 4.5 * k + jr * 2.2) * zm;
+      c.fillStyle = `rgba(244,252,255,${(0.5 * fade * (0.4 + 0.6 * jr)).toFixed(3)})`;
       c.beginPath();
-      c.ellipse(q.X, q.Y, rad * 1.25, rad * 0.62, 0, 0, Math.PI * 2);
+      c.ellipse(q.X, q.Y, rad * 1.5, rad * 0.55, noise1(seed + b) * 0.8 - 0.4, 0, Math.PI * 2);
       c.fill();
     }
     // усы: мягкие полосы по сторонам, расходятся с возрастом
@@ -1393,14 +1393,14 @@ export function drawShipWake(c: CanvasRenderingContext2D, scr: Scr, zm: number, 
         const a0 = scr(bx + nx * off, by + ny * off);
         const a = { X: a0.X, Y: a0.Y };
         const bq = scr(nxt.x - Math.cos(nxt.h) * (SHIP.len * 0.5 - 6) + nx2 * off2, nxt.y - Math.sin(nxt.h) * (SHIP.len * 0.5 - 6) + ny2 * off2);
-        c.strokeStyle = `rgba(232,248,255,${(0.2 * fade).toFixed(3)})`;
-        c.lineWidth = (6 + 10 * k) * zm;
+        c.strokeStyle = `rgba(232,248,255,${(0.1 * fade).toFixed(3)})`;
+        c.lineWidth = (2.5 + 3 * k) * zm;
         c.beginPath();
         c.moveTo(a.X, a.Y);
         c.lineTo(bq.X, bq.Y);
         c.stroke();
-        c.strokeStyle = `rgba(250,255,255,${(0.5 * fade).toFixed(3)})`;
-        c.lineWidth = (1.4 + 1.6 * (1 - k)) * zm;
+        c.strokeStyle = `rgba(250,255,255,${(0.6 * fade).toFixed(3)})`;
+        c.lineWidth = (1 + 1.2 * (1 - k)) * zm;
         c.beginPath();
         c.moveTo(a.X, a.Y);
         c.lineTo(bq.X, bq.Y);
@@ -1420,8 +1420,8 @@ export function drawShipWake(c: CanvasRenderingContext2D, scr: Scr, zm: number, 
         const u = LEN * 0.94 - f * LEN * 0.66;
         const v = sd * (widthAt(u / LEN, WL) + 1.5 + f * (3 + 9 * sp) + (noise1(i * 3 + sd) - 0.5) * 3);
         const [x, y] = G(v, u);
-        const a = (1 - f) * (0.55 * sp) * (0.5 + noise1(i + 5) * 0.5);
-        const r = (3 + 7 * f + noise1(i) * 3) * zm;
+        const a = (1 - f) * (0.7 * sp) * (0.5 + noise1(i + 5) * 0.5);
+        const r = (1.6 + 3 * f + noise1(i) * 1.4) * zm;
         c.fillStyle = `rgba(248,254,255,${a.toFixed(3)})`;
         c.beginPath();
         c.ellipse(x, y, r * 1.3, r * 0.62, 0, 0, Math.PI * 2);
@@ -1459,9 +1459,9 @@ export function drawShipWake(c: CanvasRenderingContext2D, scr: Scr, zm: number, 
     }
     for (let i = 0; i < 4; i++) {
       const [x, y] = G(Math.sin(now / 330 + i * 2) * 10, -6 - i * 14);
-      c.fillStyle = `rgba(240,252,255,${(0.34 * sp * (1 - i / 4)).toFixed(3)})`;
+      c.fillStyle = `rgba(244,253,255,${(0.3 * sp * (1 - i / 4)).toFixed(3)})`;
       c.beginPath();
-      c.ellipse(x, y, (14 + i * 6) * zm, (6.5 + i * 3) * zm, 0, 0, Math.PI * 2);
+      c.ellipse(x, y, (5 + i * 2.4) * zm, (2.2 + i * 1) * zm, 0, 0, Math.PI * 2);
       c.fill();
     }
   }

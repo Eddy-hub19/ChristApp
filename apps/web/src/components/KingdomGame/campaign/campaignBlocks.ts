@@ -53,7 +53,7 @@ const BLOCK1_ARCS: readonly Arc[] = [
 export const CLIENT_BLOCKS: readonly ClientBlock[] = [
   { id: 1, first: 1, last: CHAPTERS.length, arcs: BLOCK1_ARCS },
   // глава 10 «За горизонтом»: сервер открывает блок только допущенным аккаунтам, пока он не опубликован
-  { id: 2, first: 31, last: 36, arcs: [{ n: 10, from: 31, to: 36, anchor: 31 }], load: async () => (await import("./block2")).default() },
+  { id: 2, first: 31, last: 40, arcs: [{ n: 10, from: 31, to: 40, anchor: 31 }], load: async () => (await import("./block2")).default() },
 ];
 
 /** Конец кампании по умолчанию (старый сервер не присылает `campaign`): только блок 1. */

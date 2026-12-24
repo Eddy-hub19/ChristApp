@@ -27,7 +27,7 @@ const REWARDS = rewardsFromEnv();
 const rub = (id: number) => REWARDS[id];
 
 /** Вехи главы 10 (биты `ms`). */
-export const MS = { temple: 1, mapFound: 2, mapGiven: 3, studied: 4, mentions: 5, site: 6, plan: 7 } as const;
+export const MS = { temple: 1, mapFound: 2, mapGiven: 3, studied: 4, mentions: 5, site: 6, plan: 7, helm: 8, trial: 9, back: 10, fix1: 11, fix2: 12, farewell: 13, gate: 14, voyage: 15 } as const;
 /** Сколько упоминаний островов нужно найти на карте (маска битов 0..2). */
 export const MENTIONS_MASK = 7;
 /** Места для порта на карте: допустимо только место `BAY_SITE`. */
@@ -135,6 +135,37 @@ export const SHIP = {
   },
 } as const;
 
+// ---------------------------------------------------------------------------------------------- трюм, плавание, финал (10.7-10.10)
+
+/** Трюм: четыре вида припасов. Грузятся с общего склада у корабля одним действием (`load`), в трюме лежат отдельно от склада. */
+export const HOLD_KEYS = ['f', 'q', 'm', 'k'] as const;
+export type HoldKey = (typeof HOLD_KEYS)[number];
+/** Сколько нужно (кооператив; в одиночной игре через `scaled`): еда, вода, лекарства, ремнаборы. */
+export const HOLD_NEEDS: Record<HoldKey, number> = { f: 60, q: 40, m: 6, k: 4 };
+/** Ремнабор делается из общего склада: дерево и железо на штуку. */
+export const KIT_COST = { w: 4, i: 1 } as const;
+/** Лекарства: любые коды аптеки (бинт, отвар, аптечка). */
+export const MED_CODES = ['Y', 'D', 'K'] as const;
+
+/** Контрольные буи первого плавания (центр корабля должен подойти ближе `BUOY_R`) и ворота горизонта (глава 40). Все в воде бухты. */
+export const TRIAL = {
+  buoys: [
+    { x: -420, y: 3050 },
+    { x: -700, y: 2980 },
+    { x: -600, y: 2790 },
+    { x: -300, y: 2900 },
+  ] as readonly { x: number; y: number }[],
+  r: 120,
+  gate: { x: -760, y: 3040, r: 110 },
+} as const;
+
+/** Вечер прощания: игроки должны быть не дальше от причала и корабля. */
+export const FAREWELL_REACH = 460;
+/** Корабль у трюма: грузить можно не дальше этого от корабля (с палубы или с причала). */
+export const HOLD_REACH = 330;
+/** Длительность сцены отплытия за горизонт, мс (клиент и сервер используют одну цифру). */
+export const FINALE_MS = 20_000;
+
 /** Профессия «корабел» (JOBS). */
 export const SHIPWRIGHT_JOB = 9;
 export const SHIPWRIGHTS_NEED = 2;
@@ -155,4 +186,12 @@ export const BLOCK2_CHAPTERS: readonly ChapterDef[] = [
   { id: 35, rubies: rub(35), goals: [{ kind: 'ship', stage: 4 }] },
   // 10.6 Поднять паруса: мачты и каюта, паруса и такелаж, штурвал/якорь/лестницы, фонари и флаг
   { id: 36, rubies: rub(36), goals: [{ kind: 'ship', stage: 8 }] },
+  // 10.7 Запасы для путешествия: трюм (еда, вода, лекарства, ремнаборы)
+  { id: 37, rubies: rub(37), goals: [{ kind: 'hold', code: 'f', need: HOLD_NEEDS.f }, { kind: 'hold', code: 'q', need: HOLD_NEEDS.q }, { kind: 'hold', code: 'm', need: HOLD_NEEDS.m }, { kind: 'hold', code: 'k', need: HOLD_NEEDS.k }] },
+  // 10.8 Первое плавание: штурвал, четыре буя, возвращение к причалу, два повреждения
+  { id: 38, rubies: rub(38), goals: [{ kind: 'ms', id: MS.helm }, { kind: 'ms', id: MS.trial }, { kind: 'ms', id: MS.back }, { kind: 'ms', id: MS.fix1 }, { kind: 'ms', id: MS.fix2 }] },
+  // 10.9 Последний вечер дома: трюм на месте, вечер прощания (по готовности каждого)
+  { id: 39, rubies: rub(39), goals: [{ kind: 'hold', code: 'f', need: HOLD_NEEDS.f }, { kind: 'hold', code: 'q', need: HOLD_NEEDS.q }, { kind: 'hold', code: 'm', need: HOLD_NEEDS.m }, { kind: 'ms', id: MS.farewell }] },
+  // 10.10 За горизонтом: выйти в ворота горизонта, сцена отплытия
+  { id: 40, rubies: rub(40), goals: [{ kind: 'ms', id: MS.gate }, { kind: 'ms', id: MS.voyage }] },
 ];

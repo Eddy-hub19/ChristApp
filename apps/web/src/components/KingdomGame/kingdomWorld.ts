@@ -1,4 +1,5 @@
 import { type WeatherRow } from "./kingdomWeather";
+import { MS } from "./campaign/block2";
 import { BERTH, NavTrack, applyNavFlags, atBerth as navAtBerth, deckStep, emptyNavState, type NavNow, type NavState } from "./kingdomNav";
 import { BELL_COOLDOWN, playBellAt } from "./kingdomBell";
 import { BENCH, type BenchPlacement, type BenchView } from "./kingdomBench";
@@ -63,6 +64,11 @@ import {
   nodeActive,
   nodeMax,
   scaled,
+  HOLD_KEYS,
+  HOLD_NEEDS,
+  HOLD_REACH,
+  FAREWELL_REACH,
+  type HoldKey,
   siteCost,
   siteCostCodes,
   CHAPTERS,
@@ -251,6 +257,15 @@ export interface ExState {
   y?: number[];
   /** Корабль: [этапов, прогресс, начат, спуск, мс спуска, скорость %] и, пока он на воде, строка хода (10 чисел). */
   sh?: number[];
+  /** Трюм по `HOLD_KEYS`. */
+  h?: number[];
+  /** Пройденные буи (маска). */
+  t?: number;
+  /** Вечер прощания: слоты готовых игроков и число игроков в игре. */
+  r?: number[];
+  rn?: number;
+  /** Сцена отплытия: сколько мс уже идёт. */
+  fn?: number;
 }
 
 /** Разобранное состояние корабля на стапеле. `at` - локальное время получения. */
@@ -304,6 +319,17 @@ export interface ShipControls {
   canDock: boolean;
   nearRamp: boolean;
   helmFor: boolean;
+}
+
+/** Кнопки сборов в дорогу (главы 37-39) для HUD. */
+export interface VoyageControls {
+  load: boolean;
+  fix: boolean;
+  ready: boolean;
+  /** Я уже отметился готовым к вечеру прощания. */
+  meReady: boolean;
+  readyN: number;
+  readyTotal: number;
 }
 
 /** Разобранное состояние верфи. `at` - локальное время получения `p`. */
@@ -1476,7 +1502,7 @@ export class KingdomWorld {
     this.guards = (w.guards ?? []).map((g) => ({ id: g[0], x: g[1], y: g[2], tx: g[1], ty: g[2], hp: g[3], st: g[4], mode: g[5] ?? 0 }));
     for (const [id, hp] of w.structs ?? []) if (id >= 0 && id < this.structHp.length) this.structHp[id] = hp;
     if (w.siege) this.siege = { wave: w.siege[0] ?? 0, total: w.siege[1] ?? 0, left: w.siege[2] ?? 0, night: w.siege[3] === 1 };
-    this.nightK = Math.max(this.siege.night ? 1 : 0, this.off === null ? 0 : darknessOf(this.hour(now)));
+    this.nightK = Math.max(this.siege.night ? 1 : 0, this.off === null ? 0 : darknessOf(this.hour(now)), this.eveningK());
     this.you = w.you;
     this.chapter = w.chapter;
     this.applyEx(w.ex, now);
@@ -1752,7 +1778,12 @@ export class KingdomWorld {
       const have = Math.min(this.ship.stage, g.stage);
       return { have, need: g.stage, done: have >= g.stage };
     }
-    if (g.kind === "craft" || g.kind === "hold") return { have: 0, need: 1, done: false };
+    if (g.kind === "hold") {
+      const need = this.holdNeed(g.code);
+      const have = Math.min(this.holdOf(g.code), need);
+      return { have, need, done: have >= need };
+    }
+    if (g.kind === "craft") return { have: 0, need: 1, done: false };
     if (g.kind === "explore") {
       const d = INTERIORS[g.zone] && explored(INTERIORS[g.zone], this.zones[g.zone] ?? [1, 0]) ? 1 : 0;
       return { have: d, need: 1, done: !!d };
@@ -2414,6 +2445,27 @@ export class KingdomWorld {
     return { nearHelm, helming, helmName, partner, moored: nav.moored, docking: nav.docking, anchor: nav.anchorWant, sail: nav.sailWant, gw: nav.gwWant, gwDown: nav.gwDown, canDock, nearRamp, helmFor: this.helmPass > this.lastNow };
   }
 
+  /** Вечер прощания: на 39 главе до сбора всех сумерки держатся, чтобы сцена у причала читалась как вечер. */
+  eveningK(): number {
+    return this.chapter === 39 && !this.hasMs(MS.farewell) && this.off !== null ? 0.55 : 0;
+  }
+
+  /** Кнопки трюма, ремонта и вечера прощания: считаем так же, как проверяет сервер (близость к кораблю/причалу), отказ всё равно придёт текстом. */
+  voyageControls(): VoyageControls | null {
+    const me = this.me;
+    const ch = this.chapter;
+    if (!me?.online || me.hp <= 0 || me.boat || me.cart || ch < 37 || ch > 39 || this.ship.launch !== 2) return null;
+    const nv = this.navNow;
+    const nearShip = me.deck || Math.hypot(me.x - nv.x, me.y - nv.y) <= HOLD_REACH + SHIP.len / 2;
+    const nearBerth = me.deck || Math.hypot(me.x - BERTH.x, me.y - BERTH.y) <= FAREWELL_REACH + SHIP.len / 2;
+    const incomplete = HOLD_KEYS.some((k) => this.holdOf(k) < this.holdNeed(k));
+    const load = nearShip && incomplete;
+    const fix = ch === 38 && this.hasMs(MS.back) && !this.hasMs(MS.fix2) && nearShip;
+    const ready = ch === 39 && !this.hasMs(MS.farewell) && nearBerth;
+    if (!load && !fix && !ready) return null;
+    return { load, fix, ready, meReady: this.meReady, readyN: this.ex.r?.length ?? 0, readyTotal: this.ex.rn ?? 0 };
+  }
+
   /** Штурвал передан напарнику: до какого момента он ждёт (локально, мс). */
   helmPass = 0;
 
@@ -2424,8 +2476,42 @@ export class KingdomWorld {
   hasMs(id: number): boolean {
     return ((this.ex.ms >> id) & 1) === 1;
   }
+  /** Начало сцены отплытия по локальным часам (null - сцены нет). */
+  finaleAt: number | null = null;
+  /** Сколько мс идёт сцена отплытия (null - не идёт). */
+  finaleElapsed(now: number): number | null {
+    return this.finaleAt === null ? null : Math.max(0, now - this.finaleAt);
+  }
+  /** Груз в трюме по коду. */
+  holdOf(code: string): number {
+    const i = (HOLD_KEYS as readonly string[]).indexOf(code);
+    return i >= 0 ? (this.ex.h?.[i] ?? 0) : 0;
+  }
+  /** Нужное количество груза с поправкой на одиночную игру. */
+  holdNeed(code: string): number {
+    return scaled(HOLD_NEEDS[code as HoldKey] ?? 0, this.solo);
+  }
+  /** Свой слот отмечен готовым к вечеру прощания. */
+  get meReady(): boolean {
+    return !!this.ex.r?.includes(this.you);
+  }
+  /** Пройден ли буй `i` испытания. */
+  buoyDone(i: number): boolean {
+    return ((this.ex.t ?? 0) >> i & 1) === 1;
+  }
   applyEx(m: Partial<ExState> | null | undefined, now = 0) {
-    this.ex = { ms: m?.ms ?? 0, m: m?.m ?? 0, y: Array.isArray(m?.y) ? m!.y : undefined, sh: Array.isArray(m?.sh) ? m!.sh : undefined };
+    this.ex = {
+      ms: m?.ms ?? 0,
+      m: m?.m ?? 0,
+      y: Array.isArray(m?.y) ? m!.y : undefined,
+      sh: Array.isArray(m?.sh) ? m!.sh : undefined,
+      h: Array.isArray(m?.h) ? m!.h : undefined,
+      t: typeof m?.t === "number" ? m.t : undefined,
+      r: Array.isArray(m?.r) ? m!.r : undefined,
+      rn: typeof m?.rn === "number" ? m.rn : undefined,
+      fn: typeof m?.fn === "number" && m.fn >= 0 ? m.fn : undefined,
+    };
+    this.finaleAt = this.ex.fn === undefined ? null : now - this.ex.fn;
     this.yard = parseYard(this.ex.y, now);
     const walkKey = (sh: ShipView) => (sh.stage >= 1 && sh.launch === 0 ? 1 : 0) + this.deckModeOf(sh) * 2;
     const keyWas = walkKey(this.ship);

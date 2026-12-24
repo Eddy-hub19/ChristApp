@@ -1,3 +1,4 @@
+@use "kingdomButton" as *;
 .shop {
   position: absolute;
   z-index: 40;
@@ -39,15 +40,12 @@
   white-space: nowrap;
 }
 .close {
+  @include kg-btn(0, 50%, 14px);
   display: grid;
   place-items: center;
   width: 28px;
   height: 28px;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
+  padding: 0;
 }
 .msg {
   margin: 8px 12px 0;
@@ -100,23 +98,11 @@
 .buy,
 .chip,
 .skinCard {
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-  &:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-  &:not(:disabled):hover {
-    background: rgba(255, 255, 255, 0.16);
-  }
+  @include kg-btn(0, 12px, 14px);
 }
 .buy {
-  padding: 6px 10px;
-  font-weight: 700;
+  min-height: 36px;
+  padding: 6px 12px;
   white-space: nowrap;
 }
 .chips {
@@ -135,8 +121,7 @@
 }
 .chipOn,
 .skinOn {
-  border-color: #7ddc6a;
-  background: rgba(125, 220, 106, 0.18);
+  @include kg-btn-on;
 }
 .skins {
   display: grid;

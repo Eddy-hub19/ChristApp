@@ -1094,7 +1094,42 @@ export class KingdomRoom {
         this.exDirty = true;
         this.statsDirty = true;
       },
+      scaled: (n) => scaled(n, this.solo),
+      stockOf: (code) => this.store[code] ?? 0,
+      takeStock: (codes, n) => this.stockTake(codes, n),
+      nearShip: (uid, reach) => {
+        const p = this.players[this.slotOf(uid)];
+        if (!p || this.ship.launch !== 2) return false;
+        return p.deck || Math.hypot(p.x - this.nav.x, p.y - this.nav.y) <= reach + SHIP.len / 2;
+      },
+      nearBerth: (uid, reach) => {
+        const p = this.players[this.slotOf(uid)];
+        return !!p && (p.deck || Math.hypot(p.x - BERTH_X, p.y - BERTH_Y) <= reach + SHIP.len / 2);
+      },
+      slotOf: (uid) => this.slotOf(uid),
+      presentUids: () => this.players.filter((p) => p.online && p.deadUntil <= 0).map((p) => p.uid),
+      story: (id) => void this.fireStory(id),
+      shipHome: () => this.nav.homeNow(),
+      freezeShip: () => this.releaseHelm(),
     };
+  }
+
+  /** Забрать со склада до `n` единиц: еда (самая простая первой) или перечисленные коды. Возвращает взятое. */
+  private stockTake(codes: readonly string[] | 'food', n: number): number {
+    const list = codes === 'food' ? Object.keys(this.store).filter((c) => isFoodCode(c) && this.store[c] > 0) : codes.filter((c) => (this.store[c] ?? 0) > 0);
+    if (codes === 'food') {
+      const val = (c: string) => NEEDS.foodGain[c] ?? FRUIT_HEAL[c] ?? 0;
+      list.sort((a, b) => val(a) - val(b) || (a < b ? -1 : 1));
+    }
+    let left = n;
+    for (const c of list) {
+      const take = Math.min(left, this.store[c]);
+      if (take <= 0) continue;
+      this.setStore(c, this.store[c] - take);
+      left -= take;
+      if (left <= 0) break;
+    }
+    return n - left;
   }
 
   /** Действие главы 10 от клиента. */
@@ -2004,6 +2039,7 @@ export class KingdomRoom {
     p.online = online;
     if (!online) {
       p.pw = 0;
+      this.ex.onOffline(p.uid);
       if (this.nav.helm === this.slotIndex(p)) this.releaseHelm();
       p.guard = false;
       if (p.sit < 0) this.standUp(p);
@@ -2105,6 +2141,7 @@ export class KingdomRoom {
     this.yard.step(dt, T);
     this.ship.step(dt, T);
     if (this.ship.launch === 2) this.stepNav(dt, T);
+    if (this.chapter >= 38) this.ex.step(dt);
     this.depositTempleReserve();
     this.stepGold(T);
     this.stepHen(T);
@@ -2235,6 +2272,7 @@ export class KingdomRoom {
       this.posDirty = true;
     }
     this.navLive = active || wasActive;
+    if (this.chapter >= 38) this.ex.onShip(this.nav.x, this.nav.y, this.nav.moored, this.nav.docking);
   }
   private navLive = false;
 
@@ -2251,7 +2289,7 @@ export class KingdomRoom {
     const slot = this.slotOf(uid);
     const p = this.players[slot];
     if (!p || !p.online || p.deadUntil > 0 || p.flyUntil > 0 || typeof op !== 'string') return 'bad';
-    if (this.ship.launch !== 2) return 'locked';
+    if (this.ship.launch !== 2 || this.ex.finaleOn()) return 'locked';
     const pos = this.deckPos(p);
     const D = SHIP.nav;
     const nearHelm = !!pos && Math.hypot(pos[0] - D.helm.v, pos[1] - D.helm.u) <= D.helmReach;
@@ -2265,6 +2303,7 @@ export class KingdomRoom {
         this.nav.helm = slot;
         this.helmFor = -1;
         p.pw = 0;
+        this.ex.onHelm();
         break;
       }
       case 'unhelm':
@@ -8639,8 +8678,9 @@ export class KingdomRoom {
       case 'ship':
         return Math.min(this.ship.stage, g.stage);
       case 'craft':
-      case 'hold':
         return 0;
+      case 'hold':
+        return Math.min(this.ex.holdOf(g.code), this.goalNeed(g));
       case 'explore':
         return INTERIORS[g.zone] && explored(INTERIORS[g.zone], this.zones[g.zone]) ? 1 : 0;
       case 'meet':
@@ -8764,6 +8804,7 @@ export class KingdomRoom {
       case 'upgrades':
       case 'deliver':
       case 'depot':
+      case 'hold':
         return scaled(g.need, this.solo);
       case 'job':
         return g.need;
