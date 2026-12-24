@@ -76,7 +76,7 @@ import { CHAPTER_PLACES, SCENE_INTERIOR, WORLD_BOUNDS, iso, type Pt, type SceneI
 import { createMapWorld, siteLevels, type CampaignSnapshot, type LiveGoals } from "./campaignData";
 import { FogField } from "./campaignFog";
 import { bossState, liveBossDone, liveGoalDone, segmentGold, siteState, territoryOpen } from "./campaignProgress";
-import { routeSegments, type RoutePart } from "./campaignRoute";
+import { arcRouteSegments, type RoutePart } from "./campaignRoute";
 import { buildProps, type SceneProp } from "./campaignScene";
 
 export interface MapState {
@@ -208,7 +208,7 @@ export class CampaignWorldRenderer {
       this.revTo.set(t.id, territoryOpen(t.id, s.cur) ? 1 : 0);
       if (first || s.reduced) this.rev.set(t.id, this.revTo.get(t.id)!);
     }
-    for (const seg of routeSegments()) {
+    for (const seg of arcRouteSegments()) {
       this.goldTo.set(seg.id, segmentGold(seg, s.cur) ? 1 : 0);
       if (first || s.reduced) this.gold.set(seg.id, this.goldTo.get(seg.id)!);
     }
@@ -743,7 +743,7 @@ export class CampaignWorldRenderer {
     const c = this.ctx;
     const z = cam.z;
     const w = this.ns * z;
-    const segs = routeSegments();
+    const segs = arcRouteSegments();
     c.lineCap = "round";
     c.lineJoin = "round";
     const onScreen = (seg: (typeof segs)[number]) => {
@@ -757,49 +757,30 @@ export class CampaignWorldRenderer {
       return seg.len * z > Math.min(this.W, this.H) * 0.5;
     };
     const live = segs.filter(onScreen);
-    // основа суши: бордюр и полотно (серая дорога для непройденного, золотое поверх пройденного)
+    // суша: тонкая линия без обводки и свечения (серая - впереди, золотая - пройденное)
     c.setLineDash([]);
     for (const seg of live) {
-      c.strokeStyle = "rgba(70,48,24,0.5)";
-      c.lineWidth = 21 * w;
-      this.strokeRange(seg.parts, cam, 0, 1, "land");
-    }
-    for (const seg of live) {
       const g = this.gold.get(seg.id) ?? 0;
-      c.strokeStyle = "#b9b4a8";
-      c.lineWidth = 16 * w;
+      c.strokeStyle = "rgba(196,190,176,0.95)";
+      c.lineWidth = 3.4 * w;
       this.strokeRange(seg.parts, cam, g, 1, "land");
-      c.strokeStyle = "#c8b896";
-      c.lineWidth = 16 * w;
-      this.strokeRange(seg.parts, cam, 0, g, "land");
-    }
-    for (const seg of live) {
-      const g = this.gold.get(seg.id) ?? 0;
-      if (g <= 0.001) continue;
-      c.strokeStyle = "rgba(255,214,90,0.26)";
-      c.lineWidth = 28 * w;
-      this.strokeRange(seg.parts, cam, 0, g, "land");
-      c.strokeStyle = "#f1bf3f";
-      c.lineWidth = 14.5 * w;
-      this.strokeRange(seg.parts, cam, 0, g, "land");
-      c.strokeStyle = "rgba(255,240,168,0.85)";
-      c.lineWidth = 5 * w;
-      this.strokeRange(seg.parts, cam, 0, g, "land");
+      if (g > 0.001) {
+        c.strokeStyle = "#f0bd3a";
+        c.lineWidth = 2.8 * w;
+        this.strokeRange(seg.parts, cam, 0, g, "land");
+      }
     }
     // морской маршрут: пунктир по воде
     for (const seg of live) {
       const g = this.gold.get(seg.id) ?? 0;
-      c.setLineDash([16 * w, 14 * w]);
+      c.setLineDash([8 * w, 8 * w]);
       c.lineDashOffset = -t * 10 * w;
-      c.strokeStyle = "rgba(235,240,248,0.6)";
-      c.lineWidth = 5.5 * w;
+      c.strokeStyle = "rgba(235,240,248,0.65)";
+      c.lineWidth = 2.2 * w;
       this.strokeRange(seg.parts, cam, g, 1, "sea");
       if (g > 0.001) {
-        c.strokeStyle = "rgba(255,226,140,0.3)";
-        c.lineWidth = 12 * w;
-        this.strokeRange(seg.parts, cam, 0, g, "sea");
         c.strokeStyle = "#ffd75e";
-        c.lineWidth = 6 * w;
+        c.lineWidth = 2.4 * w;
         this.strokeRange(seg.parts, cam, 0, g, "sea");
       }
     }
@@ -1000,7 +981,7 @@ export class CampaignWorldRenderer {
       const X = q.x * z + cam.x;
       const Y = q.y * z + cam.y;
       if (X < -160 || X > this.W + 160 || Y < -200 || Y > this.H + 200) continue;
-      items.push({ y: q.y + 1, draw: () => drawBossMini(this.ctx, { kind: b.kind, X, Y, z, now, dpr: this.dpr, defeated: state === "defeated" }) });
+      items.push({ y: q.y + 1, draw: () => drawBossMini(this.ctx, { kind: b.kind, X, Y, z, now, dpr: this.dpr, defeated: state === "defeated", badge: false }) });
     }
   }
 

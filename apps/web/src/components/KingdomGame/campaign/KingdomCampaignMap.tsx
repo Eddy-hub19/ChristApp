@@ -10,7 +10,8 @@ import { CHAPTERS, LAIRS, SECRET, SITES, territoriesOfChapter, type GoalDef } fr
 import { centerOn, fitZoom, MAX_ZOOM, minZoomFor, startZoomFor, toScreen, type Camera, type View } from "./campaignCamera";
 import { cameraOf, CHAPTER_PLACES, iso, MAP_NODES, placeOf, sceneBounds, WORLD_BOUNDS, type Pt, type SceneId } from "./campaignConfig";
 import { siteLevels, type CampaignSnapshot } from "./campaignData";
-import { BUILD_KINDS, secretKeyCount, secretNodeState, campaignFinished, completedCount, hasBoss, nodeState, normChapter, progressPercent, totalChapters, WIN_KINDS, type NodeState } from "./campaignProgress";
+import { BUILD_KINDS, secretKeyCount, secretNodeState, campaignFinished, nodeState, normChapter, WIN_KINDS, type NodeState } from "./campaignProgress";
+import { ARCS, arcChapters, arcDoneCount, arcOf, arcSize, arcState, arcsDone, arcsTotal, subLabel, subsDone, subsTotal, type Arc } from "./campaignArcs";
 import { pointAlong, routeBetween } from "./campaignRoute";
 import { seedOf } from "./campaignScene";
 import { CampaignWorldRenderer } from "./campaignWorldRenderer";
@@ -122,7 +123,9 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     return () => window.clearTimeout(id);
   }, [shown, cur, seenKey, reduced]);
 
-  const [sel, setSel] = useState<number | null>(initialSel ?? null);
+  // выбрана большая глава (номер), внутри неё раскрыта одна подглава (номер маленькой главы)
+  const [sel, setSel] = useState<number | null>(initialSel ? (arcOf(initialSel)?.n ?? null) : null);
+  const [sub, setSub] = useState<number | null>(initialSel ?? null);
   const [open, setOpen] = useState(true);
   const [secretSel, setSecretSel] = useState(false);
   const [scene, setScene] = useState<SceneId | null>(initialScene ?? null);
@@ -195,20 +198,40 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     resize();
     let raf = 0;
     let last = 0;
-    const idleMs = 1000 / q.decorFps;
+    // в покое декор (вода, облака) идёт реже: 30 к/с, на экономном режиме 15; движение камеры — до q.fps (60 на высоком)
+    const idleMs = 1000 / (q === QUALITY.saver ? 15 : 30) - 5; // допуск на шаг rAF (16.7 мс)
+    const moveMs = 1000 / q.fps - 1;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      if (document.hidden) return;
-      const idle = !reducedRef.current && now - last >= idleMs;
-      if (!dirty.current && !r.animating && !idle) return;
+      const since = now - last;
+      const idle = !reducedRef.current && since >= idleMs;
+      const moving = (dirty.current || r.animating) && since >= moveMs;
+      if (!moving && !idle) return;
       last = now;
       dirty.current = false;
       const { cam, view } = camState.current();
       if (view.w > 0) r.draw(cam, now);
     };
-    raf = requestAnimationFrame(loop);
-    return () => {
+    // свёрнутое приложение: цикл полностью остановлен, а не просто пропускает кадры
+    const start = () => {
+      if (!raf) raf = requestAnimationFrame(loop);
+    };
+    const stop = () => {
       cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    const onVis = () => {
+      if (document.hidden) stop();
+      else {
+        dirty.current = true;
+        start();
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    if (!document.hidden) start();
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      stop();
       ro.disconnect();
       r.dispose();
       rendererRef.current = null;
@@ -313,12 +336,9 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     flyTo(centerOn(view, (WORLD_BOUNDS.x0 + WORLD_BOUNDS.x1) / 2, (WORLD_BOUNDS.y0 + WORLD_BOUNDS.y1) / 2, minZoomFor(view, WORLD_BOUNDS)), 800);
   }, [flyTo]);
 
-  const choose = useCallback(
+  /** Куда лететь камере при выборе подглавы. */
+  const flyToChapter = useCallback(
     (chapter: number) => {
-      if (wasDragging()) return;
-      setSecretSel(false);
-      setSel(chapter);
-      setOpen(true);
       const c = cameraOf(chapter);
       const locked = nodeState(chapter, shown) === "locked";
       // панель появляется после рендера: берём её высоту и ставим кадр так, чтобы точка была над панелью
@@ -332,12 +352,34 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
         }
       });
     },
-    [flyToPoint, shown, wasDragging, yFracAbove],
+    [flyToPoint, shown, yFracAbove],
   );
 
-  const done = completedCount(shown);
-  const total = totalChapters();
-  const pct = progressPercent(shown);
+  const choose = useCallback(
+    (arc: Arc) => {
+      if (wasDragging()) return;
+      setSecretSel(false);
+      setSel(arc.n);
+      setOpen(true);
+      // раскрыта текущая подглава идущей большой главы; у пройденной и закрытой - ничего, пока игрок сам не выберет
+      const st = arcState(arc, shown);
+      const focus = st === "current" ? Math.min(shown, arc.to) : arc.anchor;
+      setSub(st === "current" ? focus : null);
+      flyToChapter(focus);
+    },
+    [flyToChapter, shown, wasDragging],
+  );
+  const pickSub = useCallback(
+    (chapter: number) => {
+      setSub((v) => (v === chapter ? null : chapter));
+      flyToChapter(chapter);
+    },
+    [flyToChapter],
+  );
+
+  const done = subsDone(shown);
+  const total = subsTotal();
+  const pct = Math.round((100 * done) / Math.max(1, total));
   const partnerLine = mode === "solo" ? t("chapters.map.solo") : partnerName ? t("chapters.map.withPartner", { name: partnerName }) : t("chapters.map.alone");
   // овечки на карте только настоящие: соло - одна, кооператив - две, если напарник есть; ожидающего напарника не рисуем
   const sheepSet = useMemo(() => (mode === "coop" && partnerName ? [mySkin, partnerSkin ?? 0] : [mySkin]), [mode, mySkin, partnerSkin, partnerName]);
@@ -348,15 +390,24 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     const def = CHAPTERS[chapter - 1];
     const st = nodeState(chapter, shown);
     if (!def) return null;
-    if (st === "locked") {
-      return (
-        <div className={styles.sheetBody}>
-          <p className={styles.lockedLine}>
-            <Lock size={15} aria-hidden /> {t("chapters.map.unlock", { n: chapter - 1 })}
-          </p>
-        </div>
-      );
-    }
+    if (st === "locked") return null;
+    // одинаковые по названию цели (например, пять «Найди следы») показываем одной строкой со счётчиком
+    const groups: { label: string; total: number; done: number; have?: number; need?: number }[] = [];
+    def.goals.forEach((g, i) => {
+      const label = goalLabel(g);
+      const pr = st === "current" ? goalProgress?.[i] : undefined;
+      const ok = st === "done" || !!pr?.done;
+      const row = groups.find((r) => r.label === label);
+      if (row) {
+        row.total++;
+        row.done += ok ? 1 : 0;
+      } else groups.push({ label, total: 1, done: ok ? 1 : 0, have: pr?.have, need: pr?.need });
+    });
+    const goalRows = groups.map((r) => ({
+      label: r.label,
+      ok: r.done === r.total,
+      count: st === "done" || r.done === r.total ? null : r.total > 1 ? <em>{r.done}/{r.total}</em> : r.need !== undefined ? <em>{r.have}/{r.need}</em> : null,
+    }));
     const place = placeOf(chapter);
     const wins = def.goals.filter((g) => WIN_KINDS.has(g.kind));
     const builds = def.goals.filter((g) => BUILD_KINDS.has(g.kind));
@@ -368,27 +419,19 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
       return l > 1 ? ` · ${t("chapters.map.level", { n: l })}` : "";
     };
     return (
-      <div className={styles.sheetBody}>
+      <div className={styles.subBody}>
         <div className={styles.sheetTop}>
           <p className={styles.desc}>{t(`chapters.list.${chapter}.goal`)}</p>
         </div>
         <h4>{t("chapters.map.tasks")}</h4>
         <ul className={styles.goals}>
-          {def.goals.map((g, i) => {
-            const pr = st === "current" ? goalProgress?.[i] : undefined;
-            const ok = st === "done" || !!pr?.done;
-            return (
-              <li key={i} className={ok ? styles.ok : ""}>
-                {ok ? <Check size={13} aria-hidden /> : <span className={styles.dot} aria-hidden />}
-                <span>{goalLabel(g)}</span>
-                {pr ? (
-                  <em>
-                    {pr.have}/{pr.need}
-                  </em>
-                ) : null}
-              </li>
-            );
-          })}
+          {goalRows.map((r) => (
+            <li key={r.label} className={r.ok ? styles.ok : ""}>
+              {r.ok ? <Check size={13} aria-hidden /> : <span className={styles.dot} aria-hidden />}
+              <span>{r.label}</span>
+              {r.count}
+            </li>
+          ))}
         </ul>
         {st === "done" && wins.length ? (
           <>
@@ -453,14 +496,64 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     );
   };
 
-  const selState: NodeState | null = sel === null ? null : nodeState(sel, shown);
-  const sheetTitle = sel === null ? "" : selState === "locked" ? t("chapters.map.chapterN", { n: sel }) : t(`chapters.list.${sel}.title`);
+  const selArc = sel === null ? undefined : ARCS.find((a) => a.n === sel);
+  const selState: NodeState | null = selArc ? arcState(selArc, shown) : null;
+  const sheetTitle = !selArc ? "" : selState === "locked" ? t("chapters.map.arcN", { n: selArc.n }) : t(`chapters.arcs.${selArc.n}.title`);
   const statusLabel = selState === "done" ? t("chapters.map.status.done") : selState === "current" ? t("chapters.map.status.current") : t("chapters.map.status.closed");
+
+  const arcPanel = (a: Arc) => {
+    const st = arcState(a, shown);
+    if (st === "locked") {
+      return (
+        <div className={styles.sheetBody}>
+          <p className={styles.lockedLine}>
+            <Lock size={15} aria-hidden /> {t("chapters.map.arcUnlock", { n: a.n - 1 })}
+          </p>
+        </div>
+      );
+    }
+    const dn = arcDoneCount(a, shown);
+    const size = arcSize(a);
+    return (
+      <div className={styles.sheetBody}>
+        <p className={styles.desc}>{t(`chapters.arcs.${a.n}.desc`)}</p>
+        <div className={styles.arcProg}>
+          <b>{t("chapters.map.subDone", { done: dn, total: size })}</b>
+          <span className={styles.bar} role="progressbar" aria-valuenow={dn} aria-valuemin={0} aria-valuemax={size} aria-label={t("chapters.map.subs")}>
+            <span style={{ width: `${(100 * dn) / size}%` }} />
+          </span>
+        </div>
+        <h4>{t("chapters.map.subs")}</h4>
+        <ul className={styles.subList}>
+          {arcChapters(a).map((c) => {
+            const cs = nodeState(c, shown);
+            const expandable = cs !== "locked";
+            return (
+              <li key={c} className={`${styles.subItem} ${styles[`sub_${cs}`]}`}>
+                <button type="button" className={styles.subRow} disabled={!expandable} onClick={() => pickSub(c)} aria-expanded={expandable ? sub === c : undefined}>
+                  <span className={styles.subMark} aria-hidden>
+                    {cs === "done" ? <Check size={11} strokeWidth={3.4} /> : cs === "locked" ? <Lock size={10} /> : <span className={styles.subDot} />}
+                  </span>
+                  <span className={styles.subName}>
+                    <span className={styles.subNum}>{subLabel(c)}</span>
+                    {cs === "locked" ? t("chapters.map.subN", { n: subLabel(c) }) : t(`chapters.list.${c}.title`)}
+                  </span>
+                  <small className={styles[`st_${cs}`]}>{cs === "done" ? t("chapters.map.status.done") : cs === "current" ? t("chapters.map.status.current") : t("chapters.map.status.closed")}</small>
+                </button>
+                {sub === c ? panel(c) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+  };
 
   const closeOnEmpty = (e: React.MouseEvent) => {
     if (wasDragging() || scene) return;
     if ((e.target as HTMLElement).closest("button")) return;
     setSel(null);
+    setSub(null);
     setSecretSel(false);
   };
 
@@ -485,7 +578,8 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
           )}
         </div>
         <div className={styles.prog}>
-          <b>{t("chapters.map.chaptersDone", { done, total })}</b>
+          <b>{t("chapters.map.chaptersDone", { done: arcsDone(shown), total: arcsTotal() })}</b>
+          <small>{t("chapters.map.subsProg", { done, total })}</small>
           <span className={styles.bar} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("chapters.title")}>
             <span style={{ width: `${pct}%` }} />
           </span>
@@ -504,37 +598,34 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
       >
         <canvas ref={canvasRef} className={styles.worldCanvas} aria-hidden />
         <div className={styles.world} ref={worldRef} data-reduced={reduced ? "1" : undefined} data-scene={scene ? "1" : undefined}>
-          {MAP_NODES.map((n) => {
-            const st = nodeState(n.chapter, shown);
+          {ARCS.map((a) => {
+            const n = MAP_NODES[a.anchor - 1];
+            if (!n) return null;
+            const st = arcState(a, shown);
             return (
               <button
-                key={n.chapter}
+                key={a.n}
                 type="button"
-                className={`${styles.node} ${styles[st]} ${sel === n.chapter ? styles.sel : ""}`}
+                className={`${styles.node} ${styles[st]} ${sel === a.n ? styles.sel : ""}`}
                 style={{ left: n.x, top: n.y }}
-                onClick={() => choose(n.chapter)}
-                aria-label={st === "locked" ? `${t("chapters.map.chapterN", { n: n.chapter })} · ${t("chapters.map.status.closed")}` : `${t("chapters.map.chapterN", { n: n.chapter })} · ${t(`chapters.list.${n.chapter}.title`)}`}
+                onClick={() => choose(a)}
+                aria-label={st === "locked" ? `${t("chapters.map.arcN", { n: a.n })} · ${t("chapters.map.status.closed")}` : `${t("chapters.map.arcN", { n: a.n })} · ${t(`chapters.arcs.${a.n}.title`)}`}
               >
                 <span className={styles.nodeScale}>
                   <span className={styles.medal}>
-                    <b>{n.chapter}</b>
+                    <b>{a.n}</b>
                     {st === "done" ? (
                       <span className={styles.tick}>
-                        <Check size={11} strokeWidth={3.2} aria-hidden />
+                        <Check size={9} strokeWidth={3.4} aria-hidden />
                       </span>
                     ) : null}
                     {st === "locked" ? (
                       <span className={styles.lock}>
-                        <Lock size={11} aria-hidden />
-                      </span>
-                    ) : null}
-                    {st === "done" && hasBoss(n.chapter) ? (
-                      <span className={styles.win}>
-                        <Trophy size={11} aria-hidden />
+                        <Lock size={9} aria-hidden />
                       </span>
                     ) : null}
                   </span>
-                  {st !== "locked" ? <span className={styles.cap}>{t(`chapters.list.${n.chapter}.title`)}</span> : null}
+                  {st !== "locked" ? <span className={styles.cap}>{t(`chapters.arcs.${a.n}.title`)}</span> : null}
                 </span>
               </button>
             );
@@ -550,6 +641,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
                 onClick={() => {
                   if (wasDragging()) return;
                   setSel(null);
+                  setSub(null);
                   setSecretSel(true);
                   setOpen(true);
                 }}
@@ -638,8 +730,8 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
               </span>
               {open ? <ChevronDown size={20} aria-hidden /> : <ChevronUp size={20} aria-hidden />}
             </button>
-            {open ? panel(sel) : null}
-            {hasMore && sel === MAP_NODES.length ? <p className={styles.hint}>{t("chapters.map.frontier")}</p> : null}
+            {open && selArc ? arcPanel(selArc) : null}
+            {hasMore && selArc && selArc.to === MAP_NODES.length ? <p className={styles.hint}>{t("chapters.map.frontier")}</p> : null}
           </section>
         ) : null}
       </div>

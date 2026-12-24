@@ -52,6 +52,8 @@ export interface BossPaint {
   dpr: number;
   /** Побеждён: рисуем с отметкой; иначе - живой, с красным свечением. */
   defeated: boolean;
+  /** Зелёный значок победы над фигурой (в подземных сценах; на общей карте победа видна в панели подглавы). По умолчанию включён. */
+  badge?: boolean;
 }
 
 /** Нарисовать миниатюру противника. Масштаб чуть меньше игрового, чтобы сцена читалась. */
@@ -104,7 +106,7 @@ export function drawBossMini(c: CanvasRenderingContext2D, p: BossPaint) {
       break;
   }
   c.restore();
-  if (defeated) badge(c, X, Y - BOSS_BADGE_LIFT[kind] * p.z, p.z);
+  if (defeated && p.badge !== false) badge(c, X, Y - BOSS_BADGE_LIFT[kind] * p.z, p.z);
 }
 
 /** Зелёный значок победы с галочкой. */

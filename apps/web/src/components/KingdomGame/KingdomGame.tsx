@@ -56,6 +56,8 @@ import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
 import KingdomCampaignMap from "./campaign/KingdomCampaignMap";
+import { arcOf, arcsDone, arcsTotal, subLabel, subsTotal } from "./campaign/campaignArcs";
+import { useGoalLabel } from "./kingdomGoalLabel";
 import { snapshotOfWorld, type CampaignSnapshot } from "./campaign/campaignData";
 import { KingdomStashHost, type StashApi } from "./KingdomStash";
 import { playGearAt } from "./kingdomChestSound";
@@ -206,7 +208,8 @@ function victoryStats(w: KingdomWorld): [string, number | string][] {
   const levels = w.sites.reduce((n, s) => n + (s.built ? s.level : 0), 0);
   const h = w.health();
   return [
-    ["chapters", `${CHAPTERS.length}/${CHAPTERS.length}`],
+    ["chapters", `${arcsDone(CAMPAIGN_DONE)}/${arcsTotal()}`],
+    ["subchapters", `${CHAPTERS.length}/${CHAPTERS.length}`],
     ["residents", h.ok + h.wounded + h.taken + h.cursed],
     ["guards", h.guards],
     ["buildings", `${built}/${SITES.length}`],
@@ -285,6 +288,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const isAdmin = useIsAdmin() === true;
 
   const [screen, setScreen] = useState<Screen>("lobby");
+  // карта кампании закрывает мир целиком: пока она открыта, мир не рисуем (симуляция и снапшоты идут как обычно)
+  const screenRef = useRef<Screen>("lobby");
+  useEffect(() => {
+    screenRef.current = screen;
+  }, [screen]);
   const [phase, setPhase] = useState<Phase>("idle");
   const [list, setList] = useState<KingdomList | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -995,7 +1003,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         henSound.update(w, now);
         secretSound.update(w, now);
       }
-      renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality], flashes: weatherFlashesRef.current && !reduceMotionRef.current });
+      if (screenRef.current !== "chapters") renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality], flashes: weatherFlashesRef.current && !reduceMotionRef.current });
       if (now - lastHud >= 200) {
         lastHud = now;
         const next = hudOf(w, now);
@@ -1359,23 +1367,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
   const chapterDef = CHAPTERS[Math.min(hud.chapter, CAMPAIGN_DONE) - 1];
   const campaignDone = hud.chapter >= CAMPAIGN_DONE;
-  const goalLabel = useCallback(
-    (g: GoalDef) => {
-      if (g.kind === "build") return t("goal.build", { name: t(`buildings.${SITES[g.site].type}`) });
-      if (g.kind === "gather") return t(`goal.gather${g.res}`);
-      if (g.kind === "level") return t("goal.level", { name: t(`buildings.${SITES[g.site].type}`), n: g.level });
-      if (g.kind === "tool") return t("goal.tool", { name: t(`tool.${TOOL_KEYS[g.tool]}`), n: g.level });
-      if (g.kind === "stat") return t(`goal.stat_${g.key}`);
-      if (g.kind === "templeStage") return t(`goal.templeStage${g.section}`);
-      if (g.kind === "beast") return t(`goal.beast${g.id}`);
-      if (g.kind === "fort") return t(`goal.fort${g.bit}`);
-      if (g.kind === "have") return t(`goal.have_${g.res}`);
-      if (g.kind === "deliver") return t(`goal.deliver${g.res}`);
-      if (g.kind === "boss" || g.kind === "kills") return t(g.kind === "boss" ? "goal.boss" : "goal.kills");
-      return t(`goal.${g.kind}`);
-    },
-    [t],
-  );
+  const goalLabel = useGoalLabel(t);
   const goalKey = (g: GoalDef) => (g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
   /** Подсказка постройки ратуши особая: её строят у площадки через панель, а не доставкой. */
   const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
@@ -1394,7 +1386,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     const sites = sitesOfChapter(next);
     const goals = CHAPTERS[next - 1]?.goals ?? [];
     return (
-      <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("done.title", { n: d.chapter })}>
+      <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("done.title", { n: subLabel(d.chapter) })}>
         <div className={styles.modal}>
           <div className={styles.modalGlow} aria-hidden />
           {last ? (
@@ -1402,8 +1394,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               <Trophy size={34} />
             </div>
           ) : null}
-          <p className={styles.modalEyebrow}>{last ? t("done.campaignTitle") : t("done.title", { n: d.chapter })}</p>
+          <p className={styles.modalEyebrow}>{last ? t("done.campaignTitle") : t("done.title", { n: subLabel(d.chapter) })}</p>
           <h3>{t(`chapters.list.${d.chapter}.title`)}</h3>
+          {arcOf(d.chapter)?.to === d.chapter ? <p className={styles.modalText}>{t("done.arcDone", { n: arcOf(d.chapter)!.n, title: t(`chapters.arcs.${arcOf(d.chapter)!.n}.title`) })}</p> : null}
           <div className={styles.reward}>
             <span>{t("done.reward")}</span>
             {d.claimed ? (
@@ -1416,10 +1409,10 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>
           {d.chapter === 15 ? <p className={styles.modalText}>{t("done.story15")}</p> : null}
           {d.chapter >= 16 && d.chapter <= 29 ? <p className={styles.modalText}>{t(`done.story${d.chapter}`)}</p> : null}
-          {soon ? <p className={styles.modalText}>{t("done.allChapters", { n: d.chapter })}</p> : null}
+          {soon ? <p className={styles.modalText}>{t("done.allChapters", { arcs: arcsTotal(), subs: subsTotal() })}</p> : null}
           {last ? (
             <>
-              <p className={styles.modalText}>{t("done.campaignText")}</p>
+              <p className={styles.modalText}>{t("done.campaignText", { arcs: arcsTotal(), subs: subsTotal() })}</p>
               <p className={styles.modalText}>{t("done.campaignLoot")}</p>
               <p className={styles.modalText}>{t("done.toBeContinued")}</p>
               {worldRef.current ? (
@@ -1435,7 +1428,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             </>
           ) : finished ? null : (
             <div className={styles.news}>
-              <p className={styles.modalText}>{t("done.next", { n: next, name: t(`chapters.list.${next}.title`) })}</p>
+              <p className={styles.modalText}>{t("done.next", { n: subLabel(next), name: t(`chapters.list.${next}.title`) })}</p>
               <ul>
                 {lands.map((l) => (
                   <li key={`t${l.id}`}>🌿 {t("done.newLand")}: {t(`territories.${l.id}`)}</li>
@@ -1564,7 +1557,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <span className={styles.kMeta}>
               {it.mode === "solo" ? t("mode.solo") : it.partner ? t("lobby.withPartner", { name: it.partner }) : t("lobby.alone")}
               {" · "}
-              <i>{done ? (isFinale() ? t("lobby.campaignDone") : t("lobby.chaptersAll", { total })) : t("lobby.chapterOf", { n: it.chapter, total })}</i>
+              <i>{done ? (isFinale() ? t("lobby.campaignDone") : t("lobby.chaptersAll", { arcs: arcsTotal(), subs: subsTotal() })) : t("lobby.chapterOf", { arc: arcOf(it.chapter)?.n ?? 1, arcs: arcsTotal(), n: subLabel(it.chapter), done: arcsDone(it.chapter) })}</i>
             </span>
           </div>
           <button type="button" className={styles.iconBtnSm} onClick={(e) => { e.stopPropagation(); setMenu(menu === it.code ? null : it.code); }} aria-label={t("lobby.menu")} aria-expanded={menu === it.code}>
@@ -1970,7 +1963,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <div className={styles.task} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
             <button type="button" className={styles.taskHead} onClick={() => setTaskOpen((v) => !v)} aria-expanded={taskOpen} aria-label={taskOpen ? t("hudCollapse") : t("hudExpand")}>
               <span className={styles.taskTitle} role="status">
-                {campaignDone ? t("allDone") : `${t("chapters.list." + hud.chapter + ".title")} · ${doneCount}/${hud.goals.length}`}
+                {campaignDone ? t("allDone") : `${subLabel(hud.chapter)} ${t("chapters.list." + hud.chapter + ".title")} · ${doneCount}/${hud.goals.length}`}
               </span>
               {taskOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
             </button>

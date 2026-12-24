@@ -6,6 +6,7 @@ import { Lock, X } from "lucide-react";
 import { CHAPTERS, DIALOG_HEN_MEET, HEN, HEN_RES, MARKET, SITES } from "./kingdomMap";
 import { TRADE_GOODS, TRADE_MAX_QTY, TRADE_RARE_SLOTS, TRADE_SELLABLE, tradeInStock, tradeLeftMs, tradeStatus } from "./kingdomTrade";
 import type { KingdomWorld } from "./kingdomWorld";
+import { subLabel } from "./campaign/campaignArcs";
 import styles from "./KingdomPanel.module.scss";
 
 /** Раздел панели ратуши. Этап 4 (глава 28) наполняет `diplomacy` и `trade`: достаточно заменить тело `TownhallDiplomacy` / `TownhallTrade`. */
@@ -353,7 +354,7 @@ export default function KingdomTownhall({ world, site, onUse, onTrade, emoji, on
           <span>
             {chDef ? (
               <>
-                <b>{world.chapter}</b> · {t(`chapters.list.${world.chapter}.title`)} · {goalsDone}/{goals.length}
+                <b>{subLabel(world.chapter)}</b> · {t(`chapters.list.${world.chapter}.title`)} · {goalsDone}/{goals.length}
               </>
             ) : (
               <b>{t("allDone")}</b>
