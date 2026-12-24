@@ -1428,7 +1428,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const chapterDef = chapterDefOf(hud.chapter);
   const campaignDone = hud.chapter > campaign.end;
   const goalLabel = useGoalLabel(t);
-  const goalKey = (g: GoalDef) => (g.kind === "ms" ? `ms${g.id}` : g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind === "depot" ? `depot${g.code}` : g.kind === "ship" ? `ship${g.stage}` : g.kind === "hold" ? `hold${g.code}` : g.kind);
+  const goalKey = (g: GoalDef) => (g.kind === "ms" ? `ms${g.id}` : g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind === "depot" ? `depot${g.code}` : g.kind === "ship" ? `ship${g.stage}` : g.kind === "hold" ? `hold${g.code}` : g.kind === "explore" && g.zone === 3 ? "explore3" : g.kind);
   /** Подсказка постройки ратуши особая: её строят у площадки через панель, а не доставкой. */
   const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
   const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;
