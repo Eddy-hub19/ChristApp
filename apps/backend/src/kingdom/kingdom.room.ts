@@ -8962,6 +8962,27 @@ export class KingdomRoom {
   }
 
   /** Повний стан для входу (welcome): клієнт будує карту за seed і накладає ці зміни. */
+  /**
+   * Вход администратора-наблюдателя: никакого слота комнаты. Клиенту отдаётся «призрачный» игрок за пределами списка настоящих,
+   * который сервер не знает (ввод, действия и позиции от него игнорируются, другим игрокам он не виден и в сохранение не попадает).
+   */
+  welcomeSpectator(name: string, skin: number) {
+    const w = this.welcome('');
+    const ghost = this.players.length;
+    const at = this.players[0] ?? { x: 0, y: 0 };
+    return {
+      ...w,
+      you: ghost,
+      campaign: this.campaignInfo(),
+      dlg: [] as number[],
+      wings: { vip: false, on: false, fly: 0, cd: 0 },
+      speed: KINGDOM.player.speed,
+      players: [...w.players, { i: ghost, name, skin, online: true, body: 0 }],
+      snap: [...w.snap, [ghost, Math.round(at.x), Math.round(at.y), 0, 0, 1, '', 0, 0, 10, 0, 0, 0, 0, 0]],
+      spectator: 1,
+    };
+  }
+
   welcome(uid: string) {
     // Re-send the current fox view on the next snapshot for newly joined clients.
     if (this.foxes.length) this.foxSentCount = -1;

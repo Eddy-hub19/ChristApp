@@ -85,6 +85,9 @@ interface Live {
   finaleSaved: boolean;
 }
 
+/** Префикс ключа наблюдателя в `Live.conns`: настоящие userId (uuid) с ним не совпадают. */
+const WATCH = '~w:';
+
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 /**
@@ -94,6 +97,8 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export class KingdomManager {
   private rooms = new Map<string, Live>();
   private byConn = new Map<string, { live: Live; uid: string }>();
+  /** Администраторы-наблюдатели: ключ сокета -> комната. Не участники: ни слота, ни записи в БД, ни ввода. */
+  private watchers = new Map<string, Live>();
   private tickTimer: ReturnType<typeof setInterval> | null = null;
   private houseTimer: ReturnType<typeof setInterval> | null = null;
   private readonly now: () => number;
@@ -155,7 +160,7 @@ export class KingdomManager {
   ): Promise<{ ok: true; welcome: object } | { ok: false; error: EnterError }> {
     try {
       // тот же сокет переходит в другое королевство: сначала выходим из прежнего
-      if (this.byConn.has(connKey)) this.leave(connKey);
+      if (this.byConn.has(connKey) || this.watchers.has(connKey)) this.leave(connKey);
       let row: KingdomRow | null = null;
       if (opts.action === 'create') {
         if ((await this.d.store.countForUser(uid)) >= KINGDOM.maxKingdomsPerUser) return { ok: false, error: 'limit' };
@@ -167,11 +172,10 @@ export class KingdomManager {
         row = await this.d.store.find(opts.code);
         if (!row) return { ok: false, error: 'notfound' };
         const member = row.ownerId === uid || row.guestId === uid;
-        // администратор заходит в любое королевство (в том числе соло) по коду, не занимая гостевое место в БД
-        if (opts.admin && !member) {
-          // допуск ниже, без проверок режима и лимитов
-        } else if (opts.action === 'open' && !member) return { ok: false, error: 'notfound' };
-        else if (opts.action === 'join' && !member) {
+        // администратор (права проверены на сервере по JWT) заходит в любое королевство как наблюдатель: без слота, записи и влияния на игру
+        if (opts.admin && !member) return await this.watch(connKey, row, name, skin);
+        if (opts.action === 'open' && !member) return { ok: false, error: 'notfound' };
+        if (opts.action === 'join' && !member) {
           if (row.mode === 'solo') return { ok: false, error: 'notfound' };
           if (row.guestId) return { ok: false, error: 'full' };
           if ((await this.d.store.countForUser(uid)) >= KINGDOM.maxKingdomsPerUser) return { ok: false, error: 'limit' };
@@ -186,8 +190,7 @@ export class KingdomManager {
       // закрытое тестирование: комната уже в неопубликованном блоке - входят только если разрешены все участники, включая входящего
       if (live.room.needsPreview() && !this.previewOf([row.ownerId, row.guestId, uid])) return { ok: false, error: 'preview' };
       // гость: занимаем место в БД до входа (свободное, иначе - полная)
-      const adminGuest = (opts.action === 'open' || opts.action === 'join') && opts.admin === true && row.ownerId !== uid && row.guestId !== uid;
-      if (!adminGuest && row.ownerId !== uid && row.guestId !== uid) {
+      if (row.ownerId !== uid && row.guestId !== uid) {
         if (live.room.players.length >= 2 && live.room.slotOf(uid) < 0) return { ok: false, error: 'full' };
         await this.d.store.setGuest(row.id, uid);
         const fresh = await this.d.store.find(row.id);
@@ -222,6 +225,29 @@ export class KingdomManager {
       this.log(`enter: ${String(e)}`);
       return { ok: false, error: 'error' };
     }
+  }
+
+  /** Наблюдатель: подключаем к рассылке комнаты, не создавая игрока. Комнату не будим (тик идёт только при настоящих игроках). */
+  private async watch(connKey: string, row: KingdomRow, name: string, skin: number): Promise<{ ok: true; welcome: object } | { ok: false; error: EnterError }> {
+    let live = this.rooms.get(row.id);
+    if (!live) {
+      if (this.rooms.size >= KINGDOM.maxRooms) return { ok: false, error: 'busy' };
+      live = this.rooms.get(row.id) ?? this.load(row);
+      if (live.room.onlineCount === 0 && live.emptyAt === null) live.emptyAt = this.now();
+    }
+    live.conns.set(WATCH + connKey, connKey);
+    this.watchers.set(connKey, live);
+    this.startTimers();
+    return { ok: true, welcome: { ...live.room.welcomeSpectator(name, skin), code: live.id, name: live.name, mode: live.room.mode, claimed: [] as number[] } };
+  }
+
+  private dropWatcher(connKey: string) {
+    const live = this.watchers.get(connKey);
+    if (!live) return;
+    this.watchers.delete(connKey);
+    this.voiceRate.delete(connKey);
+    live.conns.delete(WATCH + connKey);
+    if (live.room.onlineCount === 0 && live.emptyAt === null) live.emptyAt = this.now();
   }
 
   /** Игрок сменил скин/купил улучшение: обновляем в комнате, партнёру шлём `pj`, себе - новую скорость `pk`. */
@@ -358,7 +384,7 @@ export class KingdomManager {
     if (!rate || now - rate.at > 10_000) this.voiceRate.set(connKey, { at: now, n: 1 });
     else if (++rate.n > 120) return false;
     for (const [otherUid, key] of c.live.conns) {
-      if (otherUid === c.uid) continue;
+      if (otherUid === c.uid || otherUid.startsWith(WATCH)) continue;
       this.d.send(key, 'vs', { f: c.live.room.slotOf(c.uid), d: sig });
       return true;
     }
@@ -478,6 +504,10 @@ export class KingdomManager {
 
   /** Гравець вийшов (хрестик або розрив): овечка стоїть, місце зберігається; обоє вийшли - симуляція зупиняється. */
   leave(connKey: string) {
+    if (this.watchers.has(connKey)) {
+      this.dropWatcher(connKey);
+      return;
+    }
     const c = this.byConn.get(connKey);
     if (!c) return;
     this.byConn.delete(connKey);
@@ -505,11 +535,16 @@ export class KingdomManager {
     const targets = onlyUid ? [...live.conns].filter(([u]) => u === onlyUid) : [...live.conns];
     for (const [uid, key] of targets) {
       this.d.send(key, 'e', { code: 'closed', reason });
+      if (uid.startsWith(WATCH)) {
+        this.watchers.delete(key);
+        live.conns.delete(uid);
+        continue;
+      }
       if (this.byConn.get(key)?.live === live) this.byConn.delete(key);
       live.conns.delete(uid);
       live.room.setOnline(uid, false);
     }
-    if (onlyUid && live.conns.size > 0) return;
+    if (onlyUid && [...live.conns.keys()].some((u) => !u.startsWith(WATCH))) return;
     if (reason === 'left') {
       await this.saveLive(live);
     } else {
@@ -718,7 +753,7 @@ export class KingdomManager {
    * подтверждает (`cba`); пока не подтверждено, оно приходит и в welcome при перезаходе.
    */
   private announceCampaign(live: Live) {
-    for (const [uid, key] of live.conns) this.d.send(key, 'cmp', live.room.campaignInfo(uid));
+    for (const [uid, key] of live.conns) this.d.send(key, 'cmp', live.room.campaignInfo(uid.startsWith(WATCH) ? undefined : uid));
   }
 
   /** Игрок увидел «новое приключение»: запоминаем за этим игроком (партнёру покажем его собственное), ни при перезаходе, ни после перезапуска сервера не повторяем. */
@@ -835,7 +870,15 @@ export class KingdomManager {
       if (live.emptyAt !== null && t - live.emptyAt >= KINGDOM.unloadGraceMs) {
         await this.saveLive(live);
         // за час збереження хтось міг повернутись
-        if (live.room.onlineCount === 0 && !live.room.dirty) this.rooms.delete(live.id);
+        if (live.room.onlineCount === 0 && !live.room.dirty) {
+          for (const [u, key] of [...live.conns]) {
+            if (!u.startsWith(WATCH)) continue;
+            this.d.send(key, 'e', { code: 'closed', reason: 'left' });
+            this.watchers.delete(key);
+            live.conns.delete(u);
+          }
+          this.rooms.delete(live.id);
+        }
       }
     }
     if (this.rooms.size === 0 && this.houseTimer) {
