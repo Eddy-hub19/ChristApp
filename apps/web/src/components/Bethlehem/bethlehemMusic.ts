@@ -1,0 +1,103 @@
+// Тихая инструментальная музыка «Тихая ночь» (мелодия 1818 года, общественное достояние), синтез через WebAudio: ни одного аудиофайла.
+// Мягкая «шкатулка» + низкий пэд, ненавязчивая громкость. Запускается только по жесту пользователя (правило iOS), останавливается по выключателю.
+
+const N: Record<string, number> = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46 };
+/** [нота, длительность в восьмых] в размере 6/8. */
+const MELODY: [string, number][] = [
+  ["G4", 3], ["A4", 1], ["G4", 2], ["E4", 6], ["G4", 3], ["A4", 1], ["G4", 2], ["E4", 6],
+  ["D5", 4], ["D5", 2], ["B4", 6], ["C5", 4], ["C5", 2], ["G4", 6],
+  ["A4", 4], ["A4", 2], ["C5", 3], ["B4", 1], ["A4", 2], ["G4", 3], ["A4", 1], ["G4", 2], ["E4", 6],
+  ["A4", 4], ["A4", 2], ["C5", 3], ["B4", 1], ["A4", 2], ["G4", 3], ["A4", 1], ["G4", 2], ["E4", 6],
+  ["D5", 4], ["D5", 2], ["F5", 3], ["D5", 1], ["B4", 2], ["C5", 6], ["E5", 3], ["C5", 1], ["G4", 2], ["E4", 3], ["G4", 1], ["F4", 2], ["D4", 3], ["C4", 9],
+];
+/** Басовая нота на каждый такт (6 восьмых), грубо по гармонии. */
+const BASS = ["C4", "C4", "G4", "G4", "F4", "C4"];
+const EIGHTH = 0.36;
+
+export interface Music {
+  start(): void;
+  stop(): void;
+  readonly playing: boolean;
+}
+
+export function createMusic(): Music {
+  let ctx: AudioContext | null = null;
+  let master: GainNode | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let on = false;
+
+  const note = (c: AudioContext, out: AudioNode, f: number, t: number, dur: number, vol: number, type: OscillatorType) => {
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.type = type;
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  };
+
+  const loop = () => {
+    if (!on || !ctx || !master) return;
+    const c = ctx;
+    let t = c.currentTime + 0.1;
+    const t0 = t;
+    for (const [n, e] of MELODY) {
+      const dur = e * EIGHTH;
+      note(c, master, N[n], t, Math.min(2.4, dur * 1.5), 0.11, "sine");
+      note(c, master, N[n] * 2, t, Math.min(1.2, dur), 0.025, "sine"); // «шкатулочный» обертон
+      t += dur;
+    }
+    const bars = Math.ceil((t - t0) / (6 * EIGHTH));
+    for (let b = 0; b < bars; b++) note(c, master, N[BASS[b % BASS.length]] / 2, t0 + b * 6 * EIGHTH, 6 * EIGHTH * 1.1, 0.07, "triangle");
+    timer = setTimeout(loop, Math.max(500, (t - c.currentTime) * 1000 - 400));
+  };
+
+  return {
+    get playing() {
+      return on;
+    },
+    start() {
+      if (on) return;
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      ctx ??= new AC();
+      void ctx.resume();
+      if (!master) {
+        master = ctx.createGain();
+        const lp = ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = 2600;
+        // лёгкое эхо вместо реверберации
+        const delay = ctx.createDelay(1);
+        delay.delayTime.value = 0.32;
+        const fb = ctx.createGain();
+        fb.gain.value = 0.32;
+        delay.connect(fb).connect(delay);
+        master.connect(lp);
+        master.connect(delay);
+        delay.connect(lp);
+        lp.connect(ctx.destination);
+      }
+      master.gain.cancelScheduledValues(ctx.currentTime);
+      master.gain.setValueAtTime(0.0001, ctx.currentTime);
+      master.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + 1.5);
+      on = true;
+      loop();
+    },
+    stop() {
+      on = false;
+      if (timer) clearTimeout(timer);
+      timer = null;
+      if (ctx && master) {
+        master.gain.cancelScheduledValues(ctx.currentTime);
+        master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), ctx.currentTime);
+        master.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
+        const c = ctx;
+        setTimeout(() => void c.suspend(), 600);
+      }
+    },
+  };
+}

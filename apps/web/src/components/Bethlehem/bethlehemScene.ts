@@ -4,7 +4,10 @@ import {
   type G, type Pt, type Cam, type ItemKind,
 } from "./bethlehemArt";
 
-export interface PlacedView { kind: ItemKind; x: number; y: number; ph: number; born?: number; sel?: boolean; ghost?: boolean }
+export interface PlacedView { kind: ItemKind; x: number; y: number; ph: number; born?: number; sel?: boolean; ghost?: boolean; bad?: boolean }
+
+/** Минимальное расстояние между дарами (как на сервере). */
+export const MIN_GAP = 40;
 
 /** Центр земли и базовые радиусы (мир). Увеличение `extent` расширяет луг под новые дары. */
 export const GROUND = { cx: 120, cy: 100, rx: 300, ry: 240 };
@@ -736,7 +739,7 @@ export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, item
         drawItem(g, it.kind, 0, 0, cam.S * (0.9 + 0.1 * e) * 0.78, t, it.ph, 0.12 * e);
         g.restore();
         if (it.sel || it.ghost) {
-          g.strokeStyle = "rgba(255,236,180,0.9)";
+          g.strokeStyle = it.bad ? "rgba(255,120,110,0.95)" : "rgba(255,236,180,0.9)";
           g.lineWidth = 1.6;
           g.setLineDash([4, 4]);
           g.beginPath();
@@ -766,4 +769,14 @@ export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, item
   g.fillStyle = vg;
   g.fillRect(0, 0, W, H);
   void mix;
+}
+
+/** Экранная точка -> мир (земля, z=0). */
+export function screenToWorld(c: Cam, sx: number, sy: number): Pt {
+  const a = (sx - c.ox) / c.S, b = (2 * (sy - c.oy)) / c.S;
+  return [(a + b) / 2, (b - a) / 2];
+}
+/** Размер луга по числу даров (зеркало сервера, шаг 0.02). */
+export function extentFor(count: number) {
+  return Math.round((0.72 + 0.5 * (1 - Math.exp(-Math.max(0, count) / 400))) * 50) / 50;
 }

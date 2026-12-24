@@ -22,6 +22,8 @@ $line: rgba(255, 255, 255, 0.2);
 }
 
 .canvas {
+  touch-action: none;
+  -webkit-touch-callout: none;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -122,6 +124,7 @@ $line: rgba(255, 255, 255, 0.2);
   min-height: 44px;
   padding: 0 18px;
   white-space: nowrap;
+  touch-action: manipulation;
   font: inherit;
   font-size: 15px;
   font-weight: 600;
@@ -414,4 +417,54 @@ $line: rgba(255, 255, 255, 0.2);
 }
 @keyframes greetOut {
   to { opacity: 0; }
+}
+
+.note {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 13px;
+  border: 1.5px solid rgba(255, 255, 255, 0.27);
+  background: rgba(48, 62, 67, 0.9);
+  color: #fff;
+  /* 16px+: iOS не масштабирует страницу при фокусе */
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+
+  &::placeholder {
+    color: rgba(255, 255, 255, 0.55);
+  }
+}
+
+.status {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.75);
+  min-height: 18px;
+
+  &.bad {
+    color: #ff9d94;
+  }
+}
+
+.toast {
+  @include glass(14px);
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 26%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  font-size: 14px;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+  background: rgba(24, 32, 58, 0.94);
+}
+
+.tipNote {
+  color: rgba(255, 255, 255, 0.55);
 }

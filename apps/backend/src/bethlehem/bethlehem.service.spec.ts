@@ -1,0 +1,101 @@
+import { Prisma } from '@prisma/client';
+import { BethlehemService, cleanNote } from './bethlehem.service';
+import { canPlace, extentFor } from './bethlehem.geometry';
+
+/** Фейковая БД с настоящим уникальным индексом (userId, slot): так проверяем гонки без Postgres. */
+function fakeDb() {
+  const rows: any[] = [];
+  let seq = 0;
+  const tick = () => new Promise((r) => setTimeout(r, 1)); // даём запросам перемешаться
+  return {
+    rows,
+    prisma: {
+      bethlehemGift: {
+        findMany: async () => rows.map((r) => ({ ...r, user: { username: 'u' + r.userId, nickname: null } })),
+        create: async ({ data }: any) => {
+          await tick();
+          if (rows.some((r) => r.userId === data.userId && r.slot === data.slot)) throw new Prisma.PrismaClientKnownRequestError('dup', { code: 'P2002', clientVersion: 'x' });
+          const row = { id: ++seq, hidden: false, createdAt: new Date(), note: null, ...data };
+          rows.push(row);
+          return row;
+        },
+        update: async ({ where, data }: any) => Object.assign(rows.find((r) => r.id === where.id), data),
+        delete: async ({ where }: any) => rows.splice(rows.findIndex((r) => r.id === where.id), 1),
+      },
+    },
+  };
+}
+const open = { bethlehemConfig: async () => ({ enabled: true, startsAt: null, endsAt: null }) };
+const mk = (cfg: any = open) => {
+  const db = fakeDb();
+  return { db, svc: new BethlehemService(db.prisma as never, cfg as never) };
+};
+// точки на лугу вне зоны хлева, не ближе 40 друг к другу
+const SPOTS: { x: number; y: number }[] = [];
+for (let y = -40; y < 300 && SPOTS.length < 12; y += 50) for (let x = -90; x < 340 && SPOTS.length < 12; x += 50) if (canPlace(x, y, extentFor(0))) SPOTS.push({ x, y });
+const spot = (i: number) => SPOTS[i];
+
+describe('Вифлеем: дары', () => {
+  it('геометрия: хлев и пустота закрыты, луг открыт, растёт с числом даров', () => {
+    const e = extentFor(0);
+    expect(canPlace(120, 120, e)).toBe(false); // ясли
+    expect(canPlace(2000, 2000, e)).toBe(false);
+    expect(SPOTS.length).toBeGreaterThanOrEqual(6);
+    expect(canPlace(SPOTS[0].x, SPOTS[0].y, e)).toBe(true);
+    expect(extentFor(400)).toBeGreaterThan(extentFor(10));
+    expect(extentFor(1e9)).toBeLessThanOrEqual(1.22);
+  });
+
+  it('лимит 2: третий дар отклоняется, слоты не пересекаются', async () => {
+    const { svc, db } = mk();
+    const r: Awaited<ReturnType<BethlehemService["place"]>>[] = [];
+    for (let i = 0; i < 3; i++) r.push(await svc.place('A', 'A', { kind: 'gold', ...spot(i), note: 'спасибо' }));
+    expect(r.map((x) => (x.ok ? 'ok' : x.error))).toEqual(['ok', 'ok', 'limit']);
+    expect(db.rows).toHaveLength(2);
+    expect(db.rows.map((x) => x.slot).sort()).toEqual([1, 2]);
+    expect((r[1] as any).left).toBe(0);
+  });
+
+  it('параллельные запросы с разных устройств: ровно два дара', async () => {
+    const { svc, db } = mk();
+    const res = await Promise.all(Array.from({ length: 6 }, (_, i) => svc.place('A', 'A', { kind: 'lamb', ...spot(i) })));
+    expect(res.filter((x) => x.ok)).toHaveLength(2);
+    expect(res.filter((x) => !x.ok && x.error === 'limit').length + res.filter((x) => !x.ok && x.error === 'busy').length).toBe(4);
+    expect(db.rows.filter((x) => x.userId === 'A')).toHaveLength(2);
+  });
+
+  it('проверки: закрыто, неверный вид, зона хлева, занято рядом', async () => {
+    const closed = mk({ bethlehemConfig: async () => ({ enabled: false, startsAt: null, endsAt: null }) });
+    expect(await closed.svc.place('A', 'A', { kind: 'gold', ...spot(0) })).toEqual({ ok: false, error: 'closed' });
+    const { svc } = mk();
+    expect(await svc.place('A', 'A', { kind: 'bomb', ...spot(0) })).toEqual({ ok: false, error: 'bad' });
+    expect(await svc.place('A', 'A', { kind: 'gold', x: 'a', y: 1 })).toEqual({ ok: false, error: 'bad' });
+    expect(await svc.place('A', 'A', { kind: 'gold', x: 120, y: 120 })).toEqual({ ok: false, error: 'zone' });
+    expect((await svc.place('A', 'A', { kind: 'gold', ...spot(0) })).ok).toBe(true);
+    expect(await svc.place('B', 'B', { kind: 'gold', x: spot(0).x + 10, y: spot(0).y })).toEqual({ ok: false, error: 'busy' });
+  });
+
+  it('записка очищается, инфо отдаёт имя и записку, скрытый дар не виден', async () => {
+    expect(cleanNote('  привет\n\tмир  ')).toBe('привет мир');
+    expect(cleanNote('x'.repeat(500))).toHaveLength(140);
+    expect(cleanNote('   ')).toBeNull();
+    const { svc } = mk();
+    const r: any = await svc.place('A', 'Анна', { kind: 'candle', ...spot(0), note: 'Свет всем' });
+    expect(await svc.info(r.gift[0])).toEqual({ name: 'Анна', note: 'Свет всем' });
+    expect((await svc.snapshot('A')).gifts).toHaveLength(1);
+    await svc.setHidden(r.gift[0], true);
+    expect(await svc.info(r.gift[0])).toBeNull();
+    expect((await svc.snapshot('A')).gifts).toHaveLength(0);
+    expect((await svc.snapshot('A')).left).toBe(1); // слот скрытого дара остаётся занятым
+    await svc.remove(r.gift[0]);
+    expect((await svc.snapshot('A')).left).toBe(2);
+  });
+
+  it('счётчики: участники и дары', async () => {
+    const { svc } = mk();
+    await svc.place('A', 'A', { kind: 'gold', ...spot(0) });
+    await svc.place('A', 'A', { kind: 'gold', ...spot(1) });
+    await svc.place('B', 'B', { kind: 'gold', ...spot(2) });
+    expect(svc.stats()).toEqual({ gifts: 3, users: 2 });
+  });
+});

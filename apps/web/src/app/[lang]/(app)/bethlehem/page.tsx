@@ -1,5 +1,5 @@
-import BethlehemConcept from "@/components/Bethlehem/BethlehemConcept";
+import BethlehemScreen from "@/components/Bethlehem/BethlehemScreen";
 
 export default function Page() {
-  return <BethlehemConcept />;
+  return <BethlehemScreen />;
 }
