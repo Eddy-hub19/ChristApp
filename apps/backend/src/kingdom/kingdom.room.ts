@@ -3309,7 +3309,7 @@ export class KingdomRoom {
     for (let id = 0; id < SITES.length; id++) {
       const st = this.sites[id];
       const prod = PRODUCTION[SITES[id].type];
-      if (!prod || !st.built || st.stock <= 0) continue;
+      if (!prod || !st.built || st.stock <= 0 || SITES[id].type === 'storage') continue;
       if (Math.hypot(SITES[id].x - p.x, SITES[id].y - p.y) > this.reach(id)) continue;
       st.stock--;
       const code = prodCode(SITES[id].type, prod.res, this.prodN++, this.chapter);
@@ -3324,12 +3324,26 @@ export class KingdomRoom {
     }
   }
 
+  /** Выработка склада уходит прямо в общий запас, пока в нём есть место; остаток ждёт места. */
+  private flushStorageStock(id: number) {
+    const st = this.sites[id];
+    while (st.stock > 0 && this.storeTotal() < this.storeCap()) {
+      const code = prodCode('storage', 'food', this.prodN++, this.chapter);
+      st.stock--;
+      this.setStore(code, (this.store[code] ?? 0) + 1);
+      this.dirty = true;
+      this.emit('P', id, st.stock);
+    }
+  }
+
   private produce(T: number) {
     for (let id = 0; id < SITES.length; id++) {
       const def = SITES[id];
       const prod = PRODUCTION[def.type];
       const st = this.sites[id];
       if (!prod || !st.built) continue;
+      // сбор плодов и грибов склад принимает сам: жители складывают в общий запас, игроку ничего не «выплёвывается»
+      if (def.type === 'storage') this.flushStorageStock(id);
       if (WORK_ONLY.includes(def.type) && (this.crew[def.type] ?? 0) <= 0) {
         this.prodAt[id] = 0;
         continue;
@@ -3348,6 +3362,7 @@ export class KingdomRoom {
       }
       if (T >= this.prodAt[id]) {
         st.stock++;
+        if (def.type === 'storage') this.flushStorageStock(id);
         this.prodAt[id] = T + every;
         this.dirty = true;
         this.emit('P', id, st.stock);

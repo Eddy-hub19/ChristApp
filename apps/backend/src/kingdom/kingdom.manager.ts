@@ -14,8 +14,8 @@ export type EnterError = 'full' | 'busy' | 'notfound' | 'limit' | 'error' | 'pre
 /** Как войти: создать новое, открыть своё (участник), принять приглашение, последнее (совместимость). */
 export type EnterOpts =
   | { action: 'create'; mode?: unknown; name?: unknown }
-  | { action: 'open'; code: string }
-  | { action: 'join'; code: string }
+  | { action: 'open'; code: string; admin?: boolean }
+  | { action: 'join'; code: string; admin?: boolean }
   | { action: 'latest' };
 
 export type OpError = 'forbidden' | 'notfound';
@@ -167,8 +167,11 @@ export class KingdomManager {
         row = await this.d.store.find(opts.code);
         if (!row) return { ok: false, error: 'notfound' };
         const member = row.ownerId === uid || row.guestId === uid;
-        if (opts.action === 'open' && !member) return { ok: false, error: 'notfound' };
-        if (opts.action === 'join' && !member) {
+        // администратор заходит в любое королевство (в том числе соло) по коду, не занимая гостевое место в БД
+        if (opts.admin && !member) {
+          // допуск ниже, без проверок режима и лимитов
+        } else if (opts.action === 'open' && !member) return { ok: false, error: 'notfound' };
+        else if (opts.action === 'join' && !member) {
           if (row.mode === 'solo') return { ok: false, error: 'notfound' };
           if (row.guestId) return { ok: false, error: 'full' };
           if ((await this.d.store.countForUser(uid)) >= KINGDOM.maxKingdomsPerUser) return { ok: false, error: 'limit' };
@@ -183,7 +186,8 @@ export class KingdomManager {
       // закрытое тестирование: комната уже в неопубликованном блоке - входят только если разрешены все участники, включая входящего
       if (live.room.needsPreview() && !this.previewOf([row.ownerId, row.guestId, uid])) return { ok: false, error: 'preview' };
       // гость: занимаем место в БД до входа (свободное, иначе - полная)
-      if (row.ownerId !== uid && row.guestId !== uid) {
+      const adminGuest = (opts.action === 'open' || opts.action === 'join') && opts.admin === true && row.ownerId !== uid && row.guestId !== uid;
+      if (!adminGuest && row.ownerId !== uid && row.guestId !== uid) {
         if (live.room.players.length >= 2 && live.room.slotOf(uid) < 0) return { ok: false, error: 'full' };
         await this.d.store.setGuest(row.id, uid);
         const fresh = await this.d.store.find(row.id);

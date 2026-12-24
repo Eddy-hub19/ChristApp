@@ -15,11 +15,12 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { NUM_SKINS, isLobbyHiddenSkin, isRemovedSkin } from 'src/flock/flock.config';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { KingdomShopService, SHOP, isVipSkin } from './kingdom.shop';
+import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
 import { KingdomManager, cleanName, type EnterOpts } from './kingdom.manager';
 import { PrismaKingdomStore } from './kingdom.store';
 
 interface KingdomSocket extends Socket {
-  data: { userId?: string; name?: string };
+  data: { userId?: string; name?: string; admin?: boolean };
 }
 
 /**
@@ -102,6 +103,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
         if (!user) return next(new Error('unauthorized'));
         socket.data.userId = user.id;
         socket.data.name = user.nickname ?? user.username;
+        socket.data.admin = isAdminDashboardUsername(user.username);
         next();
       } catch {
         next(new Error('unauthorized'));
@@ -143,7 +145,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     } else {
       const code = typeof body?.code === 'string' ? body.code.trim().toUpperCase() : undefined;
       if (code === undefined && kind === 'open') opts = { action: 'latest' };
-      else if (code && /^[A-Z2-9]{6}$/.test(code)) opts = { action: kind, code };
+      else if (code && /^[A-Z2-9]{6}$/.test(code)) opts = { action: kind, code, admin: client.data.admin === true };
       else {
         client.emit('e', { code: 'notfound' });
         return;
