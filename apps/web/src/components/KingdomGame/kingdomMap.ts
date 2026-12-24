@@ -14,7 +14,7 @@ export const TREE_RES = 5;
 export const ROCK_RES = 6;
 
 export type ResCode = "w" | "s" | "f" | "i";
-export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden" | "armory" | "apothecary" | "smelter" | "townhall";
+export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden" | "armory" | "apothecary" | "smelter" | "townhall" | "bigpier" | "shipyard" | "shipstore";
 /** Всего глав в кампании 1.2 (остальные появляются этапами); пока глав меньше, после последней идёт «продолжение следует». */
 export const CAMPAIGN_TOTAL = 30;
 export const isFinale = (): boolean => CHAPTERS.length >= CAMPAIGN_TOTAL;
@@ -57,7 +57,13 @@ export const SITES: readonly SiteDef[] = [
   { id: 18, type: "apothecary", x: 1040, y: 1400, cost: { w: 120, s: 80, i: 20 }, chapter: 26, territory: 0 },
   { id: 19, type: "townhall", x: 860, y: 1170, cost: { w: 500, s: 350, i: 150 }, extra: { l: 50 }, chapter: 26, territory: 0 },
   { id: 20, type: "smelter", x: 1330, y: 1050, cost: { w: 180, s: 250, i: 80 }, chapter: 27, territory: 0 },
+  { id: 21, type: "bigpier", x: -230, y: 2420, cost: { w: 100, s: 60 }, chapter: 33, territory: 13 },
+  { id: 22, type: "shipyard", x: -610, y: 2250, cost: { w: 160, s: 100, i: 30 }, chapter: 33, territory: 13 },
+  { id: 23, type: "shipstore", x: -120, y: 2200, cost: { w: 60, s: 40 }, chapter: 33, territory: 13 },
 ];
+export const BIGPIER_SITE = 21;
+export const SHIPYARD_SITE = 22;
+export const SHIPSTORE_SITE = 23;
 /** Оружейная (зеркало сервера): общий склад луков, щитов и стрел. */
 export const ARMORY_SITE = 17;
 export const ARMORY = { maxBows: 12, maxShields: 12, maxArrows: 200 } as const;
@@ -76,7 +82,7 @@ export const MAX_LEVEL = 3;
 export const STORAGE_MAX_LEVEL = 5;
 /** Огород улучшается до 4 уровня: каждый уровень добавляет грядки (зеркало сервера). */
 export const GARDEN_MAX_LEVEL = 4;
-export const maxLevelOf = (type: string): number => (type === "garden" ? GARDEN_MAX_LEVEL : type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" || type === "apothecary" || type === "townhall" || type === "smelter" ? 1 : MAX_LEVEL);
+export const maxLevelOf = (type: string): number => (type === "garden" ? GARDEN_MAX_LEVEL : type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" || type === "apothecary" || type === "townhall" || type === "smelter" || type === "bigpier" || type === "shipyard" || type === "shipstore" ? 1 : MAX_LEVEL);
 export const STOCK_CAP = 8;
 export const MAX_VILLAGERS = 10;
 export const TOWER = { range: 280, everyMs: 1400 } as const;
@@ -87,7 +93,7 @@ export const WOLF_HP = 4;
 export const STORAGE_BONUS = 4;
 
 /** Любой ресурс, который можно носить и хранить на складе (первые четыре добываются с главы 1, остальные открываются главами). */
-export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g" | "u" | "e" | "v" | "t" | "d" | "l" | "n" | "j" | "m" | "x" | "z" | "H" | "Y" | "D" | "K" | "G" | "B" | "M";
+export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g" | "u" | "e" | "v" | "t" | "d" | "l" | "n" | "j" | "m" | "x" | "z" | "H" | "Y" | "D" | "K" | "G" | "B" | "M" | "P" | "F" | "R" | "S";
 /** Зеркало STORE_RES сервера: порядок и главы открытия. */
 export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "w", chapter: 1 },
@@ -122,6 +128,10 @@ export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "G", chapter: 27 },
   { code: "B", chapter: 27 },
   { code: "M", chapter: 1 },
+  { code: "P", chapter: 34 },
+  { code: "F", chapter: 34 },
+  { code: "R", chapter: 34 },
+  { code: "S", chapter: 34 },
 ];
 export const WATER_CODE = "q";
 export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
@@ -133,7 +143,7 @@ export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "pla
 export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build", H: "plants", Y: "medicine", D: "medicine", K: "medicine", G: "metal", B: "metal", M: "rare" };
 export const categoryOf = (code: string): StoreCategory => STORE_CATEGORY[code] ?? "rare";
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
-export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66, apothecary: 66, townhall: 100, smelter: 72 };
+export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66, apothecary: 66, townhall: 100, smelter: 72, bigpier: 56, shipyard: 96, shipstore: 78 };
 export const DELIVER_RANGE = 72;
 /** Зеркало reach() сервера: радиус, в котором овечка достаёт до здания. */
 export const reachOf = (def: SiteDef) => Math.max(DELIVER_RANGE, (SOLID_RADIUS[def.type] ?? 64) + 12);
@@ -182,7 +192,7 @@ export function siteCostCodes(def: SiteDef, solo: boolean): [string, number][] {
   return [...Object.entries(def.cost), ...Object.entries(def.extra ?? {})].map(([c, n]) => [c, scaled(n as number, solo)] as [string, number]);
 }
 /** Здания, которые строятся разовой оплатой со склада (кнопка у площадки), а не доставкой в рюкзаке. */
-export const STORE_BUILT: readonly BuildingType[] = ["townhall", "smelter"];
+export const STORE_BUILT: readonly BuildingType[] = ["townhall", "smelter", "bigpier", "shipyard", "shipstore"];
 
 /** Цена уровней склада 4 и 5 (зеркало сервера). */
 const STORAGE_TOP_COST: Record<number, [ResCode, number][]> = {
@@ -223,6 +233,8 @@ export interface TerritoryDef {
   chapter: number;
   rect: Rect;
   bridge?: { rect: Rect; axis: "x" | "y"; from: number };
+  /** Отступ области ходьбы от края (по умолчанию PLAYER_BORDER): у бухты берег естественный и уходит вглубь. */
+  inset?: number;
 }
 
 /** Зеркало TERRITORIES сервера. */
@@ -240,6 +252,7 @@ export const TERRITORIES: readonly TerritoryDef[] = [
   { id: 10, chapter: 27, rect: { x0: 2520, y0: 1740, x1: 3120, y1: 2340 } },
   { id: 11, chapter: 28, rect: { x0: 3440, y0: 1300, x1: 4200, y1: 2060 } },
   { id: 12, chapter: 29, rect: { x0: 4440, y0: 1300, x1: 5200, y1: 2060 } },
+  { id: 13, chapter: 33, rect: { x0: -760, y0: 1780, x1: 360, y1: 2560 }, bridge: { rect: { x0: 100, y0: 1600, x1: 220, y1: 1780 }, axis: "y", from: 0 }, inset: 100 },
 ];
 
 export type StatGoal = "zones" | "freed" | "wait" | "loaded" | "arr" | "homed" | "plant" | "watered" | "harvest" | "wool" | "crops" | "gold" | "ingot";
@@ -273,6 +286,8 @@ export type GoalDef =
   | { kind: "fort"; bit: number }
   | { kind: "have"; res: HaveRes; need: number }
   | { kind: "upgrades"; need: number }
+  | { kind: "depot"; code: string; need: number }
+  | { kind: "job"; job: number; need: number }
   | { kind: "explore"; zone: number }
   | { kind: "meet" }
   | { kind: "deliver"; res: HenRes; need: number }
@@ -575,24 +590,106 @@ export function mapHash(m: GameMap, count = m.nodes.length): number {
   return h >>> 0;
 }
 
+/** Корабельные материалы и рецепты верфи (зеркало kingdom.block2.ts сервера). */
+export const SHIP_CODES = ["P", "F", "R", "S"] as const;
+export type ShipCode = (typeof SHIP_CODES)[number];
+export interface YardRecipe {
+  id: number;
+  code: ShipCode;
+  inp: Record<string, number>;
+  out: number;
+  ms: number;
+}
+export const YARD_RECIPES: readonly YardRecipe[] = [
+  { id: 0, code: "P", inp: { w: 2 }, out: 1, ms: 3000 },
+  { id: 1, code: "F", inp: { i: 1 }, out: 4, ms: 4000 },
+  { id: 2, code: "R", inp: { l: 2 }, out: 1, ms: 6000 },
+  { id: 3, code: "S", inp: { l: 3 }, out: 1, ms: 8000 },
+];
+export const YARD = { queueMax: 40, readyMax: 60, depotCap: 260, maxBatch: 20, speedPerCrew: 0.4, haulPerCrew: 0.35 } as const;
+export const SHIPWRIGHT_JOB = 9;
+export const SHIPWRIGHTS_NEED = 2;
+export const SHIP_NEEDS: Record<ShipCode, number> = { P: 86, F: 66, R: 16, S: 6 };
+
+/** Бухта (зеркало BAY сервера): геометрия порта главы 10. */
+export const BAY = {
+  territory: 13,
+  chapter: 33,
+  basin: { x0: -1000, y0: 2560, x1: 460, y1: 3300 } as Rect,
+  pier: { x: -130, y0: 2440, y1: 2800, half: 40, walkHalf: 30, shore: 2475, territory: 13, direction: 1 } as const,
+  muster: { x: -130, y: 2400, r: 150 } as const,
+  slip: { x: -440, y0: 2130, y1: 2540, half: 62 } as const,
+  stations: [
+    { x: -520, y: 2155 }, { x: -360, y: 2175 }, { x: -330, y: 2300 }, { x: -540, y: 2380 }, { x: -230, y: 2230 },
+  ] as readonly { x: number; y: number }[],
+  bunk: { x: -640, y: 2130 } as const,
+} as const;
+
+/**
+ * Береговая линия бухты: многоугольник внутри прямоугольника территории. Берег отступает от края на 8..84 единиц (область ходьбы начинается с отступа 100),
+ * поэтому овечка всегда стоит на суше, а береговая линия выглядит естественно: бухта-вдавление у причала, мысы, пляж. Чистая функция (тесты проверяют границы).
+ */
+export function bayCoast(step = 40): [number, number][] {
+  const R = TERRITORIES[BAY.territory].rect;
+  const bump = (t: number) => {
+    const k = Math.max(0, 1 - t * t);
+    return k * k;
+  };
+  const corner = (d: number) => 44 * bump(Math.min(1, d / 170));
+  const clamp = (c: number) => Math.max(8, Math.min(84, c));
+  const bridge = TERRITORIES[BAY.territory].bridge!.rect;
+  const north = (x: number) => {
+    const base = 18 + 9 * Math.sin(x / 95) + 5 * Math.sin(x / 41 + 1);
+    const nearBridge = bump(Math.min(1, Math.abs(x - (bridge.x0 + bridge.x1) / 2) / 150));
+    return clamp(base * (1 - nearBridge) + 6 * nearBridge + corner(x - R.x0) + corner(R.x1 - x));
+  };
+  const east = (y: number) => clamp(26 + 13 * Math.sin(y / 120 + 1) + 6 * Math.sin(y / 47) + corner(y - R.y0) + corner(R.y1 - y) + 26 * bump(Math.abs(y - 2330) / 120));
+  const south = (x: number) => {
+    const base = 22 + 10 * Math.sin(x / 75 + 2) + 5 * Math.sin(x / 33);
+    const cove = (84 - base) * bump(Math.abs(x - BAY.pier.x) / 210);
+    const small = 26 * bump(Math.abs(x + 560) / 110);
+    return clamp(base + cove + small + corner(x - R.x0) + corner(R.x1 - x));
+  };
+  const west = (y: number) => clamp(30 + 15 * Math.sin(y / 85 + 0.5) + 5 * Math.sin(y / 39) + corner(y - R.y0) + corner(R.y1 - y) - 14 * bump(Math.abs(y - 2180) / 110));
+  // Углы - одна общая точка (пересечение отступов двух сторон), иначе на стыке сторон берег делает петлю.
+  const nw: [number, number] = [R.x0 + west(R.y0), R.y0 + north(R.x0)];
+  const ne: [number, number] = [R.x1 - east(R.y0), R.y0 + north(R.x1)];
+  const se: [number, number] = [R.x1 - east(R.y1), R.y1 - south(R.x1)];
+  const sw: [number, number] = [R.x0 + west(R.y1), R.y1 - south(R.x0)];
+  const gap = step * 0.6;
+  const out: [number, number][] = [nw];
+  for (let x = R.x0 + step; x < R.x1; x += step) if (x > nw[0] + gap && x < ne[0] - gap) out.push([x, R.y0 + north(x)]);
+  out.push(ne);
+  for (let y = R.y0 + step; y < R.y1; y += step) if (y > ne[1] + gap && y < se[1] - gap) out.push([R.x1 - east(y), y]);
+  out.push(se);
+  for (let x = R.x1 - step; x > R.x0; x -= step) if (x < se[0] - gap && x > sw[0] + gap) out.push([x, R.y1 - south(x)]);
+  out.push(sw);
+  for (let y = R.y1 - step; y > R.y0; y -= step) if (y < sw[1] - gap && y > nw[1] + gap) out.push([R.x0 + west(y), y]);
+  return out;
+}
+
 /** Прямоугольники, где можно ходить на открытых территориях (зеркало walkRects сервера). */
-export function walkRects(chapter: number, pier = false, gate = false, zones: readonly (readonly number[])[] = []): Rect[] {
+export function walkRects(chapter: number, pier = false, gate = false, zones: readonly (readonly number[])[] = [], bigPier = false): Rect[] {
   const out: Rect[] = [];
   for (const t of TERRITORIES) {
     if (t.chapter > chapter) continue;
     if (t.id === FORT.territory) {
       out.push({ ...FORT.yard });
       if (gate) out.push({ ...FORT.court }, { x0: FORT.gate.x - FORT.gate.half, x1: FORT.gate.x + FORT.gate.half, y0: FORT.yard.y1 - 10, y1: FORT.court.y0 + 10 });
-    } else out.push({ x0: t.rect.x0 + PLAYER_BORDER, y0: t.rect.y0 + PLAYER_BORDER, x1: t.rect.x1 - PLAYER_BORDER, y1: t.rect.y1 - PLAYER_BORDER });
+    } else {
+      const I = t.inset ?? PLAYER_BORDER;
+      out.push({ x0: t.rect.x0 + I, y0: t.rect.y0 + I, x1: t.rect.x1 - I, y1: t.rect.y1 - I });
+    }
     if (t.bridge) {
       const r = t.bridge.rect;
-      const along = 60;
+      const along = Math.max(60, (t.inset ?? PLAYER_BORDER) + 14);
       const cross = 24;
       out.push(t.bridge.axis === "x" ? { x0: r.x0 - along, x1: r.x1 + along, y0: r.y0 + cross, y1: r.y1 - cross } : { y0: r.y0 - along, y1: r.y1 + along, x0: r.x0 + cross, x1: r.x1 - cross });
     }
   }
   if (pier) out.push(pierWalk(PIER));
   if (chapter >= TERRITORIES[FOX_PIER.territory].chapter) out.push(pierWalk(FOX_PIER));
+  if (bigPier && chapter >= BAY.chapter) out.push(pierWalk(BAY.pier));
   for (const l of openLandings(chapter)) out.push(landingGeom(l).walk);
   out.push(...interiorWalk(chapter, zones));
   return out;
@@ -641,6 +738,7 @@ export function riverRects(chapter: number): Rect[] {
   if (cached) return cached;
   let parts: Rect[] = [];
   for (const t of TERRITORIES) if (t.chapter <= key) parts.push(inflate(t.rect, RIVER.halo));
+  if (key >= BAY.chapter) parts.push({ ...BAY.basin });
   for (const t of TERRITORIES) parts = parts.flatMap((r) => subtractRect(r, t.rect));
   riverCache.set(key, parts);
   return parts;
@@ -712,11 +810,11 @@ const BRIDGE_DECKS: Rect[] = TERRITORIES.filter((t) => t.bridge).map((t) => {
 });
 const landingObstacle = (l: Landing): Rect => inflate(landingGeom(l).deck, RIVER.landingClear);
 
-function pierWalk(pier: Pier): Rect {
+function pierWalk(pier: { x: number; walkHalf: number; y0: number; y1: number }): Rect {
   return { x0: pier.x - pier.walkHalf, x1: pier.x + pier.walkHalf, y0: pier.y0, y1: pier.y1 };
 }
 
-function pierObstacle(pier: Pier): Rect {
+function pierObstacle(pier: { x: number; half: number; y0: number; y1: number }): Rect {
   const half = pier.half + BOAT_CLEARANCE;
   return { x0: pier.x - half, x1: pier.x + half, y0: pier.y0 - BOAT_CLEARANCE, y1: pier.y1 + BOAT_CLEARANCE };
 }
@@ -732,6 +830,7 @@ export function boatObstacles(chapter: number, homePier: boolean): Rect[] {
   const out: Rect[] = [];
   if (homePier) out.push(HOME_PIER_OBSTACLE);
   if (fox) out.push(FOX_PIER_OBSTACLE);
+  if (chapter >= BAY.chapter) out.push(BAY_PIER_OBSTACLE);
   if (open) {
     // под мостом проплыть нельзя, у мини-причалов лодка не проходит сквозь настил
     out.push(...BRIDGE_DECKS, ...openLandings(chapter).map(landingObstacle));
@@ -987,6 +1086,7 @@ export const JOBS: Record<number, { building: BuildingType; weight: number }> = 
   6: { building: "garden", weight: 2.5 },
   7: { building: "storage", weight: 2.5 },
   8: { building: "forge", weight: 2.5 },
+  9: { building: "shipyard", weight: 2.5 },
 };
 export const jobSlots = (level: number): number => 1 + Math.max(1, level);
 export const WELL = { fill: 8 } as const;
@@ -1087,6 +1187,67 @@ export function outdoorK(h: number, id: number): number {
   const j = ((id * 37) % 10) / 20;
   return smooth(5.6 + j, 6.2 + j, h) * (1 - smooth(20.4 + j * 0.6, 21.2 + j * 0.6, h));
 }
+
+/** Позиция корабела (зеркало shipwrightPos сервера): работает у станков верфи, носит груз на склад, ночью у домика корабелов. `act`: 0 идёт, 1 работает, 2 несёт, 3 кладёт. */
+export const SHIPWRIGHT_POS = { x: 0, y: 0, a: 0, o: 1, act: 0 };
+const SW_ROUTE = [0, 1, 4, 2, 3] as const;
+const SW_WORK = [9000, 9000, 4000, 9000, 9000] as const;
+const SW_SPEED = 70;
+const SW_LEGS: { fx: number; fy: number; tx: number; ty: number; walk: number; work: number; carry: boolean }[] = [];
+let SW_CYCLE = 0;
+for (let i = 0; i < SW_ROUTE.length; i++) {
+  const f = BAY.stations[SW_ROUTE[i]];
+  const t = BAY.stations[SW_ROUTE[(i + 1) % SW_ROUTE.length]];
+  const walk = (Math.hypot(t.x - f.x, t.y - f.y) / SW_SPEED) * 1000;
+  SW_LEGS.push({ fx: f.x, fy: f.y, tx: t.x, ty: t.y, walk, work: SW_WORK[i], carry: SW_ROUTE[(i + 1) % SW_ROUTE.length] === 4 });
+  SW_CYCLE += SW_WORK[i] + walk;
+}
+export function shipwrightPos(id: number, slot: number, T: number, hour = 12) {
+  let t = (T + slot * 11_300 + id * 1700) % SW_CYCLE;
+  let leg = SW_LEGS[0];
+  let phase = 0;
+  for (const l of SW_LEGS) {
+    leg = l;
+    if (t < l.work) {
+      phase = 0;
+      break;
+    }
+    t -= l.work;
+    if (t < l.walk) {
+      phase = 1;
+      break;
+    }
+    t -= l.walk;
+    phase = 2;
+  }
+  const P = SHIPWRIGHT_POS;
+  if (phase === 0) {
+    P.x = leg.fx + Math.sin(T / 420 + id) * 3;
+    P.y = leg.fy + Math.cos(T / 520 + id) * 2;
+    P.a = Math.atan2(leg.ty - leg.fy, leg.tx - leg.fx);
+    P.act = leg.carry ? 3 : 1;
+  } else if (phase === 1) {
+    const k = leg.walk > 0 ? t / leg.walk : 1;
+    P.x = leg.fx + (leg.tx - leg.fx) * k;
+    P.y = leg.fy + (leg.ty - leg.fy) * k;
+    P.a = Math.atan2(leg.ty - leg.fy, leg.tx - leg.fx);
+    P.act = leg.carry ? 2 : 0;
+  } else {
+    P.x = leg.tx;
+    P.y = leg.ty;
+    P.a = 0;
+    P.act = 0;
+  }
+  const o = outdoorK(hour, id);
+  P.o = o;
+  if (o < 1) {
+    P.x = BAY.bunk.x + (P.x - BAY.bunk.x) * o;
+    P.y = BAY.bunk.y + (P.y - BAY.bunk.y) * o;
+    P.act = 0;
+  }
+  return P;
+}
+
 /** Затемнение мира по часу: 0 днём, плавно к 1 к 21:30, обратно к 7:30. */
 export function darknessOf(h: number): number {
   return h >= 12 ? smooth(17.5, 21.5, h) : 1 - smooth(5, 7.5, h);
@@ -1171,6 +1332,7 @@ export const FOX_BERTHS = [
 ] as const;
 const HOME_PIER_OBSTACLE = pierObstacle(PIER);
 const FOX_PIER_OBSTACLE = pierObstacle(FOX_PIER);
+const BAY_PIER_OBSTACLE = pierObstacle(BAY.pier);
 
 export const BOAT_DOCK = { x: BOAT_BERTHS[0].x, y: BOAT_BERTHS[0].y } as const;
 export const BOATS_MAX = 3;

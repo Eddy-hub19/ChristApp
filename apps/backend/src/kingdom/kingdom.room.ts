@@ -3,6 +3,8 @@ import { CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
 import { FOREST_TRAIL } from './kingdom.map';
 import { Expedition, type ExHost, type PersistedEx } from './kingdom.expedition';
+import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
+import { SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
 import { PRODUCTION_CAMPAIGN, availableEnd, blockOf, campaignView, chapterDefOf, endForSaved, reachedUnpublished, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
 import { BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
@@ -116,6 +118,9 @@ import {
   CAVE_MOB,
   CAVE_BEAR,
   STORE_BUILT,
+  BIGPIER_SITE,
+  SHIPYARD_SITE,
+  SHIPSTORE_SITE,
   isFoodCode,
   siteCostCodes,
   HERB,
@@ -178,7 +183,7 @@ import {
 } from './kingdom.config';
 import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
-import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
+import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
 const RETIRED_LANDING_GEOMETRY = RETIRED_LANDINGS.map((landing) => ({
@@ -222,6 +227,8 @@ const FRUIT_OF_NODE: Partial<Record<NodeKind, string>> = { apple: 'a', pear: 'p'
 const MARKET_CODES = Object.keys(MARKET.value);
 /** Здания, которые производят только с работниками нужной профессии (без них стоят). */
 const WORK_ONLY = ['dock', 'garden', 'storage', 'forge'];
+/** Здания бухты: не входят в список рабочих мест обычных жителей (корабелы работают у верфи сами, см. `shipwrightPos`). */
+const BAY_TYPES: readonly string[] = ['bigpier', 'shipyard', 'shipstore'];
 
 export interface Player {
   uid: string;
@@ -651,6 +658,8 @@ export interface PersistedRoom {
   cm?: Record<number, number>;
   /** Экспедиция (глава 10). Нет в старых сохранениях. */
   ex?: PersistedEx;
+  /** Верфь бухты (глава 10): очередь, готовое и склад корабельных материалов. */
+  yard?: PersistedYard;
   /** Сюжет главы 15 (2 налёт идёт, 3 завершён). Нет в старых сохранениях: если глава 15 уже пройдена - короткое вступление в новый сюжет. */
   story15?: number;
   /** 1.2, этап 3Б: удочка, лодка [x, y, угол°], выходили ли в плавание, найденные места (биты). Нет в старых сохранениях. */
@@ -889,6 +898,7 @@ export class KingdomRoom {
   campaignSeen: Record<string, number> = {};
   /** Глава 10 (блок 2): вехи, карта, дальше верфь и корабль. */
   ex: Expedition = new Expedition(this.exHost());
+  yard: Shipyard = new Shipyard(this.yardHost());
   exDirty = false;
   /** Время текущего блока 2+ (мс), завершённые блоки и активное время по главам. */
   playCur = 0;
@@ -1017,7 +1027,7 @@ export class KingdomRoom {
 
   /** Область ходьби: открытые территории и причал (когда построен). */
   private refreshWalk() {
-    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (this.fort & FORT_BIT.gate) !== 0, this.zones);
+    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (this.fort & FORT_BIT.gate) !== 0, this.zones, !!this.sites[BIGPIER_SITE]?.built);
   }
 
   /**
@@ -1066,6 +1076,30 @@ export class KingdomRoom {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online || p.deadUntil > 0) return 'bad';
     return this.ex.act(uid, op, arg);
+  }
+
+  /** Мост для верфи: сырьё берётся с общего склада, бригада считается из жителей-корабелов. */
+  private yardHost(): YardHost {
+    return {
+      yardBuilt: () => this.built(SHIPYARD_SITE),
+      depotBuilt: () => this.built(SHIPSTORE_SITE),
+      stock: (code) => this.store[code] ?? 0,
+      setStock: (code, n) => this.setStore(code, n),
+      crew: () => this.crew.shipyard ?? 0,
+      touch: () => {
+        this.dirty = true;
+        this.exDirty = true;
+      },
+    };
+  }
+
+  /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
+  exView(): ({ y?: number[] } & ReturnType<Expedition['view']>) | undefined {
+    const live = this.chapter >= 31 || this.ex.touched();
+    if (!live) return undefined;
+    const v: { y?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
+    if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
+    return v;
   }
 
   /** Сообщение `ex` клиентам нужно (состояние экспедиции изменилось): забирается менеджером один раз. */
@@ -1329,6 +1363,7 @@ export class KingdomRoom {
     }
     room.lore = typeof p.lore === 'number' && Number.isInteger(p.lore) ? p.lore & DIALOG_MASK : 0;
     room.ex = Expedition.restore(room.exHost(), p.ex);
+    room.yard = Shipyard.restore(room.yardHost(), p.yard);
     room.restoreHen(p.hen);
     room.restoreAncient(p.anc);
     room.restoreTrade(p.trade);
@@ -1457,6 +1492,7 @@ export class KingdomRoom {
       smelt: this.smelt.q || this.smelt.d ? { q: this.smelt.q, p: Math.round(this.smelt.p), d: this.smelt.d } : undefined,
       lore: this.lore || undefined,
       ex: this.ex.serialize(),
+      yard: this.yard.serialize(),
       anc: this.ancientTouched() ? { t: this.anc.t, r: this.anc.r, g: this.anc.g, gp: this.anc.gp, d: [...this.anc.d], p: this.anc.p, x: this.anc.x, f: this.anc.f } : undefined,
       hen: this.hen.d.some((n) => n > 0) || this.hen.f || this.hen.w || this.hen.k || this.hen.p ? { d: [...this.hen.d], f: this.hen.f, w: this.hen.w, k: this.hen.k, p: this.hen.p } : undefined,
       trade: this.shop.v > 0 || this.shop.b.some((n) => n > 0) || this.shop.s.some((n) => n > 0) ? { p: this.shop.p, b: [...this.shop.b], s: [...this.shop.s], v: this.shop.v } : undefined,
@@ -1914,6 +1950,7 @@ export class KingdomRoom {
     }
     this.stepApoth(dt, T);
     this.stepSmelter(dt, T);
+    this.yard.step(dt, T);
     this.depositTempleReserve();
     this.stepGold(T);
     this.stepHen(T);
@@ -2145,7 +2182,7 @@ export class KingdomRoom {
     st.have = {};
     st.built = true;
     st.level = 1;
-    if (id === DOCK_SITE) this.refreshWalk();
+    if (id === DOCK_SITE || id === BIGPIER_SITE) this.refreshWalk();
     this.structInit(id);
     this.emit('B', id);
     this.moveCartOffBuilding(id);
@@ -3828,6 +3865,14 @@ export class KingdomRoom {
         return def.type === 'apothecary' ? this.apothStore(a) : def.type === 'smelter' ? this.smeltStore() : 'bad';
       case 'L':
         return def.type === 'house' ? this.healResident(siteId, a, b) : 'bad';
+      case 'Yo':
+        return def.type === 'shipyard' ? this.yardCode(this.yard.order(a, b)) : 'bad';
+      case 'Yt':
+        return def.type === 'shipyard' ? this.yardTake(p, a, b, false) : 'bad';
+      case 'Ys':
+        return def.type === 'shipstore' ? this.yardStore(p, a) : 'bad';
+      case 'Yw':
+        return def.type === 'shipstore' ? this.yardTake(p, a, b, true) : 'bad';
       case 'k':
         return def.type === 'forge' ? this.upgradeTool(a) : 'bad';
       case 'm':
@@ -3861,8 +3906,42 @@ export class KingdomRoom {
     }
   }
 
+  /** Результат верфи -> результат действия здания (у верфи те же коды). */
+  private yardCode(r: YardResult): UseResult {
+    return r;
+  }
+
+  /** Забрать корабельные материалы в рюкзак: у верфи - готовое, на складе верфи - со склада `[site, 'Yt'|'Yw', код, штук]`. */
+  private yardTake(p: Player, code: unknown, want: unknown, fromDepot: boolean): UseResult {
+    const room = this.capacity() - p.carry.length;
+    const r = fromDepot ? this.yard.withdraw(code, want, room) : this.yard.take(code, want, room);
+    if (r.res !== 'ok') return r.res;
+    p.carry.push(...r.items);
+    this.posDirty = true;
+    return 'ok';
+  }
+
+  /** Сложить корабельные материалы из рюкзака на склад верфи `[site, 'Ys', код?]`. */
+  private yardStore(p: Player, only: unknown): UseResult {
+    if (only !== undefined && (typeof only !== 'string' || !(SHIP_CODES as readonly string[]).includes(only))) return 'bad';
+    const mine = p.carry.filter((c) => (only === undefined ? (SHIP_CODES as readonly string[]).includes(c) : c === only));
+    if (mine.length === 0) return 'none';
+    const r = this.yard.store(mine);
+    if (r.res !== 'ok') return r.res;
+    // забираем из рюкзака ровно столько, сколько принял склад, с конца (как «выбросить»)
+    let left = r.taken;
+    for (let i = p.carry.length - 1; i >= 0 && left > 0; i--) {
+      if (mine.includes(p.carry[i]) && (only === undefined || p.carry[i] === only)) {
+        p.carry.splice(i, 1);
+        left--;
+      }
+    }
+    this.posDirty = true;
+    return 'ok';
+  }
+
   private codeUnlocked(code: unknown): code is string {
-    return typeof code === 'string' && Object.hasOwn(STORE_RES, code) && STORE_RES[code].unlockChapter <= this.chapter;
+    return typeof code === 'string' && Object.hasOwn(STORE_RES, code) && STORE_RES[code].unlockChapter <= this.chapter && !(SHIP_CODES as readonly string[]).includes(code);
   }
 
   private putToStore(p: Player, only?: unknown): UseResult {
@@ -7049,9 +7128,18 @@ export class KingdomRoom {
     this.shown.length = 0;
     for (const r of this.residents) if (r.kid && r.st <= RES_WOUNDED && this.shown.length < POP.active) this.shown.push(r);
     for (const r of this.residents) if (!r.kid && r.st <= RES_WOUNDED && this.shown.length < POP.active) this.shown.push(r);
-    const works = SITES.filter((d, i) => d.type !== 'house' && d.type !== 'tower' && this.sites[i].built);
+    const works = SITES.filter((d, i) => d.type !== 'house' && d.type !== 'tower' && !BAY_TYPES.includes(d.type) && this.sites[i].built);
+    const yardOn = this.built(SHIPYARD_SITE);
+    let swSlot = 0;
     for (let i = 0; i < this.shown.length; i++) {
       const r = this.shown[i];
+      if (yardOn && !r.kid && r.job === SHIPWRIGHT_JOB && r.st === RES_OK) {
+        const W = shipwrightPos(r.id, swSlot++, T, hour);
+        this.shownX[i] = W.x;
+        this.shownY[i] = W.y;
+        this.shownIn[i] = W.o < 0.15;
+        continue;
+      }
       const home = SITES[r.home];
       const work = !r.kid && works.length ? works[(r.id * 3 + 1) % works.length] : home;
       const P = residentPos(r.id, r.kid, home.x, home.y, home.territory, work.x, work.y, work.territory, T, hour);
@@ -8241,6 +8329,10 @@ export class KingdomRoom {
         return this.upgradesExhausted() ? this.goalNeed(g) : this.stats.upg;
       case 'ms':
         return this.ex.has(g.id) ? 1 : 0;
+      case 'depot':
+        return Math.min(this.yard.depotOf(g.code), this.goalNeed(g));
+      case 'job':
+        return this.residents.filter((r) => r.job === g.job && !r.kid).length;
       case 'ship':
       case 'craft':
       case 'hold':
@@ -8304,7 +8396,7 @@ export class KingdomRoom {
 
   /** Индекс цели в текущей главе (бит в `stats.hv`). */
   private goalIndex(g: GoalDef): number {
-    return CHAPTERS[this.chapter - 1]?.goals.indexOf(g) ?? -1;
+    return chapterDefOf(this.campaignReg, this.chapter)?.goals.indexOf(g) ?? -1;
   }
 
   /** Сколько предметов цели `have` у королевства: склад + рюкзаки всех игроков (в т.ч. вышедших); 'food' - сумма съедобных кодов. Ничего не списывается. */
@@ -8321,7 +8413,7 @@ export class KingdomRoom {
    * Вызывается каждый тик и перед любым действием со зданием, чтобы трата не обогнала фиксацию.
    */
   private latchHaves() {
-    const def = CHAPTERS[this.chapter - 1];
+    const def = chapterDefOf(this.campaignReg, this.chapter);
     if (!def) return;
     let mask = this.stats.hv;
     def.goals.forEach((g, i) => {
@@ -8367,7 +8459,10 @@ export class KingdomRoom {
       case 'have':
       case 'upgrades':
       case 'deliver':
+      case 'depot':
         return scaled(g.need, this.solo);
+      case 'job':
+        return g.need;
       case 'repair':
       case 'tablets':
         return g.need;
@@ -8515,7 +8610,7 @@ export class KingdomRoom {
       mode: this.mode,
       chapter: this.chapter,
       campaign: this.campaignInfo(uid),
-      ex: this.chapter >= 31 || this.ex.touched() ? this.ex.view() : undefined,
+      ex: this.exView(),
       cap: this.capacity(),
       store: { ...this.store },
       armory: [this.armory.b, this.armory.s, this.armory.n],

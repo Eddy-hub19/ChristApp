@@ -1,5 +1,5 @@
 /** Река, берега, лодка, поплавок и следы лис: всё рисуется на клиенте, на сервере ничего из этого нет. */
-import { BOAT, DOCK_SITE, FOX_PIER, LANDING, ISO_X, ISO_Y, NAV, PIER, RIVER, TERRITORIES, darknessOf, inWater, insideRects, landingGeom, nearestWater, openLandings, riverRects, warmthOf, type Pier, type Rect } from "./kingdomMap";
+import { BAY, BOAT, DOCK_SITE, FOX_PIER, LANDING, ISO_X, ISO_Y, NAV, PIER, RIVER, TERRITORIES, darknessOf, inWater, insideRects, landingGeom, nearestWater, openLandings, riverRects, warmthOf, type Pier, type Rect } from "./kingdomMap";
 import type { KingdomWorld, PlayerView } from "./kingdomWorld";
 
 export type Proj = (x: number, y: number) => { X: number; Y: number };
@@ -405,9 +405,11 @@ interface RiverCache {
   jumps: Coord[];
 }
 let riverCache: RiverCache | null = null;
+/** Вода бухты (бассейн и кромка вокруг неё): границы здесь не обводятся. */
+const BAY_WATER = { x0: -1260, y0: 1560, x1: 700, y1: 3540 };
 const WAVE_CELL = 180;
 /** Линии пены вдоль краёв территорий: [x0, y0, x1, y1, передний край 0|1] подряд, считаются один раз. */
-const FOAM = TERRITORIES.map((tr) => {
+const FOAM = TERRITORIES.filter((tr) => tr.id !== BAY.territory).map((tr) => {
   const R = tr.rect;
   return { chapter: tr.chapter, edges: [R.x0, R.y0, R.x1, R.y0, 0, R.x0, R.y0, R.x0, R.y1, 0, R.x0, R.y1, R.x1, R.y1, 1, R.x1, R.y0, R.x1, R.y1, 1] };
 });
@@ -514,29 +516,33 @@ export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
   const sy = ISO_Y * zoom;
   const spanX = E * 2 * sx, spanY = E * 2 * sy;
   const paint = () => {
-    c.beginPath();
+    // Контуры: у воды бухты (ближняя часть и бассейн) обводки нет - берег там естественный, а прямоугольная кромка выдавала бы границы карты.
+    const edge = new Path2D();
+    const all = new Path2D();
     for (const r of rects) {
       const min = zero.X + (r.x0 - r.y1) * sx - spanX;
       const max = zero.X + (r.x1 - r.y0) * sx + spanX;
       const top = zero.Y + (r.x0 + r.y0) * sy - spanY;
       const bottom = zero.Y + (r.x1 + r.y1) * sy + spanY;
       if (max < -40 || min > W + 40 || bottom < -40 || top > H + 40) continue;
-      c.moveTo(zero.X + (r.x0 - r.y0) * sx, top);
-      c.lineTo(max, zero.Y + (r.x1 + r.y0) * sy);
-      c.lineTo(zero.X + (r.x1 - r.y1) * sx, bottom);
-      c.lineTo(min, zero.Y + (r.x0 + r.y1) * sy);
-      c.closePath();
+      const rim = !(r.x0 >= BAY_WATER.x0 && r.y0 >= BAY_WATER.y0 && r.x1 <= BAY_WATER.x1 && r.y1 <= BAY_WATER.y1);
+      for (const path of rim ? [all, edge] : [all]) {
+        path.moveTo(zero.X + (r.x0 - r.y0) * sx, top);
+        path.lineTo(max, zero.Y + (r.x1 + r.y0) * sy);
+        path.lineTo(zero.X + (r.x1 - r.y1) * sx, bottom);
+        path.lineTo(min, zero.Y + (r.x0 + r.y1) * sy);
+        path.closePath();
+      }
     }
-    // Both contours share the same geometry.
     c.lineJoin = "round";
     c.lineWidth = 20 * zoom;
     c.fillStyle = c.strokeStyle = `rgba(146,214,196,${0.5 - night * 0.28})`;
-    c.stroke();
-    c.fill();
+    c.stroke(edge);
+    c.fill(all);
     c.lineWidth = 8 * zoom;
     c.fillStyle = c.strokeStyle = deep;
-    c.stroke();
-    c.fill();
+    c.stroke(edge);
+    c.fill(all);
   };
   c.save();
   if (k < 1) {

@@ -3915,7 +3915,15 @@
           "goal": "Explore the underground temple and discover what the ancients left behind."
         },
         "31": { "title": "Message of the Ancients", "goal": "Return to the temple, find the secret archive and bring the map to the town hall." },
-        "32": { "title": "Unknown Lands", "goal": "Study the map in the town hall, find the mentions of islands and choose a place for the port." }
+        "32": { "title": "Unknown Lands", "goal": "Study the map in the town hall, find the mentions of islands and choose a place for the port." },
+        "33": {
+          "title": "Shipwrights' Bay",
+          "goal": "Build the big pier, the shipyard and the ship materials store."
+        },
+        "34": {
+          "title": "Ship Supplies",
+          "goal": "Hire two shipwrights and stock the shipyard store with planks, brackets, rope and sailcloth."
+        }
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -3942,7 +3950,10 @@
       "armory": "Armory",
       "apothecary": "Apothecary",
       "townhall": "Great Town Hall",
-      "smelter": "Smelter"
+      "smelter": "Smelter",
+      "bigpier": "Big Pier",
+      "shipyard": "Shipyard",
+      "shipstore": "Shipyard Store"
     },
     "territories": {
       "1": "Forest island",
@@ -3956,7 +3967,8 @@
       "9": "Fox Fortress",
       "10": "Mountain Island",
       "11": "Chicken Kingdom",
-      "12": "Ancient Island"
+      "12": "Ancient Island",
+      "13": "The Bay"
     },
     "goal": {
       "build": "Build: {name}",
@@ -4044,7 +4056,12 @@
       "ms4": "Study the map in the town hall",
       "ms5": "Find the three island mentions on the map",
       "ms6": "Choose a place for the port",
-      "ms7": "Approve the port plan"
+      "ms7": "Approve the port plan",
+      "depotP": "Planks in the shipyard store",
+      "depotF": "Brackets in the shipyard store",
+      "depotR": "Rope in the shipyard store",
+      "depotS": "Sailcloth in the shipyard store",
+      "job": "Shipwrights in the crew"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4137,7 +4154,15 @@
       "ms4": "Study the map next to the town hall.",
       "ms5": "Open the expedition panel (compass) and mark all three mentions.",
       "ms6": "Choose the shore for the port in the expedition panel.",
-      "ms7": "Approve the plan in the expedition panel."
+      "ms7": "Approve the plan in the expedition panel.",
+      "build_bigpier": "Go to the big pier plot, open the panel and build it: resources come from the common store at once.",
+      "build_shipyard": "Go to the shipyard plot, open the panel and build it: resources come from the common store at once.",
+      "build_shipstore": "Go to the shipyard store plot, open the panel and build it: resources come from the common store at once.",
+      "job": "In a house panel set the Shipwright job for two adults: the shipyard offers slots by house level.",
+      "depotP": "Order planks at the shipyard, collect them and put them in the shipyard store (or let the shipwrights carry them).",
+      "depotF": "Order iron brackets at the shipyard (made from iron) and store them in the shipyard store.",
+      "depotR": "Order rope at the shipyard (made from wool) and store it in the shipyard store.",
+      "depotS": "Order sailcloth at the shipyard (made from wool) and store it in the shipyard store."
     },
     "expedition": {
       "title": "Expedition",
@@ -4638,7 +4663,11 @@
       "K": "First-aid kit",
       "G": "Gold ore",
       "B": "Gold ingot",
-      "M": "Diamonds"
+      "M": "Diamonds",
+      "P": "Planks",
+      "F": "Iron Brackets",
+      "R": "Rope",
+      "S": "Sailcloth"
     },
     "tool": {
       "sword": "Sword",
@@ -4965,7 +4994,8 @@
       "boatReturnHint": "Free: sends empty boats left far away back to the dock.",
       "boatNoLost": "No lost boats",
       "potName": "Cauldron",
-      "potDesc": "Placed on a campfire for boiling"
+      "potDesc": "Placed on a campfire for boiling",
+      "pp_job9": "Shipwright"
     },
     "alert": {
       "title": "Sheep #{n} abducted",
@@ -5352,6 +5382,69 @@
       "noText": "No text",
       "unread": "Unread notifications: {n}",
       "status": { "new": "New", "work": "In progress", "fixed": "Fixed" }
+    },
+    "bay": {
+      "bigpier": {
+        "buildInfo": "The big pier in the bay: the expedition ship will moor here. Built once from the common store.",
+        "build": "Build the big pier",
+        "buildReady": "Everything is in stock: you can build the pier.",
+        "buildNeed": "Not enough resources in the store."
+      },
+      "shipyard": {
+        "buildInfo": "The shipyard: makes planks, brackets, rope and sailcloth and builds the ship. Built once from the common store.",
+        "build": "Build the shipyard",
+        "buildReady": "Everything is in stock: you can build the shipyard.",
+        "buildNeed": "Not enough resources in the store."
+      },
+      "shipstore": {
+        "buildInfo": "The shipyard store keeps ship materials apart from the common store. Built once from the common store.",
+        "build": "Build the shipyard store",
+        "buildReady": "Everything is in stock: you can build the shipyard store.",
+        "buildNeed": "Not enough resources in the store."
+      },
+      "pier": {
+        "info": "The expedition ship will moor here. The plaza by the pier is where the squad musters before sailing.",
+        "ship": "Ship: not built yet."
+      },
+      "yard": {
+        "hint": "Raw materials are taken from the common store for the whole batch at once. Shipwrights speed the work up and carry finished goods to the shipyard store.",
+        "recipe": "Goods",
+        "qty": "Amount",
+        "make": "Order ×{n}",
+        "lack": "Not enough materials in the store",
+        "full": "Queue or finished goods limit reached",
+        "time": "{s} s per batch",
+        "queue": "Queue",
+        "queueEmpty": "Queue is empty",
+        "working": "Working · {s} s left",
+        "ready": "Ready at the shipyard",
+        "readyEmpty": "Nothing yet",
+        "take": "Take",
+        "crew": "Crew: ×{n} speed",
+        "keep": "If your bag is full, goods wait at the shipyard.",
+        "rec": {
+          "0": "Planks",
+          "1": "Iron Brackets",
+          "2": "Rope",
+          "3": "Sailcloth"
+        },
+        "in": {
+          "0": "2 wood → 1 plank",
+          "1": "1 iron → 4 brackets",
+          "2": "2 wool → 1 rope",
+          "3": "3 wool → 1 sailcloth"
+        }
+      },
+      "depot": {
+        "hint": "The shipyard store keeps planks, brackets, rope and sailcloth. The ship is built from its stock.",
+        "put": "Store all",
+        "putOne": "Store: {name}",
+        "stock": "In store",
+        "empty": "The store is empty",
+        "cap": "Capacity: {n}/{max}",
+        "take": "Take",
+        "bag": "Ship materials in your bag: {n}"
+      }
     }
   },
   "promoRedeem": {

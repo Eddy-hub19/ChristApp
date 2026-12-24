@@ -17,7 +17,7 @@ function has(root: unknown, key: string): boolean {
   return typeof d === "string";
 }
 
-const goalKey = (g: GoalDef) => (g.kind === "ms" ? `ms${g.id}` : g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind);
+const goalKey = (g: GoalDef) => (g.kind === "ms" ? `ms${g.id}` : g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind === "depot" ? `depot${g.code}` : g.kind);
 /** Подсказка постройки со склада (ратуша) отдельная (зеркало hintKey в KingdomGame.tsx). */
 const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
 
@@ -79,6 +79,11 @@ function visibleKeys(): string[] {
     ...["ring", "cooldown", "notification"].map(k => `bell.${k}`),
     ...["1", "2", "3", "flashes"].map(k => `weather.${k}`));
   for (const r of STORE_RES) keys.push(`res.${r.code}`);
+  // бухта (глава 10): панели верфи, склада и причала, профессия корабела
+  keys.push("panel.pp_job9", ...["bigpier", "shipyard", "shipstore"].flatMap((b) => ["buildInfo", "build", "buildReady", "buildNeed"].map((k) => `bay.${b}.${k}`)), "bay.pier.info", "bay.pier.ship",
+    ...["hint", "recipe", "qty", "make", "lack", "full", "time", "queue", "queueEmpty", "working", "ready", "readyEmpty", "take", "crew", "keep"].map((k) => `bay.yard.${k}`),
+    ...[0, 1, 2, 3].flatMap((i) => [`bay.yard.rec.${i}`, `bay.yard.in.${i}`]),
+    ...["hint", "put", "putOne", "stock", "empty", "cap", "take", "bag"].map((k) => `bay.depot.${k}`));
   for (const k of TOOL_KEYS) keys.push(`tool.${k}`);
   for (const d of INTERIORS) {
     for (const p of d.points) keys.push(`interior.${d.key}.point${p.id}`);

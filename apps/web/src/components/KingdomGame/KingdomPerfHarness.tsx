@@ -158,7 +158,7 @@ export default function KingdomPerfHarness() {
         raf = requestAnimationFrame(loop);
       },
       /** Детерминированный кадр для попиксельного сравнения версий: фиксированное время, фиксированный Math.random. */
-      async capture(scene: string, frames = 40, opts: { zoom?: number; dark?: boolean; focus?: { x: number; y: number } } = {}): Promise<string> {
+      async capture(scene: string, frames = 40, opts: { zoom?: number; dark?: boolean; focus?: { x: number; y: number }; ghost?: boolean } = {}): Promise<string> {
         const res = await fetch(`/kingdom-bench/${scene}.json`);
         const fx = (await res.json()) as Fixture;
         const realRandom = Math.random;
@@ -168,6 +168,7 @@ export default function KingdomPerfHarness() {
         const q = QUALITY.high;
         renderer.resize(window.innerWidth, window.innerHeight, 2);
         if (opts.zoom) (renderer as unknown as { zoom: number }).zoom = opts.zoom;
+        renderer.devGhostShip = !!opts.ghost;
         const T0 = 100000;
         const w = new KingdomWorld(fx.welcome, T0);
         for (let i = 0; i < frames; i++) {

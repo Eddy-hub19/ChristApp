@@ -1,5 +1,5 @@
 import { interiorWalk } from './kingdom.interior';
-import { MOVED_SITE_SPOTS, BOAT_CLEARANCE, CART, FOREST, GARDEN_BED_POS, GARDEN_SITE, LEGACY_BED_POS, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, SECRET, TERRITORIES, TOWNHALL_CLEAR, nearSecretPath, WINGS, WOLF_SPAWNS, type Landing, type Pier, type Rect } from './kingdom.config';
+import { BAY, MOVED_SITE_SPOTS, BOAT_CLEARANCE, CART, FOREST, GARDEN_BED_POS, GARDEN_SITE, LEGACY_BED_POS, FORT, FOX_PIER, KINGDOM, LAIRS, LANDING, LANDINGS, NAV, PIER, RIVER, SITES, SOLID_RADIUS, SPAWN, SECRET, TERRITORIES, TOWNHALL_CLEAR, nearSecretPath, WINGS, WOLF_SPAWNS, type Landing, type Rect } from './kingdom.config';
 
 /**
  * Детермінована карта за seed. ВАЖЛИВО: файл дзеркальний до `apps/web/src/components/KingdomGame/kingdomMap.ts`,
@@ -178,7 +178,7 @@ export function mapHash(m: GameMap, count = m.nodes.length): number {
 }
 
 /** Прямокутники, де можна ходити на відкритих територіях (острів - з відступом від краю, міст - вузька смуга з перекриттям). */
-export function walkRects(chapter: number, pier = false, gate = false, zones: readonly (readonly number[])[] = []): Rect[] {
+export function walkRects(chapter: number, pier = false, gate = false, zones: readonly (readonly number[])[] = [], bigPier = false): Rect[] {
   const B = KINGDOM.player.border;
   const out: Rect[] = [];
   for (const t of TERRITORIES) {
@@ -187,10 +187,13 @@ export function walkRects(chapter: number, pier = false, gate = false, zones: re
       // крепость: внешний двор всегда, главный двор и проход - только при открытых воротах (стена между дворами)
       out.push({ ...FORT.yard });
       if (gate) out.push({ ...FORT.court }, { x0: FORT.gate.x - FORT.gate.half, x1: FORT.gate.x + FORT.gate.half, y0: FORT.yard.y1 - 10, y1: FORT.court.y0 + 10 });
-    } else out.push({ x0: t.rect.x0 + B, y0: t.rect.y0 + B, x1: t.rect.x1 - B, y1: t.rect.y1 - B });
+    } else {
+      const I = t.inset ?? B;
+      out.push({ x0: t.rect.x0 + I, y0: t.rect.y0 + I, x1: t.rect.x1 - I, y1: t.rect.y1 - I });
+    }
     if (t.bridge) {
       const r = t.bridge.rect;
-      const along = 60;
+      const along = Math.max(60, (t.inset ?? B) + 14);
       const cross = 24;
       out.push(
         t.bridge.axis === 'x'
@@ -202,6 +205,8 @@ export function walkRects(chapter: number, pier = false, gate = false, zones: re
   // причал: узкий настил от берега в воду (перекрывается с островом, чтобы переход был непрерывным)
   if (pier) out.push(pierWalk(PIER));
   if (chapter >= TERRITORIES[FOX_PIER.territory].chapter) out.push(pierWalk(FOX_PIER));
+  // большой причал бухты: настил появляется, когда причал построен
+  if (bigPier && chapter >= BAY.chapter) out.push(pierWalk(BAY.pier));
   for (const l of openLandings(chapter)) out.push(landingGeom(l).walk);
   // интерьерные зоны (шахта, храм): открытые участки, далеко за пределами карты
   out.push(...interiorWalk(chapter, zones));
@@ -238,6 +243,8 @@ export function riverRects(chapter: number): Rect[] {
   if (cached) return cached;
   let parts: Rect[] = [];
   for (const t of TERRITORIES) if (t.chapter <= key) parts.push(inflate(t.rect, RIVER.halo));
+  // глубокая вода перед бухтой: место для разворота и швартовки большого корабля
+  if (key >= BAY.chapter) parts.push({ ...BAY.basin });
   for (const t of TERRITORIES) parts = parts.flatMap((r) => subtractRect(r, t.rect));
   riverCache.set(key, parts);
   return parts;
@@ -338,16 +345,17 @@ export function moveFlying(chapter: number, walk: Rect[], x: number, y: number, 
   return [x, y];
 }
 
-function pierWalk(pier: Pier): Rect {
+function pierWalk(pier: { x: number; walkHalf: number; y0: number; y1: number }): Rect {
   return { x0: pier.x - pier.walkHalf, x1: pier.x + pier.walkHalf, y0: pier.y0, y1: pier.y1 };
 }
 
-function pierObstacle(pier: Pier): Rect {
+function pierObstacle(pier: { x: number; half: number; y0: number; y1: number }): Rect {
   const half = pier.half + BOAT_CLEARANCE;
   return { x0: pier.x - half, x1: pier.x + half, y0: pier.y0 - BOAT_CLEARANCE, y1: pier.y1 + BOAT_CLEARANCE };
 }
 
 const HOME_PIER_OBSTACLE = pierObstacle(PIER);
+const BAY_PIER_OBSTACLE = pierObstacle(BAY.pier);
 const FOX_PIER_OBSTACLE = pierObstacle(FOX_PIER);
 
 const obstacleCache = new Map<string, Rect[]>();
@@ -361,6 +369,7 @@ export function boatObstacles(chapter: number, homePier: boolean): Rect[] {
   const out: Rect[] = [];
   if (homePier) out.push(HOME_PIER_OBSTACLE);
   if (fox) out.push(FOX_PIER_OBSTACLE);
+  if (chapter >= BAY.chapter) out.push(BAY_PIER_OBSTACLE);
   if (open) {
     // под мостом проплыть нельзя, у мини-причалов лодка не проходит сквозь настил
     out.push(...BRIDGE_DECKS, ...openLandings(chapter).map(landingObstacle));
@@ -605,6 +614,74 @@ export function residentPos(id: number, kid: boolean, hx: number, hy: number, ht
     RESIDENT_POS.y = dy + (RESIDENT_POS.y - dy) * o;
   }
   return RESIDENT_POS;
+}
+
+/** Выходная точка shipwrightPos (без аллокаций): x, y, угол взгляда, `o` - доля «на улице», `act`: 0 идёт, 1 работает у станка, 2 несёт груз, 3 кладёт груз. */
+export const SHIPWRIGHT_POS = { x: 0, y: 0, a: 0, o: 1, act: 0 };
+
+/** Маршрут бригады корабелов: станки (BAY.stations) и склад (индекс 4) по кругу. Время работы на месте и скорость шага, мс и ед/с. */
+const SW_ROUTE = [0, 1, 4, 2, 3] as const;
+const SW_WORK = [9000, 9000, 4000, 9000, 9000] as const;
+const SW_SPEED = 70;
+const SW_LEGS: { fx: number; fy: number; tx: number; ty: number; walk: number; work: number; carry: boolean }[] = [];
+let SW_CYCLE = 0;
+for (let i = 0; i < SW_ROUTE.length; i++) {
+  const f = BAY.stations[SW_ROUTE[i]];
+  const t = BAY.stations[SW_ROUTE[(i + 1) % SW_ROUTE.length]];
+  const walk = (Math.hypot(t.x - f.x, t.y - f.y) / SW_SPEED) * 1000;
+  // на склад идут с грузом (после станка), от склада возвращаются налегке
+  SW_LEGS.push({ fx: f.x, fy: f.y, tx: t.x, ty: t.y, walk, work: SW_WORK[i], carry: SW_ROUTE[(i + 1) % SW_ROUTE.length] === 4 });
+  SW_CYCLE += SW_WORK[i] + walk;
+}
+
+/**
+ * Позиция корабела (чистая функция id, номера в бригаде `slot`, времени комнаты `T` и часа): работает у станков верфи, носит груз на склад верфи,
+ * вечером уходит к домику корабелов, ночью внутри. Сервер и клиент считают одинаково, по сети позиции не идут.
+ */
+export function shipwrightPos(id: number, slot: number, T: number, hour = 12) {
+  let t = (T + slot * 11_300 + id * 1700) % SW_CYCLE;
+  let leg = SW_LEGS[0];
+  let phase = 0;
+  for (const l of SW_LEGS) {
+    leg = l;
+    if (t < l.work) {
+      phase = 0;
+      break;
+    }
+    t -= l.work;
+    if (t < l.walk) {
+      phase = 1;
+      break;
+    }
+    t -= l.walk;
+    phase = 2;
+  }
+  const P = SHIPWRIGHT_POS;
+  if (phase === 0) {
+    P.x = leg.fx + Math.sin(T / 420 + id) * 3;
+    P.y = leg.fy + Math.cos(T / 520 + id) * 2;
+    P.a = Math.atan2(leg.ty - leg.fy, leg.tx - leg.fx);
+    P.act = leg.carry ? 3 : 1;
+  } else if (phase === 1) {
+    const k = leg.walk > 0 ? t / leg.walk : 1;
+    P.x = leg.fx + (leg.tx - leg.fx) * k;
+    P.y = leg.fy + (leg.ty - leg.fy) * k;
+    P.a = Math.atan2(leg.ty - leg.fy, leg.tx - leg.fx);
+    P.act = leg.carry ? 2 : 0;
+  } else {
+    P.x = leg.tx;
+    P.y = leg.ty;
+    P.a = 0;
+    P.act = 0;
+  }
+  const o = outdoorK(hour, id);
+  P.o = o;
+  if (o < 1) {
+    P.x = BAY.bunk.x + (P.x - BAY.bunk.x) * o;
+    P.y = BAY.bunk.y + (P.y - BAY.bunk.y) * o;
+    P.act = 0;
+  }
+  return P;
 }
 
 /** Путь через мосты от территории `from` к логову: точки на осевой линии моста (вход и выход) и сама точка логова. */

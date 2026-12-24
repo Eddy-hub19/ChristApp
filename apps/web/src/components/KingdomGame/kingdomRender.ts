@@ -18,6 +18,8 @@ import { drawBear, drawCone, drawFoeShot, drawGuardian, drawKing } from "./kingd
 import { cageFront, type Piece, cageOccupied as cageOccupiedAny, pieceActive, structPieces, type PieceEnv } from "./kingdomFort";
 import { drawFox, drawGarden, drawHerbs, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
+import { bayPierDecor, shipGhostLayer, BAY_PIER_LAMPS } from "./kingdomBay";
+import { shipyardSprite, shipstoreSprite, bigpierSprite, bayLights, drawBayLive, drawShipwrightProp } from "./kingdomBayBuildings";
 import { drawSmelterLive, smelterLights, smelterSprite } from "./kingdomSmelter";
 import { mountainPieces } from "./kingdomMountain";
 import { HenCrowd, henPieces } from "./kingdomHens";
@@ -27,7 +29,7 @@ import { HOUSE_WINDOW, buildingFx, forgeSprite, hasLeveled, houseSprite, leveled
 import { drawDiamondGuardian, drawEnergyCrystal, drawKeyFound, secretPieces } from "./kingdomSecret";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP } from "./kingdomMap";
+import { BAY, BIGPIER_SITE, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
@@ -83,7 +85,10 @@ interface Assets {
   seed: number;
   islands: (Layer | null)[];
   bridges: (Layer | null)[];
-  piers: [Layer, Layer];
+  piers: [Layer, Layer, Layer];
+  /** Декор большого причала и (только по запросу стенда) силуэт будущего корабля: создаются лениво. */
+  bayPier: Layer | null;
+  ghost: Layer | null;
   homePier: boolean;
   /** Остров нарисован с проёмами под причалы разлива. */
   islandRiver: boolean[];
@@ -107,7 +112,7 @@ interface Assets {
 /** Здания, где копится продукция (дым и огонь «работают», пока склад не полон). */
 const PRODUCERS = new Set<BuildingType>(["sawmill", "farm", "bakery", "forge"]);
 /** У этих зданий ночной свет рисуют отдельные функции (окно дома, оружейная, аптека, плавильня, ратуша). */
-const OWN_NIGHT = new Set<BuildingType>(["house", "armory", "apothecary", "smelter", "townhall"]);
+const OWN_NIGHT = new Set<BuildingType>(["house", "armory", "apothecary", "smelter", "townhall", "shipyard", "shipstore", "bigpier"]);
 
 /** Бюджет растров кусочков: мягкий (вытесняем давно не виденные) и жёсткий потолок (~24 МиБ). */
 const PIECE_SOFT_PIXELS = 2_000_000;
@@ -211,8 +216,10 @@ export class KingdomRenderer {
       seed,
       islands: TERRITORIES.map(() => null),
       bridges: TERRITORIES.map((t) => (t.bridge ? bridgeSprite(t.id) : null)),
-      piers: [pierSprite(PIER), pierSprite(FOX_PIER)],
+      piers: [pierSprite(PIER), pierSprite(FOX_PIER), pierSprite(BAY.pier, [])],
       homePier: false,
+      bayPier: null,
+      ghost: null,
       islandRiver: TERRITORIES.map(() => false),
       landings: LANDINGS.map(() => null),
       trees: [0, 1, 2].map(treeSprite),
@@ -239,9 +246,12 @@ export class KingdomRenderer {
         apothecary: apothecarySprite(),
         townhall: townhallSprite(),
         smelter: smelterSprite(),
+        shipyard: shipyardSprite(),
+        shipstore: shipstoreSprite(),
+        bigpier: bigpierSprite(),
       },
       lair: lairSprite(),
-      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l", "H", "Y", "D", "K", "G", "B"].map((c) => [c, resIcon(c)])),
+      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l", "H", "Y", "D", "K", "G", "B", "P", "F", "R", "S"].map((c) => [c, resIcon(c)])),
       apples: [0, 1, 2].map((v) => fruitTreeSprite("apple", v, true)),
       pears: [0, 1, 2].map((v) => fruitTreeSprite("pear", v, true)),
       berries: [0, 1, 2].map((v) => berryBushSprite(v, true)),
@@ -378,6 +388,11 @@ export class KingdomRenderer {
     const foxPier = world.territoryOpen(FOX_PIER.territory);
     if (homePier) this.layer(A.piers[0], 1);
     if (foxPier) this.layer(A.piers[1], 1);
+    if (world.sites[BIGPIER_SITE]?.built) {
+      this.layer(A.piers[2], 1);
+      this.layer((A.bayPier ??= bayPierDecor(A.seed)), 1);
+      if (this.devGhostShip) this.layer((A.ghost ??= shipGhostLayer()), 1);
+    }
     if (foxPier) drawIsle(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     drawGarden(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     drawMush(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
@@ -1037,6 +1052,10 @@ export class KingdomRenderer {
         const emo = thanks ? EMOTE_LOVE : rv ? npcEmote(rv, rv.kid ? POP.hpKid : POP.hpAdult, world.windups.has(rv.id), world.clockMs(now)) : -1;
         this.villager(it.vx, it.vy, it.va, now, rv?.kid ?? false, rv?.st === RES_WOUNDED, false, rv ? WOOL_SKINS[residentColor(rv.id)] : 1, emo, !!rv && rv.shornUntil > now);
         if (r && this.warn.has(r.id)) this.alarm(it.vx, it.vy, now, this.warn.get(r.id)! - now);
+        if (r && r.job === SHIPWRIGHT_JOB && !r.kid) {
+          const q = this.scr(it.vx, it.vy);
+          drawShipwrightProp(this.ctx, q.X, q.Y, this.zoom, world.swAct.get(r.id) ?? 0, now, r.id);
+        }
       }
     }
   }
@@ -1180,6 +1199,11 @@ export class KingdomRenderer {
       if (def.type === "smelter") {
         drawSmelterLive(c, X, Y, z * pop, now, world.smelting(), world.smelt.d, world.nightK);
         if (world.nightK > 0.12) this.smelterNight(world, X, Y, now);
+      }
+      if (def.type === "shipyard" || def.type === "shipstore" || def.type === "bigpier") {
+        drawBayLive(c, def.type, X, Y, z * pop, now, world);
+        if (world.nightK > 0.12) this.bayNight(world, def.type, X, Y);
+        if (def.type === "bigpier" && world.nightK > 0.12) this.bayPierLamps(world.nightK);
       }
       if (def.type === "townhall") {
         drawTownhallLive(c, X, Y, z * pop, now, world.hour(now));
@@ -2357,6 +2381,48 @@ export class KingdomRenderer {
         const g = c.createRadialGradient(wx, wy, 1, wx, wy, r * z);
         g.addColorStop(0, `rgba(255,170,70,${a * k * flick})`);
         g.addColorStop(1, "rgba(255,150,50,0)");
+        c.fillStyle = g;
+        c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);
+      }
+    });
+  }
+
+  /** Только для стенда: показать силуэт будущего корабля у большого причала (оценка масштаба, до P3). */
+  devGhostShip = false;
+
+  /** Ночные фонари большого причала: тёплое пятно и огонёк на каждом столбе. */
+  private bayPierLamps(nightK: number) {
+    const z = this.zoom;
+    const k = Math.min(1, (nightK - 0.12) / 0.5);
+    for (const lamp of BAY_PIER_LAMPS) {
+      const { X, Y } = this.scr(lamp.x, lamp.y);
+      if (X < -120 || X > this.W + 120 || Y < -120 || Y > this.H + 200) continue;
+      const lx = X + (lamp.x < -130 ? 7 : -7) * z;
+      const ly = Y - (lamp.h - 5) * z;
+      this.lights.push(() => {
+        const c = this.ctx;
+        const g = c.createRadialGradient(lx, ly, 1, lx, ly, 46 * z);
+        g.addColorStop(0, `rgba(255,205,120,${0.46 * k})`);
+        g.addColorStop(1, "rgba(255,170,70,0)");
+        c.fillStyle = g;
+        c.fillRect(lx - 46 * z, ly - 46 * z, 92 * z, 92 * z);
+      });
+    }
+  }
+
+  /** Ночные огни строений бухты: тёплый свет окон, ворот эллинга и фонаря мачты. */
+  private bayNight(world: KingdomWorld, type: "shipyard" | "shipstore" | "bigpier", X: number, Y: number) {
+    const z = this.zoom;
+    if (X < -200 || X > this.W + 200 || Y < -140 || Y > this.H + 260) return;
+    const k = Math.min(1, (world.nightK - 0.12) / 0.5);
+    this.lights.push(() => {
+      const c = this.ctx;
+      for (const [dx, dy, r, a] of bayLights(type)) {
+        const wx = X + dx * z;
+        const wy = Y + dy * z;
+        const g = c.createRadialGradient(wx, wy, 1, wx, wy, r * z);
+        g.addColorStop(0, `rgba(255,200,110,${a * k})`);
+        g.addColorStop(1, "rgba(255,170,70,0)");
         c.fillStyle = g;
         c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);
       }

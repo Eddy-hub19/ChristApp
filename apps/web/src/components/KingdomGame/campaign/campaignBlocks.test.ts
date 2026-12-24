@@ -36,7 +36,7 @@ describe("реестр клиентских блоков", () => {
     const raw = { end: 34, blocks: [{ id: 1, first: 1, last: 30 }, { id: 2, first: 31, last: 34 }], notice: 2 };
     const reg = fixtureRegistry(async () => assets(31, 4));
     expect(parseCampaignView(raw, reg)).toEqual(raw);
-    expect(parseCampaignView(raw)).toEqual(DEFAULT_VIEW); // боевой клиент без блока 2
+    expect(parseCampaignView({ ...raw, end: 44, blocks: [raw.blocks[0], { id: 2, first: 31, last: 44 }] })).toEqual(DEFAULT_VIEW); // клиент не знает блок с другими границами
   });
 
   it("будущие большие главы не видны, пока блок не открыт", () => {

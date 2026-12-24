@@ -160,7 +160,7 @@ describe('глава 10: подглавы 10.1-10.2 (главы 31-32)', () => {
   });
 
   it('награды вынесены в конфигурацию и переопределяются без релиза', () => {
-    expect(BLOCK2_CHAPTERS.map((c) => c.rubies)).toEqual([BLOCK2_REWARDS[31], BLOCK2_REWARDS[32]]);
+    expect(BLOCK2_CHAPTERS.map((c) => c.rubies)).toEqual(BLOCK2_CHAPTERS.map((c) => BLOCK2_REWARDS[c.id]));
     expect(rewardsFromEnv({ KINGDOM_BLOCK2_REWARDS: '{"31":150,"40":300,"99":5,"32":-3,"x":1}' })).toMatchObject({ 31: 150, 32: 210, 40: 300 });
     expect(rewardsFromEnv({ KINGDOM_BLOCK2_REWARDS: 'не json' })[31]).toBe(200);
   });

@@ -694,7 +694,7 @@ export class KingdomManager {
         }
       }
       // состояние экспедиции изменилось: короткое сообщение обоим (полное, оно маленькое)
-      if (room.takeExDirty()) for (const key of live.conns.values()) this.d.send(key, 'ex', room.ex.view());
+      if (room.takeExDirty()) for (const key of live.conns.values()) this.d.send(key, 'ex', room.exView());
       const snap = room.snapshot();
       if (snap) for (const key of live.conns.values()) this.d.send(key, 's', snap);
     }

@@ -28,6 +28,14 @@ import {
   GEAR_BOW,
   GEAR_SHIELD,
   DOCK_SITE,
+  BIGPIER_SITE,
+  SHIPYARD_SITE,
+  SHIPSTORE_SITE,
+  YARD,
+  YARD_RECIPES,
+  SHIPWRIGHT_JOB,
+  JOBS,
+  shipwrightPos,
   CART,
   CART_MAX_LEVEL,
   CHEST,
@@ -233,6 +241,32 @@ interface CartView {
 export interface ExState {
   ms: number;
   m: number;
+  /** Верфь бухты: [прогресс, готово x4, склад x4, рецепт, партий, ...]. */
+  y?: number[];
+}
+
+/** Разобранное состояние верфи. `at` - локальное время получения `p`. */
+export interface YardView {
+  p: number;
+  ready: number[];
+  depot: number[];
+  queue: { r: number; n: number }[];
+  at: number;
+}
+export function parseYard(y: readonly number[] | undefined, now: number): YardView {
+  const out: YardView = { p: 0, ready: [0, 0, 0, 0], depot: [0, 0, 0, 0], queue: [], at: now };
+  if (!Array.isArray(y)) return out;
+  out.p = Math.max(0, Number(y[0]) || 0);
+  for (let i = 0; i < 4; i++) {
+    out.ready[i] = Math.max(0, Number(y[1 + i]) | 0);
+    out.depot[i] = Math.max(0, Number(y[5 + i]) | 0);
+  }
+  for (let i = 9; i + 1 < y.length; i += 2) {
+    const r = Number(y[i]);
+    const n = Number(y[i + 1]) | 0;
+    if (Number.isInteger(r) && r >= 0 && r < YARD_RECIPES.length && n > 0) out.queue.push({ r, n });
+  }
+  return out;
 }
 
 export interface WelcomeMsg {
@@ -1370,7 +1404,7 @@ export class KingdomWorld {
     this.nightK = Math.max(this.siege.night ? 1 : 0, this.off === null ? 0 : darknessOf(this.hour(now)));
     this.you = w.you;
     this.chapter = w.chapter;
-    this.ex = { ms: w.ex?.ms ?? 0, m: w.ex?.m ?? 0 };
+    this.applyEx(w.ex, now);
     this.cap = w.cap;
     this.store = { ...(w.store ?? {}) };
     this.storeCap = w.storeCap ?? 0;
@@ -1383,7 +1417,7 @@ export class KingdomWorld {
     this.zones = INTERIORS.map((d, i) => this.cleanZoneRow(d.id, w.zn?.[i]));
     this.secret = { k: (w.sx?.[0] ?? 0) & 7, i: (w.sx?.[1] ?? 0) & 7, f: (w.sx?.[2] ?? 0) & 15 };
     if (this.secret.f & 1) this.zones[SECRET.sanctum][0] |= 2;
-    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (w.fort ?? 0) & 2 ? true : false, this.zones);
+    this.walk = this.walkFor((w.fort ?? 0) & 2 ? true : false);
     for (const p of w.players) this.ensurePlayer(p.i, p.name, p.skin, p.online, p.body ?? 0);
     for (const r of w.snap) this.applyPlayerRow(r, null);
     this.applyWolves(w.wolves, null);
@@ -1443,14 +1477,36 @@ export class KingdomWorld {
     const home = SITES[r.home];
     if (!home || !this.sites[r.home]?.built) return false;
     const works = this.workList();
+    if (!r.kid && r.job === SHIPWRIGHT_JOB && r.st === 0 && this.sites[SHIPYARD_SITE]?.built) {
+      const slot = this.shipwrightSlot(r.id);
+      const W = shipwrightPos(r.id, slot, T, hourOf(this.clockBase + T));
+      RESIDENT_POS.x = W.x;
+      RESIDENT_POS.y = W.y;
+      RESIDENT_POS.a = W.a;
+      RESIDENT_POS.o = W.o;
+      this.swAct.set(r.id, W.act);
+      return W.o >= 0.05;
+    }
     const work = !r.kid && works.length ? works[(r.id * 3 + 1) % works.length] : home;
     residentPos(r.id, r.kid, home.x, home.y, home.territory, work.x, work.y, work.territory, T, hourOf(this.clockBase + T));
     return RESIDENT_POS.o >= 0.05;
   }
 
+  /** Что делает корабел прямо сейчас (0 идёт, 1 работает, 2 несёт, 3 кладёт); заполняется в `residentAt`. */
+  swAct = new Map<number, number>();
+  /** Номер корабела в бригаде: по порядку показываемых жителей, как на сервере (`refreshShown`). */
+  private shipwrightSlot(id: number): number {
+    let n = 0;
+    for (const r of this.shownResidents()) {
+      if (r.id === id) return n;
+      if (!r.kid && r.job === SHIPWRIGHT_JOB && r.st === 0) n++;
+    }
+    return n;
+  }
+
   private worksList: (typeof SITES)[number][] | null = null;
   private workList() {
-    return this.worksList ??= SITES.filter((d, i) => d.type !== "house" && d.type !== "tower" && this.sites[i].built);
+    return this.worksList ??= SITES.filter((d, i) => d.type !== "house" && d.type !== "tower" && d.type !== "bigpier" && d.type !== "shipyard" && d.type !== "shipstore" && this.sites[i].built);
   }
 
   /** Сколько жителей в каком состоянии (+ стражники). */
@@ -2169,11 +2225,39 @@ export class KingdomWorld {
 
   /** Глава 10: вехи и упоминания на карте неизведанных земель (сервер шлёт при каждом изменении). */
   ex: ExState = { ms: 0, m: 0 };
+  /** Верфь бухты (разобранная строка `ex.y`): прогресс текущей партии, готово у верфи, склад верфи, очередь. */
+  yard: YardView = { p: 0, ready: [0, 0, 0, 0], depot: [0, 0, 0, 0], queue: [], at: 0 };
+  private walkFor(gate: boolean): Rect[] {
+    return walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, gate, this.zones, !!this.sites[BIGPIER_SITE]?.built);
+  }
   hasMs(id: number): boolean {
     return ((this.ex.ms >> id) & 1) === 1;
   }
-  applyEx(m: Partial<ExState> | null | undefined) {
-    this.ex = { ms: m?.ms ?? 0, m: m?.m ?? 0 };
+  applyEx(m: Partial<ExState> | null | undefined, now = 0) {
+    this.ex = { ms: m?.ms ?? 0, m: m?.m ?? 0, y: Array.isArray(m?.y) ? m!.y : undefined };
+    this.yard = parseYard(this.ex.y, now);
+  }
+
+  /** Прогресс текущей партии верфи, мс базового времени (до рецепта): растёт между сообщениями сервера со скоростью бригады. */
+  yardProgress(now: number): number {
+    const head = this.yard.queue[0];
+    if (!head || !this.sites[SHIPYARD_SITE]?.built) return 0;
+    const rc = YARD_RECIPES[head.r];
+    if (!rc) return 0;
+    return Math.max(0, Math.min(rc.ms, this.yard.p + (now - this.yard.at) * this.yardRate()));
+  }
+
+  /** Скорость очереди для полосы прогресса (сервер: 1 + 0.4 * вес бригады; вес считаем по корабелам с профессией 9 в дневное время). */
+  yardRate(): number {
+    return 1 + YARD.speedPerCrew * this.crewWeight();
+  }
+
+  /** Вес бригады корабелов (днём, бодрые взрослые с профессией 9 при построенной верфи). */
+  crewWeight(): number {
+    if (!this.sites[SHIPYARD_SITE]?.built) return 0;
+    let w = 0;
+    for (const r of this.residents) if (r.job === SHIPWRIGHT_JOB && !r.kid && r.st === 0) w += JOBS[SHIPWRIGHT_JOB].weight;
+    return w;
   }
 
   /** Зона, где сейчас стоит своя овечка (-1 - снаружи). */
@@ -2463,7 +2547,7 @@ export class KingdomWorld {
           st.level = 1;
           st.have = {};
           st.builtAt = now;
-          if (id === DOCK_SITE) this.walk = walkRects(this.chapter, true, this.gateOpen, this.zones);
+          if (id === DOCK_SITE || id === BIGPIER_SITE) this.walk = this.walkFor(this.gateOpen);
         }
         if (SITES[id]) {
           this.pushFx({ kind: "ring", x: SITES[id].x, y: SITES[id].y, vx: 0, vy: 0, born: now, life: 900 });
@@ -2527,7 +2611,7 @@ export class KingdomWorld {
           this.riverAt = now;
           this.onNote?.({ kind: "river" });
         }
-        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
+        this.walk = this.walkFor(this.gateOpen);
         if (prev > 0) for (const d of SITES) if (d.chapter > prev && d.chapter <= this.chapter) this.siteAt.set(d.id, now);
         for (const t of TERRITORIES) {
           if (t.chapter > prev && t.chapter <= this.chapter) {
@@ -3121,7 +3205,7 @@ export class KingdomWorld {
         const section = e[2] as number;
         if (this.zones[zone] && INTERIORS[zone] && section > 0 && section < INTERIORS[zone].sections.length) {
           this.zones[zone][0] |= 1 << section;
-          this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
+          this.walk = this.walkFor(this.gateOpen);
           this.sectionAt.set(`${zone}:${section}`, now);
           const cp = INTERIORS[zone].sections[section].checkpoint;
           this.onBeastSfx?.("gateOpen", cp.x, cp.y);
@@ -3134,7 +3218,7 @@ export class KingdomWorld {
         const point = e[2] as number;
         if (this.zones[zone] && INTERIORS[zone]?.points[point]) {
           this.zones[zone][1] |= 1 << point;
-          if (INTERIORS[zone].sections.some((s) => s.gates?.some((g) => g.point === point))) this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
+          if (INTERIORS[zone].sections.some((s) => s.gates?.some((g) => g.point === point))) this.walk = this.walkFor(this.gateOpen);
           const pt = INTERIORS[zone].points[point];
           this.onBeastSfx?.("inspect", pt.x, pt.y);
           this.onNote?.({ kind: "pointSeen", zone, point });
@@ -3157,7 +3241,7 @@ export class KingdomWorld {
         if (this.secretOpen && !wasOpen) {
           this.secretFx.openAt = now;
           this.zones[SECRET.sanctum][0] |= 2;
-          this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
+          this.walk = this.walkFor(this.gateOpen);
           this.onBeastSfx?.("gateRumble", SECRET.gate.x, SECRET.gate.y);
           this.onNote?.({ kind: "gateOpened" });
         }
@@ -3293,7 +3377,7 @@ export class KingdomWorld {
       case "Yg":
         this.onBeastSfx?.("gateOpen", FORT.gate.x, FORT.gate.y);
         this.fort |= 2;
-        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, true, this.zones);
+        this.walk = this.walkFor(true);
         this.onNote?.({ kind: "gateOpen" });
         break;
       case "Yc":
@@ -3302,7 +3386,7 @@ export class KingdomWorld {
         break;
       case "Yv":
         this.fort |= 15;
-        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, true, this.zones);
+        this.walk = this.walkFor(true);
         this.onNote?.({ kind: "surrender" });
         break;
       case "Zc":
