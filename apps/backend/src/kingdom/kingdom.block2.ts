@@ -1,6 +1,6 @@
 /**
  * Блок 2 кампании: глава 10 «За горизонтом» (внутренние главы 31-40). Данные и настройки; логика - в kingdom.expedition.ts.
- * Блок помечен `staged`: пока не опубликован, его видят только аккаунты из закрытого списка (kingdom.preview.ts).
+ * Блок опубликован для всех (реестр в kingdom.campaign.ts); закрытый список (kingdom.preview.ts) нужен только для будущих `staged`-блоков.
  */
 import { BIGPIER_SITE, SHIPSTORE_SITE, SHIPYARD_SITE, type ChapterDef, type GoalDef } from './kingdom.config';
 

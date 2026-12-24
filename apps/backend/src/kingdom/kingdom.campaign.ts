@@ -70,8 +70,8 @@ export function createCampaign(blocks: readonly CampaignBlock[]): CampaignRegist
 /** Блок 1 - все существующие главы. Следующие блоки дописываются сюда (контент и тексты добавляются вместе с блоком). */
 export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [
   { id: 1, first: 1, last: CHAPTERS.length, chapters: CHAPTERS, contentReady: true },
-  // Блок 2 (глава 10 «За горизонтом»): в разработке, открыт только закрытому списку. Для всех - `contentReady: true` при релизе.
-  { id: 2, first: CHAPTERS.length + 1, last: CHAPTERS.length + BLOCK2_CHAPTERS.length, chapters: BLOCK2_CHAPTERS, contentReady: false, staged: true },
+  // Блок 2 (глава 10 «За горизонтом», главы 31-40): опубликован для всех. Открывается после 30-й главы; старые сохранения 30/30 продолжаются сами.
+  { id: 2, first: CHAPTERS.length + 1, last: CHAPTERS.length + BLOCK2_CHAPTERS.length, chapters: BLOCK2_CHAPTERS, contentReady: true },
 ];
 export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(CAMPAIGN_BLOCKS);
 
