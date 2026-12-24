@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { GraphicsClock, QUALITY, type GraphicsMode } from "./kingdomGraphics";
 import { KingdomRenderer } from "./kingdomRender";
+import { islandSprite } from "./kingdomSprites";
 import { KingdomWorld, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import { CampaignWorldRenderer } from "./campaign/campaignWorldRenderer";
 import { cameraOf } from "./campaign/campaignConfig";
@@ -157,7 +158,7 @@ export default function KingdomPerfHarness() {
         raf = requestAnimationFrame(loop);
       },
       /** Детерминированный кадр для попиксельного сравнения версий: фиксированное время, фиксированный Math.random. */
-      async capture(scene: string, frames = 40): Promise<string> {
+      async capture(scene: string, frames = 40, opts: { zoom?: number; dark?: boolean; focus?: { x: number; y: number } } = {}): Promise<string> {
         const res = await fetch(`/kingdom-bench/${scene}.json`);
         const fx = (await res.json()) as Fixture;
         const realRandom = Math.random;
@@ -166,6 +167,7 @@ export default function KingdomPerfHarness() {
         cancelAnimationFrame(raf);
         const q = QUALITY.high;
         renderer.resize(window.innerWidth, window.innerHeight, 2);
+        if (opts.zoom) (renderer as unknown as { zoom: number }).zoom = opts.zoom;
         const T0 = 100000;
         const w = new KingdomWorld(fx.welcome, T0);
         for (let i = 0; i < frames; i++) {
@@ -174,11 +176,28 @@ export default function KingdomPerfHarness() {
           for (let k = 0; k < 6; k++) {
             const t = now + k * 16.6667;
             w.update(t);
-            renderer.draw(w, t, { hint: true, dark: false, quality: q, flashes: false });
+            if (opts.focus && w.me) {
+              if (i === 0 && k === 0) (renderer as unknown as { cam: { init: boolean } }).cam.init = false;
+              w.me.x = opts.focus.x;
+              w.me.y = opts.focus.y;
+            }
+            renderer.draw(w, t, { hint: true, dark: !!opts.dark, quality: q, flashes: false });
           }
         }
         Math.random = realRandom;
         return cv.toDataURL("image/png");
+      },
+      /** Спрайт одного острова отдельно на фоне цвета воды (для проверки граней). */
+      island(t: number, river = true): string {
+        const L = islandSprite(t, 12345, false, river);
+        const c = document.createElement("canvas");
+        c.width = L.cv.width;
+        c.height = L.cv.height;
+        const g = c.getContext("2d")!;
+        g.fillStyle = "#3b8fcf";
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(L.cv, 0, 0);
+        return c.toDataURL("image/png");
       },
       async captureCampaign(cur: number): Promise<string> {
         cancelAnimationFrame(raf);
