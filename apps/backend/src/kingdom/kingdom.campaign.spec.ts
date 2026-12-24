@@ -39,9 +39,10 @@ const online = (r: KingdomRoom) => {
 };
 
 describe('реестр блоков кампании', () => {
-  it('боевой реестр: блок 1 открыт всем, блок 2 (глава 10) закрыт: staged и без готового контента', () => {
+  it('боевой реестр: блок 1 и блок 2 (главы 31-40) открыты всем', () => {
     expect(CAMPAIGN_BLOCKS).toHaveLength(2);
-    expect(CAMPAIGN_BLOCKS[1]).toMatchObject({ id: 2, first: 31, staged: true, contentReady: false });
+    expect(CAMPAIGN_BLOCKS[1]).toMatchObject({ id: 2, first: 31, contentReady: true });
+    expect(CAMPAIGN_BLOCKS[1].staged).toBeUndefined();
     expect(CAMPAIGN_BLOCKS[1].publishAt).toBeUndefined();
     expect(campaignTotal(PRODUCTION_CAMPAIGN)).toBe(CHAPTERS.length + CAMPAIGN_BLOCKS[1].chapters.length);
     expect(chapterDefOf(PRODUCTION_CAMPAIGN, 31)?.id).toBe(31);

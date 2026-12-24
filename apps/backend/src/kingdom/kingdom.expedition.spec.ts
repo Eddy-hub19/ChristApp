@@ -59,9 +59,9 @@ function playChapter31(r: KingdomRoom) {
 }
 
 describe('глава 10: подглавы 10.1-10.2 (главы 31-32)', () => {
-  it('реестр: блок 2 закрыт для обычных комнат и открыт закрытому списку', () => {
-    expect(roomAt(31, false).campaignInfo('a').blocks.map((b) => b.id)).toEqual([1]);
-    expect(roomAt(31, false).campaignEnd).toBe(30);
+  it('реестр: блок 2 открыт всем, независимо от закрытого списка', () => {
+    expect(roomAt(31, false).campaignInfo('a').blocks.map((b) => b.id)).toEqual([1, 2]);
+    expect(roomAt(31, false).campaignEnd).toBe(31 + BLOCK2_CHAPTERS.length - 1);
     expect(roomAt(31, true).campaignEnd).toBe(31 + BLOCK2_CHAPTERS.length - 1);
     expect(roomAt(31, true).chapter).toBe(31);
   });
