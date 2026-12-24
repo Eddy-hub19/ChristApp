@@ -263,7 +263,7 @@ describe('KingdomRoom', () => {
     expect(r2.sites[0].have).toEqual({ wood: 3 });
     expect(r2.players.map((p) => p.carry)).toEqual(r.players.map((p) => p.carry));
     expect(r2.wolves).toHaveLength(0);
-    expect(JSON.stringify(saved).length).toBeLessThan(2000);
+    expect(JSON.stringify(saved).length).toBeLessThan(2200);
     run(r2, 500);
   });
 

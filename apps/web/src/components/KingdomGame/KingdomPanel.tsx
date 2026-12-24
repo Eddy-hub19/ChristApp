@@ -42,6 +42,10 @@ import {
   ARMORY,
   APOTHECARY,
   SMELTER,
+  YARD,
+  YARD_RECIPES,
+  SHIP_CODES,
+  SHIP_STAGES,
   GOLD,
   HERB,
   MEDICINES,
@@ -65,7 +69,7 @@ import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentNam
 import { arcOf, subLabel } from "./campaign/campaignArcs";
 import styles from "./KingdomPanel.module.scss";
 
-export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕", H: "🌿", Y: "🩹", D: "🧪", K: "🧰", G: "🪙", B: "🥇" };
+export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕", H: "🌿", Y: "🩹", D: "🧪", K: "🧰", G: "🪙", B: "🥇", P: "📐", F: "🔩", R: "🪢", S: "⛵" };
 const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
 /** Значение характеристики инструмента на уровне `lvl` (меч: урон, топор/кирка: % ускорения, рюкзак: + к вместимости). */
 const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
@@ -93,6 +97,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
   const [arrowsN, setArrowsN] = useState(5);
   const [apoQty, setApoQty] = useState(1);
   const [smeltQty, setSmeltQty] = useState(1);
+  const [yardQty, setYardQty] = useState(1);
   const [cureFor, setCureFor] = useState<number | null>(null);
   const [cureCode, setCureCode] = useState("");
   const [cat, setCat] = useState<StoreCategory>("build");
@@ -106,20 +111,22 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
   if (!def || !st) return null;
   // Великая ратуша: у площадки - оплата со склада, после постройки - вкладки (обзор, казна, дипломатия, торговля)
   if (def.type === "townhall") return st.built || (STORE_BUILT.includes(def.type) && def.chapter <= world.chapter) ? <KingdomTownhall world={world} site={site} onUse={onUse} onTrade={onTrade} emoji={RES_EMOJI} onClose={onClose} /> : null;
-  // плавильня: у площадки - оплата со склада одним действием
-  if (def.type === "smelter" && !st.built) {
+  // плавильня и здания бухты: у площадки - оплата со склада одним действием
+  const bayType = def.type === "bigpier" || def.type === "shipyard" || def.type === "shipstore";
+  if ((def.type === "smelter" || bayType) && !st.built) {
     if (def.chapter > world.chapter) return null;
     const costs = world.storeCostOf(site);
     const ok = world.canPayStoreBuild(site);
+    const k = bayType ? `bay.${def.type}` : "smelter";
     return (
-      <div className={`${styles.panel} ${styles.panelWide}`} role="dialog" aria-label={t("buildings.smelter")} onPointerDown={(e) => e.stopPropagation()}>
+      <div className={`${styles.panel} ${styles.panelWide}`} role="dialog" aria-label={t(`buildings.${def.type}`)} onPointerDown={(e) => e.stopPropagation()}>
         <div className={styles.head}>
-          <b>{t("buildings.smelter")}</b>
+          <b>{t(`buildings.${def.type}`)}</b>
           <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
             <X size={16} />
           </button>
         </div>
-        <p className={styles.line}>{t("smelter.buildInfo")}</p>
+        <p className={styles.line}>{t(`${k}.buildInfo`)}</p>
         <span className={styles.costs}>
           {costs.map(([c, n]) => {
             const have = world.store[c] ?? 0;
@@ -131,9 +138,9 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
           })}
         </span>
         <button type="button" className={styles.primary} disabled={!ok} onClick={() => onUse(site, "H")}>
-          {t("smelter.build")}
+          {t(`${k}.build`)}
         </button>
-        <small className={styles.dim}>{ok ? t("smelter.buildReady") : t("smelter.buildNeed")}</small>
+        <small className={styles.dim}>{ok ? t(`${k}.buildReady`) : t(`${k}.buildNeed`)}</small>
       </div>
     );
   }
@@ -941,6 +948,223 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
     );
   };
 
+  /** Верфь: заказ корабельных материалов (доски, скобы, канаты, парусина), очередь с прогрессом, готовое забирается в рюкзак. */
+  const shipyard = () => {
+    const y = world.yard;
+    const qty = Math.max(1, Math.min(YARD.maxBatch, yardQty));
+    const queued = y.queue.reduce((a, q) => a + q.n, 0);
+    const readyTotal = y.ready.reduce((a, n) => a + n, 0);
+    const bagFree = world.cap - world.carried;
+    const prog = world.yardProgress(nowMs);
+    const head = y.queue[0];
+    const rc = head ? YARD_RECIPES[head.r] : null;
+    const rate = world.yardRate();
+    return (
+      <>
+        {world.chapter >= 35 ? shipSection() : null}
+        <small className={styles.dim}>{t("bay.yard.hint")}</small>
+        <b>{t("bay.yard.recipe")}</b>
+        <p className={styles.line}>
+          <span className={styles.apoQty}>
+            <span>{t("bay.yard.qty")}</span>
+            <span className={styles.stepper}>
+              <button type="button" disabled={qty <= 1} onClick={() => setYardQty(Math.max(1, qty - 1))} aria-label="-">
+                −
+              </button>
+              <b>× {qty}</b>
+              <button type="button" disabled={qty >= YARD.maxBatch} onClick={() => setYardQty(Math.min(YARD.maxBatch, qty + 1))} aria-label="+">
+                +
+              </button>
+            </span>
+          </span>
+        </p>
+        <ul className={styles.rows}>
+          {YARD_RECIPES.map((r) => {
+            const need = Object.entries(r.inp).map(([c, n]) => [c, n * qty] as [string, number]);
+            const have = need.every(([c, n]) => (world.store[c] ?? 0) >= n);
+            const limit = queued + qty > YARD.queueMax || readyTotal + (queued + qty) * 1 > YARD.readyMax * 4;
+            return (
+              <li key={r.id} className={styles.apoRow}>
+                <span className={styles.armInfo}>
+                  <span className={styles.rowName}>
+                    <span aria-hidden>{RES_EMOJI[r.code]}</span> {t(`bay.yard.rec.${r.id}`)}
+                  </span>
+                  <span className={styles.toolHint}>
+                    {t(`bay.yard.in.${r.id}`)} · {t("bay.yard.time", { s: Math.round(r.ms / 1000 / rate) })}
+                  </span>
+                  {costRow(need)}
+                </span>
+                <button type="button" className={styles.small} disabled={!have || limit} title={!have ? t("bay.yard.lack") : limit ? t("bay.yard.full") : undefined} onClick={() => onUse(site, "Yo", r.id, qty)}>
+                  {t("bay.yard.make", { n: qty })}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {rate > 1 ? <small className={styles.dim}>{t("bay.yard.crew", { n: rate.toFixed(1) })}</small> : null}
+        <b>{t("bay.yard.queue")}</b>
+        {y.queue.length === 0 || !rc ? (
+          <small className={styles.dim}>{t("bay.yard.queueEmpty")}</small>
+        ) : (
+          <>
+            <div className={styles.meter} aria-label={t("bay.yard.queue")}>
+              <span style={{ width: `${Math.min(100, (100 * prog) / rc.ms)}%` }} />
+              <b>{t("bay.yard.working", { s: Math.max(0, Math.ceil((rc.ms - prog) / 1000 / rate)) })}</b>
+            </div>
+            <ul className={styles.apoQueue}>
+              {y.queue.map((q, i) => (
+                <li key={i}>
+                  <span aria-hidden>{RES_EMOJI[YARD_RECIPES[q.r].code]}</span> {t(`bay.yard.rec.${q.r}`)} ×{q.n}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <b>{t("bay.yard.ready")}</b>
+        {readyTotal <= 0 ? (
+          <small className={styles.dim}>{t("bay.yard.readyEmpty")}</small>
+        ) : (
+          <ul className={styles.rows}>
+            {SHIP_CODES.map((c, i) =>
+              y.ready[i] > 0 ? (
+                <li key={c} className={styles.apoRow}>
+                  <span className={styles.rowName}>
+                    <span aria-hidden>{RES_EMOJI[c]}</span> {t(`res.${c}`)} <b>×{y.ready[i]}</b>
+                  </span>
+                  <button type="button" className={styles.small} disabled={bagFree <= 0} onClick={() => onUse(site, "Yt", c, y.ready[i])}>
+                    {t("bay.yard.take")}
+                  </button>
+                </li>
+              ) : null,
+            )}
+          </ul>
+        )}
+        <small className={styles.dim}>{t("bay.yard.keep")}</small>
+      </>
+    );
+  };
+
+  /** Корабль на стапеле: этап, нужные материалы со склада верфи, ход работы корабелов, спуск на воду. */
+  const shipSection = () => {
+    const sh = world.ship;
+    const n = SHIP_STAGES.length;
+    const next = sh.stage < n ? SHIP_STAGES[sh.stage] : null;
+    const need = next ? (SHIP_CODES.filter((c) => (next.need[c] ?? 0) > 0).map((c) => [c, next.need[c] ?? 0]) as [string, number][]) : [];
+    const have = need.every(([c, k]) => (world.yard.depot[SHIP_CODES.indexOf(c as (typeof SHIP_CODES)[number])] ?? 0) >= k);
+    const rate = sh.rate;
+    const prog = world.shipProgress(nowMs);
+    return (
+      <>
+        <b>{t("bay.ship.title")}</b>
+        {next ? (
+          <p className={styles.line}>
+            {t("bay.ship.stage", { n: sh.stage + 1, max: n })}: <b>{t(`bay.ship.stages.${sh.stage + 1}`)}</b>
+          </p>
+        ) : (
+          <p className={styles.line}>{t("bay.ship.stage", { n, max: n })}</p>
+        )}
+        {sh.launch === 1 ? <small className={styles.dim}>{t("bay.ship.launching")}</small> : null}
+        {sh.launch === 2 ? <small className={styles.dim}>{t("bay.ship.afloat")}</small> : null}
+        {sh.launch === 0 && sh.building && next ? (
+          <>
+            <div className={styles.meter}>
+              <span style={{ width: `${Math.min(100, (100 * prog) / next.ms)}%` }} />
+              <b>{rate > 0 ? t("bay.ship.working", { s: Math.max(0, Math.ceil((next.ms - prog) / 1000 / rate)) }) : t("bay.ship.wait")}</b>
+            </div>
+          </>
+        ) : null}
+        {sh.launch === 0 && !sh.building && next ? (
+          <>
+            {need.length > 0 ? (
+              <>
+                <small className={styles.dim}>{t("bay.ship.need")}</small>
+                <span className={styles.costs}>
+                  {need.map(([c, k]) => {
+                    const hv = world.yard.depot[SHIP_CODES.indexOf(c as (typeof SHIP_CODES)[number])] ?? 0;
+                    return (
+                      <span key={c} className={`${styles.cost} ${hv >= k ? styles.costOk : styles.costLack}`}>
+                        {RES_EMOJI[c]} {t(`res.${c}`)} {hv}/{k}
+                      </span>
+                    );
+                  })}
+                </span>
+              </>
+            ) : (
+              <small className={styles.dim}>{t("bay.ship.free")}</small>
+            )}
+            <button type="button" className={styles.primary} disabled={!have} onClick={() => onUse(site, "Sb")}>
+              {t("bay.ship.start")}
+            </button>
+            {!have ? <small className={styles.dim}>{t("bay.ship.lack")}</small> : null}
+          </>
+        ) : null}
+        {sh.launch === 0 && !next ? (
+          <>
+            <small className={styles.dim}>{t("bay.ship.done")}</small>
+            <button type="button" className={styles.primary} onClick={() => onUse(site, "Sl")}>
+              {t("bay.ship.launch")}
+            </button>
+          </>
+        ) : null}
+      </>
+    );
+  };
+
+  /** Склад верфи: корабельные материалы отдельно от общего склада; сдача из рюкзака и выдача. */
+  const shipstore = () => {
+    const d = world.yard.depot;
+    const total = d.reduce((a, n) => a + n, 0);
+    const bagShip = SHIP_CODES.reduce((a, c) => a + world.carriedOf(c), 0);
+    const bagFree = world.cap - world.carried;
+    return (
+      <>
+        <small className={styles.dim}>{t("bay.depot.hint")}</small>
+        <p className={styles.line}>{t("bay.depot.cap", { n: total, max: YARD.depotCap })}</p>
+        <div className={styles.meter} aria-label={t("bay.depot.stock")}>
+          <span style={{ width: `${Math.min(100, (100 * total) / YARD.depotCap)}%` }} />
+          <b>{total}/{YARD.depotCap}</b>
+        </div>
+        <p className={styles.line}>{t("bay.depot.bag", { n: bagShip })}</p>
+        <button type="button" className={styles.primary} disabled={bagShip <= 0 || total >= YARD.depotCap} onClick={() => onUse(site, "Ys")}>
+          {t("bay.depot.put")}
+        </button>
+        <b>{t("bay.depot.stock")}</b>
+        {total <= 0 ? (
+          <small className={styles.dim}>{t("bay.depot.empty")}</small>
+        ) : (
+          <ul className={styles.rows}>
+            {SHIP_CODES.map((c, i) =>
+              d[i] > 0 ? (
+                <li key={c} className={styles.apoRow}>
+                  <span className={styles.rowName}>
+                    <span aria-hidden>{RES_EMOJI[c]}</span> {t(`res.${c}`)} <b>×{d[i]}</b>
+                  </span>
+                  <span className={styles.armBtns}>
+                    {world.carriedOf(c) > 0 ? (
+                      <button type="button" className={styles.small} onClick={() => onUse(site, "Ys", c)}>
+                        {t("bay.depot.putOne", { name: t(`res.${c}`) })}
+                      </button>
+                    ) : null}
+                    <button type="button" className={styles.small} disabled={bagFree <= 0} onClick={() => onUse(site, "Yw", c, d[i])}>
+                      {t("bay.depot.take")}
+                    </button>
+                  </span>
+                </li>
+              ) : null,
+            )}
+          </ul>
+        )}
+      </>
+    );
+  };
+
+  const bigpier = () => (
+    <>
+      <p className={styles.line}>{t("bay.pier.info")}</p>
+      <small className={styles.dim}>{t(world.ship.launch === 2 ? "bay.pier.moored" : world.ship.stage > 0 || world.ship.building ? "bay.pier.slip" : "bay.pier.ship")}</small>
+    </>
+  );
+
   const forge = () => (
     <>
     <ul className={styles.rows}>
@@ -1060,10 +1284,10 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
   const upOk = costs.length > 0 && costs.every(([c, n]) => (world.store[c as StoreCode] ?? 0) >= n);
 
   return (
-    <div className={`${styles.panel} ${def.type === "storage" || def.type === "apothecary" || def.type === "smelter" ? styles.panelWide : ""}`} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`${styles.panel} ${def.type === "storage" || def.type === "apothecary" || def.type === "smelter" || def.type === "shipyard" || def.type === "shipstore" ? styles.panelWide : ""}`} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.head}>
         <b>{name}</b>
-        {def.type === "armory" || def.type === "apothecary" || def.type === "smelter" ? null : <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>}
+        {def.type === "armory" || def.type === "apothecary" || def.type === "smelter" || def.type === "shipyard" || def.type === "shipstore" || def.type === "bigpier" ? null : <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>}
         <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
           <X size={16} />
         </button>
@@ -1074,6 +1298,9 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
       {def.type === "armory" ? armory() : null}
       {def.type === "apothecary" ? apothecary() : null}
       {def.type === "smelter" ? smelter() : null}
+      {def.type === "shipyard" ? shipyard() : null}
+      {def.type === "shipstore" ? shipstore() : null}
+      {def.type === "bigpier" ? bigpier() : null}
       {def.type === "well" ? well() : null}
       {def.type === "garden" ? garden() : null}
       {def.type === "dock" ? dock() : null}

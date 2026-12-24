@@ -78,9 +78,9 @@ describe("kingdomMap", () => {
   });
 
   it("зеркало данных: площадки, территории, главы (контрольные суммы как на сервере)", () => {
-    expect(SITES.length).toBe(21);
-    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks", "well", "dock", "garden", "armory", "apothecary", "townhall", "smelter"]);
-    expect(TERRITORIES.map((t) => t.chapter)).toEqual([1, 2, 3, 4, 7, 13, 15, 18, 23, 24, 27, 28, 29]);
+    expect(SITES.length).toBe(24);
+    expect(SITES.map((s) => s.type)).toEqual(["house", "storage", "sawmill", "house", "farm", "bakery", "forge", "tower", "tower", "castle", "house", "house", "market", "barracks", "well", "dock", "garden", "armory", "apothecary", "townhall", "smelter", "bigpier", "shipyard", "shipstore"]);
+    expect(TERRITORIES.map((t) => t.chapter)).toEqual([1, 2, 3, 4, 7, 13, 15, 18, 23, 24, 27, 28, 29, 33]);
     expect(CHAPTERS.map((c) => c.rubies)).toEqual([5, 8, 10, 12, 15, 25, 18, 20, 22, 25, 28, 30, 32, 35, 45, 50, 55, 60, 65, 70, 75, 80, 90, 100, 150, 160, 170, 180, 190, 300]);
     expect(CHAPTERS.flatMap((c) => c.goals).length).toBe(srv.CHAPTERS.flatMap((c) => c.goals).length);
     expect(CHAPTERS.length).toBe(30);

@@ -1,4 +1,6 @@
 import { type WeatherRow } from "./kingdomWeather";
+import { MS } from "./campaign/block2";
+import { BERTH, NavTrack, applyNavFlags, atBerth as navAtBerth, deckStep, emptyNavState, type NavNow, type NavState } from "./kingdomNav";
 import { BELL_COOLDOWN, playBellAt } from "./kingdomBell";
 import { BENCH, type BenchPlacement, type BenchView } from "./kingdomBench";
 import type { Sfx } from "./kingdomSound";
@@ -28,6 +30,16 @@ import {
   GEAR_BOW,
   GEAR_SHIELD,
   DOCK_SITE,
+  BIGPIER_SITE,
+  SHIPYARD_SITE,
+  SHIPSTORE_SITE,
+  YARD,
+  YARD_RECIPES,
+  SHIPWRIGHT_JOB,
+  SHIP,
+  SHIP_STAGES,
+  JOBS,
+  shipwrightPos,
   CART,
   CART_MAX_LEVEL,
   CHEST,
@@ -52,6 +64,11 @@ import {
   nodeActive,
   nodeMax,
   scaled,
+  HOLD_KEYS,
+  HOLD_NEEDS,
+  HOLD_REACH,
+  FAREWELL_REACH,
+  type HoldKey,
   siteCost,
   siteCostCodes,
   CHAPTERS,
@@ -132,6 +149,9 @@ import {
   type KingdomMode,
   type Rect,
   type ResCode,
+  deckToWorld,
+  worldToDeck,
+  shipDeckRects,
 } from "./kingdomMap";
 
 export { SOLID_RADIUS };
@@ -229,6 +249,113 @@ interface CartView {
   localDriver: boolean;
 }
 
+/** Состояние экспедиции главы 10 (зеркало сервера ExView). */
+export interface ExState {
+  ms: number;
+  m: number;
+  /** Верфь бухты: [прогресс, готово x4, склад x4, рецепт, партий, ...]. */
+  y?: number[];
+  /** Корабль: [этапов, прогресс, начат, спуск, мс спуска, скорость %] и, пока он на воде, строка хода (10 чисел). */
+  sh?: number[];
+  /** Трюм по `HOLD_KEYS`. */
+  h?: number[];
+  /** Пройденные буи (маска). */
+  t?: number;
+  /** Вечер прощания: слоты готовых игроков и число игроков в игре. */
+  r?: number[];
+  rn?: number;
+  /** Сцена отплытия: сколько мс уже идёт. */
+  fn?: number;
+}
+
+/** Разобранное состояние корабля на стапеле. `at` - локальное время получения. */
+export interface ShipView {
+  stage: number;
+  p: number;
+  building: boolean;
+  /** 0 на стапеле, 1 спускается, 2 на воде. */
+  launch: 0 | 1 | 2;
+  launchT: number;
+  /** Локальное время, от которого идёт спуск (null - нет события). */
+  launchAt: number | null;
+  rate: number;
+  at: number;
+  /** Ход (на воде): флаги, рулевой. */
+  nav: NavState;
+  /** Строка хода из `ex` (10 чисел) или null. */
+  navRow: number[] | null;
+}
+export function parseShip(y: readonly number[] | undefined, now: number): ShipView {
+  const out: ShipView = { stage: 0, p: 0, building: false, launch: 0, launchT: 0, launchAt: null, rate: 0, at: now, nav: emptyNavState(), navRow: null };
+  if (!Array.isArray(y)) return out;
+  out.stage = Math.max(0, Math.min(SHIP_STAGES.length, Number(y[0]) | 0));
+  out.p = Math.max(0, Number(y[1]) || 0);
+  out.building = Number(y[2]) === 1 && out.stage < SHIP_STAGES.length;
+  const l = Number(y[3]);
+  out.launch = l === 1 || l === 2 ? l : 0;
+  out.launchT = Math.max(0, Number(y[4]) || 0);
+  if (out.launch === 1) out.launchAt = now - out.launchT;
+  out.rate = Math.max(0, Number(y[5]) || 0) / 100;
+  if (out.launch === 2 && y.length >= 16) {
+    out.navRow = y.slice(6, 16).map((n) => Number(n) || 0);
+    applyNavFlags(out.nav, out.navRow[7], out.navRow[8]);
+  }
+  return out;
+}
+
+/** Управление кораблём для кнопок (см. `shipControls`). */
+export interface ShipControls {
+  nearHelm: boolean;
+  helming: boolean;
+  /** Имя рулевого, если штурвал занят не мной. */
+  helmName: string;
+  partner: boolean;
+  moored: boolean;
+  docking: boolean;
+  anchor: boolean;
+  sail: boolean;
+  gw: boolean;
+  gwDown: boolean;
+  canDock: boolean;
+  nearRamp: boolean;
+  helmFor: boolean;
+}
+
+/** Кнопки сборов в дорогу (главы 37-39) для HUD. */
+export interface VoyageControls {
+  load: boolean;
+  fix: boolean;
+  ready: boolean;
+  /** Я уже отметился готовым к вечеру прощания. */
+  meReady: boolean;
+  readyN: number;
+  readyTotal: number;
+}
+
+/** Разобранное состояние верфи. `at` - локальное время получения `p`. */
+export interface YardView {
+  p: number;
+  ready: number[];
+  depot: number[];
+  queue: { r: number; n: number }[];
+  at: number;
+}
+export function parseYard(y: readonly number[] | undefined, now: number): YardView {
+  const out: YardView = { p: 0, ready: [0, 0, 0, 0], depot: [0, 0, 0, 0], queue: [], at: now };
+  if (!Array.isArray(y)) return out;
+  out.p = Math.max(0, Number(y[0]) || 0);
+  for (let i = 0; i < 4; i++) {
+    out.ready[i] = Math.max(0, Number(y[1 + i]) | 0);
+    out.depot[i] = Math.max(0, Number(y[5 + i]) | 0);
+  }
+  for (let i = 9; i + 1 < y.length; i += 2) {
+    const r = Number(y[i]);
+    const n = Number(y[i + 1]) | 0;
+    if (Number.isInteger(r) && r >= 0 && r < YARD_RECIPES.length && n > 0) out.queue.push({ r, n });
+  }
+  return out;
+}
+
 export interface WelcomeMsg {
   v: number;
   seed: number;
@@ -236,6 +363,12 @@ export interface WelcomeMsg {
   tickHz: number;
   you: number;
   chapter: number;
+  /** Что сервер открыл в кампании; нет у старого сервера (тогда только блок 1). */
+  campaign?: unknown;
+  /** Глава 10: состояние экспедиции (вехи, найденные упоминания); есть, пока блок 2 доступен. */
+  ex?: ExState;
+  /** Игроки на палубе идущего корабля: [слот, v*10, u*10]. */
+  dk?: number[][];
   cap: number;
   speed: number;
   /** Оружейная: луки, щиты, стрелы. */
@@ -344,6 +477,10 @@ export interface SnapshotMsg {
   cm?: number[][];
   /** Костры: [id, x, y, горит, мс топлива, казан, рецепт|-1, мс варки, готовые блюда] (весь список). */
   ck?: (number | string)[][];
+  /** Корабль на ходу: [x, y, курс*1000, скорость*10, ω*1000, якорь%, паруса%, флаги, рулевой+1, трап%]. */
+  sn?: number[];
+  /** Игроки на палубе идущего корабля: [слот, v*10, u*10]. */
+  dk?: number[][];
   e?: (string | number)[][];
 }
 
@@ -418,6 +555,14 @@ export interface PlayerView {
   workKind: number;
   workX: number;
   workY: number;
+  /** На палубе идущего корабля: координаты в системе корабля (v поперёк, u от кормы); у чужих - буфер для интерполяции. */
+  deck: boolean;
+  lv: number;
+  lu: number;
+  /** Своя: последнее положение на палубе по серверу. */
+  slv: number;
+  slu: number;
+  dtrack: Track;
 }
 
 /** Костёр: состояние сервера на момент `syncAt` (мс клиента); топливо и варку досчитывают `campFuel` и `campCookMs`. */
@@ -1357,9 +1502,10 @@ export class KingdomWorld {
     this.guards = (w.guards ?? []).map((g) => ({ id: g[0], x: g[1], y: g[2], tx: g[1], ty: g[2], hp: g[3], st: g[4], mode: g[5] ?? 0 }));
     for (const [id, hp] of w.structs ?? []) if (id >= 0 && id < this.structHp.length) this.structHp[id] = hp;
     if (w.siege) this.siege = { wave: w.siege[0] ?? 0, total: w.siege[1] ?? 0, left: w.siege[2] ?? 0, night: w.siege[3] === 1 };
-    this.nightK = Math.max(this.siege.night ? 1 : 0, this.off === null ? 0 : darknessOf(this.hour(now)));
+    this.nightK = Math.max(this.siege.night ? 1 : 0, this.off === null ? 0 : darknessOf(this.hour(now)), this.eveningK());
     this.you = w.you;
     this.chapter = w.chapter;
+    this.applyEx(w.ex, now);
     this.cap = w.cap;
     this.store = { ...(w.store ?? {}) };
     this.storeCap = w.storeCap ?? 0;
@@ -1372,9 +1518,18 @@ export class KingdomWorld {
     this.zones = INTERIORS.map((d, i) => this.cleanZoneRow(d.id, w.zn?.[i]));
     this.secret = { k: (w.sx?.[0] ?? 0) & 7, i: (w.sx?.[1] ?? 0) & 7, f: (w.sx?.[2] ?? 0) & 15 };
     if (this.secret.f & 1) this.zones[SECRET.sanctum][0] |= 2;
-    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (w.fort ?? 0) & 2 ? true : false, this.zones);
+    this.walk = this.walkFor((w.fort ?? 0) & 2 ? true : false);
     for (const p of w.players) this.ensurePlayer(p.i, p.name, p.skin, p.online, p.body ?? 0);
     for (const r of w.snap) this.applyPlayerRow(r, null);
+    for (const r of w.dk ?? []) {
+      const p = this.players[r[0]];
+      if (!p) continue;
+      p.deck = true;
+      p.lv = p.slv = r[1] / 10;
+      p.lu = p.slu = r[2] / 10;
+      p.dtrack = new Track();
+      p.dtrack.push(-1e12, p.lv, p.lu, false);
+    }
     this.applyWolves(w.wolves, null);
     this.lastNow = now;
     this.applyWings(w.wings, now);
@@ -1432,14 +1587,36 @@ export class KingdomWorld {
     const home = SITES[r.home];
     if (!home || !this.sites[r.home]?.built) return false;
     const works = this.workList();
+    if (!r.kid && r.job === SHIPWRIGHT_JOB && r.st === 0 && this.sites[SHIPYARD_SITE]?.built) {
+      const slot = this.shipwrightSlot(r.id);
+      const W = shipwrightPos(r.id, slot, T, hourOf(this.clockBase + T), this.ship.building);
+      RESIDENT_POS.x = W.x;
+      RESIDENT_POS.y = W.y;
+      RESIDENT_POS.a = W.a;
+      RESIDENT_POS.o = W.o;
+      this.swAct.set(r.id, W.act);
+      return W.o >= 0.05;
+    }
     const work = !r.kid && works.length ? works[(r.id * 3 + 1) % works.length] : home;
     residentPos(r.id, r.kid, home.x, home.y, home.territory, work.x, work.y, work.territory, T, hourOf(this.clockBase + T));
     return RESIDENT_POS.o >= 0.05;
   }
 
+  /** Что делает корабел прямо сейчас (0 идёт, 1 работает, 2 несёт, 3 кладёт); заполняется в `residentAt`. */
+  swAct = new Map<number, number>();
+  /** Номер корабела в бригаде: по порядку показываемых жителей, как на сервере (`refreshShown`). */
+  private shipwrightSlot(id: number): number {
+    let n = 0;
+    for (const r of this.shownResidents()) {
+      if (r.id === id) return n;
+      if (!r.kid && r.job === SHIPWRIGHT_JOB && r.st === 0) n++;
+    }
+    return n;
+  }
+
   private worksList: (typeof SITES)[number][] | null = null;
   private workList() {
-    return this.worksList ??= SITES.filter((d, i) => d.type !== "house" && d.type !== "tower" && this.sites[i].built);
+    return this.worksList ??= SITES.filter((d, i) => d.type !== "house" && d.type !== "tower" && d.type !== "bigpier" && d.type !== "shipyard" && d.type !== "shipstore" && this.sites[i].built);
   }
 
   /** Сколько жителей в каком состоянии (+ стражники). */
@@ -1593,6 +1770,20 @@ export class KingdomWorld {
       const have = this.upgradesExhausted() ? need : this.stats.upg;
       return { have: Math.min(have, need), need, done: have >= need };
     }
+    if (g.kind === "ms") {
+      const d = this.hasMs(g.id) ? 1 : 0;
+      return { have: d, need: 1, done: !!d };
+    }
+    if (g.kind === "ship") {
+      const have = Math.min(this.ship.stage, g.stage);
+      return { have, need: g.stage, done: have >= g.stage };
+    }
+    if (g.kind === "hold") {
+      const need = this.holdNeed(g.code);
+      const have = Math.min(this.holdOf(g.code), need);
+      return { have, need, done: have >= need };
+    }
+    if (g.kind === "craft") return { have: 0, need: 1, done: false };
     if (g.kind === "explore") {
       const d = INTERIORS[g.zone] && explored(INTERIORS[g.zone], this.zones[g.zone] ?? [1, 0]) ? 1 : 0;
       return { have: d, need: 1, done: !!d };
@@ -1746,7 +1937,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, templeArmor: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, hasTorch: false, torch: false, torchVisible: false, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, templeArmor: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, hasTorch: false, torch: false, torchVisible: false, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, deck: false, lv: 0, lu: 0, slv: 0, slu: 0, dtrack: new Track(), hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -1929,6 +2120,8 @@ export class KingdomWorld {
       this.jit = Math.max(cand - this.off, this.jit * 0.97);
     }
     if (st !== null) {
+      if (s.sn) this.applyNavRow(s.sn, st);
+      if (s.dk) this.applyDeckRows(s.dk, st);
       for (const r of s.p) this.applyPlayerRow(r, st);
       if (s.ct) this.applyCartPose(s.ct, st);
       if (s.bt) for (const b of s.bt) this.applyBoatRow(b, st);
@@ -1942,6 +2135,48 @@ export class KingdomWorld {
     if (s.bs) this.applyBeast(s.bs, now);
     else if (this.beast && !this.beast.dyingAt) this.beast = null;
     if (s.ck) this.applyCamps(s.ck, now);
+  }
+
+  private applyNavRow(row: number[], st: number) {
+    this.navTrack.push(st, row);
+    const sh = this.ship;
+    if (sh.launch !== 2) return;
+    const was = sh.nav.helm;
+    applyNavFlags(sh.nav, row[7], row[8]);
+    if (was !== sh.nav.helm) this.navTick++;
+    if (navAtBerth(sh.nav)) {
+      this.clearDeck();
+      const key = this.deckModeOf(sh);
+      if (key !== this.deckKey) this.walk = this.walkFor(this.gateOpen);
+    }
+    this.deckKey = this.deckModeOf(sh);
+  }
+  /** Растёт, когда меняется рулевой: HUD обновляется. */
+  navTick = 0;
+  /** Растёт при ударе корпуса о берег (событие `Sk`): звук. */
+  shipBumpAt = 0;
+  private deckKey = 0;
+
+  private applyDeckRows(rows: number[][], st: number) {
+    const seen = new Set<number>();
+    for (const r of rows) {
+      const p = this.players[r[0]];
+      if (!p) continue;
+      seen.add(r[0]);
+      const lv = r[1] / 10;
+      const lu = r[2] / 10;
+      if (!p.deck) {
+        p.deck = true;
+        p.dtrack = new Track();
+        p.lv = lv;
+        p.lu = lu;
+        p.dtrack.push(-1e12, lv, lu, false);
+      }
+      p.slv = lv;
+      p.slu = lu;
+      if (p.slot !== this.you) p.dtrack.push(st, lv, lu, true);
+    }
+    for (const p of this.players) if (p?.deck && !seen.has(p.slot)) p.deck = false;
   }
 
   private applyCamps(rows: (number | string)[][], now: number) {
@@ -2151,6 +2386,171 @@ export class KingdomWorld {
     return this.pointSeen(TEMPLE_ZONE, TEMPLE_CROWN_POINT);
   }
 
+  /** Глава 10: вехи и упоминания на карте неизведанных земель (сервер шлёт при каждом изменении). */
+  ex: ExState = { ms: 0, m: 0 };
+  /** Корабль на стапеле (разобранная строка `ex.sh`): этап, прогресс, спуск. */
+  ship: ShipView = parseShip(undefined, 0);
+  /** Прогресс текущего этапа, мс базового времени: растёт между сообщениями сервера со скоростью, которую сервер сообщил. */
+  shipProgress(now: number): number {
+    const sh = this.ship;
+    if (!sh.building || sh.stage >= SHIP_STAGES.length) return 0;
+    return Math.max(0, Math.min(SHIP_STAGES[sh.stage].ms, sh.p + (now - sh.at) * sh.rate));
+  }
+
+  /** Верфь бухты (разобранная строка `ex.y`): прогресс текущей партии, готово у верфи, склад верфи, очередь. */
+  yard: YardView = { p: 0, ready: [0, 0, 0, 0], depot: [0, 0, 0, 0], queue: [], at: 0 };
+  private walkFor(gate: boolean): Rect[] {
+    return walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, gate, this.zones, !!this.sites[BIGPIER_SITE]?.built, this.ship.stage >= 1 && this.ship.launch === 0, this.deckModeOf(this.ship));
+  }
+
+  /** Проходимость корабля в мире: 0 - нет (на ходу или не на воде), 1 - у причала при поднятом трапе, 2 - трап опущен (как `shipDeckMode` сервера). */
+  private deckModeOf(sh: ShipView): 0 | 1 | 2 {
+    if (sh.launch !== 2 || !navAtBerth(sh.nav)) return 0;
+    return sh.nav.gwDown ? 2 : 1;
+  }
+
+  /** Ход корабля: отсчёты с сервера и поза на момент показа (обновляется в `update`). */
+  navTrack = new NavTrack();
+  get navNow(): NavNow {
+    return this.navTrack.r;
+  }
+
+  /** Все игроки сходят на сушу (корабль у причала). */
+  private clearDeck() {
+    for (const p of this.players) if (p?.deck) p.deck = false;
+  }
+
+  /**
+   * Управление кораблём для интерфейса: null, если игрок не у корабля. Всё считается так же, как проверяет сервер (рулевое - только у штурвала,
+   * трап - с палубы у штурвала или с причала у трапа), а отказ сервера всё равно приходит текстом.
+   */
+  shipControls(): ShipControls | null {
+    const me = this.me;
+    const sh = this.ship;
+    if (!me?.online || me.hp <= 0 || sh.launch !== 2 || me.boat || me.cart) return null;
+    const nav = sh.nav;
+    const D = SHIP.nav;
+    let pos: [number, number] | null = null;
+    if (me.deck) pos = [me.lv, me.lu];
+    else if (navAtBerth(nav) && insideRects(me.x, me.y, shipDeckRects(false))) pos = worldToDeck(BERTH.x, BERTH.y, BERTH.h, me.x, me.y);
+    const R = SHIP.deck.ramp;
+    const nearRamp = navAtBerth(nav) && Math.hypot(me.x - (R.x0 + R.x1) / 2, me.y - (SHIP.berth.y0 + R.u)) <= 110;
+    if (!pos && !nearRamp) return null;
+    const nearHelm = !!pos && Math.hypot(pos[0] - D.helm.v, pos[1] - D.helm.u) <= D.helmReach;
+    const helming = nav.helm === me.slot;
+    const nv = this.navNow;
+    const helmName = nav.helm >= 0 && !helming ? (this.players[nav.helm]?.name ?? "") : "";
+    const partner = this.players.some((p) => p && p.slot !== me.slot && p.online && p.hp > 0 && (p.deck || (navAtBerth(nav) && insideRects(p.x, p.y, shipDeckRects(false)))));
+    const canDock = !nav.moored && !nav.docking && Math.hypot(nv.x - BERTH.x, nv.y - BERTH.y) <= D.dockRange;
+    return { nearHelm, helming, helmName, partner, moored: nav.moored, docking: nav.docking, anchor: nav.anchorWant, sail: nav.sailWant, gw: nav.gwWant, gwDown: nav.gwDown, canDock, nearRamp, helmFor: this.helmPass > this.lastNow };
+  }
+
+  /** Вечер прощания: на 39 главе до сбора всех сумерки держатся, чтобы сцена у причала читалась как вечер. */
+  eveningK(): number {
+    return this.chapter === 39 && !this.hasMs(MS.farewell) && this.off !== null ? 0.55 : 0;
+  }
+
+  /** Кнопки трюма, ремонта и вечера прощания: считаем так же, как проверяет сервер (близость к кораблю/причалу), отказ всё равно придёт текстом. */
+  voyageControls(): VoyageControls | null {
+    const me = this.me;
+    const ch = this.chapter;
+    if (!me?.online || me.hp <= 0 || me.boat || me.cart || ch < 37 || ch > 39 || this.ship.launch !== 2) return null;
+    const nv = this.navNow;
+    const nearShip = me.deck || Math.hypot(me.x - nv.x, me.y - nv.y) <= HOLD_REACH + SHIP.len / 2;
+    const nearBerth = me.deck || Math.hypot(me.x - BERTH.x, me.y - BERTH.y) <= FAREWELL_REACH + SHIP.len / 2;
+    const incomplete = HOLD_KEYS.some((k) => this.holdOf(k) < this.holdNeed(k));
+    const load = nearShip && incomplete;
+    const fix = ch === 38 && this.hasMs(MS.back) && !this.hasMs(MS.fix2) && nearShip;
+    const ready = ch === 39 && !this.hasMs(MS.farewell) && nearBerth;
+    if (!load && !fix && !ready) return null;
+    return { load, fix, ready, meReady: this.meReady, readyN: this.ex.r?.length ?? 0, readyTotal: this.ex.rn ?? 0 };
+  }
+
+  /** Штурвал передан напарнику: до какого момента он ждёт (локально, мс). */
+  helmPass = 0;
+
+  /** Игрок на палубе идущего корабля: рулевой стоит у штурвала. */
+  get helmsman(): number {
+    return this.ship.launch === 2 ? this.ship.nav.helm : -1;
+  }
+  hasMs(id: number): boolean {
+    return ((this.ex.ms >> id) & 1) === 1;
+  }
+  /** Начало сцены отплытия по локальным часам (null - сцены нет). */
+  finaleAt: number | null = null;
+  /** Сколько мс идёт сцена отплытия (null - не идёт). */
+  finaleElapsed(now: number): number | null {
+    return this.finaleAt === null ? null : Math.max(0, now - this.finaleAt);
+  }
+  /** Груз в трюме по коду. */
+  holdOf(code: string): number {
+    const i = (HOLD_KEYS as readonly string[]).indexOf(code);
+    return i >= 0 ? (this.ex.h?.[i] ?? 0) : 0;
+  }
+  /** Нужное количество груза с поправкой на одиночную игру. */
+  holdNeed(code: string): number {
+    return scaled(HOLD_NEEDS[code as HoldKey] ?? 0, this.solo);
+  }
+  /** Свой слот отмечен готовым к вечеру прощания. */
+  get meReady(): boolean {
+    return !!this.ex.r?.includes(this.you);
+  }
+  /** Пройден ли буй `i` испытания. */
+  buoyDone(i: number): boolean {
+    return ((this.ex.t ?? 0) >> i & 1) === 1;
+  }
+  applyEx(m: Partial<ExState> | null | undefined, now = 0) {
+    this.ex = {
+      ms: m?.ms ?? 0,
+      m: m?.m ?? 0,
+      y: Array.isArray(m?.y) ? m!.y : undefined,
+      sh: Array.isArray(m?.sh) ? m!.sh : undefined,
+      h: Array.isArray(m?.h) ? m!.h : undefined,
+      t: typeof m?.t === "number" ? m.t : undefined,
+      r: Array.isArray(m?.r) ? m!.r : undefined,
+      rn: typeof m?.rn === "number" ? m.rn : undefined,
+      fn: typeof m?.fn === "number" && m.fn >= 0 ? m.fn : undefined,
+    };
+    this.finaleAt = this.ex.fn === undefined ? null : now - this.ex.fn;
+    this.yard = parseYard(this.ex.y, now);
+    const walkKey = (sh: ShipView) => (sh.stage >= 1 && sh.launch === 0 ? 1 : 0) + this.deckModeOf(sh) * 2;
+    const keyWas = walkKey(this.ship);
+    this.ship = parseShip(this.ex.sh, now);
+    const row = this.ship.navRow;
+    if (row) {
+      // ход: у причала или стоит - точка из строки; на ходу позу ведут отсчёты `sn`
+      // поза из `ex` нужна только пока своих отсчётов нет (вход в комнату); дальше ход ведут `sn`
+      if (this.navTrack.size === 0) {
+        this.navTrack.reset(row);
+        this.navTrack.at(0);
+      }
+      if (navAtBerth(this.ship.nav)) this.clearDeck();
+    } else if (this.ship.launch !== 2) this.navTrack = new NavTrack();
+    if (keyWas !== walkKey(this.ship)) this.walk = this.walkFor(this.gateOpen);
+  }
+
+  /** Прогресс текущей партии верфи, мс базового времени (до рецепта): растёт между сообщениями сервера со скоростью бригады. */
+  yardProgress(now: number): number {
+    const head = this.yard.queue[0];
+    if (!head || !this.sites[SHIPYARD_SITE]?.built) return 0;
+    const rc = YARD_RECIPES[head.r];
+    if (!rc) return 0;
+    return Math.max(0, Math.min(rc.ms, this.yard.p + (now - this.yard.at) * this.yardRate()));
+  }
+
+  /** Скорость очереди для полосы прогресса (сервер: 1 + 0.4 * вес бригады; вес считаем по корабелам с профессией 9 в дневное время). */
+  yardRate(): number {
+    return 1 + YARD.speedPerCrew * this.crewWeight();
+  }
+
+  /** Вес бригады корабелов (днём, бодрые взрослые с профессией 9 при построенной верфи). */
+  crewWeight(): number {
+    if (!this.sites[SHIPYARD_SITE]?.built) return 0;
+    let w = 0;
+    for (const r of this.residents) if (r.job === SHIPWRIGHT_JOB && !r.kid && r.st === 0) w += JOBS[SHIPWRIGHT_JOB].weight;
+    return w;
+  }
+
   /** Зона, где сейчас стоит своя овечка (-1 - снаружи). */
   get myZone(): number {
     const p = this.me;
@@ -2174,14 +2574,15 @@ export class KingdomWorld {
     const p = this.me;
     if (!p || p.hp <= 0 || p.boat) return null;
     const here = interiorAt(p.x, p.y);
-    if (here < 0) {
-      if (p.cart || p.flying) return null;
+    if (!p.cart && !p.flying) {
+      // вход в зону: снаружи или (тайный архив) из зоны-родителя
       for (const d of INTERIORS) {
+        if ((d.parent ?? -1) !== here) continue;
         if (this.chapter < d.chapter || (d.needs === "templeOpen" && !this.templeOpen) || (d.needs === "gateOpen" && !this.secretOpen)) continue;
         if (Math.hypot(p.x - d.entrance.x, p.y - d.entrance.y) <= d.entrance.r + d.reach) return { kind: "enter", zone: d.id, point: -1 };
       }
-      return null;
     }
+    if (here < 0) return null;
     const def = INTERIORS[here];
     for (const pt of def.points) {
       if (!this.zoneOpen(here, pt.section) || this.pointSeen(here, pt.id)) continue;
@@ -2437,7 +2838,7 @@ export class KingdomWorld {
           st.level = 1;
           st.have = {};
           st.builtAt = now;
-          if (id === DOCK_SITE) this.walk = walkRects(this.chapter, true, this.gateOpen, this.zones);
+          if (id === DOCK_SITE || id === BIGPIER_SITE) this.walk = this.walkFor(this.gateOpen);
         }
         if (SITES[id]) {
           this.pushFx({ kind: "ring", x: SITES[id].x, y: SITES[id].y, vx: 0, vy: 0, born: now, life: 900 });
@@ -2501,7 +2902,7 @@ export class KingdomWorld {
           this.riverAt = now;
           this.onNote?.({ kind: "river" });
         }
-        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
+        this.walk = this.walkFor(this.gateOpen);
         if (prev > 0) for (const d of SITES) if (d.chapter > prev && d.chapter <= this.chapter) this.siteAt.set(d.id, now);
         for (const t of TERRITORIES) {
           if (t.chapter > prev && t.chapter <= this.chapter) {
@@ -2926,6 +3327,9 @@ export class KingdomWorld {
       case "Qw":
         if (Number(e[3]) >= this.weather[2]) this.weather = [Number(e[1]), Number(e[2]), Number(e[3]), Number(e[4])];
         break;
+      case "Sk":
+        this.shipBumpAt++;
+        break;
       case "Qf":
         if (Number(e[1]) > this.lightningAt) {
           this.lightningAt = Number(e[1]);
@@ -3095,7 +3499,7 @@ export class KingdomWorld {
         const section = e[2] as number;
         if (this.zones[zone] && INTERIORS[zone] && section > 0 && section < INTERIORS[zone].sections.length) {
           this.zones[zone][0] |= 1 << section;
-          this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
+          this.walk = this.walkFor(this.gateOpen);
           this.sectionAt.set(`${zone}:${section}`, now);
           const cp = INTERIORS[zone].sections[section].checkpoint;
           this.onBeastSfx?.("gateOpen", cp.x, cp.y);
@@ -3108,7 +3512,7 @@ export class KingdomWorld {
         const point = e[2] as number;
         if (this.zones[zone] && INTERIORS[zone]?.points[point]) {
           this.zones[zone][1] |= 1 << point;
-          if (INTERIORS[zone].sections.some((s) => s.gates?.some((g) => g.point === point))) this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
+          if (INTERIORS[zone].sections.some((s) => s.gates?.some((g) => g.point === point))) this.walk = this.walkFor(this.gateOpen);
           const pt = INTERIORS[zone].points[point];
           this.onBeastSfx?.("inspect", pt.x, pt.y);
           this.onNote?.({ kind: "pointSeen", zone, point });
@@ -3131,7 +3535,7 @@ export class KingdomWorld {
         if (this.secretOpen && !wasOpen) {
           this.secretFx.openAt = now;
           this.zones[SECRET.sanctum][0] |= 2;
-          this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, this.gateOpen, this.zones);
+          this.walk = this.walkFor(this.gateOpen);
           this.onBeastSfx?.("gateRumble", SECRET.gate.x, SECRET.gate.y);
           this.onNote?.({ kind: "gateOpened" });
         }
@@ -3267,7 +3671,7 @@ export class KingdomWorld {
       case "Yg":
         this.onBeastSfx?.("gateOpen", FORT.gate.x, FORT.gate.y);
         this.fort |= 2;
-        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, true, this.zones);
+        this.walk = this.walkFor(true);
         this.onNote?.({ kind: "gateOpen" });
         break;
       case "Yc":
@@ -3276,7 +3680,7 @@ export class KingdomWorld {
         break;
       case "Yv":
         this.fort |= 15;
-        this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, true, this.zones);
+        this.walk = this.walkFor(true);
         this.onNote?.({ kind: "surrender" });
         break;
       case "Zc":
@@ -3702,6 +4106,7 @@ export class KingdomWorld {
     for (let i = 0; i < this.wake.length; i++) if (now - this.wake[i].born < 1800) this.wake[wj++] = this.wake[i];
     this.wake.length = wj;
     for (let i = this.catches.length - 1; i >= 0; i--) if (now - this.catches[i].born > 1400) this.catches.splice(i, 1);
+    if (this.ship.launch === 2) this.navTrack.at(rt);
     this.updateCart(dt, rt);
     for (const p of this.players) {
       if (!p) continue;
@@ -3709,6 +4114,8 @@ export class KingdomWorld {
         const cart = this.cart;
         [p.x, p.y] = p.cart === 1 ? cartPusherPoint(this.walk, this.sites, cart.x, cart.y, cart.sang) : [cart.x, cart.y];
         p.moving = p.cart === 1 && cart.moving;
+      } else if (p.deck && this.ship.launch === 2) {
+        this.stepDeckPlayer(p, dt, rt, now);
       } else if (p.slot === this.you && p.boat > 0) {
         // в лодке: пассажир идёт за сервером, пилот ведёт лодку сам (тот же поворот и скорость, что на сервере) и мягко сверяется
         if (p.boat === 1 && p.online && p.hp > 0 && this.inputPw > 0) {
@@ -3814,6 +4221,49 @@ export class KingdomWorld {
     for (let i = 0; i < this.fx.length; i++) if (now - this.fx[i].born < this.fx[i].life) this.fx[j++] = this.fx[i];
     this.fx.length = j;
     if (this.shake.size) for (const [i, until] of this.shake) if (now > until) this.shake.delete(i);
+  }
+
+  /** Игрок на палубе идущего корабля: положение в системе корабля, мир считается от позы корабля на момент показа (никаких телепортаций и расхождений с кораблём). */
+  private stepDeckPlayer(p: PlayerView, dt: number, rt: number, now: number) {
+    const nv = this.navNow;
+    if (p.slot === this.you) {
+      const pinned = this.ship.nav.helm === p.slot;
+      if (p.online && !p.stunned && p.hp > 0 && this.inputPw > 0 && !pinned) {
+        [p.lv, p.lu] = deckStep(p.lv, p.lu, nv.h, this.inputAng, this.speed * this.inputPw * dt);
+        p.ang = this.inputAng;
+        p.moving = true;
+        if (p.srvStill && now - this.moveSince > STILL_GRACE_MS) {
+          const ex = p.slv - p.lv;
+          const ey = p.slu - p.lu;
+          if (Math.hypot(ex, ey) > PULL_DIST) {
+            const k = 1 - Math.exp(-dt * 4);
+            p.lv += ex * k;
+            p.lu += ey * k;
+          }
+        }
+      } else {
+        p.moving = false;
+        // остановились: сходимся с сервером лишь когда он сам уже стоит (его позиция иначе ещё «в дороге»)
+        if (p.srvStill) {
+          const k = 1 - Math.exp(-dt * 8);
+          p.lv += (p.slv - p.lv) * k;
+          p.lu += (p.slu - p.lu) * k;
+        }
+      }
+      if (Math.hypot(p.slv - p.lv, p.slu - p.lu) > 90) {
+        p.lv = p.slv;
+        p.lu = p.slu;
+      }
+    } else if (this.off !== null) {
+      p.dtrack.at(rt);
+      const k = 1 - Math.exp(-dt * 20);
+      p.lv += (p.dtrack.rx - p.lv) * k;
+      p.lu += (p.dtrack.ry - p.lu) * k;
+      p.moving = p.online && p.dtrack.rmoving && Math.hypot(p.dtrack.rx - p.lv, p.dtrack.ry - p.lu) > 0.2;
+    }
+    // стоящий на палубе поворачивается вместе с кораблём (иначе при повороте корабля персонаж «скользил» бы боком)
+    if (!p.moving) p.ang += nv.w * dt;
+    [p.x, p.y] = deckToWorld(nv.x, nv.y, nv.h, p.lv, p.lu);
   }
 
   /** Звук атаки зверя: рёв-предупреждение сразу, удар - когда предупреждение закончится. */

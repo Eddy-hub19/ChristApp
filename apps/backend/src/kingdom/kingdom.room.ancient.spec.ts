@@ -118,7 +118,7 @@ const allTablets = (r: KingdomRoom) => {
 describe('Древний остров: территория, геометрия, причал', () => {
   it('остров дописан в конец территорий: глава 29, большой, без моста, рядом с островом курочек и вне интерьерных зон', () => {
     expect(T12.id).toBe(12);
-    expect(TERRITORIES.length).toBe(13);
+    expect(TERRITORIES.length).toBe(14);
     expect(T12.chapter).toBe(29);
     expect(T12.bridge).toBeUndefined();
     expect(T12.rect.x1 - T12.rect.x0).toBeGreaterThanOrEqual(700);

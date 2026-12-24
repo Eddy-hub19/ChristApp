@@ -1,4 +1,5 @@
-import { ANCIENT, HEN, MOUNTAIN, LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SECRET, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
+import { baySprite } from "./kingdomBay";
+import { BAY, ANCIENT, HEN, MOUNTAIN, LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SECRET, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
 import { hipRoof } from "./kingdomBuild";
 import { mountainGround } from "./kingdomMountain";
 import { hensGround } from "./kingdomHens";
@@ -1295,6 +1296,7 @@ function earthPolished(g: CanvasRenderingContext2D, c: { ll: [number, number]; b
  * краю с проёмами под мосты. Для территории 0 - площадь у точки появления. Декор зависит от seed и номера острова.
  */
 export function islandSprite(terr: number, seed: number, homePier = false, river = false, polish = true): Layer {
+  if (terr === BAY.territory) return baySprite(seed, { tree: treeSprite, bush: bushSprite, rock: rockSprite });
   const R = TERRITORIES[terr].rect;
   const thick = 46;
   const pad = 30;
@@ -1795,7 +1797,7 @@ export function dockSprite(): Sprite {
   return { cv, ax: x, ay: y, k: 1 / SS };
 }
 
-export function pierSprite(pier: Pier): Layer {
+export function pierSprite(pier: { x: number; y0: number; y1: number; half: number; shore: number; direction: number }, berthList?: readonly { x: number; y: number }[]): Layer {
   const { x, y0, y1, half, shore, direction } = pier;
   const left = x - half, right = x + half;
   const [, sy0] = P(left, y0);
@@ -1859,7 +1861,7 @@ export function pierSprite(pier: Pier): Layer {
       g.fillRect(X - 0.8, Y - 0.8, 1.6, 1.6);
     }
   }
-  const berths = direction === 1 ? BOAT_BERTHS : FOX_BERTHS;
+  const berths = berthList ?? (direction === 1 ? BOAT_BERTHS : FOX_BERTHS);
   for (const berth of berths) {
     const wx = x + Math.sign(berth.x - x) * (half - 5);
     post(wx, berth.y, 4.6, 15, -1);

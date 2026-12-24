@@ -1,9 +1,16 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { emptyNavState } from "./kingdomNav";
+import { buildShipSprites, freeShipSprites } from "./kingdomShip";
+import { useEffect, useRef, useState } from "react";
+import KingdomPanel from "./KingdomPanel";
+import KingdomHelmBar from "./KingdomHelmBar";
+import { useTranslations } from "next-intl";
+import type { ShipControls } from "./kingdomWorld";
 import { GraphicsClock, QUALITY, type GraphicsMode } from "./kingdomGraphics";
 import { KingdomRenderer } from "./kingdomRender";
 import { islandSprite } from "./kingdomSprites";
+import { SHIP, SHIPWRIGHT_JOB } from "./kingdomMap";
 import { KingdomWorld, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import { CampaignWorldRenderer } from "./campaign/campaignWorldRenderer";
 import { cameraOf } from "./campaign/campaignConfig";
@@ -67,6 +74,9 @@ const pct = (a: number[], p: number) => (a.length ? a[Math.min(a.length - 1, Mat
 const heap = () => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null;
 
 export default function KingdomPerfHarness() {
+  const [preview, setPreview] = useState<{ world: KingdomWorld; site: number } | null>(null);
+  const [helm, setHelm] = useState<ShipControls | null>(null);
+  const tk = useTranslations("kingdom");
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     instrument();
@@ -89,6 +99,18 @@ export default function KingdomPerfHarness() {
     const fit = () => renderer.resize(window.innerWidth, window.innerHeight, Math.min(QUALITY[clock.quality].dpr, window.devicePixelRatio || 1));
     window.addEventListener("resize", fit);
 
+    let devShip = false;
+    /** Стенд длительного плавания: корабль непрерывно ходит по бухте с поворотами, день/ночь меняются. */
+    let devSail = false;
+    let sailS = { x: -480, y: 3150, h: 0.4, t: 0, last: 0, dayAt: 0, night: false };
+    let fxDay: Fixture | null = null;
+    let fxNight: Fixture | null = null;
+    const spikes: { t: number; ivl: number; dur: number; builds: number; buildMs: number; heapMB: number | null; evt: string }[] = [];
+    let lastEvt = "";
+    const longTasks: number[] = [];
+    try {
+      new PerformanceObserver((l) => { for (const e of l.getEntries()) longTasks.push(Math.round(e.duration)); }).observe({ entryTypes: ["longtask"] });
+    } catch { /* не везде есть */ }
     let camp: CampaignWorldRenderer | null = null;
     let campMode = "pan";
     let campCur = 30;
@@ -119,8 +141,56 @@ export default function KingdomPerfHarness() {
       if (!clock.due(now)) return;
       const start = performance.now();
       w.update(now);
+      if (devSail) {
+        const S = sailS;
+        const dt = S.last ? Math.min(0.1, (now - S.last) / 1000) : 0;
+        S.last = now;
+        S.t += dt;
+        if (!S.dayAt) S.dayAt = now;
+        if (now - S.dayAt > 150000 && fxDay && fxNight) {
+          S.dayAt = now;
+          S.night = !S.night;
+          const f = S.night ? fxNight : fxDay;
+          const me = world;
+          world = new KingdomWorld(f.welcome, now);
+          fixture = f;
+          snapIdx = 0;
+          t0 = now;
+          lastEvt = S.night ? "toNight" : "toDay";
+          void me;
+          return;
+        }
+        let ww = 0.16 * Math.sin((S.t / 150) * Math.PI * 2) + 0.05 * Math.sin(S.t / 7);
+        const dx = -480 - S.x, dy = 3150 - S.y;
+        if (dx * dx + dy * dy > 260 * 260) {
+          let d = Math.atan2(dy, dx) - S.h;
+          d = Math.atan2(Math.sin(d), Math.cos(d));
+          ww = 0.2 * Math.sign(d);
+        }
+        const v = 11 + 3 * Math.sin(S.t / 31);
+        S.h += ww * dt;
+        S.x += Math.cos(S.h) * v * dt;
+        S.y += Math.sin(S.h) * v * dt;
+        const row = [Math.round(S.x), Math.round(S.y), Math.round(S.h * 1000), Math.round(v * 10), Math.round(ww * 1000), 0, 100, 8, 0, 0];
+        w.ship = { stage: 8, p: 0, building: false, launch: 2, launchT: 0, launchAt: null, rate: 1, at: now, nav: emptyNavState(), navRow: row };
+        w.ship.nav.moored = false;
+        w.navTrack.reset(row);
+        w.navTrack.at(0);
+        if (w.me) { w.me.x = S.x; w.me.y = S.y; w.me.online = false; }
+      } else if (devShip) {
+        w.ship = { stage: 8, p: 0, building: false, launch: 2, launchT: 0, launchAt: null, rate: 1, at: now, nav: emptyNavState(), navRow: null };
+        if (w.me) {
+          w.me.x = -225 + Math.sin(now / 1500) * 12;
+          w.me.y = 2810 + Math.cos(now / 1500) * 30;
+        }
+      }
+      const b0 = renderer.shipBuilds;
       renderer.draw(w, now, { hint: true, dark: false, quality: QUALITY[clock.quality], flashes: true });
       const dur = performance.now() - start;
+      if (running && lastNow && (now - lastNow > 25 || dur > 12)) {
+        spikes.push({ t: Math.round(now), ivl: Math.round(now - lastNow), dur: +dur.toFixed(1), builds: renderer.shipBuilds - b0, buildMs: +renderer.shipBuildMs.toFixed(0), heapMB: heap() ? +(heap()! / 1048576).toFixed(0) : null, evt: lastEvt });
+      }
+      lastEvt = "";
       if (running) {
         cpu.push(dur);
         if (lastNow) ivl.push(now - lastNow);
@@ -135,7 +205,17 @@ export default function KingdomPerfHarness() {
     };
 
     const api = {
-      async load(scene: string, m: GraphicsMode = "high") {
+      async load(sceneArg: string, m: GraphicsMode = "high") {
+        // «bay-day+ship»: сцена бухты с готовым кораблём у причала, восемь персонажей и овечка на палубе, паруса и якорь работают
+        const [scene, extra] = sceneArg.split("+");
+        devSail = extra === "sail";
+        devShip = extra === "ship" || devSail;
+        if (devSail) {
+          fxDay = (await (await fetch(`/kingdom-bench/bay-day.json`)).json()) as Fixture;
+          fxNight = (await (await fetch(`/kingdom-bench/bay-night.json`)).json()) as Fixture;
+          sailS = { x: -480, y: 3150, h: 0.4, t: 0, last: 0, dayAt: 0, night: false };
+        }
+        renderer.devDeckChars = devShip ? 8 : 0;
         const res = await fetch(`/kingdom-bench/${scene}.json`);
         fixture = (await res.json()) as Fixture;
         mode = m;
@@ -146,6 +226,11 @@ export default function KingdomPerfHarness() {
         t0 = performance.now();
         cancelAnimationFrame(raf);
         raf = requestAnimationFrame(loop);
+      },
+      /** Диагностика длительного плавания: выбросы кадров, длинные задачи, счётчики сборок спрайтов и кэш. */
+      sailStats() {
+        const st = renderer.performanceStats();
+        return { spikes: spikes.splice(0), longTasks: longTasks.splice(0), shipBuilds: renderer.shipBuilds, syncBuilds: renderer.shipSyncBuilds, rebuilds: renderer.shipRebuilds, shipBuildMs: renderer.shipBuildMs, cacheMiB: st.cacheBytes / 1048576, shipCache: renderer.shipCacheInfo(), heapMB: heap() ? heap()! / 1048576 : null };
       },
       async loadCampaign(cur: number, m: GraphicsMode, cmode: string) {
         cancelAnimationFrame(raf);
@@ -158,7 +243,7 @@ export default function KingdomPerfHarness() {
         raf = requestAnimationFrame(loop);
       },
       /** Детерминированный кадр для попиксельного сравнения версий: фиксированное время, фиксированный Math.random. */
-      async capture(scene: string, frames = 40, opts: { zoom?: number; dark?: boolean; focus?: { x: number; y: number } } = {}): Promise<string> {
+      async capture(scene: string, frames = 40, opts: { zoom?: number; dark?: boolean; focus?: { x: number; y: number }; ghost?: boolean; ship?: { stage: number; building?: boolean; launch?: 0 | 1 | 2; lk?: number; chars?: number; me?: boolean; anchor?: number; nav?: { x: number; y: number; h: number; v: number; w?: number; sK?: number; aK?: number; gK?: number; moored?: boolean; docking?: boolean; helm?: number } } } = {}): Promise<string> {
         const res = await fetch(`/kingdom-bench/${scene}.json`);
         const fx = (await res.json()) as Fixture;
         const realRandom = Math.random;
@@ -168,24 +253,78 @@ export default function KingdomPerfHarness() {
         const q = QUALITY.high;
         renderer.resize(window.innerWidth, window.innerHeight, 2);
         if (opts.zoom) (renderer as unknown as { zoom: number }).zoom = opts.zoom;
+        renderer.devGhostShip = !!opts.ghost;
+        renderer.devDeckChars = opts.ship?.chars ?? 0;
+        renderer.devAnchorK = opts.ship?.anchor ?? null;
         const T0 = 100000;
         const w = new KingdomWorld(fx.welcome, T0);
+        // ход корабля: конечная поза задана, начало восстанавливается обратным интегрированием (чтобы след за кормой был настоящим)
+        const nvo = opts.ship?.nav;
+        const nvS = nvo ? { x: nvo.x, y: nvo.y, h: nvo.h } : null;
+        if (nvo && nvS) {
+          const total = frames * 6 * 16.6667 / 1000;
+          nvS.h -= (nvo.w ?? 0) * total;
+          nvS.x -= Math.cos(nvo.h - (nvo.w ?? 0) * total / 2) * nvo.v * total;
+          nvS.y -= Math.sin(nvo.h - (nvo.w ?? 0) * total / 2) * nvo.v * total;
+        }
         for (let i = 0; i < frames; i++) {
           const now = T0 + i * 100;
           if (fx.snaps[i]) w.applySnapshot(fx.snaps[i], now);
           for (let k = 0; k < 6; k++) {
             const t = now + k * 16.6667;
             w.update(t);
+            if (opts.ship?.building && w.residents.some((r) => r.job === SHIPWRIGHT_JOB && r.st !== 0)) {
+              for (const r of w.residents) if (r.job === SHIPWRIGHT_JOB) r.st = 0;
+              w.residents = w.residents.filter((r) => r.job === SHIPWRIGHT_JOB);
+              w.residentsRev++;
+            }
+            if (opts.ship) w.ship = { stage: opts.ship.stage, p: 0, building: !!opts.ship.building, launch: opts.ship.launch ?? 0, launchT: 0, launchAt: opts.ship.launch === 1 ? t - (opts.ship.lk ?? 0) * SHIP.launchMs : null, rate: 1, at: t, nav: emptyNavState(), navRow: null };
+            if (nvo && nvS) {
+              const dts = 16.6667 / 1000;
+              nvS.h += (nvo.w ?? 0) * dts;
+              nvS.x += Math.cos(nvS.h) * nvo.v * dts;
+              nvS.y += Math.sin(nvS.h) * nvo.v * dts;
+              const flags = (nvo.moored ? 1 : 0) | (nvo.docking ? 2 : 0) | (nvo.sK === 0 ? 0 : 8) | (nvo.aK ? 4 : 0) | ((nvo.gK ?? 0) > 0 ? 16 : 0) | ((nvo.gK ?? 0) >= 1 ? 32 : 0);
+              const row = [Math.round(nvS.x), Math.round(nvS.y), Math.round(nvS.h * 1000), Math.round(nvo.v * 10), Math.round((nvo.w ?? 0) * 1000), Math.round((nvo.aK ?? 0) * 100), Math.round((nvo.sK ?? 1) * 100), flags, (nvo.helm ?? -1) + 1, Math.round((nvo.gK ?? 0) * 100)];
+              w.ship = { ...w.ship, launch: 2, nav: emptyNavState(), navRow: row };
+              w.ship.nav.moored = !!nvo.moored;
+              w.ship.nav.docking = !!nvo.docking;
+              w.ship.nav.gwDown = (nvo.gK ?? 0) >= 1;
+              w.navTrack.reset(row);
+              w.navTrack.at(0);
+            }
             if (opts.focus && w.me) {
               if (i === 0 && k === 0) (renderer as unknown as { cam: { init: boolean } }).cam.init = false;
               w.me.x = opts.focus.x;
               w.me.y = opts.focus.y;
+              if (opts.ship && !opts.ship.me) w.me.online = false;
             }
             renderer.draw(w, t, { hint: true, dark: !!opts.dark, quality: q, flashes: false });
           }
         }
         Math.random = realRandom;
         return cv.toDataURL("image/png");
+      },
+      /** Лист поворотов корабля: base + каюта + оснастка каждого номера на фоне воды (проверка геометрии и сортировки). */
+      shipSheet(idxs: number[], cols = 4, sc = 0.55, bare = false): { url: string; ms: number[] } {
+        const ms: number[] = [];
+        const sprs = idxs.map((i) => { const t = performance.now(); const sp = buildShipSprites(8, true, i); ms.push(performance.now() - t); return sp; });
+        const b0 = sprs[0].base;
+        const cw = Math.ceil(b0.cv.width * sc), ch = Math.ceil(b0.cv.height * sc);
+        const c = document.createElement("canvas");
+        c.width = cw * cols; c.height = ch * Math.ceil(idxs.length / cols);
+        const g = c.getContext("2d")!;
+        g.fillStyle = "#3b8fcf"; g.fillRect(0, 0, c.width, c.height);
+        sprs.forEach((sp, n) => {
+          const ox = (n % cols) * cw, oy = Math.floor(n / cols) * ch;
+          g.drawImage(sp.base.cv, ox, oy, cw, ch);
+          if (sp.cab) g.drawImage(sp.cab.cv, ox + (b0.ax - sp.cab.ax) * sc, oy + (b0.ay - sp.cab.ay) * sc, sp.cab.cv.width * sc, sp.cab.cv.height * sc);
+          if (sp.rail) g.drawImage(sp.rail.cv, ox + (b0.ax - sp.rail.ax) * sc, oy + (b0.ay - sp.rail.ay) * sc, sp.rail.cv.width * sc, sp.rail.cv.height * sc);
+          g.drawImage((bare ? sp.rigBare() : sp.rig).cv, ox, oy, cw, ch);
+          g.fillStyle = "#fff"; g.font = "14px sans-serif"; g.fillText(String(idxs[n]), ox + 6, oy + 16);
+        });
+        sprs.forEach(freeShipSprites);
+        return { url: c.toDataURL("image/png"), ms };
       },
       /** Спрайт одного острова отдельно на фоне цвета воды (для проверки граней). */
       island(t: number, river = true): string {
@@ -264,6 +403,29 @@ export default function KingdomPerfHarness() {
           canvasesCreated, pixelsCreated, heapStart: h0, heapEnd: heap(), heapMax: hMax || null, objects, cacheMiB,
         };
       },
+      /** Панель здания поверх сцены (проверка интерфейсов верфи и склада): мир из фикстуры с заданными глава, склад, верфь и корабль. */
+      async showPanel(scene: string, site: number, over: { unbuilt?: number[]; chapter?: number; store?: Record<string, number>; yard?: { ready?: number[]; depot?: number[]; queue?: { r: number; n: number }[]; p?: number }; ship?: { stage: number; building?: boolean; launch?: 0 | 1 | 2; p?: number; rate?: number } } = {}) {
+        const res = await fetch(`/kingdom-bench/${scene}.json`);
+        const fx = (await res.json()) as Fixture;
+        const t = performance.now();
+        const w = new KingdomWorld(fx.welcome, t);
+        for (let i = 0; i < 40; i++) {
+          if (fx.snaps[i]) w.applySnapshot(fx.snaps[i], t);
+          w.update(t);
+        }
+        if (over.chapter) w.chapter = over.chapter;
+        for (const id of over.unbuilt ?? []) w.sites[id].built = false;
+        if (over.store) Object.assign(w.store, over.store);
+        const y = over.yard;
+        if (y) w.yard = { p: y.p ?? 0, ready: y.ready ?? [0, 0, 0, 0], depot: y.depot ?? [0, 0, 0, 0], queue: y.queue ?? [], at: t };
+        const o = over.ship;
+        if (o) w.ship = { stage: o.stage, p: o.p ?? 0, building: !!o.building, launch: o.launch ?? 0, launchT: 0, launchAt: null, rate: o.rate ?? 1, at: t, nav: emptyNavState(), navRow: null };
+        setPreview({ world: w, site });
+        await new Promise((r) => setTimeout(r, 700));
+      },
+      hidePanel() { setPreview(null); },
+      /** Кнопки управления кораблём поверх сцены (проверка HUD на телефоне и на десктопе). */
+      async showHelm(c: ShipControls | null) { setHelm(c); await new Promise((r) => setTimeout(r, 300)); },
       dispose() { cancelAnimationFrame(raf); renderer.dispose(); camp?.dispose(); camp = null; world = null; fixture = null; },
     };
     (window as unknown as { __perf: typeof api }).__perf = api;
@@ -274,5 +436,11 @@ export default function KingdomPerfHarness() {
       camp?.dispose();
     };
   }, []);
-  return <canvas ref={ref} style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", display: "block" }} />;
+  return (
+    <>
+      <canvas ref={ref} style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", display: "block" }} />
+      {helm ? <div style={{ position: "fixed", right: 12, bottom: 12, zIndex: 5 }}><KingdomHelmBar ship={helm} t={tk as never} onShip={() => {}} /></div> : null}
+      {preview ? <KingdomPanel world={preview.world} site={preview.site} onUse={() => {}} stash={{} as never} onClose={() => setPreview(null)} /> : null}
+    </>
+  );
 }

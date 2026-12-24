@@ -93,7 +93,21 @@ export const CHAPTER_PLACES: readonly ChapterPlace[] = [
   p(30, [4830, 1530], { via: ANCIENT_ROAD.slice(4, 7), cam: { focus: [4830, 1450], zoom: 1.0 }, scene: "temple", boss: { kind: "guardian", at: [8790, 1075], scene: "temple" } }),
 ];
 
-export const placeOf = (chapter: number): ChapterPlace | undefined => CHAPTER_PLACES[chapter - 1];
+/** Места глав новых блоков: регистрируются, когда ленивый модуль блока загружен (сервер открыл блок). */
+const EXTRA_PLACES = new Map<number, ChapterPlace>();
+const EXTRA_NODES = new Map<number, MapNode>();
+export const placeOf = (chapter: number): ChapterPlace | undefined => CHAPTER_PLACES[chapter - 1] ?? EXTRA_PLACES.get(chapter);
+/** Подписчики на изменение мест (кэши маршрутов сбрасываются). */
+const placeListeners: (() => void)[] = [];
+export const onPlacesChange = (fn: () => void) => void placeListeners.push(fn);
+export function registerPlaces(list: readonly ChapterPlace[]) {
+  for (const pl of list) {
+    if (pl.chapter <= CHAPTER_PLACES.length) continue; // блок 1 - в бандле, не переопределяется
+    EXTRA_PLACES.set(pl.chapter, pl);
+    EXTRA_NODES.delete(pl.chapter);
+  }
+  for (const fn of placeListeners) fn();
+}
 
 export interface MapNode {
   chapter: number;
@@ -120,7 +134,18 @@ export const MAP_NODES: readonly MapNode[] = CHAPTER_PLACES.map((pl) => {
   return { chapter: pl.chapter, territory: terr, gx, gy, water: !!pl.water, ...iso(gx, gy) };
 });
 
-export const nodeOf = (chapter: number): MapNode | undefined => MAP_NODES[chapter - 1];
+export const nodeOf = (chapter: number): MapNode | undefined => {
+  const base = MAP_NODES[chapter - 1];
+  if (base) return base;
+  const hit = EXTRA_NODES.get(chapter);
+  if (hit) return hit;
+  const pl = EXTRA_PLACES.get(chapter);
+  if (!pl) return undefined;
+  const [gx, gy] = pl.at;
+  const n: MapNode = { chapter, territory: pl.territory ?? territoryAtG(gx, gy), gx, gy, water: !!pl.water, ...iso(gx, gy) };
+  EXTRA_NODES.set(chapter, n);
+  return n;
+};
 
 /** Масштаб «рассмотреть территорию» по умолчанию. */
 export const DETAIL_ZOOM = 1.1;

@@ -1,0 +1,306 @@
+/**
+ * Экспедиция (глава 10): сюжетные вехи, карта неизведанных земель и дальше верфь, корабль, трюм, отряд.
+ * Всё состояние королевства-экспедиции лежит здесь и сохраняется одним необязательным полем `ex` (старые сохранения читаются без него).
+ * Комната отдаёт сюда действия игроков и спрашивает цели; класс сам проверяет всё, что касается главы 10.
+ */
+import { BAY_SITE, FAREWELL_REACH, FINALE_MS, HOLD_KEYS, HOLD_NEEDS, HOLD_REACH, KIT_COST, MED_CODES, MENTIONS_MASK, MS, PORT_SITES, TOWNHALL_REACH, TRIAL, type HoldKey } from './kingdom.block2';
+import { DIALOG_FAREWELL, DIALOG_HORIZON, SITES, TOWNHALL_SITE } from './kingdom.config';
+
+/** Маска четырёх буёв. */
+const TRIAL_MASK = (1 << TRIAL.buoys.length) - 1;
+
+export type ExResult = 'ok' | 'bad' | 'far' | 'locked' | 'poor' | 'cap';
+
+/** Что нужно знать об окружающем королевстве. */
+export interface ExHost {
+  chapter: number;
+  /** Позиция игрока (в сети) или undefined. */
+  posOf(uid: string): { x: number; y: number } | undefined;
+  townhallBuilt(): boolean;
+  /** Состояние изменилось: сохранить и разослать. */
+  touch(): void;
+  /** Одиночная игра: цифры припасов уменьшаются (`scaled`). */
+  scaled(n: number): number;
+  /** Сколько единиц кода лежит на общем складе. */
+  stockOf(code: string): number;
+  /** Забрать со склада до `n` единиц кодов `codes` (самые простые первыми); сколько взято. Еда: `food`. */
+  takeStock(codes: readonly string[] | 'food', n: number): number;
+  /** Игрок на палубе или не дальше `reach` от корабля. */
+  nearShip(uid: string, reach: number): boolean;
+  /** Игрок у причала или на палубе: не дальше `reach` от места швартовки. */
+  nearBerth(uid: string, reach: number): boolean;
+  /** Слот игрока. */
+  slotOf(uid: string): number;
+  /** Слоты и uid онлайн-игроков, которые участвуют в сцене (живые, онлайн). */
+  presentUids(): string[];
+  /** Сюжетный диалог (один раз для королевства). */
+  story(id: number): void;
+  /** Вернуть корабль к причалу после выхода за горизонт. */
+  shipHome(): void;
+  /** Остановить управление кораблём (начало сцены): штурвал свободен. */
+  freezeShip(): void;
+}
+
+export interface PersistedEx {
+  /** Биты сюжетных вех (MS). */
+  ms?: number;
+  /** Найденные упоминания островов (маска 0..2). */
+  m?: number;
+  /** Трюм: еда, вода, лекарства, ремнаборы. */
+  h?: number[];
+  /** Пройденные буи первого плавания (маска). */
+  t?: number;
+  /** Сцена отплытия идёт (сколько мс прошло) - после перезапуска сервера начинается заново. */
+  f?: number;
+}
+
+/** Что уходит клиенту (одинаково для обоих игроков). */
+export interface ExView {
+  ms: number;
+  m: number;
+  /** Трюм по `HOLD_KEYS`. */
+  h?: number[];
+  /** Пройденные буи (маска). */
+  t?: number;
+  /** Вечер прощания: слоты игроков, которые уже готовы, и сколько игроков сейчас в игре. */
+  r?: number[];
+  rn?: number;
+  /** Сцена отплытия: сколько мс уже идёт (или отсутствует). */
+  fn?: number;
+}
+
+export class Expedition {
+  ms = 0;
+  mentions = 0;
+  hold: number[] = HOLD_KEYS.map(() => 0);
+  trial = 0;
+  /** Сцена отплытия: прошло мс или -1. */
+  fin = -1;
+  private ready = new Set<string>();
+
+  constructor(private readonly host: ExHost) {}
+
+  static restore(host: ExHost, p?: PersistedEx): Expedition {
+    const e = new Expedition(host);
+    if (!p) return e;
+    e.ms = Number.isInteger(p.ms) ? Math.max(0, p.ms!) & 0xffff : 0;
+    e.mentions = Number.isInteger(p.m) ? Math.max(0, p.m!) & MENTIONS_MASK : 0;
+    if (Array.isArray(p.h)) e.hold = HOLD_KEYS.map((_, i) => (Number.isInteger(p.h![i]) ? Math.max(0, Math.min(9999, p.h![i])) : 0));
+    e.trial = Number.isInteger(p.t) ? Math.max(0, p.t!) & TRIAL_MASK : 0;
+    // сцена, прерванная перезапуском, проигрывается заново, пока веха отплытия не поставлена
+    e.fin = p.f !== undefined && !e.has(MS.voyage) && e.has(MS.gate) ? 0 : -1;
+    return e;
+  }
+
+  touched(): boolean {
+    return this.ms !== 0 || this.mentions !== 0 || this.hold.some((n) => n > 0) || this.trial !== 0;
+  }
+
+  serialize(): PersistedEx | undefined {
+    if (!this.touched()) return undefined;
+    return { ms: this.ms || undefined, m: this.mentions || undefined, h: this.hold.some((n) => n > 0) ? [...this.hold] : undefined, t: this.trial || undefined, f: this.fin >= 0 ? 1 : undefined };
+  }
+
+  view(): ExView {
+    const v: ExView = { ms: this.ms, m: this.mentions };
+    if (this.host.chapter >= 37 || this.hold.some((n) => n > 0)) v.h = [...this.hold];
+    if (this.host.chapter >= 38) v.t = this.trial;
+    if (this.host.chapter >= 39 && !this.has(MS.farewell)) {
+      v.r = [...this.ready].map((u) => this.host.slotOf(u));
+      v.rn = this.host.presentUids().length;
+    }
+    if (this.fin >= 0) v.fn = Math.round(this.fin);
+    return v;
+  }
+
+  /** Нужное количество в трюме. */
+  holdNeed(i: number): number {
+    return this.host.scaled(HOLD_NEEDS[HOLD_KEYS[i]]);
+  }
+
+  /** Лежит в трюме по ключу (`f|q|m|k`). */
+  holdOf(key: string): number {
+    const i = HOLD_KEYS.indexOf(key as HoldKey);
+    return i < 0 ? 0 : this.hold[i];
+  }
+
+  finaleOn(): boolean {
+    return this.fin >= 0;
+  }
+
+  /** Игрок взял штурвал в главе 38. */
+  onHelm() {
+    if (this.host.chapter >= 38) this.set(MS.helm);
+  }
+
+  /** Ход корабля за тик: буи первого плавания, возвращение к причалу, ворота горизонта. */
+  onShip(x: number, y: number, moored: boolean, docking: boolean) {
+    const ch = this.host.chapter;
+    if (ch >= 38 && this.has(MS.helm) && !this.has(MS.trial) && !moored) {
+      let m = this.trial;
+      TRIAL.buoys.forEach((b, i) => {
+        if (Math.hypot(x - b.x, y - b.y) <= TRIAL.r) m |= 1 << i;
+      });
+      if (m !== this.trial) {
+        this.trial = m;
+        if (m === TRIAL_MASK) this.ms |= 1 << MS.trial;
+        this.host.touch();
+      }
+    }
+    if (ch >= 38 && this.has(MS.trial) && !this.has(MS.back) && moored && !docking) this.set(MS.back);
+    if (ch >= 40 && this.has(MS.farewell) && !this.has(MS.gate) && !moored && !docking && Math.hypot(x - TRIAL.gate.x, y - TRIAL.gate.y) <= TRIAL.gate.r) {
+      this.ms |= 1 << MS.gate;
+      this.fin = 0;
+      this.host.freezeShip();
+      this.host.touch();
+    }
+  }
+
+  /** Время сцены отплытия: по окончании корабль возвращается к причалу, веха и награда. */
+  step(dtMs: number) {
+    if (this.fin < 0) return;
+    this.fin += dtMs;
+    if (this.fin >= FINALE_MS) {
+      this.fin = -1;
+      this.ms |= 1 << MS.voyage;
+      this.host.shipHome();
+      this.host.story(DIALOG_HORIZON);
+      this.host.touch();
+    }
+  }
+
+  /** Игрок вышел из игры: его готовность к вечеру прощания снимается. */
+  onOffline(uid: string) {
+    if (this.ready.delete(uid)) this.host.touch();
+  }
+
+  has(id: number): boolean {
+    return ((this.ms >> id) & 1) === 1;
+  }
+
+  /** Поставить веху (идемпотентно). */
+  set(id: number): boolean {
+    if (this.has(id)) return false;
+    this.ms |= 1 << id;
+    this.host.touch();
+    return true;
+  }
+
+  /** Игрок вошёл в храм в главе 31 («Вернуться в древний храм»). */
+  onZoneEnter(zone: number) {
+    if (zone === 1 && this.host.chapter >= 31) this.set(MS.temple);
+  }
+
+  /** Осмотрена точка тайного архива: сундук отдаёт карту. */
+  onArchivePoint(kind: string) {
+    if (kind === 'chest' && this.host.chapter >= 31) this.set(MS.mapFound);
+  }
+
+  private nearTownhall(uid: string): boolean {
+    const p = this.host.posOf(uid);
+    const s = SITES[TOWNHALL_SITE];
+    return !!p && Math.hypot(p.x - s.x, p.y - s.y) <= TOWNHALL_REACH;
+  }
+
+  /**
+   * Действия главы 10 (одно общее сообщение клиента). Все проверки здесь: глава, предыдущие вехи, расстояние.
+   * 10.1-10.2: `give` (сдать карту в ратуше), `study`, `mark` (упоминание 0..2), `site` (место порта 0..2), `plan`.
+   */
+  act(uid: string, op: unknown, arg?: unknown): ExResult {
+    const ch = this.host.chapter;
+    const n = typeof arg === 'number' && Number.isInteger(arg) ? arg : -1;
+    switch (op) {
+      case 'give':
+        if (ch < 31 || !this.has(MS.mapFound)) return 'locked';
+        if (this.has(MS.mapGiven)) return 'ok';
+        if (!this.host.townhallBuilt() || !this.nearTownhall(uid)) return 'far';
+        this.set(MS.mapGiven);
+        return 'ok';
+      case 'study':
+        if (ch < 32 || !this.has(MS.mapGiven)) return 'locked';
+        if (!this.host.townhallBuilt() || !this.nearTownhall(uid)) return 'far';
+        this.set(MS.studied);
+        return 'ok';
+      case 'mark': {
+        if (ch < 32 || !this.has(MS.studied)) return 'locked';
+        if (n < 0 || n >= 3) return 'bad';
+        if (this.has(MS.mentions) || (this.mentions >> n) & 1) return 'ok';
+        this.mentions |= 1 << n;
+        if (this.mentions === MENTIONS_MASK) this.ms |= 1 << MS.mentions;
+        this.host.touch();
+        return 'ok';
+      }
+      case 'site':
+        if (ch < 32 || !this.has(MS.mentions)) return 'locked';
+        if (n < 0 || n >= PORT_SITES) return 'bad';
+        // на карте три берега, подходит только бухта: остальные мелкие или скалистые
+        if (n !== BAY_SITE) return 'poor';
+        this.set(MS.site);
+        return 'ok';
+      case 'plan':
+        if (ch < 32 || !this.has(MS.site)) return 'locked';
+        this.set(MS.plan);
+        return 'ok';
+      case 'load': {
+        // 10.7: грузим припасы со склада в трюм (всё, что нужно и есть), у корабля
+        if (ch < 37) return 'locked';
+        if (!this.host.nearShip(uid, HOLD_REACH)) return 'far';
+        let moved = 0;
+        let lacking = false;
+        HOLD_KEYS.forEach((k, i) => {
+          const want = this.holdNeed(i) - this.hold[i];
+          if (want <= 0) return;
+          let got = 0;
+          if (k === 'f') got = this.host.takeStock('food', want);
+          else if (k === 'q') got = this.host.takeStock(['q'], want);
+          else if (k === 'm') got = this.host.takeStock(MED_CODES, want);
+          else {
+            // ремнабор: дерево и железо со склада
+            const n = Math.min(want, Math.floor(this.host.stockOf('w') / KIT_COST.w), Math.floor(this.host.stockOf('i') / KIT_COST.i));
+            if (n > 0) {
+              this.host.takeStock(['w'], n * KIT_COST.w);
+              this.host.takeStock(['i'], n * KIT_COST.i);
+              got = n;
+            }
+          }
+          this.hold[i] += got;
+          moved += got;
+          if (got < want) lacking = true;
+        });
+        if (moved > 0) this.host.touch();
+        return moved > 0 || !lacking ? 'ok' : 'poor';
+      }
+      case 'fix': {
+        // 10.8: два повреждения после первого плавания, по ремнабору на каждое
+        if (ch < 38 || !this.has(MS.back)) return 'locked';
+        if (!this.host.nearShip(uid, HOLD_REACH)) return 'far';
+        if (this.has(MS.fix2)) return 'ok';
+        const ki = HOLD_KEYS.indexOf('k');
+        if (this.hold[ki] <= 0) return 'poor';
+        this.hold[ki]--;
+        if (this.has(MS.fix1)) this.ms |= 1 << MS.fix2;
+        else this.ms |= 1 << MS.fix1;
+        this.host.touch();
+        return 'ok';
+      }
+      case 'ready': {
+        // 10.9: вечер прощания начинается, когда готовы все, кто сейчас в игре
+        if (ch < 39) return 'locked';
+        if (this.has(MS.farewell)) return 'ok';
+        if (!this.host.nearBerth(uid, FAREWELL_REACH)) return 'far';
+        for (let i = 0; i < 3; i++) if (this.hold[i] < this.holdNeed(i)) return 'poor';
+        this.ready.add(uid);
+        const present = this.host.presentUids();
+        if (present.length > 0 && present.every((u) => this.ready.has(u))) {
+          this.ms |= 1 << MS.farewell;
+          this.ready.clear();
+          this.host.story(DIALOG_FAREWELL);
+        }
+        this.host.touch();
+        return 'ok';
+      }
+      default:
+        return 'bad';
+    }
+  }
+}

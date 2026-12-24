@@ -6,8 +6,8 @@
  * Чистая математика без DOM; результат кэшируется и покрыт тестами. Для новых глав ничего менять не нужно: достаточно записи в CHAPTER_PLACES.
  */
 import { LANDINGS, PIER, FOX_PIER, SITES, SOLID_RADIUS, TERRITORIES, landingGeom } from "../kingdomMap";
-import { ARCS } from "./campaignArcs";
-import { BRIDGE_CROSSINGS, CHAPTER_PLACES, SEA_LINKS, iso, placeOf, type G, type Pt } from "./campaignConfig";
+import type { Arc } from "./campaignArcs";
+import { BRIDGE_CROSSINGS, CHAPTER_PLACES, SEA_LINKS, iso, onPlacesChange, placeOf, type G, type Pt } from "./campaignConfig";
 
 export type PartKind = "land" | "sea";
 
@@ -276,7 +276,7 @@ function shortest(from: string, to: string): { v: string; e: Edge | null }[] {
 const vertexOf = (chapter: number): string => {
   const pl = placeOf(chapter)!;
   if (pl.water) return water(chapter);
-  const n = CHAPTER_PLACES[chapter - 1];
+  const n = pl;
   const t = TERRITORIES.find((x) => n.at[0] >= x.rect.x0 && n.at[0] <= x.rect.x1 && n.at[1] >= x.rect.y0 && n.at[1] <= x.rect.y1);
   return isl(t ? t.id : 0);
 };
@@ -338,22 +338,28 @@ export function routeSegments(): readonly RouteSegment[] {
   return routeCache;
 }
 
-let arcCache: RouteSegment[] | null = null;
+let arcCache: { key: string; segs: RouteSegment[] } | null = null;
+onPlacesChange(() => {
+  arcCache = null;
+});
 /**
  * Маршрут для показа на карте: одна дорога на каждый переход между соседними большими главами (от места одной до места следующей).
  * Золотой он становится, когда большая глава, из которой выходит, пройдена (`from` = её последняя подглава).
  * Игровой мир, расчёт мест без деревьев и движение овечки идут по `routeSegments` (подглава за подглавой) и не меняются.
  */
-export function arcRouteSegments(): readonly RouteSegment[] {
-  if (!arcCache) {
-    arcCache = [];
-    for (let i = 0; i + 1 < ARCS.length; i++) {
-      const a = ARCS[i];
-      const seg = routeBetween(a.anchor, ARCS[i + 1].anchor);
-      arcCache.push({ ...seg, id: `arc-${a.n}`, from: a.to });
-    }
+export function arcRouteSegments(arcs: readonly Arc[]): readonly RouteSegment[] {
+  // дороги строятся только между доступными большими главами, у которых известны места (блок мог ещё не загрузиться)
+  const usable = arcs.filter((a) => !!placeOf(a.anchor));
+  const key = usable.map((a) => a.n).join(",");
+  if (arcCache?.key === key) return arcCache.segs;
+  const segs: RouteSegment[] = [];
+  for (let i = 0; i + 1 < usable.length; i++) {
+    const a = usable[i];
+    const seg = routeBetween(a.anchor, usable[i + 1].anchor);
+    segs.push({ ...seg, id: `arc-${a.n}`, from: a.to });
   }
-  return arcCache;
+  arcCache = { key, segs };
+  return segs;
 }
 
 /** Точка на отрезке по доле длины (для движения овечек вдоль дороги). */

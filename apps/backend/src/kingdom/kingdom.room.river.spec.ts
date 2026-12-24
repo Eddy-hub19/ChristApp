@@ -413,6 +413,7 @@ describe('лодка', () => {
     expect(KingdomRoom.restore(migrated).serialize().boats).toEqual(migrated.boats);
 
     put(room, 'a', 300, 300);
+    expect(room.callBoats('a')).toBe('ok');
     run(room, 40_000, () => {
       for (const boat of room.boats) expect(boatPositionClear(boat.x, boat.y, obstacles, 18)).toBe(true);
     });

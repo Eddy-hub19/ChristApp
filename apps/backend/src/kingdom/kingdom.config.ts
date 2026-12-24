@@ -103,7 +103,7 @@ export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory' | 'apothecary' | 'smelter' | 'townhall';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory' | 'apothecary' | 'smelter' | 'townhall' | 'bigpier' | 'shipyard' | 'shipstore';
 
 export interface SiteDef {
   id: number;
@@ -155,7 +155,14 @@ export const SITES: readonly SiteDef[] = [
   { id: 19, type: 'townhall', x: 860, y: 1170, cost: { wood: 500, stone: 350, iron: 150 }, extra: { l: 50 }, chapter: 26, territory: 0 },
   /** Плавильня (глава 27): на востоке главного острова между огородом и рынком; строится со склада, как ратуша. */
   { id: 20, type: 'smelter', x: 1330, y: 1050, cost: { wood: 180, stone: 250, iron: 80 }, chapter: 27, territory: 0 },
+  /** Глава 10 «За горизонтом», бухта (территория 13, с главы 33). Все три строятся со склада. Цены общие для кооператива, соло считается через `scaled`. */
+  { id: 21, type: 'bigpier', x: -230, y: 2420, cost: { wood: 100, stone: 60 }, chapter: 33, territory: 13 },
+  { id: 22, type: 'shipyard', x: -610, y: 2250, cost: { wood: 160, stone: 100, iron: 30 }, chapter: 33, territory: 13 },
+  { id: 23, type: 'shipstore', x: -120, y: 2200, cost: { wood: 60, stone: 40 }, chapter: 33, territory: 13 },
 ];
+export const BIGPIER_SITE = 21;
+export const SHIPYARD_SITE = 22;
+export const SHIPSTORE_SITE = 23;
 /** Оружейная (после главы 23): общий склад щитов, луков и стрел королевства; стоит рядом с кузницей на её острове. */
 export const ARMORY_SITE = 17;
 export const ARMORY = { maxBows: 12, maxShields: 12, maxArrows: 200 } as const;
@@ -174,7 +181,7 @@ export const MAX_LEVEL = 3;
 export const STORAGE_MAX_LEVEL = 5;
 /** Огород улучшается до 4 уровня: каждый уровень добавляет грядки (см. `GARDEN_LEVELS`). */
 export const GARDEN_MAX_LEVEL = 4;
-export const maxLevelOf = (type: BuildingType): number => (type === 'garden' ? GARDEN_MAX_LEVEL : type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' || type === 'smelter' ? 1 : MAX_LEVEL);
+export const maxLevelOf = (type: BuildingType): number => (type === 'garden' ? GARDEN_MAX_LEVEL : type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' || type === 'smelter' || type === 'bigpier' || type === 'shipyard' || type === 'shipstore' ? 1 : MAX_LEVEL);
 
 /** Цена уровней склада 4 и 5 (уровни 2-3 считаются по общей формуле, как раньше). */
 const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
@@ -223,6 +230,8 @@ export interface TerritoryDef {
   bridge?: { rect: Rect; axis: 'x' | 'y'; from: number };
   /** Звідки приходять вовки, коли гравці на цій території. */
   spawns: readonly { x: number; y: number }[];
+  /** Отступ области ходьбы от края прямоугольника (по умолчанию `KINGDOM.player.border`). Берег с естественной линией может уходить вглубь, но не дальше этого. */
+  inset?: number;
 }
 
 /**
@@ -319,7 +328,39 @@ export const TERRITORIES: readonly TerritoryDef[] = [
     rect: { x0: 4440, y0: 1300, x1: 5200, y1: 2060 },
     spawns: [],
   },
+  // Глава 33 (глава 10 «За горизонтом»): бухта на южном побережье. Мост от домашнего острова, волков нет. Берег рисуется естественной линией
+  // внутри отступа `inset`, поэтому область ходьбы - прямоугольник меньше. Старые острова не тронуты.
+  {
+    id: 13,
+    chapter: 33,
+    rect: { x0: -760, y0: 1780, x1: 360, y1: 2560 },
+    bridge: { rect: { x0: 100, y0: 1600, x1: 220, y1: 1780 }, axis: 'y', from: 0 },
+    spawns: [],
+    inset: 100,
+  },
 ];
+
+/**
+ * Бухта: геометрия порта (все числа в игровых координатах). `basin` - глубокая вода перед берегом для большого корабля (разворот, подход к причалу),
+ * она входит в воду разлива (`riverRects`) с главы 33. Причал выходит от кромки воды на юг; рядом с его корнем свободная площадка посадки.
+ */
+export const BAY = {
+  territory: 13,
+  chapter: 33,
+  basin: { x0: -1000, y0: 2560, x1: 460, y1: 3300 } as Rect,
+  /** Большой причал: настил от берега (в бухте, где береговая линия вдавлена) в воду. */
+  pier: { x: -130, y0: 2440, y1: 2800, half: 40, walkHalf: 30, shore: 2475, territory: 13, direction: 1 } as const,
+  /** Площадка посадки и сбора отряда: свободный круг у корня причала (зданий и препятствий нет). */
+  muster: { x: -130, y: 2400, r: 150 } as const,
+  /** Стапель верфи: ось по y, нос корабля к воде (на юг). */
+  slip: { x: -440, y0: 2130, y1: 2540, half: 62 } as const,
+  /** Рабочие места корабелов вокруг верфи и склада: верстак, пила, канатная дорожка, штабель досок, склад. */
+  stations: [
+    { x: -520, y: 2155 }, { x: -360, y: 2175 }, { x: -330, y: 2300 }, { x: -540, y: 2380 }, { x: -230, y: 2230 },
+  ] as readonly { x: number; y: number }[],
+  /** Дверь домика корабелов: к ней идут вечером, там и ночуют. */
+  bunk: { x: -640, y: 2130 } as const,
+} as const;
 
 /** Цілі глав. build - побудувати майданчик, gather - сумарно добути/забрати ресурс, kills - вбити вовків, boss - вбити вожака. */
 export type StatGoal = 'zones' | 'freed' | 'wait' | 'loaded' | 'arr' | 'homed' | 'plant' | 'watered' | 'harvest' | 'wool' | 'crops' | 'gold' | 'ingot';
@@ -391,7 +432,19 @@ export type GoalDef =
   /** Глава 29: вход в храм открыт (ворота разошлись). */
   | { kind: 'temple' }
   | { kind: 'templeStage'; section: number }
-  | { kind: 'crown' };
+  | { kind: 'crown' }
+  /** Блок 2 (глава 10 «За горизонтом»): сюжетная веха `id` (биты `ms` экспедиции, см. kingdom.expedition.ts). */
+  | { kind: 'ms'; id: number }
+  /** Корабль построен до этапа `stage` включительно. */
+  | { kind: 'ship'; stage: number }
+  /** На верфи изготовлено `need` штук предмета `code` за главу. */
+  | { kind: 'craft'; code: string; need: number }
+  /** В трюме корабля лежит не меньше `need` единиц `code` (для групп: `food`, `med`, `tool`). */
+  | { kind: 'hold'; code: string; need: number }
+  /** Глава 34: на складе корабельных материалов верфи лежит не меньше `need` предметов с кодом `code` (в соло - через `scaled`). */
+  | { kind: 'depot'; code: string; need: number }
+  /** Глава 34: столько жителей работают по профессии `job`. */
+  | { kind: 'job'; job: number; need: number };
 /** Ресурсы, которые передают королевству курочек: дерево, камень, еда (любые съедобные коды склада), железо. */
 export type HenRes = 'w' | 's' | 'f' | 'i';
 
@@ -758,6 +811,8 @@ export const JOBS: Record<number, { building: BuildingType; weight: number }> = 
   6: { building: 'garden', weight: 2.5 },
   7: { building: 'storage', weight: 2.5 },
   8: { building: 'forge', weight: 2.5 },
+  /** Глава 10: корабел работает на верфи бухты и сам носит готовое на склад верфи. */
+  9: { building: 'shipyard', weight: 2.5 },
 };
 /** Мест у профессии: 1 + уровень здания. */
 export const jobSlots = (level: number): number => 1 + Math.max(1, level);
@@ -867,6 +922,11 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   B: { unlockChapter: 27 },
   /** Алмазы (секретная ветка «Алмазные врата»); не изумруды (валюта) и не кристаллы 'c'. */
   M: { unlockChapter: 1 },
+  /** Глава 34: корабельные материалы верфи (доски, крепления, канат, парусина). В рюкзаке носятся, общий склад их не принимает (см. `SHIP_CODES`). */
+  P: { unlockChapter: 34 },
+  F: { unlockChapter: 34 },
+  R: { unlockChapter: 34 },
+  S: { unlockChapter: 34 },
 };
 export const WATER_CODE = 'q';
 
@@ -920,6 +980,9 @@ export const SOLID_RADIUS: Record<BuildingType, number> = {
   apothecary: 66,
   townhall: 100,
   smelter: 72,
+  bigpier: 56,
+  shipyard: 96,
+  shipstore: 78,
 };
 
 /** Режим гри: одиночна (один гравець) або кооператив (двоє). */
@@ -1478,7 +1541,7 @@ export function siteCostCodes(def: SiteDef): [string, number][] {
   return [...base, ...Object.entries(def.extra ?? {})];
 }
 /** Здания, которые строятся не доставкой в рюкзаке, а разовой оплатой со склада (кнопка у площадки). */
-export const STORE_BUILT: readonly BuildingType[] = ['townhall', 'smelter'];
+export const STORE_BUILT: readonly BuildingType[] = ['townhall', 'smelter', 'bigpier', 'shipyard', 'shipstore'];
 
 /**
  * Сюжетные диалоги (каркас для глав 26-30). Диалог = флаг королевства с тем же id (бит в `lore`, не больше 30): сервер выставляет флаг один раз
@@ -1519,12 +1582,18 @@ export const DIALOGS: readonly DialogDef[] = [
   { id: 11, key: 'templeEntry', speaker: 'ancient', lines: 2 },
   { id: 12, key: 'templeHall', speaker: 'ancient', lines: 2 },
   { id: 13, key: 'ancientFinale', speaker: 'traveler', lines: 5 },
+  /** Глава 39: вечер прощания у причала (по готовности каждого игрока). */
+  { id: 14, key: 'farewell', speaker: 'traveler', lines: 4 },
+  /** Глава 40: корабль вернулся из первого выхода за горизонт; королевство ждёт следующего плавания. */
+  { id: 15, key: 'horizon', speaker: 'traveler', lines: 4 },
 ];
 export const DIALOG_MAX = 30;
 /** Маска всех известных диалогов. */
 export const DIALOG_MASK = DIALOGS.reduce((m, d) => m | (1 << d.id), 0);
 /** Диалоги, привязанные к состоянию мира: id -> условие по зданиям (см. `stepStory` в комнате). */
 export const DIALOG_TRAVELER = 0;
+export const DIALOG_FAREWELL = 14;
+export const DIALOG_HORIZON = 15;
 export const DIALOG_MINE_ENTER = 1;
 export const DIALOG_BEAR_DOWN = 2;
 export const DIALOG_NEIGHBORS = 3;
@@ -1589,6 +1658,8 @@ export interface InteriorDef {
   reach: number;
   /** Вход открыт только при условии (храм: ворота острова открыты, `templeOpen`). */
   needs?: 'templeOpen' | 'gateOpen';
+  /** Зона внутри другой зоны (тайный архив в храме): вход находится в координатах родителя и доступен только оттуда. */
+  parent?: number;
 }
 export const INTERIOR_MAX = 8;
 export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
@@ -1717,6 +1788,32 @@ export const INTERIORS: readonly InteriorDef[] = [
     ],
     light: 260,
     dark: 0.55,
+    reach: 30,
+  },
+  // Глава 31: тайный архив за скрытой дверью храма (x 10600..11120, y 900..1210; вне карты, шахты, храма и святилища). Два участка: прихожая и читальня.
+  {
+    id: 3,
+    key: 'archive',
+    chapter: 31,
+    parent: 1,
+    entrance: { x: 5900, y: 1175, r: 40, out: { x: 5880, y: 1140 } },
+    spawn: { x: 10630, y: 1055 },
+    exit: { x: 10612, y: 1055, r: 50 },
+    sections: [
+      { id: 0, walk: [{ x0: 10600, y0: 1000, x1: 10780, y1: 1110 }], open: null, checkpoint: { x: 10630, y: 1055 }, reverb: 0.7 },
+      // 1: читальня; открывает рычаг у входа (точка 1)
+      { id: 1, walk: [{ x0: 10760, y0: 1030, x1: 10860, y1: 1080 }, { x0: 10840, y0: 900, x1: 11120, y1: 1210 }], open: { kind: 'inspect', point: 1 }, checkpoint: { x: 10870, y: 1055 }, reverb: 0.9 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 10700, y: 1030, r: 56, kind: 'lore' },
+      { id: 1, section: 0, x: 10750, y: 1085, r: 56, kind: 'lever' },
+      { id: 2, section: 1, x: 10930, y: 940, r: 60, kind: 'fresco' },
+      { id: 3, section: 1, x: 10930, y: 1170, r: 60, kind: 'lore' },
+      { id: 4, section: 1, x: 11010, y: 1055, r: 60, kind: 'pedestal' },
+      { id: 5, section: 1, x: 11090, y: 1055, r: 50, kind: 'chest' },
+    ],
+    light: 230,
+    dark: 0.6,
     reach: 30,
   },
 ];

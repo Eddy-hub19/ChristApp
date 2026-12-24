@@ -18,6 +18,8 @@ export interface KingdomListItem {
   mode: "solo" | "coop";
   owner: boolean;
   chapter: number;
+  /** Последняя доступная королевству глава; нет у старого сервера (тогда конец блока 1). */
+  end?: number;
   partner: string | null;
   updatedAt: string;
   /** Запрос на удаление/сброс, ждущий согласия: `by` - кто просит. */

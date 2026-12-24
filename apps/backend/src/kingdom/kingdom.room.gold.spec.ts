@@ -217,7 +217,7 @@ describe('Горный остров: лодки, высадка, крылья, �
     expect(p.boat).toBeGreaterThan(0);
   });
 
-  it('без игроков на острове брошенная лодка возвращается к причалу (по воде, вокруг суши)', () => {
+  it('брошенная лодка сама не плывёт, а по кнопке возвращается к причалу (по воде, вокруг суши)', () => {
     const r = setup(27, 'solo');
     (r as any).refreshWalk();
     r.rod = true;
@@ -227,6 +227,9 @@ describe('Горный остров: лодки, высадка, крылья, �
     const g = landingGeom(LAND);
     Object.assign(r.boat, { x: g.tip.x, y: g.tip.y + 60 });
     put(r, 'a', SPAWN.x, SPAWN.y);
+    run(r, 60_000);
+    expect(r.boats[0].back).toBeNull();
+    expect(r.callBoats('a')).toBe('ok');
     run(r, 180_000);
     expect(Math.hypot(r.boat.x - BOAT_BERTHS[0].x, r.boat.y - BOAT_BERTHS[0].y)).toBeLessThan(60);
   });

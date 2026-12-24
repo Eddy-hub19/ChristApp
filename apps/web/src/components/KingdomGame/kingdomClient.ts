@@ -3,7 +3,7 @@ import { getSocketPath } from "@/lib/apiBase";
 import type { SnapshotMsg, WelcomeMsg } from "./kingdomWorld";
 import type { VoicePayload } from "./kingdomVoice";
 
-export type KingdomErrorCode = "full" | "busy" | "notfound" | "skin" | "taken" | "error" | "connect" | "limit";
+export type KingdomErrorCode = "full" | "busy" | "notfound" | "skin" | "taken" | "error" | "connect" | "limit" | "preview";
 export type KingdomClosedReason = "deleted" | "reset" | "left";
 type TrafficListener = (event: string, ...args: unknown[]) => void;
 type Sock = ReturnType<typeof createSocket> & {
@@ -21,6 +21,10 @@ export interface KingdomClientOpts {
   onSnapshot: (s: SnapshotMsg) => void;
   onPartner: (m: { i: number; name?: string; skin?: number; online: boolean }) => void;
   onReward: (r: { chapter: number; rubies: number; balance: number; secret?: number }) => void;
+  /** Состав кампании изменился (открылся новый блок): сырой ответ сервера, разбирается `parseCampaignView`. */
+  onCampaign?: (raw: unknown) => void;
+  /** Состояние экспедиции (глава 10) изменилось. */
+  onExpedition?: (m: { ms: number; m: number }) => void;
   onError: (code: KingdomErrorCode) => void;
   /** Отказ действия со зданием: poor/cap/far/cooldown/locked/none/bad. */
   onUseError?: (code: string, scope?: "bench") => void;
@@ -80,6 +84,8 @@ export class KingdomClient {
     s.on("vs", (m: { f?: number; d?: VoicePayload }) => o.onVoice?.(m));
     s.on("pj", (m: Parameters<KingdomClientOpts["onPartner"]>[0]) => o.onPartner(m));
     s.on("r", (m: Parameters<KingdomClientOpts["onReward"]>[0]) => o.onReward(m));
+    s.on("cmp", (m: unknown) => o.onCampaign?.(m));
+    s.on("ex", (m: { ms: number; m: number }) => o.onExpedition?.(m));
     s.on("ue", (m: { c?: string; scope?: "bench" }) => o.onUseError?.(m?.c ?? "bad", m?.scope));
     s.on("e", (m: { code?: string; reason?: KingdomClosedReason }) => {
       if (m?.code === "closed") {
@@ -309,6 +315,21 @@ export class KingdomClient {
   /** Сюжетный диалог закрыт: сервер запоминает (идемпотентно), чтобы не показывать его снова после переподключения. */
   seeDialog(id: number) {
     if (this.socket.connected && this.joined) this.socket.emit("dg", [id]);
+  }
+
+  /** Действие главы 10 («give», «study», «mark», «site», «plan», дальше верфь и корабль). Ответ - `ex` или отказ `ue`. */
+  expedition(op: string, arg?: number | string) {
+    if (this.socket.connected && this.joined) this.socket.emit("ex", arg === undefined ? [op] : [op, arg]);
+  }
+
+  /** Управление кораблём: `helm`, `unhelm`, `pass`, `anchor`, `sail`, `dock`, `cast`, `gw` (у части есть аргумент 0/1). Отказ - `ue`. */
+  ship(op: string, arg?: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("sh", arg === undefined ? [op] : [op, arg]);
+  }
+
+  /** Игрок увидел уведомление о новом блоке кампании: сервер запоминает (идемпотентно), больше не покажет. */
+  ackCampaign(id: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("cba", [id]);
   }
 
   /** Съесть плод из рюкзака (a/p/b): лечит. */

@@ -57,7 +57,7 @@ export interface Confirmed {
 }
 
 export function confirmedBy(cur: number, live?: LiveGoals): Confirmed {
-  const c = normChapter(cur);
+  const c = normChapter(cur, 1000);
   const out: Confirmed = { sites: new Map(), beasts: 0, fort: 0 };
   const apply = (g: GoalDef) => {
     if (g.kind === "build") out.sites.set(g.site, Math.max(out.sites.get(g.site) ?? 0, 1));
@@ -114,7 +114,7 @@ export function siteLevels(input: Pick<WorldInput, "cur" | "snapshot" | "live">)
 }
 
 export function buildWelcome(input: WorldInput): WelcomeMsg {
-  const cur = normChapter(input.cur);
+  const cur = normChapter(input.cur, 1000);
   const snap = input.snapshot ?? undefined;
   const conf = confirmedBy(cur, input.live);
   const levels = siteLevels(input);
