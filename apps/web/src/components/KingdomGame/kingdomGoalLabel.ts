@@ -19,6 +19,7 @@ export function useGoalLabel(t: T) {
       if (g.kind === "have") return t(`goal.have_${g.res}`);
       if (g.kind === "deliver") return t(`goal.deliver${g.res}`);
       if (g.kind === "depot") return t(`goal.depot${g.code}`);
+      if (g.kind === "ship") return t(`goal.ship${g.stage}`);
       if (g.kind === "boss" || g.kind === "kills") return t(g.kind === "boss" ? "goal.boss" : "goal.kills");
       return t(`goal.${g.kind}`);
     },

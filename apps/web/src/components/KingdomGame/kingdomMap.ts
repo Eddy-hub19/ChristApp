@@ -607,6 +607,31 @@ export const YARD_RECIPES: readonly YardRecipe[] = [
   { id: 3, code: "S", inp: { l: 3 }, out: 1, ms: 8000 },
 ];
 export const YARD = { queueMax: 40, readyMax: 60, depotCap: 260, maxBatch: 20, speedPerCrew: 0.4, haulPerCrew: 0.35 } as const;
+export interface ShipStage {
+  need: Partial<Record<ShipCode, number>>;
+  ms: number;
+}
+/** Этапы постройки корабля (зеркало SHIP_STAGES сервера). */
+export const SHIP_STAGES: readonly ShipStage[] = [
+  { need: { P: 10, F: 8 }, ms: 20000 },
+  { need: { P: 14, F: 12, R: 1 }, ms: 26000 },
+  { need: { P: 16, F: 12, R: 2 }, ms: 30000 },
+  { need: { P: 24, F: 16 }, ms: 26000 },
+  { need: { P: 16, F: 12, R: 4 }, ms: 26000 },
+  { need: { S: 6, R: 5 }, ms: 22000 },
+  { need: { P: 6, F: 6, R: 4 }, ms: 18000 },
+  { need: {}, ms: 12000 },
+];
+export const SHIP = {
+  len: 460, beam: 156, slip: { cx: -440, y0: 2110 }, berth: { cx: -252, y0: 2630 }, crewRef: 5, launchMs: 9000,
+  /** Палуба у причала (проходимая часть): полуширина по длине с шагом `step` от кормы, препятствия (v0,u0,v1,u1) и трап к настилу причала. */
+  deck: {
+    step: 20,
+    half: [37.4, 40.6, 43.3, 45.3, 47, 48.5, 49.7, 50.7, 51.3, 51.5, 51.3, 50.5, 49.1, 47.3, 44.8, 41.8, 38.2, 34, 29.2, 23.5, 16.6, 8.1, 0, 0],
+    blocks: [[-50, 16, 50, 118], [-10, 174, 10, 194], [-10, 307, 10, 327], [-9, 124, 9, 140], [-26, 236, 26, 290], [-14, 350, 14, 378]],
+    ramp: { u: 146, hw: 12, x0: -204, x1: -135 },
+  },
+} as const;
 export const SHIPWRIGHT_JOB = 9;
 export const SHIPWRIGHTS_NEED = 2;
 export const SHIP_NEEDS: Record<ShipCode, number> = { P: 86, F: 66, R: 16, S: 6 };
@@ -669,7 +694,34 @@ export function bayCoast(step = 40): [number, number][] {
 }
 
 /** Прямоугольники, где можно ходить на открытых территориях (зеркало walkRects сервера). */
-export function walkRects(chapter: number, pier = false, gate = false, zones: readonly (readonly number[])[] = [], bigPier = false): Rect[] {
+/** Корпус корабля на стапеле: сквозь него не пройти (зеркало сервера). */
+export function shipSlipRect(): Rect {
+  const hb = SHIP.beam / 2 + 2;
+  return { x0: SHIP.slip.cx - hb, x1: SHIP.slip.cx + hb, y0: SHIP.slip.y0 + 8, y1: SHIP.slip.y0 + SHIP.len - 8 };
+}
+
+/** Проходимая палуба и трап у причала (корабль на плаву у большого причала): прямоугольники в мире, шов с нахлёстом 1. */
+export function shipDeckRects(): Rect[] {
+  const { cx, y0 } = SHIP.berth;
+  const D = SHIP.deck;
+  const out: Rect[] = [];
+  // кормовая часть до u = step скрыта каютой: проходимая палуба начинается со второй полосы
+  for (let i = 1; i + 1 < D.half.length; i++) {
+    const h = Math.min(D.half[i], D.half[i + 1]);
+    if (h < 12) continue;
+    let pieces: Rect[] = [{ x0: cx - h, x1: cx + h, y0: y0 + i * D.step, y1: y0 + (i + 1) * D.step + 1 }];
+    for (const b of D.blocks) {
+      const block: Rect = { x0: cx + b[0], y0: y0 + b[1], x1: cx + b[2], y1: y0 + b[3] };
+      pieces = pieces.flatMap((r) => subtractRect(r, block));
+    }
+    out.push(...pieces);
+  }
+  const R = D.ramp;
+  out.push({ x0: R.x0, x1: R.x1, y0: y0 + R.u - R.hw, y1: y0 + R.u + R.hw });
+  return out;
+}
+
+export function walkRects(chapter: number, pier = false, gate = false, zones: readonly (readonly number[])[] = [], bigPier = false, shipSlip = false, shipDeck = false): Rect[] {
   const out: Rect[] = [];
   for (const t of TERRITORIES) {
     if (t.chapter > chapter) continue;
@@ -690,8 +742,13 @@ export function walkRects(chapter: number, pier = false, gate = false, zones: re
   if (pier) out.push(pierWalk(PIER));
   if (chapter >= TERRITORIES[FOX_PIER.territory].chapter) out.push(pierWalk(FOX_PIER));
   if (bigPier && chapter >= BAY.chapter) out.push(pierWalk(BAY.pier));
+  if (shipDeck && chapter >= BAY.chapter) out.push(...shipDeckRects());
   for (const l of openLandings(chapter)) out.push(landingGeom(l).walk);
   out.push(...interiorWalk(chapter, zones));
+  if (shipSlip && chapter >= BAY.chapter) {
+    const hull = shipSlipRect();
+    return out.flatMap((r) => subtractRect(r, hull));
+  }
   return out;
 }
 
@@ -1193,20 +1250,45 @@ export const SHIPWRIGHT_POS = { x: 0, y: 0, a: 0, o: 1, act: 0 };
 const SW_ROUTE = [0, 1, 4, 2, 3] as const;
 const SW_WORK = [9000, 9000, 4000, 9000, 9000] as const;
 const SW_SPEED = 70;
-const SW_LEGS: { fx: number; fy: number; tx: number; ty: number; walk: number; work: number; carry: boolean }[] = [];
-let SW_CYCLE = 0;
-for (let i = 0; i < SW_ROUTE.length; i++) {
-  const f = BAY.stations[SW_ROUTE[i]];
-  const t = BAY.stations[SW_ROUTE[(i + 1) % SW_ROUTE.length]];
-  const walk = (Math.hypot(t.x - f.x, t.y - f.y) / SW_SPEED) * 1000;
-  SW_LEGS.push({ fx: f.x, fy: f.y, tx: t.x, ty: t.y, walk, work: SW_WORK[i], carry: SW_ROUTE[(i + 1) % SW_ROUTE.length] === 4 });
-  SW_CYCLE += SW_WORK[i] + walk;
+interface SwLeg { fx: number; fy: number; tx: number; ty: number; walk: number; work: number; carry: boolean }
+interface SwNode { x: number; y: number; work: number; carry?: boolean }
+function legsOf(nodes: readonly SwNode[]): { legs: SwLeg[]; cycle: number } {
+  const legs: SwLeg[] = [];
+  let cycle = 0;
+  for (let i = 0; i < nodes.length; i++) {
+    const f = nodes[i];
+    const t = nodes[(i + 1) % nodes.length];
+    const walk = (Math.hypot(t.x - f.x, t.y - f.y) / SW_SPEED) * 1000;
+    legs.push({ fx: f.x, fy: f.y, tx: t.x, ty: t.y, walk, work: f.work, carry: !!f.carry });
+    cycle += f.work + walk;
+  }
+  return { legs, cycle };
 }
-export function shipwrightPos(id: number, slot: number, T: number, hour = 12) {
-  let t = (T + slot * 11_300 + id * 1700) % SW_CYCLE;
-  let leg = SW_LEGS[0];
+const YARD_PLAN = legsOf(SW_ROUTE.map((k, i) => ({ x: BAY.stations[k].x, y: BAY.stations[k].y, work: SW_WORK[i], carry: SW_ROUTE[(i + 1) % SW_ROUTE.length] === 4 })));
+/** Маршрут при стройке корабля (зеркало сервера): склад верфи -> восточный борт стапеля и корма (западный борт скрыт корпусом). */
+const HULL_E = SHIP.slip.cx + SHIP.beam / 2 + 28;
+const HULL_N = SHIP.slip.y0 - 34;
+const STORE_POINT = BAY.stations[4];
+const SHIP_PLAN = legsOf([
+  { x: STORE_POINT.x, y: STORE_POINT.y, work: 4000, carry: true },
+  { x: HULL_E, y: SHIP.slip.y0 + 70, work: 8000 },
+  { x: HULL_E, y: SHIP.slip.y0 + 150, work: 8000 },
+  { x: HULL_E, y: SHIP.slip.y0 + 230, work: 8000 },
+  { x: STORE_POINT.x, y: STORE_POINT.y, work: 4000, carry: true },
+  { x: HULL_E, y: SHIP.slip.y0 + 310, work: 8000 },
+  { x: HULL_E, y: SHIP.slip.y0 + 390, work: 8000 },
+  { x: STORE_POINT.x, y: STORE_POINT.y, work: 4000, carry: true },
+  { x: HULL_E, y: HULL_N, work: 0, carry: true },
+  { x: SHIP.slip.cx + 30, y: HULL_N, work: 8000 },
+  { x: SHIP.slip.cx - 40, y: HULL_N, work: 8000 },
+  { x: HULL_E, y: HULL_N, work: 0 },
+]);
+export function shipwrightPos(id: number, slot: number, T: number, hour = 12, ship = false) {
+  const plan = ship ? SHIP_PLAN : YARD_PLAN;
+  let t = (T + slot * 11_300 + id * 1700) % plan.cycle;
+  let leg = plan.legs[0];
   let phase = 0;
-  for (const l of SW_LEGS) {
+  for (const l of plan.legs) {
     leg = l;
     if (t < l.work) {
       phase = 0;

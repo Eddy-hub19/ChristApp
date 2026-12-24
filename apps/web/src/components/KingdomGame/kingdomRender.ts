@@ -19,6 +19,7 @@ import { cageFront, type Piece, cageOccupied as cageOccupiedAny, pieceActive, st
 import { drawFox, drawGarden, drawHerbs, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { bayPierDecor, shipGhostLayer, BAY_PIER_LAMPS } from "./kingdomBay";
+import { anchorStep, buildShipSprites, drawShipAnchor, drawShipFlag, drawShipGangway, drawShipWake, freeShipSprites, shipDeckLift, RAIL_SLICES, railSlice, shipPlace, shipScreenOffset, deckU, DECK_SPOTS, LANTERNS, MAST_TOP, WL, type ShipPlace, type ShipSprites } from "./kingdomShip";
 import { shipyardSprite, shipstoreSprite, bigpierSprite, bayLights, drawBayLive, drawShipwrightProp } from "./kingdomBayBuildings";
 import { drawSmelterLive, smelterLights, smelterSprite } from "./kingdomSmelter";
 import { mountainPieces } from "./kingdomMountain";
@@ -29,7 +30,7 @@ import { HOUSE_WINDOW, buildingFx, forgeSprite, hasLeveled, houseSprite, leveled
 import { drawDiamondGuardian, drawEnergyCrystal, drawKeyFound, secretPieces } from "./kingdomSecret";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BAY, BIGPIER_SITE, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP } from "./kingdomMap";
+import { BAY, BIGPIER_SITE, SHIP, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP } from "./kingdomMap";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
@@ -431,6 +432,17 @@ export class KingdomRenderer {
     for (let i = 0; i < world.boats.length; i++) {
       const b = world.boats[i];
       this.add(b.x + b.y + 1.5, 9, i, null);
+    }
+    this.shipP = shipPlace(world.ship, now);
+    if (this.shipP) {
+      const sp = this.shipP;
+      const o = this.scr(sp.x, sp.y);
+      if (o.X > -520 * this.zoom && o.X < this.W + 520 * this.zoom && o.Y > -80 * this.zoom && o.Y < this.H + 420 * this.zoom) {
+        this.add(sp.x + sp.y - 5, 40, 0, null);
+        this.add(sp.x + sp.y + 0.85 * SHIP.len, 41, 0, null);
+        if (sp.stage >= 7) for (let i = 0; i < RAIL_SLICES; i++) this.add(sp.x + sp.y + railSlice(i).depth, 43, i, null);
+        if (sp.afloat && world.ship.launch === 2) this.add(SHIP.deck.ramp.x0 + SHIP.berth.y0 + SHIP.deck.ramp.u - SHIP.deck.ramp.hw - 1, 42, 0, null);
+      }
     }
     if (homePier) this.add(PIER.x + PIER.half + PIER.y1 - 13, 11, 0, null);
     if (foxPier) this.add(FOX_PIER.x + FOX_PIER.half + FOX_PIER.y0 + 13, 11, 1, null);
@@ -879,7 +891,9 @@ export class KingdomRenderer {
         break;
       case 2: {
         const p = it.o as PlayerView;
-        this.sheep(A, p, p.slot === world.you, now, world);
+        const deckL = this.shipP?.afloat && world.ship.launch === 2 ? shipDeckLift(p.x, p.y) : 0;
+        if (deckL > 0) this.sheep(A, p, p.slot === world.you, now, world, deckL + this.shipBob(now) * Math.min(1, deckL / 30), p.x, p.y, p.ang, true);
+        else this.sheep(A, p, p.slot === world.you, now, world);
         break;
       }
       case 3:
@@ -911,6 +925,18 @@ export class KingdomRenderer {
         drawBoatFront(this.ctx, project, z, b, now, hour);
         break;
       }
+      case 40:
+        this.drawShip(false, world, now);
+        break;
+      case 41:
+        this.drawShip(true, world, now);
+        break;
+      case 43:
+        this.drawShip(true, world, now, it.i + 1);
+        break;
+      case 42:
+        drawShipGangway(this.ctx, (x, y) => this.scr(x, y), this.zoom, this.shipBob(now));
+        break;
       case 11: {
         const pier = it.i === 0 ? PIER : FOX_PIER;
         const tip = pier.direction === 1 ? pier.y1 : pier.y0;
@@ -1509,7 +1535,7 @@ export class KingdomRenderer {
     }
   }
 
-  private sheep(A: Assets, p: PlayerView, mine: boolean, now: number, world: KingdomWorld, lift = 0, x = p.x, y = p.y, facing = p.ang) {
+  private sheep(A: Assets, p: PlayerView, mine: boolean, now: number, world: KingdomWorld, lift = 0, x = p.x, y = p.y, facing = p.ang, deck = false) {
     const c = this.ctx;
     const z = this.zoom;
     const { X, Y: ground } = this.scr(x, y);
@@ -1521,8 +1547,8 @@ export class KingdomRenderer {
     const air = pose ? pose.lift * 26 * z : 0;
     const Y = ground - lift * z - air + (sitCamp ? 3 * z : sitBench ? -15 * z : 0);
     if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) return;
-    const r = SHEEP_R * z * (lift ? 0.78 : seated ? 0.84 : 1);
-    if (!lift && (!seated || sitCamp)) {
+    const r = SHEEP_R * z * (lift && !deck ? 0.78 : seated ? 0.84 : 1);
+    if ((!lift || deck) && (!seated || sitCamp)) {
       // в воздухе тень остаётся на земле: чуть меньше и бледнее
       if (air > 0) this.shadowAt(X, ground, r * (1 - 0.22 * (air / (26 * z))));
       else this.shadowAt(X, Y, r);
@@ -2385,6 +2411,170 @@ export class KingdomRenderer {
         c.fillRect(wx - r * z, wy - r * z, r * 2 * z, r * 2 * z);
       }
     });
+  }
+
+  private shipP: ShipPlace | null = null;
+  private shipCache = new Map<string, { s: ShipSprites; used: number }>();
+  private shipShown = -1;
+  private shipPrev = -1;
+  private shipChangeAt = 0;
+  /** Только для стенда: сколько персонажей поставить на палубу (проверка вместимости). */
+  devDeckChars = 0;
+  /** Якорь: цель (true - спущен). Подъём перед отплытием - плавный, по цепи (3.2 с). */
+  shipAnchorDown = false;
+  /** Только для стенда: зафиксировать положение якоря 0..1. */
+  devAnchorK: number | null = null;
+  private anchorK = 0;
+  private anchorAt = 0;
+
+  /** Время качки корабля, квантованное частотой декора. */
+  private shipTime(now: number): number {
+    return this.quality.decorFps >= 60 ? now : Math.floor((now * this.quality.decorFps) / 1000) * (1000 / this.quality.decorFps);
+  }
+  /** Вертикальное покачивание палубы (ед. спрайта); персонажи на палубе и трап двигаются вместе с ней. */
+  private shipBob(now: number): number {
+    const qn = this.shipTime(now);
+    return Math.sin(qn / 880) * 1.5 + Math.sin(qn / 1430 + 1.3) * 0.8;
+  }
+
+  private shipSprites(stage: number, floating: boolean, now: number): ShipSprites {
+    const key = `${stage}${floating ? "w" : "s"}`;
+    let e = this.shipCache.get(key);
+    if (!e) {
+      e = { s: buildShipSprites(stage, floating), used: now };
+      this.shipCache.set(key, e);
+      // кэш держит только нужное: старые этапы освобождаются
+      if (this.shipCache.size > 4) {
+        let oldest = "";
+        for (const [k, v] of this.shipCache) if (k !== key && (oldest === "" || v.used < this.shipCache.get(oldest)!.used)) oldest = k;
+        if (oldest) {
+          freeShipSprites(this.shipCache.get(oldest)!.s);
+          this.shipCache.delete(oldest);
+        }
+      }
+    }
+    e.used = now;
+    return e.s;
+  }
+
+  /** Корабль: `rig` - мачты, паруса, такелаж и ближний борт (над персонажами палубы), иначе корпус, палуба и каюта (под ними). Качка - смещение и крен целого спрайта. */
+  private drawShip(rig: boolean, world: KingdomWorld, now: number, railIdx = 0) {
+    const P = this.shipP;
+    if (!P) return;
+    const c = this.ctx;
+    const z = this.zoom;
+    const { X, Y } = this.scr(P.x, P.y);
+    // смена этапа: предыдущий остаётся под новым, новый проявляется
+    if (P.stage !== this.shipShown) {
+      this.shipPrev = this.shipShown >= 0 && P.stage > this.shipShown && P.water === 0 ? this.shipShown : -1;
+      this.shipShown = P.stage;
+      this.shipChangeAt = now;
+    }
+    const fadeK = this.shipPrev >= 0 ? Math.min(1, (now - this.shipChangeAt) / 900) : 1;
+    const qn = this.shipTime(now);
+    const rock = P.afloat ? 1 : 0;
+    const bob = this.shipBob(now) * rock;
+    const roll = rock * Math.sin(qn / 1150) * 0.006;
+    const floating = P.water >= 0.5;
+    const [pvx, pvy] = shipScreenOffset(0, SHIP.len / 2, 0, floating);
+    const lift = bob * z;
+    if (!rig && P.speed > 0.03) drawShipWake(c, X, Y, z, P.speed, now);
+    c.save();
+    c.translate(X, Y + lift);
+    if (roll) {
+      c.translate(pvx * z, pvy * z);
+      c.rotate(roll);
+      c.translate(-pvx * z, -pvy * z);
+    }
+    // паруса и такелаж слегка колышутся: оснастка рисуется горизонтальными полосами со своим смещением (без отдельных циклов анимации)
+    const flutter = rig && P.afloat && P.stage >= 6 && this.quality.decorFps >= 24;
+    const put = (s: ShipSprites, alpha: number) => {
+      if (railIdx) {
+        if (alpha <= 0.01) return;
+        const sl = railSlice(railIdx - 1);
+        const spr = s.rail;
+        const sx = Math.max(0, Math.floor(spr.ax + sl.x0 / spr.k));
+        const ex = Math.min(spr.cv.width, Math.ceil(spr.ax + sl.x1 / spr.k));
+        if (ex <= sx) return;
+        if (alpha < 1) c.globalAlpha = alpha;
+        c.drawImage(spr.cv, sx, 0, ex - sx, spr.cv.height, (sx - spr.ax) * spr.k * z, -spr.ay * spr.k * z, (ex - sx) * spr.k * z + 0.6, spr.cv.height * spr.k * z);
+        if (alpha < 1) c.globalAlpha = 1;
+        return;
+      }
+      const spr = rig ? s.rig : s.base;
+      if (alpha <= 0.01) return;
+      if (alpha < 1) c.globalAlpha = alpha;
+      const w = spr.cv.width * spr.k * z;
+      const h = spr.cv.height * spr.k * z;
+      if (flutter) {
+        const N = 10;
+        const H = spr.cv.height;
+        for (let i = 0; i < N; i++) {
+          const sy = Math.floor((i * H) / N);
+          const sh = Math.floor(((i + 1) * H) / N) - sy;
+          const amp = (0.35 + 1.15 * (1 - i / N)) * z * (0.8 + 0.2 * Math.sin(qn / 2300));
+          const dx = Math.sin(qn / 640 + i * 0.75) * amp;
+          c.drawImage(spr.cv, 0, sy, spr.cv.width, sh, -spr.ax * spr.k * z + dx, -spr.ay * spr.k * z + (sy / H) * h, w, (sh / H) * h + 0.6);
+        }
+      } else c.drawImage(spr.cv, -spr.ax * spr.k * z, -spr.ay * spr.k * z, w, h);
+      if (alpha < 1) c.globalAlpha = 1;
+    };
+    if (this.shipPrev >= 0 && fadeK < 1) put(this.shipSprites(this.shipPrev, false, now), 1);
+    if (P.water < 1) put(this.shipSprites(P.stage, false, now), this.shipPrev >= 0 ? fadeK : 1 - P.water);
+    if (P.water > 0) put(this.shipSprites(P.stage, true, now), P.water);
+    c.restore();
+    if (railIdx) return;
+    if (!rig) {
+      // персонажи на палубе (стенд): в порядке глубины, поднятые на высоту палубы
+      if (this.devDeckChars > 0 && P.afloat) {
+        const spots = DECK_SPOTS.slice(0, this.devDeckChars).map(([v, u], i) => ({ v, u, i })).sort((a, b) => a.u + a.v - (b.u + b.v));
+        for (const sp of spots) this.villager(P.x + sp.v, P.y + sp.u, sp.i % 2 ? 2.2 : 0.9, now, false, false, true, WOOL_SKINS[residentColor(sp.i * 5 + 3)], -1, false, deckU(sp.u) - WL + bob);
+      }
+      return;
+    }
+    // живые части: якорь, флаг королевства и ночные огни
+    if (P.stage >= 7) {
+      const dt = Math.min(100, Math.max(0, now - this.anchorAt));
+      this.anchorAt = now;
+      const tgt = this.devAnchorK ?? (this.shipAnchorDown ? 1 : 0);
+      this.anchorK = anchorStep(this.anchorK, tgt, dt);
+      drawShipAnchor(c, X, Y + bob * z, z, this.anchorK, qn, P.water > 0.5);
+    }
+    if (P.stage >= 8 && P.water > 0.5) {
+      const [fx, fy] = shipScreenOffset(MAST_TOP.v, MAST_TOP.u, MAST_TOP.z, true);
+      drawShipFlag(c, X + fx * z, Y + (fy + bob) * z, z, now);
+    }
+    if (P.stage >= 5 && world.nightK > 0.12) {
+      const k = Math.min(1, (world.nightK - 0.12) / 0.5);
+      const fl = P.water > 0.5;
+      const spots: [number, number, number, number][] = [];
+      for (const L of LANTERNS) if (P.stage >= 8) spots.push([L[0], L[1], L[2], 1]);
+      // окна каюты: тёплое пятно
+      for (const u of [36, 64, 92]) spots.push([44, u, deckU(u) + 28, 0.55]);
+      for (const [v, u, zz, a] of spots) {
+        const [ox, oy] = shipScreenOffset(v, u, zz, fl);
+        const lx = X + ox * z;
+        const ly = Y + (oy + bob) * z;
+        this.lights.push(() => this.glow(lx, ly, (a === 1 ? 70 : 46) * z, "255,190,95", 0.62 * k * a));
+      }
+    }
+    // всплеск при спуске: расходящиеся круги у носа
+    if (P.splash > 0) {
+      const [bx, by] = shipScreenOffset(0, SHIP.len - 10, 0, true);
+      const sx = X + bx * z;
+      const sy = Y + by * z + 6 * z;
+      const kk = 1 - P.splash;
+      c.save();
+      c.lineWidth = 2.2 * z;
+      for (let r = 0; r < 3; r++) {
+        const rr = (kk * 0.8 + r * 0.22) % 1;
+        c.strokeStyle = `rgba(235,250,255,${0.7 * (1 - rr) * P.splash})`;
+        c.beginPath();
+        c.ellipse(sx, sy, (20 + rr * 90) * z, (10 + rr * 45) * z, 0, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.restore();
+    }
   }
 
   /** Только для стенда: показать силуэт будущего корабля у большого причала (оценка масштаба, до P3). */

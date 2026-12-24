@@ -31,7 +31,7 @@ describe("карта: расширение блоком 2", () => {
   });
 
   it("после загрузки блока места появляются, дорога 9 -> 10 строится, кэш не смешивает наборы", async () => {
-    const view = { end: 34, blocks: [{ id: 1, first: 1, last: 30 }, { id: 2, first: 31, last: 34 }], notice: null };
+    const view = { end: 36, blocks: [{ id: 1, first: 1, last: 30 }, { id: 2, first: 31, last: 36 }], notice: null };
     const loader = createBlockLoader();
     await loader.load(2);
     expect(placeOf(31)).toBeDefined();

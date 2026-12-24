@@ -34,6 +34,8 @@ import {
   YARD,
   YARD_RECIPES,
   SHIPWRIGHT_JOB,
+  SHIP,
+  SHIP_STAGES,
   JOBS,
   shipwrightPos,
   CART,
@@ -243,6 +245,35 @@ export interface ExState {
   m: number;
   /** Верфь бухты: [прогресс, готово x4, склад x4, рецепт, партий, ...]. */
   y?: number[];
+  /** Корабль на стапеле: [этапов, прогресс, начат, спуск, мс спуска, скорость %]. */
+  sh?: number[];
+}
+
+/** Разобранное состояние корабля на стапеле. `at` - локальное время получения. */
+export interface ShipView {
+  stage: number;
+  p: number;
+  building: boolean;
+  /** 0 на стапеле, 1 спускается, 2 на воде. */
+  launch: 0 | 1 | 2;
+  launchT: number;
+  /** Локальное время, от которого идёт спуск (null - нет события). */
+  launchAt: number | null;
+  rate: number;
+  at: number;
+}
+export function parseShip(y: readonly number[] | undefined, now: number): ShipView {
+  const out: ShipView = { stage: 0, p: 0, building: false, launch: 0, launchT: 0, launchAt: null, rate: 0, at: now };
+  if (!Array.isArray(y)) return out;
+  out.stage = Math.max(0, Math.min(SHIP_STAGES.length, Number(y[0]) | 0));
+  out.p = Math.max(0, Number(y[1]) || 0);
+  out.building = Number(y[2]) === 1 && out.stage < SHIP_STAGES.length;
+  const l = Number(y[3]);
+  out.launch = l === 1 || l === 2 ? l : 0;
+  out.launchT = Math.max(0, Number(y[4]) || 0);
+  if (out.launch === 1) out.launchAt = now - out.launchT;
+  out.rate = Math.max(0, Number(y[5]) || 0) / 100;
+  return out;
 }
 
 /** Разобранное состояние верфи. `at` - локальное время получения `p`. */
@@ -1479,7 +1510,7 @@ export class KingdomWorld {
     const works = this.workList();
     if (!r.kid && r.job === SHIPWRIGHT_JOB && r.st === 0 && this.sites[SHIPYARD_SITE]?.built) {
       const slot = this.shipwrightSlot(r.id);
-      const W = shipwrightPos(r.id, slot, T, hourOf(this.clockBase + T));
+      const W = shipwrightPos(r.id, slot, T, hourOf(this.clockBase + T), this.ship.building);
       RESIDENT_POS.x = W.x;
       RESIDENT_POS.y = W.y;
       RESIDENT_POS.a = W.a;
@@ -1664,7 +1695,11 @@ export class KingdomWorld {
       const d = this.hasMs(g.id) ? 1 : 0;
       return { have: d, need: 1, done: !!d };
     }
-    if (g.kind === "ship" || g.kind === "craft" || g.kind === "hold") return { have: 0, need: 1, done: false };
+    if (g.kind === "ship") {
+      const have = Math.min(this.ship.stage, g.stage);
+      return { have, need: g.stage, done: have >= g.stage };
+    }
+    if (g.kind === "craft" || g.kind === "hold") return { have: 0, need: 1, done: false };
     if (g.kind === "explore") {
       const d = INTERIORS[g.zone] && explored(INTERIORS[g.zone], this.zones[g.zone] ?? [1, 0]) ? 1 : 0;
       return { have: d, need: 1, done: !!d };
@@ -2225,17 +2260,30 @@ export class KingdomWorld {
 
   /** Глава 10: вехи и упоминания на карте неизведанных земель (сервер шлёт при каждом изменении). */
   ex: ExState = { ms: 0, m: 0 };
+  /** Корабль на стапеле (разобранная строка `ex.sh`): этап, прогресс, спуск. */
+  ship: ShipView = parseShip(undefined, 0);
+  /** Прогресс текущего этапа, мс базового времени: растёт между сообщениями сервера со скоростью, которую сервер сообщил. */
+  shipProgress(now: number): number {
+    const sh = this.ship;
+    if (!sh.building || sh.stage >= SHIP_STAGES.length) return 0;
+    return Math.max(0, Math.min(SHIP_STAGES[sh.stage].ms, sh.p + (now - sh.at) * sh.rate));
+  }
+
   /** Верфь бухты (разобранная строка `ex.y`): прогресс текущей партии, готово у верфи, склад верфи, очередь. */
   yard: YardView = { p: 0, ready: [0, 0, 0, 0], depot: [0, 0, 0, 0], queue: [], at: 0 };
   private walkFor(gate: boolean): Rect[] {
-    return walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, gate, this.zones, !!this.sites[BIGPIER_SITE]?.built);
+    return walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, gate, this.zones, !!this.sites[BIGPIER_SITE]?.built, this.ship.stage >= 1 && this.ship.launch === 0, this.ship.launch === 2);
   }
   hasMs(id: number): boolean {
     return ((this.ex.ms >> id) & 1) === 1;
   }
   applyEx(m: Partial<ExState> | null | undefined, now = 0) {
-    this.ex = { ms: m?.ms ?? 0, m: m?.m ?? 0, y: Array.isArray(m?.y) ? m!.y : undefined };
+    this.ex = { ms: m?.ms ?? 0, m: m?.m ?? 0, y: Array.isArray(m?.y) ? m!.y : undefined, sh: Array.isArray(m?.sh) ? m!.sh : undefined };
     this.yard = parseYard(this.ex.y, now);
+    const walkKey = (sh: ShipView) => (sh.stage >= 1 && sh.launch === 0 ? 1 : 0) + (sh.launch === 2 ? 2 : 0);
+    const keyWas = walkKey(this.ship);
+    this.ship = parseShip(this.ex.sh, now);
+    if (keyWas !== walkKey(this.ship)) this.walk = this.walkFor(this.gateOpen);
   }
 
   /** Прогресс текущей партии верфи, мс базового времени (до рецепта): растёт между сообщениями сервера со скоростью бригады. */

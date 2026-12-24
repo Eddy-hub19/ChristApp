@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import KingdomPanel from "./KingdomPanel";
 import { GraphicsClock, QUALITY, type GraphicsMode } from "./kingdomGraphics";
 import { KingdomRenderer } from "./kingdomRender";
 import { islandSprite } from "./kingdomSprites";
+import { SHIP, SHIPWRIGHT_JOB } from "./kingdomMap";
 import { KingdomWorld, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import { CampaignWorldRenderer } from "./campaign/campaignWorldRenderer";
 import { cameraOf } from "./campaign/campaignConfig";
@@ -67,6 +69,7 @@ const pct = (a: number[], p: number) => (a.length ? a[Math.min(a.length - 1, Mat
 const heap = () => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null;
 
 export default function KingdomPerfHarness() {
+  const [preview, setPreview] = useState<{ world: KingdomWorld; site: number } | null>(null);
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     instrument();
@@ -89,6 +92,7 @@ export default function KingdomPerfHarness() {
     const fit = () => renderer.resize(window.innerWidth, window.innerHeight, Math.min(QUALITY[clock.quality].dpr, window.devicePixelRatio || 1));
     window.addEventListener("resize", fit);
 
+    let devShip = false;
     let camp: CampaignWorldRenderer | null = null;
     let campMode = "pan";
     let campCur = 30;
@@ -119,6 +123,13 @@ export default function KingdomPerfHarness() {
       if (!clock.due(now)) return;
       const start = performance.now();
       w.update(now);
+      if (devShip) {
+        w.ship = { stage: 8, p: 0, building: false, launch: 2, launchT: 0, launchAt: null, rate: 1, at: now };
+        if (w.me) {
+          w.me.x = -225 + Math.sin(now / 1500) * 12;
+          w.me.y = 2810 + Math.cos(now / 1500) * 30;
+        }
+      }
       renderer.draw(w, now, { hint: true, dark: false, quality: QUALITY[clock.quality], flashes: true });
       const dur = performance.now() - start;
       if (running) {
@@ -135,7 +146,11 @@ export default function KingdomPerfHarness() {
     };
 
     const api = {
-      async load(scene: string, m: GraphicsMode = "high") {
+      async load(sceneArg: string, m: GraphicsMode = "high") {
+        // «bay-day+ship»: сцена бухты с готовым кораблём у причала, восемь персонажей и овечка на палубе, паруса и якорь работают
+        const [scene, extra] = sceneArg.split("+");
+        devShip = extra === "ship";
+        renderer.devDeckChars = devShip ? 8 : 0;
         const res = await fetch(`/kingdom-bench/${scene}.json`);
         fixture = (await res.json()) as Fixture;
         mode = m;
@@ -158,7 +173,7 @@ export default function KingdomPerfHarness() {
         raf = requestAnimationFrame(loop);
       },
       /** Детерминированный кадр для попиксельного сравнения версий: фиксированное время, фиксированный Math.random. */
-      async capture(scene: string, frames = 40, opts: { zoom?: number; dark?: boolean; focus?: { x: number; y: number }; ghost?: boolean } = {}): Promise<string> {
+      async capture(scene: string, frames = 40, opts: { zoom?: number; dark?: boolean; focus?: { x: number; y: number }; ghost?: boolean; ship?: { stage: number; building?: boolean; launch?: 0 | 1 | 2; lk?: number; chars?: number; me?: boolean; anchor?: number } } = {}): Promise<string> {
         const res = await fetch(`/kingdom-bench/${scene}.json`);
         const fx = (await res.json()) as Fixture;
         const realRandom = Math.random;
@@ -169,6 +184,8 @@ export default function KingdomPerfHarness() {
         renderer.resize(window.innerWidth, window.innerHeight, 2);
         if (opts.zoom) (renderer as unknown as { zoom: number }).zoom = opts.zoom;
         renderer.devGhostShip = !!opts.ghost;
+        renderer.devDeckChars = opts.ship?.chars ?? 0;
+        renderer.devAnchorK = opts.ship?.anchor ?? null;
         const T0 = 100000;
         const w = new KingdomWorld(fx.welcome, T0);
         for (let i = 0; i < frames; i++) {
@@ -177,10 +194,17 @@ export default function KingdomPerfHarness() {
           for (let k = 0; k < 6; k++) {
             const t = now + k * 16.6667;
             w.update(t);
+            if (opts.ship?.building && w.residents.some((r) => r.job === SHIPWRIGHT_JOB && r.st !== 0)) {
+              for (const r of w.residents) if (r.job === SHIPWRIGHT_JOB) r.st = 0;
+              w.residents = w.residents.filter((r) => r.job === SHIPWRIGHT_JOB);
+              w.residentsRev++;
+            }
+            if (opts.ship) w.ship = { stage: opts.ship.stage, p: 0, building: !!opts.ship.building, launch: opts.ship.launch ?? 0, launchT: 0, launchAt: opts.ship.launch === 1 ? t - (opts.ship.lk ?? 0) * SHIP.launchMs : null, rate: 1, at: t };
             if (opts.focus && w.me) {
               if (i === 0 && k === 0) (renderer as unknown as { cam: { init: boolean } }).cam.init = false;
               w.me.x = opts.focus.x;
               w.me.y = opts.focus.y;
+              if (opts.ship && !opts.ship.me) w.me.online = false;
             }
             renderer.draw(w, t, { hint: true, dark: !!opts.dark, quality: q, flashes: false });
           }
@@ -265,6 +289,27 @@ export default function KingdomPerfHarness() {
           canvasesCreated, pixelsCreated, heapStart: h0, heapEnd: heap(), heapMax: hMax || null, objects, cacheMiB,
         };
       },
+      /** Панель здания поверх сцены (проверка интерфейсов верфи и склада): мир из фикстуры с заданными глава, склад, верфь и корабль. */
+      async showPanel(scene: string, site: number, over: { unbuilt?: number[]; chapter?: number; store?: Record<string, number>; yard?: { ready?: number[]; depot?: number[]; queue?: { r: number; n: number }[]; p?: number }; ship?: { stage: number; building?: boolean; launch?: 0 | 1 | 2; p?: number; rate?: number } } = {}) {
+        const res = await fetch(`/kingdom-bench/${scene}.json`);
+        const fx = (await res.json()) as Fixture;
+        const t = performance.now();
+        const w = new KingdomWorld(fx.welcome, t);
+        for (let i = 0; i < 40; i++) {
+          if (fx.snaps[i]) w.applySnapshot(fx.snaps[i], t);
+          w.update(t);
+        }
+        if (over.chapter) w.chapter = over.chapter;
+        for (const id of over.unbuilt ?? []) w.sites[id].built = false;
+        if (over.store) Object.assign(w.store, over.store);
+        const y = over.yard;
+        if (y) w.yard = { p: y.p ?? 0, ready: y.ready ?? [0, 0, 0, 0], depot: y.depot ?? [0, 0, 0, 0], queue: y.queue ?? [], at: t };
+        const o = over.ship;
+        if (o) w.ship = { stage: o.stage, p: o.p ?? 0, building: !!o.building, launch: o.launch ?? 0, launchT: 0, launchAt: null, rate: o.rate ?? 1, at: t };
+        setPreview({ world: w, site });
+        await new Promise((r) => setTimeout(r, 700));
+      },
+      hidePanel() { setPreview(null); },
       dispose() { cancelAnimationFrame(raf); renderer.dispose(); camp?.dispose(); camp = null; world = null; fixture = null; },
     };
     (window as unknown as { __perf: typeof api }).__perf = api;
@@ -275,5 +320,10 @@ export default function KingdomPerfHarness() {
       camp?.dispose();
     };
   }, []);
-  return <canvas ref={ref} style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", display: "block" }} />;
+  return (
+    <>
+      <canvas ref={ref} style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh", display: "block" }} />
+      {preview ? <KingdomPanel world={preview.world} site={preview.site} onUse={() => {}} stash={{} as never} onClose={() => setPreview(null)} /> : null}
+    </>
+  );
 }

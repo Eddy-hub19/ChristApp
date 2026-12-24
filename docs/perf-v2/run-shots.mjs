@@ -13,7 +13,7 @@ for (const s of shots) {
   const page = await ctx.newPage();
   await page.goto(`${base}/en/kingdom-bench`);
   await page.waitForFunction(() => window.__perf);
-  const url = await page.evaluate((a) => window.__perf.capture(a.scene, a.frames || 40, { zoom: a.zoom || undefined, focus: a.focus, only: a.only, ghost: a.ghost }), s);
+  const url = await page.evaluate((a) => window.__perf.capture(a.scene, a.frames || 40, { zoom: a.zoom || undefined, focus: a.focus, only: a.only, ghost: a.ghost, ship: a.ship }), s);
   writeFileSync(`${out}/${s.n}.png`, Buffer.from(url.split(",")[1], "base64"));
   await ctx.close();
 }

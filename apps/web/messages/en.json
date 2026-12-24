@@ -3923,6 +3923,14 @@
         "34": {
           "title": "Ship Supplies",
           "goal": "Hire two shipwrights and stock the shipyard store with planks, brackets, rope and sailcloth."
+        },
+        "35": {
+          "title": "Birth of the Ship",
+          "goal": "Build the ship's hull on the slipway: keel, frame, planking and deck."
+        },
+        "36": {
+          "title": "Raise the Sails",
+          "goal": "Finish the ship: masts, sails, helm, anchor and lanterns."
         }
       },
       "goals": "Subchapter tasks",
@@ -4061,7 +4069,9 @@
       "depotF": "Brackets in the shipyard store",
       "depotR": "Rope in the shipyard store",
       "depotS": "Sailcloth in the shipyard store",
-      "job": "Shipwrights in the crew"
+      "job": "Shipwrights in the crew",
+      "ship4": "Build the hull: keel, frame, planking, deck",
+      "ship8": "Finish the ship: masts, sails, helm, lanterns"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4162,7 +4172,9 @@
       "depotP": "Order planks at the shipyard, collect them and put them in the shipyard store (or let the shipwrights carry them).",
       "depotF": "Order iron brackets at the shipyard (made from iron) and store them in the shipyard store.",
       "depotR": "Order rope at the shipyard (made from wool) and store it in the shipyard store.",
-      "depotS": "Order sailcloth at the shipyard (made from wool) and store it in the shipyard store."
+      "depotS": "Order sailcloth at the shipyard (made from wool) and store it in the shipyard store.",
+      "ship4": "Start stages in the shipyard panel: materials come from the shipyard store, shipwrights build by day.",
+      "ship8": "Keep going in the shipyard panel: masts, sails, helm, anchor and lanterns."
     },
     "expedition": {
       "title": "Expedition",
@@ -5404,7 +5416,9 @@
       },
       "pier": {
         "info": "The expedition ship will moor here. The plaza by the pier is where the squad musters before sailing.",
-        "ship": "Ship: not built yet."
+        "ship": "Ship: not built yet.",
+        "moored": "The ship is moored here, ready to sail.",
+        "slip": "The ship is being built on the slipway."
       },
       "yard": {
         "hint": "Raw materials are taken from the common store for the whole batch at once. Shipwrights speed the work up and carry finished goods to the shipyard store.",
@@ -5444,6 +5458,31 @@
         "cap": "Capacity: {n}/{max}",
         "take": "Take",
         "bag": "Ship materials in your bag: {n}"
+      },
+      "ship": {
+        "title": "Ship",
+        "stage": "Stage {n} of {max}",
+        "start": "Start stage",
+        "need": "Needed for the stage",
+        "lack": "Not enough materials in the shipyard store",
+        "working": "Shipwrights at work · {s} s left",
+        "wait": "Shipwrights are resting: work continues by day",
+        "nocrew": "Shipwrights needed",
+        "done": "The ship is finished",
+        "launch": "Launch",
+        "launching": "The ship slides down the slipway…",
+        "afloat": "The ship is afloat at the big pier",
+        "free": "This stage needs no materials, only shipwrights",
+        "stages": {
+          "1": "Keel",
+          "2": "Frame",
+          "3": "Hull planking",
+          "4": "Deck",
+          "5": "Masts and cabin",
+          "6": "Sails and rigging",
+          "7": "Helm, anchor and ladders",
+          "8": "Lanterns and flag"
+        }
       }
     }
   },

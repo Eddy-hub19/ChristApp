@@ -3,6 +3,7 @@ import { CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
 import { FOREST_TRAIL } from './kingdom.map';
 import { Expedition, type ExHost, type PersistedEx } from './kingdom.expedition';
+import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
 import { SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
 import { PRODUCTION_CAMPAIGN, availableEnd, blockOf, campaignView, chapterDefOf, endForSaved, reachedUnpublished, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
@@ -660,6 +661,7 @@ export interface PersistedRoom {
   ex?: PersistedEx;
   /** Верфь бухты (глава 10): очередь, готовое и склад корабельных материалов. */
   yard?: PersistedYard;
+  ship?: PersistedShip;
   /** Сюжет главы 15 (2 налёт идёт, 3 завершён). Нет в старых сохранениях: если глава 15 уже пройдена - короткое вступление в новый сюжет. */
   story15?: number;
   /** 1.2, этап 3Б: удочка, лодка [x, y, угол°], выходили ли в плавание, найденные места (биты). Нет в старых сохранениях. */
@@ -899,6 +901,7 @@ export class KingdomRoom {
   /** Глава 10 (блок 2): вехи, карта, дальше верфь и корабль. */
   ex: Expedition = new Expedition(this.exHost());
   yard: Shipyard = new Shipyard(this.yardHost());
+  ship: ShipBuild = new ShipBuild(this.shipHost());
   exDirty = false;
   /** Время текущего блока 2+ (мс), завершённые блоки и активное время по главам. */
   playCur = 0;
@@ -1027,7 +1030,12 @@ export class KingdomRoom {
 
   /** Область ходьби: открытые территории и причал (когда построен). */
   private refreshWalk() {
-    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (this.fort & FORT_BIT.gate) !== 0, this.zones, !!this.sites[BIGPIER_SITE]?.built);
+    this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (this.fort & FORT_BIT.gate) !== 0, this.zones, !!this.sites[BIGPIER_SITE]?.built, this.shipOnSlip(), this.ship.launch === 2);
+  }
+
+  /** Корпус корабля стоит на стапеле (непроходим). */
+  private shipOnSlip(): boolean {
+    return this.ship.stage >= 1 && this.ship.launch === 0;
   }
 
   /**
@@ -1093,12 +1101,36 @@ export class KingdomRoom {
     };
   }
 
+  /** Мост для корабля на стапеле: материалы со склада верфи, бригада корабелов. */
+  private shipHost(): ShipHost {
+    return {
+      yardReady: () => this.built(SHIPYARD_SITE) && this.built(SHIPSTORE_SITE),
+      spend: (need) => this.yard.spend(need),
+      have: (code) => this.yard.depotOf(code),
+      crew: () => this.crew.shipyard ?? 0,
+      touch: () => {
+        this.dirty = true;
+        this.exDirty = true;
+        if (this.shipSlipWas !== this.shipWalkKey()) {
+          this.shipSlipWas = this.shipWalkKey();
+          this.refreshWalk();
+        }
+      },
+    };
+  }
+  private shipSlipWas = 0;
+  /** Состояние корабля, меняющее область ходьбы: 1 - корпус на стапеле, 2 - на плаву у причала (палуба проходима). */
+  private shipWalkKey(): number {
+    return (this.shipOnSlip() ? 1 : 0) + (this.ship.launch === 2 ? 2 : 0);
+  }
+
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[] } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[] } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
+    if (this.chapter >= 35 || this.ship.touched()) v.sh = this.ship.row();
     return v;
   }
 
@@ -1364,6 +1396,9 @@ export class KingdomRoom {
     room.lore = typeof p.lore === 'number' && Number.isInteger(p.lore) ? p.lore & DIALOG_MASK : 0;
     room.ex = Expedition.restore(room.exHost(), p.ex);
     room.yard = Shipyard.restore(room.yardHost(), p.yard);
+    room.ship = ShipBuild.restore(room.shipHost(), p.ship);
+    room.shipSlipWas = room.shipWalkKey();
+    room.refreshWalk();
     room.restoreHen(p.hen);
     room.restoreAncient(p.anc);
     room.restoreTrade(p.trade);
@@ -1493,6 +1528,7 @@ export class KingdomRoom {
       lore: this.lore || undefined,
       ex: this.ex.serialize(),
       yard: this.yard.serialize(),
+      ship: this.ship.serialize(),
       anc: this.ancientTouched() ? { t: this.anc.t, r: this.anc.r, g: this.anc.g, gp: this.anc.gp, d: [...this.anc.d], p: this.anc.p, x: this.anc.x, f: this.anc.f } : undefined,
       hen: this.hen.d.some((n) => n > 0) || this.hen.f || this.hen.w || this.hen.k || this.hen.p ? { d: [...this.hen.d], f: this.hen.f, w: this.hen.w, k: this.hen.k, p: this.hen.p } : undefined,
       trade: this.shop.v > 0 || this.shop.b.some((n) => n > 0) || this.shop.s.some((n) => n > 0) ? { p: this.shop.p, b: [...this.shop.b], s: [...this.shop.s], v: this.shop.v } : undefined,
@@ -1951,6 +1987,7 @@ export class KingdomRoom {
     this.stepApoth(dt, T);
     this.stepSmelter(dt, T);
     this.yard.step(dt, T);
+    this.ship.step(dt, T);
     this.depositTempleReserve();
     this.stepGold(T);
     this.stepHen(T);
@@ -3865,6 +3902,10 @@ export class KingdomRoom {
         return def.type === 'apothecary' ? this.apothStore(a) : def.type === 'smelter' ? this.smeltStore() : 'bad';
       case 'L':
         return def.type === 'house' ? this.healResident(siteId, a, b) : 'bad';
+      case 'Sb':
+        return def.type === 'shipyard' ? this.shipCode(this.ship.start()) : 'bad';
+      case 'Sl':
+        return def.type === 'shipyard' ? this.shipCode(this.ship.launchNow()) : 'bad';
       case 'Yo':
         return def.type === 'shipyard' ? this.yardCode(this.yard.order(a, b)) : 'bad';
       case 'Yt':
@@ -3904,6 +3945,11 @@ export class KingdomRoom {
       default:
         return 'bad';
     }
+  }
+
+  /** Результат корабля -> результат действия здания. */
+  private shipCode(r: ShipResult): UseResult {
+    return r === 'busy' ? 'held' : r;
   }
 
   /** Результат верфи -> результат действия здания (у верфи те же коды). */
@@ -7134,7 +7180,7 @@ export class KingdomRoom {
     for (let i = 0; i < this.shown.length; i++) {
       const r = this.shown[i];
       if (yardOn && !r.kid && r.job === SHIPWRIGHT_JOB && r.st === RES_OK) {
-        const W = shipwrightPos(r.id, swSlot++, T, hour);
+        const W = shipwrightPos(r.id, swSlot++, T, hour, this.ship.building);
         this.shownX[i] = W.x;
         this.shownY[i] = W.y;
         this.shownIn[i] = W.o < 0.15;
@@ -8334,6 +8380,7 @@ export class KingdomRoom {
       case 'job':
         return this.residents.filter((r) => r.job === g.job && !r.kid).length;
       case 'ship':
+        return Math.min(this.ship.stage, g.stage);
       case 'craft':
       case 'hold':
         return 0;
@@ -8463,6 +8510,8 @@ export class KingdomRoom {
         return scaled(g.need, this.solo);
       case 'job':
         return g.need;
+      case 'ship':
+        return g.stage;
       case 'repair':
       case 'tablets':
         return g.need;

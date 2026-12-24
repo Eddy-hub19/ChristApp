@@ -14,6 +14,8 @@ export const BLOCK2_CHAPTERS: readonly ChapterDef[] = [
   { id: 32, rubies: 210, goals: [{ kind: "ms", id: MS.studied }, { kind: "ms", id: MS.mentions }, { kind: "ms", id: MS.site }, { kind: "ms", id: MS.plan }] },
   { id: 33, rubies: 220, goals: [{ kind: "build", site: 21 }, { kind: "build", site: 22 }, { kind: "build", site: 23 }] },
   { id: 34, rubies: 230, goals: [{ kind: "job", job: SHIPWRIGHT_JOB, need: SHIPWRIGHTS_NEED }, ...(SHIP_CODES.map((code) => ({ kind: "depot", code, need: SHIP_NEEDS[code] })) as GoalDef[])] },
+  { id: 35, rubies: 240, goals: [{ kind: "ship", stage: 4 }] },
+  { id: 36, rubies: 250, goals: [{ kind: "ship", stage: 8 }] },
 ];
 
 /** Места глав на карте: 31 - у храма (архив), 32 - у ратуши (карта изучается там). Остальные главы блока добавляются по этапам. */
@@ -22,6 +24,8 @@ export const BLOCK2_PLACES: readonly ChapterPlace[] = [
   { chapter: 32, at: [900, 1270], cam: { focus: [860, 1180], zoom: 0.95 } },
   { chapter: 33, at: [-130, 2300], cam: { focus: [-300, 2300], zoom: 0.8 } },
   { chapter: 34, at: [-520, 2280], cam: { focus: [-420, 2300], zoom: 0.8 } },
+  { chapter: 35, at: [-440, 2330], cam: { focus: [-420, 2330], zoom: 0.75 } },
+  { chapter: 36, at: [-380, 2400], cam: { focus: [-400, 2380], zoom: 0.75 } },
 ];
 
 export default function load(): BlockAssets {
