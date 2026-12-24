@@ -8,6 +8,7 @@ datasource db {
 
 model User {
   id                String             @id @default(uuid())
+  bethlehemGifts    BethlehemGift[]
   email             String             @unique
   /// * Уникальный @username (латиница, нижний регистр).
   username          String             @unique
@@ -1088,4 +1089,22 @@ model KingdomBugReport {
   @@index([status, createdAt(sort: Desc)])
   @@index([chapter])
   @@index([userId, status])
+}
+
+/// Дар в сцене «Вифлеем». У пользователя не больше двух: слот 1 или 2 уникален на пользователя, поэтому лимит держит сама БД
+/// (параллельные запросы с разных устройств не могут вставить третий). hidden - скрыто модератором (слот остаётся занятым).
+model BethlehemGift {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  slot      Int
+  kind      String
+  x         Float
+  y         Float
+  note      String?
+  hidden    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, slot])
+  @@index([createdAt])
 }

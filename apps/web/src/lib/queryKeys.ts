@@ -59,6 +59,7 @@ export const queryKeys = {
     whatsNewPopup: () => ["admin", "whatsNewPopup"] as const,
     tabBar: () => ["admin", "tabBar"] as const,
     bethlehem: () => ["admin", "bethlehem"] as const,
+    bethlehemGifts: () => ["admin", "bethlehemGifts"] as const,
     promoCards: () => ["admin", "promoCards"] as const,
   },
   announcements: {

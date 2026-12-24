@@ -375,3 +375,8 @@ export type BethlehemAdminConfig = { enabled: boolean; startsAt: string | null; 
 export const fetchAdminBethlehem = () => adminJson<BethlehemAdminConfig>("/bethlehem");
 export const setAdminBethlehem = (cfg: BethlehemAdminConfig) =>
   adminJson<BethlehemAdminConfig>("/bethlehem", { method: "POST", body: JSON.stringify(cfg) });
+
+export type BethlehemGiftAdmin = { id: number; userId: string; name: string; kind: string; x: number; y: number; note: string | null; hidden: boolean; createdAt: string };
+export const fetchAdminBethlehemGifts = () => adminJson<{ gifts: BethlehemGiftAdmin[]; stats: { gifts: number; users: number } }>("/bethlehem/gifts");
+export const adminBethlehemGiftAction = (id: number, action: "hide" | "show" | "clear-note" | "delete") =>
+  action === "delete" ? adminJson<{ ok: true }>(`/bethlehem/gifts/${id}`, { method: "DELETE" }) : adminJson<{ ok: true }>(`/bethlehem/gifts/${id}/${action}`, { method: "POST" });

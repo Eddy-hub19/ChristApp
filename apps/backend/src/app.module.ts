@@ -16,6 +16,7 @@ import { WatchPartyModule } from './watch-party/watch-party.module';
 import { FriendsModule } from './friends/friends.module';
 import { FlockModule } from './flock/flock.module';
 import { KingdomModule } from './kingdom/kingdom.module';
+import { BethlehemModule } from './bethlehem/bethlehem.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { RadioModule } from './radio/radio.module';
 import { MusicImportModule } from './music-import/music-import.module';
@@ -42,6 +43,7 @@ import { LopukhinParserModule } from './parser/lopukhin/lopukhin-parser.module';
     WatchPartyModule,
     FlockModule,
     KingdomModule,
+    BethlehemModule,
     OnboardingModule,
     FriendsModule,
     RadioModule,

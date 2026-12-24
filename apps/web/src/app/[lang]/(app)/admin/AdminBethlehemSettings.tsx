@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { fetchAdminBethlehem, setAdminBethlehem, type BethlehemAdminConfig } from "@/lib/queries/adminQueries";
+import { adminBethlehemGiftAction, fetchAdminBethlehem, fetchAdminBethlehemGifts, setAdminBethlehem, type BethlehemAdminConfig } from "@/lib/queries/adminQueries";
 import { queryKeys } from "@/lib/queryKeys";
 import styles from "./admin.module.scss";
 
@@ -33,6 +33,11 @@ export default function AdminBethlehemSettings() {
     },
   });
   const busy = state.isLoading || save.isPending;
+  const gifts = useQuery({ queryKey: queryKeys.admin.bethlehemGifts(), queryFn: fetchAdminBethlehemGifts });
+  const act = useMutation({
+    mutationFn: (v: { id: number; action: "hide" | "show" | "clear-note" | "delete" }) => adminBethlehemGiftAction(v.id, v.action),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.admin.bethlehemGifts() }),
+  });
   return (
     <section className={styles.section}>
       <h3 className={styles.sectionTitle}>{t("title")}</h3>
@@ -68,6 +73,29 @@ export default function AdminBethlehemSettings() {
         </button>
       </div>
       {save.isError ? <p className={styles.error}>{t("error")}</p> : null}
+      <h3 className={styles.sectionTitle}>{t("giftsTitle", { gifts: gifts.data?.stats.gifts ?? 0, users: gifts.data?.stats.users ?? 0 })}</h3>
+      {gifts.data && gifts.data.gifts.length === 0 ? <p className={styles.meta}>{t("empty")}</p> : null}
+      {(gifts.data?.gifts ?? []).slice(0, 100).map((g) => (
+        <div key={g.id} className={styles.row} style={{ flexWrap: "wrap", gap: 6 }}>
+          <span style={{ opacity: g.hidden ? 0.5 : 1 }}>
+            #{g.id} · {g.name} · {g.kind}
+            {g.note ? ` · «${g.note}»` : ""}
+          </span>
+          <span style={{ display: "inline-flex", gap: 6 }}>
+            <button type="button" className={styles.filterPill} disabled={act.isPending} onClick={() => act.mutate({ id: g.id, action: g.hidden ? "show" : "hide" })}>
+              {g.hidden ? t("show") : t("hide")}
+            </button>
+            {g.note ? (
+              <button type="button" className={styles.filterPill} disabled={act.isPending} onClick={() => act.mutate({ id: g.id, action: "clear-note" })}>
+                {t("clearNote")}
+              </button>
+            ) : null}
+            <button type="button" className={styles.filterPill} disabled={act.isPending} onClick={() => window.confirm(t("confirmDelete")) && act.mutate({ id: g.id, action: "delete" })}>
+              {t("remove")}
+            </button>
+          </span>
+        </div>
+      ))}
     </section>
   );
 }
