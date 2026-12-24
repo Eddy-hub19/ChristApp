@@ -224,7 +224,7 @@ describe('несколько лодок', () => {
     expect(r.players[1].boat).toBe(1);
   });
 
-  it('брошенная пустая лодка возвращается через 15 с; с живым игроком на острове лисиц - нет', () => {
+  it('брошенная пустая лодка не возвращается сама, только по кнопке у причала', () => {
     const r = setup('coop', 19);
     buildN(r, 1);
     const b = r.boats[0];
@@ -239,9 +239,10 @@ describe('несколько лодок', () => {
     expect(b.y).toBe(2650);
     // оба вернулись домой (погибли и возродились)
     put(r, 'a', 800, 800);
-    run(r, 13_000);
+    run(r, 60_000);
     expect(b.y).toBe(2650);
-    run(r, 4_000);
+    expect(b.back).toBeNull();
+    expect(r.callBoats('a')).toBe('ok');
     expect(b.back).not.toBeNull();
     const obstacles = boatObstacles(19, true);
     for (let t = 0; t < 15_000 && b.back; t += DT) {
@@ -270,8 +271,9 @@ describe('несколько лодок', () => {
     run(r, 20_000);
     expect(r.players[0].boatId).toBe(b1.id);
     expect(b1.y).toBeGreaterThan(2300);
-    // b2, b3 вдали от игроков: вернулись сами; занятая b1 осталась на месте
-    expect(BOAT_BERTHS.some((br) => Math.hypot(b2.x - br.x, b2.y - br.y) < 2)).toBe(true);
+    // брошенные b2, b3 сами не уплывают; занятая b1 осталась на месте
+    expect(BOAT_BERTHS.some((br) => Math.hypot(b2.x - br.x, b2.y - br.y) < 2)).toBe(false);
+    expect(b2.back).toBeNull();
     run(r, 20_000);
     expect(r.boats.length).toBe(3);
     // у причала нет «потерянных» лодок кроме занятой

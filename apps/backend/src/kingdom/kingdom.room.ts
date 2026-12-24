@@ -2120,7 +2120,7 @@ export class KingdomRoom {
     this.spawnBoss(T);
     this.spawnAlpha(T);
     this.stepTrap(T, this.players.filter((p) => p.online));
-    this.stepBoats(dt, T);
+    this.stepBoats(dt);
     this.stepArrows(dt, T);
     this.stepFishing(T);
     this.stepFoxes(dt, T);
@@ -5072,8 +5072,8 @@ export class KingdomRoom {
     this.emit('Br', b.id, 1);
   }
 
-  /** Самовозврат брошенных лодок и их движение домой. */
-  private stepBoats(dt: number, T: number) {
+  /** Движение лодок домой по кнопке «Вернуть лодку»; сами брошенные лодки не возвращаются. */
+  private stepBoats(dt: number) {
     for (const b of this.boats) {
       if (this.crewOf(b).length > 0) {
         b.lostAt = 0;
@@ -5109,12 +5109,8 @@ export class KingdomRoom {
         }
         continue;
       }
-      if (this.atBerth(b) || this.boatHeld(b)) {
-        b.lostAt = 0;
-        continue;
-      }
-      if (b.lostAt === 0) b.lostAt = T;
-      else if (T - b.lostAt >= BOATS.returnAfterMs) this.sendBack(b);
+      // брошенная лодка остаётся где оставили: домой её возвращает только кнопка у причала (`callBoats`)
+      b.lostAt = 0;
     }
   }
 
