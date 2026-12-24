@@ -180,6 +180,9 @@ export default function TabBar() {
   const hideForChatComposer =
     (tabBarOverlay?.chatComposerFocused ?? false) && narrowForChatComposer;
 
+  /** Сезонная вкладка: пока включается только на странице концепта; в релизе читается из конфига приложения. */
+  const bethlehemTab = pathname.startsWith("/bethlehem");
+
   const isRouteActive = (route: string) =>
     pathname === route || pathname.startsWith(`${route}/`);
 
@@ -280,6 +283,33 @@ export default function TabBar() {
   return (
     <nav className={`${styles.nav} ${tabBarCfg.activeBubble ? styles.bubbleMode : ""}`}>
       <div className={styles.island}>
+      {bethlehemTab ? (
+        <Link className={styles.tabLink} data-tab="bethlehem" href="/bethlehem" prefetch={false}>
+          <span
+            className={`${styles.iconWrap} ${isRouteActive("/bethlehem") ? `${styles.activeIcon} ${showLabels ? styles.withLabel : ""}` : ""}`}
+          >
+            <svg
+              className={`${styles.starIcon} ${isRouteActive("/bethlehem") ? styles.starActive : ""}`}
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-label="Вифлеем"
+            >
+              <path
+                d="M12 2.5l1.7 6.3 5.8-2.9-2.9 5.8 6.3 1.7-6.3 1.7 2.9 5.8-5.8-2.9L12 21.5l-1.7-6.3-5.8 2.9 2.9-5.8L1 11.9l6.3-1.7-2.9-5.8 5.8 2.9z"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          {showLabels ? (
+            <span className={`${styles.tabLabel} ${isRouteActive("/bethlehem") ? styles.activeLabel : ""}`}>Вифлеем</span>
+          ) : null}
+        </Link>
+      ) : null}
       <Link
         className={styles.tabLink}
         data-tab="bible"
