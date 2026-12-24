@@ -46,6 +46,11 @@ export default function BethlehemConcept() {
   const zoom = Number(q.get("zoom") ?? "1");
   const cv = useRef<HTMLCanvasElement>(null);
   const [sel, setSel] = useState<ItemKind>("lantern");
+  const [greet, setGreet] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setGreet(false), 6500);
+    return () => clearTimeout(id);
+  }, []);
   const [mob, setMob] = useState(false);
   useEffect(() => setMob(window.innerWidth < 640), []);
   const EXTENT = mob ? EXT_MOBILE : EXT_DESKTOP;
@@ -142,6 +147,12 @@ export default function BethlehemConcept() {
   return (
     <div className={s.root}>
       <canvas ref={cv} className={s.canvas} />
+      {greet ? (
+        <button type="button" className={s.greet} onClick={() => setGreet(false)} aria-label="Закрыть">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden><path d={STAR_ICON_PATH} stroke="#ffe3a0" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" /></svg>
+          <span>С Рождеством Христовым!</span>
+        </button>
+      ) : null}
       <div className={s.top}>
         <div className={s.head}>
           <h1 className={s.title}>

@@ -375,3 +375,43 @@ $line: rgba(255, 255, 255, 0.2);
     }
   }
 }
+
+.greet {
+  position: absolute;
+  z-index: 5;
+  top: 24%;
+  width: max-content;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 22px 28px 24px;
+  border-radius: 22px;
+  border: 1.5px solid rgba(255, 255, 255, 0.27);
+  background: rgba(24, 32, 58, 0.92);
+  color: #fff;
+  font: inherit;
+  font-size: clamp(20px, 5.6vw, 32px);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: 0 0 18px rgba(255, 214, 130, 0.55);
+  box-shadow: 0 0 60px rgba(255, 200, 110, 0.25);
+  cursor: pointer;
+  animation: greetIn 0.7s ease-out both, greetOut 0.6s ease-in 5.9s forwards;
+
+  svg {
+    filter: drop-shadow(0 0 10px rgba(255, 214, 130, 0.7));
+  }
+}
+
+@keyframes greetIn {
+  from { opacity: 0; transform: translate(-50%, -46%) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes greetOut {
+  to { opacity: 0; }
+}
