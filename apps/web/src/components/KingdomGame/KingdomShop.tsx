@@ -10,12 +10,12 @@ import { isLegendarySkin } from "@/lib/rubies";
 import { WINGS } from "./kingdomMap";
 import KingdomSkinPreview from "./kingdomSkins";
 import { BODY_SCALE } from "./kingdomSkins";
-import { buyKingdomBody, buyKingdomSkin, buyKingdomSpeed, buyKingdomWings, fetchKingdomShop, KingdomRequestError, type KingdomShopState } from "./kingdomApi";
+import { buyKingdomBody, buyKingdomOceanSkin, buyKingdomSkin, buyKingdomSpeed, buyKingdomWings, fetchKingdomShop, KingdomRequestError, type KingdomShopState } from "./kingdomApi";
 import styles from "./KingdomShop.module.scss";
 
 /** Цены и уровни - дзеркало SHOP в backend/src/kingdom/kingdom.shop.ts (сервер всё равно проверяет сам). */
-const SPEED_PRICE = [0, 40, 90, 160];
-const SPEED_BONUS = [0, 6, 12, 18];
+const SPEED_PRICE = [0, 40, 90, 160, 260];
+const SPEED_BONUS = [0, 6, 12, 18, 24];
 const BODY_PRICE = [0, 30, 30];
 
 interface Props {
@@ -99,12 +99,12 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
             <h4>{t("speed")}</h4>
             <div className={styles.row}>
               <div className={styles.pips} aria-label={t("speedLvl", { n: s.speedLvl })}>
-                {[1, 2, 3].map((l) => (
+                {Array.from({ length: Math.max(s.speedMax ?? 3, s.speedLvl) }, (_, i) => i + 1).map((l) => (
                   <i key={l} className={l <= s.speedLvl ? styles.pipOn : ""} />
                 ))}
               </div>
               <span className={styles.note}>{SPEED_BONUS[s.speedLvl] ? t("speedNow", { n: SPEED_BONUS[s.speedLvl] }) : t("speedBase")}</span>
-              {s.speedLvl < 3 ? (
+              {s.speedLvl < (s.speedMax ?? 3) ? (
                 <button type="button" className={styles.buy} disabled={busy || s.rubies < SPEED_PRICE[s.speedLvl + 1]} onClick={() => void run(buyKingdomSpeed, () => onChanged())}>
                   +{SPEED_BONUS[s.speedLvl + 1] - SPEED_BONUS[s.speedLvl]}% · {rubyAmount(SPEED_PRICE[s.speedLvl + 1])}
                 </button>
@@ -112,6 +112,7 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
                 <span className={styles.max}>{t("max")}</span>
               )}
             </div>
+            {s.speedLvl === 3 && (s.speedMax ?? 3) === 3 ? <p className={styles.note}>{t("speedLater")}</p> : null}
           </section>
 
           <section className={styles.sec}>
@@ -170,6 +171,28 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
                     <KingdomSkinPreview skinId={id} size={52} />
                     <span>{t(`skinName.${id}`)}</span>
                     <small>{wear === id ? t("worn") : t("wear")}</small>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {s.ocean?.length ? (
+            <section className={`${styles.sec} ${styles.ocean}`}>
+              <h4>{t("ocean")}</h4>
+              <p className={styles.note}>{t("oceanNote")}</p>
+              <div className={styles.skins}>
+                {s.ocean.map((k) => (
+                  <button
+                    key={k.id}
+                    type="button"
+                    className={`${styles.skinCard} ${wear === k.id ? styles.skinOn : ""}`}
+                    disabled={busy || (!k.owned && s.rubies < k.price)}
+                    onClick={() => (k.owned ? put(k.id) : void run(() => buyKingdomOceanSkin(k.id), () => put(k.id)))}
+                  >
+                    <KingdomSkinPreview skinId={k.id} size={72} />
+                    <span>{t(`skinName.${k.id}`)}</span>
+                    <small>{wear === k.id ? t("worn") : k.owned ? t("wear") : rubyAmount(k.price)}</small>
                   </button>
                 ))}
               </div>

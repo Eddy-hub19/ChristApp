@@ -8,6 +8,8 @@ export interface ChestView {
   y: number;
   carrier: number;
   cargo: string;
+  /** Уровень 1..3. */
+  lv: number;
   /** Когда подняли / поставили (мс клиента) и что это было: 1 - подъём, 2 - установка. */
   hopAt: number;
   hopKind: 0 | 1 | 2;
@@ -117,10 +119,10 @@ export function chestsNearOf(chests: readonly ChestView[], x: number, y: number,
 }
 
 /** Применить строку `Cs` / элемент welcome: возвращает переход (1 - подняли, 2 - поставили, 0 - иначе). */
-export function upsertChest(chests: ChestView[], id: number, x: number, y: number, carrier: number, cargo: string, now: number): { chest: ChestView; change: 0 | 1 | 2; from: number } {
+export function upsertChest(chests: ChestView[], id: number, x: number, y: number, carrier: number, cargo: string, now: number, lv = 1): { chest: ChestView; change: 0 | 1 | 2; from: number } {
   let chest = chests.find((c) => c.id === id);
   if (!chest) {
-    chest = { id, x, y, carrier, cargo, hopAt: -1e9, hopKind: 0, openAt: -1e9, closeAt: -1e9 };
+    chest = { id, x, y, carrier, cargo, lv, hopAt: -1e9, hopKind: 0, openAt: -1e9, closeAt: -1e9 };
     chests.push(chest);
     return { chest, change: 0, from: carrier };
   }
@@ -130,6 +132,7 @@ export function upsertChest(chests: ChestView[], id: number, x: number, y: numbe
   chest.y = y;
   chest.carrier = carrier;
   chest.cargo = cargo;
+  chest.lv = lv;
   if (change) {
     chest.hopAt = now;
     chest.hopKind = change;

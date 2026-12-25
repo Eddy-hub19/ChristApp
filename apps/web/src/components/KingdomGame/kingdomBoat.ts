@@ -76,10 +76,16 @@ function shade(hex: number[], k: number) {
 }
 
 const WOOD = [168, 112, 60];
-const WOOD_IN = [196, 142, 82];
+/** Уровни обычной лодки: борт (верх/низ), внутренняя сторона, ватерлиния, планширь, штевень. */
+const LOOKS = [
+  { side: [190, 132, 74], low: [112, 72, 38], inner: [196, 142, 82], line: [57, 102, 111], rail: [232, 188, 118], stem: [150, 100, 52] },
+  { side: [164, 98, 58], low: [92, 50, 30], inner: [182, 122, 74], line: [196, 122, 62], rail: [244, 214, 150], stem: [120, 72, 40] },
+  { side: [46, 112, 128], low: [24, 58, 80], inner: [176, 118, 80], line: [240, 196, 92], rail: [255, 214, 110], stem: [190, 138, 44] },
+] as const;
+const lookOf = (lv: number) => LOOKS[Math.max(0, Math.min(2, lv - 1))];
 
 /** Задняя часть лодки: тень, днище с досками, дальние борта изнутри, скамейки, дальнее весло. Рисуется ДО овечек. */
-export function drawBoatBack(c: CanvasRenderingContext2D, P: Proj, zoom: number, b: BoatView, now: number, hour: number) {
+export function drawBoatBack(c: CanvasRenderingContext2D, P: Proj, zoom: number, b: BoatView, now: number, hour: number, lv = 1) {
   const f = frame(P, zoom, b, now);
   const dark = 1 - 0.28 * darknessOf(hour);
   c.save();
@@ -125,7 +131,7 @@ export function drawBoatBack(c: CanvasRenderingContext2D, P: Proj, zoom: number,
     if (nearEdge(f, i)) continue;
     const j = (i + 1) % HULL.length;
     poly(c, [f.base[i], f.base[j], f.top[j], f.top[i]]);
-    c.fillStyle = shade(WOOD_IN, dark);
+    c.fillStyle = shade([...lookOf(lv).inner], dark);
     c.fill();
     c.strokeStyle = "rgba(70,42,20,0.45)";
     c.lineWidth = Math.max(1, 0.9 * zoom);
@@ -155,9 +161,11 @@ export function drawBoatBack(c: CanvasRenderingContext2D, P: Proj, zoom: number,
 }
 
 /** Передняя часть: ближние борта снаружи с досками, планширь, нос, вёсла, кильватер. Рисуется ПОСЛЕ овечек. */
-export function drawBoatFront(c: CanvasRenderingContext2D, P: Proj, zoom: number, b: BoatView, now: number, hour: number) {
+export function drawBoatFront(c: CanvasRenderingContext2D, P: Proj, zoom: number, b: BoatView, now: number, hour: number, lv = 1) {
   const f = frame(P, zoom, b, now);
   const dark = 1 - 0.28 * darknessOf(hour);
+  const look = lookOf(lv);
+  const col = (v: readonly number[]) => shade([...v], dark);
   c.save();
   // ближние борта
   for (let i = 0; i < HULL.length; i++) {
@@ -165,8 +173,8 @@ export function drawBoatFront(c: CanvasRenderingContext2D, P: Proj, zoom: number
     const j = (i + 1) % HULL.length;
     poly(c, [f.base[i], f.base[j], f.top[j], f.top[i]]);
     const g = c.createLinearGradient(0, Math.min(f.top[i].Y, f.top[j].Y), 0, Math.max(f.base[i].Y, f.base[j].Y));
-    g.addColorStop(0, shade([190, 132, 74], dark));
-    g.addColorStop(1, shade([112, 72, 38], dark));
+    g.addColorStop(0, col(look.side));
+    g.addColorStop(1, col(look.low));
     c.fillStyle = g;
     c.fill();
     // две доски обшивки
@@ -178,8 +186,8 @@ export function drawBoatFront(c: CanvasRenderingContext2D, P: Proj, zoom: number
       c.lineTo(f.top[j].X + (f.base[j].X - f.top[j].X) * k, f.top[j].Y + (f.base[j].Y - f.top[j].Y) * k);
       c.stroke();
     }
-    c.strokeStyle = shade([57, 102, 111], dark);
-    c.lineWidth = 1.9 * zoom;
+    c.strokeStyle = col(look.line);
+    c.lineWidth = (lv > 1 ? 2.6 : 1.9) * zoom;
     c.beginPath();
     c.moveTo(f.base[i].X, f.base[i].Y - 1.2 * zoom);
     c.lineTo(f.base[j].X, f.base[j].Y - 1.2 * zoom);
@@ -193,24 +201,25 @@ export function drawBoatFront(c: CanvasRenderingContext2D, P: Proj, zoom: number
   oars(c, f, b, zoom, now, true, dark);
   // планширь по всему контуру
   poly(c, f.top);
-  c.strokeStyle = shade([232, 188, 118], dark);
-  c.lineWidth = Math.max(1.4, 2 * zoom);
+  c.strokeStyle = col(look.rail);
+  c.lineWidth = Math.max(1.4, (lv > 1 ? 3 : 2) * zoom);
   c.lineJoin = "round";
   c.stroke();
   // форштевень: заострённый нос с небольшим загибом
   const tip = f.top[0];
   const stem = f.pt(40, 0, RIM + 4);
-  c.strokeStyle = shade([150, 100, 52], dark);
+  c.strokeStyle = col(look.stem);
   c.lineWidth = Math.max(1.5, 2.4 * zoom);
   c.lineCap = "round";
   c.beginPath();
   c.moveTo(tip.X, tip.Y);
   c.lineTo(stem.X, stem.Y);
   c.stroke();
-  c.fillStyle = shade([232, 188, 118], dark);
+  c.fillStyle = col(look.rail);
   c.beginPath();
-  c.arc(stem.X, stem.Y, 1.6 * zoom, 0, Math.PI * 2);
+  c.arc(stem.X, stem.Y, (lv > 1 ? 2.4 : 1.6) * zoom, 0, Math.PI * 2);
   c.fill();
+  if (lv >= 3) boatDeco(c, f, zoom, now, b.id, hour, dark);
   // кильватер: расходящийся след за кормой, пока лодка идёт
   if (b.speed > 18) {
     const k = Math.min(1, b.speed / 150);
@@ -234,6 +243,56 @@ export function drawBoatFront(c: CanvasRenderingContext2D, P: Proj, zoom: number
     c.stroke();
   }
   c.restore();
+}
+
+/** III уровень: носовой завиток, кормовой флажок, фонарь и золотые медальоны. */
+function boatDeco(c: CanvasRenderingContext2D, f: Frame, zoom: number, now: number, id: number, hour: number, dark: number) {
+  const gold = shade([255, 214, 110], dark);
+  const stem = f.pt(40, 0, RIM + 4);
+  c.strokeStyle = gold;
+  c.lineWidth = Math.max(1.2, 1.8 * zoom);
+  c.beginPath();
+  c.arc(stem.X, stem.Y - 4 * zoom, 4 * zoom, Math.PI * 0.5, Math.PI * 1.9);
+  c.stroke();
+  c.fillStyle = gold;
+  for (const [u, v] of [[18, 10], [-16, 11.5], [18, -10], [-16, -11.5]] as const) {
+    const p = f.pt(u, v, RIM * 0.55);
+    c.beginPath();
+    c.arc(p.X, p.Y, 1.5 * zoom, 0, Math.PI * 2);
+    c.fill();
+  }
+  const foot = f.pt(-31, 0, RIM);
+  const top = { X: foot.X, Y: foot.Y - 26 * zoom };
+  c.strokeStyle = shade([92, 60, 32], dark);
+  c.lineWidth = Math.max(1.4, 2 * zoom);
+  c.beginPath();
+  c.moveTo(foot.X, foot.Y);
+  c.lineTo(top.X, top.Y);
+  c.lineTo(top.X + 6 * zoom, top.Y);
+  c.stroke();
+  const wave = Math.sin(now / 260 + id) * 2 * zoom;
+  c.fillStyle = shade([180, 52, 64], dark);
+  c.beginPath();
+  c.moveTo(top.X, top.Y - 1 * zoom);
+  c.lineTo(top.X - 13 * zoom, top.Y + 2 * zoom + wave);
+  c.lineTo(top.X, top.Y + 6 * zoom);
+  c.closePath();
+  c.fill();
+  const lx = top.X + 6 * zoom;
+  const ly = top.Y + 6 * zoom;
+  const night = darknessOf(hour);
+  if (night > 0.15) {
+    const glow = c.createRadialGradient(lx, ly, 0, lx, ly, 20 * zoom);
+    glow.addColorStop(0, `rgba(255,200,100,${0.55 * night})`);
+    glow.addColorStop(1, "rgba(255,200,100,0)");
+    c.fillStyle = glow;
+    c.fillRect(lx - 20 * zoom, ly - 20 * zoom, 40 * zoom, 40 * zoom);
+  }
+  c.fillStyle = "#ffd67a";
+  c.fillRect(lx - 2.6 * zoom, ly - 3 * zoom, 5.2 * zoom, 6.4 * zoom);
+  c.strokeStyle = shade([60, 44, 26], dark);
+  c.lineWidth = Math.max(1, 1 * zoom);
+  c.strokeRect(lx - 2.6 * zoom, ly - 3 * zoom, 5.2 * zoom, 6.4 * zoom);
 }
 
 /** Два весла в уключинах: на ходу гребут по очереди, на стоянке подняты внутрь. `near` - рисуем ближнее к камере или дальнее. */

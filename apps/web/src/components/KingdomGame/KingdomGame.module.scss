@@ -2448,3 +2448,22 @@ $grass: #5fae4b;
 .linkBtn .redDot {
   margin-left: 2px;
 }
+
+/* территория напарника во время сигнала колокольчика */
+.signalChip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 54px);
+  left: 50%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  transform: translateX(-50%);
+  font-size: 12px;
+  color: #ffe6a8;
+  background: rgba(24, 20, 12, 0.82);
+  border: 1px solid rgba(255, 205, 80, 0.45);
+  border-radius: 999px;
+  pointer-events: none;
+}

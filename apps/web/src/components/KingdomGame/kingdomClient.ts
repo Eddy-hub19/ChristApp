@@ -224,11 +224,16 @@ export class KingdomClient {
   }
 
   /** Переносной сундук: ["pick", id], ["place"], ["put"|"take", id, код ("*" - всё), сколько]. */
-  chest(action: ["pick", number] | ["place"] | ["put" | "take", number, string, number?]) {
+  chest(action: ["pick", number] | ["place", number?] | ["up", number, number] | ["put" | "take", number, string, number?]) {
     if (this.socket.connected && this.joined) this.socket.emit("cb", action);
   }
 
   /** Рыбалка: бросить / подсечь / смотать (сервер решает по состоянию). */
+  /** Шейный колокольчик: надеть/снять, позвонить, попросить напарника подать сигнал. */
+  neckBell(op: "wear" | "ring" | "ask", on?: boolean) {
+    if (this.socket.connected && this.joined) this.socket.emit("nb", on === undefined ? [op] : [op, on]);
+  }
+
   fish() {
     if (this.socket.connected && this.joined) this.socket.emit("fs");
   }

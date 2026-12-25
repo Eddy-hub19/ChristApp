@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import SkinPreview from "../FlockMiniGame/FlockSkinPreview";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
-import { drawVipSheep, VIP_COSTUMES } from "./kingdomCostumes";
+import { drawVipSheep, OCEAN_COSTUMES, VIP_COSTUMES } from "./kingdomCostumes";
 
 export const isVipSkin = (id: number) => VIP_COSTUMES.has(id);
 
@@ -11,14 +11,14 @@ export const isVipSkin = (id: number) => VIP_COSTUMES.has(id);
 export const BODY_SCALE: readonly number[] = [1, 0.88, 1.14];
 
 export function drawKingdomSheep(c: CanvasRenderingContext2D, skin: number, r: number, ang: number, phase: number, wobble: number, dpr: number, time: number) {
-  const costume = VIP_COSTUMES.get(skin);
+  const costume = VIP_COSTUMES.get(skin) ?? OCEAN_COSTUMES.get(skin);
   if (costume) drawVipSheep(c, costume, r, ang, phase, wobble);
   else drawCreatureCached(c, skin, 0, 0, r, ang, phase, wobble, 1, dpr, time);
 }
 
 export default function KingdomSkinPreview({ skinId, size = 56 }: { skinId: number; size?: number }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  const vip = isVipSkin(skinId);
+  const vip = isVipSkin(skinId) || OCEAN_COSTUMES.has(skinId);
   useEffect(() => {
     if (!vip) return;
     const cv = ref.current;

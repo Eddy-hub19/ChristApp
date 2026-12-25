@@ -6,7 +6,11 @@ import { X } from "lucide-react";
 import {
   STORE_CATEGORIES,
   categoryOf,
-  maxLevelOf,
+  siteMaxLevel,
+  ADVANCED_CHAPTER,
+  BAG_BONUS,
+  NECKBELL,
+  toolMaxLevel,
   REST_COOLDOWN_MS,
   SITES,
   TOOL_KEYS,
@@ -76,6 +80,8 @@ const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
 const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
 
 interface Props {
+  /** Надеть/снять шейный колокольчик. */
+  onNeckBell?: (on: boolean) => void;
   world: KingdomWorld;
   site: number;
   onUse: (site: number, op: string, a?: string | number, b?: string | number) => void;
@@ -87,7 +93,7 @@ interface Props {
 }
 
 /** Мелкая контекстная панель здания (без интерьеров): склад, отдых в доме, кузница, улучшение. Состояние читаем из мира 4 раза в секунду. */
-export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClose }: Props) {
+export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClose, onNeckBell }: Props) {
   const t = useTranslations("kingdom");
   const locale = useLocale();
   const [nowMs, setNowMs] = useState(0);
@@ -149,7 +155,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
   const solo = world.solo;
   const name = t(`buildings.${def.type}`);
   // у огорода своё улучшение внутри панели (уровень, грядки, цена), общий блок ему не нужен
-  const canUpgrade = world.chapter > def.chapter && st.level < maxLevelOf(def.type) && def.type !== "market" && def.type !== "garden";
+  const canUpgrade = world.chapter > def.chapter && st.level < siteMaxLevel(def.type, world.chapter) && def.type !== "market" && def.type !== "garden";
 
   const costRow = (costs: [string, number][]) => (
     <span className={styles.costs}>
@@ -577,6 +583,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
         ) : (
           <small className={styles.dim}>⛵ {t("panel.boatLater")}</small>
         )}
+        {world.chapter >= ADVANCED_CHAPTER ? boatUpgrade() : null}
         {world.boats.length > 0 ? (
           <>
             <button type="button" className={styles.small} disabled={!lost} onClick={() => onUse(site, "Q")}>
@@ -1168,29 +1175,49 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
     </>
   );
 
+  const boatUpgrade = () => {
+    const next = BOAT.levels[world.boatLvl];
+    const cost = next ? (Object.entries(next.cost).map(([c, n]) => [c, scaled(n, solo)]) as [string, number][]) : [];
+    return (
+      <div className={styles.cartCargo}>
+        <span className={styles.line}>⛵ {t("panel.boatLevel", { n: world.boatLvl, max: BOAT.levels.length })} · {t("panel.boatSpeed", { n: Math.round((BOAT.levels[world.boatLvl - 1].speedMul - 1) * 100) })}</span>
+        {next ? (
+          <>
+            <button type="button" className={styles.small} disabled={!cost.every(([c, n]) => (world.store[c] ?? 0) >= n)} onClick={() => onUse(site, "Bu", world.boatLvl + 1)}>
+              {t("panel.boatUpgrade", { n: Math.round((next.speedMul - 1) * 100) })}
+            </button>
+            {costRow(cost)}
+          </>
+        ) : <span className={styles.max}>{t("panel.maxLevel")}</span>}
+      </div>
+    );
+  };
+
   const forge = () => (
     <>
     <ul className={styles.rows}>
       {TOOL_KEYS.map((k, i) => {
         const lvl = world.tools[i] ?? 0;
-        const costs = toolCost(k, lvl, solo);
+        const top = toolMaxLevel(k, world.chapter);
+        const costs = lvl < top ? toolCost(k, lvl, solo) : [];
+        const stat = (l: number) => (k === "bag" ? BAG_BONUS[l] ?? 0 : toolStat(i, l));
         const ok = costs.length > 0 && costs.every(([c, n]) => (world.store[c] ?? 0) >= n);
         return (
           <li key={k} className={`${styles.row} ${styles.toolRow}`}>
             <span className={styles.rowName}>
               {TOOL_EMOJI[i]} {t(`tool.${k}`)}
               <span className={styles.pips} aria-label={t("panel.level", { n: lvl })}>
-                {[0, 1, 2].map((p) => (
+                {Array.from({ length: top }, (_, p) => (
                   <i key={p} className={p < lvl ? styles.pipOn : ""} />
                 ))}
               </span>
             </span>
             <span className={styles.toolHint}>
-              {t(`tool.${k}Stat`, { n: toolStat(i, lvl) })}
+              {t(`tool.${k}Stat`, { n: stat(lvl) })}
               {costs.length ? (
                 <>
                   {" → "}
-                  <b>{t(`tool.${k}Stat`, { n: toolStat(i, lvl + 1) })}</b>
+                  <b>{t(`tool.${k}Stat`, { n: stat(lvl + 1) })}</b>
                 </>
               ) : null}
             </span>
@@ -1221,6 +1248,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
         const torchCost: [string, number][] = [["w", 3], ["l", 1]];
         const cost = Object.entries(CART.cost);
         const chestCost = Object.entries(CHEST.cost);
+        const bellCost = Object.entries(NECKBELL.cost).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
         const chestState = chestCraftState(world.chests.length, world.store, storeResOf(world.chapter).some((r) => r.code === "i"));
         return (
           <>
@@ -1250,6 +1278,22 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
               <span className={styles.dim}>{t("chest.count", { n: world.chests.length, max: CHEST.max })}</span>
               {chestState !== "ok" ? <small className={styles.dim}>{t(`chest.craft_${chestState}`)}</small> : null}
             </div>
+            {world.chapter >= ADVANCED_CHAPTER ? (
+              <div className={styles.cartCargo}>
+                {world.me?.hasBell ? (
+                  <button type="button" className={styles.small} onClick={() => onNeckBell?.(!world.me?.bellOn)}>
+                    🔔 {t(world.me.bellOn ? "signal.unwear" : "signal.wear")}
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" className={styles.small} disabled={!bellCost.every(([c, n]) => (world.store[c] ?? 0) >= n)} onClick={() => onUse(site, "m", 5)}>
+                      🔔 {t("signal.craft")}
+                    </button>
+                    {costRow(bellCost)}
+                  </>
+                )}
+              </div>
+            ) : null}
           </>
         );
       }

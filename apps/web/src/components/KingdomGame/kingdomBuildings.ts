@@ -23,7 +23,7 @@ let curFx: BuildingFx = {};
 const DEFS: Record<string, BuildingDef> = {
   house: { max: 3, draw: (l) => drawHouse(l) },
   forge: { max: 3, draw: (l) => drawForge(l) },
-  storage: { max: 5, draw: (l) => drawStorage(l) },
+  storage: { max: 7, draw: (l) => drawStorage(l) },
   ...FARM_DEFS,
   ...MIL_DEFS,
   ...CIV_DEFS,
@@ -456,7 +456,7 @@ function drawForge(level: number): Sprite {
 /* ===================== СКЛАД ===================== */
 
 function drawStorage(level: number): Sprite {
-  const { cv, g, geo, anchor } = frame(76, 38, 38, 34, 14, 30);
+  const { cv, g, geo, anchor } = frame(76, 38, 38, 34, 14, level >= 6 ? 76 : 30);
   const { cx, by, a, b, h } = geo;
   const L = faceL(geo);
   const R = faceR(geo);
@@ -675,7 +675,87 @@ function drawStorage(level: number): Sprite {
     poly(g, [[fx + 6, fy - 17], [fx + 19, fy - 13], [fx + 6, fy - 9]]);
     g.fill();
   }
+  if (lv >= 6) storageTop(g, lv, cx, by, L, R, h);
   return done(cv, anchor.ax, anchor.ay);
+}
+
+/** Уровни 6-7: каменные контрфорсы с железом, боковые навесы с ящиками и декор. */
+function storageTop(g: Ctx, lv: number, cx: number, by: number, L: ReturnType<typeof faceL>, R: ReturnType<typeof faceR>, h: number) {
+  const buttress = (f: ReturnType<typeof faceL>, u: number) => {
+    g.fillStyle = "#a9a69d";
+    quad(g, f, u - 0.035, u + 0.035, 0, h - 8);
+    g.fill();
+    g.strokeStyle = "rgba(40,36,30,0.45)";
+    g.lineWidth = 0.9;
+    for (let z = 6; z < h - 8; z += 6) {
+      g.beginPath();
+      g.moveTo(...f(u - 0.035, z));
+      g.lineTo(...f(u + 0.035, z));
+      g.stroke();
+    }
+    g.fillStyle = "#3e4350";
+    quad(g, f, u - 0.045, u + 0.045, h - 9, h - 6);
+    g.fill();
+  };
+  for (const u of [0.18, 0.83]) buttress(L, u);
+  if (lv >= 7) buttress(R, 0.88);
+
+  const shed = (x: number, y: number, roof: string, trim: string) => {
+    g.fillStyle = "rgba(25,35,20,0.22)";
+    g.beginPath();
+    g.ellipse(x + 2, y + 2, 26, 9, 0, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "#5a3a20";
+    g.lineWidth = 2.6;
+    for (const [px, py, z] of [[-19, -6, 25], [19, -6, 25]] as const) {
+      g.beginPath();
+      g.moveTo(x + px, y + py);
+      g.lineTo(x + px, y + py - z);
+      g.stroke();
+    }
+    crate(g, x - 10, y - 2, 0.95);
+    crate(g, x + 6, y - 1, 1);
+    crate(g, x - 2, y - 13, 0.8, "#a9773f");
+    g.lineWidth = 2.6;
+    for (const [px, py, z] of [[-22, 6, 21], [22, 6, 21]] as const) {
+      g.beginPath();
+      g.moveTo(x + px, y + py);
+      g.lineTo(x + px, y + py - z);
+      g.stroke();
+    }
+    g.fillStyle = roof;
+    poly(g, [[x - 22, y - 34], [x + 22, y - 34], [x + 27, y - 15], [x - 27, y - 15]]);
+    g.fill();
+    g.strokeStyle = trim;
+    g.lineWidth = 1.2;
+    for (let i = -2; i <= 2; i++) {
+      g.beginPath();
+      g.moveTo(x + i * 8.5, y - 34);
+      g.lineTo(x + i * 10.5, y - 15);
+      g.stroke();
+    }
+    g.fillStyle = trim;
+    g.fillRect(x - 28, y - 16, 56, 3);
+  };
+  shed(cx + 94, by + 14, "#8795a4", "#434d58");
+  if (lv >= 7) {
+    shed(cx - 96, by + 14, "#9a5a44", "#5a2f22");
+    barrel(g, cx - 68, by + 34, 0.9, "#8a5a32");
+    // знамя на стене и фонарь у ворот
+    const [bx, byy] = L(0.56, h - 4);
+    g.fillStyle = "#2f5f98";
+    poly(g, [[bx - 6, byy], [bx + 6, byy + 3], [bx + 6, byy + 21], [bx, byy + 17], [bx - 6, byy + 18]]);
+    g.fill();
+    g.strokeStyle = "#f2c66a";
+    g.lineWidth = 1.2;
+    g.stroke();
+    g.fillStyle = "#f2c66a";
+    g.beginPath();
+    g.arc(bx, byy + 9, 2.6, 0, Math.PI * 2);
+    g.fill();
+    const [lx, ly] = R(0.09, 30);
+    lantern(g, lx, ly, 0.7);
+  }
 }
 
 export type { Ctx };

@@ -77,6 +77,8 @@ import { SHIP_CODES,
   TOWNHALL_SITE,
   DIALOGS,
   maxLevelOf,
+  siteMaxLevel,
+  ADVANCED_CHAPTER,
   popCapOf,
   POP,
   walkRects,
@@ -438,7 +440,11 @@ export interface WelcomeMsg {
   boats?: [number, number, number, number][];
   cart?: { pose: CartPose; cargo: string; lv?: number };
   /** Переносные сундуки: [id, x, y, слот несущего или -1, груз]. */
-  chests?: [number, number, number, number, string][];
+  chests?: [number, number, number, number, string, number?][];
+  /** Уровень обычных лодок. */
+  boatLv?: number;
+  /** Колокольчики по слотам: [сколько ещё активен сигнал, перезарядка], мс. */
+  nb?: [number, number][];
   /** Серверный тик на момент welcome (шкала времени жителей и патруля). */
   tick?: number;
   /** Игровые часы на начало серверного времени комнаты (мс): часы = clock + srvNow. */
@@ -541,6 +547,8 @@ export interface PlayerView {
   blockAt: number;
   /** Костёр, у которого сидит овечка (id), 0 - не сидит. */
   hasTorch: boolean;
+  hasBell?: boolean;
+  bellOn?: boolean;
   torch: boolean;
   torchVisible: boolean;
   sit: number;
@@ -1463,7 +1471,9 @@ export class KingdomWorld {
       cart.level = clampCartLevel(w.cart.lv);
     }
     this.chests = [];
-    for (const r of w.chests ?? []) upsertChest(this.chests, r[0], r[1], r[2], r[3] ?? -1, String(r[4] ?? ""), now);
+    for (const r of w.chests ?? []) upsertChest(this.chests, r[0], r[1], r[2], r[3] ?? -1, String(r[4] ?? ""), now, r[5] ?? 1);
+    this.boatLvl = w.boatLv ?? 1;
+    this.bells = [0, 1].map((i) => ({ until: w.nb?.[i]?.[0] ? now + w.nb[i][0] : 0, cdAt: w.nb?.[i]?.[1] ? now + w.nb[i][1] : 0 }));
     this.residents = (w.residents ?? []).map((r) => ({ id: r[0], kid: r[1] === 1, home: r[2], st: r[3] ?? 0, hp: r[4] ?? 4, lair: r[5] ?? 0, until: r[6] ? now + r[6] : 0, carrier: r[7] ?? 0, food: r[8] ?? 80, water: r[9] ?? 80, job: r[10] ?? 0, cell: r[11] ?? 0, shornUntil: r[12] ? now + r[12] : 0, boatId: r[13] ?? 0 }));
     this.foxCleared = w.foxCleared ?? 0;
     this.beasts = w.beasts ?? 0;
@@ -1874,7 +1884,7 @@ export class KingdomWorld {
       const st = this.sites[i];
       if (!st.built || SITES[i].type === "market" || SITES[i].type === "garden" || maxLevelOf(SITES[i].type) <= 1) continue;
       any = true;
-      if (st.level < maxLevelOf(SITES[i].type)) return false;
+      if (st.level < siteMaxLevel(SITES[i].type, this.chapter)) return false;
     }
     return any;
   }
@@ -2064,6 +2074,8 @@ export class KingdomWorld {
     this.setFlying(p, (stance & 128) !== 0, this.lastNow);
     p.hasBow = (stance & 4) !== 0;
     p.hasShield = (stance & 8) !== 0;
+    p.hasBell = (stance & 4096) !== 0;
+    p.bellOn = (stance & 8192) !== 0;
     if (slot !== this.you || this.lastNow - this.autoAt > 1000) p.auto = (stance & 16) === 0;
     p.arrows = Number(r[14] ?? 0);
     const benchSeat = Number(r[15] ?? 0);
@@ -3172,6 +3184,21 @@ export class KingdomWorld {
         if (p) this.setFlying(p, e[2] === 1, now);
         break;
       }
+      case "Nb": {
+        const slot = Number(e[1]);
+        if (slot !== 0 && slot !== 1) break;
+        const left = Number(e[2]) || 0;
+        this.bells[slot] = { until: left ? now + left : 0, cdAt: Number(e[3]) ? now + Number(e[3]) : 0 };
+        if (left) this.onBell?.("ring", slot);
+        break;
+      }
+      case "Na":
+        if (Number(e[1]) !== this.you) this.onBell?.("ask", Number(e[1]));
+        break;
+      case "Bl":
+        this.boatLvl = Number(e[1]) || 1;
+        this.onSfx?.("cartUpgrade");
+        break;
       case "Cf": {
         this.onSfx?.("forge");
         break;
@@ -3188,7 +3215,7 @@ export class KingdomWorld {
         break;
       case "Cs": {
         const slot = Number(e[4] ?? -1);
-        const { chest, change, from } = upsertChest(this.chests, Number(e[1]), Number(e[2]), Number(e[3]), Number.isFinite(slot) ? slot : -1, String(e[5] ?? ""), now);
+        const { chest, change, from } = upsertChest(this.chests, Number(e[1]), Number(e[2]), Number(e[3]), Number.isFinite(slot) ? slot : -1, String(e[5] ?? ""), now, Number(e[6] ?? 1));
         if (chest.id === this.openChest && chest.carrier >= 0) this.setChestOpen(0, now);
         if (change) {
           // подъём - звук у несущего, установка - у того, кто нёс
@@ -4154,7 +4181,7 @@ export class KingdomWorld {
           da = Math.atan2(Math.sin(da), Math.cos(da));
           this.boatAng += Math.sign(da) * Math.min(Math.abs(da), BOAT.turn * dt);
           const align = Math.max(0.25, Math.cos(Math.min(Math.abs(da), Math.PI / 2)));
-          const sp = BOAT.speed * this.inputPw * align * dt;
+          const sp = BOAT.speed * BOAT.levels[this.boatLvl - 1].speedMul * this.inputPw * align * dt;
           const obstacles = boatObstacles(this.chapter, !!this.sites[DOCK_SITE]?.built);
           [p.x, p.y] = moveBoat(obstacles, p.x, p.y, p.x + Math.cos(this.boatAng) * sp, p.y + Math.sin(this.boatAng) * sp, this.chapter);
           p.ang = this.boatAng;
@@ -4655,6 +4682,49 @@ export class KingdomWorld {
     return cartUpgradeState(this.cartLevel, this.store, !!this.cart && site >= 0, this.cartAtForge(site));
   }
 
+  /** Уровень обычных лодок 1..3. */
+  boatLvl = 1;
+  /** Сигналы колокольчиков по слотам (мс клиента). */
+  bells: { until: number; cdAt: number }[] = [{ until: 0, cdAt: 0 }, { until: 0, cdAt: 0 }];
+  onBell?: (kind: "ring" | "ask", slot: number) => void;
+  /** До какого времени камера показывает напарника. */
+  lookUntil = 0;
+
+  /** Где показывать сигнал овечки: она сама, вход на её территорию или выход из своей. null - нечего показать. */
+  signalPoint(slot: number): { x: number; y: number } | null {
+    const p = this.players[slot];
+    if (!p) return null;
+    const mine = this.myZone;
+    const theirs = interiorAt(p.x, p.y);
+    if (mine === theirs) return p;
+    if (mine >= 0) return INTERIORS[mine].exit;
+    const gate = INTERIORS[theirs].entrance;
+    return gate.x > -1000 ? gate : gate.out;
+  }
+
+  /** Ключ территории напарника, если она не та же, что у меня ("" - рядом; "outside" - он снаружи). */
+  partnerPlace(): string {
+    const p = this.players[1 - this.you];
+    if (!p) return "";
+    const theirs = interiorAt(p.x, p.y);
+    if (theirs === this.myZone) return "";
+    return theirs < 0 ? "outside" : INTERIORS[theirs].key;
+  }
+
+  lookTarget(now: number): { x: number; y: number } | null {
+    return this.lookUntil > now ? this.signalPoint(1 - this.you) : null;
+  }
+
+  /** Все сундуки на своей овечке (два - только крепкое телосложение). */
+  get carriedChests(): ChestView[] {
+    return this.chests.filter((c) => c.carrier === this.you);
+  }
+
+  /** С такими сундуками можно летать. */
+  get chestsAllowFlight(): boolean {
+    return this.carriedChests.every((c) => c.lv >= CHEST.flyLevel);
+  }
+
   /** Несёт ли своя овечка сундук (тогда добыча, бой, крылья, рыбалка и телега недоступны). */
   get carriedChest(): ChestView | undefined {
     return this.chests.find((c) => c.carrier === this.you);
@@ -4671,12 +4741,15 @@ export class KingdomWorld {
   }
 
   /** Что можно сделать с сундуками прямо сейчас: открыть/поднять ближайший, поставить свой. */
-  chestActions(): { near: number; pick: boolean; place: boolean; open: boolean } {
+  chestActions(): { near: number; pick: boolean; place: boolean; open: boolean; carried: number[] } {
     const p = this.me;
     const near = this.chestsNear()[0];
-    const carrying = !!this.carriedChest;
+    const carried = this.carriedChests;
+    const carrying = carried.length > 0;
+    // второй сундук поднимает только крепкая овечка после 30-й главы
+    const room = !carrying || (carried.length === 1 && p?.body === 2 && this.chapter >= ADVANCED_CHAPTER);
     const free = !!p && p.hp > 0 && p.online && !p.boat && !p.cart && !p.flying && !p.sit;
-    return { near: near?.id ?? 0, pick: !!near && free && !carrying, place: carrying && free, open: !!near };
+    return { near: near?.id ?? 0, pick: !!near && free && room, place: carrying && free, open: !!near, carried: carried.map((c) => c.id) };
   }
 
   /** Панель сундука открыта / закрыта (для крышки и звука). */
