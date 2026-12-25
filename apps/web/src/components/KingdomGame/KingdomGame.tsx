@@ -31,7 +31,7 @@ import {
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
-import { CART_MAX_LEVEL, GARDEN, GARDEN_SITE, HERB, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
+import { ADVANCED_CHAPTER, CART_MAX_LEVEL, GARDEN, GARDEN_SITE, HERB, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
 import { FARM_TOOLS, type FarmTool } from "./kingdomFarm";
 import { CAMP, CHAPTERS, DIALOGS, INTERIORS, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, TOWNHALL_SITE, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
@@ -76,7 +76,7 @@ import { BENCH } from "./kingdomBench";
 import KingdomCampPanel from "./KingdomCampPanel";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import KingdomNews from "./KingdomNews";
-import { KINGDOM_NEWS, loadNewsSeen, pendingNews, type NewsEntry } from "./kingdomNewsData";
+import { ADVANCED_NEWS, ADVANCED_NEWS_KEY, ADVANCED_NEWS_TITLE, KINGDOM_NEWS, loadNewsSeen, pendingNews, type NewsEntry } from "./kingdomNewsData";
 import styles from "./KingdomGame.module.scss";
 
 const KingdomExpedition = dynamic(() => import("./KingdomExpedition"), { ssr: false });
@@ -600,6 +600,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   useEffect(() => {
     setNews(pendingNews(loadNewsSeen(), KINGDOM_NEWS));
   }, []);
+  // плашка нововведений после 30-й главы: один раз, когда игрок вошёл в такое королевство
+  const [advNews, setAdvNews] = useState<NewsEntry[]>([]);
+  const advReached = screen === "world" && hud.chapter >= ADVANCED_CHAPTER;
+  useEffect(() => {
+    if (advReached) setAdvNews(pendingNews(loadNewsSeen(ADVANCED_NEWS_KEY), ADVANCED_NEWS));
+  }, [advReached]);
   const skinRef = useRef(0);
   const keysRef = useRef(new Set<string>());
   const joyRef = useRef<{ id: number; bx: number; by: number } | null>(null);
@@ -1994,6 +2000,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         </div>
       </dialog>
       {news.length > 0 ? <KingdomNews entries={news} onClose={() => setNews([])} /> : null}
+      {news.length === 0 && screen === "world" && advNews.length > 0 ? <KingdomNews entries={advNews} title={ADVANCED_NEWS_TITLE} seenKey={ADVANCED_NEWS_KEY} onClose={() => setAdvNews([])} /> : null}
       {dialog ? renderDialog(dialog) : null}
     </div>
   );
