@@ -3,7 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { EmeraldReason, PrismaClient } from '@prisma/client';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { KingdomShopService, OCEAN_SKINS, SHOP, VIP_SKINS, isVipSkin } from './kingdom.shop';
+import { KingdomShopService, OCEAN_SKINS, SHOP, VIP_SHOP_SKINS, VIP_SKINS, isVipSkin } from './kingdom.shop';
 import { KingdomRoom } from './kingdom.room';
 
 function mkShop(opts: { vip?: boolean; perk?: any; balance?: number; advanced?: boolean } = {}) {
@@ -42,12 +42,20 @@ describe('магазин королевства', () => {
     const a = mkShop({ vip: false });
     expect((await a.shop.state('u')).vipSkins).toEqual([]);
     const b = mkShop({ vip: true });
-    expect((await b.shop.state('u')).vipSkins).toEqual([...VIP_SKINS]);
+    expect((await b.shop.state('u')).vipSkins).toEqual([...VIP_SHOP_SKINS]);
+    expect(VIP_SHOP_SKINS).toEqual([103, 104, 107, 100]);
+    expect(VIP_SHOP_SKINS.every((id) => VIP_SKINS.includes(id))).toBe(true);
     for (const id of VIP_SKINS) {
       expect(await a.shop.canUseVipSkin('u', id)).toBe(false);
       expect(await b.shop.canUseVipSkin('u', id)).toBe(true);
     }
     expect(await b.shop.canUseVipSkin('u', 5)).toBe(false);
+  });
+
+  it('каталог скинов без анимированных и легендарных', async () => {
+    const ids = (await mkShop({}).shop.state('u')).skins.map((k) => k.id);
+    expect(ids.length).toBeGreaterThan(0);
+    for (const id of [18, 19, 20, 21, 22, 23, 41, 42, 43, 44, 45, 46, 56, 57, 63, 68]) expect(ids).not.toContain(id);
   });
 
   it('4-й уровень скорости открывается только после 30-й главы', async () => {
