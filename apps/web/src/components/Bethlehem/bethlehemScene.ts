@@ -746,34 +746,65 @@ function drawJoseph(g: G, c: Cam, t: number) {
 }
 
 // ───────── волхвы с дарами ─────────
-/** Цикл шествия, мс: приход, поклонение, уход; в конце короткая пауза, пока волхвов не видно. */
-export const MAGI = { walk: 16000, adore: 14000, rest: 3000, lag: 1100 } as const;
+/**
+ * Цикл шествия, мс: приход, поклонение, уход; в конце короткая пауза, пока волхвов не видно. Во время поклонения волхвы
+ * по очереди (`turn`) подходят к яслям и оставляют дар; дары лежат там и тают (`fade`), когда следующее шествие уже в пути.
+ */
+export const MAGI = { walk: 16000, adore: 14000, rest: 3000, lag: 1100, turn: 4200, step: 1400, put: 1200, fade: 5000 } as const;
 const MAGI_FROM: Pt = [-90, 430];
-interface Magus { stop: Pt; robe: string; cape: string; skin: string; beard: string | null; gift: ItemKind }
+interface Magus { stop: Pt; gift_at: Pt; robe: string; cape: string; skin: string; beard: string | null; gift: ItemKind }
 const MAGUS: readonly Magus[] = [
-  { stop: [122, 214], robe: "#7a2e5c", cape: "#c79a3a", skin: "#e7b58a", beard: "#e8e4da", gift: "gold" },
-  { stop: [78, 222], robe: "#1f6a72", cape: "#8a2f34", skin: "#8a5636", beard: "#2a1a10", gift: "frankincense" },
-  { stop: [36, 228], robe: "#3b4a9a", cape: "#2f7a46", skin: "#d9a47a", beard: null, gift: "myrrh" },
+  { stop: [122, 214], gift_at: [170, 134], robe: "#7a2e5c", cape: "#c79a3a", skin: "#e7b58a", beard: "#e8e4da", gift: "gold" },
+  { stop: [78, 222], gift_at: [155, 157], robe: "#1f6a72", cape: "#8a2f34", skin: "#8a5636", beard: "#2a1a10", gift: "frankincense" },
+  { stop: [36, 228], gift_at: [132, 172], robe: "#3b4a9a", cape: "#2f7a46", skin: "#d9a47a", beard: null, gift: "myrrh" },
 ];
+/** Где стоит волхв, когда ставит дар: чуть левее него (руки протянуты вправо). */
+const putSpot = ([x, y]: Pt): Pt => [x - 10, y + 14];
 
-/** Где сейчас волхв `i`: точка земли, направление взгляда, идёт ли, видимость и поклон 0..1. */
+/** Время внутри цикла волхва `i`. Сдвиг на 40% пути: при открытии страницы волхвы уже в дороге; задние отстают. */
+function magiTime(i: number, t: number) {
+  const cycle = MAGI.walk * 2 + MAGI.adore + MAGI.rest;
+  return (((t + MAGI.walk * 0.4 - i * MAGI.lag) % cycle) + cycle) % cycle;
+}
+/** Начало подхода волхва `i` к яслям (время его цикла). */
+const visitStart = (i: number) => MAGI.walk + 300 + i * MAGI.turn;
+
+/** Где сейчас волхв `i`: точка земли, направление взгляда, идёт ли, несёт ли дар, видимость и поклон 0..1. */
 export function magusAt(i: number, t: number) {
-  const { walk, adore, rest, lag } = MAGI;
-  const cycle = walk * 2 + adore + rest;
-  // сдвиг на 40% пути: при открытии страницы волхвы уже в дороге; задние отстают
-  const u = (((t + walk * 0.4 - i * lag) % cycle) + cycle) % cycle;
-  const stop = MAGUS[i].stop;
+  const { walk, adore, step, put } = MAGI;
+  const u = magiTime(i, t);
+  const { stop, gift_at } = MAGUS[i];
   const k = u < walk ? u / walk : u < walk + adore ? 1 : u < walk * 2 + adore ? 1 - (u - walk - adore) / walk : 0;
-  const walking = u < walk || (u >= walk + adore && u < walk * 2 + adore);
-  const bow = u >= walk && u < walk + adore ? clamp(Math.min(u - walk, walk + adore - u) / 1200, 0, 1) : 0;
+  let x = MAGI_FROM[0] + (stop[0] - MAGI_FROM[0]) * k;
+  let y = MAGI_FROM[1] + (stop[1] - MAGI_FROM[1]) * k;
+  let walking = u < walk || (u >= walk + adore && u < walk * 2 + adore);
+  let bow = 0;
+  // подход к яслям: шаги вперёд, поклон с даром, шаги назад
+  const v = u - visitStart(i);
+  if (v >= 0 && v < step * 2 + put) {
+    const near = v < step ? v / step : v < step + put ? 1 : 1 - (v - step - put) / step;
+    const to = putSpot(gift_at);
+    x += (to[0] - stop[0]) * near;
+    y += (to[1] - stop[1]) * near;
+    walking = v < step || v >= step + put;
+    if (!walking) bow = Math.sin(((v - step) / put) * Math.PI);
+  }
   return {
-    x: MAGI_FROM[0] + (stop[0] - MAGI_FROM[0]) * k,
-    y: MAGI_FROM[1] + (stop[1] - MAGI_FROM[1]) * k,
+    x,
+    y,
     dir: (u >= walk + adore ? -1 : 1) as 1 | -1,
     walking,
+    carrying: u < visitStart(i) + step + put / 2,
     alpha: clamp(k * 6, 0, 1),
     bow,
   };
+}
+
+/** Видимость оставленного дара волхва `i`, 0..1. */
+export function magiGiftAlpha(i: number, t: number) {
+  const u = magiTime(i, t);
+  if (u >= visitStart(i) + MAGI.step + MAGI.put / 2) return 1;
+  return clamp(1 - u / MAGI.fade, 0, 1);
 }
 
 function drawMagus(g: G, c: Cam, t: number, i: number) {
@@ -797,7 +828,7 @@ function drawMagus(g: G, c: Cam, t: number, i: number) {
     g.fill();
   }
   g.translate(0, -bob);
-  g.rotate(m.bow * 0.2); // поклон: вперёд, к яслям
+  g.rotate(m.bow * 0.3); // поклон: вперёд, к яслям
   // плащ за спиной, колышется на ходу
   poly(g, [[-10, -62], [-27 - step * 4, -6], [-4, -4], [6, -60]], who.cape);
   const rg = g.createLinearGradient(-20, 0, 20, 0);
@@ -826,14 +857,14 @@ function drawMagus(g: G, c: Cam, t: number, i: number) {
   }
   poly(g, [[-7, -83], [-9, -95], [-3, -89], [2, -98], [7, -89], [13, -95], [11, -83]], "#f6c845", "rgba(120,80,10,0.6)", 1);
   sphere(g, 2, -87, 2, 2, "#c9302c", 0.5);
-  // руки протягивают дар
-  const gy = -40 - m.bow * 6;
+  // руки протягивают дар; при поклоне опускают его к земле
+  const gy = -40 + m.bow * 26;
   g.strokeStyle = lit(who.robe, 0.1);
   g.lineWidth = 8;
   g.lineCap = "round";
   g.beginPath(); g.moveTo(-4, -58); g.quadraticCurveTo(6, -38, 22, gy + 2); g.stroke();
   sphere(g, 23, gy + 2, 4, 3.6, who.skin, 0.3);
-  drawItem(g, who.gift, 26, gy, 0.5, t, i, 0);
+  if (m.carrying) drawItem(g, who.gift, 26, gy, 0.5, t, i, 0);
   g.restore();
 }
 
@@ -881,7 +912,12 @@ export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, item
   for (const [x, y, k, ph, flip] of [[-14, 62, 1.7, 1.1, 1], [8, 108, 1.5, 3.4, 1], [236, 92, 1.75, 5.2, -1]] as const) {
     list.push({ d: x + y, fn: () => { const [a, b] = P(cam, x, y, 0); drawLambAt(g, a, b, cam.S * k, t, ph, flip); } });
   }
-  MAGUS.forEach((_, i) => {
+  MAGUS.forEach((who, i) => {
+    const left = magiGiftAlpha(i, t);
+    if (left > 0.01) {
+      const [x, y] = who.gift_at;
+      list.push({ d: x + y, fn: () => { const [a, b] = P(cam, x, y, 0); g.save(); g.globalAlpha = left; drawItem(g, who.gift, a, b, cam.S * 0.62, t, i, 0.4); g.restore(); } });
+    }
     const m = magusAt(i, t);
     list.push({ d: m.x + m.y, fn: () => drawMagus(g, cam, t, i) });
   });
