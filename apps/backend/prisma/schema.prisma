@@ -1011,6 +1011,8 @@ model KingdomReward {
 /// Покупки магазина «Королевства отары». Одна строка на пользователя.
 model KingdomPerk {
   userId     String  @id
+  /// Куплен морской попугай (питомец, только внешний вид и подсказки).
+  parrotOwned Boolean @default(false)
   /// Уровень скорости овечки: 0..3 (множитель в kingdom.shop.ts).
   speedLvl   Int     @default(0)
   /// Телосложение: 0 обычная, 1 стройная, 2 крепкая (купленные телосложения в bodies).

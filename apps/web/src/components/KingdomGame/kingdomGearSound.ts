@@ -1,7 +1,7 @@
 /** Звуки лука и щита: короткий синтез на Web Audio (без файлов), чтобы не трогать ресурсы звуковой системы. */
-export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise" | "wingsUp" | "wingsDown" | "wingFlap" | "heal" | "townhall" | "chestOpen" | "chestClose" | "chestLift" | "chestPlace" | "cartUpgrade" | "hoe" | "seedDrop" | "water" | "harvest" | "neckBell";
-export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise", "wingsUp", "wingsDown", "wingFlap", "heal", "townhall", "chestOpen", "chestClose", "chestLift", "chestPlace", "cartUpgrade", "hoe", "seedDrop", "water", "harvest", "neckBell"];
-export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250, wingsUp: 600, wingsDown: 600, wingFlap: 300, heal: 400, townhall: 2500, chestOpen: 180, chestClose: 180, chestLift: 250, chestPlace: 250, cartUpgrade: 900, hoe: 120, seedDrop: 90, water: 140, harvest: 110, neckBell: 900 };
+export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise" | "wingsUp" | "wingsDown" | "wingFlap" | "heal" | "townhall" | "chestOpen" | "chestClose" | "chestLift" | "chestPlace" | "cartUpgrade" | "hoe" | "seedDrop" | "water" | "harvest" | "neckBell" | "squawk";
+export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise", "wingsUp", "wingsDown", "wingFlap", "heal", "townhall", "chestOpen", "chestClose", "chestLift", "chestPlace", "cartUpgrade", "hoe", "seedDrop", "water", "harvest", "neckBell", "squawk"];
+export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250, wingsUp: 600, wingsDown: 600, wingFlap: 300, heal: 400, townhall: 2500, chestOpen: 180, chestClose: 180, chestLift: 250, chestPlace: 250, cartUpgrade: 900, hoe: 120, seedDrop: 90, water: 140, harvest: 110, neckBell: 900, squawk: 900 };
 
 function noise(c: AudioContext, sec: number) {
   const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * sec)), c.sampleRate);
@@ -130,6 +130,12 @@ export function playGear(name: GearSfx, c: AudioContext, out: AudioNode) {
       // сундук ставят на землю: глухой удар о землю
       tone(c, out, "sine", 110, 45, 0.4, 0.004, 0.18);
       hiss(c, out, "lowpass", 500, 0.2, 0.004, 0.12);
+      break;
+    case "squawk":
+      // хрипловатый вскрик попугая перед репликой
+      tone(c, out, "sawtooth", 900, 1500, 0.05, 0.005, 0.09);
+      tone(c, out, "sawtooth", 1400, 700, 0.04, 0.1, 0.12);
+      hiss(c, out, "bandpass", 2200, 0.05, 0.005, 0.2);
       break;
     case "neckBell":
       // колокольчик на шее: два светлых коротких удара

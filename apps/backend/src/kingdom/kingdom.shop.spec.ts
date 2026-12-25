@@ -57,6 +57,15 @@ describe('магазин королевства', () => {
     expect(m.balance()).toBe(1000);
   });
 
+  it('попугай: покупается один раз за рубины и остаётся за аккаунтом', async () => {
+    const m = mkShop({ balance: 1000 });
+    expect((await m.shop.state('u')).parrotOwned).toBe(false);
+    expect((await m.shop.buyParrot('u')).rubies).toBe(1000 - SHOP.parrotPrice);
+    await expect(m.shop.buyParrot('u')).rejects.toMatchObject({ response: { code: 'owned' } });
+    expect((await m.shop.perks('u')).parrotOwned).toBe(true);
+    expect(m.balance()).toBe(1000 - SHOP.parrotPrice);
+  });
+
   it('«Легенды океана»: шесть скинов за рубины, второй раз не купить, чужой id отклоняется', async () => {
     const m = mkShop({ balance: 500 });
     expect(OCEAN_SKINS).toHaveLength(6);

@@ -15,9 +15,11 @@ export interface SoundSettings {
   muted: boolean;
   /** Звук входящих сообщений чата. */
   chat: boolean;
+  /** Голос попугая. */
+  parrot: boolean;
 }
 
-export const defaultSound: SoundSettings = { master: 0.85, ambient: 0.6, effects: 1, spatial: true, muted: false, chat: true };
+export const defaultSound: SoundSettings = { master: 0.85, ambient: 0.6, effects: 1, spatial: true, muted: false, chat: true, parrot: true };
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 let settings: SoundSettings | undefined;
 export function soundSettings(): SoundSettings {
@@ -31,6 +33,7 @@ export function soundSettings(): SoundSettings {
     }
     if (typeof stored.spatial === "boolean") result.spatial = stored.spatial;
     if (typeof stored.chat === "boolean") result.chat = stored.chat;
+      if (typeof stored.parrot === "boolean") result.parrot = stored.parrot;
   } catch { /* Storage may be unavailable. */ }
   return settings = result;
 }
