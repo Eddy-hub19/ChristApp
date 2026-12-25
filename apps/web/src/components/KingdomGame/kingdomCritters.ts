@@ -250,7 +250,27 @@ const shade: Skin = (c, u, z, m, now, hurt, bite) => {
   c.fillRect(u * 0.12, -u * (1.3 - bite * 0.1), u * 0.14, u * 0.12);
 };
 
-const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden, 8: eel, 9: scorpion, 10: mummy, 11: wolf, 12: golem, 13: harpy, 14: shade };
+const cog: Skin = (c, u, z, m, now, hurt, bite) => {
+  const big = (m.maxHp ?? m.hp) >= 30;
+  c.scale(big ? 2.4 : 1, big ? 2.4 : 1);
+  const brass = hurt ? "#fff6d0" : big ? "#d8a838" : "#a88444";
+  const rot = now / 300 + m.walk * 0.2;
+  ell(c, 0, -u * 0.8, u * 0.7, u * 0.85, brass);
+  c.save();
+  c.translate(0, -u * 0.9);
+  c.rotate(rot);
+  c.fillStyle = "#5a4418";
+  for (let i = 0; i < 8; i++) {
+    c.rotate(Math.PI / 4);
+    c.fillRect(-u * 0.06, -u * 0.5, u * 0.12, u * 0.16);
+  }
+  c.restore();
+  ell(c, u * (0.15 + bite * 0.3), -u * 1.7, u * 0.38, u * 0.34, brass);
+  c.fillStyle = big ? "#ff6040" : "#ffe060";
+  c.fillRect(u * 0.1 + u * bite * 0.3, -u * 1.75, u * 0.18, u * 0.08);
+};
+
+const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden, 8: eel, 9: scorpion, 10: mummy, 11: wolf, 12: golem, 13: harpy, 14: shade, 15: cog };
 
 /** Рисует противника сюжетной зоны. X, Y - точка на земле. */
 export function drawStoryMob(c: CanvasRenderingContext2D, X: number, Y: number, z: number, m: CaveMobView, now: number) {

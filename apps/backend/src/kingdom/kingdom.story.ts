@@ -227,7 +227,25 @@ const CH21: StoryZone = {
   mob: wisp2,
 };
 
-export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17, CH18, CH19, CH20, CH21];
+const gear: StoryMob = { hp: 8, speed: 105, aggro: 260, leash: 580, biteRange: 30, biteMs: 1000, dmg: 1 };
+
+/** Глава 22 «Город часовщиков»: два рычага ключа (3, 4), шестерни по порядку (6, 7, 8), автоматоны (9; 24), фонари (12, 13), забег по стрелкам (18-20), три циферблата (21-23), Главный Хронометр (27). */
+const CH22: StoryZone = {
+  zone: 15,
+  from: 151,
+  to: 160,
+  waves: {
+    9: { at: 9, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 7 }, { n: 5, nSolo: 3, hp: 8 }] },
+    24: { at: 24, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 5, nSolo: 3, hp: 8 }, { n: 6, nSolo: 3, hp: 9 }, { n: 7, nSolo: 4, hp: 10 }, { n: 8, nSolo: 4, hp: 10 }] },
+    27: { at: 27, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 6, nSolo: 3, hp: 10 }, { n: 1, nSolo: 1, hp: 82 }] },
+  },
+  after: { 10: 9, 25: 24, 28: 27 },
+  needs: { 5: 4, 11: 10, 14: 13, 16: 15, 17: 16, 26: 25, 29: 28 },
+  orders: [{ seq: [3, 4], limit: 5000 }, { seq: [8, 7, 6] }, { seq: [13, 12] }, { seq: [18, 19, 20], limit: 7000 }, { seq: [23, 21, 22], limit: 8000 }],
+  mob: gear,
+};
+
+export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17, CH18, CH19, CH20, CH21, CH22];
 
 export const storyOfZone = (zone: number): StoryZone | undefined => STORY_ZONES.find((s) => s.zone === zone);
 export const storyOfChapter = (chapter: number): StoryZone | undefined => STORY_ZONES.find((s) => chapter >= s.from && chapter <= s.to);

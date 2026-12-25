@@ -26,6 +26,7 @@ import { BLOCK10_CHAPTERS } from './kingdom.block10';
 import { BLOCK11_CHAPTERS } from './kingdom.block11';
 import { BLOCK12_CHAPTERS } from './kingdom.block12';
 import { BLOCK13_CHAPTERS } from './kingdom.block13';
+import { BLOCK14_CHAPTERS } from './kingdom.block14';
 import { CHAPTERS, type ChapterDef } from './kingdom.config';
 
 export interface CampaignBlock {
@@ -105,6 +106,8 @@ export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [
   { id: 12, first: 131, last: 140, chapters: BLOCK12_CHAPTERS, contentReady: true },
   // Блок 13 (глава 21 «Лес духов», главы 141-150).
   { id: 13, first: 141, last: 150, chapters: BLOCK13_CHAPTERS, contentReady: true },
+  // Блок 14 (глава 22 «Город часовщиков», главы 151-160).
+  { id: 14, first: 151, last: 160, chapters: BLOCK14_CHAPTERS, contentReady: true },
 ];
 export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(CAMPAIGN_BLOCKS);
 

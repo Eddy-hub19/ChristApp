@@ -3782,7 +3782,8 @@
       "frostEnter": "You enter the frozen mountains. The wind cuts your face.",
       "forgeEnter": "You enter the crater. The mountain hums underfoot.",
       "skyEnter": "You step onto a sky island. The wind carries clouds past.",
-      "spiritEnter": "You enter the spirit forest. It is quiet, and something watches."
+      "spiritEnter": "You enter the spirit forest. It is quiet, and something watches.",
+      "clockEnter": "You enter the clockmakers’ city. The clocks tick out of step."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3875,7 +3876,8 @@
         "18": {"title": "Frozen Mountains", "desc": "Beyond the desert lie eternal snows. A Snow Spirit is trapped in an ice peak, and without his warmth the blizzard will not retreat."},
         "19": {"title": "Volcano Forge", "desc": "Inside a volcano works the forge of ancient masters. The Fire Smith forged weapons for every kingdom and forgot how to stop."},
         "20": {"title": "Sky Archipelago", "desc": "Islands drift above the clouds, bound by wind. The Storm King has gathered a thunderhead over them and lets no one leave."},
-        "21": {"title": "Spirit Forest", "desc": "The quiet forest remembers everyone who ever lived in it. The Elder Forest Spirit calls the ancestors and they cannot leave."}
+        "21": {"title": "Spirit Forest", "desc": "The quiet forest remembers everyone who ever lived in it. The Elder Forest Spirit calls the ancestors and they cannot leave."},
+        "22": {"title": "City of Clockmakers", "desc": "Deep on the plain stands a city where time ran evenly until the Great Chronometer slipped. Now each hour lasts a minute or a year."}
       },
       "list": {
         "1": {
@@ -4141,7 +4143,17 @@
         "147": {"title": "Trail of Lights", "goal": "Pass three lights in seven seconds."},
         "148": {"title": "Three Bonfires", "goal": "Light the bonfires in the right order within nine seconds."},
         "149": {"title": "Forest Guards", "goal": "Fend off four waves of spirits."},
-        "150": {"title": "The Elder Spirit", "goal": "Defeat the Elder Spirit and free the ancestors."}
+        "150": {"title": "The Elder Spirit", "goal": "Defeat the Elder Spirit and free the ancestors."},
+        "151": {"title": "The Clock Gate", "goal": "Enter the city and wind the first clock."},
+        "152": {"title": "Key and Spring", "goal": "Pull both levers within five seconds."},
+        "153": {"title": "The Gears", "goal": "Set three gears in the right order."},
+        "154": {"title": "Automatons", "goal": "Defeat the clockwork guards."},
+        "155": {"title": "Lamplighters", "goal": "Light two lanterns in order."},
+        "156": {"title": "The Workshop", "goal": "Open the chest and read the blueprints."},
+        "157": {"title": "Hand Run", "goal": "Run three marks in seven seconds."},
+        "158": {"title": "Dials", "goal": "Light three dials within eight seconds."},
+        "159": {"title": "Clock Guards", "goal": "Fend off four waves of automatons."},
+        "160": {"title": "The Great Chronometer", "goal": "Defeat the Chronometer and restore time."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4546,7 +4558,29 @@
       "zp14_26": "Open the forest gate",
       "zp14_27": "Defeat the Elder Spirit",
       "zp14_28": "Light the roots altar",
-      "zp14_29": "Take the Seed of Memory"
+      "zp14_29": "Take the Seed of Memory",
+      "zp15_0": "Enter the clockmakers’ city",
+      "zp15_1": "Wind the first clock",
+      "zp15_2": "Inspect the parts crate",
+      "zp15_3": "Pull the key and spring levers",
+      "zp15_5": "Open the workshop door",
+      "zp15_6": "Set the gears in order",
+      "zp15_9": "Defeat the clockwork guards",
+      "zp15_10": "Pull the grate lever",
+      "zp15_11": "Open the grate",
+      "zp15_12": "Light the lanterns in order",
+      "zp15_14": "Wake the altar of time",
+      "zp15_15": "Open the workshop chest",
+      "zp15_16": "Read the first blueprint",
+      "zp15_17": "Read the second blueprint",
+      "zp15_18": "Run the marks in seven seconds",
+      "zp15_21": "Light the dials in eight seconds",
+      "zp15_24": "Fend off four automaton waves",
+      "zp15_25": "Pull the gate lever",
+      "zp15_26": "Open the tower gate",
+      "zp15_27": "Defeat the Great Chronometer",
+      "zp15_28": "Wind the altar of time",
+      "zp15_29": "Take the Golden Gear"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4914,7 +4948,29 @@
       "zp14_26": "Walk to the glowing mark and press Inspect.",
       "zp14_27": "Walk to the glowing mark and press Inspect.",
       "zp14_28": "Walk to the glowing mark and press Inspect.",
-      "zp14_29": "Walk to the glowing mark and press Inspect."
+      "zp14_29": "Walk to the glowing mark and press Inspect.",
+      "zp15_0": "Walk to the glowing mark and press Inspect.",
+      "zp15_1": "Walk to the glowing mark and press Inspect.",
+      "zp15_2": "Walk to the glowing mark and press Inspect.",
+      "zp15_3": "Both within five seconds.",
+      "zp15_5": "Walk to the glowing mark and press Inspect.",
+      "zp15_6": "Large, medium, small: right to left.",
+      "zp15_9": "Walk to the glowing mark and press Inspect.",
+      "zp15_10": "Walk to the glowing mark and press Inspect.",
+      "zp15_11": "Walk to the glowing mark and press Inspect.",
+      "zp15_12": "Right, then left.",
+      "zp15_14": "Walk to the glowing mark and press Inspect.",
+      "zp15_15": "Walk to the glowing mark and press Inspect.",
+      "zp15_16": "Walk to the glowing mark and press Inspect.",
+      "zp15_17": "Walk to the glowing mark and press Inspect.",
+      "zp15_18": "In order, like a hand.",
+      "zp15_21": "Left, right, middle.",
+      "zp15_24": "Walk to the glowing mark and press Inspect.",
+      "zp15_25": "Walk to the glowing mark and press Inspect.",
+      "zp15_26": "Walk to the glowing mark and press Inspect.",
+      "zp15_27": "Walk to the glowing mark and press Inspect.",
+      "zp15_28": "Walk to the glowing mark and press Inspect.",
+      "zp15_29": "Walk to the glowing mark and press Inspect."
     },
     "expedition": {
       "title": "Expedition",
@@ -5244,7 +5300,10 @@
         "wave2": "The Storm King calls the storm!"},
       "spirit": {"point0": "The forest welcomes you with silence and pale light.", "point1": "The first lantern burns blue.", "point2": "Glowing grass whispers someone’s names.", "point3": "The left lantern lights.", "point4": "The right lantern lights: the roots part.", "point5": "The door into the thicket opens without a sound.", "point6": "The right stele: a name worn away by moss.", "point7": "The middle stele: a name still remembered.", "point8": "The left stele: the last name, and the row is complete.", "point9": "The shadow thicket: black silhouettes step out from behind the trunks.", "point10": "The roots lever: the earth exhales.", "point11": "The passage is open.", "point12": "The right lamp lights.", "point13": "The left lamp answers: the altar brightens.", "point14": "The ancestors’ altar is warm as a palm.", "point15": "The ranger’s chest: herbs, candles and a quill.", "point16": "A diary page: “The trees hold souls as long as someone remembers them.”", "point17": "A diary page: “If everyone is forgotten, the forest will let go.”", "point18": "The first light leads on.", "point19": "The second light flickers.", "point20": "The third light: the trail is walked.", "point21": "The right bonfire flares.", "point22": "The left bonfire flares.", "point23": "The middle bonfire: the glade floods with gold.", "point24": "Forest spirits step out of the trunks wave after wave.", "point25": "The gate lever gives.", "point26": "The forest gate parts and shows the Ancestor Tree.", "point27": "The Elder Spirit rises from the roots: antlers of branches, a voice of a thousand voices.", "point28": "The roots altar burns: the Spirit lets the ancestors go and they leave as bright lights.", "point29": "The Seed of Memory: small, warm, remembering everything.", "section0": "The edge", "section1": "Lanterns", "section2": "Ancestor steles", "section3": "Shadow thicket", "section4": "Lamp glade", "section5": "The cabin", "section6": "Trail of lights", "section7": "Bonfires", "section8": "Forest gate", "section9": "Ancestor tree",
         "wave1": "Shadows come out of the thicket!",
-        "wave2": "The Elder Spirit wakes!"}
+        "wave2": "The Elder Spirit wakes!"},
+      "clock": {"point0": "A gate with a giant clock face: the hands jerk like caught birds.", "point1": "The first clock is wound and the city draws breath for a moment.", "point2": "The parts crate: springs, screws, tiny hammers.", "point3": "The key lever turns.", "point4": "The spring lever: the mechanism clicks into place.", "point5": "The workshop door opens with a chime.", "point6": "The small gear seats on its axle.", "point7": "The medium gear meshes.", "point8": "The large gear seats first: the mechanism comes alive.", "point9": "The automaton yard: brass figures turn toward the sound.", "point10": "The grate lever creaks and gives.", "point11": "The grate is raised.", "point12": "The right lantern flares.", "point13": "The left lantern flares: the altar of time brightens.", "point14": "The altar of time ticks quietly and evenly.", "point15": "The workshop chest: golden screws and a slim hammer.", "point16": "A blueprint: “The Chronometer was to count the hours of life, not take them.”", "point17": "A blueprint: “If it stops, everyone stops. Only a master can wind it again.”", "point18": "The first mark: the hand moves.", "point19": "The second mark: the hand hurries.", "point20": "The third mark: the hand stills on your side.", "point21": "The left dial lights.", "point22": "The right dial lights.", "point23": "The middle dial: the hall fills with an even beat.", "point24": "Clock guards step out of their niches wave after wave.", "point25": "The gate lever gives.", "point26": "The tower gate opens on the Chronometer.", "point27": "The Great Chronometer rises: a wheel full of gears and a tick that shakes the floor.", "point28": "The altar of time is wound: the Chronometer slows and the city finally exhales.", "point29": "The Golden Gear: warm, exact, perfectly round.", "section0": "Clock gate", "section1": "Key and spring", "section2": "Hall of gears", "section3": "Automaton yard", "section4": "Lamplighter street", "section5": "The workshop", "section6": "Hand run", "section7": "Hall of dials", "section8": "Tower gate", "section9": "Great Chronometer",
+        "wave1": "The automatons come alive!",
+        "wave2": "The Chronometer starts to run!"}
     },
     "storyDialog": {
       "title": "Conversation",

@@ -76,6 +76,8 @@ export const CLIENT_BLOCKS: readonly ClientBlock[] = [
   { id: 12, first: 131, last: 140, arcs: [{ n: 20, from: 131, to: 140, anchor: 131 }], load: async () => (await import("./block12")).default() },
   // глава 21 «Лес духов»
   { id: 13, first: 141, last: 150, arcs: [{ n: 21, from: 141, to: 150, anchor: 141 }], load: async () => (await import("./block13")).default() },
+  // глава 22 «Город часовщиков»
+  { id: 14, first: 151, last: 160, arcs: [{ n: 22, from: 151, to: 160, anchor: 151 }], load: async () => (await import("./block14")).default() },
 ];
 
 /** Конец кампании по умолчанию (старый сервер не присылает `campaign`): только блок 1. */
