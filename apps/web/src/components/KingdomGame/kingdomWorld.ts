@@ -864,6 +864,7 @@ export type Note = { kind: "bell"; name: string } | { kind: "died"; slot: number
   | { kind: "sectionOpen"; zone: number; section: number }
   | { kind: "pointSeen"; zone: number; point: number }
   | { kind: "mineOpened" }
+  | { kind: "storyWave"; zone: number; round: number }
   | { kind: "keyFound"; bit: number; mine: boolean }
   | { kind: "gateLook" }
   | { kind: "gatePut"; bit: number }
@@ -3533,6 +3534,9 @@ export class KingdomWorld {
         if (this.zones[zone]) this.zones[zone][1] &= ~(e[2] as number);
         break;
       }
+      case "Zq":
+        this.onNote?.({ kind: "storyWave", zone: e[1] as number, round: e[2] as number });
+        break;
       case "Zb":
         this.onNote?.({ kind: "mineOpened" });
         break;

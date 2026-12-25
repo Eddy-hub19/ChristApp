@@ -732,7 +732,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "beastPhase") say(t(n.type === 4 ? `toast.diamondPhase${n.phase}` : n.type === 3 ? `toast.guardianPhase${n.phase}` : n.type === 0 ? "toast.beastPhase0" : n.type === 2 ? "toast.beastPhaseCave" : `toast.beastPhase${n.phase}`));
       else if (n.kind === "zoneEnter") say(t(n.zone === 2 ? "toast.sanctumEnter" : n.zone >= 4 ? `toast.${INTERIORS[n.zone].key}Enter` : "toast.zoneEnter"));
       else if (n.kind === "zoneExit") say(t("toast.zoneExit"));
-      else if (n.kind === "sectionOpen") say(t("toast.sectionOpen"));
+      else if (n.kind === "storyWave") {
+        const k = `interior.${INTERIORS[n.zone].key}.wave${n.round}`;
+        if (t.has(k)) say(t(k));
+      } else if (n.kind === "sectionOpen") say(t("toast.sectionOpen"));
       else if (n.kind === "pointSeen") say(t(`interior.${n.zone >= 4 ? INTERIORS[n.zone].key : n.zone === 2 ? "sanctum" : n.zone === 1 ? "temple" : "mine"}.point${n.point}`));
       else if (n.kind === "mineOpened") say(t("toast.mineOpened"));
       else if (n.kind === "keyFound") say(t(n.mine ? "secret.keyFound" : "secret.keyFoundPartner", { name: t(n.bit === 1 ? "secret.keyTree" : n.bit === 2 ? "secret.keyRiver" : "secret.keyStone") }));

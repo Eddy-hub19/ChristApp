@@ -10,7 +10,11 @@ export interface WaveRule {
   n: number;
   nSolo: number;
   rounds: number;
+  /** Состав по раундам (боссы): число врагов, здоровье каждого; здоровье от `BIG_HP` - крупный противник. Тогда `n`, `nSolo`, `rounds` игнорируются. */
+  plan?: readonly { n: number; nSolo: number; hp: number }[];
 }
+/** Здоровье, с которого противник сюжетной зоны считается крупным (босс): сильнее кусает, медленнее и шире. */
+export const BIG_HP = 30;
 export interface StoryMob {
   hp: number;
   speed: number;
@@ -80,7 +84,25 @@ const CH13: StoryZone = {
   mob: leech,
 };
 
-export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13];
+const echo: StoryMob = { hp: 6, speed: 108, aggro: 280, leash: 620, biteRange: 30, biteMs: 1000, dmg: 1 };
+
+/** Глава 14 «Хранитель болот»: корни (7, 6, 8), водное испытание на время (10, 9, 11), эхо-стражи (12; 24), зеркала (16, 17, 15), огни на время (20, 18, 19), три фазы Хранителя (27). */
+const CH14: StoryZone = {
+  zone: 7,
+  from: 71,
+  to: 80,
+  waves: {
+    12: { at: 12, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 3, nSolo: 2, hp: 5 }, { n: 4, nSolo: 2, hp: 6 }] },
+    24: { at: 24, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 6 }, { n: 5, nSolo: 3, hp: 7 }, { n: 6, nSolo: 3, hp: 8 }] },
+    27: { at: 27, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 8 }, { n: 1, nSolo: 1, hp: 40 }, { n: 1, nSolo: 1, hp: 56 }] },
+  },
+  after: { 13: 12, 25: 24, 28: 27 },
+  needs: { 5: 4, 14: 13, 23: 22, 26: 25, 29: 28 },
+  orders: [{ seq: [7, 6, 8] }, { seq: [10, 9, 11], limit: 10000 }, { seq: [16, 17, 15] }, { seq: [20, 18, 19], limit: 12000 }],
+  mob: echo,
+};
+
+export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14];
 
 export const storyOfZone = (zone: number): StoryZone | undefined => STORY_ZONES.find((s) => s.zone === zone);
 export const storyOfChapter = (chapter: number): StoryZone | undefined => STORY_ZONES.find((s) => chapter >= s.from && chapter <= s.to);

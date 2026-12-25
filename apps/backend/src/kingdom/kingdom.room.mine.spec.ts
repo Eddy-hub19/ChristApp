@@ -118,7 +118,7 @@ describe('Шахта: вход и выход', () => {
     put(r, 'a', E.x, E.y + 400);
     expect(r.zoneAct('a', 'enter', 0)).toBe('far');
     put(r, 'a', E.x, E.y + 40);
-    expect(r.zoneAct('a', 'enter', 7)).toBe('bad');
+    expect(r.zoneAct('a', 'enter', 99)).toBe('bad');
     expect(r.zoneAct('a', 'enter', 'x')).toBe('bad');
     expect(r.zoneAct('a', 'enter', 0.5)).toBe('bad');
     expect(r.zoneAct('a', 'nope')).toBe('far');

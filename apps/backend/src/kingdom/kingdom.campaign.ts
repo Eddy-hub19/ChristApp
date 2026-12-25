@@ -18,6 +18,7 @@ import { BLOCK2_CHAPTERS } from './kingdom.block2';
 import { BLOCK3_CHAPTERS } from './kingdom.block3';
 import { BLOCK4_CHAPTERS } from './kingdom.block4';
 import { BLOCK5_CHAPTERS } from './kingdom.block5';
+import { BLOCK6_CHAPTERS } from './kingdom.block6';
 import { CHAPTERS, type ChapterDef } from './kingdom.config';
 
 export interface CampaignBlock {
@@ -81,6 +82,8 @@ export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [
   { id: 4, first: 51, last: 60, chapters: BLOCK4_CHAPTERS, contentReady: true },
   // Блок 5 (глава 13 «Проклятые болота», главы 61-70).
   { id: 5, first: 61, last: 70, chapters: BLOCK5_CHAPTERS, contentReady: true },
+  // Блок 6 (глава 14 «Хранитель болот», главы 71-80).
+  { id: 6, first: 71, last: 80, chapters: BLOCK6_CHAPTERS, contentReady: true },
 ];
 export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(CAMPAIGN_BLOCKS);
 

@@ -84,7 +84,36 @@ const leech: Skin = (c, u, z, m, now, hurt, bite) => {
   void z;
 };
 
-const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech };
+/** Эхо стражей и Хранитель (зона 7): призрачный каменный страж; с большим здоровьем (босс) рисуется огромным, обросшим мхом. */
+const warden: Skin = (c, u, z, m, now, hurt, bite) => {
+  const big = (m.maxHp ?? m.hp) >= 30;
+  const s = big ? 2.3 : 1;
+  const stone = hurt ? "#f4e8d8" : big ? "#4a5a48" : "#6a7f96";
+  const dark = hurt ? "#d8c8b8" : big ? "#2f3b2e" : "#46586c";
+  const sway = Math.sin(m.walk * 0.25) * 0.08;
+  c.scale(s, s);
+  c.rotate(sway);
+  ell(c, 0, -u * 0.9, u * 0.95, u * 1.0, dark);
+  ell(c, 0, -u * 1.0, u * 0.8, u * 0.85, stone);
+  ell(c, 0, -u * 1.95, u * 0.5, u * 0.45, stone);
+  const glow = 0.6 + 0.3 * Math.sin(now / 300 + m.id);
+  c.fillStyle = big ? `rgba(255,120,60,${glow})` : `rgba(140,230,255,${glow})`;
+  c.fillRect(-u * 0.3, -u * 2.0, u * 0.18, u * 0.1);
+  c.fillRect(u * 0.12, -u * 2.0, u * 0.18, u * 0.1);
+  if (big) {
+    c.strokeStyle = "#5a8a3a";
+    c.lineWidth = 2 * z;
+    for (let i = -2; i <= 2; i++) {
+      c.beginPath();
+      c.moveTo(i * u * 0.3, -u * 1.5);
+      c.quadraticCurveTo(i * u * 0.5, -u * 2.5, i * u * 0.35, -u * 2.9 + Math.sin(now / 500 + i) * u * 0.1);
+      c.stroke();
+    }
+  }
+  ell(c, u * (0.9 + bite * 0.5), -u * 1.1, u * 0.35, u * 0.25, dark);
+};
+
+const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden };
 
 /** Рисует противника сюжетной зоны. X, Y - точка на земле. */
 export function drawStoryMob(c: CanvasRenderingContext2D, X: number, Y: number, z: number, m: CaveMobView, now: number) {
@@ -97,4 +126,13 @@ export function drawStoryMob(c: CanvasRenderingContext2D, X: number, Y: number, 
   ell(c, 0, 2 * z, u * 1.2, u * 0.4, "rgba(0,0,0,0.35)");
   skin(c, u, z, m, now, hurt, bite);
   c.restore();
+  // полоска здоровья крупного противника
+  const mx = m.maxHp ?? m.hp;
+  if (mx >= 30 && m.hp > 0) {
+    const w = 70 * z;
+    c.fillStyle = "rgba(0,0,0,0.6)";
+    c.fillRect(X - w / 2, Y - 92 * z, w, 6 * z);
+    c.fillStyle = "#d9534f";
+    c.fillRect(X - w / 2 + z, Y - 91 * z, (w - 2 * z) * Math.max(0, m.hp / mx), 4 * z);
+  }
 }

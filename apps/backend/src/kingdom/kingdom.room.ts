@@ -186,7 +186,7 @@ import {
 } from './kingdom.config';
 import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
 import { STORY_TALK } from './kingdom.talk';
-import { storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
+import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
 import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, shipDeckLocal, shipDeckRects, deckToWorld, worldToDeck, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
@@ -6040,6 +6040,7 @@ export class KingdomRoom {
     if (m.kind === 2) return ANCIENT.guards.golem.radius;
     if (m.kind === 3) return ANCIENT.guards.sentinel.radius;
     if (m.kind === 6) return DIAMOND_GUARDIAN.crystal.radius;
+    if (m.maxHp >= BIG_HP && m.x >= ISLE.x) return 36;
     return m.kind === 1 ? CAVE_MOB.bat.radius : CAVE_MOB.rat.radius;
   }
 
@@ -6193,7 +6194,7 @@ export class KingdomRoom {
     const w = rule.waves?.[id];
     if (w) {
       this.storyWave = 1;
-      this.storyMax = w.rounds;
+      this.storyMax = w.plan ? w.plan.length : w.rounds;
       this.storyAt = w.at;
       this.spawnStoryWave(rule, w);
     }
@@ -6203,8 +6204,10 @@ export class KingdomRoom {
 
   private spawnStoryWave(rule: StoryZone, w: WaveRule) {
     const pt = INTERIORS[rule.zone].points[w.at];
-    const n = this.solo ? w.nSolo : w.n;
-    const hp = Math.max(1, Math.ceil(rule.mob.hp * (this.solo ? CAVE_MOB.hpSolo : 1)));
+    const round = w.plan?.[this.storyWave - 1];
+    const n = round ? (this.solo ? round.nSolo : round.n) : this.solo ? w.nSolo : w.n;
+    const hp = Math.max(1, Math.ceil((round ? round.hp : rule.mob.hp) * (this.solo && !(round && round.hp >= BIG_HP) ? CAVE_MOB.hpSolo : this.solo ? 0.7 : 1)));
+    this.emit('Zq', rule.zone, this.storyWave, this.storyMax);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + this.storyWave;
       const x = pt.x + Math.cos(a) * 112;
@@ -6273,9 +6276,10 @@ export class KingdomRoom {
         this.emit('Zw', rule.zone);
       }
     }
-    const C = rule.mob;
-    const step = (C.speed * dt) / 1000;
     for (const m of mobs) {
+      const big = m.maxHp >= BIG_HP;
+      const C = big ? { ...rule.mob, dmg: rule.mob.dmg + 1, biteRange: rule.mob.biteRange + 18, biteMs: rule.mob.biteMs + 300, speed: rule.mob.speed * 0.78 } : rule.mob;
+      const step = (C.speed * dt) / 1000;
       let tgt: Player | null = null;
       let td: number = C.aggro;
       for (const p of here) {

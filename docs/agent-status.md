@@ -35,3 +35,6 @@ Chapter 14 «Хранитель болот»: multi-phase boss (new boss wave pl
 
 ## Next
 Chapter 11 -> 12 "Королевство кроликов" -> 13 "Проклятые болота" -> 14 "Хранитель болот" -> more.
+
+## Update: chapter 14
+Chapter 14 «Хранитель болот» (block 6, 71-80) DONE: drowned temple zone 7, boss plans (waves with per-round composition; hp>=30 = big boss, phases announced by Zq event), echo guards, root/mirror/lamp puzzles, oath renewal ending. Next: chapter 15.

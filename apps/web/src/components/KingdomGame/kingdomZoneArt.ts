@@ -7,6 +7,7 @@ import type { MineLight } from "./kingdomMine";
 import type { KingdomWorld } from "./kingdomWorld";
 import { drawIsleFloor, isleDark, isleLights, islePieces } from "./kingdomCastaway";
 import { swampArt } from "./kingdomSwamp";
+import { wardenArt } from "./kingdomWarden";
 import { drawWarrenFloor, warrenDark, warrenLights, warrenPieces } from "./kingdomWarren";
 
 export interface ZoneArt {
@@ -20,4 +21,5 @@ export const ZONE_ART: Record<number, ZoneArt> = {
   4: { floor: drawIsleFloor, pieces: islePieces, lights: isleLights, dark: isleDark },
   5: { floor: drawWarrenFloor, pieces: warrenPieces, lights: warrenLights, dark: warrenDark },
   6: swampArt,
+  7: wardenArt,
 };
