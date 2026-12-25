@@ -45,6 +45,7 @@ import {
   YARD,
   YARD_RECIPES,
   SHIP_CODES,
+  SHIP_NEEDS,
   SHIP_STAGES,
   GOLD,
   HERB,
@@ -1116,6 +1117,8 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
     const total = d.reduce((a, n) => a + n, 0);
     const bagShip = SHIP_CODES.reduce((a, c) => a + world.carriedOf(c), 0);
     const bagFree = world.cap - world.carried;
+    // в подглаве 10.4 склад показывает, сколько чего нужно накопить
+    const goal = (c: (typeof SHIP_CODES)[number]) => (world.chapter === 34 ? scaled(SHIP_NEEDS[c], solo) : 0);
     return (
       <>
         <small className={styles.dim}>{t("bay.depot.hint")}</small>
@@ -1129,15 +1132,15 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
           {t("bay.depot.put")}
         </button>
         <b>{t("bay.depot.stock")}</b>
-        {total <= 0 ? (
+        {total <= 0 && world.chapter !== 34 ? (
           <small className={styles.dim}>{t("bay.depot.empty")}</small>
         ) : (
           <ul className={styles.rows}>
             {SHIP_CODES.map((c, i) =>
-              d[i] > 0 ? (
+              d[i] > 0 || goal(c) ? (
                 <li key={c} className={styles.apoRow}>
                   <span className={styles.rowName}>
-                    <span aria-hidden>{RES_EMOJI[c]}</span> {t(`res.${c}`)} <b>×{d[i]}</b>
+                    <span aria-hidden>{RES_EMOJI[c]}</span> {t(`res.${c}`)} <b>{goal(c) ? `${d[i]} / ${goal(c)}${d[i] >= goal(c) ? " ✓" : ""}` : `×${d[i]}`}</b>
                   </span>
                   <span className={styles.armBtns}>
                     {world.carriedOf(c) > 0 ? (
@@ -1145,7 +1148,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
                         {t("bay.depot.putOne", { name: t(`res.${c}`) })}
                       </button>
                     ) : null}
-                    <button type="button" className={styles.small} disabled={bagFree <= 0} onClick={() => onUse(site, "Yw", c, d[i])}>
+                    <button type="button" className={styles.small} disabled={bagFree <= 0 || d[i] <= 0} onClick={() => onUse(site, "Yw", c, d[i])}>
                       {t("bay.depot.take")}
                     </button>
                   </span>
