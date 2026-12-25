@@ -86,6 +86,7 @@ export class KingdomController {
     }
     if (isVip) skins.push(...VIP_SKINS);
     if (await this.shop.ownsDiamondSkin(userId)) skins.push(SECRET.skin);
+    skins.push(...(await this.shop.perks(userId)).oceanSkins);
     return { skins, selected: skins.includes(selected) ? selected : (skins[0] ?? 0) };
   }
 
@@ -110,6 +111,11 @@ export class KingdomController {
     const body = Number(b?.body);
     if (!Number.isInteger(body)) throw new BadRequestException('body required');
     return b?.select === true ? this.shop.selectBody(this.uid(req), body) : this.shop.buyBody(this.uid(req), body);
+  }
+
+  @Post('shop/ocean')
+  buyOcean(@Req() req: Request, @Body() b: { skin?: unknown }) {
+    return this.shop.buyOceanSkin(this.uid(req), Number(b?.skin));
   }
 
   /** Покупка обычного скина: та же экономика и таблица покупок, что в «Отаре». */

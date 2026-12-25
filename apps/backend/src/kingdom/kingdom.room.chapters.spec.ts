@@ -1,4 +1,4 @@
-import { BOSS, KINGDOM, STORAGE_MAX_LEVEL, SITES, TERRITORIES, upgradeCost, type ResType } from './kingdom.config';
+import { BOSS, KINGDOM, STORAGE_BASE_MAX_LEVEL, SITES, TERRITORIES, upgradeCost, type ResType } from './kingdom.config';
 import { LEGACY_NODE_COUNT, generateMap, territoryAt } from './kingdom.map';
 import { KingdomRoom, villagersOf } from './kingdom.room';
 
@@ -141,7 +141,7 @@ describe('глави 2-6', () => {
     const p = r.players[0];
     p.x = SITES[1].x;
     p.y = SITES[1].y + 40;
-    for (let lvl = 2; lvl <= STORAGE_MAX_LEVEL; lvl++) {
+    for (let lvl = 2; lvl <= STORAGE_BASE_MAX_LEVEL; lvl++) {
       expect(r.use('a', 1, 'g')).toBe('poor'); // зі складу, а не з рюкзака
       for (const [t, n] of upgradeCost(SITES[1], lvl)) r.store[CODE[t]] = (r.store[CODE[t]] ?? 0) + n;
       expect(r.use('a', 1, 'g')).toBe('ok');

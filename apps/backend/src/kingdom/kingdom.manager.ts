@@ -392,6 +392,11 @@ export class KingdomManager {
     return c ? c.live.room.chestAct(c.uid, action) : 'bad';
   }
 
+  neckBell(connKey: string, op: unknown, on: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.neckBell(c.uid, op, on) : 'bad';
+  }
+
   fish(connKey: string): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.fishAct(c.uid) : 'bad';

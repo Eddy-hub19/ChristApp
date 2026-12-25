@@ -14,7 +14,7 @@ import { authUserCache } from 'src/auth/auth-user-cache';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { NUM_SKINS, isLobbyHiddenSkin, isRemovedSkin } from 'src/flock/flock.config';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
-import { KingdomShopService, SHOP, isVipSkin } from './kingdom.shop';
+import { KingdomShopService, SHOP, isVipSkin, isOceanSkin } from './kingdom.shop';
 import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
 import { KingdomManager, cleanName, type EnterOpts } from './kingdom.manager';
 import { PrismaKingdomStore } from './kingdom.store';
@@ -115,6 +115,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   private async skinOk(userId: string, skin: number): Promise<boolean> {
     if (!Number.isInteger(skin) || skin < 0) return false;
     if (isVipSkin(skin)) return this.shop.canUseVipSkin(userId, skin);
+    if (isOceanSkin(skin)) return this.shop.ownsOceanSkin(userId, skin);
     if (skin === SECRET.skin) return this.shop.ownsDiamondSkin(userId);
     return skin < NUM_SKINS && !isRemovedSkin(skin) && !isLobbyHiddenSkin(skin) && (await this.rubies.canUseSkin(userId, skin));
   }
@@ -279,6 +280,13 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   }
 
   /** Рыбалка: бросок, подсечка или вытащить удочку. */
+  @SubscribeMessage('nb')
+  neckBell(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const [op, on] = Array.isArray(b) ? b : [b];
+    const code = this.manager.neckBell(c.id, op, on);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('fs')
   fish(@ConnectedSocket() c: KingdomSocket) {
     const code = this.manager.fish(c.id);

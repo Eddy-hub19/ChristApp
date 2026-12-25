@@ -171,6 +171,9 @@ import {
   SPAWN,
   STOCK_CAP,
   STORAGE_CAP,
+  ADVANCED_CHAPTER,
+  NECKBELL,
+  siteMaxLevel,
   STORE_RES,
   TERRITORIES,
   TOOLS,
@@ -209,6 +212,7 @@ const BENCH = { max: 10, cost: 5, reach: 115, ahead: 76, radius: 54 };
 type Bench = [id: number, x: number, y: number, rotation: number];
 const TORCH_COST = { w: 3, l: 1 };
 const GEAR_TORCH = 4;
+const GEAR_BELL = 8;
 const SAWMILL_SITE = SITES.findIndex((site) => site.type === 'sawmill');
 const SWORD = 0;
 const AXE = 1;
@@ -269,6 +273,13 @@ export interface Player {
   cart: 0 | 1 | 2;
   /** id несомого сундука (0 - ничего не несёт). Не сохраняется. */
   chest: number;
+  /** Второй сундук: только у крепкого телосложения и только когда есть первый. */
+  chest2: number;
+  /** Колокольчик на шее (сам предмет - бит GEAR_BELL). Сигнал местоположения: до какого времени активен и когда можно снова. */
+  bellOn: boolean;
+  bellUntil: number;
+  bellCdAt: number;
+  askCdAt: number;
   /** Рыбалка: 1 ждёт поклёвку, 2 поклёвка (подсекай до until); точка заброса. */
   fish: { st: number; at: number; until: number; x: number; y: number } | null;
   hurtAt: number;
@@ -617,6 +628,7 @@ interface Chest {
   y: number;
   cargo: string[];
   by: string | null;
+  lv: number;
 }
 
 /** Що пишемо в БД (JSON): лише зміни відносно карти за seed і мінімум про гравців. Вовки не зберігаються. Нові поля - необовʼязкові (формат MVP читається). */
@@ -638,7 +650,7 @@ export interface PersistedRoom {
   /** Вузли, що відрізняються від повних: [індекс, залишок, мс до відновлення]. */
   nodes: [number, number, number][];
   sites: { id: number; have: Partial<Record<ResType, number>>; built: boolean; level?: number; stock?: number }[];
-  players: { uid: string; name: string; skin: number; x: number; y: number; dk?: [number, number]; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean; wings?: boolean; wc?: number; ds?: number; ta?: boolean; torch?: boolean }[];
+  players: { uid: string; name: string; skin: number; x: number; y: number; dk?: [number, number]; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean; wings?: boolean; wc?: number; ds?: number; ta?: boolean; torch?: boolean; bo?: boolean }[];
   stats?: Partial<Stats>;
   /** Жители: [id, kid 0|1, дом, мс до роста, hp, состояние]. Нет в старых сохранениях: взрослые создаются по правилам домов. */
   residents?: [number, number, number, number, number, number, number?, number?, number?, number?, number?, number?, number?, number?, number?][];
@@ -679,7 +691,9 @@ export interface PersistedRoom {
   boats?: [number, number, number, number][];
   cart?: LandCart;
   /** Переносные сундуки: id, место, груз. Несомый сундук сохраняется стоящим на земле рядом с носильщиком. Нет в старых сохранениях. */
-  chests?: { id: number; x: number; y: number; cargo: string[] }[];
+  chests?: { id: number; x: number; y: number; cargo: string[]; lv?: number }[];
+  /** Уровень обычных лодок (нет в старых сохранениях - 1). */
+  boatLv?: number;
   nextChest?: number;
   boarded?: boolean;
   clues?: number;
@@ -985,6 +999,7 @@ export class KingdomRoom {
   /** Лодки королевства (до BOATS.max). Первая - `boat`; `boatBuilt` - есть ли хоть одна. */
   boats: Boat[] = [];
   private nextBoatId = 1;
+  boatLvl = 1;
   private ghostBoat = { x: BOAT_DOCK.x, y: BOAT_DOCK.y, ang: Math.PI / 2 };
   boarded = false;
   clues = 0;
@@ -1382,7 +1397,7 @@ export class KingdomRoom {
       room.armory = { b: cl(p.armory.b, ARMORY.maxBows), s: cl(p.armory.s, ARMORY.maxShields), n: cl(p.armory.n, ARMORY.maxArrows) };
     }
     if (Array.isArray(p.tools)) {
-      room.tools = [0, 1, 2, 3].map((i) => Math.max(0, Math.min(TOOLS.maxLevel, (p.tools![i] ?? 0) | 0))) as Tools;
+      room.tools = [0, 1, 2, 3].map((i) => Math.max(0, Math.min(i === BAG ? TOOLS.bagMaxLevel : TOOLS.maxLevel, (p.tools![i] ?? 0) | 0))) as Tools;
     } else {
       const f = room.sites[FORGE_SITE];
       room.tools[SWORD] = (f.built ? 1 : 0) + (f.built && f.level >= 3 ? 1 : 0);
@@ -1442,6 +1457,7 @@ export class KingdomRoom {
     room.boarded = !!p.boarded;
     room.clues = Number.isInteger(p.clues) ? Math.max(0, p.clues!) & 0x3fffff : 0;
     // лодки стоят там, где их оставили; вне воды - возвращаются к причалу. Старые сохранения: одна лодка в `boat`. id не дублируются
+    room.boatLvl = Math.max(1, Math.min(BOAT.levels.length, Number.isInteger(p.boatLv) ? (p.boatLv as number) : 1));
     const savedBoats: number[][] = Array.isArray(p.boats) ? p.boats.map((b) => [...b]) : Array.isArray(p.boat) && p.boat.length === 3 ? [[1, ...p.boat]] : [];
     for (const b of savedBoats.slice(0, BOATS.max * 2)) {
       if (room.boats.length >= BOATS.max || b.length < 4 || !b.every((v) => Number.isFinite(v))) continue;
@@ -1469,7 +1485,7 @@ export class KingdomRoom {
       if (!c || !Number.isInteger(c.id) || c.id < 1 || room.chests.some((q) => q.id === c.id)) continue;
       const cargo = Array.isArray(c.cargo) ? c.cargo.filter((code) => typeof code === 'string' && code in STORE_RES).slice(0, CHEST.cap) : [];
       const at = Number.isFinite(c.x) && Number.isFinite(c.y) && room.chestClear(c.x, c.y) ? { x: c.x, y: c.y } : room.chestSpot(Number(c.x) || SPAWN.x, Number(c.y) || SPAWN.y);
-      room.chests.push({ id: c.id, ...at, cargo, by: null });
+      room.chests.push({ id: c.id, ...at, cargo, by: null, lv: room.clampChestLv(c.lv) });
     }
     room.nextChestId = Math.max(1, ...room.chests.map((c) => c.id + 1), Number.isInteger(p.nextChest) ? (p.nextChest as number) : 1);
     // пассажиры лодки живут вместе с лодкой: нет лодки - ждут на острове (никто не теряется)
@@ -1565,7 +1581,8 @@ export class KingdomRoom {
     if (room.chapter === SIEGE.chapter) room.siegeAt = SIEGE.prepMs;
     for (const pl of (p.players ?? []).slice(0, room.mode === 'solo' ? 1 : 2)) {
       const np = room.makePlayer(pl.uid, pl.name, pl.skin, pl.x, pl.y, pl.carry);
-      np.gear = Math.max(0, (pl.gear ?? 0) | 0) & (GEAR_BOW | GEAR_SHIELD | GEAR_TORCH);
+      np.gear = Math.max(0, (pl.gear ?? 0) | 0) & (GEAR_BOW | GEAR_SHIELD | GEAR_TORCH | GEAR_BELL);
+      np.bellOn = !!(np.gear & GEAR_BELL) && pl.bo === true;
       np.torch = !!(np.gear & GEAR_TORCH) && pl.torch === true;
       // стрелы остаются у игрока и без лука (лук мог остаться в оружейной)
       np.arrows = Math.max(0, Math.min(BOW.quiverMax, (pl.arrows ?? 0) | 0));
@@ -1624,6 +1641,7 @@ export class KingdomRoom {
         carry: [...p.carry],
         gear: p.gear || undefined,
         torch: p.torch || undefined,
+        bo: p.bellOn || undefined,
         arrows: p.arrows || undefined,
         weapon: p.weapon || undefined,
         auto: p.auto ? undefined : false,
@@ -1653,6 +1671,7 @@ export class KingdomRoom {
       cart: this.cart && { ...this.cart, cargo: [...this.cart.cargo] },
       chests: this.chests.length ? this.chests.map((c) => this.chestRow(c)) : undefined,
       nextChest: this.chests.length ? this.nextChestId : undefined,
+      boatLv: this.boatLvl > 1 ? this.boatLvl : undefined,
       boarded: this.boarded || undefined,
       clues: this.clues || undefined,
       foxCleared: this.foxCleared || undefined,
@@ -1715,6 +1734,11 @@ export class KingdomRoom {
       lu: 0,
       cart: 0,
       chest: 0,
+      chest2: 0,
+      bellOn: false,
+      bellUntil: 0,
+      bellCdAt: 0,
+      askCdAt: 0,
       fish: null,
       hurtAt: -1e9,
       regenAt: 0,
@@ -1769,7 +1793,7 @@ export class KingdomRoom {
   /** Місткість рюкзака: початкова + бонус складу за кожен його рівень + сумка (інструмент). */
   capacity(): number {
     const st = this.sites[STORAGE_SITE];
-    return KINGDOM.player.capacity + (st?.built ? KINGDOM.storageCapacityBonus * Math.min(STORAGE_BAG_LEVELS, st.level) : 0) + TOOLS.bagCapacity * this.tools[BAG];
+    return KINGDOM.player.capacity + (st?.built ? KINGDOM.storageCapacityBonus * Math.min(STORAGE_BAG_LEVELS, st.level) : 0) + TOOLS.bagBonus[this.tools[BAG]];
   }
 
   /** Інтервал між ударами по ресурсу: швидше з кузнею; сокира прискорює дерева, кирка - камінь і руду. */
@@ -1931,6 +1955,7 @@ export class KingdomRoom {
     p.skin = skin;
     p.speedMul = speedMul;
     p.body = body;
+    if (p.chest2 && !this.canCarryTwo(p)) this.dropChest(p, p.chest2);
     this.setWingsAccess(uid, canUseWings);
   }
 
@@ -1966,7 +1991,7 @@ export class KingdomRoom {
     if (on && !p.canUseWings) return 'locked';
     if (on === p.wings) return 'ok';
     if (!on && p.flyUntil > 0) this.endFlight(p, this.time);
-    if (on && p.chest) return 'carry';
+    if (on && !this.canFlyWithChests(p)) return 'carry';
     if (on && (p.boat || p.cart || p.deadUntil > 0)) return 'bad';
     p.wings = on;
     this.dirty = true;
@@ -1978,7 +2003,7 @@ export class KingdomRoom {
   takeoff(uid: string): UseResult {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online) return 'bad';
-    if (p.chest) return 'carry';
+    if (!this.canFlyWithChests(p)) return 'carry';
     if (!p.canUseWings || !p.wings) return 'locked';
     if (p.flyUntil > 0) return 'ok';
     const T = this.time;
@@ -2051,6 +2076,7 @@ export class KingdomRoom {
       this.dropSeat(p);
       this.leaveCart(p);
       this.dropChest(p);
+      this.endBell(p);
       this.cancelFish(p, 0);
     } else if (!insideRects(p.x, p.y, this.walk) && this.boatBuilt && !p.boat) {
       // вернулся в воду рядом с лодкой (рестарт сервера в плавании): садится обратно, иначе его вытянет на берег
@@ -3806,12 +3832,14 @@ export class KingdomRoom {
   /** Ковка в кузнице: 0 лук, 1 щит, 2 партия стрел (уходит на склад). Ресурсы берутся со склада в этом же тике. */
   private craft(p: Player, item: unknown): UseResult {
     if (typeof item !== 'number' || !Number.isInteger(item)) return 'bad';
-    const table: Record<number, Record<string, number>> = { 0: BOW.cost, 1: SHIELD.cost, 2: BOW.arrowCost, 3: CAMP.potCost, 4: TORCH_COST };
+    const table: Record<number, Record<string, number>> = { 0: BOW.cost, 1: SHIELD.cost, 2: BOW.arrowCost, 3: CAMP.potCost, 4: TORCH_COST, 5: NECKBELL.cost };
     const base = table[item];
     if (!base) return 'bad';
     if (item === 0 && p.gear & GEAR_BOW) return 'bad';
     if (item === 1 && p.gear & GEAR_SHIELD) return 'bad';
     if (item === 4 && p.gear & GEAR_TORCH) return 'bad';
+    if (item === 5 && this.chapter < ADVANCED_CHAPTER) return 'locked';
+    if (item === 5 && p.gear & GEAR_BELL) return 'bad';
     const cost = Object.entries(base).map(([c, n]) => [c, item === 4 ? n : scaled(n, this.solo)] as [string, number]);
     if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
     if (item === 2 && this.storeTotal() - cost.reduce((a, [, n]) => a + n, 0) + BOW.arrowBatch > this.storeCap()) return 'cap';
@@ -3820,6 +3848,10 @@ export class KingdomRoom {
     if (item === 0) p.gear |= GEAR_BOW;
     else if (item === 1) p.gear |= GEAR_SHIELD;
     else if (item === 4) p.gear |= GEAR_TORCH;
+    else if (item === 5) {
+      p.gear |= GEAR_BELL;
+      p.bellOn = true;
+    }
     else if (item === 3) this.setStore(POT_CODE, (this.store[POT_CODE] ?? 0) + 1);
     else this.setStore(ARROW_CODE, (this.store[ARROW_CODE] ?? 0) + BOW.arrowBatch);
     this.dirty = true;
@@ -4223,7 +4255,7 @@ export class KingdomRoom {
       case 'k':
         return def.type === 'forge' ? this.upgradeTool(a) : 'bad';
       case 'm':
-        return def.type === (a === 4 ? 'sawmill' : 'forge') ? this.craft(p, a) : 'bad';
+        return def.type === (a === 4 || a === 5 ? 'sawmill' : 'forge') ? this.craft(p, a) : 'bad';
       case 'Q':
         return def.type === 'dock' ? this.callBoats(uid) : 'bad';
       case 'x':
@@ -4241,6 +4273,8 @@ export class KingdomRoom {
         return def.type === 'dock' ? this.makeRod() : 'bad';
       case 'B':
         return def.type === 'dock' ? this.buildBoat() : 'bad';
+      case 'Bu':
+        return def.type === 'dock' ? this.upgradeBoat(a) : 'bad';
       case 'C':
         return def.type === 'sawmill' ? this.buildCart(siteId, p) : 'bad';
       case 'K':
@@ -4625,17 +4659,31 @@ export class KingdomRoom {
 
   private chestRow(c: Chest) {
     const holder = c.by ? this.players[this.slotOf(c.by)] : undefined;
-    return { id: c.id, x: Math.round(holder ? holder.x : c.x), y: Math.round(holder ? holder.y : c.y), cargo: [...c.cargo] };
+    return { id: c.id, x: Math.round(holder ? holder.x : c.x), y: Math.round(holder ? holder.y : c.y), cargo: [...c.cargo], lv: c.lv > 1 ? c.lv : undefined };
   }
 
-  /** Строка события/приветствия: id, x, y, слот носильщика (-1 на земле), груз. */
-  private chestEvent(c: Chest): [number, number, number, number, string] {
-    return [c.id, Math.round(c.x), Math.round(c.y), c.by ? this.slotOf(c.by) : -1, c.cargo.join('')];
+  /** Строка события/приветствия: id, x, y, слот носильщика (-1 на земле), груз, уровень. */
+  private chestEvent(c: Chest): [number, number, number, number, string, number] {
+    return [c.id, Math.round(c.x), Math.round(c.y), c.by ? this.slotOf(c.by) : -1, c.cargo.join(''), c.lv];
   }
 
   private chestChanged(c: Chest) {
     this.dirty = true;
     this.emit('Cs', ...this.chestEvent(c));
+  }
+
+  private clampChestLv(v: unknown): number {
+    return typeof v === 'number' && Number.isInteger(v) ? Math.max(1, Math.min(CHEST.levels.length, v)) : 1;
+  }
+
+  /** Два сундука сразу - только крепкое телосложение. */
+  private canCarryTwo(p: Player): boolean {
+    return p.body === 2 && this.chapter >= ADVANCED_CHAPTER;
+  }
+
+  /** Взлететь можно без сундуков или если каждый несомый - не ниже `CHEST.flyLevel`. */
+  private canFlyWithChests(p: Player): boolean {
+    return [p.chest, p.chest2].every((id) => !id || (this.chests.find((c) => c.id === id)?.lv ?? 1) >= CHEST.flyLevel);
   }
 
   /** Можно ли поставить сундук в точке: суша открытой территории, не вода, не внутри здания и вне интерьера, не вплотную к другому сундуку. */
@@ -4663,18 +4711,28 @@ export class KingdomRoom {
     return ring(bx, by) ?? this.cartParking(SITES[SAWMILL_SITE]) ?? { x: SPAWN.x, y: SPAWN.y };
   }
 
-  /** Носильщик умер, вышел или отключился: сундук встаёт на ближайшую безопасную землю с сохранением груза. */
-  private dropChest(p: Player) {
-    if (!p.chest) return;
-    const chest = this.chests.find((c) => c.id === p.chest);
-    p.chest = 0;
-    if (!chest) return;
-    chest.by = null;
-    const at = this.chestSpot(p.x, p.y, chest);
-    chest.x = at.x;
-    chest.y = at.y;
-    this.chestChanged(chest);
-    this.posDirty = true;
+  /** Носильщик умер, вышел или отключился: сундуки встают на ближайшую безопасную землю с сохранением груза. `only` - бросить один. */
+  private dropChest(p: Player, only?: number) {
+    for (const id of only ? [only] : [p.chest2, p.chest]) {
+      if (!id) continue;
+      this.unhand(p, id);
+      const chest = this.chests.find((c) => c.id === id);
+      if (!chest) continue;
+      const at = this.chestSpot(p.x, p.y, chest);
+      chest.by = null;
+      chest.x = at.x;
+      chest.y = at.y;
+      this.chestChanged(chest);
+      this.posDirty = true;
+    }
+  }
+
+  /** Убрать сундук из рук: второй занимает место первого. */
+  private unhand(p: Player, id: number) {
+    if (p.chest === id) {
+      p.chest = p.chest2;
+      p.chest2 = 0;
+    } else if (p.chest2 === id) p.chest2 = 0;
   }
 
   /** Сделать сундук на лесопилке: цена со склада, не более CHEST.max на королевство. */
@@ -4689,25 +4747,90 @@ export class KingdomRoom {
     const at = this.chestSpot(base.x, base.y);
     if (!this.chestClear(at.x, at.y)) return 'none';
     this.pay(cost);
-    const chest: Chest = { id: this.nextChestId++, ...at, cargo: [], by: null };
+    const chest: Chest = { id: this.nextChestId++, ...at, cargo: [], by: null, lv: 1 };
     this.chests.push(chest);
     this.chestChanged(chest);
     return 'ok';
   }
 
-  /** Действия с сундуками: pick/place/put/take. Всё в одном тике комнаты: двойного подъёма и дублей груза не бывает. */
+  /** Оплата со склада по кодам (в соло дешевле): всё или ничего. */
+  private payCodes(base: Record<string, number>): boolean {
+    const cost = Object.entries(base).map(([c, n]) => [c, scaled(n, this.solo)] as [string, number]);
+    if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return false;
+    for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
+    return true;
+  }
+
+  private upgradeBoat(target: unknown): UseResult {
+    if (this.chapter < ADVANCED_CHAPTER || !this.boatBuilt) return 'locked';
+    if (this.boatLvl >= BOAT.levels.length) return 'bad';
+    if (target !== this.boatLvl + 1) return 'none';
+    if (!this.payCodes(BOAT.levels[this.boatLvl].cost)) return 'poor';
+    this.boatLvl++;
+    this.dirty = true;
+    this.emit('Bl', this.boatLvl);
+    return 'ok';
+  }
+
+  /** Колокольчик напарнику: `wear` (надеть/снять), `ring` (показать, где я), `ask` (попросить напарника позвонить). */
+  neckBell(uid: string, op: unknown, on?: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p?.online) return 'bad';
+    const T = this.time;
+    const slot = this.slotIndex(p);
+    if (op === 'wear') {
+      if (!(p.gear & GEAR_BELL) || typeof on !== 'boolean') return 'bad';
+      if (p.bellOn === on) return 'ok';
+      if (!on) this.endBell(p);
+      p.bellOn = on;
+      this.dirty = true;
+      this.posDirty = true;
+      return 'ok';
+    }
+    if (op === 'ring') {
+      if (!(p.gear & GEAR_BELL) || !p.bellOn) return 'locked';
+      if (p.deadUntil > 0) return 'bad';
+      if (T < p.bellCdAt) return 'cooldown';
+      p.bellUntil = T + NECKBELL.activeMs;
+      p.bellCdAt = T + NECKBELL.cooldownMs;
+      this.emit('Nb', slot, NECKBELL.activeMs, NECKBELL.cooldownMs);
+      return 'ok';
+    }
+    if (op === 'ask') {
+      if (!this.players.some((q) => q !== p && q.online)) return 'none';
+      if (T < p.askCdAt) return 'cooldown';
+      p.askCdAt = T + NECKBELL.askCooldownMs;
+      this.emit('Na', slot);
+      return 'ok';
+    }
+    return 'bad';
+  }
+
+  /** Погасить активный сигнал (снял колокольчик, вышел). Перезарядка остаётся. */
+  private endBell(p: Player) {
+    if (p.bellUntil <= this.time) return;
+    p.bellUntil = 0;
+    this.emit('Nb', this.slotIndex(p), 0, Math.max(0, Math.round(p.bellCdAt - this.time)));
+  }
+
+  private bellRows(): [number, number][] {
+    return this.players.map((p) => [Math.max(0, Math.round(p.bellUntil - this.time)), Math.max(0, Math.round(p.bellCdAt - this.time))]);
+  }
+
+  /** Действия с сундуками: pick/place/put/take/up. Всё в одном тике комнаты: двойного подъёма и дублей груза не бывает. */
   chestAct(uid: string, action: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
     if (!p?.online || p.deadUntil > 0 || p.flyUntil > 0 || p.boat || p.cart || !Array.isArray(action)) return 'bad';
     switch (action[0]) {
       case 'pick': {
-        if (p.chest) return 'carry';
+        if (p.chest && (p.chest2 || !this.canCarryTwo(p))) return 'carry';
         const chest = this.chests.find((c) => c.id === action[1]);
         if (!chest) return 'bad';
         if (chest.by) return 'held';
         if (Math.hypot(p.x - chest.x, p.y - chest.y) > CHEST.reach) return 'far';
         chest.by = p.uid;
-        p.chest = chest.id;
+        if (p.chest) p.chest2 = chest.id;
+        else p.chest = chest.id;
         p.guard = false;
         this.cancelFish(p, 0);
         this.chestChanged(chest);
@@ -4715,7 +4838,9 @@ export class KingdomRoom {
         return 'ok';
       }
       case 'place': {
-        const chest = this.chests.find((c) => c.id === p.chest);
+        // без номера ставится последний взятый
+        const id = action[1] === undefined ? p.chest2 || p.chest : action[1];
+        const chest = this.chests.find((c) => c.id === id && c.by === p.uid);
         if (!chest) return 'bad';
         let spot: { x: number; y: number } | undefined;
         for (const turn of [0, 0.7, -0.7, 1.5, -1.5, Math.PI]) {
@@ -4730,9 +4855,23 @@ export class KingdomRoom {
         chest.by = null;
         chest.x = spot.x;
         chest.y = spot.y;
-        p.chest = 0;
+        this.unhand(p, chest.id);
         this.chestChanged(chest);
         this.posDirty = true;
+        return 'ok';
+      }
+      case 'up': {
+        // [`up`, id, следующий уровень]: второй игрок не оплатит тот же переход дважды
+        const chest = this.chests.find((c) => c.id === action[1]);
+        if (!chest) return 'bad';
+        if (chest.by && chest.by !== p.uid) return 'held';
+        if (!chest.by && Math.hypot(p.x - chest.x, p.y - chest.y) > CHEST.reach) return 'far';
+        if (this.chapter < ADVANCED_CHAPTER) return 'locked';
+        if (chest.lv >= CHEST.levels.length) return 'bad';
+        if (action[2] !== chest.lv + 1) return 'none';
+        if (!this.payCodes(CHEST.levels[chest.lv].cost)) return 'poor';
+        chest.lv++;
+        this.chestChanged(chest);
         return 'ok';
       }
       case 'put':
@@ -4742,7 +4881,7 @@ export class KingdomRoom {
         if (chest.by) return 'held';
         if (Math.hypot(p.x - chest.x, p.y - chest.y) > CHEST.reach) return 'far';
         const put = action[0] === 'put';
-        const room = put ? CHEST.cap - chest.cargo.length : this.capacity() - p.carry.length;
+        const room = put ? CHEST.levels[chest.lv - 1].cap - chest.cargo.length : this.capacity() - p.carry.length;
         const moved = put
           ? this.moveCodes(p.carry, chest.cargo, action[2], action[3], Math.max(0, room))
           : this.moveCodes(chest.cargo, p.carry, action[2], action[3], Math.max(0, room));
@@ -5007,7 +5146,7 @@ export class KingdomRoom {
         const turn = Math.min(Math.abs(da), BOAT.turn * (dt / 1000));
         boat.ang += Math.sign(da) * turn;
         const align = Math.max(0.25, Math.cos(Math.min(Math.abs(da), Math.PI / 2)));
-        const sp = BOAT.speed * p.pw * align * (dt / 1000);
+        const sp = BOAT.speed * BOAT.levels[this.boatLvl - 1].speedMul * p.pw * align * (dt / 1000);
         const [nx, ny] = moveBoat(this.boatObstacles(), boat.x, boat.y, boat.x + Math.cos(boat.ang) * sp, boat.y + Math.sin(boat.ang) * sp, this.chapter);
         boat.x = nx;
         boat.y = ny;
@@ -7542,7 +7681,7 @@ export class KingdomRoom {
     const st = this.sites[id];
     if (def.type === 'market') return 'bad';
     if (this.chapter <= def.chapter) return 'locked';
-    if (st.level >= maxLevelOf(def.type)) return 'bad';
+    if (st.level >= siteMaxLevel(def.type, this.chapter)) return 'bad';
     const cost = this.priced(upgradeCost(def, st.level + 1));
     if (!this.canPay(cost)) return 'poor';
     const capBefore = this.capacity();
@@ -7590,7 +7729,7 @@ export class KingdomRoom {
   private upgradeTool(tool: unknown): UseResult {
     if (typeof tool !== 'number' || !Number.isInteger(tool) || tool < 0 || tool >= TOOL_COUNT) return 'bad';
     const lvl = this.tools[tool];
-    if (lvl >= TOOLS.maxLevel) return 'bad';
+    if (lvl >= (tool === BAG && this.chapter >= ADVANCED_CHAPTER ? TOOLS.bagMaxLevel : TOOLS.maxLevel)) return 'bad';
     const cost = this.costOfTool(tool, lvl + 1);
     if (!this.canPay(cost)) return 'poor';
     const capBefore = this.capacity();
@@ -8972,7 +9111,7 @@ export class KingdomRoom {
       const st = this.sites[i];
       if (!st.built || d.type === 'market' || d.type === 'garden' || maxLevelOf(d.type) <= 1) continue;
       any = true;
-      if (st.level < maxLevelOf(d.type)) return false;
+      if (st.level < siteMaxLevel(d.type, this.chapter)) return false;
     }
     return any;
   }
@@ -9207,6 +9346,8 @@ export class KingdomRoom {
       boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), this.deg(this.boat.ang)] : null,
       boats: this.boats.map((b) => [b.id, Math.round(b.x), Math.round(b.y), this.deg(b.ang)]),
       cart: this.cart && { pose: this.cartPose(this.cart), cargo: this.cart.cargo.join(''), lv: this.cartLevel() },
+      boatLv: this.boatLvl,
+      nb: this.bellRows(),
       chests: this.chests.map((c) => this.chestEvent(c)),
       life: { ...this.life },
       residents: this.residents.map((r) => [r.id, r.kid ? 1 : 0, r.home, r.st, r.hp, r.lair, r.st === RES_TAKEN || r.st === RES_WOUNDED ? Math.max(0, Math.round(r.until - this.time)) : 0, r.carrier, Math.round(r.food), Math.round(r.water), r.job, r.cell, r.shornUntil > this.time ? Math.round(r.shornUntil - this.time) : 0, r.st === RES_BOAT ? r.boatId : 0]),
@@ -9268,6 +9409,6 @@ export class KingdomRoom {
 
   /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена. */
   private stance(p: Player): number {
-    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p);
+    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p) | (p.gear & GEAR_BELL ? 4096 : 0) | (p.bellOn ? 8192 : 0);
   }
 }

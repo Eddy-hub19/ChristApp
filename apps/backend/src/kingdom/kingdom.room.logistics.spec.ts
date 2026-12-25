@@ -507,8 +507,8 @@ describe('Kingdom portable chests', () => {
     expect(room.chestAct('a', ['pick', chest.id])).toBe('ok');
     const events = (room as any).events.filter((e: unknown[]) => e[0] === 'Cs');
     expect(events).toHaveLength(2);
-    expect(events[0].slice(4)).toEqual([-1, 'w']);
-    expect(events[1].slice(4)).toEqual([0, 'w']);
+    expect(events[0].slice(4)).toEqual([-1, 'w', 1]);
+    expect(events[1].slice(4)).toEqual([0, 'w', 1]);
     room.step(DT);
   });
 });

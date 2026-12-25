@@ -1017,6 +1017,8 @@ model KingdomPerk {
   body       Int     @default(0)
   bodies     Int[]   @default([0])
   wingsOwned Boolean @default(false)
+  /// Купленные скины коллекции «Легенды океана» (id 110-115).
+  oceanSkins Int[]   @default([])
   user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 

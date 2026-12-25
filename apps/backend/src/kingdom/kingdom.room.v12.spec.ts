@@ -31,9 +31,10 @@ const run = (r: KingdomRoom, ms: number, each?: () => void) => {
 
 describe('1.2: склад до 5 уровней', () => {
   it('вместимость 250/500/1000/2000/4000, прежние склады только выигрывают', () => {
-    expect(STORAGE_CAP).toEqual([250, 500, 1000, 2000, 4000]);
-    expect(STORAGE_MAX_LEVEL).toBe(5);
-    expect(maxLevelOf('storage')).toBe(5);
+    expect(STORAGE_CAP).toEqual([250, 500, 1000, 2000, 4000, 6000, 8000]);
+    // уровни 6-7 открываются после 30-й главы (kingdom.room.advanced.spec.ts)
+    expect(STORAGE_MAX_LEVEL).toBe(7);
+    expect(maxLevelOf('storage')).toBe(7);
     expect(maxLevelOf('house')).toBe(3);
     const r = setup();
     for (let lvl = 1; lvl <= 5; lvl++) {

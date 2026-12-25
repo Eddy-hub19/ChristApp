@@ -178,7 +178,11 @@ export const DOCK_SITE = 15;
 /** Максимум рівня будівлі. */
 export const MAX_LEVEL = 3;
 /** Склад прокачивается до 5 уровня (1.2); остальные здания по-прежнему до `MAX_LEVEL`. */
-export const STORAGE_MAX_LEVEL = 5;
+export const STORAGE_MAX_LEVEL = 7;
+/** Пакет «после 30-й главы»: новые уровни склада, рюкзака, лодки, сундуков, колокольчик. Открывается с этой внутренней главы. */
+export const ADVANCED_CHAPTER = 31;
+/** До `ADVANCED_CHAPTER` склад растёт только до 5 уровня (как раньше). */
+export const STORAGE_BASE_MAX_LEVEL = 5;
 /** Огород улучшается до 4 уровня: каждый уровень добавляет грядки (см. `GARDEN_LEVELS`). */
 export const GARDEN_MAX_LEVEL = 4;
 export const maxLevelOf = (type: BuildingType): number => (type === 'garden' ? GARDEN_MAX_LEVEL : type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' || type === 'smelter' || type === 'bigpier' || type === 'shipyard' || type === 'shipstore' ? 1 : MAX_LEVEL);
@@ -187,6 +191,8 @@ export const maxLevelOf = (type: BuildingType): number => (type === 'garden' ? G
 const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
   4: [['wood', 30], ['stone', 22], ['iron', 8]],
   5: [['wood', 60], ['stone', 44], ['iron', 20]],
+  6: [['wood', 120], ['stone', 90], ['iron', 45]],
+  7: [['wood', 200], ['stone', 150], ['iron', 80]],
 };
 
 /** Цена уровней огорода 2-4 (общий уровень королевства, списывается со склада). */
@@ -195,6 +201,9 @@ const GARDEN_UPGRADE_COST: Record<number, [ResType, number][]> = {
   3: [['wood', 60], ['stone', 30]],
   4: [['wood', 100], ['stone', 50], ['iron', 15]],
 };
+
+/** Максимум уровня здания с учётом главы королевства. */
+export const siteMaxLevel = (type: BuildingType, chapter: number): number => (type === 'storage' && chapter < ADVANCED_CHAPTER ? STORAGE_BASE_MAX_LEVEL : maxLevelOf(type));
 
 /** Ціна переходу на рівень `level` (2..max): від ціни першого рівня. */
 export function upgradeCost(def: SiteDef, level: number): [ResType, number][] {
@@ -933,7 +942,7 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
 export const WATER_CODE = 'q';
 
 /** Сумарна місткість спільного складу за рівнем будівлі «склад» (1..5). Старі склади (60/120/200 раніше) лише отримують більше місця. */
-export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
+export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000, 6000, 8000];
 /** Рюкзак растёт от склада только до 3 уровня (как раньше): баланс переноски не меняется. */
 export const STORAGE_BAG_LEVELS = 3;
 
@@ -946,6 +955,10 @@ export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
 export const TOOLS = {
   names: ['sword', 'axe', 'pick', 'bag'],
   maxLevel: 3,
+  /** Рюкзак после `ADVANCED_CHAPTER` растёт ещё на два уровня. */
+  bagMaxLevel: 5,
+  /** Прибавка к рюкзаку по уровню сумки (0..5): уровни 1-3 как раньше (+4), 4-5 дают по +6. */
+  bagBonus: [0, 4, 8, 12, 18, 24] as readonly number[],
   /** Ефекти: axe/pick - інтервал добування ×(1 - gatherCut*рівень); bag - +bagCapacity*рівень до рюкзака; sword - +1 шкоди за рівень. */
   gatherCut: 0.12,
   bagCapacity: 4,
@@ -953,7 +966,7 @@ export const TOOLS = {
     [{ s: 6, i: 2 }, { s: 10, i: 5 }, { s: 16, i: 10 }],
     [{ w: 8, s: 2 }, { w: 14, s: 4, i: 2 }, { w: 20, s: 8, i: 5 }],
     [{ w: 6, s: 6 }, { w: 10, s: 10, i: 3 }, { w: 16, s: 14, i: 6 }],
-    [{ w: 10 }, { w: 16, s: 6, f: 4 }, { w: 24, s: 10, i: 4, f: 8 }],
+    [{ w: 10 }, { w: 16, s: 6, f: 4 }, { w: 24, s: 10, i: 4, f: 8 }, { w: 60, s: 24, i: 14, f: 20 }, { w: 100, s: 40, i: 28, f: 36 }],
   ] as readonly (readonly ToolCost[])[],
 } as const;
 
@@ -1104,6 +1117,13 @@ export const CART_TAKE_LEVEL = 2;
 export const CHEST = {
   cost: { w: 12, i: 3 } as Record<string, number>,
   cap: 24,
+  /** Уровни сундука: вместимость и цена перехода на уровень (улучшается рядом с сундуком, ресурсы со склада). С II уровня с ним можно летать. */
+  levels: [
+    { cap: 24, cost: {} },
+    { cap: 40, cost: { w: 30, i: 12 } },
+    { cap: 64, cost: { w: 60, s: 24, i: 28 } },
+  ] as readonly { cap: number; cost: Record<string, number> }[],
+  flyLevel: 2,
   max: 4,
   /** Открыть, поднять, положить в него: не дальше от сундука. */
   reach: 90,
@@ -1116,6 +1136,12 @@ export const CHEST = {
 
 export const BOAT = {
   speed: 150,
+  /** Уровни обычной лодки (общие для всех лодок королевства): множитель скорости и цена перехода, улучшается у причала. */
+  levels: [
+    { speedMul: 1, cost: {} },
+    { speedMul: 1.25, cost: { w: 80, s: 30, i: 20 } },
+    { speedMul: 1.5, cost: { w: 160, i: 50, l: 24 } },
+  ] as readonly { speedMul: number; cost: Record<string, number> }[],
   /** Скорость поворота корпуса, рад/с. */
   turn: 3.2,
   cost: { w: 30, s: 8, f: 6 } as Record<string, number>,
@@ -1125,6 +1151,8 @@ export const BOAT = {
   /** Пассажир сидит позади пилота. */
   passOffset: 34,
 } as const;
+/** Шейный колокольчик: куётся на лесопилке, по нажатию показывает напарнику, где ты. */
+export const NECKBELL = { cost: { w: 5, i: 3, l: 2 } as Record<string, number>, activeMs: 30_000, cooldownMs: 45_000, askCooldownMs: 15_000 } as const;
 export const ROD = { cost: { w: 4 } as Record<string, number> } as const;
 
 /** Лук, стрелы и щит (куются в кузнице за ресурсы склада). Снаряжение личное, у каждого игрока своё. */

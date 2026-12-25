@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { SECRET } from './kingdom.config';
+import { ADVANCED_CHAPTER, SECRET } from './kingdom.config';
 import { EmeraldReason } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
@@ -8,8 +8,10 @@ import { NUM_SKINS, isLobbyHiddenSkin, isPaidSkin, isSelectableSkin, skinPriceOf
 /** Цены и параметры улучшений магазина королевства. */
 export const SHOP = {
   /** Прирост скорости по уровням 0..3 (множитель к базовой) и цена перехода на уровень (рубины). */
-  speedMul: [1, 1.06, 1.12, 1.18] as readonly number[],
-  speedPrice: [0, 40, 90, 160] as readonly number[],
+  speedMul: [1, 1.06, 1.12, 1.18, 1.24] as readonly number[],
+  speedPrice: [0, 40, 90, 160, 260] as readonly number[],
+  /** Уровни выше этого открываются, когда в одном из королевств игрока пройдена 30-я глава. */
+  speedBaseMax: 3,
   /** Телосложение: 0 обычная, 1 стройная, 2 крепкая. Чисто внешний вид. */
   bodies: [0, 1, 2] as readonly number[],
   bodyPrice: [0, 30, 30] as readonly number[],
@@ -20,6 +22,17 @@ export const SHOP = {
 export const VIP_SKINS: readonly number[] = [101, 103, 104, 105, 106, 107, 100, 108, 102];
 export const isVipSkin = (id: number) => VIP_SKINS.includes(id);
 
+/** Коллекция «Легенды океана»: косметика королевства за рубины (капитан, корсар, адмирал, призрачный капитан, мореплаватель, король пиратов). */
+export const OCEAN_SKINS: readonly { id: number; price: number }[] = [
+  { id: 110, price: 200 },
+  { id: 111, price: 200 },
+  { id: 112, price: 240 },
+  { id: 113, price: 260 },
+  { id: 114, price: 200 },
+  { id: 115, price: 320 },
+];
+export const isOceanSkin = (id: number) => OCEAN_SKINS.some((s) => s.id === id);
+
 const fail = (code: string, extra = {}) => new BadRequestException({ code, ...extra });
 
 export interface PerkRow {
@@ -27,6 +40,7 @@ export interface PerkRow {
   body: number;
   bodies: number[];
   wingsOwned: boolean;
+  oceanSkins: number[];
 }
 
 @Injectable()
@@ -48,6 +62,7 @@ export class KingdomShopService {
       body: r?.body ?? 0,
       bodies: r?.bodies?.length ? r.bodies : [0],
       wingsOwned: r?.wingsOwned === true,
+      oceanSkins: r?.oceanSkins ?? [],
     };
   }
 
@@ -69,6 +84,30 @@ export class KingdomShopService {
     return isVipSkin(skin) && (await this.isVip(userId));
   }
 
+  /** Пройдена ли 30-я глава хотя бы в одном королевстве игрока. */
+  async reachedAdvanced(userId: string): Promise<boolean> {
+    return (await this.prisma.kingdomRoom.count({ where: { OR: [{ ownerId: userId }, { guestId: userId }], chapter: { gte: ADVANCED_CHAPTER } } })) > 0;
+  }
+
+  async ownsOceanSkin(userId: string, skin: number): Promise<boolean> {
+    return isOceanSkin(skin) && (await this.perks(userId)).oceanSkins.includes(skin);
+  }
+
+  /** Покупка скина «Легенд океана» за рубины: повторная покупка невозможна (проверка под блокировкой профиля). */
+  async buyOceanSkin(userId: string, skin: number) {
+    const item = OCEAN_SKINS.find((s) => s.id === skin);
+    if (!item) throw fail('invalid');
+    const res = await this.rubies.spend(userId, item.price, `ocean:${skin}`, async (tx) => {
+      const row = await tx.kingdomPerk.findUnique({ where: { userId }, select: { oceanSkins: true } });
+      const have = row?.oceanSkins ?? [];
+      if (have.includes(skin)) throw fail('owned');
+      const oceanSkins = [...have, skin];
+      await tx.kingdomPerk.upsert({ where: { userId }, create: { userId, oceanSkins }, update: { oceanSkins } });
+      return oceanSkins;
+    });
+    return { rubies: res.rubies, oceanSkins: res.result };
+  }
+
   async state(userId: string) {
     const [perk, vip, owned, profile] = await Promise.all([
       this.perks(userId),
@@ -77,6 +116,7 @@ export class KingdomShopService {
       this.prisma.flockProfile.findUnique({ where: { userId }, select: { rubies: true, emeralds: true } }),
     ]);
     const have = new Set(owned);
+    const speedMax = (await this.reachedAdvanced(userId)) ? SHOP.speedMul.length - 1 : SHOP.speedBaseMax;
     const skins: { id: number; price: number; owned: boolean }[] = [];
     for (let i = 0; i < NUM_SKINS; i++) {
       if (!isSelectableSkin(i) || isLobbyHiddenSkin(i) || !isPaidSkin(i)) continue;
@@ -90,6 +130,8 @@ export class KingdomShopService {
       vip,
       ...perk,
       wingsPrice: SHOP.wingsPrice,
+      speedMax,
+      ocean: OCEAN_SKINS.map((s) => ({ ...s, owned: perk.oceanSkins.includes(s.id) })),
       skins,
       vipSkins: vip ? [...VIP_SKINS] : [],
     };
@@ -125,6 +167,7 @@ export class KingdomShopService {
     const perk = await this.perks(userId);
     const next = perk.speedLvl + 1;
     if (next >= SHOP.speedMul.length) throw fail('maxed');
+    if (next > SHOP.speedBaseMax && !(await this.reachedAdvanced(userId))) throw fail('locked');
     const res = await this.rubies.spend(userId, SHOP.speedPrice[next], `speed:${next}`, (tx) =>
       tx.kingdomPerk.upsert({ where: { userId }, create: { userId, speedLvl: next }, update: { speedLvl: next } }),
     );

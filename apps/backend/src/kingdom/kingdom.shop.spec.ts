@@ -3,14 +3,15 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { EmeraldReason, PrismaClient } from '@prisma/client';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { KingdomShopService, SHOP, VIP_SKINS, isVipSkin } from './kingdom.shop';
+import { KingdomShopService, OCEAN_SKINS, SHOP, VIP_SKINS, isVipSkin } from './kingdom.shop';
 import { KingdomRoom } from './kingdom.room';
 
-function mkShop(opts: { vip?: boolean; perk?: any; balance?: number } = {}) {
+function mkShop(opts: { vip?: boolean; perk?: any; balance?: number; advanced?: boolean } = {}) {
   const perk: any = { current: opts.perk ?? null };
   let balance = opts.balance ?? 1000;
   const tx = {
     kingdomPerk: {
+      findUnique: async () => perk.current,
       upsert: async ({ create, update }: any) => {
         perk.current = perk.current ? { ...perk.current, ...update } : { speedLvl: 0, body: 0, bodies: [0], ...create };
         return perk.current;
@@ -21,6 +22,7 @@ function mkShop(opts: { vip?: boolean; perk?: any; balance?: number } = {}) {
     user: { findUnique: async () => ({ isVip: opts.vip === true }) },
     kingdomPerk: { findUnique: async () => perk.current, upsert: tx.kingdomPerk.upsert },
     flockProfile: { findUnique: async () => ({ rubies: balance }) },
+    kingdomRoom: { count: async () => (opts.advanced === false ? 0 : 1) },
   };
   const rubies: any = {
     ownedSkins: async () => [],
@@ -46,6 +48,24 @@ describe('магазин королевства', () => {
       expect(await b.shop.canUseVipSkin('u', id)).toBe(true);
     }
     expect(await b.shop.canUseVipSkin('u', 5)).toBe(false);
+  });
+
+  it('4-й уровень скорости открывается только после 30-й главы', async () => {
+    const m = mkShop({ balance: 1000, perk: { speedLvl: 3 }, advanced: false });
+    await expect(m.shop.buySpeed('u')).rejects.toMatchObject({ response: { code: 'locked' } });
+    expect((await m.shop.state('u')).speedMax).toBe(3);
+    expect(m.balance()).toBe(1000);
+  });
+
+  it('«Легенды океана»: шесть скинов за рубины, второй раз не купить, чужой id отклоняется', async () => {
+    const m = mkShop({ balance: 500 });
+    expect(OCEAN_SKINS).toHaveLength(6);
+    expect(await m.shop.ownsOceanSkin('u', 110)).toBe(false);
+    expect(await m.shop.buyOceanSkin('u', 110)).toEqual({ rubies: 300, oceanSkins: [110] });
+    expect(await m.shop.ownsOceanSkin('u', 110)).toBe(true);
+    await expect(m.shop.buyOceanSkin('u', 110)).rejects.toMatchObject({ response: { code: 'owned' } });
+    await expect(m.shop.buyOceanSkin('u', 101)).rejects.toMatchObject({ response: { code: 'invalid' } });
+    expect((await m.shop.state('u')).ocean.filter((s) => s.owned).map((s) => s.id)).toEqual([110]);
   });
 
   it('скорость: уровни по порядку, списание, потолок', async () => {
