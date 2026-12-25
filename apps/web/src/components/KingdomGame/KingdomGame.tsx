@@ -207,7 +207,8 @@ function bossOf(w: KingdomWorld): Hud["boss"] {
 }
 
 function fruitOf(w: KingdomWorld): { fruit: string; fruitN: number } {
-  for (const c of ["a", "p", "b", "r", "j", "m", "x"]) {
+  // сначала еда; если её нет - лекарства из рюкзака (бинт, отвар, аптечка), чтобы лечиться той же кнопкой
+  for (const c of ["a", "p", "b", "r", "j", "m", "x", "Y", "D", "K"]) {
     const n = w.carriedOf(c);
     if (n > 0) return { fruit: c, fruitN: n };
   }
@@ -2535,7 +2536,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </button>
             ) : null}
             {hud.fruit && hud.hp < 10 && hud.hp > 0 ? (
-              <button type="button" className={`${styles.act} ${styles.actEat}`} onPointerDown={(e) => { e.stopPropagation(); onEat(hud.fruit); }} aria-label={t("hud.eat")}>
+              <button type="button" className={`${styles.act} ${styles.actEat}`} onPointerDown={(e) => { e.stopPropagation(); onEat(hud.fruit); }} aria-label={t(MEDICINE_HEAL[hud.fruit] ? "bag.use" : "hud.eat")}>
                 <span aria-hidden>{RES_EMOJI[hud.fruit]}</span>
                 <b>×{hud.fruitN}</b>
               </button>
