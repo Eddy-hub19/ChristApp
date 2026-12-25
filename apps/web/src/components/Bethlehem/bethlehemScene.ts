@@ -114,52 +114,6 @@ function drawGround(g: G, c: Cam, extent: number, t: number) {
   g.restore();
 }
 
-function polyline(g: G, c: Cam, pts: Pt[], w: number, col: string, a = 1) {
-  g.save();
-  g.globalAlpha = a;
-  g.lineCap = "round";
-  g.lineJoin = "round";
-  g.strokeStyle = col;
-  g.lineWidth = w * c.S;
-  g.beginPath();
-  pts.forEach(([x, y], i) => {
-    const [sx, sy] = P(c, x, y);
-    if (i) g.lineTo(sx, sy);
-    else g.moveTo(sx, sy);
-  });
-  g.stroke();
-  g.restore();
-}
-function curve(p0: Pt, p1: Pt, p2: Pt, n = 18): Pt[] {
-  const o: Pt[] = [];
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, u = 1 - t;
-    o.push([u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]]);
-  }
-  return o;
-}
-function drawPaths(g: G, c: Cam, extent: number) {
-  const k = extent;
-  const main = curve([128, 330 + 420], [250, 330], [118, 170], 40);
-  const left = curve([-210, 250], [-10, 250], [92, 170], 30);
-  for (const pth of [main, left]) {
-    polyline(g, c, pth, 36, "#5a4a33", 0.85);
-    polyline(g, c, pth, 29, "#8c7752", 0.9);
-    polyline(g, c, pth, 17, "#a08a60", 0.5);
-  }
-  const r = rng(3);
-  for (const pth of [main, left]) {
-    for (let i = 0; i < 26; i++) {
-      const p = pth[Math.floor(r() * pth.length)];
-      const [sx, sy] = P(c, p[0] + (r() - 0.5) * 24, p[1] + (r() - 0.5) * 24);
-      g.fillStyle = r() > 0.5 ? "rgba(60,48,32,0.5)" : "rgba(200,180,140,0.35)";
-      g.beginPath();
-      g.ellipse(sx, sy, (1.2 + r() * 2) * c.S, (0.8 + r()) * c.S, 0, 0, TAU);
-      g.fill();
-    }
-  }
-}
-
 // ───────── декор по краю: камни, кусты, деревья ─────────
 type Deco = { d: number; kind: "rock" | "bush" | "tree" | "cypress" | "tuft" | "flower"; x: number; y: number; s: number; v: number };
 const decoCache = new Map<number, Deco[]>();
@@ -335,14 +289,92 @@ function drawStableBack(g: G, c: Cam, t: number) {
   // неяркий свет внутри
   const m = P(c, 110, 60, 40);
   glow(g, m[0], m[1], 190 * c.S, "255,190,110", 0.2 + 0.02 * Math.sin(t / 600));
-  // сено в углу и бочка
-  for (const [hx, hy, s] of [[18, 34, 1], [48, 14, 0.85], [150, 12, 0.9]] as [number, number, number][]) {
-    box(g, c, hx - 14 * s, hy - 10 * s, 0, 28 * s, 20 * s, 18 * s, { top: "#e2bf72", l: "#b8923f", r: "#8a6a2c" }, "rgba(60,40,10,0.4)");
-    const [a, b] = P(c, hx, hy, 18 * s);
-    g.strokeStyle = "rgba(255,226,150,0.6)";
-    g.lineWidth = 1;
-    for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(a + (i - 3) * 4 * c.S, b); g.lineTo(a + (i - 3) * 5 * c.S, b - 6 * c.S); g.stroke(); }
+}
+
+/** Голова и туловище животного у задней стены: вол и ослик - традиционные соседи яслей. */
+function drawBeast(g: G, c: Cam, t: number, x: number, y: number, ox: boolean, dir: 1 | -1) {
+  const [bx, by] = P(c, x, y);
+  const u = c.S;
+  const nod = Math.sin(t / 1500 + x) * 1.2 * u;
+  const body = ox ? "#8a5a3c" : "#8d8a94";
+  shadow(g, bx, by + 2 * u, 30 * u, 9 * u, 0.45);
+  g.fillStyle = lit(body, -0.4);
+  for (const dx of [-14, -6, 7, 14]) g.fillRect(bx + dx * u - 2.4 * u, by - 14 * u, 4.8 * u, 15 * u);
+  sphere(g, bx, by - 24 * u, 22 * u, 15 * u, body, 0.25);
+  const hx = bx + dir * 21 * u, hy = by - 38 * u + nod;
+  if (ox) {
+    g.strokeStyle = "#e9dfc2";
+    g.lineWidth = 3 * u;
+    g.lineCap = "round";
+    for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(hx + sd * 6 * u, hy - 8 * u); g.quadraticCurveTo(hx + sd * 16 * u, hy - 10 * u, hx + sd * 14 * u, hy - 19 * u); g.stroke(); }
+  } else {
+    for (const sd of [-1, 1]) sphere(g, hx + sd * 6 * u, hy - 15 * u, 3.2 * u, 10 * u, body, 0.2);
   }
+  sphere(g, hx, hy, 10 * u, 11 * u, body, 0.3);
+  sphere(g, hx + dir * 3 * u, hy + 7 * u, 7 * u, 5.4 * u, ox ? "#d8b49a" : "#e6e0d8", 0.25);
+  g.fillStyle = "#1c1420";
+  for (const sd of [-1, 1]) g.fillRect(hx + sd * 4 * u - u, hy - 3 * u, 2.2 * u, 2.6 * u);
+}
+
+/** Украшения вертепа: еловая гирлянда с огоньками и бантами по краю крыши, венки на столбах, пуансеттии, звезда. */
+function drawDecorations(g: G, c: Cam, t: number) {
+  const { x0, x1, y0, y1 } = STB;
+  const u = c.S;
+  const D = P(c, x0 - 8, y1 + 4, 76), C = P(c, x1 + 8, y1 + 4, 76);
+  const at = (k: number): Pt => [D[0] + (C[0] - D[0]) * k, D[1] + (C[1] - D[1]) * k + Math.abs(Math.sin(k * Math.PI * 3)) * 9 * u];
+  for (let i = 0; i <= 60; i++) {
+    const [a, b] = at(i / 60);
+    g.fillStyle = i % 2 ? "#2f6a40" : "#3f8a52";
+    g.beginPath(); g.ellipse(a, b, 5.4 * u, 3 * u, i * 1.7, 0, TAU); g.fill();
+  }
+  const bulbs = ["#ffd66a", "#ff7a6a", "#8ad0ff"];
+  for (let i = 0; i < 13; i++) {
+    const [a, b] = at((i + 0.5) / 13);
+    const on = 0.65 + 0.35 * Math.sin(t / 420 + i * 2.1);
+    glow(g, a, b + 4 * u, 9 * u, "255,214,130", 0.4 * on);
+    g.globalAlpha = 0.6 + 0.4 * on;
+    sphere(g, a, b + 4 * u, 2.4 * u, 2.8 * u, bulbs[i % 3], 0.5);
+    g.globalAlpha = 1;
+  }
+  for (const k of [0, 1 / 3, 2 / 3, 1]) {
+    const [a, b] = at(k);
+    g.fillStyle = "#c9302c";
+    g.beginPath(); g.ellipse(a - 5 * u, b, 5 * u, 3 * u, -0.5, 0, TAU); g.ellipse(a + 5 * u, b, 5 * u, 3 * u, 0.5, 0, TAU); g.fill();
+    g.fillRect(a - 3 * u, b, 2.2 * u, 9 * u);
+    g.fillRect(a + 1 * u, b, 2.2 * u, 8 * u);
+    sphere(g, a, b, 2.6 * u, 2.6 * u, "#e04a44", 0.4);
+  }
+  // венки на передних столбах и пуансеттия у правого
+  for (const px of [x0 + 4, x1 - 4]) {
+    const [a, b] = P(c, px, y1 + 4, 44);
+    for (let i = 0; i < 14; i++) {
+      const an = (i / 14) * TAU;
+      g.fillStyle = i % 2 ? "#2f7a46" : "#3f9658";
+      g.beginPath(); g.ellipse(a + Math.cos(an) * 9 * u, b + Math.sin(an) * 9 * u, 4.2 * u, 2.3 * u, an + Math.PI / 2, 0, TAU); g.fill();
+    }
+    sphere(g, a, b + 9 * u, 2.8 * u, 2.8 * u, "#c9302c", 0.45);
+    if (px === x0 + 4) continue; // у левого столба пуансеттия ложилась бы на голову Марии
+    const [fx, fy] = P(c, px, y1 + 14);
+    sphere(g, fx, fy - 4 * u, 7 * u, 5 * u, "#9a6a46", 0.25);
+    for (let i = 0; i < 6; i++) {
+      const an = (i / 6) * TAU;
+      g.fillStyle = i % 2 ? "#c9302c" : "#e04a44";
+      g.beginPath(); g.ellipse(fx + Math.cos(an) * 6 * u, fy - 11 * u + Math.sin(an) * 3.4 * u, 6 * u, 2.6 * u, an, 0, TAU); g.fill();
+    }
+    sphere(g, fx, fy - 11 * u, 2.2 * u, 2 * u, "#f2c14a", 0.4);
+  }
+  // звезда на коньке крыши
+  const [sx, sy] = P(c, (x0 + x1) / 2, y0 - 8, 108);
+  glow(g, sx, sy, 24 * u, "255,214,130", 0.45);
+  g.fillStyle = "#ffe08a";
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = (i % 2 ? 5 : 12) * u, an = (i * TAU) / 10 - Math.PI / 2;
+    if (i) g.lineTo(sx + Math.cos(an) * r, sy + Math.sin(an) * r);
+    else g.moveTo(sx + Math.cos(an) * r, sy + Math.sin(an) * r);
+  }
+  g.closePath();
+  g.fill();
 }
 
 function drawStableFront(g: G, c: Cam, t: number) {
@@ -380,6 +412,7 @@ function drawStableFront(g: G, c: Cam, t: number) {
     g.beginPath(); g.moveTo(top[0], top[1]); g.lineTo(bot[0], bot[1] - 8 * c.S); g.stroke();
     drawLanternBody(g, bot[0], bot[1], c.S * 0.7, t, ph, true);
   }
+  drawDecorations(g, c, t);
 }
 
 // ───────── ясли ─────────
@@ -707,8 +740,9 @@ export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, item
     g.fill();
   }
   drawGround(g, cam, extent, t);
-  drawPaths(g, cam, extent);
   drawStableBack(g, cam, t);
+  drawBeast(g, cam, t, 40, 74, false, 1);
+  drawBeast(g, cam, t, 92, 50, true, -1);
   type Draw = { d: number; fn: () => void };
   const list: Draw[] = [
     { d: 112 + 122, fn: () => drawManger(g, cam, t) },

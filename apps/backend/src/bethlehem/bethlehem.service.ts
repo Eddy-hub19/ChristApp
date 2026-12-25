@@ -18,6 +18,8 @@ export interface GiftRow {
 /** Компактный вид для клиента: [id, индекс вида, x, y]. */
 export type GiftTuple = [number, number, number, number];
 export type PlaceError = 'closed' | 'bad' | 'zone' | 'busy' | 'limit' | 'error';
+/** Свой видимый дар: [id, записка]. */
+export type MineTuple = [number, string | null];
 export type PlaceResult = { ok: true; gift: GiftTuple; left: number } | { ok: false; error: PlaceError };
 
 export const tupleOf = (g: Pick<GiftRow, 'id' | 'kind' | 'x' | 'y'>): GiftTuple => [g.id, ITEM_KINDS.indexOf(g.kind as ItemKind), Math.round(g.x * 10) / 10, Math.round(g.y * 10) / 10];
@@ -31,8 +33,8 @@ export function cleanNote(v: unknown): string | null {
 }
 
 /**
- * Дары сцены «Вифлеем». Лимит двух даров на человека держит БД: уникальный (userId, slot) со slot 1..2 - параллельные запросы
- * с разных устройств упираются в уникальный индекс, третий вставить невозможно. Видимые дары кэшируются в памяти (один процесс),
+ * Дары сцены «Вифлеем». Лимит трёх даров на человека держит БД: уникальный (userId, slot) со slot 1..3 - параллельные запросы
+ * с разных устройств упираются в уникальный индекс, четвёртый вставить невозможно. Видимые дары кэшируются в памяти (один процесс),
  * клиентам они уходят целиком при подключении и дальше только событиями.
  */
 @Injectable()
@@ -68,14 +70,42 @@ export class BethlehemService {
   async snapshot(userId: string) {
     await this.ensure();
     const vis = this.visible();
-    const mine = [...this.gifts.values()].filter((g) => g.userId === userId).length;
     return {
       open: await this.isOpen(),
       extent: extentFor(vis.length),
       gifts: vis.map(tupleOf),
-      left: Math.max(0, MAX_PER_USER - mine),
+      ...this.ownState(userId),
       stats: this.stats(),
     };
+  }
+
+  /** Свои дары и сколько ещё можно поставить (скрытый модератором не показывается, но слот занимает). */
+  ownState(userId: string): { left: number; mine: MineTuple[] } {
+    const own = [...this.gifts.values()].filter((g) => g.userId === userId);
+    return { left: Math.max(0, MAX_PER_USER - own.length), mine: own.filter((g) => !g.hidden).map((g): MineTuple => [g.id, g.note]) };
+  }
+
+  /** Изменить записку своего дара. Чужой и скрытый модератором менять нельзя. */
+  async editNote(userId: string, id: number, raw: unknown): Promise<boolean> {
+    if (!(await this.isOpen())) return false;
+    await this.ensure();
+    const g = this.gifts.get(id);
+    if (!g || g.userId !== userId || g.hidden) return false;
+    const note = cleanNote(raw);
+    const { count } = await this.prisma.bethlehemGift.updateMany({ where: { id, userId, hidden: false }, data: { note } });
+    if (count) g.note = note;
+    return count > 0;
+  }
+
+  /** Забрать свой дар: запись удаляется, слот освобождается. */
+  async take(userId: string, id: number): Promise<boolean> {
+    if (!(await this.isOpen())) return false;
+    await this.ensure();
+    const g = this.gifts.get(id);
+    if (!g || g.userId !== userId || g.hidden) return false;
+    const { count } = await this.prisma.bethlehemGift.deleteMany({ where: { id, userId, hidden: false } });
+    if (count) this.gifts.delete(id);
+    return count > 0;
   }
 
   stats() {

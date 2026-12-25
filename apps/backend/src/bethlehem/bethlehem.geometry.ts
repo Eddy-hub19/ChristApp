@@ -3,11 +3,11 @@
  * Сервер проверяет место каждого дара сам; луг растёт вместе с числом даров (`extentFor`).
  */
 export const GROUND = { cx: 120, cy: 100, rx: 300, ry: 240 };
-export const ITEM_KINDS = ['gold', 'frankincense', 'myrrh', 'gift', 'candle', 'lantern', 'flowers', 'wreath', 'star', 'basket', 'lamb', 'heart'] as const;
+export const ITEM_KINDS = ['gold', 'frankincense', 'myrrh', 'gift', 'candle', 'lantern', 'flowers', 'wreath', 'star', 'basket', 'lamb', 'heart', 'cross', 'bible', 'dove', 'fish', 'bell', 'bread', 'angel', 'harp'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 /** Минимальное расстояние между дарами (ед. мира). */
 export const MIN_GAP = 40;
-export const MAX_PER_USER = 2;
+export const MAX_PER_USER = 3;
 export const NOTE_MAX = 140;
 
 export function blobR(a: number): number {

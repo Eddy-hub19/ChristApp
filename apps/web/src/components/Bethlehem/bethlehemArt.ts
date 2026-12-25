@@ -7,7 +7,7 @@
 export type G = CanvasRenderingContext2D;
 export type Pt = [number, number];
 
-export const ITEM_KINDS = ["gold", "frankincense", "myrrh", "gift", "candle", "lantern", "flowers", "wreath", "star", "basket", "lamb", "heart"] as const;
+export const ITEM_KINDS = ["gold", "frankincense", "myrrh", "gift", "candle", "lantern", "flowers", "wreath", "star", "basket", "lamb", "heart", "cross", "bible", "dove", "fish", "bell", "bread", "angel", "harp"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 export const TAU = Math.PI * 2;
@@ -582,6 +582,152 @@ export function drawItem(g: G, kind: ItemKind, x: number, y: number, s: number, 
       g.stroke();
       g.fillStyle = "rgba(255,255,255,0.35)";
       g.beginPath(); g.ellipse(cx - 6 * s, cy - 7 * s, 3.6 * s, 2 * s, -0.7, 0, TAU); g.fill();
+      break;
+    }
+    case "cross": {
+      box(g, c, -11, -11, 0, 22, 22, 5, tone("#7d7a84"));
+      const [bx, by] = P(c, 0, 0, 5);
+      glow(g, bx, by - 28 * s, 34 * s, "255,220,140", 0.3 + 0.05 * Math.sin(t / 500 + ph));
+      const wg = g.createLinearGradient(bx - 14 * s, 0, bx + 14 * s, 0);
+      wg.addColorStop(0, "#c99a5a");
+      wg.addColorStop(1, "#7a5028");
+      g.fillStyle = wg;
+      g.fillRect(bx - 3.5 * s, by - 46 * s, 7 * s, 46 * s);
+      g.fillRect(bx - 14 * s, by - 35 * s, 28 * s, 7 * s);
+      sphere(g, bx, by - 31.5 * s, 2.6 * s, 2.6 * s, "#f2c14a", 0.5);
+      break;
+    }
+    case "bible": {
+      box(g, c, -12, -12, 0, 24, 24, 10, tone("#6a4626"));
+      const [bx, by] = P(c, 0, 0, 10);
+      // раскрытая книга
+      for (const sd of [-1, 1]) {
+        poly(g, [[bx, by - 4 * s], [bx + sd * 20 * s, by - 10 * s], [bx + sd * 20 * s, by - 26 * s], [bx, by - 20 * s]], "#7a2430");
+        poly(g, [[bx, by - 7 * s], [bx + sd * 18 * s, by - 12 * s], [bx + sd * 18 * s, by - 27 * s], [bx, by - 22 * s]], sd < 0 ? "#fdf6e0" : "#e9dfc2");
+        g.strokeStyle = "rgba(90,70,40,0.55)";
+        g.lineWidth = s;
+        for (let i = 0; i < 3; i++) {
+          g.beginPath(); g.moveTo(bx + sd * 3 * s, by - (19 - i * 4) * s); g.lineTo(bx + sd * 15 * s, by - (23 - i * 4) * s); g.stroke();
+        }
+      }
+      g.fillStyle = "#c9302c";
+      g.fillRect(bx - 1 * s, by - 9 * s, 2 * s, 10 * s);
+      break;
+    }
+    case "dove": {
+      const [bx, by] = P(c, 0, 0, 0);
+      g.fillStyle = "#6a4626";
+      g.beginPath(); g.ellipse(bx, by - 1 * s, 10 * s, 3.6 * s, 0, 0, TAU); g.fill();
+      g.fillRect(bx - 1.6 * s, by - 18 * s, 3.2 * s, 17 * s);
+      const cy = by - 27 * s + Math.sin(t / 700 + ph) * 1.2 * s;
+      const flap = Math.sin(t / 260 + ph) * 3 * s;
+      poly(g, [[bx - 2 * s, cy - 2 * s], [bx - 12 * s, cy - 20 * s - flap], [bx + 7 * s, cy - 4 * s]], "#dfe6f4");
+      sphere(g, bx, cy, 12 * s, 8 * s, "#f6f7fb", 0.3);
+      poly(g, [[bx - 9 * s, cy], [bx - 21 * s, cy - 6 * s], [bx - 20 * s, cy + 5 * s]], "#e8ecf6");
+      sphere(g, bx + 10 * s, cy - 6 * s, 6 * s, 5.6 * s, "#ffffff", 0.2);
+      poly(g, [[bx + 15 * s, cy - 7 * s], [bx + 21 * s, cy - 5 * s], [bx + 15 * s, cy - 3.6 * s]], "#f2b53c");
+      g.fillStyle = "#1c2038";
+      g.fillRect(bx + 11 * s, cy - 8 * s, 1.8 * s, 1.8 * s);
+      // масличная веточка
+      g.strokeStyle = "#4f8a4a";
+      g.lineWidth = 1.4 * s;
+      g.beginPath(); g.moveTo(bx + 18 * s, cy - 4 * s); g.lineTo(bx + 22 * s, cy + 6 * s); g.stroke();
+      for (const [dx, dy] of [[21, 0], [18, 5], [24, 5]]) { g.fillStyle = "#6aa85a"; g.beginPath(); g.ellipse(bx + dx * s, cy + dy * s, 3 * s, 1.5 * s, 0.7, 0, TAU); g.fill(); }
+      break;
+    }
+    case "fish": {
+      box(g, c, -13, -13, 0, 26, 26, 5, tone("#7d7a84"));
+      const [bx, by] = P(c, 0, 0, 5);
+      const cy = by - 20 * s;
+      glow(g, bx, cy, 30 * s, "150,200,255", 0.24);
+      g.strokeStyle = "#f2c14a";
+      g.lineWidth = 3.4 * s;
+      g.lineCap = "round";
+      g.beginPath(); g.moveTo(bx + 18 * s, cy + 10 * s); g.quadraticCurveTo(bx, cy - 16 * s, bx - 19 * s, cy); g.quadraticCurveTo(bx, cy + 16 * s, bx + 18 * s, cy - 10 * s); g.stroke();
+      sphere(g, bx - 10 * s, cy - 1 * s, 1.8 * s, 1.8 * s, "#f2c14a", 0.4);
+      break;
+    }
+    case "bell": {
+      const [bx, by] = P(c, 0, 0, 0);
+      const wood = "#6a4626";
+      g.fillStyle = wood;
+      for (const dx of [-17, 14]) g.fillRect(bx + dx * s, by - 42 * s, 3.4 * s, 42 * s);
+      g.fillRect(bx - 19 * s, by - 46 * s, 38 * s, 5 * s);
+      g.save();
+      g.translate(bx, by - 41 * s);
+      g.rotate(Math.sin(t / 600 + ph) * 0.12);
+      const bg = g.createLinearGradient(-12 * s, 0, 12 * s, 0);
+      bg.addColorStop(0, "#ffe08a");
+      bg.addColorStop(0.5, "#e2a93a");
+      bg.addColorStop(1, "#8a5e1a");
+      g.fillStyle = bg;
+      g.beginPath();
+      g.moveTo(-13 * s, 24 * s);
+      g.quadraticCurveTo(-8 * s, 20 * s, -8 * s, 9 * s);
+      g.quadraticCurveTo(-7 * s, 1 * s, 0, 1 * s);
+      g.quadraticCurveTo(7 * s, 1 * s, 8 * s, 9 * s);
+      g.quadraticCurveTo(8 * s, 20 * s, 13 * s, 24 * s);
+      g.closePath();
+      g.fill();
+      sphere(g, 0, 27 * s, 3 * s, 3 * s, "#b8862a", 0.4);
+      g.restore();
+      break;
+    }
+    case "bread": {
+      box(g, c, -16, -13, 0, 32, 26, 6, tone("#8a5a34"));
+      const [bx, by] = P(c, 0, 0, 6);
+      // хлеб и чаша
+      sphere(g, bx - 9 * s, by - 6 * s, 12 * s, 8 * s, "#c98a46", 0.4);
+      g.strokeStyle = "rgba(90,50,20,0.7)";
+      g.lineWidth = 1.4 * s;
+      for (const dx of [-15, -9, -3]) { g.beginPath(); g.moveTo(bx + (dx + 2) * s, by - 12 * s); g.lineTo(bx + (dx - 1) * s, by - 5 * s); g.stroke(); }
+      const cx = bx + 11 * s;
+      const cg = g.createLinearGradient(cx - 9 * s, 0, cx + 9 * s, 0);
+      cg.addColorStop(0, "#ffe08a");
+      cg.addColorStop(1, "#9a6a1e");
+      g.fillStyle = cg;
+      g.beginPath(); g.ellipse(cx, by - 2 * s, 7 * s, 2.6 * s, 0, 0, TAU); g.fill();
+      g.fillRect(cx - 1.6 * s, by - 13 * s, 3.2 * s, 11 * s);
+      g.beginPath(); g.moveTo(cx - 9 * s, by - 26 * s); g.quadraticCurveTo(cx - 8 * s, by - 12 * s, cx, by - 12 * s); g.quadraticCurveTo(cx + 8 * s, by - 12 * s, cx + 9 * s, by - 26 * s); g.closePath(); g.fill();
+      g.fillStyle = "#7a1d2a";
+      g.beginPath(); g.ellipse(cx, by - 26 * s, 9 * s, 3 * s, 0, 0, TAU); g.fill();
+      break;
+    }
+    case "angel": {
+      const [bx, by] = P(c, 0, 0, 0);
+      const bob = Math.sin(t / 800 + ph) * 1.4 * s;
+      glow(g, bx, by - 30 * s, 36 * s, "255,230,160", 0.32);
+      // крылья
+      for (const sd of [-1, 1]) {
+        g.fillStyle = sd < 0 ? "#f4f6ff" : "#dbe2f6";
+        g.beginPath();
+        g.moveTo(bx + sd * 4 * s, by - 28 * s + bob);
+        g.quadraticCurveTo(bx + sd * 22 * s, by - 48 * s + bob, bx + sd * 23 * s, by - 24 * s + bob);
+        g.quadraticCurveTo(bx + sd * 16 * s, by - 18 * s + bob, bx + sd * 5 * s, by - 18 * s + bob);
+        g.fill();
+      }
+      poly(g, [[bx, by - 34 * s + bob], [bx + 12 * s, by - 3 * s + bob], [bx - 12 * s, by - 3 * s + bob]], "#fff3d6", "rgba(160,120,60,0.45)", 1);
+      sphere(g, bx, by - 37 * s + bob, 6.4 * s, 6.4 * s, "#f1c9a0", 0.35);
+      g.strokeStyle = "#ffe08a";
+      g.lineWidth = 1.8 * s;
+      g.beginPath(); g.ellipse(bx, by - 47 * s + bob, 7 * s, 2.4 * s, 0, 0, TAU); g.stroke();
+      break;
+    }
+    case "harp": {
+      box(g, c, -12, -10, 0, 24, 20, 5, tone("#5a3a1e"));
+      const [bx, by] = P(c, 0, 0, 5);
+      g.strokeStyle = "#f6e7b4";
+      g.lineWidth = 0.9 * s;
+      for (let i = 0; i < 6; i++) { const x = bx + (-8 + i * 4) * s; g.beginPath(); g.moveTo(x, by - (36 - i * 2) * s); g.lineTo(x, by - (4 + i * 2) * s); g.stroke(); }
+      g.strokeStyle = "#d9a93a";
+      g.lineWidth = 4 * s;
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(bx - 13 * s, by - 2 * s);
+      g.lineTo(bx - 12 * s, by - 40 * s);
+      g.quadraticCurveTo(bx - 2 * s, by - 28 * s, bx + 15 * s, by - 34 * s);
+      g.quadraticCurveTo(bx + 14 * s, by - 12 * s, bx - 13 * s, by - 2 * s);
+      g.stroke();
       break;
     }
   }

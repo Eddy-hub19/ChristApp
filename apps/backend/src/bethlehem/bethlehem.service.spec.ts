@@ -21,6 +21,16 @@ function fakeDb() {
         },
         update: async ({ where, data }: any) => Object.assign(rows.find((r) => r.id === where.id), data),
         delete: async ({ where }: any) => rows.splice(rows.findIndex((r) => r.id === where.id), 1),
+        updateMany: async ({ where, data }: any) => {
+          const hit = rows.filter((r) => r.id === where.id && r.userId === where.userId && r.hidden === where.hidden);
+          hit.forEach((r) => Object.assign(r, data));
+          return { count: hit.length };
+        },
+        deleteMany: async ({ where }: any) => {
+          const i = rows.findIndex((r) => r.id === where.id && r.userId === where.userId && r.hidden === where.hidden);
+          if (i >= 0) rows.splice(i, 1);
+          return { count: i >= 0 ? 1 : 0 };
+        },
       },
     },
   };
@@ -46,22 +56,22 @@ describe('Вифлеем: дары', () => {
     expect(extentFor(1e9)).toBeLessThanOrEqual(1.22);
   });
 
-  it('лимит 2: третий дар отклоняется, слоты не пересекаются', async () => {
+  it('лимит 3: четвёртый дар отклоняется, слоты не пересекаются', async () => {
     const { svc, db } = mk();
     const r: Awaited<ReturnType<BethlehemService["place"]>>[] = [];
-    for (let i = 0; i < 3; i++) r.push(await svc.place('A', 'A', { kind: 'gold', ...spot(i), note: 'спасибо' }));
-    expect(r.map((x) => (x.ok ? 'ok' : x.error))).toEqual(['ok', 'ok', 'limit']);
-    expect(db.rows).toHaveLength(2);
-    expect(db.rows.map((x) => x.slot).sort()).toEqual([1, 2]);
-    expect((r[1] as any).left).toBe(0);
+    for (let i = 0; i < 4; i++) r.push(await svc.place('A', 'A', { kind: 'gold', ...spot(i), note: 'спасибо' }));
+    expect(r.map((x) => (x.ok ? 'ok' : x.error))).toEqual(['ok', 'ok', 'ok', 'limit']);
+    expect(db.rows).toHaveLength(3);
+    expect(db.rows.map((x) => x.slot).sort()).toEqual([1, 2, 3]);
+    expect((r[2] as any).left).toBe(0);
   });
 
-  it('параллельные запросы с разных устройств: ровно два дара', async () => {
+  it('параллельные запросы с разных устройств: ровно три дара', async () => {
     const { svc, db } = mk();
     const res = await Promise.all(Array.from({ length: 6 }, (_, i) => svc.place('A', 'A', { kind: 'lamb', ...spot(i) })));
-    expect(res.filter((x) => x.ok)).toHaveLength(2);
-    expect(res.filter((x) => !x.ok && x.error === 'limit').length + res.filter((x) => !x.ok && x.error === 'busy').length).toBe(4);
-    expect(db.rows.filter((x) => x.userId === 'A')).toHaveLength(2);
+    expect(res.filter((x) => x.ok)).toHaveLength(3);
+    expect(res.filter((x) => !x.ok && x.error === 'limit').length + res.filter((x) => !x.ok && x.error === 'busy').length).toBe(3);
+    expect(db.rows.filter((x) => x.userId === 'A')).toHaveLength(3);
   });
 
   it('проверки: закрыто, неверный вид, зона хлева, занято рядом', async () => {
@@ -86,9 +96,27 @@ describe('Вифлеем: дары', () => {
     await svc.setHidden(r.gift[0], true);
     expect(await svc.info(r.gift[0])).toBeNull();
     expect((await svc.snapshot('A')).gifts).toHaveLength(0);
-    expect((await svc.snapshot('A')).left).toBe(1); // слот скрытого дара остаётся занятым
+    expect((await svc.snapshot('A')).left).toBe(2); // слот скрытого дара остаётся занятым
     await svc.remove(r.gift[0]);
-    expect((await svc.snapshot('A')).left).toBe(2);
+    expect((await svc.snapshot('A')).left).toBe(3);
+  });
+
+  it('свой дар: записку можно изменить, дар можно забрать; чужой и скрытый - нельзя', async () => {
+    const { svc, db } = mk();
+    const r: any = await svc.place('A', 'A', { kind: 'cross', ...spot(0), note: 'было' });
+    const id = r.gift[0];
+    expect(await svc.editNote('B', id, 'чужое')).toBe(false);
+    expect(await svc.take('B', id)).toBe(false);
+    expect(await svc.editNote('A', id, '  стало\n ')).toBe(true);
+    expect((await svc.snapshot('A')).mine).toEqual([[id, 'стало']]);
+    expect((await svc.snapshot('B')).mine).toEqual([]);
+    await svc.setHidden(id, true);
+    expect(await svc.take('A', id)).toBe(false); // иначе скрытый дар можно было бы тут же поставить заново
+    expect(await svc.editNote('A', id, 'x')).toBe(false);
+    await svc.setHidden(id, false);
+    expect(await svc.take('A', id)).toBe(true);
+    expect(db.rows).toHaveLength(0);
+    expect((await svc.snapshot('A')).left).toBe(3);
   });
 
   it('счётчики: участники и дары', async () => {

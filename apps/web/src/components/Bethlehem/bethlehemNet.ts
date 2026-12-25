@@ -11,12 +11,15 @@ export interface BSock {
   disconnect(): unknown;
 }
 export type GiftTuple = [number, number, number, number];
+/** Свой дар: [id, записка]. */
+export type MineTuple = [number, string | null];
 export type PlaceRes = { ok: true; gift: GiftTuple; left: number } | { ok: false; error: string };
 export interface InitMsg {
   open: boolean;
   extent: number;
   gifts: GiftTuple[];
   left: number;
+  mine?: MineTuple[];
   stats: { gifts: number; users: number };
 }
 
