@@ -745,6 +745,98 @@ function drawJoseph(g: G, c: Cam, t: number) {
   g.restore();
 }
 
+// ───────── волхвы с дарами ─────────
+/** Цикл шествия, мс: приход, поклонение, уход; в конце короткая пауза, пока волхвов не видно. */
+export const MAGI = { walk: 16000, adore: 14000, rest: 3000, lag: 1100 } as const;
+const MAGI_FROM: Pt = [-90, 430];
+interface Magus { stop: Pt; robe: string; cape: string; skin: string; beard: string | null; gift: ItemKind }
+const MAGUS: readonly Magus[] = [
+  { stop: [122, 214], robe: "#7a2e5c", cape: "#c79a3a", skin: "#e7b58a", beard: "#e8e4da", gift: "gold" },
+  { stop: [78, 222], robe: "#1f6a72", cape: "#8a2f34", skin: "#8a5636", beard: "#2a1a10", gift: "frankincense" },
+  { stop: [36, 228], robe: "#3b4a9a", cape: "#2f7a46", skin: "#d9a47a", beard: null, gift: "myrrh" },
+];
+
+/** Где сейчас волхв `i`: точка земли, направление взгляда, идёт ли, видимость и поклон 0..1. */
+export function magusAt(i: number, t: number) {
+  const { walk, adore, rest, lag } = MAGI;
+  const cycle = walk * 2 + adore + rest;
+  // сдвиг на 40% пути: при открытии страницы волхвы уже в дороге; задние отстают
+  const u = (((t + walk * 0.4 - i * lag) % cycle) + cycle) % cycle;
+  const stop = MAGUS[i].stop;
+  const k = u < walk ? u / walk : u < walk + adore ? 1 : u < walk * 2 + adore ? 1 - (u - walk - adore) / walk : 0;
+  const walking = u < walk || (u >= walk + adore && u < walk * 2 + adore);
+  const bow = u >= walk && u < walk + adore ? clamp(Math.min(u - walk, walk + adore - u) / 1200, 0, 1) : 0;
+  return {
+    x: MAGI_FROM[0] + (stop[0] - MAGI_FROM[0]) * k,
+    y: MAGI_FROM[1] + (stop[1] - MAGI_FROM[1]) * k,
+    dir: (u >= walk + adore ? -1 : 1) as 1 | -1,
+    walking,
+    alpha: clamp(k * 6, 0, 1),
+    bow,
+  };
+}
+
+function drawMagus(g: G, c: Cam, t: number, i: number) {
+  const m = magusAt(i, t);
+  if (m.alpha <= 0.01) return;
+  const who = MAGUS[i];
+  const [x, y] = P(c, m.x, m.y);
+  const u = c.S;
+  const step = m.walking ? Math.sin(t / 170 + i * 2) : 0;
+  const bob = m.walking ? Math.abs(step) * 2.6 : 0;
+  g.save();
+  g.globalAlpha = m.alpha;
+  g.translate(x, y);
+  shadow(g, 0, 3 * u, 30 * u, 9 * u, 0.5);
+  g.scale(m.dir * u, u);
+  // ноги шагают из-под одежды
+  g.fillStyle = "#2c1d12";
+  for (const sd of [-1, 1]) {
+    g.beginPath();
+    g.ellipse(sd * 7 + sd * step * 6, 2 - Math.max(0, sd * step) * 4, 7, 3.2, 0, 0, TAU);
+    g.fill();
+  }
+  g.translate(0, -bob);
+  g.rotate(m.bow * 0.2); // поклон: вперёд, к яслям
+  // плащ за спиной, колышется на ходу
+  poly(g, [[-10, -62], [-27 - step * 4, -6], [-4, -4], [6, -60]], who.cape);
+  const rg = g.createLinearGradient(-20, 0, 20, 0);
+  rg.addColorStop(0, lit(who.robe, -0.3));
+  rg.addColorStop(1, lit(who.robe, 0.18));
+  g.fillStyle = rg;
+  g.beginPath();
+  g.moveTo(-18 - step * 2, 0);
+  g.quadraticCurveTo(-18, -36, -11, -64);
+  g.quadraticCurveTo(0, -70, 11, -64);
+  g.quadraticCurveTo(18, -36, 18 + step * 2, 0);
+  g.quadraticCurveTo(0, 5, -18 - step * 2, 0);
+  g.fill();
+  g.strokeStyle = "#f2c14a";
+  g.lineWidth = 2.6;
+  g.beginPath(); g.moveTo(-15, -34); g.quadraticCurveTo(0, -30, 15, -34); g.stroke();
+  g.beginPath(); g.moveTo(-17, -3); g.quadraticCurveTo(0, 2, 17, -3); g.stroke();
+  // голова, борода, корона
+  sphere(g, 2, -75, 9.5, 10.5, who.skin, 0.25);
+  g.strokeStyle = "rgba(50,28,18,0.9)";
+  g.lineWidth = 1.2;
+  for (const ex of [2, 8]) { g.beginPath(); g.arc(ex, -76, 1.6, 0.2, Math.PI - 0.2); g.stroke(); }
+  if (who.beard) {
+    g.fillStyle = who.beard;
+    g.beginPath(); g.moveTo(-6, -72); g.quadraticCurveTo(0, -55, 11, -70); g.quadraticCurveTo(3, -67, -6, -72); g.fill();
+  }
+  poly(g, [[-7, -83], [-9, -95], [-3, -89], [2, -98], [7, -89], [13, -95], [11, -83]], "#f6c845", "rgba(120,80,10,0.6)", 1);
+  sphere(g, 2, -87, 2, 2, "#c9302c", 0.5);
+  // руки протягивают дар
+  const gy = -40 - m.bow * 6;
+  g.strokeStyle = lit(who.robe, 0.1);
+  g.lineWidth = 8;
+  g.lineCap = "round";
+  g.beginPath(); g.moveTo(-4, -58); g.quadraticCurveTo(6, -38, 22, gy + 2); g.stroke();
+  sphere(g, 23, gy + 2, 4, 3.6, who.skin, 0.3);
+  drawItem(g, who.gift, 26, gy, 0.5, t, i, 0);
+  g.restore();
+}
+
 // ───────── сцена ─────────
 export interface SceneOpts { extent?: number }
 export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, items: PlacedView[], opts: SceneOpts = {}) {
@@ -785,6 +877,14 @@ export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, item
     { d: 176 + 112, fn: () => drawJoseph(g, cam, t) },
     { d: 200 + 150, fn: () => { const [a, b] = P(cam, 214, 150, 0); drawLambAt(g, a, b, cam.S * 1.05, t, 0.3, -1); } },
   ];
+  // крупные овцы у вола и ослика: стоят в зоне хлева, куда дары не ставятся
+  for (const [x, y, k, ph, flip] of [[-14, 62, 1.7, 1.1, 1], [8, 108, 1.5, 3.4, 1], [236, 92, 1.75, 5.2, -1]] as const) {
+    list.push({ d: x + y, fn: () => { const [a, b] = P(cam, x, y, 0); drawLambAt(g, a, b, cam.S * k, t, ph, flip); } });
+  }
+  MAGUS.forEach((_, i) => {
+    const m = magusAt(i, t);
+    list.push({ d: m.x + m.y, fn: () => drawMagus(g, cam, t, i) });
+  });
   for (const o of buildDeco(extent)) list.push({ d: o.d, fn: () => drawDeco(g, cam, o, t) });
   for (const it of items) {
     list.push({
