@@ -263,7 +263,25 @@ const CH23: StoryZone = {
   mob: comet,
 };
 
-export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17, CH18, CH19, CH20, CH21, CH22, CH23];
+const knight: StoryMob = { hp: 10, speed: 100, aggro: 280, leash: 600, biteRange: 32, biteMs: 1100, dmg: 1 };
+
+/** Глава 24 «Крепость Тёмного Короля»: два рычага моста (3, 4), три печати по порядку (7, 8, 6), рыцари тьмы (9; 24), факелы (13, 12), бег под стрелами (18-20), три огня (21-23), Тёмный Король (27). */
+const CH24: StoryZone = {
+  zone: 17,
+  from: 171,
+  to: 180,
+  waves: {
+    9: { at: 9, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 8 }, { n: 5, nSolo: 3, hp: 9 }, { n: 6, nSolo: 3, hp: 9 }] },
+    24: { at: 24, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 5, nSolo: 3, hp: 9 }, { n: 6, nSolo: 3, hp: 10 }, { n: 7, nSolo: 4, hp: 11 }, { n: 8, nSolo: 4, hp: 12 }] },
+    27: { at: 27, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 6, nSolo: 3, hp: 11 }, { n: 8, nSolo: 4, hp: 11 }, { n: 1, nSolo: 1, hp: 100 }] },
+  },
+  after: { 10: 9, 25: 24, 28: 27 },
+  needs: { 5: 4, 11: 10, 14: 12, 16: 15, 17: 16, 26: 25, 29: 28 },
+  orders: [{ seq: [3, 4], limit: 5000 }, { seq: [7, 8, 6] }, { seq: [13, 12] }, { seq: [18, 19, 20], limit: 6500 }, { seq: [21, 23, 22], limit: 8000 }],
+  mob: knight,
+};
+
+export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17, CH18, CH19, CH20, CH21, CH22, CH23, CH24];
 
 export const storyOfZone = (zone: number): StoryZone | undefined => STORY_ZONES.find((s) => s.zone === zone);
 export const storyOfChapter = (chapter: number): StoryZone | undefined => STORY_ZONES.find((s) => chapter >= s.from && chapter <= s.to);

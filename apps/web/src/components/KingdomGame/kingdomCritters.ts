@@ -290,7 +290,28 @@ const cometSkin: Skin = (c, u, z, m, now, hurt, bite) => {
   c.fillRect(u * 0.1 + u * bite * 0.3, -u * 1.0, u * 0.16, u * 0.1);
 };
 
-const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden, 8: eel, 9: scorpion, 10: mummy, 11: wolf, 12: golem, 13: harpy, 14: shade, 15: cog, 16: cometSkin };
+const knightSkin: Skin = (c, u, z, m, now, hurt, bite) => {
+  const big = (m.maxHp ?? m.hp) >= 30;
+  c.scale(big ? 2.4 : 1, big ? 2.4 : 1);
+  const iron = hurt ? "#ffffff" : big ? "#1c1c24" : "#3a3a44";
+  const sw = Math.sin(m.walk * 0.3) * u * 0.1;
+  ell(c, 0, -u * 0.9, u * 0.7, u * 0.95, iron);
+  ell(c, u * 0.05, -u * 2.0, u * 0.42, u * 0.42, iron);
+  c.fillStyle = iron;
+  c.fillRect(-u * 0.9 + sw, -u * 1.3, u * 0.25, u * 0.9);
+  c.fillRect(u * (0.65 + bite * 0.4) - sw, -u * 1.3, u * 0.25, u * 0.9);
+  c.fillStyle = big ? "#ff4040" : "#50ff90";
+  c.fillRect(-u * 0.1, -u * 2.05, u * 0.3, u * 0.07);
+  if (big) {
+    c.fillStyle = "#c8c8d8";
+    c.fillRect(-u * 0.3, -u * 2.55, u * 0.12, u * 0.25);
+    c.fillRect(0, -u * 2.65, u * 0.12, u * 0.35);
+    c.fillRect(u * 0.3, -u * 2.55, u * 0.12, u * 0.25);
+  }
+  void now;
+};
+
+const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden, 8: eel, 9: scorpion, 10: mummy, 11: wolf, 12: golem, 13: harpy, 14: shade, 15: cog, 16: cometSkin, 17: knightSkin };
 
 /** Рисует противника сюжетной зоны. X, Y - точка на земле. */
 export function drawStoryMob(c: CanvasRenderingContext2D, X: number, Y: number, z: number, m: CaveMobView, now: number) {

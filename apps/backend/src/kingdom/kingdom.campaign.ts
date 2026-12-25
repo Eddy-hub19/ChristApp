@@ -28,6 +28,7 @@ import { BLOCK12_CHAPTERS } from './kingdom.block12';
 import { BLOCK13_CHAPTERS } from './kingdom.block13';
 import { BLOCK14_CHAPTERS } from './kingdom.block14';
 import { BLOCK15_CHAPTERS } from './kingdom.block15';
+import { BLOCK16_CHAPTERS } from './kingdom.block16';
 import { CHAPTERS, type ChapterDef } from './kingdom.config';
 
 export interface CampaignBlock {
@@ -111,6 +112,8 @@ export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [
   { id: 14, first: 151, last: 160, chapters: BLOCK14_CHAPTERS, contentReady: true },
   // Блок 15 (глава 23 «Звёздная обсерватория», главы 161-170).
   { id: 15, first: 161, last: 170, chapters: BLOCK15_CHAPTERS, contentReady: true },
+  // Блок 16 (глава 24 «Крепость Тёмного Короля», главы 171-180).
+  { id: 16, first: 171, last: 180, chapters: BLOCK16_CHAPTERS, contentReady: true },
 ];
 export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(CAMPAIGN_BLOCKS);
 

@@ -3784,7 +3784,8 @@
       "skyEnter": "You step onto a sky island. The wind carries clouds past.",
       "spiritEnter": "You enter the spirit forest. It is quiet, and something watches.",
       "clockEnter": "You enter the clockmakers’ city. The clocks tick out of step.",
-      "starsEnter": "You climb to the observatory. The sky overhead is almost black."
+      "starsEnter": "You climb to the observatory. The sky overhead is almost black.",
+      "fortressEnter": "You approach the fortress. Every step echoes."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3879,7 +3880,8 @@
         "20": {"title": "Sky Archipelago", "desc": "Islands drift above the clouds, bound by wind. The Storm King has gathered a thunderhead over them and lets no one leave."},
         "21": {"title": "Spirit Forest", "desc": "The quiet forest remembers everyone who ever lived in it. The Elder Forest Spirit calls the ancestors and they cannot leave."},
         "22": {"title": "City of Clockmakers", "desc": "Deep on the plain stands a city where time ran evenly until the Great Chronometer slipped. Now each hour lasts a minute or a year."},
-        "23": {"title": "Star Observatory", "desc": "On the highest crag stands an observatory that counted the stars. The Star Eater puts them out one by one and the sky grows dark."}
+        "23": {"title": "Star Observatory", "desc": "On the highest crag stands an observatory that counted the stars. The Star Eater puts them out one by one and the sky grows dark."},
+        "24": {"title": "Fortress of the Dark King", "desc": "Beyond every land you have crossed stands a black fortress. The Dark King has gathered the lies of ten kingdoms and they hold him on his throne."}
       },
       "list": {
         "1": {
@@ -4165,7 +4167,17 @@
         "167": {"title": "Meteor Shower", "goal": "Run three marks in six seconds."},
         "168": {"title": "The Dome", "goal": "Light three stars within eight seconds."},
         "169": {"title": "Sky Guards", "goal": "Fend off four waves of comets."},
-        "170": {"title": "The Star Eater", "goal": "Defeat the Eater and return the stars to the sky."}
+        "170": {"title": "The Star Eater", "goal": "Defeat the Eater and return the stars to the sky."},
+        "171": {"title": "The Black Gate", "goal": "Approach the fortress and light the first torch."},
+        "172": {"title": "The Drawbridge", "goal": "Pull both levers within five seconds."},
+        "173": {"title": "Three Seals", "goal": "Break the seals in the right order."},
+        "174": {"title": "Knights of Dark", "goal": "Defeat the knights and open the door."},
+        "175": {"title": "Torch Gallery", "goal": "Light two torches in order."},
+        "176": {"title": "Secret Archive", "goal": "Open the chest and read the scrolls."},
+        "177": {"title": "Rain of Arrows", "goal": "Run three marks in six and a half seconds."},
+        "178": {"title": "Three Fires", "goal": "Light three fires within eight seconds."},
+        "179": {"title": "Royal Guard", "goal": "Fend off four waves of knights."},
+        "180": {"title": "The Dark King", "goal": "Defeat the Dark King and cleanse the throne."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4614,7 +4626,29 @@
       "zp16_26": "Open the dome gate",
       "zp16_27": "Defeat the Star Eater",
       "zp16_28": "Light the heavenly altar",
-      "zp16_29": "Take the Light of the First Star"
+      "zp16_29": "Take the Light of the First Star",
+      "zp17_0": "Approach the Black Gate",
+      "zp17_1": "Light the first torch",
+      "zp17_2": "Inspect the fortress banner",
+      "zp17_3": "Lower the drawbridge",
+      "zp17_5": "Open the castle door",
+      "zp17_6": "Break the seals in order",
+      "zp17_9": "Defeat the knights of dark",
+      "zp17_10": "Pull the portcullis lever",
+      "zp17_11": "Open the portcullis",
+      "zp17_12": "Light the torches in order",
+      "zp17_14": "Wake the gallery altar",
+      "zp17_15": "Open the archive chest",
+      "zp17_16": "Read the first scroll",
+      "zp17_17": "Read the second scroll",
+      "zp17_18": "Run under the arrows",
+      "zp17_21": "Light three fires in eight seconds",
+      "zp17_24": "Fend off four knight waves",
+      "zp17_25": "Pull the throne room lever",
+      "zp17_26": "Open the throne room gate",
+      "zp17_27": "Defeat the Dark King",
+      "zp17_28": "Cleanse the throne",
+      "zp17_29": "Take the Crown of Truth"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -5026,7 +5060,29 @@
       "zp16_26": "Walk to the glowing mark and press Inspect.",
       "zp16_27": "Walk to the glowing mark and press Inspect.",
       "zp16_28": "Walk to the glowing mark and press Inspect.",
-      "zp16_29": "Walk to the glowing mark and press Inspect."
+      "zp16_29": "Walk to the glowing mark and press Inspect.",
+      "zp17_0": "Walk to the glowing mark and press Inspect.",
+      "zp17_1": "Walk to the glowing mark and press Inspect.",
+      "zp17_2": "Walk to the glowing mark and press Inspect.",
+      "zp17_3": "Both levers within five seconds.",
+      "zp17_5": "Walk to the glowing mark and press Inspect.",
+      "zp17_6": "Left, right, far. A mistake wipes them all.",
+      "zp17_9": "Walk to the glowing mark and press Inspect.",
+      "zp17_10": "Walk to the glowing mark and press Inspect.",
+      "zp17_11": "Walk to the glowing mark and press Inspect.",
+      "zp17_12": "Right, then left.",
+      "zp17_14": "Walk to the glowing mark and press Inspect.",
+      "zp17_15": "Walk to the glowing mark and press Inspect.",
+      "zp17_16": "Walk to the glowing mark and press Inspect.",
+      "zp17_17": "Walk to the glowing mark and press Inspect.",
+      "zp17_18": "Six and a half seconds, in order.",
+      "zp17_21": "Left, far, right.",
+      "zp17_24": "Walk to the glowing mark and press Inspect.",
+      "zp17_25": "Walk to the glowing mark and press Inspect.",
+      "zp17_26": "Walk to the glowing mark and press Inspect.",
+      "zp17_27": "Walk to the glowing mark and press Inspect.",
+      "zp17_28": "Walk to the glowing mark and press Inspect.",
+      "zp17_29": "Walk to the glowing mark and press Inspect."
     },
     "expedition": {
       "title": "Expedition",
@@ -5362,7 +5418,10 @@
         "wave2": "The Chronometer starts to run!"},
       "stars": {"point0": "The observatory stands on the highest crag and there is almost no light around.", "point1": "The first lamp lights and the rock answers with glints.", "point2": "Night flowers open to the light.", "point3": "The first lens lever turns.", "point4": "The second lever: the lens comes onto its axis.", "point5": "The hall door opens in silence.", "point6": "The left stele flickers.", "point7": "The right stele flickers.", "point8": "The far stele burns first: the constellations are set.", "point9": "The comet yard: tails flare over the stones.", "point10": "The dome lever gives.", "point11": "The passage is open.", "point12": "The left lantern lights.", "point13": "The right lantern lights: the altar brightens.", "point14": "The star altar chimes softly.", "point15": "The archive chest: charts forgotten by all but themselves.", "point16": "A log: “He starved for light because he himself came from the dark.”", "point17": "A log: “The stars do not go out; they hide inside him. They can be let free.”", "point18": "The first meteor passes.", "point19": "The second meteor falls behind you.", "point20": "The third meteor: you are at the mark.", "point21": "The middle star lights.", "point22": "The left star lights.", "point23": "The right star: the dome floods with light.", "point24": "Comets swoop from every side, wave after wave.", "point25": "The gate lever gives.", "point26": "The dome gate opens on the crown of the sky.", "point27": "The Star Eater rises: a black maw with small lights floating inside.", "point28": "The heavenly altar burns: the Eater opens its jaws and the stars scatter across the sky.", "point29": "The Light of the First Star: warm, quiet, very old.", "section0": "The climb", "section1": "Lens hall", "section2": "Hall of constellations", "section3": "Comet yard", "section4": "Lantern gallery", "section5": "Chart archive", "section6": "Meteor shower", "section7": "The dome", "section8": "Dome gate", "section9": "Crown of the sky",
         "wave1": "The comets fly!",
-        "wave2": "The Star Eater opens its maw!"}
+        "wave2": "The Star Eater opens its maw!"},
+      "fortress": {"point0": "The black gate is taller than any other and carved with the faces of those who lied.", "point1": "The first torch burns with a cold green flame.", "point2": "The fortress banner: a black field and a golden crown with no head.", "point3": "The first bridge lever gives.", "point4": "The second lever: chains fall and the bridge lowers.", "point5": "The castle door opens without a knock.", "point6": "The left seal cracks.", "point7": "The right seal cracks.", "point8": "The far seal breaks: the hall exhales.", "point9": "The knights’ yard: empty armor falls into rank.", "point10": "The portcullis lever creaks.", "point11": "The portcullis is raised.", "point12": "The right torch lights.", "point13": "The left torch lights: the altar brightens.", "point14": "The gallery altar sighs.", "point15": "The archive chest: scrolls bearing the names of kings and the price of their words.", "point16": "A scroll: “Every lie is a link in his chain. Every truth is a crack.”", "point17": "A scroll: “The king does not own the land. The lie owns the king.”", "point18": "The first mark is passed.", "point19": "The second mark: arrows bury themselves in the stone beside you.", "point20": "The third mark: the arrows fall silent.", "point21": "The left fire lights.", "point22": "The far fire lights.", "point23": "The right fire: the hall floods with light.", "point24": "The knights of dark pour into the hall wave after wave.", "point25": "The throne room lever gives.", "point26": "The throne gate flies open and the hall goes quiet.", "point27": "The Dark King rises from the throne: a crown of black iron, a voice of many voices.", "point28": "The throne is cleansed: the King takes off the crown and for the first time looks like a tired man.", "point29": "The Crown of Truth: light as a word spoken in time.", "section0": "Black gate", "section1": "Drawbridge", "section2": "Hall of seals", "section3": "Knights’ yard", "section4": "Torch gallery", "section5": "Secret archive", "section6": "Rain of arrows", "section7": "Hall of fires", "section8": "Throne gate", "section9": "Throne hall",
+        "wave1": "The knights of dark march!",
+        "wave2": "The Dark King rises from his throne!"}
     },
     "storyDialog": {
       "title": "Conversation",
