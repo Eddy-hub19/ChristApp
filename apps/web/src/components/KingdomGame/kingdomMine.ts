@@ -721,7 +721,8 @@ export function zonePieces(world: KingdomWorld, def: InteriorDef): Piece[] {
     out.push(exitPiece(def), ...def.points.map((pt) => pointPiece(def, pt.id)));
     for (const sec of def.sections) {
       if (!world.zoneOpen(def.id, sec.id)) continue;
-      if (sec.id < 5) out.push(gatePiece(def, sec.id + 1));
+      // затвор ведёт в следующий участок; за последним его нет (у храма участков 6, у архива 2)
+      if (sec.id + 1 < def.sections.length) out.push(gatePiece(def, sec.id + 1));
       for (const lamp of templeLamps(def, sec.id)) {
         const { x, y } = lamp;
         out.push(hangLamp(x, y, x));

@@ -17,6 +17,8 @@ Big chapter 11 "Кораблекрушение" is DONE (block 3, internal chapt
 ## Environment note
 Another Claude session used the main folder (branch chore/small-changes) and parked my WIP as a commit. To avoid clobbering each other I now work in a separate clone (scratchpad `night`, same remote, node_modules symlinked). Pushes go to origin/feat/kingdom-campaign-expansion.
 
+- 10.1 critical fix (merged to main, PR #414): the archive scene broke once the reading room opened. Server playthrough spec `kingdom.story.play.spec.ts` covers chapters 11-13. Do not commit the root `node_modules` symlink.
+
 ## Current task
 Chapter 14 «Хранитель болот»: multi-phase boss (new boss wave plans in story rules).
 
