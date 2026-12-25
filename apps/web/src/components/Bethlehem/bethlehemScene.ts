@@ -47,6 +47,8 @@ export function sceneBounds(extent: number) {
     const sx = x - y, sy = (x + y) / 2;
     x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy + 14);
   }
+  // перед островком стоят пастухи с овцами
+  y1 += 56;
   // звезда над яслями
   const my = (MANGER_AT[0] + MANGER_AT[1]) / 2;
   y0 = Math.min(y0, my - 345);
@@ -879,30 +881,53 @@ function drawMagus(g: G, c: Cam, t: number, i: number) {
 // ───────── пастухи с овцами ─────────
 /** Цикл пастухов, мс: приходят с разных сторон, долго смотрят на младенца, уходят. */
 export const FLOCK = { walk: 18000, look: 34000, rest: 2000, lag: 1500 } as const;
-interface Shepherd { from: Pt; stop: Pt; sheep: Pt; size: number; robe: string; scarf: string }
-/** Остановки - на траве вокруг хлева; `sheep` - где овца относительно пастуха (позади, дальше от яслей). */
+/** `at` - место на экране по горизонтали, доля полуширины островка: пастух встаёт на траве перед ним, не заходя на островок. */
+interface Shepherd { at: number; size: number; robe: string; scarf: string }
 const SHEPHERDS: readonly Shepherd[] = [
-  { from: [500, -30], stop: [262, 62], sheep: [34, -20], size: 1.5, robe: "#6b5a3a", scarf: "#c9b48a" },
-  { from: [470, 290], stop: [282, 168], sheep: [34, 8], size: 1.7, robe: "#4f6a48", scarf: "#a8564a" },
-  { from: [290, 470], stop: [202, 244], sheep: [36, -14], size: 1.45, robe: "#7a4a34", scarf: "#e0d6bc" },
-  { from: [0, 320], stop: [-58, 74], sheep: [-6, 36], size: 1.4, robe: "#4a5670", scarf: "#b8975a" },
+  { at: -0.7, size: 1.3, robe: "#6b5a3a", scarf: "#c9b48a" },
+  { at: -0.24, size: 1.4, robe: "#4f6a48", scarf: "#a8564a" },
+  { at: 0.24, size: 1.25, robe: "#7a4a34", scarf: "#e0d6bc" },
+  { at: 0.7, size: 1.35, robe: "#4a5670", scarf: "#b8975a" },
 ];
+/** Две овцы относительно пастуха, в экранных единицах: [вбок, вниз]. */
+const PAIR: readonly Pt[] = [[-34, 8], [38, 18]];
+
+/** Экранные единицы (sx = x - y, sy = (x + y) / 2) -> земля. */
+const fromScreen = (sx: number, sy: number): Pt => [sy + sx / 2, sy - sx / 2];
+/** Нижний край островка под точкой `sx`. */
+function frontEdge(sx: number, extent: number) {
+  const pts = blobPts(extent).map(([x, y]): Pt => [x - y, (x + y) / 2]);
+  let low = -1e9;
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+    if (ax !== bx && sx >= Math.min(ax, bx) && sx <= Math.max(ax, bx)) low = Math.max(low, ay + ((by - ay) * (sx - ax)) / (bx - ax));
+  }
+  return low;
+}
+
+/** Где стоит пастух `i` и откуда приходит (экранные единицы): всегда ниже островка, поэтому путь его не пересекает. */
+function shepherdRoute(i: number, extent: number) {
+  const mid = GROUND.cx - GROUND.cy;
+  const sx = mid + SHEPHERDS[i].at * GROUND.rx * extent * 1.2;
+  const sy = Math.max(...[-60, -30, 0, 30, 60].map((d) => frontEdge(sx + d, extent))) + 26;
+  return { stop: [sx, sy] as Pt, from: [sx + SHEPHERDS[i].at * 420, sy + 170] as Pt };
+}
 
 /** Где сейчас пастух `i`: точка земли, куда смотрит (1 - вправо), идёт ли, видимость и поклон 0..1. */
-export function shepherdAt(i: number, t: number) {
+export function shepherdAt(i: number, t: number, extent: number) {
   const { walk, look, rest, lag } = FLOCK;
   const cycle = walk * 2 + look + rest;
   // при открытии страницы пастухи уже в пути
   const u = (((t + walk * 0.35 - i * lag) % cycle) + cycle) % cycle;
-  const { from, stop } = SHEPHERDS[i];
+  const { from, stop } = shepherdRoute(i, extent);
   const k = u < walk ? u / walk : u < walk + look ? 1 : u < walk * 2 + look ? 1 - (u - walk - look) / walk : 0;
   const leaving = u >= walk + look;
-  // сторона яслей на экране (x - y): туда смотрят, пока стоят и идут к ним
-  const toManger = stop[0] - stop[1] < MANGER_AT[0] - MANGER_AT[1] ? 1 : -1;
+  const toManger = SHEPHERDS[i].at < 0 ? 1 : -1;
   const w = u - walk - 2500;
+  const [x, y] = fromScreen(from[0] + (stop[0] - from[0]) * k, from[1] + (stop[1] - from[1]) * k);
   return {
-    x: from[0] + (stop[0] - from[0]) * k,
-    y: from[1] + (stop[1] - from[1]) * k,
+    x,
+    y,
     dir: (leaving ? -toManger : toManger) as 1 | -1,
     walking: u < walk || (leaving && u < walk * 2 + look),
     alpha: clamp(k * 5, 0, 1),
@@ -910,8 +935,8 @@ export function shepherdAt(i: number, t: number) {
   };
 }
 
-function drawShepherd(g: G, c: Cam, t: number, i: number) {
-  const m = shepherdAt(i, t);
+function drawShepherd(g: G, c: Cam, t: number, i: number, extent: number) {
+  const m = shepherdAt(i, t, extent);
   if (m.alpha <= 0.01) return;
   const who = SHEPHERDS[i];
   const [x, y] = P(c, m.x, m.y);
@@ -964,6 +989,98 @@ function drawShepherd(g: G, c: Cam, t: number, i: number) {
   g.restore();
 }
 
+// ───────── ангелы с трубами ─────────
+/** Цикл ангелов, мс: слетаются сверху, трубят, улетают, пауза. */
+export const ANGELS = { fly: 5000, play: 16000, rest: 9000, lag: 500 } as const;
+/** Где зависает каждый ангел относительно яслей на экране: [вбок, вверх] и сторона, куда он трубит. */
+const CHOIR: readonly { at: Pt; dir: 1 | -1 }[] = [
+  { at: [-158, -196], dir: -1 },
+  { at: [6, -232], dir: 1 },
+  { at: [164, -186], dir: 1 },
+];
+
+/** Где сейчас ангел `i`: смещение от яслей (экранные единицы), видимость и трубит ли. */
+export function angelAt(i: number, t: number) {
+  const { fly, play, rest, lag } = ANGELS;
+  const cycle = fly * 2 + play + rest;
+  const u = (((t - i * lag) % cycle) + cycle) % cycle;
+  const k = u < fly ? u / fly : u < fly + play ? 1 : u < fly * 2 + play ? 1 - (u - fly - play) / fly : 0;
+  const e = k * k * (3 - 2 * k); // плавный разгон и торможение
+  const [x, y] = CHOIR[i].at;
+  return {
+    dx: x * (1 + (1 - e) * 0.9),
+    dy: y - (1 - e) * 340 + Math.sin(t / 900 + i * 2) * 5 * e,
+    alpha: clamp(k * 3, 0, 1),
+    playing: u >= fly && u < fly + play,
+  };
+}
+
+function drawAngel(g: G, c: Cam, t: number, i: number, manger: Pt) {
+  const m = angelAt(i, t);
+  if (m.alpha <= 0.01) return;
+  const x = manger[0] + m.dx * c.S, y = manger[1] + m.dy * c.S;
+  g.save();
+  g.globalAlpha = m.alpha;
+  glow(g, x, y - 30 * c.S, 66 * c.S, "255,236,180", 0.34);
+  g.translate(x, y);
+  g.scale(CHOIR[i].dir * c.S, c.S);
+  const flap = Math.sin(t / (m.playing ? 260 : 130) + i) * 9;
+  // крылья за спиной
+  for (const [ox, col, k] of [[-4, "#cfd8f2", 0.8], [-10, "#f6f8ff", 1]] as const) {
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(ox, -34);
+    g.quadraticCurveTo(ox - 30 * k, -72 * k - flap, ox - 46 * k, -56 - flap);
+    g.quadraticCurveTo(ox - 34 * k, -40, ox - 36 * k, -26 - flap * 0.4);
+    g.quadraticCurveTo(ox - 16, -20, ox, -22);
+    g.fill();
+  }
+  const rg = g.createLinearGradient(-16, 0, 16, 0);
+  rg.addColorStop(0, "#d9d2ee");
+  rg.addColorStop(1, "#fffaf0");
+  g.fillStyle = rg;
+  g.beginPath();
+  g.moveTo(0, -40);
+  g.quadraticCurveTo(12, -30, 8, -16);
+  g.quadraticCurveTo(10, -2, -16 + flap * 0.3, 8);
+  g.quadraticCurveTo(-22, -2, -10, -20);
+  g.quadraticCurveTo(-10, -36, 0, -40);
+  g.fill();
+  g.strokeStyle = "#f2c14a";
+  g.lineWidth = 2;
+  g.beginPath(); g.moveTo(-9, -22); g.quadraticCurveTo(0, -18, 8, -20); g.stroke();
+  sphere(g, 2, -49, 8.5, 9, "#f1c9a0", 0.35);
+  sphere(g, -1, -54, 9, 6, "#d9a548", 0.35);
+  g.strokeStyle = "rgba(90,50,30,0.85)";
+  g.lineWidth = 1.2;
+  for (const ex of [3, 8]) { g.beginPath(); g.arc(ex, -49, 1.5, 0.2, Math.PI - 0.2); g.stroke(); }
+  g.strokeStyle = "#ffe08a";
+  g.lineWidth = 2;
+  g.beginPath(); g.ellipse(1, -64, 9, 3, 0, 0, TAU); g.stroke();
+  // труба у губ и руки на ней
+  poly(g, [[8, -45], [40, -55], [40, -53], [8, -42]], "#f2c14a", "rgba(130,90,20,0.7)", 0.8);
+  poly(g, [[38, -55], [52, -68], [57, -49], [40, -53]], "#ffd86a", "rgba(130,90,20,0.7)", 0.8);
+  g.strokeStyle = "#e9e2f6";
+  g.lineWidth = 5;
+  g.lineCap = "round";
+  g.beginPath(); g.moveTo(-2, -34); g.quadraticCurveTo(12, -30, 20, -46); g.stroke();
+  sphere(g, 21, -48, 3, 3, "#f1c9a0", 0.3);
+  // звук: расходящиеся дуги и нотки
+  if (m.playing) {
+    for (let w = 0; w < 3; w++) {
+      const q = (t / 900 + w / 3 + i * 0.2) % 1;
+      g.strokeStyle = `rgba(255,232,160,${0.8 * (1 - q)})`;
+      g.lineWidth = 2;
+      g.beginPath(); g.arc(50, -59, 8 + q * 30, -0.95, 0.35); g.stroke();
+      const nx = 58 + q * 34, ny = -62 - q * 26 + w * 9;
+      g.fillStyle = `rgba(255,240,196,${1 - q})`;
+      g.beginPath(); g.ellipse(nx, ny, 3.4, 2.6, -0.4, 0, TAU); g.fill();
+      g.fillRect(nx + 2.4, ny - 11, 1.4, 11);
+    }
+  }
+  g.restore();
+}
+
 // ───────── сцена ─────────
 export interface SceneOpts { extent?: number }
 export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, items: PlacedView[], opts: SceneOpts = {}) {
@@ -1004,19 +1121,22 @@ export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, item
     { d: 176 + 112, fn: () => drawJoseph(g, cam, t) },
   ];
   SHEPHERDS.forEach((who, i) => {
-    const h = shepherdAt(i, t);
-    const sx = h.x + who.sheep[0], sy = h.y + who.sheep[1];
-    list.push({ d: h.x + h.y, fn: () => drawShepherd(g, cam, t, i) });
-    list.push({
-      d: sx + sy,
-      fn: () => {
-        const [a, b] = P(cam, sx, sy, 0);
-        const hop = h.walking ? Math.abs(Math.sin(t / 190 + i * 3)) * 3 * cam.S : 0;
-        g.save();
-        g.globalAlpha = h.alpha;
-        drawLambAt(g, a, b - hop, cam.S * who.size, t, i * 1.9, h.dir);
-        g.restore();
-      },
+    const h = shepherdAt(i, t, extent);
+    list.push({ d: h.x + h.y, fn: () => drawShepherd(g, cam, t, i, extent) });
+    PAIR.forEach(([dx, dy], n) => {
+      const [ox, oy] = fromScreen(dx, dy);
+      const sx = h.x + ox, sy = h.y + oy;
+      list.push({
+        d: sx + sy,
+        fn: () => {
+          const [a, b] = P(cam, sx, sy, 0);
+          const hop = h.walking ? Math.abs(Math.sin(t / 190 + i * 3 + n * 1.6)) * 3 * cam.S : 0;
+          g.save();
+          g.globalAlpha = h.alpha;
+          drawLambAt(g, a, b - hop, cam.S * who.size * (n ? 0.85 : 1), t, i * 1.9 + n, h.dir);
+          g.restore();
+        },
+      });
     });
   });
   MAGUS.forEach((who, i) => {
@@ -1065,6 +1185,7 @@ export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, item
   list.sort((p, q) => p.d - q.d);
   for (const o of list) o.fn();
   drawStableFront(g, cam, t);
+  CHOIR.forEach((_, i) => drawAngel(g, cam, t, i, mg));
   // золотой отсвет и искры
   glow(g, mg[0], mg[1] - 20 * cam.S, 240 * cam.S, "255,190,110", 0.1);
   const r = rng(5);
