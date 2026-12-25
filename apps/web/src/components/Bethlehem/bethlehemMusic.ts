@@ -1,8 +1,8 @@
-// Тихая инструментальная музыка: «Тихая ночь» (1818) и «Радуйся, мир» (Joy to the World, 1839) по очереди; мелодии в общественном достоянии.
+// Тихая инструментальная музыка: «Радуйся, мир» (Joy to the World, 1839) и «Тихая ночь» (1818) по очереди; мелодии в общественном достоянии.
 // Синтез через WebAudio: ни одного аудиофайла.
 // Мягкая «шкатулка» + низкий пэд, ненавязчивая громкость. Запускается только по жесту пользователя (правило iOS), останавливается по выключателю.
 
-const N: Record<string, number> = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46 };
+const N: Record<string, number> = { C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99 };
 /** [нота, длительность в восьмых]; «Тихая ночь», размер 6/8. */
 const SILENT_NIGHT: [string, number][] = [
   ["G4", 3], ["A4", 1], ["G4", 2], ["E4", 6], ["G4", 3], ["A4", 1], ["G4", 2], ["E4", 6],
@@ -23,8 +23,8 @@ const JOY: [string, number][] = [
 ];
 /** bass: по ноте на такт (bar восьмых), грубо по гармонии; eighth: длительность восьмой в секундах. */
 export const SONGS = [
-  { melody: SILENT_NIGHT, bass: ["C4", "C4", "G4", "G4", "F4", "C4"], bar: 6, eighth: 0.36 },
   { melody: JOY, bass: ["C4", "G4", "C4", "F4", "F4", "G4", "C4", "C4", "C4", "C4", "C4", "C4", "C4", "G4", "G4", "C4", "C4", "G4", "C4"], bar: 4, eighth: 0.3 },
+  { melody: SILENT_NIGHT, bass: ["C4", "C4", "G4", "G4", "F4", "C4"], bar: 6, eighth: 0.36 },
 ];
 /** Пауза между песнями, с. */
 const REST = 1.8;
@@ -32,6 +32,8 @@ const REST = 1.8;
 export interface Music {
   start(): void;
   stop(): void;
+  /** Трубы ангелов; false, если музыка выключена. */
+  fanfare(): boolean;
   readonly playing: boolean;
 }
 
@@ -78,7 +80,39 @@ export function createMusic(): Music {
     }, Math.max(500, (t + REST - c.currentTime) * 1000));
   };
 
+  // труба: две слегка расстроенные пилы через фильтр, с «раскрывающейся» атакой и выдержкой
+  const brass = (c: AudioContext, out: AudioNode, f: number, t: number, dur: number) => {
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(f * 1.5, t);
+    lp.frequency.linearRampToValueAtTime(f * 4, t + 0.08);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.07, t + 0.05);
+    g.gain.setValueAtTime(0.07, t + dur * 0.75);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    lp.connect(g).connect(out);
+    for (const detune of [-6, 6]) {
+      const o = c.createOscillator();
+      o.type = "sawtooth";
+      o.frequency.value = f;
+      o.detune.value = detune;
+      o.connect(lp);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    }
+  };
+
   return {
+    fanfare() {
+      if (!on || !ctx || !bus) return false;
+      let t = ctx.currentTime + 0.05;
+      for (const [n, dur] of [["G4", 0.18], ["G4", 0.18], ["C5", 0.36], ["E5", 0.36], ["G5", 1.2]] as const) {
+        brass(ctx, bus, N[n], t, dur);
+        t += dur;
+      }
+      return true;
+    },
     get playing() {
       return on;
     },

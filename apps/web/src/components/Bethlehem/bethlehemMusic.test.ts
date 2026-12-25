@@ -8,7 +8,7 @@ describe("рождественские песни", () => {
       const total = s.melody.reduce((sum, [, e]) => sum + e, 0);
       expect(total % s.bar).toBe(0);
     }
-    const joy = SONGS[1];
+    const joy = SONGS[0];
     expect(joy.melody.reduce((sum, [, e]) => sum + e, 0) / joy.bar).toBe(joy.bass.length);
   });
 });
