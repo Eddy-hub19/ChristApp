@@ -3773,7 +3773,8 @@
       "diamondPhase3": "The sanctuary cracks! Watch the floor and falling rocks.",
       "sanctumEnter": "You step into the sanctuary. Blue light hums in the stone.",
       "isleEnter": "The storm cast you onto an unknown shore.",
-      "warrenEnter": "The rabbits brought you to Warren."
+      "warrenEnter": "The rabbits brought you to Warren.",
+      "swampEnter": "You step onto the slick boardwalk of the marsh."
     },
     "error": {
       "full": "This kingdom already has two players",

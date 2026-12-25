@@ -66,7 +66,25 @@ const mold: Skin = (c, u, z, m, now, hurt, bite) => {
   }
 };
 
-const SKINS: Record<number, Skin> = { 4: crab, 5: mold };
+const leech: Skin = (c, u, z, m, now, hurt, bite) => {
+  const body = hurt ? "#f0b8b0" : "#3a2a2e";
+  const wave = Math.sin(m.walk * 0.4);
+  c.strokeStyle = body;
+  c.lineWidth = u * 0.7;
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(-u * 1.3, -u * 0.35);
+  c.quadraticCurveTo(-u * 0.5, -u * (0.8 + wave * 0.3), u * 0.3, -u * 0.4);
+  c.quadraticCurveTo(u * 0.8, -u * 0.2, u * (1.0 + bite * 0.3), -u * 0.5);
+  c.stroke();
+  ell(c, u * (1.1 + bite * 0.3), -u * 0.52, u * 0.38, u * 0.3, "#5a2a34");
+  ell(c, u * 1.2, -u * 0.62, u * 0.07, u * 0.07, "#ff5040");
+  ell(c, u * 0.3, -u * 0.5, u * 0.5, u * 0.12, "rgba(120,30,40,0.5)");
+  void now;
+  void z;
+};
+
+const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech };
 
 /** Рисует противника сюжетной зоны. X, Y - точка на земле. */
 export function drawStoryMob(c: CanvasRenderingContext2D, X: number, Y: number, z: number, m: CaveMobView, now: number) {

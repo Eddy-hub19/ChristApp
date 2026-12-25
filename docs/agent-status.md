@@ -3,7 +3,7 @@
 Branch: `feat/kingdom-campaign-expansion` (from `main`). No merge, no deploy. Bethlehem work is untouched.
 
 ## Current chapter
-Big chapter 11 "Кораблекрушение" is DONE (block 3, internal chapters 41-50). Chapter 12 "Королевство кроликов" (block 4, internal 51-60) is DONE. Next: big chapter 13 "Проклятые болота".
+Big chapter 11 "Кораблекрушение" is DONE (block 3, internal chapters 41-50). Chapter 12 "Королевство кроликов" (block 4, internal 51-60) is DONE. Chapter 13 "Проклятые болота" (block 5, 61-70) is DONE. Next: big chapter 14 "Хранитель болот" (boss).
 
 ## Done
 - 10.1: the secret archive door was never drawn (only a button appeared when standing on the exact spot). Now a glowing runed arch with a light pillar and a lamp marks the entrance in the temple's first hall (from chapter 31). Goal text fixed earlier ("Исследуй тайный архив").
@@ -12,8 +12,13 @@ Big chapter 11 "Кораблекрушение" is DONE (block 3, internal chapt
 
 - Chapter 12 (51-60): underground rabbit city Warren (zone 5). New data-driven story-zone engine (`kingdom.story.ts`: per-zone rules for waves, after-victory points, prerequisite points, ordered sequences with optional time limit), art registry `kingdomZoneArt.ts` (one module per zone), critter skins `kingdomCritters.ts`. Race against time (9 s), moon-phase beds, mold-ling waves, clue chain -> accusation, council pact, festival. 3 dialogs (19-21).
 
+- Chapter 13 (61-70): swamp zone 6, theme kit `kingdomThemeKit.ts` (theme -> ZoneArt, generic marker catalogue), wisps in order on a timer, stepping stones, leech waves, witch's hut, herbs, tower steles, heart-of-the-marsh 3-wave fight.
+
+## Environment note
+Another Claude session used the main folder (branch chore/small-changes) and parked my WIP as a commit. To avoid clobbering each other I now work in a separate clone (scratchpad `night`, same remote, node_modules symlinked). Pushes go to origin/feat/kingdom-campaign-expansion.
+
 ## Current task
-Chapter 13 (block 5, internal 61-70) via the same pipeline: generator `genzone.py`-style zone chain + rules + art module + RU/UA/EN texts.
+Chapter 14 «Хранитель болот»: multi-phase boss (new boss wave plans in story rules).
 
 ## Problems
 - (none yet)
