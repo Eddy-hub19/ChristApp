@@ -48,12 +48,14 @@ const spot = (i: number) => SPOTS[i];
 describe('Вифлеем: дары', () => {
   it('геометрия: хлев и пустота закрыты, луг открыт, растёт с числом даров', () => {
     const e = extentFor(0);
-    expect(canPlace(120, 120, e)).toBe(false); // ясли
+    expect(canPlace(120, 120, e)).toBe(true); // ясли
+    expect(canPlace(0, 90, e)).toBe(true);
+    expect(canPlace(-60, -60, e)).toBe(true); // крыша хлева
     expect(canPlace(2000, 2000, e)).toBe(false);
     expect(SPOTS.length).toBeGreaterThanOrEqual(6);
     expect(canPlace(SPOTS[0].x, SPOTS[0].y, e)).toBe(true);
     expect(extentFor(400)).toBeGreaterThan(extentFor(10));
-    expect(extentFor(1e9)).toBeLessThanOrEqual(1.22);
+    expect(extentFor(1e9)).toBeLessThanOrEqual(1.32);
   });
 
   it('лимит 3: четвёртый дар отклоняется, слоты не пересекаются', async () => {
@@ -80,7 +82,7 @@ describe('Вифлеем: дары', () => {
     const { svc } = mk();
     expect(await svc.place('A', 'A', { kind: 'bomb', ...spot(0) })).toEqual({ ok: false, error: 'bad' });
     expect(await svc.place('A', 'A', { kind: 'gold', x: 'a', y: 1 })).toEqual({ ok: false, error: 'bad' });
-    expect(await svc.place('A', 'A', { kind: 'gold', x: 120, y: 120 })).toEqual({ ok: false, error: 'zone' });
+    expect(await svc.place('A', 'A', { kind: 'gold', x: 2000, y: 2000 })).toEqual({ ok: false, error: 'zone' });
     expect((await svc.place('A', 'A', { kind: 'gold', ...spot(0) })).ok).toBe(true);
     expect(await svc.place('B', 'B', { kind: 'gold', x: spot(0).x + 10, y: spot(0).y })).toEqual({ ok: false, error: 'busy' });
   });

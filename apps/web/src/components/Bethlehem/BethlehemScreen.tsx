@@ -5,11 +5,12 @@ import { useTranslations } from "next-intl";
 import { Check, Gift, Undo2, Users, Volume2, VolumeX, X } from "lucide-react";
 import s from "./BethlehemScreen.module.scss";
 import { ITEM_KINDS, STAR_ICON_PATH, drawItem, type ItemKind } from "./bethlehemArt";
-import { MIN_GAP, canPlace, drawScene2, extentFor, makeCam2, screenToWorld, type PlacedView } from "./bethlehemScene";
+import { MIN_GAP, angelAt, canPlace, drawScene2, extentFor, makeCam2, screenToWorld, type PlacedView } from "./bethlehemScene";
 import { connectBethlehem, type BSock, type GiftTuple, type InitMsg, type MineTuple, type PlaceRes } from "./bethlehemNet";
 import { createMusic, type Music } from "./bethlehemMusic";
 
 const MUSIC_KEY = "bethlehemMusicOff";
+const TRUMPET_EVERY_MS = 6000;
 const NOTE_MAX = 140;
 const MAX_GIFTS = 3;
 const FRAME_MS = 1000 / 30;
@@ -177,6 +178,7 @@ export default function BethlehemScreen({ connect = connectBethlehem }: { connec
     const g = el.getContext("2d")!;
     let raf = 0;
     let last = 0;
+    let trumpeted = -Infinity;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       if (document.hidden || now - last < FRAME_MS) return;
@@ -198,6 +200,8 @@ export default function BethlehemScreen({ connect = connectBethlehem }: { connec
       const list: PlacedView[] = L.mode === "edit" ? L.gifts.map((it) => (it.id === L.editId ? { ...it, sel: true } : it)) : L.gifts;
       const all = L.ghost && placing ? [...list, { kind: L.sel, x: L.ghost.x, y: L.ghost.y, ph: 1, ghost: true, bad: !spotOk(L.ghost.x, L.ghost.y, L.extent, list) }] : list;
       drawScene2(g, W, H, now, cam, all, { extent: L.extent });
+      // ангелы трубят, пока висят над вертепом
+      if (now - trumpeted > TRUMPET_EVERY_MS && angelAt(0, now).playing && musicRef.current?.fanfare()) trumpeted = now;
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);

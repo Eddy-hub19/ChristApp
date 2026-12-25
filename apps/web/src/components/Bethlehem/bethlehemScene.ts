@@ -7,7 +7,7 @@ import {
 export interface PlacedView { kind: ItemKind; x: number; y: number; ph: number; born?: number; sel?: boolean; ghost?: boolean; bad?: boolean }
 
 /** Минимальное расстояние между дарами (как на сервере). */
-export const MIN_GAP = 40;
+export const MIN_GAP = 16;
 
 /** Центр земли и базовые радиусы (мир). Увеличение `extent` расширяет луг под новые дары. */
 export const GROUND = { cx: 120, cy: 100, rx: 300, ry: 240 };
@@ -31,12 +31,15 @@ export function onGround(x: number, y: number, extent: number, k = 0.86) {
   const a = Math.atan2(dy, dx);
   return Math.hypot(dx, dy) < blobR(a) * k;
 }
-/** Зона хлева и святого семейства: сюда подарки ставить нельзя. */
+/** Зона хлева и святого семейства: здесь не растут кусты и камни. */
 export function inHolyZone(x: number, y: number) {
   return x > -28 && x < 262 && y > -50 && y < 178;
 }
+/** Дар можно поставить в любую точку кадра: на траву, у яслей, на крышу хлева. */
 export function canPlace(x: number, y: number, extent: number) {
-  return onGround(x, y, extent) && !inHolyZone(x, y);
+  const b = sceneBounds(extent);
+  const sx = x - y, sy = (x + y) / 2;
+  return sx >= b.x0 && sx <= b.x1 && sy >= b.y0 && sy <= b.y1;
 }
 
 /** Размер сцены: подбирается так, чтобы вся композиция влезала в экран. */
@@ -1149,8 +1152,10 @@ export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, item
     list.push({ d: m.x + m.y, fn: () => drawMagus(g, cam, t, i) });
   });
   for (const o of buildDeco(extent)) list.push({ d: o.d, fn: () => drawDeco(g, cam, o, t) });
+  // дары людей рисуются поверх хлева и фигур: иначе дар «на крыше» прятался бы за ней
+  const gifts: Draw[] = [];
   for (const it of items) {
-    list.push({
+    gifts.push({
       d: it.x + it.y,
       fn: () => {
         const [a, b] = P(cam, it.x, it.y, 0);
@@ -1158,13 +1163,7 @@ export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, item
         const e = 1 - Math.pow(1 - age, 3);
         g.save();
         if (it.ghost) g.globalAlpha = 0.65;
-        // контактная тень и траво-подушка
         shadow(g, a + 3 * cam.S, b + 2 * cam.S, 17 * cam.S, 6.5 * cam.S, 0.55 * e);
-        g.strokeStyle = "rgba(80,130,80,0.7)";
-        g.lineWidth = Math.max(0.8, cam.S);
-        for (let i = -3; i <= 3; i++) {
-          g.beginPath(); g.moveTo(a + i * 4 * cam.S, b + 1 * cam.S); g.lineTo(a + i * 5 * cam.S, b - (3 + (i & 1) * 2) * cam.S); g.stroke();
-        }
         const drop = (1 - e) * 26 * cam.S;
         g.translate(a, b - drop);
         g.rotate(Math.sin(it.ph * 7) * 0.05);
@@ -1185,6 +1184,8 @@ export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, item
   list.sort((p, q) => p.d - q.d);
   for (const o of list) o.fn();
   drawStableFront(g, cam, t);
+  gifts.sort((p, q) => p.d - q.d);
+  for (const o of gifts) o.fn();
   CHOIR.forEach((_, i) => drawAngel(g, cam, t, i, mg));
   // золотой отсвет и искры
   glow(g, mg[0], mg[1] - 20 * cam.S, 240 * cam.S, "255,190,110", 0.1);
@@ -1211,5 +1212,5 @@ export function screenToWorld(c: Cam, sx: number, sy: number): Pt {
 }
 /** Размер луга по числу даров (зеркало сервера, шаг 0.02). */
 export function extentFor(count: number) {
-  return Math.round((0.72 + 0.5 * (1 - Math.exp(-Math.max(0, count) / 400))) * 50) / 50;
+  return Math.round((0.82 + 0.5 * (1 - Math.exp(-Math.max(0, count) / 400))) * 50) / 50;
 }
