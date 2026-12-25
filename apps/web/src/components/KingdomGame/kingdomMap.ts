@@ -79,10 +79,15 @@ export const GARDEN_SITE = 16;
 
 export const MAX_LEVEL = 3;
 /** Склад улучшается до 5 уровня, остальные здания до MAX_LEVEL (зеркало сервера). */
-export const STORAGE_MAX_LEVEL = 5;
+export const STORAGE_MAX_LEVEL = 7;
+/** Пакет «после 30-й главы» (зеркало сервера). */
+export const ADVANCED_CHAPTER = 31;
+export const STORAGE_BASE_MAX_LEVEL = 5;
 /** Огород улучшается до 4 уровня: каждый уровень добавляет грядки (зеркало сервера). */
 export const GARDEN_MAX_LEVEL = 4;
 export const maxLevelOf = (type: string): number => (type === "garden" ? GARDEN_MAX_LEVEL : type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" || type === "apothecary" || type === "townhall" || type === "smelter" || type === "bigpier" || type === "shipyard" || type === "shipstore" ? 1 : MAX_LEVEL);
+/** Максимум уровня здания с учётом главы королевства. */
+export const siteMaxLevel = (type: string, chapter: number): number => (type === "storage" && chapter < ADVANCED_CHAPTER ? STORAGE_BASE_MAX_LEVEL : maxLevelOf(type));
 export const STOCK_CAP = 8;
 export const MAX_VILLAGERS = 10;
 export const TOWER = { range: 280, everyMs: 1400 } as const;
@@ -136,7 +141,7 @@ export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
 export const WATER_CODE = "q";
 export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
 /** Суммарная вместимость общего склада по уровню склада (1..5). */
-export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000];
+export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000, 6000, 8000];
 /** Категории склада (зеркало сервера): код -> категория; новые коды без записи идут в «редкие». */
 export type StoreCategory = "build" | "food" | "plants" | "animal" | "rare" | "medicine" | "metal";
 export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "plants", "animal", "rare", "medicine", "metal"];
@@ -162,13 +167,19 @@ export const REST_COOLDOWN_MS = 20000;
 export type ToolKey = "sword" | "axe" | "pick" | "bag";
 /** Порядок = индекс инструмента в сообщениях сервера. */
 export const TOOL_KEYS: readonly ToolKey[] = ["sword", "axe", "pick", "bag"];
-/** Зеркало TOOLS сервера: цены уровней 1..3. */
+/** Зеркало TOOLS сервера: цены уровней 1..3 (у сумки - ещё 4-5 после 30-й главы). */
 export const TOOL_COST: Record<ToolKey, Partial<Record<StoreCode, number>>[]> = {
   sword: [{ s: 6, i: 2 }, { s: 10, i: 5 }, { s: 16, i: 10 }],
   axe: [{ w: 8, s: 2 }, { w: 14, s: 4, i: 2 }, { w: 20, s: 8, i: 5 }],
   pick: [{ w: 6, s: 6 }, { w: 10, s: 10, i: 3 }, { w: 16, s: 14, i: 6 }],
-  bag: [{ w: 10 }, { w: 16, s: 6, f: 4 }, { w: 24, s: 10, i: 4, f: 8 }],
+  bag: [{ w: 10 }, { w: 16, s: 6, f: 4 }, { w: 24, s: 10, i: 4, f: 8 }, { w: 60, s: 24, i: 14, f: 20 }, { w: 100, s: 40, i: 28, f: 36 }],
 };
+export const TOOL_MAX_LEVEL = 3;
+export const BAG_MAX_LEVEL = 5;
+export const BAG_BONUS: readonly number[] = [0, 4, 8, 12, 18, 24];
+export const toolMaxLevel = (tool: ToolKey, chapter: number): number => (tool === "bag" && chapter >= ADVANCED_CHAPTER ? BAG_MAX_LEVEL : TOOL_MAX_LEVEL);
+/** Шейный колокольчик (зеркало NECKBELL сервера). */
+export const NECKBELL = { cost: { w: 5, i: 3, l: 2 } as Record<string, number>, activeMs: 30_000, cooldownMs: 45_000 } as const;
 /** Цена перехода инструмента на следующий уровень (`level` = текущий 0..2). */
 export function toolCost(tool: ToolKey, level: number, solo: boolean): [StoreCode, number][] {
   const c = TOOL_COST[tool][level];
@@ -198,6 +209,8 @@ export const STORE_BUILT: readonly BuildingType[] = ["townhall", "smelter", "big
 const STORAGE_TOP_COST: Record<number, [ResCode, number][]> = {
   4: [["w", 30], ["s", 22], ["i", 8]],
   5: [["w", 60], ["s", 44], ["i", 20]],
+  6: [["w", 120], ["s", 90], ["i", 45]],
+  7: [["w", 200], ["s", 150], ["i", 80]],
 };
 
 /** Цена уровней огорода 2-4 (зеркало сервера). */
@@ -1516,6 +1529,12 @@ export const CART_TAKE_LEVEL = 2;
 export const CHEST = {
   cost: { w: 12, i: 3 } as Record<string, number>,
   cap: 24,
+  levels: [
+    { cap: 24, cost: {} },
+    { cap: 40, cost: { w: 30, i: 12 } },
+    { cap: 64, cost: { w: 60, s: 24, i: 28 } },
+  ] as readonly { cap: number; cost: Record<string, number> }[],
+  flyLevel: 2,
   max: 4,
   /** Открыть, поднять, положить в него: не дальше от сундука. */
   reach: 90,
@@ -1526,7 +1545,11 @@ export const CHEST = {
   gap: 44,
 } as const;
 
-export const BOAT = { speed: 150, turn: 3.2, cost: { w: 30, s: 8, f: 6 } as Record<string, number>, boardRange: 140, shoreRange: 150, passOffset: 34 } as const;
+export const BOAT = { levels: [
+  { speedMul: 1, cost: {} },
+  { speedMul: 1.25, cost: { w: 80, s: 30, i: 20 } },
+  { speedMul: 1.5, cost: { w: 160, i: 50, l: 24 } },
+] as readonly { speedMul: number; cost: Record<string, number> }[], speed: 150, turn: 3.2, cost: { w: 30, s: 8, f: 6 } as Record<string, number>, boardRange: 140, shoreRange: 150, passOffset: 34 } as const;
 export const ROD = { cost: { w: 4 } as Record<string, number> } as const;
 export const FISH = { range: 130, windowMs: 1500, moveCancel: 60 } as const;
 export const CLUES: readonly { id: number; chapter: number; x: number; y: number; r: number }[] = [

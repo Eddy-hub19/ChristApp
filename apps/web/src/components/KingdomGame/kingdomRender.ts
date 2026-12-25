@@ -8,6 +8,7 @@ import { drawTool } from "./kingdomTools";
 import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank } from "./kingdomBoat";
 import { cartLamps, drawCart } from "./kingdomCart";
 import { drawChestCarried, drawChestOnGround } from "./kingdomChest";
+import { drawNeckBell } from "./kingdomNeckBell";
 import { chestHop, chestLid } from "./kingdomStashLogic";
 import { KingdomWeatherFx } from "./kingdomWeather";
 import { drawHallBell } from "./kingdomBell";
@@ -311,6 +312,48 @@ export class KingdomRenderer {
     if (alpha < 1) c.globalAlpha = 1;
   }
 
+  /** Сигнал колокольчика: пульсирующее золотое кольцо и стрелка у края экрана (поверх готового кадра). */
+  signal(world: KingdomWorld, now: number) {
+    const c = this.ctx;
+    for (let slot = 0; slot < 2; slot++) {
+      if (world.bells[slot].until <= now) continue;
+      const p = world.players[slot];
+      if (!p?.online) continue;
+      const mine = slot === world.you;
+      const at = world.signalPoint(slot);
+      if (!at) continue;
+      const { X, Y } = this.scrPt(at.x, at.y);
+      c.save();
+      c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      const k = (now % 1200) / 1200;
+      c.strokeStyle = `rgba(255,205,80,${0.95 - k * 0.8})`;
+      c.lineWidth = 3;
+      c.beginPath();
+      c.ellipse(X, Y + 10 * this.zoom, (24 + 30 * k) * this.zoom, (12 + 15 * k) * this.zoom, 0, 0, Math.PI * 2);
+      c.stroke();
+      const pad = 34;
+      if (!mine && (X < pad || Y < pad || X > this.W - pad || Y > this.H - pad)) {
+        const ang = Math.atan2(Y - this.H / 2, X - this.W / 2);
+        const s = Math.min((this.W / 2 - pad) / Math.abs(Math.cos(ang) || 1e-6), (this.H / 2 - pad) / Math.abs(Math.sin(ang) || 1e-6));
+        c.translate(this.W / 2 + Math.cos(ang) * s, this.H / 2 + Math.sin(ang) * s);
+        c.rotate(ang);
+        c.fillStyle = "#ffcd50";
+        c.strokeStyle = "#4a3208";
+        c.lineWidth = 2;
+        c.lineJoin = "round";
+        c.beginPath();
+        c.moveTo(14, 0);
+        c.lineTo(-6, -10);
+        c.lineTo(-1, 0);
+        c.lineTo(-6, 10);
+        c.closePath();
+        c.fill();
+        c.stroke();
+      }
+      c.restore();
+    }
+  }
+
   draw(world: KingdomWorld, now: number, opts: RenderOpts) {
     const c = this.ctx;
     this.quality = opts.quality ?? QUALITY.high;
@@ -324,8 +367,10 @@ export class KingdomRenderer {
     const me = world.me;
     if (me) {
       // камера следует за визуальной (предсказанной и сглаженной) позицией своей овечки, не за серверными координатами
-      const tsx = (me.x - me.y) * ISO_X;
-      const tsy = (me.x + me.y) * ISO_Y;
+      // «показать на карте»: камера на несколько секунд смотрит на напарника
+      const at = world.lookTarget(now) ?? me;
+      const tsx = (at.x - at.y) * ISO_X;
+      const tsy = (at.x + at.y) * ISO_Y;
       const zNow = world.myZone;
       if (zNow !== this.zoneWas) {
         this.zoneWas = zNow;
@@ -944,7 +989,7 @@ export class KingdomRenderer {
         if (p.X < -margin || p.Y < -margin || p.X > this.W + margin || p.Y > this.H + margin) break;
         const project = (x: number, y: number) => this.scrPt(x, y);
         const hour = world.hour(now);
-        drawBoatBack(this.ctx, project, z, b, now, hour);
+        drawBoatBack(this.ctx, project, z, b, now, hour, world.boatLvl);
         const ca = Math.cos(b.sang), sa = Math.sin(b.sang);
         const lift = 3 - Math.sin(now / 640 + b.id * 1.7) * 1.5;
         let seat = 0;
@@ -959,7 +1004,7 @@ export class KingdomRenderer {
           const u = p.boat === 2 ? -27 : 0;
           this.sheep(A, p, p.slot === world.you, now, world, lift, b.x + ca * u, b.y + sa * u, b.sang);
         }
-        drawBoatFront(this.ctx, project, z, b, now, hour);
+        drawBoatFront(this.ctx, project, z, b, now, hour, world.boatLvl);
         break;
       }
       case 40:
@@ -1082,7 +1127,7 @@ export class KingdomRenderer {
         const ch = world.chests[it.i];
         if (!ch || ch.carrier >= 0) break;
         const { X, Y } = this.scr(ch.x, ch.y);
-        drawChestOnGround(this.ctx, X, Y, this.zoom, chestLid(ch, world.openChest === ch.id, now), ch.hopKind === 2 ? chestHop(ch, now) : 0);
+        drawChestOnGround(this.ctx, X, Y, this.zoom, chestLid(ch, world.openChest === ch.id, now), ch.hopKind === 2 ? chestHop(ch, now) : 0, ch.lv);
         break;
       }
       case 23:
@@ -1601,12 +1646,12 @@ export class KingdomRenderer {
     }
     const work = !seated ? world.workPose(p, now) : null;
     // переносной сундук на спине: рисуется поверх тела, лицо он не закрывает (см. kingdomChest)
-    let chestK = -1;
+    let chestA: (typeof world.chests)[number] | null = null;
+    let chestB: (typeof world.chests)[number] | null = null;
     for (let i = 0; i < world.chests.length; i++) {
-      if (world.chests[i].carrier === p.slot) {
-        chestK = world.chests[i].hopKind === 1 ? chestHop(world.chests[i], now) : 0;
-        break;
-      }
+      if (world.chests[i].carrier !== p.slot) continue;
+      if (chestA) chestB = world.chests[i];
+      else chestA = world.chests[i];
     }
     // во время добычи овечка стоит лицом к цели; в движении смотрит по ходу
     const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : work && !p.moving ? work.ang : facing);
@@ -1617,6 +1662,10 @@ export class KingdomRenderer {
     const toolBehind = work ? Math.sin(ang) < 0 : false;
     if (work && !dead && toolBehind) drawTool(c, work.kind, X, Y, r, ang, work.k, work.alpha);
     if (!work && !dead && (!seated || sitCamp) && p.armed && !p.guard && !(p.weapon === 1 && p.hasBow)) this.sword(p, X, Y, r, now, p.hasShield, "behind");
+    // колокольчик на шее: если овечка смотрит от зрителя, он за телом
+    const bell = !!p.bellOn && !dead;
+    const bellBehind = Math.sin(ang) < -0.35;
+    if (bell && bellBehind) drawNeckBell(c, X, Y, r, ang, p.moving, now);
     c.save();
     if (dead) c.globalAlpha = 0.28;
     else if (p.stunned) c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 60);
@@ -1646,7 +1695,9 @@ export class KingdomRenderer {
       c.fillText("✝", X, Y - r - 8 * z);
       return;
     }
-    if (chestK >= 0) drawChestCarried(c, X, Y, z, ang, chestK, r);
+    if (bell && !bellBehind) drawNeckBell(c, X, Y, r, ang, p.moving, now);
+    if (chestA) drawChestCarried(c, X, Y, z, ang, chestA.hopKind === 1 ? chestHop(chestA, now) : 0, r, chestA.lv, chestB ? -1 : 0);
+    if (chestB) drawChestCarried(c, X, Y, z, ang, chestB.hopKind === 1 ? chestHop(chestB, now) : 0, r, chestB.lv, 1);
     if (pose && !wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
     if (work && !toolBehind) drawTool(c, work.kind, X, Y, r, ang, work.k, work.alpha);
     if (!seated || sitCamp) this.gear(p, X, Y, r, now, !!work);
@@ -1660,7 +1711,7 @@ export class KingdomRenderer {
       const light = world.myZone >= 0 ? 0.29 : 0.09 + world.nightK * 0.33;
       this.lights.push(() => this.glow(fx, fy, r * 4.6, "255,162,65", light * flicker));
     }
-    if (chestK < 0) this.bag(A, p, X, Y, r, now);
+    if (!chestA) this.bag(A, p, X, Y, r, now);
     // имя
     const label = mine ? p.name : p.name;
     c.font = `700 ${Math.round(11 * z)}px system-ui, -apple-system, sans-serif`;

@@ -3499,6 +3499,40 @@
     "saveFailed": "Your answer wasn't saved. Check your connection."
   },
   "kingdom": {
+    "signal": {
+      "ring": "Ring the bell",
+      "ask": "Ask for a signal",
+      "show": "Show on map",
+      "wear": "Put on the bell",
+      "unwear": "Take off the bell",
+      "craft": "Neck bell",
+      "cooldown": "Again in {n}s",
+      "rang": "🔔 {name} is ringing the bell",
+      "asked": "🔔 {name} asks you for a signal",
+      "askSent": "Request sent",
+      "where": "Partner: {place}",
+      "err": {
+        "locked": "Put the bell on first",
+        "cooldown": "The bell isn't ready yet",
+        "none": "Your partner is not in the game",
+        "bad": "Not possible right now"
+      },
+      "zones": {
+        "outside": "outside",
+        "mine": "the mine",
+        "temple": "the underground temple",
+        "sanctum": "the secret sanctum",
+        "archive": "the secret archive",
+        "isle": "the lost isle",
+        "warren": "the warren",
+        "swamp": "the swamp",
+        "warden": "the warden's lair",
+        "sunken": "the sunken hall",
+        "desert": "the desert",
+        "tomb": "the tomb",
+        "frost": "the ice caves"
+      }
+    },
     "guide": {
       "title": "How to play",
       "purpose": "Build a kingdom and protect your flock from wolves. Complete the current subchapter’s goals to unlock new lands and buildings.",
@@ -5952,6 +5986,9 @@
       "stats": "planted {plant} · watered {water} · harvests {harvest} · crops {crops}"
     },
     "panel": {
+      "boatLevel": "Boats: level {n}/{max}",
+      "boatSpeed": "speed +{n}%",
+      "boatUpgrade": "Upgrade boats: +{n}%",
       "useHint": "Tap the button to interact",
       "open": "Open: {name}",
       "capacity": "Storage capacity",
@@ -6241,6 +6278,9 @@
       "saver": "Power saving"
     },
     "shop": {
+      "ocean": "Ocean Legends",
+      "oceanNote": "Six seafaring looks. Cosmetic only.",
+      "speedLater": "Level 4 unlocks after chapter 30.",
       "currency": "Rubies",
       "title": "Shop",
       "close": "Close",
@@ -6272,6 +6312,12 @@
       "wingsOff": "Take off",
       "wingsNote": "Flight speed is {speed, number}× your walking speed. Fly for up to {duration, number} s, with a {cooldown, number} s cooldown.",
       "skinName": {
+        "110": "Captain",
+        "111": "Corsair",
+        "112": "Admiral",
+        "113": "Ghost Captain",
+        "114": "Navigator",
+        "115": "Pirate King",
         "100": "Crimson Weaver",
         "101": "Ember Scout",
         "102": "Twilight Acrobat",
@@ -6421,6 +6467,10 @@
       "unloadAll": "Unload all"
     },
     "chest": {
+      "placeN": "Set down chest {n}",
+      "level": "Level {n}",
+      "flyOk": "Can fly with it",
+      "upgrade": "Upgrade to lv. {n}",
       "title": "Portable chest",
       "hint": "Shared by the whole kingdom. Capacity {n}.",
       "open": "Open",

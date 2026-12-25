@@ -134,7 +134,15 @@ function rot(p: P2[], deg: number, hy: number, hz: number): P2[] {
 }
 
 /** Рисует сундук: центр основания (cx,cy), крышка раскрыта на deg градусов. Тень отдельно. */
-function paintChest(g: Ctx, cx: number, cy: number, deg: number) {
+/** Материалы уровней: I - доски с железом, II - тёмный дуб со сталью и уголками, III - красное дерево с золотом. */
+const LOOKS = [
+  { wood: WOOD, band: IRON, bandHi: IRON_HI, lockHi: "#f1d27e", lockLo: BRASS_DK },
+  { wood: "#7d5636", band: "#5d7284", bandHi: "#cfe0ee", lockHi: "#e6eef6", lockLo: "#6f8496" },
+  { wood: "#8c3b30", band: "#b98a2c", bandHi: "#ffe39a", lockHi: "#fff0b0", lockLo: "#a8781f" },
+] as const;
+
+function paintChest(g: Ctx, cx: number, cy: number, deg: number, lv = 1) {
+  const look = LOOKS[Math.max(0, Math.min(2, lv - 1))];
   const { pr, extrude, outline, inflate } = mk(g, cx, cy);
   const x0 = -Sx;
   const x1 = Sx;
@@ -152,7 +160,7 @@ function paintChest(g: Ctx, cx: number, cy: number, deg: number) {
   ];
 
   // корпус
-  extrude(BODY, x0, x1, WOOD);
+  extrude(BODY, x0, x1, look.wood);
   outline(BODY, x0, x1, "rgba(50,28,10,0.55)", 0.9);
   // швы досок на левой (+Y) и правой (+X) гранях
   g.lineWidth = 0.8;
@@ -180,8 +188,8 @@ function paintChest(g: Ctx, cx: number, cy: number, deg: number) {
   }
   // металлические обвязки корпуса
   for (const [a, b] of bandX) {
-    extrude(inflate([[y0, 0.5], [y1, 0.5], [y1, BODY_H], [y0, BODY_H]], 0.55), a, b, IRON, false, false);
-    g.strokeStyle = IRON_HI;
+    extrude(inflate([[y0, 0.5], [y1, 0.5], [y1, BODY_H], [y0, BODY_H]], 0.55), a, b, look.band, false, false);
+    g.strokeStyle = look.bandHi;
     g.lineWidth = 0.7;
     g.beginPath();
     g.moveTo(...pr(a + 0.4, y1 + 0.55, 0.8));
@@ -189,7 +197,7 @@ function paintChest(g: Ctx, cx: number, cy: number, deg: number) {
     g.stroke();
   }
   // угловой уголок на нижней кромке торца и заклёпки
-  g.fillStyle = IRON_HI;
+  g.fillStyle = look.bandHi;
   for (const [a, b] of bandX) {
     for (const z of [2.2, BODY_H - 2.4]) {
       const p = pr((a + b) / 2, y1 + 0.6, z);
@@ -244,7 +252,7 @@ function paintChest(g: Ctx, cx: number, cy: number, deg: number) {
   const lidProf = rot(LID, deg, y0, BODY_H);
   const lx0 = x0 - 0.6;
   const lx1 = x1 + 0.6;
-  extrude(lidProf, lx0, lx1, WOOD);
+  extrude(lidProf, lx0, lx1, look.wood);
   outline(lidProf, lx0, lx1, "rgba(50,28,10,0.55)", 0.9);
   // доски на видимых гранях крышки: светлая кромка на гребне свода
   g.strokeStyle = "rgba(255,238,200,0.28)";
@@ -256,7 +264,7 @@ function paintChest(g: Ctx, cx: number, cy: number, deg: number) {
   g.stroke();
   // металлические полосы поперёк крышки
   for (const [a, b] of bandX) {
-    extrude(inflate(lidProf, 0.55), a, b, IRON, false, false);
+    extrude(inflate(lidProf, 0.55), a, b, look.band, false, false);
     // блик на полосе
     const hi = rot([[Sy, LID_T + 0.8 + 0.55]], deg, y0, BODY_H)[0];
     g.strokeStyle = "rgba(190,200,215,0.55)";
@@ -277,8 +285,8 @@ function paintChest(g: Ctx, cx: number, cy: number, deg: number) {
   g.lineTo(...pr(-2.4, y1 + 0.55, lockZ1));
   g.closePath();
   const lg = g.createLinearGradient(0, pr(0, y1, lockZ1)[1], 0, pr(0, y1, lockZ0)[1]);
-  lg.addColorStop(0, "#f1d27e");
-  lg.addColorStop(1, BRASS_DK);
+  lg.addColorStop(0, look.lockHi);
+  lg.addColorStop(1, look.lockLo);
   g.fillStyle = lg;
   g.fill();
   g.strokeStyle = "rgba(60,38,10,0.7)";
@@ -290,12 +298,40 @@ function paintChest(g: Ctx, cx: number, cy: number, deg: number) {
   g.ellipse(k[0], k[1], 0.75, 1.0, 0, 0, Math.PI * 2);
   g.fill();
   // дужка
-  g.strokeStyle = BRASS;
+  g.strokeStyle = lv === 2 ? look.bandHi : BRASS;
   g.lineWidth = 0.9;
   const hk = pr(0, y1 + 0.6, lockZ1 + 0.1);
   g.beginPath();
   g.arc(hk[0], hk[1] - 0.2, 1.5, Math.PI, 0);
   g.stroke();
+  if (lv < 2) return;
+  // кованые уголки на передних рёбрах
+  g.strokeStyle = look.band;
+  g.lineWidth = 2;
+  g.lineJoin = "round";
+  for (const [xx, dir] of [[x0, 1], [x1, -1]] as const) {
+    for (const [z, dz] of [[1, 3.4], [BODY_H - 1, -3.4]] as const) {
+      g.beginPath();
+      g.moveTo(...pr(xx + dir * 3.2, y1 + 0.5, z));
+      g.lineTo(...pr(xx, y1 + 0.5, z));
+      g.lineTo(...pr(xx, y1 + 0.5, z + dz));
+      g.stroke();
+    }
+  }
+  if (lv >= 3) {
+    // самоцвет на замке и золотой кант по нижней кромке
+    g.strokeStyle = look.bandHi;
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.moveTo(...pr(x0, y1 + 0.4, 0.8));
+    g.lineTo(...pr(x1, y1 + 0.4, 0.8));
+    g.lineTo(...pr(x1, y0, 0.8));
+    g.stroke();
+    g.fillStyle = "#3fd0d8";
+    g.beginPath();
+    g.arc(k[0], k[1] - 0.4, 1.3, 0, Math.PI * 2);
+    g.fill();
+  }
 }
 
 function shadow(g: Ctx, cx: number, cy: number, k = 1, a = 1) {
@@ -325,7 +361,7 @@ interface Pair {
   body: HTMLCanvasElement;
   full: Sprite;
 }
-const cache: (Pair | null)[] = new Array(LID_STEPS + 1).fill(null);
+const cache = new Map<number, Pair>();
 let shadowCv: HTMLCanvasElement | null = null;
 
 function canvas(w: number, h: number) {
@@ -337,17 +373,18 @@ function canvas(w: number, h: number) {
   return { cv, g };
 }
 
-function level(i: number): Pair {
-  const hit = cache[i];
+function level(i: number, lv = 1): Pair {
+  const key = lv * 10 + i;
+  const hit = cache.get(key);
   if (hit) return hit;
   const deg = (OPEN_DEG * i) / LID_STEPS;
   const a = canvas(SW, SH);
-  paintChest(a.g, CX, CY, deg);
+  paintChest(a.g, CX, CY, deg, lv);
   const b = canvas(SW, SH);
   shadow(b.g, CX, CY);
-  paintChest(b.g, CX, CY, deg);
+  paintChest(b.g, CX, CY, deg, lv);
   const pair: Pair = { body: a.cv, full: { cv: b.cv, ax: CX, ay: CY, k: 1 / SS } };
-  cache[i] = pair;
+  cache.set(key, pair);
   return pair;
 }
 
@@ -372,14 +409,14 @@ export function chestOpenSprite(): Sprite {
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** Сундук на земле. lift 0..1 - раскрытие крышки; hop 1..0 - анимация установки/поднятия (0 - покой). */
-export function drawChestOnGround(ctx: CanvasRenderingContext2D, X: number, Y: number, zoom: number, lift: number, hop: number) {
+export function drawChestOnGround(ctx: CanvasRenderingContext2D, X: number, Y: number, zoom: number, lift: number, hop: number, lv = 1) {
   const i = Math.max(0, Math.min(LID_STEPS, Math.round(lift * LID_STEPS)));
-  const { body } = level(i);
+  const { body } = level(i, lv);
   const w = body.width / SS;
   const h = body.height / SS;
   const sh = shadowSprite();
   if (hop <= 0) {
-    ctx.drawImage(level(i).full.cv, X - CX * zoom, Y - CY * zoom, w * zoom, h * zoom);
+    ctx.drawImage(level(i, lv).full.cv, X - CX * zoom, Y - CY * zoom, w * zoom, h * zoom);
     return;
   }
   // установка: сундук падает с небольшой высоты, в конце мягко приседает
@@ -404,16 +441,17 @@ export function drawChestOnGround(ctx: CanvasRenderingContext2D, X: number, Y: n
  * угол взгляда (голова в направлении (cos, sin), sin>0 - лицом к зрителю), r - радиус овечки (экранные px с зумом).
  * hop 1..0: сундук взлетает с земли перед овечкой на спину.
  */
-export function drawChestCarried(ctx: CanvasRenderingContext2D, X: number, Y: number, zoom: number, screenAng: number, hop: number, r = 24.3 * zoom) {
-  const { body } = level(0);
+export function drawChestCarried(ctx: CanvasRenderingContext2D, X: number, Y: number, zoom: number, screenAng: number, hop: number, r = 24.3 * zoom, lv = 1, side = 0) {
+  const { body } = level(0, lv);
   const w = body.width / SS;
   const h = body.height / SS;
   const ca = Math.cos(screenAng);
   const sa = Math.sin(screenAng);
   const front = sa > 0; // лицом к зрителю: голова внизу экрана, спина (и сундук) выше
-  const s = 0.68;
+  // side: -1/1 - два сундука рядом (крепкое телосложение)
+  const s = side ? 0.54 : 0.68;
   // положение на спине: смещение от центра тела против взгляда и вверх
-  let cx = X - ca * r * 0.2;
+  let cx = X - ca * r * 0.2 + side * r * 0.4;
   let cy = Y - sa * r * 0.12 - r * (front ? 0.16 : 0.1);
   if (hop > 0) {
     const e = ease(1 - Math.min(1, hop));

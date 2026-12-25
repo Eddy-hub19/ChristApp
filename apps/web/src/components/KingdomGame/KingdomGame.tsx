@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug } from "lucide-react";
+import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { getAuthToken } from "@/lib/auth";
@@ -158,7 +158,9 @@ interface Hud {
   fishBtn: number;
   cart: { seat: "push" | "ride" | "leave"; role: "drive" | "swap" | null; cargo: number; cap: number; level: number; pack: boolean; unload: boolean; forge: boolean; carrying: boolean } | null;
   /** Переносной сундук рядом: id ближайшего на земле (0 нет), можно поднять / открыть / поставить свой. */
-  chest: { near: number; pick: boolean; open: boolean; place: boolean };
+  chest: { near: number; pick: boolean; open: boolean; place: boolean; carried: number[] };
+  /** Шейный колокольчик и сигнал напарника (секунды). */
+  neck: { own: boolean; on: boolean; cd: number; signal: number; place: string };
   carried: number;
   cap: number;
   partnerOnline: boolean;
@@ -192,7 +194,7 @@ interface Hud {
 }
 
 const HUD0: Hud = {
-  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, ship: null, voyage: null, finale: false, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, ship: null, voyage: null, finale: false, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false, carried: [] }, neck: { own: false, on: false, cd: 0, signal: 0, place: "" }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -273,9 +275,12 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
     carrying: !!w.carriedChest,
   } : null;
   const wingsOn = w.vip && !!me?.wings && me.hp > 0;
-  const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit && !w.carriedChest };
+  const wings = { show: wingsOn, flying: !!me?.flying, fly: me?.flying ? Math.max(0, Math.round((w.flyEndAt - now) / 100) * 100) : 0, cd: !me?.flying && w.wingsCdAt > now ? Math.round((w.wingsCdAt - now) / 100) * 100 : 0, can: wingsOn && !me?.boat && !me?.cart && !me?.sit && w.chestsAllowFlight };
   const farm = { near: w.farmNear(), tool: w.farm.tool, crop: w.farm.crop, hold: w.farm.hold, blocked: w.farm.blocked, seeds: w.carriedOf("e"), water: w.carriedOf("q"), gt: w.gtools, herbs: w.chapter >= HERB.unlockChapter };
-  return { farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, weather: w.myZone < 0 ? w.weather[0] : 0, bell: w.bellAction(now), ship: w.shipControls(), voyage: w.voyageControls(), finale: w.finaleAt !== null, bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  const sec = (until: number) => Math.max(0, Math.ceil((until - now) / 1000));
+  const signal = sec(w.bells[1 - w.you]?.until ?? 0);
+  const neck = { own: !!me?.hasBell, on: !!me?.bellOn, cd: sec(w.bells[w.you]?.cdAt ?? 0), signal, place: signal ? w.partnerPlace() : "" };
+  return { neck, farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, weather: w.myZone < 0 ? w.weather[0] : 0, bell: w.bellAction(now), ship: w.shipControls(), voyage: w.voyageControls(), finale: w.finaleAt !== null, bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -827,6 +832,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           const world = new KingdomWorld(w, performance.now());
           world.onNote = onNote;
           world.onSfx = (n) => playSfx(n);
+          world.onBell = (kind, slot) => {
+            const who = world.players[slot]?.name ?? "";
+            if (kind === "ask") {
+              playSfx("neckBell");
+              say(t("signal.asked", { name: who }));
+              return;
+            }
+            playSfx("neckBell");
+            if (slot !== world.you) say(t("signal.rang", { name: who }));
+          };
           world.onBeastSfx = (n, x, y) => playBeastAt(n, world, x, y);
           world.onSfxAt = (n, x, y) => { if (!playGearAt(n, world, x, y)) playSfxAt(n, world, x, y); };
           world.onCampSfx = (n, x, y) => playCampAt(n, world, x, y);
@@ -915,6 +930,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           }
           if (performance.now() - shipOpRef.current < 2500 && t.has(`ship.err.${code}`)) {
             say(t(`ship.err.${code}`));
+            return;
+          }
+          if (performance.now() - neckAtRef.current < 1500 && t.has(`signal.err.${code}`)) {
+            say(t(`signal.err.${code}`));
             return;
           }
           if (scope === "bench") {
@@ -1066,7 +1085,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         secretSound.update(w, now);
         shipSound.update(w, now);
       }
-      if (screenRef.current !== "chapters") renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality], flashes: weatherFlashesRef.current && !reduceMotionRef.current });
+      if (screenRef.current !== "chapters") {
+        renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality], flashes: weatherFlashesRef.current && !reduceMotionRef.current });
+        renderer.signal(w, now);
+      }
       if (now - lastHud >= 200) {
         lastHud = now;
         const next = hudOf(w, now);
@@ -1180,11 +1202,19 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const stashApi = useMemo<StashApi>(() => ({
     cartPut: (code, n) => clientRef.current?.cart(n ? ["put", code, n] : ["put", code]),
     cartTake: (code, n) => clientRef.current?.cart(n ? ["take", code, n] : ["take", code]),
+    chestUp: (id, level) => clientRef.current?.chest(["up", id, level]),
     chestPut: (id, code, n) => clientRef.current?.chest(n ? ["put", id, code, n] : ["put", id, code]),
     chestTake: (id, code, n) => clientRef.current?.chest(n ? ["take", id, code, n] : ["take", id, code]),
     use: (site, op, a, b) => clientRef.current?.use(site, op, a, b),
   }), []);
   const onUse = useCallback((site: number, op: string, a?: string | number, b?: string | number) => clientRef.current?.use(site, op, a, b), []);
+  const neckAtRef = useRef(0);
+  const neckBell = (op: "wear" | "ring" | "ask", on?: boolean) => {
+    neckAtRef.current = performance.now();
+    playSfx("tap");
+    clientRef.current?.neckBell(op, on);
+    if (op === "ask") say(t("signal.askSent"));
+  };
   const toggleSword = useCallback(() => {
     const w = worldRef.current;
     const c = clientRef.current;
@@ -1236,7 +1266,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     const c = clientRef.current;
     if (!w?.me || !c || !w.vip || !w.me.wings) return;
     if (w.me.flying) c.wings("down");
-    else if (w.wingsCdAt <= performance.now() && !w.me.boat && !w.me.cart && !w.carriedChest) c.wings("up");
+    else if (w.wingsCdAt <= performance.now() && !w.me.boat && !w.me.cart && w.chestsAllowFlight) c.wings("up");
     else playSfx("tap");
   }, []);
 
@@ -2256,7 +2286,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       {henOpen && hud.henNear && worldRef.current ? (
         <KingdomHenPanel world={worldRef.current} onGive={(res, n) => clientRef.current?.henGive(res, n)} onFix={(id) => clientRef.current?.henFix(id)} onStart={() => clientRef.current?.henStart()} onClose={() => setHenOpen(false)} />
       ) : null}
-      {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} stash={stashApi} onTrade={onTrade} onClose={() => setPanelSite(null)} /> : null}
+      {panelSite !== null && worldRef.current && hud.near === panelSite ? <KingdomPanel world={worldRef.current} site={panelSite} onUse={onUse} stash={stashApi} onTrade={onTrade} onClose={() => setPanelSite(null)} onNeckBell={(on) => neckBell("wear", on)} /> : null}
 
       {stash !== null && panelSite === null ? <KingdomStashHost getWorld={getWorld} kind={stash === "cart" ? "cart" : "chest"} chestId={stash === "cart" ? 0 : stash} api={stashApi} emoji={RES_EMOJI} onClose={() => setStash(null)} /> : null}
 
@@ -2518,11 +2548,13 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 {t("chest.pick")}
               </button>
             ) : null}
-            {hud.chest.place ? (
-              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.chest(["place"]); }}>
-                {t("chest.place")}
-              </button>
-            ) : null}
+            {hud.chest.place
+              ? hud.chest.carried.map((id, i) => (
+                  <button key={id} type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.chest(["place", id]); }}>
+                    {hud.chest.carried.length > 1 ? t("chest.placeN", { n: i + 1 }) : t("chest.place")}
+                  </button>
+                ))
+              : null}
             {hud.gather ? (
               <button
                 type="button"
@@ -2762,6 +2794,28 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 </button>
               </div>
               {hud.partnerOnline ? null : <span>{t("hud.waitingSub")}</span>}
+              {hud.partnerOnline ? (
+                <div className={styles.inviteBtns}>
+                  {hud.neck.own ? (
+                    <button type="button" className={styles.secondary} disabled={hud.neck.on && hud.neck.cd > 0} onClick={() => (hud.neck.on ? neckBell("ring") : neckBell("wear", true))}>
+                      <Bell size={16} /> {hud.neck.on ? (hud.neck.cd > 0 ? t("signal.cooldown", { n: hud.neck.cd }) : t("signal.ring")) : t("signal.wear")}
+                    </button>
+                  ) : null}
+                  {hud.neck.own && hud.neck.on ? (
+                    <button type="button" className={styles.secondary} onClick={() => neckBell("wear", false)}>
+                      <BellOff size={16} /> {t("signal.unwear")}
+                    </button>
+                  ) : null}
+                  <button type="button" className={styles.secondary} onClick={() => neckBell("ask")}>
+                    <MessageCircleQuestion size={16} /> {t("signal.ask")}
+                  </button>
+                  {hud.neck.signal > 0 ? (
+                    <button type="button" className={styles.secondary} onClick={() => { if (worldRef.current) worldRef.current.lookUntil = performance.now() + 4000; setPartnerOpen(false); }}>
+                      <MapPin size={16} /> {t("signal.show")}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
               <div className={styles.inviteBtns}>
                 <b className={styles.code}>{roomCode}</b>
                 <button type="button" className={styles.secondary} onClick={doCopy}>
@@ -2776,6 +2830,12 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             </div>
           ) : null}
         </>
+      ) : null}
+
+      {hud.neck.signal > 0 && hud.neck.place ? (
+        <div className={styles.signalChip} role="status">
+          <Bell size={13} aria-hidden /> {t("signal.where", { place: t(`signal.zones.${hud.neck.place}`) })}
+        </div>
       ) : null}
 
       {hud.hp <= 0 ? (

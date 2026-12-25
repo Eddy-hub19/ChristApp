@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
-import { CART_MAX_LEVEL, CHEST, SITE_STORAGE, storeResOf } from "./kingdomMap";
+import { ADVANCED_CHAPTER, CART_MAX_LEVEL, CHEST, SITE_STORAGE, scaled, storeResOf } from "./kingdomMap";
 import { cartPreview } from "./kingdomCart";
 import { chestPreview } from "./kingdomChest";
 import { countCodes, countOf, stashLimits, storeLimits } from "./kingdomStashLogic";
@@ -18,6 +18,7 @@ export interface StashApi {
   cartTake(code: string, n?: number): void;
   chestPut(id: number, code: string, n?: number): void;
   chestTake(id: number, code: string, n?: number): void;
+  chestUp(id: number, level: number): void;
   use(site: number, op: string, a?: string | number, b?: string | number): void;
 }
 
@@ -130,7 +131,10 @@ export default function KingdomStash({ world, kind, chestId = 0, api, emoji, onC
   if (gone || (cartKind && !world.cart)) return null;
 
   const cargo = cartKind ? world.cart!.cargo : chest!.cargo;
-  const cap = cartKind ? world.cartCap() : CHEST.cap;
+  const chestLv = chest?.lv ?? 1;
+  const cap = cartKind ? world.cartCap() : CHEST.levels[chestLv - 1].cap;
+  const nextChest = !cartKind && world.chapter >= ADVANCED_CHAPTER ? CHEST.levels[chestLv] : undefined;
+  const upCost = nextChest ? (Object.entries(nextChest.cost).map(([c, k]) => [c, scaled(k, world.solo)]) as [string, number][]) : [];
   const free = Math.max(0, cap - cargo.length);
   const locked = cartKind && world.cartTakeLocked();
   const atStore = cartKind && world.cartAtStore();
@@ -178,7 +182,16 @@ export default function KingdomStash({ world, kind, chestId = 0, api, emoji, onC
           {world.cartLevel < CART_MAX_LEVEL ? <span>{t("cart.capNext", { n: world.cartUpgrade().nextCap })}</span> : <b>{t("cart.maxLevel")}</b>}
         </div>
       ) : (
-        <div className={s.sub}>{t("chest.hint", { n: CHEST.cap })}</div>
+        <div className={s.sub}>
+          <span>{t("chest.level", { n: chestLv })}</span>
+          <span>{t("chest.hint", { n: cap })}</span>
+          {chestLv >= CHEST.flyLevel ? <span>{t("chest.flyOk")}</span> : null}
+          {nextChest ? (
+            <button type="button" className={s.mode} disabled={!upCost.every(([c, k]) => (world.store[c] ?? 0) >= k)} onClick={() => api.chestUp(chestId, chestLv + 1)}>
+              {t("chest.upgrade", { n: chestLv + 1 })} · {upCost.map(([c, k]) => `${k} ${emoji[c]}`).join(" ")}
+            </button>
+          ) : null}
+        </div>
       )}
       {atStore ? (
         <div className={s.modes} role="tablist">

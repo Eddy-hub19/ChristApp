@@ -1,7 +1,7 @@
 /** Звуки лука и щита: короткий синтез на Web Audio (без файлов), чтобы не трогать ресурсы звуковой системы. */
-export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise" | "wingsUp" | "wingsDown" | "wingFlap" | "heal" | "townhall" | "chestOpen" | "chestClose" | "chestLift" | "chestPlace" | "cartUpgrade" | "hoe" | "seedDrop" | "water" | "harvest";
-export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise", "wingsUp", "wingsDown", "wingFlap", "heal", "townhall", "chestOpen", "chestClose", "chestLift", "chestPlace", "cartUpgrade", "hoe", "seedDrop", "water", "harvest"];
-export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250, wingsUp: 600, wingsDown: 600, wingFlap: 300, heal: 400, townhall: 2500, chestOpen: 180, chestClose: 180, chestLift: 250, chestPlace: 250, cartUpgrade: 900, hoe: 120, seedDrop: 90, water: 140, harvest: 110 };
+export type GearSfx = "bowDraw" | "bowShot" | "arrowHit" | "arrowStick" | "shieldHit" | "shieldRaise" | "wingsUp" | "wingsDown" | "wingFlap" | "heal" | "townhall" | "chestOpen" | "chestClose" | "chestLift" | "chestPlace" | "cartUpgrade" | "hoe" | "seedDrop" | "water" | "harvest" | "neckBell";
+export const GEAR_SFX: readonly string[] = ["bowDraw", "bowShot", "arrowHit", "arrowStick", "shieldHit", "shieldRaise", "wingsUp", "wingsDown", "wingFlap", "heal", "townhall", "chestOpen", "chestClose", "chestLift", "chestPlace", "cartUpgrade", "hoe", "seedDrop", "water", "harvest", "neckBell"];
+export const GEAR_GAP: Record<GearSfx, number> = { bowDraw: 300, bowShot: 150, arrowHit: 80, arrowStick: 120, shieldHit: 90, shieldRaise: 250, wingsUp: 600, wingsDown: 600, wingFlap: 300, heal: 400, townhall: 2500, chestOpen: 180, chestClose: 180, chestLift: 250, chestPlace: 250, cartUpgrade: 900, hoe: 120, seedDrop: 90, water: 140, harvest: 110, neckBell: 900 };
 
 function noise(c: AudioContext, sec: number) {
   const b = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * sec)), c.sampleRate);
@@ -130,6 +130,13 @@ export function playGear(name: GearSfx, c: AudioContext, out: AudioNode) {
       // сундук ставят на землю: глухой удар о землю
       tone(c, out, "sine", 110, 45, 0.4, 0.004, 0.18);
       hiss(c, out, "lowpass", 500, 0.2, 0.004, 0.12);
+      break;
+    case "neckBell":
+      // колокольчик на шее: два светлых коротких удара
+      [0, 170].forEach((at) => window.setTimeout(() => {
+        tone(c, out, "sine", 1568, 1560, 0.11, 0.003, 0.45);
+        tone(c, out, "sine", 2349, 2340, 0.045, 0.003, 0.3);
+      }, at));
       break;
     case "cartUpgrade":
       // наковальня: два удара молотка и звон металла
