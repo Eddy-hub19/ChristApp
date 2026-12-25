@@ -1,5 +1,5 @@
 import { BAY, KINGDOM, SITES, TERRITORIES, STORE_RES, JOBS, BIGPIER_SITE, SHIPYARD_SITE, SHIPSTORE_SITE, SOLID_RADIUS, type Rect } from './kingdom.config';
-import { BLOCK2_CHAPTERS, SHIP_CODES, SHIP_NEEDS, SHIPWRIGHT_JOB, YARD, YARD_RECIPES } from './kingdom.block2';
+import { BLOCK2_CHAPTERS, SHIP_CODES, SHIP_NEEDS, SHIPWRIGHT_JOB, YARD, YARD_RECIPES, BLOCK2_REWARDS } from './kingdom.block2';
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
 import { insideRects, inWater, riverRects, walkRects, boatObstacles, territoryAt } from './kingdom.map';
 import { Shipyard, type YardHost } from './kingdom.yard';
@@ -351,6 +351,26 @@ describe('верфь в комнате', () => {
     expect(r.use('a', 3, 'j', adults(3)[0].id, SHIPWRIGHT_JOB)).toBe('cap'); // 1 + уровень = 2 места
     expect(r.goalHave({ kind: 'job', job: SHIPWRIGHT_JOB, need: 2 })).toBe(2);
     expect(r.goalNeed({ kind: 'job', job: SHIPWRIGHT_JOB, need: 2 })).toBe(2);
+  });
+
+  it('глава 34 завершается сама, когда есть два корабела и материалы; награда объявляется один раз', () => {
+    const r = roomAt(34);
+    const build = (id: number) => (r as unknown as { finishBuild(i: number): void }).finishBuild(id);
+    for (const id of [0, SHIPYARD_SITE, SHIPSTORE_SITE]) build(id);
+    put(r, SITES[0].x, SITES[0].y + 40);
+    for (const a of r.residents.filter((x) => !x.kid && x.home === 0).slice(0, 2)) expect(r.use('a', 0, 'j', a.id, SHIPWRIGHT_JOB)).toBe('ok');
+    SHIP_CODES.forEach((c, i) => (r.yard.depot[i] = SHIP_NEEDS[c]));
+    r.yard.depot[3]--;
+    r.drainSignals();
+    run(r, 300);
+    expect(r.chapter).toBe(34);
+    // последнюю парусину добавляет сама верфь, без действий игрока
+    r.yard.depot[3]++;
+    run(r, 300);
+    expect(r.chapter).toBe(35);
+    run(r, 300);
+    expect(r.drainSignals().filter((x) => x.kind === 'chapter')).toEqual([{ kind: 'chapter', chapter: 34 }]);
+    expect(BLOCK2_REWARDS[34]).toBe(230);
   });
 
   it('сохранение комнаты хранит верфь; обычная комната её не пишет', () => {

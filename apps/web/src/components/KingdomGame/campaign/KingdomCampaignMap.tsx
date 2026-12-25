@@ -541,7 +541,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
                     {cs === "done" ? <Check size={11} strokeWidth={3.4} /> : cs === "locked" ? <Lock size={10} /> : <span className={styles.subDot} />}
                   </span>
                   <span className={styles.subName}>
-                    <span className={styles.subNum}>{subLabel(c)}</span>
+                    <span className={styles.subNum}>{subLabel(c)}</span>{" "}
                     {cs === "locked" ? t("chapters.map.subN", { n: subLabel(c) }) : t(`chapters.list.${c}.title`)}
                   </span>
                   <small className={styles[`st_${cs}`]}>{cs === "done" ? t("chapters.map.status.done") : cs === "current" ? t("chapters.map.status.current") : t("chapters.map.status.closed")}</small>
