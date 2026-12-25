@@ -57,6 +57,9 @@ import KingdomHenPanel from "./KingdomHenPanel";
 import { kingdomStageFor } from "./kingdomLobbyStages";
 import { kingdomTitleFont } from "./kingdomFonts";
 import { activeAudioSources, disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
+import { ParrotScheduler, askHint, type ParrotHint } from "./kingdomParrotHints";
+import { parrotState } from "./kingdomParrotState";
+import { hushParrot, speakParrot } from "./kingdomParrotVoice";
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
@@ -329,7 +332,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [error, setError] = useState<KingdomErrorCode | null>(null);
   const [roomCode, setRoomCode] = useState<string>("");
   const [hud, setHud] = useState<Hud>(HUD0);
-  const [mix, setMix] = useState<SoundSettings>(() => ({ master: 0.85, ambient: 0.6, effects: 1, spatial: true, muted: false, chat: true }));
+  const [mix, setMix] = useState<SoundSettings>(() => ({ master: 0.85, ambient: 0.6, effects: 1, spatial: true, muted: false, chat: true, parrot: true }));
   const [soundOpen, setSoundOpen] = useState(false);
   const [bugList, setBugList] = useState(false);
   /** Непрочитанные уведомления об исправленных багах: один запрос при открытии игры, без опроса. */
@@ -1088,6 +1091,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (screenRef.current !== "chapters") {
         renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality], flashes: weatherFlashesRef.current && !reduceMotionRef.current });
         renderer.signal(w, now);
+        renderer.parrots(w, now);
+        rendererRef.current = renderer;
       }
       if (now - lastHud >= 200) {
         lastHud = now;
@@ -1215,6 +1220,47 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     clientRef.current?.neckBell(op, on);
     if (op === "ask") say(t("signal.askSent"));
   };
+  // --- попугай: подсказки голосом и субтитрами ---
+  const parrotGoal = useGoalLabel(t);
+  const rendererRef = useRef<{ parrotHit(w: KingdomWorld, x: number, y: number): boolean; parrotTalk(w: KingdomWorld, until: number): void } | null>(null);
+  const schedulerRef = useRef(new ParrotScheduler());
+  const [parrotLine, setParrotLine] = useState<{ text: string; id: number } | null>(null);
+  const parrotId = useRef(0);
+  const parrotSay = useCallback((w: KingdomWorld, hint: ParrotHint) => {
+    const text = [t(`parrot.say.${hint.key}`, hint.vars), hint.dir ? t(`parrot.dir.${hint.dir}`) : ""].filter(Boolean).join(" ");
+    setParrotLine({ text, id: ++parrotId.current });
+    rendererRef.current?.parrotTalk(w, performance.now() + Math.min(6000, 1200 + text.length * 55));
+    playSfx("squawk");
+    speakParrot(text, locale);
+  }, [t, locale]);
+  const readParrot = useCallback((w: KingdomWorld) => parrotState(w, parrotGoal, (code) => t(`res.${code}`)), [parrotGoal, t]);
+  const askParrot = useCallback(() => {
+    const w = worldRef.current;
+    const now = performance.now();
+    if (!w || now - parrotAskRef.current < 4000) return;
+    parrotAskRef.current = now;
+    schedulerRef.current.asked(now);
+    parrotSay(w, askHint(readParrot(w)));
+  }, [parrotSay, readParrot]);
+  const parrotAskRef = useRef(-1e9);
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const w = worldRef.current;
+      if (!w?.me?.parrot || document.visibilityState !== "visible") return;
+      const hint = schedulerRef.current.tick(readParrot(w), performance.now());
+      if (hint) parrotSay(w, hint);
+    }, 1000);
+    return () => {
+      window.clearInterval(id);
+      hushParrot();
+    };
+  }, [parrotSay, readParrot]);
+  useEffect(() => {
+    if (!parrotLine) return;
+    const id = window.setTimeout(() => setParrotLine(null), Math.min(7000, 2200 + parrotLine.text.length * 55));
+    return () => window.clearTimeout(id);
+  }, [parrotLine]);
+
   const toggleSword = useCallback(() => {
     const w = worldRef.current;
     const c = clientRef.current;
@@ -1411,6 +1457,12 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   }, [screen, phase, recomputeKeys, applyInput, hideJoy, doSwing, toggleSword]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const world = worldRef.current;
+    const box = e.currentTarget.getBoundingClientRect();
+    if (world && rendererRef.current?.parrotHit(world, e.clientX - box.left, e.clientY - box.top)) {
+      askParrot();
+      return;
+    }
     if (joyRef.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     joyRef.current = { id: e.pointerId, bx: e.clientX, by: e.clientY };
@@ -2244,6 +2296,10 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <span>{t("sound.spatial")}</span>
             <b>{mix.spatial ? t("sound.on3") : t("sound.off3")}</b>
           </button>
+          <button type="button" className={styles.soundSwitch} role="switch" aria-checked={mix.parrot} disabled={!sound} onClick={() => { hushParrot(); changeMix({ parrot: !mix.parrot }); }}>
+            <span>{t("parrot.voiceSetting")}</span>
+            <b>{mix.parrot ? t("sound.on3") : t("sound.off3")}</b>
+          </button>
           <button type="button" className={styles.soundSwitch} role="switch" aria-checked={mix.chat} disabled={!sound} onClick={() => changeMix({ chat: !mix.chat })}>
             <span>{t("sound.chat")}</span>
             <b>{mix.chat ? t("sound.on3") : t("sound.off3")}</b>
@@ -2835,6 +2891,12 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       {hud.neck.signal > 0 && hud.neck.place ? (
         <div className={styles.signalChip} role="status">
           <Bell size={13} aria-hidden /> {t("signal.where", { place: t(`signal.zones.${hud.neck.place}`) })}
+        </div>
+      ) : null}
+
+      {parrotLine ? (
+        <div key={parrotLine.id} className={styles.parrotSay} role="status">
+          🦜 {parrotLine.text}
         </div>
       ) : null}
 

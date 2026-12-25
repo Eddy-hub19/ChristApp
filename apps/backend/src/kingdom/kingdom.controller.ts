@@ -101,6 +101,11 @@ export class KingdomController {
     return this.shop.buySpeed(this.uid(req));
   }
 
+  @Post('shop/parrot')
+  buyParrot(@Req() req: Request) {
+    return this.shop.buyParrot(this.uid(req));
+  }
+
   @Post('shop/wings')
   buyWings(@Req() req: Request) {
     return this.shop.buyWings(this.uid(req));

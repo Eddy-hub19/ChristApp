@@ -308,6 +308,8 @@ export interface Player {
   auto: boolean;
   /** Право на крылья проверяется на сервере, состояние экипировки сохраняется в комнате. */
   canUseWings: boolean;
+  /** Купленный питомец-попугай (из настроек аккаунта, не сохраняется в мире). */
+  parrot?: boolean;
   wings: boolean;
   /** Полёт: до какого момента (мс комнаты), 0 - на земле. Перезарядка: до какого момента нельзя взлетать. */
   flyUntil: number;
@@ -1948,13 +1950,17 @@ export class KingdomRoom {
   }
 
   /** Покупки магазина игрока (скорость, телосложение) и скин; вызывается при входе и после покупки. */
-  setPerks(uid: string, skin: number, speedMul: number, body: number, canUseWings = false) {
+  setPerks(uid: string, skin: number, speedMul: number, body: number, canUseWings = false, parrot = false) {
     const p = this.players[this.slotOf(uid)];
     if (!p) return;
     if (p.skin !== skin) this.dirty = true;
     p.skin = skin;
     p.speedMul = speedMul;
     p.body = body;
+    if (!!p.parrot !== parrot) {
+      p.parrot = parrot;
+      this.posDirty = true;
+    }
     if (p.chest2 && !this.canCarryTwo(p)) this.dropChest(p, p.chest2);
     this.setWingsAccess(uid, canUseWings);
   }
@@ -9409,6 +9415,6 @@ export class KingdomRoom {
 
   /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена. */
   private stance(p: Player): number {
-    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p) | (p.gear & GEAR_BELL ? 4096 : 0) | (p.bellOn ? 8192 : 0);
+    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p) | (p.gear & GEAR_BELL ? 4096 : 0) | (p.bellOn ? 8192 : 0) | (p.parrot ? 16384 : 0);
   }
 }

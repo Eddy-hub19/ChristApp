@@ -9,6 +9,7 @@ import { drawArrow, drawBoatBack, drawBoatFront, drawBow, drawShield, lowerFlank
 import { cartLamps, drawCart } from "./kingdomCart";
 import { drawChestCarried, drawChestOnGround } from "./kingdomChest";
 import { drawNeckBell } from "./kingdomNeckBell";
+import { ParrotPet, type PetAnchor } from "./kingdomParrot";
 import { chestHop, chestLid } from "./kingdomStashLogic";
 import { KingdomWeatherFx } from "./kingdomWeather";
 import { drawHallBell } from "./kingdomBell";
@@ -310,6 +311,36 @@ export class KingdomRenderer {
     // ax/ay - в экранных единицах спрайта, а k переводит пиксели канвы (SS раз больше): якорь = ax * zoom * scale
     c.drawImage(s.cv, X - s.ax * this.zoom * scale, Y - s.ay * this.zoom * scale, s.cv.width * k, s.cv.height * k);
     if (alpha < 1) c.globalAlpha = 1;
+  }
+
+  /** Где нарисованы овечки в этом кадре и их попугаи. */
+  private petAt: (PetAnchor | null)[] = [null, null];
+  private pets = [new ParrotPet(), new ParrotPet()];
+
+  /** Попугаи поверх готового кадра. */
+  parrots(world: KingdomWorld, now: number) {
+    const c = this.ctx;
+    for (let slot = 0; slot < 2; slot++) {
+      const a = this.petAt[slot];
+      const p = world.players[slot];
+      this.petAt[slot] = null;
+      if (!a || !p?.parrot || p.hp <= 0) continue;
+      c.save();
+      c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.pets[slot].draw(c, a, now, slot);
+      c.restore();
+    }
+  }
+
+  /** Нажатие по своему попугаю (css-пиксели канвы). */
+  parrotHit(world: KingdomWorld, x: number, y: number) {
+    const pet = this.pets[world.you];
+    return !!world.me?.parrot && !!pet && Math.hypot(x - pet.X, y - (pet.Y - 14 * this.zoom)) <= Math.max(24, 22 * this.zoom);
+  }
+
+  parrotTalk(world: KingdomWorld, until: number) {
+    const pet = this.pets[world.you];
+    if (pet) pet.talkUntil = until;
   }
 
   /** Сигнал колокольчика: пульсирующее золотое кольцо и стрелка у края экрана (поверх готового кадра). */
@@ -1639,6 +1670,15 @@ export class KingdomRenderer {
     const Y = ground - lift * z - air + (sitCamp ? 3 * z : sitBench ? -15 * z : 0);
     if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) return;
     const r = SHEEP_R * z * (lift && !deck ? 0.78 : seated ? 0.84 : 1);
+    if (p.parrot) {
+      let mast: PetAnchor["mast"];
+      if (deck) {
+        const nv = world.navNow;
+        const at = this.scrPt(...deckToWorld(nv.x, nv.y, nv.h, MAST_TOP.v, MAST_TOP.u));
+        mast = { X: at.X, Y: at.Y - (MAST_TOP.z - WL) * z };
+      }
+      this.petAt[p.slot] = { X, Y, r: SHEEP_R * z, moving: p.moving, mast };
+    }
     if ((!lift || deck) && (!seated || sitCamp)) {
       // в воздухе тень остаётся на земле: чуть меньше и бледнее
       if (air > 0) this.shadowAt(X, ground, r * (1 - 0.22 * (air / (26 * z))));

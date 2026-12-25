@@ -1,0 +1,1 @@
+ALTER TABLE "KingdomPerk" ADD COLUMN "parrotOwned" BOOLEAN NOT NULL DEFAULT false;
