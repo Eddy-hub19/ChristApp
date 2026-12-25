@@ -33,7 +33,7 @@ import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "
 import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
 import { CART_MAX_LEVEL, GARDEN, GARDEN_SITE, HERB, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
 import { FARM_TOOLS, type FarmTool } from "./kingdomFarm";
-import { CAMP, CHAPTERS, DIALOGS, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, TOWNHALL_SITE, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import { CAMP, CHAPTERS, DIALOGS, INTERIORS, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, TOWNHALL_SITE, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
 import { KingdomRenderer } from "./kingdomRender";
 import KingdomBugReport from "./KingdomBugReport";
 import KingdomBugList from "./KingdomBugList";
@@ -730,10 +730,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "beastDown") say(t(`toast.beastDown${n.type}`));
       else if (n.kind === "beastReset") say(t("toast.beastReset"));
       else if (n.kind === "beastPhase") say(t(n.type === 4 ? `toast.diamondPhase${n.phase}` : n.type === 3 ? `toast.guardianPhase${n.phase}` : n.type === 0 ? "toast.beastPhase0" : n.type === 2 ? "toast.beastPhaseCave" : `toast.beastPhase${n.phase}`));
-      else if (n.kind === "zoneEnter") say(t(n.zone === 2 ? "toast.sanctumEnter" : "toast.zoneEnter"));
+      else if (n.kind === "zoneEnter") say(t(n.zone === 2 ? "toast.sanctumEnter" : n.zone >= 4 ? `toast.${INTERIORS[n.zone].key}Enter` : "toast.zoneEnter"));
       else if (n.kind === "zoneExit") say(t("toast.zoneExit"));
-      else if (n.kind === "sectionOpen") say(t("toast.sectionOpen"));
-      else if (n.kind === "pointSeen") say(t(`interior.${n.zone === 2 ? "sanctum" : n.zone === 1 ? "temple" : "mine"}.point${n.point}`));
+      else if (n.kind === "storyWave") {
+        const k = `interior.${INTERIORS[n.zone].key}.wave${n.round}`;
+        if (t.has(k)) say(t(k));
+      } else if (n.kind === "sectionOpen") say(t("toast.sectionOpen"));
+      else if (n.kind === "pointSeen") say(t(`interior.${n.zone >= 4 ? INTERIORS[n.zone].key : n.zone === 2 ? "sanctum" : n.zone === 1 ? "temple" : "mine"}.point${n.point}`));
       else if (n.kind === "mineOpened") say(t("toast.mineOpened"));
       else if (n.kind === "keyFound") say(t(n.mine ? "secret.keyFound" : "secret.keyFoundPartner", { name: t(n.bit === 1 ? "secret.keyTree" : n.bit === 2 ? "secret.keyRiver" : "secret.keyStone") }));
       else if (n.kind === "gatePut") say(t("secret.inserted"));
@@ -1428,7 +1431,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const chapterDef = chapterDefOf(hud.chapter);
   const campaignDone = hud.chapter > campaign.end;
   const goalLabel = useGoalLabel(t);
-  const goalKey = (g: GoalDef) => (g.kind === "ms" ? `ms${g.id}` : g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind === "depot" ? `depot${g.code}` : g.kind === "ship" ? `ship${g.stage}` : g.kind === "hold" ? `hold${g.code}` : g.kind === "explore" && g.zone === 3 ? "explore3" : g.kind);
+  const goalKey = (g: GoalDef) => (g.kind === "ms" ? `ms${g.id}` : g.kind === "zp" ? `zp${g.zone}_${g.points[0]}` : g.kind === "templeStage" ? `templeStage${g.section}` : g.kind === "gather" ? `gather${g.res}` : g.kind === "stat" ? `stat_${g.key}` : g.kind === "beast" ? `beast${g.id}` : g.kind === "fort" ? `fort${g.bit}` : g.kind === "have" ? `have_${g.res}` : g.kind === "deliver" ? `deliver${g.res}` : g.kind === "clue" && g.id >= 20 ? `clue${g.id}` : g.kind === "depot" ? `depot${g.code}` : g.kind === "ship" ? `ship${g.stage}` : g.kind === "hold" ? `hold${g.code}` : g.kind === "explore" && g.zone === 3 ? "explore3" : g.kind);
   /** Подсказка постройки ратуши особая: её строят у площадки через панель, а не доставкой. */
   const hintKey = (g: GoalDef) => (g.kind === "build" && STORE_BUILT.includes(SITES[g.site].type) ? `build_${SITES[g.site].type}` : goalKey(g));
   const firstOpen = chapterDef ? chapterDef.goals.findIndex((_, i) => !hud.goals[i]?.done) : -1;

@@ -15,6 +15,21 @@
  * в первую главу нового блока: старые королевства не сбрасываются, награды за пройденные главы не выдаются повторно.
  */
 import { BLOCK2_CHAPTERS } from './kingdom.block2';
+import { BLOCK3_CHAPTERS } from './kingdom.block3';
+import { BLOCK4_CHAPTERS } from './kingdom.block4';
+import { BLOCK5_CHAPTERS } from './kingdom.block5';
+import { BLOCK6_CHAPTERS } from './kingdom.block6';
+import { BLOCK7_CHAPTERS } from './kingdom.block7';
+import { BLOCK8_CHAPTERS } from './kingdom.block8';
+import { BLOCK9_CHAPTERS } from './kingdom.block9';
+import { BLOCK10_CHAPTERS } from './kingdom.block10';
+import { BLOCK11_CHAPTERS } from './kingdom.block11';
+import { BLOCK12_CHAPTERS } from './kingdom.block12';
+import { BLOCK13_CHAPTERS } from './kingdom.block13';
+import { BLOCK14_CHAPTERS } from './kingdom.block14';
+import { BLOCK15_CHAPTERS } from './kingdom.block15';
+import { BLOCK16_CHAPTERS } from './kingdom.block16';
+import { BLOCK17_CHAPTERS } from './kingdom.block17';
 import { CHAPTERS, type ChapterDef } from './kingdom.config';
 
 export interface CampaignBlock {
@@ -72,6 +87,36 @@ export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [
   { id: 1, first: 1, last: CHAPTERS.length, chapters: CHAPTERS, contentReady: true },
   // Блок 2 (глава 10 «За горизонтом», главы 31-40): опубликован для всех. Открывается после 30-й главы; старые сохранения 30/30 продолжаются сами.
   { id: 2, first: CHAPTERS.length + 1, last: CHAPTERS.length + BLOCK2_CHAPTERS.length, chapters: BLOCK2_CHAPTERS, contentReady: true },
+  // Блок 3 (глава 11 «Кораблекрушение», главы 41-50).
+  { id: 3, first: CHAPTERS.length + BLOCK2_CHAPTERS.length + 1, last: CHAPTERS.length + BLOCK2_CHAPTERS.length + BLOCK3_CHAPTERS.length, chapters: BLOCK3_CHAPTERS, contentReady: true },
+  // Блок 4 (глава 12 «Королевство кроликов», главы 51-60).
+  { id: 4, first: 51, last: 60, chapters: BLOCK4_CHAPTERS, contentReady: true },
+  // Блок 5 (глава 13 «Проклятые болота», главы 61-70).
+  { id: 5, first: 61, last: 70, chapters: BLOCK5_CHAPTERS, contentReady: true },
+  // Блок 6 (глава 14 «Хранитель болот», главы 71-80).
+  { id: 6, first: 71, last: 80, chapters: BLOCK6_CHAPTERS, contentReady: true },
+  // Блок 7 (глава 15 «Затонувший город», главы 81-90).
+  { id: 7, first: 81, last: 90, chapters: BLOCK7_CHAPTERS, contentReady: true },
+  // Блок 8 (глава 16 «Пустыня миражей», главы 91-100).
+  { id: 8, first: 91, last: 100, chapters: BLOCK8_CHAPTERS, contentReady: true },
+  // Блок 9 (глава 17 «Гробница Золотого Руна», главы 101-110).
+  { id: 9, first: 101, last: 110, chapters: BLOCK9_CHAPTERS, contentReady: true },
+  // Блок 10 (глава 18 «Ледяные горы», главы 111-120).
+  { id: 10, first: 111, last: 120, chapters: BLOCK10_CHAPTERS, contentReady: true },
+  // Блок 11 (глава 19 «Вулканическая кузница», главы 121-130).
+  { id: 11, first: 121, last: 130, chapters: BLOCK11_CHAPTERS, contentReady: true },
+  // Блок 12 (глава 20 «Небесный архипелаг», главы 131-140).
+  { id: 12, first: 131, last: 140, chapters: BLOCK12_CHAPTERS, contentReady: true },
+  // Блок 13 (глава 21 «Лес духов», главы 141-150).
+  { id: 13, first: 141, last: 150, chapters: BLOCK13_CHAPTERS, contentReady: true },
+  // Блок 14 (глава 22 «Город часовщиков», главы 151-160).
+  { id: 14, first: 151, last: 160, chapters: BLOCK14_CHAPTERS, contentReady: true },
+  // Блок 15 (глава 23 «Звёздная обсерватория», главы 161-170).
+  { id: 15, first: 161, last: 170, chapters: BLOCK15_CHAPTERS, contentReady: true },
+  // Блок 16 (глава 24 «Крепость Тёмного Короля», главы 171-180).
+  { id: 16, first: 171, last: 180, chapters: BLOCK16_CHAPTERS, contentReady: true },
+  // Блок 17 (глава 25 «Рассвет», главы 181-190).
+  { id: 17, first: 181, last: 190, chapters: BLOCK17_CHAPTERS, contentReady: true },
 ];
 export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(CAMPAIGN_BLOCKS);
 

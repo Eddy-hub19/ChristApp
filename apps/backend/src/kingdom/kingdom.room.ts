@@ -117,6 +117,7 @@ import {
   HEN_GIVE_MAX,
   type HenRes,
   INTERIORS,
+  ISLE,
   CAVE_MOB,
   CAVE_BEAR,
   STORE_BUILT,
@@ -184,6 +185,8 @@ import {
   type SiteDef,
 } from './kingdom.config';
 import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
+import { STORY_TALK } from './kingdom.talk';
+import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
 import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, shipDeckLocal, shipDeckRects, deckToWorld, worldToDeck, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
@@ -2273,6 +2276,12 @@ export class KingdomRoom {
     }
     this.navLive = active || wasActive;
     if (this.chapter >= 38) this.ex.onShip(this.nav.x, this.nav.y, this.nav.moored, this.nav.docking);
+    if (this.chapter >= ISLE.first && this.chapter <= ISLE.last && !this.nav.moored && !this.nav.docking && !this.ex.has(ISLE.storm)) {
+      // шторм: корабль выходит из порта и разбивается о риф; сам он возвращается к причалу, а королевство оказывается на острове (stepIsle)
+      this.ex.set(ISLE.storm);
+      this.releaseHelm();
+      this.nav.homeNow();
+    }
   }
   private navLive = false;
 
@@ -6031,6 +6040,7 @@ export class KingdomRoom {
     if (m.kind === 2) return ANCIENT.guards.golem.radius;
     if (m.kind === 3) return ANCIENT.guards.sentinel.radius;
     if (m.kind === 6) return DIAMOND_GUARDIAN.crystal.radius;
+    if (m.maxHp >= BIG_HP && m.x >= ISLE.x) return 36;
     return m.kind === 1 ? CAVE_MOB.bat.radius : CAVE_MOB.rat.radius;
   }
 
@@ -6070,6 +6080,7 @@ export class KingdomRoom {
     const def = INTERIORS[zone];
     if (op === 'exit') {
       if (p.cart || p.boat) return 'locked';
+      if (storyOfZone(zone) && this.chapter >= storyOfZone(zone)!.from && this.chapter <= storyOfZone(zone)!.to) return 'locked';
       const X = def.exit;
       if (Math.hypot(p.x - X.x, p.y - X.y) > X.r + def.reach) return 'far';
       p.x = def.entrance.out.x + (this.slotIndex(p) === 0 ? -22 : 22);
@@ -6088,6 +6099,11 @@ export class KingdomRoom {
       if (!this.zoneOpen(zone, pt.section)) return 'locked';
       if (Math.hypot(p.x - pt.x, p.y - pt.y) > pt.r + def.reach) return 'far';
       if ((this.zones[zone][1] >> id) & 1) return 'ok';
+      const rule = storyOfZone(zone);
+      if (rule) {
+        const gate = this.inspectStory(rule, id);
+        if (gate !== 'ok') return gate;
+      }
       if (zone === SECRET.sanctum && pt.kind === 'chest') {
         const claimed = this.claimSecret();
         if (claimed !== 'ok') return claimed;
@@ -6109,6 +6125,7 @@ export class KingdomRoom {
       this.dirty = true;
       this.emit('Zp', zone, id);
       if (zone === 3) this.ex.onArchivePoint(pt.kind);
+      if (storyOfZone(zone)) this.onStoryPoint(storyOfZone(zone)!, id);
       if (def.sections.some((s) => s.gates?.some((g) => g.point === id))) this.refreshWalk();
       const seen = this.zones[zone][1];
       for (const s of def.sections) {
@@ -6132,13 +6149,174 @@ export class KingdomRoom {
     return true;
   }
 
+  // ---------------------------------------------------------------- сюжетные зоны блоков 3+ (kingdom.story.ts)
+
+  private storyStart = new Map<string, number>();
+  private storyWave = 0;
+  private storyMax = 0;
+  private storyAt = 0;
+
+  private zoneSeen(zone: number, id: number): boolean {
+    return (((this.zones[zone]?.[1] ?? 0) >> id) & 1) === 1;
+  }
+
+  /** Живые противники сюжетных зон (всё, что правее границы обычных зон). */
+  private storyMobs(): CaveMob[] {
+    return this.cave.filter((m) => m.x >= ISLE.x && m.kind === 0);
+  }
+
+  /** Правила точек: порядок (ошибка гасит всю последовательность), «после победы», «после другой точки». */
+  private inspectStory(rule: StoryZone, id: number): UseResult {
+    for (const { seq, limit } of rule.orders ?? []) {
+      const at = seq.indexOf(id);
+      if (at < 0) continue;
+      const key = `${rule.zone}:${seq[0]}`;
+      if (at === 0) this.storyStart.set(key, this.time);
+      const late = at > 0 && limit !== undefined && this.time - (this.storyStart.get(key) ?? 0) > limit;
+      if (at > 0 && (late || !this.zoneSeen(rule.zone, seq[at - 1]))) {
+        let clear = 0;
+        for (const b of seq) if (this.zoneSeen(rule.zone, b)) clear |= 1 << b;
+        this.zones[rule.zone][1] &= ~clear;
+        this.dirty = true;
+        this.emit('Zr', rule.zone, clear);
+        return 'locked';
+      }
+    }
+    const need = rule.after?.[id];
+    if (need !== undefined && (!this.zoneSeen(rule.zone, need) || this.storyWave > 0 || this.storyMobs().length > 0)) return 'guard';
+    const prior = rule.needs?.[id];
+    if (prior !== undefined && !this.zoneSeen(rule.zone, prior)) return 'locked';
+    return 'ok';
+  }
+
+  /** Точка осмотрена: волны и диалоги. */
+  private onStoryPoint(rule: StoryZone, id: number) {
+    const w = rule.waves?.[id];
+    if (w) {
+      this.storyWave = 1;
+      this.storyMax = w.plan ? w.plan.length : w.rounds;
+      this.storyAt = w.at;
+      this.spawnStoryWave(rule, w);
+    }
+    const talk = STORY_TALK[rule.zone]?.[id];
+    if (talk !== undefined) this.fireStory(talk);
+  }
+
+  private spawnStoryWave(rule: StoryZone, w: WaveRule) {
+    const pt = INTERIORS[rule.zone].points[w.at];
+    const round = w.plan?.[this.storyWave - 1];
+    const n = round ? (this.solo ? round.nSolo : round.n) : this.solo ? w.nSolo : w.n;
+    const hp = Math.max(1, Math.ceil((round ? round.hp : rule.mob.hp) * (this.solo && !(round && round.hp >= BIG_HP) ? CAVE_MOB.hpSolo : this.solo ? 0.7 : 1)));
+    this.emit('Zq', rule.zone, this.storyWave, this.storyMax);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + this.storyWave;
+      const x = pt.x + Math.cos(a) * 112;
+      const y = pt.y + Math.sin(a) * 100;
+      this.cave.push({ id: this.nextCaveId++, slot: -5, kind: 0, x, y, hx: x, hy: y, hp, maxHp: hp, atkAt: this.time + 1100, face: 0, mode: 0, until: 0, tx: x, ty: y });
+    }
+    this.dirty = true;
+  }
+
+  /** Куда сюжет переносит игрока сейчас (-1 - никуда). */
+  private storyTarget(): StoryZone | undefined {
+    const rule = storyOfChapter(this.chapter);
+    if (!rule) return undefined;
+    if (rule.gate !== undefined && !this.ex.has(rule.gate)) return undefined;
+    return rule;
+  }
+
+  /** Сюжетные зоны: перенос по главам (шторм, спасение), выход после последней главы, волны и противники. */
+  private stepZoneStory(dt: number, T: number) {
+    const target = this.storyTarget();
+    for (const p of this.players) {
+      if (!p.online || p.deadUntil > 0) continue;
+      const z = interiorAt(p.x, p.y);
+      if (target && z !== target.zone) {
+        const def = INTERIORS[target.zone];
+        this.standUp(p);
+        this.cancelFish(p, 0);
+        p.boat = 0;
+        p.deck = false;
+        p.guard = false;
+        p.pw = 0;
+        p.x = def.spawn.x + (this.slotIndex(p) === 0 ? -16 : 16);
+        p.y = def.spawn.y;
+        this.dirty = true;
+        this.posDirty = true;
+        this.emit('Zi', this.slotIndex(p), target.zone, 1);
+        const talk = STORY_TALK[target.zone]?.[-1];
+        if (talk !== undefined) this.fireStory(talk);
+      } else if (!target && z >= 4 && storyOfZone(z) && storyOfZone(z)!.to < this.chapter) {
+        const def = INTERIORS[z];
+        p.x = def.entrance.out.x + (this.slotIndex(p) === 0 ? -22 : 22);
+        p.y = def.entrance.out.y;
+        this.dirty = true;
+        this.posDirty = true;
+        this.emit('Zi', this.slotIndex(p), z, 0);
+      }
+    }
+    const rule = target;
+    const here = rule ? this.players.filter((p) => p.online && p.deadUntil <= 0 && interiorAt(p.x, p.y) === rule.zone) : [];
+    const mobs = this.storyMobs();
+    if (!rule || here.length === 0) {
+      if (mobs.length) {
+        this.cave = this.cave.filter((m) => m.x < ISLE.x);
+        this.dirty = true;
+      }
+      this.storyWave = 0;
+      return;
+    }
+    if (this.storyWave > 0 && mobs.length === 0) {
+      const w = rule.waves?.[this.storyAt];
+      if (w && this.storyWave < this.storyMax) {
+        this.storyWave++;
+        this.spawnStoryWave(rule, w);
+      } else {
+        this.storyWave = 0;
+        this.emit('Zw', rule.zone);
+      }
+    }
+    for (const m of mobs) {
+      const big = m.maxHp >= BIG_HP;
+      const C = big ? { ...rule.mob, dmg: rule.mob.dmg + 1, biteRange: rule.mob.biteRange + 18, biteMs: rule.mob.biteMs + 300, speed: rule.mob.speed * 0.78 } : rule.mob;
+      const step = (C.speed * dt) / 1000;
+      let tgt: Player | null = null;
+      let td: number = C.aggro;
+      for (const p of here) {
+        const d = Math.hypot(p.x - m.x, p.y - m.y);
+        if (d < td && Math.hypot(p.x - m.hx, p.y - m.hy) <= C.leash) {
+          td = d;
+          tgt = p;
+        }
+      }
+      const go = (x: number, y: number, st: number) => {
+        const d = Math.hypot(x - m.x, y - m.y) || 1;
+        [m.x, m.y] = moveWithin(this.walk, m.x, m.y, m.x + ((x - m.x) / d) * Math.min(st, d), m.y + ((y - m.y) / d) * Math.min(st, d));
+        m.face = Math.atan2(y - m.y, x - m.x);
+      };
+      if (!tgt) {
+        if (Math.hypot(m.hx - m.x, m.hy - m.y) > 6) go(m.hx, m.hy, step * 0.7);
+        continue;
+      }
+      const reach = C.biteRange + KINGDOM.player.radius * 0.5;
+      if (td > reach * 0.8) go(tgt.x, tgt.y, step);
+      else m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
+      if (td <= reach && T >= m.atkAt) {
+        m.atkAt = T + C.biteMs;
+        this.emit('Ch', m.id);
+        this.hurtPlayer(tgt, C.dmg, T, m.x, m.y);
+      }
+    }
+  }
+
   /** Игрок на контрольной точке/в зоне: триггеры участков, противники шахты (только пока в зоне есть игрок). */
   private stepInterior(dt: number, T: number) {
+    this.stepZoneStory(dt, T);
     const inside = this.players.filter((p) => p.online && interiorAt(p.x, p.y) >= 0);
     this.stepTemple(dt, T, inside.filter((p) => interiorAt(p.x, p.y) === TEMPLE_ZONE));
     if (inside.length === 0) {
-      if (this.cave.some((m) => m.kind < 2)) {
-        this.cave = this.cave.filter((m) => m.kind >= 2);
+      if (this.cave.some((m) => m.kind < 2 && m.x < ISLE.x)) {
+        this.cave = this.cave.filter((m) => m.kind >= 2 || m.x >= ISLE.x);
         this.dirty = true;
       }
       return;
@@ -6153,7 +6331,7 @@ export class KingdomRoom {
     }
     const mine = inside.filter((p) => interiorAt(p.x, p.y) === 0);
     if (mine.length) this.stepCave(dt, T, mine);
-    else if (this.cave.some((m) => m.kind < 2)) this.cave = this.cave.filter((m) => m.kind >= 2);
+    else if (this.cave.some((m) => m.kind < 2 && m.x < ISLE.x)) this.cave = this.cave.filter((m) => m.kind >= 2 || m.x >= ISLE.x);
   }
 
   private inspectTemple(p: Player, id: number): UseResult {
@@ -6238,8 +6416,8 @@ export class KingdomRoom {
   /** Пещерные противники: рождаются на открытых участках, пока медведь жив; крыса бежит и кусает, летучая мышь пикирует и отлетает. */
   private stepCave(dt: number, T: number, inside: Player[]) {
     if (this.beasts & 4 || this.chapter !== GOLD.chapter) {
-      if (this.cave.some((m) => m.kind < 2)) {
-        this.cave = this.cave.filter((m) => m.kind >= 2);
+      if (this.cave.some((m) => m.kind < 2 && m.x < ISLE.x)) {
+        this.cave = this.cave.filter((m) => m.kind >= 2 || m.x >= ISLE.x);
         this.dirty = true;
       }
       return;
@@ -6253,7 +6431,7 @@ export class KingdomRoom {
       this.dirty = true;
     });
     for (const m of this.cave) {
-      if (m.kind >= 2) continue;
+      if (m.kind >= 2 || m.x >= ISLE.x) continue;
       const D = m.kind === 1 ? CAVE_MOB.bat : CAVE_MOB.rat;
       const step = (D.speed * dt) / 1000;
       let tgt: Player | null = null;
@@ -6344,7 +6522,7 @@ export class KingdomRoom {
 
   /** Пещерный медведь побеждён: шахта открыта для добычи (однократно: флаг зверя + идемпотентный `setMineOpen`), противники уходят, диалог путешественника. */
   private caveBearDown() {
-    this.cave = this.cave.filter((m) => m.kind >= 2);
+    this.cave = this.cave.filter((m) => m.kind >= 2 || m.x >= ISLE.x);
     this.setMineOpen(true);
     this.fireStory(DIALOG_BEAR_DOWN);
     this.emit('Zb', 0);
@@ -8682,6 +8860,8 @@ export class KingdomRoom {
         return this.upgradesExhausted() ? this.goalNeed(g) : this.stats.upg;
       case 'ms':
         return this.ex.has(g.id) ? 1 : 0;
+      case 'zp':
+        return g.points.filter((i) => ((this.zones[g.zone]?.[1] ?? 0) >> i) & 1).length;
       case 'depot':
         return Math.min(this.yard.depotOf(g.code), this.goalNeed(g));
       case 'job':
@@ -8824,6 +9004,8 @@ export class KingdomRoom {
       case 'repair':
       case 'tablets':
         return g.need;
+      case 'zp':
+        return g.points.length;
       case 'ruins':
         return ANCIENT.points.length;
       case 'riddles':

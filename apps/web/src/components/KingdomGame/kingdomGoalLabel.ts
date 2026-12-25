@@ -13,6 +13,7 @@ export function useGoalLabel(t: T) {
       if (g.kind === "tool") return t("goal.tool", { name: t(`tool.${TOOL_KEYS[g.tool]}`), n: g.level });
       if (g.kind === "stat") return t(`goal.stat_${g.key}`);
       if (g.kind === "ms") return t(`goal.ms${g.id}`);
+      if (g.kind === "zp") return t(`goal.zp${g.zone}_${g.points[0]}`);
       if (g.kind === "templeStage") return t(`goal.templeStage${g.section}`);
       if (g.kind === "beast") return t(`goal.beast${g.id}`);
       if (g.kind === "fort") return t(`goal.fort${g.bit}`);

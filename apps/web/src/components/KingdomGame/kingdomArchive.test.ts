@@ -124,4 +124,19 @@ describe("тайный архив (глава 31)", () => {
     }
     expect(temple.sections.length).toBeGreaterThan(ARCHIVE.sections.length);
   });
+
+  it.each([4, 5, 6])("сюжетная зона %i рисуется в каждой точке при закрытых и открытых участках", (zone) => {
+    const def = INTERIORS[zone];
+    const room = start();
+    room["setChapter"](def.chapter);
+    for (const open of [1, (1 << def.sections.length) - 1]) {
+      for (const pt of def.points) {
+        at(room, "a", pt);
+        const world = new KingdomWorld(welcomeOf(room, "a"), 0);
+        world.zones[zone] = [open, open === 1 ? 0 : (1 << def.points.length) - 1];
+        expect(world.myZone).toBe(zone);
+        expect(() => draw(world), `${def.key}, точка ${pt.id}`).not.toThrow();
+      }
+    }
+  });
 });

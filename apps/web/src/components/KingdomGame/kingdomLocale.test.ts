@@ -87,6 +87,8 @@ function visibleKeys(): string[] {
     ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => `bay.ship.stages.${i}`),
     ...["hint", "put", "putOne", "stock", "empty", "cap", "take", "bag"].map((k) => `bay.depot.${k}`));
   for (const k of TOOL_KEYS) keys.push(`tool.${k}`);
+  // сюжетные зоны блоков 3+: сообщение при входе (KingdomGame: toast.<key>Enter)
+  for (const d of INTERIORS) if (d.id >= 4) keys.push(`toast.${d.key}Enter`);
   for (const d of INTERIORS) {
     for (const p of d.points) keys.push(`interior.${d.key}.point${p.id}`);
     for (const s of d.sections) keys.push(`interior.${d.key}.section${s.id}`);

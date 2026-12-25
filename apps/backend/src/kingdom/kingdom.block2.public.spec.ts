@@ -44,12 +44,12 @@ describe('блок 2 опубликован для всех', () => {
     expect(endForSaved(PRODUCTION_CAMPAIGN, 31, T0)).toBe(40);
   });
 
-  it('последовательность сохранена: на 29-й главе блок 2 закрыт, главы после 40 не открываются', () => {
+  it('последовательность сохранена: на 29-й главе блок 2 закрыт, главы после 50 не открываются', () => {
     const r = online(KingdomRoom.restore({ ...base().serialize(), chapter: 29 }, () => 0.1, { registry: PRODUCTION_CAMPAIGN, now: () => T0 }));
     expect(r.campaignInfo().end).toBe(30);
     expect(r.campaignInfo().blocks).toHaveLength(1);
     const end = KingdomRoom.restore({ ...base().serialize(), chapter: 41 }, () => 0.1, { registry: PRODUCTION_CAMPAIGN, now: () => T0 });
-    expect(end.campaignInfo().end).toBe(40);
+    expect(end.campaignInfo().end).toBe(50);
     expect(end.chapter).toBe(41);
   });
 

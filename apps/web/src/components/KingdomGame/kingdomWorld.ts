@@ -83,6 +83,7 @@ import {
   insideRects,
   moveFlying,
   INTERIORS,
+  STORY_RANGES,
   TEMPLE_ZONE,
   TEMPLE_WARD_FIRST,
   TEMPLE_CROWN_POINT,
@@ -863,6 +864,7 @@ export type Note = { kind: "bell"; name: string } | { kind: "died"; slot: number
   | { kind: "sectionOpen"; zone: number; section: number }
   | { kind: "pointSeen"; zone: number; point: number }
   | { kind: "mineOpened" }
+  | { kind: "storyWave"; zone: number; round: number }
   | { kind: "keyFound"; bit: number; mine: boolean }
   | { kind: "gateLook" }
   | { kind: "gatePut"; bit: number }
@@ -1774,6 +1776,11 @@ export class KingdomWorld {
       const d = this.hasMs(g.id) ? 1 : 0;
       return { have: d, need: 1, done: !!d };
     }
+    if (g.kind === "zp") {
+      const seen = this.zones[g.zone]?.[1] ?? 0;
+      const have = g.points.filter((i) => (seen >> i) & 1).length;
+      return { have, need: g.points.length, done: have >= g.points.length };
+    }
     if (g.kind === "ship") {
       const have = Math.min(this.ship.stage, g.stage);
       return { have, need: g.stage, done: have >= g.stage };
@@ -2574,6 +2581,8 @@ export class KingdomWorld {
     const p = this.me;
     if (!p || p.hp <= 0 || p.boat) return null;
     const here = interiorAt(p.x, p.y);
+    const range = STORY_RANGES[here];
+    const stranded = !!range && this.chapter >= range[0] && this.chapter <= range[1];
     if (!p.cart && !p.flying) {
       // вход в зону: снаружи или (тайный архив) из зоны-родителя
       for (const d of INTERIORS) {
@@ -2591,7 +2600,7 @@ export class KingdomWorld {
       if (pt.kind === "armor" && p.templeArmor) continue;
       if (Math.hypot(p.x - pt.x, p.y - pt.y) <= pt.r + def.reach) return { kind: "inspect", zone: here, point: pt.id };
     }
-    if (Math.hypot(p.x - def.exit.x, p.y - def.exit.y) <= def.exit.r + def.reach) return { kind: "exit", zone: here, point: -1 };
+    if (!stranded && Math.hypot(p.x - def.exit.x, p.y - def.exit.y) <= def.exit.r + def.reach) return { kind: "exit", zone: here, point: -1 };
     return null;
   }
 
@@ -3519,6 +3528,15 @@ export class KingdomWorld {
         }
         break;
       }
+      case "Zr": {
+        // ошибка в порядке маяков: огни гаснут
+        const zone = e[1] as number;
+        if (this.zones[zone]) this.zones[zone][1] &= ~(e[2] as number);
+        break;
+      }
+      case "Zq":
+        this.onNote?.({ kind: "storyWave", zone: e[1] as number, round: e[2] as number });
+        break;
       case "Zb":
         this.onNote?.({ kind: "mineOpened" });
         break;
