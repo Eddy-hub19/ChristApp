@@ -47,7 +47,14 @@ const GOLD_DK = "#a67c2e";
 /** Фонари последнего кадра (ближний первым): для ночного света у рендера. Массив переиспользуется. */
 export const cartLamps: Point[] = [];
 
-const bags: { X: number; Y: number; h: number }[] = [];
+const bags: { X: number; Y: number; kind: "stone" | "iron" | "sack" }[] = [];
+
+/** Сколько чего в кузове: брёвна (w), камни (s), железо (i), остальное. */
+export function cartLoad(cargo: string) {
+  const load = { wood: 0, stone: 0, iron: 0, rest: 0 };
+  for (const c of cargo) load[c === "w" ? "wood" : c === "s" ? "stone" : c === "i" ? "iron" : "rest"]++;
+  return load;
+}
 
 export function drawCart(
   ctx: CanvasRenderingContext2D,
@@ -264,24 +271,61 @@ export function drawCart(
   board(sides[0]);
   board(sides[1]);
 
-  // мешки: до трёх - в ряд как раньше, дальше сеткой по палубе (внутри кузова)
-  const n = Math.ceil(cart.cargo.length / 10);
+  // груз по видам: брёвна, камни, железо; всё остальное - в мешках
   const baseH = 20 + (top - 26) * 0.55;
-  bags.length = 0;
-  for (let i = 0; i < n; i++) {
-    const col = n <= 3 ? 0 : Math.floor(i / 3);
-    const row = n <= 3 ? i : i % 3;
-    const p = point(13 - col * 12.5, (row - 1) * (n <= 3 ? 8 : 9.5), baseH + (i % 2) * 3);
-    bags.push({ X: p.X, Y: p.Y, h: 0 });
+  const { wood, stone, iron, rest } = cartLoad(cart.cargo);
+  // брёвна лежат вдоль кузова: по три в ряд, ряды друг на друге
+  const logs = Math.min(9, Math.ceil(wood / 6));
+  for (let layer = 0; layer * 3 < logs; layer++) {
+    const row = Array.from({ length: Math.min(3, logs - layer * 3) }, (_, k) => (k - 1) * 9.5 + (layer % 2) * 2.5);
+    const h = baseH - 4 + layer * 6;
+    row.sort((a, b) => point(0, a, h).Y - point(0, b, h).Y);
+    for (const v of row) {
+      const back = point(-hu + 5, v, h);
+      const front = point(hu - 5, v, h);
+      line(back, front, "#3f2616", 8);
+      line(back, front, "#9a6a3e", 6);
+      line(point(-hu + 8, v, h + 1.6), point(hu - 8, v, h + 1.6), "#bd8a55", 1.4);
+      // спил с годовыми кольцами - на ближнем к зрителю торце
+      const end = front.Y >= back.Y ? front : back;
+      dot(end, 3.8, "#3f2616");
+      dot(end, 3, "#e3bd84");
+      dot(end, 1.7, "#a9774a");
+      dot(end, 0.8, "#e3bd84");
+    }
   }
+  // камни, железо и мешки ставятся рядами поверх брёвен
+  const goods = [
+    ...Array<"stone">(Math.ceil(stone / 10)).fill("stone"),
+    ...Array<"iron">(Math.ceil(iron / 10)).fill("iron"),
+    ...Array<"sack">(Math.ceil(rest / 10)).fill("sack"),
+  ].slice(0, 9);
+  const lift = baseH + Math.ceil(logs / 3) * 5;
+  bags.length = 0;
+  goods.forEach((kind, i) => {
+    const col = goods.length <= 3 ? 0 : Math.floor(i / 3);
+    const row = goods.length <= 3 ? i : i % 3;
+    const p = point(13 - col * 12.5, (row - 1) * (goods.length <= 3 ? 8 : 9.5), lift + (i % 2) * 3);
+    bags.push({ X: p.X, Y: p.Y, kind });
+  });
   bags.sort((a, b) => a.Y - b.Y);
   for (const bag of bags) {
-    ctx.fillStyle = "#c7ac70";
-    ctx.beginPath();
-    ctx.ellipse(bag.X, bag.Y, 5 * zoom, 6 * zoom, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#745133";
-    ctx.fillRect(bag.X - 2 * zoom, bag.Y - 5 * zoom, 4 * zoom, 1.5 * zoom);
+    const at = (dx: number, dy: number): Point => ({ X: bag.X + dx * zoom, Y: bag.Y + dy * zoom });
+    if (bag.kind === "stone") {
+      path([at(-6, 2), at(-4, -4), at(1, -6), at(6, -2), at(5, 3), at(-1, 5)], "#8d93a0", null);
+      path([at(-4, -4), at(1, -6), at(6, -2), at(0, -1)], "#b4bac6", null);
+    } else if (bag.kind === "iron") {
+      path([at(-6, -1), at(-3, -4), at(6, -4), at(4, -1)], "#c3ccda", null);
+      path([at(-6, -1), at(4, -1), at(4, 3), at(-6, 3)], "#6f7a8c", null);
+      path([at(4, -1), at(6, -4), at(6, 0), at(4, 3)], "#515a69", null);
+    } else {
+      ctx.fillStyle = "#c7ac70";
+      ctx.beginPath();
+      ctx.ellipse(bag.X, bag.Y, 5 * zoom, 6 * zoom, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#745133";
+      ctx.fillRect(bag.X - 2 * zoom, bag.Y - 5 * zoom, 4 * zoom, 1.5 * zoom);
+    }
   }
   drawPassenger(20 + rock + (top - 26) * 0.4);
   board(sides[2]);
