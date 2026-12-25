@@ -1511,7 +1511,7 @@ export function ancientPieces(): Piece[] {
   const cols: [number, number, number, boolean][] = [
     [4795, 1612, 66, false], [4865, 1612, 58, true], [4790, 1660, 62, false], [4880, 1664, 44, true], [4772, 1560, 70, false], [4888, 1556, 52, true],
     [4572, 1640, 60, false], [4574, 1730, 46, true], [4786, 1700, 68, false], [4650, 1620, 40, true], [4720, 1800, 56, false], [4620, 1852, 64, false],
-    [5000, 1810, 60, true], [5150, 1700, 66, false], [5148, 1650, 50, true], [4985, 1980, 58, false], [4710, 1380, 62, false], [4950, 1385, 62, true], [4730, 1450, 48, true], [4930, 1452, 56, false],
+    [5000, 1810, 60, true], [5148, 1650, 50, true], [4985, 1980, 58, false], [4710, 1380, 62, false], [4950, 1385, 62, true], [4730, 1450, 48, true], [4930, 1452, 56, false],
     [4540, 1980, 52, true], [4830, 1900, 64, false], [5060, 1900, 46, true],
   ];
   const raster = (piece: Piece, bounds: NonNullable<Piece["raster"]>, sway = false): Piece => ({ ...piece, raster: bounds, sway });
