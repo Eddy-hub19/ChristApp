@@ -191,7 +191,25 @@ const CH19: StoryZone = {
   mob: golem,
 };
 
-export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17, CH18, CH19];
+const harpy: StoryMob = { hp: 6, speed: 135, aggro: 320, leash: 640, biteRange: 28, biteMs: 850, dmg: 1 };
+
+/** Глава 20 «Небесный архипелаг»: два рычага ветра (3, 4), стелы ветров (8, 6, 7), гарпии (9; 24), лампы (12, 13), прыжки по облакам (18-20), маяки (21-23), Король Бурь (27). */
+const CH20: StoryZone = {
+  zone: 13,
+  from: 131,
+  to: 140,
+  waves: {
+    9: { at: 9, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 5 }, { n: 5, nSolo: 3, hp: 6 }] },
+    24: { at: 24, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 5, nSolo: 3, hp: 6 }, { n: 6, nSolo: 3, hp: 7 }, { n: 8, nSolo: 4, hp: 7 }] },
+    27: { at: 27, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 6, nSolo: 3, hp: 8 }, { n: 1, nSolo: 1, hp: 70 }] },
+  },
+  after: { 10: 9, 25: 24, 28: 27 },
+  needs: { 5: 4, 11: 10, 14: 13, 16: 15, 17: 16, 26: 25, 29: 28 },
+  orders: [{ seq: [3, 4], limit: 5000 }, { seq: [8, 6, 7] }, { seq: [12, 13] }, { seq: [18, 19, 20], limit: 7000 }, { seq: [23, 22, 21], limit: 9000 }],
+  mob: harpy,
+};
+
+export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17, CH18, CH19, CH20];
 
 export const storyOfZone = (zone: number): StoryZone | undefined => STORY_ZONES.find((s) => s.zone === zone);
 export const storyOfChapter = (chapter: number): StoryZone | undefined => STORY_ZONES.find((s) => chapter >= s.from && chapter <= s.to);

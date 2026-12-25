@@ -18,7 +18,7 @@ const fixtureRegistry = (load: () => Promise<BlockAssets>) => [CLIENT_BLOCKS[0],
 
 describe("реестр клиентских блоков", () => {
   it("боевой реестр: блок 1 (главы 1-30) в бандле и ленивый блок 2; 9 больших глав блока 1 подряд без дыр", () => {
-    expect(CLIENT_BLOCKS).toHaveLength(11);
+    expect(CLIENT_BLOCKS).toHaveLength(12);
     expect(CLIENT_BLOCKS[1]).toMatchObject({ id: 2, first: 31 });
     expect(CLIENT_BLOCKS[1].load).toBeTypeOf("function");
     expect(CLIENT_BLOCKS[0]).toMatchObject({ id: 1, first: 1, last: CHAPTERS.length });

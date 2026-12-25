@@ -3780,7 +3780,8 @@
       "desertEnter": "You step onto the hot sand.",
       "tombEnter": "You enter the pyramid. The air is still and dry.",
       "frostEnter": "You enter the frozen mountains. The wind cuts your face.",
-      "forgeEnter": "You enter the crater. The mountain hums underfoot."
+      "forgeEnter": "You enter the crater. The mountain hums underfoot.",
+      "skyEnter": "You step onto a sky island. The wind carries clouds past."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3871,7 +3872,8 @@
         "16": {"title": "Desert of Mirages", "desc": "Beyond the sea lies a scorched desert. Caravaners seek a lost oasis, and mirages lead to an ancient sphinx."},
         "17": {"title": "Tomb of the Golden Fleece", "desc": "A pyramid stands in the desert where the legendary Golden Ram sleeps. Traps, runes and mummies guard his rest."},
         "18": {"title": "Frozen Mountains", "desc": "Beyond the desert lie eternal snows. A Snow Spirit is trapped in an ice peak, and without his warmth the blizzard will not retreat."},
-        "19": {"title": "Volcano Forge", "desc": "Inside a volcano works the forge of ancient masters. The Fire Smith forged weapons for every kingdom and forgot how to stop."}
+        "19": {"title": "Volcano Forge", "desc": "Inside a volcano works the forge of ancient masters. The Fire Smith forged weapons for every kingdom and forgot how to stop."},
+        "20": {"title": "Sky Archipelago", "desc": "Islands drift above the clouds, bound by wind. The Storm King has gathered a thunderhead over them and lets no one leave."}
       },
       "list": {
         "1": {
@@ -4117,7 +4119,17 @@
         "127": {"title": "Lava Islets", "goal": "Cross three islets in eight seconds."},
         "128": {"title": "Fire Hall", "goal": "Light three furnaces in the right order within ten seconds."},
         "129": {"title": "Forge Guards", "goal": "Fend off three waves of golems."},
-        "130": {"title": "The Fire Smith", "goal": "Defeat the Smith and bank the great furnace."}
+        "130": {"title": "The Fire Smith", "goal": "Defeat the Smith and bank the great furnace."},
+        "131": {"title": "Landing", "goal": "Climb onto the first island."},
+        "132": {"title": "Wind Levers", "goal": "Start both currents within five seconds."},
+        "133": {"title": "Wind Steles", "goal": "Name the winds in the right order."},
+        "134": {"title": "Harpies", "goal": "Beat the harpies and open the way."},
+        "135": {"title": "Island Lamps", "goal": "Light two lamps in order."},
+        "136": {"title": "The Nest", "goal": "Open the chest and read the letters."},
+        "137": {"title": "Cloud Hops", "goal": "Cross three clouds in seven seconds."},
+        "138": {"title": "Storm Beacons", "goal": "Light three beacons before the first thunderclap."},
+        "139": {"title": "Storm Guards", "goal": "Fend off three waves of harpies."},
+        "140": {"title": "The Storm King", "goal": "Defeat the Storm King and clear the sky."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4478,7 +4490,29 @@
       "zp12_26": "Open the forge gate",
       "zp12_27": "Defeat the Fire Smith",
       "zp12_28": "Bank the great furnace",
-      "zp12_29": "Take the Hammer of Peace"
+      "zp12_29": "Take the Hammer of Peace",
+      "zp13_0": "Climb onto the island",
+      "zp13_1": "Raise the landing flag",
+      "zp13_2": "Inspect the cloud flowers",
+      "zp13_3": "Start the wind currents",
+      "zp13_5": "Open the island door",
+      "zp13_6": "Name the winds in order",
+      "zp13_9": "Beat back the harpies",
+      "zp13_10": "Pull the bridge lever",
+      "zp13_11": "Open the bridge",
+      "zp13_12": "Light the lamps in order",
+      "zp13_14": "Wake the sky altar",
+      "zp13_15": "Open the nest chest",
+      "zp13_16": "Read the first letter",
+      "zp13_17": "Read the second letter",
+      "zp13_18": "Cross the clouds in seven seconds",
+      "zp13_21": "Light the beacons in nine seconds",
+      "zp13_24": "Fend off three harpy waves",
+      "zp13_25": "Pull the gate lever",
+      "zp13_26": "Open the storm gate",
+      "zp13_27": "Defeat the Storm King",
+      "zp13_28": "Light the sky altar",
+      "zp13_29": "Take the Feather of Clear Sky"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4802,7 +4836,29 @@
       "zp12_26": "Walk to the glowing mark and press Inspect.",
       "zp12_27": "Walk to the glowing mark and press Inspect.",
       "zp12_28": "Walk to the glowing mark and press Inspect.",
-      "zp12_29": "Walk to the glowing mark and press Inspect."
+      "zp12_29": "Walk to the glowing mark and press Inspect.",
+      "zp13_0": "Walk to the glowing mark and press Inspect.",
+      "zp13_1": "Walk to the glowing mark and press Inspect.",
+      "zp13_2": "Walk to the glowing mark and press Inspect.",
+      "zp13_3": "Both levers within five seconds.",
+      "zp13_5": "Walk to the glowing mark and press Inspect.",
+      "zp13_6": "The far stele first.",
+      "zp13_9": "Walk to the glowing mark and press Inspect.",
+      "zp13_10": "Walk to the glowing mark and press Inspect.",
+      "zp13_11": "Walk to the glowing mark and press Inspect.",
+      "zp13_12": "Left, then right.",
+      "zp13_14": "Walk to the glowing mark and press Inspect.",
+      "zp13_15": "Walk to the glowing mark and press Inspect.",
+      "zp13_16": "Walk to the glowing mark and press Inspect.",
+      "zp13_17": "Walk to the glowing mark and press Inspect.",
+      "zp13_18": "In order. The clouds melt.",
+      "zp13_21": "Far to near.",
+      "zp13_24": "Walk to the glowing mark and press Inspect.",
+      "zp13_25": "Walk to the glowing mark and press Inspect.",
+      "zp13_26": "Walk to the glowing mark and press Inspect.",
+      "zp13_27": "Walk to the glowing mark and press Inspect.",
+      "zp13_28": "Walk to the glowing mark and press Inspect.",
+      "zp13_29": "Walk to the glowing mark and press Inspect."
     },
     "expedition": {
       "title": "Expedition",
@@ -5039,7 +5095,8 @@
       "desertArrive": {"name": "Traveler", "1": "The ship sets you down at the edge of the desert. The water ran out three days ago.", "2": "The caravaners say the oasis has vanished and the sands themselves march to the sea.", "3": "At noon, cities that do not exist hang above the dunes.", "4": "Do not trust everything you see. Trust what you can touch."},
       "tombArrive": {"name": "Traveler", "1": "A pyramid of yellow stone rises in the middle of the desert. A ram with golden horns is carved at the entrance.", "2": "The legend says the Golden Ram ruled the dunes until kings sheared him to the bone.", "3": "Inside are traps. Think before each step.", "4": "Go in. If you have the courage, the Fleece can be earned without theft."},
       "frostArrive": {"name": "Wanderer", "1": "Beyond the desert rise mountains white to the sky. The blizzard here has not stopped in a hundred years.", "2": "The old ones say a Snow Spirit is trapped in the ice peak. He is not evil, only very cold.", "3": "A bridge, wolves and wind. Go carefully.", "4": "Dress warm. And bring fire."},
-      "forgeArrive": {"name": "Mountain Shepherd", "1": "The volcano is not smoking, it is working. Hear the hammer? That is the Fire Smith, who has not stopped in a hundred years.", "2": "Every kingdom got its weapons from him. Now he cannot stop and would forge on even with no one left to arm.", "3": "Inside: golems, lava and heat.", "4": "Do not strike him in anger. Let him finish."}
+      "forgeArrive": {"name": "Mountain Shepherd", "1": "The volcano is not smoking, it is working. Hear the hammer? That is the Fire Smith, who has not stopped in a hundred years.", "2": "Every kingdom got its weapons from him. Now he cannot stop and would forge on even with no one left to arm.", "3": "Inside: golems, lava and heat.", "4": "Do not strike him in anger. Let him finish."},
+      "skyArrive": {"name": "Air Boatman", "1": "Above the clouds begin the islands, and the storm over them has not left for three years.", "2": "The Storm King holds the sky in his fist. They say he is simply tired of being alone.", "3": "Hop from cloud to cloud and do not look down.", "4": "If you come back, tell me what it is like up there."}
     },
     "interior": {
       "mine": {
@@ -5125,7 +5182,10 @@
         "wave2": "The Snow Spirit rises!"},
       "forge": {"point0": "The path leads into the crater and the air shakes with heat.", "point1": "The first furnace sighs and catches.", "point2": "The coal crate: heavy, still warm.", "point3": "The first valve: steam hisses in the pipes.", "point4": "The second valve: the pipes go quiet and the grate rises.", "point5": "The forge door opens in a cloud of steam.", "point6": "The first anvil rings.", "point7": "The second anvil answers.", "point8": "The far anvil rings first: the rhythm is set.", "point9": "The golem hall: stone figures rise from their plinths.", "point10": "The grate lever creaks and gives.", "point11": "The grate is raised.", "point12": "The right furnace catches.", "point13": "The left furnace answers: the altar flares.", "point14": "The fire altar is warm and quiet.", "point15": "The armory chest: shields shod for peace, not for war.", "point16": "A note: “He forged without rest, because in the quiet he heard weeping.”", "point17": "A note: “Do not bank the furnace by force. Let it finish its last work.”", "point18": "The first islet holds.", "point19": "The second islet slips away underfoot.", "point20": "The third islet: you are on the other side.", "point21": "The first furnace is lit.", "point22": "The second furnace is lit.", "point23": "The third furnace: the hall flares gold.", "point24": "The forge golems step out of the walls wave after wave.", "point25": "The gate lever gives.", "point26": "The forge gate parts and shows the great furnace.", "point27": "The Fire Smith raises his hammer: a giant of slag and flame.", "point28": "The great furnace burns low: the Smith lowers his hammer and sits for the first time.", "point29": "The Hammer of Peace: heavy, warm, without a single scratch.", "section0": "Crater", "section1": "Steam hall", "section2": "Anvils", "section3": "Golem hall", "section4": "Furnaces", "section5": "Armory", "section6": "Lava islets", "section7": "Fire hall", "section8": "Forge gate", "section9": "Great furnace",
         "wave1": "The golems wake!",
-        "wave2": "The Smith raises his hammer!"}
+        "wave2": "The Smith raises his hammer!"},
+      "sky": {"point0": "The clouds part and an island floats beneath your feet.", "point1": "The landing flag snaps in the wind.", "point2": "Cloud flowers reach for you and melt in your fingers.", "point3": "The first wind current lifts the grass.", "point4": "The second current: the islands draw closer.", "point5": "The island door opens in a gust.", "point6": "The stele of the South Wind.", "point7": "The stele of the West Wind.", "point8": "The stele of the North Wind sounds first: the order is found.", "point9": "The harpy roost: feathers fly in all directions.", "point10": "The bridge lever: chains pull taut.", "point11": "The cloud bridge holds.", "point12": "The left lamp lights.", "point13": "The right lamp lights: the altar brightens.", "point14": "The sky altar warms your palms.", "point15": "The nest chest: silver feathers and a bundle of letters.", "point16": "A letter: “The Storm King is our brother, but his heart is too heavy.”", "point17": "A letter: “He hoards the storm because he fears being alone.”", "point18": "The first cloud holds.", "point19": "The second cloud begins to melt.", "point20": "The third cloud: you are on the island.", "point21": "The first beacon lights.", "point22": "The second beacon lights.", "point23": "The third beacon: distant thunder falls quiet for a moment.", "point24": "Storm harpies swoop in wave after wave.", "point25": "The gate lever gives.", "point26": "The storm gate opens on the King’s island.", "point27": "The Storm King rises on a cloud: a crown of lightning, empty eyes.", "point28": "The sky altar burns: the storm clears and leaves a bright sky.", "point29": "The Feather of Clear Sky: light as a breath.", "section0": "Landing", "section1": "Wind current", "section2": "Wind steles", "section3": "Harpy roost", "section4": "Lamps", "section5": "The nest", "section6": "Cloud ridge", "section7": "Storm beacons", "section8": "Storm gate", "section9": "King’s island",
+        "wave1": "The harpies swoop in!",
+        "wave2": "The Storm King calls the storm!"}
     },
     "storyDialog": {
       "title": "Conversation",
