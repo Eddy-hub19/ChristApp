@@ -489,16 +489,51 @@ function drawManger(g: G, c: Cam, t: number) {
   g.lineWidth = Math.max(0.7, S * 0.8);
   g.beginPath(); g.moveTo(cx - 2 * S, cy - 6 * S); g.quadraticCurveTo(cx + 8 * S, cy - 1 * S, cx + 18 * S, cy - 7 * S); g.stroke();
   g.beginPath(); g.moveTo(cx + 2 * S, cy + 3 * S); g.quadraticCurveTo(cx + 12 * S, cy + 7 * S, cx + 24 * S, cy + 2 * S); g.stroke();
-  sphere(g, cx - 14 * S, cy - 4 * S, 9 * S, 8.5 * S, "#f1c9a0", 0.35);
-  g.strokeStyle = "rgba(90,50,30,0.8)";
-  g.lineWidth = Math.max(0.7, S * 0.8);
-  g.beginPath(); g.arc(cx - 16 * S, cy - 4 * S, 2 * S, 0.15, Math.PI - 0.15); g.stroke();
-  g.beginPath(); g.moveTo(cx - 11 * S, cy - 3 * S); g.quadraticCurveTo(cx - 9 * S, cy, cx - 11 * S, cy + 1 * S); g.stroke();
-  g.fillStyle = "rgba(240,150,130,0.35)";
-  g.beginPath(); g.ellipse(cx - 9 * S, cy - 1 * S, 2.4 * S, 1.6 * S, 0, 0, TAU); g.fill();
+  babyFace(g, cx - 14 * S, cy - 4 * S, S);
   g.strokeStyle = `rgba(255,232,160,${0.7 + 0.2 * pulse})`;
   g.lineWidth = 1.6 * S;
-  g.beginPath(); g.ellipse(cx - 14 * S, cy - 14 * S, 11 * S, 3.6 * S, 0, 0, TAU); g.stroke();
+  g.beginPath(); g.ellipse(cx - 14 * S, cy - 16 * S, 11 * S, 3.6 * S, 0, 0, TAU); g.stroke();
+}
+
+/** Лицо спящего младенца анфас: прядка волос, закрытые глазки с ресничками, носик, лёгкая улыбка, румянец. */
+function babyFace(g: G, x: number, y: number, S: number) {
+  sphere(g, x, y, 9.4 * S, 9 * S, "#f6d3ae", 0.3);
+  g.lineCap = "round";
+  // мягкая прядка на макушке
+  g.strokeStyle = "rgba(150,100,55,0.75)";
+  g.lineWidth = Math.max(0.7, S * 0.9);
+  g.beginPath();
+  g.moveTo(x - 3.4 * S, y - 6.6 * S);
+  g.quadraticCurveTo(x - 0.5 * S, y - 9.6 * S, x + 2.2 * S, y - 7.2 * S);
+  g.moveTo(x - 0.6 * S, y - 7.4 * S);
+  g.quadraticCurveTo(x + 1.8 * S, y - 9 * S, x + 4 * S, y - 6.4 * S);
+  g.stroke();
+  // спящие глазки: дуга века и по две реснички
+  g.strokeStyle = "rgba(110,66,44,0.9)";
+  g.lineWidth = Math.max(0.7, S * 0.75);
+  for (const sd of [-1, 1]) {
+    const ex = x + sd * 3.5 * S, ey = y - 0.6 * S;
+    g.beginPath();
+    g.moveTo(ex - 1.9 * S, ey);
+    g.quadraticCurveTo(ex, ey + 1.9 * S, ex + 1.9 * S, ey);
+    g.moveTo(ex + sd * 1.2 * S, ey + 0.8 * S);
+    g.lineTo(ex + sd * 1.9 * S, ey + 1.7 * S);
+    g.moveTo(ex, ey + 0.95 * S);
+    g.lineTo(ex + sd * 0.3 * S, ey + 2 * S);
+    g.stroke();
+  }
+  // носик и улыбка
+  g.strokeStyle = "rgba(180,110,80,0.55)";
+  g.beginPath();
+  g.arc(x, y + 1.9 * S, 0.9 * S, 0.3, Math.PI - 0.3);
+  g.stroke();
+  g.strokeStyle = "rgba(190,90,85,0.85)";
+  g.beginPath();
+  g.moveTo(x - 1.7 * S, y + 4.5 * S);
+  g.quadraticCurveTo(x, y + 6 * S, x + 1.7 * S, y + 4.5 * S);
+  g.stroke();
+  // румянец
+  for (const sd of [-1, 1]) glow(g, x + sd * 5.2 * S, y + 2.8 * S, 2.8 * S, "240,130,120", 0.5);
 }
 
 // ───────── лицо ─────────
