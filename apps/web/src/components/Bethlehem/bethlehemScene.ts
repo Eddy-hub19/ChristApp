@@ -47,6 +47,8 @@ export function sceneBounds(extent: number) {
     const sx = x - y, sy = (x + y) / 2;
     x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy + 14);
   }
+  // перед островком стоят пастухи с овцами
+  y1 += 56;
   // звезда над яслями
   const my = (MANGER_AT[0] + MANGER_AT[1]) / 2;
   y0 = Math.min(y0, my - 345);
@@ -489,16 +491,51 @@ function drawManger(g: G, c: Cam, t: number) {
   g.lineWidth = Math.max(0.7, S * 0.8);
   g.beginPath(); g.moveTo(cx - 2 * S, cy - 6 * S); g.quadraticCurveTo(cx + 8 * S, cy - 1 * S, cx + 18 * S, cy - 7 * S); g.stroke();
   g.beginPath(); g.moveTo(cx + 2 * S, cy + 3 * S); g.quadraticCurveTo(cx + 12 * S, cy + 7 * S, cx + 24 * S, cy + 2 * S); g.stroke();
-  sphere(g, cx - 14 * S, cy - 4 * S, 9 * S, 8.5 * S, "#f1c9a0", 0.35);
-  g.strokeStyle = "rgba(90,50,30,0.8)";
-  g.lineWidth = Math.max(0.7, S * 0.8);
-  g.beginPath(); g.arc(cx - 16 * S, cy - 4 * S, 2 * S, 0.15, Math.PI - 0.15); g.stroke();
-  g.beginPath(); g.moveTo(cx - 11 * S, cy - 3 * S); g.quadraticCurveTo(cx - 9 * S, cy, cx - 11 * S, cy + 1 * S); g.stroke();
-  g.fillStyle = "rgba(240,150,130,0.35)";
-  g.beginPath(); g.ellipse(cx - 9 * S, cy - 1 * S, 2.4 * S, 1.6 * S, 0, 0, TAU); g.fill();
+  babyFace(g, cx - 14 * S, cy - 4 * S, S);
   g.strokeStyle = `rgba(255,232,160,${0.7 + 0.2 * pulse})`;
   g.lineWidth = 1.6 * S;
-  g.beginPath(); g.ellipse(cx - 14 * S, cy - 14 * S, 11 * S, 3.6 * S, 0, 0, TAU); g.stroke();
+  g.beginPath(); g.ellipse(cx - 14 * S, cy - 16 * S, 11 * S, 3.6 * S, 0, 0, TAU); g.stroke();
+}
+
+/** Лицо спящего младенца анфас: прядка волос, закрытые глазки с ресничками, носик, лёгкая улыбка, румянец. */
+function babyFace(g: G, x: number, y: number, S: number) {
+  sphere(g, x, y, 9.4 * S, 9 * S, "#f6d3ae", 0.3);
+  g.lineCap = "round";
+  // мягкая прядка на макушке
+  g.strokeStyle = "rgba(150,100,55,0.75)";
+  g.lineWidth = Math.max(0.7, S * 0.9);
+  g.beginPath();
+  g.moveTo(x - 3.4 * S, y - 6.6 * S);
+  g.quadraticCurveTo(x - 0.5 * S, y - 9.6 * S, x + 2.2 * S, y - 7.2 * S);
+  g.moveTo(x - 0.6 * S, y - 7.4 * S);
+  g.quadraticCurveTo(x + 1.8 * S, y - 9 * S, x + 4 * S, y - 6.4 * S);
+  g.stroke();
+  // спящие глазки: дуга века и по две реснички
+  g.strokeStyle = "rgba(110,66,44,0.9)";
+  g.lineWidth = Math.max(0.7, S * 0.75);
+  for (const sd of [-1, 1]) {
+    const ex = x + sd * 3.5 * S, ey = y - 0.6 * S;
+    g.beginPath();
+    g.moveTo(ex - 1.9 * S, ey);
+    g.quadraticCurveTo(ex, ey + 1.9 * S, ex + 1.9 * S, ey);
+    g.moveTo(ex + sd * 1.2 * S, ey + 0.8 * S);
+    g.lineTo(ex + sd * 1.9 * S, ey + 1.7 * S);
+    g.moveTo(ex, ey + 0.95 * S);
+    g.lineTo(ex + sd * 0.3 * S, ey + 2 * S);
+    g.stroke();
+  }
+  // носик и улыбка
+  g.strokeStyle = "rgba(180,110,80,0.55)";
+  g.beginPath();
+  g.arc(x, y + 1.9 * S, 0.9 * S, 0.3, Math.PI - 0.3);
+  g.stroke();
+  g.strokeStyle = "rgba(190,90,85,0.85)";
+  g.beginPath();
+  g.moveTo(x - 1.7 * S, y + 4.5 * S);
+  g.quadraticCurveTo(x, y + 6 * S, x + 1.7 * S, y + 4.5 * S);
+  g.stroke();
+  // румянец
+  for (const sd of [-1, 1]) glow(g, x + sd * 5.2 * S, y + 2.8 * S, 2.8 * S, "240,130,120", 0.5);
 }
 
 // ───────── лицо ─────────
@@ -710,6 +747,340 @@ function drawJoseph(g: G, c: Cam, t: number) {
   g.restore();
 }
 
+// ───────── волхвы с дарами ─────────
+/**
+ * Цикл шествия, мс: приход, поклонение, уход; в конце короткая пауза, пока волхвов не видно. Во время поклонения сначала
+ * все вместе кланяются (`bowAt`, `bow`), и только потом по очереди (`turn`, с `giveAt`) подходят к яслям и оставляют дар; дары лежат там и тают (`fade`), когда следующее шествие уже в пути.
+ */
+export const MAGI = { walk: 16000, adore: 14000, rest: 3000, lag: 1100, bowAt: 2600, bow: 3000, giveAt: 6000, turn: 3100, step: 1100, put: 900, fade: 5000 } as const;
+const MAGI_FROM: Pt = [-90, 430];
+interface Magus { stop: Pt; gift_at: Pt; robe: string; cape: string; skin: string; beard: string | null; gift: ItemKind }
+const MAGUS: readonly Magus[] = [
+  { stop: [122, 214], gift_at: [170, 134], robe: "#7a2e5c", cape: "#c79a3a", skin: "#e7b58a", beard: "#e8e4da", gift: "gold" },
+  { stop: [78, 222], gift_at: [155, 157], robe: "#1f6a72", cape: "#8a2f34", skin: "#8a5636", beard: "#2a1a10", gift: "frankincense" },
+  { stop: [36, 228], gift_at: [132, 172], robe: "#3b4a9a", cape: "#2f7a46", skin: "#d9a47a", beard: null, gift: "myrrh" },
+];
+/** Где стоит волхв, когда ставит дар: чуть левее него (руки протянуты вправо). */
+const putSpot = ([x, y]: Pt): Pt => [x - 10, y + 14];
+
+/** Время внутри цикла волхва `i`. Сдвиг на 40% пути: при открытии страницы волхвы уже в дороге; задние отстают. */
+function magiTime(i: number, t: number) {
+  const cycle = MAGI.walk * 2 + MAGI.adore + MAGI.rest;
+  return (((t + MAGI.walk * 0.4 - i * MAGI.lag) % cycle) + cycle) % cycle;
+}
+/** Общий момент шествия (считается от прихода первого) во времени волхва `i`: чтобы действовать одновременно или строго по очереди. */
+const shared = (i: number, ms: number) => MAGI.walk + ms - i * MAGI.lag;
+/** Начало подхода волхва `i` к яслям (время его цикла). */
+const visitStart = (i: number) => shared(i, MAGI.giveAt + i * MAGI.turn);
+
+/** Где сейчас волхв `i`: точка земли, направление взгляда, идёт ли, несёт ли дар, видимость и поклон 0..1. */
+export function magusAt(i: number, t: number) {
+  const { walk, adore, step, put } = MAGI;
+  const u = magiTime(i, t);
+  const { stop, gift_at } = MAGUS[i];
+  const k = u < walk ? u / walk : u < walk + adore ? 1 : u < walk * 2 + adore ? 1 - (u - walk - adore) / walk : 0;
+  let x = MAGI_FROM[0] + (stop[0] - MAGI_FROM[0]) * k;
+  let y = MAGI_FROM[1] + (stop[1] - MAGI_FROM[1]) * k;
+  let walking = u < walk || (u >= walk + adore && u < walk * 2 + adore);
+  // общий поклон: все трое склоняются разом, дары ещё в руках
+  const w = u - shared(i, MAGI.bowAt);
+  let bow = w > 0 && w < MAGI.bow ? clamp(Math.min(w, MAGI.bow - w) / 700, 0, 1) : 0;
+  let lay = 0;
+  // подход к яслям: шаги вперёд, поклон с даром, шаги назад
+  const v = u - visitStart(i);
+  if (v >= 0 && v < step * 2 + put) {
+    const near = v < step ? v / step : v < step + put ? 1 : 1 - (v - step - put) / step;
+    const to = putSpot(gift_at);
+    x += (to[0] - stop[0]) * near;
+    y += (to[1] - stop[1]) * near;
+    walking = v < step || v >= step + put;
+    if (!walking) bow = lay = Math.sin(((v - step) / put) * Math.PI);
+  }
+  return {
+    x,
+    y,
+    dir: (u >= walk + adore ? -1 : 1) as 1 | -1,
+    walking,
+    carrying: u < visitStart(i) + step + put / 2,
+    alpha: clamp(k * 6, 0, 1),
+    bow,
+    /** Насколько дар опущен к земле, 0..1. */
+    lay,
+  };
+}
+
+/** Видимость оставленного дара волхва `i`, 0..1. */
+export function magiGiftAlpha(i: number, t: number) {
+  const u = magiTime(i, t);
+  if (u >= visitStart(i) + MAGI.step + MAGI.put / 2) return 1;
+  return clamp(1 - u / MAGI.fade, 0, 1);
+}
+
+function drawMagus(g: G, c: Cam, t: number, i: number) {
+  const m = magusAt(i, t);
+  if (m.alpha <= 0.01) return;
+  const who = MAGUS[i];
+  const [x, y] = P(c, m.x, m.y);
+  const u = c.S;
+  const step = m.walking ? Math.sin(t / 170 + i * 2) : 0;
+  const bob = m.walking ? Math.abs(step) * 2.6 : 0;
+  g.save();
+  g.globalAlpha = m.alpha;
+  g.translate(x, y);
+  shadow(g, 0, 3 * u, 30 * u, 9 * u, 0.5);
+  g.scale(m.dir * u, u);
+  // ноги шагают из-под одежды
+  g.fillStyle = "#2c1d12";
+  for (const sd of [-1, 1]) {
+    g.beginPath();
+    g.ellipse(sd * 7 + sd * step * 6, 2 - Math.max(0, sd * step) * 4, 7, 3.2, 0, 0, TAU);
+    g.fill();
+  }
+  g.translate(0, -bob);
+  g.translate(0, m.bow * 7); // поклон: приседают и склоняются вперёд, к яслям
+  g.rotate(m.bow * 0.42);
+  // плащ за спиной, колышется на ходу
+  poly(g, [[-10, -62], [-27 - step * 4, -6], [-4, -4], [6, -60]], who.cape);
+  const rg = g.createLinearGradient(-20, 0, 20, 0);
+  rg.addColorStop(0, lit(who.robe, -0.3));
+  rg.addColorStop(1, lit(who.robe, 0.18));
+  g.fillStyle = rg;
+  g.beginPath();
+  g.moveTo(-18 - step * 2, 0);
+  g.quadraticCurveTo(-18, -36, -11, -64);
+  g.quadraticCurveTo(0, -70, 11, -64);
+  g.quadraticCurveTo(18, -36, 18 + step * 2, 0);
+  g.quadraticCurveTo(0, 5, -18 - step * 2, 0);
+  g.fill();
+  g.strokeStyle = "#f2c14a";
+  g.lineWidth = 2.6;
+  g.beginPath(); g.moveTo(-15, -34); g.quadraticCurveTo(0, -30, 15, -34); g.stroke();
+  g.beginPath(); g.moveTo(-17, -3); g.quadraticCurveTo(0, 2, 17, -3); g.stroke();
+  // голова, борода, корона
+  sphere(g, 2, -75, 9.5, 10.5, who.skin, 0.25);
+  g.strokeStyle = "rgba(50,28,18,0.9)";
+  g.lineWidth = 1.2;
+  for (const ex of [2, 8]) { g.beginPath(); g.arc(ex, -76, 1.6, 0.2, Math.PI - 0.2); g.stroke(); }
+  if (who.beard) {
+    g.fillStyle = who.beard;
+    g.beginPath(); g.moveTo(-6, -72); g.quadraticCurveTo(0, -55, 11, -70); g.quadraticCurveTo(3, -67, -6, -72); g.fill();
+  }
+  poly(g, [[-7, -83], [-9, -95], [-3, -89], [2, -98], [7, -89], [13, -95], [11, -83]], "#f6c845", "rgba(120,80,10,0.6)", 1);
+  sphere(g, 2, -87, 2, 2, "#c9302c", 0.5);
+  // руки протягивают дар; кладя, опускают его к земле
+  const gy = -40 + m.lay * 24;
+  g.strokeStyle = lit(who.robe, 0.1);
+  g.lineWidth = 8;
+  g.lineCap = "round";
+  g.beginPath(); g.moveTo(-4, -58); g.quadraticCurveTo(6, -38, 22, gy + 2); g.stroke();
+  sphere(g, 23, gy + 2, 4, 3.6, who.skin, 0.3);
+  if (m.carrying) drawItem(g, who.gift, 26, gy, 0.5, t, i, 0);
+  g.restore();
+}
+
+// ───────── пастухи с овцами ─────────
+/** Цикл пастухов, мс: приходят с разных сторон, долго смотрят на младенца, уходят. */
+export const FLOCK = { walk: 18000, look: 34000, rest: 2000, lag: 1500 } as const;
+/** `at` - место на экране по горизонтали, доля полуширины островка: пастух встаёт на траве перед ним, не заходя на островок. */
+interface Shepherd { at: number; size: number; robe: string; scarf: string }
+const SHEPHERDS: readonly Shepherd[] = [
+  { at: -0.7, size: 1.3, robe: "#6b5a3a", scarf: "#c9b48a" },
+  { at: -0.24, size: 1.4, robe: "#4f6a48", scarf: "#a8564a" },
+  { at: 0.24, size: 1.25, robe: "#7a4a34", scarf: "#e0d6bc" },
+  { at: 0.7, size: 1.35, robe: "#4a5670", scarf: "#b8975a" },
+];
+/** Две овцы относительно пастуха, в экранных единицах: [вбок, вниз]. */
+const PAIR: readonly Pt[] = [[-34, 8], [38, 18]];
+
+/** Экранные единицы (sx = x - y, sy = (x + y) / 2) -> земля. */
+const fromScreen = (sx: number, sy: number): Pt => [sy + sx / 2, sy - sx / 2];
+/** Нижний край островка под точкой `sx`. */
+function frontEdge(sx: number, extent: number) {
+  const pts = blobPts(extent).map(([x, y]): Pt => [x - y, (x + y) / 2]);
+  let low = -1e9;
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, ay] = pts[i], [bx, by] = pts[(i + 1) % pts.length];
+    if (ax !== bx && sx >= Math.min(ax, bx) && sx <= Math.max(ax, bx)) low = Math.max(low, ay + ((by - ay) * (sx - ax)) / (bx - ax));
+  }
+  return low;
+}
+
+/** Где стоит пастух `i` и откуда приходит (экранные единицы): всегда ниже островка, поэтому путь его не пересекает. */
+function shepherdRoute(i: number, extent: number) {
+  const mid = GROUND.cx - GROUND.cy;
+  const sx = mid + SHEPHERDS[i].at * GROUND.rx * extent * 1.2;
+  const sy = Math.max(...[-60, -30, 0, 30, 60].map((d) => frontEdge(sx + d, extent))) + 26;
+  return { stop: [sx, sy] as Pt, from: [sx + SHEPHERDS[i].at * 420, sy + 170] as Pt };
+}
+
+/** Где сейчас пастух `i`: точка земли, куда смотрит (1 - вправо), идёт ли, видимость и поклон 0..1. */
+export function shepherdAt(i: number, t: number, extent: number) {
+  const { walk, look, rest, lag } = FLOCK;
+  const cycle = walk * 2 + look + rest;
+  // при открытии страницы пастухи уже в пути
+  const u = (((t + walk * 0.35 - i * lag) % cycle) + cycle) % cycle;
+  const { from, stop } = shepherdRoute(i, extent);
+  const k = u < walk ? u / walk : u < walk + look ? 1 : u < walk * 2 + look ? 1 - (u - walk - look) / walk : 0;
+  const leaving = u >= walk + look;
+  const toManger = SHEPHERDS[i].at < 0 ? 1 : -1;
+  const w = u - walk - 2500;
+  const [x, y] = fromScreen(from[0] + (stop[0] - from[0]) * k, from[1] + (stop[1] - from[1]) * k);
+  return {
+    x,
+    y,
+    dir: (leaving ? -toManger : toManger) as 1 | -1,
+    walking: u < walk || (leaving && u < walk * 2 + look),
+    alpha: clamp(k * 5, 0, 1),
+    bow: w > 0 && w < 5000 ? clamp(Math.min(w, 5000 - w) / 900, 0, 1) : 0,
+  };
+}
+
+function drawShepherd(g: G, c: Cam, t: number, i: number, extent: number) {
+  const m = shepherdAt(i, t, extent);
+  if (m.alpha <= 0.01) return;
+  const who = SHEPHERDS[i];
+  const [x, y] = P(c, m.x, m.y);
+  const step = m.walking ? Math.sin(t / 180 + i * 1.7) : 0;
+  g.save();
+  g.globalAlpha = m.alpha;
+  g.translate(x, y);
+  shadow(g, 0, 3 * c.S, 28 * c.S, 8 * c.S, 0.5);
+  g.scale(m.dir * c.S, c.S);
+  g.fillStyle = "#2c1d12";
+  for (const sd of [-1, 1]) {
+    g.beginPath();
+    g.ellipse(sd * 6 + sd * step * 6, 2 - Math.max(0, sd * step) * 4, 6.6, 3, 0, 0, TAU);
+    g.fill();
+  }
+  g.translate(0, m.bow * 6 - (m.walking ? Math.abs(step) * 2.6 : 0));
+  g.rotate(m.bow * 0.3);
+  const rg = g.createLinearGradient(-18, 0, 18, 0);
+  rg.addColorStop(0, lit(who.robe, -0.3));
+  rg.addColorStop(1, lit(who.robe, 0.2));
+  g.fillStyle = rg;
+  g.beginPath();
+  g.moveTo(-16 - step * 2, 0);
+  g.quadraticCurveTo(-16, -34, -10, -60);
+  g.quadraticCurveTo(0, -66, 10, -60);
+  g.quadraticCurveTo(16, -34, 16 + step * 2, 0);
+  g.quadraticCurveTo(0, 5, -16 - step * 2, 0);
+  g.fill();
+  g.strokeStyle = "#3b2a16";
+  g.lineWidth = 3;
+  g.beginPath(); g.moveTo(-14, -34); g.quadraticCurveTo(0, -30, 14, -34); g.stroke();
+  // голова в платке
+  g.fillStyle = who.scarf;
+  g.beginPath(); g.moveTo(-10, -58); g.quadraticCurveTo(-13, -84, 2, -83); g.quadraticCurveTo(14, -81, 11, -70); g.lineTo(-2, -60); g.closePath(); g.fill();
+  sphere(g, 3, -70, 8.5, 9.5, "#d9a47a", 0.25);
+  g.strokeStyle = "rgba(50,28,18,0.9)";
+  g.lineWidth = 1.2;
+  for (const ex of [3, 8]) { g.beginPath(); g.arc(ex, -71, 1.5, 0.2, Math.PI - 0.2); g.stroke(); }
+  g.fillStyle = who.scarf;
+  g.beginPath(); g.ellipse(1, -78, 11, 5, -0.15, 0, TAU); g.fill();
+  // посох и рука
+  g.strokeStyle = "#5a3f26";
+  g.lineWidth = 3;
+  g.lineCap = "round";
+  g.beginPath(); g.moveTo(20 + step * 3, 2); g.lineTo(18, -82); g.quadraticCurveTo(18, -92, 27, -88); g.stroke();
+  g.strokeStyle = lit(who.robe, 0.1);
+  g.lineWidth = 7;
+  g.beginPath(); g.moveTo(-2, -52); g.quadraticCurveTo(8, -38, 18, -46); g.stroke();
+  sphere(g, 19, -46, 3.8, 3.4, "#d9a47a", 0.3);
+  g.restore();
+}
+
+// ───────── ангелы с трубами ─────────
+/** Цикл ангелов, мс: слетаются сверху, трубят, улетают, пауза. */
+export const ANGELS = { fly: 5000, play: 16000, rest: 9000, lag: 500 } as const;
+/** Где зависает каждый ангел относительно яслей на экране: [вбок, вверх] и сторона, куда он трубит. */
+const CHOIR: readonly { at: Pt; dir: 1 | -1 }[] = [
+  { at: [-158, -196], dir: -1 },
+  { at: [6, -232], dir: 1 },
+  { at: [164, -186], dir: 1 },
+];
+
+/** Где сейчас ангел `i`: смещение от яслей (экранные единицы), видимость и трубит ли. */
+export function angelAt(i: number, t: number) {
+  const { fly, play, rest, lag } = ANGELS;
+  const cycle = fly * 2 + play + rest;
+  const u = (((t - i * lag) % cycle) + cycle) % cycle;
+  const k = u < fly ? u / fly : u < fly + play ? 1 : u < fly * 2 + play ? 1 - (u - fly - play) / fly : 0;
+  const e = k * k * (3 - 2 * k); // плавный разгон и торможение
+  const [x, y] = CHOIR[i].at;
+  return {
+    dx: x * (1 + (1 - e) * 0.9),
+    dy: y - (1 - e) * 340 + Math.sin(t / 900 + i * 2) * 5 * e,
+    alpha: clamp(k * 3, 0, 1),
+    playing: u >= fly && u < fly + play,
+  };
+}
+
+function drawAngel(g: G, c: Cam, t: number, i: number, manger: Pt) {
+  const m = angelAt(i, t);
+  if (m.alpha <= 0.01) return;
+  const x = manger[0] + m.dx * c.S, y = manger[1] + m.dy * c.S;
+  g.save();
+  g.globalAlpha = m.alpha;
+  glow(g, x, y - 30 * c.S, 66 * c.S, "255,236,180", 0.34);
+  g.translate(x, y);
+  g.scale(CHOIR[i].dir * c.S, c.S);
+  const flap = Math.sin(t / (m.playing ? 260 : 130) + i) * 9;
+  // крылья за спиной
+  for (const [ox, col, k] of [[-4, "#cfd8f2", 0.8], [-10, "#f6f8ff", 1]] as const) {
+    g.fillStyle = col;
+    g.beginPath();
+    g.moveTo(ox, -34);
+    g.quadraticCurveTo(ox - 30 * k, -72 * k - flap, ox - 46 * k, -56 - flap);
+    g.quadraticCurveTo(ox - 34 * k, -40, ox - 36 * k, -26 - flap * 0.4);
+    g.quadraticCurveTo(ox - 16, -20, ox, -22);
+    g.fill();
+  }
+  const rg = g.createLinearGradient(-16, 0, 16, 0);
+  rg.addColorStop(0, "#d9d2ee");
+  rg.addColorStop(1, "#fffaf0");
+  g.fillStyle = rg;
+  g.beginPath();
+  g.moveTo(0, -40);
+  g.quadraticCurveTo(12, -30, 8, -16);
+  g.quadraticCurveTo(10, -2, -16 + flap * 0.3, 8);
+  g.quadraticCurveTo(-22, -2, -10, -20);
+  g.quadraticCurveTo(-10, -36, 0, -40);
+  g.fill();
+  g.strokeStyle = "#f2c14a";
+  g.lineWidth = 2;
+  g.beginPath(); g.moveTo(-9, -22); g.quadraticCurveTo(0, -18, 8, -20); g.stroke();
+  sphere(g, 2, -49, 8.5, 9, "#f1c9a0", 0.35);
+  sphere(g, -1, -54, 9, 6, "#d9a548", 0.35);
+  g.strokeStyle = "rgba(90,50,30,0.85)";
+  g.lineWidth = 1.2;
+  for (const ex of [3, 8]) { g.beginPath(); g.arc(ex, -49, 1.5, 0.2, Math.PI - 0.2); g.stroke(); }
+  g.strokeStyle = "#ffe08a";
+  g.lineWidth = 2;
+  g.beginPath(); g.ellipse(1, -64, 9, 3, 0, 0, TAU); g.stroke();
+  // труба у губ и руки на ней
+  poly(g, [[8, -45], [40, -55], [40, -53], [8, -42]], "#f2c14a", "rgba(130,90,20,0.7)", 0.8);
+  poly(g, [[38, -55], [52, -68], [57, -49], [40, -53]], "#ffd86a", "rgba(130,90,20,0.7)", 0.8);
+  g.strokeStyle = "#e9e2f6";
+  g.lineWidth = 5;
+  g.lineCap = "round";
+  g.beginPath(); g.moveTo(-2, -34); g.quadraticCurveTo(12, -30, 20, -46); g.stroke();
+  sphere(g, 21, -48, 3, 3, "#f1c9a0", 0.3);
+  // звук: расходящиеся дуги и нотки
+  if (m.playing) {
+    for (let w = 0; w < 3; w++) {
+      const q = (t / 900 + w / 3 + i * 0.2) % 1;
+      g.strokeStyle = `rgba(255,232,160,${0.8 * (1 - q)})`;
+      g.lineWidth = 2;
+      g.beginPath(); g.arc(50, -59, 8 + q * 30, -0.95, 0.35); g.stroke();
+      const nx = 58 + q * 34, ny = -62 - q * 26 + w * 9;
+      g.fillStyle = `rgba(255,240,196,${1 - q})`;
+      g.beginPath(); g.ellipse(nx, ny, 3.4, 2.6, -0.4, 0, TAU); g.fill();
+      g.fillRect(nx + 2.4, ny - 11, 1.4, 11);
+    }
+  }
+  g.restore();
+}
+
 // ───────── сцена ─────────
 export interface SceneOpts { extent?: number }
 export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, items: PlacedView[], opts: SceneOpts = {}) {
@@ -748,8 +1119,35 @@ export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, item
     { d: 112 + 122, fn: () => drawManger(g, cam, t) },
     { d: 64 + 132, fn: () => drawMary(g, cam, t) },
     { d: 176 + 112, fn: () => drawJoseph(g, cam, t) },
-    { d: 200 + 150, fn: () => { const [a, b] = P(cam, 214, 150, 0); drawLambAt(g, a, b, cam.S * 1.05, t, 0.3, -1); } },
   ];
+  SHEPHERDS.forEach((who, i) => {
+    const h = shepherdAt(i, t, extent);
+    list.push({ d: h.x + h.y, fn: () => drawShepherd(g, cam, t, i, extent) });
+    PAIR.forEach(([dx, dy], n) => {
+      const [ox, oy] = fromScreen(dx, dy);
+      const sx = h.x + ox, sy = h.y + oy;
+      list.push({
+        d: sx + sy,
+        fn: () => {
+          const [a, b] = P(cam, sx, sy, 0);
+          const hop = h.walking ? Math.abs(Math.sin(t / 190 + i * 3 + n * 1.6)) * 3 * cam.S : 0;
+          g.save();
+          g.globalAlpha = h.alpha;
+          drawLambAt(g, a, b - hop, cam.S * who.size * (n ? 0.85 : 1), t, i * 1.9 + n, h.dir);
+          g.restore();
+        },
+      });
+    });
+  });
+  MAGUS.forEach((who, i) => {
+    const left = magiGiftAlpha(i, t);
+    if (left > 0.01) {
+      const [x, y] = who.gift_at;
+      list.push({ d: x + y, fn: () => { const [a, b] = P(cam, x, y, 0); g.save(); g.globalAlpha = left; drawItem(g, who.gift, a, b, cam.S * 0.62, t, i, 0.4); g.restore(); } });
+    }
+    const m = magusAt(i, t);
+    list.push({ d: m.x + m.y, fn: () => drawMagus(g, cam, t, i) });
+  });
   for (const o of buildDeco(extent)) list.push({ d: o.d, fn: () => drawDeco(g, cam, o, t) });
   for (const it of items) {
     list.push({
@@ -787,6 +1185,7 @@ export function drawScene2(g: G, W: number, H: number, t: number, cam: Cam, item
   list.sort((p, q) => p.d - q.d);
   for (const o of list) o.fn();
   drawStableFront(g, cam, t);
+  CHOIR.forEach((_, i) => drawAngel(g, cam, t, i, mg));
   // золотой отсвет и искры
   glow(g, mg[0], mg[1] - 20 * cam.S, 240 * cam.S, "255,190,110", 0.1);
   const r = rng(5);
