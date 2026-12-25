@@ -18,6 +18,7 @@ import { spiritArt } from "./kingdomSpirit";
 import { clockArt } from "./kingdomClock";
 import { starsArt } from "./kingdomStars";
 import { fortressArt } from "./kingdomFortress";
+import { dawnArt } from "./kingdomDawn";
 import { drawWarrenFloor, warrenDark, warrenLights, warrenPieces } from "./kingdomWarren";
 
 export interface ZoneArt {
@@ -42,4 +43,5 @@ export const ZONE_ART: Record<number, ZoneArt> = {
   15: clockArt,
   16: starsArt,
   17: fortressArt,
+  18: dawnArt,
 };

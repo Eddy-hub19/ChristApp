@@ -281,7 +281,25 @@ const CH24: StoryZone = {
   mob: knight,
 };
 
-export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17, CH18, CH19, CH20, CH21, CH22, CH23, CH24];
+const dawnEcho: StoryMob = { hp: 10, speed: 115, aggro: 300, leash: 640, biteRange: 30, biteMs: 950, dmg: 1 };
+
+/** Глава 25 «Рассвет» (финал): два рычага зари (3, 4), три стелы по порядку (6, 8, 7), эхо былых врагов (9; 24), фонари (12, 13), финальный забег (18-20), три огня рассвета (21-23), Тень Короля в пять фаз (27). */
+const CH25: StoryZone = {
+  zone: 18,
+  from: 181,
+  to: 190,
+  waves: {
+    9: { at: 9, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 5, nSolo: 3, hp: 8 }, { n: 6, nSolo: 3, hp: 9 }, { n: 7, nSolo: 4, hp: 9 }] },
+    24: { at: 24, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 6, nSolo: 3, hp: 9 }, { n: 7, nSolo: 4, hp: 10 }, { n: 8, nSolo: 4, hp: 11 }, { n: 9, nSolo: 5, hp: 12 }, { n: 10, nSolo: 5, hp: 12 }] },
+    27: { at: 27, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 6, nSolo: 3, hp: 10 }, { n: 1, nSolo: 1, hp: 60 }, { n: 8, nSolo: 4, hp: 11 }, { n: 2, nSolo: 1, hp: 70 }, { n: 1, nSolo: 1, hp: 120 }] },
+  },
+  after: { 10: 9, 25: 24, 28: 27 },
+  needs: { 5: 4, 11: 10, 14: 13, 16: 15, 17: 16, 26: 25, 29: 28 },
+  orders: [{ seq: [3, 4], limit: 5000 }, { seq: [6, 8, 7] }, { seq: [13, 12] }, { seq: [18, 19, 20], limit: 6000 }, { seq: [22, 21, 23], limit: 7500 }],
+  mob: dawnEcho,
+};
+
+export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17, CH18, CH19, CH20, CH21, CH22, CH23, CH24, CH25];
 
 export const storyOfZone = (zone: number): StoryZone | undefined => STORY_ZONES.find((s) => s.zone === zone);
 export const storyOfChapter = (chapter: number): StoryZone | undefined => STORY_ZONES.find((s) => chapter >= s.from && chapter <= s.to);

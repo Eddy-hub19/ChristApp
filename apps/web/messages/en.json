@@ -3785,7 +3785,8 @@
       "spiritEnter": "You enter the spirit forest. It is quiet, and something watches.",
       "clockEnter": "You enter the clockmakers’ city. The clocks tick out of step.",
       "starsEnter": "You climb to the observatory. The sky overhead is almost black.",
-      "fortressEnter": "You approach the fortress. Every step echoes."
+      "fortressEnter": "You approach the fortress. Every step echoes.",
+      "dawnEnter": "You approach the last tower. The eastern sky is paling."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3881,7 +3882,8 @@
         "21": {"title": "Spirit Forest", "desc": "The quiet forest remembers everyone who ever lived in it. The Elder Forest Spirit calls the ancestors and they cannot leave."},
         "22": {"title": "City of Clockmakers", "desc": "Deep on the plain stands a city where time ran evenly until the Great Chronometer slipped. Now each hour lasts a minute or a year."},
         "23": {"title": "Star Observatory", "desc": "On the highest crag stands an observatory that counted the stars. The Star Eater puts them out one by one and the sky grows dark."},
-        "24": {"title": "Fortress of the Dark King", "desc": "Beyond every land you have crossed stands a black fortress. The Dark King has gathered the lies of ten kingdoms and they hold him on his throne."}
+        "24": {"title": "Fortress of the Dark King", "desc": "Beyond every land you have crossed stands a black fortress. The Dark King has gathered the lies of ten kingdoms and they hold him on his throne."},
+        "25": {"title": "Dawn", "desc": "The Dark King has fallen, but his Shadow still clings to the last tower. The road home runs through it, and it is the final battle."}
       },
       "list": {
         "1": {
@@ -4177,7 +4179,17 @@
         "177": {"title": "Rain of Arrows", "goal": "Run three marks in six and a half seconds."},
         "178": {"title": "Three Fires", "goal": "Light three fires within eight seconds."},
         "179": {"title": "Royal Guard", "goal": "Fend off four waves of knights."},
-        "180": {"title": "The Dark King", "goal": "Defeat the Dark King and cleanse the throne."}
+        "180": {"title": "The Dark King", "goal": "Defeat the Dark King and cleanse the throne."},
+        "181": {"title": "The Last Tower", "goal": "Approach the tower and raise the dawn flag."},
+        "182": {"title": "Gates of Dawn", "goal": "Pull both levers within five seconds."},
+        "183": {"title": "Steles of Heroes", "goal": "Read the heroes’ names in the right order."},
+        "184": {"title": "Echoes of Foes", "goal": "Beat back the echoes of those you defeated."},
+        "185": {"title": "Lanterns of the Road", "goal": "Light two lanterns in order."},
+        "186": {"title": "The Road Chest", "goal": "Open the chest and read your friends’ letters."},
+        "187": {"title": "The Last Dash", "goal": "Run three marks in six seconds."},
+        "188": {"title": "Fires of Dawn", "goal": "Light three fires in seven and a half seconds."},
+        "189": {"title": "The Shadow’s Guard", "goal": "Fend off five waves."},
+        "190": {"title": "The King’s Shadow", "goal": "Defeat the Shadow in five phases and greet the dawn."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4648,7 +4660,29 @@
       "zp17_26": "Open the throne room gate",
       "zp17_27": "Defeat the Dark King",
       "zp17_28": "Cleanse the throne",
-      "zp17_29": "Take the Crown of Truth"
+      "zp17_29": "Take the Crown of Truth",
+      "zp18_0": "Approach the last tower",
+      "zp18_1": "Raise the dawn flag",
+      "zp18_2": "Inspect the hero’s statue",
+      "zp18_3": "Open the gates of dawn",
+      "zp18_5": "Open the tower door",
+      "zp18_6": "Read the heroes’ steles in order",
+      "zp18_9": "Beat back the echoes",
+      "zp18_10": "Pull the portcullis lever",
+      "zp18_11": "Open the portcullis",
+      "zp18_12": "Light the lanterns in order",
+      "zp18_14": "Wake the altar of the road",
+      "zp18_15": "Open the road chest",
+      "zp18_16": "Read the first letter",
+      "zp18_17": "Read the second letter",
+      "zp18_18": "Run the marks in six seconds",
+      "zp18_21": "Light the dawn fires in seven and a half seconds",
+      "zp18_24": "Fend off five guard waves",
+      "zp18_25": "Pull the upper gate lever",
+      "zp18_26": "Open the upper gate",
+      "zp18_27": "Defeat the King’s Shadow",
+      "zp18_28": "Light the dawn beacon",
+      "zp18_29": "Greet the dawn"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -5082,7 +5116,29 @@
       "zp17_26": "Walk to the glowing mark and press Inspect.",
       "zp17_27": "Walk to the glowing mark and press Inspect.",
       "zp17_28": "Walk to the glowing mark and press Inspect.",
-      "zp17_29": "Walk to the glowing mark and press Inspect."
+      "zp17_29": "Walk to the glowing mark and press Inspect.",
+      "zp18_0": "Walk to the glowing mark and press Inspect.",
+      "zp18_1": "Walk to the glowing mark and press Inspect.",
+      "zp18_2": "Walk to the glowing mark and press Inspect.",
+      "zp18_3": "Both levers within five seconds.",
+      "zp18_5": "Walk to the glowing mark and press Inspect.",
+      "zp18_6": "Left, far, right.",
+      "zp18_9": "Walk to the glowing mark and press Inspect.",
+      "zp18_10": "Walk to the glowing mark and press Inspect.",
+      "zp18_11": "Walk to the glowing mark and press Inspect.",
+      "zp18_12": "Right, then left.",
+      "zp18_14": "Walk to the glowing mark and press Inspect.",
+      "zp18_15": "Walk to the glowing mark and press Inspect.",
+      "zp18_16": "Walk to the glowing mark and press Inspect.",
+      "zp18_17": "Walk to the glowing mark and press Inspect.",
+      "zp18_18": "The last dash, in order.",
+      "zp18_21": "Far, near, middle.",
+      "zp18_24": "Walk to the glowing mark and press Inspect.",
+      "zp18_25": "Walk to the glowing mark and press Inspect.",
+      "zp18_26": "Walk to the glowing mark and press Inspect.",
+      "zp18_27": "Walk to the glowing mark and press Inspect.",
+      "zp18_28": "Walk to the glowing mark and press Inspect.",
+      "zp18_29": "Walk to the glowing mark and press Inspect."
     },
     "expedition": {
       "title": "Expedition",
@@ -5421,7 +5477,10 @@
         "wave2": "The Star Eater opens its maw!"},
       "fortress": {"point0": "The black gate is taller than any other and carved with the faces of those who lied.", "point1": "The first torch burns with a cold green flame.", "point2": "The fortress banner: a black field and a golden crown with no head.", "point3": "The first bridge lever gives.", "point4": "The second lever: chains fall and the bridge lowers.", "point5": "The castle door opens without a knock.", "point6": "The left seal cracks.", "point7": "The right seal cracks.", "point8": "The far seal breaks: the hall exhales.", "point9": "The knights’ yard: empty armor falls into rank.", "point10": "The portcullis lever creaks.", "point11": "The portcullis is raised.", "point12": "The right torch lights.", "point13": "The left torch lights: the altar brightens.", "point14": "The gallery altar sighs.", "point15": "The archive chest: scrolls bearing the names of kings and the price of their words.", "point16": "A scroll: “Every lie is a link in his chain. Every truth is a crack.”", "point17": "A scroll: “The king does not own the land. The lie owns the king.”", "point18": "The first mark is passed.", "point19": "The second mark: arrows bury themselves in the stone beside you.", "point20": "The third mark: the arrows fall silent.", "point21": "The left fire lights.", "point22": "The far fire lights.", "point23": "The right fire: the hall floods with light.", "point24": "The knights of dark pour into the hall wave after wave.", "point25": "The throne room lever gives.", "point26": "The throne gate flies open and the hall goes quiet.", "point27": "The Dark King rises from the throne: a crown of black iron, a voice of many voices.", "point28": "The throne is cleansed: the King takes off the crown and for the first time looks like a tired man.", "point29": "The Crown of Truth: light as a word spoken in time.", "section0": "Black gate", "section1": "Drawbridge", "section2": "Hall of seals", "section3": "Knights’ yard", "section4": "Torch gallery", "section5": "Secret archive", "section6": "Rain of arrows", "section7": "Hall of fires", "section8": "Throne gate", "section9": "Throne hall",
         "wave1": "The knights of dark march!",
-        "wave2": "The Dark King rises from his throne!"}
+        "wave2": "The Dark King rises from his throne!"},
+      "dawn": {"point0": "The last tower rises above the ruins and the edge of the sky behind it is already pale.", "point1": "The dawn flag unfurls and catches the first wind.", "point2": "The hero’s statue: the face is worn away but the hands are open.", "point3": "The first gate lever gives.", "point4": "The second lever: the doors of dawn swing apart.", "point5": "The tower door opens.", "point6": "The left stele: the name of one who stayed.", "point7": "The right stele: the name of one who returned.", "point8": "The far stele: the name of one who forgave. The row is complete.", "point9": "The echo yard: ghosts of defeated foes rise from the stone.", "point10": "The portcullis lever creaks.", "point11": "The portcullis is raised.", "point12": "The right lantern lights.", "point13": "The left lantern lights: the altar brightens.", "point14": "The altar of the road is warm as home.", "point15": "The road chest: bread, letters and a small drawing from everyone you met.", "point16": "A letter: “We are waiting. Do not hurry, but do not stop.”", "point17": "A letter: “When you are afraid, remember how far you have come.”", "point18": "The first mark is passed.", "point19": "The second mark: the floor shakes.", "point20": "The third mark: you are at the goal.", "point21": "The far dawn fire burns.", "point22": "The near fire burns.", "point23": "The middle fire: the sky in the east turns white.", "point24": "The Shadow’s guard comes wave after wave: five waves, all of them familiar.", "point25": "The upper gate lever gives.", "point26": "The upper gate flies open on the summit.", "point27": "The King’s Shadow rises: it holds every face you have defeated and none of its own.", "point28": "The dawn beacon burns: the Shadow crumbles into light and the wind carries it off.", "point29": "The sun rises over every land you have crossed. The road home is open.", "section0": "The last tower", "section1": "Gates of dawn", "section2": "Steles of heroes", "section3": "Echo yard", "section4": "Road lanterns", "section5": "Road chest", "section6": "The last dash", "section7": "Fires of dawn", "section8": "Upper gate", "section9": "Top of the tower",
+        "wave1": "The echoes rise!",
+        "wave2": "The King’s Shadow rises!"}
     },
     "storyDialog": {
       "title": "Conversation",

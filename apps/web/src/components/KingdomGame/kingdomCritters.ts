@@ -311,7 +311,27 @@ const knightSkin: Skin = (c, u, z, m, now, hurt, bite) => {
   void now;
 };
 
-const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden, 8: eel, 9: scorpion, 10: mummy, 11: wolf, 12: golem, 13: harpy, 14: shade, 15: cog, 16: cometSkin, 17: knightSkin };
+const echoSkin: Skin = (c, u, z, m, now, hurt, bite) => {
+  const big = (m.maxHp ?? m.hp) >= 30;
+  c.scale(big ? 2.4 : 1, big ? 2.4 : 1);
+  c.globalAlpha = 0.55 + 0.25 * Math.sin(now / 220 + m.walk);
+  c.fillStyle = hurt ? "#ffffff" : big ? "#2a1a3a" : "#8a7ab0";
+  c.beginPath();
+  c.moveTo(-u * 0.7, 0);
+  c.quadraticCurveTo(-u * 0.8, -u * 1.7, 0, -u * 1.9);
+  c.quadraticCurveTo(u * 0.8, -u * 1.7, u * 0.7, 0);
+  c.lineTo(u * 0.4, -u * 0.3);
+  c.lineTo(u * 0.1, 0);
+  c.lineTo(-u * 0.2, -u * 0.3);
+  c.closePath();
+  c.fill();
+  c.globalAlpha = 1;
+  c.fillStyle = big ? "#ffd060" : "#e8e0ff";
+  c.fillRect(-u * 0.25, -u * (1.4 - bite * 0.1), u * 0.14, u * 0.14);
+  c.fillRect(u * 0.12, -u * (1.4 - bite * 0.1), u * 0.14, u * 0.14);
+};
+
+const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden, 8: eel, 9: scorpion, 10: mummy, 11: wolf, 12: golem, 13: harpy, 14: shade, 15: cog, 16: cometSkin, 17: knightSkin, 18: echoSkin };
 
 /** Рисует противника сюжетной зоны. X, Y - точка на земле. */
 export function drawStoryMob(c: CanvasRenderingContext2D, X: number, Y: number, z: number, m: CaveMobView, now: number) {
