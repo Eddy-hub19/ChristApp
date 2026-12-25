@@ -8,7 +8,7 @@ import { BethlehemService, tupleOf, type GiftTuple } from './bethlehem.service';
 import { extentFor } from './bethlehem.geometry';
 
 interface BSocket extends Socket {
-  data: { userId?: string; name?: string; lastPlaceAt?: number };
+  data: { userId?: string; name?: string; lastPlaceAt?: number; lastEditAt?: number };
 }
 
 /** Namespace `/bethlehem`: общая сцена, события только по факту изменений (без опроса). */
@@ -42,6 +42,7 @@ export class BethlehemGateway implements OnGatewayInit {
       }
     });
     ns.on('connection', (s: BSocket) => {
+      void s.join(`u:${s.data.userId}`);
       void this.service
         .snapshot(s.data.userId!)
         .then((snap) => s.emit('init', snap))
@@ -55,6 +56,42 @@ export class BethlehemGateway implements OnGatewayInit {
     this.ns?.emit('stats', { ...stats, extent: extentFor(stats.gifts) });
   }
 
+  /** Свои дары - на все устройства автора. `left` оставлен для уже открытых старых клиентов. */
+  private pushOwn(userId: string) {
+    const own = this.service.ownState(userId);
+    this.ns?.to(`u:${userId}`).emit('mine', own);
+    this.ns?.to(`u:${userId}`).emit('left', own.left);
+  }
+
+  private tooOften(c: BSocket): boolean {
+    const now = Date.now();
+    if (now - (c.data.lastEditAt ?? 0) < 400) return true;
+    c.data.lastEditAt = now;
+    return false;
+  }
+
+  @SubscribeMessage('note')
+  async note(@ConnectedSocket() c: BSocket, @MessageBody() body: { id?: unknown; note?: unknown } | undefined) {
+    const id = Number(body?.id);
+    if (!Number.isInteger(id) || this.tooOften(c)) return { ok: false };
+    const ok = await this.service.editNote(c.data.userId!, id, body?.note);
+    if (ok) this.pushOwn(c.data.userId!);
+    return { ok };
+  }
+
+  @SubscribeMessage('take')
+  async take(@ConnectedSocket() c: BSocket, @MessageBody() body: { id?: unknown } | undefined) {
+    const id = Number(body?.id);
+    if (!Number.isInteger(id) || this.tooOften(c)) return { ok: false };
+    const ok = await this.service.take(c.data.userId!, id);
+    if (ok) {
+      this.ns?.emit('rm', id);
+      this.pushOwn(c.data.userId!);
+      this.pushStats();
+    }
+    return { ok };
+  }
+
   @SubscribeMessage('place')
   async place(@ConnectedSocket() c: BSocket, @MessageBody() body: { kind?: unknown; x?: unknown; y?: unknown; note?: unknown } | undefined) {
     const now = Date.now();
@@ -64,7 +101,7 @@ export class BethlehemGateway implements OnGatewayInit {
     if (res.ok) {
       // остальным - событие; сам автор получает его в ack
       c.broadcast.emit('gift', res.gift);
-      c.emit('left', res.left);
+      this.pushOwn(c.data.userId!);
       this.pushStats();
     }
     return res;

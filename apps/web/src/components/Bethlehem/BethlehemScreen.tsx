@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, Gift, Users, Volume2, VolumeX, X } from "lucide-react";
+import { Check, Gift, Undo2, Users, Volume2, VolumeX, X } from "lucide-react";
 import s from "./BethlehemScreen.module.scss";
 import { ITEM_KINDS, STAR_ICON_PATH, drawItem, type ItemKind } from "./bethlehemArt";
 import { MIN_GAP, canPlace, drawScene2, extentFor, makeCam2, screenToWorld, type PlacedView } from "./bethlehemScene";
-import { connectBethlehem, type BSock, type GiftTuple, type InitMsg, type PlaceRes } from "./bethlehemNet";
+import { connectBethlehem, type BSock, type GiftTuple, type InitMsg, type MineTuple, type PlaceRes } from "./bethlehemNet";
 import { createMusic, type Music } from "./bethlehemMusic";
 
 const MUSIC_KEY = "bethlehemMusicOff";
 const NOTE_MAX = 140;
+const MAX_GIFTS = 3;
 const FRAME_MS = 1000 / 30;
 
 function Thumb({ kind }: { kind: ItemKind }) {
@@ -32,7 +33,7 @@ interface Gift extends PlacedView {
 }
 const toGift = (t: GiftTuple, born?: number): Gift => ({ id: t[0], kind: ITEM_KINDS[t[1]] ?? "gift", x: t[2], y: t[3], ph: (t[0] * 2.399) % 6.28, born });
 
-type Mode = "idle" | "catalog" | "place";
+type Mode = "idle" | "catalog" | "place" | "mine" | "edit";
 interface Tip {
   x: number;
   y: number;
@@ -51,7 +52,10 @@ export default function BethlehemScreen({ connect = connectBethlehem }: { connec
   const [gifts, setGifts] = useState<Gift[]>([]);
   const [extent, setExtent] = useState(extentFor(0));
   const [stats, setStats] = useState({ gifts: 0, users: 0 });
-  const [left, setLeft] = useState(2);
+  const [left, setLeft] = useState(MAX_GIFTS);
+  /** Свои дары: id -> записка. */
+  const [mine, setMine] = useState<Map<number, string | null>>(new Map());
+  const [editId, setEditId] = useState<number | null>(null);
   const [open, setOpen] = useState(true);
   const [online, setOnline] = useState(false);
   const [greet, setGreet] = useState(true);
@@ -64,9 +68,9 @@ export default function BethlehemScreen({ connect = connectBethlehem }: { connec
   const musicWanted = useRef(true);
 
   // состояние для цикла рисования читается из ref: цикл не пересоздаётся на каждое изменение
-  const live = useRef({ gifts, extent, mode, ghost, sel });
+  const live = useRef({ gifts, extent, mode, ghost, sel, mine, editId });
   useEffect(() => {
-    live.current = { gifts, extent, mode, ghost, sel };
+    live.current = { gifts, extent, mode, ghost, sel, mine, editId };
   });
   const view = useRef({ zoom: 1, panX: 0, panY: 0 });
   const camRef = useRef({ W: 1, H: 1, S: 1, ox: 0, oy: 0 });
@@ -95,6 +99,7 @@ export default function BethlehemScreen({ connect = connectBethlehem }: { connec
         setExtent(m.extent);
         setStats(m.stats);
         setLeft(m.left);
+        setMine(new Map(m.mine ?? []));
         setGifts(m.gifts.map((g) => toGift(g)));
       }) as never);
       sk.on("gift", ((g: GiftTuple) => setGifts((cur) => (cur.some((x) => x.id === g[0]) ? cur : [...cur, toGift(g, performance.now())]))) as never);
@@ -103,7 +108,10 @@ export default function BethlehemScreen({ connect = connectBethlehem }: { connec
         setStats({ gifts: m.gifts, users: m.users });
         setExtent(m.extent);
       }) as never);
-      sk.on("left", ((n: number) => setLeft(n)) as never);
+      sk.on("mine", ((m: { left: number; mine: MineTuple[] }) => {
+        setLeft(m.left);
+        setMine(new Map(m.mine));
+      }) as never);
     });
     return () => {
       dead = true;
@@ -187,13 +195,20 @@ export default function BethlehemScreen({ connect = connectBethlehem }: { connec
       const v = view.current;
       const cam = makeCam2(W, H, { extent: L.extent, zoom: v.zoom, panX: v.panX, panY: v.panY, top: mobile ? 118 : 90, bottom: placing ? (mobile ? 270 : 230) : mobile ? 150 : 130, margin: mobile ? 6 : 40 });
       camRef.current = { W, H, ...cam };
-      const list: PlacedView[] = L.gifts;
+      const list: PlacedView[] = L.mode === "edit" ? L.gifts.map((it) => (it.id === L.editId ? { ...it, sel: true } : it)) : L.gifts;
       const all = L.ghost && placing ? [...list, { kind: L.sel, x: L.ghost.x, y: L.ghost.y, ph: 1, ghost: true, bad: !spotOk(L.ghost.x, L.ghost.y, L.extent, list) }] : list;
       drawScene2(g, W, H, now, cam, all, { extent: L.extent });
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, []);
+
+  function openEdit(id: number) {
+    setTip(null);
+    setEditId(id);
+    setNote(live.current.mine.get(id) ?? "");
+    setMode("edit");
+  }
 
   // ---------------------------------------------------------------- жесты: перетаскивание, щипок, тап
   const tapRef = useRef<(x: number, y: number) => void>(() => {});
@@ -215,6 +230,10 @@ export default function BethlehemScreen({ connect = connectBethlehem }: { connec
     }
     if (!best) {
       setTip(null);
+      return;
+    }
+    if (L.mine.has(best.id)) {
+      openEdit(best.id);
       return;
     }
     const sx = c.ox + (best.x - best.y) * c.S, sy = c.oy + (best.x + best.y) * 0.5 * c.S - 46 * c.S;
@@ -299,6 +318,21 @@ export default function BethlehemScreen({ connect = connectBethlehem }: { connec
     setMode("idle");
     setGhost(null);
     setNote("");
+    setEditId(null);
+  };
+  /** Сохранить записку или забрать свой дар; список своих даров сервер пришлёт событием `mine`. */
+  const own = (ev: "note" | "take") => {
+    if (editId === null || busy) return;
+    const sk = sockRef.current;
+    if (!sk) { showToast(t("offline")); return; }
+    setBusy(true);
+    sk.emit(ev, { id: editId, note }, (r: { ok: boolean }) => {
+      setBusy(false);
+      if (!r?.ok) { showToast(t("errBad")); return; }
+      if (ev === "take") setGifts((cur) => cur.filter((x) => x.id !== editId));
+      showToast(t(ev === "take" ? "taken" : "saved"));
+      cancel();
+    });
   };
   const errText = (code: string) => {
     const k = { limit: "errLimit", zone: "errZone", busy: "errBusy", closed: "errClosed", bad: "errBad" }[code] ?? "errError";
@@ -324,6 +358,9 @@ export default function BethlehemScreen({ connect = connectBethlehem }: { connec
   const ghostOk = ghost ? spotOk(ghost.x, ghost.y, extent, gifts) : false;
   const names = useMemo(() => Object.fromEntries(ITEM_KINDS.map((k) => [k, t(`kinds.${k}`)])) as Record<ItemKind, string>, [t]);
   const sheet = mode !== "idle";
+  const myGifts = gifts.filter((g) => mine.has(g.id));
+  // забрали дар на другом устройстве: редактор закрываем
+  const editing = mode === "edit" ? myGifts.find((g) => g.id === editId) : undefined;
 
   return (
     <div className={s.root} onClickCapture={firstGesture} onTouchEndCapture={firstGesture}>
@@ -368,19 +405,55 @@ export default function BethlehemScreen({ connect = connectBethlehem }: { connec
       {!sheet ? (
         <div className={s.bottom}>
           {open ? (
-            <button type="button" className={`${s.btn} ${s.give}`} disabled={left <= 0} onClick={() => setMode("catalog")}>
-              <Gift size={18} strokeWidth={1.8} /> {left > 0 ? t("give") : t("gaveAll")}
-              <span className={s.pips}>
-                <svg width="30" height="10" viewBox="0 0 30 10" aria-hidden>
-                  <circle cx="5" cy="5" r="4" fill="#ffe3a0" opacity={left < 2 ? 0.25 : 1} />
-                  <circle cx="19" cy="5" r="4" fill="#ffe3a0" opacity={left < 1 ? 0.25 : 1} />
-                </svg>
-                {left}/2
-              </span>
-            </button>
+            <>
+              <button type="button" className={`${s.btn} ${s.give}`} disabled={left <= 0} onClick={() => setMode("catalog")}>
+                <Gift size={18} strokeWidth={1.8} /> {left > 0 ? t("give") : t("gaveAll")}
+                <span className={s.pips}>
+                  <svg width="38" height="10" viewBox="0 0 38 10" aria-hidden>
+                    {[0, 1, 2].map((i) => (
+                      <circle key={i} cx={5 + i * 14} cy="5" r="4" fill="#ffe3a0" opacity={i < left ? 1 : 0.25} />
+                    ))}
+                  </svg>
+                  {left}/{MAX_GIFTS}
+                </span>
+              </button>
+              {myGifts.length ? (
+                <button type="button" className={`${s.btn} ${s.mine}`} onClick={() => { setTip(null); setMode("mine"); }}>
+                  {t("myGifts")} · {myGifts.length}
+                </button>
+              ) : null}
+            </>
           ) : (
             <div className={s.toast} style={{ position: "static", transform: "none" }}>{t("closed")}</div>
           )}
+        </div>
+      ) : mode === "mine" || mode === "edit" ? (
+        <div className={s.sheet}>
+          <div className={s.sheetHead}>
+            {editing ? names[editing.kind] : t("myGifts")}
+            <small>{t("left", { n: left })}</small>
+          </div>
+          {editing ? (
+            <input className={s.note} value={note} maxLength={NOTE_MAX} placeholder={t("notePh")} onChange={(e) => setNote(e.target.value)} enterKeyHint="done" />
+          ) : (
+            <div className={s.grid}>
+              {myGifts.map((g) => (
+                <button type="button" key={g.id} className={s.cell} onClick={() => openEdit(g.id)}>
+                  <Thumb kind={g.kind} />
+                  {names[g.kind]}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className={s.actions}>
+            <button type="button" className={s.btn} onClick={cancel}><X size={18} strokeWidth={1.8} /> {t("close")}</button>
+            {editing ? (
+              <>
+                <button type="button" className={s.btn} disabled={busy} onClick={() => own("take")}><Undo2 size={18} strokeWidth={1.8} /> {t("take")}</button>
+                <button type="button" className={`${s.btn} ${s.on}`} disabled={busy} onClick={() => own("note")}><Check size={18} strokeWidth={1.8} /> {t("save")}</button>
+              </>
+            ) : null}
+          </div>
         </div>
       ) : (
         <div className={s.sheet}>
