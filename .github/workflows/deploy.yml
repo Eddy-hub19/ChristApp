@@ -239,18 +239,72 @@ jobs:
 
             compose config --quiet
 
+            # Limit cleanup to our release images; never touch volumes or other services.
+            cleanup_release_images() {
+              local images ref keep protected
+              if ! images="$(docker image ls --format '{{.Repository}}:{{.Tag}}')"; then
+                echo "WARNING: Could not list Docker images for cleanup"
+                return 0
+              fi
+
+              while IFS= read -r ref; do
+                case "$ref" in
+                  "$IMAGE"-backend:sha-*|"$IMAGE"-web:sha-*) ;;
+                  *) continue ;;
+                esac
+
+                protected=false
+                for keep in "$@"; do
+                  if [ "$ref" = "$keep" ]; then
+                    protected=true
+                    break
+                  fi
+                done
+                if [ "$protected" = true ]; then
+                  continue
+                fi
+
+                echo "Removing obsolete release image: $ref"
+                if ! docker image rm "$ref"; then
+                  echo "WARNING: Could not remove $ref; leaving it intact"
+                fi
+              done <<< "$images"
+            }
+
+            echo "Reading current and rollback image versions..."
+            mkdir -p /root/.christapp-deploy
+
+            CURRENT_IMAGES="$(docker inspect \
+              --format='{{.Config.Image}}' \
+              christapp-prod-backend-1 \
+              christapp-prod-web-1)"
+            mapfile -t current_images <<< "$CURRENT_IMAGES"
+
+            rollback_images=()
+            if [ -f /root/.christapp-deploy/previous-images.txt ]; then
+              mapfile -t rollback_images < /root/.christapp-deploy/previous-images.txt
+            fi
+
+            echo "Cleaning obsolete releases before pulling..."
+            cleanup_release_images \
+              "${current_images[@]}" "${rollback_images[@]}" \
+              "${IMAGE}-backend:${IMAGE_TAG}" "${IMAGE}-web:${IMAGE_TAG}"
+
+            # The production Docker and database storage share the root filesystem.
+            # Require 8 GiB of headroom before downloading another release.
+            AVAILABLE_KIB="$(df -Pk / | awk 'NR == 2 {print $4}')"
+            if [ "$AVAILABLE_KIB" -lt 8388608 ]; then
+              echo "ERROR: Less than 8 GiB available; refusing to pull images"
+              df -h /
+              exit 1
+            fi
+
             echo "Downloading new Docker images..."
 
             compose pull backend web
 
             echo "Saving previous image versions..."
-
-            mkdir -p /root/.christapp-deploy
-
-            docker inspect \
-              --format='{{.Config.Image}}' \
-              christapp-prod-backend-1 \
-              christapp-prod-web-1 \
+            printf '%s\n' "${current_images[@]}" \
               > /root/.christapp-deploy/previous-images.txt
 
             echo "Creating database backup..."
@@ -366,6 +420,10 @@ jobs:
             compose ps
 
             echo "========================================"
+
+            echo "Cleaning obsolete releases after successful deployment..."
+            cleanup_release_images \
+              "$BACKEND_IMAGE" "$WEB_IMAGE" "${current_images[@]}"
 
             df -h /
 
