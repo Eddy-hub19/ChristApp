@@ -181,7 +181,21 @@ const mummy: Skin = (c, u, z, m, now, hurt, bite) => {
   void now;
 };
 
-const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden, 8: eel, 9: scorpion, 10: mummy };
+const wolf: Skin = (c, u, z, m, now, hurt, bite) => {
+  const big = (m.maxHp ?? m.hp) >= 30;
+  c.scale(big ? 2.2 : 1, big ? 2.2 : 1);
+  const body = big ? (hurt ? "#ffffff" : "#cfeaff") : hurt ? "#ffffff" : "#aab6c4";
+  const sw = Math.sin(m.walk * 0.4) * u * 0.12;
+  ell(c, 0, -u * 0.7, u * 1.0, u * 0.5, body);
+  ell(c, u * (0.9 + bite * 0.3), -u * 0.95, u * 0.42, u * 0.32, body);
+  ell(c, -u * 0.55 + sw, -u * 0.15, u * 0.16, u * 0.35, body);
+  ell(c, u * 0.5 - sw, -u * 0.15, u * 0.16, u * 0.35, body);
+  c.fillStyle = big ? "#7fd6ff" : "#ffdf60";
+  c.fillRect(u * 1.0, -u * 1.1, u * 0.12, u * 0.1);
+  void now;
+};
+
+const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden, 8: eel, 9: scorpion, 10: mummy, 11: wolf };
 
 /** Рисует противника сюжетной зоны. X, Y - точка на земле. */
 export function drawStoryMob(c: CanvasRenderingContext2D, X: number, Y: number, z: number, m: CaveMobView, now: number) {

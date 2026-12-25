@@ -3778,7 +3778,8 @@
       "wardenEnter": "You enter the drowned temple. The water stands like glass.",
       "sunkenEnter": "You descend below the waves. Air bubbles follow you.",
       "desertEnter": "You step onto the hot sand.",
-      "tombEnter": "You enter the pyramid. The air is still and dry."
+      "tombEnter": "You enter the pyramid. The air is still and dry.",
+      "frostEnter": "You enter the frozen mountains. The wind cuts your face."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3867,7 +3868,8 @@
         "14": {"title": "Warden of the Marsh", "desc": "In the drowned temple beneath the tower sleeps an ancient Warden. He guards an oath the people broke. To defeat him is not enough: you must hear him."},
         "15": {"title": "The Sunken City", "desc": "The light of the old beacon leads you under the water. The drowned city of the fish folk holds the answer to why the seas fell silent."},
         "16": {"title": "Desert of Mirages", "desc": "Beyond the sea lies a scorched desert. Caravaners seek a lost oasis, and mirages lead to an ancient sphinx."},
-        "17": {"title": "Tomb of the Golden Fleece", "desc": "A pyramid stands in the desert where the legendary Golden Ram sleeps. Traps, runes and mummies guard his rest."}
+        "17": {"title": "Tomb of the Golden Fleece", "desc": "A pyramid stands in the desert where the legendary Golden Ram sleeps. Traps, runes and mummies guard his rest."},
+        "18": {"title": "Frozen Mountains", "desc": "Beyond the desert lie eternal snows. A Snow Spirit is trapped in an ice peak, and without his warmth the blizzard will not retreat."}
       },
       "list": {
         "1": {
@@ -4093,7 +4095,17 @@
         "107": {"title": "The Dash", "goal": "Run past three flags in eight seconds while the ceiling lowers."},
         "108": {"title": "Hall of Stars", "goal": "Light the constellation lamps in order."},
         "109": {"title": "Tomb Guards", "goal": "Fend off three waves of guards and open the gate."},
-        "110": {"title": "Lord of the Tomb", "goal": "Defeat the Golden Ram and cleanse the altar."}
+        "110": {"title": "Lord of the Tomb", "goal": "Defeat the Golden Ram and cleanse the altar."},
+        "111": {"title": "The Foothills", "goal": "Reach the campfire and warm up."},
+        "112": {"title": "Ice Bridge", "goal": "Pull two levers within seven seconds."},
+        "113": {"title": "Ice Runes", "goal": "Touch the runes in order, left to right."},
+        "114": {"title": "Wolf Trail", "goal": "Beat back the wolf pack and open the path."},
+        "115": {"title": "Pass Lanterns", "goal": "Light the two lanterns in order."},
+        "116": {"title": "Hermit’s Cave", "goal": "Open the chest and read the notes."},
+        "117": {"title": "Blizzard Race", "goal": "Reach three flags in nine seconds."},
+        "118": {"title": "Aurora", "goal": "Light three fires before the aurora fades."},
+        "119": {"title": "Ice Guards", "goal": "Fend off three waves of ice wolves."},
+        "120": {"title": "The Snow Spirit", "goal": "Defeat the Snow Spirit and warm the peak."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4410,7 +4422,29 @@
       "zp10_26": "Open the gate",
       "zp10_27": "Defeat the Golden Ram",
       "zp10_28": "Cleanse the altar",
-      "zp10_29": "Take the Golden Fleece"
+      "zp10_29": "Take the Golden Fleece",
+      "zp11_0": "Enter the mountains",
+      "zp11_1": "Light the campfire",
+      "zp11_2": "Rest by the fire",
+      "zp11_4": "Pull the bridge levers",
+      "zp11_5": "Cross the ice bridge",
+      "zp11_6": "Touch the runes left to right",
+      "zp11_9": "Beat back the wolf pack",
+      "zp11_10": "Pull the trail lever",
+      "zp11_11": "Open the trail door",
+      "zp11_12": "Light the lanterns in order",
+      "zp11_14": "Wake the pass altar",
+      "zp11_15": "Open the hermit’s chest",
+      "zp11_16": "Read the first note",
+      "zp11_17": "Read the second note",
+      "zp11_18": "Reach the flags in nine seconds",
+      "zp11_21": "Light the aurora fires in twelve seconds",
+      "zp11_24": "Fend off three wolf waves",
+      "zp11_25": "Pull the gate lever",
+      "zp11_26": "Open the ice gate",
+      "zp11_27": "Defeat the Snow Spirit",
+      "zp11_28": "Light the summit fire",
+      "zp11_29": "Take the Heart of Warmth"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4690,7 +4724,29 @@
       "zp10_26": "Walk to the glowing mark and press Inspect.",
       "zp10_27": "Walk to the glowing mark and press Inspect.",
       "zp10_28": "Walk to the glowing mark and press Inspect.",
-      "zp10_29": "Walk to the glowing mark and press Inspect."
+      "zp10_29": "Walk to the glowing mark and press Inspect.",
+      "zp11_0": "Walk to the glowing mark and press Inspect.",
+      "zp11_1": "Walk to the glowing mark and press Inspect.",
+      "zp11_2": "Walk to the glowing mark and press Inspect.",
+      "zp11_4": "Far one, then near one. Seven seconds.",
+      "zp11_5": "Walk to the glowing mark and press Inspect.",
+      "zp11_6": "A mistake puts them all out.",
+      "zp11_9": "Walk to the glowing mark and press Inspect.",
+      "zp11_10": "Walk to the glowing mark and press Inspect.",
+      "zp11_11": "Walk to the glowing mark and press Inspect.",
+      "zp11_12": "Left, then right.",
+      "zp11_14": "Walk to the glowing mark and press Inspect.",
+      "zp11_15": "Walk to the glowing mark and press Inspect.",
+      "zp11_16": "Walk to the glowing mark and press Inspect.",
+      "zp11_17": "Walk to the glowing mark and press Inspect.",
+      "zp11_18": "In order. The blizzard will not wait.",
+      "zp11_21": "Left to right, no stopping.",
+      "zp11_24": "Walk to the glowing mark and press Inspect.",
+      "zp11_25": "Walk to the glowing mark and press Inspect.",
+      "zp11_26": "Walk to the glowing mark and press Inspect.",
+      "zp11_27": "Walk to the glowing mark and press Inspect.",
+      "zp11_28": "Walk to the glowing mark and press Inspect.",
+      "zp11_29": "Walk to the glowing mark and press Inspect."
     },
     "expedition": {
       "title": "Expedition",
@@ -4925,7 +4981,8 @@
       "wardenArrive": {"name": "Traveler", "1": "A drowned temple has opened beneath the cursed tower. Its water stands still as glass.", "2": "The Warden of the marsh sleeps here. They say he was kind once.", "3": "He is no villain. He is wronged: people broke the oath.", "4": "Step carefully. To defeat him is easy; to understand him is hard."},
       "sunkenArrive": {"name": "Traveler", "1": "The old beacon’s light led you to a shore where the water parted like shutters.", "2": "Below lies the city of Azure, sunk many centuries ago.", "3": "The fish folk keep the memory of the seas. Without it the seas are silent.", "4": "Breathe evenly: bubbles of air will follow you."},
       "desertArrive": {"name": "Traveler", "1": "The ship sets you down at the edge of the desert. The water ran out three days ago.", "2": "The caravaners say the oasis has vanished and the sands themselves march to the sea.", "3": "At noon, cities that do not exist hang above the dunes.", "4": "Do not trust everything you see. Trust what you can touch."},
-      "tombArrive": {"name": "Traveler", "1": "A pyramid of yellow stone rises in the middle of the desert. A ram with golden horns is carved at the entrance.", "2": "The legend says the Golden Ram ruled the dunes until kings sheared him to the bone.", "3": "Inside are traps. Think before each step.", "4": "Go in. If you have the courage, the Fleece can be earned without theft."}
+      "tombArrive": {"name": "Traveler", "1": "A pyramid of yellow stone rises in the middle of the desert. A ram with golden horns is carved at the entrance.", "2": "The legend says the Golden Ram ruled the dunes until kings sheared him to the bone.", "3": "Inside are traps. Think before each step.", "4": "Go in. If you have the courage, the Fleece can be earned without theft."},
+      "frostArrive": {"name": "Wanderer", "1": "Beyond the desert rise mountains white to the sky. The blizzard here has not stopped in a hundred years.", "2": "The old ones say a Snow Spirit is trapped in the ice peak. He is not evil, only very cold.", "3": "A bridge, wolves and wind. Go carefully.", "4": "Dress warm. And bring fire."}
     },
     "interior": {
       "mine": {
@@ -5005,7 +5062,10 @@
         "wave2": "The Guardian of the Desert rises!"},
       "tomb": {"point0": "The stone doors of the pyramid grind open.", "point1": "The stele: “Here sleeps he whose fleece was too golden.”", "point2": "The torch flares and the walls come alive with paintings.", "point3": "The near lever clicks and stops.", "point4": "The far lever fires first and the traps freeze.", "point5": "The trap door sighs into the floor.", "point6": "The left rune glows.", "point7": "The middle rune glows first.", "point8": "The right rune glows second: the row is complete.", "point9": "The mummy crypt: bandaged sheep rise from the sarcophagi.", "point10": "The lever raises a stone slab.", "point11": "The door to the hall of scales is open.", "point12": "The left pan sighs and rises.", "point13": "The right pan grows heavy and sinks.", "point14": "The altar of the scales wakes in golden light.", "point15": "The chamber chest: gold and a scroll with the ram’s name.", "point16": "An inscription: “They counted his fleece as wheat; he counted us.”", "point17": "An inscription: “He did not fall asleep; he waits for someone to ask forgiveness.”", "point18": "The first flag: the ceiling begins to lower.", "point19": "The second flag: the slabs tremble.", "point20": "The last flag: the ceiling stops.", "point21": "The first star lights.", "point22": "The second star lights.", "point23": "The third star: the constellation is complete.", "point24": "The tomb guards step out of their niches: wave after wave.", "point25": "The gate lever turns.", "point26": "The gate of the guards opens.", "point27": "The Golden Ram rises from his throne: horns in gold, eyes empty.", "point28": "The altar is cleansed: the Ram bows his head and gives up his fleece willingly.", "point29": "The Golden Fleece: warm, light, smelling of the sun.", "section0": "Entrance", "section1": "Corridor of traps", "section2": "Rune hall", "section3": "Mummy crypt", "section4": "Hall of scales", "section5": "Burial chamber", "section6": "Dash corridor", "section7": "Hall of stars", "section8": "Gate of guards", "section9": "Hall of the Ram",
         "wave1": "The mummies rise!",
-        "wave2": "The Golden Ram rises from the throne!"}
+        "wave2": "The Golden Ram rises from the throne!"},
+      "frost": {"point0": "The mountains rise like a wall and the wind throws snow in your face.", "point1": "The campfire catches, the snow around it settles.", "point2": "Warmth returns to your fingers.", "point3": "The near lever drops into place.", "point4": "The far lever fires first: the ice knits together.", "point5": "The ice bridge holds your weight.", "point6": "The first rune: a blue glow.", "point7": "The second rune: a brighter glow.", "point8": "The third rune: the wall cracks and lets you through.", "point9": "The wolf trail: gray shadows step out from behind the rocks.", "point10": "The lever draws the bolt into the stone.", "point11": "The trail door is open.", "point12": "The left lantern flares.", "point13": "The right lantern answers it.", "point14": "The pass altar glows.", "point15": "The hermit’s chest: warm mittens and a map.", "point16": "A note: “The Spirit is not evil. He is frozen and cannot stop.”", "point17": "A note: “Warmth is not to be taken, but shared.”", "point18": "The first flag: a gust shoves you forward.", "point19": "The second flag: snow blinds you.", "point20": "The last flag: the blizzard falls quiet.", "point21": "The first aurora fire is lit.", "point22": "The second fire burns.", "point23": "The third fire: the sky flares green.", "point24": "Ice wolves pour down the slope wave after wave.", "point25": "The gate lever gives.", "point26": "The ice gate splits and opens the summit.", "point27": "The Snow Spirit rises above the peak: a giant of blizzard and ice.", "point28": "The summit fire burns: the Spirit settles and becomes a quiet wind.", "point29": "The Heart of Warmth: a small warm stone you want to share.", "section0": "Foothills", "section1": "Ice bridge", "section2": "Rune hall", "section3": "Wolf trail", "section4": "The pass", "section5": "Hermit’s cave", "section6": "Snow slope", "section7": "Aurora fires", "section8": "Ice gate", "section9": "The summit",
+        "wave1": "The wolves descend!",
+        "wave2": "The Snow Spirit rises!"}
     },
     "storyDialog": {
       "title": "Conversation",

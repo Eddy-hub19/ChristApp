@@ -11,6 +11,7 @@ import { wardenArt } from "./kingdomWarden";
 import { sunkenArt } from "./kingdomSunken";
 import { desertArt } from "./kingdomDesert";
 import { tombArt } from "./kingdomTomb";
+import { frostArt } from "./kingdomFrost";
 import { drawWarrenFloor, warrenDark, warrenLights, warrenPieces } from "./kingdomWarren";
 
 export interface ZoneArt {
@@ -28,4 +29,5 @@ export const ZONE_ART: Record<number, ZoneArt> = {
   8: sunkenArt,
   9: desertArt,
   10: tombArt,
+  11: frostArt,
 };
