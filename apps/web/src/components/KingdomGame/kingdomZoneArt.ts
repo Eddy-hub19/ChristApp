@@ -12,6 +12,7 @@ import { sunkenArt } from "./kingdomSunken";
 import { desertArt } from "./kingdomDesert";
 import { tombArt } from "./kingdomTomb";
 import { frostArt } from "./kingdomFrost";
+import { forgeArt } from "./kingdomForge";
 import { drawWarrenFloor, warrenDark, warrenLights, warrenPieces } from "./kingdomWarren";
 
 export interface ZoneArt {
@@ -30,4 +31,5 @@ export const ZONE_ART: Record<number, ZoneArt> = {
   9: desertArt,
   10: tombArt,
   11: frostArt,
+  12: forgeArt,
 };

@@ -40,11 +40,11 @@ const online = (r: KingdomRoom) => {
 
 describe('реестр блоков кампании', () => {
   it('боевой реестр: блок 1 и блок 2 (главы 31-40) открыты всем', () => {
-    expect(CAMPAIGN_BLOCKS).toHaveLength(10);
+    expect(CAMPAIGN_BLOCKS).toHaveLength(11);
     expect(CAMPAIGN_BLOCKS[1]).toMatchObject({ id: 2, first: 31, contentReady: true });
     expect(CAMPAIGN_BLOCKS[1].staged).toBeUndefined();
     expect(CAMPAIGN_BLOCKS[1].publishAt).toBeUndefined();
-    expect(campaignTotal(PRODUCTION_CAMPAIGN)).toBe(CHAPTERS.length + CAMPAIGN_BLOCKS[1].chapters.length + CAMPAIGN_BLOCKS[2].chapters.length + CAMPAIGN_BLOCKS[3].chapters.length + CAMPAIGN_BLOCKS[4].chapters.length + CAMPAIGN_BLOCKS[5].chapters.length + CAMPAIGN_BLOCKS[6].chapters.length + CAMPAIGN_BLOCKS[7].chapters.length + CAMPAIGN_BLOCKS[8].chapters.length + CAMPAIGN_BLOCKS[9].chapters.length);
+    expect(campaignTotal(PRODUCTION_CAMPAIGN)).toBe(CHAPTERS.length + CAMPAIGN_BLOCKS[1].chapters.length + CAMPAIGN_BLOCKS[2].chapters.length + CAMPAIGN_BLOCKS[3].chapters.length + CAMPAIGN_BLOCKS[4].chapters.length + CAMPAIGN_BLOCKS[5].chapters.length + CAMPAIGN_BLOCKS[6].chapters.length + CAMPAIGN_BLOCKS[7].chapters.length + CAMPAIGN_BLOCKS[8].chapters.length + CAMPAIGN_BLOCKS[9].chapters.length + CAMPAIGN_BLOCKS[10].chapters.length);
     expect(chapterDefOf(PRODUCTION_CAMPAIGN, 31)?.id).toBe(31);
     expect(chapterDefOf(PRODUCTION_CAMPAIGN, 41)?.id).toBe(41);
     expect(chapterDefOf(PRODUCTION_CAMPAIGN, 61)?.id).toBe(61);
@@ -53,7 +53,8 @@ describe('реестр блоков кампании', () => {
     expect(chapterDefOf(PRODUCTION_CAMPAIGN, 91)?.id).toBe(91);
     expect(chapterDefOf(PRODUCTION_CAMPAIGN, 101)?.id).toBe(101);
     expect(chapterDefOf(PRODUCTION_CAMPAIGN, 111)?.id).toBe(111);
-    expect(chapterDefOf(PRODUCTION_CAMPAIGN, 121)).toBeUndefined();
+    expect(chapterDefOf(PRODUCTION_CAMPAIGN, 121)?.id).toBe(121);
+    expect(chapterDefOf(PRODUCTION_CAMPAIGN, 131)).toBeUndefined();
     expect(chapterDefOf(PRODUCTION_CAMPAIGN, 17)).toBe(CHAPTERS[16]);
   });
 

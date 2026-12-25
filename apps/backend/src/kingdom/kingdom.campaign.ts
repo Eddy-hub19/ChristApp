@@ -23,6 +23,7 @@ import { BLOCK7_CHAPTERS } from './kingdom.block7';
 import { BLOCK8_CHAPTERS } from './kingdom.block8';
 import { BLOCK9_CHAPTERS } from './kingdom.block9';
 import { BLOCK10_CHAPTERS } from './kingdom.block10';
+import { BLOCK11_CHAPTERS } from './kingdom.block11';
 import { CHAPTERS, type ChapterDef } from './kingdom.config';
 
 export interface CampaignBlock {
@@ -96,6 +97,8 @@ export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [
   { id: 9, first: 101, last: 110, chapters: BLOCK9_CHAPTERS, contentReady: true },
   // Блок 10 (глава 18 «Ледяные горы», главы 111-120).
   { id: 10, first: 111, last: 120, chapters: BLOCK10_CHAPTERS, contentReady: true },
+  // Блок 11 (глава 19 «Вулканическая кузница», главы 121-130).
+  { id: 11, first: 121, last: 130, chapters: BLOCK11_CHAPTERS, contentReady: true },
 ];
 export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(CAMPAIGN_BLOCKS);
 

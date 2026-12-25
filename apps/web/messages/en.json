@@ -3779,7 +3779,8 @@
       "sunkenEnter": "You descend below the waves. Air bubbles follow you.",
       "desertEnter": "You step onto the hot sand.",
       "tombEnter": "You enter the pyramid. The air is still and dry.",
-      "frostEnter": "You enter the frozen mountains. The wind cuts your face."
+      "frostEnter": "You enter the frozen mountains. The wind cuts your face.",
+      "forgeEnter": "You enter the crater. The mountain hums underfoot."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3869,7 +3870,8 @@
         "15": {"title": "The Sunken City", "desc": "The light of the old beacon leads you under the water. The drowned city of the fish folk holds the answer to why the seas fell silent."},
         "16": {"title": "Desert of Mirages", "desc": "Beyond the sea lies a scorched desert. Caravaners seek a lost oasis, and mirages lead to an ancient sphinx."},
         "17": {"title": "Tomb of the Golden Fleece", "desc": "A pyramid stands in the desert where the legendary Golden Ram sleeps. Traps, runes and mummies guard his rest."},
-        "18": {"title": "Frozen Mountains", "desc": "Beyond the desert lie eternal snows. A Snow Spirit is trapped in an ice peak, and without his warmth the blizzard will not retreat."}
+        "18": {"title": "Frozen Mountains", "desc": "Beyond the desert lie eternal snows. A Snow Spirit is trapped in an ice peak, and without his warmth the blizzard will not retreat."},
+        "19": {"title": "Volcano Forge", "desc": "Inside a volcano works the forge of ancient masters. The Fire Smith forged weapons for every kingdom and forgot how to stop."}
       },
       "list": {
         "1": {
@@ -4105,7 +4107,17 @@
         "117": {"title": "Blizzard Race", "goal": "Reach three flags in nine seconds."},
         "118": {"title": "Aurora", "goal": "Light three fires before the aurora fades."},
         "119": {"title": "Ice Guards", "goal": "Fend off three waves of ice wolves."},
-        "120": {"title": "The Snow Spirit", "goal": "Defeat the Snow Spirit and warm the peak."}
+        "120": {"title": "The Snow Spirit", "goal": "Defeat the Snow Spirit and warm the peak."},
+        "121": {"title": "The Crater", "goal": "Enter the crater and find the first furnace."},
+        "122": {"title": "Steam Valves", "goal": "Pull both levers within six seconds."},
+        "123": {"title": "Three Anvils", "goal": "Strike the anvils in the right order."},
+        "124": {"title": "Stone Golems", "goal": "Defeat the golems and open the door."},
+        "125": {"title": "The Furnaces", "goal": "Fire two furnaces in order."},
+        "126": {"title": "The Armory", "goal": "Open the chest and read the master’s notes."},
+        "127": {"title": "Lava Islets", "goal": "Cross three islets in eight seconds."},
+        "128": {"title": "Fire Hall", "goal": "Light three furnaces in the right order within ten seconds."},
+        "129": {"title": "Forge Guards", "goal": "Fend off three waves of golems."},
+        "130": {"title": "The Fire Smith", "goal": "Defeat the Smith and bank the great furnace."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4444,7 +4456,29 @@
       "zp11_26": "Open the ice gate",
       "zp11_27": "Defeat the Snow Spirit",
       "zp11_28": "Light the summit fire",
-      "zp11_29": "Take the Heart of Warmth"
+      "zp11_29": "Take the Heart of Warmth",
+      "zp12_0": "Enter the crater",
+      "zp12_1": "Fire the first furnace",
+      "zp12_2": "Inspect the coal crate",
+      "zp12_3": "Pull the steam valves",
+      "zp12_5": "Open the forge door",
+      "zp12_6": "Strike the anvils",
+      "zp12_9": "Defeat the stone golems",
+      "zp12_10": "Pull the grate lever",
+      "zp12_11": "Open the grate",
+      "zp12_12": "Fire the furnaces in order",
+      "zp12_14": "Wake the fire altar",
+      "zp12_15": "Open the armory chest",
+      "zp12_16": "Read the first note",
+      "zp12_17": "Read the second note",
+      "zp12_18": "Cross the islets in eight seconds",
+      "zp12_21": "Light the furnaces in ten seconds",
+      "zp12_24": "Fend off three golem waves",
+      "zp12_25": "Pull the gate lever",
+      "zp12_26": "Open the forge gate",
+      "zp12_27": "Defeat the Fire Smith",
+      "zp12_28": "Bank the great furnace",
+      "zp12_29": "Take the Hammer of Peace"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4746,7 +4780,29 @@
       "zp11_26": "Walk to the glowing mark and press Inspect.",
       "zp11_27": "Walk to the glowing mark and press Inspect.",
       "zp11_28": "Walk to the glowing mark and press Inspect.",
-      "zp11_29": "Walk to the glowing mark and press Inspect."
+      "zp11_29": "Walk to the glowing mark and press Inspect.",
+      "zp12_0": "Walk to the glowing mark and press Inspect.",
+      "zp12_1": "Walk to the glowing mark and press Inspect.",
+      "zp12_2": "Walk to the glowing mark and press Inspect.",
+      "zp12_3": "Both within six seconds, in any order.",
+      "zp12_5": "Walk to the glowing mark and press Inspect.",
+      "zp12_6": "The far one first, then the two near ones.",
+      "zp12_9": "Walk to the glowing mark and press Inspect.",
+      "zp12_10": "Walk to the glowing mark and press Inspect.",
+      "zp12_11": "Walk to the glowing mark and press Inspect.",
+      "zp12_12": "Right, then left.",
+      "zp12_14": "Walk to the glowing mark and press Inspect.",
+      "zp12_15": "Walk to the glowing mark and press Inspect.",
+      "zp12_16": "Walk to the glowing mark and press Inspect.",
+      "zp12_17": "Walk to the glowing mark and press Inspect.",
+      "zp12_18": "In order. Lava does not forgive.",
+      "zp12_21": "Middle, left, right.",
+      "zp12_24": "Walk to the glowing mark and press Inspect.",
+      "zp12_25": "Walk to the glowing mark and press Inspect.",
+      "zp12_26": "Walk to the glowing mark and press Inspect.",
+      "zp12_27": "Walk to the glowing mark and press Inspect.",
+      "zp12_28": "Walk to the glowing mark and press Inspect.",
+      "zp12_29": "Walk to the glowing mark and press Inspect."
     },
     "expedition": {
       "title": "Expedition",
@@ -4982,7 +5038,8 @@
       "sunkenArrive": {"name": "Traveler", "1": "The old beacon’s light led you to a shore where the water parted like shutters.", "2": "Below lies the city of Azure, sunk many centuries ago.", "3": "The fish folk keep the memory of the seas. Without it the seas are silent.", "4": "Breathe evenly: bubbles of air will follow you."},
       "desertArrive": {"name": "Traveler", "1": "The ship sets you down at the edge of the desert. The water ran out three days ago.", "2": "The caravaners say the oasis has vanished and the sands themselves march to the sea.", "3": "At noon, cities that do not exist hang above the dunes.", "4": "Do not trust everything you see. Trust what you can touch."},
       "tombArrive": {"name": "Traveler", "1": "A pyramid of yellow stone rises in the middle of the desert. A ram with golden horns is carved at the entrance.", "2": "The legend says the Golden Ram ruled the dunes until kings sheared him to the bone.", "3": "Inside are traps. Think before each step.", "4": "Go in. If you have the courage, the Fleece can be earned without theft."},
-      "frostArrive": {"name": "Wanderer", "1": "Beyond the desert rise mountains white to the sky. The blizzard here has not stopped in a hundred years.", "2": "The old ones say a Snow Spirit is trapped in the ice peak. He is not evil, only very cold.", "3": "A bridge, wolves and wind. Go carefully.", "4": "Dress warm. And bring fire."}
+      "frostArrive": {"name": "Wanderer", "1": "Beyond the desert rise mountains white to the sky. The blizzard here has not stopped in a hundred years.", "2": "The old ones say a Snow Spirit is trapped in the ice peak. He is not evil, only very cold.", "3": "A bridge, wolves and wind. Go carefully.", "4": "Dress warm. And bring fire."},
+      "forgeArrive": {"name": "Mountain Shepherd", "1": "The volcano is not smoking, it is working. Hear the hammer? That is the Fire Smith, who has not stopped in a hundred years.", "2": "Every kingdom got its weapons from him. Now he cannot stop and would forge on even with no one left to arm.", "3": "Inside: golems, lava and heat.", "4": "Do not strike him in anger. Let him finish."}
     },
     "interior": {
       "mine": {
@@ -5065,7 +5122,10 @@
         "wave2": "The Golden Ram rises from the throne!"},
       "frost": {"point0": "The mountains rise like a wall and the wind throws snow in your face.", "point1": "The campfire catches, the snow around it settles.", "point2": "Warmth returns to your fingers.", "point3": "The near lever drops into place.", "point4": "The far lever fires first: the ice knits together.", "point5": "The ice bridge holds your weight.", "point6": "The first rune: a blue glow.", "point7": "The second rune: a brighter glow.", "point8": "The third rune: the wall cracks and lets you through.", "point9": "The wolf trail: gray shadows step out from behind the rocks.", "point10": "The lever draws the bolt into the stone.", "point11": "The trail door is open.", "point12": "The left lantern flares.", "point13": "The right lantern answers it.", "point14": "The pass altar glows.", "point15": "The hermit’s chest: warm mittens and a map.", "point16": "A note: “The Spirit is not evil. He is frozen and cannot stop.”", "point17": "A note: “Warmth is not to be taken, but shared.”", "point18": "The first flag: a gust shoves you forward.", "point19": "The second flag: snow blinds you.", "point20": "The last flag: the blizzard falls quiet.", "point21": "The first aurora fire is lit.", "point22": "The second fire burns.", "point23": "The third fire: the sky flares green.", "point24": "Ice wolves pour down the slope wave after wave.", "point25": "The gate lever gives.", "point26": "The ice gate splits and opens the summit.", "point27": "The Snow Spirit rises above the peak: a giant of blizzard and ice.", "point28": "The summit fire burns: the Spirit settles and becomes a quiet wind.", "point29": "The Heart of Warmth: a small warm stone you want to share.", "section0": "Foothills", "section1": "Ice bridge", "section2": "Rune hall", "section3": "Wolf trail", "section4": "The pass", "section5": "Hermit’s cave", "section6": "Snow slope", "section7": "Aurora fires", "section8": "Ice gate", "section9": "The summit",
         "wave1": "The wolves descend!",
-        "wave2": "The Snow Spirit rises!"}
+        "wave2": "The Snow Spirit rises!"},
+      "forge": {"point0": "The path leads into the crater and the air shakes with heat.", "point1": "The first furnace sighs and catches.", "point2": "The coal crate: heavy, still warm.", "point3": "The first valve: steam hisses in the pipes.", "point4": "The second valve: the pipes go quiet and the grate rises.", "point5": "The forge door opens in a cloud of steam.", "point6": "The first anvil rings.", "point7": "The second anvil answers.", "point8": "The far anvil rings first: the rhythm is set.", "point9": "The golem hall: stone figures rise from their plinths.", "point10": "The grate lever creaks and gives.", "point11": "The grate is raised.", "point12": "The right furnace catches.", "point13": "The left furnace answers: the altar flares.", "point14": "The fire altar is warm and quiet.", "point15": "The armory chest: shields shod for peace, not for war.", "point16": "A note: “He forged without rest, because in the quiet he heard weeping.”", "point17": "A note: “Do not bank the furnace by force. Let it finish its last work.”", "point18": "The first islet holds.", "point19": "The second islet slips away underfoot.", "point20": "The third islet: you are on the other side.", "point21": "The first furnace is lit.", "point22": "The second furnace is lit.", "point23": "The third furnace: the hall flares gold.", "point24": "The forge golems step out of the walls wave after wave.", "point25": "The gate lever gives.", "point26": "The forge gate parts and shows the great furnace.", "point27": "The Fire Smith raises his hammer: a giant of slag and flame.", "point28": "The great furnace burns low: the Smith lowers his hammer and sits for the first time.", "point29": "The Hammer of Peace: heavy, warm, without a single scratch.", "section0": "Crater", "section1": "Steam hall", "section2": "Anvils", "section3": "Golem hall", "section4": "Furnaces", "section5": "Armory", "section6": "Lava islets", "section7": "Fire hall", "section8": "Forge gate", "section9": "Great furnace",
+        "wave1": "The golems wake!",
+        "wave2": "The Smith raises his hammer!"}
     },
     "storyDialog": {
       "title": "Conversation",

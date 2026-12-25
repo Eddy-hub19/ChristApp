@@ -173,7 +173,25 @@ const CH18: StoryZone = {
   mob: wolf,
 };
 
-export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17, CH18];
+const golem: StoryMob = { hp: 9, speed: 80, aggro: 240, leash: 560, biteRange: 32, biteMs: 1300, dmg: 1 };
+
+/** Глава 19 «Вулканическая кузница»: рычаги клапанов (3, 4), три наковальни по порядку (6, 7, 8), големы (9; 24), горны (12, 13), забег по островкам (18-20), горны-звёзды (21-23), Огненный Кузнец (27). */
+const CH19: StoryZone = {
+  zone: 12,
+  from: 121,
+  to: 130,
+  waves: {
+    9: { at: 9, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 3, nSolo: 2, hp: 8 }, { n: 4, nSolo: 2, hp: 9 }] },
+    24: { at: 24, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 9 }, { n: 5, nSolo: 3, hp: 10 }, { n: 6, nSolo: 3, hp: 11 }] },
+    27: { at: 27, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 11 }, { n: 1, nSolo: 1, hp: 64 }] },
+  },
+  after: { 10: 9, 25: 24, 28: 27 },
+  needs: { 5: 4, 11: 10, 14: 13, 16: 15, 17: 16, 26: 25, 29: 28 },
+  orders: [{ seq: [3, 4], limit: 6000 }, { seq: [8, 6, 7] }, { seq: [13, 12] }, { seq: [18, 19, 20], limit: 8000 }, { seq: [22, 21, 23], limit: 10000 }],
+  mob: golem,
+};
+
+export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17, CH18, CH19];
 
 export const storyOfZone = (zone: number): StoryZone | undefined => STORY_ZONES.find((s) => s.zone === zone);
 export const storyOfChapter = (chapter: number): StoryZone | undefined => STORY_ZONES.find((s) => chapter >= s.from && chapter <= s.to);
