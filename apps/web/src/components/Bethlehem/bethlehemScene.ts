@@ -747,10 +747,10 @@ function drawJoseph(g: G, c: Cam, t: number) {
 
 // ───────── волхвы с дарами ─────────
 /**
- * Цикл шествия, мс: приход, поклонение, уход; в конце короткая пауза, пока волхвов не видно. Во время поклонения волхвы
- * по очереди (`turn`) подходят к яслям и оставляют дар; дары лежат там и тают (`fade`), когда следующее шествие уже в пути.
+ * Цикл шествия, мс: приход, поклонение, уход; в конце короткая пауза, пока волхвов не видно. Во время поклонения сначала
+ * все вместе кланяются (`bowAt`, `bow`), и только потом по очереди (`turn`, с `giveAt`) подходят к яслям и оставляют дар; дары лежат там и тают (`fade`), когда следующее шествие уже в пути.
  */
-export const MAGI = { walk: 16000, adore: 14000, rest: 3000, lag: 1100, turn: 4200, step: 1400, put: 1200, fade: 5000 } as const;
+export const MAGI = { walk: 16000, adore: 14000, rest: 3000, lag: 1100, bowAt: 2600, bow: 3000, giveAt: 6000, turn: 3100, step: 1100, put: 900, fade: 5000 } as const;
 const MAGI_FROM: Pt = [-90, 430];
 interface Magus { stop: Pt; gift_at: Pt; robe: string; cape: string; skin: string; beard: string | null; gift: ItemKind }
 const MAGUS: readonly Magus[] = [
@@ -766,8 +766,10 @@ function magiTime(i: number, t: number) {
   const cycle = MAGI.walk * 2 + MAGI.adore + MAGI.rest;
   return (((t + MAGI.walk * 0.4 - i * MAGI.lag) % cycle) + cycle) % cycle;
 }
+/** Общий момент шествия (считается от прихода первого) во времени волхва `i`: чтобы действовать одновременно или строго по очереди. */
+const shared = (i: number, ms: number) => MAGI.walk + ms - i * MAGI.lag;
 /** Начало подхода волхва `i` к яслям (время его цикла). */
-const visitStart = (i: number) => MAGI.walk + 300 + i * MAGI.turn;
+const visitStart = (i: number) => shared(i, MAGI.giveAt + i * MAGI.turn);
 
 /** Где сейчас волхв `i`: точка земли, направление взгляда, идёт ли, несёт ли дар, видимость и поклон 0..1. */
 export function magusAt(i: number, t: number) {
@@ -778,7 +780,10 @@ export function magusAt(i: number, t: number) {
   let x = MAGI_FROM[0] + (stop[0] - MAGI_FROM[0]) * k;
   let y = MAGI_FROM[1] + (stop[1] - MAGI_FROM[1]) * k;
   let walking = u < walk || (u >= walk + adore && u < walk * 2 + adore);
-  let bow = 0;
+  // общий поклон: все трое склоняются разом, дары ещё в руках
+  const w = u - shared(i, MAGI.bowAt);
+  let bow = w > 0 && w < MAGI.bow ? clamp(Math.min(w, MAGI.bow - w) / 700, 0, 1) : 0;
+  let lay = 0;
   // подход к яслям: шаги вперёд, поклон с даром, шаги назад
   const v = u - visitStart(i);
   if (v >= 0 && v < step * 2 + put) {
@@ -787,7 +792,7 @@ export function magusAt(i: number, t: number) {
     x += (to[0] - stop[0]) * near;
     y += (to[1] - stop[1]) * near;
     walking = v < step || v >= step + put;
-    if (!walking) bow = Math.sin(((v - step) / put) * Math.PI);
+    if (!walking) bow = lay = Math.sin(((v - step) / put) * Math.PI);
   }
   return {
     x,
@@ -797,6 +802,8 @@ export function magusAt(i: number, t: number) {
     carrying: u < visitStart(i) + step + put / 2,
     alpha: clamp(k * 6, 0, 1),
     bow,
+    /** Насколько дар опущен к земле, 0..1. */
+    lay,
   };
 }
 
@@ -828,7 +835,8 @@ function drawMagus(g: G, c: Cam, t: number, i: number) {
     g.fill();
   }
   g.translate(0, -bob);
-  g.rotate(m.bow * 0.3); // поклон: вперёд, к яслям
+  g.translate(0, m.bow * 7); // поклон: приседают и склоняются вперёд, к яслям
+  g.rotate(m.bow * 0.42);
   // плащ за спиной, колышется на ходу
   poly(g, [[-10, -62], [-27 - step * 4, -6], [-4, -4], [6, -60]], who.cape);
   const rg = g.createLinearGradient(-20, 0, 20, 0);
@@ -857,8 +865,8 @@ function drawMagus(g: G, c: Cam, t: number, i: number) {
   }
   poly(g, [[-7, -83], [-9, -95], [-3, -89], [2, -98], [7, -89], [13, -95], [11, -83]], "#f6c845", "rgba(120,80,10,0.6)", 1);
   sphere(g, 2, -87, 2, 2, "#c9302c", 0.5);
-  // руки протягивают дар; при поклоне опускают его к земле
-  const gy = -40 + m.bow * 26;
+  // руки протягивают дар; кладя, опускают его к земле
+  const gy = -40 + m.lay * 24;
   g.strokeStyle = lit(who.robe, 0.1);
   g.lineWidth = 8;
   g.lineCap = "round";

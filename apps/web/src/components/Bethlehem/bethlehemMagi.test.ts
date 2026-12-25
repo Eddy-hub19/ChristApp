@@ -24,4 +24,17 @@ describe("волхвы", () => {
       }
     }
   });
+
+  it("сначала все трое кланяются с дарами в руках, и только потом кладут их по очереди", () => {
+    const bowing = MAGI.walk + MAGI.bowAt + MAGI.bow / 2; // общий момент, по времени первого волхва
+    for (let i = 0; i < 3; i++) {
+      const m = magusAt(i, at(0, bowing));
+      expect(m.bow).toBe(1);
+      expect(m.carrying).toBe(true);
+      expect(magiGiftAlpha(i, at(0, bowing))).toBe(0);
+    }
+    // ни один дар не лежит, пока поклон не закончен
+    for (let s = MAGI.walk; s <= MAGI.walk + MAGI.bowAt + MAGI.bow; s += 100) for (let i = 0; i < 3; i++) expect(magiGiftAlpha(i, at(0, s))).toBe(0);
+    for (let i = 0; i < 3; i++) expect(magiGiftAlpha(i, at(0, MAGI.walk + MAGI.adore + 1400))).toBe(1);
+  });
 });
