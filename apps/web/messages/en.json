@@ -3775,7 +3775,8 @@
       "isleEnter": "The storm cast you onto an unknown shore.",
       "warrenEnter": "The rabbits brought you to Warren.",
       "swampEnter": "You step onto the slick boardwalk of the marsh.",
-      "wardenEnter": "You enter the drowned temple. The water stands like glass."
+      "wardenEnter": "You enter the drowned temple. The water stands like glass.",
+      "sunkenEnter": "You descend below the waves. Air bubbles follow you."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3861,7 +3862,8 @@
         "11": {"title": "Shipwreck", "desc": "A storm wrecks the ship. Stranded on an island, survive, find the castaways, light the lighthouse and signal for rescue."},
         "12": {"title": "Kingdom of the Rabbits", "desc": "The rabbits rescue you and lead you to the underground city of Warren. A strange mold ruins their stores, and the trail leads to the cursed swamps."},
         "13": {"title": "The Cursed Swamps", "desc": "The rabbits take you south, into the marsh. The frog folk are dying of black water, and an ancient curse runs to a tower in the heart of the swamps."},
-        "14": {"title": "Warden of the Marsh", "desc": "In the drowned temple beneath the tower sleeps an ancient Warden. He guards an oath the people broke. To defeat him is not enough: you must hear him."}
+        "14": {"title": "Warden of the Marsh", "desc": "In the drowned temple beneath the tower sleeps an ancient Warden. He guards an oath the people broke. To defeat him is not enough: you must hear him."},
+        "15": {"title": "The Sunken City", "desc": "The light of the old beacon leads you under the water. The drowned city of the fish folk holds the answer to why the seas fell silent."}
       },
       "list": {
         "1": {
@@ -4057,7 +4059,17 @@
         "77": {"title": "Trial of Fire", "goal": "Light three lamps in order within twelve seconds."},
         "78": {"title": "Forgotten Records", "goal": "Read the priests’ records and open their chest."},
         "79": {"title": "The Awakening", "goal": "Hold out against three waves of echoes and open the last gate."},
-        "80": {"title": "The Warden", "goal": "Survive the three phases of the Warden’s fight and renew the oath."}
+        "80": {"title": "The Warden", "goal": "Survive the three phases of the Warden’s fight and renew the oath."},
+        "81": {"title": "The Descent", "goal": "Enter the city gate and light the lantern."},
+        "82": {"title": "Fish Street", "goal": "Inspect the house, the diary and the statue."},
+        "83": {"title": "Air Bells", "goal": "Ring three bells in order within twelve seconds."},
+        "84": {"title": "The Library", "goal": "Read the scrolls and open the chest."},
+        "85": {"title": "Eel Nest", "goal": "Defeat the eels and open the door."},
+        "86": {"title": "Pearl Pedestals", "goal": "Place the pearls on the pedestals in the right order."},
+        "87": {"title": "Steles of the Deep", "goal": "Read the steles and open the gate."},
+        "88": {"title": "Lights of the Deep", "goal": "Light three fires in order within ten seconds."},
+        "89": {"title": "The Current", "goal": "Fend off three eel waves and open the gate."},
+        "90": {"title": "The Leviathan", "goal": "Defeat the Leviathan eel and cleanse the altar."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4304,7 +4316,31 @@
       "zp7_26": "Open the last gate",
       "zp7_27": "Defeat the Warden of the Marsh",
       "zp7_28": "Renew the oath",
-      "zp7_29": "Accept the Warden’s gift"
+      "zp7_29": "Accept the Warden’s gift",
+      "zp8_0": "Enter the city gate",
+      "zp8_1": "Light the lantern",
+      "zp8_2": "Read the plaque",
+      "zp8_3": "Inspect the fishers’ house",
+      "zp8_4": "Read the diary",
+      "zp8_5": "Inspect the statue",
+      "zp8_7": "Ring the bells in order",
+      "zp8_9": "Read the first scroll",
+      "zp8_10": "Read the second scroll",
+      "zp8_11": "Open the chest",
+      "zp8_12": "Defeat the eels",
+      "zp8_13": "Pull the lever",
+      "zp8_14": "Open the door",
+      "zp8_16": "Place the pearls in order",
+      "zp8_18": "Read the first stele",
+      "zp8_19": "Read the second stele",
+      "zp8_20": "Open the gate of the deep",
+      "zp8_22": "Light the fires in order",
+      "zp8_24": "Fend off three eel waves",
+      "zp8_25": "Pull the current lever",
+      "zp8_26": "Open the gate",
+      "zp8_27": "Defeat the Leviathan eel",
+      "zp8_28": "Cleanse the altar",
+      "zp8_29": "Take the sea’s gift"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4514,7 +4550,31 @@
       "zp7_26": "The Warden sleeps beyond the gate.",
       "zp7_27": "Three phases: the roots, the Warden himself, his heart. Keep moving.",
       "zp7_28": "The oath altar is in the middle of the hall.",
-      "zp7_29": "The gift lies among the roots."
+      "zp7_29": "The gift lies among the roots.",
+      "zp8_0": "The gate glows with pale light.",
+      "zp8_1": "The lantern by the entrance.",
+      "zp8_2": "A plaque on the wall.",
+      "zp8_3": "The door hangs by one hinge.",
+      "zp8_4": "It lies on the table.",
+      "zp8_5": "The statue points deeper into the city.",
+      "zp8_7": "The right, the left, the far one. Twelve seconds.",
+      "zp8_9": "A scroll in the reading room.",
+      "zp8_10": "It lies behind the first.",
+      "zp8_11": "The chest opens after the scrolls.",
+      "zp8_12": "Inspect the nest: two waves.",
+      "zp8_13": "The lever works after the fight.",
+      "zp8_14": "The door obeys the lever.",
+      "zp8_16": "The middle, the left, the right. A mistake resets all.",
+      "zp8_18": "A stele at the base.",
+      "zp8_19": "The second stands farther on.",
+      "zp8_20": "The gate heeds the steles.",
+      "zp8_22": "The middle, the far, the near. Ten seconds.",
+      "zp8_24": "The waves keep growing.",
+      "zp8_25": "After the fight.",
+      "zp8_26": "The altar lies beyond.",
+      "zp8_27": "Two phases: the swarm and the Leviathan itself.",
+      "zp8_28": "The altar in the middle of the hall.",
+      "zp8_29": "The gift lies by the altar."
     },
     "expedition": {
       "title": "Expedition",
@@ -4746,7 +4806,8 @@
       "warrenQueen": {"name": "Queen Clover", "1": "Welcome, travelers. You came from the sea and the mold came from the south.", "2": "It spoils our stores and quietly kills our beds. Winter is near.", "3": "Help us, and Warren will forget what debt means. We stand by those who stood by us.", "4": "Here is the seal. It opens every door of our kingdom."},
       "warrenGift": {"name": "Traveler", "1": "The feast is over and the queen handed you the Key of Clear Water.", "2": "It purifies swamp water. Without it nobody goes south.", "3": "The mold came from there: from the cursed swamps, where a dark tower stands and something ancient lives.", "4": "The rabbits will lend you a boat. The road south to the swamps is open."},
       "swampArrive": {"name": "Traveler", "1": "The rabbit ship set you down on a rotten jetty and left at once: rabbits do not like marshes.", "2": "Reeds, fog and silence all around. Only water squelches under your paws.", "3": "Somewhere in the heart of the swamp stands a tower. The mold that ruined Warren came from there.", "4": "Stay together. It is easy to lose one another here."},
-      "wardenArrive": {"name": "Traveler", "1": "A drowned temple has opened beneath the cursed tower. Its water stands still as glass.", "2": "The Warden of the marsh sleeps here. They say he was kind once.", "3": "He is no villain. He is wronged: people broke the oath.", "4": "Step carefully. To defeat him is easy; to understand him is hard."}
+      "wardenArrive": {"name": "Traveler", "1": "A drowned temple has opened beneath the cursed tower. Its water stands still as glass.", "2": "The Warden of the marsh sleeps here. They say he was kind once.", "3": "He is no villain. He is wronged: people broke the oath.", "4": "Step carefully. To defeat him is easy; to understand him is hard."},
+      "sunkenArrive": {"name": "Traveler", "1": "The old beacon’s light led you to a shore where the water parted like shutters.", "2": "Below lies the city of Azure, sunk many centuries ago.", "3": "The fish folk keep the memory of the seas. Without it the seas are silent.", "4": "Breathe evenly: bubbles of air will follow you."}
     },
     "interior": {
       "mine": {
@@ -4817,7 +4878,10 @@
       "warden": {"point0": "The temple gates part: the water withdraws with a hollow sigh.", "point1": "The stele: “Here sleeps he who gave the marsh his word. Do not wake him without remembering yours.”", "point2": "The lamp flares green: the light creeps along the walls.", "point3": "The oath stele: “We take the water, he keeps the shore. That is the order.”", "point4": "The oath altar glows faintly. It waits for the oath to be spoken again.", "point5": "The door of woven roots swings open.", "point6": "The middle root gives way. The others still grip the door.", "point7": "The left root lets go. The right one remains.", "point8": "The right root unclenches: the hall is free.", "point9": "The left basin fills with glowing water.", "point10": "The right basin fills. Hurry to the lever.", "point11": "The lever lowers the water: the passage is open.", "point12": "A rune flares in the middle of the hall: the echo of the guards appears.", "point13": "The guards’ stele: “We stood at the gate until the gate began to forget us.”", "point14": "The stone door slides into the wall.", "point15": "The near mirror clicks into place.", "point16": "The right mirror caught the beam.", "point17": "The far mirror completes the chain: the beam crosses the hall.", "point18": "The far lamp lights up blue.", "point19": "The near lamp lights up next.", "point20": "The middle lamp lights up: the flame stands like a pillar.", "point21": "The priests’ record: “The Warden asked only one thing: do not lie to the marsh.”", "point22": "The second record: “We lied. And the marsh blackened.”", "point23": "The priests’ chest opens: inside lies a seed glowing warmly.", "point24": "The ring of runes flares: the echo of the guards rises to defend the last gate.", "point25": "The gate lever is pulled down.", "point26": "The last gate parts. Something enormous breathes in the dark.", "point27": "The Warden wakes. Roots, stone and the heart of the marsh rise against you.", "point28": "The oath altar burns bright. You speak the word the marsh has waited for for ages.", "point29": "The Warden bows his head and leaves the seed of the marsh at your paws: green, living, warm.", "section0": "The gate", "section1": "Hall of the oath", "section2": "Hall of roots", "section3": "Water hall", "section4": "Hall of guards", "section5": "Hall of mirrors", "section6": "Hall of fire", "section7": "Priests’ archive", "section8": "Hall of gates", "section9": "The Warden’s chamber",
         "wave1": "Roots rise out of the water!",
         "wave2": "The Warden rises: the ground shakes!",
-        "wave3": "The heart of the marsh beats: finish it!"}
+        "wave3": "The heart of the marsh beats: finish it!"},
+      "sunken": {"point0": "The city gate parts and an air bubble drifts in: you can breathe.", "point1": "The lantern flares and the shadows of fish scatter along the streets.", "point2": "A plaque: “The city of Azure. We sank under the water so that war would not find us.”", "point3": "The fishers’ house: nets, dried kelp, empty spoons.", "point4": "The diary: “The bells fell silent. The current turned strange.”", "point5": "The statue of the fish king points toward the bell square.", "point6": "The right bell answers with a clear chime.", "point7": "The left bell answers with a low hum.", "point8": "The far bell completes the melody: the water trembles.", "point9": "A scroll: “We sang to the seas and they answered. Then we forgot the words.”", "point10": "The second scroll: “The words are written on the seabed by the eel nest.”", "point11": "The chest opens: pearls and a shell key inside.", "point12": "The eel nest: black bodies slip out of the cracks.", "point13": "The lever lowers the grate.", "point14": "The door of the pearl hall opens.", "point15": "The left pedestal accepts a pearl.", "point16": "The middle pedestal accepts the pearl first.", "point17": "The right pedestal takes the last: the hall flashes with mother-of-pearl.", "point18": "The first stele: “The sea remembers those who sang to it.”", "point19": "The second stele: “The Leviathan was our guardian, then became our prisoner.”", "point20": "The gate of the deep parts.", "point21": "The near fire lights last.", "point22": "The middle fire lights first: flames underwater burn blue.", "point23": "The far fire lights second.", "point24": "The current drives the eels in waves: ever stronger.", "point25": "The current lever is down: the water calms.", "point26": "The last gate opens into the Leviathan’s hall.", "point27": "The Leviathan eel rises from the silt: the swarm and the master himself.", "point28": "The altar is cleansed: the chains fall from the Leviathan and it swims off, ringing with thanks.", "point29": "The gift of the sea: a pearl with a map of currents leading to new shores.", "section0": "City gate", "section1": "Fish Street", "section2": "Bell square", "section3": "The library", "section4": "Eel nest", "section5": "Pearl hall", "section6": "Steles of the deep", "section7": "Hall of fires", "section8": "The current", "section9": "Leviathan’s hall",
+        "wave1": "A swarm of eels!",
+        "wave2": "The Leviathan rises from the silt!"}
     },
     "storyDialog": {
       "title": "Conversation",

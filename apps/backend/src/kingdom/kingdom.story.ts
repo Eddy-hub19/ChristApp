@@ -102,7 +102,25 @@ const CH14: StoryZone = {
   mob: echo,
 };
 
-export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14];
+const eel: StoryMob = { hp: 6, speed: 118, aggro: 280, leash: 600, biteRange: 32, biteMs: 950, dmg: 1 };
+
+/** Глава 15 «Затонувший город»: колокола по порядку на время (7, 6, 8), угри (12; 24), постаменты (16, 15, 17), огни на время (22, 21, 23), Левиафан-угорь (27). */
+const CH15: StoryZone = {
+  zone: 8,
+  from: 81,
+  to: 90,
+  waves: {
+    12: { at: 12, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 3, nSolo: 2, hp: 5 }, { n: 4, nSolo: 2, hp: 6 }] },
+    24: { at: 24, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 6 }, { n: 5, nSolo: 3, hp: 7 }, { n: 6, nSolo: 3, hp: 8 }] },
+    27: { at: 27, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 8 }, { n: 1, nSolo: 1, hp: 44 }] },
+  },
+  after: { 13: 12, 25: 24, 28: 27 },
+  needs: { 10: 9, 11: 10, 19: 18, 20: 19, 26: 25, 29: 28 },
+  orders: [{ seq: [7, 6, 8], limit: 12000 }, { seq: [16, 15, 17] }, { seq: [22, 21, 23], limit: 10000 }],
+  mob: eel,
+};
+
+export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15];
 
 export const storyOfZone = (zone: number): StoryZone | undefined => STORY_ZONES.find((s) => s.zone === zone);
 export const storyOfChapter = (chapter: number): StoryZone | undefined => STORY_ZONES.find((s) => chapter >= s.from && chapter <= s.to);

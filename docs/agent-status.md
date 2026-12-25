@@ -38,3 +38,6 @@ Chapter 11 -> 12 "Королевство кроликов" -> 13 "Проклят
 
 ## Update: chapter 14
 Chapter 14 «Хранитель болот» (block 6, 71-80) DONE: drowned temple zone 7, boss plans (waves with per-round composition; hp>=30 = big boss, phases announced by Zq event), echo guards, root/mirror/lamp puzzles, oath renewal ending. Next: chapter 15.
+
+## Update: chapter 15
+Chapter 15 «Затонувший город» (block 7, 81-90) DONE: underwater zone 8, bells on a timer, pearl pedestals, eel waves, Leviathan eel boss. Pipeline per chapter: spec file -> newchapter.py (zone, rules, block, registries) -> apply_gen.py (RU/UA/EN) -> art module (themedArt). Next: chapter 16.

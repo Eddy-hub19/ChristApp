@@ -113,7 +113,28 @@ const warden: Skin = (c, u, z, m, now, hurt, bite) => {
   ell(c, u * (0.9 + bite * 0.5), -u * 1.1, u * 0.35, u * 0.25, dark);
 };
 
-const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden };
+const eel: Skin = (c, u, z, m, now, hurt, bite) => {
+  const big = (m.maxHp ?? m.hp) >= 30;
+  c.scale(big ? 2.2 : 1, big ? 2.2 : 1);
+  c.strokeStyle = hurt ? "#e8f0f8" : big ? "#2a4a6a" : "#3a5a4a";
+  c.lineCap = "round";
+  c.lineWidth = u * 0.8;
+  c.beginPath();
+  for (let i = 0; i <= 6; i++) {
+    const t = i / 6;
+    const px = -u * 1.6 + t * u * 3;
+    const py = -u * 0.6 + Math.sin(m.walk * 0.3 + t * 5) * u * 0.35 * (1 - t * 0.4);
+    if (i === 0) c.moveTo(px, py);
+    else c.lineTo(px, py);
+  }
+  c.stroke();
+  ell(c, u * (1.5 + bite * 0.4), -u * 0.6, u * 0.45, u * 0.3, hurt ? "#fff" : "#4a7a5a");
+  ell(c, u * 1.6, -u * 0.7, u * 0.07, u * 0.07, "#ffe040");
+  void now;
+  void z;
+};
+
+const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden, 8: eel };
 
 /** Рисует противника сюжетной зоны. X, Y - точка на земле. */
 export function drawStoryMob(c: CanvasRenderingContext2D, X: number, Y: number, z: number, m: CaveMobView, now: number) {
