@@ -9,6 +9,7 @@ import { drawIsleFloor, isleDark, isleLights, islePieces } from "./kingdomCastaw
 import { swampArt } from "./kingdomSwamp";
 import { wardenArt } from "./kingdomWarden";
 import { sunkenArt } from "./kingdomSunken";
+import { desertArt } from "./kingdomDesert";
 import { drawWarrenFloor, warrenDark, warrenLights, warrenPieces } from "./kingdomWarren";
 
 export interface ZoneArt {
@@ -24,4 +25,5 @@ export const ZONE_ART: Record<number, ZoneArt> = {
   6: swampArt,
   7: wardenArt,
   8: sunkenArt,
+  9: desertArt,
 };

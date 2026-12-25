@@ -5,4 +5,5 @@ export const STORY_TALK: Record<number, Record<number, number>> = {
   6: { [-1]: 22 },
   7: { [-1]: 23 },
   8: { [-1]: 24 },
+  9: { [-1]: 25 },
 };

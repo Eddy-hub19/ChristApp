@@ -57,7 +57,7 @@ describe('kingdom playtime', () => {
     r.setOnline('a', true);
     run(r, 20_000);
     const at = r.play;
-    (r as any).setChapter(99);
+    (r as any).setChapter(9999);
     expect(r.playDone).toBe(Math.round(at));
     run(r, 20_000);
     expect(r.playDone).toBe(Math.round(at));

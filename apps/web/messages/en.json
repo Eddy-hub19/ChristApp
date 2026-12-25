@@ -3776,7 +3776,8 @@
       "warrenEnter": "The rabbits brought you to Warren.",
       "swampEnter": "You step onto the slick boardwalk of the marsh.",
       "wardenEnter": "You enter the drowned temple. The water stands like glass.",
-      "sunkenEnter": "You descend below the waves. Air bubbles follow you."
+      "sunkenEnter": "You descend below the waves. Air bubbles follow you.",
+      "desertEnter": "You step onto the hot sand."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3863,7 +3864,8 @@
         "12": {"title": "Kingdom of the Rabbits", "desc": "The rabbits rescue you and lead you to the underground city of Warren. A strange mold ruins their stores, and the trail leads to the cursed swamps."},
         "13": {"title": "The Cursed Swamps", "desc": "The rabbits take you south, into the marsh. The frog folk are dying of black water, and an ancient curse runs to a tower in the heart of the swamps."},
         "14": {"title": "Warden of the Marsh", "desc": "In the drowned temple beneath the tower sleeps an ancient Warden. He guards an oath the people broke. To defeat him is not enough: you must hear him."},
-        "15": {"title": "The Sunken City", "desc": "The light of the old beacon leads you under the water. The drowned city of the fish folk holds the answer to why the seas fell silent."}
+        "15": {"title": "The Sunken City", "desc": "The light of the old beacon leads you under the water. The drowned city of the fish folk holds the answer to why the seas fell silent."},
+        "16": {"title": "Desert of Mirages", "desc": "Beyond the sea lies a scorched desert. Caravaners seek a lost oasis, and mirages lead to an ancient sphinx."}
       },
       "list": {
         "1": {
@@ -4069,7 +4071,17 @@
         "87": {"title": "Steles of the Deep", "goal": "Read the steles and open the gate."},
         "88": {"title": "Lights of the Deep", "goal": "Light three fires in order within ten seconds."},
         "89": {"title": "The Current", "goal": "Fend off three eel waves and open the gate."},
-        "90": {"title": "The Leviathan", "goal": "Defeat the Leviathan eel and cleanse the altar."}
+        "90": {"title": "The Leviathan", "goal": "Defeat the Leviathan eel and cleanse the altar."},
+        "91": {"title": "The Caravan", "goal": "Reach the camp, talk to the caravaner and light the lantern."},
+        "92": {"title": "The Wells", "goal": "Find the well, pull the lever and open the door."},
+        "93": {"title": "Mirages", "goal": "Find the real mirage among the false ones."},
+        "94": {"title": "Scorpions", "goal": "Defeat the scorpions and open the door."},
+        "95": {"title": "The Ruins", "goal": "Read the steles and open the chest."},
+        "96": {"title": "Sandstorm", "goal": "Run through the flags within nine seconds."},
+        "97": {"title": "The Oasis", "goal": "Plant two seedlings and open the spring."},
+        "98": {"title": "Merchants", "goal": "Make a pact with the merchants and receive a gift."},
+        "99": {"title": "The Sphinx’s Riddle", "goal": "Answer the riddle by touching the runes in order."},
+        "100": {"title": "Guardian of the Desert", "goal": "Defeat the Guardian of the Desert and cleanse the altar."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4340,7 +4352,31 @@
       "zp8_26": "Open the gate",
       "zp8_27": "Defeat the Leviathan eel",
       "zp8_28": "Cleanse the altar",
-      "zp8_29": "Take the sea’s gift"
+      "zp8_29": "Take the sea’s gift",
+      "zp9_0": "Reach the caravan camp",
+      "zp9_1": "Talk to the caravaner",
+      "zp9_2": "Light the lantern",
+      "zp9_3": "Find the old well",
+      "zp9_4": "Pull the well lever",
+      "zp9_5": "Open the cellar door",
+      "zp9_8": "Find the real mirage",
+      "zp9_9": "Defeat the scorpions",
+      "zp9_10": "Pull the lever",
+      "zp9_11": "Open the door",
+      "zp9_12": "Read the first stele",
+      "zp9_13": "Read the second stele",
+      "zp9_14": "Open the ruin chest",
+      "zp9_15": "Run past the flags in nine seconds",
+      "zp9_18": "Plant the first seedling",
+      "zp9_19": "Plant the second seedling",
+      "zp9_20": "Open the spring",
+      "zp9_21": "Sit at the merchants’ table",
+      "zp9_22": "Sign the pact",
+      "zp9_23": "Accept the merchants’ gift",
+      "zp9_25": "Answer the sphinx’s riddle",
+      "zp9_27": "Defeat the Guardian of the Desert",
+      "zp9_28": "Cleanse the altar",
+      "zp9_29": "Take the desert’s gift"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4574,7 +4610,31 @@
       "zp8_26": "The altar lies beyond.",
       "zp8_27": "Two phases: the swarm and the Leviathan itself.",
       "zp8_28": "The altar in the middle of the hall.",
-      "zp8_29": "The gift lies by the altar."
+      "zp8_29": "The gift lies by the altar.",
+      "zp9_0": "Walk to the glowing mark and press Inspect.",
+      "zp9_1": "Walk to the glowing mark and press Inspect.",
+      "zp9_2": "Walk to the glowing mark and press Inspect.",
+      "zp9_3": "Walk to the glowing mark and press Inspect.",
+      "zp9_4": "Walk to the glowing mark and press Inspect.",
+      "zp9_5": "Walk to the glowing mark and press Inspect.",
+      "zp9_8": "The far, the left, the right. A false mirage dispels them all.",
+      "zp9_9": "Walk to the glowing mark and press Inspect.",
+      "zp9_10": "Walk to the glowing mark and press Inspect.",
+      "zp9_11": "Walk to the glowing mark and press Inspect.",
+      "zp9_12": "Walk to the glowing mark and press Inspect.",
+      "zp9_13": "Walk to the glowing mark and press Inspect.",
+      "zp9_14": "Walk to the glowing mark and press Inspect.",
+      "zp9_15": "In order. If late, start over.",
+      "zp9_18": "Walk to the glowing mark and press Inspect.",
+      "zp9_19": "Walk to the glowing mark and press Inspect.",
+      "zp9_20": "Walk to the glowing mark and press Inspect.",
+      "zp9_21": "Walk to the glowing mark and press Inspect.",
+      "zp9_22": "Walk to the glowing mark and press Inspect.",
+      "zp9_23": "Walk to the glowing mark and press Inspect.",
+      "zp9_25": "Runes in order: the left, the right, then the statue.",
+      "zp9_27": "Walk to the glowing mark and press Inspect.",
+      "zp9_28": "Walk to the glowing mark and press Inspect.",
+      "zp9_29": "Walk to the glowing mark and press Inspect."
     },
     "expedition": {
       "title": "Expedition",
@@ -4807,7 +4867,8 @@
       "warrenGift": {"name": "Traveler", "1": "The feast is over and the queen handed you the Key of Clear Water.", "2": "It purifies swamp water. Without it nobody goes south.", "3": "The mold came from there: from the cursed swamps, where a dark tower stands and something ancient lives.", "4": "The rabbits will lend you a boat. The road south to the swamps is open."},
       "swampArrive": {"name": "Traveler", "1": "The rabbit ship set you down on a rotten jetty and left at once: rabbits do not like marshes.", "2": "Reeds, fog and silence all around. Only water squelches under your paws.", "3": "Somewhere in the heart of the swamp stands a tower. The mold that ruined Warren came from there.", "4": "Stay together. It is easy to lose one another here."},
       "wardenArrive": {"name": "Traveler", "1": "A drowned temple has opened beneath the cursed tower. Its water stands still as glass.", "2": "The Warden of the marsh sleeps here. They say he was kind once.", "3": "He is no villain. He is wronged: people broke the oath.", "4": "Step carefully. To defeat him is easy; to understand him is hard."},
-      "sunkenArrive": {"name": "Traveler", "1": "The old beacon’s light led you to a shore where the water parted like shutters.", "2": "Below lies the city of Azure, sunk many centuries ago.", "3": "The fish folk keep the memory of the seas. Without it the seas are silent.", "4": "Breathe evenly: bubbles of air will follow you."}
+      "sunkenArrive": {"name": "Traveler", "1": "The old beacon’s light led you to a shore where the water parted like shutters.", "2": "Below lies the city of Azure, sunk many centuries ago.", "3": "The fish folk keep the memory of the seas. Without it the seas are silent.", "4": "Breathe evenly: bubbles of air will follow you."},
+      "desertArrive": {"name": "Traveler", "1": "The ship sets you down at the edge of the desert. The water ran out three days ago.", "2": "The caravaners say the oasis has vanished and the sands themselves march to the sea.", "3": "At noon, cities that do not exist hang above the dunes.", "4": "Do not trust everything you see. Trust what you can touch."}
     },
     "interior": {
       "mine": {
@@ -4881,7 +4942,10 @@
         "wave3": "The heart of the marsh beats: finish it!"},
       "sunken": {"point0": "The city gate parts and an air bubble drifts in: you can breathe.", "point1": "The lantern flares and the shadows of fish scatter along the streets.", "point2": "A plaque: “The city of Azure. We sank under the water so that war would not find us.”", "point3": "The fishers’ house: nets, dried kelp, empty spoons.", "point4": "The diary: “The bells fell silent. The current turned strange.”", "point5": "The statue of the fish king points toward the bell square.", "point6": "The right bell answers with a clear chime.", "point7": "The left bell answers with a low hum.", "point8": "The far bell completes the melody: the water trembles.", "point9": "A scroll: “We sang to the seas and they answered. Then we forgot the words.”", "point10": "The second scroll: “The words are written on the seabed by the eel nest.”", "point11": "The chest opens: pearls and a shell key inside.", "point12": "The eel nest: black bodies slip out of the cracks.", "point13": "The lever lowers the grate.", "point14": "The door of the pearl hall opens.", "point15": "The left pedestal accepts a pearl.", "point16": "The middle pedestal accepts the pearl first.", "point17": "The right pedestal takes the last: the hall flashes with mother-of-pearl.", "point18": "The first stele: “The sea remembers those who sang to it.”", "point19": "The second stele: “The Leviathan was our guardian, then became our prisoner.”", "point20": "The gate of the deep parts.", "point21": "The near fire lights last.", "point22": "The middle fire lights first: flames underwater burn blue.", "point23": "The far fire lights second.", "point24": "The current drives the eels in waves: ever stronger.", "point25": "The current lever is down: the water calms.", "point26": "The last gate opens into the Leviathan’s hall.", "point27": "The Leviathan eel rises from the silt: the swarm and the master himself.", "point28": "The altar is cleansed: the chains fall from the Leviathan and it swims off, ringing with thanks.", "point29": "The gift of the sea: a pearl with a map of currents leading to new shores.", "section0": "City gate", "section1": "Fish Street", "section2": "Bell square", "section3": "The library", "section4": "Eel nest", "section5": "Pearl hall", "section6": "Steles of the deep", "section7": "Hall of fires", "section8": "The current", "section9": "Leviathan’s hall",
         "wave1": "A swarm of eels!",
-        "wave2": "The Leviathan rises from the silt!"}
+        "wave2": "The Leviathan rises from the silt!"},
+      "desert": {"point0": "The caravan camp: camels, tents, the smell of spices.", "point1": "The caravaner reports: “The oasis vanished a month ago. The sands move on their own.”", "point2": "The lantern on its pole burns, and the dunes seem closer.", "point3": "The old well: dry sand instead of water.", "point4": "The lever raises a hidden grate.", "point5": "The door to the well cellar is open.", "point6": "The left mirage melts as you near it: false.", "point7": "The right mirage melts: false too.", "point8": "The far mirage turns out real: the road lies beyond it.", "point9": "The scorpion nest: the sand stirs and tails crawl out.", "point10": "The lever lowers a slab of sand.", "point11": "The door to the ruins is open.", "point12": "The first stele: “A river was here. We asked too much of it.”", "point13": "The second stele: “The sphinx will ask three questions. Answer with action.”", "point14": "The ruin chest: a compass and a key to the oasis.", "point15": "The first flag in the storm: sand lashes your eyes.", "point16": "The second flag: the wind carries you.", "point17": "The last flag: the storm dies down.", "point18": "The first sprout trembles in the wind.", "point19": "The second sprout reaches for the light.", "point20": "The spring bursts from the rock: the oasis returns.", "point21": "The merchants invite you to the table: tea and dates.", "point22": "The pact is signed: caravans will pass through the oasis.", "point23": "The merchants’ gift: a silk map and a charm against the heat.", "point24": "The sphinx statue: “What walks on four in the morning, on two at noon?”", "point25": "The left rune lights up.", "point26": "The right rune lights up: the riddle is solved.", "point27": "The Guardian of the Desert rises from the sand: the swarm and the Guardian itself.", "point28": "The altar is cleansed: the sand calms.", "point29": "The gift of the desert: a crystal of water, cold even under the sun.", "section0": "Caravan camp", "section1": "The wells", "section2": "Mirror dunes", "section3": "Scorpion nest", "section4": "The ruins", "section5": "The storm", "section6": "The oasis", "section7": "The bazaar", "section8": "The Sphinx", "section9": "Hall of the Guardian",
+        "wave1": "Scorpions crawl out!",
+        "wave2": "The Guardian of the Desert rises!"}
     },
     "storyDialog": {
       "title": "Conversation",

@@ -120,7 +120,24 @@ const CH15: StoryZone = {
   mob: eel,
 };
 
-export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15];
+const scorpion: StoryMob = { hp: 7, speed: 110, aggro: 270, leash: 600, biteRange: 32, biteMs: 1000, dmg: 1 };
+
+/** Глава 16 «Пустыня миражей»: настоящий мираж среди ложных (8, 6, 7), скорпионы (9), флаги в бурю на время (15, 16, 17), загадка сфинкса (25, 26, 24), Страж пустыни (27). */
+const CH16: StoryZone = {
+  zone: 9,
+  from: 91,
+  to: 100,
+  waves: {
+    9: { at: 9, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 3, nSolo: 2, hp: 6 }, { n: 4, nSolo: 2, hp: 7 }] },
+    27: { at: 27, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 8 }, { n: 1, nSolo: 1, hp: 48 }] },
+  },
+  after: { 10: 9, 28: 27 },
+  needs: { 11: 10, 22: 21, 23: 22, 20: 19, 29: 28 },
+  orders: [{ seq: [8, 6, 7] }, { seq: [15, 16, 17], limit: 9000 }, { seq: [25, 26, 24] }],
+  mob: scorpion,
+};
+
+export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16];
 
 export const storyOfZone = (zone: number): StoryZone | undefined => STORY_ZONES.find((s) => s.zone === zone);
 export const storyOfChapter = (chapter: number): StoryZone | undefined => STORY_ZONES.find((s) => chapter >= s.from && chapter <= s.to);
