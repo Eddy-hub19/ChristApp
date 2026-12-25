@@ -3777,7 +3777,8 @@
       "swampEnter": "You step onto the slick boardwalk of the marsh.",
       "wardenEnter": "You enter the drowned temple. The water stands like glass.",
       "sunkenEnter": "You descend below the waves. Air bubbles follow you.",
-      "desertEnter": "You step onto the hot sand."
+      "desertEnter": "You step onto the hot sand.",
+      "tombEnter": "You enter the pyramid. The air is still and dry."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3865,7 +3866,8 @@
         "13": {"title": "The Cursed Swamps", "desc": "The rabbits take you south, into the marsh. The frog folk are dying of black water, and an ancient curse runs to a tower in the heart of the swamps."},
         "14": {"title": "Warden of the Marsh", "desc": "In the drowned temple beneath the tower sleeps an ancient Warden. He guards an oath the people broke. To defeat him is not enough: you must hear him."},
         "15": {"title": "The Sunken City", "desc": "The light of the old beacon leads you under the water. The drowned city of the fish folk holds the answer to why the seas fell silent."},
-        "16": {"title": "Desert of Mirages", "desc": "Beyond the sea lies a scorched desert. Caravaners seek a lost oasis, and mirages lead to an ancient sphinx."}
+        "16": {"title": "Desert of Mirages", "desc": "Beyond the sea lies a scorched desert. Caravaners seek a lost oasis, and mirages lead to an ancient sphinx."},
+        "17": {"title": "Tomb of the Golden Fleece", "desc": "A pyramid stands in the desert where the legendary Golden Ram sleeps. Traps, runes and mummies guard his rest."}
       },
       "list": {
         "1": {
@@ -4081,7 +4083,17 @@
         "97": {"title": "The Oasis", "goal": "Plant two seedlings and open the spring."},
         "98": {"title": "Merchants", "goal": "Make a pact with the merchants and receive a gift."},
         "99": {"title": "The Sphinx’s Riddle", "goal": "Answer the riddle by touching the runes in order."},
-        "100": {"title": "Guardian of the Desert", "goal": "Defeat the Guardian of the Desert and cleanse the altar."}
+        "100": {"title": "Guardian of the Desert", "goal": "Defeat the Guardian of the Desert and cleanse the altar."},
+        "101": {"title": "Pyramid Entrance", "goal": "Enter, read the stele and light the torch."},
+        "102": {"title": "Corridor of Traps", "goal": "Pull the levers in the right order and open the door."},
+        "103": {"title": "Hieroglyphs", "goal": "Touch the runes in the order the wall hints."},
+        "104": {"title": "The Mummies", "goal": "Defeat the mummies and open the door."},
+        "105": {"title": "Hall of Scales", "goal": "Balance the pans and wake the altar."},
+        "106": {"title": "Burial Chamber", "goal": "Open the chest and read the inscriptions."},
+        "107": {"title": "The Dash", "goal": "Run past three flags in eight seconds while the ceiling lowers."},
+        "108": {"title": "Hall of Stars", "goal": "Light the constellation lamps in order."},
+        "109": {"title": "Tomb Guards", "goal": "Fend off three waves of guards and open the gate."},
+        "110": {"title": "Lord of the Tomb", "goal": "Defeat the Golden Ram and cleanse the altar."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4376,7 +4388,29 @@
       "zp9_25": "Answer the sphinx’s riddle",
       "zp9_27": "Defeat the Guardian of the Desert",
       "zp9_28": "Cleanse the altar",
-      "zp9_29": "Take the desert’s gift"
+      "zp9_29": "Take the desert’s gift",
+      "zp10_0": "Enter the pyramid",
+      "zp10_1": "Read the stele at the entrance",
+      "zp10_2": "Light the torch",
+      "zp10_4": "Pull the levers in order",
+      "zp10_5": "Open the trap door",
+      "zp10_7": "Touch the runes in order",
+      "zp10_9": "Defeat the mummies",
+      "zp10_10": "Pull the lever",
+      "zp10_11": "Open the door",
+      "zp10_13": "Balance the scales",
+      "zp10_14": "Wake the altar",
+      "zp10_15": "Open the chamber chest",
+      "zp10_16": "Read the first inscription",
+      "zp10_17": "Read the second inscription",
+      "zp10_18": "Run past the flags in eight seconds",
+      "zp10_23": "Light the stars in order",
+      "zp10_24": "Fend off three guard waves",
+      "zp10_25": "Pull the gate lever",
+      "zp10_26": "Open the gate",
+      "zp10_27": "Defeat the Golden Ram",
+      "zp10_28": "Cleanse the altar",
+      "zp10_29": "Take the Golden Fleece"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4634,7 +4668,29 @@
       "zp9_25": "Runes in order: the left, the right, then the statue.",
       "zp9_27": "Walk to the glowing mark and press Inspect.",
       "zp9_28": "Walk to the glowing mark and press Inspect.",
-      "zp9_29": "Walk to the glowing mark and press Inspect."
+      "zp9_29": "Walk to the glowing mark and press Inspect.",
+      "zp10_0": "Walk to the glowing mark and press Inspect.",
+      "zp10_1": "Walk to the glowing mark and press Inspect.",
+      "zp10_2": "Walk to the glowing mark and press Inspect.",
+      "zp10_4": "The far one first, then the near one. Eight seconds.",
+      "zp10_5": "Walk to the glowing mark and press Inspect.",
+      "zp10_7": "The middle, the right, the left. A mistake wipes every rune.",
+      "zp10_9": "Walk to the glowing mark and press Inspect.",
+      "zp10_10": "Walk to the glowing mark and press Inspect.",
+      "zp10_11": "Walk to the glowing mark and press Inspect.",
+      "zp10_13": "The right pan first, then the left.",
+      "zp10_14": "Walk to the glowing mark and press Inspect.",
+      "zp10_15": "Walk to the glowing mark and press Inspect.",
+      "zp10_16": "Walk to the glowing mark and press Inspect.",
+      "zp10_17": "Walk to the glowing mark and press Inspect.",
+      "zp10_18": "In order. If late, start over.",
+      "zp10_23": "The far, the near, the middle.",
+      "zp10_24": "Walk to the glowing mark and press Inspect.",
+      "zp10_25": "Walk to the glowing mark and press Inspect.",
+      "zp10_26": "Walk to the glowing mark and press Inspect.",
+      "zp10_27": "Walk to the glowing mark and press Inspect.",
+      "zp10_28": "Walk to the glowing mark and press Inspect.",
+      "zp10_29": "Walk to the glowing mark and press Inspect."
     },
     "expedition": {
       "title": "Expedition",
@@ -4868,7 +4924,8 @@
       "swampArrive": {"name": "Traveler", "1": "The rabbit ship set you down on a rotten jetty and left at once: rabbits do not like marshes.", "2": "Reeds, fog and silence all around. Only water squelches under your paws.", "3": "Somewhere in the heart of the swamp stands a tower. The mold that ruined Warren came from there.", "4": "Stay together. It is easy to lose one another here."},
       "wardenArrive": {"name": "Traveler", "1": "A drowned temple has opened beneath the cursed tower. Its water stands still as glass.", "2": "The Warden of the marsh sleeps here. They say he was kind once.", "3": "He is no villain. He is wronged: people broke the oath.", "4": "Step carefully. To defeat him is easy; to understand him is hard."},
       "sunkenArrive": {"name": "Traveler", "1": "The old beacon’s light led you to a shore where the water parted like shutters.", "2": "Below lies the city of Azure, sunk many centuries ago.", "3": "The fish folk keep the memory of the seas. Without it the seas are silent.", "4": "Breathe evenly: bubbles of air will follow you."},
-      "desertArrive": {"name": "Traveler", "1": "The ship sets you down at the edge of the desert. The water ran out three days ago.", "2": "The caravaners say the oasis has vanished and the sands themselves march to the sea.", "3": "At noon, cities that do not exist hang above the dunes.", "4": "Do not trust everything you see. Trust what you can touch."}
+      "desertArrive": {"name": "Traveler", "1": "The ship sets you down at the edge of the desert. The water ran out three days ago.", "2": "The caravaners say the oasis has vanished and the sands themselves march to the sea.", "3": "At noon, cities that do not exist hang above the dunes.", "4": "Do not trust everything you see. Trust what you can touch."},
+      "tombArrive": {"name": "Traveler", "1": "A pyramid of yellow stone rises in the middle of the desert. A ram with golden horns is carved at the entrance.", "2": "The legend says the Golden Ram ruled the dunes until kings sheared him to the bone.", "3": "Inside are traps. Think before each step.", "4": "Go in. If you have the courage, the Fleece can be earned without theft."}
     },
     "interior": {
       "mine": {
@@ -4945,7 +5002,10 @@
         "wave2": "The Leviathan rises from the silt!"},
       "desert": {"point0": "The caravan camp: camels, tents, the smell of spices.", "point1": "The caravaner reports: “The oasis vanished a month ago. The sands move on their own.”", "point2": "The lantern on its pole burns, and the dunes seem closer.", "point3": "The old well: dry sand instead of water.", "point4": "The lever raises a hidden grate.", "point5": "The door to the well cellar is open.", "point6": "The left mirage melts as you near it: false.", "point7": "The right mirage melts: false too.", "point8": "The far mirage turns out real: the road lies beyond it.", "point9": "The scorpion nest: the sand stirs and tails crawl out.", "point10": "The lever lowers a slab of sand.", "point11": "The door to the ruins is open.", "point12": "The first stele: “A river was here. We asked too much of it.”", "point13": "The second stele: “The sphinx will ask three questions. Answer with action.”", "point14": "The ruin chest: a compass and a key to the oasis.", "point15": "The first flag in the storm: sand lashes your eyes.", "point16": "The second flag: the wind carries you.", "point17": "The last flag: the storm dies down.", "point18": "The first sprout trembles in the wind.", "point19": "The second sprout reaches for the light.", "point20": "The spring bursts from the rock: the oasis returns.", "point21": "The merchants invite you to the table: tea and dates.", "point22": "The pact is signed: caravans will pass through the oasis.", "point23": "The merchants’ gift: a silk map and a charm against the heat.", "point24": "The sphinx statue: “What walks on four in the morning, on two at noon?”", "point25": "The left rune lights up.", "point26": "The right rune lights up: the riddle is solved.", "point27": "The Guardian of the Desert rises from the sand: the swarm and the Guardian itself.", "point28": "The altar is cleansed: the sand calms.", "point29": "The gift of the desert: a crystal of water, cold even under the sun.", "section0": "Caravan camp", "section1": "The wells", "section2": "Mirror dunes", "section3": "Scorpion nest", "section4": "The ruins", "section5": "The storm", "section6": "The oasis", "section7": "The bazaar", "section8": "The Sphinx", "section9": "Hall of the Guardian",
         "wave1": "Scorpions crawl out!",
-        "wave2": "The Guardian of the Desert rises!"}
+        "wave2": "The Guardian of the Desert rises!"},
+      "tomb": {"point0": "The stone doors of the pyramid grind open.", "point1": "The stele: “Here sleeps he whose fleece was too golden.”", "point2": "The torch flares and the walls come alive with paintings.", "point3": "The near lever clicks and stops.", "point4": "The far lever fires first and the traps freeze.", "point5": "The trap door sighs into the floor.", "point6": "The left rune glows.", "point7": "The middle rune glows first.", "point8": "The right rune glows second: the row is complete.", "point9": "The mummy crypt: bandaged sheep rise from the sarcophagi.", "point10": "The lever raises a stone slab.", "point11": "The door to the hall of scales is open.", "point12": "The left pan sighs and rises.", "point13": "The right pan grows heavy and sinks.", "point14": "The altar of the scales wakes in golden light.", "point15": "The chamber chest: gold and a scroll with the ram’s name.", "point16": "An inscription: “They counted his fleece as wheat; he counted us.”", "point17": "An inscription: “He did not fall asleep; he waits for someone to ask forgiveness.”", "point18": "The first flag: the ceiling begins to lower.", "point19": "The second flag: the slabs tremble.", "point20": "The last flag: the ceiling stops.", "point21": "The first star lights.", "point22": "The second star lights.", "point23": "The third star: the constellation is complete.", "point24": "The tomb guards step out of their niches: wave after wave.", "point25": "The gate lever turns.", "point26": "The gate of the guards opens.", "point27": "The Golden Ram rises from his throne: horns in gold, eyes empty.", "point28": "The altar is cleansed: the Ram bows his head and gives up his fleece willingly.", "point29": "The Golden Fleece: warm, light, smelling of the sun.", "section0": "Entrance", "section1": "Corridor of traps", "section2": "Rune hall", "section3": "Mummy crypt", "section4": "Hall of scales", "section5": "Burial chamber", "section6": "Dash corridor", "section7": "Hall of stars", "section8": "Gate of guards", "section9": "Hall of the Ram",
+        "wave1": "The mummies rise!",
+        "wave2": "The Golden Ram rises from the throne!"}
     },
     "storyDialog": {
       "title": "Conversation",

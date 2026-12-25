@@ -137,7 +137,25 @@ const CH16: StoryZone = {
   mob: scorpion,
 };
 
-export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16];
+const mummy: StoryMob = { hp: 7, speed: 98, aggro: 260, leash: 600, biteRange: 30, biteMs: 1100, dmg: 1 };
+
+/** Глава 17 «Гробница Золотого Руна»: рычаги по порядку (4, 3), руны (7, 8, 6), мумии (9; 24), чаши весов (13, 12), забег на время (18-20), звёзды (23, 21, 22), Хозяин гробницы (27). */
+const CH17: StoryZone = {
+  zone: 10,
+  from: 101,
+  to: 110,
+  waves: {
+    9: { at: 9, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 3, nSolo: 2, hp: 6 }, { n: 4, nSolo: 2, hp: 7 }] },
+    24: { at: 24, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 7 }, { n: 5, nSolo: 3, hp: 8 }, { n: 6, nSolo: 3, hp: 9 }] },
+    27: { at: 27, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 9 }, { n: 1, nSolo: 1, hp: 52 }] },
+  },
+  after: { 10: 9, 25: 24, 28: 27 },
+  needs: { 5: 3, 11: 10, 14: 12, 16: 15, 17: 16, 26: 25, 29: 28 },
+  orders: [{ seq: [4, 3], limit: 8000 }, { seq: [7, 8, 6] }, { seq: [13, 12] }, { seq: [18, 19, 20], limit: 8000 }, { seq: [23, 21, 22] }],
+  mob: mummy,
+};
+
+export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17];
 
 export const storyOfZone = (zone: number): StoryZone | undefined => STORY_ZONES.find((s) => s.zone === zone);
 export const storyOfChapter = (chapter: number): StoryZone | undefined => STORY_ZONES.find((s) => chapter >= s.from && chapter <= s.to);

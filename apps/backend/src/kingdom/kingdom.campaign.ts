@@ -21,6 +21,7 @@ import { BLOCK5_CHAPTERS } from './kingdom.block5';
 import { BLOCK6_CHAPTERS } from './kingdom.block6';
 import { BLOCK7_CHAPTERS } from './kingdom.block7';
 import { BLOCK8_CHAPTERS } from './kingdom.block8';
+import { BLOCK9_CHAPTERS } from './kingdom.block9';
 import { CHAPTERS, type ChapterDef } from './kingdom.config';
 
 export interface CampaignBlock {
@@ -90,6 +91,8 @@ export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [
   { id: 7, first: 81, last: 90, chapters: BLOCK7_CHAPTERS, contentReady: true },
   // Блок 8 (глава 16 «Пустыня миражей», главы 91-100).
   { id: 8, first: 91, last: 100, chapters: BLOCK8_CHAPTERS, contentReady: true },
+  // Блок 9 (глава 17 «Гробница Золотого Руна», главы 101-110).
+  { id: 9, first: 101, last: 110, chapters: BLOCK9_CHAPTERS, contentReady: true },
 ];
 export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(CAMPAIGN_BLOCKS);
 

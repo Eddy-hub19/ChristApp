@@ -159,7 +159,29 @@ const scorpion: Skin = (c, u, z, m, now, hurt, bite) => {
   void now;
 };
 
-const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden, 8: eel, 9: scorpion };
+const mummy: Skin = (c, u, z, m, now, hurt, bite) => {
+  const big = (m.maxHp ?? m.hp) >= 30;
+  c.scale(big ? 2.2 : 1, big ? 2.2 : 1);
+  const wrap = hurt ? "#fff6e0" : "#d8cca8";
+  const sw = Math.sin(m.walk * 0.3) * u * 0.1;
+  ell(c, 0, -u * 0.8, u * 0.7, u * 0.9, wrap);
+  ell(c, u * 0.1 + sw, -u * 1.8, u * 0.45, u * 0.45, wrap);
+  c.strokeStyle = "rgba(90,70,40,0.5)";
+  c.lineWidth = z;
+  for (let i = 0; i < 4; i++) {
+    c.beginPath();
+    c.moveTo(-u * 0.6, -u * (0.3 + i * 0.35));
+    c.lineTo(u * 0.6, -u * (0.5 + i * 0.35));
+    c.stroke();
+  }
+  c.fillStyle = big ? "#ffcc40" : "#ff6a40";
+  c.fillRect(-u * 0.05 + sw, -u * 1.9, u * 0.15, u * 0.1);
+  c.fillRect(u * 0.25 + sw, -u * 1.9, u * 0.15, u * 0.1);
+  ell(c, u * (0.8 + bite * 0.4), -u * 1.0, u * 0.25, u * 0.2, wrap);
+  void now;
+};
+
+const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden, 8: eel, 9: scorpion, 10: mummy };
 
 /** Рисует противника сюжетной зоны. X, Y - точка на земле. */
 export function drawStoryMob(c: CanvasRenderingContext2D, X: number, Y: number, z: number, m: CaveMobView, now: number) {

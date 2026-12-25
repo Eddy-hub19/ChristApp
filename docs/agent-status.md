@@ -43,3 +43,6 @@ Chapter 14 «Хранитель болот» (block 6, 71-80) DONE: drowned temp
 Chapter 15 «Затонувший город» (block 7, 81-90) DONE: underwater zone 8, bells on a timer, pearl pedestals, eel waves, Leviathan eel boss. Pipeline per chapter: spec file -> newchapter.py (zone, rules, block, registries) -> apply_gen.py (RU/UA/EN) -> art module (themedArt). Next: chapter 16.
 
 Chapter 16 «Пустыня миражей» (block 8, 91-100) DONE: desert zone 9, false/real mirages in order, scorpion waves, sandstorm flag run, sphinx riddle (rune order), Guardian boss. Next: chapter 17.
+
+## Глава 17 «Гробница Золотого Руна» (101–110)
+Зона 10 `tomb`, блок 9: рычаги/руны/весы/звёзды по порядку, забег на время, мумии и босс Золотой Баран. Next: глава 18.
