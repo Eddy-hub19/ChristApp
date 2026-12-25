@@ -13,7 +13,7 @@ import { TRADE_GOODS, TRADE_N, TRADE_SELLABLE, tradeInStock } from "./kingdomTra
 import { swingLift, type ToolKind, type WorkPose } from "./kingdomTools";
 import { FARM_MS, FARM_PENDING_MS, nearOpenBed, pickBed, type FarmTool } from "./kingdomFarm";
 import { cartNearForge, cartTakeLocked, cartUpgradeState, chestsNearOf, countCodes, upsertChest, type ChestView } from "./kingdomStashLogic";
-import {
+import { SHIP_CODES,
   CLOCK,
   dayOf,
   darknessOf,
@@ -1790,6 +1790,15 @@ export class KingdomWorld {
       const have = Math.min(this.holdOf(g.code), need);
       return { have, need, done: have >= need };
     }
+    if (g.kind === "depot") {
+      const need = scaled(g.need, this.solo);
+      const have = Math.min(this.yard.depot[(SHIP_CODES as readonly string[]).indexOf(g.code)] ?? 0, need);
+      return { have, need, done: have >= need };
+    }
+    if (g.kind === "job") {
+      const have = this.residents.filter((r) => r.job === g.job && !r.kid).length;
+      return { have: Math.min(have, g.need), need: g.need, done: have >= g.need };
+    }
     if (g.kind === "craft") return { have: 0, need: 1, done: false };
     if (g.kind === "explore") {
       const d = INTERIORS[g.zone] && explored(INTERIORS[g.zone], this.zones[g.zone] ?? [1, 0]) ? 1 : 0;
@@ -1842,7 +1851,11 @@ export class KingdomWorld {
       const need = scaled(g.need, this.solo);
       return { have: Math.min(have, need), need, done: have >= need };
     }
-    return { have: this.stats.boss ? 1 : 0, need: 1, done: !!this.stats.boss };
+    if (g.kind === "boss") return { have: this.stats.boss ? 1 : 0, need: 1, done: !!this.stats.boss };
+    // новый вид цели без ветки выше - ошибка сборки, а не зелёная галочка «за босса»
+    const unknown: never = g;
+    void unknown;
+    return { have: 0, need: 1, done: false };
   }
 
   /** Сколько предметов цели `have` у королевства: склад + рюкзаки всех игроков; 'food' - съедобные коды (как на сервере). */
