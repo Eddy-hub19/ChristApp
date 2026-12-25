@@ -14,6 +14,7 @@ import { tombArt } from "./kingdomTomb";
 import { frostArt } from "./kingdomFrost";
 import { forgeArt } from "./kingdomForge";
 import { skyArt } from "./kingdomSky";
+import { spiritArt } from "./kingdomSpirit";
 import { drawWarrenFloor, warrenDark, warrenLights, warrenPieces } from "./kingdomWarren";
 
 export interface ZoneArt {
@@ -34,4 +35,5 @@ export const ZONE_ART: Record<number, ZoneArt> = {
   11: frostArt,
   12: forgeArt,
   13: skyArt,
+  14: spiritArt,
 };

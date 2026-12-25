@@ -209,7 +209,25 @@ const CH20: StoryZone = {
   mob: harpy,
 };
 
-export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17, CH18, CH19, CH20];
+const wisp2: StoryMob = { hp: 5, speed: 130, aggro: 280, leash: 600, biteRange: 26, biteMs: 800, dmg: 1 };
+
+/** Глава 21 «Лес духов»: два фонаря духов (3, 4), стелы предков (7, 6, 8), тени (9; 24), лампы (13, 12), тропа огней (18-20), три костра (21-23), Древний Дух леса (27). */
+const CH21: StoryZone = {
+  zone: 14,
+  from: 141,
+  to: 150,
+  waves: {
+    9: { at: 9, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 5 }, { n: 5, nSolo: 3, hp: 5 }, { n: 6, nSolo: 3, hp: 6 }] },
+    24: { at: 24, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 5, nSolo: 3, hp: 6 }, { n: 6, nSolo: 3, hp: 7 }, { n: 7, nSolo: 4, hp: 7 }, { n: 8, nSolo: 4, hp: 8 }] },
+    27: { at: 27, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 6, nSolo: 3, hp: 7 }, { n: 1, nSolo: 1, hp: 76 }] },
+  },
+  after: { 10: 9, 25: 24, 28: 27 },
+  needs: { 5: 4, 11: 10, 14: 12, 16: 15, 17: 16, 26: 25, 29: 28 },
+  orders: [{ seq: [3, 4], limit: 5000 }, { seq: [7, 6, 8] }, { seq: [13, 12] }, { seq: [18, 19, 20], limit: 7000 }, { seq: [22, 23, 21], limit: 9000 }],
+  mob: wisp2,
+};
+
+export const STORY_ZONES: readonly StoryZone[] = [CH11, CH12, CH13, CH14, CH15, CH16, CH17, CH18, CH19, CH20, CH21];
 
 export const storyOfZone = (zone: number): StoryZone | undefined => STORY_ZONES.find((s) => s.zone === zone);
 export const storyOfChapter = (chapter: number): StoryZone | undefined => STORY_ZONES.find((s) => chapter >= s.from && chapter <= s.to);

@@ -3781,7 +3781,8 @@
       "tombEnter": "You enter the pyramid. The air is still and dry.",
       "frostEnter": "You enter the frozen mountains. The wind cuts your face.",
       "forgeEnter": "You enter the crater. The mountain hums underfoot.",
-      "skyEnter": "You step onto a sky island. The wind carries clouds past."
+      "skyEnter": "You step onto a sky island. The wind carries clouds past.",
+      "spiritEnter": "You enter the spirit forest. It is quiet, and something watches."
     },
     "error": {
       "full": "This kingdom already has two players",
@@ -3873,7 +3874,8 @@
         "17": {"title": "Tomb of the Golden Fleece", "desc": "A pyramid stands in the desert where the legendary Golden Ram sleeps. Traps, runes and mummies guard his rest."},
         "18": {"title": "Frozen Mountains", "desc": "Beyond the desert lie eternal snows. A Snow Spirit is trapped in an ice peak, and without his warmth the blizzard will not retreat."},
         "19": {"title": "Volcano Forge", "desc": "Inside a volcano works the forge of ancient masters. The Fire Smith forged weapons for every kingdom and forgot how to stop."},
-        "20": {"title": "Sky Archipelago", "desc": "Islands drift above the clouds, bound by wind. The Storm King has gathered a thunderhead over them and lets no one leave."}
+        "20": {"title": "Sky Archipelago", "desc": "Islands drift above the clouds, bound by wind. The Storm King has gathered a thunderhead over them and lets no one leave."},
+        "21": {"title": "Spirit Forest", "desc": "The quiet forest remembers everyone who ever lived in it. The Elder Forest Spirit calls the ancestors and they cannot leave."}
       },
       "list": {
         "1": {
@@ -4129,7 +4131,17 @@
         "137": {"title": "Cloud Hops", "goal": "Cross three clouds in seven seconds."},
         "138": {"title": "Storm Beacons", "goal": "Light three beacons before the first thunderclap."},
         "139": {"title": "Storm Guards", "goal": "Fend off three waves of harpies."},
-        "140": {"title": "The Storm King", "goal": "Defeat the Storm King and clear the sky."}
+        "140": {"title": "The Storm King", "goal": "Defeat the Storm King and clear the sky."},
+        "141": {"title": "The Edge", "goal": "Enter the forest and light the first lantern."},
+        "142": {"title": "Spirit Lanterns", "goal": "Light both lanterns within five seconds."},
+        "143": {"title": "Ancestor Steles", "goal": "Read the ancestors’ names in order."},
+        "144": {"title": "Shadows of the Thicket", "goal": "Defeat the shadows before dark falls."},
+        "145": {"title": "Lamp Glade", "goal": "Light two lamps in order."},
+        "146": {"title": "Ranger’s Cabin", "goal": "Open the chest and read the diary."},
+        "147": {"title": "Trail of Lights", "goal": "Pass three lights in seven seconds."},
+        "148": {"title": "Three Bonfires", "goal": "Light the bonfires in the right order within nine seconds."},
+        "149": {"title": "Forest Guards", "goal": "Fend off four waves of spirits."},
+        "150": {"title": "The Elder Spirit", "goal": "Defeat the Elder Spirit and free the ancestors."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4512,7 +4524,29 @@
       "zp13_26": "Open the storm gate",
       "zp13_27": "Defeat the Storm King",
       "zp13_28": "Light the sky altar",
-      "zp13_29": "Take the Feather of Clear Sky"
+      "zp13_29": "Take the Feather of Clear Sky",
+      "zp14_0": "Enter the spirit forest",
+      "zp14_1": "Light the first lantern",
+      "zp14_2": "Inspect the glowing grass",
+      "zp14_3": "Light the spirit lanterns",
+      "zp14_5": "Open the door into the thicket",
+      "zp14_6": "Read the steles in order",
+      "zp14_9": "Defeat the thicket shadows",
+      "zp14_10": "Pull the roots lever",
+      "zp14_11": "Open the passage",
+      "zp14_12": "Light the lamps in order",
+      "zp14_14": "Wake the ancestors’ altar",
+      "zp14_15": "Open the ranger’s chest",
+      "zp14_16": "Read the first diary page",
+      "zp14_17": "Read the second page",
+      "zp14_18": "Pass the lights in seven seconds",
+      "zp14_21": "Light the bonfires in nine seconds",
+      "zp14_24": "Fend off four spirit waves",
+      "zp14_25": "Pull the gate lever",
+      "zp14_26": "Open the forest gate",
+      "zp14_27": "Defeat the Elder Spirit",
+      "zp14_28": "Light the roots altar",
+      "zp14_29": "Take the Seed of Memory"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4858,7 +4892,29 @@
       "zp13_26": "Walk to the glowing mark and press Inspect.",
       "zp13_27": "Walk to the glowing mark and press Inspect.",
       "zp13_28": "Walk to the glowing mark and press Inspect.",
-      "zp13_29": "Walk to the glowing mark and press Inspect."
+      "zp13_29": "Walk to the glowing mark and press Inspect.",
+      "zp14_0": "Walk to the glowing mark and press Inspect.",
+      "zp14_1": "Walk to the glowing mark and press Inspect.",
+      "zp14_2": "Walk to the glowing mark and press Inspect.",
+      "zp14_3": "Both within five seconds.",
+      "zp14_5": "Walk to the glowing mark and press Inspect.",
+      "zp14_6": "Right, middle, left.",
+      "zp14_9": "Walk to the glowing mark and press Inspect.",
+      "zp14_10": "Walk to the glowing mark and press Inspect.",
+      "zp14_11": "Walk to the glowing mark and press Inspect.",
+      "zp14_12": "Right, then left.",
+      "zp14_14": "Walk to the glowing mark and press Inspect.",
+      "zp14_15": "Walk to the glowing mark and press Inspect.",
+      "zp14_16": "Walk to the glowing mark and press Inspect.",
+      "zp14_17": "Walk to the glowing mark and press Inspect.",
+      "zp14_18": "In order. They fade.",
+      "zp14_21": "Right, left, middle.",
+      "zp14_24": "Walk to the glowing mark and press Inspect.",
+      "zp14_25": "Walk to the glowing mark and press Inspect.",
+      "zp14_26": "Walk to the glowing mark and press Inspect.",
+      "zp14_27": "Walk to the glowing mark and press Inspect.",
+      "zp14_28": "Walk to the glowing mark and press Inspect.",
+      "zp14_29": "Walk to the glowing mark and press Inspect."
     },
     "expedition": {
       "title": "Expedition",
@@ -5185,7 +5241,10 @@
         "wave2": "The Smith raises his hammer!"},
       "sky": {"point0": "The clouds part and an island floats beneath your feet.", "point1": "The landing flag snaps in the wind.", "point2": "Cloud flowers reach for you and melt in your fingers.", "point3": "The first wind current lifts the grass.", "point4": "The second current: the islands draw closer.", "point5": "The island door opens in a gust.", "point6": "The stele of the South Wind.", "point7": "The stele of the West Wind.", "point8": "The stele of the North Wind sounds first: the order is found.", "point9": "The harpy roost: feathers fly in all directions.", "point10": "The bridge lever: chains pull taut.", "point11": "The cloud bridge holds.", "point12": "The left lamp lights.", "point13": "The right lamp lights: the altar brightens.", "point14": "The sky altar warms your palms.", "point15": "The nest chest: silver feathers and a bundle of letters.", "point16": "A letter: “The Storm King is our brother, but his heart is too heavy.”", "point17": "A letter: “He hoards the storm because he fears being alone.”", "point18": "The first cloud holds.", "point19": "The second cloud begins to melt.", "point20": "The third cloud: you are on the island.", "point21": "The first beacon lights.", "point22": "The second beacon lights.", "point23": "The third beacon: distant thunder falls quiet for a moment.", "point24": "Storm harpies swoop in wave after wave.", "point25": "The gate lever gives.", "point26": "The storm gate opens on the King’s island.", "point27": "The Storm King rises on a cloud: a crown of lightning, empty eyes.", "point28": "The sky altar burns: the storm clears and leaves a bright sky.", "point29": "The Feather of Clear Sky: light as a breath.", "section0": "Landing", "section1": "Wind current", "section2": "Wind steles", "section3": "Harpy roost", "section4": "Lamps", "section5": "The nest", "section6": "Cloud ridge", "section7": "Storm beacons", "section8": "Storm gate", "section9": "King’s island",
         "wave1": "The harpies swoop in!",
-        "wave2": "The Storm King calls the storm!"}
+        "wave2": "The Storm King calls the storm!"},
+      "spirit": {"point0": "The forest welcomes you with silence and pale light.", "point1": "The first lantern burns blue.", "point2": "Glowing grass whispers someone’s names.", "point3": "The left lantern lights.", "point4": "The right lantern lights: the roots part.", "point5": "The door into the thicket opens without a sound.", "point6": "The right stele: a name worn away by moss.", "point7": "The middle stele: a name still remembered.", "point8": "The left stele: the last name, and the row is complete.", "point9": "The shadow thicket: black silhouettes step out from behind the trunks.", "point10": "The roots lever: the earth exhales.", "point11": "The passage is open.", "point12": "The right lamp lights.", "point13": "The left lamp answers: the altar brightens.", "point14": "The ancestors’ altar is warm as a palm.", "point15": "The ranger’s chest: herbs, candles and a quill.", "point16": "A diary page: “The trees hold souls as long as someone remembers them.”", "point17": "A diary page: “If everyone is forgotten, the forest will let go.”", "point18": "The first light leads on.", "point19": "The second light flickers.", "point20": "The third light: the trail is walked.", "point21": "The right bonfire flares.", "point22": "The left bonfire flares.", "point23": "The middle bonfire: the glade floods with gold.", "point24": "Forest spirits step out of the trunks wave after wave.", "point25": "The gate lever gives.", "point26": "The forest gate parts and shows the Ancestor Tree.", "point27": "The Elder Spirit rises from the roots: antlers of branches, a voice of a thousand voices.", "point28": "The roots altar burns: the Spirit lets the ancestors go and they leave as bright lights.", "point29": "The Seed of Memory: small, warm, remembering everything.", "section0": "The edge", "section1": "Lanterns", "section2": "Ancestor steles", "section3": "Shadow thicket", "section4": "Lamp glade", "section5": "The cabin", "section6": "Trail of lights", "section7": "Bonfires", "section8": "Forest gate", "section9": "Ancestor tree",
+        "wave1": "Shadows come out of the thicket!",
+        "wave2": "The Elder Spirit wakes!"}
     },
     "storyDialog": {
       "title": "Conversation",

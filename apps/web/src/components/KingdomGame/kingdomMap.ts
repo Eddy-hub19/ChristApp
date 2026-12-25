@@ -1896,7 +1896,7 @@ export const INTERIOR_MAX = 8;
 /** Остров потерпевших (зеркало ISLE сервера). */
 export const ISLE = { zone: 4, x: 11300, storm: 16, first: 41, last: 50, beacons: [23, 21, 24, 22] as readonly number[] } as const;
 /** Зона -> главы, в которые сюжет держит игрока внутри (выход закрыт; зеркало STORY_ZONES сервера). */
-export const STORY_RANGES: Record<number, readonly [number, number]> = { 13: [131, 140], 12: [121, 130], 11: [111, 120], 10: [101, 110], 9: [91, 100], 8: [81, 90], 7: [71, 80], 6: [61, 70], 4: [41, 50], 5: [51, 60] };
+export const STORY_RANGES: Record<number, readonly [number, number]> = { 14: [141, 150], 13: [131, 140], 12: [121, 130], 11: [111, 120], 10: [101, 110], 9: [91, 100], 8: [81, 90], 7: [71, 80], 6: [61, 70], 4: [41, 50], 5: [51, 60] };
 export const TEMPLE_ENTRANCE = { x: 4830, y: 1450, r: 64 } as const;
 export const TEMPLE_ZONE = 1;
 export const INTERIORS: readonly InteriorDef[] = [
@@ -2598,6 +2598,61 @@ export const INTERIORS: readonly InteriorDef[] = [
     ],
     light: 270,
     dark: 0.3,
+    reach: 30,
+  },
+  {
+    id: 14,
+    key: 'spirit',
+    chapter: 141,
+    entrance: { x: -9000, y: -9000, r: 0, out: { x: -130, y: 2300 } },
+    spawn: { x: 15050, y: 11530 },
+    exit: { x: 15024, y: 11530, r: 40 },
+    sections: [
+      { id: 0, walk: [{ x0: 15000, y0: 11400, x1: 15400, y1: 11660 }], open: null, checkpoint: { x: 15060, y: 11530 }, reverb: 0.5 },
+      { id: 1, walk: [{ x0: 15340, y0: 11460, x1: 15740, y1: 11720 }], open: { kind: 'inspect', point: 2 }, checkpoint: { x: 15400, y: 11590 }, reverb: 0.5 },
+      { id: 2, walk: [{ x0: 15680, y0: 11340, x1: 16080, y1: 11600 }], open: { kind: 'inspect', point: 5 }, checkpoint: { x: 15740, y: 11470 }, reverb: 0.5 },
+      { id: 3, walk: [{ x0: 16020, y0: 11400, x1: 16420, y1: 11660 }], open: { kind: 'inspect', point: 8 }, checkpoint: { x: 16080, y: 11530 }, reverb: 0.5 },
+      { id: 4, walk: [{ x0: 16360, y0: 11460, x1: 16760, y1: 11720 }], open: { kind: 'inspect', point: 11 }, checkpoint: { x: 16420, y: 11590 }, reverb: 0.5 },
+      { id: 5, walk: [{ x0: 16700, y0: 11400, x1: 17100, y1: 11660 }], open: { kind: 'inspect', point: 14 }, checkpoint: { x: 16760, y: 11530 }, reverb: 0.5 },
+      { id: 6, walk: [{ x0: 17040, y0: 11340, x1: 17440, y1: 11600 }], open: { kind: 'inspect', point: 17 }, checkpoint: { x: 17100, y: 11470 }, reverb: 0.5 },
+      { id: 7, walk: [{ x0: 17380, y0: 11400, x1: 17780, y1: 11660 }], open: { kind: 'inspect', point: 20 }, checkpoint: { x: 17440, y: 11530 }, reverb: 0.5 },
+      { id: 8, walk: [{ x0: 17720, y0: 11460, x1: 18120, y1: 11720 }], open: { kind: 'inspect', point: 23 }, checkpoint: { x: 17780, y: 11590 }, reverb: 0.5 },
+      { id: 9, walk: [{ x0: 18060, y0: 11400, x1: 18460, y1: 11660 }], open: { kind: 'inspect', point: 26 }, checkpoint: { x: 18120, y: 11530 }, reverb: 0.5 },
+    ],
+    points: [
+      { id: 0, section: 0, x: 15090, y: 11480, r: 70, kind: 'gate' },
+      { id: 1, section: 0, x: 15200, y: 11590, r: 70, kind: 'lantern' },
+      { id: 2, section: 0, x: 15310, y: 11490, r: 70, kind: 'plant' },
+      { id: 3, section: 1, x: 15430, y: 11540, r: 70, kind: 'lever' },
+      { id: 4, section: 1, x: 15540, y: 11650, r: 70, kind: 'lever' },
+      { id: 5, section: 1, x: 15650, y: 11550, r: 70, kind: 'door' },
+      { id: 6, section: 2, x: 15770, y: 11420, r: 70, kind: 'stele' },
+      { id: 7, section: 2, x: 15880, y: 11530, r: 70, kind: 'stele' },
+      { id: 8, section: 2, x: 15990, y: 11430, r: 70, kind: 'stele' },
+      { id: 9, section: 3, x: 16110, y: 11480, r: 70, kind: 'nest' },
+      { id: 10, section: 3, x: 16220, y: 11590, r: 70, kind: 'lever' },
+      { id: 11, section: 3, x: 16330, y: 11490, r: 70, kind: 'door' },
+      { id: 12, section: 4, x: 16450, y: 11540, r: 70, kind: 'lamp' },
+      { id: 13, section: 4, x: 16560, y: 11650, r: 70, kind: 'lamp' },
+      { id: 14, section: 4, x: 16670, y: 11550, r: 70, kind: 'altar' },
+      { id: 15, section: 5, x: 16790, y: 11480, r: 70, kind: 'chest' },
+      { id: 16, section: 5, x: 16900, y: 11590, r: 70, kind: 'lore' },
+      { id: 17, section: 5, x: 17010, y: 11490, r: 70, kind: 'lore' },
+      { id: 18, section: 6, x: 17130, y: 11420, r: 70, kind: 'flag' },
+      { id: 19, section: 6, x: 17240, y: 11530, r: 70, kind: 'flag' },
+      { id: 20, section: 6, x: 17350, y: 11430, r: 70, kind: 'flag' },
+      { id: 21, section: 7, x: 17470, y: 11480, r: 70, kind: 'torch' },
+      { id: 22, section: 7, x: 17580, y: 11590, r: 70, kind: 'torch' },
+      { id: 23, section: 7, x: 17690, y: 11490, r: 70, kind: 'torch' },
+      { id: 24, section: 8, x: 17810, y: 11540, r: 70, kind: 'nest' },
+      { id: 25, section: 8, x: 17920, y: 11650, r: 70, kind: 'lever' },
+      { id: 26, section: 8, x: 18030, y: 11550, r: 70, kind: 'door' },
+      { id: 27, section: 9, x: 18150, y: 11480, r: 70, kind: 'nest' },
+      { id: 28, section: 9, x: 18260, y: 11590, r: 70, kind: 'altar' },
+      { id: 29, section: 9, x: 18370, y: 11490, r: 70, kind: 'gift' },
+    ],
+    light: 210,
+    dark: 0.66,
     reach: 30,
   },
 ];
