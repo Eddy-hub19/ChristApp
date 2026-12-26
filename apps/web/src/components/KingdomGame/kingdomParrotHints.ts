@@ -1,6 +1,9 @@
 /** Подсказки попугая: только из настоящего состояния игры, без догадок о том, что будет дальше. */
 
-export type ParrotSay = "wolves" | "hurt" | "anchor" | "sails" | "bagFull" | "toPier" | "goal" | "goalProgress" | "goalMissing" | "allDone";
+/** Порядок фраз и сторон - это формат передачи напарнику: новые добавлять только в конец. */
+export const PARROT_KEYS = ["wolves", "hurt", "anchor", "sails", "bagFull", "toPier", "goal", "goalProgress", "goalMissing", "allDone"] as const;
+export type ParrotSay = (typeof PARROT_KEYS)[number];
+const DIRS = [null, "n", "e", "s", "w"] as const;
 
 export interface ParrotState {
   wolvesNear: boolean;
@@ -11,13 +14,15 @@ export interface ParrotState {
   bagFull: boolean;
   inBoat: boolean;
   /** Первая невыполненная цель текущей главы; null - все выполнены. */
-  goal: { label: string; have: number; need: number; missing: string; dir: "n" | "e" | "s" | "w" | null } | null;
+  goal: { label: string; have: number; need: number; missing: string; dir: "n" | "e" | "s" | "w" | null; index?: number; lack?: [string, number][] } | null;
 }
 
 export interface ParrotHint {
   key: ParrotSay;
   vars: Record<string, string | number>;
   dir: "n" | "e" | "s" | "w" | null;
+  /** Задание, о котором речь: чтобы напарник перевёл его на свой язык. */
+  goal?: NonNullable<ParrotState["goal"]>;
 }
 
 const hint = (key: ParrotSay, vars: Record<string, string | number> = {}, dir: ParrotHint["dir"] = null): ParrotHint => ({ key, vars, dir });
@@ -36,9 +41,29 @@ export function urgentHint(s: ParrotState): ParrotHint | null {
 export function goalHint(s: ParrotState): ParrotHint {
   const g = s.goal;
   if (!g) return hint("allDone");
-  if (g.missing) return hint("goalMissing", { goal: g.label, list: g.missing }, g.dir);
-  if (g.need > 1) return hint("goalProgress", { goal: g.label, have: g.have, need: g.need }, g.dir);
-  return hint("goal", { goal: g.label }, g.dir);
+  if (g.missing) return { ...hint("goalMissing", { goal: g.label, list: g.missing }, g.dir), goal: g };
+  if (g.need > 1) return { ...hint("goalProgress", { goal: g.label, have: g.have, need: g.need }, g.dir), goal: g };
+  return { ...hint("goal", { goal: g.label }, g.dir), goal: g };
+}
+
+/** Реплика в числах для напарника. */
+export function encodeHint(h: ParrotHint): (string | number)[] {
+  const g = h.goal;
+  return [PARROT_KEYS.indexOf(h.key), DIRS.indexOf(h.dir), g?.index ?? -1, g?.have ?? 0, g?.need ?? 0, ...(g?.lack ?? []).slice(0, 8).flat()];
+}
+
+/** Та же реплика на языке слушающего. */
+export function decodeHint(data: (string | number)[], goalLabel: (index: number) => string | null, resName: (code: string) => string): ParrotHint | null {
+  const [k, d, i, have, need, ...lack] = data;
+  const key = PARROT_KEYS[k as number];
+  if (!key) return null;
+  const dir = DIRS[d as number] ?? null;
+  if (key !== "goal" && key !== "goalProgress" && key !== "goalMissing") return hint(key, {}, dir);
+  const goal = goalLabel(i as number);
+  if (goal === null) return null;
+  const list: string[] = [];
+  for (let n = 0; n + 1 < lack.length; n += 2) list.push(`${resName(String(lack[n]))} - ${lack[n + 1]}`);
+  return hint(key, { goal, have: have as number, need: need as number, list: list.join(", ") }, dir);
 }
 
 /** По нажатию: сначала срочное, иначе задание. */

@@ -58,9 +58,9 @@ import KingdomHenPanel from "./KingdomHenPanel";
 import { kingdomStageFor } from "./kingdomLobbyStages";
 import { kingdomTitleFont } from "./kingdomFonts";
 import { activeAudioSources, disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
-import { ParrotScheduler, askHint, type ParrotHint } from "./kingdomParrotHints";
+import { ParrotScheduler, askHint, decodeHint, encodeHint, type ParrotHint } from "./kingdomParrotHints";
 import { parrotState } from "./kingdomParrotState";
-import { hushParrot, speakParrot } from "./kingdomParrotVoice";
+import { hushParrot, speakParrot, unlockParrotVoice } from "./kingdomParrotVoice";
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
@@ -406,6 +406,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     };
     window.addEventListener("pointerdown", unlock, { passive: true });
     window.addEventListener("touchend", unlock, { passive: true });
+    window.addEventListener("touchend", unlockParrotVoice, { passive: true });
+    window.addEventListener("click", unlockParrotVoice);
     const vis = () => {
       if (document.visibilityState === "visible") voiceRef.current?.onVisible();
     };
@@ -466,6 +468,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const clientRef = useRef<KingdomClient | null>(null);
+  const partnerParrotRef = useRef<(w: KingdomWorld, slot: number, data: (string | number)[]) => void>(() => {});
   const [panelSite, setPanelSite] = useState<number | null>(null);
   /** Открытая панель хранилища: телега или id сундука. */
   const [stash, setStash] = useState<"cart" | number | null>(null);
@@ -870,6 +873,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           world.onBeastSfx = (n, x, y) => playBeastAt(n, world, x, y);
           world.onSfxAt = (n, x, y) => { if (!playGearAt(n, world, x, y)) playSfxAt(n, world, x, y); };
           world.onCampSfx = (n, x, y) => playCampAt(n, world, x, y);
+          world.onParrot = (slot, data) => partnerParrotRef.current(world, slot, data);
           world.onMountainSfx = (n, x, y) => playMountainAt(n, world, x, y);
           world.onAncientSfx = (n, x, y) => playAncientAt(n, world, x, y);
           world.onHenSfx = (n, x, y) => playHenAt(n, world, x, y);
@@ -1249,16 +1253,17 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   };
   // --- попугай: подсказки голосом и субтитрами ---
   const parrotGoal = useGoalLabel(t);
-  const rendererRef = useRef<{ parrotHit(w: KingdomWorld, x: number, y: number): boolean; parrotTalk(w: KingdomWorld, until: number): void } | null>(null);
+  const rendererRef = useRef<{ parrotHit(w: KingdomWorld, x: number, y: number): boolean; parrotTalk(w: KingdomWorld, until: number, slot?: number): void } | null>(null);
   const schedulerRef = useRef(new ParrotScheduler());
   const [parrotLine, setParrotLine] = useState<{ text: string; id: number } | null>(null);
   const parrotId = useRef(0);
-  const parrotSay = useCallback((w: KingdomWorld, hint: ParrotHint) => {
+  const parrotSay = useCallback((w: KingdomWorld, hint: ParrotHint, partner?: number) => {
     const text = [t(`parrot.say.${hint.key}`, hint.vars), hint.dir ? t(`parrot.dir.${hint.dir}`) : ""].filter(Boolean).join(" ");
     setParrotLine({ text, id: ++parrotId.current });
-    rendererRef.current?.parrotTalk(w, performance.now() + Math.min(6000, 1200 + text.length * 55));
+    rendererRef.current?.parrotTalk(w, performance.now() + Math.min(6000, 1200 + text.length * 55), partner ?? w.you);
     playSfx("squawk");
-    speakParrot(text, locale);
+    speakParrot(text, locale, partner !== undefined);
+    if (partner === undefined) clientRef.current?.parrot(encodeHint(hint));
   }, [t, locale]);
   const readParrot = useCallback((w: KingdomWorld) => parrotState(w, parrotGoal, (code) => t(`res.${code}`)), [parrotGoal, t]);
   const askParrot = useCallback(() => {
@@ -1270,6 +1275,16 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     parrotSay(w, askHint(readParrot(w)));
   }, [parrotSay, readParrot]);
   const parrotAskRef = useRef(-1e9);
+  useEffect(() => {
+    partnerParrotRef.current = (w, slot, data) => {
+      if (document.visibilityState !== "visible") return;
+      const hint = decodeHint(data, (i) => {
+        const g = CHAPTERS[w.chapter - 1]?.goals[i];
+        return g ? parrotGoal(g) : null;
+      }, (code) => t(`res.${code}`));
+      if (hint) parrotSay(w, hint, slot);
+    };
+  }, [parrotSay, parrotGoal, t]);
   useEffect(() => {
     const id = window.setInterval(() => {
       const w = worldRef.current;
@@ -2117,7 +2132,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
       <div className={styles.hudTop}>
         <div className={styles.leftCol}>
-          <button type="button" className={styles.hudBtn} onClick={leave} aria-label={t("leave")}>
+          <button type="button" className={styles.hudBtn} onClick={leave} data-label={t("hud.short.exit")} aria-label={t("leave")}>
             <X size={18} />
           </button>
           <button
@@ -2129,7 +2144,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               setSoundOpen((v) => !v);
             }}
             aria-expanded={soundOpen}
-            aria-label={t("sound.settings")}
+            data-label={t("hud.short.sound")} aria-label={t("sound.settings")}
             title={t("sound.settings")}
           >
             {sound && mix.master > 0 ? <Volume2 size={17} /> : <VolumeX size={17} />}
@@ -2142,7 +2157,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             onClick={toggleAuto}
             role="switch"
             aria-checked={hud.auto}
-            aria-label={t(hud.auto ? "hud.autoOn" : "hud.autoOff")}
+            data-label={t("hud.short.auto")} aria-label={t(hud.auto ? "hud.autoOn" : "hud.autoOff")}
             title={t(hud.auto ? "hud.autoOn" : "hud.autoOff")}
           >
             <Pickaxe size={17} />
@@ -2155,7 +2170,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 setWeatherFlashes(enabled);
                 storeWeatherFlashes(enabled);
               }}
-              aria-label={t("weather.flashes", { state: t(`weather.${hud.weather}`) })}
+              data-label={t("hud.short.flash")} aria-label={t("weather.flashes", { state: t(`weather.${hud.weather}`) })}
               title={t("weather.flashes", { state: t(`weather.${hud.weather}`) })}>
               <span aria-hidden>{["", "☁️", "🌧️", "⛈️"][hud.weather]}</span>
             </button>
@@ -2163,7 +2178,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           {hud.bench?.unlocked && !hud.bench.seated && !hud.bench.placement ? (
             <button type="button" className={styles.hudBtn} disabled={!hud.bench.build}
               onPointerDown={e => e.stopPropagation()} onClick={() => startBenchPlacement(0)}
-              aria-label={t("bench.build", { n: BENCH.cost })} title={t("bench.build", { n: BENCH.cost })}>
+              data-label={t("hud.short.bench")} aria-label={t("bench.build", { n: BENCH.cost })} title={t("bench.build", { n: BENCH.cost })}>
               <span aria-hidden>🪑</span>
             </button>
           ) : null}
@@ -2173,7 +2188,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               className={`${styles.hudBtn} ${hud.campBuild === "ok" ? "" : styles.campOff}`}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => campAct("b")}
-              aria-label={t(`hud.campBuild.${hud.campBuild}`, { max: CAMP.max })}
+              data-label={t("hud.short.camp")} aria-label={t(`hud.campBuild.${hud.campBuild}`, { max: CAMP.max })}
               title={t(`hud.campBuild.${hud.campBuild}`, { max: CAMP.max })}
             >
               <span aria-hidden>🔥</span>
@@ -2193,7 +2208,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                     onClick={() => voiceRef.current?.toggleMic()}
                     role="switch"
                     aria-checked={m !== "off"}
-                    aria-label={full}
+                    data-label={t("hud.short.mic")} aria-label={full}
                     title={full}
                   >
                     {m === "off" ? <MicOff size={17} /> : <Mic size={17} />}
@@ -2209,7 +2224,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => setPartnerOpen((v) => !v)}
               aria-expanded={partnerOpen}
-              aria-label={t("partner.show")}
+              data-label={t("hud.short.partner")} aria-label={t("partner.show")}
               title={hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}
             >
               <span className={styles.partnerIn}>
@@ -2333,19 +2348,19 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <button type="button" className={`${styles.chip} ${styles.chipBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-label={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
             <Backpack size={12} /> {hud.carried}/{hud.cap}
           </button>
-          <button type="button" className={styles.hudBtn} title={t("shop.title")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); setChatOpen(false); }}>
+          <button type="button" className={styles.hudBtn} title={t("shop.title")} data-label={t("hud.short.shop")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); setChatOpen(false); }}>
             <span aria-hidden>🛍️</span>
           </button>
-          <button type="button" className={`${styles.hudBtn} ${styles.chatToggle}`} title={t("chat.open")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { playSfx("tap"); setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
+          <button type="button" className={`${styles.hudBtn} ${styles.chatToggle}`} title={t("chat.open")} data-label={t("hud.short.chat")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { playSfx("tap"); setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
             <span aria-hidden>💬</span>
             {!chatOpen && hud.chatOther > chatSeen ? <i className={styles.chatDot} aria-label={t("chat.unread", { n: hud.chatOther - chatSeen })}>{Math.min(9, hud.chatOther - chatSeen)}</i> : null}
           </button>
           {hud.chapter >= 31 && hud.chapter <= campaign.end ? (
-            <button type="button" className={styles.hudBtn} title={t("expedition.title")} aria-label={t("expedition.title")} aria-expanded={exOpen} onClick={() => setExOpen((v) => !v)}>
+            <button type="button" className={styles.hudBtn} title={t("expedition.title")} data-label={t("hud.short.map")} aria-label={t("expedition.title")} aria-expanded={exOpen} onClick={() => setExOpen((v) => !v)}>
               <span aria-hidden>🧭</span>
             </button>
           ) : null}
-          <button type="button" className={styles.hudBtn} onClick={openChapters} aria-label={t("chapters.open")}>
+          <button type="button" className={styles.hudBtn} onClick={openChapters} data-label={t("hud.short.book")} aria-label={t("chapters.open")}>
             <BookOpen size={17} />
           </button>
           {tester ? (

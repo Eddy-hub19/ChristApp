@@ -264,6 +264,8 @@ export interface Player {
   deadUntil: number;
   /** Когда игрок последний раз показал эмоцию (мс симуляции). */
   emoteAt: number;
+  /** Когда попугай игрока в последний раз говорил (для напарника). */
+  parrotAt?: number;
   /** Лодка: 0 на суше, 1 пилот, 2 пассажир. */
   boat: number;
   /** На палубе идущего корабля: положение (v поперёк, u от кормы) в координатах корабля; мир считается от положения корабля. */
@@ -7681,6 +7683,24 @@ export class KingdomRoom {
     if (this.time < p.emoteAt + EMOTES.cooldownMs) return 'cooldown';
     p.emoteAt = this.time;
     this.emit('Em', slot, id);
+    return 'ok';
+  }
+
+  /**
+   * Реплика попугая для напарника: номер фразы и числа, без свободного текста (каждый переводит на свой язык).
+   * `[фраза, сторона, номер цели | -1, есть, нужно, ...(код ресурса, сколько не хватает)]`.
+   */
+  parrot(uid: string, data: unknown): UseResult {
+    const slot = this.slotOf(uid);
+    const p = this.players[slot];
+    if (!p || !p.online || !p.parrot || !Array.isArray(data) || data.length < 5 || data.length > 21 || data.length % 2 === 0) return 'bad';
+    const int = (v: unknown, a: number, b: number) => typeof v === 'number' && Number.isInteger(v) && v >= a && v <= b;
+    const [key, dir, goal, have, need, ...lack] = data as unknown[];
+    if (!int(key, 0, 9) || !int(dir, 0, 4) || !int(goal, -1, 40) || !int(have, 0, 1e6) || !int(need, 0, 1e6)) return 'bad';
+    if (!lack.every((v, i) => (i % 2 === 0 ? typeof v === 'string' && /^[A-Za-z0-9_]{1,16}$/.test(v) : int(v, 0, 1e6)))) return 'bad';
+    if (p.parrotAt !== undefined && this.time < p.parrotAt + 3000) return 'cooldown';
+    p.parrotAt = this.time;
+    this.emit('Pr', slot, ...(data as (string | number)[]));
     return 'ok';
   }
 

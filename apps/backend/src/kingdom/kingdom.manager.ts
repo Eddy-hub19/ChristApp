@@ -470,6 +470,11 @@ export class KingdomManager {
     return c ? c.live.room.typing(c.uid, mode, text) : 'bad';
   }
 
+  parrot(connKey: string, data: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.parrot(c.uid, data) : 'bad';
+  }
+
   emote(connKey: string, id: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.emote(c.uid, id) : 'bad';

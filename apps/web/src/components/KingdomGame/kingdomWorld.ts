@@ -989,6 +989,8 @@ export class KingdomWorld {
   onNote?: (n: Note) => void;
   /** Звуковые события (только своя овечка и общие события королевства). */
   onSfx?: (s: Sfx) => void;
+  /** Заговорил попугай напарника. */
+  onParrot?: (slot: number, data: (string | number)[]) => void;
   /** Зверь начал атаку (тип зверя, код атаки, позиция): звук и анимация. */
   onBeastAttack?: (type: number, code: number, x: number, y: number, windupMs?: number) => void;
   /** Снаряд лис закончил полёт: x, y, 2 - попал в игрока. */
@@ -3436,6 +3438,10 @@ export class KingdomWorld {
       case "Kr":
         this.camps = this.camps.filter((q) => q.id !== e[1]);
         break;
+      case "Pr": {
+        if (e[1] !== this.you) this.onParrot?.(e[1] as number, e.slice(2));
+        break;
+      }
       case "Em": {
         if (typeof e[2] === "number" && e[2] >= 0 && e[2] < EMOTE.count) this.emotes.set(e[1] as number, { id: e[2], until: now + EMOTE.showMs });
         break;
