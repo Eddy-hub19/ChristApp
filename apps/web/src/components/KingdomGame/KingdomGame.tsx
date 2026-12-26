@@ -66,7 +66,7 @@ import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
 import KingdomCampaignMap from "./campaign/KingdomCampaignMap";
 import { DEFAULT_VIEW, chapterDefOf, parseCampaignView, useBlockAssets, viewForEnd, type CampaignView } from "./campaign/campaignBlocks";
-import { arcOf, arcsDone, arcsTotal, subLabel, subsTotal } from "./campaign/campaignArcs";
+import { arcBig, arcKey, arcOf, arcsDone, arcsTotal, endsBigArc, subLabel, subsTotal } from "./campaign/campaignArcs";
 import { useGoalLabel } from "./kingdomGoalLabel";
 import { snapshotOfWorld, type CampaignSnapshot } from "./campaign/campaignData";
 import { KingdomStashHost, type StashApi } from "./KingdomStash";
@@ -1580,7 +1580,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           ) : null}
           <p className={styles.modalEyebrow}>{last ? t("done.campaignTitle") : t("done.title", { n: subLabel(d.chapter) })}</p>
           <h3>{t(`chapters.list.${d.chapter}.title`)}</h3>
-          {arcOf(d.chapter)?.to === d.chapter ? <p className={styles.modalText}>{t("done.arcDone", { n: arcOf(d.chapter)!.n, title: t(`chapters.arcs.${arcOf(d.chapter)!.n}.title`) })}</p> : null}
+          {endsBigArc(d.chapter) ? <p className={styles.modalText}>{t("done.arcDone", { n: arcBig(arcOf(d.chapter)!), title: t(`chapters.arcs.${arcKey(arcOf(d.chapter)!)}.title`) })}</p> : null}
           <div className={styles.reward}>
             <span>{t("done.reward")}</span>
             {d.claimed ? (
@@ -1814,7 +1814,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <span className={styles.kMeta}>
               {it.mode === "solo" ? t("mode.solo") : it.partner ? t("lobby.withPartner", { name: it.partner }) : t("lobby.alone")}
               {" · "}
-              <i>{done ? (isFinale() ? t("lobby.campaignDone") : t("lobby.chaptersAll", { arcs: arcsTotal(end), subs: subsTotal(end) })) : t("lobby.chapterOf", { arc: arcOf(it.chapter)?.n ?? 1, arcs: arcsTotal(end), n: subLabel(it.chapter), done: arcsDone(it.chapter, end) })}</i>
+              <i>{done ? (isFinale() ? t("lobby.campaignDone") : t("lobby.chaptersAll", { arcs: arcsTotal(end), subs: subsTotal(end) })) : t("lobby.chapterOf", { arc: arcOf(it.chapter) ? arcBig(arcOf(it.chapter)!) : 1, arcs: arcsTotal(end), n: subLabel(it.chapter), done: arcsDone(it.chapter, end) })}</i>
             </span>
           </div>
           <button type="button" className={styles.iconBtnSm} onClick={(e) => { e.stopPropagation(); setMenu(menu === it.code ? null : it.code); }} aria-label={t("lobby.menu")} aria-expanded={menu === it.code}>
@@ -2091,6 +2091,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         rooms={playing ? undefined : list?.rooms}
         roomCode={chaptersRoom?.code}
         onSelectRoom={setChapterRoom}
+        onRestart={playing ? (scope) => setRestartUi({ step: "confirm", scope }) : undefined}
         onContinue={() => {
           if (playing) setScreen("world");
           else if (chaptersRoom) resume(chaptersRoom.code);
@@ -2422,7 +2423,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
       {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}
       {hud.finale ? <KingdomFinale getWorld={getWorld} t={t} /> : null}
-      {exOpen && hud.chapter >= 31 ? <KingdomExpedition getWorld={getWorld} onAct={onExpAct} onClose={closeExp} /> : null}
+      {exOpen && hud.chapter >= 31 ? <KingdomExpedition getWorld={getWorld} onAct={onExpAct} onClose={closeExp} onRestart={(scope) => setRestartUi({ step: "confirm", scope })} /> : null}
       {henOpen && hud.henNear && worldRef.current ? (
         <KingdomHenPanel world={worldRef.current} onGive={(res, n) => clientRef.current?.henGive(res, n)} onFix={(id) => clientRef.current?.henFix(id)} onStart={() => clientRef.current?.henStart()} onClose={() => setHenOpen(false)} />
       ) : null}

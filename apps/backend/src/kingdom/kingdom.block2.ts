@@ -177,8 +177,8 @@ export const SHIP_NEEDS: Record<ShipCode, number> = { P: 86, F: 66, R: 16, S: 6 
 export const BLOCK2_CHAPTERS: readonly ChapterDef[] = [
   // 10.1 Послание древних
   { id: 31, rubies: rub(31), goals: [{ kind: 'ms', id: MS.temple }, { kind: 'explore', zone: 3 }, { kind: 'ms', id: MS.mapFound }, { kind: 'ms', id: MS.mapGiven }] },
-  // 10.2 Неизведанные земли
-  { id: 32, rubies: rub(32), goals: [{ kind: 'ms', id: MS.studied }, { kind: 'ms', id: MS.mentions }, { kind: 'ms', id: MS.site }, { kind: 'ms', id: MS.plan }] },
+  // 10.2 Неизведанные земли: карта изучена в ратуше, открывается бухта корабелов (направление экспедиции выбирается позже, перед отплытием)
+  { id: 32, rubies: rub(32), goals: [{ kind: 'ms', id: MS.studied }] },
   // 10.3 Большой порт: территория «Бухта» открывается с главой; причал, верфь и склад строятся со склада
   { id: 33, rubies: rub(33), goals: [{ kind: 'build', site: BIGPIER_SITE }, { kind: 'build', site: SHIPYARD_SITE }, { kind: 'build', site: SHIPSTORE_SITE }] },
   // 10.4 Корабельные мастера: два корабела, затем корабельные материалы на складе верфи
@@ -191,8 +191,8 @@ export const BLOCK2_CHAPTERS: readonly ChapterDef[] = [
   { id: 37, rubies: rub(37), goals: [{ kind: 'hold', code: 'f', need: HOLD_NEEDS.f }, { kind: 'hold', code: 'q', need: HOLD_NEEDS.q }, { kind: 'hold', code: 'm', need: HOLD_NEEDS.m }, { kind: 'hold', code: 'k', need: HOLD_NEEDS.k }] },
   // 10.8 Первое плавание: штурвал, четыре буя, возвращение к причалу, два повреждения
   { id: 38, rubies: rub(38), goals: [{ kind: 'ms', id: MS.helm }, { kind: 'ms', id: MS.trial }, { kind: 'ms', id: MS.back }, { kind: 'ms', id: MS.fix1 }, { kind: 'ms', id: MS.fix2 }] },
-  // 10.9 Последний вечер дома: трюм на месте, вечер прощания (по готовности каждого)
-  { id: 39, rubies: rub(39), goals: [{ kind: 'hold', code: 'f', need: HOLD_NEEDS.f }, { kind: 'hold', code: 'q', need: HOLD_NEEDS.q }, { kind: 'hold', code: 'm', need: HOLD_NEEDS.m }, { kind: 'ms', id: MS.farewell }] },
+  // 10.9 Последний вечер дома: трюм на месте, морская карта (упоминания, направление, курс), вечер прощания (по готовности каждого)
+  { id: 39, rubies: rub(39), goals: [{ kind: 'hold', code: 'f', need: HOLD_NEEDS.f }, { kind: 'hold', code: 'q', need: HOLD_NEEDS.q }, { kind: 'hold', code: 'm', need: HOLD_NEEDS.m }, { kind: 'ms', id: MS.mentions }, { kind: 'ms', id: MS.site }, { kind: 'ms', id: MS.plan }, { kind: 'ms', id: MS.farewell }] },
   // 10.10 За горизонтом: выйти в ворота горизонта, сцена отплытия
   { id: 40, rubies: rub(40), goals: [{ kind: 'ms', id: MS.gate }, { kind: 'ms', id: MS.voyage }] },
 ];

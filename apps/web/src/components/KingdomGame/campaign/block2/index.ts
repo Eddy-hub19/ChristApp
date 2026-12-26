@@ -11,14 +11,14 @@ export const MS = { temple: 1, mapFound: 2, mapGiven: 3, studied: 4, mentions: 5
 
 export const BLOCK2_CHAPTERS: readonly ChapterDef[] = [
   { id: 31, rubies: 200, goals: [{ kind: "ms", id: MS.temple }, { kind: "explore", zone: 3 }, { kind: "ms", id: MS.mapFound }, { kind: "ms", id: MS.mapGiven }] },
-  { id: 32, rubies: 210, goals: [{ kind: "ms", id: MS.studied }, { kind: "ms", id: MS.mentions }, { kind: "ms", id: MS.site }, { kind: "ms", id: MS.plan }] },
+  { id: 32, rubies: 210, goals: [{ kind: "ms", id: MS.studied }] },
   { id: 33, rubies: 220, goals: [{ kind: "build", site: 21 }, { kind: "build", site: 22 }, { kind: "build", site: 23 }] },
   { id: 34, rubies: 230, goals: [{ kind: "job", job: SHIPWRIGHT_JOB, need: SHIPWRIGHTS_NEED }, ...(SHIP_CODES.map((code) => ({ kind: "depot", code, need: SHIP_NEEDS[code] })) as GoalDef[])] },
   { id: 35, rubies: 240, goals: [{ kind: "ship", stage: 4 }] },
   { id: 36, rubies: 250, goals: [{ kind: "ship", stage: 8 }] },
   { id: 37, rubies: 260, goals: [{ kind: "hold", code: "f", need: HOLD_NEEDS.f }, { kind: "hold", code: "q", need: HOLD_NEEDS.q }, { kind: "hold", code: "m", need: HOLD_NEEDS.m }, { kind: "hold", code: "k", need: HOLD_NEEDS.k }] },
   { id: 38, rubies: 270, goals: [{ kind: "ms", id: MS.helm }, { kind: "ms", id: MS.trial }, { kind: "ms", id: MS.back }, { kind: "ms", id: MS.fix1 }, { kind: "ms", id: MS.fix2 }] },
-  { id: 39, rubies: 280, goals: [{ kind: "hold", code: "f", need: HOLD_NEEDS.f }, { kind: "hold", code: "q", need: HOLD_NEEDS.q }, { kind: "hold", code: "m", need: HOLD_NEEDS.m }, { kind: "ms", id: MS.farewell }] },
+  { id: 39, rubies: 280, goals: [{ kind: "hold", code: "f", need: HOLD_NEEDS.f }, { kind: "hold", code: "q", need: HOLD_NEEDS.q }, { kind: "hold", code: "m", need: HOLD_NEEDS.m }, { kind: "ms", id: MS.mentions }, { kind: "ms", id: MS.site }, { kind: "ms", id: MS.plan }, { kind: "ms", id: MS.farewell }] },
   { id: 40, rubies: 400, goals: [{ kind: "ms", id: MS.gate }, { kind: "ms", id: MS.voyage }] },
 ];
 

@@ -15,7 +15,22 @@ export interface Arc {
   to: number;
   /** Подглава, у которой стоит маркер на карте (тип места, где идёт этот этап). */
   anchor: number;
+  /**
+   * Первая подглава большой главы, от которой считаются номера подглав («10.3»). По умолчанию `from`. Нужна, когда большая глава
+   * показана на карте двумя территориями (маркеры «10» и «10.1»): номера подглав остаются сквозными.
+   */
+  subFrom?: number;
 }
+
+/** Ключ арки в переводах и состоянии: `10.1` -> `10_1` (точка в ключе next-intl означала бы вложенность). */
+export const arcKey = (a: Pick<Arc, "n">) => String(a.n).replace(".", "_");
+/** Номер большой главы целиком (обе территории главы 10 - это «10»). */
+export const arcBig = (a: Pick<Arc, "n">) => Math.floor(a.n);
+/** Конец большой главы: после этой подглавы следующая принадлежит другой большой главе. */
+export const endsBigArc = (chapter: number) => {
+  const a = arcOf(chapter);
+  return !!a && a.to === chapter && !ARCS.some((o) => o.from === chapter + 1 && arcBig(o) === arcBig(a));
+};
 
 /** Большие главы всех блоков реестра (данные блока - в `campaignBlocks.ts`). Для показа доступного игроку используйте `visibleArcs`. */
 export const ARCS: readonly Arc[] = CLIENT_BLOCKS.flatMap((b) => [...b.arcs]);
@@ -47,12 +62,16 @@ export const visibleArcs = (end = DEFAULT_END): readonly Arc[] => ARCS.filter((a
 /** Номер подглавы для показа: «2.3» (большая глава 2, третья подглава). Глава вне ARCS показывается своим числом (тест не даст забыть запись). */
 export function subLabel(chapter: number): string {
   const a = arcOf(chapter);
-  return a ? `${a.n}.${chapter - a.from + 1}` : String(chapter);
+  return a ? `${arcBig(a)}.${chapter - (a.subFrom ?? a.from) + 1}` : String(chapter);
 }
 
 /** Сколько больших глав пройдено и сколько всего. Всё считается от ARCS: новые главы и подглавы подхватываются без правок. */
-export const arcsDone = (current: number, end = DEFAULT_END) => visibleArcs(end).filter((a) => arcState(a, current, end) === "done").length;
-export const arcsTotal = (end = DEFAULT_END) => visibleArcs(end).length;
+export const arcsDone = (current: number, end = DEFAULT_END) => {
+  const parts = visibleArcs(end);
+  return new Set(parts.map(arcBig)).size - new Set(parts.filter((a) => arcState(a, current, end) !== "done").map(arcBig)).size;
+};
+/** Большие главы считаются целиком: две территории главы 10 - одна глава. */
+export const arcsTotal = (end = DEFAULT_END) => new Set(visibleArcs(end).map(arcBig)).size;
 /** Сколько подглав (внутренних глав) пройдено и сколько доступно. Считается от доступного конца, а не от числа 30. */
 export const subsDone = (current: number, end = DEFAULT_END) => Math.max(0, Math.min(end, normChapter(current, end) - 1));
 export const subsTotal = (end = DEFAULT_END) => end;
