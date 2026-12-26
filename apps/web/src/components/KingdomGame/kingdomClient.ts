@@ -330,6 +330,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["exit"]);
   }
 
+  /** Шторм главы 11: взяться за работу на палубе. */
+  stormTask(id: number) {
+    this.ship("storm", id);
+  }
+
   zoneInspect(point: number) {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["inspect", point]);
   }

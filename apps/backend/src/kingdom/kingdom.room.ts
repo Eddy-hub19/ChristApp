@@ -8,6 +8,7 @@ import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from '.
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
 import { SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
+import { Storm, STORM } from './kingdom.storm';
 import { PRODUCTION_CAMPAIGN, availableEnd, blockOf, campaignView, chapterDefOf, endForSaved, reachedUnpublished, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
 import { BAY, BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
@@ -2403,14 +2404,48 @@ export class KingdomRoom {
     }
     this.navLive = active || wasActive;
     if (this.chapter >= 38) this.ex.onShip(this.nav.x, this.nav.y, this.nav.moored, this.nav.docking);
-    if (this.chapter >= ISLE.first && this.chapter <= ISLE.last && !this.nav.moored && !this.nav.docking && !this.ex.has(ISLE.storm)) {
-      // шторм: корабль выходит из порта и разбивается о риф; сам он возвращается к причалу, а королевство оказывается на острове (stepIsle)
+    this.stepStorm(dt);
+  }
+  private navLive = false;
+
+  /** Шторм главы 11: идёт, пока корабль в море; вернулись к причалу - начнётся заново в следующий выход. */
+  private storm: Storm | null = null;
+  private stormAt = 0;
+
+  private stepStorm(dt: number) {
+    const due = this.chapter >= ISLE.first && this.chapter <= ISLE.last && !this.nav.moored && !this.nav.docking && !this.ex.has(ISLE.storm);
+    if (!due) {
+      if (this.storm) {
+        this.storm = null;
+        this.emit('Wx', -1);
+      }
+      return;
+    }
+    if (!this.players.some((p) => p.online)) return;
+    this.storm ??= new Storm(this.solo);
+    const result = this.storm.step(dt, (slot, spot) => {
+      const p = this.players[slot];
+      const pos = p && p.online && p.deadUntil <= 0 && this.nav.helm !== slot ? this.deckPos(p) : null;
+      return !!pos && Math.hypot(pos[0] - STORM.spots[spot][0], pos[1] - STORM.spots[spot][1]) <= STORM.reach;
+    });
+    if (result === 'sail') this.nav.setSail(false);
+    if (result === 'crash') {
+      // корабль разбит о риф: сам он возвращается к причалу, а королевство оказывается на острове (stepZoneStory)
+      this.storm = null;
+      this.emit('Wx', -1);
       this.ex.set(ISLE.storm);
       this.releaseHelm();
       this.nav.homeNow();
+      return;
     }
+    this.stormAt += dt;
+    if (this.stormAt >= 200) {
+      this.stormAt = 0;
+      const [left, flood, crash, tasks] = this.storm.view();
+      this.emit('Wx', left, flood, crash, ...tasks.flat());
+    }
+    this.posDirty = true;
   }
-  private navLive = false;
 
   private releaseHelm() {
     if (this.nav.helm < 0) return;
@@ -2432,6 +2467,16 @@ export class KingdomRoom {
     const nearHelm = !!pos && Math.hypot(pos[0] - D.helm.v, pos[1] - D.helm.u) <= D.helmReach;
     const code = (r: NavResult): UseResult => (r === 'ok' ? 'ok' : r === 'anchor' ? 'anchor' : r === 'far' ? 'far' : r === 'busy' ? 'busy' : r === 'ramp' ? 'ramp' : r === 'speed' ? 'speed' : r === 'angle' ? 'angle' : r === 'blocked' ? 'blocked' : 'bad');
     const helming = this.nav.helm === slot;
+    if (op === 'storm') {
+      if (!this.storm || !pos || helming) return 'far';
+      const task = this.storm.tasks.find((t) => t.id === arg);
+      if (!task) return 'bad';
+      const [v, u] = STORM.spots[task.spot];
+      if (Math.hypot(pos[0] - v, pos[1] - u) > STORM.reach) return 'far';
+      return this.storm.take(slot, task.id) ? 'ok' : 'bad';
+    }
+    // в шторм к причалу не вернуться
+    if (this.storm && op === 'dock') return 'busy';
     switch (op) {
       case 'helm': {
         if (!pos || !nearHelm) return 'far';
@@ -6498,6 +6543,48 @@ export class KingdomRoom {
         const result = this.inspectTemple(p, id);
         if (result !== 'ok') return result;
       }
+      if (rule?.hold?.[id]) {
+        // работа с удержанием: идёт, пока рядом кто-то есть (stepWork)
+        const key = `${zone}:${id}`;
+        if (!this.work.has(key)) this.work.set(key, { zone, id, done: 0 });
+        return 'ok';
+      }
+      this.completePoint(zone, id);
+      return 'ok';
+    }
+    return 'bad';
+  }
+
+  private work = new Map<string, { zone: number; id: number; done: number }>();
+  private workAt = 0;
+
+  /** Продвижение работ: каждый стоящий рядом игрок добавляет своё время. Отошли все - прогресс замирает. */
+  private stepWork(dt: number) {
+    if (!this.work.size) return;
+    this.workAt += dt;
+    const tell = this.workAt >= 200;
+    if (tell) this.workAt = 0;
+    for (const [key, w] of this.work) {
+      const def = INTERIORS[w.zone];
+      const pt = def.points[w.id];
+      const need = storyOfZone(w.zone)?.hold?.[w.id] ?? 0;
+      if (this.zoneSeen(w.zone, w.id) || !this.zoneOpen(w.zone, pt.section) || storyOfChapter(this.chapter)?.zone !== w.zone) {
+        this.work.delete(key);
+        continue;
+      }
+      const hands = this.players.filter((p) => p.online && p.deadUntil <= 0 && Math.hypot(p.x - pt.x, p.y - pt.y) <= pt.r + def.reach).length;
+      w.done += dt * hands;
+      if (w.done >= need) {
+        this.work.delete(key);
+        this.emit('Zh', w.zone, w.id, 100);
+        this.completePoint(w.zone, w.id);
+      } else if (tell) this.emit('Zh', w.zone, w.id, Math.round((w.done / need) * 100));
+    }
+  }
+
+  private completePoint(zone: number, id: number) {
+      const def = INTERIORS[zone];
+      const pt = def.points[id];
       this.zones[zone][1] |= 1 << id;
       this.dirty = true;
       this.emit('Zp', zone, id);
@@ -6510,9 +6597,6 @@ export class KingdomRoom {
         if (condition?.kind === 'inspect' && condition.point === id) this.openSection(zone, s.id);
         if (condition?.kind === 'all' && condition.points.every((point) => seen & (1 << point))) this.openSection(zone, s.id);
       }
-      return 'ok';
-    }
-    return 'bad';
   }
 
   /** Открыть участок зоны (идемпотентно; только после предыдущего участка). */
@@ -6689,6 +6773,7 @@ export class KingdomRoom {
   /** Игрок на контрольной точке/в зоне: триггеры участков, противники шахты (только пока в зоне есть игрок). */
   private stepInterior(dt: number, T: number) {
     this.stepZoneStory(dt, T);
+    this.stepWork(dt);
     const inside = this.players.filter((p) => p.online && interiorAt(p.x, p.y) >= 0);
     this.stepTemple(dt, T, inside.filter((p) => interiorAt(p.x, p.y) === TEMPLE_ZONE));
     if (inside.length === 0) {
@@ -9536,6 +9621,8 @@ export class KingdomRoom {
     this.cave = [];
     this.foeShots = [];
     this.storyStart.clear();
+    this.work.clear();
+    this.storm = null;
     this.storyWave = 0;
     this.storyMax = 0;
     this.storyAt = 0;

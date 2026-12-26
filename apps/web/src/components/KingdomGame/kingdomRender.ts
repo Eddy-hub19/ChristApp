@@ -35,6 +35,8 @@ import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces 
 import { SKINS } from "../FlockMiniGame/flockSkins";
 import { BAY, BIGPIER_SITE, SHIP, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, ISLE, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP, TRIAL, deckToWorld } from "./kingdomMap";
 import { MS } from "./campaign/block2";
+import { isleGoal } from "./kingdomIsleGoal";
+import { drawStormMarks } from "./kingdomStorm";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
@@ -735,6 +737,7 @@ export class KingdomRenderer {
     this.drawnObjects = this.cn;
     for (let i = 0; i < this.cn; i++) this.drawItem(pool[i]);
     for (const o of this.overlays) o();
+    if (world.storm) drawStormMarks(this.ctx, (x, y) => this.scr(x, y), this.zoom, world.storm, world.navNow, now);
     this.arrowsPass(world, now);
     if (this.plate) this.drawPlate(world, A, now, this.plate);
 
@@ -850,6 +853,8 @@ export class KingdomRenderer {
     }
     for (const l of this.lights) l();
     if (opts.hint && def.id === TEMPLE_ZONE && world.chapter === 30) this.hint(world, now);
+    // остров главы 11: стрелка к нужному месту (над самим местом рисуется маркер острова)
+    if (def.id === ISLE.zone) this.hint(world, now);
     this.cw = null;
     this.ca = null;
   }
@@ -3610,6 +3615,7 @@ export class KingdomRenderer {
   objective(world: KingdomWorld): { x: number; y: number } | null {
     const me = world.me;
     if (!me) return null;
+    if (world.myZone === ISLE.zone) return isleGoal(world.chapter, world.zones[ISLE.zone]?.[1] ?? 0);
     const story = this.storyObjective(world);
     if (story) return story;
     // похищенный житель: указатель на носильщика (догнать) или на логово (спасти) - важнее обычных целей
@@ -3751,6 +3757,10 @@ export class KingdomRenderer {
     const o = this.obj;
     const me = world.me;
     if (!o || !me) return;
+    if (world.myZone === ISLE.zone) {
+      const q = this.scr(o.x, o.y);
+      if (q.X > 46 && q.X < this.W - 46 && q.Y > 46 && q.Y < this.H - 46) return;
+    }
     const near = Math.hypot(o.x - me.x, o.y - me.y) < 90;
     if (near) return;
     const c = this.ctx;
