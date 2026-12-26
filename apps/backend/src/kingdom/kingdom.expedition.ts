@@ -52,6 +52,8 @@ export interface PersistedEx {
   t?: number;
   /** Сцена отплытия идёт (сколько мс прошло) - после перезапуска сервера начинается заново. */
   f?: number;
+  /** Выбранное направление экспедиции (0..2): куда проложен курс. */
+  d?: number;
 }
 
 /** Что уходит клиенту (одинаково для обоих игроков). */
@@ -67,6 +69,8 @@ export interface ExView {
   rn?: number;
   /** Сцена отплытия: сколько мс уже идёт (или отсутствует). */
   fn?: number;
+  /** Выбранное направление (0..2), если выбрано. */
+  d?: number;
 }
 
 export class Expedition {
@@ -74,6 +78,8 @@ export class Expedition {
   mentions = 0;
   hold: number[] = HOLD_KEYS.map(() => 0);
   trial = 0;
+  /** Выбранное направление экспедиции (0..2) или -1. */
+  dest = -1;
   /** Сцена отплытия: прошло мс или -1. */
   fin = -1;
   private ready = new Set<string>();
@@ -87,18 +93,21 @@ export class Expedition {
     e.mentions = Number.isInteger(p.m) ? Math.max(0, p.m!) & MENTIONS_MASK : 0;
     if (Array.isArray(p.h)) e.hold = HOLD_KEYS.map((_, i) => (Number.isInteger(p.h![i]) ? Math.max(0, Math.min(9999, p.h![i])) : 0));
     e.trial = Number.isInteger(p.t) ? Math.max(0, p.t!) & TRIAL_MASK : 0;
+    e.dest = Number.isInteger(p.d) && p.d! >= 0 && p.d! < PORT_SITES ? p.d! : -1;
+    // старые сохранения: место порта выбирали раньше, это была бухта
+    if (e.dest < 0 && e.has(MS.site)) e.dest = BAY_SITE;
     // сцена, прерванная перезапуском, проигрывается заново, пока веха отплытия не поставлена
     e.fin = p.f !== undefined && !e.has(MS.voyage) && e.has(MS.gate) ? 0 : -1;
     return e;
   }
 
   touched(): boolean {
-    return this.ms !== 0 || this.mentions !== 0 || this.hold.some((n) => n > 0) || this.trial !== 0;
+    return this.ms !== 0 || this.mentions !== 0 || this.hold.some((n) => n > 0) || this.trial !== 0 || this.dest >= 0;
   }
 
   serialize(): PersistedEx | undefined {
     if (!this.touched()) return undefined;
-    return { ms: this.ms || undefined, m: this.mentions || undefined, h: this.hold.some((n) => n > 0) ? [...this.hold] : undefined, t: this.trial || undefined, f: this.fin >= 0 ? 1 : undefined };
+    return { ms: this.ms || undefined, m: this.mentions || undefined, h: this.hold.some((n) => n > 0) ? [...this.hold] : undefined, t: this.trial || undefined, f: this.fin >= 0 ? 1 : undefined, d: this.dest >= 0 ? this.dest : undefined };
   }
 
   view(): ExView {
@@ -110,6 +119,7 @@ export class Expedition {
       v.rn = this.host.presentUids().length;
     }
     if (this.fin >= 0) v.fn = Math.round(this.fin);
+    if (this.dest >= 0) v.d = this.dest;
     return v;
   }
 
@@ -204,7 +214,8 @@ export class Expedition {
 
   /**
    * Действия главы 10 (одно общее сообщение клиента). Все проверки здесь: глава, предыдущие вехи, расстояние.
-   * 10.1-10.2: `give` (сдать карту в ратуше), `study`, `mark` (упоминание 0..2), `site` (место порта 0..2), `plan`.
+   * 10.1-10.2: `give` (сдать карту в ратуше), `study` (изучить её). 10.9: морская карта перед отплытием: `mark` (упоминание 0..2),
+   * `site` (направление 0..2), `plan` (утвердить курс).
    */
   act(uid: string, op: unknown, arg?: unknown): ExResult {
     const ch = this.host.chapter;
@@ -222,7 +233,7 @@ export class Expedition {
         this.set(MS.studied);
         return 'ok';
       case 'mark': {
-        if (ch < 32 || !this.has(MS.studied)) return 'locked';
+        if (ch < 39 || !this.has(MS.studied)) return 'locked';
         if (n < 0 || n >= 3) return 'bad';
         if (this.has(MS.mentions) || (this.mentions >> n) & 1) return 'ok';
         this.mentions |= 1 << n;
@@ -231,14 +242,15 @@ export class Expedition {
         return 'ok';
       }
       case 'site':
-        if (ch < 32 || !this.has(MS.mentions)) return 'locked';
+        if (ch < 39 || !this.has(MS.mentions)) return 'locked';
         if (n < 0 || n >= PORT_SITES) return 'bad';
-        // на карте три берега, подходит только бухта: остальные мелкие или скалистые
-        if (n !== BAY_SITE) return 'poor';
+        // курс прокладывается к любому из трёх найденных берегов; шторм в начале следующей главы всё равно приведёт к острову потерпевших
+        if (this.has(MS.site)) return 'ok';
+        this.dest = n;
         this.set(MS.site);
         return 'ok';
       case 'plan':
-        if (ch < 32 || !this.has(MS.site)) return 'locked';
+        if (ch < 39 || !this.has(MS.site)) return 'locked';
         this.set(MS.plan);
         return 'ok';
       case 'load': {
@@ -287,6 +299,7 @@ export class Expedition {
         // 10.9: вечер прощания начинается, когда готовы все, кто сейчас в игре
         if (ch < 39) return 'locked';
         if (this.has(MS.farewell)) return 'ok';
+        if (!this.has(MS.plan)) return 'locked';
         if (!this.host.nearBerth(uid, FAREWELL_REACH)) return 'far';
         for (let i = 0; i < 3; i++) if (this.hold[i] < this.holdNeed(i)) return 'poor';
         this.ready.add(uid);

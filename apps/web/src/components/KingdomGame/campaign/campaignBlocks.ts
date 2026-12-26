@@ -52,8 +52,8 @@ const BLOCK1_ARCS: readonly Arc[] = [
 /** Следующие блоки дописываются сюда. Нумерация глав сквозная; большие главы нумеруются дальше (10, 11, ...). */
 export const CLIENT_BLOCKS: readonly ClientBlock[] = [
   { id: 1, first: 1, last: CHAPTERS.length, arcs: BLOCK1_ARCS },
-  // глава 10 «За горизонтом»: сервер открывает блок только допущенным аккаунтам, пока он не опубликован
-  { id: 2, first: 31, last: 40, arcs: [{ n: 10, from: 31, to: 40, anchor: 31 }], load: async () => (await import("./block2")).default() },
+  // глава 10: «Послание древних» (древний остров, 31-32) и «За горизонтом» (бухта корабелов, корабль, плавание, 33-40); сервер открывает блок только допущенным аккаунтам, пока он не опубликован
+  { id: 2, first: 31, last: 40, arcs: [{ n: 10, from: 31, to: 32, anchor: 31 }, { n: 10.1, from: 33, to: 40, anchor: 33, subFrom: 31 }], load: async () => (await import("./block2")).default() },
   // глава 11 «Кораблекрушение»: остров потерпевших
   { id: 3, first: 41, last: 50, arcs: [{ n: 11, from: 41, to: 50, anchor: 41 }], load: async () => (await import("./block3")).default() },
   // глава 12 «Королевство кроликов»: нора Варрен

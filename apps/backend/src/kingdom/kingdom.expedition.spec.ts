@@ -94,7 +94,7 @@ describe('глава 10: подглавы 10.1-10.2 (главы 31-32)', () => {
     expect(r.chapter).toBe(31);
   });
 
-  it('10.2: изучить карту, найти три упоминания, выбрать бухту, составить план', () => {
+  it('10.2: достаточно изучить карту у ратуши; выбор направления откладывается до морской карты перед отплытием', () => {
     const r = roomAt(31);
     playChapter31(r);
     r.sites[TOWNHALL_SITE].built = true;
@@ -103,27 +103,42 @@ describe('глава 10: подглавы 10.1-10.2 (главы 31-32)', () => {
     run(r, 300);
     done(r);
     expect(r.chapter).toBe(32);
-    expect(r.exAct('a', 'mark', 0)).toBe('locked'); // сначала изучить
+    expect(r.exAct('a', 'mark', 0)).toBe('locked'); // морская карта открывается только перед отплытием
     put(r, 100, 100);
     expect(r.exAct('a', 'study')).toBe('far');
     put(r, SITES[TOWNHALL_SITE].x, SITES[TOWNHALL_SITE].y);
     expect(r.exAct('a', 'study')).toBe('ok');
-    expect(r.exAct('a', 'mark', 7)).toBe('bad');
-    expect(r.exAct('a', 'mark', 0)).toBe('ok');
-    expect(r.exAct('a', 'mark', 0)).toBe('ok'); // повтор не считается дважды
-    expect(r.exAct('a', 'site', 1)).toBe('locked'); // сначала три упоминания
-    expect(r.exAct('a', 'mark', 1)).toBe('ok');
-    expect(r.ex.has(MS.mentions)).toBe(false);
-    expect(r.exAct('a', 'mark', 2)).toBe('ok');
-    expect(r.ex.has(MS.mentions)).toBe(true);
-    expect(r.exAct('a', 'site', 0)).toBe('poor'); // мелкий берег
-    expect(r.exAct('a', 'site', 2)).toBe('poor'); // скалы
-    expect(r.exAct('a', 'plan')).toBe('locked');
-    expect(r.exAct('a', 'site', 1)).toBe('ok'); // бухта
-    expect(r.exAct('a', 'plan')).toBe('ok');
     run(r, 300);
     expect(done(r)).toEqual([32]);
     expect(r.chapter).toBe(33 > r.campaignEnd ? r.campaignEnd + 1 : 33);
+  });
+
+  it('10.9: морская карта - упоминания, направление (любой из трёх берегов) и курс; запоминается и переживает сохранение', () => {
+    const r = roomAt(39);
+    r.ex.set(MS.studied);
+    expect(r.exAct('a', 'site', 0)).toBe('locked'); // сначала три упоминания
+    expect(r.exAct('a', 'mark', 7)).toBe('bad');
+    for (const i of [0, 0, 1, 2]) expect(r.exAct('a', 'mark', i)).toBe('ok');
+    expect(r.ex.has(MS.mentions)).toBe(true);
+    expect(r.exAct('a', 'plan')).toBe('locked'); // курс прокладывают после выбора направления
+    expect(r.exAct('a', 'site', 9)).toBe('bad');
+    expect(r.exAct('a', 'site', 2)).toBe('ok');
+    expect(r.exAct('a', 'site', 0)).toBe('ok'); // повтор после выбора ничего не меняет
+    expect(r.ex.dest).toBe(2);
+    expect(r.ex.view().d).toBe(2);
+    expect(r.exAct('a', 'plan')).toBe('ok');
+    const again = KingdomRoom.restore(JSON.parse(JSON.stringify(r.serialize())), () => 0.1, { registry: PRODUCTION_CAMPAIGN, now: () => T0, preview: true });
+    expect(again.ex.dest).toBe(2);
+    expect(again.ex.has(MS.plan)).toBe(true);
+  });
+
+  it('старое сохранение с выбранным портом получает направление «Южная бухта»', () => {
+    const r = roomAt(39);
+    r.ex.set(MS.site);
+    const old = JSON.parse(JSON.stringify(r.serialize()));
+    if (old.ex) delete old.ex.d;
+    const again = KingdomRoom.restore(old, () => 0.1, { registry: PRODUCTION_CAMPAIGN, now: () => T0, preview: true });
+    expect(again.ex.dest).toBe(1);
   });
 
   it('сохранение и перезагрузка посреди главы: вехи, упоминания, зоны и архив переживают restore', () => {

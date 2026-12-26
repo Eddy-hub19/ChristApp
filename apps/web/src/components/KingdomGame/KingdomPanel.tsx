@@ -71,7 +71,7 @@ import KingdomTownhall from "./KingdomTownhall";
 import KingdomStash, { CartUpgradeBox, type StashApi } from "./KingdomStash";
 import { chestCraftState } from "./kingdomStashLogic";
 import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentName } from "./kingdomPeople";
-import { arcOf, subLabel } from "./campaign/campaignArcs";
+import { arcBig, arcOf, subLabel } from "./campaign/campaignArcs";
 import styles from "./KingdomPanel.module.scss";
 
 export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕", H: "🌿", Y: "🩹", D: "🧪", K: "🧰", G: "🪙", B: "🥇", P: "📐", F: "🔩", R: "🪢", S: "⛵" };
@@ -1317,7 +1317,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
         return (
           <>
             <p className={styles.line}>{t("panel.residents", { n: world.villagers })}</p>
-            <p className={styles.line}>{t("panel.campaign", { arc: arcOf(Math.min(world.chapter, CHAPTERS.length))?.n ?? 1, n: subLabel(Math.min(world.chapter, CHAPTERS.length)) })}</p>
+            <p className={styles.line}>{t("panel.campaign", { arc: arcBig(arcOf(Math.min(world.chapter, CHAPTERS.length)) ?? { n: 1 }), n: subLabel(Math.min(world.chapter, CHAPTERS.length)) })}</p>
             <p className={styles.line}>{t("panel.kills", { n: world.stats.kills })}</p>
             {health()}
           </>

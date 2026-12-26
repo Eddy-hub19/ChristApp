@@ -66,7 +66,7 @@ function visibleKeys(): string[] {
     keys.push(`chapters.list.${c.id}.title`, `chapters.list.${c.id}.goal`);
     for (const g of c.goals) keys.push(`goal.${goalKey(g)}`, `hint.${hintKey(g)}`);
   }
-  keys.push("chapters.arcs.10.title", "chapters.arcs.10.desc", "expedition.title", ...["none", "give", "study", "mark", "site", "plan", "done"].map((k) => `expedition.step.${k}`), ...["give", "study", "mark", "site", "plan"].map((k) => `expedition.act.${k}`), ...[0, 1, 2].flatMap((i) => [`expedition.mention.${i}`, `expedition.shore.${i}`]));
+  keys.push("chapters.arcs.10.title", "chapters.arcs.10.desc", "chapters.arcs.10_1.title", "chapters.arcs.10_1.desc", "expedition.title", "expedition.chart", "expedition.chartLocked", ...["found", "study", "ship", "chart", "sail"].map((k) => `expedition.stages.${k}`), ...["none", "give", "study", "wait", "mark", "site", "plan", "done"].map((k) => `expedition.step.${k}`), ...["give", "study", "mark", "site", "plan"].map((k) => `expedition.act.${k}`), ...[0, 1, 2].flatMap((i) => [`expedition.mention.${i}`, `expedition.dest.${i}.name`, `expedition.dest.${i}.note`, `expedition.dest.${i}.way`]));
   for (const t of TERRITORIES) if (t.id > 0) keys.push(`territories.${t.id}`);
   for (const d of DIALOGS) {
     keys.push(`dialogs.${d.key}.name`);
