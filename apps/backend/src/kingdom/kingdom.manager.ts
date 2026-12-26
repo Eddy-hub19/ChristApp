@@ -428,6 +428,12 @@ export class KingdomManager {
     return c ? c.live.room.shipCmd(c.uid, op, arg) : 'bad';
   }
 
+  /** «Начать заново»: `ask c|b`, `yes`, `no`, `cancel`. */
+  restart(connKey: string, op: unknown, scope: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.restartCmd(c.uid, op, scope) : 'bad';
+  }
+
   hen(connKey: string, op: unknown, a: unknown, b: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.henAct(c.uid, op, a, b) : 'bad';
@@ -702,6 +708,11 @@ export class KingdomManager {
       for (const s of room.drainSignals()) {
         if (s.kind === 'built') void this.saveLive(live);
         else if (s.kind === 'secret') void this.rewardSecret(live);
+        else if (s.kind === 'restart') {
+          // сюжет вернулся к началу главы: сохраняем и просим клиентов перезайти за свежим состоянием
+          void this.saveLive(live);
+          for (const key of live.conns.values()) this.d.send(key, 'rs', {});
+        }
         else {
           void this.rewardChapter(live, s.chapter);
           this.announceCampaign(live);

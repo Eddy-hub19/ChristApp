@@ -50,6 +50,7 @@ import { HenSound, playHenAt, playTradeSfx } from "./kingdomHenSound";
 import { AncientSound, playAncientAt } from "./kingdomAncientSound";
 import { ShipSound } from "./kingdomShipSound";
 import KingdomHelmBar from "./KingdomHelmBar";
+import KingdomWheel from "./KingdomWheel";
 import KingdomVoyageBar from "./KingdomVoyageBar";
 import KingdomFinale from "./KingdomFinale";
 import { TRADE_GOODS } from "./kingdomTrade";
@@ -432,6 +433,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   };
   const [copied, setCopied] = useState(false);
   const [taskOpen, setTaskOpen] = useState(true);
+  /** «Начать заново»: подтверждение, ожидание партнёра (я спросил) или вопрос партнёра. */
+  const [restartUi, setRestartUi] = useState<{ step: "confirm" | "wait" | "ask"; scope: "c" | "b"; name?: string } | null>(null);
   const [partnerOpen, setPartnerOpen] = useState(false);
   const [done, setDone] = useState<DoneInfo | null>(null);
   /** Что сервер открыл в кампании этого королевства; блок 1 по умолчанию (старый сервер). */
@@ -609,6 +612,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const skinRef = useRef(0);
   const keysRef = useRef(new Set<string>());
   const joyRef = useRef<{ id: number; bx: number; by: number } | null>(null);
+  /** Штурвал на экране: обычный джойстик отключён. */
+  const wheelOnRef = useRef(false);
   const toastId = useRef(0);
   const roomCodeRef = useRef("");
   const autoJoined = useRef(false);
@@ -682,6 +687,17 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       }
       if (n.kind === "bell") {
         say(t("bell.notification", { name: n.name }));
+        return;
+      }
+      if (n.kind === "restartAsk") {
+        const w = worldRef.current;
+        if (!w || n.slot === w.you) return;
+        setRestartUi({ step: "ask", scope: n.scope, name: w.players[n.slot]?.name ?? "" });
+        return;
+      }
+      if (n.kind === "restartNo") {
+        setRestartUi(null);
+        say(t(n.slot < 0 ? "restart.expired" : "restart.declined"));
         return;
       }
       if (n.kind === "built") say(t("toast.built", { name: t(`buildings.${SITES[n.site].type}`) }));
@@ -928,6 +944,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setScreen("lobby");
         },
         onLink: (up) => setLink(up),
+        onRestarted: () => {
+          setRestartUi(null);
+          setDone(null);
+          say(t("restart.done"));
+        },
         onUseError: (code, scope) => {
           const exOp = exOpRef.current;
           if (performance.now() - exOp.at < 2500 && (exOp.op === "load" || exOp.op === "fix" || exOp.op === "ready")) {
@@ -1345,6 +1366,17 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     if (w.setInput(ang, power)) c.sendInput(w.inputAng, w.inputPw);
   }, []);
 
+  /** Штурвал: руль -1..1 превращается в «курс чуть левее/правее текущего» (сервер ведёт корабль к направлению ввода: руль = разность / 0.5 рад). */
+  const onSteer = useCallback((s: number) => {
+    const w = worldRef.current;
+    const c = clientRef.current;
+    if (!w || !c) return;
+    const pw = Math.abs(s) > 0.02 ? 1 : 0;
+    const ang = pw ? w.navNow.h + s * 0.5 : w.inputAng;
+    w.setInput(ang, pw);
+    c.sendInput(ang, pw);
+  }, []);
+
   const recomputeKeys = useCallback(() => {
     let dx = 0;
     let dy = 0;
@@ -1469,7 +1501,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       askParrot();
       return;
     }
-    if (joyRef.current) return;
+    if (joyRef.current || wheelOnRef.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     joyRef.current = { id: e.pointerId, bx: e.clientX, by: e.clientY };
     const base = joyBaseRef.current;
@@ -1606,6 +1638,40 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     );
   };
 
+
+  /** «Начать заново»: подтверждение, ожидание второго игрока или его вопрос. */
+  const renderRestart = () => {
+    const u = restartUi;
+    if (!u) return null;
+    const close = () => setRestartUi(null);
+    return (
+      <div className={styles.modalBack} role="alertdialog" aria-modal="true" aria-label={t("restart.title")}>
+        <div className={styles.modal}>
+          <p className={styles.modalEyebrow}>{t("restart.title")}</p>
+          {u.step === "ask" ? <p className={styles.modalText}>{t("restart.partnerAsks", { name: u.name ?? "" })}</p> : null}
+          <p className={styles.modalText}>{t(u.scope === "b" ? "restart.confirmBlock" : "restart.confirmChapter")}</p>
+          {u.step === "wait" ? <p className={styles.modalText}>{t("restart.waiting")}</p> : null}
+          <div className={styles.restartActions}>
+            {u.step === "confirm" ? (
+              <>
+                <button type="button" className={styles.primary} onClick={() => { clientRef.current?.restart("ask", u.scope); if (hud.partnerOnline) setRestartUi({ step: "wait", scope: u.scope }); else close(); }}>
+                  {t("restart.yes")}
+                </button>
+                <button type="button" onClick={close}>{t("restart.no")}</button>
+              </>
+            ) : u.step === "ask" ? (
+              <>
+                <button type="button" className={styles.primary} onClick={() => { clientRef.current?.restart("yes"); close(); }}>{t("restart.yes")}</button>
+                <button type="button" onClick={() => { clientRef.current?.restart("no"); close(); }}>{t("restart.no")}</button>
+              </>
+            ) : (
+              <button type="button" onClick={() => { clientRef.current?.restart("cancel"); close(); }}>{t("restart.cancel")}</button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   /** «Новое приключение»: один раз на королевство. Любая кнопка подтверждает показ на сервере; «К карте» ещё и открывает карту глав. */
   const renderNewBlock = () => {
@@ -2037,6 +2103,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
   /** Панель здания или костра перекрывает низ экрана: контекстные действия прячем, чтобы кнопки не лезли поверх неё. */
   const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0) || (henOpen && hud.henNear) || (stash !== null && panelSite === null);
+  const wheelOn = !!hud.ship && hud.ship.helming && !hud.ship.moored && !hud.ship.docking;
+  wheelOnRef.current = wheelOn;
   const world = (
     <div className={`${styles.world} ${chatOpen && kb > 80 ? styles.kbUp : ""}`}>
       <canvas ref={canvasRef} className={styles.canvas} />
@@ -2044,6 +2112,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       <div ref={joyBaseRef} className={styles.joyBase} style={{ display: "none" }} aria-hidden>
         <div ref={joyKnobRef} className={styles.joyKnob} />
       </div>
+      {wheelOn ? <KingdomWheel onSteer={onSteer} label={t("ship.helm")} /> : null}
 
       <div className={styles.hudTop}>
         <div className={styles.leftCol}>
@@ -2219,6 +2288,14 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                   })}
                 </ul>
                 {firstOpen >= 0 ? <span className={`${styles.taskSub} ${styles.goalHint}`}>{t(`hint.${hintKey(chapterDef.goals[firstOpen])}`)}</span> : null}
+                <span className={styles.restartRow}>
+                  <button type="button" className={styles.restartBtn} onClick={() => setRestartUi({ step: "confirm", scope: "c" })}>
+                    ↻ {t("restart.chapter")}
+                  </button>
+                  <button type="button" className={styles.restartBtn} onClick={() => setRestartUi({ step: "confirm", scope: "b" })}>
+                    ↻ {t("restart.block")}
+                  </button>
+                </span>
               </div>
             ) : null}
           </div>
@@ -2915,6 +2992,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
       {!finale && done ? renderDone(done) : null}
       {!finale && !done && newBlock !== null ? renderNewBlock() : null}
+      {restartUi ? renderRestart() : null}
       {!finale && !done && dialogQueue.length > 0 ? renderStory(dialogQueue[0]) : null}
       {finale ? (
         <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("finale.title")}>

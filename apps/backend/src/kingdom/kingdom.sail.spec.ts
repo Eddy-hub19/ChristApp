@@ -175,6 +175,26 @@ describe('ход корабля: якорь, паруса, повороты', ()
     expect(n.y).toBe(y);
   });
 
+  it('упёршись носом в берег, корабль разворачивается и уходит вдоль него (раньше замирал навсегда: поворот зависел от скорости, а ход вперёд был заблокирован)', () => {
+    const wallY = BERTH_Y + 360;
+    const { n, log } = afloat({ wall: (_x, y) => y > wallY });
+    n.sailWant = true;
+    n.sailK = 1;
+    run(n, 12_000);
+    expect(log.bump).toBeGreaterThan(0);
+    const stuckY = n.y;
+    expect(n.v).toBe(0);
+    // вправо от курса (на восток) на полной руле: корабль должен повернуть и тронуться
+    for (let i = 0; i < 150; i++) {
+      n.setRudder(Math.max(-1, Math.min(1, angDiff(0, n.h) / 0.5)));
+      n.step(100);
+    }
+    expect(Math.abs(angDiff(n.h, 0))).toBeLessThan(0.2);
+    expect(n.v).toBeGreaterThan(30);
+    expect(n.x).toBeGreaterThan(BERTH_X + 200);
+    expect(n.y).toBeLessThanOrEqual(stuckY + 90);
+  });
+
   it('сохранение: у причала возвращается в точку швартовки, на ходу - с курсом и якорем; мусор отбрасывается', () => {
     const { n } = afloat();
     n.setSail(true);
