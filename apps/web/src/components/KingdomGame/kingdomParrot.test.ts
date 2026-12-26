@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import ru from "../../../messages/ru.json";
 import ua from "../../../messages/ua.json";
 import en from "../../../messages/en.json";
-import { PARROT_GAP, PARROT_REPEAT, PARROT_STUCK, ParrotScheduler, ParrotShipEvents, askHint, type ParrotSay, type ParrotState } from "./kingdomParrotHints";
+import { PARROT_GAP, PARROT_REPEAT, PARROT_STUCK, ParrotScheduler, ParrotShipEvents, askHint, decodeHint, encodeHint, type ParrotSay, type ParrotState } from "./kingdomParrotHints";
 
 const base: ParrotState = { wolvesNear: false, hp: 10, helming: false, anchorDown: false, sailUp: false, bagFull: false, inBoat: false, ship: null, goal: { label: "Построй дом", have: 0, need: 1, missing: "", dir: null } };
 
@@ -34,12 +34,23 @@ describe("подсказки попугая", () => {
   });
 
   it("все реплики есть на трёх языках", () => {
-    const keys: ParrotSay[] = ["wolves", "hurt", "anchor", "sails", "bagFull", "toPier", "goal", "goalProgress", "goalMissing", "allDone"];
+    const keys: ParrotSay[] = ["wolves", "hurt", "anchor", "sails", "bagFull", "toPier", "goal", "goalProgress", "goalMissing", "allDone", "dockNear", "dockSails", "dockLines", "dockArrived"];
     for (const m of [ru, ua, en]) {
       const p = m.kingdom.parrot as { say: Record<string, string>; dir: Record<string, string> };
       for (const k of keys) expect(p.say[k]).toBeTruthy();
       for (const d of ["n", "e", "s", "w"]) expect(p.dir[d]).toBeTruthy();
     }
+  });
+});
+
+describe("реплика для напарника", () => {
+  it("передаётся числами и читается на языке слушающего", () => {
+    const h = askHint({ ...base, goal: { label: "Построй дом", have: 0, need: 1, missing: "Дерево - 3", dir: "w", index: 2, lack: [["wood", 3]] } });
+    const data = encodeHint(h);
+    expect(data).toEqual([8, 4, 2, 0, 1, "wood", 3]);
+    expect(decodeHint(data, () => "Build a house", () => "Wood")).toMatchObject({ key: "goalMissing", dir: "w", vars: { goal: "Build a house", list: "Wood - 3" } });
+    expect(decodeHint(encodeHint(askHint({ ...base, wolvesNear: true })), () => null, String)?.key).toBe("wolves");
+    expect(decodeHint(data, () => null, String)).toBeNull();
   });
 });
 

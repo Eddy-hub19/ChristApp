@@ -19,10 +19,10 @@ export function parrotState(w: KingdomWorld, label: (g: GoalDef) => string, resN
   const ship = w.shipControls();
   const def = CHAPTERS[w.chapter - 1];
   let goal: ParrotState["goal"] = null;
-  for (const g of def?.goals ?? []) {
+  for (const [index, g] of (def?.goals ?? []).entries()) {
     const p = w.goalProgress(g);
     if (p.done) continue;
-    let missing = "";
+    let lack: [string, number][] = [];
     let dir: "n" | "e" | "s" | "w" | null = null;
     if (g.kind === "build" || g.kind === "level") {
       const site = SITES[g.site];
@@ -30,13 +30,12 @@ export function parrotState(w: KingdomWorld, label: (g: GoalDef) => string, resN
     }
     if (g.kind === "build") {
       const have = w.sites[g.site]?.have ?? {};
-      missing = siteCost(SITES[g.site], w.solo)
-        .map(([code, n]) => [code, n - (have[code] ?? 0)] as const)
-        .filter(([, n]) => n > 0)
-        .map(([code, n]) => `${resName(code)} - ${n}`)
-        .join(", ");
+      lack = siteCost(SITES[g.site], w.solo)
+        .map(([code, n]): [string, number] => [code, n - (have[code] ?? 0)])
+        .filter(([, n]) => n > 0);
     }
-    goal = { label: label(g), have: p.have, need: p.need, missing, dir };
+    const missing = lack.map(([code, n]) => `${resName(code)} - ${n}`).join(", ");
+    goal = { label: label(g), have: p.have, need: p.need, missing, dir, index, lack };
     break;
   }
   return {
