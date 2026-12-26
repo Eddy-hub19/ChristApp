@@ -89,10 +89,13 @@ export interface KingdomShopState {
   vipSkins: number[];
   /** Доступный потолок скорости (4 - после 30-й главы). */
   speedMax?: number;
+  parrotOwned?: boolean;
+  parrotPrice?: number;
   /** Коллекция «Легенды океана». */
   ocean?: { id: number; price: number; owned: boolean }[];
 }
 export const fetchKingdomShop = () => call<KingdomShopState>("/shop");
+export const buyKingdomParrot = () => send<{ rubies: number }>("POST", "/shop/parrot");
 export const buyKingdomOceanSkin = (skin: number) => send<{ rubies: number; skinId: number }>("POST", "/shop/ocean", { skin });
 export const buyKingdomSpeed = () => send<{ rubies: number; speedLvl: number }>("POST", "/shop/speed");
 export const buyKingdomWings = () => send<{ emeralds: number; wingsOwned: boolean }>("POST", "/shop/wings");

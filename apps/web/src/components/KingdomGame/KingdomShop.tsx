@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { playSfx } from "./kingdomSound";
 import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
@@ -9,14 +9,29 @@ import { EmeraldIcon } from "@/components/icons/game";
 import { isLegendarySkin } from "@/lib/rubies";
 import { WINGS } from "./kingdomMap";
 import KingdomSkinPreview from "./kingdomSkins";
+import { drawParrot } from "./kingdomParrot";
 import { BODY_SCALE } from "./kingdomSkins";
-import { buyKingdomBody, buyKingdomOceanSkin, buyKingdomSkin, buyKingdomSpeed, buyKingdomWings, fetchKingdomShop, KingdomRequestError, type KingdomShopState } from "./kingdomApi";
+import { buyKingdomBody, buyKingdomOceanSkin, buyKingdomParrot, buyKingdomSkin, buyKingdomSpeed, buyKingdomWings, fetchKingdomShop, KingdomRequestError, type KingdomShopState } from "./kingdomApi";
 import styles from "./KingdomShop.module.scss";
 
 /** Цены и уровни - дзеркало SHOP в backend/src/kingdom/kingdom.shop.ts (сервер всё равно проверяет сам). */
 const SPEED_PRICE = [0, 40, 90, 160, 260];
 const SPEED_BONUS = [0, 6, 12, 18, 24];
 const BODY_PRICE = [0, 30, 30];
+
+function ParrotPreview() {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    const c = cv?.getContext("2d");
+    if (!cv || !c) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = cv.height = Math.round(72 * dpr);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawParrot(c, 40, 50, 0.62);
+  }, []);
+  return <canvas ref={ref} style={{ width: 72, height: 72 }} aria-hidden />;
+}
 
 interface Props {
   skin: number;
@@ -174,6 +189,20 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
                   </button>
                 ))}
               </div>
+            </section>
+          ) : null}
+
+          {s.parrotPrice ? (
+            <section className={styles.sec}>
+              <h4>{t("pets")}</h4>
+              <div className={styles.skins}>
+                <button type="button" className={`${styles.skinCard} ${s.parrotOwned ? styles.skinOn : ""}`} disabled={busy || s.parrotOwned || s.rubies < s.parrotPrice} onClick={() => void run(buyKingdomParrot, () => onChanged())}>
+                  <ParrotPreview />
+                  <span>{t("parrotName")}</span>
+                  <small>{s.parrotOwned ? t("parrotWith") : rubyAmount(s.parrotPrice)}</small>
+                </button>
+              </div>
+              <p className={styles.note}>{t("parrotNote")}</p>
             </section>
           ) : null}
 

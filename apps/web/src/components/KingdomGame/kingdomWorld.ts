@@ -548,6 +548,7 @@ export interface PlayerView {
   /** Костёр, у которого сидит овечка (id), 0 - не сидит. */
   hasTorch: boolean;
   hasBell?: boolean;
+  parrot?: boolean;
   bellOn?: boolean;
   torch: boolean;
   torchVisible: boolean;
@@ -2078,6 +2079,7 @@ export class KingdomWorld {
     p.hasShield = (stance & 8) !== 0;
     p.hasBell = (stance & 4096) !== 0;
     p.bellOn = (stance & 8192) !== 0;
+    p.parrot = (stance & 16384) !== 0;
     if (slot !== this.you || this.lastNow - this.autoAt > 1000) p.auto = (stance & 16) === 0;
     p.arrows = Number(r[14] ?? 0);
     const benchSeat = Number(r[15] ?? 0);

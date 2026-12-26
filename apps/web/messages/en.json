@@ -3514,6 +3514,27 @@
     "saveFailed": "Your answer wasn't saved. Check your connection."
   },
   "kingdom": {
+    "parrot": {
+      "say": {
+        "wolves": "Careful, wolves ahead!",
+        "hurt": "Captain, you're hurt! Heal up.",
+        "anchor": "Captain, the anchor is still down!",
+        "sails": "Set the sails!",
+        "bagFull": "Your backpack is full!",
+        "toPier": "Captain, time to head back to the pier!",
+        "goal": "Our goal: {goal}.",
+        "goalProgress": "Our goal: {goal}. {have} of {need} done.",
+        "goalMissing": "Our goal: {goal}. Still needed: {list}.",
+        "allDone": "Captain, every task is done!"
+      },
+      "dir": {
+        "n": "Head up north!",
+        "e": "It's to the east!",
+        "s": "It's down south!",
+        "w": "It's to the west!"
+      },
+      "voiceSetting": "Parrot voice"
+    },
     "signal": {
       "ring": "Ring the bell",
       "ask": "Ask for a signal",
@@ -6293,6 +6314,10 @@
       "saver": "Power saving"
     },
     "shop": {
+      "pets": "Pets",
+      "parrotName": "Sea parrot",
+      "parrotWith": "With you",
+      "parrotNote": "Flies beside you and hints at your task. Tap it to ask. It doesn't affect the game.",
       "ocean": "Ocean Legends",
       "oceanNote": "Six seafaring looks. Cosmetic only.",
       "speedLater": "Level 4 unlocks after chapter 30.",

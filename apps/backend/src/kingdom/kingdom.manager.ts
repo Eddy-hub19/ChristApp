@@ -151,7 +151,7 @@ export class KingdomManager {
     name: string,
     skin: number,
     opts: EnterOpts,
-    perks: { speedMul: number; body: number; canUseWings?: boolean } = { speedMul: 1, body: 0 },
+    perks: { speedMul: number; body: number; canUseWings?: boolean; parrotOwned?: boolean } = { speedMul: 1, body: 0 },
   ): Promise<{ ok: true; welcome: object } | { ok: false; error: EnterError }> {
     try {
       // тот же сокет переходит в другое королевство: сначала выходим из прежнего
@@ -195,7 +195,7 @@ export class KingdomManager {
       }
       const slot = live.room.addPlayer(uid, name, skin);
       if (slot < 0) return { ok: false, error: 'full' };
-      live.room.setPerks(uid, skin, perks.speedMul, perks.body, perks.canUseWings === true);
+      live.room.setPerks(uid, skin, perks.speedMul, perks.body, perks.canUseWings === true, perks.parrotOwned === true);
       // состав участников мог измениться (вошёл гость): доступ к закрытому блоку считаем заново
       const members = [row.ownerId, row.guestId ?? uid];
       if (live.room.setPreview(this.previewOf(members))) this.announceCampaign(live);
@@ -225,10 +225,10 @@ export class KingdomManager {
   }
 
   /** Игрок сменил скин/купил улучшение: обновляем в комнате, партнёру шлём `pj`, себе - новую скорость `pk`. */
-  applyPerks(connKey: string, skin: number, perks: { speedMul: number; body: number; canUseWings?: boolean }): boolean {
+  applyPerks(connKey: string, skin: number, perks: { speedMul: number; body: number; canUseWings?: boolean; parrotOwned?: boolean }): boolean {
     const c = this.byConn.get(connKey);
     if (!c) return false;
-    c.live.room.setPerks(c.uid, skin, perks.speedMul, perks.body, perks.canUseWings === true);
+    c.live.room.setPerks(c.uid, skin, perks.speedMul, perks.body, perks.canUseWings === true, perks.parrotOwned === true);
     const slot = c.live.room.slotOf(c.uid);
     const p = c.live.room.players[slot];
     for (const [otherUid, key] of c.live.conns) {

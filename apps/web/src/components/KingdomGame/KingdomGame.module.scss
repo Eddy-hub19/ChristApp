@@ -2493,3 +2493,23 @@ $grass: #5fae4b;
   justify-content: center;
   margin-top: 10px;
 }
+
+/* субтитры попугая */
+.parrotSay {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 84px);
+  left: 50%;
+  z-index: 3;
+  width: max-content;
+  max-width: min(360px, calc(100% - 24px));
+  padding: 7px 12px;
+  transform: translateX(-50%);
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  color: #33241a;
+  background: #fffaf0;
+  border: 2px solid #4a3320;
+  border-radius: 14px;
+  pointer-events: none;
+}

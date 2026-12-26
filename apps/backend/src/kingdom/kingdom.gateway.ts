@@ -123,7 +123,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   private async perksOf(userId: string) {
     const p = await this.shop.perks(userId);
     const canUseWings = p.wingsOwned && await this.shop.isVip(userId);
-    return { speedMul: SHOP.speedMul[p.speedLvl] ?? 1, body: p.body, canUseWings };
+    return { speedMul: SHOP.speedMul[p.speedLvl] ?? 1, body: p.body, canUseWings, parrotOwned: p.parrotOwned };
   }
 
   /** Обновить скин и покупки без перезахода: `{skin?}` (после покупки в магазине или смены скина). */

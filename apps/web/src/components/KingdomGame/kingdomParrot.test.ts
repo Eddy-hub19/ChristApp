@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import ru from "../../../messages/ru.json";
+import ua from "../../../messages/ua.json";
+import en from "../../../messages/en.json";
+import { PARROT_GAP, PARROT_REPEAT, PARROT_STUCK, ParrotScheduler, askHint, type ParrotSay, type ParrotState } from "./kingdomParrotHints";
+
+const base: ParrotState = { wolvesNear: false, hp: 10, helming: false, anchorDown: false, sailUp: false, bagFull: false, inBoat: false, goal: { label: "Построй дом", have: 0, need: 1, missing: "", dir: null } };
+
+describe("подсказки попугая", () => {
+  it("по нажатию: сначала опасность, потом задание; без целей - «всё выполнено»", () => {
+    expect(askHint({ ...base, wolvesNear: true, bagFull: true }).key).toBe("wolves");
+    expect(askHint({ ...base, helming: true, anchorDown: true }).key).toBe("anchor");
+    expect(askHint(base).key).toBe("goal");
+    expect(askHint({ ...base, goal: null }).key).toBe("allDone");
+  });
+
+  it("сам по заданию говорит только после долгого застоя", () => {
+    const s = new ParrotScheduler();
+    expect(s.tick(base, 0)).toBeNull();
+    expect(s.tick(base, PARROT_STUCK - 1)).toBeNull();
+    expect(s.tick(base, PARROT_STUCK)?.key).toBe("goal");
+    // прогресс есть - счётчик застоя начинается заново
+    const moved = { ...base, goal: { ...base.goal!, have: 1, need: 5 } };
+    expect(s.tick(moved, PARROT_STUCK * 2)).toBeNull();
+  });
+
+  it("не надоедает: пауза между репликами и долгий повтор одной и той же", () => {
+    const s = new ParrotScheduler();
+    const full = { ...base, bagFull: true };
+    expect(s.tick(full, 0)?.key).toBe("bagFull");
+    expect(s.tick({ ...full, wolvesNear: true }, PARROT_GAP - 1)).toBeNull();
+    expect(s.tick(full, PARROT_GAP)).toBeNull();
+    expect(s.tick(full, PARROT_REPEAT)?.key).toBe("bagFull");
+  });
+
+  it("все реплики есть на трёх языках", () => {
+    const keys: ParrotSay[] = ["wolves", "hurt", "anchor", "sails", "bagFull", "toPier", "goal", "goalProgress", "goalMissing", "allDone"];
+    for (const m of [ru, ua, en]) {
+      const p = m.kingdom.parrot as { say: Record<string, string>; dir: Record<string, string> };
+      for (const k of keys) expect(p.say[k]).toBeTruthy();
+      for (const d of ["n", "e", "s", "w"]) expect(p.dir[d]).toBeTruthy();
+    }
+  });
+});

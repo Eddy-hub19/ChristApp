@@ -2,7 +2,7 @@
  * «Что нового» в Королевстве. Для нового обновления ДОПИШИТЕ запись в конец `KINGDOM_NEWS`
  * (version - целое, больше предыдущей). Текст - пара слов на язык, без деталей.
  */
-export type NewsIcon = "garden" | "plots" | "clock" | "bug" | "fire" | "chat";
+export type NewsIcon = "garden" | "plots" | "clock" | "bug" | "fire" | "chat" | "storage" | "bag" | "boat" | "chest" | "speed" | "bell" | "skin" | "parrot";
 export type NewsLang = "ua" | "ru" | "en";
 
 export interface NewsItem {
@@ -35,22 +35,44 @@ export const KINGDOM_NEWS: NewsEntry[] = [
   },
 ];
 
+/** Нововведения для тех, кто прошёл 30-ю внутреннюю главу; показываются один раз, своя отметка «просмотрено». */
+export const ADVANCED_NEWS: NewsEntry[] = [
+  {
+    version: 1,
+    date: "2026-12-26",
+    items: [
+      { icon: "storage", text: { ua: "Склад до 8000", ru: "Склад до 8000", en: "Storage up to 8000" } },
+      { icon: "bag", text: { ua: "Рюкзак: ще два рівні", ru: "Рюкзак: ещё два уровня", en: "Backpack: two more levels" } },
+      { icon: "boat", text: { ua: "Швидші човни II та III", ru: "Быстрые лодки II и III", en: "Faster boats II and III" } },
+      { icon: "chest", text: { ua: "Скрині II та III, політ зі скринею", ru: "Сундуки II и III, полёт с сундуком", en: "Chests II and III, fly with them" } },
+      { icon: "chest", text: { ua: "Міцна овечка несе дві скрині", ru: "Крепкая овечка несёт два сундука", en: "Sturdy sheep carries two chests" } },
+      { icon: "speed", text: { ua: "4-й рівень швидкості", ru: "4-й уровень скорости", en: "Speed level 4" } },
+      { icon: "bell", text: { ua: "Дзвіночок: поклич напарника", ru: "Колокольчик: позови напарника", en: "Neck bell: call your partner" } },
+      { icon: "skin", text: { ua: "Скіни «Легенди океану»", ru: "Скины «Легенды океана»", en: "Ocean Legends skins" } },
+      { icon: "parrot", text: { ua: "Папуга-помічник у крамниці", ru: "Попугай-помощник в магазине", en: "Parrot helper in the shop" } },
+    ],
+  },
+];
+
+export const ADVANCED_NEWS_TITLE: Record<NewsLang, string> = { ua: "Нове після 30-ї глави", ru: "Новое после 30-й главы", en: "New after chapter 30" };
+export const ADVANCED_NEWS_KEY = "christapp:kingdom:news:advanced";
+
 const KEY = "christapp:kingdom:news";
 
 export const latestNews = (entries: NewsEntry[] = KINGDOM_NEWS) => entries.reduce((m, e) => Math.max(m, e.version), 0);
 
-export function loadNewsSeen(): number {
+export function loadNewsSeen(key = KEY): number {
   try {
-    const v = Number(localStorage.getItem(KEY));
+    const v = Number(localStorage.getItem(key));
     return Number.isInteger(v) && v > 0 ? v : 0;
   } catch {
     return 0;
   }
 }
 
-export function saveNewsSeen(version: number) {
+export function saveNewsSeen(version: number, key = KEY) {
   try {
-    if (version > loadNewsSeen()) localStorage.setItem(KEY, String(version));
+    if (version > loadNewsSeen(key)) localStorage.setItem(key, String(version));
   } catch {
     /* приватный режим */
   }

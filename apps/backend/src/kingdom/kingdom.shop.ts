@@ -16,6 +16,7 @@ export const SHOP = {
   bodies: [0, 1, 2] as readonly number[],
   bodyPrice: [0, 30, 30] as readonly number[],
   wingsPrice: 10,
+  parrotPrice: 350,
 } as const;
 
 /** VIP-скины королевства вне нумерации «Отары». Порядок совпадает с коллекциями в kingdomCostumes.ts. */
@@ -41,6 +42,7 @@ export interface PerkRow {
   bodies: number[];
   wingsOwned: boolean;
   oceanSkins: number[];
+  parrotOwned: boolean;
 }
 
 @Injectable()
@@ -63,6 +65,7 @@ export class KingdomShopService {
       bodies: r?.bodies?.length ? r.bodies : [0],
       wingsOwned: r?.wingsOwned === true,
       oceanSkins: r?.oceanSkins ?? [],
+      parrotOwned: r?.parrotOwned === true,
     };
   }
 
@@ -130,11 +133,21 @@ export class KingdomShopService {
       vip,
       ...perk,
       wingsPrice: SHOP.wingsPrice,
+      parrotPrice: SHOP.parrotPrice,
       speedMax,
       ocean: OCEAN_SKINS.map((s) => ({ ...s, owned: perk.oceanSkins.includes(s.id) })),
       skins,
       vipSkins: vip ? [...VIP_SKINS] : [],
     };
+  }
+
+  /** Морской попугай: за рубины, один раз на аккаунт. */
+  async buyParrot(userId: string) {
+    return this.rubies.spend(userId, SHOP.parrotPrice, 'parrot', async (tx) => {
+      const perk = await tx.kingdomPerk.findUnique({ where: { userId }, select: { parrotOwned: true } });
+      if (perk?.parrotOwned) throw fail('owned');
+      await tx.kingdomPerk.upsert({ where: { userId }, create: { userId, parrotOwned: true }, update: { parrotOwned: true } });
+    });
   }
 
   async buyWings(userId: string) {
