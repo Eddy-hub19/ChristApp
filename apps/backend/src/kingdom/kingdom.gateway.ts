@@ -237,6 +237,8 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
       this.tester.perksOf(welcome.code, userId, skin);
       await this.tester.prepare(welcome.code, userId, name, { chapter, event });
       res = await this.testManager.enter(c.id, userId, name, skin, { action: 'open', code: welcome.code });
+      const session = this.testManager.session(c.id);
+      if (session) this.tester.sceneWeather(session.room, { chapter, event });
     }
     if (!c.connected) {
       this.testManager.leave(c.id);

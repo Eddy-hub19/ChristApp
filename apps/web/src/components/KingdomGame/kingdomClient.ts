@@ -4,7 +4,7 @@ import type { SnapshotMsg, WelcomeMsg } from "./kingdomWorld";
 import type { VoicePayload } from "./kingdomVoice";
 
 export type KingdomErrorCode = "full" | "busy" | "notfound" | "skin" | "taken" | "error" | "connect" | "limit" | "preview";
-export type KingdomClosedReason = "deleted" | "reset" | "left";
+export type KingdomClosedReason = "deleted" | "reset" | "left" | "revoked";
 type TrafficListener = (event: string, ...args: unknown[]) => void;
 type Sock = ReturnType<typeof createSocket> & {
   onAny?: (listen: TrafficListener) => void;
@@ -40,13 +40,16 @@ export interface KingdomClientOpts {
   onClosed: (reason: KingdomClosedReason) => void;
 }
 
-type Entry = { ev: "kc" | "kk" | "kj"; body: { skin: number; code?: string; mode?: "solo" | "coop"; name?: string } };
+export type TestCreate = { mode: "solo" | "coop"; name: string; chapter?: number; event?: string };
+type Entry = { ev: "kc" | "kk" | "kj"; test?: "create" | "open" | "join"; body: { skin: number; code?: string; mode?: "solo" | "coop"; name?: string; chapter?: number; event?: string } };
 
 /** Тонкий клиент `/kingdom`: вход, ввод [угол, сила] (с keepalive), автоповтор входа после обрыва. Состояние мира - в KingdomWorld. */
 export class KingdomClient {
   private socket: Sock;
   private entry: Entry | null = null;
   private joined = false;
+  /** Команды тестировщика, ждущие ответа. */
+  private testPending = new Set<() => void>();
   private disposed = false;
   private lastSent = { ang: 0, pw: 0, at: 0 };
   private keepalive: ReturnType<typeof setInterval> | null = null;
@@ -69,13 +72,18 @@ export class KingdomClient {
     s.on("connect", () => {
       o.onLink(true);
       // обрыв посреди игры: повторяем тот же вход, сервер вернёт ту же овечку
-      if (this.entry && this.joined) s.emit(this.entry.ev, this.entry.body);
+      if (this.entry && this.joined) this.send(this.entry);
     });
     s.on("disconnect", () => o.onLink(false));
     s.on("connect_error", () => o.onError("connect"));
     s.on("w", (w: WelcomeMsg) => {
       const re = this.joined;
       this.joined = true;
+      // переподключение после «создать» должно открыть то же королевство, а не создать ещё одно
+      const e = this.entry;
+      if (e && (e.ev === "kc" || e.test === "create")) {
+        this.entry = { ev: "kk", test: e.test && "open", body: { skin: e.body.skin, code: w.code } };
+      }
       o.onWelcome(w, re);
     });
     s.on("s", (m: SnapshotMsg) => o.onSnapshot(m));
@@ -90,6 +98,8 @@ export class KingdomClient {
     s.on("ex", (m: { ms: number; m: number }) => o.onExpedition?.(m));
     // глава начата заново: переподключаемся тем же путём, что и после обрыва, и получаем свежее состояние мира
     s.on("rs", () => {
+      // сервер шлёт `rs` раньше ответа на команду, а переподключение этот ответ теряет
+      this.testPending.forEach((done) => done());
       o.onRestarted?.();
       s.disconnect();
       s.connect();
@@ -114,7 +124,39 @@ export class KingdomClient {
 
   private enter(e: Entry) {
     this.entry = e;
-    this.socket.emit(e.ev, e.body);
+    this.send(e);
+  }
+
+  private send(e: Entry) {
+    if (e.test) this.socket.emit("te", [e.test, e.body]);
+    else this.socket.emit(e.ev, e.body);
+  }
+
+  /** Тестовые королевства (права проверяет сервер на каждом действии). */
+  testCreate(skin: number, o: TestCreate) {
+    this.enter({ ev: "kc", test: "create", body: { skin, ...o } });
+  }
+  testOpen(code: string, skin: number) {
+    this.enter({ ev: "kk", test: "open", body: { skin, code } });
+  }
+  testJoin(code: string, skin: number) {
+    this.enter({ ev: "kj", test: "join", body: { skin, code } });
+  }
+
+  /** Команда панели тестировщика; ответ сервера или `null`, если связи нет. */
+  testCommand<T = unknown>(op: string, arg?: unknown): Promise<{ ok: boolean; error?: string; info?: T } | null> {
+    if (!this.socket.connected || !this.joined) return Promise.resolve(null);
+    return new Promise((res) => {
+      const finish = (r: { ok: boolean; error?: string; info?: T } | null) => {
+        clearTimeout(timer);
+        this.testPending.delete(reloaded);
+        res(r);
+      };
+      const reloaded = () => finish({ ok: true });
+      const timer = setTimeout(() => finish(null), 8000);
+      if (op !== "info") this.testPending.add(reloaded);
+      this.socket.emit("tt", [op, arg], finish);
+    });
   }
 
   /** Новое королевство выбранного режима. */

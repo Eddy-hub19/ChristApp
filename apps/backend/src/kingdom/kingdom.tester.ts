@@ -81,7 +81,12 @@ export class KingdomTesterService {
     s.room.testGod(s.uid, this.god.has(`${s.code}:${s.uid}`));
   }
 
-  private async load(manager: KingdomManager, code: string, sc: Scenario): Promise<boolean> {
+  /** Погоды нет в сохранении, поэтому сцена шторма включает её отдельно. */
+  sceneWeather(room: KingdomRoom, sc: Scenario) {
+    if (sc.event === 'storm') room.testWeather(Weather.Storm);
+  }
+
+  private async load(manager: KingdomManager, code: string, sc: Scenario, room: KingdomRoom): Promise<boolean> {
     const s = await manager.snapshotOf(code);
     if (!s) return false;
     const state = buildScenario({
@@ -92,6 +97,7 @@ export class KingdomTesterService {
       players: s.players,
     });
     if (!(await manager.replaceState(code, state))) return false;
+    this.sceneWeather(room, sc);
     await this.prisma.kingdomTestRoom.updateMany({ where: { id: code }, data: { scenario: { chapter: state.chapter, ...(sc.event ? { event: sc.event } : {}) } } });
     return true;
   }
@@ -151,15 +157,15 @@ export class KingdomTesterService {
     const resync = async (ok: boolean) => ok && manager.replaceState(code, room.serialize());
     switch (op) {
       case 'scenario': {
-        if (isScenarioEvent(a.event)) return this.load(manager, code, { chapter: SCENARIO_EVENTS[a.event].chapter, event: a.event });
+        if (isScenarioEvent(a.event)) return this.load(manager, code, { chapter: SCENARIO_EVENTS[a.event].chapter, event: a.event }, room);
         const chapter = int(a.chapter, 1, scenarioLast());
-        return !!chapter && this.load(manager, code, { chapter });
+        return !!chapter && this.load(manager, code, { chapter }, room);
       }
       case 'restart':
-        return this.load(manager, code, (await this.scenarioOf(code)) ?? { chapter: Math.min(room.chapter, scenarioLast()) });
+        return this.load(manager, code, (await this.scenarioOf(code)) ?? { chapter: Math.min(room.chapter, scenarioLast()) }, room);
       case 'step': {
         const chapter = int(Math.min(room.chapter, scenarioLast()) + (arg === -1 ? -1 : 1), 1, scenarioLast());
-        return !!chapter && this.load(manager, code, { chapter });
+        return !!chapter && this.load(manager, code, { chapter }, room);
       }
       case 'territory': {
         const t = TERRITORIES.find((q) => q.id === arg && q.chapter <= room.chapter);

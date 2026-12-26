@@ -1,4 +1,24 @@
 {
+  "testers": {
+    "title": "Sheep Kingdom testers",
+    "toggle": "Sheep Kingdom tester mode",
+    "on": "on",
+    "off": "off",
+    "grant": "Grant",
+    "revoke": "Revoke",
+    "confirmOn": "Give {name} access to tester mode?",
+    "confirmOff": "Revoke access from {name}? Active connections will be dropped.",
+    "none": "No testers yet",
+    "rooms": "Test kingdoms",
+    "active": "Playing: {n}",
+    "delete": "Delete",
+    "confirmDelete": "Delete this test kingdom?",
+    "results": "Test results",
+    "pass": "Passed",
+    "fail": "Broken",
+    "reproduce": "Reproduce",
+    "reproduced": "Kingdom {code} created in your tester lobby"
+  },
  "nav": {
   "main": "Main",
   "comms": "Communications",
