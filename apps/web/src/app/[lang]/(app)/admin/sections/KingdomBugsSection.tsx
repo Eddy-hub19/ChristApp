@@ -7,6 +7,7 @@ import { Trash2, X } from "lucide-react";
 import { hubFetch, qs, type Paged } from "@/lib/queries/adminHubQueries";
 import { Badge, Card, Drawer, Pager, QueryState, cx, shortDate } from "../hub/ui";
 import s from "../hub/hub.module.scss";
+import KingdomTestersCard from "./KingdomTestersCard";
 
 type BugStatus = "new" | "work" | "fixed";
 type Bug = {
@@ -27,6 +28,8 @@ type Bug = {
   version: string;
   device: string;
   createdAt: string;
+  /** Отчёт из тестового режима: сценарий и параметры. */
+  test: { scenario: { chapter: number; event?: string } | null; perks: unknown; god: boolean } | null;
 };
 
 const STATUSES: BugStatus[] = ["new", "work", "fixed"];
@@ -73,6 +76,10 @@ export default function KingdomBugsSection() {
       refresh();
     },
   });
+  const reproduce = useMutation({
+    mutationFn: (id: string) => hubFetch<{ code: string }>(`/admin/kingdom-testers/reproduce/${id}`, { method: "POST" }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin-hub", "kingdom-testers"] }),
+  });
   const f = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
     setPage(1);
@@ -85,6 +92,7 @@ export default function KingdomBugsSection() {
 
   return (
     <>
+      <KingdomTestersCard />
       <Card title={t("bugs.title")} flush>
         <div className={s.cardBody}>
           <div className={s.toolbar}>
@@ -180,6 +188,7 @@ export default function KingdomBugsSection() {
             ) : null}
             <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 12px", margin: 0, fontSize: 13 }}>
               {([
+                ...(open.test ? [["TEST MODE", JSON.stringify(open.test)]] : []),
                 [t("bugs.sender"), `${open.username}${open.userId ? ` (${open.userId})` : ""}`],
                 [t("bugs.kingdom"), `${open.roomName || "—"}${open.roomCode ? ` (${open.roomCode})` : ""}`],
                 [t("king.chapterShort"), open.chapter || "—"],
@@ -196,6 +205,12 @@ export default function KingdomBugsSection() {
                 </div>
               ))}
             </dl>
+            {open.test ? (
+              <div className={s.row}>
+                <button type="button" className={cx(s.btn, s.btnSm)} disabled={reproduce.isPending} onClick={() => reproduce.mutate(open.id)}>{t("testers.reproduce")}</button>
+                {reproduce.data ? <span>{t("testers.reproduced", { code: reproduce.data.code })}</span> : null}
+              </div>
+            ) : null}
             <div className={s.row}>
               {confirm ? (
                 <>

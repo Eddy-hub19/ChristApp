@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { RateLimiter } from 'src/admin/admin-rate-limit';
 import { BUG_LIMITS, type BugStatus } from './kingdom.bugs';
@@ -19,6 +20,7 @@ export interface BugInput {
   mode: 'solo' | 'coop';
   version: string;
   device: string;
+  testContext?: object;
 }
 
 export interface BugListQuery {
@@ -71,6 +73,7 @@ export class KingdomBugsService {
         mode: i.mode,
         version: i.version,
         device: i.device,
+        testContext: i.testContext as Prisma.InputJsonValue | undefined,
       },
       select: { id: true },
     });
@@ -83,7 +86,14 @@ export class KingdomBugsService {
       this.prisma.kingdomBugReport.findMany({ where, orderBy: { createdAt: 'desc' }, skip: q.skip, take: q.take }),
       this.prisma.kingdomBugReport.count({ where }),
     ]);
-    return { items, total };
+    // полное состояние комнаты администратору в список не отдаём: для воспроизведения оно читается на сервере
+    return {
+      items: items.map(({ testContext, ...r }) => {
+        const t = testContext as { scenario?: unknown; perks?: unknown; god?: unknown; goals?: unknown } | null;
+        return { ...r, test: t ? { scenario: t.scenario, perks: t.perks, god: t.god, goals: t.goals } : null };
+      }),
+      total,
+    };
   }
 
   countNew() {

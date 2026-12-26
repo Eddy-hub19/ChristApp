@@ -1,0 +1,191 @@
+@use "kingdomButton" as *;
+
+.badge {
+  position: absolute;
+  left: 50%;
+  bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  button {
+    @include kg-btn(32px, 10px, 12px);
+    padding: 0 10px;
+  }
+}
+
+.mark {
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(140, 58, 40, 0.94);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+
+.panel {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(8px, env(safe-area-inset-bottom, 0px)) + 40px);
+  transform: translateX(-50%);
+  z-index: 7;
+  width: min(330px, calc(100vw - 16px));
+  max-height: min(60dvh, calc(100dvh - 120px));
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid rgba(255, 255, 255, 0.27);
+  border-radius: 14px;
+  background: rgba(28, 38, 44, 0.96);
+  color: #fff;
+  font-size: 13px;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 8px 0;
+
+  button {
+    @include kg-btn(34px, 10px, 12px);
+    flex: 1;
+    padding: 0 4px;
+
+    &[aria-selected="true"] {
+      @include kg-btn-on;
+    }
+  }
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 8px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+
+  > button {
+    @include kg-btn(36px, 10px, 12px);
+    padding: 0 10px;
+
+    &[aria-pressed="true"] {
+      @include kg-btn-on;
+    }
+  }
+
+  > select,
+  > input {
+    flex: 1 1 110px;
+    min-width: 0;
+    min-height: 36px;
+    padding: 0 8px;
+    border: 1px solid rgba(255, 255, 255, 0.27);
+    border-radius: 10px;
+    background: #17242c;
+    color: #fff;
+    font: inherit;
+    /* 16px: iOS не увеличивает страницу при фокусе */
+    font-size: 16px;
+  }
+}
+
+.label {
+  margin: 0;
+  color: #b9cbd4;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.data {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.status {
+  margin: 0;
+  color: #ffd9a0;
+  font-size: 12px;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  background: rgba(8, 16, 34, 0.72);
+}
+
+.sheet {
+  width: min(460px, 100%);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid rgba(255, 255, 255, 0.27);
+  border-radius: 16px;
+  background: #1c2a32;
+  color: #fff;
+  font-size: 13px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 0;
+
+  h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+
+  button {
+    @include kg-btn(34px, 10px, 14px);
+    width: 34px;
+    padding: 0;
+  }
+}
+
+.list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    @include kg-btn(36px, 10px, 12px);
+    padding: 0 10px;
+  }
+}

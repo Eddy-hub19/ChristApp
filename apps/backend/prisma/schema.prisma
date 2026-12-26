@@ -34,6 +34,8 @@ model User {
   streakCount       Int       @default(0)
   /// VIP: открывает эксклюзивные скины «Королевства отары». Выдаётся вручную (админ/БД).
   isVip             Boolean   @default(false)
+  /// Доступ к режиму тестировщика «Королевства отары». Выдаётся в админке.
+  kingdomTester     Boolean   @default(false)
   kingdomPerk       KingdomPerk?
   /// Прогресс чтения Библии (клиент присылает число прочитанных глав и последнее место): виден в профиле. Только растёт.
   bibleChaptersRead Int       @default(0)
@@ -997,6 +999,42 @@ model KingdomRoom {
   @@index([guestId])
 }
 
+/// Тестовые королевства (режим тестировщика): отдельно от обычных, без наград и лимитов обычной игры.
+model KingdomTestRoom {
+  id            String   @id
+  ownerId       String
+  guestId       String?
+  seed          Int
+  chapter       Int      @default(1)
+  state         Json
+  name          String   @default("")
+  mode          String   @default("coop")
+  pendingAction String?
+  pendingBy     String?
+  /// Последний запущенный сценарий ({chapter, event?}) и контрольная точка тестировщика.
+  scenario      Json?
+  checkpoint    Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([ownerId])
+  @@index([guestId])
+}
+
+/// Отметки тестировщиков «сценарий проверен»: прошёл или нет.
+model KingdomTestResult {
+  id        String   @id @default(uuid())
+  userId    String
+  username  String   @db.VarChar(64)
+  chapter   Int
+  event     String   @default("") @db.VarChar(32)
+  ok        Boolean
+  note      String   @default("") @db.VarChar(1000)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+}
+
 /// Разові нагороди «Королівства» (ключ `chapter:N`): унікальність (userId, key) = захист від повторної видачі.
 model KingdomReward {
   userId    String
@@ -1089,6 +1127,8 @@ model KingdomBugReport {
   fixedAt   DateTime?
   /// Когда автор посмотрел уведомление об исправлении (null - непрочитано).
   seenAt    DateTime?
+  /// Только отчёты из тестового режима: сценарий, параметры и состояние комнаты для воспроизведения.
+  testContext Json?
 
   @@index([status, createdAt(sort: Desc)])
   @@index([chapter])

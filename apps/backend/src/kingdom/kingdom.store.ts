@@ -59,7 +59,12 @@ type DbRow = {
 
 @Injectable()
 export class PrismaKingdomStore implements KingdomStore {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(protected readonly prisma: PrismaService) {}
+
+  /** Таблица королевств; тестовое хранилище подменяет её своей. */
+  protected get db(): PrismaService['kingdomRoom'] {
+    return this.prisma.kingdomRoom;
+  }
 
   private toRow(r: DbRow): KingdomRow {
     return {
@@ -78,12 +83,12 @@ export class PrismaKingdomStore implements KingdomStore {
   }
 
   async find(id: string) {
-    const r = await this.prisma.kingdomRoom.findUnique({ where: { id } });
+    const r = await this.db.findUnique({ where: { id } });
     return r ? this.toRow(r) : null;
   }
 
   async listForUser(userId: string) {
-    const rows = await this.prisma.kingdomRoom.findMany({
+    const rows = await this.db.findMany({
       where: { OR: [{ ownerId: userId }, { guestId: userId }] },
       orderBy: { updatedAt: 'desc' },
     });
@@ -91,11 +96,11 @@ export class PrismaKingdomStore implements KingdomStore {
   }
 
   countForUser(userId: string) {
-    return this.prisma.kingdomRoom.count({ where: { OR: [{ ownerId: userId }, { guestId: userId }] } });
+    return this.db.count({ where: { OR: [{ ownerId: userId }, { guestId: userId }] } });
   }
 
   async findForUser(userId: string) {
-    const r = await this.prisma.kingdomRoom.findFirst({
+    const r = await this.db.findFirst({
       where: { OR: [{ ownerId: userId }, { guestId: userId }] },
       orderBy: { updatedAt: 'desc' },
     });
@@ -103,7 +108,7 @@ export class PrismaKingdomStore implements KingdomStore {
   }
 
   async create(row: KingdomRow) {
-    const r = await this.prisma.kingdomRoom.create({
+    const r = await this.db.create({
       data: {
         id: row.id,
         ownerId: row.ownerId,
@@ -120,7 +125,7 @@ export class PrismaKingdomStore implements KingdomStore {
 
   async save(id: string, state: PersistedRoom, chapter: number) {
     // updateMany: королівство могли видалити, поки йшло збереження - це не помилка
-    await this.prisma.kingdomRoom.updateMany({ where: { id }, data: { state: state as unknown as Prisma.InputJsonValue, chapter } });
+    await this.db.updateMany({ where: { id }, data: { state: state as unknown as Prisma.InputJsonValue, chapter } });
   }
 
   async saveFinale(tx: Prisma.TransactionClient, id: string, state: PersistedRoom, chapter: number) {
@@ -132,36 +137,44 @@ export class PrismaKingdomStore implements KingdomStore {
   }
 
   async setGuest(id: string, guestId: string) {
-    await this.prisma.kingdomRoom.updateMany({ where: { id, guestId: null }, data: { guestId } });
+    await this.db.updateMany({ where: { id, guestId: null }, data: { guestId } });
   }
 
   async rename(id: string, name: string) {
-    await this.prisma.kingdomRoom.updateMany({ where: { id }, data: { name } });
+    await this.db.updateMany({ where: { id }, data: { name } });
   }
 
   async setPending(id: string, action: PendingAction | null, by: string | null) {
-    await this.prisma.kingdomRoom.updateMany({ where: { id }, data: { pendingAction: action, pendingBy: by } });
+    await this.db.updateMany({ where: { id }, data: { pendingAction: action, pendingBy: by } });
   }
 
   async remove(id: string) {
-    await this.prisma.kingdomRoom.deleteMany({ where: { id } });
+    await this.db.deleteMany({ where: { id } });
   }
 
   async reset(id: string, state: PersistedRoom) {
-    await this.prisma.kingdomRoom.updateMany({
+    await this.db.updateMany({
       where: { id },
       data: { state: state as unknown as Prisma.InputJsonValue, chapter: 1, pendingAction: null, pendingBy: null },
     });
   }
 
   async leaveGuest(id: string) {
-    await this.prisma.kingdomRoom.updateMany({ where: { id }, data: { guestId: null, pendingAction: null, pendingBy: null } });
+    await this.db.updateMany({ where: { id }, data: { guestId: null, pendingAction: null, pendingBy: null } });
   }
 
   async transferOwner(id: string, newOwnerId: string) {
-    await this.prisma.kingdomRoom.updateMany({
+    await this.db.updateMany({
       where: { id },
       data: { ownerId: newOwnerId, guestId: null, pendingAction: null, pendingBy: null },
     });
+  }
+}
+
+/** Тестовые королевства живут в отдельной таблице: лобби, лимиты, магазин и награды обычной игры их не видят. */
+@Injectable()
+export class PrismaKingdomTestStore extends PrismaKingdomStore {
+  protected get db(): PrismaService['kingdomRoom'] {
+    return this.prisma.kingdomTestRoom as unknown as PrismaService['kingdomRoom'];
   }
 }

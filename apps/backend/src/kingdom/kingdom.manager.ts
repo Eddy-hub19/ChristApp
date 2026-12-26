@@ -1,7 +1,8 @@
 import { PRODUCTION_CAMPAIGN, chapterDefOf, endForSaved, type CampaignRegistry } from './kingdom.campaign';
 import { previewAllowed, previewUsersFromEnv } from './kingdom.preview';
 import { CHAPTERS, KINGDOM, SECRET, TEMPLE, type KingdomMode } from './kingdom.config';
-import { KingdomRoom, playInfoOf, type PersistedRoom, type UseResult } from './kingdom.room';
+import { carryPlay, chapterStatsOf, totalPlayOf, type ChapterStats } from './kingdom.playtime';
+import { KingdomRoom, playInfoOf, playPartialOf, type PersistedRoom, type UseResult } from './kingdom.room';
 import { sanitizeVoiceSignal, voiceIceServers } from './kingdom.voice';
 import type { KingdomRow, KingdomStore, PendingAction } from './kingdom.store';
 import { interiorAt } from './kingdom.interior';
@@ -34,6 +35,8 @@ export interface KingdomListItem {
   pending: null | { action: PendingAction; by: 'me' | 'partner' };
   /** Время игры/прохождения: ms (null - неизвестно), done - пройдено, partial - счёт с момента обновления. */
   play: { ms: number | null; done: boolean; partial: boolean };
+  /** Статистика глав. */
+  times: ChapterStats;
   /** Сводка для карты глав (из сохранения, без загрузки комнаты). Нет у королевств с повреждённым сохранением. */
   map?: MapSummary;
 }
@@ -62,6 +65,8 @@ export interface KingdomDeps {
   campaign?: CampaignRegistry;
   /** Закрытое тестирование блоков: разрешён ли аккаунт. По умолчанию - список `KINGDOM_PREVIEW_USERS`. */
   preview?: (userId: string) => boolean;
+  /** Тестовые королевства: комнаты получают инструменты тестировщика, состояние можно заменять целиком. */
+  sandbox?: boolean;
   now?: () => number;
   rand?: () => number;
   log?: (msg: string) => void;
@@ -83,6 +88,10 @@ interface Live {
   lastTickAt: number;
   saving: Promise<void>;
   finaleSaved: boolean;
+  /** Фактическая частота тиков за последнюю секунду (диагностика). */
+  hz: number;
+  hzAt: number;
+  hzSteps: number;
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -128,7 +137,7 @@ export class KingdomManager {
   }
 
   private campaignOpts(members: readonly (string | null | undefined)[] = []) {
-    return { registry: this.d.campaign ?? PRODUCTION_CAMPAIGN, now: this.now, preview: this.previewOf(members) };
+    return { registry: this.d.campaign ?? PRODUCTION_CAMPAIGN, now: this.now, preview: this.previewOf(members), sandbox: this.d.sandbox === true };
   }
 
   private log(m: string) {
@@ -278,6 +287,9 @@ export class KingdomManager {
       lastTickAt: this.now(),
       saving: Promise.resolve(),
       finaleSaved: row.chapter > TEMPLE.chapter,
+      hz: 0,
+      hzAt: this.now(),
+      hzSteps: 0,
     };
     this.rooms.set(row.id, live);
     return live;
@@ -435,6 +447,11 @@ export class KingdomManager {
   }
 
   /** «Начать заново»: `ask c|b`, `yes`, `no`, `cancel`. */
+  /** Статистика глав комнаты этого соединения (для карты глав, по запросу). */
+  chapterStats(connKey: string): ChapterStats | null {
+    return this.byConn.get(connKey)?.live.room.chapterStats() ?? null;
+  }
+
   restart(connKey: string, op: unknown, scope: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.restartCmd(c.uid, op, scope) : 'bad';
@@ -521,7 +538,7 @@ export class KingdomManager {
    * deleted/reset: без сохранения (комната закрыта, ожидаем уже идущую запись). left: состояние сохраняется.
    * `onlyUid` - выгнать только его; комната остаётся, пока в ней есть другие.
    */
-  async evict(id: string, reason: 'deleted' | 'reset' | 'left', onlyUid?: string): Promise<void> {
+  async evict(id: string, reason: 'deleted' | 'reset' | 'left' | 'revoked', onlyUid?: string): Promise<void> {
     const live = this.rooms.get(id);
     if (!live) return;
     const targets = onlyUid ? [...live.conns].filter(([u]) => u === onlyUid) : [...live.conns];
@@ -532,7 +549,7 @@ export class KingdomManager {
       live.room.setOnline(uid, false);
     }
     if (onlyUid && live.conns.size > 0) return;
-    if (reason === 'left') {
+    if (reason === 'left' || reason === 'revoked') {
       await this.saveLive(live);
     } else {
       live.closed = true;
@@ -559,12 +576,55 @@ export class KingdomManager {
           partner: pid ? await this.d.nameOf(pid).catch(() => null) : null,
           updatedAt: r.updatedAt ?? 0,
           pending: r.pendingAction ? { action: r.pendingAction, by: r.pendingBy === userId ? 'me' : 'partner' } : null,
-          play: this.rooms.get(r.id)?.room.playInfo() ?? playInfoOf({ play: r.state?.play ?? 0, playDone: r.state?.playDone, chapter: r.chapter, legacy: typeof r.state?.play !== 'number', last: end + 1 }),
+          play: live?.playInfo() ?? playInfoOf({ total: r.state ? totalPlayOf(r.state) : 0, done: r.chapter > end, partial: r.state ? playPartialOf(r.state, end) : false }),
+          times: live?.chapterStats() ?? chapterStatsOf(r.state ?? {}),
           map: mapSummary(r.state, userId),
         };
       }),
     );
     return { limit: KINGDOM.maxKingdomsPerUser, rooms };
+  }
+
+  /** Комната и игрок этого соединения (для инструментов тестировщика). */
+  session(connKey: string): { code: string; uid: string; room: KingdomRoom; hz: number } | null {
+    const c = this.byConn.get(connKey);
+    return c && !c.live.closed ? { code: c.live.id, uid: c.uid, room: c.live.room, hz: c.live.hz } : null;
+  }
+
+  /** Сколько игроков сейчас в комнате (null - комната не загружена). */
+  onlineIn(code: string): number | null {
+    return this.rooms.get(code)?.room.onlineCount ?? null;
+  }
+
+  /** Живое состояние комнаты (или сохранённое, если она выгружена). */
+  async snapshotOf(code: string): Promise<PersistedRoom | null> {
+    const live = this.rooms.get(code);
+    return live ? live.room.serialize() : ((await this.d.store.find(code))?.state ?? null);
+  }
+
+  /** Отозвать доступ: выгнать пользователя из всех загруженных комнат. */
+  async kickUser(uid: string): Promise<void> {
+    for (const live of [...this.rooms.values()]) if (live.conns.has(uid)) await this.evict(live.id, 'revoked', uid);
+  }
+
+  /** Только тестовые комнаты: заменить состояние целиком (запуск главы, сценария, контрольной точки); клиенты перезаходят. */
+  async replaceState(code: string, state: PersistedRoom): Promise<boolean> {
+    const live = this.rooms.get(code);
+    if (!this.d.sandbox || !live || live.closed) return false;
+    const members = [...new Set([...live.conns.keys(), ...state.players.map((p) => p.uid)])];
+    const room = KingdomRoom.restore({ ...state, seed: live.room.seed, mode: live.room.mode }, this.rand, this.campaignOpts(members));
+    for (const uid of live.conns.keys()) {
+      const old = live.room.players[live.room.slotOf(uid)];
+      if (!old || room.addPlayer(uid, old.name, old.skin) < 0) continue;
+      room.setPerks(uid, old.skin, old.speedMul, old.body, old.canUseWings, old.parrot === true);
+      room.setOnline(uid, true);
+    }
+    live.room = room;
+    live.lastTickAt = this.now();
+    room.dirty = true;
+    await this.saveLive(live);
+    for (const key of live.conns.values()) this.d.send(key, 'rs', {});
+    return true;
   }
 
   private async memberRow(userId: string, code: string): Promise<{ row: KingdomRow } | { error: OpError }> {
@@ -652,8 +712,11 @@ export class KingdomManager {
       await this.evict(row.id, 'deleted');
       await this.d.store.remove(row.id);
     } else {
+      // время живой комнаты берём до выгрузки: сброс её не сохраняет
+      const old = await this.snapshotOf(row.id);
       await this.evict(row.id, 'reset');
-      await this.d.store.reset(row.id, new KingdomRoom(row.seed, this.rand, row.mode).serialize());
+      const fresh = new KingdomRoom(row.seed, this.rand, row.mode).serialize();
+      await this.d.store.reset(row.id, old ? carryPlay(old, fresh) : fresh);
     }
   }
 
@@ -716,6 +779,12 @@ export class KingdomManager {
         steps = 3;
       }
       for (let i = 0; i < steps; i++) room.step(dtMs);
+      live.hzSteps += steps;
+      if (t - live.hzAt >= 1000) {
+        live.hz = Math.round((live.hzSteps * 10000) / (t - live.hzAt)) / 10;
+        live.hzAt = t;
+        live.hzSteps = 0;
+      }
       for (const s of room.drainSignals()) {
         if (s.kind === 'built') void this.saveLive(live);
         else if (s.kind === 'secret') void this.rewardSecret(live);

@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion } from "lucide-react";
+import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion, FlaskConical } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { getAuthToken } from "@/lib/auth";
@@ -40,6 +40,9 @@ import KingdomBugList from "./KingdomBugList";
 import { fetchMyBugs } from "./kingdomBugs";
 import { usePresenceSocket } from "@/components/PresenceSocket/PresenceSocket";
 import { captureCanvas, readTester, storeTester } from "./kingdomBugs";
+import { fetchTester, type TesterState } from "./kingdomTester";
+import KingdomTesterLobby from "./KingdomTesterLobby";
+import KingdomTesterPanel from "./KingdomTesterPanel";
 import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, storeGraphics, type GraphicsMode } from "./kingdomGraphics";
 import KingdomPortrait from "./KingdomPortrait";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
@@ -65,6 +68,7 @@ import { hushParrot, speakParrot, unlockParrotVoice } from "./kingdomParrotVoice
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
+import type { ChapterTimes } from "./campaign/campaignTimes";
 import KingdomCampaignMap from "./campaign/KingdomCampaignMap";
 import { DEFAULT_VIEW, chapterDefOf, parseCampaignView, useBlockAssets, viewForEnd, type CampaignView } from "./campaign/campaignBlocks";
 import { arcBig, arcKey, arcOf, arcsDone, arcsTotal, endsBigArc, subLabel, subsTotal } from "./campaign/campaignArcs";
@@ -323,6 +327,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [menu, setMenu] = useState<string | null>(null);
   const [chapterRoom, setChapterRoom] = useState<string>("");
   const [mapSnap, setMapSnap] = useState<CampaignSnapshot | null>(null);
+  const [mapTimes, setMapTimes] = useState<ChapterTimes>({});
   const [mapSkins, setMapSkins] = useState<{ me: number; partner: number | null }>({ me: 0, partner: null });
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -424,6 +429,15 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
   const [tester, setTester] = useState(false);
   const [bug, setBug] = useState<{ shot: Blob | null } | null>(null);
+  /** Режим тестировщика: что разрешил сервер, открыто ли тестовое лобби и идёт ли игра в тестовом королевстве. */
+  const [testState, setTestState] = useState<TesterState>({ tester: false });
+  const [testLobby, setTestLobby] = useState(false);
+  const [testMode, setTestMode] = useState(false);
+  const testModeRef = useRef(false);
+  const reloadTester = useCallback(() => {
+    void fetchTester().then((s) => setTestState(s ?? { tester: false }));
+  }, []);
+  useEffect(reloadTester, [reloadTester]);
   useEffect(() => setTester(readTester()), []);
   const changeTester = (on: boolean) => {
     setTester(on);
@@ -859,6 +873,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
             setDialogQueue([]);
             setDialogLine(0);
           }
+          testModeRef.current = w.test === true;
+          setTestMode(testModeRef.current);
+          if (testModeRef.current) setTestLobby(false);
           applyCampaign(w.campaign);
           const world = new KingdomWorld(w, performance.now());
           world.onNote = onNote;
@@ -903,7 +920,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setPhase("playing");
           setScreen("world");
           roomCodeRef.current = w.code;
-          if (re) say(t("toast.reconnected"));
+          if (re && !testModeRef.current) say(t("toast.reconnected"));
           else if (w.chapter >= RIVER.chapter) {
             // королевство, где река разлилась раньше: короткое сообщение один раз на устройство
             try {
@@ -954,6 +971,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         onRestarted: () => {
           setRestartUi(null);
           setDone(null);
+          if (testModeRef.current) {
+            // другой сценарий: уже закрытые диалоги должны показаться снова
+            dialogDoneRef.current.clear();
+            setDialogQueue([]);
+            setDialogLine(0);
+            return;
+          }
           say(t("restart.done"));
         },
         onUseError: (code, scope) => {
@@ -1017,13 +1041,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           setScreen("lobby");
           setDone(null);
           setNotice(t(`closed.${reason}`));
+          setTestMode(false);
+          testModeRef.current = false;
           reloadList();
+          reloadTester();
         },
       });
       clientRef.current = c;
       action(c);
     },
-    [onNote, enqueueDialog, applyCampaign, refreshWallet, reloadList, say, t, traffic],
+    [onNote, enqueueDialog, applyCampaign, refreshWallet, reloadList, reloadTester, say, t, traffic],
   );
 
   const create = (mode: "solo" | "coop", name: string) => {
@@ -1051,8 +1078,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     worldRef.current = null;
     setPhase("idle");
     setScreen("lobby");
+    setTestMode(false);
+    testModeRef.current = false;
     reloadList();
-  }, [reloadList]);
+    reloadTester();
+  }, [reloadList, reloadTester]);
 
   useEffect(() => {
     return () => {
@@ -1239,6 +1269,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     return () => clearTimeout(id);
   }, [campOpen, hud.campNear]);
   const getWorld = useCallback(() => worldRef.current, []);
+  const getClient = useCallback(() => clientRef.current, []);
   const stashApi = useMemo<StashApi>(() => ({
     cartPut: (code, n) => clientRef.current?.cart(n ? ["put", code, n] : ["put", code]),
     cartTake: (code, n) => clientRef.current?.cart(n ? ["take", code, n] : ["take", code]),
@@ -1715,6 +1746,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         setMapSkins({ me: w?.me?.skin ?? skin, partner: other ? other.skin : null });
         setMapSnap(w ? snapshotOfWorld(w) : null);
         setScreen("chapters");
+        void clientRef.current?.chapterTimes().then((v) => v && setMapTimes(v));
       }
     };
     return (
@@ -1817,6 +1849,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     setMapSkins({ me: w?.me?.skin ?? skin, partner: other ? other.skin : null });
     setMapSnap(w ? snapshotOfWorld(w) : null);
     setScreen("chapters");
+    // один запрос при открытии: пока карта открыта, время не обновляется
+    if (phase === "playing") void clientRef.current?.chapterTimes().then((v) => v && setMapTimes(v));
   };
   const atLimit = !!list && list.rooms.length >= list.limit;
 
@@ -1824,7 +1858,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     if (pl.ms === null) return t("lobby.finishedUnknown");
     const min = Math.floor(pl.ms / 60000);
     const time = min >= 60 ? t("lobby.durationHM", { h: Math.floor(min / 60), m: min % 60 }) : t("lobby.durationM", { m: min });
-    if (pl.done) return t(pl.partial ? "lobby.finishedInSince" : "lobby.finishedIn", { time });
     return t(pl.partial ? "lobby.playTimeSince" : "lobby.playTime", { time });
   };
 
@@ -2055,6 +2088,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>
 
           <div className={styles.lobbyLinks}>
+            {testState.tester ? (
+              <button type="button" className={styles.linkBtn} onClick={() => { reloadTester(); setTestLobby(true); }}>
+                <FlaskConical size={16} /> {t("tester.title")}
+              </button>
+            ) : null}
             <button type="button" className={styles.linkBtn} onClick={openChapters}>
               <BookOpen size={16} /> {t("chapters.open")}
             </button>
@@ -2074,6 +2112,16 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         </div>
       </div>
 
+      {testLobby && testState.tester ? (
+        <KingdomTesterLobby
+          state={testState}
+          onClose={() => setTestLobby(false)}
+          onChanged={reloadTester}
+          onCreate={(o) => void startClient((c) => c.testCreate(skinRef.current, o))}
+          onOpen={(code) => void startClient((c) => c.testOpen(code, skinRef.current))}
+          onJoin={(code) => void startClient((c) => c.testJoin(code, skinRef.current))}
+        />
+      ) : null}
       {bugList ? <KingdomBugList onClose={() => setBugList(false)} onUnread={setBugUnread} tick={bugTick} /> : null}
       <dialog ref={guideRef} className={styles.guide} aria-labelledby="kingdom-guide-title">
         <div className={styles.lobbyHead}>
@@ -2118,6 +2166,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         goalProgress={playing ? hud.goals : null}
         snapshot={playing ? mapSnap : (chaptersRoom?.map ?? null)}
         goalLabel={goalLabel}
+        times={playing ? mapTimes : chaptersRoom?.times}
         seenKey={(playing ? roomCode : chaptersRoom?.code) ? `kingdom.mapseen.${playing ? roomCode : chaptersRoom?.code}` : undefined}
         rooms={playing ? undefined : list?.rooms}
         roomCode={chaptersRoom?.code}
@@ -2359,9 +2408,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <button type="button" className={`${styles.chip} ${styles.chipBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-label={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
             <Backpack size={12} /> {hud.carried}/{hud.cap}
           </button>
-          <button type="button" className={styles.hudBtn} title={t("shop.title")} data-label={t("hud.short.shop")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); setChatOpen(false); }}>
-            <span aria-hidden>🛍️</span>
-          </button>
+          {testMode ? null : (
+            <button type="button" className={styles.hudBtn} title={t("shop.title")} data-label={t("hud.short.shop")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); setChatOpen(false); }}>
+              <span aria-hidden>🛍️</span>
+            </button>
+          )}
           <button type="button" className={`${styles.hudBtn} ${styles.chatToggle}`} title={t("chat.open")} data-label={t("hud.short.chat")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { playSfx("tap"); setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
             <span aria-hidden>💬</span>
             {!chatOpen && hud.chatOther > chatSeen ? <i className={styles.chatDot} aria-label={t("chat.unread", { n: hud.chatOther - chatSeen })}>{Math.min(9, hud.chatOther - chatSeen)}</i> : null}
@@ -2374,7 +2425,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <button type="button" className={styles.hudBtn} onClick={openChapters} data-label={t("hud.short.book")} aria-label={t("chapters.open")}>
             <BookOpen size={17} />
           </button>
-          {tester ? (
+          {tester || testMode ? (
             <button type="button" className={`${styles.chip} ${styles.chipBtn} ${styles.bugBtn}`} onClick={openBug} aria-label={t("bugs.button")}>
               <Bug size={13} aria-hidden /> {t("bugs.button")}
             </button>
@@ -2870,7 +2921,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         </div>
       ) : null}
 
-      {shopOpen ? (
+      {shopOpen && !testMode ? (
         <KingdomShop
           skin={worldRef.current?.me?.skin ?? skin}
           onClose={() => setShopOpen(false)}
@@ -3013,7 +3064,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       ) : null}
 
       {!finale && done ? renderDone(done) : null}
-      {!finale && !done && newBlock !== null ? renderNewBlock() : null}
+      {!testMode && !finale && !done && newBlock !== null ? renderNewBlock() : null}
       {restartUi ? renderRestart() : null}
       {!finale && !done && dialogQueue.length > 0 ? renderStory(dialogQueue[0]) : null}
       {finale ? (
@@ -3044,6 +3095,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         </div>
       ) : null}
       {bugList ? <KingdomBugList onClose={() => setBugList(false)} onUnread={setBugUnread} tick={bugTick} /> : null}
+      {testMode && screen === "world" ? <KingdomTesterPanel getClient={getClient} getWorld={getWorld} skins={skins} /> : null}
       {bug ? <KingdomBugReport shot={bug.shot} code={roomCodeRef.current} onClose={() => setBug(null)} onSent={() => { setBug(null); say(t("bugs.sent")); }} /> : null}
       {toast ? (
         <div key={toast.id} className={styles.toast} role="status">

@@ -3499,6 +3499,95 @@
     "saveFailed": "Your answer wasn't saved. Check your connection."
   },
   "kingdom": {
+    "tester": {
+      "title": "Tester mode",
+      "arc": "Chapter {n}: {title}",
+      "subchapter": "Subchapter",
+      "chapter": "Chapter",
+      "chapterN": "Chapter {n}",
+      "scene": "Scene",
+      "noScene": "No separate scene",
+      "rooms": "Test kingdoms {n}/{max}",
+      "sure": "Sure?",
+      "newRoom": "New test kingdom",
+      "start": "Start",
+      "joinHint": "Join by code (tester access required)",
+      "tools": "Tools",
+      "hide": "Hide",
+      "tab": {
+        "world": "World",
+        "hero": "Character",
+        "story": "Story",
+        "diag": "Diagnostics"
+      },
+      "teleport": "Teleport",
+      "pickPlace": "Pick a place",
+      "home": "Home island",
+      "point": "Point {n}",
+      "time": "Time of day",
+      "hours": {
+        "dawn": "Dawn",
+        "day": "Day",
+        "dusk": "Dusk",
+        "night": "Night"
+      },
+      "weather": "Weather",
+      "sky": {
+        "0": "Clear",
+        "1": "Cloudy",
+        "2": "Rain",
+        "3": "Storm"
+      },
+      "collisions": "Collisions and zones",
+      "heal": "Heal",
+      "god": "Invulnerable",
+      "normal": "Normal play",
+      "resources": "Resources to storage",
+      "look": "Gear and pet",
+      "skinN": "Look {n}",
+      "speed": "Speed",
+      "body": {
+        "0": "Regular",
+        "1": "Slim",
+        "2": "Sturdy"
+      },
+      "wings": "Wings",
+      "parrot": "Parrot",
+      "levels": "Upgrade levels",
+      "rubies": "Test rubies: {n}",
+      "buy": "Test shop",
+      "restart": "Restart",
+      "save": "Save checkpoint",
+      "rollback": "Restore checkpoint",
+      "enemies": "Enemies",
+      "wolves": "Wolves",
+      "clear": "Remove all",
+      "dialog": "Story event",
+      "pickDialog": "Pick a dialog",
+      "verdict": "Test result",
+      "note": "Comment",
+      "pass": "Passed",
+      "fail": "Broken",
+      "objects": "Objects",
+      "players": "Players",
+      "clock": "Clock",
+      "flags": "Flags",
+      "working": "Working…",
+      "done": "Done",
+      "refused": "Not possible now",
+      "offline": "No connection",
+      "scenes": {
+        "shipPrep": "Ship preparation",
+        "openSea": "Open sea",
+        "departure": "Departure",
+        "storm": "Storm begins",
+        "awakening": "Waking up on the island",
+        "wreck": "Shipwreck debris",
+        "partner": "Finding the partner",
+        "jungle": "Exploring the jungle",
+        "raft": "Raft and departure"
+      }
+    },
     "restart": {
       "title": "Start over",
       "chapter": "Restart this chapter",
@@ -3644,10 +3733,8 @@
       "campaignDone": "All available chapters completed",
       "limit": "Limit reached: {n} kingdoms. Delete one you no longer need.",
       "playTime": "Play time: {time}",
-      "playTimeSince": "Play time since the update: {time}",
-      "finishedIn": "Completed in {time}",
-      "finishedInSince": "Completed, counted since the update: {time}",
-      "finishedUnknown": "Completion time unknown",
+      "playTimeSince": "Play time: at least {time}",
+      "finishedUnknown": "Play time unknown",
       "durationHM": "{h} h {m} min",
       "durationM": "{m} min"
     },
@@ -3889,6 +3976,15 @@
       "preview": "This part of the story is not open to one of the players yet"
     },
     "chapters": {
+      "time": {
+        "spent": "Completion time",
+        "first": "First playthrough",
+        "again": "Replay",
+        "start": "Started",
+        "end": "Finished",
+        "lessMinute": "under a minute",
+        "partial": "Some time passed before it was tracked."
+      },
       "map": {
         "aria": "Kingdom story map",
         "chaptersDone": "Chapters: {done}/{total}",
@@ -5787,6 +5883,7 @@
       "pending": "Request sent to your partner"
     },
     "closed": {
+      "revoked": "Tester access has been revoked",
       "deleted": "The kingdom was deleted",
       "reset": "The kingdom progress was reset",
       "left": "You left the kingdom"

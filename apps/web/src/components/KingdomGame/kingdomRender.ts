@@ -388,6 +388,47 @@ export class KingdomRenderer {
   }
 
   draw(world: KingdomWorld, now: number, opts: RenderOpts) {
+    this.drawScene(world, now, opts);
+    if (world.debug) this.drawDebug(world);
+  }
+
+  /** Режим тестировщика: счётчик кадров и, по запросу, коллизии с интерактивными зонами (поверх кадра, без своего цикла). */
+  private drawDebug(world: KingdomWorld) {
+    const d = world.debug!;
+    d.frames++;
+    if (!d.walk) return;
+    const c = this.ctx;
+    c.save();
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.lineWidth = 2;
+    c.strokeStyle = "rgba(90, 230, 255, 0.9)";
+    for (const r of d.walk) {
+      c.beginPath();
+      [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].forEach(([x, y], i) => {
+        const p = this.scrPt(x, y);
+        if (i) c.lineTo(p.X, p.Y);
+        else c.moveTo(p.X, p.Y);
+      });
+      c.closePath();
+      c.stroke();
+    }
+    c.strokeStyle = "rgba(255, 214, 80, 0.95)";
+    const zone = (x: number, y: number, radius: number) => {
+      c.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const p = this.scrPt(x + Math.cos(a) * radius, y + Math.sin(a) * radius);
+        if (i) c.lineTo(p.X, p.Y);
+        else c.moveTo(p.X, p.Y);
+      }
+      c.stroke();
+    };
+    if (world.myZone >= 0) for (const pt of INTERIORS[world.myZone].points) zone(pt.x, pt.y, pt.r);
+    else for (const s of SITES) if (s.chapter <= world.chapter) zone(s.x, s.y, 60);
+    c.restore();
+  }
+
+  private drawScene(world: KingdomWorld, now: number, opts: RenderOpts) {
     const c = this.ctx;
     this.quality = opts.quality ?? QUALITY.high;
     const decorNow = this.quality.decorFps === 60 ? now : Math.floor(now * this.quality.decorFps / 1000) * 1000 / this.quality.decorFps;

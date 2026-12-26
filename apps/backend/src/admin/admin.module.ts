@@ -19,6 +19,7 @@ import { KingdomModule } from 'src/kingdom/kingdom.module';
 import { AdminPromoService } from './admin-promo.service';
 import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { AdminKingdomBugsController } from './admin-kingdom-bugs.controller';
+import { AdminKingdomTestersController } from './admin-kingdom-testers.controller';
 import { PromoController } from './promo.controller';
 import { AnnouncementsModule } from 'src/announcements/announcements.module';
 
@@ -34,7 +35,7 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     WatchPartyModule,
     AnnouncementsModule,
   ],
-  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController],
+  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController],
   providers: [
     ServerMetricsService,
     DbLatencyService,

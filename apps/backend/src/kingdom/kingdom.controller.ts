@@ -10,6 +10,8 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import type { OpResult } from './kingdom.manager';
 import { KingdomGateway } from './kingdom.gateway';
 import { PrismaKingdomStore } from './kingdom.store';
+import { KingdomTesterService } from './kingdom.tester';
+import { SCENARIO_EVENTS, scenarioLast } from './kingdom.scenario';
 
 const CODE_RE = /^[A-Z2-9]{6}$/;
 
@@ -22,6 +24,7 @@ export class KingdomController {
     private readonly gateway: KingdomGateway,
     private readonly rubies: FlockRubiesService,
     private readonly shop: KingdomShopService,
+    private readonly tester: KingdomTesterService,
   ) {}
 
   private uid(req: Request) {
@@ -45,6 +48,26 @@ export class KingdomController {
   @Get('list')
   list(@Req() req: Request) {
     return this.gateway.manager.list(this.uid(req));
+  }
+
+  /** Режим тестировщика: есть ли доступ и свои тестовые королевства (отдельно от обычных). */
+  @Get('tester')
+  async testerState(@Req() req: Request) {
+    const userId = this.uid(req);
+    if (!(await this.tester.allowed(userId))) return { tester: false };
+    const list = await this.gateway.testManager.list(userId);
+    return { tester: true, limit: list.limit, rooms: list.rooms.map(({ map: _map, ...r }) => r), last: scenarioLast(), events: Object.keys(SCENARIO_EVENTS) };
+  }
+
+  @Post('tester/:code/delete')
+  async testerRemove(@Req() req: Request, @Param('code') code: string) {
+    const userId = this.uid(req);
+    if (!(await this.tester.allowed(userId))) throw new ForbiddenException('forbidden');
+    const c = this.code(code);
+    // тестовое королевство удаляет любой из участников сразу, без согласия
+    const r = await this.gateway.testManager.requestRemove(userId, c, 'delete', true);
+    if (r.ok) this.tester.forget(c);
+    return this.out(r);
   }
 
   /** Последнее королевство (совместимость). */

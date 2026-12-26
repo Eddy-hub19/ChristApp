@@ -113,7 +113,7 @@ function UserDrawer({ id, onClose }: { id: string | null; onClose: () => void })
   const t = useTranslations("adminHub");
   const lang = useLocale();
   const qc = useQueryClient();
-  const [confirm, setConfirm] = useState<null | "vip" | "delete">(null);
+  const [confirm, setConfirm] = useState<null | "vip" | "tester" | "delete">(null);
   const [copied, setCopied] = useState(false);
   const detail = useQuery({ queryKey: ["admin-hub", "user", id], queryFn: () => hubFetch<HubUserDetail>(`/admin/users/${id}`), enabled: !!id, staleTime: 10_000 });
   const u = detail.data;
@@ -123,6 +123,16 @@ function UserDrawer({ id, onClose }: { id: string | null; onClose: () => void })
     void qc.invalidateQueries({ queryKey: ["admin-hub", "user", id] });
   }, [qc, id]);
   const vip = useMutation({ mutationFn: (next: boolean) => hubFetch(`/admin/members/${id}/vip`, { method: "POST", body: { vip: next } }), onSuccess: done });
+  const testerQ = useQuery({ queryKey: ["admin-hub", "user-tester", id], queryFn: () => hubFetch<{ tester: boolean }>(`/admin/kingdom-testers/members/${id}`), enabled: !!id });
+  const isTester = testerQ.data?.tester === true;
+  const tester = useMutation({
+    mutationFn: (next: boolean) => hubFetch(`/admin/kingdom-testers/members/${id}`, { method: "POST", body: { tester: next } }),
+    onSuccess: () => {
+      done();
+      void qc.invalidateQueries({ queryKey: ["admin-hub", "user-tester", id] });
+      void qc.invalidateQueries({ queryKey: ["admin-hub", "kingdom-testers"] });
+    },
+  });
   const del = useMutation({
     mutationFn: () => deleteAdminMember(id as string),
     onSuccess: () => {
@@ -171,6 +181,9 @@ function UserDrawer({ id, onClose }: { id: string | null; onClose: () => void })
               <button type="button" className={u.isVip ? s.btn : s.btnPrimary} onClick={() => setConfirm("vip")}>
                 <Crown size={14} aria-hidden /> {u.isVip ? t("users.revokeVip") : t("users.grantVip")}
               </button>
+              <button type="button" role="switch" aria-checked={isTester} className={isTester ? s.btnPrimary : s.btn} disabled={!testerQ.data || tester.isPending} onClick={() => setConfirm("tester")}>
+                {t("testers.toggle")}: {t(isTester ? "testers.on" : "testers.off")}
+              </button>
             </div>
             {/* Существующие инструменты (рубины/изумруды, мут, ссылка на сброс пароля) используются как есть. */}
             <div className={s.grid}>
@@ -195,6 +208,14 @@ function UserDrawer({ id, onClose }: { id: string | null; onClose: () => void })
             confirmLabel={u.isVip ? t("users.revokeVip") : t("users.grantVip")}
             busy={vip.isPending}
             onConfirm={() => vip.mutate(!u.isVip)}
+            onCancel={() => setConfirm(null)}
+          />
+          <Confirm
+            open={confirm === "tester"}
+            text={t(isTester ? "testers.confirmOff" : "testers.confirmOn", { name: nameOf(u) })}
+            confirmLabel={t(isTester ? "testers.revoke" : "testers.grant")}
+            busy={tester.isPending}
+            onConfirm={() => tester.mutate(!isTester)}
             onCancel={() => setConfirm(null)}
           />
           <Confirm

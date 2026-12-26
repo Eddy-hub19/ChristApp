@@ -366,6 +366,8 @@ export function parseYard(y: readonly number[] | undefined, now: number): YardVi
 }
 
 export interface WelcomeMsg {
+  /** Тестовое королевство (режим тестировщика). */
+  test?: boolean;
   v: number;
   seed: number;
   world: number;
@@ -927,6 +929,8 @@ function normalizeHave(h: Partial<Record<string, number>>): Partial<Record<ResCo
 
 /** Клієнтський стан світу: карта за seed + зміни від сервера, інтерполяція чужих, передбачення власної овечки. Без DOM - тестується. */
 export class KingdomWorld {
+  /** Режим тестировщика: счётчик кадров и прямоугольники ходьбы для подсветки (null - не показывать). */
+  debug?: { frames: number; walk: { x0: number; y0: number; x1: number; y1: number }[] | null };
   readonly map: GameMap;
   res: number[];
   sites: SiteView[];
