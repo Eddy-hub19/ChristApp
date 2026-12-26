@@ -1,7 +1,7 @@
 import { KingdomWeather, type SavedWeather } from './kingdom.weather';
-import { CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
+import { SEA, CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
-import { FOREST_TRAIL } from './kingdom.map';
+import { shipLand, FOREST_TRAIL } from './kingdom.map';
 import { Expedition, type ExHost, type PersistedEx } from './kingdom.expedition';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
@@ -1238,10 +1238,19 @@ export class KingdomRoom {
 
   /** Мост для хода корабля: вода без берега и причала, трап, дискретные изменения. */
   private navHost(): NavHost {
-    const basin: Rect = { x0: BAY.basin.x0 + 8, y0: BAY.basin.y0 + 8, x1: BAY.basin.x1 - 8, y1: BAY.basin.y1 - 8 };
-    const pier: Rect = { x0: BAY.pier.x - BAY.pier.half, x1: BAY.pier.x + BAY.pier.half, y0: BAY.pier.y0, y1: BAY.pier.y1 };
+    const sea: Rect[] = [SEA];
+    let land: Rect[] = [];
+    let landKey = -1;
     return {
-      clear: (x, y) => insideRects(x, y, [basin]) && inWater(this.chapter, x, y) && !insideRects(x, y, [pier]),
+      clear: (x, y) => {
+        const dock = !!this.sites[DOCK_SITE]?.built;
+        const key = this.chapter * 2 + (dock ? 1 : 0);
+        if (key !== landKey) {
+          landKey = key;
+          land = shipLand(this.chapter, dock);
+        }
+        return insideRects(x, y, sea) && !insideRects(x, y, land);
+      },
       rampEmpty: () => {
         const R = SHIP.deck.ramp;
         const rect: Rect = { x0: -200, x1: -146, y0: SHIP.berth.y0 + R.u - R.hw - 6, y1: SHIP.berth.y0 + R.u + R.hw + 6 };
