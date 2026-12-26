@@ -489,10 +489,12 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
           </>
         ) : null}
         <div className={styles.rewardRow}>
-          <span className={styles.reward}>
-            {t("chapters.map.reward")}: <RubyIcon size="1em" />+{def.rubies}
-            {st === "done" && snapshot?.rewarded ? <span className={got ? styles.got : ""}> · {got ? t("chapters.map.rewardGot") : t("chapters.map.rewardPending")}</span> : null}
-          </span>
+          {def.rubies > 0 ? (
+            <span className={styles.reward}>
+              {t("chapters.map.reward")}: <RubyIcon size="1em" />+{def.rubies}
+              {st === "done" && snapshot?.rewarded ? <span className={got ? styles.got : ""}> · {got ? t("chapters.map.rewardGot") : t("chapters.map.rewardPending")}</span> : null}
+            </span>
+          ) : null}
           {place?.scene ? (
             <button type="button" className={styles.enter} onClick={() => changeScene(place.scene!)}>
               {t(`chapters.map.enter.${place.scene}`)}

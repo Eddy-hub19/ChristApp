@@ -865,7 +865,9 @@ export class KingdomManager {
     if (live.tried.has(k)) return;
     try {
       const def = chapterDefOf(this.d.campaign ?? PRODUCTION_CAMPAIGN, chapter);
-      const res = await this.d.reward(uid, chapter, def?.rubies ?? 0);
+      // подглава без денежной награды: ничего не начисляем и не сообщаем (иначе клиент покажет «уже получено»)
+      if (!def?.rubies) return;
+      const res = await this.d.reward(uid, chapter, def.rubies);
       live.tried.add(k);
       const key = live.conns.get(uid);
       if (key && (notify || res.rubies > 0)) this.d.send(key, 'r', { chapter, rubies: res.rubies, balance: res.balance });

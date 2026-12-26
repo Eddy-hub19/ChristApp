@@ -748,7 +748,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         setPartnerOpen(false);
         setSoundOpen(false);
         const claimed = !!worldRef.current?.claimed.has(finished);
-        setDone({ chapter: finished, claimed, rubies: claimed ? 0 : (paidRef.current.get(finished) ?? CHAPTERS[finished - 1]?.rubies ?? 0) });
+        setDone({ chapter: finished, claimed, rubies: claimed ? 0 : (paidRef.current.get(finished) ?? chapterDefOf(finished)?.rubies ?? 0) });
       } else if (n.kind === "died") say(t(n.slot === worldRef.current?.you ? "toast.died" : "toast.partnerDied"));
       else if (n.kind === "respawn") {
         if (n.slot === worldRef.current?.you) say(t("toast.respawn"));
@@ -1643,16 +1643,19 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <p className={styles.modalEyebrow}>{last ? t("done.campaignTitle") : t("done.title", { n: subLabel(d.chapter) })}</p>
           <h3>{t(`chapters.list.${d.chapter}.title`)}</h3>
           {endsBigArc(d.chapter) ? <p className={styles.modalText}>{t("done.arcDone", { n: arcBig(arcOf(d.chapter)!), title: t(`chapters.arcs.${arcKey(arcOf(d.chapter)!)}.title`) })}</p> : null}
-          <div className={styles.reward}>
-            <span>{t("done.reward")}</span>
-            {d.claimed ? (
-              <b className={styles.rewardClaimed}>{t("done.claimed")}</b>
-            ) : (
-              <b>
-                <RubyIcon size="1.3em" /> +{d.rubies}
-              </b>
-            )}
-          </div>
+          {/* подглавы без денежной награды: строку не показываем */}
+          {chapterDefOf(d.chapter)?.rubies === 0 ? null : (
+            <div className={styles.reward}>
+              <span>{t("done.reward")}</span>
+              {d.claimed ? (
+                <b className={styles.rewardClaimed}>{t("done.claimed")}</b>
+              ) : (
+                <b>
+                  <RubyIcon size="1.3em" /> +{d.rubies}
+                </b>
+              )}
+            </div>
+          )}
           {d.chapter === 15 ? <p className={styles.modalText}>{t("done.story15")}</p> : null}
           {d.chapter >= 16 && d.chapter <= 29 ? <p className={styles.modalText}>{t(`done.story${d.chapter}`)}</p> : null}
           {soon && d.chapter === 40 ? (
