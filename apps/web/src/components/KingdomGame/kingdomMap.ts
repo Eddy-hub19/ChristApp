@@ -655,6 +655,7 @@ export const SHIP = {
     turnMax: 0.5,
     turnAccel: 0.9,
     turnRef: 24,
+    turnMin: 0.4,
     anchorMs: 3200,
     sailMs: 3800,
     gwMs: 1400,

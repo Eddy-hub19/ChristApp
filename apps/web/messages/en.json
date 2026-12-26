@@ -2618,6 +2618,21 @@
       "modePairsDesc": "Match characters with books of the Bible"
     },
     "kingdom": {
+      "restart": {
+        "title": "Start over",
+        "chapter": "Restart this chapter",
+        "block": "Restart the big chapter",
+        "confirmChapter": "Restart the current chapter? Task progress in this chapter will be reset. Your kingdom, buildings, resources and inventory are kept.",
+        "confirmBlock": "Restart the big chapter? Task progress in all its sub-chapters will be reset. Your kingdom, buildings, resources and inventory are kept.",
+        "yes": "Start over",
+        "no": "Cancel",
+        "cancel": "Withdraw",
+        "waiting": "Waiting for your partner…",
+        "partnerAsks": "{name} wants to start over.",
+        "declined": "Your partner declined to restart",
+        "expired": "The restart request was not accepted",
+        "done": "Chapter restarted"
+      },
       "title": "Sheep Kingdom",
       "desc": "Build a kingdom together: gather, carry, build, and fend off the wolves",
       "cta": "Play"

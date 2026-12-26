@@ -353,6 +353,14 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
+  /** Начать главу заново: `['ask', 'c'|'b']`, `['yes']`, `['no']`, `['cancel']`. Отказ - `ue`. */
+  @SubscribeMessage('rt')
+  restart(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const [op, arg] = Array.isArray(b) ? b : [b];
+    const code = this.manager.restart(c.id, op, arg);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   @SubscribeMessage('hn')
   hen(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, a, n] = Array.isArray(b) ? b : [b];

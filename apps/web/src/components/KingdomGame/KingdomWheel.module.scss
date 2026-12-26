@@ -1,0 +1,74 @@
+/* Штурвал: низ экрана слева, видна верхняя половина. Вращается только .disc (композитный слой), блики не вращаются. */
+$size: min(68vw, 320px);
+
+.root {
+  position: absolute;
+  left: max(6px, env(safe-area-inset-left));
+  bottom: 0;
+  width: $size;
+  z-index: 6;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.arrows {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: -6px;
+  pointer-events: none;
+  overflow: visible;
+
+  path {
+    fill: none;
+    stroke: rgba(190, 214, 238, 0.62);
+    stroke-width: 7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke 0.15s;
+    filter: drop-shadow(0 1px 2px rgba(0, 10, 30, 0.6));
+  }
+}
+
+.clip {
+  position: relative;
+  width: 100%;
+  height: calc(#{$size} * 0.56);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 74%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 74%, transparent 100%);
+  filter: drop-shadow(0 6px 10px rgba(0, 8, 24, 0.55));
+}
+
+.root:has(.clip[data-dir="l"]) .arrowL path,
+.root:has(.clip[data-dir="r"]) .arrowR path {
+  stroke: rgba(255, 226, 140, 0.95);
+}
+
+.disc {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  aspect-ratio: 1;
+  will-change: transform;
+}
+
+/* неподвижный свет: блик сверху-слева, тень снизу-справа */
+.gloss {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 32% 22%, rgba(255, 244, 214, 0.28), transparent 38%), radial-gradient(circle at 70% 88%, rgba(6, 10, 30, 0.5), transparent 62%);
+}
+
+.arrowL,
+.arrowR {
+  transition: opacity 0.15s;
+}

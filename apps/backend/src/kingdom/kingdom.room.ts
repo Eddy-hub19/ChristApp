@@ -728,6 +728,8 @@ export interface PersistedRoom {
   smelt?: { q: number; p: number; d: number };
   /** Сюжетные флаги королевства (биты DIALOGS): диалог уже наступил. Нет в старых сохранениях. */
   lore?: number;
+  /** Точки возврата: вход в текущую главу (`c`) и в большую главу (`b`). Нужны для «Начать заново». */
+  rp?: { c?: PersistedCheckpoint; b?: PersistedCheckpoint };
   /** Глава 28, королевство курочек: доставлено [дерево, камень, еда, железо], маска отремонтированных построек, отбито волн обороны, оборона завершена (1), торговое соглашение заключено (1). Нет в старых сохранениях. */
   hen?: { d: number[]; f: number; w: number; k: number; p: number };
   /** Глава 29, древний остров: маска табличек, расчищенные валуны, найденные и вставленные шестерни, положение дисков, прогресс плит, осмотренные точки, флаги (1 - расшифровано, 2 - ворота храма открыты). Нет в старых сохранениях. */
@@ -743,7 +745,7 @@ export interface PersistedRoom {
 }
 
 /** Подія для менеджера (збереження, нагороди), не для клієнта. */
-export type RoomSignal = { kind: 'built'; siteId: number } | { kind: 'chapter'; chapter: number } | { kind: 'secret' };
+export type RoomSignal = { kind: 'built'; siteId: number } | { kind: 'chapter'; chapter: number } | { kind: 'secret' } | { kind: 'restart' };
 
 /** Секретная ветка «Алмазные врата»: k - найденные ключи (биты), i - вставленные в гнёзда, o - врата открыты, m - врата осмотрены, w - хранитель побеждён, c - сундук вскрыт, who - получатели рубинов, r - награда на склад, ждущая места. */
 export interface SecretState {
@@ -774,6 +776,34 @@ export const freshSecret = (): SecretState => ({ k: 0, i: 0, o: false, m: false,
 
 /** Подія світу для клієнта (йде в знімку `e`). */
 export type WorldEvent = (string | number)[];
+
+/** Состояние сюжета на входе в главу: только то, что читают задания главы. Королевство (постройки, ресурсы, инвентарь, жители) сюда не входит. */
+export interface PersistedCheckpoint {
+  /** Номер главы на входе. */
+  n: number;
+  st: Partial<Stats>;
+  ms: number;
+  m: number;
+  t: number;
+  zn: [number, number][];
+  lore: number;
+}
+
+/** Сколько ждём ответа второго игрока на «Начать заново». */
+export const RESTART_ASK_MS = 30000;
+
+const ZERO_STATS: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0, gold: 0, ingot: 0 };
+
+export function cleanCheckpoint(raw: PersistedCheckpoint | undefined): PersistedCheckpoint | undefined {
+  if (!raw || !Number.isInteger(raw.n) || raw.n < 1) return undefined;
+  const num = (v: unknown, max = 0x7fffffff) => (Number.isInteger(v) ? Math.max(0, Math.min(max, v as number)) : 0);
+  const st: Partial<Stats> = {};
+  for (const k of Object.keys(ZERO_STATS) as (keyof Stats)[]) {
+    const v = raw.st?.[k];
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) st[k] = Math.round(v);
+  }
+  return { n: raw.n, st, ms: num(raw.ms, 0x1ffff), m: num(raw.m, 7), t: num(raw.t, 0xff), zn: Array.isArray(raw.zn) ? raw.zn.map((z) => [num(z?.[0]), num(z?.[1])] as [number, number]) : [], lore: num(raw.lore) };
+}
 
 export interface Snapshot {
   /** Номер тіка. */
@@ -1366,6 +1396,8 @@ export class KingdomRoom {
     room.play = typeof p.play === 'number' && Number.isFinite(p.play) ? Math.max(0, Math.round(p.play)) : 0;
     room.playDone = typeof p.playDone === 'number' && Number.isFinite(p.playDone) ? Math.max(0, Math.round(p.playDone)) : undefined;
     room.done = new Set(p.done ?? []);
+    room.cpChapter = cleanCheckpoint(p.rp?.c);
+    room.cpBlock = cleanCheckpoint(p.rp?.b);
     if (room.done.has(30) && p.templeReserve) {
       for (const code of Object.keys(room.templeReserve) as Array<keyof typeof TEMPLE_FINAL_LOOT>) {
         const n = p.templeReserve[code];
@@ -1695,6 +1727,7 @@ export class KingdomRoom {
       secret: this.secretTouched() ? { k: this.secret.k, i: this.secret.i, o: this.secret.o ? 1 : 0, m: this.secret.m ? 1 : 0, w: this.secret.w ? 1 : 0, c: this.secret.c ? 1 : 0, who: [...this.secret.who], r: { ...this.secret.r } } : undefined,
       smelt: this.smelt.q || this.smelt.d ? { q: this.smelt.q, p: Math.round(this.smelt.p), d: this.smelt.d } : undefined,
       lore: this.lore || undefined,
+      rp: this.cpChapter || this.cpBlock ? { c: this.cpChapter, b: this.cpBlock } : undefined,
       ex: this.ex.serialize(),
       yard: this.yard.serialize(),
       ship: this.shipPersist(),
@@ -2169,6 +2202,7 @@ export class KingdomRoom {
     this.stepSmelter(dt, T);
     this.yard.step(dt, T);
     this.ship.step(dt, T);
+    this.stepRestartAsk();
     if (this.ship.launch === 2) this.stepNav(dt, T);
     if (this.chapter >= 38) this.ex.step(dt);
     this.depositTempleReserve();
@@ -9166,6 +9200,140 @@ export class KingdomRoom {
    * Глава завершена, коли виконано всі цілі: нагорода (сигнал для менеджера), перехід на наступну главу, нова територія.
    * Кілька глав поспіль, якщо цілі вже виконані (напр. побудовано заздалегідь).
    */
+  // ---------------------------------------------------------------- «Начать заново»
+
+  private cpChapter?: PersistedCheckpoint;
+  private cpBlock?: PersistedCheckpoint;
+  private restartAsk?: { scope: 'c' | 'b'; by: string; until: number };
+
+  private takeCheckpoint(): PersistedCheckpoint {
+    return {
+      n: this.chapter,
+      st: { ...this.stats },
+      ms: this.ex.ms,
+      m: this.ex.mentions,
+      t: this.ex.trial,
+      zn: this.zones.map((z) => [z[0], z[1]] as [number, number]),
+      lore: this.lore,
+    };
+  }
+
+  /** Вошли в новую главу (и, если она первая в блоке, в большую главу): запоминаем, с чего её начинать заново. */
+  private captureCheckpoints() {
+    if (this.chapter > this.campaignEnd) {
+      this.cpChapter = undefined;
+      return;
+    }
+    this.cpChapter = this.takeCheckpoint();
+    const b = this.blockNow();
+    if (b && b.first === this.chapter) this.cpBlock = this.takeCheckpoint();
+  }
+
+  /** Состояние для старых сохранений без точки возврата: счётчики нулевые, вехи заданий этих глав сняты. */
+  private fallbackCheckpoint(first: number, last: number): PersistedCheckpoint {
+    let ms = this.ex.ms;
+    for (let c = first; c <= last; c++) {
+      for (const g of chapterDefOf(this.campaignReg, c)?.goals ?? []) if (g.kind === 'ms') ms &= ~(1 << g.id);
+    }
+    return { n: first, st: {}, ms, m: this.ex.mentions, t: 0, zn: this.zones.map((z) => [z[0], z[1]] as [number, number]), lore: this.lore };
+  }
+
+  /** Можно ли начать главу заново: только текущая, ещё не пройденная. */
+  restartScope(scope: unknown): scope is 'c' | 'b' {
+    return (scope === 'c' || scope === 'b') && this.chapter <= this.campaignEnd;
+  }
+
+  /** `ask c|b` - запрос; `yes|no` - ответ партнёра; `cancel` - отозвать. В коопе при двух игроках онлайн нужно согласие обоих. */
+  restartCmd(uid: string, op: unknown, scope?: unknown): UseResult {
+    const slot = this.slotOf(uid);
+    if (slot < 0) return 'bad';
+    if (op === 'ask') {
+      if (!this.restartScope(scope)) return 'bad';
+      const others = this.players.filter((p) => p.uid !== uid && p.online);
+      if (!others.length) {
+        this.restartNow(scope);
+        return 'ok';
+      }
+      this.restartAsk = { scope, by: uid, until: this.time + RESTART_ASK_MS };
+      this.emit('Rq', scope === 'c' ? 0 : 1, slot);
+      return 'ok';
+    }
+    const a = this.restartAsk;
+    if (!a) return 'bad';
+    if (op === 'cancel' && a.by === uid) {
+      this.restartAsk = undefined;
+      this.emit('Rn', slot);
+      return 'ok';
+    }
+    if ((op === 'yes' || op === 'no') && a.by !== uid) {
+      this.restartAsk = undefined;
+      if (op === 'no') {
+        this.emit('Rn', slot);
+        return 'ok';
+      }
+      if (!this.restartScope(a.scope)) return 'bad';
+      this.restartNow(a.scope);
+      return 'ok';
+    }
+    return 'bad';
+  }
+
+  private stepRestartAsk() {
+    const a = this.restartAsk;
+    if (!a) return;
+    const asker = this.players.find((p) => p.uid === a.by);
+    if (this.time >= a.until || !asker?.online) {
+      this.restartAsk = undefined;
+      this.emit('Rn', -1);
+    }
+  }
+
+  /**
+   * Вернуть сюжет к входу в главу (`c`) или в большую главу (`b`). Трогает только сюжетное состояние: счётчики заданий, вехи экспедиции,
+   * буи, диалоги, зоны, волны и мобов, положение корабля. Постройки, склад, инвентарь, жители, трюм и построенный корабль остаются.
+   * `done` и `rewardees` не меняются, поэтому награды за пройденные главы повторно не выдаются.
+   */
+  private restartNow(scope: 'c' | 'b') {
+    const b = this.blockNow();
+    const first = scope === 'b' && b ? b.first : this.chapter;
+    const cp = (scope === 'b' ? this.cpBlock : this.cpChapter) ?? undefined;
+    const usable = cp && cp.n === first ? cp : undefined;
+    const c = usable ?? this.fallbackCheckpoint(first, this.chapter);
+    const { boss: _boss, ...zero } = ZERO_STATS;
+    this.stats = { ...this.stats, ...zero, ...(usable ? c.st : {}) };
+    this.ex.ms = c.ms;
+    this.ex.mentions = c.m;
+    this.ex.trial = c.t;
+    this.ex.fin = -1;
+    if (usable) {
+      this.zones = INTERIORS.map((d, i) => cleanZone(d, c.zn[i]));
+      if (this.secret.o) this.zones[SECRET.sanctum][0] |= 2;
+      this.lore = c.lore;
+    }
+    this.wolves = [];
+    this.cave = [];
+    this.foeShots = [];
+    this.storyStart.clear();
+    this.storyWave = 0;
+    this.storyMax = 0;
+    this.storyAt = 0;
+    this.releaseHelm();
+    if (this.ship.launch === 2 && (!this.nav.moored || this.nav.docking)) {
+      this.nav.homeNow();
+      this.placeDeckPlayers();
+      this.posDirty = true;
+    }
+    this.restartAsk = undefined;
+    this.setChapter(first);
+    this.cpChapter = { ...c, n: first };
+    if (scope === 'b' && b) this.cpBlock = { ...c, n: first };
+    this.statsDirty = true;
+    this.statsAt = -1e9;
+    this.exDirty = true;
+    this.dirty = true;
+    this.signals.push({ kind: 'restart' });
+  }
+
   private checkChapters() {
     while (this.chapter <= this.campaignEnd) {
       this.latchHaves();
@@ -9193,6 +9361,7 @@ export class KingdomRoom {
       this.statsDirty = true;
       this.statsAt = -1e9;
       this.dirty = true;
+      this.captureCheckpoints();
       this.emit('C', this.chapter, this.life.kills, this.life.resc, this.life.trades, this.life.grown, this.life.waves);
       this.signals.push({ kind: 'chapter', chapter: finished });
     }

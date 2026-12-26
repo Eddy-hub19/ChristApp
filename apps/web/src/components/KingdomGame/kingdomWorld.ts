@@ -867,6 +867,8 @@ export type Note = { kind: "bell"; name: string } | { kind: "died"; slot: number
   | { kind: "dishTaken"; n: number }
   | { kind: "campCook"; recipe: number }
   | { kind: "dialog"; id: number }
+  | { kind: "restartAsk"; scope: "c" | "b"; slot: number }
+  | { kind: "restartNo"; slot: number }
   | { kind: "zoneEnter"; zone: number }
   | { kind: "zoneExit"; zone: number }
   | { kind: "sectionOpen"; zone: number; section: number }
@@ -2912,6 +2914,12 @@ export class KingdomWorld {
       }
       case "S":
         this.setStats((e as number[]).slice(1));
+        break;
+      case "Rq":
+        this.onNote?.({ kind: "restartAsk", scope: e[1] === 1 ? "b" : "c", slot: e[2] as number });
+        break;
+      case "Rn":
+        this.onNote?.({ kind: "restartNo", slot: e[1] as number });
         break;
       case "Dg": {
         const id = e[1] as number;

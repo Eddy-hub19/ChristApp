@@ -81,6 +81,8 @@ export class ShipNav {
   /** Слот рулевого (-1 - штурвал свободен); руль -1..1. */
   helm = -1;
   rudder = 0;
+  /** Корпус упёрся в берег (ход вперёд заблокирован): пока не тронется с места, руль работает и без скорости. */
+  aground = false;
   /** Менялось ли положение с прошлой отправки в снимке. */
   moving = false;
 
@@ -190,6 +192,7 @@ export class ShipNav {
     if (Math.abs(angDiff(this.h, BERTH_H)) > N.dockAng) return 'angle';
     if (this.v > N.dockSpeed) return 'speed';
     this.docking = true;
+    this.aground = false;
     this.dockT = 0;
     this.dockFrom = { x: this.x, y: this.y, h: this.h };
     this.sailWant = false;
@@ -205,6 +208,7 @@ export class ShipNav {
     if (this.gwWant || this.gwK > 0.001) return 'ramp';
     if (!this.host.rampEmpty()) return 'ramp';
     this.moored = false;
+    this.aground = false;
     // паруса убраны: на воду выходят на веслах инерции, поднимать их рулевой будет сам
     this.sailWant = false;
     this.host.touch();
@@ -220,6 +224,7 @@ export class ShipNav {
     this.h = BERTH_H;
     this.v = 0;
     this.w = 0;
+    this.aground = false;
     this.rudder = 0;
     this.helm = -1;
     this.anchorWant = false;
@@ -266,8 +271,9 @@ export class ShipNav {
     const vt = held ? 0 : sailPush;
     if (vt > this.v) this.v = Math.min(vt, this.v + N.accel * dt);
     else this.v = Math.max(vt, this.v - (held ? N.anchorBrake : sailPush > 0 ? N.brake : N.coast) * dt);
-    // руль работает от скорости: стоя на месте корабль не вертится
-    const wt = this.rudder * N.turnMax * Math.min(1, this.v / N.turnRef);
+    // руль работает от скорости, но под парусами и с поднятым якорем есть запас `turnMin`: у стенки, где скорость погашена ударом, корабль всё равно можно развернуть
+    // (раньше при v = 0 поворот был нулевым, а ход вперёд упирался в берег - корабль замирал навсегда)
+    const wt = this.rudder * N.turnMax * Math.max(this.aground && vt > 0 ? N.turnMin : 0, Math.min(1, this.v / N.turnRef));
     this.w = toward(this.w, wt, N.turnAccel * dt);
     if (this.v < 0.05 && Math.abs(this.w) < 0.001) {
       this.v = 0;
@@ -275,21 +281,42 @@ export class ShipNav {
       this.moving = false;
       return;
     }
-    const h = wrap(this.h + this.w * dt);
+    // поворот и ход проверяются раздельно: упёршись носом в берег, корабль всё равно поворачивается и уходит вдоль него
+    let moved = false;
+    let h = this.h;
+    if (Math.abs(this.w) > 0) {
+      const nh = wrap(this.h + this.w * dt);
+      // у берега поворот сдвигает борт в стену: корабль при этом чуть отползает назад вдоль курса, пока поворот не станет свободным
+      let ok = false;
+      for (let k = 0; k <= 8 && !ok; k += 1) {
+        const bx = this.x - Math.cos(this.h) * k * 1.5;
+        const by = this.y - Math.sin(this.h) * k * 1.5;
+        if (this.hullClear(bx, by, nh)) {
+          this.x = bx;
+          this.y = by;
+          ok = true;
+        }
+      }
+      if (ok) {
+        h = nh;
+        moved = true;
+      } else this.w = 0;
+    }
     const x = this.x + Math.cos(h) * this.v * dt;
     const y = this.y + Math.sin(h) * this.v * dt;
-    if (this.hullClear(x, y, h)) {
-      this.x = x;
-      this.y = y;
-      this.h = h;
-      this.moving = true;
-    } else {
-      // берег или причал: корпус встаёт, скорость гасится, поворот отменяется
+    if (this.v > 0 && !this.hullClear(x, y, h)) {
+      // берег или причал: ход вперёд гасится, поворот сохраняется
       if (this.v > 6) this.host.bump();
       this.v = 0;
-      this.w = 0;
-      this.moving = false;
+      this.aground = true;
+    } else if (this.v > 0) {
+      this.x = x;
+      this.y = y;
+      moved = true;
+      if (this.v > 4) this.aground = false;
     }
+    this.h = h;
+    this.moving = moved;
   }
 
   private stepDock(dtMs: number) {

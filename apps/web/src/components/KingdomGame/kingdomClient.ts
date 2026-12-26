@@ -18,6 +18,8 @@ export interface KingdomClientOpts {
   url: string;
   token: string;
   onWelcome: (w: WelcomeMsg, reconnected: boolean) => void;
+  /** Сервер вернул сюжет к началу главы (клиент сейчас переподключится за новым состоянием). */
+  onRestarted?: () => void;
   onSnapshot: (s: SnapshotMsg) => void;
   onPartner: (m: { i: number; name?: string; skin?: number; online: boolean }) => void;
   onReward: (r: { chapter: number; rubies: number; balance: number; secret?: number }) => void;
@@ -86,6 +88,12 @@ export class KingdomClient {
     s.on("r", (m: Parameters<KingdomClientOpts["onReward"]>[0]) => o.onReward(m));
     s.on("cmp", (m: unknown) => o.onCampaign?.(m));
     s.on("ex", (m: { ms: number; m: number }) => o.onExpedition?.(m));
+    // глава начата заново: переподключаемся тем же путём, что и после обрыва, и получаем свежее состояние мира
+    s.on("rs", () => {
+      o.onRestarted?.();
+      s.disconnect();
+      s.connect();
+    });
     s.on("ue", (m: { c?: string; scope?: "bench" }) => o.onUseError?.(m?.c ?? "bad", m?.scope));
     s.on("e", (m: { code?: string; reason?: KingdomClosedReason }) => {
       if (m?.code === "closed") {
@@ -330,6 +338,11 @@ export class KingdomClient {
   /** Управление кораблём: `helm`, `unhelm`, `pass`, `anchor`, `sail`, `dock`, `cast`, `gw` (у части есть аргумент 0/1). Отказ - `ue`. */
   ship(op: string, arg?: number) {
     if (this.socket.connected && this.joined) this.socket.emit("sh", arg === undefined ? [op] : [op, arg]);
+  }
+
+  /** «Начать заново»: `ask` с областью `c` (подглава) или `b` (большая глава); `yes`/`no` - ответ партнёра; `cancel` - отозвать. */
+  restart(op: "ask" | "yes" | "no" | "cancel", scope?: "c" | "b") {
+    if (this.socket.connected && this.joined) this.socket.emit("rt", scope ? [op, scope] : [op]);
   }
 
   /** Игрок увидел уведомление о новом блоке кампании: сервер запоминает (идемпотентно), больше не покажет. */
