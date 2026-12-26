@@ -327,6 +327,12 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   }
 
   /** Автодобыча: включить/выключить (настройка игрока). */
+  /** Статистика глав: спрашивают один раз при открытии карты. */
+  @SubscribeMessage('st')
+  chapterTimes(@ConnectedSocket() c: KingdomSocket) {
+    return { times: this.of(c).chapterStats(c.id) ?? {} };
+  }
+
   @SubscribeMessage('ag')
   autoGather(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     this.of(c).autoGather(c.id, Array.isArray(b) ? b[0] : b);

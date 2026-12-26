@@ -96,6 +96,8 @@ export class KingdomTesterService {
       seed: s.seed,
       players: s.players,
     });
+    // смена сцены не обнуляет общее время тестового королевства
+    state.tt = Math.round(room.totalMs);
     if (!(await manager.replaceState(code, state))) return false;
     this.sceneWeather(room, sc);
     await this.prisma.kingdomTestRoom.updateMany({ where: { id: code }, data: { scenario: { chapter: state.chapter, ...(sc.event ? { event: sc.event } : {}) } } });

@@ -1,4 +1,5 @@
 import { KingdomWeather, type SavedWeather, type WeatherKind } from './kingdom.weather';
+import { chapterStatsOf, cleanDates, cleanRuns, totalPlayOf, type ChapterDates, type ChapterRun, type ChapterStats } from './kingdom.playtime';
 import { SEA, CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
 import { shipLand, FOREST_TRAIL } from './kingdom.map';
@@ -639,11 +640,15 @@ interface Chest {
 }
 
 /** Що пишемо в БД (JSON): лише зміни відносно карти за seed і мінімум про гравців. Вовки не зберігаються. Нові поля - необовʼязкові (формат MVP читається). */
-/** Что показать в карточке: единая логика для живой комнаты и сохранённой строки. */
-export function playInfoOf(o: { play: number; playDone?: number; chapter: number; legacy: boolean; last?: number }): { ms: number | null; done: boolean; partial: boolean } {
-  if (o.playDone !== undefined) return { ms: o.playDone, done: true, partial: o.legacy };
-  if (o.chapter >= (o.last ?? LAST_CHAPTER)) return { ms: null, done: true, partial: true };
-  return { ms: o.play, done: false, partial: o.legacy };
+/** Что показать в карточке: единая логика для живой комнаты и сохранённой строки. `ms: null` - сколько играли, неизвестно. */
+export function playInfoOf(o: { total: number; done: boolean; partial: boolean }): { ms: number | null; done: boolean; partial: boolean } {
+  return { ms: o.total === 0 && o.partial ? null : o.total, done: o.done, partial: o.partial };
+}
+
+/** Часть времени не считалась: королевство старше счётчика или уже гуляло после конца кампании (тогда время не копилось). */
+export function playPartialOf(p: { tt?: number; tp?: boolean; play?: number; chapter: number }, end: number): boolean {
+  if (p.tp) return true;
+  return p.tt === undefined && (typeof p.play !== 'number' || p.chapter > end);
 }
 
 export interface PersistedRoom {
@@ -684,6 +689,12 @@ export interface PersistedRoom {
   pb?: Record<number, number>;
   /** Активное время по главам, мс (для калибровки баланса): глава -> мс. */
   cm?: Record<number, number>;
+  /** Общее время королевства, мс, и признак, что часть прошла до его учёта. Нет в старых сохранениях: считается из счётчиков. */
+  tt?: number;
+  tp?: boolean;
+  /** Даты глав и результаты первого прохождения повторяемых глав (`kingdom.playtime`). */
+  cd?: Record<number, ChapterDates>;
+  cf?: Record<number, ChapterRun>;
   /** Экспедиция (глава 10). Нет в старых сохранениях. */
   ex?: PersistedEx;
   /** Верфь бухты (глава 10): очередь, готовое и склад корабельных материалов. */
@@ -979,8 +990,12 @@ export class KingdomRoom {
   playCur = 0;
   playBlocks: Record<number, number> = {};
   chapterMs: Record<number, number> = {};
-  /** Старое сохранение: время до обновления неизвестно, счёт идёт с момента обновления. */
-  playLegacy = false;
+  /** Общее время за всё существование королевства, мс: не обнуляется ничем, двое онлайн не удваивают. */
+  totalMs = 0;
+  /** Часть времени прошла до того, как её начали считать. */
+  playPartial = false;
+  chapterDates: Record<number, ChapterDates> = {};
+  firstRuns: Record<number, ChapterRun> = {};
   /** Змінились лише позиції/рюкзаки (зберігаємо при вивантаженні, але не раз на 60 с). */
   posDirty = false;
   private events: WorldEvent[] = [];
@@ -1409,10 +1424,15 @@ export class KingdomRoom {
     room.playCur = typeof p.pc === 'number' && Number.isFinite(p.pc) ? Math.max(0, Math.round(p.pc)) : 0;
     for (const [b, ms] of Object.entries(p.pb ?? {})) if (Number.isFinite(ms) && ms >= 0) room.playBlocks[Number(b)] = Math.round(ms);
     for (const [c, ms] of Object.entries(p.cm ?? {})) if (Number.isFinite(ms) && ms >= 0) room.chapterMs[Number(c)] = Math.round(ms);
-    room.playLegacy = typeof p.play !== 'number';
     room.play = typeof p.play === 'number' && Number.isFinite(p.play) ? Math.max(0, Math.round(p.play)) : 0;
     room.playDone = typeof p.playDone === 'number' && Number.isFinite(p.playDone) ? Math.max(0, Math.round(p.playDone)) : undefined;
     room.done = new Set(p.done ?? []);
+    room.totalMs = totalPlayOf(p);
+    room.playPartial = playPartialOf(p, room.campaignEnd);
+    room.chapterDates = cleanDates(p.cd);
+    room.firstRuns = cleanRuns(p.cf);
+    // старое сохранение: текущая глава началась неизвестно когда
+    if (p.tt === undefined && room.totalMs > 0) room.chapterDates[room.chapter] ??= [0, 0];
     room.cpChapter = cleanCheckpoint(p.rp?.c);
     room.cpBlock = cleanCheckpoint(p.rp?.b);
     if (room.done.has(30) && p.templeReserve) {
@@ -1710,6 +1730,10 @@ export class KingdomRoom {
       popIn: Math.max(0, Math.round(this.popAt - this.time)),
       clock: Math.round(this.clock()),
       play: Math.round(this.play),
+      tt: Math.round(this.totalMs),
+      tp: this.playPartial || undefined,
+      cd: Object.keys(this.chapterDates).length ? { ...this.chapterDates } : undefined,
+      cf: Object.keys(this.firstRuns).length ? { ...this.firstRuns } : undefined,
       playDone: this.playDone,
       csu: Object.keys(this.campaignSeen).length ? { ...this.campaignSeen } : undefined,
       pc: this.playCur > 0 ? Math.round(this.playCur) : undefined,
@@ -2154,16 +2178,21 @@ export class KingdomRoom {
     this.posDirty = true;
   }
 
-  /** Время игры для лобби: ms (null - прошло до появления счётчика), готово ли прохождение, неполные ли данные. */
+  /** Общее время для лобби. */
   playInfo(): { ms: number | null; done: boolean; partial: boolean } {
-    const b = this.blockNow();
-    // блок 2 и дальше считается отдельно: время текущего блока или итог последнего завершённого
-    if (b && b.id > 1) {
-      if (this.chapter <= this.campaignEnd) return { ms: Math.round(this.playCur), done: false, partial: false };
-      const done = this.playBlocks[b.id];
-      if (done !== undefined) return { ms: done, done: true, partial: false };
-    }
-    return playInfoOf({ play: this.play, playDone: this.playDone, chapter: this.chapter, legacy: this.playLegacy, last: this.campaignEnd + 1 });
+    return playInfoOf({ total: Math.round(this.totalMs), done: this.chapter > this.campaignEnd, partial: this.playPartial });
+  }
+
+  /** Статистика глав для меню и карты кампании. */
+  chapterStats(): ChapterStats {
+    return chapterStatsOf({ cm: this.chapterMs, cd: this.chapterDates, cf: this.firstRuns });
+  }
+
+  /** Главу проходят повторно: первый результат откладываем, текущий считаем с нуля. */
+  private archiveRun(ch: number) {
+    this.firstRuns[ch] ??= [Math.round(this.chapterMs[ch] ?? 0), this.chapterDates[ch]?.[0] ?? 0, this.chapterDates[ch]?.[1] ?? 0];
+    delete this.chapterMs[ch];
+    delete this.chapterDates[ch];
   }
 
   get onlineCount(): number {
@@ -2196,14 +2225,17 @@ export class KingdomRoom {
     // пока в комнате никого нет, время стоит: таймеры спасения, превращения и осады не идут
     if (!this.players.some((p) => p.online)) return;
     this.time += dt;
+    // общее время идёт всегда, в том числе на свободной прогулке после кампании
+    const total = this.totalMs;
+    this.totalMs += dt;
+    // сохранить при выгрузке и остановке сервера; раз в минуту игры - в обычное автосохранение
+    this.posDirty = true;
+    if (Math.floor(total / 60000) !== Math.floor(this.totalMs / 60000)) this.dirty = true;
     if (this.chapter <= this.campaignEnd) {
+      this.chapterDates[this.chapter] ??= [this.chapterMs[this.chapter] ? 0 : this.wallNow(), 0];
       this.chapterMs[this.chapter] = (this.chapterMs[this.chapter] ?? 0) + dt;
-      const before = this.chapter > CHAPTERS.length ? this.playCur : this.play;
       if (this.chapter > CHAPTERS.length) this.playCur += dt;
       else if (this.playDone === undefined) this.play += dt;
-      const after = this.chapter > CHAPTERS.length ? this.playCur : this.play;
-      // раз в минуту игры помечаем комнату изменённой, чтобы время ушло в обычное автосохранение
-      if (Math.floor(before / 60000) !== Math.floor(after / 60000)) this.dirty = true;
     }
     this.tick++;
     const T = this.time;
@@ -9514,6 +9546,8 @@ export class KingdomRoom {
       this.posDirty = true;
     }
     this.restartAsk = undefined;
+    // главы большой главы, уже пройденные до перезапуска, пойдут повторно
+    for (let c = first; c < this.chapter; c++) this.archiveRun(c);
     this.setChapter(first);
     this.cpChapter = { ...c, n: first };
     if (scope === 'b' && b) this.cpBlock = { ...c, n: first };
@@ -9533,6 +9567,7 @@ export class KingdomRoom {
       const finished = this.chapter;
       if (finished === 15) this.finishRaid(this.time);
       this.done.add(finished);
+      this.chapterDates[finished] = [this.chapterDates[finished]?.[0] ?? 0, this.wallNow()];
       const fb = blockOf(this.campaignReg, finished);
       if (fb && fb.id > 1 && finished === fb.last) {
         // конец блока 2+: фиксируем время блока, следующий блок считает с нуля

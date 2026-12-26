@@ -68,6 +68,7 @@ import { hushParrot, speakParrot, unlockParrotVoice } from "./kingdomParrotVoice
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
 import KingdomPanel, { RES_EMOJI } from "./KingdomPanel";
+import type { ChapterTimes } from "./campaign/campaignTimes";
 import KingdomCampaignMap from "./campaign/KingdomCampaignMap";
 import { DEFAULT_VIEW, chapterDefOf, parseCampaignView, useBlockAssets, viewForEnd, type CampaignView } from "./campaign/campaignBlocks";
 import { arcBig, arcKey, arcOf, arcsDone, arcsTotal, endsBigArc, subLabel, subsTotal } from "./campaign/campaignArcs";
@@ -326,6 +327,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [menu, setMenu] = useState<string | null>(null);
   const [chapterRoom, setChapterRoom] = useState<string>("");
   const [mapSnap, setMapSnap] = useState<CampaignSnapshot | null>(null);
+  const [mapTimes, setMapTimes] = useState<ChapterTimes>({});
   const [mapSkins, setMapSkins] = useState<{ me: number; partner: number | null }>({ me: 0, partner: null });
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -1742,6 +1744,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         setMapSkins({ me: w?.me?.skin ?? skin, partner: other ? other.skin : null });
         setMapSnap(w ? snapshotOfWorld(w) : null);
         setScreen("chapters");
+        void clientRef.current?.chapterTimes().then((v) => v && setMapTimes(v));
       }
     };
     return (
@@ -1844,6 +1847,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     setMapSkins({ me: w?.me?.skin ?? skin, partner: other ? other.skin : null });
     setMapSnap(w ? snapshotOfWorld(w) : null);
     setScreen("chapters");
+    // один запрос при открытии: пока карта открыта, время не обновляется
+    if (phase === "playing") void clientRef.current?.chapterTimes().then((v) => v && setMapTimes(v));
   };
   const atLimit = !!list && list.rooms.length >= list.limit;
 
@@ -1851,7 +1856,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     if (pl.ms === null) return t("lobby.finishedUnknown");
     const min = Math.floor(pl.ms / 60000);
     const time = min >= 60 ? t("lobby.durationHM", { h: Math.floor(min / 60), m: min % 60 }) : t("lobby.durationM", { m: min });
-    if (pl.done) return t(pl.partial ? "lobby.finishedInSince" : "lobby.finishedIn", { time });
     return t(pl.partial ? "lobby.playTimeSince" : "lobby.playTime", { time });
   };
 
@@ -2160,6 +2164,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         goalProgress={playing ? hud.goals : null}
         snapshot={playing ? mapSnap : (chaptersRoom?.map ?? null)}
         goalLabel={goalLabel}
+        times={playing ? mapTimes : chaptersRoom?.times}
         seenKey={(playing ? roomCode : chaptersRoom?.code) ? `kingdom.mapseen.${playing ? roomCode : chaptersRoom?.code}` : undefined}
         rooms={playing ? undefined : list?.rooms}
         roomCode={chaptersRoom?.code}

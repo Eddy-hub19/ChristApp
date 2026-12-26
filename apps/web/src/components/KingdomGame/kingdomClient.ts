@@ -1,3 +1,4 @@
+import type { ChapterTimes } from "./campaign/campaignTimes";
 import createSocket from "socket.io-client";
 import { getSocketPath } from "@/lib/apiBase";
 import type { SnapshotMsg, WelcomeMsg } from "./kingdomWorld";
@@ -156,6 +157,18 @@ export class KingdomClient {
       const timer = setTimeout(() => finish(null), 8000);
       if (op !== "info") this.testPending.add(reloaded);
       this.socket.emit("tt", [op, arg], finish);
+    });
+  }
+
+  /** Время и даты глав текущей комнаты. */
+  chapterTimes(): Promise<ChapterTimes | null> {
+    if (!this.socket.connected || !this.joined) return Promise.resolve(null);
+    return new Promise((res) => {
+      const timer = setTimeout(() => res(null), 8000);
+      this.socket.emit("st", (r: { times: ChapterTimes }) => {
+        clearTimeout(timer);
+        res(r.times);
+      });
     });
   }
 

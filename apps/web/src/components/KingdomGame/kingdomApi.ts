@@ -1,3 +1,4 @@
+import type { ChapterTimes } from "./campaign/campaignTimes";
 import { getHttpApiBase } from "@/lib/apiBase";
 import { apiFetch } from "@/lib/apiFetch";
 import { getAuthToken } from "@/lib/auth";
@@ -26,6 +27,7 @@ export interface KingdomListItem {
   pending: { action: "delete" | "reset"; by: "me" | "partner" } | null;
   /** Время игры/прохождения: ms (null - неизвестно), done - пройдено, partial - счёт с момента обновления. */
   play?: { ms: number | null; done: boolean; partial: boolean };
+  times?: ChapterTimes;
   /** Сводка сохранения для карты глав: здания и уровни, жители, противники, награды (нет у старых ответов). */
   map?: CampaignSnapshot;
 }

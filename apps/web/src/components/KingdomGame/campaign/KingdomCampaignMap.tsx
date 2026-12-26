@@ -11,12 +11,14 @@ import { centerOn, fitZoom, MAX_ZOOM, minZoomFor, startZoomFor, toScreen, type C
 import { cameraOf, CHAPTER_PLACES, iso, MAP_NODES, placeOf, sceneBounds, WORLD_BOUNDS, type Pt, type SceneId } from "./campaignConfig";
 import { siteLevels, type CampaignSnapshot } from "./campaignData";
 import { BUILD_KINDS, secretKeyCount, secretNodeState, campaignFinished, nodeState, normChapter, WIN_KINDS, type NodeState } from "./campaignProgress";
-import { arcKey, arcChapters, arcDoneCount, arcOf, arcSize, arcState, arcsDone, arcsTotal, subLabel, subsDone, subsTotal, visibleArcs, type Arc } from "./campaignArcs";
+import { arcBig, arcKey, arcChapters, arcDoneCount, arcOf, arcSize, arcState, arcsDone, arcsTotal, subLabel, subsDone, subsTotal, visibleArcs, type Arc } from "./campaignArcs";
 import { chapterDefOf, nodeOfChapter, useBlockAssets, DEFAULT_VIEW, type CampaignView } from "./campaignBlocks";
 import { pointAlong, routeBetween } from "./campaignRoute";
 import { seedOf } from "./campaignScene";
 import { CampaignWorldRenderer } from "./campaignWorldRenderer";
 import { useCampaignCamera } from "./useCampaignCamera";
+import KingdomChapterTime, { useDuration } from "./KingdomChapterTime";
+import { arcRun, type ChapterTimes } from "./campaignTimes";
 import styles from "./KingdomCampaignMap.module.scss";
 
 export interface CampaignRoom {
@@ -42,6 +44,8 @@ export interface CampaignMapProps {
   /** Настоящее сохранение королевства: здания и уровни, жители, противники, награды. Нет у очень старых ответов сервера. */
   snapshot?: CampaignSnapshot | null;
   goalLabel: (g: GoalDef) => string;
+  /** Время и даты глав с сервера. */
+  times?: ChapterTimes;
   /** Ключ localStorage для анимации «глава пройдена → дорога золотится, туман рассеивается». */
   seenKey?: string;
   /** Список королевств для компактного выбора (из лобби, если их несколько). */
@@ -101,7 +105,8 @@ function sceneCamera(v: View, scene: SceneId): Camera {
 const isFreedGoal = (g: GoalDef) => g.kind === "curefree" || (g.kind === "stat" && (g.key === "freed" || g.key === "homed"));
 
 export default function KingdomCampaignMap(props: CampaignMapProps) {
-  const { current, campaign = DEFAULT_VIEW, mode, partnerName, mySkin, partnerSkin, goalProgress, snapshot, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, initialScene, onRestart, onContinue, onClose } = props;
+  const { current, campaign = DEFAULT_VIEW, mode, partnerName, mySkin, partnerSkin, goalProgress, snapshot, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, initialScene, onRestart, onContinue, onClose, times = {} } = props;
+  const duration = useDuration();
   const t = useTranslations("kingdom");
   const reduced = usePrefersReducedMotion();
   const end = campaign.end;
@@ -522,6 +527,10 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     }
     const dn = arcDoneCount(a, shown, end);
     const size = arcSize(a);
+    // большая глава на двух территориях («10» и «10.1») считается целиком
+    const whole = arcs.filter((x) => arcBig(x) === arcBig(a)).flatMap(arcChapters);
+    const total = arcRun(times, whole, "f", cur);
+    const again = arcRun(times, whole, "a", cur);
     return (
       <div className={styles.sheetBody}>
         <p className={styles.desc}>{t(`chapters.arcs.${arcKey(a)}.desc`)}</p>
@@ -531,6 +540,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
             <span style={{ width: `${(100 * dn) / size}%` }} />
           </span>
         </div>
+        <KingdomChapterTime first={total?.run} again={again?.run} partial={total?.partial ?? dn > 0} />
         {st === "current" && onRestart ? (
           <div className={styles.restartRow}>
             <button type="button" className={styles.restartBtn} onClick={() => onRestart("c")}>
@@ -556,9 +566,15 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
                     <span className={styles.subNum}>{subLabel(c)}</span>{" "}
                     {cs === "locked" ? t("chapters.map.subN", { n: subLabel(c) }) : t(`chapters.list.${c}.title`)}
                   </span>
+                  {times[c] ? <small className={styles.subTime}>{duration((times[c].a ?? times[c].f)[0])}</small> : null}
                   <small className={styles[`st_${cs}`]}>{cs === "done" ? t("chapters.map.status.done") : cs === "current" ? t("chapters.map.status.current") : t("chapters.map.status.closed")}</small>
                 </button>
-                {sub === c ? panel(c) : null}
+                {sub === c ? (
+                  <>
+                    <KingdomChapterTime first={times[c]?.f} again={times[c]?.a} />
+                    {panel(c)}
+                  </>
+                ) : null}
               </li>
             );
           })}

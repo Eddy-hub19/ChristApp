@@ -1,7 +1,8 @@
 import { PRODUCTION_CAMPAIGN, chapterDefOf, endForSaved, type CampaignRegistry } from './kingdom.campaign';
 import { previewAllowed, previewUsersFromEnv } from './kingdom.preview';
 import { CHAPTERS, KINGDOM, SECRET, TEMPLE, type KingdomMode } from './kingdom.config';
-import { KingdomRoom, playInfoOf, type PersistedRoom, type UseResult } from './kingdom.room';
+import { carryPlay, chapterStatsOf, totalPlayOf, type ChapterStats } from './kingdom.playtime';
+import { KingdomRoom, playInfoOf, playPartialOf, type PersistedRoom, type UseResult } from './kingdom.room';
 import { sanitizeVoiceSignal, voiceIceServers } from './kingdom.voice';
 import type { KingdomRow, KingdomStore, PendingAction } from './kingdom.store';
 import { interiorAt } from './kingdom.interior';
@@ -34,6 +35,8 @@ export interface KingdomListItem {
   pending: null | { action: PendingAction; by: 'me' | 'partner' };
   /** Время игры/прохождения: ms (null - неизвестно), done - пройдено, partial - счёт с момента обновления. */
   play: { ms: number | null; done: boolean; partial: boolean };
+  /** Статистика глав. */
+  times: ChapterStats;
   /** Сводка для карты глав (из сохранения, без загрузки комнаты). Нет у королевств с повреждённым сохранением. */
   map?: MapSummary;
 }
@@ -444,6 +447,11 @@ export class KingdomManager {
   }
 
   /** «Начать заново»: `ask c|b`, `yes`, `no`, `cancel`. */
+  /** Статистика глав комнаты этого соединения (для карты глав, по запросу). */
+  chapterStats(connKey: string): ChapterStats | null {
+    return this.byConn.get(connKey)?.live.room.chapterStats() ?? null;
+  }
+
   restart(connKey: string, op: unknown, scope: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.restartCmd(c.uid, op, scope) : 'bad';
@@ -568,7 +576,8 @@ export class KingdomManager {
           partner: pid ? await this.d.nameOf(pid).catch(() => null) : null,
           updatedAt: r.updatedAt ?? 0,
           pending: r.pendingAction ? { action: r.pendingAction, by: r.pendingBy === userId ? 'me' : 'partner' } : null,
-          play: this.rooms.get(r.id)?.room.playInfo() ?? playInfoOf({ play: r.state?.play ?? 0, playDone: r.state?.playDone, chapter: r.chapter, legacy: typeof r.state?.play !== 'number', last: end + 1 }),
+          play: live?.playInfo() ?? playInfoOf({ total: r.state ? totalPlayOf(r.state) : 0, done: r.chapter > end, partial: r.state ? playPartialOf(r.state, end) : false }),
+          times: live?.chapterStats() ?? chapterStatsOf(r.state ?? {}),
           map: mapSummary(r.state, userId),
         };
       }),
@@ -703,8 +712,11 @@ export class KingdomManager {
       await this.evict(row.id, 'deleted');
       await this.d.store.remove(row.id);
     } else {
+      // время живой комнаты берём до выгрузки: сброс её не сохраняет
+      const old = await this.snapshotOf(row.id);
       await this.evict(row.id, 'reset');
-      await this.d.store.reset(row.id, new KingdomRoom(row.seed, this.rand, row.mode).serialize());
+      const fresh = new KingdomRoom(row.seed, this.rand, row.mode).serialize();
+      await this.d.store.reset(row.id, old ? carryPlay(old, fresh) : fresh);
     }
   }
 

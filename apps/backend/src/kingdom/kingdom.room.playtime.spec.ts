@@ -1,5 +1,6 @@
 import { KINGDOM } from './kingdom.config';
-import { KingdomRoom, playInfoOf } from './kingdom.room';
+import { carryPlay } from './kingdom.playtime';
+import { KingdomRoom } from './kingdom.room';
 
 const DT = 1000 / KINGDOM.tickHz;
 const run = (r: KingdomRoom, ms: number) => {
@@ -46,7 +47,8 @@ describe('kingdom playtime', () => {
     expect(s.play).toBeGreaterThan(60_000);
     const r2 = KingdomRoom.restore(s);
     expect(r2.play).toBe(s.play);
-    expect(r2.playLegacy).toBe(false);
+    expect(r2.playPartial).toBe(false);
+    expect(r2.totalMs).toBe(s.tt);
     r2.setOnline('a', true);
     run(r2, 5000);
     expect(r2.play).toBeGreaterThan(s.play! + 4900);
@@ -65,17 +67,72 @@ describe('kingdom playtime', () => {
     expect(s.playDone).toBe(Math.round(at));
     const r2 = KingdomRoom.restore(s);
     expect(r2.playDone).toBe(Math.round(at));
-    expect(r2.playInfo()).toEqual({ ms: Math.round(at), done: true, partial: false });
+    // в лобби - общее время: после конца кампании прогулка по миру тоже считается
+    expect(r2.playInfo()).toEqual({ ms: s.tt, done: true, partial: false });
+    expect(s.tt).toBeGreaterThan(39_900);
   });
 
   it('старое сохранение: счёт с обновления, время до него не выдумывается', () => {
-    const r = mk();
-    const s = r.serialize();
+    const s = mk().serialize();
+    delete s.tt;
     delete s.play;
-    delete s.playDone;
     const old = KingdomRoom.restore(s);
-    expect(old.playLegacy).toBe(true);
-    expect(old.playInfo()).toEqual({ ms: 0, done: false, partial: true });
-    expect(playInfoOf({ play: 0, chapter: 99, legacy: true })).toEqual({ ms: null, done: true, partial: true });
+    expect(old.playInfo()).toEqual({ ms: null, done: false, partial: true });
+    old.setOnline('a', true);
+    run(old, 3000);
+    expect(KingdomRoom.restore(old.serialize()).playInfo()).toMatchObject({ partial: true, ms: old.playInfo().ms });
+  });
+
+  it('общее время восстанавливается из прежних счётчиков всех блоков', () => {
+    const s = { ...mk().serialize(), chapter: 42, play: 5_000, playDone: 5_000, pb: { 2: 7_000 }, pc: 900, cm: { 1: 100 } };
+    delete s.tt;
+    const r = KingdomRoom.restore(s);
+    expect(r.playInfo()).toEqual({ ms: 12_900, done: false, partial: false });
+    // начало идущей главы неизвестно и не придумывается
+    expect(r.chapterStats()[42]).toBeUndefined();
+    r.setOnline('a', true);
+    run(r, 1000);
+    expect(r.chapterStats()[42].f[1]).toBe(0);
+  });
+
+  it('переход между главами не сбрасывает общее время; у главы есть время и даты', () => {
+    let now = 1_000_000;
+    const r = new KingdomRoom(77, () => 0.3, 'solo', { now: () => now });
+    r.addPlayer('a', 'A', 0);
+    r.setOnline('a', true);
+    run(r, 2000);
+    now = 2_000_000;
+    (r as any).latchHaves = () => {};
+    let calls = 0;
+    (r as any).goalHave = () => (calls++ < 1 ? 1e9 : -1);
+    (r as any).goalNeed = () => 0;
+    const done = r.chapter;
+    (r as any).checkChapters();
+    run(r, 1000);
+    expect(r.chapter).toBeGreaterThan(done);
+    expect(r.totalMs).toBeGreaterThan(2900);
+    const st = r.chapterStats();
+    expect(st[done].f[0]).toBeGreaterThan(1900);
+    expect(st[done].f.slice(1)).toEqual([1_000_000, 2_000_000]);
+    expect(st[r.chapter].f[1]).toBe(2_000_000);
+  });
+
+  it('перезапуск главы и новый старт королевства не обнуляют время; повтор хранится отдельно', () => {
+    const r = mk(false);
+    r.setOnline('a', true);
+    run(r, 2000);
+    (r as any).restartNow('c');
+    expect(r.totalMs).toBeGreaterThan(1900);
+    expect(r.chapterStats()[1].f[0]).toBeGreaterThan(1900);
+
+    const old = { ...r.serialize(), chapter: 2, done: [1], cm: { 1: 500, 2: 300 }, cd: { 1: [10, 20], 2: [20, 0] } as Record<number, [number, number]> };
+    const next = KingdomRoom.restore(carryPlay(old, new KingdomRoom(77, () => 0.3, 'solo').serialize()));
+    expect(next.totalMs).toBe(old.tt);
+    expect(next.chapterStats()).toEqual({ 1: { f: [500, 10, 20] }, 2: { f: [300, 20, 0] } });
+    next.addPlayer('a', 'A', 0);
+    next.setOnline('a', true);
+    run(next, 1000);
+    expect(next.chapterStats()[1].f).toEqual([500, 10, 20]);
+    expect(next.chapterStats()[1].a![0]).toBeGreaterThan(900);
   });
 });
