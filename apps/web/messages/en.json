@@ -6813,6 +6813,96 @@
           "8": "Lanterns and flag"
         }
       }
+    },
+    "crew": {
+      "who": {
+        "bosun": "Bosun",
+        "boy": "Cabin boy",
+        "cook": "Cook",
+        "parrot": "Parrot"
+      },
+      "lines": {
+        "cast": {
+          "0": "Lines are off. Captain, take us out to open water.",
+          "1": "What is out there, past the horizon?",
+          "2": "We shall see. No chart reaches that far."
+        },
+        "bay": {
+          "0": "The shore is out of sight. I counted the stores twice, just in case.",
+          "1": "Squawk! Open sea! And a biscuit for the parrot?"
+        },
+        "clouds": {
+          "0": "Bosun, why are the gulls flying back?",
+          "1": "Less talk. Go check the barrels are lashed tight."
+        },
+        "wind": {
+          "0": "The wind is shifting. Everyone stay close to the deck.",
+          "1": "My wings itch. No good will come of it!"
+        },
+        "storm": {
+          "0": "Storm! To your stations! Plug the leaks, drop the sail, lash the cargo!"
+        },
+        "leak": {
+          "0": "Water in the hold! Whoever is free, plug it!"
+        },
+        "sail": {
+          "0": "The sail! Get it down before the mast goes!"
+        },
+        "reef": {
+          "0": "Rocks ahead!",
+          "1": "Everyone hold on!"
+        },
+        "point0": {
+          "0": "Squawk… Are you hurt? Looks like it is just us. We have to search."
+        },
+        "point2": {
+          "0": "Tracks! Fresh ones! Some of ours went towards the palms."
+        },
+        "point5": {
+          "0": "Captain! You are alive! I thought the sea would give nobody back.",
+          "1": "My leg is no use to anyone, and we are nearly out of water.",
+          "2": "Something roars behind the rocks. A waterfall, maybe?"
+        },
+        "point6": {
+          "0": "Water! Real fresh water!",
+          "1": "Drink up. I will take a look: what is that tower over there?"
+        },
+        "point8": {
+          "0": "Cold air from that cave. Something was scraping in there last night. Go carefully."
+        },
+        "point12": {
+          "0": "Someone counted the tides here. He lived here, waiting to be found."
+        },
+        "point14": {
+          "0": "A lighthouse lens! If we light it, they will see us!",
+          "1": "They will. But the way to the tower crosses the lagoon, and it is restless there."
+        },
+        "point15": {
+          "0": "Squawk! It moves! The whole nest is moving!",
+          "1": "Stick together and keep clear of the claws!"
+        },
+        "point16": {
+          "0": "Now that is a pearl. Shame you cannot eat it."
+        },
+        "point20": {
+          "0": "It is lit! It is lit! They can see us now!",
+          "1": "They see us, but not the reefs. We have to mark the passage."
+        },
+        "point24": {
+          "0": "Four fires. Any helmsman can find the way in now."
+        },
+        "point25": {
+          "0": "They are coming for the light! Everyone who can stand, to the post!"
+        },
+        "point26": {
+          "0": "Dawn… We held out.",
+          "1": "And I never slept a wink!"
+        },
+        "point28": {
+          "0": "Sails! I can see sails!",
+          "1": "Well, Captain. Home?"
+        }
+      }
     }
   },
   "promoRedeem": {

@@ -105,10 +105,24 @@ describe('глава 11: шторм и работы на острове', () => 
     room['nav'].moored = false;
     room.step(tick);
     expect(room.ex.has(ISLE.storm)).toBe(false);
-    for (let i = 0; i < 900 && !room.ex.has(ISLE.storm); i++) {
-      room['nav'].moored = false;
+    const nav = room['nav'];
+    // стоящий корабль шторм не настигает
+    for (let i = 0; i < 900; i++) {
+      nav.moored = false;
       room.step(tick);
     }
+    expect(room['storm']).toBeNull();
+    // свой ход за бухтой: только после перехода начинается шторм
+    let calm = 0;
+    for (let i = 0; i < 3000 && !room.ex.has(ISLE.storm); i++) {
+      nav.moored = false;
+      nav.x = -600;
+      nav.y = 4200;
+      nav.v = 60;
+      room.step(tick);
+      if (!room['storm'] && !room.ex.has(ISLE.storm)) calm += tick;
+    }
+    expect(calm).toBeGreaterThan(25_000);
     expect(room.ex.has(ISLE.storm)).toBe(true);
     room.step(tick);
     expect(interiorAt(room.players[0].x, room.players[0].y)).toBe(4);

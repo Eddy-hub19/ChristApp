@@ -736,6 +736,8 @@ export interface IsleHud {
   section: number;
   /** Готовность начатой работы в этой точке, % (null - работа не начата). */
   work: number | null;
+  /** Пройденная часть перехода по морю перед штормом, % (null - не в переходе). */
+  sea: number | null;
 }
 
 export interface IsleFox {
@@ -1046,6 +1048,12 @@ export class KingdomWorld {
   /** Глава 11: начатые работы на острове (точка -> %) и шторм на палубе. */
   isleWork = new Map<number, number>();
   storm: StormView | null = null;
+  private passage: { pct: number; at: number } | null = null;
+
+  /** Переход перед штормом: сервер шлёт его раз в полсекунды, молчание - переход закончился. */
+  seaProgress(): number | null {
+    return this.passage && !this.storm && performance.now() - this.passage.at < 2000 ? this.passage.pct : null;
+  }
   /** Состояние интерьерных зон (маски открытых участков и осмотренных точек), пещерные противники шахты, момент последнего перехода (для затемнения экрана). */
   zones: ZoneState[] = freshZones();
   caveMobs = new Map<number, CaveMobView>();
@@ -2692,12 +2700,14 @@ export class KingdomWorld {
     if (this.storm) {
       const pos = me.deck ? [me.lv, me.lu] : null;
       const tasks = this.storm.tasks.map((t) => ({ ...t, near: !!pos && Math.hypot(pos[0] - STORM_SPOTS[t.spot][0], pos[1] - STORM_SPOTS[t.spot][1]) <= STORM_REACH }));
-      return { storm: { ...this.storm, tasks }, goal: null, section: 0, work: null };
+      return { storm: { ...this.storm, tasks }, goal: null, section: 0, work: null, sea: null };
     }
+    const sea = this.seaProgress();
+    if (sea !== null) return { storm: null, goal: null, section: 0, work: null, sea };
     if (this.myZone !== ISLE.zone) return null;
     const goal = isleGoal(this.chapter, this.zones[ISLE.zone]?.[1] ?? 0);
     if (!goal) return null;
-    return { storm: null, goal: goal.id, section: goal.section, work: this.isleWork.get(goal.id) ?? null };
+    return { storm: null, goal: goal.id, section: goal.section, work: this.isleWork.get(goal.id) ?? null, sea: null };
   }
 
   /** Участок зоны, где стоит своя овечка (-1 - нигде). */
@@ -3623,8 +3633,13 @@ export class KingdomWorld {
         if (e[1] === ISLE.zone) this.isleWork.set(e[2] as number, e[3] as number);
         break;
       }
+      case "Vg": {
+        this.passage = { pct: e[1] as number, at: performance.now() };
+        break;
+      }
       case "Wx": {
         this.storm = decodeStorm(e as number[]);
+        this.passage = null;
         break;
       }
       case "Zo": {

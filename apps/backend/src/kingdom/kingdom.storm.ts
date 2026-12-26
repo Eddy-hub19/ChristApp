@@ -44,6 +44,34 @@ export interface StormTask {
   by: Set<number>;
 }
 
+/**
+ * Переход перед штормом: сначала игроки сами ведут корабль по открытому морю. Считается только путь под ходом за пределами бухты,
+ * поэтому шторм не начинается сразу после отплытия и не приходит, пока корабль стоит.
+ */
+export const PASSAGE = {
+  /** Сколько пройти за бухтой, ед. мира (под парусом это чуть больше полминуты). */
+  distance: 2000,
+  /** Медленнее этого корабль считается стоящим, ед./с. */
+  minSpeed: 6,
+} as const;
+
+export class Passage {
+  sailed = 0;
+
+  step(dt: number, speed: number, inBay: boolean) {
+    if (!inBay && Math.abs(speed) >= PASSAGE.minSpeed) this.sailed += (Math.abs(speed) * dt) / 1000;
+  }
+
+  /** Пройденная часть пути, 0..100. */
+  get pct(): number {
+    return Math.min(100, Math.floor((this.sailed / PASSAGE.distance) * 100));
+  }
+
+  get ready(): boolean {
+    return this.sailed >= PASSAGE.distance;
+  }
+}
+
 export class Storm {
   t = 0;
   flood = 0;

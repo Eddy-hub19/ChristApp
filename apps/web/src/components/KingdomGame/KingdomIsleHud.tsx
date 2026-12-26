@@ -1,12 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import KingdomCrewTalk from "./KingdomCrewTalk";
 import { STORM_KINDS, STORM_REEF_MS, stormWhere } from "./kingdomStorm";
 import type { IsleHud } from "./kingdomWorld";
 import styles from "./KingdomIsleHud.module.scss";
 
-/** Глава 11: шторм на палубе, карточка «что делать» на острове и подпись к найденному. */
-export default function KingdomIsleHud({ info, story, onTask }: { info: IsleHud | null; story: number | null; onTask: (id: number) => void }) {
+/** Глава 11: шторм на палубе, карточка «что делать» на острове, подпись к найденному и реплики команды. */
+export default function KingdomIsleHud({ info, story, parrot, onParrot, onTask }: { info: IsleHud | null; story: number | null; parrot: boolean; onParrot: (text: string) => void; onTask: (id: number) => void }) {
   const t = useTranslations("kingdom");
   const storm = info?.storm ?? null;
   return (
@@ -45,6 +46,7 @@ export default function KingdomIsleHud({ info, story, onTask }: { info: IsleHud 
           {info.work !== null ? <p className={styles.work}>{t("storm.work", { n: info.work })}</p> : null}
         </div>
       ) : null}
+      <KingdomCrewTalk scene={{ sea: info?.sea ?? null, storm, point: story }} parrot={parrot} onParrot={onParrot} />
       {story !== null && !storm ? <p className={styles.story}>{t(`interior.isle.point${story}`)}</p> : null}
     </>
   );

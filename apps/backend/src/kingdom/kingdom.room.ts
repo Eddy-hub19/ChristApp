@@ -8,7 +8,7 @@ import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from '.
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
 import { SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
-import { Storm, STORM } from './kingdom.storm';
+import { Passage, Storm, STORM } from './kingdom.storm';
 import { PRODUCTION_CAMPAIGN, availableEnd, blockOf, campaignView, chapterDefOf, endForSaved, reachedUnpublished, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
 import { BAY, BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
@@ -2411,6 +2411,26 @@ export class KingdomRoom {
   /** Шторм главы 11: идёт, пока корабль в море; вернулись к причалу - начнётся заново в следующий выход. */
   private storm: Storm | null = null;
   private stormAt = 0;
+  private passage: Passage | null = null;
+  /** Сцена тестировщика «начало шторма»: переход уже пройден. */
+  private passageSkip = false;
+
+  testOpenSea() {
+    this.passageSkip = true;
+  }
+
+  /** Путь по открытому морю до шторма; клиенту - пройденная часть, по ней говорит экипаж и портится погода. */
+  private stepPassage(dt: number): boolean {
+    this.passage ??= new Passage();
+    this.passage.step(dt, this.nav.v, insideRects(this.nav.x, this.nav.y, [BAY.basin]));
+    if (this.passage.ready) return true;
+    this.stormAt += dt;
+    if (this.stormAt >= 500) {
+      this.stormAt = 0;
+      this.emit('Vg', this.passage.pct);
+    }
+    return false;
+  }
 
   private stepStorm(dt: number) {
     const due = this.chapter >= ISLE.first && this.chapter <= ISLE.last && !this.nav.moored && !this.nav.docking && !this.ex.has(ISLE.storm);
@@ -2419,9 +2439,12 @@ export class KingdomRoom {
         this.storm = null;
         this.emit('Wx', -1);
       }
+      this.passage = null;
       return;
     }
     if (!this.players.some((p) => p.online)) return;
+    if (!this.storm && !this.passageSkip && !this.stepPassage(dt)) return;
+    this.passageSkip = false;
     this.storm ??= new Storm(this.solo);
     const result = this.storm.step(dt, (slot, spot) => {
       const p = this.players[slot];

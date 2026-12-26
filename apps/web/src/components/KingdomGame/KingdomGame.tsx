@@ -43,6 +43,7 @@ import { captureCanvas, readTester, storeTester } from "./kingdomBugs";
 import { fetchTester, type TesterState } from "./kingdomTester";
 import KingdomTesterLobby from "./KingdomTesterLobby";
 import KingdomIsleHud from "./KingdomIsleHud";
+import { IsleSound, isleScene } from "./kingdomIsleSound";
 import type { IsleHud } from "./kingdomWorld";
 import KingdomTesterPanel from "./KingdomTesterPanel";
 import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, storeGraphics, type GraphicsMode } from "./kingdomGraphics";
@@ -1121,6 +1122,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     fit();
     window.addEventListener("resize", fit);
     const ambience = new KingdomAmbience();
+    const isleSound = new IsleSound();
     const weatherSound = new WeatherSound();
     const campSound = new CampSound();
     const mountainSound = new MountainSound();
@@ -1155,6 +1157,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (now - lastAudio >= 80) {
         lastAudio = now;
         ambience.update(w, now);
+        isleSound.update(isleScene(w), now);
         weatherSound.update(w, now);
         campSound.update(w, now);
         mountainSound.update(w, now);
@@ -1212,6 +1215,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisible);
       ambience.dispose();
+      isleSound.dispose();
       weatherSound.dispose();
       campSound.dispose();
       mountainSound.dispose();
@@ -1314,6 +1318,15 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     speakParrot(text, locale, partner !== undefined);
     if (partner === undefined) clientRef.current?.parrot(encodeHint(hint));
   }, [t, locale]);
+  // реплика попугая в сцене главы: тот же пузырь и голос, что у подсказок
+  const parrotQuip = useCallback((text: string) => {
+    const w = worldRef.current;
+    if (!w) return;
+    setParrotLine({ text, id: ++parrotId.current });
+    rendererRef.current?.parrotTalk(w, performance.now() + Math.min(6000, 1200 + text.length * 55), w.you);
+    playSfx("squawk");
+    speakParrot(text, locale, false);
+  }, [locale]);
   const readParrot = useCallback((w: KingdomWorld) => parrotState(w, parrotGoal, (code) => t(`res.${code}`)), [parrotGoal, t]);
   const askParrot = useCallback(() => {
     const w = worldRef.current;
@@ -2396,7 +2409,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </div>
             ) : null}
           </div>
-          <KingdomIsleHud info={hud.isle} story={isleStory} onTask={(id) => clientRef.current?.stormTask(id)} />
+          <KingdomIsleHud info={hud.isle} story={isleStory} parrot={hud.parrotOn} onParrot={parrotQuip} onTask={(id) => clientRef.current?.stormTask(id)} />
           {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : hud.boss.type === 5 ? "hud.boss.diamond" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t(hud.boss.type === 5 ? "hud.boss.crystalBarrier" : "hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
         </div>
 

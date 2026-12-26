@@ -1,4 +1,4 @@
-import { CARGO, LEAK, SAIL, Storm, STORM } from './kingdom.storm';
+import { CARGO, LEAK, Passage, SAIL, Storm, STORM } from './kingdom.storm';
 
 const run = (s: Storm, ms: number, near = () => true, take = false) => {
   const seen: string[] = [];
@@ -34,5 +34,20 @@ describe('шторм главы 11', () => {
     s.take(0, s.tasks[0].id);
     s.step(100, () => false);
     expect(s.tasks[0].done).toBe(0);
+  });
+});
+
+describe('переход перед штормом', () => {
+  it('считает только путь под ходом за бухтой', () => {
+    const p = new Passage();
+    p.step(10_000, 60, true);
+    p.step(10_000, 2, false);
+    expect(p.pct).toBe(0);
+    p.step(10_000, 60, false);
+    expect(p.pct).toBe(30);
+    expect(p.ready).toBe(false);
+    p.step(30_000, -60, false);
+    expect(p.ready).toBe(true);
+    expect(p.pct).toBe(100);
   });
 });
