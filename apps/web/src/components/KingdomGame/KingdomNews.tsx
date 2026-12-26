@@ -69,9 +69,84 @@ const ICONS: Record<NewsIcon, () => ReactNode> = {
         <circle cx="22" cy="14.5" r="1.7" fill={EDGE} />
       </>,
     ),
+  storage: () =>
+    svg(
+      <>
+        <path d="M4 14l12-9 12 9" fill="none" stroke="#b3342a" strokeWidth="2.6" />
+        <path d="M7 13v14h18V13l-9-6z" fill="#dcbb8a" stroke={EDGE} strokeWidth="1.8" />
+        <path d="M12 27v-9h8v9M12 18l8 9M20 18l-8 9" fill="none" stroke={EDGE} strokeWidth="1.6" />
+      </>,
+    ),
+  bag: () =>
+    svg(
+      <>
+        <path d="M11 9V7a5 5 0 0 1 10 0v2" fill="none" stroke={EDGE} strokeWidth="2.2" />
+        <rect x="6" y="9" width="20" height="19" rx="6" fill="#a96f3c" stroke={EDGE} strokeWidth="1.8" />
+        <path d="M6 16h20" stroke={EDGE} strokeWidth="1.6" />
+        <rect x="13" y="14" width="6" height="6" rx="1.5" fill={GOLD} stroke={EDGE} strokeWidth="1.4" />
+      </>,
+    ),
+  boat: () =>
+    svg(
+      <>
+        <path d="M16 3v16" stroke={EDGE} strokeWidth="2" />
+        <path d="M16 4l9 12h-9z" fill="#f6e7bd" stroke={EDGE} strokeWidth="1.6" />
+        <path d="M3 20h26l-5 8H8z" fill="#2e7080" stroke={GOLD} strokeWidth="1.8" />
+      </>,
+    ),
+  chest: () =>
+    svg(
+      <>
+        <path d="M4 15a12 8 0 0 1 24 0z" fill="#a8483a" stroke={EDGE} strokeWidth="1.8" />
+        <rect x="4" y="15" width="24" height="12" rx="2" fill="#8c3b30" stroke={EDGE} strokeWidth="1.8" />
+        <path d="M10 8v19M22 8v19" stroke={GOLD} strokeWidth="2.2" />
+        <rect x="13.5" y="13" width="5" height="6" rx="1" fill={GOLD} stroke={EDGE} strokeWidth="1.2" />
+      </>,
+    ),
+  speed: () =>
+    svg(
+      <>
+        <path d="M18 3L7 18h7l-2 11 13-17h-8z" fill={GOLD} stroke={EDGE} strokeWidth="1.8" />
+      </>,
+    ),
+  bell: () =>
+    svg(
+      <>
+        <path d="M8 23c3-3 1-15 8-15s5 12 8 15z" fill={GOLD} stroke={EDGE} strokeWidth="1.8" />
+        <path d="M16 8V5" stroke={EDGE} strokeWidth="2.4" />
+        <circle cx="16" cy="26" r="2.6" fill={EDGE} />
+      </>,
+    ),
+  skin: () =>
+    svg(
+      <>
+        <path d="M4 21c3-14 21-14 24 0-7-3-17-3-24 0z" fill="#232c52" stroke={GOLD} strokeWidth="1.8" />
+        <circle cx="16" cy="15" r="2.6" fill="#f6e7bd" stroke={EDGE} strokeWidth="1.2" />
+        <path d="M5 26c3 2 6-2 11 0s8-2 11 0" fill="none" stroke="#6fd0e0" strokeWidth="2" />
+      </>,
+    ),
+  parrot: () =>
+    svg(
+      <>
+        <path d="M11 17L5 29l9-6z" fill="#2467d6" stroke={EDGE} strokeWidth="1.4" />
+        <ellipse cx="15" cy="18" rx="7" ry="9" transform="rotate(30 15 18)" fill="#e03a2f" stroke={EDGE} strokeWidth="1.6" />
+        <circle cx="19" cy="10" r="6.5" fill="#e03a2f" stroke={EDGE} strokeWidth="1.6" />
+        <path d="M24 7c5 0 5 6 1 8 0-3-1-4-3-4z" fill="#f6e7bd" stroke={EDGE} strokeWidth="1.4" />
+        <circle cx="20" cy="9" r="1.6" fill="#2a1a1c" />
+        <path d="M9 17c3 0 6 3 4 9-4-2-5-5-4-9z" fill="#ffc62e" stroke={EDGE} strokeWidth="1.2" />
+      </>,
+    ),
 };
 
-export default function KingdomNews({ entries, onClose }: { entries: NewsEntry[]; onClose: () => void }) {
+interface Props {
+  entries: NewsEntry[];
+  onClose: () => void;
+  /** Свой заголовок и своя отметка «просмотрено» (по умолчанию - обычное «Что нового»). */
+  title?: Record<NewsLang, string>;
+  seenKey?: string;
+}
+
+export default function KingdomNews({ entries, onClose, title = NEWS_TITLE, seenKey }: Props) {
   const locale = useLocale();
   const lang: NewsLang = locale === "ru" || locale === "en" ? locale : "ua";
   const ref = useRef<HTMLDialogElement | null>(null);
@@ -82,15 +157,15 @@ export default function KingdomNews({ entries, onClose }: { entries: NewsEntry[]
   }, []);
 
   const close = () => {
-    saveNewsSeen(latestNews(entries));
+    saveNewsSeen(latestNews(entries), seenKey);
     ref.current?.close();
     onClose();
   };
 
   let n = 0;
   return (
-    <dialog ref={ref} className={styles.news} aria-label={NEWS_TITLE[lang]} onCancel={(e) => { e.preventDefault(); close(); }} data-testid="kingdom-news">
-      <h2 className={styles.title}>{NEWS_TITLE[lang]}</h2>
+    <dialog ref={ref} className={styles.news} aria-label={title[lang]} onCancel={(e) => { e.preventDefault(); close(); }} data-testid="kingdom-news">
+      <h2 className={styles.title}>{title[lang]}</h2>
       <ul className={styles.list}>
         {entries.flatMap((e) => e.items).map((it) => {
           const i = n++;
