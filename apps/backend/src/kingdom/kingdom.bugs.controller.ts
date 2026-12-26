@@ -7,6 +7,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { BUG_LIMITS, cleanBugField, cleanBugText, sniffImage } from './kingdom.bugs';
 import { KingdomBugsService } from './kingdom.bugs.service';
 import { KingdomGateway } from './kingdom.gateway';
+import { KingdomTesterService } from './kingdom.tester';
 
 /** Отправка баг-репорта тестировщиком: текст и/или до 4 картинок; контекст (глава, место, режим) берётся на сервере. */
 @Controller('kingdom-bugs')
@@ -16,6 +17,7 @@ export class KingdomBugsController {
     private readonly bugs: KingdomBugsService,
     private readonly gateway: KingdomGateway,
     private readonly prisma: PrismaService,
+    private readonly tester: KingdomTesterService,
   ) {}
 
   /** Мои репорты и счётчик непрочитанных уведомлений (доступно и при выключенном режиме тестировщика). */
@@ -57,7 +59,12 @@ export class KingdomBugsController {
       if (!f?.buffer?.length || !sniffImage(f.buffer)) throw new BadRequestException('unsupported image');
     }
     const code = typeof body?.code === 'string' ? body.code.trim().toUpperCase().slice(0, 8) : '';
-    const ctx = code ? await this.gateway.manager.bugContext(userId, code) : null;
+    let ctx = code ? await this.gateway.manager.bugContext(userId, code) : null;
+    let testContext: object | undefined;
+    if (code && !ctx && (await this.tester.allowed(userId))) {
+      ctx = await this.gateway.testManager.bugContext(userId, code);
+      if (ctx) testContext = (await this.tester.bugContext(this.gateway.testManager, code, userId)) ?? undefined;
+    }
     if (code && !ctx) throw new ForbiddenException('forbidden');
     this.bugs.rateCheck(userId);
     const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { username: true, nickname: true } });
@@ -76,6 +83,7 @@ export class KingdomBugsController {
       mode: ctx?.mode === 'solo' ? 'solo' : 'coop',
       version: cleanBugField(body?.version, 40),
       device: cleanBugField(body?.device, 200),
+      testContext,
     });
     return { ok: true, id: row.id };
   }

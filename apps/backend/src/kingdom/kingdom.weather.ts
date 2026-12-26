@@ -46,6 +46,13 @@ export class KingdomWeather {
     return [kind, from, start, end];
   }
 
+  /** Режим тестировщика: сменить погоду сразу. */
+  force(kind: WeatherKind, now: number): WeatherRow {
+    const from = this.current?.[0] ?? Weather.Clear;
+    this.current = state(this.seed, now, kind, from);
+    return this.view(now);
+  }
+
   step(now: number): WeatherUpdate | undefined {
     const current = this.current ??= state(this.seed, now, Weather.Clear, Weather.Clear);
     if (now >= current[3]) {

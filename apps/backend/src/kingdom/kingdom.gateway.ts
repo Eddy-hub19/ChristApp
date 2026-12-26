@@ -17,10 +17,12 @@ import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { KingdomShopService, SHOP, isVipSkin, isOceanSkin } from './kingdom.shop';
 import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
 import { KingdomManager, cleanName, type EnterOpts } from './kingdom.manager';
-import { PrismaKingdomStore } from './kingdom.store';
+import { PrismaKingdomStore, PrismaKingdomTestStore } from './kingdom.store';
+import { isScenarioEvent } from './kingdom.scenario';
+import { isTestSkin, KingdomTesterService } from './kingdom.tester';
 
 interface KingdomSocket extends Socket {
-  data: { userId?: string; name?: string; admin?: boolean };
+  data: { userId?: string; name?: string; admin?: boolean; test?: boolean };
 }
 
 /**
@@ -37,6 +39,8 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   private readonly log = new Logger(KingdomGateway.name);
   private ns!: Namespace;
   readonly manager: KingdomManager;
+  /** Тестовые королевства: своё хранилище, без наград и рубинов. */
+  readonly testManager: KingdomManager;
 
   constructor(
     private readonly jwt: JwtService,
@@ -44,7 +48,25 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     private readonly rubies: FlockRubiesService,
     private readonly shop: KingdomShopService,
     store: PrismaKingdomStore,
+    testStore: PrismaKingdomTestStore,
+    private readonly tester: KingdomTesterService,
   ) {
+    const nameOf = async (userId: string) => {
+      const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { username: true, nickname: true } });
+      return u ? (u.nickname ?? u.username) : null;
+    };
+    const nothing = () => Promise.resolve({ rubies: 0, balance: 0, duplicate: true });
+    this.testManager = new KingdomManager({
+      store: testStore,
+      send: (key, event, payload) => this.ns?.sockets.get(key)?.emit(event, payload),
+      reward: nothing,
+      rewardKey: nothing,
+      claimed: () => Promise.resolve([]),
+      nameOf,
+      preview: () => true,
+      sandbox: true,
+      log: (m) => this.log.error(m),
+    });
     this.manager = new KingdomManager({
       store,
       send: (key, event, payload) => this.ns?.sockets.get(key)?.emit(event, payload),
@@ -56,10 +78,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
         const rows = await this.prisma.kingdomReward.findMany({ where: { userId, key: { startsWith: 'chapter:' } }, select: { key: true } });
         return rows.map((r) => Number(r.key.slice('chapter:'.length))).filter((n) => Number.isInteger(n)).sort((a, b) => a - b);
       },
-      nameOf: async (userId) => {
-        const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { username: true, nickname: true } });
-        return u ? (u.nickname ?? u.username) : null;
-      },
+      nameOf,
       log: (m) => this.log.error(m),
     });
   }
@@ -111,6 +130,16 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     });
   }
 
+  /** Менеджер комнаты, в которой сейчас сокет. */
+  private of(c: KingdomSocket): KingdomManager {
+    return c.data.test ? this.testManager : this.manager;
+  }
+
+  /** Отозвать доступ тестировщика: активные подключения выгоняются сразу. */
+  async revokeTester(userId: string): Promise<void> {
+    await this.testManager.kickUser(userId);
+  }
+
   /** Скин допустим: обычный (как в «Отаре») или VIP-скин королевства при isVip. */
   private async skinOk(userId: string, skin: number): Promise<boolean> {
     if (!Number.isInteger(skin) || skin < 0) return false;
@@ -130,6 +159,8 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   @SubscribeMessage('pk')
   async refreshPerks(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown } | undefined) {
     const userId = c.data.userId!;
+    // в тестовой комнате параметры задаёт только панель тестировщика
+    if (c.data.test) return this.tester.apply(this.testManager, c.id);
     const raw = typeof b?.skin === 'number' ? Math.floor(b.skin) : await this.rubies.selectedSkinOf(userId);
     if (!(await this.skinOk(userId, raw))) {
       c.emit('ue', { c: 'skin' });
@@ -160,6 +191,8 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
       return;
     }
     if (!client.connected) return;
+    this.testManager.leave(client.id);
+    client.data.test = false;
     const res = await this.manager.enter(client.id, userId, client.data.name ?? 'Овечка', skin, opts, await this.perksOf(userId));
     if (!client.connected) {
       this.manager.leave(client.id);
@@ -167,6 +200,66 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     }
     if (!res.ok) client.emit('e', { code: res.error });
     else client.emit('w', res.welcome);
+  }
+
+  /**
+   * Тестовое королевство: `['create', {mode, name, chapter?, event?}]`, `['open'|'join', {code}]`.
+   * Права проверяются по БД, клиентским флагам не доверяем.
+   */
+  @SubscribeMessage('te')
+  async testEnter(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const userId = c.data.userId!;
+    const [kind, raw] = Array.isArray(b) ? b : [b];
+    const body = (raw && typeof raw === 'object' ? raw : {}) as { skin?: unknown; code?: unknown; mode?: unknown; name?: unknown; chapter?: unknown; event?: unknown };
+    if (kind !== 'create' && kind !== 'open' && kind !== 'join') return;
+    if (!(await this.tester.allowed(userId))) {
+      c.emit('e', { code: 'closed', reason: 'revoked' });
+      return;
+    }
+    const code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : '';
+    if (kind !== 'create' && !/^[A-Z2-9]{6}$/.test(code)) {
+      c.emit('e', { code: 'notfound' });
+      return;
+    }
+    const skin = typeof body.skin === 'number' && isTestSkin(body.skin) ? body.skin : 0;
+    const opts: EnterOpts = kind === 'create' ? { action: 'create', mode: body.mode === 'solo' ? 'solo' : 'coop', name: cleanName(body.name) } : { action: kind, code };
+    this.manager.leave(c.id);
+    c.data.test = true;
+    const name = c.data.name ?? 'Овечка';
+    let res = await this.testManager.enter(c.id, userId, name, skin, opts);
+    if (res.ok && kind === 'create') {
+      // новая комната сразу готовится под выбранную главу или сцену
+      const welcome = res.welcome as { code: string };
+      const event = isScenarioEvent(body.event) ? body.event : undefined;
+      const chapter = typeof body.chapter === 'number' ? body.chapter : 1;
+      this.testManager.leave(c.id);
+      await this.testManager.evict(welcome.code, 'left');
+      this.tester.perksOf(welcome.code, userId, skin);
+      await this.tester.prepare(welcome.code, userId, name, { chapter, event });
+      res = await this.testManager.enter(c.id, userId, name, skin, { action: 'open', code: welcome.code });
+    }
+    if (!c.connected) {
+      this.testManager.leave(c.id);
+      return;
+    }
+    if (!res.ok) {
+      c.emit('e', { code: res.error });
+      return;
+    }
+    const roomCode = (res.welcome as { code: string }).code;
+    this.tester.perksOf(roomCode, userId, skin);
+    c.emit('w', { ...res.welcome, test: true });
+    this.tester.apply(this.testManager, c.id);
+  }
+
+  /** Команда панели тестировщика: `[op, arg?]`, ответ - через ack. */
+  @SubscribeMessage('tt')
+  async testCommand(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const [op, arg] = Array.isArray(b) ? b : [b];
+    if (!c.data.test) return { ok: false, error: 'forbidden' };
+    const res = await this.tester.run(this.testManager, c.id, c.data.name ?? '', op, arg);
+    if (res.error === 'forbidden') await this.revokeTester(c.data.userId!);
+    return res;
   }
 
   /** Новое королевство: `{skin, mode: 'solo'|'coop', name?}`. */
@@ -190,33 +283,33 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   /** Намір руху: `[кут (рад), сила 0..1]`. Усе інше сервер вирішує сам. */
   @SubscribeMessage('i')
   input(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    if (Array.isArray(b)) this.manager.input(c.id, b[0], b[1]);
+    if (Array.isArray(b)) this.of(c).input(c.id, b[0], b[1]);
   }
 
   /** Змах мечем (кнопка). Кулдаун і влучання рахує сервер. */
   /** Достать/убрать меч (`q`, опционально true/false). */
   @SubscribeMessage('q')
   equip(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    this.manager.equip(c.id, b);
+    this.of(c).equip(c.id, b);
   }
 
   @SubscribeMessage('z')
   swing(@ConnectedSocket() c: KingdomSocket) {
-    const code = this.manager.swing(c.id);
+    const code = this.of(c).swing(c.id);
     if (code === 'noammo' || code === 'guard') c.emit('ue', { c: code });
   }
 
   /** Оружие: `0` меч, `1` лук. */
   @SubscribeMessage('wp')
   weapon(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    const code = this.manager.weapon(c.id, Array.isArray(b) ? b[0] : b);
+    const code = this.of(c).weapon(c.id, Array.isArray(b) ? b[0] : b);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   /** Щит: поднять/опустить (`true`/`false`). */
   @SubscribeMessage('gd')
   guard(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    const code = this.manager.guard(c.id, Array.isArray(b) ? b[0] : b);
+    const code = this.of(c).guard(c.id, Array.isArray(b) ? b[0] : b);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
@@ -225,20 +318,22 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   async wings(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const op = Array.isArray(b) ? b[0] : b;
     if (op !== 'on' && op !== 'off' && op !== 'up' && op !== 'down') return;
-    const code = this.manager.wings(c.id, await this.shop.canUseWings(c.data.userId!), op);
+    const test = c.data.test ? this.testManager.session(c.id) : null;
+    const can = test ? this.tester.perksOf(test.code, test.uid).wings : await this.shop.canUseWings(c.data.userId!);
+    const code = this.of(c).wings(c.id, can, op);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   /** Автодобыча: включить/выключить (настройка игрока). */
   @SubscribeMessage('ag')
   autoGather(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    this.manager.autoGather(c.id, Array.isArray(b) ? b[0] : b);
+    this.of(c).autoGather(c.id, Array.isArray(b) ? b[0] : b);
   }
 
   /** Ручная добыча одним ударом (когда автодобыча выключена). Тихо игнорирует перезарядку и пустое место. */
   @SubscribeMessage('gt')
   gather(@ConnectedSocket() c: KingdomSocket) {
-    const code = this.manager.gather(c.id);
+    const code = this.of(c).gather(c.id);
     if (code === 'cap') c.emit('ue', { c: code });
   }
 
@@ -246,7 +341,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   @SubscribeMessage('u')
   use(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     if (!Array.isArray(b) || b.length < 2 || b.length > 4) return;
-    const code = this.manager.use(c.id, b[0], b[1], b[2], b[3]);
+    const code = this.of(c).use(c.id, b[0], b[1], b[2], b[3]);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
@@ -255,27 +350,27 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   @SubscribeMessage('dr')
   drop(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     if (!Array.isArray(b) || b.length < 1 || b.length > 2) return;
-    const code = this.manager.drop(c.id, b[0], b[1]);
+    const code = this.of(c).drop(c.id, b[0], b[1]);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   /** Сесть в лодку / выйти на берег. */
   @SubscribeMessage('bd')
   board(@ConnectedSocket() c: KingdomSocket) {
-    const code = this.manager.board(c.id);
+    const code = this.of(c).board(c.id);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   @SubscribeMessage('ct')
   cart(@ConnectedSocket() c: KingdomSocket, @MessageBody() action: unknown) {
-    const code = this.manager.cart(c.id, action);
+    const code = this.of(c).cart(c.id, action);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   /** Переносной сундук: поднять, поставить, положить, забрать. */
   @SubscribeMessage('cb')
   chest(@ConnectedSocket() c: KingdomSocket, @MessageBody() action: unknown) {
-    const code = this.manager.chest(c.id, action);
+    const code = this.of(c).chest(c.id, action);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
@@ -283,54 +378,54 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   @SubscribeMessage('nb')
   neckBell(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, on] = Array.isArray(b) ? b : [b];
-    const code = this.manager.neckBell(c.id, op, on);
+    const code = this.of(c).neckBell(c.id, op, on);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   @SubscribeMessage('fs')
   fish(@ConnectedSocket() c: KingdomSocket) {
-    const code = this.manager.fish(c.id);
+    const code = this.of(c).fish(c.id);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   /** Голосовой чат: сигнал WebRTC (SDP/ICE) партнёру по королевству. Аудио через сервер не идёт. */
   @SubscribeMessage('vs')
   voice(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    this.manager.voice(c.id, Array.isArray(b) ? b[0] : b);
+    this.of(c).voice(c.id, Array.isArray(b) ? b[0] : b);
   }
 
   /** Костёр и казан: `[op, id?, arg?]`. */
   @SubscribeMessage('cf')
   camp(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, a, x] = Array.isArray(b) ? b : [b];
-    const code = this.manager.camp(c.id, op, a, x);
+    const code = this.of(c).camp(c.id, op, a, x);
     if (code !== 'ok') c.emit('ue', { c: code, scope: typeof op === 'string' && op.startsWith('bench') ? 'bench' : undefined });
   }
 
   /** Снять попугая или вернуть его (`true`/`false`), как крылья. */
   @SubscribeMessage('pt')
   parrotWear(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    const code = this.manager.setParrot(c.id, Array.isArray(b) ? b[0] : b);
+    const code = this.of(c).setParrot(c.id, Array.isArray(b) ? b[0] : b);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   /** Реплика своего попугая, чтобы её услышал напарник (только номера фраз). */
   @SubscribeMessage('pr')
   parrot(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    this.manager.parrot(c.id, b);
+    this.of(c).parrot(c.id, b);
   }
 
   /** Эмоция над овечкой: `[id]`; шлём только номер. */
   @SubscribeMessage('em')
   emote(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    const code = this.manager.emote(c.id, Array.isArray(b) ? b[0] : b);
+    const code = this.of(c).emote(c.id, Array.isArray(b) ? b[0] : b);
     if (code !== 'ok' && code !== 'cooldown') c.emit('ue', { c: code });
   }
 
   /** Этап 3В: открыть клетки у лисиц `fr`, посадить/высадить жителей из лодки `ld`, стричь жителя `sr` [id]. */
   @SubscribeMessage('fr')
   freeCells(@ConnectedSocket() c: KingdomSocket) {
-    const code = this.manager.freeCells(c.id);
+    const code = this.of(c).freeCells(c.id);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
@@ -338,14 +433,14 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   /** Алмазные врата: `'look'` (осмотр) или `'put'` (вставить ключ). Отказ - `ue`. */
   @SubscribeMessage('sg')
   secretGate(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    const code = this.manager.secretGate(c.id, Array.isArray(b) ? b[0] : b);
+    const code = this.of(c).secretGate(c.id, Array.isArray(b) ? b[0] : b);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   @SubscribeMessage('zn')
   zone(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, arg] = Array.isArray(b) ? b : [b];
-    const code = this.manager.zone(c.id, op, arg);
+    const code = this.of(c).zone(c.id, op, arg);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
@@ -354,7 +449,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   @SubscribeMessage('ex')
   expedition(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, arg] = Array.isArray(b) ? b : [b];
-    const code = this.manager.expedition(c.id, op, arg);
+    const code = this.of(c).expedition(c.id, op, arg);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
@@ -362,7 +457,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   @SubscribeMessage('sh')
   ship(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, arg] = Array.isArray(b) ? b : [b];
-    const code = this.manager.ship(c.id, op, arg);
+    const code = this.of(c).ship(c.id, op, arg);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
@@ -370,14 +465,14 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   @SubscribeMessage('rt')
   restart(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, arg] = Array.isArray(b) ? b : [b];
-    const code = this.manager.restart(c.id, op, arg);
+    const code = this.of(c).restart(c.id, op, arg);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   @SubscribeMessage('hn')
   hen(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, a, n] = Array.isArray(b) ? b : [b];
-    const code = this.manager.hen(c.id, op, a, n);
+    const code = this.of(c).hen(c.id, op, a, n);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
@@ -385,7 +480,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   @SubscribeMessage('tr')
   tradeMsg(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, id, qty] = Array.isArray(b) ? b : [b];
-    const code = this.manager.trade(c.id, op, id, qty);
+    const code = this.of(c).trade(c.id, op, id, qty);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
@@ -393,26 +488,26 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   @SubscribeMessage('an')
   ancient(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const [op, a] = Array.isArray(b) ? b : [b];
-    const code = this.manager.ancient(c.id, op, a);
+    const code = this.of(c).ancient(c.id, op, a);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   @SubscribeMessage('ld')
   ferry(@ConnectedSocket() c: KingdomSocket) {
-    const code = this.manager.ferry(c.id);
+    const code = this.of(c).ferry(c.id);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   @SubscribeMessage('sr')
   shear(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    const code = this.manager.shear(c.id, Array.isArray(b) ? b[0] : b);
+    const code = this.of(c).shear(c.id, Array.isArray(b) ? b[0] : b);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   /** Текст чата: строка до 250 знаков. */
   @SubscribeMessage('ch')
   chat(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    const code = this.manager.chat(c.id, b);
+    const code = this.of(c).chat(c.id, b);
     if (code !== 'ok' && code !== 'cooldown') c.emit('ue', { c: code });
   }
 
@@ -420,43 +515,48 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   @SubscribeMessage('ty')
   typing(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const a = Array.isArray(b) ? b : [];
-    this.manager.typing(c.id, a[0], a[1]);
+    this.of(c).typing(c.id, a[0], a[1]);
   }
 
   /** Сюжетный диалог закрыт игроком: `[id]` (идемпотентно); отказ - `ue`. */
   @SubscribeMessage('dg')
   dialogSeen(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    const code = this.manager.dialogSeen(c.id, Array.isArray(b) ? b[0] : b);
+    const code = this.of(c).dialogSeen(c.id, Array.isArray(b) ? b[0] : b);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   /** Игрок увидел уведомление о новом блоке кампании: `[id блока]` (идемпотентно). */
   @SubscribeMessage('cba')
   campaignSeen(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    this.manager.campaignSeen(c.id, Array.isArray(b) ? b[0] : b);
+    this.of(c).campaignSeen(c.id, Array.isArray(b) ? b[0] : b);
   }
 
   @SubscribeMessage('y')
   eat(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
-    const code = this.manager.eat(c.id, b);
+    const code = this.of(c).eat(c.id, b);
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
   @SubscribeMessage('x')
   leave(@ConnectedSocket() c: KingdomSocket) {
     this.manager.leave(c.id);
+    this.testManager.leave(c.id);
   }
 
   handleDisconnect(c: KingdomSocket) {
     this.manager.leave(c.id);
+    this.testManager.leave(c.id);
   }
 
   getStats() {
-    return this.manager.stats();
+    const a = this.manager.stats();
+    const b = this.testManager.stats();
+    return { rooms: a.rooms + b.rooms, active: a.active + b.active, players: a.players + b.players };
   }
 
   async onModuleDestroy() {
     await this.manager.dispose();
+    await this.testManager.dispose();
     this.log.log('kingdom rooms saved');
   }
 }

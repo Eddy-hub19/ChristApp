@@ -15,7 +15,7 @@ function setup(ctx: unknown = { code: 'ABCDEF', name: 'Мир', mode: 'solo', ch
   const cloud = { isReady: () => true, uploadBugImage: async () => 'https://img/x.jpg', destroyBugImages: async () => undefined };
   const service = new KingdomBugsService(prisma as never, cloud as never);
   const gateway = { manager: { bugContext: async () => ctx } };
-  return { c: new KingdomBugsController(service, gateway as never, prisma as never), created };
+  return { c: new KingdomBugsController(service, gateway as never, prisma as never, { allowed: async () => false } as never), created };
 }
 
 describe('KingdomBugsController', () => {
