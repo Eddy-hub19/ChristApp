@@ -37,6 +37,7 @@ model User {
   /// Доступ к режиму тестировщика «Королевства отары». Выдаётся в админке.
   kingdomTester     Boolean   @default(false)
   kingdomPerk       KingdomPerk?
+  kingdomTutorial KingdomTutorial?
   /// Прогресс чтения Библии (клиент присылает число прочитанных глав и последнее место): виден в профиле. Только растёт.
   bibleChaptersRead Int       @default(0)
   /// Партий «Библейской викторины», доигранных до конца, и побед в них (для профиля).
@@ -1044,6 +1045,19 @@ model KingdomReward {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, key])
+}
+
+/// Личный прогресс обучения «Королевства»: пройденные и пропущенные уроки, текущий шаг, настройка подсказок.
+model KingdomTutorial {
+  userId    String   @id
+  done      String[] @default([])
+  skipped   String[] @default([])
+  seen      String[] @default([])
+  active    String?  @db.VarChar(32)
+  step      Int      @default(0)
+  hints     Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Покупки магазина «Королевства отары». Одна строка на пользователя.

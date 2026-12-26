@@ -20,9 +20,10 @@ import { KingdomManager, cleanName, type EnterOpts } from './kingdom.manager';
 import { PrismaKingdomStore, PrismaKingdomTestStore } from './kingdom.store';
 import { isScenarioEvent } from './kingdom.scenario';
 import { isTestSkin, KingdomTesterService } from './kingdom.tester';
+import { TrainingGround } from './tutorial/training';
 
 interface KingdomSocket extends Socket {
-  data: { userId?: string; name?: string; admin?: boolean; test?: boolean };
+  data: { userId?: string; name?: string; admin?: boolean; test?: boolean; training?: boolean };
 }
 
 /**
@@ -41,6 +42,8 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   readonly manager: KingdomManager;
   /** Тестовые королевства: своё хранилище, без наград и рубинов. */
   readonly testManager: KingdomManager;
+  /** «Глава 0»: личные учебные поляны в памяти, без БД, наград и рубинов. */
+  readonly training: TrainingGround;
 
   constructor(
     private readonly jwt: JwtService,
@@ -65,6 +68,11 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
       nameOf,
       preview: () => true,
       sandbox: true,
+      log: (m) => this.log.error(m),
+    });
+    this.training = new TrainingGround({
+      send: (key, event, payload) => this.ns?.sockets.get(key)?.emit(event, payload),
+      nameOf,
       log: (m) => this.log.error(m),
     });
     this.manager = new KingdomManager({
@@ -132,7 +140,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
 
   /** Менеджер комнаты, в которой сейчас сокет. */
   private of(c: KingdomSocket): KingdomManager {
-    return c.data.test ? this.testManager : this.manager;
+    return c.data.training ? this.training.manager : c.data.test ? this.testManager : this.manager;
   }
 
   /** Отозвать доступ тестировщика: активные подключения выгоняются сразу. */
@@ -160,6 +168,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   async refreshPerks(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown } | undefined) {
     const userId = c.data.userId!;
     // в тестовой комнате параметры задаёт только панель тестировщика
+    if (c.data.training) return;
     if (c.data.test) return this.tester.apply(this.testManager, c.id);
     const raw = typeof b?.skin === 'number' ? Math.floor(b.skin) : await this.rubies.selectedSkinOf(userId);
     if (!(await this.skinOk(userId, raw))) {
@@ -192,7 +201,9 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     }
     if (!client.connected) return;
     this.testManager.leave(client.id);
+    this.training.manager.leave(client.id);
     client.data.test = false;
+    client.data.training = false;
     const res = await this.manager.enter(client.id, userId, client.data.name ?? 'Овечка', skin, opts, await this.perksOf(userId));
     if (!client.connected) {
       this.manager.leave(client.id);
@@ -224,6 +235,8 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     const skin = typeof body.skin === 'number' && isTestSkin(body.skin) ? body.skin : 0;
     const opts: EnterOpts = kind === 'create' ? { action: 'create', mode: body.mode === 'solo' ? 'solo' : 'coop', name: cleanName(body.name) } : { action: kind, code };
     this.manager.leave(c.id);
+    this.training.manager.leave(c.id);
+    c.data.training = false;
     c.data.test = true;
     const name = c.data.name ?? 'Овечка';
     let res = await this.testManager.enter(c.id, userId, name, skin, opts);
@@ -252,6 +265,31 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     this.tester.perksOf(roomCode, userId, skin);
     c.emit('w', { ...res.welcome, test: true });
     this.tester.apply(this.testManager, c.id);
+  }
+
+  /** «Глава 0»: войти на свою учебную поляну (повторный вход открывает ту же). */
+  @SubscribeMessage('tn')
+  async trainingEnter(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown } | undefined) {
+    const userId = c.data.userId!;
+    const raw = typeof b?.skin === 'number' ? Math.floor(b.skin) : await this.rubies.selectedSkinOf(userId);
+    const skin = (await this.skinOk(userId, raw)) ? raw : 0;
+    this.manager.leave(c.id);
+    this.testManager.leave(c.id);
+    c.data.test = false;
+    c.data.training = true;
+    const res = await this.training.enter(c.id, userId, c.data.name ?? 'Овечка', skin);
+    if (!c.connected) return void this.training.manager.leave(c.id);
+    if (!res.ok) c.emit('e', { code: res.error });
+    else c.emit('w', res.welcome);
+  }
+
+  /** «Глава 0» пройдена или пропущена: поляна больше не нужна. */
+  @SubscribeMessage('tnx')
+  async trainingDone(@ConnectedSocket() c: KingdomSocket) {
+    if (!c.data.training) return;
+    this.training.manager.leave(c.id);
+    c.data.training = false;
+    await this.training.drop(c.data.userId!);
   }
 
   /** Команда панели тестировщика: `[op, arg?]`, ответ - через ack. */
@@ -549,11 +587,13 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   leave(@ConnectedSocket() c: KingdomSocket) {
     this.manager.leave(c.id);
     this.testManager.leave(c.id);
+    this.training.manager.leave(c.id);
   }
 
   handleDisconnect(c: KingdomSocket) {
     this.manager.leave(c.id);
     this.testManager.leave(c.id);
+    this.training.manager.leave(c.id);
   }
 
   getStats() {
@@ -565,6 +605,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   async onModuleDestroy() {
     await this.manager.dispose();
     await this.testManager.dispose();
+    await this.training.manager.dispose();
     this.log.log('kingdom rooms saved');
   }
 }

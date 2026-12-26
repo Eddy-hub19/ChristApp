@@ -83,7 +83,10 @@ export class KingdomTesterService {
 
   /** Погоды нет в сохранении, поэтому сцена шторма включает её отдельно. */
   sceneWeather(room: KingdomRoom, sc: Scenario) {
-    if (sc.event === 'storm') room.testWeather(Weather.Storm);
+    if (sc.event === 'storm') {
+      room.testWeather(Weather.Storm);
+      room.testOpenSea();
+    }
   }
 
   private async load(manager: KingdomManager, code: string, sc: Scenario, room: KingdomRoom): Promise<boolean> {

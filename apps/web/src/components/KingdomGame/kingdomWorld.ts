@@ -1,3 +1,5 @@
+import { isleGoal } from "./kingdomIsleGoal";
+import { STORM_REACH, STORM_SPOTS } from "./kingdomStorm";
 import { type WeatherRow } from "./kingdomWeather";
 import { MS } from "./campaign/block2";
 import { BERTH, NavTrack, applyNavFlags, atBerth as navAtBerth, deckStep, emptyNavState, type NavNow, type NavState } from "./kingdomNav";
@@ -85,6 +87,7 @@ import { SHIP_CODES,
   insideRects,
   moveFlying,
   INTERIORS,
+  ISLE,
   STORY_RANGES,
   TEMPLE_ZONE,
   TEMPLE_WARD_FIRST,
@@ -368,6 +371,9 @@ export function parseYard(y: readonly number[] | undefined, now: number): YardVi
 export interface WelcomeMsg {
   /** Тестовое королевство (режим тестировщика). */
   test?: boolean;
+  /** Учебная поляна «Главы 0»; `trainingFresh` - поляна только что создана. */
+  training?: boolean;
+  trainingFresh?: boolean;
   v: number;
   seed: number;
   world: number;
@@ -710,6 +716,33 @@ export interface ResidentView {
 }
 
 /** Лиса-враг острова: сглаженная позиция и позиция сервера. */
+export interface StormView {
+  left: number;
+  flood: number;
+  /** Мс после удара о риф; -1 - ещё плывём. */
+  crash: number;
+  tasks: { id: number; kind: number; spot: number; pct: number }[];
+}
+
+/** Строка `Wx`: [осталось мс, вода %, удар, затем по четыре числа на задачу]; `-1` - шторма нет. */
+export function decodeStorm(e: readonly (string | number)[]): StormView | null {
+  if (e.length < 4) return null;
+  const tasks: StormView["tasks"] = [];
+  for (let i = 4; i + 3 < e.length; i += 4) tasks.push({ id: e[i] as number, kind: e[i + 1] as number, spot: e[i + 2] as number, pct: e[i + 3] as number });
+  return { left: e[1] as number, flood: e[2] as number, crash: e[3] as number, tasks };
+}
+
+export interface IsleHud {
+  storm: (Omit<StormView, "tasks"> & { tasks: (StormView["tasks"][number] & { near: boolean })[] }) | null;
+  /** Нужная сейчас точка острова (null - не на острове) и её участок. */
+  goal: number | null;
+  section: number;
+  /** Готовность начатой работы в этой точке, % (null - работа не начата). */
+  work: number | null;
+  /** Пройденная часть перехода по морю перед штормом, % (null - не в переходе). */
+  sea: number | null;
+}
+
 export interface IsleFox {
   id: number;
   kind: number;
@@ -1015,6 +1048,15 @@ export class KingdomWorld {
   stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0, gold: 0, ingot: 0 };
   /** 3В: лисы-враги острова, освобождённые зоны (биты), грядки, инструменты огорода (биты), грибы (локальное время отрастания), её же места. */
   isleFoxes = new Map<number, IsleFox>();
+  /** Глава 11: начатые работы на острове (точка -> %) и шторм на палубе. */
+  isleWork = new Map<number, number>();
+  storm: StormView | null = null;
+  private passage: { pct: number; at: number } | null = null;
+
+  /** Переход перед штормом: сервер шлёт его раз в полсекунды, молчание - переход закончился. */
+  seaProgress(): number | null {
+    return this.passage && !this.storm && performance.now() - this.passage.at < 2000 ? this.passage.pct : null;
+  }
   /** Состояние интерьерных зон (маски открытых участков и осмотренных точек), пещерные противники шахты, момент последнего перехода (для затемнения экрана). */
   zones: ZoneState[] = freshZones();
   caveMobs = new Map<number, CaveMobView>();
@@ -1543,6 +1585,8 @@ export class KingdomWorld {
     this.claimed = new Set(w.claimed ?? []);
     this.speed = w.speed || PLAYER_SPEED;
     this.zones = INTERIORS.map((d, i) => this.cleanZoneRow(d.id, w.zn?.[i]));
+    this.isleWork.clear();
+    this.storm = null;
     this.secret = { k: (w.sx?.[0] ?? 0) & 7, i: (w.sx?.[1] ?? 0) & 7, f: (w.sx?.[2] ?? 0) & 15 };
     if (this.secret.f & 1) this.zones[SECRET.sanctum][0] |= 2;
     this.walk = this.walkFor((w.fort ?? 0) & 2 ? true : false);
@@ -2652,6 +2696,23 @@ export class KingdomWorld {
     return checkpointOf(INTERIORS[zone], this.zones[zone]?.[0] ?? 1);
   }
 
+  /** Глава 11: данные для панели шторма и карточки «что делать». */
+  isleHud(): IsleHud | null {
+    const me = this.me;
+    if (!me) return null;
+    if (this.storm) {
+      const pos = me.deck ? [me.lv, me.lu] : null;
+      const tasks = this.storm.tasks.map((t) => ({ ...t, near: !!pos && Math.hypot(pos[0] - STORM_SPOTS[t.spot][0], pos[1] - STORM_SPOTS[t.spot][1]) <= STORM_REACH }));
+      return { storm: { ...this.storm, tasks }, goal: null, section: 0, work: null, sea: null };
+    }
+    const sea = this.seaProgress();
+    if (sea !== null) return { storm: null, goal: null, section: 0, work: null, sea };
+    if (this.myZone !== ISLE.zone) return null;
+    const goal = isleGoal(this.chapter, this.zones[ISLE.zone]?.[1] ?? 0);
+    if (!goal) return null;
+    return { storm: null, goal: goal.id, section: goal.section, work: this.isleWork.get(goal.id) ?? null, sea: null };
+  }
+
   /** Участок зоны, где стоит своя овечка (-1 - нигде). */
   mySection(): number {
     const p = this.me;
@@ -3569,6 +3630,19 @@ export class KingdomWorld {
           this.onNote?.({ kind: dir === 1 ? "zoneEnter" : "zoneExit", zone });
           if (dir === 1 && def) this.onBeastSfx?.("zoneEnter", def.spawn.x, def.spawn.y);
         }
+        break;
+      }
+      case "Zh": {
+        if (e[1] === ISLE.zone) this.isleWork.set(e[2] as number, e[3] as number);
+        break;
+      }
+      case "Vg": {
+        this.passage = { pct: e[1] as number, at: performance.now() };
+        break;
+      }
+      case "Wx": {
+        this.storm = decodeStorm(e as number[]);
+        this.passage = null;
         break;
       }
       case "Zo": {

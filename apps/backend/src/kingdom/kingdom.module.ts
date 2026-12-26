@@ -10,11 +10,12 @@ import { KingdomGateway } from './kingdom.gateway';
 import { KingdomShopService } from './kingdom.shop';
 import { PrismaKingdomStore, PrismaKingdomTestStore } from './kingdom.store';
 import { KingdomTesterService } from './kingdom.tester';
+import { KingdomTutorialController } from './tutorial/tutorial.controller';
 
 /** «Королівство отари»: живе поверх інфраструктури «Отари» (авторизація, скіни, рубіни), власних сервісів не створює. */
 @Module({
   imports: [AuthModule, PrismaModule, FlockModule, CloudinaryModule],
-  controllers: [KingdomController, KingdomBugsController],
+  controllers: [KingdomController, KingdomBugsController, KingdomTutorialController],
   providers: [KingdomGateway, PrismaKingdomStore, KingdomShopService, KingdomBugsService, PrismaKingdomTestStore, KingdomTesterService],
   exports: [KingdomGateway, KingdomBugsService, KingdomTesterService],
 })

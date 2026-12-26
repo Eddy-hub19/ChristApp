@@ -1,0 +1,82 @@
+"use client";
+
+import { useState } from "react";
+import { INTRO_ID, MENTOR_NAME } from "./catalog";
+import type { Lang } from "./types";
+import { UI } from "./ui";
+import type { TutorialApi } from "./useTutorial";
+import s from "./tutorial.module.scss";
+
+/** Диалог наставника и контур вокруг нужной кнопки. */
+export default function TutorialPanel({ api, lang, touch, top }: { api: TutorialApi; lang: Lang; touch: boolean; top: boolean }) {
+  const [menu, setMenu] = useState(false);
+  const [folded, setFolded] = useState("");
+  const v = api.view;
+  if (!v) return null;
+  const { tutorial, step, index, total } = v;
+  const key = `${tutorial.id}:${index}`;
+  const text = (touch && step.touchText ? step.touchText : step.text)[lang];
+  const finale = !v.replay && tutorial.id === INTRO_ID && v.last;
+  const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
+  return (
+    <>
+      {api.rect && !v.replay ? (
+        <div className={s.ring} style={{ left: api.rect.x - 5, top: api.rect.y - 5, width: api.rect.w + 10, height: api.rect.h + 10 }} aria-hidden>
+          <span className={api.rect.y < 70 ? s.arrowBelow : s.arrow} />
+        </div>
+      ) : null}
+      {folded === key ? (
+        <button type="button" className={`${s.folded} ${top ? s.top : ""}`} onPointerDown={stop} onClick={() => setFolded("")}>
+          🎓 {UI.expand[lang]}
+        </button>
+      ) : (
+        <section className={`${s.panel} ${top ? s.top : ""}`} onPointerDown={stop} onKeyDown={stop} aria-live="polite">
+          <header className={s.head}>
+            <b className={s.name}>{MENTOR_NAME[tutorial.mentor][lang]}</b>
+            <span className={s.topic}>{tutorial.title[lang]}</span>
+            <button type="button" className={s.fold} onClick={() => setFolded(key)} aria-label={UI.hide[lang]}>
+              –
+            </button>
+          </header>
+          <p className={s.text}>{text}</p>
+          <div className={s.dots} role="img" aria-label={`${UI.step[lang]} ${index + 1}/${total}`}>
+            {tutorial.steps.map((_, i) => (
+              <i key={i} className={i === index ? s.dotNow : i < index ? s.dotDone : ""} />
+            ))}
+          </div>
+          {menu ? (
+            <div className={s.menu}>
+              {(["this", ...(v.replay ? [] : ["intro", "all"])] as const).map((k) => (
+                <button key={k} type="button" className={s.ghost} onClick={() => { setMenu(false); api.skip(k as "this" | "intro" | "all"); }}>
+                  {k === "this" ? UI.skipThis[lang] : k === "intro" ? UI.skipIntro[lang] : UI.skipAll[lang]}
+                </button>
+              ))}
+              <button type="button" className={s.link} onClick={() => setMenu(false)}>
+                {UI.cancel[lang]}
+              </button>
+            </div>
+          ) : (
+            <footer className={s.row}>
+              <button type="button" className={s.link} onClick={() => (v.replay ? api.skip("this") : setMenu(true))}>
+                {v.replay ? UI.close[lang] : UI.skip[lang]}
+              </button>
+              <span className={s.spacer} />
+              {v.canBack ? (
+                <button type="button" className={s.ghost} onClick={() => api.back()}>
+                  {UI.back[lang]}
+                </button>
+              ) : null}
+              {v.waiting ? (
+                <span className={s.wait}>{UI.doIt[lang]}</span>
+              ) : (
+                <button type="button" className={s.primary} onClick={() => api.next()}>
+                  {finale ? UI.toChapter1[lang] : v.last ? UI.ok[lang] : UI.next[lang]}
+                </button>
+              )}
+            </footer>
+          )}
+        </section>
+      )}
+    </>
+  );
+}

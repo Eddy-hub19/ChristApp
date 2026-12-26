@@ -34,6 +34,11 @@ function inspect(room: KingdomRoom, zone: number, id: number) {
       room.step(tick);
     }
   }
+  // работа с удержанием: стоим рядом, пока не закончится
+  if (res === 'ok') for (let i = 0; i < 400 && !((room.zones[zone][1] >> id) & 1); i++) {
+    put(room, 'a', pt);
+    room.step(tick);
+  }
   return res;
 }
 
@@ -66,13 +71,12 @@ describe.each(STORIES)('сюжетная глава %s', (_name, zone, chapters)
   it('соседние участки соприкасаются, а точки лежат внутри своих участков', () => {
     const def = INTERIORS[zone];
     for (const s of def.sections.slice(1)) {
-      const a = def.sections[s.id - 1].walk[0];
-      const b = s.walk[0];
-      expect([s.id, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0]).toEqual([s.id, true]);
+      const touch = def.sections[s.id - 1].walk.some((a) => s.walk.some((b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0));
+      expect([s.id, touch]).toEqual([s.id, true]);
     }
     for (const p of def.points) {
-      const r = def.sections[p.section].walk[0];
-      expect([p.id, p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1]).toEqual([p.id, true]);
+      const inside = def.sections[p.section].walk.some((r) => p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1);
+      expect([p.id, inside]).toEqual([p.id, true]);
     }
   });
 });
@@ -91,5 +95,65 @@ describe('тайный архив и храм одновременно', () => {
     put(room, 'a', INTERIORS[3].points[5]);
     for (let i = 0; i < 100; i++) room.step(tick);
     expect(room.players.map((p) => interiorAt(p.x, p.y))).toEqual([3, TEMPLE_ZONE]);
+  });
+});
+
+describe('глава 11: шторм и работы на острове', () => {
+  it('корабль в море в главе 41: сначала шторм на палубе, крушение и берег только после него', () => {
+    const room = start('solo', 41);
+    room.ship.launch = 2;
+    room['nav'].moored = false;
+    room.step(tick);
+    expect(room.ex.has(ISLE.storm)).toBe(false);
+    const nav = room['nav'];
+    // стоящий корабль шторм не настигает
+    for (let i = 0; i < 900; i++) {
+      nav.moored = false;
+      room.step(tick);
+    }
+    expect(room['storm']).toBeNull();
+    // свой ход за бухтой: только после перехода начинается шторм
+    let calm = 0;
+    for (let i = 0; i < 3000 && !room.ex.has(ISLE.storm); i++) {
+      nav.moored = false;
+      nav.x = -600;
+      nav.y = 4200;
+      nav.v = 60;
+      room.step(tick);
+      if (!room['storm'] && !room.ex.has(ISLE.storm)) calm += tick;
+    }
+    expect(calm).toBeGreaterThan(25_000);
+    expect(room.ex.has(ISLE.storm)).toBe(true);
+    room.step(tick);
+    expect(interiorAt(room.players[0].x, room.players[0].y)).toBe(4);
+  });
+
+  it('костёр не зажигается мгновенно: нужно стоять рядом, вдвоём вдвое быстрее, отошли - прогресс замирает', () => {
+    const time = (mode: 'solo' | 'coop') => {
+      const room = start(mode, 41);
+      room.ex.set(ISLE.storm);
+      room.step(tick);
+      for (const id of [0, 1]) expect(inspect(room, 4, id)).toBe('ok');
+      const pt = INTERIORS[4].points[2];
+      put(room, 'a', pt);
+      if (mode === 'coop') put(room, 'b', pt);
+      expect(room.zoneAct('a', 'inspect', 2)).toBe('ok');
+      expect((room.zones[4][1] >> 2) & 1).toBe(0);
+      const away = { x: pt.x - 200, y: pt.y };
+      put(room, 'a', away);
+      if (mode === 'coop') put(room, 'b', away);
+      for (let i = 0; i < 100; i++) room.step(tick);
+      expect((room.zones[4][1] >> 2) & 1).toBe(0);
+      put(room, 'a', pt);
+      if (mode === 'coop') put(room, 'b', pt);
+      let n = 0;
+      while (!((room.zones[4][1] >> 2) & 1) && n < 200) {
+        room.step(tick);
+        n++;
+      }
+      return n;
+    };
+    expect(time('solo')).toBeGreaterThanOrEqual(39);
+    expect(time('coop')).toBeLessThanOrEqual(21);
   });
 });

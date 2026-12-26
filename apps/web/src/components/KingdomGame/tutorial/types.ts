@@ -1,0 +1,119 @@
+export type Lang = "ru" | "ua" | "en";
+export type Text = Record<Lang, string>;
+
+export type Category = "start" | "kingdom" | "character" | "combat" | "world" | "sea" | "survival";
+export type Mentor = "elder" | "bosun" | "parrot";
+
+/** Куда показывают стрелка и пунктирный контур: объект в мире или кнопка интерфейса (`data-tut`). */
+export type Target =
+  | { kind: "node"; node: "tree" | "rock" | "ore" }
+  | { kind: "site"; site: number }
+  | { kind: "ui"; key: string }
+  | { kind: "wolf" }
+  | { kind: "partner" }
+  | { kind: "boat" }
+  | { kind: "helm" };
+
+/** Факты об игре на этот тик: только то, по чему открываются туториалы и засчитываются шаги. */
+export interface Facts {
+  chapter: number;
+  coop: boolean;
+  partner: boolean;
+  touch: boolean;
+  x: number;
+  y: number;
+  hp: number;
+  /** Рюкзак: код ресурса -> сколько. */
+  bag: Record<string, number>;
+  carried: number;
+  cap: number;
+  stored: number;
+  /** Построенные площадки (id) и их уровни. */
+  built: Set<number>;
+  levels: Record<number, number>;
+  /** Открытые окна интерфейса. */
+  panel: number | null;
+  bagOpen: boolean;
+  shopOpen: boolean;
+  mapOpen: boolean;
+  expeditionOpen: boolean;
+  /** Действия персонажа (растущие счётчики и переключатели). */
+  armed: boolean;
+  swingAt: number;
+  weapon: number;
+  guard: boolean;
+  hasGear: boolean;
+  wings: boolean;
+  flying: boolean;
+  parrot: boolean;
+  hasBell: boolean;
+  bellCd: number;
+  emoteAt: number;
+  chatMine: number;
+  chestNear: boolean;
+  chestCarried: number;
+  inBoat: boolean;
+  boatBuilt: boolean;
+  rod: boolean;
+  /** Накопительные счётчики королевства (world.stats). */
+  stats: Record<string, number>;
+  tools: number;
+  camps: number;
+  campCanBuild: boolean;
+  residents: number;
+  taken: number;
+  guards: number;
+  wolves: number;
+  wolfKinds: Set<string>;
+  boss: boolean;
+  siege: boolean;
+  zone: number;
+  gateNear: boolean;
+  ancient: boolean;
+  clues: number;
+  helmNear: boolean;
+  helming: boolean;
+  sail: boolean;
+  anchor: boolean;
+  moored: boolean;
+  docking: boolean;
+  gangway: boolean;
+  canDock: boolean;
+  voyageFix: boolean;
+  shipLaunched: boolean;
+  storm: boolean;
+}
+
+export interface Step {
+  text: Text;
+  /** Вариант для сенсорных экранов (движение, кнопки). */
+  touchText?: Text;
+  /** Шаг засчитывается только по факту действия; без `done` это объяснение с кнопкой «Далее». */
+  done?: (f: Facts, base: Facts) => boolean;
+  target?: Target;
+  /** Шаг пропускается, если условие ложно (кооператив и т. п.). */
+  when?: (f: Facts) => boolean;
+}
+
+export interface Tutorial {
+  id: string;
+  category: Category;
+  mentor: Mentor;
+  title: Text;
+  /** Игрок получил доступ к механике: наставник появляется только тогда. */
+  unlock: (f: Facts) => boolean;
+  steps: Step[];
+}
+
+/** Личный прогресс обучения (хранится на сервере на пользователя). */
+export interface Progress {
+  done: string[];
+  skipped: string[];
+  /** Уже встречавшиеся механики: доступны в справочнике и сами повторно не всплывают. */
+  seen: string[];
+  active: string | null;
+  step: number;
+  hints: boolean;
+}
+
+export const EMPTY_PROGRESS: Progress = { done: [], skipped: [], seen: [], active: null, step: 0, hints: true };

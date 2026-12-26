@@ -42,7 +42,7 @@ export interface KingdomClientOpts {
 }
 
 export type TestCreate = { mode: "solo" | "coop"; name: string; chapter?: number; event?: string };
-type Entry = { ev: "kc" | "kk" | "kj"; test?: "create" | "open" | "join"; body: { skin: number; code?: string; mode?: "solo" | "coop"; name?: string; chapter?: number; event?: string } };
+type Entry = { ev: "kc" | "kk" | "kj" | "tn"; test?: "create" | "open" | "join"; body: { skin: number; code?: string; mode?: "solo" | "coop"; name?: string; chapter?: number; event?: string } };
 
 /** Тонкий клиент `/kingdom`: вход, ввод [угол, сила] (с keepalive), автоповтор входа после обрыва. Состояние мира - в KingdomWorld. */
 export class KingdomClient {
@@ -131,6 +131,14 @@ export class KingdomClient {
   private send(e: Entry) {
     if (e.test) this.socket.emit("te", [e.test, e.body]);
     else this.socket.emit(e.ev, e.body);
+  }
+
+  /** «Глава 0»: личная учебная поляна (без сохранения в королевствах и без наград). Повторный вход открывает ту же. */
+  training(skin: number) {
+    this.enter({ ev: "tn", body: { skin } });
+  }
+  trainingDone() {
+    if (this.socket.connected) this.socket.emit("tnx");
   }
 
   /** Тестовые королевства (права проверяет сервер на каждом действии). */
@@ -328,6 +336,11 @@ export class KingdomClient {
 
   zoneExit() {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["exit"]);
+  }
+
+  /** Шторм главы 11: взяться за работу на палубе. */
+  stormTask(id: number) {
+    this.ship("storm", id);
   }
 
   zoneInspect(point: number) {

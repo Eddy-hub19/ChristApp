@@ -1,0 +1,203 @@
+@use "kingdomButton" as *;
+
+.rain,
+.crash {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.rain {
+  background:
+    repeating-linear-gradient(104deg, transparent 0 22px, rgba(205, 225, 255, 0.16) 22px 23px, transparent 23px 47px),
+    rgba(8, 20, 38, 0.28);
+  background-size: 200px 200px, auto;
+  animation: rain 0.35s linear infinite, lightning 9s steps(1) infinite;
+}
+
+.crash {
+  background: rgba(4, 10, 20, 0.7);
+  animation: shake 0.12s linear infinite, sink 3.5s ease-in forwards;
+}
+
+@keyframes rain {
+  to {
+    background-position: -50px 200px, 0 0;
+  }
+}
+
+@keyframes lightning {
+  46%,
+  49% {
+    filter: brightness(4);
+  }
+  47%,
+  50% {
+    filter: none;
+  }
+}
+
+@keyframes shake {
+  50% {
+    transform: translate(7px, -5px);
+  }
+}
+
+@keyframes sink {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.panel,
+.card,
+.story {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  border-radius: 14px;
+  background: rgba(24, 36, 42, 0.94);
+  color: #fff;
+  text-align: center;
+}
+
+.panel {
+  top: calc(max(8px, env(safe-area-inset-top)) + 150px);
+  z-index: 6;
+  width: min(360px, calc(100vw - 24px));
+  padding: 10px;
+}
+
+.card {
+  top: calc(max(8px, env(safe-area-inset-top)) + 150px);
+  z-index: 4;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 116px));
+  padding: 6px 14px;
+  pointer-events: none;
+
+  small {
+    color: #9fd8b0;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 2px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .work {
+    color: #ffd34d;
+  }
+}
+
+.story {
+  position: fixed;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 190px);
+  z-index: 5;
+  width: min(420px, calc(100vw - 24px));
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.water {
+  position: relative;
+  overflow: hidden;
+  height: 20px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+
+  span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: #3b8fd0;
+    transition: width 0.2s;
+  }
+
+  b {
+    position: relative;
+    display: block;
+    font-size: 12px;
+    line-height: 20px;
+  }
+}
+
+.tasks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 8px;
+
+  button {
+    @include kg-btn(46px, 11px, 13px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 6px;
+
+    small {
+      font-size: 11px;
+      font-weight: 500;
+      opacity: 0.85;
+    }
+  }
+}
+
+.hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.crew {
+  position: fixed;
+  left: 50%;
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 62px);
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  box-sizing: border-box;
+  width: min(430px, calc(100vw - 150px));
+  padding: 8px 12px;
+  border: 1.5px solid rgba(255, 221, 150, 0.45);
+  border-radius: 14px;
+  background: rgba(30, 27, 22, 0.93);
+  color: #fff;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+
+  > span:first-child {
+    font-size: 24px;
+    line-height: 1.2;
+  }
+
+  b {
+    display: block;
+    color: #ffd98a;
+    font-size: 12px;
+  }
+}
