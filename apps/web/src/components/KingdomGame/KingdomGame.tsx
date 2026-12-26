@@ -475,6 +475,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   /** Открытая панель хранилища: телега или id сундука. */
   const [stash, setStash] = useState<"cart" | number | null>(null);
   const [campOpen, setCampOpen] = useState(false);
+  const [restOpen, setRestOpen] = useState(false);
   const [henOpen, setHenOpen] = useState(false);
   const [exOpen, setExOpen] = useState(false);
   const shipOpRef = useRef(0);
@@ -1226,6 +1227,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     campOpRef.current = { op, at: performance.now() };
     clientRef.current?.camp(op, id, arg);
   }, []);
+  const restItems = !!((hud.bench?.unlocked && !hud.bench.seated && !hud.bench.placement) || hud.campBuild || hud.torch.owned);
   const startBenchPlacement = (id: number) => {
     const w = worldRef.current;
     if (w) w.benchPlacement = { id, rotation: w.benches.find(b => b.id === id)?.rotation ?? 0 };
@@ -2138,7 +2140,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const world = (
     <div className={`${styles.world} ${chatOpen && kb > 80 ? styles.kbUp : ""}`}>
       <canvas ref={canvasRef} className={styles.canvas} />
-      <div className={styles.touch} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} />
+      <div className={styles.touch} onPointerDown={(e) => { setRestOpen(false); onPointerDown(e); }} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} />
       <div ref={joyBaseRef} className={styles.joyBase} style={{ display: "none" }} aria-hidden>
         <div ref={joyKnobRef} className={styles.joyKnob} />
       </div>
@@ -2176,37 +2178,32 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           >
             <Pickaxe size={17} />
           </button>
-          {hud.weather > 0 ? (
-            <button type="button" className={styles.hudBtn} disabled={reduceMotion} aria-pressed={weatherFlashes && !reduceMotion}
-              onPointerDown={e => e.stopPropagation()} onClick={() => {
-                const enabled = !weatherFlashesRef.current;
-                weatherFlashesRef.current = enabled;
-                setWeatherFlashes(enabled);
-                storeWeatherFlashes(enabled);
-              }}
-              data-label={t("hud.short.flash")} aria-label={t("weather.flashes", { state: t(`weather.${hud.weather}`) })}
-              title={t("weather.flashes", { state: t(`weather.${hud.weather}`) })}>
-              <span aria-hidden>{["", "☁️", "🌧️", "⛈️"][hud.weather]}</span>
-            </button>
-          ) : null}
-          {hud.bench?.unlocked && !hud.bench.seated && !hud.bench.placement ? (
-            <button type="button" className={styles.hudBtn} disabled={!hud.bench.build}
-              onPointerDown={e => e.stopPropagation()} onClick={() => startBenchPlacement(0)}
-              data-label={t("hud.short.bench")} aria-label={t("bench.build", { n: BENCH.cost })} title={t("bench.build", { n: BENCH.cost })}>
-              <span aria-hidden>🪑</span>
-            </button>
-          ) : null}
-          {hud.campBuild ? (
-            <button
-              type="button"
-              className={`${styles.hudBtn} ${hud.campBuild === "ok" ? "" : styles.campOff}`}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => campAct("b")}
-              data-label={t("hud.short.camp")} aria-label={t(`hud.campBuild.${hud.campBuild}`, { max: CAMP.max })}
-              title={t(`hud.campBuild.${hud.campBuild}`, { max: CAMP.max })}
-            >
-              <span aria-hidden>🔥</span>
-            </button>
+          {restItems ? (
+            <div className={styles.restWrap}>
+              <button type="button" className={styles.hudBtn} onPointerDown={(e) => e.stopPropagation()} onClick={() => setRestOpen((v) => !v)}
+                aria-expanded={restOpen} data-label={t("hud.short.rest")} aria-label={t("hud.rest")} title={t("hud.rest")}>
+                <span aria-hidden>🔥</span>
+              </button>
+              {restOpen ? (
+                <div className={styles.restMenu} role="menu" onPointerDown={(e) => e.stopPropagation()}>
+                  {hud.bench?.unlocked && !hud.bench.seated && !hud.bench.placement ? (
+                    <button type="button" role="menuitem" disabled={!hud.bench.build} onClick={() => { setRestOpen(false); startBenchPlacement(0); }}>
+                      <span aria-hidden>🪑</span>{t("bench.build", { n: BENCH.cost })}
+                    </button>
+                  ) : null}
+                  {hud.campBuild ? (
+                    <button type="button" role="menuitem" disabled={hud.campBuild !== "ok"} onClick={() => { setRestOpen(false); campAct("b"); }}>
+                      <span aria-hidden>🔥</span>{t(`hud.campBuild.${hud.campBuild}`, { max: CAMP.max })}
+                    </button>
+                  ) : null}
+                  {hud.torch.owned ? (
+                    <button type="button" role="menuitemcheckbox" aria-checked={hud.torch.on} onClick={() => { setRestOpen(false); clientRef.current?.torch(!hud.torch.on); }}>
+                      <span aria-hidden>🪔</span>{t(hud.torch.on ? "torch.off" : "torch.on")}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           ) : null}
           {screen === "world" && !soloMode && voiceCfg.enabled && voiceSt?.supported
             ? (() => {
@@ -2746,15 +2743,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>
         )}
         <div className={styles.combat}>
-          {hud.hasBow || hud.hasShield || hud.wings.show || hud.torch.owned ? (
+          {hud.hasBow || hud.hasShield || hud.wings.show ? (
             <div className={styles.gearCol} onPointerDown={(e) => e.stopPropagation()}>
-              {hud.torch.owned ? (
-                <button type="button" className={`${styles.gearBtn} ${hud.torch.on ? styles.gearOn : ""}`} aria-pressed={hud.torch.on}
-                  aria-label={t(hud.torch.on ? "torch.off" : "torch.on")} title={t(hud.torch.on ? "torch.off" : "torch.on")}
-                  onClick={() => clientRef.current?.torch(!hud.torch.on)}>
-                  <span aria-hidden>🔥</span>
-                </button>
-              ) : null}
               {hud.wings.show ? (
                 <button
                   type="button"
