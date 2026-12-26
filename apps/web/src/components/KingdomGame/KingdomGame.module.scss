@@ -1934,7 +1934,8 @@ $grass: #5fae4b;
   background: rgba(20, 32, 24, 0.62);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  z-index: 4;
+  /* Выше штурвала (z-index 6): открытый чат он не должен перекрывать. */
+  z-index: 7;
 }
 
 .kbUp .chat {
@@ -2512,4 +2513,43 @@ $grass: #5fae4b;
   border: 2px solid #4a3320;
   border-radius: 14px;
   pointer-events: none;
+}
+
+/* ПК: кнопки по краям крупнее и с подписью. ::after занят чертой выключенной автодобычи, поэтому подпись - ::before. */
+@media (min-width: 900px) and (min-height: 640px) and (pointer: fine) {
+  .hudTop .hudBtn[data-label] {
+    width: 68px;
+    height: 56px;
+    align-content: center;
+    row-gap: 3px;
+    font-size: 21px;
+
+    > svg {
+      width: 23px;
+      height: 23px;
+    }
+
+    &::before {
+      content: attr(data-label);
+      order: 1;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+  }
+
+  .hudTop .autoOff::after {
+    top: 20px;
+  }
+
+  .hudTop .chip {
+    font-size: 14px;
+    padding: 5px 11px;
+  }
+
+  .soundPanel,
+  .waiting {
+    left: calc(max(8px, env(safe-area-inset-left, 0px)) + 76px);
+  }
 }

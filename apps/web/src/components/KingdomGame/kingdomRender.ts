@@ -338,8 +338,8 @@ export class KingdomRenderer {
     return !!world.me?.parrot && !!pet && Math.hypot(x - pet.X, y - (pet.Y - 14 * this.zoom)) <= Math.max(24, 22 * this.zoom);
   }
 
-  parrotTalk(world: KingdomWorld, until: number) {
-    const pet = this.pets[world.you];
+  parrotTalk(world: KingdomWorld, until: number, slot = world.you) {
+    const pet = this.pets[slot];
     if (pet) pet.talkUntil = until;
   }
 

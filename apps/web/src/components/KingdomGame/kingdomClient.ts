@@ -320,6 +320,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("pk", skin === undefined ? {} : { skin });
   }
 
+  /** Что сказал мой попугай - для напарника. */
+  parrot(data: (string | number)[]) {
+    if (this.socket.connected && this.joined) this.socket.emit("pr", data);
+  }
+
   /** Показать эмоцию над овечкой: только номер. */
   emote(id: number) {
     if (this.socket.connected && this.joined) this.socket.emit("em", [id]);
