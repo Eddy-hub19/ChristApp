@@ -7,6 +7,7 @@ import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview from "../kingdomSkins";
 import { QUALITY, readGraphics } from "../kingdomGraphics";
 import { CHAPTERS, LAIRS, SECRET, SITES, territoriesOfChapter, type GoalDef } from "../kingdomMap";
+import { safeGoalLabel } from "../kingdomSpoilers";
 import { centerOn, fitZoom, MAX_ZOOM, minZoomFor, startZoomFor, toScreen, type Camera, type View } from "./campaignCamera";
 import { cameraOf, CHAPTER_PLACES, iso, MAP_NODES, placeOf, sceneBounds, WORLD_BOUNDS, type Pt, type SceneId } from "./campaignConfig";
 import { siteLevels, type CampaignSnapshot } from "./campaignData";
@@ -406,10 +407,11 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     if (st === "locked") return null;
     // одинаковые по названию цели (например, пять «Найди следы») показываем одной строкой со счётчиком
     const groups: { label: string; total: number; done: number; have?: number; need?: number }[] = [];
-    def.goals.forEach((g, i) => {
-      const label = goalLabel(g);
+    const doneFlags = def.goals.map((_, i) => st === "done" || !!(st === "current" && goalProgress?.[i]?.done));
+    def.goals.forEach((_, i) => {
+      const label = safeGoalLabel(def.goals, doneFlags, i, goalLabel, t);
       const pr = st === "current" ? goalProgress?.[i] : undefined;
-      const ok = st === "done" || !!pr?.done;
+      const ok = doneFlags[i];
       const row = groups.find((r) => r.label === label);
       if (row) {
         row.total++;
@@ -419,7 +421,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     const goalRows = groups.map((r) => ({
       label: r.label,
       ok: r.done === r.total,
-      count: st === "done" || r.done === r.total ? null : r.total > 1 ? <em>{r.done}/{r.total}</em> : r.need !== undefined ? <em>{r.have}/{r.need}</em> : null,
+      count: st === "done" || r.done === r.total || r.label === t("goal.veiled") ? null : r.total > 1 ? <em>{r.done}/{r.total}</em> : r.need !== undefined ? <em>{r.have}/{r.need}</em> : null,
     }));
     const place = placeOf(chapter);
     const wins = def.goals.filter((g) => WIN_KINDS.has(g.kind));
@@ -535,7 +537,15 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     const again = arcRun(times, whole, "a", cur);
     return (
       <div className={styles.sheetBody}>
-        <p className={styles.desc}>{t(`chapters.arcs.${arcKey(a)}.desc`)}</p>
+        {/* пройденная глава рассказывает, что в ней случилось на самом деле; до того - только завязка */}
+        {st === "done" && t.has(`chapters.arcs.${arcKey(a)}.story`) ? (
+          <>
+            <h4>{t("chapters.map.history")}</h4>
+            <p className={styles.desc}>{t(`chapters.arcs.${arcKey(a)}.story`)}</p>
+          </>
+        ) : (
+          <p className={styles.desc}>{t(`chapters.arcs.${arcKey(a)}.desc`)}</p>
+        )}
         <div className={styles.arcProg}>
           <b>{t("chapters.map.subDone", { done: dn, total: size })}</b>
           <span className={styles.bar} role="progressbar" aria-valuenow={dn} aria-valuemin={0} aria-valuemax={size} aria-label={t("chapters.map.subs")}>

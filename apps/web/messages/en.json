@@ -4035,7 +4035,8 @@
         "freed": "Residents freed",
         "level": "lvl {n}",
         "defeated": "Defeated",
-        "bossAlive": "Enemy here"
+        "bossAlive": "Enemy here",
+        "history": "Adventure history"
       },
       "open": "Chapters",
       "title": "Chapters",
@@ -4046,31 +4047,31 @@
       "after": "More chapters are coming soon. Meanwhile keep growing the kingdom.",
       "arcs": {
         "1": { "title": "Founding the Kingdom", "desc": "The first houses, sawmill, farm and forge: the flock settles new lands." },
-        "2": { "title": "The Wolf Threat", "desc": "Towers, shared defence and the battle for the castle." },
+        "2": { "title": "Rustling Beyond the Fence", "desc": "The kingdom is growing, and it is time to think about defence.", "story": "Towers, shared defence and the battle for the castle." },
         "3": { "title": "The Flock Flourishes", "desc": "The fruit island, a growing family, the market and master toolmakers." },
-        "4": { "title": "The Missing Sheep", "desc": "Kidnappers, guards, the night siege and the cursed flock." },
-        "5": { "title": "On the Fox Trail", "desc": "A silent kingdom, tracks by the river and the first sea voyage." },
-        "6": { "title": "Fox Island", "desc": "An unfamiliar shore, the fox market and the rescue of the captives." },
-        "7": { "title": "March on the Fox Fortress", "desc": "The kingdom reborn, the forest master, the fortress and the Fox King." },
+        "4": { "title": "Restless Nights", "desc": "The flock is uneasy. Watch what happens after sunset.", "story": "Kidnappers, guards, the night siege and the cursed flock." },
+        "5": { "title": "The Far Shore", "desc": "Tracks by the river lead where the flock has never been.", "story": "A silent kingdom, tracks by the river and the first sea voyage." },
+        "6": { "title": "An Unfamiliar Coast", "desc": "A strange land with rules of its own. Look around.", "story": "An unfamiliar shore, the fox market and the rescue of the captives." },
+        "7": { "title": "The Road to the Walls", "desc": "A long march lies ahead of the kingdom.", "story": "The kingdom reborn, the forest master, the fortress and the Fox King." },
         "8": { "title": "The Golden Age", "desc": "The Great Town Hall and a golden vein in the mountain mine." },
-        "9": { "title": "Secret of the Ancients", "desc": "Feathered neighbours, traces of the vanished and the temple awakens." },
+        "9": { "title": "Secret of the Ancients", "desc": "New neighbours and traces of those who lived here long before us.", "story": "Feathered neighbours, traces of the vanished and the temple awakens." },
         "10": { "title": "Message of the Ancients", "desc": "The secret archive in the temple, the ancient map and handing it to the town hall." },
         "10_1": { "title": "Beyond the Horizon", "desc": "The shipwrights' bay, the shipyard, a great ship, sea trials and the voyage beyond the horizon." },
-        "11": {"title": "Shipwreck", "desc": "A storm wrecks the ship. Stranded on an island, survive, find the castaways, light the lighthouse and signal for rescue."},
-        "12": {"title": "Kingdom of the Rabbits", "desc": "The rabbits rescue you and lead you to the underground city of Warren. A strange mold ruins their stores, and the trail leads to the cursed swamps."},
-        "13": {"title": "The Cursed Swamps", "desc": "The rabbits take you south, into the marsh. The frog folk are dying of black water, and an ancient curse runs to a tower in the heart of the swamps."},
-        "14": {"title": "Warden of the Marsh", "desc": "In the drowned temple beneath the tower sleeps an ancient Warden. He guards an oath the people broke. To defeat him is not enough: you must hear him."},
-        "15": {"title": "The Sunken City", "desc": "The light of the old beacon leads you under the water. The drowned city of the fish folk holds the answer to why the seas fell silent."},
-        "16": {"title": "Desert of Mirages", "desc": "Beyond the sea lies a scorched desert. Caravaners seek a lost oasis, and mirages lead to an ancient sphinx."},
-        "17": {"title": "Tomb of the Golden Fleece", "desc": "A pyramid stands in the desert where the legendary Golden Ram sleeps. Traps, runes and mummies guard his rest."},
-        "18": {"title": "Frozen Mountains", "desc": "Beyond the desert lie eternal snows. A Snow Spirit is trapped in an ice peak, and without his warmth the blizzard will not retreat."},
-        "19": {"title": "Volcano Forge", "desc": "Inside a volcano works the forge of ancient masters. The Fire Smith forged weapons for every kingdom and forgot how to stop."},
-        "20": {"title": "Sky Archipelago", "desc": "Islands drift above the clouds, bound by wind. The Storm King has gathered a thunderhead over them and lets no one leave."},
-        "21": {"title": "Spirit Forest", "desc": "The quiet forest remembers everyone who ever lived in it. The Elder Forest Spirit calls the ancestors and they cannot leave."},
-        "22": {"title": "City of Clockmakers", "desc": "Deep on the plain stands a city where time ran evenly until the Great Chronometer slipped. Now each hour lasts a minute or a year."},
-        "23": {"title": "Star Observatory", "desc": "On the highest crag stands an observatory that counted the stars. The Star Eater puts them out one by one and the sky grows dark."},
-        "24": {"title": "Fortress of the Dark King", "desc": "Beyond every land you have crossed stands a black fortress. The Dark King has gathered the lies of ten kingdoms and they hold him on his throne."},
-        "25": {"title": "Dawn", "desc": "The Dark King has fallen, but his Shadow still clings to the last tower. The road home runs through it, and it is the final battle."}
+        "11": {"title": "Uncharted Waters", "desc": "Beyond the horizon every known map ends.", "story": "A storm wrecks the ship. Stranded on an island, survive, find the castaways, light the lighthouse and signal for rescue."},
+        "12": {"title": "Beneath the Roots", "desc": "New acquaintances and passages unseen from above.", "story": "The rabbits rescue you and lead you to the underground city of Warren. A strange mold ruins their stores, and the trail leads to the cursed swamps."},
+        "13": {"title": "The Misty Mire", "desc": "The road leads south, where water and mist hide the answers.", "story": "The rabbits take you south, into the marsh. The frog folk are dying of black water, and an ancient curse runs to a tower in the heart of the swamps."},
+        "14": {"title": "An Old Oath", "desc": "A flooded temple remembers what the surface has long forgotten.", "story": "In the drowned temple beneath the tower sleeps an ancient Warden. He guards an oath the people broke. To defeat him is not enough: you must hear him."},
+        "15": {"title": "Silence of the Deep", "desc": "Why have the seas gone quiet? The search leads underwater.", "story": "The light of the old beacon leads you under the water. The drowned city of the fish folk holds the answer to why the seas fell silent."},
+        "16": {"title": "Desert of Mirages", "desc": "Across the sea lies a scorched land where not everything can be trusted.", "story": "Beyond the sea lies a scorched desert. Caravaners seek a lost oasis, and mirages lead to an ancient sphinx."},
+        "17": {"title": "Secret of the Dunes", "desc": "The sands have been hiding something for centuries.", "story": "A pyramid stands in the desert where the legendary Golden Ram sleeps. Traps, runes and mummies guard his rest."},
+        "18": {"title": "Frozen Mountains", "desc": "Beyond the desert the eternal snows begin. Stay close to the warmth.", "story": "Beyond the desert lie eternal snows. A Snow Spirit is trapped in an ice peak, and without his warmth the blizzard will not retreat."},
+        "19": {"title": "Heat Under the Mountain", "desc": "The mountain hums and breathes fire. Someone in there is still at work.", "story": "Inside a volcano works the forge of ancient masters. The Fire Smith forged weapons for every kingdom and forgot how to stop."},
+        "20": {"title": "Sky Archipelago", "desc": "Islands tied together by the wind drift above the clouds.", "story": "Islands drift above the clouds, bound by wind. The Storm King has gathered a thunderhead over them and lets no one leave."},
+        "21": {"title": "The Quiet Forest", "desc": "Here you can hear even what happened long ago.", "story": "The quiet forest remembers everyone who ever lived in it. The Elder Forest Spirit calls the ancestors and they cannot leave."},
+        "22": {"title": "City of Clockmakers", "desc": "Deep in the plains stands a city where time behaves strangely.", "story": "Deep on the plain stands a city where time ran evenly until the Great Chronometer slipped. Now each hour lasts a minute or a year."},
+        "23": {"title": "Star Observatory", "desc": "On the highest cliff they counted the stars. The count no longer adds up.", "story": "On the highest crag stands an observatory that counted the stars. The Star Eater puts them out one by one and the sky grows dark."},
+        "24": {"title": "The Black Walls", "desc": "Every road you have walked meets in one place.", "story": "Beyond every land you have crossed stands a black fortress. The Dark King has gathered the lies of ten kingdoms and they hold him on his throne."},
+        "25": {"title": "The Way Home", "desc": "One last stretch of the road remains.", "story": "The Dark King has fallen, but his Shadow still clings to the last tower. The road home runs through it, and it is the final battle."}
       },
       "list": {
         "1": {
@@ -4090,12 +4091,12 @@
           "goal": "A new territory, forge and better tools"
         },
         "5": {
-          "title": "Wolf Threat",
+          "title": "The Uneasy Forest",
           "goal": "Towers and a joint defense"
         },
         "6": {
           "title": "Kingdom of the Flock",
-          "goal": "The castle and the final battle"
+          "goal": "A castle and the kingdom’s defence"
         },
         "7": {
           "title": "Fruit Island",
@@ -4114,7 +4115,7 @@
           "goal": "Forge upgrades: sword, axe, pickaxe, backpack"
         },
         "11": {
-          "title": "Missing sheep",
+          "title": "A Restless Night",
           "goal": "Protect the sheep from abduction"
         },
         "12": {
@@ -4122,16 +4123,16 @@
           "goal": "Build barracks, hire 2 guards, upgrade a tower"
         },
         "13": {
-          "title": "The wolf lair",
+          "title": "Edge of the Dark Wood",
           "goal": "Protect the sheep from kidnappers near the dark forest"
         },
         "14": {
-          "title": "Night siege",
-          "goal": "Survive 3 attack waves, grow the flock"
+          "title": "The Long Night",
+          "goal": "Hold out until morning and grow your flock"
         },
         "15": {
-          "title": "Cursed flock",
-          "goal": "Free cursed sheep before the fox raid ends and defeat the alpha wolf"
+          "title": "A Strange Mist",
+          "goal": "Help your flock and hold out to the end"
         },
         "16": {
           "title": "Silence in the Kingdom",
@@ -4162,16 +4163,16 @@
           "goal": "Build a garden, grow a harvest, get wool and prepare supplies"
         },
         "23": {
-          "title": "Lord of the Forest",
-          "goal": "Find the bear tracks in the dense forest, reach the cave and defeat the lord of the forest"
+          "title": "The Thicket",
+          "goal": "Follow the tracks in the deep forest and find out who rules it"
         },
         "24": {
-          "title": "The Fox Fortress",
+          "title": "Beneath the High Walls",
           "goal": "Defeat the guards, open the gate, free the prisoners and reach the main courtyard"
         },
         "25": {
-          "title": "The Fox King",
-          "goal": "Defeat the Fox King and ferry the freed villagers home by boat"
+          "title": "Past the Main Gate",
+          "goal": "See the march through and ferry the freed villagers home by boat"
         },
         "26": {
           "title": "Great Prosperity",
@@ -4179,7 +4180,7 @@
         },
         "27": {
           "title": "Golden Vein",
-          "goal": "Explore the mine, defeat the Cave Bear and smelt gold ingots"
+          "goal": "Explore the mine to its depths and smelt gold bars"
         },
         "28": {
           "title": "Feathered Neighbors",
@@ -4190,7 +4191,7 @@
           "goal": "Find the ancient island, decipher the tablets and open the temple gate"
         },
         "30": {
-          "title": "Awakening of the Ancients",
+          "title": "Below the Temple",
           "goal": "Explore the underground temple and discover what the ancients left behind."
         },
         "31": { "title": "Message of the Ancients", "goal": "Return to the temple, find the secret archive and bring the map to the town hall." },
@@ -4227,24 +4228,24 @@
           "title": "Beyond the Horizon",
           "goal": "Sail through the horizon gate and set out to sea."
         },
-        "41": {"title": "The Storm", "goal": "Set out to sea, survive the storm, search the wreck and light a fire on the beach."},
-        "42": {"title": "Castaways", "goal": "Follow the tracks and find the survivors’ camp."},
+        "41": {"title": "On the Open Sea", "goal": "Set out to sea and hold your course."},
+        "42": {"title": "Footprints in the Sand", "goal": "Follow the footprints and see where they lead."},
         "43": {"title": "Fresh Water", "goal": "Find the spring and clear the way to the cave."},
-        "44": {"title": "Claws in the Dark", "goal": "Follow the claw marks into the cave and open the sluice."},
+        "44": {"title": "Into the Dark", "goal": "Follow the claw marks into the cave and open the sluice."},
         "45": {"title": "Cave of the Tide", "goal": "Decipher the tide idols and open the chest with the lens."},
-        "46": {"title": "King of the Crabs", "goal": "Defeat the crab brood, take the pearl and open the way to the lighthouse."},
-        "47": {"title": "The Lighthouse", "goal": "Climb the lighthouse, set the lens and light the lamp."},
-        "48": {"title": "Signal Fires", "goal": "Light the four beacons in the order the keeper left."},
+        "46": {"title": "What Lies in the Lagoon", "goal": "Cross the lagoon and open the way onward."},
+        "47": {"title": "The Old Stairway", "goal": "Climb the lighthouse, set the lens and light the lamp."},
+        "48": {"title": "Four Fires", "goal": "Light the four beacons in the order the keeper left."},
         "49": {"title": "Night on the Island", "goal": "Hold the night watch against three waves, wait for dawn and raise the banner."},
-        "50": {"title": "Rescue", "goal": "Light the signal fire and board the raft when the ship comes."},
-        "51": {"title": "The Rescuers", "goal": "Reach the gates of Warren, talk to the scouts and light the lantern."},
+        "50": {"title": "The Signal", "goal": "Light the signal fire and wait for an answer from the sea."},
+        "51": {"title": "At a Stranger’s Gate", "goal": "Reach the gates of Warren, talk to the scouts and light the lantern."},
         "52": {"title": "Burrows and Tunnels", "goal": "Study the tunnel map, follow the glowing mushrooms and open the door."},
-        "53": {"title": "Queen Clover", "goal": "Attend the audience, read the petition and receive the royal seal."},
+        "53": {"title": "The Audience", "goal": "Attend the audience, read the petition and receive the royal seal."},
         "54": {"title": "The Carrot Vaults", "goal": "Inspect the vaults, find the moldy crates and open the ventilation."},
         "55": {"title": "The Hare Race", "goal": "Run through the three flags in order within nine seconds."},
         "56": {"title": "The Moon Beds", "goal": "Make the moon beds bloom in the order of the moon phases."},
         "57": {"title": "The Dark Passages", "goal": "Light the torch, fight off the moldlings and plant a sprout on the cleared ground."},
-        "58": {"title": "The Plot", "goal": "Find the clues and accuse the culprit."},
+        "58": {"title": "Something Amiss", "goal": "Find the clues and accuse the culprit."},
         "59": {"title": "The Council", "goal": "Call the council, sign the pact and hold the vote."},
         "60": {"title": "Harvest Festival", "goal": "Step onto the festival square, share the feast and accept the queen’s gift."},
         "61": {"title": "Landing in the Marsh", "goal": "Moor, read the warning sign and follow the tracks."},
@@ -4253,11 +4254,11 @@
         "64": {"title": "Wandering Lights", "goal": "Follow the lights in the right order before they go out."},
         "65": {"title": "The Bog", "goal": "Cross the bog by the right stepping stones."},
         "66": {"title": "Leech Hunt", "goal": "Raid the leech nest, clear the shore and open the way."},
-        "67": {"title": "The Marsh Witch", "goal": "Reach the witch’s hut and learn the potion recipe."},
+        "67": {"title": "The Lonely Hut", "goal": "Reach the witch’s hut and learn the potion recipe."},
         "68": {"title": "Three Herbs", "goal": "Gather three marsh herbs for the potion."},
-        "69": {"title": "The Cursed Tower", "goal": "Read two steles and open the tower gate."},
-        "70": {"title": "Heart of the Marsh", "goal": "Defeat the spawn of the marsh heart, purify it and take the gift."},
-        "71": {"title": "Gate of the Warden", "goal": "Enter the drowned temple and light the first lamp."},
+        "69": {"title": "Tower in the Mist", "goal": "Read two steles and open the tower gate."},
+        "70": {"title": "The Deepest Point", "goal": "Reach the deepest part of the mire and take what is hidden there."},
+        "71": {"title": "The Flooded Threshold", "goal": "Enter the drowned temple and light the first lamp."},
         "72": {"title": "Hall of the Oath", "goal": "Read the inscriptions, find the oath altar and open the door."},
         "73": {"title": "Living Roots", "goal": "Untangle the roots in the right order."},
         "74": {"title": "Trial of Water", "goal": "Run the basins and the lever within ten seconds."},
@@ -4265,8 +4266,8 @@
         "76": {"title": "Hall of Mirrors", "goal": "Turn the mirrors so the beam reaches the end."},
         "77": {"title": "Trial of Fire", "goal": "Light three lamps in order within twelve seconds."},
         "78": {"title": "Forgotten Records", "goal": "Read the priests’ records and open their chest."},
-        "79": {"title": "The Awakening", "goal": "Hold out against three waves of echoes and open the last gate."},
-        "80": {"title": "The Warden", "goal": "Survive the three phases of the Warden’s fight and renew the oath."},
+        "79": {"title": "The Final Gate", "goal": "Hold out against three waves of echoes and open the last gate."},
+        "80": {"title": "The One Who Waited", "goal": "Reach the end of the path and learn what the last hall holds."},
         "81": {"title": "The Descent", "goal": "Enter the city gate and light the lantern."},
         "82": {"title": "Fish Street", "goal": "Inspect the house, the diary and the statue."},
         "83": {"title": "Air Bells", "goal": "Ring three bells in order within twelve seconds."},
@@ -4276,7 +4277,7 @@
         "87": {"title": "Steles of the Deep", "goal": "Read the steles and open the gate."},
         "88": {"title": "Lights of the Deep", "goal": "Light three fires in order within ten seconds."},
         "89": {"title": "The Current", "goal": "Fend off three eel waves and open the gate."},
-        "90": {"title": "The Leviathan", "goal": "Defeat the Leviathan eel and cleanse the altar."},
+        "90": {"title": "Rock Bottom", "goal": "Reach the end of the path and learn what the last hall holds."},
         "91": {"title": "The Caravan", "goal": "Reach the camp, talk to the caravaner and light the lantern."},
         "92": {"title": "The Wells", "goal": "Find the well, pull the lever and open the door."},
         "93": {"title": "Mirages", "goal": "Find the real mirage among the false ones."},
@@ -4286,7 +4287,7 @@
         "97": {"title": "The Oasis", "goal": "Plant two seedlings and open the spring."},
         "98": {"title": "Merchants", "goal": "Make a pact with the merchants and receive a gift."},
         "99": {"title": "The Sphinx’s Riddle", "goal": "Answer the riddle by touching the runes in order."},
-        "100": {"title": "Guardian of the Desert", "goal": "Defeat the Guardian of the Desert and cleanse the altar."},
+        "100": {"title": "Under the Sand", "goal": "Reach the end of the path and learn what the last hall holds."},
         "101": {"title": "Pyramid Entrance", "goal": "Enter, read the stele and light the torch."},
         "102": {"title": "Corridor of Traps", "goal": "Pull the levers in the right order and open the door."},
         "103": {"title": "Hieroglyphs", "goal": "Touch the runes in the order the wall hints."},
@@ -4296,7 +4297,7 @@
         "107": {"title": "The Dash", "goal": "Run past three flags in eight seconds while the ceiling lowers."},
         "108": {"title": "Hall of Stars", "goal": "Light the constellation lamps in order."},
         "109": {"title": "Tomb Guards", "goal": "Fend off three waves of guards and open the gate."},
-        "110": {"title": "Lord of the Tomb", "goal": "Defeat the Golden Ram and cleanse the altar."},
+        "110": {"title": "The Final Chamber", "goal": "Reach the end of the path and learn what the last hall holds."},
         "111": {"title": "The Foothills", "goal": "Reach the campfire and warm up."},
         "112": {"title": "Ice Bridge", "goal": "Pull two levers within seven seconds."},
         "113": {"title": "Ice Runes", "goal": "Touch the runes in order, left to right."},
@@ -4306,7 +4307,7 @@
         "117": {"title": "Blizzard Race", "goal": "Reach three flags in nine seconds."},
         "118": {"title": "Aurora", "goal": "Light three fires before the aurora fades."},
         "119": {"title": "Ice Guards", "goal": "Fend off three waves of ice wolves."},
-        "120": {"title": "The Snow Spirit", "goal": "Defeat the Snow Spirit and warm the peak."},
+        "120": {"title": "The Summit", "goal": "Reach the end of the path and learn what the last hall holds."},
         "121": {"title": "The Crater", "goal": "Enter the crater and find the first furnace."},
         "122": {"title": "Steam Valves", "goal": "Pull both levers within six seconds."},
         "123": {"title": "Three Anvils", "goal": "Strike the anvils in the right order."},
@@ -4316,7 +4317,7 @@
         "127": {"title": "Lava Islets", "goal": "Cross three islets in eight seconds."},
         "128": {"title": "Fire Hall", "goal": "Light three furnaces in the right order within ten seconds."},
         "129": {"title": "Forge Guards", "goal": "Fend off three waves of golems."},
-        "130": {"title": "The Fire Smith", "goal": "Defeat the Smith and bank the great furnace."},
+        "130": {"title": "The Great Hearth", "goal": "Reach the end of the path and learn what the last hall holds."},
         "131": {"title": "Landing", "goal": "Climb onto the first island."},
         "132": {"title": "Wind Levers", "goal": "Start both currents within five seconds."},
         "133": {"title": "Wind Steles", "goal": "Name the winds in the right order."},
@@ -4326,7 +4327,7 @@
         "137": {"title": "Cloud Hops", "goal": "Cross three clouds in seven seconds."},
         "138": {"title": "Storm Beacons", "goal": "Light three beacons before the first thunderclap."},
         "139": {"title": "Storm Guards", "goal": "Fend off three waves of harpies."},
-        "140": {"title": "The Storm King", "goal": "Defeat the Storm King and clear the sky."},
+        "140": {"title": "Above the Clouds", "goal": "Reach the end of the path and learn what the last hall holds."},
         "141": {"title": "The Edge", "goal": "Enter the forest and light the first lantern."},
         "142": {"title": "Spirit Lanterns", "goal": "Light both lanterns within five seconds."},
         "143": {"title": "Ancestor Steles", "goal": "Read the ancestors’ names in order."},
@@ -4336,7 +4337,7 @@
         "147": {"title": "Trail of Lights", "goal": "Pass three lights in seven seconds."},
         "148": {"title": "Three Bonfires", "goal": "Light the bonfires in the right order within nine seconds."},
         "149": {"title": "Forest Guards", "goal": "Fend off four waves of spirits."},
-        "150": {"title": "The Elder Spirit", "goal": "Defeat the Elder Spirit and free the ancestors."},
+        "150": {"title": "Roots of the Forest", "goal": "Reach the end of the path and learn what the last hall holds."},
         "151": {"title": "The Clock Gate", "goal": "Enter the city and wind the first clock."},
         "152": {"title": "Key and Spring", "goal": "Pull both levers within five seconds."},
         "153": {"title": "The Gears", "goal": "Set three gears in the right order."},
@@ -4346,7 +4347,7 @@
         "157": {"title": "Hand Run", "goal": "Run three marks in seven seconds."},
         "158": {"title": "Dials", "goal": "Light three dials within eight seconds."},
         "159": {"title": "Clock Guards", "goal": "Fend off four waves of automatons."},
-        "160": {"title": "The Great Chronometer", "goal": "Defeat the Chronometer and restore time."},
+        "160": {"title": "The Upper Tier", "goal": "Reach the end of the path and learn what the last hall holds."},
         "161": {"title": "The Climb", "goal": "Climb to the observatory and light the first lamp."},
         "162": {"title": "The Lens", "goal": "Pull both lens levers within five seconds."},
         "163": {"title": "Constellations", "goal": "Mark three constellations in the right order."},
@@ -4356,7 +4357,7 @@
         "167": {"title": "Meteor Shower", "goal": "Run three marks in six seconds."},
         "168": {"title": "The Dome", "goal": "Light three stars within eight seconds."},
         "169": {"title": "Sky Guards", "goal": "Fend off four waves of comets."},
-        "170": {"title": "The Star Eater", "goal": "Defeat the Eater and return the stars to the sky."},
+        "170": {"title": "Under the Dome", "goal": "Reach the end of the path and learn what the last hall holds."},
         "171": {"title": "The Black Gate", "goal": "Approach the fortress and light the first torch."},
         "172": {"title": "The Drawbridge", "goal": "Pull both levers within five seconds."},
         "173": {"title": "Three Seals", "goal": "Break the seals in the right order."},
@@ -4366,17 +4367,17 @@
         "177": {"title": "Rain of Arrows", "goal": "Run three marks in six and a half seconds."},
         "178": {"title": "Three Fires", "goal": "Light three fires within eight seconds."},
         "179": {"title": "Royal Guard", "goal": "Fend off four waves of knights."},
-        "180": {"title": "The Dark King", "goal": "Defeat the Dark King and cleanse the throne."},
+        "180": {"title": "The Throne Room", "goal": "Reach the end of the path and learn what the last hall holds."},
         "181": {"title": "The Last Tower", "goal": "Approach the tower and raise the dawn flag."},
         "182": {"title": "Gates of Dawn", "goal": "Pull both levers within five seconds."},
         "183": {"title": "Steles of Heroes", "goal": "Read the heroes’ names in the right order."},
-        "184": {"title": "Echoes of Foes", "goal": "Beat back the echoes of those you defeated."},
+        "184": {"title": "Echoes of the Past", "goal": "Withstand the echoes of the road behind you."},
         "185": {"title": "Lanterns of the Road", "goal": "Light two lanterns in order."},
         "186": {"title": "The Road Chest", "goal": "Open the chest and read your friends’ letters."},
         "187": {"title": "The Last Dash", "goal": "Run three marks in six seconds."},
         "188": {"title": "Fires of Dawn", "goal": "Light three fires in seven and a half seconds."},
-        "189": {"title": "The Shadow’s Guard", "goal": "Fend off five waves."},
-        "190": {"title": "The King’s Shadow", "goal": "Defeat the Shadow in five phases and greet the dawn."}
+        "189": {"title": "The Last Barrier", "goal": "Fend off five waves."},
+        "190": {"title": "Before Dawn", "goal": "Stand to the end and greet the dawn."}
       },
       "goals": "Subchapter tasks",
       "locked": "Unlocks after the previous subchapter",
@@ -4869,7 +4870,9 @@
       "zp18_26": "Open the upper gate",
       "zp18_27": "Defeat the King’s Shadow",
       "zp18_28": "Light the dawn beacon",
-      "zp18_29": "Greet the dawn"
+      "zp18_29": "Greet the dawn",
+      "veiled": "Revealed on the way",
+      "finale": "Find out who rules here"
     },
     "hudTitle": "Tasks",
     "hudCollapse": "Collapse",
@@ -4893,7 +4896,7 @@
       "stock": "Put resources into the storage to keep a reserve.",
       "tool": "Open the forge and upgrade the tool: the price is paid from the shared storage.",
       "protect": "Defeat kidnappers yourself or let towers and guards take them down. Interrupt grabs or rescue sheep from a lair. Each kidnapper counts once.",
-      "curefree": "Defeat a cursed wolf to bring the sheep home. Once the fox raid ends, only the alpha wolf remains required.",
+      "curefree": "Defeat a cursed wolf to bring the sheep home. Once the fox raid ends, one last trial remains.",
       "siege": "Night falls: defend the village. Towers and guards help. Residents get wounded but are never lost.",
       "guards": "Hire guards in the barracks (storage resources).",
       "alpha": "The alpha wolf waits on the cursed land: bring friends and a good sword.",
@@ -4997,7 +5000,7 @@
       "zp4_11": "The winch is at the far end of the cave. Keep close while turning.",
       "zp4_12": "The tide pool and idol are in the second cave.",
       "zp4_14": "The chest is by the south wall of the cave. Stay close.",
-      "zp4_15": "The nest is in the middle of the lagoon. The brood comes first, then the King.",
+      "zp4_15": "A nest in the middle of the lagoon. Approach with care.",
       "zp4_16": "The pearl is on the sand, south-west of the nest.",
       "zp4_17": "The lever is at the eastern edge of the lagoon.",
       "zp4_18": "The stairs are on the hill east of the lagoon.",
@@ -5009,7 +5012,7 @@
       "zp4_27": "The flag is on the southern edge of the cliffs.",
       "zp4_28": "The pyre is in the rescue cove, south of the cliffs.",
       "zp4_29": "The raft is at the south edge of the cove. Two repair twice as fast.",
-      "ms16": "Cast off and take the ship out of the bay. The ship will not go anywhere, but the weather is already turning.",
+      "ms16": "Cast off and take the ship out of the bay. From here only the chart and the wind lead the way.",
       "zp5_0": "The burrow gate glows at the end of the shore tunnel.",
       "zp5_1": "Two rabbits by the gate are waiting for you.",
       "zp5_2": "The lantern at the entrance lights the way into the burrow.",
@@ -5076,8 +5079,8 @@
       "zp7_23": "The chest opens after the records.",
       "zp7_24": "The waves grow stronger. Mind your shield.",
       "zp7_25": "The lever works after the fight.",
-      "zp7_26": "The Warden sleeps beyond the gate.",
-      "zp7_27": "Three phases: the roots, the Warden himself, his heart. Keep moving.",
+      "zp7_26": "Something sleeps beyond the gate.",
+      "zp7_27": "Stay alert and keep moving.",
       "zp7_28": "The oath altar is in the middle of the hall.",
       "zp7_29": "The gift lies among the roots.",
       "zp8_0": "The gate glows with pale light.",
@@ -5101,7 +5104,7 @@
       "zp8_24": "The waves keep growing.",
       "zp8_25": "After the fight.",
       "zp8_26": "The altar lies beyond.",
-      "zp8_27": "Two phases: the swarm and the Leviathan itself.",
+      "zp8_27": "Stick together.",
       "zp8_28": "The altar in the middle of the hall.",
       "zp8_29": "The gift lies by the altar.",
       "zp9_0": "Walk to the glowing mark and press Inspect.",

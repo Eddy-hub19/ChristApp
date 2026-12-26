@@ -75,6 +75,7 @@ import KingdomCampaignMap from "./campaign/KingdomCampaignMap";
 import { DEFAULT_VIEW, chapterDefOf, parseCampaignView, useBlockAssets, viewForEnd, type CampaignView } from "./campaign/campaignBlocks";
 import { arcBig, arcKey, arcOf, arcsDone, arcsTotal, endsBigArc, subLabel, subsTotal } from "./campaign/campaignArcs";
 import { useGoalLabel } from "./kingdomGoalLabel";
+import { goalVeiled, safeGoalLabel, teaseGoalLabel } from "./kingdomSpoilers";
 import { snapshotOfWorld, type CampaignSnapshot } from "./campaign/campaignData";
 import { KingdomStashHost, type StashApi } from "./KingdomStash";
 import { playGearAt } from "./kingdomChestSound";
@@ -1297,7 +1298,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     if (op === "ask") say(t("signal.askSent"));
   };
   // --- попугай: подсказки голосом и субтитрами ---
-  const parrotGoal = useGoalLabel(t);
+  const goalName = useGoalLabel(t);
+  // попугай говорит о текущем задании и не называет противника раньше встречи
+  const parrotGoal = useCallback((g: GoalDef) => teaseGoalLabel(g, goalName, t), [goalName, t]);
   const rendererRef = useRef<{ parrotHit(w: KingdomWorld, x: number, y: number): boolean; parrotTalk(w: KingdomWorld, until: number, slot?: number): void } | null>(null);
   const schedulerRef = useRef(new ParrotScheduler());
   const shipEventsRef = useRef(new ParrotShipEvents());
@@ -1632,6 +1635,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const orderedGoals = chapterDef?.goals
     .map((goal, index) => ({ goal, index, progress: hud.goals[index] }))
     .sort((a, b) => Number(!!a.progress?.done) - Number(!!b.progress?.done));
+  const goalsDone = chapterDef?.goals.map((_, i) => !!hud.goals[i]?.done) ?? [];
+  // задания, до которых ещё не дошли, сворачиваются в одну строку без названия
+  const firstVeiled = chapterDef ? chapterDef.goals.findIndex((_, i) => goalVeiled(chapterDef.goals, goalsDone, i)) : -1;
 
   const renderDone = (d: DoneInfo) => {
     const next = d.chapter + 1;
@@ -2359,14 +2365,16 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               <div key={hud.chapter} className={styles.goalViewport} role="group" tabIndex={0} aria-label={t(`chapters.list.${hud.chapter}.title`)}>
                 <ul className={styles.goalList}>
                   {orderedGoals?.map(({ goal, index, progress }) => {
+                    const veiled = goalVeiled(chapterDef.goals, goalsDone, index);
+                    if (veiled && index !== firstVeiled) return null;
                     const pct = progress ? Math.round((100 * progress.have) / Math.max(1, progress.need)) : 0;
                     return (
                       <li key={index} className={`${styles.goal} ${progress?.done ? styles.goalDone : ""}`}>
                         <span className={styles.goalRow}>
                           {progress?.done ? <Check size={12} /> : <span className={styles.dot} />}
                           <span className={styles.goalContent}>
-                            <span className={styles.goalNum}>{goal.kind === "boss" ? (progress?.done ? "✓" : "") : `${progress?.have ?? 0}/${progress?.need ?? 0}`}</span>
-                            {goalLabel(goal)}
+                            <span className={styles.goalNum}>{veiled ? "" : goal.kind === "boss" ? (progress?.done ? "✓" : "") : `${progress?.have ?? 0}/${progress?.need ?? 0}`}</span>
+                            {safeGoalLabel(chapterDef.goals, goalsDone, index, goalLabel, t)}
                           </span>
                         </span>
                         <span className={styles.bar}>
