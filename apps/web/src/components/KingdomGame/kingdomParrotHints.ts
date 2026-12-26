@@ -1,7 +1,7 @@
 /** Подсказки попугая: только из настоящего состояния игры, без догадок о том, что будет дальше. */
 
 /** Порядок фраз и сторон - это формат передачи напарнику: новые добавлять только в конец. */
-export const PARROT_KEYS = ["wolves", "hurt", "anchor", "sails", "bagFull", "toPier", "goal", "goalProgress", "goalMissing", "allDone"] as const;
+export const PARROT_KEYS = ["wolves", "hurt", "anchor", "sails", "bagFull", "toPier", "goal", "goalProgress", "goalMissing", "allDone", "dockNear", "dockSails", "dockLines", "dockArrived"] as const;
 export type ParrotSay = (typeof PARROT_KEYS)[number];
 const DIRS = [null, "n", "e", "s", "w"] as const;
 
@@ -13,6 +13,8 @@ export interface ParrotState {
   sailUp: boolean;
   bagFull: boolean;
   inBoat: boolean;
+  /** Корабль: расстояние до места швартовки, этап автопилота, паруса и малый ход. null - игрок не на корабле. */
+  ship: { dist: number; moored: boolean; docking: boolean; phase: number; sailUp: boolean; rowing: boolean } | null;
   /** Первая невыполненная цель текущей главы; null - все выполнены. */
   goal: { label: string; have: number; need: number; missing: string; dir: "n" | "e" | "s" | "w" | null; index?: number; lack?: [string, number][] } | null;
 }
@@ -32,7 +34,8 @@ export function urgentHint(s: ParrotState): ParrotHint | null {
   if (s.wolvesNear) return hint("wolves");
   if (s.hp > 0 && s.hp <= 3) return hint("hurt");
   if (s.helming && s.anchorDown) return hint("anchor");
-  if (s.helming && !s.sailUp) return hint("sails");
+  // «расправь паруса» не к месту у причала, при швартовке и на малом ходу
+  if (s.helming && !s.sailUp && !(s.ship && (s.ship.moored || s.ship.docking || s.ship.rowing || s.ship.dist < 700))) return hint("sails");
   if (s.bagFull) return hint(s.inBoat ? "toPier" : "bagFull");
   return null;
 }
@@ -103,5 +106,66 @@ export class ParrotScheduler {
     this.quietUntil = now + PARROT_GAP;
     this.said.set(next.key, now);
     return next;
+  }
+}
+
+/** Дальше этого расстояния до причала «почти у причала» не говорят; ближе этого паруса пора убирать. */
+export const PARROT_NEAR = 640;
+export const PARROT_FURL = 420;
+
+/**
+ * Подсказки при возвращении к причалу. Это не по таймеру: каждая звучит один раз за подход, в момент события
+ * (подошли близко, пора убрать паруса, швартовы тянут корабль, пришвартовались). Обычная очередь и «тихие 45 с» им не мешают.
+ */
+export class ParrotShipEvents {
+  private near = false;
+  /** Подсказки «почти у причала» включаются, только когда корабль побывал далеко: сразу после отхода от причала они были бы не к месту. */
+  private armed = false;
+  private furl = false;
+  private lines = false;
+  private wasDocking = false;
+
+  tick(s: ParrotState["ship"]): ParrotSay | null {
+    if (!s) {
+      this.reset();
+      return null;
+    }
+    if (s.moored && !s.docking) {
+      const arrived = this.wasDocking;
+      this.reset();
+      return arrived ? "dockArrived" : null;
+    }
+    this.wasDocking = s.docking && s.phase !== 3;
+    if (s.docking) {
+      if (s.phase === 2 && !this.lines) {
+        this.lines = true;
+        return "dockLines";
+      }
+      return null;
+    }
+    if (s.dist > PARROT_NEAR + 120) {
+      this.near = false;
+      this.furl = false;
+      this.armed = true;
+      return null;
+    }
+    if (!this.armed) return null;
+    if (!this.near && s.dist <= PARROT_NEAR) {
+      this.near = true;
+      return "dockNear";
+    }
+    if (this.near && !this.furl && s.sailUp && s.dist <= PARROT_FURL) {
+      this.furl = true;
+      return "dockSails";
+    }
+    return null;
+  }
+
+  private reset() {
+    this.armed = false;
+    this.near = false;
+    this.furl = false;
+    this.lines = false;
+    this.wasDocking = false;
   }
 }

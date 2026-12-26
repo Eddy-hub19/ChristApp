@@ -58,7 +58,7 @@ import KingdomHenPanel from "./KingdomHenPanel";
 import { kingdomStageFor } from "./kingdomLobbyStages";
 import { kingdomTitleFont } from "./kingdomFonts";
 import { activeAudioSources, disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
-import { ParrotScheduler, askHint, decodeHint, encodeHint, type ParrotHint } from "./kingdomParrotHints";
+import { ParrotScheduler, ParrotShipEvents, askHint, decodeHint, encodeHint, type ParrotHint } from "./kingdomParrotHints";
 import { parrotState } from "./kingdomParrotState";
 import { ParrotTap } from "./kingdomParrotTap";
 import { hushParrot, speakParrot, unlockParrotVoice } from "./kingdomParrotVoice";
@@ -1257,6 +1257,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const parrotGoal = useGoalLabel(t);
   const rendererRef = useRef<{ parrotHit(w: KingdomWorld, x: number, y: number): boolean; parrotTalk(w: KingdomWorld, until: number, slot?: number): void } | null>(null);
   const schedulerRef = useRef(new ParrotScheduler());
+  const shipEventsRef = useRef(new ParrotShipEvents());
   const [parrotLine, setParrotLine] = useState<{ text: string; id: number } | null>(null);
   const parrotId = useRef(0);
   const parrotSay = useCallback((w: KingdomWorld, hint: ParrotHint, partner?: number) => {
@@ -1292,7 +1293,15 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     const id = window.setInterval(() => {
       const w = worldRef.current;
       if (!w?.me?.parrot || document.visibilityState !== "visible") return;
-      const hint = schedulerRef.current.tick(readParrot(w), performance.now());
+      const st = readParrot(w);
+      // подсказки при швартовке: в момент события, без общей очереди (их не заглушает «тихая» пауза)
+      const ev = shipEventsRef.current.tick(st.ship);
+      if (ev) {
+        schedulerRef.current.asked(performance.now());
+        parrotSay(w, { key: ev, vars: {}, dir: null });
+        return;
+      }
+      const hint = schedulerRef.current.tick(st, performance.now());
       if (hint) parrotSay(w, hint);
     }, 1000);
     return () => {

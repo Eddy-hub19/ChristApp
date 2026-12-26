@@ -2691,7 +2691,7 @@ export class KingdomRenderer {
       F.gK = nv.gK;
       F.moored = nav.moored;
       F.docked = nav.moored && !nav.docking;
-      P = { ...P, x: nv.x, y: nv.y - SHIP.len / 2, speed: Math.min(1, nv.v / SHIP.nav.vMax) };
+      P = { ...P, x: nv.x, y: nv.y - SHIP.len / 2, speed: Math.min(1, Math.abs(nv.v) / SHIP.nav.vMax) };
     } else if (P) {
       F.cx = P.x;
       F.cy = P.y + SHIP.len / 2;
@@ -2713,10 +2713,12 @@ export class KingdomRenderer {
     // швартовы: выбираются у причала, отдаются при отходе (плавно, по времени кадров)
     const dt = Math.min(100, Math.max(0, now - this.ropeAt));
     this.ropeAt = now;
-    const want = F.docked && F.moored ? 1 : 0;
+    // концы заброшены, когда швартовы уже тянут корабль к причалу (этап 2) и пока он стоит; при отходе (этап 3) их отдают
+    const lines = world.ship.launch === 2 && world.ship.nav.docking && world.ship.nav.phase === 2;
+    const want = (F.docked && F.moored) || lines ? 1 : 0;
     this.ropeK += Math.sign(want - this.ropeK) * Math.min(Math.abs(want - this.ropeK), dt / 1400);
     F.ropeK = this.ropeK;
-    F.ropeSlack = F.docked ? 0 : 1;
+    F.ropeSlack = F.docked ? 0 : lines ? 0.35 : 1;
   }
 
   private shipSnap = -1;
