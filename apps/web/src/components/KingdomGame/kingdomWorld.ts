@@ -371,6 +371,9 @@ export function parseYard(y: readonly number[] | undefined, now: number): YardVi
 export interface WelcomeMsg {
   /** Тестовое королевство (режим тестировщика). */
   test?: boolean;
+  /** Учебная поляна «Главы 0»; `trainingFresh` - поляна только что создана. */
+  training?: boolean;
+  trainingFresh?: boolean;
   v: number;
   seed: number;
   world: number;

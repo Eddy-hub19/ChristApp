@@ -1,6 +1,7 @@
 import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
+import { drawMark, drawMentor, stepMentor, type Guide } from "./tutorial/draw";
 import { EMOTE, EMOTE_LOVE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater, drawWaterBackdrop } from "./kingdomWater";
 import { drawWings, wingPose } from "./kingdomWings";
@@ -345,6 +346,23 @@ export class KingdomRenderer {
   parrotTalk(world: KingdomWorld, until: number, slot = world.you) {
     const pet = this.pets[slot];
     if (pet) pet.talkUntil = until;
+  }
+
+  /** Наставник и метка цели обучения: поверх готового кадра. */
+  tutorial(world: KingdomWorld, guide: Guide | null, now: number) {
+    const me = world.me;
+    if (!guide || !me) return;
+    const walking = stepMentor(guide, me, now);
+    const c = this.ctx;
+    c.save();
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (guide.mark) {
+      const m = this.scrPt(guide.mark.x, guide.mark.y);
+      drawMark(c, m.X, m.Y, this.zoom, now);
+    }
+    const p = this.scrPt(guide.at!.x, guide.at!.y);
+    drawMentor(c, p.X, p.Y, this.zoom, this.dpr, now, walking, guide.mentor, guide.name);
+    c.restore();
   }
 
   /** Сигнал колокольчика: пульсирующее золотое кольцо и стрелка у края экрана (поверх готового кадра). */

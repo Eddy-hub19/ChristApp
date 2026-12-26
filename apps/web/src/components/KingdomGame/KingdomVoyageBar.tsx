@@ -20,7 +20,7 @@ export default function KingdomVoyageBar({ voyage, t, onAct }: Props) {
     </button>
   );
   return (
-    <div className={styles.helmBar}>
+    <div className={styles.helmBar} data-tut="voyage">
       {voyage.load ? btn("load", "📦", t("ship.load"), "load") : null}
       {voyage.fix ? btn("fix", "🔧", t("ship.fix"), "fix") : null}
       {voyage.ready

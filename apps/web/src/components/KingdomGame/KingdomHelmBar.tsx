@@ -24,7 +24,7 @@ export default function KingdomHelmBar({ ship, t, onShip, onPass }: Props) {
     </button>
   );
   return (
-    <div className={styles.helmBar}>
+    <div className={styles.helmBar} data-tut="helm">
       {!ship.helming && ship.helmName ? (
         <span className={`${styles.act} ${styles.actInfo}`}>
           <span aria-hidden>☸</span>

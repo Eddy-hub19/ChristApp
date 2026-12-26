@@ -1,0 +1,313 @@
+$gold: #f2c14e;
+$matte: rgba(24, 33, 37, 0.93);
+
+.panel,
+.folded {
+  position: absolute;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 4;
+  background: $matte;
+  color: #f4f1e8;
+  border: 1px solid rgba(242, 193, 78, 0.35);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.panel {
+  width: min(420px, calc(100% - 24px));
+  padding: 9px 12px 10px;
+}
+
+.folded {
+  padding: 7px 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.name {
+  color: $gold;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.topic {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  opacity: 0.65;
+}
+
+.fold {
+  width: 24px;
+  height: 20px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.text {
+  margin: 5px 0 7px;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.dots {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 7px;
+
+  i {
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  .dotDone {
+    background: rgba(242, 193, 78, 0.55);
+  }
+
+  .dotNow {
+    width: 16px;
+    background: $gold;
+  }
+}
+
+.row,
+.menu {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.menu {
+  flex-wrap: wrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.primary,
+.ghost,
+.link {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.primary {
+  background: $gold;
+  color: #33260a;
+  font-weight: 700;
+}
+
+.ghost {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f4f1e8;
+}
+
+.link {
+  background: none;
+  padding: 0 2px;
+  color: rgba(244, 241, 232, 0.6);
+  text-decoration: underline;
+}
+
+.wait {
+  font-size: 12px;
+  color: $gold;
+}
+
+.ring {
+  position: fixed;
+  z-index: 5;
+  border: 2px dashed $gold;
+  border-radius: 14px;
+  pointer-events: none;
+}
+
+.arrow,
+.arrowBelow {
+  position: absolute;
+  left: 50%;
+  margin-left: -9px;
+  border: 9px solid transparent;
+  animation: bob 0.9s ease-in-out infinite alternate;
+}
+
+.arrow {
+  bottom: calc(100% + 4px);
+  border-top: 12px solid $gold;
+  border-bottom: 0;
+}
+
+.arrowBelow {
+  top: calc(100% + 4px);
+  border-bottom: 12px solid $gold;
+  border-top: 0;
+}
+
+@keyframes bob {
+  to {
+    transform: translateY(5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrow,
+  .arrowBelow {
+    animation: none;
+  }
+}
+
+// узкий экран: панель поднимается над кнопками действий и зоной джойстика
+@media (max-width: 700px) {
+  .panel,
+  .folded {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 150px);
+  }
+
+}
+
+@media (max-height: 460px) {
+  .panel {
+    width: min(360px, 46%);
+    bottom: 8px;
+  }
+
+  .text {
+    font-size: 12.5px;
+  }
+}
+
+// открыто нижнее окно (здание, рюкзак, чат): подсказка уезжает наверх и не закрывает его
+.panel.top,
+.folded.top {
+  bottom: auto;
+  top: calc(env(safe-area-inset-top, 0px) + 96px);
+}
+
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: rgba(8, 14, 18, 0.6);
+}
+
+.book {
+  width: min(440px, 100%);
+  max-height: min(80vh, 640px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 18px;
+  background: $matte;
+  color: #f4f1e8;
+  border: 1px solid rgba(242, 193, 78, 0.35);
+}
+
+.bookHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+}
+
+.bookList {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  h3 {
+    margin: 10px 0 5px;
+    font-size: 12px;
+    color: $gold;
+    text-transform: uppercase;
+  }
+
+  p {
+    font-size: 13px;
+    opacity: 0.7;
+  }
+}
+
+.toggle,
+.item {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.item {
+  margin-bottom: 4px;
+
+  small {
+    opacity: 0.6;
+    white-space: nowrap;
+  }
+}
+
+.tester {
+  position: absolute;
+  left: 8px;
+  bottom: 110px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.testerBody {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  width: min(360px, 90vw);
+  padding: 8px;
+  border-radius: 12px;
+  background: $matte;
+  color: #f4f1e8;
+
+  select {
+    width: 100%;
+    min-height: 30px;
+  }
+}

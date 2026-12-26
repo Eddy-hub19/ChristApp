@@ -3,6 +3,10 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { INTRO_ID } from "./tutorial/catalog";
+import TutorialPanel from "./tutorial/TutorialPanel";
+import { langOf, UI as TUT } from "./tutorial/ui";
+import { useTutorial } from "./tutorial/useTutorial";
 import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion, FlaskConical } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
@@ -90,6 +94,8 @@ import { ADVANCED_NEWS, ADVANCED_NEWS_KEY, ADVANCED_NEWS_TITLE, KINGDOM_NEWS, lo
 import styles from "./KingdomGame.module.scss";
 
 const KingdomExpedition = dynamic(() => import("./KingdomExpedition"), { ssr: false });
+const TutorialBook = dynamic(() => import("./tutorial/TutorialBook"), { ssr: false });
+const TutorialTester = dynamic(() => import("./tutorial/TutorialTester"), { ssr: false });
 
 type Screen = "lobby" | "world" | "chapters";
 type Phase = "idle" | "joining" | "playing";
@@ -438,6 +444,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [testState, setTestState] = useState<TesterState>({ tester: false });
   const [testLobby, setTestLobby] = useState(false);
   const [testMode, setTestMode] = useState(false);
+  /** Учебная поляна «Главы 0» и королевство, которое создать после неё. */
+  const [training, setTraining] = useState(false);
+  const trainingRef = useRef(false);
+  const afterTraining = useRef<{ mode: "solo" | "coop"; name: string } | null>(null);
+  const [tutBook, setTutBook] = useState(false);
   const testModeRef = useRef(false);
   const reloadTester = useCallback(() => {
     void fetchTester().then((s) => setTestState(s ?? { tester: false }));
@@ -637,6 +648,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     if (advReached) setAdvNews(pendingNews(loadNewsSeen(ADVANCED_NEWS_KEY), ADVANCED_NEWS));
   }, [advReached]);
   const skinRef = useRef(0);
+  // --- обучение: в тестовом королевстве прогресс живёт только в памяти ---
+  const lang = langOf(locale);
+  const tut = useTutorial(!testMode, lang, SITES);
+  const tutRef = useRef(tut);
+  tutRef.current = tut;
+  const [touch] = useState(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
+  const tutUi = useRef({ panel: null as number | null, bagOpen: false, shopOpen: false, mapOpen: false, expeditionOpen: false, touch: false });
+  tutUi.current = { panel: panelSite, bagOpen, shopOpen, mapOpen: screen === "chapters", expeditionOpen: exOpen, touch };
+  const tutBusy = useRef(false);
+  tutBusy.current = dialogQueue.length > 0 || done !== null || newBlock !== null || finale;
   const keysRef = useRef(new Set<string>());
   const joyRef = useRef<{ id: number; bx: number; by: number } | null>(null);
   /** Штурвал на экране: обычный джойстик отключён. */
@@ -888,6 +909,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           testModeRef.current = w.test === true;
           setTestMode(testModeRef.current);
           if (testModeRef.current) setTestLobby(false);
+          trainingRef.current = w.training === true;
+          setTraining(trainingRef.current);
+          if (w.trainingFresh) tutRef.current.restartIntro();
           applyCampaign(w.campaign);
           const world = new KingdomWorld(w, performance.now());
           world.onNote = onNote;
@@ -910,7 +934,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           world.onAncientSfx = (n, x, y) => playAncientAt(n, world, x, y);
           world.onHenSfx = (n, x, y) => playHenAt(n, world, x, y);
           worldRef.current = world;
-          for (const id of world.pendingDialogs) enqueueDialog(id);
+          if (!w.training) for (const id of world.pendingDialogs) enqueueDialog(id);
           // личная настройка автодобычи хранится на устройстве и применяется к каждому королевству
           try {
             if (localStorage.getItem("kingdom.autoGather") === "0" && world.me?.auto) {
@@ -1067,6 +1091,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
   const create = (mode: "solo" | "coop", name: string) => {
     setDialog(null);
+    // первое королевство начинается с «Главы 0»; тем, кто уже играл, она не навязывается
+    if (tutRef.current.introPending() && !list?.rooms.some((r) => r.chapter > 1)) {
+      afterTraining.current = { mode, name: name.trim() };
+      void startClient((c) => c.training(skinRef.current));
+      return;
+    }
     void startClient((c) => c.create(skinRef.current, mode, name.trim()));
   };
   const resume = (code: string) => void startClient((c) => c.open(code, skinRef.current));
@@ -1092,9 +1122,24 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     setScreen("lobby");
     setTestMode(false);
     testModeRef.current = false;
+    setTraining(false);
+    trainingRef.current = false;
+    setTutBook(false);
     reloadList();
     reloadTester();
   }, [reloadList, reloadTester]);
+
+  // «Глава 0» пройдена или пропущена: поляна убирается, начинается настоящая первая глава
+  const introOver = tut.progress.done.includes(INTRO_ID) || tut.progress.skipped.includes(INTRO_ID);
+  useEffect(() => {
+    if (!training || !introOver || phase !== "playing") return;
+    const next = afterTraining.current ?? { mode: "solo" as const, name: "" };
+    afterTraining.current = null;
+    trainingRef.current = false;
+    setTraining(false);
+    clientRef.current?.trainingDone();
+    void startClient((c) => c.create(skinRef.current, next.mode, next.name));
+  }, [training, introOver, phase, startClient]);
 
   useEffect(() => {
     return () => {
@@ -1170,10 +1215,12 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality], flashes: weatherFlashesRef.current && !reduceMotionRef.current });
         renderer.signal(w, now);
         renderer.parrots(w, now);
+        renderer.tutorial(w, tutRef.current.guide.current, now);
         rendererRef.current = renderer;
       }
       if (now - lastHud >= 200) {
         lastHud = now;
+        tutRef.current.tick(w, tutUi.current, { training: trainingRef.current, busy: tutBusy.current }, now);
         const next = hudOf(w, now);
         const key = JSON.stringify(next);
         if (key !== lastHudKey) {
@@ -2261,7 +2308,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </button>
           {restItems ? (
             <div className={styles.restWrap}>
-              <button type="button" className={styles.hudBtn} onPointerDown={(e) => e.stopPropagation()} onClick={() => setRestOpen((v) => !v)}
+              <button type="button" data-tut="rest" className={styles.hudBtn} onPointerDown={(e) => e.stopPropagation()} onClick={() => setRestOpen((v) => !v)}
                 aria-expanded={restOpen} data-label={t("hud.short.rest")} aria-label={t("hud.rest")} title={t("hud.rest")}>
                 <span aria-hidden>🔥</span>
               </button>
@@ -2316,6 +2363,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => setPartnerOpen((v) => !v)}
               aria-expanded={partnerOpen}
+              data-tut="partner"
               data-label={t("hud.short.partner")} aria-label={t("partner.show")}
               title={hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}
             >
@@ -2330,7 +2378,14 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         </div>
 
         <div className={styles.midCol}>
-          <div className={styles.task} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          {training ? (
+            <div className={styles.task} role="status">
+              <span className={styles.taskTitle}>🎓 {TUT.chapter0[lang]}{tut.view ? ` · ${tut.view.index + 1}/${tut.view.total}` : ""}</span>
+              <span className={styles.bar}>
+                <span style={{ width: `${tut.view ? Math.round((100 * tut.view.index) / tut.view.total) : 0}%` }} />
+              </span>
+            </div>
+          ) : <div className={styles.task} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
             <button type="button" className={styles.taskHead} onClick={() => setTaskOpen((v) => !v)} aria-expanded={taskOpen} aria-label={taskOpen ? t("hudCollapse") : t("hudExpand")}>
               <span className={styles.taskTitle} role="status">
                 {campaignDone ? t("allDone") : `${subLabel(hud.chapter)} ${t("chapters.list." + hud.chapter + ".title")} · ${doneCount}/${hud.goals.length}`}
@@ -2408,7 +2463,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 </span>
               </div>
             ) : null}
-          </div>
+            {tut.view && !tut.view.replay ? <span className={styles.taskSub}>🎓 {tut.view.tutorial.title[lang]} · {tut.view.index + 1}/{tut.view.total}</span> : null}
+          </div>}
           <KingdomIsleHud info={hud.isle} story={isleStory} parrot={hud.parrotOn} onParrot={parrotQuip} onTask={(id) => clientRef.current?.stormTask(id)} />
           {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : hud.boss.type === 5 ? "hud.boss.diamond" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t(hud.boss.type === 5 ? "hud.boss.crystalBarrier" : "hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
         </div>
@@ -2440,26 +2496,29 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               {hud.siege.left > 0 ? ` · 🐺${hud.siege.left}` : ""}
             </span>
           ) : null}
-          <button type="button" className={`${styles.chip} ${styles.chipBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-label={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
+          <button type="button" data-tut="bag" className={`${styles.chip} ${styles.chipBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-label={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
             <Backpack size={12} /> {hud.carried}/{hud.cap}
           </button>
-          {testMode ? null : (
-            <button type="button" className={styles.hudBtn} title={t("shop.title")} data-label={t("hud.short.shop")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); setChatOpen(false); }}>
+          {testMode || training ? null : (
+            <button type="button" data-tut="shop" className={styles.hudBtn} title={t("shop.title")} data-label={t("hud.short.shop")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); setChatOpen(false); }}>
               <span aria-hidden>🛍️</span>
             </button>
           )}
-          <button type="button" className={`${styles.hudBtn} ${styles.chatToggle}`} title={t("chat.open")} data-label={t("hud.short.chat")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { playSfx("tap"); setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
+          <button type="button" data-tut="chat" className={`${styles.hudBtn} ${styles.chatToggle}`} title={t("chat.open")} data-label={t("hud.short.chat")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { playSfx("tap"); setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
             <span aria-hidden>💬</span>
             {!chatOpen && hud.chatOther > chatSeen ? <i className={styles.chatDot} aria-label={t("chat.unread", { n: hud.chatOther - chatSeen })}>{Math.min(9, hud.chatOther - chatSeen)}</i> : null}
           </button>
           {hud.chapter >= 31 && hud.chapter <= campaign.end ? (
-            <button type="button" className={styles.hudBtn} title={t("expedition.title")} data-label={t("hud.short.map")} aria-label={t("expedition.title")} aria-expanded={exOpen} onClick={() => setExOpen((v) => !v)}>
+            <button type="button" data-tut="expedition" className={styles.hudBtn} title={t("expedition.title")} data-label={t("hud.short.map")} aria-label={t("expedition.title")} aria-expanded={exOpen} onClick={() => setExOpen((v) => !v)}>
               <span aria-hidden>🧭</span>
             </button>
           ) : null}
-          <button type="button" className={styles.hudBtn} onClick={openChapters} data-label={t("hud.short.book")} aria-label={t("chapters.open")}>
-            <BookOpen size={17} />
+          <button type="button" className={styles.hudBtn} onClick={() => setTutBook(true)} data-label={TUT.short[lang]} aria-label={TUT.book[lang]} title={TUT.book[lang]}>
+            <span aria-hidden>🎓</span>
           </button>
+          {training ? null : <button type="button" data-tut="book" className={styles.hudBtn} onClick={openChapters} data-label={t("hud.short.book")} aria-label={t("chapters.open")}>
+            <BookOpen size={17} />
+          </button>}
           {tester || testMode ? (
             <button type="button" className={`${styles.chip} ${styles.chipBtn} ${styles.bugBtn}`} onClick={openBug} aria-label={t("bugs.button")}>
               <Bug size={13} aria-hidden /> {t("bugs.button")}
@@ -2467,6 +2526,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           ) : null}
         </div>
       </div>
+      {dialogQueue.length === 0 && !done && !hud.finale ? <TutorialPanel api={tut} lang={lang} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null} /> : null}
+      {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} /> : null}
+      {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
       {soundOpen ? (
         <div className={styles.soundPanel} onPointerDown={(e) => e.stopPropagation()}>
@@ -2474,6 +2536,10 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <button type="button" className={styles.soundSwitch} onClick={() => setBugList(true)}>
             <span>{t("bugs.testing")}</span>
             {bugUnread > 0 ? <i className={styles.redDot} aria-label={t("bugs.unread", { n: bugUnread })}>{Math.min(9, bugUnread)}</i> : <b>{t("bugs.mine")}</b>}
+          </button>
+          <button type="button" className={styles.soundSwitch} role="switch" aria-checked={tut.progress.hints} onClick={() => tut.setHints(!tut.progress.hints)}>
+            <span>{TUT.hints[lang]}</span>
+            <b>{tut.progress.hints ? t("sound.on3") : t("sound.off3")}</b>
           </button>
           {(["master", "ambient", "effects"] as const).map((k) => (
             <label key={k} className={styles.soundRow}>
@@ -2615,7 +2681,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </div>
             ) : null}
             {hud.near >= 0 && panelSite === null ? (
-              <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setPanelSite(hud.near); }} aria-label={t("panel.open", { name: t(`buildings.${SITES[hud.near].type}`) })}>
+              <button type="button" data-tut="panel" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setPanelSite(hud.near); }} aria-label={t("panel.open", { name: t(`buildings.${SITES[hud.near].type}`) })}>
                 <Hand size={16} />
                 <span>{t(`buildings.${SITES[hud.near].type}`)}</span>
               </button>
@@ -2821,7 +2887,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </button>
             ) : null}
             {hud.fruit && hud.hp < 10 && hud.hp > 0 ? (
-              <button type="button" className={`${styles.act} ${styles.actEat}`} onPointerDown={(e) => { e.stopPropagation(); onEat(hud.fruit); }} aria-label={t(MEDICINE_HEAL[hud.fruit] ? "bag.use" : "hud.eat")}>
+              <button type="button" data-tut="eat" className={`${styles.act} ${styles.actEat}`} onPointerDown={(e) => { e.stopPropagation(); onEat(hud.fruit); }} aria-label={t(MEDICINE_HEAL[hud.fruit] ? "bag.use" : "hud.eat")}>
                 <span aria-hidden>{RES_EMOJI[hud.fruit]}</span>
                 <b>×{hud.fruitN}</b>
               </button>
@@ -2839,6 +2905,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                   aria-label={t(hud.wings.flying ? "hud.wingsLand" : hud.wings.cd > 0 ? "hud.wingsCd" : "hud.wingsFly")}
                   title={t(hud.wings.flying ? "hud.wingsLand" : hud.wings.cd > 0 ? "hud.wingsCd" : "hud.wingsFly")}
                   onClick={toggleWings}
+                  data-tut="wings"
                 >
                   <svg className={styles.wingRing} viewBox="0 0 44 44" aria-hidden>
                     <circle className={styles.wingTrack} cx="22" cy="22" r="20" />
@@ -2876,6 +2943,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <button
               type="button"
               className={styles.swordBtn}
+              data-tut="attack"
               onPointerDown={(e) => {
                 e.stopPropagation();
                 doSwing();
