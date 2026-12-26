@@ -2515,6 +2515,42 @@ $grass: #5fae4b;
   pointer-events: none;
 }
 
+/* Подписи под кнопками по краям: сами кнопки не растут, подпись висит плашкой снизу. */
+.hudTop .hudBtn[data-label] {
+  margin-bottom: 9px;
+
+  &::before {
+    content: attr(data-label);
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 4px;
+    border-radius: 6px;
+    background: rgba(30, 42, 47, 0.82);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}
+
+/* Телефон боком: восемь кнопок с подписями должны влезть по высоте. */
+@media (max-height: 460px) {
+  .hudTop .leftCol,
+  .hudTop .rightCol {
+    gap: 3px;
+  }
+
+  .hudTop .hudBtn[data-label] {
+    width: 30px;
+    height: 30px;
+    margin-bottom: 10px;
+  }
+}
+
 .thrustGroup {
   display: inline-flex;
   gap: 4px;
@@ -2538,8 +2574,14 @@ $grass: #5fae4b;
       height: 23px;
     }
 
+    margin-bottom: 0;
+
     &::before {
       content: attr(data-label);
+      position: static;
+      transform: none;
+      padding: 0;
+      background: none;
       order: 1;
       font-size: 11px;
       font-weight: 700;

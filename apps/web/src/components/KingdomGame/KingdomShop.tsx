@@ -43,9 +43,11 @@ interface Props {
   /** Крылья надеты сейчас и переключатель (сервер проверяет доступ). */
   wingsOn?: boolean;
   onWings?: (on: boolean) => void;
+  parrotOn?: boolean;
+  onParrot?: (on: boolean) => void;
 }
 
-export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsOn = false, onWings }: Props) {
+export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsOn = false, onWings, parrotOn = true, onParrot }: Props) {
   const t = useTranslations("kingdom.shop");
   const [s, setS] = useState<KingdomShopState | null>(null);
   const [wear, setWear] = useState(skin);
@@ -197,10 +199,10 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
             <section className={styles.sec}>
               <h4>{t("pets")}</h4>
               <div className={styles.skins}>
-                <button type="button" className={`${styles.skinCard} ${s.parrotOwned ? styles.skinOn : ""}`} disabled={busy || s.parrotOwned || s.rubies < s.parrotPrice} onClick={() => void run(buyKingdomParrot, () => onChanged())}>
+                <button type="button" className={`${styles.skinCard} ${s.parrotOwned && parrotOn ? styles.skinOn : ""}`} disabled={busy || (s.parrotOwned ? !onParrot : s.rubies < s.parrotPrice)} aria-pressed={s.parrotOwned ? parrotOn : undefined} onClick={() => s.parrotOwned ? onParrot?.(!parrotOn) : void run(buyKingdomParrot, () => onChanged())}>
                   <ParrotPreview />
                   <span>{t("parrotName")}</span>
-                  <small>{s.parrotOwned ? t("parrotWith") : rubyAmount(s.parrotPrice)}</small>
+                  <small>{s.parrotOwned ? (parrotOn ? t("parrotTakeOff") : t("parrotPutOn")) : rubyAmount(s.parrotPrice)}</small>
                 </button>
               </div>
               <p className={styles.note}>{t("parrotNote")}</p>

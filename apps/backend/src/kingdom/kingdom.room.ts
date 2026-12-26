@@ -312,6 +312,8 @@ export interface Player {
   canUseWings: boolean;
   /** Купленный питомец-попугай (из настроек аккаунта, не сохраняется в мире). */
   parrot?: boolean;
+  /** Игрок снял попугая (настройка, сохраняется): питомца нет рядом, подсказок и реплик нет. */
+  parrotOff?: boolean;
   wings: boolean;
   /** Полёт: до какого момента (мс комнаты), 0 - на земле. Перезарядка: до какого момента нельзя взлетать. */
   flyUntil: number;
@@ -654,7 +656,7 @@ export interface PersistedRoom {
   /** Вузли, що відрізняються від повних: [індекс, залишок, мс до відновлення]. */
   nodes: [number, number, number][];
   sites: { id: number; have: Partial<Record<ResType, number>>; built: boolean; level?: number; stock?: number }[];
-  players: { uid: string; name: string; skin: number; x: number; y: number; dk?: [number, number]; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean; wings?: boolean; wc?: number; ds?: number; ta?: boolean; torch?: boolean; bo?: boolean }[];
+  players: { uid: string; name: string; skin: number; x: number; y: number; dk?: [number, number]; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean; wings?: boolean; po?: boolean; wc?: number; ds?: number; ta?: boolean; torch?: boolean; bo?: boolean }[];
   stats?: Partial<Stats>;
   /** Жители: [id, kid 0|1, дом, мс до роста, hp, состояние]. Нет в старых сохранениях: взрослые создаются по правилам домов. */
   residents?: [number, number, number, number, number, number, number?, number?, number?, number?, number?, number?, number?, number?, number?][];
@@ -1634,6 +1636,7 @@ export class KingdomRoom {
       np.weapon = np.gear & GEAR_BOW && pl.weapon === 1 ? 1 : 0;
       np.auto = pl.auto !== false;
       np.wings = pl.wings === true;
+      np.parrotOff = pl.po === true;
       np.templeArmor = pl.ta === true;
       np.dlgSeen = typeof pl.ds === 'number' && Number.isInteger(pl.ds) ? pl.ds & DIALOG_MASK : 0;
       np.flyCdUntil = typeof pl.wc === 'number' && Number.isFinite(pl.wc) ? Math.max(0, Math.min(WINGS.cooldownMs, pl.wc)) : 0;
@@ -1691,6 +1694,7 @@ export class KingdomRoom {
         weapon: p.weapon || undefined,
         auto: p.auto ? undefined : false,
         wings: p.wings || undefined,
+        po: p.parrotOff || undefined,
         wc: p.flyCdUntil > this.time ? Math.round(p.flyCdUntil - this.time) : undefined,
         ds: p.dlgSeen || undefined,
         ta: p.templeArmor || undefined,
@@ -2032,6 +2036,18 @@ export class KingdomRoom {
       fly: p.flyUntil > 0 ? Math.max(0, Math.round(p.flyUntil - this.time)) : 0,
       cd: Math.max(0, Math.round(p.flyCdUntil - this.time)),
     };
+  }
+
+  /** Снять попугая или вернуть его (только если куплен). */
+  setParrot(uid: string, on: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online || typeof on !== 'boolean') return 'bad';
+    if (on && !p.parrot) return 'locked';
+    if (on === !p.parrotOff) return 'ok';
+    p.parrotOff = on ? undefined : true;
+    this.dirty = true;
+    this.posDirty = true;
+    return 'ok';
   }
 
   /** Надеть или снять крылья. */
@@ -7700,7 +7716,7 @@ export class KingdomRoom {
   parrot(uid: string, data: unknown): UseResult {
     const slot = this.slotOf(uid);
     const p = this.players[slot];
-    if (!p || !p.online || !p.parrot || !Array.isArray(data) || data.length < 5 || data.length > 21 || data.length % 2 === 0) return 'bad';
+    if (!p || !p.online || !p.parrot || p.parrotOff || !Array.isArray(data) || data.length < 5 || data.length > 21 || data.length % 2 === 0) return 'bad';
     const int = (v: unknown, a: number, b: number) => typeof v === 'number' && Number.isInteger(v) && v >= a && v <= b;
     const [key, dir, goal, have, need, ...lack] = data as unknown[];
     if (!int(key, 0, 9) || !int(dir, 0, 4) || !int(goal, -1, 40) || !int(have, 0, 1e6) || !int(need, 0, 1e6)) return 'bad';
@@ -9620,6 +9636,6 @@ export class KingdomRoom {
 
   /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена. */
   private stance(p: Player): number {
-    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p) | (p.gear & GEAR_BELL ? 4096 : 0) | (p.bellOn ? 8192 : 0) | (p.parrot ? 16384 : 0);
+    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p) | (p.gear & GEAR_BELL ? 4096 : 0) | (p.bellOn ? 8192 : 0) | (p.parrot && !p.parrotOff ? 16384 : 0);
   }
 }
