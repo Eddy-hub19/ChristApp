@@ -59,18 +59,14 @@ describe('ход корабля: швартовка и трап', () => {
     expect(n.setGangway(true)).toBe('bad');
   });
 
-  it('причаливание: далеко, под углом, быстро и с якорем - отказ; рядом и медленно - плавно до места', () => {
+  it('причаливание: далеко и с якорем - отказ; рядом - плавно до места по рассчитанной траектории, без скачков', () => {
     const { n } = afloat();
-    n.x = BERTH_X + 400;
+    n.x = BERTH_X + 900;
     expect(n.dock()).toBe('far');
-    n.x = BERTH_X + 80;
-    n.y = BERTH_Y - 60;
-    n.h = BERTH_H + 1.2;
-    expect(n.dock()).toBe('angle');
-    n.h = BERTH_H + 0.2;
-    n.v = N.dockSpeed + 10;
-    expect(n.dock()).toBe('speed');
-    n.v = 10;
+    n.x = BERTH_X - 200;
+    n.y = BERTH_Y - 40;
+    n.h = BERTH_H + 0.9;
+    n.v = 20;
     n.setSail(false);
     n.anchorWant = true;
     n.anchorK = 1;
@@ -81,17 +77,18 @@ describe('ход корабля: швартовка и трап', () => {
     expect(n.docking).toBe(true);
     let prev = { x: n.x, y: n.y };
     let maxStep = 0;
-    for (let t = 0; t < N.dockMs + 200; t += 100) {
+    for (let t = 0; t < 40000 && n.docking; t += 100) {
       n.step(100);
       maxStep = Math.max(maxStep, Math.hypot(n.x - prev.x, n.y - prev.y));
       prev = { x: n.x, y: n.y };
     }
     expect(n.moored && !n.docking).toBe(true);
     expect([n.x, n.y, n.h]).toEqual([BERTH_X, BERTH_Y, BERTH_H]);
-    // подход идёт плавно: за тик корабль не прыгает дальше, чем он вообще должен пройти за время подхода
-    expect(maxStep).toBeLessThan(40);
-    expect(n.gwK).toBe(0);
-    expect(n.setGangway(true)).toBe('ok');
+    // подход идёт плавно: за тик корабль не прыгает (при скорости до 24 ед/с это не больше ~3 ед. за 0,1 с)
+    expect(maxStep).toBeLessThan(4);
+    expect(n.gwWant).toBe(true);
+    run(n, N.gwMs + 100);
+    expect(n.rampOpen()).toBe(true);
   });
 });
 
@@ -279,7 +276,7 @@ describe('корабль в комнате: штурвал, палуба, син
     const a = r.players[0];
     const b = r.players[1];
     const before = [a.x, a.y, b.x, b.y];
-    expect(cmd(r, 'a', 'cast')).toBe('ok');
+    expect(r.nav.castOff()).toBe('ok');
     expect(a.deck && b.deck).toBe(true);
     expect([a.x, a.y, b.x, b.y].map(Math.round)).toEqual(before.map(Math.round));
     expect(cmd(r, 'a', 'sail', 1)).toBe('ok');
@@ -295,7 +292,7 @@ describe('корабль в комнате: штурвал, палуба, син
 
   it('второй игрок свободно ходит по палубе во время плавания, не проходит сквозь каюту и мачту и не падает за борт', () => {
     const r = readyToSail();
-    cmd(r, 'a', 'cast');
+    r.nav.castOff();
     cmd(r, 'a', 'sail', 1);
     tick(r, 80);
     const b = r.players[1];
@@ -321,25 +318,25 @@ describe('корабль в комнате: штурвал, палуба, син
 
   it('швартовка: игроки возвращаются в мир на тех же местах, трап ставится только после остановки', () => {
     const r = readyToSail();
-    cmd(r, 'a', 'cast');
+    r.nav.castOff();
     cmd(r, 'a', 'sail', 1);
     tick(r, 30);
     cmd(r, 'a', 'sail', 0);
     tick(r, 400);
     expect(r.nav.v).toBe(0);
     // подводим корабль к причалу вручную (внутри зоны подхода) и швартуемся
-    r.nav.x = BERTH_X + 60;
-    r.nav.y = BERTH_Y - 50;
+    r.nav.x = BERTH_X - 160;
+    r.nav.y = BERTH_Y + 10;
     r.nav.h = BERTH_H + 0.1;
     expect(cmd(r, 'a', 'dock')).toBe('ok');
     expect(cmd(r, 'a', 'gw', 1)).toBe('bad');
-    tick(r, Math.ceil(N.dockMs / 100) + 5);
+    tick(r, 600);
     expect(r.nav.moored).toBe(true);
     const a = r.players[0];
     expect(a.deck).toBe(false);
     expect(Math.abs(a.x - (SHIP.berth.cx))).toBeLessThan(80);
-    expect(cmd(r, 'a', 'gw', 1)).toBe('ok');
-    expect(r.nav.rampOpen()).toBe(false);
+    // трап опускается сам, как только корабль встал
+    expect(r.nav.gwWant).toBe(true);
     tick(r, 20);
     expect(r.nav.rampOpen()).toBe(true);
   });
@@ -349,11 +346,11 @@ describe('корабль в комнате: штурвал, палуба, син
     at(r, 0, 0, 150);
     at(r, 1, 0, 160);
     cmd(r, 'a', 'helm');
-    expect(cmd(r, 'a', 'cast')).toBe('ramp');
     const R = SHIP.deck.ramp;
     const b = r.players[1];
     b.x = (R.x0 + R.x1) / 2 - 10;
     b.y = SHIP.berth.y0 + R.u;
+    expect(cmd(r, 'a', 'cast')).toBe('ramp');
     expect(cmd(r, 'a', 'gw', 0)).toBe('ramp');
     b.x = SHIP.berth.cx;
     b.y = SHIP.berth.y0 + 250;
@@ -362,7 +359,7 @@ describe('корабль в комнате: штурвал, палуба, син
 
   it('капитан отключился: штурвал свободен, корабль идёт прежним курсом пока кто-то на борту, без людей - убирает паруса', () => {
     const r = readyToSail();
-    cmd(r, 'a', 'cast');
+    r.nav.castOff();
     cmd(r, 'a', 'sail', 1);
     tick(r, 50);
     r.setOnline('a', false);
@@ -384,7 +381,7 @@ describe('корабль в комнате: штурвал, палуба, син
 
   it('сохранение: корабль на ходу с игроками на борту переживает перезапуск, у причала - возвращается на место', () => {
     const r = readyToSail();
-    cmd(r, 'a', 'cast');
+    r.nav.castOff();
     cmd(r, 'a', 'sail', 1);
     tick(r, 80);
     const b = r.players[1];
@@ -406,7 +403,7 @@ describe('корабль в комнате: штурвал, палуба, син
 
   it('перезапуск посреди поворота: курс и поза сохранены, штурвал свободен, комната живёт дальше; напарник при входе получает то же положение корабля и палубы', () => {
     const r = readyToSail();
-    cmd(r, 'a', 'cast');
+    r.nav.castOff();
     cmd(r, 'a', 'sail', 1);
     tick(r, 22);
     for (let i = 0; i < 12; i++) {
@@ -453,7 +450,7 @@ describe('корабль в комнате: штурвал, палуба, син
     expect(r.shipCmd('a', 'pass')).toBe('none');
     expect(r.shipCmd('a', 'gw', 0)).toBe('ok');
     tick(r, 20);
-    expect(r.shipCmd('a', 'cast')).toBe('ok');
+    expect(r.nav.castOff()).toBe('ok');
     expect(r.shipCmd('a', 'sail', 1)).toBe('ok');
     tick(r, 60);
     expect(r.nav.y).toBeGreaterThan(BERTH_Y + 20);

@@ -70,7 +70,8 @@ function castOff(r: KingdomRoom) {
   expect(cmd(r, 'a', 'helm')).toBe('ok');
   expect(cmd(r, 'a', 'gw', 0)).toBe('ok');
   tick(r, 20);
-  expect(cmd(r, 'a', 'cast')).toBe('ok');
+  // маршруты ниже рассчитаны от места швартовки: берём низкоуровневый отход без автопилота (автопилот проверяют kingdom.dock.spec и kingdom.sail.spec)
+  expect(r.nav.castOff()).toBe('ok');
   expect(cmd(r, 'a', 'sail', 1)).toBe('ok');
 }
 /** После маршрута к причалу: паруса убраны, корабль гасит ход, швартовка. */
@@ -84,6 +85,8 @@ function dockBack(r: KingdomRoom) {
     tick(r);
   }
   expect(cmd(r, 'a', 'dock')).toBe('ok');
+  // автопилот идёт сам; ждём, пока корабль встанет у причала
+  for (let i = 0; i < 900 && !r.nav.moored; i++) tick(r);
 }
 
 describe('10.7 Запасы для путешествия: трюм', () => {

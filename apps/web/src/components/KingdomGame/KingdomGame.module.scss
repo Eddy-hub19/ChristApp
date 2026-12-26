@@ -2515,6 +2515,15 @@ $grass: #5fae4b;
   pointer-events: none;
 }
 
+.thrustGroup {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.actPrimary {
+  box-shadow: 0 0 0 2px rgba(255, 210, 74, 0.85);
+}
+
 /* ПК: кнопки по краям крупнее и с подписью. ::after занят чертой выключенной автодобычи, поэтому подпись - ::before. */
 @media (min-width: 900px) and (min-height: 640px) and (pointer: fine) {
   .hudTop .hudBtn[data-label] {

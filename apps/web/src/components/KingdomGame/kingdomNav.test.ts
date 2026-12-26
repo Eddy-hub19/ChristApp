@@ -16,7 +16,9 @@ describe("kingdomNav: углы и флаги", () => {
   it("флаги хода раскладываются в состояние, рулевой хранится как слот (+1 на проводе)", () => {
     const s = emptyNavState();
     applyNavFlags(s, NAV_FLAGS.docking | NAV_FLAGS.sailWant | NAV_FLAGS.gwWant, 3);
-    expect(s).toEqual({ moored: false, docking: true, anchorWant: false, sailWant: true, gwWant: true, gwDown: false, helm: 2 });
+    expect(s).toEqual({ moored: false, docking: true, anchorWant: false, sailWant: true, gwWant: true, gwDown: false, helm: 2, phase: 0, thrust: 0 });
+    applyNavFlags(s, (2 << 6) | (2 << 9), 1);
+    expect([s.phase, s.thrust]).toEqual([2, -1]);
     applyNavFlags(s, NAV_FLAGS.moored | NAV_FLAGS.anchorWant | NAV_FLAGS.gwDown, 0);
     expect(s.moored && s.anchorWant && s.gwDown).toBe(true);
     expect(s.helm).toBe(-1);

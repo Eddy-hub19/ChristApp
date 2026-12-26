@@ -1,5 +1,6 @@
 /** Снимок состояния для подсказок попугая. */
 import { CHAPTERS, ISO_X, ISO_Y, SITES, siteCost, type GoalDef } from "./kingdomMap";
+import { BERTH } from "./kingdomNav";
 import type { ParrotState } from "./kingdomParrotHints";
 import type { KingdomWorld } from "./kingdomWorld";
 
@@ -45,6 +46,7 @@ export function parrotState(w: KingdomWorld, label: (g: GoalDef) => string, resN
     sailUp: !!ship?.sail,
     bagFull: w.carried >= w.cap,
     inBoat: !!me && me.boat > 0,
+    ship: ship ? { dist: Math.hypot(w.navNow.x - BERTH.x, w.navNow.y - BERTH.y), moored: ship.moored, docking: ship.docking, phase: ship.phase, sailUp: ship.sail, rowing: ship.rowing } : null,
     goal,
   };
 }
