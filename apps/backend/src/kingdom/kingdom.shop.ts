@@ -3,7 +3,7 @@ import { ADVANCED_CHAPTER, SECRET } from './kingdom.config';
 import { EmeraldReason } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
-import { NUM_SKINS, isLobbyHiddenSkin, isPaidSkin, isSelectableSkin, skinPriceOf } from 'src/flock/flock.config';
+import { NUM_SKINS, isLegendarySkin, isLobbyHiddenSkin, isPaidSkin, isPremiumSkin, isSelectableSkin, skinPriceOf } from 'src/flock/flock.config';
 
 /** Цены и параметры улучшений магазина королевства. */
 export const SHOP = {
@@ -22,6 +22,8 @@ export const SHOP = {
 /** VIP-скины королевства вне нумерации «Отары». Порядок совпадает с коллекциями в kingdomCostumes.ts. */
 export const VIP_SKINS: readonly number[] = [101, 103, 104, 105, 106, 107, 100, 108, 102];
 export const isVipSkin = (id: number) => VIP_SKINS.includes(id);
+/** Каталог магазина: только эти VIP-скины (Нефритовый лист, Сапфировая искра, Бирюзовый прилив, Алый ткач). Остальные из VIP_SKINS скрыты из каталога, но остаются выбираемыми у тех, у кого они уже есть. */
+export const VIP_SHOP_SKINS: readonly number[] = [103, 104, 107, 100];
 
 /** Коллекция «Легенды океана»: косметика королевства за рубины (капитан, корсар, адмирал, призрачный капитан, мореплаватель, король пиратов). */
 export const OCEAN_SKINS: readonly { id: number; price: number }[] = [
@@ -123,6 +125,8 @@ export class KingdomShopService {
     const skins: { id: number; price: number; owned: boolean }[] = [];
     for (let i = 0; i < NUM_SKINS; i++) {
       if (!isSelectableSkin(i) || isLobbyHiddenSkin(i) || !isPaidSkin(i)) continue;
+      // каталог королевства: без анимированных (премиум) и «легендарных» (не за рубины); сами скины и покупки не затронуты
+      if (isPremiumSkin(i) || isLegendarySkin(i)) continue;
       const price = skinPriceOf(i);
       if (!(price > 0)) continue;
       skins.push({ id: i, price, owned: have.has(i) });
@@ -137,7 +141,7 @@ export class KingdomShopService {
       speedMax,
       ocean: OCEAN_SKINS.map((s) => ({ ...s, owned: perk.oceanSkins.includes(s.id) })),
       skins,
-      vipSkins: vip ? [...VIP_SKINS] : [],
+      vipSkins: vip ? [...VIP_SHOP_SKINS] : [],
     };
   }
 

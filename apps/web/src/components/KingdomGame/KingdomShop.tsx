@@ -7,6 +7,7 @@ import { X } from "lucide-react";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import { EmeraldIcon } from "@/components/icons/game";
 import { isLegendarySkin } from "@/lib/rubies";
+import { skinOf } from "../FlockMiniGame/flockSkins";
 import { WINGS } from "./kingdomMap";
 import KingdomSkinPreview from "./kingdomSkins";
 import { drawParrot } from "./kingdomParrot";
@@ -231,18 +232,17 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
           <section className={styles.sec}>
             <h4>{t("skins")}</h4>
             <div className={styles.skins}>
-              {s.skins.map((k) => {
-                const legendary = isLegendarySkin(k.id);
+              {s.skins.filter((k) => !isLegendarySkin(k.id) && !skinOf(k.id).anim).map((k) => {
                 return (
                   <button
                     key={k.id}
                     type="button"
                     className={`${styles.skinCard} ${wear === k.id ? styles.skinOn : ""}`}
-                    disabled={busy || (!k.owned && (legendary || s.rubies < k.price))}
+                    disabled={busy || (!k.owned && s.rubies < k.price)}
                     onClick={() => (k.owned ? put(k.id) : void run(() => buyKingdomSkin(k.id), () => put(k.id)))}
                   >
                     <KingdomSkinPreview skinId={k.id} size={52} />
-                    <small>{wear === k.id ? t("worn") : k.owned ? t("wear") : legendary ? t("notForRubies") : rubyAmount(k.price)}</small>
+                    <small>{wear === k.id ? t("worn") : k.owned ? t("wear") : rubyAmount(k.price)}</small>
                   </button>
                 );
               })}
