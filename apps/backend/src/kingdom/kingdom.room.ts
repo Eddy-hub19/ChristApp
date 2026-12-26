@@ -220,7 +220,7 @@ const PICK = 2;
 const BAG = 3;
 
 /** Результат `use`: ok - зроблено; bad - некоректний запит; far - далеко; poor - не вистачає ресурсів на складі; cap - склад/рюкзак повні; none - нема що переносити; cooldown; locked - не відкрито/не збудовано/глава. */
-export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked' | 'closed' | 'guard' | 'noammo' | 'held' | 'stock' | 'tool' | 'lvl' | 'carry' | 'spot' | 'busy' | 'anchor' | 'ramp' | 'speed' | 'angle';
+export type UseResult = 'ok' | 'bad' | 'far' | 'poor' | 'cap' | 'none' | 'cooldown' | 'locked' | 'closed' | 'guard' | 'noammo' | 'held' | 'stock' | 'tool' | 'lvl' | 'carry' | 'spot' | 'busy' | 'anchor' | 'ramp' | 'speed' | 'angle' | 'blocked';
 export type Tools = [number, number, number, number];
 const RES_OF_NODE: Partial<Record<NodeKind, ResType>> = { tree: 'wood', rock: 'stone', bush: 'food', ore: 'iron' };
 const STORAGE_SITE = 1;
@@ -2364,6 +2364,7 @@ export class KingdomRoom {
     if (this.nav.helm < 0) return;
     this.nav.helm = -1;
     this.nav.setRudder(0);
+    this.nav.setThrust(0);
     this.dirty = true;
     this.exDirty = true;
   }
@@ -2377,7 +2378,7 @@ export class KingdomRoom {
     const pos = this.deckPos(p);
     const D = SHIP.nav;
     const nearHelm = !!pos && Math.hypot(pos[0] - D.helm.v, pos[1] - D.helm.u) <= D.helmReach;
-    const code = (r: NavResult): UseResult => (r === 'ok' ? 'ok' : r === 'anchor' ? 'anchor' : r === 'far' ? 'far' : r === 'busy' ? 'busy' : r === 'ramp' ? 'ramp' : r === 'speed' ? 'speed' : r === 'angle' ? 'angle' : 'bad');
+    const code = (r: NavResult): UseResult => (r === 'ok' ? 'ok' : r === 'anchor' ? 'anchor' : r === 'far' ? 'far' : r === 'busy' ? 'busy' : r === 'ramp' ? 'ramp' : r === 'speed' ? 'speed' : r === 'angle' ? 'angle' : r === 'blocked' ? 'blocked' : 'bad');
     const helming = this.nav.helm === slot;
     switch (op) {
       case 'helm': {
@@ -2414,7 +2415,13 @@ export class KingdomRoom {
         return this.afterNav(code(this.nav.dock()));
       case 'cast':
         if (!helming) return 'bad';
-        return this.afterNav(code(this.nav.castOff()));
+        return this.afterNav(code(this.nav.undock()));
+      case 'cdock':
+        if (!helming) return 'bad';
+        return this.afterNav(code(this.nav.cancelDock()));
+      case 'thr':
+        if (!helming) return 'bad';
+        return this.afterNav(code(this.nav.setThrust(typeof arg === 'number' ? arg : 0)));
       case 'gw': {
         // трап ставят с палубы или с причала у трапа
         const R = SHIP.deck.ramp;

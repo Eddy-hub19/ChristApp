@@ -3525,7 +3525,11 @@
         "goal": "Our goal: {goal}.",
         "goalProgress": "Our goal: {goal}. {have} of {need} done.",
         "goalMissing": "Our goal: {goal}. Still needed: {list}.",
-        "allDone": "Captain, every task is done!"
+        "allDone": "Captain, every task is done!",
+        "dockNear": "Captain, we're almost at the pier!",
+        "dockSails": "Time to furl the sails!",
+        "dockLines": "Throwing the mooring lines!",
+        "dockArrived": "We've arrived, Captain!"
       },
       "dir": {
         "n": "Head up north!",
@@ -5957,7 +5961,7 @@
       "gwDown": "Lower gangway",
       "gwUp": "Raise gangway",
       "cast": "Cast off",
-      "dock": "Dock",
+      "dock": "Moor",
       "hintHelm": "Walk to the helm to steer the ship",
       "load": "Load supplies",
       "fix": "Repair",
@@ -5977,12 +5981,21 @@
         "far": "Move closer: to the helm or the gangway",
         "busy": "The helm is already taken",
         "anchor": "Raise the anchor first",
-        "ramp": "The gangway is busy or lowered: raise it when nobody is on it",
+        "ramp": "The gangway can't be raised while someone is on it",
         "speed": "Too fast: furl the sails and wait until the ship stops",
         "angle": "Line the ship up along the pier",
         "bad": "Not right now",
         "none": "Your partner is not nearby",
-        "locked": "The ship is not afloat yet"
+        "locked": "The ship is not afloat yet",
+        "blocked": "No safe approach to the pier: move away from the shore or come in from another side"
+      },
+      "cancelDock": "Cancel mooring",
+      "cancelCast": "Cancel departure",
+      "thrust": {
+        "title": "Slow ahead on oars",
+        "back": "Astern",
+        "stop": "Stop",
+        "fwd": "Ahead"
       }
     },
     "voyage": {

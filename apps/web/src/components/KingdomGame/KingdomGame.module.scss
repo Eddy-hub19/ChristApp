@@ -2513,3 +2513,12 @@ $grass: #5fae4b;
   border-radius: 14px;
   pointer-events: none;
 }
+
+.thrustGroup {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.actPrimary {
+  box-shadow: 0 0 0 2px rgba(255, 210, 74, 0.85);
+}

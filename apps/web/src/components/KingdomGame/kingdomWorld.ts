@@ -322,6 +322,10 @@ export interface ShipControls {
   gw: boolean;
   gwDown: boolean;
   canDock: boolean;
+  /** Этап автопилота (0 нет, 1 подход, 2 швартовы, 3 отход), малый ход (-1, 0, 1) и можно ли им воспользоваться (паруса убраны, якорь поднят). */
+  phase: number;
+  thrust: number;
+  rowing: boolean;
   nearRamp: boolean;
   helmFor: boolean;
 }
@@ -2479,8 +2483,9 @@ export class KingdomWorld {
     const nv = this.navNow;
     const helmName = nav.helm >= 0 && !helming ? (this.players[nav.helm]?.name ?? "") : "";
     const partner = this.players.some((p) => p && p.slot !== me.slot && p.online && p.hp > 0 && (p.deck || (navAtBerth(nav) && insideRects(p.x, p.y, shipDeckRects(false)))));
-    const canDock = !nav.moored && !nav.docking && Math.hypot(nv.x - BERTH.x, nv.y - BERTH.y) <= D.dockRange;
-    return { nearHelm, helming, helmName, partner, moored: nav.moored, docking: nav.docking, anchor: nav.anchorWant, sail: nav.sailWant, gw: nav.gwWant, gwDown: nav.gwDown, canDock, nearRamp, helmFor: this.helmPass > this.lastNow };
+    const canDock = !nav.moored && !nav.docking && Math.hypot(nv.x - BERTH.x, nv.y - BERTH.y) <= D.dockReach;
+    const rowing = !nav.moored && !nav.docking && !nav.anchorWant && !nav.sailWant && nv.sK < 0.02 && nv.aK < 0.02;
+    return { nearHelm, helming, helmName, partner, moored: nav.moored, docking: nav.docking, anchor: nav.anchorWant, sail: nav.sailWant, gw: nav.gwWant, gwDown: nav.gwDown, canDock, phase: nav.phase, thrust: nav.thrust, rowing, nearRamp, helmFor: this.helmPass > this.lastNow };
   }
 
   /** Вечер прощания: на 39 главе до сбора всех сумерки держатся, чтобы сцена у причала читалась как вечер. */

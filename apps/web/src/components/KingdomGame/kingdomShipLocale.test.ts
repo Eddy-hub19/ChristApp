@@ -20,7 +20,7 @@ const holders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).so
 const src = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 
 /** Коды отказа сервера (UseResult), которые игрок может увидеть при действиях с кораблём. */
-const ERR_CODES = ["far", "busy", "anchor", "ramp", "speed", "angle", "bad", "none", "locked"];
+const ERR_CODES = ["far", "busy", "anchor", "ramp", "speed", "angle", "bad", "none", "locked", "blocked"];
 
 describe("локализация корабля (ship.*): RU / UA / EN", () => {
   const en0 = flat(ship(en));

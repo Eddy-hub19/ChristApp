@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import ru from "../../../messages/ru.json";
 import ua from "../../../messages/ua.json";
 import en from "../../../messages/en.json";
-import { PARROT_GAP, PARROT_REPEAT, PARROT_STUCK, ParrotScheduler, askHint, type ParrotSay, type ParrotState } from "./kingdomParrotHints";
+import { PARROT_GAP, PARROT_REPEAT, PARROT_STUCK, ParrotScheduler, ParrotShipEvents, askHint, type ParrotSay, type ParrotState } from "./kingdomParrotHints";
 
-const base: ParrotState = { wolvesNear: false, hp: 10, helming: false, anchorDown: false, sailUp: false, bagFull: false, inBoat: false, goal: { label: "Построй дом", have: 0, need: 1, missing: "", dir: null } };
+const base: ParrotState = { wolvesNear: false, hp: 10, helming: false, anchorDown: false, sailUp: false, bagFull: false, inBoat: false, ship: null, goal: { label: "Построй дом", have: 0, need: 1, missing: "", dir: null } };
 
 describe("подсказки попугая", () => {
   it("по нажатию: сначала опасность, потом задание; без целей - «всё выполнено»", () => {
@@ -40,5 +40,37 @@ describe("подсказки попугая", () => {
       for (const k of keys) expect(p.say[k]).toBeTruthy();
       for (const d of ["n", "e", "s", "w"]) expect(p.dir[d]).toBeTruthy();
     }
+  });
+});
+
+describe("подсказки попугая при швартовке", () => {
+  const sh = (o: Partial<NonNullable<ParrotState["ship"]>>) => ({ dist: 900, moored: false, docking: false, phase: 0, sailUp: true, rowing: false, ...o });
+  it("говорит ровно в моменты события: почти у причала, пора убрать паруса, бросаем канаты, прибыли; каждое один раз за подход", () => {
+    const e = new ParrotShipEvents();
+    expect(e.tick(sh({ dist: 900 }))).toBeNull();
+    expect(e.tick(sh({ dist: 600 }))).toBe("dockNear");
+    expect(e.tick(sh({ dist: 590 }))).toBeNull();
+    expect(e.tick(sh({ dist: 400 }))).toBe("dockSails");
+    expect(e.tick(sh({ dist: 390 }))).toBeNull();
+    expect(e.tick(sh({ dist: 300, sailUp: false, docking: true, phase: 1 }))).toBeNull();
+    expect(e.tick(sh({ dist: 120, sailUp: false, docking: true, phase: 2 }))).toBe("dockLines");
+    expect(e.tick(sh({ dist: 60, sailUp: false, docking: true, phase: 2 }))).toBeNull();
+    expect(e.tick(sh({ dist: 0, moored: true, sailUp: false }))).toBe("dockArrived");
+    expect(e.tick(sh({ dist: 0, moored: true, sailUp: false }))).toBeNull();
+    // после отхода всё работает заново
+    expect(e.tick(sh({ dist: 900 }))).toBeNull();
+    expect(e.tick(sh({ dist: 600 }))).toBe("dockNear");
+  });
+  it("с убранными парусами про паруса не напоминает; отход от причала не считается прибытием; «расправь паруса» не мешает у причала", () => {
+    const e = new ParrotShipEvents();
+    expect(e.tick(sh({ dist: 900, sailUp: false }))).toBeNull();
+    expect(e.tick(sh({ dist: 600, sailUp: false }))).toBe("dockNear");
+    expect(e.tick(sh({ dist: 300, sailUp: false }))).toBeNull();
+    const d = new ParrotShipEvents();
+    expect(d.tick(sh({ dist: 0, moored: true }))).toBeNull();
+    expect(d.tick(sh({ dist: 0, moored: false, docking: true, phase: 3 }))).toBeNull();
+    expect(d.tick(sh({ dist: 130, moored: false, docking: false }))).toBeNull();
+    expect(askHint({ ...base, helming: true, sailUp: false, ship: sh({ dist: 300, sailUp: false }) }).key).not.toBe("sails");
+    expect(askHint({ ...base, helming: true, sailUp: false, ship: sh({ dist: 2000, sailUp: false }) }).key).toBe("sails");
   });
 });

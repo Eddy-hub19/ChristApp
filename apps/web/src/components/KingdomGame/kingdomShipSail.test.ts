@@ -147,8 +147,11 @@ describe("ход корабля: сервер -> клиент (настояща�
       lag = Math.max(lag, Math.hypot(r.nav.x - A.navNow.x, r.nav.y - A.navNow.y));
     };
     sim.run(500, check);
+    // «Отчалить»: трап уже поднят, автопилот отводит корабль от причала боком (без рывков), потом штурвал свободен
     expect(r.shipCmd("a", "cast")).toBe("ok");
-    sim.run(200, check);
+    sim.run(22000, check);
+    expect(r.nav.moored).toBe(false);
+    expect(r.nav.docking).toBe(false);
     expect(r.shipCmd("a", "sail", 1)).toBe("ok");
     sim.run(800, check);
     sim.press(1, 1.0, 1);
@@ -188,19 +191,20 @@ describe("ход корабля: сервер -> клиент (настояща�
     sim.connect();
     sim.run(300);
     expect(r.shipCmd("a", "cast")).toBe("ok");
-    sim.run(300);
+    sim.run(22000);
     expect(sim.clients[1].w.players[1].deck).toBe(true);
-    // корабль отошёл на ходу и вернулся к причалу: подводим вручную в зону подхода, паруса убраны, якорь поднят
-    r.nav.x = BERTH.x + 70;
-    r.nav.y = BERTH.y - 60;
-    r.nav.h = BERTH.h + 0.15;
+    // корабль отошёл от причала и вернулся в зону подхода: паруса убраны, якорь поднят
+    r.nav.x = BERTH.x - 190;
+    r.nav.y = BERTH.y + 30;
+    r.nav.h = BERTH.h + 0.5;
     r.nav.v = 0;
-    sim.run(300);
+    r.nav.moving = true;
+    sim.run(1500);
     expect(r.shipCmd("a", "dock")).toBe("ok");
     const before = sim.clients.map((c) => c.w.players.map((p) => [p.x, p.y]));
     sim.jump.pl = 0;
     sim.jump.nav = 0;
-    sim.run(5200);
+    sim.run(34000);
     expect(r.nav.moored).toBe(true);
     for (const c of sim.clients) {
       expect(c.w.ship.nav.moored).toBe(true);
@@ -214,13 +218,50 @@ describe("ход корабля: сервер -> клиент (настояща�
     // клиент и сервер сходятся в положении игроков
     for (const c of sim.clients) for (const p of c.w.players) expect(Math.hypot(p.x - r.players[p.slot].x, p.y - r.players[p.slot].y)).toBeLessThan(6);
     // трап: клиент видит новое состояние и может ходить по нему только после опускания
-    expect(sim.clients[0].w.ship.nav.gwDown).toBe(false);
-    expect(r.shipCmd("a", "gw", 1)).toBe("ok");
+    // трап опускается сам, как только корабль встал
+    expect(r.nav.gwWant).toBe(true);
     sim.run(2500);
     for (const c of sim.clients) {
       expect(c.w.ship.nav.gwDown).toBe(true);
       expect(c.w.navNow.gK).toBeCloseTo(1, 1);
     }
+  });
+
+  it("швартовка с юга носом на север: автопилот сам разворачивает и идёт кормой, оба клиента видят те же этапы, швартовы и трап", () => {
+    const sim = simulate();
+    const { r } = sim;
+    place(r, 0, 0, 150);
+    place(r, 1, -36, 212);
+    r.shipCmd("a", "helm");
+    r.shipCmd("a", "gw", 0);
+    for (let i = 0; i < 20; i++) r.step(100);
+    sim.connect();
+    sim.run(300);
+    expect(r.shipCmd("a", "cast")).toBe("ok");
+    sim.run(22000);
+    // вышли на малый ход к точке южнее причала, носом на север
+    r.nav.x = BERTH.x - 300;
+    r.nav.y = BERTH.y + 250;
+    r.nav.h = -Math.PI / 2;
+    r.nav.v = 0;
+    r.nav.moving = true;
+    sim.run(1500);
+    sim.jump.nav = 0;
+    sim.jump.pl = 0;
+    const phases = new Set<number>();
+    expect(r.shipCmd("a", "dock")).toBe("ok");
+    sim.run(60000, () => {
+      for (const c of sim.clients) phases.add(c.w.ship.nav.phase);
+    });
+    expect(r.nav.moored).toBe(true);
+    expect(phases.has(1) && phases.has(2)).toBe(true);
+    for (const c of sim.clients) {
+      expect(c.w.ship.nav.moored).toBe(true);
+      expect(c.w.ship.nav.phase).toBe(0);
+      expect(c.w.ship.nav.gwDown).toBe(true);
+    }
+    expect(sim.jump.nav).toBeLessThan(2);
+    expect(sim.jump.pl).toBeLessThan(3.4);
   });
 
   it("отключение капитана и переподключение: штурвал свободен, новый клиент видит корабль на ходу без скачков", () => {
@@ -234,7 +275,7 @@ describe("ход корабля: сервер -> клиент (настояща�
     sim.connect();
     sim.run(300);
     r.shipCmd("a", "cast");
-    sim.run(200);
+    sim.run(22000);
     r.shipCmd("a", "sail", 1);
     sim.run(4000);
     r.setOnline("a", false);

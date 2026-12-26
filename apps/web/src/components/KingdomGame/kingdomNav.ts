@@ -14,6 +14,7 @@ export function angDiff(a: number, b: number): number {
 
 /** Строка хода с сервера: [x, y, курс*1000, скорость*10, ω*1000, якорь%, паруса%, флаги, рулевой+1, трап%]. */
 export const NAV_FLAGS = { moored: 1, docking: 2, anchorWant: 4, sailWant: 8, gwWant: 16, gwDown: 32 } as const;
+/** Старшие биты флагов: этап автопилота (3 бита со сдвигом 6: 1 подход, 2 швартовы тянут к причалу, 3 отход) и малый ход (2 бита со сдвигом 9: 0 стоп, 1 вперёд, 2 назад). */
 
 /** Состояние корабля на воде в один момент (для показа). */
 export interface NavNow {
@@ -40,10 +41,13 @@ export interface NavState {
   gwDown: boolean;
   /** Слот рулевого или -1. */
   helm: number;
+  /** Этап автопилота (0 нет, 1 подход, 2 швартовы, 3 отход) и малый ход (-1, 0, 1). */
+  phase: number;
+  thrust: number;
 }
 
 export function emptyNavState(): NavState {
-  return { moored: true, docking: false, anchorWant: false, sailWant: true, gwWant: true, gwDown: true, helm: -1 };
+  return { moored: true, docking: false, anchorWant: false, sailWant: true, gwWant: true, gwDown: true, helm: -1, phase: 0, thrust: 0 };
 }
 
 /** Корабль стоит у причала (игроки в мире, а не на палубе): как `atBerth` сервера. */
@@ -57,6 +61,9 @@ export function applyNavFlags(s: NavState, flags: number, helm: number) {
   s.gwWant = (flags & NAV_FLAGS.gwWant) !== 0;
   s.gwDown = (flags & NAV_FLAGS.gwDown) !== 0;
   s.helm = helm - 1;
+  s.phase = (flags >> 6) & 7;
+  const th = (flags >> 9) & 3;
+  s.thrust = th === 1 ? 1 : th === 2 ? -1 : 0;
 }
 
 /** Короткий буфер отсчётов хода на серверной шкале времени: поза в любой момент - линейно между соседними (курс без разрыва через ±π). */
