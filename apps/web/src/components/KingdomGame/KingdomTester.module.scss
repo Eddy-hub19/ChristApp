@@ -140,28 +140,184 @@
   max-height: 100%;
   display: flex;
   flex-direction: column;
-  border: 1.5px solid rgba(255, 255, 255, 0.27);
-  border-radius: 16px;
-  background: #1c2a32;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-radius: 20px;
+  background: #1a272e;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
   color: #fff;
   font-size: 13px;
+
+  .body {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .label {
+    color: #9fd8b0;
+    font-size: 11px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  .row {
+    flex-wrap: nowrap;
+    gap: 8px;
+
+    &:has(> .field) {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    > input,
+    > button {
+      min-height: 44px;
+    }
+
+    > input {
+      flex: 1;
+      padding: 0 12px;
+      border-radius: 12px;
+    }
+
+    > button {
+      flex: none;
+      padding: 0 18px;
+    }
+  }
+
+  :is(select, input):focus-visible,
+  button:focus-visible {
+    outline: 2px solid #9fd8b0;
+    outline-offset: 1px;
+  }
 }
 
 .head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 10px 12px 0;
+  gap: 10px;
+  padding: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 
   h2 {
+    flex: 1;
+    min-width: 0;
     margin: 0;
-    font-size: 16px;
+    font-size: 17px;
   }
 
   button {
-    @include kg-btn(34px, 10px, 14px);
-    width: 34px;
+    @include kg-btn(36px, 50%, 14px);
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 36px;
     padding: 0;
+  }
+}
+
+.emblem {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(111, 207, 95, 0.16);
+  color: #9fe08f;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.empty {
+  margin: 0;
+  padding: 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  color: #93a7b1;
+  text-align: center;
+}
+
+.segment {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #121d23;
+
+  button {
+    @include kg-btn(38px, 11px, 13px);
+    --kg-bg: transparent;
+    --kg-bd: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    box-shadow: none;
+    color: #b9cbd4;
+
+    &[aria-pressed="true"] {
+      @include kg-btn-on;
+      color: #fff;
+    }
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  span {
+    color: #93a7b1;
+    font-size: 12px;
+  }
+
+  select {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 36px 0 12px;
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    /* своя стрелка: системная прижата к краю и различается по браузерам */
+    background: #121d23
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23b9cbd4' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3 5l4 4 4-4'/%3E%3C/svg%3E")
+      no-repeat right 13px center;
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+    text-overflow: ellipsis;
+  }
+}
+
+.start {
+  @include kg-btn(48px, 13px, 15px);
+  --kg-bg: #3f7d46;
+  --kg-bd: rgba(190, 240, 176, 0.55);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.code {
+  letter-spacing: 0.12em;
+
+  &::placeholder {
+    letter-spacing: normal;
   }
 }
 
@@ -176,16 +332,31 @@
     display: flex;
     align-items: center;
     gap: 6px;
+    padding: 8px 8px 8px 12px;
+    border-radius: 12px;
+    background: #121d23;
   }
 
   span {
+    display: flex;
     flex: 1;
+    flex-direction: column;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  small {
+    color: #93a7b1;
+    font-size: 12px;
   }
 
   button {
     @include kg-btn(36px, 10px, 12px);
     padding: 0 10px;
+  }
+
+  .remove {
+    @include kg-btn-danger;
+    min-width: 36px;
   }
 }
