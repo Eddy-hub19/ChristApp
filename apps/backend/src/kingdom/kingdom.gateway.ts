@@ -307,6 +307,13 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code, scope: typeof op === 'string' && op.startsWith('bench') ? 'bench' : undefined });
   }
 
+  /** Снять попугая или вернуть его (`true`/`false`), как крылья. */
+  @SubscribeMessage('pt')
+  parrotWear(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const code = this.manager.setParrot(c.id, Array.isArray(b) ? b[0] : b);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   /** Реплика своего попугая, чтобы её услышал напарник (только номера фраз). */
   @SubscribeMessage('pr')
   parrot(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {

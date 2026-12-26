@@ -320,6 +320,12 @@ export class KingdomManager {
     return op === 'up' ? c.live.room.takeoff(c.uid) : c.live.room.land(c.uid);
   }
 
+  /** Снять попугая или вернуть его. */
+  setParrot(connKey: string, on: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.setParrot(c.uid, on) : 'bad';
+  }
+
   guard(connKey: string, on: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.setGuard(c.uid, on) : 'bad';

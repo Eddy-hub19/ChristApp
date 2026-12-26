@@ -198,6 +198,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("wg", [op]);
   }
 
+  /** Попугай: снять (`false`) или вернуть (`true`). */
+  parrotWear(on: boolean) {
+    if (this.socket.connected && this.joined) this.socket.emit("pt", [on]);
+  }
+
   /** Автодобыча (настройка игрока) и ручной удар по ресурсу. */
   autoGather(on: boolean) {
     if (this.socket.connected && this.joined) this.socket.emit("ag", [on]);

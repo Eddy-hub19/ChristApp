@@ -21,4 +21,24 @@ describe('реплика попугая напарнику', () => {
     expect(r.parrot('a', line)).toBe('cooldown');
     expect(r.parrot('b', line)).toBe('bad');
   });
+
+  it('попугая можно снять и вернуть: без него нет реплик и бита в стойке, настройка переживает обновление перков', () => {
+    const r = room();
+    expect(r.setParrot('a', true)).toBe('locked');
+    r.setPerks('a', 0, 1, 0, false, true);
+    const bit = () => {
+      const pl = (r as unknown as { players: unknown[]; stance(p: unknown): number });
+      return pl.stance(pl.players[0]) & 16384;
+    };
+    expect(bit()).toBe(16384);
+    expect(r.setParrot('a', 'x')).toBe('bad');
+    expect(r.setParrot('a', false)).toBe('ok');
+    expect(bit()).toBe(0);
+    expect(r.parrot('a', line)).toBe('bad');
+    r.setPerks('a', 0, 1, 0, false, true);
+    expect(r.parrot('a', line)).toBe('bad');
+    expect(r.setParrot('a', true)).toBe('ok');
+    expect(r.parrot('a', line)).toBe('ok');
+    expect(bit()).toBe(16384);
+  });
 });

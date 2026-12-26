@@ -142,6 +142,8 @@ export class ParrotPet {
   /** Экранная точка для нажатия. */
   X = -999;
   Y = -999;
+  /** Размер для нажатия: радиус попугая на экране. */
+  R = 0;
 
   draw(c: C, a: PetAnchor, now: number, seed: number) {
     const dt = Math.min(0.1, Math.max(0, (now - (this.last || now)) / 1000));
@@ -176,6 +178,7 @@ export class ParrotPet {
     if (!landed && Math.abs(vx) > 0.05) this.left = vx < 0;
     this.X = a.X + this.dx * a.r;
     this.Y = a.Y + this.dy * a.r;
+    this.R = a.r * 0.36;
     drawParrot(c, this.X, this.Y, a.r / 72, {
       fly: !landed,
       up: Math.sin(now / 85 + seed),

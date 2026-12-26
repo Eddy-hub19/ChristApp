@@ -60,6 +60,7 @@ import { kingdomTitleFont } from "./kingdomFonts";
 import { activeAudioSources, disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
 import { ParrotScheduler, askHint, decodeHint, encodeHint, type ParrotHint } from "./kingdomParrotHints";
 import { parrotState } from "./kingdomParrotState";
+import { ParrotTap } from "./kingdomParrotTap";
 import { hushParrot, speakParrot, unlockParrotVoice } from "./kingdomParrotVoice";
 import { VoiceChat, type VoiceStatus } from "./kingdomVoice";
 import { KingdomAmbience } from "./kingdomAmbience";
@@ -120,6 +121,7 @@ interface Hud {
   ancientCrown: boolean;
   /** VIP-крылья: кнопка видна (VIP и крылья надеты), в полёте, мс до конца полёта / перезарядки, можно ли сейчас взлететь. */
   wings: { show: boolean; flying: boolean; fly: number; cd: number; can: boolean };
+  parrotOn: boolean;
   /** 3В: открыть клетки, лодка с жителями (1 посадить, 2 высадить), стрижка (id жителя или 0), пассажиров. */
   freeBtn: boolean;
   /** 1 открыть клетки, 2 открыть ворота крепости. */
@@ -198,7 +200,7 @@ interface Hud {
 }
 
 const HUD0: Hud = {
-  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, ship: null, voyage: null, finale: false, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false, carried: [] }, neck: { own: false, on: false, cd: 0, signal: 0, place: "" }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, parrotOn: false, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, ship: null, voyage: null, finale: false, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false, carried: [] }, neck: { own: false, on: false, cd: 0, signal: 0, place: "" }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -284,7 +286,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const sec = (until: number) => Math.max(0, Math.ceil((until - now) / 1000));
   const signal = sec(w.bells[1 - w.you]?.until ?? 0);
   const neck = { own: !!me?.hasBell, on: !!me?.bellOn, cd: sec(w.bells[w.you]?.cdAt ?? 0), signal, place: signal ? w.partnerPlace() : "" };
-  return { neck, farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, weather: w.myZone < 0 ? w.weather[0] : 0, bell: w.bellAction(now), ship: w.shipControls(), voyage: w.voyageControls(), finale: w.finaleAt !== null, bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
+  return { neck, farm, templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, parrotOn: !!me?.parrot, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, weather: w.myZone < 0 ? w.weather[0] : 0, bell: w.bellAction(now), ship: w.shipControls(), voyage: w.voyageControls(), finale: w.finaleAt !== null, bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: { ...w.siege }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -1275,6 +1277,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     parrotSay(w, askHint(readParrot(w)));
   }, [parrotSay, readParrot]);
   const parrotAskRef = useRef(-1e9);
+  const parrotTapRef = useRef(new ParrotTap());
   useEffect(() => {
     partnerParrotRef.current = (w, slot, data) => {
       if (document.visibilityState !== "visible") return;
@@ -1512,11 +1515,10 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const world = worldRef.current;
     const box = e.currentTarget.getBoundingClientRect();
-    if (world && rendererRef.current?.parrotHit(world, e.clientX - box.left, e.clientY - box.top)) {
-      askParrot();
-      return;
-    }
     if (joyRef.current || wheelOnRef.current) return;
+    // касание попугая не отнимает управление: джойстик стартует как обычно, подсказка - только если это был короткий тап на месте
+    if (e.button === 0 && world && rendererRef.current?.parrotHit(world, e.clientX - box.left, e.clientY - box.top)) parrotTapRef.current.down(e.pointerId, e.clientX, e.clientY, performance.now());
+    else parrotTapRef.current.cancel();
     e.currentTarget.setPointerCapture(e.pointerId);
     joyRef.current = { id: e.pointerId, bx: e.clientX, by: e.clientY };
     const base = joyBaseRef.current;
@@ -1530,6 +1532,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const j = joyRef.current;
     if (!j || j.id !== e.pointerId) return;
+    parrotTapRef.current.move(e.pointerId, e.clientX, e.clientY);
     const d = joystickDir(e.clientX, e.clientY, j.bx, j.by, JOY_RADIUS);
     const k = Math.min(JOY_RADIUS, Math.hypot(e.clientX - j.bx, e.clientY - j.by));
     if (joyKnobRef.current) joyKnobRef.current.style.transform = `translate(${Math.cos(d.angle) * k}px, ${Math.sin(d.angle) * k}px)`;
@@ -1538,6 +1541,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
     const j = joyRef.current;
     if (!j || j.id !== e.pointerId) return;
+    if (e.type === "pointerup" && parrotTapRef.current.up(e.pointerId, e.clientX, e.clientY, performance.now())) askParrot();
+    else parrotTapRef.current.cancel();
     joyRef.current = null;
     hideJoy();
     applyInput(0, 0, 0);
@@ -2873,6 +2878,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           onWallet={refreshWallet}
           wingsOn={hud.wings.show}
           onWings={(on) => clientRef.current?.wings(on ? "on" : "off")}
+          parrotOn={hud.parrotOn}
+          onParrot={(on) => clientRef.current?.parrotWear(on)}
           onChanged={(sk) => {
             if (sk !== undefined) setSkin(sk);
             clientRef.current?.refreshPerks(sk ?? worldRef.current?.me?.skin);

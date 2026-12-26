@@ -332,10 +332,12 @@ export class KingdomRenderer {
     }
   }
 
-  /** Нажатие по своему попугаю (css-пиксели канвы). */
+  /** Нажатие по своему попугаю (css-пиксели канвы). Попугай напарника не нажимается. */
   parrotHit(world: KingdomWorld, x: number, y: number) {
     const pet = this.pets[world.you];
-    return !!world.me?.parrot && !!pet && Math.hypot(x - pet.X, y - (pet.Y - 14 * this.zoom)) <= Math.max(24, 22 * this.zoom);
+    if (!world.me?.parrot || !pet || pet.R <= 0) return false;
+    // только сам попугай (тело над точкой опоры), с небольшим запасом под палец
+    return Math.hypot(x - pet.X, y - (pet.Y - pet.R * 0.9)) <= Math.max(14, pet.R * 1.25);
   }
 
   parrotTalk(world: KingdomWorld, until: number, slot = world.you) {
