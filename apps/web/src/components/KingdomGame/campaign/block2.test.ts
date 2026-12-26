@@ -44,9 +44,10 @@ describe("карта: расширение блоком 2", () => {
     expect(placeOf(31)).toBeDefined();
     expect(nodeOf(32)?.territory).toBeGreaterThanOrEqual(0);
     const arcs = arcsOfView(view);
-    expect(arcs.map((a) => a.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(arcs.map((a) => a.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10.1]);
     const segs = arcRouteSegments(arcs);
-    expect(segs).toHaveLength(9);
+    expect(segs).toHaveLength(10);
+    expect(segs[9].id).toBe("arc-10"); // 10 (древний остров) -> 10.1 (бухта корабелов)
     expect(segs[8].id).toBe("arc-9");
     expect(segs[8].from).toBe(30);
     expect(arcRouteSegments(visibleArcs(30))).toHaveLength(8);
@@ -66,9 +67,15 @@ describe("панель экспедиции: шаг по вехам", () => {
     expect(expeditionStep(w(31, [MS.mapFound]))).toBe("give");
     expect(expeditionStep(w(31, [MS.mapFound, MS.mapGiven]))).toBe("done");
     expect(expeditionStep(w(32, [MS.mapFound, MS.mapGiven]))).toBe("study");
-    expect(expeditionStep(w(32, [MS.mapGiven, MS.studied]))).toBe("mark");
-    expect(expeditionStep(w(32, [MS.mapGiven, MS.studied, MS.mentions]))).toBe("site");
-    expect(expeditionStep(w(32, [MS.mapGiven, MS.studied, MS.mentions, MS.site]))).toBe("plan");
-    expect(expeditionStep(w(32, [MS.mapGiven, MS.studied, MS.mentions, MS.site, MS.plan]))).toBe("done");
+    // карта изучена, корабль ещё строится: выбирать нечего
+    expect(expeditionStep(w(32, [MS.mapGiven, MS.studied]))).toBe("wait");
+    expect(expeditionStep(w(37, [MS.mapGiven, MS.studied]))).toBe("wait");
+    // морская карта открывается перед отплытием
+    expect(expeditionStep(w(39, [MS.mapGiven, MS.studied]))).toBe("mark");
+    expect(expeditionStep(w(39, [MS.mapGiven, MS.studied, MS.mentions]))).toBe("site");
+    expect(expeditionStep(w(39, [MS.mapGiven, MS.studied, MS.mentions, MS.site]))).toBe("plan");
+    expect(expeditionStep(w(39, [MS.mapGiven, MS.studied, MS.mentions, MS.site, MS.plan]))).toBe("done");
+    // сохранение, где курс уже был выбран раньше, не просит выбирать снова
+    expect(expeditionStep(w(35, [MS.mapGiven, MS.studied, MS.mentions, MS.site, MS.plan]))).toBe("done");
   });
 });

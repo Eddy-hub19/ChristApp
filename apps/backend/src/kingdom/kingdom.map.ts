@@ -308,6 +308,20 @@ export function riverRects(chapter: number): Rect[] {
   return parts;
 }
 
+/** Всё, во что может упереться большой корабль: острова, мосты, причалы. Остальное внутри `SEA` - открытая вода. */
+export function shipLand(chapter: number, dockBuilt: boolean): Rect[] {
+  const out: Rect[] = [];
+  for (const t of TERRITORIES) {
+    if (t.chapter > chapter) continue;
+    out.push(t.rect);
+    if (t.bridge) out.push(inflate(t.bridge.rect, RIVER.bridgeClear));
+  }
+  for (const l of openLandings(chapter)) out.push(landingGeom(l).deck);
+  const piers = [BAY.pier, ...(dockBuilt ? [PIER] : []), ...(chapter >= TERRITORIES[FOX_PIER.territory].chapter ? [FOX_PIER] : [])];
+  for (const p of piers) out.push({ x0: p.x - p.half, x1: p.x + p.half, y0: p.y0, y1: p.y1 });
+  return out;
+}
+
 /** Точка в воде: старое русло или разлив (по главе). */
 export function inWater(chapter: number, x: number, y: number): boolean {
   return insideRects(x, y, NAV) || insideRects(x, y, riverRects(chapter));

@@ -269,6 +269,8 @@ export interface ExState {
   rn?: number;
   /** Сцена отплытия: сколько мс уже идёт. */
   fn?: number;
+  /** Выбранное направление экспедиции (0..2). */
+  d?: number;
 }
 
 /** Разобранное состояние корабля на стапеле. `at` - локальное время получения. */
@@ -2546,6 +2548,7 @@ export class KingdomWorld {
       r: Array.isArray(m?.r) ? m!.r : undefined,
       rn: typeof m?.rn === "number" ? m.rn : undefined,
       fn: typeof m?.fn === "number" && m.fn >= 0 ? m.fn : undefined,
+      d: typeof m?.d === "number" && m.d >= 0 ? m.d : undefined,
     };
     this.finaleAt = this.ex.fn === undefined ? null : now - this.ex.fn;
     this.yard = parseYard(this.ex.y, now);

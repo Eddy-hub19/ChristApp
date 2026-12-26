@@ -1,5 +1,5 @@
 /** Река, берега, лодка, поплавок и следы лис: всё рисуется на клиенте, на сервере ничего из этого нет. */
-import { BAY, BOAT, DOCK_SITE, FOX_PIER, LANDING, ISO_X, ISO_Y, NAV, PIER, RIVER, TERRITORIES, darknessOf, inWater, insideRects, landingGeom, nearestWater, openLandings, riverRects, warmthOf, type Pier, type Rect } from "./kingdomMap";
+import { BAY, SEA, BOAT, DOCK_SITE, FOX_PIER, LANDING, ISO_X, ISO_Y, NAV, PIER, RIVER, TERRITORIES, darknessOf, inWater, insideRects, landingGeom, nearestWater, openLandings, riverRects, warmthOf, type Pier, type Rect } from "./kingdomMap";
 import type { KingdomWorld, PlayerView } from "./kingdomWorld";
 
 export type Proj = (x: number, y: number) => { X: number; Y: number };
@@ -486,6 +486,59 @@ export function drawWaterBackdrop(c: CanvasRenderingContext2D, P: Proj, W: numbe
   c.fillRect(0, 0, W, H);
 }
 
+const SEA_STEP_X = 150;
+const SEA_STEP_Y = 120;
+
+/** Рябь открытого моря вне разлива: считается только для видимого куска, в общий путь волн. */
+function seaRipples(c: CanvasRenderingContext2D, ox: number, oy: number, sx: number, sy: number, zoom: number, W: number, H: number, t: number, river: Rect[], chapter: number, stride: number) {
+  // мировые координаты углов экрана
+  const wx = (X: number, Y: number) => ((X - ox) / sx + (Y - oy) / sy) / 2;
+  const wy = (X: number, Y: number) => ((Y - oy) / sy - (X - ox) / sx) / 2;
+  const x0 = Math.max(SEA.x0, wx(0, 0)), x1 = Math.min(SEA.x1, wx(W, H));
+  const y0 = Math.max(SEA.y0, wy(W, 0)), y1 = Math.min(SEA.y1, wy(0, H));
+  const step = stride > 1 ? 1.5 : 1;
+  const dx = SEA_STEP_X * step, dy = SEA_STEP_Y * step;
+  const lands = TERRITORIES.filter((tr) => tr.chapter <= chapter).map((tr) => tr.rect);
+  for (let gy = Math.floor(y0 / dy) * dy; gy <= y1; gy += dy) {
+    for (let gx = Math.floor(x0 / dx) * dx; gx <= x1; gx += dx) {
+      const x = gx + ((gy * 7) % 97), y = gy + ((gx * 5) % 61);
+      const X = ox + (x - y) * sx, Y = oy + (x + y) * sy;
+      if (X < -40 || X > W + 40 || Y < -40 || Y > H + 40) continue;
+      if (insideRects(x, y, river) || insideRects(x, y, lands)) continue;
+      const ph = Math.sin(t * 0.75 + x * 0.013 + y * 0.011);
+      const len = (12 + 7 * ph) * zoom;
+      c.moveTo(X - len + ph * 6 * zoom, Y);
+      c.quadraticCurveTo(X, Y - (1.8 + ph) * zoom, X + len + ph * 6 * zoom, Y);
+    }
+  }
+}
+
+/** Стена тумана на краю мира: видно, где море кончается. */
+function seaFog(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number, t: number, night: number) {
+  const tone = night > 0.5 ? "120,140,165" : "225,238,242";
+  const R = 190 * zoom;
+  const puff = (x: number, y: number, i: number) => {
+    // восточный край проходит вплотную к дальним островам: туман не ложится на сушу
+    if (TERRITORIES.some((tr) => x > tr.rect.x0 - 150 && x < tr.rect.x1 + 150 && y > tr.rect.y0 - 150 && y < tr.rect.y1 + 150)) return;
+    const q = P(x + Math.sin(t * 0.21 + i) * 26, y + Math.cos(t * 0.17 + i * 2) * 26);
+    if (q.X < -R || q.X > W + R || q.Y < -R || q.Y > H + R) return;
+    const g = c.createRadialGradient(q.X, q.Y, 0, q.X, q.Y, R);
+    g.addColorStop(0, `rgba(${tone},0.75)`);
+    g.addColorStop(1, `rgba(${tone},0)`);
+    c.fillStyle = g;
+    c.fillRect(q.X - R, q.Y - R, R * 2, R * 2);
+  };
+  let i = 0;
+  for (let x = SEA.x0; x <= SEA.x1; x += 170) {
+    puff(x, SEA.y0 - 60, i++);
+    puff(x, SEA.y1 + 60, i++);
+  }
+  for (let y = SEA.y0 + 170; y < SEA.y1; y += 170) {
+    puff(SEA.x0 - 60, y, i++);
+    puff(SEA.x1 + 60, y, i++);
+  }
+}
+
 export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number, world: KingdomWorld, now: number, decorNow = now, rippleStride = 1) {
   const rects = riverRects(world.chapter);
   if (!rects.length) return;
@@ -585,7 +638,9 @@ export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
       }
     }
   }
+  if (world.chapter >= BAY.chapter) seaRipples(c, zero.X, zero.Y, sx, sy, zoom, W, H, t, rects, world.chapter, rippleStride);
   c.stroke();
+  if (world.chapter >= BAY.chapter) seaFog(c, P, zoom, W, H, t, night);
   // пена вдоль островов: у дальних краёв на линии берега, у передних - у подножия обрыва
   c.strokeStyle = `rgba(230,250,244,${(0.5 - night * 0.25) * alpha})`;
   c.lineWidth = 2.2 * zoom;

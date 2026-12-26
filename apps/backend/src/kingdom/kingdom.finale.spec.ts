@@ -176,9 +176,17 @@ describe('10.8 Первое плавание', () => {
 });
 
 describe('10.9 Последний вечер дома', () => {
+  it('без утверждённого курса вечер прощания недоступен', () => {
+    const r = roomAt(39);
+    r.ex.hold = [HOLD_NEEDS.f, HOLD_NEEDS.q, 6, 2];
+    at(r, 0, 0, 150);
+    expect(ex(r, 'a', 'ready')).toBe('locked');
+  });
+
   function evening() {
     const r = roomAt(39);
     r.ex.hold = [HOLD_NEEDS.f, HOLD_NEEDS.q, 6, 2];
+    for (const m of [MS.studied, MS.mentions, MS.site, MS.plan]) r.ex.set(m);
     at(r, 0, 0, 150);
     at(r, 1, -36, 212);
     return r;

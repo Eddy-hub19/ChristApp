@@ -2618,21 +2618,6 @@
       "modePairsDesc": "Match characters with books of the Bible"
     },
     "kingdom": {
-      "restart": {
-        "title": "Start over",
-        "chapter": "Restart this chapter",
-        "block": "Restart the big chapter",
-        "confirmChapter": "Restart the current chapter? Task progress in this chapter will be reset. Your kingdom, buildings, resources and inventory are kept.",
-        "confirmBlock": "Restart the big chapter? Task progress in all its sub-chapters will be reset. Your kingdom, buildings, resources and inventory are kept.",
-        "yes": "Start over",
-        "no": "Cancel",
-        "cancel": "Withdraw",
-        "waiting": "Waiting for your partner…",
-        "partnerAsks": "{name} wants to start over.",
-        "declined": "Your partner declined to restart",
-        "expired": "The restart request was not accepted",
-        "done": "Chapter restarted"
-      },
       "title": "Sheep Kingdom",
       "desc": "Build a kingdom together: gather, carry, build, and fend off the wolves",
       "cta": "Play"
@@ -3514,6 +3499,21 @@
     "saveFailed": "Your answer wasn't saved. Check your connection."
   },
   "kingdom": {
+    "restart": {
+      "title": "Start over",
+      "chapter": "Restart this chapter",
+      "block": "Restart the big chapter",
+      "confirmChapter": "Restart the current chapter? Task progress in this chapter will be reset. Your kingdom, buildings, resources and inventory are kept.",
+      "confirmBlock": "Restart the big chapter? Task progress in all its sub-chapters will be reset. Your kingdom, buildings, resources and inventory are kept.",
+      "yes": "Start over",
+      "no": "Cancel",
+      "cancel": "Withdraw",
+      "waiting": "Waiting for your partner…",
+      "partnerAsks": "{name} wants to start over.",
+      "declined": "Your partner declined to restart",
+      "expired": "The restart request was not accepted",
+      "done": "Chapter restarted"
+    },
     "parrot": {
       "say": {
         "wolves": "Careful, wolves ahead!",
@@ -3951,7 +3951,8 @@
         "7": { "title": "March on the Fox Fortress", "desc": "The kingdom reborn, the forest master, the fortress and the Fox King." },
         "8": { "title": "The Golden Age", "desc": "The Great Town Hall and a golden vein in the mountain mine." },
         "9": { "title": "Secret of the Ancients", "desc": "Feathered neighbours, traces of the vanished and the temple awakens." },
-        "10": { "title": "Beyond the Horizon", "desc": "The ancient archive, a map of unknown lands, a harbour, a great ship and the first voyage beyond the horizon." },
+        "10": { "title": "Message of the Ancients", "desc": "The secret archive in the temple, the ancient map and handing it to the town hall." },
+        "10_1": { "title": "Beyond the Horizon", "desc": "The shipwrights' bay, the shipyard, a great ship, sea trials and the voyage beyond the horizon." },
         "11": {"title": "Shipwreck", "desc": "A storm wrecks the ship. Stranded on an island, survive, find the castaways, light the lighthouse and signal for rescue."},
         "12": {"title": "Kingdom of the Rabbits", "desc": "The rabbits rescue you and lead you to the underground city of Warren. A strange mold ruins their stores, and the trail leads to the cursed swamps."},
         "13": {"title": "The Cursed Swamps", "desc": "The rabbits take you south, into the marsh. The frog folk are dying of black water, and an ancient curse runs to a tower in the heart of the swamps."},
@@ -4090,7 +4091,7 @@
           "goal": "Explore the underground temple and discover what the ancients left behind."
         },
         "31": { "title": "Message of the Ancients", "goal": "Return to the temple, find the secret archive and bring the map to the town hall." },
-        "32": { "title": "Unknown Lands", "goal": "Study the map in the town hall, find the mentions of islands and choose a place for the port." },
+        "32": { "title": "Unknown Lands", "goal": "Study the map in the town hall: it will open the shipwrights' bay." },
         "33": {
           "title": "Shipwrights' Bay",
           "goal": "Build the big pier, the shipyard and the ship materials store."
@@ -4117,7 +4118,7 @@
         },
         "39": {
           "title": "The Last Evening at Home",
-          "goal": "Check the hold and gather at the pier for the farewell evening."
+          "goal": "Check the hold, plot a course on the sea chart and gather everyone at the pier for the farewell evening."
         },
         "40": {
           "title": "Beyond the Horizon",
@@ -4404,9 +4405,9 @@
       "ms2": "Find the map in the secret archive",
       "ms3": "Hand the map over in the town hall",
       "ms4": "Study the map in the town hall",
-      "ms5": "Find the three island mentions on the map",
-      "ms6": "Choose a place for the port",
-      "ms7": "Approve the port plan",
+      "ms5": "Mark three islands on the sea chart",
+      "ms6": "Choose the expedition's heading",
+      "ms7": "Plot the course",
       "depotP": "Planks in the shipyard store",
       "depotF": "Brackets in the shipyard store",
       "depotR": "Rope in the shipyard store",
@@ -4857,9 +4858,9 @@
       "ms2": "Open the secret archive and inspect the chest at the far end.",
       "ms3": "Take the map to the town hall and hand it over.",
       "ms4": "Study the map next to the town hall.",
-      "ms5": "Open the expedition panel (compass) and mark all three mentions.",
-      "ms6": "Choose the shore for the port in the expedition panel.",
-      "ms7": "Approve the plan in the expedition panel.",
+      "ms5": "Open the expedition panel (compass) and mark all three islands on the sea chart.",
+      "ms6": "Choose the expedition's heading on the sea chart.",
+      "ms7": "Plot the course in the expedition panel.",
       "build_bigpier": "Go to the big pier plot, open the panel and build it: resources come from the common store at once.",
       "build_shipyard": "Go to the shipyard plot, open the panel and build it: resources come from the common store at once.",
       "build_shipstore": "Go to the shipyard store plot, open the panel and build it: resources come from the common store at once.",
@@ -5225,31 +5226,55 @@
     },
     "expedition": {
       "title": "Expedition",
+      "stages": {
+        "title": "Expedition stages",
+        "found": "Ancient map",
+        "study": "Map at the town hall",
+        "ship": "Ship in the bay",
+        "chart": "Sea chart",
+        "sail": "Departure"
+      },
       "step": {
         "none": "Nothing to do yet.",
         "give": "Bring the map to the town hall and hand it over.",
         "study": "Study the map next to the town hall.",
-        "mark": "Find the three mentions of islands on the map.",
-        "site": "Choose a shore for the port: only one is deep and calm enough.",
-        "plan": "Everything is ready: approve the port plan.",
-        "done": "This stage is complete."
+        "wait": "The map is studied and the shipwrights' bay is open. Build and prepare the ship: the sea chart for choosing a course opens before departure.",
+        "mark": "The sea chart is open. Mark the three islands you found.",
+        "site": "Choose where the expedition will go.",
+        "plan": "Heading chosen. Plot the course and approve it.",
+        "done": "The course is set. All that is left is to sail."
       },
       "act": {
         "give": "Hand over the map",
         "study": "Study the map",
-        "mark": "Mark",
-        "site": "Build the port here",
-        "plan": "Approve the plan"
+        "mark": "Mark on chart",
+        "site": "Set heading for this island",
+        "plan": "Plot the course"
       },
+      "chart": "Sea chart",
+      "chartLocked": "The sea chart opens before departure, once the ship is ready and tested.",
+      "course": "Course: {name}",
       "mention": [
-        "Mention of the northern isle",
+        "Mention of the northern island",
         "Mention of the sunken harbour",
         "Mention of the far shore"
       ],
-      "shore": [
-        "Northern cliffs",
-        "Southern bay",
-        "Eastern shallows"
+      "dest": [
+        {
+          "name": "Northern Island",
+          "note": "Cold waters and fog, but a clean shore.",
+          "way": "A long way, headwind"
+        },
+        {
+          "name": "Sunken Harbour",
+          "note": "An old port that went under the sea. They say treasure remains.",
+          "way": "Medium distance, many reefs"
+        },
+        {
+          "name": "Far Shore",
+          "note": "Unknown lands at the edge of the chart.",
+          "way": "The longest way, open sea"
+        }
       ]
     },
     "newBlock": {
