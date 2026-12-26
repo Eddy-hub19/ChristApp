@@ -3748,7 +3748,8 @@
       "failed": "Couldn't share"
     },
     "hud": {
-      "short": {"exit": "Exit", "sound": "Sound", "auto": "Auto", "flash": "Flashes", "bench": "Bench", "camp": "Fire", "mic": "Mic", "partner": "Friend", "shop": "Shop", "chat": "Chat", "map": "Map", "book": "Chapters"},
+      "rest": "Camp: bench, campfire, torch",
+      "short": {"rest": "Camp", "exit": "Exit", "sound": "Sound", "auto": "Auto", "flash": "Flashes", "bench": "Bench", "camp": "Fire", "mic": "Mic", "partner": "Friend", "shop": "Shop", "chat": "Chat", "map": "Map", "book": "Chapters"},
       "backpack": "Backpack",
       "waiting": "Waiting for a friend",
       "waitingSub": "Send the link or code: the kingdom is built by two, but you can start alone.",

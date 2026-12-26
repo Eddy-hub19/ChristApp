@@ -7,6 +7,27 @@ const TAU = Math.PI * 2;
 
 type Pt = readonly [number, number];
 
+type MarkKind = "anchor" | "skull" | "star" | "compass";
+
+/** Цвета и мелкие детали одного образа: форма камзола и шляпы общая, различаются ткань, кант, знак и украшения. */
+interface Outfit {
+  coat: readonly [string, string, string];
+  line: string;
+  collar: string;
+  button: string;
+  trim: string;
+  brim: readonly [string, string];
+  crown: readonly [string, string];
+  mark: MarkKind;
+  markColor: string;
+  plume: string | null;
+  epaulettes?: boolean;
+  /** Цвет шерсти, выглядывающей из-под заднего края (меховая кайма у короля). */
+  fur?: string;
+  ghost?: boolean;
+  crownRing?: boolean;
+}
+
 function blob(c: CanvasRenderingContext2D, pts: readonly Pt[]) {
   // замкнутая гладкая кривая через середины рёбер
   const n = pts.length;
@@ -21,15 +42,15 @@ function blob(c: CanvasRenderingContext2D, pts: readonly Pt[]) {
   c.closePath();
 }
 
-function wool(c: CanvasRenderingContext2D, x: number, y: number, rr: number) {
-  c.fillStyle = "#f6f1e7";
+function wool(c: CanvasRenderingContext2D, x: number, y: number, rr: number, color = "#f6f1e7") {
+  c.fillStyle = color;
   c.beginPath();
   c.arc(x, y, rr, 0, TAU);
   c.fill();
 }
 
 /** Красный камзол: короткая накидка на плечах и спине, спереди открыта, по заднему краю выглядывает шерсть. */
-function coat(c: CanvasRenderingContext2D, r: number) {
+function coat(c: CanvasRenderingContext2D, r: number, o: Outfit) {
   // площадь меньше на 15%: масштаб 0.92 вокруг центра накидки
   c.save();
   c.translate(-0.3, 0);
@@ -45,14 +66,16 @@ function coat(c: CanvasRenderingContext2D, r: number) {
   c.fill();
   c.restore();
   const g = c.createLinearGradient(0.1, -0.6, -0.7, 0.6);
-  g.addColorStop(0, "#d4474a");
-  g.addColorStop(0.55, "#b3242d");
-  g.addColorStop(1, "#7d1822");
+  g.addColorStop(0, o.coat[0]);
+  g.addColorStop(0.55, o.coat[1]);
+  g.addColorStop(1, o.coat[2]);
   c.fillStyle = g;
+  if (o.ghost) c.globalAlpha = 0.86;
   blob(c, shape);
   c.fill();
+  c.globalAlpha = 1;
   c.lineWidth = 0.035;
-  c.strokeStyle = "rgba(70,10,16,0.55)";
+  c.strokeStyle = o.line;
   c.stroke();
   // складки
   c.save();
@@ -74,7 +97,7 @@ function coat(c: CanvasRenderingContext2D, r: number) {
   c.restore();
   // воротник: два белых отворота у шеи
   for (const s of [-1, 1]) {
-    c.fillStyle = "#f4efe4";
+    c.fillStyle = o.collar;
     c.beginPath();
     c.moveTo(0.12, s * 0.46);
     c.quadraticCurveTo(0.06, s * 0.22, 0.05, s * 0.05);
@@ -87,13 +110,13 @@ function coat(c: CanvasRenderingContext2D, r: number) {
     c.stroke();
   }
   // две пуговицы по центру спины и тонкий золотой кант только по передней кромке
-  c.fillStyle = "#e2b23c";
+  c.fillStyle = o.button;
   for (const x of [-0.3, -0.5]) {
     c.beginPath();
     c.arc(x, 0, 0.045, 0, TAU);
     c.fill();
   }
-  c.strokeStyle = "#e2b23c";
+  c.strokeStyle = o.trim;
   c.lineWidth = 0.03;
   c.beginPath();
   c.moveTo(0.14, -0.5);
@@ -102,7 +125,19 @@ function coat(c: CanvasRenderingContext2D, r: number) {
   c.quadraticCurveTo(0.06, 0.26, 0.06, 0.2);
   c.stroke();
   // шерсть выглядывает из-под заднего края
-  for (const [x, y, rr] of [[-0.8, -0.2, 0.1], [-0.82, 0.06, 0.11], [-0.78, 0.28, 0.09], [-0.62, -0.5, 0.08], [-0.6, 0.52, 0.08]] as const) wool(c, x, y, rr);
+  for (const [x, y, rr] of [[-0.8, -0.2, 0.1], [-0.82, 0.06, 0.11], [-0.78, 0.28, 0.09], [-0.62, -0.5, 0.08], [-0.6, 0.52, 0.08]] as const) wool(c, x, y, o.fur ? rr * 1.35 : rr, o.fur);
+  if (o.epaulettes) {
+    // золотые эполеты на плечах
+    for (const side of [-1, 1]) {
+      c.fillStyle = o.trim;
+      c.strokeStyle = "rgba(70,50,10,0.6)";
+      c.lineWidth = 0.02;
+      c.beginPath();
+      c.ellipse(-0.04, side * 0.56, 0.13, 0.08, side * 0.3, 0, TAU);
+      c.fill();
+      c.stroke();
+    }
+  }
   c.restore();
 }
 
@@ -158,7 +193,7 @@ function brimPath(c: CanvasRenderingContext2D, k = 1) {
  * Треуголка из мягкого матового фетра, вид сверху: волнистые поля, широкая круглая тулья, тёмная складка у её основания.
  * Лежит на макушке, закрывает шерсть позади глаз и поворачивается вместе с овечкой. Свет общий с овечкой, без бликов.
  */
-function hatTop(c: CanvasRenderingContext2D, ang: number, stage: HatStage, at: HatPlacement) {
+function hatTop(c: CanvasRenderingContext2D, ang: number, stage: HatStage, at: HatPlacement, o: Outfit) {
   const light = toLocal(LIGHT, ang);
   const [cx, cy] = HAT_C;
   c.save();
@@ -179,12 +214,12 @@ function hatTop(c: CanvasRenderingContext2D, ang: number, stage: HatStage, at: H
   c.restore();
   // поля: матовый фетр, чуть светлее со стороны света
   const g = c.createLinearGradient(cx + light[0] * HAT_R, cy + light[1] * HAT_R, cx - light[0] * HAT_R, cy - light[1] * HAT_R);
-  g.addColorStop(0, "#6a6972");
-  g.addColorStop(1, "#3d3c44");
+  g.addColorStop(0, o.brim[0]);
+  g.addColorStop(1, o.brim[1]);
   c.fillStyle = g;
   brimPath(c);
   c.fill();
-  c.strokeStyle = "#1a191e";
+  c.strokeStyle = "rgba(15,12,18,0.85)";
   c.lineWidth = 0.025;
   c.stroke();
   // загнутая вверх кромка: узкая светлая полоса внутри края
@@ -204,8 +239,8 @@ function hatTop(c: CanvasRenderingContext2D, ang: number, stage: HatStage, at: H
   c.restore();
   // тулья: широкий матовый купол, свет сбоку, без блика
   const cg = c.createRadialGradient(cx + light[0] * 0.08, cy + light[1] * 0.08, 0.02, cx, cy, CROWN_R);
-  cg.addColorStop(0, "#4d4c55");
-  cg.addColorStop(1, "#2b2a31");
+  cg.addColorStop(0, o.crown[0]);
+  cg.addColorStop(1, o.crown[1]);
   c.fillStyle = cg;
   c.beginPath();
   c.arc(cx, cy, CROWN_R, 0, TAU);
@@ -215,24 +250,36 @@ function hatTop(c: CanvasRenderingContext2D, ang: number, stage: HatStage, at: H
   c.stroke();
   if (stage === "full") {
     // золотая тесьма по самой кромке
-    c.strokeStyle = "#d9a93a";
+    c.strokeStyle = o.trim;
     c.lineWidth = 0.022;
     brimPath(c, 0.985);
     c.stroke();
-    // якорь на тулье
+    if (o.crownRing) {
+      // золотой обруч короны вокруг тульи и красный камень
+      c.strokeStyle = "#ffd463";
+      c.lineWidth = 0.05;
+      c.beginPath();
+      c.arc(cx, cy, CROWN_R * 1.02, 0, TAU);
+      c.stroke();
+      c.fillStyle = "#e0405a";
+      c.beginPath();
+      c.arc(cx + CROWN_R * 1.02, cy, 0.04, 0, TAU);
+      c.fill();
+    }
+    // знак на тулье
     c.save();
     c.translate(cx, cy);
     c.rotate(-Math.PI / 2);
-    anchorMark(c, 0, 0.01, 0.8);
+    drawMark(c, o.mark, o.markColor, 0, 0.01, o.mark === "anchor" ? 0.8 : 1.25);
     c.restore();
     // перо у основания тульи, уходит назад-вправо к краю лопасти
-    plume(c, cx - 0.1, cy + 0.17, -0.3, 0.17, 1);
+    if (o.plume) plume(c, cx - 0.1, cy + 0.17, -0.3, 0.17, 1, o.plume);
   }
   c.restore();
 }
 
-function plume(c: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number, size: number) {
-  c.fillStyle = "#fbf7ee";
+function plume(c: CanvasRenderingContext2D, x: number, y: number, dx: number, dy: number, size: number, color = "#fbf7ee") {
+  c.fillStyle = color;
   c.strokeStyle = "rgba(110,100,90,0.55)";
   c.lineWidth = 0.02;
   c.beginPath();
@@ -243,11 +290,55 @@ function plume(c: CanvasRenderingContext2D, x: number, y: number, dx: number, dy
   c.stroke();
 }
 
-function anchorMark(c: CanvasRenderingContext2D, x: number, y: number, k: number) {
+function drawMark(c: CanvasRenderingContext2D, kind: MarkKind, color: string, x: number, y: number, k: number) {
+  if (kind === "anchor") return anchorMark(c, x, y, k, color);
   c.save();
   c.translate(x, y);
   c.scale(k, k);
-  c.strokeStyle = "#e6b53c";
+  c.strokeStyle = color;
+  c.fillStyle = color;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.lineWidth = 0.03;
+  c.beginPath();
+  if (kind === "skull") {
+    // череп и скрещённые кости
+    c.arc(0, -0.03, 0.055, 0, TAU);
+    c.fill();
+    c.moveTo(-0.07, 0.05);
+    c.lineTo(0.07, 0.11);
+    c.moveTo(0.07, 0.05);
+    c.lineTo(-0.07, 0.11);
+    c.stroke();
+  } else if (kind === "star") {
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rr = i % 2 ? 0.035 : 0.09;
+      if (i) c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      else c.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    c.closePath();
+    c.fill();
+  } else {
+    // компас: кольцо и стрелка
+    c.arc(0, 0, 0.075, 0, TAU);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(0, -0.1);
+    c.lineTo(0.025, 0);
+    c.lineTo(0, 0.1);
+    c.lineTo(-0.025, 0);
+    c.closePath();
+    c.fill();
+  }
+  c.restore();
+}
+
+function anchorMark(c: CanvasRenderingContext2D, x: number, y: number, k: number, color = "#e6b53c") {
+  c.save();
+  c.translate(x, y);
+  c.scale(k, k);
+  c.strokeStyle = color;
   c.lineCap = "round";
   c.lineWidth = 0.03;
   c.beginPath();
@@ -263,9 +354,18 @@ function anchorMark(c: CanvasRenderingContext2D, x: number, y: number, k: number
   c.restore();
 }
 
-export type PirateKind = "captain";
+export type PirateKind = "captain" | "corsair" | "admiral" | "ghost" | "navigator" | "king";
 export const CAPTAIN_HAT: HatStage = "full";
-export const PIRATE_SKINS: ReadonlyMap<number, PirateKind> = new Map([[110, "captain"]]);
+export const PIRATE_SKINS: ReadonlyMap<number, PirateKind> = new Map<number, PirateKind>([[110, "captain"], [111, "corsair"], [112, "admiral"], [113, "ghost"], [114, "navigator"], [115, "king"]]);
+
+const OUTFITS: Record<PirateKind, Outfit> = {
+  captain: { coat: ["#d4474a", "#b3242d", "#7d1822"], line: "rgba(70,10,16,0.55)", collar: "#f4efe4", button: "#e2b23c", trim: "#e2b23c", brim: ["#6a6972", "#3d3c44"], crown: ["#4d4c55", "#2b2a31"], mark: "anchor", markColor: "#e6b53c", plume: "#fbf7ee" },
+  corsair: { coat: ["#9a3342", "#6e2430", "#3c1520"], line: "rgba(30,6,12,0.6)", collar: "#d9c9a8", button: "#f0b55a", trim: "#f0b55a", brim: ["#3b3438", "#1d191c"], crown: ["#2d2629", "#161214"], mark: "skull", markColor: "#efe6d2", plume: "#c8343c" },
+  admiral: { coat: ["#ffffff", "#e6eaf2", "#aeb9d0"], line: "rgba(40,55,95,0.5)", collar: "#31508f", button: "#e9b94a", trim: "#e9b94a", brim: ["#3a5a9b", "#1f3260"], crown: ["#2d4a86", "#1a2b57"], mark: "star", markColor: "#f4c95d", plume: "#ffffff", epaulettes: true },
+  ghost: { coat: ["#a6f0e2", "#5fb3a8", "#2a7480"], line: "rgba(20,80,90,0.6)", collar: "#d6fff5", button: "#c9fff0", trim: "#c9fff0", brim: ["#8adccf", "#3f8f94"], crown: ["#6fc9bd", "#2f7f86"], mark: "skull", markColor: "#e6fff9", plume: "#b8fff0", ghost: true },
+  navigator: { coat: ["#46a08c", "#2f7d6d", "#195048"], line: "rgba(12,50,44,0.6)", collar: "#f2dfae", button: "#d8b46a", trim: "#d8b46a", brim: ["#8a6238", "#563a1f"], crown: ["#7a5430", "#47301a"], mark: "compass", markColor: "#f2dfae", plume: null },
+  king: { coat: ["#7a3d9a", "#4b2463", "#2a1240"], line: "rgba(24,8,36,0.65)", collar: "#f4ecdc", button: "#ffd463", trim: "#ffd463", brim: ["#3f2d55", "#241a2e"], crown: ["#352745", "#1e1528"], mark: "star", markColor: "#ffd463", plume: "#e0405a", fur: "#f4ecdc", epaulettes: true, crownRing: true },
+};
 
 /** Одежда поверх обычной овечки; контекст уже в центре овечки. */
 export function drawPirateOutfit(c: CanvasRenderingContext2D, kind: PirateKind, r: number, ang: number, phase: number, wobble: number, stage: HatStage = CAPTAIN_HAT, at: HatPlacement = HAT_DEFAULT) {
@@ -274,12 +374,13 @@ export function drawPirateOutfit(c: CanvasRenderingContext2D, kind: PirateKind, 
   c.rotate(Math.sin(phase) * 0.07 * wobble);
   c.scale(1 + breath, 1 - breath);
   c.scale(r, r);
-  if (kind === "captain") {
+  {
     // тело, камзол и шляпа: одна система координат, один поворот
     c.rotate(ang);
     c.lineJoin = "round";
-    coat(c, r);
-    hatTop(c, ang, stage, at);
+    const o = OUTFITS[kind];
+    coat(c, r, o);
+    hatTop(c, ang, stage, at, o);
   }
   c.restore();
 }
