@@ -1563,6 +1563,51 @@ $grass: #5fae4b;
   -webkit-touch-callout: none;
 }
 
+.restWrap {
+  position: relative;
+  flex: none;
+}
+
+.restMenu {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  min-width: 200px;
+  border-radius: 14px;
+  background: rgba(24, 34, 40, 0.94);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    &[aria-checked="true"] {
+      background: rgba(255, 210, 74, 0.28);
+    }
+  }
+}
+
 .partnerIn {
   display: flex;
   flex-direction: column;
