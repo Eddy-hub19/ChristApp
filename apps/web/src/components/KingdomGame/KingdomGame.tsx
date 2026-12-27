@@ -8,7 +8,7 @@ import TutorialPanel from "./tutorial/TutorialPanel";
 import { langOf, UI as TUT } from "./tutorial/ui";
 import { useTutorial } from "./tutorial/useTutorial";
 import { useKingdomRewards } from "./useKingdomRewards";
-import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion, FlaskConical } from "lucide-react";
+import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { getAuthToken } from "@/lib/auth";

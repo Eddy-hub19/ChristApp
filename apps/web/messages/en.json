@@ -6331,6 +6331,7 @@
       "lair": "In the lair, {s} s left",
       "m": "m"
     },
+    "settingsTabs": {"sound": "Sound", "game": "Game", "test": "Test"},
     "sound": {
       "on": "Turn sound on",
       "off": "Turn sound off",
@@ -6340,6 +6341,7 @@
       "effects": "Game effects",
       "spatial": "Spatial audio",
       "chat": "Message sound",
+      "title": "Sound",
       "muteAll": "Mute all sounds",
       "on3": "On",
       "off3": "Off"
