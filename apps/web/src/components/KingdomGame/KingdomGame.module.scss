@@ -1986,6 +1986,14 @@ $grass: #5fae4b;
   z-index: 7;
 }
 
+/* ПК: места по высоте много - история видна длиннее (сразу высокое окно, даже пока сообщений нет) */
+@media (min-width: 900px) and (pointer: fine) {
+  .chat {
+    height: min(60%, 420px);
+    max-height: min(60%, 420px);
+  }
+}
+
 .kbUp .chat {
   width: calc(100% - 20px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   max-width: 420px;
