@@ -530,6 +530,9 @@ function paintNest(c: Ctx, broken: boolean) {
   }
 }
 
+/** Гнездо лежит на земле: по глубине уходит под всех, кто внутри него (волна крабов встаёт кольцом в ~112). */
+const NEST_UNDER = 220;
+
 export function crabNest(x: number, y: number, broken: boolean): Piece {
   return mk(x, y, 180, ({ c, P, z, now }) => {
     const p = P(x, y);
@@ -551,5 +554,5 @@ export function crabNest(x: number, y: number, broken: boolean): Piece {
       c.arc(p.X + Math.sin(i * 2.7) * 70 * z, p.Y + (8 - k * 46) * z, (2 + (i % 3)) * z, 0, Math.PI * 2);
       c.stroke();
     }
-  });
+  }, -NEST_UNDER);
 }

@@ -1767,7 +1767,7 @@ export class KingdomRoom {
       templeGuardClear: this.templeGuardClear || undefined,
       templeReserve: this.templeReserveTotal() > 0 ? { ...this.templeReserve } : undefined,
       mine: this.mineOpen ? 1 : undefined,
-      zn: this.zones.some((z) => z[0] !== 1 || z[1] !== 0) ? this.zones.slice(0, this.zoneCount()).map((z) => [z[0], z[1]]) : undefined,
+      zn: this.zones.some((z) => z[0] !== 1 || z[1] !== 0) ? this.zones.slice(0, this.zoneCount()).map((z, i) => [z[0], i === this.waveZone() ? z[1] & ~(1 << this.storyAt) : z[1]]) : undefined,
       secret: this.secretTouched() ? { k: this.secret.k, i: this.secret.i, o: this.secret.o ? 1 : 0, m: this.secret.m ? 1 : 0, w: this.secret.w ? 1 : 0, c: this.secret.c ? 1 : 0, who: [...this.secret.who], r: { ...this.secret.r } } : undefined,
       smelt: this.smelt.q || this.smelt.d ? { q: this.smelt.q, p: Math.round(this.smelt.p), d: this.smelt.d } : undefined,
       lore: this.lore || undefined,
@@ -6686,6 +6686,11 @@ export class KingdomRoom {
     if (talk !== undefined) this.fireStory(talk);
   }
 
+  /** Зона, в которой идёт бой по волнам (-1 - боя нет): незаконченный бой не сохраняется пройденным. */
+  private waveZone(): number {
+    return this.storyWave > 0 ? (storyOfChapter(this.chapter)?.zone ?? -1) : -1;
+  }
+
   private spawnStoryWave(rule: StoryZone, w: WaveRule) {
     const pt = INTERIORS[rule.zone].points[w.at];
     const round = w.plan?.[this.storyWave - 1];
@@ -6746,6 +6751,12 @@ export class KingdomRoom {
       if (mobs.length) {
         this.cave = this.cave.filter((m) => m.x < ISLE.x);
         this.dirty = true;
+      }
+      // бой прерван (все погибли или ушли): точка, поднявшая волны, снова не осмотрена - противника нельзя обойти
+      if (rule && this.storyWave > 0) {
+        this.zones[rule.zone][1] &= ~(1 << this.storyAt);
+        this.dirty = true;
+        this.emit('Zr', rule.zone, 1 << this.storyAt);
       }
       this.storyWave = 0;
       return;

@@ -208,3 +208,14 @@ describe('сцены главы 11', () => {
   });
 });
 
+
+describe('перезапуск главы в тестовой комнате', () => {
+  it('«Начать главу заново» сбрасывает осмотренное после входа в главу', () => {
+    const room = launch(42, 'solo');
+    const zones = (room as unknown as { zones: [number, number][] }).zones;
+    const before = zones[ISLE.zone][1];
+    zones[ISLE.zone][1] |= 1 << 29;
+    expect(room.restartCmd('a', 'ask', 'c')).toBe('ok');
+    expect((room as unknown as { zones: [number, number][] }).zones[ISLE.zone][1]).toBe(before);
+  });
+});

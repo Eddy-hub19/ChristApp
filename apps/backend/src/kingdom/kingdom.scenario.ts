@@ -322,6 +322,8 @@ export function buildScenario(args: ScenarioArgs): PersistedRoom {
     anc: d.anc,
     templeGuardClear: chapter > 30 || undefined,
   };
+  // точка возврата на входе в главу: иначе «Начать главу заново» в тестовой комнате ничего не сбрасывает
+  base.rp = { c: { n: chapter, st: {}, ms: d.ms, m: base.ex?.m ?? 0, t: 0, zn: d.zones.map(([a, b]) => [a, b] as [number, number]), lore } };
   // лодка появляется на причале обычным способом комнаты
   if (d.boat) {
     const room = KingdomRoom.restore(base, Math.random, { registry: reg, preview: true });

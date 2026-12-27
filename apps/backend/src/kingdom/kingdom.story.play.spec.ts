@@ -157,3 +157,31 @@ describe('глава 11: шторм и работы на острове', () => 
     expect(time('coop')).toBeLessThanOrEqual(21);
   });
 });
+
+describe('прерванный бой главы 11', () => {
+  const fight = () => {
+    const room = start('solo', 46);
+    room.ex.set(ISLE.storm);
+    room.zones[4][0] = 63;
+    for (let id = 0; id < 15; id++) room.zones[4][1] |= 1 << id;
+    put(room, 'a', INTERIORS[4].points[15]);
+    room.step(tick);
+    expect(inspect(room, 4, 15)).toBe('ok');
+    room.step(tick);
+    return room;
+  };
+
+  it('гибель всех игроков не засчитывает бой: гнездо снова закрыто, жемчужину не взять', () => {
+    const room = fight();
+    room.players[0].deadUntil = 1e12;
+    room.step(tick);
+    expect((room.zones[4][1] >> 15) & 1).toBe(0);
+    expect(inspect(room, 4, 16)).not.toBe('ok');
+  });
+
+  it('сохранение посреди боя не запоминает гнездо пройденным', () => {
+    const room = fight();
+    expect((room.zones[4][1] >> 15) & 1).toBe(1);
+    expect((room.serialize().zn![4][1] >> 15) & 1).toBe(0);
+  });
+});
