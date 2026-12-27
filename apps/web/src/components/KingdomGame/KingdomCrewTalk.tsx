@@ -3,9 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { crewCues, readMs, SCRIPTS, type CrewScene, type Speaker } from "./kingdomCrew";
+import KingdomCrewFace from "./KingdomCrewFace";
 import styles from "./KingdomIsleHud.module.scss";
-
-const FACES: Record<Speaker, string> = { bosun: "🧔", boy: "🧒", cook: "👨‍🍳", parrot: "🦜" };
 
 interface Line {
   id: string;
@@ -44,7 +43,7 @@ export default function KingdomCrewTalk({ scene, parrot, onParrot }: { scene: Cr
   if (!line) return null;
   return (
     <button type="button" className={styles.crew} onPointerDown={(e) => { e.stopPropagation(); setQueue((q) => q.slice(1)); }}>
-      <span aria-hidden>{FACES[line.who]}</span>
+      <KingdomCrewFace who={line.who} className={styles.crewFace} />
       <span>
         <b>{t(`crew.who.${line.who}`)}</b>
         {t(`crew.lines.${line.id}.${line.i}`)}

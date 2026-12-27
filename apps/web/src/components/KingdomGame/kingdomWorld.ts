@@ -435,6 +435,8 @@ export interface WelcomeMsg {
   tr?: number[];
   /** Интерьерные зоны: [маска открытых участков, маска осмотренных точек] по зонам. */
   zn?: number[][];
+  /** Точка, поднявшая идущие волны [зона, номер]: в целях пока не засчитана. */
+  wp?: [number, number];
   /** Секретная ветка «Алмазные врата»: [найденные ключи, вставленные, флаги: 1 открыты, 2 осмотрены, 4 хранитель побеждён, 8 сундук вскрыт]. */
   sx?: number[];
   /** Пещерные противники шахты [id, вид, x, y, hp, угол°, режим]. */
@@ -1058,6 +1060,8 @@ export class KingdomWorld {
     return this.passage && !this.storm && performance.now() - this.passage.at < 2000 ? this.passage.pct : null;
   }
   /** Состояние интерьерных зон (маски открытых участков и осмотренных точек), пещерные противники шахты, момент последнего перехода (для затемнения экрана). */
+  /** Волны у точки зоны: пока идёт бой, её цель не засчитана. */
+  private fight: [number, number] | null = null;
   zones: ZoneState[] = freshZones();
   caveMobs = new Map<number, CaveMobView>();
   zoneFadeAt = -1e9;
@@ -1585,6 +1589,7 @@ export class KingdomWorld {
     this.claimed = new Set(w.claimed ?? []);
     this.speed = w.speed || PLAYER_SPEED;
     this.zones = INTERIORS.map((d, i) => this.cleanZoneRow(d.id, w.zn?.[i]));
+    this.fight = w.wp ?? null;
     this.isleWork.clear();
     this.storm = null;
     this.secret = { k: (w.sx?.[0] ?? 0) & 7, i: (w.sx?.[1] ?? 0) & 7, f: (w.sx?.[2] ?? 0) & 15 };
@@ -1847,7 +1852,7 @@ export class KingdomWorld {
     }
     if (g.kind === "zp") {
       const seen = this.zones[g.zone]?.[1] ?? 0;
-      const have = g.points.filter((i) => (seen >> i) & 1).length;
+      const have = g.points.filter((i) => (seen >> i) & 1 && !(this.fight?.[0] === g.zone && this.fight[1] === i)).length;
       return { have, need: g.points.length, done: have >= g.points.length };
     }
     if (g.kind === "ship") {
@@ -3674,9 +3679,14 @@ export class KingdomWorld {
         // ошибка в порядке маяков: огни гаснут
         const zone = e[1] as number;
         if (this.zones[zone]) this.zones[zone][1] &= ~(e[2] as number);
+        if (this.fight?.[0] === zone && ((e[2] as number) >> this.fight[1]) & 1) this.fight = null;
         break;
       }
+      case "Zw":
+        if (this.fight?.[0] === (e[1] as number)) this.fight = null;
+        break;
       case "Zq":
+        this.fight = [e[1] as number, e[4] as number];
         this.onNote?.({ kind: "storyWave", zone: e[1] as number, round: e[2] as number });
         break;
       case "Zb":

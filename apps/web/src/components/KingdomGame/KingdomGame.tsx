@@ -271,8 +271,8 @@ function WingIcon() {
 
 function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const me = w.me;
-  const alerts = w
-    .captives(now)
+  // из сюжетной зоны экспедиции до пленников не добраться (и срок у них на это время стоит)
+  const alerts = (w.myZone >= ISLE.zone ? [] : w.captives(now))
     .slice(0, 2)
     .map((c) => {
       const dx = c.x - (me?.x ?? c.x);

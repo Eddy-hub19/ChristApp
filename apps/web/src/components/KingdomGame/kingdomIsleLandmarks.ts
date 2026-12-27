@@ -8,10 +8,10 @@ import { ell, poly, type Piece } from "./kingdomFort";
 
 type Ctx = CanvasRenderingContext2D;
 type Pts = readonly (readonly [number, number])[];
-const mk = (x: number, y: number, margin: number, draw: Piece["draw"], dd = 0): Piece => ({ d: x + y + dd, x, y, ch: 41, terr: -1, margin, draw });
+export const mk = (x: number, y: number, margin: number, draw: Piece["draw"], dd = 0): Piece => ({ d: x + y + dd, x, y, ch: 41, terr: -1, margin, draw });
 
 /** Холст-заготовка: (0,0) рисунка - точка опоры на земле. */
-interface Art {
+export interface Art {
   w: number;
   h: number;
   /** Где в холсте точка опоры. */
@@ -21,7 +21,7 @@ interface Art {
 const SCALE = 2;
 const baked = new Map<string, HTMLCanvasElement | null>();
 
-function stamp(c: Ctx, key: string, art: Art, X: number, Y: number, z: number, paint: (c: Ctx) => void) {
+export function stamp(c: Ctx, key: string, art: Art, X: number, Y: number, z: number, paint: (c: Ctx) => void) {
   let cv = baked.get(key);
   if (cv === undefined) {
     cv = typeof document === "undefined" ? null : document.createElement("canvas");
@@ -40,9 +40,9 @@ function stamp(c: Ctx, key: string, art: Art, X: number, Y: number, z: number, p
   if (cv) c.drawImage(cv, X - art.ax * z, Y - art.ay * z, art.w * z, art.h * z);
 }
 
-const path = (c: Ctx, pts: Pts, fill: string) => poly(c, pts.map(([X, Y]) => ({ X, Y })), fill);
+export const path = (c: Ctx, pts: Pts, fill: string) => poly(c, pts.map(([X, Y]) => ({ X, Y })), fill);
 
-function line(c: Ctx, pts: Pts, color: string, width: number) {
+export function line(c: Ctx, pts: Pts, color: string, width: number) {
   c.strokeStyle = color;
   c.lineWidth = width;
   c.lineCap = "round";

@@ -5947,7 +5947,7 @@ export class KingdomRoom {
   }
 
   /** Урон игроку не от волка (лисы): та же жизнь, оглушение, отбрасывание и смерть. */
-  private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number, special = false) {
+  private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number, special = false, stunMs: number = KINGDOM.player.biteStunMs) {
     if (p.deadUntil > 0 || this.god.has(p.uid)) return;
     const C = KINGDOM.player;
     if (p.templeArmor && dmg > 1 && interiorAt(p.x, p.y) === TEMPLE_ZONE) dmg--;
@@ -5968,7 +5968,7 @@ export class KingdomRoom {
       this.emit('D', this.slotIndex(p));
       return;
     }
-    p.stunUntil = T + C.biteStunMs;
+    p.stunUntil = T + stunMs;
     const d = Math.hypot(p.x - fx, p.y - fy) || 1;
     if (p.cart) return;
     [p.x, p.y] = moveWithin(this.walk, p.x, p.y, p.x + ((p.x - fx) / d) * C.biteKnockback, p.y + ((p.y - fy) / d) * C.biteKnockback);
@@ -6686,6 +6686,13 @@ export class KingdomRoom {
     if (talk !== undefined) this.fireStory(talk);
   }
 
+  /** Все игроки онлайн - в сюжетной зоне своей главы: домой им не добраться. */
+  private onExpedition(): boolean {
+    const zone = storyOfChapter(this.chapter)?.zone;
+    const online = this.players.filter((p) => p.online);
+    return zone !== undefined && online.length > 0 && online.every((p) => interiorAt(p.x, p.y) === zone);
+  }
+
   /** Зона, в которой идёт бой по волнам (-1 - боя нет): незаконченный бой не сохраняется пройденным. */
   private waveZone(): number {
     return this.storyWave > 0 ? (storyOfChapter(this.chapter)?.zone ?? -1) : -1;
@@ -6696,7 +6703,7 @@ export class KingdomRoom {
     const round = w.plan?.[this.storyWave - 1];
     const n = round ? (this.solo ? round.nSolo : round.n) : this.solo ? w.nSolo : w.n;
     const hp = Math.max(1, Math.ceil((round ? round.hp : rule.mob.hp) * (this.solo && !(round && round.hp >= BIG_HP) ? CAVE_MOB.hpSolo : this.solo ? 0.7 : 1)));
-    this.emit('Zq', rule.zone, this.storyWave, this.storyMax);
+    this.emit('Zq', rule.zone, this.storyWave, this.storyMax, w.at);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + this.storyWave;
       const x = pt.x + Math.cos(a) * 112;
@@ -6799,7 +6806,7 @@ export class KingdomRoom {
       if (td <= reach && T >= m.atkAt) {
         m.atkAt = T + C.biteMs;
         this.emit('Ch', m.id);
-        this.hurtPlayer(tgt, C.dmg, T, m.x, m.y);
+        this.hurtPlayer(tgt, C.dmg, T, m.x, m.y, false, C.stun);
       }
     }
   }
@@ -8965,6 +8972,7 @@ export class KingdomRoom {
   /** Жители: регенерация, выздоровление раненых, превращение пленных по таймеру, освобождение игроком в логове. */
   private stepResidents(dt: number, T: number) {
     const near = [false, false];
+    const away = this.onExpedition();
     if (this.captives() > 0 || this.residents.some((r) => r.st !== RES_OK)) {
       for (const r of this.residents) {
         if (r.st === RES_HOME && T >= r.until) {
@@ -8988,6 +8996,8 @@ export class KingdomRoom {
             this.emit('v', r.id);
           }
         } else if (r.st === RES_TAKEN && r.carrier === 0) {
+          // команда в экспедиции: вернуться за пленницей нельзя, поэтому срок в логове не идёт
+          if (away) r.until += dt;
           near[r.lair] = true;
           if (T >= r.until) this.spawnCursedWolf(r, T);
         }
@@ -9012,6 +9022,11 @@ export class KingdomRoom {
   /** Обучающие события: похититель по расписанию (чтобы прогресс не зависел от случайности), в главе 15 - проклятие жителя. */
   private stepRaid(T: number) {
     if (this.chapter < RAID.fromChapter || this.siegeLive || (this.chapter === SIEGE.chapter && this.siegeNight)) return;
+    // пока все на острове экспедиции, дома никого не похищают
+    if (this.onExpedition()) {
+      this.kidnapAt = Math.max(this.kidnapAt, T + 5000);
+      return;
+    }
     const mul = this.solo ? SOLO.wolfEveryMul : 1;
     if (this.chapter === 15 && this.stats.cfree < this.curefreeNeed() && T >= this.curseAt) {
       this.curseAt = T + RAID.curseEveryMs * mul;
@@ -9375,7 +9390,8 @@ export class KingdomRoom {
       case 'ms':
         return this.ex.has(g.id) ? 1 : 0;
       case 'zp':
-        return g.points.filter((i) => ((this.zones[g.zone]?.[1] ?? 0) >> i) & 1).length;
+        // точка, поднявшая волны, в цели идёт только после победы
+        return g.points.filter((i) => ((this.zones[g.zone]?.[1] ?? 0) >> i) & 1 && !(g.zone === this.waveZone() && i === this.storyAt)).length;
       case 'depot':
         return Math.min(this.yard.depotOf(g.code), this.goalNeed(g));
       case 'job':
@@ -9650,6 +9666,14 @@ export class KingdomRoom {
       this.zones = INTERIORS.map((d, i) => cleanZone(d, c.zn[i]));
       if (this.secret.o) this.zones[SECRET.sanctum][0] |= 2;
       this.lore = c.lore;
+    } else {
+      // старое сохранение без точки возврата: снимаем только точки целей этих глав, остальное не трогаем
+      for (let n = first; n <= this.chapter; n++) {
+        for (const g of chapterDefOf(this.campaignReg, n)?.goals ?? []) {
+          if (g.kind !== 'zp' || !this.zones[g.zone]) continue;
+          for (const i of g.points) this.zones[g.zone][1] &= ~(1 << i);
+        }
+      }
     }
     this.wolves = [];
     this.cave = [];
@@ -9818,6 +9842,7 @@ export class KingdomRoom {
       gold: this.goldRows(),
       mo: this.mineOpen ? 1 : 0,
       zn: this.zones.slice(0, this.zoneCount()).map((z) => [z[0], z[1]]),
+      wp: this.waveZone() >= 0 ? [this.waveZone(), this.storyAt] : undefined,
       sx: this.secretRow(),
       smelt: this.smeltRow(),
       hn: this.henRow(),

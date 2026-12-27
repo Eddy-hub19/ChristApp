@@ -23,6 +23,8 @@ export interface StoryMob {
   biteRange: number;
   biteMs: number;
   dmg: number;
+  /** Оглушение от укуса, мс (по умолчанию KINGDOM.player.biteStunMs). */
+  stun?: number;
 }
 export interface StoryZone {
   zone: number;
@@ -44,7 +46,8 @@ export interface StoryZone {
   mob: StoryMob;
 }
 
-const crab: StoryMob = { hp: 5, speed: 112, aggro: 260, leash: 520, biteRange: 30, biteMs: 1000, dmg: 1 };
+// stun меньше паузы между укусами: с обычными 1200 мс два краба держали овечку оглушённой до самой гибели
+const crab: StoryMob = { hp: 5, speed: 112, aggro: 260, leash: 520, biteRange: 30, biteMs: 1000, dmg: 1, stun: 350 };
 const mold: StoryMob = { hp: 6, speed: 100, aggro: 250, leash: 520, biteRange: 30, biteMs: 1100, dmg: 1 };
 
 /** Глава 11 «Кораблекрушение»: костёр, валун, лебёдка, сундук, линза и плот - работа с удержанием; гнездо крабов и Король крабов (15), ночная вахта (25: три волны), маяки по порядку, сигнал перед плотом. */
@@ -54,7 +57,7 @@ const CH11: StoryZone = {
   to: 50,
   gate: 16,
   hold: { 2: 4000, 7: 8000, 11: 8000, 14: 5000, 19: 6000, 29: 14_000 },
-  waves: { 15: { at: 15, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 5, nSolo: 3, hp: 5 }, { n: 1, nSolo: 1, hp: 34 }] }, 25: { at: 25, n: 5, nSolo: 3, rounds: 3 } },
+  waves: { 15: { at: 15, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 5, nSolo: 3, hp: 5 }, { n: 1, nSolo: 1, hp: 40 }] }, 25: { at: 25, n: 5, nSolo: 3, rounds: 3 } },
   after: { 16: 15, 26: 25 },
   needs: { 29: 28 },
   orders: [{ seq: [23, 21, 24, 22] }],
