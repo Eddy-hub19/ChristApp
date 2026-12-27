@@ -31,7 +31,7 @@ export const HINT_STEPS: Record<string, readonly HintStep[]> = {
   "bible.memorize": [{}],
   cinema: [{ anchor: "cinema-create" }, {}],
   music: [{}, {}],
-  games: [{ anchor: "games-flock" }, { anchor: "games-quiz" }, {}],
+  games: [{ anchor: "games-flock" }],
   profile: [{ anchor: "profile-settings" }, {}],
   "flock.lobby": [{ anchor: "flock-play" }, { anchor: "flock-info" }, { anchor: "flock-quests" }, { anchor: "flock-balances" }],
   "flock.play": [{}, {}, {}],

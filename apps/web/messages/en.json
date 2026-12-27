@@ -3188,14 +3188,6 @@
         "s1": {
           "title": "Flock",
           "text": "The main game: a shared arena with other players."
-        },
-        "s2": {
-          "title": "Quiz",
-          "text": "Test your Bible knowledge: solo, a speed duel with a friend, or match pairs."
-        },
-        "s3": {
-          "title": "Mini-games",
-          "text": "Doodle, puzzles and “Guess the character” for a break."
         }
       },
       "profile": {

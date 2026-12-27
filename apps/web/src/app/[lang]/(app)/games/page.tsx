@@ -16,8 +16,6 @@ import RubyBalance from "@/components/RubyBalance/RubyBalance";
 import SoloPuzzleHost from "./SoloPuzzleHost";
 import SoloGuessHost from "./SoloGuessHost";
 import { GAMES_PLAY_EVENT } from "@/lib/games/gamesPlayEvent";
-import GameIcon from "@/lib/games/gameIcons";
-import QuizIcon from "@/components/BibleQuiz/QuizIcon";
 import styles from "./games.module.scss";
 
 const BibleQuiz = dynamic(() => import("@/components/BibleQuiz/BibleQuiz"), { ssr: false });
@@ -110,48 +108,6 @@ export default function GamesPage() {
           </span>
           <span className={styles.cta}>{t("kingdom.cta")}</span>
         </Link>
-        <div className={styles.tiles}>
-        <button type="button" className={styles.card} onClick={() => setSoloGame("puzzle")}>
-          <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
-            <GameIcon game="puzzle" size={72} />
-          </span>
-          <span className={styles.cardBody}>
-            <span className={styles.cardTitle}>{t("puzzle.title")}</span>
-            <span className={styles.cardDesc}>{t("puzzle.desc")}</span>
-          </span>
-          <span className={styles.cta}>{t("puzzle.cta")}</span>
-        </button>
-        <button type="button" className={styles.card} onClick={() => setGuessChoice(true)}>
-          <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
-            <GameIcon game="guess" size={72} />
-          </span>
-          <span className={styles.cardBody}>
-            <span className={styles.cardTitle}>{t("guess.title")}</span>
-            <span className={styles.cardDesc}>{t("guess.descSolo")}</span>
-          </span>
-          <span className={styles.cta}>{t("guess.ctaSolo")}</span>
-        </button>
-        <button type="button" className={styles.card} data-onboard="games-quiz" onClick={() => setQuizChoice(true)}>
-          <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
-            <QuizIcon size={72} />
-          </span>
-          <span className={styles.cardBody}>
-            <span className={styles.cardTitle}>{t("quiz.title")}</span>
-            <span className={styles.cardDesc}>{t("quiz.desc")}</span>
-          </span>
-          <span className={styles.cta}>{t("quiz.cta")}</span>
-        </button>
-        <button type="button" className={styles.card} onClick={() => setSoloGame("doodle")}>
-          <span className={`${styles.art} ${styles.artCentered}`} aria-hidden>
-            <GameIcon game="doodle" size={72} />
-          </span>
-          <span className={styles.cardBody}>
-            <span className={styles.cardTitle}>{t("doodle.title")}</span>
-            <span className={styles.cardDesc}>{t("doodle.desc")}</span>
-          </span>
-          <span className={styles.cta}>{t("doodle.cta")}</span>
-        </button>
-        </div>
       </div>
 
       <Sheet open={guessChoice} onClose={() => setGuessChoice(false)} title={t("guess.chooseTitle")}>
