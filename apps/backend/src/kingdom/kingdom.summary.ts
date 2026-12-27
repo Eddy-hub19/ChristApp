@@ -24,6 +24,8 @@ export interface MapSummary {
   sx?: number[];
   /** Главы, награду за которые этот игрок получил в этом королевстве. */
   rewarded: number[];
+  /** Где сейчас стоят овечки королевства: [x, y, скин, это я 0|1]. */
+  people?: [number, number, number, number][];
 }
 
 const MAX_RES = 64;
@@ -42,6 +44,9 @@ export function mapSummary(state: PersistedRoom | undefined | null, userId: stri
   if (state.hen) out.hn = [...state.hen.d, state.hen.f, state.hen.w, state.hen.k ? 3 : 0, state.hen.p, 0, HEN.defense.waves.length];
   if (state.anc) out.an = [state.anc.t, state.anc.r, state.anc.g, state.anc.gp, ...state.anc.d, state.anc.p, state.anc.x, state.anc.f, 0, 0];
   if (state.secret && (state.secret.k > 0 || state.secret.m || state.secret.o)) out.sx = [state.secret.k | 0, state.secret.i | 0, (state.secret.o ? 1 : 0) | 2 | (state.secret.w ? 4 : 0) | (state.secret.c ? 8 : 0)];
+  const people: [number, number, number, number][] = [];
+  for (const p of state.players ?? []) if (Number.isFinite(p.x) && Number.isFinite(p.y)) people.push([p.x, p.y, p.skin | 0, p.uid === userId ? 1 : 0]);
+  if (people.length) out.people = people;
   if (state.zn) out.zn = state.zn.map((z) => [z[0], z[1]]);
   return out;
 }

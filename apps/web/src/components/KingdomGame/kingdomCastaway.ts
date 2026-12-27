@@ -31,7 +31,7 @@ export const RIVER_PATH: readonly XY[] = [[12110, 590], [12200, 700], [12400, 90
 const PEAK: XY = [13020, 1290];
 
 /** Виды земли по участкам: пляж, тропа, поляна, пещера, мокрый камень, лагуна, холм, гребень, утёсы, бухта. */
-const GROUND = ["#e6cf93", "#b08d5b", "#7fae55", "#6b6660", "#566069", "#d8c089", "#97b562", "#a89a7c", "#8d8a80", "#e3ca8c"] as const;
+export const ISLE_GROUND = ["#e6cf93", "#b08d5b", "#7fae55", "#6b6660", "#566069", "#d8c089", "#97b562", "#a89a7c", "#8d8a80", "#e3ca8c"] as const;
 const SANDY = new Set([0, 5, 9]);
 const STONY = new Set([3, 4, 7, 8]);
 
@@ -241,7 +241,7 @@ export function drawIsleFloor(c: Ctx, P: PFn, z: number, world: KingdomWorld, de
   }
   for (const l of lands) {
     blob(c, P, l.top);
-    c.fillStyle = GROUND[l.s];
+    c.fillStyle = ISLE_GROUND[l.s];
     c.fill();
   }
   for (const l of lands) {

@@ -59,6 +59,8 @@ export interface CampaignRegistry {
 export interface CampaignView {
   /** Последняя доступная глава. Глава `end + 1` - «пройдено, ждём обновление». */
   end: number;
+  /** Последняя глава, которую показывает карта (все опубликованные здесь, включая ещё не открытые комнатой). */
+  top: number;
   /** Доступные блоки по порядку. Будущие блоки здесь не появляются совсем. */
   blocks: { id: number; first: number; last: number }[];
   /** Блок, о котором игроку ещё не сообщали (или null). */
@@ -118,7 +120,19 @@ export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [
   // Блок 17 (глава 25 «Рассвет», главы 181-190).
   { id: 17, first: 181, last: 190, chapters: BLOCK17_CHAPTERS, contentReady: true },
 ];
-export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(CAMPAIGN_BLOCKS);
+/**
+ * Единственный конфиг доступности кампании. На production открыты только большие главы 1-11 (блоки 1-3, внутренние главы 1-50):
+ * главы 12-25 не видит никто, включая тестировщиков и закрытое тестирование. Локально открыто всё реализованное.
+ * `KINGDOM_CAMPAIGN=all` открывает всё там, где локальный стенд запущен с `NODE_ENV=production` (docker-compose.dev.yml).
+ */
+export const PRODUCTION_LAST_BLOCK = 3;
+
+export function campaignBlocksFor(env: Record<string, string | undefined> = process.env): readonly CampaignBlock[] {
+  const limited = env.NODE_ENV === 'production' && env.KINGDOM_CAMPAIGN !== 'all';
+  return limited ? CAMPAIGN_BLOCKS.slice(0, PRODUCTION_LAST_BLOCK) : CAMPAIGN_BLOCKS;
+}
+
+export const PRODUCTION_CAMPAIGN: CampaignRegistry = createCampaign(campaignBlocksFor());
 
 export const campaignTotal = (reg: CampaignRegistry) => (reg.blocks.length ? reg.blocks[reg.blocks.length - 1].last : 0);
 
@@ -165,11 +179,21 @@ export function reachedUnpublished(reg: CampaignRegistry, reached: number, nowMs
   return reg.blocks.some((b) => reached >= b.first && !isPublished(b, nowMs, false));
 }
 
-export function campaignView(reg: CampaignRegistry, end: number, seen: number): CampaignView {
+/** Последняя опубликованная глава подряд идущих блоков: до неё карта показывает и будущие главы. */
+export function publishedEnd(reg: CampaignRegistry, nowMs: number, preview = false): number {
+  let top = 0;
+  for (const b of reg.blocks) {
+    if (b.id > 1 && !isPublished(b, nowMs, preview)) break;
+    top = b.last;
+  }
+  return top;
+}
+
+export function campaignView(reg: CampaignRegistry, end: number, seen: number, top = end): CampaignView {
   const blocks = reg.blocks.filter((b) => b.last <= end).map((b) => ({ id: b.id, first: b.first, last: b.last }));
   // сообщаем только о новом блоке (не о первом): самый ранний ещё не показанный
   const notice = blocks.find((b) => b.id > 1 && b.id > seen)?.id ?? null;
-  return { end, blocks, notice };
+  return { end, top: Math.max(end, top), blocks, notice };
 }
 
 /** Последняя доступная глава для сохранённого королевства (список, карточки): та же логика, что при загрузке комнаты. */

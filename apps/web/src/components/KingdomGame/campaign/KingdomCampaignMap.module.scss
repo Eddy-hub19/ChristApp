@@ -286,6 +286,27 @@ $sea: #12303f;
 }
 
 /* ---------- овечки над текущей точкой ---------- */
+// название острова или моря: не мешает нажимать на карту
+.place {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 4;
+  pointer-events: none;
+
+  span {
+    position: absolute;
+    transform: translate(-50%, -50%) scale(var(--iz));
+    white-space: nowrap;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(12, 30, 46, 0.72);
+    color: #fdf6e3;
+    font-size: 12px;
+    font-weight: 700;
+  }
+}
+
 .sheep {
   position: absolute;
   width: 0;

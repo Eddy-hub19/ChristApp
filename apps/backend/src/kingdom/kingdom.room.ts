@@ -9,7 +9,7 @@ import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResu
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
 import { SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
 import { Passage, Storm, STORM } from './kingdom.storm';
-import { PRODUCTION_CAMPAIGN, availableEnd, blockOf, campaignView, chapterDefOf, endForSaved, reachedUnpublished, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
+import { PRODUCTION_CAMPAIGN, availableEnd, blockOf, campaignView, chapterDefOf, endForSaved, publishedEnd, reachedUnpublished, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
 import { BAY, BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
   BOSS,
@@ -974,6 +974,8 @@ export class KingdomRoom {
   private reached = 1;
   /** Закрытое тестирование: все участники комнаты в списке разрешённых (задаёт менеджер). */
   private preview = false;
+  /** Настоящая глава сохранения, если она дальше доступной здесь (иначе 0). */
+  private held = 0;
   /** О каком блоке игроку уже сообщили: userId -> блок. */
   campaignSeen: Record<string, number> = {};
   /** Глава 10 (блок 2): вехи, карта, дальше верфь и корабль. */
@@ -1140,6 +1142,8 @@ export class KingdomRoom {
     const ch = Math.max(1, saved | 0);
     const end = endForSaved(this.campaignReg, ch, this.wallNow(), this.preview);
     this.reached = Math.min(ch, end);
+    // сохранение из главы, которую здесь не показывают (конфиг доступности): номер не теряем и вернём при следующем сохранении
+    this.held = ch > end + 1 ? ch : 0;
     this.setChapter(ch);
   }
 
@@ -1378,7 +1382,7 @@ export class KingdomRoom {
 
   /** Что показать клиенту о кампании этой комнаты; уведомление - своё у каждого игрока. */
   campaignInfo(uid?: string): CampaignView {
-    return campaignView(this.campaignReg, this.campaignEnd, uid ? (this.campaignSeen[uid] ?? 0) : Number.MAX_SAFE_INTEGER);
+    return campaignView(this.campaignReg, this.campaignEnd, uid ? (this.campaignSeen[uid] ?? 0) : Number.MAX_SAFE_INTEGER, publishedEnd(this.campaignReg, this.wallNow(), this.preview));
   }
 
   /** Игрок увидел уведомление о блоке: ему больше не показываем (партнёру - его собственное). Только вперёд, только про доступные блоки. */
@@ -1401,7 +1405,7 @@ export class KingdomRoom {
     this.campaignEnd = availableEnd(this.campaignReg, ch, this.reached, this.wallNow(), this.preview);
     this.chapter = Math.max(1, Math.min(this.campaignEnd + 1, ch));
     this.reached = Math.max(this.reached, Math.min(this.chapter, this.campaignEnd));
-    if (this.chapter > this.campaignEnd && this.playDone === undefined && this.play > 0) {
+    if (this.chapter > this.campaignEnd && !this.held && this.playDone === undefined && this.play > 0) {
       this.playDone = Math.round(this.play);
       this.dirty = true;
     }
@@ -1701,7 +1705,7 @@ export class KingdomRoom {
     return {
       v: 1,
       seed: this.seed,
-      chapter: this.chapter,
+      chapter: Math.max(this.chapter, this.held),
       done: [...this.done],
       rewardees: this.rewardees,
       nodes,

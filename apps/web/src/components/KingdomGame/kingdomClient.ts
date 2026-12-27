@@ -42,7 +42,7 @@ export interface KingdomClientOpts {
 }
 
 export type TestCreate = { mode: "solo" | "coop"; name: string; chapter?: number; event?: string };
-type Entry = { ev: "kc" | "kk" | "kj" | "tn"; test?: "create" | "open" | "join"; body: { skin: number; code?: string; mode?: "solo" | "coop"; name?: string; chapter?: number; event?: string } };
+type Entry = { ev: "kc" | "kk" | "kj" | "tn" | "rp"; test?: "create" | "open" | "join"; body: { skin: number; code?: string; mode?: "solo" | "coop"; name?: string; chapter?: number; event?: string } };
 
 /** Тонкий клиент `/kingdom`: вход, ввод [угол, сила] (с keepalive), автоповтор входа после обрыва. Состояние мира - в KingdomWorld. */
 export class KingdomClient {
@@ -139,6 +139,14 @@ export class KingdomClient {
   }
   trainingDone() {
     if (this.socket.connected) this.socket.emit("tnx");
+  }
+
+  /** Повторить пройденную главу в отдельной копии: ни наград, ни изменений в королевстве. */
+  replay(chapter: number, skin: number) {
+    this.enter({ ev: "rp", body: { skin, chapter } });
+  }
+  replayDone() {
+    if (this.socket.connected) this.socket.emit("rpx");
   }
 
   /** Тестовые королевства (права проверяет сервер на каждом действии). */

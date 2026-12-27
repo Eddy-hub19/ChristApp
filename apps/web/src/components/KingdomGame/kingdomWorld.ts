@@ -373,6 +373,8 @@ export interface WelcomeMsg {
   test?: boolean;
   /** Учебная поляна «Главы 0»; `trainingFresh` - поляна только что создана. */
   training?: boolean;
+  /** Повторное прохождение пройденной главы (номер главы): личная копия без наград. */
+  replay?: number;
   trainingFresh?: boolean;
   v: number;
   seed: number;

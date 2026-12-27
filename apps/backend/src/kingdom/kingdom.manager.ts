@@ -1,4 +1,4 @@
-import { PRODUCTION_CAMPAIGN, chapterDefOf, endForSaved, type CampaignRegistry } from './kingdom.campaign';
+import { PRODUCTION_CAMPAIGN, chapterDefOf, endForSaved, publishedEnd, type CampaignRegistry } from './kingdom.campaign';
 import { DEFAULT_PRICES } from './economy/economy';
 import { SECRET_REWARD } from './economy/economy.defaults';
 import { previewAllowed, previewUsersFromEnv } from './kingdom.preview';
@@ -32,6 +32,8 @@ export interface KingdomListItem {
   chapter: number;
   /** Последняя доступная этому королевству глава (глава `end + 1` - пройдено). Растёт, когда выходит новый блок. */
   end: number;
+  /** Последняя глава, которую показывает карта (все опубликованные). */
+  top: number;
   partner: string | null;
   updatedAt: number;
   pending: null | { action: PendingAction; by: 'me' | 'partner' };
@@ -131,6 +133,11 @@ export class KingdomManager {
   }
 
   private readonly previewList = previewUsersFromEnv();
+
+  /** Реестр кампании этого менеджера (с учётом конфига доступности). */
+  get campaign(): CampaignRegistry {
+    return this.d.campaign ?? PRODUCTION_CAMPAIGN;
+  }
 
   private isPreviewUser(uid: string): boolean {
     return this.d.preview ? this.d.preview(uid) : this.previewList.has(uid);
@@ -578,6 +585,7 @@ export class KingdomManager {
           owner: r.ownerId === userId,
           chapter: r.chapter,
           end,
+          top: Math.max(end, publishedEnd(this.campaign, this.now(), this.previewOf([r.ownerId, r.guestId]))),
           partner: pid ? await this.d.nameOf(pid).catch(() => null) : null,
           updatedAt: r.updatedAt ?? 0,
           pending: r.pendingAction ? { action: r.pendingAction, by: r.pendingBy === userId ? 'me' : 'partner' } : null,
@@ -910,7 +918,8 @@ export class KingdomManager {
     room.dirty = false;
     room.posDirty = false;
     const state = room.serialize();
-    const chapter = room.chapter;
+    // не room.chapter: у сохранения из скрытой конфигом главы номер в состоянии настоящий
+    const chapter = state.chapter;
     live.saving = live.saving
       .then(async () => {
         const final = CHAPTERS[TEMPLE.chapter - 1];

@@ -6,10 +6,11 @@ import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronUp, Lock, Map as Map
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview from "../kingdomSkins";
 import { QUALITY, readGraphics } from "../kingdomGraphics";
-import { CHAPTERS, LAIRS, SECRET, SITES, territoriesOfChapter, type GoalDef } from "../kingdomMap";
+import { CHAPTERS, LAIRS, SECRET, SITES, TERRITORIES, territoriesOfChapter, type GoalDef } from "../kingdomMap";
 import { safeGoalLabel } from "../kingdomSpoilers";
 import { centerOn, fitZoom, MAX_ZOOM, minZoomFor, startZoomFor, toScreen, type Camera, type View } from "./campaignCamera";
-import { cameraOf, CHAPTER_PLACES, iso, MAP_NODES, placeOf, sceneBounds, WORLD_BOUNDS, type Pt, type SceneId } from "./campaignConfig";
+import { cameraOf, CHAPTER_PLACES, DETAIL_ZOOM, iso, MAP_NODES, nodeOf, placeOf, sceneBounds, territoryAtG, WORLD_BOUNDS, worldBounds, type Pt, type SceneId } from "./campaignConfig";
+import { landOfChapter, landSpot, mapSpot, visibleLands } from "./campaignLands";
 import { siteLevels, type CampaignSnapshot } from "./campaignData";
 import { BUILD_KINDS, secretKeyCount, secretNodeState, campaignFinished, nodeState, normChapter, WIN_KINDS, type NodeState } from "./campaignProgress";
 import { arcBig, arcKey, arcChapters, arcDoneCount, arcOf, arcSize, arcState, arcsDone, arcsTotal, subLabel, subsDone, subsTotal, visibleArcs, type Arc } from "./campaignArcs";
@@ -17,7 +18,7 @@ import { chapterDefOf, nodeOfChapter, useBlockAssets, DEFAULT_VIEW, type Campaig
 import { useKingdomRewards } from "../useKingdomRewards";
 import { pointAlong, routeBetween } from "./campaignRoute";
 import { seedOf } from "./campaignScene";
-import { CampaignWorldRenderer } from "./campaignWorldRenderer";
+import { CampaignWorldRenderer, OPEN_SEA, SEA_CHAPTER } from "./campaignWorldRenderer";
 import { useCampaignCamera } from "./useCampaignCamera";
 import KingdomChapterTime, { useDuration } from "./KingdomChapterTime";
 import { arcRun, type ChapterTimes } from "./campaignTimes";
@@ -60,6 +61,10 @@ export interface CampaignMapProps {
   initialScene?: SceneId;
   /** Только внутри игры: начать этап заново (подтверждение и запрос партнёру показывает игра). */
   onRestart?: (scope: "c" | "b") => void;
+  /** Пройти пройденную главу ещё раз (без наград). */
+  onReplay?: (chapter: number) => void;
+  /** Где сейчас стоят овечки (внутри игры); без него берётся из snapshot.people. */
+  getPeople?: () => CampaignSnapshot["people"];
   onContinue: () => void;
   onClose: () => void;
 }
@@ -108,12 +113,12 @@ const isFreedGoal = (g: GoalDef) => g.kind === "curefree" || (g.kind === "stat" 
 
 export default function KingdomCampaignMap(props: CampaignMapProps) {
   const rewards = useKingdomRewards();
-  const { current, campaign = DEFAULT_VIEW, mode, partnerName, mySkin, partnerSkin, goalProgress, snapshot, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, initialScene, onRestart, onContinue, onClose, times = {} } = props;
+  const { current, campaign = DEFAULT_VIEW, mode, partnerName, mySkin, partnerSkin, goalProgress, snapshot, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, initialScene, onRestart, onReplay, getPeople, onContinue, onClose, times = {} } = props;
   const duration = useDuration();
   const t = useTranslations("kingdom");
   const reduced = usePrefersReducedMotion();
   const end = campaign.end;
-  useBlockAssets(campaign); // ресурсы новых блоков: только доступных, по требованию; подгрузка перерисовывает карту
+  const assets = useBlockAssets(campaign); // ресурсы новых блоков: только доступных, по требованию; подгрузка перерисовывает карту
   const arcs = useMemo(() => visibleArcs(end), [end]);
   const cur = normChapter(current, end);
   const finished = campaignFinished(cur, end);
@@ -169,7 +174,17 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     reducedRef.current = reduced;
   }, [reduced]);
 
-  const bounds = useMemo(() => (scene ? sceneBounds(scene) : WORLD_BOUNDS), [scene]);
+  const world = useMemo(() => worldBounds(end), [end]);
+  const bounds = useMemo(() => (scene ? sceneBounds(scene) : world), [scene, world]);
+  /** Где на карте идёт глава: остров-зона известен сразу, остальное - из мест глав (блок мог ещё не загрузиться). */
+  const focusAt = useCallback(
+    (chapter: number): { focus: Pt; zoom: number } => {
+      const c = Math.min(chapter, end);
+      const spot = landSpot(c);
+      return spot ? { focus: iso(spot[0], spot[1]), zoom: 0.75 } : cameraOf(c);
+    },
+    [end],
+  );
   const onCamera = useCallback(() => {
     dirty.current = true;
   }, []);
@@ -185,16 +200,29 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
   const initialCamera = useCallback(
     (v: View) => {
       if (scene) return sceneCamera(v, scene);
-      // вход: вокруг текущей главы выбранного королевства
-      const f = cameraOf(Math.min(initial, MAP_NODES.length)).focus;
-      return centerOn(v, f.x, f.y, Math.max(OPEN_ZOOM, startZoomFor(v, WORLD_BOUNDS)), 0.45);
+      // вход: издалека над текущей территорией, затем камера плавно приближается к ней
+      const f = focusAt(initial).focus;
+      return centerOn(v, f.x, f.y, Math.max(OPEN_ZOOM * 0.55, startZoomFor(v, WORLD_BOUNDS) * 0.6), 0.45);
     },
-    [initial, scene],
+    [initial, scene, focusAt],
   );
   const { viewportRef, worldRef, flyTo, flyToPoint, wasDragging, state: cameraState } = useCampaignCamera({ bounds, reducedMotion: reduced, onSettle: () => {}, initialCamera, onCamera });
   useEffect(() => {
     camState.current = cameraState;
   }, [cameraState]);
+
+  const introDone = useRef(false);
+  useEffect(() => {
+    if (introDone.current || scene || sel !== null) return;
+    // кадр после того, как камера получила начальное положение
+    const id = window.setTimeout(() => {
+      const { view } = camState.current();
+      if (view.w <= 0 || performance.now() - touched.current < 1000) return;
+      introDone.current = true;
+      flyToPoint(focusAt(initial).focus, { z: Math.max(OPEN_ZOOM, startZoomFor(view, WORLD_BOUNDS)), yFrac: 0.45, ms: reduced ? 0 : 1100 });
+    }, 250);
+    return () => window.clearTimeout(id);
+  }, [assets, initial, scene, sel, focusAt, flyToPoint, reduced]);
 
   useEffect(() => {
     const cv = canvasRef.current;
@@ -271,7 +299,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     const { view } = camState.current();
     if (scene) flyTo(sceneCamera(view, scene), 0);
     else {
-      const c = cameraOf(Math.min(shown, MAP_NODES.length));
+      const c = focusAt(shown);
       flyTo(centerOn(view, c.focus.x, c.focus.y, c.zoom, yFracAbove()), 0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -310,12 +338,12 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     const follow = (p: Pt) => {
       if (performance.now() - touched.current > 4500) flyToPoint(p, { yFrac: yFracAbove(), ms: 900 });
     };
-    const last = Math.min(shown, MAP_NODES.length);
-    const first = Math.min(from, MAP_NODES.length);
-    if (shown < from || reduced || first >= last) {
-      const n = MAP_NODES[last - 1];
+    const last = Math.min(shown, end);
+    const first = Math.min(from, end);
+    if (shown < from || reduced || first >= last || landOfChapter(last) || last > MAP_NODES.length) {
+      const n = nodeOf(last);
       if (n) placeSheep(n);
-      follow(cameraOf(last).focus);
+      follow(focusAt(last).focus);
       return;
     }
     // отрезки по очереди: from -> from+1 -> ... -> shown
@@ -339,23 +367,23 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     };
     cancelAnimationFrame(walkRaf.current);
     walkRaf.current = requestAnimationFrame(step);
-    follow(cameraOf(last).focus);
-  }, [shown, flyToPoint, placeSheep, reduced, yFracAbove]);
+    follow(focusAt(last).focus);
+  }, [shown, end, flyToPoint, placeSheep, reduced, yFracAbove, focusAt]);
   useEffect(() => () => cancelAnimationFrame(walkRaf.current), []);
 
   const goHome = useCallback(() => {
-    const c = cameraOf(Math.min(shown, MAP_NODES.length));
+    const c = focusAt(shown);
     flyToPoint(c.focus, { z: c.zoom, yFrac: yFracAbove(), ms: 700 });
-  }, [shown, flyToPoint, yFracAbove]);
+  }, [shown, flyToPoint, yFracAbove, focusAt]);
   const goOverview = useCallback(() => {
     const { view } = camState.current();
-    flyTo(centerOn(view, (WORLD_BOUNDS.x0 + WORLD_BOUNDS.x1) / 2, (WORLD_BOUNDS.y0 + WORLD_BOUNDS.y1) / 2, minZoomFor(view, WORLD_BOUNDS)), 800);
-  }, [flyTo]);
+    flyTo(centerOn(view, (world.x0 + world.x1) / 2, (world.y0 + world.y1) / 2, minZoomFor(view, world)), 800);
+  }, [flyTo, world]);
 
   /** Куда лететь камере при выборе подглавы. */
   const flyToChapter = useCallback(
     (chapter: number) => {
-      const c = cameraOf(chapter);
+      const c = focusAt(chapter);
       const locked = nodeState(chapter, shown, end) === "locked";
       // панель появляется после рендера: берём её высоту и ставим кадр так, чтобы точка была над панелью
       requestAnimationFrame(() => {
@@ -368,7 +396,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
         }
       });
     },
-    [flyToPoint, shown, end, yFracAbove],
+    [flyToPoint, shown, end, yFracAbove, focusAt],
   );
 
   const choose = useCallback(
@@ -399,7 +427,51 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
   const partnerLine = mode === "solo" ? t("chapters.map.solo") : partnerName ? t("chapters.map.withPartner", { name: partnerName }) : t("chapters.map.alone");
   // овечки на карте только настоящие: соло - одна, кооператив - две, если напарник есть; ожидающего напарника не рисуем
   const sheepSet = useMemo(() => (mode === "coop" && partnerName ? [mySkin, partnerSkin ?? 0] : [mySkin]), [mode, mySkin, partnerSkin, partnerName]);
-  const sheepAt = !finished ? MAP_NODES[Math.min(shown, MAP_NODES.length) - 1] : undefined;
+  const sheepAt = !finished ? nodeOf(Math.min(shown, end)) : undefined;
+
+  // настоящее положение овечек: из живого мира (обновляется, пока карта открыта) или из сохранения
+  const [liveAt, setLiveAt] = useState(() => getPeople?.());
+  useEffect(() => {
+    if (!getPeople) return;
+    const id = window.setInterval(() => setLiveAt(getPeople()), 1000);
+    return () => window.clearInterval(id);
+  }, [getPeople]);
+  const people = useMemo(() => {
+    const list = (liveAt ?? snapshot?.people ?? []).map(([x, y, skin, me]) => {
+      const [gx, gy] = mapSpot(x, y);
+      return { ...iso(gx, gy), skin, me: me === 1 };
+    });
+    // стоящих рядом раздвигаем, чтобы были видны обе
+    if (list.length === 2 && Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y) < 40) {
+      list[0] = { ...list[0], x: list[0].x - 14 };
+      list[1] = { ...list[1], x: list[1].x + 14 };
+    }
+    return list;
+  }, [liveAt, snapshot]);
+
+  /** Подписи островов и моря: только для уже достигнутого, без спойлеров. */
+  const lands = visibleLands(end).filter((l) => shown >= l.first);
+  const names: { key: string; at: Pt; text: string }[] = [];
+  for (const l of lands) {
+    const a = arcOf(l.first);
+    const text = l.zone === 4 ? t("chapters.map.wreckIsle") : a ? t(`chapters.arcs.${arcKey(a)}.title`) : "";
+    names.push({ key: `land-${l.zone}`, at: { x: (l.box.x0 + l.box.x1) / 2, y: l.box.y0 + 60 }, text });
+  }
+  for (const id of [12, 13]) {
+    const T = TERRITORIES[id];
+    if (T && shown >= T.chapter) names.push({ key: `t-${id}`, at: iso(T.rect.x0 + 60, T.rect.y0 + 60), text: id === 13 ? t("chapters.map.shipwrights") : t(`territories.${id}`) });
+  }
+  if (end >= SEA_CHAPTER && shown >= SEA_CHAPTER) names.push({ key: "sea", at: iso(OPEN_SEA[0] + 160, OPEN_SEA[1] + 160), text: t("chapters.map.openSea") });
+
+  /** Нажатие по самой земле: открывает главу, события которой здесь происходят. */
+  const arcAt = (x: number, y: number): Arc | undefined => {
+    const land = visibleLands(end).find((l) => x >= l.box.x0 && x <= l.box.x1 && y >= l.box.y0 && y <= l.box.y1);
+    if (land) return arcs.find((a) => a.from >= land.first && a.from <= land.last);
+    const terr = territoryAtG((x / 0.8 + y / 0.4) / 2, (y / 0.4 - x / 0.8) / 2);
+    if (terr < 0) return undefined;
+    const here = arcs.filter((a) => arcChapters(a).some((c) => territoryAtG(...(placeOf(c)?.at ?? [-1e9, -1e9])) === terr));
+    return here.find((a) => arcState(a, shown, end) === "current") ?? here.filter((a) => arcState(a, shown, end) === "done").pop() ?? here[0];
+  };
   const hasMore = CHAPTERS.length > MAP_NODES.length;
 
   const panel = (chapter: number) => {
@@ -504,12 +576,18 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
               {t(`chapters.map.enter.${place.scene}`)}
             </button>
           ) : null}
+          {st === "done" && onReplay ? (
+            <button type="button" className={styles.enter} onClick={() => onReplay(chapter)}>
+              <RotateCcw size={14} aria-hidden /> {t("chapters.map.replay")}
+            </button>
+          ) : null}
           {st === "current" ? (
             <button type="button" className={styles.cta} onClick={onContinue}>
               {t("chapters.map.continue")}
             </button>
           ) : null}
         </div>
+        {st === "done" && onReplay ? <p className={styles.hint}>{t("chapters.map.replayNote")}</p> : null}
         {st === "current" && !goalProgress ? <p className={styles.hint}>{t("chapters.map.noProgress")}</p> : null}
       </div>
     );
@@ -600,6 +678,12 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
   const closeOnEmpty = (e: React.MouseEvent) => {
     if (wasDragging() || scene) return;
     if ((e.target as HTMLElement).closest("button")) return;
+    const box = viewportRef.current?.getBoundingClientRect();
+    if (box) {
+      const { cam } = camState.current();
+      const hit = arcAt((e.clientX - box.left - cam.x) / cam.z, (e.clientY - box.top - cam.y) / cam.z);
+      if (hit) return choose(hit);
+    }
     setSel(null);
     setSub(null);
     setSecretSel(false);
@@ -716,7 +800,21 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
               ) : null}
             </>
           ) : null}
-          {sheepAt ? (
+          {names.map((n) => (
+            <span key={n.key} className={styles.place} style={{ left: n.at.x, top: n.at.y }} aria-hidden>
+              <span>{n.text}</span>
+            </span>
+          ))}
+          {people.map((p, i) => (
+            <div key={i} className={styles.sheep} style={{ left: p.x, top: p.y }} data-reduced={reduced ? "1" : undefined} aria-hidden>
+              <span className={styles.sheepScale}>
+                <span className={styles.sheepOne}>
+                  <SkinPreview skinId={p.skin} size={34} />
+                </span>
+              </span>
+            </div>
+          ))}
+          {sheepAt && !people.length ? (
             <div ref={sheepRef} className={styles.sheep} style={{ left: sheepAt.x, top: sheepAt.y }} aria-hidden data-reduced={reduced ? "1" : undefined}>
               <span className={styles.sheepScale}>
                 {sheepSet.map((sk, i) => (

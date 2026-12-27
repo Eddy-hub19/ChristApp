@@ -43,6 +43,8 @@ export interface CampaignSnapshot {
   sx?: readonly number[];
   /** Главы, награду за которые игрок получил в этом королевстве. */
   rewarded?: readonly number[];
+  /** Где стоят овечки королевства: [x, y, скин, это я 0|1] (игровые координаты). */
+  people?: readonly (readonly [number, number, number, number])[];
 }
 
 /** Живые цели текущей главы (внутри игры), по порядку CHAPTERS[cur-1].goals. */
@@ -154,6 +156,11 @@ export function createMapWorld(input: WorldInput): KingdomWorld {
   return new KingdomWorld(buildWelcome(input), 0);
 }
 
+/** Где сейчас стоят овечки живого мира: своя и напарника. */
+export function peopleOfWorld(w: KingdomWorld): [number, number, number, number][] {
+  return w.players.flatMap((p) => (p ? [[p.x, p.y, p.skin, p.slot === w.you ? 1 : 0] as [number, number, number, number]] : []));
+}
+
 /** Сводка из живого мира игры (карта открыта внутри игры): настоящие здания, жители, противники и награды. */
 export function snapshotOfWorld(w: KingdomWorld): CampaignSnapshot {
   return {
@@ -164,5 +171,6 @@ export function snapshotOfWorld(w: KingdomWorld): CampaignSnapshot {
     fort: w.fort,
     sx: [w.secret.k, w.secret.i, w.secret.f],
     rewarded: [...w.claimed],
+    people: peopleOfWorld(w),
   };
 }

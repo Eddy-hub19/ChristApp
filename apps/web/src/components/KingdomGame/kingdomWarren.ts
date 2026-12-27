@@ -10,7 +10,7 @@ import type { MineLight } from "./kingdomMine";
 type PFn = (x: number, y: number) => { X: number; Y: number };
 const mk = (x: number, y: number, margin: number, draw: Piece["draw"], dd = 0): Piece => ({ d: x + y + dd, x, y, ch: 51, terr: -1, margin, draw });
 
-const EARTH = ["#7a5a3c", "#7a5a3c", "#8a6a48", "#6e5236", "#74583c", "#566b3c", "#3d3a36", "#6a5238", "#7d6a52", "#8e6e48"];
+export const EARTH = ["#7a5a3c", "#7a5a3c", "#8a6a48", "#6e5236", "#74583c", "#566b3c", "#3d3a36", "#6a5238", "#7d6a52", "#8e6e48"];
 const FLAG: Record<number, string> = { 12: "#e5483d", 13: "#f0c24a", 14: "#4fd37a" };
 const BED: Record<number, string> = { 15: "#cfe8ff", 16: "#6a8ad8", 17: "#f6f0c0" };
 

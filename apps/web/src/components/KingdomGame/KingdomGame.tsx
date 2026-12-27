@@ -82,7 +82,7 @@ import { DEFAULT_VIEW, chapterDefOf, parseCampaignView, useBlockAssets, viewForE
 import { arcBig, arcKey, arcOf, arcsDone, arcsTotal, endsBigArc, subLabel, subsTotal } from "./campaign/campaignArcs";
 import { useGoalLabel } from "./kingdomGoalLabel";
 import { goalVeiled, safeGoalLabel, teaseGoalLabel } from "./kingdomSpoilers";
-import { snapshotOfWorld, type CampaignSnapshot } from "./campaign/campaignData";
+import { snapshotOfWorld, peopleOfWorld, type CampaignSnapshot } from "./campaign/campaignData";
 import { KingdomStashHost, type StashApi } from "./KingdomStash";
 import { playGearAt } from "./kingdomChestSound";
 import { readWeatherFlashes, storeWeatherFlashes } from "./kingdomWeather";
@@ -448,6 +448,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   /** Учебная поляна «Главы 0» и королевство, которое создать после неё. */
   const [training, setTraining] = useState(false);
   const trainingRef = useRef(false);
+  /** Повторяемая глава (личная копия без наград) или null. */
+  const [replayOf, setReplayOf] = useState<number | null>(null);
   const afterTraining = useRef<{ mode: "solo" | "coop"; name: string } | null>(null);
   const [tutBook, setTutBook] = useState(false);
   const testModeRef = useRef(false);
@@ -917,7 +919,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           trainingRef.current = w.training === true;
           setTraining(trainingRef.current);
           if (w.trainingFresh) tutRef.current.restartIntro();
+          setReplayOf(w.replay ?? null);
           applyCampaign(w.campaign);
+          if (w.replay) setNewBlock(null); // в повторе главы объявлять нечего
           const world = new KingdomWorld(w, performance.now());
           world.onNote = onNote;
           world.onSfx = (n) => playSfx(n);
@@ -1129,10 +1133,33 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     testModeRef.current = false;
     setTraining(false);
     trainingRef.current = false;
+    setReplayOf(null);
     setTutBook(false);
     reloadList();
     reloadTester();
   }, [reloadList, reloadTester]);
+
+  const replayChapter = useCallback(
+    (chapter: number) => {
+      clientRef.current?.leave();
+      clientRef.current?.dispose();
+      clientRef.current = null;
+      worldRef.current = null;
+      setScreen("world");
+      void startClient((c) => c.replay(chapter, skinRef.current));
+    },
+    [startClient],
+  );
+  // повторяемая глава пройдена: копия больше не нужна
+  useEffect(() => {
+    // сверяемся с миром, а не с hud: в нём сразу после входа ещё может лежать глава настоящего королевства
+    if (replayOf === null || phase !== "playing" || (worldRef.current?.chapter ?? 0) <= replayOf) return;
+    clientRef.current?.replayDone();
+    say(t("chapters.map.replayDone"));
+    leave();
+  }, [replayOf, phase, hud.chapter, say, t, leave]);
+  /** Где сейчас овечки: карта опрашивает раз в секунду. */
+  const mapPeople = useCallback(() => (worldRef.current ? peopleOfWorld(worldRef.current) : undefined), []);
 
   // «Глава 0» пройдена или пропущена: поляна убирается, начинается настоящая первая глава
   const introOver = tut.progress.done.includes(INTRO_ID) || tut.progress.skipped.includes(INTRO_ID);
@@ -2248,7 +2275,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       <KingdomCampaignMap
         key={playing ? `in:${roomCode}` : `lobby:${chaptersRoom?.code ?? ""}`}
         current={playing ? hud.chapter : (chaptersRoom?.chapter ?? 1)}
-        campaign={playing ? campaign : viewForEnd(chaptersRoom?.end ?? CHAPTERS.length)}
+        campaign={viewForEnd((playing ? (campaign.top ?? campaign.end) : (chaptersRoom?.top ?? chaptersRoom?.end)) ?? CHAPTERS.length)}
         mode={coop ? "coop" : "solo"}
         partnerName={playing ? hud.partnerName || null : (chaptersRoom?.partner ?? null)}
         mySkin={playing ? mapSkins.me : skin}
@@ -2262,6 +2289,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         roomCode={chaptersRoom?.code}
         onSelectRoom={setChapterRoom}
         onRestart={playing ? (scope) => setRestartUi({ step: "confirm", scope }) : undefined}
+        onReplay={testMode || training || replayOf !== null ? undefined : replayChapter}
+        getPeople={playing ? mapPeople : undefined}
         onContinue={() => {
           if (playing) setScreen("world");
           else if (chaptersRoom) resume(chaptersRoom.code);
@@ -2607,7 +2636,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
       {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}
       {hud.finale ? <KingdomFinale getWorld={getWorld} t={t} /> : null}
-      {exOpen && hud.chapter >= 31 ? <KingdomExpedition getWorld={getWorld} onAct={onExpAct} onClose={closeExp} onRestart={(scope) => setRestartUi({ step: "confirm", scope })} /> : null}
+      {exOpen && hud.chapter >= 31 ? <KingdomExpedition getWorld={getWorld} onAct={onExpAct} onClose={closeExp} onOpenMap={() => { closeExp(); openChapters(); }} onRestart={(scope) => setRestartUi({ step: "confirm", scope })} /> : null}
       {henOpen && hud.henNear && worldRef.current ? (
         <KingdomHenPanel world={worldRef.current} onGive={(res, n) => clientRef.current?.henGive(res, n)} onFix={(id) => clientRef.current?.henFix(id)} onStart={() => clientRef.current?.henStart()} onClose={() => setHenOpen(false)} />
       ) : null}
