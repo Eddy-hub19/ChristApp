@@ -96,6 +96,8 @@ function seeZonePoints(d: Draft, zone: number, points: readonly number[]) {
     d.zones[zone][1] |= 1 << id;
     for (let s = 0; s <= pt.section; s++) d.zones[zone][0] |= 1 << s;
   }
+  // участки, которые открывает уже осмотренная точка: в игре они открылись бы сами
+  for (const s of def.sections) if (s.open?.kind === 'inspect' && d.zones[zone][1] & (1 << s.open.point)) d.zones[zone][0] |= 1 << s.id;
 }
 
 /** Отметить цель пройденной главы выполненной (только то, что остаётся в мире: счётчики глав обнуляются). */

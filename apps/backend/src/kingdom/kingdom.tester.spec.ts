@@ -14,6 +14,8 @@ import { KingdomTesterService } from './kingdom.tester';
 import { KingdomRoom } from './kingdom.room';
 import { interiorAt } from './kingdom.interior';
 import { ISLE } from './kingdom.config';
+import { INTERIORS } from './kingdom.config';
+import { BLOCK3_CHAPTERS as CHAPTERS_11 } from './kingdom.block3';
 import { buildScenario, SCENARIO_EVENTS, scenarioLast, type ScenarioEvent } from './kingdom.scenario';
 
 const PLAYERS = [{ uid: 'a', name: 'A', skin: 0 }, { uid: 'b', name: 'B', skin: 0 }];
@@ -193,3 +195,16 @@ describe('режим тестировщика: настоящие сокеты',
     expect([...store.rows.values()][0].chapter).toBe(1);
   });
 });
+
+describe('сцены главы 11', () => {
+  it('в начале каждой подглавы участок с её целью уже открыт', () => {
+    for (let chapter = 42; chapter <= 50; chapter++) {
+      const room = launch(chapter, 'solo');
+      const goal = CHAPTERS_11[chapter - 41].goals.find((g) => g.kind === 'zp');
+      if (goal?.kind !== 'zp') continue;
+      const pt = INTERIORS[goal.zone].points[goal.points[0]];
+      expect([chapter, (room.zones[goal.zone][0] >> pt.section) & 1]).toEqual([chapter, 1]);
+    }
+  });
+});
+

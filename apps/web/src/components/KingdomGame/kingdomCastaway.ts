@@ -6,6 +6,7 @@
 import { ISLE, rng, type InteriorDef, type Rect } from "./kingdomMap";
 import { ell, flame, post, prism, poly, WOOD, type Piece } from "./kingdomFort";
 import { isleGoal } from "./kingdomIsleGoal";
+import { cave, crabNest, lighthouse, waterfall } from "./kingdomIsleLandmarks";
 import type { KingdomWorld } from "./kingdomWorld";
 import type { MineLight } from "./kingdomMine";
 
@@ -394,6 +395,17 @@ function plant(x: number, y: number, kind: number, size: number, sway: number): 
 }
 
 /** Джунгли вокруг открытых полян. Закрытые участки заросли целиком: открытие участка расчищает путь. */
+/** Достопримечательности, перед которыми не растут высокие деревья (мир). */
+const CLEARINGS: readonly XY[] = [[14230, 1030], [12640, 830], [13220, 730]];
+
+/** Растение оказалось бы на экране перед достопримечательностью и закрыло бы её. */
+const hides = (x: number, y: number) =>
+  CLEARINGS.some(([lx, ly]) => {
+    const across = x - y - (lx - ly);
+    const down = x + y - (lx + ly);
+    return Math.abs(across) < 190 && down > -40 && down < 380;
+  });
+
 function jungle(world: KingdomWorld, def: InteriorDef): Piece[] {
   const open = openRects(world, def);
   const rnd = rng(4111);
@@ -409,7 +421,7 @@ function jungle(world: KingdomWorld, def: InteriorDef): Piece[] {
       if (edge < 46 || inRects(x, y, open, 30) || lineDist(x, y, RIVER_PATH) < 48) continue;
       if (Math.hypot(x - PEAK[0], y - PEAK[1]) < 190 || Math.hypot(x - 14230, y - 1030) < 110 || Math.hypot(x - 12110, y - 540) < 120) continue;
       // то, что стоит «перед» тропой, низкое: деревья не закрывают овечек
-      const front = [30, 60, 95, 130].some((k) => inRects(x - k, y - k, open));
+      const front = [30, 60, 95, 130].some((k) => inRects(x - k, y - k, open)) || hides(x, y);
       let kind: number;
       if (front) kind = pick < 0.4 ? 3 : pick < 0.6 ? 2 : pick < 0.75 ? 5 : pick < 0.85 ? 4 : -1;
       else if (edge < 150) kind = pick < 0.42 ? 1 : pick < 0.6 ? 2 : pick < 0.68 ? 4 : -1;
@@ -435,48 +447,6 @@ function peak(x: number, y: number): Piece {
     poly(c, [q(0, -222), q(38, -176), q(20, -150), q(2, -168), q(-22, -150), q(-44, -190)], night ? "#5a6470" : "#c9c3b2");
     for (const [dx, dy, rx] of [[-150, 6, 46], [-60, 34, 60], [70, 26, 56], [150, 4, 40], [-100, -66, 26], [96, -80, 30]] as const) ell(c, p.X + dx * z, p.Y + dy * z, rx * z, rx * 0.5 * z, night ? "#1d3b27" : "#3d7a39");
   });
-}
-
-function waterfall(x: number, y: number): Piece {
-  return mk(x, y, 300, ({ c, P, z, now }) => {
-    const p = P(x, y);
-    const q = (dx: number, dy: number) => ({ X: p.X + dx * z, Y: p.Y + dy * z });
-    poly(c, [q(-120, 14), q(-100, -112), q(-40, -150), q(44, -146), q(104, -96), q(124, 10)], "#63675f");
-    poly(c, [q(-100, -112), q(-40, -150), q(44, -146), q(104, -96), q(20, -112)], "#878b80");
-    // каменные уступы по краям, чтобы скала не читалась ровной плитой
-    for (const [dx, dy, w, h] of [[-92, -20, 30, 16], [-70, -70, 36, 18], [-52, -118, 26, 14], [62, -108, 30, 16], [84, -58, 38, 20], [100, -12, 28, 15], [-60, 2, 26, 12], [62, 6, 30, 13]] as const) {
-      ell(c, p.X + dx * z, p.Y + dy * z, w * z, h * z, "#50544d");
-      ell(c, p.X + (dx - 5) * z, p.Y + (dy - 5) * z, w * 0.66 * z, h * 0.55 * z, "#9a9e92");
-    }
-    ell(c, p.X - 70 * z, p.Y - 126 * z, 40 * z, 18 * z, "#3f8340");
-    ell(c, p.X + 70 * z, p.Y - 116 * z, 36 * z, 16 * z, "#4a9144");
-    poly(c, [q(-26, -144), q(26, -142), q(34, 16), q(-34, 16)], "rgba(120,200,235,0.85)");
-    c.strokeStyle = "rgba(245,255,255,0.8)";
-    c.lineWidth = 2.5 * z;
-    for (let i = 0; i < 7; i++) {
-      const dx = -22 + i * 7.5;
-      const k = (now / 620 + i * 0.37) % 1;
-      c.beginPath();
-      c.moveTo(p.X + dx * z, p.Y + (-140 + k * 130) * z);
-      c.lineTo(p.X + dx * z, p.Y + (-118 + k * 130) * z);
-      c.stroke();
-    }
-    for (let i = 0; i < 6; i++) ell(c, p.X + (-34 + i * 14) * z, p.Y + (14 + Math.sin(now / 160 + i) * 3) * z, 12 * z, 7 * z, "rgba(240,252,255,0.75)");
-  });
-}
-
-/** Скальная арка - вход в пещеру. */
-function arch(x: number, y: number): Piece {
-  return mk(x, y, 260, ({ c, P, z }) => {
-    const p = P(x, y);
-    const q = (dx: number, dy: number) => ({ X: p.X + dx * z, Y: p.Y + dy * z });
-    const rock = (pts: [number, number][], col: string) => poly(c, pts.map(([a, b]) => q(a, b)), col);
-    rock([[-96, 16], [-84, -90], [-56, -112], [-46, -70], [-50, 8]], "#5b5750");
-    rock([[50, 8], [46, -74], [60, -116], [90, -86], [98, 14]], "#4d4a44");
-    rock([[-84, -90], [-40, -138], [34, -142], [90, -86], [46, -74], [0, -94], [-46, -70]], "#6f6a60");
-    rock([[-56, -112], [-40, -138], [34, -142], [20, -124], [-26, -122]], "#8c867a");
-    ell(c, p.X - 46 * z, p.Y - 130 * z, 24 * z, 10 * z, "#3f7d3c");
-  }, -60);
 }
 
 /** Разбитый «Горизонт»: две половины корпуса, упавшая мачта, парус и обломки по пляжу. */
@@ -636,38 +606,6 @@ function tent(x: number, y: number, col: string): Piece {
   });
 }
 
-function lighthouse(x: number, y: number, lens: boolean, lit: boolean): Piece {
-  return mk(x, y, 260, ({ c, P, z, now }) => {
-    const st = { l: "#d8d2c6", r: "#aaa397", t: "#efe9dc", line: "rgba(60,50,40,0.25)" };
-    const red = { l: "#c04a3c", r: "#8f3329", t: "#d8685a", line: "rgba(60,20,10,0.3)" };
-    prism(c, P, z, x - 40, y - 40, x + 40, y + 40, 0, 26, st, 2);
-    prism(c, P, z, x - 28, y - 28, x + 28, y + 28, 26, 56, st, 2);
-    prism(c, P, z, x - 22, y - 22, x + 22, y + 22, 82, 36, red, 1);
-    prism(c, P, z, x - 18, y - 18, x + 18, y + 18, 118, 34, st, 1);
-    prism(c, P, z, x - 26, y - 26, x + 26, y + 26, 152, 6, red);
-    const q = P(x, y);
-    if (lens || lit) {
-      c.fillStyle = lit ? "rgba(255,238,150,0.95)" : "rgba(150,220,240,0.7)";
-      c.beginPath();
-      c.arc(q.X, q.Y - 176 * z, 11 * z, 0, Math.PI * 2);
-      c.fill();
-    }
-    if (lit) {
-      const a = now / 1300;
-      const g = c.createRadialGradient(q.X, q.Y - 176 * z, 6 * z, q.X, q.Y - 176 * z, 190 * z);
-      g.addColorStop(0, "rgba(255,240,170,0.5)");
-      g.addColorStop(1, "rgba(255,240,170,0)");
-      c.fillStyle = g;
-      c.beginPath();
-      c.moveTo(q.X, q.Y - 176 * z);
-      c.arc(q.X, q.Y - 176 * z, 190 * z, a - 0.28, a + 0.28);
-      c.closePath();
-      c.fill();
-    }
-    poly(c, [{ X: q.X - 22 * z, Y: q.Y - 160 * z }, { X: q.X, Y: q.Y - 196 * z }, { X: q.X + 22 * z, Y: q.Y - 160 * z }], "#3b3f46");
-  });
-}
-
 function brazier(x: number, y: number, id: number, lit: boolean): Piece {
   return mk(x, y, 90, ({ c, P, z, now }) => {
     const col = BEACON_COLOR[id];
@@ -781,12 +719,6 @@ function marker(x: number, y: number, kind: string, seen: boolean): Piece {
         prism(c, P, z, x - 22, y - 15, x + 22, y + 15, 0, 19, WOOD);
         prism(c, P, z, x - 22, y - 15, x + 22, y + (seen ? -8 : 15), seen ? 29 : 19, 6, { l: "#6a4a2a", r: "#4a321c", t: "#8a643a", line: "#000" });
         break;
-      case "nest": {
-        ell(c, p.X, p.Y, 40 * z, 15 * z, "#8c6a46");
-        ell(c, p.X, p.Y - 3 * z, 30 * z, 10 * z, "#4a3322");
-        for (let i = 0; i < 5; i++) ell(c, p.X + (i - 2) * 9 * z, p.Y - 5 * z, 4 * z, 3 * z, "#e8dcc0");
-        break;
-      }
       case "pearl": {
         const open = true;
         ell(c, p.X, p.Y, 20 * z, 8 * z, "#e8b8c8");
@@ -919,8 +851,8 @@ export function islePieces(world: KingdomWorld, def: InteriorDef): Piece[] {
   const sees = (id: number) => ((seen >> id) & 1) === 1;
   const opened = (s: number) => ((open >> s) & 1) === 1;
   const out: Piece[] = [...jungle(world, def), ...clutter(world, def), peak(PEAK[0], PEAK[1]), waterfall(12100, 560), wreck(11420, 1690)];
-  if (opened(3)) out.push(arch(12640, 830));
-  if (opened(4)) out.push(arch(13220, 730));
+  if (opened(3)) out.push(cave(12640, 830, "claws"));
+  if (opened(4)) out.push(cave(13220, 730, "tide"));
   // маяк виден издалека всегда: это цель всего пути
   out.push(lighthouse(14230, 1030, sees(19), sees(20)));
   for (const pt of def.points) {
@@ -936,6 +868,7 @@ export function islePieces(world: KingdomWorld, def: InteriorDef): Piece[] {
     else if (pt.kind === "beacon") out.push(brazier(pt.x, pt.y, id, sees(id)));
     else if (pt.kind === "lamp") continue;
     else if (pt.kind === "lens") out.push(marker(pt.x, pt.y, "chest", sees(id)));
+    else if (pt.kind === "nest") out.push(crabNest(pt.x, pt.y, sees(id)));
     else out.push(marker(pt.x, pt.y, pt.kind, sees(id)));
   }
   // смотритель-уцелевший ждёт у маяка, боцман помогает у плота
