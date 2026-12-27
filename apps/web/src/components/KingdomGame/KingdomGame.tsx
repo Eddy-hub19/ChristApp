@@ -1558,6 +1558,12 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     }
   }, [chatOpen, hud.chatOther, hud.chatN]);
 
+  const chatInput = useRef<HTMLInputElement | null>(null);
+  // на ПК в открытом чате можно писать сразу; на телефоне не фокусируем - иначе сама выскочит клавиатура
+  useEffect(() => {
+    if (chatOpen && window.matchMedia("(pointer: fine)").matches) chatInput.current?.focus();
+  }, [chatOpen]);
+
   const sendChat = useCallback(() => {
     const text = chatText.trim();
     const nowT = performance.now();
@@ -1578,6 +1584,14 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       if (document.querySelector('[aria-modal="true"]')) return;
       // фокус в окне или меню: пробел нажимает кнопку, стрелки прокручивают и двигают ползунки - овечку это не трогает
       if ((e.code === "Space" || e.code.startsWith("Arrow")) && el?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], select')) return;
+      // T (по месту клавиши - работает в любой раскладке) открывает чат; буква в поле не попадает
+      if (e.code === "KeyT" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setBagOpen(false);
+        setChatOpen(true);
+        chatInput.current?.focus();
+        return;
+      }
       if (e.code === "KeyE") {
         if (!e.repeat) toggleSword();
         return;
@@ -2933,6 +2947,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             }}
           >
             <input
+              ref={chatInput}
               value={chatText}
               maxLength={250}
               enterKeyHint="send"
@@ -2940,7 +2955,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               placeholder={t("chat.placeholder")}
               aria-label={t("chat.placeholder")}
               onChange={(e) => setChatText(e.target.value)}
-              onKeyDown={(e) => e.stopPropagation()}
+              onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") setChatOpen(false); }}
             />
             <button type="submit" disabled={!chatText.trim()} aria-label={t("chat.send")}>
               ➤
