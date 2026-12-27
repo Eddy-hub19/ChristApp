@@ -96,6 +96,8 @@ function seeZonePoints(d: Draft, zone: number, points: readonly number[]) {
     d.zones[zone][1] |= 1 << id;
     for (let s = 0; s <= pt.section; s++) d.zones[zone][0] |= 1 << s;
   }
+  // участки, которые открывает уже осмотренная точка: в игре они открылись бы сами
+  for (const s of def.sections) if (s.open?.kind === 'inspect' && d.zones[zone][1] & (1 << s.open.point)) d.zones[zone][0] |= 1 << s.id;
 }
 
 /** Отметить цель пройденной главы выполненной (только то, что остаётся в мире: счётчики глав обнуляются). */
@@ -320,6 +322,8 @@ export function buildScenario(args: ScenarioArgs): PersistedRoom {
     anc: d.anc,
     templeGuardClear: chapter > 30 || undefined,
   };
+  // точка возврата на входе в главу: иначе «Начать главу заново» в тестовой комнате ничего не сбрасывает
+  base.rp = { c: { n: chapter, st: {}, ms: d.ms, m: base.ex?.m ?? 0, t: 0, zn: d.zones.map(([a, b]) => [a, b] as [number, number]), lore } };
   // лодка появляется на причале обычным способом комнаты
   if (d.boat) {
     const room = KingdomRoom.restore(base, Math.random, { registry: reg, preview: true });

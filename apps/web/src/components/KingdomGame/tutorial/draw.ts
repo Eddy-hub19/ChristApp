@@ -10,18 +10,61 @@ export interface Guide {
   /** Где стоит наставник (сглаженно идёт к нужному месту). */
   at: Point | null;
   t: number;
+  avoid?: Obstacle[];
+  slot?: number;
 }
 
 const GOLD = "#f2c14e";
 
-/** Наставник стоит рядом с целью, если она близко, иначе возле игрока. */
-export function mentorSpot(me: Point, mark: Point | null): Point {
+/** Смещения от точки опоры (в мире): на экране это слева, справа, ниже и по бокам чуть выше. */
+const SPOTS: Point[] = [
+  { x: -31, y: 81 },
+  { x: 81, y: -31 },
+  { x: 87, y: 87 },
+  { x: -81, y: 56 },
+  { x: 56, y: -81 },
+];
+
+/** Что закрывает место: постройка (высокая), ресурс, игрок. Проверка в экранных осях изометрии. */
+export interface Obstacle extends Point {
+  tall: boolean;
+}
+
+const screen = (p: Point) => ({ x: (p.x - p.y) * 0.8, y: (p.x + p.y) * 0.4 });
+
+function covered(spot: Point, obstacles: readonly Obstacle[]): number {
+  const s = screen(spot);
+  return obstacles.reduce((sum, o) => {
+    const q = screen(o);
+    const hit = o.tall
+      ? Math.abs(s.x - q.x) < 95 && s.y > q.y - 140 && s.y < q.y + 35
+      : Math.abs(s.x - q.x) < 45 && s.y > q.y - 90 && s.y < q.y + 20;
+    return sum + (hit ? 1 : 0);
+  }, 0);
+}
+
+/** Наставник стоит рядом с целью, если она близко, иначе возле игрока, не залезая на постройки. */
+export function mentorSpot(me: Point, mark: Point | null, obstacles: readonly Obstacle[] = [], prefer = 0): { at: Point; slot: number } {
   const near = mark && Math.hypot(mark.x - me.x, mark.y - me.y) < 260 ? mark : me;
-  return { x: near.x - 74, y: near.y + 26 };
+  const all: Obstacle[] = [...obstacles, { ...me, tall: false }];
+  let best = { at: { x: near.x, y: near.y }, slot: 0 };
+  let bestScore = Infinity;
+  SPOTS.forEach((o, slot) => {
+    const at = { x: near.x + o.x, y: near.y + o.y };
+    // прежнее место держим, пока другое не станет заметно лучше, чтобы не метался
+    const score = covered(at, all) * 10 + (slot === prefer ? 0 : 5 + slot);
+    if (score < bestScore) {
+      bestScore = score;
+      best = { at, slot };
+    }
+  });
+  return best;
 }
 
 export function stepMentor(g: Guide, me: Point, now: number) {
-  const to = mentorSpot(me, g.mark);
+  const spot = mentorSpot(me, g.mark, g.avoid, g.slot);
+  const to = spot.at;
+  g.slot = spot.slot;
   const dt = Math.min(0.1, Math.max(0, (now - g.t) / 1000));
   g.t = now;
   if (!g.at || Math.hypot(g.at.x - to.x, g.at.y - to.y) > 600) g.at = { ...to };

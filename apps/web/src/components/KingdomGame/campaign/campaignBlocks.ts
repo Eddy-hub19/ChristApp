@@ -33,6 +33,8 @@ export interface ClientBlock {
 /** Что сервер сообщает о кампании комнаты (форма совпадает с `CampaignView` на сервере). */
 export interface CampaignView {
   end: number;
+  /** Последняя глава, которую показывает карта (все опубликованные на этом сервере). Старый сервер не присылает. */
+  top?: number;
   blocks: { id: number; first: number; last: number }[];
   notice: number | null;
 }
@@ -95,7 +97,7 @@ const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInt
 /** Защитный разбор ответа сервера: мусор и неизвестные блоки отбрасываются, пустое - это блок 1. */
 export function parseCampaignView(raw: unknown, registry: readonly ClientBlock[] = CLIENT_BLOCKS): CampaignView {
   if (!raw || typeof raw !== "object") return DEFAULT_VIEW;
-  const r = raw as { end?: unknown; blocks?: unknown; notice?: unknown };
+  const r = raw as { end?: unknown; top?: unknown; blocks?: unknown; notice?: unknown };
   if (!Array.isArray(r.blocks)) return DEFAULT_VIEW;
   // блок показываем, только если клиент его знает (старый клиент не ломается о новый блок сервера)
   const blocks = r.blocks
@@ -104,7 +106,8 @@ export function parseCampaignView(raw: unknown, registry: readonly ClientBlock[]
   if (!blocks.length) return DEFAULT_VIEW;
   const end = blocks[blocks.length - 1].last;
   const notice = isInt(r.notice) && blocks.some((b) => b.id === r.notice) ? r.notice : null;
-  return { end, blocks, notice };
+  const top = isInt(r.top) && r.top > end && registry.some((c) => c.last === r.top) ? r.top : undefined;
+  return { end, blocks, notice, ...(top ? { top } : {}) };
 }
 
 /** Вид кампании по последней доступной главе (карточки лобби, где есть только `end`). Блок входит, если помещается целиком. */

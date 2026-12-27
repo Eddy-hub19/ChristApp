@@ -1,8 +1,10 @@
+import { ShipCamera } from "./kingdomShipCamera";
 import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { drawMark, drawMentor, stepMentor, type Guide } from "./tutorial/draw";
 import { EMOTE, EMOTE_LOVE, drawEmote, npcEmote } from "./kingdomEmotes";
+import { drawPlaces } from "./kingdomPlaces";
 import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater, drawWaterBackdrop } from "./kingdomWater";
 import { drawWings, wingPose } from "./kingdomWings";
 import { drawTool } from "./kingdomTools";
@@ -170,6 +172,9 @@ export class KingdomRenderer {
   private H = 0;
   private dpr = 1;
   private zoom = 1;
+  /** Обычный масштаб экрана; `zoom` - он же с учётом отдаления у штурвала. */
+  private baseZoom = 1;
+  private readonly shipCam = new ShipCamera();
   private cam = { sx: 0, sy: 0, init: false };
   private lastDraw = 0;
   private quality: GraphicsQuality = QUALITY.high;
@@ -205,7 +210,8 @@ export class KingdomRenderer {
       this.canvas.height = height;
     }
     // ~11 екранних одиниць на овечку: чим вужчий екран, тим менший зум, але не менше 0.7
-    this.zoom = Math.max(0.7, Math.min(1.35, Math.min(w, h) / 520));
+    this.baseZoom = Math.max(0.7, Math.min(1.35, Math.min(w, h) / 520));
+    this.zoom = this.baseZoom * this.shipCam.zoom(w, h);
     const g = this.ctx.createLinearGradient(0, 0, 0, h);
     g.addColorStop(0, "#bfe6f7");
     g.addColorStop(1, "#8ecfdc");
@@ -462,14 +468,21 @@ export class KingdomRenderer {
     if (me) {
       // камера следует за визуальной (предсказанной и сглаженной) позицией своей овечки, не за серверными координатами
       // «показать на карте»: камера на несколько секунд смотрит на напарника
-      const at = world.lookTarget(now) ?? me;
-      const tsx = (at.x - at.y) * ISO_X;
-      const tsy = (at.x + at.y) * ISO_Y;
+      const look = world.lookTarget(now);
+      const at = look ?? me;
+      let tsx = (at.x - at.y) * ISO_X;
+      let tsy = (at.x + at.y) * ISO_Y;
       const zNow = world.myZone;
       if (zNow !== this.zoneWas) {
         this.zoneWas = zNow;
         this.cam.init = false;
+        this.shipCam.reset();
       }
+      // у штурвала (а в шторм - всем на палубе) обзор шире и смотрит по ходу корабля
+      const nv = world.navNow;
+      this.shipCam.step(dt, zNow < 0 && !look && world.wideView(), nv.h, nv.v);
+      this.zoom = this.baseZoom * this.shipCam.zoom(this.W, this.H);
+      if (!look && this.shipCam.k > 0) ({ sx: tsx, sy: tsy } = this.shipCam.focus({ sx: tsx, sy: tsy }, nv, this.W, this.H, this.zoom));
       if (!this.cam.init) {
         this.cam.sx = tsx;
         this.cam.sy = tsy;
@@ -771,6 +784,7 @@ export class KingdomRenderer {
     for (const l of this.lights) l();
     this.particles += this.weatherFx.rain(c, world, decorNow, this.W, this.H, this.quality, sky, this.cam.sx, this.cam.sy, this.zoom);
     if (anc) ancientFlies(c, this.pointer, this.zoom, this.W, this.H, decorNow, world.nightK);
+    drawPlaces(c, world, now, this.pointer, this.zoom, this.W, this.H);
     if (opts.hint) this.hint(world, now);
     this.cw = null;
     this.ca = null;
@@ -1743,7 +1757,10 @@ export class KingdomRenderer {
         const at = this.scrPt(...deckToWorld(nv.x, nv.y, nv.h, MAST_TOP.v, MAST_TOP.u));
         mast = { X: at.X, Y: at.Y - (MAST_TOP.z - WL) * z };
       }
-      this.petAt[p.slot] = { X, Y, r: SHEEP_R * z, moving: p.moving, mast };
+      // экранное направление хода: горизонталь изометрии (x - y) против вертикали (x + y)
+      const sx = (Math.cos(facing) - Math.sin(facing)) * ISO_X;
+      const sy = (Math.cos(facing) + Math.sin(facing)) * ISO_Y;
+      this.petAt[p.slot] = { X, Y, r: SHEEP_R * z, moving: p.moving, dir: sx / (Math.hypot(sx, sy) || 1), mast };
     }
     if ((!lift || deck) && (!seated || sitCamp)) {
       // в воздухе тень остаётся на земле: чуть меньше и бледнее

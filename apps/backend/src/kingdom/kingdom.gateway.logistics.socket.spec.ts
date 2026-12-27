@@ -1,3 +1,4 @@
+import { DEFAULT_PRICES, KingdomEconomyService } from './economy/economy';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { IoAdapter } from '@nestjs/platform-socket.io';
@@ -27,7 +28,8 @@ describe('KingdomGateway: телега и сундуки по реальным �
         { provide: JwtService, useValue: { verify: (t: string) => ({ sub: t }) } },
         { provide: PrismaService, useValue: { user: { findUnique: async ({ where }: any) => ({ id: where.id, username: where.id, nickname: null }) }, kingdomReward: { findMany: async () => [] } } },
         { provide: FlockRubiesService, useValue: { selectedSkinOf: async () => 0, canUseSkin: async () => true, awardKingdomChapter: async () => ({ rubies: 0, balance: 0, duplicate: true }) } },
-        { provide: KingdomShopService, useValue: { perks: async () => ({ speedLvl: 0, body: 0, bodies: [0] }), canUseVipSkin: async () => false, isVip: async () => false } },
+        { provide: KingdomEconomyService, useValue: { load: async () => DEFAULT_PRICES } },
+        { provide: KingdomShopService, useValue: { perks: async () => ({ speedLvl: 0, body: 0, bodies: [0] }), canUseFlockSkin: async () => true, canUseVipSkin: async () => false, isVip: async () => false } },
         { provide: PrismaKingdomStore, useValue: new MemStore() },
         { provide: PrismaKingdomTestStore, useValue: new MemStore() },
         { provide: KingdomTesterService, useValue: {} },

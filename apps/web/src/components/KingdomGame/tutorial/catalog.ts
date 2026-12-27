@@ -67,7 +67,7 @@ export const TUTORIALS: readonly Tutorial[] = [
   // --- Напарник первым: в кооперативе он нужен с самого начала
   T("partner", "character", "elder", L("Вместе с напарником", "Разом з напарником", "Playing together"), (f) => f.coop && f.partner,
     info(L("Напарник рядом! Вдвоём добывать, строить и защищаться быстрее.", "Напарник поруч! Удвох здобувати, будувати й боронитися швидше.", "Your partner is here! Together you gather, build and defend faster."), { kind: "partner" }),
-    act(L("Напиши напарнику в чат или покажи эмоцию.", "Напиши напарнику в чат або покажи емоцію.", "Send your partner a chat message or an emote."), (f, b) => f.chatMine > b.chatMine || f.emoteAt > b.emoteAt, ui("chat"))),
+    act(L("Напиши напарнику в чат.", "Напиши напарнику в чат.", "Send your partner a chat message."), (f, b) => f.chatMine > b.chatMine || f.emoteAt > b.emoteAt, ui("chat"))),
 
   // --- Королевство
   T("build", "kingdom", "elder", L("Строительство и улучшения", "Будівництво та покращення", "Building and upgrades"), (f) => f.chapter >= 2,
@@ -175,7 +175,7 @@ export const TUTORIALS: readonly Tutorial[] = [
     info(L("Встань к штурвалу. Колесо внизу поворачивает корабль.", "Стань біля штурвала. Колесо внизу повертає корабель.", "Take the helm. The wheel below turns the ship."), { kind: "helm" }),
     act(L("Возьми штурвал.", "Візьми штурвал.", "Take the helm."), (f) => f.helming, ui("helm"))),
   T("sails", "sea", "bosun", L("Паруса и якорь", "Вітрила та якір", "Sails and anchor"), (f) => f.helming,
-    info(L("Подними якорь и поставь паруса - корабль пойдёт. Якорь быстро остановит.", "Підніми якір і постав вітрила - корабель піде. Якір швидко зупинить.", "Raise the anchor and set sail. Drop the anchor to stop."), ui("helm")),
+    info(L("Подними якорь и поставь паруса - корабль пойдёт. С убранными парусами держи штурвал - пойдём на вёслах.", "Підніми якір і постав вітрила - корабель піде. Зі згорнутими вітрилами тримай штурвал - підемо на веслах.", "Raise the anchor and set sail. With sails furled, hold the wheel to row."), ui("helm")),
     act(L("Переключи паруса или якорь.", "Перемкни вітрила або якір.", "Toggle the sails or the anchor."), (f, b) => f.sail !== b.sail || f.anchor !== b.anchor, ui("helm"))),
   T("manoeuvre", "sea", "bosun", L("Маневры", "Маневри", "Manoeuvring"), (f) => f.helming && !f.moored,
     info(L("Корабль тяжёлый: сбавляй заранее. У берега есть режим маневрирования.", "Корабель важкий: збавляй заздалегідь. Біля берега є режим маневрування.", "The ship is heavy: slow down early. Near shore use manoeuvre mode."), ui("helm"))),

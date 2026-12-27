@@ -7,7 +7,7 @@ import { KingdomRoom } from './kingdom.room';
 /** Блок 2 (главы 31-40) опубликован для всех: без закрытого списка, в соло и кооперативе, на боевом реестре. */
 const T0 = Date.parse('2030-01-01T00:00:00Z');
 const DT = 1000 / KINGDOM.tickHz;
-const quick = (id: number): ChapterDef => ({ id, rubies: 20, goals: [{ kind: 'gather', res: 'w', need: 1 }] });
+const quick = (id: number): ChapterDef => ({ id, goals: [{ kind: 'gather', res: 'w', need: 1 }] });
 /** Боевой блок 2 после блока 1, в котором 30-я глава проходится за единицу дерева. */
 const reg30 = createCampaign([
   { ...(CAMPAIGN_BLOCKS[0] as CampaignBlock), chapters: CHAPTERS.map((c) => (c.id === 30 ? quick(30) : c)) },

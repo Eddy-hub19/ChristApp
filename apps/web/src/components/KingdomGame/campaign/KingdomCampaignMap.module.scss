@@ -286,6 +286,27 @@ $sea: #12303f;
 }
 
 /* ---------- овечки над текущей точкой ---------- */
+// название острова или моря: не мешает нажимать на карту
+.place {
+  position: absolute;
+  width: 0;
+  height: 0;
+  z-index: 4;
+  pointer-events: none;
+
+  span {
+    position: absolute;
+    transform: translate(-50%, -50%) scale(var(--iz));
+    white-space: nowrap;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(12, 30, 46, 0.72);
+    color: #fdf6e3;
+    font-size: 12px;
+    font-weight: 700;
+  }
+}
+
 .sheep {
   position: absolute;
   width: 0;
@@ -359,7 +380,7 @@ $sea: #12303f;
   width: 100%;
   margin: 0 auto;
   border-radius: 20px;
-  background: linear-gradient(180deg, rgba(24, 36, 58, 0.97), rgba(13, 22, 38, 0.98));
+  background: #121d31;
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.45);
   overflow: hidden;
@@ -846,4 +867,60 @@ $sea: #12303f;
   flex: none;
   opacity: 0.7;
   font-variant-numeric: tabular-nums;
+}
+
+// переключатель страниц карты: новые земли слева, родное королевство справа
+.parts {
+  position: absolute;
+  z-index: 8;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #121d31;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  max-width: calc(100% - 16px);
+
+  button {
+    min-height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 8px;
+    background: #24344f;
+    color: #fff;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+}
+
+.newLands {
+  position: absolute;
+  z-index: 8;
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: #121d31;
+  border: 2px solid $gold;
+  color: #fdf6e3;
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: newLands 0.6s ease both;
+}
+
+@keyframes newLands {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
 }

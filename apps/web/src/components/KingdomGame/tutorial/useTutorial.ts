@@ -97,7 +97,7 @@ export function useTutorial(persist: boolean, lang: Lang, sites: readonly Point[
         fresh.current = false;
         commit({ ...engine.current, progress: E.seedKnown(engine.current.progress, f) });
       }
-      commit(E.tick(engine.current, f, o));
+      commit(E.tick(engine.current, f, { ...o, tester: !persistRef.current }));
       const v = E.viewOf(engine.current);
       const target = v && !v.replay ? v.step.target : undefined;
       let r: Rect | null = null;
@@ -105,7 +105,11 @@ export function useTutorial(persist: boolean, lang: Lang, sites: readonly Point[
         const mark = targetPoint(w, target, sites);
         const g = guide.current;
         const mentor = v.tutorial.mentor;
-        guide.current = { mentor, name: MENTOR_NAME[mentor][lang], mark, at: g?.at ?? null, t: g?.t ?? now };
+        const avoid = [
+          ...sites.map((q) => ({ x: q.x, y: q.y, tall: true })),
+          ...w.map.nodes.filter((n) => !n.cleared).map((n) => ({ x: n.x, y: n.y, tall: false })),
+        ];
+        guide.current = { mentor, name: MENTOR_NAME[mentor][lang], mark, avoid, at: g?.at ?? null, slot: g?.slot, t: g?.t ?? now };
         if (target?.kind === "ui") {
           const el = document.querySelector<HTMLElement>(`[data-tut="${target.key}"]`);
           const b = el?.getBoundingClientRect();

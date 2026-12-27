@@ -6,6 +6,8 @@
 import { ISLE, rng, type InteriorDef, type Rect } from "./kingdomMap";
 import { ell, flame, post, prism, poly, WOOD, type Piece } from "./kingdomFort";
 import { isleGoal } from "./kingdomIsleGoal";
+import { cave, crabNest, lighthouse, waterfall } from "./kingdomIsleLandmarks";
+import { hoofTrail, horizonWreck, lighthouseStairs, raft, watchPost } from "./kingdomIsleProps";
 import type { KingdomWorld } from "./kingdomWorld";
 import type { MineLight } from "./kingdomMine";
 
@@ -29,7 +31,7 @@ export const RIVER_PATH: readonly XY[] = [[12110, 590], [12200, 700], [12400, 90
 const PEAK: XY = [13020, 1290];
 
 /** Виды земли по участкам: пляж, тропа, поляна, пещера, мокрый камень, лагуна, холм, гребень, утёсы, бухта. */
-const GROUND = ["#e6cf93", "#b08d5b", "#7fae55", "#6b6660", "#566069", "#d8c089", "#97b562", "#a89a7c", "#8d8a80", "#e3ca8c"] as const;
+export const ISLE_GROUND = ["#e6cf93", "#b08d5b", "#7fae55", "#6b6660", "#566069", "#d8c089", "#97b562", "#a89a7c", "#8d8a80", "#e3ca8c"] as const;
 const SANDY = new Set([0, 5, 9]);
 const STONY = new Set([3, 4, 7, 8]);
 
@@ -137,6 +139,42 @@ function stroke(c: Ctx, P: PFn, pts: readonly XY[]) {
   c.stroke();
 }
 
+/** Длины звеньев русла (мир). */
+const RIVER_LEN = RIVER_PATH.slice(1).map(([x, y], i) => Math.hypot(x - RIVER_PATH[i][0], y - RIVER_PATH[i][1]));
+const RIVER_TOTAL = RIVER_LEN.reduce((a, b) => a + b, 0);
+
+/** Точка на русле: `s` - путь от водопада, `off` - смещение поперёк течения. */
+function onRiver(s: number, off: number): XY {
+  let i = 0;
+  while (i < RIVER_LEN.length - 1 && s > RIVER_LEN[i]) s -= RIVER_LEN[i++];
+  const [ax, ay] = RIVER_PATH[i];
+  const [bx, by] = RIVER_PATH[i + 1];
+  const k = s / RIVER_LEN[i];
+  return [ax + (bx - ax) * k - ((by - ay) / RIVER_LEN[i]) * off, ay + (by - ay) * k + ((bx - ax) / RIVER_LEN[i]) * off];
+}
+
+/** Течение: тёмные и светлые струи разной длины и скорости, у берегов - пена. */
+function riverFlow(c: Ctx, P: PFn, z: number, now: number, night: boolean) {
+  const rnd = rng(523);
+  for (let i = 0; i < 90; i++) {
+    const off = (rnd() - 0.5) * 30;
+    const len = 14 + rnd() * 30;
+    const speed = 20 + rnd() * 26 - Math.abs(off) * 0.6;
+    const s = (rnd() * RIVER_TOTAL + (now / 1000) * speed) % RIVER_TOTAL;
+    const fade = Math.min(1, s / 60, (RIVER_TOTAL - s) / 60);
+    const bank = Math.abs(off) > 12;
+    const a = P(...onRiver(Math.max(0, s - len), off));
+    const m = P(...onRiver(Math.max(0, s - len / 2), off + Math.sin(now / 420 + i) * 3));
+    const b = P(...onRiver(s, off));
+    c.strokeStyle = bank ? `rgba(235,252,255,${0.5 * fade})` : i % 3 ? `rgba(150,215,235,${(night ? 0.2 : 0.42) * fade})` : `rgba(20,90,130,${0.38 * fade})`;
+    c.lineWidth = (bank ? 1.6 : 2.6 + rnd() * 2) * z;
+    c.beginPath();
+    c.moveTo(a.X, a.Y);
+    c.quadraticCurveTo(m.X, m.Y, b.X, b.Y);
+    c.stroke();
+  }
+}
+
 /** Море, прибой, суша, поляны открытых участков и река. */
 export function drawIsleFloor(c: Ctx, P: PFn, z: number, world: KingdomWorld, def: InteriorDef, now: number, W: number, H: number) {
   const night = isNight(world);
@@ -203,7 +241,7 @@ export function drawIsleFloor(c: Ctx, P: PFn, z: number, world: KingdomWorld, de
   }
   for (const l of lands) {
     blob(c, P, l.top);
-    c.fillStyle = GROUND[l.s];
+    c.fillStyle = ISLE_GROUND[l.s];
     c.fill();
   }
   for (const l of lands) {
@@ -231,12 +269,7 @@ export function drawIsleFloor(c: Ctx, P: PFn, z: number, world: KingdomWorld, de
   c.strokeStyle = night ? "#173a55" : "#45a9c9";
   c.lineWidth = 32 * z;
   stroke(c, P, RIVER_PATH);
-  c.strokeStyle = "rgba(230,250,255,0.55)";
-  c.lineWidth = 2.5 * z;
-  c.setLineDash([14 * z, 26 * z]);
-  c.lineDashOffset = -(now / 40) * z;
-  stroke(c, P, RIVER_PATH);
-  c.setLineDash([]);
+  riverFlow(c, P, z, now, night);
   const pool = P(12130, 640);
   ell(c, pool.X, pool.Y, 62 * z, 30 * z, night ? "#173a55" : "#3f9fc4");
   for (let i = 0; i < 3; i++) {
@@ -246,7 +279,12 @@ export function drawIsleFloor(c: Ctx, P: PFn, z: number, world: KingdomWorld, de
     c.ellipse(pool.X, pool.Y, (14 + k * 46) * z, (6 + k * 22) * z, 0, 0, Math.PI * 2);
     c.stroke();
   }
+  // следы команды: от обломков через точку поиска к лагерю
+  if (world.zoneOpen(def.id, 1)) hoofTrail(c, P, z, HOOF_ROUTE, world.pointSeen(def.id, 3), now);
 }
+
+/** Где прошли уцелевшие: от костра на пляже к лагерю, мимо точки «следы» (3). */
+const HOOF_ROUTE: readonly XY[] = [[11840, 1430], [11960, 1500], [12080, 1480], [12150, 1400], [12200, 1350], [12330, 1340], [12440, 1290], [12520, 1240]];
 
 // ---------------------------------------------------------------- растительность: спрайты
 
@@ -394,6 +432,17 @@ function plant(x: number, y: number, kind: number, size: number, sway: number): 
 }
 
 /** Джунгли вокруг открытых полян. Закрытые участки заросли целиком: открытие участка расчищает путь. */
+/** Достопримечательности, перед которыми не растут высокие деревья (мир). */
+const CLEARINGS: readonly XY[] = [[14230, 1030], [12640, 830], [13220, 730]];
+
+/** Растение оказалось бы на экране перед достопримечательностью и закрыло бы её. */
+const hides = (x: number, y: number) =>
+  CLEARINGS.some(([lx, ly]) => {
+    const across = x - y - (lx - ly);
+    const down = x + y - (lx + ly);
+    return Math.abs(across) < 190 && down > -40 && down < 380;
+  });
+
 function jungle(world: KingdomWorld, def: InteriorDef): Piece[] {
   const open = openRects(world, def);
   const rnd = rng(4111);
@@ -409,7 +458,7 @@ function jungle(world: KingdomWorld, def: InteriorDef): Piece[] {
       if (edge < 46 || inRects(x, y, open, 30) || lineDist(x, y, RIVER_PATH) < 48) continue;
       if (Math.hypot(x - PEAK[0], y - PEAK[1]) < 190 || Math.hypot(x - 14230, y - 1030) < 110 || Math.hypot(x - 12110, y - 540) < 120) continue;
       // то, что стоит «перед» тропой, низкое: деревья не закрывают овечек
-      const front = [30, 60, 95, 130].some((k) => inRects(x - k, y - k, open));
+      const front = [30, 60, 95, 130].some((k) => inRects(x - k, y - k, open)) || hides(x, y);
       let kind: number;
       if (front) kind = pick < 0.4 ? 3 : pick < 0.6 ? 2 : pick < 0.75 ? 5 : pick < 0.85 ? 4 : -1;
       else if (edge < 150) kind = pick < 0.42 ? 1 : pick < 0.6 ? 2 : pick < 0.68 ? 4 : -1;
@@ -435,88 +484,6 @@ function peak(x: number, y: number): Piece {
     poly(c, [q(0, -222), q(38, -176), q(20, -150), q(2, -168), q(-22, -150), q(-44, -190)], night ? "#5a6470" : "#c9c3b2");
     for (const [dx, dy, rx] of [[-150, 6, 46], [-60, 34, 60], [70, 26, 56], [150, 4, 40], [-100, -66, 26], [96, -80, 30]] as const) ell(c, p.X + dx * z, p.Y + dy * z, rx * z, rx * 0.5 * z, night ? "#1d3b27" : "#3d7a39");
   });
-}
-
-function waterfall(x: number, y: number): Piece {
-  return mk(x, y, 300, ({ c, P, z, now }) => {
-    const p = P(x, y);
-    const q = (dx: number, dy: number) => ({ X: p.X + dx * z, Y: p.Y + dy * z });
-    poly(c, [q(-120, 14), q(-100, -112), q(-40, -150), q(44, -146), q(104, -96), q(124, 10)], "#63675f");
-    poly(c, [q(-100, -112), q(-40, -150), q(44, -146), q(104, -96), q(20, -112)], "#878b80");
-    // каменные уступы по краям, чтобы скала не читалась ровной плитой
-    for (const [dx, dy, w, h] of [[-92, -20, 30, 16], [-70, -70, 36, 18], [-52, -118, 26, 14], [62, -108, 30, 16], [84, -58, 38, 20], [100, -12, 28, 15], [-60, 2, 26, 12], [62, 6, 30, 13]] as const) {
-      ell(c, p.X + dx * z, p.Y + dy * z, w * z, h * z, "#50544d");
-      ell(c, p.X + (dx - 5) * z, p.Y + (dy - 5) * z, w * 0.66 * z, h * 0.55 * z, "#9a9e92");
-    }
-    ell(c, p.X - 70 * z, p.Y - 126 * z, 40 * z, 18 * z, "#3f8340");
-    ell(c, p.X + 70 * z, p.Y - 116 * z, 36 * z, 16 * z, "#4a9144");
-    poly(c, [q(-26, -144), q(26, -142), q(34, 16), q(-34, 16)], "rgba(120,200,235,0.85)");
-    c.strokeStyle = "rgba(245,255,255,0.8)";
-    c.lineWidth = 2.5 * z;
-    for (let i = 0; i < 7; i++) {
-      const dx = -22 + i * 7.5;
-      const k = (now / 620 + i * 0.37) % 1;
-      c.beginPath();
-      c.moveTo(p.X + dx * z, p.Y + (-140 + k * 130) * z);
-      c.lineTo(p.X + dx * z, p.Y + (-118 + k * 130) * z);
-      c.stroke();
-    }
-    for (let i = 0; i < 6; i++) ell(c, p.X + (-34 + i * 14) * z, p.Y + (14 + Math.sin(now / 160 + i) * 3) * z, 12 * z, 7 * z, "rgba(240,252,255,0.75)");
-  });
-}
-
-/** Скальная арка - вход в пещеру. */
-function arch(x: number, y: number): Piece {
-  return mk(x, y, 260, ({ c, P, z }) => {
-    const p = P(x, y);
-    const q = (dx: number, dy: number) => ({ X: p.X + dx * z, Y: p.Y + dy * z });
-    const rock = (pts: [number, number][], col: string) => poly(c, pts.map(([a, b]) => q(a, b)), col);
-    rock([[-96, 16], [-84, -90], [-56, -112], [-46, -70], [-50, 8]], "#5b5750");
-    rock([[50, 8], [46, -74], [60, -116], [90, -86], [98, 14]], "#4d4a44");
-    rock([[-84, -90], [-40, -138], [34, -142], [90, -86], [46, -74], [0, -94], [-46, -70]], "#6f6a60");
-    rock([[-56, -112], [-40, -138], [34, -142], [20, -124], [-26, -122]], "#8c867a");
-    ell(c, p.X - 46 * z, p.Y - 130 * z, 24 * z, 10 * z, "#3f7d3c");
-  }, -60);
-}
-
-/** Разбитый «Горизонт»: две половины корпуса, упавшая мачта, парус и обломки по пляжу. */
-function wreck(x: number, y: number): Piece {
-  return mk(x, y, 320, ({ c, P, z, now }) => {
-    const wet = { l: "#6a4a2c", r: "#4d341e", t: "#84603a", line: "rgba(30,18,8,0.4)" };
-    const dark = { l: "#4a331f", r: "#342315", t: "#5e4329", line: "rgba(30,18,8,0.4)" };
-    for (const [ox, oy, len, high] of [[-70, 20, 74, 34], [88, 44, 50, 22]] as const) {
-      prism(c, P, z, x + ox - len, y + oy - 28, x + ox + len, y + oy + 28, 0, high, wet, 4);
-      prism(c, P, z, x + ox - len + 8, y + oy - 20, x + ox + len - 8, y + oy + 20, high - 6, 2, dark);
-      for (let i = -3; i <= 3; i++) post(c, P, z, x + ox + (i * len) / 3.4, y + oy - 27, high, 16 + ((i * 7 + 21) % 19), 2.4, wet);
-      const f = P(x + ox, y + oy + 34);
-      ell(c, f.X, f.Y, len * 0.9 * z, 8 * z, `rgba(240,252,255,${0.35 + Math.sin(now / 500 + ox) * 0.2})`);
-    }
-    const a = P(x - 70, y + 4);
-    const b = P(x + 60, y - 90);
-    c.strokeStyle = "#5a3d23";
-    c.lineWidth = 7 * z;
-    c.lineCap = "round";
-    c.beginPath();
-    c.moveTo(a.X, a.Y - 34 * z);
-    c.lineTo(b.X, b.Y - 4 * z);
-    c.stroke();
-    poly(c, [{ X: b.X, Y: b.Y - 6 * z }, { X: b.X + 44 * z, Y: b.Y - 16 * z }, { X: b.X + 58 * z, Y: b.Y + 14 * z }, { X: b.X + 30 * z, Y: b.Y + 8 * z }, { X: b.X + 12 * z, Y: b.Y + 20 * z }], "rgba(236,226,200,0.95)");
-    for (const [dx, dy] of [[40, -70], [150, -20], [200, -90], [90, -130], [-40, -90]] as const) {
-      const q = P(x + dx, y + dy);
-      c.strokeStyle = "#7a5631";
-      c.lineWidth = 4 * z;
-      c.beginPath();
-      c.moveTo(q.X - 14 * z, q.Y);
-      c.lineTo(q.X + 14 * z, q.Y - ((dx % 3) + 3) * z);
-      c.stroke();
-    }
-    const barrel = P(x + 170, y - 60);
-    ell(c, barrel.X, barrel.Y, 14 * z, 6 * z, "rgba(0,0,0,0.25)");
-    ell(c, barrel.X, barrel.Y - 11 * z, 11 * z, 13 * z, "#8a5a30");
-    c.fillStyle = "#3b2a1a";
-    c.fillRect(barrel.X - 11 * z, barrel.Y - 17 * z, 22 * z, 3 * z);
-    c.fillRect(barrel.X - 11 * z, barrel.Y - 8 * z, 22 * z, 3 * z);
-  }, -90);
 }
 
 /** Уцелевший из команды: овечка с платком. */
@@ -584,7 +551,7 @@ function guide(pt: { id: number; x: number; y: number }): Piece {
       c.stroke();
       return;
     }
-    if (isleGoal(world.chapter, world.zones?.[ISLE.zone]?.[1] ?? 0)?.id !== pt.id) return;
+    if (world.fightPoint(ISLE.zone) !== null || isleGoal(world.chapter, world.storySeen(ISLE.zone))?.id !== pt.id) return;
     const k = (now / 1100) % 1;
     c.strokeStyle = `rgba(255,211,77,${1 - k})`;
     c.lineWidth = 3 * z;
@@ -636,38 +603,6 @@ function tent(x: number, y: number, col: string): Piece {
   });
 }
 
-function lighthouse(x: number, y: number, lens: boolean, lit: boolean): Piece {
-  return mk(x, y, 260, ({ c, P, z, now }) => {
-    const st = { l: "#d8d2c6", r: "#aaa397", t: "#efe9dc", line: "rgba(60,50,40,0.25)" };
-    const red = { l: "#c04a3c", r: "#8f3329", t: "#d8685a", line: "rgba(60,20,10,0.3)" };
-    prism(c, P, z, x - 40, y - 40, x + 40, y + 40, 0, 26, st, 2);
-    prism(c, P, z, x - 28, y - 28, x + 28, y + 28, 26, 56, st, 2);
-    prism(c, P, z, x - 22, y - 22, x + 22, y + 22, 82, 36, red, 1);
-    prism(c, P, z, x - 18, y - 18, x + 18, y + 18, 118, 34, st, 1);
-    prism(c, P, z, x - 26, y - 26, x + 26, y + 26, 152, 6, red);
-    const q = P(x, y);
-    if (lens || lit) {
-      c.fillStyle = lit ? "rgba(255,238,150,0.95)" : "rgba(150,220,240,0.7)";
-      c.beginPath();
-      c.arc(q.X, q.Y - 176 * z, 11 * z, 0, Math.PI * 2);
-      c.fill();
-    }
-    if (lit) {
-      const a = now / 1300;
-      const g = c.createRadialGradient(q.X, q.Y - 176 * z, 6 * z, q.X, q.Y - 176 * z, 190 * z);
-      g.addColorStop(0, "rgba(255,240,170,0.5)");
-      g.addColorStop(1, "rgba(255,240,170,0)");
-      c.fillStyle = g;
-      c.beginPath();
-      c.moveTo(q.X, q.Y - 176 * z);
-      c.arc(q.X, q.Y - 176 * z, 190 * z, a - 0.28, a + 0.28);
-      c.closePath();
-      c.fill();
-    }
-    poly(c, [{ X: q.X - 22 * z, Y: q.Y - 160 * z }, { X: q.X, Y: q.Y - 196 * z }, { X: q.X + 22 * z, Y: q.Y - 160 * z }], "#3b3f46");
-  });
-}
-
 function brazier(x: number, y: number, id: number, lit: boolean): Piece {
   return mk(x, y, 90, ({ c, P, z, now }) => {
     const col = BEACON_COLOR[id];
@@ -714,14 +649,69 @@ function marker(x: number, y: number, kind: string, seen: boolean): Piece {
         ell(c, p.X + (off - 8) * z, p.Y - 28 * z, 14 * z, 11 * z, "#92979f");
         break;
       }
-      case "tracks": {
-        c.fillStyle = "rgba(90,70,40,0.65)";
-        for (let i = 0; i < 4; i++) ell(c, p.X + i * 11 * z - 18 * z, p.Y + (i % 2 ? 4 : -4) * z, 4 * z, 2.2 * z, "rgba(90,70,40,0.7)");
+      case "journal": {
+        // раскрытая книга на пеньке
+        post(c, P, z, x, y, 0, 14, 9, WOOD);
+        const y0 = p.Y - 16 * z;
+        poly(c, [{ X: p.X - 19 * z, Y: y0 - 4 * z }, { X: p.X, Y: y0 + 3 * z }, { X: p.X + 19 * z, Y: y0 - 4 * z }, { X: p.X, Y: y0 - 12 * z }], "#8a3a2c");
+        poly(c, [{ X: p.X - 17 * z, Y: y0 - 6 * z }, { X: p.X, Y: y0 }, { X: p.X, Y: y0 - 11 * z }, { X: p.X - 8 * z, Y: y0 - 13 * z }], "#f4ecd4");
+        poly(c, [{ X: p.X + 17 * z, Y: y0 - 6 * z }, { X: p.X, Y: y0 }, { X: p.X, Y: y0 - 11 * z }, { X: p.X + 8 * z, Y: y0 - 13 * z }], "#e6dcc0");
+        c.strokeStyle = "rgba(70,50,30,0.6)";
+        c.lineWidth = 1 * z;
+        c.beginPath();
+        for (const k of [0, 1, 2]) {
+          c.moveTo(p.X - (13 - k) * z, y0 - (8 - k * 2.4) * z);
+          c.lineTo(p.X - 3 * z, y0 - (8 - k * 2.6) * z + 1 * z);
+          c.moveTo(p.X + 3 * z, y0 - (8 - k * 2.6) * z + 1 * z);
+          c.lineTo(p.X + (13 - k) * z, y0 - (8 - k * 2.4) * z);
+        }
+        c.stroke();
         break;
       }
-      case "journal":
-        prism(c, P, z, x - 9, y - 7, x + 9, y + 7, 0, 4, { l: "#6a3a2a", r: "#4a2a1e", t: "#8a4a38", line: "#000" });
+      case "lens": {
+        // латунная оправа на тумбе; после установки в ней блестит стекло
+        const stone = { l: "#9a9488", r: "#726c62", t: "#bdb7aa", line: "#222" };
+        prism(c, P, z, x - 16, y - 16, x + 16, y + 16, 0, 22, stone, 2);
+        post(c, P, z, x, y, 22, 14, 3, { l: "#b08a30", r: "#8a6a20", t: "#e8c35a", line: "#000" });
+        const cy = p.Y - 52 * z;
+        if (seen) {
+          ell(c, p.X, cy, 14 * z, 17 * z, `rgba(170,230,255,${0.75 + pulse * 0.2})`);
+          ell(c, p.X - 5 * z, cy - 6 * z, 4 * z, 6 * z, "rgba(255,255,255,0.85)");
+        }
+        c.strokeStyle = "#e8c35a";
+        c.lineWidth = 3.5 * z;
+        c.beginPath();
+        c.ellipse(p.X, cy, 15 * z, 18 * z, 0, 0, Math.PI * 2);
+        c.stroke();
         break;
+      }
+      case "winch": {
+        // ворот с цепью и рукоятью: после работы рукоять опущена
+        for (const dx of [-20, 20]) post(c, P, z, x + dx * 0.6, y - dx * 0.6, 0, 34, 4, WOOD);
+        const top = p.Y - 28 * z;
+        c.strokeStyle = "#6b4526";
+        c.lineWidth = 13 * z;
+        c.beginPath();
+        c.moveTo(p.X - 20 * z, top);
+        c.lineTo(p.X + 20 * z, top);
+        c.stroke();
+        c.strokeStyle = "#c9a66b";
+        c.lineWidth = 2 * z;
+        c.beginPath();
+        for (let i = -12; i <= 12; i += 4) {
+          c.moveTo(p.X + i * z, top - 7 * z);
+          c.lineTo(p.X + (i + 2) * z, top + 7 * z);
+        }
+        c.stroke();
+        c.strokeStyle = "#4a4e55";
+        c.lineWidth = 3.5 * z;
+        c.beginPath();
+        c.moveTo(p.X + 21 * z, top);
+        c.lineTo(p.X + 34 * z, top + (seen ? 14 : -16) * z);
+        c.lineTo(p.X + 42 * z, top + (seen ? 14 : -16) * z);
+        c.stroke();
+        break;
+      }
       case "camp":
         break;
       case "spring": {
@@ -781,12 +771,6 @@ function marker(x: number, y: number, kind: string, seen: boolean): Piece {
         prism(c, P, z, x - 22, y - 15, x + 22, y + 15, 0, 19, WOOD);
         prism(c, P, z, x - 22, y - 15, x + 22, y + (seen ? -8 : 15), seen ? 29 : 19, 6, { l: "#6a4a2a", r: "#4a321c", t: "#8a643a", line: "#000" });
         break;
-      case "nest": {
-        ell(c, p.X, p.Y, 40 * z, 15 * z, "#8c6a46");
-        ell(c, p.X, p.Y - 3 * z, 30 * z, 10 * z, "#4a3322");
-        for (let i = 0; i < 5; i++) ell(c, p.X + (i - 2) * 9 * z, p.Y - 5 * z, 4 * z, 3 * z, "#e8dcc0");
-        break;
-      }
       case "pearl": {
         const open = true;
         ell(c, p.X, p.Y, 20 * z, 8 * z, "#e8b8c8");
@@ -799,16 +783,6 @@ function marker(x: number, y: number, kind: string, seen: boolean): Piece {
           c.arc(p.X, p.Y - 8 * z, 16 * z, 0, Math.PI * 2);
           c.fill();
         }
-        break;
-      }
-      case "stairs": {
-        const st = { l: "#b8b0a2", r: "#8e877b", t: "#d0c9bb", line: "#222" };
-        for (let i = 0; i < 4; i++) prism(c, P, z, x - 22 + i * 10, y - 18, x + 22, y + 18, 0, 6 + i * 6, st);
-        break;
-      }
-      case "watch": {
-        post(c, P, z, x, y, 0, 36, 3, WOOD);
-        prism(c, P, z, x - 14, y - 14, x + 14, y + 14, 36, 5, WOOD);
         break;
       }
       case "dawn": {
@@ -833,14 +807,6 @@ function marker(x: number, y: number, kind: string, seen: boolean): Piece {
           flame(c, p.X - 8 * z, p.Y - 6 * z, z, now, 1, 2.2);
           flame(c, p.X + 10 * z, p.Y - 6 * z, z, now, 2, 2);
         }
-        break;
-      }
-      case "raft": {
-        const wd = { l: "#9a6e3e", r: "#74512c", t: "#b78650", line: "rgba(40,24,10,0.35)" };
-        prism(c, P, z, x - 44, y - 30, x + 44, y + 30, 0, 7, wd, 2);
-        post(c, P, z, x, y, 7, 74, 2.5, WOOD);
-        const q = P(x, y);
-        poly(c, [{ X: q.X, Y: q.Y - 80 * z }, { X: q.X + 38 * z, Y: q.Y - 56 * z }, { X: q.X, Y: q.Y - 30 * z }], "rgba(240,232,210,0.95)");
         break;
       }
       default:
@@ -918,9 +884,9 @@ export function islePieces(world: KingdomWorld, def: InteriorDef): Piece[] {
   if (hit) return hit;
   const sees = (id: number) => ((seen >> id) & 1) === 1;
   const opened = (s: number) => ((open >> s) & 1) === 1;
-  const out: Piece[] = [...jungle(world, def), ...clutter(world, def), peak(PEAK[0], PEAK[1]), waterfall(12100, 560), wreck(11420, 1690)];
-  if (opened(3)) out.push(arch(12640, 830));
-  if (opened(4)) out.push(arch(13220, 730));
+  const out: Piece[] = [...jungle(world, def), ...clutter(world, def), peak(PEAK[0], PEAK[1]), waterfall(12100, 560), horizonWreck(11420, 1690)];
+  if (opened(3)) out.push(cave(12640, 830, "claws"));
+  if (opened(4)) out.push(cave(13220, 730, "tide"));
   // маяк виден издалека всегда: это цель всего пути
   out.push(lighthouse(14230, 1030, sees(19), sees(20)));
   for (const pt of def.points) {
@@ -932,10 +898,15 @@ export function islePieces(world: KingdomWorld, def: InteriorDef): Piece[] {
     else if (pt.kind === "camp") {
       out.push(campfire(pt.x - 10, pt.y + 10, true), tent(pt.x + 60, pt.y - 40, "#c9b184"), tent(pt.x - 70, pt.y - 60, "#8fa070"), tent(pt.x + 90, pt.y + 60, "#b88a6a"));
       out.push(survivor(pt.x - 52, pt.y + 34, "#c0392b", true), survivor(pt.x + 36, pt.y + 44, "#2e6da4"), survivor(pt.x + 14, pt.y - 56, "#d99a2b"));
-    } else if (pt.kind === "crate") out.push(crate(pt.x, pt.y), crate(pt.x + 34, pt.y + 26));
+    } else if (pt.kind === "tracks") continue;
+    else if (pt.kind === "stairs") out.push(lighthouseStairs(pt.x, pt.y));
+    else if (pt.kind === "watch") out.push(watchPost(pt.x, pt.y));
+    else if (pt.kind === "raft") out.push(raft(pt.x, pt.y, sees(id)));
+    else if (pt.kind === "crate") out.push(crate(pt.x, pt.y), crate(pt.x + 34, pt.y + 26));
     else if (pt.kind === "beacon") out.push(brazier(pt.x, pt.y, id, sees(id)));
     else if (pt.kind === "lamp") continue;
-    else if (pt.kind === "lens") out.push(marker(pt.x, pt.y, "chest", sees(id)));
+    else if (id === 11) out.push(marker(pt.x, pt.y, "winch", sees(id)));
+    else if (pt.kind === "nest") out.push(crabNest(pt.x, pt.y, sees(id)));
     else out.push(marker(pt.x, pt.y, pt.kind, sees(id)));
   }
   // смотритель-уцелевший ждёт у маяка, боцман помогает у плота
@@ -958,7 +929,7 @@ export function isleLights(world: KingdomWorld, def: InteriorDef): MineLight[] {
   for (const id of ISLE.beacons) if (sees(id)) at(id, 150, 0.9, BEACON_COLOR[id] + "33");
   if (sees(28)) at(28, 220, 0.95, "rgba(255,170,80,0.25)");
   if (world.chapter === 49 && world.zoneOpen(def.id, 8)) at(25, 150, 0.8, "rgba(255,200,120,0.16)");
-  const goal = isleGoal(world.chapter, world.zones?.[ISLE.zone]?.[1] ?? 0);
+  const goal = isleGoal(world.chapter, world.storySeen(ISLE.zone));
   if (goal) out.push({ x: goal.x, y: goal.y, r: 90, k: 0.6 });
   return out;
 }

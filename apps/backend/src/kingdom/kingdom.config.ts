@@ -468,22 +468,20 @@ export type HenRes = 'w' | 's' | 'f' | 'i';
 export interface ChapterDef {
   id: number;
   /** Нагорода кожному гравцю за завершення (рубіни), раз на (гравець, глава). */
-  rubies: number;
   goals: readonly GoalDef[];
 }
 
 /** Глави 1-10. Глава `CHAPTERS.length + 1` означає «кампанію пройдено» (вільна гра). */
 export const CHAPTERS: readonly ChapterDef[] = [
-  { id: 1, rubies: 5, goals: [{ kind: 'build', site: 0 }] },
-  { id: 2, rubies: 8, goals: [{ kind: 'build', site: 1 }, { kind: 'build', site: 2 }, { kind: 'build', site: 3 }] },
-  { id: 3, rubies: 10, goals: [{ kind: 'build', site: 4 }, { kind: 'build', site: 5 }, { kind: 'gather', res: 'f', need: 10 }] },
-  { id: 4, rubies: 12, goals: [{ kind: 'build', site: 6 }, { kind: 'gather', res: 'i', need: 8 }] },
-  { id: 5, rubies: 15, goals: [{ kind: 'build', site: 7 }, { kind: 'build', site: 8 }, { kind: 'kills', need: 6 }] },
-  { id: 6, rubies: 25, goals: [{ kind: 'build', site: 9 }, { kind: 'boss' }] },
+  { id: 1, goals: [{ kind: 'build', site: 0 }] },
+  { id: 2, goals: [{ kind: 'build', site: 1 }, { kind: 'build', site: 2 }, { kind: 'build', site: 3 }] },
+  { id: 3, goals: [{ kind: 'build', site: 4 }, { kind: 'build', site: 5 }, { kind: 'gather', res: 'f', need: 10 }] },
+  { id: 4, goals: [{ kind: 'build', site: 6 }, { kind: 'gather', res: 'i', need: 8 }] },
+  { id: 5, goals: [{ kind: 'build', site: 7 }, { kind: 'build', site: 8 }, { kind: 'kills', need: 6 }] },
+  { id: 6, goals: [{ kind: 'build', site: 9 }, { kind: 'boss' }] },
   // Этап 2 (главы 7-10). Всё добывается возобновляемо: плоды (метка роста), еда, железо; ничего невосстановимого.
   {
     id: 7,
-    rubies: 18,
     goals: [
       { kind: 'gather', res: 'a', need: 8 },
       { kind: 'gather', res: 'p', need: 6 },
@@ -494,13 +492,11 @@ export const CHAPTERS: readonly ChapterDef[] = [
   },
   {
     id: 8,
-    rubies: 20,
     goals: [{ kind: 'build', site: 10 }, { kind: 'build', site: 11 }, { kind: 'build', site: 14 }, { kind: 'pop', need: 12 }, { kind: 'grown', need: 2 }, { kind: 'level', site: 0, level: 2 }],
   },
-  { id: 9, rubies: 22, goals: [{ kind: 'build', site: 12 }, { kind: 'trade', need: 4 }, { kind: 'stock', need: 40 }] },
+  { id: 9, goals: [{ kind: 'build', site: 12 }, { kind: 'trade', need: 4 }, { kind: 'stock', need: 40 }] },
   {
     id: 10,
-    rubies: 25,
     goals: [
       { kind: 'level', site: 6, level: 2 },
       { kind: 'tool', tool: 0, level: 2 },
@@ -510,29 +506,28 @@ export const CHAPTERS: readonly ChapterDef[] = [
     ],
   },
   // Этап 3 (главы 11-15). Цели выполнимы без риска: события повторяются сами, жители не гибнут (ранение, плен -> проклятие -> освобождение).
-  { id: 11, rubies: 28, goals: [{ kind: 'protect', need: 3 }] },
-  { id: 12, rubies: 30, goals: [{ kind: 'build', site: 13 }, { kind: 'guards', need: 2 }, { kind: 'level', site: 7, level: 2 }] },
-  { id: 13, rubies: 32, goals: [{ kind: 'protect', need: 3 }] },
-  { id: 14, rubies: 35, goals: [{ kind: 'siege', need: 3 }, { kind: 'pop', need: 12 }] },
-  { id: 15, rubies: 45, goals: [{ kind: 'curefree', need: 3 }, { kind: 'alpha' }] },
+  { id: 11, goals: [{ kind: 'protect', need: 3 }] },
+  { id: 12, goals: [{ kind: 'build', site: 13 }, { kind: 'guards', need: 2 }, { kind: 'level', site: 7, level: 2 }] },
+  { id: 13, goals: [{ kind: 'protect', need: 3 }] },
+  { id: 14, goals: [{ kind: 'siege', need: 3 }, { kind: 'pop', need: 12 }] },
+  { id: 15, goals: [{ kind: 'curefree', need: 3 }, { kind: 'alpha' }] },
   // 1.2, этап 3А: после «Великой ловушки» королевство пусто. Цели выполнимы без жителей: добыча руками.
   // Глава 16: вернуться домой, найти пустые дома, следы лисиц, берег и след корабля; запасы - подготовка к поискам.
-  { id: 16, rubies: 50, goals: [{ kind: 'clue', id: 0 }, { kind: 'clue', id: 1 }, { kind: 'clue', id: 2 }, { kind: 'clue', id: 3 }, { kind: 'clue', id: 4 }, { kind: 'gather', res: 'w', need: 30 }, { kind: 'gather', res: 's', need: 20 }, { kind: 'gather', res: 'f', need: 15 }] },
-  { id: 17, rubies: 55, goals: [{ kind: 'clue', id: 5 }, { kind: 'build', site: 15 }, { kind: 'rod' }, { kind: 'catch', need: 3 }, { kind: 'provisions', need: 12 }] },
-  { id: 18, rubies: 60, goals: [{ kind: 'boat' }, { kind: 'board' }, { kind: 'clue', id: 6 }, { kind: 'clue', id: 7 }, { kind: 'clue', id: 8 }] },
+  { id: 16, goals: [{ kind: 'clue', id: 0 }, { kind: 'clue', id: 1 }, { kind: 'clue', id: 2 }, { kind: 'clue', id: 3 }, { kind: 'clue', id: 4 }, { kind: 'gather', res: 'w', need: 30 }, { kind: 'gather', res: 's', need: 20 }, { kind: 'gather', res: 'f', need: 15 }] },
+  { id: 17, goals: [{ kind: 'clue', id: 5 }, { kind: 'build', site: 15 }, { kind: 'rod' }, { kind: 'catch', need: 3 }, { kind: 'provisions', need: 12 }] },
+  { id: 18, goals: [{ kind: 'boat' }, { kind: 'board' }, { kind: 'clue', id: 6 }, { kind: 'clue', id: 7 }, { kind: 'clue', id: 8 }] },
   // 1.2, этап 3В. 19: остров лисиц (разведка). 20: рынок, охрана, клетки. 21: перевозка. 22: возрождение, огород, шерсть.
-  { id: 19, rubies: 65, goals: [{ kind: 'clue', id: 9 }, { kind: 'clue', id: 10 }, { kind: 'clue', id: 11 }, { kind: 'clue', id: 12 }] },
-  { id: 20, rubies: 70, goals: [{ kind: 'clue', id: 13 }, { kind: 'clue', id: 14 }, { kind: 'stat', key: 'zones', need: 2 }, { kind: 'stat', key: 'freed', need: 2 }] },
-  { id: 21, rubies: 75, goals: [{ kind: 'stat', key: 'wait', need: 2 }, { kind: 'stat', key: 'loaded', need: 2 }, { kind: 'stat', key: 'arr', need: 1 }, { kind: 'stat', key: 'homed', need: 2 }] },
-  { id: 22, rubies: 80, goals: [{ kind: 'build', site: 16 }, { kind: 'stat', key: 'plant', need: 3 }, { kind: 'stat', key: 'watered', need: 3 }, { kind: 'stat', key: 'harvest', need: 3 }, { kind: 'stat', key: 'wool', need: 2 }, { kind: 'provisions', need: 20 }] },
+  { id: 19, goals: [{ kind: 'clue', id: 9 }, { kind: 'clue', id: 10 }, { kind: 'clue', id: 11 }, { kind: 'clue', id: 12 }] },
+  { id: 20, goals: [{ kind: 'clue', id: 13 }, { kind: 'clue', id: 14 }, { kind: 'stat', key: 'zones', need: 2 }, { kind: 'stat', key: 'freed', need: 2 }] },
+  { id: 21, goals: [{ kind: 'stat', key: 'wait', need: 2 }, { kind: 'stat', key: 'loaded', need: 2 }, { kind: 'stat', key: 'arr', need: 1 }, { kind: 'stat', key: 'homed', need: 2 }] },
+  { id: 22, goals: [{ kind: 'build', site: 16 }, { kind: 'stat', key: 'plant', need: 3 }, { kind: 'stat', key: 'watered', need: 3 }, { kind: 'stat', key: 'harvest', need: 3 }, { kind: 'stat', key: 'wool', need: 2 }, { kind: 'provisions', need: 20 }] },
   // 1.2, этап 4: лес, крепость, король лисиц. Все цели выполнимы после поражения: зверь лечится, игроки оживают у дома.
-  { id: 23, rubies: 90, goals: [{ kind: 'clue', id: 15 }, { kind: 'clue', id: 16 }, { kind: 'clue', id: 17 }, { kind: 'clue', id: 18 }, { kind: 'beast', id: 0 }] },
-  { id: 24, rubies: 100, goals: [{ kind: 'clue', id: 19 }, { kind: 'fort', bit: 1 }, { kind: 'fort', bit: 2 }, { kind: 'fort', bit: 4 }, { kind: 'fort', bit: 8 }] },
-  { id: 25, rubies: 150, goals: [{ kind: 'beast', id: 1 }, { kind: 'fort', bit: 16 }] },
+  { id: 23, goals: [{ kind: 'clue', id: 15 }, { kind: 'clue', id: 16 }, { kind: 'clue', id: 17 }, { kind: 'clue', id: 18 }, { kind: 'beast', id: 0 }] },
+  { id: 24, goals: [{ kind: 'clue', id: 19 }, { kind: 'fort', bit: 1 }, { kind: 'fort', bit: 2 }, { kind: 'fort', bit: 4 }, { kind: 'fort', bit: 8 }] },
+  { id: 25, goals: [{ kind: 'beast', id: 1 }, { kind: 'fort', bit: 16 }] },
   // Главы 26-30 (наследие древних). 26: процветание - накопленное засчитывается, улучшения, Великая ратуша.
   {
     id: 26,
-    rubies: 160,
     goals: [
       { kind: 'have', res: 'w', need: 500 },
       { kind: 'have', res: 's', need: 350 },
@@ -548,7 +543,6 @@ export const CHAPTERS: readonly ChapterDef[] = [
   // Глава 27: золотая жила. Найти шахту (улика у входа), исследовать её (все участки и точки осмотра), победить пещерного медведя, плавильня, руда и слитки.
   {
     id: 27,
-    rubies: 170,
     goals: [
       { kind: 'clue', id: 20 },
       { kind: 'explore', zone: 0 },
@@ -562,7 +556,6 @@ export const CHAPTERS: readonly ChapterDef[] = [
   // отбить волков и заключить торговое соглашение (его читает торговля ратуши).
   {
     id: 28,
-    rubies: 180,
     goals: [
       { kind: 'clue', id: 21 },
       { kind: 'meet' },
@@ -579,7 +572,6 @@ export const CHAPTERS: readonly ChapterDef[] = [
   // расшифровать послание у алтаря и открыть ворота храма. Подземный храм - глава 30.
   {
     id: 29,
-    rubies: 190,
     goals: [
       { kind: 'clue', id: 22 },
       { kind: 'ruins' },
@@ -591,7 +583,6 @@ export const CHAPTERS: readonly ChapterDef[] = [
   },
   {
     id: 30,
-    rubies: 300,
     goals: [
       { kind: 'templeStage', section: 1 },
       { kind: 'templeStage', section: 2 },
@@ -2738,7 +2729,7 @@ export const SECRET = {
   spawn: { x: 10210, y: 1055 },
   chest: { x: 10290, y: 1055 },
   /** Награда за победу: рубины каждому участнику, остальное - на общий склад (код 'M' - алмазы, 'B' слитки, 'i' железо, 's' камень). */
-  loot: { rubies: 500, M: 15, B: 30, i: 100, s: 150 },
+  loot: { M: 15, B: 30, i: 100, s: 150 },
   /** Id награды и скина в KingdomReward. */
   rewardKey: 'secret:diamond',
   skin: 109,

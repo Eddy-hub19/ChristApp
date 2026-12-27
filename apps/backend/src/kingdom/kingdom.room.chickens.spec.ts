@@ -145,11 +145,10 @@ describe('Королевство курочек: территория, геом�
     expect(HEN.repairs.map((x) => x.id)).toEqual([0, 1, 2]);
   });
 
-  it('глава 28 в кампании: цели, награда, CAMPAIGN_DONE после неё; улика берега в конце списка', () => {
+  it('глава 28 в кампании: цели, CAMPAIGN_DONE после неё; улика берега в конце списка', () => {
     const c = CHAPTERS[27];
     expect(c.id).toBe(28);
     expect(CHAPTERS.length).toBeGreaterThanOrEqual(28);
-    expect(c.rubies).toBe(180);
     expect(c.goals).toEqual([
       { kind: 'clue', id: 21 },
       { kind: 'meet' },
@@ -165,7 +164,6 @@ describe('Королевство курочек: территория, геом�
     const clue = CLUES.find((q) => q.id === 21)!;
     expect(clue.chapter).toBe(28);
     expect(insideRects(clue.x, clue.y, walkRects(28))).toBe(true);
-    expect(CHAPTERS[26].rubies).toBeLessThan(c.rubies);
   });
 
   it('диалоги дописаны в конец: король курочек, всего 8, речь не пустая', () => {

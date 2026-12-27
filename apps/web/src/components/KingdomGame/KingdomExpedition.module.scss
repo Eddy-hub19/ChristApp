@@ -33,6 +33,7 @@
 }
 
 .chart {
+  flex-shrink: 0;
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
@@ -130,4 +131,15 @@
     opacity: 0.45;
     cursor: default;
   }
+}
+
+// значок и подпись в одну строку
+.panel b,
+.panel .act,
+.panel .restartBtn,
+.chartLocked {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }

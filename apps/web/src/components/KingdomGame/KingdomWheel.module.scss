@@ -1,7 +1,8 @@
 /* Штурвал: низ экрана слева, видна верхняя половина. Вращается только .disc (композитный слой), блики не вращаются. */
-$size: min(68vw, 320px);
+$size: var(--wheel);
 
 .root {
+  --wheel: min(68vw, 320px);
   position: absolute;
   left: max(6px, env(safe-area-inset-left));
   bottom: 0;
@@ -11,6 +12,13 @@ $size: min(68vw, 320px);
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* телефон: штурвал на треть меньше */
+@media (max-width: 600px), (max-height: 500px) {
+  .root {
+    --wheel: min(45vw, 208px);
+  }
 }
 
 .arrows {
@@ -30,6 +38,21 @@ $size: min(68vw, 320px);
     transition: stroke 0.15s;
     filter: drop-shadow(0 1px 2px rgba(0, 10, 30, 0.6));
   }
+}
+
+.hint {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 4px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: rgba(16, 26, 34, 0.8);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  pointer-events: none;
 }
 
 .clip {

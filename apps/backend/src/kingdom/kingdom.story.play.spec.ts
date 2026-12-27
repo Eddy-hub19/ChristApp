@@ -3,7 +3,8 @@ import { BLOCK4_CHAPTERS } from './kingdom.block4';
 import { BLOCK5_CHAPTERS } from './kingdom.block5';
 import { INTERIORS, ISLE, KINGDOM, TEMPLE_ZONE, type ChapterDef } from './kingdom.config';
 import { interiorAt } from './kingdom.interior';
-import { KingdomRoom } from './kingdom.room';
+import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
+import { KingdomRoom, RES_TAKEN } from './kingdom.room';
 import { storyOfZone } from './kingdom.story';
 
 const tick = 1000 / KINGDOM.tickHz;
@@ -155,5 +156,100 @@ describe('глава 11: шторм и работы на острове', () => 
     };
     expect(time('solo')).toBeGreaterThanOrEqual(39);
     expect(time('coop')).toBeLessThanOrEqual(21);
+  });
+});
+
+describe('прерванный бой главы 11', () => {
+  const fight = () => {
+    const room = start('solo', 46);
+    room.ex.set(ISLE.storm);
+    room.zones[4][0] = 63;
+    for (let id = 0; id < 15; id++) room.zones[4][1] |= 1 << id;
+    put(room, 'a', INTERIORS[4].points[15]);
+    room.step(tick);
+    expect(inspect(room, 4, 15)).toBe('ok');
+    room.step(tick);
+    return room;
+  };
+
+  it('гибель всех игроков не засчитывает бой: гнездо снова закрыто, жемчужину не взять', () => {
+    const room = fight();
+    room.players[0].deadUntil = 1e12;
+    room.step(tick);
+    expect((room.zones[4][1] >> 15) & 1).toBe(0);
+    expect(inspect(room, 4, 16)).not.toBe('ok');
+  });
+
+  it('цель «Победи выводок крабов» засчитывается только после гибели последнего противника', () => {
+    const room = fight();
+    const goal = BLOCK3_CHAPTERS.find((c) => c.id === 46)!.goals[0];
+    expect(room.goalHave(goal)).toBe(0);
+    for (let i = 0; i < 200 && room['storyWave'] > 0; i++) {
+      expect(room.goalHave(goal)).toBe(0);
+      room['cave'] = [];
+      put(room, 'a', INTERIORS[4].points[15]);
+      room.step(tick);
+    }
+    expect(room.goalHave(goal)).toBe(1);
+  });
+
+  it('гибель обоих не блокирует прохождение: гнездо можно разворошить снова и победить', () => {
+    const room = fight();
+    room.players[0].deadUntil = 1e12;
+    room.step(tick);
+    room.players[0].deadUntil = 0;
+    put(room, 'a', INTERIORS[4].points[15]);
+    room.step(tick);
+    expect(inspect(room, 4, 15)).toBe('ok');
+    expect(room['storyWave']).toBeGreaterThan(0);
+  });
+
+  it('сохранение посреди боя не запоминает гнездо пройденным', () => {
+    const room = fight();
+    expect((room.zones[4][1] >> 15) & 1).toBe(1);
+    expect((room.serialize().zn![4][1] >> 15) & 1).toBe(0);
+  });
+});
+
+describe('цели с боем во всех сюжетных главах', () => {
+  const cases: [number, number, number][] = [];
+  const chapters = PRODUCTION_CAMPAIGN.blocks.flatMap((b) => b.chapters);
+  for (const c of chapters) for (const g of c.goals) if (g.kind === 'zp') for (const i of g.points) if (storyOfZone(g.zone)?.waves?.[i]) cases.push([c.id, g.zone, i]);
+
+  it.each(cases)('глава %i, зона %i, точка %i: пока идёт волна, цель не засчитана', (chapter, zone, point) => {
+    const room = start('solo', chapter);
+    const goal = chapters.find((c) => c.id === chapter)!.goals.find((g) => g.kind === 'zp' && g.points.includes(point))!;
+    room.zones[zone] = [room.zones[zone]?.[0] ?? 1, 1 << point];
+    room['storyWave'] = 1;
+    room['storyAt'] = point;
+    expect(room.goalHave(goal)).toBe(0);
+    room['storyWave'] = 0;
+    expect(room.goalHave(goal)).toBe(1);
+  });
+});
+
+describe('перезапуск главы на сохранении без точки возврата', () => {
+  it('снимает только точки целей этой главы, пройденное остаётся', () => {
+    const room = start('solo', 46);
+    room.zones[4] = [63, (1 << 14) | (1 << 15) | (1 << 16)];
+    room.done.add(45);
+    room['cpChapter'] = undefined;
+    expect(room.restartCmd('a', 'ask', 'c')).toBe('ok');
+    expect(room.zones[4]).toEqual([63, 1 << 14]);
+    expect(room.chapter).toBe(46);
+    expect(room.done.has(45)).toBe(true);
+  });
+});
+
+describe('домашнее королевство во время экспедиции', () => {
+  it('население не убывает: никого не похищают и пленницы не превращаются', () => {
+    const room = start('solo', 46);
+    room.ex.set(ISLE.storm);
+    for (let i = 0; i < 4; i++) room.residents.push({ ...room['mkResident'](false, 0, 0), st: i ? 0 : RES_TAKEN, until: 5000 });
+    const before = room.population();
+    for (let i = 0; i < 1500; i++) room.step(tick);
+    expect(room.population()).toBe(before);
+    expect(room.residents.filter((r) => r.st === RES_TAKEN)).toHaveLength(1);
+    expect(room['wolves']).toHaveLength(0);
   });
 });

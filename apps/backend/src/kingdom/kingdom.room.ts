@@ -9,7 +9,7 @@ import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResu
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
 import { SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
 import { Passage, Storm, STORM } from './kingdom.storm';
-import { PRODUCTION_CAMPAIGN, availableEnd, blockOf, campaignView, chapterDefOf, endForSaved, reachedUnpublished, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
+import { PRODUCTION_CAMPAIGN, availableEnd, blockOf, campaignView, chapterDefOf, endForSaved, publishedEnd, reachedUnpublished, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
 import { BAY, BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
   BOSS,
@@ -905,6 +905,9 @@ export function villagersOf(sites: readonly { built: boolean; level: number }[])
   return Math.min(MAX_VILLAGERS, n);
 }
 
+/** Тянут джойстик дальше этого угла от носа - гребут назад. */
+const ROW_BACK_ANGLE = 2.4;
+
 export class KingdomRoom {
   readonly map: GameMap;
   readonly seed: number;
@@ -971,6 +974,8 @@ export class KingdomRoom {
   private reached = 1;
   /** Закрытое тестирование: все участники комнаты в списке разрешённых (задаёт менеджер). */
   private preview = false;
+  /** Настоящая глава сохранения, если она дальше доступной здесь (иначе 0). */
+  private held = 0;
   /** О каком блоке игроку уже сообщили: userId -> блок. */
   campaignSeen: Record<string, number> = {};
   /** Глава 10 (блок 2): вехи, карта, дальше верфь и корабль. */
@@ -985,6 +990,7 @@ export class KingdomRoom {
   private navBumpAt = -1e9;
   /** Слот, которому рулевой передал штурвал, и до какого времени он держится за ним. */
   private helmFor = -1;
+  private stickRow = false;
   private helmForUntil = 0;
   exDirty = false;
   /** Время текущего блока 2+ (мс), завершённые блоки и активное время по главам. */
@@ -1136,6 +1142,8 @@ export class KingdomRoom {
     const ch = Math.max(1, saved | 0);
     const end = endForSaved(this.campaignReg, ch, this.wallNow(), this.preview);
     this.reached = Math.min(ch, end);
+    // сохранение из главы, которую здесь не показывают (конфиг доступности): номер не теряем и вернём при следующем сохранении
+    this.held = ch > end + 1 ? ch : 0;
     this.setChapter(ch);
   }
 
@@ -1374,7 +1382,7 @@ export class KingdomRoom {
 
   /** Что показать клиенту о кампании этой комнаты; уведомление - своё у каждого игрока. */
   campaignInfo(uid?: string): CampaignView {
-    return campaignView(this.campaignReg, this.campaignEnd, uid ? (this.campaignSeen[uid] ?? 0) : Number.MAX_SAFE_INTEGER);
+    return campaignView(this.campaignReg, this.campaignEnd, uid ? (this.campaignSeen[uid] ?? 0) : Number.MAX_SAFE_INTEGER, publishedEnd(this.campaignReg, this.wallNow(), this.preview));
   }
 
   /** Игрок увидел уведомление о блоке: ему больше не показываем (партнёру - его собственное). Только вперёд, только про доступные блоки. */
@@ -1397,7 +1405,7 @@ export class KingdomRoom {
     this.campaignEnd = availableEnd(this.campaignReg, ch, this.reached, this.wallNow(), this.preview);
     this.chapter = Math.max(1, Math.min(this.campaignEnd + 1, ch));
     this.reached = Math.max(this.reached, Math.min(this.chapter, this.campaignEnd));
-    if (this.chapter > this.campaignEnd && this.playDone === undefined && this.play > 0) {
+    if (this.chapter > this.campaignEnd && !this.held && this.playDone === undefined && this.play > 0) {
       this.playDone = Math.round(this.play);
       this.dirty = true;
     }
@@ -1697,7 +1705,7 @@ export class KingdomRoom {
     return {
       v: 1,
       seed: this.seed,
-      chapter: this.chapter,
+      chapter: Math.max(this.chapter, this.held),
       done: [...this.done],
       rewardees: this.rewardees,
       nodes,
@@ -1767,7 +1775,7 @@ export class KingdomRoom {
       templeGuardClear: this.templeGuardClear || undefined,
       templeReserve: this.templeReserveTotal() > 0 ? { ...this.templeReserve } : undefined,
       mine: this.mineOpen ? 1 : undefined,
-      zn: this.zones.some((z) => z[0] !== 1 || z[1] !== 0) ? this.zones.slice(0, this.zoneCount()).map((z) => [z[0], z[1]]) : undefined,
+      zn: this.zones.some((z) => z[0] !== 1 || z[1] !== 0) ? this.zones.slice(0, this.zoneCount()).map((z, i) => [z[0], i === this.waveZone() ? z[1] & ~(1 << this.storyAt) : z[1]]) : undefined,
       secret: this.secretTouched() ? { k: this.secret.k, i: this.secret.i, o: this.secret.o ? 1 : 0, m: this.secret.m ? 1 : 0, w: this.secret.w ? 1 : 0, c: this.secret.c ? 1 : 0, who: [...this.secret.who], r: { ...this.secret.r } } : undefined,
       smelt: this.smelt.q || this.smelt.d ? { q: this.smelt.q, p: Math.round(this.smelt.p), d: this.smelt.d } : undefined,
       lore: this.lore || undefined,
@@ -2382,6 +2390,13 @@ export class KingdomRoom {
     this.posDirty = true;
   }
 
+  /** Гребли от джойстика - бросил тянуть, и гребцы останавливаются (ход, заданный командой `thr`, не трогаем). */
+  private releaseOars() {
+    if (!this.stickRow) return;
+    this.stickRow = false;
+    this.nav.setThrust(0);
+  }
+
   /** Ход корабля за тик: руль от рулевого, движение, игроки на палубе едут вместе с ним. */
   private stepNav(dt: number, T: number) {
     const slot = this.nav.helm;
@@ -2389,9 +2404,19 @@ export class KingdomRoom {
     if (slot >= 0 && (!hp || !hp.online || hp.deadUntil > 0 || !this.aboard(hp))) this.releaseHelm();
     const helmsman = this.nav.helm >= 0 ? this.players[this.nav.helm] : undefined;
     if (helmsman && !this.nav.moored) {
-      const da = angDiff(helmsman.ang, this.nav.h);
-      this.nav.setRudder(helmsman.pw > 0 && T >= helmsman.stunUntil ? Math.max(-1, Math.min(1, da / 0.5)) : 0);
-    } else this.nav.setRudder(0);
+      const push = helmsman.pw > 0 && T >= helmsman.stunUntil;
+      let da = angDiff(helmsman.ang, this.nav.h);
+      // вёсла без отдельных кнопок: гребут, пока рулевой тянет; тянет за корму - задний ход, и тогда туда поворачивается корма
+      const back = push && Math.abs(da) > ROW_BACK_ANGLE;
+      const rowed = push && this.nav.setThrust(back ? -1 : 1) === 'ok';
+      if (rowed) this.stickRow = true;
+      else this.releaseOars();
+      if (rowed && back) da = -angDiff(helmsman.ang + Math.PI, this.nav.h);
+      this.nav.setRudder(push ? Math.max(-1, Math.min(1, da / 0.5)) : 0);
+    } else {
+      this.releaseOars();
+      this.nav.setRudder(0);
+    }
     // без людей на борту корабль не уходит сам: паруса убираются, ход гасится (якорь и швартовы - как оставили)
     if (!this.nav.moored && !this.players.some((p) => p.online && this.aboard(p)) && this.nav.sailWant) this.nav.setSail(false);
     if (this.helmFor >= 0 && T > this.helmForUntil) this.helmFor = -1;
@@ -5947,7 +5972,7 @@ export class KingdomRoom {
   }
 
   /** Урон игроку не от волка (лисы): та же жизнь, оглушение, отбрасывание и смерть. */
-  private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number, special = false) {
+  private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number, special = false, stunMs: number = KINGDOM.player.biteStunMs) {
     if (p.deadUntil > 0 || this.god.has(p.uid)) return;
     const C = KINGDOM.player;
     if (p.templeArmor && dmg > 1 && interiorAt(p.x, p.y) === TEMPLE_ZONE) dmg--;
@@ -5968,7 +5993,7 @@ export class KingdomRoom {
       this.emit('D', this.slotIndex(p));
       return;
     }
-    p.stunUntil = T + C.biteStunMs;
+    p.stunUntil = T + stunMs;
     const d = Math.hypot(p.x - fx, p.y - fy) || 1;
     if (p.cart) return;
     [p.x, p.y] = moveWithin(this.walk, p.x, p.y, p.x + ((p.x - fx) / d) * C.biteKnockback, p.y + ((p.y - fy) / d) * C.biteKnockback);
@@ -6686,12 +6711,24 @@ export class KingdomRoom {
     if (talk !== undefined) this.fireStory(talk);
   }
 
+  /** Все игроки онлайн - в сюжетной зоне своей главы: домой им не добраться. */
+  private onExpedition(): boolean {
+    const zone = storyOfChapter(this.chapter)?.zone;
+    const online = this.players.filter((p) => p.online);
+    return zone !== undefined && online.length > 0 && online.every((p) => interiorAt(p.x, p.y) === zone);
+  }
+
+  /** Зона, в которой идёт бой по волнам (-1 - боя нет): незаконченный бой не сохраняется пройденным. */
+  private waveZone(): number {
+    return this.storyWave > 0 ? (storyOfChapter(this.chapter)?.zone ?? -1) : -1;
+  }
+
   private spawnStoryWave(rule: StoryZone, w: WaveRule) {
     const pt = INTERIORS[rule.zone].points[w.at];
     const round = w.plan?.[this.storyWave - 1];
     const n = round ? (this.solo ? round.nSolo : round.n) : this.solo ? w.nSolo : w.n;
     const hp = Math.max(1, Math.ceil((round ? round.hp : rule.mob.hp) * (this.solo && !(round && round.hp >= BIG_HP) ? CAVE_MOB.hpSolo : this.solo ? 0.7 : 1)));
-    this.emit('Zq', rule.zone, this.storyWave, this.storyMax);
+    this.emit('Zq', rule.zone, this.storyWave, this.storyMax, w.at);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + this.storyWave;
       const x = pt.x + Math.cos(a) * 112;
@@ -6747,6 +6784,12 @@ export class KingdomRoom {
         this.cave = this.cave.filter((m) => m.x < ISLE.x);
         this.dirty = true;
       }
+      // бой прерван (все погибли или ушли): точка, поднявшая волны, снова не осмотрена - противника нельзя обойти
+      if (rule && this.storyWave > 0) {
+        this.zones[rule.zone][1] &= ~(1 << this.storyAt);
+        this.dirty = true;
+        this.emit('Zr', rule.zone, 1 << this.storyAt);
+      }
       this.storyWave = 0;
       return;
     }
@@ -6788,7 +6831,7 @@ export class KingdomRoom {
       if (td <= reach && T >= m.atkAt) {
         m.atkAt = T + C.biteMs;
         this.emit('Ch', m.id);
-        this.hurtPlayer(tgt, C.dmg, T, m.x, m.y);
+        this.hurtPlayer(tgt, C.dmg, T, m.x, m.y, false, C.stun);
       }
     }
   }
@@ -8954,6 +8997,7 @@ export class KingdomRoom {
   /** Жители: регенерация, выздоровление раненых, превращение пленных по таймеру, освобождение игроком в логове. */
   private stepResidents(dt: number, T: number) {
     const near = [false, false];
+    const away = this.onExpedition();
     if (this.captives() > 0 || this.residents.some((r) => r.st !== RES_OK)) {
       for (const r of this.residents) {
         if (r.st === RES_HOME && T >= r.until) {
@@ -8977,6 +9021,8 @@ export class KingdomRoom {
             this.emit('v', r.id);
           }
         } else if (r.st === RES_TAKEN && r.carrier === 0) {
+          // команда в экспедиции: вернуться за пленницей нельзя, поэтому срок в логове не идёт
+          if (away) r.until += dt;
           near[r.lair] = true;
           if (T >= r.until) this.spawnCursedWolf(r, T);
         }
@@ -9001,6 +9047,11 @@ export class KingdomRoom {
   /** Обучающие события: похититель по расписанию (чтобы прогресс не зависел от случайности), в главе 15 - проклятие жителя. */
   private stepRaid(T: number) {
     if (this.chapter < RAID.fromChapter || this.siegeLive || (this.chapter === SIEGE.chapter && this.siegeNight)) return;
+    // пока все на острове экспедиции, дома никого не похищают
+    if (this.onExpedition()) {
+      this.kidnapAt = Math.max(this.kidnapAt, T + 5000);
+      return;
+    }
     const mul = this.solo ? SOLO.wolfEveryMul : 1;
     if (this.chapter === 15 && this.stats.cfree < this.curefreeNeed() && T >= this.curseAt) {
       this.curseAt = T + RAID.curseEveryMs * mul;
@@ -9364,7 +9415,8 @@ export class KingdomRoom {
       case 'ms':
         return this.ex.has(g.id) ? 1 : 0;
       case 'zp':
-        return g.points.filter((i) => ((this.zones[g.zone]?.[1] ?? 0) >> i) & 1).length;
+        // точка, поднявшая волны, в цели идёт только после победы
+        return g.points.filter((i) => ((this.zones[g.zone]?.[1] ?? 0) >> i) & 1 && !(g.zone === this.waveZone() && i === this.storyAt)).length;
       case 'depot':
         return Math.min(this.yard.depotOf(g.code), this.goalNeed(g));
       case 'job':
@@ -9639,6 +9691,14 @@ export class KingdomRoom {
       this.zones = INTERIORS.map((d, i) => cleanZone(d, c.zn[i]));
       if (this.secret.o) this.zones[SECRET.sanctum][0] |= 2;
       this.lore = c.lore;
+    } else {
+      // старое сохранение без точки возврата: снимаем только точки целей этих глав, остальное не трогаем
+      for (let n = first; n <= this.chapter; n++) {
+        for (const g of chapterDefOf(this.campaignReg, n)?.goals ?? []) {
+          if (g.kind !== 'zp' || !this.zones[g.zone]) continue;
+          for (const i of g.points) this.zones[g.zone][1] &= ~(1 << i);
+        }
+      }
     }
     this.wolves = [];
     this.cave = [];
@@ -9807,6 +9867,7 @@ export class KingdomRoom {
       gold: this.goldRows(),
       mo: this.mineOpen ? 1 : 0,
       zn: this.zones.slice(0, this.zoneCount()).map((z) => [z[0], z[1]]),
+      wp: this.waveZone() >= 0 ? [this.waveZone(), this.storyAt] : undefined,
       sx: this.secretRow(),
       smelt: this.smeltRow(),
       hn: this.henRow(),

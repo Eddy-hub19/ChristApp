@@ -65,3 +65,25 @@
   --kg-bg: rgba(104, 48, 48, 0.92);
   --kg-bd: rgba(255, 174, 164, 0.5);
 }
+
+/*
+ * Окна, панели и плашки игры: тёмный матовый непрозрачный контейнер без состояний. Эффекты нажатия - только у кнопок:
+ * `:active` срабатывает и на всех предках нажатого элемента, поэтому кнопочную заготовку контейнерам подключать нельзя -
+ * всё окно сжималось бы и светлело от нажатия внутри. `touch-action` здесь не задаётся: он отключил бы прокрутку.
+ * Оттенок плашки меняется переменной `--panel-bg`.
+ */
+@mixin kg-panel($r: 18px) {
+  --panel-bg: #16232b;
+  position: relative;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-radius: $r;
+  background: var(--panel-bg);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  color: #fff;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: contain;
+}

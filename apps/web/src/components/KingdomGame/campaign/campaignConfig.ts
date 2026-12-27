@@ -10,6 +10,7 @@ import { FOREST_TRAIL, INTERIORS, SITES, TERRITORIES, toIso, type Rect as GameRe
 import { ANCIENT_ROAD } from "../kingdomAncient";
 import { HEN_ROADS } from "../kingdomHenLayout";
 import { MOUNTAIN_TRAIL } from "../kingdomMountain";
+import { landSpot, visibleLands } from "./campaignLands";
 
 export interface Pt {
   x: number;
@@ -103,7 +104,9 @@ export const onPlacesChange = (fn: () => void) => void placeListeners.push(fn);
 export function registerPlaces(list: readonly ChapterPlace[]) {
   for (const pl of list) {
     if (pl.chapter <= CHAPTER_PLACES.length) continue; // блок 1 - в бандле, не переопределяется
-    EXTRA_PLACES.set(pl.chapter, pl);
+    // главы на островах-зонах стоят на самом острове (campaignLands), а не на точке в море из модуля блока
+    const spot = landSpot(pl.chapter);
+    EXTRA_PLACES.set(pl.chapter, spot ? { ...pl, at: spot, cam: { focus: spot, zoom: 0.75 } } : pl);
     EXTRA_NODES.delete(pl.chapter);
   }
   for (const fn of placeListeners) fn();
@@ -233,6 +236,18 @@ export const WORLD_BOUNDS: Rect = (() => {
   const b = isoBounds(TERRITORIES.map((t) => t.rect));
   return { x0: b.x0 - 300, x1: b.x1 + 300, y0: b.y0 - 260, y1: b.y1 + 320 };
 })();
+
+/** Рамка карты для этой кампании: домашние территории и открытые ей острова. */
+export function worldBounds(end: number): Rect {
+  const b = { ...WORLD_BOUNDS };
+  for (const l of visibleLands(end)) {
+    b.x0 = Math.min(b.x0, l.box.x0 - 200);
+    b.x1 = Math.max(b.x1, l.box.x1 + 200);
+    b.y0 = Math.min(b.y0, l.box.y0 - 200);
+    b.y1 = Math.max(b.y1, l.box.y1 + 240);
+  }
+  return b;
+}
 
 /** Рамка подземной сцены: проходимые участки зоны плюс поле вокруг. */
 export function sceneBounds(scene: SceneId): Rect {

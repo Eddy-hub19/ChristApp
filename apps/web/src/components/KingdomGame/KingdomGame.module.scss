@@ -439,7 +439,7 @@ $grass: #5fae4b;
 }
 
 .pill {
-  @include flock-glass(999px);
+  @include kg-panel(999px);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -449,7 +449,7 @@ $grass: #5fae4b;
 }
 
 .pillFull {
-  --glass-tint: 150, 60, 40;
+  --panel-bg: #5a2a22;
 }
 
 .reconnect {
@@ -466,7 +466,7 @@ $grass: #5fae4b;
 }
 
 .toast {
-  @include flock-glass(14px);
+  @include kg-panel(14px);
   position: absolute;
   top: 34%;
   left: 50%;
@@ -493,7 +493,7 @@ $grass: #5fae4b;
 }
 
 .inscription {
-  @include flock-glass(14px);
+  @include kg-panel(14px);
   position: absolute;
   top: 18%;
   left: 50%;
@@ -512,26 +512,6 @@ $grass: #5fae4b;
   font-weight: 800;
   margin-bottom: 4px;
   color: #ffd98a;
-}
-
-.waitPill {
-  @include flock-glass(999px);
-  position: absolute;
-  left: 50%;
-  bottom: max(16px, env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  z-index: 3;
-  touch-action: auto;
 }
 
 .waitX {
@@ -575,8 +555,7 @@ $grass: #5fae4b;
 }
 
 .modal {
-  @include flock-glass(24px);
-  --glass-alpha: 0.98;
+  @include kg-panel(24px);
   position: relative;
   width: min(380px, 100%);
   padding: 24px 20px 20px;
@@ -970,7 +949,7 @@ $grass: #5fae4b;
 }
 
 .deadBanner {
-  @include flock-glass(16px);
+  @include kg-panel(16px);
   position: absolute;
   top: 40%;
   left: 50%;
@@ -983,7 +962,7 @@ $grass: #5fae4b;
 }
 
 .pillNight {
-  --glass-tint: 30, 40, 100;
+  --panel-bg: #202a5a;
   color: #dfe6ff;
 }
 
@@ -996,8 +975,8 @@ $grass: #5fae4b;
 }
 
 .alert {
-  @include flock-glass(12px);
-  --glass-tint: 120, 50, 40;
+  @include kg-panel(12px);
+  --panel-bg: #4a2620;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1015,7 +994,7 @@ $grass: #5fae4b;
 }
 
 .alertCursed {
-  --glass-tint: 90, 40, 130;
+  --panel-bg: #3a2152;
 }
 
 .alertArrow {
@@ -1048,33 +1027,6 @@ $grass: #5fae4b;
   }
   .alertArrow {
     transition: none;
-  }
-}
-
-.soundRow {
-  display: grid;
-  gap: 2px;
-  font-size: 12px;
-  font-weight: 700;
-
-  input {
-    width: 100%;
-    accent-color: #ffd36a;
-  }
-}
-
-.soundSwitch {
-  @include kg-btn(32px, 12px, 13px);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 10px;
-
-  &[aria-checked="true"] b {
-    color: #7dffb0;
-  }
-  &:disabled {
-    opacity: 0.45;
   }
 }
 
@@ -1141,7 +1093,7 @@ $grass: #5fae4b;
 }
 
 .bag {
-  @include flock-glass(16px);
+  @include kg-panel(16px);
   position: absolute;
   top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px);
   right: 10px;
@@ -1579,7 +1531,7 @@ $grass: #5fae4b;
   padding: 8px;
   min-width: 200px;
   border-radius: 14px;
-  background: rgba(24, 34, 40, 0.94);
+  background: #182228;
   border: 2px solid rgba(255, 255, 255, 0.2);
 
   button {
@@ -1674,7 +1626,7 @@ $grass: #5fae4b;
 
 /* Задания: ниже и компактнее, список прокручивается внутри. */
 .task {
-  @include flock-glass(13px);
+  @include kg-panel(13px);
   padding: 4px 8px 5px;
   display: flex;
   flex-direction: column;
@@ -1698,7 +1650,7 @@ $grass: #5fae4b;
 
 /* Правая колонка: здоровье и показатели - мелкие плашки у края. */
 .hearts {
-  @include flock-glass(999px);
+  @include kg-panel(999px);
   display: inline-flex;
   align-items: center;
   gap: 0;
@@ -1706,7 +1658,7 @@ $grass: #5fae4b;
 }
 
 .chip {
-  @include flock-glass(999px);
+  @include kg-panel(999px);
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -1723,32 +1675,17 @@ $grass: #5fae4b;
   font-weight: 600;
 }
 
-/* Всплывающие панели от левой колонки. */
-.soundPanel,
+/* «Ждём друга»: в средней колонке под панелью заданий, чтобы окна не накладывались. */
 .waiting {
-  @include flock-glass(14px);
-  position: absolute;
-  top: max(8px, env(safe-area-inset-top, 0px));
-  left: calc(max(8px, env(safe-area-inset-left, 0px)) + 40px);
-  z-index: 4;
-  width: min(230px, calc(100% - 56px - env(safe-area-inset-left, 0px)));
+  @include kg-panel(14px);
+  align-self: flex-start;
+  width: min(320px, 100%);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  touch-action: auto;
-}
-
-/* Настройки поверх игры не должны просвечивать. */
-.soundPanel {
-  background: #14283d;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.waiting {
-  width: min(320px, calc(100% - 56px - env(safe-area-inset-left, 0px)));
   gap: 4px;
+  pointer-events: auto;
+  touch-action: auto;
 
   span {
     font-size: 12px;
@@ -1795,6 +1732,7 @@ $grass: #5fae4b;
 .ctx {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   justify-content: flex-end;
   gap: 6px;
   max-width: min(290px, calc(100vw - 20px));
@@ -1834,6 +1772,67 @@ $grass: #5fae4b;
   button {
     min-height: 44px;
   }
+}
+
+/* управление кораблём: узкий столбик значков 48×48, подписи всплывают слева и не расширяют столбик */
+.helmCol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* «за штурвалом такой-то»: значок в плашке меньше кнопочного */
+.helmCol .actInfo {
+  --helm-tile: 30px;
+}
+
+.helmItem {
+  position: relative;
+  display: inline-flex;
+}
+
+/* сама кнопка без рамки и фона: их рисует плитка значка */
+.helmBtn {
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 15px;
+  background: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  transition: transform 0.08s ease-out;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.helmBtn:active {
+  transform: scale(0.95);
+}
+
+/* включено: якорь отдан / паруса стоят */
+.helmBtn[aria-pressed="true"] {
+  box-shadow: 0 0 0 2.5px #fff, 0 0 12px rgba(160, 220, 255, 0.8);
+}
+
+.helmTip {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 3px 9px;
+  border-radius: 9px;
+  background: rgba(16, 26, 34, 0.86);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .actOn {
@@ -1966,7 +1965,8 @@ $grass: #5fae4b;
 
 /* ---------- чат ---------- */
 .chat {
-  @include flock-glass(18px);
+  @include kg-panel(18px);
+  --panel-bg: #14201a;
   position: absolute;
   left: max(10px, env(safe-area-inset-left, 0px));
   bottom: max(10px, env(safe-area-inset-bottom, 0px));
@@ -1975,12 +1975,16 @@ $grass: #5fae4b;
   max-height: min(40%, 280px);
   display: flex;
   flex-direction: column;
-  color: #fff;
-  background: rgba(20, 32, 24, 0.62);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
   /* Выше штурвала (z-index 6): открытый чат он не должен перекрывать. */
   z-index: 7;
+}
+
+/* ПК: места по высоте много - история видна длиннее (сразу высокое окно, даже пока сообщений нет) */
+@media (min-width: 900px) and (pointer: fine) {
+  .chat {
+    height: min(60%, 420px);
+    max-height: min(60%, 420px);
+  }
 }
 
 .kbUp .chat {
@@ -2120,18 +2124,10 @@ $grass: #5fae4b;
   pointer-events: none;
 }
 
-.soundRow select {
-  min-width: 0;
-  max-width: 65%;
-  color: inherit;
-  background: var(--background, #132219);
-  font: inherit;
-}
-
 /* Fantasy lobby only; chapter screen and in-game HUD retain their own styles. */
 .fantasyLobby {
   padding: 0;
-  background: #0b1a2a;
+  background: #07121e;
   color: #f4f6f8;
   .lobbyCard {
     width: min(560px, 100%);
@@ -2139,7 +2135,7 @@ $grass: #5fae4b;
     max-height: 100%;
     border: 0;
     border-radius: 0;
-    background: #0e2033;
+    background: #0a1826;
     color: inherit;
   }
   /* guide dialog header (общий .lobbyHead) */
@@ -2156,7 +2152,7 @@ $grass: #5fae4b;
     aspect-ratio: 1014 / 668;
     container-type: inline-size;
     padding: 0;
-    background: #0e2033;
+    background: #0a1826;
     /* картинка отдельным слоем: приглушаем цвет, не трогая текст */
     &::before {
       content: "";
@@ -2171,7 +2167,7 @@ $grass: #5fae4b;
       content: "";
       position: absolute;
       inset: 0;
-      background: linear-gradient(0deg, #0e2033 6%, rgba(14, 32, 51, 0.82) 14%, rgba(14, 32, 51, 0.45) 24%, rgba(14, 32, 51, 0.14) 34%, rgba(14, 32, 51, 0) 44%);
+      background: linear-gradient(0deg, #0a1826 6%, rgba(10, 24, 38, 0.82) 14%, rgba(10, 24, 38, 0.45) 24%, rgba(10, 24, 38, 0.14) 34%, rgba(10, 24, 38, 0) 44%);
     }
     > div { display: contents; }
     h2, .tagline { z-index: 1; }
@@ -2298,7 +2294,6 @@ $grass: #5fae4b;
   .input { background: #1a2f45; color: #f5f7fa; border-color: #ffffff30; }
   .lobbyLinks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .lobbyLinks .linkBtn { justify-content: center; align-self: stretch; text-decoration: none; border: 1px solid #ffffff1c; border-radius: 12px; background: #14212e; padding: 9px 4px; font-size: 12.5px; opacity: 1; white-space: normal; }
-  .lobbySettings { display: grid; gap: 12px; background: #172c42; border: 1px solid #ffffff2a; border-radius: 14px; padding: 14px; }
 }
 
 
@@ -2428,42 +2423,6 @@ $grass: #5fae4b;
 }
 
 
-/* Настройки в лобби: только графика, крупный выбор на всю ширину */
-.lobbySettings .soundRow {
-  gap: 8px;
-  font-size: 13px;
-  color: #dfe9f5;
-
-  select {
-    width: 100%;
-    max-width: none;
-    min-height: 44px;
-    padding: 0 40px 0 14px;
-    border-radius: 12px;
-    border: 1px solid #ffffff33;
-    background-color: #0f1c2b;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23ffd36a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 14px center;
-    -webkit-appearance: none;
-    appearance: none;
-    color: #fff;
-    font-size: 14px;
-    font-weight: 700;
-    cursor: pointer;
-
-    &:focus-visible {
-      outline: 2px solid #ffd36a;
-      outline-offset: 2px;
-    }
-  }
-}
-
-.bugBtn {
-  gap: 4px;
-  font-weight: 700;
-}
-
 /* Красный счётчик непрочитанных уведомлений рядом с настройками и разделом «Тестирование». */
 .redDot {
   position: absolute;
@@ -2483,8 +2442,7 @@ $grass: #5fae4b;
   pointer-events: none;
 }
 
-.linkBtn,
-.soundSwitch {
+.linkBtn {
   position: relative;
   .redDot {
     position: static;
@@ -2512,24 +2470,6 @@ $grass: #5fae4b;
   border: 1px solid rgba(255, 205, 80, 0.45);
   border-radius: 999px;
   pointer-events: none;
-}
-
-.restartRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.restartBtn {
-  min-height: 28px;
-  padding: 0 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.08);
-  color: inherit;
-  font-size: 12px;
-  cursor: pointer;
 }
 
 .restartActions {
@@ -2560,29 +2500,59 @@ $grass: #5fae4b;
   pointer-events: none;
 }
 
-/* Подписи под кнопками по краям: сами кнопки не растут, подпись висит плашкой снизу. */
+/* Кнопки по краям: значок и подпись внутри самой кнопки. ::after занят чертой выключенной автодобычи, поэтому подпись - ::before. */
 .hudTop .hudBtn[data-label] {
-  margin-bottom: 9px;
+  width: 52px;
+  height: 46px;
+  align-content: center;
+  row-gap: 2px;
 
   &::before {
     content: attr(data-label);
-    position: absolute;
-    top: calc(100% + 2px);
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 0 4px;
-    border-radius: 6px;
-    background: rgba(30, 42, 47, 0.82);
+    order: 1;
+    max-width: 100%;
+    overflow: hidden;
     color: #fff;
-    font-size: 9px;
+    font-size: 9.5px;
     font-weight: 700;
-    line-height: 12px;
+    line-height: 11px;
     white-space: nowrap;
     pointer-events: none;
   }
 }
 
-/* Телефон боком: восемь кнопок с подписями должны влезть по высоте. */
+.hudTop .autoOff::after {
+  top: 15px;
+}
+
+/* кнопка друга: значок и счётчик в строку, точка в углу - иначе подпись не помещается */
+.hudTop:not(.noLabels) .hudBtn[data-label] > .partnerIn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+}
+
+// точке в маленькой кнопке места нет: напарника в сети показывает зелёный счётчик
+.hudTop .hudBtn > .partnerDot {
+  display: none;
+}
+
+.hudTop .hudBtn:has(> .partnerDotOn) .partnerIn b {
+  color: #3ddc84;
+}
+
+/* Подписи выключены в настройках лобби: остаются только значки, кнопки снова маленькие. */
+.hudTop.noLabels .hudBtn[data-label] {
+  width: 34px;
+  height: 34px;
+
+  &::before {
+    display: none;
+  }
+}
+
+/* Телефон боком: восемь кнопок должны влезть по высоте. */
 @media (max-height: 460px) {
   .hudTop .leftCol,
   .hudTop .rightCol {
@@ -2590,15 +2560,13 @@ $grass: #5fae4b;
   }
 
   .hudTop .hudBtn[data-label] {
-    width: 30px;
-    height: 30px;
-    margin-bottom: 10px;
+    height: 39px;
+    row-gap: 0;
   }
-}
 
-.thrustGroup {
-  display: inline-flex;
-  gap: 4px;
+  .hudTop .autoOff::after {
+    top: 12px;
+  }
 }
 
 .actPrimary {
@@ -2622,16 +2590,8 @@ $grass: #5fae4b;
     margin-bottom: 0;
 
     &::before {
-      content: attr(data-label);
-      position: static;
-      transform: none;
-      padding: 0;
-      background: none;
-      order: 1;
       font-size: 11px;
-      font-weight: 700;
       line-height: 1.1;
-      white-space: nowrap;
     }
   }
 
@@ -2643,9 +2603,39 @@ $grass: #5fae4b;
     font-size: 14px;
     padding: 5px 11px;
   }
+}
 
-  .soundPanel,
-  .waiting {
-    left: calc(max(8px, env(safe-area-inset-left, 0px)) + 76px);
+/* Интерфейс скрыт из настроек лобби: ни кнопок, ни плашек. Диалоги и окна остаются. */
+/* панель заданий (средняя колонка) остаётся */
+.bare > .hudTop > .leftCol,
+.bare > .hudTop > .rightCol,
+.bare > .signalChip {
+  display: none;
+}
+
+.bare > .hudTop {
+  justify-content: center;
+  padding: 0 42px; // место под кнопку меню: на телефоне задания занимают всю ширину
+}
+
+/* на телефоне нижние кнопки остаются: без них нечем действовать; на ПК есть клавиатура */
+@media (pointer: fine) {
+  .bare > .dock {
+    display: none;
   }
+}
+
+/* маленькое меню при скрытом интерфейсе: кнопка в левом верхнем углу открывает левую колонку (выход, звук, привал и прочее) */
+.peek {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: max(8px, env(safe-area-inset-left, 0px));
+  z-index: 4;
+}
+
+.bare.peekOpen > .hudTop > .leftCol {
+  display: flex;
+  position: absolute; // у левого края под кнопкой меню, а не рядом с заданиями по центру
+  top: 40px;
+  left: 0;
 }

@@ -79,7 +79,6 @@ describe('соло-режим', () => {
     }
     expect(chapters).toEqual([1, 2, 3, 4, 5, 6]);
     expect(r.rewardees[6]).toEqual(['a']);
-    expect(CHAPTERS[0].rubies).toBe(5);
   });
 
   it('цель «убей N» и «собери N» дешевле в соло', () => {

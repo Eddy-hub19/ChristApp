@@ -4,7 +4,8 @@ import type { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
 import { NUM_SKINS, isLobbyHiddenSkin, isPaidSkin, isSelectableSkin } from 'src/flock/flock.config';
 import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
-import { KingdomShopService, VIP_SKINS } from './kingdom.shop';
+import { KingdomEconomyService } from './economy/economy';
+import { KingdomShopService, VIP_SKINS, needsUnlock } from './kingdom.shop';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type { OpResult } from './kingdom.manager';
@@ -15,6 +16,9 @@ import { SCENARIO_EVENTS, scenarioLast } from './kingdom.scenario';
 
 const CODE_RE = /^[A-Z2-9]{6}$/;
 
+/** Цена, которую игрок видел на кнопке (необязательна). */
+const expected = (b: { price?: unknown } | undefined) => (typeof b?.price === 'number' ? b.price : undefined);
+
 @Controller('kingdom')
 @UseGuards(JwtAuthGuard)
 export class KingdomController {
@@ -24,6 +28,7 @@ export class KingdomController {
     private readonly gateway: KingdomGateway,
     private readonly rubies: FlockRubiesService,
     private readonly shop: KingdomShopService,
+    private readonly economy: KingdomEconomyService,
     private readonly tester: KingdomTesterService,
   ) {}
 
@@ -102,14 +107,16 @@ export class KingdomController {
       this.rubies.selectedSkinOf(userId),
     ]);
     const owned = new Set(ownedSkins);
+    const perks = await this.shop.perks(userId);
+    const unlocked = new Set(perks.unlockedSkins);
     const skins: number[] = [];
     for (let i = 0; i < NUM_SKINS; i++) {
       if (!isSelectableSkin(i) || isLobbyHiddenSkin(i)) continue;
-      if (!isPaidSkin(i) || owned.has(i)) skins.push(i);
+      if (!isPaidSkin(i) || (needsUnlock(i) ? unlocked.has(i) : owned.has(i))) skins.push(i);
     }
     if (isVip) skins.push(...VIP_SKINS);
     if (await this.shop.ownsDiamondSkin(userId)) skins.push(SECRET.skin);
-    skins.push(...(await this.shop.perks(userId)).oceanSkins);
+    skins.push(...perks.oceanSkins);
     return { skins, selected: skins.includes(selected) ? selected : (skins[0] ?? 0) };
   }
 
@@ -120,38 +127,45 @@ export class KingdomController {
   }
 
   @Post('shop/speed')
-  buySpeed(@Req() req: Request) {
-    return this.shop.buySpeed(this.uid(req));
+  buySpeed(@Req() req: Request, @Body() b: { price?: unknown }) {
+    return this.shop.buySpeed(this.uid(req), expected(b));
   }
 
   @Post('shop/parrot')
-  buyParrot(@Req() req: Request) {
-    return this.shop.buyParrot(this.uid(req));
+  buyParrot(@Req() req: Request, @Body() b: { price?: unknown }) {
+    return this.shop.buyParrot(this.uid(req), expected(b));
   }
 
   @Post('shop/wings')
-  buyWings(@Req() req: Request) {
-    return this.shop.buyWings(this.uid(req));
+  buyWings(@Req() req: Request, @Body() b: { price?: unknown }) {
+    return this.shop.buyWings(this.uid(req), expected(b));
   }
 
   @Post('shop/body')
-  async buyBody(@Req() req: Request, @Body() b: { body?: unknown; select?: unknown }) {
+  async buyBody(@Req() req: Request, @Body() b: { body?: unknown; select?: unknown; price?: unknown }) {
     const body = Number(b?.body);
     if (!Number.isInteger(body)) throw new BadRequestException('body required');
-    return b?.select === true ? this.shop.selectBody(this.uid(req), body) : this.shop.buyBody(this.uid(req), body);
+    return b?.select === true ? this.shop.selectBody(this.uid(req), body) : this.shop.buyBody(this.uid(req), body, expected(b));
   }
 
   @Post('shop/ocean')
-  buyOcean(@Req() req: Request, @Body() b: { skin?: unknown }) {
-    return this.shop.buyOceanSkin(this.uid(req), Number(b?.skin));
+  buyOcean(@Req() req: Request, @Body() b: { skin?: unknown; price?: unknown }) {
+    return this.shop.buyOceanSkin(this.uid(req), Number(b?.skin), expected(b));
   }
 
-  /** Покупка обычного скина: та же экономика и таблица покупок, что в «Отаре». */
+  /** Скин, общий с «Отарой»: покупка по цене королевства или доплата за разблокировку. */
   @Post('shop/skin')
-  async buySkin(@Req() req: Request, @Body() b: { skin?: unknown }) {
+  async buySkin(@Req() req: Request, @Body() b: { skin?: unknown; price?: unknown }) {
     const skin = Number(b?.skin);
     if (!Number.isInteger(skin)) throw new BadRequestException('skin required');
-    return this.rubies.buySkin(this.uid(req), skin);
+    return this.shop.buySkin(this.uid(req), skin, expected(b));
+  }
+
+  /** Действующие награды за подглавы: клиент их не хранит. */
+  @Get('rewards')
+  async rewards() {
+    const prices = await this.economy.load();
+    return { rewards: prices.rewards(), secret: prices.get('reward:secret'), total: prices.rewardTotal() };
   }
 
   @Patch(':code')

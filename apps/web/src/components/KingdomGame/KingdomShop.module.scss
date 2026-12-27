@@ -9,8 +9,7 @@
   display: flex;
   flex-direction: column;
   border-radius: 16px;
-  background: rgba(20, 28, 20, 0.92);
-  backdrop-filter: blur(8px);
+  background: #141c14;
   color: #f3f0e4;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
   font-size: 13px;
@@ -146,4 +145,18 @@
   background: linear-gradient(160deg, rgba(20, 72, 96, 0.55), rgba(10, 30, 52, 0.55));
   border: 1px solid rgba(110, 214, 226, 0.35);
   border-radius: 14px;
+
+  // заголовок, пояснение и образы не слипаются
+  h4 {
+    margin-bottom: 8px;
+  }
+  .note {
+    margin: 0 0 12px;
+    line-height: 1.4;
+  }
+  // шесть образов в два ряда, все карточки одного размера: длинное имя не растягивает свою колонку
+  .skins {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+  }
 }

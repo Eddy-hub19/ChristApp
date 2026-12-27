@@ -334,6 +334,9 @@ const echoSkin: Skin = (c, u, z, m, now, hurt, bite) => {
 const SKINS: Record<number, Skin> = { 4: crab, 5: mold, 6: leech, 7: warden, 8: eel, 9: scorpion, 10: mummy, 11: wolf, 12: golem, 13: harpy, 14: shade, 15: cog, 16: cometSkin, 17: knightSkin, 18: echoSkin };
 
 /** Рисует противника сюжетной зоны. X, Y - точка на земле. */
+const KING_CRAB_HP = 20;
+const KING_CRAB_SCALE = 2.2;
+
 export function drawStoryMob(c: CanvasRenderingContext2D, X: number, Y: number, z: number, m: CaveMobView, now: number) {
   const skin = SKINS[interiorAt(m.x, m.y)] ?? crab;
   const u = 14 * z;
@@ -342,11 +345,22 @@ export function drawStoryMob(c: CanvasRenderingContext2D, X: number, Y: number, 
   c.save();
   c.translate(X, Y);
   ell(c, 0, 2 * z, u * 1.2, u * 0.4, "rgba(0,0,0,0.35)");
+  // Король крабов (глава 11) - та же фигура, но вдвое крупнее и в короне; в соло здоровья у него меньше 30
+  const king = skin === crab && (m.maxHp ?? m.hp) >= KING_CRAB_HP;
+  if (king) c.scale(KING_CRAB_SCALE, KING_CRAB_SCALE);
   skin(c, u, z, m, now, hurt, bite);
+  if (king) {
+    c.fillStyle = "#f0c24a";
+    c.beginPath();
+    c.moveTo(-u * 0.45, -u * 0.98);
+    for (const [dx, dy] of [[-0.55, -1.5], [-0.22, -1.22], [0, -1.65], [0.22, -1.22], [0.55, -1.5], [0.45, -0.98]]) c.lineTo(u * dx, u * dy);
+    c.closePath();
+    c.fill();
+  }
   c.restore();
   // полоска здоровья крупного противника
   const mx = m.maxHp ?? m.hp;
-  if (mx >= 30 && m.hp > 0) {
+  if ((mx >= 30 || king) && m.hp > 0) {
     const w = 70 * z;
     c.fillStyle = "rgba(0,0,0,0.6)";
     c.fillRect(X - w / 2, Y - 92 * z, w, 6 * z);

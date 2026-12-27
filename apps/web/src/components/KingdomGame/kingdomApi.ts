@@ -21,6 +21,8 @@ export interface KingdomListItem {
   chapter: number;
   /** Последняя доступная королевству глава; нет у старого сервера (тогда конец блока 1). */
   end?: number;
+  /** Последняя глава, которую показывает карта; нет у старого сервера. */
+  top?: number;
   partner: string | null;
   updatedAt: string;
   /** Запрос на удаление/сброс, ждущий согласия: `by` - кто просит. */
@@ -87,7 +89,10 @@ export interface KingdomShopState {
   speedLvl: number;
   body: number;
   bodies: number[];
-  skins: { id: number; price: number; owned: boolean }[];
+  speedPrice: number[];
+  bodyPrice: number[];
+  /** `price` - сколько спишется сейчас; `upgrade` - скин куплен в «Отаре», это доплата за королевство. */
+  skins: { id: number; price: number; owned: boolean; upgrade?: boolean }[];
   vipSkins: number[];
   /** Доступный потолок скорости (4 - после 30-й главы). */
   speedMax?: number;
@@ -97,9 +102,11 @@ export interface KingdomShopState {
   ocean?: { id: number; price: number; owned: boolean }[];
 }
 export const fetchKingdomShop = () => call<KingdomShopState>("/shop");
-export const buyKingdomParrot = () => send<{ rubies: number }>("POST", "/shop/parrot");
-export const buyKingdomOceanSkin = (skin: number) => send<{ rubies: number; skinId: number }>("POST", "/shop/ocean", { skin });
-export const buyKingdomSpeed = () => send<{ rubies: number; speedLvl: number }>("POST", "/shop/speed");
-export const buyKingdomWings = () => send<{ emeralds: number; wingsOwned: boolean }>("POST", "/shop/wings");
-export const buyKingdomBody = (body: number, select = false) => send<{ rubies?: number; body: number; bodies?: number[] }>("POST", "/shop/body", { body, select });
-export const buyKingdomSkin = (skin: number) => send<{ rubies: number; skinId: number }>("POST", "/shop/skin", { skin });
+// цена с кнопки уходит на сервер: если администратор успел её изменить, покупка не пройдёт
+export const buyKingdomParrot = (price: number) => send<{ rubies: number }>("POST", "/shop/parrot", { price });
+export const buyKingdomOceanSkin = (skin: number, price: number) => send<{ rubies: number; skinId: number }>("POST", "/shop/ocean", { skin, price });
+export const buyKingdomSpeed = (price: number) => send<{ rubies: number; speedLvl: number }>("POST", "/shop/speed", { price });
+export const buyKingdomWings = (price: number) => send<{ emeralds: number; wingsOwned: boolean }>("POST", "/shop/wings", { price });
+export const buyKingdomBody = (body: number, select = false, price?: number) => send<{ rubies?: number; body: number; bodies?: number[] }>("POST", "/shop/body", { body, select, price });
+export const buyKingdomSkin = (skin: number, price: number) => send<{ rubies: number; skinId: number }>("POST", "/shop/skin", { skin, price });
+export const fetchKingdomRewards = () => call<{ rewards: Record<number, number>; secret: number; total: number }>("/rewards");

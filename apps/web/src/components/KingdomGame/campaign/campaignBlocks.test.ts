@@ -5,7 +5,7 @@ import { CLIENT_BLOCKS, DEFAULT_VIEW, arcsOfView, availableBlocks, createBlockLo
 import { campaignFinished, nodeState, normChapter } from "./campaignProgress";
 
 // Фикстуры будущих блоков живут только в тестах: в боевой реестр фиктивные главы не попадают.
-const chapter = (id: number) => ({ id, rubies: 5, goals: [{ kind: "gather", res: "w", need: 1 }] }) as unknown as BlockAssets["chapters"][number];
+const chapter = (id: number) => ({ id, goals: [{ kind: "gather", res: "w", need: 1 }] }) as unknown as BlockAssets["chapters"][number];
 const assets = (first: number, n: number): BlockAssets => ({ chapters: Array.from({ length: n }, (_, i) => chapter(first + i)), nodes: [] });
 const futureBlock = (id: number, first: number, n: number, load: () => Promise<BlockAssets>): ClientBlock => ({
   id,

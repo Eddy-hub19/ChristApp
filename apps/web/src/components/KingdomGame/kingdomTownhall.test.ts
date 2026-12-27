@@ -41,10 +41,9 @@ describe("Great Town Hall: mirrors of the server", () => {
     for (const c of "wsifqHkpavltdgcrbomxyz".split("")) expect(isFoodCode(c)).toBe(srv.isFoodCode(c));
   });
 
-  it("chapter 26 goals and rubies match", () => {
+  it("chapter 26 goals match", () => {
     expect(CHAPTERS[25]).toEqual(srv.CHAPTERS[25]);
     expect(CHAPTERS.length).toBe(srv.CHAPTERS.length);
-    expect(CHAPTERS[25].rubies).toBeGreaterThan(CHAPTERS[24].rubies);
   });
 
   it("map clearing and herb spots equal the server's for several seeds", () => {

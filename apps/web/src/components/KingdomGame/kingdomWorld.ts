@@ -373,6 +373,8 @@ export interface WelcomeMsg {
   test?: boolean;
   /** Учебная поляна «Главы 0»; `trainingFresh` - поляна только что создана. */
   training?: boolean;
+  /** Повторное прохождение пройденной главы (номер главы): личная копия без наград. */
+  replay?: number;
   trainingFresh?: boolean;
   v: number;
   seed: number;
@@ -435,6 +437,8 @@ export interface WelcomeMsg {
   tr?: number[];
   /** Интерьерные зоны: [маска открытых участков, маска осмотренных точек] по зонам. */
   zn?: number[][];
+  /** Точка, поднявшая идущие волны [зона, номер]: в целях пока не засчитана. */
+  wp?: [number, number];
   /** Секретная ветка «Алмазные врата»: [найденные ключи, вставленные, флаги: 1 открыты, 2 осмотрены, 4 хранитель побеждён, 8 сундук вскрыт]. */
   sx?: number[];
   /** Пещерные противники шахты [id, вид, x, y, hp, угол°, режим]. */
@@ -741,6 +745,8 @@ export interface IsleHud {
   work: number | null;
   /** Пройденная часть перехода по морю перед штормом, % (null - не в переходе). */
   sea: number | null;
+  /** Идёт бой по волнам у точки goal: подсказка говорит о бое, а не о действии. */
+  fight: boolean;
 }
 
 export interface IsleFox {
@@ -1058,6 +1064,8 @@ export class KingdomWorld {
     return this.passage && !this.storm && performance.now() - this.passage.at < 2000 ? this.passage.pct : null;
   }
   /** Состояние интерьерных зон (маски открытых участков и осмотренных точек), пещерные противники шахты, момент последнего перехода (для затемнения экрана). */
+  /** Волны у точки зоны: пока идёт бой, её цель не засчитана. */
+  private fight: [number, number] | null = null;
   zones: ZoneState[] = freshZones();
   caveMobs = new Map<number, CaveMobView>();
   zoneFadeAt = -1e9;
@@ -1585,6 +1593,7 @@ export class KingdomWorld {
     this.claimed = new Set(w.claimed ?? []);
     this.speed = w.speed || PLAYER_SPEED;
     this.zones = INTERIORS.map((d, i) => this.cleanZoneRow(d.id, w.zn?.[i]));
+    this.fight = w.wp ?? null;
     this.isleWork.clear();
     this.storm = null;
     this.secret = { k: (w.sx?.[0] ?? 0) & 7, i: (w.sx?.[1] ?? 0) & 7, f: (w.sx?.[2] ?? 0) & 15 };
@@ -1846,7 +1855,7 @@ export class KingdomWorld {
       return { have: d, need: 1, done: !!d };
     }
     if (g.kind === "zp") {
-      const seen = this.zones[g.zone]?.[1] ?? 0;
+      const seen = this.storySeen(g.zone);
       const have = g.points.filter((i) => (seen >> i) & 1).length;
       return { have, need: g.points.length, done: have >= g.points.length };
     }
@@ -2538,6 +2547,13 @@ export class KingdomWorld {
     return { nearHelm, helming, helmName, partner, moored: nav.moored, docking: nav.docking, anchor: nav.anchorWant, sail: nav.sailWant, gw: nav.gwWant, gwDown: nav.gwDown, canDock, phase: nav.phase, thrust: nav.thrust, rowing, nearRamp, helmFor: this.helmPass > this.lastNow };
   }
 
+  /** Расширенный обзор камеры: я рулевой, или на палубе во время шторма. */
+  wideView(): boolean {
+    const me = this.me;
+    if (!me?.online || me.hp <= 0 || this.ship.launch !== 2) return false;
+    return this.ship.nav.helm === me.slot || (!!this.storm && !!me.deck);
+  }
+
   /** Вечер прощания: на 39 главе до сбора всех сумерки держатся, чтобы сцена у причала читалась как вечер. */
   eveningK(): number {
     return this.chapter === 39 && !this.hasMs(MS.farewell) && this.off !== null ? 0.55 : 0;
@@ -2656,6 +2672,17 @@ export class KingdomWorld {
     return !!z && (section === 0 || ((z[0] >> section) & 1) === 1);
   }
 
+  /** Осмотренные точки для заданий и подсказок: точка, поднявшая ещё идущий бой, не выполнена. */
+  storySeen(zone: number): number {
+    const seen = this.zones[zone]?.[1] ?? 0;
+    return this.fight?.[0] === zone ? seen & ~(1 << this.fight[1]) : seen;
+  }
+
+  /** Точка, волны которой сейчас отбивают (null - боя нет). */
+  fightPoint(zone: number): number | null {
+    return this.fight?.[0] === zone ? this.fight[1] : null;
+  }
+
   pointSeen(zone: number, point: number): boolean {
     return ((this.zones[zone]?.[1] ?? 0) >> point) & 1 ? true : false;
   }
@@ -2703,14 +2730,14 @@ export class KingdomWorld {
     if (this.storm) {
       const pos = me.deck ? [me.lv, me.lu] : null;
       const tasks = this.storm.tasks.map((t) => ({ ...t, near: !!pos && Math.hypot(pos[0] - STORM_SPOTS[t.spot][0], pos[1] - STORM_SPOTS[t.spot][1]) <= STORM_REACH }));
-      return { storm: { ...this.storm, tasks }, goal: null, section: 0, work: null, sea: null };
+      return { storm: { ...this.storm, tasks }, goal: null, section: 0, work: null, sea: null, fight: false };
     }
     const sea = this.seaProgress();
-    if (sea !== null) return { storm: null, goal: null, section: 0, work: null, sea };
+    if (sea !== null) return { storm: null, goal: null, section: 0, work: null, sea, fight: false };
     if (this.myZone !== ISLE.zone) return null;
-    const goal = isleGoal(this.chapter, this.zones[ISLE.zone]?.[1] ?? 0);
+    const goal = isleGoal(this.chapter, this.storySeen(ISLE.zone));
     if (!goal) return null;
-    return { storm: null, goal: goal.id, section: goal.section, work: this.isleWork.get(goal.id) ?? null, sea: null };
+    return { storm: null, goal: goal.id, section: goal.section, work: this.isleWork.get(goal.id) ?? null, sea: null, fight: this.fightPoint(ISLE.zone) === goal.id };
   }
 
   /** Участок зоны, где стоит своя овечка (-1 - нигде). */
@@ -3674,9 +3701,14 @@ export class KingdomWorld {
         // ошибка в порядке маяков: огни гаснут
         const zone = e[1] as number;
         if (this.zones[zone]) this.zones[zone][1] &= ~(e[2] as number);
+        if (this.fight?.[0] === zone && ((e[2] as number) >> this.fight[1]) & 1) this.fight = null;
         break;
       }
+      case "Zw":
+        if (this.fight?.[0] === (e[1] as number)) this.fight = null;
+        break;
       case "Zq":
+        this.fight = [e[1] as number, e[4] as number];
         this.onNote?.({ kind: "storyWave", zone: e[1] as number, round: e[2] as number });
         break;
       case "Zb":

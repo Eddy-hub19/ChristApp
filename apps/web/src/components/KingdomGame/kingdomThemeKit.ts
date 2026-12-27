@@ -250,5 +250,6 @@ export function themedArt(theme: Theme): ZoneArt {
     },
     lights: theme.lights,
     dark: theme.dark,
+    ground: theme.floor,
   };
 }

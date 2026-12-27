@@ -8,16 +8,16 @@ import type { BlockAssets } from "../campaignBlocks";
 const zp = (...points: number[]) => ({ kind: "zp" as const, zone: 12, points });
 
 export const BLOCK11_CHAPTERS: readonly ChapterDef[] = [
-  { id: 121, rubies: 0, goals: [zp(0), zp(1), zp(2)] },
-  { id: 122, rubies: 0, goals: [zp(3, 4), zp(5)] },
-  { id: 123, rubies: 0, goals: [zp(6, 7, 8)] },
-  { id: 124, rubies: 0, goals: [zp(9), zp(10), zp(11)] },
-  { id: 125, rubies: 0, goals: [zp(12, 13), zp(14)] },
-  { id: 126, rubies: 0, goals: [zp(15), zp(16), zp(17)] },
-  { id: 127, rubies: 0, goals: [zp(18, 19, 20)] },
-  { id: 128, rubies: 0, goals: [zp(21, 22, 23)] },
-  { id: 129, rubies: 0, goals: [zp(24), zp(25), zp(26)] },
-  { id: 130, rubies: 550, goals: [zp(27), zp(28), zp(29)] },
+  { id: 121, goals: [zp(0), zp(1), zp(2)] },
+  { id: 122, goals: [zp(3, 4), zp(5)] },
+  { id: 123, goals: [zp(6, 7, 8)] },
+  { id: 124, goals: [zp(9), zp(10), zp(11)] },
+  { id: 125, goals: [zp(12, 13), zp(14)] },
+  { id: 126, goals: [zp(15), zp(16), zp(17)] },
+  { id: 127, goals: [zp(18, 19, 20)] },
+  { id: 128, goals: [zp(21, 22, 23)] },
+  { id: 129, goals: [zp(24), zp(25), zp(26)] },
+  { id: 130, goals: [zp(27), zp(28), zp(29)] },
 ];
 
 const at = (chapter: number, x: number, y: number): ChapterPlace => ({ chapter, at: [x, y], cam: { focus: [x, y], zoom: 0.6 } });

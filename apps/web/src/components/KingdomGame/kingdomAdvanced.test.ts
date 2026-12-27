@@ -24,8 +24,8 @@ describe("пакет после 30-й главы: клиент совпадае�
   it("скины «Легенды океана»: те же ID и названия на трёх языках", () => {
     // магазин тянет Prisma, поэтому читаем его список как текст
     const shop = readFileSync(new URL("../../../../backend/src/kingdom/kingdom.shop.ts", import.meta.url), "utf8");
-    const list = shop.slice(shop.indexOf("OCEAN_SKINS"), shop.indexOf("isOceanSkin"));
-    const ids = [...list.matchAll(/id: (\d+)/g)].map((m) => Number(m[1]));
+    const list = /OCEAN_SKINS[^=]*= \[([^\]]+)\]/.exec(shop)![1];
+    const ids = list.split(",").map(Number);
     expect([...OCEAN_SKIN_IDS]).toEqual(ids);
     for (const m of [ru, ua, en]) {
       const names = m.kingdom.shop.skinName as Record<string, string>;

@@ -222,13 +222,11 @@ describe('Древний остров: территория, геометрия,
 });
 
 describe('Глава 29: кампания, диалоги', () => {
-  it('глава 29: цели, награда 190, улика берега', () => {
+  it('глава 29: цели, награда из экономики, улика берега', () => {
     const c = CHAPTERS[28];
     expect(c.id).toBe(29);
     expect(CHAPTERS.length).toBe(30);
-    expect(c.rubies).toBe(190);
     expect(c.goals).toEqual([{ kind: 'clue', id: 22 }, { kind: 'ruins' }, { kind: 'tablets', need: 3 }, { kind: 'riddles' }, { kind: 'decipher' }, { kind: 'temple' }]);
-    expect(CHAPTERS[27].rubies).toBeLessThan(c.rubies);
     expect(CAMPAIGN_TOTAL).toBe(30);
     const clue = CLUES.find((q) => q.id === 22)!;
     expect(clue.chapter).toBe(29);

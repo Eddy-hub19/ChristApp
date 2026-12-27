@@ -18,7 +18,7 @@ export function unlockParrotVoice() {
 export function speakParrot(text: string, locale: string, queue = false) {
   const s = soundSettings();
   const synth = typeof window === "undefined" ? undefined : window.speechSynthesis;
-  if (!synth || s.muted || !s.parrot) return;
+  if (!synth || s.muted || !s.master || !s.parrot) return;
   const lang = LANG[locale] ?? "en-US";
   const voices = synth.getVoices();
   const find = (prefix: string) => voices.find((v) => v.lang.replace("_", "-").startsWith(prefix));

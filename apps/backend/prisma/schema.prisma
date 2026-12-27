@@ -1060,6 +1060,24 @@ model KingdomTutorial {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+/// Правки администратора к ценам и наградам «Королевства» (значения по умолчанию - economy.defaults.ts).
+model KingdomPrice {
+  key       String   @id @db.VarChar(32)
+  value     Int
+  updatedAt DateTime @updatedAt
+}
+
+model KingdomPriceHistory {
+  id        String   @id @default(uuid())
+  key       String   @db.VarChar(32)
+  oldValue  Int
+  newValue  Int
+  actorId   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
 /// Покупки магазина «Королевства отары». Одна строка на пользователя.
 model KingdomPerk {
   userId     String  @id
@@ -1073,6 +1091,8 @@ model KingdomPerk {
   wingsOwned Boolean @default(false)
   /// Купленные скины коллекции «Легенды океана» (id 110-115).
   oceanSkins Int[]   @default([])
+  /// Общие с «Отарой» скины, разблокированные в королевстве (куплены здесь, доплачены или получены до смены цен).
+  unlockedSkins Int[] @default([])
   user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 

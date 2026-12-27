@@ -433,6 +433,41 @@ describe('корабль в комнате: штурвал, палуба, син
     }
   });
 
+  it('вёсла слушаются джойстика: тянешь вперёд - гребут, назад - задний ход, отпустил - стоп', () => {
+    const base = new KingdomRoom(3, () => 0.1, 'solo');
+    base.addPlayer('a', 'A', 0);
+    const r = KingdomRoom.restore({ ...base.serialize(), chapter: 36, mode: 'solo' }, () => 0.1, { registry: PRODUCTION_CAMPAIGN, now: () => T0, preview: true });
+    for (const id of [BIGPIER_SITE, SHIPYARD_SITE, SHIPSTORE_SITE]) (r as unknown as { finishBuild(i: number): void }).finishBuild(id);
+    r.addPlayer('a', 'A', 0);
+    r.setOnline('a', true);
+    r.ship.stage = 8;
+    r.ship.launch = 2;
+    (r.ship as unknown as { host: { touch(): void } }).host.touch();
+    const p = r.players[0];
+    p.x = SHIP.berth.cx;
+    p.y = SHIP.berth.y0 + 150;
+    expect(r.shipCmd('a', 'helm')).toBe('ok');
+    expect(r.shipCmd('a', 'gw', 0)).toBe('ok');
+    tick(r, 20);
+    expect(r.nav.castOff()).toBe('ok');
+    r.nav.sailK = 0;
+    const pull = (ang: number, pw: number, n: number) => {
+      // клиент шлёт ввод постоянно, пока тянут (иначе сервер сочтёт его зависшим)
+      for (let i = 0; i < n; i += 1) {
+        r.setInput('a', ang, pw);
+        tick(r, 1);
+      }
+    };
+    pull(r.nav.h, 1, 20);
+    expect(r.nav.thrust).toBe(1);
+    expect(r.nav.v).toBeGreaterThan(0);
+    pull(r.nav.h, 0, 1);
+    expect(r.nav.thrust).toBe(0);
+    pull(r.nav.h + Math.PI, 1, 80);
+    expect(r.nav.thrust).toBe(-1);
+    expect(r.nav.v).toBeLessThan(0);
+  });
+
   it('одиночный режим: тот же корабль, один игрок у штурвала', () => {
     const base = new KingdomRoom(3, () => 0.1, 'solo');
     base.addPlayer('a', 'A', 0);

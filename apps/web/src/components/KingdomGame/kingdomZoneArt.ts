@@ -5,7 +5,7 @@ import type { InteriorDef } from "./kingdomMap";
 import type { Piece } from "./kingdomFort";
 import type { MineLight } from "./kingdomMine";
 import type { KingdomWorld } from "./kingdomWorld";
-import { drawIsleFloor, isleDark, isleLights, islePieces } from "./kingdomCastaway";
+import { ISLE_GROUND, drawIsleFloor, isleDark, isleLights, islePieces } from "./kingdomCastaway";
 import { swampArt } from "./kingdomSwamp";
 import { wardenArt } from "./kingdomWarden";
 import { sunkenArt } from "./kingdomSunken";
@@ -19,18 +19,20 @@ import { clockArt } from "./kingdomClock";
 import { starsArt } from "./kingdomStars";
 import { fortressArt } from "./kingdomFortress";
 import { dawnArt } from "./kingdomDawn";
-import { drawWarrenFloor, warrenDark, warrenLights, warrenPieces } from "./kingdomWarren";
+import { EARTH as WARREN_EARTH, drawWarrenFloor, warrenDark, warrenLights, warrenPieces } from "./kingdomWarren";
 
 export interface ZoneArt {
   floor: (c: CanvasRenderingContext2D, P: (x: number, y: number) => { X: number; Y: number }, z: number, world: KingdomWorld, def: InteriorDef, now: number, W: number, H: number) => void;
   pieces: (world: KingdomWorld, def: InteriorDef) => Piece[];
   lights: (world: KingdomWorld, def: InteriorDef) => MineLight[];
   dark: (world: KingdomWorld, def: InteriorDef) => number;
+  /** Цвет земли участка: им карта мира рисует остров этой зоны. */
+  ground?: (section: number) => string;
 }
 
 export const ZONE_ART: Record<number, ZoneArt> = {
-  4: { floor: drawIsleFloor, pieces: islePieces, lights: isleLights, dark: isleDark },
-  5: { floor: drawWarrenFloor, pieces: warrenPieces, lights: warrenLights, dark: warrenDark },
+  4: { floor: drawIsleFloor, pieces: islePieces, lights: isleLights, dark: isleDark, ground: (s) => ISLE_GROUND[s] },
+  5: { floor: drawWarrenFloor, pieces: warrenPieces, lights: warrenLights, dark: warrenDark, ground: (s) => WARREN_EARTH[s] },
   6: swampArt,
   7: wardenArt,
   8: sunkenArt,

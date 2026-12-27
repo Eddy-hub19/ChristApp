@@ -1,0 +1,22 @@
+/* Объёмная плитка значка: картинка-основа и дорисованный значок поверх неё. */
+.tile {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--helm-tile, 48px);
+  height: var(--helm-tile, 48px);
+  pointer-events: none;
+
+  img,
+  svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  svg {
+    filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, 0.55));
+  }
+}

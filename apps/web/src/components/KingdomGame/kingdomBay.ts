@@ -826,7 +826,7 @@ export function baySprite(seed: number, deco: BayDeco): Layer {
     }
   }
   // камни у воды
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 14; i++) {
     const [wx, wy] = poly[Math.floor(r() * poly.length)];
     const info = (x: number, y: number) => polyInfo(poly, x, y);
     // шаг внутрь суши
@@ -842,7 +842,7 @@ export function baySprite(seed: number, deco: BayDeco): Layer {
   items.sort((a, b) => a.d - b.d);
   for (const it of items) it.draw();
 
-  // ---- камыш и камни в воде у берега ----
+  // ---- камыш в воде у берега (камни - только на суше, выше) ----
   for (let i = 0; i < n; i += 1) {
     if (r() > 0.075) continue;
     const [sx, sy] = pts[i];
@@ -852,37 +852,22 @@ export function baySprite(seed: number, deco: BayDeco): Layer {
     if (Math.abs(wx - BAY.slip.x) < BAY.slip.half + 40 && wy > R.y1 - 120) continue;
     const y = sy + (front[i] ? thick + 2 : -1);
     const x = sx;
-    if (r() < 0.62) {
-      for (let k = 0; k < 6; k++) {
-        const bx = x + (k - 2.5) * 3.2 + (r() - 0.5) * 3;
-        const h = 12 + r() * 12;
-        g.strokeStyle = r() < 0.5 ? "#6d8f42" : "#86a64c";
-        g.lineWidth = 1.5;
+    if (r() >= 0.62) continue;
+    for (let k = 0; k < 6; k++) {
+      const bx = x + (k - 2.5) * 3.2 + (r() - 0.5) * 3;
+      const h = 12 + r() * 12;
+      g.strokeStyle = r() < 0.5 ? "#6d8f42" : "#86a64c";
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(bx, y + 2);
+      g.quadraticCurveTo(bx + (r() - 0.5) * 6, y - h * 0.6, bx + (r() - 0.5) * 9, y - h);
+      g.stroke();
+      if (k % 2 === 0) {
+        g.fillStyle = "#7a5230";
         g.beginPath();
-        g.moveTo(bx, y + 2);
-        g.quadraticCurveTo(bx + (r() - 0.5) * 6, y - h * 0.6, bx + (r() - 0.5) * 9, y - h);
-        g.stroke();
-        if (k % 2 === 0) {
-          g.fillStyle = "#7a5230";
-          g.beginPath();
-          g.ellipse(bx + (r() - 0.5) * 2, y - h, 1.5, 3.4, 0, 0, Math.PI * 2);
-          g.fill();
-        }
+        g.ellipse(bx + (r() - 0.5) * 2, y - h, 1.5, 3.4, 0, 0, Math.PI * 2);
+        g.fill();
       }
-    } else {
-      const rr = 3.6 + r() * 4.4;
-      g.fillStyle = "rgba(30,50,60,0.25)";
-      g.beginPath();
-      g.ellipse(x + 1, y + 3, rr * 1.2, rr * 0.5, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = r() < 0.5 ? "#a09a8e" : "#7f7b72";
-      g.beginPath();
-      g.ellipse(x, y, rr, rr * 0.68, 0, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = "rgba(255,255,255,0.3)";
-      g.beginPath();
-      g.ellipse(x - rr * 0.3, y - rr * 0.25, rr * 0.45, rr * 0.22, 0, 0, Math.PI * 2);
-      g.fill();
     }
   }
 

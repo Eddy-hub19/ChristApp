@@ -48,6 +48,8 @@ export type FlockErrorCode =
   | 'invalid_artifact'
   | 'skin_free'
   | 'already_owned'
+  | 'owned'
+  | 'price_changed'
   | 'invalid_doodle_skin'
   | 'not_enough'
   | 'reason_required'
@@ -98,6 +100,12 @@ const EMERALD_CAPPED_REASONS: readonly EmeraldReason[] = [
 const GIFT_TO_PREFIX = 'gift-to:';
 
 /** Усі зміни рубінів: баланс + рядок журналу в одній транзакції, під блокуванням профілю. */
+/** Сколько рубинов стоит открыть общий скин в королевстве при такой покупке в «Отаре» (null - не куплен). */
+export function kingdomDue(skinId: number, price: number, bought: { price: number; byEmeralds: boolean } | null): number {
+  if (!bought) return price;
+  return Math.max(0, price - (bought.byEmeralds ? skinPriceOf(skinId) : bought.price));
+}
+
 @Injectable()
 export class FlockRubiesService {
   private readonly log = new Logger(FlockRubiesService.name);
@@ -175,6 +183,46 @@ export class FlockRubiesService {
       const next = await this.apply(tx, userId, balance, { delta: -price, reason: RubyReason.KINGDOM_SHOP, note });
       return { rubies: next, result };
     });
+  }
+
+  /**
+   * Покупка общего с «Отарой» скина в королевстве по цене королевства. Купленный раньше в «Отаре» (после смены цен) -
+   * только доплата: из полной цены вычитается уплаченное, за изумрудную покупку - обычная рубиновая цена «Отары».
+   * Всё под блокировкой профиля: вторая одновременная покупка (здесь или в «Отаре») ничего не спишет повторно.
+   */
+  async buyForKingdom(userId: string, skinId: number, price: number, expected?: number) {
+    return this.prisma.$transaction(async (tx) => {
+      const balance = await this.lockProfile(tx, userId);
+      const perk = await tx.kingdomPerk.findUnique({ where: { userId }, select: { unlockedSkins: true } });
+      const unlocked = perk?.unlockedSkins ?? [];
+      if (unlocked.includes(skinId)) throw fail(ConflictException, 'owned');
+      const bought = await tx.flockSkinPurchase.findUnique({ where: { userId_skinId: { userId, skinId } } });
+      const byEmeralds = bought ? (await tx.emeraldTransaction.count({ where: { userId, skinId, reason: EmeraldReason.SKIN_PURCHASE_EMERALD } })) > 0 : false;
+      const due = kingdomDue(skinId, price, bought ? { price: bought.price, byEmeralds } : null);
+      if (expected !== undefined && expected !== due) throw fail(ConflictException, 'price_changed');
+      if (balance < due) throw fail(BadRequestException, 'not_enough', { missing: due - balance });
+      let next = balance;
+      if (!bought) {
+        await tx.flockSkinPurchase.create({ data: { userId, skinId, price: due } });
+        next = await this.apply(tx, userId, balance, { delta: -due, reason: RubyReason.SKIN_PURCHASE, skinId });
+        if (isSpecialSkin(skinId)) await latchSpecialsInTx(tx, userId);
+      } else if (due > 0) {
+        next = await this.apply(tx, userId, balance, { delta: -due, reason: RubyReason.KINGDOM_SHOP, note: `unlock:${skinId}`, skinId });
+      }
+      const unlockedSkins = [...unlocked, skinId];
+      await tx.kingdomPerk.upsert({ where: { userId }, create: { userId, unlockedSkins }, update: { unlockedSkins } });
+      return { rubies: next, skinId, paid: due };
+    });
+  }
+
+  /** Купленные скины с уплаченной ценой (для расчёта доплаты в королевстве). */
+  async purchases(userId: string): Promise<{ skinId: number; price: number; byEmeralds: boolean }[]> {
+    const [rows, emerald] = await Promise.all([
+      this.prisma.flockSkinPurchase.findMany({ where: { userId }, select: { skinId: true, price: true } }),
+      this.prisma.emeraldTransaction.findMany({ where: { userId, reason: EmeraldReason.SKIN_PURCHASE_EMERALD }, select: { skinId: true } }),
+    ]);
+    const paidByEmeralds = new Set(emerald.map((e) => e.skinId));
+    return rows.map((p) => ({ ...p, byEmeralds: paidByEmeralds.has(p.skinId) }));
   }
 
   /** Для сервісу досягнень: блокування профілю першим (єдиний порядок з покупкою скіна: профіль, потім стан досягнень - без взаємного блокування). */

@@ -12,6 +12,7 @@ function make() {
     send: (to, ev, p) => sent.push({ to, ev, p }),
     claimed: async (u) => [...claimed].filter((k) => k.startsWith(`${u}:`)).map((k) => Number(k.split(':')[1])),
     nameOf: async (u) => `N-${u}`,
+    rewardOf: (ch) => [0, 5, 8, 10, 12, 15, 25][ch] ?? 0,
     reward: async (u, ch, amount) => {
       const k = `${u}:${ch}`;
       if (claimed.has(k)) return { rubies: 0, balance: 0, duplicate: true };

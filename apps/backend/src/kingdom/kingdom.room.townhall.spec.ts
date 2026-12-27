@@ -39,13 +39,10 @@ const done = (r: KingdomRoom, i: number) => have(r, i) >= need(r, i);
 const GI = { w: 0, s: 1, food: 2, i: 3, l: 4, fish: 5, crops: 6, upg: 7, build: 8 };
 
 describe('Великая ратуша: площадка и глава 26', () => {
-  it('глава 26 в кампании: 9 целей, награда по возрастанию', () => {
+  it('глава 26 в кампании: 9 целей', () => {
     const c = CHAPTERS[25];
     expect(c.id).toBe(26);
     expect(CHAPTERS.length).toBeGreaterThanOrEqual(28);
-    expect(c.rubies).toBeGreaterThan(CHAPTERS[24].rubies);
-    expect(c.rubies).toBeGreaterThanOrEqual(150);
-    expect(c.rubies).toBeLessThanOrEqual(200);
     expect(c.goals).toEqual([
       { kind: 'have', res: 'w', need: 500 },
       { kind: 'have', res: 's', need: 350 },

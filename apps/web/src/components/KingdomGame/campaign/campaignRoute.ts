@@ -7,6 +7,7 @@
  */
 import { LANDINGS, PIER, FOX_PIER, SITES, SOLID_RADIUS, TERRITORIES, landingGeom } from "../kingdomMap";
 import type { Arc } from "./campaignArcs";
+import { landOfChapter, landSpot } from "./campaignLands";
 import { BRIDGE_CROSSINGS, CHAPTER_PLACES, SEA_LINKS, iso, onPlacesChange, placeOf, type G, type Pt } from "./campaignConfig";
 
 export type PartKind = "land" | "sea";
@@ -283,8 +284,34 @@ const vertexOf = (chapter: number): string => {
 
 // ------------------------------------------------------------------------------------------------ сегменты
 
+/** Выход из бухты корабелов через ворота горизонта в открытое море. */
+export const BAY_EXIT: readonly G[] = [[-420, 2900], [-620, 3000]];
+
+/** Путь между островами-зонами: внутри острова - тропа по участкам, между островами - морской маршрут дугой. */
+function landRoute(a: number, b: number): RoutePart {
+  const A = placeOf(a)!;
+  const B = placeOf(b)!;
+  const la = landOfChapter(a);
+  const lb = landOfChapter(b);
+  if (la && la === lb) {
+    const way: G[] = [];
+    for (let c = a; c <= b; c++) way.push(landSpot(c)!);
+    return toPart("land", smooth(way, 4));
+  }
+  const from: G[] = !la && TERRITORIES[13] && A.at[0] < TERRITORIES[13].rect.x1 ? [A.at, ...BAY_EXIT] : [A.at];
+  const s = from[from.length - 1];
+  const dx = B.at[0] - s[0];
+  const dy = B.at[1] - s[1];
+  const mid: G = [s[0] + dx / 2 - dy * 0.12, s[1] + dy / 2 + dx * 0.12];
+  return toPart("sea", smooth([...from, mid, B.at], 8));
+}
+
 /** Маршрут от главы `a` к главе `b` (b = a + 1). */
 export function routeBetween(a: number, b: number): RouteSegment {
+  if (landOfChapter(a) || landOfChapter(b)) {
+    const part = landRoute(a, b);
+    return { id: `${a}-${b}`, from: a, to: b, parts: [part], len: part.len };
+  }
   const A = placeOf(a)!;
   const B = placeOf(b)!;
   const va = vertexOf(a);
