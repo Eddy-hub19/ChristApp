@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { crewVoice } from "./kingdomIsleSound";
 import { crewCues, readMs, SCRIPTS, type CrewScene, type Speaker } from "./kingdomCrew";
 import KingdomCrewFace from "./KingdomCrewFace";
 import styles from "./KingdomIsleHud.module.scss";
@@ -36,7 +37,12 @@ export default function KingdomCrewTalk({ scene, parrot, onParrot }: { scene: Cr
     const [id, i] = key.split(".");
     const text = talk.current.t(`crew.lines.${id}.${i}`);
     if (SCRIPTS[id][Number(i)] === "parrot") talk.current.onParrot(text);
-    const timer = setTimeout(() => setQueue((q) => q.slice(1)), readMs(text));
+    crewVoice(SCRIPTS[id][Number(i)], text.length);
+    // пока открыт разговор или окно, реплика ждёт: иначе она проходит незамеченной под ним
+    let timer = setTimeout(function next() {
+      if (document.querySelector('[role="dialog"]')) timer = setTimeout(next, 700);
+      else setQueue((q) => q.slice(1));
+    }, readMs(text));
     return () => clearTimeout(timer);
   }, [key]);
 

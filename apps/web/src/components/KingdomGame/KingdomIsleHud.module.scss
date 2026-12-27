@@ -216,3 +216,42 @@
     font-size: 12px;
   }
 }
+
+.stack {
+  display: contents;
+}
+
+@media (max-width: 600px) {
+  .stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    position: fixed;
+    top: calc(max(8px, env(safe-area-inset-top)) + 150px);
+    left: 50%;
+    z-index: 6;
+    width: calc(100vw - 116px);
+    transform: translateX(-50%);
+    pointer-events: none;
+
+    > .card,
+    > .story,
+    > .crew {
+      position: static;
+      box-sizing: border-box;
+      width: 100%;
+      max-width: 100%;
+      margin: 0;
+      transform: none;
+    }
+
+    > .story {
+      font-size: 12.5px;
+    }
+
+    > .crew {
+      pointer-events: auto;
+    }
+  }
+}

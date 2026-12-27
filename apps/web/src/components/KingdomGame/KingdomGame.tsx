@@ -2807,7 +2807,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 }}
               >
                 <span aria-hidden>{hud.zoneBtn.kind === "inspect" ? "🔍" : hud.zoneBtn.kind === "enter" ? "⛏️" : "🚪"}</span>
-                <span>{t(hud.zoneBtn.zone === ISLE.zone && hud.zoneBtn.kind === "inspect" ? `interior.isle.act.${INTERIORS[ISLE.zone].points[hud.zoneBtn.point].kind}` : hud.zoneBtn.zone === 2 && hud.zoneBtn.kind === "enter" ? "hud.zone.sanctumEnter" : hud.zoneBtn.zone === 1 && hud.zoneBtn.kind === "enter" ? "hud.zone.templeEnter" :
+                <span>{t(hud.zoneBtn.zone === ISLE.zone && hud.zoneBtn.kind === "inspect" ? `interior.isle.act.${hud.zoneBtn.point === 17 ? "leverDoor" : INTERIORS[ISLE.zone].points[hud.zoneBtn.point].kind}` : hud.zoneBtn.zone === 2 && hud.zoneBtn.kind === "enter" ? "hud.zone.sanctumEnter" : hud.zoneBtn.zone === 1 && hud.zoneBtn.kind === "enter" ? "hud.zone.templeEnter" :
                   hud.zoneBtn.point >= 19 && hud.zoneBtn.point <= 21 ? "hud.zone.ward" :
                   hud.zoneBtn.point === 22 ? "hud.zone.crown" :
                   hud.zoneBtn.point === 23 ? "hud.zone.armor" : `hud.zone.${hud.zoneBtn.kind}`)}</span>

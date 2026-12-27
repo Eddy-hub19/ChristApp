@@ -163,20 +163,22 @@ export function horizonWreck(x: number, y: number): Piece {
 
 // ---------------------------------------------------------------- следы копыт
 
-/** Раздвоенное копыто: два «миндаля» рядом, развёрнутых по ходу. */
-function hoof(c: Ctx, x: number, y: number, ang: number, s: number, fill: string, rim: string) {
+/** Отпечаток раздвоенного копыта: две вдавленные капли носками по ходу, лежащие на земле (сплюснуты перспективой). */
+function hoof(c: Ctx, x: number, y: number, ang: number, s: number, fill: string) {
+  c.save();
+  c.translate(x, y);
+  c.scale(1, 0.62);
+  c.rotate(Math.atan2(Math.sin(ang) / 0.62, Math.cos(ang)));
   for (const side of [-1, 1]) {
-    const ox = -Math.sin(ang) * side * 2.6 * s;
-    const oy = Math.cos(ang) * side * 2.6 * s;
-    c.fillStyle = rim;
-    c.beginPath();
-    c.ellipse(x + ox, y + oy + s, 4.6 * s, 2.5 * s, ang, 0, Math.PI * 2);
-    c.fill();
     c.fillStyle = fill;
     c.beginPath();
-    c.ellipse(x + ox, y + oy, 4.2 * s, 2.1 * s, ang, 0, Math.PI * 2);
+    c.moveTo(7 * s, side * 1.6 * s);
+    c.quadraticCurveTo(3 * s, side * 7 * s, -4 * s, side * 4.6 * s);
+    c.quadraticCurveTo(-6 * s, side * 2 * s, -2 * s, side * 1.2 * s);
+    c.closePath();
     c.fill();
   }
+  c.restore();
 }
 
 /**
@@ -189,7 +191,7 @@ export function hoofTrail(c: Ctx, P: (x: number, y: number) => { X: number; Y: n
     const [ax, ay] = route[i - 1];
     const [bx, by] = route[i];
     const len = Math.hypot(bx - ax, by - ay);
-    const steps = Math.floor(len / 26);
+    const steps = Math.floor(len / 30);
     const a = P(ax, ay), b = P(bx, by);
     const ang = Math.atan2(b.Y - a.Y, b.X - a.X);
     for (let k = 0; k < steps; k++, n++) {
@@ -198,7 +200,7 @@ export function hoofTrail(c: Ctx, P: (x: number, y: number) => { X: number; Y: n
       const x = ax + (bx - ax) * t - ((by - ay) / len) * side;
       const y = ay + (by - ay) * t + ((bx - ax) / len) * side;
       const q = P(x, y);
-      hoof(c, q.X, q.Y, ang, z, read ? "rgba(92,62,30,0.85)" : "rgba(104,74,40,0.72)", "rgba(255,244,214,0.75)");
+      hoof(c, q.X, q.Y, ang, z, read ? "rgba(84,54,24,0.82)" : "rgba(96,66,34,0.68)");
       const glint = !read && Math.sin(now / 260 - n * 0.55) > 0.93;
       if (glint) ell(c, q.X, q.Y - 5 * z, 2.2 * z, 2.2 * z, "rgba(255,240,190,0.9)");
     }

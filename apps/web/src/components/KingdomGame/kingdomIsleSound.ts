@@ -15,6 +15,8 @@ export interface IsleScene {
   night: boolean;
   /** Расстояние до водопада, ед. мира. */
   falls: number;
+  /** Расстояние до ближайшего живого краба (нет поблизости - бесконечность). */
+  crab?: number;
 }
 
 export const LAYERS = ["wind", "rain", "surf", "falls", "cave"] as const;
@@ -25,6 +27,7 @@ const CAVES = [3, 4];
 const JUNGLE = [1, 2, 7];
 const SHORE: Record<number, number> = { 0: 0.5, 5: 0.45, 9: 0.55, 6: 0.25, 8: 0.3, 1: 0.14 };
 export const FALLS_RANGE = 620;
+export const CRAB_RANGE = 460;
 
 export function isleMix(s: IsleScene): IsleMix {
   const m: IsleMix = { wind: 0, rain: 0, surf: 0, falls: 0, cave: 0, thunder: false, creak: false, birds: 0, crickets: 0, drip: false, owl: false };
@@ -54,7 +57,10 @@ export function isleScene(w: KingdomWorld): IsleScene {
   const me = w.me;
   const here = !!me && w.myZone === ISLE.zone;
   const falls = INTERIORS[ISLE.zone].points[6];
+  let crab = Infinity;
+  if (here && me) for (const m of w.caveMobs.values()) if (m.kind === 0 && m.hp > 0) crab = Math.min(crab, Math.hypot(me.x - m.x, me.y - m.y));
   return {
+    crab,
     sea: w.seaProgress(),
     storm: w.storm,
     section: here ? w.mySection() : -1,
@@ -146,9 +152,34 @@ const drip = () => playSynth((c, out) => {
   tone(c, out, "sine", t + 0.19, 0.08, hz * 0.96, hz * 1.8, 0.07);
 }, 0.7, Math.random() * 1.6 - 0.8, 0.6);
 
+/** Щёлканье клешней и частый перебор лап. */
+const claws = (volume: number) => playSynth((c, out) => {
+  const t = c.currentTime;
+  for (const [dt, hz] of [[0, 2300], [0.07, 1700], [0.21, 2500]] as const) tone(c, out, "square", t + dt, 0.035, hz, hz * 0.45, 0.16);
+  for (let i = 0; i < 5; i++) burst(c, out, t + 0.3 + i * 0.045, 0.03, 5200, 2600, 0.12);
+}, volume, Math.random() * 1.2 - 0.6, 0.7);
+
+/** Высота «голоса» персонажа, Гц. */
+const VOICES = { bosun: 118, boy: 330, cook: 185, parrot: 720 } as const;
+
+/** Короткий неразборчивый говорок в начале реплики: слогов тем больше, чем длиннее текст. */
+export const crewVoice = (who: keyof typeof VOICES, length: number) => playSynth((c, out) => {
+  const t = c.currentTime;
+  const hz = VOICES[who];
+  const soft = c.createBiquadFilter();
+  soft.type = "lowpass";
+  soft.frequency.value = hz * 7;
+  soft.connect(out);
+  const n = Math.max(3, Math.min(10, Math.round(length / 7)));
+  for (let i = 0; i < n; i++) {
+    const from = hz * (0.88 + Math.random() * 0.3);
+    tone(c, soft, who === "parrot" ? "square" : "sawtooth", t + i * 0.11, 0.085, from, from * (0.85 + Math.random() * 0.35), 0.11);
+  }
+}, 0.8, 0, 1.5);
+
 export class IsleSound {
   private layers = new Map<Layer, Running>();
-  private next = { thunder: 0, creak: 0, drip: 0, bird: 0, owl: 0 };
+  private next = { thunder: 0, creak: 0, drip: 0, bird: 0, owl: 0, crab: 0 };
   private crickets?: Voice;
   private cricketsPending = false;
   private crashed = false;
@@ -163,6 +194,8 @@ export class IsleSound {
     this.every("thunder", mix.thunder, now, 5000, 11_000, thunder);
     this.every("creak", mix.creak, now, 2600, 6500, creak);
     this.every("drip", mix.drip, now, 900, 3200, drip);
+    const near = Math.max(0, 1 - (scene.crab ?? Infinity) / CRAB_RANGE);
+    this.every("crab", near > 0, now, 350, 900, () => claws(0.35 + near * 0.6));
     this.every("bird", mix.birds > 0, now, 2500, 7000, () => {
       void sample(`ambient/birds${1 + Math.floor(Math.random() * 3)}`, "ambient", false, 0.85 + Math.random() * 0.35).then((v) => v?.mix(mix.birds, Math.random() * 1.6 - 0.8));
     });

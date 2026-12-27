@@ -39,15 +39,19 @@ export default function KingdomIsleHud({ info, story, parrot, onParrot, onTask }
             ) : null}
           </div>
         </>
-      ) : info && info.goal !== null ? (
-        <div className={styles.card} role="status">
-          <small>{t(`interior.isle.section${info.section}`)}</small>
-          <p>{t(`interior.isle.todo${info.goal}`)}</p>
-          {info.work !== null ? <p className={styles.work}>{t("storm.work", { n: info.work })}</p> : null}
-        </div>
       ) : null}
-      <KingdomCrewTalk scene={{ sea: info?.sea ?? null, storm, point: story }} parrot={parrot} onParrot={onParrot} />
-      {story !== null && !storm ? <p className={styles.story}>{t(`interior.isle.point${story}`)}</p> : null}
+      {/* на телефоне карточка, реплика и подсказка идут одной колонкой под заданиями и не лезут на кнопки; на широком экране каждая на своём месте */}
+      <div className={styles.stack}>
+        {!storm && info && info.goal !== null ? (
+          <div className={styles.card} role="status">
+            <small>{t(`interior.isle.section${info.section}`)}</small>
+            <p>{t(`interior.isle.todo${info.goal}`)}</p>
+            {info.work !== null ? <p className={styles.work}>{t("storm.work", { n: info.work })}</p> : null}
+          </div>
+        ) : null}
+        <KingdomCrewTalk scene={{ sea: info?.sea ?? null, storm, point: story }} parrot={parrot} onParrot={onParrot} />
+        {story !== null && !storm ? <p className={styles.story}>{t(`interior.isle.point${story}`)}</p> : null}
+      </div>
     </>
   );
 }

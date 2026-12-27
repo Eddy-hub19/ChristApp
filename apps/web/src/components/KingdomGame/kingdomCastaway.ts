@@ -649,9 +649,69 @@ function marker(x: number, y: number, kind: string, seen: boolean): Piece {
         ell(c, p.X + (off - 8) * z, p.Y - 28 * z, 14 * z, 11 * z, "#92979f");
         break;
       }
-      case "journal":
-        prism(c, P, z, x - 9, y - 7, x + 9, y + 7, 0, 4, { l: "#6a3a2a", r: "#4a2a1e", t: "#8a4a38", line: "#000" });
+      case "journal": {
+        // раскрытая книга на пеньке
+        post(c, P, z, x, y, 0, 14, 9, WOOD);
+        const y0 = p.Y - 16 * z;
+        poly(c, [{ X: p.X - 19 * z, Y: y0 - 4 * z }, { X: p.X, Y: y0 + 3 * z }, { X: p.X + 19 * z, Y: y0 - 4 * z }, { X: p.X, Y: y0 - 12 * z }], "#8a3a2c");
+        poly(c, [{ X: p.X - 17 * z, Y: y0 - 6 * z }, { X: p.X, Y: y0 }, { X: p.X, Y: y0 - 11 * z }, { X: p.X - 8 * z, Y: y0 - 13 * z }], "#f4ecd4");
+        poly(c, [{ X: p.X + 17 * z, Y: y0 - 6 * z }, { X: p.X, Y: y0 }, { X: p.X, Y: y0 - 11 * z }, { X: p.X + 8 * z, Y: y0 - 13 * z }], "#e6dcc0");
+        c.strokeStyle = "rgba(70,50,30,0.6)";
+        c.lineWidth = 1 * z;
+        c.beginPath();
+        for (const k of [0, 1, 2]) {
+          c.moveTo(p.X - (13 - k) * z, y0 - (8 - k * 2.4) * z);
+          c.lineTo(p.X - 3 * z, y0 - (8 - k * 2.6) * z + 1 * z);
+          c.moveTo(p.X + 3 * z, y0 - (8 - k * 2.6) * z + 1 * z);
+          c.lineTo(p.X + (13 - k) * z, y0 - (8 - k * 2.4) * z);
+        }
+        c.stroke();
         break;
+      }
+      case "lens": {
+        // латунная оправа на тумбе; после установки в ней блестит стекло
+        const stone = { l: "#9a9488", r: "#726c62", t: "#bdb7aa", line: "#222" };
+        prism(c, P, z, x - 16, y - 16, x + 16, y + 16, 0, 22, stone, 2);
+        post(c, P, z, x, y, 22, 14, 3, { l: "#b08a30", r: "#8a6a20", t: "#e8c35a", line: "#000" });
+        const cy = p.Y - 52 * z;
+        if (seen) {
+          ell(c, p.X, cy, 14 * z, 17 * z, `rgba(170,230,255,${0.75 + pulse * 0.2})`);
+          ell(c, p.X - 5 * z, cy - 6 * z, 4 * z, 6 * z, "rgba(255,255,255,0.85)");
+        }
+        c.strokeStyle = "#e8c35a";
+        c.lineWidth = 3.5 * z;
+        c.beginPath();
+        c.ellipse(p.X, cy, 15 * z, 18 * z, 0, 0, Math.PI * 2);
+        c.stroke();
+        break;
+      }
+      case "winch": {
+        // ворот с цепью и рукоятью: после работы рукоять опущена
+        for (const dx of [-20, 20]) post(c, P, z, x + dx * 0.6, y - dx * 0.6, 0, 34, 4, WOOD);
+        const top = p.Y - 28 * z;
+        c.strokeStyle = "#6b4526";
+        c.lineWidth = 13 * z;
+        c.beginPath();
+        c.moveTo(p.X - 20 * z, top);
+        c.lineTo(p.X + 20 * z, top);
+        c.stroke();
+        c.strokeStyle = "#c9a66b";
+        c.lineWidth = 2 * z;
+        c.beginPath();
+        for (let i = -12; i <= 12; i += 4) {
+          c.moveTo(p.X + i * z, top - 7 * z);
+          c.lineTo(p.X + (i + 2) * z, top + 7 * z);
+        }
+        c.stroke();
+        c.strokeStyle = "#4a4e55";
+        c.lineWidth = 3.5 * z;
+        c.beginPath();
+        c.moveTo(p.X + 21 * z, top);
+        c.lineTo(p.X + 34 * z, top + (seen ? 14 : -16) * z);
+        c.lineTo(p.X + 42 * z, top + (seen ? 14 : -16) * z);
+        c.stroke();
+        break;
+      }
       case "camp":
         break;
       case "spring": {
@@ -845,7 +905,7 @@ export function islePieces(world: KingdomWorld, def: InteriorDef): Piece[] {
     else if (pt.kind === "crate") out.push(crate(pt.x, pt.y), crate(pt.x + 34, pt.y + 26));
     else if (pt.kind === "beacon") out.push(brazier(pt.x, pt.y, id, sees(id)));
     else if (pt.kind === "lamp") continue;
-    else if (pt.kind === "lens") out.push(marker(pt.x, pt.y, "chest", sees(id)));
+    else if (id === 11) out.push(marker(pt.x, pt.y, "winch", sees(id)));
     else if (pt.kind === "nest") out.push(crabNest(pt.x, pt.y, sees(id)));
     else out.push(marker(pt.x, pt.y, pt.kind, sees(id)));
   }
