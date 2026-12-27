@@ -1,4 +1,6 @@
 import { PRODUCTION_CAMPAIGN, chapterDefOf, endForSaved, type CampaignRegistry } from './kingdom.campaign';
+import { DEFAULT_PRICES } from './economy/economy';
+import { SECRET_REWARD } from './economy/economy.defaults';
 import { previewAllowed, previewUsersFromEnv } from './kingdom.preview';
 import { CHAPTERS, KINGDOM, SECRET, TEMPLE, type KingdomMode } from './kingdom.config';
 import { carryPlay, chapterStatsOf, totalPlayOf, type ChapterStats } from './kingdom.playtime';
@@ -55,6 +57,9 @@ export interface KingdomDeps {
   reward: (userId: string, chapter: number, amount: number) => Promise<{ rubies: number; balance: number; duplicate: boolean }>;
   /** Разовая нагорода за произвольный ключ (секретная ветка). */
   rewardKey?: (userId: string, key: string, amount: number) => Promise<{ rubies: number; balance: number; duplicate: boolean }>;
+  /** Действующая награда за подглаву и за секретную ветку (админ меняет без перезапуска). По умолчанию - economy.defaults.ts. */
+  rewardOf?: (chapter: number) => number | Promise<number>;
+  secretReward?: () => Promise<number>;
   finale?: (id: string, state: PersistedRoom, chapter: number, uids: readonly string[], amount: number) =>
     Promise<{ userId: string; rubies: number; balance: number; duplicate: boolean }[]>;
   /** Главы, за которые пользователь уже получил награду (история наград не зависит от удаления королевств). */
@@ -836,7 +841,8 @@ export class KingdomManager {
       const k = `${uid}:secret`;
       if (live.tried.has(k)) continue;
       try {
-        const res = await this.d.rewardKey(uid, SECRET.rewardKey, SECRET.loot.rubies);
+        const amount = this.d.secretReward ? await this.d.secretReward() : SECRET_REWARD;
+        const res = await this.d.rewardKey(uid, SECRET.rewardKey, amount);
         live.tried.add(k);
         const key = live.conns.get(uid);
         if (key && res.rubies > 0) this.d.send(key, 'r', { chapter: 0, rubies: res.rubies, balance: res.balance, secret: 1 });
@@ -844,6 +850,11 @@ export class KingdomManager {
         this.log(`secret reward ${k}: ${String(e)}`);
       }
     }
+  }
+
+  private rewardOf(chapter: number): number | Promise<number> {
+    if (!chapterDefOf(this.d.campaign ?? PRODUCTION_CAMPAIGN, chapter)) return 0;
+    return this.d.rewardOf ? this.d.rewardOf(chapter) : DEFAULT_PRICES.get(`reward:${chapter}`);
   }
 
   private async rewardChapter(live: Live, chapter: number) {
@@ -864,10 +875,12 @@ export class KingdomManager {
     const k = `${uid}:${chapter}`;
     if (live.tried.has(k)) return;
     try {
-      const def = chapterDefOf(this.d.campaign ?? PRODUCTION_CAMPAIGN, chapter);
+      const value = this.rewardOf(chapter);
+      // без лишнего тика, когда значение уже под рукой
+      const amount = typeof value === 'number' ? value : await value;
       // подглава без денежной награды: ничего не начисляем и не сообщаем (иначе клиент покажет «уже получено»)
-      if (!def?.rubies) return;
-      const res = await this.d.reward(uid, chapter, def.rubies);
+      if (!amount) return;
+      const res = await this.d.reward(uid, chapter, amount);
       live.tried.add(k);
       const key = live.conns.get(uid);
       if (key && (notify || res.rubies > 0)) this.d.send(key, 'r', { chapter, rubies: res.rubies, balance: res.balance });
@@ -902,7 +915,7 @@ export class KingdomManager {
       .then(async () => {
         const final = CHAPTERS[TEMPLE.chapter - 1];
         if (this.d.finale && chapter > final.id && !live.finaleSaved) {
-          const grants = await this.d.finale(live.id, state, chapter, state.rewardees?.[final.id] ?? [], final.rubies);
+          const grants = await this.d.finale(live.id, state, chapter, state.rewardees?.[final.id] ?? [], await this.rewardOf(final.id));
           live.finaleSaved = true;
           for (const { userId, rubies, balance } of grants) {
             const key = live.conns.get(userId);

@@ -7,6 +7,7 @@ import { INTRO_ID } from "./tutorial/catalog";
 import TutorialPanel from "./tutorial/TutorialPanel";
 import { langOf, UI as TUT } from "./tutorial/ui";
 import { useTutorial } from "./tutorial/useTutorial";
+import { useKingdomRewards } from "./useKingdomRewards";
 import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion, FlaskConical } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
@@ -489,6 +490,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   /** Диалог о возвращении домой после победы над королём лисиц. */
   const [finale, setFinale] = useState(false);
   const paidRef = useRef(new Map<number, number>());
+  const rewards = useKingdomRewards();
+  const rewardsRef = useRef(rewards);
+  rewardsRef.current = rewards;
   /** Главы, окно завершения которых уже показано в этой сессии. */
   const doneShownRef = useRef(new Set<number>());
   /** Сюжетные диалоги: очередь на показ (id из DIALOGS), номер реплики и уже закрытые в этой сессии (повторно не ставим). */
@@ -776,7 +780,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         setPartnerOpen(false);
         setSoundOpen(false);
         const claimed = !!worldRef.current?.claimed.has(finished);
-        setDone({ chapter: finished, claimed, rubies: claimed ? 0 : (paidRef.current.get(finished) ?? chapterDefOf(finished)?.rubies ?? 0) });
+        setDone({ chapter: finished, claimed, rubies: claimed ? 0 : (paidRef.current.get(finished) ?? rewardsRef.current?.[finished] ?? 0) });
       } else if (n.kind === "died") say(t(n.slot === worldRef.current?.you ? "toast.died" : "toast.partnerDied"));
       else if (n.kind === "respawn") {
         if (n.slot === worldRef.current?.you) say(t("toast.respawn"));
@@ -1720,7 +1724,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <h3>{t(`chapters.list.${d.chapter}.title`)}</h3>
           {endsBigArc(d.chapter) ? <p className={styles.modalText}>{t("done.arcDone", { n: arcBig(arcOf(d.chapter)!), title: t(`chapters.arcs.${arcKey(arcOf(d.chapter)!)}.title`) })}</p> : null}
           {/* подглавы без денежной награды: строку не показываем */}
-          {chapterDefOf(d.chapter)?.rubies === 0 ? null : (
+          {!rewards?.[d.chapter] && !d.rubies ? null : (
             <div className={styles.reward}>
               <span>{t("done.reward")}</span>
               {d.claimed ? (

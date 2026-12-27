@@ -15,10 +15,8 @@ import { BODY_SCALE } from "./kingdomSkins";
 import { buyKingdomBody, buyKingdomOceanSkin, buyKingdomParrot, buyKingdomSkin, buyKingdomSpeed, buyKingdomWings, fetchKingdomShop, KingdomRequestError, type KingdomShopState } from "./kingdomApi";
 import styles from "./KingdomShop.module.scss";
 
-/** Цены и уровни - дзеркало SHOP в backend/src/kingdom/kingdom.shop.ts (сервер всё равно проверяет сам). */
-const SPEED_PRICE = [0, 40, 90, 160, 260];
+/** Прирост скорости по уровням, %. Цены приходят с сервера. */
 const SPEED_BONUS = [0, 6, 12, 18, 24];
-const BODY_PRICE = [0, 30, 30];
 
 function ParrotPreview() {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -70,7 +68,8 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
     } catch (e) {
       const code = e instanceof KingdomRequestError ? e.code : undefined;
       if (code === "not_enough_emeralds") setMsg(t("notEnoughEmeralds"));
-      else setMsg(code === "not_enough" ? t("notEnough") : t("error"));
+      else setMsg(code === "not_enough" ? t("notEnough") : code === "price_changed" ? t("priceChanged") : t("error"));
+      if (code === "price_changed" || code === "owned") load();
     } finally {
       setBusy(false);
     }
@@ -96,7 +95,7 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
   );
 
   const buyWings = () => run(async () => {
-    const purchase = await buyKingdomWings();
+    const purchase = await buyKingdomWings(s?.wingsPrice ?? 0);
     setS((current) => current && { ...current, ...purchase });
   }, () => onChanged());
 
@@ -123,8 +122,8 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
               </div>
               <span className={styles.note}>{SPEED_BONUS[s.speedLvl] ? t("speedNow", { n: SPEED_BONUS[s.speedLvl] }) : t("speedBase")}</span>
               {s.speedLvl < (s.speedMax ?? 3) ? (
-                <button type="button" className={styles.buy} disabled={busy || s.rubies < SPEED_PRICE[s.speedLvl + 1]} onClick={() => void run(buyKingdomSpeed, () => onChanged())}>
-                  +{SPEED_BONUS[s.speedLvl + 1] - SPEED_BONUS[s.speedLvl]}% · {rubyAmount(SPEED_PRICE[s.speedLvl + 1])}
+                <button type="button" className={styles.buy} disabled={busy || s.rubies < s.speedPrice[s.speedLvl + 1]} onClick={() => void run(() => buyKingdomSpeed(s.speedPrice[s.speedLvl + 1]), () => onChanged())}>
+                  +{SPEED_BONUS[s.speedLvl + 1] - SPEED_BONUS[s.speedLvl]}% · {rubyAmount(s.speedPrice[s.speedLvl + 1])}
                 </button>
               ) : (
                 <span className={styles.max}>{t("max")}</span>
@@ -143,11 +142,11 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
                     key={b}
                     type="button"
                     className={`${styles.chip} ${s.body === b ? styles.chipOn : ""}`}
-                    disabled={busy || (!have && s.rubies < BODY_PRICE[b])}
-                    onClick={() => void run(() => buyKingdomBody(b, have), () => onChanged())}
+                    disabled={busy || (!have && s.rubies < s.bodyPrice[b])}
+                    onClick={() => void run(() => buyKingdomBody(b, have, have ? undefined : s.bodyPrice[b]), () => onChanged())}
                   >
                     <span>{t(`bodies.${b}`)}</span>
-                    <small>{s.body === b ? t("worn") : have ? t("wear") : rubyAmount(BODY_PRICE[b])}</small>
+                    <small>{s.body === b ? t("worn") : have ? t("wear") : rubyAmount(s.bodyPrice[b])}</small>
                   </button>
                 );
               })}
@@ -199,7 +198,7 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
             <section className={styles.sec}>
               <h4>{t("pets")}</h4>
               <div className={styles.skins}>
-                <button type="button" className={`${styles.skinCard} ${s.parrotOwned && parrotOn ? styles.skinOn : ""}`} disabled={busy || (s.parrotOwned ? !onParrot : s.rubies < s.parrotPrice)} aria-pressed={s.parrotOwned ? parrotOn : undefined} onClick={() => s.parrotOwned ? onParrot?.(!parrotOn) : void run(buyKingdomParrot, () => onChanged())}>
+                <button type="button" className={`${styles.skinCard} ${s.parrotOwned && parrotOn ? styles.skinOn : ""}`} disabled={busy || (s.parrotOwned ? !onParrot : s.rubies < s.parrotPrice)} aria-pressed={s.parrotOwned ? parrotOn : undefined} onClick={() => s.parrotOwned ? onParrot?.(!parrotOn) : void run(() => buyKingdomParrot(s.parrotPrice ?? 0), () => onChanged())}>
                   <ParrotPreview />
                   <span>{t("parrotName")}</span>
                   <small>{s.parrotOwned ? (parrotOn ? t("parrotTakeOff") : t("parrotPutOn")) : rubyAmount(s.parrotPrice)}</small>
@@ -220,7 +219,7 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
                     type="button"
                     className={`${styles.skinCard} ${wear === k.id ? styles.skinOn : ""}`}
                     disabled={busy || (!k.owned && s.rubies < k.price)}
-                    onClick={() => (k.owned ? put(k.id) : void run(() => buyKingdomOceanSkin(k.id), () => put(k.id)))}
+                    onClick={() => (k.owned ? put(k.id) : void run(() => buyKingdomOceanSkin(k.id, k.price), () => put(k.id)))}
                   >
                     <KingdomSkinPreview skinId={k.id} size={72} />
                     <span>{t(`skinName.${k.id}`)}</span>
@@ -233,6 +232,7 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
 
           <section className={styles.sec}>
             <h4>{t("skins")}</h4>
+            {s.skins.some((k) => k.upgrade) ? <p className={styles.note}>{t("unlockNote")}</p> : null}
             <div className={styles.skins}>
               {s.skins.filter((k) => !isLegendarySkin(k.id) && !skinOf(k.id).anim).map((k) => {
                 return (
@@ -241,10 +241,12 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
                     type="button"
                     className={`${styles.skinCard} ${wear === k.id ? styles.skinOn : ""}`}
                     disabled={busy || (!k.owned && s.rubies < k.price)}
-                    onClick={() => (k.owned ? put(k.id) : void run(() => buyKingdomSkin(k.id), () => put(k.id)))}
+                    onClick={() => (k.owned ? put(k.id) : void run(() => buyKingdomSkin(k.id, k.price), () => put(k.id)))}
                   >
                     <KingdomSkinPreview skinId={k.id} size={52} />
-                    <small>{wear === k.id ? t("worn") : k.owned ? t("wear") : rubyAmount(k.price)}</small>
+                    <small>
+                      {wear === k.id ? t("worn") : k.owned ? t("wear") : k.upgrade ? <>{t("unlock")} {rubyAmount(k.price)}</> : rubyAmount(k.price)}
+                    </small>
                   </button>
                 );
               })}

@@ -4,27 +4,6 @@
  */
 import { BIGPIER_SITE, SHIPSTORE_SITE, SHIPYARD_SITE, type ChapterDef, type GoalDef } from './kingdom.config';
 
-/** Награды в рубинах за подглавы 31-40. Предварительные: магазин и валюта будут переработаны, поэтому цифры живут в конфигурации. */
-export const BLOCK2_REWARDS: Record<number, number> = { 31: 200, 32: 210, 33: 220, 34: 230, 35: 240, 36: 250, 37: 260, 38: 270, 39: 280, 40: 400 };
-
-/** Переопределение наград без релиза: `KINGDOM_BLOCK2_REWARDS='{"31":150,"40":300}'`. Неверные значения игнорируются. */
-export function rewardsFromEnv(env: Record<string, string | undefined> = process.env): Record<number, number> {
-  const out: Record<number, number> = { ...BLOCK2_REWARDS };
-  const raw = env.KINGDOM_BLOCK2_REWARDS;
-  if (!raw) return out;
-  try {
-    const o = JSON.parse(raw) as Record<string, unknown>;
-    for (const [k, v] of Object.entries(o)) {
-      const id = Number(k);
-      if (Number.isInteger(id) && out[id] !== undefined && typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100_000) out[id] = Math.round(v);
-    }
-  } catch {
-    /* оставляем значения по умолчанию */
-  }
-  return out;
-}
-const REWARDS = rewardsFromEnv();
-const rub = (id: number) => REWARDS[id];
 
 /** Вехи главы 10 (биты `ms`). */
 export const MS = { temple: 1, mapFound: 2, mapGiven: 3, studied: 4, mentions: 5, site: 6, plan: 7, helm: 8, trial: 9, back: 10, fix1: 11, fix2: 12, farewell: 13, gate: 14, voyage: 15 } as const;
@@ -194,23 +173,23 @@ export const SHIP_NEEDS: Record<ShipCode, number> = { P: 86, F: 66, R: 16, S: 6 
 
 export const BLOCK2_CHAPTERS: readonly ChapterDef[] = [
   // 10.1 Послание древних
-  { id: 31, rubies: rub(31), goals: [{ kind: 'ms', id: MS.temple }, { kind: 'explore', zone: 3 }, { kind: 'ms', id: MS.mapFound }, { kind: 'ms', id: MS.mapGiven }] },
+  { id: 31, goals: [{ kind: 'ms', id: MS.temple }, { kind: 'explore', zone: 3 }, { kind: 'ms', id: MS.mapFound }, { kind: 'ms', id: MS.mapGiven }] },
   // 10.2 Неизведанные земли: карта изучена в ратуше, открывается бухта корабелов (направление экспедиции выбирается позже, перед отплытием)
-  { id: 32, rubies: rub(32), goals: [{ kind: 'ms', id: MS.studied }] },
+  { id: 32, goals: [{ kind: 'ms', id: MS.studied }] },
   // 10.3 Большой порт: территория «Бухта» открывается с главой; причал, верфь и склад строятся со склада
-  { id: 33, rubies: rub(33), goals: [{ kind: 'build', site: BIGPIER_SITE }, { kind: 'build', site: SHIPYARD_SITE }, { kind: 'build', site: SHIPSTORE_SITE }] },
+  { id: 33, goals: [{ kind: 'build', site: BIGPIER_SITE }, { kind: 'build', site: SHIPYARD_SITE }, { kind: 'build', site: SHIPSTORE_SITE }] },
   // 10.4 Корабельные мастера: два корабела, затем корабельные материалы на складе верфи
-  { id: 34, rubies: rub(34), goals: [{ kind: 'job', job: SHIPWRIGHT_JOB, need: SHIPWRIGHTS_NEED }, ...(SHIP_CODES.map((code) => ({ kind: 'depot', code, need: SHIP_NEEDS[code] })) as GoalDef[])] },
+  { id: 34, goals: [{ kind: 'job', job: SHIPWRIGHT_JOB, need: SHIPWRIGHTS_NEED }, ...(SHIP_CODES.map((code) => ({ kind: 'depot', code, need: SHIP_NEEDS[code] })) as GoalDef[])] },
   // 10.5 Рождение корабля: киль, каркас, обшивка, палуба
-  { id: 35, rubies: rub(35), goals: [{ kind: 'ship', stage: 4 }] },
+  { id: 35, goals: [{ kind: 'ship', stage: 4 }] },
   // 10.6 Поднять паруса: мачты и каюта, паруса и такелаж, штурвал/якорь/лестницы, фонари и флаг
-  { id: 36, rubies: rub(36), goals: [{ kind: 'ship', stage: 8 }] },
+  { id: 36, goals: [{ kind: 'ship', stage: 8 }] },
   // 10.7 Запасы для путешествия: трюм (еда, вода, лекарства, ремнаборы)
-  { id: 37, rubies: rub(37), goals: [{ kind: 'hold', code: 'f', need: HOLD_NEEDS.f }, { kind: 'hold', code: 'q', need: HOLD_NEEDS.q }, { kind: 'hold', code: 'm', need: HOLD_NEEDS.m }, { kind: 'hold', code: 'k', need: HOLD_NEEDS.k }] },
+  { id: 37, goals: [{ kind: 'hold', code: 'f', need: HOLD_NEEDS.f }, { kind: 'hold', code: 'q', need: HOLD_NEEDS.q }, { kind: 'hold', code: 'm', need: HOLD_NEEDS.m }, { kind: 'hold', code: 'k', need: HOLD_NEEDS.k }] },
   // 10.8 Первое плавание: штурвал, четыре буя, возвращение к причалу, два повреждения
-  { id: 38, rubies: rub(38), goals: [{ kind: 'ms', id: MS.helm }, { kind: 'ms', id: MS.trial }, { kind: 'ms', id: MS.back }, { kind: 'ms', id: MS.fix1 }, { kind: 'ms', id: MS.fix2 }] },
+  { id: 38, goals: [{ kind: 'ms', id: MS.helm }, { kind: 'ms', id: MS.trial }, { kind: 'ms', id: MS.back }, { kind: 'ms', id: MS.fix1 }, { kind: 'ms', id: MS.fix2 }] },
   // 10.9 Последний вечер дома: трюм на месте, морская карта (упоминания, направление, курс), вечер прощания (по готовности каждого)
-  { id: 39, rubies: rub(39), goals: [{ kind: 'hold', code: 'f', need: HOLD_NEEDS.f }, { kind: 'hold', code: 'q', need: HOLD_NEEDS.q }, { kind: 'hold', code: 'm', need: HOLD_NEEDS.m }, { kind: 'ms', id: MS.mentions }, { kind: 'ms', id: MS.site }, { kind: 'ms', id: MS.plan }, { kind: 'ms', id: MS.farewell }] },
+  { id: 39, goals: [{ kind: 'hold', code: 'f', need: HOLD_NEEDS.f }, { kind: 'hold', code: 'q', need: HOLD_NEEDS.q }, { kind: 'hold', code: 'm', need: HOLD_NEEDS.m }, { kind: 'ms', id: MS.mentions }, { kind: 'ms', id: MS.site }, { kind: 'ms', id: MS.plan }, { kind: 'ms', id: MS.farewell }] },
   // 10.10 За горизонтом: выйти в ворота горизонта, сцена отплытия
-  { id: 40, rubies: rub(40), goals: [{ kind: 'ms', id: MS.gate }, { kind: 'ms', id: MS.voyage }] },
+  { id: 40, goals: [{ kind: 'ms', id: MS.gate }, { kind: 'ms', id: MS.voyage }] },
 ];

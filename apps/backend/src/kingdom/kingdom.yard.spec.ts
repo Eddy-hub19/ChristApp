@@ -1,5 +1,5 @@
 import { BAY, KINGDOM, SITES, TERRITORIES, STORE_RES, JOBS, BIGPIER_SITE, SHIPYARD_SITE, SHIPSTORE_SITE, SOLID_RADIUS, type Rect } from './kingdom.config';
-import { BLOCK2_CHAPTERS, SHIP_CODES, SHIP_NEEDS, SHIPWRIGHT_JOB, YARD, YARD_RECIPES, BLOCK2_REWARDS } from './kingdom.block2';
+import { BLOCK2_CHAPTERS, SHIP_CODES, SHIP_NEEDS, SHIPWRIGHT_JOB, YARD, YARD_RECIPES } from './kingdom.block2';
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
 import { insideRects, inWater, riverRects, walkRects, boatObstacles, territoryAt } from './kingdom.map';
 import { Shipyard, type YardHost } from './kingdom.yard';
@@ -370,7 +370,6 @@ describe('верфь в комнате', () => {
     expect(r.chapter).toBe(35);
     run(r, 300);
     expect(r.drainSignals().filter((x) => x.kind === 'chapter')).toEqual([{ kind: 'chapter', chapter: 34 }]);
-    expect(BLOCK2_REWARDS[34]).toBe(230);
   });
 
   it('сохранение комнаты хранит верфь; обычная комната её не пишет', () => {

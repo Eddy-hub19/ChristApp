@@ -6,7 +6,7 @@ import { KingdomRoom, type PersistedRoom } from './kingdom.room';
 import { previewAllowed, previewUsersFromEnv } from './kingdom.preview';
 
 // ---------- тестовые фикстуры: фиктивные блоки живут только здесь, в боевой реестр не попадают ----------
-const quick = (id: number): ChapterDef => ({ id, rubies: 20, goals: [{ kind: 'gather', res: 'w', need: 1 }] });
+const quick = (id: number): ChapterDef => ({ id, goals: [{ kind: 'gather', res: 'w', need: 1 }] });
 /** Блок 1 как в игре, но последняя глава проходится за одну единицу дерева (чтобы проверять переход 30 -> 31 вживую). */
 const block1: CampaignBlock = { id: 1, first: 1, last: 30, chapters: CHAPTERS.map((c) => (c.id === 30 ? quick(30) : c)), contentReady: true };
 const block = (id: number, first: number, n: number, over: Partial<CampaignBlock> = {}): CampaignBlock => ({

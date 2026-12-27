@@ -6456,6 +6456,9 @@
       "saver": "Power saving"
     },
     "shop": {
+      "unlock": "Unlock",
+      "unlockNote": "Skins bought in Flock are unlocked in the kingdom for the difference.",
+      "priceChanged": "The price has changed. Check the new one and try again.",
       "pets": "Pets",
       "parrotName": "Sea parrot",
       "parrotWith": "With you",

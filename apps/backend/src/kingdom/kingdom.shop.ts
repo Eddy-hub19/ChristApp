@@ -2,22 +2,23 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { ADVANCED_CHAPTER, SECRET } from './kingdom.config';
 import { EmeraldReason } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { FlockRubiesService } from 'src/flock/flock.rubies.service';
-import { NUM_SKINS, isLegendarySkin, isLobbyHiddenSkin, isPaidSkin, isPremiumSkin, isSelectableSkin, skinPriceOf } from 'src/flock/flock.config';
+import { FlockRubiesService, kingdomDue } from 'src/flock/flock.rubies.service';
+import { KingdomEconomyService } from './economy/economy';
+import { KINGDOM_SKIN_PRICES } from './economy/economy.defaults';
+import { HIDDEN_SKINS, isHiddenSkin, isPremiumSkin } from 'src/flock/flock.config';
 
-/** Цены и параметры улучшений магазина королевства. */
+/** Параметры улучшений магазина. Цены - в economy/economy.defaults.ts и панели администратора. */
 export const SHOP = {
-  /** Прирост скорости по уровням 0..3 (множитель к базовой) и цена перехода на уровень (рубины). */
+  /** Прирост скорости по уровням 0..4 (множитель к базовой). */
   speedMul: [1, 1.06, 1.12, 1.18, 1.24] as readonly number[],
-  speedPrice: [0, 40, 90, 160, 260] as readonly number[],
   /** Уровни выше этого открываются, когда в одном из королевств игрока пройдена 30-я глава. */
   speedBaseMax: 3,
   /** Телосложение: 0 обычная, 1 стройная, 2 крепкая. Чисто внешний вид. */
   bodies: [0, 1, 2] as readonly number[],
-  bodyPrice: [0, 30, 30] as readonly number[],
-  wingsPrice: 10,
-  parrotPrice: 350,
 } as const;
+
+/** Общий с «Отарой» скин, которому в королевстве нужна отдельная разблокировка. */
+export const needsUnlock = (id: number) => id in KINGDOM_SKIN_PRICES;
 
 /** VIP-скины королевства вне нумерации «Отары». Порядок совпадает с коллекциями в kingdomCostumes.ts. */
 export const VIP_SKINS: readonly number[] = [101, 103, 104, 105, 106, 107, 100, 108, 102];
@@ -25,16 +26,9 @@ export const isVipSkin = (id: number) => VIP_SKINS.includes(id);
 /** Каталог магазина: только эти VIP-скины (Нефритовый лист, Сапфировая искра, Бирюзовый прилив, Алый ткач). Остальные из VIP_SKINS скрыты из каталога, но остаются выбираемыми у тех, у кого они уже есть. */
 export const VIP_SHOP_SKINS: readonly number[] = [103, 104, 107, 100];
 
-/** Коллекция «Легенды океана»: косметика королевства за рубины (капитан, корсар, адмирал, призрачный капитан, мореплаватель, король пиратов). */
-export const OCEAN_SKINS: readonly { id: number; price: number }[] = [
-  { id: 110, price: 200 },
-  { id: 111, price: 200 },
-  { id: 112, price: 240 },
-  { id: 113, price: 260 },
-  { id: 114, price: 200 },
-  { id: 115, price: 320 },
-];
-export const isOceanSkin = (id: number) => OCEAN_SKINS.some((s) => s.id === id);
+/** Коллекция «Легенды океана»: косметика только королевства за рубины (капитан, корсар, адмирал, призрачный капитан, мореплаватель, король пиратов). */
+export const OCEAN_SKINS: readonly number[] = [110, 111, 112, 113, 114, 115];
+export const isOceanSkin = (id: number) => OCEAN_SKINS.includes(id);
 
 const fail = (code: string, extra = {}) => new BadRequestException({ code, ...extra });
 
@@ -45,6 +39,7 @@ export interface PerkRow {
   wingsOwned: boolean;
   oceanSkins: number[];
   parrotOwned: boolean;
+  unlockedSkins: number[];
 }
 
 @Injectable()
@@ -52,6 +47,7 @@ export class KingdomShopService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly rubies: FlockRubiesService,
+    private readonly economy: KingdomEconomyService,
   ) {}
 
   async isVip(userId: string): Promise<boolean> {
@@ -68,6 +64,7 @@ export class KingdomShopService {
       wingsOwned: r?.wingsOwned === true,
       oceanSkins: r?.oceanSkins ?? [],
       parrotOwned: r?.parrotOwned === true,
+      unlockedSkins: r?.unlockedSkins ?? [],
     };
   }
 
@@ -98,11 +95,18 @@ export class KingdomShopService {
     return isOceanSkin(skin) && (await this.perks(userId)).oceanSkins.includes(skin);
   }
 
+  /** Цена, которую видел игрок, должна совпасть с действующей: иначе он заплатил бы не то, что на кнопке. */
+  private async priceOf(key: string, expected?: number): Promise<number> {
+    const price = (await this.economy.load()).get(key);
+    if (expected !== undefined && expected !== price) throw fail('price_changed');
+    return price;
+  }
+
   /** Покупка скина «Легенд океана» за рубины: повторная покупка невозможна (проверка под блокировкой профиля). */
-  async buyOceanSkin(userId: string, skin: number) {
-    const item = OCEAN_SKINS.find((s) => s.id === skin);
-    if (!item) throw fail('invalid');
-    const res = await this.rubies.spend(userId, item.price, `ocean:${skin}`, async (tx) => {
+  async buyOceanSkin(userId: string, skin: number, expected?: number) {
+    if (!isOceanSkin(skin)) throw fail('invalid');
+    const price = await this.priceOf(`ocean:${skin}`, expected);
+    const res = await this.rubies.spend(userId, price, `ocean:${skin}`, async (tx) => {
       const row = await tx.kingdomPerk.findUnique({ where: { userId }, select: { oceanSkins: true } });
       const have = row?.oceanSkins ?? [];
       if (have.includes(skin)) throw fail('owned');
@@ -113,48 +117,68 @@ export class KingdomShopService {
     return { rubies: res.rubies, oceanSkins: res.result };
   }
 
+  /** Общий с «Отарой» скин: покупка или доплата. */
+  async buySkin(userId: string, skin: number, expected?: number) {
+    if (!needsUnlock(skin) || isHiddenSkin(skin)) throw fail('invalid');
+    const price = (await this.economy.load()).get(`skin:${skin}`);
+    return this.rubies.buyForKingdom(userId, skin, price, expected);
+  }
+
+  /** Можно ли играть в королевстве обычным скином «Отары» (общие платные - только разблокированные). */
+  async canUseFlockSkin(userId: string, skin: number): Promise<boolean> {
+    if (needsUnlock(skin)) return (await this.perks(userId)).unlockedSkins.includes(skin);
+    return this.rubies.canUseSkin(userId, skin);
+  }
   async state(userId: string) {
-    const [perk, vip, owned, profile] = await Promise.all([
+    const [perk, vip, purchases, profile, prices] = await Promise.all([
       this.perks(userId),
       this.isVip(userId),
-      this.rubies.ownedSkins(userId),
+      this.rubies.purchases(userId),
       this.prisma.flockProfile.findUnique({ where: { userId }, select: { rubies: true, emeralds: true } }),
+      this.economy.load(),
     ]);
-    const have = new Set(owned);
     const speedMax = (await this.reachedAdvanced(userId)) ? SHOP.speedMul.length - 1 : SHOP.speedBaseMax;
-    const skins: { id: number; price: number; owned: boolean }[] = [];
-    for (let i = 0; i < NUM_SKINS; i++) {
-      if (!isSelectableSkin(i) || isLobbyHiddenSkin(i) || !isPaidSkin(i)) continue;
-      // каталог королевства: без анимированных (премиум) и «легендарных» (не за рубины); сами скины и покупки не затронуты
-      if (isPremiumSkin(i) || isLegendarySkin(i)) continue;
-      const price = skinPriceOf(i);
-      if (!(price > 0)) continue;
-      skins.push({ id: i, price, owned: have.has(i) });
+    const bought = new Map(purchases.map((p) => [p.skinId, p]));
+    const unlocked = new Set(perk.unlockedSkins);
+    const skins: { id: number; price: number; owned: boolean; upgrade?: boolean }[] = [];
+    for (const id of Object.keys(KINGDOM_SKIN_PRICES).map(Number)) {
+      const owned = unlocked.has(id);
+      // снятые с продажи в витрину не попадают: они видны только владельцу
+      if (isHiddenSkin(id) && !owned) continue;
+      const p = bought.get(id) ?? null;
+      skins.push({ id, price: owned ? 0 : kingdomDue(id, prices.get(`skin:${id}`), p), owned, ...(!owned && p ? { upgrade: true } : {}) });
     }
+    // снятые с продажи, уже принадлежащие игроку
+    for (const id of HIDDEN_SKINS) if (!needsUnlock(id) && bought.has(id) && !isPremiumSkin(id)) skins.push({ id, price: 0, owned: true });
+    const { unlockedSkins: _unlocked, oceanSkins, ...own } = perk;
     return {
       rubies: profile?.rubies ?? 0,
       emeralds: profile?.emeralds ?? 0,
       vip,
-      ...perk,
-      wingsPrice: SHOP.wingsPrice,
-      parrotPrice: SHOP.parrotPrice,
+      ...own,
+      oceanSkins,
+      wingsPrice: prices.get('wings'),
+      parrotPrice: prices.get('parrot'),
+      speedPrice: [0, 1, 2, 3, 4].map((n) => (n ? prices.get(`speed:${n}`) : 0)),
+      bodyPrice: [0, 1, 2].map((n) => (n ? prices.get(`body:${n}`) : 0)),
       speedMax,
-      ocean: OCEAN_SKINS.map((s) => ({ ...s, owned: perk.oceanSkins.includes(s.id) })),
-      skins,
+      ocean: OCEAN_SKINS.map((id) => ({ id, price: prices.get(`ocean:${id}`), owned: oceanSkins.includes(id) })).sort((a, b) => a.price - b.price),
+      skins: skins.sort((a, b) => Number(b.owned) - Number(a.owned) || a.price - b.price || a.id - b.id),
       vipSkins: vip ? [...VIP_SHOP_SKINS] : [],
     };
   }
 
   /** Морской попугай: за рубины, один раз на аккаунт. */
-  async buyParrot(userId: string) {
-    return this.rubies.spend(userId, SHOP.parrotPrice, 'parrot', async (tx) => {
+  async buyParrot(userId: string, expected?: number) {
+    return this.rubies.spend(userId, await this.priceOf('parrot', expected), 'parrot', async (tx) => {
       const perk = await tx.kingdomPerk.findUnique({ where: { userId }, select: { parrotOwned: true } });
       if (perk?.parrotOwned) throw fail('owned');
       await tx.kingdomPerk.upsert({ where: { userId }, create: { userId, parrotOwned: true }, update: { parrotOwned: true } });
     });
   }
 
-  async buyWings(userId: string) {
+  async buyWings(userId: string, expected?: number) {
+    const price = (await this.economy.load()).get('wings');
     return this.prisma.$transaction(async (tx) => {
       // Блокировка общего кошелька также сериализует повторные покупки крыльев.
       await this.rubies.lockProfileInTx(tx, userId);
@@ -164,7 +188,7 @@ export class KingdomShopService {
       const perk = await tx.kingdomPerk.findUnique({ where: { userId }, select: { wingsOwned: true } });
       if (perk?.wingsOwned) return { emeralds, wingsOwned: true };
 
-      const price = SHOP.wingsPrice;
+      if (expected !== undefined && expected !== price) throw fail('price_changed');
       if (emeralds < price) throw fail('not_enough_emeralds');
       const next = emeralds - price;
       await tx.kingdomPerk.upsert({
@@ -180,26 +204,31 @@ export class KingdomShopService {
     });
   }
 
-  async buySpeed(userId: string) {
+  async buySpeed(userId: string, expected?: number) {
     const perk = await this.perks(userId);
     const next = perk.speedLvl + 1;
     if (next >= SHOP.speedMul.length) throw fail('maxed');
     if (next > SHOP.speedBaseMax && !(await this.reachedAdvanced(userId))) throw fail('locked');
-    const res = await this.rubies.spend(userId, SHOP.speedPrice[next], `speed:${next}`, (tx) =>
-      tx.kingdomPerk.upsert({ where: { userId }, create: { userId, speedLvl: next }, update: { speedLvl: next } }),
-    );
+    const res = await this.rubies.spend(userId, await this.priceOf(`speed:${next}`, expected), `speed:${next}`, async (tx) => {
+      // повторная проверка уже под блокировкой: два одновременных нажатия не спишут дважды
+      const row = await tx.kingdomPerk.findUnique({ where: { userId }, select: { speedLvl: true } });
+      if ((row?.speedLvl ?? 0) !== next - 1) throw fail('owned');
+      return tx.kingdomPerk.upsert({ where: { userId }, create: { userId, speedLvl: next }, update: { speedLvl: next } });
+    });
     return { rubies: res.rubies, speedLvl: next };
   }
 
-  async buyBody(userId: string, body: number) {
-    if (!SHOP.bodies.includes(body)) throw fail('invalid');
-    const perk = await this.perks(userId);
-    if (perk.bodies.includes(body)) throw fail('owned');
-    const bodies = [...perk.bodies, body];
-    const res = await this.rubies.spend(userId, SHOP.bodyPrice[body], `body:${body}`, (tx) =>
-      tx.kingdomPerk.upsert({ where: { userId }, create: { userId, bodies, body }, update: { bodies, body } }),
-    );
-    return { rubies: res.rubies, body, bodies };
+  async buyBody(userId: string, body: number, expected?: number) {
+    if (!SHOP.bodies.includes(body) || body === 0) throw fail('invalid');
+    const res = await this.rubies.spend(userId, await this.priceOf(`body:${body}`, expected), `body:${body}`, async (tx) => {
+      const row = await tx.kingdomPerk.findUnique({ where: { userId }, select: { bodies: true } });
+      const have = row?.bodies?.length ? row.bodies : [0];
+      if (have.includes(body)) throw fail('owned');
+      const bodies = [...have, body];
+      await tx.kingdomPerk.upsert({ where: { userId }, create: { userId, bodies, body }, update: { bodies, body } });
+      return bodies;
+    });
+    return { rubies: res.rubies, body, bodies: res.result };
   }
 
   /** Выбрать уже купленное телосложение (бесплатно). */

@@ -26,6 +26,7 @@ const SECTIONS: Record<AdminTab, React.ComponentType> = {
   puzzles: Section({ loader: () => import("./sections/PuzzlesSection") }),
   kingdoms: Section({ loader: () => import("./sections/KingdomsSection") }),
   kingdomBugs: Section({ loader: () => import("./sections/KingdomBugsSection") }),
+  kingdomEconomy: Section({ loader: () => import("./sections/KingdomEconomySection") }),
   processes: Section({ loader: () => import("./sections/ProcessesSection") }),
   health: Section({ loader: () => import("./sections/HealthSection") }),
   settings: Section({ loader: () => import("./sections/SettingsSection") }),

@@ -14,6 +14,7 @@ import { siteLevels, type CampaignSnapshot } from "./campaignData";
 import { BUILD_KINDS, secretKeyCount, secretNodeState, campaignFinished, nodeState, normChapter, WIN_KINDS, type NodeState } from "./campaignProgress";
 import { arcBig, arcKey, arcChapters, arcDoneCount, arcOf, arcSize, arcState, arcsDone, arcsTotal, subLabel, subsDone, subsTotal, visibleArcs, type Arc } from "./campaignArcs";
 import { chapterDefOf, nodeOfChapter, useBlockAssets, DEFAULT_VIEW, type CampaignView } from "./campaignBlocks";
+import { useKingdomRewards } from "../useKingdomRewards";
 import { pointAlong, routeBetween } from "./campaignRoute";
 import { seedOf } from "./campaignScene";
 import { CampaignWorldRenderer } from "./campaignWorldRenderer";
@@ -106,6 +107,7 @@ function sceneCamera(v: View, scene: SceneId): Camera {
 const isFreedGoal = (g: GoalDef) => g.kind === "curefree" || (g.kind === "stat" && (g.key === "freed" || g.key === "homed"));
 
 export default function KingdomCampaignMap(props: CampaignMapProps) {
+  const rewards = useKingdomRewards();
   const { current, campaign = DEFAULT_VIEW, mode, partnerName, mySkin, partnerSkin, goalProgress, snapshot, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, initialScene, onRestart, onContinue, onClose, times = {} } = props;
   const duration = useDuration();
   const t = useTranslations("kingdom");
@@ -491,9 +493,9 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
           </>
         ) : null}
         <div className={styles.rewardRow}>
-          {def.rubies > 0 ? (
+          {rewards?.[def.id] ? (
             <span className={styles.reward}>
-              {t("chapters.map.reward")}: <RubyIcon size="1em" />+{def.rubies}
+              {t("chapters.map.reward")}: <RubyIcon size="1em" />+{rewards[def.id]}
               {st === "done" && snapshot?.rewarded ? <span className={got ? styles.got : ""}> · {got ? t("chapters.map.rewardGot") : t("chapters.map.rewardPending")}</span> : null}
             </span>
           ) : null}

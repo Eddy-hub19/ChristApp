@@ -11,7 +11,8 @@ import { CHAPTERS, INTERIORS, KINGDOM, SECRET, TERRITORIES } from './kingdom.con
 import type { KingdomManager } from './kingdom.manager';
 import type { KingdomRoom, PersistedRoom } from './kingdom.room';
 import { buildScenario, isScenarioEvent, scenarioLast, SCENARIO_EVENTS, type ScenarioEvent } from './kingdom.scenario';
-import { isOceanSkin, isVipSkin, OCEAN_SKINS, SHOP } from './kingdom.shop';
+import { DEFAULT_PRICES, KingdomEconomyService, Prices } from './economy/economy';
+import { isOceanSkin, isVipSkin, SHOP } from './kingdom.shop';
 import { storyOfChapter } from './kingdom.story';
 import { Weather, type WeatherKind } from './kingdom.weather';
 
@@ -36,15 +37,10 @@ const int = (v: unknown, min: number, max: number): number | null => (typeof v =
 export const isTestSkin = (skin: number) => (Number.isInteger(skin) && skin >= 0 && skin < NUM_SKINS) || isVipSkin(skin) || isOceanSkin(skin) || skin === SECRET.skin;
 
 /** Что можно «купить» в тестовом магазине и по какой настоящей цене. */
-export function testPrice(item: string): number | null {
-  if (item === 'wings') return SHOP.wingsPrice;
-  if (item === 'parrot') return SHOP.parrotPrice;
-  const [kind, raw] = item.split(':');
-  const n = Number(raw);
-  if (kind === 'speed') return n >= 1 && n < SHOP.speedPrice.length ? SHOP.speedPrice[n] : null;
-  if (kind === 'body') return SHOP.bodies.includes(n) && n > 0 ? SHOP.bodyPrice[n] : null;
-  if (kind === 'ocean') return OCEAN_SKINS.find((s) => s.id === n)?.price ?? null;
-  return null;
+export function testPrice(item: string, prices: Prices = DEFAULT_PRICES): number | null {
+  if (item === 'wings' || item === 'parrot') return prices.get(item);
+  // скорость, телосложения и «Легенды океана»: ключи совпадают с ключами экономики
+  return /^(speed|body|ocean):\d+$/.test(item) && prices.has(item) ? prices.get(item) : null;
 }
 
 @Injectable()
@@ -53,7 +49,10 @@ export class KingdomTesterService {
   private perks = new Map<string, TestPerks>();
   private god = new Set<string>();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly economy?: KingdomEconomyService,
+  ) {}
 
   async allowed(userId: string): Promise<boolean> {
     const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { kingdomTester: true } });
@@ -209,7 +208,7 @@ export class KingdomTesterService {
       }
       case 'buy': {
         const item = typeof arg === 'string' ? arg : '';
-        const price = testPrice(item);
+        const price = testPrice(item, this.economy?.current);
         const p = this.perksOf(code, uid);
         if (price === null || p.owned.includes(item) || p.rubies < price) return false;
         p.rubies -= price;

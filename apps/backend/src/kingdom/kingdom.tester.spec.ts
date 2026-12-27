@@ -1,3 +1,4 @@
+import { DEFAULT_PRICES, KingdomEconomyService } from './economy/economy';
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
 import { IoAdapter } from '@nestjs/platform-socket.io';
@@ -98,7 +99,8 @@ describe('режим тестировщика: настоящие сокеты',
           provide: FlockRubiesService,
           useValue: { selectedSkinOf: async () => 0, canUseSkin: async () => true, awardKingdomChapter: async (u: string) => (awarded.push(u), { rubies: 1, balance: 1, duplicate: false }) },
         },
-        { provide: KingdomShopService, useValue: { perks: async () => ({ speedLvl: 0, body: 0, bodies: [0] }), canUseVipSkin: async () => false, isVip: async () => false, canUseWings: async () => false } },
+        { provide: KingdomEconomyService, useValue: { load: async () => DEFAULT_PRICES } },
+        { provide: KingdomShopService, useValue: { perks: async () => ({ speedLvl: 0, body: 0, bodies: [0] }), canUseFlockSkin: async () => true, canUseVipSkin: async () => false, isVip: async () => false, canUseWings: async () => false } },
         { provide: PrismaKingdomStore, useValue: store },
         { provide: PrismaKingdomTestStore, useValue: testStore },
       ],
@@ -157,7 +159,7 @@ describe('режим тестировщика: настоящие сокеты',
     const weather = once(b, 's');
     expect((await cmd(a, 'weather', 3)).ok).toBe(true);
     await weather;
-    for (const [op, arg] of [['give', { code: 'w', n: 100 }], ['god', true], ['heal'], ['rubies', 500], ['buy', 'parrot'], ['buy', 'ocean:110'], ['spawn', 'wolves'], ['clear'], ['save'], ['step', 1], ['result', { ok: true, note: 'ok' }]] as const) {
+    for (const [op, arg] of [['give', { code: 'w', n: 100 }], ['god', true], ['heal'], ['rubies', 750], ['buy', 'parrot'], ['buy', 'ocean:110'], ['spawn', 'wolves'], ['clear'], ['save'], ['step', 1], ['result', { ok: true, note: 'ok' }]] as const) {
       expect([op, (await cmd(a, op, arg)).ok]).toEqual([op, op !== 'buy' || arg !== 'ocean:110']);
     }
     const { info } = await cmd(a, 'info');

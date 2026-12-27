@@ -14,6 +14,7 @@ import { authUserCache } from 'src/auth/auth-user-cache';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { NUM_SKINS, isLobbyHiddenSkin, isRemovedSkin } from 'src/flock/flock.config';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
+import { KingdomEconomyService } from './economy/economy';
 import { KingdomShopService, SHOP, isVipSkin, isOceanSkin } from './kingdom.shop';
 import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
 import { KingdomManager, cleanName, type EnterOpts } from './kingdom.manager';
@@ -53,6 +54,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     store: PrismaKingdomStore,
     testStore: PrismaKingdomTestStore,
     private readonly tester: KingdomTesterService,
+    economy: KingdomEconomyService,
   ) {
     const nameOf = async (userId: string) => {
       const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { username: true, nickname: true } });
@@ -78,6 +80,8 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     this.manager = new KingdomManager({
       store,
       send: (key, event, payload) => this.ns?.sockets.get(key)?.emit(event, payload),
+      rewardOf: async (chapter) => (await economy.load()).get(`reward:${chapter}`),
+      secretReward: async () => (await economy.load()).get('reward:secret'),
       reward: (userId, chapter, amount) => this.rubies.awardKingdomChapter(userId, chapter, amount),
       rewardKey: (userId, key, amount) => this.rubies.awardKingdomKey(userId, key, amount),
       finale: (id, state, chapter, uids, amount) =>
@@ -154,7 +158,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (isVipSkin(skin)) return this.shop.canUseVipSkin(userId, skin);
     if (isOceanSkin(skin)) return this.shop.ownsOceanSkin(userId, skin);
     if (skin === SECRET.skin) return this.shop.ownsDiamondSkin(userId);
-    return skin < NUM_SKINS && !isRemovedSkin(skin) && !isLobbyHiddenSkin(skin) && (await this.rubies.canUseSkin(userId, skin));
+    return skin < NUM_SKINS && !isRemovedSkin(skin) && !isLobbyHiddenSkin(skin) && (await this.shop.canUseFlockSkin(userId, skin));
   }
 
   private async perksOf(userId: string) {

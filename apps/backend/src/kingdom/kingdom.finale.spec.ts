@@ -1,3 +1,4 @@
+import { DEFAULT_PRICES } from './economy/economy';
 import { BIGPIER_SITE, SHIPYARD_SITE, SHIPSTORE_SITE } from './kingdom.config';
 import { FINALE_MS, HOLD_NEEDS, MS, SHIP } from './kingdom.block2';
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
@@ -289,10 +290,10 @@ describe('10.10 За горизонтом', () => {
     expect(r.ex.finaleOn()).toBe(false);
   });
 
-  it('блок 2 заканчивается главой 40, награда за неё - 400', () => {
+  it('блок 2 заканчивается главой 40, награда за неё - из экономики', () => {
     const b2 = PRODUCTION_CAMPAIGN.blocks[1];
     expect(b2.last).toBe(40);
-    expect(b2.chapters[b2.chapters.length - 1].rubies).toBe(400);
+    expect(DEFAULT_PRICES.get('reward:40')).toBe(40);
     expect(SHIP.nav.helm.u).toBeGreaterThan(0);
   });
 });

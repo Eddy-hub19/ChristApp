@@ -19,6 +19,6 @@ describe("kingdomApi", () => {
 
   it.each(["not_enough", "skin_not_for_sale"])("сохраняет причину ошибки покупки %s", async (code) => {
     vi.mocked(apiFetch).mockResolvedValueOnce(Response.json({ code }, { status: 400 }));
-    await expect(buyKingdomSkin(57)).rejects.toMatchObject({ message: "kingdom 400", code });
+    await expect(buyKingdomSkin(57, 100)).rejects.toMatchObject({ message: "kingdom 400", code });
   });
 });

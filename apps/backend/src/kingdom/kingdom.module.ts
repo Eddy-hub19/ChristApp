@@ -3,6 +3,7 @@ import { AuthModule } from 'src/auth/auth.module';
 import { FlockModule } from 'src/flock/flock.module';
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { CloudinaryModule } from 'src/cloudinary/cloudinary.module';
+import { KingdomEconomyService } from './economy/economy';
 import { KingdomBugsController } from './kingdom.bugs.controller';
 import { KingdomBugsService } from './kingdom.bugs.service';
 import { KingdomController } from './kingdom.controller';
@@ -16,7 +17,7 @@ import { KingdomTutorialController } from './tutorial/tutorial.controller';
 @Module({
   imports: [AuthModule, PrismaModule, FlockModule, CloudinaryModule],
   controllers: [KingdomController, KingdomBugsController, KingdomTutorialController],
-  providers: [KingdomGateway, PrismaKingdomStore, KingdomShopService, KingdomBugsService, PrismaKingdomTestStore, KingdomTesterService],
-  exports: [KingdomGateway, KingdomBugsService, KingdomTesterService],
+  providers: [KingdomGateway, PrismaKingdomStore, KingdomShopService, KingdomEconomyService, KingdomBugsService, PrismaKingdomTestStore, KingdomTesterService],
+  exports: [KingdomGateway, KingdomEconomyService, KingdomBugsService, KingdomTesterService],
 })
 export class KingdomModule {}
