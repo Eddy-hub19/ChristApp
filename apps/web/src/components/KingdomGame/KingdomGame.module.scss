@@ -2552,6 +2552,47 @@ $grass: #5fae4b;
   }
 }
 
+/* Магазин и рюкзак - готовые картинки со своей рамкой: кнопка без заливки, подпись плашкой по низу картинки. */
+.hudTop .hudBtn.artBtn[data-label] {
+  width: 52px;
+  height: 52px;
+  border: 0;
+  background: none;
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  &::before {
+    position: absolute;
+    z-index: 1;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 4px;
+    border-radius: 6px;
+    background: rgba(14, 22, 34, 0.88);
+  }
+}
+
+/* у рюкзака вместо названия - сколько занято, поэтому счётчик остаётся и без подписей */
+.hudTop .hudBtn.bagBtn[data-label]::before {
+  display: block;
+}
+
+.hudTop .hudBtn.bagFull[data-label]::before {
+  background: #a8362a;
+}
+
+.hudTop.noLabels .hudBtn.artBtn[data-label] {
+  width: 40px;
+  height: 40px;
+}
+
 /* Телефон боком: восемь кнопок должны влезть по высоте. */
 @media (max-height: 460px) {
   .hudTop .leftCol,
@@ -2562,6 +2603,11 @@ $grass: #5fae4b;
   .hudTop .hudBtn[data-label] {
     height: 39px;
     row-gap: 0;
+  }
+
+  .hudTop .hudBtn.artBtn[data-label] {
+    width: 42px;
+    height: 42px;
   }
 
   .hudTop .autoOff::after {
@@ -2593,6 +2639,11 @@ $grass: #5fae4b;
       font-size: 11px;
       line-height: 1.1;
     }
+  }
+
+  .hudTop .hudBtn.artBtn[data-label] {
+    width: 66px;
+    height: 66px;
   }
 
   .hudTop .autoOff::after {
