@@ -55,7 +55,7 @@ function label(c: CanvasRenderingContext2D, text: string, X: number, Y: number, 
   c.roundRect(X - w / 2, Y - h / 2, w, h, h / 2);
   c.fillStyle = "rgba(20, 32, 40, 0.72)";
   c.fill();
-  c.lineWidth = 1.5;
+  c.lineWidth = 1;
   c.strokeStyle = "rgba(255, 210, 90, 0.85)";
   c.stroke();
   c.fillStyle = "#fff3cf";
@@ -68,7 +68,7 @@ export function drawPlaces(c: CanvasRenderingContext2D, world: KingdomWorld, now
   c.textBaseline = "middle";
 
   // парящие подписи - над северным углом острова
-  const size = Math.round(Math.max(13, Math.min(24, 20 * z)));
+  const size = Math.round(Math.max(11, Math.min(14, 12 * z)));
   for (const t of TERRITORIES) {
     if (!world.territoryOpen(t.id)) continue;
     const { X, Y } = P(t.rect.x0, t.rect.y0);
@@ -87,11 +87,11 @@ export function drawPlaces(c: CanvasRenderingContext2D, world: KingdomWorld, now
   const age = cur ? now - cur.at : BANNER_MS;
   if (cur && age < BANNER_MS) {
     const alpha = Math.min(1, age / 250, (BANNER_MS - age) / 600);
-    let big = Math.round(Math.max(22, Math.min(40, W / 16)));
+    let big = Math.round(Math.max(16, Math.min(22, W / 30)));
     c.font = `800 ${big}px system-ui, sans-serif`;
     const wide = c.measureText(PLACE_NAMES[cur.id][lang]).width + big * 1.6;
     if (wide > W - 24) big = Math.floor((big * (W - 24)) / wide);
-    label(c, PLACE_NAMES[cur.id][lang], W / 2, H * 0.27, big, Math.max(0, alpha));
+    label(c, PLACE_NAMES[cur.id][lang], W / 2, H * 0.22, big, Math.max(0, alpha));
   }
   c.restore();
 }

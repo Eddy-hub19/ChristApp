@@ -216,6 +216,11 @@ const SHORE_ROCK = 3;
 /** На столько камень отступает от края острова вглубь. */
 const SHORE_IN = 28;
 
+/** Точка на острове, с запасом от кромки под сам камень. */
+function onIsland(x: number, y: number) {
+  return TERRITORIES.some(({ rect: r }) => x > r.x0 + 18 && x < r.x1 - 18 && y > r.y0 + 18 && y < r.y1 - 18);
+}
+
 const bankDetails: { x: number; y: number; k: number; kind: number }[] = [];
 for (const [index, bank] of [west, east].entries()) {
   for (let i = 0; i < bank.length - 1; i++) {
@@ -229,8 +234,11 @@ for (const [index, bank] of [west, east].entries()) {
       const x = index ? Math.min(wx, channel.x1 + 8) : Math.max(wx, channel.x0 + 7);
       const kind = (k * 7 % 13) % 3;
       // камни лежат на берегу, а не в воде: по другую сторону кромки
-      if (kind === 0) bankDetails.push({ x: xa + (xb - xa) * t - (index ? -1 : 1) * 22, y: wy, k, kind: SHORE_ROCK });
-      else bankDetails.push({ x, y: wy, k, kind });
+      const landX = xa + (xb - xa) * t - (index ? -1 : 1) * 22;
+      // после разлива за старой кромкой не везде суша: камень кладём только на остров, иначе на его месте камыш
+      if (kind !== 0) bankDetails.push({ x, y: wy, k, kind });
+      else if (onIsland(landX, wy)) bankDetails.push({ x: landX, y: wy, k, kind: SHORE_ROCK });
+      else bankDetails.push({ x, y: wy, k, kind: 1 });
     }
   }
 }
