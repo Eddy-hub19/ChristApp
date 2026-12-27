@@ -439,7 +439,7 @@ $grass: #5fae4b;
 }
 
 .pill {
-  @include flock-glass(999px);
+  @include kg-panel(999px);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -449,7 +449,7 @@ $grass: #5fae4b;
 }
 
 .pillFull {
-  --glass-tint: 150, 60, 40;
+  --panel-bg: #5a2a22;
 }
 
 .reconnect {
@@ -466,7 +466,7 @@ $grass: #5fae4b;
 }
 
 .toast {
-  @include flock-glass(14px);
+  @include kg-panel(14px);
   position: absolute;
   top: 34%;
   left: 50%;
@@ -493,7 +493,7 @@ $grass: #5fae4b;
 }
 
 .inscription {
-  @include flock-glass(14px);
+  @include kg-panel(14px);
   position: absolute;
   top: 18%;
   left: 50%;
@@ -512,26 +512,6 @@ $grass: #5fae4b;
   font-weight: 800;
   margin-bottom: 4px;
   color: #ffd98a;
-}
-
-.waitPill {
-  @include flock-glass(999px);
-  position: absolute;
-  left: 50%;
-  bottom: max(16px, env(safe-area-inset-bottom, 0px));
-  transform: translateX(-50%);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  z-index: 3;
-  touch-action: auto;
 }
 
 .waitX {
@@ -575,8 +555,7 @@ $grass: #5fae4b;
 }
 
 .modal {
-  @include flock-glass(24px);
-  --glass-alpha: 0.98;
+  @include kg-panel(24px);
   position: relative;
   width: min(380px, 100%);
   padding: 24px 20px 20px;
@@ -970,7 +949,7 @@ $grass: #5fae4b;
 }
 
 .deadBanner {
-  @include flock-glass(16px);
+  @include kg-panel(16px);
   position: absolute;
   top: 40%;
   left: 50%;
@@ -983,7 +962,7 @@ $grass: #5fae4b;
 }
 
 .pillNight {
-  --glass-tint: 30, 40, 100;
+  --panel-bg: #202a5a;
   color: #dfe6ff;
 }
 
@@ -996,8 +975,8 @@ $grass: #5fae4b;
 }
 
 .alert {
-  @include flock-glass(12px);
-  --glass-tint: 120, 50, 40;
+  @include kg-panel(12px);
+  --panel-bg: #4a2620;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1015,7 +994,7 @@ $grass: #5fae4b;
 }
 
 .alertCursed {
-  --glass-tint: 90, 40, 130;
+  --panel-bg: #3a2152;
 }
 
 .alertArrow {
@@ -1141,7 +1120,7 @@ $grass: #5fae4b;
 }
 
 .bag {
-  @include flock-glass(16px);
+  @include kg-panel(16px);
   position: absolute;
   top: calc(max(10px, env(safe-area-inset-top, 0px)) + 52px);
   right: 10px;
@@ -1579,7 +1558,7 @@ $grass: #5fae4b;
   padding: 8px;
   min-width: 200px;
   border-radius: 14px;
-  background: rgba(24, 34, 40, 0.94);
+  background: #182228;
   border: 2px solid rgba(255, 255, 255, 0.2);
 
   button {
@@ -1674,7 +1653,7 @@ $grass: #5fae4b;
 
 /* Задания: ниже и компактнее, список прокручивается внутри. */
 .task {
-  @include flock-glass(13px);
+  @include kg-panel(13px);
   padding: 4px 8px 5px;
   display: flex;
   flex-direction: column;
@@ -1698,7 +1677,7 @@ $grass: #5fae4b;
 
 /* Правая колонка: здоровье и показатели - мелкие плашки у края. */
 .hearts {
-  @include flock-glass(999px);
+  @include kg-panel(999px);
   display: inline-flex;
   align-items: center;
   gap: 0;
@@ -1706,7 +1685,7 @@ $grass: #5fae4b;
 }
 
 .chip {
-  @include flock-glass(999px);
+  @include kg-panel(999px);
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -1726,7 +1705,7 @@ $grass: #5fae4b;
 /* Всплывающие панели от левой колонки. */
 .soundPanel,
 .waiting {
-  @include flock-glass(14px);
+  @include kg-panel(14px);
   position: absolute;
   top: max(8px, env(safe-area-inset-top, 0px));
   left: calc(max(8px, env(safe-area-inset-left, 0px)) + 40px);
@@ -2023,7 +2002,8 @@ $grass: #5fae4b;
 
 /* ---------- чат ---------- */
 .chat {
-  @include flock-glass(18px);
+  @include kg-panel(18px);
+  --panel-bg: #14201a;
   position: absolute;
   left: max(10px, env(safe-area-inset-left, 0px));
   bottom: max(10px, env(safe-area-inset-bottom, 0px));
@@ -2032,10 +2012,6 @@ $grass: #5fae4b;
   max-height: min(40%, 280px);
   display: flex;
   flex-direction: column;
-  color: #fff;
-  background: rgba(20, 32, 24, 0.62);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
   /* Выше штурвала (z-index 6): открытый чат он не должен перекрывать. */
   z-index: 7;
 }

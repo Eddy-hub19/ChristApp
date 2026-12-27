@@ -1,8 +1,8 @@
-@use "../FlockMiniGame/flockGlass" as *;
+@use "kingdomButton" as *;
 
 /* Полоса здоровья сюжетного зверя: компактная стеклянная плашка в колонке HUD (под заданиями). */
 .boss {
-  @include flock-glass(12px);
+  @include kg-panel(12px);
   display: flex;
   align-items: center;
   gap: 6px;

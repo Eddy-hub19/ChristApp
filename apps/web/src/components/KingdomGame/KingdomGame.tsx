@@ -1568,6 +1568,10 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       // пока печатаем в чате, игровые горячие клавиши отключены
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      // открыто модальное окно - клавиши игре не достаются вовсе, даже если фокус остался на кнопке под ним
+      if (document.querySelector('[aria-modal="true"]')) return;
+      // фокус в окне или меню: пробел нажимает кнопку, стрелки прокручивают и двигают ползунки - овечку это не трогает
+      if ((e.code === "Space" || e.code.startsWith("Arrow")) && el?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], select')) return;
       if (e.code === "KeyE") {
         if (!e.repeat) toggleSword();
         return;
@@ -1802,7 +1806,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 <button type="button" className={styles.primary} onClick={() => { clientRef.current?.restart("ask", u.scope); if (hud.partnerOnline) setRestartUi({ step: "wait", scope: u.scope }); else close(); }}>
                   {t("restart.yes")}
                 </button>
-                <button type="button" onClick={close}>{t("restart.no")}</button>
+                <button type="button" className={styles.secondary} onClick={close}>{t("restart.no")}</button>
               </>
             ) : u.step === "ask" ? (
               <>
