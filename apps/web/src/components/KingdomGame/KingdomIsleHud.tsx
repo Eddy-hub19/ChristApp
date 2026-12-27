@@ -41,11 +41,11 @@ export default function KingdomIsleHud({ info, story, parrot, onParrot, onTask }
         </>
       ) : null}
       {/* на телефоне карточка, реплика и подсказка идут одной колонкой под заданиями и не лезут на кнопки; на широком экране каждая на своём месте */}
-      <div className={styles.stack}>
+      <div className={storm ? `${styles.stack} ${styles.stormy}` : styles.stack}>
         {!storm && info && info.goal !== null ? (
           <div className={styles.card} role="status">
             <small>{t(`interior.isle.section${info.section}`)}</small>
-            <p>{t(`interior.isle.todo${info.goal}`)}</p>
+            <p>{t(`interior.isle.${info.fight ? "fight" : "todo"}${info.goal}`)}</p>
             {info.work !== null ? <p className={styles.work}>{t("storm.work", { n: info.work })}</p> : null}
           </div>
         ) : null}

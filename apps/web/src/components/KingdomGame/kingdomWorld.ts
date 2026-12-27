@@ -743,6 +743,8 @@ export interface IsleHud {
   work: number | null;
   /** Пройденная часть перехода по морю перед штормом, % (null - не в переходе). */
   sea: number | null;
+  /** Идёт бой по волнам у точки goal: подсказка говорит о бое, а не о действии. */
+  fight: boolean;
 }
 
 export interface IsleFox {
@@ -1851,8 +1853,8 @@ export class KingdomWorld {
       return { have: d, need: 1, done: !!d };
     }
     if (g.kind === "zp") {
-      const seen = this.zones[g.zone]?.[1] ?? 0;
-      const have = g.points.filter((i) => (seen >> i) & 1 && !(this.fight?.[0] === g.zone && this.fight[1] === i)).length;
+      const seen = this.storySeen(g.zone);
+      const have = g.points.filter((i) => (seen >> i) & 1).length;
       return { have, need: g.points.length, done: have >= g.points.length };
     }
     if (g.kind === "ship") {
@@ -2661,6 +2663,17 @@ export class KingdomWorld {
     return !!z && (section === 0 || ((z[0] >> section) & 1) === 1);
   }
 
+  /** Осмотренные точки для заданий и подсказок: точка, поднявшая ещё идущий бой, не выполнена. */
+  storySeen(zone: number): number {
+    const seen = this.zones[zone]?.[1] ?? 0;
+    return this.fight?.[0] === zone ? seen & ~(1 << this.fight[1]) : seen;
+  }
+
+  /** Точка, волны которой сейчас отбивают (null - боя нет). */
+  fightPoint(zone: number): number | null {
+    return this.fight?.[0] === zone ? this.fight[1] : null;
+  }
+
   pointSeen(zone: number, point: number): boolean {
     return ((this.zones[zone]?.[1] ?? 0) >> point) & 1 ? true : false;
   }
@@ -2708,14 +2721,14 @@ export class KingdomWorld {
     if (this.storm) {
       const pos = me.deck ? [me.lv, me.lu] : null;
       const tasks = this.storm.tasks.map((t) => ({ ...t, near: !!pos && Math.hypot(pos[0] - STORM_SPOTS[t.spot][0], pos[1] - STORM_SPOTS[t.spot][1]) <= STORM_REACH }));
-      return { storm: { ...this.storm, tasks }, goal: null, section: 0, work: null, sea: null };
+      return { storm: { ...this.storm, tasks }, goal: null, section: 0, work: null, sea: null, fight: false };
     }
     const sea = this.seaProgress();
-    if (sea !== null) return { storm: null, goal: null, section: 0, work: null, sea };
+    if (sea !== null) return { storm: null, goal: null, section: 0, work: null, sea, fight: false };
     if (this.myZone !== ISLE.zone) return null;
-    const goal = isleGoal(this.chapter, this.zones[ISLE.zone]?.[1] ?? 0);
+    const goal = isleGoal(this.chapter, this.storySeen(ISLE.zone));
     if (!goal) return null;
-    return { storm: null, goal: goal.id, section: goal.section, work: this.isleWork.get(goal.id) ?? null, sea: null };
+    return { storm: null, goal: goal.id, section: goal.section, work: this.isleWork.get(goal.id) ?? null, sea: null, fight: this.fightPoint(ISLE.zone) === goal.id };
   }
 
   /** Участок зоны, где стоит своя овечка (-1 - нигде). */

@@ -254,4 +254,20 @@
       pointer-events: auto;
     }
   }
+
+  // в шторм реплика идёт под панелью шторма и поджата, чтобы не закрывать ни её, ни корабль
+  .stack.stormy {
+    top: calc(max(8px, env(safe-area-inset-top)) + 240px);
+
+    > .crew {
+      padding: 5px 9px;
+      font-size: 12px;
+      line-height: 1.3;
+
+      .crewFace {
+        width: 34px;
+        height: 35px;
+      }
+    }
+  }
 }

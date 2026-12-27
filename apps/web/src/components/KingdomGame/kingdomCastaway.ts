@@ -551,7 +551,7 @@ function guide(pt: { id: number; x: number; y: number }): Piece {
       c.stroke();
       return;
     }
-    if (isleGoal(world.chapter, world.zones?.[ISLE.zone]?.[1] ?? 0)?.id !== pt.id) return;
+    if (world.fightPoint(ISLE.zone) !== null || isleGoal(world.chapter, world.storySeen(ISLE.zone))?.id !== pt.id) return;
     const k = (now / 1100) % 1;
     c.strokeStyle = `rgba(255,211,77,${1 - k})`;
     c.lineWidth = 3 * z;
@@ -929,7 +929,7 @@ export function isleLights(world: KingdomWorld, def: InteriorDef): MineLight[] {
   for (const id of ISLE.beacons) if (sees(id)) at(id, 150, 0.9, BEACON_COLOR[id] + "33");
   if (sees(28)) at(28, 220, 0.95, "rgba(255,170,80,0.25)");
   if (world.chapter === 49 && world.zoneOpen(def.id, 8)) at(25, 150, 0.8, "rgba(255,200,120,0.16)");
-  const goal = isleGoal(world.chapter, world.zones?.[ISLE.zone]?.[1] ?? 0);
+  const goal = isleGoal(world.chapter, world.storySeen(ISLE.zone));
   if (goal) out.push({ x: goal.x, y: goal.y, r: 90, k: 0.6 });
   return out;
 }
