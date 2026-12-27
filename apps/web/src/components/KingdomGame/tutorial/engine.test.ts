@@ -3,6 +3,7 @@ import { CATEGORIES, INTRO, INTRO_ID, MENTOR_NAME, TUTORIALS } from "./catalog";
 import * as E from "./engine";
 import { EMPTY_PROGRESS, type Facts } from "./types";
 import { UI } from "./ui";
+import { mentorSpot } from "./draw";
 
 const facts = (o: Partial<Facts> = {}): Facts => ({
   chapter: 1, coop: false, partner: false, touch: false, x: 0, y: 0, hp: 10, bag: {}, carried: 0, cap: 12, stored: 0,
@@ -135,5 +136,25 @@ describe("контекстные уроки", () => {
     expect(p.seen).toEqual(expect.arrayContaining(["storage", "forge", "market"]));
     expect(E.tick(E.createEngine(p), f, PLAY).progress.active).toBeNull();
     expect(E.introPending(p)).toBe(false);
+  });
+});
+
+describe("mentorSpot", () => {
+  const me = { x: 500, y: 500 };
+  it("не залезает на постройку и держит прежнее место", () => {
+    const free = mentorSpot(me, null);
+    expect(free.slot).toBe(0);
+    const blocked = mentorSpot(me, null, [{ ...free.at, tall: true }]);
+    expect(blocked.slot).not.toBe(0);
+    expect(mentorSpot(me, null, [], blocked.slot).slot).toBe(blocked.slot);
+  });
+});
+
+describe("tester intro", () => {
+  it("в режиме тестировщика «Глава 0» не сбрасывается вне поляны", () => {
+    const s = E.createEngine({ ...EMPTY_PROGRESS, active: INTRO_ID });
+    const f = { chapter: 1 } as Facts;
+    expect(E.tick(s, f, { training: false }).progress.active).toBeNull();
+    expect(E.tick(s, f, { training: false, tester: true }).progress.active).toBe(INTRO_ID);
   });
 });

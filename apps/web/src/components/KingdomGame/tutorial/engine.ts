@@ -63,6 +63,8 @@ export interface TickOpts {
   training: boolean;
   /** Сейчас не время для новых объяснений (диалог сюжета, карта, финал). */
   busy?: boolean;
+  /** Режим тестировщика: «Главу 0» можно смотреть и в обычном королевстве. */
+  tester?: boolean;
 }
 
 export function tick(s: EngineState, f: Facts, o: TickOpts): EngineState {
@@ -75,7 +77,7 @@ export function tick(s: EngineState, f: Facts, o: TickOpts): EngineState {
   const t = tutorialById(p.active);
   if (t) {
     // учебная глава прервана (вышли с поляны): не тащим её в настоящее королевство
-    if (!o.training && t.id === INTRO_ID) return { ...s, base: null, progress: { ...p, active: null, step: 0 } };
+    if (!o.training && !o.tester && t.id === INTRO_ID) return { ...s, base: null, progress: { ...p, active: null, step: 0 } };
     if (!s.base) {
       // вход в игру или переподключение: шаг восстанавливается, отсчёт действия начинается заново
       if (!o.training && !t.unlock(f)) return { ...s, progress: { ...p, active: null, step: 0, seen: p.seen.filter((x) => x !== t.id) } };
