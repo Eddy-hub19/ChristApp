@@ -2512,6 +2512,53 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>}
           <KingdomIsleHud info={hud.isle} story={isleStory} parrot={hud.parrotOn} onParrot={parrotQuip} onTask={(id) => clientRef.current?.stormTask(id)} />
           {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : hud.boss.type === 5 ? "hud.boss.diamond" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t(hud.boss.type === 5 ? "hud.boss.crystalBarrier" : "hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
+          {screen === "world" && !soloMode && partnerOpen ? (
+            <div className={styles.waiting} onPointerDown={(e) => e.stopPropagation()}>
+              <div className={styles.waitHead}>
+                <b>
+                  {hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}
+                  {voiceSt?.partnerMic && voiceCfg.enabled ? <Mic size={13} className={`${styles.partnerMic} ${voiceSt.partnerSpeaking ? styles.partnerMicOn : ""}`} aria-label={t("voice.partnerMicOn")} /> : null}
+                </b>
+                <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerOpen(false)} aria-label={t("partner.close")}>
+                  <X size={16} />
+                </button>
+              </div>
+              {hud.partnerOnline ? null : <span>{t("hud.waitingSub")}</span>}
+              {hud.partnerOnline ? (
+                <div className={styles.inviteBtns}>
+                  {hud.neck.own ? (
+                    <button type="button" className={styles.secondary} disabled={hud.neck.on && hud.neck.cd > 0} onClick={() => (hud.neck.on ? neckBell("ring") : neckBell("wear", true))}>
+                      <Bell size={16} /> {hud.neck.on ? (hud.neck.cd > 0 ? t("signal.cooldown", { n: hud.neck.cd }) : t("signal.ring")) : t("signal.wear")}
+                    </button>
+                  ) : null}
+                  {hud.neck.own && hud.neck.on ? (
+                    <button type="button" className={styles.secondary} onClick={() => neckBell("wear", false)}>
+                      <BellOff size={16} /> {t("signal.unwear")}
+                    </button>
+                  ) : null}
+                  <button type="button" className={styles.secondary} onClick={() => neckBell("ask")}>
+                    <MessageCircleQuestion size={16} /> {t("signal.ask")}
+                  </button>
+                  {hud.neck.signal > 0 ? (
+                    <button type="button" className={styles.secondary} onClick={() => { if (worldRef.current) worldRef.current.lookUntil = performance.now() + 4000; setPartnerOpen(false); }}>
+                      <MapPin size={16} /> {t("signal.show")}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className={styles.inviteBtns}>
+                <b className={styles.code}>{roomCode}</b>
+                <button type="button" className={styles.secondary} onClick={doCopy}>
+                  {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? t("share.copied") : t("share.copy")}
+                </button>
+                {canUseWebShare() ? (
+                  <button type="button" className={styles.secondary} onClick={doShare}>
+                    <Share2 size={16} /> {t("share.share")}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <div className={styles.rightCol}>
@@ -3038,57 +3085,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         );
       })() : null}
 
-      {screen === "world" && !soloMode ? (
-        <>
-          {partnerOpen ? (
-            <div className={styles.waiting} onPointerDown={(e) => e.stopPropagation()}>
-              <div className={styles.waitHead}>
-                <b>
-                  {hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}
-                  {voiceSt?.partnerMic && voiceCfg.enabled ? <Mic size={13} className={`${styles.partnerMic} ${voiceSt.partnerSpeaking ? styles.partnerMicOn : ""}`} aria-label={t("voice.partnerMicOn")} /> : null}
-                </b>
-                <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerOpen(false)} aria-label={t("partner.close")}>
-                  <X size={16} />
-                </button>
-              </div>
-              {hud.partnerOnline ? null : <span>{t("hud.waitingSub")}</span>}
-              {hud.partnerOnline ? (
-                <div className={styles.inviteBtns}>
-                  {hud.neck.own ? (
-                    <button type="button" className={styles.secondary} disabled={hud.neck.on && hud.neck.cd > 0} onClick={() => (hud.neck.on ? neckBell("ring") : neckBell("wear", true))}>
-                      <Bell size={16} /> {hud.neck.on ? (hud.neck.cd > 0 ? t("signal.cooldown", { n: hud.neck.cd }) : t("signal.ring")) : t("signal.wear")}
-                    </button>
-                  ) : null}
-                  {hud.neck.own && hud.neck.on ? (
-                    <button type="button" className={styles.secondary} onClick={() => neckBell("wear", false)}>
-                      <BellOff size={16} /> {t("signal.unwear")}
-                    </button>
-                  ) : null}
-                  <button type="button" className={styles.secondary} onClick={() => neckBell("ask")}>
-                    <MessageCircleQuestion size={16} /> {t("signal.ask")}
-                  </button>
-                  {hud.neck.signal > 0 ? (
-                    <button type="button" className={styles.secondary} onClick={() => { if (worldRef.current) worldRef.current.lookUntil = performance.now() + 4000; setPartnerOpen(false); }}>
-                      <MapPin size={16} /> {t("signal.show")}
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-              <div className={styles.inviteBtns}>
-                <b className={styles.code}>{roomCode}</b>
-                <button type="button" className={styles.secondary} onClick={doCopy}>
-                  {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? t("share.copied") : t("share.copy")}
-                </button>
-                {canUseWebShare() ? (
-                  <button type="button" className={styles.secondary} onClick={doShare}>
-                    <Share2 size={16} /> {t("share.share")}
-                  </button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-        </>
-      ) : null}
 
       {hud.neck.signal > 0 && hud.neck.place ? (
         <div className={styles.signalChip} role="status">

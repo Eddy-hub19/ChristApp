@@ -1675,24 +1675,17 @@ $grass: #5fae4b;
   font-weight: 600;
 }
 
-/* Всплывающие панели от левой колонки. */
+/* «Ждём друга»: в средней колонке под панелью заданий, чтобы окна не накладывались. */
 .waiting {
   @include kg-panel(14px);
-  position: absolute;
-  top: max(8px, env(safe-area-inset-top, 0px));
-  left: calc(max(8px, env(safe-area-inset-left, 0px)) + 40px);
-  z-index: 4;
-  width: min(230px, calc(100% - 56px - env(safe-area-inset-left, 0px)));
+  align-self: flex-start;
+  width: min(320px, 100%);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  touch-action: auto;
-}
-
-.waiting {
-  width: min(320px, calc(100% - 56px - env(safe-area-inset-left, 0px)));
   gap: 4px;
+  pointer-events: auto;
+  touch-action: auto;
 
   span {
     font-size: 12px;
@@ -2549,10 +2542,6 @@ $grass: #5fae4b;
   color: #3ddc84;
 }
 
-.waiting {
-  left: calc(max(8px, env(safe-area-inset-left, 0px)) + 58px);
-}
-
 /* Подписи выключены в настройках лобби: остаются только значки, кнопки снова маленькие. */
 .hudTop.noLabels .hudBtn[data-label] {
   width: 34px;
@@ -2613,10 +2602,6 @@ $grass: #5fae4b;
   .hudTop .chip {
     font-size: 14px;
     padding: 5px 11px;
-  }
-
-  .waiting {
-    left: calc(max(8px, env(safe-area-inset-left, 0px)) + 76px);
   }
 }
 
