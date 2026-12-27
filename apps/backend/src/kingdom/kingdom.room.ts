@@ -905,6 +905,9 @@ export function villagersOf(sites: readonly { built: boolean; level: number }[])
   return Math.min(MAX_VILLAGERS, n);
 }
 
+/** Тянут джойстик дальше этого угла от носа - гребут назад. */
+const ROW_BACK_ANGLE = 2.4;
+
 export class KingdomRoom {
   readonly map: GameMap;
   readonly seed: number;
@@ -985,6 +988,7 @@ export class KingdomRoom {
   private navBumpAt = -1e9;
   /** Слот, которому рулевой передал штурвал, и до какого времени он держится за ним. */
   private helmFor = -1;
+  private stickRow = false;
   private helmForUntil = 0;
   exDirty = false;
   /** Время текущего блока 2+ (мс), завершённые блоки и активное время по главам. */
@@ -2382,6 +2386,13 @@ export class KingdomRoom {
     this.posDirty = true;
   }
 
+  /** Гребли от джойстика - бросил тянуть, и гребцы останавливаются (ход, заданный командой `thr`, не трогаем). */
+  private releaseOars() {
+    if (!this.stickRow) return;
+    this.stickRow = false;
+    this.nav.setThrust(0);
+  }
+
   /** Ход корабля за тик: руль от рулевого, движение, игроки на палубе едут вместе с ним. */
   private stepNav(dt: number, T: number) {
     const slot = this.nav.helm;
@@ -2389,9 +2400,19 @@ export class KingdomRoom {
     if (slot >= 0 && (!hp || !hp.online || hp.deadUntil > 0 || !this.aboard(hp))) this.releaseHelm();
     const helmsman = this.nav.helm >= 0 ? this.players[this.nav.helm] : undefined;
     if (helmsman && !this.nav.moored) {
-      const da = angDiff(helmsman.ang, this.nav.h);
-      this.nav.setRudder(helmsman.pw > 0 && T >= helmsman.stunUntil ? Math.max(-1, Math.min(1, da / 0.5)) : 0);
-    } else this.nav.setRudder(0);
+      const push = helmsman.pw > 0 && T >= helmsman.stunUntil;
+      let da = angDiff(helmsman.ang, this.nav.h);
+      // вёсла без отдельных кнопок: гребут, пока рулевой тянет; тянет за корму - задний ход, и тогда туда поворачивается корма
+      const back = push && Math.abs(da) > ROW_BACK_ANGLE;
+      const rowed = push && this.nav.setThrust(back ? -1 : 1) === 'ok';
+      if (rowed) this.stickRow = true;
+      else this.releaseOars();
+      if (rowed && back) da = -angDiff(helmsman.ang + Math.PI, this.nav.h);
+      this.nav.setRudder(push ? Math.max(-1, Math.min(1, da / 0.5)) : 0);
+    } else {
+      this.releaseOars();
+      this.nav.setRudder(0);
+    }
     // без людей на борту корабль не уходит сам: паруса убираются, ход гасится (якорь и швартовы - как оставили)
     if (!this.nav.moored && !this.players.some((p) => p.online && this.aboard(p)) && this.nav.sailWant) this.nav.setSail(false);
     if (this.helmFor >= 0 && T > this.helmForUntil) this.helmFor = -1;

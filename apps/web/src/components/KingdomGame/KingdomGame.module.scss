@@ -1840,15 +1840,6 @@ $grass: #5fae4b;
   touch-action: none;
 }
 
-.helmOff {
-  position: absolute;
-  width: 26px;
-  height: 2px;
-  border-radius: 1px;
-  background: currentColor;
-  transform: rotate(-45deg);
-}
-
 .helmTip {
   position: absolute;
   right: calc(100% + 6px);
@@ -1862,14 +1853,6 @@ $grass: #5fae4b;
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
-}
-
-/* три хода стоят в ряд: подписи над кнопками, чтобы не накрывать соседние */
-.thrustGroup .helmTip {
-  right: 50%;
-  top: auto;
-  bottom: calc(100% + 4px);
-  transform: translateX(50%);
 }
 
 .actOn {
@@ -2627,11 +2610,6 @@ $grass: #5fae4b;
     height: 30px;
     margin-bottom: 10px;
   }
-}
-
-.thrustGroup {
-  display: inline-flex;
-  gap: 4px;
 }
 
 .actPrimary {

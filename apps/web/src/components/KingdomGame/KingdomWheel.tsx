@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import styles from "./KingdomWheel.module.scss";
 
+/** Палец подтянут к оси на столько, px, - на вёслах задний ход (поворот ведёт палец по дуге и этого не задевает). */
+const PULL_BACK_PX = 36;
 /** Полный ход штурвала от нейтрали, градусов: столько нужно прокрутить, чтобы руль встал «до упора». */
 export const WHEEL_MAX_DEG = 105;
 const SPOKES = 6;
@@ -10,11 +12,13 @@ const TAU_DEG = 360;
 const wrapDeg = (d: number) => ((((d + 180) % TAU_DEG) + TAU_DEG) % TAU_DEG) - 180;
 
 interface Props {
-  /** Руль -1..1: влево/вправо. Вызывается пока палец на штурвале и при возврате в нейтраль; в конце всегда приходит 0. */
-  onSteer: (s: number) => void;
+  /** Руль -1..1: влево/вправо; `held` - палец на штурвале, `back` - палец подтянут к оси. Вызывается пока палец на штурвале и при возврате в нейтраль; в конце всегда приходит 0. */
+  onSteer: (s: number, held: boolean, back: boolean) => void;
   label: string;
   /** Стрелки-подсказка над штурвалом: только пока идёт урок управления. */
   arrows?: boolean;
+  /** Подпись над штурвалом: как грести, пока паруса убраны. */
+  hint?: string | null;
 }
 
 /**
@@ -22,10 +26,10 @@ interface Props {
  * идёт за ним; чем дальше от нейтрали, тем круче руль. Отпустили - он сам возвращается. Цикла отрисовки нет: кадры идут только
  * пока палец на штурвале (пересылка руля) и пока он возвращается в нейтраль.
  */
-export default function KingdomWheel({ onSteer, label, arrows = false }: Props) {
+export default function KingdomWheel({ onSteer, label, arrows = false, hint = null }: Props) {
   const clipRef = useRef<HTMLDivElement | null>(null);
   const discRef = useRef<HTMLDivElement | null>(null);
-  const st = useRef({ rot: 0, id: -1, last: 0, timer: 0, raf: 0 });
+  const st = useRef({ rot: 0, id: -1, last: 0, timer: 0, raf: 0, r0: 0, back: false });
   const steer = useRef(onSteer);
   steer.current = onSteer;
 
@@ -35,7 +39,7 @@ export default function KingdomWheel({ onSteer, label, arrows = false }: Props) 
     const clip = clipRef.current;
     if (clip) clip.dataset.dir = s.rot < -6 ? "l" : s.rot > 6 ? "r" : "";
   };
-  const send = () => steer.current(Math.max(-1, Math.min(1, st.current.rot / WHEEL_MAX_DEG)));
+  const send = () => steer.current(Math.max(-1, Math.min(1, st.current.rot / WHEEL_MAX_DEG)), st.current.id !== -1, st.current.back);
   const stopTimer = () => {
     window.clearInterval(st.current.timer);
     st.current.timer = 0;
@@ -55,7 +59,7 @@ export default function KingdomWheel({ onSteer, label, arrows = false }: Props) 
         s.rot = 0;
         paint();
         s.raf = 0;
-        steer.current(0);
+        steer.current(0, false, false);
         return;
       }
       paint();
@@ -64,10 +68,13 @@ export default function KingdomWheel({ onSteer, label, arrows = false }: Props) 
     };
     s.raf = requestAnimationFrame(tick);
   };
-  const angleOf = (e: React.PointerEvent) => {
+  /** Угол (градусы) и расстояние пальца от оси штурвала. */
+  const polar = (e: React.PointerEvent) => {
     const r = clipRef.current!.getBoundingClientRect();
     // центр штурвала лежит на полширины ниже верхнего края (видна его верхняя половина)
-    return (Math.atan2(e.clientY - (r.top + r.width / 2), e.clientX - (r.left + r.width / 2)) * 180) / Math.PI;
+    const x = e.clientX - (r.left + r.width / 2);
+    const y = e.clientY - (r.top + r.width / 2);
+    return { a: (Math.atan2(y, x) * 180) / Math.PI, r: Math.hypot(x, y) };
   };
 
   const down = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -76,7 +83,10 @@ export default function KingdomWheel({ onSteer, label, arrows = false }: Props) 
     e.stopPropagation();
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* синтетические события */ }
     s.id = e.pointerId;
-    s.last = angleOf(e);
+    const p = polar(e);
+    s.last = p.a;
+    s.r0 = p.r;
+    s.back = false;
     stopReturn();
     stopTimer();
     // курс рулевого зависит от текущего курса корабля, поэтому ввод обновляем и пока палец стоит на месте
@@ -86,16 +96,20 @@ export default function KingdomWheel({ onSteer, label, arrows = false }: Props) 
   const move = (e: React.PointerEvent<HTMLDivElement>) => {
     const s = st.current;
     if (e.pointerId !== s.id) return;
-    const a = angleOf(e);
-    s.rot = Math.max(-WHEEL_MAX_DEG, Math.min(WHEEL_MAX_DEG, s.rot + wrapDeg(a - s.last)));
-    s.last = a;
+    const p = polar(e);
+    s.back = s.r0 - p.r > PULL_BACK_PX;
+    // у оси угол прыгает: пока тянут назад, руль не крутим
+    if (!s.back) s.rot = Math.max(-WHEEL_MAX_DEG, Math.min(WHEEL_MAX_DEG, s.rot + wrapDeg(p.a - s.last)));
+    s.last = p.a;
     paint();
   };
   const up = (e: React.PointerEvent<HTMLDivElement>) => {
     const s = st.current;
     if (e.pointerId !== s.id) return;
     s.id = -1;
+    s.back = false;
     stopTimer();
+    send();
     springBack();
   };
 
@@ -105,7 +119,7 @@ export default function KingdomWheel({ onSteer, label, arrows = false }: Props) 
       stopTimer();
       stopReturn();
       s.id = -1;
-      steer.current(0);
+      steer.current(0, false, false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -124,6 +138,7 @@ export default function KingdomWheel({ onSteer, label, arrows = false }: Props) 
           </g>
         </svg>
       ) : null}
+      {hint ? <div className={styles.hint}>{hint}</div> : null}
       <div ref={clipRef} className={styles.clip} role="slider" aria-label={label} aria-valuemin={-1} aria-valuemax={1} aria-valuenow={0} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <div ref={discRef} className={styles.disc}>
           <Wheel />

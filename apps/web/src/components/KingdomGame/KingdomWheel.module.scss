@@ -40,6 +40,21 @@ $size: var(--wheel);
   }
 }
 
+.hint {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 4px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: rgba(16, 26, 34, 0.8);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  pointer-events: none;
+}
+
 .clip {
   position: relative;
   width: 100%;

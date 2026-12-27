@@ -666,6 +666,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const joyRef = useRef<{ id: number; bx: number; by: number } | null>(null);
   /** Штурвал на экране: обычный джойстик отключён. */
   const wheelOnRef = useRef(false);
+  const rowingRef = useRef(false);
   const toastId = useRef(0);
   const roomCodeRef = useRef("");
   const autoJoined = useRef(false);
@@ -1504,12 +1505,14 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   }, []);
 
   /** Штурвал: руль -1..1 превращается в «курс чуть левее/правее текущего» (сервер ведёт корабль к направлению ввода: руль = разность / 0.5 рад). */
-  const onSteer = useCallback((s: number) => {
+  const onSteer = useCallback((s: number, held: boolean, back: boolean) => {
     const w = worldRef.current;
     const c = clientRef.current;
     if (!w || !c) return;
-    const pw = Math.abs(s) > 0.02 ? 1 : 0;
-    const ang = pw ? w.navNow.h + s * 0.5 : w.inputAng;
+    // паруса убраны: гребут, пока держат штурвал (палец вниз - назад, для этого «курс» уходит за корму)
+    const rowing = rowingRef.current;
+    const pw = (rowing ? held : Math.abs(s) > 0.02) ? 1 : 0;
+    const ang = !pw ? w.inputAng : rowing && back ? w.navNow.h + Math.PI - s * 0.5 : w.navNow.h + s * 0.5;
     w.setInput(ang, pw);
     c.sendInput(ang, pw);
   }, []);
@@ -2273,6 +2276,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0) || (henOpen && hud.henNear) || (stash !== null && panelSite === null);
   const wheelOn = !!hud.ship && hud.ship.helming && !hud.ship.moored && !hud.ship.docking;
   wheelOnRef.current = wheelOn;
+  rowingRef.current = !!hud.ship?.rowing;
   // первое прохождение уроков управления кораблём: стрелки у штурвала и подписи кнопок
   const helmLesson = !!tut.view && !tut.view.replay && ["helm", "sails", "manoeuvre", "mooring"].includes(tut.view.tutorial.id);
   const world = (
@@ -2282,7 +2286,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       <div ref={joyBaseRef} className={styles.joyBase} style={{ display: "none" }} aria-hidden>
         <div ref={joyKnobRef} className={styles.joyKnob} />
       </div>
-      {wheelOn ? <KingdomWheel onSteer={onSteer} label={t("ship.helm")} arrows={helmLesson} /> : null}
+      {wheelOn ? <KingdomWheel onSteer={onSteer} label={t("ship.helm")} arrows={helmLesson} hint={hud.ship?.rowing ? t("ship.thrust.hint") : null} /> : null}
 
       <div className={styles.hudTop}>
         <div className={styles.leftCol}>

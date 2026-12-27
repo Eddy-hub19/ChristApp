@@ -6096,10 +6096,7 @@
       "cancelDock": "Cancel mooring",
       "cancelCast": "Cancel departure",
       "thrust": {
-        "title": "Slow ahead on oars",
-        "back": "Astern",
-        "stop": "Stop",
-        "fwd": "Ahead"
+        "hint": "Hold to row, pull to hub to back"
       }
     },
     "voyage": {
