@@ -1703,7 +1703,6 @@ $grass: #5fae4b;
 }
 
 /* Всплывающие панели от левой колонки. */
-.soundPanel,
 .waiting {
   @include kg-panel(14px);
   position: absolute;
@@ -1716,13 +1715,6 @@ $grass: #5fae4b;
   flex-direction: column;
   gap: 8px;
   touch-action: auto;
-}
-
-/* Настройки поверх игры не должны просвечивать. */
-.soundPanel {
-  background: #14283d;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 .waiting {
@@ -2497,11 +2489,6 @@ $grass: #5fae4b;
   }
 }
 
-.bugBtn {
-  gap: 4px;
-  font-weight: 700;
-}
-
 /* Красный счётчик непрочитанных уведомлений рядом с настройками и разделом «Тестирование». */
 .redDot {
   position: absolute;
@@ -2659,7 +2646,6 @@ $grass: #5fae4b;
     padding: 5px 11px;
   }
 
-  .soundPanel,
   .waiting {
     left: calc(max(8px, env(safe-area-inset-left, 0px)) + 76px);
   }

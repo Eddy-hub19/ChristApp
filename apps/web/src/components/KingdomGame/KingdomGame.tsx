@@ -42,6 +42,8 @@ import { CAMP, CHAPTERS, DIALOGS, INTERIORS, ISLE, STORE_BUILT, FRUIT_HEAL, MEDI
 import { KingdomRenderer } from "./kingdomRender";
 import KingdomBugReport from "./KingdomBugReport";
 import KingdomBugList from "./KingdomBugList";
+import KingdomLobbySettings from "./KingdomLobbySettings";
+import KingdomSoundPanel from "./KingdomSoundPanel";
 import { fetchMyBugs } from "./kingdomBugs";
 import { usePresenceSocket } from "@/components/PresenceSocket/PresenceSocket";
 import { captureCanvas, readTester, storeTester } from "./kingdomBugs";
@@ -355,6 +357,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [hud, setHud] = useState<Hud>(HUD0);
   const [mix, setMix] = useState<SoundSettings>(() => ({ master: 0.85, ambient: 0.6, effects: 1, spatial: true, muted: false, chat: true, parrot: true }));
   const [soundOpen, setSoundOpen] = useState(false);
+  const [lobbySettings, setLobbySettings] = useState(false);
   const [bugList, setBugList] = useState(false);
   /** Непрочитанные уведомления об исправленных багах: один запрос при открытии игры, без опроса. */
   const [bugUnread, setBugUnread] = useState(0);
@@ -2206,27 +2209,33 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>
 
           <div className={styles.lobbyLinks}>
-            {testState.tester ? (
-              <button type="button" className={styles.linkBtn} onClick={() => { reloadTester(); setTestLobby(true); }}>
-                <FlaskConical size={16} /> {t("tester.title")}
-              </button>
-            ) : null}
             <button type="button" className={styles.linkBtn} onClick={openChapters}>
               <BookOpen size={16} /> {t("chapters.open")}
             </button>
             <button type="button" className={styles.linkBtn} onClick={() => guideRef.current?.showModal()}>
               <CircleHelp size={16} /> {t("guide.title")}
             </button>
-            <button type="button" className={styles.linkBtn} aria-expanded={soundOpen} onClick={() => setSoundOpen(v => !v)}><Settings size={16} /> {t("sound.settings")}{bugUnread > 0 ? <i className={styles.redDot} aria-label={t("bugs.unread", { n: bugUnread })}>{Math.min(9, bugUnread)}</i> : null}</button>
+            <button type="button" className={styles.linkBtn} aria-expanded={lobbySettings} onClick={() => setLobbySettings(v => !v)}><Settings size={16} /> {t("sound.settings")}{testState.tester && bugUnread > 0 ? <i className={styles.redDot} aria-label={t("bugs.unread", { n: bugUnread })}>{Math.min(9, bugUnread)}</i> : null}</button>
           </div>
-          {soundOpen ? <div className={styles.lobbySettings}>
-            <label className={styles.soundRow}><span>{t("graphics.title")}</span><select value={graphics} onChange={e => changeGraphics(e.target.value as GraphicsMode)}>{(["auto", "high", "balanced", "saver"] as const).map(mode => <option key={mode} value={mode}>{t(`graphics.${mode}`)}</option>)}</select></label>
-            <label className={styles.soundRow}><span>{t("bugs.tester")}</span><input type="checkbox" checked={tester} onChange={e => changeTester(e.target.checked)} /></label>
-          <button type="button" className={styles.soundSwitch} onClick={() => setBugList(true)}>
-            <span>{t("bugs.testing")}</span>
-            {bugUnread > 0 ? <i className={styles.redDot} aria-label={t("bugs.unread", { n: bugUnread })}>{Math.min(9, bugUnread)}</i> : <b>{t("bugs.mine")}</b>}
-          </button>
-          </div> : null}
+          {lobbySettings ? (
+            <KingdomLobbySettings
+              mix={mix}
+              onMix={(change) => { unlockSound(); changeMix(change); }}
+              voice={voiceCfg}
+              onVoice={changeVoice}
+              graphics={graphics}
+              onGraphics={changeGraphics}
+              hints={tut.progress.hints}
+              hintsLabel={TUT.hints[lang]}
+              onHints={tut.setHints}
+              canTest={testState.tester}
+              tester={tester}
+              onTester={changeTester}
+              onTestLobby={() => { reloadTester(); setTestLobby(true); }}
+              onBugs={() => setBugList(true)}
+              bugUnread={bugUnread}
+            />
+          ) : null}
         </div>
       </div>
 
@@ -2323,21 +2332,23 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <button type="button" className={styles.hudBtn} onClick={leave} data-label={t("hud.short.exit")} aria-label={t("leave")}>
             <X size={18} />
           </button>
-          <button
-            type="button"
-            className={styles.hudBtn}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => {
-              unlockSound();
-              setSoundOpen((v) => !v);
-            }}
-            aria-expanded={soundOpen}
-            data-label={t("hud.short.sound")} aria-label={t("sound.settings")}
-            title={t("sound.settings")}
-          >
-            {sound && mix.master > 0 ? <Volume2 size={17} /> : <VolumeX size={17} />}
-            {bugUnread > 0 ? <i className={styles.redDot} aria-hidden>{Math.min(9, bugUnread)}</i> : null}
-          </button>
+          <div className={styles.restWrap}>
+            <button
+              type="button"
+              className={styles.hudBtn}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => {
+                unlockSound();
+                setSoundOpen((v) => !v);
+              }}
+              aria-expanded={soundOpen}
+              data-label={t("hud.short.sound")} aria-label={t("sound.settings")}
+              title={t("sound.settings")}
+            >
+              {sound && mix.master > 0 ? <Volume2 size={17} /> : <VolumeX size={17} />}
+            </button>
+            {soundOpen ? <KingdomSoundPanel mix={mix} onChange={changeMix} onClose={() => setSoundOpen(false)} /> : null}
+          </div>
           <button
             type="button"
             className={`${styles.hudBtn} ${hud.auto ? "" : styles.autoOff}`}
@@ -2546,9 +2557,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           {training ? null : <button type="button" data-tut="book" className={styles.hudBtn} onClick={openChapters} data-label={t("hud.short.book")} aria-label={t("chapters.open")}>
             <BookOpen size={17} />
           </button>}
-          {tester || testMode ? (
-            <button type="button" className={`${styles.chip} ${styles.chipBtn} ${styles.bugBtn}`} onClick={openBug} aria-label={t("bugs.button")}>
-              <Bug size={13} aria-hidden /> {t("bugs.button")}
+          {(tester && testState.tester) || testMode ? (
+            <button type="button" className={styles.hudBtn} onClick={openBug} data-label={t("bugs.button")} aria-label={t("bugs.button")}>
+              <Bug size={17} aria-hidden />
             </button>
           ) : null}
         </div>
@@ -2557,75 +2568,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} /> : null}
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
-      {soundOpen ? (
-        <div className={styles.soundPanel} onPointerDown={(e) => e.stopPropagation()}>
-          <label className={styles.soundRow}><span>{t("bugs.tester")}</span><input type="checkbox" checked={tester} onChange={e => changeTester(e.target.checked)} /></label>
-          <button type="button" className={styles.soundSwitch} onClick={() => setBugList(true)}>
-            <span>{t("bugs.testing")}</span>
-            {bugUnread > 0 ? <i className={styles.redDot} aria-label={t("bugs.unread", { n: bugUnread })}>{Math.min(9, bugUnread)}</i> : <b>{t("bugs.mine")}</b>}
-          </button>
-          <button type="button" className={styles.soundSwitch} role="switch" aria-checked={tut.progress.hints} onClick={() => tut.setHints(!tut.progress.hints)}>
-            <span>{TUT.hints[lang]}</span>
-            <b>{tut.progress.hints ? t("sound.on3") : t("sound.off3")}</b>
-          </button>
-          {(["master", "ambient", "effects"] as const).map((k) => (
-            <label key={k} className={styles.soundRow}>
-              <span>{t(`sound.${k}`)}</span>
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={Math.round(mix[k] * 100)}
-                disabled={!sound}
-                onChange={(e) => changeMix({ [k]: Number(e.target.value) / 100 })}
-                onPointerUp={() => k === "effects" && playSfx("fruit")}
-              />
-            </label>
-          ))}
-          <button type="button" className={styles.soundSwitch} role="switch" aria-checked={mix.spatial} disabled={!sound} onClick={() => changeMix({ spatial: !mix.spatial })}>
-            <span>{t("sound.spatial")}</span>
-            <b>{mix.spatial ? t("sound.on3") : t("sound.off3")}</b>
-          </button>
-          <button type="button" className={styles.soundSwitch} role="switch" aria-checked={mix.parrot} disabled={!sound} onClick={() => { hushParrot(); changeMix({ parrot: !mix.parrot }); }}>
-            <span>{t("parrot.voiceSetting")}</span>
-            <b>{mix.parrot ? t("sound.on3") : t("sound.off3")}</b>
-          </button>
-          <button type="button" className={styles.soundSwitch} role="switch" aria-checked={mix.chat} disabled={!sound} onClick={() => changeMix({ chat: !mix.chat })}>
-            <span>{t("sound.chat")}</span>
-            <b>{mix.chat ? t("sound.on3") : t("sound.off3")}</b>
-          </button>
-          <button
-            type="button"
-            className={styles.soundSwitch}
-            role="switch"
-            aria-checked={!sound}
-            onClick={() => {
-              changeMix({ muted: sound });
-              unlockSound();
-            }}
-          >
-            <span>{t("sound.muteAll")}</span>
-            <b>{sound ? t("sound.off3") : t("sound.on3")}</b>
-          </button>
-          {!soloMode && voiceSt?.supported ? (
-            <>
-              <label className={styles.soundRow}>
-                <span>{t("voice.settings.volume")}</span>
-                <input type="range" min={0} max={100} value={Math.round(voiceCfg.volume * 100)} disabled={!voiceCfg.enabled} onChange={(e) => changeVoice({ volume: Number(e.target.value) / 100 })} />
-              </label>
-              <button type="button" className={styles.soundSwitch} role="switch" aria-checked={voiceCfg.mutePartner} disabled={!voiceCfg.enabled} onClick={() => changeVoice({ mutePartner: !voiceCfg.mutePartner })}>
-                <span>{t("voice.settings.mutePartner")}</span>
-                <b>{voiceCfg.mutePartner ? t("sound.on3") : t("sound.off3")}</b>
-              </button>
-              <button type="button" className={styles.soundSwitch} role="switch" aria-checked={!voiceCfg.enabled} onClick={() => changeVoice({ enabled: !voiceCfg.enabled })}>
-                <span>{t("voice.settings.disable")}</span>
-                <b>{voiceCfg.enabled ? t("sound.off3") : t("sound.on3")}</b>
-              </button>
-            </>
-          ) : null}
-        </div>
-      ) : null}
-
       {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}
       {hud.finale ? <KingdomFinale getWorld={getWorld} t={t} /> : null}
       {exOpen && hud.chapter >= 31 ? <KingdomExpedition getWorld={getWorld} onAct={onExpAct} onClose={closeExp} onOpenMap={() => { closeExp(); openChapters(); }} onRestart={(scope) => setRestartUi({ step: "confirm", scope })} /> : null}
@@ -3224,7 +3166,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <div>{inscription.text}</div>
         </div>
       ) : null}
-      {bugList ? <KingdomBugList onClose={() => setBugList(false)} onUnread={setBugUnread} tick={bugTick} /> : null}
       {testMode && screen === "world" ? <KingdomTesterPanel getClient={getClient} getWorld={getWorld} skins={skins} /> : null}
       {bug ? <KingdomBugReport shot={bug.shot} code={roomCodeRef.current} onClose={() => setBug(null)} onSent={() => { setBug(null); say(t("bugs.sent")); }} /> : null}
       {toast ? (
