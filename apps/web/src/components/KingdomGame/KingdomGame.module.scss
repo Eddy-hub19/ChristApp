@@ -2532,10 +2532,13 @@ $grass: #5fae4b;
   gap: 2px;
 }
 
-.hudTop .hudBtn[data-label] > .partnerDot {
-  position: absolute;
-  top: 4px;
-  right: 4px;
+// точке в маленькой кнопке места нет: напарника в сети показывает зелёный счётчик
+.hudTop .hudBtn > .partnerDot {
+  display: none;
+}
+
+.hudTop .hudBtn:has(> .partnerDotOn) .partnerIn b {
+  color: #3ddc84;
 }
 
 .waiting {
