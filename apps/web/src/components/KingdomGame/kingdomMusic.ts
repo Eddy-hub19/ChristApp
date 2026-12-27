@@ -2,7 +2,7 @@
  * Гитара и флейта: мелодии синтезируются на лету в общем аудиодвижке (канал эффектов), по сети идёт только номер
  * мелодии и время начала. Все партии в одном темпе (100 уд/мин), тональности и длине цикла (8 тактов).
  */
-import { ACT, MUSIC } from "./kingdomFun";
+import { ACT, CARPET, MUSIC, SWING_SIT } from "./kingdomFun";
 import { interiorAt } from "./kingdomMap";
 import { soundSettings, synthBus } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
@@ -27,6 +27,36 @@ interface Voice {
 
 export class KingdomMusic {
   private voices = new Map<number, Voice>();
+  private creaks = new Map<number, number>();
+  private warned = false;
+
+  /** Скрип дерева и верёвки на крайних точках качелей и сигнал перед посадкой ковра. */
+  private extras(w: KingdomWorld, now: number) {
+    const me = w.me;
+    if (!me) return;
+    for (const p of w.players) {
+      if (!p || p.sit > -SWING_SIT || p.swingStart === undefined) continue;
+      const half = Math.floor((now - p.swingStart) / 900);
+      if (this.creaks.get(p.slot) === half) continue;
+      this.creaks.set(p.slot, half);
+      const d = Math.hypot(p.x - me.x, p.y - me.y);
+      if (d < 500) this.blip(170 + (half & 1) * 40, 0.22, 0.07 * (1 - d / 500) * (0.5 + (p.amp ?? 1) / 4), "sawtooth", p.x - me.x - (p.y - me.y));
+    }
+    const c = w.carpet;
+    const soon = !!c && c.phase === 3 && (c.owner === w.you || c.guest === w.you) && c.left - (now - c.at) <= CARPET.warnMs;
+    if (soon && !this.warned) this.blip(660, 0.7, 0.1, "sine", 0);
+    this.warned = soon;
+  }
+
+  private blip(freq: number, len: number, peak: number, type: OscillatorType, dx: number) {
+    const bus = synthBus("effects");
+    if (!bus) return;
+    const pan = bus.c.createStereoPanner();
+    pan.pan.value = soundSettings().spatial ? Math.max(-1, Math.min(1, dx / 600)) : 0;
+    pan.connect(bus.out);
+    this.tone(bus.c, pan, freq, bus.c.currentTime, len, peak, type, 0.03);
+    window.setTimeout(() => pan.disconnect(), len * 1000 + 200);
+  }
 
   private drop(slot: number) {
     const v = this.voices.get(slot);
@@ -40,6 +70,7 @@ export class KingdomMusic {
 
   update(w: KingdomWorld, now: number) {
     const bus = synthBus("effects");
+    this.extras(w, now);
     const me = w.me;
     for (const p of w.players) {
       if (!p) continue;
