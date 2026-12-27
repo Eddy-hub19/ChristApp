@@ -33,7 +33,7 @@ export default function KingdomHelmBar({ ship, t, onShip, onPass, labels = false
   };
   useEffect(() => () => window.clearTimeout(hold.current.timer), []);
 
-  const btn = (key: string, icon: ReactNode, label: string, op: string, arg?: number, extra = "", pressed?: boolean) => {
+  const btn = (key: string, icon: ReactNode, label: string, op: string, arg?: number, pressed?: boolean) => {
     const act = () => {
       onShip(op, arg);
       if (op === "pass") onPass?.();
@@ -43,7 +43,7 @@ export default function KingdomHelmBar({ ship, t, onShip, onPass, labels = false
         {labels || tip === key ? <span className={styles.helmTip} aria-hidden>{label}</span> : null}
         <button
           type="button"
-          className={`${styles.act} ${styles.helmBtn} ${extra}`}
+          className={styles.helmBtn}
           aria-label={label}
           aria-pressed={pressed}
           onContextMenu={(e) => e.preventDefault()}
@@ -80,14 +80,14 @@ export default function KingdomHelmBar({ ship, t, onShip, onPass, labels = false
       {ship.helming ? (
         <>
           {/* подпись - действие, подсветка - состояние: якорь отдан / паруса стоят */}
-          {moving ? btn("anchor", <AnchorIcon />, t(ship.anchor ? "ship.anchorUp" : "ship.anchorDown"), "anchor", ship.anchor ? 0 : 1, ship.anchor ? styles.actOn : "", ship.anchor) : null}
-          {moving ? btn("sail", <SailIcon up={ship.sail} />, t(ship.sail ? "ship.sailDown" : "ship.sailUp"), "sail", ship.sail ? 0 : 1, ship.sail ? styles.actOn : "", ship.sail) : null}
+          {moving ? btn("anchor", <AnchorIcon />, t(ship.anchor ? "ship.anchorUp" : "ship.anchorDown"), "anchor", ship.anchor ? 0 : 1, ship.anchor) : null}
+          {moving ? btn("sail", <SailIcon up={ship.sail} />, t(ship.sail ? "ship.sailDown" : "ship.sailUp"), "sail", ship.sail ? 0 : 1, ship.sail) : null}
           {ship.docking || (ship.moored && ship.phase === 3)
             ? btn("cdock", <CancelIcon />, t(ship.moored || ship.phase === 3 ? "ship.cancelCast" : "ship.cancelDock"), "cdock")
             : ship.moored
-              ? [btn("cast", <CastOffIcon />, t("ship.cast"), "cast", undefined, styles.actPrimary), btn(ship.gw ? "gwUp" : "gwDown", <GangwayIcon raise={ship.gw} />, t(ship.gw ? "ship.gwUp" : "ship.gwDown"), "gw", ship.gw ? 0 : 1)]
+              ? [btn("cast", <CastOffIcon />, t("ship.cast"), "cast"), btn(ship.gw ? "gwUp" : "gwDown", <GangwayIcon raise={ship.gw} />, t(ship.gw ? "ship.gwUp" : "ship.gwDown"), "gw", ship.gw ? 0 : 1)]
               : ship.canDock
-                ? btn("dock", <DockIcon />, t("ship.dock"), "dock", undefined, styles.actPrimary)
+                ? btn("dock", <DockIcon />, t("ship.dock"), "dock")
                 : null}
           {ship.partner ? btn("pass", <PassIcon />, t("ship.pass"), "pass") : null}
           {btn("unhelm", <LeaveIcon />, t("ship.leave"), "unhelm")}

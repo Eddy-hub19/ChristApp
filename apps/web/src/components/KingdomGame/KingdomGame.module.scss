@@ -1816,7 +1816,7 @@ $grass: #5fae4b;
   }
 }
 
-/* управление кораблём: узкий столбик значков 44×44, подписи всплывают слева и не расширяют столбик */
+/* управление кораблём: узкий столбик значков 48×48, подписи всплывают слева и не расширяют столбик */
 .helmCol {
   display: flex;
   flex-direction: column;
@@ -1824,20 +1824,42 @@ $grass: #5fae4b;
   gap: 6px;
 }
 
+/* «за штурвалом такой-то»: значок в плашке меньше кнопочного */
+.helmCol .actInfo {
+  --helm-tile: 30px;
+}
+
 .helmItem {
   position: relative;
   display: inline-flex;
 }
 
+/* сама кнопка без рамки и фона: их рисует плитка значка */
 .helmBtn {
-  justify-content: center;
-  width: 44px;
-  height: 44px;
+  display: inline-flex;
+  width: 48px;
+  height: 48px;
   padding: 0;
+  border: 0;
+  border-radius: 15px;
+  background: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  transition: transform 0.08s ease-out;
+  -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   touch-action: none;
+}
+
+.helmBtn:active {
+  transform: scale(0.95);
+}
+
+/* включено: якорь отдан / паруса стоят */
+.helmBtn[aria-pressed="true"] {
+  box-shadow: 0 0 0 2.5px #fff, 0 0 12px rgba(160, 220, 255, 0.8);
 }
 
 .helmTip {

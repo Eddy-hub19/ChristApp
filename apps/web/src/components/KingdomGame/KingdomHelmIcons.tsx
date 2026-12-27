@@ -1,118 +1,123 @@
-/** Цветные значки управления кораблём: каждое действие узнаётся по картинке и цвету, а не по подписи. */
+/**
+ * Значки управления кораблём: объёмные плитки. Якорь, паруса, причал и «отпустить штурвал» - готовые картинки
+ * (`public/kingdom/helm`), остальные дорисованы на такой же пустой плитке.
+ */
 import type { ReactNode } from "react";
+import styles from "./KingdomHelmIcons.module.scss";
 
-const Icon = ({ children }: { children: ReactNode }) => (
-  <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden focusable="false">
-    {children}
-  </svg>
-);
+const src = (name: string) => `/kingdom/helm/${name}.webp`;
 
-const WOOD = "#b9773a";
-const WOOD_DARK = "#7a4a1f";
-const STEEL = "#c9d3dc";
-const WATER = "#4fb3f6";
-const GOLD = "#ffcc48";
-const GREEN = "#5fd36a";
-const RED = "#ff6257";
-
-const waves = <path d="M3 27q3-3 6.5 0t6.5 0t6.5 0t6.5 0" fill="none" stroke={WATER} strokeWidth="2.6" strokeLinecap="round" />;
+/* eslint-disable @next/next/no-img-element */
+function Tile({ name, children }: { name: string; children?: ReactNode }) {
+  return (
+    <span className={styles.tile} aria-hidden>
+      <img src={src(name)} alt="" draggable={false} width={48} height={48} />
+      {children ? (
+        <svg viewBox="0 0 100 100" focusable="false">
+          <defs>
+            <linearGradient id="hiGold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#ffd257" />
+              <stop offset="1" stopColor="#d97a12" />
+            </linearGradient>
+            <linearGradient id="hiWood" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#d18a45" />
+              <stop offset="1" stopColor="#7d4417" />
+            </linearGradient>
+            <linearGradient id="hiCloth" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#fff8e8" />
+              <stop offset="1" stopColor="#d9c9a8" />
+            </linearGradient>
+            <linearGradient id="hiRed" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#ff6a58" />
+              <stop offset="1" stopColor="#c81f14" />
+            </linearGradient>
+            <linearGradient id="hiGreen" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#7fe04a" />
+              <stop offset="1" stopColor="#238a1c" />
+            </linearGradient>
+            <linearGradient id="hiBlue" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#4fd0ff" />
+              <stop offset="1" stopColor="#0d7fd0" />
+            </linearGradient>
+          </defs>
+          {children}
+        </svg>
+      ) : null}
+    </span>
+  );
+}
 
 const wheel = (cx: number, cy: number, r: number) => (
-  <g stroke={WOOD} strokeWidth="2.4" strokeLinecap="round" fill="none">
-    {[0, 45, 90, 135].map((a) => {
-      const x = Math.cos((a * Math.PI) / 180) * (r + 3.5);
-      const y = Math.sin((a * Math.PI) / 180) * (r + 3.5);
-      return <path key={a} d={`M${cx - x} ${cy - y}L${cx + x} ${cy + y}`} />;
-    })}
-    <circle cx={cx} cy={cy} r={r} strokeWidth="3" />
-    <circle cx={cx} cy={cy} r="2.6" fill={GOLD} stroke={WOOD_DARK} strokeWidth="1.2" />
+  <g transform={`translate(${cx} ${cy})`}>
+    {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+      <g key={a} transform={`rotate(${a})`}>
+        <rect x={-r * 0.09} y={-r * 1.42} width={r * 0.18} height={r * 1.42} rx={r * 0.08} fill="url(#hiGold)" />
+        <circle cy={-r * 1.42} r={r * 0.17} fill="url(#hiGold)" />
+      </g>
+    ))}
+    <circle r={r} fill="none" stroke="url(#hiGold)" strokeWidth={r * 0.34} />
+    <circle r={r * 0.34} fill="url(#hiGold)" stroke="#8a4a08" strokeWidth={r * 0.07} />
+    <circle cx={-r * 0.08} cy={-r * 0.08} r={r * 0.09} fill="#fff0b0" />
   </g>
 );
 
-export const WheelIcon = () => <Icon>{wheel(16, 16, 9.5)}</Icon>;
-
-export const AnchorIcon = () => (
-  <Icon>
-    <g fill="none" stroke={STEEL} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="16" cy="6" r="3" stroke={GOLD} />
-      <path d="M16 9v15M11 13h10M6 18q1 8 10 8t10-8M6 18l-2 3M6 18l3 2M26 18l2 3M26 18l-3 2" />
-    </g>
-  </Icon>
+export const WheelIcon = () => (
+  <Tile name="blank">{wheel(50, 50, 20)}</Tile>
 );
 
-/** `up` - паруса стоят: надутый парус; иначе свёрнутый на рее. */
-export const SailIcon = ({ up }: { up: boolean }) => (
-  <Icon>
-    <path d="M16 3v20" stroke={WOOD_DARK} strokeWidth="2.4" strokeLinecap="round" />
-    {up ? (
-      <>
-        <path d="M17.5 4q11 7 9 17h-9z" fill="#fff8e6" />
-        <path d="M17.5 11.5q8 3 9.3 5h-9.3z" fill={RED} />
-        <path d="M14.5 7q-8 6-8.5 14h8.5z" fill="#e9e2cc" />
-      </>
-    ) : (
-      <>
-        <rect x="6" y="6" width="20" height="5.5" rx="2.7" fill="#fff8e6" />
-        <path d="M10 6v5.5M16 6v5.5M22 6v5.5" stroke={RED} strokeWidth="1.8" />
-      </>
-    )}
-    <path d="M4 23h24l-4 6H9z" fill={WOOD} />
-  </Icon>
-);
+export const AnchorIcon = () => <Tile name="anchor" />;
+
+/** `up` - паруса стоят: картинка с надутым парусом; иначе свёрнутый на рее. */
+export const SailIcon = ({ up }: { up: boolean }) =>
+  up ? (
+    <Tile name="sail" />
+  ) : (
+    <Tile name="blank">
+      <rect x="47" y="19" width="6" height="48" rx="3" fill="url(#hiWood)" />
+      <rect x="23" y="29" width="54" height="15" rx="7.5" fill="url(#hiCloth)" />
+      <path d="M35 29.5v14M50 29.5v14M65 29.5v14" stroke="url(#hiRed)" strokeWidth="4" strokeLinecap="round" />
+      <path d="M22 65h56q-3 14-15 14H37q-12 0-15-14z" fill="url(#hiWood)" />
+      <path d="M27 71h46" stroke="#f0b070" strokeOpacity=".55" strokeWidth="2" strokeLinecap="round" />
+    </Tile>
+  );
 
 /** Отдать швартовы: канат снимается с тумбы и уходит прочь. */
 export const CastOffIcon = () => (
-  <Icon>
-    <path d="M6 28V16a4 4 0 0 1 8 0v12z" fill={WOOD} />
-    <rect x="4" y="12" width="12" height="4" rx="2" fill={WOOD_DARK} />
-    <path d="M14 21q6 4 8-2t6-8" fill="none" stroke={GOLD} strokeWidth="2.8" strokeLinecap="round" />
-    <path d="M21 9h8v8z" fill={GREEN} />
-  </Icon>
+  <Tile name="blank-gold">
+    <path d="M27 76V45h20v31z" fill="url(#hiWood)" />
+    <rect x="21" y="35" width="32" height="12" rx="6" fill="url(#hiWood)" />
+    <rect x="21" y="72" width="32" height="8" rx="4" fill="url(#hiWood)" />
+    <path d="M44 58q16 16 23 0t2-22" fill="none" stroke="url(#hiGold)" strokeWidth="7" strokeLinecap="round" />
+    <path d="M70 18L83 39H56z" fill="url(#hiGreen)" />
+  </Tile>
 );
 
 /** Трап: мостки и стрелка - поднять или опустить. */
 export const GangwayIcon = ({ raise }: { raise: boolean }) => (
-  <Icon>
-    <path d="M3 24L19 12l5 5L8 29z" fill={WOOD} />
-    <path d="M8 21l5 5M12 18l5 5M16 15l5 5" stroke={WOOD_DARK} strokeWidth="1.6" />
-    <g fill={raise ? GOLD : GREEN}>{raise ? <path d="M25 2l6 8h-3.5v6h-5v-6H19z" /> : <path d="M25 17l-6-8h3.5V3h5v6H31z" />}</g>
-  </Icon>
+  <Tile name="blank">
+    <path d="M19 66L59 42l12 12-40 24z" fill="url(#hiWood)" />
+    <path d="M30 60l11 12M41 53l11 12M52 46l11 12" stroke="#5a2f0d" strokeWidth="3.5" strokeLinecap="round" />
+    {raise ? <path d="M67 17l17 20h-10v14H60V37H50z" fill="url(#hiGold)" /> : <path d="M67 51L50 31h10V17h14v14h10z" fill="url(#hiGreen)" />}
+  </Tile>
 );
 
-/** Причалить: метка на досках пирса. */
-export const DockIcon = () => (
-  <Icon>
-    <path d="M16 2a8.5 8.5 0 0 1 8.5 8.5c0 6-8.5 12.5-8.5 12.5S7.5 16.5 7.5 10.5A8.5 8.5 0 0 1 16 2z" fill={GREEN} />
-    <path d="M12 10.5l3 3 5.5-6" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-    <rect x="4" y="25" width="24" height="4" rx="1.5" fill={WOOD} />
-    <path d="M8 29v2M24 29v2" stroke={WOOD_DARK} strokeWidth="3" />
-    {waves}
-  </Icon>
-);
+export const DockIcon = () => <Tile name="dock" />;
 
 export const CancelIcon = () => (
-  <Icon>
-    <circle cx="16" cy="16" r="12" fill={RED} />
-    <path d="M11 11l10 10M21 11L11 21" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" />
-  </Icon>
+  <Tile name="blank">
+    <path d="M33 33l34 34M67 33L33 67" stroke="url(#hiRed)" strokeWidth="13" strokeLinecap="round" />
+  </Tile>
 );
 
 /** Передать штурвал напарнику. */
 export const PassIcon = () => (
-  <Icon>
-    {wheel(16, 16, 5)}
-    <path d="M5 11a12 12 0 0 1 19-5" fill="none" stroke={WATER} strokeWidth="2.6" strokeLinecap="round" />
-    <path d="M27 2v8h-8z" fill={WATER} />
-    <path d="M27 21a12 12 0 0 1-19 5" fill="none" stroke={GREEN} strokeWidth="2.6" strokeLinecap="round" />
-    <path d="M5 30v-8h8z" fill={GREEN} />
-  </Icon>
+  <Tile name="blank">
+    {wheel(50, 50, 12)}
+    <path d="M22 41q6-20 28-20 10 0 17 5" fill="none" stroke="url(#hiBlue)" strokeWidth="8" strokeLinecap="round" />
+    <path d="M76 17v20H56z" fill="url(#hiBlue)" />
+    <path d="M78 59q-6 20-28 20-10 0-17-5" fill="none" stroke="url(#hiGreen)" strokeWidth="8" strokeLinecap="round" />
+    <path d="M24 83V63h20z" fill="url(#hiGreen)" />
+  </Tile>
 );
 
-/** Отпустить штурвал: колесо и стрелка «отойти». */
-export const LeaveIcon = () => (
-  <Icon>
-    {wheel(12, 12, 6)}
-    <path d="M14 24h11" stroke={RED} strokeWidth="4" strokeLinecap="round" />
-    <path d="M22 17l9 7-9 7z" fill={RED} />
-  </Icon>
-);
+export const LeaveIcon = () => <Tile name="leave" />;
