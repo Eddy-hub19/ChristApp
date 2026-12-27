@@ -4,6 +4,7 @@ import {
   BODY_PRICES,
   CAMPAIGN_RUBIES_TOTAL,
   CHAPTER_REWARDS,
+  FUN_PRICES,
   KINGDOM_SKIN_PRICES,
   OCEAN_PRICES,
   PARROT_PRICE,
@@ -17,6 +18,7 @@ export type EconomyGroup =
   | 'ocean'
   | 'upgrade'
   | 'item'
+  | 'fun'
   | 'vip'
   | 'reward';
 
@@ -53,6 +55,7 @@ export const ECONOMY_ITEMS: readonly EconomyItem[] = [
     item(`body:${id}`, 'upgrade', v),
   ),
   item('parrot', 'item', PARROT_PRICE),
+  ...Object.entries(FUN_PRICES).map(([id, v]) => item(`fun:${id}`, 'fun', v)),
   item('wings', 'vip', WINGS_PRICE, 1, 200),
   ...Array.from({ length: REWARD_CHAPTERS }, (_, i) =>
     item(

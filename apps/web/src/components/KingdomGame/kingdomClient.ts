@@ -328,6 +328,16 @@ export class KingdomClient {
   }
 
   /** Костёр и казан: b построить, l зажечь/потушить [id, 1|0], w дрова [id, n], p казан [id, 1|0], c варить [id, рецепт], x отменить, t забрать, s сесть/встать, r убрать. */
+  /** Танец (1), гитара (2), флейта (3); 0 - прекратить. */
+  funAct(kind: number, tune: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("fa", [kind, tune]);
+  }
+
+  /** Ковёр-самолёт: call, join, decline, land, pass, accept, deny. */
+  carpet(op: string) {
+    if (this.socket.connected && this.joined) this.socket.emit("fc", [op]);
+  }
+
   camp(op: string, id?: number, arg?: number) {
     if (this.socket.connected && this.joined) this.socket.emit("cf", id === undefined ? [op] : arg === undefined ? [op, id] : [op, id, arg]);
   }

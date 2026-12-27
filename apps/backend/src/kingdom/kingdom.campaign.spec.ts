@@ -109,7 +109,7 @@ describe('сценарии комнаты', () => {
   it('1. игрок начал первую кампанию: доступны только главы 1-30, будущих блоков в виде нет', () => {
     const r = new KingdomRoom(1, () => 0.1, 'solo', { registry: reg(block(2, 31, 3)), now: () => T0 });
     expect(r.chapter).toBe(1);
-    expect(r.campaignInfo()).toEqual({ end: 30, blocks: [{ id: 1, first: 1, last: 30 }], notice: null });
+    expect(r.campaignInfo()).toEqual({ end: 30, top: 33, blocks: [{ id: 1, first: 1, last: 30 }], notice: null });
   });
 
   it('2. прошёл часть кампании: блок 2 опубликован, но недоступен', () => {
@@ -146,6 +146,7 @@ describe('сценарии комнаты', () => {
     expect(r.chapter).toBe(31);
     expect(r.campaignInfo('a')).toEqual({
       end: 33,
+      top: 33,
       blocks: [
         { id: 1, first: 1, last: 30 },
         { id: 2, first: 31, last: 33 },
@@ -331,7 +332,7 @@ describe('менеджер: сервер определяет доступнос
     const sent: any[] = [];
     const m = new KingdomManager({ store, send: (to, ev, p) => sent.push({ to, ev, p }), claimed: async () => [], nameOf: async () => null, reward: async () => ({ rubies: 0, balance: 0, duplicate: true }) });
     const w: any = await m.enter('c1', 'A', 'A', 0, { action: 'create', mode: 'solo' });
-    expect(w.welcome.campaign).toEqual({ end: 30, blocks: [{ id: 1, first: 1, last: 30 }], notice: null });
+    expect(w.welcome.campaign).toEqual({ end: 30, top: 190, blocks: [{ id: 1, first: 1, last: 30 }], notice: null });
     await m.dispose();
   });
 });

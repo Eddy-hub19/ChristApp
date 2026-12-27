@@ -1093,6 +1093,11 @@ model KingdomPerk {
   oceanSkins Int[]   @default([])
   /// Общие с «Отарой» скины, разблокированные в королевстве (куплены здесь, доплачены или получены до смены цен).
   unlockedSkins Int[] @default([])
+  /// Купленные аксессуары и развлечения (id из kingdom.fun.ts) и что из них надето.
+  funOwned   String[] @default([])
+  wear       String[] @default([])
+  /// Ковёр-самолёт (Premium): с какого момента снова можно взлетать. Общее для всех королевств.
+  carpetReadyAt DateTime?
   user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 

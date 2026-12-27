@@ -1,4 +1,5 @@
 import { KingdomWeather, type SavedWeather, type WeatherKind } from './kingdom.weather';
+import { ACT, CARPET, MUSIC, SWING, SWING_SIT, funBit, type CarpetPhase, type FunId, type Swing } from './kingdom.fun';
 import { chapterStatsOf, cleanDates, cleanRuns, totalPlayOf, type ChapterDates, type ChapterRun, type ChapterStats } from './kingdom.playtime';
 import { SEA, CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
@@ -232,7 +233,6 @@ const CASTLE_SITE = 9;
 const BARRACKS_SITE = 13;
 const STATS_EVERY_MS = 500;
 /** Кампания первого блока: используется там, где комнаты нет (карточка сохранения). В комнате конец кампании - `campaignEnd`. */
-const LAST_CHAPTER = CHAPTERS.length + 1;
 /** Фруктовые узлы: вид -> код плода. */
 const FRUIT_OF_NODE: Partial<Record<NodeKind, string>> = { apple: 'a', pear: 'p', berry: 'b' };
 /** Что можно обменивать на рынке (и в каких главах открыто хранение). */
@@ -241,6 +241,25 @@ const MARKET_CODES = Object.keys(MARKET.value);
 const WORK_ONLY = ['dock', 'garden', 'storage', 'forge'];
 /** Здания бухты: не входят в список рабочих мест обычных жителей (корабелы работают у верфи сами, см. `shipwrightPos`). */
 const BAY_TYPES: readonly string[] = ['bigpier', 'shipyard', 'shipstore'];
+
+/** Ковёр-самолёт: `until` - конец приглашения, `end` - конец полёта, `to` - точка посадки. */
+export interface Carpet {
+  owner: string;
+  guest: string;
+  pilot: string;
+  x: number;
+  y: number;
+  ang: number;
+  vx: number;
+  vy: number;
+  phase: CarpetPhase;
+  at: number;
+  until: number;
+  end: number;
+  to: [number, number];
+  from: [number, number];
+  ask: boolean;
+}
 
 export interface Player {
   uid: string;
@@ -324,6 +343,16 @@ export interface Player {
   /** Сюжетные диалоги, которые игрок уже закрыл (биты DIALOGS). Сохраняется. */
   dlgSeen: number;
   templeArmor: boolean;
+  /** Купленные и надетые предметы развлечений (маски FUN_IDS), приходят при входе; в мире не сохраняются. */
+  funOwn?: number;
+  wear?: number;
+  /** Танец или игра на инструменте: вид, мелодия и время начала (мс комнаты). */
+  act?: { k: number; tune: number; at: number };
+  /** Качели: размах 0..3. */
+  amp?: number;
+  /** Premium: можно ли вызывать ковёр; когда он восстановится (настенное время). */
+  premium?: boolean;
+  carpetReadyAt?: number;
 }
 
 /** Лодка королевства: у каждой свой id, позиция и состояние. `lostAt` - с какого момента она брошена вдали от причала; `back` - самовозврат. */
@@ -725,6 +754,7 @@ export interface PersistedRoom {
   weather?: SavedWeather;
   bellLeft?: number;
   benches?: Bench[];
+  swings?: Swing[];
   camps?: (number | string)[][];
   beds?: [number, number, number, number][];
   gtools?: number;
@@ -764,7 +794,7 @@ export interface PersistedRoom {
 }
 
 /** Подія для менеджера (збереження, нагороди), не для клієнта. */
-export type RoomSignal = { kind: 'built'; siteId: number } | { kind: 'chapter'; chapter: number } | { kind: 'secret' } | { kind: 'restart' };
+export type RoomSignal = { kind: 'built'; siteId: number } | { kind: 'chapter'; chapter: number } | { kind: 'secret' } | { kind: 'restart' } | { kind: 'carpet'; uid: string; readyAt: number };
 
 /** Секретная ветка «Алмазные врата»: k - найденные ключи (биты), i - вставленные в гнёзда, o - врата открыты, m - врата осмотрены, w - хранитель побеждён, c - сундук вскрыт, who - получатели рубинов, r - награда на склад, ждущая места. */
 export interface SecretState {
@@ -1693,6 +1723,13 @@ export class KingdomRoom {
       if (insideRects(x, y, room.walk) && interiorAt(x, y) < 0) room.benches.push(row.slice() as Bench);
     }
     room.nextBenchId = Math.max(0, ...room.benches.map(b => b[0])) + 1;
+    for (const row of (p.swings ?? []).slice(0, SWING.max)) {
+      if (!Array.isArray(row) || row.length !== 4 || !row.every(Number.isInteger)) continue;
+      const [id, x, y, rotation] = row;
+      if (id < 1 || rotation < 0 || rotation > 1 || room.swings.some(b => b[0] === id)) continue;
+      if (insideRects(x, y, room.walk) && interiorAt(x, y) < 0) room.swings.push(row.slice() as Swing);
+    }
+    room.nextSwingId = Math.max(0, ...room.swings.map(b => b[0])) + 1;
     return room;
   }
 
@@ -1763,6 +1800,7 @@ export class KingdomRoom {
       weather: this.weather.save(this.clock()),
       bellLeft: Math.max(0, this.bellReadyAt - this.time) || undefined,
       benches: this.benches.length ? this.benches.map(b => b.slice() as Bench) : undefined,
+      swings: this.swings.length ? this.swings.map(b => b.slice() as Swing) : undefined,
       camps: this.camps.length ? this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.fuel), c.lit ? 1 : 0, c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join(''), c.cook ? c.cook.spent.join('') : '']) : undefined,
       fort: this.fort || undefined,
       beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
@@ -2068,7 +2106,7 @@ export class KingdomRoom {
     return {
       vip: p.canUseWings,
       on: p.wings,
-      fly: p.flyUntil > 0 ? Math.max(0, Math.round(p.flyUntil - this.time)) : 0,
+      fly: p.flyUntil > 0 && !this.riding(p) ? Math.max(0, Math.round(p.flyUntil - this.time)) : 0,
       cd: Math.max(0, Math.round(p.flyCdUntil - this.time)),
     };
   }
@@ -2128,7 +2166,7 @@ export class KingdomRoom {
 
   /** Конец полёта: перезарядка, безопасная точка на ближайшей открытой суше, выход из зданий. */
   private endFlight(p: Player, T: number) {
-    if (p.flyUntil <= 0) return;
+    if (p.flyUntil <= 0 || this.riding(p)) return; // с ковра сходят только через его посадку
     p.flyUntil = 0;
     p.flyCdUntil = T + WINGS.cooldownMs;
     p.pw = 0;
@@ -2152,6 +2190,7 @@ export class KingdomRoom {
   removePlayer(uid: string): boolean {
     const i = this.slotOf(uid);
     if (i < 0) return false;
+    this.carpetLeave(this.players[i], true);
     this.clearTyping(i);
     this.dropSeat(this.players[i]);
     this.leaveCart(this.players[i]);
@@ -2173,6 +2212,8 @@ export class KingdomRoom {
       p.guard = false;
       if (p.sit < 0) this.standUp(p);
       this.clearTyping(this.slotIndex(p));
+      this.stopAct(p);
+      this.carpetLeave(p, false);
       this.endFlight(p, this.time);
       this.dropSeat(p);
       this.leaveCart(p);
@@ -2250,6 +2291,7 @@ export class KingdomRoom {
     const T = this.time;
     this.regrow(T);
     this.stepTyping();
+    this.stepFun(dt, T);
     this.stepCart(dt, T);
     for (const p of this.players) if (p.online) this.stepPlayer(p, dt, T);
     this.stepWolves(dt, T);
@@ -2319,6 +2361,7 @@ export class KingdomRoom {
       if (T < p.deadUntil) return;
       this.respawn(p);
     }
+    if (this.riding(p)) return; // пассажиров ковра двигает stepCarpet
     if (p.flyUntil > 0) {
       this.stepFlight(p, dt, T);
       return;
@@ -3836,6 +3879,8 @@ export class KingdomRoom {
 
   /** Змах мечем (кнопка): сектор перед овечкою, автонаведення на найближчого вовка в радіусі; влучає в усіх у секторі. */
   swing(uid: string): UseResult {
+    const actor = this.players[this.slotOf(uid)];
+    if (actor) this.stopAct(actor);
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.armed || !p.online || p.deadUntil > 0 || p.flyUntil > 0 || this.time < p.stunUntil || this.time < p.attackAt) return 'bad';
     if (p.chest) return 'carry';
@@ -5973,7 +6018,8 @@ export class KingdomRoom {
 
   /** Урон игроку не от волка (лисы): та же жизнь, оглушение, отбрасывание и смерть. */
   private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number, special = false, stunMs: number = KINGDOM.player.biteStunMs) {
-    if (p.deadUntil > 0 || this.god.has(p.uid)) return;
+    if (p.deadUntil > 0 || this.god.has(p.uid) || this.riding(p)) return;
+    this.stopAct(p);
     const C = KINGDOM.player;
     if (p.templeArmor && dmg > 1 && interiorAt(p.x, p.y) === TEMPLE_ZONE) dmg--;
     const blocked = this.shieldTake(p, dmg, fx, fy, special);
@@ -6096,6 +6142,7 @@ export class KingdomRoom {
       [SECRET.tree, SECRET.rock, ...ANCIENT.tablets, ...ANCIENT.discs.at, ...ANCIENT.plates.at, ...HEN.repairs].some(q => near(q, R + 40))) return false;
     if (this.map.nodes.some(q => near(q, R + (q.kind === 'tree' ? 32 : 18)))) return false;
     if (this.chests.some(q => near(q, R + CHEST.radius)) || (this.cart && near(this.cart, R + 45))) return false;
+    if (this.swings.some(b => near({ x: b[1], y: b[2] }, R * 2))) return false;
     return !this.benches.some(b => b !== ignore && near({ x: b[1], y: b[2] }, R * 2));
   }
 
@@ -6149,6 +6196,363 @@ export class KingdomRoom {
     return 'ok';
   }
 
+  // ---------------------------------------------------------------- развлечения: качели, танец, музыка, ковёр
+
+  readonly swings: Swing[] = [];
+  private nextSwingId = 1;
+  private carpet: Carpet | null = null;
+
+  /** Покупки и наряд игрока (из аккаунта). `readyAt` - настенное время восстановления ковра. */
+  setFun(uid: string, own: number, wear: number, premium: boolean, readyAt: number) {
+    const p = this.players[this.slotOf(uid)];
+    if (!p) return;
+    p.funOwn = own;
+    p.wear = wear;
+    p.premium = premium;
+    p.carpetReadyAt = Math.max(p.carpetReadyAt ?? 0, readyAt);
+    // Premium закончился в полёте - безопасная посадка
+    if (!premium && this.carpet?.owner === uid) this.carpetLeave(p, false);
+  }
+
+  private owns(p: Player, id: FunId) {
+    return ((p.funOwn ?? 0) & funBit(id)) !== 0;
+  }
+
+  private funView() {
+    const T = this.time;
+    const c = this.carpet;
+    return {
+      acts: this.players.flatMap((p, i) => (p.act ? [[i, p.act.k, p.act.tune, Math.round(T - p.act.at)]] : [])),
+      swing: this.players.flatMap((p, i) => (p.sit <= -SWING_SIT ? [[i, -p.sit - SWING_SIT, p.amp ?? 1]] : [])),
+      carpet: c ? this.carpetRow(c) : undefined,
+      own: this.players.map((p) => p.funOwn ?? 0),
+      premium: this.players.map((p) => p.premium === true),
+      cd: this.players.map((p) => Math.max(0, (p.carpetReadyAt ?? 0) - this.wallNow())),
+    };
+  }
+
+  // ----- качели (ставятся и переносятся по тем же правилам, что скамейки)
+
+  private swingOp(p: Player, op: string, a: unknown, b: unknown): UseResult {
+    const mine = p.sit <= -SWING_SIT;
+    if (op === 'swingStand') {
+      if (mine) this.standUp(p);
+      return 'ok';
+    }
+    if (op === 'swingAmp') {
+      if (!mine || (a !== 1 && a !== -1)) return 'bad';
+      p.amp = Math.max(0, Math.min(SWING.maxAmp, (p.amp ?? 1) + a));
+      this.emit('Fs', this.slotIndex(p), -p.sit - SWING_SIT, p.amp);
+      return 'ok';
+    }
+    if (p.fish || p.chest || p.guard || this.time < p.stunUntil || interiorAt(p.x, p.y) >= 0) return 'bad';
+    const s = this.swings.find((q) => q[0] === a);
+    if (op !== 'swingBuild' && !s) return 'bad';
+    if (s && Math.hypot(s[1] - p.x, s[2] - p.y) > SWING.reach) return 'far';
+    const taken = (seat: number) => this.players.some((q) => q !== p && q.online && s && q.sit === -(SWING_SIT + s[0]) && this.slotIndex(q) === seat);
+    if (op === 'swingSit' && s) {
+      const slot = this.slotIndex(p);
+      if (taken(slot)) return 'held';
+      this.stopAct(p);
+      const seat = slot === 0 ? -SWING.seat : SWING.seat;
+      p.x = s[1] + (s[3] ? 0 : seat);
+      p.y = s[2] + (s[3] ? seat : 0);
+      p.ang = s[3] ? 0 : Math.PI / 2;
+      p.pw = 0;
+      p.amp = 1;
+      p.sit = -(SWING_SIT + s[0]);
+      this.posDirty = true;
+      this.emit('Ks', slot, p.sit);
+      this.emit('Fs', slot, s[0], p.amp);
+      return 'ok';
+    }
+    if (p.sit) return 'bad';
+    if (s && this.players.some((q) => q.online && q.sit === -(SWING_SIT + s[0]))) return 'held';
+    if (op === 'swingRemove' && s) {
+      this.swings.splice(this.swings.indexOf(s), 1);
+      this.emit('Fx', s[0]);
+      this.dirty = true;
+      return 'ok';
+    }
+    if (op !== 'swingBuild' && op !== 'swingMove') return 'bad';
+    if (op === 'swingBuild') {
+      // чертёж куплен за рубины один раз; каждая постройка стоит только дерева
+      if (a !== 0 || !this.owns(p, 'swing')) return 'locked';
+      if (this.swings.length >= SWING.max) return 'cap';
+      if ((this.store.w ?? 0) < SWING.cost) return 'poor';
+    }
+    if (b !== 0 && b !== 1) return 'bad';
+    const x = Math.round(p.x + Math.cos(p.ang) * SWING.ahead);
+    const y = Math.round(p.y + Math.sin(p.ang) * SWING.ahead);
+    const others = this.swings.filter((q) => q !== s);
+    const saved = this.swings.splice(0, this.swings.length); // проверка места без самих переносимых качелей
+    const free = this.benchSpotOk(x, y) && !others.some((q) => Math.hypot(q[1] - x, q[2] - y) < SWING.gap);
+    this.swings.push(...saved);
+    if (!free) return 'closed';
+    const next: Swing = [s?.[0] ?? this.nextSwingId++, x, y, b];
+    if (s) this.swings[this.swings.indexOf(s)] = next;
+    else {
+      this.setStore('w', this.store.w - SWING.cost);
+      this.swings.push(next);
+    }
+    this.emit('Fw', ...next);
+    this.dirty = true;
+    return 'ok';
+  }
+
+  // ----- танец и музыка: синхронизируется только состояние и время начала, звук играет клиент
+
+  act(uid: string, kind: unknown, tune: unknown): UseResult {
+    const slot = this.slotOf(uid);
+    const p = this.players[slot];
+    if (!p || !p.online || typeof kind !== 'number') return 'bad';
+    if (kind === 0) {
+      this.stopAct(p);
+      return 'ok';
+    }
+    const id: FunId | null = kind === ACT.dance ? 'dance' : kind === ACT.guitar ? 'guitar' : kind === ACT.flute ? 'flute' : null;
+    if (!id) return 'bad';
+    if (!this.owns(p, id)) return 'locked';
+    if (p.deadUntil > 0 || p.flyUntil > 0 || p.boat || p.cart || p.fish || this.time < p.stunUntil || (kind === ACT.dance && p.sit) || p.sit <= -SWING_SIT) return 'bad';
+    const T = this.time;
+    let song = typeof tune === 'number' && Number.isInteger(tune) && tune >= 0 && tune < MUSIC.tunes ? tune : 0;
+    let at = T;
+    if (kind !== ACT.dance) {
+      // второй музыкант подхватывает ту же мелодию с ближайшего такта
+      const lead = this.players.find((q) => q !== p && q.online && q.act && q.act.k !== ACT.dance && Math.hypot(q.x - p.x, q.y - p.y) <= MUSIC.joinRange);
+      if (lead?.act) {
+        song = lead.act.tune;
+        at = lead.act.at + Math.ceil((T - lead.act.at) / MUSIC.barMs) * MUSIC.barMs;
+      }
+    }
+    p.pw = 0;
+    p.guard = false;
+    p.act = { k: kind, tune: song, at };
+    this.emit('Fa', slot, kind, song, Math.round(T - at));
+    return 'ok';
+  }
+
+  private stopAct(p: Player) {
+    if (!p.act) return;
+    p.act = undefined;
+    this.emit('Fa', this.slotIndex(p), 0, 0, 0);
+  }
+
+  // ----- ковёр-самолёт: один серверный объект с двумя пассажирами
+
+  private riding(p: Player): boolean {
+    const c = this.carpet;
+    return !!c && c.phase >= 2 && (c.owner === p.uid || c.guest === p.uid);
+  }
+
+  private carpetRow(c: Carpet): number[] {
+    const left = c.phase === 1 ? c.until - this.time : c.phase >= 4 ? 0 : c.end - this.time;
+    return [this.slotOf(c.owner), this.slotOf(c.guest), this.slotOf(c.pilot), Math.round(c.x), Math.round(c.y), this.deg(c.ang), c.phase, Math.max(0, Math.round(left)), c.ask ? 1 : 0];
+  }
+
+  /** Может ли овечка прямо сейчас сесть на ковёр. */
+  private carpetReady(p: Player): boolean {
+    return p.online && p.deadUntil <= 0 && p.flyUntil <= 0 && !p.boat && !p.cart && !p.deck && !p.sit && !p.chest && !p.fish && this.time >= p.stunUntil && interiorAt(p.x, p.y) < 0;
+  }
+
+  /** Посадка только на открытую землю вне зданий. */
+  private landingOk(x: number, y: number): boolean {
+    if (interiorAt(x, y) >= 0) return false;
+    for (const [dx, dy] of [[0, 0], [30, 0], [-30, 0], [0, 30], [0, -30]]) if (!insideRects(x + dx, y + dy, this.walk)) return false;
+    return SITES.every((site, i) => !this.sites[i].built || Math.hypot(x - site.x, y - site.y) >= SOLID_RADIUS[site.type] + 24);
+  }
+
+  private landingSpot(x: number, y: number): [number, number] | null {
+    if (this.landingOk(x, y)) return [x, y];
+    for (let r = 40; r <= 1600; r += 40) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const nx = x + Math.cos(a) * r;
+        const ny = y + Math.sin(a) * r;
+        if (this.landingOk(nx, ny)) return [nx, ny];
+      }
+    }
+    return null;
+  }
+
+  carpetAct(uid: string, op: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online) return 'bad';
+    const c = this.carpet;
+    const T = this.time;
+    if (op === 'call') {
+      if (c) return 'busy';
+      if (!p.premium) return 'locked';
+      if (this.wallNow() < (p.carpetReadyAt ?? 0)) return 'cooldown';
+      const other = this.players.find((q) => q !== p && q.online);
+      if (!other) return 'none';
+      if (!this.carpetReady(p) || !this.carpetReady(other)) return 'bad';
+      if (Math.hypot(other.x - p.x, other.y - p.y) > CARPET.near) return 'far';
+      const spot = this.landingSpot(p.x, p.y);
+      if (!spot || Math.hypot(spot[0] - p.x, spot[1] - p.y) > CARPET.near) return 'closed';
+      this.carpet = { owner: uid, guest: other.uid, pilot: uid, x: spot[0], y: spot[1], ang: p.ang, vx: 0, vy: 0, phase: 1, at: T, until: T + CARPET.inviteMs, end: 0, to: spot, from: spot, ask: false };
+      this.emit('Fc', ...this.carpetRow(this.carpet));
+      return 'ok';
+    }
+    if (!c || (c.owner !== uid && c.guest !== uid)) return 'none';
+    switch (op) {
+      case 'join': {
+        if (c.phase !== 1 || c.guest !== uid) return 'bad';
+        const owner = this.players[this.slotOf(c.owner)];
+        if (!owner?.premium) return 'locked';
+        if (!this.carpetReady(owner) || !this.carpetReady(p)) return 'bad';
+        if (Math.hypot(owner.x - p.x, owner.y - p.y) > CARPET.near) return 'far';
+        for (const q of [owner, p]) {
+          this.stopAct(q);
+          this.endBell(q);
+          q.pw = 0;
+          q.guard = false;
+          q.flyUntil = Number.MAX_SAFE_INTEGER; // в воздухе: все запреты полёта действуют сами
+        }
+        c.phase = 2;
+        c.at = T;
+        c.end = T + CARPET.riseMs + CARPET.durationMs;
+        // перезарядка записывается уже на взлёте: перезапуск сервера её не обнулит
+        this.carpetCooldown(owner, CARPET.durationMs + CARPET.cooldownMs);
+        break;
+      }
+      case 'decline':
+        if (c.phase !== 1) return 'bad';
+        this.carpet = null;
+        this.emit('Fc', -1, -1, -1, 0, 0, 0, 0, 0, 0);
+        return 'ok';
+      case 'land':
+        if (c.phase === 1) return this.carpetAct(uid, 'decline');
+        if (c.phase > 3) return 'ok';
+        this.carpetDescend(c);
+        break;
+      case 'pass':
+        if (c.phase !== 3 || c.pilot !== uid) return 'bad';
+        c.ask = true;
+        break;
+      case 'accept':
+        if (c.phase !== 3 || !c.ask || c.pilot === uid) return 'bad';
+        c.pilot = uid;
+        c.ask = false;
+        break;
+      case 'deny':
+        c.ask = false;
+        break;
+      default:
+        return 'bad';
+    }
+    this.emit('Fc', ...this.carpetRow(c));
+    return 'ok';
+  }
+
+  private carpetCooldown(owner: Player, ms: number) {
+    owner.carpetReadyAt = this.wallNow() + ms;
+    this.signals.push({ kind: 'carpet', uid: owner.uid, readyAt: owner.carpetReadyAt });
+    this.emit('Fr', this.slotIndex(owner), ms);
+  }
+
+  /** Дальше ковёр летит сам к ближайшей безопасной точке, управление отключено. */
+  private carpetDescend(c: Carpet) {
+    c.to = this.landingSpot(c.x, c.y) ?? c.from;
+    c.phase = 4;
+    c.ask = false;
+  }
+
+  /** Пассажир отключился или уходит: садимся; если лететь некому (или игрока удаляют) - сразу ставим на землю. */
+  private carpetLeave(p: Player, now: boolean) {
+    const c = this.carpet;
+    if (!c || (c.owner !== p.uid && c.guest !== p.uid)) return;
+    if (c.phase === 1) {
+      this.carpet = null;
+      this.emit('Fc', -1, -1, -1, 0, 0, 0, 0, 0, 0);
+      return;
+    }
+    if (now || !this.players.some((q) => q !== p && q.online)) this.carpetDismount(c);
+    else if (c.phase < 4) this.carpetDescend(c);
+  }
+
+  private carpetDismount(c: Carpet) {
+    const spot = c.phase >= 4 ? c.to : (this.landingSpot(c.x, c.y) ?? c.from);
+    this.carpet = null;
+    for (const [uid, side] of [[c.owner, -1], [c.guest, 1]] as const) {
+      const p = this.players[this.slotOf(uid)];
+      if (!p) continue;
+      p.flyUntil = 0;
+      const x = spot[0] + side * CARPET.seat;
+      [p.x, p.y] = insideRects(x, spot[1], this.walk) ? [x, spot[1]] : spot;
+      p.pw = 0;
+    }
+    const owner = this.players[this.slotOf(c.owner)];
+    if (owner) this.carpetCooldown(owner, CARPET.cooldownMs);
+    this.posDirty = true;
+    this.dirty = true;
+    this.emit('Fc', -1, -1, -1, Math.round(spot[0]), Math.round(spot[1]), 0, 0, 0, 0);
+  }
+
+  private stepCarpet(c: Carpet, dt: number, T: number) {
+    const owner = this.players[this.slotOf(c.owner)];
+    const guest = this.players[this.slotOf(c.guest)];
+    if (!owner || !guest) {
+      this.carpet = null;
+      return;
+    }
+    if (c.phase === 1) {
+      if (T >= c.until || !this.carpetReady(owner) || !this.carpetReady(guest) || Math.hypot(owner.x - guest.x, owner.y - guest.y) > CARPET.near * 2) {
+        this.carpet = null;
+        this.emit('Fc', -1, -1, -1, 0, 0, 0, 0, 0, 0);
+      }
+      return;
+    }
+    const speed = KINGDOM.player.speed * CARPET.speedMul;
+    if (c.phase === 2 && T >= c.at + CARPET.riseMs) c.phase = 3;
+    else if (c.phase === 3) {
+      if (T >= c.end) this.carpetDescend(c);
+      else {
+        const pilot = c.pilot === c.owner ? owner : guest;
+        if (pilot.pw > 0 && T - pilot.inAt > KINGDOM.player.inputTimeoutMs) pilot.pw = 0;
+        const k = Math.min(1, dt / 350); // небольшая инерция
+        c.vx += (Math.cos(pilot.ang) * speed * pilot.pw - c.vx) * k;
+        c.vy += (Math.sin(pilot.ang) * speed * pilot.pw - c.vy) * k;
+        if (Math.hypot(c.vx, c.vy) > 8) {
+          [c.x, c.y] = moveFlying(this.chapter, this.walk, c.x, c.y, c.x + c.vx * (dt / 1000), c.y + c.vy * (dt / 1000));
+          c.ang = Math.atan2(c.vy, c.vx);
+        }
+      }
+    } else if (c.phase === 4) {
+      const dx = c.to[0] - c.x;
+      const dy = c.to[1] - c.y;
+      const d = Math.hypot(dx, dy);
+      const step = speed * (dt / 1000);
+      if (d <= step) {
+        [c.x, c.y] = c.to;
+        c.phase = 5;
+        c.at = T;
+      } else {
+        c.x += (dx / d) * step;
+        c.y += (dy / d) * step;
+        c.ang = Math.atan2(dy, dx);
+      }
+    } else if (c.phase === 5 && T >= c.at + CARPET.riseMs) {
+      this.carpetDismount(c);
+      return;
+    }
+    for (const [p, side] of [[owner, -1], [guest, 1]] as const) {
+      p.x = c.x + side * CARPET.seat;
+      p.y = c.y;
+      p.ang = c.ang;
+    }
+    this.posDirty = true;
+    this.emit('Fc', ...this.carpetRow(c));
+  }
+
+  private stepFun(dt: number, T: number) {
+    for (const p of this.players) {
+      if (!p.act) continue;
+      if (!p.online || p.deadUntil > 0 || p.pw > 0 || p.flyUntil > 0 || p.boat || p.cart || T < p.stunUntil) this.stopAct(p);
+    }
+    if (this.carpet) this.stepCarpet(this.carpet, dt, T);
+  }
+
   private standUp(p: Player) {
     if (!p.sit) return;
     p.sit = 0;
@@ -6162,6 +6566,7 @@ export class KingdomRoom {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online || p.deadUntil > 0 || p.boat || p.cart || p.flyUntil > 0 || typeof op !== 'string') return 'bad';
     if (op.startsWith('bench')) return this.benchOp(p, op, a, b);
+    if (op.startsWith('swing')) return this.swingOp(p, op, a, b);
     if (op === 'b') return this.buildCamp(p);
     const c = this.campOf(a);
     if (!c) return 'bad';
@@ -6293,7 +6698,7 @@ export class KingdomRoom {
     if (!Object.entries(CAMP.cost).every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
     const x = p.x + Math.cos(p.ang) * CAMP.ahead;
     const y = p.y + Math.sin(p.ang) * CAMP.ahead;
-    if (!this.campSpotOk(x, y) || this.benches.some(b => Math.hypot(x - b[1], y - b[2]) < 78)) return 'closed';
+    if (!this.campSpotOk(x, y) || [...this.benches, ...this.swings].some(b => Math.hypot(x - b[1], y - b[2]) < 78)) return 'closed';
     for (const [c, n] of Object.entries(CAMP.cost)) this.setStore(c, (this.store[c] ?? 0) - n);
     const camp: Camp = { id: this.nextCampId++, x: Math.round(x), y: Math.round(y), fuel: 0, lit: false, pot: false, cook: null, ready: [] };
     this.camps.push(camp);
@@ -9681,6 +10086,7 @@ export class KingdomRoom {
     const cp = (scope === 'b' ? this.cpBlock : this.cpChapter) ?? undefined;
     const usable = cp && cp.n === first ? cp : undefined;
     const c = usable ?? this.fallbackCheckpoint(first, this.chapter);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { boss: _boss, ...zero } = ZERO_STATS;
     this.stats = { ...this.stats, ...zero, ...(usable ? c.st : {}) };
     this.ex.ms = c.ms;
@@ -9876,7 +10282,7 @@ export class KingdomRoom {
       storeCap: this.storeCap(),
       tools: [...this.tools],
       speed: KINGDOM.player.speed * (this.players[this.slotOf(uid)]?.speedMul ?? 1),
-      players: this.players.map((p, i) => ({ i, name: p.name, skin: p.skin, online: p.online, body: p.body })),
+      players: this.players.map((p, i) => ({ i, name: p.name, skin: p.skin, online: p.online, body: p.body, wear: p.wear ?? 0 })),
       dk: this.deckRows(),
       wings: this.wingsOf(uid),
       nodes: this.res
@@ -9899,6 +10305,8 @@ export class KingdomRoom {
       weather: this.weather.view(this.clock()),
       bellReadyAt: this.bellReadyAt || undefined,
       benches: this.benches,
+      swings: this.swings,
+      fun: this.funView(),
       camps: this.campRows(),
       beds: this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]),
       gt: this.gtools,
@@ -9974,6 +10382,6 @@ export class KingdomRoom {
 
   /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена. */
   private stance(p: Player): number {
-    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p) | (p.gear & GEAR_BELL ? 4096 : 0) | (p.bellOn ? 8192 : 0) | (p.parrot && !p.parrotOff ? 16384 : 0);
+    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 && !this.riding(p) ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p) | (p.gear & GEAR_BELL ? 4096 : 0) | (p.bellOn ? 8192 : 0) | (p.parrot && !p.parrotOff ? 16384 : 0);
   }
 }

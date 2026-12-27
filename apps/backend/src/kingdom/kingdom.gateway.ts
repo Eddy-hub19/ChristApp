@@ -1,4 +1,5 @@
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
+import { funMask } from './kingdom.fun';
 import { SECRET } from './kingdom.config';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -94,6 +95,10 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
       rewardKey: (userId, key, amount) => this.rubies.awardKingdomKey(userId, key, amount),
       finale: (id, state, chapter, uids, amount) =>
         this.rubies.awardKingdomFinale(uids, chapter - 1, amount, (tx) => store.saveFinale(tx, id, state, chapter)),
+      carpetReady: (userId, readyAt) => {
+        const carpetReadyAt = new Date(readyAt);
+        return this.prisma.kingdomPerk.upsert({ where: { userId }, create: { userId, carpetReadyAt }, update: { carpetReadyAt } });
+      },
       claimed: async (userId) => {
         const rows = await this.prisma.kingdomReward.findMany({ where: { userId, key: { startsWith: 'chapter:' } }, select: { key: true } });
         return rows.map((r) => Number(r.key.slice('chapter:'.length))).filter((n) => Number.isInteger(n)).sort((a, b) => a - b);
@@ -171,8 +176,9 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
 
   private async perksOf(userId: string) {
     const p = await this.shop.perks(userId);
-    const canUseWings = p.wingsOwned && await this.shop.isVip(userId);
-    return { speedMul: SHOP.speedMul[p.speedLvl] ?? 1, body: p.body, canUseWings, parrotOwned: p.parrotOwned };
+    const premium = await this.shop.isVip(userId);
+    const canUseWings = p.wingsOwned && premium;
+    return { speedMul: SHOP.speedMul[p.speedLvl] ?? 1, body: p.body, canUseWings, parrotOwned: p.parrotOwned, funOwn: funMask(p.funOwned), wear: funMask(p.wear), premium, carpetReadyAt: p.carpetReadyAt };
   }
 
   /** Обновить скин и покупки без перезахода: `{skin?}` (после покупки в магазине или смены скина). */
@@ -516,6 +522,24 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   }
 
   /** Эмоция над овечкой: `[id]`; шлём только номер. */
+  /** Танец и инструменты: `[вид, мелодия]`, вид 0 - прекратить. Владение проверяет комната. */
+  @SubscribeMessage('fa')
+  funAct(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const [kind, tune] = Array.isArray(b) ? b : [b];
+    const code = this.of(c).act(c.id, kind, tune);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
+  /** Ковёр-самолёт: call, join, decline, land, pass, accept, deny. Premium и перезарядка - из БД на каждый вызов. */
+  @SubscribeMessage('fc')
+  async carpet(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    const op = Array.isArray(b) ? b[0] : b;
+    if (c.data.test || c.data.training || c.data.replay) return;
+    if (op === 'call') this.manager.refreshFun(c.id, await this.perksOf(c.data.userId!));
+    const code = this.manager.carpet(c.id, op);
+    if (code !== 'ok') c.emit('ue', { c: `carpet_${code}` });
+  }
+
   @SubscribeMessage('em')
   emote(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
     const code = this.of(c).emote(c.id, Array.isArray(b) ? b[0] : b);

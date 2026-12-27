@@ -98,10 +98,15 @@ export interface KingdomShopState {
   speedMax?: number;
   parrotOwned?: boolean;
   parrotPrice?: number;
+  fun?: { id: string; price: number; owned: boolean }[];
+  wear?: string[];
+  carpet?: { premium: boolean; readyIn: number; flyMs: number; cooldownMs: number };
   /** Коллекция «Легенды океана». */
   ocean?: { id: number; price: number; owned: boolean }[];
 }
 export const fetchKingdomShop = () => call<KingdomShopState>("/shop");
+export const buyKingdomFun = (id: string, price: number) => send<{ rubies: number }>("POST", "/shop/fun", { id, price });
+export const setKingdomWear = (wear: string[]) => send<{ wear: string[] }>("POST", "/shop/wear", { wear });
 // цена с кнопки уходит на сервер: если администратор успел её изменить, покупка не пройдёт
 export const buyKingdomParrot = (price: number) => send<{ rubies: number }>("POST", "/shop/parrot", { price });
 export const buyKingdomOceanSkin = (skin: number, price: number) => send<{ rubies: number; skinId: number }>("POST", "/shop/ocean", { skin, price });

@@ -59,6 +59,8 @@ export const SPEED_PRICES: Readonly<Record<number, number>> = {
 /** Телосложения: 1 стройное, 2 крепкое. */
 export const BODY_PRICES: Readonly<Record<number, number>> = { 1: 150, 2: 300 };
 export const PARROT_PRICE = 600;
+/** Аксессуары, качели, танец и инструменты (порядок и слоты - в kingdom.fun.ts). */
+export const FUN_PRICES: Readonly<Record<string, number>> = { scarf: 20, glasses: 30, cape: 50, patch: 40, swing: 35, dance: 25, guitar: 40, flute: 30 };
 /** VIP-крылья, в изумрудах. */
 export const WINGS_PRICE = 20;
 

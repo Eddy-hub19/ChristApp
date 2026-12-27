@@ -1,5 +1,5 @@
 import { BIGPIER_SITE, SHIPYARD_SITE, SHIPSTORE_SITE } from './kingdom.config';
-import { FINALE_MS, HOLD_NEEDS, MS, SHIP } from './kingdom.block2';
+import { MS } from './kingdom.block2';
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
 import { BERTH_X, BERTH_Y } from './kingdom.sail';
 import { KingdomRoom } from './kingdom.room';

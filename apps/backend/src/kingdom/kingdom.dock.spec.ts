@@ -1,9 +1,8 @@
 import { BIGPIER_SITE, SHIPYARD_SITE, SHIPSTORE_SITE } from './kingdom.config';
-import { FINALE_MS, HOLD_NEEDS, MS, SHIP } from './kingdom.block2';
+import { MS, SHIP } from './kingdom.block2';
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
 import { BERTH_H, BERTH_X, BERTH_Y, angDiff } from './kingdom.sail';
 import { KingdomRoom } from './kingdom.room';
-import { deckToWorld } from './kingdom.map';
 
 const T0 = Date.parse('2030-01-01T00:00:00Z');
 

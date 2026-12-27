@@ -61,6 +61,7 @@ export class KingdomController {
     const userId = this.uid(req);
     if (!(await this.tester.allowed(userId))) return { tester: false };
     const list = await this.gateway.testManager.list(userId);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     return { tester: true, limit: list.limit, rooms: list.rooms.map(({ map: _map, ...r }) => r), last: scenarioLast(), events: Object.keys(SCENARIO_EVENTS) };
   }
 
@@ -129,6 +130,16 @@ export class KingdomController {
   @Post('shop/speed')
   buySpeed(@Req() req: Request, @Body() b: { price?: unknown }) {
     return this.shop.buySpeed(this.uid(req), expected(b));
+  }
+
+  @Post('shop/fun')
+  buyFun(@Req() req: Request, @Body() b: { id?: unknown; price?: unknown }) {
+    return this.shop.buyFun(this.uid(req), b?.id, expected(b));
+  }
+
+  @Post('shop/wear')
+  wear(@Req() req: Request, @Body() b: { wear?: unknown }) {
+    return this.shop.setWear(this.uid(req), b?.wear);
   }
 
   @Post('shop/parrot')
