@@ -1572,6 +1572,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     playSfx("chatOut");
     clientRef.current?.chat(text);
     setChatText("");
+    chatInput.current?.focus();
   }, [chatText]);
 
   useEffect(() => {
@@ -2957,7 +2958,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               onChange={(e) => setChatText(e.target.value)}
               onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") setChatOpen(false); }}
             />
-            <button type="submit" disabled={!chatText.trim()} aria-label={t("chat.send")}>
+            {/* нажатие не забирает фокус у поля: клавиатура на телефоне остаётся открытой */}
+            <button type="submit" disabled={!chatText.trim()} aria-label={t("chat.send")} onMouseDown={(e) => e.preventDefault()}>
               ➤
             </button>
           </form>
