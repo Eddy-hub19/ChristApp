@@ -13,7 +13,6 @@ import { buildingFx, hasLeveled, leveledSprite } from "../kingdomBuildings";
 import { drawBoatBack, drawBoatFront } from "../kingdomBoat";
 import { drawIsle } from "../kingdomIsle";
 import { drawSmelterLive, smelterSprite } from "../kingdomSmelter";
-import { bigpierSprite, shipstoreSprite, shipyardSprite } from "../kingdomBayBuildings";
 import { buildShipSprites, freeShipSprites, type ShipSprites } from "../kingdomShip";
 import { drawMineFloor, tintGlow, zoneLights, zonePieces } from "../kingdomMine";
 import { structPieces, pieceActive, type Piece, type PieceEnv } from "../kingdomFort";
@@ -22,7 +21,6 @@ import { henPieces } from "../kingdomHens";
 import { ancientPieces } from "../kingdomAncient";
 import {
   ANCIENT,
-  BAY,
   BOAT_BERTHS,
   DOCK_SITE,
   FOX_PIER,
@@ -75,11 +73,11 @@ import {
 import type { BoatView, KingdomWorld } from "../kingdomWorld";
 import { drawBossMini } from "./campaignBosses";
 import { visibleRect, type Camera } from "./campaignCamera";
-import { CHAPTER_PLACES, SCENE_INTERIOR, WORLD_BOUNDS, iso, type Pt, type SceneId } from "./campaignConfig";
+import { CHAPTER_PLACES, SCENE_INTERIOR, WORLD_BOUNDS, iso, worldBounds, type Pt, type SceneId } from "./campaignConfig";
 import { createMapWorld, siteLevels, type CampaignSnapshot, type LiveGoals } from "./campaignData";
 import { FogField } from "./campaignFog";
-import { LAND_RES, coastPath, landSprite, naturalIsland } from "./campaignLandSprite";
-import { visibleLands, type Land } from "./campaignLands";
+import { LAND_RES, landSprite } from "./campaignLandSprite";
+import { NEW_FROM, visibleLands, type Land } from "./campaignLands";
 import { bossState, liveBossDone, liveGoalDone, segmentGold, siteState, territoryOpen } from "./campaignProgress";
 import { visibleArcs, type Arc } from "./campaignArcs";
 import { arcRouteSegments, type RoutePart } from "./campaignRoute";
@@ -125,28 +123,13 @@ const ISLAND_PIXEL_BUDGET = 6_000_000;
 const LAND_PIXEL_BUDGET = 5_000_000;
 /** Где в открытом море (между бухтой и первым островом за горизонтом) стоит корабль. */
 export const OPEN_SEA: readonly [number, number] = [-1330, 2900];
-/** Глава отплытия: с неё на карте есть открытое море и корабль. */
-export const SEA_CHAPTER = 40;
+/** Раскрытие новых земель, мс: страница открывается, проступает остров, прокладывается маршрут. */
+const OPENING = { wipeAt: 1600, wipeMs: 1600, landAt: 2900, landMs: 900, routeAt: 3700, routeMs: 1100, end: 4900 } as const;
 const PIECE_PIXEL_BUDGET = 1_600_000;
 /** Жёсткий потолок растров кусочков (~24 МиБ) и срок, в течение которого недавно показанный кусочек не вытесняется. */
 const PIECE_HARD_PIXELS = 6_000_000;
 const PIECE_KEEP_MS = 1500;
 const GAME_CLOCK_OFFSET = 3_600_000;
-
-/** Цвет травы острова: по нескольким точкам у края его же растра. */
-function grassOf(l: Layer, r: { x0: number; y0: number; x1: number; y1: number }): string {
-  const g = l.cv.getContext("2d");
-  if (!g) return "#6fa857";
-  const found = [0.2, 0.35, 0.5, 0.65, 0.8]
-    .map((f) => {
-      const p = iso(r.x0 + (r.x1 - r.x0) * f, r.y1 - 90);
-      return g.getImageData(Math.round((p.x - l.sx0) / l.k), Math.round((p.y - l.sy0) / l.k), 1, 1).data;
-    })
-    .filter((d) => d[3] > 200)
-    .sort((a, b) => a[1] - b[1]);
-  const d = found[Math.floor(found.length / 2)];
-  return d ? `rgb(${d[0]},${d[1]},${d[2]})` : "#6fa857";
-}
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -189,6 +172,9 @@ export class CampaignWorldRenderer {
   private lastNow = 0;
   private lands = new Map<number, { layer: Layer; locked: boolean; res: number; seen: number }>();
   private ship: ShipSprites | null = null;
+  /** Начало анимации раскрытия новых земель (часы кадра) и сколько она идёт; 0 - не идёт. */
+  private openedAt = 0;
+  private opening = Infinity;
   private items: Item[] = [];
   private fx: FxPoint[] = [];
   private ns = 1;
@@ -201,6 +187,7 @@ export class CampaignWorldRenderer {
 
   /** Меняется ли ещё что-то само (раскрытие тумана, золото дороги): тогда нужны кадры, даже если камера стоит. */
   get animating() {
+    if (this.openedAt) return true;
     for (const [k, v] of this.revTo) if (Math.abs((this.rev.get(k) ?? 0) - v) > 0.002) return true;
     for (const [k, v] of this.goldTo) if (Math.abs((this.gold.get(k) ?? 0) - v) > 0.002) return true;
     return false;
@@ -248,6 +235,15 @@ export class CampaignWorldRenderer {
       this.goldTo.set(seg.id, segmentGold(seg, s.cur) ? 1 : 0);
       if (first || s.reduced) this.gold.set(seg.id, this.goldTo.get(seg.id)!);
     }
+  }
+
+  /** Раскрыть новые земли: пока идёт анимация, они проступают постепенно. */
+  startReveal(clock: number) {
+    this.openedAt = clock;
+  }
+
+  stopReveal() {
+    this.openedAt = 0;
   }
 
   setScene(scene: SceneId | null) {
@@ -335,12 +331,6 @@ export class CampaignWorldRenderer {
         return this.stat("townhall", townhallSprite);
       case "smelter":
         return this.stat("smelter", smelterSprite);
-      case "shipyard":
-        return this.stat("shipyard", shipyardSprite);
-      case "shipstore":
-        return this.stat("shipstore", shipstoreSprite);
-      case "bigpier":
-        return this.stat("bigpier", bigpierSprite);
       default:
         return null;
     }
@@ -384,14 +374,7 @@ export class CampaignWorldRenderer {
       e = undefined;
     }
     if (!e) {
-      const raw = islandSprite(id, this.state?.seed ?? 1, pier, river);
-      let layer = raw;
-      // бухта уже нарисована с настоящим берегом
-      if (id !== BAY.territory) {
-        layer = naturalIsland(raw, TERRITORIES[id].rect, grassOf(raw, TERRITORIES[id].rect));
-        raw.cv.width = raw.cv.height = 0;
-      }
-      e = { layer, river, pier, seen: now };
+      e = { layer: islandSprite(id, this.state?.seed ?? 1, pier, river), river, pier, seen: now };
       this.islands.set(id, e);
     }
     e.seen = now;
@@ -427,7 +410,8 @@ export class CampaignWorldRenderer {
       const b = land.box;
       if (b.x1 < vr.x0 || b.x0 > vr.x1 || b.y1 < vr.y0 || b.y0 > vr.y1) continue;
       const e = this.land(land, st.cur < land.first, res, now);
-      if (vis(e)) layer(e);
+      const shown = clamp01((this.opening - OPENING.landAt) / OPENING.landMs);
+      if (vis(e) && shown > 0) layer(e, ease(shown));
       if (st.cur < land.first) this.cloudsOver(cam, t, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, land.zone);
     }
     this.evictLands(now);
@@ -474,7 +458,7 @@ export class CampaignWorldRenderer {
 
   /** Открытое море: наш построенный корабль на пути от бухты к острову кораблекрушения. */
   private drawOpenSea(cam: Camera, end: number, cur: number) {
-    if (end < SEA_CHAPTER || cur < SEA_CHAPTER) return;
+    if (end < NEW_FROM || cur < NEW_FROM) return;
     const q = iso(OPEN_SEA[0], OPEN_SEA[1]);
     const z = cam.z;
     const X = q.x * z + cam.x;
@@ -577,6 +561,8 @@ export class CampaignWorldRenderer {
     }
     const t = st.reduced ? 12 : now / 1000;
     const z = cam.z;
+    this.opening = this.openedAt ? clock - this.openedAt : Infinity;
+    if (this.opening >= OPENING.end) this.openedAt = 0;
     // дорога чуть расширяется при отдалении (в экранных пикселях), но не исчезает
     this.ns = Math.min(2.4, Math.pow(z, -0.5));
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -647,6 +633,34 @@ export class CampaignWorldRenderer {
 
     this.drawFog(cam, t, st);
     if (st.fx > 0) this.drawClouds(cam, t);
+    this.drawPage(cam, t);
+  }
+
+  /** Нераскрытая «левая страница»: море поверх новых земель, край которого уходит влево, как перелистываемый лист. */
+  private drawPage(cam: Camera, t: number) {
+    if (this.opening >= OPENING.wipeAt + OPENING.wipeMs) return;
+    const c = this.ctx;
+    const k = ease(clamp01((this.opening - OPENING.wipeAt) / OPENING.wipeMs));
+    const far = worldBounds(Math.max(0, ...this.arcs.map((a) => a.to))).x0 - 600;
+    const edge = (WORLD_BOUNDS.x0 + (far - WORLD_BOUNDS.x0) * k) * cam.z + cam.x;
+    if (edge <= 0) return;
+    c.save();
+    c.beginPath();
+    c.rect(0, 0, edge, this.H);
+    c.clip();
+    this.drawWater(cam, t);
+    c.restore();
+    if (k <= 0) return;
+    const w = Math.max(24, 260 * cam.z);
+    const fold = c.createLinearGradient(edge - w, 0, edge + w * 0.35, 0);
+    fold.addColorStop(0, "rgba(255,255,255,0)");
+    fold.addColorStop(0.7, "rgba(255,255,255,0.35)");
+    fold.addColorStop(0.76, "rgba(12,44,66,0.3)");
+    fold.addColorStop(1, "rgba(12,44,66,0)");
+    c.globalAlpha = Math.sin(Math.PI * Math.min(0.92, k + 0.08));
+    c.fillStyle = fold;
+    c.fillRect(edge - w, 0, w * 1.35, this.H);
+    c.globalAlpha = 1;
   }
 
   private spr(s: Sprite, X: number, Y: number, z: number, alpha = 1) {
@@ -706,20 +720,15 @@ export class CampaignWorldRenderer {
     c.globalAlpha = 1;
   }
 
-  /** Неровный контур острова на экране. */
-  private outline(id: number, cam: Camera, pad: number, dy: number) {
-    const c = this.ctx;
-    const z = cam.z;
-    c.beginPath();
-    coastPath(c, TERRITORIES[id].rect, pad, (x, y) => ({ X: (x - y) * ISO_X * z + cam.x, Y: (x + y) * ISO_Y * z + cam.y }), dy * z);
-  }
-
   /** Пена у берега: светлый контур острова с лёгким дыханием. */
   private shore(id: number, cam: Camera, t: number) {
-    if (id === BAY.territory) return;
     const c = this.ctx;
+    const R = TERRITORIES[id].rect;
     const z = cam.z;
-    this.outline(id, cam, 130, 46);
+    const corners = [iso(R.x0, R.y0), iso(R.x1, R.y0), iso(R.x1, R.y1), iso(R.x0, R.y1)];
+    c.beginPath();
+    corners.forEach((p, i) => (i ? c.lineTo(p.x * z + cam.x, p.y * z + cam.y + 46 * z) : c.moveTo(p.x * z + cam.x, p.y * z + cam.y + 46 * z)));
+    c.closePath();
     c.lineJoin = "round";
     c.strokeStyle = "rgba(210,245,250,0.22)";
     c.lineWidth = Math.max(5, 70 * z);
@@ -732,15 +741,31 @@ export class CampaignWorldRenderer {
   /** Лёгкий силуэт острова. Под туманом и вдали заменяет полный спрайт. */
   private silhouette(id: number, cam: Camera) {
     const c = this.ctx;
-    const open = (this.rev.get(id) ?? 0) > 0.02;
-    this.outline(id, cam, 130, 46);
+    const z = cam.z;
+    const R = TERRITORIES[id].rect;
+    const tl = iso(R.x0, R.y0);
+    const rr = iso(R.x1, R.y0);
+    const bb = iso(R.x1, R.y1);
+    const ll = iso(R.x0, R.y1);
+    const X = (p: Pt) => p.x * z + cam.x;
+    const Y = (p: Pt, d = 0) => p.y * z + cam.y + d * z;
     c.fillStyle = "#6e5338";
+    c.beginPath();
+    c.moveTo(X(ll), Y(ll));
+    c.lineTo(X(bb), Y(bb));
+    c.lineTo(X(rr), Y(rr));
+    c.lineTo(X(rr), Y(rr, 46));
+    c.lineTo(X(bb), Y(bb, 46));
+    c.lineTo(X(ll), Y(ll, 46));
+    c.closePath();
     c.fill();
-    this.outline(id, cam, 130, 0);
-    c.fillStyle = open ? "#e2c98b" : "#6d8570";
-    c.fill();
-    this.outline(id, cam, 70, 0);
-    c.fillStyle = open ? "#7fc063" : "#5f8a62";
+    c.fillStyle = (this.rev.get(id) ?? 0) > 0.02 ? "#7fc063" : "#5f8a62";
+    c.beginPath();
+    c.moveTo(X(tl), Y(tl));
+    c.lineTo(X(rr), Y(rr));
+    c.lineTo(X(bb), Y(bb));
+    c.lineTo(X(ll), Y(ll));
+    c.closePath();
     c.fill();
   }
 
@@ -887,15 +912,18 @@ export class CampaignWorldRenderer {
     }
     // морской маршрут: пунктир по воде
     for (const seg of live) {
-      const g = this.gold.get(seg.id) ?? 0;
-      c.setLineDash([Math.max(7, 8 * w), Math.max(6, 8 * w)]); // на обзоре маршрут не теряется
+      const beyond = seg.to >= NEW_FROM;
+      const upto = beyond ? clamp01((this.opening - OPENING.routeAt) / OPENING.routeMs) : 1;
+      const g = Math.min(upto, this.gold.get(seg.id) ?? 0);
+      const min = beyond ? 1 : 0;
+      c.setLineDash([Math.max(7 * min, 8 * w), Math.max(6 * min, 8 * w)]); // на обзоре дальний маршрут не теряется
       c.lineDashOffset = -t * 10 * w;
       c.strokeStyle = "rgba(235,240,248,0.65)";
-      c.lineWidth = Math.max(1.8, 2.2 * w);
-      this.strokeRange(seg.parts, cam, g, 1, "sea");
+      c.lineWidth = Math.max(1.8 * min, 2.2 * w);
+      this.strokeRange(seg.parts, cam, g, upto, "sea");
       if (g > 0.001) {
         c.strokeStyle = "#ffd75e";
-        c.lineWidth = Math.max(2, 2.4 * w);
+        c.lineWidth = Math.max(2 * min, 2.4 * w);
         this.strokeRange(seg.parts, cam, 0, g, "sea");
       }
     }

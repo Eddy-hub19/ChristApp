@@ -37,6 +37,12 @@ export const ARCS: readonly Arc[] = CLIENT_BLOCKS.flatMap((b) => [...b.arcs]);
 
 export const arcOf = (chapter: number): Arc | undefined => ARCS.find((a) => chapter >= a.from && chapter <= a.to);
 
+/** Последняя подглава большой главы, которой принадлежит `chapter` (обе территории главы 10 - одна большая). */
+export const bigArcEnd = (chapter: number): number => {
+  const a = arcOf(chapter);
+  return a ? Math.max(...ARCS.filter((o) => arcBig(o) === arcBig(a)).map((o) => o.to)) : chapter;
+};
+
 export const arcChapters = (a: Arc): number[] => Array.from({ length: a.to - a.from + 1 }, (_, i) => a.from + i);
 
 /** Состояние большой главы: пройдена, когда пройдена её последняя подглава; текущая - когда текущая подглава внутри неё. */

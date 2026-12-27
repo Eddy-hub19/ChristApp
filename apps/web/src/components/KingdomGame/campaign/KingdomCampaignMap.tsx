@@ -6,19 +6,19 @@ import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronUp, Lock, Map as Map
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview from "../kingdomSkins";
 import { QUALITY, readGraphics } from "../kingdomGraphics";
-import { CHAPTERS, LAIRS, SECRET, SITES, TERRITORIES, territoriesOfChapter, type GoalDef } from "../kingdomMap";
+import { CHAPTERS, LAIRS, SECRET, SITES, territoriesOfChapter, type GoalDef } from "../kingdomMap";
 import { safeGoalLabel } from "../kingdomSpoilers";
 import { centerOn, fitZoom, MAX_ZOOM, minZoomFor, startZoomFor, toScreen, type Camera, type View } from "./campaignCamera";
-import { cameraOf, CHAPTER_PLACES, DETAIL_ZOOM, iso, MAP_NODES, nodeOf, placeOf, sceneBounds, territoryAtG, WORLD_BOUNDS, worldBounds, type Pt, type SceneId } from "./campaignConfig";
-import { landOfChapter, landSpot, mapSpot, visibleLands } from "./campaignLands";
+import { cameraOf, CHAPTER_PLACES, iso, MAP_NODES, nodeOf, placeOf, sceneBounds, territoryAtG, WORLD_BOUNDS, worldBounds, type Pt, type SceneId } from "./campaignConfig";
+import { landOfChapter, landSpot, mapSpot, NEW_FROM, visibleLands } from "./campaignLands";
 import { siteLevels, type CampaignSnapshot } from "./campaignData";
 import { BUILD_KINDS, secretKeyCount, secretNodeState, campaignFinished, nodeState, normChapter, WIN_KINDS, type NodeState } from "./campaignProgress";
 import { arcBig, arcKey, arcChapters, arcDoneCount, arcOf, arcSize, arcState, arcsDone, arcsTotal, subLabel, subsDone, subsTotal, visibleArcs, type Arc } from "./campaignArcs";
-import { chapterDefOf, nodeOfChapter, useBlockAssets, DEFAULT_VIEW, type CampaignView } from "./campaignBlocks";
+import { chapterDefOf, nodeOfChapter, useBlockAssets, viewForEnd, DEFAULT_VIEW, type CampaignView } from "./campaignBlocks";
 import { useKingdomRewards } from "../useKingdomRewards";
 import { pointAlong, routeBetween } from "./campaignRoute";
 import { seedOf } from "./campaignScene";
-import { CampaignWorldRenderer, OPEN_SEA, SEA_CHAPTER } from "./campaignWorldRenderer";
+import { CampaignWorldRenderer, OPEN_SEA } from "./campaignWorldRenderer";
 import { useCampaignCamera } from "./useCampaignCamera";
 import KingdomChapterTime, { useDuration } from "./KingdomChapterTime";
 import { arcRun, type ChapterTimes } from "./campaignTimes";
@@ -117,11 +117,9 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
   const duration = useDuration();
   const t = useTranslations("kingdom");
   const reduced = usePrefersReducedMotion();
-  const end = campaign.end;
-  const assets = useBlockAssets(campaign); // ресурсы новых блоков: только доступных, по требованию; подгрузка перерисовывает карту
-  const arcs = useMemo(() => visibleArcs(end), [end]);
-  const cur = normChapter(current, end);
-  const finished = campaignFinished(cur, end);
+  const top = campaign.end;
+  const cur = normChapter(current, top);
+  const finished = campaignFinished(cur, top);
 
   // Показываемый этап: если с прошлого открытия глава завершилась, сначала рисуем старое состояние, затем «открываем» новое.
   const [initial] = useState(() => {
@@ -129,6 +127,18 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     return seen >= 1 && seen < cur ? seen : cur;
   });
   const [shown, setShown] = useState(initial);
+  // Карта-книга: пока не пройдена десятая глава, известный мир - только родное королевство. Ни островов, ни глав, ни камеры дальше.
+  const revealed = shown >= NEW_FROM && top >= NEW_FROM;
+  const end = revealed ? top : Math.min(top, NEW_FROM - 1);
+  const known = useMemo(() => viewForEnd(end), [end]);
+  const assets = useBlockAssets(known); // ресурсы блоков: только видимых, по требованию; подгрузка перерисовывает карту
+  const arcs = useMemo(() => visibleArcs(end), [end]);
+  // раскрытие показываем один раз на королевство
+  const openKey = seenKey ? `${seenKey}.newlands` : undefined;
+  const [unopened] = useState(() => !!openKey && !readSeen(openKey));
+  /** Идёт раскрытие: значки новых земель ещё не показаны. */
+  const [veil, setVeil] = useState(false);
+  const [banner, setBanner] = useState(false);
   useEffect(() => {
     if (shown >= cur) {
       writeSeen(seenKey, cur);
@@ -200,11 +210,16 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
   const initialCamera = useCallback(
     (v: View) => {
       if (scene) return sceneCamera(v, scene);
+      // впереди раскрытие новых земель: начинаем с родного королевства целиком
+      if (unopened && initial >= NEW_FROM) {
+        const home = iso(1500, 1700);
+        return centerOn(v, home.x, home.y, startZoomFor(v, WORLD_BOUNDS), 0.5);
+      }
       // вход: издалека над текущей территорией, затем камера плавно приближается к ней
       const f = focusAt(initial).focus;
       return centerOn(v, f.x, f.y, Math.max(OPEN_ZOOM * 0.55, startZoomFor(v, WORLD_BOUNDS) * 0.6), 0.45);
     },
-    [initial, scene, focusAt],
+    [initial, scene, focusAt, unopened],
   );
   const { viewportRef, worldRef, flyTo, flyToPoint, wasDragging, state: cameraState } = useCampaignCamera({ bounds, reducedMotion: reduced, onSettle: () => {}, initialCamera, onCamera });
   useEffect(() => {
@@ -213,7 +228,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
 
   const introDone = useRef(false);
   useEffect(() => {
-    if (introDone.current || scene || sel !== null) return;
+    if (introDone.current || scene || sel !== null || (unopened && revealed)) return;
     // кадр после того, как камера получила начальное положение
     const id = window.setTimeout(() => {
       const { view } = camState.current();
@@ -222,7 +237,8 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
       flyToPoint(focusAt(initial).focus, { z: Math.max(OPEN_ZOOM, startZoomFor(view, WORLD_BOUNDS)), yFrac: 0.45, ms: reduced ? 0 : 1100 });
     }, 250);
     return () => window.clearTimeout(id);
-  }, [assets, initial, scene, sel, focusAt, flyToPoint, reduced]);
+  }, [assets, initial, scene, sel, focusAt, flyToPoint, reduced, unopened, revealed]);
+
 
   useEffect(() => {
     const cv = canvasRef.current;
@@ -320,6 +336,48 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     [reduced],
   );
 
+  // Раскрытие новых земель: отдаление (родное королевство уходит вправо) -> лист открывается влево -> море, остров, маршрут,
+  // маркер -> приближение к новой территории. Если игрок сам двигает карту, камеру больше не трогаем.
+  useEffect(() => {
+    if (!revealed || !unopened || !openKey || readSeen(openKey)) return;
+    const first = visibleLands(top)[0];
+    const spot = landSpot(NEW_FROM);
+    if (!first || !spot) return;
+    if (reduced) {
+      writeSeen(openKey, 1);
+      return;
+    }
+    const startedAt = performance.now();
+    touched.current = startedAt;
+    introDone.current = true;
+    setVeil(true);
+    rendererRef.current?.startReveal(startedAt);
+    const free = () => touched.current <= startedAt;
+    const at = (ms: number, fn: () => void) => window.setTimeout(fn, ms);
+    const timers = [
+      at(100, () => {
+        writeSeen(openKey, 1);
+        const { view } = camState.current();
+        const b = { x0: first.box.x0 - 200, x1: WORLD_BOUNDS.x1, y0: WORLD_BOUNDS.y0, y1: WORLD_BOUNDS.y1 };
+        flyTo(centerOn(view, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, fitZoom(view, b), 0.5), 1900);
+      }),
+      at(4800, () => {
+        setVeil(false);
+        setBanner(true);
+      }),
+      at(6000, () => {
+        if (free()) flyToPoint(iso(spot[0], spot[1]), { z: 0.6, yFrac: 0.5, ms: 1600 });
+      }),
+      at(8200, () => setBanner(false)),
+    ];
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      rendererRef.current?.stopReveal();
+      setVeil(false);
+      setBanner(false);
+    };
+  }, [revealed, unopened, openKey, top, reduced, flyTo, flyToPoint]);
+
   // овечка идёт по дороге к новой текущей точке; камера следует, если игрок не двигает карту сам
   const sheepRef = useRef<HTMLDivElement | null>(null);
   const walkRaf = useRef(0);
@@ -375,10 +433,35 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     const c = focusAt(shown);
     flyToPoint(c.focus, { z: c.zoom, yFrac: yFracAbove(), ms: 700 });
   }, [shown, flyToPoint, yFracAbove, focusAt]);
+  /** Мельче этого масштаба здания и значки уже не разобрать: большой мир не ужимаем в один экран. */
+  const readable = (w: number) => (w < 600 ? 0.11 : 0.13);
   const goOverview = useCallback(() => {
     const { view } = camState.current();
-    flyTo(centerOn(view, (world.x0 + world.x1) / 2, (world.y0 + world.y1) / 2, minZoomFor(view, world)), 800);
-  }, [flyTo, world]);
+    const fit = minZoomFor(view, world);
+    // весь мир помещается - показываем его; нет - обзор вокруг текущей главы
+    const f = !revealed || fit >= readable(view.w) ? { x: (world.x0 + world.x1) / 2, y: (world.y0 + world.y1) / 2 } : focusAt(shown).focus;
+    flyTo(centerOn(view, f.x, f.y, revealed ? Math.max(fit, readable(view.w)) : fit), 800);
+  }, [flyTo, world, revealed, focusAt, shown]);
+  /** Переход между страницами: родное королевство справа, новые земли слева. */
+  const goPart = useCallback(
+    (part: "home" | "new") => {
+      const { view } = camState.current();
+      const lands = visibleLands(end);
+      if (part === "new" && !lands.length) return;
+      const b =
+        part === "home"
+          ? WORLD_BOUNDS
+          : { x0: Math.min(...lands.map((l) => l.box.x0)), x1: Math.max(...lands.map((l) => l.box.x1)), y0: Math.min(...lands.map((l) => l.box.y0)), y1: Math.max(...lands.map((l) => l.box.y1)) };
+      const fit = fitZoom(view, b) * 0.94;
+      const z = Math.min(0.7, Math.max(fit, readable(view.w)));
+      let f = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
+      // не помещается целиком: к главному острову или к текущей (первой) новой земле
+      if (fit < z) f = part === "home" ? iso(1400, 1300) : focusAt(shown >= NEW_FROM ? shown : NEW_FROM).focus;
+      touched.current = performance.now();
+      flyTo(centerOn(view, f.x, f.y, z), 900);
+    },
+    [end, flyTo, focusAt, shown],
+  );
 
   /** Куда лететь камере при выборе подглавы. */
   const flyToChapter = useCallback(
@@ -457,11 +540,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     const text = l.zone === 4 ? t("chapters.map.wreckIsle") : a ? t(`chapters.arcs.${arcKey(a)}.title`) : "";
     names.push({ key: `land-${l.zone}`, at: { x: (l.box.x0 + l.box.x1) / 2, y: l.box.y0 + 60 }, text });
   }
-  for (const id of [12, 13]) {
-    const T = TERRITORIES[id];
-    if (T && shown >= T.chapter) names.push({ key: `t-${id}`, at: iso(T.rect.x0 + 60, T.rect.y0 + 60), text: id === 13 ? t("chapters.map.shipwrights") : t(`territories.${id}`) });
-  }
-  if (end >= SEA_CHAPTER && shown >= SEA_CHAPTER) names.push({ key: "sea", at: iso(OPEN_SEA[0] + 160, OPEN_SEA[1] + 160), text: t("chapters.map.openSea") });
+  if (revealed) names.push({ key: "sea", at: iso(OPEN_SEA[0] + 160, OPEN_SEA[1] + 160), text: t("chapters.map.openSea") });
 
   /** Нажатие по самой земле: открывает главу, события которой здесь происходят. */
   const arcAt = (x: number, y: number): Arc | undefined => {
@@ -576,18 +655,12 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
               {t(`chapters.map.enter.${place.scene}`)}
             </button>
           ) : null}
-          {st === "done" && onReplay ? (
-            <button type="button" className={styles.enter} onClick={() => onReplay(chapter)}>
-              <RotateCcw size={14} aria-hidden /> {t("chapters.map.replay")}
-            </button>
-          ) : null}
           {st === "current" ? (
             <button type="button" className={styles.cta} onClick={onContinue}>
               {t("chapters.map.continue")}
             </button>
           ) : null}
         </div>
-        {st === "done" && onReplay ? <p className={styles.hint}>{t("chapters.map.replayNote")}</p> : null}
         {st === "current" && !goalProgress ? <p className={styles.hint}>{t("chapters.map.noProgress")}</p> : null}
       </div>
     );
@@ -633,6 +706,16 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
           </span>
         </div>
         <KingdomChapterTime first={total?.run} again={again?.run} partial={total?.partial ?? dn > 0} />
+        {onReplay && whole.every((c) => nodeState(c, shown, end) === "done") ? (
+          <>
+            <div className={styles.restartRow}>
+              <button type="button" className={styles.restartBtn} onClick={() => onReplay(whole[0])}>
+                <RotateCcw size={13} aria-hidden /> {t("chapters.map.replay")}
+              </button>
+            </div>
+            <p className={styles.hint}>{t("chapters.map.replayNote")}</p>
+          </>
+        ) : null}
         {st === "current" && onRestart ? (
           <div className={styles.restartRow}>
             <button type="button" className={styles.restartBtn} onClick={() => onRestart("c")}>
@@ -732,7 +815,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
         <div className={styles.world} ref={worldRef} data-reduced={reduced ? "1" : undefined} data-scene={scene ? "1" : undefined}>
           {arcs.map((a) => {
             const n = MAP_NODES[a.anchor - 1] ?? nodeOfChapter(a.anchor);
-            if (!n) return null;
+            if (!n || (veil && n.x < WORLD_BOUNDS.x0)) return null;
             const st = arcState(a, shown, end);
             return (
               <button
@@ -800,12 +883,12 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
               ) : null}
             </>
           ) : null}
-          {names.map((n) => (
+          {(veil ? [] : names).map((n) => (
             <span key={n.key} className={styles.place} style={{ left: n.at.x, top: n.at.y }} aria-hidden>
               <span>{n.text}</span>
             </span>
           ))}
-          {people.map((p, i) => (
+          {people.filter((p) => !veil || p.x >= WORLD_BOUNDS.x0).map((p, i) => (
             <div key={i} className={styles.sheep} style={{ left: p.x, top: p.y }} data-reduced={reduced ? "1" : undefined} aria-hidden>
               <span className={styles.sheepScale}>
                 <span className={styles.sheepOne}>
@@ -833,6 +916,21 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
             </button>
             <span className={styles.sceneTitle}>{t(`chapters.map.scene.${scene}`)}</span>
           </>
+        ) : null}
+        {revealed && !scene && !veil ? (
+          <div className={styles.parts}>
+            <button type="button" onClick={() => goPart("new")}>
+              {t("chapters.map.partNew")}
+            </button>
+            <button type="button" onClick={() => goPart("home")}>
+              {t("chapters.map.partHome")}
+            </button>
+          </div>
+        ) : null}
+        {banner ? (
+          <p className={styles.newLands} role="status">
+            {t("chapters.map.newLands")}
+          </p>
         ) : null}
         <div className={styles.fade} data-on={fade ? "1" : undefined} aria-hidden />
       </div>

@@ -3988,9 +3988,11 @@
       },
       "map": {
         "aria": "Kingdom story map",
+        "partHome": "Home kingdom",
+        "partNew": "New lands",
+        "newLands": "New lands discovered",
         "wreckIsle": "Shipwreck Isle",
         "openSea": "Open sea",
-        "shipwrights": "Shipwrights' Bay",
         "replay": "Play again",
         "replayNote": "A replay runs in a separate copy with no rewards. Your kingdom does not change.",
         "replayDone": "Chapter replayed",

@@ -82,6 +82,7 @@ import { DEFAULT_VIEW, chapterDefOf, parseCampaignView, useBlockAssets, viewForE
 import { arcBig, arcKey, arcOf, arcsDone, arcsTotal, endsBigArc, subLabel, subsTotal } from "./campaign/campaignArcs";
 import { useGoalLabel } from "./kingdomGoalLabel";
 import { goalVeiled, safeGoalLabel, teaseGoalLabel } from "./kingdomSpoilers";
+import { bigArcEnd } from "./campaign/campaignArcs";
 import { snapshotOfWorld, peopleOfWorld, type CampaignSnapshot } from "./campaign/campaignData";
 import { KingdomStashHost, type StashApi } from "./KingdomStash";
 import { playGearAt } from "./kingdomChestSound";
@@ -1153,7 +1154,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   // повторяемая глава пройдена: копия больше не нужна
   useEffect(() => {
     // сверяемся с миром, а не с hud: в нём сразу после входа ещё может лежать глава настоящего королевства
-    if (replayOf === null || phase !== "playing" || (worldRef.current?.chapter ?? 0) <= replayOf) return;
+    if (replayOf === null || phase !== "playing" || (worldRef.current?.chapter ?? 0) <= bigArcEnd(replayOf)) return;
     clientRef.current?.replayDone();
     say(t("chapters.map.replayDone"));
     leave();

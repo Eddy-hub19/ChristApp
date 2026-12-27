@@ -30,19 +30,29 @@ export const FIRST_LAND_ZONE = 4;
 export const COAST_PAD = 300;
 const ISO_X = 0.8;
 const ISO_Y = 0.4;
-const PER_ROW = 4;
-const STEP_X = 2500;
-const STEP_Y = 1500;
-const HOME_X = -4700;
-const HOME_Y = 1900;
-
-/** Место на карте по номеру: первый остров - за воротами горизонта, дальше змейкой по рядам, чтобы путь между соседями был коротким. */
-function slotAt(i: number): [number, number] {
-  if (i === 0) return [HOME_X, HOME_Y];
-  const row = Math.floor((i - 1) / PER_ROW);
-  const col = (i - 1) % PER_ROW;
-  return [HOME_X + (row % 2 ? PER_ROW - 1 - col : col) * STEP_X, HOME_Y + (row + 1) * STEP_Y];
-}
+/**
+ * Архипелаг «левой страницы»: места островов в координатах карты, по порядку глав. Все западнее родного королевства; цепочка
+ * петляет, чтобы это читалось как море с островами, а не как список уровней.
+ */
+const SPOTS: readonly (readonly [number, number])[] = [
+  [-4700, 1500],
+  [-6800, 450],
+  [-6300, -1100],
+  [-8800, -650],
+  [-9100, 950],
+  [-7200, 2350],
+  [-4900, 3250],
+  [-6900, 4500],
+  [-9200, 3750],
+  [-11500, 2750],
+  [-11700, 800],
+  [-11100, -1200],
+  [-13700, -150],
+  [-14000, 1800],
+  [-13300, 3900],
+];
+/** Новые зоны сверх списка продолжают архипелаг дальше на запад. */
+const slotAt = (i: number): readonly [number, number] => SPOTS[i] ?? [-16000 - 2400 * Math.floor((i - SPOTS.length) / 3), ((i - SPOTS.length) % 3) * 1900 - 200];
 
 /** Формы островов: изгиб дугой (радианы), волна и поворот. Остров кораблекрушения (первый) не меняется: его берег и так свой. */
 const SHAPES: readonly { bend: number; wave: number; turn: number }[] = [
@@ -125,6 +135,9 @@ function build(): Land[] {
 }
 
 export const LANDS: readonly Land[] = build();
+
+/** Первая глава за горизонтом: до неё игрок видит только родное королевство. */
+export const NEW_FROM = LANDS[0]?.first ?? Number.MAX_SAFE_INTEGER;
 
 export const landOfChapter = (chapter: number): Land | undefined => LANDS.find((l) => chapter >= l.first && chapter <= l.last);
 /** Земли, чьи главы доступны (конец кампании сообщает сервер). Остальных на карте нет совсем. */
