@@ -40,7 +40,7 @@ export default function KingdomCrewTalk({ scene, parrot, onParrot }: { scene: Cr
     crewVoice(SCRIPTS[id][Number(i)], text.length);
     // пока открыт разговор или окно, реплика ждёт: иначе она проходит незамеченной под ним
     let timer = setTimeout(function next() {
-      if (document.querySelector('[role="dialog"]')) timer = setTimeout(next, 700);
+      if (document.querySelector('[role="dialog"], [data-holds-talk]')) timer = setTimeout(next, 700);
       else setQueue((q) => q.slice(1));
     }, readMs(text));
     return () => clearTimeout(timer);

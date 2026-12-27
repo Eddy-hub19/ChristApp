@@ -30,7 +30,7 @@ export default function TutorialPanel({ api, lang, touch, top }: { api: Tutorial
           🎓 {UI.expand[lang]}
         </button>
       ) : (
-        <section className={`${s.panel} ${top ? s.top : ""}`} onPointerDown={stop} onKeyDown={stop} aria-live="polite">
+        <section className={`${s.panel} ${top ? s.top : ""}`} onPointerDown={stop} onKeyDown={stop} aria-live="polite" data-holds-talk>
           <header className={s.head}>
             <b className={s.name}>{MENTOR_NAME[tutorial.mentor][lang]}</b>
             <span className={s.topic}>{tutorial.title[lang]}</span>

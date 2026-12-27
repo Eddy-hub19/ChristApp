@@ -1795,6 +1795,7 @@ $grass: #5fae4b;
 .ctx {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   justify-content: flex-end;
   gap: 6px;
   max-width: min(290px, calc(100vw - 20px));
@@ -1834,6 +1835,62 @@ $grass: #5fae4b;
   button {
     min-height: 44px;
   }
+}
+
+/* управление кораблём: узкий столбик значков 44×44, подписи всплывают слева и не расширяют столбик */
+.helmCol {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.helmItem {
+  position: relative;
+  display: inline-flex;
+}
+
+.helmBtn {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+.helmOff {
+  position: absolute;
+  width: 26px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
+.helmTip {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 3px 9px;
+  border-radius: 9px;
+  background: rgba(16, 26, 34, 0.86);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* три хода стоят в ряд: подписи над кнопками, чтобы не накрывать соседние */
+.thrustGroup .helmTip {
+  right: 50%;
+  top: auto;
+  bottom: calc(100% + 4px);
+  transform: translateX(50%);
 }
 
 .actOn {

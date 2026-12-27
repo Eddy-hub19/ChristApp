@@ -13,6 +13,8 @@ interface Props {
   /** Руль -1..1: влево/вправо. Вызывается пока палец на штурвале и при возврате в нейтраль; в конце всегда приходит 0. */
   onSteer: (s: number) => void;
   label: string;
+  /** Стрелки-подсказка над штурвалом: только пока идёт урок управления. */
+  arrows?: boolean;
 }
 
 /**
@@ -20,7 +22,7 @@ interface Props {
  * идёт за ним; чем дальше от нейтрали, тем круче руль. Отпустили - он сам возвращается. Цикла отрисовки нет: кадры идут только
  * пока палец на штурвале (пересылка руля) и пока он возвращается в нейтраль.
  */
-export default function KingdomWheel({ onSteer, label }: Props) {
+export default function KingdomWheel({ onSteer, label, arrows = false }: Props) {
   const clipRef = useRef<HTMLDivElement | null>(null);
   const discRef = useRef<HTMLDivElement | null>(null);
   const st = useRef({ rot: 0, id: -1, last: 0, timer: 0, raf: 0 });
@@ -110,16 +112,18 @@ export default function KingdomWheel({ onSteer, label }: Props) {
 
   return (
     <div className={styles.root} onPointerDown={(e) => e.stopPropagation()}>
-      <svg className={styles.arrows} viewBox="0 0 320 70" aria-hidden>
-        <g className={styles.arrowL}>
-          <path d="M118 18 Q64 8 26 52" />
-          <path d="M14 50 L24 62 L38 50" />
-        </g>
-        <g className={styles.arrowR}>
-          <path d="M202 18 Q256 8 294 52" />
-          <path d="M306 50 L296 62 L282 50" />
-        </g>
-      </svg>
+      {arrows ? (
+        <svg className={styles.arrows} viewBox="0 0 320 70" aria-hidden>
+          <g className={styles.arrowL}>
+            <path d="M118 18 Q64 8 26 52" />
+            <path d="M14 50 L24 62 L38 50" />
+          </g>
+          <g className={styles.arrowR}>
+            <path d="M202 18 Q256 8 294 52" />
+            <path d="M306 50 L296 62 L282 50" />
+          </g>
+        </svg>
+      ) : null}
       <div ref={clipRef} className={styles.clip} role="slider" aria-label={label} aria-valuemin={-1} aria-valuemax={1} aria-valuenow={0} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         <div ref={discRef} className={styles.disc}>
           <Wheel />

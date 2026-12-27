@@ -1,7 +1,8 @@
 /* Штурвал: низ экрана слева, видна верхняя половина. Вращается только .disc (композитный слой), блики не вращаются. */
-$size: min(68vw, 320px);
+$size: var(--wheel);
 
 .root {
+  --wheel: min(68vw, 320px);
   position: absolute;
   left: max(6px, env(safe-area-inset-left));
   bottom: 0;
@@ -11,6 +12,13 @@ $size: min(68vw, 320px);
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* телефон: штурвал на треть меньше */
+@media (max-width: 600px), (max-height: 500px) {
+  .root {
+    --wheel: min(45vw, 208px);
+  }
 }
 
 .arrows {

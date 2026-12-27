@@ -2545,6 +2545,13 @@ export class KingdomWorld {
     return { nearHelm, helming, helmName, partner, moored: nav.moored, docking: nav.docking, anchor: nav.anchorWant, sail: nav.sailWant, gw: nav.gwWant, gwDown: nav.gwDown, canDock, phase: nav.phase, thrust: nav.thrust, rowing, nearRamp, helmFor: this.helmPass > this.lastNow };
   }
 
+  /** Расширенный обзор камеры: я рулевой, или на палубе во время шторма. */
+  wideView(): boolean {
+    const me = this.me;
+    if (!me?.online || me.hp <= 0 || this.ship.launch !== 2) return false;
+    return this.ship.nav.helm === me.slot || (!!this.storm && !!me.deck);
+  }
+
   /** Вечер прощания: на 39 главе до сбора всех сумерки держатся, чтобы сцена у причала читалась как вечер. */
   eveningK(): number {
     return this.chapter === 39 && !this.hasMs(MS.farewell) && this.off !== null ? 0.55 : 0;

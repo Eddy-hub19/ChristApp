@@ -2269,6 +2269,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0) || (henOpen && hud.henNear) || (stash !== null && panelSite === null);
   const wheelOn = !!hud.ship && hud.ship.helming && !hud.ship.moored && !hud.ship.docking;
   wheelOnRef.current = wheelOn;
+  // первое прохождение уроков управления кораблём: стрелки у штурвала и подписи кнопок
+  const helmLesson = !!tut.view && !tut.view.replay && ["helm", "sails", "manoeuvre", "mooring"].includes(tut.view.tutorial.id);
   const world = (
     <div className={`${styles.world} ${chatOpen && kb > 80 ? styles.kbUp : ""}`}>
       <canvas ref={canvasRef} className={styles.canvas} />
@@ -2276,7 +2278,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       <div ref={joyBaseRef} className={styles.joyBase} style={{ display: "none" }} aria-hidden>
         <div ref={joyKnobRef} className={styles.joyKnob} />
       </div>
-      {wheelOn ? <KingdomWheel onSteer={onSteer} label={t("ship.helm")} /> : null}
+      {wheelOn ? <KingdomWheel onSteer={onSteer} label={t("ship.helm")} arrows={helmLesson} /> : null}
 
       <div className={styles.hudTop}>
         <div className={styles.leftCol}>
@@ -2530,7 +2532,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           ) : null}
         </div>
       </div>
-      {dialogQueue.length === 0 && !done && !hud.finale ? <TutorialPanel api={tut} lang={lang} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null} /> : null}
+      {dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm ? <TutorialPanel api={tut} lang={lang} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
       {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} /> : null}
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
@@ -2719,7 +2721,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             ))}
             {hud.guardsLeft > 0 ? <span className={`${styles.act} ${styles.actInfo}`}>🗿 {t("ancient.guards", { n: hud.guardsLeft })}</span> : null}
             {hud.henDef.state === 2 ? <span className={`${styles.act} ${styles.actInfo}`}>🛡️ {t("hen.banner", { n: hud.henDef.wave, total: hud.henDef.total, left: hud.henDef.left })}</span> : null}
-            {hud.ship ? <KingdomHelmBar ship={hud.ship} t={t} onShip={onShip} onPass={() => say(t("ship.passed"))} /> : null}
+            {hud.ship ? <KingdomHelmBar ship={hud.ship} t={t} onShip={onShip} onPass={() => say(t("ship.passed"))} labels={helmLesson} /> : null}
             {hud.voyage && !hud.ship?.helming ? <KingdomVoyageBar voyage={hud.voyage} t={t} onAct={onExpAct} /> : null}
             {hud.bell ? (
               <button type="button" className={styles.act} disabled={!hud.bell.ready}
@@ -2832,7 +2834,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 <span>{t(hud.boatBtn === 1 ? "hud.board" : "hud.leaveBoat")}</span>
               </button>
             ) : null}
-            {hud.fishBtn ? (
+            {hud.fishBtn && !hud.ship?.helming ? (
               <button type="button" className={`${styles.act} ${hud.fishBtn === 3 ? styles.fishBite : ""}`} onPointerDown={(e) => { e.stopPropagation(); clientRef.current?.fish(); }}>
                 <span aria-hidden>🎣</span>
                 <span>{t(hud.fishBtn === 1 ? "hud.fishCast" : hud.fishBtn === 2 ? "hud.fishWait" : "hud.fishHook")}</span>

@@ -252,7 +252,7 @@ export default function KingdomPerfHarness() {
         cancelAnimationFrame(raf);
         const q = QUALITY.high;
         renderer.resize(window.innerWidth, window.innerHeight, 2);
-        if (opts.zoom) (renderer as unknown as { zoom: number }).zoom = opts.zoom;
+        if (opts.zoom) (renderer as unknown as { zoom: number; baseZoom: number }).zoom = (renderer as unknown as { zoom: number; baseZoom: number }).baseZoom = opts.zoom;
         renderer.devGhostShip = !!opts.ghost;
         renderer.devDeckChars = opts.ship?.chars ?? 0;
         renderer.devAnchorK = opts.ship?.anchor ?? null;
