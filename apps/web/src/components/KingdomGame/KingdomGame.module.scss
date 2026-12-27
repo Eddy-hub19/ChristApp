@@ -2499,29 +2499,50 @@ $grass: #5fae4b;
   pointer-events: none;
 }
 
-/* Подписи под кнопками по краям: сами кнопки не растут, подпись висит плашкой снизу. */
+/* Кнопки по краям: значок и подпись внутри самой кнопки. ::after занят чертой выключенной автодобычи, поэтому подпись - ::before. */
 .hudTop .hudBtn[data-label] {
-  margin-bottom: 9px;
+  width: 52px;
+  height: 46px;
+  align-content: center;
+  row-gap: 2px;
 
   &::before {
     content: attr(data-label);
-    position: absolute;
-    top: calc(100% + 2px);
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 0 4px;
-    border-radius: 6px;
-    background: rgba(30, 42, 47, 0.82);
+    order: 1;
+    max-width: 100%;
+    overflow: hidden;
     color: #fff;
-    font-size: 9px;
+    font-size: 9.5px;
     font-weight: 700;
-    line-height: 12px;
+    line-height: 11px;
     white-space: nowrap;
     pointer-events: none;
   }
 }
 
-/* Телефон боком: восемь кнопок с подписями должны влезть по высоте. */
+.hudTop .autoOff::after {
+  top: 15px;
+}
+
+/* кнопка друга: значок и счётчик в строку, точка в углу - иначе подпись не помещается */
+.hudTop .hudBtn[data-label] > .partnerIn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+}
+
+.hudTop .hudBtn[data-label] > .partnerDot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+.waiting {
+  left: calc(max(8px, env(safe-area-inset-left, 0px)) + 58px);
+}
+
+/* Телефон боком: восемь кнопок должны влезть по высоте. */
 @media (max-height: 460px) {
   .hudTop .leftCol,
   .hudTop .rightCol {
@@ -2529,9 +2550,12 @@ $grass: #5fae4b;
   }
 
   .hudTop .hudBtn[data-label] {
-    width: 30px;
-    height: 30px;
-    margin-bottom: 10px;
+    height: 39px;
+    row-gap: 0;
+  }
+
+  .hudTop .autoOff::after {
+    top: 12px;
   }
 }
 
@@ -2556,16 +2580,8 @@ $grass: #5fae4b;
     margin-bottom: 0;
 
     &::before {
-      content: attr(data-label);
-      position: static;
-      transform: none;
-      padding: 0;
-      background: none;
-      order: 1;
       font-size: 11px;
-      font-weight: 700;
       line-height: 1.1;
-      white-space: nowrap;
     }
   }
 
