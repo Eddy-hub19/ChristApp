@@ -2611,3 +2611,24 @@ $grass: #5fae4b;
     left: calc(max(8px, env(safe-area-inset-left, 0px)) + 76px);
   }
 }
+
+/* Интерфейс скрыт из настроек лобби: ни кнопок, ни плашек. Диалоги и окна остаются. */
+.bare > .hudTop,
+.bare > .dock,
+.bare > .signalChip {
+  display: none;
+}
+
+/* невидимая область в левом верхнем углу возвращает кнопки: иначе из королевства не выйти */
+.peek {
+  position: absolute;
+  top: env(safe-area-inset-top, 0px);
+  left: env(safe-area-inset-left, 0px);
+  z-index: 3;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+}

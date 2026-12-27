@@ -53,7 +53,7 @@ import KingdomIsleHud from "./KingdomIsleHud";
 import { IsleSound, isleScene } from "./kingdomIsleSound";
 import type { IsleHud } from "./kingdomWorld";
 import KingdomTesterPanel from "./KingdomTesterPanel";
-import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, readHudLabels, storeGraphics, storeHudLabels, type GraphicsMode } from "./kingdomGraphics";
+import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, readHudHidden, readHudLabels, storeGraphics, storeHudHidden, storeHudLabels, type GraphicsMode } from "./kingdomGraphics";
 import KingdomPortrait from "./KingdomPortrait";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
@@ -394,6 +394,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const changeMix = (change: Partial<SoundSettings>) => setMix({ ...updateSound(change) });
   const [graphics, setGraphics] = useState<GraphicsMode>(readGraphics);
   const [hudLabels, setHudLabels] = useState(readHudLabels);
+  const [hudHidden, setHudHidden] = useState(readHudHidden);
+  /** Интерфейс временно показан нажатием в угол (до следующего захода в королевство). */
+  const [hudPeek, setHudPeek] = useState(false);
   const graphicsRef = useRef(graphics);
   const [weatherFlashes, setWeatherFlashes] = useState(true);
   const weatherFlashesRef = useRef(true);
@@ -1126,6 +1129,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   }, [loaded, inviteCode, join]);
 
   const leave = useCallback(() => {
+    setHudPeek(false);
     voiceRef.current?.close();
     voiceRef.current = null;
     clientRef.current?.leave();
@@ -2228,6 +2232,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               onGraphics={changeGraphics}
               hudLabels={hudLabels}
               onHudLabels={(on) => { setHudLabels(on); storeHudLabels(on); }}
+              hudHidden={hudHidden}
+              onHudHidden={(on) => { setHudHidden(on); setHudPeek(false); storeHudHidden(on); }}
               hints={tut.progress.hints}
               hintsLabel={TUT.hints[lang]}
               onHints={tut.setHints}
@@ -2316,19 +2322,22 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
   /** Панель здания или костра перекрывает низ экрана: контекстные действия прячем, чтобы кнопки не лезли поверх неё. */
   const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0) || (henOpen && hud.henNear) || (stash !== null && panelSite === null);
+  // «скрыть интерфейс» из лобби; в обучении кнопки нужны, там не прячем
+  const bare = hudHidden && !hudPeek && !training;
   const wheelOn = !!hud.ship && hud.ship.helming && !hud.ship.moored && !hud.ship.docking;
   wheelOnRef.current = wheelOn;
   rowingRef.current = !!hud.ship?.rowing;
   // первое прохождение уроков управления кораблём: стрелки у штурвала и подписи кнопок
   const helmLesson = !!tut.view && !tut.view.replay && ["helm", "sails", "manoeuvre", "mooring"].includes(tut.view.tutorial.id);
   const world = (
-    <div className={`${styles.world} ${chatOpen && kb > 80 ? styles.kbUp : ""}`}>
+    <div className={`${styles.world} ${chatOpen && kb > 80 ? styles.kbUp : ""} ${bare ? styles.bare : ""}`}>
       <canvas ref={canvasRef} className={styles.canvas} />
       <div className={styles.touch} onPointerDown={(e) => { setRestOpen(false); onPointerDown(e); }} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} />
       <div ref={joyBaseRef} className={styles.joyBase} style={{ display: "none" }} aria-hidden>
         <div ref={joyKnobRef} className={styles.joyKnob} />
       </div>
-      {wheelOn ? <KingdomWheel onSteer={onSteer} label={t("ship.helm")} arrows={helmLesson} hint={hud.ship?.rowing ? t("ship.thrust.hint") : null} /> : null}
+      {bare ? <button type="button" className={styles.peek} aria-label={t("hud.hideAll")} onClick={() => setHudPeek(true)} /> : null}
+      {wheelOn && !bare ? <KingdomWheel onSteer={onSteer} label={t("ship.helm")} arrows={helmLesson} hint={hud.ship?.rowing ? t("ship.thrust.hint") : null} /> : null}
 
       <div className={`${styles.hudTop} ${hudLabels ? "" : styles.noLabels}`}>
         <div className={styles.leftCol}>
@@ -2567,7 +2576,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           ) : null}
         </div>
       </div>
-      {dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm ? <TutorialPanel api={tut} lang={lang} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
+      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm ? <TutorialPanel api={tut} lang={lang} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
       {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} /> : null}
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}

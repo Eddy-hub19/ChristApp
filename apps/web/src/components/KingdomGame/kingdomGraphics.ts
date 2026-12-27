@@ -128,3 +128,12 @@ export function readHudLabels(): boolean {
 export function storeHudLabels(on: boolean) {
   try { localStorage.setItem("kingdom.hudLabels", on ? "1" : "0"); } catch { /* Use session settings. */ }
 }
+
+/** Интерфейс в игре скрыт целиком (по умолчанию показан). */
+export function readHudHidden(): boolean {
+  try { return localStorage.getItem("kingdom.hudHidden") === "1"; } catch { return false; }
+}
+
+export function storeHudHidden(on: boolean) {
+  try { localStorage.setItem("kingdom.hudHidden", on ? "1" : "0"); } catch { /* Use session settings. */ }
+}

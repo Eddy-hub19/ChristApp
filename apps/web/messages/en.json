@@ -3741,6 +3741,8 @@
     },
     "hud": {
       "rest": "Camp: bench, campfire, torch",
+      "hideAll": "Hide the whole interface",
+      "hideAllNote": "To bring the buttons back in game, tap the top left corner.",
       "labels": "Button labels",
       "short": {"rest": "Camp", "exit": "Exit", "sound": "Sound", "auto": "Auto", "flash": "Flashes", "bench": "Bench", "camp": "Fire", "mic": "Mic", "partner": "Friend", "shop": "Shop", "chat": "Chat", "map": "Map", "book": "Chapters"},
       "backpack": "Backpack",
