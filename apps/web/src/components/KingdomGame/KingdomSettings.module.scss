@@ -15,7 +15,7 @@ $gold: #ffd36a;
   padding: 12px;
   border: 1px solid $line;
   border-radius: 13px;
-  background: #121d31;
+  background: #303e43; // цвет кнопок HUD, но непрозрачный
   color: #fff;
   font-size: 12.5px;
   text-align: left;
@@ -37,7 +37,7 @@ $gold: #ffd36a;
   padding: 0;
   border: 1px solid $line;
   border-radius: 7px;
-  background: #1c2a42;
+  background: #3d4d53;
   color: #fff;
   cursor: pointer;
 }
@@ -76,7 +76,7 @@ $gold: #ffd36a;
     &::-webkit-slider-runnable-track {
       height: 3px;
       border-radius: 2px;
-      background: linear-gradient(90deg, $gold var(--v), #3a4763 var(--v));
+      background: linear-gradient(90deg, $gold var(--v), #56686e var(--v));
     }
     &::-webkit-slider-thumb {
       -webkit-appearance: none;
@@ -90,7 +90,7 @@ $gold: #ffd36a;
     &::-moz-range-track {
       height: 3px;
       border-radius: 2px;
-      background: #3a4763;
+      background: #56686e;
     }
     &::-moz-range-progress {
       height: 3px;
