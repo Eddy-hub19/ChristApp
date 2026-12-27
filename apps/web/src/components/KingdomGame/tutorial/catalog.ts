@@ -67,7 +67,7 @@ export const TUTORIALS: readonly Tutorial[] = [
   // --- Напарник первым: в кооперативе он нужен с самого начала
   T("partner", "character", "elder", L("Вместе с напарником", "Разом з напарником", "Playing together"), (f) => f.coop && f.partner,
     info(L("Напарник рядом! Вдвоём добывать, строить и защищаться быстрее.", "Напарник поруч! Удвох здобувати, будувати й боронитися швидше.", "Your partner is here! Together you gather, build and defend faster."), { kind: "partner" }),
-    act(L("Напиши напарнику в чат или покажи эмоцию.", "Напиши напарнику в чат або покажи емоцію.", "Send your partner a chat message or an emote."), (f, b) => f.chatMine > b.chatMine || f.emoteAt > b.emoteAt, ui("chat"))),
+    act(L("Напиши напарнику в чат.", "Напиши напарнику в чат.", "Send your partner a chat message."), (f, b) => f.chatMine > b.chatMine || f.emoteAt > b.emoteAt, ui("chat"))),
 
   // --- Королевство
   T("build", "kingdom", "elder", L("Строительство и улучшения", "Будівництво та покращення", "Building and upgrades"), (f) => f.chapter >= 2,
