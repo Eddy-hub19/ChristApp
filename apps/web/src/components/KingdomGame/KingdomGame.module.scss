@@ -2641,5 +2641,7 @@ $grass: #5fae4b;
 
 .bare.peekOpen > .hudTop > .leftCol {
   display: flex;
-  margin-top: 40px;
+  position: absolute; // у левого края под кнопкой меню, а не рядом с заданиями по центру
+  top: 40px;
+  left: 0;
 }
