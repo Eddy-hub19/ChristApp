@@ -119,3 +119,12 @@ export class KingdomTraffic {
     return rates;
   }
 }
+
+/** Подписи на кнопках по краям экрана (по умолчанию есть). */
+export function readHudLabels(): boolean {
+  try { return localStorage.getItem("kingdom.hudLabels") !== "0"; } catch { return true; }
+}
+
+export function storeHudLabels(on: boolean) {
+  try { localStorage.setItem("kingdom.hudLabels", on ? "1" : "0"); } catch { /* Use session settings. */ }
+}

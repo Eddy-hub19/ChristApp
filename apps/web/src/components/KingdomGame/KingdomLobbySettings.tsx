@@ -19,6 +19,8 @@ interface Props {
   onVoice: (change: Partial<VoiceSettings>) => void;
   graphics: GraphicsMode;
   onGraphics: (mode: GraphicsMode) => void;
+  hudLabels: boolean;
+  onHudLabels: (on: boolean) => void;
   hints: boolean;
   hintsLabel: string;
   onHints: (on: boolean) => void;
@@ -91,6 +93,7 @@ export default function KingdomLobbySettings(p: Props) {
               ))}
             </select>
           </label>
+          <Switch label={t("hud.labels")} on={p.hudLabels} onClick={() => p.onHudLabels(!p.hudLabels)} />
           <Switch label={p.hintsLabel} on={p.hints} onClick={() => p.onHints(!p.hints)} />
         </>
       ) : null}

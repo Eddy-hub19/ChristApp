@@ -53,7 +53,7 @@ import KingdomIsleHud from "./KingdomIsleHud";
 import { IsleSound, isleScene } from "./kingdomIsleSound";
 import type { IsleHud } from "./kingdomWorld";
 import KingdomTesterPanel from "./KingdomTesterPanel";
-import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, storeGraphics, type GraphicsMode } from "./kingdomGraphics";
+import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, readHudLabels, storeGraphics, storeHudLabels, type GraphicsMode } from "./kingdomGraphics";
 import KingdomPortrait from "./KingdomPortrait";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
@@ -393,6 +393,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   };
   const changeMix = (change: Partial<SoundSettings>) => setMix({ ...updateSound(change) });
   const [graphics, setGraphics] = useState<GraphicsMode>(readGraphics);
+  const [hudLabels, setHudLabels] = useState(readHudLabels);
   const graphicsRef = useRef(graphics);
   const [weatherFlashes, setWeatherFlashes] = useState(true);
   const weatherFlashesRef = useRef(true);
@@ -2225,6 +2226,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               onVoice={changeVoice}
               graphics={graphics}
               onGraphics={changeGraphics}
+              hudLabels={hudLabels}
+              onHudLabels={(on) => { setHudLabels(on); storeHudLabels(on); }}
               hints={tut.progress.hints}
               hintsLabel={TUT.hints[lang]}
               onHints={tut.setHints}
@@ -2327,7 +2330,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       </div>
       {wheelOn ? <KingdomWheel onSteer={onSteer} label={t("ship.helm")} arrows={helmLesson} hint={hud.ship?.rowing ? t("ship.thrust.hint") : null} /> : null}
 
-      <div className={styles.hudTop}>
+      <div className={`${styles.hudTop} ${hudLabels ? "" : styles.noLabels}`}>
         <div className={styles.leftCol}>
           <button type="button" className={styles.hudBtn} onClick={leave} data-label={t("hud.short.exit")} aria-label={t("leave")}>
             <X size={18} />

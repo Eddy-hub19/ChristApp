@@ -2542,6 +2542,16 @@ $grass: #5fae4b;
   left: calc(max(8px, env(safe-area-inset-left, 0px)) + 58px);
 }
 
+/* Подписи выключены в настройках лобби: остаются только значки, кнопки снова маленькие. */
+.hudTop.noLabels .hudBtn[data-label] {
+  width: 34px;
+  height: 34px;
+
+  &::before {
+    display: none;
+  }
+}
+
 /* Телефон боком: восемь кнопок должны влезть по высоте. */
 @media (max-height: 460px) {
   .hudTop .leftCol,
