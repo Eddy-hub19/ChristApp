@@ -64,8 +64,7 @@ export function voiceSettings(): VoiceSettings {
   try {
     const stored = JSON.parse(localStorage.getItem(KEY + ".voice") ?? "{}");
     if (Number.isFinite(stored.volume)) result.volume = clamp(stored.volume);
-    if (typeof stored.enabled === "boolean") result.enabled = stored.enabled;
-    if (typeof stored.mutePartner === "boolean") result.mutePartner = stored.mutePartner;
+    // выключателей голосового чата в настройках нет: старые «выкл» не восстанавливаем, иначе включить было бы нечем
   } catch { /* Storage may be unavailable. */ }
   return voiceCfg = result;
 }

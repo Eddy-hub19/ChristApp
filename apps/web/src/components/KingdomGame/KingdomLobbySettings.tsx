@@ -76,9 +76,7 @@ export default function KingdomLobbySettings(p: Props) {
           ) : null}
           <Switch label={t("sound.chat")} on={p.mix.chat} disabled={muted} onClick={() => p.onMix({ chat: !p.mix.chat })} />
           <Switch label={t("sound.muteAll")} on={muted} onClick={() => p.onMix({ muted: !muted })} />
-          <Slider label={t("voice.settings.volume")} value={p.voice.volume} disabled={!p.voice.enabled} onChange={(volume) => p.onVoice({ volume })} />
-          <Switch label={t("voice.settings.mutePartner")} on={p.voice.mutePartner} disabled={!p.voice.enabled} onClick={() => p.onVoice({ mutePartner: !p.voice.mutePartner })} />
-          <Switch label={t("voice.settings.disable")} on={!p.voice.enabled} onClick={() => p.onVoice({ enabled: !p.voice.enabled })} />
+          <Slider label={t("voice.settings.volume")} value={p.voice.volume} onChange={(volume) => p.onVoice({ volume })} />
         </>
       ) : null}
       {active === "game" ? (
