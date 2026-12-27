@@ -2126,7 +2126,7 @@ $grass: #5fae4b;
 /* Fantasy lobby only; chapter screen and in-game HUD retain their own styles. */
 .fantasyLobby {
   padding: 0;
-  background: #0b1a2a;
+  background: #07121e;
   color: #f4f6f8;
   .lobbyCard {
     width: min(560px, 100%);
@@ -2134,7 +2134,7 @@ $grass: #5fae4b;
     max-height: 100%;
     border: 0;
     border-radius: 0;
-    background: #0e2033;
+    background: #0a1826;
     color: inherit;
   }
   /* guide dialog header (общий .lobbyHead) */
@@ -2151,7 +2151,7 @@ $grass: #5fae4b;
     aspect-ratio: 1014 / 668;
     container-type: inline-size;
     padding: 0;
-    background: #0e2033;
+    background: #0a1826;
     /* картинка отдельным слоем: приглушаем цвет, не трогая текст */
     &::before {
       content: "";
@@ -2166,7 +2166,7 @@ $grass: #5fae4b;
       content: "";
       position: absolute;
       inset: 0;
-      background: linear-gradient(0deg, #0e2033 6%, rgba(14, 32, 51, 0.82) 14%, rgba(14, 32, 51, 0.45) 24%, rgba(14, 32, 51, 0.14) 34%, rgba(14, 32, 51, 0) 44%);
+      background: linear-gradient(0deg, #0a1826 6%, rgba(10, 24, 38, 0.82) 14%, rgba(10, 24, 38, 0.45) 24%, rgba(10, 24, 38, 0.14) 34%, rgba(10, 24, 38, 0) 44%);
     }
     > div { display: contents; }
     h2, .tagline { z-index: 1; }
