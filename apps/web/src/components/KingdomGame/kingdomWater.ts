@@ -211,6 +211,11 @@ function polygon(c: CanvasRenderingContext2D, points: Point[]) {
   c.closePath();
 }
 
+/** Камни на суше: без пены и отражения в воде. */
+const SHORE_ROCK = 3;
+/** На столько камень отступает от края острова вглубь. */
+const SHORE_IN = 28;
+
 const bankDetails: { x: number; y: number; k: number; kind: number }[] = [];
 for (const [index, bank] of [west, east].entries()) {
   for (let i = 0; i < bank.length - 1; i++) {
@@ -222,13 +227,17 @@ for (const [index, bank] of [west, east].entries()) {
       const wy = ya + (yb - ya) * t;
       const wx = xa + (xb - xa) * t + inset;
       const x = index ? Math.min(wx, channel.x1 + 8) : Math.max(wx, channel.x0 + 7);
-      bankDetails.push({ x, y: wy, k, kind: (k * 7 % 13) % 3 });
+      const kind = (k * 7 % 13) % 3;
+      // камни лежат на берегу, а не в воде: по другую сторону кромки
+      if (kind === 0) bankDetails.push({ x: xa + (xb - xa) * t - (index ? -1 : 1) * 22, y: wy, k, kind: SHORE_ROCK });
+      else bankDetails.push({ x, y: wy, k, kind });
     }
   }
 }
 for (const [x, y] of [[1165, 1672], [1200, 1664], [1458, 1669], [1525, 1657], [1594, 1654],
   [1278, 2675], [1350, 2683], [1400, 2686], [1631, 2683], [1675, 2675], [1730, 2681]]) {
-  bankDetails.push({ x, y, k: x + y, kind: x % 3 });
+  // у этих отмелей берега рядом нет: вместо камней камыш
+  bankDetails.push({ x, y, k: x + y, kind: x % 3 || 1 });
 }
 
 function ellipse(c: CanvasRenderingContext2D, X: number, Y: number, rx: number, ry: number, fill: string) {
@@ -269,17 +278,19 @@ function drawBankList(c: CanvasRenderingContext2D, P: Proj, z: number, W: number
     const X = ox + x * ax + y * bx, Y = oy + x * ay + y * by;
     if (X < -margin || X > W + margin || Y < -margin || Y > H + margin) continue;
     const size = (0.75 + (k * 3 % 8) * 0.065) * z;
+    if (kind === SHORE_ROCK) {
+      ellipse(c, X + 2 * size, Y + 2 * size, 13 * size, 5 * size, "rgba(31,62,40,0.24)");
+      bankRock(c, X, Y, size, 7, 1, 4);
+      bankRock(c, X, Y, size, -3, -1, 8);
+      continue;
+    }
     c.strokeStyle = "rgba(215,244,234,0.38)";
     c.lineWidth = size;
     c.beginPath();
     c.ellipse(X, Y + 3 * size, 16 * size, 5 * size, -0.14, 0.08 + Math.sin(now / 1300 + k) * 0.24, 2.65);
     c.stroke();
     if (kind === 2) continue;
-    if (kind === 0) {
-      ellipse(c, X + 2 * size, Y + 2 * size, 13 * size, 5 * size, "rgba(31,62,67,0.24)");
-      bankRock(c, X, Y, size, 7, 1, 4);
-      bankRock(c, X, Y, size, -3, -1, 8);
-    } else {
+    {
       ellipse(c, X, Y + size, 12 * size, 4 * size, "rgba(54,81,59,0.43)");
       for (let i = -2; i <= 2; i++) {
         const bx = X + i * 3 * size;
@@ -454,7 +465,14 @@ function riverData(rects: Rect[], chapter: number): RiverCache {
         if (!inWater(chapter, x, y)) continue;
         if ([...bridges, ...landings].some((b) => x > b.x0 - 90 && x < b.x1 + 90 && y > b.y0 - 90 && y < b.y1 + 90)) continue;
         if (insideRects(x, y, NAV)) continue;
-        decor.push({ x, y, k, kind: (k * 7 % 13) % 3 });
+        const kind = (k * 7 % 13) % 3;
+        if (kind !== 0) decor.push({ x, y, k, kind });
+        // камень переезжает на остров; у бухты берег неровный, там свои камни (kingdomBay)
+        else if (t.id !== BAY.territory) {
+          const sx = horiz ? a : edge === "w" ? R.x0 + SHORE_IN : R.x1 - SHORE_IN;
+          const sy = horiz ? (edge === "n" ? R.y0 + SHORE_IN : R.y1 - SHORE_IN) : a;
+          decor.push({ x: sx, y: sy, k, kind: SHORE_ROCK });
+        }
       }
     }
   }
