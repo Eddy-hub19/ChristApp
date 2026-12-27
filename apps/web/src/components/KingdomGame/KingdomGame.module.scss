@@ -2532,7 +2532,7 @@ $grass: #5fae4b;
   gap: 2px;
 }
 
-.hudTop:not(.noLabels) .hudBtn[data-label] > .partnerDot {
+.hudTop .hudBtn[data-label] > .partnerDot {
   position: absolute;
   top: 4px;
   right: 4px;
