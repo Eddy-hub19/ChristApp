@@ -1757,7 +1757,10 @@ export class KingdomRenderer {
         const at = this.scrPt(...deckToWorld(nv.x, nv.y, nv.h, MAST_TOP.v, MAST_TOP.u));
         mast = { X: at.X, Y: at.Y - (MAST_TOP.z - WL) * z };
       }
-      this.petAt[p.slot] = { X, Y, r: SHEEP_R * z, moving: p.moving, mast };
+      // экранное направление хода: горизонталь изометрии (x - y) против вертикали (x + y)
+      const sx = (Math.cos(facing) - Math.sin(facing)) * ISO_X;
+      const sy = (Math.cos(facing) + Math.sin(facing)) * ISO_Y;
+      this.petAt[p.slot] = { X, Y, r: SHEEP_R * z, moving: p.moving, dir: sx / (Math.hypot(sx, sy) || 1), mast };
     }
     if ((!lift || deck) && (!seated || sitCamp)) {
       // в воздухе тень остаётся на земле: чуть меньше и бледнее

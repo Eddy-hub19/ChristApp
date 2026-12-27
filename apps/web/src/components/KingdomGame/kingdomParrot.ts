@@ -126,6 +126,8 @@ export interface PetAnchor {
   Y: number;
   r: number;
   moving: boolean;
+  /** Куда овечка идёт на экране: -1 влево ... +1 вправо (по горизонтали); 0 - стоит или идёт строго вертикально. */
+  dir?: number;
   /** Мачта большого корабля, если овечка стоит на палубе. */
   mast?: { X: number; Y: number };
 }
@@ -163,6 +165,10 @@ export class ParrotPet {
       ty = -0.55;
       perch = true;
     } else if (a.moving) {
+      // летит позади овечки и смотрит по ходу её движения. Направление берётся от самой овечки, а не от цели попугая:
+      // раньше «влево» задавало цель справа, цель справа задавала «вправо», и птица зеркально переворачивалась каждый кадр.
+      const dir = a.dir ?? 0;
+      if (Math.abs(dir) > 0.25) this.left = dir < 0;
       tx = this.left ? 1.5 : -1.5;
       ty = -1.5 + Math.sin(now / 260) * 0.15;
     } else {
@@ -175,7 +181,8 @@ export class ParrotPet {
     this.dx += vx * k;
     this.dy += (ty - this.dy) * k;
     const landed = perch && Math.hypot(tx - this.dx, ty - this.dy) < 0.12;
-    if (!landed && Math.abs(vx) > 0.05) this.left = vx < 0;
+    // в покое и при посадке птица поворачивается в сторону, куда сдвигается; при ходьбе направление уже задано овечкой
+    if (!a.moving && !landed && Math.abs(vx) > 0.05) this.left = vx < 0;
     this.X = a.X + this.dx * a.r;
     this.Y = a.Y + this.dy * a.r;
     this.R = a.r * 0.36;
