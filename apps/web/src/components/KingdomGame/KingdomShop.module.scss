@@ -145,4 +145,13 @@
   background: linear-gradient(160deg, rgba(20, 72, 96, 0.55), rgba(10, 30, 52, 0.55));
   border: 1px solid rgba(110, 214, 226, 0.35);
   border-radius: 14px;
+
+  // заголовок, пояснение и образы не слипаются
+  h4 {
+    margin-bottom: 8px;
+  }
+  .note {
+    margin: 0 0 12px;
+    line-height: 1.4;
+  }
 }
