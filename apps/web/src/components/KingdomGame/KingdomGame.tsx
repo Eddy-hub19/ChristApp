@@ -2511,15 +2511,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               <Heart key={i} state={hud.hp >= i * 2 + 2 ? "full" : hud.hp === i * 2 + 1 ? "half" : "empty"} />
             ))}
           </span>
-          {hud.chapter >= 8 && hud.pop > 0 ? (
-            <span className={styles.chip} title={t("hud.population", { n: hud.pop, cap: hud.popCap })}>
-              🐑 {hud.pop}/{hud.popCap}
-              {hud.h.guards > 0 ? ` · 🛡️${hud.h.guards}` : ""}
-              {hud.h.wounded > 0 ? ` · 🩹${hud.h.wounded}` : ""}
-              {hud.h.taken > 0 ? ` · ⛓️${hud.h.taken}` : ""}
-              {hud.h.cursed > 0 ? ` · 🐺${hud.h.cursed}` : ""}
-            </span>
-          ) : null}
           {hud.gate.k > 0 && !(hud.gate.f & 1) ? (
             // найденные ключи от древних врат видны всегда, а не только рядом с ними
             <span className={styles.chip} title={t("secret.progress", { n: [1, 2, 4].filter((bit) => hud.gate.k & bit).length })} aria-label={t("secret.progress", { n: [1, 2, 4].filter((bit) => hud.gate.k & bit).length })}>
