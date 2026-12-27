@@ -8,7 +8,7 @@ import TutorialPanel from "./tutorial/TutorialPanel";
 import { langOf, UI as TUT } from "./tutorial/ui";
 import { useTutorial } from "./tutorial/useTutorial";
 import { useKingdomRewards } from "./useKingdomRewards";
-import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion } from "lucide-react";
+import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { getAuthToken } from "@/lib/auth";
@@ -2537,12 +2537,12 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               {hud.siege.left > 0 ? ` · 🐺${hud.siege.left}` : ""}
             </span>
           ) : null}
-          <button type="button" data-tut="bag" className={`${styles.hudBtn} ${styles.artBtn} ${styles.bagBtn} ${hud.carried >= hud.cap ? styles.bagFull : ""}`} title={t("hud.backpack")} data-label={`${hud.carried}/${hud.cap}`} aria-label={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
-            <img src="/kingdom-hud/bag.webp" alt="" width={168} height={168} draggable={false} />
+          <button type="button" data-tut="bag" className={`${styles.chip} ${styles.chipBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-label={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
+            <Backpack size={12} /> {hud.carried}/{hud.cap}
           </button>
           {testMode || training ? null : (
-            <button type="button" data-tut="shop" className={`${styles.hudBtn} ${styles.artBtn}`} title={t("shop.title")} data-label={t("hud.short.shop")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); setChatOpen(false); }}>
-              <img src="/kingdom-hud/shop.webp" alt="" width={168} height={168} draggable={false} />
+            <button type="button" data-tut="shop" className={styles.hudBtn} title={t("shop.title")} data-label={t("hud.short.shop")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); setChatOpen(false); }}>
+              <span aria-hidden>🛍️</span>
             </button>
           )}
           <button type="button" data-tut="chat" className={`${styles.hudBtn} ${styles.chatToggle}`} title={t("chat.open")} data-label={t("hud.short.chat")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { playSfx("tap"); setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
