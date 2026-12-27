@@ -4,6 +4,7 @@ import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { drawMark, drawMentor, stepMentor, type Guide } from "./tutorial/draw";
 import { EMOTE, EMOTE_LOVE, drawEmote, npcEmote } from "./kingdomEmotes";
+import { drawPlaces } from "./kingdomPlaces";
 import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater, drawWaterBackdrop } from "./kingdomWater";
 import { drawWings, wingPose } from "./kingdomWings";
 import { drawTool } from "./kingdomTools";
@@ -783,6 +784,7 @@ export class KingdomRenderer {
     for (const l of this.lights) l();
     this.particles += this.weatherFx.rain(c, world, decorNow, this.W, this.H, this.quality, sky, this.cam.sx, this.cam.sy, this.zoom);
     if (anc) ancientFlies(c, this.pointer, this.zoom, this.W, this.H, decorNow, world.nightK);
+    drawPlaces(c, world, now, this.pointer, this.zoom, this.W, this.H);
     if (opts.hint) this.hint(world, now);
     this.cw = null;
     this.ca = null;
