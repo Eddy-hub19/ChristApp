@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useTranslations } from "next-intl";
 import { subLabel } from "./campaign/campaignArcs";
 import type { KingdomClient } from "./kingdomClient";
@@ -25,9 +25,8 @@ const EXTRA_SKINS = [100, 101, 102, 103, 104, 105, 106, 107, 108, 110, 111, 112,
 const BUY = ["speed:1", "speed:2", "speed:3", "speed:4", "body:1", "body:2", "wings", "parrot", "ocean:110", "ocean:115"];
 
 /** Панель тестировщика. Все действия выполняет и проверяет сервер; здесь только кнопки. */
-export default function KingdomTesterPanel({ getClient, getWorld, skins }: { getClient: () => KingdomClient | null; getWorld: () => KingdomWorld | null; skins: number[] }) {
+export default function KingdomTesterPanel({ getClient, getWorld, skins, open, setOpen }: { getClient: () => KingdomClient | null; getWorld: () => KingdomWorld | null; skins: number[]; open: boolean; setOpen: Dispatch<SetStateAction<boolean>> }) {
   const t = useTranslations("kingdom");
-  const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("world");
   const [info, setInfo] = useState<TestInfo | null>(null);
   const [status, setStatus] = useState("");

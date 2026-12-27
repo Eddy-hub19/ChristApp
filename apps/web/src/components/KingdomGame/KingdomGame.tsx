@@ -534,6 +534,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     clientRef.current?.expedition(op, arg);
   }, []);
   const closeExp = useCallback(() => setExOpen(false), []);
+  const [testerOpen, setTesterOpen] = useState(false);
   const campOpRef = useRef({ op: "", at: -1e9 });
   const tradeAtRef = useRef(-1e9);
   /** Когда в последний раз ушло действие на грядке: ответы-отказы сервера в это время не показываем всплывашкой (гонка с напарником - обычное дело). */
@@ -1563,6 +1564,34 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   useEffect(() => {
     if (chatOpen && window.matchMedia("(pointer: fine)").matches) chatInput.current?.focus();
   }, [chatOpen]);
+
+  // Одно окно за раз: только что открытое закрывает остальные, откуда бы оно ни открылось (кнопка, клавиша, соседнее окно).
+  const windows: Record<string, [boolean, () => void]> = {
+    chat: [chatOpen, () => setChatOpen(false)],
+    expedition: [exOpen, closeExp],
+    shop: [shopOpen, () => setShopOpen(false)],
+    bag: [bagOpen, () => setBagOpen(false)],
+    camp: [campOpen, () => setCampOpen(false)],
+    hen: [henOpen, () => setHenOpen(false)],
+    panel: [panelSite !== null, () => setPanelSite(null)],
+    stash: [stash !== null, () => setStash(null)],
+    sound: [soundOpen, () => setSoundOpen(false)],
+    partner: [partnerOpen, () => setPartnerOpen(false)],
+    rest: [restOpen, () => setRestOpen(false)],
+    book: [tutBook, () => setTutBook(false)],
+    tester: [testerOpen, () => setTesterOpen(false)],
+    bug: [bug !== null, () => setBug(null)],
+  };
+  const openWindows = Object.keys(windows).filter((k) => windows[k][0]).join(" ");
+  const shownWindows = useRef<string[]>([]);
+  useEffect(() => {
+    const now = openWindows ? openWindows.split(" ") : [];
+    const fresh = now.find((k) => !shownWindows.current.includes(k));
+    shownWindows.current = fresh ? [fresh] : now;
+    if (!fresh) return;
+    for (const k of now) if (k !== fresh) windows[k][1]();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- закрывать нужно только при смене набора открытых окон
+  }, [openWindows]);
 
   const sendChat = useCallback(() => {
     const text = chatText.trim();
@@ -3135,7 +3164,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <div>{inscription.text}</div>
         </div>
       ) : null}
-      {testMode && screen === "world" ? <KingdomTesterPanel getClient={getClient} getWorld={getWorld} skins={skins} /> : null}
+      {testMode && screen === "world" ? <KingdomTesterPanel getClient={getClient} getWorld={getWorld} skins={skins} open={testerOpen} setOpen={setTesterOpen} /> : null}
       {bug ? <KingdomBugReport shot={bug.shot} code={roomCodeRef.current} onClose={() => setBug(null)} onSent={() => { setBug(null); say(t("bugs.sent")); }} /> : null}
       {toast ? (
         <div key={toast.id} className={styles.toast} role="status">
