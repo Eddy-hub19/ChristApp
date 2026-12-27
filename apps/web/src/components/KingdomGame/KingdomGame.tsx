@@ -2467,14 +2467,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                   })}
                 </ul>
                 {firstOpen >= 0 ? <span className={`${styles.taskSub} ${styles.goalHint}`}>{t(`hint.${hintKey(chapterDef.goals[firstOpen])}`)}</span> : null}
-                <span className={styles.restartRow}>
-                  <button type="button" className={styles.restartBtn} onClick={() => setRestartUi({ step: "confirm", scope: "c" })}>
-                    ↻ {t("restart.chapter")}
-                  </button>
-                  <button type="button" className={styles.restartBtn} onClick={() => setRestartUi({ step: "confirm", scope: "b" })}>
-                    ↻ {t("restart.block")}
-                  </button>
-                </span>
               </div>
             ) : null}
             {tut.view && !tut.view.replay ? <span className={styles.taskSub}>🎓 {tut.view.tutorial.title[lang]} · {tut.view.index + 1}/{tut.view.total}</span> : null}
