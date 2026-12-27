@@ -5,6 +5,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { FlockRubiesService, kingdomDue } from 'src/flock/flock.rubies.service';
 import { KingdomEconomyService } from './economy/economy';
 import { KINGDOM_SKIN_PRICES } from './economy/economy.defaults';
+import { CARPET, FUN_IDS, WEAR_SLOT, isFunId } from './kingdom.fun';
 import { HIDDEN_SKINS, isHiddenSkin, isPremiumSkin } from 'src/flock/flock.config';
 
 /** Параметры улучшений магазина. Цены - в economy/economy.defaults.ts и панели администратора. */
@@ -40,6 +41,9 @@ export interface PerkRow {
   oceanSkins: number[];
   parrotOwned: boolean;
   unlockedSkins: number[];
+  funOwned: string[];
+  wear: string[];
+  carpetReadyAt: number;
 }
 
 @Injectable()
@@ -65,6 +69,9 @@ export class KingdomShopService {
       oceanSkins: r?.oceanSkins ?? [],
       parrotOwned: r?.parrotOwned === true,
       unlockedSkins: r?.unlockedSkins ?? [],
+      funOwned: r?.funOwned ?? [],
+      wear: r?.wear ?? [],
+      carpetReadyAt: r?.carpetReadyAt?.getTime() ?? 0,
     };
   }
 
@@ -150,7 +157,7 @@ export class KingdomShopService {
     }
     // снятые с продажи, уже принадлежащие игроку
     for (const id of HIDDEN_SKINS) if (!needsUnlock(id) && bought.has(id) && !isPremiumSkin(id)) skins.push({ id, price: 0, owned: true });
-    const { unlockedSkins: _unlocked, oceanSkins, ...own } = perk;
+    const { unlockedSkins: _unlocked, oceanSkins, funOwned, wear, carpetReadyAt, ...own } = perk;
     return {
       rubies: profile?.rubies ?? 0,
       emeralds: profile?.emeralds ?? 0,
@@ -165,7 +172,41 @@ export class KingdomShopService {
       ocean: OCEAN_SKINS.map((id) => ({ id, price: prices.get(`ocean:${id}`), owned: oceanSkins.includes(id) })).sort((a, b) => a.price - b.price),
       skins: skins.sort((a, b) => Number(b.owned) - Number(a.owned) || a.price - b.price || a.id - b.id),
       vipSkins: vip ? [...VIP_SHOP_SKINS] : [],
+      fun: FUN_IDS.map((id) => ({ id, price: prices.get(`fun:${id}`), owned: funOwned.includes(id) })),
+      wear,
+      carpet: { premium: vip, readyIn: Math.max(0, carpetReadyAt - Date.now()), flyMs: CARPET.durationMs, cooldownMs: CARPET.cooldownMs },
     };
+  }
+
+  /** Аксессуар или развлечение: один раз на аккаунт, повторное нажатие не списывает (проверка под блокировкой профиля). */
+  async buyFun(userId: string, id: unknown, expected?: number) {
+    if (!isFunId(id)) throw fail('invalid');
+    const res = await this.rubies.spend(userId, await this.priceOf(`fun:${id}`, expected), `fun:${id}`, async (tx) => {
+      const row = await tx.kingdomPerk.findUnique({ where: { userId }, select: { funOwned: true, wear: true } });
+      const have = row?.funOwned ?? [];
+      if (have.includes(id)) throw fail('owned');
+      const funOwned = [...have, id];
+      // купленная вещь сразу надевается вместо той, что занимала её слот
+      const slot = WEAR_SLOT[id];
+      const wear = slot ? [...(row?.wear ?? []).filter((x) => !isFunId(x) || WEAR_SLOT[x] !== slot), id] : (row?.wear ?? []);
+      await tx.kingdomPerk.upsert({ where: { userId }, create: { userId, funOwned, wear }, update: { funOwned, wear } });
+      return { funOwned, wear };
+    });
+    return { rubies: res.rubies, ...res.result };
+  }
+
+  /** Что надето: только купленное и не больше одной вещи на слот. */
+  async setWear(userId: string, ids: unknown) {
+    if (!Array.isArray(ids) || ids.length > FUN_IDS.length) throw fail('invalid');
+    const { funOwned } = await this.perks(userId);
+    const bySlot = new Map<string, string>();
+    for (const id of ids) {
+      if (!isFunId(id) || !WEAR_SLOT[id] || !funOwned.includes(id)) throw fail('notowned');
+      bySlot.set(WEAR_SLOT[id]!, id);
+    }
+    const wear = [...bySlot.values()];
+    await this.prisma.kingdomPerk.upsert({ where: { userId }, create: { userId, wear }, update: { wear } });
+    return { wear };
   }
 
   /** Морской попугай: за рубины, один раз на аккаунт. */

@@ -10,6 +10,7 @@ import { isLegendarySkin } from "@/lib/rubies";
 import { skinOf } from "../FlockMiniGame/flockSkins";
 import { WINGS } from "./kingdomMap";
 import KingdomSkinPreview from "./kingdomSkins";
+import KingdomFunShop from "./KingdomFunShop";
 import { drawParrot } from "./kingdomParrot";
 import { BODY_SCALE } from "./kingdomSkins";
 import { buyKingdomBody, buyKingdomOceanSkin, buyKingdomParrot, buyKingdomSkin, buyKingdomSpeed, buyKingdomWings, fetchKingdomShop, KingdomRequestError, type KingdomShopState } from "./kingdomApi";
@@ -207,6 +208,8 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
               <p className={styles.note}>{t("parrotNote")}</p>
             </section>
           ) : null}
+
+          <KingdomFunShop s={s} skin={wear} busy={busy} run={run} onChanged={() => onChanged()} price={rubyAmount} />
 
           {s.ocean?.length ? (
             <section className={`${styles.sec} ${styles.ocean}`}>

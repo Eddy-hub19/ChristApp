@@ -131,6 +131,16 @@ export class KingdomController {
     return this.shop.buySpeed(this.uid(req), expected(b));
   }
 
+  @Post('shop/fun')
+  buyFun(@Req() req: Request, @Body() b: { id?: unknown; price?: unknown }) {
+    return this.shop.buyFun(this.uid(req), b?.id, expected(b));
+  }
+
+  @Post('shop/wear')
+  wear(@Req() req: Request, @Body() b: { wear?: unknown }) {
+    return this.shop.setWear(this.uid(req), b?.wear);
+  }
+
   @Post('shop/parrot')
   buyParrot(@Req() req: Request, @Body() b: { price?: unknown }) {
     return this.shop.buyParrot(this.uid(req), expected(b));

@@ -1,4 +1,5 @@
 import { ShipCamera } from "./kingdomShipCamera";
+import { ACT, MUSIC, SWING, SWING_SIT, dancePose, drawCarpet, drawInstrument, drawSwing, drawWear, swingOffset } from "./kingdomFun";
 import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
@@ -324,6 +325,7 @@ export class KingdomRenderer {
 
   /** Где нарисованы овечки в этом кадре и их попугаи. */
   private petAt: (PetAnchor | null)[] = [null, null];
+  private rugZoom = 1;
   private pets = [new ParrotPet(), new ParrotPet()];
 
   /** Попугаи поверх готового кадра. */
@@ -481,7 +483,8 @@ export class KingdomRenderer {
       // у штурвала (а в шторм - всем на палубе) обзор шире и смотрит по ходу корабля
       const nv = world.navNow;
       this.shipCam.step(dt, zNow < 0 && !look && world.wideView(), nv.h, nv.v);
-      this.zoom = this.baseZoom * this.shipCam.zoom(this.W, this.H);
+      this.rugZoom += ((world.riding(world.you) ? 0.84 : 1) - this.rugZoom) * Math.min(1, dt * 2);
+      this.zoom = this.baseZoom * this.shipCam.zoom(this.W, this.H) * this.rugZoom;
       if (!look && this.shipCam.k > 0) ({ sx: tsx, sy: tsy } = this.shipCam.focus({ sx: tsx, sy: tsy }, nv, this.W, this.H, this.zoom));
       if (!this.cam.init) {
         this.cam.sx = tsx;
@@ -600,7 +603,7 @@ export class KingdomRenderer {
       this.add(def.x + def.y + 1, 1, id, null);
     }
     for (const p of world.players) {
-      if (!p || !p.online || (p.cart && world.cart) || (p.boat && world.boatById(p.boatId))) continue;
+      if (!p || !p.online || (p.cart && world.cart) || (p.boat && world.boatById(p.boatId)) || world.riding(p.slot)) continue;
       this.add(p.x + p.y + 2, 2, p.slot, p);
     }
     for (let i = 0; i < world.boats.length; i++) {
@@ -642,6 +645,9 @@ export class KingdomRenderer {
       this.add(b.x + b.y + (b.rotation === 0 || b.rotation === 3 ? -26 : 26), 27, i, null);
     }
     if (world.benchPlacement && me) this.add(me.x + me.y + 80, 27, -1, null);
+    for (let i = 0; i < world.swings.length; i++) this.add(world.swings[i].x + world.swings[i].y - 30, 60, i, null);
+    if (world.swingPlacement && me) this.add(me.x + me.y + 80, 60, -1, null);
+    if (world.carpet) this.add(world.carpet.phase > 2 ? 1e7 : world.carpet.tx + world.carpet.ty - 20, 61, 0, null);
     if (world.campGhost) this.add(world.campGhost.x + world.campGhost.y + 0.5, 21, 0, null);
     if (world.cart) this.add(world.cart.x + world.cart.y + 2, 10, 0, null);
     for (let i = 0; i < world.chests.length; i++) {
@@ -1166,6 +1172,36 @@ export class KingdomRenderer {
         if (ghost) c.globalAlpha = 0.52;
         c.drawImage(benchSprite(b.rotation), X - 61 * this.zoom, Y - 70 * this.zoom, 122 * this.zoom, 110 * this.zoom);
         if (ghost) c.globalAlpha = 1;
+        break;
+      }
+      case 60: {
+        const ghost = it.i < 0;
+        const me = world.me;
+        const s = ghost && me && world.swingPlacement ? { id: 0, x: me.x + Math.cos(me.ang) * SWING.ahead, y: me.y + Math.sin(me.ang) * SWING.ahead, rotation: world.swingPlacement.rotation } : world.swings[it.i];
+        if (!s) break;
+        const { X, Y } = this.scrPt(s.x, s.y);
+        if (X < -120 || X > this.W + 120 || Y < -40 || Y > this.H + 140) break;
+        const seats = [0, 1].map((seat) => {
+          const q = ghost ? undefined : world.players[seat];
+          return q && q.online && q.sit === -(SWING_SIT + s.id) ? swingOffset(s.rotation, q.amp ?? 1, now - (q.swingStart ?? now)) : { dx: 0, dy: 0 };
+        });
+        if (ghost) this.ctx.globalAlpha = 0.5;
+        drawSwing(this.ctx, X, Y, this.zoom, s.rotation, seats);
+        this.ctx.globalAlpha = 1;
+        break;
+      }
+      case 61: {
+        const rug = world.carpet;
+        if (!rug) break;
+        const z = this.zoom;
+        const { X, Y } = this.scr(rug.x, rug.y);
+        const k = Math.min(1, (now - rug.since) / 1500);
+        const lift = (rug.phase === 2 ? k : rug.phase === 5 ? 1 - k : rug.phase > 1 ? 1 : 0) * 42 * z;
+        drawCarpet(this.ctx, X, Y, z, this.screenAngle(rug.ang), lift, now, rug.phase > 1);
+        if (rug.phase > 1) for (const slot of [rug.owner, rug.guest]) {
+          const p = world.players[slot];
+          if (p?.online) this.sheep(A, p, slot === world.you, now, world, lift / z + 4, p.x, p.y, rug.ang);
+        }
         break;
       }
       case 20: {
@@ -1740,14 +1776,35 @@ export class KingdomRenderer {
   private sheep(A: Assets, p: PlayerView, mine: boolean, now: number, world: KingdomWorld, lift = 0, x = p.x, y = p.y, facing = p.ang, deck = false) {
     const c = this.ctx;
     const z = this.zoom;
-    const { X, Y: ground } = this.scr(x, y);
+    const pos = this.scr(x, y);
+    let X = pos.X;
+    const ground = pos.Y;
     const sitCamp = p.sit > 0 ? world.camps.find((q) => q.id === p.sit) : undefined;
-    const sitBench = p.sit < 0;
-    const resting = !!sitCamp || sitBench;
+    const swinging = p.sit <= -SWING_SIT;
+    const sitBench = p.sit < 0 && !swinging;
+    const riding = world.riding(p.slot);
+    const resting = !!sitCamp || sitBench || swinging || riding;
     const seated = p.boat > 0 || resting;
     const pose = p.wings && !seated ? wingPose(p.flying, p.flyAt, p.landAt, now) : null;
     const air = pose ? pose.lift * 26 * z : 0;
-    const Y = ground - lift * z - air + (sitCamp ? 3 * z : sitBench ? -15 * z : 0);
+    let Y = ground - lift * z - air + (sitCamp ? 3 * z : sitBench ? -15 * z : 0);
+    let sway = 0;
+    if (swinging) {
+      const sw = world.swings.find((q) => q.id === -p.sit - SWING_SIT);
+      if (sw) {
+        const o = swingOffset(sw.rotation, p.amp ?? 1, now - (p.swingStart ?? now));
+        sway = o.dx * z;
+        Y += (o.dy - 19) * z;
+      }
+    }
+    X += sway;
+    // танец: рядом играют - в такт музыке
+    let dance: ReturnType<typeof dancePose> | null = null;
+    if (p.act?.k === ACT.dance && p.hp > 0) {
+      const band = world.players.find((q) => q && q !== p && q.act && q.act.k !== ACT.dance && Math.hypot(q.x - p.x, q.y - p.y) < MUSIC.range);
+      dance = dancePose(Math.max(0, now - (band?.act?.start ?? p.act.start)), SHEEP_R * z);
+      Y += dance.dy;
+    }
     if (X < -80 || Y < -120 || X > this.W + 80 || Y > this.H + 80) return;
     const r = SHEEP_R * z * (lift && !deck ? 0.78 : seated ? 0.84 : 1);
     if (p.parrot) {
@@ -1777,14 +1834,14 @@ export class KingdomRenderer {
       else chestA = world.chests[i];
     }
     // во время добычи овечка стоит лицом к цели; в движении смотрит по ходу
-    const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : work && !p.moving ? work.ang : facing);
+    const ang = this.screenAngle(p.cart === 1 ? world.cart?.sang ?? facing : work && !p.moving ? work.ang : facing) + (dance?.turn ?? 0);
     const dead = p.hp <= 0;
     // спина от зрителя (смотрит вниз по экрану) - крылья за телом, иначе поверх тела (лицо при этом от зрителя)
     const wingsBehind = Math.sin(ang) >= 0;
     if (pose && !dead && wingsBehind) drawWings(c, X, Y, r, ang, pose.open, now, p.flying, air);
     const toolBehind = work ? Math.sin(ang) < 0 : false;
     if (work && !dead && toolBehind) drawTool(c, work.kind, X, Y, r, ang, work.k, work.alpha);
-    if (!work && !dead && (!seated || sitCamp) && p.armed && !p.guard && !(p.weapon === 1 && p.hasBow)) this.sword(p, X, Y, r, now, p.hasShield, "behind");
+    if (!work && !dead && !p.act && (!seated || sitCamp) && p.armed && !p.guard && !(p.weapon === 1 && p.hasBow)) this.sword(p, X, Y, r, now, p.hasShield, "behind");
     // колокольчик на шее: если овечка смотрит от зрителя, он за телом
     const bell = !!p.bellOn && !dead;
     const bellBehind = Math.sin(ang) < -0.35;
@@ -1796,8 +1853,11 @@ export class KingdomRenderer {
     c.translate(X, Y);
     const bs = BODY_SCALE[p.body] ?? 1;
     c.scale(bs, (resting ? 0.78 : 0.86) * bs);
+    if (dance) c.rotate(dance.tilt);
     drawKingdomSheep(c, p.skin, r * (resting ? 0.94 : 1), ang, resting ? 0 : p.phase, !seated && p.moving ? 1 : resting ? 0.1 : 0.25, this.dpr, now / 1000);
+    if (!dead) drawWear(c, p.wear ?? 0, r * (resting ? 0.94 : 1), ang, resting ? 0 : p.phase, !seated && p.moving ? 1 : resting ? 0.1 : 0.25, now / 1000, p.moving || riding || !!dance || world.weather[0] !== 0);
     c.restore();
+    if (!dead && p.act && p.act.k !== ACT.dance) drawInstrument(c, p.act.k, X, Y, r, Math.cos(ang) < 0 ? -1 : 1, now - p.act.start);
     if (sitCamp && sitCamp.lit && world.campFuel(sitCamp, now) > 0) {
       // огонь греет бок овечки, обращённый к костру
       const f = this.scrPt(sitCamp.x, sitCamp.y);

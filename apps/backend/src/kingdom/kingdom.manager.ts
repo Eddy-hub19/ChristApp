@@ -65,6 +65,8 @@ export interface KingdomDeps {
   finale?: (id: string, state: PersistedRoom, chapter: number, uids: readonly string[], amount: number) =>
     Promise<{ userId: string; rubies: number; balance: number; duplicate: boolean }[]>;
   /** Главы, за которые пользователь уже получил награду (история наград не зависит от удаления королевств). */
+  /** Записать на аккаунт, когда ковёр снова сможет взлететь. */
+  carpetReady?: (userId: string, readyAt: number) => Promise<unknown>;
   claimed: (userId: string) => Promise<number[]>;
   /** Отображаемое имя пользователя (для списка королевств). */
   nameOf: (userId: string) => Promise<string | null>;
@@ -107,6 +109,18 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
  * Кімнати «Королівства» в памʼяті: завантаження з БД при вході, один глобальний тік 10 Hz лише для кімнат з людьми,
  * автозбереження раз на 60 с (і негайно після побудови/глави/виходу останнього), вивантаження через unloadGraceMs після виходу обох.
  */
+/** Покупки аккаунта, которые действуют в комнате. */
+export interface Perks {
+  speedMul: number;
+  body: number;
+  canUseWings?: boolean;
+  parrotOwned?: boolean;
+  funOwn?: number;
+  wear?: number;
+  premium?: boolean;
+  carpetReadyAt?: number;
+}
+
 export class KingdomManager {
   private rooms = new Map<string, Live>();
   private byConn = new Map<string, { live: Live; uid: string }>();
@@ -172,7 +186,7 @@ export class KingdomManager {
     name: string,
     skin: number,
     opts: EnterOpts,
-    perks: { speedMul: number; body: number; canUseWings?: boolean; parrotOwned?: boolean } = { speedMul: 1, body: 0 },
+    perks: Perks = { speedMul: 1, body: 0 },
   ): Promise<{ ok: true; welcome: object } | { ok: false; error: EnterError }> {
     try {
       // тот же сокет переходит в другое королевство: сначала выходим из прежнего
@@ -217,6 +231,7 @@ export class KingdomManager {
       const slot = live.room.addPlayer(uid, name, skin);
       if (slot < 0) return { ok: false, error: 'full' };
       live.room.setPerks(uid, skin, perks.speedMul, perks.body, perks.canUseWings === true, perks.parrotOwned === true);
+      this.giveFun(live.room, uid, perks);
       // состав участников мог измениться (вошёл гость): доступ к закрытому блоку считаем заново
       const members = [row.ownerId, row.guestId ?? uid];
       if (live.room.setPreview(this.previewOf(members))) this.announceCampaign(live);
@@ -234,7 +249,7 @@ export class KingdomManager {
       this.startTimers();
       // сообщить партнёру
       for (const [otherUid, key] of live.conns) {
-        if (otherUid !== uid) this.d.send(key, 'pj', { i: slot, name, skin, online: true, body: perks.body });
+        if (otherUid !== uid) this.d.send(key, 'pj', { i: slot, name, skin, online: true, body: perks.body, wear: perks.wear ?? 0 });
       }
       void this.retryRewards(live, uid);
       const claimed = await this.d.claimed(uid).catch(() => [] as number[]);
@@ -246,16 +261,17 @@ export class KingdomManager {
   }
 
   /** Игрок сменил скин/купил улучшение: обновляем в комнате, партнёру шлём `pj`, себе - новую скорость `pk`. */
-  applyPerks(connKey: string, skin: number, perks: { speedMul: number; body: number; canUseWings?: boolean; parrotOwned?: boolean }): boolean {
+  applyPerks(connKey: string, skin: number, perks: Perks): boolean {
     const c = this.byConn.get(connKey);
     if (!c) return false;
     c.live.room.setPerks(c.uid, skin, perks.speedMul, perks.body, perks.canUseWings === true, perks.parrotOwned === true);
+    this.giveFun(c.live.room, c.uid, perks);
     const slot = c.live.room.slotOf(c.uid);
     const p = c.live.room.players[slot];
     for (const [otherUid, key] of c.live.conns) {
-      if (otherUid !== c.uid) this.d.send(key, 'pj', { i: slot, name: p.name, skin, online: true, body: perks.body });
+      if (otherUid !== c.uid) this.d.send(key, 'pj', { i: slot, name: p.name, skin, online: true, body: perks.body, wear: perks.wear ?? 0 });
     }
-    this.d.send(connKey, 'pk', { skin, body: perks.body, speed: KINGDOM.player.speed * perks.speedMul, wings: c.live.room.wingsOf(c.uid) });
+    this.d.send(connKey, 'pk', { skin, body: perks.body, wear: perks.wear ?? 0, own: perks.funOwn ?? 0, premium: perks.premium === true, speed: KINGDOM.player.speed * perks.speedMul, wings: c.live.room.wingsOf(c.uid) });
     return true;
   }
 
@@ -342,6 +358,27 @@ export class KingdomManager {
     c.live.room.setWingsAccess(c.uid, canUseWings);
     if (op === 'on' || op === 'off') return c.live.room.setWings(c.uid, op === 'on');
     return op === 'up' ? c.live.room.takeoff(c.uid) : c.live.room.land(c.uid);
+  }
+
+  private giveFun(room: KingdomRoom, uid: string, perks: Perks) {
+    if (perks.funOwn !== undefined) room.setFun(uid, perks.funOwn, perks.wear ?? 0, perks.premium === true, perks.carpetReadyAt ?? 0);
+  }
+
+  /** Свежие Premium и перезарядка перед вызовом ковра. */
+  refreshFun(connKey: string, perks: Perks) {
+    const c = this.byConn.get(connKey);
+    if (c) this.giveFun(c.live.room, c.uid, perks);
+  }
+
+  /** Танец или инструмент. */
+  act(connKey: string, kind: unknown, tune: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.act(c.uid, kind, tune) : 'bad';
+  }
+
+  carpet(connKey: string, op: unknown): UseResult {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.carpetAct(c.uid, op) : 'bad';
   }
 
   /** Снять попугая или вернуть его. */
@@ -799,7 +836,8 @@ export class KingdomManager {
         live.hzSteps = 0;
       }
       for (const s of room.drainSignals()) {
-        if (s.kind === 'built') void this.saveLive(live);
+        if (s.kind === 'carpet') void this.d.carpetReady?.(s.uid, s.readyAt)?.catch((e) => this.log(`carpet: ${String(e)}`));
+        else if (s.kind === 'built') void this.saveLive(live);
         else if (s.kind === 'secret') void this.rewardSecret(live);
         else if (s.kind === 'restart') {
           // сюжет вернулся к началу главы: сохраняем и просим клиентов перезайти за свежим состоянием

@@ -4,6 +4,7 @@ import { type WeatherRow } from "./kingdomWeather";
 import { MS } from "./campaign/block2";
 import { BERTH, NavTrack, applyNavFlags, atBerth as navAtBerth, deckStep, emptyNavState, type NavNow, type NavState } from "./kingdomNav";
 import { BELL_COOLDOWN, playBellAt } from "./kingdomBell";
+import { CARPET, SWING, SWING_SIT, hasFun, type CarpetView, type SwingView } from "./kingdomFun";
 import { BENCH, type BenchPlacement, type BenchView } from "./kingdomBench";
 import type { Sfx } from "./kingdomSound";
 import type { BeastSfx } from "./kingdomBeastSound";
@@ -401,7 +402,9 @@ export interface WelcomeMsg {
   name?: string;
   /** Главы, за которые этот игрок уже получал рубины (повторно не платим). */
   claimed?: number[];
-  players: { i: number; name: string; skin: number; online: boolean; body?: number }[];
+  players: { i: number; name: string; skin: number; online: boolean; body?: number; wear?: number }[];
+  swings?: [number, number, number, number][];
+  fun?: { acts: number[][]; swing: number[][]; carpet?: number[]; cd: number[]; own: number[]; premium?: boolean[] };
   nodes: [number, number][];
   sites: { id: number; have: Partial<Record<string, number>>; built: boolean; level?: number; stock?: number }[];
   /** [w, s, f, i, kills, boss, a, p, b, deposit, trade, grown]: счётчики для целей глав. */
@@ -518,6 +521,15 @@ export interface PlayerView {
   skin: number;
   /** Телосложение (индекс BODY_SCALE). */
   body: number;
+  /** Надетые аксессуары и купленные развлечения (маски FUN_IDS). */
+  wear?: number;
+  own?: number;
+  premium?: boolean;
+  /** Танец или игра: вид, мелодия, начало по часам клиента. */
+  act?: { k: number; tune: number; start: number };
+  /** Качели: размах и начало раскачки. */
+  amp?: number;
+  swingStart?: number;
   online: boolean;
   /** Позиція для малювання. */
   x: number;
@@ -1083,6 +1095,11 @@ export class KingdomWorld {
   bellAt = -Infinity;
   bellReadyAt = 0;
   benches: BenchView[] = [];
+  swings: SwingView[] = [];
+  swingPlacement: { id: number; rotation: number } | null = null;
+  carpet: CarpetView | null = null;
+  /** Когда мой ковёр восстановится (часы клиента). */
+  carpetReadyAt = 0;
   benchPlacement: BenchPlacement | null = null;
   camps: CampView[] = [];
   campGhost: { x: number; y: number; ok: boolean } | null = null;
@@ -1599,7 +1616,13 @@ export class KingdomWorld {
     this.secret = { k: (w.sx?.[0] ?? 0) & 7, i: (w.sx?.[1] ?? 0) & 7, f: (w.sx?.[2] ?? 0) & 15 };
     if (this.secret.f & 1) this.zones[SECRET.sanctum][0] |= 2;
     this.walk = this.walkFor((w.fort ?? 0) & 2 ? true : false);
-    for (const p of w.players) this.ensurePlayer(p.i, p.name, p.skin, p.online, p.body ?? 0);
+    for (const p of w.players) {
+      const view = this.ensurePlayer(p.i, p.name, p.skin, p.online, p.body ?? 0);
+      view.wear = p.wear ?? 0;
+      view.own = w.fun?.own[p.i] ?? 0;
+      view.premium = !!w.fun?.premium?.[p.i];
+      view.act = undefined;
+    }
     for (const r of w.snap) this.applyPlayerRow(r, null);
     for (const r of w.dk ?? []) {
       const p = this.players[r[0]];
@@ -1613,6 +1636,13 @@ export class KingdomWorld {
     this.applyWolves(w.wolves, null);
     this.lastNow = now;
     this.applyWings(w.wings, now);
+    this.swings = (w.swings ?? []).map(([id, x, y, rotation]) => ({ id, x, y, rotation }));
+    this.swingPlacement = null;
+    for (const [slot, k, tune, age] of w.fun?.acts ?? []) this.setAct(slot, k, tune, age, now);
+    for (const [slot, , amp] of w.fun?.swing ?? []) this.setSwing(slot, amp, now);
+    this.carpet = null;
+    this.setCarpet(w.fun?.carpet, now);
+    this.carpetReadyAt = now + (w.fun?.cd[this.you] ?? 0);
     this.armory = w.armory ? [w.armory[0] | 0, w.armory[1] | 0, w.armory[2] | 0] : [0, 0, 0];
   }
 
@@ -2047,8 +2077,9 @@ export class KingdomWorld {
   }
 
   /** Партнер зашёл/вышел (`pj`). */
-  applyPartner(m: { i: number; name?: string; skin?: number; online: boolean; body?: number }) {
+  applyPartner(m: { i: number; name?: string; skin?: number; online: boolean; body?: number; wear?: number }) {
     const p = this.players[m.i];
+    if (p && m.wear !== undefined) p.wear = m.wear;
     if (!p) this.ensurePlayer(m.i, m.name ?? "", m.skin ?? 0, m.online, m.body ?? 0);
     else {
       p.online = m.online;
@@ -2098,12 +2129,15 @@ export class KingdomWorld {
     }
   }
 
-  applyPerks(m: { skin: number; body: number; speed: number; wings?: { vip: boolean; on: boolean; fly: number; cd: number } }) {
+  applyPerks(m: { skin: number; body: number; wear?: number; own?: number; premium?: boolean; speed: number; wings?: { vip: boolean; on: boolean; fly: number; cd: number } }) {
     this.applyWings(m.wings, this.lastNow);
     const p = this.players[this.you];
     if (p) {
       p.skin = m.skin;
       p.body = m.body;
+      p.wear = m.wear ?? p.wear;
+      p.own = m.own ?? p.own;
+      p.premium = m.premium ?? p.premium;
     }
     this.speed = m.speed || this.speed;
   }
@@ -2333,11 +2367,59 @@ export class KingdomWorld {
     return { ready: this.srvNow(now) >= this.bellReadyAt };
   }
 
+  private setAct(slot: number, k: number, tune: number, age: number, now: number) {
+    const p = this.players[slot];
+    if (p) p.act = k ? { k, tune, start: now - age } : undefined;
+  }
+
+  private setSwing(slot: number, amp: number, now: number) {
+    const p = this.players[slot];
+    if (!p) return;
+    p.swingStart ??= now;
+    p.amp = amp;
+  }
+
+  private setCarpet(row: number[] | undefined, now: number) {
+    if (!row || !row[6]) {
+      // сошли с ковра: ставим своих там, где сервер
+      const c = this.carpet;
+      this.carpet = null;
+      if (c && c.phase > 1) for (const slot of [c.owner, c.guest]) {
+        const p = this.players[slot];
+        if (p) { p.x = p.tx; p.y = p.ty; }
+      }
+      return;
+    }
+    const [owner, guest, pilot, x, y, deg, phase, left, ask] = row;
+    const old = this.carpet;
+    this.carpet = {
+      owner, guest, pilot, tx: x, ty: y, x: old && old.phase > 1 ? old.x : x, y: old && old.phase > 1 ? old.y : y, ang: (deg * Math.PI) / 180, phase, left, at: now,
+      since: old && old.phase === phase ? old.since : now, ask: !!ask,
+    };
+  }
+
+  /** Пассажир ковра (после взлёта): двигается только вместе с ковром. */
+  riding(slot: number) {
+    const c = this.carpet;
+    return !!c && c.phase > 1 && (c.owner === slot || c.guest === slot);
+  }
+
+  /** Что сейчас можно сделать с качелями. */
+  swingActions() {
+    const p = this.me;
+    if (!p?.online || p.hp <= 0 || p.boat || p.cart || p.flying || this.myZone >= 0) return null;
+    const near = this.swings.find(q => Math.hypot(p.x - q.x, p.y - q.y) <= SWING.reach);
+    const seated = p.sit <= -SWING_SIT;
+    const free = !!near && !this.players.some(q => q?.online && q.sit === -(SWING_SIT + near.id));
+    const owned = hasFun(p.own ?? 0, "swing");
+    return { near: near?.id ?? 0, seated, free, amp: p.amp ?? 1, owned, build: owned && !p.sit && this.swings.length < SWING.max && (this.store.w ?? 0) >= SWING.cost, placement: this.swingPlacement };
+  }
+
   benchActions() {
     const p = this.me;
     if (!p?.online || p.hp <= 0 || p.boat || p.cart || p.flying || this.myZone >= 0) return null;
     const near = this.benches.find(b => Math.hypot(p.x - b.x, p.y - b.y) <= BENCH.reach);
-    const seated = p.sit < 0;
+    const seated = p.sit < 0 && p.sit > -SWING_SIT;
     const free = !!near && !this.players.some(q => q?.online && q.sit === -near.id);
     const unlocked = this.sites[SITES.findIndex(s => s.type === "sawmill")]?.built ?? false;
     const build = unlocked && !p.sit && this.benches.length < BENCH.max && (this.store.w ?? 0) >= BENCH.cost;
@@ -3506,6 +3588,28 @@ export class KingdomWorld {
         if (e[1] !== this.you) this.onNote?.({ kind: "bell", name: this.players[Number(e[1])]?.name ?? "" });
         break;
       }
+      case "Fa":
+        this.setAct(e[1] as number, e[2] as number, e[3] as number, e[4] as number, now);
+        break;
+      case "Fs":
+        this.setSwing(e[1] as number, e[3] as number, now);
+        break;
+      case "Fw": {
+        const [id, x, y, rotation] = e.slice(1, 5).map(Number);
+        this.swings = [...this.swings.filter(q => q.id !== id), { id, x, y, rotation }];
+        this.swingPlacement = null;
+        this.onCampSfx?.("campWood", x, y);
+        break;
+      }
+      case "Fx":
+        this.swings = this.swings.filter(q => q.id !== e[1]);
+        break;
+      case "Fc":
+        this.setCarpet(e.slice(1) as number[], now);
+        break;
+      case "Fr":
+        if (e[1] === this.you) this.carpetReadyAt = now + (e[2] as number);
+        break;
       case "Qb": {
         const [id, x, y, rotation] = e.slice(1, 5).map(Number);
         this.benches = [...this.benches.filter(b => b.id !== id), { id, x, y, rotation }];
@@ -4300,9 +4404,21 @@ export class KingdomWorld {
     for (let i = this.catches.length - 1; i >= 0; i--) if (now - this.catches[i].born > 1400) this.catches.splice(i, 1);
     if (this.ship.launch === 2) this.navTrack.at(rt);
     this.updateCart(dt, rt);
+    const rug = this.carpet;
+    if (rug && rug.phase > 1) {
+      const k = 1 - Math.exp(-dt * 10);
+      rug.x += (rug.tx - rug.x) * k;
+      rug.y += (rug.ty - rug.y) * k;
+    }
     for (const p of this.players) {
       if (!p) continue;
-      if (p.cart && this.cart) {
+      if (p.sit > -SWING_SIT) p.swingStart = undefined;
+      if (rug && this.riding(p.slot)) {
+        p.x = rug.x + (p.slot === rug.owner ? -CARPET.seat : CARPET.seat);
+        p.y = rug.y;
+        p.ang = rug.ang;
+        p.moving = false;
+      } else if (p.cart && this.cart) {
         const cart = this.cart;
         [p.x, p.y] = p.cart === 1 ? cartPusherPoint(this.walk, this.sites, cart.x, cart.y, cart.sang) : [cart.x, cart.y];
         p.moving = p.cart === 1 && cart.moving;

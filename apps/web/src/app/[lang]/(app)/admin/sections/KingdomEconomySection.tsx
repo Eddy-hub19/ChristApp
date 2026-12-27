@@ -8,7 +8,7 @@ import { hubFetch } from "@/lib/queries/adminHubQueries";
 import { Badge, Card, DataTable, QueryState, shortDate } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 
-type Group = "skin" | "ocean" | "upgrade" | "item" | "vip" | "reward";
+type Group = "skin" | "ocean" | "upgrade" | "item" | "fun" | "vip" | "reward";
 type Overview = {
   items: { key: string; group: Group; def: number; min: number; max: number; value: number }[];
   rewardTotal: number;
@@ -16,7 +16,7 @@ type Overview = {
   history: { id: string; key: string; oldValue: number; newValue: number; actor: string; createdAt: string }[];
 };
 
-const GROUPS: Group[] = ["skin", "ocean", "upgrade", "item", "vip", "reward"];
+const GROUPS: Group[] = ["skin", "ocean", "upgrade", "item", "fun", "vip", "reward"];
 
 /** Экономика Sheep Kingdom: цены магазина, награды кампании и история изменений. Значения хранит и проверяет сервер. */
 export default function KingdomEconomySection() {
@@ -41,6 +41,7 @@ export default function KingdomEconomySection() {
     const [kind, id] = key.split(":");
     if (kind === "skin") return root(`flock.skins.${id}`);
     if (kind === "ocean") return root(`kingdom.shop.skinName.${id}`);
+    if (kind === "fun") return root(`kingdom.shop.funNames.${id}`);
     if (kind === "speed") return t("speed", { n: id });
     if (kind === "body") return t(id === "1" ? "bodySlim" : "bodyStrong");
     if (kind === "reward") return id === "secret" ? t("secret") : t("chapter", { n: subLabel(Number(id)) });
