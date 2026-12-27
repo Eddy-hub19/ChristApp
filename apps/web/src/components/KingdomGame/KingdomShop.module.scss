@@ -154,4 +154,9 @@
     margin: 0 0 12px;
     line-height: 1.4;
   }
+  // шесть образов в два ряда, все карточки одного размера: длинное имя не растягивает свою колонку
+  .skins {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+  }
 }
