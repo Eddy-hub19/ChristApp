@@ -20,6 +20,7 @@ $gold: #ffd36a;
   font-size: 12.5px;
   text-align: left;
   touch-action: auto;
+  pointer-events: auto; // панель лежит в .hudTop, а там нажатия получают только кнопки
 }
 
 .head {
