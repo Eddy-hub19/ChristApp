@@ -2631,16 +2631,15 @@ $grass: #5fae4b;
   }
 }
 
-/* невидимая область в левом верхнем углу возвращает кнопки: иначе из королевства не выйти */
+/* маленькое меню при скрытом интерфейсе: кнопка в левом верхнем углу открывает левую колонку (выход, звук, привал и прочее) */
 .peek {
   position: absolute;
-  top: env(safe-area-inset-top, 0px);
-  left: env(safe-area-inset-left, 0px);
-  z-index: 3;
-  width: 56px;
-  height: 56px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  opacity: 0;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: max(8px, env(safe-area-inset-left, 0px));
+  z-index: 4;
+}
+
+.bare.peekOpen > .hudTop > .leftCol {
+  display: flex;
+  margin-top: 40px;
 }

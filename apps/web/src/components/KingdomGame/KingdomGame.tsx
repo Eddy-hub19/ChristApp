@@ -395,7 +395,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [graphics, setGraphics] = useState<GraphicsMode>(readGraphics);
   const [hudLabels, setHudLabels] = useState(readHudLabels);
   const [hudHidden, setHudHidden] = useState(readHudHidden);
-  /** Интерфейс временно показан нажатием в угол (до следующего захода в королевство). */
+  /** При скрытом интерфейсе открыто маленькое меню слева. */
   const [hudPeek, setHudPeek] = useState(false);
   const graphicsRef = useRef(graphics);
   const [weatherFlashes, setWeatherFlashes] = useState(true);
@@ -2323,21 +2323,25 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   /** Панель здания или костра перекрывает низ экрана: контекстные действия прячем, чтобы кнопки не лезли поверх неё. */
   const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0) || (henOpen && hud.henNear) || (stash !== null && panelSite === null);
   // «скрыть интерфейс» из лобби; в обучении кнопки нужны, там не прячем
-  const bare = hudHidden && !hudPeek && !training;
+  const bare = hudHidden && !training;
   const wheelOn = !!hud.ship && hud.ship.helming && !hud.ship.moored && !hud.ship.docking;
   wheelOnRef.current = wheelOn;
   rowingRef.current = !!hud.ship?.rowing;
   // первое прохождение уроков управления кораблём: стрелки у штурвала и подписи кнопок
   const helmLesson = !!tut.view && !tut.view.replay && ["helm", "sails", "manoeuvre", "mooring"].includes(tut.view.tutorial.id);
   const world = (
-    <div className={`${styles.world} ${chatOpen && kb > 80 ? styles.kbUp : ""} ${bare ? styles.bare : ""}`}>
+    <div className={`${styles.world} ${chatOpen && kb > 80 ? styles.kbUp : ""} ${bare ? styles.bare : ""} ${bare && hudPeek ? styles.peekOpen : ""}`}>
       <canvas ref={canvasRef} className={styles.canvas} />
       <div className={styles.touch} onPointerDown={(e) => { setRestOpen(false); onPointerDown(e); }} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd} />
       <div ref={joyBaseRef} className={styles.joyBase} style={{ display: "none" }} aria-hidden>
         <div ref={joyKnobRef} className={styles.joyKnob} />
       </div>
-      {bare ? <button type="button" className={styles.peek} aria-label={t("hud.hideAll")} onClick={() => setHudPeek(true)} /> : null}
-      {wheelOn && !bare ? <KingdomWheel onSteer={onSteer} label={t("ship.helm")} arrows={helmLesson} hint={hud.ship?.rowing ? t("ship.thrust.hint") : null} /> : null}
+      {bare ? (
+        <button type="button" className={`${styles.hudBtn} ${styles.peek}`} aria-label={t("hud.menu")} aria-expanded={hudPeek} onClick={() => { setHudPeek((v) => !v); setSoundOpen(false); setRestOpen(false); }}>
+          {hudPeek ? <X size={16} aria-hidden /> : <MoreVertical size={16} aria-hidden />}
+        </button>
+      ) : null}
+      {wheelOn ? <KingdomWheel onSteer={onSteer} label={t("ship.helm")} arrows={helmLesson} hint={hud.ship?.rowing ? t("ship.thrust.hint") : null} /> : null}
 
       <div className={`${styles.hudTop} ${hudLabels ? "" : styles.noLabels}`}>
         <div className={styles.leftCol}>
