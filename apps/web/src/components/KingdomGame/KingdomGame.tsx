@@ -35,7 +35,6 @@ import {
   type KingdomListItem,
 } from "./kingdomApi";
 import { KingdomClient, type KingdomClosedReason, type KingdomErrorCode } from "./kingdomClient";
-import { EMOTE, EMOTE_NAMES } from "./kingdomEmotes";
 import { ADVANCED_CHAPTER, CART_MAX_LEVEL, GARDEN, GARDEN_SITE, HERB, RES_FOX, RIVER, SITE_STORAGE, WINGS } from "./kingdomMap";
 import { FARM_TOOLS, type FarmTool } from "./kingdomFarm";
 import { CAMP, CHAPTERS, DIALOGS, INTERIORS, ISLE, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, TOWNHALL_SITE, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
@@ -541,40 +540,15 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const farmAtRef = useRef(-1e9);
   // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
   const [bagOpen, setBagOpen] = useState(false);
-  const [emoteOpen, setEmoteOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatText, setChatText] = useState("");
   /** Показ набора текста: 0 выключено, 1 точки (по умолчанию), 2 живой текст (передаём черновик партнёру). */
-  const [typeMode, setTypeMode] = useState<0 | 1 | 2>(1);
-  const typeModeRef = useRef<0 | 1 | 2>(1);
-  const chatTextRef = useRef("");
   const typingSent = useRef(false);
   const typingAt = useRef(0);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem("kingdom.typing");
-      const m = v === "off" ? 0 : v === "text" ? 2 : 1;
-      setTypeMode(m);
-      typeModeRef.current = m;
-    } catch {
-      /* приватный режим */
-    }
-  }, []);
-  const cycleTyping = () => {
-    const next = typeMode === 1 ? 2 : typeMode === 2 ? 0 : 1;
-    setTypeMode(next);
-    typeModeRef.current = next;
-    try {
-      localStorage.setItem("kingdom.typing", next === 0 ? "off" : next === 2 ? "text" : "dots");
-    } catch {
-      /* приватный режим */
-    }
-  };
   // индикатор набора: не чаще 4 раз в секунду, изменения объединяются; пустое поле/закрытый чат/выкл - стоп
   useEffect(() => {
-    chatTextRef.current = chatText;
     const stop = () => {
       if (typingTimer.current) clearTimeout(typingTimer.current);
       typingTimer.current = null;
@@ -583,7 +557,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         clientRef.current?.typing(0);
       }
     };
-    if (!chatOpen || typeMode === 0 || !chatText.trim()) {
+    if (!chatOpen || !chatText.trim()) {
       stop();
       return;
     }
@@ -591,17 +565,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     const wait = Math.max(0, 250 - (performance.now() - typingAt.current));
     typingTimer.current = setTimeout(() => {
       typingTimer.current = null;
-      const text = chatTextRef.current;
-      const mode = typeModeRef.current;
-      if (mode === 0 || !text.trim()) return;
       const now = performance.now();
-      // точки достаточно освежать раз в секунду
-      if (mode === 1 && typingSent.current && now - typingAt.current < 1000) return;
+      // пишущим над овечкой видны три точки; освежать их достаточно раз в секунду
+      if (typingSent.current && now - typingAt.current < 1000) return;
       typingAt.current = now;
       typingSent.current = true;
-      clientRef.current?.typing(mode, mode === 2 ? text : "");
+      clientRef.current?.typing(1);
     }, wait);
-  }, [chatText, chatOpen, typeMode]);
+  }, [chatText, chatOpen]);
   useEffect(
     () => () => {
       if (typingTimer.current) clearTimeout(typingTimer.current);
@@ -613,7 +584,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [kb, setKb] = useState(0);
   const chatEnd = useRef<HTMLDivElement | null>(null);
   const chatSentAt = useRef(0);
-  const emoteAt = useRef(0);
   const [bagCode, setBagCode] = useState<string | null>(null);
   const [bagN, setBagN] = useState(1);
   const [bagAsk, setBagAsk] = useState(false);
@@ -727,7 +697,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     setHenOpen(false);
     setShopOpen(false);
     setBagOpen(false);
-    setEmoteOpen(false);
     setChatOpen(false);
     setPartnerOpen(false);
     setSoundOpen(false);
@@ -786,7 +755,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         setHenOpen(false);
         setShopOpen(false);
         setBagOpen(false);
-        setEmoteOpen(false);
         setChatOpen(false);
         setPartnerOpen(false);
         setSoundOpen(false);
@@ -1232,7 +1200,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (!w || !clock.due(now)) return;
       const start = performance.now();
       const quality = clock.quality;
-      w.showTyping = typeModeRef.current !== 0;
       w.update(now);
       // работа на грядках: удержание кнопки действия отправляет одно действие не чаще раза в FARM_MS
       const fa = w.farmTick(now);
@@ -2554,11 +2521,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <Backpack size={12} /> {hud.carried}/{hud.cap}
           </button>
           {testMode || training ? null : (
-            <button type="button" data-tut="shop" className={styles.hudBtn} title={t("shop.title")} data-label={t("hud.short.shop")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); setChatOpen(false); }}>
+            <button type="button" data-tut="shop" className={styles.hudBtn} title={t("shop.title")} data-label={t("hud.short.shop")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setBagOpen(false); setChatOpen(false); }}>
               <span aria-hidden>🛍️</span>
             </button>
           )}
-          <button type="button" data-tut="chat" className={`${styles.hudBtn} ${styles.chatToggle}`} title={t("chat.open")} data-label={t("hud.short.chat")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { playSfx("tap"); setChatOpen((v) => !v); setEmoteOpen(false); setBagOpen(false); }}>
+          <button type="button" data-tut="chat" className={`${styles.hudBtn} ${styles.chatToggle}`} title={t("chat.open")} data-label={t("hud.short.chat")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { playSfx("tap"); setChatOpen((v) => !v); setBagOpen(false); }}>
             <span aria-hidden>💬</span>
             {!chatOpen && hud.chatOther > chatSeen ? <i className={styles.chatDot} aria-label={t("chat.unread", { n: hud.chatOther - chatSeen })}>{Math.min(9, hud.chatOther - chatSeen)}</i> : null}
           </button>
@@ -2945,7 +2912,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         <div className={styles.chat} style={kb > 0 ? { bottom: kb } : undefined} role="dialog" aria-label={t("chat.title")} onPointerDown={(e) => e.stopPropagation()}>
           <div className={styles.chatHead}>
             <b>{t("chat.title")}</b>
-            <button type="button" aria-label={t("chat.close")} onClick={() => { setChatOpen(false); setEmoteOpen(false); }}>
+            <button type="button" aria-label={t("chat.close")} onClick={() => { setChatOpen(false); }}>
               ✕
             </button>
           </div>
@@ -2958,27 +2925,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             ))}
             <div ref={chatEnd} />
           </div>
-          {emoteOpen ? (
-            <div className={styles.emotes} role="group" aria-label={t("hud.emote")}>
-              {Array.from({ length: EMOTE.count }, (_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  aria-label={EMOTE_NAMES[i]}
-                  onClick={() => {
-                    const nowT = performance.now();
-                    if (nowT - emoteAt.current < EMOTE.cooldownMs) return;
-                    emoteAt.current = nowT;
-                    playSfx("emote");
-                    clientRef.current?.emote(i);
-                    setEmoteOpen(false);
-                  }}
-                >
-                  <span aria-hidden className={styles.emoteImg} style={{ backgroundPosition: `${(i % 4) * (100 / 3)}% ${Math.floor(i / 4) * (100 / 3)}%` }} />
-                </button>
-              ))}
-            </div>
-          ) : null}
           <form
             className={styles.chatForm}
             onSubmit={(e) => {
@@ -2986,12 +2932,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               sendChat();
             }}
           >
-            <button type="button" className={`${styles.emoteToggle} ${emoteOpen ? styles.emoteToggleOn : ""}`} title={t("hud.emote")} aria-label={t("hud.emote")} aria-expanded={emoteOpen} onClick={() => { playSfx("tap"); setEmoteOpen((v) => !v); }}>
-              <span aria-hidden>😊</span>
-            </button>
-            <button type="button" className={`${styles.emoteToggle} ${typeMode ? styles.emoteToggleOn : ""}`} title={t(`chat.typing.${typeMode}`)} aria-label={t(`chat.typing.${typeMode}`)} onClick={() => { playSfx("tap"); cycleTyping(); }}>
-              <span aria-hidden className={styles.typeIcon}>{typeMode === 0 ? "⊘" : typeMode === 1 ? "···" : "Aa"}</span>
-            </button>
             <input
               value={chatText}
               maxLength={250}
