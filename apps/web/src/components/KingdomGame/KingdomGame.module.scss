@@ -2525,14 +2525,14 @@ $grass: #5fae4b;
 }
 
 /* кнопка друга: значок и счётчик в строку, точка в углу - иначе подпись не помещается */
-.hudTop .hudBtn[data-label] > .partnerIn {
+.hudTop:not(.noLabels) .hudBtn[data-label] > .partnerIn {
   display: flex;
   flex-direction: row;
   align-items: center;
   gap: 2px;
 }
 
-.hudTop .hudBtn[data-label] > .partnerDot {
+.hudTop:not(.noLabels) .hudBtn[data-label] > .partnerDot {
   position: absolute;
   top: 4px;
   right: 4px;
