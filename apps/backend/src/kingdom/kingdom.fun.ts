@@ -8,7 +8,7 @@ export const FUN_IDS = ['scarf', 'glasses', 'cape', 'patch', 'swing', 'dance', '
 export type FunId = (typeof FUN_IDS)[number];
 export const isFunId = (v: unknown): v is FunId => FUN_IDS.includes(v as FunId);
 export const funBit = (id: FunId) => 1 << FUN_IDS.indexOf(id);
-export const funMask = (ids: readonly string[]) => ids.reduce((m, id) => (isFunId(id) ? m | funBit(id) : m), 0);
+export const funMask = (ids: readonly string[] = []) => ids.reduce((m, id) => (isFunId(id) ? m | funBit(id) : m), 0);
 
 /** Надеваемые предметы и их слоты: в одном слоте - одна вещь. */
 export const WEAR_SLOT: Partial<Record<FunId, 'head' | 'face' | 'neck' | 'back'>> = { scarf: 'neck', glasses: 'face', cape: 'back', patch: 'head' };

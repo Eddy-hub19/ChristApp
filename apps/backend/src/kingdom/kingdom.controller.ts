@@ -61,6 +61,7 @@ export class KingdomController {
     const userId = this.uid(req);
     if (!(await this.tester.allowed(userId))) return { tester: false };
     const list = await this.gateway.testManager.list(userId);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     return { tester: true, limit: list.limit, rooms: list.rooms.map(({ map: _map, ...r }) => r), last: scenarioLast(), events: Object.keys(SCENARIO_EVENTS) };
   }
 

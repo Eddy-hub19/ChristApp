@@ -157,6 +157,7 @@ export class KingdomShopService {
     }
     // снятые с продажи, уже принадлежащие игроку
     for (const id of HIDDEN_SKINS) if (!needsUnlock(id) && bought.has(id) && !isPremiumSkin(id)) skins.push({ id, price: 0, owned: true });
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { unlockedSkins: _unlocked, oceanSkins, funOwned, wear, carpetReadyAt, ...own } = perk;
     return {
       rubies: profile?.rubies ?? 0,

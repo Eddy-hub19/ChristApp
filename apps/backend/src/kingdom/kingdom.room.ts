@@ -233,7 +233,6 @@ const CASTLE_SITE = 9;
 const BARRACKS_SITE = 13;
 const STATS_EVERY_MS = 500;
 /** Кампания первого блока: используется там, где комнаты нет (карточка сохранения). В комнате конец кампании - `campaignEnd`. */
-const LAST_CHAPTER = CHAPTERS.length + 1;
 /** Фруктовые узлы: вид -> код плода. */
 const FRUIT_OF_NODE: Partial<Record<NodeKind, string>> = { apple: 'a', pear: 'p', berry: 'b' };
 /** Что можно обменивать на рынке (и в каких главах открыто хранение). */
@@ -10087,6 +10086,7 @@ export class KingdomRoom {
     const cp = (scope === 'b' ? this.cpBlock : this.cpChapter) ?? undefined;
     const usable = cp && cp.n === first ? cp : undefined;
     const c = usable ?? this.fallbackCheckpoint(first, this.chapter);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { boss: _boss, ...zero } = ZERO_STATS;
     this.stats = { ...this.stats, ...zero, ...(usable ? c.st : {}) };
     this.ex.ms = c.ms;
