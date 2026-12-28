@@ -586,7 +586,8 @@ $scene-bgs: (
   "mountains": (#0c2230, "18, 48, 66", #e6f0f8, #12283a, #2a5a80, #3a86b4, "50, 100, 150", 195),
   "autumn": (#2a1208, "62, 30, 14", #f8ebdc, #33180a, #8a3e12, #d87a24, "170, 90, 40", 355),
   "winter": (#101c24, "24, 40, 52", #edf3f7, #16262f, #2e5a6a, #4a8aa0, "70, 110, 130", 185),
-  "hut": (#0a1422, "20, 36, 54", #e6eef5, #14232f, #2e5a78, #4a86b0, "70, 110, 140", 195),
+  "moonlake": (#0b1424, "16, 30, 52", #e6eef7, #132238, #2a4a78, #c8954a, "60, 90, 140", 195),
+  "cabin": (#0a1326, "16, 28, 52", #e6edf8, #132038, #2a4578, #c8954a, "60, 85, 140", 200),
 );
 
 @each $name, $c in $scene-bgs {
@@ -594,6 +595,13 @@ $scene-bgs: (
   $dark: url("/design-bg/scene-#{$name}-dark.svg") center / cover no-repeat;
   $light: url("/design-bg/scene-#{$name}-light.svg") center / cover no-repeat;
   $hue: list.nth($c, 8);
+  /* «Лунное озеро» - растровая картинка, одна на обе темы: в светлой под молочной вуалью, чтобы тёмный текст читался. */
+  @if $name == "moonlake" or $name == "cabin" {
+    /* У каждого две картинки: какая именно, решает переменная --<имя>-image ниже (по ориентации экрана). */
+    $image: var(--#{$name}-image);
+    $dark: $image center / cover no-repeat;
+    $light: linear-gradient(rgba(233, 240, 248, 0.8), rgba(233, 240, 248, 0.8)) center / cover, $image center / cover no-repeat;
+  }
 
   html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] {
     background: #{list.nth($c, 1)};
@@ -682,14 +690,131 @@ html[data-design="v2"] [role="dialog"][aria-modal="true"][data-prefs-app-bg] {
   background-attachment: fixed;
 }
 
-/* «Хижина под снегом» в тёмной теме: сама картинка чуть приглушена (слой чёрного поверх), независимо от ползунка яркости. */
-$hut-dark-dimmed: linear-gradient(rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.24)), url("/design-bg/scene-hut-dark.svg") center / cover no-repeat;
-html[data-design="v2"][data-theme="dark"][data-design-bg="scene-hut"] {
-  --design-bg-image: #{$hut-dark-dimmed};
+
+/* Градиентные фоны (за рубины): картинка, основа тёмной темы, rgb поверхностей, основа светлой. Поверх градиента вуаль темы, чтобы текст читался. */
+$grad-bgs: (
+  "morning-sky": (linear-gradient(145deg, #54A8E8 0%, #A6D8F5 55%, #FFF0D4 100%), #10283d, "34, 80, 124", #e8f4fd),
+  "peach-dawn": (linear-gradient(145deg, #E98BAA 0%, #FFB49A 55%, #FFE0A3 100%), #3a1c28, "112, 54, 70", #fdeee8),
+  "lavender": (linear-gradient(145deg, #8874D8 0%, #B9A0ED 55%, #F4BCE1 100%), #1f1a3c, "66, 52, 118", #f1edfc),
+  "mint": (linear-gradient(145deg, #42B99D 0%, #91DEB8 55%, #DDF2B5 100%), #0d2e29, "30, 92, 78", #e8f8f0),
+  "sea-breeze": (linear-gradient(145deg, #168EA9 0%, #4DC8D7 55%, #B0F0E8 100%), #08262f, "14, 82, 100", #e4f7f8),
+  "azure": (linear-gradient(145deg, #1459C4 0%, #478DE8 55%, #A1BBF5 100%), #0a1b3b, "22, 58, 122", #e9f0fd),
+  "golden-dawn": (linear-gradient(145deg, #E9A344 0%, #FFD080 55%, #FFF0BD 100%), #35230c, "112, 76, 28", #fdf4e0),
+  "rose-pearl": (linear-gradient(145deg, #D85B91 0%, #F58CA8 55%, #FFC4C5 100%), #371527, "112, 42, 76", #fdecf1),
+  "amethyst": (linear-gradient(145deg, #5144B7 0%, #8873DD 55%, #C6B4F5 100%), #17133a, "50, 42, 112", #eeebfc),
+  "twilight": (linear-gradient(145deg, #172D72 0%, #5754A8 55%, #E89FCB 100%), #0b1335, "30, 40, 100", #efeaf8),
+  "lagoon": (linear-gradient(145deg, #064C6D 0%, #168F99 55%, #8BDDB4 100%), #04202c, "6, 68, 88", #e4f6ef),
+  "ruby-sunset": (linear-gradient(145deg, #38132F 0%, #9D2450 55%, #F46A59 100%), #1e0a19, "82, 24, 58", #fcecea),
+);
+
+@each $name, $c in $grad-bgs {
+  $id: "grad-#{$name}";
+  $gradient: list.nth($c, 1);
+  $dark: linear-gradient(rgba(6, 10, 22, 0.42), rgba(6, 10, 22, 0.42)), #{$gradient};
+  $light: linear-gradient(rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.45)), #{$gradient};
+
+  html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] {
+    background: list.nth($c, 2);
+    --v2-base: #{list.nth($c, 2)};
+    --chat-column-surface: rgba(#{list.nth($c, 3)}, 0.5);
+    --surface: rgba(#{list.nth($c, 3)}, 0.62);
+    --surface-elevated: rgba(#{list.nth($c, 3)}, 0.55);
+    --design-bg-image: #{$dark};
+  }
+  html[data-design="v2"][data-theme="light"][data-design-bg="#{$id}"] {
+    --v2-text: #1d2440;
+    --v2-title: #232c55;
+    --v2-icon-filter: brightness(0) saturate(100%) invert(14%) sepia(20%) saturate(1200%) hue-rotate(190deg);
+    --v2-nav-icon-filter: brightness(0) saturate(100%) invert(14%) sepia(20%) saturate(1200%) hue-rotate(190deg);
+    --v2-logo-filter: brightness(0) saturate(100%) invert(14%) sepia(20%) saturate(1200%) hue-rotate(190deg);
+    --v2-glass-border: rgba(35, 44, 85, 0.22);
+    --foreground: #1d2440;
+    --text-muted: rgba(29, 36, 64, 0.72);
+    --text-dim: rgba(29, 36, 64, 0.56);
+    --line-soft: rgba(35, 44, 85, 0.22);
+    --chat-column-surface: rgba(255, 255, 255, 0.5);
+    --surface: rgba(255, 255, 255, 0.66);
+    --surface-elevated: rgba(255, 255, 255, 0.6);
+    --v2-base: #{list.nth($c, 4)};
+    background: list.nth($c, 4);
+    --design-bg-image: #{$light};
+  }
+  html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] [data-design-backdrop] {
+    background: $dark;
+
+    > i {
+      display: none;
+    }
+  }
+  html[data-design="v2"][data-theme="light"][data-design-bg="#{$id}"] [data-design-backdrop] {
+    background: $light;
+
+    > i {
+      display: none;
+    }
+  }
+  html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] [role="dialog"][aria-modal="true"] {
+    --surface-elevated: #{list.nth($c, 2)};
+  }
+  html[data-design="v2"][data-theme="light"][data-design-bg="#{$id}"] [role="dialog"][aria-modal="true"] {
+    --surface-elevated: #{list.nth($c, 4)};
+  }
+
+  /* Миниатюра в настройках: сам градиент, без вуали. */
+  html[data-design="v2"] [data-design-thumb="#{$id}"] {
+    background: $gradient;
+  }
 }
-html[data-design="v2"][data-theme="dark"][data-design-bg="scene-hut"] [data-design-backdrop] {
-  background: $hut-dark-dimmed;
+
+/* Оттенок каждого фона для поверхностей, которые должны быть с ним в тон (карточки стихов, настройки чтения): верх, низ градиента и акцент. */
+$bg-tints: (
+  "scene-moonlake": (#22406b, #121f3a, #f0c27a),
+  "scene-cabin": (#1f3664, #101b38, #f4c27a),
+  "plum": (#5a2b58, #33183a, #f0b58f),
+  "night": (#1d3470, #101c40, #9dbcf5),
+  "forest": (#1c5139, #0e2b1f, #9fdca8),
+  "desert": (#54432f, #2e251b, #e6c690),
+  "aurora": (#17485c, #122447, #7ef0c4),
+  "scene-forest": (#1f5236, #0f2c1d, #b5dc8c),
+  "scene-sunset": (#6b2f58, #35194a, #ffb58a),
+  "scene-night": (#203a73, #0f1c3f, #b9ccff),
+  "scene-sky": (#23599a, #133461, #bfe0ff),
+  "scene-lavender": (#4f3386, #2b1b4e, #d8c2ff),
+  "scene-desert": (#70461f, #3c2413, #ffd08a),
+  "scene-sea": (#15578a, #0b2d55, #8fe3f0),
+  "scene-mountains": (#24506e, #122c40, #a9d8ee),
+  "scene-autumn": (#74340f, #3d1c0a, #ffc067),
+  "scene-winter": (#2c5160, #172c36, #bfe6ee),
+  "grad-morning-sky": (#2c6794, #1a3d5c, #ffe2a8),
+  "grad-peach-dawn": (#8c4358, #5a2a3a, #ffd9a0),
+  "grad-lavender": (#54459a, #32285e, #f4c4e6),
+  "grad-mint": (#277563, #15463c, #e3f6b4),
+  "grad-sea-breeze": (#126a7e, #0b3f4c, #b9f4ea),
+  "grad-azure": (#1c4c9c, #102c60, #b9ceff),
+  "grad-golden-dawn": (#8a601f, #553a12, #ffe49a),
+  "grad-rose-pearl": (#8c3560, #561f3a, #ffc9d2),
+  "grad-amethyst": (#41369a, #25205c, #d3c4ff),
+  "grad-twilight": (#2d3582, #171f55, #f4b4da),
+  "grad-lagoon": (#0b566e, #063344, #a5efc8),
+  "grad-ruby-sunset": (#6e1f44, #3d1230, #ff9c86),
+);
+
+@each $id, $c in $bg-tints {
+  html[data-design="v2"][data-design-bg="#{$id}"] {
+    --tint-from: #{list.nth($c, 1)};
+    --tint-to: #{list.nth($c, 2)};
+    --tint-accent: #{list.nth($c, 3)};
+  }
 }
-html[data-design="v2"][data-theme="dark"] [data-design-thumb="scene-hut"] {
-  background: $hut-dark-dimmed;
+
+/* «Ночная хижина» и «Лунное озеро»: на вертикальном экране своя картинка, на широком своя (грузится только нужная). */
+html {
+  --cabin-image: url("/design-bg/scene-cabin.webp");
+  --moonlake-image: url("/design-bg/scene-moonlake.webp");
+}
+@media (orientation: portrait) {
+  html {
+    --cabin-image: url("/design-bg/scene-cabin-portrait.webp");
+    --moonlake-image: url("/design-bg/scene-moonlake-portrait.webp");
+  }
 }

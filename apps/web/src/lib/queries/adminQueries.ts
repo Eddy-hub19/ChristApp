@@ -339,7 +339,7 @@ export const setAdminTabBar = (cfg: TabBarConfig) =>
   adminJson<TabBarConfig>("/tab-bar", { method: "POST", body: JSON.stringify(cfg) });
 
 /** Промо-плашки над чатами: что крутится слева и справа. */
-export type PromoCardsConfig = { left: string[]; right: string[] };
+export type PromoCardsConfig = { left: string[]; right: string[]; top: string };
 export const fetchAdminPromoCards = () => adminJson<PromoCardsConfig>("/promo-cards");
 export const setAdminPromoCards = (cfg: PromoCardsConfig) =>
   adminJson<PromoCardsConfig>("/promo-cards", { method: "POST", body: JSON.stringify(cfg) });

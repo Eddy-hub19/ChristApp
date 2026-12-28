@@ -1,7 +1,7 @@
-import { DEFAULT_DESIGN_BACKGROUND, SCENE_BACKGROUNDS, type DesignBackgroundId } from "@/lib/designBackground";
+import { DEFAULT_DESIGN_BACKGROUND, GRADIENT_BACKGROUNDS, SCENE_BACKGROUNDS, type DesignBackgroundId } from "@/lib/designBackground";
 
-/** Платные спецфоны (за смарагды): ровно ведущие scene-* из SCENE_BACKGROUNDS; «Хатинка» (scene-hut) и простые фоны бесплатны. Сервер: backend/src/backgrounds. */
-export const PAID_BACKGROUNDS: readonly string[] = SCENE_BACKGROUNDS;
+/** Платные фоны: scene-* (за смарагды) и grad-* (за рубины); «Ночная хижина», «Лунное озеро» и простые фоны бесплатны. Сервер: backend/src/backgrounds. */
+export const PAID_BACKGROUNDS: readonly string[] = [...SCENE_BACKGROUNDS, ...GRADIENT_BACKGROUNDS];
 
 export const isPaidBackground = (id: string): boolean => PAID_BACKGROUNDS.includes(id);
 

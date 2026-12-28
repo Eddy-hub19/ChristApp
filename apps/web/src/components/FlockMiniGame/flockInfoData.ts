@@ -601,11 +601,11 @@ export const INFO_SECTIONS: InfoSection[] = [
         icon: "quest",
         title: { ua: "Щоденні завдання", ru: "Ежедневные задания", en: "Daily quests" },
         text: {
-          ua: "Два легких завдання на день за рубіни: {r1} і {r2}. Кнопка зі сувоєм поруч з «i» показує прогрес і таймер (північ за Києвом). Не взяте не накопичується. Рахується жива овечка в русі, не на паузі й не в «Замках». Нагороду забираєш кнопкою, в добовий ліміт вона не входить.",
-          ru: "Два лёгких задания в день за рубины: {r1} и {r2}. Кнопка со свитком рядом с «i» показывает прогресс и таймер (полночь по Киеву). Невзятое не копится. Считается живая овечка в движении, не на паузе и не в «Замках». Награду забираешь кнопкой, в суточный лимит она не входит.",
-          en: "Two easy quests a day for rubies: {r1} and {r2}. The scroll button next to “i” shows progress and a timer (midnight Kyiv time). Unclaimed ones don't pile up. Counts a live, moving sheep, not paused and not in “Castles”. Claim with the button; it's outside the daily limit.",
+          ua: "Три випадкові завдання на день за рубіни: {r1}, {r2} і {r3}. Кнопка зі сувоєм поруч з «i» показує прогрес і таймер (північ за Києвом). Рахується жива овечка в русі, не на паузі й не в «Замках». Нагороду забираєш кнопкою, в добовий ліміт вона не входить.",
+          ru: "Три случайных задания в день за рубины: {r1}, {r2} и {r3}. Кнопка со свитком рядом с «i» показывает прогресс и таймер (полночь по Киеву). Считается живая овечка в движении, не на паузе и не в «Замках». Награду забираешь кнопкой, в суточный лимит она не входит.",
+          en: "Three random quests a day for rubies: {r1}, {r2} and {r3}. The scroll button next to “i” shows progress and a timer (midnight Kyiv time). Counts a live, moving sheep, not paused and not in “Castles”. Claim with the button; it's outside the daily limit.",
         },
-        params: { r1: { path: "quests.simpleRubies.0" }, r2: { path: "quests.simpleRubies.1" } },
+        params: { r1: { path: "quests.simpleRubies.0" }, r2: { path: "quests.simpleRubies.1" }, r3: { path: "quests.simpleRubies.2" } },
       },
       {
         id: "achievements",

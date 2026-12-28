@@ -332,6 +332,14 @@ interface DoneInfo {
   rubies: number;
 }
 
+/** Шаги окна «Как играть»; keys - есть отдельные подсказки для телефона и компьютера. */
+const GUIDE_STEPS = [
+  { topic: "move", Icon: Hand, keys: true },
+  { topic: "build", Icon: Pickaxe, keys: false },
+  { topic: "defend", Icon: Shield, keys: true },
+  { topic: "coop", Icon: Users, keys: false },
+] as const;
+
 export default function KingdomGame({ inviteCode, onClose }: { inviteCode: string | null; onClose: () => void }) {
   const t = useTranslations("kingdom");
   const locale = useLocale();
@@ -2366,7 +2374,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <div className={styles.skinCol}>
               <p className={styles.label}>{isVipSkin(skin) ? t(`shop.skinName.${skin}`) : t("chooseSheep")}</p>
               <div className={styles.skinRow} role="radiogroup" aria-label={t("chooseSheep")}>
-                {skins.map((id) => (
+                {/* VIP-наряды в ряд не выводим: их выбирают в магазине; надетый остаётся, чтобы было видно выбор. */}
+                {skins.filter((id) => !isVipSkin(id) || id === skin).map((id) => (
                   <button key={id} type="button" role="radio" aria-checked={id === skin} aria-label={isVipSkin(id) ? t(`shop.skinName.${id}`) : undefined} title={isVipSkin(id) ? t(`shop.skinName.${id}`) : undefined} className={`${styles.skin} ${id === skin ? styles.skinOn : ""}`} onClick={() => setSkin(id)}>
                     <SkinPreview skinId={id} size={40} />
                   </button>
@@ -2453,16 +2462,36 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </form>
         </div>
         <div className={styles.guideBody}>
-          <p>{t("guide.purpose")}</p>
-          <ul>
-            {(["move", "build", "defend", "coop"] as const).map((topic) => (
-              <li key={topic}>
-                <b>{t(`guide.${topic}.title`)}</b>
-                <p>{t(`guide.${topic}.text`)}</p>
+          <p className={styles.guideGoal}>{t("guide.purpose")}</p>
+          <ol className={styles.guideSteps}>
+            {GUIDE_STEPS.map(({ topic, Icon, keys }) => (
+              <li key={topic} data-topic={topic}>
+                <span className={styles.guideIcon} aria-hidden="true">
+                  <Icon size={22} />
+                </span>
+                <div>
+                  <b>{t(`guide.${topic}.title`)}</b>
+                  <p>{t(`guide.${topic}.text`)}</p>
+                  {keys ? (
+                    <dl className={styles.guideKeys}>
+                      <div>
+                        <dt>{t("guide.phone")}</dt>
+                        <dd>{t(`guide.${topic}.phone`)}</dd>
+                      </div>
+                      <div>
+                        <dt>{t("guide.pc")}</dt>
+                        <dd>{t(`guide.${topic}.pc`)}</dd>
+                      </div>
+                    </dl>
+                  ) : null}
+                </div>
               </li>
             ))}
-          </ul>
+          </ol>
         </div>
+        <form method="dialog" className={styles.guideFoot}>
+          <button type="submit">{t("guide.ok")}</button>
+        </form>
       </dialog>
       {news.length > 0 ? <KingdomNews entries={news} onClose={() => setNews([])} /> : null}
       {news.length === 0 && screen === "world" && advNews.length > 0 ? <KingdomNews entries={advNews} title={ADVANCED_NEWS_TITLE} seenKey={ADVANCED_NEWS_KEY} onClose={() => setAdvNews([])} /> : null}

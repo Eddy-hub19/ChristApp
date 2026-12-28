@@ -1354,10 +1354,11 @@ html[data-theme="light"] .chatListSection {
   border-color: rgba(170, 205, 240, 0.4);
   background:
     linear-gradient(180deg, rgba(8, 20, 40, 0.42), rgba(8, 20, 40, 0.58)),
-    url("/flock/snow-banner.svg") center / cover no-repeat,
+    url("/flock/snow-banner.webp") center / cover no-repeat,
     var(--v2-glass-bg);
   background-size: cover;
-  background-position: center;
+  /* Правее центра: овечки на картинке справа, на узкой карточке их не должно отрезать. */
+  background-position: 75% center;
 
   .promoTitle,
   .promoText {
@@ -1386,7 +1387,13 @@ html[data-theme="light"] .chatListSection {
 }
 
 :global(html[data-design="v2"]) .promoKingdom {
-  background-position: center 55%;
+  /* Широкая картинка с замком: на узкой карточке держим в кадре замок, на широкой - овечку и замок. */
+  background-position: 65% center;
+
+  @media (min-width: 700px) {
+    background-position: 25% center;
+  }
+
   border-color: rgba(255, 214, 120, 0.55);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),

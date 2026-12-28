@@ -18,6 +18,8 @@ interface St {
   sprintAcc: number;
   playAcc: number;
   deadSent: boolean;
+  /** Скільки з'їдених гравців уже враховано в цьому житті. */
+  kills: number;
 }
 
 /**
@@ -54,7 +56,7 @@ export class QuestTracker {
   private sample(w: FlockWorld, userId: string, connKey: string | null, p: Player, leaving: boolean) {
     let st = this.st.get(userId);
     if (!st) {
-      st = { x: 0, y: 0, hasPos: false, activeUntil: 0, life: p.spawnedAt, lastAt: w.now, aliveMs: 0, sprintAcc: 0, playAcc: 0, deadSent: false };
+      st = { x: 0, y: 0, hasPos: false, activeUntil: 0, life: p.spawnedAt, lastAt: w.now, aliveMs: 0, sprintAcc: 0, playAcc: 0, deadSent: false, kills: p.kills };
       this.st.set(userId, st);
     }
     const dt = Math.max(0, Math.min(w.now - st.lastAt, 5_000));
@@ -68,6 +70,7 @@ export class QuestTracker {
       st.aliveMs = 0;
       st.sprintAcc = 0;
       st.deadSent = false;
+      st.kills = 0;
     }
     if (p.alive && p.cells.length) {
       const cc = w.centroid(p);
@@ -82,6 +85,8 @@ export class QuestTracker {
     const sprintMs = p.qSprintMs;
     p.qFood = 0;
     p.qSprintMs = 0;
+    const eaten = p.kills - st.kills;
+    st.kills = p.kills;
     if (!active) {
       // не рухався: прогресу нема, але вихід і загибель усе одно записують те, що вже накопичено
       const done = leaving || (!p.alive && !st.deadSent);
@@ -91,6 +96,7 @@ export class QuestTracker {
     }
     const ev: QuestEvent[] = [];
     if (food > 0) ev.push({ kind: 'food', n: food, mode: 'add' });
+    if (eaten > 0) ev.push({ kind: 'eat', n: eaten, mode: 'add' });
     st.sprintAcc += sprintMs;
     if (st.sprintAcc >= 1000) {
       const sec = Math.floor(st.sprintAcc / 1000);

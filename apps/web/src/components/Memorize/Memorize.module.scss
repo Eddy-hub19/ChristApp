@@ -247,11 +247,15 @@ $bad: #d4564f;
   left: 0;
   right: 0;
   height: var(--mem-vh);
-  z-index: 2200;
+  /* выше панели выбора в читалке (.modalBackdrop, 9999): сессию открывают прямо из неё */
+  z-index: 10000;
   display: flex;
   align-items: stretch;
   justify-content: center;
-  background: var(--background, #1b1620);
+  /* --background темы полупрозрачный: под ним сплошная подложка, иначе просвечивает панель читалки */
+  background:
+    linear-gradient(var(--background, #1b1620), var(--background, #1b1620)),
+    var(--v2-base, var(--login-card-bg, #1b1620));
   animation: memFade 0.18s ease-out;
 }
 

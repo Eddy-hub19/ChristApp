@@ -32,3 +32,12 @@
 .num {
   min-width: 0;
 }
+
+.trigger {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}

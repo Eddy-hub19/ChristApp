@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import { EmeraldIcon } from "@/components/icons/game";
-import { isLegendarySkin } from "@/lib/rubies";
+import { isLegendarySkin, isPremiumSkin, isSpecialSkin } from "@/lib/rubies";
 import { skinOf } from "../FlockMiniGame/flockSkins";
 import { WINGS } from "./kingdomMap";
 import KingdomSkinPreview from "./kingdomSkins";
@@ -195,21 +195,31 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
             </section>
           ) : null}
 
-          {s.parrotPrice ? (
-            <section className={styles.sec}>
-              <h4>{t("pets")}</h4>
-              <div className={styles.skins}>
-                <button type="button" className={`${styles.skinCard} ${s.parrotOwned && parrotOn ? styles.skinOn : ""}`} disabled={busy || (s.parrotOwned ? !onParrot : s.rubies < s.parrotPrice)} aria-pressed={s.parrotOwned ? parrotOn : undefined} onClick={() => s.parrotOwned ? onParrot?.(!parrotOn) : void run(() => buyKingdomParrot(s.parrotPrice ?? 0), () => onChanged())}>
-                  <ParrotPreview />
-                  <span>{t("parrotName")}</span>
-                  <small>{s.parrotOwned ? (parrotOn ? t("parrotTakeOff") : t("parrotPutOn")) : rubyAmount(s.parrotPrice)}</small>
-                </button>
-              </div>
-              <p className={styles.note}>{t("parrotNote")}</p>
-            </section>
-          ) : null}
-
           <KingdomFunShop s={s} skin={wear} busy={busy} run={run} onChanged={() => onChanged()} price={rubyAmount} />
+
+          <section className={styles.sec}>
+            <h4>{t("skins")}</h4>
+            {s.skins.some((k) => k.upgrade) ? <p className={styles.note}>{t("unlockNote")}</p> : null}
+            <div className={styles.skins}>
+              {/* «Премиум» и «Особенные» скрыты, как и в лобби «Отары»; купленные выбираются в ряду «Твоя овечка». */}
+              {s.skins.filter((k) => !isLegendarySkin(k.id) && !isPremiumSkin(k.id) && !isSpecialSkin(k.id) && !skinOf(k.id).anim).map((k) => {
+                return (
+                  <button
+                    key={k.id}
+                    type="button"
+                    className={`${styles.skinCard} ${wear === k.id ? styles.skinOn : ""}`}
+                    disabled={busy || (!k.owned && s.rubies < k.price)}
+                    onClick={() => (k.owned ? put(k.id) : void run(() => buyKingdomSkin(k.id, k.price), () => put(k.id)))}
+                  >
+                    <KingdomSkinPreview skinId={k.id} size={52} />
+                    <small>
+                      {wear === k.id ? t("worn") : k.owned ? t("wear") : k.upgrade ? <>{t("unlock")} {rubyAmount(k.price)}</> : rubyAmount(k.price)}
+                    </small>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
           {s.ocean?.length ? (
             <section className={`${styles.sec} ${styles.ocean}`}>
@@ -233,28 +243,18 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
             </section>
           ) : null}
 
-          <section className={styles.sec}>
-            <h4>{t("skins")}</h4>
-            {s.skins.some((k) => k.upgrade) ? <p className={styles.note}>{t("unlockNote")}</p> : null}
-            <div className={styles.skins}>
-              {s.skins.filter((k) => !isLegendarySkin(k.id) && !skinOf(k.id).anim).map((k) => {
-                return (
-                  <button
-                    key={k.id}
-                    type="button"
-                    className={`${styles.skinCard} ${wear === k.id ? styles.skinOn : ""}`}
-                    disabled={busy || (!k.owned && s.rubies < k.price)}
-                    onClick={() => (k.owned ? put(k.id) : void run(() => buyKingdomSkin(k.id, k.price), () => put(k.id)))}
-                  >
-                    <KingdomSkinPreview skinId={k.id} size={52} />
-                    <small>
-                      {wear === k.id ? t("worn") : k.owned ? t("wear") : k.upgrade ? <>{t("unlock")} {rubyAmount(k.price)}</> : rubyAmount(k.price)}
-                    </small>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
+          {s.parrotPrice ? (
+            <section className={styles.sec}>
+              <h4>{t("pets")}</h4>
+              <div className={styles.skins}>
+                <button type="button" className={`${styles.skinCard} ${s.parrotOwned && parrotOn ? styles.skinOn : ""}`} disabled={busy || (s.parrotOwned ? !onParrot : s.rubies < s.parrotPrice)} aria-pressed={s.parrotOwned ? parrotOn : undefined} onClick={() => s.parrotOwned ? onParrot?.(!parrotOn) : void run(() => buyKingdomParrot(s.parrotPrice ?? 0), () => onChanged())}>
+                  <ParrotPreview />
+                  <span>{t("parrotName")}</span>
+                  <small>{s.parrotOwned ? (parrotOn ? t("parrotTakeOff") : t("parrotPutOn")) : rubyAmount(s.parrotPrice)}</small>
+                </button>
+              </div>
+            </section>
+          ) : null}
         </div>
       ) : (
         <p className={styles.msg}>{t("loading")}</p>

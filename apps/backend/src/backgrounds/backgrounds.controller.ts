@@ -13,14 +13,14 @@ export class BackgroundsController {
     return { id: u.id, username: u.username };
   }
 
-  /** Смарагди, ціна й доступні фони. */
+  /** Баланси, ціни й доступні фони. */
   @Get()
   state(@Req() req: Request) {
     const u = this.who(req);
     return this.backgrounds.getState(u.id, u.username);
   }
 
-  /** Купити фон за смарагди (повертає оновлений стан). */
+  /** Купити фон за смарагди або рубіни (повертає оновлений стан). */
   @Post(':id/buy')
   buy(@Req() req: Request, @Param('id') id: string) {
     const u = this.who(req);

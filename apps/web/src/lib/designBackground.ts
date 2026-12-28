@@ -1,9 +1,9 @@
 /**
- * Фон приложения в новом дизайне (html[data-design="v2"]): «Хижина под снегом» (по умолчанию), «Сливовый закат», «Ночная синева» или «Пустыня» (серо-песочный).
+ * Фон приложения в новом дизайне (html[data-design="v2"]): «Ночная хижина» (по умолчанию), «Сливовый закат», «Ночная синева» или «Пустыня» (серо-песочный).
  * Выбор хранится в localStorage этого браузера и ставится на <html data-design-bg> до первого paint
  * (DESIGN_BOOTSTRAP_SCRIPT в app/layout.tsx). Стили - styles/designV2.scss.
  */
-export const DESIGN_BACKGROUNDS = ["scene-hut", "plum", "night", "forest", "desert", "aurora"] as const;
+export const DESIGN_BACKGROUNDS = ["scene-cabin", "scene-moonlake", "plum", "night", "forest", "desert", "aurora"] as const;
 /** Иллюстрированные фоны: видит и выбирает только админ (позже - по рекламе). Картинки: public/design-bg, стили: designV2.scss. */
 export const SCENE_BACKGROUNDS = [
   "scene-forest",
@@ -17,13 +17,28 @@ export const SCENE_BACKGROUNDS = [
   "scene-autumn",
   "scene-winter",
 ] as const;
-export type DesignBackgroundId = (typeof DESIGN_BACKGROUNDS)[number] | (typeof SCENE_BACKGROUNDS)[number];
-export const DEFAULT_DESIGN_BACKGROUND: DesignBackgroundId = "scene-hut";
+/** Градиентные фоны за рубины (стили: designV2.scss, $grad-bgs). */
+export const GRADIENT_BACKGROUNDS = [
+  "grad-morning-sky",
+  "grad-peach-dawn",
+  "grad-lavender",
+  "grad-mint",
+  "grad-sea-breeze",
+  "grad-azure",
+  "grad-golden-dawn",
+  "grad-rose-pearl",
+  "grad-amethyst",
+  "grad-twilight",
+  "grad-lagoon",
+  "grad-ruby-sunset",
+] as const;
+export type DesignBackgroundId = (typeof DESIGN_BACKGROUNDS)[number] | (typeof SCENE_BACKGROUNDS)[number] | (typeof GRADIENT_BACKGROUNDS)[number];
+export const DEFAULT_DESIGN_BACKGROUND: DesignBackgroundId = "scene-cabin";
 export const DESIGN_BG_STORAGE_KEY = "christapp:designBg";
 
 export const isDesignBackgroundId = (v: unknown): v is DesignBackgroundId =>
   typeof v === "string" &&
-  ((DESIGN_BACKGROUNDS as readonly string[]).includes(v) || (SCENE_BACKGROUNDS as readonly string[]).includes(v));
+  ((DESIGN_BACKGROUNDS as readonly string[]).includes(v) || (SCENE_BACKGROUNDS as readonly string[]).includes(v) || (GRADIENT_BACKGROUNDS as readonly string[]).includes(v));
 
 export const isSceneBackground = (v: string): boolean => (SCENE_BACKGROUNDS as readonly string[]).includes(v);
 
@@ -58,7 +73,20 @@ export const DESIGN_BG_BASE_COLORS: Record<string, [string, string]> = {
   "scene-mountains": ["#0c2230", "#e6f0f8"],
   "scene-autumn": ["#2a1208", "#f8ebdc"],
   "scene-winter": ["#101c24", "#edf3f7"],
-  "scene-hut": ["#0a1422", "#e6eef5"],
+  "scene-moonlake": ["#0b1424", "#e6eef7"],
+  "scene-cabin": ["#0a1326", "#e6edf8"],
+  "grad-morning-sky": ["#10283d", "#e8f4fd"],
+  "grad-peach-dawn": ["#3a1c28", "#fdeee8"],
+  "grad-lavender": ["#1f1a3c", "#f1edfc"],
+  "grad-mint": ["#0d2e29", "#e8f8f0"],
+  "grad-sea-breeze": ["#08262f", "#e4f7f8"],
+  "grad-azure": ["#0a1b3b", "#e9f0fd"],
+  "grad-golden-dawn": ["#35230c", "#fdf4e0"],
+  "grad-rose-pearl": ["#371527", "#fdecf1"],
+  "grad-amethyst": ["#17133a", "#eeebfc"],
+  "grad-twilight": ["#0b1335", "#efeaf8"],
+  "grad-lagoon": ["#04202c", "#e4f6ef"],
+  "grad-ruby-sunset": ["#1e0a19", "#fcecea"],
 };
 
 /**
@@ -107,7 +135,8 @@ export function setBgBrightness(v: number) {
 export const BG_BLUR_KEY = "christapp:designBgBlur";
 export const BG_BLUR_MIN = 0;
 export const BG_BLUR_MAX = 24;
-export const BG_BLUR_DEFAULT = 0;
+/** ≈30% от максимума, по делению ползунка (шаг 2). Тот же дефолт в DESIGN_BOOTSTRAP_SCRIPT (RootHtml.tsx). */
+export const BG_BLUR_DEFAULT = 8;
 
 export function clampBlur(v: number): number {
   return Math.min(BG_BLUR_MAX, Math.max(BG_BLUR_MIN, Math.round(v)));
@@ -115,8 +144,10 @@ export function clampBlur(v: number): number {
 
 export function getBgBlur(): number {
   try {
-    const n = Number(window.localStorage.getItem(BG_BLUR_KEY));
-    return Number.isFinite(n) ? clampBlur(n) : BG_BLUR_DEFAULT;
+    const stored = window.localStorage.getItem(BG_BLUR_KEY);
+    const n = Number(stored);
+    /* Number(null) === 0: без явной проверки «не выбирали» превращалось бы в «выключено». */
+    return stored !== null && Number.isFinite(n) ? clampBlur(n) : BG_BLUR_DEFAULT;
   } catch {
     return BG_BLUR_DEFAULT;
   }

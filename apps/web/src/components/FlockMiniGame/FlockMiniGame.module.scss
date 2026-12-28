@@ -953,6 +953,12 @@
   justify-content: flex-end;
   gap: 6px;
 }
+.balanceBtn {
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
+}
 .balanceEmerald {
   background: color-mix(in srgb, #1fb572 14%, transparent);
   border-color: color-mix(in srgb, #1fb572 38%, transparent);
@@ -1677,7 +1683,189 @@
     transform: rotate(6deg) translateY(-3px);
   }
 }
+/* Украшения плашки смерти: лучи и свечение за значком, душа овечки, клочки шерсти, цветные плитки, блик на кнопке. */
+.deathCard {
+  overflow-x: hidden;
+  border: 1px solid color-mix(in srgb, #f5b82e 34%, transparent);
+  box-shadow:
+    0 0 40px -12px color-mix(in srgb, #e5484d 60%, transparent),
+    0 24px 50px -28px rgba(0, 0, 0, 0.6);
+
+  > :not(.deathWool) {
+    position: relative;
+    z-index: 1;
+  }
+
+  h2 {
+    font-size: 30px;
+    font-weight: 900;
+    background: linear-gradient(180deg, #fff6dc, #f5b82e);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.35));
+  }
+
+  .summary div {
+    border: 1px solid color-mix(in srgb, var(--stat) 45%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--stat) 22%, transparent), color-mix(in srgb, var(--stat) 6%, transparent));
+  }
+  .summary div:nth-child(1) {
+    --stat: #5ad17a;
+  }
+  .summary div:nth-child(2) {
+    --stat: #5aa9ff;
+  }
+  .summary div:nth-child(3) {
+    --stat: #ff7a7f;
+  }
+
+  .primary {
+    position: relative;
+    overflow: hidden;
+    animation: deathCta 1.8s 1s ease-in-out infinite;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.65) 50%, transparent 70%);
+      transform: translateX(-120%);
+      animation: deathShine 2.6s 1.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+  }
+}
+
+/* Светлая тема: золотой градиент на светлом фоне не читается. */
+:global(html[data-theme="light"]) .deathCard h2 {
+  background-image: linear-gradient(180deg, #a8660a, #7a3f05);
+  filter: none;
+}
+
+.deathHero {
+  isolation: isolate;
+  width: 92px;
+  height: 92px;
+  margin-top: 4px;
+  background: radial-gradient(circle, color-mix(in srgb, #e5484d 38%, transparent), color-mix(in srgb, var(--foreground) 8%, transparent) 70%);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, #f5b82e 55%, transparent),
+    0 0 26px -4px color-mix(in srgb, #e5484d 70%, transparent);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -38px;
+    z-index: -1;
+    border-radius: 50%;
+    background: repeating-conic-gradient(color-mix(in srgb, #f5b82e 30%, transparent) 0 9deg, transparent 9deg 30deg);
+    -webkit-mask-image: radial-gradient(circle, #000 35%, transparent 70%);
+    mask-image: radial-gradient(circle, #000 35%, transparent 70%);
+    animation: deathSpin 14s linear infinite;
+  }
+}
+
+.deathGhost {
+  position: absolute;
+  right: -20px;
+  bottom: 14px;
+  font-size: 28px;
+  opacity: 0;
+  filter: grayscale(1) brightness(1.7) drop-shadow(0 0 8px #bfe0ff);
+  animation: deathSoul 3.2s 0.6s ease-in infinite;
+}
+
+.deathWool {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+
+  i {
+    position: absolute;
+    top: -16px;
+    width: 12px;
+    height: 10px;
+    border-radius: 50%;
+    background: #f7f3ea;
+    box-shadow:
+      7px 2px 0 -1px #f7f3ea,
+      3px -4px 0 -1px #f7f3ea;
+    opacity: 0;
+    animation: deathWool 3.4s linear infinite;
+  }
+  @for $n from 1 through 8 {
+    i:nth-child(#{$n}) {
+      left: #{($n - 1) * 12 + 5}%;
+      animation-delay: #{($n * 7) % 11 * 0.3}s;
+      animation-duration: #{3 + ($n % 3) * 0.7}s;
+    }
+  }
+}
+
+.statIcon {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 18px;
+}
+
+@keyframes deathSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes deathSoul {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.7);
+  }
+  25% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(14px, -62px) scale(1.1) rotate(14deg);
+  }
+}
+@keyframes deathWool {
+  0% {
+    opacity: 0;
+    transform: translateY(0) rotate(0);
+  }
+  15% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(18px, 300px) rotate(220deg);
+  }
+}
+@keyframes deathCta {
+  50% {
+    box-shadow: 0 0 22px 0 color-mix(in srgb, #f5b82e 75%, transparent);
+  }
+}
+@keyframes deathShine {
+  40%,
+  100% {
+    transform: translateX(120%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .deathWool,
+  .deathGhost {
+    display: none;
+  }
+  .deathHero::before,
+  .deathCard .primary,
+  .deathCard .primary::after {
+    animation: none;
+  }
+  .deathCard .primary::after {
+    display: none;
+  }
   .deathCard,
   .deathCard h2,
   .deathCard .sub,

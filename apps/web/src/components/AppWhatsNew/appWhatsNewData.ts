@@ -230,6 +230,22 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "gear", ua: "Режим тестувальника", ru: "Режим тестировщика", en: "Tester mode" },
     ],
   },
+  {
+    version: 29,
+    date: "2026-12-28",
+    items: [
+      { icon: "house", ua: "Нові фони: «Нічна хатинка» та «Місячне озеро»", ru: "Новые фоны: «Ночная хижина» и «Лунное озеро»", en: "New backgrounds: Night Cabin and Moonlit Lake" },
+      { icon: "sparkle", ua: "Матове скло в профілі", ru: "Матовое стекло в профиле", en: "Frosted glass in Profile" },
+      { icon: "list", ua: "Налаштування згортаються", ru: "Настройки сворачиваются", en: "Collapsible settings" },
+      { icon: "ticks", ua: "Вкладка «Вивчення» в Біблії", ru: "Вкладка «Изучение» в Библии", en: "Study tab in the Bible" },
+      { icon: "linkplay", ua: "Біблійні ігри прямо в Біблії", ru: "Библейские игры прямо в Библии", en: "Bible games inside the Bible" },
+      { icon: "target", ua: "Нові питання вікторини", ru: "Новые вопросы викторины", en: "New quiz questions" },
+      { icon: "palette", ua: "Оновлене лобі Отари", ru: "Обновлённое лобби Отары", en: "Redesigned Flock lobby" },
+      { icon: "medal", ua: "Нові завдання дня", ru: "Новые задания дня", en: "New daily quests" },
+      { icon: "crystal", ua: "Магазин (скоро)", ru: "Магазин (скоро)", en: "Shop (coming soon)" },
+      { icon: "castle", ua: "Нове «Як грати» в Королівстві", ru: "Новое «Как играть» в Королевстве", en: "New Kingdom how-to-play" },
+    ],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */

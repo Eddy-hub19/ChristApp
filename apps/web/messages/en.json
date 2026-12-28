@@ -240,12 +240,6 @@
     "itemGame": "Invites to the Flock game",
     "yes": "Yes, turn on"
   },
-  "hutOffer": {
-    "title": "New default background",
-    "text": "“Snowy cabin” is a cozy winter background. Set it for yourself?",
-    "apply": "Set it",
-    "keep": "Keep mine"
-  },
   "snow": {
     "title": "Snow",
     "on": "On",
@@ -264,9 +258,24 @@
     "notEnough": "Not enough emeralds: {missing} more",
     "buyFailed": "Could not buy, please try again",
     "scenesTitle": "Special backgrounds",
-    "title": "App background",
+    "title": "Background",
     "hint": "Only you see it; it is saved in this browser.",
+    "gradientsTitle": "Gradients",
+    "buyTextRubies": "“{name}” for {price} rubies",
+    "notEnoughRubies": "Not enough rubies: {missing}",
     "items": {
+      "grad-morning-sky": "Morning sky",
+      "grad-peach-dawn": "Peach dawn",
+      "grad-lavender": "Lavender cloud",
+      "grad-mint": "Mint fresh",
+      "grad-sea-breeze": "Sea breeze",
+      "grad-azure": "Azure",
+      "grad-golden-dawn": "Golden dawn",
+      "grad-rose-pearl": "Rose pearl",
+      "grad-amethyst": "Amethyst",
+      "grad-twilight": "Twilight",
+      "grad-lagoon": "Turquoise lagoon",
+      "grad-ruby-sunset": "Ruby sunset",
       "plum": "Plum sunset",
       "night": "Midnight blue",
       "forest": "Forest green",
@@ -282,7 +291,7 @@
       "scene-mountains": "Mountains",
       "scene-autumn": "Autumn forest",
       "scene-winter": "Winter forest",
-      "scene-hut": "Snowy cabin"
+      "scene-cabin": "Night cabin", "scene-moonlake": "Moonlit lake"
     }
   },
   "chatBackground": {
@@ -469,7 +478,8 @@
         "ARENA_COLISEUM": "Tiger defeated on the Colosseum",
         "ARENA_COLISEUM_SKIN": "Skin or reward for Colosseum wins",
         "FRIEND_GIFT_SENT": "Ruby gift to a friend",
-        "FRIEND_GIFT_RECEIVED": "Ruby gift from a friend"
+        "FRIEND_GIFT_RECEIVED": "Ruby gift from a friend",
+        "BACKGROUND_PURCHASE": "Background purchase"
       },
       "notes": {
         "adminGrant": "Granted by an admin",
@@ -700,10 +710,12 @@
       "defaultText": "Winter maps are open in Flock: “Snow Village” and “Winter Frost”. Come and play! ❄️🐑"
     },
     "promoCards": {
+      "top": "Kingdom picture",
+      "banner": {"day": "Day", "night": "Night", "none": "Default"},
       "title": "Cards above the chat list",
       "hint": "Choose what appears on the left and right. A single selected card stays visible. Multiple cards rotate every 30 minutes.",
       "left": "Left (games)",
-      "right": "Right (sections)",
+      "right": "Right",
       "snow": "Flock: snow map",
       "error": "Failed to save",
       "loading": "Loading settings…",
@@ -791,6 +803,8 @@
     "menuQuick": "Quick settings",
     "menuEdit": "Edit profile",
     "menuEditHint": "Nickname and @username",
+    "settingsMain": "General",
+    "settingsOther": "Other",
     "menuNotifications": "Notifications",
     "menuClearCache": "Clear cache",
     "menuClearCacheHint": "If something looks off: data will be re-downloaded",
@@ -2108,12 +2122,12 @@
       "3": "Yellow sheep",
       "4": "Mint sheep",
       "5": "Lavender sheep",
-      "6": "Lamb",
-      "7": "Ram",
+      "6": "Red sheep",
+      "7": "Black sheep",
       "8": "Gray wolf",
       "9": "Black wolf",
-      "10": "Sheepdog",
-      "11": "Ginger sheep",
+      "10": "Brown sheep",
+      "11": "Orange sheep",
       "12": "Flower wreath sheep",
       "13": "Bell ram",
       "14": "Cloud lamb",
@@ -2416,6 +2430,7 @@
       "questsFold": "Collapse quests",
       "statBest": "Best",
       "statTop1": "Top 1",
+      "records": "Records and stats",
       "statsToggle": "Show or hide stats",
       "legendaryShort": "Legend.",
       "festiveShort": "Festive",
@@ -2466,6 +2481,18 @@
         "achievement_not_done": "Achievement not complete yet"
       },
       "items": {
+        "food_s": {"title": "Eat {n} food", "short": "Eat food"},
+        "food_l": {"title": "Eat {n} food", "short": "Eat lots of food"},
+        "sprint_s": {"title": "Sprint: {n} s", "short": "Use sprint"},
+        "sprint_l": {"title": "Sprint: {n} s", "short": "Sprint a lot"},
+        "alive_s": {"title": "Survive {min} min", "short": "Survive"},
+        "mass_s": {"title": "Reach mass {n}", "short": "Gain mass"},
+        "mass_m": {"title": "Reach mass {n}", "short": "Gain big mass"},
+        "play": {"title": "Play {min} min today", "short": "Play"},
+        "eat_one": {"title": "Eat another sheep", "short": "Eat a sheep"},
+        "eat_few": {"title": "Sheep eaten: {n}", "short": "Eat sheep"},
+        "eat_many": {"title": "Sheep eaten: {n}", "short": "Eat many sheep"},
+        "castles_win": {"title": "Win in “Castles”: {n}", "short": "Win in “Castles”"},
         "food": {
           "title": "Eat {n} food",
           "short": "Eat food"
@@ -2753,6 +2780,14 @@
     "alreadySavedTag": "Already saved",
     "actionAlreadySaved": "Already saved",
     "background": "Background",
+    "tabStudy": "Study",
+    "studyTitle": "Choose a section",
+    "studyMemorize": "Verse memorization",
+    "studyMemorizeText": "Learn the verses you picked and highlighted",
+    "studyQuiz": "Knowledge check",
+    "studyQuizText": "A 10-question Bible quiz",
+    "studyGames": "Bible games",
+    "studyGamesText": "Interactive activities",
     "tabMemorize": "Memorize",
     "actionMemorize": "Memorize"
   },
@@ -3657,22 +3692,29 @@
     },
     "guide": {
       "title": "How to play",
-      "purpose": "Build a kingdom and protect your flock from wolves. Complete the current subchapter’s goals to unlock new lands and buildings.",
+      "purpose": "Build a kingdom and keep your sheep safe from wolves. Complete goals to unlock new lands.",
+      "phone": "Phone",
+      "pc": "Computer",
+      "ok": "Got it, let’s play!",
       "move": {
         "title": "Move around",
-        "text": "On mobile, touch and drag on the game field to use the joystick. On a computer, use WASD or the arrow keys."
+        "text": "Walk through your kingdom and go up to what you need.",
+        "phone": "drag your finger",
+        "pc": "WASD or arrows"
       },
       "build": {
         "title": "Build your first house",
-        "text": "Walk up to a tree to gather wood automatically. Carry it to the first house site to deliver it."
+        "text": "Stand by a tree and wood is gathered automatically. Carry it to the house site."
       },
       "defend": {
-        "title": "Protect your flock",
-        "text": "When a wolf approaches, tap the sword button or press Space. Later, build towers and recruit guards."
+        "title": "Protect the sheep",
+        "text": "Spot a wolf? Chase it off with your sword. Towers and guards will help later.",
+        "phone": "sword button",
+        "pc": "Space"
       },
       "coop": {
-        "title": "Play solo or with a friend",
-        "text": "Choose a mode when you create a kingdom. To play together, send your friend an invitation or the kingdom code."
+        "title": "Bring a friend",
+        "text": "Play solo or together: send your friend an invite or the kingdom code."
       }
     },
     "cart": {
@@ -6469,18 +6511,9 @@
       "parrotWith": "With you",
       "parrotTakeOff": "Take off",
       "parrotPutOn": "Call back",
-      "parrotNote": "Flies beside you and hints at your task. Tap it to ask. It doesn't affect the game.",
       "ocean": "Ocean Legends",
-      "funAccessories": "Accessories",
-      "funDecor": "Decorations",
-      "funFun": "Entertainment",
-      "funMusic": "Musical instruments",
-      "funCarpetName": "Flying carpet",
-      "funCarpetNote": "For two only: 2 seats, {fly}s flight at twice the walking speed, {cd}s recovery. Only the owner needs a subscription.",
-      "funCarpetLocked": "Needs Premium",
-      "funCarpetUse": "Called from the Camp menu",
       "funOwned": "Owned",
-      "funPreview": "Your outfit",
+      "funNew": "New",
       "funTakeOff": "Take off",
       "funNames": {"scarf": "Red scarf", "glasses": "Glasses", "cape": "Traveller's cape", "patch": "Pirate eye patch", "swing": "Swing", "dance": "Dance", "guitar": "Guitar", "flute": "Flute"},
       "funDesc": {"scarf": "Flutters as you walk", "glasses": "Round glasses", "cape": "Waves in the wind", "patch": "Over one eye", "swing": "Blueprint: build from the Camp menu for wood", "dance": "Camp menu", "guitar": "Calm tunes, play as a duo", "flute": "Joins the guitar in time"},
@@ -6947,6 +6980,46 @@
       "rate_limited": "Too many attempts, please wait a minute",
       "network": "No connection, please try again",
       "unknown": "Couldn't redeem the promo code, please try later"
+    }
+  },
+  "currencyShop": {
+    "title": "Shop",
+    "close": "Close",
+    "buy": "Buy",
+    "soon": "Soon",
+    "popular": "Popular",
+    "best": "Best value",
+    "extra": "+{n} free",
+    "tabs": {
+      "rubies": "Rubies",
+      "emeralds": "Emeralds",
+      "bonuses": "Bonuses"
+    },
+    "bonuses": {
+      "starter": {
+        "name": "Starter pack",
+        "text": "Rubies, emeralds and a free skin"
+      },
+      "vip": {
+        "name": "VIP for a month",
+        "text": "VIP badge and special perks"
+      },
+      "double": {
+        "name": "Double rubies",
+        "text": "Twice the rewards for 3 days"
+      },
+      "secondChance": {
+        "name": "Second chance",
+        "text": "Keep playing without losing mass"
+      },
+      "quest": {
+        "name": "Extra quest",
+        "text": "One more daily quest with a reward"
+      },
+      "skins": {
+        "name": "Skin bundle",
+        "text": "Several skins at once, cheaper"
+      }
     }
   }
 }

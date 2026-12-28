@@ -8,6 +8,7 @@ import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallba
 import dynamic from "next/dynamic";
 import GoogleSettingsRow from "@/components/GoogleSettings/GoogleSettingsRow";
 import OnboardingSettingsRow from "@/components/Onboarding/OnboardingSettingsRow";
+import CollapsibleGroup from "@/components/CollapsibleGroup/CollapsibleGroup";
 import AnalyticsSettingsRow from "@/components/AnalyticsSettings/AnalyticsSettingsRow";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import { APP_STREAK_CHANGED_EVENT, getAppStreak, hasVisitedToday } from "@/lib/appStreak";
@@ -77,6 +78,8 @@ const PushNotificationCenter = dynamic(() => import("@/components/PushNotificati
 const ChatBackgroundSettings = dynamic(() => import("@/components/ChatPrefs/ChatBackgroundSettings"), { ssr: false });
 const FontSettings = dynamic(() => import("@/components/ChatPrefs/FontSettings"), { ssr: false });
 const OnboardingSettings = dynamic(() => import("@/components/Onboarding/OnboardingSettings"), { ssr: false });
+
+const groupClassNames = { group: styles.settingsGroup, toggle: styles.groupToggle, body: styles.groupBody };
 
 export default function ProfilePage() {
   const t = useTranslations("profile");
@@ -795,7 +798,7 @@ export default function ProfilePage() {
               </header>
               <div className={styles.settingsModalBody}>
                 <div className={styles.settingsModalInner}>
-                  <section className={styles.settingsGroup}>
+                  <CollapsibleGroup title={t("settingsMain")} storageKey="christapp:settingsMainCollapsed" classNames={groupClassNames}>
                     <ProfileEditRow
                       onOpen={() => {
                         closeSettingsMenu();
@@ -812,9 +815,9 @@ export default function ProfilePage() {
                     <AnalyticsSettingsRow />
                     <PromoRedeemRow onOpen={() => setPromoOpen(true)} />
                     <OnboardingSettingsRow onOpen={() => setHowOpen(true)} />
-                  </section>
+                  </CollapsibleGroup>
 
-                  <section className={styles.settingsGroup}>
+                  <CollapsibleGroup title={t("settingsOther")} storageKey="christapp:settingsOtherCollapsed" classNames={groupClassNames}>
                     <button type="button" className={styles.menuItem} onClick={openNotificationsFromMenu}>
                       <span>{t("menuNotifications")}</span>
                       <span className={styles.menuHint}>{pushHint}</span>
@@ -826,7 +829,7 @@ export default function ProfilePage() {
                     <button type="button" className={`${styles.menuItem} ${styles.menuItemDanger}`} onClick={handleLogoutFromMenu}>
                       <span>{t("menuLogout")}</span>
                     </button>
-                  </section>
+                  </CollapsibleGroup>
 
                   <section className={styles.settingsGroup} aria-label={t("supportTitle")}>
                     <a className={styles.supportLink} href="https://t.me/EEddy25" target="_blank" rel="noopener noreferrer">

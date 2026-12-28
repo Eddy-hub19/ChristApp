@@ -4,11 +4,18 @@
  */
 @mixin ob-card {
   --ob-card-alpha: 0.96;
-  --ob-card-base: #2a2230;
-  background: color-mix(in srgb, var(--ob-card-base) calc(var(--ob-card-alpha) * 100%), transparent);
+  /* В тон фону приложения (--tint-*, styles/designV2.scss); без нового дизайна - прежний сливовый. */
+  --ob-card-base: var(--tint-from, #2a2230);
+  --ob-card-base-end: var(--tint-to, #2a2230);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--ob-card-base) calc(var(--ob-card-alpha) * 100%), transparent),
+    color-mix(in srgb, var(--ob-card-base-end) calc(var(--ob-card-alpha) * 100%), transparent)
+  );
   color: var(--foreground, #fff);
 
   :global(html[data-theme="light"]) & {
-    --ob-card-base: #fbf3ea;
+    --ob-card-base: color-mix(in srgb, var(--tint-from, #b08a60) 14%, #fff);
+    --ob-card-base-end: color-mix(in srgb, var(--tint-from, #b08a60) 6%, #fff);
   }
 }

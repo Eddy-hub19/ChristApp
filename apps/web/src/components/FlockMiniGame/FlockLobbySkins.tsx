@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { useTranslations } from "next-intl";
 import { Check, ChevronRight, X } from "lucide-react";
 import SkinPreview from "./FlockSkinPreview";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import styles from "./FlockLobby.module.scss";
 
 export type SkinTabKey = "regular" | "special" | "festive" | "premium" | "legendary";
@@ -55,6 +56,8 @@ export default function FlockLobbySkins(p: Props) {
   const [tab, setTab] = useState<SkinTabKey>(() => tabOf(shownSkin));
   const [allOpen, setAllOpen] = useState(false);
   const railRef = useRef<HTMLDivElement | null>(null);
+  /* На ПК овечка крупнее: рисуем сразу в этом размере, растянутый холст был бы мутным. */
+  const desktop = useMediaQuery("(min-width: 1000px)");
   const active = tabs.find((x) => x.key === tab) ?? tabs[0];
 
   useEffect(() => {
@@ -77,7 +80,7 @@ export default function FlockLobbySkins(p: Props) {
     <>
       <section className={styles.showcase} aria-label={t("lobby.selected")}>
         <div className={styles.showcasePreview}>
-          <SkinPreview skinId={shownSkin} artifactId={artifact} size={84} />
+          <SkinPreview skinId={shownSkin} artifactId={artifact} size={desktop ? 160 : 84} />
         </div>
         <div className={styles.showcaseInfo}>
           <div className={styles.showcaseTop}>
@@ -167,6 +170,8 @@ function SkinTabs({ tabs, tab, onTab, isOwned }: { tabs: Props["tabs"]; tab: Ski
 function SkinsSheet({ tabs, initialTab, onClose, isOwned, isLocked, isSoon, priceNode, renderTile, perks, buyBlock, onPeek, onSelect, skinName, currentSkin, previewSkin, artifact, tabHint }: Props & { initialTab: SkinTabKey; onClose: () => void }) {
   const t = useTranslations("flock");
   const [focus, setFocus] = useState<number>(previewSkin ?? currentSkin);
+  const wide = useMediaQuery("(min-width: 800px)");
+  const tall = useMediaQuery("(min-height: 601px)");
   const sectionRefs = useRef<Partial<Record<SkinTabKey, HTMLElement | null>>>({});
 
   // Открыли шторку из вкладки: сразу прокручиваем к её секции (сами секции идут подряд, вкладок нет).
@@ -196,80 +201,82 @@ function SkinsSheet({ tabs, initialTab, onClose, isOwned, isLocked, isSoon, pric
   const perkNode = perks(focus);
 
   return (
-    <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={t("lobby.allTitle")} data-testid="flock-all-skins">
-      <header className={styles.sheetHead}>
-        <h2 className={styles.sheetTitle}>{t("lobby.allTitle")}</h2>
-        <button type="button" className={styles.sheetClose} onClick={onClose} aria-label={t("lobby.closeAll")} autoFocus>
-          <X size={20} aria-hidden />
-        </button>
-      </header>
-      <div className={styles.sheetPreview}>
-        <div className={styles.miniPreview}>
-          <div className={styles.miniArt}>
-            <SkinPreview skinId={focus} artifactId={artifact} size={52} />
-          </div>
-          <div className={styles.miniInfo}>
-            <strong className={styles.miniName}>{skinName(focus)}</strong>
-            <span className={styles.miniMeta}>
-              {locked ? soon ? t("rubies.soon") : <span className={styles.priceLine}>{priceNode(focus)}</span> : isCurrent ? <span className={styles.ownedLine}>{t("lobby.current")}</span> : isOwnedPaid(focus, tabs, isOwned) ? <span className={styles.ownedLine}>{t("lobby.owned")}</span> : null}
-            </span>
-            {perkNode}
-          </div>
-          <div className={styles.miniAction}>
-            {locked ? (
-              soon ? (
-                <button type="button" className={styles.miniBtn} disabled>
-                  {t("rubies.soon")}
+    <div className={styles.sheetWrap} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={t("lobby.allTitle")} data-testid="flock-all-skins">
+        <header className={styles.sheetHead}>
+          <h2 className={styles.sheetTitle}>{t("lobby.allTitle")}</h2>
+          <button type="button" className={styles.sheetClose} onClick={onClose} aria-label={t("lobby.closeAll")} autoFocus>
+            <X size={20} aria-hidden />
+          </button>
+        </header>
+        <div className={styles.sheetPreview}>
+          <div className={styles.miniPreview}>
+            <div className={styles.miniArt}>
+              <SkinPreview skinId={focus} artifactId={artifact} size={wide && tall ? 160 : wide ? 72 : 52} />
+            </div>
+            <div className={styles.miniInfo}>
+              <strong className={styles.miniName}>{skinName(focus)}</strong>
+              <span className={styles.miniMeta}>
+                {locked ? soon ? t("rubies.soon") : <span className={styles.priceLine}>{priceNode(focus)}</span> : isCurrent ? <span className={styles.ownedLine}>{t("lobby.current")}</span> : isOwnedPaid(focus, tabs, isOwned) ? <span className={styles.ownedLine}>{t("lobby.owned")}</span> : null}
+              </span>
+              {perkNode}
+            </div>
+            <div className={styles.miniAction}>
+              {locked ? (
+                soon ? (
+                  <button type="button" className={styles.miniBtn} disabled>
+                    {t("rubies.soon")}
+                  </button>
+                ) : previewSkin === focus ? null : (
+                  <button type="button" className={styles.miniBtn} onClick={() => onPeek(focus)}>
+                    {t("lobby.buy")}
+                  </button>
+                )
+              ) : (
+                <button type="button" className={styles.miniBtn} disabled={isCurrent} onClick={() => onSelect(focus)}>
+                  {isCurrent ? t("lobby.current") : t("lobby.choose")}
                 </button>
-              ) : previewSkin === focus ? null : (
-                <button type="button" className={styles.miniBtn} onClick={() => onPeek(focus)}>
-                  {t("lobby.buy")}
-                </button>
-              )
-            ) : (
-              <button type="button" className={styles.miniBtn} disabled={isCurrent} onClick={() => onSelect(focus)}>
-                {isCurrent ? t("lobby.current") : t("lobby.choose")}
-              </button>
-            )}
+              )}
+            </div>
+            {locked && !soon && previewSkin === focus ? <div className={styles.miniBuy}>{buyBlock(focus)}</div> : null}
           </div>
-          {locked && !soon && previewSkin === focus ? <div className={styles.miniBuy}>{buyBlock(focus)}</div> : null}
         </div>
-      </div>
-      <div className={styles.sheetScroll}>
-        <div className={styles.sheetCard}>
-        {tabs.map((x) => {
-          const have = x.ids.filter(isOwned).length;
-          return (
-            <section
-              key={x.key}
-              ref={(el) => {
-                sectionRefs.current[x.key] = el;
-              }}
-              className={`${styles.sheetSection} ${styles[`sheetKind_${x.key}`]}`}
-              aria-label={labelOf(t, x.key)}
-            >
-              <div className={styles.sheetSectionHead}>
-                <h3 className={styles.sheetSectionTitle}>{labelOf(t, x.key)}</h3>
-                {x.key !== "regular" ? (
-                  <span className={styles.sheetSectionCount} aria-label={t("lobby.ownedAria", { have, total: x.ids.length })}>
-                    {have}/{x.ids.length}
-                  </span>
-                ) : null}
-              </div>
-              {tabHint?.(x.key)}
-              <div className={styles.allGrid} role="radiogroup" aria-label={labelOf(t, x.key)}>
-                {x.ids.map((id) => renderTile(id, { focused: focus === id, onPick: () => pick(id) }))}
-              </div>
-            </section>
-          );
-        })}
+        <div className={styles.sheetScroll}>
+          <div className={styles.sheetCard}>
+          {tabs.map((x) => {
+            const have = x.ids.filter(isOwned).length;
+            return (
+              <section
+                key={x.key}
+                ref={(el) => {
+                  sectionRefs.current[x.key] = el;
+                }}
+                className={`${styles.sheetSection} ${styles[`sheetKind_${x.key}`]}`}
+                aria-label={labelOf(t, x.key)}
+              >
+                <div className={styles.sheetSectionHead}>
+                  <h3 className={styles.sheetSectionTitle}>{labelOf(t, x.key)}</h3>
+                  {x.key !== "regular" ? (
+                    <span className={styles.sheetSectionCount} aria-label={t("lobby.ownedAria", { have, total: x.ids.length })}>
+                      {have}/{x.ids.length}
+                    </span>
+                  ) : null}
+                </div>
+                {tabHint?.(x.key)}
+                <div className={styles.allGrid} role="radiogroup" aria-label={labelOf(t, x.key)}>
+                  {x.ids.map((id) => renderTile(id, { focused: focus === id, onPick: () => pick(id) }))}
+                </div>
+              </section>
+            );
+          })}
+          </div>
         </div>
+        <footer className={styles.sheetFoot}>
+          <button type="button" className={styles.done} onClick={onClose}>
+            {t("lobby.done")}
+          </button>
+        </footer>
       </div>
-      <footer className={styles.sheetFoot}>
-        <button type="button" className={styles.done} onClick={onClose}>
-          {t("lobby.done")}
-        </button>
-      </footer>
     </div>
   );
 }

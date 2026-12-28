@@ -1,0 +1,20 @@
+/*
+ * Матовое стекло для общих контейнеров (вложенным элементам не нужно). Цвета - переменные --glass-* из globals.scss.
+ * Без поддержки backdrop-filter подложка почти непрозрачная. Радиус блюра - SCSS-переменная, а не CSS:
+ * старые Safari не понимают var() внутри -webkit-backdrop-filter.
+ */
+$glass-filter: blur(20px) saturate(110%);
+$glass-radius: 16px;
+
+@mixin frosted-glass {
+  border: 1px solid var(--glass-border);
+  border-radius: $glass-radius;
+  background: var(--glass-bg-solid);
+  box-shadow: var(--glass-shadow);
+
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: $glass-filter;
+    backdrop-filter: $glass-filter;
+  }
+}

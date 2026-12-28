@@ -310,6 +310,17 @@
 }
 :global(html[data-design="v2"]) .row + .row,
 :global(html[data-design="v2"]) .row + div {
-  border-top: 1px solid rgba(255, 214, 170, 0.14);
+  border-top: 1px solid var(--glass-divider);
   border-radius: 0;
+}
+
+/* Телефон: строки настроек мельче. Стоит в конце, чтобы перебить размеры нового дизайна выше. */
+@media (max-width: 600px) {
+  :global(html[data-design="v2"]) .rowTitle,
+  .rowTitle {
+    font-size: 13px;
+  }
+  .current {
+    font-size: 11px;
+  }
 }

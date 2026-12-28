@@ -1,4 +1,4 @@
-/** Промо-плашки над списком чатов. Слева - игры, справа - разделы приложения; админ выбирает, что крутится, а карточка меняется каждые 30 минут. */
+/** Промо-плашки над списком чатов. Слева - игры, справа - разделы приложения и те же игры; админ выбирает, что крутится, а карточка меняется каждые 30 минут. */
 export type PromoLeftId = "kingdom" | "snow";
 export type PromoRightId = "cinema" | "bible" | "memorize" | "music";
 
@@ -15,7 +15,7 @@ export interface PromoPoster {
 
 export const PROMO_POSTERS: readonly PromoPoster[] = [
   { id: "kingdom", href: "/games/kingdom", titleKey: "kingdomTitle", textKey: "kingdomText", banner: "/flock/kingdom-card.webp" },
-  { id: "snow", href: "/games/flock", titleKey: "flockTitle", textKey: "mapSnow", banner: "/flock/snow-banner.svg" },
+  { id: "snow", href: "/games/flock", titleKey: "flockTitle", textKey: "mapSnow", banner: "/flock/snow-banner.webp" },
 ];
 
 export interface PromoSection {
@@ -33,12 +33,22 @@ export const PROMO_SECTIONS: readonly PromoSection[] = [
   { id: "music", href: "/music", titleKey: "musicTitle", textKey: "musicText", banner: "/promo/christmas/music.webp" },
 ];
 
+/** Правая сторона: разделы приложения и все игровые карточки левой. */
+export const PROMO_RIGHT_CARDS = [...PROMO_SECTIONS, ...PROMO_POSTERS] as const;
+
+/** Картинки для карточки королевства. Какую показывать (none - обычную обложку), выбирает админ. */
+export const PROMO_BANNERS = [
+  { id: "day", banner: "/promo/banner-day.webp", width: 1200, height: 309 },
+  { id: "night", banner: "/promo/banner-night.webp", width: 1200, height: 395 },
+] as const;
+
 export interface PromoCardsConfig {
   left: string[];
   right: string[];
+  top: string;
 }
 
-export const PROMO_DEFAULT: PromoCardsConfig = { left: ["kingdom", "snow"], right: ["cinema"] };
+export const PROMO_DEFAULT: PromoCardsConfig = { left: ["kingdom", "snow"], right: ["cinema"], top: "day" };
 
 export const PROMO_ROTATE_MS = 30 * 60_000;
 
