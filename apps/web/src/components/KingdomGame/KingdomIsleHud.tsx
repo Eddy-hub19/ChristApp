@@ -24,7 +24,7 @@ export default function KingdomIsleHud({ info, story, parrot, onParrot, onTask }
                   <b>{t("storm.water", { n: storm.flood })}</b>
                 </div>
                 {storm.tasks.length ? (
-                  <div className={styles.tasks}>
+                  <div className={styles.tasks} data-pad-ctx>
                     {storm.tasks.map((task) => (
                       <button key={task.id} type="button" disabled={!task.near} onPointerDown={(e) => { e.stopPropagation(); onTask(task.id); }}>
                         <b>{t(`storm.task.${STORM_KINDS[task.kind]}`)}</b>

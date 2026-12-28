@@ -11,7 +11,8 @@ import { hushParrot } from "./kingdomParrotVoice";
 import type { SoundSettings, VoiceSettings } from "./kingdomSound";
 import s from "./KingdomSettings.module.scss";
 
-type Tab = "sound" | "game" | "control" | "test";
+export type SettingsTab = "sound" | "game" | "control" | "test";
+type Tab = SettingsTab;
 
 interface Props {
   mix: SoundSettings;
@@ -34,6 +35,7 @@ interface Props {
   onTestLobby: () => void;
   onBugs: () => void;
   bugUnread: number;
+  initialTab?: Tab;
 }
 
 function Switch({ label, on, disabled, onClick }: { label: string; on: boolean; disabled?: boolean; onClick: () => void }) {
@@ -48,7 +50,7 @@ function Switch({ label, on, disabled, onClick }: { label: string; on: boolean; 
 
 export default function KingdomLobbySettings(p: Props) {
   const t = useTranslations("kingdom");
-  const [tab, setTab] = useState<Tab>("sound");
+  const [tab, setTab] = useState<Tab>(p.initialTab ?? "sound");
   const [parrot, setParrot] = useState(false);
   const active: Tab = tab === "test" && !p.canTest ? "sound" : tab;
   // голос попугая показываем только его владельцу

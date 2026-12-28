@@ -105,7 +105,7 @@ export default function PadSettings() {
       if (run.at + 1 < run.steps.length) setRun({ steps: run.steps, at: run.at + 1 });
       else {
         // без «подтвердить», «назад» и настроек из игры не выйти: пропущенные берём из прежней раскладки
-        for (const key of ["confirm", "back", "menu"] as const) d.profile.buttons[key] ??= d.base.buttons[key];
+        for (const key of ["confirm", "back", "menu", "radial"] as const) d.profile.buttons[key] ??= d.base.buttons[key];
         const got = Object.values(d.profile.axes).some(Boolean) || Object.keys(d.profile.buttons).length > 3;
         if (status.id && got) saveProfile(status.id, d.profile);
         setRun(null);
@@ -172,6 +172,26 @@ export default function PadSettings() {
       ) : null}
       <Switch label={t("invertX")} on={prefs.invertX} onClick={() => setPadPrefs({ invertX: !prefs.invertX })} />
       <Switch label={t("invertY")} on={prefs.invertY} onClick={() => setPadPrefs({ invertY: !prefs.invertY })} />
+      <label className={s.field}>
+        <span>{t("consoleMode")}</span>
+        <select value={prefs.consoleMode} onChange={(e) => setPadPrefs({ consoleMode: e.target.value as "auto" | "on" | "off" })}>
+          {(["auto", "on", "off"] as const).map((m) => (
+            <option key={m} value={m}>
+              {t(`consoleModes.${m}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={s.field}>
+        <span>{t("scale")}</span>
+        <select value={prefs.uiScale} onChange={(e) => setPadPrefs({ uiScale: Number(e.target.value) })}>
+          {[1, 1.25, 1.5, 1.75].map((n) => (
+            <option key={n} value={n}>
+              {Math.round(n * 100)}%
+            </option>
+          ))}
+        </select>
+      </label>
       <Switch label={t("hideTouch")} on={prefs.hideTouch} onClick={() => setPadPrefs({ hideTouch: !prefs.hideTouch })} />
       <Switch
         label={t("tv")}
