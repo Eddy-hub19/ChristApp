@@ -255,20 +255,127 @@ $grass: #5fae4b;
   }
 }
 
+/* «Как играть»: цель, четыре шага-карточки, кнопка внизу; прокручиваются только шаги. */
+.guide[open] {
+  display: flex;
+  flex-direction: column;
+}
+
 .guideBody {
-  padding: 8px 16px 20px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 16px 4px;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 1.45;
 
   p {
     margin: 0;
   }
+}
 
-  ul {
-    display: grid;
+.guideGoal {
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 210, 120, 0.35);
+  background: rgba(255, 210, 120, 0.12);
+  color: #ffeab8;
+  font-weight: 600;
+}
+
+.guideSteps {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: guide;
+
+  li {
+    --tone: #8fd3ff;
+    counter-increment: guide;
+    display: flex;
     gap: 12px;
-    margin: 14px 0 0;
-    padding-left: 20px;
+    padding: 12px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+  }
+  li[data-topic="build"] {
+    --tone: #f0c060;
+  }
+  li[data-topic="defend"] {
+    --tone: #ff8f8a;
+  }
+  li[data-topic="coop"] {
+    --tone: #8fe0a0;
+  }
+
+  b {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 15px;
+
+    &::before {
+      content: counter(guide) ". ";
+      color: var(--tone);
+    }
+  }
+  p {
+    color: rgba(244, 246, 248, 0.82);
+  }
+}
+
+.guideIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
+}
+
+.guideKeys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+
+  div {
+    display: inline-flex;
+    gap: 6px;
+    align-items: baseline;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.28);
+    font-size: 12px;
+  }
+  dt {
+    opacity: 0.6;
+  }
+  dd {
+    margin: 0;
+    font-weight: 700;
+  }
+}
+
+.guideFoot {
+  flex: none;
+  padding: 12px 16px 16px;
+
+  button {
+    width: 100%;
+    min-height: 48px;
+    border: 0;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #ffd87a, #e9a93a);
+    color: #3a2400;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 800;
+    cursor: pointer;
   }
 }
 
@@ -453,30 +560,32 @@ $grass: #5fae4b;
 }
 
 .reconnect {
+  @include kg-toast;
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  padding: 10px 16px;
-  border-radius: 14px;
-  background: rgba(20, 30, 50, 0.78);
-  color: #fff;
-  font-weight: 700;
   z-index: 5;
 }
 
 .toast {
-  @include kg-panel(14px);
-  position: absolute;
-  top: 34%;
+  @include kg-toast;
+  position: fixed;
   left: 50%;
-  transform: translateX(-50%);
-  padding: 8px 14px;
-  font-weight: 700;
-  font-size: 14px;
   z-index: 4;
+  transform: translateX(-50%);
   pointer-events: none;
   animation: toastIn 0.25s ease-out;
+}
+
+.toastSlot {
+  height: 0;
+}
+
+// поверх открытого окна - у верхнего края экрана
+.toastTop {
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+  z-index: 50;
 }
 
 @keyframes toastIn {
@@ -576,7 +685,12 @@ $grass: #5fae4b;
 .dialog {
   align-items: stretch;
   text-align: left;
-  gap: 14px;
+  gap: 9px;
+}
+
+.modal.dialog {
+  width: min(350px, 100%);
+  padding: 16px 14px 14px;
 }
 
 .dialogHead {
@@ -597,14 +711,14 @@ $grass: #5fae4b;
 }
 
 .dialogName {
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .dialogText {
   margin: 0;
-  font-size: 15px;
-  line-height: 1.5;
-  min-height: 7.5em;
+  font-size: 14px;
+  line-height: 1.4;
+  min-height: 6em;
 }
 
 .dialogDots {
@@ -872,16 +986,8 @@ $grass: #5fae4b;
 .empty,
 .hintLine,
 .notice {
-  margin: 0;
-  font-size: 13.5px;
-  opacity: 0.8;
-}
-
-.notice {
-  padding: 10px 12px;
-  border-radius: 12px;
-  opacity: 1;
-  background: color-mix(in srgb, $grass 16%, transparent);
+  @include kg-toast;
+  align-self: center;
 }
 
 .sheet {
@@ -949,16 +1055,8 @@ $grass: #5fae4b;
 }
 
 .deadBanner {
-  @include kg-panel(16px);
-  position: absolute;
-  top: 40%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  padding: 12px 20px;
-  font-weight: 800;
-  font-size: 16px;
-  z-index: 4;
-  pointer-events: none;
+  @include kg-toast;
+  align-self: center;
 }
 
 .pillNight {
@@ -2455,21 +2553,11 @@ $grass: #5fae4b;
 
 /* территория напарника во время сигнала колокольчика */
 .signalChip {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 54px);
-  left: 50%;
-  z-index: 3;
+  @include kg-toast;
+  align-self: center;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  transform: translateX(-50%);
-  font-size: 12px;
-  color: #ffe6a8;
-  background: rgba(24, 20, 12, 0.82);
-  border: 1px solid rgba(255, 205, 80, 0.45);
-  border-radius: 999px;
-  pointer-events: none;
 }
 
 .restartActions {
@@ -2482,22 +2570,18 @@ $grass: #5fae4b;
 
 /* субтитры попугая */
 .parrotSay {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 84px);
-  left: 50%;
-  z-index: 3;
+  align-self: center;
+  box-sizing: border-box;
   width: max-content;
-  max-width: min(360px, calc(100% - 24px));
-  padding: 7px 12px;
-  transform: translateX(-50%);
-  font-size: 13px;
-  line-height: 1.35;
+  max-width: min(320px, 100%);
+  padding: 5px 10px;
+  font-size: 12.5px;
+  line-height: 1.3;
   text-align: center;
   color: #33241a;
   background: #fffaf0;
-  border: 2px solid #4a3320;
-  border-radius: 14px;
-  pointer-events: none;
+  border: 1.5px solid #4a3320;
+  border-radius: 12px;
 }
 
 /* Кнопки по краям: значок и подпись внутри самой кнопки. ::after занят чертой выключенной автодобычи, поэтому подпись - ::before. */
@@ -2609,7 +2693,7 @@ $grass: #5fae4b;
 /* панель заданий (средняя колонка) остаётся */
 .bare > .hudTop > .leftCol,
 .bare > .hudTop > .rightCol,
-.bare > .signalChip {
+.bare .signalChip {
   display: none;
 }
 
@@ -2638,4 +2722,12 @@ $grass: #5fae4b;
   position: absolute; // у левого края под кнопкой меню, а не рядом с заданиями по центру
   top: 40px;
   left: 0;
+}
+
+// всё повествовательное (реплики, наставник, подсказки) идёт одной колонкой под заданиями и не накладывается
+.feed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
 }

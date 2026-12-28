@@ -14,7 +14,7 @@ import {
 import Image from "next/image";
 import { BookOpen, Clapperboard, GraduationCap, Headphones, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { PROMO_DEFAULT, PROMO_POSTERS, PROMO_SECTIONS, PROMO_ROTATE_MS, pickPromo, slotNumber, type PromoCardsConfig, type PromoSection } from "@/components/ChatList/promoPoster";
+import { PROMO_BANNERS, PROMO_DEFAULT, PROMO_POSTERS, PROMO_RIGHT_CARDS, PROMO_ROTATE_MS, pickPromo, slotNumber, type PromoCardsConfig, type PromoPoster, type PromoSection } from "@/components/ChatList/promoPoster";
 import { apiFetch } from "@/lib/apiFetch";
 import { getAuthToken } from "@/lib/auth";
 import { getHttpApiBase } from "@/lib/apiBase";
@@ -22,7 +22,6 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@/hooks/useAuth";
 import { useAfterFirstPaint } from "@/hooks/useAfterFirstPaint";
-import VipBadge from "@/components/VipBadge/VipBadge";
 import { fetchCurrentUser } from "@/lib/authSession";
 import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
 import AppUpdates from "@/components/AppUpdates/AppUpdates";
@@ -123,6 +122,13 @@ const SECTION_ICONS: Record<PromoSection["id"], LucideIcon> = {
   music: Headphones,
 };
 
+function SectionIcon({ id }: { id: PromoSection["id"] }) {
+  const Icon = SECTION_ICONS[id];
+  return <Icon size={17} strokeWidth={1.8} />;
+}
+
+const isPoster = (card: PromoPoster | PromoSection): card is PromoPoster => card.id === "kingdom" || card.id === "snow";
+
 async function fetchPromoCards(): Promise<PromoCardsConfig> {
   const token = getAuthToken();
   if (!token) return PROMO_DEFAULT;
@@ -132,6 +138,7 @@ async function fetchPromoCards(): Promise<PromoCardsConfig> {
   return {
     left: Array.isArray(d.left) && d.left.length ? d.left : PROMO_DEFAULT.left,
     right: Array.isArray(d.right) && d.right.length ? d.right : PROMO_DEFAULT.right,
+    top: d.top ?? PROMO_DEFAULT.top,
   };
 }
 
@@ -182,8 +189,26 @@ const ChatList = ({
     return () => window.clearInterval(id);
   }, []);
   const poster = pickPromo(PROMO_POSTERS, promoCfg.left, promoSlot);
-  const section = pickPromo(PROMO_SECTIONS, promoCfg.right, promoSlot);
-  const SectionIcon = SECTION_ICONS[section.id];
+  /* Ту же игру, что уже слева, справа не повторяем (если там есть что-то ещё). */
+  const rightIds = promoCfg.right.filter((id) => id !== poster.id);
+  const rightCard = pickPromo<PromoPoster | PromoSection>(PROMO_RIGHT_CARDS, rightIds.length ? rightIds : promoCfg.right, promoSlot);
+  /** Картинка карточки королевства: выбирает админ (дневная, ночная или обычная). */
+  const kingdomPicture = PROMO_BANNERS.find((b) => b.id === promoCfg.top)?.banner;
+  /** Игровая карточка: может стоять и слева, и справа. */
+  const posterCard = (card: PromoPoster, side: "left" | "right") => (
+    <Link
+      href={card.href}
+      className={`${styles.promoCard} ${styles.promoFlock} ${card.id === "kingdom" ? styles.promoKingdom : styles.promoSnow}`}
+      style={{ backgroundImage: `linear-gradient(180deg, rgba(8, 20, 40, 0.1) 25%, rgba(8, 20, 40, 0.78)), url("${(card.id === "kingdom" && kingdomPicture) || card.banner}")` }}
+      prefetch={false}
+      key={`${side}-${card.id}`}
+    >
+      <span className={styles.promoBadge}>{t("promo.badge")}</span>
+      <span className={styles.promoTitle}>{t(`promo.${card.titleKey}`)}</span>
+      <span className={styles.promoText}>{t(card.href === "/games/flock" && !flockEntered ? "promo.flockText" : `promo.${card.textKey}`)}</span>
+      <span className={styles.promoCta}>{t("promo.flockCta")}</span>
+    </Link>
+  );
   const [isUserPickerOpen, setIsUserPickerOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -578,7 +603,8 @@ const ChatList = ({
       )}
 
       <div className={styles.chatListWrapper}>
-        <div className={`${styles.header} ${authUser?.isVip === true ? styles.headerVip : ""}`} data-weather-ignore>
+        {/* Плашка «Вы VIP» (components/VipBadge) пока скрыта: не нужна. */}
+        <div className={styles.header} data-weather-ignore>
           <div className={styles.titleGroup}>
             <span className={styles.logoWrap}>
               <Image
@@ -593,11 +619,6 @@ const ChatList = ({
             </span>
             <h2 className={styles.brandTitle}>ChristApp</h2>
           </div>
-          {authUser?.isVip === true ? (
-            <div className={styles.vipSlot}>
-              <VipBadge vip />
-            </div>
-          ) : null}
           <div className={styles.headerActions}>
             <Link
               href="/music"
@@ -651,33 +672,24 @@ const ChatList = ({
 
         {!normalizedSearch ? (
           <div className={styles.promoGrid}>
-            <Link
-              href={poster.href}
-              className={`${styles.promoCard} ${styles.promoFlock} ${poster.id === "kingdom" ? styles.promoKingdom : styles.promoSnow}`}
-              style={{ backgroundImage: `linear-gradient(180deg, rgba(8, 20, 40, 0.1) 25%, rgba(8, 20, 40, 0.78)), url("${poster.banner}")` }}
-              prefetch={false}
-              key={poster.id}
-            >
-              <span className={styles.promoBadge}>{t("promo.badge")}</span>
-              <span className={styles.promoTitle}>{t(`promo.${poster.titleKey}`)}</span>
-              <span className={styles.promoText}>
-                {t(poster.href === "/games/flock" && !flockEntered ? "promo.flockText" : `promo.${poster.textKey}`)}
-              </span>
-              <span className={styles.promoCta}>{t("promo.flockCta")}</span>
-            </Link>
-            <Link
-              href={section.href}
-              className={`${styles.promoCard} ${styles.promoSection}`}
-              data-promo-section={section.id}
-              style={{ backgroundImage: `url("${section.banner}")` }}
-              key={section.id}
-            >
-              <span className={styles.promoArt} aria-hidden>
-                <SectionIcon size={17} strokeWidth={1.8} />
-              </span>
-              <span className={styles.promoTitle}>{t(`promo.${section.titleKey}`)}</span>
-              <span className={styles.promoText}>{t(`promo.${section.textKey}`)}</span>
-            </Link>
+            {posterCard(poster, "left")}
+            {isPoster(rightCard) ? (
+              posterCard(rightCard, "right")
+            ) : (
+              <Link
+                href={rightCard.href}
+                className={`${styles.promoCard} ${styles.promoSection}`}
+                data-promo-section={rightCard.id}
+                style={{ backgroundImage: `url("${rightCard.banner}")` }}
+                key={rightCard.id}
+              >
+                <span className={styles.promoArt} aria-hidden>
+                  <SectionIcon id={rightCard.id} />
+                </span>
+                <span className={styles.promoTitle}>{t(`promo.${rightCard.titleKey}`)}</span>
+                <span className={styles.promoText}>{t(`promo.${rightCard.textKey}`)}</span>
+              </Link>
+            )}
           </div>
         ) : null}
 

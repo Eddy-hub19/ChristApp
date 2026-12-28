@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Image as ImageIcon } from "lucide-react";
 import { EmeraldIcon } from "@/components/icons/game";
+import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import { BackgroundsError } from "@/lib/backgrounds";
 import { canUseBackground } from "@/lib/backgroundAccess";
 import { useBackgroundsState, useBuyBackground } from "@/lib/queries/backgroundsQueries";
@@ -20,6 +21,7 @@ import {
   setBgBlur,
   setBgBrightness,
   DESIGN_BACKGROUNDS,
+  GRADIENT_BACKGROUNDS,
   SCENE_BACKGROUNDS,
   getDesignBackground,
   setDesignBackground,
@@ -72,9 +74,14 @@ export default function DesignBackgroundSettings({ onClose, username }: { onClos
   const buy = useBuyBackground();
   const admin = bg?.admin ?? canSeeAdminPanelNav(username);
   const owned = bg?.owned ?? [];
-  const price = bg?.price ?? 10;
-  const balance = bg?.emeralds ?? 0;
   const [pending, setPending] = useState<DesignBackgroundId | null>(null);
+  /* Градиенты продаются за рубины, иллюстрированные - за смарагды. */
+  const byRubies = (id: DesignBackgroundId | null) => (GRADIENT_BACKGROUNDS as readonly string[]).includes(id ?? "");
+  const priceOf = (id: DesignBackgroundId | null) => (byRubies(id) ? (bg?.rubyPrice ?? 200) : (bg?.price ?? 10));
+  const price = priceOf(pending);
+  const balance = (byRubies(pending) ? bg?.rubies : bg?.emeralds) ?? 0;
+  const CurrencyIcon = byRubies(pending) ? RubyIcon : EmeraldIcon;
+  const notEnoughKey = byRubies(pending) ? "notEnoughRubies" : "notEnough";
   const [buyError, setBuyError] = useState<string | null>(null);
   const [brightness, setBrightness] = useState(BG_BRIGHTNESS_DEFAULT);
   useEffect(() => setBrightness(getBgBrightness()), []);
@@ -107,13 +114,13 @@ export default function DesignBackgroundSettings({ onClose, username }: { onClos
         choose(pending);
         setPending(null);
       } else {
-        setBuyError(code === "not_enough" ? t("notEnough", { missing: price - balance > 0 ? price - balance : price }) : t("buyFailed"));
+        setBuyError(code === "not_enough" ? t(notEnoughKey, { missing: price - balance > 0 ? price - balance : price }) : t("buyFailed"));
       }
     }
   };
   /** Специальные фоны: куплен или админ - включается как обычный, иначе на карточке цена, нажатие открывает покупку. */
-  const card = (id: DesignBackgroundId, scene = false) => {
-    const locked = scene && !canUseBackground(id, owned, admin);
+  const card = (id: DesignBackgroundId) => {
+    const locked = !canUseBackground(id, owned, admin);
     return (
       <button
         key={id}
@@ -125,9 +132,9 @@ export default function DesignBackgroundSettings({ onClose, username }: { onClos
       >
         <span className={styles.preview} data-design-thumb={id} aria-hidden>
           {locked ? (
-            <span className={styles.price}>
-              <EmeraldIcon size={13} />
-              {price}
+            <span className={`${styles.price} ${byRubies(id) ? styles.priceRuby : ""}`}>
+              {byRubies(id) ? <RubyIcon size={13} /> : <EmeraldIcon size={13} />}
+              {priceOf(id)}
             </span>
           ) : null}
         </span>
@@ -183,11 +190,15 @@ export default function DesignBackgroundSettings({ onClose, username }: { onClos
       <div className={styles.grid} role="radiogroup" aria-label={t("title")}>
         {DESIGN_BACKGROUNDS.map((id) => card(id))}
       </div>
+      <h3 className={styles.sectionTitle}>{t("gradientsTitle")}</h3>
+      <div className={styles.grid} role="radiogroup" aria-label={t("gradientsTitle")}>
+        {GRADIENT_BACKGROUNDS.map((id) => card(id))}
+      </div>
       {SHOW_SCENE_BACKGROUNDS ? (
         <>
           <h3 className={styles.sectionTitle}>{t("scenesTitle")}</h3>
           <div className={styles.grid} role="radiogroup" aria-label={t("scenesTitle")}>
-            {SCENE_BACKGROUNDS.map((id) => card(id, true))}
+            {SCENE_BACKGROUNDS.map((id) => card(id))}
           </div>
         </>
       ) : null}
@@ -196,11 +207,11 @@ export default function DesignBackgroundSettings({ onClose, username }: { onClos
           <div className={styles.confirm} role="dialog" aria-modal="true" aria-label={t("buyTitle")} onClick={(e) => e.stopPropagation()}>
             <span className={styles.confirmThumb} data-design-thumb={pending} aria-hidden />
             <h3 className={styles.confirmTitle}>{t("buyTitle")}</h3>
-            <p className={styles.confirmText}>{t("buyText", { name: t(`items.${pending}`), price })}</p>
+            <p className={styles.confirmText}>{t(byRubies(pending) ? "buyTextRubies" : "buyText", { name: t(`items.${pending}`), price })}</p>
             <p className={styles.confirmBalance}>
-              <EmeraldIcon size={16} /> {t("balance", { count: balance })}
+              <CurrencyIcon size={16} /> {t("balance", { count: balance })}
             </p>
-            {notEnough || buyError ? <p className={styles.confirmError}>{buyError ?? t("notEnough", { missing: price - balance })}</p> : null}
+            {notEnough || buyError ? <p className={styles.confirmError}>{buyError ?? t(notEnoughKey, { missing: price - balance })}</p> : null}
             <div className={styles.confirmActions}>
               <button type="button" className={styles.confirmCancel} onClick={closeConfirm} disabled={buy.isPending}>
                 {t("cancel")}

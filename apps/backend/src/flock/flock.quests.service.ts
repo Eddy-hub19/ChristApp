@@ -9,12 +9,12 @@ import { backgroundTasks } from 'src/admin/background-tasks';
 const Q = FLOCK_CONFIG.quests;
 const TZ = FLOCK_CONFIG.rubies.dailyTimeZone;
 
-/** Слоти доби: 0 і 1 - легкі (за рубіни: 4 і 6). Складних щоденних (смарагди) нема: смарагди лише за досягнення (flock.achievements.service). */
-export const QUEST_TIERS = ['simple', 'simple'] as const;
+/** Слоти доби: усі три - легкі (за рубіни: 4, 6 і 5). Складних щоденних (смарагди) нема: смарагди лише за досягнення (flock.achievements.service). */
+export const QUEST_TIERS = ['simple', 'simple', 'simple'] as const;
 
 /** Подія для прогресу: add - додати n, max - прогрес = max(прогрес, n) (маса, тривалість життя). */
 export interface QuestEvent {
-  kind: QuestDef['kind'] | 'play';
+  kind: QuestDef['kind'];
   n: number;
   mode: 'add' | 'max';
   /** Для survive_map: на якій карті арени. */
@@ -79,12 +79,15 @@ export class FlockQuestsService implements OnModuleInit, OnModuleDestroy {
     await this.flushAll();
   }
 
-  /** Вибір завдання слота: випадкове з пулу за складністю, без учорашнього (якщо є з чого обрати). */
-  private pick(slot: number, exclude: string | undefined, taken: string[] = []): QuestDef | null {
+  /** Вибір завдання слота: випадкове з пулу за складністю, іншого виду, ніж уже видані сьогодні, і не з учорашніх (якщо є з чого). */
+  private pick(slot: number, yesterday: string[], taken: string[] = []): QuestDef | null {
     const tier = QUEST_TIERS[slot];
     const all = Q.pool.filter((d) => d.enabled !== false && d.tier === tier && !taken.includes(d.id));
-    const fresh = all.filter((d) => d.id !== exclude);
-    const from = fresh.length ? fresh : all;
+    const kinds = new Set(taken.map((id) => defOf(id)?.kind));
+    const otherKind = all.filter((d) => !kinds.has(d.kind));
+    const pool = otherKind.length ? otherKind : all;
+    const fresh = pool.filter((d) => !yesterday.includes(d.id));
+    const from = fresh.length ? fresh : pool;
     if (!from.length) return null;
     // вибір за вагами (weight, за замовчуванням 1)
     const total = from.reduce((a, d) => a + (d.weight ?? 1), 0);
@@ -115,7 +118,7 @@ export class FlockQuestsService implements OnModuleInit, OnModuleDestroy {
       const taken = rows.map((r) => r.questId);
       for (let slot = 0; slot < QUEST_TIERS.length; slot++) {
         if (have.has(slot)) continue;
-        const def = this.pick(slot, yesterday.find((y) => y.slot === slot)?.questId, taken);
+        const def = this.pick(slot, yesterday.map((y) => y.questId), taken);
         if (def) {
           taken.push(def.id);
           data.push({ userId, day, slot, questId: def.id });

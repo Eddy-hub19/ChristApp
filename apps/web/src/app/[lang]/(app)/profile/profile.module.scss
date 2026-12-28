@@ -1,3 +1,5 @@
+@use "../../../../styles/glass";
+
 .profile {
   display: flex;
   flex-direction: column;
@@ -5,7 +7,14 @@
   padding: 0;
   color: var(--foreground);
   overflow: auto;
-  height: calc(100vh - 50px - 96px);
+  /* До навбара остаётся ~10px: 10px отступ body сверху + навбар с его отступом снизу (~80px). */
+  height: calc(100vh - 100px - env(safe-area-inset-bottom, 0px));
+  height: calc(100svh - 100px - env(safe-area-inset-bottom, 0px));
+
+  /* Широкий экран: .main резервирует под навбар 104px (layout.module.scss) - заходим в этот резерв, не создавая прокрутку .main. */
+  @media (min-width: 768px) {
+    margin-bottom: calc(-104px - env(safe-area-inset-bottom, 0px));
+  }
 
   /* Высота контейнера фиксирована, а блоки - flex-элементы колонки: без этого блоки с overflow:hidden сжимались до нуля и пропадали. */
   > * {
@@ -1045,14 +1054,7 @@ html[data-theme="dark"] .profile {
 
   .savedVersesSection,
   .profileEdit {
-    border: 1px solid var(--v2-glass-border);
-    border-radius: 24px;
-    background: var(--v2-glass-bg);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.12),
-      var(--v2-glass-shadow);
+    @include glass.frosted-glass;
   }
 
   .savedVersesSection {
@@ -1186,9 +1188,47 @@ html[data-theme="dark"] .profile {
   flex-direction: column;
   gap: 2px;
   padding: 6px 12px;
-  border: 1px solid var(--line-soft);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--surface-elevated) 88%, var(--background));
+  @include glass.frosted-glass;
+}
+
+.groupToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: left;
+  cursor: pointer;
+
+  svg {
+    transition: transform 200ms ease;
+  }
+
+  &[aria-expanded="true"] {
+    border-bottom: 1px solid var(--glass-divider);
+
+    svg {
+      transform: rotate(180deg);
+    }
+  }
+}
+
+.groupBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .menuItem {
@@ -1246,4 +1286,18 @@ html[data-theme="dark"] .profile {
   font-weight: 700;
   font-size: 13px;
   color: var(--accent);
+}
+
+/* Телефон: текст настроек мельче (строки с иконками - в BubbleStyleSettings.module.scss). */
+@media (max-width: 600px) {
+  .menuItem {
+    font-size: 13px;
+  }
+  .menuHint,
+  .supportText {
+    font-size: 11px;
+  }
+  .supportHandle {
+    font-size: 12px;
+  }
 }

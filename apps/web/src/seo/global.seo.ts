@@ -7,7 +7,7 @@ export const OG_IMAGE = {
   url: "/og/christapp.jpg",
   width: 1600,
   height: 900,
-  alt: "ChristApp - всё христианское сообщество в одном приложении: общение, Christ Radio, Киношка и игра Отари",
+  alt: "ChristApp - всё христианское сообщество в одном приложении: общение, Christ Radio, Кино и игра Отари",
   type: "image/jpeg",
 };
 

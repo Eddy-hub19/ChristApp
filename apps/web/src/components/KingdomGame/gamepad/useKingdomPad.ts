@@ -8,7 +8,16 @@ import { glyphKind, glyphText, padPrefs, profileFor, subscribePrefs, type PadAct
 import { activate, closeButton, focusEl, focused, itemsOf, move, scroll, switchTab, topScope, type Dir } from "./focus";
 import { activePad, inputMode, padStatus, rumble, startPad, subscribePad, type PadFrame, type Rumble } from "./manager";
 
-export type PadContext = "game" | "sea" | "ui" | "map" | "hud";
+export type PadContext = "game" | "sea" | "ui" | "map" | "hud" | "radial";
+
+export type RadialId = "bag" | "map" | "build" | "shop" | "settings" | "chat" | "rest" | "quests";
+export interface RadialItem {
+  id: RadialId;
+  label: string;
+  /** Почему пункт сейчас недоступен; пусто - доступен. */
+  reason: string;
+  run: () => void;
+}
 
 export interface PadApi {
   playing: boolean;
@@ -25,12 +34,16 @@ export interface PadApi {
   closeWindow: () => boolean;
   cancelPlacement: () => boolean;
   attack: () => void;
-  alt: () => void;
-  gather: () => void;
+  sword: () => void;
+  /** Поднять или опустить щит; без щита ничего не делает. */
+  guard: (on: boolean) => void;
+  /** Квадрат: ручная добыча, пока держат (true), иначе переключает автодобычу. */
+  gather: (on: boolean) => boolean;
   bag: () => void;
   menu: () => void;
   map: () => void;
-  rest: () => void;
+  pass: () => void;
+  radial: RadialItem[];
   farm: (on: boolean) => boolean;
   cycleTool: () => void;
   fishBite: boolean;
@@ -49,16 +62,27 @@ export function usePadPrefs(): PadPrefs {
   return useSyncExternalStore(subscribePrefs, padPrefs, padPrefs);
 }
 
+/** Консольный интерфейс: подключённого, но не тронутого контроллера в автоматическом режиме недостаточно. */
+export function useConsole(): boolean {
+  const { connected } = usePadStatus();
+  const mode = useInputMode();
+  const { consoleMode } = usePadPrefs();
+  return connected && (consoleMode === "on" || (consoleMode === "auto" && mode === "pad"));
+}
+
+const consoleNow = () => padPrefs().consoleMode === "on" || (padPrefs().consoleMode === "auto" && inputMode() === "pad");
+
 /** Подпись кнопки действия на подключённом контроллере. */
 export function padLabel(action: PadAction): string {
   const pad = activePad();
   return pad ? glyphText(glyphKind(pad.id), action, profileFor(pad)) : "";
 }
 
-export function useKingdomPad(api: RefObject<PadApi>): PadContext {
+export function useKingdomPad(api: RefObject<PadApi>): { context: PadContext; radial: { open: boolean; at: number } } {
   const [context, setContext] = useState<PadContext>("ui");
+  const [radial, setRadial] = useState({ open: false, at: 0 });
   const st = useRef({
-    moving: false, steering: false, steerAt: 0, hud: false, holding: false, sel: 0,
+    moving: false, steering: false, steerAt: 0, hud: false, holding: false, guarding: false, gathering: false, radial: false, at: 0, sel: 0,
     stack: [] as { scope: HTMLElement; back: HTMLElement | null }[],
     nav: { dir: null as Dir | null, at: 0 }, ctxAt: 0, context: "ui" as PadContext, bite: false, bump: 0, lightning: 0, crash: 0,
   });
@@ -72,7 +96,9 @@ export function useKingdomPad(api: RefObject<PadApi>): PadContext {
       if (s.moving) a.move(0, 0, 0);
       if (s.steering) a.steer(0, false, false);
       if (s.holding) a.farm(false);
-      s.moving = s.steering = s.holding = false;
+      if (s.guarding) a.guard(false);
+      if (s.gathering) a.gather(false);
+      s.moving = s.steering = s.holding = s.guarding = s.gathering = false;
       const r = a.renderer();
       if (r) r.padLook.x = r.padLook.y = 0;
     };
@@ -80,6 +106,8 @@ export function useKingdomPad(api: RefObject<PadApi>): PadContext {
     /** Кнопки действий внизу (и наставника): выбранная помечается значком «подтвердить». */
     const contextItems = () => [...document.querySelectorAll("[data-kg-root] [data-pad-ctx]")].flatMap(itemsOf);
     const select = (items: HTMLElement[]) => {
+      // у кнопок со своей кнопкой геймпада (добыча) подсказка видна всегда
+      for (const el of document.querySelectorAll<HTMLElement>("[data-kg-root] [data-pad-key]")) el.setAttribute("data-pad-glyph", padLabel(el.dataset.padKey as PadAction));
       let el = focused();
       if (!el || !items.includes(el)) {
         el = items[Math.min(s.sel, items.length - 1)] ?? null;
@@ -112,6 +140,8 @@ export function useKingdomPad(api: RefObject<PadApi>): PadContext {
     const back = (scope: HTMLElement | null) => {
       const el = document.activeElement;
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.blur();
+      const marked = scope?.querySelector<HTMLElement>("[data-pad-back]");
+      if (marked) return activate(marked);
       if (api.current.closeWindow()) return;
       const map = scope?.querySelector("[data-pad-map]");
       if (map && !map.dispatchEvent(new CustomEvent("kg-pad-back", { cancelable: true }))) return;
@@ -143,11 +173,11 @@ export function useKingdomPad(api: RefObject<PadApi>): PadContext {
       }
       const map = scope.querySelector<HTMLElement>("[data-pad-map]");
       if (map) {
-        const zoom = (f.held.has("hold") ? 1 : 0) - (f.held.has("hold2") ? 1 : 0);
+        const zoom = (f.held.has("attack") ? 1 : 0) - (f.held.has("guard") ? 1 : 0);
         if (f.lx || f.ly || zoom) map.dispatchEvent(new CustomEvent("kg-pad-pan", { detail: { dx: -f.lx * 14, dy: -f.ly * 14, zoom: 1 + zoom * 0.025 } }));
         if (f.pressed.has("center")) scope.querySelector<HTMLElement>('[data-pad-map-btn="home"]')?.click();
-        if (f.pressed.has("alt")) scope.querySelector<HTMLElement>('[data-pad-map-btn="home"]')?.click();
-        if (f.pressed.has("attack")) {
+        if (f.pressed.has("radial")) scope.querySelector<HTMLElement>('[data-pad-map-btn="home"]')?.click();
+        if (f.pressed.has("sword")) {
           const node = scope.querySelector<HTMLElement>('[data-pad-arc="11"]');
           if (node) {
             focusEl(node);
@@ -164,8 +194,8 @@ export function useKingdomPad(api: RefObject<PadApi>): PadContext {
       } else {
         const dir = navDir(f);
         if (dir) move(scope, dir);
-        if (f.pressed.has("alt")) switchTab(scope, -1);
-        if (f.pressed.has("attack")) switchTab(scope, 1);
+        if (f.pressed.has("radial")) switchTab(scope, -1);
+        if (f.pressed.has("sword")) switchTab(scope, 1);
         if (f.ry) scroll(scope, f.ry * 16);
       }
       if (f.pressed.has("confirm")) {
@@ -190,8 +220,8 @@ export function useKingdomPad(api: RefObject<PadApi>): PadContext {
 
     const seaFrame = (f: PadFrame) => {
       const a = api.current;
-      const rt = f.held.has("hold");
-      const lt = f.held.has("hold2");
+      const rt = f.held.has("attack");
+      const lt = f.held.has("guard");
       const rudder = f.lx;
       const steering = a.wheel && (a.rowing ? rt || lt : Math.abs(rudder) > 0.02);
       // курс зависит от текущего курса корабля, поэтому ввод обновляется и при неподвижном стике
@@ -206,15 +236,15 @@ export function useKingdomPad(api: RefObject<PadApi>): PadContext {
       if (f.pressed.has("confirm")) a.ship("sail");
       if (f.pressed.has("gather")) a.ship("anchor");
       if (f.pressed.has("bag")) a.ship("dock");
-      if (f.pressed.has("attack")) a.ship("gw");
+      if (f.pressed.has("sword")) a.ship("gw");
       if (f.pressed.has("back")) a.ship("leave");
-      // остальные кнопки экрана (наставник, рыбалка, крылья) - крестовиной и левым бампером
+      if (f.pressed.has("up")) a.pass();
+      // остальные кнопки экрана (задачи шторма, рыбалка, крылья): выбор влево/вправо, выполнить - вниз
       pick(f);
-      if (f.pressed.has("alt")) {
-        const el = focused();
-        if (el && contextItems().includes(el)) activate(el);
+      if (f.pressed.has("down")) {
+        const el = select(contextItems());
+        if (el) activate(el);
       }
-      if (f.pressed.has("down")) s.hud = true;
     };
 
     const gameFrame = (f: PadFrame) => {
@@ -232,32 +262,65 @@ export function useKingdomPad(api: RefObject<PadApi>): PadContext {
         select(contextItems());
       }
       pick(f);
-      if (f.pressed.has("up")) a.rest();
-      if (f.pressed.has("down")) s.hud = true;
+      if (f.pressed.has("up")) a.cycleTool();
+      // вне консольного режима верхние кнопки видны и открываются крестовиной вниз
+      if (f.pressed.has("down") && !consoleNow()) s.hud = true;
       if (f.pressed.has("confirm")) {
-        const el = select(contextItems());
-        if (el) activate(el);
-      }
-      if (f.pressed.has("back")) {
-        if (!a.cancelPlacement()) a.closeWindow();
-      }
-      if (f.pressed.has("attack")) a.attack();
-      if (f.pressed.has("alt")) a.alt();
-      if (f.pressed.has("gather")) a.gather();
-      if (f.pressed.has("bag")) a.bag();
-      if (f.pressed.has("hold")) {
-        // с инструментом в руках - работа на грядке, иначе выбранное действие
+        // с инструментом у грядки - работа, пока держат, иначе выбранное действие
         s.holding = a.farm(true);
         if (!s.holding) {
           const el = select(contextItems());
           if (el) activate(el);
         }
       }
-      if (f.released.has("hold") && s.holding) {
+      if (f.released.has("confirm") && s.holding) {
         a.farm(false);
         s.holding = false;
       }
-      if (f.pressed.has("hold2")) a.cycleTool();
+      if (f.pressed.has("back")) {
+        if (!a.cancelPlacement()) a.closeWindow();
+      }
+      if (f.pressed.has("attack")) a.attack();
+      if (f.pressed.has("sword")) a.sword();
+      if (f.pressed.has("guard")) {
+        a.guard(true);
+        s.guarding = true;
+      }
+      if (f.released.has("guard") && s.guarding) {
+        a.guard(false);
+        s.guarding = false;
+      }
+      if (f.pressed.has("gather")) s.gathering = a.gather(true);
+      if (f.released.has("gather") && s.gathering) {
+        a.gather(false);
+        s.gathering = false;
+      }
+      if (f.pressed.has("bag")) a.bag();
+    };
+
+    const showRadial = (open: boolean) => {
+      s.radial = open;
+      setRadial({ open, at: s.at });
+    };
+
+    /** Стик показывает на сектор, крестовина шагает по кругу. React обновляется только при смене сектора. */
+    const radialFrame = (f: PadFrame) => {
+      const items = api.current.radial;
+      let at = s.at;
+      if (Math.hypot(f.lx, f.ly) > 0.5) at = (Math.round(Math.atan2(f.lx, -f.ly) / (Math.PI / 4)) + 8) % 8;
+      else if (f.pressed.has("right") || f.pressed.has("down")) at = (at + 1) % 8;
+      else if (f.pressed.has("left") || f.pressed.has("up")) at = (at + 7) % 8;
+      if (at !== s.at) {
+        s.at = at;
+        setRadial({ open: true, at });
+      }
+      if (f.pressed.has("confirm")) {
+        const item = items[s.at];
+        if (item && !item.reason) {
+          showRadial(false);
+          item.run();
+        }
+      } else if (f.pressed.has("back") || f.pressed.has("radial") || f.pressed.has("menu")) showRadial(false);
     };
 
     const onFrame = (f: PadFrame) => {
@@ -267,7 +330,16 @@ export function useKingdomPad(api: RefObject<PadApi>): PadContext {
       const scope = topScope();
       const map = !!scope?.querySelector("[data-pad-map]");
       // нижние окна и лобби - это «интерфейс», пустой игровой экран - игра
-      const next: PadContext = map ? "map" : scope ? "ui" : s.hud ? "hud" : a.helm ? "sea" : "game";
+      // радиальное меню открывается только на игровом экране и уступает любому появившемуся окну
+      if (s.radial && (scope || !pad || !a.playing)) showRadial(false);
+      else if (!s.radial && pad && !scope && a.playing && f.pressed.has("radial")) {
+        stopGame();
+        s.hud = false;
+        focusEl(null);
+        showRadial(true);
+        f = { ...f, pressed: new Set() };
+      }
+      const next: PadContext = s.radial ? "radial" : map ? "map" : scope ? "ui" : s.hud ? "hud" : a.helm ? "sea" : "game";
       if (next !== s.context) {
         if (next !== "game" && next !== "sea") stopGame();
         s.context = next;
@@ -285,7 +357,8 @@ export function useKingdomPad(api: RefObject<PadApi>): PadContext {
         r.padLook.y = look ? f.ry * LOOK_PX * 0.7 * (invertY ? -1 : 1) : 0;
       }
 
-      if (scope) uiFrame(f, scope);
+      if (s.radial) radialFrame(f);
+      else if (scope) uiFrame(f, scope);
       else {
         s.stack.length = 0;
         if (!a.playing) return;
@@ -339,5 +412,5 @@ export function useKingdomPad(api: RefObject<PadApi>): PadContext {
     };
   }, [api]);
 
-  return context;
+  return { context, radial };
 }

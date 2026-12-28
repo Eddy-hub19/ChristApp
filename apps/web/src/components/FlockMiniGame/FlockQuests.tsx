@@ -27,6 +27,7 @@ export const KIND_ICON: Record<string, ComponentType<ColorIconProps>> = {
   food: LeafIcon,
   mass: TrophyIcon,
   alive: ShieldIcon,
+  play: ShieldIcon,
   sprint: RocketIcon,
   boss: AlphaIcon,
   top1: TrophyIcon,
@@ -137,9 +138,9 @@ export default function FlockQuests({ onClose, onChanged }: Props) {
                 const Icon = KIND_ICON[q.kind] ?? FlockIcon;
                 const pct = Math.min(100, Math.round((q.progress / q.target) * 100));
                 const title = t(`quests.items.${q.id}.title`, { n: q.target, min: Math.round(q.target / 60) });
-                const unit = q.kind === "alive" || q.kind === "survive_map" || q.kind === "sprint" ? t("quests.sec", { n: q.progress, of: q.target }) : `${q.progress} / ${q.target}`;
+                const unit = q.kind === "alive" || q.kind === "survive_map" || q.kind === "sprint" || q.kind === "play" ? t("quests.sec", { n: q.progress, of: q.target }) : `${q.progress} / ${q.target}`;
                 return (
-                  <section key={q.slot} className={`${styles.card} ${q.claimed ? styles.cardDone : ""} ${q.slot === 2 ? styles.cardHard : ""}`}>
+                  <section key={q.slot} className={`${styles.card} ${q.claimed ? styles.cardDone : ""} ${q.reward.type === "emeralds" ? styles.cardHard : ""}`}>
                     <span className={styles.icon}>
                       <Icon size={28} />
                     </span>

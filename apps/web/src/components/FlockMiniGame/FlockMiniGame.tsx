@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { useFullscreenMode } from "@/contexts/TabBarOverlayContext";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronDown, ChevronRight, Crown, Info, Lock, MoreVertical, Play, Swords, Volume2, X } from "lucide-react";
+import { ChevronDown, Crown, Info, Lock, MoreVertical, Play, Swords, Volume2, X, Trophy } from "lucide-react";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import { ChatBubbleIcon, EmeraldIcon, QuestScrollIcon, SnowballIcon } from "@/components/icons/game";
 import { BONUS_ICON_COMPONENTS, BonusIcon, EagleEyeIcon, FirefliesJarIcon, LanternIcon, PipeIcon, StarfallIcon, WindIcon, WingsIcon } from "@/components/icons/game";
@@ -44,6 +44,7 @@ import FlockCastleHud, { CastleEndCard, type CastleHudData } from "./FlockCastle
 import type { CastleEndInfo, CastleEvent, CastleRewardInfo, CastlesGameConfig, Team } from "./flockCastles";
 import castleStyles from "./FlockCastles.module.scss";
 import FlockSheet from "./FlockSheet";
+import CurrencyShop, { type ShopTab } from "@/components/CurrencyShop/CurrencyShop";
 import FlockLobbySkins, { type GridTile } from "./FlockLobbySkins";
 import FlockLobbyQuests from "./FlockLobbyQuests";
 import lobby from "./FlockLobby.module.scss";
@@ -176,6 +177,7 @@ function formatDuration(ms: number) {
 
 /** Показывать ли «Легендарные» облики в лобби (пока скрыты). */
 const SHOW_LEGENDARY_SKINS = false;
+const SHOW_SPECIAL_AND_PREMIUM_SKINS: boolean = false;
 
 export default function FlockMiniGame({ open, userId, arenaId = null, onClose }: Props) {
   // Навбар і лампочка теми не потрібні на арені — ні на маршруті /games/flock, ні в модалці з чату.
@@ -330,7 +332,10 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   const [tigerResult, setTigerResult] = useState<(TigerResult & { id: number }) | null>(null);
   /** Статистика лобби: одна строка, по нажатию разворачивается в три карточки. */
   const [statsOpen, setStatsOpen] = useState(false);
+  /** ПК: рекорды и статистика спрятаны в окно, чтобы лобби было пустым от лишнего. */
+  const [recordsOpen, setRecordsOpen] = useState(false);
   const [artifactsOpen, setArtifactsOpen] = useState(false);
+  const [shopTab, setShopTab] = useState<ShopTab | null>(null);
   const [soundOpen, setSoundOpen] = useState(false);
   /** Версия «Що нового», просмотренная ДО этого открытия игры (для точки «Нове» во вкладке «Оновлення»). */
   const seenBeforeRef = useRef<number | null>(null);
@@ -1137,8 +1142,9 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   const lobbyTabs = [
     { key: "regular" as const, ids: [...LOBBY_FREE_SKIN_ROWS.flat(), ...paidIds] },
     { key: "festive" as const, ids: FESTIVE_SKIN_ROWS.flat() },
-    { key: "special" as const, ids: specialIds },
-    { key: "premium" as const, ids: visibleSkinIds(PREMIUM_SKIN_IDS, hiddenSkins, ownedSkins) },
+    /* «Особенные» и «Премиум» скрыты из лобби (вернуть: SHOW_SPECIAL_AND_PREMIUM_SKINS = true). */
+    { key: "special" as const, ids: SHOW_SPECIAL_AND_PREMIUM_SKINS ? specialIds : [] },
+    { key: "premium" as const, ids: SHOW_SPECIAL_AND_PREMIUM_SKINS ? visibleSkinIds(PREMIUM_SKIN_IDS, hiddenSkins, ownedSkins) : [] },
     /* «Легендарные» пока скрыты из лобби (вернуть: SHOW_LEGENDARY_SKINS = true). */
     { key: "legendary" as const, ids: SHOW_LEGENDARY_SKINS ? LEGENDARY_SKIN_ROWS.flat() : [] },
   ].filter((x) => x.ids.length > 0);
@@ -2166,7 +2172,14 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
       {status === "dead" && death && !circleEnd ? (
         <div className={styles.cardWrap} onClickCapture={lobbyClickSound}>
           <div className={`${styles.card} ${styles.deathCard}`} role="alertdialog" aria-label={t("dead.title")}>
+            {/* Клочки шерсти и душа овечки - чисто украшение. */}
+            <div className={styles.deathWool} aria-hidden="true">
+              {Array.from({ length: 8 }, (_, i) => (
+                <i key={i} />
+              ))}
+            </div>
             <div className={styles.deathHero} aria-hidden="true">
+              <span className={styles.deathGhost}>🐑</span>
               <span className={styles.deathIcon}>{death.burned ? "🌋" : death.fell ? "☁️" : death.swept ? "🍫" : death.iced ? "🧊" : death.shark ? "🦈" : death.zone ? "⭕" : death.killer ? "🐺" : "💫"}</span>
             </div>
             <h2>{death.burned ? t("dead.burnedTitle") : death.fell ? t("dead.fellTitle") : death.swept ? t("dead.sweptTitle") : death.iced ? t("dead.icedTitle") : death.shark ? t("dead.sharkTitle") : t("dead.title")}</h2>
@@ -2180,14 +2193,17 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
             {death.topMs > 0 ? <p className={styles.leaderBadge}>👑 {t("dead.leaderFor", { time: formatDuration(death.topMs) })}</p> : null}
             <dl className={styles.summary}>
               <div>
+                <span className={styles.statIcon} aria-hidden="true">📏</span>
                 <dt>{t("dead.maxSize")}</dt>
                 <dd>{Math.round(death.maxMass)}</dd>
               </div>
               <div>
+                <span className={styles.statIcon} aria-hidden="true">⏱️</span>
                 <dt>{t("dead.time")}</dt>
                 <dd>{formatDuration(death.survivedMs)}</dd>
               </div>
               <div>
+                <span className={styles.statIcon} aria-hidden="true">🍽️</span>
                 <dt>{t("dead.ate")}</dt>
                 <dd>{death.kills > 0 ? `${death.kills}` : t("dead.nobody")}</dd>
               </div>
@@ -2224,6 +2240,8 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
         />
       ) : null}
 
+      {shopTab && showLobby ? <CurrencyShop initialTab={shopTab} rubies={me?.rubies ?? 0} emeralds={me?.emeralds ?? 0} onClose={() => setShopTab(null)} /> : null}
+
       {artifactsOpen && showLobby ? (
         <FlockSheet
           title={t("artifacts.title")}
@@ -2232,14 +2250,14 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
           testId="flock-artifacts"
           headExtra={
             <div className={styles.balances}>
-              <div className={styles.balance} aria-label={t("rubies.balance", { count: me?.rubies ?? 0 })} title={t("rubies.name")}>
+              <button type="button" onClick={() => setShopTab("rubies")} className={`${styles.balance} ${styles.balanceBtn}`} aria-label={t("rubies.balance", { count: me?.rubies ?? 0 })} title={t("rubies.name")}>
                 <RubyIcon size={18} />
                 <span>{me?.rubies ?? 0}</span>
-              </div>
-              <div className={`${styles.balance} ${styles.balanceEmerald}`} aria-label={t("emeralds.balance", { count: me?.emeralds ?? 0 })} title={`${t("emeralds.name")}: ${t("emeralds.hint")}`}>
+              </button>
+              <button type="button" onClick={() => setShopTab("emeralds")} className={`${styles.balance} ${styles.balanceEmerald} ${styles.balanceBtn}`} aria-label={t("emeralds.balance", { count: me?.emeralds ?? 0 })} title={`${t("emeralds.name")}: ${t("emeralds.hint")}`}>
                 <EmeraldIcon size={18} />
                 <span>{me?.emeralds ?? 0}</span>
-              </div>
+              </button>
             </div>
           }
         >
@@ -2372,6 +2390,30 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
       {questsOpen && showLobby ? <FlockQuests onClose={closeQuests} onChanged={onQuestsChanged} /> : null}
       {infoOpen && showLobby ? <FlockInfo game={me?.config.game} coliseum={me?.coliseum} seenBefore={seenBeforeRef.current ?? 0} onUpdatesViewed={onUpdatesViewed} onClose={closeInfo} /> : null}
 
+      {recordsOpen && showLobby ? (
+        <FlockSheet title={t("lobby.records")} closeLabel={t("close")} onClose={() => setRecordsOpen(false)}>
+          {() => (
+            <>
+              <dl className={lobby.statsFull}>
+                <div>
+                  <dt>{t("stats.best")}</dt>
+                  <dd>{stats.bestMass}</dd>
+                </div>
+                <div>
+                  <dt>{t("stats.eaten")}</dt>
+                  <dd>{stats.eaten}</dd>
+                </div>
+                <div>
+                  <dt>{t("stats.top1")}</dt>
+                  <dd>{formatDuration(stats.topMs)}</dd>
+                </div>
+              </dl>
+              <FlockDailyBoard initial={me?.daily} />
+            </>
+          )}
+        </FlockSheet>
+      ) : null}
+
       {showLobby ? (
         <div className={lobby.lobbyWrap} onClickCapture={lobbyClickSound}>
           <div className={lobby.lobbyCard}>
@@ -2393,6 +2435,9 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                   <button type="button" data-onboard="flock-quests" className={`${styles.infoBtn} ${styles.questsBtn}`} onClick={() => setQuestsOpen(true)} aria-label={t("quests.open")} title={t("quests.title")} aria-haspopup="dialog">
                     <QuestScrollIcon size={18} />
                     {(me?.questsClaimable ?? 0) > 0 ? <span className={styles.wornDot} aria-hidden /> : null}
+                  </button>
+                  <button type="button" className={`${styles.infoBtn} ${lobby.deskOnly}`} onClick={() => setRecordsOpen(true)} aria-label={t("lobby.records")} title={t("lobby.records")} aria-haspopup="dialog">
+                    <Trophy size={16} aria-hidden />
                   </button>
                   <span className={lobby.toolInline}>
                     <FlockSoundButton variant="lobby" onOpen={() => setSoundOpen(true)} />
@@ -2419,14 +2464,14 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                   </div>
                 </div>
                 <div className={lobby.balances} data-onboard="flock-balances">
-                  <div className={`${styles.balance} ${lobby.chip}`} aria-label={t("rubies.balance", { count: me?.rubies ?? 0 })} title={t("rubies.name")}>
+                  <button type="button" onClick={() => setShopTab("rubies")} className={`${styles.balance} ${lobby.chip} ${styles.balanceBtn}`} aria-label={t("rubies.balance", { count: me?.rubies ?? 0 })} title={t("rubies.name")}>
                     <RubyIcon size={16} />
                     <span>{me?.rubies ?? 0}</span>
-                  </div>
-                  <div className={`${styles.balance} ${styles.balanceEmerald} ${lobby.chip}`} aria-label={t("emeralds.balance", { count: me?.emeralds ?? 0 })} title={t("emeralds.name")}>
+                  </button>
+                  <button type="button" onClick={() => setShopTab("emeralds")} className={`${styles.balance} ${styles.balanceEmerald} ${lobby.chip} ${styles.balanceBtn}`} aria-label={t("emeralds.balance", { count: me?.emeralds ?? 0 })} title={t("emeralds.name")}>
                     <EmeraldIcon size={16} />
                     <span>{me?.emeralds ?? 0}</span>
-                  </div>
+                  </button>
                 </div>
               </div>
               <p className={lobby.tagline}>{t("tagline")}</p>
@@ -2514,46 +2559,6 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
                 </dl>
               ) : null}
 
-              </div>
-
-              <div className={lobby.colArtifacts}>
-                <button type="button" className={lobby.artifactsHead} onClick={() => setArtifactsOpen(true)} aria-haspopup="dialog" aria-label={t("artifacts.open")}>
-                  <span className={lobby.artifactsText}>
-                    <strong>{t("artifacts.title")}</strong>
-                    <span>{artifact > 0 ? t(`artifacts.items.${artifact}.name`) : t("artifacts.none")}</span>
-                  </span>
-                  <ChevronRight size={18} aria-hidden />
-                </button>
-                <ul className={lobby.artifactTiles}>
-                  {LOBBY_ARTIFACT_IDS.map((id) => {
-                    const owned = ownedArtifacts.includes(id);
-                    const worn = artifact === id;
-                    const name = t(`artifacts.items.${id}.name`);
-                    return (
-                      <li key={id}>
-                        <button
-                          type="button"
-                          className={`${lobby.artifactTile} ${worn ? lobby.artifactTileWorn : ""} ${owned ? "" : lobby.artifactTileLocked}`}
-                          aria-pressed={worn}
-                          aria-label={owned ? `${name}${worn ? `: ${t("artifacts.worn")}` : ""}` : `${name}: ${t("rubies.locked")}, ${t("rubies.price", { price: priceOfArtifact(id) })}`}
-                          onClick={() => setArtifactsOpen(true)}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={artifactIconSrc(id) ?? ""} alt="" width={40} height={40} loading="lazy" decoding="async" />
-                          <span className={lobby.artifactTileName}>{name}</span>
-                          {!owned ? (
-                            <span className={lobby.artifactTilePrice}>
-                              <Lock size={10} aria-hidden />
-                              {artifactCurrency(id, 10)}
-                              {priceOfArtifact(id)}
-                            </span>
-                          ) : null}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-                <p className={lobby.artifactsDesc}>{artifact > 0 ? t(`artifacts.items.${artifact}.desc`, artifactParams) : t("artifacts.hint")}</p>
               </div>
 
               <div className={lobby.colBoard}>

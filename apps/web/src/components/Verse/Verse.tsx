@@ -487,6 +487,7 @@ function Verse({
         {showActionBar ? (
           <div
             className={styles.inlineActions}
+            data-weather-ignore
             role="toolbar"
             aria-label={verseReference}
             onClick={(event) => event.stopPropagation()}

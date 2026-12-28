@@ -113,7 +113,7 @@ export default function ProfileStats({ userId, own = false }: { userId: string; 
         )}
       </section>
 
-      <section className={`${styles.card} ${styles.flockCard}`} aria-label={t("flock")}>
+      <section className={`${styles.card}`} aria-label={t("flock")}>
         <div className={styles.cardHead}>
           <h2 className={styles.cardTitle}>
             <Trophy size={17} aria-hidden /> {t("flock")}

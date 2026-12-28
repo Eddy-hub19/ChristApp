@@ -56,40 +56,26 @@
 .panel,
 .card,
 .story {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
   box-sizing: border-box;
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
-  border-radius: 14px;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
   background: rgba(24, 36, 42, 0.94);
   color: #fff;
   text-align: center;
 }
 
-// шторм не должен закрывать корабль и команду: узкая полоса под карточкой заданий, на широком экране - рядом с ней
+// всё лежит в колонке под карточкой заданий: ничего не накладывается друг на друга и не достаёт до нижних кнопок
 .panel {
-  top: calc(max(8px, env(safe-area-inset-top)) + 140px);
-  z-index: 6;
-  width: min(340px, calc(100vw - 112px));
-  padding: 5px 8px 7px;
-
-  @media (min-width: 900px) {
-    top: max(8px, env(safe-area-inset-top));
-    left: 490px;
-    width: min(340px, calc(100vw - 660px));
-    min-width: 250px;
-    transform: none;
-  }
+  align-self: center;
+  width: min(330px, 100%);
+  padding: 5px 8px 6px;
 }
 
 .card {
-  top: calc(max(8px, env(safe-area-inset-top)) + 150px);
-  z-index: 4;
   width: max-content;
-  max-width: min(320px, calc(100vw - 116px));
-  padding: 6px 14px;
-  pointer-events: none;
+  max-width: 100%;
+  padding: 5px 12px;
 
   small {
     color: #9fd8b0;
@@ -99,9 +85,9 @@
 
   p {
     margin: 2px 0 0;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
-    line-height: 1.35;
+    line-height: 1.3;
   }
 
   .work {
@@ -110,15 +96,10 @@
 }
 
 .story {
-  position: fixed;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 190px);
-  z-index: 5;
-  width: min(420px, calc(100vw - 24px));
-  margin: 0;
-  padding: 10px 14px;
-  font-size: 14px;
-  line-height: 1.45;
-  pointer-events: none;
+  width: min(380px, 100%);
+  padding: 7px 11px;
+  font-size: 12.5px;
+  line-height: 1.35;
 }
 
 .title {
@@ -180,94 +161,42 @@
 }
 
 .crew {
-  position: fixed;
-  left: 50%;
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 62px);
-  transform: translateX(-50%);
-  z-index: 6;
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: flex-start;
   box-sizing: border-box;
-  width: min(430px, calc(100vw - 150px));
-  padding: 8px 12px;
-  border: 1.5px solid rgba(255, 221, 150, 0.45);
-  border-radius: 14px;
+  width: min(360px, 100%);
+  padding: 5px 9px;
+  border: 1px solid rgba(255, 221, 150, 0.4);
+  border-radius: 12px;
   background: rgba(30, 27, 22, 0.93);
   color: #fff;
   font: inherit;
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 12px;
+  line-height: 1.3;
   text-align: left;
   cursor: pointer;
+  pointer-events: auto;
 
   .crewFace {
     flex: none;
-    width: 46px;
-    height: 47px;
-    border: 1.5px solid rgba(255, 221, 150, 0.55);
-    border-radius: 12px;
+    width: 34px;
+    height: 35px;
+    border: 1px solid rgba(255, 221, 150, 0.55);
+    border-radius: 9px;
     background: linear-gradient(#3d6f86, #2a4a5c);
   }
 
   b {
     display: block;
     color: #ffd98a;
-    font-size: 12px;
+    font-size: 11px;
   }
 }
 
 .stack {
-  display: contents;
-}
-
-@media (max-width: 600px) {
-  .stack {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    position: fixed;
-    top: calc(max(8px, env(safe-area-inset-top)) + 150px);
-    left: 50%;
-    z-index: 6;
-    width: calc(100vw - 116px);
-    transform: translateX(-50%);
-    pointer-events: none;
-
-    > .card,
-    > .story,
-    > .crew {
-      position: static;
-      box-sizing: border-box;
-      width: 100%;
-      max-width: 100%;
-      margin: 0;
-      transform: none;
-    }
-
-    > .story {
-      font-size: 12.5px;
-    }
-
-    > .crew {
-      pointer-events: auto;
-    }
-  }
-
-  // в шторм реплика идёт под панелью шторма и поджата, чтобы не закрывать ни её, ни корабль
-  .stack.stormy {
-    top: calc(max(8px, env(safe-area-inset-top)) + 240px);
-
-    > .crew {
-      padding: 5px 9px;
-      font-size: 12px;
-      line-height: 1.3;
-
-      .crewFace {
-        width: 34px;
-        height: 35px;
-      }
-    }
-  }
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
 }

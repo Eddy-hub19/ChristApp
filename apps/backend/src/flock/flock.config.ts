@@ -1080,17 +1080,18 @@ export const FLOCK_CONFIG = {
     specials: { enabled: true, emeralds: 2 },
   },
 
-  // --- щоденні завдання (доба за rubies.dailyTimeZone): 3 на день, невзяте не копичиться ---
+  // --- щоденні завдання (доба за rubies.dailyTimeZone): 3 випадкові на день, невзяте не копичиться ---
   quests: {
     enabled: true,
     /**
-     * Нагороди легких завдань за порядком слота: 4 і 6 рубінів (поза rubies.dailyEarnCap). `hard` (смарагди) не видається:
+     * Нагороди легких завдань за порядком слота: 4, 6 і 5 рубінів (поза rubies.dailyEarnCap). `hard` (смарагди) не видається:
      * складних щоденних завдань нема (їх пул вимкнено), смарагди дають лише `achievements`.
      */
     rewards: {
       simple: [
         { type: 'rubies', amount: 4 },
         { type: 'rubies', amount: 6 },
+        { type: 'rubies', amount: 5 },
       ],
       hard: { type: 'emeralds', amount: 3 },
     } as const,
@@ -1102,16 +1103,28 @@ export const FLOCK_CONFIG = {
     minMove: 6,
     /**
      * Пул (target - в одиницях виду: штуки, маса, секунди; weight - вага при виборі, за замовчуванням 1; enabled:false - не видається).
-     * Слоти 0 і 1 беруть різні легкі, слот 2 - складне; учорашнє в тому ж слоті не повторюється.
+     * Три слоти беруть випадкові легкі різних видів; учорашні не повторюються (поки є з чого обрати).
      * Завдання «купити скін» рахують лише покупку гравцем (рубіни): видача адміном, нагороди й смарагдова покупка не рахуються.
      */
     pool: [
+      { id: 'food_s', tier: 'simple', kind: 'food', target: 100 },
       { id: 'food', tier: 'simple', kind: 'food', target: 250 },
+      { id: 'food_l', tier: 'simple', kind: 'food', target: 500 },
+      { id: 'sprint_s', tier: 'simple', kind: 'sprint', target: 30 },
       { id: 'sprint', tier: 'simple', kind: 'sprint', target: 60 },
+      { id: 'sprint_l', tier: 'simple', kind: 'sprint', target: 120 },
+      { id: 'alive_s', tier: 'simple', kind: 'alive', target: 600 },
       { id: 'alive', tier: 'simple', kind: 'alive', target: 1200 },
+      { id: 'mass_s', tier: 'simple', kind: 'mass', target: 2000 },
+      { id: 'mass_m', tier: 'simple', kind: 'mass', target: 5000 },
+      { id: 'play', tier: 'simple', kind: 'play', target: 900 },
+      { id: 'eat_one', tier: 'simple', kind: 'eat', target: 1 },
+      { id: 'eat_few', tier: 'simple', kind: 'eat', target: 5 },
+      { id: 'eat_many', tier: 'simple', kind: 'eat', target: 10 },
+      { id: 'castles_win', tier: 'simple', kind: 'castles', target: 1, weight: 0.5 },
       { id: 'buy_skin_regular', tier: 'simple', kind: 'buy_skin_regular', target: 1 },
-      /** Особливий або преміум скін. */
-      { id: 'buy_skin_special', tier: 'simple', kind: 'buy_skin_special', target: 1 },
+      /** Особливий або преміум скін. Вимкнено, поки ці скіни сховані з лобі. */
+      { id: 'buy_skin_special', tier: 'simple', kind: 'buy_skin_special', target: 1, enabled: false },
       /** Складні щоденні (смарагди) вимкнено: смарагди тепер лише за `achievements`. Значення лишено на випадок повернення. */
       { id: 'mass', tier: 'hard', kind: 'mass', target: 30000, weight: 0.3, enabled: false },
       { id: 'boss', tier: 'hard', kind: 'boss', target: 50, weight: 0.3, enabled: false },
@@ -1495,7 +1508,7 @@ export const FLOCK_CONFIG = {
 export interface QuestDef {
   id: string;
   tier: 'simple' | 'hard';
-  kind: 'food' | 'mass' | 'alive' | 'sprint' | 'boss' | 'top1' | 'castles' | 'survive_map' | 'tiger' | 'buy_skin_regular' | 'buy_skin_special';
+  kind: 'food' | 'mass' | 'alive' | 'sprint' | 'boss' | 'top1' | 'castles' | 'survive_map' | 'tiger' | 'play' | 'eat' | 'buy_skin_regular' | 'buy_skin_special';
   target: number;
   /** Вага при випадковому виборі (за замовчуванням 1). */
   weight?: number;
@@ -1956,14 +1969,10 @@ export const FREE_SKINS = FLOCK_CONFIG.rubies.freeSkins;
  * Порядок = розкладка лобі: 6 овечок (0-5), ряд вовків (8, 9 і нові 37-40).
  */
 export const FREE_SKIN_IDS: readonly number[] = [
-  0, 1, 2, 3, 4, 5, 8, 9, 37, 38, 39, 40,
+  0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 8, 9, 37, 38, 39, 40,
 ];
-/**
- * Зняті безкоштовні скіни (третій ряд лобі): 6 «Ягня», 7 «Баран», 10 «Собака», 11 «Персикова вівця». Нумерація не змінюється,
- * спрайти лишаються в коді, id зарезервовані: не обираються, не купуються й не потрапляють на арену (замість них - скін 0).
- * Дзеркало для клієнта - REMOVED_SKIN_IDS у frontend/src/lib/rubies.ts.
- */
-export const REMOVED_SKINS: readonly number[] = [6, 7, 10, 11];
+/** Зняті скіни (зараз таких немає: 6, 7, 10, 11 повернуто як базові кольори). Дзеркало для клієнта - REMOVED_SKIN_IDS у frontend/src/lib/rubies.ts. */
+export const REMOVED_SKINS: readonly number[] = [];
 export const isRemovedSkin = (id: number) => REMOVED_SKINS.includes(id);
 export const isFreeSkin = (id: number) => FREE_SKIN_IDS.includes(id);
 /**
@@ -1979,7 +1988,7 @@ export const isLobbyHiddenSkin = (id: number) => LOBBY_HIDDEN_SKINS.includes(id)
 export const TEAM_SHEEP = 1;
 export const TEAM_WOLF = 2;
 export const TEAM_FREE_SKINS: Record<number, readonly number[]> = {
-  [TEAM_SHEEP]: [0, 1, 2, 3, 4, 5, 12, 14, 15, 17, 34, 35],
+  [TEAM_SHEEP]: [0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 14, 15, 17, 34, 35],
   [TEAM_WOLF]: [8, 9, 37, 38, 39, 40],
 };
 /** Радіус огляду в «Замках» (однаковий для всіх, не залежить від маси). */

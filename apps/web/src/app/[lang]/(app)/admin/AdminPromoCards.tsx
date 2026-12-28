@@ -4,10 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { fetchAdminPromoCards, setAdminPromoCards, type PromoCardsConfig } from "@/lib/queries/adminQueries";
 import { queryKeys } from "@/lib/queryKeys";
-import { PROMO_POSTERS, PROMO_SECTIONS } from "@/components/ChatList/promoPoster";
+import { PROMO_BANNERS, PROMO_POSTERS, PROMO_RIGHT_CARDS } from "@/components/ChatList/promoPoster";
 import styles from "./admin.module.scss";
 
-/** Промо-плашки над чатами: что крутится слева (игры) и справа (разделы). Меняются каждые 30 минут по очереди. */
+/** Промо-плашки над чатами: широкая картинка сверху, под ней игры слева, разделы или игры справа (эти меняются каждые 30 минут по очереди). */
 export default function AdminPromoCards() {
   const t = useTranslations("admin.promoCards");
   const tp = useTranslations("chat.promo");
@@ -25,13 +25,29 @@ export default function AdminPromoCards() {
 
   const groups = [
     { side: "left", cards: PROMO_POSTERS },
-    { side: "right", cards: PROMO_SECTIONS },
+    { side: "right", cards: PROMO_RIGHT_CARDS },
   ] as const;
 
   return (
     <section className={styles.section}>
       <h3 className={styles.sectionTitle}>{t("title")}</h3>
       <p className={styles.meta}>{t("hint")}</p>
+      {cfg ? (
+        <fieldset className={styles.promoFieldset} disabled={save.isPending}>
+          <legend>{t("top")}</legend>
+          <div className={styles.promoOptions}>
+            {[...PROMO_BANNERS, { id: "none", banner: null }].map(({ id, banner }) => (
+              <label key={id} className={styles.promoOption}>
+                {banner ? <span className={styles.promoPreview} style={{ backgroundImage: `url("${banner}")` }} aria-hidden /> : null}
+                <span className={styles.promoOptionLabel}>
+                  <input type="radio" name="promoTop" checked={cfg.top === id} onChange={() => save.mutate({ ...cfg, top: id })} />
+                  {t(`banner.${id}`)}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ) : null}
       {cfg ? groups.map(({ side, cards }) => (
         <fieldset key={side} className={styles.promoFieldset} disabled={save.isPending}>
           <legend>{t(side)}</legend>
@@ -45,7 +61,7 @@ export default function AdminPromoCards() {
               };
               return (
                 <label key={id} className={styles.promoOption}>
-                  <span className={styles.promoPreview} style={{ backgroundImage: `url("${banner}")` }} aria-hidden />
+                  <span className={styles.promoPreview} style={{ backgroundImage: `url("${(id === "kingdom" && PROMO_BANNERS.find((b) => b.id === cfg.top)?.banner) || banner}")` }} aria-hidden />
                   <span className={styles.promoOptionLabel}>
                     <input type="checkbox" checked={on} disabled={isOnlyCard} onChange={toggle} />
                     {id === "snow" ? t("snow") : tp(titleKey)}

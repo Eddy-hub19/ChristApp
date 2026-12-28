@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
+import CurrencyShop from "@/components/CurrencyShop/CurrencyShop";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import { useWallet } from "@/hooks/useWallet";
 import styles from "./RubyBalance.module.scss";
@@ -18,9 +20,17 @@ export function RubyPill({ value, size = "md", className }: PillProps) {
   );
 }
 
-/** Баланс рубинов текущего человека из общего кэша (до загрузки ничего не показывает, чтобы не мигал «0»). */
-export default function RubyBalance(props: Omit<PillProps, "value">) {
+/** Баланс рубинов текущего человека из общего кэша (до загрузки ничего не показывает, чтобы не мигал «0»); по клику - магазин. */
+export default function RubyBalance({ className, ...props }: Omit<PillProps, "value">) {
   const { data } = useWallet();
+  const [shopOpen, setShopOpen] = useState(false);
   if (!data) return null;
-  return <RubyPill value={data.rubies} {...props} />;
+  return (
+    <>
+      <button type="button" className={`${styles.trigger} ${className ?? ""}`} onClick={() => setShopOpen(true)} aria-haspopup="dialog">
+        <RubyPill value={data.rubies} {...props} />
+      </button>
+      {shopOpen ? <CurrencyShop rubies={data.rubies} emeralds={data.emeralds} onClose={() => setShopOpen(false)} /> : null}
+    </>
+  );
 }

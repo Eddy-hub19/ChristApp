@@ -1,3 +1,5 @@
+@use "../../styles/glass";
+
 .wrap {
   display: flex;
   flex-direction: column;
@@ -26,9 +28,7 @@
   align-items: center;
   gap: 2px;
   padding: 12px 4px 10px;
-  border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--line-soft));
-  border-radius: 16px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 14%, var(--surface-elevated)), var(--surface-elevated));
+  @include glass.frosted-glass;
   text-align: center;
 }
 
@@ -70,14 +70,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px;
-  border: 1px solid var(--line-soft);
-  border-radius: 18px;
-  background: var(--surface-elevated);
-}
-
-.flockCard {
-  border-color: color-mix(in srgb, #c9a14a 40%, var(--line-soft));
-  background: linear-gradient(160deg, color-mix(in srgb, #c9a14a 13%, var(--surface-elevated)), var(--surface-elevated) 60%);
+  @include glass.frosted-glass;
 }
 
 .cardHead {

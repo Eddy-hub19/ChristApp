@@ -514,6 +514,7 @@ enum RubyReason {
   ONBOARDING
   KINGDOM_CHAPTER
   KINGDOM_SHOP
+  BACKGROUND_PURCHASE
 }
 
 enum EmeraldReason {

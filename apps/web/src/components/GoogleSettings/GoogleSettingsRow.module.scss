@@ -84,3 +84,9 @@
 .messageError {
   color: #c25a5a;
 }
+
+@media (max-width: 600px) {
+  .actionBtn {
+    font-size: 12px;
+  }
+}

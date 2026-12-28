@@ -12,7 +12,6 @@ import PlayerAutoPause from "@/components/SheepPlayer/PlayerAutoPause";
 import PwaInstallPrompt from "@/components/PwaInstallPrompt/PwaInstallPrompt";
 import PwaRegistration from "@/components/PwaRegistration/PwaRegistration";
 import PushAutoSync from "@/components/PushAutoSync/PushAutoSync";
-import HutBackgroundOffer from "@/components/HutBackgroundOffer/HutBackgroundOffer";
 import PushEnablePrompt from "@/components/PushEnablePrompt/PushEnablePrompt";
 import BackgroundGuard from "@/components/BackgroundGuard/BackgroundGuard";
 import SnowEffect from "@/components/SnowEffect/SnowEffect";
@@ -61,7 +60,6 @@ export default function AppShellLayout({
             <PlayerAutoPause />
             <OtaraAnnouncement />
             <PushEnablePrompt />
-            <HutBackgroundOffer />
             <DesignBackdrop />
             <SnowEffect />
             <BackgroundGuard />

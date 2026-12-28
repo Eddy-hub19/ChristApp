@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
 import { fetchMemorizeOverview, memorizeQueryKey } from "@/lib/memorize/api";
 import {
   useCallback,
@@ -11,7 +12,7 @@ import {
   useState,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Settings } from "lucide-react";
+import { Brain, ChevronRight, Gamepad2, ListChecks, Settings } from "lucide-react";
 import {
   BG_BLUR_MAX,
   DESIGN_BACKGROUNDS,
@@ -111,6 +112,8 @@ import {
   verseHighlightsQueryKey,
 } from "@/lib/queries/versesQueries";
 
+const BibleQuiz = dynamic(() => import("@/components/BibleQuiz/BibleQuiz"), { ssr: false });
+
 type VerseType = {
   pk: number;
   verse: number;
@@ -130,10 +133,13 @@ type ModalStep =
   | "search"
   | "translation"
   | "saved"
+  | "study"
+  | "games"
   | "memorize";
 
 /** Раздел «Заучивание» грузится только при открытии вкладки: основной чанк Библии не растёт. */
 const ShareToChatModal = dynamic(() => import("@/components/Verse/ShareToChatModal"), { ssr: false });
+const BibleGames = dynamic(() => import("./BibleGames"), { ssr: false });
 const MemorizeSection = dynamic(() => import("@/components/Memorize/MemorizeSection"), { ssr: false });
 
 const SHOW_VERSE_ACTIONS = true;
@@ -217,6 +223,7 @@ export default function BibleReader({
   const [shareTargets, setShareTargets] = useState<ShareTarget[]>([]);
   const [highlightStorageEpoch, setHighlightStorageEpoch] = useState(0);
   const [modalStep, setModalStep] = useState<ModalStep>("testament");
+  const [quizOpen, setQuizOpen] = useState(false);
   /** На телефоні під час читання нижній навбар прихований (у вікні вибору книги/пошуку він знову видимий). На ПК навбар лишається. Лампочку теми лишаємо. */
   const isMobileLayout = useMediaQuery("(max-width: 767px)");
   useFullscreenMode(isMobileLayout && !isSelectorOpen, { keepThemeToggle: true });
@@ -1237,19 +1244,26 @@ export default function BibleReader({
             : modalStep === "saved"
               ? tSearch("tabBookmarks")
               : modalStep === "memorize"
-                ? tSearch("tabMemorize")
+                ? tSearch("studyMemorize")
+                : modalStep === "games"
+                  ? tSearch("studyGames")
+                : modalStep === "study"
+                  ? tSearch("studyTitle")
                 : tSearch("chooseTestament");
 
   const goBackInPicker = () => {
     if (modalStep === "chapters") setModalStep("books");
-    else if (modalStep === "books" || modalStep === "search" || modalStep === "saved" || modalStep === "memorize")
+    else if (modalStep === "books" || modalStep === "search" || modalStep === "saved" || modalStep === "study")
       setModalStep("testament");
+    else if (modalStep === "memorize" || modalStep === "games") setModalStep("study");
     else if (modalStep === "translation") closePicker();
   };
 
   return (
     <section
       className={styles.bibleReader}
+      /* В читалке снег нигде не скапливается (падает как обычно): шапки ложились под плашкой и мешали читать. */
+      data-weather-ignore
       style={settingsStyle}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
@@ -1264,7 +1278,7 @@ export default function BibleReader({
         inert={floatingNavScrolledAway}
       >
         <div className={styles.headerCollapseInner}>
-          <div className={styles.headerBar}>
+          <div className={styles.headerBar} data-weather-ignore>
             {/* Лише телефон: навбар прихований, тож виходимо в чат цією кнопкою. */}
             <Link
               href="/chat"
@@ -1351,6 +1365,7 @@ export default function BibleReader({
           />
           <div
             className={styles.settingsPopover}
+            data-weather-ignore
             role="dialog"
             aria-label={tSearch("readerSettings")}
           >
@@ -1510,13 +1525,13 @@ export default function BibleReader({
                     ["books", tSearch("tabBooks")],
                     ["search", tSearch("tabSearch")],
                     ["saved", tSearch("tabBookmarks")],
-                    ...(user ? ([["memorize", tSearch("tabMemorize")]] as const) : []),
+                    ["study", tSearch("tabStudy")],
                   ] as const
                 ).map(([key, label]) => {
                   const active =
                     key === "books"
                       ? modalStep === "testament" || modalStep === "books" || modalStep === "chapters"
-                      : modalStep === key;
+                      : modalStep === key || (key === "study" && (modalStep === "memorize" || modalStep === "games"));
                   return (
                     <button
                       key={key}
@@ -1533,7 +1548,7 @@ export default function BibleReader({
                       }}
                     >
                       {label}
-                      {key === "memorize" && memorizeDue > 0 && (
+                      {key === "study" && memorizeDue > 0 && (
                         <span className={styles.tabCount} aria-label={tMem("due", { count: memorizeDue })}>
                           {memorizeDue}
                         </span>
@@ -1669,6 +1684,52 @@ export default function BibleReader({
                     })}
                   </ul>
                 )}
+              </div>
+            )}
+
+            {modalStep === "games" && (
+              <div className={styles.modalBody}>
+                <BibleGames user={user} />
+              </div>
+            )}
+
+            {modalStep === "study" && (
+              <div className={styles.modalBody}>
+                <ul className={styles.studyList}>
+                  {user ? (
+                    <li>
+                      <button type="button" className={styles.studyItem} onClick={() => setModalStep("memorize")}>
+                        <span className={styles.studyIcon} aria-hidden><Brain size={22} /></span>
+                        <span className={styles.studyText}>
+                          <b>{tSearch("studyMemorize")}</b>
+                          <small>{tSearch("studyMemorizeText")}</small>
+                        </span>
+                        <ChevronRight size={18} aria-hidden />
+                      </button>
+                    </li>
+                  ) : null}
+                  <li>
+                    <button type="button" className={styles.studyItem} onClick={() => setQuizOpen(true)}>
+                      <span className={styles.studyIcon} aria-hidden><ListChecks size={22} /></span>
+                      <span className={styles.studyText}>
+                        <b>{tSearch("studyQuiz")}</b>
+                        <small>{tSearch("studyQuizText")}</small>
+                      </span>
+                      <ChevronRight size={18} aria-hidden />
+                    </button>
+                  </li>
+                  <li>
+                    <button type="button" className={styles.studyItem} onClick={() => setModalStep("games")}>
+                      <span className={styles.studyIcon} aria-hidden><Gamepad2 size={22} /></span>
+                      <span className={styles.studyText}>
+                        <b>{tSearch("studyGames")}</b>
+                        <small>{tSearch("studyGamesText")}</small>
+                      </span>
+                      <ChevronRight size={18} aria-hidden />
+                    </button>
+                  </li>
+                </ul>
+                {quizOpen ? createPortal(<BibleQuiz open onClose={() => setQuizOpen(false)} />, document.body) : null}
               </div>
             )}
 
@@ -1937,7 +1998,7 @@ export default function BibleReader({
         </div>
       )}
       {memorizeNotice ? (
-        <div className={styles.memorizeNotice} role="status" aria-live="polite">
+        <div className={styles.memorizeNotice} role="status" aria-live="polite" data-weather-ignore>
           {memorizeNotice}
         </div>
       ) : null}

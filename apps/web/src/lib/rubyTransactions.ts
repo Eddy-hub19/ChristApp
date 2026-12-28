@@ -21,6 +21,7 @@ export const RUBY_REASONS = [
   "RACE_WIN",
   "FRIEND_GIFT_SENT",
   "FRIEND_GIFT_RECEIVED",
+  "BACKGROUND_PURCHASE",
 ] as const;
 export type RubyReason = (typeof RUBY_REASONS)[number];
 

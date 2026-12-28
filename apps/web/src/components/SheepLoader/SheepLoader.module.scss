@@ -4,7 +4,8 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  overflow: hidden;
+  /* обрезаем только по бокам (выезжающие слова): снизу ореол названия не должен обрываться ровной кромкой */
+  overflow-x: clip;
 }
 
 .fullscreen {

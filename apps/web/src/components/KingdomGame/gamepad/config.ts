@@ -2,7 +2,7 @@
  * Настройки и раскладки геймпадов. Действия отделены от физических кнопок: для стандартных контроллеров раскладка известна,
  * для остальных (старые USB) она снимается калибровкой. Всё хранится на устройстве, раскладка - отдельно на каждый контроллер.
  */
-export const PAD_ACTIONS = ["confirm", "back", "gather", "bag", "attack", "alt", "hold", "hold2", "up", "down", "left", "right", "menu", "map", "center"] as const;
+export const PAD_ACTIONS = ["confirm", "back", "gather", "bag", "radial", "sword", "attack", "guard", "up", "down", "left", "right", "menu", "map", "center"] as const;
 export type PadAction = (typeof PAD_ACTIONS)[number];
 export const AXIS_NAMES = ["lx", "ly", "rx", "ry"] as const;
 export type AxisName = (typeof AXIS_NAMES)[number];
@@ -27,10 +27,14 @@ export interface PadPrefs {
   invertY: boolean;
   hideTouch: boolean;
   tv: boolean;
+  /** Консольный интерфейс: сам по факту игры с геймпада, всегда при подключённом контроллере или никогда. */
+  consoleMode: "auto" | "on" | "off";
+  /** Масштаб интерфейса; мир игры он не меняет. */
+  uiScale: number;
   profiles: Record<string, Profile>;
 }
 
-const DEFAULTS: PadPrefs = { glyphs: "auto", sensL: 1, sensR: 1, dead: 0.18, vibro: true, power: 0.7, invertX: false, invertY: false, hideTouch: true, tv: false, profiles: {} };
+const DEFAULTS: PadPrefs = { glyphs: "auto", sensL: 1, sensR: 1, dead: 0.18, vibro: true, power: 0.7, invertX: false, invertY: false, hideTouch: true, tv: false, consoleMode: "auto", uiScale: 1, profiles: {} };
 const KEY = "kingdom.gamepad";
 let prefs: PadPrefs | null = null;
 const listeners = new Set<() => void>();
@@ -66,7 +70,7 @@ const buttons = (map: Partial<Record<PadAction, number>>) =>
   Object.fromEntries(Object.entries(map).map(([a, b]) => [a, { b }])) as Profile["buttons"];
 
 export const STANDARD_PROFILE: Profile = {
-  buttons: buttons({ confirm: 0, back: 1, gather: 2, bag: 3, alt: 4, attack: 5, hold2: 6, hold: 7, map: 8, menu: 9, center: 11, up: 12, down: 13, left: 14, right: 15 }),
+  buttons: buttons({ confirm: 0, back: 1, gather: 2, bag: 3, radial: 4, sword: 5, guard: 6, attack: 7, map: 8, menu: 9, center: 11, up: 12, down: 13, left: 14, right: 15 }),
   axes: { lx: axis(0), ly: axis(1), rx: axis(2), ry: axis(3) },
 };
 
@@ -75,11 +79,27 @@ export const STANDARD_PROFILE: Profile = {
  * назначается - порядок осей у таких устройств разный. Крестовина на «шляпной» оси определяется на лету (см. manager).
  */
 export const GENERIC_PROFILE: Profile = {
-  buttons: buttons({ bag: 0, back: 1, confirm: 2, gather: 3, hold2: 4, hold: 5, alt: 6, attack: 7, map: 8, menu: 9, center: 11 }),
+  buttons: buttons({ bag: 0, back: 1, confirm: 2, gather: 3, guard: 4, attack: 5, radial: 6, sword: 7, map: 8, menu: 9, center: 11 }),
   axes: { lx: axis(0), ly: axis(1), rx: null, ry: null },
 };
 
-export const profileFor = (pad: Gamepad): Profile => padPrefs().profiles[pad.id] ?? (pad.mapping === "standard" ? STANDARD_PROFILE : GENERIC_PROFILE);
+/**
+ * Раскладки, сохранённые до радиального меню, знают действия alt / hold / hold2. Физические кнопки пользователя остаются его,
+ * меняется только смысл: бывший alt - меню (L1), attack - меч (R1), hold - атака (R2), hold2 - защита (L2).
+ * В хранилище ничего не переписывается, пока игрок сам не переназначит кнопку.
+ */
+function upgrade(profile: Profile): Profile {
+  const old = profile.buttons as Profile["buttons"] & { alt?: Binding; hold?: Binding; hold2?: Binding };
+  if (!old.alt && !old.hold && !old.hold2) return profile;
+  const { alt, hold, hold2, attack, ...rest } = old;
+  return { ...profile, buttons: { ...rest, radial: alt, sword: hold ? attack : undefined, attack: hold ?? attack, guard: hold2 } };
+}
+
+export function profileFor(pad: Gamepad): Profile {
+  const saved = padPrefs().profiles[pad.id];
+  if (saved) return upgrade(saved);
+  return pad.mapping === "standard" ? STANDARD_PROFILE : GENERIC_PROFILE;
+}
 
 export function saveProfile(id: string, profile: Profile | null) {
   const profiles = { ...padPrefs().profiles };
@@ -99,10 +119,10 @@ export function glyphKind(id: string): GlyphKind {
 }
 
 const LABELS: Record<Exclude<GlyphKind, "generic">, Record<PadAction, string>> = {
-  xbox: { confirm: "A", back: "B", gather: "X", bag: "Y", attack: "RB", alt: "LB", hold: "RT", hold2: "LT", up: "↑", down: "↓", left: "←", right: "→", menu: "Menu", map: "View", center: "R3" },
-  ps: { confirm: "×", back: "○", gather: "□", bag: "△", attack: "R1", alt: "L1", hold: "R2", hold2: "L2", up: "↑", down: "↓", left: "←", right: "→", menu: "Options", map: "Share", center: "R3" },
+  xbox: { confirm: "A", back: "B", gather: "X", bag: "Y", radial: "LB", sword: "RB", attack: "RT", guard: "LT", up: "↑", down: "↓", left: "←", right: "→", menu: "Menu", map: "View", center: "R3" },
+  ps: { confirm: "×", back: "○", gather: "□", bag: "△", radial: "L1", sword: "R1", attack: "R2", guard: "L2", up: "↑", down: "↓", left: "←", right: "→", menu: "Options", map: "Share", center: "R3" },
   // у Nintendo буквы на тех же местах переставлены
-  switch: { confirm: "B", back: "A", gather: "Y", bag: "X", attack: "R", alt: "L", hold: "ZR", hold2: "ZL", up: "↑", down: "↓", left: "←", right: "→", menu: "+", map: "−", center: "R3" },
+  switch: { confirm: "B", back: "A", gather: "Y", bag: "X", radial: "L", sword: "R", attack: "ZR", guard: "ZL", up: "↑", down: "↓", left: "←", right: "→", menu: "+", map: "−", center: "R3" },
 };
 
 /** Подпись кнопки действия. У неизвестных контроллеров - номер физической кнопки, как он напечатан на корпусе. */

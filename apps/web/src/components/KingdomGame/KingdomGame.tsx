@@ -43,10 +43,13 @@ import KingdomBugReport from "./KingdomBugReport";
 import KingdomBugList from "./KingdomBugList";
 import PadLayer from "./gamepad/PadLayer";
 import { padSfx, pollPad } from "./gamepad/manager";
-import { useInputMode, useKingdomPad, type PadApi } from "./gamepad/useKingdomPad";
+import { useConsole, useInputMode, useKingdomPad, type PadApi, type RadialItem } from "./gamepad/useKingdomPad";
+import RadialMenu from "./gamepad/RadialMenu";
+import PauseMenu, { type PauseExtra } from "./gamepad/PauseMenu";
+import padMenus from "./gamepad/PadMenus.module.scss";
 import { FunActions, FunMenu, funHud, hasFunItems, type FunHud } from "./KingdomFunUi";
 import { KingdomMusic } from "./kingdomMusic";
-import KingdomLobbySettings from "./KingdomLobbySettings";
+import KingdomLobbySettings, { type SettingsTab } from "./KingdomLobbySettings";
 import KingdomSoundPanel from "./KingdomSoundPanel";
 import { fetchMyBugs } from "./kingdomBugs";
 import { usePresenceSocket } from "@/components/PresenceSocket/PresenceSocket";
@@ -328,6 +331,14 @@ interface DoneInfo {
   chapter: number;
   rubies: number;
 }
+
+/** Шаги окна «Как играть»; keys - есть отдельные подсказки для телефона и компьютера. */
+const GUIDE_STEPS = [
+  { topic: "move", Icon: Hand, keys: true },
+  { topic: "build", Icon: Pickaxe, keys: false },
+  { topic: "defend", Icon: Shield, keys: true },
+  { topic: "coop", Icon: Users, keys: false },
+] as const;
 
 export default function KingdomGame({ inviteCode, onClose }: { inviteCode: string | null; onClose: () => void }) {
   const t = useTranslations("kingdom");
@@ -652,9 +663,14 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const tutBusy = useRef(false);
   tutBusy.current = dialogQueue.length > 0 || done !== null || newBlock !== null || finale;
   const keysRef = useRef(new Set<string>());
+  /** Колонка под заданиями: сюда встаёт наставник. */
+  const [feed, setFeed] = useState<HTMLDivElement | null>(null);
   const padApi = useRef<PadApi>(null) as React.MutableRefObject<PadApi>;
-  const padContext = useKingdomPad(padApi);
+  const { context: padContext, radial: padRadial } = useKingdomPad(padApi);
   const padMode = useInputMode() === "pad";
+  const consoleMode = useConsole();
+  const [pause, setPause] = useState<"main" | SettingsTab | null>(null);
+  const [questFocus, setQuestFocus] = useState(false);
   const joyRef = useRef<{ id: number; bx: number; by: number } | null>(null);
   /** Штурвал на экране: обычный джойстик отключён. */
   const wheelOnRef = useRef(false);
@@ -1605,6 +1621,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     book: [tutBook, () => setTutBook(false)],
     tester: [testerOpen, () => setTesterOpen(false)],
     bug: [bug !== null, () => setBug(null)],
+    pause: [pause !== null, () => setPause(null)],
+    quests: [questFocus, () => setQuestFocus(false)],
   };
   const openWindows = Object.keys(windows).filter((k) => windows[k][0]).join(" ");
   const shownWindows = useRef<string[]>([]);
@@ -1616,6 +1634,28 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     for (const k of now) if (k !== fresh) windows[k][1]();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- закрывать нужно только при смене набора открытых окон
   }, [openWindows]);
+
+  // радиальное меню открывает только уже существующие окна
+  const openBag = () => {
+    playSfx("tap");
+    setBagOpen((v) => !v);
+    setBagCode(null);
+    setBagAsk(false);
+  };
+  const radialItem = (id: RadialItem["id"], reason: string, run: () => void): RadialItem => ({ id, label: t(`pad.radial.${id}`), reason: reason && t(`pad.radial.why.${reason}`), run });
+  const radialItems: RadialItem[] = [
+    radialItem("bag", "", openBag),
+    radialItem("map", training ? "training" : "", () => openChapters()),
+    radialItem("build", hud.near >= 0 || restItems ? "" : "noSite", () => (hud.near >= 0 ? setPanelSite(hud.near) : setRestOpen(true))),
+    radialItem("shop", training ? "training" : testMode ? "testMode" : "", () => setShopOpen(true)),
+    radialItem("settings", "", () => setPause("game")),
+    radialItem("chat", "", () => setChatOpen(true)),
+    radialItem("rest", restItems ? "" : "noRest", () => setRestOpen(true)),
+    radialItem("quests", training ? "training" : "", () => {
+      setTaskOpen(true);
+      setQuestFocus(true);
+    }),
+  ];
 
   // геймпад: те же действия, что у клавиатуры, джойстика и кнопок HUD
   padApi.current = {
@@ -1660,24 +1700,37 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       return true;
     },
     attack: doSwing,
-    alt: () => (hud.hasShield ? toggleGuard() : toggleSword()),
-    gather: toggleAuto,
-    bag: () => {
-      playSfx("tap");
-      setBagOpen((v) => !v);
-      setBagCode(null);
-      setBagAsk(false);
+    sword: toggleSword,
+    guard: (on) => {
+      const me = worldRef.current?.me;
+      if (me?.hasShield && me.guard !== on) toggleGuard();
     },
-    menu: () => setSoundOpen((v) => !v),
+    gather: (on) => {
+      if (!on) {
+        stopGather();
+        return false;
+      }
+      if (hud.gather) {
+        startGather();
+        return true;
+      }
+      toggleAuto();
+      return false;
+    },
+    bag: openBag,
+    menu: () => setPause((v) => (v ? null : "main")),
     map: () => {
       if (!training) openChapters();
     },
-    rest: () => {
-      if (restItems) setRestOpen((v) => !v);
+    pass: () => {
+      if (!hud.ship?.partner) return;
+      onShip("pass");
+      say(t("ship.passed"));
     },
+    radial: radialItems,
     farm: (on) => {
       const w = worldRef.current;
-      if (!w || (on && !w.farm.tool)) return false;
+      if (!w || (on && !(w.farm.tool && w.farmNear()))) return false;
       w.farmHold(on);
       return true;
     },
@@ -1687,6 +1740,14 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       else clientRef.current?.fish();
     },
     fishBite: hud.fishBtn === 3,
+  };
+
+  const sendPhrase = (text: string) => {
+    const nowT = performance.now();
+    if (nowT - chatSentAt.current < 700) return;
+    chatSentAt.current = nowT;
+    playSfx("chatOut");
+    clientRef.current?.chat(text);
   };
 
   const sendChat = useCallback(() => {
@@ -2246,9 +2307,55 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     );
   };
 
+  const renderSettings = (canTest: boolean, initialTab?: SettingsTab) => (
+    <KingdomLobbySettings
+      mix={mix}
+      onMix={(change) => { unlockSound(); changeMix(change); }}
+      voice={voiceCfg}
+      onVoice={changeVoice}
+      graphics={graphics}
+      onGraphics={changeGraphics}
+      hudLabels={hudLabels}
+      onHudLabels={(on) => { setHudLabels(on); storeHudLabels(on); }}
+      hudHidden={hudHidden}
+      onHudHidden={(on) => { setHudHidden(on); setHudPeek(false); storeHudHidden(on); }}
+      hints={tut.progress.hints}
+      hintsLabel={TUT.hints[lang]}
+      onHints={tut.setHints}
+      canTest={canTest}
+      initialTab={initialTab}
+      tester={tester}
+      onTester={changeTester}
+      onTestLobby={() => { reloadTester(); setTestLobby(true); }}
+      onBugs={() => setBugList(true)}
+      bugUnread={bugUnread}
+    />
+  );
+
+  const toggleFullscreen = () => {
+    // часть браузеров не считает нажатие на геймпаде действием пользователя и отказывает
+    const fail = () => say(t("pad.pause.noFullscreen"));
+    if (document.fullscreenElement) void document.exitFullscreen().catch(fail);
+    else if (document.documentElement.requestFullscreen) void document.documentElement.requestFullscreen().catch(fail);
+    else fail();
+  };
+  const closeThen = (run: () => void) => () => {
+    setPause(null);
+    run();
+  };
+  // то, что в консольном режиме скрыто вместе с боковыми кнопками
+  const pauseExtra: PauseExtra[] = [
+    ...(hud.chapter >= 31 && hud.chapter <= campaign.end ? [{ key: "expedition", label: t("expedition.title"), run: closeThen(() => setExOpen(true)) }] : []),
+    { key: "auto", label: t(hud.auto ? "hud.autoOn" : "hud.autoOff"), run: toggleAuto },
+    ...(!soloMode ? [{ key: "partner", label: t("partner.show"), run: closeThen(() => setPartnerOpen(true)) }] : []),
+    ...(!soloMode && voiceCfg.enabled && voiceSt?.supported ? [{ key: "mic", label: t(voiceSt.mic === "off" ? "voice.micOff" : "voice.micOn"), run: () => void voiceRef.current?.toggleMic() }] : []),
+    { key: "tutorial", label: TUT.book[lang], run: closeThen(() => setTutBook(true)) },
+    ...((tester && testState.tester) || testMode ? [{ key: "bug", label: t("bugs.button"), run: closeThen(openBug) }] : []),
+  ];
+
   const lobby = (
     <div className={`${styles.lobbyWrap} ${styles.fantasyLobby} ${kingdomTitleFont.variable}`} data-pad-scope>
-      <div className={styles.lobbyCard}>
+      <div className={styles.lobbyCard} data-kg-zoom>
         <div className={styles.closeDock}>
           <button type="button" className={styles.iconBtn} onClick={onClose} aria-label={t("close")}>
             <X size={20} />
@@ -2267,7 +2374,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <div className={styles.skinCol}>
               <p className={styles.label}>{isVipSkin(skin) ? t(`shop.skinName.${skin}`) : t("chooseSheep")}</p>
               <div className={styles.skinRow} role="radiogroup" aria-label={t("chooseSheep")}>
-                {skins.map((id) => (
+                {/* VIP-наряды в ряд не выводим: их выбирают в магазине; надетый остаётся, чтобы было видно выбор. */}
+                {skins.filter((id) => !isVipSkin(id) || id === skin).map((id) => (
                   <button key={id} type="button" role="radio" aria-checked={id === skin} aria-label={isVipSkin(id) ? t(`shop.skinName.${id}`) : undefined} title={isVipSkin(id) ? t(`shop.skinName.${id}`) : undefined} className={`${styles.skin} ${id === skin ? styles.skinOn : ""}`} onClick={() => setSkin(id)}>
                     <SkinPreview skinId={id} size={40} />
                   </button>
@@ -2329,29 +2437,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             </button>
             <button type="button" className={styles.linkBtn} aria-expanded={lobbySettings} onClick={() => setLobbySettings(v => !v)}><Settings size={16} /> {t("sound.settings")}{testState.tester && bugUnread > 0 ? <i className={styles.redDot} aria-label={t("bugs.unread", { n: bugUnread })}>{Math.min(9, bugUnread)}</i> : null}</button>
           </div>
-          {lobbySettings ? (
-            <KingdomLobbySettings
-              mix={mix}
-              onMix={(change) => { unlockSound(); changeMix(change); }}
-              voice={voiceCfg}
-              onVoice={changeVoice}
-              graphics={graphics}
-              onGraphics={changeGraphics}
-              hudLabels={hudLabels}
-              onHudLabels={(on) => { setHudLabels(on); storeHudLabels(on); }}
-              hudHidden={hudHidden}
-              onHudHidden={(on) => { setHudHidden(on); setHudPeek(false); storeHudHidden(on); }}
-              hints={tut.progress.hints}
-              hintsLabel={TUT.hints[lang]}
-              onHints={tut.setHints}
-              canTest={testState.tester}
-              tester={tester}
-              onTester={changeTester}
-              onTestLobby={() => { reloadTester(); setTestLobby(true); }}
-              onBugs={() => setBugList(true)}
-              bugUnread={bugUnread}
-            />
-          ) : null}
+          {lobbySettings ? renderSettings(testState.tester) : null}
         </div>
       </div>
 
@@ -2376,16 +2462,36 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </form>
         </div>
         <div className={styles.guideBody}>
-          <p>{t("guide.purpose")}</p>
-          <ul>
-            {(["move", "build", "defend", "coop"] as const).map((topic) => (
-              <li key={topic}>
-                <b>{t(`guide.${topic}.title`)}</b>
-                <p>{t(`guide.${topic}.text`)}</p>
+          <p className={styles.guideGoal}>{t("guide.purpose")}</p>
+          <ol className={styles.guideSteps}>
+            {GUIDE_STEPS.map(({ topic, Icon, keys }) => (
+              <li key={topic} data-topic={topic}>
+                <span className={styles.guideIcon} aria-hidden="true">
+                  <Icon size={22} />
+                </span>
+                <div>
+                  <b>{t(`guide.${topic}.title`)}</b>
+                  <p>{t(`guide.${topic}.text`)}</p>
+                  {keys ? (
+                    <dl className={styles.guideKeys}>
+                      <div>
+                        <dt>{t("guide.phone")}</dt>
+                        <dd>{t(`guide.${topic}.phone`)}</dd>
+                      </div>
+                      <div>
+                        <dt>{t("guide.pc")}</dt>
+                        <dd>{t(`guide.${topic}.pc`)}</dd>
+                      </div>
+                    </dl>
+                  ) : null}
+                </div>
               </li>
             ))}
-          </ul>
+          </ol>
         </div>
+        <form method="dialog" className={styles.guideFoot}>
+          <button type="submit">{t("guide.ok")}</button>
+        </form>
       </dialog>
       {news.length > 0 ? <KingdomNews entries={news} onClose={() => setNews([])} /> : null}
       {news.length === 0 && screen === "world" && advNews.length > 0 ? <KingdomNews entries={advNews} title={ADVANCED_NEWS_TITLE} seenKey={ADVANCED_NEWS_KEY} onClose={() => setAdvNews([])} /> : null}
@@ -2427,6 +2533,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     );
   })();
 
+  // открыто окно или окно поверх экрана: уведомление уходит к верхнему краю, чтобы не лечь на его кнопки
+  const toastUp = panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || campOpen || henOpen || exOpen || bug !== null;
   /** Панель здания или костра перекрывает низ экрана: контекстные действия прячем, чтобы кнопки не лезли поверх неё. */
   const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0) || (henOpen && hud.henNear) || (stash !== null && panelSite === null);
   // «скрыть интерфейс» из лобби; в обучении кнопки нужны, там не прячем
@@ -2451,7 +2559,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       {wheelOn ? <div data-pad-touch><KingdomWheel onSteer={onSteer} label={t("ship.helm")} arrows={helmLesson} hint={hud.ship?.rowing ? t("ship.thrust.hint") : null} /></div> : null}
 
       <div className={`${styles.hudTop} ${hudLabels ? "" : styles.noLabels}`} data-pad-hud>
-        <div className={styles.leftCol}>
+        <div className={styles.leftCol} data-pad-side data-kg-zoom>
           <button type="button" className={styles.hudBtn} onClick={leave} data-label={t("hud.short.exit")} aria-label={t("leave")}>
             <X size={18} />
           </button>
@@ -2556,7 +2664,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           ) : null}
         </div>
 
-        <div className={styles.midCol}>
+        <div className={styles.midCol} data-kg-zoom>
           {training ? (
             <div className={styles.task} role="status">
               <span className={styles.taskTitle}>🎓 {TUT.chapter0[lang]}{tut.view ? ` · ${tut.view.index + 1}/${tut.view.total}` : ""}</span>
@@ -2564,7 +2672,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 <span style={{ width: `${tut.view ? Math.round((100 * tut.view.index) / tut.view.total) : 0}%` }} />
               </span>
             </div>
-          ) : <div className={styles.task} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          ) : <div className={styles.task} data-pad-scope={questFocus || undefined} onPointerDown={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
             <button type="button" className={styles.taskHead} onClick={() => setTaskOpen((v) => !v)} aria-expanded={taskOpen} aria-label={taskOpen ? t("hudCollapse") : t("hudExpand")}>
               <span className={styles.taskTitle} role="status">
                 {campaignDone ? t("allDone") : `${subLabel(hud.chapter)} ${t("chapters.list." + hud.chapter + ".title")} · ${doneCount}/${hud.goals.length}`}
@@ -2636,16 +2744,17 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             ) : null}
             {tut.view && !tut.view.replay ? <span className={styles.taskSub}>🎓 {tut.view.tutorial.title[lang]} · {tut.view.index + 1}/{tut.view.total}</span> : null}
           </div>}
+          <div ref={setFeed} className={styles.feed} />
           <KingdomIsleHud info={hud.isle} story={isleStory} parrot={hud.parrotOn} onParrot={parrotQuip} onTask={(id) => clientRef.current?.stormTask(id)} />
           {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : hud.boss.type === 5 ? "hud.boss.diamond" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t(hud.boss.type === 5 ? "hud.boss.crystalBarrier" : "hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
           {screen === "world" && !soloMode && partnerOpen ? (
-            <div className={styles.waiting} onPointerDown={(e) => e.stopPropagation()}>
+            <div className={styles.waiting} data-pad-scope onPointerDown={(e) => e.stopPropagation()}>
               <div className={styles.waitHead}>
                 <b>
                   {hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}
                   {voiceSt?.partnerMic && voiceCfg.enabled ? <Mic size={13} className={`${styles.partnerMic} ${voiceSt.partnerSpeaking ? styles.partnerMicOn : ""}`} aria-label={t("voice.partnerMicOn")} /> : null}
                 </b>
-                <button type="button" className={styles.iconBtnSm} onClick={() => setPartnerOpen(false)} aria-label={t("partner.close")}>
+                <button type="button" className={styles.iconBtnSm} data-pad-back onClick={() => setPartnerOpen(false)} aria-label={t("partner.close")}>
                   <X size={16} />
                 </button>
               </div>
@@ -2685,9 +2794,31 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </div>
             </div>
           ) : null}
+          {hud.neck.signal > 0 && hud.neck.place ? (
+            <div className={styles.signalChip} role="status">
+              <Bell size={13} aria-hidden /> {t("signal.where", { place: t(`signal.zones.${hud.neck.place}`) })}
+            </div>
+          ) : null}
+          {parrotLine ? (
+            <div key={parrotLine.id} className={styles.parrotSay} role="status">
+              🦜 {parrotLine.text}
+            </div>
+          ) : null}
+          {hud.hp <= 0 ? (
+            <div className={styles.deadBanner} role="status">
+              {t("hud.respawning")}
+            </div>
+          ) : null}
+          {toast && !toastUp ? (
+            <div className={styles.toastSlot}>
+              <div key={toast.id} className={styles.toast} role="status">
+                {toast.text}
+              </div>
+            </div>
+          ) : null}
         </div>
 
-        <div className={styles.rightCol}>
+        <div className={styles.rightCol} data-pad-side data-kg-zoom>
           <span className={styles.hearts} role="img" aria-label={t("hud.health", { n: hud.hp / 2 })}>
             {[0, 1, 2, 3, 4].map((i) => (
               <Heart key={i} state={hud.hp >= i * 2 + 2 ? "full" : hud.hp === i * 2 + 1 ? "half" : "empty"} />
@@ -2735,7 +2866,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           ) : null}
         </div>
       </div>
-      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm ? <TutorialPanel api={tut} lang={lang} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
+      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm ? <TutorialPanel api={tut} lang={lang} into={feed} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
       {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} /> : null}
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
@@ -2749,7 +2880,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
       {stash !== null && panelSite === null ? <KingdomStashHost getWorld={getWorld} kind={stash === "cart" ? "cart" : "chest"} chestId={stash === "cart" ? 0 : stash} api={stashApi} emoji={RES_EMOJI} onClose={() => setStash(null)} /> : null}
 
-      <div className={`${styles.dock} ${panelUp ? styles.dockPanel : ""} ${chatOpen ? styles.dockChat : ""}`}>
+      <div className={`${styles.dock} ${panelUp ? styles.dockPanel : ""} ${chatOpen ? styles.dockChat : ""}`} data-pad-dock data-kg-zoom>
         {chatOpen ? null : (
           <div className={styles.ctx} data-pad-ctx>
             {hud.farm.near || hud.farm.tool ? (
@@ -3020,6 +3151,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               <button
                 type="button"
                 className={styles.act}
+                data-pad-skip
+                data-pad-key="gather"
                 onPointerDown={(e) => { e.stopPropagation(); startGather(); }}
                 onPointerUp={stopGather}
                 onPointerLeave={stopGather}
@@ -3066,7 +3199,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 </button>
               ) : null}
               {hud.hasShield ? (
-                <button type="button" className={`${styles.gearBtn} ${hud.guard ? styles.gearOn : ""}`} aria-pressed={hud.guard} aria-label={t(hud.guard ? "hud.shieldDown" : "hud.shield")} title={t(hud.guard ? "hud.shieldDown" : "hud.shield")} onClick={toggleGuard}>
+                <button type="button" data-pad-dup className={`${styles.gearBtn} ${hud.guard ? styles.gearOn : ""}`} aria-pressed={hud.guard} aria-label={t(hud.guard ? "hud.shieldDown" : "hud.shield")} title={t(hud.guard ? "hud.shieldDown" : "hud.shield")} onClick={toggleGuard}>
                   <Shield size={20} />
                 </button>
               ) : null}
@@ -3115,6 +3248,16 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             ))}
             <div ref={chatEnd} />
           </div>
+          {padMode || consoleMode ? (
+            // печатать с геймпада нечем: готовые фразы
+            <div className={padMenus.phrases}>
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <button key={n} type="button" onClick={() => sendPhrase(t(`pad.phrases.p${n}`))}>
+                  {t(`pad.phrases.p${n}`)}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <form
             className={styles.chatForm}
             onSubmit={(e) => {
@@ -3214,24 +3357,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       })() : null}
 
 
-      {hud.neck.signal > 0 && hud.neck.place ? (
-        <div className={styles.signalChip} role="status">
-          <Bell size={13} aria-hidden /> {t("signal.where", { place: t(`signal.zones.${hud.neck.place}`) })}
-        </div>
-      ) : null}
-
-      {parrotLine ? (
-        <div key={parrotLine.id} className={styles.parrotSay} role="status">
-          🦜 {parrotLine.text}
-        </div>
-      ) : null}
-
-      {hud.hp <= 0 ? (
-        <div className={styles.deadBanner} role="status">
-          {t("hud.respawning")}
-        </div>
-      ) : null}
-
       {!finale && done ? renderDone(done) : null}
       {!testMode && !finale && !done && newBlock !== null ? renderNewBlock() : null}
       {restartUi ? renderRestart() : null}
@@ -3263,10 +3388,25 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <div>{inscription.text}</div>
         </div>
       ) : null}
+      <RadialMenu open={padRadial.open} at={padRadial.at} items={radialItems} hint={t("pad.radial.title")} />
+      {pause ? (
+        <PauseMenu
+          initial={pause}
+          settings={(tab) => renderSettings(false, tab)}
+          extra={pauseExtra}
+          onClose={() => setPause(null)}
+          onFullscreen={toggleFullscreen}
+          onLobby={closeThen(leave)}
+          onExit={closeThen(() => {
+            leave();
+            onClose();
+          })}
+        />
+      ) : null}
       {testMode && screen === "world" ? <KingdomTesterPanel getClient={getClient} getWorld={getWorld} skins={skins} open={testerOpen} setOpen={setTesterOpen} /> : null}
       {bug ? <KingdomBugReport shot={bug.shot} code={roomCodeRef.current} onClose={() => setBug(null)} onSent={() => { setBug(null); say(t("bugs.sent")); }} /> : null}
-      {toast ? (
-        <div key={toast.id} className={styles.toast} role="status">
+      {toast && toastUp ? (
+        <div key={toast.id} className={`${styles.toast} ${styles.toastTop}`} role="status">
           {toast.text}
         </div>
       ) : null}

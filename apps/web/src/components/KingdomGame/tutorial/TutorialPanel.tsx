@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { INTRO_ID, MENTOR_NAME } from "./catalog";
 import type { Lang } from "./types";
@@ -9,7 +10,7 @@ import type { TutorialApi } from "./useTutorial";
 import s from "./tutorial.module.scss";
 
 /** Диалог наставника и контур вокруг нужной кнопки. */
-export default function TutorialPanel({ api, lang, touch, top, pad = false }: { api: TutorialApi; lang: Lang; touch: boolean; top: boolean; pad?: boolean }) {
+export default function TutorialPanel({ api, lang, touch, top, pad = false, into = null }: { api: TutorialApi; lang: Lang; touch: boolean; top: boolean; pad?: boolean; into?: HTMLElement | null }) {
   const t = useTranslations("kingdom.pad");
   const [menu, setMenu] = useState(false);
   const [folded, setFolded] = useState("");
@@ -20,19 +21,13 @@ export default function TutorialPanel({ api, lang, touch, top, pad = false }: { 
   const text = (touch && !pad && step.touchText ? step.touchText : step.text)[lang];
   const finale = !v.replay && tutorial.id === INTRO_ID && v.last;
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
-  return (
-    <>
-      {api.rect && !v.replay ? (
-        <div className={s.ring} style={{ left: api.rect.x - 5, top: api.rect.y - 5, width: api.rect.w + 10, height: api.rect.h + 10 }} aria-hidden>
-          <span className={api.rect.y < 70 ? s.arrowBelow : s.arrow} />
-        </div>
-      ) : null}
-      {folded === key ? (
-        <button type="button" className={`${s.folded} ${top ? s.top : ""}`} onPointerDown={stop} onClick={() => setFolded("")}>
+  const inPlace = (node: React.ReactNode) => (into ? createPortal(node, into) : node);
+  const box = folded === key ? (
+        <button type="button" className={`${s.folded} ${into ? s.inFeed : top ? s.top : ""}`} onPointerDown={stop} onClick={() => setFolded("")}>
           🎓 {UI.expand[lang]}
         </button>
       ) : (
-        <section className={`${s.panel} ${top ? s.top : ""}`} onPointerDown={stop} onKeyDown={stop} aria-live="polite" data-holds-talk data-pad-ctx>
+        <section className={`${s.panel} ${into ? s.inFeed : top ? s.top : ""}`} onPointerDown={stop} onKeyDown={stop} aria-live="polite" data-holds-talk data-pad-ctx>
           <header className={s.head}>
             <b className={s.name}>{MENTOR_NAME[tutorial.mentor][lang]}</b>
             <span className={s.topic}>{tutorial.title[lang]}</span>
@@ -79,7 +74,15 @@ export default function TutorialPanel({ api, lang, touch, top, pad = false }: { 
             </footer>
           )}
         </section>
-      )}
+      );
+  return (
+    <>
+      {api.rect && !v.replay ? (
+        <div className={s.ring} style={{ left: api.rect.x - 5, top: api.rect.y - 5, width: api.rect.w + 10, height: api.rect.h + 10 }} aria-hidden>
+          <span className={api.rect.y < 70 ? s.arrowBelow : s.arrow} />
+        </div>
+      ) : null}
+      {inPlace(box)}
     </>
   );
 }

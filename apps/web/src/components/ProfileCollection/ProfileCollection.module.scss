@@ -1,11 +1,11 @@
+@use "../../styles/glass";
+
 .root {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--line-soft);
-  border-radius: 18px;
-  background: var(--surface-elevated);
+  @include glass.frosted-glass;
   color: var(--foreground);
 }
 
@@ -73,14 +73,20 @@
 }
 
 .item {
+  /* Акцент и светлая тема - в тон фону из настроек (палитры --tint-* в styles/designV2.scss). */
+  --verse-from: var(--tint-from, #24476a);
+  --verse-accent: var(--tint-accent, #e8c77a);
+  --verse-ref: var(--verse-accent);
+  --verse-muted: rgba(244, 241, 234, 0.68);
   position: relative;
   display: flex;
   align-items: flex-start;
   gap: 8px;
   padding: 12px 8px 12px 16px;
   border-radius: 14px;
-  background: linear-gradient(135deg, color-mix(in srgb, #c9a14a 12%, var(--background)), var(--background) 70%);
-  border: 1px solid color-mix(in srgb, #c9a14a 26%, var(--line-soft));
+  background: radial-gradient(ellipse at 80% 15%, #263645 0%, #131e2a 45%, #090f17 100%);
+  color: #f4f1ea;
+  border: 1px solid color-mix(in srgb, var(--verse-accent) 28%, transparent);
 
   &::before {
     content: "";
@@ -90,7 +96,20 @@
     bottom: 12px;
     width: 3px;
     border-radius: 0 3px 3px 0;
-    background: linear-gradient(180deg, #e8c77a, #c9a14a);
+    background: var(--verse-accent);
+  }
+}
+
+/* Светлая тема: тот же оттенок, но разбавленный до светлого, текст тёмный. */
+:global(html[data-theme="light"]) .item {
+  --verse-ref: color-mix(in srgb, var(--verse-from) 85%, #000);
+  --verse-muted: rgba(31, 36, 48, 0.68);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--verse-from) 14%, #fff), color-mix(in srgb, var(--verse-from) 6%, #fff) 75%);
+  color: #1f2430;
+  border-color: color-mix(in srgb, var(--verse-from) 26%, transparent);
+
+  &::before {
+    background: var(--verse-from);
   }
 }
 
@@ -108,14 +127,14 @@
   gap: 8px;
   font-size: 13px;
   font-weight: 800;
-  color: color-mix(in srgb, #c9a14a 70%, var(--foreground));
+  color: var(--verse-ref);
 }
 
 .badge {
   padding: 1px 6px;
   border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: color-mix(in srgb, var(--verse-ref) 18%, transparent);
+  color: var(--verse-ref);
   font-size: 10px;
   font-weight: 700;
 }
@@ -136,9 +155,9 @@
 .note {
   margin: 0;
   padding-left: 8px;
-  border-left: 2px solid var(--accent);
+  border-left: 2px solid var(--verse-ref);
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--verse-muted);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -152,12 +171,12 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--verse-muted);
   cursor: pointer;
 
   &:hover {
-    color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--verse-ref);
+    background: color-mix(in srgb, var(--verse-ref) 16%, transparent);
   }
 }
 

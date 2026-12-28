@@ -23,7 +23,11 @@
   width: 100%;
   height: min(86dvh, 100%);
   border-radius: 22px 22px 0 0;
-  background: var(--background);
+  /* В тон фону приложения (--tint-*, designV2.scss), как остальные окна Библии. */
+  --login-card-border: color-mix(in srgb, var(--foreground) 12%, transparent);
+  background:
+    linear-gradient(170deg, var(--tint-from, transparent), var(--tint-to, transparent) 70%),
+    var(--v2-base, var(--background));
   box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.3);
   overflow: hidden;
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -329,4 +333,9 @@
   to {
     background-position: -200% 0;
   }
+}
+
+/* Светлая тема: тот же оттенок фона, разбавленный до светлого. */
+:global(html[data-theme="light"]) .sheet {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tint-from, #8a7a66) 14%, #fff), color-mix(in srgb, var(--tint-from, #8a7a66) 6%, #fff));
 }

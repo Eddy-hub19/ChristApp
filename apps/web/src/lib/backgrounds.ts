@@ -6,8 +6,11 @@ import { getAuthToken } from "@/lib/auth";
 export type BackgroundsState = {
   /** Смарагды игрока. */
   emeralds: number;
-  /** Цена одного фона в смарагдах. */
+  /** Цена иллюстрированного фона в смарагдах. */
   price: number;
+  /** Рубины игрока и цена градиентного фона в рубинах. */
+  rubies: number;
+  rubyPrice: number;
   /** Доступные платные фоны: купленные или все (у админа). */
   owned: string[];
   admin: boolean;

@@ -116,7 +116,7 @@ export default function FlockLobbyQuests({ active, onChanged }: Props) {
           const Icon = KIND_ICON[q.kind] ?? FlockIcon;
           const pct = q.target > 0 ? Math.min(1, q.progress / q.target) : 0;
           const title = t(`quests.items.${q.id}.title`, { n: q.target, min: Math.round(q.target / 60) });
-          const numbers = q.kind === "alive" || q.kind === "survive_map" || q.kind === "sprint" ? t("quests.sec", { n: q.progress, of: q.target }) : `${q.progress} / ${q.target}`;
+          const numbers = q.kind === "alive" || q.kind === "survive_map" || q.kind === "sprint" || q.kind === "play" ? t("quests.sec", { n: q.progress, of: q.target }) : `${q.progress} / ${q.target}`;
           const emerald = q.reward.type === "emeralds";
           return (
             <li key={q.slot} className={`${styles.quest} ${q.claimed ? styles.questClaimed : ""}`}>
