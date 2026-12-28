@@ -47,8 +47,9 @@
   padding: 0;
 }
 .msg {
-  margin: 8px 12px 0;
-  color: #ffd27a;
+  @include kg-toast;
+  align-self: center;
+  margin: 8px auto 0;
 }
 .body {
   overflow-y: auto;

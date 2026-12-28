@@ -16,8 +16,8 @@ $matte: #182125;
 }
 
 .panel {
-  width: min(420px, calc(100% - 24px));
-  padding: 9px 12px 10px;
+  width: min(380px, calc(100% - 24px));
+  padding: 7px 10px 8px;
 }
 
 .folded {
@@ -58,15 +58,15 @@ $matte: #182125;
 }
 
 .text {
-  margin: 5px 0 7px;
-  font-size: 13.5px;
+  margin: 4px 0 5px;
+  font-size: 12.5px;
   line-height: 1.35;
 }
 
 .dots {
   display: flex;
   gap: 4px;
-  margin-bottom: 7px;
+  margin-bottom: 5px;
 
   i {
     width: 6px;
@@ -196,6 +196,20 @@ $matte: #182125;
   .text {
     font-size: 12.5px;
   }
+}
+
+// в колонке под заданиями: обычный поток, без своих координат
+.panel.inFeed,
+.folded.inFeed {
+  position: static;
+  box-sizing: border-box;
+  width: min(360px, 100%);
+  transform: none;
+  pointer-events: auto;
+}
+
+.folded.inFeed {
+  width: auto;
 }
 
 // открыто нижнее окно (здание, рюкзак, чат): подсказка уезжает наверх и не закрывает его

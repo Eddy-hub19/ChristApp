@@ -87,3 +87,21 @@
   -webkit-touch-callout: none;
   overscroll-behavior: contain;
 }
+
+// системное уведомление: компактная тёмная матовая плашка по ширине текста
+@mixin kg-toast {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 85vw;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: #1c272c;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+}

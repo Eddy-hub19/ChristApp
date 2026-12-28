@@ -652,6 +652,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const tutBusy = useRef(false);
   tutBusy.current = dialogQueue.length > 0 || done !== null || newBlock !== null || finale;
   const keysRef = useRef(new Set<string>());
+  /** Колонка под заданиями: сюда встаёт наставник. */
+  const [feed, setFeed] = useState<HTMLDivElement | null>(null);
   const padApi = useRef<PadApi>(null) as React.MutableRefObject<PadApi>;
   const padContext = useKingdomPad(padApi);
   const padMode = useInputMode() === "pad";
@@ -2427,6 +2429,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     );
   })();
 
+  // открыто окно или окно поверх экрана: уведомление уходит к верхнему краю, чтобы не лечь на его кнопки
+  const toastUp = panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || campOpen || henOpen || exOpen || bug !== null;
   /** Панель здания или костра перекрывает низ экрана: контекстные действия прячем, чтобы кнопки не лезли поверх неё. */
   const panelUp = (panelSite !== null && hud.near === panelSite) || (campOpen && hud.campNear > 0) || (henOpen && hud.henNear) || (stash !== null && panelSite === null);
   // «скрыть интерфейс» из лобби; в обучении кнопки нужны, там не прячем
@@ -2636,6 +2640,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             ) : null}
             {tut.view && !tut.view.replay ? <span className={styles.taskSub}>🎓 {tut.view.tutorial.title[lang]} · {tut.view.index + 1}/{tut.view.total}</span> : null}
           </div>}
+          <div ref={setFeed} className={styles.feed} />
           <KingdomIsleHud info={hud.isle} story={isleStory} parrot={hud.parrotOn} onParrot={parrotQuip} onTask={(id) => clientRef.current?.stormTask(id)} />
           {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : hud.boss.type === 5 ? "hud.boss.diamond" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t(hud.boss.type === 5 ? "hud.boss.crystalBarrier" : "hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
           {screen === "world" && !soloMode && partnerOpen ? (
@@ -2682,6 +2687,28 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                     <Share2 size={16} /> {t("share.share")}
                   </button>
                 ) : null}
+              </div>
+            </div>
+          ) : null}
+          {hud.neck.signal > 0 && hud.neck.place ? (
+            <div className={styles.signalChip} role="status">
+              <Bell size={13} aria-hidden /> {t("signal.where", { place: t(`signal.zones.${hud.neck.place}`) })}
+            </div>
+          ) : null}
+          {parrotLine ? (
+            <div key={parrotLine.id} className={styles.parrotSay} role="status">
+              🦜 {parrotLine.text}
+            </div>
+          ) : null}
+          {hud.hp <= 0 ? (
+            <div className={styles.deadBanner} role="status">
+              {t("hud.respawning")}
+            </div>
+          ) : null}
+          {toast && !toastUp ? (
+            <div className={styles.toastSlot}>
+              <div key={toast.id} className={styles.toast} role="status">
+                {toast.text}
               </div>
             </div>
           ) : null}
@@ -2735,7 +2762,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           ) : null}
         </div>
       </div>
-      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm ? <TutorialPanel api={tut} lang={lang} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
+      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm ? <TutorialPanel api={tut} lang={lang} into={feed} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
       {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} /> : null}
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
@@ -3214,24 +3241,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       })() : null}
 
 
-      {hud.neck.signal > 0 && hud.neck.place ? (
-        <div className={styles.signalChip} role="status">
-          <Bell size={13} aria-hidden /> {t("signal.where", { place: t(`signal.zones.${hud.neck.place}`) })}
-        </div>
-      ) : null}
-
-      {parrotLine ? (
-        <div key={parrotLine.id} className={styles.parrotSay} role="status">
-          🦜 {parrotLine.text}
-        </div>
-      ) : null}
-
-      {hud.hp <= 0 ? (
-        <div className={styles.deadBanner} role="status">
-          {t("hud.respawning")}
-        </div>
-      ) : null}
-
       {!finale && done ? renderDone(done) : null}
       {!testMode && !finale && !done && newBlock !== null ? renderNewBlock() : null}
       {restartUi ? renderRestart() : null}
@@ -3265,8 +3274,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       ) : null}
       {testMode && screen === "world" ? <KingdomTesterPanel getClient={getClient} getWorld={getWorld} skins={skins} open={testerOpen} setOpen={setTesterOpen} /> : null}
       {bug ? <KingdomBugReport shot={bug.shot} code={roomCodeRef.current} onClose={() => setBug(null)} onSent={() => { setBug(null); say(t("bugs.sent")); }} /> : null}
-      {toast ? (
-        <div key={toast.id} className={styles.toast} role="status">
+      {toast && toastUp ? (
+        <div key={toast.id} className={`${styles.toast} ${styles.toastTop}`} role="status">
           {toast.text}
         </div>
       ) : null}
