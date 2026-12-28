@@ -183,3 +183,46 @@
     padding-top: 4px;
   }
 }
+
+/* на весь экран (лобби): непрозрачный, разделы разложены колонками по центру */
+.shop.full {
+  inset: 0;
+  width: auto;
+  max-height: none;
+  border-radius: 0;
+  // тот же пейзаж, что и в лобби; сам магазин остаётся непрозрачным поверх него
+  background: url("/kingdom-lobby/lobby-banner.webp") center bottom / cover no-repeat #141c14;
+  font-size: 14px;
+
+  .head {
+    justify-content: center;
+    width: min(1240px, 100%);
+    margin: 0 auto;
+    box-sizing: border-box;
+    margin-top: 12px;
+    padding: max(14px, env(safe-area-inset-top, 0px)) 20px 14px;
+    border: 0;
+    border-radius: 18px;
+    background: #14161fe6;
+
+    b { font-size: 24px; }
+  }
+  .close { width: 40px; height: 40px; }
+  .body {
+    flex: 1;
+    width: min(1240px, 100%);
+    margin: 0 auto;
+    box-sizing: border-box;
+    padding: 16px 20px max(24px, env(safe-area-inset-bottom, 0px));
+  }
+  .cols { columns: 340px 3; column-gap: 16px; }
+  .sec {
+    break-inside: avoid;
+    margin: 0 0 16px;
+    padding: 14px;
+    border-radius: 18px;
+    border: 1px solid rgba(240, 200, 120, 0.28);
+    background: #1c261c;
+  }
+  .ocean { background: linear-gradient(160deg, #14485f, #0a1e34); }
+}

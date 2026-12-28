@@ -1301,3 +1301,15 @@ html[data-theme="dark"] .profile {
     font-size: 12px;
   }
 }
+
+/* ---------- ВРЕМЕННЫЙ набросок профиля по макету ---------- */
+:global(html) .profile.concept {
+  padding-inline: max(4px, calc((100% - 780px) / 2));
+  background: transparent;
+
+  .header .profileHeaderBar { padding-top: 12px; }
+  .userInfo { flex-direction: row; justify-content: flex-start; gap: 18px; padding: 4px 0 6px; background: transparent; border: 0; }
+  .userInfo .avatarButton { flex: none; width: 88px; height: 88px; }
+  .userInfo .info { align-items: flex-start; text-align: left; }
+  .userInfo .streakCorner { top: auto; bottom: 2px; left: 60px; right: auto; }
+}

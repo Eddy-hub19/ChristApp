@@ -34,6 +34,8 @@ function ParrotPreview() {
 }
 
 interface Props {
+  /** Магазин на весь экран (лобби). */
+  full?: boolean;
   skin: number;
   onClose: () => void;
   /** После покупки/смены: сообщить игре (скин, перерасчёт скорости). */
@@ -46,7 +48,7 @@ interface Props {
   onParrot?: (on: boolean) => void;
 }
 
-export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsOn = false, onWings, parrotOn = true, onParrot }: Props) {
+export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsOn = false, onWings, parrotOn = true, onParrot, full }: Props) {
   const t = useTranslations("kingdom.shop");
   const [s, setS] = useState<KingdomShopState | null>(null);
   const [wear, setWear] = useState(skin);
@@ -101,7 +103,7 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
   }, () => onChanged());
 
   return (
-    <div className={styles.shop} role="dialog" aria-label={t("title")} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`${styles.shop} ${full ? styles.full : ""}`} aria-modal={full || undefined} role="dialog" aria-label={t("title")} onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.head}>
         <b>{t("title")}</b>
         <span className={styles.wallet}>{rubyAmount(s?.rubies ?? "…")}</span>
@@ -113,6 +115,7 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
       {msg ? <p className={styles.msg} role="alert">{msg}</p> : null}
       {s ? (
         <div className={styles.body}>
+          <div className={styles.cols}>
           <section className={styles.sec}>
             <h4>{t("speed")}</h4>
             <div className={styles.row}>
@@ -255,6 +258,7 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
               </div>
             </section>
           ) : null}
+          </div>
         </div>
       ) : (
         <p className={styles.msg}>{t("loading")}</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { INTRO_ID } from "./tutorial/catalog";
 import TutorialPanel from "./tutorial/TutorialPanel";
@@ -18,6 +18,7 @@ import { useRefreshWallet } from "@/hooks/useWallet";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview, { isVipSkin } from "./kingdomSkins";
 import KingdomShop from "./KingdomShop";
+import KingdomConceptLobby from "./KingdomConceptLobby";
 import KingdomShareDialog from "./KingdomShareDialog";
 import KingdomBossBar from "./KingdomBossBar";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -113,6 +114,8 @@ type Screen = "lobby" | "world" | "chapters";
 type Phase = "idle" | "joining" | "playing";
 
 const JOY_RADIUS = 56;
+const WIDE_LOBBY = "(min-width: 821px) and (min-height: 500px)";
+
 const KEYS: Record<string, [number, number]> = {
   KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
@@ -369,7 +372,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [newName, setNewName] = useState("");
   const [skins, setSkins] = useState<number[]>([0]);
   const [skin, setSkin] = useState(0);
-  const [codeInput, setCodeInput] = useState(inviteCode ?? "");
+  // новое лобби по макету - только на большом экране; на телефоне (и боком) прежнее
+  const wide = useSyncExternalStore(
+    (onChange) => {
+      const q = window.matchMedia(WIDE_LOBBY);
+      q.addEventListener("change", onChange);
+      return () => q.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(WIDE_LOBBY).matches,
+    () => false,
+  );
   const [error, setError] = useState<KingdomErrorCode | null>(null);
   const [roomCode, setRoomCode] = useState<string>("");
   const [hud, setHud] = useState<Hud>(HUD0);
@@ -706,7 +718,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (cancelled) return;
       if (s.status === "fulfilled") {
         setSkins(s.value.skins.length ? s.value.skins : [0]);
-        setSkin(s.value.skins.includes(s.value.selected) ? s.value.selected : (s.value.skins[0] ?? 0));
+        // по умолчанию зелёная овечка (облик 4); другую можно выбрать в лобби
+        setSkin(s.value.skins.includes(4) ? 4 : s.value.skins.includes(s.value.selected) ? s.value.selected : (s.value.skins[0] ?? 0));
       }
       if (m.status === "fulfilled") setList(m.value);
       setLoaded(true);
@@ -2364,7 +2377,34 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   ];
 
   const lobby = (
-    <div className={`${styles.lobbyWrap} ${styles.fantasyLobby} ${kingdomTitleFont.variable}`} data-pad-scope>
+    <div className={`${styles.lobbyWrap} ${styles.fantasyLobby} ${wide ? styles.concept : styles.phone} ${kingdomTitleFont.variable}`} data-pad-scope onClick={() => setMenu(null)}>
+      {wide ? (
+      <KingdomConceptLobby
+        title={t("title")}
+        tagline={t("tagline")}
+        skins={skins}
+        skin={skin}
+        onSkin={setSkin}
+        listTitle={t("lobby.yourKingdoms")}
+        count={list ? `${list.rooms.length}/${list.limit}` : ""}
+        cards={list?.rooms.map(card)}
+        messages={
+          <>
+            {errorText ? <p className={styles.error} role="alert">{errorText}</p> : null}
+            {notice ? <p className={styles.notice} role="status" onClick={() => setNotice(null)}>{notice}</p> : null}
+            {!loaded ? <p className={styles.empty}>{t("connecting")}</p> : null}
+          </>
+        }
+        createLabel={t("lobby.create")}
+        createDisabled={phase === "joining" || !loaded || atLimit}
+        onCreate={() => { setNewName(""); setDialog({ kind: "create" }); }}
+        settings={renderSettings(testState.tester)}
+        settingsOpen={lobbySettings}
+        onSettings={() => setLobbySettings((v) => !v)}
+        onGuide={() => guideRef.current?.showModal()}
+        onClose={onClose}
+      />
+      ) : (
       <div className={styles.lobbyCard} data-kg-zoom>
         <div className={styles.closeDock}>
           <button type="button" className={styles.iconBtn} onClick={onClose} aria-label={t("close")}>
@@ -2422,22 +2462,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </button>
           {atLimit ? <p className={styles.hintLine}>{t("lobby.limit", { n: list!.limit })}</p> : null}
 
-          <div className={styles.joinRow}>
-            <input
-              className={styles.input}
-              value={codeInput}
-              onChange={(e) => setCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
-              placeholder={t("lobby.codePlaceholder")}
-              aria-label={t("lobby.codePlaceholder")}
-              inputMode="text"
-              autoCapitalize="characters"
-              maxLength={6}
-            />
-            <button type="button" className={styles.secondary} disabled={!parseKingdomCode(codeInput) || phase === "joining"} onClick={() => join(parseKingdomCode(codeInput)!)}>
-              {t("lobby.join")}
-            </button>
-          </div>
-
           <div className={styles.lobbyLinks}>
             <button type="button" className={styles.linkBtn} onClick={openChapters}>
               <BookOpen size={16} /> {t("chapters.open")}
@@ -2450,6 +2474,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           {lobbySettings ? renderSettings(testState.tester) : null}
         </div>
       </div>
+      )}
 
       {testLobby && testState.tester ? (
         <KingdomTesterLobby
