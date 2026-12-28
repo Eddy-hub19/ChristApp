@@ -1351,3 +1351,11 @@
 @media (max-width: 899px) {
   .filterPill, .pill { min-height: 44px; }
 }
+
+/* Кнопки «−» и «+» у баланса рубинов. */
+.stepBtn {
+  min-width: 44px;
+  min-height: 40px;
+  font-size: 22px;
+  line-height: 1;
+}

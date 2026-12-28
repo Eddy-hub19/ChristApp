@@ -32,7 +32,7 @@ export default function AdminMemberRubies({ memberId }: { memberId: string }) {
   };
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState("1");
   const [reason, setReason] = useState("");
   const [eAmount, setEAmount] = useState("");
   const [eReason, setEReason] = useState("");
@@ -51,7 +51,6 @@ export default function AdminMemberRubies({ memberId }: { memberId: string }) {
   const adjust = useMutation({
     mutationFn: ({ delta, why }: { delta: number; why: string }) => adjustAdminMemberRubies(memberId, delta, why),
     onSuccess: async () => {
-      setAmount("");
       setReason("");
       setError(null);
       await queryClient.invalidateQueries({ queryKey: adminMemberFlockQueryKey(memberId) });
@@ -132,13 +131,12 @@ export default function AdminMemberRubies({ memberId }: { memberId: string }) {
     },
   });
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const delta = Number(amount);
-    if (!reason.trim()) return setError("reason_required");
-    if (!Number.isInteger(delta) || delta === 0) return setError("invalid_amount");
+  /* «−» забирает рубины, «+» начисляет: количество из поля, причина по желанию. */
+  const changeRubies = (sign: 1 | -1) => {
+    const n = Number(amount);
+    if (!Number.isInteger(n) || n <= 0) return setError("invalid_amount");
     setError(null);
-    adjust.mutate({ delta, why: reason.trim() });
+    adjust.mutate({ delta: sign * n, why: reason.trim() || t("quickReason") });
   };
 
   const data = query.data;
@@ -211,30 +209,32 @@ export default function AdminMemberRubies({ memberId }: { memberId: string }) {
                   {t("grantSkinBtn")}
                 </button>
               </form>
-              <form className={styles.rubiesForm} onSubmit={submit}>
+              <form className={styles.rubiesForm} onSubmit={(e) => e.preventDefault()}>
+                <button type="button" className={`${styles.btn} ${styles.stepBtn}`} disabled={adjust.isPending || data.rubies <= 0} onClick={() => changeRubies(-1)} aria-label={t("take")} title={t("take")}>
+                  −
+                </button>
                 <input
                   type="number"
                   className={`${styles.field} ${styles.fieldNarrow}`}
+                  min={1}
                   step={1}
                   inputMode="numeric"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  placeholder={t("amountPlaceholder")}
                   aria-label={t("amountLabel")}
                 />
+                <button type="button" className={`${styles.btn} ${styles.stepBtn}`} disabled={adjust.isPending} onClick={() => changeRubies(1)} aria-label={t("give")} title={t("give")}>
+                  +
+                </button>
                 <input
                   type="text"
                   className={`${styles.field} ${styles.fieldGrow}`}
                   maxLength={300}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  placeholder={t("reasonPlaceholder")}
+                  placeholder={t("reasonOptional")}
                   aria-label={t("reasonLabel")}
-                  required
                 />
-                <button type="submit" className={styles.btn} disabled={adjust.isPending}>
-                  {adjust.isPending ? t("applying") : t("apply")}
-                </button>
               </form>
               <form className={styles.rubiesForm} onSubmit={submitE}>
                 <input

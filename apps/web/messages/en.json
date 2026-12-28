@@ -451,6 +451,10 @@
       "amountLabel": "Ruby amount",
       "amountPlaceholder": "± amount",
       "reasonLabel": "Reason",
+      "take": "Take rubies",
+      "give": "Give rubies",
+      "reasonOptional": "Reason (optional)",
+      "quickReason": "Admin adjustment",
       "reasonPlaceholder": "Reason (required)",
       "apply": "Apply",
       "applying": "Saving…",
@@ -1476,6 +1480,8 @@
     "openIn": "Open in…",
     "download": "Download",
     "previewFlockInvite": "🐑 Flock invitation",
+    "previewKingdomInvite": "🏰 Kingdom invite",
+    "kingdomInvite": { "title": "{name} invites you to their kingdom!", "titleOwn": "You are inviting to your kingdom", "join": "Join" },
     "previewGameInvite": "🎮 Game invitation",
     "gameInvite": {
       "title": "{name} invites you to play: {game}",
@@ -3774,6 +3780,12 @@
       "durationM": "{m} min"
     },
     "share": {
+      "pickChat": "Send to whom?",
+      "loading": "Loading chats…",
+      "noChats": "No direct chats yet",
+      "sendFailed": "Could not send",
+      "cancel": "Cancel",
+      "sent": "Invite sent: {chat}",
       "title": "Sheep Kingdom",
       "text": "Help me build a kingdom of sheep: it's more fun together!",
       "copy": "Copy link",
@@ -5509,6 +5521,7 @@
       "go": "Create"
     },
     "menu": {
+      "send": "Send to chat",
       "rename": "Rename",
       "invite": "Copy invite link",
       "reset": "Start over",

@@ -38,6 +38,8 @@ import { isEmojiOnly } from "@/lib/emojiOnly";
 import { parseFlockInvite } from "@/lib/flockInviteMessage";
 import FlockInviteCard from "@/components/FlockMiniGame/FlockInviteCard";
 import GameInviteCard from "@/components/FlockMiniGame/GameInviteCard";
+import KingdomInviteCard from "@/components/KingdomGame/KingdomInviteCard";
+import { parseKingdomInvite } from "@/lib/kingdomInviteMessage";
 import { parseGameInvite, type PairGameId } from "@/lib/gameInviteMessage";
 import { parseVoiceMessageUrl } from "@/lib/voiceMessage";
 import { stripLegacyReplyPrefix } from "@/lib/legacyReplyPrefix";
@@ -384,6 +386,7 @@ function MessageBubble({
   const stickerPayload = parseStickerMessagePayload(message.content);
   const flockInvite = parseFlockInvite(message.content);
   const gameInvite = parseGameInvite(message.content);
+  const kingdomInvite = parseKingdomInvite(message.content);
   const isMediaMessage =
     message.type === "IMAGE" ||
     message.type === "FILE" ||
@@ -399,6 +402,7 @@ function MessageBubble({
     !stickerPayload &&
     !flockInvite &&
     !gameInvite &&
+    !kingdomInvite &&
     isEmojiOnly(message.content);
   const isBareMedia =
     message.type === "VIDEO_NOTE" ||
@@ -420,6 +424,7 @@ function MessageBubble({
     !stickerPayload &&
     !flockInvite &&
     !gameInvite &&
+    !kingdomInvite &&
     !parseVoiceMessageUrl(message.content);
   const canEditThisMessage = Boolean(isOwnMessage && onEdit && isPlainText);
   const copyText = isPlainText ? stripLegacyReplyPrefix(message.content).trim() : "";
@@ -471,7 +476,7 @@ function MessageBubble({
     }
   };
 
-  const bubbleClassName = `${bubble} ${flockInvite || gameInvite ? styles.inviteBubble : ""} ${sharedStyles.gestureSurface} ${isHighlighted ? styles.highlightedBubble : ""}`;
+  const bubbleClassName = `${bubble} ${flockInvite || gameInvite || kingdomInvite ? styles.inviteBubble : ""} ${sharedStyles.gestureSurface} ${isHighlighted ? styles.highlightedBubble : ""}`;
   // Стиль пузыря: только атрибуты (цвета, рамки, персонаж и края - в styles/bubbleStyles.scss); стикеры без пузыря не красим.
   const styledBubble = bubbleStyle !== DEFAULT_BUBBLE_STYLE && !stickerPayload && !isBareMedia;
   const showBubbleCharacter =
@@ -489,7 +494,7 @@ function MessageBubble({
       ? { "data-msg-bubble": "", "data-msg-own": isOwnMessage ? "" : undefined }
       : null),
     // Карточка-приглашение показывается без пузыря: глобальные стили видов сообщений и зимний вид личных чатов её не красят.
-    ...(flockInvite || gameInvite ? { "data-bubble-invite": "" } : null),
+    ...(flockInvite || gameInvite || kingdomInvite ? { "data-bubble-invite": "" } : null),
     ...(styledBubble
       ? {
           "data-bubble-style": bubbleStyle,
@@ -531,6 +536,10 @@ function MessageBubble({
               isOwn={isOwnMessage}
             />
           );
+        }
+
+        if (kingdomInvite) {
+          return <KingdomInviteCard code={kingdomInvite.code} senderName={senderName} isOwn={isOwnMessage} />;
         }
 
         if (gameInvite) {

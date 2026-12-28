@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Check, Link2, MessageSquare, Share2, UserPlus } from "lucide-react";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
-import { openQuickChat, type QuickChat } from "@/lib/chatQuickSend";
+import { openQuickChat, userIdFromToken, type QuickChat } from "@/lib/chatQuickSend";
 import { createShareTargetsFromRooms, filterShareTargets, type ShareTarget } from "@/lib/chatRooms";
 import { buildFlockInviteMessage } from "@/lib/flockInviteMessage";
 import { buildFlockInviteUrl, canUseWebShare, copyText, shareInvite } from "@/lib/flockInviteShare";
@@ -209,14 +209,4 @@ export default function FlockInvite({ arenaId, direction = "down", className, ic
       ) : null}
     </div>
   );
-}
-
-/** `sub` із JWT access-токена: потрібен, щоб відрізнити «свого» співрозмовника в `dm:idA:idB`. */
-function userIdFromToken(token: string): string | undefined {
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    return typeof payload.sub === "string" ? payload.sub : undefined;
-  } catch {
-    return undefined;
-  }
 }

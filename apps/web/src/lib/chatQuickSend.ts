@@ -95,3 +95,13 @@ export function openQuickChat(token: string): QuickChat {
     },
   };
 }
+
+/** `sub` из JWT access-токена: нужен, чтобы отличить «своего» собеседника в `dm:idA:idB`. */
+export function userIdFromToken(token: string): string | undefined {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.sub === "string" ? payload.sub : undefined;
+  } catch {
+    return undefined;
+  }
+}
