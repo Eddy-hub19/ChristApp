@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { FlaskConical } from "lucide-react";
 import KingdomVolume, { Slider } from "./KingdomVolume";
+import PadSettings from "./gamepad/PadSettings";
 import { fetchKingdomShop } from "./kingdomApi";
 import type { GraphicsMode } from "./kingdomGraphics";
 import { hushParrot } from "./kingdomParrotVoice";
 import type { SoundSettings, VoiceSettings } from "./kingdomSound";
 import s from "./KingdomSettings.module.scss";
 
-type Tab = "sound" | "game" | "test";
+type Tab = "sound" | "game" | "control" | "test";
 
 interface Props {
   mix: SoundSettings;
@@ -64,7 +65,7 @@ export default function KingdomLobbySettings(p: Props) {
   return (
     <div className={s.lobby}>
       <div className={s.tabs} role="tablist">
-        {(p.canTest ? (["sound", "game", "test"] as const) : (["sound", "game"] as const)).map((k) => (
+        {(p.canTest ? (["sound", "game", "control", "test"] as const) : (["sound", "game", "control"] as const)).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={active === k} onClick={() => setTab(k)}>
             {t(`settingsTabs.${k}`)}
             {k === "test" && p.bugUnread > 0 ? <i>{Math.min(9, p.bugUnread)}</i> : null}
@@ -101,6 +102,7 @@ export default function KingdomLobbySettings(p: Props) {
           <Switch label={p.hintsLabel} on={p.hints} onClick={() => p.onHints(!p.hints)} />
         </>
       ) : null}
+      {active === "control" ? <PadSettings /> : null}
       {active === "test" ? (
         <>
           <Switch label={t("bugs.tester")} on={p.tester} onClick={() => p.onTester(!p.tester)} />

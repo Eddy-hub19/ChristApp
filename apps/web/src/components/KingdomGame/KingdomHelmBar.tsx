@@ -69,7 +69,7 @@ export default function KingdomHelmBar({ ship, t, onShip, onPass, labels = false
   };
   const moving = !ship.moored && !ship.docking;
   return (
-    <div className={styles.helmCol} data-tut="helm">
+    <div className={styles.helmCol} data-tut="helm" data-pad-sea>
       {!ship.helming && ship.helmName ? (
         <span className={`${styles.act} ${styles.actInfo}`}>
           <WheelIcon />

@@ -326,6 +326,8 @@ export class KingdomRenderer {
   /** Где нарисованы овечки в этом кадре и их попугаи. */
   private petAt: (PetAnchor | null)[] = [null, null];
   private rugZoom = 1;
+  /** Обзор правым стиком геймпада: сдвиг камеры в пикселях мира; отпустили - камера плавно возвращается. */
+  readonly padLook = { x: 0, y: 0 };
   private pets = [new ParrotPet(), new ParrotPet()];
 
   /** Попугаи поверх готового кадра. */
@@ -486,6 +488,8 @@ export class KingdomRenderer {
       this.rugZoom += ((world.riding(world.you) ? 0.84 : 1) - this.rugZoom) * Math.min(1, dt * 2);
       this.zoom = this.baseZoom * this.shipCam.zoom(this.W, this.H) * this.rugZoom;
       if (!look && this.shipCam.k > 0) ({ sx: tsx, sy: tsy } = this.shipCam.focus({ sx: tsx, sy: tsy }, nv, this.W, this.H, this.zoom));
+      tsx += this.padLook.x;
+      tsy += this.padLook.y;
       if (!this.cam.init) {
         this.cam.sx = tsx;
         this.cam.sy = tsy;

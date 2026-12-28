@@ -41,6 +41,9 @@ import { CAMP, CHAPTERS, DIALOGS, INTERIORS, ISLE, STORE_BUILT, FRUIT_HEAL, MEDI
 import { KingdomRenderer } from "./kingdomRender";
 import KingdomBugReport from "./KingdomBugReport";
 import KingdomBugList from "./KingdomBugList";
+import PadLayer from "./gamepad/PadLayer";
+import { padSfx, pollPad } from "./gamepad/manager";
+import { useInputMode, useKingdomPad, type PadApi } from "./gamepad/useKingdomPad";
 import { FunActions, FunMenu, funHud, hasFunItems, type FunHud } from "./KingdomFunUi";
 import { KingdomMusic } from "./kingdomMusic";
 import KingdomLobbySettings from "./KingdomLobbySettings";
@@ -649,6 +652,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const tutBusy = useRef(false);
   tutBusy.current = dialogQueue.length > 0 || done !== null || newBlock !== null || finale;
   const keysRef = useRef(new Set<string>());
+  const padApi = useRef<PadApi>(null) as React.MutableRefObject<PadApi>;
+  const padContext = useKingdomPad(padApi);
+  const padMode = useInputMode() === "pad";
   const joyRef = useRef<{ id: number; bx: number; by: number } | null>(null);
   /** Штурвал на экране: обычный джойстик отключён. */
   const wheelOnRef = useRef(false);
@@ -906,7 +912,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           if (w.replay) setNewBlock(null); // в повторе главы объявлять нечего
           const world = new KingdomWorld(w, performance.now());
           world.onNote = onNote;
-          world.onSfx = (n) => playSfx(n);
+          world.onSfx = (n) => {
+            playSfx(n);
+            padSfx(n);
+          };
           world.onBell = (kind, slot) => {
             const who = world.players[slot]?.name ?? "";
             if (kind === "ask") {
@@ -1205,6 +1214,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       raf = 0;
       if (document.hidden) return;
       raf = requestAnimationFrame(loop);
+      pollPad(now);
       if (graphicsRef.current !== clock.mode) {
         clock = new GraphicsClock(graphicsRef.current);
         fit();
@@ -1607,6 +1617,78 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- закрывать нужно только при смене набора открытых окон
   }, [openWindows]);
 
+  // геймпад: те же действия, что у клавиатуры, джойстика и кнопок HUD
+  padApi.current = {
+    playing: screen === "world" && phase === "playing",
+    screen,
+    world: () => worldRef.current,
+    renderer: () => rendererRef.current as KingdomRenderer | null,
+    move: applyInput,
+    steer: onSteer,
+    helm: !!hud.ship?.helming,
+    wheel: !!hud.ship && hud.ship.helming && !hud.ship.moored && !hud.ship.docking,
+    rowing: !!hud.ship?.rowing,
+    ship: (op) => {
+      const ship = hud.ship;
+      if (!ship) return;
+      const moving = !ship.moored && !ship.docking;
+      if (op === "leave") onShip("unhelm");
+      else if (op === "gw") {
+        if (ship.moored && !ship.docking) onShip("gw", ship.gw ? 0 : 1);
+      } else if (op === "sail") {
+        if (moving) onShip("sail", ship.sail ? 0 : 1);
+        else if (ship.moored && !ship.docking && ship.phase !== 3) onShip("cast");
+      } else if (op === "anchor") {
+        if (moving) onShip("anchor", ship.anchor ? 0 : 1);
+      } else if (ship.docking || (ship.moored && ship.phase === 3)) onShip("cdock");
+      else if (!ship.moored && ship.canDock) onShip("dock");
+    },
+    closeWindow: () => {
+      const open = Object.values(windows).filter(([on]) => on);
+      for (const [, close] of open) close();
+      return open.length > 0;
+    },
+    cancelPlacement: () => {
+      const w = worldRef.current;
+      if (w?.benchPlacement || w?.swingPlacement) {
+        w.benchPlacement = null;
+        w.swingPlacement = null;
+        return true;
+      }
+      if (!inscription) return false;
+      setInscription(null);
+      return true;
+    },
+    attack: doSwing,
+    alt: () => (hud.hasShield ? toggleGuard() : toggleSword()),
+    gather: toggleAuto,
+    bag: () => {
+      playSfx("tap");
+      setBagOpen((v) => !v);
+      setBagCode(null);
+      setBagAsk(false);
+    },
+    menu: () => setSoundOpen((v) => !v),
+    map: () => {
+      if (!training) openChapters();
+    },
+    rest: () => {
+      if (restItems) setRestOpen((v) => !v);
+    },
+    farm: (on) => {
+      const w = worldRef.current;
+      if (!w || (on && !w.farm.tool)) return false;
+      w.farmHold(on);
+      return true;
+    },
+    cycleTool: () => {
+      const w = worldRef.current;
+      if (w?.farmNear()) w.farmEquip(((w.farm.tool % 4) + 1) as FarmTool);
+      else clientRef.current?.fish();
+    },
+    fishBite: hud.fishBtn === 3,
+  };
+
   const sendChat = useCallback(() => {
     const text = chatText.trim();
     const nowT = performance.now();
@@ -1870,7 +1952,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 <button type="button" className={styles.primary} onClick={() => { clientRef.current?.restart("ask", u.scope); if (hud.partnerOnline) setRestartUi({ step: "wait", scope: u.scope }); else close(); }}>
                   {t("restart.yes")}
                 </button>
-                <button type="button" className={styles.secondary} onClick={close}>{t("restart.no")}</button>
+                <button type="button" data-pad-back className={styles.secondary} onClick={close}>{t("restart.no")}</button>
               </>
             ) : u.step === "ask" ? (
               <>
@@ -1878,7 +1960,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 <button type="button" onClick={() => { clientRef.current?.restart("no"); close(); }}>{t("restart.no")}</button>
               </>
             ) : (
-              <button type="button" onClick={() => { clientRef.current?.restart("cancel"); close(); }}>{t("restart.cancel")}</button>
+              <button type="button" data-pad-back onClick={() => { clientRef.current?.restart("cancel"); close(); }}>{t("restart.cancel")}</button>
             )}
           </div>
         </div>
@@ -1910,7 +1992,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <button type="button" className={styles.primary} onClick={() => seen(true)}>
             {t("newBlock.map")}
           </button>
-          <button type="button" className={styles.secondary} onClick={() => seen(false)}>
+          <button type="button" data-pad-back className={styles.secondary} onClick={() => seen(false)}>
             {t("newBlock.later")}
           </button>
         </div>
@@ -2116,7 +2198,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             </div>
             <input className={styles.input} value={newName} maxLength={24} onChange={(e) => setNewName(e.target.value)} placeholder={t("create.namePlaceholder")} aria-label={t("create.namePlaceholder")} />
             <div className={styles.dlgBtns}>
-              <button type="button" className={styles.secondary} onClick={() => setDialog(null)}>
+              <button type="button" data-pad-back className={styles.secondary} onClick={() => setDialog(null)}>
                 {t("dialog.cancel")}
               </button>
               <button type="button" className={styles.primary} disabled={phase === "joining"} onClick={() => create(newMode, newName)}>
@@ -2134,7 +2216,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <h3>{t("menu.rename")}</h3>
             <input className={styles.input} autoFocus value={d.name} maxLength={24} onChange={(e) => setDialog({ ...d, name: e.target.value })} placeholder={t("create.namePlaceholder")} aria-label={t("create.namePlaceholder")} />
             <div className={styles.dlgBtns}>
-              <button type="button" className={styles.secondary} onClick={() => setDialog(null)}>
+              <button type="button" data-pad-back className={styles.secondary} onClick={() => setDialog(null)}>
                 {t("dialog.cancel")}
               </button>
               <button type="button" className={styles.primary} disabled={busy} onClick={() => void doRename(d.item, d.name)}>
@@ -2152,7 +2234,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <h3>{t(`confirm.title.${d.action}`, { name: nameOf(d.item) })}</h3>
           <p className={styles.modalText}>{t(d.action === "leave" ? "confirm.leave" : `confirm.${d.action}.${coop ? "coop" : "solo"}`, { name: nameOf(d.item), partner: d.item.partner ?? "" })}</p>
           <div className={styles.dlgBtns}>
-            <button type="button" className={styles.secondary} onClick={() => setDialog(null)}>
+            <button type="button" data-pad-back className={styles.secondary} onClick={() => setDialog(null)}>
               {t("dialog.cancel")}
             </button>
             <button type="button" className={styles.dangerBtn} disabled={busy} onClick={() => void runRemove(d.action, d.item)}>
@@ -2165,7 +2247,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   };
 
   const lobby = (
-    <div className={`${styles.lobbyWrap} ${styles.fantasyLobby} ${kingdomTitleFont.variable}`}>
+    <div className={`${styles.lobbyWrap} ${styles.fantasyLobby} ${kingdomTitleFont.variable}`} data-pad-scope>
       <div className={styles.lobbyCard}>
         <div className={styles.closeDock}>
           <button type="button" className={styles.iconBtn} onClick={onClose} aria-label={t("close")}>
@@ -2366,9 +2448,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           {hudPeek ? <X size={16} aria-hidden /> : <MoreVertical size={16} aria-hidden />}
         </button>
       ) : null}
-      {wheelOn ? <KingdomWheel onSteer={onSteer} label={t("ship.helm")} arrows={helmLesson} hint={hud.ship?.rowing ? t("ship.thrust.hint") : null} /> : null}
+      {wheelOn ? <div data-pad-touch><KingdomWheel onSteer={onSteer} label={t("ship.helm")} arrows={helmLesson} hint={hud.ship?.rowing ? t("ship.thrust.hint") : null} /></div> : null}
 
-      <div className={`${styles.hudTop} ${hudLabels ? "" : styles.noLabels}`}>
+      <div className={`${styles.hudTop} ${hudLabels ? "" : styles.noLabels}`} data-pad-hud>
         <div className={styles.leftCol}>
           <button type="button" className={styles.hudBtn} onClick={leave} data-label={t("hud.short.exit")} aria-label={t("leave")}>
             <X size={18} />
@@ -2653,7 +2735,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           ) : null}
         </div>
       </div>
-      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm ? <TutorialPanel api={tut} lang={lang} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
+      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm ? <TutorialPanel api={tut} lang={lang} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
       {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} /> : null}
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
@@ -2669,7 +2751,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
       <div className={`${styles.dock} ${panelUp ? styles.dockPanel : ""} ${chatOpen ? styles.dockChat : ""}`}>
         {chatOpen ? null : (
-          <div className={styles.ctx}>
+          <div className={styles.ctx} data-pad-ctx>
             {hud.farm.near || hud.farm.tool ? (
               <div className={styles.farmBar} role="group" aria-label={t("farm.tools")}>
                 <div className={styles.farmTools}>
@@ -2720,6 +2802,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                   <button
                     type="button"
                     className={`${styles.act} ${styles.farmGo} ${hud.farm.hold ? styles.farmHeld : ""}`}
+                    data-pad-skip
                     onPointerDown={(e) => {
                       e.stopPropagation();
                       e.currentTarget.setPointerCapture(e.pointerId);
@@ -2955,7 +3038,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         )}
         <div className={styles.combat}>
           {hud.hasBow || hud.hasShield || hud.wings.show ? (
-            <div className={styles.gearCol} onPointerDown={(e) => e.stopPropagation()}>
+            <div className={styles.gearCol} data-pad-ctx onPointerDown={(e) => e.stopPropagation()}>
               {hud.wings.show ? (
                 <button
                   type="button"
@@ -2995,7 +3078,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               ) : null}
             </div>
           ) : null}
-          <div className={styles.swordCol}>
+          <div className={styles.swordCol} data-pad-skip data-pad-touch>
             <button type="button" className={styles.sheatheBtn} onPointerDown={(e) => { e.stopPropagation(); toggleSword(); }} aria-pressed={hud.armed} aria-label={hud.armed ? t("hud.sheathe") : t("hud.drawSword")}>
               {hud.armed ? t("hud.sheathe") : t("hud.drawSword")}
             </button>
@@ -3079,7 +3162,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         const sel = rows.find((r) => r.code === bagCode) ?? null;
         const n = sel ? Math.max(1, Math.min(sel.n, bagN)) : 1;
         return (
-          <div className={styles.bag} role="dialog" aria-label={t("bag.title")} onPointerDown={(e) => e.stopPropagation()}>
+          <div className={styles.bag} data-pad-bag role="dialog" aria-label={t("bag.title")} onPointerDown={(e) => e.stopPropagation()}>
             <div className={styles.bagHead}>
               <b>{t("bag.title")} {hud.carried}/{hud.cap}</b>
               <button type="button" className={styles.iconBtnSm} onClick={() => setBagOpen(false)} aria-label={t("close")}>
@@ -3175,7 +3258,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
       {!link ? <div className={styles.reconnect}>{t("reconnecting")}</div> : null}
       {inscription ? (
-        <div key={inscription.id} className={styles.inscription} role="dialog" aria-label={inscription.title} onPointerDown={() => setInscription(null)}>
+        <div key={inscription.id} className={styles.inscription} data-pad-passive role="dialog" aria-label={inscription.title} onPointerDown={() => setInscription(null)}>
           <div className={styles.inscriptionTitle}>{inscription.title}</div>
           <div>{inscription.text}</div>
         </div>
@@ -3191,7 +3274,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   );
 
   return (
-    <div className={styles.overlay}>
+    <div className={styles.overlay} data-kg-root>
+      <PadLayer context={padContext} say={say} />
       {phase === "playing" ? world : null}
       {screen === "lobby" ? lobby : null}
       {screen === "chapters" ? chapters : null}

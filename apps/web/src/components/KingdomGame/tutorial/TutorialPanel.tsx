@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { INTRO_ID, MENTOR_NAME } from "./catalog";
 import type { Lang } from "./types";
 import { UI } from "./ui";
@@ -8,14 +9,15 @@ import type { TutorialApi } from "./useTutorial";
 import s from "./tutorial.module.scss";
 
 /** Диалог наставника и контур вокруг нужной кнопки. */
-export default function TutorialPanel({ api, lang, touch, top }: { api: TutorialApi; lang: Lang; touch: boolean; top: boolean }) {
+export default function TutorialPanel({ api, lang, touch, top, pad = false }: { api: TutorialApi; lang: Lang; touch: boolean; top: boolean; pad?: boolean }) {
+  const t = useTranslations("kingdom.pad");
   const [menu, setMenu] = useState(false);
   const [folded, setFolded] = useState("");
   const v = api.view;
   if (!v) return null;
   const { tutorial, step, index, total } = v;
   const key = `${tutorial.id}:${index}`;
-  const text = (touch && step.touchText ? step.touchText : step.text)[lang];
+  const text = (touch && !pad && step.touchText ? step.touchText : step.text)[lang];
   const finale = !v.replay && tutorial.id === INTRO_ID && v.last;
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
   return (
@@ -30,7 +32,7 @@ export default function TutorialPanel({ api, lang, touch, top }: { api: Tutorial
           🎓 {UI.expand[lang]}
         </button>
       ) : (
-        <section className={`${s.panel} ${top ? s.top : ""}`} onPointerDown={stop} onKeyDown={stop} aria-live="polite" data-holds-talk>
+        <section className={`${s.panel} ${top ? s.top : ""}`} onPointerDown={stop} onKeyDown={stop} aria-live="polite" data-holds-talk data-pad-ctx>
           <header className={s.head}>
             <b className={s.name}>{MENTOR_NAME[tutorial.mentor][lang]}</b>
             <span className={s.topic}>{tutorial.title[lang]}</span>
@@ -39,6 +41,7 @@ export default function TutorialPanel({ api, lang, touch, top }: { api: Tutorial
             </button>
           </header>
           <p className={s.text}>{text}</p>
+          {pad ? <p className={s.text}>🎮 {t(`tut.${tutorial.category}`)}</p> : null}
           <div className={s.dots} role="img" aria-label={`${UI.step[lang]} ${index + 1}/${total}`}>
             {tutorial.steps.map((_, i) => (
               <i key={i} className={i === index ? s.dotNow : i < index ? s.dotDone : ""} />

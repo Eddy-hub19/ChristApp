@@ -758,6 +758,21 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     );
   };
 
+  // геймпад «назад»: сначала закрывает карточку, потом карту
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const onBack = (e: Event) => {
+      if (sel === null && !secretSel) return;
+      e.preventDefault();
+      setSel(null);
+      setSub(null);
+      setSecretSel(false);
+    };
+    vp.addEventListener("kg-pad-back", onBack);
+    return () => vp.removeEventListener("kg-pad-back", onBack);
+  }, [sel, secretSel, viewportRef]);
+
   const closeOnEmpty = (e: React.MouseEvent) => {
     if (wasDragging() || scene) return;
     if ((e.target as HTMLElement).closest("button")) return;
@@ -773,7 +788,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
   };
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-pad-scope>
       <header className={styles.top}>
         <button type="button" className={styles.back} onClick={onClose} aria-label={t("back")}>
           <ChevronLeft size={22} />
@@ -804,6 +819,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
       <div
         className={styles.viewport}
         ref={viewportRef}
+        data-pad-map
         tabIndex={0}
         role="application"
         aria-label={t("chapters.map.aria")}
@@ -821,6 +837,7 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
               <button
                 key={a.n}
                 type="button"
+                data-pad-arc={a.n}
                 className={`${styles.node} ${styles[st]} ${sel === a.n ? styles.sel : ""}`}
                 style={{ left: n.x, top: n.y }}
                 onClick={() => choose(a)}
@@ -938,10 +955,10 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
       <div className={styles.bottom}>
         {!scene ? (
           <>
-            <button type="button" className={styles.locate} onClick={goOverview} aria-label={t("chapters.map.overview")} title={t("chapters.map.overview")}>
+            <button type="button" className={styles.locate} onClick={goOverview} data-pad-map-btn="overview" aria-label={t("chapters.map.overview")} title={t("chapters.map.overview")}>
               <MapIcon size={20} aria-hidden />
             </button>
-            <button type="button" className={styles.locate} onClick={goHome} aria-label={t("chapters.map.recenter")} title={t("chapters.map.recenter")}>
+            <button type="button" className={styles.locate} onClick={goHome} data-pad-map-btn="home" aria-label={t("chapters.map.recenter")} title={t("chapters.map.recenter")}>
               <Navigation size={20} aria-hidden />
             </button>
           </>
