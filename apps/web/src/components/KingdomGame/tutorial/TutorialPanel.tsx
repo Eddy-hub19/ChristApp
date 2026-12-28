@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
+import { fillKeys } from "../controls/config";
+import { useControlPrefs, useHintDevice } from "../controls/useControls";
 import { INTRO_ID, MENTOR_NAME } from "./catalog";
 import type { Lang } from "./types";
 import { UI } from "./ui";
@@ -14,11 +16,14 @@ export default function TutorialPanel({ api, lang, touch, top, pad = false, into
   const t = useTranslations("kingdom.pad");
   const [menu, setMenu] = useState(false);
   const [folded, setFolded] = useState("");
+  // на клавиатуре - текст с действующими клавишами
+  const keys = useHintDevice() === "keys";
+  useControlPrefs();
   const v = api.view;
   if (!v) return null;
   const { tutorial, step, index, total } = v;
   const key = `${tutorial.id}:${index}`;
-  const text = (touch && !pad && step.touchText ? step.touchText : step.text)[lang];
+  const text = keys && step.keysText ? fillKeys(step.keysText[lang]) : (touch && !pad && step.touchText ? step.touchText : step.text)[lang];
   const finale = !v.replay && tutorial.id === INTRO_ID && v.last;
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
   const inPlace = (node: React.ReactNode) => (into ? createPortal(node, into) : node);
@@ -27,7 +32,7 @@ export default function TutorialPanel({ api, lang, touch, top, pad = false, into
           🎓 {UI.expand[lang]}
         </button>
       ) : (
-        <section className={`${s.panel} ${into ? s.inFeed : top ? s.top : ""}`} onPointerDown={stop} onKeyDown={stop} aria-live="polite" data-holds-talk data-pad-ctx>
+        <section className={`${s.panel} ${into ? s.inFeed : top ? s.top : ""}`} onPointerDown={stop} onKeyDown={stop} aria-live="polite" data-holds-talk data-pad-ctx data-key-skip>
           <header className={s.head}>
             <b className={s.name}>{MENTOR_NAME[tutorial.mentor][lang]}</b>
             <span className={s.topic}>{tutorial.title[lang]}</span>
@@ -67,7 +72,7 @@ export default function TutorialPanel({ api, lang, touch, top, pad = false, into
               {v.waiting ? (
                 <span className={s.wait}>{UI.doIt[lang]}</span>
               ) : (
-                <button type="button" className={s.primary} onClick={() => api.next()}>
+                <button type="button" data-key-next className={s.primary} onClick={() => api.next()}>
                   {finale ? UI.toChapter1[lang] : v.last ? UI.ok[lang] : UI.next[lang]}
                 </button>
               )}

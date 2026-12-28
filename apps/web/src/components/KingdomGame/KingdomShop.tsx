@@ -101,7 +101,7 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
   }, () => onChanged());
 
   return (
-    <div className={styles.shop} role="dialog" aria-label={t("title")} onPointerDown={(e) => e.stopPropagation()}>
+    <div className={styles.shop} data-key-shop role="dialog" aria-label={t("title")} onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.head}>
         <b>{t("title")}</b>
         <span className={styles.wallet}>{rubyAmount(s?.rubies ?? "…")}</span>

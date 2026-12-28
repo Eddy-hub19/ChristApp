@@ -1,6 +1,7 @@
 import type { Category, Facts, Mentor, Step, Target, Text, Tutorial } from "./types";
 
 const L = (ru: string, ua: string, en: string): Text => ({ ru, ua, en });
+const keyed = (step: Step, keysText: Text): Step => ({ ...step, keysText });
 const info = (text: Text, target?: Target): Step => ({ text, target });
 const act = (text: Text, done: (f: Facts, base: Facts) => boolean, target?: Target, extra?: Partial<Step>): Step => ({ text, done, target, ...extra });
 const T = (id: string, category: Category, mentor: Mentor, title: Text, unlock: (f: Facts) => boolean, ...steps: Step[]): Tutorial => ({ id, category, mentor, title, unlock, steps });
@@ -20,12 +21,12 @@ export const INTRO_ID = "intro";
 export const INTRO: Tutorial = T(
   INTRO_ID, "start", "elder", L("Первые шаги", "Перші кроки", "First steps"), () => true,
   info(L("Здравствуй, овечка. Я покажу, как здесь живут. Всё пробуем на деле.", "Вітаю, овечко. Я покажу, як тут живуть. Усе пробуємо на ділі.", "Welcome, little sheep. I will show you how we live here. We learn by doing.")),
-  act(
+  keyed(act(
     L("Пройдись: клавиши WASD или стрелки.", "Пройдися: клавіші WASD або стрілки.", "Take a walk: WASD or the arrow keys."),
     (f, b) => Math.hypot(f.x - b.x, f.y - b.y) > 110,
     undefined,
     { touchText: L("Пройдись: веди пальцем по экрану, как джойстиком.", "Пройдися: веди пальцем по екрану, як джойстиком.", "Take a walk: drag your finger on the screen like a joystick.") },
-  ),
+  ), L("Пройдись: {move}.", "Пройдися: {move}.", "Take a walk: {move}.")),
   act(
     L("Подойди к дереву и добудь 5 дерева. Оно само попадёт в рюкзак.", "Підійди до дерева й здобудь 5 дерева. Воно саме потрапить у рюкзак.", "Walk to a tree and gather 5 wood. It goes into your backpack by itself."),
     (f, b) => gathered(f, b, "w") >= 5 || bag(f, "w") >= 5 || has(f, 0),
@@ -42,7 +43,7 @@ export const INTRO: Tutorial = T(
     built(0),
     site(0),
   ),
-  act(L("Здание можно открыть. Нажми кнопку рядом с домом.", "Будівлю можна відкрити. Натисни кнопку біля дому.", "Buildings can be opened. Press the button next to the house."), (f) => f.panel !== null, ui("panel")),
+  keyed(act(L("Здание можно открыть. Нажми кнопку рядом с домом.", "Будівлю можна відкрити. Натисни кнопку біля дому.", "Buildings can be opened. Press the button next to the house."), (f) => f.panel !== null, ui("panel")), L("Здание можно открыть: встань у дома и нажми {interact}.", "Будівлю можна відкрити: стань біля дому й натисни {interact}.", "Buildings can be opened: stand by the house and press {interact}.")),
   act(
     L("Построим склад: ему нужны дерево и камень.", "Збудуємо склад: йому потрібні дерево й камінь.", "Let's build storage: it needs wood and stone."),
     built(1),
@@ -53,11 +54,11 @@ export const INTRO: Tutorial = T(
     (f, b) => f.stored > b.stored,
     site(1),
   ),
-  act(
+  keyed(act(
     L("Достань меч и взмахни им (пробел или кнопка с мечами).", "Дістань меч і змахни ним (пробіл або кнопка з мечами).", "Draw your sword and swing it (space or the swords button)."),
     (f, b) => f.armed && f.swingAt > b.swingAt,
     ui("attack"),
-  ),
+  ), L("Достань меч ({weapon}) и взмахни им ({attack}).", "Дістань меч ({weapon}) і змахни ним ({attack}).", "Draw your sword ({weapon}) and swing it ({attack}).")),
   info(L("Ты готова. Королевство ждёт: начинается первая глава.", "Ти готова. Королівство чекає: починається перша глава.", "You are ready. The kingdom awaits: chapter one begins.")),
 );
 
@@ -112,9 +113,9 @@ export const TUTORIALS: readonly Tutorial[] = [
   T("backpack", "character", "elder", L("Рюкзак и его улучшения", "Рюкзак і його покращення", "Backpack and upgrades"), (f) => f.cap > 0 && f.carried >= f.cap,
     info(L("Рюкзак полон. Сдай всё на склад. Улучшение склада увеличивает рюкзак.", "Рюкзак повний. Здай усе на склад. Покращення складу збільшує рюкзак.", "Your backpack is full. Deposit at storage. Upgrading storage makes the backpack bigger."), ui("bag"))),
   T("gear", "character", "elder", L("Меч, лук и щит", "Меч, лук і щит", "Sword, bow and shield"), (f) => f.hasGear,
-    info(L("Щит держат кнопкой рядом с мечом: он гасит удар спереди. Лук бьёт издалека, нужны стрелы.", "Щит тримають кнопкою поруч із мечем: він гасить удар спереду. Лук б'є здалеку, потрібні стріли.", "Hold the shield button to block hits from the front. The bow strikes from afar and needs arrows."), ui("attack"))),
+    keyed(info(L("Щит держат кнопкой рядом с мечом: он гасит удар спереди. Лук бьёт издалека, нужны стрелы.", "Щит тримають кнопкою поруч із мечем: він гасить удар спереду. Лук б'є здалеку, потрібні стріли.", "Hold the shield button to block hits from the front. The bow strikes from afar and needs arrows."), ui("attack")), L("Щит - клавиша {shield}: он гасит удар спереди. Лук бьёт издалека ({attack}), нужны стрелы.", "Щит - клавіша {shield}: він гасить удар спереду. Лук б'є здалеку ({attack}), потрібні стріли.", "{shield} raises the shield to block hits from the front. The bow strikes from afar ({attack}) and needs arrows."))),
   T("health", "character", "elder", L("Восстановление здоровья", "Відновлення здоров'я", "Healing"), (f) => f.hp > 0 && f.hp <= 6,
-    info(L("Ты ранена. Съешь плод или возьми лекарство - кнопка появится рядом. Дом тоже даёт отдохнуть.", "Ти поранена. З'їж плід або візьми ліки - кнопка з'явиться поруч. Дім теж дає відпочити.", "You are hurt. Eat fruit or use medicine; the button appears nearby. Resting at home helps too."), ui("eat"))),
+    keyed(info(L("Ты ранена. Съешь плод или возьми лекарство - кнопка появится рядом. Дом тоже даёт отдохнуть.", "Ти поранена. З'їж плід або візьми ліки - кнопка з'явиться поруч. Дім теж дає відпочити.", "You are hurt. Eat fruit or use medicine; the button appears nearby. Resting at home helps too."), ui("eat")), L("Ты ранена. Нажми {heal} - съешь плод или возьмёшь лекарство. Дом тоже даёт отдохнуть.", "Ти поранена. Натисни {heal} - з'їси плід або візьмеш ліки. Дім теж дає відпочити.", "You are hurt. Press {heal} to eat fruit or use medicine. Resting at home helps too."))),
   T("chest", "character", "elder", L("Переносной сундук", "Переносна скриня", "Portable chest"), (f) => f.chestNear,
     info(L("Сундук можно поднять, отнести и поставить. Пока несёшь, бить мечом нельзя.", "Скриню можна підняти, віднести й поставити. Поки несеш, мечем бити не можна.", "You can lift, carry and set down a chest. No sword while carrying it.")),
     act(L("Подними сундук.", "Підніми скриню.", "Pick up the chest."), (f, b) => f.chestCarried > b.chestCarried)),
@@ -129,7 +130,7 @@ export const TUTORIALS: readonly Tutorial[] = [
   T("shop", "character", "elder", L("Магазин: скины и улучшения", "Крамниця: скіни та покращення", "Shop: skins and upgrades"), (f) => f.chapter >= 3,
     info(L("В магазине - облики, скорость и телосложение. Заглядывать необязательно: обучение бесплатно.", "У крамниці - вигляди, швидкість і статура. Заглядати не обов'язково: навчання безкоштовне.", "The shop has looks, speed and body types. Visiting is optional: learning costs nothing."), ui("shop"))),
   T("camp", "survival", "elder", L("Костёр и отдых", "Вогнище й відпочинок", "Campfire and rest"), (f) => f.campCanBuild,
-    info(L("Открой кнопку отдыха и разведи костёр. Подкидывай дрова, готовь в казане, грейся.", "Відкрий кнопку відпочинку та розпали вогнище. Підкидай дрова, готуй у казані, грійся.", "Open the rest button and build a campfire. Feed it wood, cook in the pot, warm up."), ui("rest")),
+    keyed(info(L("Открой кнопку отдыха и разведи костёр. Подкидывай дрова, готовь в казане, грейся.", "Відкрий кнопку відпочинку та розпали вогнище. Підкидай дрова, готуй у казані, грійся.", "Open the rest button and build a campfire. Feed it wood, cook in the pot, warm up."), ui("rest")), L("Нажми {camp} и разведи костёр. Подкидывай дрова, готовь в казане, грейся.", "Натисни {camp} і розпали вогнище. Підкидай дрова, готуй у казані, грійся.", "Press {camp} and build a campfire. Feed it wood, cook in the pot, warm up.")),
     act(L("Разведи костёр.", "Розпали вогнище.", "Build a campfire."), (f, b) => f.camps > b.camps, ui("rest"))),
 
   // --- Бои
@@ -150,16 +151,16 @@ export const TUTORIALS: readonly Tutorial[] = [
 
   // --- Мир
   T("campaign", "world", "elder", L("Карта кампании", "Карта кампанії", "Campaign map"), (f) => f.chapter >= 2,
-    info(L("Кнопка с книгой открывает карту: видно пройденные главы и что впереди.", "Кнопка з книгою відкриває карту: видно пройдені глави й що попереду.", "The book button opens the map: finished chapters and what's ahead."), ui("book")),
+    keyed(info(L("Кнопка с книгой открывает карту: видно пройденные главы и что впереди.", "Кнопка з книгою відкриває карту: видно пройдені глави й що попереду.", "The book button opens the map: finished chapters and what's ahead."), ui("book")), L("{map} открывает карту: видно пройденные главы и что впереди.", "{map} відкриває карту: видно пройдені глави й що попереду.", "{map} opens the map: finished chapters and what's ahead.")),
     act(L("Открой карту.", "Відкрий карту.", "Open the map."), (f) => f.mapOpen, ui("book"))),
   T("territories", "world", "elder", L("Новые земли", "Нові землі", "New territories"), (f) => f.chapter >= 2,
     info(L("С новой главой открываются новые острова: переходи по мостам и осматривайся.", "З новою главою відкриваються нові острови: переходь мостами й роздивляйся.", "New chapters open new islands: cross the bridges and look around."))),
   T("caves", "world", "elder", L("Пещеры и подземелья", "Печери та підземелля", "Caves and dungeons"), (f) => f.zone >= 0,
-    info(L("Внутри свои правила: осматривай отмеченные точки кнопкой рядом. Выход - у входа.", "Усередині свої правила: оглядай позначені точки кнопкою поруч. Вихід - біля входу.", "Inside, inspect marked spots with the button that appears. The exit is by the entrance."))),
+    keyed(info(L("Внутри свои правила: осматривай отмеченные точки кнопкой рядом. Выход - у входа.", "Усередині свої правила: оглядай позначені точки кнопкою поруч. Вихід - біля входу.", "Inside, inspect marked spots with the button that appears. The exit is by the entrance.")), L("Внутри свои правила: осматривай отмеченные точки клавишей {interact}. Выход - у входа.", "Усередині свої правила: оглядай позначені точки клавішею {interact}. Вихід - біля входу.", "Inside, inspect marked spots with {interact}. The exit is by the entrance."))),
   T("secrets", "world", "elder", L("Тайные проходы", "Таємні проходи", "Secret passages"), (f) => f.gateNear,
     info(L("Эти врата просят ключи. Ищи их в мире и возвращайся.", "Ця брама просить ключі. Шукай їх у світі та повертайся.", "This gate asks for keys. Find them in the world and come back."))),
   T("mechanisms", "world", "elder", L("Древние механизмы и загадки", "Давні механізми та загадки", "Ancient mechanisms and puzzles"), (f) => f.ancient,
-    info(L("Читай таблички, ищи шестерни, поворачивай диски. Кнопки действий появляются рядом.", "Читай таблички, шукай шестерні, крути диски. Кнопки дій з'являються поруч.", "Read tablets, find gears, turn discs. Action buttons appear when you're close."))),
+    keyed(info(L("Читай таблички, ищи шестерни, поворачивай диски. Кнопки действий появляются рядом.", "Читай таблички, шукай шестерні, крути диски. Кнопки дій з'являються поруч.", "Read tablets, find gears, turn discs. Action buttons appear when you're close.")), L("Читай таблички, ищи шестерни, поворачивай диски: подойди и нажми {interact}.", "Читай таблички, шукай шестерні, крути диски: підійди й натисни {interact}.", "Read tablets, find gears, turn discs: walk up and press {interact}."))),
   T("story-items", "world", "elder", L("Сюжетные находки", "Сюжетні знахідки", "Story items"), (f) => f.clues > 0,
     info(L("Следы и вещи хранятся сами: список заданий покажет, чего ещё не хватает.", "Сліди й речі зберігаються самі: список завдань покаже, чого ще бракує.", "Clues are kept for you: the task list shows what is still missing."))),
 
@@ -180,7 +181,7 @@ export const TUTORIALS: readonly Tutorial[] = [
   T("manoeuvre", "sea", "bosun", L("Маневры", "Маневри", "Manoeuvring"), (f) => f.helming && !f.moored,
     info(L("Корабль тяжёлый: сбавляй заранее. У берега есть режим маневрирования.", "Корабель важкий: збавляй заздалегідь. Біля берега є режим маневрування.", "The ship is heavy: slow down early. Near shore use manoeuvre mode."), ui("helm"))),
   T("mooring", "sea", "bosun", L("Швартовка", "Швартування", "Mooring"), (f) => f.helming && f.canDock,
-    info(L("Причал близко. Нажми «Пришвартоваться» и потом опусти трап.", "Причал близько. Натисни «Пришвартуватися», потім опусти трап.", "The pier is close. Press Dock, then lower the gangway."), ui("helm")),
+    keyed(info(L("Причал близко. Нажми «Пришвартоваться» и потом опусти трап.", "Причал близько. Натисни «Пришвартуватися», потім опусти трап.", "The pier is close. Press Dock, then lower the gangway."), ui("helm")), L("Причал близко. Нажми {weapon}, чтобы пришвартоваться, потом опусти трап.", "Причал близько. Натисни {weapon}, щоб пришвартуватися, потім опусти трап.", "The pier is close. Press {weapon} to dock, then lower the gangway.")),
     act(L("Пришвартуй корабль.", "Пришвартуй корабель.", "Dock the ship."), (f) => f.moored || f.docking, ui("helm"))),
   T("crew", "sea", "bosun", L("Экипаж", "Екіпаж", "Crew"), (f) => f.helming && f.coop && f.partner,
     info(L("Вас двое: один ведёт, другой следит за палубой. Штурвал можно передать.", "Вас двоє: один веде, другий пильнує палубу. Штурвал можна передати.", "There are two of you: one steers, one minds the deck. The helm can be passed."), ui("helm"))),
@@ -188,7 +189,7 @@ export const TUTORIALS: readonly Tutorial[] = [
     info(L("Кнопка с компасом открывает экспедицию и морскую карту: там выбирают, куда идти.", "Кнопка з компасом відкриває експедицію та морську карту: там обирають, куди йти.", "The compass button opens the expedition and sea chart where you choose the course."), ui("expedition")),
     act(L("Открой экспедицию.", "Відкрий експедицію.", "Open the expedition."), (f) => f.expeditionOpen, ui("expedition"))),
   T("repair", "sea", "bosun", L("Ремонт корабля", "Ремонт корабля", "Ship repairs"), (f) => f.voyageFix,
-    info(L("Течь не ждёт: подойди к кораблю и заделай её кнопкой внизу.", "Теча не чекає: підійди до корабля й залатай її кнопкою внизу.", "A leak won't wait: go to the ship and patch it with the button below."), ui("voyage"))),
+    keyed(info(L("Течь не ждёт: подойди к кораблю и заделай её кнопкой внизу.", "Теча не чекає: підійди до корабля й залатай її кнопкою внизу.", "A leak won't wait: go to the ship and patch it with the button below."), ui("voyage")), L("Течь не ждёт: подойди к кораблю и нажми {interact}.", "Теча не чекає: підійди до корабля й натисни {interact}.", "A leak won't wait: go to the ship and press {interact}."))),
   T("storm", "sea", "bosun", L("Шторм", "Шторм", "Storm"), (f) => f.storm,
     info(L("Шторм! Берись за работы на палубе: течи, парус, груз. Вдвоём - разделитесь.", "Шторм! Берися за роботи на палубі: течі, вітрило, вантаж. Удвох - розділіться.", "Storm! Take the deck jobs: leaks, sail, cargo. With two of you, split up."))),
 

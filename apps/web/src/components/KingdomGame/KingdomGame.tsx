@@ -42,9 +42,16 @@ import { CAMP, CHAPTERS, DIALOGS, INTERIORS, ISLE, STORE_BUILT, FRUIT_HEAL, MEDI
 import { KingdomRenderer } from "./kingdomRender";
 import KingdomBugReport from "./KingdomBugReport";
 import KingdomBugList from "./KingdomBugList";
+import ControlsGuide from "./controls/ControlsGuide";
+import { controlPrefs, keyLabel, moveLabel, type SlotItem } from "./controls/config";
+import KeyPrompt from "./controls/KeyPrompt";
+import QuickSlots from "./controls/QuickSlots";
+import { useControlPrefs, useHintDevice } from "./controls/useControls";
+import { useKingdomKeys, type KeysApi } from "./controls/useKingdomKeys";
+import { EMOTE_NAMES } from "./kingdomEmotes";
 import PadLayer from "./gamepad/PadLayer";
 import { padSfx, pollPad } from "./gamepad/manager";
-import { useConsole, useInputMode, useKingdomPad, type PadApi, type RadialItem } from "./gamepad/useKingdomPad";
+import { padLabel, useConsole, useInputMode, useKingdomPad, type PadApi, type RadialItem } from "./gamepad/useKingdomPad";
 import RadialMenu from "./gamepad/RadialMenu";
 import PauseMenu, { type PauseExtra } from "./gamepad/PauseMenu";
 import padMenus from "./gamepad/PadMenus.module.scss";
@@ -113,9 +120,9 @@ type Screen = "lobby" | "world" | "chapters";
 type Phase = "idle" | "joining" | "playing";
 
 const JOY_RADIUS = 56;
-const KEYS: Record<string, [number, number]> = {
-  KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
-};
+/** Эмоции в меню: номера из EMOTE_NAMES и их значки. */
+const EMOTE_WHEEL = [0, 8, 9, 10, 11, 12, 14, 15];
+const EMOTE_GLYPH: Record<number, string> = { 0: "😄", 8: "❤️", 9: "🎉", 10: "😮", 11: "❓", 12: "👋", 14: "👌", 15: "🆘" };
 
 function Heart({ state }: { state: "full" | "half" | "empty" }) {
   const path = "M12 21s-7.5-4.6-9.6-9.2C1 8.6 2.9 5 6.3 5c2 0 3.7 1.1 4.7 2.7h2C14 6.1 15.7 5 17.7 5c3.4 0 5.3 3.6 3.9 6.8C19.5 16.4 12 21 12 21z";
@@ -617,6 +624,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   }, [panelSite, hud.near]);
   const namesRef = useRef<Record<string, string>>({});
   const useHintRef = useRef("");
+  const hintDevice = useHintDevice();
+  const controlHints = useControlPrefs();
   useEffect(() => {
     namesRef.current = {
       house: t("buildings.house"),
@@ -639,7 +648,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       shipyard: t("buildings.shipyard"),
       shipstore: t("buildings.shipstore"),
     };
-    useHintRef.current = t("panel.useHint");
+    // на сенсорном экране подсказки-плашки нет: там есть кнопка действия
+    useHintRef.current = !controlHints.hints || hintDevice === "touch" ? "" : `[${hintDevice === "pad" ? padLabel("confirm") : keyLabel("interact")}] ${t("controls.open")}`;
   });
   const worldRef = useRef<KingdomWorld | null>(null);
   const guideRef = useRef<HTMLDialogElement | null>(null);
@@ -664,7 +674,6 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   tutUi.current = { panel: panelSite, bagOpen, shopOpen, mapOpen: screen === "chapters", expeditionOpen: exOpen, touch };
   const tutBusy = useRef(false);
   tutBusy.current = dialogQueue.length > 0 || done !== null || newBlock !== null || finale;
-  const keysRef = useRef(new Set<string>());
   /** Колонка под заданиями: сюда встаёт наставник. */
   const [feed, setFeed] = useState<HTMLDivElement | null>(null);
   const padApi = useRef<PadApi>(null) as React.MutableRefObject<PadApi>;
@@ -1563,19 +1572,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     c.sendInput(ang, pw);
   }, []);
 
-  const recomputeKeys = useCallback(() => {
-    let dx = 0;
-    let dy = 0;
-    for (const code of keysRef.current) {
-      const v = KEYS[code];
-      if (v) {
-        dx += v[0];
-        dy += v[1];
-      }
-    }
-    if (dx === 0 && dy === 0) applyInput(0, 0, 0);
-    else applyInput(dx, dy, 1);
-  }, [applyInput]);
 
   // мобильная клавиатура: поднимаем окно чата над ней
   useEffect(() => {
@@ -1744,6 +1740,82 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     fishBite: hud.fishBtn === 3,
   };
 
+  // клавиатура: те же действия, что у геймпада и кнопок HUD
+  const slotUse = (item: SlotItem) => {
+    const w = worldRef.current;
+    if (!w?.me || !item) return;
+    if (item === "food") keysApi.current.heal();
+    else if (item === "sword" || item === "bow") {
+      const bow = item === "bow";
+      if (bow && !w.me.hasBow) return;
+      if ((w.me.weapon === 1) !== bow) pickWeapon();
+      else toggleSword();
+    } else if (item === "fish") clientRef.current?.fish();
+    else if (item === "wings") toggleWings();
+    else if (item === "bell") neckBell("ring");
+    else if (item === "torch") {
+      if (hud.torch.owned) clientRef.current?.torch(!hud.torch.on);
+    } else if (item === "shield") toggleGuard();
+    else if (w.farmNear()) w.farmEquip(Number(item.slice(4)) as FarmTool);
+  };
+  const slotState = (item: Exclude<SlotItem, "">) => {
+    if (item === "food") return { count: hud.fruit ? hud.fruitN : 0, off: !hud.fruit };
+    if (item === "sword") return { active: hud.armed && hud.weapon !== 1 };
+    if (item === "bow") return { count: hud.hasBow ? hud.arrows : undefined, active: hud.armed && hud.weapon === 1, off: !hud.hasBow };
+    if (item === "fish") return { active: hud.fishBtn > 1, off: !hud.fishBtn };
+    if (item === "wings") return { active: hud.wings.flying, cooldown: hud.wings.cd > 0 ? Math.ceil(hud.wings.cd / 1000) : 0, off: !hud.wings.show };
+    if (item === "torch") return { active: hud.torch.on, off: !hud.torch.owned };
+    if (item === "shield") return { active: hud.guard, off: !hud.hasShield };
+    if (item === "bell") return {};
+    const n = Number(item.slice(4));
+    return { active: hud.farm.tool === n, count: n === 2 ? hud.farm.seeds : n === 3 ? hud.farm.water : undefined, off: !hud.farm.near && !hud.farm.tool };
+  };
+  const keysApi = useRef<KeysApi>(null) as React.MutableRefObject<KeysApi>;
+  keysApi.current = {
+    pad: padApi.current,
+    walk: (dx, dy) => applyInput(dx, dy, dx || dy ? 1 : 0),
+    tool: (on) => {
+      const w = worldRef.current;
+      if (!w) return;
+      if (!on) {
+        w.farmHold(false);
+        stopGather();
+      } else if (w.farm.tool && w.farmNear()) w.farmHold(true);
+      else if (hud.gather) startGather();
+    },
+    shield: toggleGuard,
+    special: toggleWings,
+    swordOnOff: toggleSword,
+    heal: () => {
+      if (hud.fruit && hud.hp < 10 && hud.hp > 0) onEat(hud.fruit);
+    },
+    camp: () => {
+      if (restItems) setRestOpen(true);
+      else say(t("pad.radial.why.noRest"));
+    },
+    shop: () => {
+      if (training || testMode) say(t(`pad.radial.why.${training ? "training" : "testMode"}`));
+      else setShopOpen(true);
+    },
+    chat: () => {
+      setBagOpen(false);
+      setChatOpen(true);
+      chatInput.current?.focus();
+    },
+    repair: () => {
+      if (hud.voyage?.fix) onExpAct("fix");
+    },
+    slot: (n, digit) => {
+      const w = worldRef.current;
+      // в огороде цифры берут инструменты, как и раньше
+      if (digit && w?.farmNear()) w.farmEquip((n + 1) as FarmTool);
+      else slotUse(controlPrefs().slots[n]);
+    },
+    emotes: EMOTE_WHEEL.map((id) => ({ id: `em${id}`, icon: EMOTE_GLYPH[id], label: t(`controls.emote.${EMOTE_NAMES[id]}`), reason: "", run: () => clientRef.current?.emote(id) })),
+    gather: hud.gather ? { id: "gather", icon: "⛏️", label: t("hud.gather"), reason: "", run: () => clientRef.current?.gather() } : null,
+  };
+  const keyWheel = useKingdomKeys(keysApi);
+
   const sendPhrase = (text: string) => {
     const nowT = performance.now();
     if (nowT - chatSentAt.current < 700) return;
@@ -1763,86 +1835,19 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     chatInput.current?.focus();
   }, [chatText]);
 
+  // свернули или ушли из окна: отпускаем джойстик и работу на грядке (клавиши сбрасывает useKingdomKeys)
   useEffect(() => {
     if (screen !== "world" || phase !== "playing") return;
-    const down = (e: KeyboardEvent) => {
-      // пока печатаем в чате, игровые горячие клавиши отключены
-      const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
-      // открыто модальное окно - клавиши игре не достаются вовсе, даже если фокус остался на кнопке под ним
-      if (document.querySelector('[aria-modal="true"]')) return;
-      // фокус в окне или меню: пробел нажимает кнопку, стрелки прокручивают и двигают ползунки - овечку это не трогает
-      if ((e.code === "Space" || e.code.startsWith("Arrow")) && el?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], select')) return;
-      // T (по месту клавиши - работает в любой раскладке) открывает чат; буква в поле не попадает
-      if (e.code === "KeyT" && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        setBagOpen(false);
-        setChatOpen(true);
-        chatInput.current?.focus();
-        return;
-      }
-      if (e.code === "KeyE") {
-        if (!e.repeat) toggleSword();
-        return;
-      }
-      if (e.code === "KeyB") {
-        if (!e.repeat) clientRef.current?.board();
-        return;
-      }
-      // огород: 1-4 - взять инструмент, R (удерживать) - работать на ближайших грядках
-      if (e.code >= "Digit1" && e.code <= "Digit4") {
-        const w = worldRef.current;
-        if (!e.repeat && w?.farmNear()) w.farmEquip((Number(e.code.slice(5)) as FarmTool));
-        return;
-      }
-      if (e.code === "KeyR") {
-        worldRef.current?.farmHold(true);
-        return;
-      }
-      if (e.code === "KeyG") {
-        if (!e.repeat) clientRef.current?.fish();
-        return;
-      }
-      if (e.code === "KeyF") {
-        const near = worldRef.current?.nearSite() ?? -1;
-        if (!e.repeat && near >= 0) setPanelSite((cur) => (cur === near ? null : near));
-        return;
-      }
-      if (e.code === "Space" || e.code === "KeyJ") {
-        e.preventDefault();
-        if (!e.repeat) doSwing();
-        return;
-      }
-      if (!(e.code in KEYS)) return;
-      e.preventDefault();
-      if (keysRef.current.has(e.code)) return;
-      keysRef.current.add(e.code);
-      recomputeKeys();
-    };
-    const up = (e: KeyboardEvent) => {
-      if (e.code === "KeyR") worldRef.current?.farmHold(false);
-      if (keysRef.current.delete(e.code)) recomputeKeys();
-    };
     const hidden = () => {
-      if (document.hidden) {
-        worldRef.current?.farmHold(false);
-        keysRef.current.clear();
-        joyRef.current = null;
-        hideJoy();
-        applyInput(0, 0, 0);
-      }
+      if (!document.hidden) return;
+      worldRef.current?.farmHold(false);
+      joyRef.current = null;
+      hideJoy();
+      applyInput(0, 0, 0);
     };
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
     document.addEventListener("visibilitychange", hidden);
-    window.addEventListener("blur", hidden);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-      document.removeEventListener("visibilitychange", hidden);
-      window.removeEventListener("blur", hidden);
-    };
-  }, [screen, phase, recomputeKeys, applyInput, hideJoy, doSwing, toggleSword]);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, [screen, phase, applyInput, hideJoy]);
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const world = worldRef.current;
@@ -2490,7 +2495,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                       </div>
                       <div>
                         <dt>{t("guide.pc")}</dt>
-                        <dd>{t(`guide.${topic}.pc`)}</dd>
+                        <dd>{topic === "move" ? moveLabel() : keyLabel("attack")}</dd>
                       </div>
                     </dl>
                   ) : null}
@@ -2498,6 +2503,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </li>
             ))}
           </ol>
+          <ControlsGuide />
         </div>
         <form method="dialog" className={styles.guideFoot}>
           <button type="submit">{t("guide.ok")}</button>
@@ -2894,7 +2900,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         {chatOpen ? null : (
           <div className={styles.ctx} data-pad-ctx>
             {hud.farm.near || hud.farm.tool ? (
-              <div className={styles.farmBar} role="group" aria-label={t("farm.tools")}>
+              <div className={styles.farmBar} data-key-skip role="group" aria-label={t("farm.tools")}>
                 <div className={styles.farmTools}>
                   {FARM_TOOLS.map((tl) => {
                     const owned = tl.id === 1 ? !!(hud.farm.gt & 1) : tl.id === 3 ? !!(hud.farm.gt & 2) : true;
@@ -3014,7 +3020,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                   const p = w?.benchPlacement;
                   if (w && p) w.benchPlacement = { ...p, rotation: (p.rotation + 1) % 4 };
                 }}>{t("bench.rotate")}</button>
-                <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()} onClick={() => {
+                <button type="button" data-key-confirm className={styles.act} onPointerDown={e => e.stopPropagation()} onClick={() => {
                   const p = worldRef.current?.benchPlacement;
                   if (p) clientRef.current?.camp(p.id ? "benchMove" : "benchBuild", p.id, p.rotation);
                 }}>{hud.bench.placement.id ? t("bench.place") : t("bench.placeCost", { n: BENCH.cost })}</button>
@@ -3172,7 +3178,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </button>
             ) : null}
             {hud.fruit && hud.hp < 10 && hud.hp > 0 ? (
-              <button type="button" data-tut="eat" className={`${styles.act} ${styles.actEat}`} onPointerDown={(e) => { e.stopPropagation(); onEat(hud.fruit); }} aria-label={t(MEDICINE_HEAL[hud.fruit] ? "bag.use" : "hud.eat")}>
+              <button type="button" data-tut="eat" data-key-skip className={`${styles.act} ${styles.actEat}`} onPointerDown={(e) => { e.stopPropagation(); onEat(hud.fruit); }} aria-label={t(MEDICINE_HEAL[hud.fruit] ? "bag.use" : "hud.eat")}>
                 <span aria-hidden>{RES_EMOJI[hud.fruit]}</span>
                 <b>×{hud.fruitN}</b>
               </button>
@@ -3181,7 +3187,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         )}
         <div className={styles.combat}>
           {hud.hasBow || hud.hasShield || hud.wings.show ? (
-            <div className={styles.gearCol} data-pad-ctx onPointerDown={(e) => e.stopPropagation()}>
+            <div className={styles.gearCol} data-pad-ctx data-key-skip onPointerDown={(e) => e.stopPropagation()}>
               {hud.wings.show ? (
                 <button
                   type="button"
@@ -3398,7 +3404,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <div>{inscription.text}</div>
         </div>
       ) : null}
-      <RadialMenu open={padRadial.open} at={padRadial.at} items={radialItems} hint={t("pad.radial.title")} />
+      <RadialMenu open={padRadial.open || !!keyWheel} at={keyWheel?.at ?? padRadial.at} items={keyWheel?.items ?? radialItems} hint={t("pad.radial.title")} />
+      {!chatOpen && !bare ? <KeyPrompt tick={hud} ship={hud.ship} voyage={hud.voyage} /> : null}
+      {!chatOpen && !bare && !training ? <QuickSlots state={slotState} onUse={(n) => slotUse(controlPrefs().slots[n])} /> : null}
       {pause ? (
         <PauseMenu
           initial={pause}

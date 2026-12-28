@@ -1,0 +1,156 @@
+// Приглашение в королевство: тёмно-синяя карточка с золотой рамкой, одинаковая в светлой и тёмной теме.
+
+.card {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(233, 196, 106, 0.7);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #14264a 0%, #0c1831 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 233, 170, 0.18),
+    0 10px 24px -12px rgba(0, 0, 0, 0.6);
+  color: #f4f1e6;
+  text-align: center;
+}
+
+.scene {
+  position: relative;
+  aspect-ratio: 3 / 1;
+  overflow: hidden;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    /* Обе овечки и замок остаются в кадре. */
+    object-position: 20% center;
+  }
+
+  /* Плавный переход картинки в фон под текстом. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, transparent 45%, rgba(20, 38, 74, 0.65) 75%, #14264a 100%);
+  }
+}
+
+.body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: -10px;
+  padding: 0 12px 12px;
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-shadow: 0 1px 3px rgba(4, 10, 24, 0.9);
+  overflow-wrap: break-word;
+}
+
+.name {
+  color: #f3d589;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.sub,
+.status {
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.sub {
+  color: rgba(214, 226, 250, 0.72);
+}
+
+.status {
+  margin-top: 4px;
+  color: rgba(244, 241, 230, 0.92);
+}
+
+.statusAccepted {
+  color: #9fe6a8;
+  font-weight: 700;
+}
+
+.button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 233, 170, 0.6);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #f6dc98 0%, #e2b556 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 6px 14px -8px rgba(0, 0, 0, 0.7);
+  color: #26190a;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+
+  &:active {
+    transform: translateY(1px);
+  }
+}
+
+/* Отправителю, пока ждём ответа: кнопка спокойнее. */
+.buttonQuiet {
+  background: transparent;
+  box-shadow: none;
+  color: #f3d589;
+}
+
+/* Рождественская тема чата ([data-dm-winter]): огоньки по верхнему краю и редкий снег поверх иллюстрации. */
+.lights,
+.snow {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+:global([data-dm-winter]) .lights {
+  display: block;
+  bottom: auto;
+  height: 14px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='14'%3E%3Cpath d='M0 2Q18 9 36 2T72 2' fill='none' stroke='%23163a2c' stroke-width='1.5'/%3E%3Ccircle cx='9' cy='7' r='3' fill='%23ffd54a'/%3E%3Ccircle cx='27' cy='8' r='3' fill='%23ff6b6b'/%3E%3Ccircle cx='45' cy='7' r='3' fill='%234fd6a0'/%3E%3Ccircle cx='63' cy='8' r='3' fill='%234fa8ff'/%3E%3C/svg%3E")
+    repeat-x 0 0 / 72px 14px;
+}
+
+:global([data-dm-winter]) .snow {
+  display: block;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='110' fill='%23fff'%3E%3Ccircle cx='12' cy='18' r='1.6'/%3E%3Ccircle cx='58' cy='8' r='1'/%3E%3Ccircle cx='92' cy='40' r='1.8'/%3E%3Ccircle cx='34' cy='64' r='1.1'/%3E%3Ccircle cx='76' cy='86' r='1.4'/%3E%3C/svg%3E")
+    0 0 / 110px 110px;
+  animation: kingdomInviteSnow 9s linear infinite;
+}
+
+@keyframes kingdomInviteSnow {
+  to {
+    background-position: 0 110px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-dm-winter]) .snow {
+    animation: none;
+  }
+}

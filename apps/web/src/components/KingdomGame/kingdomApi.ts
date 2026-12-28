@@ -40,6 +40,22 @@ export interface KingdomList {
 
 export const fetchKingdomList = () => call<KingdomList>("/list");
 
+export interface KingdomInviteState {
+  name: string;
+  role: "owner" | "guest" | null;
+  accepted: boolean;
+  solo: boolean;
+}
+/** `null` - такого королевства больше нет. */
+export async function fetchKingdomInvite(code: string): Promise<KingdomInviteState | null> {
+  try {
+    return await call<KingdomInviteState>(`/invite/${encodeURIComponent(code)}`);
+  } catch (e) {
+    if (e instanceof Error && e.message === "kingdom 404") return null;
+    throw e;
+  }
+}
+
 export class KingdomRequestError extends Error {
   constructor(status: number, readonly code?: string) {
     super(`kingdom ${status}`);
