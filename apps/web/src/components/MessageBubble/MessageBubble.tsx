@@ -476,7 +476,7 @@ function MessageBubble({
     }
   };
 
-  const bubbleClassName = `${bubble} ${flockInvite || gameInvite || kingdomInvite ? styles.inviteBubble : ""} ${sharedStyles.gestureSurface} ${isHighlighted ? styles.highlightedBubble : ""}`;
+  const bubbleClassName = `${bubble} ${flockInvite || gameInvite || kingdomInvite ? styles.inviteBubble : ""} ${kingdomInvite ? styles.kingdomInviteBubble : ""} ${sharedStyles.gestureSurface} ${isHighlighted ? styles.highlightedBubble : ""}`;
   // Стиль пузыря: только атрибуты (цвета, рамки, персонаж и края - в styles/bubbleStyles.scss); стикеры без пузыря не красим.
   const styledBubble = bubbleStyle !== DEFAULT_BUBBLE_STYLE && !stickerPayload && !isBareMedia;
   const showBubbleCharacter =

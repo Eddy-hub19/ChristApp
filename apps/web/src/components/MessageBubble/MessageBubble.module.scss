@@ -693,6 +693,12 @@ html[data-theme="dark"] .senderCompact {
   }
 }
 
+/* Приглашение в королевство - карточка с иллюстрацией, ей нужно больше места, особенно на ПК. */
+.bubble.inviteBubble.kingdomInviteBubble {
+  width: min(360px, 88%);
+  max-width: 88%;
+}
+
 /* --- стили пузырей (styles/bubbleStyles.scss): внутренние тексты берут цвета стиля --- */
 .bubble[data-bubble-style] {
   .messageContent,
