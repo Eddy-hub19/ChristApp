@@ -4,6 +4,7 @@ import { mediaPreviewLabel } from "@/lib/mediaPreviewLabel";
 import { parseStickerMessagePayload } from "@/lib/stickerMessage";
 import { parseFlockInvite } from "@/lib/flockInviteMessage";
 import { parseGameInvite } from "@/lib/gameInviteMessage";
+import { parseKingdomInvite } from "@/lib/kingdomInviteMessage";
 import { parseVerseSharePayload } from "@/lib/verseShareMessage";
 import { scripturePlainText } from "@/lib/sanitizeScriptureHtml";
 
@@ -29,6 +30,7 @@ export function replyPreviewText(
   if (parseStickerMessagePayload(text)) return t("previewSticker");
   if (parseFlockInvite(text)) return t("previewFlockInvite");
   if (parseGameInvite(text)) return t("previewGameInvite");
+  if (parseKingdomInvite(text)) return t("previewKingdomInvite");
   const verse = parseVerseSharePayload(text);
   const plain = verse.payload ? scripturePlainText(verse.payload.text) || text : text;
   const firstLine = plain.split(/\r?\n/).find((line) => line.trim()) ?? "";

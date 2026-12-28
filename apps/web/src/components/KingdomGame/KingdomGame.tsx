@@ -18,6 +18,7 @@ import { useRefreshWallet } from "@/hooks/useWallet";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview, { isVipSkin } from "./kingdomSkins";
 import KingdomShop from "./KingdomShop";
+import KingdomShareDialog from "./KingdomShareDialog";
 import KingdomBossBar from "./KingdomBossBar";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { joystickDir } from "../FlockMiniGame/flockInputMath";
@@ -322,6 +323,7 @@ const ANCIENT_ICON: Record<string, string> = { clear: "⛏️", gear: "⚙️", 
 type Dialog =
   | { kind: "create" }
   | { kind: "rename"; item: KingdomListItem; name: string }
+  | { kind: "share"; code: string }
   | { kind: "confirm"; action: "delete" | "reset" | "leave"; item: KingdomListItem };
 
 interface DoneInfo {
@@ -2194,6 +2196,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               {t("menu.rename")}
             </button>
             {it.mode === "coop" ? (
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog({ kind: "share", code: it.code }); }}>
+                {t("menu.send")}
+              </button>
+            ) : null}
+            {it.mode === "coop" ? (
               <button type="button" role="menuitem" onClick={() => { setMenu(null); void copyInvite(it.code); }}>
                 {t("menu.invite")}
               </button>
@@ -2269,6 +2276,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>
         </div>
       );
+    }
+    if (d.kind === "share") {
+      return <KingdomShareDialog code={d.code} onClose={() => setDialog(null)} onSent={(chat) => { setDialog(null); flash(t("share.sent", { chat })); }} />;
     }
     if (d.kind === "rename") {
       return (

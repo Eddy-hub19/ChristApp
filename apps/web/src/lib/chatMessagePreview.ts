@@ -5,6 +5,7 @@ import {
 import { parseStickerMessagePayload } from "@/lib/stickerMessage";
 import { parseFlockInvite } from "@/lib/flockInviteMessage";
 import { parseGameInvite } from "@/lib/gameInviteMessage";
+import { parseKingdomInvite } from "@/lib/kingdomInviteMessage";
 import { parseVerseSharePayload } from "@/lib/verseShareMessage";
 import { stripLegacyReplyPrefix } from "@/lib/legacyReplyPrefix";
 import { scripturePlainText } from "@/lib/sanitizeScriptureHtml";
@@ -33,6 +34,9 @@ export function chatMessagePreview(
   }
   if (parseFlockInvite(text)) {
     return t ? t("previewFlockInvite") : "🐑";
+  }
+  if (parseKingdomInvite(text)) {
+    return t ? t("previewKingdomInvite") : "🏰";
   }
   if (parseGameInvite(text)) {
     return t ? t("previewGameInvite") : "🎮";

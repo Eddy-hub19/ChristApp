@@ -27,7 +27,8 @@ export default function RadialMenu({ open, at, items, hint }: { open: boolean; a
   const current = items[at];
   return (
     <div className={s.wheel} data-open={open || undefined} aria-hidden={!open}>
-      <div className={s.disc} role="menu">
+      {/* passive: это не отдельное окно. Иначе навигация видит role="menu", считает, что открылось чужое окно, и тут же его закрывает */}
+      <div className={s.disc} role="menu" data-pad-passive>
         <svg className={s.ring} viewBox="0 0 200 200">
           {items.map((item, i) => (
             <path key={item.id} className={s.sector} d={wedge(i)} data-on={i === at || undefined} role="menuitem" aria-label={item.label} aria-disabled={!!item.reason} />

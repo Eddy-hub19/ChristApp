@@ -2,6 +2,7 @@ import { hasActivePushSubscription } from "@/lib/push";
 import { stripLegacyReplyPrefix } from "@/lib/legacyReplyPrefix";
 import { scripturePlainText } from "@/lib/sanitizeScriptureHtml";
 import { parseFlockInvite } from "@/lib/flockInviteMessage";
+import { parseKingdomInvite } from "@/lib/kingdomInviteMessage";
 import { track } from "@/lib/analytics";
 
 const VERSE_SHARE_META_PREFIX = "[[verse-share:";
@@ -30,6 +31,7 @@ export function normalizeNotificationBody(rawBody: string) {
 function buildNotificationBody(rawBody: string) {
   const withoutReply = stripLegacyReplyPrefix(String(rawBody ?? ""));
   if (parseFlockInvite(withoutReply)) return "🐑 Запрошення в Отару";
+  if (parseKingdomInvite(withoutReply)) return "🏰 Запрошення в королівство";
   if (withoutReply.startsWith(VERSE_SHARE_META_PREFIX)) {
     const suffixIndex = withoutReply.indexOf(
       VERSE_SHARE_META_SUFFIX,

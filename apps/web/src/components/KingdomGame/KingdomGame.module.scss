@@ -930,7 +930,9 @@ $grass: #5fae4b;
   flex-direction: column;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--line-soft) 80%, transparent);
-  background: var(--surface-elevated);
+  /* Непрозрачный: сквозь меню не должны читаться карточки под ним. */
+  background: #14283d;
+  color: #f4f6f8;
   box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.5);
 
   button {
@@ -2704,7 +2706,8 @@ $grass: #5fae4b;
 
 /* на телефоне нижние кнопки остаются: без них нечем действовать; на ПК есть клавиатура */
 @media (pointer: fine) {
-  .bare > .dock {
+  // при игре с геймпада нижние кнопки остаются: это и есть меню действий
+  :global(html:not([data-kg-pad])) .bare > .dock {
     display: none;
   }
 }
@@ -2717,7 +2720,9 @@ $grass: #5fae4b;
   z-index: 4;
 }
 
-.bare.peekOpen > .hudTop > .leftCol {
+// открытое меню «Привал» показывает свою колонку и при скрытом интерфейсе: его открывают и из меню геймпада
+.bare.peekOpen > .hudTop > .leftCol,
+.bare > .hudTop > .leftCol:has(.restMenu) {
   display: flex;
   position: absolute; // у левого края под кнопкой меню, а не рядом с заданиями по центру
   top: 40px;
@@ -2730,4 +2735,31 @@ $grass: #5fae4b;
   flex-direction: column;
   align-items: center;
   gap: 6px;
+}
+
+/* Список личных чатов для приглашения. */
+.shareList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 46svh;
+  overflow-y: auto;
+
+  p {
+    margin: 0;
+    opacity: 0.75;
+  }
+
+  button {
+    flex: none;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.07);
+    color: inherit;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+  }
 }
