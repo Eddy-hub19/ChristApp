@@ -251,6 +251,30 @@ export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCame
       else if (e.key === "-" || e.key === "_") zoomBy(0.8);
     };
 
+    // геймпад: стик двигает, курки масштабируют; выбранный маркер подводим в окно
+    const onPadPan = (e: Event) => {
+      const { dx, dy, zoom } = (e as CustomEvent<{ dx: number; dy: number; zoom: number }>).detail;
+      stop();
+      const c = cam.current;
+      const moved = clampNow({ x: c.x + dx, y: c.y + dy, z: c.z });
+      const z = Math.min(MAX_ZOOM, Math.max(minZoomFor(view.current, bounds), moved.z * zoom));
+      apply(clampNow(zoomAt(moved, z, view.current.w / 2, view.current.h / 2)));
+      lastDrag.current = 0;
+      settle();
+    };
+    const onPadShow = (e: Event) => {
+      const el = (e as CustomEvent<HTMLElement>).detail;
+      if (!vp.contains(el)) return;
+      const r = vp.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      const x = b.left + b.width / 2 - r.left;
+      const y = b.top + b.height / 2 - r.top;
+      if (x > r.width * 0.15 && x < r.width * 0.85 && y > r.height * 0.15 && y < r.height * 0.6) return;
+      const c = cam.current;
+      flyTo({ x: c.x + r.width / 2 - x, y: c.y + r.height * 0.35 - y, z: c.z }, 260);
+    };
+    vp.addEventListener("kg-pad-pan", onPadPan);
+    vp.addEventListener("kg-pad-show", onPadShow);
     vp.addEventListener("pointerdown", onDown);
     vp.addEventListener("pointermove", onMove);
     vp.addEventListener("pointerup", onUp);
@@ -259,6 +283,8 @@ export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCame
     vp.addEventListener("keydown", onKey);
     return () => {
       ro.disconnect();
+      vp.removeEventListener("kg-pad-pan", onPadPan);
+      vp.removeEventListener("kg-pad-show", onPadShow);
       vp.removeEventListener("pointerdown", onDown);
       vp.removeEventListener("pointermove", onMove);
       vp.removeEventListener("pointerup", onUp);
