@@ -160,6 +160,7 @@ import { SHIP_CODES,
   deckToWorld,
   worldToDeck,
   shipDeckRects,
+  storeLinkedAt,
 } from "./kingdomMap";
 
 export { SOLID_RADIUS };
@@ -2070,9 +2071,33 @@ export class KingdomWorld {
     return siteCostCodes(SITES[id], this.solo);
   }
 
-  /** Достаточно ли на складе для постройки со склада (ратуша). */
+  /** Склад, которым сейчас можно платить: на морских островах он недоступен. */
+  reachStore(): Partial<Record<string, number>> {
+    const p = this.me;
+    return p && this.myZone < 0 && !storeLinkedAt(p.x, p.y) ? {} : this.store;
+  }
+
+  /** Всё, чем может платить своя овечка: рюкзак и склад вместе. */
+  funds(): Record<string, number> {
+    const all: Record<string, number> = { ...(this.reachStore() as Record<string, number>) };
+    for (const c of this.me?.carry ?? "") all[c] = (all[c] ?? 0) + 1;
+    return all;
+  }
+
+  canPay(costs: readonly (readonly [string, number])[]): boolean {
+    const all = this.funds();
+    return costs.every(([c, n]) => (all[c] ?? 0) >= n);
+  }
+
+  /** Чего ещё не хватает площадке: у построек со склада - вся цена, у обычной - то, что не занесли руками. */
+  remainingCost(id: number): [string, number][] {
+    if (STORE_BUILT.includes(SITES[id].type)) return this.storeCostOf(id);
+    const have = this.sites[id].have as Partial<Record<string, number>>;
+    return this.costOf(id).map(([c, n]) => [c, Math.max(0, n - (have[c] ?? 0))] as [string, number]).filter(([, n]) => n > 0);
+  }
+
   canPayStoreBuild(id: number): boolean {
-    return this.storeCostOf(id).every(([c, n]) => (this.store[c] ?? 0) >= n);
+    return this.canPay(this.remainingCost(id));
   }
 
   /** Путешественник стоит у ратуши, пока ратуша построена и сюжетный флаг наступил. */
@@ -2448,7 +2473,7 @@ export class KingdomWorld {
     const seated = p.sit <= -SWING_SIT;
     const free = !!near && !this.players.some(q => q?.online && q.sit === -(SWING_SIT + near.id));
     const owned = hasFun(p.own ?? 0, "swing");
-    return { near: near?.id ?? 0, seated, free, amp: p.amp ?? 1, owned, build: owned && !p.sit && this.swings.length < SWING.max && (this.store.w ?? 0) >= SWING.cost, placement: this.swingPlacement };
+    return { near: near?.id ?? 0, seated, free, amp: p.amp ?? 1, owned, build: owned && !p.sit && this.swings.length < SWING.max && this.canPay([["w", SWING.cost]]), placement: this.swingPlacement };
   }
 
   benchActions() {
@@ -2458,7 +2483,7 @@ export class KingdomWorld {
     const seated = p.sit < 0 && p.sit > -SWING_SIT;
     const free = !!near && !this.players.some(q => q?.online && q.sit === -near.id);
     const unlocked = this.sites[SITES.findIndex(s => s.type === "sawmill")]?.built ?? false;
-    const build = unlocked && !p.sit && this.benches.length < BENCH.max && (this.store.w ?? 0) >= BENCH.cost;
+    const build = unlocked && !p.sit && this.benches.length < BENCH.max && this.canPay([["w", BENCH.cost]]);
     return { near: near?.id ?? 0, seated, free, unlocked, build, placement: this.benchPlacement };
   }
 
@@ -2486,7 +2511,7 @@ export class KingdomWorld {
   /** Можно ли построить костёр: хватает ресурсов на складе и не достигнут предел. */
   campBuildState(): "ok" | "poor" | "cap" {
     if (this.camps.length >= CAMP.max) return "cap";
-    for (const [c, n] of Object.entries(CAMP.cost)) if ((this.store[c] ?? 0) < n) return "poor";
+    if (!this.canPay(Object.entries(CAMP.cost))) return "poor";
     return "ok";
   }
 
@@ -4904,7 +4929,9 @@ export class KingdomWorld {
    */
   /** Здание можно открыть (панель): построено, либо это площадка, строящаяся со склада и уже открытая главой. */
   siteUsable(i: number): boolean {
-    return this.sites[i].built || (STORE_BUILT.includes(SITES[i].type) && SITES[i].chapter <= this.chapter);
+    if (this.sites[i].built) return true;
+    // площадку можно достроить из панели, когда уже есть склад (до него платить нечем, кроме рюкзака)
+    return SITES[i].chapter <= this.chapter && (STORE_BUILT.includes(SITES[i].type) || !!this.sites[SITES.findIndex((s) => s.type === "storage")]?.built);
   }
 
   nearSite(): number {

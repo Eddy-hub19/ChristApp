@@ -705,3 +705,15 @@ describe("KingdomWorld: урон и неуязвимость", () => {
     expect(w.me!.x).toBeGreaterThan(x);
   });
 });
+
+describe("KingdomWorld: общий счёт «рюкзак + склад»", () => {
+  const rows = [[0, SPAWN.x, SPAWN.y, 0, 0, 1, "ww", 0], [1, SPAWN.x + 50, SPAWN.y, 0, 0, 1, "wwwww", 0]];
+
+  it("складывает свой рюкзак и склад, чужой рюкзак не считает; на морском острове - только рюкзак", () => {
+    const w = new KingdomWorld(welcome({ store: { w: 3 }, snap: rows } as Partial<WelcomeMsg>), 0);
+    expect(w.funds().w).toBe(5);
+    expect(w.canPay([["w", 6]])).toBe(false);
+    [w.me!.x, w.me!.y] = [3820, 1680];
+    expect(w.funds().w).toBe(2);
+  });
+});

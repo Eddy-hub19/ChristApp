@@ -3,6 +3,7 @@ import { ACT, CARPET, MUSIC, SWING, SWING_SIT, funBit, type CarpetPhase, type Fu
 import { chapterStatsOf, cleanDates, cleanRuns, totalPlayOf, type ChapterDates, type ChapterRun, type ChapterStats } from './kingdom.playtime';
 import { SEA, CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
 import { birdAt, BIRDS, EAGLE, EAGLE_CARRY, EAGLE_DIVE, EAGLE_DOWN, EAGLE_IN, EAGLE_LEAVE, Flocks, type Bird, type Eagle } from './kingdom.birds';
+import { planSpend, storeLinked, type CostList } from './kingdom.funds';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
 import { shipLand, FOREST_TRAIL } from './kingdom.map';
 import { Expedition, type ExHost, type PersistedEx } from './kingdom.expedition';
@@ -3094,18 +3095,19 @@ export class KingdomRoom {
   }
 
   /**
-   * Великая ратуша: оплата одним действием со склада (500 дерева, 350 камня, 150 железа, 50 шерсти; в соло 60%). Всё или ничего, в одном тике:
-   * два игрока не могут ни списать дважды, ни построить дважды. Нехватка - `poor`, ничего не списывается.
+   * Достроить площадку одним действием `[site, 'H']`: из рюкзака, остаток со склада. Всё или ничего, в одном тике: два игрока не спишут дважды
+   * и не построят дважды. Нехватка - `poor`, ничего не списывается.
    */
   private buildFromStore(p: Player, id: number): UseResult {
     const def = SITES[id];
     const st = this.sites[id];
-    if (!STORE_BUILT.includes(def.type) || st.built) return 'bad';
+    if (st.built) return 'bad';
     if (def.chapter > this.chapter) return 'locked';
     if (Math.hypot(def.x - p.x, def.y - p.y) > this.reach(id) + 20) return 'far';
-    const cost = this.siteCostNow(id);
-    if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
-    for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
+    // обычной площадке не хватает только того, что ещё не занесли руками
+    const cost: CostList = STORE_BUILT.includes(def.type) ? this.siteCostNow(id) : (this.needOf(id) ?? []).map(([t, n]) => [RES_CODE[t], Math.max(0, n - (st.have[t] ?? 0))] as const);
+    if (!this.spend(p, cost)) return 'poor';
+    for (const [c, n] of this.needOf(id) ?? []) st.have[c] = n;
     this.finishBuild(id);
     this.stepStory();
     return 'ok';
@@ -4690,10 +4692,13 @@ export class KingdomRoom {
     if (item === 5 && p.gear & GEAR_BELL) return 'bad';
     if (item === 6 && p.gear & GEAR_ARMOR) return 'bad';
     const cost = Object.entries(base).map(([c, n]) => [c, item === 4 ? n : scaled(n, this.solo)] as [string, number]);
-    if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
-    if (item === 2 && this.storeTotal() - cost.reduce((a, [, n]) => a + n, 0) + BOW.arrowBatch > this.storeCap()) return 'cap';
-    if (item === 3 && this.storeTotal() - cost.reduce((a, [, n]) => a + n, 0) + 1 > this.storeCap()) return 'cap';
-    for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
+    const plan = planSpend(cost, p.carry, this.storeFor(p));
+    if (!plan) return 'poor';
+    // стрелы и казан ложатся на склад: место освобождает только то, что взято с него
+    const freed = plan.store.reduce((a, [, n]) => a + n, 0);
+    if (item === 2 && this.storeTotal() - freed + BOW.arrowBatch > this.storeCap()) return 'cap';
+    if (item === 3 && this.storeTotal() - freed + 1 > this.storeCap()) return 'cap';
+    this.spend(p, cost);
     if (item === 0) p.gear |= GEAR_BOW;
     else if (item === 1) p.gear |= GEAR_SHIELD;
     else if (item === 4) p.gear |= GEAR_TORCH;
@@ -4781,7 +4786,7 @@ export class KingdomRoom {
   }
 
   /** Заказ `[site, 'P', рецепт, штук]`: ингредиенты на всю партию списываются со склада сразу (атомарно), единицы встают в очередь. */
-  private apothOrder(recipe: unknown, count: unknown): UseResult {
+  private apothOrder(p: Player, recipe: unknown, count: unknown): UseResult {
     if (typeof recipe !== 'number' || !Number.isInteger(recipe) || recipe < 0 || recipe >= MEDICINES.length) return 'bad';
     if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > APOTHECARY.maxBatch) return 'bad';
     const m = MEDICINES[recipe];
@@ -4789,8 +4794,7 @@ export class KingdomRoom {
     const queuedOfKind = this.apoth.q.reduce((a, [r, n]) => (r === recipe ? a + n : a), 0);
     if (this.apoth.d[recipe] + queuedOfKind + count > APOTHECARY.readyMax) return 'cap';
     const need = Object.entries(m.inputs).map(([code, n]) => [code, n * count] as [string, number]);
-    if (!need.every(([code, n]) => this.codeUnlocked(code) && (this.store[code] ?? 0) >= n)) return 'poor';
-    for (const [code, n] of need) this.setStore(code, (this.store[code] ?? 0) - n);
+    if (!need.every(([code]) => this.codeUnlocked(code)) || !this.spend(p, need)) return 'poor';
     const tail = this.apoth.q[this.apoth.q.length - 1];
     if (tail && tail[0] === recipe) tail[1] += count;
     else this.apoth.q.push([recipe, count]);
@@ -4901,14 +4905,12 @@ export class KingdomRoom {
   }
 
   /** Заказ `[site, 'P', штук]`: руда и дерево на всю партию списываются со склада сразу (атомарно), единицы встают в очередь. */
-  private smeltOrder(count: unknown): UseResult {
+  private smeltOrder(p: Player, count: unknown): UseResult {
     if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > SMELTER.maxBatch) return 'bad';
     if (this.smelt.q + count > SMELTER.queueMax || this.smelt.d + this.smelt.q + count > SMELTER.readyMax) return 'cap';
     const ore = SMELTER.ore * count;
     const fuel = SMELTER.fuel * count;
-    if (!this.codeUnlocked(GOLD.code) || !this.codeUnlocked('w') || (this.store[GOLD.code] ?? 0) < ore || (this.store.w ?? 0) < fuel) return 'poor';
-    this.setStore(GOLD.code, (this.store[GOLD.code] ?? 0) - ore);
-    this.setStore('w', (this.store.w ?? 0) - fuel);
+    if (!this.codeUnlocked(GOLD.code) || !this.codeUnlocked('w') || !this.spend(p, [[GOLD.code, ore], ['w', fuel]])) return 'poor';
     this.smelt.q += count;
     this.emitSmelt();
     return 'ok';
@@ -5033,12 +5035,35 @@ export class KingdomRoom {
     return this.priced(Object.entries(c).map(([code, n]) => [CODE_TO_RES[code], n] as [ResType, number]));
   }
 
-  private canPay(cost: [ResType, number][]): boolean {
-    return cost.every(([t, n]) => (this.store[RES_CODE[t]] ?? 0) >= n);
+  /** Склад, которым может платить этот игрок: с морских островов он недоступен. */
+  private storeFor(p: Player): Readonly<Record<string, number>> {
+    return interiorAt(p.x, p.y) < 0 && !storeLinked(territoryAt(p.x, p.y)) ? {} : this.store;
   }
 
-  private pay(cost: [ResType, number][]) {
-    for (const [t, n] of cost) this.setStore(RES_CODE[t], (this.store[RES_CODE[t]] ?? 0) - n);
+  /** Хватает ли «рюкзак + склад» (ничего не списывает). */
+  private canSpend(p: Player, cost: CostList): boolean {
+    return !!planSpend(cost, p.carry, this.storeFor(p));
+  }
+
+  /** Оплата: из своего рюкзака, остаток со склада; всё или ничего. */
+  private spend(p: Player, cost: CostList): boolean {
+    const plan = planSpend(cost, p.carry, this.storeFor(p));
+    if (!plan) return false;
+    if (plan.carry.length !== p.carry.length) {
+      p.carry = plan.carry;
+      this.dirty = true;
+      this.posDirty = true;
+    }
+    for (const [c, n] of plan.store) this.setStore(c, this.store[c] - n);
+    return true;
+  }
+
+  private canPay(p: Player, cost: [ResType, number][]): boolean {
+    return this.canSpend(p, cost.map(([t, n]) => [RES_CODE[t], n] as const));
+  }
+
+  private pay(p: Player, cost: [ResType, number][]) {
+    this.spend(p, cost.map(([t, n]) => [RES_CODE[t], n] as const));
   }
 
   private setStore(code: string, n: number) {
@@ -5078,12 +5103,12 @@ export class KingdomRoom {
       case 'r':
         return def.type === 'house' ? this.rest(p) : 'bad';
       case 'g':
-        return def.type === 'garden' ? this.upgradeGarden(siteId, a) : this.upgradeSite(siteId);
+        return def.type === 'garden' ? this.upgradeGarden(p, siteId, a) : this.upgradeSite(p, siteId);
       case 'Y':
       case 'Z':
         return def.type === 'armory' ? this.armoryOp(p, op === 'Y', a, b) : 'bad';
       case 'P':
-        return def.type === 'apothecary' ? this.apothOrder(a, b) : def.type === 'smelter' ? this.smeltOrder(a) : 'bad';
+        return def.type === 'apothecary' ? this.apothOrder(p, a, b) : def.type === 'smelter' ? this.smeltOrder(p, a) : 'bad';
       case 'N':
         return def.type === 'apothecary' ? this.apothTake(p, a, b) : def.type === 'smelter' ? this.smeltTake(p, a) : 'bad';
       case 'O':
@@ -5103,7 +5128,7 @@ export class KingdomRoom {
       case 'Yw':
         return def.type === 'shipstore' ? this.yardTake(p, a, b, true) : 'bad';
       case 'k':
-        return def.type === 'forge' ? this.upgradeTool(a) : 'bad';
+        return def.type === 'forge' ? this.upgradeTool(p, a) : 'bad';
       case 'm':
         return def.type === (a === 4 || a === 5 ? 'sawmill' : 'forge') ? this.craft(p, a) : 'bad';
       case 'Q':
@@ -5111,7 +5136,7 @@ export class KingdomRoom {
       case 'x':
         return def.type === 'market' ? this.trade(a, b) : 'bad';
       case 'h':
-        return def.type === 'barracks' ? this.hireGuard(siteId) : 'bad';
+        return def.type === 'barracks' ? this.hireGuard(p, siteId) : 'bad';
       case 'F':
       case 'W':
         return def.type === 'house' ? this.tend(p, siteId, a, op === 'F') : 'bad';
@@ -5120,11 +5145,11 @@ export class KingdomRoom {
       case 'w':
         return def.type === 'well' ? this.drawWater(p) : 'bad';
       case 'R':
-        return def.type === 'dock' ? this.makeRod() : 'bad';
+        return def.type === 'dock' ? this.makeRod(p) : 'bad';
       case 'B':
-        return def.type === 'dock' ? this.buildBoat() : 'bad';
+        return def.type === 'dock' ? this.buildBoat(p) : 'bad';
       case 'Bu':
-        return def.type === 'dock' ? this.upgradeBoat(a) : 'bad';
+        return def.type === 'dock' ? this.upgradeBoat(p, a) : 'bad';
       case 'C':
         return def.type === 'sawmill' ? this.buildCart(siteId, p) : 'bad';
       case 'K':
@@ -5285,11 +5310,10 @@ export class KingdomRoom {
     return nearestWalk(this.walk, x, y);
   }
 
-  private makeRod(): UseResult {
+  private makeRod(p: Player): UseResult {
     if (this.rod) return 'bad';
     const cost = Object.entries(ROD.cost).map(([c, n]) => [c, this.solo ? scaled(n, true) : n] as [string, number]);
-    if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
-    for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
+    if (!this.spend(p, cost)) return 'poor';
     this.rod = true;
     this.dirty = true;
     this.emit('Rd');
@@ -5323,12 +5347,12 @@ export class KingdomRoom {
     if (this.cart) return 'cap';
     if (this.sites[siteId].level < CART.millLevel) return 'locked';
     const cost: [ResType, number][] = [['wood', CART.cost.w], ['iron', CART.cost.i]];
-    if (!this.canPay(cost)) return 'poor';
+    if (!this.canPay(player, cost)) return 'poor';
     const site = SITES[siteId];
     const direction = Math.atan2(player.y - site.y, player.x - site.x);
     const position = this.cartParking(site, direction);
     if (!position) return 'none';
-    this.pay(cost);
+    this.pay(player, cost);
     this.cart = { ...position, ang: direction, cargo: [], level: 1 };
     this.cartCargoChanged(this.cart);
     return 'ok';
@@ -5498,8 +5522,8 @@ export class KingdomRoom {
     if (expect !== undefined && expect !== level + 1) return 'none';
     const price = CART_LEVELS[level].cost;
     const cost: [ResType, number][] = [['wood', price.w], ['iron', price.i]];
-    if (!this.canPay(cost)) return 'poor';
-    this.pay(cost);
+    if (!this.canPay(p, cost)) return 'poor';
+    this.pay(p, cost);
     cart.level = level + 1;
     this.cartCargoChanged(cart);
     return 'ok';
@@ -5590,32 +5614,29 @@ export class KingdomRoom {
     if (!this.codeUnlocked('i')) return 'locked';
     if (this.chests.length >= CHEST.max) return 'cap';
     const cost: [ResType, number][] = [['wood', CHEST.cost.w], ['iron', CHEST.cost.i]];
-    if (!this.canPay(cost)) return 'poor';
+    if (!this.canPay(p, cost)) return 'poor';
     const site = SITES[siteId];
     const dir = Math.atan2(p.y - site.y, p.x - site.x);
     const base = { x: site.x + Math.cos(dir) * (SOLID_RADIUS[site.type] + 40), y: site.y + Math.sin(dir) * (SOLID_RADIUS[site.type] + 40) };
     const at = this.chestSpot(base.x, base.y);
     if (!this.chestClear(at.x, at.y)) return 'none';
-    this.pay(cost);
+    this.pay(p, cost);
     const chest: Chest = { id: this.nextChestId++, ...at, cargo: [], by: null, lv: 1 };
     this.chests.push(chest);
     this.chestChanged(chest);
     return 'ok';
   }
 
-  /** Оплата со склада по кодам (в соло дешевле): всё или ничего. */
-  private payCodes(base: Record<string, number>): boolean {
-    const cost = Object.entries(base).map(([c, n]) => [c, scaled(n, this.solo)] as [string, number]);
-    if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return false;
-    for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
-    return true;
+  /** Оплата по кодам (в соло дешевле): всё или ничего. */
+  private payCodes(p: Player, base: Record<string, number>): boolean {
+    return this.spend(p, Object.entries(base).map(([c, n]) => [c, scaled(n, this.solo)] as const));
   }
 
-  private upgradeBoat(target: unknown): UseResult {
+  private upgradeBoat(p: Player, target: unknown): UseResult {
     if (this.chapter < ADVANCED_CHAPTER || !this.boatBuilt) return 'locked';
     if (this.boatLvl >= BOAT.levels.length) return 'bad';
     if (target !== this.boatLvl + 1) return 'none';
-    if (!this.payCodes(BOAT.levels[this.boatLvl].cost)) return 'poor';
+    if (!this.payCodes(p, BOAT.levels[this.boatLvl].cost)) return 'poor';
     this.boatLvl++;
     this.dirty = true;
     this.emit('Bl', this.boatLvl);
@@ -5719,7 +5740,7 @@ export class KingdomRoom {
         if (this.chapter < ADVANCED_CHAPTER) return 'locked';
         if (chest.lv >= CHEST.levels.length) return 'bad';
         if (action[2] !== chest.lv + 1) return 'none';
-        if (!this.payCodes(CHEST.levels[chest.lv].cost)) return 'poor';
+        if (!this.payCodes(p, CHEST.levels[chest.lv].cost)) return 'poor';
         chest.lv++;
         this.chestChanged(chest);
         return 'ok';
@@ -5855,12 +5876,11 @@ export class KingdomRoom {
     this.dirty = true;
   }
 
-  private buildBoat(): UseResult {
+  private buildBoat(p: Player): UseResult {
     if (this.boats.length >= BOATS.max) return 'cap';
     if (this.chapter < 18) return 'locked';
     const cost = Object.entries(BOAT.cost).map(([c, n]) => [c, scaled(n, this.solo)] as [string, number]);
-    if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
-    for (const [c, n] of cost) this.setStore(c, (this.store[c] ?? 0) - n);
+    if (!this.spend(p, cost)) return 'poor';
     const br = this.freeBerth();
     const boat = this.makeBoat(br.x, br.y, br.ang);
     this.boats.push(boat);
@@ -6651,14 +6671,14 @@ export class KingdomRoom {
     if (typeof rotation !== 'number' || !Number.isInteger(rotation) || rotation < 0 || rotation > 3) return 'bad';
     if (op === 'benchBuild' && id !== 0) return 'bad';
     if (!b && this.benches.length >= BENCH.max) return 'cap';
-    if (!b && (this.store.w ?? 0) < BENCH.cost) return 'poor';
+    if (!b && !this.canSpend(p, [['w', BENCH.cost]])) return 'poor';
     const x = Math.round(p.x + Math.cos(p.ang) * BENCH.ahead);
     const y = Math.round(p.y + Math.sin(p.ang) * BENCH.ahead);
     if (!this.benchSpotOk(x, y, b)) return 'closed';
     const next: Bench = [b?.[0] ?? this.nextBenchId++, x, y, rotation];
     if (b) this.benches[this.benches.indexOf(b)] = next;
     else {
-      this.setStore('w', this.store.w - BENCH.cost);
+      this.spend(p, [['w', BENCH.cost]]);
       this.benches.push(next);
     }
     this.emit('Qb', ...next, this.slotIndex(p));
@@ -6749,7 +6769,7 @@ export class KingdomRoom {
       // чертёж куплен за рубины один раз; каждая постройка стоит только дерева
       if (a !== 0 || !this.owns(p, 'swing')) return 'locked';
       if (this.swings.length >= SWING.max) return 'cap';
-      if ((this.store.w ?? 0) < SWING.cost) return 'poor';
+      if (!this.canSpend(p, [['w', SWING.cost]])) return 'poor';
     }
     if (b !== 0 && b !== 1) return 'bad';
     const x = Math.round(p.x + Math.cos(p.ang) * SWING.ahead);
@@ -6762,7 +6782,7 @@ export class KingdomRoom {
     const next: Swing = [s?.[0] ?? this.nextSwingId++, x, y, b];
     if (s) this.swings[this.swings.indexOf(s)] = next;
     else {
-      this.setStore('w', this.store.w - SWING.cost);
+      this.spend(p, [['w', SWING.cost]]);
       this.swings.push(next);
     }
     this.emit('Fw', ...next);
@@ -7089,7 +7109,7 @@ export class KingdomRoom {
         if (rc.needsPot && !c.pot) return 'locked';
         if (!c.lit) return 'closed';
         if (c.ready.length >= CAMP.readyMax) return 'cap';
-        const spent = this.takeIngredients(rc);
+        const spent = this.takeIngredients(p, rc);
         if (!spent) return 'poor';
         c.cook = { recipe: rc.id, ms: 0, spent };
         this.emit('Kc', c.id, rc.id);
@@ -7147,10 +7167,11 @@ export class KingdomRoom {
     return 'ok';
   }
 
-  /** Ингредиенты со склада за один раз (или ничего): возвращает список потраченных кодов. */
-  private takeIngredients(rc: RecipeDef): string[] | null {
+  /** Ингредиенты из рюкзака и со склада за один раз (или ничего): возвращает список потраченных кодов. */
+  private takeIngredients(p: Player, rc: RecipeDef): string[] | null {
     const plan: string[] = [];
-    const have: Record<string, number> = { ...this.store };
+    const have: Record<string, number> = { ...this.storeFor(p) };
+    for (const c of p.carry) have[c] = (have[c] ?? 0) + 1;
     for (const inp of rc.inputs) {
       for (let k = 0; k < inp.n; k++) {
         const code = inp.codes.find((q) => (have[q] ?? 0) > 0);
@@ -7159,17 +7180,17 @@ export class KingdomRoom {
         plan.push(code);
       }
     }
-    for (const code of plan) this.setStore(code, (this.store[code] ?? 0) - 1);
+    this.spend(p, plan.map((code) => [code, 1] as const));
     return plan;
   }
 
   private buildCamp(p: Player): UseResult {
     if (this.camps.length >= CAMP.max) return 'cap';
-    if (!Object.entries(CAMP.cost).every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
+    if (!this.canSpend(p, Object.entries(CAMP.cost))) return 'poor';
     const x = p.x + Math.cos(p.ang) * CAMP.ahead;
     const y = p.y + Math.sin(p.ang) * CAMP.ahead;
     if (!this.campSpotOk(x, y) || [...this.benches, ...this.swings].some(b => Math.hypot(x - b[1], y - b[2]) < 78)) return 'closed';
-    for (const [c, n] of Object.entries(CAMP.cost)) this.setStore(c, (this.store[c] ?? 0) - n);
+    this.spend(p, Object.entries(CAMP.cost));
     const camp: Camp = { id: this.nextCampId++, x: Math.round(x), y: Math.round(y), fuel: 0, lit: false, pot: false, cook: null, ready: [] };
     this.camps.push(camp);
     this.campsDirty = true;
@@ -8729,8 +8750,8 @@ export class KingdomRoom {
       if (bit < 0) return 'bad';
       if (this.gtools & (1 << bit)) return 'none';
       const cost = Object.entries(GARDEN.tools[a as string]).map(([c, n]) => [CODE_TO_RES[c], scaled(n, this.solo)] as [ResType, number]);
-      if (!this.canPay(cost)) return 'poor';
-      this.pay(cost);
+      if (!this.canPay(p, cost)) return 'poor';
+      this.pay(p, cost);
       this.gtools |= 1 << bit;
       this.dirty = true;
       this.emit('Gt', this.gtools);
@@ -8958,16 +8979,16 @@ export class KingdomRoom {
     return 'ok';
   }
 
-  private upgradeSite(id: number): UseResult {
+  private upgradeSite(p: Player, id: number): UseResult {
     const def = SITES[id];
     const st = this.sites[id];
     if (def.type === 'market') return 'bad';
     if (this.chapter <= def.chapter) return 'locked';
     if (st.level >= siteMaxLevel(def.type, this.chapter)) return 'bad';
     const cost = this.priced(upgradeCost(def, st.level + 1));
-    if (!this.canPay(cost)) return 'poor';
+    if (!this.canPay(p, cost)) return 'poor';
     const capBefore = this.capacity();
-    this.pay(cost);
+    this.pay(p, cost);
     const hp0 = this.structMax(id);
     st.level++;
     if (hp0 >= 0) {
@@ -8994,28 +9015,28 @@ export class KingdomRoom {
    * если второй игрок успел раньше, комната уже на этом уровне и запрос отклоняется, ресурсы не списываются повторно.
    * Не засчитывается в цель «улучшения» глав и не меняет выработку.
    */
-  private upgradeGarden(id: number, target: unknown): UseResult {
+  private upgradeGarden(p: Player, id: number, target: unknown): UseResult {
     const st = this.sites[id];
     if (typeof target !== 'number' || !Number.isInteger(target)) return 'bad';
     if (st.level >= maxLevelOf('garden')) return 'bad';
     if (target !== st.level + 1) return 'none';
     const cost = this.priced(upgradeCost(SITES[id], target));
-    if (!this.canPay(cost)) return 'poor';
-    this.pay(cost);
+    if (!this.canPay(p, cost)) return 'poor';
+    this.pay(p, cost);
     st.level = target;
     this.dirty = true;
     this.emit('U', id, st.level);
     return 'ok';
   }
 
-  private upgradeTool(tool: unknown): UseResult {
+  private upgradeTool(p: Player, tool: unknown): UseResult {
     if (typeof tool !== 'number' || !Number.isInteger(tool) || tool < 0 || tool >= TOOL_COUNT) return 'bad';
     const lvl = this.tools[tool];
     if (lvl >= (tool === BAG && this.chapter >= ADVANCED_CHAPTER ? TOOLS.bagMaxLevel : TOOLS.maxLevel)) return 'bad';
     const cost = this.costOfTool(tool, lvl + 1);
-    if (!this.canPay(cost)) return 'poor';
+    if (!this.canPay(p, cost)) return 'poor';
     const capBefore = this.capacity();
-    this.pay(cost);
+    this.pay(p, cost);
     this.tools[tool] = lvl + 1;
     this.dirty = true;
     this.emit('K', tool, lvl + 1);
@@ -9625,12 +9646,12 @@ export class KingdomRoom {
     return [Math.min(this.siegeNeed(), this.stats.wave + (this.siegeLive ? 1 : 0)), this.siegeNeed(), left, this.siegeNight ? 1 : 0];
   }
 
-  private hireGuard(siteId: number): UseResult {
+  private hireGuard(p: Player, siteId: number): UseResult {
     if (this.structDown[siteId]) return 'locked';
     if (this.guards.length >= GUARD.max || this.population() >= this.popCap()) return 'cap';
     const cost = this.priced(Object.entries(GUARD.hireCost).map(([c, n]) => [CODE_TO_RES[c], n] as [ResType, number]));
-    if (!this.canPay(cost)) return 'poor';
-    this.pay(cost);
+    if (!this.canPay(p, cost)) return 'poor';
+    this.pay(p, cost);
     const b = SITES[siteId];
     const g: Guard = { id: this.nextGuardId++, x: b.x, y: b.y + 80, hp: this.guardMax(), st: 0, until: 0, atkAt: 0, ang: 0, mode: 1 };
     this.guards.push(g);

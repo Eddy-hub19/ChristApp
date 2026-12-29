@@ -3255,3 +3255,11 @@ export function plateAt(x: number, y: number): number {
 export const ANCIENT_GEARS_MASK = (1 << ANCIENT.gears.length) - 1;
 export const ANCIENT_RUBBLE_MASK = (1 << ANCIENT.rubble.length) - 1;
 export const ANCIENT_POINTS_MASK = (1 << ANCIENT.points.length) - 1;
+
+/** Есть ли с этого места связь с общим складом: по мостам от дома - да, на морских островах - только рюкзак (зеркало сервера). */
+export function storeLinkedAt(x: number, y: number): boolean {
+  let t: TerritoryDef | undefined = TERRITORIES.find((d) => x >= d.rect.x0 && x <= d.rect.x1 && y >= d.rect.y0 && y <= d.rect.y1)
+    ?? TERRITORIES[LANDINGS.find((l) => { const r = landingGeom(l).walk; return x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1; })?.territory ?? 0];
+  while (t?.bridge) t = TERRITORIES[t.bridge.from];
+  return !t || t.id === 0;
+}

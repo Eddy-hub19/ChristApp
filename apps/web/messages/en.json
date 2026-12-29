@@ -6671,6 +6671,7 @@
       "stock": "In storage ×{n}",
       "full": "Queue limit"
     },
+    "finish": {"buildInfo": "Finish at once: your backpack first, the rest from storage.", "build": "Finish building", "buildReady": "Everything is there: ready to finish.", "buildNeed": "Not enough in your backpack and storage."},
     "smelter": {
       "buildInfo": "A stone furnace for smelting gold ore into ingots. Build it once with resources from the shared storage.",
       "build": "Build the Smelter",
