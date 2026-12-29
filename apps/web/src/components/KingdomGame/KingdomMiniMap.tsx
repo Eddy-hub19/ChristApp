@@ -60,8 +60,8 @@ function draw(c: CanvasRenderingContext2D, w: KingdomWorld, now: number) {
   const u = Math.max(0.65, Math.min(1.25, k / 0.085));
 
   const sea = c.createLinearGradient(0, 0, 0, H);
-  sea.addColorStop(0, "#3f86a8");
-  sea.addColorStop(1, "#2c6283");
+  sea.addColorStop(0, "#1f4d68");
+  sea.addColorStop(1, "#122f45");
   c.fillStyle = sea;
   c.fillRect(0, 0, W, H);
   // пена, обрыв, песок, трава - слоями по всем островам, чтобы соседние не перекрывали друг друга

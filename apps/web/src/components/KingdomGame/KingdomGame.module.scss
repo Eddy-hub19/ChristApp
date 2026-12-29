@@ -2816,7 +2816,7 @@ $grass: #5fae4b;
   .kcard > .primary { align-self: end; border: 1px solid #f0c878; background: #6b522ccc; color: #fff; box-shadow: none; }
   .cGrid > li:last-child { display: flex; }
   .cCreate { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 154px; border-radius: 16px; border: 1px dashed #d9b46a80; background: #ffffff08; font-weight: 800; }
-  .cCreate span { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 14px; border: 1px solid #f0c878; color: #f0c878; box-shadow: 0 0 18px #f0c87855; }
+  .cCreate span { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 14px; border: 1px solid #cfd6e0; color: #dfe5ee; box-shadow: 0 0 10px #cfd9e840; }
   .cCreate:disabled { opacity: 0.5; cursor: default; }
 }
 
@@ -2847,9 +2847,9 @@ $grass: #5fae4b;
   color: #f4f1ea;
 
   h3 { color: #fff0bd; font-family: var(--kingdom-title-font), Georgia, serif; }
-  .modeCard { --kg-bg: #ffffff0a; --kg-bd: #ffffff1f; color: #f4f1ea; }
+  .modeCard { --kg-bg: #cfd9e814; --kg-bd: #cfd9e833; color: #f4f1ea; }
   .modeCard svg { color: #f0c878; }
-  .modeOn { --kg-bg: #f0c87826; --kg-bd: #f0c878; }
+  .modeOn { --kg-bg: #cfd9e840; --kg-bd: #cfd6e0; }
   .input { background: #ffffff0d; border-color: #ffffff1f; color: #f4f1ea; }
   .input::placeholder { color: #f4f1ea80; }
   .secondary { --kg-bg: #ffffff0f; --kg-bd: #ffffff1f; }
@@ -2862,15 +2862,10 @@ $grass: #5fae4b;
 }
 
 @media (min-width: 900px) and (min-height: 640px) and (pointer: fine) {
-  .rightCol {
-    position: relative;
-  }
-
   .miniMap {
+    /* карта в самом углу, под ней сердечки, рюкзак и кнопки */
     display: block;
-    position: absolute;
-    top: 0;
-    right: calc(100% + 10px);
+    flex: none;
     width: 248px;
     height: 176px;
     // общее правило сайта ограничивает canvas шириной родителя, а родитель здесь - узкая колонка кнопок
@@ -2883,10 +2878,15 @@ $grass: #5fae4b;
     pointer-events: none;
   }
 
-  // режим джойстика: в правой колонке остаётся рюкзак, карта встаёт под ним
-  :global(html[data-kg-console]) .miniMap {
-    top: calc(100% + 10px);
-    right: 0;
+  .rightCol {
+    position: relative;
+  }
+
+  // сердечки лежат в верхнем углу карты; в уроке карта спрятана - и они возвращаются в колонку
+  .overlay:not([data-lesson]) .miniMap + .hearts {
+    position: absolute;
+    top: 8px;
+    right: 8px;
   }
 }
 
@@ -2933,7 +2933,7 @@ $grass: #5fae4b;
 
   .bag {
     top: calc(max(8px, env(safe-area-inset-top, 0px)) + 186px);
-    right: calc(max(8px, env(safe-area-inset-right, 0px)) + 112px);
+    right: calc(max(8px, env(safe-area-inset-right, 0px)) + 124px);
     width: 360px;
     padding: 14px;
     font-size: 15px;

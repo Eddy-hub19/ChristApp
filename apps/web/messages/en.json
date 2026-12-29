@@ -3971,7 +3971,7 @@
       "short": {"rest": "Camp", "exit": "Exit", "sound": "Sound", "auto": "Auto", "flash": "Flashes", "bench": "Bench", "camp": "Fire", "mic": "Mic", "partner": "Friend", "shop": "Shop", "chat": "Chat", "map": "Map", "book": "Chapters"},
       "backpack": "Backpack",
       "waiting": "Waiting for a friend",
-      "waitingSub": "Send the link or code: the kingdom is built by two, but you can start alone.",
+      "waitingSub": "Send the link: the kingdom is built by two, but you can start alone.",
       "partnerAway": "{name} is away",
       "partnerPresent": "{name} is in the game",
       "sword": "Sword: strike the wolf",

@@ -138,16 +138,19 @@ export function drawMentor(c: CanvasRenderingContext2D, X: number, Y: number, z:
     c.stroke();
   }
   drawCreatureCached(c, mentor === "parrot" ? 1 : 0, X, body, r, Math.PI / 2, walking ? now / 140 : 0, 1, 1, dpr, now / 1000);
-  c.fillStyle = "#e9e6df";
-  c.strokeStyle = "rgba(90,85,75,0.6)";
-  c.lineWidth = 1;
-  c.beginPath();
-  c.moveTo(X - 8 * z, body + 5 * z);
-  c.quadraticCurveTo(X - 10 * z, body + 19 * z, X, body + 26 * z);
-  c.quadraticCurveTo(X + 10 * z, body + 19 * z, X + 8 * z, body + 5 * z);
-  c.quadraticCurveTo(X, body + 10 * z, X - 8 * z, body + 5 * z);
-  c.fill();
-  c.stroke();
+  if (mentor === "elder") drawElderBeard(c, X, body, r);
+  else {
+    c.fillStyle = "#e9e6df";
+    c.strokeStyle = "rgba(90,85,75,0.6)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(X - 8 * z, body + 5 * z);
+    c.quadraticCurveTo(X - 10 * z, body + 19 * z, X, body + 26 * z);
+    c.quadraticCurveTo(X + 10 * z, body + 19 * z, X + 8 * z, body + 5 * z);
+    c.quadraticCurveTo(X, body + 10 * z, X - 8 * z, body + 5 * z);
+    c.fill();
+    c.stroke();
+  }
   if (mentor === "bosun") {
     c.fillStyle = "#23406b";
     c.beginPath();
@@ -157,18 +160,81 @@ export function drawMentor(c: CanvasRenderingContext2D, X: number, Y: number, z:
   }
   // без имени - это портрет в окне обучения
   if (!name) return c.restore();
-  c.font = `700 ${Math.max(11, 12 * z)}px system-ui, sans-serif`;
+  drawNamePlate(c, X, body - 42 * z, z, name);
+  c.restore();
+}
+
+/** Плашка наставника: фон считается по размерам самого текста, поэтому вмещает его при любом зуме и языке. `bottom` - нижний край. */
+function drawNamePlate(c: CanvasRenderingContext2D, X: number, bottom: number, z: number, name: string) {
+  const size = Math.max(8.25, 9 * z);
+  c.font = `700 ${size}px system-ui, sans-serif`;
   c.textAlign = "center";
-  c.textBaseline = "middle";
-  const w = c.measureText(name).width + 14;
-  const ny = body - 44 * z;
-  c.fillStyle = "rgba(22,30,34,0.82)";
+  c.textBaseline = "alphabetic";
+  const m = c.measureText(name);
+  const ascent = m.actualBoundingBoxAscent || size * 0.8;
+  const descent = m.actualBoundingBoxDescent || size * 0.2;
+  const w = m.width + 24;
+  const h = ascent + descent + 12;
+  c.fillStyle = "rgba(22,30,34,0.78)";
   c.beginPath();
-  c.roundRect(X - w / 2, ny - 9, w, 18, 9);
+  c.roundRect(X - w / 2, bottom - h, w, h, Math.min(9, h / 2));
   c.fill();
   c.fillStyle = GOLD;
-  c.fillText(name, X, ny + 1);
-  c.restore();
+  c.fillText(name, X, bottom - 6 - descent);
+}
+
+/**
+ * Контур бороды Старого Варнавы в долях радиуса овечки, по часовой стрелке от левого уса:
+ * [x, y, выпуклость волны перед этой точкой]. Начинается под носом, глаза остаются открытыми.
+ */
+const BEARD: readonly (readonly [number, number, number])[] = [
+  [-0.42, 0.66, 0.1],
+  [-0.21, 0.66, 0.04],
+  [0, 0.74, 0.04],
+  [0.21, 0.66, 0.04],
+  [0.42, 0.66, 0.04],
+  [0.52, 0.94, 0.1],
+  [0.43, 1.2, 0.11],
+  [0.23, 1.39, 0.11],
+  [0, 1.45, 0.1],
+  [-0.23, 1.39, 0.1],
+  [-0.43, 1.2, 0.11],
+  [-0.52, 0.94, 0.11],
+];
+
+function drawElderBeard(c: CanvasRenderingContext2D, X: number, Y: number, r: number) {
+  const trace = (dy: number) => {
+    let [px, py] = BEARD[BEARD.length - 1];
+    c.beginPath();
+    c.moveTo(X + px * r, Y + py * r + dy);
+    for (const [x, y, bulge] of BEARD) {
+      // волна: середина отрезка, отодвинутая по нормали наружу
+      const len = Math.hypot(x - px, y - py) || 1;
+      const k = (bulge * 1.6) / len;
+      c.quadraticCurveTo(X + ((px + x) / 2 + (y - py) * k) * r, Y + ((py + y) / 2 - (x - px) * k) * r + dy, X + x * r, Y + y * r + dy);
+      [px, py] = [x, y];
+    }
+    c.closePath();
+  };
+  c.fillStyle = "rgba(40,32,22,0.22)";
+  trace(r * 0.09);
+  c.fill();
+  c.fillStyle = "#efece5";
+  c.strokeStyle = "rgba(110,102,88,0.55)";
+  c.lineWidth = Math.max(1, r * 0.045);
+  c.lineJoin = "round";
+  trace(0);
+  c.fill();
+  c.stroke();
+  // пряди
+  c.strokeStyle = "rgba(130,122,108,0.35)";
+  c.lineCap = "round";
+  for (const [x, y] of [[-0.22, 0.98], [0.2, 0.96], [0, 1.18]]) {
+    c.beginPath();
+    c.moveTo(X + x * r, Y + y * r);
+    c.quadraticCurveTo(X + (x + 0.07) * r, Y + (y + 0.1) * r, X + x * r, Y + (y + 0.18) * r);
+    c.stroke();
+  }
 }
 
 /** Цель за краем приближенного кадра: стрелка у границы экрана показывает, куда идти. */
