@@ -8,7 +8,7 @@ export type Mentor = "elder" | "bosun" | "parrot";
 export type Target =
   | { kind: "node"; node: "tree" | "rock" | "ore" }
   | { kind: "site"; site: number }
-  | { kind: "ui"; key: string }
+  | { kind: "ui"; key: string; site?: number }
   | { kind: "wolf" }
   | { kind: "partner" }
   | { kind: "boat" }
@@ -30,6 +30,8 @@ export interface Facts {
   stored: number;
   /** Построенные площадки (id) и их уровни. */
   built: Set<number>;
+  /** Чего ещё не хватает первым стройкам: площадка -> коды ресурсов. */
+  lacks: Record<number, string[]>;
   levels: Record<number, number>;
   /** Открытые окна интерфейса. */
   panel: number | null;
@@ -96,6 +98,8 @@ export interface Step {
   /** Шаг засчитывается только по факту действия; без `done` это объяснение с кнопкой «Далее». */
   done?: (f: Facts, base: Facts) => boolean;
   target?: Target;
+  /** Что подсветить прямо сейчас (кнопка, окно, ресурс); если кнопки нет на экране, ведём к `target`. */
+  point?: (f: Facts) => Target;
   /** Для повтора урока в обжитом королевстве: засчитывать только новое, а не то, что уже есть. */
   again?: { done: (f: Facts, base: Facts) => boolean; count?: (f: Facts, base: Facts) => [number, number] };
   /** Коротко: что сделать на этом шаге. */

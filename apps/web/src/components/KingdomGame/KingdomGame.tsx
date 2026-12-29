@@ -3024,7 +3024,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </div>
             ) : null}
             {hud.near >= 0 && panelSite === null ? (
-              <button type="button" data-tut="panel" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setPanelSite(hud.near); }} aria-label={t("panel.open", { name: t(`buildings.${SITES[hud.near].type}`) })}>
+              <button type="button" data-tut="panel" data-site={hud.near} className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setPanelSite(hud.near); }} aria-label={t("panel.open", { name: t(`buildings.${SITES[hud.near].type}`) })}>
                 <Hand size={16} />
                 <span>{t(`buildings.${SITES[hud.near].type}`)}</span>
               </button>
@@ -3283,7 +3283,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             </div>
           ) : null}
           <div className={styles.swordCol} data-pad-skip data-pad-touch>
-            <button type="button" className={styles.sheatheBtn} onPointerDown={(e) => { e.stopPropagation(); toggleSword(); }} aria-pressed={hud.armed} aria-label={hud.armed ? t("hud.sheathe") : t("hud.drawSword")}>
+            <button type="button" data-tut="draw" className={styles.sheatheBtn} onPointerDown={(e) => { e.stopPropagation(); toggleSword(); }} aria-pressed={hud.armed} aria-label={hud.armed ? t("hud.sheathe") : t("hud.drawSword")}>
               {hud.armed ? t("hud.sheathe") : t("hud.drawSword")}
             </button>
             <button

@@ -7,7 +7,7 @@ import { mentorSpot } from "./draw";
 
 const facts = (o: Partial<Facts> = {}): Facts => ({
   chapter: 1, coop: false, partner: false, touch: false, x: 0, y: 0, hp: 10, bag: {}, carried: 0, cap: 12, stored: 0,
-  built: new Set(), levels: {}, panel: null, bagOpen: false, shopOpen: false, mapOpen: false, chatOpen: false, helpOpen: false, expeditionOpen: false,
+  built: new Set(), lacks: {}, levels: {}, panel: null, bagOpen: false, shopOpen: false, mapOpen: false, chatOpen: false, helpOpen: false, expeditionOpen: false,
   armed: false, swingAt: -1e9, weapon: 0, guard: false, hasGear: false, wings: false, flying: false, parrot: false, hasBell: false,
   bellCd: 0, emoteAt: 0, chatMine: 0, chestNear: false, chestCarried: 0, inBoat: false, boatBuilt: false, rod: false, stats: {}, tools: 0,
   camps: 0, campCanBuild: false, residents: 0, taken: 0, guards: 0, wolves: 0, wolfKinds: new Set(), boss: false, siege: false, zone: -1,
@@ -66,6 +66,18 @@ describe("глава 0", () => {
     s = E.tick(s, old, PLAY);
     expect(E.viewOf(s)).toMatchObject({ index: house, waiting: false });
     expect(s.progress.done).toEqual([INTRO_ID]);
+  });
+
+  it("подсказывает, что нажать и куда идти прямо сейчас", () => {
+    const aim = (i: number, o: Partial<Facts>) => INTRO.steps[i].point!(facts({ cap: 12, ...o }));
+    const house = INTRO.steps.findIndex((q) => q.target?.kind === "site");
+    expect(aim(house, { lacks: { 0: ["w"] } })).toEqual({ kind: "node", node: "tree" });
+    expect(aim(house, { lacks: { 0: [] } })).toEqual({ kind: "site", site: 0 });
+    const sword = INTRO.steps.findIndex((q) => q.target?.kind === "ui" && q.target.key === "attack");
+    expect(aim(sword, {})).toMatchObject({ key: "draw" });
+    expect(aim(sword, { armed: true })).toMatchObject({ key: "attack" });
+    expect(aim(sword - 1, { carried: 3, panel: 1 })).toMatchObject({ key: "deposit" });
+    expect(aim(sword - 1, { carried: 3 })).toMatchObject({ key: "panel", site: 1 });
   });
 
   it("проходится целиком только по фактам действий", () => {

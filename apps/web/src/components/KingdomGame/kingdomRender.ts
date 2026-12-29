@@ -5,6 +5,7 @@ import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
 import { drawMark, drawMentor, stepMentor, drawPointer, type Guide } from "./tutorial/draw";
 import type { LessonShot } from "./tutorial/camera";
+import { drawPath } from "./tutorial/path";
 import { EMOTE, EMOTE_LOVE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawPlaces } from "./kingdomPlaces";
 import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater, drawWaterBackdrop } from "./kingdomWater";
@@ -375,6 +376,7 @@ export class KingdomRenderer {
     if (shot?.dim) this.dimAround(shot);
     if (guide.mark) {
       const m = this.scrPt(guide.mark.x, guide.mark.y);
+      if (guide.lesson) drawPath(c, this.scrPt(me.x, me.y), m, this.zoom, now);
       drawMark(c, m.X, m.Y, this.zoom, now);
       if (shot) drawPointer(c, m.X, m.Y, this.W, this.H, shot, now);
     }

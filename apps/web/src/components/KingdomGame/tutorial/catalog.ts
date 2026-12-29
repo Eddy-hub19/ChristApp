@@ -6,7 +6,10 @@ const info = (text: Text, target?: Target): Step => ({ text, target });
 const act = (text: Text, done: (f: Facts, base: Facts) => boolean, target?: Target, extra?: Partial<Step>): Step => ({ text, done, target, ...extra });
 const T = (id: string, category: Category, mentor: Mentor, title: Text, unlock: (f: Facts) => boolean, ...steps: Step[]): Tutorial => ({ id, category, mentor, title, unlock, steps });
 
-const ui = (key: string): Target => ({ kind: "ui", key });
+const ui = (key: string, site?: number): Target => ({ kind: "ui", key, site });
+const node = (code: string): Target => ({ kind: "node", node: code === "s" ? "rock" : "tree" });
+/** К стройке, а пока на неё не хватает и в рюкзаке есть место - к нужному ресурсу. */
+const toBuild = (id: number) => (f: Facts): Target => (f.lacks[id]?.length && f.carried < f.cap ? node(f.lacks[id][0]) : site(id));
 const site = (id: number): Target => ({ kind: "site", site: id });
 const has = (f: Facts, id: number) => f.built.has(id);
 const bag = (f: Facts, c: string) => f.bag[c] ?? 0;
@@ -44,26 +47,29 @@ export const INTRO: Tutorial = T(
     L("Построй первый дом: подойди к площадке, и дерево пойдёт в стройку. Не хватает - добудь ещё.", "Збудуй перший дім: підійди до майданчика, і дерево піде в будову. Бракує - здобудь ще.", "Build your first house: stand by the plot and your wood goes into it. Gather more if short."),
     built(0),
     site(0),
-    { goal: L("Построить дом", "Збудувати дім", "Build a house") },
+    { goal: L("Построить дом", "Збудувати дім", "Build a house"), point: toBuild(0) },
   ),
-  keyed(act(L("Здание можно открыть. Нажми кнопку рядом с домом.", "Будівлю можна відкрити. Натисни кнопку біля дому.", "Buildings can be opened. Press the button next to the house."), (f) => f.panel !== null, ui("panel"), { goal: L("Открыть дом", "Відкрити дім", "Open the house") }), L("Здание можно открыть: встань у дома и нажми {interact}.", "Будівлю можна відкрити: стань біля дому й натисни {interact}.", "Buildings can be opened: stand by the house and press {interact}.")),
+  keyed(act(L("Здание можно открыть. Нажми кнопку рядом с домом.", "Будівлю можна відкрити. Натисни кнопку біля дому.", "Buildings can be opened. Press the button next to the house."), (f) => f.panel !== null, site(0), { goal: L("Открыть дом", "Відкрити дім", "Open the house"), point: () => ui("panel", 0) }), L("Здание можно открыть: встань у дома и нажми {interact}.", "Будівлю можна відкрити: стань біля дому й натисни {interact}.", "Buildings can be opened: stand by the house and press {interact}.")),
   act(
     L("Построим склад: ему нужны дерево и камень.", "Збудуємо склад: йому потрібні дерево й камінь.", "Let's build storage: it needs wood and stone."),
     built(1),
     site(1),
-    { goal: L("Построить склад", "Збудувати склад", "Build the storage") },
+    { goal: L("Построить склад", "Збудувати склад", "Build the storage"), point: toBuild(1) },
   ),
   act(
     L("Добудь что-нибудь и отнеси на склад: открой его и сдай.", "Здобудь щось і віднеси на склад: відкрий його та здай.", "Gather something and deposit it: open the storage and hand it in."),
     (f, b) => f.stored > b.stored,
     site(1),
-    { goal: L("Сдать ресурсы на склад", "Здати ресурси на склад", "Deposit into storage") },
+    {
+      goal: L("Сдать ресурсы на склад", "Здати ресурси на склад", "Deposit into storage"),
+      point: (f) => (!f.carried ? node("w") : f.panel === 1 ? ui("deposit") : ui("panel", 1)),
+    },
   ),
   keyed(act(
     L("Достань меч и взмахни им (пробел или кнопка с мечами).", "Дістань меч і змахни ним (пробіл або кнопка з мечами).", "Draw your sword and swing it (space or the swords button)."),
     (f, b) => f.armed && f.swingAt > b.swingAt,
     ui("attack"),
-    { goal: L("Достать меч и взмахнуть", "Дістати меч і змахнути", "Draw the sword and swing") },
+    { goal: L("Достать меч и взмахнуть", "Дістати меч і змахнути", "Draw the sword and swing"), point: (f) => ui(f.armed ? "attack" : "draw") },
   ), L("Достань меч ({weapon}) и взмахни им ({attack}).", "Дістань меч ({weapon}) і змахни ним ({attack}).", "Draw your sword ({weapon}) and swing it ({attack}).")),
   act(L("Это чат: здесь можно позвать напарника и поговорить с ним. Открой его.", "Це чат: тут можна покликати напарника й поговорити з ним. Відкрий його.", "This is the chat: call your partner and talk here. Open it."), (f) => f.chatOpen, ui("chat"), { goal: L("Открыть чат", "Відкрити чат", "Open the chat") }),
   act(L("А здесь все уроки и вступление. Открой и загляни.", "А тут усі уроки та вступ. Відкрий і зазирни.", "All lessons and the intro live here. Open it and take a look."), (f) => f.helpOpen, ui("help"), { goal: L("Открыть справочник", "Відкрити довідник", "Open the guide") }),

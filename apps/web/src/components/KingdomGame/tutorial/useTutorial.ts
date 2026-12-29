@@ -100,14 +100,20 @@ export function useTutorial(persist: boolean, lang: Lang, sites: readonly Point[
       }
       commit(E.tick(engine.current, f, { ...o, tester: !persistRef.current }));
       const v = E.viewOf(engine.current);
-      const target = v && (!v.replay || v.waiting) ? v.step.target : undefined;
+      const aim = v && (!v.replay || v.waiting) ? v.step.target : undefined;
+      const target = (v?.waiting && v.step.point?.(f)) || aim;
       const base = v?.replay ? engine.current.replay?.base : engine.current.base;
       const count = v?.replay ? v.step.again?.count : v?.step.count;
       const c = v && base && v.waiting ? count?.(f, base) : undefined;
       setCount(c ? `${c[0]}/${c[1]}` : "");
       let r: Rect | null = null;
       if (v && !o.busy) {
-        const mark = targetPoint(w, target, sites);
+        let el: HTMLElement | null = null;
+        if (target?.kind === "ui") el = document.querySelector<HTMLElement>(`[data-tut="${target.key}"]${target.site === undefined ? "" : `[data-site="${target.site}"]`}`);
+        const b = el?.getBoundingClientRect();
+        if (b && b.width > 0) r = { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
+        // кнопки на экране нет (далеко от здания) - ведём по земле
+        const mark = targetPoint(w, r ? undefined : target?.kind === "ui" ? aim : target, sites);
         const g = guide.current;
         const mentor = v.tutorial.mentor;
         const avoid = [
@@ -115,11 +121,6 @@ export function useTutorial(persist: boolean, lang: Lang, sites: readonly Point[
           ...w.map.nodes.filter((n) => !n.cleared).map((n) => ({ x: n.x, y: n.y, tall: false })),
         ];
         guide.current = { mentor, name: MENTOR_NAME[mentor][lang], mark, avoid, at: g?.at ?? null, slot: g?.slot, t: g?.t ?? now, lesson: v.tutorial.id === INTRO_ID };
-        if (target?.kind === "ui") {
-          const el = document.querySelector<HTMLElement>(`[data-tut="${target.key}"]`);
-          const b = el?.getBoundingClientRect();
-          if (b && b.width > 0) r = { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
-        }
       } else guide.current = null;
       setRect((old) => (old?.x === r?.x && old?.y === r?.y && old?.w === r?.w && old?.h === r?.h ? old : r));
     },
