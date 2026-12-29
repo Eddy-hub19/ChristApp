@@ -310,7 +310,7 @@ html[data-theme="dark"] .replyingTo {
   font-weight: 600;
 }
 
-/* ───────── Зимний личный чат (проп winter): скрепка отдельной круглой кнопкой, поле со снежным краем ───────── */
+/* ───────── Зимний личный чат (проп winter): скрепка отдельной круглой кнопкой, ледяное поле ───────── */
 .composerRowWinter {
   align-items: center;
   gap: 8px;
@@ -372,7 +372,7 @@ html[data-theme="light"] .winterRound {
     0 0 10px rgba(110, 165, 220, 0.3);
 }
 
-/* Поле ввода: ледяная рамка, мягкое голубое свечение, снежный сугроб на верхнем крае. */
+/* Поле ввода: ледяная рамка, мягкое голубое свечение. */
 html .message.messageWinter {
   padding: 5px 6px 5px 14px;
   gap: 6px;
@@ -383,18 +383,6 @@ html .message.messageWinter {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.4),
     0 0 18px rgba(150, 200, 255, 0.28);
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: -6px;
-    left: 18px;
-    right: 18px;
-    height: 9px;
-    pointer-events: none;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='10' viewBox='0 0 44 10'%3E%3Cpath d='M0 10Q5 0 11 6Q16 1 22 6Q28 0 33 6Q39 1 44 10Z' fill='%23ffffff'/%3E%3C/svg%3E") repeat-x 0 0 / 44px 9px;
-    opacity: 0.92;
-  }
 }
 
 html[data-theme="light"] .message.messageWinter {
@@ -405,8 +393,4 @@ html[data-theme="light"] .message.messageWinter {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     0 0 14px rgba(110, 165, 220, 0.25);
-
-  &::before {
-    filter: drop-shadow(0 1px 0 rgba(110, 160, 210, 0.55));
-  }
 }
