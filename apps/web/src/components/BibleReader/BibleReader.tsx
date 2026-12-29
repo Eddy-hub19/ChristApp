@@ -12,7 +12,7 @@ import {
   useState,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Brain, ChevronRight, Gamepad2, ListChecks, Settings } from "lucide-react";
+import { Brain, ChevronRight, Dices, Gamepad2, ListChecks, Settings } from "lucide-react";
 import {
   BG_BLUR_MAX,
   DESIGN_BACKGROUNDS,
@@ -135,11 +135,13 @@ type ModalStep =
   | "saved"
   | "study"
   | "games"
+  | "random"
   | "memorize";
 
 /** Раздел «Заучивание» грузится только при открытии вкладки: основной чанк Библии не растёт. */
 const ShareToChatModal = dynamic(() => import("@/components/Verse/ShareToChatModal"), { ssr: false });
 const BibleGames = dynamic(() => import("./BibleGames"), { ssr: false });
+const BibleRandomizer = dynamic(() => import("@/components/BibleRandomizer/BibleRandomizer"), { ssr: false });
 const MemorizeSection = dynamic(() => import("@/components/Memorize/MemorizeSection"), { ssr: false });
 
 const SHOW_VERSE_ACTIONS = true;
@@ -1248,6 +1250,8 @@ export default function BibleReader({
                 ? tSearch("studyMemorize")
                 : modalStep === "games"
                   ? tSearch("studyGames")
+                : modalStep === "random"
+                  ? tSearch("studyRandom")
                 : modalStep === "study"
                   ? tSearch("studyTitle")
                 : tSearch("chooseTestament");
@@ -1256,7 +1260,7 @@ export default function BibleReader({
     if (modalStep === "chapters") setModalStep("books");
     else if (modalStep === "books" || modalStep === "search" || modalStep === "saved" || modalStep === "study")
       setModalStep("testament");
-    else if (modalStep === "memorize" || modalStep === "games") setModalStep("study");
+    else if (modalStep === "memorize" || modalStep === "games" || modalStep === "random") setModalStep("study");
     else if (modalStep === "translation") closePicker();
   };
 
@@ -1532,7 +1536,7 @@ export default function BibleReader({
                   const active =
                     key === "books"
                       ? modalStep === "testament" || modalStep === "books" || modalStep === "chapters"
-                      : modalStep === key || (key === "study" && (modalStep === "memorize" || modalStep === "games"));
+                      : modalStep === key || (key === "study" && (modalStep === "memorize" || modalStep === "games" || modalStep === "random"));
                   return (
                     <button
                       key={key}
@@ -1720,6 +1724,16 @@ export default function BibleReader({
                     </button>
                   </li>
                   <li>
+                    <button type="button" className={styles.studyItem} onClick={() => setModalStep("random")}>
+                      <span className={styles.studyIcon} aria-hidden><Dices size={22} /></span>
+                      <span className={styles.studyText}>
+                        <b>{tSearch("studyRandom")}</b>
+                        <small>{tSearch("studyRandomText")}</small>
+                      </span>
+                      <ChevronRight size={18} aria-hidden />
+                    </button>
+                  </li>
+                  <li>
                     <button type="button" className={styles.studyItem} onClick={() => setModalStep("games")}>
                       <span className={styles.studyIcon} aria-hidden><Gamepad2 size={22} /></span>
                       <span className={styles.studyText}>
@@ -1731,6 +1745,12 @@ export default function BibleReader({
                   </li>
                 </ul>
                 {quizOpen ? createPortal(<BibleQuiz open onClose={() => setQuizOpen(false)} />, document.body) : null}
+              </div>
+            )}
+
+            {modalStep === "random" && (
+              <div className={styles.modalBody}>
+                <BibleRandomizer books={books} onOpen={openFromSearch} />
               </div>
             )}
 
