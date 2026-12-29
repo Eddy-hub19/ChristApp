@@ -396,12 +396,12 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("sr", [id]);
   }
 
-  /** Набор текста: 0 стоп, 1 точки, 2 живой текст (только если автор сам включил). */
   /** Эмоция над овечкой (номер из EMOTE_NAMES; паузу проверяет сервер). */
   emote(id: number) {
     if (this.socket.connected && this.joined) this.socket.emit("em", [id]);
   }
 
+  /** Набор текста: 0 стоп, 1 точки, 2 живой текст (только если автор сам включил). */
   typing(mode: 0 | 1 | 2, text = "") {
     if (this.socket.connected && this.joined) this.socket.emit("ty", mode === 2 ? [2, text.slice(0, 250)] : [mode]);
   }
@@ -419,11 +419,6 @@ export class KingdomClient {
   /** Что сказал мой попугай - для напарника. */
   parrot(data: (string | number)[]) {
     if (this.socket.connected && this.joined) this.socket.emit("pr", data);
-  }
-
-  /** Показать эмоцию над овечкой: только номер. */
-  emote(id: number) {
-    if (this.socket.connected && this.joined) this.socket.emit("em", [id]);
   }
 
   /** Сюжетный диалог закрыт: сервер запоминает (идемпотентно), чтобы не показывать его снова после переподключения. */

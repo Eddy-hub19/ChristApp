@@ -103,7 +103,7 @@ export function useKingdomKeys(api: RefObject<KeysApi>): KeyWheel | null {
       const a = api.current.pad;
       if (action && DIR[action]) {
         e.preventDefault();
-        return nav(scope, action);
+        return nav(scope, action as Dir);
       }
       const map = scope.querySelector<HTMLElement>("[data-pad-map]");
       if (map && (e.key === "+" || e.key === "=" || e.key === "-")) {
