@@ -44,6 +44,7 @@ import { BAY, BIGPIER_SITE, SHIP, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE
 import { MS } from "./campaign/block2";
 import { isleGoal } from "./kingdomIsleGoal";
 import { drawStormMarks } from "./kingdomStorm";
+import { STACK_LAYER_H, STACK_PER_LAYER, stackHeight, stepStack, type StackAnim } from "./kingdomStack";
 import {
   bakerySprite,
   barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
@@ -87,10 +88,6 @@ const WOLF_R = 26;
 const WOLF_SKIN = Math.max(0, SKINS.findIndex((s) => s.kind === "wolf"));
 /** Появление дерева или камня на новом месте. */
 const SPROUT_MS = 700;
-const MAX_BAG_PER_LAYER = 3;
-/** Сколько слоёв ноши рисуем: при полном рюкзаке стопка иначе вырастала башней выше овечки («дрова растут из земли»). */
-const MAX_BAG_LAYERS = 4;
-const bagLayers = (n: number) => Math.min(MAX_BAG_LAYERS, Math.ceil(n / MAX_BAG_PER_LAYER));
 /** Цвет ауры по виду волка (обычный - без ауры). */
 const KIND_COLOR: Record<string, string | undefined> = { fast: "#4fd0ff", kidnapper: "#e0a030", armored: "#9aa6b4", cursed: "#b06cff", alpha: "#ff5a4a", shield: "#7fa6d8" };
 const FOX_SKIN = Math.max(0, SKINS.findIndex((s) => s.kind === "dog"));
@@ -295,7 +292,7 @@ export class KingdomRenderer {
         bigpier: bigpierSprite(),
       },
       lair: lairSprite(),
-      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l", "H", "Y", "D", "K", "G", "B", "P", "F", "R", "S", "W"].map((c) => [c, resIcon(c)])),
+      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l", "H", "Y", "D", "K", "G", "B", "P", "F", "R", "S", "W", "n", "j", "m", "x", "z", "M"].map((c) => [c, resIcon(c)])),
       apples: [0, 1, 2].map((v) => fruitTreeSprite("apple", v, true)),
       pears: [0, 1, 2].map((v) => fruitTreeSprite("pear", v, true)),
       berries: [0, 1, 2].map((v) => berryBushSprite(v, true)),
@@ -334,6 +331,8 @@ export class KingdomRenderer {
 
   /** Где нарисованы овечки в этом кадре и их попугаи. */
   private petAt: (PetAnchor | null)[] = [null, null];
+  /** Анимация стопки над каждой овечкой. */
+  private stacks = new Map<number, StackAnim & { at: number }>();
   private rugZoom = 1;
   /** Обзор правым стиком геймпада: сдвиг камеры в пикселях мира; отпустили - камера плавно возвращается. */
   readonly padLook = { x: 0, y: 0 };
@@ -1974,14 +1973,15 @@ export class KingdomRenderer {
       const light = world.myZone >= 0 ? 0.29 : 0.09 + world.nightK * 0.33;
       this.lights.push(() => this.glow(fx, fy, r * 4.6, "255,162,65", light * flicker));
     }
-    if (!chestA) this.bag(A, p, X, Y, r, now);
+    const stackTop = chestA ? Y : this.bag(A, p, X, Y, r, now);
     // имя
     const label = mine ? p.name : p.name;
     c.font = `700 ${Math.round(11 * z)}px system-ui, -apple-system, sans-serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
     const tw = c.measureText(label).width + 12 * z;
-    const ty = Y - r - (p.carry.length ? bagLayers(p.carry.length) * 6.5 * z : 0) - 12 * z;
+    // имя, сердечки и всё над ними поднимаются вместе со стопкой
+    const ty = Math.min(Y - r - 12 * z, stackTop - 11 * z);
     c.fillStyle = mine ? "rgba(255,255,255,0.92)" : "rgba(255,236,179,0.92)";
     c.beginPath();
     c.roundRect(X - tw / 2, ty - 8 * z, tw, 16 * z, 8 * z);
@@ -2273,23 +2273,31 @@ export class KingdomRenderer {
     c.restore();
   }
 
-  private bag(A: Assets, p: PlayerView, X: number, Y: number, r: number, now: number) {
+  /** Ноша на голове. Возвращает верх стопки (Y экрана): выше него ставится имя. */
+  private bag(A: Assets, p: PlayerView, X: number, Y: number, r: number, now: number): number {
     const c = this.ctx;
     const z = this.zoom;
-    const n = p.carry.length;
-    // рисуем последние (верхние) предметы: лишнее скрыто, стопка не растёт выше MAX_BAG_LAYERS слоёв
-    const first = Math.max(0, n - MAX_BAG_LAYERS * MAX_BAG_PER_LAYER);
-    for (let i = first; i < n; i++) {
-      const layer = Math.floor((i - first) / MAX_BAG_PER_LAYER);
-      const col = ((i - first) % MAX_BAG_PER_LAYER) - 1;
-      const sway = Math.sin(now / 160 + layer * 0.9) * (p.moving ? 1.6 : 0.4) * Math.min(1, layer / 2) * z;
-      const ic = A.icons[p.carry[i]] ?? A.icons.w;
-      const w = 20 * z * 0.95;
-      const h = 16 * z * 0.95;
-      const x = X + col * 10 * z + sway - w / 2;
-      const y = Y - r * 0.55 - layer * 6.5 * z - h / 2;
+    const prev = this.stacks.get(p.slot);
+    const st = stepStack(prev, p.carry, prev ? now - prev.at : 0);
+    this.stacks.set(p.slot, { ...st, at: now });
+    if (st.shown <= 0) return Y;
+    const base = Y - r * 0.95;
+    for (let i = 0; i < Math.ceil(st.shown); i++) {
+      const layer = Math.floor(i / STACK_PER_LAYER);
+      const col = (i % STACK_PER_LAYER) - 1;
+      // верхние ряды качаются сильнее нижних; на месте стопка едва дышит
+      const sway = Math.sin(now / (p.moving ? 140 : 420) + layer * 0.7) * (p.moving ? 1 : 0.25) * layer * z;
+      const k = Math.min(1, st.shown - i);
+      const ic = A.icons[st.items[i]] ?? A.icons.w;
+      const w = 19 * z * (0.5 + 0.5 * k);
+      const h = 15 * z * (0.5 + 0.5 * k);
+      const x = X + col * 9 * z + sway - w / 2;
+      const y = base - layer * STACK_LAYER_H * z - h / 2;
+      c.globalAlpha = k;
       c.drawImage(ic.cv, x, y, w, h);
     }
+    c.globalAlpha = 1;
+    return base - stackHeight(st.shown) * z;
   }
 
   private wolf(world: KingdomWorld, w: WolfView, now: number) {
