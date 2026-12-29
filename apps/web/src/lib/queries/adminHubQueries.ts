@@ -92,3 +92,7 @@ export type AnalyticsData = {
   retention: { cohort: number; d1: number | null; d7: number | null; d30: number | null };
   unavailable: string[];
 };
+
+export type ErrorGroupRow = { id: string; source: string; level: string; message: string; context: string | null; firstSeenAt: string; lastSeenAt: string; count: number };
+export type ErrorGroupList = { total: number; page: number; pageSize: number; items: ErrorGroupRow[]; last24h: Record<string, number> };
+export type ErrorGroupDetail = ErrorGroupRow & { stack: string | null; occurrences: { at: string; requestId: string | null; userId: string | null }[] };

@@ -19,6 +19,8 @@ import { KingdomModule } from 'src/kingdom/kingdom.module';
 import { AdminPromoService } from './admin-promo.service';
 import { TaskHistoryService } from './task-history.service';
 import { RestrictionsService } from './restrictions.service';
+import { ErrorEventsService } from './error-events.service';
+import { AdminErrorsController, ClientErrorsController } from './errors.controller';
 import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { AdminKingdomEconomyController } from './admin-kingdom-economy.controller';
 import { AdminKingdomBugsController } from './admin-kingdom-bugs.controller';
@@ -38,7 +40,7 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     WatchPartyModule,
     AnnouncementsModule,
   ],
-  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomEconomyController],
+  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomEconomyController, AdminErrorsController, ClientErrorsController],
   providers: [
     ServerMetricsService,
     DbLatencyService,
@@ -47,6 +49,7 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     AdminPromoService,
     TaskHistoryService,
     RestrictionsService,
+    ErrorEventsService,
     AdminAuditInterceptor,
     { provide: APP_FILTER, useClass: ErrorLogFilter },
     {

@@ -1257,3 +1257,32 @@ model UserRestriction {
   @@index([userId, createdAt])
   @@index([revokedAt, until])
 }
+
+/// Журнал ошибок: повторы одной ошибки - одна группа со счётчиком. Хранится 30 дней, тексты очищены от личных данных.
+model ErrorGroup {
+  id          String            @id @default(uuid())
+  fingerprint String            @unique @db.VarChar(40)
+  source      String            @db.VarChar(8)
+  level       String            @db.VarChar(8)
+  message     String
+  stack       String?
+  context     String?           @db.VarChar(160)
+  firstSeenAt DateTime
+  lastSeenAt  DateTime
+  count       Int               @default(0)
+  occurrences ErrorOccurrence[]
+
+  @@index([lastSeenAt])
+}
+
+model ErrorOccurrence {
+  id        String     @id @default(uuid())
+  groupId   String
+  group     ErrorGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  at        DateTime
+  requestId String?    @db.VarChar(64)
+  userId    String?
+
+  @@index([groupId, at])
+  @@index([requestId])
+}

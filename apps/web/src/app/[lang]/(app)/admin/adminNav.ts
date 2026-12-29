@@ -1,8 +1,8 @@
-import { Activity, Bug, BarChart3, Bell, Castle, Clapperboard, Gauge, Gem, HeartPulse, Puzzle, ScrollText, Settings, ShieldCheck, Ticket, Users, type LucideIcon } from "lucide-react";
+import { Activity, Bug, BarChart3, Bell, Castle, Clapperboard, Gauge, Gem, HeartPulse, Puzzle, ScrollText, Settings, ShieldCheck, Ticket, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import type { Permission } from "@/lib/queries/adminAccess";
 
 /** Разделы админки. «Обзор» открывается по умолчанию; раздел живёт в адресе: /admin?tab=users. */
-export type AdminTab = "overview" | "analytics" | "users" | "roles" | "audit" | "notifications" | "promo" | "cinema" | "puzzles" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "processes" | "health" | "settings";
+export type AdminTab = "overview" | "analytics" | "users" | "roles" | "audit" | "notifications" | "promo" | "cinema" | "puzzles" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "processes" | "health" | "errors" | "settings";
 
 export type AdminGroup = "main" | "comms" | "content" | "games" | "system";
 
@@ -12,7 +12,7 @@ export const ADMIN_GROUPS: ReadonlyArray<{ id: AdminGroup; tabs: readonly AdminT
   { id: "comms", tabs: ["notifications", "promo"] },
   { id: "content", tabs: ["cinema", "puzzles"] },
   { id: "games", tabs: ["kingdoms", "kingdomBugs", "kingdomEconomy"] },
-  { id: "system", tabs: ["processes", "health", "audit", "settings"] },
+  { id: "system", tabs: ["processes", "health", "errors", "audit", "settings"] },
 ];
 
 export const ADMIN_TABS: AdminTab[] = ADMIN_GROUPS.flatMap((g) => [...g.tabs]);
@@ -34,6 +34,7 @@ export const ADMIN_TAB_ICONS: Record<AdminTab, LucideIcon> = {
   kingdomEconomy: Gem,
   processes: Activity,
   health: HeartPulse,
+  errors: TriangleAlert,
   settings: Settings,
 };
 
@@ -52,6 +53,7 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, Permission> = {
   kingdomEconomy: "economy.view",
   processes: "system.view",
   health: "system.view",
+  errors: "system.view",
   audit: "audit.view",
   settings: "settings.manage",
 };

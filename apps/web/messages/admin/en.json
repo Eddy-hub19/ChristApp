@@ -73,6 +73,7 @@
   "kingdomEconomy": "Kingdom economy",
   "processes": "Processes",
   "health": "Service health",
+  "errors": "Errors and logs",
   "settings": "Settings",
   "aria": "Admin navigation",
   "roles": "Roles",
@@ -421,6 +422,7 @@
     "d": "Saves accumulated quest progress"
    },
    "task-history-cleanup": {"n": "Process history cleanup", "d": "Deletes old run records"},
+   "error-log-cleanup": {"n": "Error log cleanup", "d": "Removes errors not seen for 30 days"},
    "refresh-sessions": {"n": "Session cleanup", "d": "Deletes expired and revoked sign-in sessions"}
   },
   "flock": "Flock",
@@ -433,6 +435,7 @@
   "kActive": "Active",
   "kPlayers": "Players"
  },
+ "errors": {"day": "24h", "search": "Text, location or request ID", "source": "Source", "anySource": "All sources", "sources": {"api": "API", "web": "Browser", "ws": "WebSocket", "task": "Background tasks", "game": "Game server", "save": "Saves", "db": "Database"}, "level": "Level", "anyLevel": "All levels", "period": "Period", "periods": {"h0": "All time", "h1": "Last hour", "h24": "Last 24 hours", "h168": "Last 7 days"}, "export": "Export diagnostics", "exportFailed": "Export failed.", "message": "Message", "count": "Count", "firstSeen": "First seen", "lastSeen": "Last seen", "context": "Location", "noStack": "No stack trace.", "occurrences": "Recent occurrences"},
  "health": {
   "title": "Service status",
   "updated": "Updated {time}",

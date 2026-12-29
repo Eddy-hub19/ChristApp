@@ -8,6 +8,8 @@ import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import { join } from 'path';
 import { AppModule } from './app.module';
+import { CaptureLogger, captureConsole } from './observability/capture-logger';
+import { requestContext } from './observability/request-context';
 
 /**
  * З credentials: true не можна віддавати Access-Control-Allow-Origin: * — браузер блокує
@@ -71,7 +73,9 @@ function isPrivateLanHttpOrigin(origin: string): boolean {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  captureConsole();
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: new CaptureLogger() });
+  app.use(requestContext);
   app.useWebSocketAdapter(new RestrictionIoAdapter(app, app.get(JwtService, { strict: false })));
 
   // за балансировщиком Render: req.ip - адрес клиента, а не прокси
@@ -101,6 +105,7 @@ async function bootstrap() {
       callback(null, false);
     },
     credentials: true,
+    exposedHeaders: ['X-Request-Id'],
   });
 
   app.useGlobalPipes(

@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { errorCollector } from 'src/observability/error-collector';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { backgroundTasks, TASK_HISTORY_LIMIT, type TaskRun, type TaskState, type TaskTrigger } from './background-tasks';
 
@@ -42,6 +43,7 @@ export class TaskHistoryService implements OnModuleInit, OnModuleDestroy {
 
   /** Записи по одной: не занимаем пул соединений ради статистики. */
   private save(s: TaskState, run: TaskRun) {
+    if (!run.ok) errorCollector.capture({ source: 'task', level: 'ERROR', message: `${s.id}: ${run.error ?? 'failed'}`, context: s.id });
     const data = {
       runs: s.runs, successes: s.successes, failures: s.failures, lastRunAt: date(s.lastRunAt), lastDurationMs: s.lastDurationMs,
       lastOk: s.lastOk, lastSuccessAt: date(s.lastSuccessAt), lastError: s.lastError?.slice(0, 80) ?? null, lastErrorAt: date(s.lastErrorAt),

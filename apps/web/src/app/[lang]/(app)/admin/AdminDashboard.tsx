@@ -32,6 +32,7 @@ const SECTIONS: Record<AdminTab, React.ComponentType> = {
   kingdomEconomy: Section({ loader: () => import("./sections/KingdomEconomySection") }),
   processes: Section({ loader: () => import("./sections/ProcessesSection") }),
   health: Section({ loader: () => import("./sections/HealthSection") }),
+  errors: Section({ loader: () => import("./sections/ErrorsSection") }),
   settings: Section({ loader: () => import("./sections/SettingsSection") }),
 };
 
