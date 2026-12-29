@@ -244,13 +244,30 @@ $matte: #182125;
 
 .bookHead {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 10px;
 
   h2 {
-    margin: 0;
+    margin: 0 auto 0 0;
     font-size: 17px;
   }
+}
+
+.total {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 193, 78, 0.45);
+  color: $gold;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.bookTop,
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
 }
 
 .bookList {
@@ -290,11 +307,73 @@ $matte: #182125;
 }
 
 .item {
-  margin-bottom: 4px;
-
   small {
     opacity: 0.6;
     white-space: nowrap;
+  }
+}
+
+.passed small {
+  color: #9fe08a;
+  opacity: 1;
+}
+
+// компьютер: окно крупнее, уроки в две колонки
+@media (min-width: 900px) and (min-height: 560px) {
+  .book {
+    width: min(780px, 100%);
+    max-height: min(88vh, 860px);
+    gap: 14px;
+    padding: 24px;
+    border-radius: 24px;
+  }
+
+  .bookHead h2 {
+    font-size: 24px;
+  }
+
+  .total {
+    font-size: 14px;
+  }
+
+  .bookTop,
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  // нечётная последняя карточка занимает всю строку
+  .cards > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .bookList {
+    padding-right: 6px;
+
+    h3 {
+      margin: 18px 0 9px;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+    }
+
+    section:first-child h3 {
+      margin-top: 0;
+    }
+  }
+
+  .book .toggle,
+  .book .item {
+    min-height: 54px;
+    padding: 0 18px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    font-size: 15.5px;
+  }
+
+  .book .toggle:hover,
+  .book .item:hover {
+    border-color: rgba(242, 193, 78, 0.7);
+    background: rgba(242, 193, 78, 0.12);
   }
 }
 
