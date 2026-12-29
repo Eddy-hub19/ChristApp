@@ -58,6 +58,8 @@ export type ProfileStats = {
     /** Сколько миллисекунд человек провёл на вершине арены за всё время. */
     topMs: number;
   };
+  /** «Королевство отары»: сколько королевств, самая дальняя глава и время в игре по всем. */
+  kingdom: { kingdoms: number; chapter: number; playMs: number };
 };
 
 type StatsRow = {
@@ -84,6 +86,7 @@ export function buildProfileStats(
   savedVerses: number,
   friends: number,
   memorizedVerses = 0,
+  kingdoms: readonly { chapter: number; playMs: number }[] = [],
 ): ProfileStats {
   const last =
     row.bibleLastBook && row.bibleLastChapter && row.bibleLastReadAt
@@ -116,6 +119,11 @@ export function buildProfileStats(
       eaten: f?.eaten ?? 0,
       coliseumWins: f?.coliseumWins ?? 0,
       topMs: Number(f?.topMs ?? 0),
+    },
+    kingdom: {
+      kingdoms: kingdoms.length,
+      chapter: kingdoms.reduce((max, k) => Math.max(max, k.chapter), 0),
+      playMs: kingdoms.reduce((sum, k) => sum + k.playMs, 0),
     },
   };
 }

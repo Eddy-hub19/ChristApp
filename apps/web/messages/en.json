@@ -3400,9 +3400,9 @@
   "profileStats": {
     "notes": "Notes",
     "notesHint": "Your notes on verses",
-    "settings": "Settings",
-    "settingsHint": "App, notifications, language",
-    "kingdomHint": "Build your kingdom",
+    "kingdoms": "Kingdoms",
+    "chapter": "Chapter",
+    "playTime": "Played",
     "quizNone": "Not played yet",
     "banners": "Games and cinema",
     "bannerKingdom": "Sheep Kingdom",

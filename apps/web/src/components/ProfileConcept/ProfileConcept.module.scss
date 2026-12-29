@@ -19,7 +19,6 @@
 .sand { --tone: #b9a988; }
 .violet { --tone: #9a7bff; }
 .green { --tone: #5fbf77; }
-.steel { --tone: #8aa0c0; }
 
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .tile { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 78px; padding: 10px 12px; text-align: left; }
@@ -45,24 +44,19 @@
 .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f5c451, #ffdd8a); }
 .round { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: #ffffff14; }
 
-/* карточка «Отары»: картинка, три числа и «Играть» */
-.game { --tone: #4c9ffe; display: flex; flex-direction: column; overflow: hidden; }
-.gameArt { position: relative; display: block; height: 150px; }
-.gameArt img { object-fit: cover; object-position: center; }
-.gameBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px; }
-.gameBody h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 19px; }
+/* карточки игр: название и три числа */
+.game { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.game h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 19px; }
+.game h2 svg { color: var(--tone); }
 .gameStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .gameStats span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 6px 4px; border-radius: 12px; border: 1px solid #ffffff14; background: #ffffff0d; text-align: center; }
 .gameStats b { display: flex; align-items: center; gap: 6px; font-size: 16px; white-space: nowrap; }
 .gameStats svg { flex: none; width: 17px; height: 17px; color: #f5c451; }
 .gameStats small { font-size: 12px; line-height: 1.2; opacity: 0.68; }
 
-/* широкая колонка: плитки в ряд, разделы по два, картинка «Отары» сбоку */
+/* широкая колонка: плитки в ряд, разделы по два */
 @container (min-width: 520px) {
   .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tile { gap: 10px; padding: 10px 8px; }
   .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .game { flex-direction: row; }
-  .gameArt { width: 36%; height: auto; min-height: 176px; flex: none; }
-  .gameBody { justify-content: center; }
 }

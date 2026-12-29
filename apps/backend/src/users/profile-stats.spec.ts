@@ -32,6 +32,13 @@ describe('parseBibleProgress', () => {
 });
 
 describe('buildProfileStats', () => {
+  it('sums kingdoms and takes the furthest chapter', () => {
+    const s = buildProfileStats({ bibleChaptersRead: 0, quizGames: 0, quizWins: 0, bibleLastBook: null, bibleLastChapter: null, bibleLastReadAt: null, flockProfile: null }, 0, 0, 0, 0, [
+      { chapter: 4, playMs: 1000 },
+      { chapter: 9, playMs: 500 },
+    ]);
+    expect(s.kingdom).toEqual({ kingdoms: 2, chapter: 9, playMs: 1500 });
+  });
   const base = {
     bibleChaptersRead: 24,
     quizGames: 9,

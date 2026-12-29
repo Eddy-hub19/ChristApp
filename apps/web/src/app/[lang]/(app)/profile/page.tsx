@@ -779,7 +779,7 @@ export default function ProfilePage() {
         </div>
       ) : null}
 
-      {user ? <ProfileConcept userId={user.id} onSettings={openSettingsModal} /> : null}
+      {user ? <ProfileConcept userId={user.id} /> : null}
 
       <div id="concept-verses">{user ? <ProfileCollection userId={user.id} editable /> : null}</div>
 
