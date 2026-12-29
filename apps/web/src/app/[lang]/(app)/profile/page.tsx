@@ -47,8 +47,7 @@ import ProfileCollection from "@/components/ProfileCollection/ProfileCollection"
 import FriendsSection from "@/components/Friends/FriendsSection";
 import ProfileConcept from "@/components/ProfileConcept/ProfileConcept";
 import { useTranslations } from "next-intl";
-import { Bell, Pencil } from "lucide-react";
-import AppUpdates from "@/components/AppUpdates/AppUpdates";
+import { Pencil } from "lucide-react";
 import CreatorBadge from "@/components/ProfileHero/CreatorBadge";
 import CrownedAvatar from "@/components/ProfileHero/CrownedAvatar";
 import ProfileEditSheet from "@/components/ProfileHero/ProfileEditSheet";
@@ -651,7 +650,6 @@ export default function ProfilePage() {
                 height={24}
               />
             </button>
-            <AppUpdates buttonClassName={`${styles.settingsBtn} ${styles.bell}`} icon={<Bell size={22} aria-hidden />} />
           </div>
         </div>
       </div>
@@ -812,7 +810,7 @@ export default function ProfilePage() {
         </div>
       ) : null}
 
-      {user ? <ProfileConcept userId={user.id} /> : null}
+      {user ? <ProfileConcept userId={user.id} onSettings={openSettingsModal} /> : null}
 
       <div id="concept-verses">{user ? <ProfileCollection userId={user.id} editable /> : null}</div>
 

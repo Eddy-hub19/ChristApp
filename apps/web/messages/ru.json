@@ -3398,6 +3398,13 @@
     "last": "{book} {chapter}"
   },
   "profileStats": {
+    "notes": "Заметки",
+    "notesHint": "Ваши записи к стихам",
+    "play": "Играть",
+    "settings": "Настройки",
+    "settingsHint": "Приложение, уведомления, язык",
+    "kingdomHint": "Стройте своё королевство",
+    "cinemaHint": "Смотрите вместе",
     "quizNone": "Ещё не играли",
     "banners": "Игры и кино",
     "bannerKingdom": "Королевство отары",

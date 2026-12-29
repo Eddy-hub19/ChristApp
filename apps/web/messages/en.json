@@ -3398,6 +3398,13 @@
     "last": "{book} {chapter}"
   },
   "profileStats": {
+    "notes": "Notes",
+    "notesHint": "Your notes on verses",
+    "play": "Play",
+    "settings": "Settings",
+    "settingsHint": "App, notifications, language",
+    "kingdomHint": "Build your kingdom",
+    "cinemaHint": "Watch together",
     "quizNone": "Not played yet",
     "banners": "Games and cinema",
     "bannerKingdom": "Sheep Kingdom",

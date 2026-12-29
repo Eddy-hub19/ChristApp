@@ -1,40 +1,70 @@
-.root { display: flex; flex-direction: column; gap: 10px; color: #f4f6fb; }
+.root { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; color: #f4f6fb; }
 .root a { color: inherit; text-decoration: none; }
 .root button { font: inherit; color: inherit; cursor: pointer; }
 
-.tile, .row { --tone: #8aa0c0; border: 1px solid color-mix(in srgb, var(--tone) 45%, #ffffff1f); border-radius: 18px; background: linear-gradient(25deg, color-mix(in srgb, var(--tone) 34%, transparent), transparent 60%), rgba(14, 20, 36, 0.72); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+/* матовая карточка с тонкой рамкой и свечением своего цвета из угла */
+.tile, .row, .game {
+  --tone: #8aa0c0;
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, #ffffff24);
+  border-radius: 18px;
+  background: radial-gradient(120% 140% at 0% 100%, color-mix(in srgb, var(--tone) 32%, transparent), transparent 62%), linear-gradient(180deg, #ffffff0f, #ffffff03), rgba(16, 24, 40, 0.82);
+  box-shadow: inset 0 1px 0 #ffffff14, 0 10px 24px -14px #000000b3;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
 .ruby { --tone: #e5484d; }
 .fire { --tone: #f08c2e; }
-.book { --tone: #4c9ffe; }
+.blue { --tone: #4c9ffe; }
 .gold { --tone: #e8bd58; }
+.sand { --tone: #b9a988; }
 .violet { --tone: #9a7bff; }
+.green { --tone: #5fbf77; }
+.steel { --tone: #8aa0c0; }
 
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.tile { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 8px 14px 8px 26px; text-align: left; }
-.tileIcon { display: flex; flex: none; color: var(--tone); }
+.tile { display: flex; align-items: center; justify-content: center; gap: 14px; min-height: 78px; padding: 10px 12px; text-align: left; }
+.tileIcon { display: flex; flex: none; color: var(--tone); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--tone) 55%, transparent)); }
 .tileIcon svg { width: 34px; height: 34px; }
 .tileText { display: flex; flex-direction: column; min-width: 0; }
-.tileText strong { font-size: 22px; line-height: 1.15; }
-.tileText small { font-size: 13px; opacity: 0.75; }
+.tileText strong { font-size: 24px; line-height: 1.15; }
+.tileText small { font-size: 13px; opacity: 0.7; white-space: nowrap; }
 
-.row { display: flex; align-items: center; gap: 18px; min-height: 64px; padding: 10px 16px 10px 20px; font-size: 16px; }
-.row > svg { flex: none; }
-.rowIcon { width: 32px; height: 32px; color: var(--tone); }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 76px; padding: 12px 14px 12px 18px; font-size: 16px; text-align: left; }
+.rowIcon { display: flex; flex: none; color: var(--tone); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--tone) 55%, transparent)); }
+.rowIcon svg { width: 32px; height: 32px; }
 .rowText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.rowText small { font-size: 13.5px; opacity: 0.72; }
-.bible { min-height: 92px; }
+.rowText b { line-height: 1.2; }
+.rowText small { font-size: 13px; opacity: 0.68; }
+.arrow { flex: none; opacity: 0.75; }
+.bible { min-height: 108px; }
+.bible .rowIcon { color: #f3dca4; }
 .bibleHead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
-.bibleHead em { font-style: normal; font-size: 14px; opacity: 0.8; }
-.bar { display: block; height: 8px; margin-top: 5px; border-radius: 8px; background: #ffffff2e; overflow: hidden; }
-.bar i { display: block; height: 100%; border-radius: inherit; background: #f5c451; }
+.bibleHead em { font-style: normal; font-size: 14px; font-weight: 700; opacity: 0.75; }
+.bar { display: block; height: 8px; margin-top: 7px; border-radius: 8px; background: #ffffff26; overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f5c451, #ffdd8a); }
+.round { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: #ffffff14; }
 
-.track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 18px; }
-.track::-webkit-scrollbar { display: none; }
-.slide { position: relative; flex: 0 0 100%; height: clamp(120px, 34vw, 210px); scroll-snap-align: center; }
-.slide img { object-fit: cover; object-position: center; }
+/* карточка «Отары»: картинка, три числа и «Играть» */
+.game { --tone: #4c9ffe; display: flex; flex-direction: column; overflow: hidden; }
+.gameArt { position: relative; display: block; height: 150px; }
+.gameArt img { object-fit: cover; object-position: center; }
+.gameBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.gameBody h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 19px; }
+.gameStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gameStats span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 6px 4px; border-radius: 12px; border: 1px solid #ffffff14; background: #ffffff0d; text-align: center; }
+.gameStats b { display: flex; align-items: center; gap: 6px; font-size: 16px; white-space: nowrap; }
+.gameStats svg { flex: none; width: 17px; height: 17px; color: #f5c451; }
+.gameStats small { font-size: 12px; line-height: 1.2; opacity: 0.68; }
+.root a.play { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px; border-radius: 14px; border: 1px solid #ff8a8a80; background: linear-gradient(180deg, #f0524f, #c92f35); box-shadow: 0 0 20px #e5484d66, inset 0 1px 0 #ffffff40; font-weight: 800; color: #fff; }
 
-.dots { display: flex; justify-content: center; gap: 2px; margin-top: 2px; }
-/* зона нажатия больше самой точки */
-.dots button { display: grid; place-items: center; width: 28px; height: 24px; padding: 0; border: 0; background: transparent; }
-.dots button::before { content: ""; width: 9px; height: 9px; border-radius: 9px; background: #ffffff59; transition: width 0.2s ease; }
-.dots button[aria-current="true"]::before { width: 18px; background: #fff; }
+/* широкая колонка: плитки в ряд, разделы по два, картинка «Отары» сбоку */
+@container (min-width: 520px) {
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tile { gap: 10px; padding: 10px 8px; }
+  .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game { flex-direction: row; }
+  .gameArt { width: 36%; height: auto; min-height: 176px; flex: none; }
+  .gameBody { justify-content: center; }
+  .root a.play { align-self: flex-end; }
+}
