@@ -2712,6 +2712,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               <span className={`${styles.partnerDot} ${hud.partnerOnline ? styles.partnerDotOn : ""}`} aria-hidden />
             </button>
           ) : null}
+          {(tester && testState.tester) || testMode ? (
+            <button type="button" className={styles.hudBtn} onClick={openBug} data-label={t("bugs.button")} aria-label={t("bugs.button")}>
+              <Bug size={17} aria-hidden />
+            </button>
+          ) : null}
         </div>
 
         <div className={styles.midCol} data-kg-zoom>
@@ -2910,11 +2915,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           {training ? null : <button type="button" data-tut="book" className={styles.hudBtn} onClick={openChapters} data-label={t("hud.short.book")} aria-label={t("chapters.open")}>
             <BookOpen size={17} />
           </button>}
-          {(tester && testState.tester) || testMode ? (
-            <button type="button" className={styles.hudBtn} onClick={openBug} data-label={t("bugs.button")} aria-label={t("bugs.button")}>
-              <Bug size={17} aria-hidden />
-            </button>
-          ) : null}
         </div>
       </div>
       {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm && !film ? <TutorialPanel api={tut} lang={lang} into={feed} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
