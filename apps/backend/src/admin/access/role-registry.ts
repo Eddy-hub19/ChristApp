@@ -16,6 +16,11 @@ class RoleRegistry {
     else this.roles.delete(userId);
   }
 
+  /** Все сотрудники (id). */
+  staff(): string[] {
+    return [...this.roles.keys()];
+  }
+
   roleOf(userId: string | undefined | null): AdminRole | null {
     return (userId && this.roles.get(userId)) || null;
   }

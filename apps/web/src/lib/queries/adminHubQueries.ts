@@ -160,3 +160,11 @@ export type GamesBethlehem = { total: number; hidden: number; participants: numb
 export type FlagAudience = "all" | "none" | "admins" | "testers" | "users" | "percent";
 export type AdminFlag = { key: string; audience: FlagAudience; percent: number; value: number | null; message: Record<string, string> | null; updatedAt: string | null; userIds: string[] };
 export type AdminFlags = { flags: AdminFlag[]; users: { id: string; username: string }[] };
+
+export type BroadcastAudience = "all" | "admins" | "testers" | "premium" | "active" | "users";
+export type BroadcastRow = {
+  id: string; title: string; body: string; url: string; audience: BroadcastAudience; selected: number; push: boolean; bannerHours: number;
+  status: "scheduled" | "sending" | "sent" | "canceled" | "failed"; scheduledAt: string; sentAt: string | null; author?: string;
+  users: number; devices: number; sent: number; failed: number; removed: number; error: string | null;
+};
+export type BroadcastPreview = { enabled: boolean; devices: number; users: number; audienceUsers: number };

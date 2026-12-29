@@ -21,6 +21,8 @@ import { TaskHistoryService } from './task-history.service';
 import { RestrictionsService } from './restrictions.service';
 import { ErrorEventsService } from './error-events.service';
 import { FlagsService } from './flags.service';
+import { BroadcastsService } from './broadcasts.service';
+import { AdminBroadcastsController } from './broadcasts.controller';
 import { AdminFlagsController, AppStatusController } from './flags.controller';
 import { AdminGamesService } from './games/games.service';
 import { AdminGamesController } from './games/games.controller';
@@ -47,7 +49,7 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     WatchPartyModule,
     AnnouncementsModule,
   ],
-  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomEconomyController, AdminErrorsController, ClientErrorsController, InfraController, AdminGamesController, AdminFlagsController, AppStatusController],
+  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomEconomyController, AdminErrorsController, ClientErrorsController, InfraController, AdminGamesController, AdminFlagsController, AppStatusController, AdminBroadcastsController],
   providers: [
     ServerMetricsService,
     DbLatencyService,
@@ -58,6 +60,7 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     RestrictionsService,
     ErrorEventsService,
     FlagsService,
+    BroadcastsService,
     AdminGamesService,
     ActivityDaysService,
     InfraService,

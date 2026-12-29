@@ -1334,3 +1334,30 @@ model FeatureFlag {
   updatedById String
   updatedAt   DateTime @updatedAt
 }
+
+/// Рассылка из админ-панели: сразу или по расписанию. `requestId` не даёт отправить одно и то же дважды.
+model Broadcast {
+  id          String    @id @default(uuid())
+  requestId   String    @unique @db.VarChar(64)
+  title       String    @db.VarChar(80)
+  body        String    @db.VarChar(300)
+  url         String    @db.VarChar(200)
+  audience    String    @db.VarChar(12)
+  userIds     String[]  @default([])
+  push        Boolean
+  bannerHours Int       @default(0)
+  status      String    @db.VarChar(10)
+  scheduledAt DateTime
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+  createdById String
+  users       Int       @default(0)
+  devices     Int       @default(0)
+  sent        Int       @default(0)
+  failed      Int       @default(0)
+  removed     Int       @default(0)
+  error       String?   @db.VarChar(200)
+
+  @@index([status, scheduledAt])
+  @@index([createdAt])
+}

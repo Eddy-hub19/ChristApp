@@ -252,22 +252,16 @@
   "activity": "Activity"
  },
  "notif": {
+  "audience": "Audience", "aud": {"all": "Everyone", "admins": "Staff", "testers": "Testers", "premium": "Premium", "active": "Seen in the last 7 days", "users": "Selected people"}, "users": "Usernames or ids, comma separated", "channels": "Channels", "push": "Push notification", "banner": "In-app banner", "bannerHours": "Banner, hours", "bannerAll": "The banner is only available for “Everyone”", "schedule": "Send later", "scheduleHint": "Leave empty to send now", "reach": "Push reaches {users} people, {devices} devices (audience: {total})", "test": "Send a test push to me", "testResult": "Sent to your devices: {sent} of {devices}", "plan": "Schedule", "confirmNow": "Send “{title}”? Push recipients: {users}. This cannot be undone.", "confirmLater": "Schedule “{title}” for {when}?", "cancel": "Cancel", "cancelConfirm": "Cancel the scheduled message “{title}”?", "status": {"scheduled": "Scheduled", "sending": "Sending", "sent": "Sent", "canceled": "Canceled", "failed": "Failed"}, "stats": "Delivered {sent}, failed {failed}, subscriptions removed {removed}", "colWhen": "When", "colText": "Notification", "colAud": "Audience", "colStatus": "Status", "empty": "Nothing has been sent yet", "noOpens": "Only delivery results are shown: opens and clicks are not tracked.", "errors": {"push_broadcast_disabled": "Mass push is disabled on the server (PUSH_ADMIN_BROADCAST)", "push_not_configured": "Push is not configured on the server", "users_not_found": "Users not found", "invalid_schedule": "Invalid send time", "invalid_url": "The link must be an in-app path such as /chat", "interrupted": "Interrupted by a server restart", "other": "Could not complete"},
   "title": "Notifications",
-  "compose": "New push notification",
+  "compose": "New notification",
   "t": "Title",
   "b": "Text",
   "url": "Link inside the app",
-  "recipients": "Recipients",
-  "allDevices": "All subscribed devices: {count}",
   "preview": "Preview",
-  "send": "Send to everyone",
-  "confirm": "Send this notification to {count} devices? It cannot be recalled.",
+  "send": "Send",
   "sending": "Sending…",
-  "result": "Sent: {sent}, failed: {failed}",
-  "cooldown": "A broadcast was sent recently. Wait a minute before the next one.",
   "history": "Broadcast history",
-  "historyNote": "From the admin audit log: time and result code. Recipient counts are shown only right after sending.",
-  "noHistory": "No broadcasts yet",
   "more": "Announcements and “What's new”"
  },
  "promo": {
@@ -401,6 +395,7 @@
   "took": "{ms} ms",
   "empty": "No background processes",
   "task": {
+   "broadcasts": {"n": "Scheduled messages", "d": "Sends notifications whose time has come"},
    "radio-sync": {
     "n": "Radio sync",
     "d": "Removes tracks deleted from storage from the air"
