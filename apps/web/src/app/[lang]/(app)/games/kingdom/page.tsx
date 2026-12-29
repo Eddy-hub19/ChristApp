@@ -1,22 +1,19 @@
 import type { Metadata } from "next";
-import { getTranslations } from "next-intl/server";
+import { shareMetadata } from "@/lib/share/metadata";
 import KingdomRoute from "./KingdomRoute";
 
-type PageProps = { params: Promise<{ lang: string }> };
+type PageProps = { params: Promise<{ lang: string }>; searchParams: Promise<{ room?: string }> };
 
-/** Превью ссылки-приглашения в мессенджерах: название и описание (картинка - общая картинка «Отары»). */
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { lang } = await params;
-  const t = await getTranslations({ locale: lang, namespace: "kingdom.og" });
-  const title = t("title");
-  const description = t("description");
-  const image = { url: "/og/flock.png", width: 1200, height: 630, alt: title };
-  return {
-    title,
-    description,
-    openGraph: { type: "website", siteName: "ChristApp", title, description, images: [image] },
-    twitter: { card: "summary_large_image", title, description, images: [image.url] },
-  };
+/**
+ * Приглашение в королевство: название и участники видны только вошедшим, поэтому карточка общая.
+ * Код есть только в og:url (это сама открытая ссылка): в тексты и адрес картинки он не попадает.
+ */
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
+  const [{ lang }, { room }] = await Promise.all([params, searchParams]);
+  const code = room?.trim().toUpperCase();
+  return code && /^[A-Z2-9]{6}$/.test(code)
+    ? shareMetadata(lang, { kind: "kingdom-invite" }, `/games/kingdom?room=${code}`)
+    : shareMetadata(lang, { kind: "kingdom" }, "/games/kingdom");
 }
 
 export default function KingdomPage() {

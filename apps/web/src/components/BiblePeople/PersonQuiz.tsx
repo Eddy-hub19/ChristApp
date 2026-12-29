@@ -6,6 +6,8 @@ import { Link } from "@/i18n/navigation";
 import { refHref, refLabel } from "@/content/biblePeople/refs";
 import type { PeopleLang, Person } from "@/content/biblePeople/types";
 import { PASS_SHARE } from "./progress";
+import ShareButton from "@/components/ShareButton/ShareButton";
+import { sharePaths } from "@/lib/share/links";
 import s from "./BiblePeople.module.scss";
 
 /** Варианты перемешиваются, чтобы положение верного ответа нельзя было запомнить. */
@@ -18,10 +20,19 @@ function shuffled(n: number) {
   return order;
 }
 
-type Props = { person: Person; best?: number; onFinish: (score: number, total: number) => void; refSuffix: string };
+type Props = {
+  person: Person;
+  best?: number;
+  onFinish: (score: number, total: number) => void;
+  refSuffix: string;
+  /** Кем поделиться после теста. */
+  shareId: string;
+  shareName: string;
+};
 
-export default function PersonQuiz({ person, best, onFinish, refSuffix }: Props) {
+export default function PersonQuiz({ person, best, onFinish, refSuffix, shareId, shareName }: Props) {
   const t = useTranslations("biblePeople");
+  const tShare = useTranslations("share.button");
   const lang = useLocale() as PeopleLang;
   const { data, text } = person;
   const total = data.quiz.length;
@@ -50,6 +61,7 @@ export default function PersonQuiz({ person, best, onFinish, refSuffix }: Props)
               {t("quiz.result", { score, total })}
             </p>
             <p>{score / total >= PASS_SHARE ? t("quiz.passed") : t("quiz.again")}</p>
+            <ShareButton path={sharePaths.personResult(shareId, score)} title={shareName} label={tShare("share")} />
           </>
         ) : (
           <p>{best === undefined ? t("quiz.intro", { total }) : t("quiz.best", { score: best, total })}</p>

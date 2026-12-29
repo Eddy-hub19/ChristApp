@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { OG_IMAGE } from "@/seo/global.seo";
+import { shareMetadata } from "@/lib/share/metadata";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import Landing from "@/components/Landing/Landing";
 import { publicAlternates, siteOrigin } from "@/lib/siteOrigin";
@@ -13,6 +13,7 @@ export async function generateMetadata({
   const t = await getTranslations({ locale: lang, namespace: "site.meta" });
   const title = t("homeTitle");
   const description = t("homeDescription");
+  const share = await shareMetadata(lang, { kind: "home" }, "/welcome");
   return {
     title: { absolute: title },
     description,
@@ -23,9 +24,9 @@ export async function generateMetadata({
       title,
       description,
       url: `/${lang}/welcome`,
-      images: [OG_IMAGE],
+      images: share.openGraph!.images,
     },
-    twitter: { card: "summary_large_image", title, description, images: [OG_IMAGE.url] },
+    twitter: { card: "summary_large_image", title, description, images: share.twitter!.images },
   };
 }
 

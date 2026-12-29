@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { OG_IMAGE } from "@/seo/global.seo";
+import { shareMetadata } from "@/lib/share/metadata";
 import { setRequestLocale } from "next-intl/server";
 import LegalPage from "@/components/LegalPage/LegalPage";
 import { privacyPolicy } from "@/content/legal";
@@ -12,6 +12,7 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { lang } = await params;
   const title = `${privacyPolicy.title} — Christ App`;
+  const share = await shareMetadata(lang, { kind: "privacy" }, "/privacy");
   return {
     title: { absolute: title },
     description: privacyPolicy.description,
@@ -22,9 +23,9 @@ export async function generateMetadata({
       title,
       description: privacyPolicy.description,
       url: `/${lang}/privacy`,
-      images: [OG_IMAGE],
+      images: share.openGraph!.images,
     },
-    twitter: { card: "summary_large_image", images: [OG_IMAGE.url] },
+    twitter: { card: "summary_large_image", images: share.twitter!.images },
   };
 }
 

@@ -7290,5 +7290,169 @@
     "closedText": "We have closed it for a while. Everything you saved is still there.",
     "retry": "Check again",
     "home": "Go to chats"
+  },
+  "share": {
+    "cards": {
+      "home": {
+        "kicker": "Community",
+        "title": "Christ App",
+        "description": "Bible, chat, Christ Radio, movie nights and games in one app."
+      },
+      "register": {
+        "kicker": "Sign up",
+        "title": "Join Christ App",
+        "description": "Create an account: Bible, chat and games with your friends."
+      },
+      "privacy": {
+        "kicker": "Legal",
+        "title": "Privacy Policy",
+        "description": "How Christ App handles your data."
+      },
+      "terms": {
+        "kicker": "Legal",
+        "title": "Terms of Service",
+        "description": "The rules for using Christ App."
+      },
+      "bible": {
+        "kicker": "Bible",
+        "title": "Read the Bible",
+        "description": "A comfortable reader with translations, bookmarks, notes and commentary."
+      },
+      "bible-study": {
+        "kicker": "Bible",
+        "title": "Study Scripture",
+        "description": "Verse memorising, games, quiz and Bible people."
+      },
+      "bible-people": {
+        "kicker": "Bible",
+        "title": "Bible people",
+        "description": "Life stories, timelines, lessons and quizzes linked to Scripture."
+      },
+      "bible-random": {
+        "kicker": "Open Scripture",
+        "title": "Which chapter will you get?",
+        "description": "Spin the wheel and open a random Bible chapter."
+      },
+      "bible-memorize": {
+        "kicker": "Bible",
+        "title": "Memorise verses",
+        "description": "Cards and repetition help Scripture stay with you."
+      },
+      "bible-games": {
+        "kicker": "Bible",
+        "title": "Bible games",
+        "description": "Learn Scripture while you play."
+      },
+      "chat": {
+        "kicker": "Messenger",
+        "title": "Chat on Christ App",
+        "description": "Direct and community chat for Christians."
+      },
+      "chat-room": {
+        "kicker": "Messenger",
+        "title": "Chat invitation",
+        "description": "Open Christ App to join the conversation. Messages are visible to members only."
+      },
+      "profile": {
+        "kicker": "Profile",
+        "title": "A profile on Christ App",
+        "description": "Sign in to Christ App to view this profile."
+      },
+      "cinema": {
+        "kicker": "Cinema",
+        "title": "Watch together",
+        "description": "A shared hall: the film, the chat and your friends."
+      },
+      "cinema-room": {
+        "kicker": "Cinema",
+        "title": "Watch hall",
+        "description": "Sign in to Christ App to enter the hall."
+      },
+      "cinema-invite": {
+        "kicker": "Cinema",
+        "title": "Watch party invitation",
+        "description": "You are invited to a watch hall. Open the link to join."
+      },
+      "movies": {
+        "kicker": "Movies",
+        "title": "Find a movie",
+        "description": "Search for a film and watch it on Christ App."
+      },
+      "music": {
+        "kicker": "Music",
+        "title": "Christ Radio and music",
+        "description": "Christian radio and your playlists."
+      },
+      "games": {
+        "kicker": "Games",
+        "title": "Christ App games",
+        "description": "Flock, Kingdom, quiz and puzzles with friends."
+      },
+      "game-doodle": {
+        "kicker": "Games",
+        "title": "Doodle",
+        "description": "Jump higher and compete with friends."
+      },
+      "game-puzzle": {
+        "kicker": "Games",
+        "title": "Puzzles",
+        "description": "Solve pictures alone or together."
+      },
+      "game-guess": {
+        "kicker": "Games",
+        "title": "Guess the character",
+        "description": "Which Bible hero is it?"
+      },
+      "game-quiz": {
+        "kicker": "Games",
+        "title": "Bible quiz",
+        "description": "Check how well you know Scripture."
+      },
+      "flock": {
+        "kicker": "Flock",
+        "title": "Jump into Flock",
+        "description": "Eat grass, grow and do not get eaten."
+      },
+      "kingdom": {
+        "kicker": "Sheep Kingdom",
+        "title": "Build your kingdom",
+        "description": "Farming, building and a story, solo or with a friend."
+      },
+      "kingdom-invite": {
+        "kicker": "Sheep Kingdom",
+        "title": "You are invited to a kingdom",
+        "description": "Open the link and become the second ruler."
+      },
+      "bethlehem": {
+        "kicker": "Bethlehem",
+        "title": "The road to Bethlehem",
+        "description": "Christmas days and gifts on Christ App."
+      }
+    },
+    "bible": {
+      "kicker": "Bible",
+      "bookDescription": "The book of {book}: {count} chapters.",
+      "verseDescription": "{address}: open the verse on Christ App.",
+      "chapterDescription": "{address}: open the chapter on Christ App.",
+      "randomTitle": "I got {address}"
+    },
+    "people": {
+      "description": "Life story, timeline, lessons and a quiz.",
+      "result": "{score} of {total} in the quiz",
+      "resultDescription": "How many can you get? Take the Bible person quiz.",
+      "quizKicker": "Knowledge check"
+    },
+    "movie": {
+      "kicker": "Movie"
+    },
+    "flock": {
+      "arenaTitle": "Flock: arena {arena}"
+    },
+    "button": {
+      "share": "Share",
+      "link": "Share a link",
+      "copied": "Link copied",
+      "failed": "Could not share"
+    }
   }
 }

@@ -9,6 +9,9 @@ import { TmdbError, getMovieDetails } from "@/lib/server/tmdb";
 import { tmdbImageUrl } from "@/lib/tmdb/image";
 import { tmdbLanguage } from "@/lib/tmdb/locale";
 import type { TmdbMovieDetails } from "@/lib/tmdb/types";
+import { shareMetadata } from "@/lib/share/metadata";
+import ShareButton from "@/components/ShareButton/ShareButton";
+import { sharePaths } from "@/lib/share/links";
 import styles from "@/components/Movies/Movies.module.scss";
 
 interface PageProps {
@@ -32,14 +35,7 @@ async function loadMovie(id: number, lang: string): Promise<TmdbMovieDetails> {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { lang, id } = await params;
-  const movieId = parseMovieId(id);
-  if (movieId === null) return {};
-  try {
-    const movie = await getMovieDetails(movieId, tmdbLanguage(lang));
-    return { title: movie.title, description: movie.overview || undefined };
-  } catch {
-    return {};
-  }
+  return shareMetadata(lang, { kind: "movie", key: id }, `/movie/${encodeURIComponent(id)}`);
 }
 
 export default async function MoviePage({ params }: PageProps) {
@@ -66,6 +62,7 @@ export default async function MoviePage({ params }: PageProps) {
           <h1 className={styles.movieTitle}>
             {movie.title} {year && <span className={styles.cardYear}>({year})</span>}
           </h1>
+          <ShareButton path={sharePaths.movie(movie.id)} title={movie.title} label={(await getTranslations("share.button"))("share")} />
           {movie.tagline && <p className={styles.tagline}>{movie.tagline}</p>}
           <ul className={styles.meta}>
             {movie.vote_count > 0 && (

@@ -10,8 +10,15 @@ const KEY_LOCAL = "christapp:post-login-path:local";
 const LOCAL_TTL_MS = 30 * 60_000;
 
 /** Приймаємо лише наші внутрішні шляхи, щоб сюди не можна було підсунути зовнішній redirect. */
+const ALLOWED = [
+  /^\/cinema\/join\/[A-Za-z0-9_-]+$/,
+  /^\/games\/flock(\?arena=\d{1,9})?$/,
+  /^\/games\/kingdom(\?room=[A-Z2-9]{6})?$/,
+  /^\/games\?play=(doodle|puzzle|guess|quiz)$/,
+];
+
 function isAllowedPath(path: string) {
-  return /^\/cinema\/join\/[A-Za-z0-9_-]+$/.test(path) || /^\/games\/flock(\?arena=\d{1,9})?$/.test(path);
+  return ALLOWED.some((re) => re.test(path));
 }
 
 export function rememberPostLoginPath(path: string) {

@@ -197,6 +197,9 @@ const fluriAliases: Record<string, string> = {
 };
 
 const nextConfig: NextConfig = {
+  // Metadata всегда в <head>: не все краулеры предпросмотра (например, TelegramBot) входят в список Next,
+  // а без этого им достаётся потоковая выдача с тегами в конце <body>.
+  htmlLimitedBots: /.*/,
   ...(process.env.NEXT_OUTPUT === "standalone"
     ? { output: "standalone" as const }
     : {}),
