@@ -23,8 +23,6 @@ export const PUBLIC_USER_PROFILE_SELECT = {
   lastSeenAt: true,
   isActive: true,
   bio: true,
-  isVip: true,
-  isCreator: true,
 } as const;
 
 export interface PublicUser {

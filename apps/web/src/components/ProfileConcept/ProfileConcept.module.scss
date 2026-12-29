@@ -1,40 +1,54 @@
-.root { display: flex; flex-direction: column; gap: 10px; color: #f4f6fb; }
+.root { display: flex; flex-direction: column; gap: 9px; color: #f4f6fb; container-type: inline-size; }
 .root a { color: inherit; text-decoration: none; }
-.root button { font: inherit; color: inherit; cursor: pointer; }
+.root button { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 
-.tile, .row { --tone: #8aa0c0; border: 1px solid color-mix(in srgb, var(--tone) 45%, #ffffff1f); border-radius: 18px; background: linear-gradient(25deg, color-mix(in srgb, var(--tone) 34%, transparent), transparent 60%), rgba(14, 20, 36, 0.72); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.tile, .bible, .nav, .game { --tone: #8aa0c0; border: 1px solid #ffffff26; border-radius: 16px; background: linear-gradient(20deg, color-mix(in srgb, var(--tone) 26%, transparent), transparent 55%), rgba(12, 18, 32, 0.62); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 .ruby { --tone: #e5484d; }
 .fire { --tone: #f08c2e; }
 .book { --tone: #4c9ffe; }
 .gold { --tone: #e8bd58; }
 .violet { --tone: #9a7bff; }
 
-.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.tile { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 8px 14px 8px 26px; text-align: left; }
-.tileIcon { display: flex; flex: none; color: var(--tone); }
-.tileIcon svg { width: 34px; height: 34px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.tile { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 6px; }
+.tileIcon { display: flex; color: var(--tone); }
+.tileIcon svg { width: 22px; height: 22px; }
 .tileText { display: flex; flex-direction: column; min-width: 0; }
-.tileText strong { font-size: 22px; line-height: 1.15; }
-.tileText small { font-size: 13px; opacity: 0.75; }
+.tileText strong { font-size: 18px; line-height: 1.1; }
+.tileText small { font-size: 12px; opacity: 0.7; }
 
-.row { display: flex; align-items: center; gap: 18px; min-height: 64px; padding: 10px 16px 10px 20px; font-size: 16px; }
-.row > svg { flex: none; }
-.rowIcon { width: 32px; height: 32px; color: var(--tone); }
-.rowText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.rowText small { font-size: 13.5px; opacity: 0.72; }
-.bible { min-height: 92px; }
-.bibleHead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
-.bibleHead em { font-style: normal; font-size: 14px; opacity: 0.8; }
-.bar { display: block; height: 8px; margin-top: 5px; border-radius: 8px; background: #ffffff2e; overflow: hidden; }
-.bar i { display: block; height: 100%; border-radius: inherit; background: #f5c451; }
+.bible { display: flex; align-items: center; gap: 14px; padding: 10px 14px; font-size: 14px; }
+.bible > svg:first-child { width: 28px; height: 28px; flex: none; color: #f0d49a; }
+.bibleBody { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.bibleBody small { opacity: 0.7; }
+.bibleHead { display: flex; justify-content: space-between; gap: 10px; }
+.bibleHead em { font-style: normal; font-size: 13px; opacity: 0.75; }
+.bar { display: block; height: 6px; margin-top: 4px; border-radius: 6px; background: #ffffff26; overflow: hidden; }
+.bar i { display: block; height: 100%; background: #f5c451; }
 
-.track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; border-radius: 18px; }
-.track::-webkit-scrollbar { display: none; }
-.slide { position: relative; flex: 0 0 100%; height: clamp(120px, 34vw, 210px); scroll-snap-align: center; }
-.slide img { object-fit: cover; object-position: center; }
+.row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.nav { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 8px 10px; font-size: 13.5px; }
+.nav > svg:first-child { width: 24px; height: 24px; }
+.nav > svg { flex: none; }
+.nav > svg:first-child { color: var(--tone); }
+.navText { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.navText small { opacity: 0.65; }
+.premium { border-color: #e8bd5899; }
 
-.dots { display: flex; justify-content: center; gap: 2px; margin-top: 2px; }
-/* зона нажатия больше самой точки */
-.dots button { display: grid; place-items: center; width: 28px; height: 24px; padding: 0; border: 0; background: transparent; }
-.dots button::before { content: ""; width: 9px; height: 9px; border-radius: 9px; background: #ffffff59; transition: width 0.2s ease; }
-.dots button[aria-current="true"]::before { width: 18px; background: #fff; }
+.game { display: flex; overflow: hidden; }
+.art { flex: none; width: 28%; height: 104px; align-self: stretch; object-fit: cover; object-position: center bottom; }
+.gameBody { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 7px; padding: 9px 12px; }
+.gameBody h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; }
+.gameRow { display: flex; flex-wrap: wrap; gap: 7px; align-items: stretch; }
+.stat { flex: 1; min-width: 90px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px 6px; border-radius: 10px; font-size: 13px; border: 1px solid #ffffff1a; background: #ffffff0d; }
+.stat b { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.stat svg { color: #f0c860; }
+.stat small { opacity: 0.65; font-size: 11px; }
+
+@container (max-width: 560px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .row3, .row2 { grid-template-columns: 1fr; }
+  .game { flex-direction: column; }
+  .art { width: 100%; height: 100px; }
+}

@@ -1306,51 +1306,13 @@ html[data-theme="dark"] .profile {
 :global(html) .profile.concept {
   padding-inline: max(4px, calc((100% - 780px) / 2));
   background: transparent;
-  gap: 12px;
 
   .header .profileHeaderBar { padding-top: 12px; }
-  .header .settingsBtn { border-radius: 50%; flex: none; }
-  .header .bell { position: relative; }
-  .userInfo { flex-direction: row; align-items: flex-start; justify-content: flex-start; gap: 12px; padding: 6px 0 0; background: transparent; border: 0; }
-  .avatarColumn { display: flex; flex-direction: column; align-items: center; flex: none; width: 104px; }
-  .userInfo .avatarButton { flex: none; width: 96px; height: 96px; }
-  /* Плашка серии наезжает на нижний край аватара. */
-  .userInfo .streakUnder { margin-top: -12px; z-index: 1; }
-  .userInfo .streakUnder p { right: auto; left: 0; }
-  .userInfo .info { align-items: flex-start; text-align: left; padding-right: 0; }
-  .userInfo .username { font-size: 26px; line-height: 1.15; padding-right: 52px; }
-  .userInfo .userHandle { padding-right: 52px; }
-  .userInfo .userHandle { font-size: 15px; }
-  .userInfo .userBio { font-size: 15px; }
-
-  /* Карандаш в углу, чтобы не отнимать ширину у плашки и описания. */
-  .editBtn {
-    position: absolute;
-    top: 6px;
-    right: 0;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border: 1px solid var(--line-soft);
-    border-radius: 14px;
-    background: var(--surface-elevated);
-    color: var(--foreground);
-    cursor: pointer;
-  }
-
-  .onlinePill {
-    align-self: flex-start;
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    margin: 0;
-    padding: 6px 16px;
-    border: 1px solid var(--line-soft);
-    border-radius: 999px;
-    background: var(--surface-elevated);
-    font-size: 14px;
-
-    i { width: 10px; height: 10px; border-radius: 50%; background: #41d67a; }
-  }
+  .userInfo { flex-direction: row; justify-content: flex-start; gap: 18px; padding: 4px 0 6px; background: transparent; border: 0; }
+  .userInfo .avatarButton { flex: none; width: 88px; height: 88px; }
+  .userInfo .info { align-items: flex-start; text-align: left; }
+  /* Значок серии по центру под аватаром (44px = половина его ширины), чтобы не наезжать на текст справа. */
+  .userInfo .streakCorner { top: auto; bottom: 2px; left: 44px; right: auto; translate: -50% 0; }
+  /* Подсказка значка открывается вправо: у левого края экрана ей больше некуда. */
+  .userInfo .streakCorner p { right: auto; left: 0; }
 }

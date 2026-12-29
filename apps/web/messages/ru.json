@@ -794,9 +794,6 @@
     "showLess": "Свернуть"
   },
   "profile": {
-    "creatorBadge": "Создатель Christ App",
-    "editProfile": "Редактировать профиль",
-    "online": "Онлайн",
     "supportTitle": "Поддержка",
     "supportText": "Вопросы, баги или идеи — пишите в Telegram",
     "iconCredits": {
@@ -3398,11 +3395,6 @@
     "last": "{book} {chapter}"
   },
   "profileStats": {
-    "quizNone": "Ещё не играли",
-    "banners": "Игры и кино",
-    "bannerKingdom": "Королевство отары",
-    "bannerCinema": "Киношка",
-    "slide": "Баннер {n}",
     "title": "Статистика",
     "streak": "Дней подряд",
     "chapters": "Глав",

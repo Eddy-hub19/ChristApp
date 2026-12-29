@@ -13,7 +13,7 @@ import styles from "./AppUpdates.module.scss";
  * Значок «Обновления» в шапке списка чатов (рядом с админкой): список всего, что сделано, одной строкой на пункт, новое сверху.
  * Точка на значке - пока есть записи, которые пользователь ещё не открывал. Новая запись = дописать её в APP_WHATS_NEW.
  */
-export default function AppUpdates({ buttonClassName, icon }: { buttonClassName: string; icon?: React.ReactNode }) {
+export default function AppUpdates({ buttonClassName }: { buttonClassName: string }) {
   const locale = useLocale();
   const lang: AppWhatsNewLang = locale === "ru" || locale === "en" ? locale : "ua";
   const text = APP_WHATS_NEW_TEXT[lang];
@@ -50,7 +50,7 @@ export default function AppUpdates({ buttonClassName, icon }: { buttonClassName:
   return (
     <>
       <button type="button" className={buttonClassName} onClick={openSheet} aria-label={text.open} title={text.open} aria-haspopup="dialog">
-        {icon ?? <Gift size={19} strokeWidth={2.1} aria-hidden />}
+        <Gift size={19} strokeWidth={2.1} aria-hidden />
         {unread ? <span className={styles.dot} aria-hidden /> : null}
       </button>
       {open && typeof document !== "undefined"

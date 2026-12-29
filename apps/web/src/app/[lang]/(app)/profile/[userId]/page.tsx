@@ -12,8 +12,6 @@ import { getHttpApiBase } from "@/lib/apiBase";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import { getInitials } from "@/lib/utils";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
-import CreatorBadge from "@/components/ProfileHero/CreatorBadge";
-import CrownedAvatar from "@/components/ProfileHero/CrownedAvatar";
 import ProfileStats from "@/components/ProfileStats/ProfileStats";
 import ProfileCollection from "@/components/ProfileCollection/ProfileCollection";
 import GiftRubyButton from "@/components/RubyGift/GiftRubyButton";
@@ -30,8 +28,6 @@ type PublicProfile = {
   avatarUrl: string | null;
   bio: string | null;
   createdAt: string;
-  isVip?: boolean;
-  isCreator?: boolean;
   /** Только если вы друзья (иначе сервер отдаёт null). */
   lastSeenAt?: string | null;
 };
@@ -84,23 +80,20 @@ export default function UserProfilePage({ params }: { params: Promise<{ userId: 
       {isLoading ? null : data ? (
         <>
           <div className={styles.card}>
-            <CrownedAvatar vip={Boolean(data.isVip)} label="VIP">
-              <AvatarWithFallback
-                src={resolvePublicAvatarUrl(data.avatarUrl)}
-                initials={getInitials(name)}
-                colorSeed={data.id}
-                width={96}
-                height={96}
-                imageClassName={styles.avatar}
-                fallbackClassName={styles.avatarFallback}
-                fallbackTag="span"
-                fallbackTint="always"
-              />
-            </CrownedAvatar>
+            <AvatarWithFallback
+              src={resolvePublicAvatarUrl(data.avatarUrl)}
+              initials={getInitials(name)}
+              colorSeed={data.id}
+              width={96}
+              height={96}
+              imageClassName={styles.avatar}
+              fallbackClassName={styles.avatarFallback}
+              fallbackTag="span"
+              fallbackTint="always"
+            />
             <div className={styles.info}>
               <span className={styles.name}>{name}</span>
               <span className={styles.handle}>@{data.username}</span>
-              {data.isCreator ? <CreatorBadge /> : null}
               {status ? (
                 <span className={`${friendStyles.status} ${isOnline(data.id) ? friendStyles.statusOn : ""}`}>{status}</span>
               ) : null}

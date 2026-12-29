@@ -47,11 +47,6 @@ import ProfileCollection from "@/components/ProfileCollection/ProfileCollection"
 import FriendsSection from "@/components/Friends/FriendsSection";
 import ProfileConcept from "@/components/ProfileConcept/ProfileConcept";
 import { useTranslations } from "next-intl";
-import { Bell, Pencil } from "lucide-react";
-import AppUpdates from "@/components/AppUpdates/AppUpdates";
-import CreatorBadge from "@/components/ProfileHero/CreatorBadge";
-import CrownedAvatar from "@/components/ProfileHero/CrownedAvatar";
-import ProfileEditSheet from "@/components/ProfileHero/ProfileEditSheet";
 import BubbleStyleSettings, { BubbleStyleRow } from "@/components/BubbleStyleSettings/BubbleStyleSettings";
 import { ProfileEditRow, SnowRow } from "@/components/ChatPrefs/ChatPrefsRows";
 import { canUseBubbleStyles } from "@/lib/bubbleStyles";
@@ -115,7 +110,6 @@ export default function ProfilePage() {
   const [nickEdit, setNickEdit] = useState("");
   const [handleEdit, setHandleEdit] = useState("");
   const [showProfileEdit, setShowProfileEdit] = useState(false);
-  const [quickEdit, setQuickEdit] = useState(false);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
   const [avatarCacheBust, setAvatarCacheBust] = useState(0);
   const [dayStreak, setDayStreak] = useState(0);
@@ -329,16 +323,6 @@ export default function ProfilePage() {
 
   const closeProfileEdit = () => {
     setShowProfileEdit(false);
-    setQuickEdit(false);
-  };
-
-  /** Карандаш в профиле: форма открывается с тем, что сейчас сохранено. */
-  const openQuickEdit = () => {
-    if (!user) return;
-    setNickEdit(user.nickname ?? user.username);
-    setHandleEdit(user.username);
-    setBioEdit(user.bio?.trim() ? user.bio : "");
-    setQuickEdit(true);
   };
 
   type SaveProfileVars = {
@@ -579,7 +563,6 @@ export default function ProfilePage() {
     const existingBio = (user.bio ?? "").trim();
     const sameBio = nextBio === existingBio;
     if (sameNick && sameHandle && sameTheme && sameBio) {
-      setQuickEdit(false);
       return;
     }
 
@@ -651,7 +634,6 @@ export default function ProfilePage() {
                 height={24}
               />
             </button>
-            <AppUpdates buttonClassName={`${styles.settingsBtn} ${styles.bell}`} icon={<Bell size={22} aria-hidden />} />
           </div>
         </div>
       </div>
@@ -666,59 +648,40 @@ export default function ProfilePage() {
           tabIndex={-1}
           onChange={(event) => void handleAvatarFile(event)}
         />
-        <div className={styles.avatarColumn}>
-          <CrownedAvatar vip={Boolean(user?.isVip)} label="VIP">
-            <button
-              type="button"
-              className={styles.avatarButton}
-              onClick={() => avatarFileRef.current?.click()}
-              disabled={isAvatarUploading}
-              aria-label={avatarPhotoSrc ? t("avatarChange") : t("avatarUpload")}
-            >
-              <AvatarWithFallback
-                src={avatarPhotoSrc ?? undefined}
-                initials={initials}
-                colorSeed={user?.id ?? "profile"}
-                width={128}
-                height={128}
-                imageClassName={styles.avatarImage}
-                fallbackClassName={styles.avatarInitials}
-                fallbackTag="span"
-                fallbackTint="always"
-              />
-            </button>
-          </CrownedAvatar>
-          <StreakBadge className={styles.streakUnder} streak={hydrated ? dayStreak : 0} countedToday={hydrated && streakCountedToday} />
-        </div>
-        <div className={styles.info}>
-          <span className={styles.username}>{user?.nickname ?? user?.username}</span>
-          <span className={styles.userHandle}>@{user?.username}</span>
-          {user?.isCreator ? <CreatorBadge /> : null}
-          {user?.bio?.trim() ? <p className={styles.userBio}>{user.bio.trim()}</p> : null}
-        </div>
-        <button type="button" className={styles.editBtn} onClick={openQuickEdit} aria-label={t("editProfile")} title={t("editProfile")}>
-          <Pencil size={19} aria-hidden />
+        <button
+          type="button"
+          className={styles.avatarButton}
+          onClick={() => avatarFileRef.current?.click()}
+          disabled={isAvatarUploading}
+          aria-label={avatarPhotoSrc ? t("avatarChange") : t("avatarUpload")}
+        >
+          <AvatarWithFallback
+            src={avatarPhotoSrc ?? undefined}
+            initials={initials}
+            colorSeed={user?.id ?? "profile"}
+            width={128}
+            height={128}
+            imageClassName={styles.avatarImage}
+            fallbackClassName={styles.avatarInitials}
+            fallbackTag="span"
+            fallbackTint="always"
+          />
         </button>
-      </div>
-
-      <p className={styles.onlinePill}>
-        <i aria-hidden />
-        {t("online")}
-      </p>
-
-      {quickEdit ? (
-        <ProfileEditSheet
-          nick={nickEdit}
-          handle={handleEdit}
-          bio={bioEdit}
-          saving={profileSaving}
-          onNick={setNickEdit}
-          onHandle={setHandleEdit}
-          onBio={setBioEdit}
-          onSave={handleSaveProfile}
-          onClose={() => setQuickEdit(false)}
+        <div className={styles.info}>
+          <span className={styles.username}>
+            {user?.nickname ?? user?.username}
+          </span>
+          <span className={styles.userHandle}>@{user?.username}</span>
+          {user?.bio?.trim() ? (
+            <p className={styles.userBio}>{user.bio.trim()}</p>
+          ) : null}
+        </div>
+        <StreakBadge
+          className={styles.streakCorner}
+          streak={hydrated ? dayStreak : 0}
+          countedToday={hydrated && streakCountedToday}
         />
-      ) : null}
+      </div>
 
       {showProfileEdit ? (
         <div className={styles.profileEdit} id="profile-edit">
@@ -812,7 +775,7 @@ export default function ProfilePage() {
         </div>
       ) : null}
 
-      {user ? <ProfileConcept userId={user.id} /> : null}
+      {user ? <ProfileConcept userId={user.id} onSettings={openSettingsModal} /> : null}
 
       <div id="concept-verses">{user ? <ProfileCollection userId={user.id} editable /> : null}</div>
 

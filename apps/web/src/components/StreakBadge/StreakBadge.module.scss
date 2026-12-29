@@ -6,17 +6,16 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 36px;
-  padding: 0 14px 0 8px;
-  border: 1.5px solid transparent;
+  gap: 4px;
+  height: 38px;
+  padding: 0 12px 0 7px;
+  border: 1px solid transparent;
   border-radius: 999px;
   font: inherit;
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 
@@ -27,80 +26,51 @@
 }
 
 .active {
-  color: #fff;
-  background: linear-gradient(180deg, #4a2410, #2a140c);
-  border-color: #ff9a2e;
-  box-shadow: 0 0 14px rgba(255, 128, 30, 0.55);
+  color: var(--foreground);
+  background: color-mix(in srgb, #ff8a1f 16%, transparent);
+  border-color: color-mix(in srgb, #ff8a1f 45%, transparent);
 
   .flame {
-    filter: drop-shadow(0 0 5px rgba(255, 140, 30, 0.9));
-  }
-
-  .outer,
-  .middle,
-  .core {
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-  }
-
-  .outer {
-    animation: flicker 1.7s ease-in-out infinite;
-  }
-
-  .middle {
-    animation: flicker 1.25s ease-in-out -0.4s infinite;
-  }
-
-  .core {
-    animation: flicker 0.9s ease-in-out -0.2s infinite;
+    filter: drop-shadow(0 0 6px rgba(255, 120, 20, 0.75));
   }
 }
 
 .idle {
-  color: #c9ced8;
-  background: #232837;
-  border-color: #4a5164;
+  color: var(--text-muted);
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  border-color: color-mix(in srgb, var(--line-soft) 70%, transparent);
+
+  .flame {
+    opacity: 0.85;
+  }
 }
 
-/* Крупнее стандартной строки: огонь чуть выступает над плашкой. */
 .flame {
   flex: none;
-  margin-top: -8px;
-  overflow: visible;
+  transform-origin: 50% 90%;
 }
 
-@keyframes flicker {
-  0%,
-  100% {
-    transform: scale(1) skewX(0deg);
-  }
-  30% {
-    transform: scale(0.96, 1.07) skewX(-3deg);
-  }
-  65% {
-    transform: scale(1.03, 0.95) skewX(3deg);
-  }
+/* Одна мягкая анимация при первом показе за сессию. */
+.flameIntro {
+  animation: flame-intro 1.1s ease-out 1;
 }
 
-/* Один мягкий «вспых» при первом показе за сессию. */
-.intro {
-  animation: flare 1.1s ease-out 1;
-}
-
-@keyframes flare {
+@keyframes flame-intro {
   0% {
-    box-shadow: 0 0 0 rgba(255, 128, 30, 0);
+    transform: scale(0.7);
+    opacity: 0.4;
   }
   55% {
-    box-shadow: 0 0 28px rgba(255, 160, 40, 0.95);
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .active .outer,
-  .active .middle,
-  .active .core,
-  .intro {
+  .flameIntro {
     animation: none;
   }
 }
