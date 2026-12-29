@@ -53,6 +53,7 @@ export const INTRO_UI = {
   skip: L("Пропустить вступление", "Пропустити вступ", "Skip intro"),
   next: L("Далее", "Далі", "Next"),
   start: L("Начать урок", "Почати урок", "Start the lesson"),
+  play: L("Играть", "Грати", "Play"),
   close: L("Закрыть", "Закрити", "Close"),
   watch: L("Смотреть вступление", "Дивитися вступ", "Watch the intro"),
   label: L("Вступление", "Вступ", "Introduction"),

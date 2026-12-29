@@ -14,7 +14,7 @@ import s from "./intro.module.scss";
 const BUTTON_MS = 2000;
 
 /** Вступление перед «Главой 0»: анимированная сцена поверх игры, подписи и показ управления. */
-export default function IntroCinematic({ lang, skin, touch, replay = false, onDone }: { lang: Lang; skin: number; touch: boolean; replay?: boolean; onDone: () => void }) {
+export default function IntroCinematic({ lang, skin, touch, finish, onDone }: { lang: Lang; skin: number; touch: boolean; finish: "lesson" | "play" | "close"; onDone: () => void }) {
   const [index, setIndex] = useState(0);
   const [lit, setLit] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -105,7 +105,7 @@ export default function IntroCinematic({ lang, skin, touch, replay = false, onDo
               ))}
             </div>
             <button type="button" autoFocus className={s.primary} onClick={last ? onDone : next}>
-              {last ? (replay ? INTRO_UI.close[lang] : INTRO_UI.start[lang]) : INTRO_UI.next[lang]}
+              {last ? (finish === "lesson" ? INTRO_UI.start : finish === "play" ? INTRO_UI.play : INTRO_UI.close)[lang] : INTRO_UI.next[lang]}
             </button>
           </footer>
         </section>
