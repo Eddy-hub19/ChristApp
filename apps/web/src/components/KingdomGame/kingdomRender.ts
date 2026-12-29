@@ -1,5 +1,5 @@
 import { ShipCamera } from "./kingdomShipCamera";
-import { birdPos, drawBird, drawEagle, drawFeathers, drawWolfWool, eaglePos } from "./kingdomBirds";
+import { birdPos, drawBird, drawEagle, drawFeathers, drawLoot, eaglePos } from "./kingdomBirds";
 import { ACT, MUSIC, SWING, SWING_SIT, dancePose, drawCarpet, drawInstrument, drawSwing, drawWear, swingOffset } from "./kingdomFun";
 import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
@@ -1882,6 +1882,8 @@ export class KingdomRenderer {
       const sy = (Math.cos(facing) + Math.sin(facing)) * ISO_Y;
       this.petAt[p.slot] = { X, Y, r: SHEEP_R * z, moving: p.moving, dir: sx / (Math.hypot(sx, sy) || 1), mast };
     }
+    // в когтях и в падении тень остаётся на земле и растёт, чем ближе овечка к ней
+    if (p.air) this.shadowAt(X, ground, r * (1.25 - 0.75 * Math.min(1, lift / 48)));
     if ((!lift || deck) && (!seated || sitCamp)) {
       // в воздухе тень остаётся на земле: чуть меньше и бледнее
       if (air > 0) this.shadowAt(X, ground, r * (1 - 0.22 * (air / (26 * z))));
@@ -2152,10 +2154,11 @@ export class KingdomRenderer {
   }
 
   private birdsPass(world: KingdomWorld, now: number) {
-    for (const [id, d] of world.wool) {
+    for (const [id, d] of world.loot) {
       const { X, Y } = this.scr(d.x, d.y);
       if (X < -40 || X > this.W + 40 || Y < -40 || Y > this.H + 60) continue;
-      drawWolfWool(this.ctx, id, X, Y, this.zoom, now);
+      const ic = this.assets?.icons[d.code];
+      drawLoot(this.ctx, id, d.code === "W" || !ic ? null : ic.cv, X, Y, this.zoom, now);
     }
     for (const f of world.feathers.values()) {
       const { X, Y } = this.scr(f.x, f.y);

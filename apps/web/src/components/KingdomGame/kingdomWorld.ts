@@ -1,5 +1,5 @@
 import { isleGoal } from "./kingdomIsleGoal";
-import { BIRD_FALL_MS, BIRD_LIFE_MS, EAGLE_CARRY, eaglePos, type EagleView, FEATHER_LIFE_MS, FEATHER_PICK_MS, type BirdView, type FeatherView } from "./kingdomBirds";
+import { BIRD_FALL_MS, BIRD_LIFE_MS, EAGLE_CARRY, EAGLE_DIVE, eaglePos, type EagleView, FEATHER_LIFE_MS, FEATHER_PICK_MS, type BirdView, type FeatherView } from "./kingdomBirds";
 import { STORM_REACH, STORM_SPOTS } from "./kingdomStorm";
 import { type WeatherRow } from "./kingdomWeather";
 import { MS } from "./campaign/block2";
@@ -397,8 +397,8 @@ export interface WelcomeMsg {
   tq?: number;
   guardianFx?: (string | number)[][];
   armory?: [number, number, number];
-  /** Клочья волчьей шерсти на земле: [id, x, y]. */
-  wool?: number[][];
+  /** Что лежит на земле: [id, x, y, код]. */
+  loot?: [number, number, number, string][];
   /** VIP-крылья: статус, надеты ли, остаток полёта и перезарядки (мс). */
   wings?: { vip: boolean; on: boolean; fly: number; cd: number };
   code: string;
@@ -1030,7 +1030,7 @@ export class KingdomWorld {
   birds = new Map<number, BirdView>();
   eagle: EagleView | null = null;
   feathers = new Map<number, FeatherView>();
-  wool = new Map<number, { x: number; y: number }>();
+  loot = new Map<number, { x: number; y: number; code: string }>();
   /** Автодобыча: сервер подтверждает через строку игрока; локальное значение главнее секунду после переключения. */
   autoAt = -1e9;
   cart?: CartView;
@@ -1675,7 +1675,7 @@ export class KingdomWorld {
     this.setCarpet(w.fun?.carpet, now);
     this.carpetReadyAt = now + (w.fun?.cd[this.you] ?? 0);
     this.armory = w.armory ? [w.armory[0] | 0, w.armory[1] | 0, w.armory[2] | 0] : [0, 0, 0];
-    this.wool = new Map((w.wool ?? []).map(([id, x, y]) => [id, { x, y }]));
+    this.loot = new Map((w.loot ?? []).map(([id, x, y, code]) => [id, { x, y, code }]));
   }
 
   private setStats(a: number[]) {
@@ -3407,6 +3407,8 @@ export class KingdomWorld {
         const was = this.eagle?.id === id ? this.eagle : null;
         this.eagle = { id, st, x, y, vx, vy, born: now, lamb: lamb > 0 };
         if (!was) this.onNote?.({ kind: "eagle" });
+        // крик: при появлении и перед самым ударом, чтобы успеть отойти или поднять щит
+        if (!was || st === EAGLE_DIVE) this.onSfx?.("eagle");
         const r = st === EAGLE_CARRY ? this.residents.find((q) => q.id === lamb) : undefined;
         if (r) {
           r.st = RES_TAKEN;
@@ -3418,10 +3420,10 @@ export class KingdomWorld {
         break;
       }
       case "Wd":
-        this.wool.set(e[1] as number, { x: e[2] as number, y: e[3] as number });
+        this.loot.set(e[1] as number, { x: e[2] as number, y: e[3] as number, code: String(e[4]) });
         break;
       case "Wt":
-        this.wool.delete(e[1] as number);
+        this.loot.delete(e[1] as number);
         if (e[2] === this.you) this.onSfx?.("fruit");
         break;
       case "Pt":

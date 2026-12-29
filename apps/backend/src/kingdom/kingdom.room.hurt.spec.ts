@@ -138,12 +138,12 @@ describe('волчья шерсть и доспех', () => {
     b.x = b.y = 100;
     kill(r, 700, 1200);
     kill(r, 900, 1200, 'cursed');
-    expect((r.welcome('a') as { wool: number[][] }).wool).toHaveLength(1);
+    expect((r.welcome('a') as { loot: unknown[][] }).loot).toHaveLength(1);
     a.x = 700;
     a.y = 1206;
     run(DT);
     expect(a.carry).toEqual(['W']);
-    expect((r.welcome('a') as { wool: number[][] }).wool).toHaveLength(0);
+    expect((r.welcome('a') as { loot: unknown[][] }).loot).toHaveLength(0);
   });
 
   it('с вожака падает несколько клочьев; полный рюкзак оставляет их на земле', () => {
@@ -152,7 +152,7 @@ describe('волчья шерсть и доспех', () => {
     a.carry = Array(r.capacity()).fill('w');
     kill(r, a.x, a.y, 'alpha');
     run(DT);
-    expect((r as any).wool).toHaveLength(3);
+    expect((r as any).loot).toHaveLength(3);
     expect(a.carry).not.toContain('W');
   });
 

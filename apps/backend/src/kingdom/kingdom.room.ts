@@ -290,6 +290,8 @@ export interface Player {
   /** Игрок падает из когтей: когда коснётся земли и разобьётся ли. */
   fallAt?: number;
   fallDies?: boolean;
+  /** До этого времени орёл эту овечку не выбирает. */
+  eagleSafeAt?: number;
   gatherAt: number;
   deliverAt: number;
   attackAt: number;
@@ -1119,9 +1121,9 @@ export class KingdomRoom {
   arrows: Arrow[] = [];
   private nextArrowId = 1;
   readonly birds = new Flocks();
-  /** Клочья шерсти на земле (не сохраняются: живут минуту). */
-  private wool: { id: number; x: number; y: number; born: number }[] = [];
-  private nextWoolId = 1;
+  /** Что лежит на земле (шерсть с волков, высыпавшийся груз): не сохраняется, живёт минуту. */
+  private loot: { id: number; x: number; y: number; born: number; code: string }[] = [];
+  private nextLootId = 1;
   eagle: Eagle | null = null;
   private eagleAt = 0;
   private nextEagleId = 1;
@@ -2406,7 +2408,7 @@ export class KingdomRoom {
     for (const b of this.birds.step(T, this.players.filter((p) => p.online), isNightHour(this.hour()))) this.emit('Pt', b.id, b.x, b.y, b.vx, b.vy);
     this.stepArrows(dt, T);
     this.stepFeathers(T);
-    this.stepWool(T);
+    this.stepLoot(T);
     this.stepEagle(dt, T);
     this.stepFishing(T);
     this.stepFoxes(dt, T);
@@ -4001,29 +4003,44 @@ export class KingdomRoom {
     if (w.kind !== 'cursed') this.dropWool(w);
   }
 
+  private dropLoot(code: string, x: number, y: number) {
+    if (this.loot.length >= WOLF_WOOL.max) this.emit('Wt', this.loot.shift()!.id, -1);
+    const d = { id: this.nextLootId++, x: Math.round(x), y: Math.round(y), born: this.time, code };
+    this.loot.push(d);
+    this.emit('Wd', d.id, d.x, d.y, code);
+  }
+
   private dropWool(w: Wolf) {
     const n = w.boss || w.kind === 'alpha' ? WOLF_WOOL.perBoss : WOLF_WOOL.perWolf;
     for (let i = 0; i < n; i++) {
       const [x, y] = moveWithin(this.walk, w.x, w.y, w.x + (i - (n - 1) / 2) * 22, w.y + 6);
-      if (this.wool.length >= WOLF_WOOL.max) this.emit('Wt', this.wool.shift()!.id, -1);
-      const d = { id: this.nextWoolId++, x: Math.round(x), y: Math.round(y), born: this.time };
-      this.wool.push(d);
-      this.emit('Wd', d.id, d.x, d.y);
+      this.dropLoot(WOLF_WOOL.code, x, y);
     }
   }
 
-  private stepWool(T: number) {
-    if (!this.wool.length) return;
-    this.wool = this.wool.filter((d) => {
+  private stepLoot(T: number) {
+    if (!this.loot.length) return;
+    this.loot = this.loot.filter((d) => {
       if (T - d.born >= WOLF_WOOL.dropMs) return false;
-      const p = this.players.find((q) => q.online && !q.deadUntil && !q.boat && q.carry.length < this.capacity() && Math.hypot(q.x - d.x, q.y - d.y) <= WOLF_WOOL.pickRadius);
+      const p = this.players.find((q) => q.online && !q.deadUntil && !this.airborne(q) && !q.boat && q.carry.length < this.capacity() && Math.hypot(q.x - d.x, q.y - d.y) <= WOLF_WOOL.pickRadius);
       if (!p) return true;
-      p.carry.push(WOLF_WOOL.code);
+      p.carry.push(d.code);
       this.dirty = true;
       this.posDirty = true;
       this.emit('Wt', d.id, this.slotIndex(p));
       return false;
     });
+  }
+
+  /** Часть груза высыпается кольцом вокруг овечки: дальше радиуса подбора, за ней надо пройти. */
+  private spill(p: Player, share: number) {
+    const n = Math.min(WOLF_WOOL.max, Math.ceil(p.carry.length * share));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const far = WOLF_WOOL.pickRadius + 18 + (i % 3) * 14;
+      const [x, y] = moveWithin(this.walk, p.x, p.y, p.x + Math.cos(a) * far, p.y + Math.sin(a) * far);
+      this.dropLoot(p.carry.pop()!, x, y);
+    }
   }
 
   /** Щит блокирует удар, пришедший из сектора перед волком. */
@@ -4457,9 +4474,14 @@ export class KingdomRoom {
     return !!p.held || !!p.fallAt;
   }
 
+  /** Возле построенного замка орёл не нападает ни на кого. */
+  private castleGuards(x: number, y: number): boolean {
+    return this.built(CASTLE_SITE) && Math.hypot(x - SITES[CASTLE_SITE].x, y - SITES[CASTLE_SITE].y) <= EAGLE.castleSafe;
+  }
+
   /** Может ли орёл пикировать на овечку игрока: под открытым небом и на своих ногах. */
   private catchable(p: Player): boolean {
-    return p.online && !p.deadUntil && !this.airborne(p) && !p.boat && !p.deck && p.flyUntil <= 0 && !this.riding(p) && interiorAt(p.x, p.y) < 0;
+    return p.online && !p.deadUntil && !this.airborne(p) && !p.boat && !p.deck && p.flyUntil <= 0 && !this.riding(p) && interiorAt(p.x, p.y) < 0 && !this.castleGuards(p.x, p.y);
   }
 
   /** Новый вылет: малыш на улице или овечка игрока, примерно поровну; если одной из целей нет - берём другую. */
@@ -4467,10 +4489,10 @@ export class KingdomRoom {
     let target = 0;
     if (this.canGrab(T)) {
       this.refreshShown(T);
-      const kids = this.shown.filter((r, i) => r.kid && !this.shownIn[i] && this.grabbable(r, T, this.shown));
+      const kids = this.shown.filter((r, i) => r.kid && !this.shownIn[i] && this.grabbable(r, T, this.shown) && !this.castleGuards(this.shownX[i], this.shownY[i]));
       if (kids.length) target = kids[Math.floor(this.rand() * kids.length)].id;
     }
-    const prey = this.players.filter((q) => this.catchable(q));
+    const prey = this.players.filter((q) => this.catchable(q) && T >= (q.eagleSafeAt ?? 0));
     if (prey.length && (!target || this.rand() >= 0.5)) target = -1 - this.slotIndex(prey[Math.floor(this.rand() * prey.length)]);
     if (!target) return;
     const e: Eagle = { id: this.nextEagleId++, st: EAGLE_IN, x: 0, y: 0, vx: 0, vy: 0, until: 0, hp: EAGLE.hp, target };
@@ -4479,6 +4501,7 @@ export class KingdomRoom {
     const m = this.toMountain(at.x, at.y);
     e.x = at.x + m.x * EAGLE.from;
     e.y = at.y + m.y * EAGLE.from;
+    if (target < 0) this.players[-1 - target].eagleSafeAt = T + EAGLE.playerCooldownMs;
     this.eagle = e;
     this.eagleState(e, EAGLE_IN, (EAGLE.from / EAGLE.inSpeed) * 1000, -m.x * EAGLE.inSpeed, -m.y * EAGLE.inSpeed);
   }
@@ -4517,7 +4540,7 @@ export class KingdomRoom {
       this.eagleState(e, EAGLE_DIVE, EAGLE.diveMs);
     } else if (e.st === EAGLE_DIVE) {
       const at = this.eagleTarget(e, T);
-      if (!at || Math.hypot(at.x - e.x, at.y - e.y) > EAGLE.grabRange) return away();
+      if (!at || this.castleGuards(at.x, at.y) || Math.hypot(at.x - e.x, at.y - e.y) > EAGLE.grabRange) return away();
       if (e.target < 0) {
         const p = this.players[-1 - e.target];
         // поднятый щит спасает: орёл только бьёт по нему
@@ -4567,7 +4590,7 @@ export class KingdomRoom {
     this.emit('Ep', this.slotIndex(p), 2, EAGLE.fallMs);
   }
 
-  /** Удар о землю: щит и броня от него не спасают. Отбитый у орла приземляется целым. */
+  /** Удар о землю: щит и доспех от него не спасают. Отбитый у орла приземляется целым. */
   private hitGround(p: Player, T: number) {
     p.fallAt = 0;
     this.emit('Ep', this.slotIndex(p), 0, 0);
@@ -4576,9 +4599,13 @@ export class KingdomRoom {
       this.pullIn(p);
       return;
     }
-    p.hp = 0;
+    this.pullIn(p);
+    p.hp = Math.max(0, p.hp - Math.ceil(KINGDOM.player.maxHp * EAGLE.fallShare));
     p.hurtAt = T;
-    this.die(p, T);
+    p.regenAt = T + KINGDOM.player.regenCalmMs;
+    p.invulnUntil = T + KINGDOM.player.invulnMs;
+    this.spill(p, EAGLE.spillShare);
+    if (p.hp === 0) this.die(p, T);
   }
 
   private die(p: Player, T: number) {
@@ -10779,7 +10806,7 @@ export class KingdomRoom {
       cap: this.capacity(),
       store: { ...this.store },
       armory: [this.armory.b, this.armory.s, this.armory.n],
-      wool: this.wool.map((d) => [d.id, d.x, d.y]),
+      loot: this.loot.map((d) => [d.id, d.x, d.y, d.code]),
       apoth: this.apothRow(),
       gold: this.goldRows(),
       mo: this.mineOpen ? 1 : 0,

@@ -1,4 +1,4 @@
-import { KINGDOM, GEAR_BOW, GEAR_SHIELD } from './kingdom.config';
+import { KINGDOM, GEAR_BOW, GEAR_SHIELD, SITES } from './kingdom.config';
 import { EAGLE, EAGLE_CARRY, EAGLE_LEAVE } from './kingdom.birds';
 import { KingdomRoom } from './kingdom.room';
 
@@ -37,8 +37,49 @@ function until(r: KingdomRoom, done: () => boolean) {
 }
 
 describe('орёл и овечка игрока', () => {
-  it('поднимает, роняет, овечка разбивается и оживает без груза', () => {
+  it('поднимает и роняет: минус половина здоровья, половина груза на земле', () => {
     const { r, p } = setup();
+    p.carry = ['w', 'w', 's', 's'];
+    until(r, () => !!p.held);
+    until(r, () => !p.held && !p.fallAt);
+    expect(p.deadUntil).toBe(0);
+    expect(p.hp).toBe(KINGDOM.player.maxHp / 2);
+    expect(p.carry).toHaveLength(2);
+    const loot = (r as any).loot as { x: number; y: number; code: string }[];
+    expect(loot).toHaveLength(2);
+    // подойти и подобрать
+    for (const d of [...loot]) {
+      p.x = d.x;
+      p.y = d.y;
+      r.step(DT);
+    }
+    expect([...p.carry].sort()).toEqual(['s', 's', 'w', 'w']);
+  });
+
+  it('после нападения ту же овечку какое-то время не трогает', () => {
+    const { r, p } = setup();
+    until(r, () => !!p.held);
+    until(r, () => !r.eagle);
+    (r as any).eagleAt = 1;
+    run(r, 500);
+    expect(r.eagle).toBeNull();
+    p.eagleSafeAt = 0;
+    (r as any).eagleAt = 1;
+    run(r, 500);
+    expect(r.eagle?.target).toBe(-1);
+  });
+
+  it('возле построенного замка не нападает', () => {
+    const { r, p } = setup();
+    r.sites[9].built = true;
+    Object.assign(p, { x: SITES[9].x, y: SITES[9].y + 150 });
+    run(r, 500);
+    expect(r.eagle).toBeNull();
+  });
+
+  it('раненая овечка от удара погибает и оживает без груза', () => {
+    const { r, p } = setup();
+    p.hp = 4;
     until(r, () => !!p.held);
     expect(r.eagle?.st).toBe(EAGLE_CARRY);
     const from = { x: p.x, y: p.y };
