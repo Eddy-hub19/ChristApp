@@ -1432,6 +1432,10 @@
     }
   },
   "chatShared": {
+    "report": "Report",
+    "reportConfirm": "Report this message?",
+    "reportDone": "Report sent",
+    "reportFailed": "Could not send",
     "reactionSearch": "Search reactions",
     "reactionNoResults": "Nothing found",
     "reactionMore": "All reactions",

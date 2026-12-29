@@ -192,3 +192,8 @@ html:root[data-design="v2"] [data-dm-winter] [data-msg-bubble][data-bubble-invit
 html[data-design="v2"] [data-dm-winter] [data-bubble-invite] [data-msg-deco] {
   display: none;
 }
+
+/* Гирлянды выключены в админ-панели. */
+html[data-garland="off"][data-design="v2"] [data-dm-winter] [data-dm-header]::before {
+  display: none;
+}

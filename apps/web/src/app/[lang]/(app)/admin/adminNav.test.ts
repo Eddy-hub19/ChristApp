@@ -4,7 +4,7 @@ import { ADMIN_GROUPS, ADMIN_TABS, adminTabHref, groupOfTab, parseAdminTab } fro
 describe("adminNav", () => {
   it("группы покрывают все разделы без повторов", () => {
     expect(new Set(ADMIN_TABS).size).toBe(ADMIN_TABS.length);
-    expect(ADMIN_GROUPS.map((g) => g.id)).toEqual(["main", "comms", "content", "games", "system"]);
+    expect(ADMIN_GROUPS.map((g) => g.id)).toEqual(["main", "people", "app", "games", "infra", "system"]);
     expect(ADMIN_TABS).toContain("flock");
   });
   it("разбирает адрес и старые значения", () => {

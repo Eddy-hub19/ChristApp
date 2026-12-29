@@ -22,6 +22,7 @@ import styles from "@/components/MessageBubble/MessageBubble.module.scss";
 import { BUBBLE_STYLES_WITH_CHARACTER, DEFAULT_BUBBLE_STYLE, type BubbleStyleId } from "@/lib/bubbleStyles";
 import sharedStyles from "@/components/ChatShared/ChatShared.module.scss";
 import MessageActionMenu from "@/components/ChatShared/MessageActionMenu";
+import { reportMessage } from "@/lib/reportMessage";
 import ReactionPills from "@/components/ChatShared/ReactionPills";
 import ReplyQuote from "@/components/ChatShared/ReplyQuote";
 import { CHAT_REACTIONS, HEART_REACTION } from "@/components/ChatShared/chatReactions";
@@ -68,6 +69,8 @@ type MessageBubbleProps = {
   onPlayGameInvite?: (game: PairGameId) => void;
   onReply?: (message: Message) => void;
   onDelete?: (message: Message) => void;
+  /** Чужое сообщение можно отправить модераторам (общий чат). */
+  reportable?: boolean;
   onEdit?: (message: Message) => void;
   /** Закрепить / открепить сообщение (меню); `pin` - нужное состояние. Нет обработчика - пункта нет. */
   onTogglePin?: (message: Message, pin: boolean) => void;
@@ -366,6 +369,7 @@ function MessageBubble({
   senderNameMode = "inline",
   bubbleStyle = DEFAULT_BUBBLE_STYLE,
   bubbleGroupStart = false,
+  reportable = false,
 }: MessageBubbleProps) {
   const tShared = useTranslations("chatShared");
   const tChat = useTranslations("chat");
@@ -980,6 +984,7 @@ function MessageBubble({
       }
       isPinned={isPinned}
       onDelete={canDeleteThisMessage ? handleDeleteClick : undefined}
+      onReport={reportable && !isOwnMessage && !message.deliveryStatus ? () => reportMessage(message.id) : undefined}
       onClose={closeMenu}
     />
   ) : null;

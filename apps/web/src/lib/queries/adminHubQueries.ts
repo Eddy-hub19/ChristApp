@@ -168,3 +168,28 @@ export type BroadcastRow = {
   users: number; devices: number; sent: number; failed: number; removed: number; error: string | null;
 };
 export type BroadcastPreview = { enabled: boolean; devices: number; users: number; audienceUsers: number };
+
+type HubPerson = { id: string; username: string; nickname: string | null; avatarUrl: string | null };
+export type AdminReport = { id: string; messageId: string; content: string; status: "open" | "dismissed" | "deleted"; createdAt: string; author: HubPerson | null; reporter: string | null };
+export type PublicMessage = { id: string; type: string; content: string | null; createdAt: string; sender: HubPerson };
+export type MessengerStats = {
+  rooms: { direct: number; groups: number; personal: number };
+  messages: number;
+  byType30d: { type: string; count: number }[];
+  files: { count: number; sized: number; bytes: number };
+  perDay: { day: string; count: number }[];
+  senders: { d7: number; d30: number };
+  openReports: number;
+};
+export type AdminPremium = {
+  total: number; page: number; pageSize: number;
+  items: (HubPerson & { lastSeenAt: string | null })[];
+  history: { id: string; createdAt: string; actor: string; target: string; granted: boolean; reason: string | null }[];
+};
+export type AdminLedger = {
+  total: number; page: number; pageSize: number;
+  items: { id: string; createdAt: string; delta: number; balanceAfter: number; reason: string; note: string | null; byAdmin: boolean; user: HubPerson }[];
+  summary: { reason: string; sum: number; count: number }[];
+};
+export type AdminRadioTrack = { id: string; title: string; artist: string; durationSec: number; listens?: number; likes?: number };
+export type AdminBibleStats = { books: { bookId: string; reads: number }[]; days: { day: string; reads: number }[] };

@@ -25,6 +25,23 @@ class FlagRegistry {
   private flags = new Map<string, FlagState>();
   private testers = new Set<string>();
 
+  private decorState = { snow: true, garland: true };
+
+  setDecor(raw: string | null | undefined) {
+    let v: { snow?: unknown; garland?: unknown } = {};
+    try {
+      v = JSON.parse(raw ?? '{}') as typeof v;
+    } catch {
+      /* битое значение: всё включено */
+    }
+    this.decorState = { snow: v.snow !== false, garland: v.garland !== false };
+  }
+
+  /** Сезонное оформление приложения (снег, гирлянды). */
+  decor() {
+    return this.decorState;
+  }
+
   replace(flags: FlagState[], testers: Iterable<string>) {
     this.flags = new Map(flags.map((f) => [f.key, f]));
     this.testers = new Set(testers);

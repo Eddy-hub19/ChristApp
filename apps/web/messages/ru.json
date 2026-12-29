@@ -1432,6 +1432,10 @@
     }
   },
   "chatShared": {
+    "report": "Пожаловаться",
+    "reportConfirm": "Точно пожаловаться?",
+    "reportDone": "Жалоба отправлена",
+    "reportFailed": "Не получилось отправить",
     "reactionSearch": "Поиск реакции",
     "reactionNoResults": "Ничего не найдено",
     "reactionMore": "Все реакции",

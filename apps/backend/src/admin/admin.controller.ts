@@ -51,6 +51,8 @@ import { PUBLIC_USER_SELECT } from 'src/common/public-user';
 
 /** Пауза между рассылками «всем»: защита от двойного нажатия и случайного повтора. */
 const BROADCAST_COOLDOWN_MS = 60_000;
+/** Одинаковое начисление подряд - почти всегда двойное нажатие или повтор запроса. */
+const SAME_GRANT_MS = 5_000;
 /** Пауза между объявлениями: защита от двойного нажатия. */
 const ANNOUNCEMENT_COOLDOWN_MS = 5_000;
 
@@ -78,6 +80,13 @@ export class AdminController {
   ) {}
 
   private lastBroadcastAt = 0;
+  private readonly recentGrants = new Map<string, number>();
+
+  private assertNotRepeated(key: string, now = Date.now()) {
+    for (const [k, at] of this.recentGrants) if (now - at >= SAME_GRANT_MS) this.recentGrants.delete(k);
+    if (this.recentGrants.has(key)) throw new HttpException('duplicate_operation', HttpStatus.CONFLICT);
+    this.recentGrants.set(key, now);
+  }
   /** Не чаще 3 ручных запусков одной задачи в минуту. */
   private readonly taskRuns = new RateLimiter(3, 60_000);
   private lastAnnouncementAt = 0;
@@ -244,6 +253,7 @@ export class AdminController {
     const amount = typeof body?.amount === 'number' ? body.amount : NaN;
     const reason = typeof body?.reason === 'string' ? body.reason : '';
     auditDetails(req, { action: 'economy.rubies', targetType: 'user', targetId: id, after: { delta: body?.amount }, reason: reason.trim().slice(0, 300) });
+    this.assertNotRepeated(`rubies:${actor.id}:${id}:${amount}:${reason}`);
     const result = await this.flockRubies.adminAdjust(actor.id, id, amount, reason);
     auditDetails(req, { after: { delta: amount, ...(result as object) } });
     return result;
@@ -262,6 +272,7 @@ export class AdminController {
     const amount = typeof body?.amount === 'number' ? body.amount : NaN;
     const reason = typeof body?.reason === 'string' ? body.reason : '';
     auditDetails(req, { action: 'economy.emeralds', targetType: 'user', targetId: id, after: { delta: body?.amount }, reason: reason.trim().slice(0, 300) });
+    this.assertNotRepeated(`emeralds:${actor.id}:${id}:${amount}:${reason}`);
     const result = await this.flockRubies.adminAdjustEmeralds(actor.id, id, amount, reason);
     auditDetails(req, { after: { delta: amount, ...(result as object) } });
     return result;
@@ -280,6 +291,7 @@ export class AdminController {
     const amount = typeof body?.amount === 'number' ? body.amount : NaN;
     const reason = typeof body?.reason === 'string' ? body.reason : '';
     auditDetails(req, { action: 'economy.coliseum', targetType: 'user', targetId: id, after: { delta: body?.amount }, reason: reason.trim().slice(0, 300) });
+    this.assertNotRepeated(`wins:${actor.id}:${id}:${amount}:${reason}`);
     const result = await this.flockRubies.adminAdjustColiseumWins(actor.id, id, amount, reason);
     auditDetails(req, { after: { delta: amount, ...(result as object) } });
     return result;

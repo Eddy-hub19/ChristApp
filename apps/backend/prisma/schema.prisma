@@ -1361,3 +1361,19 @@ model Broadcast {
   @@index([status, scheduledAt])
   @@index([createdAt])
 }
+
+/// Жалоба на сообщение общего чата. Текст копируется: жалоба остаётся понятной и после удаления сообщения.
+model MessageReport {
+  id           String    @id @default(uuid())
+  messageId    String
+  reporterId   String
+  authorId     String
+  content      String    @db.VarChar(1000)
+  status       String    @default("open") @db.VarChar(10)
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  @@unique([messageId, reporterId])
+  @@index([status, createdAt])
+}

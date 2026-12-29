@@ -44,6 +44,6 @@ export class AppStatusController {
   status(@Req() req: Request) {
     const userId = userIdFromToken(this.jwt, req.headers.authorization);
     const m = flags.maintenance();
-    return { maintenance: { on: flags.blockedByMaintenance(userId), message: m.message }, closed: flags.closedSections(userId) };
+    return { maintenance: { on: flags.blockedByMaintenance(userId), message: m.message }, closed: flags.closedSections(userId), decor: flags.decor() };
   }
 }

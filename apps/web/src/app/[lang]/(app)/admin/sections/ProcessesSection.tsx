@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { adminProcessesQueryOptions, type AdminTask, type AdminTaskStatus } from "@/lib/queries/adminQueries";
 import { hubFetch } from "@/lib/queries/adminHubQueries";
-import { Badge, Card, Confirm, Drawer, QueryState, Stat, ago, cx, fmt } from "../hub/ui";
+import { Badge, Card, Confirm, Drawer, QueryState, ago, cx, fmt } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 import { useAdminAccess } from "@/lib/queries/adminAccess";
 
@@ -121,7 +121,6 @@ function TaskHistory({ task, onClose }: { task: AdminTask | null; onClose: () =>
 export default function ProcessesSection() {
   const t = useTranslations("adminHub.proc");
   const { name } = useTaskText();
-  const { can } = useAdminAccess();
   const queryClient = useQueryClient();
   const q = useQuery(adminProcessesQueryOptions(true));
   const [confirmId, setConfirmId] = useState<string | null>(null);

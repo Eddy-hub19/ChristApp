@@ -37,6 +37,14 @@ const SECTIONS: Record<AdminTab, React.ComponentType> = {
   health: Section({ loader: () => import("./sections/HealthSection") }),
   errors: Section({ loader: () => import("./sections/ErrorsSection") }),
   flags: Section({ loader: () => import("./sections/FlagsSection") }),
+  reports: Section({ loader: () => import("./sections/ReportsSection") }),
+  messenger: Section({ loader: () => import("./sections/MessengerSection") }),
+  premium: Section({ loader: () => import("./sections/PremiumSection") }),
+  economy: Section({ loader: () => import("./sections/EconomySection") }),
+  radio: Section({ loader: () => import("./sections/RadioSection") }),
+  bible: Section({ loader: () => import("./sections/BibleSection") }),
+  decor: Section({ loader: () => import("./sections/DecorSection") }),
+  localization: Section({ loader: () => import("./sections/LocalizationSection") }),
   settings: Section({ loader: () => import("./sections/SettingsSection") }),
 };
 

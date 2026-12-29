@@ -229,3 +229,8 @@
     animation: none;
   }
 }
+
+/* Гирлянды выключены в админ-панели. */
+:global(html[data-garland="off"]) .banner::before {
+  display: none;
+}

@@ -65,6 +65,7 @@ type ChatWindowProps = {
   pinnedMessageIds?: ReadonlySet<string>;
   canDeleteOwnMessages?: boolean;
   canModerateMessages?: boolean;
+  reportable?: boolean;
   /** Прокрутка до повідомлення (наприклад, з прев'ю відповіді). */
   jumpToMessageRef?: MutableRefObject<((messageId: string) => void) | null>;
   /** Сколько моих сообщений получили реакцию (овечки справа снизу) и обработчик клика по сердечку. */
@@ -138,6 +139,7 @@ function ChatWindow({
   pinnedMessageIds,
   canDeleteOwnMessages = false,
   canModerateMessages = false,
+  reportable = false,
   topBanner,
   typingStatuses = [],
   gameActivities = [],
@@ -799,6 +801,7 @@ function ChatWindow({
             isPinned={pinnedMessageIds?.has(message.id)}
             canDeleteOwnMessage={canDeleteOwnMessages}
             canDeleteAnyMessage={canModerateMessages}
+            reportable={reportable}
             showReadReceipt={Boolean(
               readReceiptUsers.length ||
               (readReceiptMessageId && readReceiptMessageId === message.id),

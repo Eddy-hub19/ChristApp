@@ -1432,6 +1432,10 @@
     }
   },
   "chatShared": {
+    "report": "Поскаржитися",
+    "reportConfirm": "Точно поскаржитися?",
+    "reportDone": "Скаргу надіслано",
+    "reportFailed": "Не вдалося надіслати",
     "reactionSearch": "Пошук реакції",
     "reactionNoResults": "Нічого не знайдено",
     "reactionMore": "Усі реакції",

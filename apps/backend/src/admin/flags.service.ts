@@ -38,7 +38,12 @@ export class FlagsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async reload() {
-    const [rows, testers] = await Promise.all([this.prisma.featureFlag.findMany(), this.prisma.user.findMany({ where: { kingdomTester: true }, select: { id: true } })]);
+    const [rows, testers, decor] = await Promise.all([
+      this.prisma.featureFlag.findMany(),
+      this.prisma.user.findMany({ where: { kingdomTester: true }, select: { id: true } }),
+      this.prisma.appSetting.findUnique({ where: { key: 'decor' } }),
+    ]);
+    flags.setDecor(decor?.value);
     flags.replace(rows, testers.map((t) => t.id));
   }
 

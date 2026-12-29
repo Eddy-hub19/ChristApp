@@ -1,18 +1,19 @@
-import { Activity, Flag, Bug, BarChart3, Bell, Castle, Clapperboard, Gamepad2, Gauge, Gem, HeartPulse, Puzzle, Rabbit, ScrollText, Settings, ShieldCheck, Star, Ticket, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, Coins, Crown, Languages, MessageSquare, MessageSquareWarning, Radio, Snowflake, Flag, Bug, BarChart3, Bell, Castle, Clapperboard, Gamepad2, Gauge, Gem, HeartPulse, Puzzle, Rabbit, ScrollText, Settings, ShieldCheck, Star, Ticket, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import type { Permission } from "@/lib/queries/adminAccess";
 
 /** Разделы админки. «Обзор» открывается по умолчанию; раздел живёт в адресе: /admin?tab=users. */
-export type AdminTab = "overview" | "analytics" | "users" | "roles" | "audit" | "notifications" | "promo" | "cinema" | "puzzles" | "games" | "flock" | "bethlehem" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "processes" | "health" | "errors" | "flags" | "settings";
+export type AdminTab = "overview" | "analytics" | "users" | "roles" | "reports" | "premium" | "messenger" | "notifications" | "bible" | "cinema" | "radio" | "puzzles" | "decor" | "games" | "flock" | "bethlehem" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "economy" | "promo" | "health" | "processes" | "errors" | "flags" | "localization" | "audit" | "settings";
 
-export type AdminGroup = "main" | "comms" | "content" | "games" | "system";
+export type AdminGroup = "main" | "people" | "app" | "games" | "infra" | "system";
 
 /** Группы сайдбара и их разделы в порядке показа. */
 export const ADMIN_GROUPS: ReadonlyArray<{ id: AdminGroup; tabs: readonly AdminTab[] }> = [
-  { id: "main", tabs: ["overview", "analytics", "users", "roles"] },
-  { id: "comms", tabs: ["notifications", "promo"] },
-  { id: "content", tabs: ["cinema", "puzzles"] },
-  { id: "games", tabs: ["games", "flock", "kingdoms", "kingdomBugs", "kingdomEconomy", "bethlehem"] },
-  { id: "system", tabs: ["processes", "health", "errors", "audit", "flags", "settings"] },
+  { id: "main", tabs: ["overview", "analytics"] },
+  { id: "people", tabs: ["users", "roles", "reports", "premium"] },
+  { id: "app", tabs: ["messenger", "notifications", "bible", "cinema", "radio", "puzzles", "decor"] },
+  { id: "games", tabs: ["games", "flock", "kingdoms", "kingdomBugs", "kingdomEconomy", "bethlehem", "economy", "promo"] },
+  { id: "infra", tabs: ["health", "processes", "errors"] },
+  { id: "system", tabs: ["flags", "localization", "audit", "settings"] },
 ];
 
 export const ADMIN_TABS: AdminTab[] = ADMIN_GROUPS.flatMap((g) => [...g.tabs]);
@@ -24,6 +25,14 @@ export const ADMIN_TAB_ICONS: Record<AdminTab, LucideIcon> = {
   analytics: BarChart3,
   users: Users,
   roles: ShieldCheck,
+  reports: MessageSquareWarning,
+  premium: Crown,
+  messenger: MessageSquare,
+  bible: BookOpen,
+  radio: Radio,
+  decor: Snowflake,
+  economy: Coins,
+  localization: Languages,
   audit: ScrollText,
   notifications: Bell,
   promo: Ticket,
@@ -48,6 +57,14 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, Permission> = {
   analytics: "analytics.view",
   users: "users.view",
   roles: "roles.view",
+  reports: "chat.moderate",
+  premium: "economy.view",
+  messenger: "analytics.view",
+  bible: "content.manage",
+  radio: "content.manage",
+  decor: "content.manage",
+  economy: "economy.view",
+  localization: "content.manage",
   notifications: "notifications.view",
   promo: "promo.view",
   cinema: "content.manage",

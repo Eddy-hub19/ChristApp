@@ -3958,6 +3958,7 @@ export default function ChatPageDetails() {
 
   const messagingPane = (
     <ChatWindow
+      reportable={roomId === GLOBAL_ROOM_ID}
       messages={messages}
       audioRoomId={effectiveSocketRoomId ?? undefined}
       onLoadOlder={handleLoadOlder}
