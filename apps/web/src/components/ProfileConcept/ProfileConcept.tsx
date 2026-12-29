@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { BookOpen, Bookmark, ChevronRight, Clapperboard, Crown, Flame, Gamepad2, HelpCircle, NotebookPen, Play, Settings, Timer, Castle } from "lucide-react";
+import { BookOpen, Bookmark, ChevronRight, Crown, Flame, Gamepad2, HelpCircle, NotebookPen, Settings, Timer, Castle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDuration } from "@/components/ProfileStats/formatTop";
 import RubyEarnSheet from "@/components/RubyGift/RubyEarnSheet";
@@ -96,10 +96,10 @@ export default function ProfileConcept({ userId, onSettings }: { userId: string;
         </button>
       </div>
 
-      <section className={s.game} aria-label={t("flock")}>
-        <Link href="/games/flock" className={s.gameArt} tabIndex={-1} aria-hidden>
+      <Link href="/games/flock" className={s.game} aria-label={t("flock")}>
+        <span className={s.gameArt}>
           <Image src="/kingdom-concept/profile-flock.webp" alt="" fill sizes="(max-width: 600px) 100vw, 260px" />
-        </Link>
+        </span>
         <div className={s.gameBody}>
           <h2>
             <Gamepad2 aria-hidden /> {t("flock")}
@@ -115,20 +115,12 @@ export default function ProfileConcept({ userId, onSettings }: { userId: string;
               </span>
             ))}
           </div>
-          <Link href="/games/flock" className={s.play}>
-            <Play size={17} fill="currentColor" aria-hidden /> {t("play")}
-          </Link>
         </div>
-      </section>
+      </Link>
 
-      <div className={s.pair}>
-        <Link href="/games/kingdom" className={`${s.row} ${s.green}`}>
-          {card(<Castle aria-hidden />, t("bannerKingdom"), t("kingdomHint"))}
-        </Link>
-        <Link href="/cinema" className={`${s.row} ${s.fire}`}>
-          {card(<Clapperboard aria-hidden />, t("bannerCinema"), t("cinemaHint"))}
-        </Link>
-      </div>
+      <Link href="/games/kingdom" className={`${s.row} ${s.green}`}>
+        {card(<Castle aria-hidden />, t("bannerKingdom"), t("kingdomHint"))}
+      </Link>
 
       <button type="button" className={`${s.row} ${s.steel}`} onClick={onSettings} aria-haspopup="dialog">
         {card(<Settings aria-hidden />, t("settings"), t("settingsHint"))}

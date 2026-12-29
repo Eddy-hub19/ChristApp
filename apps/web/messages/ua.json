@@ -3400,11 +3400,9 @@
   "profileStats": {
     "notes": "Нотатки",
     "notesHint": "Ваші записи до віршів",
-    "play": "Грати",
     "settings": "Налаштування",
     "settingsHint": "Застосунок, сповіщення, мова",
     "kingdomHint": "Будуйте своє королівство",
-    "cinemaHint": "Дивіться разом",
     "quizNone": "Ще не грали",
     "banners": "Ігри та кіно",
     "bannerKingdom": "Королівство отари",

@@ -47,10 +47,8 @@ import ProfileCollection from "@/components/ProfileCollection/ProfileCollection"
 import FriendsSection from "@/components/Friends/FriendsSection";
 import ProfileConcept from "@/components/ProfileConcept/ProfileConcept";
 import { useTranslations } from "next-intl";
-import { Pencil } from "lucide-react";
 import CreatorBadge from "@/components/ProfileHero/CreatorBadge";
 import CrownedAvatar from "@/components/ProfileHero/CrownedAvatar";
-import ProfileEditSheet from "@/components/ProfileHero/ProfileEditSheet";
 import BubbleStyleSettings, { BubbleStyleRow } from "@/components/BubbleStyleSettings/BubbleStyleSettings";
 import { ProfileEditRow, SnowRow } from "@/components/ChatPrefs/ChatPrefsRows";
 import { canUseBubbleStyles } from "@/lib/bubbleStyles";
@@ -114,7 +112,6 @@ export default function ProfilePage() {
   const [nickEdit, setNickEdit] = useState("");
   const [handleEdit, setHandleEdit] = useState("");
   const [showProfileEdit, setShowProfileEdit] = useState(false);
-  const [quickEdit, setQuickEdit] = useState(false);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
   const [avatarCacheBust, setAvatarCacheBust] = useState(0);
   const [dayStreak, setDayStreak] = useState(0);
@@ -328,16 +325,6 @@ export default function ProfilePage() {
 
   const closeProfileEdit = () => {
     setShowProfileEdit(false);
-    setQuickEdit(false);
-  };
-
-  /** Карандаш в профиле: форма открывается с тем, что сейчас сохранено. */
-  const openQuickEdit = () => {
-    if (!user) return;
-    setNickEdit(user.nickname ?? user.username);
-    setHandleEdit(user.username);
-    setBioEdit(user.bio?.trim() ? user.bio : "");
-    setQuickEdit(true);
   };
 
   type SaveProfileVars = {
@@ -578,8 +565,7 @@ export default function ProfilePage() {
     const existingBio = (user.bio ?? "").trim();
     const sameBio = nextBio === existingBio;
     if (sameNick && sameHandle && sameTheme && sameBio) {
-      setQuickEdit(false);
-      return;
+        return;
     }
 
     if (!sameBio) {
@@ -694,29 +680,12 @@ export default function ProfilePage() {
           {user?.isCreator ? <CreatorBadge /> : null}
           {user?.bio?.trim() ? <p className={styles.userBio}>{user.bio.trim()}</p> : null}
         </div>
-        <button type="button" className={styles.editBtn} onClick={openQuickEdit} aria-label={t("editProfile")} title={t("editProfile")}>
-          <Pencil size={19} aria-hidden />
-        </button>
       </div>
 
       <p className={styles.onlinePill}>
         <i aria-hidden />
         {t("online")}
       </p>
-
-      {quickEdit ? (
-        <ProfileEditSheet
-          nick={nickEdit}
-          handle={handleEdit}
-          bio={bioEdit}
-          saving={profileSaving}
-          onNick={setNickEdit}
-          onHandle={setHandleEdit}
-          onBio={setBioEdit}
-          onSave={handleSaveProfile}
-          onClose={() => setQuickEdit(false)}
-        />
-      ) : null}
 
       {showProfileEdit ? (
         <div className={styles.profileEdit} id="profile-edit">
