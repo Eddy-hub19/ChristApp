@@ -1311,5 +1311,8 @@ html[data-theme="dark"] .profile {
   .userInfo { flex-direction: row; justify-content: flex-start; gap: 18px; padding: 4px 0 6px; background: transparent; border: 0; }
   .userInfo .avatarButton { flex: none; width: 88px; height: 88px; }
   .userInfo .info { align-items: flex-start; text-align: left; }
-  .userInfo .streakCorner { top: auto; bottom: 2px; left: 60px; right: auto; }
+  /* Значок серии по центру под аватаром (44px = половина его ширины), чтобы не наезжать на текст справа. */
+  .userInfo .streakCorner { top: auto; bottom: 2px; left: 44px; right: auto; translate: -50% 0; }
+  /* Подсказка значка открывается вправо: у левого края экрана ей больше некуда. */
+  .userInfo .streakCorner p { right: auto; left: 0; }
 }

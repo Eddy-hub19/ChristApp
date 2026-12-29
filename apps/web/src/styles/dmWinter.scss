@@ -106,26 +106,10 @@ html[data-design="v2"] [data-dm-winter] [data-pinned-bar] {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.4),
     0 0 14px var(--dm-ice-glow);
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: -6px;
-    left: 18px;
-    right: 18px;
-    height: 9px;
-    pointer-events: none;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='10' viewBox='0 0 44 10'%3E%3Cpath d='M0 10Q5 0 11 6Q16 1 22 6Q28 0 33 6Q39 1 44 10Z' fill='%23ffffff'/%3E%3C/svg%3E") repeat-x 0 0 / 44px 9px;
-    opacity: 0.92;
-  }
 }
 
 html[data-design="v2"][data-theme="light"] [data-dm-winter] [data-pinned-bar] {
   background: linear-gradient(164deg, rgba(244, 250, 255, 0.55), rgba(226, 239, 251, 0.5));
-
-  &::before {
-    filter: drop-shadow(0 1px 0 rgba(110, 160, 210, 0.55));
-  }
 }
 
 /* ───────── Пузыри сообщений ───────── */
