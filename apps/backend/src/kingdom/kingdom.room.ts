@@ -2,7 +2,7 @@ import { KingdomWeather, type SavedWeather, type WeatherKind } from './kingdom.w
 import { ACT, CARPET, MUSIC, SWING, SWING_SIT, funBit, type CarpetPhase, type FunId, type Swing } from './kingdom.fun';
 import { chapterStatsOf, cleanDates, cleanRuns, totalPlayOf, type ChapterDates, type ChapterRun, type ChapterStats } from './kingdom.playtime';
 import { SEA, CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
-import { birdAt, BIRDS, Flocks, type Bird } from './kingdom.birds';
+import { birdAt, BIRDS, EAGLE, EAGLE_CARRY, EAGLE_DIVE, EAGLE_DOWN, EAGLE_IN, EAGLE_LEAVE, Flocks, type Bird, type Eagle } from './kingdom.birds';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
 import { shipLand, FOREST_TRAIL } from './kingdom.map';
 import { Expedition, type ExHost, type PersistedEx } from './kingdom.expedition';
@@ -1096,6 +1096,9 @@ export class KingdomRoom {
   arrows: Arrow[] = [];
   private nextArrowId = 1;
   readonly birds = new Flocks();
+  eagle: Eagle | null = null;
+  private eagleAt = 0;
+  private nextEagleId = 1;
   get boatBuilt(): boolean {
     return this.boats.length > 0;
   }
@@ -2306,6 +2309,7 @@ export class KingdomRoom {
     for (const b of this.birds.step(T, this.players.filter((p) => p.online))) this.emit('Pt', b.id, b.x, b.y, b.vx, b.vy);
     this.stepArrows(dt, T);
     this.stepFeathers(T);
+    this.stepEagle(dt, T);
     this.stepFishing(T);
     this.stepFoxes(dt, T);
     this.stepInterior(dt, T);
@@ -3959,6 +3963,8 @@ export class KingdomRoom {
       if (da > C.swingArc / 2 && d > 30) continue;
       this.hitCave(m, dmg, this.slotIndex(p), this.time);
     }
+    const low = this.eagle;
+    if (low && low.st === EAGLE_DIVE && Math.hypot(low.x - p.x, low.y - p.y) - EAGLE.radius <= C.swingRange) this.hitEagle(this.slotIndex(p), this.time);
     const bs = this.beast;
     if (bs && bs.hp > 0) {
       const d = Math.hypot(bs.x - p.x, bs.y - p.y) - this.beastRadius(bs);
@@ -4042,6 +4048,8 @@ export class KingdomRoom {
     for (const w of this.wolves) consider(w.x, w.y, this.wolfR(w));
     for (const f of this.foxes) consider(f.x, f.y, 0);
     for (const m of this.cave) consider(m.x, m.y, this.caveR(m));
+    const eagle = this.eagle;
+    if (eagle && eagle.st !== EAGLE_DOWN) consider(eagle.x, eagle.y, EAGLE.radius);
     if (bd === BOW.range)
       for (const b of this.birds.list) {
         const now = birdAt(b, T);
@@ -4113,7 +4121,7 @@ export class KingdomRoom {
       const x1 = a.x + Math.cos(a.ang) * step;
       const y1 = a.y + Math.sin(a.ang) * step;
       let tBest = 2;
-      let hit: { kind: 'wall' } | { kind: 'wolf'; w: Wolf } | { kind: 'fox'; f: Fox } | { kind: 'beast'; b: Beast } | { kind: 'cave'; m: CaveMob } | { kind: 'bird'; b: Bird } | { kind: 'edge' } | null = null;
+      let hit: { kind: 'wall' } | { kind: 'wolf'; w: Wolf } | { kind: 'fox'; f: Fox } | { kind: 'beast'; b: Beast } | { kind: 'cave'; m: CaveMob } | { kind: 'bird'; b: Bird } | { kind: 'eagle' } | { kind: 'edge' } | null = null;
       for (const o of this.arrowObstacles(a.x, a.y, x1, y1)) {
         const t = this.segCircle(a.x, a.y, x1, y1, o.x, o.y, o.r);
         if (t !== null && t < tBest) {
@@ -4156,6 +4164,14 @@ export class KingdomRoom {
         if (t !== null && t < tBest) {
           tBest = t;
           hit = { kind: 'bird', b };
+        }
+      }
+      const eagle = this.eagle;
+      if (eagle && eagle.st !== EAGLE_DOWN) {
+        const t = this.segCircle(a.x, a.y, x1, y1, eagle.x, eagle.y, EAGLE.radius + BOW.hitPad);
+        if (t !== null && t < tBest) {
+          tBest = t;
+          hit = { kind: 'eagle' };
         }
       }
       if (!hit && !this.arrowArea(x1, y1)) {
@@ -4201,6 +4217,9 @@ export class KingdomRoom {
       } else if (hit.kind === 'bird') {
         kind = 1;
         this.hitBird(hit.b, a.owner, T);
+      } else if (hit.kind === 'eagle') {
+        kind = 1;
+        this.hitEagle(a.owner, T);
       }
       this.emit('Ae', a.id, Math.round(ex), Math.round(ey), kind);
     }
@@ -4215,6 +4234,142 @@ export class KingdomRoom {
     this.birds.remove(b.id);
     this.birds.drops.push({ id: b.id, x, y, born: T });
     this.emit('Px', owner, b.id, x, y);
+  }
+
+  /** Смена состояния орла: клиенту хватает точки и скорости. `lamb` - кого несёт. */
+  private eagleState(e: Eagle, st: number, ms: number, vx = 0, vy = 0) {
+    e.st = st;
+    e.until = this.time + ms;
+    e.vx = vx;
+    e.vy = vy;
+    this.emit('Eg', e.id, st, Math.round(e.x), Math.round(e.y), Math.round(vx), Math.round(vy), st === EAGLE_CARRY ? e.target : 0);
+  }
+
+  /** Направление к горе от точки: оттуда орёл прилетает и туда уносит. */
+  private toMountain(x: number, y: number) {
+    const dx = MINE_ENTRANCE.x - x;
+    const dy = MINE_ENTRANCE.y - y;
+    const d = Math.hypot(dx, dy) || 1;
+    return { x: dx / d, y: dy / d };
+  }
+
+  /** Где сейчас цель орла; null - ушла из-под удара (или уже не годится). */
+  private eagleTarget(e: Eagle, T: number): { x: number; y: number } | null {
+    if (e.target < 0) {
+      const p = this.players[-1 - e.target];
+      return p?.online && !p.deadUntil && !p.boat && interiorAt(p.x, p.y) < 0 ? p : null;
+    }
+    this.refreshShown(T);
+    const i = this.shown.findIndex((r) => r.id === e.target);
+    return i >= 0 && !this.shownIn[i] && this.shown[i].st === RES_OK ? { x: this.shownX[i], y: this.shownY[i] } : null;
+  }
+
+  /** Новый вылет: сначала выбираем малыша на улице, если унести некого - пикирует на овечку игрока. */
+  private launchEagle(T: number) {
+    let target = 0;
+    if (this.canGrab(T)) {
+      this.refreshShown(T);
+      const kids = this.shown.filter((r, i) => r.kid && !this.shownIn[i] && this.grabbable(r, T, this.shown));
+      if (kids.length) target = kids[Math.floor(this.rand() * kids.length)].id;
+    }
+    if (!target) {
+      const p = this.players.find((q) => q.online && !q.deadUntil && !q.boat && interiorAt(q.x, q.y) < 0);
+      if (!p) return;
+      target = -1 - this.slotIndex(p);
+    }
+    const e: Eagle = { id: this.nextEagleId++, st: EAGLE_IN, x: 0, y: 0, vx: 0, vy: 0, until: 0, hp: EAGLE.hp, target };
+    const at = this.eagleTarget(e, T);
+    if (!at) return;
+    const m = this.toMountain(at.x, at.y);
+    e.x = at.x + m.x * EAGLE.from;
+    e.y = at.y + m.y * EAGLE.from;
+    this.eagle = e;
+    this.eagleState(e, EAGLE_IN, (EAGLE.from / EAGLE.inSpeed) * 1000, -m.x * EAGLE.inSpeed, -m.y * EAGLE.inSpeed);
+  }
+
+  private stepEagle(dt: number, T: number) {
+    const e = this.eagle;
+    if (!e) {
+      if (this.chapter < RAID.fromChapter || this.siegeLive || this.onExpedition() || !this.players.some((p) => p.online)) {
+        this.eagleAt = 0;
+        return;
+      }
+      this.eagleAt ||= T + EAGLE.firstMs;
+      if (T < this.eagleAt) return;
+      this.eagleAt = T + EAGLE.everyMs * (this.solo ? SOLO.wolfEveryMul : 1);
+      this.launchEagle(T);
+      return;
+    }
+    e.x += (e.vx * dt) / 1000;
+    e.y += (e.vy * dt) / 1000;
+    if (T < e.until) return;
+    const m = this.toMountain(e.x, e.y);
+    const away = () => this.eagleState(e, EAGLE_LEAVE, EAGLE.leaveMs, m.x * EAGLE.leaveSpeed, m.y * EAGLE.leaveSpeed);
+    if (e.st === EAGLE_IN) {
+      const at = this.eagleTarget(e, T);
+      if (!at) return away();
+      e.x = at.x;
+      e.y = at.y;
+      this.eagleState(e, EAGLE_DIVE, EAGLE.diveMs);
+    } else if (e.st === EAGLE_DIVE) {
+      const at = this.eagleTarget(e, T);
+      if (!at || Math.hypot(at.x - e.x, at.y - e.y) > EAGLE.grabRange) return away();
+      if (e.target < 0) {
+        this.hurtPlayer(this.players[-1 - e.target], 1, T, e.x, e.y);
+        return away();
+      }
+      const r = this.resById(e.target);
+      if (!r || !this.canGrab(T)) return away();
+      this.liftLamb(r, e, T);
+      this.eagleState(e, EAGLE_CARRY, EAGLE.carryMs, m.x * EAGLE.carrySpeed, m.y * EAGLE.carrySpeed);
+    } else {
+      // улетел: малыш остаётся пленником в логове, его можно отбить как после волка
+      if (e.st === EAGLE_CARRY) this.eagleDelivers(e);
+      this.eagle = null;
+    }
+  }
+
+  private liftLamb(r: Resident, e: Eagle, T: number) {
+    r.st = RES_TAKEN;
+    r.carrier = -e.id;
+    r.protectionCredited = false;
+    r.lair = lairForChapter(this.chapter);
+    r.until = 0;
+    this.recentTaken.push(r.id);
+    if (this.recentTaken.length > RAID.recentKeep) this.recentTaken.shift();
+    this.cdUntil = T + RAID.cooldownMs;
+    this.dirty = true;
+  }
+
+  private eagleDelivers(e: Eagle) {
+    const r = this.resById(e.target);
+    if (!r || r.st !== RES_TAKEN || r.carrier !== -e.id) return;
+    r.carrier = 0;
+    r.until = this.time + RAID.rescueMs;
+    this.dirty = true;
+    this.emit('L', r.id, r.lair, RAID.rescueMs);
+  }
+
+  /** Попадание по орлу: добычу он роняет сразу, со второго раза падает сам. */
+  private hitEagle(owner: number, T: number) {
+    const e = this.eagle;
+    if (!e || e.st === EAGLE_DOWN) return;
+    e.hp--;
+    if (e.st === EAGLE_CARRY) {
+      const r = this.resById(e.target);
+      if (r && r.carrier === -e.id) this.free(r, 0, e.x, e.y);
+    } else if (e.st === EAGLE_DIVE && e.target > 0) this.creditProtection();
+    if (e.hp <= 0) {
+      this.eagleState(e, EAGLE_DOWN, 1_000);
+      for (const dx of [-26, 26]) {
+        const id = 1_000_000 + e.id * 2 + (dx > 0 ? 1 : 0);
+        this.birds.drops.push({ id, x: Math.round(e.x + dx), y: Math.round(e.y), born: T });
+        this.emit('Px', owner, id, Math.round(e.x + dx), Math.round(e.y));
+      }
+      return;
+    }
+    const m = this.toMountain(e.x, e.y);
+    this.eagleState(e, EAGLE_LEAVE, EAGLE.leaveMs, m.x * EAGLE.leaveSpeed, m.y * EAGLE.leaveSpeed);
   }
 
   /** Перья подбирает тот, кто подошёл; с полным колчаном они остаются лежать. */

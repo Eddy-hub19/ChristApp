@@ -1,5 +1,5 @@
 import { isleGoal } from "./kingdomIsleGoal";
-import { BIRD_FALL_MS, BIRD_LIFE_MS, FEATHER_LIFE_MS, FEATHER_PICK_MS, type BirdView, type FeatherView } from "./kingdomBirds";
+import { BIRD_FALL_MS, BIRD_LIFE_MS, EAGLE_CARRY, eaglePos, type EagleView, FEATHER_LIFE_MS, FEATHER_PICK_MS, type BirdView, type FeatherView } from "./kingdomBirds";
 import { STORM_REACH, STORM_SPOTS } from "./kingdomStorm";
 import { type WeatherRow } from "./kingdomWeather";
 import { MS } from "./campaign/block2";
@@ -897,6 +897,8 @@ export type Note = { kind: "bell"; name: string } | { kind: "died"; slot: number
   | { kind: "alphaDown" }
   | { kind: "clue"; id: number }
   | { kind: "rod" }
+  | { kind: "eagle" }
+  | { kind: "eagleGrab"; id: number }
   | { kind: "boatBuilt" }
   | { kind: "boatReturn" }
   | { kind: "boarded"; role: number }
@@ -1006,6 +1008,7 @@ export class KingdomWorld {
   boat: BoatView = this.noBoat();
   arrows = new Map<number, ArrowView>();
   birds = new Map<number, BirdView>();
+  eagle: EagleView | null = null;
   feathers = new Map<number, FeatherView>();
   /** Автодобыча: сервер подтверждает через строку игрока; локальное значение главнее секунду после переключения. */
   autoAt = -1e9;
@@ -1753,6 +1756,9 @@ export class KingdomWorld {
       if (r.st === RES_CURSED) {
         const cw = [...this.wolves.values()].find((w) => w.kind === "cursed" && w.carry === r.id) ?? [...this.wolves.values()].find((w) => w.kind === "cursed");
         out.push({ id: r.id, state: "cursed", lair: r.lair, left: 0, x: cw?.x ?? L.x, y: cw?.y ?? L.y });
+      } else if (r.carrier < 0) {
+        const at = this.eagle ? eaglePos(this.eagle, now) : L;
+        out.push({ id: r.id, state: "carried", lair: r.lair, left: 0, x: at.x, y: at.y });
       } else if (r.carrier) {
         const cw = this.wolves.get(r.carrier);
         out.push({ id: r.id, state: "carried", lair: r.lair, left: 0, x: cw?.x ?? L.x, y: cw?.y ?? L.y });
@@ -3320,6 +3326,21 @@ export class KingdomWorld {
         this.rod = true;
         this.onNote?.({ kind: "rod" });
         break;
+      case "Eg": {
+        const [id, st, x, y, vx, vy, lamb] = e.slice(1) as number[];
+        const was = this.eagle?.id === id ? this.eagle : null;
+        this.eagle = { id, st, x, y, vx, vy, born: now, lamb: lamb > 0 };
+        if (!was) this.onNote?.({ kind: "eagle" });
+        const r = st === EAGLE_CARRY ? this.residents.find((q) => q.id === lamb) : undefined;
+        if (r) {
+          r.st = RES_TAKEN;
+          r.carrier = -id;
+          r.until = 0;
+          this.residentsRev++;
+          this.onNote?.({ kind: "eagleGrab", id: r.id });
+        }
+        break;
+      }
       case "Pt":
         this.birds.set(e[1] as number, { id: e[1] as number, x: e[2] as number, y: e[3] as number, vx: e[4] as number, vy: e[5] as number, born: now, hitAt: 0 });
         break;
@@ -4421,6 +4442,7 @@ export class KingdomWorld {
       }
     }
     this.pickBoat();
+    if (this.eagle && now - this.eagle.born > (this.eagle.st >= 3 ? 5000 : 15_000)) this.eagle = null;
     for (const [id, b] of this.birds) if (b.hitAt ? now - b.hitAt > BIRD_FALL_MS : now - b.born > BIRD_LIFE_MS) this.birds.delete(id);
     for (const [id, f] of this.feathers) if (f.pickedAt ? now - f.pickedAt > FEATHER_PICK_MS : now - f.born > FEATHER_LIFE_MS) this.feathers.delete(id);
     for (const [id, a] of this.arrows) if (a.endAt && now - a.endAt > (a.endKind === 2 ? 2400 : 220)) this.arrows.delete(id);
