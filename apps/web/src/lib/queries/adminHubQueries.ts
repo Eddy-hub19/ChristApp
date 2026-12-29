@@ -2,14 +2,15 @@ import { getHttpApiBase } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { apiFetch } from "@/lib/apiFetch";
 import { AdminHttpError } from "@/lib/queries/adminQueries";
+import type { AdminRole } from "@/lib/queries/adminAccess";
 
 /** Запрос к /admin/*: токен из сессии, ошибка с HTTP-статусом (серверная проверка роли остаётся главной). */
-export async function hubFetch<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+export async function hubFetch<T>(path: string, init?: { method?: string; body?: unknown; reason?: string }): Promise<T> {
   const token = getAuthToken();
   if (!token) throw new AdminHttpError(401, "no token");
   const res = await apiFetch(`${getHttpApiBase()}${path}`, {
     method: init?.method ?? "GET",
-    headers: { Authorization: `Bearer ${token}`, ...(init?.body !== undefined ? { "Content-Type": "application/json" } : {}) },
+    headers: { Authorization: `Bearer ${token}`, ...(init?.reason ? { "X-Admin-Reason": encodeURIComponent(init.reason) } : {}), ...(init?.body !== undefined ? { "Content-Type": "application/json" } : {}) },
     ...(init?.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
   });
   if (!res.ok) {
@@ -32,7 +33,10 @@ export const qs = (p: Record<string, string | number | undefined | null>): strin
 };
 
 export type Paged<T> = { total: number; page: number; pageSize: number; items: T[] };
-export type AuditItem = { id: string; actorName: string; method: string; path: string; status: number; createdAt: string };
+export type AuditItem = {
+  id: string; actorName: string; method: string; path: string; status: number; createdAt: string;
+  action?: string | null; targetType?: string | null; targetId?: string | null; before?: unknown; after?: unknown; reason?: string | null;
+};
 
 export type DashboardData = {
   generatedAt: string;
@@ -44,7 +48,7 @@ export type DashboardData = {
 
 export type HubUser = {
   id: string; email: string; username: string; nickname: string | null; avatarUrl: string | null;
-  createdAt: string; lastSeenAt: string | null; isVip: boolean; isActive: boolean; online: boolean; role: "admin" | "user";
+  createdAt: string; lastSeenAt: string | null; isVip: boolean; isActive: boolean; online: boolean; role: AdminRole | "user";
 };
 export type HubUserDetail = HubUser & {
   bio: string | null; bibleChaptersRead: number; streakCount: number;

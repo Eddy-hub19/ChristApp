@@ -7,6 +7,7 @@ import { subLabel } from "@/components/KingdomGame/campaign/campaignArcs";
 import { hubFetch } from "@/lib/queries/adminHubQueries";
 import { Badge, Card, DataTable, QueryState, shortDate } from "../hub/ui";
 import s from "../hub/hub.module.scss";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 
 type Group = "skin" | "ocean" | "upgrade" | "item" | "fun" | "vip" | "reward";
 type Overview = {
@@ -26,6 +27,7 @@ export default function KingdomEconomySection() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["admin-hub", "kingdom-economy"], queryFn: () => hubFetch<Overview>("/admin/kingdom-economy"), staleTime: 10_000 });
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const canManage = useAdminAccess().can("economy.manage");
   const [allRewards, setAllRewards] = useState(false);
   const d = q.data;
 
@@ -63,11 +65,11 @@ export default function KingdomEconomySection() {
         <>
           <Card
             title={t("title")}
-            actions={
+            actions={canManage ? (
               <button type="button" className={s.btnPrimary} disabled={!changed.length || invalid || rewardsBroken || save.isPending} onClick={() => save.mutate(Object.fromEntries(changed.map((i) => [i.key, valueOf(i.key, i.value)])))}>
                 {t("save", { n: changed.length })}
               </button>
-            }
+            ) : undefined}
           >
             <div className={s.row}>
               <span>{t("total")}</span>
@@ -104,7 +106,7 @@ export default function KingdomEconomySection() {
                         {label(i.key)}
                         {i.value !== i.def ? ` · ${t("default", { n: i.def })}` : ""}
                       </span>
-                      <input className={s.input} type="number" inputMode="numeric" min={i.min} max={i.max} step={1} value={draft[i.key] ?? i.value} onChange={(e) => setDraft((v) => ({ ...v, [i.key]: e.target.value }))} />
+                      <input className={s.input} readOnly={!canManage} type="number" inputMode="numeric" min={i.min} max={i.max} step={1} value={draft[i.key] ?? i.value} onChange={(e) => setDraft((v) => ({ ...v, [i.key]: e.target.value }))} />
                     </label>
                   ))}
                 </div>

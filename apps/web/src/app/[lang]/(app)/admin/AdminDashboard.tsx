@@ -7,11 +7,12 @@ import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NextIntlClientProvider, useLocale, useMessages, useTranslations } from "next-intl";
 import { ArrowLeft, ChevronRight, Menu, Moon, PanelLeftClose, PanelLeftOpen, RefreshCw, Sun } from "lucide-react";
 import { Link } from "@/i18n/navigation";
-import { ADMIN_GROUPS, ADMIN_TAB_ICONS, ADMIN_TAB_PARAM, adminTabHref, groupOfTab, parseAdminTab, type AdminTab } from "./adminNav";
+import { ADMIN_GROUPS, ADMIN_TAB_ICONS, ADMIN_TAB_PARAM, ADMIN_TAB_PERMISSION, ADMIN_TABS, adminTabHref, groupOfTab, parseAdminTab, type AdminTab } from "./adminNav";
 import { QueryState } from "./hub/ui";
 import { hubFetch } from "@/lib/queries/adminHubQueries";
 import hub from "./hub/hub.module.scss";
 import s from "./shell.module.scss";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 
 const Section = ({ loader }: { loader: () => Promise<{ default: React.ComponentType }> }) => dynamic(loader, { ssr: false, loading: () => <QueryState loading /> });
 
@@ -20,6 +21,8 @@ const SECTIONS: Record<AdminTab, React.ComponentType> = {
   overview: Section({ loader: () => import("./sections/DashboardSection") }),
   analytics: Section({ loader: () => import("./sections/AnalyticsSection") }),
   users: Section({ loader: () => import("./sections/UsersSection") }),
+  roles: Section({ loader: () => import("./sections/RolesSection") }),
+  audit: Section({ loader: () => import("./sections/AuditSection") }),
   notifications: Section({ loader: () => import("./sections/NotificationsSection") }),
   promo: Section({ loader: () => import("./sections/PromoSection") }),
   cinema: Section({ loader: () => import("./sections/CinemaSection") }),
@@ -68,7 +71,12 @@ function Shell() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const fetching = useIsFetching({ predicate: (q) => String(q.queryKey[0]).startsWith("admin") }) > 0;
-  const tab = parseAdminTab(searchParams.get(ADMIN_TAB_PARAM));
+  const { can } = useAdminAccess();
+  const allowed = (id: AdminTab) => can(ADMIN_TAB_PERMISSION[id]);
+  const requested = parseAdminTab(searchParams.get(ADMIN_TAB_PARAM));
+  // роль без доступа к запрошенному разделу попадает в первый доступный
+  const tab = allowed(requested) ? requested : (ADMIN_TABS.find(allowed) ?? requested);
+  const groups = ADMIN_GROUPS.map((g) => ({ ...g, tabs: g.tabs.filter(allowed) })).filter((g) => g.tabs.length > 0);
   // Состояние панели читается лениво при первом рендере (оболочка рисуется только на клиенте: `ssr: false`).
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -78,7 +86,7 @@ function Shell() {
     }
   });
   const [open, setOpen] = useState(false);
-  const bugCount = useQuery({ queryKey: ["admin-hub", "bug-count"], queryFn: () => hubFetch<{ count: number }>("/admin/kingdom-bugs/new-count"), refetchInterval: 60_000, staleTime: 30_000 }).data?.count ?? 0;
+  const bugCount = useQuery({ queryKey: ["admin-hub", "bug-count"], queryFn: () => hubFetch<{ count: number }>("/admin/kingdom-bugs/new-count"), refetchInterval: 60_000, staleTime: 30_000, enabled: can("games.view") }).data?.count ?? 0;
   const [dark, setDark] = useState(() => document.documentElement.getAttribute("data-theme") !== "light");
 
   const select = (next: AdminTab) => {
@@ -127,7 +135,7 @@ function Shell() {
           <span className={s.itemLabel}>{t("app")}</span>
         </div>
         <nav className={s.nav}>
-          {ADMIN_GROUPS.map((g) => (
+          {groups.map((g) => (
             <div key={g.id} className={s.group}>
               <div className={s.groupLabel}>{t(`nav.${g.id}`)}</div>
               {g.tabs.map((id) => {

@@ -1,3 +1,5 @@
+import { RequirePermission } from 'src/admin/access/require-permission.decorator';
+import { AdminAuditInterceptor } from 'src/admin/admin-audit.interceptor';
 import {
   BadRequestException,
   Body,
@@ -137,6 +139,8 @@ export class RadioController {
 
   @Delete('tracks/:id')
   @UseGuards(AdminGuard)
+  @UseInterceptors(AdminAuditInterceptor)
+  @RequirePermission('content.manage')
   @HttpCode(200)
   async remove(@Param('id') id: string) {
     if (!(await this.radio.deleteTrack(id))) throw new NotFoundException('Трек не найден');
@@ -145,6 +149,8 @@ export class RadioController {
 
   @Patch('tracks/:id/move')
   @UseGuards(AdminGuard)
+  @UseInterceptors(AdminAuditInterceptor)
+  @RequirePermission('content.manage')
   async move(@Param('id') id: string, @Body() body: { direction?: unknown }) {
     if (body?.direction !== 'up' && body?.direction !== 'down') {
       throw new BadRequestException('direction: up или down');
@@ -156,6 +162,8 @@ export class RadioController {
   /** Админ: перейти к следующему треку прямо сейчас. */
   @Post('skip')
   @UseGuards(AdminGuard)
+  @UseInterceptors(AdminAuditInterceptor)
+  @RequirePermission('content.manage')
   @HttpCode(200)
   async skip() {
     if (!(await this.radio.switchTo())) throw new NotFoundException('Эфир офлайн: в очереди нет треков');
@@ -165,6 +173,8 @@ export class RadioController {
   /** Админ: включить выбранный трек сразу, с начала. */
   @Post('tracks/:id/play-now')
   @UseGuards(AdminGuard)
+  @UseInterceptors(AdminAuditInterceptor)
+  @RequirePermission('content.manage')
   @HttpCode(200)
   async playNow(@Param('id') id: string) {
     if (!(await this.radio.switchTo(id))) throw new NotFoundException('Трек не найден');
@@ -173,6 +183,8 @@ export class RadioController {
 
   @Post('tracks/:id/play-next')
   @UseGuards(AdminGuard)
+  @UseInterceptors(AdminAuditInterceptor)
+  @RequirePermission('content.manage')
   @HttpCode(200)
   async playNext(@Param('id') id: string) {
     if (!(await this.radio.playNext(id))) throw new NotFoundException('Трек не найден');

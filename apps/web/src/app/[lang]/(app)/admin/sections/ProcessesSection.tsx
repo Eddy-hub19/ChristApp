@@ -8,6 +8,7 @@ import { hubFetch } from "@/lib/queries/adminHubQueries";
 import AdminFlockMap from "../AdminFlockMap";
 import { Badge, Card, Confirm, Drawer, QueryState, Stat, ago, cx, fmt } from "../hub/ui";
 import s from "../hub/hub.module.scss";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 
 const TONE: Record<AdminTaskStatus, "ok" | "bad" | "warn" | "accent" | undefined> = { ok: "ok", error: "bad", overdue: "warn", pending: undefined, running: "accent", stopped: "warn", unavailable: undefined };
 
@@ -36,10 +37,11 @@ function useTaskText() {
 
 function TaskTable({ tasks, onRun, onHistory }: { tasks: AdminTask[]; onRun: (id: string) => void; onHistory: (id: string) => void }) {
   const { t, every, name, purpose, when, next } = useTaskText();
+  const canRun = useAdminAccess().can("system.manage");
   const actions = (x: AdminTask) => (
-    <div className={s.row}>
+    <div className={s.row} style={{ flexWrap: "nowrap" }}>
       <button type="button" className={cx(s.btn, s.btnSm)} onClick={() => onHistory(x.id)}>{t("history")}</button>
-      {x.manual && x.status !== "stopped" && x.status !== "unavailable" ? (
+      {canRun && x.manual && x.status !== "stopped" && x.status !== "unavailable" ? (
         <button type="button" className={cx(s.btn, s.btnSm)} disabled={x.status === "running"} onClick={() => onRun(x.id)}>{t("run")}</button>
       ) : null}
     </div>
@@ -57,7 +59,7 @@ function TaskTable({ tasks, onRun, onHistory }: { tasks: AdminTask[]; onRun: (id
           <tbody>
             {tasks.map((x) => (
               <tr key={x.id}>
-                <td>
+                <td style={{ whiteSpace: "normal", minWidth: 220 }}>
                   <div className={s.twoLine}>
                     <span>{name(x.id)}</span>
                     <span className={cx(s.muted, s.small)}>{purpose(x.id)} · {every(x.intervalMs)}</span>
@@ -120,6 +122,7 @@ function TaskHistory({ task, onClose }: { task: AdminTask | null; onClose: () =>
 export default function ProcessesSection() {
   const t = useTranslations("adminHub.proc");
   const { name } = useTaskText();
+  const { can } = useAdminAccess();
   const queryClient = useQueryClient();
   const q = useQuery(adminProcessesQueryOptions(true));
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -162,7 +165,7 @@ export default function ProcessesSection() {
               </div>
             )}
           </div>
-          <AdminFlockMap arenas={flock.arenas} maps={flock.maps} />
+          {can("games.manage") ? <AdminFlockMap arenas={flock.arenas} maps={flock.maps} /> : null}
           <div>
             <h3 className={s.groupTitle} style={{ margin: "0 0 8px" }}>{t("kingdoms")}</h3>
             <div className={s.statGrid}>

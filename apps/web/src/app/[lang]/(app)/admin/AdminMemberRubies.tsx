@@ -21,7 +21,7 @@ import { describeRubyTx, type RubyTxI18n } from "@/lib/rubyTransactions";
 import styles from "./admin.module.scss";
 
 /** Блок «Рубіни» у картці учасника: баланс, куплені скіни, журнал і ручне нарахування/списання. */
-export default function AdminMemberRubies({ memberId }: { memberId: string }) {
+export default function AdminMemberRubies({ memberId, readOnly = false }: { memberId: string; readOnly?: boolean }) {
   const t = useTranslations("admin.rubies");
   const tf = useTranslations("flock");
   const i18n = {
@@ -173,6 +173,8 @@ export default function AdminMemberRubies({ memberId }: { memberId: string }) {
                   ? data.ownedArtifacts.map((id) => `${tf(`artifacts.items.${id}.name`)}${id === data.selectedArtifact ? ` (${t("artifactWorn")})` : ""}`).join(", ")
                   : t("noArtifacts")}
               </p>
+              {readOnly ? null : (
+              <>
               <form
                 className={styles.rubiesForm}
                 onSubmit={(e) => {
@@ -286,6 +288,8 @@ export default function AdminMemberRubies({ memberId }: { memberId: string }) {
                   {adjustC.isPending ? t("applying") : t("coliseumApply")}
                 </button>
               </form>
+              </>
+              )}
               {error ? <p className={styles.error}>{t(`errors.${error}`)}</p> : null}
               <h4 className={styles.rubiesH}>{t("history")}</h4>
               {data.transactions.length === 0 ? (

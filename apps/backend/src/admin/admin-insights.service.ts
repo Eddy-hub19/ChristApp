@@ -108,20 +108,20 @@ export class AdminInsightsService {
         orderBy,
         skip: (page - 1) * pageSize,
         take: pageSize,
-        select: { id: true, email: true, username: true, nickname: true, avatarUrl: true, createdAt: true, lastSeenAt: true, isVip: true, isActive: true },
+        select: { id: true, email: true, username: true, nickname: true, avatarUrl: true, createdAt: true, lastSeenAt: true, isVip: true, isActive: true, adminRole: { select: { role: true } } },
       }),
     ]);
     const online = new Set(presence.onlineUserIds());
     return {
       total, page, pageSize,
-      items: rows.map((u) => ({ ...u, online: online.has(u.id), role: isAdminDashboardUsername(u.username) ? 'admin' : 'user' })),
+      items: rows.map(({ adminRole, ...u }) => ({ ...u, online: online.has(u.id), role: isAdminDashboardUsername(u.username) ? 'super_admin' : (adminRole?.role ?? 'user') })),
     };
   }
 
   async userDetail(id: string) {
     const u = await this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, email: true, username: true, nickname: true, avatarUrl: true, bio: true, createdAt: true, lastSeenAt: true, isVip: true, isActive: true, bibleChaptersRead: true, streakCount: true },
+      select: { id: true, email: true, username: true, nickname: true, avatarUrl: true, bio: true, createdAt: true, lastSeenAt: true, isVip: true, isActive: true, bibleChaptersRead: true, streakCount: true, adminRole: { select: { role: true } } },
     });
     if (!u) return null;
     const [messages, kingdoms, pushDevices, promos, flock] = await Promise.all([
@@ -131,10 +131,11 @@ export class AdminInsightsService {
       this.prisma.promoRedemption.count({ where: { userId: id } }),
       this.prisma.flockProfile.findUnique({ where: { userId: id }, select: { rubies: true, emeralds: true } }),
     ]);
+    const { adminRole, ...user } = u;
     return {
-      ...u,
+      ...user,
       online: presence.isOnline(id),
-      role: isAdminDashboardUsername(u.username) ? 'admin' : 'user',
+      role: isAdminDashboardUsername(u.username) ? 'super_admin' : (adminRole?.role ?? 'user'),
       counts: { messages, kingdoms, pushDevices, promos },
       wallet: flock ?? { rubies: 0, emeralds: 0 },
     };
@@ -274,10 +275,13 @@ export class AdminInsightsService {
     });
   }
 
-  async audit(q: { page?: string; pageSize?: string; path?: string }) {
+  async audit(q: { page?: string; pageSize?: string; path?: string; actor?: string; target?: string }) {
     const page = clampInt(q.page, 1, 1, 10_000);
     const pageSize = clampInt(q.pageSize, 25, 5, MAX_PAGE_SIZE);
-    const where: Prisma.AdminAuditLogWhereInput = q.path ? { path: { contains: q.path.slice(0, 60) } } : {};
+    const where: Prisma.AdminAuditLogWhereInput = {};
+    if (q.path) where.OR = [{ path: { contains: q.path.slice(0, 60) } }, { action: { contains: q.path.slice(0, 60), mode: 'insensitive' } }];
+    if (q.actor) where.actorName = { contains: q.actor.slice(0, 64), mode: 'insensitive' };
+    if (q.target) where.targetId = q.target.slice(0, 64);
     const [total, items] = await Promise.all([
       this.prisma.adminAuditLog.count({ where }),
       this.prisma.adminAuditLog.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),

@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/hooks/useAuth";
-import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 
 /** Код админки грузится лише для адміна: решта користувачів його не завантажує. */
 const AdminDashboard = dynamic(() => import("./AdminDashboard"), { ssr: false });
@@ -16,7 +16,8 @@ const AdminDashboard = dynamic(() => import("./AdminDashboard"), { ssr: false })
 export default function AdminPage() {
   const router = useRouter();
   const { user } = useAuth();
-  const isAdmin = useIsAdmin();
+  const access = useAdminAccess();
+  const isAdmin = access.loading ? null : access.role !== null;
 
   useEffect(() => {
     if (isAdmin === null || isAdmin) return;

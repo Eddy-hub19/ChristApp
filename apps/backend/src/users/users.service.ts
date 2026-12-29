@@ -359,6 +359,14 @@ export class UsersService {
       if (taken) {
         throw new ConflictException('Этот @username уже занят');
       }
+      // Super Admin определяется по логину: освободившийся логин занял бы кто угодно и получил бы полный доступ
+      const current = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { username: true },
+      });
+      if (current && current.username !== nextUsername && isAdminDashboardUsername(current.username)) {
+        throw new ForbiddenException('Этот @username закреплён за администратором');
+      }
     }
 
     const themeFg =

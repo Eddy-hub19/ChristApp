@@ -1,7 +1,11 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards, UseInterceptors, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { RequirePermission } from './access/require-permission.decorator';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards, UseInterceptors, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
 import { AdminGuard } from './admin.guard';
+import { AdminAccessService } from './access/admin-access.service';
+import { ADMIN_ROLES, ROLE_PERMISSIONS, roleAllows, type AdminRole } from './access/permissions';
+import { auditDetails, reasonFrom } from './audit-context';
 import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { AdminInsightsService } from './admin-insights.service';
 import { AdminPromoService, type PromoInput } from './admin-promo.service';
@@ -17,6 +21,7 @@ export class AdminHubController {
   constructor(
     private readonly insights: AdminInsightsService,
     private readonly promo: AdminPromoService,
+    private readonly access: AdminAccessService,
   ) {}
 
   private actor(req: Request): string {
@@ -25,16 +30,22 @@ export class AdminHubController {
     return id;
   }
 
+  @RequirePermission('dashboard.view')
   @Get('dashboard')
-  dashboard() {
-    return this.insights.dashboard();
+  async dashboard(@Req() req: Request) {
+    const data = await this.insights.dashboard();
+    // журнал действий - только тем, кому он разрешён
+    const role = (req as Request & { adminRole?: AdminRole }).adminRole ?? null;
+    return roleAllows(role, 'audit.view') ? data : { ...data, recentAudit: [] };
   }
 
+  @RequirePermission('users.view')
   @Get('users')
   users(@Query() q: Record<string, string>) {
     return this.insights.users(q);
   }
 
+  @RequirePermission('users.view')
   @Get('users/:id')
   async user(@Param('id') id: string) {
     const u = await this.insights.userDetail(id);
@@ -42,31 +53,54 @@ export class AdminHubController {
     return u;
   }
 
+  @RequirePermission('games.view')
   @Get('kingdoms')
   kingdoms(@Query() q: Record<string, string>) {
     return this.insights.kingdoms(q);
   }
 
+  @RequirePermission('games.view')
   @Get('kingdoms/stats')
   kingdomStats() {
     return this.insights.kingdomStats();
   }
 
+  @RequirePermission('analytics.view')
   @Get('analytics')
   analytics(@Query() q: Record<string, string>) {
     return this.insights.analytics(q);
   }
 
+  @RequirePermission('audit.view')
   @Get('audit')
   audit(@Query() q: Record<string, string>) {
     return this.insights.audit(q);
   }
 
+  @RequirePermission('roles.view')
+  @Get('roles')
+  async roles() {
+    return { roles: ADMIN_ROLES.map((id) => ({ id, permissions: ROLE_PERMISSIONS[id] })), staff: await this.access.staff() };
+  }
+
+  /** Назначить или снять (role = null) роль сотрудника; причина обязательна. */
+  @RequirePermission('roles.manage')
+  @Post('roles/:userId')
+  async setRole(@Req() req: Request, @Param('userId') userId: string, @Body() body: { role?: unknown }) {
+    const actor = this.actor(req);
+    if (reasonFrom(req).length < 3) throw new BadRequestException('reason_required');
+    const change = await this.access.setRole(actor, userId, (body?.role ?? null) as AdminRole | null);
+    auditDetails(req, { action: 'roles.set', targetType: 'user', targetId: userId, before: { role: change.before }, after: { role: change.after } });
+    return { role: change.after };
+  }
+
+  @RequirePermission('promo.view')
   @Get('promo-codes')
   promos(@Query() q: Record<string, string>) {
     return this.promo.list({ search: q.search?.trim().slice(0, 32), status: q.status, page: clampInt(q.page, 1, 1, 10_000), pageSize: clampInt(q.pageSize, 25, 5, 50) });
   }
 
+  @RequirePermission('promo.manage')
   @Post('promo-codes')
   createPromo(@Req() req: Request, @Body() body: PromoInput) {
     const actor = this.actor(req);
@@ -74,17 +108,20 @@ export class AdminHubController {
     return this.promo.create(actor, body ?? {});
   }
 
+  @RequirePermission('promo.view')
   @Get('promo-codes/:id/redemptions')
   promoRedemptions(@Param('id') id: string, @Query() q: Record<string, string>) {
     return this.promo.redemptions(id, clampInt(q.page, 1, 1, 10_000), clampInt(q.pageSize, 20, 5, 50));
   }
 
+  @RequirePermission('promo.manage')
   @Patch('promo-codes/:id')
   updatePromo(@Req() req: Request, @Param('id') id: string, @Body() body: PromoInput) {
     this.promoWrites.check(this.actor(req));
     return this.promo.update(id, body ?? {});
   }
 
+  @RequirePermission('promo.manage')
   @Delete('promo-codes/:id')
   deletePromo(@Req() req: Request, @Param('id') id: string) {
     this.promoWrites.check(this.actor(req));

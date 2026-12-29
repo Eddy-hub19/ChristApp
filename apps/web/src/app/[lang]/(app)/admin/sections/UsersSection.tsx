@@ -11,6 +11,7 @@ import AdminFlockMute from "../AdminFlockMute";
 import AdminPasswordReset from "../AdminPasswordReset";
 import { Badge, Card, Confirm, Drawer, Pager, Person, QueryState, Stat, ago, cx, shortDate, useDebounced, DataTable } from "../hub/ui";
 import s from "../hub/hub.module.scss";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 
 const FILTERS = ["all", "new", "online", "active", "vip", "disabled"] as const;
 const SORTS = ["new", "seen", "name"] as const;
@@ -90,7 +91,7 @@ export default function UsersSection() {
                     </td>
                     <td>
                       <span className={s.row} style={{ gap: 4, flexWrap: "nowrap" }}>
-                        {u.role === "admin" ? <Badge tone="accent"><ShieldCheck size={11} aria-hidden />{t("users.admin")}</Badge> : <span className={cx(s.muted, s.small)}>{t("users.userRole")}</span>}
+                        {u.role !== "user" ? <Badge tone="accent"><ShieldCheck size={11} aria-hidden />{t(`roles.name.${u.role}`)}</Badge> : <span className={cx(s.muted, s.small)}>{t("users.userRole")}</span>}
                         {u.isVip ? <Badge tone="warn"><Crown size={11} aria-hidden />VIP</Badge> : null}
                       </span>
                     </td>
@@ -115,6 +116,8 @@ function UserDrawer({ id, onClose }: { id: string | null; onClose: () => void })
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState<null | "vip" | "tester" | "delete">(null);
   const [copied, setCopied] = useState(false);
+  const [reason, setReason] = useState("");
+  const { can } = useAdminAccess();
   const detail = useQuery({ queryKey: ["admin-hub", "user", id], queryFn: () => hubFetch<HubUserDetail>(`/admin/users/${id}`), enabled: !!id, staleTime: 10_000 });
   const u = detail.data;
   const done = useCallback(() => {
@@ -122,8 +125,14 @@ function UserDrawer({ id, onClose }: { id: string | null; onClose: () => void })
     void qc.invalidateQueries({ queryKey: ["admin-hub", "users"] });
     void qc.invalidateQueries({ queryKey: ["admin-hub", "user", id] });
   }, [qc, id]);
-  const vip = useMutation({ mutationFn: (next: boolean) => hubFetch(`/admin/members/${id}/vip`, { method: "POST", body: { vip: next } }), onSuccess: done });
-  const testerQ = useQuery({ queryKey: ["admin-hub", "user-tester", id], queryFn: () => hubFetch<{ tester: boolean }>(`/admin/kingdom-testers/members/${id}`), enabled: !!id });
+  const vip = useMutation({
+    mutationFn: (next: boolean) => hubFetch(`/admin/members/${id}/vip`, { method: "POST", body: { vip: next }, reason: reason.trim() }),
+    onSuccess: () => {
+      setReason("");
+      done();
+    },
+  });
+  const testerQ = useQuery({ queryKey: ["admin-hub", "user-tester", id], queryFn: () => hubFetch<{ tester: boolean }>(`/admin/kingdom-testers/members/${id}`), enabled: !!id && can("games.view") });
   const isTester = testerQ.data?.tester === true;
   const tester = useMutation({
     mutationFn: (next: boolean) => hubFetch(`/admin/kingdom-testers/members/${id}`, { method: "POST", body: { tester: next } }),
@@ -156,7 +165,7 @@ function UserDrawer({ id, onClose }: { id: string | null; onClose: () => void })
           <div className={s.row}>
             {u.online ? <Badge tone="ok"><span className={s.dot} />{t("users.online")}</Badge> : <Badge>{t("users.offline")}</Badge>}
             {u.isVip ? <Badge tone="warn"><Crown size={11} aria-hidden />VIP</Badge> : null}
-            {u.role === "admin" ? <Badge tone="accent">{t("users.admin")}</Badge> : null}
+            {u.role !== "user" ? <Badge tone="accent">{t(`roles.name.${u.role}`)}</Badge> : null}
             {u.isActive ? <Badge tone="ok">{t("users.enabled")}</Badge> : <Badge tone="bad">{t("users.disabled")}</Badge>}
           </div>
           <dl className={s.kv}>
@@ -178,22 +187,26 @@ function UserDrawer({ id, onClose }: { id: string | null; onClose: () => void })
 
           <Card title={t("users.tools")}>
             <div className={s.row} style={{ marginBottom: 12 }}>
+              {can("users.premium") ? (
               <button type="button" className={u.isVip ? s.btn : s.btnPrimary} onClick={() => setConfirm("vip")}>
                 <Crown size={14} aria-hidden /> {u.isVip ? t("users.revokeVip") : t("users.grantVip")}
               </button>
+              ) : null}
+              {can("games.manage") ? (
               <button type="button" role="switch" aria-checked={isTester} className={isTester ? s.btnPrimary : s.btn} disabled={!testerQ.data || tester.isPending} onClick={() => setConfirm("tester")}>
                 {t("testers.toggle")}: {t(isTester ? "testers.on" : "testers.off")}
               </button>
+              ) : null}
             </div>
             {/* Существующие инструменты (рубины/изумруды, мут, ссылка на сброс пароля) используются как есть. */}
             <div className={s.grid}>
-              <AdminMemberRubies memberId={id} />
-              <AdminFlockMute memberId={id} />
-              <AdminPasswordReset memberId={id} />
+              {can("economy.view") ? <AdminMemberRubies memberId={id} readOnly={!can("economy.manage")} /> : null}
+              {can("users.moderate") ? <AdminFlockMute memberId={id} /> : null}
+              {can("users.moderate") ? <AdminPasswordReset memberId={id} /> : null}
             </div>
           </Card>
 
-          {u.role !== "admin" ? (
+          {u.role === "user" && can("users.delete") ? (
             <Card title={t("users.danger")}>
               <button type="button" className={s.btnDanger} onClick={() => setConfirm("delete")}>
                 {t("users.deleteBtn")}
@@ -204,9 +217,15 @@ function UserDrawer({ id, onClose }: { id: string | null; onClose: () => void })
 
           <Confirm
             open={confirm === "vip"}
-            text={t(u.isVip ? "users.vipConfirmOff" : "users.vipConfirmOn", { name: nameOf(u) })}
+            text={
+              <>
+                {t(u.isVip ? "users.vipConfirmOff" : "users.vipConfirmOn", { name: nameOf(u) })}
+                <input className={s.input} style={{ width: "100%", marginTop: 10 }} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder={t("roles.reason")} aria-label={t("roles.reason")} />
+                {vip.error ? <p className={s.errText}>{t("roles.failed")}</p> : null}
+              </>
+            }
             confirmLabel={u.isVip ? t("users.revokeVip") : t("users.grantVip")}
-            busy={vip.isPending}
+            busy={vip.isPending || !reason.trim()}
             onConfirm={() => vip.mutate(!u.isVip)}
             onCancel={() => setConfirm(null)}
           />

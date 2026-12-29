@@ -1,3 +1,4 @@
+import { RequirePermission } from './access/require-permission.decorator';
 import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Patch, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
 import { isBugStatus } from 'src/kingdom/kingdom.bugs';
@@ -18,6 +19,7 @@ export class AdminKingdomBugsController {
     private readonly chat: ChatGateway,
   ) {}
 
+  @RequirePermission('games.view')
   @Get()
   async list(@Query('status') status?: string, @Query('chapter') chapter?: string, @Query('page') page?: string) {
     const ch = Number.parseInt(chapter ?? '', 10);
@@ -31,11 +33,13 @@ export class AdminKingdomBugsController {
     return { items: r.items, total: r.total, page: pg, pageSize: PAGE };
   }
 
+  @RequirePermission('games.view')
   @Get('new-count')
   async newCount() {
     return { count: await this.bugs.countNew() };
   }
 
+  @RequirePermission('games.manage')
   @Patch(':id')
   async setStatus(@Param('id') id: string, @Body() body: { status?: unknown }) {
     if (!isBugStatus(body?.status)) throw new BadRequestException('bad status');
@@ -46,6 +50,7 @@ export class AdminKingdomBugsController {
     return { ok: true };
   }
 
+  @RequirePermission('games.manage')
   @Delete(':id')
   async remove(@Param('id') id: string) {
     if (!(await this.bugs.remove(id))) throw new NotFoundException();

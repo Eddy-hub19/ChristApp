@@ -74,7 +74,9 @@
   "processes": "Процессы",
   "health": "Состояние сервисов",
   "settings": "Настройки",
-  "aria": "Навигация админки"
+  "aria": "Навигация админки",
+  "roles": "Роли",
+  "audit": "Журнал аудита"
  },
  "app": "Christ App Admin",
  "backToApp": "В приложение",
@@ -548,5 +550,66 @@
   "delete": "Удалить",
   "cancel": "Отмена",
   "newCount": "Новых: {n}"
+ },
+ "roles": {
+  "role": "Роль",
+  "none": "Без роли",
+  "assign": "Назначить роль",
+  "search": "Найти по имени или email",
+  "locked": "из конфига",
+  "staff": "Сотрудники",
+  "member": "Сотрудник",
+  "matrix": "Что может каждая роль",
+  "confirmSet": "Назначить {name} роль «{role}»?",
+  "confirmRemove": "Снять роль с {name}?",
+  "reason": "Причина изменения",
+  "apply": "Применить",
+  "failed": "Не удалось: проверьте права и причину.",
+  "name": {
+   "super_admin": "Super Admin",
+   "admin": "Admin",
+   "moderator": "Moderator",
+   "game_master": "Game Master",
+   "support": "Support",
+   "developer": "Developer",
+   "analyst": "Analyst",
+   "tester": "Tester"
+  },
+  "perm": {
+   "dashboard_view": "обзор",
+   "analytics_view": "аналитика",
+   "users_view": "просмотр пользователей",
+   "users_moderate": "муты и сброс паролей",
+   "users_premium": "выдача VIP",
+   "users_delete": "удаление аккаунтов",
+   "economy_view": "просмотр экономики",
+   "economy_manage": "начисления и цены",
+   "roles_view": "просмотр ролей",
+   "roles_manage": "назначение ролей",
+   "promo_view": "просмотр промокодов",
+   "promo_manage": "управление промокодами",
+   "notifications_view": "просмотр рассылок",
+   "notifications_send": "отправка рассылок",
+   "content_manage": "контент и модерация",
+   "games_view": "просмотр игр",
+   "games_manage": "управление играми",
+   "system_view": "состояние серверов",
+   "system_manage": "запуск процессов и замеров",
+   "audit_view": "журнал аудита",
+   "settings_manage": "настройки приложения"
+  }
+ },
+ "audit": {
+  "actor": "Кто (логин)",
+  "action": "Действие или путь",
+  "when": "Когда",
+  "who": "Кто",
+  "what": "Действие",
+  "reason": "Причина",
+  "result": "Результат",
+  "request": "Запрос",
+  "target": "Объект",
+  "before": "Было",
+  "after": "Стало"
  }
 }

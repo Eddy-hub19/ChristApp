@@ -74,7 +74,9 @@
   "processes": "Processes",
   "health": "Service health",
   "settings": "Settings",
-  "aria": "Admin navigation"
+  "aria": "Admin navigation",
+  "roles": "Roles",
+  "audit": "Audit log"
  },
  "app": "Christ App Admin",
  "backToApp": "Back to app",
@@ -548,5 +550,66 @@
   "delete": "Delete",
   "cancel": "Cancel",
   "newCount": "{n} new"
+ },
+ "roles": {
+  "role": "Role",
+  "none": "No role",
+  "assign": "Assign a role",
+  "search": "Search by name or email",
+  "locked": "from config",
+  "staff": "Staff",
+  "member": "Member",
+  "matrix": "What each role can do",
+  "confirmSet": "Give {name} the “{role}” role?",
+  "confirmRemove": "Remove the role from {name}?",
+  "reason": "Reason for the change",
+  "apply": "Apply",
+  "failed": "Failed: check permissions and the reason.",
+  "name": {
+   "super_admin": "Super Admin",
+   "admin": "Admin",
+   "moderator": "Moderator",
+   "game_master": "Game Master",
+   "support": "Support",
+   "developer": "Developer",
+   "analyst": "Analyst",
+   "tester": "Tester"
+  },
+  "perm": {
+   "dashboard_view": "dashboard",
+   "analytics_view": "analytics",
+   "users_view": "view users",
+   "users_moderate": "mutes and password resets",
+   "users_premium": "grant VIP",
+   "users_delete": "delete accounts",
+   "economy_view": "view economy",
+   "economy_manage": "grants and prices",
+   "roles_view": "view roles",
+   "roles_manage": "assign roles",
+   "promo_view": "view promo codes",
+   "promo_manage": "manage promo codes",
+   "notifications_view": "view notifications",
+   "notifications_send": "send notifications",
+   "content_manage": "content and moderation",
+   "games_view": "view games",
+   "games_manage": "manage games",
+   "system_view": "server status",
+   "system_manage": "run jobs and benchmarks",
+   "audit_view": "audit log",
+   "settings_manage": "app settings"
+  }
+ },
+ "audit": {
+  "actor": "Who (username)",
+  "action": "Action or path",
+  "when": "When",
+  "who": "Who",
+  "what": "Action",
+  "reason": "Reason",
+  "result": "Result",
+  "request": "Request",
+  "target": "Target",
+  "before": "Before",
+  "after": "After"
  }
 }

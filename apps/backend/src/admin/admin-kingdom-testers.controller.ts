@@ -1,3 +1,4 @@
+import { RequirePermission } from './access/require-permission.decorator';
 import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Post, Req, UseGuards, UseInterceptors } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Request } from 'express';
@@ -20,6 +21,7 @@ export class AdminKingdomTestersController {
     private readonly tester: KingdomTesterService,
   ) {}
 
+  @RequirePermission('games.view')
   @Get()
   async overview() {
     const [testers, rooms, results] = await Promise.all([
@@ -37,11 +39,13 @@ export class AdminKingdomTestersController {
     };
   }
 
+  @RequirePermission('games.view')
   @Get('members/:id')
   async state(@Param('id') id: string) {
     return { tester: await this.tester.allowed(id) };
   }
 
+  @RequirePermission('games.manage')
   @Post('members/:id')
   async set(@Param('id') id: string, @Body() body: { tester?: unknown }) {
     if (typeof body?.tester !== 'boolean') throw new BadRequestException('tester required');
@@ -52,6 +56,7 @@ export class AdminKingdomTestersController {
     return { tester: body.tester };
   }
 
+  @RequirePermission('games.manage')
   @Delete('rooms/:code')
   async removeRoom(@Param('code') code: string) {
     const c = code.toUpperCase();
@@ -63,6 +68,7 @@ export class AdminKingdomTestersController {
   }
 
   /** Воспроизвести баг: тестовое королевство администратора с состоянием из отчёта. */
+  @RequirePermission('games.manage')
   @Post('reproduce/:bugId')
   async reproduce(@Param('bugId') bugId: string, @Req() req: Request) {
     const adminId = (req.user as { id: string }).id;

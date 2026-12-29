@@ -74,7 +74,9 @@
   "processes": "Процеси",
   "health": "Стан сервісів",
   "settings": "Налаштування",
-  "aria": "Навігація адмінки"
+  "aria": "Навігація адмінки",
+  "roles": "Ролі",
+  "audit": "Журнал аудиту"
  },
  "app": "Christ App Admin",
  "backToApp": "У застосунок",
@@ -548,5 +550,66 @@
   "delete": "Видалити",
   "cancel": "Скасувати",
   "newCount": "Нових: {n}"
+ },
+ "roles": {
+  "role": "Роль",
+  "none": "Без ролі",
+  "assign": "Призначити роль",
+  "search": "Знайти за іменем або email",
+  "locked": "з конфігу",
+  "staff": "Співробітники",
+  "member": "Співробітник",
+  "matrix": "Що може кожна роль",
+  "confirmSet": "Призначити {name} роль «{role}»?",
+  "confirmRemove": "Зняти роль з {name}?",
+  "reason": "Причина зміни",
+  "apply": "Застосувати",
+  "failed": "Не вдалося: перевірте права та причину.",
+  "name": {
+   "super_admin": "Super Admin",
+   "admin": "Admin",
+   "moderator": "Moderator",
+   "game_master": "Game Master",
+   "support": "Support",
+   "developer": "Developer",
+   "analyst": "Analyst",
+   "tester": "Tester"
+  },
+  "perm": {
+   "dashboard_view": "огляд",
+   "analytics_view": "аналітика",
+   "users_view": "перегляд користувачів",
+   "users_moderate": "муты та скидання паролів",
+   "users_premium": "видача VIP",
+   "users_delete": "видалення акаунтів",
+   "economy_view": "перегляд економіки",
+   "economy_manage": "нарахування та ціни",
+   "roles_view": "перегляд ролей",
+   "roles_manage": "призначення ролей",
+   "promo_view": "перегляд промокодів",
+   "promo_manage": "керування промокодами",
+   "notifications_view": "перегляд розсилок",
+   "notifications_send": "надсилання розсилок",
+   "content_manage": "контент і модерація",
+   "games_view": "перегляд ігор",
+   "games_manage": "керування іграми",
+   "system_view": "стан серверів",
+   "system_manage": "запуск процесів і замірів",
+   "audit_view": "журнал аудиту",
+   "settings_manage": "налаштування застосунку"
+  }
+ },
+ "audit": {
+  "actor": "Хто (логін)",
+  "action": "Дія або шлях",
+  "when": "Коли",
+  "who": "Хто",
+  "what": "Дія",
+  "reason": "Причина",
+  "result": "Результат",
+  "request": "Запит",
+  "target": "Об'єкт",
+  "before": "Було",
+  "after": "Стало"
  }
 }

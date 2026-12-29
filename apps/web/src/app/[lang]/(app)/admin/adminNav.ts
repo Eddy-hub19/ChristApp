@@ -1,17 +1,18 @@
-import { Activity, Bug, BarChart3, Bell, Castle, Clapperboard, Gauge, Gem, HeartPulse, Puzzle, Settings, Ticket, Users, type LucideIcon } from "lucide-react";
+import { Activity, Bug, BarChart3, Bell, Castle, Clapperboard, Gauge, Gem, HeartPulse, Puzzle, ScrollText, Settings, ShieldCheck, Ticket, Users, type LucideIcon } from "lucide-react";
+import type { Permission } from "@/lib/queries/adminAccess";
 
 /** Разделы админки. «Обзор» открывается по умолчанию; раздел живёт в адресе: /admin?tab=users. */
-export type AdminTab = "overview" | "analytics" | "users" | "notifications" | "promo" | "cinema" | "puzzles" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "processes" | "health" | "settings";
+export type AdminTab = "overview" | "analytics" | "users" | "roles" | "audit" | "notifications" | "promo" | "cinema" | "puzzles" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "processes" | "health" | "settings";
 
 export type AdminGroup = "main" | "comms" | "content" | "games" | "system";
 
 /** Группы сайдбара и их разделы в порядке показа («Отары» из навигации убраны, сама игра не тронута). */
 export const ADMIN_GROUPS: ReadonlyArray<{ id: AdminGroup; tabs: readonly AdminTab[] }> = [
-  { id: "main", tabs: ["overview", "analytics", "users"] },
+  { id: "main", tabs: ["overview", "analytics", "users", "roles"] },
   { id: "comms", tabs: ["notifications", "promo"] },
   { id: "content", tabs: ["cinema", "puzzles"] },
   { id: "games", tabs: ["kingdoms", "kingdomBugs", "kingdomEconomy"] },
-  { id: "system", tabs: ["processes", "health", "settings"] },
+  { id: "system", tabs: ["processes", "health", "audit", "settings"] },
 ];
 
 export const ADMIN_TABS: AdminTab[] = ADMIN_GROUPS.flatMap((g) => [...g.tabs]);
@@ -22,6 +23,8 @@ export const ADMIN_TAB_ICONS: Record<AdminTab, LucideIcon> = {
   overview: Gauge,
   analytics: BarChart3,
   users: Users,
+  roles: ShieldCheck,
+  audit: ScrollText,
   notifications: Bell,
   promo: Ticket,
   cinema: Clapperboard,
@@ -32,6 +35,25 @@ export const ADMIN_TAB_ICONS: Record<AdminTab, LucideIcon> = {
   processes: Activity,
   health: HeartPulse,
   settings: Settings,
+};
+
+/** Разрешение, без которого раздел не показывается (сервер всё равно проверяет каждый запрос). */
+export const ADMIN_TAB_PERMISSION: Record<AdminTab, Permission> = {
+  overview: "dashboard.view",
+  analytics: "analytics.view",
+  users: "users.view",
+  roles: "roles.view",
+  notifications: "notifications.view",
+  promo: "promo.view",
+  cinema: "content.manage",
+  puzzles: "content.manage",
+  kingdoms: "games.view",
+  kingdomBugs: "games.view",
+  kingdomEconomy: "economy.view",
+  processes: "system.view",
+  health: "system.view",
+  audit: "audit.view",
+  settings: "settings.manage",
 };
 
 /** Старые значения ?tab=: закладки и ссылки продолжают работать. */
