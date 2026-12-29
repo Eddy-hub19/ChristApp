@@ -2852,6 +2852,7 @@
   "authErrors": {
     "RESET_TOKEN_INVALID": "This link is invalid or has expired. Ask for a new one.",
     "INVALID_CREDENTIALS": "Wrong nickname or password.",
+    "ACCOUNT_BLOCKED": "This account is blocked.",
     "RATE_LIMITED": "Too many attempts, try again in {minutes, plural, one {# minute} other {# minutes}}.",
     "USERNAME_TAKEN": "This nickname is already taken. Pick another one.",
     "EMAIL_TAKEN": "This email is already registered. Sign in or use another one.",

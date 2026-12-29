@@ -12,8 +12,10 @@ import AdminPasswordReset from "../AdminPasswordReset";
 import { Badge, Card, Confirm, Drawer, Pager, Person, QueryState, Stat, ago, cx, shortDate, useDebounced, DataTable } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 import { useAdminAccess } from "@/lib/queries/adminAccess";
+import UserRestrictions from "./UserRestrictions";
 
-const FILTERS = ["all", "new", "online", "active", "vip", "disabled"] as const;
+const FILTERS = ["all", "new", "online", "active", "inactive", "vip", "restricted", "disabled"] as const;
+const ROLE_FILTERS = ["staff", "none", "super_admin", "admin", "moderator", "game_master", "support", "developer", "analyst", "tester"] as const;
 const SORTS = ["new", "seen", "name"] as const;
 const PAGE_SIZE = 25;
 
@@ -26,12 +28,15 @@ export default function UsersSection() {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const [sort, setSort] = useState<(typeof SORTS)[number]>("new");
   const [page, setPage] = useState(1);
+  const [role, setRole] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const q = useDebounced(search.trim());
 
   const list = useQuery({
-    queryKey: ["admin-hub", "users", { q, filter, sort, page }],
-    queryFn: () => hubFetch<Paged<HubUser>>(`/admin/users${qs({ search: q, filter: filter === "all" ? "" : filter, sort, page, pageSize: PAGE_SIZE })}`),
+    queryKey: ["admin-hub", "users", { q, filter, sort, page, role, from, to }],
+    queryFn: () => hubFetch<Paged<HubUser>>(`/admin/users${qs({ search: q, filter: filter === "all" ? "" : filter, sort, page, pageSize: PAGE_SIZE, role, from, to })}`),
     placeholderData: keepPreviousData,
     staleTime: 15_000,
   });
@@ -50,6 +55,22 @@ export default function UsersSection() {
             </option>
           ))}
         </select>
+        <select className={s.select} value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }} aria-label={t("users.role")}>
+          <option value="">{t("users.anyRole")}</option>
+          {ROLE_FILTERS.map((id) => (
+            <option key={id} value={id}>
+              {id === "staff" || id === "none" ? t(`users.r.${id}`) : t(`roles.name.${id}`)}
+            </option>
+          ))}
+        </select>
+        <label className={cx(s.row, s.small, s.muted)} style={{ gap: 4 }}>
+          {t("users.regFrom")}
+          <input className={s.input} type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setPage(1); }} />
+        </label>
+        <label className={cx(s.row, s.small, s.muted)} style={{ gap: 4 }}>
+          {t("users.regTo")}
+          <input className={s.input} type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setPage(1); }} />
+        </label>
         <div className={s.chips} role="group">
           {FILTERS.map((id) => (
             <button key={id} type="button" className={s.chip} aria-pressed={filter === id} onClick={() => { setFilter(id); setPage(1); }}>
@@ -95,7 +116,17 @@ export default function UsersSection() {
                         {u.isVip ? <Badge tone="warn"><Crown size={11} aria-hidden />VIP</Badge> : null}
                       </span>
                     </td>
-                    <td>{u.isActive ? <Badge tone="ok">{t("users.enabled")}</Badge> : <Badge tone="bad">{t("users.disabled")}</Badge>}</td>
+                    <td>
+                      {!u.isActive ? (
+                        <Badge tone="bad">{t("users.disabled")}</Badge>
+                      ) : u.restrictions.length ? (
+                        <span className={s.row} style={{ gap: 4, flexWrap: "nowrap" }}>
+                          {u.restrictions.map((k) => <Badge key={k} tone="bad">{t(`users.restrict.kinds.${k}`)}</Badge>)}
+                        </span>
+                      ) : (
+                        <Badge tone="ok">{t("users.enabled")}</Badge>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -183,7 +214,57 @@ function UserDrawer({ id, onClose }: { id: string | null; onClose: () => void })
             <Stat label={t("users.promos")} value={u.counts.promos} />
             <Stat label={t("users.rubies")} value={u.wallet.rubies} />
             <Stat label={t("users.emeralds")} value={u.wallet.emeralds} />
+            <Stat label={t("users.streak")} value={u.streakCount} />
+            <Stat label={t("users.bible")} value={u.bibleChaptersRead} />
+            <Stat label={t("users.quiz")} value={`${u.quizWins} / ${u.quizGames}`} />
           </div>
+
+          {u.flock ? (
+            <Card title={t("users.flockStats")}>
+              <dl className={s.kv}>
+                <dt>{t("users.flockGames")}</dt><dd>{u.flock.games}</dd>
+                <dt>{t("users.flockBest")}</dt><dd>{u.flock.bestMass}</dd>
+                <dt>{t("users.flockEaten")}</dt><dd>{u.flock.eaten}</dd>
+                <dt>{t("users.flockTop")}</dt><dd>{Math.round(u.flock.topSeconds / 60)}</dd>
+                <dt>{t("users.flockColiseum")}</dt><dd>{u.flock.coliseumWins}</dd>
+              </dl>
+            </Card>
+          ) : null}
+
+          <Card title={`${t("users.achievements")} (${u.achievements.length})`}>
+            {u.achievements.length === 0 ? (
+              <p className={cx(s.muted, s.small)}>{t("users.noAchievements")}</p>
+            ) : (
+              <div className={s.chips}>
+                {u.achievements.map((a) => (
+                  <Badge key={`${a.game}:${a.key}`}>
+                    <span title={shortDate(a.createdAt, lang)}>{a.game === "flock" ? t("users.gameFlock") : t("users.gameKingdom")}: {a.key}</span>
+                  </Badge>
+                ))}
+              </div>
+            )}
+          </Card>
+
+          <UserRestrictions userId={id} history={u.restrictionHistory} canEdit={can("users.moderate") && u.role !== "super_admin"} onChanged={done} />
+
+          {u.adminHistory ? (
+            <Card title={t("users.history")}>
+              {u.adminHistory.length === 0 ? (
+                <p className={cx(s.muted, s.small)}>{t("users.noHistory")}</p>
+              ) : (
+                <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 6 }}>
+                  {u.adminHistory.map((h) => (
+                    <li key={h.id} className={s.small} style={{ overflowWrap: "anywhere" }}>
+                      <span className={s.muted}>{shortDate(h.createdAt, lang)} · {h.actorName} · </span>
+                      <span className={s.mono}>{h.action ?? "-"}</span>
+                      {h.status >= 400 ? <Badge tone="bad">{h.status}</Badge> : null}
+                      {h.reason ? <span className={s.muted}> · {h.reason}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+          ) : null}
 
           <Card title={t("users.tools")}>
             <div className={s.row} style={{ marginBottom: 12 }}>

@@ -1,4 +1,6 @@
 import './load-env';
+import { JwtService } from '@nestjs/jwt';
+import { RestrictionIoAdapter } from './restrictions/restriction-io.adapter';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -70,6 +72,7 @@ function isPrivateLanHttpOrigin(origin: string): boolean {
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  app.useWebSocketAdapter(new RestrictionIoAdapter(app, app.get(JwtService, { strict: false })));
 
   // за балансировщиком Render: req.ip - адрес клиента, а не прокси
   app.set('trust proxy', 1);

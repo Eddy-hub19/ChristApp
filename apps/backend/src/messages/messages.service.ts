@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { restrictions } from 'src/restrictions/restriction-registry';
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { MessageType, Prisma, type User } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { PUBLIC_USER_SELECT } from 'src/common/public-user';
@@ -130,6 +131,10 @@ export class MessagesService {
 
   constructor(private prisma: PrismaService) {}
 
+  private assertNotMuted(userId: string) {
+    if (restrictions.has(userId, 'chat_mute')) throw new ForbiddenException('chat_muted');
+  }
+
   userCanPostToRoom(userId: string, roomId: string) {
     return canUserPostToRoom(this.prisma, userId, roomId);
   }
@@ -139,6 +144,7 @@ export class MessagesService {
   }
 
   async createMessage(content: string, userId: string) {
+    this.assertNotMuted(userId);
     return this.prisma.message.create({
       data: {
         type: MessageType.TEXT,
@@ -211,6 +217,7 @@ export class MessagesService {
     ),
   ) {
     const { roomId, senderId, type } = params;
+    if (type !== 'SYSTEM') this.assertNotMuted(senderId);
     const content =
       type === 'VIDEO_NOTE' ? null : (params.content?.trim() || null);
     const fileUrl =

@@ -160,7 +160,9 @@
    "online": "Online",
    "active": "Active",
    "vip": "VIP",
-   "disabled": "Disabled"
+   "disabled": "Disabled",
+   "inactive": "Inactive 30d",
+   "restricted": "Restricted"
   },
   "s": {
    "new": "Newest",
@@ -192,7 +194,27 @@
   "deleteConfirm": "Delete {name} (@{username}) permanently? This cannot be undone.",
   "deleteYes": "Yes, delete",
   "deleteFail": "Could not delete",
-  "noBio": "No bio"
+  "noBio": "No bio",
+  "anyRole": "Any role",
+  "r": {"staff": "All staff", "none": "No role"},
+  "regFrom": "From",
+  "regTo": "To",
+  "streak": "Day streak",
+  "bible": "Bible chapters",
+  "quiz": "Quiz: wins / games",
+  "flockStats": "Flock",
+  "flockGames": "Games",
+  "flockBest": "Best mass",
+  "flockEaten": "Eaten",
+  "flockTop": "Minutes in top",
+  "flockColiseum": "Arena wins",
+  "achievements": "Achievements",
+  "noAchievements": "No achievements yet",
+  "gameFlock": "Flock",
+  "gameKingdom": "Kingdom",
+  "history": "Admin actions",
+  "noHistory": "No actions yet",
+  "restrict": {"title": "Restrictions", "kind": "Restriction type", "term": "Duration", "apply": "Restrict", "lift": "Lift", "none": "No restrictions", "reason": "Reason", "revoked": "lifted by {name}", "confirmAdd": "{kind}, duration: {term}. Enter a reason.", "confirmLift": "Lift this restriction? Enter a reason.", "kinds": {"ban": "Blocked", "chat_mute": "Muted", "games": "Games banned"}, "terms": {"h1": "1 hour", "h24": "1 day", "h72": "3 days", "h168": "7 days", "h720": "30 days", "h0": "permanent"}, "errors": {"super_admin_protected": "A Super Admin cannot be restricted.", "own_account": "You cannot restrict yourself.", "staff_account": "Only a Super Admin can restrict a staff account.", "generic": "Something went wrong."}}
  },
  "an": {
   "title": "Analytics",

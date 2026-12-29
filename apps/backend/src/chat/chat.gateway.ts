@@ -1,3 +1,4 @@
+import { restrictions } from 'src/restrictions/restriction-registry';
 import { FlockInviteLimiter, isFlockInviteContent } from './flock-invite-limit';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -2491,6 +2492,11 @@ export class ChatGateway
       return;
     }
 
+    if (restrictions.has(user.id, 'chat_mute')) {
+      client.emit('error', 'Администратор временно запретил вам отправлять сообщения.');
+      return;
+    }
+
     const { roomId } = body;
 
     if (!roomId) {
@@ -2729,6 +2735,14 @@ export class ChatGateway
       typeof body?.messageId === 'string' ? body.messageId.trim() : '';
     const content =
       typeof body?.content === 'string' ? body.content.trim() : '';
+    if (restrictions.has(user.id, 'chat_mute')) {
+      client.emit('editMessageResult', {
+        ok: false,
+        messageId,
+        error: 'Администратор временно запретил вам отправлять сообщения.',
+      });
+      return;
+    }
     if (!messageId) {
       client.emit('editMessageResult', {
         ok: false,

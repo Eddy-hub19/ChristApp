@@ -9,6 +9,7 @@ datasource db {
 model User {
   id                String             @id @default(uuid())
   adminRole         AdminRoleAssignment?
+  restrictions      UserRestriction[]
   bethlehemGifts    BethlehemGift[]
   email             String             @unique
   /// * Уникальный @username (латиница, нижний регистр).
@@ -1237,4 +1238,22 @@ model BackgroundTaskRun {
 
   @@index([taskId, at(sort: Desc)])
   @@index([at])
+}
+
+/// Блокировки и временные ограничения аккаунта (ban | chat_mute | games). Не удаляются: отзыв - revokedAt.
+model UserRestriction {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        String    @db.VarChar(16)
+  reason      String    @db.VarChar(300)
+  createdById String
+  createdAt   DateTime  @default(now())
+  /// null - бессрочно.
+  until       DateTime?
+  revokedAt   DateTime?
+  revokedById String?
+
+  @@index([userId, createdAt])
+  @@index([revokedAt, until])
 }

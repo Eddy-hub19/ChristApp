@@ -8,6 +8,7 @@ import { ADMIN_ROLES, ROLE_PERMISSIONS, roleAllows, type AdminRole } from './acc
 import { auditDetails, reasonFrom } from './audit-context';
 import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { AdminInsightsService } from './admin-insights.service';
+import { RestrictionsService } from './restrictions.service';
 import { AdminPromoService, type PromoInput } from './admin-promo.service';
 import { RateLimiter } from './admin-rate-limit';
 import { clampInt } from './admin-insights.service';
@@ -22,6 +23,7 @@ export class AdminHubController {
     private readonly insights: AdminInsightsService,
     private readonly promo: AdminPromoService,
     private readonly access: AdminAccessService,
+    private readonly restrictions: RestrictionsService,
   ) {}
 
   private actor(req: Request): string {
@@ -47,10 +49,34 @@ export class AdminHubController {
 
   @RequirePermission('users.view')
   @Get('users/:id')
-  async user(@Param('id') id: string) {
+  async user(@Req() req: Request, @Param('id') id: string) {
     const u = await this.insights.userDetail(id);
     if (!u) throw new NotFoundException('member_not_found');
-    return u;
+    const role = (req as Request & { adminRole?: AdminRole }).adminRole ?? null;
+    const [history, adminHistory] = await Promise.all([
+      this.restrictions.history(id),
+      roleAllows(role, 'audit.view') ? this.insights.userAdminHistory(id) : null,
+    ]);
+    return { ...u, restrictionHistory: history, adminHistory };
+  }
+
+  /** Блокировка (ban), запрет писать (chat_mute) или играть (games): срок в часах, null - бессрочно; причина обязательна. */
+  @RequirePermission('users.moderate')
+  @Post('users/:id/restrictions')
+  async restrict(@Req() req: Request, @Param('id') id: string, @Body() body: { kind?: unknown; hours?: unknown }) {
+    const actor = { ...(req.user as { id?: string; username?: string }), id: this.actor(req) };
+    const res = await this.restrictions.add(actor, id, { kind: body?.kind, hours: body?.hours, reason: reasonFrom(req) });
+    auditDetails(req, { action: `users.restrict.${res.kind}`, targetType: 'user', targetId: id, after: { until: res.until?.toISOString() ?? null } });
+    return res;
+  }
+
+  @RequirePermission('users.moderate')
+  @Delete('users/:id/restrictions/:restrictionId')
+  async unrestrict(@Req() req: Request, @Param('id') id: string, @Param('restrictionId') restrictionId: string) {
+    const actor = { ...(req.user as { id?: string; username?: string }), id: this.actor(req) };
+    if (reasonFrom(req).length < 3) throw new BadRequestException('reason_required');
+    auditDetails(req, { action: 'users.unrestrict', targetType: 'user', targetId: id, before: { restrictionId } });
+    return this.restrictions.revoke(actor, id, restrictionId);
   }
 
   @RequirePermission('games.view')

@@ -49,11 +49,22 @@ export type DashboardData = {
 export type HubUser = {
   id: string; email: string; username: string; nickname: string | null; avatarUrl: string | null;
   createdAt: string; lastSeenAt: string | null; isVip: boolean; isActive: boolean; online: boolean; role: AdminRole | "user";
+  restrictions: HubRestrictionKind[];
+};
+export type HubRestrictionKind = "ban" | "chat_mute" | "games";
+export type HubRestriction = {
+  id: string; kind: HubRestrictionKind; reason: string; createdAt: string; until: string | null; revokedAt: string | null;
+  createdBy: string | null; revokedBy: string | null; active: boolean;
 };
 export type HubUserDetail = HubUser & {
   bio: string | null; bibleChaptersRead: number; streakCount: number;
   counts: { messages: number; kingdoms: number; pushDevices: number; promos: number };
   wallet: { rubies: number; emeralds: number };
+  quizGames: number; quizWins: number;
+  flock: { games: number; bestMass: number; eaten: number; topSeconds: number; coliseumWins: number } | null;
+  achievements: { key: string; amount: number; createdAt: string; game: "flock" | "kingdom" }[];
+  restrictionHistory: HubRestriction[];
+  adminHistory: { id: string; actorName: string; action: string | null; reason: string | null; status: number; createdAt: string }[] | null;
 };
 
 export type PromoTotals = { codes: number; activations: number; rubies: number; emeralds: number };

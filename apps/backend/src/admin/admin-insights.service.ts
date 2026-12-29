@@ -1,3 +1,5 @@
+import { isAdminRole } from './access/permissions';
+import { restrictions } from 'src/restrictions/restriction-registry';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { presence } from 'src/chat/presence.registry';
@@ -79,7 +81,7 @@ export class AdminInsightsService {
     });
   }
 
-  async users(q: { search?: string; filter?: string; sort?: string; page?: string; pageSize?: string }) {
+  async users(q: { search?: string; filter?: string; sort?: string; page?: string; pageSize?: string; role?: string; from?: string; to?: string }) {
     const page = clampInt(q.page, 1, 1, 100_000);
     const pageSize = clampInt(q.pageSize, 25, 5, MAX_PAGE_SIZE);
     const now = Date.now();
@@ -98,6 +100,22 @@ export class AdminInsightsService {
     else if (q.filter === 'active') Object.assign(where, activeMemberWhere(now));
     else if (q.filter === 'disabled') where.isActive = false;
     else if (q.filter === 'online') where.id = { in: presence.onlineUserIds().slice(0, 1000) };
+    else if (q.filter === 'inactive') where.AND = [{ OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: new Date(now - 30 * DAY) } }] }];
+    else if (q.filter === 'restricted') where.id = { in: restrictions.userIds(now).slice(0, 1000) };
+    if (q.role === 'staff') where.adminRole = { isNot: null };
+    else if (q.role === 'none') where.adminRole = { is: null };
+    else if (isAdminRole(q.role)) where.adminRole = { is: { role: q.role } };
+    // даты регистрации (YYYY-MM-DD, UTC), обе границы включительно
+    const day = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? Date.parse(v) : null);
+    const from = day(q.from);
+    const to = day(q.to);
+    if (from !== null || to !== null) {
+      where.createdAt = {
+        ...(where.createdAt as Prisma.DateTimeFilter | undefined),
+        ...(from !== null ? { gte: new Date(from) } : {}),
+        ...(to !== null ? { lt: new Date(to + DAY) } : {}),
+      };
+    }
     const orderBy: Prisma.UserOrderByWithRelationInput[] =
       q.sort === 'seen' ? [{ lastSeenAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }] : q.sort === 'name' ? [{ username: 'asc' }] : [{ createdAt: 'desc' }];
     const [total, rows] = await Promise.all([
@@ -113,22 +131,24 @@ export class AdminInsightsService {
     const online = new Set(presence.onlineUserIds());
     return {
       total, page, pageSize,
-      items: rows.map(({ adminRole, ...u }) => ({ ...u, online: online.has(u.id), role: adminRole?.role ?? 'user' })),
+      items: rows.map(({ adminRole, ...u }) => ({ ...u, online: online.has(u.id), role: adminRole?.role ?? 'user', restrictions: restrictions.kindsOf(u.id) })),
     };
   }
 
   async userDetail(id: string) {
     const u = await this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, email: true, username: true, nickname: true, avatarUrl: true, bio: true, createdAt: true, lastSeenAt: true, isVip: true, isActive: true, bibleChaptersRead: true, streakCount: true, adminRole: { select: { role: true } } },
+      select: { id: true, email: true, username: true, nickname: true, avatarUrl: true, bio: true, createdAt: true, lastSeenAt: true, isVip: true, isActive: true, bibleChaptersRead: true, streakCount: true, quizGames: true, quizWins: true, adminRole: { select: { role: true } } },
     });
     if (!u) return null;
-    const [messages, kingdoms, pushDevices, promos, flock] = await Promise.all([
+    const [messages, kingdoms, pushDevices, promos, flock, achievements, kingdomRewards] = await Promise.all([
       this.prisma.message.count({ where: { senderId: id } }),
       this.prisma.kingdomRoom.count({ where: { OR: [{ ownerId: id }, { guestId: id }] } }),
       this.prisma.pushSubscription.count({ where: { userId: id } }),
       this.prisma.promoRedemption.count({ where: { userId: id } }),
-      this.prisma.flockProfile.findUnique({ where: { userId: id }, select: { rubies: true, emeralds: true } }),
+      this.prisma.flockProfile.findUnique({ where: { userId: id }, select: { rubies: true, emeralds: true, games: true, bestMass: true, eaten: true, topMs: true, coliseumWins: true } }),
+      this.prisma.flockAchievementClaim.findMany({ where: { userId: id }, select: { key: true, amount: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 50 }),
+      this.prisma.kingdomReward.findMany({ where: { userId: id }, select: { key: true, amount: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 50 }),
     ]);
     const { adminRole, ...user } = u;
     return {
@@ -136,8 +156,24 @@ export class AdminInsightsService {
       online: presence.isOnline(id),
       role: adminRole?.role ?? 'user',
       counts: { messages, kingdoms, pushDevices, promos },
-      wallet: flock ?? { rubies: 0, emeralds: 0 },
+      wallet: { rubies: flock?.rubies ?? 0, emeralds: flock?.emeralds ?? 0 },
+      flock: flock ? { games: flock.games, bestMass: flock.bestMass, eaten: flock.eaten, topSeconds: Math.round(Number(flock.topMs) / 1000), coliseumWins: flock.coliseumWins } : null,
+      achievements: [
+        ...achievements.map((a) => ({ ...a, game: 'flock' as const })),
+        ...kingdomRewards.map((a) => ({ ...a, game: 'kingdom' as const })),
+      ],
+      restrictions: restrictions.kindsOf(id),
     };
+  }
+
+  /** Что администраторы делали с этим аккаунтом (из журнала действий). */
+  userAdminHistory(id: string) {
+    return this.prisma.adminAuditLog.findMany({
+      where: { targetType: 'user', targetId: id },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      select: { id: true, actorName: true, action: true, reason: true, status: true, createdAt: true },
+    });
   }
 
   /** Королевства: страница из БД. Жителей/здания/«кампания пройдена» берём из JSON-состояния средствами Postgres, без выгрузки самого JSON. */
