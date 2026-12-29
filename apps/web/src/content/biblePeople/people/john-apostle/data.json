@@ -1,0 +1,370 @@
+{
+  "meaning": {
+    "refs": [
+      "MRK 1:19"
+    ]
+  },
+  "biography": [
+    {
+      "id": "fisherman",
+      "refs": [
+        "MAT 4:21-22",
+        "MRK 1:19-20",
+        "LUK 5:10"
+      ]
+    },
+    {
+      "id": "inner-circle",
+      "refs": [
+        "MRK 3:14-17",
+        "MRK 5:37",
+        "MRK 9:2-10",
+        "MRK 13:3"
+      ]
+    },
+    {
+      "id": "thunder",
+      "refs": [
+        "MRK 3:17",
+        "LUK 9:49-50",
+        "LUK 9:52-56",
+        "MRK 10:35-45"
+      ]
+    },
+    {
+      "id": "passion",
+      "refs": [
+        "LUK 22:8-13",
+        "MRK 14:32-42",
+        "MRK 14:50"
+      ]
+    },
+    {
+      "id": "witness",
+      "refs": [
+        "JHN 21:1-7",
+        "ACT 1:13-14",
+        "ACT 3:1-8",
+        "ACT 4:13-20"
+      ]
+    },
+    {
+      "id": "pillar",
+      "refs": [
+        "ACT 8:14-17",
+        "ACT 8:25",
+        "ACT 12:1-2",
+        "GAL 2:9"
+      ]
+    }
+  ],
+  "context": [
+    {
+      "id": "beloved",
+      "kind": "tradition",
+      "refs": [
+        "JHN 13:23",
+        "JHN 19:26-27",
+        "JHN 20:2-8",
+        "JHN 21:20-24"
+      ]
+    },
+    {
+      "id": "writings",
+      "kind": "tradition",
+      "refs": [
+        "JHN 21:24",
+        "1JN 1:1-4",
+        "2JN 1:1",
+        "REV 1:9"
+      ]
+    },
+    {
+      "id": "ephesus",
+      "kind": "tradition",
+      "refs": [
+        "REV 1:9-11"
+      ]
+    },
+    {
+      "id": "change",
+      "kind": "interpretation",
+      "refs": [
+        "LUK 9:54-55",
+        "1JN 4:7-8"
+      ]
+    }
+  ],
+  "family": [
+    {
+      "id": "zebedee",
+      "group": "parents",
+      "refs": [
+        "MRK 1:19-20"
+      ]
+    },
+    {
+      "id": "mother",
+      "group": "parents",
+      "refs": [
+        "MAT 20:20-21",
+        "MAT 27:56"
+      ]
+    },
+    {
+      "id": "james",
+      "group": "siblings",
+      "refs": [
+        "MRK 3:17",
+        "ACT 12:1-2"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "call",
+      "key": true,
+      "refs": [
+        "MAT 4:21-22"
+      ]
+    },
+    {
+      "id": "twelve",
+      "refs": [
+        "MRK 3:14-17"
+      ]
+    },
+    {
+      "id": "transfiguration",
+      "key": true,
+      "refs": [
+        "MRK 9:2-10"
+      ]
+    },
+    {
+      "id": "samaria-fire",
+      "refs": [
+        "LUK 9:49-56"
+      ]
+    },
+    {
+      "id": "seats",
+      "refs": [
+        "MRK 10:35-45"
+      ]
+    },
+    {
+      "id": "passover",
+      "refs": [
+        "LUK 22:8-13"
+      ]
+    },
+    {
+      "id": "gethsemane",
+      "key": true,
+      "refs": [
+        "MRK 14:32-42"
+      ]
+    },
+    {
+      "id": "tiberias",
+      "refs": [
+        "JHN 21:1-7"
+      ]
+    },
+    {
+      "id": "healing",
+      "key": true,
+      "refs": [
+        "ACT 3:1-11",
+        "ACT 4:13-20"
+      ]
+    },
+    {
+      "id": "samaria",
+      "refs": [
+        "ACT 8:14-25"
+      ]
+    },
+    {
+      "id": "james-death",
+      "refs": [
+        "ACT 12:1-2"
+      ]
+    },
+    {
+      "id": "pillars",
+      "key": true,
+      "refs": [
+        "GAL 2:9"
+      ]
+    }
+  ],
+  "character": [
+    {
+      "id": "ready",
+      "kind": "scripture",
+      "refs": [
+        "MAT 4:22"
+      ]
+    },
+    {
+      "id": "fiery",
+      "kind": "scripture",
+      "refs": [
+        "MRK 3:17",
+        "LUK 9:54"
+      ]
+    },
+    {
+      "id": "close",
+      "kind": "scripture",
+      "refs": [
+        "MRK 9:2",
+        "MRK 14:33"
+      ]
+    },
+    {
+      "id": "bold",
+      "kind": "scripture",
+      "refs": [
+        "ACT 4:13",
+        "ACT 4:19-20"
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "id": "rivalry",
+      "type": "mistake",
+      "refs": [
+        "LUK 9:49-50",
+        "MRK 9:38-40"
+      ]
+    },
+    {
+      "id": "fire",
+      "type": "mistake",
+      "refs": [
+        "LUK 9:52-56"
+      ]
+    },
+    {
+      "id": "ambition",
+      "type": "mistake",
+      "refs": [
+        "MRK 10:35-45"
+      ]
+    },
+    {
+      "id": "sleep",
+      "type": "lesson",
+      "refs": [
+        "MRK 14:37-38"
+      ]
+    },
+    {
+      "id": "loss",
+      "type": "trial",
+      "refs": [
+        "ACT 12:1-2"
+      ]
+    }
+  ],
+  "related": [
+    {
+      "id": "peter",
+      "refs": [
+        "LUK 22:8",
+        "ACT 3:1",
+        "ACT 8:14"
+      ]
+    },
+    {
+      "id": "james-zebedee",
+      "refs": [
+        "MRK 1:19",
+        "ACT 12:2"
+      ]
+    },
+    {
+      "id": "andrew",
+      "refs": [
+        "MRK 13:3"
+      ]
+    },
+    {
+      "id": "paul",
+      "refs": [
+        "GAL 2:9"
+      ]
+    }
+  ],
+  "passages": [
+    {
+      "id": "call",
+      "ref": "MRK 1:16-20"
+    },
+    {
+      "id": "transfiguration",
+      "ref": "MRK 9:2-10"
+    },
+    {
+      "id": "serve",
+      "ref": "MRK 10:35-45"
+    },
+    {
+      "id": "temple",
+      "ref": "ACT 3:1-11"
+    },
+    {
+      "id": "council",
+      "ref": "ACT 4:13-20"
+    },
+    {
+      "id": "cross",
+      "ref": "JHN 19:25-27"
+    },
+    {
+      "id": "love",
+      "ref": "1JN 4:7-21"
+    }
+  ],
+  "quiz": [
+    {
+      "id": "father",
+      "answer": 2,
+      "ref": "MRK 1:19-20"
+    },
+    {
+      "id": "name",
+      "answer": 0,
+      "ref": "MRK 3:17"
+    },
+    {
+      "id": "mountain",
+      "answer": 3,
+      "ref": "MRK 9:4"
+    },
+    {
+      "id": "fire",
+      "answer": 1,
+      "ref": "LUK 9:54"
+    },
+    {
+      "id": "passover",
+      "answer": 2,
+      "ref": "LUK 22:8"
+    },
+    {
+      "id": "temple",
+      "answer": 0,
+      "ref": "ACT 3:6-8"
+    },
+    {
+      "id": "pillars",
+      "answer": 3,
+      "ref": "GAL 2:9"
+    }
+  ]
+}

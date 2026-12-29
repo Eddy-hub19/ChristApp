@@ -1,0 +1,297 @@
+{
+  "meaning": "The name was given because the child was drawn out of the water.",
+  "summary": "Moses grew up at Pharaoh's court, fled to Midian and was called by God to lead Israel out of Egypt. Through him the people received the Law at Sinai. He led them through the wilderness and saw the promised land only from afar.",
+  "biography": {
+    "birth": {
+      "title": "Birth and rescue",
+      "text": "Moses was born in Egypt to a family of the tribe of Levi, at a time when Pharaoh had ordered every newborn Hebrew boy to be thrown into the river. His mother hid him for three months, then placed him in a sealed reed basket and left it by the riverbank. His sister watched from a distance. Pharaoh's daughter found the basket, took pity on the baby and, at the sister's suggestion, gave him to his own mother to nurse. When the child grew, he was brought to Pharaoh's daughter and became like a son to her. So the boy saved from the royal decree grew up connected to the royal house."
+    },
+    "midian": {
+      "title": "Flight to Midian",
+      "text": "Moses was taught the wisdom of Egypt, yet he did not forget his people. At about forty he went out to them and saw an Egyptian beating a Hebrew. Moses killed the attacker and hid the body in the sand. The next day he tried to stop two Hebrews from fighting, only to learn that his deed was already known. Pharaoh sought to kill him, so Moses fled to the land of Midian. At a well he defended the daughters of a local priest, stayed with the family, married Zipporah and became a father. The man raised at court spent long years as a shepherd and a foreigner."
+    },
+    "calling": {
+      "title": "The burning bush",
+      "text": "Forty years later, while keeping his father-in-law's flock near Mount Horeb, Moses saw a thornbush that burned without being consumed. God spoke to him from the bush, named himself the God of Abraham, Isaac and Jacob, and said he had seen the suffering of his people. Moses was to go to Pharaoh and bring the Israelites out of Egypt. He objected repeatedly: who was he, what should he say about God's name, what if no one believed him, and he was not a good speaker. God promised to be with him, revealed his name, gave him signs and appointed his brother Aaron to speak for him."
+    },
+    "exodus": {
+      "title": "The Exodus",
+      "text": "Moses was eighty and Aaron eighty-three when they went to speak to Pharaoh. At first the people's situation only grew worse, and Moses complained bitterly to God. Pharaoh stayed stubborn, and one plague after another fell on Egypt. Before the last one the Israelites, as God commanded, killed the Passover lamb and marked their doorframes with its blood. That night the firstborn of Egypt died, and Pharaoh told the people to leave. Then he changed his mind and pursued them. At the sea the frightened Israelites complained, but Moses urged them not to fear. The sea parted, the people crossed on dry ground, and the Egyptian army was lost in the water."
+    },
+    "sinai": {
+      "title": "Sinai and the covenant",
+      "text": "In the wilderness Moses turned to God again and again when the people lacked water and food. On his father-in-law's advice he appointed capable men to judge smaller cases so that he would not carry everything alone. At Mount Sinai God offered the people a covenant and gave the Ten Commandments and other laws, with Moses as mediator. While he stayed forty days on the mountain, the people demanded a visible god and Aaron made a golden calf. Coming down, Moses shattered the stone tablets and destroyed the idol. Then he went back to plead for the people, even asking to be blotted out of God's book if they were not forgiven."
+    },
+    "end": {
+      "title": "The final years",
+      "text": "When the people heard the spies' report and refused to enter the promised land, Moses again begged God to forgive them. Forgiveness was granted, but long years of wandering followed. At the waters of Meribah the people complained once more. Moses was told to speak to the rock; instead he rebuked the people and struck it twice with his staff. Because of this failure to trust, he and Aaron were told they would not lead the people into the land. Before he died, Moses reminded Israel of the Law and handed leadership to Joshua. From Mount Nebo he saw the land, and he died in Moab at one hundred and twenty. His burial place is unknown."
+    }
+  },
+  "context": {
+    "date": {
+      "title": "When was the Exodus",
+      "text": "The Bible does not name the Pharaohs involved. Historians disagree about the date: some place the Exodus in the 15th century BC, others in the 13th, and some question its scale. No direct evidence about Moses himself has been found outside the Bible."
+    },
+    "name": {
+      "title": "An Egyptian element",
+      "text": "Scripture links the name to the child being drawn out of the water. Many linguists also see in it an Egyptian element meaning born, found in names such as Thutmose. This is a scholarly proposal, not a statement of the biblical text."
+    },
+    "authorship": {
+      "title": "The Pentateuch",
+      "text": "Scripture says that Moses wrote down the law. Jewish and Christian tradition regards him as the author of the whole Pentateuch. Many modern scholars think these books took shape gradually from several sources. The question is still discussed."
+    },
+    "christ": {
+      "title": "Moses and Christ",
+      "text": "Christian theology reads the promised prophet like Moses as pointing to Jesus and compares the two mediators. The letter to the Hebrews calls Moses a faithful servant in God's house, and Christ the Son over that house."
+    }
+  },
+  "family": {
+    "amram": {
+      "name": "Amram",
+      "note": "His father, of the tribe of Levi."
+    },
+    "jochebed": {
+      "name": "Jochebed",
+      "note": "His mother, who saved and nursed him."
+    },
+    "aaron": {
+      "name": "Aaron",
+      "note": "Older brother, spokesman and high priest."
+    },
+    "miriam": {
+      "name": "Miriam",
+      "note": "His sister, called a prophetess."
+    },
+    "zipporah": {
+      "name": "Zipporah",
+      "note": "His wife, daughter of a priest of Midian. Numbers also mentions a Cushite wife; opinions differ on whether she is the same woman."
+    },
+    "gershom": {
+      "name": "Gershom",
+      "note": "His elder son."
+    },
+    "eliezer": {
+      "name": "Eliezer",
+      "note": "His second son."
+    },
+    "jethro": {
+      "name": "Jethro",
+      "note": "Father-in-law, also called Reuel; gave wise advice about judging."
+    }
+  },
+  "timeline": {
+    "born": {
+      "title": "Drawn from the water",
+      "text": "His mother hides him, then leaves him in a basket by the river. Pharaoh's daughter finds and adopts him."
+    },
+    "flight": {
+      "title": "Flight to Midian",
+      "text": "After killing an Egyptian, Moses flees from Pharaoh. In Midian he marries Zipporah.",
+      "when": "About forty years old"
+    },
+    "bush": {
+      "title": "Called at the bush",
+      "text": "God speaks from the burning bush and sends Moses to bring the people out of Egypt.",
+      "when": "Forty years after the flight"
+    },
+    "pharaoh": {
+      "title": "Before Pharaoh",
+      "text": "Moses and Aaron demand that the people be released. Pharaoh refuses and increases their burden.",
+      "when": "Moses is eighty"
+    },
+    "passover": {
+      "title": "The first Passover",
+      "text": "The Israelites mark their doors with the lamb's blood. After the death of Egypt's firstborn the people go free."
+    },
+    "sea": {
+      "title": "Crossing the sea",
+      "text": "The sea parts for the people and closes over Pharaoh's army. Moses and the people sing praise."
+    },
+    "sinai": {
+      "title": "The Law at Sinai",
+      "text": "God makes a covenant with the people and gives the commandments. Moses spends forty days and nights on the mountain.",
+      "when": "Third month after leaving Egypt"
+    },
+    "calf": {
+      "title": "The golden calf",
+      "text": "The people worship an idol. Moses breaks the tablets, destroys the calf and pleads for the guilty."
+    },
+    "spies": {
+      "title": "Pleading after the revolt",
+      "text": "The people fear to enter the land. Moses asks God not to destroy them and is told they are forgiven."
+    },
+    "meribah": {
+      "title": "The waters of Meribah",
+      "text": "In anger Moses strikes the rock twice. Water flows, but he will not lead the people into the land."
+    },
+    "joshua": {
+      "title": "A successor",
+      "text": "Moses asks God to give the people a leader and lays his hands on Joshua."
+    },
+    "death": {
+      "title": "Mount Nebo",
+      "text": "Moses sees the promised land from afar and dies in Moab. The people mourn him for thirty days.",
+      "when": "One hundred and twenty years old"
+    }
+  },
+  "character": {
+    "friend": {
+      "title": "Closeness to God",
+      "text": "The Lord spoke with Moses face to face, as with a friend. Yet when Moses asked to see God's glory, he was told that no one can see God's face and live."
+    },
+    "meek": {
+      "title": "Meekness",
+      "text": "Scripture calls him the meekest man on earth. When Miriam and Aaron spoke against him, he prayed for his sister's healing."
+    },
+    "intercessor": {
+      "title": "Intercessor",
+      "text": "Again and again he asked mercy for people who rebelled against him, appealing to God's promises and patience."
+    },
+    "honest": {
+      "title": "Honesty in prayer",
+      "text": "Moses did not hide his confusion or exhaustion from God and admitted he could not carry the people alone. God answered by giving him helpers."
+    }
+  },
+  "lessons": {
+    "violence": {
+      "title": "Killing the Egyptian",
+      "text": "Wanting to defend one of his own, Moses acted violently and secretly, then had to flee. A good aim does not justify every means."
+    },
+    "excuses": {
+      "title": "God calls the hesitant",
+      "text": "Moses made excuses and even asked God to send someone else, which angered God. Still God did not reject him but gave him a helper."
+    },
+    "burden": {
+      "title": "The weight of leading",
+      "text": "The people's complaints drove Moses to despair. He accepted advice and shared the work: carrying everything alone was neither necessary nor good."
+    },
+    "rock": {
+      "title": "Striking the rock",
+      "text": "Moses did not carry out the command as given and did not show God's holiness before the people. Long faithfulness does not remove responsibility."
+    },
+    "faith": {
+      "title": "The choice of faith",
+      "text": "Hebrews commends Moses for choosing to suffer with God's people rather than enjoy the privileges of the royal house."
+    }
+  },
+  "related": {
+    "aaron": {
+      "name": "Aaron",
+      "note": "Brother and partner."
+    },
+    "miriam": {
+      "name": "Miriam",
+      "note": "Sister and prophetess."
+    },
+    "joshua": {
+      "name": "Joshua",
+      "note": "Assistant and successor."
+    },
+    "jethro": {
+      "name": "Jethro",
+      "note": "Father-in-law and adviser."
+    },
+    "elijah": {
+      "name": "Elijah",
+      "note": "Appeared with Moses at the Transfiguration."
+    }
+  },
+  "passages": {
+    "birth": {
+      "title": "The rescue of the infant"
+    },
+    "bush": {
+      "title": "The burning bush and God's name"
+    },
+    "sea": {
+      "title": "Crossing the sea"
+    },
+    "commandments": {
+      "title": "The Ten Commandments"
+    },
+    "glory": {
+      "title": "Speaking with God as a friend"
+    },
+    "meribah": {
+      "title": "The waters of Meribah"
+    },
+    "death": {
+      "title": "Death on Mount Nebo"
+    },
+    "hebrews": {
+      "title": "The faith of Moses"
+    }
+  },
+  "quiz": {
+    "basket": {
+      "q": "Who found the basket with the baby?",
+      "options": [
+        "Miriam",
+        "Zipporah",
+        "Pharaoh's daughter",
+        "Jethro's wife"
+      ],
+      "explain": "Pharaoh's daughter saw the basket among the reeds and pitied the child."
+    },
+    "midian": {
+      "q": "Where did Moses flee from Pharaoh?",
+      "options": [
+        "To Midian",
+        "To Moab",
+        "To Canaan",
+        "To Syria"
+      ],
+      "explain": "He settled in the land of Midian."
+    },
+    "age": {
+      "q": "How old was Moses when he spoke to Pharaoh?",
+      "options": [
+        "Thirty",
+        "Forty",
+        "A hundred",
+        "Eighty"
+      ],
+      "explain": "Moses was eighty and Aaron eighty-three."
+    },
+    "objection": {
+      "q": "What excuse did Moses give about the task?",
+      "options": [
+        "An old wound",
+        "That he was not a good speaker",
+        "That he had no weapons",
+        "That his father-in-law forbade it"
+      ],
+      "explain": "He said he was slow of speech."
+    },
+    "calf": {
+      "q": "What did Moses do when he saw the golden calf?",
+      "options": [
+        "Returned to Midian",
+        "Broke the tablets",
+        "Offered a sacrifice",
+        "Appointed judges"
+      ],
+      "explain": "In anger he threw down and broke the tablets."
+    },
+    "rock": {
+      "q": "What was Moses told to do with the rock at Meribah?",
+      "options": [
+        "Strike it twice",
+        "Surround it with stones",
+        "Speak to it",
+        "Dig beneath it"
+      ],
+      "explain": "God told him to speak to the rock, but he struck it twice."
+    },
+    "successor": {
+      "q": "Who succeeded Moses?",
+      "options": [
+        "Joshua",
+        "Aaron",
+        "Gershom",
+        "Hur"
+      ],
+      "explain": "Moses had laid his hands on Joshua son of Nun."
+    }
+  }
+}

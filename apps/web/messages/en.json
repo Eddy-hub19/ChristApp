@@ -1,4 +1,68 @@
 {
+  "biblePeople": {
+    "title": "Bible people",
+    "back": "Back",
+    "studied": "Studied {done} of {total}",
+    "search": "Search by name",
+    "empty": "Nobody found",
+    "loading": "Loading…",
+    "loadError": "Could not load. Refresh the page.",
+    "contents": "Sections",
+    "meaning": "Meaning of the name",
+    "keyEvents": "Key events",
+    "filter": {
+      "all": "All",
+      "old": "Old Testament",
+      "new": "New Testament"
+    },
+    "status": {
+      "new": "New",
+      "started": "In progress",
+      "done": "Studied"
+    },
+    "section": {
+      "biography": "Biography",
+      "context": "Historical context",
+      "family": "Family and lineage",
+      "timeline": "Life timeline",
+      "character": "Character and walk with God",
+      "lessons": "Trials, mistakes and lessons",
+      "related": "Related people",
+      "passages": "Key passages",
+      "quiz": "Short quiz"
+    },
+    "kind": {
+      "scripture": "Scripture",
+      "history": "History",
+      "tradition": "Tradition",
+      "interpretation": "Interpretation"
+    },
+    "lesson": {
+      "trial": "Trial",
+      "mistake": "Mistake",
+      "lesson": "Lesson"
+    },
+    "family": {
+      "parents": "Parents",
+      "siblings": "Brothers and sisters",
+      "spouses": "Spouses",
+      "children": "Children",
+      "other": "Other relatives"
+    },
+    "quiz": {
+      "intro": "{total} questions. Answer at least 70% correctly to mark this person as studied.",
+      "best": "Best result: {score} of {total}",
+      "start": "Start the quiz",
+      "retry": "Try again",
+      "next": "Next",
+      "finish": "See the result",
+      "right": "Correct.",
+      "wrong": "Not quite.",
+      "result": "{score} of {total}",
+      "passed": "Well done, marked as studied.",
+      "again": "Read the page again and have another go."
+    }
+  },
   "vipBadge": {
     "label": "You're VIP"
   },
@@ -2807,6 +2871,8 @@
     "randomSpin": "Pick a random chapter",
     "randomSpinning": "Picking…",
     "randomOpening": "Opening…",
+    "studyPeople": "Bible people",
+    "studyPeopleText": "Lives, families and lessons of the faithful",
     "tabMemorize": "Memorize",
     "actionMemorize": "Memorize"
   },

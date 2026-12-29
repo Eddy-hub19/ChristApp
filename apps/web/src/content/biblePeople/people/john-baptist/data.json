@@ -1,0 +1,350 @@
+{
+  "meaning": {
+    "refs": [
+      "LUK 1:13",
+      "LUK 1:59-63"
+    ]
+  },
+  "biography": [
+    {
+      "id": "birth",
+      "refs": [
+        "LUK 1:5-25",
+        "LUK 1:57-66"
+      ]
+    },
+    {
+      "id": "wilderness",
+      "refs": [
+        "LUK 1:80",
+        "LUK 3:1-6",
+        "MAT 3:1-4"
+      ]
+    },
+    {
+      "id": "preaching",
+      "refs": [
+        "LUK 3:7-18",
+        "MAT 3:5-12"
+      ]
+    },
+    {
+      "id": "witness",
+      "refs": [
+        "MAT 3:13-17",
+        "JHN 1:19-37",
+        "JHN 3:23-30"
+      ]
+    },
+    {
+      "id": "prison",
+      "refs": [
+        "MAT 14:3-12",
+        "MAT 11:2-11",
+        "MRK 6:17-29"
+      ]
+    }
+  ],
+  "context": [
+    {
+      "id": "josephus",
+      "kind": "history",
+      "refs": [
+        "MRK 6:17-29"
+      ]
+    },
+    {
+      "id": "qumran",
+      "kind": "history",
+      "refs": [
+        "LUK 1:80"
+      ]
+    },
+    {
+      "id": "elijah-role",
+      "kind": "interpretation",
+      "refs": [
+        "LUK 1:17",
+        "JHN 1:21",
+        "MAT 11:13-14",
+        "MAT 17:10-13"
+      ]
+    },
+    {
+      "id": "veneration",
+      "kind": "tradition",
+      "refs": [
+        "MAT 14:12"
+      ]
+    }
+  ],
+  "family": [
+    {
+      "id": "zechariah",
+      "group": "parents",
+      "refs": [
+        "LUK 1:5-23",
+        "LUK 1:67-79"
+      ]
+    },
+    {
+      "id": "elizabeth",
+      "group": "parents",
+      "refs": [
+        "LUK 1:5-7",
+        "LUK 1:57-60"
+      ]
+    },
+    {
+      "id": "mary",
+      "group": "other",
+      "refs": [
+        "LUK 1:36-45"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "annunciation",
+      "refs": [
+        "LUK 1:11-20"
+      ]
+    },
+    {
+      "id": "visit",
+      "refs": [
+        "LUK 1:39-45"
+      ]
+    },
+    {
+      "id": "birth",
+      "key": true,
+      "refs": [
+        "LUK 1:57-66"
+      ]
+    },
+    {
+      "id": "ministry",
+      "key": true,
+      "refs": [
+        "LUK 3:1-6"
+      ]
+    },
+    {
+      "id": "baptism",
+      "key": true,
+      "refs": [
+        "MAT 3:13-17"
+      ]
+    },
+    {
+      "id": "delegation",
+      "refs": [
+        "JHN 1:19-28"
+      ]
+    },
+    {
+      "id": "lamb",
+      "refs": [
+        "JHN 1:29-37"
+      ]
+    },
+    {
+      "id": "joy",
+      "refs": [
+        "JHN 3:23-30"
+      ]
+    },
+    {
+      "id": "arrest",
+      "key": true,
+      "refs": [
+        "LUK 3:19-20",
+        "MAT 14:3-5"
+      ]
+    },
+    {
+      "id": "question",
+      "refs": [
+        "MAT 11:2-11"
+      ]
+    },
+    {
+      "id": "death",
+      "key": true,
+      "refs": [
+        "MRK 6:21-29"
+      ]
+    }
+  ],
+  "character": [
+    {
+      "id": "humility",
+      "kind": "scripture",
+      "refs": [
+        "JHN 1:26-27",
+        "JHN 3:27-30"
+      ]
+    },
+    {
+      "id": "courage",
+      "kind": "scripture",
+      "refs": [
+        "MAT 3:7-10",
+        "MRK 6:18-20"
+      ]
+    },
+    {
+      "id": "austerity",
+      "kind": "scripture",
+      "refs": [
+        "LUK 1:15",
+        "MAT 3:4"
+      ]
+    },
+    {
+      "id": "calling",
+      "kind": "scripture",
+      "refs": [
+        "LUK 1:15-17",
+        "LUK 3:2",
+        "JHN 1:33"
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "id": "doubt",
+      "type": "trial",
+      "refs": [
+        "MAT 11:2-6"
+      ]
+    },
+    {
+      "id": "price",
+      "type": "trial",
+      "refs": [
+        "MAT 14:3-10"
+      ]
+    },
+    {
+      "id": "decrease",
+      "type": "lesson",
+      "refs": [
+        "JHN 3:26-30"
+      ]
+    },
+    {
+      "id": "fruit",
+      "type": "lesson",
+      "refs": [
+        "LUK 3:8-14"
+      ]
+    }
+  ],
+  "related": [
+    {
+      "id": "jesus",
+      "refs": [
+        "MAT 3:13-17",
+        "JHN 1:29-34"
+      ]
+    },
+    {
+      "id": "elijah",
+      "refs": [
+        "LUK 1:17",
+        "MAT 17:10-13"
+      ]
+    },
+    {
+      "id": "andrew",
+      "refs": [
+        "JHN 1:35-42"
+      ]
+    },
+    {
+      "id": "herod-antipas",
+      "refs": [
+        "MAT 14:1-11"
+      ]
+    },
+    {
+      "id": "herodias",
+      "refs": [
+        "MRK 6:17-25"
+      ]
+    }
+  ],
+  "passages": [
+    {
+      "id": "announce",
+      "ref": "LUK 1:5-25"
+    },
+    {
+      "id": "song",
+      "ref": "LUK 1:67-80"
+    },
+    {
+      "id": "preach",
+      "ref": "LUK 3:1-18"
+    },
+    {
+      "id": "baptism",
+      "ref": "MAT 3:13-17"
+    },
+    {
+      "id": "lamb",
+      "ref": "JHN 1:19-37"
+    },
+    {
+      "id": "increase",
+      "ref": "JHN 3:23-30"
+    },
+    {
+      "id": "jesus-on-john",
+      "ref": "MAT 11:2-15"
+    },
+    {
+      "id": "death",
+      "ref": "MRK 6:14-29"
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "answer": 2,
+      "ref": "LUK 1:19"
+    },
+    {
+      "id": "q2",
+      "answer": 0,
+      "ref": "MAT 3:4"
+    },
+    {
+      "id": "q3",
+      "answer": 1,
+      "ref": "LUK 3:11"
+    },
+    {
+      "id": "q4",
+      "answer": 3,
+      "ref": "JHN 1:29"
+    },
+    {
+      "id": "q5",
+      "answer": 1,
+      "ref": "JHN 3:29"
+    },
+    {
+      "id": "q6",
+      "answer": 0,
+      "ref": "MRK 6:18"
+    },
+    {
+      "id": "q7",
+      "answer": 2,
+      "ref": "MAT 11:3"
+    }
+  ]
+}

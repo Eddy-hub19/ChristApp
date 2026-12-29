@@ -1,0 +1,264 @@
+{
+  "meaning": "John (Hebrew Yohanan) means 'the Lord is gracious'. The angel gave the name before his birth.",
+  "summary": "A prophet born into a priestly family to prepare the people for the coming of the Lord. He preached repentance, baptized in the Jordan and pointed to Jesus as the Lamb of God. For rebuking a ruler he was imprisoned and executed.",
+  "biography": {
+    "birth": {
+      "title": "The promised son",
+      "text": "John was born into a priestly family in the days of King Herod. His father Zechariah and his mother Elizabeth, a descendant of Aaron, lived righteously, but they had no children and were already old. While Zechariah was burning incense in the temple, the angel Gabriel told him that they would have a son who was to be named John. The boy would be great before the Lord and would prepare a people for his coming. Zechariah doubted and remained mute until the promise was fulfilled. On the eighth day the relatives wanted to name the child after his father, but Elizabeth objected, and Zechariah wrote the name John - and spoke again."
+    },
+    "wilderness": {
+      "title": "A voice in the wilderness",
+      "text": "Scripture says very little about John's youth: the child grew, became strong in spirit, and lived in the wilderness until the day he appeared to Israel. In the fifteenth year of the reign of Tiberius, when Pontius Pilate governed Judea, the word of God came to him. John began to preach in the wilderness of Judea and throughout the region around the Jordan. He wore clothing of camel's hair with a leather belt, and his food was locusts and wild honey. The evangelists see in his ministry the fulfilment of Isaiah's words about a voice calling in the wilderness to prepare the way of the Lord. His way of life was as austere and direct as his message."
+    },
+    "preaching": {
+      "title": "A baptism of repentance",
+      "text": "People came out to John from Jerusalem, all Judea and the region of the Jordan. They confessed their sins and were baptized by him. John asked for more than words: repentance had to bear fruit, and descent from Abraham alone would save no one. When the crowds asked what they should do, his answers were very practical: share your clothing and food. He told tax collectors to take no more than was fixed, and soldiers to mistreat and slander no one and to be content with their pay. Many wondered whether he was the Christ. John explained that he baptized with water, while the one coming after him was mightier and would baptize with the Holy Spirit and fire."
+    },
+    "witness": {
+      "title": "A witness to Christ",
+      "text": "When Jesus came to be baptized, John at first tried to prevent him, feeling that he himself needed to be baptized by Jesus. But he consented, and at the baptism he saw the Spirit descending like a dove, while a voice from heaven called Jesus the beloved Son. To the delegation from Jerusalem John said plainly that he was not the Christ. Seeing Jesus, he called him the Lamb of God who takes away the sin of the world, and two of his disciples followed Jesus; one of them was Andrew. When John's disciples grew worried that everyone was going to Jesus, he compared himself to the friend of the bridegroom and rejoiced: Christ must increase, and he must decrease."
+    },
+    "prison": {
+      "title": "Prison and death",
+      "text": "John rebuked the ruler Herod for taking Herodias, the wife of his brother Philip. Herod put the prophet in prison. Herodias wanted him dead, while Herod feared John as a righteous and holy man and even liked to listen to him. From prison John sent disciples to ask Jesus whether he was the one who was to come. Jesus pointed to his works and called John more than a prophet. At Herod's birthday banquet the daughter of Herodias pleased him so much with her dancing that he swore to give her whatever she asked. Prompted by her mother, she demanded John's head, and he was executed. His disciples buried the body and told Jesus."
+    }
+  },
+  "context": {
+    "josephus": {
+      "title": "The testimony of Josephus",
+      "text": "The late first-century Jewish historian Flavius Josephus writes in his Antiquities about John, called the Baptist: he urged people to virtue and to washing, and Herod Antipas, fearing unrest, had him put to death at the fortress of Machaerus. This is an independent witness outside the New Testament. Josephus explains the execution politically, which does not necessarily contradict the Gospel account of John's rebuke of the marriage."
+    },
+    "qumran": {
+      "title": "John and Qumran",
+      "text": "Some scholars suggest that John may have been connected with the community at Qumran near the Dead Sea: its members also lived in the desert, practised ritual washings and appealed to Isaiah's words about the way of the Lord. This is only a hypothesis: Scripture does not say so, and there is no direct proof. There are also clear differences: John's baptism was addressed to the whole people."
+    },
+    "elijah-role": {
+      "title": "Was John Elijah?",
+      "text": "Asked whether he was Elijah, John himself said no, yet Jesus said that in him the expected Elijah had come. Christian interpreters usually reconcile the two like this: John was not Elijah returned in person, but he carried out Elijah's mission - he came in the spirit and power of Elijah, as the angel had promised."
+    },
+    "veneration": {
+      "title": "Veneration of the Forerunner",
+      "text": "Orthodox and Catholic Christians honour John as a saint and the Forerunner of the Lord, commemorating both his birth and his beheading. According to an old tradition, his tomb was shown at Sebaste (Samaria), and there are several conflicting traditions about where his head is. Scripture says only that his disciples buried the body; these traditions cannot be verified."
+    }
+  },
+  "family": {
+    "zechariah": {
+      "name": "Zechariah",
+      "note": "Father, a priest of the division of Abijah."
+    },
+    "elizabeth": {
+      "name": "Elizabeth",
+      "note": "Mother, a descendant of Aaron."
+    },
+    "mary": {
+      "name": "Mary, the mother of Jesus",
+      "note": "A relative of Elizabeth; the degree of kinship is not stated."
+    }
+  },
+  "timeline": {
+    "annunciation": {
+      "title": "The message in the temple",
+      "text": "Gabriel tells Zechariah that a son will be born and gives his name.",
+      "when": "In the days of King Herod"
+    },
+    "visit": {
+      "title": "Two mothers meet",
+      "text": "Mary visits Elizabeth, and the baby leaps for joy in his mother's womb."
+    },
+    "birth": {
+      "title": "Birth and naming",
+      "text": "Elizabeth gives birth. Zechariah writes that the child's name is John, and his speech returns.",
+      "when": "Named on the eighth day"
+    },
+    "ministry": {
+      "title": "The preaching begins",
+      "text": "The word of God comes to John in the wilderness, and he proclaims a baptism of repentance.",
+      "when": "Fifteenth year of Tiberius"
+    },
+    "baptism": {
+      "title": "The baptism of Jesus",
+      "text": "John baptizes Jesus in the Jordan; the Spirit descends like a dove and a voice speaks from heaven."
+    },
+    "delegation": {
+      "title": "Answer to the delegation",
+      "text": "He tells priests and Levites from Jerusalem that he is not the Christ but a voice preparing the way."
+    },
+    "lamb": {
+      "title": "The Lamb of God",
+      "text": "John points to Jesus, and two of his disciples follow him."
+    },
+    "joy": {
+      "title": "The joy of the bridegroom's friend",
+      "text": "While baptizing at Aenon, John rejects his disciples' rivalry and gives first place to Christ.",
+      "when": "Before his imprisonment"
+    },
+    "arrest": {
+      "title": "Imprisonment",
+      "text": "Herod imprisons John for denouncing his marriage to Herodias."
+    },
+    "question": {
+      "title": "A question from prison",
+      "text": "John asks whether Jesus is the one; the Lord answers with his works and speaks highly of him."
+    },
+    "death": {
+      "title": "A martyr's death",
+      "text": "Because of an oath made at a banquet, Herod has John beheaded. His disciples bury the body."
+    }
+  },
+  "character": {
+    "humility": {
+      "title": "Humility",
+      "text": "Though hugely influential, he took no place that was not his and counted himself unworthy even to untie Christ's sandals."
+    },
+    "courage": {
+      "title": "Directness and courage",
+      "text": "He told the truth to religious leaders and to a ruler alike, without adjusting it to their rank."
+    },
+    "austerity": {
+      "title": "Self-restraint",
+      "text": "Plain clothing and food and abstaining from wine showed a life wholly given to his calling."
+    },
+    "calling": {
+      "title": "Obedience to God",
+      "text": "His mission was appointed before his birth. He baptized because God sent him, and he waited for the sign God had given."
+    }
+  },
+  "lessons": {
+    "doubt": {
+      "title": "A question in the dark",
+      "text": "Even the witness of Jesus' baptism asked from prison whether he was the one. John took his question to Jesus himself, who answered without condemning him."
+    },
+    "price": {
+      "title": "The price of truth",
+      "text": "Faithfulness did not spare John prison and an unjust death. Righteousness does not guarantee an easy life."
+    },
+    "decrease": {
+      "title": "Letting go of first place",
+      "text": "When people went to someone else, John rejoiced. Ministry points to Christ, not to the minister."
+    },
+    "fruit": {
+      "title": "Repentance shows in deeds",
+      "text": "A changed heart appears in generosity, honesty and refusing to abuse one's power."
+    }
+  },
+  "related": {
+    "jesus": {
+      "name": "Jesus Christ",
+      "note": "The one whose way John prepared and whom he baptized."
+    },
+    "elijah": {
+      "name": "Elijah",
+      "note": "The prophet in whose spirit and power John came."
+    },
+    "andrew": {
+      "name": "Andrew",
+      "note": "John's disciple who followed Jesus."
+    },
+    "herod-antipas": {
+      "name": "Herod the tetrarch",
+      "note": "The ruler who imprisoned and executed John."
+    },
+    "herodias": {
+      "name": "Herodias",
+      "note": "Wanted John dead because of his rebuke."
+    }
+  },
+  "passages": {
+    "announce": {
+      "title": "The promise to Zechariah"
+    },
+    "song": {
+      "title": "Zechariah's prophecy"
+    },
+    "preach": {
+      "title": "John's preaching"
+    },
+    "baptism": {
+      "title": "The baptism of the Lord"
+    },
+    "lamb": {
+      "title": "Witness to the Lamb"
+    },
+    "increase": {
+      "title": "He must increase"
+    },
+    "jesus-on-john": {
+      "title": "Jesus speaks about John"
+    },
+    "death": {
+      "title": "The death of John"
+    }
+  },
+  "quiz": {
+    "q1": {
+      "q": "Who told Zechariah that he would have a son?",
+      "options": [
+        "Michael",
+        "Elijah",
+        "Gabriel",
+        "Simeon"
+      ],
+      "explain": "The angel identified himself as Gabriel."
+    },
+    "q2": {
+      "q": "What did John eat in the wilderness?",
+      "options": [
+        "Locusts and wild honey",
+        "Manna and quail",
+        "Bread and fish",
+        "Dates and goat's milk"
+      ],
+      "explain": "The Gospel names locusts and wild honey."
+    },
+    "q3": {
+      "q": "What did John tell the person with two tunics to do?",
+      "options": [
+        "Sell both",
+        "Share with the one who has none",
+        "Bring one to the temple",
+        "Keep it for later"
+      ],
+      "explain": "Repentance was to show itself in generosity."
+    },
+    "q4": {
+      "q": "What did John call Jesus when he saw him coming?",
+      "options": [
+        "King of Israel",
+        "Son of David",
+        "Great teacher",
+        "Lamb of God"
+      ],
+      "explain": "He added that this Lamb takes away the sin of the world."
+    },
+    "q5": {
+      "q": "To whom did John compare himself in relation to Christ?",
+      "options": [
+        "A shepherd",
+        "The friend of the bridegroom",
+        "A gardener",
+        "A city watchman"
+      ],
+      "explain": "The bridegroom's friend rejoices to hear his voice."
+    },
+    "q6": {
+      "q": "Why did John rebuke Herod?",
+      "options": [
+        "For taking his brother's wife",
+        "For heavy taxes",
+        "For destroying the temple",
+        "For persecuting Jesus' disciples"
+      ],
+      "explain": "John said it was not lawful for Herod to have his brother's wife."
+    },
+    "q7": {
+      "q": "What did John ask Jesus through his disciples from prison?",
+      "options": [
+        "When he would be freed",
+        "How to pray",
+        "Whether he was the one who was to come",
+        "Which disciple was greatest"
+      ],
+      "explain": "Jesus pointed to the healings and the good news preached to the poor."
+    }
+  }
+}

@@ -12,7 +12,7 @@ import {
   useState,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Brain, ChevronRight, Dices, Gamepad2, ListChecks, Settings } from "lucide-react";
+import { Brain, ChevronRight, Dices, Gamepad2, ListChecks, Settings, Users } from "lucide-react";
 import {
   BG_BLUR_MAX,
   DESIGN_BACKGROUNDS,
@@ -1130,6 +1130,13 @@ export default function BibleReader({
     openPicker(tab);
   }, [user, currentBook, openPicker]);
 
+  /** Открыли отрывок со страницы «Библейской личности» (?from=id): кнопка «назад» ведёт туда, а не в чат. */
+  const [fromPerson, setFromPerson] = useState<string | null>(null);
+  useEffect(() => {
+    const from = new URLSearchParams(window.location.search).get("from");
+    if (from && /^[a-z]+(-[a-z]+)*$/.test(from)) setFromPerson(from);
+  }, []);
+
   /** Клавиатура на ПК: ←/→ главы, / поиск, Esc закрывает окна. */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1286,9 +1293,9 @@ export default function BibleReader({
           <div className={styles.headerBar} data-weather-ignore>
             {/* Лише телефон: навбар прихований, тож виходимо в чат цією кнопкою. */}
             <Link
-              href="/chat"
-              className={`${styles.iconButton} ${styles.backToChat}`}
-              aria-label={tSearch("backToChat")}
+              href={fromPerson ? `/bible/people/${fromPerson}` : "/chat"}
+              className={`${styles.iconButton} ${fromPerson ? "" : styles.backToChat}`}
+              aria-label={fromPerson ? tSearch("back") : tSearch("backToChat")}
             >
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
                 <path
@@ -1732,6 +1739,16 @@ export default function BibleReader({
                       </span>
                       <ChevronRight size={18} aria-hidden />
                     </button>
+                  </li>
+                  <li>
+                    <Link href="/bible/people" className={styles.studyItem}>
+                      <span className={styles.studyIcon} aria-hidden><Users size={22} /></span>
+                      <span className={styles.studyText}>
+                        <b>{tSearch("studyPeople")}</b>
+                        <small>{tSearch("studyPeopleText")}</small>
+                      </span>
+                      <ChevronRight size={18} aria-hidden />
+                    </Link>
                   </li>
                   <li>
                     <button type="button" className={styles.studyItem} onClick={() => setModalStep("games")}>

@@ -1,0 +1,427 @@
+{
+  "meaning": {
+    "refs": [
+      "EXO 2:10"
+    ]
+  },
+  "biography": [
+    {
+      "id": "birth",
+      "refs": [
+        "EXO 1:22",
+        "EXO 2:1-10",
+        "HEB 11:23"
+      ]
+    },
+    {
+      "id": "midian",
+      "refs": [
+        "EXO 2:11-22",
+        "ACT 7:22-29",
+        "HEB 11:24-25"
+      ]
+    },
+    {
+      "id": "calling",
+      "refs": [
+        "EXO 3:1-15",
+        "EXO 4:1-9",
+        "EXO 4:10-16",
+        "ACT 7:30"
+      ]
+    },
+    {
+      "id": "exodus",
+      "refs": [
+        "EXO 5:22-23",
+        "EXO 7:1-7",
+        "EXO 12:29-42",
+        "EXO 14:10-31"
+      ]
+    },
+    {
+      "id": "sinai",
+      "refs": [
+        "EXO 16:2-8",
+        "EXO 17:1-13",
+        "EXO 18:13-27",
+        "EXO 19:3-6",
+        "EXO 20:1-17",
+        "EXO 24:12-18",
+        "EXO 32:1-20",
+        "EXO 32:30-32"
+      ]
+    },
+    {
+      "id": "end",
+      "refs": [
+        "NUM 14:11-20",
+        "NUM 20:2-13",
+        "DEU 31:1-9",
+        "DEU 34:1-12"
+      ]
+    }
+  ],
+  "context": [
+    {
+      "id": "date",
+      "refs": [
+        "ACT 7:30"
+      ],
+      "kind": "history"
+    },
+    {
+      "id": "name",
+      "refs": [
+        "EXO 2:10"
+      ],
+      "kind": "history"
+    },
+    {
+      "id": "authorship",
+      "refs": [
+        "DEU 31:9",
+        "DEU 31:24-26"
+      ],
+      "kind": "tradition"
+    },
+    {
+      "id": "christ",
+      "refs": [
+        "DEU 18:15-18",
+        "HEB 3:1-6",
+        "JHN 1:17"
+      ],
+      "kind": "interpretation"
+    }
+  ],
+  "family": [
+    {
+      "id": "amram",
+      "group": "parents",
+      "refs": [
+        "EXO 6:20",
+        "NUM 26:59"
+      ]
+    },
+    {
+      "id": "jochebed",
+      "group": "parents",
+      "refs": [
+        "EXO 6:20",
+        "NUM 26:59"
+      ]
+    },
+    {
+      "id": "aaron",
+      "group": "siblings",
+      "refs": [
+        "EXO 4:14-16",
+        "EXO 7:7"
+      ]
+    },
+    {
+      "id": "miriam",
+      "group": "siblings",
+      "refs": [
+        "EXO 15:20",
+        "NUM 26:59"
+      ]
+    },
+    {
+      "id": "zipporah",
+      "group": "spouses",
+      "refs": [
+        "EXO 2:21",
+        "NUM 12:1"
+      ]
+    },
+    {
+      "id": "gershom",
+      "group": "children",
+      "refs": [
+        "EXO 2:22",
+        "EXO 18:3"
+      ]
+    },
+    {
+      "id": "eliezer",
+      "group": "children",
+      "refs": [
+        "EXO 18:4"
+      ]
+    },
+    {
+      "id": "jethro",
+      "group": "other",
+      "refs": [
+        "EXO 3:1",
+        "EXO 18:13-27"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "born",
+      "refs": [
+        "EXO 2:1-10"
+      ]
+    },
+    {
+      "id": "flight",
+      "refs": [
+        "EXO 2:11-22",
+        "ACT 7:23-29"
+      ]
+    },
+    {
+      "id": "bush",
+      "key": true,
+      "refs": [
+        "EXO 3:1-12",
+        "ACT 7:30"
+      ]
+    },
+    {
+      "id": "pharaoh",
+      "refs": [
+        "EXO 7:1-7",
+        "EXO 5:22-23"
+      ]
+    },
+    {
+      "id": "passover",
+      "key": true,
+      "refs": [
+        "EXO 12:1-14",
+        "EXO 12:29-42"
+      ]
+    },
+    {
+      "id": "sea",
+      "key": true,
+      "refs": [
+        "EXO 14:10-31",
+        "EXO 15:1-2"
+      ]
+    },
+    {
+      "id": "sinai",
+      "key": true,
+      "refs": [
+        "EXO 19:16-20",
+        "EXO 20:1-17",
+        "EXO 24:12-18"
+      ]
+    },
+    {
+      "id": "calf",
+      "refs": [
+        "EXO 32:1-20",
+        "EXO 32:30-35"
+      ]
+    },
+    {
+      "id": "spies",
+      "refs": [
+        "NUM 14:11-20"
+      ]
+    },
+    {
+      "id": "meribah",
+      "refs": [
+        "NUM 20:2-13"
+      ]
+    },
+    {
+      "id": "joshua",
+      "refs": [
+        "NUM 27:12-23",
+        "DEU 31:1-9"
+      ]
+    },
+    {
+      "id": "death",
+      "key": true,
+      "refs": [
+        "DEU 34:1-12"
+      ]
+    }
+  ],
+  "character": [
+    {
+      "id": "friend",
+      "kind": "scripture",
+      "refs": [
+        "EXO 33:11-23",
+        "DEU 34:10"
+      ]
+    },
+    {
+      "id": "meek",
+      "kind": "scripture",
+      "refs": [
+        "NUM 12:1-15"
+      ]
+    },
+    {
+      "id": "intercessor",
+      "kind": "scripture",
+      "refs": [
+        "EXO 32:11-14",
+        "NUM 14:11-20"
+      ]
+    },
+    {
+      "id": "honest",
+      "kind": "scripture",
+      "refs": [
+        "EXO 5:22-23",
+        "NUM 11:10-17"
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "id": "violence",
+      "type": "mistake",
+      "refs": [
+        "EXO 2:11-15"
+      ]
+    },
+    {
+      "id": "excuses",
+      "type": "lesson",
+      "refs": [
+        "EXO 4:10-16"
+      ]
+    },
+    {
+      "id": "burden",
+      "type": "trial",
+      "refs": [
+        "EXO 18:17-26",
+        "NUM 11:14-17"
+      ]
+    },
+    {
+      "id": "rock",
+      "type": "mistake",
+      "refs": [
+        "NUM 20:2-13",
+        "NUM 27:14"
+      ]
+    },
+    {
+      "id": "faith",
+      "type": "lesson",
+      "refs": [
+        "HEB 11:24-27"
+      ]
+    }
+  ],
+  "related": [
+    {
+      "id": "aaron",
+      "refs": [
+        "EXO 4:27-31"
+      ]
+    },
+    {
+      "id": "miriam",
+      "refs": [
+        "EXO 15:20",
+        "NUM 12:10-15"
+      ]
+    },
+    {
+      "id": "joshua",
+      "refs": [
+        "DEU 34:9"
+      ]
+    },
+    {
+      "id": "jethro",
+      "refs": [
+        "EXO 18:13-27"
+      ]
+    },
+    {
+      "id": "elijah",
+      "refs": [
+        "MAT 17:1-8"
+      ]
+    }
+  ],
+  "passages": [
+    {
+      "id": "birth",
+      "ref": "EXO 2:1-10"
+    },
+    {
+      "id": "bush",
+      "ref": "EXO 3:1-15"
+    },
+    {
+      "id": "sea",
+      "ref": "EXO 14:10-31"
+    },
+    {
+      "id": "commandments",
+      "ref": "EXO 20:1-17"
+    },
+    {
+      "id": "glory",
+      "ref": "EXO 33:11-23"
+    },
+    {
+      "id": "meribah",
+      "ref": "NUM 20:2-13"
+    },
+    {
+      "id": "death",
+      "ref": "DEU 34:1-12"
+    },
+    {
+      "id": "hebrews",
+      "ref": "HEB 11:23-29"
+    }
+  ],
+  "quiz": [
+    {
+      "id": "basket",
+      "answer": 2,
+      "ref": "EXO 2:5-10"
+    },
+    {
+      "id": "midian",
+      "answer": 0,
+      "ref": "EXO 2:15"
+    },
+    {
+      "id": "age",
+      "answer": 3,
+      "ref": "EXO 7:7"
+    },
+    {
+      "id": "objection",
+      "answer": 1,
+      "ref": "EXO 4:10"
+    },
+    {
+      "id": "calf",
+      "answer": 1,
+      "ref": "EXO 32:19"
+    },
+    {
+      "id": "rock",
+      "answer": 2,
+      "ref": "NUM 20:8-11"
+    },
+    {
+      "id": "successor",
+      "answer": 0,
+      "ref": "DEU 34:9"
+    }
+  ]
+}
