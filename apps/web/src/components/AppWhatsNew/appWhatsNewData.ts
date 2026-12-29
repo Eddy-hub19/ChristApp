@@ -246,6 +246,21 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "castle", ua: "Нове «Як грати» в Королівстві", ru: "Новое «Как играть» в Королевстве", en: "New Kingdom how-to-play" },
     ],
   },
+  {
+    version: 30,
+    date: "2026-12-29",
+    items: [
+      { icon: "linkplay", ua: "Біблія: «Відкрий Писання»", ru: "Библия: «Открой Писание»", en: "Bible: “Open Scripture”" },
+      { icon: "smile", ua: "Біблія: «Біблійні особистості»", ru: "Библия: «Библейские личности»", en: "Bible: “Bible people”" },
+      { icon: "clapper", ua: "Королівство: озвучений вступ", ru: "Королевство: озвученное вступление", en: "Kingdom: voiced intro" },
+      { icon: "castle", ua: "Королівство: уроки «Перші кроки»", ru: "Королевство: уроки «Первые шаги»", en: "Kingdom: “First steps” lessons" },
+      { icon: "target", ua: "Королівство: птахи й орел", ru: "Королевство: птицы и орёл", en: "Kingdom: birds and an eagle" },
+      { icon: "island", ua: "Королівство: мінікарта на ПК", ru: "Королевство: миникарта на ПК", en: "Kingdom: minimap on desktop" },
+      { icon: "bubbles", ua: "Нова картка запрошення в Королівство", ru: "Новая карточка приглашения в Королевство", en: "New Kingdom invite card" },
+      { icon: "gear", ua: "Королівство: керування з клавіатури", ru: "Королевство: управление с клавиатуры", en: "Kingdom: keyboard controls" },
+      { icon: "sparkle", ua: "Новий профіль", ru: "Новый профиль", en: "New profile" },
+    ],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */
