@@ -2838,19 +2838,19 @@ $grass: #5fae4b;
   .lobbyLinks .linkBtn { border-color: #ffffff26; background: #ffffff0f; }
 }
 
-/* окна лобби («Новое королевство», переименование, подтверждения): цвета фона - дерево, золото и королевский синий */
+/* окна лобби («Новое королевство», переименование, подтверждения): те же цвета, что у панелей лобби - графит и тонкое золото */
 .fantasyLobby:is(.concept, .phone) .sheet {
-  border: 2px solid #f0c25c;
-  background: linear-gradient(#6b4423, #43290f);
-  box-shadow: inset 0 0 0 3px #2c1a09, inset 0 1px 0 #ffe3a066, 0 18px 40px -12px #000000b3;
-  color: #fff3d6;
+  border: 1px solid #d9b46a55;
+  background: #14161ff2;
+  box-shadow: 0 18px 44px -12px #000000b3;
+  color: #f4f1ea;
 
-  h3 { color: #ffe6a3; font-family: var(--kingdom-title-font), Georgia, serif; }
-  .modeCard { --kg-bg: #2c1a09a6; --kg-bd: #f0c25c55; color: #fff3d6; }
-  .modeCard svg { color: #f0c25c; }
-  .modeOn { --kg-bg: #1f4a9e; --kg-bd: #ffd97a; box-shadow: 0 0 14px #f0c25c66; }
-  .input { background: #2c1a09; border-color: #f0c25c77; color: #fff3d6; }
-  .input::placeholder { color: #d8bd8a; }
-  .secondary { --kg-bg: #2c1a09a6; --kg-bd: #f0c25c77; color: #fff3d6; }
-  .primary { --kg-bg: #f0bc4e; --kg-bd: #ffe29a; color: #3a2205; }
+  h3 { color: #fff0bd; font-family: var(--kingdom-title-font), Georgia, serif; }
+  .modeCard { --kg-bg: #ffffff0a; --kg-bd: #ffffff1f; color: #f4f1ea; }
+  .modeCard svg { color: #f0c878; }
+  .modeOn { --kg-bg: #f0c87826; --kg-bd: #f0c878; }
+  .input { background: #ffffff0d; border-color: #ffffff1f; color: #f4f1ea; }
+  .input::placeholder { color: #f4f1ea80; }
+  .secondary { --kg-bg: #ffffff0f; --kg-bd: #ffffff1f; }
+  .primary { --kg-bg: #6b522ccc; --kg-bd: #f0c878; }
 }
