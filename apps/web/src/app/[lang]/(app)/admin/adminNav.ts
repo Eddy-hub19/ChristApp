@@ -1,17 +1,17 @@
-import { Activity, Bug, BarChart3, Bell, Castle, Clapperboard, Gauge, Gem, HeartPulse, Puzzle, ScrollText, Settings, ShieldCheck, Ticket, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import { Activity, Bug, BarChart3, Bell, Castle, Clapperboard, Gamepad2, Gauge, Gem, HeartPulse, Puzzle, Rabbit, ScrollText, Settings, ShieldCheck, Star, Ticket, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import type { Permission } from "@/lib/queries/adminAccess";
 
 /** Разделы админки. «Обзор» открывается по умолчанию; раздел живёт в адресе: /admin?tab=users. */
-export type AdminTab = "overview" | "analytics" | "users" | "roles" | "audit" | "notifications" | "promo" | "cinema" | "puzzles" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "processes" | "health" | "errors" | "settings";
+export type AdminTab = "overview" | "analytics" | "users" | "roles" | "audit" | "notifications" | "promo" | "cinema" | "puzzles" | "games" | "flock" | "bethlehem" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "processes" | "health" | "errors" | "settings";
 
 export type AdminGroup = "main" | "comms" | "content" | "games" | "system";
 
-/** Группы сайдбара и их разделы в порядке показа («Отары» из навигации убраны, сама игра не тронута). */
+/** Группы сайдбара и их разделы в порядке показа. */
 export const ADMIN_GROUPS: ReadonlyArray<{ id: AdminGroup; tabs: readonly AdminTab[] }> = [
   { id: "main", tabs: ["overview", "analytics", "users", "roles"] },
   { id: "comms", tabs: ["notifications", "promo"] },
   { id: "content", tabs: ["cinema", "puzzles"] },
-  { id: "games", tabs: ["kingdoms", "kingdomBugs", "kingdomEconomy"] },
+  { id: "games", tabs: ["games", "flock", "kingdoms", "kingdomBugs", "kingdomEconomy", "bethlehem"] },
   { id: "system", tabs: ["processes", "health", "errors", "audit", "settings"] },
 ];
 
@@ -29,6 +29,9 @@ export const ADMIN_TAB_ICONS: Record<AdminTab, LucideIcon> = {
   promo: Ticket,
   cinema: Clapperboard,
   puzzles: Puzzle,
+  games: Gamepad2,
+  flock: Rabbit,
+  bethlehem: Star,
   kingdoms: Castle,
   kingdomBugs: Bug,
   kingdomEconomy: Gem,
@@ -48,6 +51,9 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, Permission> = {
   promo: "promo.view",
   cinema: "content.manage",
   puzzles: "content.manage",
+  games: "games.view",
+  flock: "games.view",
+  bethlehem: "games.view",
   kingdoms: "games.view",
   kingdomBugs: "games.view",
   kingdomEconomy: "economy.view",
@@ -59,7 +65,7 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, Permission> = {
 };
 
 /** Старые значения ?tab=: закладки и ссылки продолжают работать. */
-const LEGACY_TABS: Record<string, AdminTab> = { stats: "analytics", push: "notifications", watch: "cinema", flock: "overview" };
+const LEGACY_TABS: Record<string, AdminTab> = { stats: "analytics", push: "notifications", watch: "cinema" };
 
 export function groupOfTab(tab: AdminTab): AdminGroup {
   return ADMIN_GROUPS.find((g) => g.tabs.includes(tab))?.id ?? "main";

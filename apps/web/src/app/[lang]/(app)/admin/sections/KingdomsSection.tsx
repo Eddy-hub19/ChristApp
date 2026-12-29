@@ -7,6 +7,7 @@ import { Check, Copy, Search, Trophy } from "lucide-react";
 import { hubFetch, qs, type KingdomRow, type KingdomStats, type Paged } from "@/lib/queries/adminHubQueries";
 import { BarList, Badge, Card, Drawer, Pager, Person, QueryState, Stat, ago, cx, shortDate, useDebounced, DataTable } from "../hub/ui";
 import s from "../hub/hub.module.scss";
+import { KingdomDiagnosticsCard, KingdomServer } from "./KingdomServer";
 
 const PAGE_SIZE = 20;
 const CHAPTERS = Array.from({ length: 31 }, (_, i) => i + 1);
@@ -55,6 +56,8 @@ export default function KingdomsSection() {
         <Stat label={t("king.coop")} value={st?.coop} loading={stats.isLoading} />
         <Stat label={t("king.done")} value={st?.campaignDone} loading={stats.isLoading} />
       </div>
+
+      <KingdomServer />
 
       <div className={s.cols3}>
         <Card title={t("king.title")} flush>
@@ -119,8 +122,7 @@ export default function KingdomsSection() {
         <Card title={t("king.byChapter")}>
           {st ? <BarList rows={st.byChapter.map((c) => ({ label: t("king.chapter", { n: c.chapter }), value: c.count }))} /> : <QueryState loading={stats.isLoading} error={stats.isError} rows={4} />}
           <p className={cx(s.muted, s.small)} style={{ margin: "10px 0 0" }}>{t("king.liveNote")}</p>
-          <p className={cx(s.muted, s.small)} style={{ margin: "4px 0 0" }}>{t("king.sessionNA")}</p>
-        </Card>
+                  </Card>
       </div>
 
       <Drawer open={!!open} onClose={() => setOpen(null)} title={<strong>{open ? open.name || t("king.noName") : ""}</strong>}>
@@ -153,6 +155,7 @@ export default function KingdomsSection() {
                 ))}
               </div>
             </Card>
+            <KingdomDiagnosticsCard code={open.id} />
             <p className={cx(s.muted, s.small)} style={{ margin: 0 }}>{t("king.readonly")}</p>
           </>
         ) : null}

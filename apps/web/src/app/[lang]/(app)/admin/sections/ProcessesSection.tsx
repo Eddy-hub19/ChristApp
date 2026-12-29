@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { adminProcessesQueryOptions, type AdminTask, type AdminTaskStatus } from "@/lib/queries/adminQueries";
 import { hubFetch } from "@/lib/queries/adminHubQueries";
-import AdminFlockMap from "../AdminFlockMap";
 import { Badge, Card, Confirm, Drawer, QueryState, Stat, ago, cx, fmt } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 import { useAdminAccess } from "@/lib/queries/adminAccess";
@@ -134,7 +133,6 @@ export default function ProcessesSection() {
   });
   const d = q.data;
   if (!d) return <QueryState loading={q.isLoading} error={q.isError} onRetry={() => void q.refetch()} rows={4} />;
-  const { flock, kingdoms } = d.games;
   return (
     <>
       <Card title={t("tasks")} flush>
@@ -151,31 +149,6 @@ export default function ProcessesSection() {
         onCancel={() => { setConfirmId(null); run.reset(); }}
       />
 
-      <Card title={t("games")}>
-        <div className={s.row} style={{ flexDirection: "column", alignItems: "stretch", gap: 14 }}>
-          <div>
-            <h3 className={s.groupTitle} style={{ margin: "0 0 8px" }}>{t("flock")}</h3>
-            {flock.arenas.length === 0 ? (
-              <span className={cx(s.muted, s.small)}>{t("noArenas")}</span>
-            ) : (
-              <div className={s.statGrid}>
-                {flock.arenas.map((a) => (
-                  <Stat key={a.id} label={t("arena", { id: a.id })} value={t("arenaLine", { humans: a.humans, bots: a.bots })} sub={a.lateMs != null ? t("late", { ms: Math.round(a.lateMs) }) : undefined} />
-                ))}
-              </div>
-            )}
-          </div>
-          {can("games.manage") ? <AdminFlockMap arenas={flock.arenas} maps={flock.maps} /> : null}
-          <div>
-            <h3 className={s.groupTitle} style={{ margin: "0 0 8px" }}>{t("kingdoms")}</h3>
-            <div className={s.statGrid}>
-              <Stat label={t("kRooms")} value={kingdoms.rooms} />
-              <Stat label={t("kActive")} value={kingdoms.active} />
-              <Stat label={t("kPlayers")} value={kingdoms.players} />
-            </div>
-          </div>
-        </div>
-      </Card>
     </>
   );
 }

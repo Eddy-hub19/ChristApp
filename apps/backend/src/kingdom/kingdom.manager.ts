@@ -1,3 +1,4 @@
+import { KingdomDiagnostics } from './kingdom.diagnostics';
 import { PRODUCTION_CAMPAIGN, chapterDefOf, endForSaved, publishedEnd, type CampaignRegistry } from './kingdom.campaign';
 import { DEFAULT_PRICES } from './economy/economy';
 import { SECRET_REWARD } from './economy/economy.defaults';
@@ -137,6 +138,15 @@ export class KingdomManager {
   constructor(private readonly d: KingdomDeps) {
     this.now = d.now ?? Date.now;
     this.rand = d.rand ?? Math.random;
+    this.diag = new KingdomDiagnostics(this.now);
+  }
+
+  /** Наблюдение за сервером игры (для админ-панели). */
+  readonly diag: KingdomDiagnostics;
+
+  /** Комнаты в памяти сервера. */
+  loadedRooms() {
+    return [...this.rooms.values()].map((l) => ({ code: l.id, name: l.name, mode: l.room.mode, chapter: l.room.chapter, online: l.room.onlineCount, connections: l.conns.size, hz: l.room.onlineCount ? l.hz : 0, dirty: l.room.dirty, ...this.diag.room(l.id) }));
   }
 
   /** Скільки кімнат у памʼяті / скільки з них крутиться (для адмінки й замірів). */
@@ -245,6 +255,7 @@ export class KingdomManager {
       if (live.room.setPreview(this.previewOf(members))) this.announceCampaign(live);
       // тот же игрок во втором окне забирает место
       const old = live.conns.get(uid);
+      this.diag.entered(live.id, uid, !!old && old !== connKey);
       if (old && old !== connKey) {
         this.byConn.delete(old);
         this.d.send(old, 'e', { code: 'taken' });
@@ -265,6 +276,7 @@ export class KingdomManager {
       const claimed = await this.d.claimed(uid).catch(() => [] as number[]);
       return { ok: true, welcome: { ...live.room.welcome(uid), code: live.id, name: live.name, mode: live.room.mode, claimed, voice: live.room.mode === 'coop' ? { ice: voiceIceServers(uid) } : undefined } };
     } catch (e) {
+      this.diag.enterError();
       this.log(`enter: ${String(e)}`);
       return { ok: false, error: 'error' };
     }
@@ -611,6 +623,7 @@ export class KingdomManager {
     if (live.conns.get(uid) !== connKey) return; // його вже витіснили
     live.conns.delete(uid);
     live.room.setOnline(uid, false);
+    this.diag.left(live.id, uid);
     const slot = live.room.slotOf(uid);
     for (const key of live.conns.values()) this.d.send(key, 'pj', { i: slot, online: false });
     if (live.room.onlineCount === 0) {
@@ -856,6 +869,7 @@ export class KingdomManager {
 
   /** Глобальний тік: лише кімнати з людьми. До 3 кроків наздоганяння, далі втрачаємо час (краще лагнути, ніж забити CPU). */
   private loop() {
+    const started = performance.now();
     const t = this.now();
     const dtMs = 1000 / KINGDOM.tickHz;
     let any = false;
@@ -894,8 +908,12 @@ export class KingdomManager {
       // состояние экспедиции изменилось: короткое сообщение обоим (полное, оно маленькое)
       if (room.takeExDirty()) for (const key of live.conns.values()) this.d.send(key, 'ex', room.exView());
       const snap = room.snapshot();
-      if (snap) for (const key of live.conns.values()) this.d.send(key, 's', snap);
+      if (snap) {
+        this.diag.snapshot(live.id, snap);
+        for (const key of live.conns.values()) this.d.send(key, 's', snap);
+      }
     }
+    if (any) this.diag.tick(performance.now() - started);
     if (!any && this.tickTimer) {
       clearInterval(this.tickTimer);
       this.tickTimer = null;
@@ -1014,8 +1032,10 @@ export class KingdomManager {
       })
       .then(() => {
         live.savedAt = this.now();
+        this.diag.saved(live.id);
       })
       .catch((e) => {
+        this.diag.saveFailed(live.id);
         room.dirty = room.dirty || wasDirty;
         room.posDirty = room.posDirty || wasPos;
         this.log(`save ${live.id}: ${String(e)}`);

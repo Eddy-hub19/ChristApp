@@ -3,7 +3,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { setAdminFlockNextMap, type AdminFlockMaps, type AdminProcesses } from "@/lib/queries/adminQueries";
-import { queryKeys } from "@/lib/queryKeys";
 import { cx } from "./hub/ui";
 import s from "./hub/hub.module.scss";
 
@@ -13,7 +12,7 @@ const NIGHT_ID = 5;
 const WINTER_MAP_IDS = new Set([2, 13, 14]);
 const PICKABLE_MAPS = MAP_KEYS.map((k, id) => ({ k, id })).filter((m) => WINTER_MAP_IDS.has(m.id));
 
-type Arena = AdminProcesses["games"]["flock"]["arenas"][number];
+type Arena = Pick<AdminProcesses["games"]["flock"]["arenas"][number], "id" | "mode" | "mapId" | "mapChangesAt">;
 
 /** Карта «Отары»: текущая карта арен и принудительный выбор карты для следующей арены (права проверяет сервер). */
 export default function AdminFlockMap({ arenas, maps }: { arenas: Arena[]; maps?: AdminFlockMaps }) {
@@ -22,7 +21,7 @@ export default function AdminFlockMap({ arenas, maps }: { arenas: Arena[]; maps?
   const queryClient = useQueryClient();
   const set = useMutation({
     mutationFn: (body: { mapId?: number | null; retire?: boolean; recreateEmpty?: boolean }) => setAdminFlockNextMap(body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.admin.processes() }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-hub", "games-flock"] }),
   });
   const name = (id: number | undefined) => tf(MAP_KEYS[id ?? 0] ?? MAP_KEYS[0]);
   const normal = arenas.filter((a) => a.mode !== "circle");

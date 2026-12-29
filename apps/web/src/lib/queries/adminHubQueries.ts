@@ -1,3 +1,4 @@
+import type { AdminFlockMaps } from "@/lib/queries/adminQueries";
 import { getHttpApiBase } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 import { apiFetch } from "@/lib/apiFetch";
@@ -122,3 +123,36 @@ export type InfraCurrent = {
 export type InfraPoint = { at: string; cpu: number | null; mem: number | null; disk: number | null; req: number; p95: number | null; c5xx: number; sockets: number; online: number };
 export type InfraHistory = { hours: number; points: InfraPoint[] };
 export type InfraAlert = { id: string; code: string; level: "warn" | "bad"; value: number | null; detail: string | null; openedAt: string; closedAt: string | null };
+
+export type GamePerson = { id: string; username: string; nickname: string | null; avatarUrl: string | null };
+export type GameSessionsSummary = { playing: number; currentAvgSec: number | null; completed: number; completedAvgSec: number | null };
+export type GamesOverview = {
+  now: { flock: number; kingdom: number; bethlehem: number };
+  reach: { flock: { week: number; month: number }; kingdom: { week: number; month: number } };
+  flockPlayers: number; kingdoms: number; quiz: { players: number; games: number; wins: number };
+  bethlehemGifts: number; puzzleImages: number; memorizePlayers: number;
+};
+export type GamesFlock = {
+  day: string;
+  arenas: { id: number; mode?: "normal" | "circle"; mapId?: number; humans: number; bots: number; hz: number; lateMs: number | null; startedAt?: number; mapChangesAt: number | null }[];
+  maps: AdminFlockMaps; sessions: GameSessionsSummary;
+  quests: { id: string; assigned: number; claimed: number }[];
+  achievements: { key: string; players: number; rubies: number }[];
+  teamRewards7d: { count: number; rubies: number };
+  records: { user: GamePerson; value: number }[]; topTime: { user: GamePerson; value: number }[]; topMass: { user: GamePerson; value: number }[];
+  streaks: number; coliseumWins7d: number; players: number; games: number;
+};
+export type KingdomLiveRoom = { code: string; name: string | null; mode: string; chapter: number; online: number; hz: number; snapshotBytes: number | null; saves: number; saveFailures: number; lastSaveAt: number | null; reconnects: number };
+export type GamesKingdom = {
+  total: number; inactive: number; population: number; buildings: number; zonesOpened: number; stock: number; stateBytes: number; lastSavedAt: string | null;
+  rewards: { count: number; rubies: number };
+  chapters: { chapter: number; current: number; completed: number; avgMinutes: number | null; samples: number }[];
+  server: { since: number; rooms: number; active: number; players: number; sockets: number; tickAvgMs: number | null; tickMaxMs: number | null; snapshotBytes: number | null; snapshotsPerSec: number; saves: number; saveFailures: number; lastSaveAt: number | null; reconnects: number; enterErrors: number };
+  loaded: KingdomLiveRoom[]; sessions: GameSessionsSummary;
+};
+export type KingdomRoomDiag = {
+  code: string; savedAt: string;
+  save: { bytes: number; version: number | null; done: number[]; playMinutes: number | null; players: { uid: string; name: string; x: number; y: number }[]; residents: number; guards: number; sites: number; built: number; stock: number; chapterTimes: { chapter: number; minutes: number }[] };
+  live: KingdomLiveRoom | null;
+};
+export type GamesBethlehem = { total: number; hidden: number; participants: number; byKind: { kind: string; count: number }[]; perDay: { day: string; c: number }[]; connected: number; limits: { perUser: number; noteLength: number } };
