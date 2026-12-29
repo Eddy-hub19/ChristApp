@@ -22,6 +22,8 @@ function setup(chapter = 26, built = true) {
     p.x = AP.x + 20;
     p.y = AP.y + 60;
   }
+  // орёл в долгих прогонах унёс бы стоящую овечку
+  (r as any).eagleAt = 1e12;
   return r;
 }
 const run = (r: KingdomRoom, ms: number) => {

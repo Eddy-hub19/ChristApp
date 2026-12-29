@@ -126,6 +126,9 @@ export const EAGLE = {
   radius: 28,
   hp: 2,
   grabRange: 90,
+  /** Овечку игрока поднимает на `liftMs` и отпускает: ещё `fallMs` она падает и разбивается. */
+  liftMs: 2_400,
+  fallMs: 700,
 } as const;
 
 export const EAGLE_IN = 0;

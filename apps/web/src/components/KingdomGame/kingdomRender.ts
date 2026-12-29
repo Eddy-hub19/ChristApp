@@ -69,7 +69,7 @@ import {
   type Layer,
   type Sprite,
 } from "./kingdomSprites";
-import { MAX_HP, type CaveMobView, type GuardView, type KingdomWorld, type PlayerView, type WolfView } from "./kingdomWorld";
+import { airLift, MAX_HP, type CaveMobView, type GuardView, type KingdomWorld, type PlayerView, type WolfView } from "./kingdomWorld";
 
 interface DrawItem {
   d: number;
@@ -1151,7 +1151,11 @@ export class KingdomRenderer {
       case 2: {
         const p = it.o as PlayerView;
         const deckL = this.shipP?.afloat && world.ship.launch === 2 ? (p.deck ? Math.max(0, deckU(p.lu) - WL) : shipDeckLift(p.x, p.y)) : 0;
-        if (deckL > 0) this.sheep(A, p, p.slot === world.you, now, world, deckL + this.shipBob(now) * Math.min(1, deckL / 30), p.x, p.y, p.ang, true);
+        if (p.air) {
+          // в когтях - прямо под орлом (тем же расчётом позиции), в падении - там, где отпустил
+          const at = !p.air.fall && world.eagle ? eaglePos(world.eagle, now) : p;
+          this.sheep(A, p, p.slot === world.you, now, world, airLift(p, now), at.x, at.y);
+        } else if (deckL > 0) this.sheep(A, p, p.slot === world.you, now, world, deckL + this.shipBob(now) * Math.min(1, deckL / 30), p.x, p.y, p.ang, true);
         else this.sheep(A, p, p.slot === world.you, now, world);
         break;
       }

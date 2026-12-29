@@ -284,6 +284,11 @@ export interface Player {
   stunUntil: number;
   /** До этого времени новый урон не проходит. */
   invulnUntil: number;
+  /** Орёл несёт игрока (id орла); 0 - нет. */
+  held?: number;
+  /** Игрок падает из когтей: когда коснётся земли и разобьётся ли. */
+  fallAt?: number;
+  fallDies?: boolean;
   gatherAt: number;
   deliverAt: number;
   attackAt: number;
@@ -2295,6 +2300,14 @@ export class KingdomRoom {
     p.online = online;
     if (!online) {
       p.pw = 0;
+      if (this.airborne(p)) {
+        // вышел из игры в воздухе: возвращаем на землю целым
+        p.held = 0;
+        p.fallAt = 0;
+        p.stunUntil = 0;
+        this.pullIn(p);
+        this.emit('Ep', this.slotIndex(p), 0, 0);
+      }
       this.ex.onOffline(p.uid);
       if (this.nav.helm === this.slotIndex(p)) this.releaseHelm();
       p.guard = false;
@@ -2510,6 +2523,11 @@ export class KingdomRoom {
       if (p.flyUntil > 0) this.endFlight(p, T);
       if (T < p.deadUntil) return;
       this.respawn(p);
+    }
+    if (p.held) return; // в когтях: позицию ведёт орёл
+    if (p.fallAt) {
+      if (T >= p.fallAt) this.hitGround(p, T);
+      return;
     }
     if (this.riding(p)) return; // пассажиров ковра двигает stepCarpet
     if (p.flyUntil > 0) {
@@ -4426,14 +4444,23 @@ export class KingdomRoom {
   private eagleTarget(e: Eagle, T: number): { x: number; y: number } | null {
     if (e.target < 0) {
       const p = this.players[-1 - e.target];
-      return p?.online && !p.deadUntil && !p.boat && interiorAt(p.x, p.y) < 0 ? p : null;
+      return p && this.catchable(p) ? p : null;
     }
     this.refreshShown(T);
     const i = this.shown.findIndex((r) => r.id === e.target);
     return i >= 0 && !this.shownIn[i] && this.shown[i].st === RES_OK ? { x: this.shownX[i], y: this.shownY[i] } : null;
   }
 
-  /** Новый вылет: сначала выбираем малыша на улице, если унести некого - пикирует на овечку игрока. */
+  private airborne(p: Player): boolean {
+    return !!p.held || !!p.fallAt;
+  }
+
+  /** Может ли орёл пикировать на овечку игрока: под открытым небом и на своих ногах. */
+  private catchable(p: Player): boolean {
+    return p.online && !p.deadUntil && !this.airborne(p) && !p.boat && !p.deck && p.flyUntil <= 0 && !this.riding(p) && interiorAt(p.x, p.y) < 0;
+  }
+
+  /** Новый вылет: малыш на улице или овечка игрока, примерно поровну; если одной из целей нет - берём другую. */
   private launchEagle(T: number) {
     let target = 0;
     if (this.canGrab(T)) {
@@ -4441,11 +4468,9 @@ export class KingdomRoom {
       const kids = this.shown.filter((r, i) => r.kid && !this.shownIn[i] && this.grabbable(r, T, this.shown));
       if (kids.length) target = kids[Math.floor(this.rand() * kids.length)].id;
     }
-    if (!target) {
-      const p = this.players.find((q) => q.online && !q.deadUntil && !q.boat && interiorAt(q.x, q.y) < 0);
-      if (!p) return;
-      target = -1 - this.slotIndex(p);
-    }
+    const prey = this.players.filter((q) => this.catchable(q));
+    if (prey.length && (!target || this.rand() >= 0.5)) target = -1 - this.slotIndex(prey[Math.floor(this.rand() * prey.length)]);
+    if (!target) return;
     const e: Eagle = { id: this.nextEagleId++, st: EAGLE_IN, x: 0, y: 0, vx: 0, vy: 0, until: 0, hp: EAGLE.hp, target };
     const at = this.eagleTarget(e, T);
     if (!at) return;
@@ -4471,6 +4496,14 @@ export class KingdomRoom {
     }
     e.x += (e.vx * dt) / 1000;
     e.y += (e.vy * dt) / 1000;
+    if (e.st === EAGLE_CARRY && e.target < 0) {
+      const p = this.players[-1 - e.target];
+      if (p?.held === e.id) {
+        p.x = e.x;
+        p.y = e.y;
+        this.posDirty = true;
+      }
+    }
     if (T < e.until) return;
     const m = this.toMountain(e.x, e.y);
     const away = () => this.eagleState(e, EAGLE_LEAVE, EAGLE.leaveMs, m.x * EAGLE.leaveSpeed, m.y * EAGLE.leaveSpeed);
@@ -4484,8 +4517,12 @@ export class KingdomRoom {
       const at = this.eagleTarget(e, T);
       if (!at || Math.hypot(at.x - e.x, at.y - e.y) > EAGLE.grabRange) return away();
       if (e.target < 0) {
-        this.hurtPlayer(this.players[-1 - e.target], 1, T, e.x, e.y);
-        return away();
+        const p = this.players[-1 - e.target];
+        // поднятый щит спасает: орёл только бьёт по нему
+        if (this.god.has(p.uid) || this.shieldTake(p, 1, e.x, e.y, false) !== null) return away();
+        this.liftPlayer(p, e, T);
+        this.eagleState(e, EAGLE_CARRY, EAGLE.liftMs, m.x * EAGLE.carrySpeed, m.y * EAGLE.carrySpeed);
+        return;
       }
       const r = this.resById(e.target);
       if (!r || !this.canGrab(T)) return away();
@@ -4493,9 +4530,64 @@ export class KingdomRoom {
       this.eagleState(e, EAGLE_CARRY, EAGLE.carryMs, m.x * EAGLE.carrySpeed, m.y * EAGLE.carrySpeed);
     } else {
       // улетел: малыш остаётся пленником в логове, его можно отбить как после волка
+      if (e.st === EAGLE_CARRY && e.target < 0) {
+        this.dropPlayer(e, T, true);
+        return away();
+      }
       if (e.st === EAGLE_CARRY) this.eagleDelivers(e);
       this.eagle = null;
     }
+  }
+
+  private liftPlayer(p: Player, e: Eagle, T: number) {
+    this.stopAct(p);
+    this.standUp(p);
+    this.leaveCart(p);
+    this.dropChest(p);
+    p.held = e.id;
+    p.pw = 0;
+    p.guard = false;
+    p.x = e.x;
+    p.y = e.y;
+    // оглушение закрывает все действия и предсказание движения у клиента
+    p.stunUntil = T + EAGLE.liftMs + EAGLE.fallMs;
+    this.posDirty = true;
+    this.emit('Ep', this.slotIndex(p), 1, EAGLE.liftMs);
+  }
+
+  private dropPlayer(e: Eagle, T: number, dies: boolean) {
+    const p = this.players[-1 - e.target];
+    if (!p || p.held !== e.id) return;
+    p.held = 0;
+    p.fallAt = T + EAGLE.fallMs;
+    p.fallDies = dies;
+    p.stunUntil = p.fallAt;
+    this.emit('Ep', this.slotIndex(p), 2, EAGLE.fallMs);
+  }
+
+  /** Удар о землю: щит и броня от него не спасают. Отбитый у орла приземляется целым. */
+  private hitGround(p: Player, T: number) {
+    p.fallAt = 0;
+    this.emit('Ep', this.slotIndex(p), 0, 0);
+    this.posDirty = true;
+    if (!p.fallDies || this.god.has(p.uid)) {
+      this.pullIn(p);
+      return;
+    }
+    p.hp = 0;
+    p.hurtAt = T;
+    this.die(p, T);
+  }
+
+  private die(p: Player, T: number) {
+    p.carry = [];
+    p.pw = 0;
+    p.guard = false;
+    p.deadUntil = T + KINGDOM.player.respawnMs;
+    this.dirty = true;
+    this.leaveCart(p);
+    this.dropChest(p);
+    this.emit('D', this.slotIndex(p));
   }
 
   private liftLamb(r: Resident, e: Eagle, T: number) {
@@ -4524,7 +4616,9 @@ export class KingdomRoom {
     const e = this.eagle;
     if (!e || e.st === EAGLE_DOWN) return;
     e.hp--;
-    if (e.st === EAGLE_CARRY) {
+    if (e.st === EAGLE_CARRY && e.target < 0) {
+      this.dropPlayer(e, this.time, false);
+    } else if (e.st === EAGLE_CARRY) {
       const r = this.resById(e.target);
       if (r && r.carrier === -e.id) this.free(r, 0, e.x, e.y);
     } else if (e.st === EAGLE_DIVE && e.target > 0) this.creditProtection();
@@ -6398,7 +6492,7 @@ export class KingdomRoom {
 
   /** Урон игроку не от волка (лисы): та же жизнь, оглушение, отбрасывание и смерть. */
   private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number, special = false, stunMs: number = KINGDOM.player.biteStunMs) {
-    if (p.deadUntil > 0 || T < p.invulnUntil || this.god.has(p.uid) || this.riding(p)) return;
+    if (p.deadUntil > 0 || T < p.invulnUntil || this.god.has(p.uid) || this.riding(p) || this.airborne(p)) return;
     this.stopAct(p);
     const C = KINGDOM.player;
     if (p.templeArmor && dmg > 1 && interiorAt(p.x, p.y) === TEMPLE_ZONE) dmg--;
@@ -6412,13 +6506,7 @@ export class KingdomRoom {
     this.posDirty = true;
     if (blocked !== null && p.hp > 0) return;
     if (p.hp === 0) {
-      p.carry = [];
-      p.pw = 0;
-      p.guard = false;
-      p.deadUntil = T + C.respawnMs;
-      this.leaveCart(p);
-      this.dropChest(p);
-      this.emit('D', this.slotIndex(p));
+      this.die(p, T);
       return;
     }
     p.stunUntil = T + stunMs;
@@ -9443,7 +9531,7 @@ export class KingdomRoom {
   private bite(w: Wolf, p: Player, T: number, mul = 1) {
     const C = KINGDOM.player;
     if (mul === 1) w.bitesAt = T + WOLF_TYPES[w.kind].biteMs;
-    if (p.deadUntil > 0 || T < p.invulnUntil || this.god.has(p.uid)) return;
+    if (p.deadUntil > 0 || T < p.invulnUntil || this.god.has(p.uid) || this.airborne(p)) return;
     const raw = C.biteDamage * w.dmg * mul;
     const blocked = this.shieldTake(p, raw, w.x, w.y, mul !== 1);
     const dmg = this.armorTake(p, blocked ?? raw);
@@ -9457,13 +9545,7 @@ export class KingdomRoom {
     this.emit('b', this.slotIndex(p), w.id);
     if (p.hp === 0) {
       // смерть: ресурсы теряются, оживёт на точке появи
-      p.carry = [];
-      p.pw = 0;
-      p.guard = false;
-      p.deadUntil = T + C.respawnMs;
-      this.leaveCart(p);
-      this.dropChest(p);
-      this.emit('D', this.slotIndex(p));
+      this.die(p, T);
       return;
     }
     p.stunUntil = T + C.biteStunMs;
@@ -10569,7 +10651,7 @@ export class KingdomRoom {
    * Події (`e`) віддаються й очищуються тут.
    */
   snapshot(): Snapshot | null {
-    const moving = this.players.some((p) => p.online && p.pw > 0 && this.time >= p.stunUntil);
+    const moving = this.players.some((p) => p.online && (p.held || (p.pw > 0 && this.time >= p.stunUntil)));
     const guardsLive = this.guardDirty || this.guards.some((g) => g.mode === 1);
     const foxSnapshot = this.foxLive || this.foxSentLive || this.foxSentCount !== this.foxes.length;
     const deckMoving = this.players.some((p) => p.online && p.deck && p.pw > 0 && this.time >= p.stunUntil);

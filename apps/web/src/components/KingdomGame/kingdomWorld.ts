@@ -520,7 +520,18 @@ export interface SnapshotMsg {
 /** Сколько мс показываем индикатор без новых обновлений (сервер гасит через 3.5 с). */
 export const TYPING_MS = 3000;
 
+/** Высота овечки в когтях и в падении (единицы экрана до зума). Под орлом, который сам набирает высоту. */
+export function airLift(p: Pick<PlayerView, "air">, now: number): number {
+  const a = p.air;
+  if (!a) return 0;
+  if (!a.fall) return 8 + 40 * Math.min(1, Math.max(0, now - a.at) / 1500);
+  const k = Math.min(1, Math.max(0, now - a.at) / a.ms);
+  return a.from * (1 - k * k);
+}
+
 export interface PlayerView {
+  /** Орёл поднял (`fall: false`) или уронил овечку; `from` - высота, с которой падает. */
+  air?: { at: number; ms: number; fall: boolean; from: number };
   slot: number;
   name: string;
   skin: number;
@@ -3354,6 +3365,18 @@ export class KingdomWorld {
         this.rod = true;
         this.onNote?.({ kind: "rod" });
         break;
+      case "Ep": {
+        const [slot, phase, ms] = e.slice(1) as number[];
+        const p = this.players[slot];
+        if (!p) break;
+        if (phase === 1) p.air = { at: now, ms, fall: false, from: 0 };
+        else if (phase === 2) p.air = { at: now, ms, fall: true, from: airLift(p, now) };
+        else {
+          p.air = undefined;
+          this.pushFx({ kind: "ring", x: p.x, y: p.y, vx: 0, vy: 0, born: now, life: 500 });
+        }
+        break;
+      }
       case "Eg": {
         const [id, st, x, y, vx, vy, lamb] = e.slice(1) as number[];
         const was = this.eagle?.id === id ? this.eagle : null;
