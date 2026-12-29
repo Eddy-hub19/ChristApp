@@ -42,7 +42,7 @@ describe("kingdomMap", () => {
 
   it("золотая полная карта совпадает с серверной", () => {
     const m = generateMap(12345);
-    expect(m.nodes.length).toBe(249);
+    expect(m.base).toBe(249);
     expect(mapHash(m)).toBe(3293499225);
     // острова этапа 1 и 2 не сдвинулись: новые острова дописаны в конец
     expect(mapHash(m, 121)).toBe(3800798427);

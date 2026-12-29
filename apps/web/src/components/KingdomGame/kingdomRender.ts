@@ -85,6 +85,8 @@ interface DrawItem {
 const SHEEP_R = PLAYER_RADIUS * 1.35;
 const WOLF_R = 26;
 const WOLF_SKIN = Math.max(0, SKINS.findIndex((s) => s.kind === "wolf"));
+/** Появление дерева или камня на новом месте. */
+const SPROUT_MS = 700;
 const MAX_BAG_PER_LAYER = 3;
 /** Сколько слоёв ноши рисуем: при полном рюкзаке стопка иначе вырастала башней выше овечки («дрова растут из земли»). */
 const MAX_BAG_LAYERS = 4;
@@ -1118,11 +1120,18 @@ export class KingdomRenderer {
         const sh = world.shake.size ? world.shake.get(i) : undefined;
         const wob = sh ? Math.sin((sh - now) * 0.07) * 2.2 : 0;
         const full = world.res[i] / nodeMax(n.kind);
+        const born = world.sprouted.size ? world.sprouted.get(i) : undefined;
+        let grow = 1;
+        if (born !== undefined) {
+          const k = (now - born) / SPROUT_MS;
+          if (k >= 1) world.sprouted.delete(i);
+          else grow = 0.15 + 0.85 * Math.max(0, k) * (2 - Math.max(0, k));
+        }
         if (n.kind === "tree") {
-          if (alive) this.sprite(A.trees[i % 3], n.x + wob, n.y, 0.78 + 0.22 * full);
+          if (alive) this.sprite(A.trees[i % 3], n.x + wob, n.y, (0.78 + 0.22 * full) * grow, grow);
           else this.sprite(A.stump, n.x, n.y, 0.9);
         } else if (n.kind === "rock") {
-          if (alive) this.sprite(A.rocks[i % 2], n.x + wob, n.y, 0.5 + 0.5 * full);
+          if (alive) this.sprite(A.rocks[i % 2], n.x + wob, n.y, (0.5 + 0.5 * full) * grow, grow);
           else this.rubble(n.x, n.y);
         } else if (n.kind === "bush") {
           if (alive) this.sprite(A.bushes[i % 3], n.x + wob, n.y, 0.7 + 0.3 * full);
@@ -1132,7 +1141,7 @@ export class KingdomRenderer {
           this.sprite(alive ? (n.kind === "apple" ? A.apples : A.pears)[i % 3] : A.trees[i % 3], n.x + wob, n.y, 0.86);
         } else if (n.kind === "berry") {
           this.sprite(alive ? A.berries[i % 3] : A.berryBare, n.x + wob, n.y, 0.8);
-        } else if (alive) this.sprite(A.ores[i % 2], n.x + wob, n.y, 0.55 + 0.45 * full);
+        } else if (alive) this.sprite(A.ores[i % 2], n.x + wob, n.y, (0.55 + 0.45 * full) * grow, grow);
         else this.rubble(n.x, n.y);
         break;
       }

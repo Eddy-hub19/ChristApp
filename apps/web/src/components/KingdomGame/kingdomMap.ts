@@ -450,6 +450,8 @@ export interface MapNode {
 export interface GameMap {
   seed: number;
   nodes: MapNode[];
+  /** Сколько узлов даёт сама генерация; дальше идут добавочные: их место назначает сервер. */
+  base: number;
 }
 
 export function rng(seed: number): () => number {
@@ -462,6 +464,18 @@ export function rng(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/**
+ * Добавочные деревья и камни `[территория, вид, штук]`: баланс плотности. Индексы идут строго после старых узлов.
+ * До назначения места узел выключен (`cleared`): место выбирает и присылает сервер. Новые строки - только в конец.
+ */
+export const EXTRA_NODES: readonly (readonly [number, NodeKind, number])[] = [
+  [0, "rock", 14],
+  [0, "tree", 6],
+  [1, "rock", 4],
+  [2, "rock", 3],
+  [4, "rock", 3],
+];
 
 const MARGIN = 90;
 const TREES = 44;
@@ -582,10 +596,15 @@ export function generateMap(seed: number): GameMap {
     if (n.t === SECRET.gate.territory && (Math.hypot(n.x - SECRET.gate.x, n.y - SECRET.gate.y) < SECRET.clear.gate || nearSecretPath(n.x, n.y))) n.cleared = true;
     for (const o of [SECRET.tree, SECRET.rock]) if (n.t === o.territory && Math.hypot(n.x - o.x, n.y - o.y) < SECRET.clear.object) n.cleared = true;
   }
-  return { seed, nodes };
+  const base = nodes.length;
+  for (const [t, kind, count] of EXTRA_NODES) {
+    const R = TERRITORIES[t].rect;
+    for (let i = 0; i < count; i++) nodes.push({ kind, x: (R.x0 + R.x1) / 2, y: (R.y0 + R.y1) / 2, t, cleared: true });
+  }
+  return { seed, nodes, base };
 }
 
-export function mapHash(m: GameMap, count = m.nodes.length): number {
+export function mapHash(m: GameMap, count = m.base): number {
   let h = 2166136261;
   for (const n of m.nodes.slice(0, count)) {
     for (const v of [n.kind === "tree" ? 1 : 2, n.x, n.y]) {

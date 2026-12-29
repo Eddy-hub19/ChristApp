@@ -32,7 +32,7 @@ describe('kingdom map', () => {
 
   it('золотая полная карта: число узлов и хеш совпадают с клиентом', () => {
     const m = generateMap(12345);
-    expect(m.nodes.length).toBe(GOLDEN_FULL.count);
+    expect(m.base).toBe(GOLDEN_FULL.count);
     expect(mapHash(m)).toBe(GOLDEN_FULL.hash);
     // узлы островов 1-3 (этап 1) не сдвинулись: фруктовый остров дописан в конец
     expect(mapHash(m, GOLDEN_FULL.stage1Count)).toBe(GOLDEN_FULL.stage1Hash);
@@ -44,7 +44,8 @@ describe('kingdom map', () => {
     for (const seed of [1, 2, 99, 12345, 777777]) {
       const m = generateMap(seed);
       const walk = walkRects(99);
-      for (const n of m.nodes) {
+      // добавочные узлы до назначения места выключены: их проверяет kingdom.resources.spec
+      for (const n of m.nodes.slice(0, m.base)) {
         const T = TERRITORIES[n.t];
         expect(n.x).toBeGreaterThanOrEqual(T.rect.x0);
         expect(n.x).toBeLessThanOrEqual(T.rect.x1);
@@ -61,7 +62,7 @@ describe('kingdom map', () => {
 
   it('новые участки: каждая территория получила ресурсы своего типа', () => {
     const m = generateMap(12345);
-    const kinds = (t: number) => new Set(m.nodes.filter((n) => n.t === t).map((n) => n.kind));
+    const kinds = (t: number) => new Set(m.nodes.slice(0, m.base).filter((n) => n.t === t).map((n) => n.kind));
     expect(kinds(1)).toEqual(new Set(['tree']));
     expect(kinds(2)).toEqual(new Set(['bush', 'tree']));
     expect(kinds(3)).toEqual(new Set(['rock', 'ore']));

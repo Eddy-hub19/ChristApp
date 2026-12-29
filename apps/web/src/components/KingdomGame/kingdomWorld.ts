@@ -407,6 +407,8 @@ export interface WelcomeMsg {
   swings?: [number, number, number, number][];
   fun?: { acts: number[][]; swing: number[][]; carpet?: number[]; cd: number[]; own: number[]; premium?: boolean[] };
   nodes: [number, number][];
+  /** Узлы, чьё место назначил сервер: [индекс, x, y]. */
+  mv?: [number, number, number][];
   sites: { id: number; have: Partial<Record<string, number>>; built: boolean; level?: number; stock?: number }[];
   /** [w, s, f, i, kills, boss, a, p, b, deposit, trade, grown]: счётчики для целей глав. */
   stats?: number[];
@@ -1036,6 +1038,8 @@ export class KingdomWorld {
   restAt = -1e9;
   /** Вузол -> до якого моменту тремтить (удар). */
   shake = new Map<number, number>();
+  /** Узел -> когда вырос на новом месте (плавное появление). */
+  sprouted = new Map<number, number>();
   you: number;
   chapter: number;
   cap: number;
@@ -1536,6 +1540,8 @@ export class KingdomWorld {
     this.mushSpots = mushroomSpots(this.map.nodes);
     this.herbSpots = herbSpots(this.map.nodes);
     this.res = this.map.nodes.map((n) => nodeMax(n.kind));
+    // после трав и грибов: они считаются по исходной карте, как на сервере
+    for (const [i, x, y] of w.mv ?? []) this.moveNode(i, x, y);
     for (const [i, left] of w.nodes) if (i >= 0 && i < this.res.length) this.res[i] = left;
     this.sites = SITES.map(() => ({ have: {}, built: false, level: 1, stock: 0, builtAt: 0 }));
     this.siteAt.clear();
@@ -2845,6 +2851,15 @@ export class KingdomWorld {
     });
   }
 
+  /** Ресурс переехал: заменяем узел целиком (исходную карту помнят травы и грибы). */
+  private moveNode(i: number, x: number, y: number): boolean {
+    const n = this.map.nodes[i];
+    if (!n) return false;
+    this.map.nodes[i] = { ...n, x, y, cleared: false };
+    this.shake.delete(i);
+    return true;
+  }
+
   private nodePos(i: number) {
     return this.map.nodes[i];
   }
@@ -3047,9 +3062,12 @@ export class KingdomWorld {
         else if (tool) this.onSfxAt?.(sfx, n.x, n.y);
         break;
       }
-      case "n":
-        this.res[e[1] as number] = e[2] as number;
+      case "n": {
+        const [, idx, left, x, y] = e as number[];
+        if (x !== undefined && y !== undefined && this.moveNode(idx, x, y)) this.sprouted.set(idx, now);
+        this.res[idx] = left;
         break;
+      }
       case "d": {
         const [, slot, id, code] = e as [string, number, number, string];
         const st = this.sites[id];

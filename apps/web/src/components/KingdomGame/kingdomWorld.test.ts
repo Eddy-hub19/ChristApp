@@ -42,9 +42,22 @@ describe("KingdomWorld", () => {
     expect(w.cart!.cargo).toBe("wii");
   });
 
+  it("ресурсы стоят там, где их назначил сервер: welcome `mv` и событие `n` с координатами", () => {
+    const base = new KingdomWorld(welcome({}), 0).map.base;
+    const w = new KingdomWorld(welcome({ mv: [[base, 700, 300]] }), 0);
+    expect(w.map.nodes[base]).toMatchObject({ x: 700, y: 300, cleared: false });
+    expect(w.nodeAlive(base)).toBe(true);
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["n", 0, 5, 640, 360]] } as never, 100);
+    expect(w.map.nodes[0]).toMatchObject({ x: 640, y: 360 });
+    expect(w.sprouted.has(0)).toBe(true);
+    // без координат (кусты, фрукты) узел остаётся на месте
+    w.applySnapshot({ t: 2, p: [], w: [], e: [["n", 1, 5]] } as never, 200);
+    expect(w.sprouted.has(1)).toBe(false);
+  });
+
   it("welcome: карта по seed + изменения узлов и площадок (wood -> w)", () => {
     const w = new KingdomWorld(welcome({ nodes: [[3, 2]] }), 0);
-    expect(w.map.nodes.length).toBe(249);
+    expect(w.map.base).toBe(249);
     expect(w.res[3]).toBe(2);
     expect(w.sites[0].have.w).toBe(2);
   });

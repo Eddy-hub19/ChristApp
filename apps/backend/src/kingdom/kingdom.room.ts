@@ -193,10 +193,11 @@ import {
   type SiteDef,
 } from './kingdom.config';
 import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
+import { RESOURCES, findSpot, fixedSpotOk } from './kingdom.resources';
 import { STORY_TALK } from './kingdom.talk';
 import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
-import { cartPositionClear, cartPusherPoint, moveCart, generateMap, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, shipDeckLocal, shipDeckRects, deckToWorld, worldToDeck, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type NodeKind } from './kingdom.map';
+import { cartPositionClear, cartPusherPoint, moveCart, generateMap, rng, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, shipDeckLocal, shipDeckRects, deckToWorld, worldToDeck, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type MapNode, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
 const RETIRED_LANDING_GEOMETRY = RETIRED_LANDINGS.map((landing) => ({
@@ -693,6 +694,8 @@ export interface PersistedRoom {
   /** Вузли, що відрізняються від повних: [індекс, залишок, мс до відновлення]. */
   nodes: [number, number, number][];
   sites: { id: number; have: Partial<Record<ResType, number>>; built: boolean; level?: number; stock?: number }[];
+  /** Узлы, чьё место назначил сервер: `[индекс, x, y]`. Остальные стоят там, где их ставит `generateMap`. */
+  mv?: [number, number, number][];
   players: { uid: string; name: string; skin: number; x: number; y: number; dk?: [number, number]; carry: string[]; gear?: number; arrows?: number; weapon?: number; auto?: boolean; wings?: boolean; po?: boolean; wc?: number; ds?: number; ta?: boolean; torch?: boolean; bo?: boolean }[];
   stats?: Partial<Stats>;
   /** Жители: [id, kid 0|1, дом, мс до роста, hp, состояние]. Нет в старых сохранениях: взрослые создаются по правилам домов. */
@@ -1044,6 +1047,13 @@ export class KingdomRoom {
   private lastMoving = true;
   private walk: Rect[] = [];
   private activeNodes: number[] = [];
+  /** Узлы вне своего исходного места (`mv` в сохранении и welcome). */
+  private moved = new Set<number>();
+  /** Карта, как её дала генерация: по ней считаются травы и грибы, клиент делает так же. */
+  private home: readonly MapNode[] = [];
+  private spotRand: () => number = Math.random;
+  private spotFails = new Map<number, number>();
+  private floorAt = 0;
   private prodAt: number[];
   /** Потребности жителей: когда следующий проход, когда последняя сводка клиентам, нужна ли сводка раньше срока. */
   private needAt = 0;
@@ -1149,6 +1159,14 @@ export class KingdomRoom {
     this.weather = new KingdomWeather(seed);
     this.res = this.map.nodes.map((n) => nodeMax(n.kind));
     this.regenAt = this.map.nodes.map(() => 0);
+    this.home = this.map.nodes.slice();
+    this.spotRand = rng(seed ^ 0x5eed);
+    // добавочные деревья и камни: сервер сразу назначает им места (у игроков и построек в новой комнате их ещё нет)
+    for (let i = this.map.base; i < this.map.nodes.length; i++) {
+      let spot: { x: number; y: number } | null = null;
+      for (let t = 0; t < RESOURCES.tries && !spot; t++) spot = findSpot(this.map.nodes, i, this.spotRand, () => false);
+      if (spot) this.moveNode(i, spot.x, spot.y);
+    }
     this.sites = SITES.map(() => ({ have: {}, built: false, level: 0, stock: 0 }));
     this.prodAt = SITES.map(() => 0);
     this.towerAt = SITES.map(() => 0);
@@ -1447,10 +1465,50 @@ export class KingdomRoom {
     if (this.chapter === SIEGE.chapter) this.siegeAt = this.time + SIEGE.prepMs;
     this.refreshWalk();
     if (this.chapter >= 24) this.splitFort();
+    this.refreshNodes();
+  }
+
+  private refreshNodes() {
     this.activeNodes = [];
     this.map.nodes.forEach((n, i) => {
       if (nodeActive(n, this.chapter)) this.activeNodes.push(i);
     });
+  }
+
+  private moveNode(i: number, x: number, y: number) {
+    // объект заменяется, а не правится: `home` должна помнить исходную карту
+    this.map.nodes[i] = { ...this.map.nodes[i], x, y, cleared: false };
+    this.moved.add(i);
+  }
+
+  /** Занято ли место тем, что появилось во время игры. `keep` - насколько далеко держаться от игроков. */
+  private spotTaken(x: number, y: number, keep: number): boolean {
+    const near = (q: { x: number; y: number }, r: number) => Math.hypot(x - q.x, y - q.y) < r;
+    if (this.players.some((p) => p.online && near(p, keep))) return true;
+    if (this.wolves.some((w) => near(w, 70))) return true;
+    for (let i = 0; i < this.residents.length; i++) {
+      if (this.shownX[i] !== undefined && !this.shownIn[i] && Math.hypot(x - this.shownX[i], y - this.shownY[i]) < 50) return true;
+    }
+    if (this.camps.some((c) => near(c, 80)) || this.chests.some((c) => near(c, 60))) return true;
+    if (this.cart && near(this.cart, 90)) return true;
+    if (this.benches.some((b) => near({ x: b[1], y: b[2] }, 70)) || this.swings.some((b) => near({ x: b[1], y: b[2] }, 80))) return true;
+    return this.herbSpotsList().some((q) => near(q, 40)) || this.mushSpots().some((q) => near(q, 40)) || goldSpots().some((q) => near(q, 90));
+  }
+
+  private freeSpot(i: number): { x: number; y: number } | null {
+    const find = (keep: number) => findSpot(this.map.nodes, i, this.spotRand, (x, y) => this.spotTaken(x, y, keep));
+    return find(RESOURCES.playerSoft) ?? find(RESOURCES.playerHard);
+  }
+
+  /** После загрузки: узел, на чьём новом месте теперь постройка или вещь игрока, переезжает. Узлы на исходных местах не трогаем. */
+  private settleNodes(saved: ReadonlySet<number>) {
+    for (const i of this.moved) {
+      const n = this.map.nodes[i];
+      // место добавочного узла из старого сохранения ещё не проверялось на вещи игроков
+      if (fixedSpotOk(n.x, n.y, n.t) && (saved.has(i) || !this.spotTaken(n.x, n.y, 0))) continue;
+      const spot = this.freeSpot(i);
+      if (spot) this.moveNode(i, spot.x, spot.y);
+    }
   }
 
   static restore(p: PersistedRoom, rand?: () => number, campaign?: { registry?: CampaignRegistry; now?: () => number; preview?: boolean; sandbox?: boolean }): KingdomRoom {
@@ -1492,6 +1550,16 @@ export class KingdomRoom {
         room.regenAt[i] = room.res[i] === 0 ? Math.max(0, regenIn | 0) || 1 : 0;
       }
     }
+    const saved = new Set<number>();
+    for (const row of p.mv ?? []) {
+      if (!Array.isArray(row)) continue;
+      const [i, x, y] = row;
+      const n = Number.isInteger(i) ? room.map.nodes[i] : undefined;
+      if (!n || !Number.isFinite(x) || !Number.isFinite(y) || !insideRects(x, y, [TERRITORIES[n.t].rect])) continue;
+      room.moveNode(i, x, y);
+      saved.add(i);
+    }
+    room.refreshNodes();
     for (const s of p.sites ?? []) {
       if (s.id >= 0 && s.id < room.sites.length) {
         const built = !!s.built;
@@ -1735,6 +1803,8 @@ export class KingdomRoom {
       if (insideRects(x, y, room.walk) && interiorAt(x, y) < 0) room.swings.push(row.slice() as Swing);
     }
     room.nextSwingId = Math.max(0, ...room.swings.map(b => b[0])) + 1;
+    room.spotRand = rng(p.seed ^ 0x5eed ^ Math.round(room.totalMs));
+    room.settleNodes(saved);
     return room;
   }
 
@@ -1751,6 +1821,7 @@ export class KingdomRoom {
       done: [...this.done],
       rewardees: this.rewardees,
       nodes,
+      mv: this.movedRows(),
       sites: this.sites.map((s, id) => ({ id, have: { ...s.have }, built: s.built, level: s.level, stock: s.stock })),
       players: this.players.map((p) => ({
         uid: p.uid,
@@ -2350,13 +2421,71 @@ export class KingdomRoom {
     this.flushStats(T);
   }
 
+  private movedRows(): [number, number, number][] {
+    return [...this.moved].map((i) => [i, this.map.nodes[i].x, this.map.nodes[i].y]);
+  }
+
   private regrow(T: number) {
+    if (T >= this.floorAt) this.keepFloor(T);
+    // поиск места - не больше одного за тик
+    let searched = false;
     for (let i = 0; i < this.res.length; i++) {
-      if (this.res[i] === 0 && this.regenAt[i] > 0 && T >= this.regenAt[i]) {
-        this.res[i] = nodeMax(this.map.nodes[i].kind);
-        this.regenAt[i] = 0;
-        this.dirty = true;
-        this.emit('n', i, this.res[i]);
+      if (this.res[i] !== 0 || this.regenAt[i] <= 0 || T < this.regenAt[i]) continue;
+      const kind = this.map.nodes[i].kind;
+      let spot: { x: number; y: number } | null = null;
+      if (RESOURCES.relocate.has(kind)) {
+        if (searched) continue;
+        searched = true;
+        spot = this.freeSpot(i);
+        if (!spot) {
+          const fails = (this.spotFails.get(i) ?? 0) + 1;
+          this.spotFails.set(i, fails);
+          const n = this.map.nodes[i];
+          if (fails < RESOURCES.tries || this.spotTaken(n.x, n.y, RESOURCES.playerHard)) {
+            this.regenAt[i] = T + RESOURCES.retryMs;
+            continue;
+          }
+        }
+        this.spotFails.delete(i);
+      }
+      this.res[i] = nodeMax(kind);
+      this.regenAt[i] = 0;
+      this.dirty = true;
+      if (spot) {
+        this.moveNode(i, spot.x, spot.y);
+        this.emit('n', i, this.res[i], spot.x, spot.y);
+      } else this.emit('n', i, this.res[i]);
+    }
+  }
+
+  /**
+   * Запас ресурса на каждом открытом острове: если живых деревьев, камней или руды меньше минимума, ближайшие по очереди
+   * отрастают раньше. Число узлов постоянно, поэтому накопиться сверх карты они не могут.
+   */
+  private keepFloor(T: number) {
+    this.floorAt = T + RESOURCES.checkMs;
+    const goals: readonly { kind: string; res?: string }[] = CHAPTERS[this.chapter - 1]?.goals ?? [];
+    const needs = (res?: string) => !!res && goals.some((g) => (g.kind === 'gather' || g.kind === 'have' || g.kind === 'deliver') && g.res === res);
+    const partners = Math.max(0, this.players.filter((p) => p.online).length - 1);
+    const soon = T + RESOURCES.rushMs;
+    const piles = new Map<string, { total: number; ready: number; later: number[] }>();
+    for (const i of this.activeNodes) {
+      const n = this.map.nodes[i];
+      if (!RESOURCES.relocate.has(n.kind)) continue;
+      const key = `${n.t}:${n.kind}`;
+      let pile = piles.get(key);
+      if (!pile) piles.set(key, (pile = { total: 0, ready: 0, later: [] }));
+      pile.total++;
+      if (this.res[i] > 0 || this.regenAt[i] <= soon) pile.ready++;
+      else pile.later.push(i);
+    }
+    for (const [key, pile] of piles) {
+      const share = needs(RES_OF_NODE[key.split(':')[1] as NodeKind]) ? RESOURCES.shareNeeded : RESOURCES.share;
+      let short = Math.min(pile.total, Math.ceil(pile.total * share) + partners) - pile.ready;
+      pile.later.sort((a, b) => this.regenAt[a] - this.regenAt[b]);
+      for (const i of pile.later) {
+        if (short-- <= 0) break;
+        this.regenAt[i] = soon;
       }
     }
   }
@@ -5991,13 +6120,13 @@ export class KingdomRoom {
   private herbSpotsCache: { x: number; y: number }[] | null = null;
 
   private herbSpotsList() {
-    return (this.herbSpotsCache ??= herbSpots(this.map.nodes));
+    return (this.herbSpotsCache ??= herbSpots(this.home.slice(0, this.map.base)));
   }
   private prodN = 0;
   private mushSpotsCache: { x: number; y: number }[] | null = null;
 
   private mushSpots() {
-    return (this.mushSpotsCache ??= mushroomSpots(this.map.nodes));
+    return (this.mushSpotsCache ??= mushroomSpots(this.home.slice(0, this.map.base)));
   }
 
   /** Жители в лодке `id` (без id - во всех лодках). */
@@ -10510,6 +10639,7 @@ export class KingdomRoom {
       nodes: this.res
         .map((left, i) => [i, left] as [number, number])
         .filter(([i, left]) => left !== nodeMax(this.map.nodes[i].kind)),
+      mv: this.movedRows(),
       sites: this.sites.map((s, id) => ({ id, have: s.have, built: s.built, level: s.level, stock: s.stock })),
       stats: this.statsRow(),
       tick: this.tick,
