@@ -186,3 +186,9 @@ $gold: #ffd36a;
     display: none;
   }
 }
+
+/* разговор с наставником: слоты и подсказка клавиши не мешают */
+:global([data-lesson="talk"]) .slots,
+:global([data-lesson]) .prompt {
+  display: none;
+}

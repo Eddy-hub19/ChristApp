@@ -4,6 +4,7 @@ const L = (ru: string, ua: string, en: string): Text => ({ ru, ua, en });
 
 export const UI = {
   book: L("Обучение", "Навчання", "Tutorials"),
+  lesson: L("Обучение", "Навчання", "Lesson"),
   short: L("Учёба", "Навчання", "Learn"),
   back: L("Назад", "Назад", "Back"),
   next: L("Далее", "Далі", "Next"),

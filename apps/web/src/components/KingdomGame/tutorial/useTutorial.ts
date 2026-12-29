@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KingdomWorld } from "../kingdomWorld";
 import { loadProgress, saveProgress } from "./api";
-import { MENTOR_NAME, tutorialById } from "./catalog";
+import { INTRO_ID, MENTOR_NAME, tutorialById } from "./catalog";
 import type { Guide } from "./draw";
 import * as E from "./engine";
 import { factsOf, targetPoint, type Point, type UiFacts } from "./facts";
@@ -35,6 +35,7 @@ export function useTutorial(persist: boolean, lang: Lang, sites: readonly Point[
   const [progress, setProgress] = useState(EMPTY_PROGRESS);
   const [rect, setRect] = useState<Rect | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [count, setCount] = useState("");
 
   const commit = useCallback((next: E.EngineState, save = true) => {
     const before = engine.current.progress;
@@ -100,6 +101,9 @@ export function useTutorial(persist: boolean, lang: Lang, sites: readonly Point[
       commit(E.tick(engine.current, f, { ...o, tester: !persistRef.current }));
       const v = E.viewOf(engine.current);
       const target = v && !v.replay ? v.step.target : undefined;
+      const base = engine.current.base;
+      const c = v && base && !v.replay && v.waiting ? v.step.count?.(f, base) : undefined;
+      setCount(c ? `${c[0]}/${c[1]}` : "");
       let r: Rect | null = null;
       if (v && !o.busy) {
         const mark = targetPoint(w, target, sites);
@@ -109,7 +113,7 @@ export function useTutorial(persist: boolean, lang: Lang, sites: readonly Point[
           ...sites.map((q) => ({ x: q.x, y: q.y, tall: true })),
           ...w.map.nodes.filter((n) => !n.cleared).map((n) => ({ x: n.x, y: n.y, tall: false })),
         ];
-        guide.current = { mentor, name: MENTOR_NAME[mentor][lang], mark, avoid, at: g?.at ?? null, slot: g?.slot, t: g?.t ?? now };
+        guide.current = { mentor, name: MENTOR_NAME[mentor][lang], mark, avoid, at: g?.at ?? null, slot: g?.slot, t: g?.t ?? now, lesson: v.tutorial.id === INTRO_ID };
         if (target?.kind === "ui") {
           const el = document.querySelector<HTMLElement>(`[data-tut="${target.key}"]`);
           const b = el?.getBoundingClientRect();
@@ -127,6 +131,7 @@ export function useTutorial(persist: boolean, lang: Lang, sites: readonly Point[
       view,
       progress,
       rect,
+      count,
       loaded,
       guide,
       tick,
@@ -162,7 +167,7 @@ export function useTutorial(persist: boolean, lang: Lang, sites: readonly Point[
         guide.current = null;
       },
     };
-  }, [view, progress, rect, loaded, tick, commit]);
+  }, [view, progress, rect, count, loaded, tick, commit]);
 }
 
 export type TutorialApi = ReturnType<typeof useTutorial>;

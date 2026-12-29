@@ -7,11 +7,14 @@ import { padLabel } from "../../gamepad/useKingdomPad";
 import { playSfx } from "../../kingdomSound";
 import { MENTOR_NAME } from "../catalog";
 import type { Lang } from "../types";
+import { createNarrator } from "./narration";
 import { drawScene, loadArt } from "./scene";
 import { BEATS, BUTTONS, INTRO_UI, type BeatId } from "./script";
 import s from "./intro.module.scss";
 
 const BUTTON_MS = 2000;
+/** Пауза после реплики перед автоматическим переходом, мс. */
+const VOICE_TAIL_MS = 600;
 
 /** Вступление перед «Главой 0»: анимированная сцена поверх игры, подписи и показ управления. */
 export default function IntroCinematic({ lang, skin, touch, finish, onDone }: { lang: Lang; skin: number; touch: boolean; finish: "lesson" | "play" | "close"; onDone: () => void }) {
@@ -22,6 +25,7 @@ export default function IntroCinematic({ lang, skin, touch, finish, onDone }: { 
   const indexRef = useRef(0);
   const device = useHintDevice();
   useControlPrefs();
+  const [narrator] = useState(createNarrator);
   const beat = BEATS[index];
   const last = index === BEATS.length - 1;
 
@@ -30,18 +34,49 @@ export default function IntroCinematic({ lang, skin, touch, finish, onDone }: { 
     setIndex((i) => Math.min(BEATS.length - 1, i + 1));
   }, []);
 
+  useEffect(() => narrator.preload(lang), [narrator, lang]);
+
   useEffect(() => {
     indexRef.current = index;
     beatAt.current = performance.now();
-    const { id, ms } = BEATS[index];
+    const { id } = BEATS[index];
     if (id === "gather") playSfx("chop");
     if (id === "build") playSfx("build");
     if (id === "sword") playSfx("sword");
-    // при «меньше движения» кадры листает сам игрок
-    if (!ms || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setTimeout(() => setIndex(index + 1), ms);
-    return () => clearTimeout(timer);
   }, [index]);
+
+  // голос кадра и автопереход: листаем, когда вышло время кадра и реплика договорена
+  useEffect(() => {
+    const { id, ms } = BEATS[index];
+    // при «меньше движения» кадры листает сам игрок
+    const auto = ms > 0 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let timeUp = false;
+    let speaking = false;
+    let tail: ReturnType<typeof setTimeout> | undefined;
+    const advance = () => {
+      if (auto && timeUp && !speaking) setIndex(index + 1);
+    };
+    const timer = setTimeout(() => {
+      timeUp = true;
+      if (!tail) advance();
+    }, ms);
+    const stop = narrator.play(id, lang, (on) => {
+      clearTimeout(tail);
+      tail = undefined;
+      if (on) speaking = true;
+      else
+        tail = setTimeout(() => {
+          tail = undefined;
+          speaking = false;
+          advance();
+        }, VOICE_TAIL_MS);
+    });
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(tail);
+      stop();
+    };
+  }, [index, lang, narrator]);
 
   useEffect(() => {
     if (beat.id !== "buttons") return;

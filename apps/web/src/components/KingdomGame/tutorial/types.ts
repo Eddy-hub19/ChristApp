@@ -93,6 +93,10 @@ export interface Step {
   /** Шаг засчитывается только по факту действия; без `done` это объяснение с кнопкой «Далее». */
   done?: (f: Facts, base: Facts) => boolean;
   target?: Target;
+  /** Коротко: что сделать на этом шаге. */
+  goal?: Text;
+  /** Счётчик цели: сколько есть и сколько нужно. */
+  count?: (f: Facts, base: Facts) => [number, number];
   /** Шаг пропускается, если условие ложно (кооператив и т. п.). */
   when?: (f: Facts) => boolean;
 }

@@ -6,10 +6,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { INTRO_ID } from "./tutorial/catalog";
 import KingdomMiniMap from "./KingdomMiniMap";
 import TutorialPanel from "./tutorial/TutorialPanel";
+import LessonDialog from "./tutorial/LessonDialog";
+import { lessonShot } from "./tutorial/camera";
 import { langOf, UI as TUT } from "./tutorial/ui";
 import { useTutorial } from "./tutorial/useTutorial";
 import { useKingdomRewards } from "./useKingdomRewards";
-import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion } from "lucide-react";
+import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { getAuthToken } from "@/lib/auth";
@@ -662,7 +664,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       shipstore: t("buildings.shipstore"),
     };
     // на сенсорном экране подсказки-плашки нет: там есть кнопка действия
-    useHintRef.current = !controlHints.hints || hintDevice === "touch" ? "" : `[${hintDevice === "pad" ? padLabel("confirm") : keyLabel("interact")}] ${t("controls.open")}`;
+    useHintRef.current = !controlHints.hints || hintDevice === "touch" || (hintDevice !== "pad" && window.matchMedia("(pointer: coarse)").matches) ? "" : `[${hintDevice === "pad" ? padLabel("confirm") : keyLabel("interact")}] ${t("controls.open")}`;
   });
   const worldRef = useRef<KingdomWorld | null>(null);
   const guideRef = useRef<HTMLDialogElement | null>(null);
@@ -1210,6 +1212,17 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const newcomer = training && introFilm === "new" && phase === "playing" && tut.loaded && !introOver && tut.progress.step === 0;
   const film = newcomer || introFilm === "again" || (introFilm === "created" && phase === "playing");
   if (film) tutBusy.current = true;
+  // режим обучения «Первые шаги»: крупный наставник, приближенная камера, лишний интерфейс скрыт
+  const [lessonFolded, setLessonFolded] = useState(false);
+  const lessonBox = useRef<HTMLElement>(null);
+  const lessonOn = !film && phase === "playing" && tut.view?.tutorial.id === INTRO_ID && dialogQueue.length === 0 && !done && !hud.finale;
+  // разговор - шаг без действия и без кнопки интерфейса; повтор из справочника всегда разговор
+  const lessonTalk = lessonOn && (tut.view!.replay || (!tut.view!.step.done && tut.view!.step.target?.kind !== "ui"));
+  const lessonMode = lessonOn && !lessonFolded ? (lessonTalk ? "talk" : "do") : undefined;
+  const lessonRef = useRef(lessonMode);
+  useEffect(() => {
+    lessonRef.current = lessonMode;
+  }, [lessonMode]);
   useEffect(() => {
     if (!training || !introOver || phase !== "playing") return;
     const next = afterTraining.current ?? { mode: "solo" as const, name: "" };
@@ -1293,6 +1306,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         music.update(w, now);
       }
       if (screenRef.current !== "chapters") {
+        const guide = tutRef.current.guide.current;
+        const mode = lessonRef.current;
+        renderer.lesson = mode && guide && w.me
+          ? lessonShot({ talk: mode === "talk", me: w.me, mentor: guide.at, mark: guide.mark, w: window.innerWidth, h: window.innerHeight, box: lessonBox.current?.getBoundingClientRect() ?? null })
+          : null;
         renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality], flashes: weatherFlashesRef.current && !reduceMotionRef.current });
         renderer.signal(w, now);
         renderer.parrots(w, now);
@@ -2892,8 +2910,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               {hud.siege.left > 0 ? ` · 🐺${hud.siege.left}` : ""}
             </span>
           ) : null}
-          <button type="button" data-tut="bag" className={`${styles.chip} ${styles.chipBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-label={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
-            <Backpack size={12} /> {hud.carried}/{hud.cap}
+          <button type="button" data-tut="bag" className={`${styles.chip} ${styles.chipBtn} ${styles.bagBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-label={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
+            <span aria-hidden>🎒</span> {hud.carried}/{hud.cap}
           </button>
           {testMode || training ? null : (
             <button type="button" data-tut="shop" className={styles.hudBtn} title={t("shop.title")} data-label={t("hud.short.shop")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setBagOpen(false); setChatOpen(false); }}>
@@ -2917,7 +2935,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </button>}
         </div>
       </div>
-      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm && !film ? <TutorialPanel api={tut} lang={lang} into={feed} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
+      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm && !film && !lessonOn ? <TutorialPanel api={tut} lang={lang} into={feed} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
+      {lessonOn && !bare ? <LessonDialog api={tut} lang={lang} touch={touch} pad={padMode} talk={lessonTalk} compact={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null} low={bagOpen} folded={lessonFolded} onFold={setLessonFolded} boxRef={lessonBox} /> : null}
       {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} onIntro={() => { setTutBook(false); setIntroFilm("again"); }} /> : null}
       {film ? <IntroCinematic lang={lang} skin={skinRef.current} touch={touch} finish={newcomer ? "lesson" : introFilm === "created" ? "play" : "close"} onDone={() => setIntroFilm("watched")} /> : null}
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
@@ -3468,7 +3487,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   );
 
   return (
-    <div className={styles.overlay} data-kg-root>
+    <div className={styles.overlay} data-kg-root data-lesson={lessonMode}>
       <PadLayer context={padContext} say={say} />
       {phase === "playing" ? world : null}
       {screen === "lobby" ? lobby : null}

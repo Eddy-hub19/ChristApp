@@ -3,7 +3,8 @@ import { ACT, MUSIC, SWING, SWING_SIT, dancePose, drawCarpet, drawInstrument, dr
 import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
 import { drawCreatureCached } from "../FlockMiniGame/flockSprites";
-import { drawMark, drawMentor, stepMentor, type Guide } from "./tutorial/draw";
+import { drawMark, drawMentor, stepMentor, drawPointer, type Guide } from "./tutorial/draw";
+import type { LessonShot } from "./tutorial/camera";
 import { EMOTE, EMOTE_LOVE, drawEmote, npcEmote } from "./kingdomEmotes";
 import { drawPlaces } from "./kingdomPlaces";
 import { drawBanks, drawFishing, drawPierLantern, drawRiver, drawRiverBanks, drawWater, drawWaterBackdrop } from "./kingdomWater";
@@ -177,6 +178,10 @@ export class KingdomRenderer {
   private baseZoom = 1;
   private readonly shipCam = new ShipCamera();
   private cam = { sx: 0, sy: 0, init: false };
+  /** Кадр режима обучения (null - обычная камера). Задаётся перед `draw`. */
+  lesson: LessonShot | null = null;
+  private lessonLast: LessonShot | null = null;
+  private lessonK = 0;
   private lastDraw = 0;
   private quality: GraphicsQuality = QUALITY.high;
   private islandSeen = new Float64Array(TERRITORIES.length);
@@ -366,13 +371,30 @@ export class KingdomRenderer {
     const c = this.ctx;
     c.save();
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const shot = this.lessonLast;
+    if (shot?.dim) this.dimAround(shot);
     if (guide.mark) {
       const m = this.scrPt(guide.mark.x, guide.mark.y);
       drawMark(c, m.X, m.Y, this.zoom, now);
+      if (shot) drawPointer(c, m.X, m.Y, this.W, this.H, shot, now);
     }
     const p = this.scrPt(guide.at!.x, guide.at!.y);
     drawMentor(c, p.X, p.Y, this.zoom, this.dpr, now, walking, guide.mentor, guide.name);
     c.restore();
+  }
+
+  /** Разговор с наставником: всё вокруг приглушено, участники сцены остаются светлыми. */
+  private dimAround(shot: LessonShot) {
+    const c = this.ctx;
+    const pts = shot.keep.map((p) => this.scrPt(p.x, p.y));
+    const X = (this.W - shot.right) / 2;
+    const Y = (this.H - shot.bottom + shot.top) / 2;
+    const clear = Math.max(...pts.map((p) => Math.hypot(p.X - X, p.Y - Y)), 0) + 70 * this.zoom;
+    const g = c.createRadialGradient(X, Y, clear, X, Y, clear + Math.max(this.W, this.H) * 0.4);
+    g.addColorStop(0, "rgba(8,16,24,0)");
+    g.addColorStop(1, `rgba(8,16,24,${0.55 * this.lessonK})`);
+    c.fillStyle = g;
+    c.fillRect(0, 0, this.W, this.H);
   }
 
   /** Сигнал колокольчика: пульсирующее золотое кольцо и стрелка у края экрана (поверх готового кадра). */
@@ -490,6 +512,27 @@ export class KingdomRenderer {
       if (!look && this.shipCam.k > 0) ({ sx: tsx, sy: tsy } = this.shipCam.focus({ sx: tsx, sy: tsy }, nv, this.W, this.H, this.zoom));
       tsx += this.padLook.x;
       tsy += this.padLook.y;
+      // обучение: плавно подъезжаем и так же плавно отдаляемся
+      const goal = this.lesson;
+      this.lessonK += ((goal ? 1 : 0) - this.lessonK) * (1 - Math.exp(-3 * dt));
+      if (goal) {
+        const prev = this.lessonLast && this.lessonK > 0.05 ? this.lessonLast : goal;
+        const e = 1 - Math.exp(-4 * dt);
+        const mix = (a: number, b: number) => a + (b - a) * e;
+        this.lessonLast = { ...goal, x: mix(prev.x, goal.x), y: mix(prev.y, goal.y), top: mix(prev.top, goal.top), bottom: mix(prev.bottom, goal.bottom), right: mix(prev.right, goal.right) };
+      } else if (this.lessonK < 0.002) {
+        this.lessonK = 0;
+        this.lessonLast = null;
+      }
+      const shot = this.lessonLast;
+      if (shot && !look) {
+        const t = this.lessonK;
+        this.zoom *= 1 + (shot.zoom - 1) * t;
+        const sx = (shot.x - shot.y) * ISO_X + shot.right / 2 / this.zoom;
+        const sy = (shot.x + shot.y) * ISO_Y + (shot.bottom - shot.top) / 2 / this.zoom;
+        tsx += (sx - tsx) * t;
+        tsy += (sy - tsy) * t;
+      }
       if (!this.cam.init) {
         this.cam.sx = tsx;
         this.cam.sy = tsy;
