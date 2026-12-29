@@ -121,12 +121,14 @@ export function drawFeathers(c: CanvasRenderingContext2D, f: FeatherView, X: num
     c.save();
     c.globalAlpha = 1 - k * k;
     c.font = `800 ${Math.max(13, 15 * z)}px system-ui, sans-serif`;
-    c.textAlign = "center";
+    c.textAlign = "right";
     c.lineWidth = 3;
     c.strokeStyle = "rgba(20,30,20,0.7)";
     c.fillStyle = "#ffe08a";
-    c.strokeText("+2 🏹", X, Y - (36 + 28 * k) * z);
-    c.fillText("+2 🏹", X, Y - (36 + 28 * k) * z);
+    const ty = Y - (36 + 28 * k) * z;
+    c.strokeText("+2", X, ty);
+    c.fillText("+2", X, ty);
+    drawArrowIcon(c, X + 12 * z, ty - 5 * z, z);
     c.restore();
     return;
   }
@@ -305,5 +307,32 @@ export function drawWolfWool(c: CanvasRenderingContext2D, id: number, X: number,
     c.arc(dx, dy, r, 0, Math.PI * 2);
     c.fill();
   }
+  c.restore();
+}
+
+/** Маленькая стрела для значка «+2» (рисунок вместо эмодзи). */
+function drawArrowIcon(c: CanvasRenderingContext2D, x: number, y: number, z: number) {
+  c.save();
+  c.translate(x, y);
+  c.scale(z, z);
+  c.rotate(-Math.PI / 4);
+  c.strokeStyle = "#8a5a2b";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(-8, 0);
+  c.lineTo(6, 0);
+  c.stroke();
+  c.fillStyle = "#cfd6de";
+  c.beginPath();
+  c.moveTo(10, 0);
+  c.lineTo(4, -3.5);
+  c.lineTo(4, 3.5);
+  c.fill();
+  c.fillStyle = "#f4efe2";
+  c.beginPath();
+  c.moveTo(-5, 0);
+  c.lineTo(-10, -3.5);
+  c.lineTo(-10, 3.5);
+  c.fill();
   c.restore();
 }

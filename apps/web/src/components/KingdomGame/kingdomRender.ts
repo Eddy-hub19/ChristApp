@@ -40,7 +40,7 @@ import { drawDiamondGuardian, drawEnergyCrystal, drawKeyFound, secretPieces } fr
 import { ZONE_ART } from "./kingdomZoneArt";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BAY, BIGPIER_SITE, SHIP, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, ISLE, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP, TRIAL, deckToWorld } from "./kingdomMap";
+import { BAY, BIGPIER_SITE, SHIP, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, ISLE, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP, TRIAL, deckToWorld, PRODUCT_ICON } from "./kingdomMap";
 import { MS } from "./campaign/block2";
 import { isleGoal } from "./kingdomIsleGoal";
 import { drawStormMarks } from "./kingdomStorm";
@@ -1570,7 +1570,7 @@ export class KingdomRenderer {
       if (st.stock > 0 && !(this.plate && this.plate.id === id)) {
         this.overlays.push(() => {
           if (X < -100 || X > this.W + 100 || Y < -60 || Y > this.H + 260) return;
-          this.chip(X - 24 * z, Y - top - 30 * z, def.type === "sawmill" ? "w" : "f", st.stock, st.stock, A, true);
+          this.chip(X - 24 * z, Y - top - 30 * z, PRODUCT_ICON[def.type] ?? "f", st.stock, st.stock, A, true);
         });
       }
       return;

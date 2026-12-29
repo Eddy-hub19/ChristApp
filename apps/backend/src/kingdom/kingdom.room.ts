@@ -2389,7 +2389,7 @@ export class KingdomRoom {
     this.spawnAlpha(T);
     this.stepTrap(T, this.players.filter((p) => p.online));
     this.stepBoats(dt);
-    for (const b of this.birds.step(T, this.players.filter((p) => p.online))) this.emit('Pt', b.id, b.x, b.y, b.vx, b.vy);
+    for (const b of this.birds.step(T, this.players.filter((p) => p.online), isNightHour(this.hour()))) this.emit('Pt', b.id, b.x, b.y, b.vx, b.vy);
     this.stepArrows(dt, T);
     this.stepFeathers(T);
     this.stepWool(T);

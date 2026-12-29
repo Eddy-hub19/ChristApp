@@ -246,10 +246,24 @@ export function resIcon(code: string): Sprite {
     g.strokeStyle = "rgba(50,60,70,0.4)";
     g.stroke();
   } else if (code === "f") {
-    g.fillStyle = "#e8b04a";
-    g.beginPath();
-    g.ellipse(10, 8, 7, 5, 0, 0, Math.PI * 2);
-    g.fill();
+    // сноп пшеницы: три колоса с зёрнами
+    g.strokeStyle = "#a9791f";
+    g.lineWidth = 1.2;
+    g.lineCap = "round";
+    for (const [tip, lean] of [[5, -0.35], [10, 0], [15, 0.35]] as const) {
+      g.beginPath();
+      g.moveTo(10, 15);
+      g.lineTo(tip, 5);
+      g.stroke();
+      g.fillStyle = "#f0c14b";
+      for (const [dx, dy, a] of [[0, -2.5, 0], [-1.6, 0, -0.6], [1.6, 0, 0.6], [-1.6, 2.6, -0.6], [1.6, 2.6, 0.6]] as const) {
+        g.beginPath();
+        g.ellipse(tip + dx, 5 + dy, 1.1, 2, a + lean, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    g.fillStyle = "#c2452f";
+    g.fillRect(7.5, 11.5, 5, 1.6);
   } else if (code === "i") {
     g.fillStyle = "#6c7a8c";
     g.beginPath();

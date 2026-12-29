@@ -140,6 +140,8 @@ export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "W", chapter: 1 },
 ];
 export const WATER_CODE = "q";
+/** Значок того, что лежит в запасе производства над крышей (кузница даёт камень и железо: показываем железо). */
+export const PRODUCT_ICON: Partial<Record<BuildingType, StoreCode>> = { sawmill: "w", farm: "f", bakery: "r", forge: "i", dock: "k", garden: "l", storage: "a" };
 export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
 /** Суммарная вместимость общего склада по уровню склада (1..5). */
 export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000, 6000, 8000];
