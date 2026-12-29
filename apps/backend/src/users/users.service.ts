@@ -137,7 +137,7 @@ export class UsersService {
               }
             : {}),
         };
-    const [rows, friendIds, viewer, total] = await Promise.all([
+    const [rows, friendIds, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
         select: PUBLIC_USER_PROFILE_SELECT,
@@ -146,7 +146,6 @@ export class UsersService {
         ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
       }),
       this.friends.friendIds(viewerId),
-      this.prisma.user.findUnique({ where: { id: viewerId }, select: { username: true } }),
       // общее число нужно только первой странице (счётчик «в сети из N»)
       opts.cursor || ids ? Promise.resolve<number | null>(null) : this.prisma.user.count({ where }),
     ]);
@@ -396,10 +395,6 @@ export class UsersService {
 
     if (hasBubbleStyle && dto.bubbleStyle !== 'default') {
       // при BUBBLE_STYLES_ACCESS = 'admin' (тестовый режим) менять стиль может только админ; при 'all' - любой
-      const me = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { username: true },
-      });
       if (!canUseBubbleStyles(userId)) {
         throw new ForbiddenException('Стили пузырей пока недоступны');
       }
