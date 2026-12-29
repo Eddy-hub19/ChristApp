@@ -4,16 +4,19 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { INTRO_ID } from "./tutorial/catalog";
+import KingdomMiniMap from "./KingdomMiniMap";
 import TutorialPanel from "./tutorial/TutorialPanel";
+import LessonDialog from "./tutorial/LessonDialog";
+import { lessonShot } from "./tutorial/camera";
 import { langOf, UI as TUT } from "./tutorial/ui";
 import { useTutorial } from "./tutorial/useTutorial";
 import { useKingdomRewards } from "./useKingdomRewards";
-import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Backpack, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion } from "lucide-react";
+import { Settings, Play, BookOpen, Check, Mic, MicOff, ChevronDown, ChevronUp, CircleHelp, Link2, MoreVertical, Share2, Pickaxe, Shield, Swords, User, X, Users, Hand, Volume2, VolumeX, Trophy, Clock, Bug, Bell, BellOff, MapPin, MessageCircleQuestion } from "lucide-react";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { suspendAppBackground } from "@/lib/appBackgroundStore";
 import { getAuthToken } from "@/lib/auth";
 import { ensureAccessToken } from "@/lib/authSession";
-import { canUseWebShare, copyText, shareInvite } from "@/lib/flockInviteShare";
+import { copyText } from "@/lib/flockInviteShare";
 import { useRefreshWallet } from "@/hooks/useWallet";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview, { isVipSkin } from "./kingdomSkins";
@@ -114,6 +117,7 @@ import { ADVANCED_NEWS, ADVANCED_NEWS_KEY, ADVANCED_NEWS_TITLE, KINGDOM_NEWS, lo
 import styles from "./KingdomGame.module.scss";
 
 const KingdomExpedition = dynamic(() => import("./KingdomExpedition"), { ssr: false });
+const IntroCinematic = dynamic(() => import("./tutorial/intro/IntroCinematic"), { ssr: false });
 const TutorialBook = dynamic(() => import("./tutorial/TutorialBook"), { ssr: false });
 const TutorialTester = dynamic(() => import("./tutorial/TutorialTester"), { ssr: false });
 
@@ -517,6 +521,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   /** «Начать заново»: подтверждение, ожидание партнёра (я спросил) или вопрос партнёра. */
   const [restartUi, setRestartUi] = useState<{ step: "confirm" | "wait" | "ask"; scope: "c" | "b"; name?: string } | null>(null);
   const [partnerOpen, setPartnerOpen] = useState(false);
+  // после создания королевства на двоих плашка приглашения открывается сама, пока её не закроют
+  const [invitePrompt, setInvitePrompt] = useState(false);
   const [done, setDone] = useState<DoneInfo | null>(null);
   const [isleStory, setIsleStory] = useState<number | null>(null);
   const isleStoryT = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -660,7 +666,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       shipstore: t("buildings.shipstore"),
     };
     // на сенсорном экране подсказки-плашки нет: там есть кнопка действия
-    useHintRef.current = !controlHints.hints || hintDevice === "touch" ? "" : `[${hintDevice === "pad" ? padLabel("confirm") : keyLabel("interact")}] ${t("controls.open")}`;
+    useHintRef.current = !controlHints.hints || hintDevice === "touch" || (hintDevice !== "pad" && window.matchMedia("(pointer: coarse)").matches) ? "" : `[${hintDevice === "pad" ? padLabel("confirm") : keyLabel("interact")}] ${t("controls.open")}`;
   });
   const worldRef = useRef<KingdomWorld | null>(null);
   const guideRef = useRef<HTMLDialogElement | null>(null);
@@ -681,8 +687,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const tutRef = useRef(tut);
   tutRef.current = tut;
   const [touch] = useState(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
-  const tutUi = useRef({ panel: null as number | null, bagOpen: false, shopOpen: false, mapOpen: false, expeditionOpen: false, touch: false });
-  tutUi.current = { panel: panelSite, bagOpen, shopOpen, mapOpen: screen === "chapters", expeditionOpen: exOpen, touch };
+  const tutUi = useRef({ panel: null as number | null, bagOpen: false, shopOpen: false, mapOpen: false, chatOpen: false, helpOpen: false, expeditionOpen: false, touch: false });
+  tutUi.current = { panel: panelSite, bagOpen, shopOpen, mapOpen: screen === "chapters", chatOpen, helpOpen: tutBook, expeditionOpen: exOpen, touch };
+  // вступительный ролик: «new» - ждёт учебную поляну, «created» - новое королевство без неё, «again» - открыли из справочника
+  const [introFilm, setIntroFilm] = useState<"new" | "watched" | "created" | "again">("new");
   const tutBusy = useRef(false);
   tutBusy.current = dialogQueue.length > 0 || done !== null || newBlock !== null || finale;
   /** Колонка под заданиями: сюда встаёт наставник. */
@@ -1136,15 +1144,22 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
   const create = (mode: "solo" | "coop", name: string) => {
     setDialog(null);
+    setInvitePrompt(false);
     // первое королевство начинается с «Главы 0»; тем, кто уже играл, она не навязывается
     if (tutRef.current.introPending() && !list?.rooms.some((r) => r.chapter > 1)) {
       afterTraining.current = { mode, name: name.trim() };
       void startClient((c) => c.training(skinRef.current));
       return;
     }
+    // новое королевство всегда начинается с вступления, даже если «Глава 0» уже позади
+    setIntroFilm("created");
+    setInvitePrompt(mode === "coop");
     void startClient((c) => c.create(skinRef.current, mode, name.trim()));
   };
-  const resume = (code: string) => void startClient((c) => c.open(code, skinRef.current));
+  const resume = (code: string) => {
+    setInvitePrompt(false);
+    void startClient((c) => c.open(code, skinRef.current));
+  };
   const join = useCallback((code: string) => void startClient((c) => c.join(code, skinRef.current)), [startClient]);
 
   // приглашение по ссылке: входим сразу, как только загрузились облики
@@ -1172,6 +1187,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     trainingRef.current = false;
     setReplayOf(null);
     setTutBook(false);
+    setIntroFilm("new");
     reloadList();
     reloadTester();
   }, [reloadList, reloadTester]);
@@ -1200,6 +1216,25 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
   // «Глава 0» пройдена или пропущена: поляна убирается, начинается настоящая первая глава
   const introOver = tut.progress.done.includes(INTRO_ID) || tut.progress.skipped.includes(INTRO_ID);
+  const newcomer = training && introFilm === "new" && phase === "playing" && tut.loaded && !introOver && tut.progress.step === 0;
+  const film = newcomer || introFilm === "again" || (introFilm === "created" && phase === "playing");
+  const partnerShown = partnerOpen || (invitePrompt && !film && dialogQueue.length === 0);
+  const closePartner = () => {
+    setPartnerOpen(false);
+    setInvitePrompt(false);
+  };
+  if (film) tutBusy.current = true;
+  // режим обучения «Первые шаги»: крупный наставник, приближенная камера, лишний интерфейс скрыт
+  const [lessonFolded, setLessonFolded] = useState(false);
+  const lessonBox = useRef<HTMLElement>(null);
+  const lessonOn = !film && phase === "playing" && tut.view?.tutorial.id === INTRO_ID && dialogQueue.length === 0 && !done && !hud.finale;
+  // разговор - шаг без действия и без кнопки интерфейса; повтор из справочника всегда разговор
+  const lessonTalk = lessonOn && (tut.view!.replay ? !tut.view!.waiting : !tut.view!.step.done && tut.view!.step.target?.kind !== "ui");
+  const lessonMode = lessonOn && !lessonFolded && !tutBook ? (lessonTalk ? "talk" : "do") : undefined;
+  const lessonRef = useRef(lessonMode);
+  useEffect(() => {
+    lessonRef.current = lessonMode;
+  }, [lessonMode]);
   useEffect(() => {
     if (!training || !introOver || phase !== "playing") return;
     const next = afterTraining.current ?? { mode: "solo" as const, name: "" };
@@ -1207,6 +1242,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     trainingRef.current = false;
     setTraining(false);
     clientRef.current?.trainingDone();
+    setInvitePrompt(next.mode === "coop");
     void startClient((c) => c.create(skinRef.current, next.mode, next.name));
   }, [training, introOver, phase, startClient]);
 
@@ -1283,6 +1319,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         music.update(w, now);
       }
       if (screenRef.current !== "chapters") {
+        const guide = tutRef.current.guide.current;
+        const mode = lessonRef.current;
+        renderer.lesson = mode && guide && w.me
+          ? lessonShot({ talk: mode === "talk", me: w.me, mentor: guide.at, mark: guide.mark, w: window.innerWidth, h: window.innerHeight, box: lessonBox.current?.getBoundingClientRect() ?? null })
+          : null;
         renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality], flashes: weatherFlashesRef.current && !reduceMotionRef.current });
         renderer.signal(w, now);
         renderer.parrots(w, now);
@@ -1626,7 +1667,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     panel: [panelSite !== null, () => setPanelSite(null)],
     stash: [stash !== null, () => setStash(null)],
     sound: [soundOpen, () => setSoundOpen(false)],
-    partner: [partnerOpen, () => setPartnerOpen(false)],
+    partner: [partnerShown, closePartner],
     rest: [restOpen, () => setRestOpen(false)],
     book: [tutBook, () => setTutBook(false)],
     tester: [testerOpen, () => setTesterOpen(false)],
@@ -1900,12 +1941,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   // --- приглашение ---
   const inviteOf = (code: string) => kingdomInviteUrl(typeof window === "undefined" ? "" : window.location.origin, locale, code);
   const inviteUrl = roomCode ? inviteOf(roomCode) : "";
-  const doShare = async () => {
-    if (!inviteUrl) return;
-    const r = await shareInvite({ url: inviteUrl, title: t("share.title"), text: t("share.text") });
-    if (r === "copied") flashCopied();
-    else if (r === "failed") say(t("share.failed"));
-  };
   const doCopy = async () => {
     if (!inviteUrl) return;
     if (await copyText(inviteUrl)) flashCopied();
@@ -2295,7 +2330,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       );
     }
     if (d.kind === "share") {
-      return <KingdomShareDialog code={d.code} onClose={() => setDialog(null)} onSent={(chat) => { setDialog(null); flash(t("share.sent", { chat })); }} />;
+      return <KingdomShareDialog code={d.code} onClose={() => setDialog(null)} onSent={(chat) => { setDialog(null); (screen === "world" ? say : flash)(t("share.sent", { chat })); }} />;
     }
     if (d.kind === "rename") {
       return (
@@ -2688,8 +2723,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               type="button"
               className={styles.hudBtn}
               onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => setPartnerOpen((v) => !v)}
-              aria-expanded={partnerOpen}
+              onClick={() => (partnerShown ? closePartner() : setPartnerOpen(true))}
+              aria-expanded={partnerShown}
               data-tut="partner"
               data-label={t("hud.short.partner")} aria-label={t("partner.show")}
               title={hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}
@@ -2700,6 +2735,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </span>
               {voiceSt?.partnerSpeaking && voiceCfg.enabled ? <Mic size={11} className={styles.partnerMicBadge} aria-label={t("voice.partnerSpeaking", { name: hud.partnerName })} /> : null}
               <span className={`${styles.partnerDot} ${hud.partnerOnline ? styles.partnerDotOn : ""}`} aria-hidden />
+            </button>
+          ) : null}
+          {(tester && testState.tester) || testMode ? (
+            <button type="button" className={styles.hudBtn} onClick={openBug} data-label={t("bugs.button")} aria-label={t("bugs.button")}>
+              <Bug size={17} aria-hidden />
             </button>
           ) : null}
         </div>
@@ -2787,14 +2827,14 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           <div ref={setFeed} className={styles.feed} />
           <KingdomIsleHud info={hud.isle} story={isleStory} parrot={hud.parrotOn} onParrot={parrotQuip} onTask={(id) => clientRef.current?.stormTask(id)} />
           {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : hud.boss.type === 5 ? "hud.boss.diamond" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t(hud.boss.type === 5 ? "hud.boss.crystalBarrier" : "hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
-          {screen === "world" && !soloMode && partnerOpen ? (
+          {screen === "world" && !soloMode && partnerShown ? (
             <div className={styles.waiting} data-pad-scope onPointerDown={(e) => e.stopPropagation()}>
               <div className={styles.waitHead}>
                 <b>
                   {hud.partnerOnline ? t("hud.partnerPresent", { name: hud.partnerName }) : hud.partnerName ? t("hud.partnerAway", { name: hud.partnerName }) : t("hud.waiting")}
                   {voiceSt?.partnerMic && voiceCfg.enabled ? <Mic size={13} className={`${styles.partnerMic} ${voiceSt.partnerSpeaking ? styles.partnerMicOn : ""}`} aria-label={t("voice.partnerMicOn")} /> : null}
                 </b>
-                <button type="button" className={styles.iconBtnSm} data-pad-back onClick={() => setPartnerOpen(false)} aria-label={t("partner.close")}>
+                <button type="button" className={styles.iconBtnSm} data-pad-back onClick={closePartner} aria-label={t("partner.close")}>
                   <X size={16} />
                 </button>
               </div>
@@ -2822,15 +2862,12 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 </div>
               ) : null}
               <div className={styles.inviteBtns}>
-                <b className={styles.code}>{roomCode}</b>
                 <button type="button" className={styles.secondary} onClick={doCopy}>
                   {copied ? <Check size={16} /> : <Link2 size={16} />} {copied ? t("share.copied") : t("share.copy")}
                 </button>
-                {canUseWebShare() ? (
-                  <button type="button" className={styles.secondary} onClick={doShare}>
-                    <Share2 size={16} /> {t("share.share")}
-                  </button>
-                ) : null}
+                <button type="button" className={styles.secondary} onClick={() => { closePartner(); setDialog({ kind: "share", code: roomCode }); }}>
+                  <Share2 size={16} /> {t("share.share")}
+                </button>
               </div>
             </div>
           ) : null}
@@ -2859,6 +2896,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         </div>
 
         <div className={styles.rightCol} data-pad-side data-kg-zoom>
+          <KingdomMiniMap getWorld={getWorld} label={t("hud.short.map")} />
           <span className={styles.hearts} role="img" aria-label={t("hud.health", { n: hud.hp / 2 })}>
             {[0, 1, 2, 3, 4].map((i) => (
               <Heart key={i} state={hud.hp >= i * 2 + 2 ? "full" : hud.hp === i * 2 + 1 ? "half" : "empty"} />
@@ -2876,8 +2914,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               {hud.siege.left > 0 ? ` · 🐺${hud.siege.left}` : ""}
             </span>
           ) : null}
-          <button type="button" data-tut="bag" className={`${styles.chip} ${styles.chipBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-label={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
-            <Backpack size={12} /> {hud.carried}/{hud.cap}
+          <button type="button" data-tut="bag" className={`${styles.chip} ${styles.chipBtn} ${styles.bagBtn} ${hud.carried >= hud.cap ? styles.pillFull : ""}`} title={t("hud.backpack")} aria-label={t("hud.backpack")} aria-expanded={bagOpen} onClick={() => { playSfx("tap"); setBagOpen((v) => !v); setBagCode(null); setBagAsk(false); }}>
+            <span aria-hidden>🎒</span> {hud.carried}/{hud.cap}
           </button>
           {testMode || training ? null : (
             <button type="button" data-tut="shop" className={styles.hudBtn} title={t("shop.title")} data-label={t("hud.short.shop")} aria-label={t("shop.title")} aria-expanded={shopOpen} onClick={() => { playSfx("tap"); setShopOpen((v) => !v); setBagOpen(false); setChatOpen(false); }}>
@@ -2893,21 +2931,18 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               <span aria-hidden>🧭</span>
             </button>
           ) : null}
-          <button type="button" className={styles.hudBtn} onClick={() => setTutBook(true)} data-label={TUT.short[lang]} aria-label={TUT.book[lang]} title={TUT.book[lang]}>
+          <button type="button" data-tut="help" className={styles.hudBtn} onClick={() => setTutBook(true)} data-label={TUT.short[lang]} aria-label={TUT.book[lang]} title={TUT.book[lang]}>
             <span aria-hidden>🎓</span>
           </button>
           {training ? null : <button type="button" data-tut="book" className={styles.hudBtn} onClick={openChapters} data-label={t("hud.short.book")} aria-label={t("chapters.open")}>
             <BookOpen size={17} />
           </button>}
-          {(tester && testState.tester) || testMode ? (
-            <button type="button" className={styles.hudBtn} onClick={openBug} data-label={t("bugs.button")} aria-label={t("bugs.button")}>
-              <Bug size={17} aria-hidden />
-            </button>
-          ) : null}
         </div>
       </div>
-      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm ? <TutorialPanel api={tut} lang={lang} into={feed} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
-      {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} /> : null}
+      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm && !film && !lessonOn ? <TutorialPanel api={tut} lang={lang} into={feed} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
+      {lessonOn && !bare && !tutBook ? <LessonDialog api={tut} lang={lang} touch={touch} pad={padMode} talk={lessonTalk} compact={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null} low={bagOpen} folded={lessonFolded} onFold={setLessonFolded} boxRef={lessonBox} /> : null}
+      {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} onIntro={() => { setTutBook(false); setIntroFilm("again"); }} /> : null}
+      {film ? <IntroCinematic lang={lang} skin={skinRef.current} touch={touch} finish={newcomer ? "lesson" : introFilm === "created" ? "play" : "close"} onDone={() => setIntroFilm("watched")} /> : null}
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
       {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}
@@ -2993,7 +3028,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </div>
             ) : null}
             {hud.near >= 0 && panelSite === null ? (
-              <button type="button" data-tut="panel" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setPanelSite(hud.near); }} aria-label={t("panel.open", { name: t(`buildings.${SITES[hud.near].type}`) })}>
+              <button type="button" data-tut="panel" data-site={hud.near} className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setPanelSite(hud.near); }} aria-label={t("panel.open", { name: t(`buildings.${SITES[hud.near].type}`) })}>
                 <Hand size={16} />
                 <span>{t(`buildings.${SITES[hud.near].type}`)}</span>
               </button>
@@ -3252,7 +3287,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             </div>
           ) : null}
           <div className={styles.swordCol} data-pad-skip data-pad-touch>
-            <button type="button" className={styles.sheatheBtn} onPointerDown={(e) => { e.stopPropagation(); toggleSword(); }} aria-pressed={hud.armed} aria-label={hud.armed ? t("hud.sheathe") : t("hud.drawSword")}>
+            <button type="button" data-tut="draw" className={styles.sheatheBtn} onPointerDown={(e) => { e.stopPropagation(); toggleSword(); }} aria-pressed={hud.armed} aria-label={hud.armed ? t("hud.sheathe") : t("hud.drawSword")}>
               {hud.armed ? t("hud.sheathe") : t("hud.drawSword")}
             </button>
             <button
@@ -3456,9 +3491,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   );
 
   return (
-    <div className={styles.overlay} data-kg-root>
+    <div className={styles.overlay} data-kg-root data-lesson={lessonMode}>
       <PadLayer context={padContext} say={say} />
       {phase === "playing" ? world : null}
+      {/* отправка приглашения в чат прямо из игры; остальные окна живут в лобби */}
+      {screen === "world" && dialog?.kind === "share" ? renderDialog(dialog) : null}
       {screen === "lobby" ? lobby : null}
       {screen === "chapters" ? chapters : null}
     </div>

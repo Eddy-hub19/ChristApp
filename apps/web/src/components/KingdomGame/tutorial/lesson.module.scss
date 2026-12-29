@@ -1,0 +1,473 @@
+/* Режим обучения: тёмное матовое стекло и тонкое золото */
+$gold: #f2c14e;
+
+.box {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  z-index: 8;
+  translate: -50% 0;
+  display: flex;
+  gap: 18px;
+  width: min(720px, calc(100% - 32px));
+  min-height: 190px;
+  box-sizing: border-box;
+  padding: 16px 20px;
+  border: 1.5px solid rgba(242, 193, 78, 0.5);
+  border-radius: 22px;
+  background: rgba(19, 28, 33, 0.93);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  text-align: left;
+  touch-action: auto;
+  animation: in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+/* во время задания окно ниже ростом и стоит над быстрыми слотами */
+.act {
+  width: min(620px, calc(100% - 32px));
+  min-height: 0;
+  padding: 12px 16px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
+}
+
+.face {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 130px;
+
+  b {
+    color: $gold;
+    font-size: 14px;
+    text-align: center;
+  }
+}
+
+.portrait {
+  width: 120px;
+  height: 120px;
+  border: 1.5px solid rgba(242, 193, 78, 0.45);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #5c7f72, #23343a 75%);
+}
+
+.act .face {
+  width: 100px;
+}
+
+.act .portrait {
+  width: 84px;
+  height: 84px;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.title {
+  flex: 1;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.count {
+  color: $gold;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.fold {
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 9px;
+  background: transparent;
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.progress {
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.14);
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: $gold;
+    transition: width 0.4s ease;
+  }
+}
+
+.text {
+  flex: 1;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+  animation: rise 0.5s ease;
+}
+
+.hint {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.goal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid rgba(242, 193, 78, 0.4);
+  border-radius: 12px;
+  background: rgba(242, 193, 78, 0.12);
+  font-size: 15px;
+  font-weight: 700;
+
+  b {
+    margin-left: auto;
+    color: $gold;
+    font-size: 16px;
+  }
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.primary,
+.ghost,
+.link {
+  min-height: 44px;
+  border-radius: 13px;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.primary {
+  min-width: 150px;
+  padding: 0 26px;
+  border: 1.5px solid #ffe29a;
+  background: $gold;
+  box-shadow: 0 3px 0 #9c7418;
+  color: #2d2105;
+  font-size: 17px;
+}
+
+.ghost {
+  padding: 0 16px;
+  border: 1.5px solid rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 15px;
+}
+
+.link {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.wait {
+  color: $gold;
+  font-size: 14px;
+  font-weight: 700;
+  animation: blink 1.6s ease-in-out infinite;
+}
+
+.folded {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  z-index: 8;
+  translate: -50% 0;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid rgba(242, 193, 78, 0.6);
+  border-radius: 999px;
+  background: rgba(19, 28, 33, 0.93);
+  color: #fff;
+  font: 700 14px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+/* открыто игровое окно: наставник наверху и без портрета, чтобы ничего не закрывать */
+.box.compact {
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  bottom: auto;
+  width: min(460px, calc(100% - 180px));
+  padding: 10px 12px;
+
+  .face,
+  .progress {
+    display: none;
+  }
+
+  .text {
+    font-size: 15px;
+  }
+}
+
+.ring {
+  position: fixed;
+  z-index: 9;
+  border: 3px solid $gold;
+  border-radius: 16px;
+  box-shadow: 0 0 18px rgba(242, 193, 78, 0.7);
+  pointer-events: none;
+  animation: pulse 1.3s ease-in-out infinite;
+}
+
+.arrowSide {
+  position: absolute;
+  right: calc(100% + 6px);
+  top: 50%;
+  translate: 0 -50%;
+  border: 11px solid transparent;
+  border-left: 14px solid $gold;
+  animation: bobSide 0.9s ease-in-out infinite;
+}
+
+.arrow,
+.arrowBelow {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  border: 11px solid transparent;
+}
+
+.arrow {
+  bottom: calc(100% + 6px);
+  border-top: 14px solid $gold;
+  animation: bobDown 0.9s ease-in-out infinite;
+}
+
+.arrowBelow {
+  top: calc(100% + 6px);
+  border-bottom: 14px solid $gold;
+  animation: bobUp 0.9s ease-in-out infinite;
+}
+
+/* телефон: своя компоновка, а не уменьшенный ПК */
+@media (max-width: 599px) {
+  .box {
+    flex-direction: column;
+    gap: 8px;
+    width: calc(100% - 16px);
+    min-height: 0;
+    padding: 12px 14px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+  }
+
+  .face {
+    flex-direction: row;
+    justify-content: flex-start;
+    width: auto;
+  }
+
+  .portrait {
+    width: 64px;
+    height: 64px;
+  }
+
+  .text {
+    font-size: 18px;
+  }
+
+  .ghost,
+  .primary {
+    min-height: 48px;
+  }
+
+  /* задание: внизу джойстик и кнопки, поэтому окно сверху между колонками */
+  .act,
+  .box.compact {
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    bottom: auto;
+    left: 62px;
+    right: 70px;
+    width: auto;
+    translate: none;
+    padding: 9px 10px;
+
+    .face,
+    .progress {
+      display: none;
+    }
+
+    .text {
+      font-size: 15px;
+      line-height: 1.35;
+    }
+
+    .title {
+      font-size: 11px;
+    }
+
+    .goal {
+      padding: 5px 8px;
+      font-size: 13px;
+    }
+
+    /* кнопки задания в один ряд, чтобы окно не росло вниз */
+    .body {
+      gap: 6px;
+    }
+
+    .row {
+      flex-wrap: nowrap;
+      gap: 6px;
+    }
+
+    .link {
+      min-height: 40px;
+      font-size: 11px;
+      text-align: left;
+    }
+
+    .ghost,
+    .primary {
+      min-height: 40px;
+    }
+
+    .primary {
+      min-width: 0;
+      padding: 0 16px;
+    }
+
+    .wait {
+      display: none;
+    }
+  }
+
+  .box.compact.low {
+    top: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    left: 8px;
+    right: 8px;
+  }
+
+  .folded {
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    bottom: auto;
+  }
+}
+
+/* телефон боком: окно справа */
+@media (orientation: landscape) and (max-height: 460px) {
+  .box,
+  .box.act,
+  .box.compact {
+    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    bottom: auto;
+    left: auto;
+    right: 64px;
+    translate: none;
+    flex-direction: column;
+    gap: 6px;
+    width: min(340px, 44%);
+    max-height: calc(100% - 90px);
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 12px;
+
+    .face {
+      display: none;
+    }
+
+    .text {
+      font-size: 16px;
+    }
+  }
+}
+
+@keyframes in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 30px rgba(242, 193, 78, 0.95);
+  }
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes bobDown {
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+@keyframes bobSide {
+  50% {
+    transform: translateX(-6px);
+  }
+}
+
+@keyframes bobUp {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box,
+  .text,
+  .wait,
+  .ring,
+  .arrowSide,
+  .arrow,
+  .arrowBelow {
+    animation: none;
+  }
+}

@@ -92,10 +92,17 @@ function createEngine(c: AudioContext) {
 type Engine = ReturnType<typeof createEngine>;
 let engine: Engine | undefined;
 
+let hushed = false;
+/** Приглушить звуки мира (под вступительным мультфильмом) и вернуть обратно. */
+export function hushAmbient(on: boolean) {
+  hushed = on;
+  if (engine) applyMix(engine);
+}
+
 function applyMix(e: Engine) {
   const s = soundSettings(), now = e.c.currentTime;
   e.master.gain.setTargetAtTime(s.muted ? 0 : s.master, now, 0.035);
-  e.ambient.gain.setTargetAtTime(s.ambient, now, 0.06);
+  e.ambient.gain.setTargetAtTime(hushed ? 0 : s.ambient, now, 0.3);
   e.effects.gain.setTargetAtTime(s.effects, now, 0.06);
 }
 

@@ -178,3 +178,17 @@ $gold: #ffd36a;
     opacity: 0.75;
   }
 }
+
+/* телефоны и узкие экраны: клавиш там нет, поэтому ни слотов 1-4, ни подсказки с клавишей */
+@media (pointer: coarse), (max-width: 767px), (max-height: 460px) {
+  .slots,
+  .prompt {
+    display: none;
+  }
+}
+
+/* разговор с наставником: слоты и подсказка клавиши не мешают */
+:global([data-lesson="talk"]) .slots,
+:global([data-lesson]) .prompt {
+  display: none;
+}

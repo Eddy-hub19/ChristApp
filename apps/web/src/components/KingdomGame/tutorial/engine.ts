@@ -9,7 +9,7 @@ export interface EngineState {
   /** Индекс просматриваемого шага («Назад»), null - текущий. */
   look: number | null;
   /** Повторный просмотр из справочника: прогресс не меняется. */
-  replay: { id: string; step: number } | null;
+  replay: { id: string; step: number; base?: Facts } | null;
 }
 
 export const createEngine = (progress: Progress): EngineState => ({ progress, base: null, look: null, replay: null });
@@ -21,19 +21,27 @@ export interface View {
   step: Step;
   index: number;
   total: number;
-  /** Ждём действия игрока: «Далее» недоступна. */
+  /** Ждём действия игрока: «Далее» недоступна (в повторе шаг можно пропустить). */
   waiting: boolean;
   canBack: boolean;
   replay: boolean;
   last: boolean;
 }
 
+const againDone = (step: Step) => step.again?.done ?? step.done;
+
+/** В повторе задание даётся, только если его можно выполнить заново: построенное уже не построить. */
+const repeatable = (step: Step, base?: Facts) => {
+  const done = againDone(step);
+  return !!done && (!base || !done(base, base));
+};
+
 export function viewOf(s: EngineState): View | null {
   if (s.replay) {
     const t = tutorialById(s.replay.id);
     if (!t) return null;
     const index = Math.min(s.replay.step, t.steps.length - 1);
-    return { tutorial: t, step: t.steps[index], index, total: t.steps.length, waiting: false, canBack: index > 0, replay: true, last: index === t.steps.length - 1 };
+    return { tutorial: t, step: t.steps[index], index, total: t.steps.length, waiting: repeatable(t.steps[index], s.replay.base), canBack: index > 0, replay: true, last: index === t.steps.length - 1 };
   }
   const t = tutorialById(s.progress.active);
   if (!t || !s.base) return null;
@@ -68,7 +76,12 @@ export interface TickOpts {
 }
 
 export function tick(s: EngineState, f: Facts, o: TickOpts): EngineState {
-  if (s.replay) return s;
+  if (s.replay) {
+    const { base, step } = s.replay;
+    if (!base) return { ...s, replay: { ...s.replay, base: f } };
+    const current = tutorialById(s.replay.id)?.steps[step];
+    return current && repeatable(current, base) && againDone(current)!(f, base) ? next(s, f) : s;
+  }
   const p = s.progress;
   if (o.training) {
     if (p.done.includes(INTRO_ID) || p.skipped.includes(INTRO_ID)) return s;
@@ -90,8 +103,8 @@ export function tick(s: EngineState, f: Facts, o: TickOpts): EngineState {
   }
   if (p.active) return { ...s, progress: { ...p, active: null, step: 0 } };
   if (o.training || o.busy || !p.hints) return s;
-  const next = TUTORIALS.find((q) => q.id !== INTRO_ID && !known(p, q.id) && q.unlock(f));
-  return next ? begin(s, next, f) : s;
+  const fresh = TUTORIALS.find((q) => q.id !== INTRO_ID && !known(p, q.id) && q.unlock(f));
+  return fresh ? begin(s, fresh, f) : s;
 }
 
 /** Старое сохранение без записи об обучении: всё уже доступное помечаем знакомым, чтобы не засыпать подсказками. */
@@ -104,7 +117,7 @@ export function seedKnown(p: Progress, f: Facts): Progress {
 export function next(s: EngineState, f: Facts): EngineState {
   if (s.replay) {
     const t = tutorialById(s.replay.id);
-    return t && s.replay.step + 1 < t.steps.length ? { ...s, replay: { ...s.replay, step: s.replay.step + 1 } } : { ...s, replay: null };
+    return t && s.replay.step + 1 < t.steps.length ? { ...s, replay: { id: t.id, step: s.replay.step + 1 } } : { ...s, replay: null };
   }
   const t = tutorialById(s.progress.active);
   if (!t) return s;
@@ -115,7 +128,7 @@ export function next(s: EngineState, f: Facts): EngineState {
 }
 
 export function back(s: EngineState): EngineState {
-  if (s.replay) return { ...s, replay: { ...s.replay, step: Math.max(0, s.replay.step - 1) } };
+  if (s.replay) return { ...s, replay: { id: s.replay.id, step: Math.max(0, s.replay.step - 1) } };
   return { ...s, look: Math.max(0, (s.look ?? s.progress.step) - 1) };
 }
 

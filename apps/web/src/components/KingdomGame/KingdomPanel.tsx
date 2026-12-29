@@ -184,7 +184,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
             {world.stored}/{world.storeCap}
           </b>
         </div>
-        <button type="button" className={styles.primary} disabled={world.carried === 0} onClick={() => onUse(site, "D")}>
+        <button type="button" data-tut="deposit" className={styles.primary} disabled={world.carried === 0} onClick={() => onUse(site, "D")}>
           {t("panel.depositAll")} ({world.carried})
         </button>
         {world.cart && world.cartAtStore() ? (

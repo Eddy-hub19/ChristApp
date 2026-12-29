@@ -1,4 +1,5 @@
 import { ARROW_CODE, BOAT_BERTHS, BOATS, BOW, DOCK_SITE, FOX_BERTHS, FOX_ISLE, KINGDOM, SHIELD, SITES, GEAR_BOW, GEAR_SHIELD } from './kingdom.config';
+import { BIRDS } from './kingdom.birds';
 import { boatObstacles, boatPositionClear } from './kingdom.map';
 import { KingdomRoom } from './kingdom.room';
 
@@ -111,6 +112,23 @@ describe('кузница: лук, стрелы, щит', () => {
     expect(w.hp).toBeLessThanOrEqual(6);
     run(r, 1300);
     expect(r.swing('a')).toBe('noammo');
+  });
+
+  it('птицы летят мимо игрока, сбитая из лука возвращает стрелы', () => {
+    const r = setup('solo', 5);
+    const p = r.players[0];
+    p.gear = GEAR_BOW;
+    p.arrows = 3;
+    put(r, 'a', 700, 1200);
+    r.setWeapon('a', 1);
+    run(r, BIRDS.firstMs + 500);
+    expect(r.birds.list.length).toBeGreaterThan(0);
+    r.birds.list = [{ id: 99, x: 860, y: 1200, vx: 0, vy: 60, born: (r as any).time }];
+    p.ang = 0;
+    expect(r.swing('a')).toBe('ok');
+    run(r, 500);
+    expect(r.birds.list.some((b) => b.id === 99)).toBe(false);
+    expect(p.arrows).toBe(2 + BIRDS.arrows);
   });
 
   it('стрела не проходит сквозь здание', () => {

@@ -8,6 +8,8 @@ export interface UiFacts {
   bagOpen: boolean;
   shopOpen: boolean;
   mapOpen: boolean;
+  chatOpen: boolean;
+  helpOpen: boolean;
   expeditionOpen: boolean;
   touch: boolean;
 }
@@ -25,6 +27,8 @@ export function factsOf(w: KingdomWorld, ui: UiFacts): Facts | null {
       levels[id] = s.level;
     }
   });
+  const lacks: Record<number, string[]> = {};
+  for (const id of [0, 1]) lacks[id] = w.costOf(id).filter(([c, n]) => (w.sites[id]?.have[c] ?? 0) + (bag[c] ?? 0) < n).map(([c]) => c);
   const partner = w.players.find((p) => p && p.slot !== w.you);
   const health = w.health();
   const ship = w.shipControls();
@@ -43,6 +47,7 @@ export function factsOf(w: KingdomWorld, ui: UiFacts): Facts | null {
     cap: w.cap,
     stored: w.stored,
     built,
+    lacks,
     levels,
     armed: me.armed,
     swingAt: me.swingAt,
