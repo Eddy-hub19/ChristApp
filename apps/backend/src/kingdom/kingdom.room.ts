@@ -55,6 +55,9 @@ import {
   WINGS,
   GEAR_BOW,
   GEAR_SHIELD,
+  GEAR_ARMOR,
+  ARMOR,
+  WOLF_WOOL,
   ARROW_CODE,
   ARMORY,
   APOTHECARY,
@@ -332,6 +335,8 @@ export interface Player {
   sit: number;
   /** Накопленная доля урона, прошедшая через щит (дробная часть половинок сердец). */
   shieldDebt: number;
+  /** Накопленный долг доспеха (дробная часть погашенного урона). */
+  armorDebt: number;
   /** Автодобыча ресурсов рядом (настройка игрока, сохраняется). */
   auto: boolean;
   /** Право на крылья проверяется на сервере, состояние экипировки сохраняется в комнате. */
@@ -1108,6 +1113,9 @@ export class KingdomRoom {
   arrows: Arrow[] = [];
   private nextArrowId = 1;
   readonly birds = new Flocks();
+  /** Клочья шерсти на земле (не сохраняются: живут минуту). */
+  private wool: { id: number; x: number; y: number; born: number }[] = [];
+  private nextWoolId = 1;
   eagle: Eagle | null = null;
   private eagleAt = 0;
   private nextEagleId = 1;
@@ -1764,7 +1772,7 @@ export class KingdomRoom {
     if (room.chapter === SIEGE.chapter) room.siegeAt = SIEGE.prepMs;
     for (const pl of (p.players ?? []).slice(0, room.mode === 'solo' ? 1 : 2)) {
       const np = room.makePlayer(pl.uid, pl.name, pl.skin, pl.x, pl.y, pl.carry);
-      np.gear = Math.max(0, (pl.gear ?? 0) | 0) & (GEAR_BOW | GEAR_SHIELD | GEAR_TORCH | GEAR_BELL);
+      np.gear = Math.max(0, (pl.gear ?? 0) | 0) & (GEAR_BOW | GEAR_SHIELD | GEAR_TORCH | GEAR_BELL | GEAR_ARMOR);
       np.bellOn = !!(np.gear & GEAR_BELL) && pl.bo === true;
       np.torch = !!(np.gear & GEAR_TORCH) && pl.torch === true;
       // стрелы остаются у игрока и без лука (лук мог остаться в оружейной)
@@ -1954,6 +1962,7 @@ export class KingdomRoom {
       guard: false,
       sit: 0,
       shieldDebt: 0,
+      armorDebt: 0,
       auto: true,
       canUseWings: false,
       wings: false,
@@ -2383,6 +2392,7 @@ export class KingdomRoom {
     for (const b of this.birds.step(T, this.players.filter((p) => p.online))) this.emit('Pt', b.id, b.x, b.y, b.vx, b.vy);
     this.stepArrows(dt, T);
     this.stepFeathers(T);
+    this.stepWool(T);
     this.stepEagle(dt, T);
     this.stepFishing(T);
     this.stepFoxes(dt, T);
@@ -3967,6 +3977,33 @@ export class KingdomRoom {
     if (cursed) this.free(cursed, 2);
     if (w.windup) this.emit('j', w.id, 2);
     this.emit('k', w.id, 1);
+    // проклятый волк - это заколдованный житель, с него шерсть не падает
+    if (w.kind !== 'cursed') this.dropWool(w);
+  }
+
+  private dropWool(w: Wolf) {
+    const n = w.boss || w.kind === 'alpha' ? WOLF_WOOL.perBoss : WOLF_WOOL.perWolf;
+    for (let i = 0; i < n; i++) {
+      const [x, y] = moveWithin(this.walk, w.x, w.y, w.x + (i - (n - 1) / 2) * 22, w.y + 6);
+      if (this.wool.length >= WOLF_WOOL.max) this.emit('Wt', this.wool.shift()!.id, -1);
+      const d = { id: this.nextWoolId++, x: Math.round(x), y: Math.round(y), born: this.time };
+      this.wool.push(d);
+      this.emit('Wd', d.id, d.x, d.y);
+    }
+  }
+
+  private stepWool(T: number) {
+    if (!this.wool.length) return;
+    this.wool = this.wool.filter((d) => {
+      if (T - d.born >= WOLF_WOOL.dropMs) return false;
+      const p = this.players.find((q) => q.online && !q.deadUntil && !q.boat && q.carry.length < this.capacity() && Math.hypot(q.x - d.x, q.y - d.y) <= WOLF_WOOL.pickRadius);
+      if (!p) return true;
+      p.carry.push(WOLF_WOOL.code);
+      this.dirty = true;
+      this.posDirty = true;
+      this.emit('Wt', d.id, this.slotIndex(p));
+      return false;
+    });
   }
 
   /** Щит блокирует удар, пришедший из сектора перед волком. */
@@ -4538,10 +4575,18 @@ export class KingdomRoom {
     return take;
   }
 
-  /** Ковка в кузнице: 0 лук, 1 щит, 2 партия стрел (уходит на склад). Ресурсы берутся со склада в этом же тике. */
+  private armorTake(p: Player, dmg: number): number {
+    if (!(p.gear & GEAR_ARMOR) || dmg <= 0) return dmg;
+    p.armorDebt += dmg * ARMOR.block;
+    const cut = Math.floor(p.armorDebt + 1e-9);
+    p.armorDebt -= cut;
+    return dmg - cut;
+  }
+
+  /** Ковка в кузнице: 0 лук, 1 щит, 2 партия стрел (уходит на склад), 6 доспех. Ресурсы берутся со склада в этом же тике. */
   private craft(p: Player, item: unknown): UseResult {
     if (typeof item !== 'number' || !Number.isInteger(item)) return 'bad';
-    const table: Record<number, Record<string, number>> = { 0: BOW.cost, 1: SHIELD.cost, 2: BOW.arrowCost, 3: CAMP.potCost, 4: TORCH_COST, 5: NECKBELL.cost };
+    const table: Record<number, Record<string, number>> = { 0: BOW.cost, 1: SHIELD.cost, 2: BOW.arrowCost, 3: CAMP.potCost, 4: TORCH_COST, 5: NECKBELL.cost, 6: ARMOR.cost };
     const base = table[item];
     if (!base) return 'bad';
     if (item === 0 && p.gear & GEAR_BOW) return 'bad';
@@ -4549,6 +4594,7 @@ export class KingdomRoom {
     if (item === 4 && p.gear & GEAR_TORCH) return 'bad';
     if (item === 5 && this.chapter < ADVANCED_CHAPTER) return 'locked';
     if (item === 5 && p.gear & GEAR_BELL) return 'bad';
+    if (item === 6 && p.gear & GEAR_ARMOR) return 'bad';
     const cost = Object.entries(base).map(([c, n]) => [c, item === 4 ? n : scaled(n, this.solo)] as [string, number]);
     if (!cost.every(([c, n]) => (this.store[c] ?? 0) >= n)) return 'poor';
     if (item === 2 && this.storeTotal() - cost.reduce((a, [, n]) => a + n, 0) + BOW.arrowBatch > this.storeCap()) return 'cap';
@@ -4557,6 +4603,7 @@ export class KingdomRoom {
     if (item === 0) p.gear |= GEAR_BOW;
     else if (item === 1) p.gear |= GEAR_SHIELD;
     else if (item === 4) p.gear |= GEAR_TORCH;
+    else if (item === 6) p.gear |= GEAR_ARMOR;
     else if (item === 5) {
       p.gear |= GEAR_BELL;
       p.bellOn = true;
@@ -6356,7 +6403,7 @@ export class KingdomRoom {
     const C = KINGDOM.player;
     if (p.templeArmor && dmg > 1 && interiorAt(p.x, p.y) === TEMPLE_ZONE) dmg--;
     const blocked = this.shieldTake(p, dmg, fx, fy, special);
-    p.hp = Math.max(0, p.hp - (blocked ?? dmg));
+    p.hp = Math.max(0, p.hp - this.armorTake(p, blocked ?? dmg));
     // щит, погасивший весь удар, неуязвимости не даёт
     if (blocked !== 0) p.invulnUntil = T + C.invulnMs;
     p.hurtAt = T;
@@ -9399,7 +9446,7 @@ export class KingdomRoom {
     if (p.deadUntil > 0 || T < p.invulnUntil || this.god.has(p.uid)) return;
     const raw = C.biteDamage * w.dmg * mul;
     const blocked = this.shieldTake(p, raw, w.x, w.y, mul !== 1);
-    const dmg = blocked ?? raw;
+    const dmg = this.armorTake(p, blocked ?? raw);
     p.hp = Math.max(0, p.hp - dmg);
     if (blocked !== 0) p.invulnUntil = T + C.invulnMs;
     p.hurtAt = T;
@@ -10629,6 +10676,7 @@ export class KingdomRoom {
       cap: this.capacity(),
       store: { ...this.store },
       armory: [this.armory.b, this.armory.s, this.armory.n],
+      wool: this.wool.map((d) => [d.id, d.x, d.y]),
       apoth: this.apothRow(),
       gold: this.goldRows(),
       mo: this.mineOpen ? 1 : 0,
@@ -10743,6 +10791,6 @@ export class KingdomRoom {
 
   /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена, 32768 неуязвим после удара. */
   private stance(p: Player): number {
-    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 && !this.riding(p) ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p) | (p.gear & GEAR_BELL ? 4096 : 0) | (p.bellOn ? 8192 : 0) | (p.parrot && !p.parrotOff ? 16384 : 0) | (this.time < p.invulnUntil ? 32768 : 0);
+    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 && !this.riding(p) ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p) | (p.gear & GEAR_BELL ? 4096 : 0) | (p.bellOn ? 8192 : 0) | (p.parrot && !p.parrotOff ? 16384 : 0) | (this.time < p.invulnUntil ? 32768 : 0) | (p.gear & GEAR_ARMOR ? 65536 : 0);
   }
 }

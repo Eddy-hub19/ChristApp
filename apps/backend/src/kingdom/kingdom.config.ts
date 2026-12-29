@@ -938,6 +938,8 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   F: { unlockChapter: 34 },
   R: { unlockChapter: 34 },
   S: { unlockChapter: 34 },
+  /** Волчья шерсть: падает с волков, из неё куют доспех. */
+  W: { unlockChapter: 1 },
 };
 export const WATER_CODE = 'q';
 
@@ -948,7 +950,7 @@ export const STORAGE_BAG_LEVELS = 3;
 
 /** Категории склада (показ): код -> категория. Неизвестные новые коды попадают в «редкие». */
 export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare' | 'medicine' | 'metal';
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build', H: 'plants', Y: 'medicine', D: 'medicine', K: 'medicine', G: 'metal', B: 'metal', M: 'rare' };
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build', H: 'plants', Y: 'medicine', D: 'medicine', K: 'medicine', G: 'metal', B: 'metal', M: 'rare', W: 'animal' };
 
 /** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
 export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
@@ -1158,6 +1160,12 @@ export const ROD = { cost: { w: 4 } as Record<string, number> } as const;
 /** Лук, стрелы и щит (куются в кузнице за ресурсы склада). Снаряжение личное, у каждого игрока своё. */
 export const GEAR_BOW = 1;
 export const GEAR_SHIELD = 2;
+/** Доспех из волчьей шерсти (биты 4 и 8 - факел и колокольчик). */
+export const GEAR_ARMOR = 16;
+/** Доспех гасит треть урона: долг копится, как у щита. */
+export const ARMOR = { cost: { W: 8, i: 6 } as Record<string, number>, block: 1 / 3 } as const;
+/** Клочок шерсти с волка: лежит на земле, подбирается шагом; с вожака и босса их несколько. */
+export const WOLF_WOOL = { code: 'W', perWolf: 1, perBoss: 3, pickRadius: 40, dropMs: 60_000, max: 30 } as const;
 export const BOW = {
   cost: { w: 15, l: 5 } as Record<string, number>,
   /** Партия стрел: уходит на склад (код `ARROW_CODE`); из склада игрок берёт стрелы в колчан. */

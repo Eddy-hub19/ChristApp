@@ -126,3 +126,49 @@ describe('урон по игроку: неуязвимость и отталки
     expect(a.invulnUntil).toBeLessThanOrEqual(r.time);
   });
 });
+
+describe('волчья шерсть и доспех', () => {
+  const kill = (r: KingdomRoom, x: number, y: number, kind: 'normal' | 'cursed' | 'alpha' = 'normal') => {
+    const w = (r as any).addWolf(x, y, r.time, false, kind, { force: true, keep: true });
+    (r as any).killWolf(w);
+  };
+
+  it('шерсть лежит на месте волка, подбирается шагом в рюкзак; с проклятого не падает', () => {
+    const { r, a, b, run } = setup();
+    b.x = b.y = 100;
+    kill(r, 700, 1200);
+    kill(r, 900, 1200, 'cursed');
+    expect((r.welcome('a') as { wool: number[][] }).wool).toHaveLength(1);
+    a.x = 700;
+    a.y = 1206;
+    run(DT);
+    expect(a.carry).toEqual(['W']);
+    expect((r.welcome('a') as { wool: number[][] }).wool).toHaveLength(0);
+  });
+
+  it('с вожака падает несколько клочьев; полный рюкзак оставляет их на земле', () => {
+    const { r, a, b, run } = setup();
+    b.x = b.y = 100;
+    a.carry = Array(r.capacity()).fill('w');
+    kill(r, a.x, a.y, 'alpha');
+    run(DT);
+    expect((r as any).wool).toHaveLength(3);
+    expect(a.carry).not.toContain('W');
+  });
+
+  it('доспех куётся из шерсти и железа один раз, гасит треть урона и виден клиенту', () => {
+    const { r, a } = setup();
+    const craft = () => (r as any).craft(a, 6);
+    expect(craft()).toBe('poor');
+    Object.assign(r.store, { W: 8, i: 6 });
+    expect(craft()).toBe('ok');
+    expect([r.store.W ?? 0, r.store.i ?? 0]).toEqual([0, 0]);
+    expect(craft()).toBe('bad');
+    expect((r as any).stance(a) & 65536).toBe(65536);
+    for (let i = 0; i < 6; i++) {
+      a.invulnUntil = 0;
+      (r as any).hurtPlayer(a, 1, r.time, a.x - 20, a.y);
+    }
+    expect(a.hp).toBe(C.maxHp - 4);
+  });
+});

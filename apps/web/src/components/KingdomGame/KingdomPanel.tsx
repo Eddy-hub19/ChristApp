@@ -10,6 +10,7 @@ import {
   ADVANCED_CHAPTER,
   BAG_BONUS,
   NECKBELL,
+  ARMOR,
   toolMaxLevel,
   REST_COOLDOWN_MS,
   SITES,
@@ -74,7 +75,7 @@ import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentNam
 import { arcBig, arcOf, subLabel } from "./campaign/campaignArcs";
 import styles from "./KingdomPanel.module.scss";
 
-export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕", H: "🌿", Y: "🩹", D: "🧪", K: "🧰", G: "🪙", B: "🥇", P: "📐", F: "🔩", R: "🪢", S: "⛵" };
+export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕", H: "🌿", Y: "🩹", D: "🧪", K: "🧰", G: "🪙", B: "🥇", P: "📐", F: "🔩", R: "🪢", S: "⛵", W: "🐺" };
 const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
 /** Значение характеристики инструмента на уровне `lvl` (меч: урон, топор/кирка: % ускорения, рюкзак: + к вместимости). */
 const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
@@ -649,6 +650,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
       { id: 1, emoji: "🛡️", name: t("panel.shieldName"), desc: t("panel.shieldDesc"), cost: SHIELD.cost, owned: !!me?.hasShield },
       { id: 2, emoji: "➶", name: t("panel.arrowsName"), desc: t("panel.arrowsDesc"), cost: BOW.arrowCost, owned: false },
       { id: 3, emoji: RES_EMOJI[POT_CODE], name: `${t("panel.potName")} · ×${world.store[POT_CODE] ?? 0}`, desc: t("panel.potDesc"), cost: CAMP.potCost, owned: false },
+      { id: 6, emoji: "🧥", name: t("panel.armorName"), desc: t("panel.armorDesc"), cost: ARMOR.cost, owned: !!me?.hasArmor },
     ];
     return (
       <>

@@ -98,7 +98,7 @@ export const WOLF_HP = 4;
 export const STORAGE_BONUS = 4;
 
 /** Любой ресурс, который можно носить и хранить на складе (первые четыре добываются с главы 1, остальные открываются главами). */
-export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g" | "u" | "e" | "v" | "t" | "d" | "l" | "n" | "j" | "m" | "x" | "z" | "H" | "Y" | "D" | "K" | "G" | "B" | "M" | "P" | "F" | "R" | "S";
+export type StoreCode = ResCode | "a" | "p" | "b" | "h" | "r" | "c" | "q" | "k" | "o" | "g" | "u" | "e" | "v" | "t" | "d" | "l" | "n" | "j" | "m" | "x" | "z" | "H" | "Y" | "D" | "K" | "G" | "B" | "M" | "P" | "F" | "R" | "S" | "W";
 /** Зеркало STORE_RES сервера: порядок и главы открытия. */
 export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "w", chapter: 1 },
@@ -137,6 +137,7 @@ export const STORE_RES: readonly { code: StoreCode; chapter: number }[] = [
   { code: "F", chapter: 34 },
   { code: "R", chapter: 34 },
   { code: "S", chapter: 34 },
+  { code: "W", chapter: 1 },
 ];
 export const WATER_CODE = "q";
 export const storeResOf = (chapter: number) => STORE_RES.filter((r) => r.chapter <= chapter);
@@ -145,7 +146,7 @@ export const STORAGE_CAP: readonly number[] = [250, 500, 1000, 2000, 4000, 6000,
 /** Категории склада (зеркало сервера): код -> категория; новые коды без записи идут в «редкие». */
 export type StoreCategory = "build" | "food" | "plants" | "animal" | "rare" | "medicine" | "metal";
 export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "plants", "animal", "rare", "medicine", "metal"];
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build", H: "plants", Y: "medicine", D: "medicine", K: "medicine", G: "metal", B: "metal", M: "rare" };
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build", H: "plants", Y: "medicine", D: "medicine", K: "medicine", G: "metal", B: "metal", M: "rare", W: "animal" };
 export const categoryOf = (code: string): StoreCategory => STORE_CATEGORY[code] ?? "rare";
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
 export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66, apothecary: 66, townhall: 100, smelter: 72, bigpier: 56, shipyard: 96, shipstore: 78 };
@@ -178,6 +179,8 @@ export const TOOL_MAX_LEVEL = 3;
 export const BAG_MAX_LEVEL = 5;
 export const BAG_BONUS: readonly number[] = [0, 4, 8, 12, 18, 24];
 export const toolMaxLevel = (tool: ToolKey, chapter: number): number => (tool === "bag" && chapter >= ADVANCED_CHAPTER ? BAG_MAX_LEVEL : TOOL_MAX_LEVEL);
+/** Доспех из волчьей шерсти (зеркало ARMOR сервера). */
+export const ARMOR = { cost: { W: 8, i: 6 } as Record<string, number> } as const;
 /** Шейный колокольчик (зеркало NECKBELL сервера). */
 export const NECKBELL = { cost: { w: 5, i: 3, l: 2 } as Record<string, number>, activeMs: 30_000, cooldownMs: 45_000 } as const;
 /** Цена перехода инструмента на следующий уровень (`level` = текущий 0..2). */

@@ -396,6 +396,8 @@ export interface WelcomeMsg {
   tq?: number;
   guardianFx?: (string | number)[][];
   armory?: [number, number, number];
+  /** Клочья волчьей шерсти на земле: [id, x, y]. */
+  wool?: number[][];
   /** VIP-крылья: статус, надеты ли, остаток полёта и перезарядки (мс). */
   wings?: { vip: boolean; on: boolean; fly: number; cd: number };
   code: string;
@@ -583,6 +585,8 @@ export interface PlayerView {
   /** Костёр, у которого сидит овечка (id), 0 - не сидит. */
   hasTorch: boolean;
   hasBell?: boolean;
+  /** Доспех из волчьей шерсти. */
+  hasArmor?: boolean;
   parrot?: boolean;
   bellOn?: boolean;
   torch: boolean;
@@ -1014,6 +1018,7 @@ export class KingdomWorld {
   birds = new Map<number, BirdView>();
   eagle: EagleView | null = null;
   feathers = new Map<number, FeatherView>();
+  wool = new Map<number, { x: number; y: number }>();
   /** Автодобыча: сервер подтверждает через строку игрока; локальное значение главнее секунду после переключения. */
   autoAt = -1e9;
   cart?: CartView;
@@ -1658,6 +1663,7 @@ export class KingdomWorld {
     this.setCarpet(w.fun?.carpet, now);
     this.carpetReadyAt = now + (w.fun?.cd[this.you] ?? 0);
     this.armory = w.armory ? [w.armory[0] | 0, w.armory[1] | 0, w.armory[2] | 0] : [0, 0, 0];
+    this.wool = new Map((w.wool ?? []).map(([id, x, y]) => [id, { x, y }]));
   }
 
   private setStats(a: number[]) {
@@ -2197,6 +2203,7 @@ export class KingdomWorld {
     p.bellOn = (stance & 8192) !== 0;
     p.parrot = (stance & 16384) !== 0;
     p.invuln = (stance & 32768) !== 0;
+    p.hasArmor = (stance & 65536) !== 0;
     if (slot !== this.you || this.lastNow - this.autoAt > 1000) p.auto = (stance & 16) === 0;
     p.arrows = Number(r[14] ?? 0);
     const benchSeat = Number(r[15] ?? 0);
@@ -3362,6 +3369,13 @@ export class KingdomWorld {
         }
         break;
       }
+      case "Wd":
+        this.wool.set(e[1] as number, { x: e[2] as number, y: e[3] as number });
+        break;
+      case "Wt":
+        this.wool.delete(e[1] as number);
+        if (e[2] === this.you) this.onSfx?.("fruit");
+        break;
       case "Pt":
         this.birds.set(e[1] as number, { id: e[1] as number, x: e[2] as number, y: e[3] as number, vx: e[4] as number, vy: e[5] as number, born: now, hitAt: 0 });
         break;

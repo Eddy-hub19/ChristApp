@@ -310,6 +310,13 @@ export function resIcon(code: string): Sprite {
       g.lineTo(x + 1.2, 5.6);
       g.stroke();
     }
+  } else if (code === "W") {
+    for (const [x, y, r, color] of [[7, 10, 4.6, "#8b857c"], [13, 10, 4.6, "#a7a096"], [10, 6, 4.4, "#bdb7ac"]] as const) {
+      g.fillStyle = color;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
   } else if (code === "c") {
     g.fillStyle = "#6fd6f0";
     g.beginPath();

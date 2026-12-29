@@ -6236,7 +6236,8 @@
       "P": "Planks",
       "F": "Iron Brackets",
       "R": "Rope",
-      "S": "Sailcloth"
+      "S": "Sailcloth",
+      "W": "Wolf wool"
     },
     "tool": {
       "sword": "Sword",
@@ -6620,6 +6621,7 @@
       "boatReturnHint": "Free: sends empty boats left far away back to the dock.",
       "boatNoLost": "No lost boats",
       "potName": "Cauldron",
+      "armorName": "Wolf wool armor", "armorDesc": "Absorbs a third of all damage",
       "potDesc": "Placed on a campfire for boiling",
       "pp_job9": "Shipwright"
     },

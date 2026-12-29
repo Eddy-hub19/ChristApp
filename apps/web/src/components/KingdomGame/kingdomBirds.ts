@@ -287,3 +287,23 @@ export function drawEagle(c: CanvasRenderingContext2D, e: EagleView, X: number, 
   wing(-flap * 26 - 6, "#4e3019");
   c.restore();
 }
+
+/** Клочок волчьей шерсти на земле: серые завитки и мягкое кольцо, чтобы был заметен на траве. */
+export function drawWolfWool(c: CanvasRenderingContext2D, id: number, X: number, Y: number, z: number, now: number) {
+  c.save();
+  c.translate(X, Y);
+  c.scale(z, z);
+  const pulse = 1 + Math.sin(now / 280 + id) * 0.1;
+  c.strokeStyle = "rgba(235,230,220,0.85)";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.ellipse(0, 0, 14 * pulse, 7 * pulse, 0, 0, Math.PI * 2);
+  c.stroke();
+  for (const [dx, dy, r, color] of [[-5, -2, 4.5, "#8b857c"], [4, -1, 5, "#a7a096"], [0, -6, 4, "#bdb7ac"]] as const) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(dx, dy, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+}

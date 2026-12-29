@@ -1,5 +1,5 @@
 import { ShipCamera } from "./kingdomShipCamera";
-import { birdPos, drawBird, drawEagle, drawFeathers, eaglePos } from "./kingdomBirds";
+import { birdPos, drawBird, drawEagle, drawFeathers, drawWolfWool, eaglePos } from "./kingdomBirds";
 import { ACT, MUSIC, SWING, SWING_SIT, dancePose, drawCarpet, drawInstrument, drawSwing, drawWear, swingOffset } from "./kingdomFun";
 import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
@@ -295,7 +295,7 @@ export class KingdomRenderer {
         bigpier: bigpierSprite(),
       },
       lair: lairSprite(),
-      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l", "H", "Y", "D", "K", "G", "B", "P", "F", "R", "S"].map((c) => [c, resIcon(c)])),
+      icons: Object.fromEntries(["w", "s", "f", "i", "a", "p", "b", "h", "r", "c", "q", "k", "o", "g", "u", "e", "v", "t", "d", "l", "H", "Y", "D", "K", "G", "B", "P", "F", "R", "S", "W"].map((c) => [c, resIcon(c)])),
       apples: [0, 1, 2].map((v) => fruitTreeSprite("apple", v, true)),
       pears: [0, 1, 2].map((v) => fruitTreeSprite("pear", v, true)),
       berries: [0, 1, 2].map((v) => berryBushSprite(v, true)),
@@ -1924,6 +1924,21 @@ export class KingdomRenderer {
       const f = this.scrPt(sitCamp.x, sitCamp.y);
       drawFireTint(c, X, Y, r, f.X - X, f.Y - Y, 0.8 + 0.2 * Math.sin(now / 90 + sitCamp.id));
     }
+    if (p.hasArmor && !dead) {
+      // стёганый доспех из волчьей шерсти: меховой край по спине и бокам
+      c.fillStyle = "#8b857c";
+      for (let i = 0; i <= 6; i++) {
+        const a = 0.15 + (i / 6) * (Math.PI - 0.3);
+        c.beginPath();
+        c.arc(X + Math.cos(a) * r * 0.7, Y + 2 * z + Math.sin(a) * r * 0.34, r * 0.13, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.strokeStyle = "#5e574e";
+      c.lineWidth = 2 * z;
+      c.beginPath();
+      c.ellipse(X, Y + 2 * z, r * 0.7, r * 0.34, 0, 0.15, Math.PI - 0.15);
+      c.stroke();
+    }
     if (p.templeArmor && !dead && world.myZone === 1) {
       c.strokeStyle = "#b5adbc";
       c.lineWidth = 3 * z;
@@ -2133,6 +2148,11 @@ export class KingdomRenderer {
   }
 
   private birdsPass(world: KingdomWorld, now: number) {
+    for (const [id, d] of world.wool) {
+      const { X, Y } = this.scr(d.x, d.y);
+      if (X < -40 || X > this.W + 40 || Y < -40 || Y > this.H + 60) continue;
+      drawWolfWool(this.ctx, id, X, Y, this.zoom, now);
+    }
     for (const f of world.feathers.values()) {
       const { X, Y } = this.scr(f.x, f.y);
       if (X < -40 || X > this.W + 40 || Y < -40 || Y > this.H + 60) continue;
