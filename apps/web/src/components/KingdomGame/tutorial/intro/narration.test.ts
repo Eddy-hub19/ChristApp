@@ -58,6 +58,17 @@ describe("озвучка вступления", () => {
     }
   });
 
+  it("отдаёт долю сыгранной реплики, пока звук идёт", () => {
+    const narrator = createNarrator();
+    expect(narrator.progress()).toBeNull();
+    const stop = narrator.play("land", "ua", vi.fn());
+    expect(narrator.progress()).toBeNull();
+    Object.assign(FakeAudio.last, { currentTime: 5, duration: 10 });
+    expect(narrator.progress()).toBe(0.5);
+    stop();
+    expect(narrator.progress()).toBeNull();
+  });
+
   it("молчит для кадров без записи", () => {
     const speaking = vi.fn();
     createNarrator().play("elder", "ru", speaking);

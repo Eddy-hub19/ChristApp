@@ -24,6 +24,8 @@ export function createNarrator() {
   let audio: HTMLAudioElement | undefined;
   const loaded = new Map<string, string>();
   let stopCurrent = () => {};
+  /** Идёт ли сейчас реплика: по ней анимация узнаёт свой прогресс. */
+  let current: HTMLAudioElement | undefined;
 
   /** Скачивает записи заранее: iOS игнорирует preload у <audio>, поэтому через fetch. Возвращает отмену. */
   function preload(lang: Lang) {
@@ -55,6 +57,7 @@ export function createNarrator() {
     const src = NARRATION[id]?.[lang];
     if (!src || !soundOn()) return () => {};
     const el = (audio ??= new Audio());
+    current = el;
     let live = true;
     let stall: ReturnType<typeof setTimeout> | undefined;
 
@@ -120,10 +123,17 @@ export function createNarrator() {
       for (const [type, fn] of Object.entries(handlers)) el.removeEventListener(type, fn);
       document.removeEventListener("visibilitychange", visibility);
       el.pause();
+      current = undefined;
     };
     stopCurrent = stop;
     return stop;
   }
 
-  return { preload, play };
+  /** Доля сыгранной реплики 0..1; null - звук не идёт (выключен, нет записи, ещё грузится). */
+  function progress(): number | null {
+    if (!current || !(current.currentTime > 0) || !Number.isFinite(current.duration) || !(current.duration > 0)) return null;
+    return Math.min(1, current.currentTime / current.duration);
+  }
+
+  return { preload, play, progress };
 }
