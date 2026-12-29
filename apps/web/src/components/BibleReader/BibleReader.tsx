@@ -1117,14 +1117,15 @@ export default function BibleReader({
     [currentBook],
   );
 
-  /** Ссылка с главной (/bible?tab=memorize) сразу открывает вкладку «Заучивание». */
+  /** Ссылка /bible?tab=memorize (с главной) или ?tab=study (из профиля) сразу открывает эту вкладку. */
   const memorizeLinkDone = useRef(false);
   useEffect(() => {
     if (memorizeLinkDone.current || !user || !currentBook) return;
     memorizeLinkDone.current = true;
-    if (new URLSearchParams(window.location.search).get("tab") !== "memorize") return;
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (tab !== "memorize" && tab !== "study") return;
     window.history.replaceState(window.history.state, "", window.location.pathname);
-    openPicker("memorize");
+    openPicker(tab);
   }, [user, currentBook, openPicker]);
 
   /** Клавиатура на ПК: ←/→ главы, / поиск, Esc закрывает окна. */

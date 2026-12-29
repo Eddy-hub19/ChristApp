@@ -108,7 +108,7 @@ export default function ProfileConcept({ userId }: { userId: string }) {
       </Link>
 
       <div className={s.pair}>
-        <Link href="/games" className={`${s.row} ${s.violet}`}>
+        <Link href="/bible?tab=study" className={`${s.row} ${s.violet}`}>
           {card(<HelpCircle aria-hidden />, t("quiz"), quiz.games ? `${t("quizWins")}: ${quiz.wins}` : t("quizNone"))}
         </Link>
         <button type="button" className={`${s.row} ${s.blue}`} onClick={toVerses}>
