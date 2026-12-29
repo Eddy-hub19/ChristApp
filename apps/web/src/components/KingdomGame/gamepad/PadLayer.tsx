@@ -51,9 +51,11 @@ export default function PadLayer({ context, say }: { context: PadContext; say: (
     root.toggleAttribute("data-kg-keys", mode === "keys");
     root.toggleAttribute("data-kg-console", tty);
     root.toggleAttribute("data-kg-touchless", (pad || tty) && prefs.hideTouch);
-    root.toggleAttribute("data-kg-tv", prefs.tv);
+    // отступы и крупный вид TV нужны только за телевизором: с мышью и клавиатурой кнопки остаются у краёв
+    const tv = prefs.tv && pad;
+    root.toggleAttribute("data-kg-tv", tv);
     // телевизор и так смотрят издалека: к выбранному масштабу добавляется ещё немного
-    const scale = prefs.uiScale * (prefs.tv ? 1.15 : 1);
+    const scale = prefs.uiScale * (tv ? 1.15 : 1);
     root.toggleAttribute("data-kg-ui", scale !== 1);
     root.style.setProperty("--kg-ui", String(scale));
     if (mode === "touch") {
