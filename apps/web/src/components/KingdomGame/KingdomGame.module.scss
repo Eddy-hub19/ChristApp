@@ -2853,7 +2853,7 @@ $grass: #5fae4b;
   .input { background: #ffffff0d; border-color: #ffffff1f; color: #f4f1ea; }
   .input::placeholder { color: #f4f1ea80; }
   .secondary { --kg-bg: #ffffff0f; --kg-bd: #ffffff1f; }
-  .primary { --kg-bg: #6b522ccc; --kg-bd: #f0c878; }
+  .primary { --kg-bg: linear-gradient(180deg, #f2f4f8 0%, #cbd2dd 55%, #aab3c1 100%); --kg-bd: #f4f6fa; color: #171b24; }
 }
 
 /* маленькая карта слева от правой колонки кнопок - только на компьютере */
