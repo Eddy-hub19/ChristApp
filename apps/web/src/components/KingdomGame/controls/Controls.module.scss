@@ -1,7 +1,9 @@
 $line: rgba(255, 255, 255, 0.18);
 $gold: #ffd36a;
 
-kbd {
+.prompt kbd,
+.slot kbd,
+.guide kbd {
   display: inline-block;
   min-width: 20px;
   padding: 2px 6px;
