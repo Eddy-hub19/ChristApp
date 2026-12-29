@@ -50,12 +50,17 @@ describe("озвучка вступления", () => {
     expect(FakeAudio.last.paused).toBe(true);
   });
 
-  it("молчит для языков и кадров без записи", () => {
-    const speaking = vi.fn();
+  it("берёт запись на языке приложения", () => {
     const narrator = createNarrator();
-    narrator.play("sail", "en", speaking);
-    narrator.play("sail", "ua", speaking);
-    narrator.play("elder", "ru", speaking);
+    for (const [lang, file] of [["ru", "intro_02_ru.mp3"], ["ua", "intro_02_uk.mp3"], ["en", "intro_02_en.mp3"]] as const) {
+      narrator.play("land", lang, vi.fn());
+      expect(FakeAudio.last.src).toContain(file);
+    }
+  });
+
+  it("молчит для кадров без записи", () => {
+    const speaking = vi.fn();
+    createNarrator().play("elder", "ru", speaking);
     expect(speaking).not.toHaveBeenCalled();
   });
 

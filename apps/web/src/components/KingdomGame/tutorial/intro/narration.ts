@@ -1,6 +1,6 @@
 /**
- * Голос рассказчика во вступлении. Чтобы озвучить кадр на другом языке, положите запись в
- * public/kingdom/audio/voice/intro и впишите её в NARRATION.
+ * Голос во вступлении. Чтобы озвучить кадр (в том числе реплики Старого Варнавы), положите запись в
+ * public/kingdom/audio/voice/intro и впишите её в NARRATION под идентификатором кадра и языком.
  */
 import { soundOn } from "../../kingdomSound";
 import type { Lang } from "../types";
@@ -9,8 +9,8 @@ import type { BeatId } from "./script";
 const DIR = "/kingdom/audio/voice/intro/";
 
 export const NARRATION: Partial<Record<BeatId, Partial<Record<Lang, string>>>> = {
-  sail: { ru: `${DIR}intro_01_ru.mp3` },
-  land: { ru: `${DIR}intro_02_ru.mp3` },
+  sail: { ru: `${DIR}intro_01_ru.mp3`, ua: `${DIR}intro_01_uk.mp3`, en: `${DIR}intro_01_en.mp3` },
+  land: { ru: `${DIR}intro_02_ru.mp3`, ua: `${DIR}intro_02_uk.mp3`, en: `${DIR}intro_02_en.mp3` },
 };
 
 /** Сколько ждать звука, который не идёт (сеть, формат, система), прежде чем листать без него, мс. */

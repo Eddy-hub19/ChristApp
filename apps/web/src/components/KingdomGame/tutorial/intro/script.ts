@@ -18,8 +18,8 @@ export interface Beat {
 
 /** Вводный ролик: приплытие, знакомство с дедом, управление. Дальше - «Глава 0» на деле. */
 export const BEATS: readonly Beat[] = [
-  { id: "sail", ms: 6000, elder: false, text: L("Далеко за морем маленькие овечки искали новый дом…", "Далеко за морем маленькі овечки шукали новий дім…", "Far across the sea, little sheep were looking for a new home…") },
-  { id: "land", ms: 4500, elder: false, text: L("И вот однажды на горизонте показался остров, которому суждено было стать их новым домом.", "І ось одного разу на обрії з'явився острів, якому судилося стати їхнім новим домом.", "And then one day an island appeared on the horizon, destined to become their new home.") },
+  { id: "sail", ms: 6000, elder: false, text: L("Далеко за морем маленькие овечки искали новый дом…", "Далеко за морем… маленькі овечки шукали новий дім…", "Far across the sea… a little flock of sheep was searching for a new home…") },
+  { id: "land", ms: 4500, elder: false, text: L("И вот однажды на горизонте показался остров, которому суждено было стать их новым домом.", "І ось одного дня на обрії з’явився острів, якому судилося стати їхнім новим домом.", "Then, one day, an island appeared on the horizon… an island that was destined to become their new home.") },
   { id: "elder", ms: 6000, elder: true, text: L("Ме-е! Добро пожаловать, малыши. Я покажу, как здесь жить.", "Ме-е! Ласкаво просимо, малята. Я покажу, як тут жити.", "Baa! Welcome, little ones. I will show you how to live here.") },
   {
     id: "move", ms: 7000, elder: true,
