@@ -2872,6 +2872,8 @@ $grass: #5fae4b;
     right: calc(100% + 10px);
     width: 220px;
     height: 160px;
+    // общее правило сайта ограничивает canvas шириной родителя, а родитель здесь - узкая колонка кнопок
+    max-width: none;
     box-sizing: border-box;
     border: 1.5px solid #ffffff45;
     border-radius: 14px;
