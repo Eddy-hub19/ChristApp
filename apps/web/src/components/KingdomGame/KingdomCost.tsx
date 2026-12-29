@@ -1,6 +1,6 @@
 "use client";
 
-import styles from "./KingdomGame.module.scss";
+import styles from "./KingdomPanel.module.scss";
 
 /** Цена с тем, что есть: всего из нужного и разбивка «рюкзак · склад». Используется всеми панелями построек. */
 export default function CostChips({ costs, emoji, bag, store, name }: {

@@ -6486,7 +6486,7 @@
       "level": "Level {n}",
       "upgrade": "Upgrade",
       "upgradeTo": "Upgrade to level {n}",
-      "fromStorage": "Paid from the shared storage",
+      "fromStorage": "Your backpack first, the rest from storage",
       "maxLevel": "Max",
       "stock": "Ready to collect: {n}",
       "sawmillInfo": "Makes wood",
