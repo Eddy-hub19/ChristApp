@@ -114,7 +114,7 @@ describe('кузница: лук, стрелы, щит', () => {
     expect(r.swing('a')).toBe('noammo');
   });
 
-  it('птицы летят мимо игрока, сбитая из лука возвращает стрелы', () => {
+  it('птицы летят мимо игрока, сбитая из лука роняет перья, их подбирают', () => {
     const r = setup('solo', 5);
     const p = r.players[0];
     p.gear = GEAR_BOW;
@@ -128,6 +128,13 @@ describe('кузница: лук, стрелы, щит', () => {
     expect(r.swing('a')).toBe('ok');
     run(r, 500);
     expect(r.birds.list.some((b) => b.id === 99)).toBe(false);
+    expect(p.arrows).toBe(2);
+    const [drop] = r.birds.drops;
+    run(r, BIRDS.fallMs);
+    expect(r.birds.drops).toHaveLength(1);
+    put(r, 'a', drop.x, drop.y);
+    run(r, 200);
+    expect(r.birds.drops).toHaveLength(0);
     expect(p.arrows).toBe(2 + BIRDS.arrows);
   });
 

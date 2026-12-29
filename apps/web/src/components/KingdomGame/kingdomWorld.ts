@@ -1,5 +1,5 @@
 import { isleGoal } from "./kingdomIsleGoal";
-import { BIRD_FALL_MS, BIRD_LIFE_MS, type BirdView } from "./kingdomBirds";
+import { BIRD_FALL_MS, BIRD_LIFE_MS, FEATHER_LIFE_MS, FEATHER_PICK_MS, type BirdView, type FeatherView } from "./kingdomBirds";
 import { STORM_REACH, STORM_SPOTS } from "./kingdomStorm";
 import { type WeatherRow } from "./kingdomWeather";
 import { MS } from "./campaign/block2";
@@ -1006,6 +1006,7 @@ export class KingdomWorld {
   boat: BoatView = this.noBoat();
   arrows = new Map<number, ArrowView>();
   birds = new Map<number, BirdView>();
+  feathers = new Map<number, FeatherView>();
   /** Автодобыча: сервер подтверждает через строку игрока; локальное значение главнее секунду после переключения. */
   autoAt = -1e9;
   cart?: CartView;
@@ -3320,16 +3321,24 @@ export class KingdomWorld {
         this.onNote?.({ kind: "rod" });
         break;
       case "Pt":
-        this.birds.set(e[1] as number, { id: e[1] as number, x: e[2] as number, y: e[3] as number, vx: e[4] as number, vy: e[5] as number, born: now, hitAt: 0, mine: false });
+        this.birds.set(e[1] as number, { id: e[1] as number, x: e[2] as number, y: e[3] as number, vx: e[4] as number, vy: e[5] as number, born: now, hitAt: 0 });
         break;
       case "Px": {
+        const id = e[2] as number;
+        const b = this.birds.get(id);
+        if (b) b.hitAt = now;
+        this.feathers.set(id, { id, x: e[3] as number, y: e[4] as number, born: now, pickedAt: 0, mine: false });
+        break;
+      }
+      case "Pp": {
         const slot = e[1] as number;
         const p = this.players[slot];
-        if (p) p.arrows = e[5] as number;
-        const b = this.birds.get(e[2] as number);
-        if (!b) break;
-        b.hitAt = now;
-        b.mine = slot === this.you;
+        if (p) p.arrows = e[3] as number;
+        const f = this.feathers.get(e[2] as number);
+        if (!f) break;
+        f.pickedAt = now;
+        f.mine = slot === this.you;
+        if (f.mine) this.onSfx?.("fruit");
         break;
       }
       case "Sa": {
@@ -4413,6 +4422,7 @@ export class KingdomWorld {
     }
     this.pickBoat();
     for (const [id, b] of this.birds) if (b.hitAt ? now - b.hitAt > BIRD_FALL_MS : now - b.born > BIRD_LIFE_MS) this.birds.delete(id);
+    for (const [id, f] of this.feathers) if (f.pickedAt ? now - f.pickedAt > FEATHER_PICK_MS : now - f.born > FEATHER_LIFE_MS) this.feathers.delete(id);
     for (const [id, a] of this.arrows) if (a.endAt && now - a.endAt > (a.endKind === 2 ? 2400 : 220)) this.arrows.delete(id);
     let wj = 0;
     for (let i = 0; i < this.wake.length; i++) if (now - this.wake[i].born < 1800) this.wake[wj++] = this.wake[i];

@@ -1,5 +1,5 @@
 import { ShipCamera } from "./kingdomShipCamera";
-import { birdPos, drawBird } from "./kingdomBirds";
+import { birdPos, drawBird, drawFeathers } from "./kingdomBirds";
 import { ACT, MUSIC, SWING, SWING_SIT, dancePose, drawCarpet, drawInstrument, drawSwing, drawWear, swingOffset } from "./kingdomFun";
 import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
@@ -2123,6 +2123,11 @@ export class KingdomRenderer {
   }
 
   private birdsPass(world: KingdomWorld, now: number) {
+    for (const f of world.feathers.values()) {
+      const { X, Y } = this.scr(f.x, f.y);
+      if (X < -40 || X > this.W + 40 || Y < -40 || Y > this.H + 60) continue;
+      drawFeathers(this.ctx, f, X, Y, this.zoom, now);
+    }
     for (const b of world.birds.values()) {
       const at = birdPos(b, now);
       const { X, Y } = this.scr(at.x, at.y);

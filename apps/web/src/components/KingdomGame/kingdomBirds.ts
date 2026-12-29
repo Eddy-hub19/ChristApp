@@ -6,10 +6,22 @@ export interface BirdView {
   vx: number;
   vy: number;
   born: number;
-  /** Сбита: когда и где; `mine` - своей стрелой. */
+  /** Когда сбита. */
   hitAt: number;
+}
+
+/** Перья на земле; `pickedAt` - подобраны, `mine` - мной. */
+export interface FeatherView {
+  id: number;
+  x: number;
+  y: number;
+  born: number;
+  pickedAt: number;
   mine: boolean;
 }
+
+export const FEATHER_LIFE_MS = 40_000;
+export const FEATHER_PICK_MS = 800;
 
 export const BIRD_LIFE_MS = 17_000;
 export const BIRD_FALL_MS = 900;
@@ -87,17 +99,50 @@ export function drawBird(c: CanvasRenderingContext2D, b: BirdView, X: number, Y:
   c.fill();
   wing(-flap * 14 - 1, "#5f7f9f");
   c.restore();
-  if (k && b.mine) {
+}
+
+/** Кучка перьев: появляется, когда птица долетела до земли; подобранная даёт всплывающее «+2 🏹». */
+export function drawFeathers(c: CanvasRenderingContext2D, f: FeatherView, X: number, Y: number, z: number, now: number) {
+  if (now - f.born < BIRD_FALL_MS) return;
+  if (f.pickedAt) {
+    if (!f.mine) return;
+    const k = Math.min(1, (now - f.pickedAt) / FEATHER_PICK_MS);
     c.save();
-    c.globalAlpha = 1 - k;
-    c.font = `800 ${Math.max(12, 14 * z)}px system-ui, sans-serif`;
+    c.globalAlpha = 1 - k * k;
+    c.font = `800 ${Math.max(13, 15 * z)}px system-ui, sans-serif`;
     c.textAlign = "center";
     c.lineWidth = 3;
     c.strokeStyle = "rgba(20,30,20,0.7)";
     c.fillStyle = "#ffe08a";
-    const top = Y - (HEIGHT + 14 + 26 * k) * z;
-    c.strokeText("+🏹", X, top);
-    c.fillText("+🏹", X, top);
+    c.strokeText("+2 🏹", X, Y - (36 + 28 * k) * z);
+    c.fillText("+2 🏹", X, Y - (36 + 28 * k) * z);
+    c.restore();
+    return;
+  }
+  c.save();
+  c.translate(X, Y);
+  c.scale(z, z);
+  const pulse = 1 + Math.sin(now / 280 + f.id) * 0.1;
+  c.strokeStyle = "rgba(255,224,138,0.8)";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.ellipse(0, 0, 15 * pulse, 7 * pulse, 0, 0, Math.PI * 2);
+  c.stroke();
+  for (const [dx, dy, a, color] of [[-5, -2, -0.5, "#7fa3c4"], [5, 0, 0.7, "#f4efe2"], [0, -5, -1.3, "#5f7f9f"]] as const) {
+    c.save();
+    c.translate(dx, dy);
+    c.rotate(a);
+    c.fillStyle = color;
+    c.beginPath();
+    c.ellipse(0, 0, 8, 2.8, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = "rgba(40,50,60,0.7)";
+    c.lineWidth = 0.8;
+    c.beginPath();
+    c.moveTo(-9, 0);
+    c.lineTo(7, 0);
+    c.stroke();
     c.restore();
   }
+  c.restore();
 }

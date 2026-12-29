@@ -2305,6 +2305,7 @@ export class KingdomRoom {
     this.stepBoats(dt);
     for (const b of this.birds.step(T, this.players.filter((p) => p.online))) this.emit('Pt', b.id, b.x, b.y, b.vx, b.vy);
     this.stepArrows(dt, T);
+    this.stepFeathers(T);
     this.stepFishing(T);
     this.stepFoxes(dt, T);
     this.stepInterior(dt, T);
@@ -4206,14 +4207,28 @@ export class KingdomRoom {
     this.arrows = keep;
   }
 
-  /** Сбитая птица: перья идут на оперение, стрелку возвращаются стрелы. */
+  /** Сбитая птица роняет перья: они падают там же и ждут на земле. */
   private hitBird(b: Bird, owner: number, T: number) {
     const at = birdAt(b, T);
+    const x = Math.round(at.x);
+    const y = Math.round(at.y);
     this.birds.remove(b.id);
-    const p = this.players[owner];
-    if (p) p.arrows = Math.min(BOW.quiverMax, p.arrows + BIRDS.arrows);
-    this.dirty = this.posDirty = true;
-    this.emit('Px', owner, b.id, Math.round(at.x), Math.round(at.y), p?.arrows ?? 0);
+    this.birds.drops.push({ id: b.id, x, y, born: T });
+    this.emit('Px', owner, b.id, x, y);
+  }
+
+  /** Перья подбирает тот, кто подошёл; с полным колчаном они остаются лежать. */
+  private stepFeathers(T: number) {
+    if (!this.birds.drops.length) return;
+    this.birds.drops = this.birds.drops.filter((d) => {
+      if (T - d.born < BIRDS.fallMs) return true;
+      const p = this.players.find((q) => q.online && !q.deadUntil && !q.flyUntil && q.arrows < BOW.quiverMax && Math.hypot(q.x - d.x, q.y - d.y) <= BIRDS.pickRadius);
+      if (!p) return true;
+      p.arrows = Math.min(BOW.quiverMax, p.arrows + BIRDS.arrows);
+      this.dirty = this.posDirty = true;
+      this.emit('Pp', this.slotIndex(p), d.id, p.arrows);
+      return false;
+    });
   }
 
   /**

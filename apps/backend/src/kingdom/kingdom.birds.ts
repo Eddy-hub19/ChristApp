@@ -12,9 +12,20 @@ export const BIRDS = {
   from: 650,
   speed: 80,
   radius: 16,
-  /** Сколько стрел возвращает добыча (перья на оперение). */
+  /** Сколько стрел дают подобранные перья (идут на оперение). */
   arrows: 2,
+  /** Перья на земле: сколько падают, с какого расстояния подбираются и сколько лежат, мс. */
+  fallMs: 900,
+  pickRadius: 40,
+  dropMs: 40_000,
 } as const;
+
+export interface Feathers {
+  id: number;
+  x: number;
+  y: number;
+  born: number;
+}
 
 export interface Bird {
   id: number;
@@ -35,12 +46,15 @@ export const birdAt = (b: Bird, T: number) => ({ x: b.x + (b.vx * (T - b.born)) 
 
 export class Flocks {
   list: Bird[] = [];
+  /** Перья сбитых птиц, ждут, пока их подберут. */
+  drops: Feathers[] = [];
   private nextId = 1;
   private nextAt = 0;
 
   /** Пора ли новой стае: возвращает появившихся птиц (1-3) рядом с одним из игроков. */
   step(T: number, players: readonly { x: number; y: number }[]): Bird[] {
     this.list = this.list.filter((b) => T - b.born < BIRDS.lifeMs);
+    this.drops = this.drops.filter((d) => T - d.born < BIRDS.dropMs);
     if (!players.length) {
       this.nextAt = 0;
       return [];
