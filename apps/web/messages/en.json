@@ -3398,6 +3398,11 @@
     "last": "{book} {chapter}"
   },
   "profileStats": {
+    "notes": "Notes",
+    "notesHint": "Your notes on verses",
+    "kingdoms": "Kingdoms",
+    "chapter": "Chapter",
+    "playTime": "Played",
     "quizNone": "Not played yet",
     "banners": "Games and cinema",
     "bannerKingdom": "Sheep Kingdom",
@@ -4091,6 +4096,8 @@
       "alphaDown": "The alpha wolf is defeated!",
       "grabStopped": "Abduction stopped!",
       "rod": "The rod is ready!",
+      "eagle": "An eagle from the mountain! Drive it off with an arrow, or a sword as it dives",
+      "eagleGrab": "The eagle is carrying off a lamb! Shoot before it escapes",
       "boatBuilt": "The boat is built at the dock",
       "boardedPilot": "You are at the helm: steer with the joystick",
       "boardedPassenger": "You are a passenger: fish and look around",

@@ -1318,26 +1318,9 @@ html[data-theme="dark"] .profile {
   .userInfo .streakUnder { margin-top: -12px; z-index: 1; }
   .userInfo .streakUnder p { right: auto; left: 0; }
   .userInfo .info { align-items: flex-start; text-align: left; padding-right: 0; }
-  .userInfo .username { font-size: 26px; line-height: 1.15; padding-right: 52px; }
-  .userInfo .userHandle { padding-right: 52px; }
+  .userInfo .username { font-size: 26px; line-height: 1.15; }
   .userInfo .userHandle { font-size: 15px; }
   .userInfo .userBio { font-size: 15px; }
-
-  /* Карандаш в углу, чтобы не отнимать ширину у плашки и описания. */
-  .editBtn {
-    position: absolute;
-    top: 6px;
-    right: 0;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border: 1px solid var(--line-soft);
-    border-radius: 14px;
-    background: var(--surface-elevated);
-    color: var(--foreground);
-    cursor: pointer;
-  }
 
   .onlinePill {
     align-self: flex-start;

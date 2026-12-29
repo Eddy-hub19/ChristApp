@@ -21,6 +21,7 @@ import { PUBLIC_USER_PROFILE_SELECT } from '../common/public-user';
 import { FriendsService } from '../friends/friends.service';
 import { adminCan } from '../admin/access/role-registry';
 import { buildProfileStats, parseBibleProgress } from './profile-stats';
+import { totalPlayOf, type PlayFields } from '../kingdom/kingdom.playtime';
 import {
   applyVisit,
   effectiveStreak,
@@ -254,7 +255,12 @@ export class UsersService {
       select: { verseStart: true, verseEnd: true },
     });
     const memorized = learned.reduce((n, r) => n + (r.verseEnd - r.verseStart + 1), 0);
-    return buildProfileStats(row, streak, row._count.savedVerses, friends, memorized);
+    const rooms = await this.prisma.kingdomRoom.findMany({
+      where: { OR: [{ ownerId: id }, { guestId: id }] },
+      select: { chapter: true, state: true },
+    });
+    const kingdoms = rooms.map((r) => ({ chapter: r.chapter, playMs: r.state ? totalPlayOf(r.state as PlayFields) : 0 }));
+    return buildProfileStats(row, streak, row._count.savedVerses, friends, memorized, kingdoms);
   }
 
   /** Клиент присылает свой прогресс чтения: число глав только растёт, последнее место перезаписывается. */

@@ -1,5 +1,5 @@
 import { ShipCamera } from "./kingdomShipCamera";
-import { birdPos, drawBird } from "./kingdomBirds";
+import { birdPos, drawBird, drawEagle, drawFeathers, eaglePos } from "./kingdomBirds";
 import { ACT, MUSIC, SWING, SWING_SIT, dancePose, drawCarpet, drawInstrument, drawSwing, drawWear, swingOffset } from "./kingdomFun";
 import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
@@ -2123,12 +2123,22 @@ export class KingdomRenderer {
   }
 
   private birdsPass(world: KingdomWorld, now: number) {
+    for (const f of world.feathers.values()) {
+      const { X, Y } = this.scr(f.x, f.y);
+      if (X < -40 || X > this.W + 40 || Y < -40 || Y > this.H + 60) continue;
+      drawFeathers(this.ctx, f, X, Y, this.zoom, now);
+    }
     for (const b of world.birds.values()) {
       const at = birdPos(b, now);
       const { X, Y } = this.scr(at.x, at.y);
       if (X < -60 || X > this.W + 60 || Y < -60 || Y > this.H + 90) continue;
       drawBird(this.ctx, b, X, Y, b.vx - b.vy >= 0 ? 1 : -1, this.zoom, now);
     }
+    const e = world.eagle;
+    if (!e) return;
+    const at = eaglePos(e, now);
+    const { X, Y } = this.scr(at.x, at.y);
+    if (X > -90 && X < this.W + 90 && Y > -60 && Y < this.H + 130) drawEagle(this.ctx, e, X, Y, e.vx - e.vy >= 0 ? 1 : -1, this.zoom, now);
   }
 
   /** Снаряжение в руках: меч или лук (по выбору) и щит; щит поднят - перед овечкой (если взгляд «от камеры» - за ней). */

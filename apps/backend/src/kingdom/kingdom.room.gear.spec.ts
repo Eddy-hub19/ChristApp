@@ -1,5 +1,6 @@
 import { ARROW_CODE, BOAT_BERTHS, BOATS, BOW, DOCK_SITE, FOX_BERTHS, FOX_ISLE, KINGDOM, SHIELD, SITES, GEAR_BOW, GEAR_SHIELD } from './kingdom.config';
-import { BIRDS } from './kingdom.birds';
+import { BIRDS, EAGLE, EAGLE_CARRY, EAGLE_LEAVE } from './kingdom.birds';
+import { RES_OK, RES_TAKEN } from './kingdom.room';
 import { boatObstacles, boatPositionClear } from './kingdom.map';
 import { KingdomRoom } from './kingdom.room';
 
@@ -114,7 +115,7 @@ describe('кузница: лук, стрелы, щит', () => {
     expect(r.swing('a')).toBe('noammo');
   });
 
-  it('птицы летят мимо игрока, сбитая из лука возвращает стрелы', () => {
+  it('птицы летят мимо игрока, сбитая из лука роняет перья, их подбирают', () => {
     const r = setup('solo', 5);
     const p = r.players[0];
     p.gear = GEAR_BOW;
@@ -128,7 +129,45 @@ describe('кузница: лук, стрелы, щит', () => {
     expect(r.swing('a')).toBe('ok');
     run(r, 500);
     expect(r.birds.list.some((b) => b.id === 99)).toBe(false);
+    expect(p.arrows).toBe(2);
+    const [drop] = r.birds.drops;
+    run(r, BIRDS.fallMs);
+    expect(r.birds.drops).toHaveLength(1);
+    put(r, 'a', drop.x, drop.y);
+    run(r, 200);
+    expect(r.birds.drops).toHaveLength(0);
     expect(p.arrows).toBe(2 + BIRDS.arrows);
+  });
+
+  it('орёл уносит малыша; стрела заставляет отпустить', () => {
+    const r = setup('solo', 22);
+    const room = r as any;
+    const p = r.players[0];
+    p.gear = GEAR_BOW;
+    p.arrows = 3;
+    put(r, 'a', 700, 1200);
+    r.setWeapon('a', 1);
+    for (let i = 0; i < 4; i++) r.residents.push(room.mkResident(i === 0, 0, 1e12));
+    room.syncHomes();
+    const kid = r.residents[0];
+    room.eagleAt = 1;
+    let seen = false;
+    for (let i = 0; i < 200 && !seen; i++) {
+      run(r, 100);
+      seen = r.eagle?.st === EAGLE_CARRY;
+    }
+    expect(seen).toBe(true);
+    expect(kid.st).toBe(RES_TAKEN);
+    const e = r.eagle!;
+    put(r, 'a', e.x - 150, e.y);
+    p.ang = 0;
+    p.hp = 10;
+    expect(r.swing('a')).toBe('ok');
+    run(r, 500);
+    expect(kid.st).toBe(RES_OK);
+    expect(r.eagle?.st).toBe(EAGLE_LEAVE);
+    run(r, EAGLE.leaveMs);
+    expect(r.eagle).toBeNull();
   });
 
   it('стрела не проходит сквозь здание', () => {

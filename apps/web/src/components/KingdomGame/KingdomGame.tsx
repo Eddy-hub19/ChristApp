@@ -842,6 +842,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "foxEnd") say(t("toast.foxEnd"));
       else if (n.kind === "clue") say(t(`story.clue${n.id}`));
       else if (n.kind === "rod") say(t("toast.rod"));
+      else if (n.kind === "eagle") say(t("toast.eagle"));
+      else if (n.kind === "eagleGrab") say(t("toast.eagleGrab"));
       else if (n.kind === "boatBuilt") say(t("toast.boatBuilt"));
       else if (n.kind === "boatReturn") say(t("toast.boatReturn"));
       else if (n.kind === "boarded") say(t(n.role === 1 ? "toast.boardedPilot" : "toast.boardedPassenger"));
