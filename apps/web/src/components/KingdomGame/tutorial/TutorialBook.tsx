@@ -2,13 +2,14 @@
 
 import ControlsGuide from "../controls/ControlsGuide";
 import { CATEGORIES } from "./catalog";
+import { INTRO_UI } from "./intro/script";
 import type { Lang } from "./types";
 import { UI } from "./ui";
 import type { TutorialApi } from "./useTutorial";
 import s from "./tutorial.module.scss";
 
 /** Справочник «Обучение»: только открытые уроки, по категориям. */
-export default function TutorialBook({ api, lang, onClose }: { api: TutorialApi; lang: Lang; onClose: () => void }) {
+export default function TutorialBook({ api, lang, onClose, onIntro }: { api: TutorialApi; lang: Lang; onClose: () => void; onIntro: () => void }) {
   const list = api.available();
   const { done, skipped, hints } = api.progress;
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
@@ -26,6 +27,9 @@ export default function TutorialBook({ api, lang, onClose }: { api: TutorialApi;
           <b>{hints ? UI.on[lang] : UI.off[lang]}</b>
         </button>
         <div className={s.bookList}>
+          <button type="button" className={s.item} onClick={onIntro}>
+            <span>🎬 {INTRO_UI.watch[lang]}</span>
+          </button>
           {CATEGORIES.map((c) => {
             const items = list.filter((t) => t.category === c.id);
             if (!items.length) return null;

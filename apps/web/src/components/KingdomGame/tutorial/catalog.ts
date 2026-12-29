@@ -59,6 +59,8 @@ export const INTRO: Tutorial = T(
     (f, b) => f.armed && f.swingAt > b.swingAt,
     ui("attack"),
   ), L("Достань меч ({weapon}) и взмахни им ({attack}).", "Дістань меч ({weapon}) і змахни ним ({attack}).", "Draw your sword ({weapon}) and swing it ({attack}).")),
+  info(L("Это чат: здесь можно позвать напарника и поговорить с ним.", "Це чат: тут можна покликати напарника й поговорити з ним.", "This is the chat: call your partner and talk here."), ui("chat")),
+  info(L("А здесь все уроки и вступление: загляни, если что-то забудешь.", "А тут усі уроки та вступ: зазирни, якщо щось забудеш.", "All lessons and the intro live here: come back if you forget something."), ui("help")),
   info(L("Ты готова. Королевство ждёт: начинается первая глава.", "Ти готова. Королівство чекає: починається перша глава.", "You are ready. The kingdom awaits: chapter one begins.")),
 );
 

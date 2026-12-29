@@ -62,6 +62,8 @@ describe("глава 0", () => {
     let s = E.tick(E.createEngine(EMPTY_PROGRESS), facts(), TRAIN);
     s = E.next(s, facts());
     for (const f of after) s = E.tick(s, facts(f), TRAIN);
+    s = E.next(s, facts()); // чат
+    s = E.next(s, facts()); // кнопка обучения
     expect(s.progress.step).toBe(INTRO.steps.length - 1);
     expect(s.progress.done).toEqual([]);
     s = E.next(s, facts());

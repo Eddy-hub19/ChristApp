@@ -114,6 +114,7 @@ import { ADVANCED_NEWS, ADVANCED_NEWS_KEY, ADVANCED_NEWS_TITLE, KINGDOM_NEWS, lo
 import styles from "./KingdomGame.module.scss";
 
 const KingdomExpedition = dynamic(() => import("./KingdomExpedition"), { ssr: false });
+const IntroCinematic = dynamic(() => import("./tutorial/intro/IntroCinematic"), { ssr: false });
 const TutorialBook = dynamic(() => import("./tutorial/TutorialBook"), { ssr: false });
 const TutorialTester = dynamic(() => import("./tutorial/TutorialTester"), { ssr: false });
 
@@ -684,6 +685,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const tutUi = useRef({ panel: null as number | null, bagOpen: false, shopOpen: false, mapOpen: false, expeditionOpen: false, touch: false });
   tutUi.current = { panel: panelSite, bagOpen, shopOpen, mapOpen: screen === "chapters", expeditionOpen: exOpen, touch };
   const tutBusy = useRef(false);
+  // вступительный ролик: «watched» - уже посмотрели в этот заход, «again» - открыли повторно из справочника
+  const [introFilm, setIntroFilm] = useState<"new" | "watched" | "again">("new");
   tutBusy.current = dialogQueue.length > 0 || done !== null || newBlock !== null || finale;
   /** Колонка под заданиями: сюда встаёт наставник. */
   const [feed, setFeed] = useState<HTMLDivElement | null>(null);
@@ -1172,6 +1175,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     trainingRef.current = false;
     setReplayOf(null);
     setTutBook(false);
+    setIntroFilm("new");
     reloadList();
     reloadTester();
   }, [reloadList, reloadTester]);
@@ -1200,6 +1204,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
 
   // «Глава 0» пройдена или пропущена: поляна убирается, начинается настоящая первая глава
   const introOver = tut.progress.done.includes(INTRO_ID) || tut.progress.skipped.includes(INTRO_ID);
+  const newcomer = training && introFilm === "new" && phase === "playing" && tut.loaded && !introOver && tut.progress.step === 0;
+  const film = introFilm === "again" || newcomer;
+  if (newcomer) tutBusy.current = true;
   useEffect(() => {
     if (!training || !introOver || phase !== "playing") return;
     const next = afterTraining.current ?? { mode: "solo" as const, name: "" };
@@ -2893,7 +2900,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               <span aria-hidden>🧭</span>
             </button>
           ) : null}
-          <button type="button" className={styles.hudBtn} onClick={() => setTutBook(true)} data-label={TUT.short[lang]} aria-label={TUT.book[lang]} title={TUT.book[lang]}>
+          <button type="button" data-tut="help" className={styles.hudBtn} onClick={() => setTutBook(true)} data-label={TUT.short[lang]} aria-label={TUT.book[lang]} title={TUT.book[lang]}>
             <span aria-hidden>🎓</span>
           </button>
           {training ? null : <button type="button" data-tut="book" className={styles.hudBtn} onClick={openChapters} data-label={t("hud.short.book")} aria-label={t("chapters.open")}>
@@ -2906,8 +2913,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           ) : null}
         </div>
       </div>
-      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm ? <TutorialPanel api={tut} lang={lang} into={feed} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
-      {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} /> : null}
+      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm && !film ? <TutorialPanel api={tut} lang={lang} into={feed} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
+      {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} onIntro={() => { setTutBook(false); setIntroFilm("again"); }} /> : null}
+      {film ? <IntroCinematic lang={lang} skin={skinRef.current} touch={touch} replay={!newcomer} onDone={() => setIntroFilm("watched")} /> : null}
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
       {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}
