@@ -36,6 +36,9 @@ export interface Facts {
   bagOpen: boolean;
   shopOpen: boolean;
   mapOpen: boolean;
+  chatOpen: boolean;
+  /** Открыт справочник уроков. */
+  helpOpen: boolean;
   expeditionOpen: boolean;
   /** Действия персонажа (растущие счётчики и переключатели). */
   armed: boolean;
@@ -93,6 +96,8 @@ export interface Step {
   /** Шаг засчитывается только по факту действия; без `done` это объяснение с кнопкой «Далее». */
   done?: (f: Facts, base: Facts) => boolean;
   target?: Target;
+  /** Для повтора урока в обжитом королевстве: засчитывать только новое, а не то, что уже есть. */
+  again?: { done: (f: Facts, base: Facts) => boolean; count?: (f: Facts, base: Facts) => [number, number] };
   /** Коротко: что сделать на этом шаге. */
   goal?: Text;
   /** Счётчик цели: сколько есть и сколько нужно. */

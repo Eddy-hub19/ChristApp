@@ -8,6 +8,8 @@ export interface UiFacts {
   bagOpen: boolean;
   shopOpen: boolean;
   mapOpen: boolean;
+  chatOpen: boolean;
+  helpOpen: boolean;
   expeditionOpen: boolean;
   touch: boolean;
 }

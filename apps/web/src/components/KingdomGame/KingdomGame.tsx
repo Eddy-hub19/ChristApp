@@ -685,8 +685,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const tutRef = useRef(tut);
   tutRef.current = tut;
   const [touch] = useState(() => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches);
-  const tutUi = useRef({ panel: null as number | null, bagOpen: false, shopOpen: false, mapOpen: false, expeditionOpen: false, touch: false });
-  tutUi.current = { panel: panelSite, bagOpen, shopOpen, mapOpen: screen === "chapters", expeditionOpen: exOpen, touch };
+  const tutUi = useRef({ panel: null as number | null, bagOpen: false, shopOpen: false, mapOpen: false, chatOpen: false, helpOpen: false, expeditionOpen: false, touch: false });
+  tutUi.current = { panel: panelSite, bagOpen, shopOpen, mapOpen: screen === "chapters", chatOpen, helpOpen: tutBook, expeditionOpen: exOpen, touch };
   // вступительный ролик: «new» - ждёт учебную поляну, «created» - новое королевство без неё, «again» - открыли из справочника
   const [introFilm, setIntroFilm] = useState<"new" | "watched" | "created" | "again">("new");
   const tutBusy = useRef(false);
@@ -1217,8 +1217,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const lessonBox = useRef<HTMLElement>(null);
   const lessonOn = !film && phase === "playing" && tut.view?.tutorial.id === INTRO_ID && dialogQueue.length === 0 && !done && !hud.finale;
   // разговор - шаг без действия и без кнопки интерфейса; повтор из справочника всегда разговор
-  const lessonTalk = lessonOn && (tut.view!.replay || (!tut.view!.step.done && tut.view!.step.target?.kind !== "ui"));
-  const lessonMode = lessonOn && !lessonFolded ? (lessonTalk ? "talk" : "do") : undefined;
+  const lessonTalk = lessonOn && (tut.view!.replay ? !tut.view!.waiting : !tut.view!.step.done && tut.view!.step.target?.kind !== "ui");
+  const lessonMode = lessonOn && !lessonFolded && !tutBook ? (lessonTalk ? "talk" : "do") : undefined;
   const lessonRef = useRef(lessonMode);
   useEffect(() => {
     lessonRef.current = lessonMode;
@@ -2936,7 +2936,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         </div>
       </div>
       {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm && !film && !lessonOn ? <TutorialPanel api={tut} lang={lang} into={feed} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
-      {lessonOn && !bare ? <LessonDialog api={tut} lang={lang} touch={touch} pad={padMode} talk={lessonTalk} compact={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null} low={bagOpen} folded={lessonFolded} onFold={setLessonFolded} boxRef={lessonBox} /> : null}
+      {lessonOn && !bare && !tutBook ? <LessonDialog api={tut} lang={lang} touch={touch} pad={padMode} talk={lessonTalk} compact={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null} low={bagOpen} folded={lessonFolded} onFold={setLessonFolded} boxRef={lessonBox} /> : null}
       {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} onIntro={() => { setTutBook(false); setIntroFilm("again"); }} /> : null}
       {film ? <IntroCinematic lang={lang} skin={skinRef.current} touch={touch} finish={newcomer ? "lesson" : introFilm === "created" ? "play" : "close"} onDone={() => setIntroFilm("watched")} /> : null}
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}

@@ -7,7 +7,7 @@ import { mentorSpot } from "./draw";
 
 const facts = (o: Partial<Facts> = {}): Facts => ({
   chapter: 1, coop: false, partner: false, touch: false, x: 0, y: 0, hp: 10, bag: {}, carried: 0, cap: 12, stored: 0,
-  built: new Set(), levels: {}, panel: null, bagOpen: false, shopOpen: false, mapOpen: false, expeditionOpen: false,
+  built: new Set(), levels: {}, panel: null, bagOpen: false, shopOpen: false, mapOpen: false, chatOpen: false, helpOpen: false, expeditionOpen: false,
   armed: false, swingAt: -1e9, weapon: 0, guard: false, hasGear: false, wings: false, flying: false, parrot: false, hasBell: false,
   bellCd: 0, emoteAt: 0, chatMine: 0, chestNear: false, chestCarried: 0, inBoat: false, boatBuilt: false, rod: false, stats: {}, tools: 0,
   camps: 0, campCanBuild: false, residents: 0, taken: 0, guards: 0, wolves: 0, wolfKinds: new Set(), boss: false, siege: false, zone: -1,
@@ -47,6 +47,27 @@ describe("глава 0", () => {
     expect(s.progress.step).toBe(2);
   });
 
+  it("повтор из справочника тоже идёт за действиями, а уже построенное не требует строить", () => {
+    let s = E.replay(E.createEngine({ ...EMPTY_PROGRESS, done: [INTRO_ID] }), INTRO_ID);
+    const old = facts({ built: new Set([0, 1]), bag: { w: 9 } });
+    s = E.next(E.tick(s, old, PLAY), old); // приветствие
+    s = E.tick(s, old, PLAY);
+    expect(E.viewOf(s)!.waiting).toBe(true);
+    s = E.tick(s, { ...old, x: 200 }, PLAY);
+    expect(E.viewOf(s)!.index).toBe(2);
+    // дерево уже в рюкзаке: считается только добытое заново
+    s = E.tick(E.tick(s, old, PLAY), old, PLAY);
+    expect(E.viewOf(s)!.index).toBe(2);
+    s = E.tick(s, { ...old, stats: { w: 5 } }, PLAY);
+    expect(E.viewOf(s)!.index).toBe(3);
+    // дом уже стоит: объяснение с «Далее»
+    const house = INTRO.steps.findIndex((q) => q.target?.kind === "site");
+    for (let i = 3; i < house; i++) s = E.next(s, old);
+    s = E.tick(s, old, PLAY);
+    expect(E.viewOf(s)).toMatchObject({ index: house, waiting: false });
+    expect(s.progress.done).toEqual([INTRO_ID]);
+  });
+
   it("проходится целиком только по фактам действий", () => {
     const after: Partial<Facts>[] = [
       { x: 200 },
@@ -62,8 +83,10 @@ describe("глава 0", () => {
     let s = E.tick(E.createEngine(EMPTY_PROGRESS), facts(), TRAIN);
     s = E.next(s, facts());
     for (const f of after) s = E.tick(s, facts(f), TRAIN);
-    s = E.next(s, facts()); // чат
-    s = E.next(s, facts()); // кнопка обучения
+    const last = after.at(-1)!;
+    s = E.next(s, facts(last)); // чат кнопкой не проходится
+    s = E.tick(s, facts({ ...last, chatOpen: true }), TRAIN);
+    s = E.tick(s, facts({ ...last, helpOpen: true }), TRAIN);
     expect(s.progress.step).toBe(INTRO.steps.length - 1);
     expect(s.progress.done).toEqual([]);
     s = E.next(s, facts());

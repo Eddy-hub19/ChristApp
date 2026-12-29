@@ -70,7 +70,14 @@ export default function TutorialPanel({ api, lang, touch, top, pad = false, into
                 </button>
               ) : null}
               {v.waiting ? (
-                <span className={s.wait}>{UI.doIt[lang]}</span>
+                <>
+                  <span className={s.wait}>{UI.doIt[lang]}</span>
+                  {v.replay ? (
+                    <button type="button" className={s.link} onClick={() => api.next()}>
+                      {UI.skipStep[lang]}
+                    </button>
+                  ) : null}
+                </>
               ) : (
                 <button type="button" data-key-next className={s.primary} onClick={() => api.next()}>
                   {finale ? UI.toChapter1[lang] : v.last ? UI.ok[lang] : UI.next[lang]}
@@ -82,7 +89,7 @@ export default function TutorialPanel({ api, lang, touch, top, pad = false, into
       );
   return (
     <>
-      {api.rect && !v.replay ? (
+      {api.rect && (!v.replay || v.waiting) ? (
         <div className={s.ring} style={{ left: api.rect.x - 5, top: api.rect.y - 5, width: api.rect.w + 10, height: api.rect.h + 10 }} aria-hidden>
           <span className={api.rect.y < 70 ? s.arrowBelow : s.arrow} />
         </div>

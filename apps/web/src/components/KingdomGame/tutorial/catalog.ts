@@ -31,13 +31,13 @@ export const INTRO: Tutorial = T(
     L("Подойди к дереву и добудь 5 дерева. Оно само попадёт в рюкзак.", "Підійди до дерева й здобудь 5 дерева. Воно саме потрапить у рюкзак.", "Walk to a tree and gather 5 wood. It goes into your backpack by itself."),
     (f, b) => gathered(f, b, "w") >= 5 || bag(f, "w") >= 5 || has(f, 0),
     { kind: "node", node: "tree" },
-    { goal: L("Добыть дерево", "Здобути дерево", "Gather wood"), count: (f, b) => [Math.min(5, Math.max(gathered(f, b, "w"), bag(f, "w"))), 5] },
+    { goal: L("Добыть дерево", "Здобути дерево", "Gather wood"), again: { done: (f, b) => gathered(f, b, "w") >= 5, count: (f, b) => [Math.min(5, gathered(f, b, "w")), 5] }, count: (f, b) => [Math.min(5, Math.max(gathered(f, b, "w"), bag(f, "w"))), 5] },
   ),
   act(
     L("Теперь камень: добудь 3 камня у валуна. Если рядом стройка, ресурсы сами уйдут в неё.", "Тепер камінь: здобудь 3 камені біля брили. Якщо поруч будова, ресурси самі підуть у неї.", "Now stone: gather 3 stones from a rock. If a building plot is near, resources go into it."),
     (f, b) => gathered(f, b, "s") >= 3 || bag(f, "s") >= 3 || has(f, 1),
     { kind: "node", node: "rock" },
-    { goal: L("Добыть камень", "Здобути камінь", "Gather stone"), count: (f, b) => [Math.min(3, Math.max(gathered(f, b, "s"), bag(f, "s"))), 3] },
+    { goal: L("Добыть камень", "Здобути камінь", "Gather stone"), again: { done: (f, b) => gathered(f, b, "s") >= 3, count: (f, b) => [Math.min(3, gathered(f, b, "s")), 3] }, count: (f, b) => [Math.min(3, Math.max(gathered(f, b, "s"), bag(f, "s"))), 3] },
   ),
   act(L("Открой рюкзак и посмотри, что собрано.", "Відкрий рюкзак і подивися, що зібрано.", "Open your backpack and see what you have."), (f) => f.bagOpen, ui("bag"), { goal: L("Открыть рюкзак", "Відкрити рюкзак", "Open the backpack") }),
   act(
@@ -65,8 +65,8 @@ export const INTRO: Tutorial = T(
     ui("attack"),
     { goal: L("Достать меч и взмахнуть", "Дістати меч і змахнути", "Draw the sword and swing") },
   ), L("Достань меч ({weapon}) и взмахни им ({attack}).", "Дістань меч ({weapon}) і змахни ним ({attack}).", "Draw your sword ({weapon}) and swing it ({attack}).")),
-  info(L("Это чат: здесь можно позвать напарника и поговорить с ним.", "Це чат: тут можна покликати напарника й поговорити з ним.", "This is the chat: call your partner and talk here."), ui("chat")),
-  info(L("А здесь все уроки и вступление: загляни, если что-то забудешь.", "А тут усі уроки та вступ: зазирни, якщо щось забудеш.", "All lessons and the intro live here: come back if you forget something."), ui("help")),
+  act(L("Это чат: здесь можно позвать напарника и поговорить с ним. Открой его.", "Це чат: тут можна покликати напарника й поговорити з ним. Відкрий його.", "This is the chat: call your partner and talk here. Open it."), (f) => f.chatOpen, ui("chat"), { goal: L("Открыть чат", "Відкрити чат", "Open the chat") }),
+  act(L("А здесь все уроки и вступление. Открой и загляни.", "А тут усі уроки та вступ. Відкрий і зазирни.", "All lessons and the intro live here. Open it and take a look."), (f) => f.helpOpen, ui("help"), { goal: L("Открыть справочник", "Відкрити довідник", "Open the guide") }),
   info(L("Ты готова. Королевство ждёт: начинается первая глава.", "Ти готова. Королівство чекає: починається перша глава.", "You are ready. The kingdom awaits: chapter one begins.")),
 );
 

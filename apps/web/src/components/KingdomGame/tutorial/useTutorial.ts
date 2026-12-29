@@ -100,9 +100,10 @@ export function useTutorial(persist: boolean, lang: Lang, sites: readonly Point[
       }
       commit(E.tick(engine.current, f, { ...o, tester: !persistRef.current }));
       const v = E.viewOf(engine.current);
-      const target = v && !v.replay ? v.step.target : undefined;
-      const base = engine.current.base;
-      const c = v && base && !v.replay && v.waiting ? v.step.count?.(f, base) : undefined;
+      const target = v && (!v.replay || v.waiting) ? v.step.target : undefined;
+      const base = v?.replay ? engine.current.replay?.base : engine.current.base;
+      const count = v?.replay ? v.step.again?.count : v?.step.count;
+      const c = v && base && v.waiting ? count?.(f, base) : undefined;
       setCount(c ? `${c[0]}/${c[1]}` : "");
       let r: Rect | null = null;
       if (v && !o.busy) {

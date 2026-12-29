@@ -74,7 +74,7 @@ export default function LessonDialog({ api, lang, touch, pad, talk, compact, low
 
   return (
     <>
-      {api.rect && !v.replay ? (
+      {api.rect && (!v.replay || v.waiting) ? (
         <div className={s.ring} style={{ left: api.rect.x - 6, top: api.rect.y - 6, width: api.rect.w + 12, height: api.rect.h + 12 }} aria-hidden>
           {/* у кнопок боковых колонок стрелка подходит сбоку и не закрывает соседнюю кнопку */}
           <span className={api.rect.x > window.innerWidth - 130 ? s.arrowSide : api.rect.y < 90 ? s.arrowBelow : s.arrow} />
@@ -133,7 +133,14 @@ export default function LessonDialog({ api, lang, touch, pad, talk, compact, low
                 </button>
               ) : null}
               {v.waiting ? (
-                <span className={s.wait}>{UI.doIt[lang]}</span>
+                <>
+                  <span className={s.wait}>{UI.doIt[lang]}</span>
+                  {v.replay ? (
+                    <button type="button" className={s.link} onClick={() => api.next()}>
+                      {UI.skipStep[lang]}
+                    </button>
+                  ) : null}
+                </>
               ) : (
                 <button type="button" data-key-next className={s.primary} onClick={() => api.next()}>
                   {!v.replay && v.last ? UI.toChapter1[lang] : v.last ? UI.ok[lang] : UI.next[lang]}
