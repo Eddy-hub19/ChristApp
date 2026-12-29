@@ -139,7 +139,8 @@ export function adminOverviewQueryOptions(enabled: boolean) {
   };
 }
 
-export type AdminTaskStatus = "ok" | "error" | "overdue" | "pending";
+export type AdminTaskStatus = "ok" | "error" | "overdue" | "pending" | "running" | "stopped" | "unavailable";
+export type AdminTaskRun = { at: string; durationMs: number; ok: boolean; error: string | null; trigger: "schedule" | "startup" | "manual" };
 export type AdminTask = {
   id: string;
   intervalMs: number;
@@ -149,6 +150,12 @@ export type AdminTask = {
   lastError: string | null;
   lastErrorAt: string | null;
   failures: number;
+  lastSuccessAt: string | null;
+  runs: number;
+  successes: number;
+  manual: boolean;
+  unavailable: string | null;
+  history: AdminTaskRun[];
   status: AdminTaskStatus;
 };
 

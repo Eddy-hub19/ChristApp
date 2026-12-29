@@ -62,7 +62,7 @@ const fail = (Ex: typeof BadRequestException, code: string, extra = {}) => new E
 export class FlockQuestsService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(FlockQuestsService.name);
   private readonly cache = new Map<string, Promise<UserQuests>>();
-  private timer: NodeJS.Timeout | null = null;
+  private stopFlush: (() => void) | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -70,12 +70,11 @@ export class FlockQuestsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    this.timer = setInterval(backgroundTasks.track('flock-quests', Q.flushMs, () => this.flushAll()), Q.flushMs);
-    this.timer.unref?.();
+    this.stopFlush = backgroundTasks.schedule('flock-quests', Q.flushMs, () => this.flushAll(), { manual: true });
   }
 
   async onModuleDestroy() {
-    if (this.timer) clearInterval(this.timer);
+    this.stopFlush?.();
     await this.flushAll();
   }
 
@@ -201,6 +200,7 @@ export class FlockQuestsService implements OnModuleInit, OnModuleDestroy {
       } catch (e) {
         row.dirty = true;
         this.log.error(`quests flush: ${String(e)}`);
+        backgroundTasks.fail('flock-quests', e);
       }
     }
   }

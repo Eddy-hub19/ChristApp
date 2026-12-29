@@ -57,7 +57,7 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
   private queue: Track[] = [];
   private position: RadioPosition | null = null;
   private timer: NodeJS.Timeout | null = null;
-  private syncTimer: NodeJS.Timeout | null = null;
+  private stopSync: (() => void) | null = null;
   private busy: Promise<void> = Promise.resolve();
 
   constructor(
@@ -73,9 +73,9 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
       this.log.warn(`Radio disabled until DB is ready: ${err instanceof Error ? err.message : String(err)}`);
     }
     if (this.cloudinary.isReady()) {
-      setTimeout(() => void this.dropMissingFiles(), 15_000).unref();
-      this.syncTimer = setInterval(backgroundTasks.track('radio-sync', CLOUDINARY_SYNC_MS, () => this.dropMissingFiles()), CLOUDINARY_SYNC_MS);
-      this.syncTimer.unref();
+      this.stopSync = backgroundTasks.schedule('radio-sync', CLOUDINARY_SYNC_MS, () => this.dropMissingFiles(), { firstRunMs: 15_000, manual: true });
+    } else {
+      backgroundTasks.markUnavailable('radio-sync', CLOUDINARY_SYNC_MS, 'storage_not_configured');
     }
   }
 
@@ -90,13 +90,14 @@ export class RadioService implements OnModuleInit, OnModuleDestroy {
       return gone.length;
     } catch (err) {
       this.log.warn(`radio: cloudinary sync failed: ${String(err)}`);
+      backgroundTasks.fail('radio-sync', err);
       return 0;
     }
   }
 
   onModuleDestroy() {
     if (this.timer) clearTimeout(this.timer);
-    if (this.syncTimer) clearInterval(this.syncTimer);
+    this.stopSync?.();
     this.events.removeAllListeners();
   }
 

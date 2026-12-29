@@ -74,7 +74,7 @@ type Row = {
 export class PuzzleUserImagesService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PuzzleUserImagesService.name);
   private readonly lastUpload = new Map<string, number>();
-  private timer: NodeJS.Timeout | null = null;
+  private stopRefresh: (() => void) | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -82,13 +82,11 @@ export class PuzzleUserImagesService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    void this.refresh();
-    this.timer = setInterval(backgroundTasks.track('puzzle-images', REFRESH_MS, () => this.refresh()), REFRESH_MS);
-    this.timer.unref?.();
+    this.stopRefresh = backgroundTasks.schedule('puzzle-images', REFRESH_MS, () => this.refresh(), { firstRunMs: 0, manual: true });
   }
 
   onModuleDestroy() {
-    if (this.timer) clearInterval(this.timer);
+    this.stopRefresh?.();
   }
 
   private toGameImage(row: Row): PuzzleImage {
@@ -139,6 +137,7 @@ export class PuzzleUserImagesService implements OnModuleInit, OnModuleDestroy {
       setUserPuzzleImages(rows.map((r) => this.toGameImage(r)));
     } catch (err) {
       this.logger.warn(`puzzle user images refresh failed: ${String(err)}`);
+      backgroundTasks.fail('puzzle-images', err);
     }
   }
 

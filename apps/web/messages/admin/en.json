@@ -343,14 +343,31 @@
    "status": "Status",
    "last": "Last run",
    "next": "Next run",
-   "error": "Error"
+   "error": "Error",
+   "runs": "OK / failed",
+   "actions": "Actions"
   },
   "st": {
-   "ok": "Running",
+   "ok": "Succeeded",
    "error": "Error",
    "overdue": "Delayed",
-   "pending": "Waiting for first run"
+   "pending": "Waiting for first run",
+   "running": "In progress",
+   "stopped": "Stopped",
+   "unavailable": "Unavailable"
   },
+  "now": "now",
+  "in": "in {value}",
+  "history": "History",
+  "run": "Run now",
+  "runConfirm": "Run “{name}” now?",
+  "runFailed": "Could not start: the task is already running or was started too often.",
+  "lastSuccess": "Last successful run",
+  "memoryOnly": "History lives in server memory and starts over after a restart.",
+  "noHistory": "No runs yet",
+  "counts": "{ok} / {failed}",
+  "result": {"ok": "Success", "fail": "Failed"},
+  "trigger": {"schedule": "scheduled", "startup": "on startup", "manual": "manual"},
   "every": "every {value}",
   "sec": "{n} s",
   "min": "{n} min",
@@ -378,7 +395,8 @@
    "flock-quests": {
     "n": "Flock quests",
     "d": "Saves accumulated quest progress"
-   }
+   },
+   "refresh-sessions": {"n": "Session cleanup", "d": "Deletes expired and revoked sign-in sessions"}
   },
   "flock": "Flock",
   "kingdoms": "Kingdoms",

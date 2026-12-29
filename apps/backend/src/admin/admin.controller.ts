@@ -1,6 +1,7 @@
 import {
   Body,
   BadRequestException,
+  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -37,7 +38,8 @@ import { PushService } from 'src/push/push.service';
 import { WatchPartyService } from 'src/watch-party/watch-party.service';
 import { AdminStatsService } from './admin-stats.service';
 import { AdminOverviewService } from './admin-overview.service';
-import { backgroundTasks } from './background-tasks';
+import { backgroundTasks, taskStatus } from './background-tasks';
+import { RateLimiter } from './admin-rate-limit';
 import { AdminAnnouncementsService } from './admin-announcements.service';
 import { isValidPromoCards, normalizePromoCards } from './promo-cards';
 import { normalizeAnnouncementHref, normalizeAnnouncementTitle } from './announcement-fields';
@@ -72,6 +74,8 @@ export class AdminController {
   ) {}
 
   private lastBroadcastAt = 0;
+  /** Не чаще 3 ручных запусков одной задачи в минуту. */
+  private readonly taskRuns = new RateLimiter(3, 60_000);
   private lastAnnouncementAt = 0;
 
   private normalizeUsername(value: string | null | undefined): string {
@@ -92,16 +96,23 @@ export class AdminController {
   @Get('processes')
   processes() {
     const now = Date.now();
+    const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
     const tasks = backgroundTasks.snapshot().map((t) => ({
       id: t.id,
       intervalMs: t.intervalMs,
-      lastRunAt: t.lastRunAt ? new Date(t.lastRunAt).toISOString() : null,
-      nextRunAt: t.lastRunAt ? new Date(t.lastRunAt + t.intervalMs).toISOString() : null,
+      lastRunAt: iso(t.lastRunAt),
+      nextRunAt: iso(t.nextRunAt),
+      lastSuccessAt: iso(t.lastSuccessAt),
       lastDurationMs: t.lastDurationMs,
-      lastError: t.lastOk === false ? t.lastError : null,
-      lastErrorAt: t.lastErrorAt ? new Date(t.lastErrorAt).toISOString() : null,
+      lastError: t.lastError,
+      lastErrorAt: iso(t.lastErrorAt),
+      runs: t.runs,
+      successes: t.successes,
       failures: t.failures,
-      status: t.lastRunAt === null ? 'pending' : t.lastOk === false ? 'error' : now - t.lastRunAt > t.intervalMs * 3 + 10_000 ? 'overdue' : 'ok',
+      manual: t.manual,
+      unavailable: t.unavailable,
+      history: t.history.map((r) => ({ ...r, at: iso(r.at) })),
+      status: taskStatus(t, now),
     }));
     return {
       generatedAt: new Date(now).toISOString(),
@@ -111,6 +122,16 @@ export class AdminController {
         kingdoms: this.kingdomGateway.getStats(),
       },
     };
+  }
+
+  /** Ручной запуск фоновой задачи. Не ждёт завершения; параллельно с уже идущим запуском не стартует. */
+  @Post('processes/:id/run')
+  runProcess(@Param('id') id: string) {
+    this.taskRuns.check(id);
+    const result = backgroundTasks.runNow(id);
+    if (result === 'unknown') throw new NotFoundException('task_not_found');
+    if (result !== 'started') throw new ConflictException(result === 'busy' ? 'task_running' : 'task_not_runnable');
+    return { ok: true };
   }
 
   /** Стан сервера для вкладки «Процеси»: процес, хост, БД, реалтайм. */

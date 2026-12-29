@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { backgroundTasks } from '../admin/background-tasks';
 import { PrismaService } from '../prisma/prisma.service';
 
 /** Ротированные (revoked) сессии живут 30 с «на повтор» (см. AuthService); дальше они лишние. */
@@ -16,26 +17,19 @@ const MAX_BATCHES_PER_RUN = 50;
 @Injectable()
 export class RefreshSessionCleanupService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(RefreshSessionCleanupService.name);
-  private first: ReturnType<typeof setTimeout> | null = null;
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private stopSchedule: (() => void) | null = null;
   private running = false;
 
   constructor(private readonly prisma: PrismaService) {}
 
   onModuleInit() {
     if (process.env.NODE_ENV === 'test') return;
-    this.first = setTimeout(() => {
-      void this.run();
-      this.timer = setInterval(() => void this.run(), INTERVAL_MS);
-      this.timer.unref?.();
-    }, FIRST_RUN_MS);
-    this.first.unref?.();
+    this.stopSchedule = backgroundTasks.schedule('refresh-sessions', INTERVAL_MS, () => this.run(), { firstRunMs: FIRST_RUN_MS, manual: true });
   }
 
   onModuleDestroy() {
-    if (this.first) clearTimeout(this.first);
-    if (this.timer) clearInterval(this.timer);
-    this.first = this.timer = null;
+    this.stopSchedule?.();
+    this.stopSchedule = null;
   }
 
   /** Возвращает число удалённых строк (для логов и тестов). */
@@ -60,6 +54,7 @@ export class RefreshSessionCleanupService implements OnModuleInit, OnModuleDestr
       if (total > 0) this.log.log(`refresh-session cleanup: deleted=${total}`);
     } catch (err) {
       this.log.warn(`refresh-session cleanup failed: ${err instanceof Error ? err.message : String(err)}`);
+      backgroundTasks.fail('refresh-sessions', err);
     } finally {
       this.running = false;
     }

@@ -30,7 +30,7 @@ interface TopRow {
 @Injectable()
 export class FlockDailyService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(FlockDailyService.name);
-  private timer: NodeJS.Timeout | null = null;
+  private stopSweep: (() => void) | null = null;
   private closing = false;
   /** Що вже записано в БД цього дня: щоб не писати той самий або менший результат. */
   private written = new Map<string, { day: string; mass: number }>();
@@ -68,13 +68,11 @@ export class FlockDailyService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     void this.refreshStreak();
-    void this.closePendingDays();
-    this.timer = setInterval(backgroundTasks.track('flock-daily', SWEEP_MS, () => this.closePendingDays()), SWEEP_MS);
-    this.timer.unref?.();
+    this.stopSweep = backgroundTasks.schedule('flock-daily', SWEEP_MS, () => this.closePendingDays(), { firstRunMs: 0, manual: true });
   }
 
   onModuleDestroy() {
-    if (this.timer) clearInterval(this.timer);
+    this.stopSweep?.();
   }
 
   /** Записує дневний рекорд, лише якщо він вищий за вже записаний. */
@@ -218,6 +216,7 @@ export class FlockDailyService implements OnModuleInit, OnModuleDestroy {
       if (closed > 0) await this.refreshStreak();
     } catch (e) {
       this.log.error(`closePendingDays: ${String(e)}`);
+      backgroundTasks.fail('flock-daily', e);
     } finally {
       this.closing = false;
     }

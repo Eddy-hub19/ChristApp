@@ -1,16 +1,18 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
 import { adminProcessesQueryOptions, type AdminTask, type AdminTaskStatus } from "@/lib/queries/adminQueries";
+import { hubFetch } from "@/lib/queries/adminHubQueries";
 import AdminFlockMap from "../AdminFlockMap";
-import { Badge, Card, QueryState, Stat, ago, cx, fmt } from "../hub/ui";
+import { Badge, Card, Confirm, Drawer, QueryState, Stat, ago, cx, fmt } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 
-const TONE: Record<AdminTaskStatus, "ok" | "bad" | "warn" | undefined> = { ok: "ok", error: "bad", overdue: "warn", pending: undefined };
+const TONE: Record<AdminTaskStatus, "ok" | "bad" | "warn" | "accent" | undefined> = { ok: "ok", error: "bad", overdue: "warn", pending: undefined, running: "accent", stopped: "warn", unavailable: undefined };
 
 /** Известные задачи имеют название и назначение; неизвестная показывается по идентификатору. */
-const KNOWN = new Set(["radio-sync", "puzzle-images", "flock-daily", "flock-achievements", "flock-quests"]);
+const KNOWN = new Set(["radio-sync", "puzzle-images", "flock-daily", "flock-achievements", "flock-quests", "refresh-sessions"]);
 
 function useTaskText() {
   const t = useTranslations("adminHub.proc");
@@ -25,13 +27,23 @@ function useTaskText() {
   const next = (task: AdminTask) => {
     if (!task.nextRunAt) return "—";
     const diff = new Date(task.nextRunAt).getTime() - Date.now();
-    return diff <= 0 ? t("st.pending") : t("min", { n: Math.max(1, Math.round(diff / 60_000)) });
+    if (diff <= 0) return t("now");
+    const sec = Math.round(diff / 1000);
+    return sec < 90 ? t("in", { value: t("sec", { n: sec }) }) : sec < 5400 ? t("in", { value: t("min", { n: Math.round(sec / 60) }) }) : t("in", { value: t("hour", { n: Math.round(sec / 3600) }) });
   };
   return { t, every, name, purpose, when, next };
 }
 
-function TaskTable({ tasks }: { tasks: AdminTask[] }) {
+function TaskTable({ tasks, onRun, onHistory }: { tasks: AdminTask[]; onRun: (id: string) => void; onHistory: (id: string) => void }) {
   const { t, every, name, purpose, when, next } = useTaskText();
+  const actions = (x: AdminTask) => (
+    <div className={s.row}>
+      <button type="button" className={cx(s.btn, s.btnSm)} onClick={() => onHistory(x.id)}>{t("history")}</button>
+      {x.manual && x.status !== "stopped" && x.status !== "unavailable" ? (
+        <button type="button" className={cx(s.btn, s.btnSm)} disabled={x.status === "running"} onClick={() => onRun(x.id)}>{t("run")}</button>
+      ) : null}
+    </div>
+  );
   const status = (x: AdminTask) => <Badge tone={TONE[x.status]}>{t(`st.${x.status}`)}</Badge>;
   return (
     <>
@@ -39,7 +51,7 @@ function TaskTable({ tasks }: { tasks: AdminTask[] }) {
         <table className={s.table}>
           <thead>
             <tr>
-              <th>{t("cols.name")}</th><th>{t("cols.status")}</th><th>{t("cols.last")}</th><th>{t("cols.next")}</th><th>{t("cols.error")}</th>
+              <th>{t("cols.name")}</th><th>{t("cols.status")}</th><th>{t("cols.last")}</th><th>{t("cols.next")}</th><th>{t("cols.runs")}</th><th>{t("cols.error")}</th><th>{t("cols.actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -54,7 +66,9 @@ function TaskTable({ tasks }: { tasks: AdminTask[] }) {
                 <td>{status(x)}</td>
                 <td className={s.muted}>{when(x.lastRunAt)}{x.lastDurationMs != null ? ` · ${t("took", { ms: fmt(x.lastDurationMs) })}` : ""}</td>
                 <td className={s.muted}>{next(x)}</td>
-                <td className={x.lastError ? s.errCell : s.muted}>{x.lastError ?? "—"}</td>
+                <td className={s.muted}>{t("counts", { ok: x.successes, failed: x.failures })}</td>
+                <td className={x.lastError ? s.errCell : s.muted}>{x.lastError ? `${x.lastError} · ${when(x.lastErrorAt)}` : "—"}</td>
+                <td>{actions(x)}</td>
               </tr>
             ))}
           </tbody>
@@ -70,7 +84,9 @@ function TaskTable({ tasks }: { tasks: AdminTask[] }) {
             </div>
             <span className={cx(s.muted, s.small)}>{purpose(x.id)} · {every(x.intervalMs)}</span>
             <span className={cx(s.muted, s.small)}>{t("cols.last")}: {when(x.lastRunAt)} · {t("cols.next")}: {next(x)}</span>
-            {x.lastError ? <span className={cx(s.errCell, s.small)}>{x.lastError}</span> : null}
+            <span className={cx(s.muted, s.small)}>{t("cols.runs")}: {t("counts", { ok: x.successes, failed: x.failures })}</span>
+            {x.lastError ? <span className={cx(s.errCell, s.small)}>{x.lastError} · {when(x.lastErrorAt)}</span> : null}
+            {actions(x)}
           </div>
         ))}
       </div>
@@ -78,18 +94,59 @@ function TaskTable({ tasks }: { tasks: AdminTask[] }) {
   );
 }
 
-/** «Процессы»: фоновые задачи (статус, последний и следующий запуск, ошибки) и состояние игровых серверов. Только чтение, кроме выбора карты «Отары». */
+function TaskHistory({ task, onClose }: { task: AdminTask | null; onClose: () => void }) {
+  const { t, name, when } = useTaskText();
+  return (
+    <Drawer open={!!task} title={task ? name(task.id) : ""} onClose={onClose}>
+      {task ? (
+        <>
+          <p className={cx(s.muted, s.small)}>{t("lastSuccess")}: {when(task.lastSuccessAt)}</p>
+          <p className={cx(s.muted, s.small)}>{t("memoryOnly")}</p>
+          {task.history.length === 0 ? <div className={s.state}>{t("noHistory")}</div> : null}
+          {task.history.map((r) => (
+            <div key={r.at} className={s.row}>
+              <Badge tone={r.ok ? "ok" : "bad"}>{r.ok ? t("result.ok") : t("result.fail")}</Badge>
+              <span className={s.grow}>{when(r.at)} · {t("took", { ms: fmt(r.durationMs) })}{r.error ? ` · ${r.error}` : ""}</span>
+              <span className={cx(s.muted, s.small)}>{t(`trigger.${r.trigger}`)}</span>
+            </div>
+          ))}
+        </>
+      ) : null}
+    </Drawer>
+  );
+}
+
+/** «Процессы»: фоновые задачи (статус, запуски, история, ручной запуск) и состояние игровых серверов. */
 export default function ProcessesSection() {
   const t = useTranslations("adminHub.proc");
+  const { name } = useTaskText();
+  const queryClient = useQueryClient();
   const q = useQuery(adminProcessesQueryOptions(true));
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [historyId, setHistoryId] = useState<string | null>(null);
+  const run = useMutation({
+    mutationFn: (id: string) => hubFetch(`/admin/processes/${encodeURIComponent(id)}/run`, { method: "POST" }),
+    onSuccess: () => setConfirmId(null),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: adminProcessesQueryOptions(true).queryKey }),
+  });
   const d = q.data;
   if (!d) return <QueryState loading={q.isLoading} error={q.isError} onRetry={() => void q.refetch()} rows={4} />;
   const { flock, kingdoms } = d.games;
   return (
     <>
       <Card title={t("tasks")} flush>
-        {d.tasks.length === 0 ? <div className={s.state}>{t("empty")}</div> : <TaskTable tasks={d.tasks} />}
+        {d.tasks.length === 0 ? <div className={s.state}>{t("empty")}</div> : <TaskTable tasks={d.tasks} onRun={setConfirmId} onHistory={setHistoryId} />}
       </Card>
+
+      <TaskHistory task={d.tasks.find((x) => x.id === historyId) ?? null} onClose={() => setHistoryId(null)} />
+      <Confirm
+        open={!!confirmId}
+        text={<>{confirmId ? t("runConfirm", { name: name(confirmId) }) : null}{run.error ? <p className={s.errText}>{t("runFailed")}</p> : null}</>}
+        confirmLabel={t("run")}
+        busy={run.isPending}
+        onConfirm={() => confirmId && run.mutate(confirmId)}
+        onCancel={() => { setConfirmId(null); run.reset(); }}
+      />
 
       <Card title={t("games")}>
         <div className={s.row} style={{ flexDirection: "column", alignItems: "stretch", gap: 14 }}>
