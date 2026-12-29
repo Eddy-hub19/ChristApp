@@ -23,7 +23,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useAuth } from "@/hooks/useAuth";
 import { useAfterFirstPaint } from "@/hooks/useAfterFirstPaint";
 import { fetchCurrentUser } from "@/lib/authSession";
-import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 import AppUpdates from "@/components/AppUpdates/AppUpdates";
 import { Link } from "@/i18n/navigation";
 import styles from "@/components/ChatList/ChatList.module.scss";
@@ -157,7 +157,7 @@ const ChatList = ({
   const locale = useLocale();
   const t = useTranslations("chat");
   const { user: authUser } = useAuth();
-  const showAdminButton = canSeeAdminPanelNav(authUser?.username);
+  const showAdminButton = useAdminAccess().role !== null;
   // статус VIP может поменять админ: при возвращении на вкладку (не чаще раза в 5 минут) перечитываем профиль
   useEffect(() => {
     let last = Date.now();

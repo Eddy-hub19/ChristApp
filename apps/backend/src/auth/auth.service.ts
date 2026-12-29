@@ -1,9 +1,11 @@
+import { restrictions } from 'src/restrictions/restriction-registry';
 import {
   ConflictException,
   Injectable,
   InternalServerErrorException,
   Logger,
   UnauthorizedException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
@@ -410,7 +412,7 @@ export class AuthService {
       select: { id: true, isActive: true },
     });
 
-    if (!user?.isActive) {
+    if (!user?.isActive || restrictions.has(user.id, 'ban')) {
       this.logger.warn(
         `refresh denied: inactive userId=${session.userId}; ${meta}`,
       );
@@ -506,6 +508,10 @@ export class AuthService {
   }
 
   async issueRefreshSession(userId: string, res: Response) {
+    // единая точка выдачи сессии: вход паролем, через Google и регистрация
+    if (restrictions.has(userId, 'ban')) {
+      throw new ForbiddenException({ statusCode: 403, code: 'ACCOUNT_BLOCKED', message: 'Аккаунт заблокирован.' });
+    }
     const raw = randomRefreshToken();
     const tokenHash = sha256Hex(raw);
     const expiresAt = new Date(Date.now() + this.refreshTtlMs);

@@ -45,7 +45,7 @@ const fail = (Ex: typeof BadRequestException, code: string, extra = {}) => new E
 export class FlockAchievementsService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger(FlockAchievementsService.name);
   private readonly pending = new Map<string, Pending>();
-  private timer: NodeJS.Timeout | null = null;
+  private stopFlush: (() => void) | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -53,12 +53,11 @@ export class FlockAchievementsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
-    this.timer = setInterval(backgroundTasks.track('flock-achievements', FLOCK_CONFIG.quests.flushMs, () => this.flushAll()), FLOCK_CONFIG.quests.flushMs);
-    this.timer.unref?.();
+    this.stopFlush = backgroundTasks.schedule('flock-achievements', FLOCK_CONFIG.quests.flushMs, () => this.flushAll(), { manual: true });
   }
 
   async onModuleDestroy() {
-    if (this.timer) clearInterval(this.timer);
+    this.stopFlush?.();
     await this.flushAll();
   }
 
@@ -103,6 +102,7 @@ export class FlockAchievementsService implements OnModuleInit, OnModuleDestroy {
         cur.mass = Math.max(cur.mass, p.mass);
       } else this.pending.set(userId, p);
       this.log.error(`achievements flush: ${String(e)}`);
+      backgroundTasks.fail('flock-achievements', e);
     }
   }
 

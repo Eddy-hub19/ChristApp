@@ -17,6 +17,22 @@ import { AdminHubController } from './admin-hub.controller';
 import { AdminInsightsService } from './admin-insights.service';
 import { KingdomModule } from 'src/kingdom/kingdom.module';
 import { AdminPromoService } from './admin-promo.service';
+import { TaskHistoryService } from './task-history.service';
+import { RestrictionsService } from './restrictions.service';
+import { ErrorEventsService } from './error-events.service';
+import { FlagsService } from './flags.service';
+import { CommunityService } from './community.service';
+import { AdminCommunityController, MessageReportController } from './community.controller';
+import { AdminContentController } from './content.controller';
+import { BroadcastsService } from './broadcasts.service';
+import { AdminBroadcastsController } from './broadcasts.controller';
+import { AdminFlagsController, AppStatusController } from './flags.controller';
+import { AdminGamesService } from './games/games.service';
+import { AdminGamesController } from './games/games.controller';
+import { ActivityDaysService } from './activity-days.service';
+import { InfraService } from './infra/infra.service';
+import { InfraController } from './infra/infra.controller';
+import { AdminErrorsController, ClientErrorsController } from './errors.controller';
 import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { AdminKingdomEconomyController } from './admin-kingdom-economy.controller';
 import { AdminKingdomBugsController } from './admin-kingdom-bugs.controller';
@@ -36,13 +52,22 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     WatchPartyModule,
     AnnouncementsModule,
   ],
-  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomEconomyController],
+  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomEconomyController, AdminErrorsController, ClientErrorsController, InfraController, AdminGamesController, AdminFlagsController, AppStatusController, AdminBroadcastsController, AdminCommunityController, MessageReportController, AdminContentController],
   providers: [
     ServerMetricsService,
     DbLatencyService,
     AdminOverviewService,
     AdminInsightsService,
     AdminPromoService,
+    TaskHistoryService,
+    RestrictionsService,
+    ErrorEventsService,
+    FlagsService,
+    CommunityService,
+    BroadcastsService,
+    AdminGamesService,
+    ActivityDaysService,
+    InfraService,
     AdminAuditInterceptor,
     { provide: APP_FILTER, useClass: ErrorLogFilter },
     {

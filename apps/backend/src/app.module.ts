@@ -9,6 +9,7 @@ import { MessagesModule } from './messages/messages.module';
 import { ChatModule } from './chat/chat.module';
 import { VersesModule } from './verses/verses.module';
 import { PushModule } from './push/push.module';
+import { AdminAccessModule } from './admin/access/admin-access.module';
 import { AdminModule } from './admin/admin.module';
 import { AnnouncementsModule } from './announcements/announcements.module';
 import { PuzzleUserImagesModule } from './chat/puzzle/user-images/puzzle-user-images.module';
@@ -37,6 +38,7 @@ import { LopukhinParserModule } from './parser/lopukhin/lopukhin-parser.module';
     ChatModule,
     VersesModule,
     PushModule,
+    AdminAccessModule,
     AdminModule,
     AnnouncementsModule,
     PuzzleUserImagesModule,

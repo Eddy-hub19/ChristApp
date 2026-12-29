@@ -1,5 +1,6 @@
 import { ArgumentsHost, Catch, HttpException, HttpStatus } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
+import { errorCollector } from 'src/observability/error-collector';
 
 export type ErrorEntry = { at: number; status: number; route: string; kind: string };
 
@@ -45,6 +46,10 @@ export class ErrorLogFilter extends BaseExceptionFilter {
           route: maskRoute(req?.method ?? '?', req?.originalUrl ?? req?.url ?? ''),
           kind: exception instanceof Error ? exception.constructor.name : 'Unknown',
         });
+        // прочие исключения Nest сам пишет в лог (оттуда они и попадают в журнал), HttpException - нет
+        if (exception instanceof HttpException) {
+          errorCollector.capture({ source: 'api', level: 'ERROR', message: `${status} ${exception.message}`, stack: exception.stack, context: maskRoute(req?.method ?? '?', req?.originalUrl ?? req?.url ?? '') });
+        }
       }
     }
     super.catch(exception, host);

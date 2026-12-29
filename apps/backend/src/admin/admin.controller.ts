@@ -1,6 +1,8 @@
+import { RequirePermission } from './access/require-permission.decorator';
 import {
   Body,
   BadRequestException,
+  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -17,11 +19,13 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
-import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
+import { isSuperAdmin } from './access/role-registry';
 import { PasswordResetService } from 'src/auth/password-reset.service';
 import { authUserCache } from 'src/auth/auth-user-cache';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AdminGuard } from './admin.guard';
+import { AdminAccessService, type Actor } from './access/admin-access.service';
+import { auditDetails, reasonFrom } from './audit-context';
 import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { PuzzleUserImagesService } from 'src/chat/puzzle/user-images/puzzle-user-images.service';
 import { activeMemberWhere, isRecentlyActive } from './member-activity';
@@ -37,7 +41,8 @@ import { PushService } from 'src/push/push.service';
 import { WatchPartyService } from 'src/watch-party/watch-party.service';
 import { AdminStatsService } from './admin-stats.service';
 import { AdminOverviewService } from './admin-overview.service';
-import { backgroundTasks } from './background-tasks';
+import { backgroundTasks, taskStatus } from './background-tasks';
+import { RateLimiter } from './admin-rate-limit';
 import { AdminAnnouncementsService } from './admin-announcements.service';
 import { isValidPromoCards, normalizePromoCards } from './promo-cards';
 import { normalizeAnnouncementHref, normalizeAnnouncementTitle } from './announcement-fields';
@@ -46,6 +51,8 @@ import { PUBLIC_USER_SELECT } from 'src/common/public-user';
 
 /** Пауза между рассылками «всем»: защита от двойного нажатия и случайного повтора. */
 const BROADCAST_COOLDOWN_MS = 60_000;
+/** Одинаковое начисление подряд - почти всегда двойное нажатие или повтор запроса. */
+const SAME_GRANT_MS = 5_000;
 /** Пауза между объявлениями: защита от двойного нажатия. */
 const ANNOUNCEMENT_COOLDOWN_MS = 5_000;
 
@@ -69,16 +76,23 @@ export class AdminController {
     private readonly announcements: AdminAnnouncementsService,
     private readonly overviewService: AdminOverviewService,
     private readonly kingdomGateway: KingdomGateway,
+    private readonly access: AdminAccessService,
   ) {}
 
   private lastBroadcastAt = 0;
+  private readonly recentGrants = new Map<string, number>();
+
+  private assertNotRepeated(key: string, now = Date.now()) {
+    for (const [k, at] of this.recentGrants) if (now - at >= SAME_GRANT_MS) this.recentGrants.delete(k);
+    if (this.recentGrants.has(key)) throw new HttpException('duplicate_operation', HttpStatus.CONFLICT);
+    this.recentGrants.set(key, now);
+  }
+  /** Не чаще 3 ручных запусков одной задачи в минуту. */
+  private readonly taskRuns = new RateLimiter(3, 60_000);
   private lastAnnouncementAt = 0;
 
-  private normalizeUsername(value: string | null | undefined): string {
-    return value?.trim().toLowerCase() ?? '';
-  }
-
   /** Полная картина для вкладки «Обзор»: вердикт, сервер, БД, пуши, ошибки, копии. Только чтение; кэш 15/60 с; не чаще 30 раз в минуту. */
+  @RequirePermission('system.view')
   @Get('overview')
   async overview() {
     if (this.overviewService.tooMany()) {
@@ -89,19 +103,27 @@ export class AdminController {
   }
 
   /** Вкладка «Процессы»: фоновые задачи (когда запускались, чем закончились) и состояние игровых серверов. Только чтение. */
+  @RequirePermission('system.view')
   @Get('processes')
   processes() {
     const now = Date.now();
+    const iso = (ms: number | null) => (ms === null ? null : new Date(ms).toISOString());
     const tasks = backgroundTasks.snapshot().map((t) => ({
       id: t.id,
       intervalMs: t.intervalMs,
-      lastRunAt: t.lastRunAt ? new Date(t.lastRunAt).toISOString() : null,
-      nextRunAt: t.lastRunAt ? new Date(t.lastRunAt + t.intervalMs).toISOString() : null,
+      lastRunAt: iso(t.lastRunAt),
+      nextRunAt: iso(t.nextRunAt),
+      lastSuccessAt: iso(t.lastSuccessAt),
       lastDurationMs: t.lastDurationMs,
-      lastError: t.lastOk === false ? t.lastError : null,
-      lastErrorAt: t.lastErrorAt ? new Date(t.lastErrorAt).toISOString() : null,
+      lastError: t.lastError,
+      lastErrorAt: iso(t.lastErrorAt),
+      runs: t.runs,
+      successes: t.successes,
       failures: t.failures,
-      status: t.lastRunAt === null ? 'pending' : t.lastOk === false ? 'error' : now - t.lastRunAt > t.intervalMs * 3 + 10_000 ? 'overdue' : 'ok',
+      manual: t.manual,
+      unavailable: t.unavailable,
+      history: t.history.map((r) => ({ ...r, at: iso(r.at) })),
+      status: taskStatus(t, now),
     }));
     return {
       generatedAt: new Date(now).toISOString(),
@@ -113,7 +135,19 @@ export class AdminController {
     };
   }
 
+  /** Ручной запуск фоновой задачи. Не ждёт завершения; параллельно с уже идущим запуском не стартует. */
+  @RequirePermission('system.manage')
+  @Post('processes/:id/run')
+  runProcess(@Param('id') id: string) {
+    this.taskRuns.check(id);
+    const result = backgroundTasks.runNow(id);
+    if (result === 'unknown') throw new NotFoundException('task_not_found');
+    if (result !== 'started') throw new ConflictException(result === 'busy' ? 'task_running' : 'task_not_runnable');
+    return { ok: true };
+  }
+
   /** Стан сервера для вкладки «Процеси»: процес, хост, БД, реалтайм. */
+  @RequirePermission('system.view')
   @Get('server')
   async serverStatus() {
     const dbStartedAt = performance.now();
@@ -157,24 +191,28 @@ export class AdminController {
   }
 
   /** Заміряти RTT до БД: 50 `SELECT 1` на одному з'єднанні (~5 с при 100 мс RTT). */
+  @RequirePermission('system.manage')
   @Post('db-latency')
   async runDbLatency() {
     return this.dbLatency.measure();
   }
 
   /** Останній замір швидкості CPU (null - ще не міряли від запуску процесу). */
+  @RequirePermission('system.view')
   @Get('cpu-benchmark')
   latestCpuBenchmark() {
     return { result: this.cpuBenchmark.latest() };
   }
 
   /** Заміряти швидкість ядра цього сервера відносно M2 (синхронно, ~100 мс). */
+  @RequirePermission('system.manage')
   @Post('cpu-benchmark')
   runCpuBenchmark() {
     return this.cpuBenchmark.run();
   }
 
   /** Усі учасники: максимум полів для огляду в адмінці. */
+  @RequirePermission('users.view')
   @Get('members')
   async listMembers() {
     const rows = await this.prisma.user.findMany({
@@ -196,12 +234,14 @@ export class AdminController {
   }
 
   /** Рубіни, куплені скіни, статистика й історія транзакцій учасника. */
+  @RequirePermission('economy.view')
   @Get('members/:id/flock')
   memberFlock(@Param('id') id: string) {
     return this.flockRubies.adminOverview(id);
   }
 
   /** Нарахувати (amount > 0) або списати (amount < 0) рубіни; причина обов'язкова. */
+  @RequirePermission('economy.manage')
   @Post('members/:id/rubies')
   async adjustRubies(
     @Param('id') id: string,
@@ -210,15 +250,17 @@ export class AdminController {
   ) {
     const actor = req.user as { id?: string } | undefined;
     if (!actor?.id) throw new ForbiddenException('Invalid admin session');
-    return this.flockRubies.adminAdjust(
-      actor.id,
-      id,
-      typeof body?.amount === 'number' ? body.amount : NaN,
-      typeof body?.reason === 'string' ? body.reason : '',
-    );
+    const amount = typeof body?.amount === 'number' ? body.amount : NaN;
+    const reason = typeof body?.reason === 'string' ? body.reason : '';
+    auditDetails(req, { action: 'economy.rubies', targetType: 'user', targetId: id, after: { delta: body?.amount }, reason: reason.trim().slice(0, 300) });
+    this.assertNotRepeated(`rubies:${actor.id}:${id}:${amount}:${reason}`);
+    const result = await this.flockRubies.adminAdjust(actor.id, id, amount, reason);
+    auditDetails(req, { after: { delta: amount, ...(result as object) } });
+    return result;
   }
 
   /** Нарахувати (amount > 0) або списати (amount < 0) смарагди; причина обов'язкова, запис у журналі смарагдів. */
+  @RequirePermission('economy.manage')
   @Post('members/:id/emeralds')
   async adjustEmeralds(
     @Param('id') id: string,
@@ -227,15 +269,17 @@ export class AdminController {
   ) {
     const actor = req.user as { id?: string } | undefined;
     if (!actor?.id) throw new ForbiddenException('Invalid admin session');
-    return this.flockRubies.adminAdjustEmeralds(
-      actor.id,
-      id,
-      typeof body?.amount === 'number' ? body.amount : NaN,
-      typeof body?.reason === 'string' ? body.reason : '',
-    );
+    const amount = typeof body?.amount === 'number' ? body.amount : NaN;
+    const reason = typeof body?.reason === 'string' ? body.reason : '';
+    auditDetails(req, { action: 'economy.emeralds', targetType: 'user', targetId: id, after: { delta: body?.amount }, reason: reason.trim().slice(0, 300) });
+    this.assertNotRepeated(`emeralds:${actor.id}:${id}:${amount}:${reason}`);
+    const result = await this.flockRubies.adminAdjustEmeralds(actor.id, id, amount, reason);
+    auditDetails(req, { after: { delta: amount, ...(result as object) } });
+    return result;
   }
 
   /** Скоригувати лічильник перемог над тигром («Арена»); причина обов'язкова, запис у журналі. */
+  @RequirePermission('economy.manage')
   @Post('members/:id/coliseum')
   async adjustColiseum(
     @Param('id') id: string,
@@ -244,15 +288,17 @@ export class AdminController {
   ) {
     const actor = req.user as { id?: string } | undefined;
     if (!actor?.id) throw new ForbiddenException('Invalid admin session');
-    return this.flockRubies.adminAdjustColiseumWins(
-      actor.id,
-      id,
-      typeof body?.amount === 'number' ? body.amount : NaN,
-      typeof body?.reason === 'string' ? body.reason : '',
-    );
+    const amount = typeof body?.amount === 'number' ? body.amount : NaN;
+    const reason = typeof body?.reason === 'string' ? body.reason : '';
+    auditDetails(req, { action: 'economy.coliseum', targetType: 'user', targetId: id, after: { delta: body?.amount }, reason: reason.trim().slice(0, 300) });
+    this.assertNotRepeated(`wins:${actor.id}:${id}:${amount}:${reason}`);
+    const result = await this.flockRubies.adminAdjustColiseumWins(actor.id, id, amount, reason);
+    auditDetails(req, { after: { delta: amount, ...(result as object) } });
+    return result;
   }
 
   /** Видати учаснику скін «Отари» безкоштовно (в т.ч. «Легендарний», поки продаж закрито). */
+  @RequirePermission('economy.manage')
   @Post('members/:id/skins')
   async grantSkin(
     @Param('id') id: string,
@@ -261,6 +307,7 @@ export class AdminController {
   ) {
     const actor = req.user as { id?: string } | undefined;
     if (!actor?.id) throw new ForbiddenException('Invalid admin session');
+    auditDetails(req, { action: 'economy.skin', targetType: 'user', targetId: id, after: { skin: body?.skin } });
     return this.flockRubies.adminGrantSkin(
       actor.id,
       id,
@@ -269,6 +316,7 @@ export class AdminController {
   }
 
   /** Видати учаснику артефакт «Отари» безкоштовно (рубіни не списуються). */
+  @RequirePermission('economy.manage')
   @Post('members/:id/artifacts')
   async grantArtifact(
     @Param('id') id: string,
@@ -277,6 +325,7 @@ export class AdminController {
   ) {
     const actor = req.user as { id?: string } | undefined;
     if (!actor?.id) throw new ForbiddenException('Invalid admin session');
+    auditDetails(req, { action: 'economy.artifact', targetType: 'user', targetId: id, after: { artifact: body?.artifact } });
     return this.flockRubies.adminGrantArtifact(
       actor.id,
       id,
@@ -285,6 +334,7 @@ export class AdminController {
   }
 
   /** Карта «Отари»: призначити наступній створеній арені (mapId = null - зняти) і/або закрити чинні арени для нових гравців. */
+  @RequirePermission('games.manage')
   @Post('flock/next-map')
   setFlockNextMap(@Body() body: { mapId?: unknown; retire?: unknown; recreateEmpty?: unknown }) {
     if (body?.mapId !== undefined) {
@@ -299,17 +349,20 @@ export class AdminController {
   }
 
   /** Статистика: регистрации по дням, активность по часам, самые читаемые книги. */
+  @RequirePermission('analytics.view')
   @Get('stats')
   getStats(@Query('days') days?: string) {
     return this.stats.getStats(Number(days) || 30);
   }
 
   /** Переключатель: показывать ли пользователям окно «Что нового» при запуске. */
+  @RequirePermission('settings.manage')
   @Get('whats-new-popup')
   async getWhatsNewPopup() {
     return { enabled: await this.announcements.whatsNewPopupEnabled() };
   }
 
+  @RequirePermission('settings.manage')
   @Post('whats-new-popup')
   setWhatsNewPopup(@Body() body: { enabled?: unknown }) {
     if (typeof body?.enabled !== 'boolean') throw new BadRequestException('invalid_enabled');
@@ -317,11 +370,13 @@ export class AdminController {
   }
 
   /** Вид таб-бара: подписи и «пузырёк» активной вкладки. */
+  @RequirePermission('settings.manage')
   @Get('tab-bar')
   getTabBar() {
     return this.announcements.tabBarConfig();
   }
 
+  @RequirePermission('settings.manage')
   @Post('tab-bar')
   setTabBar(@Body() body: { labels?: unknown; activeBubble?: unknown }) {
     if (typeof body?.labels !== 'boolean' || typeof body?.activeBubble !== 'boolean') {
@@ -331,11 +386,13 @@ export class AdminController {
   }
 
   /** Сезонная вкладка «Вифлеем»: включение и даты. */
+  @RequirePermission('games.view')
   @Get('bethlehem')
   getBethlehem() {
     return this.announcements.bethlehemConfig();
   }
 
+  @RequirePermission('games.manage')
   @Post('bethlehem')
   setBethlehem(@Body() body: { enabled?: unknown; startsAt?: unknown; endsAt?: unknown }) {
     if (typeof body?.enabled !== 'boolean') throw new BadRequestException('invalid_enabled');
@@ -351,18 +408,22 @@ export class AdminController {
   }
 
   /** Промо-плашки над чатами: что крутится слева и справа. */
+  @RequirePermission('content.manage')
   @Get('promo-cards')
   getPromoCards() {
     return this.announcements.promoCardsConfig();
   }
 
+  @RequirePermission('content.manage')
   @Post('promo-cards')
-  setPromoCards(@Body() body: unknown) {
+  async setPromoCards(@Body() body: unknown, @Req() req: Request) {
     if (!isValidPromoCards(body)) throw new BadRequestException('invalid_promo_cards');
+    auditDetails(req, { action: 'content.promo_cards', before: await this.announcements.promoCardsConfig(), after: normalizePromoCards(body) });
     return this.announcements.setPromoCardsConfig(normalizePromoCards(body));
   }
 
   /** Объявления: последние баннеры (и какой показывается сейчас). */
+  @RequirePermission('notifications.view')
   @Get('announcements')
   listAnnouncements() {
     return this.announcements.list();
@@ -372,6 +433,7 @@ export class AdminController {
    * Объявление: баннер в приложении (на `hours` часов) и/или сообщение в общий чат от имени админа.
    * Оба канала необязательны по отдельности, но хотя бы один должен быть включён.
    */
+  @RequirePermission('notifications.send')
   @Post('announcements')
   async createAnnouncement(
     @Body() body: { text?: unknown; title?: unknown; actionHref?: unknown; banner?: unknown; chat?: unknown; hours?: unknown },
@@ -397,6 +459,7 @@ export class AdminController {
       throw new HttpException('broadcast_cooldown', HttpStatus.TOO_MANY_REQUESTS);
     }
     this.lastAnnouncementAt = now;
+    auditDetails(req, { action: 'notifications.announcement', after: { title: title.value, text, banner, chat, hours } });
 
     let bannerId: string | null = null;
     if (banner) {
@@ -418,18 +481,21 @@ export class AdminController {
   }
 
   /** Снять баннер досрочно. */
+  @RequirePermission('notifications.send')
   @Delete('announcements/:id')
   stopAnnouncement(@Param('id') id: string) {
     return this.announcements.stop(id);
   }
 
   /** Push-рассылка: сколько устройств и пользователей получат уведомление. */
+  @RequirePermission('notifications.view')
   @Get('push/broadcast')
   broadcastRecipients() {
     return this.push.countBroadcastRecipients();
   }
 
   /** Push-рассылка всем подписанным устройствам (например, «мы переехали на новый сайт»). */
+  @RequirePermission('notifications.send')
   @Post('push/broadcast')
   async sendBroadcast(
     @Body() body: { title?: unknown; body?: unknown; url?: unknown },
@@ -460,6 +526,7 @@ export class AdminController {
     }
     this.lastBroadcastAt = now;
 
+    auditDetails(req, { action: 'notifications.broadcast', after: { title, body: text, url: targetUrl } });
     const actor = (req as Request & { user?: { username?: string } }).user
       ?.username;
     const result = await this.push.broadcast({ title, body: text, targetUrl });
@@ -469,17 +536,20 @@ export class AdminController {
   }
 
   /** «Пазли»: все загруженные пользователями картинки (превью, автор, дата). */
+  @RequirePermission('content.manage')
   @Get('puzzle-images')
   listPuzzleImages() {
     return this.puzzleImages.listAll();
   }
 
   /** Заблокированные для загрузки пазлов. Маршрут до `puzzle-images/:id`, чтобы не путаться с id. */
+  @RequirePermission('content.manage')
   @Get('puzzle-image-blocks')
   listPuzzleBlocks() {
     return this.puzzleImages.listBlocks();
   }
 
+  @RequirePermission('content.manage')
   @Delete('puzzle-images/:id')
   async deletePuzzleImage(@Param('id') id: string, @Req() req: Request) {
     const actor = req.user as { id?: string } | undefined;
@@ -489,38 +559,48 @@ export class AdminController {
   }
 
   /** Заблокировать (blocked = true) или разблокировать пользователю загрузку своих картинок. */
+  @RequirePermission('users.moderate')
   @Post('puzzle-image-blocks/:userId')
-  setPuzzleBlock(@Param('userId') userId: string, @Body() body: { blocked?: unknown }) {
+  async setPuzzleBlock(@Param('userId') userId: string, @Body() body: { blocked?: unknown }, @Req() req: Request) {
+    await this.access.assertMayTouch(req.user as Actor, userId);
+    auditDetails(req, { action: 'users.puzzle_block', targetType: 'user', targetId: userId, after: { blocked: body?.blocked !== false } });
     return this.puzzleImages.setBlocked(userId, body?.blocked !== false);
   }
 
   /** Лента своїх текстів гравців «Отари» (нові першими; пам'ять процесу): вкладка «Отара» в адмінці. */
+  @RequirePermission('games.view')
   @Get('flock-says')
   flockSays() {
     return { says: this.flockGateway.recentSays() };
   }
 
   /** Усі чинні муті «Отари» (userId -> until): для фільтра «Заглушені». Маршрут окремий від `members/:id/...`. */
+  @RequirePermission('users.view')
   @Get('flock-mutes')
   flockMutes() {
     return { mutes: this.flockGateway.activeMutes() };
   }
 
   /** Чи заглушений учасник у своєму тексті «Отари» (пам'ять процесу). */
+  @RequirePermission('users.view')
   @Get('members/:id/flock-mute')
   memberFlockMute(@Param('id') id: string) {
     return { mutedUntil: this.flockGateway.mutedUntil(id) };
   }
 
   /** Заглушити учасника у своєму тексті «Отари» на minutes хв (0 - зняти); готові фрази лишаються. Без БД. */
+  @RequirePermission('users.moderate')
   @Post('members/:id/flock-mute')
-  setMemberFlockMute(@Param('id') id: string, @Body() body: { minutes?: unknown }) {
+  async setMemberFlockMute(@Param('id') id: string, @Body() body: { minutes?: unknown }, @Req() req: Request) {
+    await this.access.assertMayTouch(req.user as Actor, id);
     const m = typeof body?.minutes === 'number' && Number.isFinite(body.minutes) ? Math.floor(body.minutes) : NaN;
     if (!(m >= 0 && m <= 60 * 24 * 7)) throw new BadRequestException('invalid_minutes');
+    auditDetails(req, { action: 'users.mute', targetType: 'user', targetId: id, before: { mutedUntil: this.flockGateway.mutedUntil(id) }, after: { minutes: m } });
     return { mutedUntil: this.flockGateway.muteUser(id, m) };
   }
 
   /** VIP участника (открывает эксклюзивные скины «Королевства отары»). */
+  @RequirePermission('users.view')
   @Get('members/:id/vip')
   async getMemberVip(@Param('id') id: string) {
     const u = await this.prisma.user.findUnique({ where: { id }, select: { isVip: true } });
@@ -528,9 +608,13 @@ export class AdminController {
     return { vip: u.isVip };
   }
 
+  @RequirePermission('users.premium')
   @Post('members/:id/vip')
-  async setMemberVip(@Param('id') id: string, @Body() body: { vip?: unknown }) {
+  async setMemberVip(@Param('id') id: string, @Body() body: { vip?: unknown }, @Req() req: Request) {
     if (typeof body?.vip !== 'boolean') throw new BadRequestException('invalid_vip');
+    if (!reasonFrom(req)) throw new BadRequestException('reason_required');
+    const prev = await this.prisma.user.findUnique({ where: { id }, select: { isVip: true } });
+    auditDetails(req, { action: 'users.vip', targetType: 'user', targetId: id, before: prev ? { vip: prev.isVip } : undefined, after: { vip: body.vip } });
     const res = await this.prisma.user.updateMany({ where: { id }, data: { isVip: body.vip } });
     if (res.count === 0) throw new NotFoundException('member_not_found');
     authUserCache.invalidate(id);
@@ -538,26 +622,32 @@ export class AdminController {
   }
 
   /** Одноразовая ссылка сброса пароля (час): админ передаёт её человеку, почты в проекте нет. */
+  @RequirePermission('users.moderate')
   @Post('members/:id/password-reset')
   async issuePasswordReset(@Param('id') id: string, @Req() req: Request) {
     const actor = req.user as { id?: string } | undefined;
     if (!id?.trim()) throw new BadRequestException('Member id is required');
+    await this.access.assertMayTouch(req.user as Actor, id);
+    auditDetails(req, { action: 'users.password_reset', targetType: 'user', targetId: id });
     return this.passwordReset.issue(id, actor?.id ?? 'unknown');
   }
 
   /** «Киношка»: все созданные комнаты (агрегаты) для чистки и входа. */
+  @RequirePermission('content.manage')
   @Get('watch-rooms')
   listWatchRooms() {
     return this.watchParty.adminListRooms();
   }
 
   /** Удалить любую комнату «Киношки» (освобождает память рантайма, участники получат roomDeleted). */
+  @RequirePermission('content.manage')
   @Delete('watch-rooms/:id')
   deleteWatchRoom(@Param('id') id: string) {
     return this.watchParty.adminDeleteRoom(id);
   }
 
   /** Стать участником комнаты, чтобы зайти в неё как обычный зритель. */
+  @RequirePermission('content.manage')
   @Post('watch-rooms/:id/join')
   joinWatchRoom(@Param('id') id: string, @Req() req: Request) {
     const actor = req.user as { id?: string } | undefined;
@@ -565,6 +655,7 @@ export class AdminController {
     return this.watchParty.adminJoinRoom(id, actor.id);
   }
 
+  @RequirePermission('users.delete')
   @Delete('members/:id')
   async deleteMember(@Param('id') id: string, @Req() req: Request) {
     const actor = req.user as { id?: string; username?: string } | undefined;
@@ -589,10 +680,11 @@ export class AdminController {
       throw new NotFoundException('Member not found');
     }
 
-    const targetUsername = this.normalizeUsername(target.username);
-    if (targetUsername && isAdminDashboardUsername(targetUsername)) {
+    if (isSuperAdmin(target.id)) {
       throw new ForbiddenException('Cannot delete another admin account');
     }
+    await this.access.assertMayTouch(req.user as Actor, id);
+    auditDetails(req, { action: 'users.delete', targetType: 'user', targetId: id, before: { username: target.username } });
 
     // файлы пользовательских пазлов в Cloudinary удаляем до каскадного удаления строк
     await this.puzzleImages.removeAllOfUser(target.id);

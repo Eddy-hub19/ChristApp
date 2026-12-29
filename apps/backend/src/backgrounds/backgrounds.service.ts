@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { EmeraldReason, Prisma, RubyReason } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
+import { isSuperAdmin } from 'src/admin/access/role-registry';
 import { BACKGROUND_PRICE_EMERALDS, BACKGROUND_PRICE_RUBIES, PAID_BACKGROUND_IDS, isPaidBackgroundId, isRubyBackground } from './backgrounds.config';
 
 type Tx = Prisma.TransactionClient;
@@ -35,8 +35,8 @@ export class BackgroundsService {
   }
 
   /** Стан для екрана «Фон застосунку»: баланс, ціна й що вже доступне. */
-  async getState(userId: string, username: string | undefined | null): Promise<BackgroundsState> {
-    const admin = isAdminDashboardUsername(username);
+  async getState(userId: string): Promise<BackgroundsState> {
+    const admin = isSuperAdmin(userId);
     const [wallet, rows] = await Promise.all([
       this.walletOf(userId),
       admin ? Promise.resolve([]) : this.prisma.backgroundPurchase.findMany({ where: { userId }, select: { backgroundId: true } }),
@@ -49,9 +49,9 @@ export class BackgroundsService {
    * Покупка фону (scene-* за смарагди, grad-* за рубіни): перевірка id за білим списком, ідемпотентність (повторна покупка - 409 already_owned), баланс, списання,
    * запис покупки й журналу - в одній транзакції (профіль блокується, як у покупці скінів). Адміну купувати не треба (повертаємо стан без списання).
    */
-  async buy(userId: string, username: string | undefined | null, backgroundId: unknown): Promise<BackgroundsState> {
+  async buy(userId: string, backgroundId: unknown): Promise<BackgroundsState> {
     if (!isPaidBackgroundId(backgroundId)) throw fail(BadRequestException, 'invalid_background');
-    if (isAdminDashboardUsername(username)) return this.getState(userId, username);
+    if (isSuperAdmin(userId)) return this.getState(userId);
 
     const byRubies = isRubyBackground(backgroundId);
     const price = byRubies ? BACKGROUND_PRICE_RUBIES : BACKGROUND_PRICE_EMERALDS;
@@ -70,6 +70,6 @@ export class BackgroundsService {
       if (byRubies) await tx.rubyTransaction.create({ data: { ...entry, reason: RubyReason.BACKGROUND_PURCHASE } });
       else await tx.emeraldTransaction.create({ data: { ...entry, reason: EmeraldReason.BACKGROUND_PURCHASE_EMERALD } });
     });
-    return this.getState(userId, username);
+    return this.getState(userId);
   }
 }

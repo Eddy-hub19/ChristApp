@@ -1,3 +1,5 @@
+import { RequirePermission } from 'src/admin/access/require-permission.decorator';
+import { AdminAuditInterceptor } from 'src/admin/admin-audit.interceptor';
 import {
   BadRequestException,
   Body,
@@ -7,6 +9,7 @@ import {
   Post,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { AdminGuard } from '../../admin/admin.guard';
 import { JwtAuthGuard } from '../../auth/jwt.guard';
@@ -20,6 +23,8 @@ import type {
 /** Запуск парсера создаёт нагрузку на внешний сайт, поэтому доступ только администраторам. */
 @Controller('parser/lopukhin')
 @UseGuards(JwtAuthGuard, AdminGuard)
+@UseInterceptors(AdminAuditInterceptor)
+@RequirePermission('content.manage')
 export class LopukhinParserController {
   constructor(private readonly parser: LopukhinParserService) {}
 

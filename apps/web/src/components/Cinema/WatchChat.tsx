@@ -113,7 +113,7 @@ export default function WatchChat({
   const { user: viewer } = useAuth();
   const bubbleStylesVersion = useBubbleStylesVersion();
   const showOthersBubbleStyles = useShowOthersBubbleStyles();
-  const viewerBubbleStylesAllowed = canUseBubbleStyles(viewer?.username);
+  const viewerBubbleStylesAllowed = canUseBubbleStyles();
   const bubbleInfoById = useMemo(() => {
     const map = new Map<string, { style: BubbleStyleId; start: boolean }>();
     if (!viewerBubbleStylesAllowed) return map;

@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@/i18n/navigation";
 import { useAuth } from "@/hooks/useAuth";
-import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 import { apiFetch } from "@/lib/apiFetch";
 import { getAuthToken } from "@/lib/auth";
 import { getHttpApiBase } from "@/lib/apiBase";
@@ -62,7 +62,8 @@ export default function UserProfilePage({ params }: { params: Promise<{ userId: 
   const { data: relation } = useFriendRelation(userId, Boolean(user) && user?.id !== userId);
   const { isOnline, statusLine } = useFriendPresence();
   // «в сети» и чем занят человек видят друзья и админ
-  const status = (relation === "friends" || canSeeAdminPanelNav(user?.username)) && data ? statusLine(data.id, data.lastSeenAt) : "";
+  const seesPresence = useAdminAccess().can("users.view");
+  const status = (relation === "friends" || seesPresence) && data ? statusLine(data.id, data.lastSeenAt) : "";
   const name = data?.nickname ?? data?.username ?? "";
   return (
     <section className={styles.page}>

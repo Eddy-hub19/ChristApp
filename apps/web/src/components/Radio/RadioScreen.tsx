@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Headphones, ListMusic, ListPlus, Pause, Play, Plus, SkipForward, Users, Volume2 } from "lucide-react";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
 import { useAuth } from "@/hooks/useAuth";
-import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import { skipRadioTrack } from "@/lib/radioApi";
 import { formatTime } from "@/components/SheepPlayer/SheepPlayerSheet";
@@ -37,7 +37,7 @@ export default function RadioScreen() {
   const radio = useRadio();
   const player = usePlayer();
   const { user } = useAuth();
-  const isAdmin = useIsAdmin() === true;
+  const isAdmin = useAdminAccess().can("content.manage");
   const [skipping, setSkipping] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);

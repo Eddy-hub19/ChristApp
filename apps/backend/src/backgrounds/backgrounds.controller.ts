@@ -17,13 +17,13 @@ export class BackgroundsController {
   @Get()
   state(@Req() req: Request) {
     const u = this.who(req);
-    return this.backgrounds.getState(u.id, u.username);
+    return this.backgrounds.getState(u.id);
   }
 
   /** Купити фон за смарагди або рубіни (повертає оновлений стан). */
   @Post(':id/buy')
   buy(@Req() req: Request, @Param('id') id: string) {
     const u = this.who(req);
-    return this.backgrounds.buy(u.id, u.username, id);
+    return this.backgrounds.buy(u.id, id);
   }
 }

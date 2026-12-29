@@ -1,17 +1,19 @@
-import { Activity, Bug, BarChart3, Bell, Castle, Clapperboard, Gauge, Gem, HeartPulse, Puzzle, Settings, Ticket, Users, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, Coins, Crown, Languages, MessageSquare, MessageSquareWarning, Radio, Snowflake, Flag, Bug, BarChart3, Bell, Castle, Clapperboard, Gamepad2, Gauge, Gem, HeartPulse, Puzzle, Rabbit, ScrollText, Settings, ShieldCheck, Star, Ticket, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import type { Permission } from "@/lib/queries/adminAccess";
 
 /** Разделы админки. «Обзор» открывается по умолчанию; раздел живёт в адресе: /admin?tab=users. */
-export type AdminTab = "overview" | "analytics" | "users" | "notifications" | "promo" | "cinema" | "puzzles" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "processes" | "health" | "settings";
+export type AdminTab = "overview" | "analytics" | "users" | "roles" | "reports" | "premium" | "messenger" | "notifications" | "bible" | "cinema" | "radio" | "puzzles" | "decor" | "games" | "flock" | "bethlehem" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "economy" | "promo" | "health" | "processes" | "errors" | "flags" | "localization" | "audit" | "settings";
 
-export type AdminGroup = "main" | "comms" | "content" | "games" | "system";
+export type AdminGroup = "main" | "people" | "app" | "games" | "infra" | "system";
 
-/** Группы сайдбара и их разделы в порядке показа («Отары» из навигации убраны, сама игра не тронута). */
+/** Группы сайдбара и их разделы в порядке показа. */
 export const ADMIN_GROUPS: ReadonlyArray<{ id: AdminGroup; tabs: readonly AdminTab[] }> = [
-  { id: "main", tabs: ["overview", "analytics", "users"] },
-  { id: "comms", tabs: ["notifications", "promo"] },
-  { id: "content", tabs: ["cinema", "puzzles"] },
-  { id: "games", tabs: ["kingdoms", "kingdomBugs", "kingdomEconomy"] },
-  { id: "system", tabs: ["processes", "health", "settings"] },
+  { id: "main", tabs: ["overview", "analytics"] },
+  { id: "people", tabs: ["users", "roles", "reports", "premium"] },
+  { id: "app", tabs: ["messenger", "notifications", "bible", "cinema", "radio", "puzzles", "decor"] },
+  { id: "games", tabs: ["games", "flock", "kingdoms", "kingdomBugs", "kingdomEconomy", "bethlehem", "economy", "promo"] },
+  { id: "infra", tabs: ["health", "processes", "errors"] },
+  { id: "system", tabs: ["flags", "localization", "audit", "settings"] },
 ];
 
 export const ADMIN_TABS: AdminTab[] = ADMIN_GROUPS.flatMap((g) => [...g.tabs]);
@@ -22,20 +24,67 @@ export const ADMIN_TAB_ICONS: Record<AdminTab, LucideIcon> = {
   overview: Gauge,
   analytics: BarChart3,
   users: Users,
+  roles: ShieldCheck,
+  reports: MessageSquareWarning,
+  premium: Crown,
+  messenger: MessageSquare,
+  bible: BookOpen,
+  radio: Radio,
+  decor: Snowflake,
+  economy: Coins,
+  localization: Languages,
+  audit: ScrollText,
   notifications: Bell,
   promo: Ticket,
   cinema: Clapperboard,
   puzzles: Puzzle,
+  games: Gamepad2,
+  flock: Rabbit,
+  bethlehem: Star,
   kingdoms: Castle,
   kingdomBugs: Bug,
   kingdomEconomy: Gem,
   processes: Activity,
   health: HeartPulse,
+  errors: TriangleAlert,
+  flags: Flag,
   settings: Settings,
 };
 
+/** Разрешение, без которого раздел не показывается (сервер всё равно проверяет каждый запрос). */
+export const ADMIN_TAB_PERMISSION: Record<AdminTab, Permission> = {
+  overview: "dashboard.view",
+  analytics: "analytics.view",
+  users: "users.view",
+  roles: "roles.view",
+  reports: "chat.moderate",
+  premium: "economy.view",
+  messenger: "analytics.view",
+  bible: "content.manage",
+  radio: "content.manage",
+  decor: "content.manage",
+  economy: "economy.view",
+  localization: "content.manage",
+  notifications: "notifications.view",
+  promo: "promo.view",
+  cinema: "content.manage",
+  puzzles: "content.manage",
+  games: "games.view",
+  flock: "games.view",
+  bethlehem: "games.view",
+  kingdoms: "games.view",
+  kingdomBugs: "games.view",
+  kingdomEconomy: "economy.view",
+  processes: "system.view",
+  health: "system.view",
+  errors: "system.view",
+  audit: "audit.view",
+  flags: "settings.manage",
+  settings: "settings.manage",
+};
+
 /** Старые значения ?tab=: закладки и ссылки продолжают работать. */
-const LEGACY_TABS: Record<string, AdminTab> = { stats: "analytics", push: "notifications", watch: "cinema", flock: "overview" };
+const LEGACY_TABS: Record<string, AdminTab> = { stats: "analytics", push: "notifications", watch: "cinema" };
 
 export function groupOfTab(tab: AdminTab): AdminGroup {
   return ADMIN_GROUPS.find((g) => g.tabs.includes(tab))?.id ?? "main";

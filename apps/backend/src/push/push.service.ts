@@ -224,6 +224,17 @@ export class PushService implements OnModuleDestroy {
     };
   }
 
+  /** Пробная отправка рассылки только на собственные устройства автора. */
+  async sendPreview(userId: string, input: { title: string; body: string; targetUrl: string }) {
+    if (!this.isConfigured) throw new BadRequestException('push_not_configured');
+    const subs = await this.prisma.pushSubscription.findMany({ where: { userId }, select: { id: true, userId: true, endpoint: true, p256dh: true, auth: true } });
+    const createdAt = new Date().toISOString();
+    const results = await Promise.all(
+      subs.map((sub) => this.sendToSubscription(sub, { ...input, roomId: 'broadcast', senderId: 'system', createdAt, messageId: `preview-${Date.now()}-${sub.id}` }, 'test')),
+    );
+    return { devices: subs.length, sent: results.filter((r) => r.ok).length };
+  }
+
   async upsertSubscription(
     userId: string,
     dto: RegisterPushSubscriptionDto,
@@ -1007,8 +1018,9 @@ export class PushService implements OnModuleDestroy {
   }
 
   /** Сколько устройств и пользователей получат рассылку «всем». */
-  async countBroadcastRecipients() {
+  async countBroadcastRecipients(userIds?: string[]) {
     const rows = await this.prisma.pushSubscription.findMany({
+      ...(userIds ? { where: { userId: { in: userIds } } } : {}),
       select: { userId: true },
     });
     return {
@@ -1022,7 +1034,7 @@ export class PushService implements OnModuleDestroy {
    * Рассылка одного уведомления на все подписанные устройства (админка: «мы переезжаем» и т. п.).
    * Формат полезной нагрузки тот же, что ждёт sw.js; недействительные подписки (404/410) удаляются как обычно.
    */
-  async broadcast(input: { title: string; body: string; targetUrl: string }) {
+  async broadcast(input: { title: string; body: string; targetUrl: string; userIds?: string[] }) {
     // Рассылка «всем» отключена вместе с остальными видами пушей; включается только явным PUSH_ADMIN_BROADCAST=true
     if (this.configService.get<string>('PUSH_ADMIN_BROADCAST') !== 'true') {
       throw new BadRequestException('push_broadcast_disabled');
@@ -1031,6 +1043,7 @@ export class PushService implements OnModuleDestroy {
       throw new BadRequestException('push_not_configured');
     }
     const subs = await this.prisma.pushSubscription.findMany({
+      ...(input.userIds ? { where: { userId: { in: input.userIds } } } : {}),
       select: {
         id: true,
         userId: true,

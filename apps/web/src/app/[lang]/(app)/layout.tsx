@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import DesignBackdrop from "@/components/DesignBackdrop/DesignBackdrop";
 import AppBackground from "@/components/ChatBackground/ChatBackground";
+import AppStatusGate from "@/components/AppStatusGate/AppStatusGate";
 import AdaptiveMain from "@/components/AdaptiveMain/AdaptiveMain";
 import CinemaProvider from "@/components/Cinema/CinemaProvider";
 import AppWhatsNew from "@/components/AppWhatsNew/AppWhatsNew";
@@ -66,7 +67,9 @@ export default function AppShellLayout({
             <AppBackground />
             <ThemeToggle />
             <OnboardingGate />
-            <AdaptiveMain>{children}</AdaptiveMain>
+            <AdaptiveMain>
+              <AppStatusGate>{children}</AppStatusGate>
+            </AdaptiveMain>
             <TabBar />
           </CinemaProvider>
         </PresenceSocket>

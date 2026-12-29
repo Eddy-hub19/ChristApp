@@ -55,8 +55,8 @@
     "reproduce": "Reproduce",
     "reproduced": "Kingdom {code} created in your tester lobby"
   },
- "nav": {
-  "main": "Main",
+ "nav": {"people": "Users","app": "App","infra": "Infrastructure","reports": "Reports","premium": "Premium","messenger": "Messenger","bible": "Bible","radio": "Radio","decor": "Decorations","economy": "Economy","localization": "Localization","flags": "Feature Flags","bethlehem": "Bethlehem", "flock": "Flock", 
+  "main": "Overview",
   "comms": "Communications",
   "content": "Content",
   "games": "Games",
@@ -68,13 +68,16 @@
   "promo": "Promo codes",
   "cinema": "Cinema",
   "puzzles": "Puzzles",
-  "kingdoms": "Kingdoms",
+  "kingdoms": "Sheep Kingdom",
   "kingdomBugs": "Kingdom bugs",
   "kingdomEconomy": "Kingdom economy",
   "processes": "Processes",
-  "health": "Service health",
+  "health": "Servers",
+  "errors": "Errors and logs",
   "settings": "Settings",
-  "aria": "Admin navigation"
+  "aria": "Admin navigation",
+  "roles": "Roles",
+  "audit": "Audit log"
  },
  "app": "Christ App Admin",
  "backToApp": "Back to app",
@@ -115,7 +118,7 @@
   "from": "From",
   "to": "To"
  },
- "dash": {
+ "dash": {"new30": "New in 30 days", "flockNow": "Playing Flock", "flockArenas": "arenas: {count}", "kingdomNow": "Playing Sheep Kingdom", "kingdomRoomsNow": "kingdoms: {count}", "latestUsers": "Newest users", "latestErrors": "Latest errors", "noErrors": "No errors.", 
   "title": "Overview",
   "users": "Users",
   "online": "Online now",
@@ -132,8 +135,8 @@
   "promoUses": "Promo redemptions",
   "announcements": "Announcements",
   "pushDevices": "Push devices",
-  "regChart": "Registrations, 30 days",
-  "msgChart": "Messenger activity, 30 days",
+  "regChart": "Registrations",
+  "msgChart": "Messenger activity",
   "services": "Services",
   "recent": "Recent admin events",
   "noEvents": "No events yet",
@@ -158,7 +161,9 @@
    "online": "Online",
    "active": "Active",
    "vip": "VIP",
-   "disabled": "Disabled"
+   "disabled": "Disabled",
+   "inactive": "Inactive 30d",
+   "restricted": "Restricted"
   },
   "s": {
    "new": "Newest",
@@ -190,9 +195,29 @@
   "deleteConfirm": "Delete {name} (@{username}) permanently? This cannot be undone.",
   "deleteYes": "Yes, delete",
   "deleteFail": "Could not delete",
-  "noBio": "No bio"
+  "noBio": "No bio",
+  "anyRole": "Any role",
+  "r": {"staff": "All staff", "none": "No role"},
+  "regFrom": "From",
+  "regTo": "To",
+  "streak": "Day streak",
+  "bible": "Bible chapters",
+  "quiz": "Quiz: wins / games",
+  "flockStats": "Flock",
+  "flockGames": "Games",
+  "flockBest": "Best mass",
+  "flockEaten": "Eaten",
+  "flockTop": "Minutes in top",
+  "flockColiseum": "Arena wins",
+  "achievements": "Achievements",
+  "noAchievements": "No achievements yet",
+  "gameFlock": "Flock",
+  "gameKingdom": "Kingdom",
+  "history": "Admin actions",
+  "noHistory": "No actions yet",
+  "restrict": {"title": "Restrictions", "kind": "Restriction type", "term": "Duration", "apply": "Restrict", "lift": "Lift", "none": "No restrictions", "reason": "Reason", "revoked": "lifted by {name}", "confirmAdd": "{kind}, duration: {term}. Enter a reason.", "confirmLift": "Lift this restriction? Enter a reason.", "kinds": {"ban": "Blocked", "chat_mute": "Muted", "games": "Games banned"}, "terms": {"h1": "1 hour", "h24": "1 day", "h72": "3 days", "h168": "7 days", "h720": "30 days", "h0": "permanent"}, "errors": {"super_admin_protected": "A Super Admin cannot be restricted.", "own_account": "You cannot restrict yourself.", "staff_account": "Only a Super Admin can restrict a staff account.", "generic": "Something went wrong."}}
  },
- "an": {
+ "an": {"activeDaily": "Daily active users", "collectedSince": "Collected since {date}.", "collecting": "Data is still being collected.", "sections": "App sections, people in period", "section": {"flock": "Flock", "kingdom": "Sheep Kingdom", "radio": "Radio", "cinema": "Cinema", "game": "Games"}, 
   "title": "Analytics",
   "p": {
    "today": "Today",
@@ -227,22 +252,16 @@
   "activity": "Activity"
  },
  "notif": {
+  "audience": "Audience", "aud": {"all": "Everyone", "admins": "Staff", "testers": "Testers", "premium": "Premium", "active": "Seen in the last 7 days", "users": "Selected people"}, "users": "Usernames or ids, comma separated", "channels": "Channels", "push": "Push notification", "banner": "In-app banner", "bannerHours": "Banner, hours", "bannerAll": "The banner is only available for “Everyone”", "schedule": "Send later", "scheduleHint": "Leave empty to send now", "reach": "Push reaches {users} people, {devices} devices (audience: {total})", "test": "Send a test push to me", "testResult": "Sent to your devices: {sent} of {devices}", "plan": "Schedule", "confirmNow": "Send “{title}”? Push recipients: {users}. This cannot be undone.", "confirmLater": "Schedule “{title}” for {when}?", "cancel": "Cancel", "cancelConfirm": "Cancel the scheduled message “{title}”?", "status": {"scheduled": "Scheduled", "sending": "Sending", "sent": "Sent", "canceled": "Canceled", "failed": "Failed"}, "stats": "Delivered {sent}, failed {failed}, subscriptions removed {removed}", "colWhen": "When", "colText": "Notification", "colAud": "Audience", "colStatus": "Status", "empty": "Nothing has been sent yet", "noOpens": "Only delivery results are shown: opens and clicks are not tracked.", "errors": {"push_broadcast_disabled": "Mass push is disabled on the server (PUSH_ADMIN_BROADCAST)", "push_not_configured": "Push is not configured on the server", "users_not_found": "Users not found", "invalid_schedule": "Invalid send time", "invalid_url": "The link must be an in-app path such as /chat", "interrupted": "Interrupted by a server restart", "other": "Could not complete"},
   "title": "Notifications",
-  "compose": "New push notification",
+  "compose": "New notification",
   "t": "Title",
   "b": "Text",
   "url": "Link inside the app",
-  "recipients": "Recipients",
-  "allDevices": "All subscribed devices: {count}",
   "preview": "Preview",
-  "send": "Send to everyone",
-  "confirm": "Send this notification to {count} devices? It cannot be recalled.",
+  "send": "Send",
   "sending": "Sending…",
-  "result": "Sent: {sent}, failed: {failed}",
-  "cooldown": "A broadcast was sent recently. Wait a minute before the next one.",
   "history": "Broadcast history",
-  "historyNote": "From the admin audit log: time and result code. Recipient counts are shown only right after sending.",
-  "noHistory": "No broadcasts yet",
   "more": "Announcements and “What's new”"
  },
  "promo": {
@@ -343,14 +362,31 @@
    "status": "Status",
    "last": "Last run",
    "next": "Next run",
-   "error": "Error"
+   "error": "Error",
+   "runs": "OK / failed",
+   "actions": "Actions"
   },
   "st": {
-   "ok": "Running",
+   "ok": "Succeeded",
    "error": "Error",
    "overdue": "Delayed",
-   "pending": "Waiting for first run"
+   "pending": "Waiting for first run",
+   "running": "In progress",
+   "stopped": "Stopped",
+   "unavailable": "Unavailable"
   },
+  "now": "now",
+  "in": "in {value}",
+  "history": "History",
+  "run": "Run now",
+  "runConfirm": "Run “{name}” now?",
+  "runFailed": "Could not start: the task is already running or was started too often.",
+  "lastSuccess": "Last successful run",
+  "memoryOnly": "Successful runs are kept for 7 days, failures for 30 days.",
+  "noHistory": "No runs yet",
+  "counts": "{ok} / {failed}",
+  "result": {"ok": "Success", "fail": "Failed"},
+  "trigger": {"schedule": "scheduled", "startup": "on startup", "manual": "manual"},
   "every": "every {value}",
   "sec": "{n} s",
   "min": "{n} min",
@@ -359,6 +395,7 @@
   "took": "{ms} ms",
   "empty": "No background processes",
   "task": {
+   "broadcasts": {"n": "Scheduled messages", "d": "Sends notifications whose time has come"},
    "radio-sync": {
     "n": "Radio sync",
     "d": "Removes tracks deleted from storage from the air"
@@ -378,7 +415,12 @@
    "flock-quests": {
     "n": "Flock quests",
     "d": "Saves accumulated quest progress"
-   }
+   },
+   "task-history-cleanup": {"n": "Process history cleanup", "d": "Deletes old run records"},
+   "error-log-cleanup": {"n": "Error log cleanup", "d": "Removes errors not seen for 30 days"},
+   "metrics-sample": {"n": "Metrics sampling", "d": "Records a history point and checks thresholds every minute"},
+   "activity-sample": {"n": "Activity tracking", "d": "Records every minute who is in the app and where"},
+   "refresh-sessions": {"n": "Session cleanup", "d": "Deletes expired and revoked sign-in sessions"}
   },
   "flock": "Flock",
   "kingdoms": "Kingdoms",
@@ -390,6 +432,9 @@
   "kActive": "Active",
   "kPlayers": "Players"
  },
+ "errors": {"day": "24h", "search": "Text, location or request ID", "source": "Source", "anySource": "All sources", "sources": {"api": "API", "web": "Browser", "ws": "WebSocket", "task": "Background tasks", "game": "Game server", "save": "Saves", "db": "Database"}, "level": "Level", "anyLevel": "All levels", "period": "Period", "periods": {"h0": "All time", "h1": "Last hour", "h24": "Last 24 hours", "h168": "Last 7 days"}, "export": "Export diagnostics", "exportFailed": "Export failed.", "message": "Message", "count": "Count", "firstSeen": "First seen", "lastSeen": "Last seen", "context": "Location", "noStack": "No stack trace.", "occurrences": "Recent occurrences"},
+ "infra": {"historyEmpty": "History is still building up: one point per minute.", "http": "HTTP, last minute", "requests": "Requests", "avg": "Average time", "games": "Games and version", "flock": "Flock players", "flockSub": "{arenas} arenas, {bots} bots", "kingdom": "Sheep Kingdom players", "kingdomSub": "{active} of {rooms} rooms have players", "version": "Version", "deploy": "Last deploy", "host": "Server and Docker", "hostState": {"not_configured": "The server metrics collector is not set up (scripts/host-metrics). Values above are measured inside the container.", "unavailable": "The server metrics collector is not responding (scripts/host-metrics).", "stale": "Collector data is stale."}, "hostCpu": "Server CPU", "hostRam": "Server memory", "hostDisk": "Server disk", "images": "Docker images", "buildCache": "Build cache", "volumes": "Volumes", "logs": "Container logs", "containers": "Containers", "name": "Name", "state": "State", "health": "Health", "restarts": "Restarts", "history": "History", "range": {"h1": "1h", "h6": "6h", "h24": "24h", "h168": "7 days"}, "series": {"cpu": "CPU, %", "mem": "Memory, %", "disk": "Disk, %", "req": "HTTP requests", "p95": "Response P95", "c5xx": "5xx errors", "sockets": "WebSocket connections", "online": "Online"}, "alerts": "Alerts", "now": "Now", "critical": "Critical", "warning": "Warning", "ongoing": "ongoing", "noAlerts": "No alerts yet.", "alert": {"db_down": "Database is unavailable", "cpu": "High CPU load", "memory": "Low memory", "disk": "Disk is filling up", "db_connections": "Too many database connections", "errors": "Many server errors", "http_slow": "Slow API responses", "http_5xx": "Many 5xx responses", "collector": "Metrics collector is silent", "container_down": "Container stopped", "container_unhealthy": "Container unhealthy", "docker_disk": "Docker images and cache have grown", "docker_logs": "Container logs have grown"}},
+ "games": {"open": "Open", "playingNow": "Playing now", "week": "Last 7 days", "month": "Last 30 days", "everPlayed": "Ever played", "kingdoms": "Kingdoms", "bethlehem": "Bethlehem", "onSceneNow": "On the scene now", "gifts": "Gifts", "others": "Other games", "quizPlayers": "Quiz players", "quizGames": "Quiz games", "quizWins": "wins: {count}", "memorize": "Memorizing verses", "puzzleImages": "Puzzle pictures", "localNote": "Single-player games run in the browser: the server knows only what is shown here.", "flock": "Flock", "empty": "Nothing yet.", "min": "{value} min", "arenas": "Arenas", "sessionNow": "Current sessions, average", "sessionAvg": "Session, average", "sessionsCount": "finished: {count}", "gamesPlayed": "Games", "server": "Game server", "noArenas": "No active arenas.", "arena": "Arena", "map": "Map", "people": "Players", "bots": "Bots", "late": "Tick delay", "started": "Started", "mapChange": "Map change", "circle": "ring", "ms": "{value} ms", "rotation": "Map rotation", "quests": "Today's quests", "claimed": "{claimed} of {assigned} claimed", "achievements": "Achievements", "players": "players: {count}", "rewards": "Rewards, 7 days", "teamRewards": "Team rewards", "rubies": "rubies: {count}", "coliseum": "Arena wins", "streaks": "Day streaks", "recordsToday": "Today's records", "topMass": "Best mass", "topTime": "Time in top", "hidden": "hidden: {count}", "participants": "Participants", "limit": "Gifts per person", "noteLimit": "note up to {count} characters", "giftsByDay": "Gifts, 14 days", "giftsByKind": "Gifts by kind", "inactive": "Inactive 7 days", "population": "Population", "buildings": "Buildings", "zones": "Areas opened", "stock": "Stored resources", "rewardsIssued": "Rewards issued", "saveSize": "Save size", "lastSave": "Last save", "roomsLoaded": "Rooms in memory", "roomsActive": "with players: {count}", "tick": "Simulation tick", "tickMax": "max {value}", "snapshot": "Snapshot", "perSec": "{value} per second", "saves": "Saves", "saveFailures": "failures: {count}", "lastOkSave": "Last successful", "reconnects": "Reconnects", "enterErrors": "Join errors", "sinceRestart": "Since server restart: {time}", "loadedRooms": "Rooms in memory", "code": "Code", "chapter": "Chapter", "chapters": "Chapters", "there": "On chapter now", "completed": "Completed", "avgTime": "Completion time", "minSamples": "{value} min (from {count})", "diagnostics": "Diagnostics", "playTime": "Play time", "guards": "guards: {count}", "positions": "Player positions", "inMemory": "In server memory", "yes": "yes", "no": "no"},
  "health": {
   "title": "Service status",
   "updated": "Updated {time}",
@@ -530,5 +575,220 @@
   "delete": "Delete",
   "cancel": "Cancel",
   "newCount": "{n} new"
- }
+ },
+ "roles": {
+  "role": "Role",
+  "none": "No role",
+  "assign": "Assign a role",
+  "search": "Search by name or email",
+  "locked": "from config",
+  "staff": "Staff",
+  "member": "Member",
+  "matrix": "What each role can do",
+  "confirmSet": "Give {name} the “{role}” role?",
+  "confirmRemove": "Remove the role from {name}?",
+  "reason": "Reason for the change",
+  "apply": "Apply",
+  "failed": "Failed: check permissions and the reason.",
+  "name": {
+   "super_admin": "Super Admin",
+   "admin": "Admin",
+   "moderator": "Moderator",
+   "game_master": "Game Master",
+   "support": "Support",
+   "developer": "Developer",
+   "analyst": "Analyst",
+   "tester": "Tester"
+  },
+  "perm": {
+   "dashboard_view": "dashboard",
+   "analytics_view": "analytics",
+   "users_view": "view users",
+   "users_moderate": "mutes and password resets",
+   "users_premium": "grant VIP",
+   "users_delete": "delete accounts",
+   "economy_view": "view economy",
+   "economy_manage": "grants and prices",
+   "roles_view": "view roles",
+   "roles_manage": "assign roles",
+   "promo_view": "view promo codes",
+   "promo_manage": "manage promo codes",
+   "notifications_view": "view notifications",
+   "notifications_send": "send notifications",
+   "chat_moderate": "chat moderation",
+   "content_manage": "content and moderation",
+   "games_view": "view games",
+   "games_manage": "manage games",
+   "system_view": "server status",
+   "system_manage": "run jobs and benchmarks",
+   "audit_view": "audit log",
+   "settings_manage": "app settings"
+  }
+ },
+ "audit": {
+  "actor": "Who (username)",
+  "action": "Action or path",
+  "when": "When",
+  "who": "Who",
+  "what": "Action",
+  "reason": "Reason",
+  "result": "Result",
+  "request": "Request",
+  "target": "Target",
+  "before": "Before",
+  "after": "After"
+ },
+  "flags": {
+    "open": "Open to everyone",
+    "on": "On",
+    "off": "Off",
+    "turnOn": "Turn maintenance on",
+    "turnOff": "Turn maintenance off",
+    "message": "Message {lang}",
+    "audience": "Who can open it",
+    "beyond": "Who can play later chapters",
+    "lastChapter": "Last chapter open to everyone",
+    "noLimit": "no limit",
+    "percent": "Share of users, %",
+    "users": "Usernames or ids, comma separated",
+    "save": "Save",
+    "apply": "Apply",
+    "changed": "Changed {when}",
+    "reason": "Reason (required)",
+    "confirm": "The change applies immediately. People who lose access are disconnected; saves are not touched.",
+    "confirmMaintenance": "Everyone except staff will immediately see the maintenance screen and be disconnected.",
+    "failed": "Could not save",
+    "usersNotFound": "Users not found",
+    "aud": {
+      "all": "Everyone",
+      "admins": "Staff only",
+      "testers": "Testers and staff",
+      "users": "Selected people and staff",
+      "percent": "A share of users",
+      "none": "Nobody"
+    },
+    "key": {
+      "section_radio": {
+        "n": "Radio",
+        "d": "Broadcast and tracks"
+      },
+      "section_cinema": {
+        "n": "Cinema",
+        "d": "Watch-together rooms"
+      },
+      "section_flock": {
+        "n": "“Flock”",
+        "d": "Arena and game profile"
+      },
+      "section_kingdom": {
+        "n": "Sheep Kingdom",
+        "d": "Kingdoms and the game itself"
+      },
+      "section_bethlehem": {
+        "n": "Bethlehem",
+        "d": "The gift scene"
+      },
+      "kingdom_chapters": {
+        "n": "Sheep Kingdom chapters",
+        "d": "Entering a kingdom past this chapter is limited to the chosen audience. Running games and saves are not touched"
+      },
+      "maintenance": {
+        "n": "Maintenance mode",
+        "d": "Closes the app for everyone except staff. Sign-in and the admin panel keep working"
+      }
+    }
+  },
+  "community": {
+    "reports": "Reports",
+    "status": "Status",
+    "open": "Open",
+    "resolved": "Resolved",
+    "noReports": "No reports",
+    "author": "Author",
+    "message": "Message",
+    "reportedBy": "Reported by",
+    "delete": "Delete",
+    "dismiss": "Dismiss",
+    "deleted": "Message deleted",
+    "dismissed": "Dismissed",
+    "confirmDelete": "Delete “{text}” from the public chat for everyone?",
+    "publicChat": "Public chat",
+    "search": "Search text",
+    "noMessages": "No messages",
+    "when": "When",
+    "reasonOptional": "Reason (optional)",
+    "direct": "Direct chats",
+    "groups": "Group chats",
+    "messages": "Messages total",
+    "senders": "Senders, 7 days",
+    "senders30": "30 days: {count}",
+    "files": "Attachments",
+    "storage": "Attachment size",
+    "sized": "size known for {count}",
+    "openReports": "Open reports",
+    "perDay": "Messages, 30 days",
+    "byType": "Types, 30 days",
+    "privacy": "Direct and group conversations cannot be read from the admin panel: only counts are shown."
+  },
+  "economyHub": {
+    "premiumUsers": "With Premium",
+    "premiumNote": "The app takes no payments: Premium is granted and revoked by an administrator on the user card.",
+    "premiumList": "Premium users",
+    "nobody": "Nobody has Premium",
+    "history": "Grants and revocations",
+    "noHistory": "No log entries",
+    "granted": "Granted",
+    "revoked": "Revoked",
+    "currency": "Currency",
+    "ruby": "Rubies",
+    "emerald": "Emeralds",
+    "searchUser": "Username",
+    "reason": "Reason",
+    "allReasons": "All reasons",
+    "summary": "Last 30 days",
+    "operations": "Operations",
+    "total": "Total",
+    "ledger": "Transactions",
+    "noOperations": "No transactions",
+    "user": "User",
+    "change": "Change",
+    "balance": "Balance after",
+    "when": "When",
+    "byAdmin": "administrator"
+  },
+  "content": {
+    "radio": "Broadcast queue",
+    "openRadio": "Open radio",
+    "skip": "Skip track",
+    "failed": "Could not complete",
+    "noTracks": "No tracks",
+    "track": "Track",
+    "length": "Length",
+    "listens": "Listens",
+    "likes": "Likes",
+    "playNow": "Play now",
+    "playNext": "Play next",
+    "delete": "Delete",
+    "confirmTrack": "Delete “{title}”?",
+    "reads30": "Chapters read, 30 days",
+    "readsByDay": "Reading by day",
+    "topBooks": "Most read books",
+    "noReads": "No data yet",
+    "bibleNote": "Counters are anonymous. Translation texts ship with the app and are not edited here.",
+    "on": "On",
+    "off": "Off",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "snow": {
+      "n": "Snow",
+      "d": "Snowfall across the app. Each user's own setting still applies."
+    },
+    "garland": {
+      "n": "Garland",
+      "d": "Garlands on the sign-in screen, chat headers, the chat list and announcements. Personal bubble styles are not affected."
+    },
+    "keys": "Strings total",
+    "missing": "Missing in {lang}",
+    "localizationNote": "Shows missing and empty interface strings. Texts are edited in the repository and ship with releases."
+  }
 }

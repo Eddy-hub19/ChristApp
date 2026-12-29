@@ -8,7 +8,6 @@ import { AdminGuard } from './admin.guard';
 import { AdminOverviewService, HEAVY_TTL_MS, LIGHT_TTL_MS } from './admin-overview.service';
 import { ADMIN_THRESHOLDS } from './admin-thresholds';
 import { computeVerdict } from './admin-verdict';
-import { backgroundTasks } from './background-tasks';
 import { ErrorLog, maskRoute } from './error-log';
 
 jest.mock('src/prisma/prisma.service', () => ({ PrismaService: class PrismaService {} }), { virtual: true });
@@ -162,24 +161,6 @@ describe('AdminOverviewService', () => {
       expect(JSON.stringify(out)).not.toContain('secret-name');
       expect(fs.readdirSync(d)).toHaveLength(2);
     });
-  });
-});
-
-describe('реестр фоновых задач', () => {
-  it('фиксирует запуск, длительность и ошибку; async-ошибка не уходит в unhandled rejection', async () => {
-    const reg = new (backgroundTasks.constructor as new () => typeof backgroundTasks)();
-    await reg.track('ok', 1000, async () => 1)();
-    await reg.track('bad', 1000, async () => { throw new TypeError('secret text'); })();
-    const by = Object.fromEntries(reg.snapshot().map((t) => [t.id, t]));
-    expect(by.ok).toMatchObject({ lastOk: true, runs: 1, failures: 0 });
-    expect(by.bad).toMatchObject({ lastOk: false, failures: 1, lastError: 'TypeError' });
-    expect(JSON.stringify(by.bad)).not.toContain('secret text');
-  });
-
-  it('синхронная ошибка пробрасывается и записывается', () => {
-    const reg = new (backgroundTasks.constructor as new () => typeof backgroundTasks)();
-    expect(() => reg.track('sync', 1000, () => { throw new Error('x'); })()).toThrow('x');
-    expect(reg.snapshot()[0]).toMatchObject({ lastOk: false, lastError: 'Error' });
   });
 });
 

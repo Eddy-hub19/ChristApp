@@ -3,7 +3,7 @@ import { SECRET } from './kingdom.config';
 import type { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
 import { NUM_SKINS, isLobbyHiddenSkin, isPaidSkin, isSelectableSkin } from 'src/flock/flock.config';
-import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
+import { adminCan } from 'src/admin/access/role-registry';
 import { KingdomEconomyService } from './economy/economy';
 import { KingdomShopService, VIP_SKINS, needsUnlock } from './kingdom.shop';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
@@ -197,7 +197,7 @@ export class KingdomController {
 
   @Post(':code/delete')
   async remove(@Req() req: Request, @Param('code') code: string) {
-    return this.out(await this.gateway.manager.requestRemove(this.uid(req), this.code(code), 'delete', isAdminDashboardUsername((req.user as { username?: string }).username)));
+    return this.out(await this.gateway.manager.requestRemove(this.uid(req), this.code(code), 'delete', adminCan(this.uid(req), 'games.manage')));
   }
 
   @Post(':code/reset')

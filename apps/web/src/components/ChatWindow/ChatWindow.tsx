@@ -65,6 +65,7 @@ type ChatWindowProps = {
   pinnedMessageIds?: ReadonlySet<string>;
   canDeleteOwnMessages?: boolean;
   canModerateMessages?: boolean;
+  reportable?: boolean;
   /** Прокрутка до повідомлення (наприклад, з прев'ю відповіді). */
   jumpToMessageRef?: MutableRefObject<((messageId: string) => void) | null>;
   /** Сколько моих сообщений получили реакцию (овечки справа снизу) и обработчик клика по сердечку. */
@@ -138,6 +139,7 @@ function ChatWindow({
   pinnedMessageIds,
   canDeleteOwnMessages = false,
   canModerateMessages = false,
+  reportable = false,
   topBanner,
   typingStatuses = [],
   gameActivities = [],
@@ -290,7 +292,7 @@ function ChatWindow({
   // Стили пузырей: стиль каждого сообщения и «первое в группе» (персонаж рисуем один раз на группу одного автора).
   const bubbleStylesVersion = useBubbleStylesVersion();
   const showOthersBubbleStyles = useShowOthersBubbleStyles();
-  const viewerBubbleStylesAllowed = canUseBubbleStyles(currentUser?.username);
+  const viewerBubbleStylesAllowed = canUseBubbleStyles();
   const bubbleInfoById = useMemo(() => {
     const map = new Map<string, { style: BubbleStyleId; start: boolean }>();
     if (!viewerBubbleStylesAllowed) return map;
@@ -799,6 +801,7 @@ function ChatWindow({
             isPinned={pinnedMessageIds?.has(message.id)}
             canDeleteOwnMessage={canDeleteOwnMessages}
             canDeleteAnyMessage={canModerateMessages}
+            reportable={reportable}
             showReadReceipt={Boolean(
               readReceiptUsers.length ||
               (readReceiptMessageId && readReceiptMessageId === message.id),

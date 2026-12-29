@@ -1,3 +1,4 @@
+import { restrictions } from 'src/restrictions/restriction-registry';
 import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { Strategy, ExtractJwt } from 'passport-jwt';
@@ -28,6 +29,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!payload?.sub) {
       return null;
     }
+
+    if (restrictions.has(payload.sub, 'ban')) return null;
 
     const cached = authUserCache.get(payload.sub);
     if (cached) return cached;

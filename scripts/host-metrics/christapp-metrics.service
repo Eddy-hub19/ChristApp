@@ -1,0 +1,8 @@
+[Unit]
+Description=ChristApp host metrics for the admin panel
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /root/ChristApp/scripts/host-metrics/collect.py /root/ChristApp/metrics/host.json
+Nice=10

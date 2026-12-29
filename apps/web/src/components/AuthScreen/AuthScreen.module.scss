@@ -637,3 +637,8 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.35);
   }
 }
+
+/* Гирлянды выключены в админ-панели. */
+:global(html[data-garland="off"]) .garlandTop {
+  display: none;
+}

@@ -1567,3 +1567,8 @@ html[data-theme="light"] .chatListSection {
     }
   }
 }
+
+/* Гирлянды выключены в админ-панели. */
+:global(html[data-garland="off"]) .chatListSection .header .brandTitle::after {
+  display: none;
+}

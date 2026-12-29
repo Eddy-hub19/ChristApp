@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_GROUPS, ADMIN_TABS, adminTabHref, groupOfTab, parseAdminTab } from "./adminNav";
 
 describe("adminNav", () => {
-  it("группы покрывают все разделы без повторов и без «Отар»", () => {
+  it("группы покрывают все разделы без повторов", () => {
     expect(new Set(ADMIN_TABS).size).toBe(ADMIN_TABS.length);
-    expect(ADMIN_GROUPS.map((g) => g.id)).toEqual(["main", "comms", "content", "games", "system"]);
-    expect(ADMIN_TABS).not.toContain("flock" as never);
+    expect(ADMIN_GROUPS.map((g) => g.id)).toEqual(["main", "people", "app", "games", "infra", "system"]);
+    expect(ADMIN_TABS).toContain("flock");
   });
   it("разбирает адрес и старые значения", () => {
     expect(parseAdminTab("users")).toBe("users");
     expect(parseAdminTab("stats")).toBe("analytics");
     expect(parseAdminTab("push")).toBe("notifications");
     expect(parseAdminTab("watch")).toBe("cinema");
-    expect(parseAdminTab("flock")).toBe("overview");
+    expect(parseAdminTab("flock")).toBe("flock");
     expect(parseAdminTab("nope")).toBe("overview");
     expect(parseAdminTab(null)).toBe("overview");
   });

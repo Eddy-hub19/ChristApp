@@ -1,3 +1,4 @@
+import { adminRoles } from 'src/admin/access/role-registry';
 import { MessageType } from '@prisma/client';
 import { JwtService } from '@nestjs/jwt';
 import { ChatGateway } from './chat.gateway';
@@ -541,6 +542,7 @@ describe('ChatGateway', () => {
   });
 
   it('allows admin to delete foreign message', async () => {
+    adminRoles.set('admin-1', 'super_admin');
     const admin = { id: 'admin-1', username: 'neskai', nickname: 'neskai' };
     const client = createClient(admin);
 

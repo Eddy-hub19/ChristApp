@@ -1,3 +1,5 @@
+import { flags } from 'src/flags/flag-registry';
+import { restrictions } from 'src/restrictions/restriction-registry';
 import { userActivity } from 'src/chat/activity.registry';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -139,6 +141,7 @@ export class WatchPartyGateway
     @ConnectedSocket() client: WatchSocket,
   ) {
     const userId = client.data.watchUserId;
+    if (userId && !flags.sectionOpen('cinema', userId)) return { ok: false, code: 'SECTION_DISABLED' };
     const roomId = readRoomId(body);
     if (!userId) return { ok: false, code: 'UNAUTHORIZED' };
     if (!roomId) return { ok: false, code: 'NOT_FOUND' };
@@ -379,6 +382,7 @@ export class WatchPartyGateway
     if (!this.watchParty.isPresent(roomId, userId)) {
       return { ok: false, code: 'NOT_IN_ROOM' };
     }
+    if (restrictions.has(userId, 'chat_mute')) return { ok: false, code: 'MUTED' };
     if (!this.limiter.allow(`${client.id}:msg`, 5, 5_000)) {
       return { ok: false, code: 'RATE_LIMITED' };
     }
@@ -417,6 +421,7 @@ export class WatchPartyGateway
   ) {
     const userId = client.data.watchUserId;
     const roomId = readRoomId(body);
+    if (restrictions.has(userId, 'chat_mute')) return { ok: false, code: 'MUTED' };
     if (
       !userId ||
       !roomId ||

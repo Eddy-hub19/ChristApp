@@ -43,3 +43,6 @@ pnpm-debug.log*
 apps/backend/secrets/
 docs/admin-redesign-screenshots/
 apps/web/public/kingdom-bench/
+
+# показатели сервера (scripts/host-metrics)
+/metrics/

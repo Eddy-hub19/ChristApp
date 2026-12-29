@@ -19,7 +19,7 @@ import { UpdateProfileDto } from './dto/update-profile.dto';
 import { normalizeUsernameHandle } from './username.util';
 import { PUBLIC_USER_PROFILE_SELECT } from '../common/public-user';
 import { FriendsService } from '../friends/friends.service';
-import { isAdminDashboardUsername } from '../config/admin-dashboard';
+import { adminCan } from '../admin/access/role-registry';
 import { buildProfileStats, parseBibleProgress } from './profile-stats';
 import {
   applyVisit,
@@ -81,9 +81,7 @@ export class UsersService {
       this.friends.friendIds(viewerId),
     ]);
     // Админ видит «был в сети» у всех.
-    const viewerIsAdmin = isAdminDashboardUsername(
-      users.find((u) => u.id === viewerId)?.username,
-    );
+    const viewerIsAdmin = adminCan(viewerId, 'users.view');
     // Активность нужна только тем, чей lastSeenAt зритель вправе увидеть (он сам, друзья, у админа - все):
     // раньше считалась по ВСЕЙ таблице сообщений для всех пользователей.
     const visibleIds = viewerIsAdmin
@@ -139,7 +137,7 @@ export class UsersService {
               }
             : {}),
         };
-    const [rows, friendIds, viewer, total] = await Promise.all([
+    const [rows, friendIds, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
         select: PUBLIC_USER_PROFILE_SELECT,
@@ -148,13 +146,12 @@ export class UsersService {
         ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
       }),
       this.friends.friendIds(viewerId),
-      this.prisma.user.findUnique({ where: { id: viewerId }, select: { username: true } }),
       // общее число нужно только первой странице (счётчик «в сети из N»)
       opts.cursor || ids ? Promise.resolve<number | null>(null) : this.prisma.user.count({ where }),
     ]);
     const hasMore = !ids && rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
-    const viewerIsAdmin = isAdminDashboardUsername(viewer?.username);
+    const viewerIsAdmin = adminCan(viewerId, 'users.view');
     const visibleIds = page
       .map((u) => u.id)
       .filter((id) => viewerIsAdmin || id === viewerId || friendIds.has(id));
@@ -213,11 +210,7 @@ export class UsersService {
 
     // «Был в сети» - друзьям, самому пользователю и админу
     if (id !== viewerId && !(await this.friends.areFriends(viewerId, id))) {
-      const viewer = await this.prisma.user.findUnique({
-        where: { id: viewerId },
-        select: { username: true },
-      });
-      if (isAdminDashboardUsername(viewer?.username)) return user;
+      if (adminCan(viewerId, 'users.view')) return user;
       return { ...user, lastSeenAt: null };
     }
     return user;
@@ -402,11 +395,7 @@ export class UsersService {
 
     if (hasBubbleStyle && dto.bubbleStyle !== 'default') {
       // при BUBBLE_STYLES_ACCESS = 'admin' (тестовый режим) менять стиль может только админ; при 'all' - любой
-      const me = await this.prisma.user.findUnique({
-        where: { id: userId },
-        select: { username: true },
-      });
-      if (!canUseBubbleStyles(me?.username)) {
+      if (!canUseBubbleStyles(userId)) {
         throw new ForbiddenException('Стили пузырей пока недоступны');
       }
     }

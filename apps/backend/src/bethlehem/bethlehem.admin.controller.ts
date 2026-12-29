@@ -1,4 +1,6 @@
-import { BadRequestException, Controller, Delete, Get, NotFoundException, Param, ParseIntPipe, Post, Query, UseGuards } from '@nestjs/common';
+import { RequirePermission } from 'src/admin/access/require-permission.decorator';
+import { AdminAuditInterceptor } from 'src/admin/admin-audit.interceptor';
+import { BadRequestException, Controller, Delete, Get, NotFoundException, Param, ParseIntPipe, Post, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
 import { AdminGuard } from 'src/admin/admin.guard';
 import { BethlehemGateway } from './bethlehem.gateway';
@@ -7,6 +9,8 @@ import { BethlehemService } from './bethlehem.service';
 /** Модерация даров «Вифлеема»: список, скрыть/показать, убрать записку, удалить. Только админ. */
 @Controller('admin/bethlehem/gifts')
 @UseGuards(JwtAuthGuard, AdminGuard)
+@UseInterceptors(AdminAuditInterceptor)
+@RequirePermission('games.manage')
 export class BethlehemAdminController {
   constructor(
     private readonly service: BethlehemService,

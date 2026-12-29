@@ -1,7 +1,8 @@
+import { isAdminRole } from './access/permissions';
+import { restrictions } from 'src/restrictions/restriction-registry';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { presence } from 'src/chat/presence.registry';
-import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { TtlCache } from 'src/common/ttl-cache';
 import { activeMemberWhere } from './member-activity';
@@ -52,6 +53,8 @@ export class AdminInsightsService {
       const now = Date.now();
       const d = (n: number) => new Date(now - n * DAY);
       // $transaction([...]) выполняет запросы последовательно на ОДНОМ соединении: 16 параллельных count больше не занимают весь пул (max 10).
+      const latest = await this.prisma.user.findMany({ orderBy: { createdAt: 'desc' }, take: 6, select: { id: true, username: true, nickname: true, avatarUrl: true, createdAt: true } });
+      const new30d = await this.prisma.user.count({ where: { createdAt: { gte: d(30) } } });
       const [users, new24h, new7d, vip, active, dau, wau, mau, messages, kingdoms, kingdomsActive, watchRooms, promoUses, announcements, subs, audit] = await this.prisma.$transaction([
         this.prisma.user.count(),
         this.prisma.user.count({ where: { createdAt: { gte: d(1) } } }),
@@ -76,11 +79,13 @@ export class AdminInsightsService {
         users, new24h, new7d, vip, active, dau, wau, mau, messages,
         kingdoms, kingdomsActive, watchRooms, promoUses, announcements, pushSubscriptions: subs,
         recentAudit: audit,
+        new30d,
+        latestUsers: latest,
       };
     });
   }
 
-  async users(q: { search?: string; filter?: string; sort?: string; page?: string; pageSize?: string }) {
+  async users(q: { search?: string; filter?: string; sort?: string; page?: string; pageSize?: string; role?: string; from?: string; to?: string }) {
     const page = clampInt(q.page, 1, 1, 100_000);
     const pageSize = clampInt(q.pageSize, 25, 5, MAX_PAGE_SIZE);
     const now = Date.now();
@@ -99,6 +104,22 @@ export class AdminInsightsService {
     else if (q.filter === 'active') Object.assign(where, activeMemberWhere(now));
     else if (q.filter === 'disabled') where.isActive = false;
     else if (q.filter === 'online') where.id = { in: presence.onlineUserIds().slice(0, 1000) };
+    else if (q.filter === 'inactive') where.AND = [{ OR: [{ lastSeenAt: null }, { lastSeenAt: { lt: new Date(now - 30 * DAY) } }] }];
+    else if (q.filter === 'restricted') where.id = { in: restrictions.userIds(now).slice(0, 1000) };
+    if (q.role === 'staff') where.adminRole = { isNot: null };
+    else if (q.role === 'none') where.adminRole = { is: null };
+    else if (isAdminRole(q.role)) where.adminRole = { is: { role: q.role } };
+    // даты регистрации (YYYY-MM-DD, UTC), обе границы включительно
+    const day = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? Date.parse(v) : null);
+    const from = day(q.from);
+    const to = day(q.to);
+    if (from !== null || to !== null) {
+      where.createdAt = {
+        ...(where.createdAt as Prisma.DateTimeFilter | undefined),
+        ...(from !== null ? { gte: new Date(from) } : {}),
+        ...(to !== null ? { lt: new Date(to + DAY) } : {}),
+      };
+    }
     const orderBy: Prisma.UserOrderByWithRelationInput[] =
       q.sort === 'seen' ? [{ lastSeenAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }] : q.sort === 'name' ? [{ username: 'asc' }] : [{ createdAt: 'desc' }];
     const [total, rows] = await Promise.all([
@@ -108,36 +129,59 @@ export class AdminInsightsService {
         orderBy,
         skip: (page - 1) * pageSize,
         take: pageSize,
-        select: { id: true, email: true, username: true, nickname: true, avatarUrl: true, createdAt: true, lastSeenAt: true, isVip: true, isActive: true },
+        select: { id: true, email: true, username: true, nickname: true, avatarUrl: true, createdAt: true, lastSeenAt: true, isVip: true, isActive: true, adminRole: { select: { role: true } } },
       }),
     ]);
     const online = new Set(presence.onlineUserIds());
     return {
       total, page, pageSize,
-      items: rows.map((u) => ({ ...u, online: online.has(u.id), role: isAdminDashboardUsername(u.username) ? 'admin' : 'user' })),
+      items: rows.map(({ adminRole, ...u }) => ({ ...u, online: online.has(u.id), role: adminRole?.role ?? 'user', restrictions: restrictions.kindsOf(u.id) })),
     };
   }
 
   async userDetail(id: string) {
     const u = await this.prisma.user.findUnique({
       where: { id },
-      select: { id: true, email: true, username: true, nickname: true, avatarUrl: true, bio: true, createdAt: true, lastSeenAt: true, isVip: true, isActive: true, bibleChaptersRead: true, streakCount: true },
+      select: { id: true, email: true, username: true, nickname: true, avatarUrl: true, bio: true, createdAt: true, lastSeenAt: true, isVip: true, isActive: true, bibleChaptersRead: true, streakCount: true, quizGames: true, quizWins: true, adminRole: { select: { role: true } } },
     });
     if (!u) return null;
-    const [messages, kingdoms, pushDevices, promos, flock] = await Promise.all([
+    const [messages, kingdoms, pushDevices, promos, flock, achievements, kingdomRewards] = await Promise.all([
       this.prisma.message.count({ where: { senderId: id } }),
       this.prisma.kingdomRoom.count({ where: { OR: [{ ownerId: id }, { guestId: id }] } }),
       this.prisma.pushSubscription.count({ where: { userId: id } }),
       this.prisma.promoRedemption.count({ where: { userId: id } }),
-      this.prisma.flockProfile.findUnique({ where: { userId: id }, select: { rubies: true, emeralds: true } }),
+      this.prisma.flockProfile.findUnique({ where: { userId: id }, select: { rubies: true, emeralds: true, games: true, bestMass: true, eaten: true, topMs: true, coliseumWins: true } }),
+      this.prisma.flockAchievementClaim.findMany({ where: { userId: id }, select: { key: true, amount: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 50 }),
+      this.prisma.kingdomReward.findMany({ where: { userId: id }, select: { key: true, amount: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 50 }),
     ]);
+    const { adminRole, ...user } = u;
     return {
-      ...u,
+      ...user,
       online: presence.isOnline(id),
-      role: isAdminDashboardUsername(u.username) ? 'admin' : 'user',
+      role: adminRole?.role ?? 'user',
       counts: { messages, kingdoms, pushDevices, promos },
-      wallet: flock ?? { rubies: 0, emeralds: 0 },
+      wallet: { rubies: flock?.rubies ?? 0, emeralds: flock?.emeralds ?? 0 },
+      flock: flock ? { games: flock.games, bestMass: flock.bestMass, eaten: flock.eaten, topSeconds: Math.round(Number(flock.topMs) / 1000), coliseumWins: flock.coliseumWins } : null,
+      achievements: [
+        ...achievements.map((a) => ({ ...a, game: 'flock' as const })),
+        ...kingdomRewards.map((a) => ({ ...a, game: 'kingdom' as const })),
+      ],
+      restrictions: restrictions.kindsOf(id),
     };
+  }
+
+  /** Что администраторы делали с этим аккаунтом (из журнала действий). */
+  userAdminHistory(id: string) {
+    return this.prisma.adminAuditLog.findMany({
+      where: { targetType: 'user', targetId: id },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      select: { id: true, actorName: true, action: true, reason: true, status: true, createdAt: true },
+    });
+  }
+
+  latestErrors() {
+    return this.prisma.errorGroup.findMany({ where: { level: { in: ['ERROR', 'FATAL'] } }, orderBy: { lastSeenAt: 'desc' }, take: 5, select: { id: true, source: true, level: true, message: true, count: true, lastSeenAt: true } });
   }
 
   /** Королевства: страница из БД. Жителей/здания/«кампания пройдена» берём из JSON-состояния средствами Postgres, без выгрузки самого JSON. */
@@ -227,18 +271,23 @@ export class AdminInsightsService {
     return this.memo(key, 60_000, async () => {
       const now = Date.now();
       const { from, to } = p;
+      const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+      // те же дни, что и в рядах графиков (по Киеву)
+      const dayKeys = Array.from({ length: p.days }, (_, i) => key(new Date(from.getTime() + i * DAY + 12 * 3600_000)));
+      const fromDay = new Date(`${dayKeys[0]}T00:00:00Z`);
+      const toDay = new Date(Date.parse(`${dayKeys[dayKeys.length - 1]}T00:00:00Z`) + DAY);
       const [reg, msg, kingdoms, watch, cohort, dau, wau, mau] = await this.prisma.$transaction([
         this.prisma.$queryRaw<Array<{ d: string; c: number }>>(Prisma.sql`
-          SELECT to_char(("createdAt" AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "User"
+          SELECT to_char((("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "User"
           WHERE "createdAt" >= ${from} AND "createdAt" < ${to} GROUP BY 1`),
         this.prisma.$queryRaw<Array<{ d: string; m: number; s: number }>>(Prisma.sql`
-          SELECT to_char(("createdAt" AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int m, count(DISTINCT "senderId")::int s FROM "Message"
+          SELECT to_char((("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int m, count(DISTINCT "senderId")::int s FROM "Message"
           WHERE "createdAt" >= ${from} AND "createdAt" < ${to} GROUP BY 1`),
         this.prisma.$queryRaw<Array<{ d: string; c: number }>>(Prisma.sql`
-          SELECT to_char(("createdAt" AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "KingdomRoom"
+          SELECT to_char((("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "KingdomRoom"
           WHERE "createdAt" >= ${from} AND "createdAt" < ${to} GROUP BY 1`),
         this.prisma.$queryRaw<Array<{ d: string; c: number }>>(Prisma.sql`
-          SELECT to_char(("createdAt" AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "WatchRoom"
+          SELECT to_char((("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "WatchRoom"
           WHERE "createdAt" >= ${from} AND "createdAt" < ${to} GROUP BY 1`),
         // Удержание по lastSeenAt: вернулся ли хоть раз спустя N дней после регистрации (только для когорты, у которой N дней уже прошло).
         this.prisma.$queryRaw<Array<{ n: number; d1: number; d7: number; d30: number; e1: number; e7: number; e30: number }>>(Prisma.sql`
@@ -254,13 +303,19 @@ export class AdminInsightsService {
         this.prisma.user.count({ where: { lastSeenAt: { gte: new Date(now - 7 * DAY) } } }),
         this.prisma.user.count({ where: { lastSeenAt: { gte: new Date(now - 30 * DAY) } } }),
       ]);
-      const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+      const [active, sections, first] = await Promise.all([
+        this.prisma.activityDay.groupBy({ by: ['day'], where: { section: 'app', day: { gte: fromDay, lt: toDay } }, _count: { _all: true } }),
+        this.prisma.$queryRaw<Array<{ section: string; users: number }>>(Prisma.sql`
+          SELECT "section", count(DISTINCT "userId")::int users FROM "ActivityDay" WHERE "day" >= ${fromDay} AND "day" < ${toDay} GROUP BY 1 ORDER BY 2 DESC`),
+        this.prisma.activityDay.aggregate({ _min: { day: true } }),
+      ]);
+      const activeByDay = new Map(active.map((a) => [a.day.toISOString().slice(0, 10), a._count._all]));
+      const collectedSince = first._min.day?.toISOString().slice(0, 10) ?? null;
       const mapOf = <T extends { d: string }>(rows: T[]) => new Map(rows.map((r) => [r.d, r]));
       const rm = mapOf(reg), mm = mapOf(msg), km = mapOf(kingdoms), wm = mapOf(watch);
-      const series: Array<{ day: string; registrations: number; messages: number; senders: number; kingdoms: number; watchRooms: number }> = [];
-      for (let i = 0; i < p.days; i++) {
-        const day = key(new Date(from.getTime() + i * DAY + 12 * 3600_000));
-        series.push({ day, registrations: rm.get(day)?.c ?? 0, messages: mm.get(day)?.m ?? 0, senders: mm.get(day)?.s ?? 0, kingdoms: km.get(day)?.c ?? 0, watchRooms: wm.get(day)?.c ?? 0 });
+      const series: Array<{ day: string; registrations: number; messages: number; senders: number; kingdoms: number; watchRooms: number; active: number | null }> = [];
+      for (const day of dayKeys) {
+        series.push({ day, registrations: rm.get(day)?.c ?? 0, messages: mm.get(day)?.m ?? 0, senders: mm.get(day)?.s ?? 0, kingdoms: km.get(day)?.c ?? 0, watchRooms: wm.get(day)?.c ?? 0, active: collectedSince && day >= collectedSince ? (activeByDay.get(day) ?? 0) : null });
       }
       const c = cohort[0];
       const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
@@ -269,15 +324,20 @@ export class AdminInsightsService {
         current: { dau, wau, mau },
         series,
         retention: { cohort: c?.n ?? 0, d1: pct(c?.d1 ?? 0, c?.e1 ?? 0), d7: pct(c?.d7 ?? 0, c?.e7 ?? 0), d30: pct(c?.d30 ?? 0, c?.e30 ?? 0) },
-        unavailable: ['sectionPopularity', 'gameSessions', 'sessionDuration', 'gameModes', 'dailyActiveHistory'],
+        sections: sections.filter((x) => x.section !== 'app'),
+        activeSince: collectedSince,
+        unavailable: ['gameSessions', 'sessionDuration', 'gameModes'],
       };
     });
   }
 
-  async audit(q: { page?: string; pageSize?: string; path?: string }) {
+  async audit(q: { page?: string; pageSize?: string; path?: string; actor?: string; target?: string }) {
     const page = clampInt(q.page, 1, 1, 10_000);
     const pageSize = clampInt(q.pageSize, 25, 5, MAX_PAGE_SIZE);
-    const where: Prisma.AdminAuditLogWhereInput = q.path ? { path: { contains: q.path.slice(0, 60) } } : {};
+    const where: Prisma.AdminAuditLogWhereInput = {};
+    if (q.path) where.OR = [{ path: { contains: q.path.slice(0, 60) } }, { action: { contains: q.path.slice(0, 60), mode: 'insensitive' } }];
+    if (q.actor) where.actorName = { contains: q.actor.slice(0, 64), mode: 'insensitive' };
+    if (q.target) where.targetId = q.target.slice(0, 64);
     const [total, items] = await Promise.all([
       this.prisma.adminAuditLog.count({ where }),
       this.prisma.adminAuditLog.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),

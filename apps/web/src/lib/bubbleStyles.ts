@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
 import { usersDirectoryQueryKey } from "@/lib/queries/usersQueries";
 
 /**
@@ -27,8 +26,8 @@ export function normalizeBubbleStyle(value: unknown): BubbleStyleId {
  */
 export const BUBBLE_STYLES_ACCESS: "admin" | "all" = "all";
 
-export function canUseBubbleStyles(username: string | null | undefined): boolean {
-  return BUBBLE_STYLES_ACCESS === "all" || canSeeAdminPanelNav(username);
+export function canUseBubbleStyles(superAdmin = false): boolean {
+  return BUBBLE_STYLES_ACCESS === "all" || superAdmin;
 }
 
 // ---------- хранилище: стиль по пользователю (из сообщений, справочника и сокета) + локальная настройка ----------

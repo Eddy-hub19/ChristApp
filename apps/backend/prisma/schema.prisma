@@ -8,6 +8,9 @@ datasource db {
 
 model User {
   id                String             @id @default(uuid())
+  adminRole         AdminRoleAssignment?
+  restrictions      UserRestriction[]
+  activityDays      ActivityDay[]
   bethlehemGifts    BethlehemGift[]
   email             String             @unique
   /// * Уникальный @username (латиница, нижний регистр).
@@ -1111,8 +1114,26 @@ model AdminAuditLog {
   path      String   @db.VarChar(200)
   status    Int
   createdAt DateTime @default(now())
+  /// Что сделано (например, `users.vip`), над чем, значения до и после, причина.
+  action     String? @db.VarChar(80)
+  targetType String? @db.VarChar(32)
+  targetId   String? @db.VarChar(64)
+  before     Json?
+  after      Json?
+  reason     String? @db.VarChar(300)
 
   @@index([createdAt(sort: Desc)])
+  @@index([targetId])
+}
+
+/// Роль сотрудника в админке. Super Admin из конфига здесь не хранится.
+model AdminRoleAssignment {
+  userId      String   @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        String   @db.VarChar(16)
+  grantedById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
 
 /// Промокоды: награда (рубины или изумруды) выдаётся один раз на пользователя (PromoRedemption), общий лимит - maxUses.
@@ -1191,4 +1212,168 @@ model BethlehemGift {
 
   @@unique([userId, slot])
   @@index([createdAt])
+}
+
+/// Счётчики фоновой задачи, переживающие перезапуск.
+model BackgroundTaskState {
+  id             String    @id @db.VarChar(64)
+  runs           Int       @default(0)
+  successes      Int       @default(0)
+  failures       Int       @default(0)
+  lastRunAt      DateTime?
+  lastDurationMs Int?
+  lastOk         Boolean?
+  lastSuccessAt  DateTime?
+  lastError      String?   @db.VarChar(80)
+  lastErrorAt    DateTime?
+}
+
+model BackgroundTaskRun {
+  id         Int      @id @default(autoincrement())
+  taskId     String   @db.VarChar(64)
+  at         DateTime
+  durationMs Int
+  ok         Boolean
+  error      String?  @db.VarChar(80)
+  trigger    String   @db.VarChar(8)
+
+  @@index([taskId, at(sort: Desc)])
+  @@index([at])
+}
+
+/// Блокировки и временные ограничения аккаунта (ban | chat_mute | games). Не удаляются: отзыв - revokedAt.
+model UserRestriction {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        String    @db.VarChar(16)
+  reason      String    @db.VarChar(300)
+  createdById String
+  createdAt   DateTime  @default(now())
+  /// null - бессрочно.
+  until       DateTime?
+  revokedAt   DateTime?
+  revokedById String?
+
+  @@index([userId, createdAt])
+  @@index([revokedAt, until])
+}
+
+/// Журнал ошибок: повторы одной ошибки - одна группа со счётчиком. Хранится 30 дней, тексты очищены от личных данных.
+model ErrorGroup {
+  id          String            @id @default(uuid())
+  fingerprint String            @unique @db.VarChar(40)
+  source      String            @db.VarChar(8)
+  level       String            @db.VarChar(8)
+  message     String
+  stack       String?
+  context     String?           @db.VarChar(160)
+  firstSeenAt DateTime
+  lastSeenAt  DateTime
+  count       Int               @default(0)
+  occurrences ErrorOccurrence[]
+
+  @@index([lastSeenAt])
+}
+
+model ErrorOccurrence {
+  id        String     @id @default(uuid())
+  groupId   String
+  group     ErrorGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  at        DateTime
+  requestId String?    @db.VarChar(64)
+  userId    String?
+
+  @@index([groupId, at])
+  @@index([requestId])
+}
+
+/// Точка истории показателей сервера (раз в минуту, хранится 7 дней).
+model MetricSample {
+  id   Int      @id @default(autoincrement())
+  at   DateTime
+  data Json
+
+  @@index([at])
+}
+
+/// Тревога по порогу: открыта, пока closedAt = null.
+model AlertEvent {
+  id       String    @id @default(uuid())
+  code     String    @db.VarChar(32)
+  key      String    @db.VarChar(120)
+  level    String    @db.VarChar(8)
+  value    Float?
+  detail   String?   @db.VarChar(120)
+  openedAt DateTime
+  closedAt DateTime?
+
+  @@index([openedAt])
+  @@index([closedAt])
+}
+
+/// Кто в какой день пользовался приложением и его разделами (для DAU по дням и популярности разделов).
+model ActivityDay {
+  day     DateTime @db.Date
+  section String   @db.VarChar(16)
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([day, section, userId])
+  @@index([userId])
+}
+
+/// Feature Flags и режим обслуживания. Нет строки - раздел открыт всем. Список ключей - в src/flags/flag-registry.ts.
+model FeatureFlag {
+  key         String   @id @db.VarChar(40)
+  audience    String   @default("all") @db.VarChar(12)
+  userIds     String[] @default([])
+  percent     Int      @default(0)
+  value       Int?
+  message     Json?
+  updatedById String
+  updatedAt   DateTime @updatedAt
+}
+
+/// Рассылка из админ-панели: сразу или по расписанию. `requestId` не даёт отправить одно и то же дважды.
+model Broadcast {
+  id          String    @id @default(uuid())
+  requestId   String    @unique @db.VarChar(64)
+  title       String    @db.VarChar(80)
+  body        String    @db.VarChar(300)
+  url         String    @db.VarChar(200)
+  audience    String    @db.VarChar(12)
+  userIds     String[]  @default([])
+  push        Boolean
+  bannerHours Int       @default(0)
+  status      String    @db.VarChar(10)
+  scheduledAt DateTime
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+  createdById String
+  users       Int       @default(0)
+  devices     Int       @default(0)
+  sent        Int       @default(0)
+  failed      Int       @default(0)
+  removed     Int       @default(0)
+  error       String?   @db.VarChar(200)
+
+  @@index([status, scheduledAt])
+  @@index([createdAt])
+}
+
+/// Жалоба на сообщение общего чата. Текст копируется: жалоба остаётся понятной и после удаления сообщения.
+model MessageReport {
+  id           String    @id @default(uuid())
+  messageId    String
+  reporterId   String
+  authorId     String
+  content      String    @db.VarChar(1000)
+  status       String    @default("open") @db.VarChar(10)
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+
+  @@unique([messageId, reporterId])
+  @@index([status, createdAt])
 }

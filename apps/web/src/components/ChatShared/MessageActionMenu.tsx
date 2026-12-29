@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Copy, Download, Pin, PinOff, PenLine, Plus, Reply, Share, Trash2 } from "lucide-react";
+import { Copy, Download, Flag, Pin, PinOff, PenLine, Plus, Reply, Share, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import ReactionPicker from "./ReactionPicker";
 import { buildQuickReactions, readRecentReactions, recordRecentReaction } from "./recentReactions";
@@ -40,6 +40,8 @@ type MessageActionMenuProps = {
   onTogglePin?: () => void;
   isPinned?: boolean;
   onDelete?: () => void;
+  /** «Пожаловаться» (только общий чат): второе нажатие подтверждает. */
+  onReport?: () => Promise<boolean>;
   onClose: () => void;
 };
 
@@ -80,12 +82,14 @@ export default function MessageActionMenu({
   onTogglePin,
   isPinned = false,
   onDelete,
+  onReport,
   onClose,
 }: MessageActionMenuProps) {
   const t = useTranslations("chatShared");
   const menuRef = useRef<HTMLDivElement>(null);
   const [style, setStyle] = useState<CSSProperties>({ visibility: "hidden" });
   const [copied, setCopied] = useState(false);
+  const [report, setReport] = useState<"idle" | "confirm" | "sending" | "done" | "failed">("idle");
   const [pickerOpen, setPickerOpen] = useState(false);
   // Недавние читаем при открытии меню (localStorage), быстрый ряд строится из них.
   const [recent] = useState<string[]>(() => (extendedReactions && typeof window !== "undefined" ? readRecentReactions() : []));
@@ -189,6 +193,24 @@ export default function MessageActionMenu({
   }
   if (onDelete) {
     actions.push({ key: "delete", label: t("delete"), icon: <Trash2 size={17} />, danger: true, onClick: run(onDelete) });
+  }
+
+  if (onReport) {
+    actions.push({
+      key: "report",
+      label: t(report === "confirm" ? "reportConfirm" : report === "done" ? "reportDone" : report === "failed" ? "reportFailed" : "report"),
+      icon: <Flag size={17} />,
+      danger: report === "confirm",
+      onClick: () => {
+        if (report === "idle") return setReport("confirm");
+        if (report !== "confirm") return;
+        setReport("sending");
+        void onReport().then((ok) => {
+          setReport(ok ? "done" : "failed");
+          window.setTimeout(onClose, 900);
+        });
+      },
+    });
   }
 
   return createPortal(

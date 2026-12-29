@@ -8,6 +8,7 @@ import { hubFetch, qs, type Paged } from "@/lib/queries/adminHubQueries";
 import { Badge, Card, Drawer, Pager, QueryState, cx, shortDate } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 import KingdomTestersCard from "./KingdomTestersCard";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 
 type BugStatus = "new" | "work" | "fixed";
 type Bug = {
@@ -76,6 +77,7 @@ export default function KingdomBugsSection() {
       refresh();
     },
   });
+  const canManage = useAdminAccess().can("games.manage");
   const reproduce = useMutation({
     mutationFn: (id: string) => hubFetch<{ code: string }>(`/admin/kingdom-testers/reproduce/${id}`, { method: "POST" }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin-hub", "kingdom-testers"] }),
@@ -92,7 +94,7 @@ export default function KingdomBugsSection() {
 
   return (
     <>
-      <KingdomTestersCard />
+      {canManage ? <KingdomTestersCard /> : null}
       <Card title={t("bugs.title")} flush>
         <div className={s.cardBody}>
           <div className={s.toolbar}>
@@ -168,13 +170,13 @@ export default function KingdomBugsSection() {
       <Drawer open={!!open} onClose={close} title={open ? <span>{t("bugs.report")} · {open.username}</span> : null}>
         {open ? (
           <>
-            <div className={s.row} role="group" aria-label={t("bugs.statusCol")}>
+            {canManage ? <div className={s.row} role="group" aria-label={t("bugs.statusCol")}>
               {STATUSES.map((v) => (
                 <button key={v} type="button" className={cx(s.btn, s.btnSm, s.statusBtn, v === "new" ? s.statusNew : v === "work" ? s.statusWork : s.statusFixed)} aria-pressed={open.status === v} disabled={setSt.isPending} onClick={() => setSt.mutate({ id: open.id, st: v })}>
                   {t(`bugs.status.${v}`)}
                 </button>
               ))}
-            </div>
+            </div> : null}
             <p style={{ whiteSpace: "pre-wrap", margin: 0 }}>{open.text || <span className={s.muted}>{t("bugs.noText")}</span>}</p>
             {open.images.length ? (
               <div className={s.row}>
@@ -205,12 +207,13 @@ export default function KingdomBugsSection() {
                 </div>
               ))}
             </dl>
-            {open.test ? (
+            {open.test && canManage ? (
               <div className={s.row}>
                 <button type="button" className={cx(s.btn, s.btnSm)} disabled={reproduce.isPending} onClick={() => reproduce.mutate(open.id)}>{t("testers.reproduce")}</button>
                 {reproduce.data ? <span>{t("testers.reproduced", { code: reproduce.data.code })}</span> : null}
               </div>
             ) : null}
+            {canManage ? (
             <div className={s.row}>
               {confirm ? (
                 <>
@@ -224,6 +227,7 @@ export default function KingdomBugsSection() {
                 </button>
               )}
             </div>
+            ) : null}
           </>
         ) : null}
       </Drawer>
