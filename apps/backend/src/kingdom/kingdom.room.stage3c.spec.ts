@@ -26,6 +26,8 @@ function setup(mode: 'solo' | 'coop' = 'coop', chapter = 19) {
   setCh(r, chapter);
   for (const h of [0, 3, 10, 11, 1, 14]) built(r, h);
   quiet(r);
+  // орёл в долгих прогонах унёс бы стоящую овечку
+  (r as any).eagleAt = 1e12;
   return r;
 }
 const put = (r: KingdomRoom, uid: string, x: number, y: number) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KingdomWorld, type WelcomeMsg } from "./kingdomWorld";
+import { airLift, KingdomWorld, type WelcomeMsg } from "./kingdomWorld";
 import { INTERIORS, MINE_ENTRANCE, interiorAt, APOTHECARY_SITE, CART, MEDICINES, SITES, SPAWN, USE_ENTER, USE_EXIT, USE_SLACK, reachOf } from "./kingdomMap";
 
 const welcome = (over: Partial<WelcomeMsg> = {}): WelcomeMsg => ({
@@ -40,6 +40,18 @@ describe("KingdomWorld", () => {
     expect(w.cart!.x).toBeCloseTo(parked);
     expect(w.me!.x).toBe(w.cart!.x);
     expect(w.cart!.cargo).toBe("wii");
+  });
+
+  it("орёл: событие `Ep` поднимает овечку и опускает её на землю", () => {
+    const w = new KingdomWorld(welcome({}), 0);
+    const p = w.players[0]!;
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["Ep", 0, 1, 2400]] } as never, 100);
+    expect(airLift(p, 1700)).toBe(48);
+    w.applySnapshot({ t: 2, p: [], w: [], e: [["Ep", 0, 2, 700]] } as never, 2500);
+    expect(airLift(p, 2500)).toBe(48);
+    expect(airLift(p, 3200)).toBe(0);
+    w.applySnapshot({ t: 3, p: [], w: [], e: [["Ep", 0, 0, 0]] } as never, 3300);
+    expect(p.air).toBeUndefined();
   });
 
   it("ресурсы стоят там, где их назначил сервер: welcome `mv` и событие `n` с координатами", () => {
