@@ -45,7 +45,7 @@ import Image from "next/image";
 import { createPortal } from "react-dom";
 import ProfileCollection from "@/components/ProfileCollection/ProfileCollection";
 import FriendsSection from "@/components/Friends/FriendsSection";
-import ProfileStats from "@/components/ProfileStats/ProfileStats";
+import ProfileConcept from "@/components/ProfileConcept/ProfileConcept";
 import { useTranslations } from "next-intl";
 import BubbleStyleSettings, { BubbleStyleRow } from "@/components/BubbleStyleSettings/BubbleStyleSettings";
 import { ProfileEditRow, SnowRow } from "@/components/ChatPrefs/ChatPrefsRows";
@@ -601,7 +601,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <section className={styles.profile}>
+    <section className={`${styles.profile} ${styles.concept}`}>
       <div className={styles.header} data-weather-ignore>
         <div className={styles.profileHeaderBar}>
           <Image
@@ -775,9 +775,9 @@ export default function ProfilePage() {
         </div>
       ) : null}
 
-      {user ? <ProfileStats userId={user.id} own /> : null}
+      {user ? <ProfileConcept userId={user.id} onSettings={openSettingsModal} /> : null}
 
-      {user ? <ProfileCollection userId={user.id} editable /> : null}
+      <div id="concept-verses">{user ? <ProfileCollection userId={user.id} editable /> : null}</div>
 
       {isSettingsOpen && hydrated
         ? createPortal(
