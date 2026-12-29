@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import Flame from "./flame";
 import styles from "./StreakBadge.module.scss";
 
 const ANIM_SESSION_KEY = "christapp:streak-flame-shown";
@@ -64,36 +65,12 @@ export default function StreakBadge({ streak, countedToday, className }: StreakB
     <div ref={rootRef} className={`${styles.root} ${className ?? ""}`}>
       <button
         type="button"
-        className={`${styles.badge} ${active ? styles.active : styles.idle}`}
+        className={`${styles.badge} ${active ? styles.active : styles.idle} ${active && animate ? styles.intro : ""}`}
         onClick={() => setTipOpen((open) => !open)}
         aria-expanded={tipOpen}
         aria-label={tip}
       >
-        <svg
-          className={`${styles.flame} ${active && animate ? styles.flameIntro : ""}`}
-          viewBox="0 0 24 24"
-          width="28"
-          height="28"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id={gradientId} x1="12" y1="2" x2="12" y2="23" gradientUnits="userSpaceOnUse">
-              <stop offset="0" stopColor={active ? "#ffb300" : "#b8b8b8"} />
-              <stop offset="0.5" stopColor={active ? "#ff6a00" : "#8f8f8f"} />
-              <stop offset="1" stopColor={active ? "#e11d1d" : "#6c6c6c"} />
-            </linearGradient>
-          </defs>
-          {/* Внешнее пламя: классическая «капля» с язычком слева. */}
-          <path
-            fill={`url(#${gradientId})`}
-            d="M12.4 1.6c.3 3.2 2.4 5 4 7.1 1.5 2 2.6 4 2.6 6.6 0 4.2-3.1 7.2-7 7.2s-7-3-7-7.2c0-2.5 1.1-4.3 2.6-5.9.2 1.6.9 2.6 2 3.1-.4-3.9.6-7.6 2.8-10.9z"
-          />
-          {/* Внутреннее ядро: светлый язычок. */}
-          <path
-            fill={active ? "#ffe680" : "#d4d4d4"}
-            d="M12 12.4c1.6 2 3.2 3.4 3.2 5.6 0 1.9-1.4 3.4-3.2 3.4s-3.2-1.5-3.2-3.4c0-2.2 1.6-3.6 3.2-5.6z"
-          />
-        </svg>
+        <Flame id={gradientId} active={active} />
         <span className={styles.count}>{streak}</span>
       </button>
       {tipOpen ? (
