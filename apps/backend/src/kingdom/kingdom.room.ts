@@ -2,6 +2,7 @@ import { KingdomWeather, type SavedWeather, type WeatherKind } from './kingdom.w
 import { ACT, CARPET, MUSIC, SWING, SWING_SIT, funBit, type CarpetPhase, type FunId, type Swing } from './kingdom.fun';
 import { chapterStatsOf, cleanDates, cleanRuns, totalPlayOf, type ChapterDates, type ChapterRun, type ChapterStats } from './kingdom.playtime';
 import { SEA, CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
+import { birdAt, BIRDS, Flocks, type Bird } from './kingdom.birds';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
 import { shipLand, FOREST_TRAIL } from './kingdom.map';
 import { Expedition, type ExHost, type PersistedEx } from './kingdom.expedition';
@@ -1094,6 +1095,7 @@ export class KingdomRoom {
   clues = 0;
   arrows: Arrow[] = [];
   private nextArrowId = 1;
+  readonly birds = new Flocks();
   get boatBuilt(): boolean {
     return this.boats.length > 0;
   }
@@ -2301,6 +2303,7 @@ export class KingdomRoom {
     this.spawnAlpha(T);
     this.stepTrap(T, this.players.filter((p) => p.online));
     this.stepBoats(dt);
+    for (const b of this.birds.step(T, this.players.filter((p) => p.online))) this.emit('Pt', b.id, b.x, b.y, b.vx, b.vy);
     this.stepArrows(dt, T);
     this.stepFishing(T);
     this.stepFoxes(dt, T);
@@ -4038,6 +4041,13 @@ export class KingdomRoom {
     for (const w of this.wolves) consider(w.x, w.y, this.wolfR(w));
     for (const f of this.foxes) consider(f.x, f.y, 0);
     for (const m of this.cave) consider(m.x, m.y, this.caveR(m));
+    if (bd === BOW.range)
+      for (const b of this.birds.list) {
+        const now = birdAt(b, T);
+        const lead = (Math.hypot(now.x - p.x, now.y - p.y) / BOW.speed) * 1000;
+        const then = birdAt(b, T + lead);
+        consider(then.x, then.y, BIRDS.radius);
+      }
     p.arrows--;
     p.attackAt = T + BOW.shootMs;
     const a: Arrow = { id: this.nextArrowId++, x: p.x + Math.cos(ang) * 20, y: p.y + Math.sin(ang) * 20, ang, owner: this.slotIndex(p), left: BOW.range };
@@ -4102,7 +4112,7 @@ export class KingdomRoom {
       const x1 = a.x + Math.cos(a.ang) * step;
       const y1 = a.y + Math.sin(a.ang) * step;
       let tBest = 2;
-      let hit: { kind: 'wall' } | { kind: 'wolf'; w: Wolf } | { kind: 'fox'; f: Fox } | { kind: 'beast'; b: Beast } | { kind: 'cave'; m: CaveMob } | { kind: 'edge' } | null = null;
+      let hit: { kind: 'wall' } | { kind: 'wolf'; w: Wolf } | { kind: 'fox'; f: Fox } | { kind: 'beast'; b: Beast } | { kind: 'cave'; m: CaveMob } | { kind: 'bird'; b: Bird } | { kind: 'edge' } | null = null;
       for (const o of this.arrowObstacles(a.x, a.y, x1, y1)) {
         const t = this.segCircle(a.x, a.y, x1, y1, o.x, o.y, o.r);
         if (t !== null && t < tBest) {
@@ -4137,6 +4147,14 @@ export class KingdomRoom {
         if (t !== null && t < tBest) {
           tBest = t;
           hit = { kind: 'fox', f };
+        }
+      }
+      for (const b of this.birds.list) {
+        const at = birdAt(b, T);
+        const t = this.segCircle(a.x, a.y, x1, y1, at.x, at.y, BIRDS.radius + BOW.hitPad);
+        if (t !== null && t < tBest) {
+          tBest = t;
+          hit = { kind: 'bird', b };
         }
       }
       if (!hit && !this.arrowArea(x1, y1)) {
@@ -4179,10 +4197,23 @@ export class KingdomRoom {
       } else if (hit.kind === 'cave') {
         kind = 1;
         this.hitCave(hit.m, BOW.damage, a.owner, T);
+      } else if (hit.kind === 'bird') {
+        kind = 1;
+        this.hitBird(hit.b, a.owner, T);
       }
       this.emit('Ae', a.id, Math.round(ex), Math.round(ey), kind);
     }
     this.arrows = keep;
+  }
+
+  /** Сбитая птица: перья идут на оперение, стрелку возвращаются стрелы. */
+  private hitBird(b: Bird, owner: number, T: number) {
+    const at = birdAt(b, T);
+    this.birds.remove(b.id);
+    const p = this.players[owner];
+    if (p) p.arrows = Math.min(BOW.quiverMax, p.arrows + BIRDS.arrows);
+    this.dirty = this.posDirty = true;
+    this.emit('Px', owner, b.id, Math.round(at.x), Math.round(at.y), p?.arrows ?? 0);
   }
 
   /**

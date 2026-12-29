@@ -1,4 +1,5 @@
 import { ShipCamera } from "./kingdomShipCamera";
+import { birdPos, drawBird } from "./kingdomBirds";
 import { ACT, MUSIC, SWING, SWING_SIT, dancePose, drawCarpet, drawInstrument, drawSwing, drawWear, swingOffset } from "./kingdomFun";
 import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
 import { BODY_SCALE, drawKingdomSheep } from "./kingdomSkins";
@@ -825,6 +826,7 @@ export class KingdomRenderer {
     for (const o of this.overlays) o();
     if (world.storm) drawStormMarks(this.ctx, (x, y) => this.scr(x, y), this.zoom, world.storm, world.navNow, now);
     this.arrowsPass(world, now);
+    this.birdsPass(world, now);
     if (this.plate) this.drawPlate(world, A, now, this.plate);
 
     this.isleFolk(world, now);
@@ -2117,6 +2119,15 @@ export class KingdomRenderer {
       const { X, Y } = this.scr(x, y);
       if (X < -40 || X > this.W + 40 || Y < -60 || Y > this.H + 40) continue;
       drawArrow(this.ctx, a, X, Y, this.screenAngle(a.ang), this.zoom, now);
+    }
+  }
+
+  private birdsPass(world: KingdomWorld, now: number) {
+    for (const b of world.birds.values()) {
+      const at = birdPos(b, now);
+      const { X, Y } = this.scr(at.x, at.y);
+      if (X < -60 || X > this.W + 60 || Y < -60 || Y > this.H + 90) continue;
+      drawBird(this.ctx, b, X, Y, b.vx - b.vy >= 0 ? 1 : -1, this.zoom, now);
     }
   }
 
