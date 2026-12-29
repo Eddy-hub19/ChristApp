@@ -1,0 +1,40 @@
+.wrap {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.round,
+.labelled {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 40px;
+    min-height: 40px;
+    border: 1px solid var(--line-soft);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent-soft) 35%, transparent);
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.labelled {
+    padding: 0 16px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.note {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 20;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: #16202c;
+    color: #fff;
+    font-size: 12px;
+    white-space: nowrap;
+}

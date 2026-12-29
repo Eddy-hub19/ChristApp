@@ -65,6 +65,8 @@ import {
   getSelectedVersesClipboardText,
 } from "@/components/Verse/Verse";
 import { serializeVerseSharePayload } from "@/lib/verseShareMessage";
+import ShareButton from "@/components/ShareButton/ShareButton";
+import { sharePaths } from "@/lib/share/links";
 import {
   VERSE_HIGHLIGHT_STORAGE_KEY,
   isValidHighlightHex,
@@ -190,12 +192,15 @@ type BibleReaderProps = {
   initialBookId?: string;
   initialChapterId?: number;
   initialVerseId?: number;
+  /** Перевод из присланной ссылки: действует, пока не выбран другой, и не заменяет сохранённый выбор. */
+  initialTranslation?: string;
 };
 
 export default function BibleReader({
   initialBookId,
   initialChapterId,
   initialVerseId,
+  initialTranslation,
 }: BibleReaderProps = {}) {
   const tChat = useTranslations("chat");
   const tSearch = useTranslations("bibleSection");
@@ -207,9 +212,10 @@ export default function BibleReader({
   /** Після layout: вмикаємо запити на клієнті без зайвого кадру зі скелетом за наявності кешу. */
   const [isMounted, setIsMounted] = useState(false);
 
-  const [translation, setTranslation] = useState(() =>
-    defaultTranslationForLang(lang),
+  const [translation, setTranslation] = useState(
+    () => initialTranslation ?? defaultTranslationForLang(lang),
   );
+  const linkedTranslation = useRef(initialTranslation);
 
   const [currentBook, setCurrentBook] = useState<BookType | null>(null);
   const [currentChapter, setCurrentChapter] = useState(1);
@@ -219,6 +225,9 @@ export default function BibleReader({
 
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  /** Глава, выпавшая в «Открой Писание»: ссылкой на неё делятся с отдельной карточкой. */
+  const [randomPick, setRandomPick] = useState<string | null>(null);
+  const tShare = useTranslations("share.button");
   const [activeActionsVerseKey, setActiveActionsVerseKey] = useState<
     string | null
   >(null);
@@ -335,12 +344,13 @@ export default function BibleReader({
     }
     const list = translations as BibleTranslationItem[];
     // Збережений вибір діє, лише якщо переклад досі дозволений і є в API; інакше — дефолт мови.
-    const candidate = resolveTranslationForLang(readSavedTranslation(lang), lang);
+    const linked = linkedTranslation.current;
+    const candidate = linked ?? resolveTranslationForLang(readSavedTranslation(lang), lang);
     const next = list.some((t) => t.short_name === candidate)
       ? candidate
       : pickTranslationShortName(list, lang);
     setTranslation(next);
-    saveTranslation(lang, next);
+    if (!linked) saveTranslation(lang, next);
   }, [lang, translations]);
 
   const { data: books = [] } = useQuery({
@@ -523,6 +533,24 @@ export default function BibleReader({
     setIsShareModalOpen(true);
   }, [requestShareTargets]);
 
+  /** Выделенные стихи текущей главы; без выделения - тот, чьё меню открыто. */
+  const selectedShareVerses = useCallback((): number[] => {
+    if (!currentBook) return [1];
+    const selected = Array.from(highlights)
+      .map((key) => {
+        const [bookId, chapterValue, verseValue] = key.split("|");
+        if (bookId !== currentBook.id || Number(chapterValue) !== currentChapter) return null;
+        const parsed = Number(verseValue);
+        return Number.isFinite(parsed) ? parsed : null;
+      })
+      .filter((value): value is number => value !== null)
+      .sort((left, right) => left - right);
+    if (selected.length > 0) return selected;
+    const [, chapterValue, verseValue] = activeActionsVerseKey?.split("|") ?? [];
+    const parsed = Number(verseValue);
+    return [Number(chapterValue) === currentChapter && Number.isFinite(parsed) ? parsed : 1];
+  }, [currentBook, highlights, currentChapter, activeActionsVerseKey]);
+
   const handleShareToTarget = useCallback(
     (target: ShareTarget): boolean => {
       if (!socket?.connected || !currentBook) {
@@ -530,33 +558,7 @@ export default function BibleReader({
       }
 
       const lines = getSelectedVersesClipboardText().trim();
-      const selectedVerseNumbers = Array.from(highlights)
-        .map((key) => {
-          const [bookId, chapterValue, verseValue] = key.split("|");
-          if (
-            bookId !== currentBook.id ||
-            Number(chapterValue) !== currentChapter
-          ) {
-            return null;
-          }
-          const parsed = Number(verseValue);
-          return Number.isFinite(parsed) ? parsed : null;
-        })
-        .filter((value): value is number => value !== null)
-        .sort((left, right) => left - right);
-
-      const fallbackVerse = (() => {
-        if (!activeActionsVerseKey) return 1;
-        const [, chapterValue, verseValue] = activeActionsVerseKey.split("|");
-        if (Number(chapterValue) !== currentChapter) return 1;
-        const parsed = Number(verseValue);
-        return Number.isFinite(parsed) ? parsed : 1;
-      })();
-
-      const verses =
-        selectedVerseNumbers.length > 0
-          ? selectedVerseNumbers
-          : [fallbackVerse];
+      const verses = selectedShareVerses();
       const textToSend = lines || "Стих";
       const content = serializeVerseSharePayload({
         bookName: currentBook.name,
@@ -569,7 +571,7 @@ export default function BibleReader({
       socket.emit("sendMessage", { roomId: target.roomId, content });
       return true;
     },
-    [socket, currentBook, highlights, currentChapter, activeActionsVerseKey],
+    [socket, currentBook, currentChapter, selectedShareVerses],
   );
 
   const touchStartY = useRef(0);
@@ -1122,10 +1124,12 @@ export default function BibleReader({
   /** Ссылка /bible?tab=memorize (с главной) или ?tab=study (из профиля) сразу открывает эту вкладку. */
   const memorizeLinkDone = useRef(false);
   useEffect(() => {
-    if (memorizeLinkDone.current || !user || !currentBook) return;
-    memorizeLinkDone.current = true;
+    if (memorizeLinkDone.current || !currentBook) return;
     const tab = new URLSearchParams(window.location.search).get("tab");
-    if (tab !== "memorize" && tab !== "study") return;
+    // Заучивание доступно только вошедшим: ждём пользователя, остальные вкладки открываем сразу.
+    if (tab === "memorize" && !user) return;
+    memorizeLinkDone.current = true;
+    if (tab !== "memorize" && tab !== "study" && tab !== "random" && tab !== "games") return;
     window.history.replaceState(window.history.state, "", window.location.pathname);
     openPicker(tab);
   }, [user, currentBook, openPicker]);
@@ -1617,6 +1621,7 @@ export default function BibleReader({
                       key={t.short_name}
                       className={`${styles.translationCard} ${translation === t.short_name ? styles.active : ""}`}
                       onClick={() => {
+                        linkedTranslation.current = undefined;
                         setTranslation(t.short_name);
                         saveTranslation(lang, t.short_name);
                         track("bible_translation_change", { translation: t.short_name });
@@ -1767,7 +1772,13 @@ export default function BibleReader({
 
             {modalStep === "random" && (
               <div className={styles.modalBody}>
-                <BibleRandomizer books={books} onOpen={openFromSearch} />
+                <BibleRandomizer
+                  books={books}
+                  onOpen={(...args) => {
+                    setRandomPick(`${args[0]}-${args[1]}`);
+                    openFromSearch(...args);
+                  }}
+                />
               </div>
             )}
 
@@ -1899,6 +1910,14 @@ export default function BibleReader({
         <h3 className={styles.chapterHeading}>
           <span className={styles.chapterHeadingBook}>{currentBook!.name}</span>
           <span className={styles.chapterHeadingChapter}>{currentChapter}</span>
+          <ShareButton
+            path={
+              randomPick === `${currentBook!.id}-${currentChapter}`
+                ? sharePaths.randomChapter(currentBook!.id, currentChapter, translation)
+                : sharePaths.chapter(currentBook!.id, currentChapter, translation)
+            }
+            title={`${currentBook!.name} ${currentChapter}`}
+          />
         </h3>
         {memomizedVerses.map((v: any) => (
           <Verse
@@ -2049,6 +2068,18 @@ export default function BibleReader({
         }}
         onSelectTarget={
           commentaryShareText ? handleShareCommentary : handleShareToTarget
+        }
+        linkAction={
+          commentaryShareText || !currentBook ? null : (
+            <ShareButton
+              path={(() => {
+                const verses = selectedShareVerses();
+                return sharePaths.verse(currentBook.id, currentChapter, verses[0], verses[verses.length - 1], translation);
+              })()}
+              title={`${currentBook.name} ${currentChapter}`}
+              label={tShare("link")}
+            />
+          )
         }
       /> : null}
     </section>

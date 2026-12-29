@@ -14,6 +14,8 @@ type ShareToChatModalProps = {
   onClose: () => void;
   /** Повернути true, якщо повідомлення пішло в сокет — тоді покажемо анімацію успіху й закриємо модалку. */
   onSelectTarget: (target: ShareTarget) => boolean;
+  /** Кнопка «поделиться ссылкой» над списком чатов. */
+  linkAction?: React.ReactNode;
 };
 
 const SUCCESS_CLOSE_MS = 820;
@@ -23,6 +25,7 @@ export default function ShareToChatModal({
   targets,
   onClose,
   onSelectTarget,
+  linkAction,
 }: ShareToChatModalProps) {
   const [search, setSearch] = useState("");
   const [phase, setPhase] = useState<SharePhase>("idle");
@@ -150,6 +153,7 @@ export default function ShareToChatModal({
                 ✕
               </button>
             </div>
+            {linkAction}
             <input
               className={styles.search}
               type="search"

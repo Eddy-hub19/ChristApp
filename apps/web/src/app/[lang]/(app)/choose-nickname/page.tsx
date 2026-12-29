@@ -52,7 +52,8 @@ export default function ChooseNicknamePage() {
     if (user?.nickname && !nameTouched.current && !name) setName(user.nickname);
   }, [user?.nickname, name]);
 
-  // Ник уже выбран (зашли сюда вручную) - в приложение.
+  // Ник выбран (только что или зашли сюда вручную) - в приложение. Переход один: сохранённый путь выдаётся однажды,
+  // и второй replace увёл бы с приглашения в чаты.
   useEffect(() => {
     if (user && user.usernameChosen !== false) {
       router.replace(consumePostLoginPath() ?? "/chat");
@@ -129,8 +130,7 @@ export default function ChooseNicknamePage() {
     setError(null);
     try {
       await chooseNickname({ username, nickname: name.trim() || undefined });
-      await refreshSession();
-      router.replace(consumePostLoginPath() ?? "/chat");
+      await refreshSession(); // дальше переход делает эффект выше
     } catch (e) {
       if (e instanceof AuthApiError) {
         const code = e.info.code;

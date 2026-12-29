@@ -21,8 +21,13 @@ import TabBar from "@/components/TabBar/TabBar";
 import ThemeToggle from "@/components/ThemeToggle/ThemeToggle";
 import Providers from "@/providers/providers";
 import { globalSeo } from "@/seo/global.seo";
+import { shareMetadata } from "@/lib/share/metadata";
 
-export const metadata: Metadata = globalSeo;
+/** По умолчанию - локализованная карточка приложения; разделы переопределяют её своим `generateMetadata`. */
+export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
+  const { lang } = await params;
+  return { ...globalSeo, ...(await shareMetadata(lang, { kind: "home" }, "/")) };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

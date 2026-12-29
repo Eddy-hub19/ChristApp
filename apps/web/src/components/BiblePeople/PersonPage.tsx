@@ -12,6 +12,8 @@ import Portrait from "./Portrait";
 import PersonQuiz from "./PersonQuiz";
 import { withOpened, withQuizResult } from "./progress";
 import { useProgress } from "./useProgress";
+import ShareButton from "@/components/ShareButton/ShareButton";
+import { sharePaths } from "@/lib/share/links";
 import s from "./BiblePeople.module.scss";
 
 const SECTIONS = ["biography", "context", "family", "timeline", "character", "lessons", "related", "passages", "quiz"] as const;
@@ -88,6 +90,7 @@ export default function PersonPage({ id }: { id: string }) {
         <ChevronLeft size={22} aria-hidden />
       </Link>
       <h1>{entry.name[lang]}</h1>
+      <ShareButton path={sharePaths.person(id)} title={entry.name[lang]} />
     </header>
   );
 
@@ -295,6 +298,8 @@ export default function PersonPage({ id }: { id: string }) {
           best={progress[id]?.quizTotal ? progress[id].quizBest : undefined}
           onFinish={(score, total) => update((all) => withQuizResult(all, id, score, total))}
           refSuffix={suffix}
+          shareId={id}
+          shareName={entry.name[lang]}
         />,
       )}
     </div>
