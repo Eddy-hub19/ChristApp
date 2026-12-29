@@ -27,7 +27,7 @@ import {
   setDesignBackground,
   type DesignBackgroundId,
 } from "@/lib/designBackground";
-import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 import PrefsScreen, { RowChevron } from "./PrefsScreen";
 import base from "@/components/BubbleStyleSettings/BubbleStyleSettings.module.scss";
 import styles from "./DesignBackgroundSettings.module.scss";
@@ -66,13 +66,14 @@ export function DesignBackgroundRow({ onOpen }: { onOpen: () => void }) {
 /** «Специальные фоны» временно скрыты из выбора (вернуть - поставить true). Уже выбранный фон продолжает работать. */
 const SHOW_SCENE_BACKGROUNDS = false;
 
-export default function DesignBackgroundSettings({ onClose, username }: { onClose: () => void; username?: string | null }) {
+export default function DesignBackgroundSettings({ onClose }: { onClose: () => void; username?: string | null }) {
   const t = useTranslations("designBackground");
   const tBg = useTranslations("chatBackground");
   const [current, choose] = useDesignBackground();
   const { data: bg } = useBackgroundsState();
   const buy = useBuyBackground();
-  const admin = bg?.admin ?? canSeeAdminPanelNav(username);
+  const superAdmin = useAdminAccess().role === "super_admin";
+  const admin = bg?.admin ?? superAdmin;
   const owned = bg?.owned ?? [];
   const [pending, setPending] = useState<DesignBackgroundId | null>(null);
   /* Градиенты продаются за рубины, иллюстрированные - за смарагды. */

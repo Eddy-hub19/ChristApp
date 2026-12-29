@@ -165,7 +165,7 @@ const PuzzleMiniGame = dynamic(
   () => import("@/components/PuzzleMiniGame/PuzzleMiniGame"),
   { ssr: false },
 );
-import { canSeeAdminPanelNav } from "@/lib/adminDashboardNav";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 import { attachBubbleStyleListener, canUseBubbleStyles } from "@/lib/bubbleStyles";
 
 const CHAT_SOCKET_URL = getDirectApiOrigin();
@@ -3175,10 +3175,7 @@ export default function ChatPageDetails() {
     [t],
   );
 
-  const canModerateMessages = useMemo(
-    () => canSeeAdminPanelNav(user?.username),
-    [user?.username],
-  );
+  const canModerateMessages = useAdminAccess().can("chat.moderate");
 
   /** Прибрати «Не надіслано» без повторної відправки. */
   const handleDismissUnsent = useCallback(
@@ -3925,7 +3922,7 @@ export default function ChatPageDetails() {
           >
             <span>{t("messageSearch.menuItem")}</span>
           </button>
-          {canUseBubbleStyles(user?.username) ? (
+          {canUseBubbleStyles() ? (
             <button
               type="button"
               className={styles.gameMenuItem}

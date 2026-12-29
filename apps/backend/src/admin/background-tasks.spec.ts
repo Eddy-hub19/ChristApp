@@ -66,4 +66,14 @@ describe('BackgroundTasks', () => {
     expect(one().history).toHaveLength(TASK_HISTORY_LIMIT);
     expect(one().runs).toBe(TASK_HISTORY_LIMIT + 5);
   });
+
+  it('после перезапуска прошлые счётчики не затираются запуском, прошедшим до восстановления', async () => {
+    tasks.schedule('a', 1000, () => undefined, { firstRunMs: 0 });
+    await jest.advanceTimersByTimeAsync(0);
+    tasks.restore('a', { runs: 5, successes: 4, failures: 1, lastRunAt: 1, lastDurationMs: 1, lastOk: true, lastSuccessAt: 1, lastError: 'Error', lastErrorAt: 1, history: [] });
+    const saved: number[] = [];
+    tasks.persistTo((state) => saved.push(state.runs));
+    expect(saved).toEqual([6]);
+    expect(one()).toMatchObject({ runs: 6, successes: 5, failures: 1, lastRunAt: 1_000_000 });
+  });
 });

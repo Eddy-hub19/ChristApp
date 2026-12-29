@@ -11,7 +11,7 @@ export type AdminRole = "super_admin" | "admin" | "moderator" | "game_master" | 
 export type Permission =
   | "panel.access" | "dashboard.view" | "analytics.view" | "users.view" | "users.moderate" | "users.premium" | "users.delete"
   | "economy.view" | "economy.manage" | "roles.view" | "roles.manage" | "promo.view" | "promo.manage"
-  | "notifications.view" | "notifications.send" | "content.manage" | "games.view" | "games.manage"
+  | "notifications.view" | "notifications.send" | "content.manage" | "chat.moderate" | "games.view" | "games.manage"
   | "system.view" | "system.manage" | "audit.view" | "settings.manage";
 
 type Me = { role: AdminRole | null; permissions: Permission[] };

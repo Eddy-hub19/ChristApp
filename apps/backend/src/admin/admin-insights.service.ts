@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { presence } from 'src/chat/presence.registry';
-import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { TtlCache } from 'src/common/ttl-cache';
 import { activeMemberWhere } from './member-activity';
@@ -114,7 +113,7 @@ export class AdminInsightsService {
     const online = new Set(presence.onlineUserIds());
     return {
       total, page, pageSize,
-      items: rows.map(({ adminRole, ...u }) => ({ ...u, online: online.has(u.id), role: isAdminDashboardUsername(u.username) ? 'super_admin' : (adminRole?.role ?? 'user') })),
+      items: rows.map(({ adminRole, ...u }) => ({ ...u, online: online.has(u.id), role: adminRole?.role ?? 'user' })),
     };
   }
 
@@ -135,7 +134,7 @@ export class AdminInsightsService {
     return {
       ...user,
       online: presence.isOnline(id),
-      role: isAdminDashboardUsername(u.username) ? 'super_admin' : (adminRole?.role ?? 'user'),
+      role: adminRole?.role ?? 'user',
       counts: { messages, kingdoms, pushDevices, promos },
       wallet: flock ?? { rubies: 0, emeralds: 0 },
     };

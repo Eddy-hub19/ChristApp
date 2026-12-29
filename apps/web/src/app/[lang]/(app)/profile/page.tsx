@@ -805,7 +805,7 @@ export default function ProfilePage() {
                         openProfileEditFromSettings();
                       }}
                     />
-                    {canUseBubbleStyles(user?.username) ? <BubbleStyleRow onOpen={() => setBubbleSettingsOpen(true)} /> : null}
+                    {canUseBubbleStyles() ? <BubbleStyleRow onOpen={() => setBubbleSettingsOpen(true)} /> : null}
                     <SnowRow />
                     <DesignBackgroundRow onOpen={() => setDesignBgOpen(true)} />
                     <ChatLayoutRow onOpen={() => setChatLayoutOpen(true)} />

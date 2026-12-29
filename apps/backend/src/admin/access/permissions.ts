@@ -16,6 +16,7 @@ export const PERMISSIONS = [
   'notifications.view',
   'notifications.send',
   'content.manage',
+  'chat.moderate',
   'games.view',
   'games.manage',
   'system.view',
@@ -36,7 +37,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
   super_admin: PERMISSIONS,
   /** Всё, кроме назначения ролей и удаления аккаунтов. */
   admin: PERMISSIONS.filter((p) => p !== 'roles.manage' && p !== 'users.delete'),
-  moderator: withAccess('dashboard.view', 'users.view', 'users.moderate', 'content.manage'),
+  moderator: withAccess('dashboard.view', 'users.view', 'users.moderate', 'content.manage', 'chat.moderate'),
   game_master: withAccess('dashboard.view', 'users.view', 'economy.view', 'economy.manage', 'games.view', 'games.manage', 'promo.view', 'promo.manage'),
   support: withAccess('dashboard.view', 'users.view', 'users.moderate', 'economy.view'),
   developer: withAccess('dashboard.view', 'system.view', 'system.manage', 'games.view', 'audit.view'),

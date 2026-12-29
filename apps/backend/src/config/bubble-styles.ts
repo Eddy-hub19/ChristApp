@@ -1,4 +1,4 @@
-import { isAdminDashboardUsername } from './admin-dashboard';
+import { isSuperAdmin } from '../admin/access/role-registry';
 
 /**
  * Стили пузырей сообщений. Новый стиль = id здесь + такой же id в frontend/src/lib/bubbleStyles.ts
@@ -28,6 +28,6 @@ export const isBubbleStyleId = (v: unknown): v is BubbleStyleId =>
  */
 export const BUBBLE_STYLES_ACCESS: 'admin' | 'all' = 'all';
 
-export function canUseBubbleStyles(username: string | null | undefined) {
-  return BUBBLE_STYLES_ACCESS === 'all' || isAdminDashboardUsername(username);
+export function canUseBubbleStyles(userId: string | null | undefined) {
+  return BUBBLE_STYLES_ACCESS === 'all' || isSuperAdmin(userId);
 }

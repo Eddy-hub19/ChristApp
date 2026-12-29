@@ -290,7 +290,7 @@ function ChatWindow({
   // Стили пузырей: стиль каждого сообщения и «первое в группе» (персонаж рисуем один раз на группу одного автора).
   const bubbleStylesVersion = useBubbleStylesVersion();
   const showOthersBubbleStyles = useShowOthersBubbleStyles();
-  const viewerBubbleStylesAllowed = canUseBubbleStyles(currentUser?.username);
+  const viewerBubbleStylesAllowed = canUseBubbleStyles();
   const bubbleInfoById = useMemo(() => {
     const map = new Map<string, { style: BubbleStyleId; start: boolean }>();
     if (!viewerBubbleStylesAllowed) return map;

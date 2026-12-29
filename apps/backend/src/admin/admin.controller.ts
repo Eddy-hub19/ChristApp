@@ -19,7 +19,7 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
-import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
+import { isSuperAdmin } from './access/role-registry';
 import { PasswordResetService } from 'src/auth/password-reset.service';
 import { authUserCache } from 'src/auth/auth-user-cache';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -81,10 +81,6 @@ export class AdminController {
   /** Не чаще 3 ручных запусков одной задачи в минуту. */
   private readonly taskRuns = new RateLimiter(3, 60_000);
   private lastAnnouncementAt = 0;
-
-  private normalizeUsername(value: string | null | undefined): string {
-    return value?.trim().toLowerCase() ?? '';
-  }
 
   /** Полная картина для вкладки «Обзор»: вердикт, сервер, БД, пуши, ошибки, копии. Только чтение; кэш 15/60 с; не чаще 30 раз в минуту. */
   @RequirePermission('system.view')
@@ -672,8 +668,7 @@ export class AdminController {
       throw new NotFoundException('Member not found');
     }
 
-    const targetUsername = this.normalizeUsername(target.username);
-    if (targetUsername && isAdminDashboardUsername(targetUsername)) {
+    if (isSuperAdmin(target.id)) {
       throw new ForbiddenException('Cannot delete another admin account');
     }
     await this.access.assertMayTouch(req.user as Actor, id);

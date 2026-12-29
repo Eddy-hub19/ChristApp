@@ -1,9 +1,5 @@
-/** Логіни (username, lower), яким дозволено адмін-маршрути та кнопку в чат-листі. */
+/**
+ * Только для первичной инициализации: пока в БД нет ни одного Super Admin, роль получают эти логины
+ * (или ADMIN_BOOTSTRAP_USER_ID). Права всегда проверяются по ролям в БД (userId), а не по логину.
+ */
 export const ADMIN_DASHBOARD_USERNAMES = new Set(['neskai']);
-
-export function isAdminDashboardUsername(
-  username: string | undefined | null,
-): boolean {
-  const u = username?.trim().toLowerCase();
-  return Boolean(u && ADMIN_DASHBOARD_USERNAMES.has(u));
-}

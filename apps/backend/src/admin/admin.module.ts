@@ -17,6 +17,7 @@ import { AdminHubController } from './admin-hub.controller';
 import { AdminInsightsService } from './admin-insights.service';
 import { KingdomModule } from 'src/kingdom/kingdom.module';
 import { AdminPromoService } from './admin-promo.service';
+import { TaskHistoryService } from './task-history.service';
 import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { AdminKingdomEconomyController } from './admin-kingdom-economy.controller';
 import { AdminKingdomBugsController } from './admin-kingdom-bugs.controller';
@@ -43,6 +44,7 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     AdminOverviewService,
     AdminInsightsService,
     AdminPromoService,
+    TaskHistoryService,
     AdminAuditInterceptor,
     { provide: APP_FILTER, useClass: ErrorLogFilter },
     {

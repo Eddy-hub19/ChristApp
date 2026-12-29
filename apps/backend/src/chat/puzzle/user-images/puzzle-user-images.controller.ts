@@ -16,7 +16,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
-import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
+import { adminCan } from 'src/admin/access/role-registry';
 import {
   PuzzleUserImagesService,
   USER_PUZZLE_MAX_BYTES,
@@ -71,7 +71,7 @@ export class PuzzleUserImagesController {
     await this.images.remove(
       id,
       req.user.id,
-      isAdminDashboardUsername(req.user.username),
+      adminCan(req.user.id, 'content.manage'),
     );
   }
 }

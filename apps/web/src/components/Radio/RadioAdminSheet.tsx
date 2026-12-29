@@ -14,7 +14,7 @@ import {
 } from "@/lib/radioApi";
 import { MAX_COVER_BYTES, readAudioTags, tagsFromFileName } from "@/lib/audioTags";
 import { formatTime } from "@/components/SheepPlayer/SheepPlayerSheet";
-import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 import { useRadio } from "@/providers/radioContext";
 import styles from "./Radio.module.scss";
 
@@ -41,7 +41,7 @@ function measureDuration(file: File): Promise<number> {
 export default function RadioAdminSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useTranslations("radio");
   const radio = useRadio();
-  const isAdmin = useIsAdmin() === true;
+  const isAdmin = useAdminAccess().can("content.manage");
   const currentId = radio.state?.track?.id ?? null;
 
   const [tracks, setTracks] = useState<RadioAdminTrack[] | null>(null);

@@ -1,3 +1,4 @@
+import { adminRoles } from 'src/admin/access/role-registry';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { BackgroundsService } from './backgrounds.service';
 import { BACKGROUND_PRICE_EMERALDS, PAID_BACKGROUND_IDS, isPaidBackgroundId } from './backgrounds.config';
@@ -32,6 +33,9 @@ function makePrisma(opts: { emeralds?: number; rubies?: number; owned?: string[]
 
 const svcOf = (m: ReturnType<typeof makePrisma>) => new BackgroundsService(m.prisma as never);
 
+beforeAll(() => adminRoles.set('a1', 'super_admin'));
+afterAll(() => adminRoles.set('a1', null));
+
 describe('backgrounds.config', () => {
   it('білий список: 10 фонів scene-* і 12 grad-*, без безкоштовних', () => {
     expect(PAID_BACKGROUND_IDS).toHaveLength(22);
@@ -46,21 +50,21 @@ describe('backgrounds.config', () => {
 describe('BackgroundsService.buy', () => {
   it('невідомий або безкоштовний фон - invalid_background, транзакції немає', async () => {
     const m = makePrisma({ emeralds: 50 });
-    await expect(svcOf(m).buy('u1', 'user', 'scene-hut')).rejects.toBeInstanceOf(BadRequestException);
-    await expect(svcOf(m).buy('u1', 'user', 'nope')).rejects.toMatchObject({ response: { code: 'invalid_background' } });
+    await expect(svcOf(m).buy('u1', 'scene-hut')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(svcOf(m).buy('u1', 'nope')).rejects.toMatchObject({ response: { code: 'invalid_background' } });
     expect(m.prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('не вистачає смарагдів - not_enough з missing, нічого не списано', async () => {
     const m = makePrisma({ emeralds: 4 });
-    await expect(svcOf(m).buy('u1', 'user', 'scene-sky')).rejects.toMatchObject({ response: { code: 'not_enough', missing: 6 } });
+    await expect(svcOf(m).buy('u1', 'scene-sky')).rejects.toMatchObject({ response: { code: 'not_enough', missing: 6 } });
     expect(m.tx.backgroundPurchase.create).not.toHaveBeenCalled();
     expect(m.state.emeralds).toBe(4);
   });
 
   it('успіх: списує 10, пише покупку й журнал, повертає новий стан', async () => {
     const m = makePrisma({ emeralds: 25 });
-    const res = await svcOf(m).buy('u1', 'user', 'scene-sea');
+    const res = await svcOf(m).buy('u1', 'scene-sea');
     expect(m.state.emeralds).toBe(15);
     expect(m.tx.emeraldTransaction.create).toHaveBeenCalledWith({
       data: { userId: 'u1', delta: -10, balanceAfter: 15, reason: 'BACKGROUND_PURCHASE_EMERALD', note: 'scene-sea' },
@@ -70,17 +74,17 @@ describe('BackgroundsService.buy', () => {
 
   it('градієнт: списує 200 рубінів, смарагди не чіпає; не вистачає - not_enough', async () => {
     const m = makePrisma({ emeralds: 5, rubies: 250 });
-    await svcOf(m).buy('u1', 'user', 'grad-azure');
+    await svcOf(m).buy('u1', 'grad-azure');
     expect(m.state).toMatchObject({ rubies: 50, emeralds: 5 });
     expect(m.tx.rubyTransaction.create).toHaveBeenCalledWith({
       data: { userId: 'u1', delta: -200, balanceAfter: 50, reason: 'BACKGROUND_PURCHASE', note: 'grad-azure' },
     });
-    await expect(svcOf(m).buy('u1', 'user', 'grad-mint')).rejects.toMatchObject({ response: { code: 'not_enough', missing: 150 } });
+    await expect(svcOf(m).buy('u1', 'grad-mint')).rejects.toMatchObject({ response: { code: 'not_enough', missing: 150 } });
   });
 
   it('ідемпотентність: повторна покупка - 409 already_owned, без списання', async () => {
     const m = makePrisma({ emeralds: 30, owned: ['scene-sea'] });
-    const err = await svcOf(m).buy('u1', 'user', 'scene-sea').catch((e) => e);
+    const err = await svcOf(m).buy('u1', 'scene-sea').catch((e) => e);
     expect(err).toBeInstanceOf(ConflictException);
     expect(err.response.code).toBe('already_owned');
     expect(m.state.emeralds).toBe(30);
@@ -89,7 +93,7 @@ describe('BackgroundsService.buy', () => {
 
   it('адмін: без списання й транзакції, усі фони доступні', async () => {
     const m = makePrisma({ emeralds: 0 });
-    const res = await svcOf(m).buy('a1', 'neskai', 'scene-winter');
+    const res = await svcOf(m).buy('a1', 'scene-winter');
     expect(m.prisma.$transaction).not.toHaveBeenCalled();
     expect(m.tx.emeraldTransaction.create).not.toHaveBeenCalled();
     expect(res.admin).toBe(true);
@@ -100,13 +104,13 @@ describe('BackgroundsService.buy', () => {
 describe('BackgroundsService.getState', () => {
   it('звичайний гравець: тільки куплені (чужі значення в базі відсіюються)', async () => {
     const m = makePrisma({ emeralds: 7, owned: ['scene-sky', 'legacy-unknown'] });
-    const s = await svcOf(m).getState('u1', 'user');
+    const s = await svcOf(m).getState('u1');
     expect(s).toEqual({ emeralds: 7, rubies: 0, price: 10, rubyPrice: 200, owned: ['scene-sky'], admin: false });
   });
 
   it('адмін: усі без запиту покупок', async () => {
     const m = makePrisma({ emeralds: 3 });
-    const s = await svcOf(m).getState('a1', 'NeSkAi');
+    const s = await svcOf(m).getState('a1');
     expect(s.admin).toBe(true);
     expect(s.owned).toEqual([...PAID_BACKGROUND_IDS]);
     expect(m.tx.backgroundPurchase.findMany).not.toHaveBeenCalled();

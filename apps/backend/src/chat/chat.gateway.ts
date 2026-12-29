@@ -19,7 +19,7 @@ import {
 import { PrismaService } from 'src/prisma/prisma.service';
 import { PushService } from 'src/push/push.service';
 import { resolveGlobalRoomId } from 'src/config/global-room';
-import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
+import { adminCan } from 'src/admin/access/role-registry';
 import {
   SHARE_WITH_JESUS_ROOM_PREFIX,
   userMayAccessRoomByTitle,
@@ -736,7 +736,7 @@ export class ChatGateway
       // Подписка на дельты «кто в сети» ДО отправки полного снимка: так между снимком и дельтами нет окна, где событие теряется.
       if (client.handshake.auth?.onlineDeltas) client.join(this.ONLINE_DELTA_ROOM);
       // Админ видит сеть и «был в сети» всех: ему уходят те же события присутствия, что друзьям человека.
-      if (isAdminDashboardUsername(user.username)) {
+      if (adminCan(user.id, 'users.view')) {
         client.join(this.ADMINS_ROOM);
         this.adminUserIds.add(user.id);
       }
@@ -2657,7 +2657,7 @@ export class ChatGateway
     }
 
     try {
-      const canModerateMessages = isAdminDashboardUsername(user.username);
+      const canModerateMessages = adminCan(user.id, 'chat.moderate');
       const result = await this.messagesService.deleteMessageForUser(
         messageId,
         user.id,
@@ -2824,7 +2824,7 @@ export class ChatGateway
     }
     const hasAccess = await canUserPostToRoom(this.prisma, user.id, chatId);
     const isGlobal = chatId === this.GLOBAL_ROOM;
-    if (!hasAccess || (isGlobal && !isAdminDashboardUsername(user.username))) {
+    if (!hasAccess || (isGlobal && !adminCan(user.id, 'chat.moderate'))) {
       client.emit('pinError', { messageId, reason: 'forbidden' });
       return null;
     }

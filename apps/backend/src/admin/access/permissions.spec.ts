@@ -11,7 +11,8 @@ import { AdminKingdomBugsController } from '../admin-kingdom-bugs.controller';
 import { AdminKingdomEconomyController } from '../admin-kingdom-economy.controller';
 import { AdminKingdomTestersController } from '../admin-kingdom-testers.controller';
 import { AdminAccessService } from './admin-access.service';
-import { ADMIN_ROLES, PERMISSIONS, ROLE_PERMISSIONS, type AdminRole } from './permissions';
+import { adminRoles } from './role-registry';
+import { ADMIN_ROLES, PERMISSIONS, ROLE_PERMISSIONS } from './permissions';
 import { PERMISSION_KEY } from './require-permission.decorator';
 
 const WHOLE = [AdminController, AdminHubController, AdminKingdomBugsController, AdminKingdomEconomyController, AdminKingdomTestersController, BethlehemAdminController, LopukhinParserController];
@@ -51,18 +52,27 @@ function context(method: string, user: object, handler: () => void, cls: object)
 }
 
 describe('AdminGuard по ролям', () => {
-  const roles: Record<string, AdminRole> = { an: 'analyst', sup: 'support' };
+  const create = jest.fn(async () => ({}));
   const prisma = {
-    adminRoleAssignment: { findUnique: async ({ where }: { where: { userId: string } }) => (roles[where.userId] ? { role: roles[where.userId] } : null) },
-    user: { findUnique: async ({ where }: { where: { id: string } }) => ({ username: where.id === 'boss' ? 'neskai' : where.id }) },
+    adminAuditLog: { create },
+    user: { findUnique: async () => ({ id: 'x' }) },
+    adminRoleAssignment: { findUnique: async ({ where }: { where: { userId: string } }) => (where.userId === 'boss' ? { role: 'super_admin' } : null), count: async () => 1 },
   };
   const access = new AdminAccessService(prisma as never);
   const guard = new AdminGuard(new Reflector(), access);
   const route = (name: string) => (AdminController.prototype as unknown as Record<string, () => void>)[name];
   const can = (user: object, name: string, method = 'GET') => guard.canActivate(context(method, user, route(name), AdminController));
+  const support = { id: 'sup', username: 'sup' };
 
-  it('обычный пользователь не проходит', async () => {
-    await expect(can({ id: 'x', username: 'x' }, 'overview')).rejects.toThrow(ForbiddenException);
+  beforeAll(() => adminRoles.replace([['an', 'analyst'], ['sup', 'support'], ['boss', 'super_admin']]));
+  afterAll(() => adminRoles.replace([]));
+
+  it('обычный пользователь не проходит, даже с бывшим админским логином', async () => {
+    await expect(can({ id: 'x', username: 'neskai' }, 'overview')).rejects.toThrow(ForbiddenException);
+  });
+
+  it('права идут за userId: смена логина их не отнимает', async () => {
+    await expect(can({ id: 'boss', username: 'renamed' }, 'overview')).resolves.toBe(true);
   });
 
   it('аналитик видит статистику, но не начисляет рубины', async () => {
@@ -72,19 +82,24 @@ describe('AdminGuard по ролям', () => {
 
   it('эндпоинт без пометки доступен только Super Admin', async () => {
     const bare = () => undefined;
-    await expect(guard.canActivate(context('GET', { id: 'sup', username: 'sup' }, bare, class {}))).rejects.toThrow(ForbiddenException);
-    await expect(guard.canActivate(context('GET', { id: 'boss', username: 'neskai' }, bare, class {}))).resolves.toBe(true);
+    await expect(guard.canActivate(context('GET', support, bare, class {}))).rejects.toThrow(ForbiddenException);
+    await expect(guard.canActivate(context('GET', { id: 'boss' }, bare, class {}))).resolves.toBe(true);
+  });
+
+  it('повторные отказы не раздувают журнал', async () => {
+    create.mockClear();
+    for (let i = 0; i < 20; i++) await can({ id: 'spam' }, 'overview').catch(() => undefined);
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it('поддержка не может действовать над аккаунтом сотрудника', async () => {
-    const support = { id: 'sup', username: 'sup' };
     await expect(access.assertMayTouch(support, 'boss')).rejects.toThrow('staff_account');
     await expect(access.assertMayTouch(support, 'an')).rejects.toThrow('staff_account');
     await expect(access.assertMayTouch(support, 'someone')).resolves.toBeUndefined();
   });
 
-  it('свою роль и роль из конфига изменить нельзя', async () => {
+  it('свою роль изменить нельзя, последнего Super Admin - не понизить', async () => {
     await expect(access.setRole('sup', 'sup', 'admin')).rejects.toThrow('own_role');
-    await expect(access.setRole('sup', 'boss', null)).rejects.toThrow('role_locked');
+    await expect(access.setRole('sup', 'boss', null)).rejects.toThrow('last_super_admin');
   });
 });

@@ -1211,3 +1211,30 @@ model BethlehemGift {
   @@unique([userId, slot])
   @@index([createdAt])
 }
+
+/// Счётчики фоновой задачи, переживающие перезапуск.
+model BackgroundTaskState {
+  id             String    @id @db.VarChar(64)
+  runs           Int       @default(0)
+  successes      Int       @default(0)
+  failures       Int       @default(0)
+  lastRunAt      DateTime?
+  lastDurationMs Int?
+  lastOk         Boolean?
+  lastSuccessAt  DateTime?
+  lastError      String?   @db.VarChar(80)
+  lastErrorAt    DateTime?
+}
+
+model BackgroundTaskRun {
+  id         Int      @id @default(autoincrement())
+  taskId     String   @db.VarChar(64)
+  at         DateTime
+  durationMs Int
+  ok         Boolean
+  error      String?  @db.VarChar(80)
+  trigger    String   @db.VarChar(8)
+
+  @@index([taskId, at(sort: Desc)])
+  @@index([at])
+}

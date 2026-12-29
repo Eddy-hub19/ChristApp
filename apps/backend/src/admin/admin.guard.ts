@@ -9,7 +9,7 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
  * Доступ к админским эндпоинтам по роли: разрешение берётся из @RequirePermission (метод важнее класса).
- * Без пометки пускает только Super Admin. Изменяющие запросы дополнительно ограничены по частоте.
+ * Без пометки пускает только Super Admin. Отказы пишутся в журнал безопасности, изменяющие запросы ограничены по частоте.
  * CSRF не применим: авторизация только по заголовку Authorization, не по cookie.
  */
 @Injectable()
@@ -22,11 +22,15 @@ export class AdminGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const req = context.switchToHttp().getRequest<{ method: string; user?: Actor; adminRole?: AdminRole }>();
+    const req = context.switchToHttp().getRequest<{ method: string; originalUrl?: string; url?: string; user?: Actor; adminRole?: AdminRole }>();
     const permission = this.reflector.getAllAndOverride<Permission | undefined>(PERMISSION_KEY, [context.getHandler(), context.getClass()]);
     const role = await this.access.roleOf(req.user);
     const allowed = permission ? roleAllows(role, permission) : role === 'super_admin';
-    if (!allowed) throw new ForbiddenException('Admin only');
+    if (!allowed) {
+      const action = `${context.getClass().name.replace(/Controller$/, '')}.${context.getHandler().name}`;
+      this.access.recordDenied(req.user, { method: req.method, path: req.originalUrl ?? req.url ?? '', action, permission });
+      throw new ForbiddenException('Admin only');
+    }
     req.adminRole = role as AdminRole;
     if (!SAFE_METHODS.has(req.method)) this.writes.check(req.user?.id ?? 'unknown');
     return true;

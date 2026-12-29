@@ -17,7 +17,7 @@ import { NUM_SKINS, isLobbyHiddenSkin, isRemovedSkin } from 'src/flock/flock.con
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { KingdomEconomyService } from './economy/economy';
 import { KingdomShopService, SHOP, isVipSkin, isOceanSkin } from './kingdom.shop';
-import { isAdminDashboardUsername } from 'src/config/admin-dashboard';
+import { adminCan } from 'src/admin/access/role-registry';
 import { KingdomManager, cleanName, type EnterOpts } from './kingdom.manager';
 import { PrismaKingdomStore, PrismaKingdomTestStore } from './kingdom.store';
 import { isScenarioEvent } from './kingdom.scenario';
@@ -147,7 +147,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
         if (!user) return next(new Error('unauthorized'));
         socket.data.userId = user.id;
         socket.data.name = user.nickname ?? user.username;
-        socket.data.admin = isAdminDashboardUsername(user.username);
+        socket.data.admin = adminCan(user.id, 'games.manage');
         next();
       } catch {
         next(new Error('unauthorized'));

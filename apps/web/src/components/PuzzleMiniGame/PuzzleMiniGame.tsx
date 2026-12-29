@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Dices, Frame, ImagePlus, Images, Lightbulb, LogOut, Magnet, Maximize2, Plus, Minus, Search, SearchX, Trash2, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { bibleHref } from "@/components/GuessCharacterMiniGame/guessBible";
-import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 import { deletePuzzleImage } from "@/lib/puzzleImages";
 import PuzzleBoard, { type PuzzleBoardHandle } from "./PuzzleBoard";
 import PuzzleCustomImage from "./PuzzleCustomImage";
@@ -188,7 +188,7 @@ export default function PuzzleMiniGame({
     () => new Map([...(catalog?.images ?? []), ...(extraImages ?? [])].map((i) => [i.id, i])),
     [catalog, extraImages],
   );
-  const isAdmin = useIsAdmin() === true;
+  const isAdmin = useAdminAccess().can("content.manage");
   const [customView, setCustomView] = useState<"upload" | "mine" | null>(null);
   const charactersById = useMemo(() => new Map((catalog?.characters ?? []).map((c) => [c.id, c])), [catalog]);
   const suggestions = useMemo(

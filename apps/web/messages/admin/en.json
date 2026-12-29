@@ -365,7 +365,7 @@
   "runConfirm": "Run “{name}” now?",
   "runFailed": "Could not start: the task is already running or was started too often.",
   "lastSuccess": "Last successful run",
-  "memoryOnly": "History lives in server memory and starts over after a restart.",
+  "memoryOnly": "Successful runs are kept for 7 days, failures for 30 days.",
   "noHistory": "No runs yet",
   "counts": "{ok} / {failed}",
   "result": {"ok": "Success", "fail": "Failed"},
@@ -398,6 +398,7 @@
     "n": "Flock quests",
     "d": "Saves accumulated quest progress"
    },
+   "task-history-cleanup": {"n": "Process history cleanup", "d": "Deletes old run records"},
    "refresh-sessions": {"n": "Session cleanup", "d": "Deletes expired and revoked sign-in sessions"}
   },
   "flock": "Flock",
@@ -590,6 +591,7 @@
    "promo_manage": "manage promo codes",
    "notifications_view": "view notifications",
    "notifications_send": "send notifications",
+   "chat_moderate": "chat moderation",
    "content_manage": "content and moderation",
    "games_view": "view games",
    "games_manage": "manage games",

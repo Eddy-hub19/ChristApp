@@ -21,7 +21,7 @@ import KingdomShop from "./KingdomShop";
 import KingdomConceptLobby from "./KingdomConceptLobby";
 import KingdomShareDialog from "./KingdomShareDialog";
 import KingdomBossBar from "./KingdomBossBar";
-import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 import { joystickDir } from "../FlockMiniGame/flockInputMath";
 import {
   cancelKingdomRequest,
@@ -355,7 +355,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const t = useTranslations("kingdom");
   const locale = useLocale();
   const refreshWallet = useRefreshWallet();
-  const isAdmin = useIsAdmin() === true;
+  const isAdmin = useAdminAccess().can("games.manage");
 
   const [screen, setScreen] = useState<Screen>("lobby");
   // карта кампании закрывает мир целиком: пока она открыта, мир не рисуем (симуляция и снапшоты идут как обычно)

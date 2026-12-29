@@ -53,6 +53,23 @@ type Entry = {
   reported: string | null;
 };
 
+export type SavedTask = Pick<TaskState, 'runs' | 'successes' | 'failures' | 'lastRunAt' | 'lastDurationMs' | 'lastOk' | 'lastSuccessAt' | 'lastError' | 'lastErrorAt' | 'history'>;
+
+/** Прибавляет прошлое к текущему: свежие значения (этого запуска процесса) важнее сохранённых. */
+function merge(s: TaskState, old: SavedTask) {
+  s.runs += old.runs;
+  s.successes += old.successes;
+  s.failures += old.failures;
+  s.lastRunAt ??= old.lastRunAt;
+  s.lastDurationMs ??= old.lastDurationMs;
+  s.lastOk ??= old.lastOk;
+  s.lastSuccessAt ??= old.lastSuccessAt;
+  s.lastError ??= old.lastError;
+  s.lastErrorAt ??= old.lastErrorAt;
+  const known = new Set(s.history.map((r) => r.at));
+  s.history = [...s.history, ...old.history.filter((r) => !known.has(r.at))].sort((a, b) => b.at - a.at).slice(0, TASK_HISTORY_LIMIT);
+}
+
 /** Только тип ошибки: в тексте могут быть данные пользователей. */
 const kindOf = (e: unknown) => (e instanceof Error ? e.constructor.name : 'Error');
 
@@ -63,6 +80,28 @@ const kindOf = (e: unknown) => (e instanceof Error ? e.constructor.name : 'Error
  */
 export class BackgroundTasks {
   private readonly tasks = new Map<string, Entry>();
+  /** Куда сохранять запуски; до подключения они копятся в `unsaved`. */
+  private sink: ((state: TaskState, run: TaskRun) => void) | null = null;
+  private unsaved: Array<[string, TaskRun]> = [];
+  private saved = new Map<string, SavedTask>();
+
+  /** Подключить хранилище: накопленное до этого (запуски при старте) уходит в него сразу. */
+  persistTo(sink: (state: TaskState, run: TaskRun) => void) {
+    this.sink = sink;
+    // счётчики берём текущие (уже с восстановленным прошлым), а не на момент запуска - иначе старое затрётся
+    for (const [id, run] of this.unsaved) {
+      const e = this.tasks.get(id);
+      if (e) sink({ ...e.state, history: [] }, run);
+    }
+    this.unsaved = [];
+  }
+
+  /** Счётчики и история прошлых запусков процесса (до перезапуска). */
+  restore(id: string, saved: SavedTask) {
+    const e = this.tasks.get(id);
+    if (e) merge(e.state, saved);
+    else this.saved.set(id, saved);
+  }
 
   private entry(id: string, intervalMs: number): Entry {
     let e = this.tasks.get(id);
@@ -77,6 +116,9 @@ export class BackgroundTasks {
         },
       };
       this.tasks.set(id, e);
+      const saved = this.saved.get(id);
+      if (saved) merge(e.state, saved);
+      this.saved.delete(id);
     }
     e.state.intervalMs = intervalMs;
     return e;
@@ -175,7 +217,10 @@ export class BackgroundTasks {
       s.lastError = error;
       s.lastErrorAt = Date.now();
     }
-    s.history = [{ at: t0, durationMs, ok: error === null, error, trigger }, ...s.history].slice(0, TASK_HISTORY_LIMIT);
+    const run: TaskRun = { at: t0, durationMs, ok: error === null, error, trigger };
+    s.history = [run, ...s.history].slice(0, TASK_HISTORY_LIMIT);
+    if (this.sink) this.sink({ ...s, history: [] }, run);
+    else if (this.unsaved.length < 100) this.unsaved.push([s.id, run]);
   }
 
   snapshot(): TaskState[] {
