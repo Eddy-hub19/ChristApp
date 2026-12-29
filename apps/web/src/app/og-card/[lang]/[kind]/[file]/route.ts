@@ -1,7 +1,10 @@
-import { cardVersion, resolveCard, toShareLang } from "@/lib/share/cards";
+import { cardImagePath, cardVersion, resolveCard, toShareLang } from "@/lib/share/cards";
 import { cachedImage, RenderBusyError } from "@/lib/share/imageCache";
 import { isDynamicKind } from "@/lib/share/registry";
 import { renderCard } from "@/lib/share/render";
+
+/** Картинку краулер запрашивает отдельно от страницы, поэтому источник можно ждать дольше, чем в metadata. */
+const IMAGE_BUDGET_MS = 8000;
 
 type Context = { params: Promise<{ lang: string; kind: string; file: string }> };
 
@@ -9,8 +12,12 @@ type Context = { params: Promise<{ lang: string; kind: string; file: string }> }
 export async function GET(request: Request, { params }: Context) {
   const { lang, kind, file } = await params;
   const key = file.endsWith(".jpg") ? file.slice(0, -4) : "";
-  const card = toShareLang(lang) === lang && isDynamicKind(kind) && key ? await resolveCard(toShareLang(lang), { kind, key }) : null;
+  const card = toShareLang(lang) === lang && isDynamicKind(kind) && key ? await resolveCard(toShareLang(lang), { kind, key }, IMAGE_BUDGET_MS) : null;
   if (!card) return new Response("Not found", { status: 404 });
+  // Текст не получен - своей картинки нет; иная запись того же адреса - ведём на каноническую, чтобы не рисовать дубли.
+  if (card.imageOf || card.ref.key !== key) {
+    return new Response(null, { status: card.imageOf ? 302 : 308, headers: { Location: cardImagePath(card), "Cache-Control": card.imageOf ? "no-store" : "public, max-age=3600" } });
+  }
   const version = cardVersion(card);
   try {
     const jpeg = await cachedImage(version, () => renderCard(card));

@@ -7,22 +7,32 @@ import path from "node:path";
  * рисуем строго по одной, одинаковые запросы объединяем, а очередь и число файлов ограничены.
  */
 const MAX_FILES = 600;
-const MAX_WAITING = 20;
+const MAX_BYTES = 60 * 1024 * 1024;
+const MAX_WAITING = 10;
+/** Новых картинок в минуту на весь сервер: перебор адресов не занимает процессор целиком. */
+const MAX_RENDERS_PER_MINUTE = 30;
 
 const dir = () => process.env.OG_CACHE_DIR || path.join(os.tmpdir(), "christapp-og");
 const inflight = new Map<string, Promise<Buffer>>();
 let tail: Promise<unknown> = Promise.resolve();
 let waiting = 0;
-let writes = 0;
+let recent: number[] = [];
 
 export class RenderBusyError extends Error {}
 
+/** Старые файлы удаляются, пока кеш не уложится и по числу, и по размеру (незаконченные записи тоже считаются). */
 async function prune() {
   const names = await readdir(dir());
-  if (names.length <= MAX_FILES) return;
-  const aged = await Promise.all(names.map(async (n) => ({ n, at: (await stat(path.join(dir(), n))).mtimeMs })));
-  aged.sort((a, b) => a.at - b.at);
-  await Promise.all(aged.slice(0, names.length - MAX_FILES + 50).map(({ n }) => unlink(path.join(dir(), n)).catch(() => {})));
+  const files = await Promise.all(
+    names.map(async (n) => {
+      const info = await stat(path.join(dir(), n)).catch(() => null);
+      return { n, at: info?.mtimeMs ?? 0, size: info?.size ?? 0 };
+    }),
+  );
+  files.sort((a, b) => b.at - a.at);
+  let bytes = 0;
+  const extra = files.filter((f, i) => (bytes += f.size) > MAX_BYTES || i >= MAX_FILES);
+  await Promise.all(extra.map(({ n }) => unlink(path.join(dir(), n)).catch(() => {})));
 }
 
 async function store(file: string, image: Buffer) {
@@ -30,7 +40,7 @@ async function store(file: string, image: Buffer) {
     await mkdir(dir(), { recursive: true });
     await writeFile(`${file}.tmp`, image);
     await rename(`${file}.tmp`, file);
-    if (++writes % 25 === 0) await prune();
+    await prune();
   } catch {
     /* диск недоступен: отдаём без кеша */
   }
@@ -46,9 +56,13 @@ export async function cachedImage(version: string, render: () => Promise<{ jpeg:
   }
   const running = inflight.get(version);
   if (running) return running;
-  if (waiting >= MAX_WAITING) throw new RenderBusyError();
+  recent = recent.filter((at) => at > Date.now() - 60_000);
+  if (waiting >= MAX_WAITING || recent.length >= MAX_RENDERS_PER_MINUTE) throw new RenderBusyError();
+  recent.push(Date.now());
   waiting++;
   const job = tail.then(async () => {
+    // Отрисовка идёт в основном потоке: между картинками пропускаем вперёд накопившиеся запросы.
+    await new Promise((resolve) => setImmediate(resolve));
     const { jpeg, complete } = await render();
     if (complete) await store(file, jpeg);
     return jpeg;

@@ -192,12 +192,15 @@ type BibleReaderProps = {
   initialBookId?: string;
   initialChapterId?: number;
   initialVerseId?: number;
+  /** Перевод из присланной ссылки: действует, пока не выбран другой, и не заменяет сохранённый выбор. */
+  initialTranslation?: string;
 };
 
 export default function BibleReader({
   initialBookId,
   initialChapterId,
   initialVerseId,
+  initialTranslation,
 }: BibleReaderProps = {}) {
   const tChat = useTranslations("chat");
   const tSearch = useTranslations("bibleSection");
@@ -209,9 +212,10 @@ export default function BibleReader({
   /** Після layout: вмикаємо запити на клієнті без зайвого кадру зі скелетом за наявності кешу. */
   const [isMounted, setIsMounted] = useState(false);
 
-  const [translation, setTranslation] = useState(() =>
-    defaultTranslationForLang(lang),
+  const [translation, setTranslation] = useState(
+    () => initialTranslation ?? defaultTranslationForLang(lang),
   );
+  const linkedTranslation = useRef(initialTranslation);
 
   const [currentBook, setCurrentBook] = useState<BookType | null>(null);
   const [currentChapter, setCurrentChapter] = useState(1);
@@ -340,12 +344,13 @@ export default function BibleReader({
     }
     const list = translations as BibleTranslationItem[];
     // Збережений вибір діє, лише якщо переклад досі дозволений і є в API; інакше — дефолт мови.
-    const candidate = resolveTranslationForLang(readSavedTranslation(lang), lang);
+    const linked = linkedTranslation.current;
+    const candidate = linked ?? resolveTranslationForLang(readSavedTranslation(lang), lang);
     const next = list.some((t) => t.short_name === candidate)
       ? candidate
       : pickTranslationShortName(list, lang);
     setTranslation(next);
-    saveTranslation(lang, next);
+    if (!linked) saveTranslation(lang, next);
   }, [lang, translations]);
 
   const { data: books = [] } = useQuery({
@@ -1616,6 +1621,7 @@ export default function BibleReader({
                       key={t.short_name}
                       className={`${styles.translationCard} ${translation === t.short_name ? styles.active : ""}`}
                       onClick={() => {
+                        linkedTranslation.current = undefined;
                         setTranslation(t.short_name);
                         saveTranslation(lang, t.short_name);
                         track("bible_translation_change", { translation: t.short_name });
@@ -1907,8 +1913,8 @@ export default function BibleReader({
           <ShareButton
             path={
               randomPick === `${currentBook!.id}-${currentChapter}`
-                ? sharePaths.randomChapter(currentBook!.id, currentChapter)
-                : sharePaths.chapter(currentBook!.id, currentChapter)
+                ? sharePaths.randomChapter(currentBook!.id, currentChapter, translation)
+                : sharePaths.chapter(currentBook!.id, currentChapter, translation)
             }
             title={`${currentBook!.name} ${currentChapter}`}
           />
@@ -2068,7 +2074,7 @@ export default function BibleReader({
             <ShareButton
               path={(() => {
                 const verses = selectedShareVerses();
-                return sharePaths.verse(currentBook.id, currentChapter, verses[0], verses[verses.length - 1]);
+                return sharePaths.verse(currentBook.id, currentChapter, verses[0], verses[verses.length - 1], translation);
               })()}
               title={`${currentBook.name} ${currentChapter}`}
               label={tShare("link")}

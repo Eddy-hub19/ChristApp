@@ -7,6 +7,8 @@ import Portrait from "@/components/BiblePeople/Portrait";
 import { PEOPLE } from "@/content/biblePeople/catalog";
 import { bibleShareTarget } from "./bibleTarget";
 import { cardImagePath, clip, plainVerse, resolveCard } from "./cards";
+import { fetchBibleUpstream } from "@/lib/bibleUpstream";
+import { getMovieDetails } from "@/lib/server/tmdb";
 import { sharePaths, shareUrl } from "./links";
 import { STATIC_CARDS } from "./registry";
 import en from "../../../messages/en.json";
@@ -78,10 +80,10 @@ describe("конкретный контент", () => {
 
 describe("адреса", () => {
   it("разбор ссылки читалки", () => {
-    expect(bibleShareTarget("JHN", {}).ref).toEqual({ kind: "book", key: "JHN" });
-    expect(bibleShareTarget("JHN", { chapter: "3" }).ref).toEqual({ kind: "chapter", key: "JHN-3" });
-    expect(bibleShareTarget("JHN", { chapter: "3", share: "random" }).ref).toEqual({ kind: "random", key: "JHN-3" });
-    expect(bibleShareTarget("JHN", { chapter: "3", verse: "16-18" })).toEqual({ ref: { kind: "verse", key: "JHN-3-16-18" }, path: "/bible/JHN?chapter=3&verse=16-18" });
+    expect(bibleShareTarget("JHN", {}, "ru").ref).toEqual({ kind: "book", key: "JHN" });
+    expect(bibleShareTarget("JHN", { chapter: "3" }, "ru").ref).toEqual({ kind: "chapter", key: "JHN-3" });
+    expect(bibleShareTarget("JHN", { chapter: "3", share: "random" }, "ru").ref).toEqual({ kind: "random", key: "JHN-3" });
+    expect(bibleShareTarget("JHN", { chapter: "3", verse: "16-18" }, "ru")).toEqual({ ref: { kind: "verse", key: "JHN-3-16-18" }, path: "/bible/JHN?chapter=3&verse=16-18" });
   });
 
   it("ссылка с локалью", () => {
@@ -92,6 +94,58 @@ describe("адреса", () => {
   it("обрезка и очистка текста", () => {
     expect(clip("один два три четыре", 12)).toBe("один два…");
     expect(plainVerse("a<S>123</S> <br/> <i>b</i>")).toBe("a b");
+  });
+});
+
+describe("перевод отправителя", () => {
+  it("ссылка несёт перевод, карточка берёт его текст", async () => {
+    const { ref, path } = bibleShareTarget("JHN", { chapter: "3", verse: "16", tr: "NRT" }, "ru");
+    expect(path).toBe("/bible/JHN?chapter=3&verse=16&tr=NRT");
+    expect(ref.key).toBe("JHN-3-16_NRT");
+    const card = (await resolveCard("ru", ref))!;
+    expect(vi.mocked(fetchBibleUpstream)).toHaveBeenCalledWith("/bible/get-text/NRT/JHN/3");
+    expect(cardImagePath(card)).toContain("/og-card/ru/verse/JHN-3-16_NRT.jpg");
+  });
+
+  it("основной перевод языка не меняет адрес картинки, неизвестный игнорируется", () => {
+    expect(bibleShareTarget("JHN", { chapter: "3", tr: "SYNOD" }, "ru").ref.key).toBe("JHN-3");
+    expect(bibleShareTarget("JHN", { chapter: "3", tr: "HACK" }, "ru")).toEqual({ ref: { kind: "chapter", key: "JHN-3" }, path: "/bible/JHN?chapter=3" });
+  });
+});
+
+describe("число картинок ограничено", () => {
+  it.each([
+    ["verse", "JHN-3-16-99", "JHN-3-16-17"],
+    ["verse", "JHN-3-16_SYNOD", "JHN-3-16"],
+    ["person-result", "peter-07", "peter-7"],
+  ])("%s %s приводится к %s", async (kind, key, canonical) => {
+    expect((await resolveCard("ru", { kind, key }))!.ref.key).toBe(canonical);
+  });
+
+  it("чужие переводы, лишние арены и странные ключи не рисуются", async () => {
+    for (const [kind, key] of [["verse", "JHN-3-16_HACK"], ["verse", "JHN-3-16_NRT_x"], ["flock-arena", "1000"], ["person", "peter-"]]) {
+      expect(await resolveCard("ru", { kind, key }), `${kind} ${key}`).toBeNull();
+    }
+  });
+});
+
+describe("внешний источник недоступен", () => {
+  it("Библия: metadata не ждёт, карточка - постоянная раздела", async () => {
+    vi.mocked(fetchBibleUpstream).mockImplementationOnce(() => new Promise(() => {}));
+    const started = Date.now();
+    const card = (await resolveCard("ru", { kind: "verse", key: "ROM-8-1" }, 50))!;
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(card.title).toBe("Римлянам 8:1");
+    expect(card.imageOf).toBe("bible");
+    expect(cardImagePath(card)).toMatch(/^\/og-static\/ru\/bible\.jpg\?v=/);
+  });
+
+  it("TMDB: ошибка даёт null, повторный запрос не идёт в источник", async () => {
+    vi.mocked(getMovieDetails).mockClear();
+    vi.mocked(getMovieDetails).mockRejectedValueOnce(new Error("down"));
+    expect(await resolveCard("ru", { kind: "movie", key: "4242" })).toBeNull();
+    expect(await resolveCard("ru", { kind: "movie", key: "4242" })).toBeNull();
+    expect(getMovieDetails).toHaveBeenCalledTimes(1);
   });
 });
 

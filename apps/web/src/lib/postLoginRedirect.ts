@@ -5,6 +5,8 @@
  * Шлях пишемо і в sessionStorage, і в localStorage (з часом): на iOS посилання з іншого застосунку
  * відкривається в Safari, а вхід/реєстрація іноді відбувається в іншій вкладці.
  */
+import { getAuthSessionSnapshot } from "@/lib/authSession";
+
 const KEY = "christapp:post-login-path";
 const KEY_LOCAL = "christapp:post-login-path:local";
 const LOCAL_TTL_MS = 30 * 60_000;
@@ -35,7 +37,14 @@ export function rememberPostLoginPath(path: string) {
   }
 }
 
+/**
+ * Новый пользователь Google сначала выбирает @username: пока он этого не сделал, вход не закончен,
+ * и сохранённый путь нельзя ни выдавать, ни стирать - иначе приглашение теряется.
+ */
+const nicknamePending = () => getAuthSessionSnapshot().user?.usernameChosen === false;
+
 export function forgetPostLoginPath() {
+  if (nicknamePending()) return;
   try {
     window.sessionStorage.removeItem(KEY);
   } catch {
@@ -49,6 +58,7 @@ export function forgetPostLoginPath() {
 }
 
 export function consumePostLoginPath(): string | null {
+  if (nicknamePending()) return null;
   let path: string | null = null;
   try {
     path = window.sessionStorage.getItem(KEY);

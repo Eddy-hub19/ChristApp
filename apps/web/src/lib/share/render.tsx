@@ -4,6 +4,11 @@ import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import type { Card } from "./cards";
 
+// Маленький VPS: один поток libvips и без его кеша операций - картинки у нас и так кешируются на диске.
+sharp.concurrency(1);
+sharp.cache(false);
+
+const MAX_POSTER_BYTES = 3 * 1024 * 1024;
 const W = 1200;
 const H = 630;
 const OG_DIR = () => path.join(process.cwd(), "public", "og");
@@ -30,7 +35,9 @@ async function remote(url: string): Promise<string | null> {
     const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
     const type = res.headers.get("content-type") ?? "";
     if (!res.ok || !/^image\/(jpeg|png)/.test(type)) return null;
-    return dataUrl(Buffer.from(await res.arrayBuffer()), type);
+    if (Number(res.headers.get("content-length") ?? 0) > MAX_POSTER_BYTES) return null;
+    const body = Buffer.from(await res.arrayBuffer());
+    return body.length <= MAX_POSTER_BYTES ? dataUrl(body, type) : null;
   } catch {
     return null;
   }
