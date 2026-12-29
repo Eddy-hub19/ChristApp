@@ -552,6 +552,8 @@ export interface PlayerView {
   boat: number;
   cart: number;
   stunned: boolean;
+  /** Только что получила урон: мигает, новые удары не проходят. */
+  invuln: boolean;
   /** Фаза кроку для покачування. */
   phase: number;
   /** Змах мечем: коли і куди (світовий кут). */
@@ -2080,7 +2082,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, templeArmor: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, hasTorch: false, torch: false, torchVisible: false, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, deck: false, lv: 0, lu: 0, slv: 0, slu: 0, dtrack: new Track(), hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, templeArmor: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, hasTorch: false, torch: false, torchVisible: false, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, deck: false, lv: 0, lu: 0, slv: 0, slu: 0, dtrack: new Track(), hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, invuln: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -2194,6 +2196,7 @@ export class KingdomWorld {
     p.hasBell = (stance & 4096) !== 0;
     p.bellOn = (stance & 8192) !== 0;
     p.parrot = (stance & 16384) !== 0;
+    p.invuln = (stance & 32768) !== 0;
     if (slot !== this.you || this.lastNow - this.autoAt > 1000) p.auto = (stance & 16) === 0;
     p.arrows = Number(r[14] ?? 0);
     const benchSeat = Number(r[15] ?? 0);
@@ -4387,8 +4390,13 @@ export class KingdomWorld {
       const dy = p.y - SITES[i].y;
       const d = Math.hypot(dx, dy) || 1;
       if (d < R) {
-        p.x = SITES[i].x + (dx / d) * R;
-        p.y = SITES[i].y + (dy / d) * R;
+        const x = SITES[i].x + (dx / d) * R;
+        const y = SITES[i].y + (dy / d) * R;
+        // за край территории не выталкиваем (как сервер): оттуда moveWithin не выпустит
+        if (insideRects(x, y, this.walk)) {
+          p.x = x;
+          p.y = y;
+        }
       }
     }
   }

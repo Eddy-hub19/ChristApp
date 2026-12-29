@@ -666,3 +666,30 @@ describe("chapter 30 client state", () => {
     expect(w.chapter).toBe(31);
   });
 });
+
+describe("KingdomWorld: урон и неуязвимость", () => {
+  const row = (stunned: number, stance: number) => [0, SPAWN.x, SPAWN.y, 0, 0, 1, "", stunned, 1, 9, 0, 0, 0, stance];
+
+  it("бит 32768 включает мигание только у своей овечки из строки", () => {
+    const w = new KingdomWorld(welcome(), 0);
+    w.applySnapshot({ t: 1, p: [row(0, 32768)], w: [] } as never, 100);
+    expect(w.me!.invuln).toBe(true);
+    expect(w.players[1].invuln).toBe(false);
+    w.applySnapshot({ t: 2, p: [row(0, 0)], w: [] } as never, 200);
+    expect(w.me!.invuln).toBe(false);
+  });
+
+  it("удерживаемый стик двигает овечку сразу после оглушения", () => {
+    const w = new KingdomWorld(welcome(), 0);
+    w.setInput(0, 1);
+    w.applySnapshot({ t: 1, p: [row(1, 32768)], w: [] } as never, 100);
+    w.update(116);
+    const x = w.me!.x;
+    w.update(132);
+    expect(w.me!.x).toBe(x);
+    w.applySnapshot({ t: 2, p: [row(0, 32768)], w: [] } as never, 340);
+    w.update(356);
+    w.update(372);
+    expect(w.me!.x).toBeGreaterThan(x);
+  });
+});

@@ -279,6 +279,8 @@ export interface Player {
   carry: string[];
   online: boolean;
   stunUntil: number;
+  /** До этого времени новый урон не проходит. */
+  invulnUntil: number;
   gatherAt: number;
   deliverAt: number;
   attackAt: number;
@@ -1920,6 +1922,7 @@ export class KingdomRoom {
       carry: carry.filter((c) => c in STORE_RES),
       online: false,
       stunUntil: 0,
+      invulnUntil: 0,
       gatherAt: 0,
       deliverAt: 0,
       attackAt: 0,
@@ -6348,12 +6351,14 @@ export class KingdomRoom {
 
   /** Урон игроку не от волка (лисы): та же жизнь, оглушение, отбрасывание и смерть. */
   private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number, special = false, stunMs: number = KINGDOM.player.biteStunMs) {
-    if (p.deadUntil > 0 || this.god.has(p.uid) || this.riding(p)) return;
+    if (p.deadUntil > 0 || T < p.invulnUntil || this.god.has(p.uid) || this.riding(p)) return;
     this.stopAct(p);
     const C = KINGDOM.player;
     if (p.templeArmor && dmg > 1 && interiorAt(p.x, p.y) === TEMPLE_ZONE) dmg--;
     const blocked = this.shieldTake(p, dmg, fx, fy, special);
     p.hp = Math.max(0, p.hp - (blocked ?? dmg));
+    // щит, погасивший весь удар, неуязвимости не даёт
+    if (blocked !== 0) p.invulnUntil = T + C.invulnMs;
     p.hurtAt = T;
     p.regenAt = T + C.regenCalmMs;
     this.dirty = true;
@@ -9391,11 +9396,12 @@ export class KingdomRoom {
   private bite(w: Wolf, p: Player, T: number, mul = 1) {
     const C = KINGDOM.player;
     if (mul === 1) w.bitesAt = T + WOLF_TYPES[w.kind].biteMs;
-    if (p.deadUntil > 0 || this.god.has(p.uid)) return;
+    if (p.deadUntil > 0 || T < p.invulnUntil || this.god.has(p.uid)) return;
     const raw = C.biteDamage * w.dmg * mul;
     const blocked = this.shieldTake(p, raw, w.x, w.y, mul !== 1);
     const dmg = blocked ?? raw;
     p.hp = Math.max(0, p.hp - dmg);
+    if (blocked !== 0) p.invulnUntil = T + C.invulnMs;
     p.hurtAt = T;
     p.regenAt = T + C.regenCalmMs;
     this.dirty = true;
@@ -9431,6 +9437,7 @@ export class KingdomRoom {
     p.hp = KINGDOM.player.maxHp;
     p.carry = [];
     p.stunUntil = 0;
+    p.invulnUntil = 0;
     p.pw = 0;
     p.guard = false;
     p.sit = 0;
@@ -10519,7 +10526,9 @@ export class KingdomRoom {
     const guardsLive = this.guardDirty || this.guards.some((g) => g.mode === 1);
     const foxSnapshot = this.foxLive || this.foxSentLive || this.foxSentCount !== this.foxes.length;
     const deckMoving = this.players.some((p) => p.online && p.deck && p.pw > 0 && this.time >= p.stunUntil);
-    const active = moving || this.navLive || this.navSent || deckMoving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || foxSnapshot || !!this.beast || this.foeShots.length > 0 || this.campsDirty || this.cave.length > 0 || this.caveSent;
+    // мигание неуязвимости гаснет у клиента сразу, а не со следующим keepalive
+    const blinking = this.players.some((p) => p.online && p.invulnUntil > 0 && this.time < p.invulnUntil + 200);
+    const active = blinking || moving || this.navLive || this.navSent || deckMoving || this.cartChanged || this.boats.some((b) => b.moved) || this.wolves.length > 0 || this.events.length > 0 || this.lastMoving !== moving || guardsLive || foxSnapshot || !!this.beast || this.foeShots.length > 0 || this.campsDirty || this.cave.length > 0 || this.caveSent;
     this.lastMoving = moving;
     if (!active && this.time - this.lastSentAt < KINGDOM.keepaliveMs) return null;
     this.lastSentAt = this.time;
@@ -10732,8 +10741,8 @@ export class KingdomRoom {
     return row;
   }
 
-  /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена. */
+  /** Биты состояния для клиента: 1 лук в руке, 2 щит поднят, 4 есть лук, 8 есть щит, 16 автодобыча выключена, 32768 неуязвим после удара. */
   private stance(p: Player): number {
-    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 && !this.riding(p) ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p) | (p.gear & GEAR_BELL ? 4096 : 0) | (p.bellOn ? 8192 : 0) | (p.parrot && !p.parrotOff ? 16384 : 0);
+    return (p.weapon === 1 ? 1 : 0) | (p.guard ? 2 : 0) | (p.gear & GEAR_BOW ? 4 : 0) | (p.gear & GEAR_SHIELD ? 8 : 0) | (p.auto ? 0 : 16) | (p.sit ? 32 : 0) | (p.canUseWings && p.wings ? 64 : 0) | (p.flyUntil > 0 && !this.riding(p) ? 128 : 0) | (p.templeArmor ? 256 : 0) | this.torchStance(p) | (p.gear & GEAR_BELL ? 4096 : 0) | (p.bellOn ? 8192 : 0) | (p.parrot && !p.parrotOff ? 16384 : 0) | (this.time < p.invulnUntil ? 32768 : 0);
   }
 }

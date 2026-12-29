@@ -1908,7 +1908,8 @@ export class KingdomRenderer {
     if (bell && bellBehind) drawNeckBell(c, X, Y, r, ang, p.moving, now);
     c.save();
     if (dead) c.globalAlpha = 0.28;
-    else if (p.stunned) c.globalAlpha = 0.6 + 0.4 * Math.sin(now / 60);
+    // неуязвимость после удара: мягкое мерцание, овечка всё время хорошо видна
+    else if (p.invuln || p.stunned) c.globalAlpha = 0.8 + 0.2 * Math.sin(now / 70);
     // 2.5D: овечка чуть приплюснута по вертикали
     c.translate(X, Y);
     const bs = BODY_SCALE[p.body] ?? 1;
