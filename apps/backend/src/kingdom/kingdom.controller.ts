@@ -55,6 +55,16 @@ export class KingdomController {
     return this.gateway.manager.list(this.uid(req));
   }
 
+  /** Карточка приглашения в чате: название и занято ли второе место. Только читает; код из приглашения и есть право это видеть. */
+  @Get('invite/:code')
+  async invite(@Req() req: Request, @Param('code') code: string) {
+    const userId = this.uid(req);
+    const row = await this.store.find(this.code(code));
+    if (!row) throw new NotFoundException('kingdom not found');
+    const role = row.ownerId === userId ? 'owner' : row.guestId === userId ? 'guest' : null;
+    return { name: row.name, role, accepted: !!row.guestId, solo: row.mode === 'solo' };
+  }
+
   /** Режим тестировщика: есть ли доступ и свои тестовые королевства (отдельно от обычных). */
   @Get('tester')
   async testerState(@Req() req: Request) {

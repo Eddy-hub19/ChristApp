@@ -88,6 +88,8 @@ export interface Step {
   text: Text;
   /** Вариант для сенсорных экранов (движение, кнопки). */
   touchText?: Text;
+  /** Вариант для клавиатуры: {move}, {interact} и т.п. заменяются на действующие клавиши. */
+  keysText?: Text;
   /** Шаг засчитывается только по факту действия; без `done` это объяснение с кнопкой «Далее». */
   done?: (f: Facts, base: Facts) => boolean;
   target?: Target;

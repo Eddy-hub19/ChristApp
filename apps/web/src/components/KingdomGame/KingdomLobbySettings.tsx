@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { FlaskConical } from "lucide-react";
 import KingdomVolume, { Slider } from "./KingdomVolume";
+import ControlsSettings from "./controls/ControlsSettings";
 import PadSettings from "./gamepad/PadSettings";
 import { fetchKingdomShop } from "./kingdomApi";
 import type { GraphicsMode } from "./kingdomGraphics";
@@ -104,7 +105,12 @@ export default function KingdomLobbySettings(p: Props) {
           <Switch label={p.hintsLabel} on={p.hints} onClick={() => p.onHints(!p.hints)} />
         </>
       ) : null}
-      {active === "control" ? <PadSettings /> : null}
+      {active === "control" ? (
+        <>
+          <ControlsSettings />
+          <PadSettings />
+        </>
+      ) : null}
       {active === "test" ? (
         <>
           <Switch label={t("bugs.tester")} on={p.tester} onClick={() => p.onTester(!p.tester)} />

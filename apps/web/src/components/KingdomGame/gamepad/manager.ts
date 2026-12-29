@@ -199,6 +199,7 @@ export function startPad(onFrame: (f: PadFrame) => void): () => void {
   window.addEventListener("keydown", key, true);
   window.addEventListener("blur", lost);
   document.addEventListener("visibilitychange", lost);
+  if (window.matchMedia?.("(pointer: coarse)").matches) setMode("touch");
   refresh();
   const timer = window.setInterval(() => {
     refresh();

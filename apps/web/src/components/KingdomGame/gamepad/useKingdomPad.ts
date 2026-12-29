@@ -12,7 +12,10 @@ export type PadContext = "game" | "sea" | "ui" | "map" | "hud" | "radial";
 
 export type RadialId = "bag" | "map" | "build" | "shop" | "settings" | "chat" | "rest" | "quests";
 export interface RadialItem {
-  id: RadialId;
+  /** Для пунктов геймпада - RadialId (по нему значок); у контекстных и эмоций - свой ключ. */
+  id: string;
+  /** Значок-эмодзи, если нет своей иконки. */
+  icon?: string;
   label: string;
   /** Почему пункт сейчас недоступен; пусто - доступен. */
   reason: string;
@@ -71,6 +74,18 @@ export function useConsole(): boolean {
 }
 
 const consoleNow = () => padPrefs().consoleMode === "on" || (padPrefs().consoleMode === "auto" && inputMode() === "pad");
+
+/** «Назад» в окне - общее для геймпада и клавиатуры; false - закрывать нечего. */
+export function goBack(scope: HTMLElement | null, api: PadApi): boolean {
+  const marked = scope?.querySelector<HTMLElement>("[data-pad-back]");
+  if (marked) return activate(marked), true;
+  if (api.closeWindow()) return true;
+  const map = scope?.querySelector("[data-pad-map]");
+  if (map && !map.dispatchEvent(new CustomEvent("kg-pad-back", { cancelable: true }))) return true;
+  const close = scope ? closeButton(scope) : null;
+  if (close) return activate(close), true;
+  return false;
+}
 
 /** Подпись кнопки действия на подключённом контроллере. */
 export function padLabel(action: PadAction): string {
@@ -140,13 +155,7 @@ export function useKingdomPad(api: RefObject<PadApi>): { context: PadContext; ra
     const back = (scope: HTMLElement | null) => {
       const el = document.activeElement;
       if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return el.blur();
-      const marked = scope?.querySelector<HTMLElement>("[data-pad-back]");
-      if (marked) return activate(marked);
-      if (api.current.closeWindow()) return;
-      const map = scope?.querySelector("[data-pad-map]");
-      if (map && !map.dispatchEvent(new CustomEvent("kg-pad-back", { cancelable: true }))) return;
-      const close = scope ? closeButton(scope) : null;
-      if (close) return activate(close);
+      if (goBack(scope, api.current)) return;
       if (s.hud) {
         s.hud = false;
         focusEl(null);

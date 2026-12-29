@@ -8,7 +8,7 @@ import { focusEl } from "./focus";
 import { padLabel, useConsole, useInputMode, usePadPrefs, usePadStatus, type PadContext } from "./useKingdomPad";
 
 const CSS = `
-html[data-kg-pad] [data-pad-focus] { outline: 3px solid #ffd36a !important; outline-offset: 2px; }
+html:is([data-kg-pad], [data-kg-keys]) [data-pad-focus] { outline: 3px solid #ffd36a !important; outline-offset: 2px; }
 html[data-kg-touchless] [data-pad-touch] { display: none !important; }
 html[data-kg-touchless][data-kg-sea] [data-pad-sea] { display: none !important; }
 html[data-kg-console] [data-pad-side] { display: flex !important; }
@@ -48,6 +48,7 @@ export default function PadLayer({ context, say }: { context: PadContext; say: (
   useEffect(() => {
     const root = document.documentElement;
     root.toggleAttribute("data-kg-pad", pad);
+    root.toggleAttribute("data-kg-keys", mode === "keys");
     root.toggleAttribute("data-kg-console", tty);
     root.toggleAttribute("data-kg-touchless", (pad || tty) && prefs.hideTouch);
     root.toggleAttribute("data-kg-tv", prefs.tv);
@@ -55,17 +56,17 @@ export default function PadLayer({ context, say }: { context: PadContext; say: (
     const scale = prefs.uiScale * (prefs.tv ? 1.15 : 1);
     root.toggleAttribute("data-kg-ui", scale !== 1);
     root.style.setProperty("--kg-ui", String(scale));
-    if (!pad) {
-      // клавиатурный пробел не должен нажимать кнопку, выбранную геймпадом
+    if (mode === "touch") {
+      // коснулись экрана: выделение кнопки больше не нужно
       const el = document.querySelector<HTMLElement>("[data-pad-focus]");
       focusEl(null);
       el?.blur();
     }
     return () => {
-      for (const a of ["data-kg-pad", "data-kg-console", "data-kg-touchless", "data-kg-tv", "data-kg-ui"]) root.removeAttribute(a);
+      for (const a of ["data-kg-pad", "data-kg-keys", "data-kg-console", "data-kg-touchless", "data-kg-tv", "data-kg-ui"]) root.removeAttribute(a);
       root.style.removeProperty("--kg-ui");
     };
-  }, [pad, tty, prefs.hideTouch, prefs.tv, prefs.uiScale]);
+  }, [pad, mode, tty, prefs.hideTouch, prefs.tv, prefs.uiScale]);
 
   useEffect(() => {
     const prev = was.current;

@@ -1481,7 +1481,7 @@
     "download": "Download",
     "previewFlockInvite": "🐑 Flock invitation",
     "previewKingdomInvite": "🏰 Kingdom invite",
-    "kingdomInvite": { "title": "{name} invites you to their kingdom!", "titleOwn": "You are inviting to your kingdom", "join": "Join" },
+    "kingdomInvite": {"title": "Shall we build a kingdom together?", "sub": "Co-op game · 2 players", "defaultName": "Kingdom {code}", "from": "{name} invites you", "sent": "Invitation sent — waiting for a second player", "accepted": "Invitation accepted", "full": "This kingdom already has two players", "closed": "This is a single-player kingdom", "gone": "This kingdom no longer exists", "join": "Join", "open": "Open kingdom", "go": "Go to kingdom"},
     "previewGameInvite": "🎮 Game invitation",
     "gameInvite": {
       "title": "{name} invites you to play: {game}",
@@ -3532,6 +3532,162 @@
     "saveFailed": "Your answer wasn't saved. Check your connection."
   },
   "kingdom": {
+    "controls": {
+      "open": "Open",
+      "holdMore": "hold {key} for more actions",
+      "device": "Show hints for",
+      "devices": {
+        "auto": "Automatic",
+        "keys": "Keyboard",
+        "pad": "Gamepad",
+        "touch": "Touch"
+      },
+      "hints": "Key hints",
+      "on": "On",
+      "off": "Off",
+      "keys": "Keys",
+      "press": "Press a key…",
+      "reset": "Default layout",
+      "conflict": "{key} is assigned to several actions: {actions}.",
+      "slotN": "Quick slot {n}",
+      "slot": {
+        "food": "Food and medicine",
+        "sword": "Sword",
+        "bow": "Bow",
+        "fish": "Fishing rod",
+        "wings": "Wings",
+        "bell": "Bell",
+        "torch": "Torch",
+        "shield": "Shield",
+        "tool1": "Hoe",
+        "tool2": "Seeds",
+        "tool3": "Watering can",
+        "tool4": "Basket",
+        "empty": "Empty"
+      },
+      "action": {
+        "up": "Up",
+        "down": "Down",
+        "left": "Left",
+        "right": "Right",
+        "interact": "Interact",
+        "weapon": "Draw or sheathe sword",
+        "attack": "Attack",
+        "shield": "Shield",
+        "tool": "Use tool",
+        "special": "Special ability",
+        "heal": "Heal",
+        "camp": "Camp",
+        "emotes": "Emotes",
+        "slot1": "Slot 1",
+        "slot2": "Slot 2",
+        "slot3": "Slot 3",
+        "slot4": "Slot 4",
+        "bag": "Backpack",
+        "map": "Chapter map",
+        "shop": "Shop",
+        "chat": "Chat",
+        "confirm": "Confirm",
+        "back": "Back and pause"
+      },
+      "short": {
+        "up": "up",
+        "down": "down",
+        "left": "left",
+        "right": "right",
+        "interact": "act",
+        "weapon": "sword",
+        "attack": "attack",
+        "shield": "shield",
+        "tool": "work",
+        "special": "wings",
+        "heal": "heal",
+        "camp": "camp",
+        "emotes": "emotes",
+        "slot1": "slot",
+        "slot2": "slot",
+        "slot3": "slot",
+        "slot4": "slot",
+        "bag": "bag",
+        "map": "map",
+        "shop": "shop",
+        "chat": "chat",
+        "confirm": "ok",
+        "back": "back"
+      },
+      "emote": {
+        "joy": "Joy",
+        "love": "Love",
+        "cheer": "Hooray",
+        "surprise": "Wow",
+        "question": "What?",
+        "hello": "Hello",
+        "ok": "OK",
+        "help": "Help"
+      },
+      "section": {
+        "move": "Movement",
+        "interact": "Interaction",
+        "combat": "Combat",
+        "gather": "Gathering",
+        "farm": "Garden",
+        "fish": "Fishing",
+        "slots": "Quick slots",
+        "sail": "Sailing",
+        "map": "Map",
+        "chat": "Chat",
+        "menus": "Menus and windows"
+      },
+      "guide": {
+        "walk": "Walk",
+        "interact": {
+          "interact": "Use what is nearby; hold for the action menu"
+        },
+        "gather": {
+          "interact": "Gather by hand",
+          "tool": "Gather while held"
+        },
+        "farm": {
+          "slot1": "1-4: pick a tool",
+          "tool": "Work the beds while held"
+        },
+        "fish": {
+          "interact": "Cast and hook"
+        },
+        "sail": {
+          "move": "Steer the ship",
+          "interact": "Let go of the helm",
+          "attack": "Sails or cast off",
+          "shield": "Anchor",
+          "weapon": "Dock",
+          "tool": "Repair when needed"
+        },
+        "menus": {
+          "move": "Choose an item",
+          "shield": "Previous tab",
+          "interact": "Next tab"
+        }
+      },
+      "padHelp": {
+        "act": "Act and confirm",
+        "back": "Back",
+        "gather": "Gather",
+        "bag": "Backpack",
+        "radial": "Radial menu",
+        "sword": "Sword",
+        "attack": "Attack",
+        "shield": "Shield",
+        "map": "Map",
+        "pause": "Pause"
+      },
+      "touchHelp": {
+        "walk": "Walk: drag your finger on the screen",
+        "act": "Actions: buttons appear at the bottom near objects",
+        "fight": "Combat: sword and shield buttons at the bottom right",
+        "bag": "Backpack, shop, map and chat: icons at the edges",
+        "ship": "Ship: the wheel and icons at the right edge"
+      }
+    },
     "tester": {
       "title": "Tester mode",
       "arc": "Chapter {n}: {title}",

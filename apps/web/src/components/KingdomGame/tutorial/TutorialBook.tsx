@@ -1,5 +1,6 @@
 "use client";
 
+import ControlsGuide from "../controls/ControlsGuide";
 import { CATEGORIES } from "./catalog";
 import type { Lang } from "./types";
 import { UI } from "./ui";
@@ -41,6 +42,7 @@ export default function TutorialBook({ api, lang, onClose }: { api: TutorialApi;
             );
           })}
           {list.length === 0 ? <p>{UI.empty[lang]}</p> : null}
+          <ControlsGuide />
         </div>
       </div>
     </div>
