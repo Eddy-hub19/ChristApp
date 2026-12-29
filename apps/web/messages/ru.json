@@ -2801,6 +2801,12 @@
     "studyQuizText": "Викторина из 10 вопросов по Библии",
     "studyGames": "Библейские игры",
     "studyGamesText": "Интерактивные задания",
+    "studyRandom": "Открой Писание",
+    "studyRandomText": "Случайная глава на колесе",
+    "randomAll": "Вся Библия",
+    "randomSpin": "Выбрать случайную главу",
+    "randomSpinning": "Выбираем…",
+    "randomOpening": "Открываем…",
     "tabMemorize": "Заучивание",
     "actionMemorize": "Заучивать"
   },

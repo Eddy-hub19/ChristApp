@@ -2801,6 +2801,12 @@
     "studyQuizText": "A 10-question Bible quiz",
     "studyGames": "Bible games",
     "studyGamesText": "Interactive activities",
+    "studyRandom": "Open Scripture",
+    "studyRandomText": "A random chapter from the wheel",
+    "randomAll": "Whole Bible",
+    "randomSpin": "Pick a random chapter",
+    "randomSpinning": "Picking…",
+    "randomOpening": "Opening…",
     "tabMemorize": "Memorize",
     "actionMemorize": "Memorize"
   },
