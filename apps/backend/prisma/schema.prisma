@@ -1286,3 +1286,27 @@ model ErrorOccurrence {
   @@index([groupId, at])
   @@index([requestId])
 }
+
+/// Точка истории показателей сервера (раз в минуту, хранится 7 дней).
+model MetricSample {
+  id   Int      @id @default(autoincrement())
+  at   DateTime
+  data Json
+
+  @@index([at])
+}
+
+/// Тревога по порогу: открыта, пока closedAt = null.
+model AlertEvent {
+  id       String    @id @default(uuid())
+  code     String    @db.VarChar(32)
+  key      String    @db.VarChar(120)
+  level    String    @db.VarChar(8)
+  value    Float?
+  detail   String?   @db.VarChar(120)
+  openedAt DateTime
+  closedAt DateTime?
+
+  @@index([openedAt])
+  @@index([closedAt])
+}

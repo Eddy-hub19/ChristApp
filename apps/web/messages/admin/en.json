@@ -72,7 +72,7 @@
   "kingdomBugs": "Kingdom bugs",
   "kingdomEconomy": "Kingdom economy",
   "processes": "Processes",
-  "health": "Service health",
+  "health": "Servers",
   "errors": "Errors and logs",
   "settings": "Settings",
   "aria": "Admin navigation",
@@ -423,6 +423,7 @@
    },
    "task-history-cleanup": {"n": "Process history cleanup", "d": "Deletes old run records"},
    "error-log-cleanup": {"n": "Error log cleanup", "d": "Removes errors not seen for 30 days"},
+   "metrics-sample": {"n": "Metrics sampling", "d": "Records a history point and checks thresholds every minute"},
    "refresh-sessions": {"n": "Session cleanup", "d": "Deletes expired and revoked sign-in sessions"}
   },
   "flock": "Flock",
@@ -436,6 +437,7 @@
   "kPlayers": "Players"
  },
  "errors": {"day": "24h", "search": "Text, location or request ID", "source": "Source", "anySource": "All sources", "sources": {"api": "API", "web": "Browser", "ws": "WebSocket", "task": "Background tasks", "game": "Game server", "save": "Saves", "db": "Database"}, "level": "Level", "anyLevel": "All levels", "period": "Period", "periods": {"h0": "All time", "h1": "Last hour", "h24": "Last 24 hours", "h168": "Last 7 days"}, "export": "Export diagnostics", "exportFailed": "Export failed.", "message": "Message", "count": "Count", "firstSeen": "First seen", "lastSeen": "Last seen", "context": "Location", "noStack": "No stack trace.", "occurrences": "Recent occurrences"},
+ "infra": {"historyEmpty": "History is still building up: one point per minute.", "http": "HTTP, last minute", "requests": "Requests", "avg": "Average time", "games": "Games and version", "flock": "Flock players", "flockSub": "{arenas} arenas, {bots} bots", "kingdom": "Sheep Kingdom players", "kingdomSub": "{active} of {rooms} rooms have players", "version": "Version", "deploy": "Last deploy", "host": "Server and Docker", "hostState": {"not_configured": "The server metrics collector is not set up (scripts/host-metrics). Values above are measured inside the container.", "unavailable": "The server metrics collector is not responding (scripts/host-metrics).", "stale": "Collector data is stale."}, "hostCpu": "Server CPU", "hostRam": "Server memory", "hostDisk": "Server disk", "images": "Docker images", "buildCache": "Build cache", "volumes": "Volumes", "logs": "Container logs", "containers": "Containers", "name": "Name", "state": "State", "health": "Health", "restarts": "Restarts", "history": "History", "range": {"h1": "1h", "h6": "6h", "h24": "24h", "h168": "7 days"}, "series": {"cpu": "CPU, %", "mem": "Memory, %", "disk": "Disk, %", "req": "HTTP requests", "p95": "Response P95", "c5xx": "5xx errors", "sockets": "WebSocket connections", "online": "Online"}, "alerts": "Alerts", "now": "Now", "critical": "Critical", "warning": "Warning", "ongoing": "ongoing", "noAlerts": "No alerts yet.", "alert": {"db_down": "Database is unavailable", "cpu": "High CPU load", "memory": "Low memory", "disk": "Disk is filling up", "db_connections": "Too many database connections", "errors": "Many server errors", "http_slow": "Slow API responses", "http_5xx": "Many 5xx responses", "collector": "Metrics collector is silent", "container_down": "Container stopped", "container_unhealthy": "Container unhealthy", "docker_disk": "Docker images and cache have grown", "docker_logs": "Container logs have grown"}},
  "health": {
   "title": "Service status",
   "updated": "Updated {time}",

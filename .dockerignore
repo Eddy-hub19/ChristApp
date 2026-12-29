@@ -18,3 +18,4 @@
 !**/.env.example
 backups
 docs
+metrics

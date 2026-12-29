@@ -13,7 +13,7 @@ import { useAdminAccess } from "@/lib/queries/adminAccess";
 const TONE: Record<AdminTaskStatus, "ok" | "bad" | "warn" | "accent" | undefined> = { ok: "ok", error: "bad", overdue: "warn", pending: undefined, running: "accent", stopped: "warn", unavailable: undefined };
 
 /** Известные задачи имеют название и назначение; неизвестная показывается по идентификатору. */
-const KNOWN = new Set(["radio-sync", "puzzle-images", "flock-daily", "flock-achievements", "flock-quests", "refresh-sessions", "task-history-cleanup", "error-log-cleanup"]);
+const KNOWN = new Set(["radio-sync", "puzzle-images", "flock-daily", "flock-achievements", "flock-quests", "refresh-sessions", "task-history-cleanup", "error-log-cleanup", "metrics-sample"]);
 
 function useTaskText() {
   const t = useTranslations("adminHub.proc");

@@ -10,6 +10,7 @@ import { join } from 'path';
 import { AppModule } from './app.module';
 import { CaptureLogger, captureConsole } from './observability/capture-logger';
 import { requestContext } from './observability/request-context';
+import { httpMetrics } from './observability/http-metrics';
 
 /**
  * З credentials: true не можна віддавати Access-Control-Allow-Origin: * — браузер блокує
@@ -76,6 +77,7 @@ async function bootstrap() {
   captureConsole();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: new CaptureLogger() });
   app.use(requestContext);
+  app.use(httpMetrics.middleware);
   app.useWebSocketAdapter(new RestrictionIoAdapter(app, app.get(JwtService, { strict: false })));
 
   // за балансировщиком Render: req.ip - адрес клиента, а не прокси

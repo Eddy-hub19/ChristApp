@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { adminOverviewQueryOptions, type AdminLevel, type AdminOverview } from "@/lib/queries/adminQueries";
 import { QueryState, cx, fmt } from "../hub/ui";
 import s from "../hub/hub.module.scss";
+import InfraPanels from "./InfraPanels";
 
 type Tone = AdminLevel | "none";
 const tone = (v: number | null | undefined, t?: { warn: number; bad: number }): Tone => (v == null || !t ? "none" : v >= t.bad ? "bad" : v >= t.warn ? "warn" : "ok");
@@ -141,6 +142,8 @@ export default function HealthSection() {
       <div className={s.statGrid}>
         <Backups o={o} />
       </div>
+
+      <InfraPanels />
     </>
   );
 }

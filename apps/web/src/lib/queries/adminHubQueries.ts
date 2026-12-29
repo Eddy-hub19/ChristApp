@@ -96,3 +96,23 @@ export type AnalyticsData = {
 export type ErrorGroupRow = { id: string; source: string; level: string; message: string; context: string | null; firstSeenAt: string; lastSeenAt: string; count: number };
 export type ErrorGroupList = { total: number; page: number; pageSize: number; items: ErrorGroupRow[]; last24h: Record<string, number> };
 export type ErrorGroupDetail = ErrorGroupRow & { stack: string | null; occurrences: { at: string; requestId: string | null; userId: string | null }[] };
+
+export type InfraContainer = { name: string; state: string; health: string | null; restarts: number };
+export type InfraHost = {
+  collectedAt: string; cpuPct: number | null; memory: { usedMb: number; totalMb: number } | null; disk: { usedGb: number; totalGb: number } | null;
+  uptimeSec: number | null; containers: InfraContainer[];
+  docker: { imagesMb: number | null; containersMb: number | null; volumesMb: number | null; buildCacheMb: number | null; logsMb: number | null };
+  deploy: { sha: string | null; at: string | null };
+};
+export type InfraCurrent = {
+  generatedAt: string;
+  http: { requests: number; c4xx: number; c5xx: number; avgMs: number | null; p95Ms: number | null; p99Ms: number | null };
+  sockets: number; online: number;
+  games: { flock: { arenas: number; humans: number; bots: number }; kingdom: { rooms: number; active: number; players: number } };
+  host: { state: "ok" | "stale"; data: InfraHost } | { state: "not_configured" | "unavailable" };
+  alerts: { code: string; key: string; level: "warn" | "bad"; value: number | null; detail: string | null }[];
+  version: { app: string | null; commit: string | null };
+};
+export type InfraPoint = { at: string; cpu: number | null; mem: number | null; disk: number | null; req: number; p95: number | null; c5xx: number; sockets: number; online: number };
+export type InfraHistory = { hours: number; points: InfraPoint[] };
+export type InfraAlert = { id: string; code: string; level: "warn" | "bad"; value: number | null; detail: string | null; openedAt: string; closedAt: string | null };
