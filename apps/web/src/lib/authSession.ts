@@ -36,6 +36,8 @@ export type AuthUser = {
   flockEntered?: boolean;
   /** Активный VIP (User.isVip на сервере): только индикатор, права проверяет сервер. */
   isVip?: boolean;
+  /** Плашка «Создатель Christ App» в профиле. */
+  isCreator?: boolean;
 };
 
 export type AuthSessionPayload = {

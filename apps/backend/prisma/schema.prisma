@@ -37,6 +37,8 @@ model User {
   streakCount       Int       @default(0)
   /// VIP: открывает эксклюзивные скины «Королевства отары». Выдаётся вручную (админ/БД).
   isVip             Boolean   @default(false)
+  /// Плашка «Создатель Christ App» в профиле.
+  isCreator         Boolean   @default(false)
   /// Доступ к режиму тестировщика «Королевства отары». Выдаётся в админке.
   kingdomTester     Boolean   @default(false)
   kingdomPerk       KingdomPerk?

@@ -794,6 +794,9 @@
     "showLess": "Згорнути"
   },
   "profile": {
+    "creatorBadge": "Творець Christ App",
+    "editProfile": "Редагувати профіль",
+    "online": "Онлайн",
     "supportTitle": "Підтримка",
     "supportText": "Питання, баги чи ідеї — пишіть у Telegram",
     "iconCredits": {
@@ -3395,6 +3398,11 @@
     "last": "{book} {chapter}"
   },
   "profileStats": {
+    "quizNone": "Ще не грали",
+    "banners": "Ігри та кіно",
+    "bannerKingdom": "Королівство отари",
+    "bannerCinema": "Кіношка",
+    "slide": "Банер {n}",
     "title": "Статистика",
     "streak": "Днів поспіль",
     "chapters": "Розділів",

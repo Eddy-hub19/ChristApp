@@ -36,6 +36,7 @@ const USER_SAFE_SELECT = {
   fontPrefs: true,
   usernameChosen: true,
   isVip: true,
+  isCreator: true,
 } as const;
 
 const REFRESH_TOKEN_TTL_DAYS = 7;

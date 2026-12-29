@@ -54,6 +54,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         fontPrefs: true,
         usernameChosen: true,
         isVip: true,
+        isCreator: true,
       },
     });
 
