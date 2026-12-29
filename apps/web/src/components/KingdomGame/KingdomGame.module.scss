@@ -2854,3 +2854,29 @@ $grass: #5fae4b;
   .secondary { --kg-bg: #ffffff0f; --kg-bd: #ffffff1f; }
   .primary { --kg-bg: #6b522ccc; --kg-bd: #f0c878; }
 }
+
+/* маленькая карта слева от правой колонки кнопок - только на компьютере */
+.miniMap {
+  display: none;
+}
+
+@media (min-width: 900px) and (min-height: 640px) and (pointer: fine) {
+  .rightCol {
+    position: relative;
+  }
+
+  .miniMap {
+    display: block;
+    position: absolute;
+    top: 0;
+    right: calc(100% + 10px);
+    width: 220px;
+    height: 160px;
+    box-sizing: border-box;
+    border: 1.5px solid #ffffff45;
+    border-radius: 14px;
+    background: #2a3b40e6;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+    pointer-events: none;
+  }
+}

@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { INTRO_ID } from "./tutorial/catalog";
+import KingdomMiniMap from "./KingdomMiniMap";
 import TutorialPanel from "./tutorial/TutorialPanel";
 import { langOf, UI as TUT } from "./tutorial/ui";
 import { useTutorial } from "./tutorial/useTutorial";
@@ -2868,6 +2869,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         </div>
 
         <div className={styles.rightCol} data-pad-side data-kg-zoom>
+          <KingdomMiniMap getWorld={getWorld} label={t("hud.short.map")} />
           <span className={styles.hearts} role="img" aria-label={t("hud.health", { n: hud.hp / 2 })}>
             {[0, 1, 2, 3, 4].map((i) => (
               <Heart key={i} state={hud.hp >= i * 2 + 2 ? "full" : hud.hp === i * 2 + 1 ? "half" : "empty"} />
