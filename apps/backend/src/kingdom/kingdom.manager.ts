@@ -55,6 +55,8 @@ export function cleanName(raw: unknown): string {
 
 export interface KingdomDeps {
   store: KingdomStore;
+  /** Флаг доступности глав из админ-панели; не задан - главы открыты. */
+  chapterOpen?: (chapter: number, uid: string) => boolean;
   send: (connKey: string, event: string, payload: unknown) => void;
   /** Атомарна разова нагорода за главу (див. FlockRubiesService.awardKingdomChapter). */
   reward: (userId: string, chapter: number, amount: number) => Promise<{ rubies: number; balance: number; duplicate: boolean }>;
@@ -239,6 +241,8 @@ export class KingdomManager {
       }
       // закрытое тестирование: комната уже в неопубликованном блоке - входят только если разрешены все участники, включая входящего
       if (live.room.needsPreview() && !this.previewOf([row.ownerId, row.guestId, uid])) return { ok: false, error: 'preview' };
+      // глава закрыта флагом: вход не пускаем, сохранение не трогаем
+      if (this.d.chapterOpen && !this.d.chapterOpen(live.room.chapter, uid)) return { ok: false, error: 'preview' };
       // гость: занимаем место в БД до входа (свободное, иначе - полная)
       if (row.ownerId !== uid && row.guestId !== uid) {
         if (live.room.players.length >= 2 && live.room.slotOf(uid) < 0) return { ok: false, error: 'full' };

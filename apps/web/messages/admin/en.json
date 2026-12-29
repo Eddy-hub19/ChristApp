@@ -55,7 +55,7 @@
     "reproduce": "Reproduce",
     "reproduced": "Kingdom {code} created in your tester lobby"
   },
- "nav": {"bethlehem": "Bethlehem", "flock": "Flock", 
+ "nav": {"flags": "Feature Flags","bethlehem": "Bethlehem", "flock": "Flock", 
   "main": "Main",
   "comms": "Communications",
   "content": "Content",
@@ -642,5 +642,65 @@
   "target": "Target",
   "before": "Before",
   "after": "After"
- }
+ },
+  "flags": {
+    "open": "Open to everyone",
+    "on": "On",
+    "off": "Off",
+    "turnOn": "Turn maintenance on",
+    "turnOff": "Turn maintenance off",
+    "message": "Message {lang}",
+    "audience": "Who can open it",
+    "beyond": "Who can play later chapters",
+    "lastChapter": "Last chapter open to everyone",
+    "noLimit": "no limit",
+    "percent": "Share of users, %",
+    "users": "Usernames or ids, comma separated",
+    "save": "Save",
+    "apply": "Apply",
+    "changed": "Changed {when}",
+    "reason": "Reason (required)",
+    "confirm": "The change applies immediately. People who lose access are disconnected; saves are not touched.",
+    "confirmMaintenance": "Everyone except staff will immediately see the maintenance screen and be disconnected.",
+    "failed": "Could not save",
+    "usersNotFound": "Users not found",
+    "aud": {
+      "all": "Everyone",
+      "admins": "Staff only",
+      "testers": "Testers and staff",
+      "users": "Selected people and staff",
+      "percent": "A share of users",
+      "none": "Nobody"
+    },
+    "key": {
+      "section_radio": {
+        "n": "Radio",
+        "d": "Broadcast and tracks"
+      },
+      "section_cinema": {
+        "n": "Cinema",
+        "d": "Watch-together rooms"
+      },
+      "section_flock": {
+        "n": "“Flock”",
+        "d": "Arena and game profile"
+      },
+      "section_kingdom": {
+        "n": "Sheep Kingdom",
+        "d": "Kingdoms and the game itself"
+      },
+      "section_bethlehem": {
+        "n": "Bethlehem",
+        "d": "The gift scene"
+      },
+      "kingdom_chapters": {
+        "n": "Sheep Kingdom chapters",
+        "d": "Entering a kingdom past this chapter is limited to the chosen audience. Running games and saves are not touched"
+      },
+      "maintenance": {
+        "n": "Maintenance mode",
+        "d": "Closes the app for everyone except staff. Sign-in and the admin panel keep working"
+      }
+    }
+  }
 }

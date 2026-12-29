@@ -156,3 +156,7 @@ export type KingdomRoomDiag = {
   live: KingdomLiveRoom | null;
 };
 export type GamesBethlehem = { total: number; hidden: number; participants: number; byKind: { kind: string; count: number }[]; perDay: { day: string; c: number }[]; connected: number; limits: { perUser: number; noteLength: number } };
+
+export type FlagAudience = "all" | "none" | "admins" | "testers" | "users" | "percent";
+export type AdminFlag = { key: string; audience: FlagAudience; percent: number; value: number | null; message: Record<string, string> | null; updatedAt: string | null; userIds: string[] };
+export type AdminFlags = { flags: AdminFlag[]; users: { id: string; username: string }[] };

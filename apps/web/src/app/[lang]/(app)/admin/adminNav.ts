@@ -1,8 +1,8 @@
-import { Activity, Bug, BarChart3, Bell, Castle, Clapperboard, Gamepad2, Gauge, Gem, HeartPulse, Puzzle, Rabbit, ScrollText, Settings, ShieldCheck, Star, Ticket, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import { Activity, Flag, Bug, BarChart3, Bell, Castle, Clapperboard, Gamepad2, Gauge, Gem, HeartPulse, Puzzle, Rabbit, ScrollText, Settings, ShieldCheck, Star, Ticket, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import type { Permission } from "@/lib/queries/adminAccess";
 
 /** Разделы админки. «Обзор» открывается по умолчанию; раздел живёт в адресе: /admin?tab=users. */
-export type AdminTab = "overview" | "analytics" | "users" | "roles" | "audit" | "notifications" | "promo" | "cinema" | "puzzles" | "games" | "flock" | "bethlehem" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "processes" | "health" | "errors" | "settings";
+export type AdminTab = "overview" | "analytics" | "users" | "roles" | "audit" | "notifications" | "promo" | "cinema" | "puzzles" | "games" | "flock" | "bethlehem" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "processes" | "health" | "errors" | "flags" | "settings";
 
 export type AdminGroup = "main" | "comms" | "content" | "games" | "system";
 
@@ -12,7 +12,7 @@ export const ADMIN_GROUPS: ReadonlyArray<{ id: AdminGroup; tabs: readonly AdminT
   { id: "comms", tabs: ["notifications", "promo"] },
   { id: "content", tabs: ["cinema", "puzzles"] },
   { id: "games", tabs: ["games", "flock", "kingdoms", "kingdomBugs", "kingdomEconomy", "bethlehem"] },
-  { id: "system", tabs: ["processes", "health", "errors", "audit", "settings"] },
+  { id: "system", tabs: ["processes", "health", "errors", "audit", "flags", "settings"] },
 ];
 
 export const ADMIN_TABS: AdminTab[] = ADMIN_GROUPS.flatMap((g) => [...g.tabs]);
@@ -38,6 +38,7 @@ export const ADMIN_TAB_ICONS: Record<AdminTab, LucideIcon> = {
   processes: Activity,
   health: HeartPulse,
   errors: TriangleAlert,
+  flags: Flag,
   settings: Settings,
 };
 
@@ -61,6 +62,7 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, Permission> = {
   health: "system.view",
   errors: "system.view",
   audit: "audit.view",
+  flags: "settings.manage",
   settings: "settings.manage",
 };
 

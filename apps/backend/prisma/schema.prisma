@@ -1322,3 +1322,15 @@ model ActivityDay {
   @@id([day, section, userId])
   @@index([userId])
 }
+
+/// Feature Flags и режим обслуживания. Нет строки - раздел открыт всем. Список ключей - в src/flags/flag-registry.ts.
+model FeatureFlag {
+  key         String   @id @db.VarChar(40)
+  audience    String   @default("all") @db.VarChar(12)
+  userIds     String[] @default([])
+  percent     Int      @default(0)
+  value       Int?
+  message     Json?
+  updatedById String
+  updatedAt   DateTime @updatedAt
+}

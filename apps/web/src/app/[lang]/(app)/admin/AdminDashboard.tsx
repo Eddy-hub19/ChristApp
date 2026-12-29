@@ -36,6 +36,7 @@ const SECTIONS: Record<AdminTab, React.ComponentType> = {
   processes: Section({ loader: () => import("./sections/ProcessesSection") }),
   health: Section({ loader: () => import("./sections/HealthSection") }),
   errors: Section({ loader: () => import("./sections/ErrorsSection") }),
+  flags: Section({ loader: () => import("./sections/FlagsSection") }),
   settings: Section({ loader: () => import("./sections/SettingsSection") }),
 };
 

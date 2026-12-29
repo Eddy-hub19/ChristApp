@@ -1,3 +1,4 @@
+import { flags } from 'src/flags/flag-registry';
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { funMask } from './kingdom.fun';
 import { SECRET } from './kingdom.config';
@@ -87,6 +88,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
       log: (m) => this.log.error(m),
     });
     this.manager = new KingdomManager({
+      chapterOpen: (chapter, uid) => flags.chapterOpen(chapter, uid),
       store,
       send: (key, event, payload) => this.ns?.sockets.get(key)?.emit(event, payload),
       rewardOf: async (chapter) => (await economy.load()).get(`reward:${chapter}`),

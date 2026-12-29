@@ -7191,5 +7191,13 @@
         "text": "Several skins at once, cheaper"
       }
     }
+  },
+  "appStatus": {
+    "maintenanceTitle": "Down for maintenance",
+    "maintenanceText": "The app will be back soon. Please check again a bit later.",
+    "closedTitle": "This section is unavailable",
+    "closedText": "We have closed it for a while. Everything you saved is still there.",
+    "retry": "Check again",
+    "home": "Go to chats"
   }
 }

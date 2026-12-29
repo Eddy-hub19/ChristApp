@@ -1,3 +1,4 @@
+import { flags } from 'src/flags/flag-registry';
 import { restrictions } from 'src/restrictions/restriction-registry';
 import { userActivity } from 'src/chat/activity.registry';
 import { JwtService } from '@nestjs/jwt';
@@ -140,6 +141,7 @@ export class WatchPartyGateway
     @ConnectedSocket() client: WatchSocket,
   ) {
     const userId = client.data.watchUserId;
+    if (userId && !flags.sectionOpen('cinema', userId)) return { ok: false, code: 'SECTION_DISABLED' };
     const roomId = readRoomId(body);
     if (!userId) return { ok: false, code: 'UNAUTHORIZED' };
     if (!roomId) return { ok: false, code: 'NOT_FOUND' };

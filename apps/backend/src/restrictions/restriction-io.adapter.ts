@@ -2,6 +2,8 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import type { Server, ServerOptions, Socket } from 'socket.io';
+import { NAMESPACE_SECTIONS } from 'src/flags/flag-gate';
+import { flags } from 'src/flags/flag-registry';
 import { restrictions } from './restriction-registry';
 
 /** Пространства имён, где идёт сама игра: для них действует ограничение «игры». */
@@ -24,6 +26,10 @@ export function restrictionMiddleware(jwt: JwtService, namespace: string) {
     }
     if (restrictions.has(userId, 'ban')) return next(new Error('account_blocked'));
     if (GAME_NAMESPACES.has(namespace) && restrictions.has(userId, 'games')) return next(new Error('games_restricted'));
+    // без токена решение за самим шлюзом: он такие соединения не принимает
+    if (userId && flags.blockedByMaintenance(userId)) return next(new Error('maintenance'));
+    const section = NAMESPACE_SECTIONS[namespace];
+    if (userId && section && !flags.sectionOpen(section, userId)) return next(new Error('section_disabled'));
     next();
   };
 }
