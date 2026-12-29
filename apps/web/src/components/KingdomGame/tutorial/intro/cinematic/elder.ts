@@ -125,6 +125,13 @@ export function drawElder(c: CanvasRenderingContext2D, x: number, ground: number
       c.fill();
       c.stroke();
     }
+    // рот под усами: открывается по громкости голоса, в паузах закрыт
+    if (talk > 0.08) {
+      c.fillStyle = "#6d2f40";
+      c.beginPath();
+      c.ellipse(mx, my + r * 0.12, r * 0.14, r * (0.03 + talk * 0.12), 0, 0, TAU);
+      c.fill();
+    }
   }
   if (!behind) {
     staffOf(c, hx, hy, r, staff, time);

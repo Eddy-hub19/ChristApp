@@ -20,6 +20,8 @@ export interface CinematicInput {
   shot: number;
   /** Звучит ли сейчас речь в кадре. */
   speaking: boolean;
+  /** Рот Варнавы по записи, 0..1; нет значения - звука нет. */
+  mouth?: number;
   /** Общее время заставки, секунды. */
   time: number;
   w: number;

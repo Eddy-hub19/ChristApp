@@ -530,7 +530,7 @@ export function createStage(skins: readonly number[], sea: ReturnType<typeof sea
       if (elder.out) {
         add(elder.y + 1, () => {
           const [x, y] = on(island, elder.x, elder.y);
-          const talking = o.speaking ? 0.35 + 0.65 * Math.abs(Math.sin(time * 9) * Math.sin(time * 2.3)) : 0;
+          const talking = o.mouth ?? (o.speaking ? 0.35 + 0.65 * Math.abs(Math.sin(time * 9) * Math.sin(time * 2.3)) : 0);
           const greet = id === "elder" && t > 5.6 ? Math.sin(clamp01((t - 5.6) / 2.6) * Math.PI) : 0;
           const bye = id === "go" ? smooth(0.3, 1, since) : 0;
           let staff = -Math.PI / 2 + Math.sin(time * 1.6) * 0.06 + (o.speaking ? Math.sin(time * 2.7) * 0.16 : 0);

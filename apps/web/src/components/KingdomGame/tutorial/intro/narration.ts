@@ -4,6 +4,7 @@
  */
 import { soundOn } from "../../kingdomSound";
 import type { Lang } from "../types";
+import { LIP_FPS, LIPS } from "./lipsync";
 import type { BeatId } from "./script";
 
 const DIR = "/kingdom/audio/voice/intro/";
@@ -11,6 +12,15 @@ const DIR = "/kingdom/audio/voice/intro/";
 export const NARRATION: Partial<Record<BeatId, Partial<Record<Lang, string>>>> = {
   sail: { ru: `${DIR}intro_01_ru.mp3`, ua: `${DIR}intro_01_uk.mp3`, en: `${DIR}intro_01_en.mp3` },
   land: { ru: `${DIR}intro_02_ru.mp3`, ua: `${DIR}intro_02_uk.mp3`, en: `${DIR}intro_02_en.mp3` },
+  // реплики Варнавы пока только на русском: чужой язык не подставляем
+  elder: { ru: `${DIR}intro_03_ru.mp3` },
+  move: { ru: `${DIR}intro_04_ru.mp3` },
+  gather: { ru: `${DIR}intro_05_ru.mp3` },
+  bag: { ru: `${DIR}intro_06_ru.mp3` },
+  build: { ru: `${DIR}intro_07_ru.mp3` },
+  sword: { ru: `${DIR}intro_08_ru.mp3` },
+  buttons: { ru: `${DIR}intro_09_ru.mp3` },
+  go: { ru: `${DIR}intro_10_ru.mp3` },
 };
 
 /** Сколько ждать звука, который не идёт (сеть, формат, система), прежде чем листать без него, мс. */
@@ -26,6 +36,7 @@ export function createNarrator() {
   let stopCurrent = () => {};
   /** Идёт ли сейчас реплика: по ней анимация узнаёт свой прогресс. */
   let current: HTMLAudioElement | undefined;
+  let playing: string | undefined;
 
   /** Скачивает записи заранее: iOS игнорирует preload у <audio>, поэтому через fetch. Возвращает отмену. */
   function preload(lang: Lang) {
@@ -42,6 +53,9 @@ export function createNarrator() {
     }
     return () => {
       abort.abort();
+      // отпускаем буфер элемента, чтобы запись не держала память после вступления
+      audio?.removeAttribute?.("src");
+      audio?.load?.();
       for (const url of loaded.values()) URL.revokeObjectURL(url);
       loaded.clear();
     };
@@ -58,6 +72,7 @@ export function createNarrator() {
     if (!src || !soundOn()) return () => {};
     const el = (audio ??= new Audio());
     current = el;
+    playing = src;
     let live = true;
     let stall: ReturnType<typeof setTimeout> | undefined;
 
@@ -135,5 +150,14 @@ export function createNarrator() {
     return Math.min(1, current.currentTime / current.duration);
   }
 
-  return { preload, play, progress };
+  /** Насколько открыт рот говорящего (0..1) по записи; null - звук не идёт, губы двигает сама сцена. */
+  function mouth(): number | null {
+    if (!current || !(current.currentTime > 0)) return null;
+    const file = playing?.slice(playing.lastIndexOf("/") + 1).replace(".mp3", "");
+    const track = file ? LIPS[file] : undefined;
+    if (!track) return null;
+    return current.paused ? 0 : Number(track[Math.floor(current.currentTime * LIP_FPS)] ?? 0) / 9;
+  }
+
+  return { preload, play, progress, mouth };
 }

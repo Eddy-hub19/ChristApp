@@ -23,3 +23,7 @@ ambient/crickets.mp3 — Breviceps — https://freesound.org/people/Breviceps/so
 effects/hammer.mp3 — Kastenfrosch — https://freesound.org/people/Kastenfrosch/sounds/521972/ (CC0)
 effects/cart.mp3 — Breviceps — https://freesound.org/people/Breviceps/sounds/456814/ (CC0)
 effects/fish.mp3 — kylecutsfilms — https://freesound.org/people/kylecutsfilms/sounds/443380/ (CC0)
+
+Intro (Barnabas story)
+intro/music.mp3, intro/creak.mp3 — original material synthesized by apps/web/scripts/generate-intro-audio.mjs for this project; no third-party samples.
+voice/intro/*.mp3 — narration supplied by the project owner.

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createNarrator, STALL_MS } from "./narration";
+import { LIP_FPS, LIPS } from "./lipsync";
+import { createNarrator, NARRATION, STALL_MS } from "./narration";
+import { BEATS } from "./script";
 
 vi.mock("../../kingdomSound", () => ({ soundOn: () => true }));
 
@@ -69,10 +71,35 @@ describe("озвучка вступления", () => {
     expect(narrator.progress()).toBeNull();
   });
 
-  it("молчит для кадров без записи", () => {
+  it("русская запись есть у всех десяти кадров, и у каждой - движения губ по длине реплики", () => {
+    expect(Object.keys(NARRATION)).toEqual(BEATS.map((b) => b.id));
+    for (const beat of BEATS) {
+      const file = NARRATION[beat.id]!.ru!.split("/").pop()!.replace(".mp3", "");
+      expect(LIPS[file].length).toBeGreaterThan(LIP_FPS * 5);
+      expect(LIPS[file]).toContain("0");
+    }
+  });
+
+  it("не подставляет русскую запись вместо отсутствующей", () => {
     const speaking = vi.fn();
-    createNarrator().play("elder", "ru", speaking);
+    const narrator = createNarrator();
+    for (const lang of ["ua", "en"] as const) narrator.play("elder", lang, speaking);
     expect(speaking).not.toHaveBeenCalled();
+    expect(narrator.mouth()).toBeNull();
+  });
+
+  it("одновременно звучит только одна реплика, после остановки - ни одной", () => {
+    const narrator = createNarrator();
+    narrator.play("elder", "ru", vi.fn());
+    const first = FakeAudio.last;
+    const stop = narrator.play("move", "ru", vi.fn());
+    expect(FakeAudio.last).toBe(first);
+    expect(first.src).toContain("intro_04_ru.mp3");
+    Object.assign(first, { currentTime: 1, duration: 9.9 });
+    expect(narrator.mouth()).not.toBeNull();
+    stop();
+    expect(first.paused).toBe(true);
+    expect(narrator.mouth()).toBeNull();
   });
 
   it("отпускает кадр, если звук так и не пошёл", () => {
