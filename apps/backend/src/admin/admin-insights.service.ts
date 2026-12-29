@@ -53,6 +53,8 @@ export class AdminInsightsService {
       const now = Date.now();
       const d = (n: number) => new Date(now - n * DAY);
       // $transaction([...]) выполняет запросы последовательно на ОДНОМ соединении: 16 параллельных count больше не занимают весь пул (max 10).
+      const latest = await this.prisma.user.findMany({ orderBy: { createdAt: 'desc' }, take: 6, select: { id: true, username: true, nickname: true, avatarUrl: true, createdAt: true } });
+      const new30d = await this.prisma.user.count({ where: { createdAt: { gte: d(30) } } });
       const [users, new24h, new7d, vip, active, dau, wau, mau, messages, kingdoms, kingdomsActive, watchRooms, promoUses, announcements, subs, audit] = await this.prisma.$transaction([
         this.prisma.user.count(),
         this.prisma.user.count({ where: { createdAt: { gte: d(1) } } }),
@@ -77,6 +79,8 @@ export class AdminInsightsService {
         users, new24h, new7d, vip, active, dau, wau, mau, messages,
         kingdoms, kingdomsActive, watchRooms, promoUses, announcements, pushSubscriptions: subs,
         recentAudit: audit,
+        new30d,
+        latestUsers: latest,
       };
     });
   }
@@ -176,6 +180,10 @@ export class AdminInsightsService {
     });
   }
 
+  latestErrors() {
+    return this.prisma.errorGroup.findMany({ where: { level: { in: ['ERROR', 'FATAL'] } }, orderBy: { lastSeenAt: 'desc' }, take: 5, select: { id: true, source: true, level: true, message: true, count: true, lastSeenAt: true } });
+  }
+
   /** Королевства: страница из БД. Жителей/здания/«кампания пройдена» берём из JSON-состояния средствами Postgres, без выгрузки самого JSON. */
   async kingdoms(q: { search?: string; chapter?: string; mode?: string; activity?: string; page?: string; pageSize?: string }) {
     const page = clampInt(q.page, 1, 1, 100_000);
@@ -263,18 +271,23 @@ export class AdminInsightsService {
     return this.memo(key, 60_000, async () => {
       const now = Date.now();
       const { from, to } = p;
+      const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+      // те же дни, что и в рядах графиков (по Киеву)
+      const dayKeys = Array.from({ length: p.days }, (_, i) => key(new Date(from.getTime() + i * DAY + 12 * 3600_000)));
+      const fromDay = new Date(`${dayKeys[0]}T00:00:00Z`);
+      const toDay = new Date(Date.parse(`${dayKeys[dayKeys.length - 1]}T00:00:00Z`) + DAY);
       const [reg, msg, kingdoms, watch, cohort, dau, wau, mau] = await this.prisma.$transaction([
         this.prisma.$queryRaw<Array<{ d: string; c: number }>>(Prisma.sql`
-          SELECT to_char(("createdAt" AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "User"
+          SELECT to_char((("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "User"
           WHERE "createdAt" >= ${from} AND "createdAt" < ${to} GROUP BY 1`),
         this.prisma.$queryRaw<Array<{ d: string; m: number; s: number }>>(Prisma.sql`
-          SELECT to_char(("createdAt" AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int m, count(DISTINCT "senderId")::int s FROM "Message"
+          SELECT to_char((("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int m, count(DISTINCT "senderId")::int s FROM "Message"
           WHERE "createdAt" >= ${from} AND "createdAt" < ${to} GROUP BY 1`),
         this.prisma.$queryRaw<Array<{ d: string; c: number }>>(Prisma.sql`
-          SELECT to_char(("createdAt" AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "KingdomRoom"
+          SELECT to_char((("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "KingdomRoom"
           WHERE "createdAt" >= ${from} AND "createdAt" < ${to} GROUP BY 1`),
         this.prisma.$queryRaw<Array<{ d: string; c: number }>>(Prisma.sql`
-          SELECT to_char(("createdAt" AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "WatchRoom"
+          SELECT to_char((("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${TZ})::date,'YYYY-MM-DD') d, count(*)::int c FROM "WatchRoom"
           WHERE "createdAt" >= ${from} AND "createdAt" < ${to} GROUP BY 1`),
         // Удержание по lastSeenAt: вернулся ли хоть раз спустя N дней после регистрации (только для когорты, у которой N дней уже прошло).
         this.prisma.$queryRaw<Array<{ n: number; d1: number; d7: number; d30: number; e1: number; e7: number; e30: number }>>(Prisma.sql`
@@ -290,13 +303,19 @@ export class AdminInsightsService {
         this.prisma.user.count({ where: { lastSeenAt: { gte: new Date(now - 7 * DAY) } } }),
         this.prisma.user.count({ where: { lastSeenAt: { gte: new Date(now - 30 * DAY) } } }),
       ]);
-      const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+      const [active, sections, first] = await Promise.all([
+        this.prisma.activityDay.groupBy({ by: ['day'], where: { section: 'app', day: { gte: fromDay, lt: toDay } }, _count: { _all: true } }),
+        this.prisma.$queryRaw<Array<{ section: string; users: number }>>(Prisma.sql`
+          SELECT "section", count(DISTINCT "userId")::int users FROM "ActivityDay" WHERE "day" >= ${fromDay} AND "day" < ${toDay} GROUP BY 1 ORDER BY 2 DESC`),
+        this.prisma.activityDay.aggregate({ _min: { day: true } }),
+      ]);
+      const activeByDay = new Map(active.map((a) => [a.day.toISOString().slice(0, 10), a._count._all]));
+      const collectedSince = first._min.day?.toISOString().slice(0, 10) ?? null;
       const mapOf = <T extends { d: string }>(rows: T[]) => new Map(rows.map((r) => [r.d, r]));
       const rm = mapOf(reg), mm = mapOf(msg), km = mapOf(kingdoms), wm = mapOf(watch);
-      const series: Array<{ day: string; registrations: number; messages: number; senders: number; kingdoms: number; watchRooms: number }> = [];
-      for (let i = 0; i < p.days; i++) {
-        const day = key(new Date(from.getTime() + i * DAY + 12 * 3600_000));
-        series.push({ day, registrations: rm.get(day)?.c ?? 0, messages: mm.get(day)?.m ?? 0, senders: mm.get(day)?.s ?? 0, kingdoms: km.get(day)?.c ?? 0, watchRooms: wm.get(day)?.c ?? 0 });
+      const series: Array<{ day: string; registrations: number; messages: number; senders: number; kingdoms: number; watchRooms: number; active: number | null }> = [];
+      for (const day of dayKeys) {
+        series.push({ day, registrations: rm.get(day)?.c ?? 0, messages: mm.get(day)?.m ?? 0, senders: mm.get(day)?.s ?? 0, kingdoms: km.get(day)?.c ?? 0, watchRooms: wm.get(day)?.c ?? 0, active: collectedSince && day >= collectedSince ? (activeByDay.get(day) ?? 0) : null });
       }
       const c = cohort[0];
       const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
@@ -305,7 +324,9 @@ export class AdminInsightsService {
         current: { dau, wau, mau },
         series,
         retention: { cohort: c?.n ?? 0, d1: pct(c?.d1 ?? 0, c?.e1 ?? 0), d7: pct(c?.d7 ?? 0, c?.e7 ?? 0), d30: pct(c?.d30 ?? 0, c?.e30 ?? 0) },
-        unavailable: ['sectionPopularity', 'gameSessions', 'sessionDuration', 'gameModes', 'dailyActiveHistory'],
+        sections: sections.filter((x) => x.section !== 'app'),
+        activeSince: collectedSince,
+        unavailable: ['gameSessions', 'sessionDuration', 'gameModes'],
       };
     });
   }

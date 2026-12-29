@@ -1,35 +1,17 @@
 "use client";
 
-import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { AlertCircle } from "lucide-react";
 import { hubFetch, qs, type AnalyticsData } from "@/lib/queries/adminHubQueries";
 import { AreaChart, Card, QueryState, Stat, cx } from "../hub/ui";
 import s from "../hub/hub.module.scss";
-
-type Preset = "today" | "yesterday" | "7" | "30" | "90" | "custom";
-const PRESETS: Preset[] = ["today", "yesterday", "7", "30", "90", "custom"];
-const ymd = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
-
-function rangeOf(p: Preset, from: string, to: string): Record<string, string> {
-  const now = new Date();
-  if (p === "today") return { from: ymd(now), to: ymd(now) };
-  if (p === "yesterday") {
-    const y = new Date(now.getTime() - 86_400_000);
-    return { from: ymd(y), to: ymd(y) };
-  }
-  if (p === "custom") return from && to ? { from, to } : { days: "30" };
-  return { days: p };
-}
+import { usePeriod } from "../hub/period";
+import SectionsCard from "./SectionsCard";
 
 export default function AnalyticsSection() {
   const t = useTranslations("adminHub");
-  const [preset, setPreset] = useState<Preset>("30");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
-  const [applied, setApplied] = useState({ from: "", to: "" });
-  const params = rangeOf(preset, applied.from, applied.to);
+  const { params, picker } = usePeriod();
   const q = useQuery({
     queryKey: ["admin-hub", "analytics", params],
     queryFn: () => hubFetch<AnalyticsData>(`/admin/analytics${qs(params)}`),
@@ -43,24 +25,7 @@ export default function AnalyticsSection() {
 
   return (
     <>
-      <div className={s.toolbar}>
-        <div className={s.chips} role="group" aria-label={t("an.title")}>
-          {PRESETS.map((p) => (
-            <button key={p} type="button" className={s.chip} aria-pressed={preset === p} onClick={() => setPreset(p)}>
-              {t(`an.p.${p}`)}
-            </button>
-          ))}
-        </div>
-        {preset === "custom" ? (
-          <>
-            <input className={s.input} type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} aria-label={t("c.from")} />
-            <input className={s.input} type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-label={t("c.to")} />
-            <button type="button" className={s.btnPrimary} disabled={!from || !to || to < from} onClick={() => setApplied({ from, to })}>
-              {t("an.apply")}
-            </button>
-          </>
-        ) : null}
-      </div>
+      {picker}
 
       {q.isError ? <QueryState error onRetry={() => void q.refetch()} /> : null}
 
@@ -77,6 +42,21 @@ export default function AnalyticsSection() {
       <div className={s.cols2}>
         <Card title={t("an.registrations")}>{d ? <AreaChart height={150} data={series("registrations")} /> : <QueryState loading rows={3} />}</Card>
         <Card title={t("an.messages")}>{d ? <AreaChart height={150} color="var(--a-ok)" data={series("messages")} /> : <QueryState loading rows={3} />}</Card>
+        <Card title={t("an.activeDaily")}>
+          {d ? (
+            d.activeSince ? (
+              <>
+                <AreaChart height={150} data={d.series.flatMap((x) => (x.active === null ? [] : [{ label: x.day, value: x.active }]))} />
+                <p className={cx(s.muted, s.small)} style={{ margin: "8px 0 0" }}>{t("an.collectedSince", { date: d.activeSince })}</p>
+              </>
+            ) : (
+              <p className={cx(s.muted, s.small)}>{t("an.collecting")}</p>
+            )
+          ) : (
+            <QueryState loading rows={3} />
+          )}
+        </Card>
+        <SectionsCard data={d} />
         <Card title={t("an.senders")}>{d ? <AreaChart height={150} color="var(--a-warn)" data={series("senders")} /> : <QueryState loading rows={3} />}</Card>
         <Card title={`${t("an.kingdoms")} / ${t("an.watch")}`}>
           {d ? (
@@ -104,7 +84,7 @@ export default function AnalyticsSection() {
         </Card>
         <Card title={t("an.unavailable")}>
           <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6 }}>
-            {(d?.unavailable ?? ["sectionPopularity", "gameSessions", "sessionDuration", "dailyActiveHistory"]).map((k) => (
+            {(d?.unavailable ?? ["gameSessions", "sessionDuration", "gameModes"]).map((k) => (
               <li key={k} className={s.muted}>
                 {t.has(`an.u.${k}`) ? t(`an.u.${k}`) : k}
               </li>

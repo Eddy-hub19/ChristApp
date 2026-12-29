@@ -44,6 +44,10 @@ export type DashboardData = {
   users: number; new24h: number; new7d: number; vip: number; active: number; dau: number; wau: number; mau: number;
   messages: number; kingdoms: number; kingdomsActive: number; watchRooms: number; promoUses: number; announcements: number; pushSubscriptions: number;
   recentAudit: AuditItem[];
+  new30d: number;
+  latestUsers: { id: string; username: string; nickname: string | null; avatarUrl: string | null; createdAt: string }[] | null;
+  latestErrors: { id: string; source: string; level: string; message: string; count: number; lastSeenAt: string }[] | null;
+  games: { flock: { arenas: number; humans: number; bots: number }; kingdom: { rooms: number; active: number; players: number } };
 };
 
 export type HubUser = {
@@ -88,7 +92,9 @@ export type KingdomStats = { total: number; solo: number; coop: number; live: nu
 export type AnalyticsData = {
   from: string; to: string; days: number; tz: string;
   current: { dau: number; wau: number; mau: number };
-  series: Array<{ day: string; registrations: number; messages: number; senders: number; kingdoms: number; watchRooms: number }>;
+  series: Array<{ day: string; registrations: number; messages: number; senders: number; kingdoms: number; watchRooms: number; active: number | null }>;
+  sections: { section: string; users: number }[];
+  activeSince: string | null;
   retention: { cohort: number; d1: number | null; d7: number | null; d30: number | null };
   unavailable: string[];
 };

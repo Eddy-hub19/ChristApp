@@ -151,6 +151,11 @@ export class KingdomManager {
     return { rooms: this.rooms.size, active, players };
   }
 
+  /** Кто сейчас играет (наблюдатели не считаются). */
+  playerIds(): string[] {
+    return [...new Set([...this.byConn.values()].map((v) => v.uid))];
+  }
+
   private readonly previewList = previewUsersFromEnv();
 
   /** Реестр кампании этого менеджера (с учётом конфига доступности). */

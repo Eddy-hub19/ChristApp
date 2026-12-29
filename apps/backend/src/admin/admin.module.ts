@@ -20,6 +20,7 @@ import { AdminPromoService } from './admin-promo.service';
 import { TaskHistoryService } from './task-history.service';
 import { RestrictionsService } from './restrictions.service';
 import { ErrorEventsService } from './error-events.service';
+import { ActivityDaysService } from './activity-days.service';
 import { InfraService } from './infra/infra.service';
 import { InfraController } from './infra/infra.controller';
 import { AdminErrorsController, ClientErrorsController } from './errors.controller';
@@ -52,6 +53,7 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     TaskHistoryService,
     RestrictionsService,
     ErrorEventsService,
+    ActivityDaysService,
     InfraService,
     AdminAuditInterceptor,
     { provide: APP_FILTER, useClass: ErrorLogFilter },

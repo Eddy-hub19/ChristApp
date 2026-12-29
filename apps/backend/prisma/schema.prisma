@@ -10,6 +10,7 @@ model User {
   id                String             @id @default(uuid())
   adminRole         AdminRoleAssignment?
   restrictions      UserRestriction[]
+  activityDays      ActivityDay[]
   bethlehemGifts    BethlehemGift[]
   email             String             @unique
   /// * Уникальный @username (латиница, нижний регистр).
@@ -1309,4 +1310,15 @@ model AlertEvent {
 
   @@index([openedAt])
   @@index([closedAt])
+}
+
+/// Кто в какой день пользовался приложением и его разделами (для DAU по дням и популярности разделов).
+model ActivityDay {
+  day     DateTime @db.Date
+  section String   @db.VarChar(16)
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([day, section, userId])
+  @@index([userId])
 }

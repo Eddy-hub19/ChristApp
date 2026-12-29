@@ -60,7 +60,8 @@ export class InfraService implements OnModuleInit, OnModuleDestroy {
     this.stop?.();
   }
 
-  private games() {
+  /** Кто сейчас играет: для сводки и раздела игр. */
+  playing() {
     const arenas = this.flock.getAdminStats();
     const manager = this.kingdom.manager.stats();
     const test = this.kingdom.testManager.stats();
@@ -73,7 +74,7 @@ export class InfraService implements OnModuleInit, OnModuleDestroy {
   private async measure(http: HttpWindow, now: number) {
     const [o, host] = await Promise.all([this.overview.overview(now), readHostMetrics(undefined, now)]);
     const realtime = this.chat.getRealtimeStats();
-    const games = this.games();
+    const games = this.playing();
     const server = o.server;
     const disk = isUnavailable(server.disk) ? null : server.disk;
     const net = isUnavailable(server.net) ? null : server.net;

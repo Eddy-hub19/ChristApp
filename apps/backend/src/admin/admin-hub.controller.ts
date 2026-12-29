@@ -8,6 +8,7 @@ import { ADMIN_ROLES, ROLE_PERMISSIONS, roleAllows, type AdminRole } from './acc
 import { auditDetails, reasonFrom } from './audit-context';
 import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { AdminInsightsService } from './admin-insights.service';
+import { InfraService } from './infra/infra.service';
 import { RestrictionsService } from './restrictions.service';
 import { AdminPromoService, type PromoInput } from './admin-promo.service';
 import { RateLimiter } from './admin-rate-limit';
@@ -24,6 +25,7 @@ export class AdminHubController {
     private readonly promo: AdminPromoService,
     private readonly access: AdminAccessService,
     private readonly restrictions: RestrictionsService,
+    private readonly games: InfraService,
   ) {}
 
   private actor(req: Request): string {
@@ -38,7 +40,15 @@ export class AdminHubController {
     const data = await this.insights.dashboard();
     // журнал действий - только тем, кому он разрешён
     const role = (req as Request & { adminRole?: AdminRole }).adminRole ?? null;
-    return roleAllows(role, 'audit.view') ? data : { ...data, recentAudit: [] };
+    // список людей и ошибки - только при соответствующих правах
+    const latestErrors = roleAllows(role, 'system.view') ? await this.insights.latestErrors() : null;
+    return {
+      ...data,
+      recentAudit: roleAllows(role, 'audit.view') ? data.recentAudit : [],
+      latestUsers: roleAllows(role, 'users.view') ? data.latestUsers : null,
+      latestErrors,
+      games: this.games.playing(),
+    };
   }
 
   @RequirePermission('users.view')

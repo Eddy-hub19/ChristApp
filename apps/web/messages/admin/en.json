@@ -118,7 +118,7 @@
   "from": "From",
   "to": "To"
  },
- "dash": {
+ "dash": {"new30": "New in 30 days", "flockNow": "Playing Flock", "flockArenas": "arenas: {count}", "kingdomNow": "Playing Sheep Kingdom", "kingdomRoomsNow": "kingdoms: {count}", "latestUsers": "Newest users", "latestErrors": "Latest errors", "noErrors": "No errors.", 
   "title": "Overview",
   "users": "Users",
   "online": "Online now",
@@ -135,8 +135,8 @@
   "promoUses": "Promo redemptions",
   "announcements": "Announcements",
   "pushDevices": "Push devices",
-  "regChart": "Registrations, 30 days",
-  "msgChart": "Messenger activity, 30 days",
+  "regChart": "Registrations",
+  "msgChart": "Messenger activity",
   "services": "Services",
   "recent": "Recent admin events",
   "noEvents": "No events yet",
@@ -217,7 +217,7 @@
   "noHistory": "No actions yet",
   "restrict": {"title": "Restrictions", "kind": "Restriction type", "term": "Duration", "apply": "Restrict", "lift": "Lift", "none": "No restrictions", "reason": "Reason", "revoked": "lifted by {name}", "confirmAdd": "{kind}, duration: {term}. Enter a reason.", "confirmLift": "Lift this restriction? Enter a reason.", "kinds": {"ban": "Blocked", "chat_mute": "Muted", "games": "Games banned"}, "terms": {"h1": "1 hour", "h24": "1 day", "h72": "3 days", "h168": "7 days", "h720": "30 days", "h0": "permanent"}, "errors": {"super_admin_protected": "A Super Admin cannot be restricted.", "own_account": "You cannot restrict yourself.", "staff_account": "Only a Super Admin can restrict a staff account.", "generic": "Something went wrong."}}
  },
- "an": {
+ "an": {"activeDaily": "Daily active users", "collectedSince": "Collected since {date}.", "collecting": "Data is still being collected.", "sections": "App sections, people in period", "section": {"flock": "Flock", "kingdom": "Sheep Kingdom", "radio": "Radio", "cinema": "Cinema", "game": "Games"}, 
   "title": "Analytics",
   "p": {
    "today": "Today",
@@ -424,6 +424,7 @@
    "task-history-cleanup": {"n": "Process history cleanup", "d": "Deletes old run records"},
    "error-log-cleanup": {"n": "Error log cleanup", "d": "Removes errors not seen for 30 days"},
    "metrics-sample": {"n": "Metrics sampling", "d": "Records a history point and checks thresholds every minute"},
+   "activity-sample": {"n": "Activity tracking", "d": "Records every minute who is in the app and where"},
    "refresh-sessions": {"n": "Session cleanup", "d": "Deletes expired and revoked sign-in sessions"}
   },
   "flock": "Flock",
