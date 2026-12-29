@@ -1,0 +1,412 @@
+{
+  "meaning": {
+    "refs": [
+      "ACT 13:9"
+    ]
+  },
+  "biography": [
+    {
+      "id": "origins",
+      "refs": [
+        "ACT 22:3",
+        "PHP 3:5-6",
+        "ACT 22:28"
+      ]
+    },
+    {
+      "id": "persecutor",
+      "refs": [
+        "ACT 7:58",
+        "ACT 8:1-3",
+        "ACT 9:1-2",
+        "ACT 26:9-11"
+      ]
+    },
+    {
+      "id": "conversion",
+      "refs": [
+        "ACT 9:3-19",
+        "ACT 9:20-30",
+        "GAL 1:15-18"
+      ]
+    },
+    {
+      "id": "journeys",
+      "refs": [
+        "ACT 11:25-26",
+        "ACT 15:40-41",
+        "ACT 16:1-3",
+        "ACT 13:2-4",
+        "ACT 16:9-12",
+        "ACT 18:11",
+        "ACT 19:10"
+      ]
+    },
+    {
+      "id": "gentiles",
+      "refs": [
+        "ACT 15:1-12",
+        "GAL 2:7-9",
+        "GAL 2:11-16"
+      ]
+    },
+    {
+      "id": "prisoner",
+      "refs": [
+        "ACT 21:27-33",
+        "ACT 23:11",
+        "ACT 24:27",
+        "ACT 25:10-12",
+        "ACT 27:41-44",
+        "ACT 27:22-24",
+        "ACT 28:16-31"
+      ]
+    }
+  ],
+  "context": [
+    {
+      "id": "death",
+      "kind": "tradition",
+      "refs": [
+        "ACT 28:30-31",
+        "ROM 15:24",
+        "2TI 4:6-8"
+      ]
+    },
+    {
+      "id": "dating",
+      "kind": "history",
+      "refs": [
+        "ACT 18:12"
+      ]
+    },
+    {
+      "id": "letters",
+      "kind": "history",
+      "refs": [
+        "ROM 1:1",
+        "1CO 1:1"
+      ]
+    },
+    {
+      "id": "thorn",
+      "kind": "interpretation",
+      "refs": [
+        "2CO 12:7-9"
+      ]
+    }
+  ],
+  "family": [
+    {
+      "id": "father",
+      "group": "parents",
+      "refs": [
+        "ACT 23:6",
+        "ACT 22:28"
+      ]
+    },
+    {
+      "id": "sister",
+      "group": "siblings",
+      "refs": [
+        "ACT 23:16"
+      ]
+    },
+    {
+      "id": "nephew",
+      "group": "other",
+      "refs": [
+        "ACT 23:16-22"
+      ]
+    },
+    {
+      "id": "tribe",
+      "group": "other",
+      "refs": [
+        "PHP 3:5"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "stephen",
+      "refs": [
+        "ACT 7:58",
+        "ACT 8:1-3"
+      ]
+    },
+    {
+      "id": "damascus",
+      "key": true,
+      "refs": [
+        "ACT 9:3-9"
+      ]
+    },
+    {
+      "id": "ananias",
+      "refs": [
+        "ACT 9:10-20"
+      ]
+    },
+    {
+      "id": "jerusalem",
+      "refs": [
+        "ACT 9:23-30",
+        "GAL 1:18"
+      ]
+    },
+    {
+      "id": "antioch",
+      "refs": [
+        "ACT 11:25-30"
+      ]
+    },
+    {
+      "id": "first-journey",
+      "key": true,
+      "refs": [
+        "ACT 13:2-12",
+        "ACT 14:19-23"
+      ]
+    },
+    {
+      "id": "council",
+      "key": true,
+      "refs": [
+        "ACT 15:1-31"
+      ]
+    },
+    {
+      "id": "macedonia",
+      "refs": [
+        "ACT 16:9-34"
+      ]
+    },
+    {
+      "id": "corinth",
+      "refs": [
+        "ACT 18:1-11"
+      ]
+    },
+    {
+      "id": "ephesus",
+      "refs": [
+        "ACT 19:8-12",
+        "ACT 20:31"
+      ]
+    },
+    {
+      "id": "arrest",
+      "key": true,
+      "refs": [
+        "ACT 21:27-33",
+        "ACT 22:25-29"
+      ]
+    },
+    {
+      "id": "rome",
+      "key": true,
+      "refs": [
+        "ACT 28:16-31"
+      ]
+    }
+  ],
+  "character": [
+    {
+      "id": "zeal",
+      "kind": "scripture",
+      "refs": [
+        "ACT 22:3-4",
+        "ACT 20:24"
+      ]
+    },
+    {
+      "id": "grace",
+      "kind": "scripture",
+      "refs": [
+        "1CO 15:9-10",
+        "1TI 1:12-16"
+      ]
+    },
+    {
+      "id": "adaptable",
+      "kind": "scripture",
+      "refs": [
+        "1CO 9:19-23"
+      ]
+    },
+    {
+      "id": "care",
+      "kind": "scripture",
+      "refs": [
+        "ACT 20:31",
+        "ACT 20:36-38"
+      ]
+    },
+    {
+      "id": "trust",
+      "kind": "scripture",
+      "refs": [
+        "2CO 12:9-10",
+        "PHP 4:11-13"
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "id": "past",
+      "type": "mistake",
+      "refs": [
+        "ACT 26:9-11",
+        "1TI 1:13-16"
+      ]
+    },
+    {
+      "id": "quarrel",
+      "type": "mistake",
+      "refs": [
+        "ACT 15:36-41",
+        "2TI 4:11"
+      ]
+    },
+    {
+      "id": "sharp-word",
+      "type": "mistake",
+      "refs": [
+        "ACT 23:1-5"
+      ]
+    },
+    {
+      "id": "sufferings",
+      "type": "trial",
+      "refs": [
+        "2CO 11:23-28",
+        "ACT 14:19-20"
+      ]
+    },
+    {
+      "id": "sufficient",
+      "type": "lesson",
+      "refs": [
+        "2CO 12:7-10"
+      ]
+    }
+  ],
+  "related": [
+    {
+      "id": "barnabas",
+      "refs": [
+        "ACT 9:27",
+        "ACT 11:25-26",
+        "ACT 15:39"
+      ]
+    },
+    {
+      "id": "peter",
+      "refs": [
+        "GAL 1:18",
+        "GAL 2:11-16"
+      ]
+    },
+    {
+      "id": "john-apostle",
+      "refs": [
+        "GAL 2:9"
+      ]
+    },
+    {
+      "id": "ananias",
+      "refs": [
+        "ACT 9:10-18"
+      ]
+    },
+    {
+      "id": "silas",
+      "refs": [
+        "ACT 15:40",
+        "ACT 16:25"
+      ]
+    },
+    {
+      "id": "timothy",
+      "refs": [
+        "ACT 16:1-3",
+        "2TI 1:2"
+      ]
+    },
+    {
+      "id": "luke",
+      "refs": [
+        "COL 4:14",
+        "2TI 4:11"
+      ]
+    }
+  ],
+  "passages": [
+    {
+      "id": "conversion",
+      "ref": "ACT 9:1-19"
+    },
+    {
+      "id": "areopagus",
+      "ref": "ACT 17:22-31"
+    },
+    {
+      "id": "farewell",
+      "ref": "ACT 20:17-38"
+    },
+    {
+      "id": "gain",
+      "ref": "PHP 3:4-14"
+    },
+    {
+      "id": "love",
+      "ref": "1CO 13"
+    },
+    {
+      "id": "nothing",
+      "ref": "ROM 8:31-39"
+    },
+    {
+      "id": "finish",
+      "ref": "2TI 4:6-8"
+    }
+  ],
+  "quiz": [
+    {
+      "id": "city",
+      "answer": 1,
+      "ref": "ACT 22:3"
+    },
+    {
+      "id": "teacher",
+      "answer": 3,
+      "ref": "ACT 22:3"
+    },
+    {
+      "id": "ananias",
+      "answer": 0,
+      "ref": "ACT 9:17-18"
+    },
+    {
+      "id": "vouch",
+      "answer": 2,
+      "ref": "ACT 9:27"
+    },
+    {
+      "id": "trade",
+      "answer": 1,
+      "ref": "ACT 18:3"
+    },
+    {
+      "id": "council",
+      "answer": 2,
+      "ref": "ACT 15:19-20"
+    },
+    {
+      "id": "grace",
+      "answer": 0,
+      "ref": "2CO 12:9"
+    }
+  ]
+}

@@ -1,0 +1,352 @@
+{
+  "meaning": {
+    "refs": [
+      "1KI 18:36-39"
+    ]
+  },
+  "biography": [
+    {
+      "id": "drought",
+      "refs": [
+        "1KI 16:29-33",
+        "1KI 17:1-7"
+      ]
+    },
+    {
+      "id": "zarephath",
+      "refs": [
+        "1KI 17:8-24"
+      ]
+    },
+    {
+      "id": "carmel",
+      "refs": [
+        "1KI 18:1-46"
+      ]
+    },
+    {
+      "id": "horeb",
+      "refs": [
+        "1KI 19:1-21"
+      ]
+    },
+    {
+      "id": "kings",
+      "refs": [
+        "1KI 21:1-29",
+        "2KI 1:1-17"
+      ]
+    },
+    {
+      "id": "ascent",
+      "refs": [
+        "2KI 2:1-18"
+      ]
+    }
+  ],
+  "context": [
+    {
+      "id": "baal",
+      "kind": "history",
+      "refs": [
+        "1KI 16:31-33",
+        "1KI 18:21"
+      ]
+    },
+    {
+      "id": "return",
+      "kind": "interpretation",
+      "refs": [
+        "MAL 4:5-6",
+        "MAT 17:10-13",
+        "LUK 1:17",
+        "JHN 1:21"
+      ]
+    },
+    {
+      "id": "memory",
+      "kind": "tradition",
+      "refs": [
+        "2KI 2:11"
+      ]
+    }
+  ],
+  "family": [
+    {
+      "id": "origin",
+      "group": "other",
+      "refs": [
+        "1KI 17:1"
+      ]
+    },
+    {
+      "id": "elisha",
+      "group": "other",
+      "refs": [
+        "1KI 19:19-21",
+        "2KI 2:12"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "announce",
+      "key": true,
+      "refs": [
+        "1KI 17:1"
+      ]
+    },
+    {
+      "id": "cherith",
+      "refs": [
+        "1KI 17:2-7"
+      ]
+    },
+    {
+      "id": "zarephath",
+      "refs": [
+        "1KI 17:8-24"
+      ]
+    },
+    {
+      "id": "carmel",
+      "key": true,
+      "refs": [
+        "1KI 18:20-40"
+      ]
+    },
+    {
+      "id": "rain",
+      "refs": [
+        "1KI 18:41-46"
+      ]
+    },
+    {
+      "id": "flight",
+      "refs": [
+        "1KI 19:1-8"
+      ]
+    },
+    {
+      "id": "horeb",
+      "key": true,
+      "refs": [
+        "1KI 19:9-18"
+      ]
+    },
+    {
+      "id": "elisha",
+      "refs": [
+        "1KI 19:19-21"
+      ]
+    },
+    {
+      "id": "naboth",
+      "refs": [
+        "1KI 21:17-29"
+      ]
+    },
+    {
+      "id": "ahaziah",
+      "refs": [
+        "2KI 1:2-17"
+      ]
+    },
+    {
+      "id": "ascent",
+      "key": true,
+      "refs": [
+        "2KI 2:1-12"
+      ]
+    },
+    {
+      "id": "mount",
+      "refs": [
+        "MAT 17:1-8"
+      ]
+    }
+  ],
+  "character": [
+    {
+      "id": "zeal",
+      "kind": "scripture",
+      "refs": [
+        "1KI 19:10",
+        "1KI 18:18"
+      ]
+    },
+    {
+      "id": "prayer",
+      "kind": "scripture",
+      "refs": [
+        "1KI 17:20-22",
+        "1KI 18:36-37",
+        "JAS 5:17-18"
+      ]
+    },
+    {
+      "id": "obedience",
+      "kind": "scripture",
+      "refs": [
+        "1KI 17:5",
+        "1KI 17:10",
+        "1KI 18:1-2"
+      ]
+    },
+    {
+      "id": "honesty",
+      "kind": "scripture",
+      "refs": [
+        "1KI 19:4",
+        "1KI 19:14"
+      ]
+    },
+    {
+      "id": "gentle",
+      "kind": "interpretation",
+      "refs": [
+        "1KI 19:11-13"
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "id": "provision",
+      "type": "trial",
+      "refs": [
+        "1KI 17:4-16"
+      ]
+    },
+    {
+      "id": "choose",
+      "type": "lesson",
+      "refs": [
+        "1KI 18:21"
+      ]
+    },
+    {
+      "id": "despair",
+      "type": "trial",
+      "refs": [
+        "1KI 19:3-8"
+      ]
+    },
+    {
+      "id": "alone",
+      "type": "mistake",
+      "refs": [
+        "1KI 19:10",
+        "1KI 19:18",
+        "ROM 11:2-5"
+      ]
+    },
+    {
+      "id": "mentor",
+      "type": "lesson",
+      "refs": [
+        "1KI 19:16",
+        "2KI 2:9-15"
+      ]
+    }
+  ],
+  "related": [
+    {
+      "id": "elisha",
+      "refs": [
+        "1KI 19:19-21"
+      ]
+    },
+    {
+      "id": "ahab",
+      "refs": [
+        "1KI 18:17-18"
+      ]
+    },
+    {
+      "id": "jezebel",
+      "refs": [
+        "1KI 19:1-2"
+      ]
+    },
+    {
+      "id": "moses",
+      "refs": [
+        "MAT 17:3"
+      ]
+    },
+    {
+      "id": "john-baptist",
+      "refs": [
+        "LUK 1:17",
+        "MAT 11:14"
+      ]
+    }
+  ],
+  "passages": [
+    {
+      "id": "start",
+      "ref": "1KI 17"
+    },
+    {
+      "id": "carmel",
+      "ref": "1KI 18"
+    },
+    {
+      "id": "horeb",
+      "ref": "1KI 19"
+    },
+    {
+      "id": "naboth",
+      "ref": "1KI 21"
+    },
+    {
+      "id": "ascent",
+      "ref": "2KI 2:1-15"
+    },
+    {
+      "id": "promise",
+      "ref": "MAL 4:5-6"
+    },
+    {
+      "id": "james",
+      "ref": "JAS 5:16-18"
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "answer": 2,
+      "ref": "1KI 17:6"
+    },
+    {
+      "id": "q2",
+      "answer": 0,
+      "ref": "1KI 17:9"
+    },
+    {
+      "id": "q3",
+      "answer": 3,
+      "ref": "1KI 18:31"
+    },
+    {
+      "id": "q4",
+      "answer": 1,
+      "ref": "1KI 19:12"
+    },
+    {
+      "id": "q5",
+      "answer": 2,
+      "ref": "1KI 19:18"
+    },
+    {
+      "id": "q6",
+      "answer": 0,
+      "ref": "1KI 21:18"
+    },
+    {
+      "id": "q7",
+      "answer": 1,
+      "ref": "2KI 2:11"
+    }
+  ]
+}

@@ -1,0 +1,292 @@
+{
+  "meaning": "The name is tied to Rachel's words at his birth, asking the Lord to add another son for her. It is usually understood as \"may he add\"; the text also plays on her saying that God had taken away her reproach.",
+  "summary": "Joseph, Jacob's favourite son, was sold by his brothers and taken to Egypt. After slander and prison he became second only to Pharaoh and saved many from famine, his own family among them. Forgiving his brothers, he saw God's good purpose in his life.",
+  "biography": {
+    "youth": {
+      "title": "The favoured son",
+      "text": "Joseph was the first son of Rachel, Jacob's beloved wife, who later died giving birth to Benjamin. His father loved him more than his other sons and made him a special robe, traditionally called a coat of many colours. At seventeen Joseph tended flocks with his brothers and brought bad reports about them to his father. Then he told two dreams: his brothers' sheaves bowed to his sheaf, and then the sun, moon and eleven stars bowed to him. His brothers hated him all the more, while his father, though he rebuked him, kept the matter in mind."
+    },
+    "sold": {
+      "title": "Sold into slavery",
+      "text": "When his father sent Joseph to see how his brothers were, they plotted to kill him. Reuben proposed only throwing him into a pit, hoping to rescue him later, and Judah proposed selling him to passing traders. For twenty pieces of silver Joseph was carried to Egypt, while the brothers dipped his robe in goat's blood, and Jacob concluded that a wild beast had torn his son. In Egypt Potiphar, captain of Pharaoh's guard, bought him. The Lord was with Joseph: what he did prospered, and his master put him in charge of his whole household."
+    },
+    "prison": {
+      "title": "Slander and prison",
+      "text": "Potiphar's wife repeatedly pressed Joseph to lie with her. He refused, calling it great wickedness and sin against God, and one day fled, leaving his garment in her hands. She accused him, and his master put him in prison. There too the Lord was with Joseph, and the keeper entrusted the prisoners to him. Joseph interpreted the dreams of Pharaoh's cupbearer and baker, stressing that interpretations belong to God. Both came true, but the restored cupbearer forgot him, although Joseph had asked to be remembered."
+    },
+    "ruler": {
+      "title": "Second to Pharaoh",
+      "text": "Two years later Pharaoh dreamed of seven fat and seven lean cows, seven full and seven withered ears of grain. Then the cupbearer remembered Joseph. Brought before Pharaoh, Joseph said that the answer would come not from him but from God, and explained: seven years of plenty would be followed by seven years of famine. He advised storing a fifth of the harvest in advance. Pharaoh set the thirty-year-old Joseph over all Egypt and gave him a new name and a wife, Asenath. In the good years Joseph built up vast reserves, and when famine came he opened the storehouses and sold grain."
+    },
+    "brothers": {
+      "title": "Meeting his brothers",
+      "text": "Famine brought his brothers to Egypt, and they bowed to him without recognising him. Joseph remembered his dreams, spoke harshly, called them spies, held Simeon and demanded that they bring Benjamin. On their second visit he arranged for his cup to be found in Benjamin's sack. Then Judah, who had once proposed selling Joseph, asked to remain a slave in the boy's place so that grief would not kill their father. Joseph could restrain himself no longer, wept and made himself known. He said God had sent him ahead to preserve their lives, and invited the whole family to Egypt."
+    },
+    "last-years": {
+      "title": "The family in Egypt",
+      "text": "Joseph met his father in Goshen and wept long on his neck. The family settled in the best of the land. Meanwhile the famine grew severe, and the Egyptians gave money, livestock, fields and themselves for bread; Joseph acquired the land for Pharaoh. Before he died Jacob blessed Manasseh and Ephraim, putting the younger ahead of the elder. Joseph buried his father in Canaan. His brothers feared revenge, but he reassured them. He lived a hundred and ten years, and before dying he made the sons of Israel swear to carry his bones up when God brought them out of Egypt."
+    }
+  },
+  "context": {
+    "pharaoh": {
+      "title": "The Egyptian setting",
+      "text": "The story does not name the Pharaoh, and no direct Egyptian record of Joseph has been found. Some scholars connect the events with the Hyksos period, while others propose a different time or assess the nature of the narrative differently. The dating remains open."
+    },
+    "robe": {
+      "title": "What the robe was like",
+      "text": "The exact meaning of the Hebrew phrase describing Joseph's robe is uncertain. The ancient Greek translation took it as a many-coloured coat, and many modern scholars as a long robe with sleeves. Either way it marked his father's special favour."
+    },
+    "tomb": {
+      "title": "The tomb at Shechem",
+      "text": "According to Joshua, Joseph's bones were buried at Shechem. A site near modern Nablus is venerated as Joseph's Tomb. The veneration rests on tradition; the authenticity of the tomb itself has not been proven."
+    },
+    "typology": {
+      "title": "A figure of Christ",
+      "text": "Many Christian interpreters see Joseph as a foreshadowing of Christ: rejected by his own and sold for silver, he became the saviour of those who rejected him. Stephen recalls that the patriarchs sold their brother out of jealousy, but God was with him. The New Testament does not directly call Joseph a type of Christ."
+    }
+  },
+  "family": {
+    "jacob": {
+      "name": "Jacob (Israel)",
+      "note": "His father, who loved him especially."
+    },
+    "rachel": {
+      "name": "Rachel",
+      "note": "His mother; died giving birth to Benjamin."
+    },
+    "benjamin": {
+      "name": "Benjamin",
+      "note": "His younger full brother."
+    },
+    "half-brothers": {
+      "name": "Ten half-brothers",
+      "note": "Reuben, Simeon, Levi, Judah, Dan, Naphtali, Gad, Asher, Issachar and Zebulun."
+    },
+    "asenath": {
+      "name": "Asenath",
+      "note": "His wife, daughter of Potiphera, priest of On."
+    },
+    "manasseh": {
+      "name": "Manasseh",
+      "note": "His firstborn."
+    },
+    "ephraim": {
+      "name": "Ephraim",
+      "note": "His second son, whom Jacob set ahead of the elder."
+    }
+  },
+  "timeline": {
+    "dreams": {
+      "title": "The dreams",
+      "text": "Joseph tells of sheaves and heavenly lights bowing to him; his brothers' envy grows.",
+      "when": "age 17"
+    },
+    "sold": {
+      "title": "Sold as a slave",
+      "text": "His brothers throw him into a pit and then sell him for twenty pieces of silver."
+    },
+    "potiphar": {
+      "title": "In Potiphar's house",
+      "text": "The Lord gives him success, and his master entrusts him with the household."
+    },
+    "prison": {
+      "title": "Falsely accused",
+      "text": "Having refused his master's wife, Joseph is slandered by her and imprisoned."
+    },
+    "officials": {
+      "title": "The officials' dreams",
+      "text": "He interprets the dreams of the cupbearer and baker, but the cupbearer forgets him."
+    },
+    "ruler": {
+      "title": "Before Pharaoh",
+      "text": "Joseph explains Pharaoh's dreams and is given authority over Egypt.",
+      "when": "age 30"
+    },
+    "sons": {
+      "title": "His sons",
+      "text": "Manasseh and Ephraim are born; in their names Joseph speaks of God's kindness."
+    },
+    "famine": {
+      "title": "The famine",
+      "text": "Joseph opens the storehouses; his brothers come for grain and do not recognise him."
+    },
+    "reveal": {
+      "title": "Revealed to his brothers",
+      "text": "In tears he says who he is and that God sent him to save lives."
+    },
+    "father": {
+      "title": "Reunion with his father",
+      "text": "Jacob comes to Egypt, and Joseph settles the family in the best land."
+    },
+    "forgive": {
+      "title": "Forgiveness confirmed",
+      "text": "After their father's death he reassures his brothers: God turned the evil to good."
+    },
+    "death": {
+      "title": "Instructions about his bones",
+      "text": "Dying, Joseph trusts in the coming exodus; later Moses takes his bones.",
+      "when": "age 110"
+    }
+  },
+  "character": {
+    "faithful": {
+      "title": "Faithful in any position",
+      "text": "As slave and prisoner he served so that everything was entrusted to him; Scripture explains this by saying the Lord was with him."
+    },
+    "purity": {
+      "title": "Loyalty and integrity",
+      "text": "He refused temptation, seeing it as a wrong to his master and a sin against God."
+    },
+    "humility": {
+      "title": "Giving God the credit",
+      "text": "When interpreting dreams he said plainly that the answer belonged to God."
+    },
+    "tender": {
+      "title": "Wise and tender",
+      "text": "He could run a country in crisis, yet wept more than once on meeting his family."
+    }
+  },
+  "lessons": {
+    "family": {
+      "title": "Favouritism and careless words",
+      "text": "The father's preference, the bad reports and the telling of the dreams sharpened hostility. Scripture does not excuse the brothers' hatred, but shows how a family rift grows."
+    },
+    "injustice": {
+      "title": "Injustice and being forgotten",
+      "text": "He was betrayed, slandered and forgotten. Faithfulness did not end his suffering at once, but God did not leave him in prison."
+    },
+    "temptation": {
+      "title": "Walking away from temptation",
+      "text": "Joseph not only refused but avoided being with her, and at the crucial moment fled, though it cost him dearly."
+    },
+    "forgiveness": {
+      "title": "Forgiveness and God's purpose",
+      "text": "He did not call the evil good, but said God turned it to save many, and he refused revenge."
+    },
+    "power": {
+      "title": "Power and its price",
+      "text": "Joseph's reserves kept people alive, yet the Egyptians gave up their land and freedom for bread. Even useful decisions of those in power can cost people much."
+    }
+  },
+  "related": {
+    "jacob": {
+      "name": "Jacob",
+      "note": "The father who mourned his son and saw him again."
+    },
+    "judah": {
+      "name": "Judah",
+      "note": "The brother who proposed selling Joseph and later offered himself for Benjamin."
+    },
+    "benjamin": {
+      "name": "Benjamin",
+      "note": "His full younger brother."
+    },
+    "pharaoh-joseph": {
+      "name": "Pharaoh",
+      "note": "The king of Egypt who entrusted the country to Joseph."
+    },
+    "abraham": {
+      "name": "Abraham",
+      "note": "His great-grandfather; Joseph recalled God's oath to him before dying."
+    },
+    "moses": {
+      "name": "Moses",
+      "note": "Carried Joseph's bones out at the exodus."
+    }
+  },
+  "passages": {
+    "dreams": {
+      "title": "Joseph's dreams"
+    },
+    "sold": {
+      "title": "Sold by his brothers"
+    },
+    "temptation": {
+      "title": "Temptation and prison"
+    },
+    "pharaoh": {
+      "title": "Pharaoh's dreams"
+    },
+    "reveal": {
+      "title": "I am Joseph"
+    },
+    "good": {
+      "title": "God turned evil to good"
+    },
+    "faith": {
+      "title": "Joseph's faith"
+    }
+  },
+  "quiz": {
+    "q1": {
+      "q": "What did his father make for Joseph as a sign of special love?",
+      "options": [
+        "A signet ring",
+        "A special (many-coloured) robe",
+        "A tent",
+        "A bow and arrows"
+      ],
+      "explain": "Israel made him a coat of many colours."
+    },
+    "q2": {
+      "q": "For how many pieces of silver was Joseph sold?",
+      "options": [
+        "Thirty",
+        "A hundred",
+        "Four hundred",
+        "Twenty"
+      ],
+      "explain": "He was sold to the Ishmaelites for twenty pieces of silver."
+    },
+    "q3": {
+      "q": "Who forgot Joseph after being released from prison?",
+      "options": [
+        "The cupbearer",
+        "The baker",
+        "Potiphar",
+        "Reuben"
+      ],
+      "explain": "The cupbearer remembered him only two years later."
+    },
+    "q4": {
+      "q": "What did Pharaoh's dreams mean?",
+      "options": [
+        "Seven years of war and seven of peace",
+        "Seven kings of Egypt",
+        "Seven years of plenty and seven of famine",
+        "Seven floods of the river"
+      ],
+      "explain": "Years of plenty were to be followed by years of famine."
+    },
+    "q5": {
+      "q": "How old was Joseph when he stood before Pharaoh?",
+      "options": [
+        "17",
+        "30",
+        "40",
+        "50"
+      ],
+      "explain": "Genesis says he was thirty."
+    },
+    "q6": {
+      "q": "Who offered to stay as a slave in Benjamin's place?",
+      "options": [
+        "Reuben",
+        "Simeon",
+        "Levi",
+        "Judah"
+      ],
+      "explain": "Judah asked to remain instead of the boy."
+    },
+    "q7": {
+      "q": "How did Joseph explain the harm his brothers had done him?",
+      "options": [
+        "It was mere chance",
+        "No real harm was done",
+        "God turned it to good",
+        "They must become slaves for it"
+      ],
+      "explain": "He said God meant it for good, to keep many people alive."
+    }
+  }
+}

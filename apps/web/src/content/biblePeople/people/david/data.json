@@ -1,0 +1,420 @@
+{
+  "meaning": null,
+  "biography": [
+    {
+      "id": "shepherd",
+      "refs": [
+        "1SA 16:1-23",
+        "1SA 17:12-15",
+        "1SA 17:34-37"
+      ]
+    },
+    {
+      "id": "goliath",
+      "refs": [
+        "1SA 17:4-11",
+        "1SA 17:38-51",
+        "1SA 18:1-9"
+      ]
+    },
+    {
+      "id": "fugitive",
+      "refs": [
+        "1SA 19:9-18",
+        "1SA 20:41-42",
+        "1SA 22:1-5",
+        "1SA 24:1-22",
+        "1SA 26:8-12",
+        "1SA 27:1-4"
+      ]
+    },
+    {
+      "id": "king",
+      "refs": [
+        "2SA 2:1-4",
+        "2SA 5:1-12",
+        "2SA 6:1-17",
+        "2SA 7:1-16"
+      ]
+    },
+    {
+      "id": "sin",
+      "refs": [
+        "2SA 11:1-27",
+        "2SA 12:1-25"
+      ]
+    },
+    {
+      "id": "late",
+      "refs": [
+        "2SA 15:1-30",
+        "2SA 18:5-15",
+        "2SA 18:33",
+        "1KI 1:28-35",
+        "1KI 2:1-4",
+        "1KI 2:10-12"
+      ]
+    }
+  ],
+  "context": [
+    {
+      "id": "inscription",
+      "refs": [
+        "2SA 7:16"
+      ],
+      "kind": "history"
+    },
+    {
+      "id": "scale",
+      "refs": [
+        "2SA 5:4-5"
+      ],
+      "kind": "history"
+    },
+    {
+      "id": "psalms",
+      "refs": [
+        "2SA 23:1"
+      ],
+      "kind": "tradition"
+    },
+    {
+      "id": "messiah",
+      "refs": [
+        "2SA 7:12-16",
+        "LUK 1:32-33",
+        "ACT 2:29-32"
+      ],
+      "kind": "interpretation"
+    }
+  ],
+  "family": [
+    {
+      "id": "jesse",
+      "group": "parents",
+      "refs": [
+        "1SA 16:1-13",
+        "RUT 4:22"
+      ]
+    },
+    {
+      "id": "brothers",
+      "group": "siblings",
+      "refs": [
+        "1SA 17:12-14",
+        "1CH 2:13-16"
+      ]
+    },
+    {
+      "id": "michal",
+      "group": "spouses",
+      "refs": [
+        "1SA 18:20-29",
+        "2SA 6:16"
+      ]
+    },
+    {
+      "id": "abigail",
+      "group": "spouses",
+      "refs": [
+        "1SA 25:39-43"
+      ]
+    },
+    {
+      "id": "bathsheba",
+      "group": "spouses",
+      "refs": [
+        "2SA 11:27",
+        "2SA 12:24"
+      ]
+    },
+    {
+      "id": "sons",
+      "group": "children",
+      "refs": [
+        "2SA 3:2-5",
+        "2SA 5:13-16"
+      ]
+    },
+    {
+      "id": "solomon",
+      "group": "children",
+      "refs": [
+        "2SA 12:24",
+        "1KI 1:28-35"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "anointed",
+      "key": true,
+      "refs": [
+        "1SA 16:1-13"
+      ]
+    },
+    {
+      "id": "court",
+      "refs": [
+        "1SA 16:14-23"
+      ]
+    },
+    {
+      "id": "goliath",
+      "key": true,
+      "refs": [
+        "1SA 17:40-51"
+      ]
+    },
+    {
+      "id": "flight",
+      "refs": [
+        "1SA 19:9-18"
+      ]
+    },
+    {
+      "id": "spared",
+      "refs": [
+        "1SA 24:1-22"
+      ]
+    },
+    {
+      "id": "hebron",
+      "refs": [
+        "2SA 1:17-27",
+        "2SA 2:1-4"
+      ]
+    },
+    {
+      "id": "jerusalem",
+      "key": true,
+      "refs": [
+        "2SA 5:1-10"
+      ]
+    },
+    {
+      "id": "ark",
+      "refs": [
+        "2SA 6:12-17"
+      ]
+    },
+    {
+      "id": "covenant",
+      "key": true,
+      "refs": [
+        "2SA 7:1-16"
+      ]
+    },
+    {
+      "id": "bathsheba",
+      "key": true,
+      "refs": [
+        "2SA 11:1-27",
+        "2SA 12:1-14"
+      ]
+    },
+    {
+      "id": "absalom",
+      "refs": [
+        "2SA 15:13-30",
+        "2SA 18:5-15",
+        "2SA 18:33"
+      ]
+    },
+    {
+      "id": "death",
+      "refs": [
+        "1KI 1:28-35",
+        "1KI 2:1-12"
+      ]
+    }
+  ],
+  "character": [
+    {
+      "id": "heart",
+      "kind": "scripture",
+      "refs": [
+        "1SA 16:7",
+        "ACT 13:22"
+      ]
+    },
+    {
+      "id": "trust",
+      "kind": "scripture",
+      "refs": [
+        "1SA 17:37",
+        "1SA 30:6-8"
+      ]
+    },
+    {
+      "id": "loyal",
+      "kind": "scripture",
+      "refs": [
+        "1SA 26:8-12",
+        "2SA 9:1-13"
+      ]
+    },
+    {
+      "id": "worship",
+      "kind": "scripture",
+      "refs": [
+        "2SA 6:14-15",
+        "2SA 23:1-2"
+      ]
+    },
+    {
+      "id": "contrition",
+      "kind": "scripture",
+      "refs": [
+        "2SA 12:13",
+        "2SA 24:10"
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "id": "waiting",
+      "type": "trial",
+      "refs": [
+        "1SA 24:5-8",
+        "1SA 26:9-11"
+      ]
+    },
+    {
+      "id": "uriah",
+      "type": "mistake",
+      "refs": [
+        "2SA 11:2-17",
+        "2SA 12:9-10"
+      ]
+    },
+    {
+      "id": "family",
+      "type": "mistake",
+      "refs": [
+        "2SA 13:21",
+        "2SA 18:33"
+      ]
+    },
+    {
+      "id": "census",
+      "type": "mistake",
+      "refs": [
+        "2SA 24:10-17"
+      ]
+    },
+    {
+      "id": "confess",
+      "type": "lesson",
+      "refs": [
+        "2SA 12:7-14"
+      ]
+    }
+  ],
+  "related": [
+    {
+      "id": "samuel",
+      "refs": [
+        "1SA 16:13"
+      ]
+    },
+    {
+      "id": "saul",
+      "refs": [
+        "1SA 18:8-12"
+      ]
+    },
+    {
+      "id": "jonathan",
+      "refs": [
+        "1SA 18:1-4",
+        "2SA 1:26"
+      ]
+    },
+    {
+      "id": "nathan",
+      "refs": [
+        "2SA 12:1-7"
+      ]
+    },
+    {
+      "id": "bathsheba",
+      "refs": [
+        "2SA 11:3-4"
+      ]
+    },
+    {
+      "id": "solomon",
+      "refs": [
+        "1KI 2:1-4"
+      ]
+    }
+  ],
+  "passages": [
+    {
+      "id": "anointing",
+      "ref": "1SA 16:1-13"
+    },
+    {
+      "id": "goliath",
+      "ref": "1SA 17:38-51"
+    },
+    {
+      "id": "cave",
+      "ref": "1SA 24:1-22"
+    },
+    {
+      "id": "covenant",
+      "ref": "2SA 7:1-16"
+    },
+    {
+      "id": "nathan",
+      "ref": "2SA 12:1-14"
+    },
+    {
+      "id": "absalom",
+      "ref": "2SA 18:33"
+    },
+    {
+      "id": "charge",
+      "ref": "1KI 2:1-4"
+    }
+  ],
+  "quiz": [
+    {
+      "id": "anoint",
+      "answer": 1,
+      "ref": "1SA 16:13"
+    },
+    {
+      "id": "weapon",
+      "answer": 3,
+      "ref": "1SA 17:40"
+    },
+    {
+      "id": "friend",
+      "answer": 0,
+      "ref": "1SA 18:1-3"
+    },
+    {
+      "id": "hebron",
+      "answer": 2,
+      "ref": "2SA 2:4"
+    },
+    {
+      "id": "temple",
+      "answer": 1,
+      "ref": "2SA 7:12-13"
+    },
+    {
+      "id": "rebuke",
+      "answer": 3,
+      "ref": "2SA 12:1-7"
+    },
+    {
+      "id": "reign",
+      "answer": 2,
+      "ref": "2SA 5:4"
+    }
+  ]
+}

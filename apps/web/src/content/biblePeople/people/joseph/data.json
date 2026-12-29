@@ -1,0 +1,403 @@
+{
+  "meaning": {
+    "refs": [
+      "GEN 30:22-24"
+    ]
+  },
+  "biography": [
+    {
+      "id": "youth",
+      "refs": [
+        "GEN 30:22-24",
+        "GEN 35:16-26",
+        "GEN 37"
+      ]
+    },
+    {
+      "id": "sold",
+      "refs": [
+        "GEN 37",
+        "GEN 39"
+      ]
+    },
+    {
+      "id": "prison",
+      "refs": [
+        "GEN 39",
+        "GEN 40"
+      ]
+    },
+    {
+      "id": "ruler",
+      "refs": [
+        "GEN 41:1-57"
+      ]
+    },
+    {
+      "id": "brothers",
+      "refs": [
+        "GEN 42",
+        "GEN 43:26-34",
+        "GEN 44:14-34",
+        "GEN 45"
+      ]
+    },
+    {
+      "id": "last-years",
+      "refs": [
+        "GEN 46:28-30",
+        "GEN 47:1-27",
+        "GEN 48:1-22",
+        "GEN 50"
+      ]
+    }
+  ],
+  "context": [
+    {
+      "id": "pharaoh",
+      "kind": "history",
+      "refs": [
+        "GEN 41:1-57",
+        "EXO 1:6-8"
+      ]
+    },
+    {
+      "id": "robe",
+      "kind": "history",
+      "refs": [
+        "GEN 37:3"
+      ]
+    },
+    {
+      "id": "tomb",
+      "kind": "tradition",
+      "refs": [
+        "JOS 24:32"
+      ]
+    },
+    {
+      "id": "typology",
+      "kind": "interpretation",
+      "refs": [
+        "GEN 37:26-28",
+        "ACT 7:2-16"
+      ]
+    }
+  ],
+  "family": [
+    {
+      "id": "jacob",
+      "group": "parents",
+      "refs": [
+        "GEN 37:1-4"
+      ]
+    },
+    {
+      "id": "rachel",
+      "group": "parents",
+      "refs": [
+        "GEN 30:22-24",
+        "GEN 35:16-19"
+      ]
+    },
+    {
+      "id": "benjamin",
+      "group": "siblings",
+      "refs": [
+        "GEN 35:23-26"
+      ]
+    },
+    {
+      "id": "half-brothers",
+      "group": "siblings",
+      "refs": [
+        "GEN 35:23-26"
+      ]
+    },
+    {
+      "id": "asenath",
+      "group": "spouses",
+      "refs": [
+        "GEN 41:45"
+      ]
+    },
+    {
+      "id": "manasseh",
+      "group": "children",
+      "refs": [
+        "GEN 41:50-52"
+      ]
+    },
+    {
+      "id": "ephraim",
+      "group": "children",
+      "refs": [
+        "GEN 41:50-52",
+        "GEN 48:13-20"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "dreams",
+      "key": true,
+      "refs": [
+        "GEN 37:2-11"
+      ]
+    },
+    {
+      "id": "sold",
+      "key": true,
+      "refs": [
+        "GEN 37:23-28"
+      ]
+    },
+    {
+      "id": "potiphar",
+      "refs": [
+        "GEN 39:1-6"
+      ]
+    },
+    {
+      "id": "prison",
+      "refs": [
+        "GEN 39:7-23"
+      ]
+    },
+    {
+      "id": "officials",
+      "refs": [
+        "GEN 40:5-23"
+      ]
+    },
+    {
+      "id": "ruler",
+      "key": true,
+      "refs": [
+        "GEN 41:25-46"
+      ]
+    },
+    {
+      "id": "sons",
+      "refs": [
+        "GEN 41:50-52"
+      ]
+    },
+    {
+      "id": "famine",
+      "refs": [
+        "GEN 41:53-57",
+        "GEN 42:1-8"
+      ]
+    },
+    {
+      "id": "reveal",
+      "key": true,
+      "refs": [
+        "GEN 45:1-15"
+      ]
+    },
+    {
+      "id": "father",
+      "refs": [
+        "GEN 46:28-30",
+        "GEN 47:11-12"
+      ]
+    },
+    {
+      "id": "forgive",
+      "key": true,
+      "refs": [
+        "GEN 50:15-21"
+      ]
+    },
+    {
+      "id": "death",
+      "refs": [
+        "GEN 50:22-26",
+        "EXO 13:19"
+      ]
+    }
+  ],
+  "character": [
+    {
+      "id": "faithful",
+      "kind": "scripture",
+      "refs": [
+        "GEN 39:2-6",
+        "GEN 39:21-23"
+      ]
+    },
+    {
+      "id": "purity",
+      "kind": "scripture",
+      "refs": [
+        "GEN 39:7-12"
+      ]
+    },
+    {
+      "id": "humility",
+      "kind": "scripture",
+      "refs": [
+        "GEN 40:8",
+        "GEN 41:14-16"
+      ]
+    },
+    {
+      "id": "tender",
+      "kind": "scripture",
+      "refs": [
+        "GEN 43:29-30",
+        "GEN 45:1-15"
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "id": "family",
+      "type": "mistake",
+      "refs": [
+        "GEN 37:2-11"
+      ]
+    },
+    {
+      "id": "injustice",
+      "type": "trial",
+      "refs": [
+        "GEN 39:19-20",
+        "GEN 40:14-15",
+        "GEN 40:23"
+      ]
+    },
+    {
+      "id": "temptation",
+      "type": "lesson",
+      "refs": [
+        "GEN 39:7-12"
+      ]
+    },
+    {
+      "id": "forgiveness",
+      "type": "lesson",
+      "refs": [
+        "GEN 45:4-8",
+        "GEN 50:15-21"
+      ]
+    },
+    {
+      "id": "power",
+      "type": "lesson",
+      "refs": [
+        "GEN 47:13-26"
+      ]
+    }
+  ],
+  "related": [
+    {
+      "id": "jacob",
+      "refs": [
+        "GEN 37:31-35",
+        "GEN 46:28-30"
+      ]
+    },
+    {
+      "id": "judah",
+      "refs": [
+        "GEN 37:26-28",
+        "GEN 44:14-34"
+      ]
+    },
+    {
+      "id": "benjamin",
+      "refs": [
+        "GEN 43:29-30",
+        "GEN 45:12-15"
+      ]
+    },
+    {
+      "id": "pharaoh-joseph",
+      "refs": [
+        "GEN 41:37-45"
+      ]
+    },
+    {
+      "id": "abraham",
+      "refs": [
+        "GEN 50:24-25"
+      ]
+    },
+    {
+      "id": "moses",
+      "refs": [
+        "EXO 13:19"
+      ]
+    }
+  ],
+  "passages": [
+    {
+      "id": "dreams",
+      "ref": "GEN 37:2-11"
+    },
+    {
+      "id": "sold",
+      "ref": "GEN 37:18-36"
+    },
+    {
+      "id": "temptation",
+      "ref": "GEN 39:7-23"
+    },
+    {
+      "id": "pharaoh",
+      "ref": "GEN 41:14-46"
+    },
+    {
+      "id": "reveal",
+      "ref": "GEN 45:1-15"
+    },
+    {
+      "id": "good",
+      "ref": "GEN 50:15-21"
+    },
+    {
+      "id": "faith",
+      "ref": "HEB 11:22"
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "answer": 1,
+      "ref": "GEN 37:3"
+    },
+    {
+      "id": "q2",
+      "answer": 3,
+      "ref": "GEN 37:28"
+    },
+    {
+      "id": "q3",
+      "answer": 0,
+      "ref": "GEN 40:23"
+    },
+    {
+      "id": "q4",
+      "answer": 2,
+      "ref": "GEN 41:29-30"
+    },
+    {
+      "id": "q5",
+      "answer": 1,
+      "ref": "GEN 41:46"
+    },
+    {
+      "id": "q6",
+      "answer": 3,
+      "ref": "GEN 44:33"
+    },
+    {
+      "id": "q7",
+      "answer": 2,
+      "ref": "GEN 50:20"
+    }
+  ]
+}

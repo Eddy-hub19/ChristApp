@@ -1,0 +1,436 @@
+{
+  "meaning": {
+    "refs": [
+      "GEN 17:5"
+    ]
+  },
+  "biography": [
+    {
+      "id": "call",
+      "refs": [
+        "GEN 11:26-32",
+        "GEN 12",
+        "ACT 7:2-16"
+      ]
+    },
+    {
+      "id": "egypt-lot",
+      "refs": [
+        "GEN 12",
+        "GEN 13:1-18",
+        "GEN 14:12-20"
+      ]
+    },
+    {
+      "id": "covenant",
+      "refs": [
+        "GEN 15:1-18",
+        "GEN 16",
+        "GEN 17:1-27"
+      ]
+    },
+    {
+      "id": "mamre",
+      "refs": [
+        "GEN 18:1-33",
+        "GEN 20:1-18"
+      ]
+    },
+    {
+      "id": "isaac",
+      "refs": [
+        "GEN 21:1-21",
+        "GEN 22:1-19",
+        "HEB 11:8-19"
+      ]
+    },
+    {
+      "id": "last-years",
+      "refs": [
+        "GEN 23",
+        "GEN 24:1-9",
+        "GEN 25:1-11"
+      ]
+    }
+  ],
+  "context": [
+    {
+      "id": "dating",
+      "kind": "history",
+      "refs": [
+        "GEN 11:26-32"
+      ]
+    },
+    {
+      "id": "idols",
+      "kind": "tradition",
+      "refs": [
+        "JOS 24:2-3"
+      ]
+    },
+    {
+      "id": "typology",
+      "kind": "interpretation",
+      "refs": [
+        "GEN 22:1-19",
+        "GAL 3:16"
+      ]
+    },
+    {
+      "id": "friend",
+      "kind": "interpretation",
+      "refs": [
+        "2CH 20:7",
+        "ISA 41:8",
+        "JAS 2:21-23"
+      ]
+    }
+  ],
+  "family": [
+    {
+      "id": "terah",
+      "group": "parents",
+      "refs": [
+        "GEN 11:26-32"
+      ]
+    },
+    {
+      "id": "nahor",
+      "group": "siblings",
+      "refs": [
+        "GEN 11:26-32"
+      ]
+    },
+    {
+      "id": "haran",
+      "group": "siblings",
+      "refs": [
+        "GEN 11:26-32"
+      ]
+    },
+    {
+      "id": "sarah",
+      "group": "spouses",
+      "refs": [
+        "GEN 11:26-32",
+        "GEN 20:1-18"
+      ]
+    },
+    {
+      "id": "hagar",
+      "group": "spouses",
+      "refs": [
+        "GEN 16"
+      ]
+    },
+    {
+      "id": "keturah",
+      "group": "spouses",
+      "refs": [
+        "GEN 25:1-11"
+      ]
+    },
+    {
+      "id": "ishmael",
+      "group": "children",
+      "refs": [
+        "GEN 16",
+        "GEN 21:1-21"
+      ]
+    },
+    {
+      "id": "isaac",
+      "group": "children",
+      "refs": [
+        "GEN 21:1-21"
+      ]
+    },
+    {
+      "id": "keturah-sons",
+      "group": "children",
+      "refs": [
+        "GEN 25:1-11"
+      ]
+    },
+    {
+      "id": "lot",
+      "group": "other",
+      "refs": [
+        "GEN 11:26-32"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "call",
+      "key": true,
+      "refs": [
+        "GEN 12:1-5"
+      ]
+    },
+    {
+      "id": "egypt",
+      "refs": [
+        "GEN 12:10-20"
+      ]
+    },
+    {
+      "id": "lot",
+      "refs": [
+        "GEN 13:5-12"
+      ]
+    },
+    {
+      "id": "rescue",
+      "refs": [
+        "GEN 14:12-20"
+      ]
+    },
+    {
+      "id": "covenant",
+      "key": true,
+      "refs": [
+        "GEN 15:1-18"
+      ]
+    },
+    {
+      "id": "ishmael",
+      "refs": [
+        "GEN 16:1-4",
+        "GEN 16:15-16"
+      ]
+    },
+    {
+      "id": "new-name",
+      "key": true,
+      "refs": [
+        "GEN 17:1-8",
+        "GEN 17:15-19"
+      ]
+    },
+    {
+      "id": "sodom",
+      "refs": [
+        "GEN 18:16-33"
+      ]
+    },
+    {
+      "id": "isaac",
+      "key": true,
+      "refs": [
+        "GEN 21:1-5"
+      ]
+    },
+    {
+      "id": "moriah",
+      "key": true,
+      "refs": [
+        "GEN 22:1-19"
+      ]
+    },
+    {
+      "id": "sarah-death",
+      "refs": [
+        "GEN 23"
+      ]
+    },
+    {
+      "id": "death",
+      "refs": [
+        "GEN 25:7-10"
+      ]
+    }
+  ],
+  "character": [
+    {
+      "id": "faith",
+      "kind": "scripture",
+      "refs": [
+        "GEN 15:1-6",
+        "HEB 11:8-19"
+      ]
+    },
+    {
+      "id": "peace",
+      "kind": "scripture",
+      "refs": [
+        "GEN 13:5-12"
+      ]
+    },
+    {
+      "id": "prayer",
+      "kind": "scripture",
+      "refs": [
+        "GEN 18:16-33",
+        "GEN 20:1-18"
+      ]
+    },
+    {
+      "id": "friend",
+      "kind": "scripture",
+      "refs": [
+        "2CH 20:7",
+        "ISA 41:8",
+        "JAS 2:21-23"
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "id": "fear",
+      "type": "mistake",
+      "refs": [
+        "GEN 12:10-20",
+        "GEN 20:1-18"
+      ]
+    },
+    {
+      "id": "shortcut",
+      "type": "mistake",
+      "refs": [
+        "GEN 16",
+        "GEN 21:1-21"
+      ]
+    },
+    {
+      "id": "waiting",
+      "type": "trial",
+      "refs": [
+        "GEN 12:4",
+        "GEN 21:1-5",
+        "ROM 4:16-22"
+      ]
+    },
+    {
+      "id": "surrender",
+      "type": "trial",
+      "refs": [
+        "GEN 22:1-19",
+        "HEB 11:8-19"
+      ]
+    },
+    {
+      "id": "grace",
+      "type": "lesson",
+      "refs": [
+        "GEN 15:6",
+        "ROM 4:1-3",
+        "GAL 3:6-9"
+      ]
+    }
+  ],
+  "related": [
+    {
+      "id": "sarah",
+      "refs": [
+        "GEN 17:15-19",
+        "HEB 11:8-19"
+      ]
+    },
+    {
+      "id": "isaac",
+      "refs": [
+        "GEN 21:1-5"
+      ]
+    },
+    {
+      "id": "lot",
+      "refs": [
+        "GEN 13:5-12",
+        "GEN 14:12-20"
+      ]
+    },
+    {
+      "id": "hagar",
+      "refs": [
+        "GEN 16"
+      ]
+    },
+    {
+      "id": "melchizedek",
+      "refs": [
+        "GEN 14:17-20"
+      ]
+    },
+    {
+      "id": "joseph",
+      "refs": [
+        "GEN 50:24-25"
+      ]
+    },
+    {
+      "id": "paul",
+      "refs": [
+        "ROM 4:1-3",
+        "GAL 3:6-9"
+      ]
+    }
+  ],
+  "passages": [
+    {
+      "id": "call",
+      "ref": "GEN 12:1-9"
+    },
+    {
+      "id": "faith",
+      "ref": "GEN 15:1-6"
+    },
+    {
+      "id": "covenant",
+      "ref": "GEN 17:1-8"
+    },
+    {
+      "id": "sodom",
+      "ref": "GEN 18:16-33"
+    },
+    {
+      "id": "moriah",
+      "ref": "GEN 22:1-19"
+    },
+    {
+      "id": "hebrews",
+      "ref": "HEB 11:8-19"
+    },
+    {
+      "id": "romans",
+      "ref": "ROM 4:16-22"
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "answer": 0,
+      "ref": "GEN 12:4"
+    },
+    {
+      "id": "q2",
+      "answer": 2,
+      "ref": "GEN 13:11"
+    },
+    {
+      "id": "q3",
+      "answer": 1,
+      "ref": "GEN 15:5"
+    },
+    {
+      "id": "q4",
+      "answer": 3,
+      "ref": "GEN 17:11"
+    },
+    {
+      "id": "q5",
+      "answer": 1,
+      "ref": "GEN 16:15"
+    },
+    {
+      "id": "q6",
+      "answer": 2,
+      "ref": "GEN 22:13"
+    },
+    {
+      "id": "q7",
+      "answer": 0,
+      "ref": "GEN 23:19"
+    }
+  ]
+}

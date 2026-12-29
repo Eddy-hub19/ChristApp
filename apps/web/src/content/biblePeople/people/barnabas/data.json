@@ -1,0 +1,336 @@
+{
+  "meaning": {
+    "refs": [
+      "ACT 4:32-37"
+    ]
+  },
+  "biography": [
+    {
+      "id": "jerusalem",
+      "refs": [
+        "ACT 4:32-37"
+      ]
+    },
+    {
+      "id": "saul",
+      "refs": [
+        "ACT 9:26-30"
+      ]
+    },
+    {
+      "id": "antioch",
+      "refs": [
+        "ACT 11:19-30",
+        "ACT 12:24-25",
+        "ACT 13:1-13"
+      ]
+    },
+    {
+      "id": "journey",
+      "refs": [
+        "ACT 13:1-13",
+        "ACT 13:42-52",
+        "ACT 14:1-28"
+      ]
+    },
+    {
+      "id": "council",
+      "refs": [
+        "ACT 15:1-4",
+        "ACT 15:12",
+        "ACT 15:22-26",
+        "GAL 2:1-13"
+      ]
+    },
+    {
+      "id": "parting",
+      "refs": [
+        "ACT 15:35-41",
+        "1CO 9:6",
+        "COL 4:10",
+        "2TI 4:11"
+      ]
+    }
+  ],
+  "context": [
+    {
+      "id": "relative",
+      "kind": "history",
+      "refs": [
+        "COL 4:10"
+      ]
+    },
+    {
+      "id": "death",
+      "kind": "tradition",
+      "refs": []
+    },
+    {
+      "id": "writings",
+      "kind": "tradition",
+      "refs": []
+    },
+    {
+      "id": "galatians-visit",
+      "kind": "interpretation",
+      "refs": [
+        "GAL 2:1-13"
+      ]
+    }
+  ],
+  "family": [
+    {
+      "id": "mark",
+      "group": "other",
+      "refs": [
+        "COL 4:10"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "field",
+      "key": true,
+      "refs": [
+        "ACT 4:32-37"
+      ]
+    },
+    {
+      "id": "vouch",
+      "key": true,
+      "refs": [
+        "ACT 9:26-30"
+      ]
+    },
+    {
+      "id": "sent",
+      "refs": [
+        "ACT 11:19-30"
+      ]
+    },
+    {
+      "id": "tarsus",
+      "refs": [
+        "ACT 11:19-30"
+      ]
+    },
+    {
+      "id": "relief",
+      "refs": [
+        "ACT 11:19-30",
+        "ACT 12:24-25"
+      ]
+    },
+    {
+      "id": "set-apart",
+      "key": true,
+      "refs": [
+        "ACT 13:1-13"
+      ]
+    },
+    {
+      "id": "gentiles",
+      "refs": [
+        "ACT 13:42-52"
+      ]
+    },
+    {
+      "id": "lystra",
+      "refs": [
+        "ACT 14:1-28"
+      ]
+    },
+    {
+      "id": "council",
+      "key": true,
+      "refs": [
+        "ACT 15:1-4",
+        "ACT 15:12",
+        "ACT 15:22-26"
+      ]
+    },
+    {
+      "id": "table",
+      "refs": [
+        "GAL 2:1-13"
+      ]
+    },
+    {
+      "id": "cyprus",
+      "key": true,
+      "refs": [
+        "ACT 15:35-41"
+      ]
+    }
+  ],
+  "character": [
+    {
+      "id": "generous",
+      "kind": "scripture",
+      "refs": [
+        "ACT 4:32-37"
+      ]
+    },
+    {
+      "id": "good",
+      "kind": "scripture",
+      "refs": [
+        "ACT 11:19-30"
+      ]
+    },
+    {
+      "id": "encourager",
+      "kind": "interpretation",
+      "refs": [
+        "ACT 9:26-30",
+        "ACT 11:19-30",
+        "ACT 15:35-41"
+      ]
+    },
+    {
+      "id": "courage",
+      "kind": "scripture",
+      "refs": [
+        "ACT 13:42-52",
+        "ACT 15:22-26"
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "id": "trust",
+      "type": "lesson",
+      "refs": [
+        "ACT 9:26-30"
+      ]
+    },
+    {
+      "id": "persecution",
+      "type": "trial",
+      "refs": [
+        "ACT 13:42-52",
+        "ACT 14:1-28"
+      ]
+    },
+    {
+      "id": "pressure",
+      "type": "mistake",
+      "refs": [
+        "GAL 2:1-13"
+      ]
+    },
+    {
+      "id": "conflict",
+      "type": "trial",
+      "refs": [
+        "ACT 15:35-41",
+        "2TI 4:11"
+      ]
+    },
+    {
+      "id": "share",
+      "type": "lesson",
+      "refs": [
+        "ACT 4:32-37"
+      ]
+    }
+  ],
+  "related": [
+    {
+      "id": "paul",
+      "refs": [
+        "ACT 9:26-30",
+        "ACT 13:1-13",
+        "ACT 15:35-41"
+      ]
+    },
+    {
+      "id": "mark",
+      "refs": [
+        "ACT 15:35-41",
+        "COL 4:10"
+      ]
+    },
+    {
+      "id": "peter",
+      "refs": [
+        "GAL 2:1-13"
+      ]
+    },
+    {
+      "id": "john-apostle",
+      "refs": [
+        "GAL 2:1-13"
+      ]
+    },
+    {
+      "id": "silas",
+      "refs": [
+        "ACT 15:22-26",
+        "ACT 15:35-41"
+      ]
+    }
+  ],
+  "passages": [
+    {
+      "id": "field",
+      "ref": "ACT 4:32-37"
+    },
+    {
+      "id": "saul",
+      "ref": "ACT 9:26-30"
+    },
+    {
+      "id": "antioch",
+      "ref": "ACT 11:19-30"
+    },
+    {
+      "id": "mission",
+      "ref": "ACT 13:1-13"
+    },
+    {
+      "id": "lystra",
+      "ref": "ACT 14:1-28"
+    },
+    {
+      "id": "parting",
+      "ref": "ACT 15:35-41"
+    },
+    {
+      "id": "pillars",
+      "ref": "GAL 2:1-13"
+    }
+  ],
+  "quiz": [
+    {
+      "id": "name",
+      "answer": 1,
+      "ref": "ACT 4:32-37"
+    },
+    {
+      "id": "origin",
+      "answer": 3,
+      "ref": "ACT 4:32-37"
+    },
+    {
+      "id": "saul",
+      "answer": 0,
+      "ref": "ACT 9:26-30"
+    },
+    {
+      "id": "antioch",
+      "answer": 2,
+      "ref": "ACT 11:19-30"
+    },
+    {
+      "id": "zeus",
+      "answer": 1,
+      "ref": "ACT 14:1-28"
+    },
+    {
+      "id": "mark",
+      "answer": 3,
+      "ref": "ACT 15:35-41"
+    }
+  ]
+}

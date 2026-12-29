@@ -1,0 +1,324 @@
+{
+  "meaning": {
+    "refs": [
+      "EST 2:7"
+    ]
+  },
+  "biography": [
+    {
+      "id": "orphan",
+      "refs": [
+        "EST 2:5-7"
+      ]
+    },
+    {
+      "id": "crown",
+      "refs": [
+        "EST 1:10-22",
+        "EST 2:1-18"
+      ]
+    },
+    {
+      "id": "plot",
+      "refs": [
+        "EST 2:19-23",
+        "EST 3:1-13"
+      ]
+    },
+    {
+      "id": "decision",
+      "refs": [
+        "EST 4:1-17"
+      ]
+    },
+    {
+      "id": "banquets",
+      "refs": [
+        "EST 5:1-14",
+        "EST 6:1-14",
+        "EST 7:1-10"
+      ]
+    },
+    {
+      "id": "purim",
+      "refs": [
+        "EST 8:1-12",
+        "EST 9:1-32"
+      ]
+    }
+  ],
+  "context": [
+    {
+      "id": "history",
+      "kind": "history",
+      "refs": [
+        "EST 1:1-2"
+      ]
+    },
+    {
+      "id": "god",
+      "kind": "interpretation",
+      "refs": [
+        "EST 4:14",
+        "EST 4:16"
+      ]
+    },
+    {
+      "id": "feast",
+      "kind": "tradition",
+      "refs": [
+        "EST 9:26-28"
+      ]
+    }
+  ],
+  "family": [
+    {
+      "id": "abihail",
+      "group": "parents",
+      "refs": [
+        "EST 2:7",
+        "EST 9:29"
+      ]
+    },
+    {
+      "id": "mordecai",
+      "group": "other",
+      "refs": [
+        "EST 2:7"
+      ]
+    },
+    {
+      "id": "ahasuerus",
+      "group": "spouses",
+      "refs": [
+        "EST 2:16-17"
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "id": "upbringing",
+      "refs": [
+        "EST 2:5-7"
+      ]
+    },
+    {
+      "id": "palace",
+      "refs": [
+        "EST 2:8-11"
+      ]
+    },
+    {
+      "id": "queen",
+      "key": true,
+      "refs": [
+        "EST 2:16-18"
+      ]
+    },
+    {
+      "id": "conspiracy",
+      "refs": [
+        "EST 2:21-23"
+      ]
+    },
+    {
+      "id": "decree",
+      "key": true,
+      "refs": [
+        "EST 3:7-13"
+      ]
+    },
+    {
+      "id": "fast",
+      "key": true,
+      "refs": [
+        "EST 4:13-17"
+      ]
+    },
+    {
+      "id": "sceptre",
+      "key": true,
+      "refs": [
+        "EST 5:1-5"
+      ]
+    },
+    {
+      "id": "sleepless",
+      "refs": [
+        "EST 6:1-11"
+      ]
+    },
+    {
+      "id": "unmask",
+      "key": true,
+      "refs": [
+        "EST 7:1-10"
+      ]
+    },
+    {
+      "id": "newdecree",
+      "refs": [
+        "EST 8:3-12"
+      ]
+    },
+    {
+      "id": "purim",
+      "refs": [
+        "EST 9:29-32"
+      ]
+    }
+  ],
+  "character": [
+    {
+      "id": "courage",
+      "kind": "scripture",
+      "refs": [
+        "EST 4:16",
+        "EST 5:1-2"
+      ]
+    },
+    {
+      "id": "teachable",
+      "kind": "scripture",
+      "refs": [
+        "EST 2:10",
+        "EST 2:15",
+        "EST 2:20"
+      ]
+    },
+    {
+      "id": "wisdom",
+      "kind": "interpretation",
+      "refs": [
+        "EST 5:4-8",
+        "EST 7:3-4"
+      ]
+    },
+    {
+      "id": "faith",
+      "kind": "interpretation",
+      "refs": [
+        "EST 4:16"
+      ]
+    }
+  ],
+  "lessons": [
+    {
+      "id": "hesitation",
+      "type": "trial",
+      "refs": [
+        "EST 4:11-14"
+      ]
+    },
+    {
+      "id": "position",
+      "type": "lesson",
+      "refs": [
+        "EST 4:14"
+      ]
+    },
+    {
+      "id": "together",
+      "type": "lesson",
+      "refs": [
+        "EST 4:16"
+      ]
+    },
+    {
+      "id": "violence",
+      "type": "lesson",
+      "refs": [
+        "EST 9:5-16"
+      ]
+    }
+  ],
+  "related": [
+    {
+      "id": "mordecai",
+      "refs": [
+        "EST 2:7"
+      ]
+    },
+    {
+      "id": "ahasuerus",
+      "refs": [
+        "EST 2:17"
+      ]
+    },
+    {
+      "id": "haman",
+      "refs": [
+        "EST 3:1-6"
+      ]
+    },
+    {
+      "id": "vashti",
+      "refs": [
+        "EST 1:9-19"
+      ]
+    }
+  ],
+  "passages": [
+    {
+      "id": "crowned",
+      "ref": "EST 2:1-18"
+    },
+    {
+      "id": "decree",
+      "ref": "EST 3:1-13"
+    },
+    {
+      "id": "time",
+      "ref": "EST 4"
+    },
+    {
+      "id": "banquet",
+      "ref": "EST 5"
+    },
+    {
+      "id": "haman",
+      "ref": "EST 7"
+    },
+    {
+      "id": "purim",
+      "ref": "EST 9:20-32"
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "answer": 1,
+      "ref": "EST 2:7"
+    },
+    {
+      "id": "q2",
+      "answer": 3,
+      "ref": "EST 2:7"
+    },
+    {
+      "id": "q3",
+      "answer": 0,
+      "ref": "EST 4:11"
+    },
+    {
+      "id": "q4",
+      "answer": 2,
+      "ref": "EST 4:16"
+    },
+    {
+      "id": "q5",
+      "answer": 1,
+      "ref": "EST 5:4"
+    },
+    {
+      "id": "q6",
+      "answer": 3,
+      "ref": "EST 6:1-2"
+    },
+    {
+      "id": "q7",
+      "answer": 0,
+      "ref": "EST 9:26"
+    }
+  ]
+}
