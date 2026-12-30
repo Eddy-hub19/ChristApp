@@ -53,6 +53,20 @@ export class AdminCommunityController {
   }
 
   @RequirePermission('chat.moderate')
+  @Get('channel-reports')
+  channelReports(@Query('page') page?: string) {
+    return this.service.channelReports(pageOf(page));
+  }
+
+  @RequirePermission('chat.moderate')
+  @Post('channel-reports/:id/resolve')
+  async resolveChannelReport(@Req() req: Request, @Param('id') id: string, @Body() body: { action?: unknown }) {
+    const res = await this.service.resolveChannelReport(actorOf(req), id, body?.action);
+    auditDetails(req, { action: body.action === 'delete' ? 'chat.delete' : 'chat.report_dismiss', targetType: res.targetType, targetId: res.targetId });
+    return { ok: true };
+  }
+
+  @RequirePermission('chat.moderate')
   @Get('chat/public')
   publicMessages(@Query('q') q?: string, @Query('page') page?: string) {
     return this.service.publicMessages(q?.trim() ?? '', pageOf(page));

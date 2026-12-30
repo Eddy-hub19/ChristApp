@@ -1,3 +1,4 @@
+import { ChannelsService } from 'src/channels/channels.service';
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { ChatGateway } from 'src/chat/chat.gateway';
 import { resolveGlobalRoomId } from 'src/config/global-room';
@@ -25,7 +26,41 @@ export class CommunityService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly chat: ChatGateway,
+    private readonly channels: ChannelsService,
   ) {}
+
+  async channelReports(page: number) {
+    const rows = await this.prisma.channelReport.findMany({
+      where: { status: 'open' },
+      include: { channel: { select: { username: true, title: true } } },
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * PAGE,
+      take: PAGE,
+    });
+    const posts = await this.prisma.channelPost.findMany({
+      where: { id: { in: rows.map((r) => r.postId).filter(Boolean) } },
+      select: { id: true, text: true },
+    });
+    const text = new Map(posts.map((p) => [p.id, p.text.slice(0, 300)]));
+    const people = await this.people(rows.map((r) => r.reporterId));
+    return rows.map((r) => ({ ...r, postText: text.get(r.postId) ?? '', reporter: people.get(r.reporterId) ?? null }));
+  }
+
+  /** `delete` удаляет то, на что жаловались (публикацию или канал), иначе жалоба отклоняется. */
+  async resolveChannelReport(actorId: string, id: string, action: unknown) {
+    const report = await this.prisma.channelReport.findUnique({ where: { id } });
+    if (!report) throw new NotFoundException('report_not_found');
+    const target = { targetType: report.postId ? 'channel_post' : 'channel', targetId: report.postId || report.channelId };
+    await this.prisma.channelReport.updateMany({
+      where: { channelId: report.channelId, postId: report.postId, status: 'open' },
+      data: { status: 'resolved', resolvedAt: new Date(), resolvedById: actorId },
+    });
+    if (action === 'delete') {
+      if (report.postId) await this.channels.purgePost(report.postId);
+      else await this.channels.purge(report.channelId);
+    }
+    return target;
+  }
 
   async report(reporterId: string, messageId: string) {
     const m = await this.prisma.message.findUnique({ where: { id: messageId }, select: { id: true, roomId: true, senderId: true, content: true, type: true } });

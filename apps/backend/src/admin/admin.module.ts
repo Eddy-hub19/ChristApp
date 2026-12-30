@@ -1,3 +1,4 @@
+import { ChannelsModule } from 'src/channels/channels.module';
 import { Module } from '@nestjs/common';
 import { AuthModule } from 'src/auth/auth.module';
 import { PrismaModule } from 'src/prisma/prisma.module';
@@ -51,6 +52,7 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     PushModule,
     WatchPartyModule,
     AnnouncementsModule,
+    ChannelsModule,
   ],
   controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomEconomyController, AdminErrorsController, ClientErrorsController, InfraController, AdminGamesController, AdminFlagsController, AppStatusController, AdminBroadcastsController, AdminCommunityController, MessageReportController, AdminContentController],
   providers: [
