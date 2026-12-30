@@ -33,11 +33,20 @@ export default function OnboardingGate() {
   const dismissedRef = useRef(false);
 
   useEffect(() => {
-    const sync = () => setAuthed(Boolean(getAuthToken()));
+    const sync = () => {
+      const signedIn = Boolean(getAuthToken());
+      setAuthed(signedIn);
+      if (!signedIn) {
+        dismissedRef.current = false;
+        setFlowOpen(false);
+        setWake(null);
+        qc.removeQueries({ queryKey: onboardingKey });
+      }
+    };
     sync();
     window.addEventListener(AUTH_CHANGED_EVENT, sync);
     return () => window.removeEventListener(AUTH_CHANGED_EVENT, sync);
-  }, []);
+  }, [qc]);
 
   const allowed = authed && isMainPath(pathname);
   const q = useQuery({ queryKey: onboardingKey, queryFn: fetchOnboarding, enabled: allowed, staleTime: Infinity, retry: false });
@@ -50,7 +59,12 @@ export default function OnboardingGate() {
 
   const send = useCallback(
     async (action: OnboardingAction) => {
+      const token = getAuthToken();
       const next = await sendOnboarding(action);
+      if (!getAuthToken() || token !== getAuthToken()) {
+        void qc.invalidateQueries({ queryKey: onboardingKey });
+        throw new Error("auth_changed");
+      }
       qc.setQueryData(onboardingKey, next);
       return next;
     },
@@ -60,7 +74,10 @@ export default function OnboardingGate() {
   // что показать: плашка/тур/предложение (один раз, пока не закрыто)
   useEffect(() => {
     if (!view || dismissedRef.current) return;
-    if (view.flags.showWelcome || view.flags.showTour || view.flags.showLegacyOffer) setFlowOpen(true);
+    if (view.flags.showWelcome || view.flags.showTour ||
+        ((view.flags.showUpdates || view.flags.showLegacyOffer) && view.config.updates?.length)) {
+      setFlowOpen(true);
+    }
   }, [view]);
 
   // «Пройти знакомство заново» из настроек
@@ -87,11 +104,10 @@ export default function OnboardingGate() {
     return () => window.removeEventListener(ONBOARDING_HINT_EVENT, onHint);
   }, []);
 
-  const offerOnly = Boolean(view && !view.flags.showWelcome && !view.flags.showTour && view.flags.showLegacyOffer);
   useEffect(() => {
-    setOnboardingBusy(allowed && (q.isLoading || (flowOpen && !offerOnly)));
+    setOnboardingBusy(allowed && (q.isLoading || flowOpen));
     return () => setOnboardingBusy(false);
-  }, [allowed, q.isLoading, flowOpen, offerOnly]);
+  }, [allowed, q.isLoading, flowOpen]);
 
   const closeFlow = useCallback(() => {
     dismissedRef.current = true;

@@ -3,6 +3,7 @@
 import { formatUnreadCount } from "@/lib/formatUnread";
 import {
   Fragment,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -35,6 +36,7 @@ import { getInitials } from "@/lib/utils";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import { formatLastSeenRelative } from "@/lib/chatLastSeenFormat";
 import type { ChatListLast } from "@/lib/chatListPreview";
+import { useSearchParams } from "next/navigation";
 import { chatsForTab, loadChatTab, saveChatTab, type ChatTab } from "@/lib/chatTabs";
 import ChatTabs from "@/components/ChatList/ChatTabs";
 import FrequentFeatures from "@/components/ChatList/FrequentFeatures";
@@ -161,6 +163,14 @@ const SHOW_CHAT_LIST_SEARCH = false;
 
 const NO_PEOPLE: ChatListItem[] = [];
 
+function ChannelTabLink({ select }: { select: (tab: ChatTab) => void }) {
+  const tab = useSearchParams().get("tab");
+  useEffect(() => {
+    select(tab === "channels" ? "channels" : loadChatTab());
+  }, [tab, select]);
+  return null;
+}
+
 const ChatList = ({
   items,
   frequentFeatures = [],
@@ -190,7 +200,7 @@ const ChatList = ({
   }, []);
   const [tab, setTab] = useState<ChatTab>("personal");
   // из хранилища читаем после монтирования, чтобы не ломать гидрацию
-  useEffect(() => setTab(loadChatTab()), []);
+
   const selectTab = useCallback((next: ChatTab) => {
     setTab(next);
     saveChatTab(next);
@@ -729,6 +739,9 @@ const ChatList = ({
           </div>
         ) : null}
 
+        <Suspense fallback={null}>
+          <ChannelTabLink select={setTab} />
+        </Suspense>
         <ChatTabs tab={tab} onSelect={selectTab} unread={unreadTabs} />
 
         {tab === "frequent" ? <FrequentFeatures ids={frequentFeatures} /> : null}

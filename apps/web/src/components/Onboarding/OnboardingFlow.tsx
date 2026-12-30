@@ -1,214 +1,198 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslations } from "next-intl";
-import { Check } from "lucide-react";
-import Mascot from "./Mascot";
-import { TOUR_STEPS, WELCOME_CHIPS } from "./onboardingData";
+import { useRouter } from "@/i18n/navigation";
+import { DESTINATIONS, TOUR_STEPS } from "./onboardingData";
 import { claimOnboardingReward, type OnboardingAction, type OnboardingView } from "./onboardingApi";
+import OnboardingVisual from "./OnboardingVisual";
+import type { OnboardingVisualProps } from "./OnboardingVisualProps";
 import styles from "./OnboardingFlow.module.scss";
 
 type Props = {
   view: OnboardingView;
-  /** Отправить действие на сервер (результат кладёт в кэш хозяин). */
-  send: (action: OnboardingAction) => Promise<unknown>;
+  send: (action: OnboardingAction) => Promise<OnboardingView>;
   onClose: () => void;
 };
 
-type Phase = "welcome" | "tour" | "win" | "offer";
-
-function initialPhase(view: OnboardingView): Phase {
-  if (view.flags.showWelcome) return "welcome";
-  if (view.flags.showTour) return "tour";
-  return "offer";
+function initialStep(view: OnboardingView) {
+  if (view.flags.showUpdates) return view.state.updateStep;
+  if (!view.state.welcomeDone) return 0;
+  // Позиции до v3 относились к другим разделам. Продолжаем с ближайшего аналога.
+  const previous = [2, 1, 4, 4, 5, 6];
+  return view.state.version < 3 ? previous[view.state.tourStep] ?? 1 : view.state.tourStep + 1;
 }
 
-/** Плашка «Вас приветствует Christ App», тур на весь экран, экран победы с наградой и мягкое предложение для существующих. */
 export default function OnboardingFlow({ view, send, onClose }: Props) {
   const t = useTranslations("onboarding");
-  const [phase, setPhase] = useState<Phase>(() => initialPhase(view));
-  const [step, setStep] = useState(() => Math.min(view.state.tourStep, TOUR_STEPS.length - 1));
-  const [reward, setReward] = useState<number | null>(null);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const primaryRef = useRef<HTMLButtonElement | null>(null);
-  const claimedRef = useRef(false);
-  const total = TOUR_STEPS.length;
+  const router = useRouter();
+  const [updates] = useState(() => (view.config.updates ?? []).flatMap((id) => TOUR_STEPS.filter((s) => s.id === id)));
+  const [mode, setMode] = useState<OnboardingVisualProps["mode"]>(() =>
+    view.flags.showLegacyOffer ? "offer" : view.flags.showUpdates ? "updates" : "full",
+  );
+  const [position, setPosition] = useState(() => initialStep(view));
+  const [direction, setDirection] = useState<OnboardingVisualProps["direction"]>("forward");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const pending = useRef(false);
+  const version = view.config.tutorialVersion;
+  const full = mode === "full";
+  const offer = mode === "offer";
+  const total = full ? TOUR_STEPS.length + 1 : updates.length;
+  const index = Math.min(position, total - 1);
+  const step = full ? TOUR_STEPS[index - 1] : updates[index];
+  const screen = step?.id ?? "welcome";
+  const last = index === total - 1;
+  const title = offer ? t("offer.title") : step ? t(`tour.steps.${step.id}.title`) : t("welcome.title");
+  const text = offer ? t("offer.text") : step ? t(`tour.steps.${step.id}.text`) : t("welcome.text");
 
-  const skip = useCallback(() => {
-    void send({ type: "skip" }).catch(() => undefined);
-    onClose();
-  }, [send, onClose]);
+  useEffect(() => {
+    const previous = document.activeElement;
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, []);
 
-  const startTour = () => {
-    void send({ type: "welcome_done" }).catch(() => undefined);
-    setStep(0);
-    setPhase("tour");
-  };
+  useEffect(() => {
+    if (busy) rootRef.current?.focus();
+    else primaryRef.current?.focus();
+  }, [busy, index, mode]);
 
-  const next = () => {
-    if (step + 1 >= total) {
-      void send({ type: "tour_done" }).catch(() => undefined);
-      setPhase("win");
-      return;
+  async function commit(action: OnboardingAction, after: (result: OnboardingView) => void) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const result = await send(action);
+      after(result);
+    } catch {
+      setFailed(true);
+    } finally {
+      pending.current = false;
+      setBusy(false);
     }
-    void send({ type: "tour_step", step: step + 1 }).catch(() => undefined);
-    setStep(step + 1);
-  };
+  }
 
-  // экран победы: награда выдаётся сервером ровно один раз, повторные вызовы безвредны
-  useEffect(() => {
-    if (phase !== "win" || claimedRef.current) return;
-    claimedRef.current = true;
-    if (view.config.rewardRubies <= 0 || view.state.rewardClaimed) return;
-    void claimOnboardingReward()
-      .then((r) => {
-        if (r.granted) setReward(r.amount);
-      })
-      .catch(() => undefined);
-  }, [phase, view.config.rewardRubies, view.state.rewardClaimed]);
-
-  const closeOffer = (accept: boolean) => {
-    if (accept) {
-      void send({ type: "legacy_offer_shown" }).catch(() => undefined);
-      void send({ type: "replay" }).then(() => {
-        setPhase("welcome");
-      }).catch(() => onClose());
-    } else {
-      // отказ от предложения = отказ от всех инструкций (сервер ставит флаг и считает предложение показанным)
-      void send({ type: "skip" }).catch(() => undefined);
-      onClose();
-    }
-  };
-
-  // фокус внутрь, ловушка Tab, Escape = пропустить (на победе и предложении - просто закрыть)
-  useEffect(() => {
-    primaryRef.current?.focus();
-  }, [phase, step]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        if (phase === "win") onClose();
-        else if (phase === "offer") closeOffer(false);
-        else skip();
+  function move(target: number) {
+    if (target < 0 || target >= total || offer) return;
+    const action = { type: full ? "position" : "update_position", step: target, version } as const;
+    void commit(action, (result) => {
+      if (full ? !result.flags.showTour && !result.flags.showWelcome : !result.flags.showUpdates) {
+        onClose();
         return;
       }
-      if (e.key !== "Tab") return;
-      const nodes = rootRef.current?.querySelectorAll<HTMLElement>("button:not([disabled])");
-      if (!nodes || nodes.length === 0) return;
-      const first = nodes[0];
-      const last = nodes[nodes.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase, skip, onClose]);
+      setDirection(target < index ? "back" : "forward");
+      setPosition(target);
+    });
+  }
 
-  if (phase === "offer") {
-    return (
-      <div className={styles.offer} role="dialog" aria-label={t("offer.cta")} ref={rootRef}>
-        <Mascot mood="wink" size={56} animate={false} />
-        <p className={styles.offerText}>{t("offer.text")}</p>
-        <div className={styles.offerActions}>
-          <button type="button" className={styles.offerCta} ref={primaryRef} onClick={() => closeOffer(true)}>
-            {t("offer.cta")}
-          </button>
-          <button type="button" className={styles.offerLater} onClick={() => closeOffer(false)}>
-            {t("offer.later")}
-          </button>
-        </div>
-      </div>
-    );
+  function finish(path?: string) {
+    void commit(full ? { type: "tour_done" } : { type: "updates_seen", version }, (result) => {
+      if (full && result.flags.rewardAvailable) void claimOnboardingReward().catch(() => undefined);
+      onClose();
+      if (path) router.push(path);
+    });
+  }
+
+  function next() {
+    if (offer) {
+      void commit({ type: "legacy_offer_shown" }, () => {
+        setMode("updates");
+        setPosition(0);
+      });
+    } else if (last) finish();
+    else move(index + 1);
+  }
+
+  function skip() {
+    void commit(full || offer ? { type: "skip" } : { type: "updates_seen", version }, onClose);
+  }
+
+  function open(path: string) {
+    if (pending.current || !step?.paths.some((route) => route === path)) return;
+    if (last) {
+      finish(path);
+      return;
+    }
+    onClose();
+    router.push(path);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.altKey || event.metaKey || event.ctrlKey || event.defaultPrevented) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      skip();
+    } else if (!offer && !event.repeat && event.key === "ArrowRight") {
+      event.preventDefault();
+      next();
+    } else if (!offer && event.key === "ArrowLeft") {
+      event.preventDefault();
+      move(index - 1);
+    } else if (event.key === "Tab") {
+      const nodes = event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex="0"]');
+      const first = nodes[0];
+      const end = nodes[nodes.length - 1];
+      if (!first || document.activeElement === event.currentTarget || (event.shiftKey ? document.activeElement === first : document.activeElement === end)) {
+        event.preventDefault();
+        (event.shiftKey ? end : first)?.focus();
+      }
+    }
   }
 
   return (
-    <div className={styles.root} role="dialog" aria-modal="true" aria-label={phase === "welcome" ? t("welcome.title") : t("tour.aria")} ref={rootRef}>
-      {phase === "welcome" ? (
-        <div className={styles.welcomeWrap}>
-          <div className={styles.welcomeCard}>
-            <Mascot mood="joy" size={132} />
-            <h1 className={styles.welcomeTitle}>{t("welcome.title")}</h1>
-            <p className={styles.welcomeText}>{t("welcome.text")}</p>
-            <ul className={styles.chips} aria-label={t("welcome.chipsAria")}>
-              {WELCOME_CHIPS.map((c) => (
-                <li key={c.id} className={styles.chip} style={{ ["--chip" as string]: c.color }}>
-                  <c.icon size={16} strokeWidth={2.4} aria-hidden />
-                  <span>{t(`welcome.chips.${c.id}`)}</span>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className={styles.primary} ref={primaryRef} onClick={startTour}>
-              {t("welcome.start")}
-            </button>
-            <button type="button" className={styles.ghost} onClick={skip}>
-              {t("welcome.skip")}
-            </button>
-          </div>
-        </div>
-      ) : null}
-
-      {phase === "tour" ? (
-        <div className={styles.tour}>
-          <div className={styles.topBar}>
-            <div className={styles.progress} role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={step + 1} aria-valuetext={t("tour.step", { current: step + 1, total })}>
-              {TOUR_STEPS.map((s, i) => (
-                <i key={s.id} className={i <= step ? styles.segOn : styles.seg} />
-              ))}
-            </div>
-            <button type="button" className={styles.skipTop} onClick={skip}>
-              {t("tour.skip")}
-            </button>
-          </div>
-          {(() => {
-            const s = TOUR_STEPS[step];
-            return (
-              <div className={styles.stepBody} key={s.id} style={{ ["--step" as string]: s.color }}>
-                <div className={styles.stepArt}>
-                  <Mascot mood={s.mood} size={150} />
-                  <span className={styles.stepBadge}>
-                    <s.icon size={30} strokeWidth={2.4} aria-hidden />
-                  </span>
-                </div>
-                <h2 className={styles.stepTitle}>{t(`tour.steps.${s.id}.title`)}</h2>
-                <p className={styles.stepText}>{t(`tour.steps.${s.id}.text`)}</p>
-              </div>
-            );
-          })()}
-          <div className={styles.bottom}>
-            <button type="button" className={styles.primary} ref={primaryRef} onClick={next}>
-              {t("tour.next")}
-            </button>
-          </div>
-          <p className={styles.sr} role="status" aria-live="polite">
-            {t("tour.step", { current: step + 1, total })}. {t(`tour.steps.${TOUR_STEPS[step].id}.title`)}
-          </p>
-        </div>
-      ) : null}
-
-      {phase === "win" ? (
-        <div className={styles.winWrap}>
-          <div className={styles.winCard}>
-            <Mascot mood="wow" size={140} />
-            <h2 className={styles.welcomeTitle}>{t("win.title")}</h2>
-            <p className={styles.welcomeText}>{t("win.text")}</p>
-            {reward !== null || (view.config.rewardRubies > 0 && !view.state.rewardClaimed) ? (
-              <p className={styles.reward} role="status" aria-live="polite">
-                <Check size={18} strokeWidth={3} aria-hidden /> {t("win.reward", { count: reward ?? view.config.rewardRubies })}
-              </p>
-            ) : null}
-            <button type="button" className={styles.primary} ref={primaryRef} onClick={onClose}>
-              {t("win.button")}
-            </button>
-          </div>
-        </div>
-      ) : null}
+    <div
+      className={styles.root}
+      ref={rootRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      aria-busy={busy}
+      onKeyDown={onKeyDown}
+      onTouchStart={(event) => {
+        const point = event.touches[0];
+        touch.current = event.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null;
+      }}
+      onTouchCancel={() => { touch.current = null; }}
+      onTouchEnd={(event) => {
+        const start = touch.current;
+        touch.current = null;
+        if (!start || offer || busy) return;
+        const point = event.changedTouches[0];
+        const dx = point.clientX - start.x;
+        if (Math.abs(dx) < 55 || Math.abs(dx) < 1.5 * Math.abs(point.clientY - start.y)) return;
+        if (dx < 0) next();
+        else move(index - 1);
+      }}
+    >
+      <OnboardingVisual
+        mode={mode}
+        screen={screen}
+        direction={direction}
+        current={index + 1}
+        total={total}
+        progressLabel={offer ? "" : t("tour.step", { current: index + 1, total })}
+        title={title}
+        text={text}
+        reward={full && last && !view.state.rewardClaimed && view.config.rewardRubies > 0
+          ? t("tour.reward", { count: view.config.rewardRubies }) : null}
+        error={failed ? t("tour.error") : null}
+        busy={busy}
+        primaryRef={primaryRef}
+        primaryLabel={offer ? t("offer.cta") : !step ? t("welcome.start") : last ? t("tour.finish") : t("tour.next")}
+        backLabel={!offer && index > 0 ? t("tour.back") : null}
+        skipLabel={offer ? t("offer.later") : !step ? t("welcome.skip") : t("tour.skip")}
+        destinations={offer ? [] : step?.paths.map((path) => ({ path, label: t(`tour.destinations.${DESTINATIONS[path]}`) })) ?? []}
+        onNext={next}
+        onBack={() => move(index - 1)}
+        onSkip={skip}
+        onOpen={open}
+      />
     </div>
   );
 }

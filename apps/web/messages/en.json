@@ -3398,17 +3398,9 @@
   "onboarding": {
     "welcome": {
       "title": "Welcome to Christ App",
-      "text": "Chat, read Scripture and play together with friends",
+      "text": "Read Scripture, chat and play together with friends.",
       "start": "Start the tour",
-      "skip": "Not now",
-      "chips": {
-        "chat": "Chats and messages",
-        "bible": "Bible and notes",
-        "flock": "Flock",
-        "games": "Games and quiz",
-        "media": "Cinema and radio"
-      },
-      "chipsAria": "What's inside"
+      "skip": "Not now"
     },
     "tour": {
       "next": "Next",
@@ -3416,42 +3408,52 @@
       "step": "Step {current} of {total}",
       "aria": "Christ App tour",
       "steps": {
-        "chat": {
-          "title": "Talk",
-          "text": "A chat for everyone and private messages. Stickers, photos, voice and your own chat backgrounds."
-        },
         "word": {
-          "title": "Read the Word",
-          "text": "The Bible with verse search. Save verses with notes, memorize them step by step, and keep personal notes in the “Corner”."
+          "title": "Read and study the Bible",
+          "text": "Compare translations, search for verses and explore commentaries. Save verses with notes and learn them by heart."
+        },
+        "chat": {
+          "title": "Chats and channels",
+          "text": "Join the community chat or send private messages. Start a public or private channel, share posts and organize audio into collections."
+        },
+        "kingdom": {
+          "title": "Sheep Kingdom",
+          "text": "Build a kingdom on your own or invite a friend. Gather resources, build towers and defend your castle."
         },
         "flock": {
-          "title": "Play Flock",
-          "text": "A shared arena: eat grass, grow and hide from wolves. The bigger the sheep, the higher in the top."
-        },
-        "rewards": {
-          "title": "Earn rewards",
-          "text": "Play and finish quests to earn rubies and emeralds. Spend them on skins and artifacts for your sheep."
+          "title": "Flock and other games",
+          "text": "Grow your sheep in the shared arena and watch out for wolves. Try the Bible quiz or solve puzzles with friends."
         },
         "fun": {
-          "title": "Relax together",
-          "text": "Mini-games, a quiz, cinema with friends and Christian radio."
+          "title": "Cinema and music",
+          "text": "Create a room to watch movies together. Tune in to Christ Radio and make your own playlists."
         },
-        "profile": {
-          "title": "Make it yours",
-          "text": "In your profile pick the language, theme and background. You can install the app on your screen and turn on notifications in settings."
+        "finish": {
+          "title": "Where would you like to start?",
+          "text": "Explore a section or personalize your language, theme and background in your profile. You can revisit this tour in profile settings."
         }
+      },
+      "back": "Back",
+      "finish": "Finish",
+      "error": "We couldn’t save your progress. Please try again.",
+      "reward": "Complete the tour to earn {count} rubies",
+      "destinations": {
+        "bible": "Bible",
+        "chat": "Chat",
+        "channels": "Channels",
+        "kingdom": "Sheep Kingdom",
+        "flock": "Flock",
+        "games": "All games",
+        "cinema": "Cinema",
+        "music": "Music",
+        "profile": "Profile"
       }
     },
-    "win": {
-      "title": "All set!",
-      "text": "Tour complete. Come on in, we're glad you're here.",
-      "reward": "Reward: {count} rubies",
-      "button": "Open the app"
-    },
     "offer": {
-      "text": "Want a quick look at what Christ App offers?",
+      "text": "Explore channels and Sheep Kingdom.",
       "cta": "See what's new",
-      "later": "Not now"
+      "later": "Not now",
+      "title": "What’s new in Christ App?"
     },
     "hint": {
       "next": "Next",

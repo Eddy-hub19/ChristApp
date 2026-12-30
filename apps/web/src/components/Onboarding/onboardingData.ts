@@ -1,25 +1,30 @@
-import type { LucideIcon } from "lucide-react";
-import { BookOpen, Film, Gamepad2, Gem, MessageCircle, Settings } from "lucide-react";
-import type { MascotMood } from "./Mascot";
+import type { OnboardingScreen } from "./OnboardingVisualProps";
 
-/** Экраны тура (по порядку). Число совпадает с ONBOARDING_CONFIG.tourSteps сервера (проверяет тест). Тексты: onboarding.tour.steps.<id>. */
-export const TOUR_STEPS: readonly { id: string; icon: LucideIcon; mood: MascotMood; color: string }[] = [
-  { id: "chat", icon: MessageCircle, mood: "joy", color: "#5ec2a1" },
-  { id: "word", icon: BookOpen, mood: "wink", color: "#e8b04a" },
-  { id: "flock", icon: Gamepad2, mood: "wow", color: "#7aa8f0" },
-  { id: "rewards", icon: Gem, mood: "joy", color: "#ef7f9a" },
-  { id: "fun", icon: Film, mood: "wink", color: "#b497f0" },
-  { id: "profile", icon: Settings, mood: "joy", color: "#7ccf8e" },
+type TourStep = {
+  id: Exclude<OnboardingScreen, "welcome">;
+  paths: readonly (keyof typeof DESTINATIONS)[];
+};
+
+export const TOUR_STEPS: readonly TourStep[] = [
+  { id: "word", paths: ["/bible"] },
+  { id: "chat", paths: ["/chat", "/chat?tab=channels"] },
+  { id: "kingdom", paths: ["/games/kingdom"] },
+  { id: "flock", paths: ["/games/flock", "/games"] },
+  { id: "fun", paths: ["/cinema", "/music"] },
+  { id: "finish", paths: ["/profile"] },
 ];
 
-/** Чипы плашки: каждый - реальный раздел приложения (вкладки Библия/Чат/Киношка/Профиль, страница игр, «Отара», радио). Подписи: onboarding.welcome.chips.<id>. */
-export const WELCOME_CHIPS: readonly { id: string; icon: LucideIcon; color: string }[] = [
-  { id: "chat", icon: MessageCircle, color: "#5ec2a1" },
-  { id: "bible", icon: BookOpen, color: "#e8b04a" },
-  { id: "flock", icon: Gamepad2, color: "#7aa8f0" },
-  { id: "games", icon: Gem, color: "#ef7f9a" },
-  { id: "media", icon: Film, color: "#b497f0" },
-];
+export const DESTINATIONS = {
+  "/bible": "bible",
+  "/chat": "chat",
+  "/chat?tab=channels": "channels",
+  "/games/kingdom": "kingdom",
+  "/games/flock": "flock",
+  "/games": "games",
+  "/cinema": "cinema",
+  "/music": "music",
+  "/profile": "profile",
+} as const;
 
 /** Карточки подсказок: `anchor` - значение data-onboard элемента на экране (нет элемента - карточка без подсветки). */
 export type HintStep = { anchor?: string };
