@@ -93,7 +93,7 @@ describe('Kingdom handcart', () => {
     Object.assign(cart, { x: 1810, y: 540 });
     room.setInput('a', Math.PI, 1);
     room.step(DT);
-    expect(cart.x).toBeLessThan(1800);
+    expect(cart.x).toBeLessThan(1810);
 
     Object.assign(cart, { x: 1130, y: 1550 });
     room.setInput('a', Math.PI / 2, 1);
@@ -101,9 +101,12 @@ describe('Kingdom handcart', () => {
     expect(cart.y).toBe(1550);
 
     Object.assign(cart, { x: 2000, y: 1530 });
-    room.setInput('a', Math.PI / 2, 1);
-    room.step(DT);
-    expect(cart.y).toBe(1530);
+    // с разгоном телеге нужно несколько тиков, чтобы доехать до преграды и встать
+    for (let i = 0; i < 100; i++) {
+      room.setInput('a', Math.PI / 2, 1);
+      room.step(DT);
+    }
+    expect(cart.y).toBeLessThan(1540);
   });
 
   it('moves cargo between the backpack and warehouse without overfilling either container, and saves the remainder', () => {
