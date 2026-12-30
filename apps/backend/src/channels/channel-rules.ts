@@ -76,7 +76,21 @@ export type ChannelDesign = {
   /** Второй цвет градиентного акцента; null - акцент однотонный. */
   accent2: string | null;
   imageAssetId: string | null;
+  /** Живые эффекты поверх фона канала (VIP владельца). */
+  effects: ChannelEffect[];
 };
+
+export const LIVE_EFFECTS = ['snow', 'stars', 'fireflies', 'fog', 'rain', 'aurora', 'leaves', 'petals', 'sparks', 'dust'] as const;
+export const MAX_CHANNEL_EFFECTS = 3;
+export type ChannelEffect = { id: (typeof LIVE_EFFECTS)[number]; intensity: number; speed: number; opacity: number };
+
+function parseEffects(raw: unknown): ChannelEffect[] {
+  const list = (Array.isArray(raw) ? raw : []) as Record<string, unknown>[];
+  return LIVE_EFFECTS.flatMap((id) => {
+    const v = list.find((e) => e?.id === id);
+    return v ? [{ id, intensity: clamp(v.intensity, 20, 100, 60), speed: clamp(v.speed, 50, 200, 100), opacity: clamp(v.opacity, 20, 100, 80) }] : [];
+  }).slice(0, MAX_CHANNEL_EFFECTS);
+}
 
 const clamp = (v: unknown, min: number, max: number, fallback: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
@@ -98,5 +112,6 @@ export function parseDesign(raw: unknown): ChannelDesign {
     cardOpacity: clamp(v.cardOpacity, 40, 100, 86),
     accent2: v.accent2 ? parseAccent(v.accent2) : null,
     imageAssetId: typeof v.imageAssetId === 'string' ? v.imageAssetId : null,
+    effects: parseEffects(v.effects),
   };
 }

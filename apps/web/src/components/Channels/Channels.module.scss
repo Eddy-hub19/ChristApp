@@ -1319,3 +1319,30 @@
   color: inherit;
   text-decoration: none;
 }
+
+/* --- живые эффекты канала (VIP) --- */
+.effectList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+/* предпросмотр: холст внутри плашки, под её карточкой */
+.preview {
+  position: relative;
+  isolation: isolate;
+}
+
+.previewEffects {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

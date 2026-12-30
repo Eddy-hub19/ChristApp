@@ -20,6 +20,7 @@ import {
   SLIDER_SIZES,
 } from './channel-rules';
 import { ChannelPollService } from './channel-poll';
+import { parseSong, searchable, SONG_LIMITS } from './channel-song';
 
 type Body = Record<string, unknown>;
 const PERSON = { id: true, username: true, nickname: true, avatarUrl: true } as const;
@@ -185,9 +186,10 @@ export class ChannelsService {
       ? await this.prisma.channelCard.findMany({ where: { channelId: channel.id }, orderBy: { position: 'asc' } })
       : [];
     const design = parseDesign(channel.design);
-    const [sections, collections] = await Promise.all([
+    const [sections, collections, songs] = await Promise.all([
       this.prisma.channelSection.findMany({ where: { channelId: channel.id }, orderBy: { position: 'asc' } }),
       this.prisma.channelCollection.count({ where: { channelId: channel.id } }),
+      this.prisma.channelSong.count({ where: { post: { channelId: channel.id } } }),
     ]);
     const assets = await this.assetMap([channel.avatarAssetId, channel.coverAssetId, design.imageAssetId, ...cards.flatMap((c) => [c.imageAssetId, c.audioAssetId])]);
     return {
@@ -202,9 +204,12 @@ export class ChannelsService {
       sliderAuto: channel.sliderAuto,
       commentsEnabled: channel.commentsEnabled,
       design: { ...design, imageUrl: this.url(assets, design.imageAssetId, userId) },
+      // эффекты сохраняются и после окончания VIP, но показываются только пока он у владельца есть
+      effectsActive: await this.isVip(channel.ownerId),
       // скрытые вкладки видят только владелец и администраторы
       sections: sections.filter((s) => s.visible || isStaff(member?.role)).map((s) => ({ id: s.id, title: s.title, visible: s.visible })),
       collections,
+      songs,
       subscribers: channel.subscribersCount,
       avatarUrl: this.url(assets, channel.avatarAssetId, userId),
       coverUrl: this.url(assets, channel.coverAssetId, userId),
@@ -227,6 +232,11 @@ export class ChannelsService {
     };
   }
 
+  private async isVip(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { isVip: true } });
+    return user?.isVip === true;
+  }
+
   async update(ref: string, userId: string, body: Body) {
     const { channel } = await this.requireRole(ref, userId, ['OWNER']);
     this.assertMayWrite(userId);
@@ -246,7 +256,10 @@ export class ChannelsService {
       // null - сброс к стандартному виду
       const next = parseDesign(body.design);
       if (next.imageAssetId) await this.ownAsset(channel.id, next.imageAssetId, 'image');
-      const previous = parseDesign(channel.design).imageAssetId;
+      const before = parseDesign(channel.design);
+      // без VIP эффекты можно только убрать
+      if (next.effects.length && !(await this.isVip(userId))) next.effects = before.effects;
+      const previous = before.imageAssetId;
       if (previous && previous !== next.imageAssetId) dropped.push(previous);
       data.design = next;
     }
@@ -450,6 +463,7 @@ export class ChannelsService {
         comments: p.commentsEnabled && commentsOf(p) ? p._count.comments : null,
         commentsEnabled: p.commentsEnabled,
         poll: locked || !p.poll ? null : this.polls.present(p.poll, userId, isStaff(member?.role)),
+        song: locked || !p.song ? null : presentSong(p.song),
         // не подписчику закрытая публикация не отдаётся вовсе: ни текста, ни ссылок
         text: locked ? '' : p.text,
         attachments: locked
@@ -489,7 +503,8 @@ export class ChannelsService {
     const text = parseText(body.text, 8000, 'text_invalid');
     const attachments = await this.parseAttachments(channel.id, body.attachments);
     const poll = this.polls.parse(body.poll);
-    if (!text && !attachments.length && !poll) throw new BadRequestException('post_empty');
+    const song = parseSong(body.song);
+    if (!text && !attachments.length && !poll && !song) throw new BadRequestException('post_empty');
     const sectionId = await this.ownSection(channel.id, body.sectionId);
     const access = parseAccess(body.access);
     await this.media.setProtected(assetIdsOf(attachments), !channel.isPublic || access === 'SUBSCRIBERS');
@@ -503,11 +518,12 @@ export class ChannelsService {
         commentsEnabled: body.commentsEnabled !== false,
         attachments: { create: attachments },
         ...(poll ? { poll: { create: poll } } : {}),
+        ...(song ? { song: { create: song } } : {}),
       },
     });
     await this.prisma.channel.update({ where: { id: channel.id }, data: { lastPostAt: post.createdAt } });
     await this.prisma.channelMember.updateMany({ where: { channelId: channel.id, userId }, data: { lastSeenAt: post.createdAt } });
-    void this.announce(channel, userId, text || attachments.find((a) => a.title)?.title || poll?.question || '', access);
+    void this.announce(channel, userId, song ? `🎵 ${song.title}` : text || attachments.find((a) => a.title)?.title || poll?.question || '', access);
     return { id: post.id };
   }
 
@@ -533,7 +549,7 @@ export class ChannelsService {
   }
 
   async postFor(postId: string, userId: string, roles: Role[]) {
-    const post = await this.prisma.channelPost.findUnique({ where: { id: postId }, include: { attachments: true, channel: true, poll: { include: { votes: { take: 1 } } } } });
+    const post = await this.prisma.channelPost.findUnique({ where: { id: postId }, include: { attachments: true, channel: true, song: { select: { postId: true } }, poll: { include: { votes: { take: 1 } } } } });
     if (!post) throw new NotFoundException('post_not_found');
     await this.requireRole(post.channelId, userId, roles);
     return post;
@@ -547,7 +563,9 @@ export class ChannelsService {
     const attachments = body.attachments === undefined ? null : await this.parseAttachments(post.channelId, body.attachments);
     const poll = body.poll === undefined ? undefined : this.polls.parse(body.poll);
     const keepsPoll = poll === undefined ? Boolean(post.poll) : Boolean(poll);
-    if (!text && !(attachments ?? post.attachments).length && !keepsPoll) throw new BadRequestException('post_empty');
+    const song = body.song === undefined ? undefined : parseSong(body.song);
+    const keepsSong = song === undefined ? Boolean(post.song) : Boolean(song);
+    if (!text && !(attachments ?? post.attachments).length && !keepsPoll && !keepsSong) throw new BadRequestException('post_empty');
     const sectionId = body.sectionId === undefined ? post.sectionId : await this.ownSection(post.channelId, body.sectionId);
     await this.media.setProtected(assetIdsOf(attachments ?? post.attachments), !post.channel.isPublic || access === 'SUBSCRIBERS');
     await this.prisma.channelPost.update({
@@ -561,6 +579,8 @@ export class ChannelsService {
         ...(attachments ? { attachments: { deleteMany: {}, create: attachments } } : {}),
       },
     });
+    if (song) await this.prisma.channelSong.upsert({ where: { postId }, create: { postId, ...song }, update: song });
+    else if (song === null) await this.prisma.channelSong.deleteMany({ where: { postId } });
     if (poll !== undefined) await this.polls.replace(post.id, post.poll, poll);
     if (attachments) {
       const kept = new Set(assetIdsOf(attachments));
@@ -643,6 +663,49 @@ export class ChannelsService {
     return { ok: true };
   }
 
+  // ─── песенник ───
+
+  /** Песни канала без текстов: поиск по названию, исполнителю и словам. Закрытые видят только подписчики. */
+  async songs(ref: string, userId: string, query?: unknown, sort?: unknown, invite?: string) {
+    const { channel, member } = await this.visible(ref, userId, invite);
+    const q = typeof query === 'string' ? searchable(query).slice(0, 80) : '';
+    const rows = await this.prisma.channelSong.findMany({
+      where: {
+        post: { channelId: channel.id, ...(member ? {} : { access: 'PUBLIC' }) },
+        ...(q ? { searchText: { contains: q } } : {}),
+      },
+      select: {
+        postId: true,
+        title: true,
+        artist: true,
+        album: true,
+        songKey: true,
+        bpm: true,
+        post: {
+          select: {
+            attachments: { orderBy: { position: 'asc' } },
+            saves: { where: { userId } },
+            collected: { select: { collection: { select: { title: true } } } },
+          },
+        },
+      },
+      orderBy: sort === 'title' ? { title: 'asc' } : sort === 'artist' ? [{ artist: 'asc' }, { title: 'asc' }] : { post: { createdAt: 'desc' } },
+      take: SONG_LIMITS.songsPerList,
+    });
+    const assets = await this.assetMap(rows.flatMap((r) => r.post.attachments.flatMap((a) => [a.assetId, a.coverAssetId])));
+    return rows.map(({ post, ...song }) => {
+      const audio = post.attachments.find((a) => a.type === 'audio');
+      const image = post.attachments.find((a) => a.type === 'image');
+      return {
+        ...song,
+        saved: post.saves.length > 0,
+        collections: [...new Set(post.collected.map((c) => c.collection.title))],
+        coverUrl: this.url(assets, image?.assetId ?? audio?.coverAssetId, userId),
+        audio: audio ? { assetId: audio.assetId, url: this.url(assets, audio.assetId, userId), durationSec: assets.get(audio.assetId)?.durationSec ?? 0 } : null,
+      };
+    });
+  }
+
   // ─── слайдер ───
 
   async saveCards(ref: string, userId: string, raw: unknown) {
@@ -716,9 +779,14 @@ export const postInclude = (userId: string) => ({
   reactions: true,
   poll: { include: { votes: true } },
   saves: { where: { userId } },
+  song: true,
   _count: { select: { comments: true } },
 });
 export type PostRow = Prisma.ChannelPostGetPayload<{ include: ReturnType<typeof postInclude> }>;
+
+function presentSong({ postId: _postId, searchText: _searchText, ...song }: NonNullable<PostRow['song']>) {
+  return song;
+}
 
 function newToken() {
   return randomBytes(18).toString('base64url');

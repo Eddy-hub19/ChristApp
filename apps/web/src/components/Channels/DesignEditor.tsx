@@ -3,6 +3,8 @@ import { useTranslations } from "next-intl";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, RotateCcw, X } from "lucide-react";
 import Sheet from "@/components/Cinema/Sheet";
+import { LiveEffectsStage } from "@/components/LiveEffects/LiveEffectsStage";
+import { DEFAULT_EFFECT, LIVE_EFFECTS, useIsVip, type ActiveEffect, type LiveEffectId } from "@/lib/liveEffects";
 import { channelKeys, channelsFetch, type Channel, type ChannelDesign } from "@/lib/channels/api";
 import { backdropOf, channelVars, DEFAULT_ACCENT, DEFAULT_DESIGN } from "@/lib/channels/design";
 import { useChannelError } from "@/lib/channels/hooks";
@@ -11,10 +13,13 @@ import s from "./Channels.module.scss";
 
 const TYPES = ["default", "image", "color", "gradient"] as const;
 const START_COLORS = ["#1d2b64", "#f8cdda"];
+const MAX_EFFECTS = 3;
 
 /** Раздел «Оформление»: фон, карточки и акцент канала с предпросмотром. */
 export default function DesignEditor({ channel, onClose }: { channel: Channel; onClose: () => void }) {
   const t = useTranslations("channels");
+  const tFx = useTranslations("liveEffects");
+  const vip = useIsVip();
   const errorText = useChannelError();
   const queryClient = useQueryClient();
   const [design, setDesign] = useState<ChannelDesign>(channel.design);
@@ -26,6 +31,15 @@ export default function DesignEditor({ channel, onClose }: { channel: Channel; o
     patch({ background, colors: design.colors.length >= needed ? design.colors : [...design.colors, ...START_COLORS].slice(0, needed) });
   };
 
+  const effects = design.effects ?? [];
+  const toggleEffect = (id: LiveEffectId) =>
+    patch({
+      effects: effects.some((e) => e.id === id)
+        ? effects.filter((e) => e.id !== id)
+        : [...effects, { id, intensity: DEFAULT_EFFECT.intensity, speed: DEFAULT_EFFECT.speed, opacity: DEFAULT_EFFECT.opacity }],
+    });
+  const tune = (id: LiveEffectId, data: Partial<ActiveEffect>) => patch({ effects: effects.map((e) => (e.id === id ? { ...e, ...data } : e)) });
+
   const save = useMutation({
     // ссылка на картинку только для предпросмотра: сервер хранит id файла
     mutationFn: () => channelsFetch(`/${channel.id}`, "PATCH", { accent, design: { ...design, imageUrl: undefined } }),
@@ -36,7 +50,7 @@ export default function DesignEditor({ channel, onClose }: { channel: Channel; o
   });
 
   const slider = (label: string, value: number, min: number, max: number, unit: string, onChange: (v: number) => void) => (
-    <label className={s.field}>
+    <label key={label} className={s.field}>
       <span>
         {label}: {value}
         {unit}
@@ -60,6 +74,7 @@ export default function DesignEditor({ channel, onClose }: { channel: Channel; o
     >
       <div className={s.form} style={channelVars(accent, design)}>
         <div className={s.preview} style={backdropOf(design)} aria-label={t("preview")}>
+          {vip && effects.length ? <LiveEffectsStage effects={effects} scope="screen" className={s.previewEffects} /> : null}
           <div className={s.previewCard}>
             <strong>{channel.title}</strong>
             <small>{t("previewText")}</small>
@@ -110,6 +125,32 @@ export default function DesignEditor({ channel, onClose }: { channel: Channel; o
           </>
         ) : null}
         {slider(t("cardOpacity"), design.cardOpacity, 40, 100, "%", (cardOpacity) => patch({ cardOpacity }))}
+
+        <div className={s.field}>
+          <span>{t("liveEffects")}</span>
+          <p className={s.hint}>{t(vip ? "liveEffectsHint" : "liveEffectsVip")}</p>
+          <div className={s.effectList}>
+            {LIVE_EFFECTS.map((id) => {
+              const on = effects.some((e) => e.id === id);
+              return (
+                // без VIP эффект можно только выключить
+                <button key={id} type="button" className={s.chip} aria-pressed={on} disabled={!on && (!vip || effects.length >= MAX_EFFECTS)} onClick={() => toggleEffect(id)}>
+                  {tFx(`items.${id}`)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {vip
+          ? effects.map((e) => (
+              <fieldset key={e.id} className={s.cardEdit}>
+                <strong>{tFx(`items.${e.id}`)}</strong>
+                {slider(tFx("intensity"), e.intensity, 20, 100, "%", (intensity) => tune(e.id, { intensity }))}
+                {slider(tFx("speed"), e.speed, 50, 200, "%", (speed) => tune(e.id, { speed }))}
+                {slider(tFx("opacity"), e.opacity, 20, 100, "%", (opacity) => tune(e.id, { opacity }))}
+              </fieldset>
+            ))
+          : null}
 
         <div className={s.field}>
           <span>{t("accent")}</span>

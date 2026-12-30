@@ -162,6 +162,11 @@ export class ChannelsController {
     return this.extras.tracks(ref, me(req));
   }
 
+  @Get(':ref/songs')
+  songs(@Req() req: Request, @Param('ref') ref: string, @Query('q') q?: string, @Query('sort') sort?: string, @Query('invite') invite?: string) {
+    return this.channels.songs(ref, me(req), q, sort, invite);
+  }
+
   @Get(':ref/collections')
   collections(@Req() req: Request, @Param('ref') ref: string, @Query('invite') invite?: string) {
     return this.extras.collections(ref, me(req), invite);

@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Eye, Flag, Lock, MessageCircle, Music, Pause, Pencil, Pin, PinOff, Play, SmilePlus, Trash2, Users } from "lucide-react";
 import { channelKeys, channelsFetch, mediaUrl, REACTIONS, type Attachment, type ChannelPost } from "@/lib/channels/api";
 import { useChannelAudio } from "@/lib/channels/hooks";
+import SongCard from "@/components/Songs/SongCard";
 import Comments from "./Comments";
 import ChannelShare from "./ChannelShare";
 import PollBlock from "./Poll";
@@ -68,6 +69,12 @@ export default function PostCard({ post, channelTitle, username, channelId, memb
   const tracks = post.attachments.filter((a) => a.type === "audio");
   const trackOf = (a: Attachment) => ({ id: a.assetId, audioUrl: mediaUrl(a.url)!, title: a.title || channelTitle, artist: a.artist || channelTitle, cover: mediaUrl(a.coverUrl), roomId: `channel:${channelId}` });
 
+  // у песни первое фото - обложка, первая запись - её плеер; остальное показывается как обычно
+  const song = post.song;
+  const songCover = song ? (images[0]?.url ?? tracks[0]?.coverUrl) : null;
+  const gallery = song ? images.slice(1) : images;
+  const extraTracks = song ? tracks.slice(1) : tracks;
+
   return (
     <article ref={ref} className={s.post} id={`post-${post.id}`}>
       <header className={s.postHead}>
@@ -101,9 +108,12 @@ export default function PostCard({ post, channelTitle, username, channelId, memb
         </p>
       ) : (
         <>
-          {images.length ? (
-            <div className={s.gallery} data-count={Math.min(images.length, 4)}>
-              {images.map((a) => (
+          {song ? (
+            <SongCard song={song} cover={mediaUrl(songCover)} track={tracks[0]?.url ? trackOf(tracks[0]) : undefined} length={tracks[0]?.durationSec} />
+          ) : null}
+          {gallery.length ? (
+            <div className={s.gallery} data-count={Math.min(gallery.length, 4)}>
+              {gallery.map((a) => (
                 <a key={a.assetId} href={mediaUrl(a.url)} target="_blank" rel="noreferrer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={mediaUrl(a.url)} alt="" loading="lazy" />
@@ -111,7 +121,7 @@ export default function PostCard({ post, channelTitle, username, channelId, memb
               ))}
             </div>
           ) : null}
-          {tracks.map((a) => {
+          {extraTracks.map((a) => {
             const playing = audio.isPlaying(a.assetId);
             return (
               <div key={a.assetId} className={s.track}>
