@@ -1321,19 +1321,4 @@ html[data-theme="dark"] .profile {
   .userInfo .username { font-size: 26px; line-height: 1.15; }
   .userInfo .userHandle { font-size: 15px; }
   .userInfo .userBio { font-size: 15px; }
-
-  .onlinePill {
-    align-self: flex-start;
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    margin: 0;
-    padding: 6px 16px;
-    border: 1px solid var(--line-soft);
-    border-radius: 999px;
-    background: var(--surface-elevated);
-    font-size: 14px;
-
-    i { width: 10px; height: 10px; border-radius: 50%; background: #41d67a; }
-  }
 }

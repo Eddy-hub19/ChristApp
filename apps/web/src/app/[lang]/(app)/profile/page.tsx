@@ -682,11 +682,6 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      <p className={styles.onlinePill}>
-        <i aria-hidden />
-        {t("online")}
-      </p>
-
       {showProfileEdit ? (
         <div className={styles.profileEdit} id="profile-edit">
           <label className={styles.profileLabel}>
