@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type TouchEvent } from "react";
+import { trackFeature } from "@/lib/features";
+import { useEffect, useState, type TouchEvent } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
@@ -24,6 +25,9 @@ export default function BibleGames({ user }: { user: Player }) {
   const t = useTranslations("games");
   const [game, setGame] = useState<Game | null>(null);
   const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (game) trackFeature(game === "pairs" ? "quiz" : game);
+  }, [game]);
   const close = () => setGame(null);
   const fail = () => {
     setGame(null);

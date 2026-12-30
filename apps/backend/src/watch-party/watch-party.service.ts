@@ -1,3 +1,4 @@
+import { sharedActivity } from 'src/activity/shared-activity.registry';
 import {
   BadRequestException,
   ForbiddenException,
@@ -163,6 +164,10 @@ export class WatchPartyService implements OnModuleDestroy {
 
   attachServer(server: Server) {
     this.server = server;
+    sharedActivity.register('watch', () =>
+      // в зал можно попасть и по общей ссылке, и из публичного списка: считаем только знакомых
+      [...this.presence.values()].map((users) => ({ users: [...users.keys()], open: true })),
+    );
   }
 
   onModuleDestroy() {
@@ -421,6 +426,12 @@ export class WatchPartyService implements OnModuleDestroy {
     });
     if (!updated.count) {
       await this.requireJoinedMember(roomId, userId);
+    } else {
+      const member = await this.prisma.watchRoomMember.findUnique({
+        where: { roomId_userId: { roomId, userId } },
+        select: { invitedById: true },
+      });
+      if (member?.invitedById) sharedActivity.invite(member.invitedById, userId);
     }
     void this.broadcastMembers(roomId);
     return { roomId };

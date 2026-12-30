@@ -34,7 +34,7 @@ import { useUserActivities } from "@/hooks/useUserActivities";
 import { userActivityKey } from "@/lib/userActivity";
 import { chatMessagePreview } from "@/lib/chatMessagePreview";
 import { chatListPreview } from "@/lib/chatListPreview";
-import { FREQUENT_REFRESH_MS, FREQUENT_STALE_MS, fetchFrequentRoomIds, frequentChatsQueryKey } from "@/lib/frequentChats";
+import { FREQUENT_REFRESH_MS, FREQUENT_STALE_MS, fetchFrequent, frequentQueryKey } from "@/lib/frequentChats";
 import { onIncomingMessage } from "@/lib/chatIncomingSound";
 import {
   normalizeNotificationBody,
@@ -1281,7 +1281,7 @@ export default function ChatListScreen() {
 
       // мои сообщения меняют рейтинг «Частых»
       if (isOwnMessage) {
-        const queryKey = frequentChatsQueryKey(user?.id);
+        const queryKey = frequentQueryKey(user?.id);
         const at = queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
         if (Date.now() - at > FREQUENT_REFRESH_MS) void queryClient.invalidateQueries({ queryKey });
       }
@@ -1581,24 +1581,6 @@ export default function ChatListScreen() {
     [queryClient, resolveRoomIdForListItem],
   );
 
-  // один запрос на все переключения вкладок
-  const frequentQuery = useQuery({
-    queryKey: frequentChatsQueryKey(user?.id),
-    queryFn: fetchFrequentRoomIds,
-    enabled: Boolean(user?.id),
-    staleTime: FREQUENT_STALE_MS,
-  });
-  const frequentIds = useMemo(
-    () =>
-      (frequentQuery.data ?? []).flatMap(
-        (roomId) =>
-          // eslint-disable-next-line react-hooks/refs -- мапа заполняется вместе с `rooms`
-          roomIdToDirectUserIdRef.current.get(canonicalChatUuidKey(roomId)) ?? [],
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `rooms` меняется вместе с мапой
-    [frequentQuery.data, rooms],
-  );
-
   const chatItems = useMemo(() => {
     const base =
       rooms.length > 0
@@ -1688,10 +1670,40 @@ export default function ChatListScreen() {
 
   const isChatListLoading = loading || !hasReceivedMyRooms;
 
+  // один запрос на все переключения вкладок; каждый раз при возвращении в мессенджер - не чаще раза в 5 минут
+  const frequentQuery = useQuery({
+    queryKey: frequentQueryKey(user?.id),
+    queryFn: fetchFrequent,
+    enabled: Boolean(user?.id),
+    staleTime: FREQUENT_STALE_MS,
+  });
+  const frequentPeople = useMemo<ChatListItem[]>(() => {
+    const byId = new Map(chatItems.map((item) => [item.id, item]));
+    return (frequentQuery.data?.people ?? []).map((person) => {
+      const id = canonicalChatUuidKey(person.id);
+      const existing = byId.get(id) ?? byId.get(person.id);
+      if (existing) return existing;
+      // с этим человеком ещё не переписывались: строка открывает новый чат
+      const title = person.nickname ?? person.username;
+      return {
+        ...createDirectRoomItem({ userId: id, title, avatarUrl: person.avatarUrl, isOnline: false }),
+        onOpen: () => {
+          if (!socket?.connected) {
+            window.alert(chatI18nRef.current.socketDisconnectedShort);
+            return;
+          }
+          router.push(`/chat/${id}`);
+          socket.emit("openDirectRoom", { targetUserId: person.id });
+        },
+      };
+    });
+  }, [chatItems, frequentQuery.data, router, socket]);
+
   return (
     <ChatList
       items={chatItems}
-      frequentIds={frequentIds}
+      frequentFeatures={frequentQuery.data?.features}
+      frequentPeople={frequentPeople}
       onCreateChat={handleCreateChat}
       chatCandidates={chatCreateCandidates}
       onCandidateSearch={setCandidateSearch}

@@ -1,3 +1,4 @@
+import { sharedActivity } from 'src/activity/shared-activity.registry';
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -248,6 +249,7 @@ export class FlockGateway
 
   afterInit(ns: Namespace) {
     this.ns = ns;
+    sharedActivity.register('flock', () => this.manager.sharedGroups());
     // Стиснення кадрів (permessage-deflate) їсть CPU на кожен пакет стану, а виграє копійки (пакет ~70 Б).
     // За замовчуванням воно вимкнене; якщо хтось увімкне його в налаштуваннях сервера - скажемо про це в лог.
     const engineOpts = (

@@ -37,6 +37,7 @@ import { formatLastSeenRelative } from "@/lib/chatLastSeenFormat";
 import type { ChatListLast } from "@/lib/chatListPreview";
 import { chatsForTab, loadChatTab, saveChatTab, type ChatTab } from "@/lib/chatTabs";
 import ChatTabs from "@/components/ChatList/ChatTabs";
+import FrequentFeatures from "@/components/ChatList/FrequentFeatures";
 
 /** Компактные галочки: одна - отправлено, две - прочитано (цвет акцента). */
 function ReadTicks({ status, label }: { status: "sent" | "read"; label: string }) {
@@ -67,6 +68,8 @@ export type ChatListItem = {
   preview?: string;
   /** Последнее сообщение: из него строится `preview` на текущем языке. */
   last?: ChatListLast;
+  /** Строка без переписки: чат открывается этим вызовом, а не переходом по ссылке. */
+  onOpen?: () => void;
   /** Каналы идут на свою вкладку; всё остальное - «Личные». */
   kind?: "channel";
   timeLabel?: string;
@@ -101,8 +104,9 @@ export type ChatCreateCandidate = {
 
 type ChatListProps = {
   items: ChatListItem[];
-  /** Id строк для вкладки «Частые», по убыванию активности. */
-  frequentIds?: string[];
+  /** Вкладка «Частые»: функции приложения и люди по убыванию активности. */
+  frequentFeatures?: string[];
+  frequentPeople?: ChatListItem[];
   onCreateChat?: (targetUserId: string) => void;
   chatCandidates?: ChatCreateCandidate[];
   /** Строка поиска в выборе собеседника: экран ищет людей на сервере (в каталоге только первая страница). */
@@ -153,9 +157,12 @@ async function fetchPromoCards(): Promise<PromoCardsConfig> {
 
 const SHOW_CHAT_LIST_SEARCH = false;
 
+const NO_PEOPLE: ChatListItem[] = [];
+
 const ChatList = ({
   items,
-  frequentIds = [],
+  frequentFeatures = [],
+  frequentPeople = NO_PEOPLE,
   onCreateChat,
   chatCandidates = [],
   onCandidateSearch,
@@ -186,9 +193,9 @@ const ChatList = ({
     setTab(next);
     saveChatTab(next);
   }, []);
-  const list = useMemo(() => chatsForTab(items, tab, frequentIds), [items, tab, frequentIds]);
+  const list = useMemo(() => chatsForTab(items, tab, frequentPeople), [items, tab, frequentPeople]);
   const unreadTabs = useMemo(
-    () => (["personal", "channels"] as const).filter((id) => chatsForTab(items, id, []).some((chat) => Boolean(chat.unread))),
+    () => (["personal", "channels"] as const).filter((id) => chatsForTab(items, id, NO_PEOPLE).some((chat) => Boolean(chat.unread))),
     [items],
   );
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -718,6 +725,8 @@ const ChatList = ({
 
         <ChatTabs tab={tab} onSelect={selectTab} unread={unreadTabs} />
 
+        {tab === "frequent" ? <FrequentFeatures ids={frequentFeatures} /> : null}
+
         <ul key={tab} id="chat-tab-panel" role="tabpanel" aria-labelledby={`chat-tab-${tab}`} className={styles.chatList}>
           {isLoading
             ? Array.from({ length: 6 }, (_, index) => (
@@ -912,6 +921,11 @@ const ChatList = ({
                           onFocus={() => onPrefetchChat?.(chat.id)}
                           onTouchStart={() => onPrefetchChat?.(chat.id)}
                           onClickCapture={closeSwipeOnMainTap}
+                          onClick={(event) => {
+                            if (!chat.onOpen) return;
+                            event.preventDefault();
+                            chat.onOpen();
+                          }}
                         >
                           {mainInner}
                         </Link>

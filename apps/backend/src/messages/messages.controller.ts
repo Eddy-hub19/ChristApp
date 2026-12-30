@@ -56,17 +56,6 @@ export class MessagesController {
   ) {}
 
   @UseGuards(JwtAuthGuard)
-  @Get('frequent-chats')
-  async getFrequentChats(@Req() req: AuthenticatedRequest) {
-    if (!req.user?.id) {
-      throw new UnauthorizedException();
-    }
-    return {
-      roomIds: await this.messagesService.getFrequentRoomIds(req.user.id),
-    };
-  }
-
-  @UseGuards(JwtAuthGuard)
   @Get()
   getGlobalMessages(
     @Req() req: AuthenticatedRequest,

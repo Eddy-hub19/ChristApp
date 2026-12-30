@@ -22,9 +22,8 @@ export function saveChatTab(tab: ChatTab) {
   }
 }
 
-/** Строки вкладки без повторов. «Частые» идут в порядке рейтинга, остальные - как в общем списке. */
-export function chatsForTab(items: ChatListItem[], tab: ChatTab, frequentIds: readonly string[]): ChatListItem[] {
-  const byId = new Map(items.map((item) => [item.id, item]));
-  if (tab === "frequent") return [...new Set(frequentIds)].flatMap((id) => byId.get(id) ?? []);
-  return [...byId.values()].filter((item) => (item.kind === "channel") === (tab === "channels"));
+/** Строки вкладки без повторов. «Частые» - уже готовый список людей по убыванию активности. */
+export function chatsForTab(items: ChatListItem[], tab: ChatTab, frequent: ChatListItem[]): ChatListItem[] {
+  const list = tab === "frequent" ? frequent : items.filter((item) => (item.kind === "channel") === (tab === "channels"));
+  return [...new Map(list.map((item) => [item.id, item])).values()];
 }

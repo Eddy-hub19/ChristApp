@@ -5,7 +5,6 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { PUBLIC_USER_SELECT } from 'src/common/public-user';
 import { resolveGlobalRoomId } from 'src/config/global-room';
 import { userMayAccessRoomByTitle } from 'src/chat/room-access.util';
-import { ChatDay, FREQUENT, rankFrequentChats } from './frequent-chats';
 import {
   canUserPostToRoom,
   canUserReadRoom,
@@ -888,37 +887,6 @@ export class MessagesService {
     }
 
     return totals;
-  }
-
-  /** Комнаты для вкладки «Частые»: личные и групповые, доступные пользователю; общий чат и «Уголок» не в счёт. */
-  async getFrequentRoomIds(userId: string): Promise<string[]> {
-    const memberRows = await this.prisma.roomMember.findMany({
-      where: { userId },
-      select: { roomId: true, room: { select: { title: true } } },
-    });
-    const roomIds = memberRows
-      .filter(
-        (row) =>
-          row.roomId !== this.GLOBAL_ROOM &&
-          !row.room.title.startsWith('share-with-jesus:') &&
-          userMayAccessRoomByTitle(userId, row.room.title),
-      )
-      .map((row) => row.roomId);
-    if (!roomIds.length) return [];
-
-    const rows = await this.prisma.$queryRaw<ChatDay[]>`
-      SELECT
-        m."roomId"::text AS "roomId",
-        FLOOR(EXTRACT(EPOCH FROM (NOW() - m."createdAt")) / 86400)::int AS "ageDays",
-        COUNT(*) FILTER (WHERE m."senderId" = ${userId})::int AS "mine",
-        COUNT(*) FILTER (WHERE m."senderId" <> ${userId})::int AS "theirs"
-      FROM "Message" m
-      WHERE m."roomId" IN (${Prisma.join(roomIds.map((id) => Prisma.sql`${id}::uuid`))})
-        AND m."type" <> 'SYSTEM'::"MessageType"
-        AND m."createdAt" > NOW() - ${FREQUENT.windowDays}::int * INTERVAL '1 day'
-      GROUP BY 1, 2
-    `;
-    return rankFrequentChats(rows);
   }
 
   async getUnreadSummary(userId: string): Promise<UnreadSummaryResult> {

@@ -1020,6 +1020,23 @@
     "rewardRubies": "+{n} ruby(ies) for gems"
   },
   "chat": {
+    "features": {
+      "aria": "Frequent features",
+      "bible": "Bible",
+      "people": "People",
+      "memorize": "Memorize",
+      "wheel": "Wheel",
+      "kingdom": "Kingdom",
+      "flock": "Flock",
+      "cinema": "Cinema",
+      "movies": "Movies",
+      "music": "Music",
+      "bethlehem": "Bethlehem",
+      "quiz": "Quiz",
+      "puzzle": "Puzzles",
+      "guess": "Guess",
+      "doodle": "Jumper"
+    },
     "tabs": {
       "aria": "Chat sections",
       "personal": "Personal",
@@ -1028,7 +1045,7 @@
       "empty": {
         "personal": "No personal chats yet",
         "channels": "You are not subscribed to any channel yet",
-        "frequent": "The people you talk to most will appear here"
+        "frequent": "People you chat and play with the most will appear here"
       }
     },
     "peerFallback": "Chat partner",

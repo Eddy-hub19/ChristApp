@@ -2432,6 +2432,14 @@ export class FlockManager {
     return this.arenas.size > 0;
   }
 
+  /** Кто сейчас на одной арене (для «Частых»). */
+  sharedGroups(): { users: string[]; open: boolean }[] {
+    return [...this.arenas.values()].map((a) => ({
+      users: [...a.sessions.values()].filter((s) => s.connKey).map((s) => s.userId),
+      open: true,
+    }));
+  }
+
   stats() {
     return [...this.arenas.values()].map((a) => ({
       id: a.id,

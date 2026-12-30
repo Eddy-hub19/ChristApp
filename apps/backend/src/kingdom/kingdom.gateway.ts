@@ -1,3 +1,4 @@
+import { sharedActivity } from 'src/activity/shared-activity.registry';
 import { flags } from 'src/flags/flag-registry';
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { funMask } from './kingdom.fun';
@@ -112,6 +113,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
 
   afterInit(ns: Namespace) {
     this.ns = ns;
+    sharedActivity.register('kingdom', () => this.manager.sharedGroups());
     // защита от флуда: у каждого сокета «ведро» на все события (обычный игрок шлёт до ~15 пакетов/с), лишние молча отбрасываются,
     // а при долгом переполнении соединение закрывается
     ns.on('connection', (s: KingdomSocket) => {

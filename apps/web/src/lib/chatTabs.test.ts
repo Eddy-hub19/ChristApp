@@ -15,7 +15,7 @@ describe("chatsForTab", () => {
     expect(ids(chatsForTab(items, "channels", []))).toEqual(["news"]);
   });
 
-  it("«Частые» - в порядке рейтинга, без повторов и неизвестных комнат", () => {
-    expect(ids(chatsForTab(items, "frequent", ["b", "a", "b", "gone"]))).toEqual(["b", "a"]);
+  it("«Частые» - переданный список людей без повторов", () => {
+    expect(ids(chatsForTab(items, "frequent", [items[2], items[1], items[2]]))).toEqual(["b", "a"]);
   });
 });

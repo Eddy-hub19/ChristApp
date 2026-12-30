@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/features";
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
@@ -70,6 +71,10 @@ export default function GamesScreen() {
   }, []);
 
   const closeSolo = useCallback(() => setSoloGame(null), []);
+
+  useEffect(() => {
+    if (soloGame) trackFeature(soloGame);
+  }, [soloGame]);
 
   return (
     <section className={styles.page}>
