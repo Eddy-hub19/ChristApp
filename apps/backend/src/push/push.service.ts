@@ -1018,6 +1018,31 @@ export class PushService implements OnModuleDestroy {
   }
 
   /** Сколько устройств и пользователей получат рассылку «всем». */
+  /** Новая публикация канала - только подписчикам, не отключившим уведомления этого канала. */
+  async sendChannelPush(userIds: string[], input: { channelId: string; title: string; body: string; targetUrl: string }) {
+    if (!this.isConfigured || !userIds.length) return;
+    const subs = await this.prisma.pushSubscription.findMany({
+      where: { userId: { in: userIds } },
+      select: { id: true, userId: true, endpoint: true, p256dh: true, auth: true },
+    });
+    const createdAt = new Date().toISOString();
+    await mapWithConcurrency(subs, CHAT_PUSH_CONCURRENCY, (sub) =>
+      this.sendToSubscription(
+        sub,
+        {
+          title: input.title,
+          body: input.body,
+          targetUrl: input.targetUrl,
+          roomId: `channel:${input.channelId}`,
+          senderId: 'system',
+          createdAt,
+          messageId: `channel-${input.channelId}-${Date.now()}`,
+        },
+        'broadcast',
+      ),
+    );
+  }
+
   async countBroadcastRecipients(userIds?: string[]) {
     const rows = await this.prisma.pushSubscription.findMany({
       ...(userIds ? { where: { userId: { in: userIds } } } : {}),

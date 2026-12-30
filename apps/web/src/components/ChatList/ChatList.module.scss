@@ -1586,3 +1586,7 @@ html[data-theme="light"] .chatListSection {
     animation: none;
   }
 }
+
+.chatListSection .chatList[hidden] {
+  display: none;
+}

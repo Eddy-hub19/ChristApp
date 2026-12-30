@@ -1,0 +1,162 @@
+import { useEffect, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Eye, Flag, Lock, Music, Pause, Pencil, Pin, PinOff, Play, SmilePlus, Trash2 } from "lucide-react";
+import ShareButton from "@/components/ShareButton/ShareButton";
+import { channelKeys, channelsFetch, mediaUrl, REACTIONS, type Attachment, type ChannelPost } from "@/lib/channels/api";
+import { useChannelAudio } from "@/lib/channels/hooks";
+import s from "./Channels.module.scss";
+
+type Props = {
+  post: ChannelPost;
+  channelTitle: string;
+  username: string;
+  staff: boolean;
+  onEdit: () => void;
+  onReport: () => void;
+  onSeen: (postId: string) => void;
+};
+
+const duration = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+
+export default function PostCard({ post, channelTitle, username, staff, onEdit, onReport, onSeen }: Props) {
+  const t = useTranslations("channels");
+  const locale = useLocale();
+  const queryClient = useQueryClient();
+  const audio = useChannelAudio();
+  const ref = useRef<HTMLElement>(null);
+  const [picking, setPicking] = useState(false);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ["channels", "posts"] });
+  const react = useMutation({ mutationFn: (emoji: string) => channelsFetch(`/posts/${post.id}/reactions`, "POST", { emoji }), onSettled: refresh });
+  const pin = useMutation({ mutationFn: () => channelsFetch(`/posts/${post.id}/pin`, "POST", { pinned: !post.pinned }), onSettled: refresh });
+  const remove = useMutation({ mutationFn: () => channelsFetch(`/posts/${post.id}`, "DELETE"), onSettled: () => queryClient.invalidateQueries({ queryKey: channelKeys.all }) });
+
+  // просмотр засчитывается, когда публикацию реально увидели
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || post.locked) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          onSeen(post.id);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.4 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [post.id, post.locked, onSeen]);
+
+  const images = post.attachments.filter((a) => a.type === "image");
+  const tracks = post.attachments.filter((a) => a.type === "audio");
+  const trackOf = (a: Attachment) => ({ id: a.assetId, audioUrl: mediaUrl(a.url)!, title: a.title || channelTitle, artist: a.artist || channelTitle, cover: mediaUrl(a.coverUrl) });
+
+  return (
+    <article ref={ref} className={s.post} id={`post-${post.id}`}>
+      <header className={s.postHead}>
+        {post.pinned ? <Pin size={14} aria-label={t("pinned")} /> : null}
+        <time dateTime={post.createdAt}>{new Intl.DateTimeFormat(locale === "ua" ? "uk" : locale, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(post.createdAt))}</time>
+        {post.editedAt ? <span>{t("edited")}</span> : null}
+        {post.access === "SUBSCRIBERS" ? <Lock size={13} aria-label={t("accessSubscribers")} /> : null}
+        <span className={s.spacer} />
+        {staff ? (
+          <>
+            <button type="button" className={s.iconButton} onClick={() => pin.mutate()} aria-label={post.pinned ? t("unpin") : t("pin")}>
+              {post.pinned ? <PinOff size={15} aria-hidden /> : <Pin size={15} aria-hidden />}
+            </button>
+            <button type="button" className={s.iconButton} onClick={onEdit} aria-label={t("editPost")}>
+              <Pencil size={15} aria-hidden />
+            </button>
+            <button type="button" className={s.iconButton} onClick={() => window.confirm(t("confirmDeletePost")) && remove.mutate()} aria-label={t("remove")}>
+              <Trash2 size={15} aria-hidden />
+            </button>
+          </>
+        ) : (
+          <button type="button" className={s.iconButton} onClick={onReport} aria-label={t("report")}>
+            <Flag size={15} aria-hidden />
+          </button>
+        )}
+      </header>
+
+      {post.locked ? (
+        <p className={s.locked}>
+          <Lock size={18} aria-hidden /> {t("lockedPost")}
+        </p>
+      ) : (
+        <>
+          {images.length ? (
+            <div className={s.gallery} data-count={Math.min(images.length, 4)}>
+              {images.map((a) => (
+                <a key={a.assetId} href={mediaUrl(a.url)} target="_blank" rel="noreferrer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={mediaUrl(a.url)} alt="" loading="lazy" />
+                </a>
+              ))}
+            </div>
+          ) : null}
+          {tracks.map((a) => {
+            const playing = audio.isPlaying(a.assetId);
+            return (
+              <div key={a.assetId} className={s.track}>
+                <button type="button" className={s.trackCover} onClick={() => audio.toggle(trackOf(a))} aria-label={playing ? t("pause") : t("play")}>
+                  {a.coverUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={mediaUrl(a.coverUrl)} alt="" loading="lazy" />
+                  ) : (
+                    <Music size={22} aria-hidden />
+                  )}
+                  <span>{playing ? <Pause size={18} aria-hidden /> : <Play size={18} aria-hidden />}</span>
+                </button>
+                <div>
+                  <strong>{a.title || t("audio")}</strong>
+                  <small>
+                    {[a.artist, a.durationSec ? duration(a.durationSec) : ""].filter(Boolean).join(" · ")}
+                  </small>
+                  {a.description ? <p>{a.description}</p> : null}
+                </div>
+              </div>
+            );
+          })}
+          {post.text ? <p className={s.postText}>{post.text}</p> : null}
+        </>
+      )}
+
+      <footer className={s.postFoot}>
+        {post.reactions.map((r) => (
+          <button key={r.emoji} type="button" className={s.reaction} aria-pressed={r.mine} onClick={() => react.mutate(r.emoji)}>
+            {r.emoji} {r.count}
+          </button>
+        ))}
+        {!post.locked ? (
+          <span className={s.reactionPicker}>
+            <button type="button" className={s.iconButton} onClick={() => setPicking((v) => !v)} aria-label={t("react")} aria-expanded={picking}>
+              <SmilePlus size={17} aria-hidden />
+            </button>
+            {picking ? (
+              <span className={s.reactionMenu}>
+                {REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => {
+                      setPicking(false);
+                      react.mutate(emoji);
+                    }}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+        <span className={s.spacer} />
+        <span className={s.views}>
+          <Eye size={14} aria-hidden /> {post.views}
+        </span>
+        <ShareButton path={`/channels/${username}?post=${post.id}`} title={channelTitle} />
+      </footer>
+    </article>
+  );
+}

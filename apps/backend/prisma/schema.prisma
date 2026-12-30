@@ -7,6 +7,8 @@ datasource db {
 }
 
 model User {
+  ownedChannels      Channel[]
+  channelMemberships ChannelMember[]
   featureUsage   FeatureUsage[]
   sharedActivity SharedActivity[] @relation("SharedActivityUser")
   sharedWithMe   SharedActivity[] @relation("SharedActivityPeer")
@@ -1407,4 +1409,155 @@ model SharedActivity {
   @@id([userId, peerId, kind, day])
   @@index([userId, day])
   @@index([peerId])
+}
+
+/// Пользовательский канал. `isPublic` = false - только по приглашению.
+model Channel {
+  id               String          @id @default(uuid())
+  username         String          @unique @db.VarChar(32)
+  title            String          @db.VarChar(80)
+  description      String          @default("") @db.VarChar(1000)
+  accent           String          @default("#8b6cf0") @db.VarChar(7)
+  avatarAssetId    String?
+  coverAssetId     String?
+  isPublic         Boolean         @default(true)
+  inviteToken      String          @unique
+  sliderEnabled    Boolean         @default(true)
+  ownerId          String
+  subscribersCount Int             @default(0)
+  lastPostAt       DateTime?
+  lastPushAt       DateTime?
+  createdAt        DateTime        @default(now())
+  owner            User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members          ChannelMember[]
+  posts            ChannelPost[]
+  cards            ChannelCard[]
+  assets           ChannelAsset[]
+  reports          ChannelReport[]
+
+  @@index([ownerId])
+  @@index([isPublic, subscribersCount])
+}
+
+/// Подписка и роль: OWNER | ADMIN | SUBSCRIBER.
+model ChannelMember {
+  channelId  String
+  userId     String
+  role       String   @default("SUBSCRIBER") @db.VarChar(12)
+  notify     Boolean  @default(true)
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  channel    Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([channelId, userId])
+  @@index([userId])
+}
+
+/// Публикация: текст и вложения любых типов. `access`: PUBLIC | SUBSCRIBERS.
+model ChannelPost {
+  id          String                @id @default(uuid())
+  channelId   String
+  authorId    String
+  text        String                @default("") @db.VarChar(8000)
+  access      String                @default("PUBLIC") @db.VarChar(12)
+  pinnedAt    DateTime?
+  editedAt    DateTime?
+  views       Int                   @default(0)
+  createdAt   DateTime              @default(now())
+  channel     Channel               @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  attachments ChannelAttachment[]
+  reactions   ChannelPostReaction[]
+  viewers     ChannelPostView[]
+
+  @@index([channelId, createdAt])
+}
+
+/// Вложение публикации. Новый тип контента (видео, документ) - новое значение `type`.
+model ChannelAttachment {
+  id           String      @id @default(uuid())
+  postId       String
+  assetId      String
+  type         String      @db.VarChar(12)
+  position     Int         @default(0)
+  title        String      @default("") @db.VarChar(160)
+  artist       String      @default("") @db.VarChar(160)
+  description  String      @default("") @db.VarChar(1000)
+  coverAssetId String?
+  post         ChannelPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@index([assetId])
+}
+
+model ChannelPostReaction {
+  postId String
+  userId String
+  emoji  String      @db.VarChar(16)
+  post   ChannelPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId, emoji])
+}
+
+model ChannelPostView {
+  postId String
+  userId String
+  post   ChannelPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+}
+
+/// Карточка верхнего слайдера.
+model ChannelCard {
+  id           String  @id @default(uuid())
+  channelId    String
+  position     Int     @default(0)
+  title        String  @default("") @db.VarChar(120)
+  description  String  @default("") @db.VarChar(300)
+  text         String  @default("") @db.VarChar(2000)
+  imageAssetId String?
+  audioAssetId String?
+  audioTitle   String  @default("") @db.VarChar(160)
+  postId       String?
+  channel      Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([channelId, position])
+}
+
+/// Файл в Cloudinary. `deliveryType` = authenticated - отдаётся только через сервер после проверки доступа.
+model ChannelAsset {
+  id           String   @id @default(uuid())
+  channelId    String
+  uploaderId   String
+  kind         String   @db.VarChar(12)
+  publicId     String   @unique
+  resourceType String   @db.VarChar(8)
+  deliveryType String   @db.VarChar(16)
+  format       String   @default("") @db.VarChar(12)
+  bytes        Int      @default(0)
+  durationSec  Int      @default(0)
+  url          String   @default("")
+  ready        Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  channel      Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([channelId])
+  @@index([uploaderId, createdAt])
+}
+
+/// Жалоба на канал (postId пуст) или публикацию.
+model ChannelReport {
+  id           String    @id @default(uuid())
+  channelId    String
+  postId       String    @default("")
+  reporterId   String
+  reason       String    @default("") @db.VarChar(500)
+  status       String    @default("open") @db.VarChar(10)
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+  channel      Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, postId, reporterId])
+  @@index([status, createdAt])
 }

@@ -1,4 +1,4 @@
-import { BookOpen, Brain, Clapperboard, Crown, Dices, Film, Footprints, Gift, HelpCircle, Music, PawPrint, Puzzle, UserSearch, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, Brain, Clapperboard, Crown, Dices, Film, Footprints, Gift, HelpCircle, Music, PawPrint, Puzzle, Radio, UserSearch, Users, type LucideIcon } from "lucide-react";
 import { apiFetch } from "@/lib/apiFetch";
 import { getHttpApiBase } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
@@ -16,6 +16,7 @@ export type Feature = {
  * и `match` или вызов trackFeature(id). Сервер менять не нужно.
  */
 export const FEATURES: Record<string, Feature> = {
+  channels: { href: "/chat?tab=channels", icon: Radio, color: "#5b7fd6", match: /^\/channels\// },
   bible: { href: "/bible", icon: BookOpen, color: "#8b6cf0", match: /^\/bible(\/(?!people)|$)/ },
   people: { href: "/bible/people", icon: Users, color: "#c98a4b", match: /^\/bible\/people/ },
   memorize: { href: "/bible?tab=memorize", icon: Brain, color: "#3aa6a0" },

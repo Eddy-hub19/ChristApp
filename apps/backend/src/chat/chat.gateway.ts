@@ -351,6 +351,11 @@ export class ChatGateway
    * Після старту бекенду ніхто не онлайн, доки не надішле `active` (реєстр лише в пам'яті; `lastSeenAt` у БД лишається).
    * Клієнти, що перепідключились у фоні, онлайн не стають — тільки ті, у кого застосунок видно.
    */
+  /** Событие в личные комнаты пользователей (каналы: новая публикация). */
+  notifyUsers(userIds: readonly string[], event: string, payload: unknown) {
+    for (const userId of userIds) this.server?.to(`user:${userId}`).emit(event, payload);
+  }
+
   onModuleInit() {
     sharedActivity.register('chat-game', () => this.gameActivity.groups());
     presence.reset();

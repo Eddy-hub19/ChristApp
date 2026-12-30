@@ -699,6 +699,11 @@
     }
   },
   "community": {
+    "channelReports": "Channel reports",
+    "channel": "Channel",
+    "target": "What",
+    "reason": "Reason",
+    "confirmChannelDelete": "Delete this? It cannot be undone.",
     "reports": "Reports",
     "status": "Status",
     "open": "Open",

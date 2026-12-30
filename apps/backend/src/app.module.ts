@@ -1,3 +1,4 @@
+import { ChannelsModule } from './channels/channels.module';
 import { ActivityModule } from './activity/activity.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
@@ -57,6 +58,7 @@ import { LopukhinParserModule } from './parser/lopukhin/lopukhin-parser.module';
     StickersModule,
     MemorizeModule,
     ActivityModule,
+    ChannelsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
