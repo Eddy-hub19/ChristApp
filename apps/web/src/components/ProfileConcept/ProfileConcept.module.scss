@@ -1,14 +1,14 @@
-.root { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; color: #f4f6fb; }
+.root { container-type: inline-size; display: flex; flex-direction: column; gap: 12px; color: var(--foreground, #f4f6fb); }
 .root a { color: inherit; text-decoration: none; }
 .root button { font: inherit; color: inherit; cursor: pointer; }
 
-/* матовая карточка с тонкой рамкой и свечением своего цвета из угла */
+/* матовая карточка с тонкой рамкой и свечением своего цвета из угла; подложка - --surface выбранного фона приложения */
 .tile, .row, .game {
   --tone: #8aa0c0;
-  border: 1px solid color-mix(in srgb, var(--tone) 28%, #ffffff24);
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, var(--v2-glass-border, #ffffff24));
   border-radius: 18px;
-  background: radial-gradient(120% 140% at 0% 100%, color-mix(in srgb, var(--tone) 32%, transparent), transparent 62%), linear-gradient(180deg, #ffffff0f, #ffffff03), rgba(16, 24, 40, 0.82);
-  box-shadow: inset 0 1px 0 #ffffff14, 0 10px 24px -14px #000000b3;
+  background: radial-gradient(120% 140% at 0% 100%, color-mix(in srgb, var(--tone) 32%, transparent), transparent 62%), linear-gradient(180deg, #ffffff0f, #ffffff03), var(--surface, rgba(16, 24, 40, 0.82));
+  box-shadow: inset 0 1px 0 #ffffff14, var(--v2-glass-shadow, 0 10px 24px -14px #000000b3);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
 }
@@ -37,19 +37,19 @@
 .rowText small { font-size: 13px; opacity: 0.68; }
 .arrow { flex: none; opacity: 0.75; }
 .bible { min-height: 108px; }
-.bible .rowIcon { color: #f3dca4; }
+.bible .rowIcon { color: color-mix(in srgb, #f3dca4, var(--accent-soft, #f3dca4)); }
 .bibleHead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; }
 .bibleHead em { font-style: normal; font-size: 14px; font-weight: 700; opacity: 0.75; }
-.bar { display: block; height: 8px; margin-top: 7px; border-radius: 8px; background: #ffffff26; overflow: hidden; }
+.bar { display: block; height: 8px; margin-top: 7px; border-radius: 8px; background: color-mix(in srgb, var(--foreground, #fff) 15%, transparent); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f5c451, #ffdd8a); }
-.round { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: #ffffff14; }
+.round { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in srgb, var(--foreground, #fff) 8%, transparent); }
 
 /* карточки игр: название и три числа */
 .game { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
 .game h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 19px; }
 .game h2 svg { color: var(--tone); }
 .gameStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.gameStats span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 6px 4px; border-radius: 12px; border: 1px solid #ffffff14; background: #ffffff0d; text-align: center; }
+.gameStats span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 6px 4px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--foreground, #fff) 8%, transparent); background: color-mix(in srgb, var(--foreground, #fff) 5%, transparent); text-align: center; }
 .gameStats b { display: flex; align-items: center; gap: 6px; font-size: 16px; white-space: nowrap; }
 .gameStats svg { flex: none; width: 17px; height: 17px; color: #f5c451; }
 .gameStats small { font-size: 12px; line-height: 1.2; opacity: 0.68; }
