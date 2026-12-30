@@ -88,10 +88,16 @@ function ChatPicker({ path, title }: Props) {
       {targets?.length === 0 ? <p className={s.hint}>{t("shareNoChats")}</p> : null}
       <ul className={s.shareList}>
         {targets?.map((target) => (
-          <li key={target.roomId}>
-            <button type="button" className={s.secondary} disabled={sending !== null || sent.includes(target.roomId)} onClick={() => void pick(target)}>
-              <span>{target.title}</span>
-              {sent.includes(target.roomId) ? <small>{t("shareSent")}</small> : sending === target.roomId ? <small>…</small> : null}
+          <li key={target.roomId} className={s.shareRow}>
+            <span className={s.shareName}>{target.title}</span>
+            <button
+              type="button"
+              className={s.secondary}
+              disabled={sending !== null || sent.includes(target.roomId)}
+              onClick={() => void pick(target)}
+              aria-label={`${sent.includes(target.roomId) ? t("shareSent") : t("shareSend")}: ${target.title}`}
+            >
+              {sent.includes(target.roomId) ? t("shareSent") : sending === target.roomId ? "…" : t("shareSend")}
             </button>
           </li>
         ))}
