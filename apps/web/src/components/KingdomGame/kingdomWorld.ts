@@ -3122,10 +3122,10 @@ export class KingdomWorld {
         else if (tool) this.onSfxAt?.(sfx, n.x, n.y);
         break;
       }
-      case "Hs":
+      case "Us":
         this.helper = helperFrom(e.slice(1) as (string | number)[], this.helper, now);
         break;
-      case "Hg": {
+      case "Ug": {
         const [, idx, left] = e as number[];
         const n = this.nodePos(idx);
         if (!n) return;
@@ -3137,19 +3137,19 @@ export class KingdomWorld {
         if (n.kind === "tree" || n.kind === "rock" || n.kind === "ore") this.onSfxAt?.(n.kind === "tree" ? "chop" : "mine", n.x, n.y);
         break;
       }
-      case "Hd": {
+      case "Ud": {
         const [, id, code] = e as [string, number, string];
         const st = this.sites[id];
         if (st) st.have[code as ResCode] = (st.have[code as ResCode] ?? 0) + 1;
         if (this.helper && SITES[id]) this.pushFx({ kind: "fly", x: this.helper.x, y: this.helper.y, x2: SITES[id].x, y2: SITES[id].y, vx: 0, vy: 0, born: now, life: 380, code });
         break;
       }
-      case "Hk": {
+      case "Uk": {
         const w = this.wolves.get(e[1] as number);
         if (w) w.hp = e[2] as number;
         break;
       }
-      case "Hn":
+      case "Un":
         if (e[1] === "done" && this.helper) this.helper.happyUntil = now + 4000;
         this.onHelperNote?.(String(e[1]));
         break;
