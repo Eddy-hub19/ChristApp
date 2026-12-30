@@ -32,6 +32,9 @@ type EnqueueInput = {
   voiceDuration?: number;
   replyToId?: string | null;
   caption?: string;
+  albumId?: string;
+  /** Чекати на попереднє завантаження: фото альбому зберігають порядок. */
+  after?: Promise<unknown>;
 };
 
 type UploadTarget = { roomId: string; token: string };
@@ -42,7 +45,12 @@ type Options = {
   apiBase: string;
 };
 
-type Job = EnqueueInput & { prepared?: File | Blob; controller?: AbortController };
+type Job = EnqueueInput & {
+  prepared?: File | Blob;
+  controller?: AbortController;
+  /** Кімната, вибрана в момент відправлення: черга не повинна піти в іншу. */
+  target?: Promise<UploadTarget | null>;
+};
 
 const ENDPOINT: Record<PendingUploadKind, string> = {
   voice: "/messages/voice",
@@ -79,7 +87,9 @@ export function useChatUploads({ resolveTarget, apiBase }: Options) {
       const job = jobsRef.current.get(localId);
       if (!job) return false;
 
-      const target = await resolveTargetRef.current();
+      const target = await (job.target ?? resolveTargetRef.current());
+      job.target = undefined;
+      if (!jobsRef.current.has(localId)) return false;
       if (!target) {
         remove(localId);
         return false;
@@ -109,6 +119,7 @@ export function useChatUploads({ resolveTarget, apiBase }: Options) {
         form.append("roomId", target.roomId);
         if (job.replyToId) form.append("replyToId", job.replyToId);
         if (job.caption) form.append("caption", job.caption);
+        if (job.albumId) form.append("albumId", job.albumId);
         if (job.kind === "voice") {
           // Некоректну тривалість не шлемо: сервер збереже голосове і без неї.
           const duration = sanitizeVoiceDuration(job.voiceDuration);
@@ -162,7 +173,7 @@ export function useChatUploads({ resolveTarget, apiBase }: Options) {
       const localId = nextLocalId();
       const fileName =
         input.fileName ?? (target instanceof File ? target.name : "voice");
-      jobsRef.current.set(localId, { ...input });
+      jobsRef.current.set(localId, { ...input, target: input.after ? resolveTargetRef.current() : undefined });
       setItems((prev) => [
         ...prev,
         {
@@ -178,7 +189,7 @@ export function useChatUploads({ resolveTarget, apiBase }: Options) {
           status: "preparing",
         },
       ]);
-      return run(localId);
+      return input.after ? input.after.then(() => run(localId)) : run(localId);
     },
     [run],
   );

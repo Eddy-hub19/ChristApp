@@ -326,6 +326,7 @@ export class MessagesController {
         type: 'IMAGE',
         fileUrl: image.url,
         content: body.caption,
+        albumId: body.albumId,
         mediaWidth: image.width,
         mediaHeight: image.height,
         senderId: userId,

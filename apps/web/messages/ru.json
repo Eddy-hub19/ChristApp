@@ -1455,6 +1455,15 @@
     "recentDividerLabel": "Недавние",
     "scrollToLatest": "К новым",
     "scrollToLatestAria": "Прокрутить к новым сообщениям",
+    "imageSend": {
+      "title": "{count, plural, one {Отправить фото} few {Отправить # фото} many {Отправить # фото} other {Отправить # фото}}",
+      "caption": "Добавить подпись…",
+      "send": "Отправить",
+      "add": "Добавить фото",
+      "remove": "Убрать это фото",
+      "close": "Закрыть",
+      "select": "Показать фото {index}"
+    },
     "likeSheepAria": "Реакции на ваши сообщения: {count}",
     "typingVoiceStatus": "{name} записывает голосовое",
     "typingTextStatus": "{name} печатает",

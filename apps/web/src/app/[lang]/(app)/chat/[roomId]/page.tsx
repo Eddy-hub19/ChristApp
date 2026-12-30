@@ -47,6 +47,7 @@ import {
 import { chatMessagePreview } from "@/lib/chatMessagePreview";
 import { onIncomingMessage } from "@/lib/chatIncomingSound";
 import PinnedBar from "@/components/ChatShared/PinnedBar";
+import ImageSendSheet from "@/components/ImageSendSheet/ImageSendSheet";
 import SheepPlayer from "@/components/SheepPlayer/SheepPlayer";
 import type { RoomPin } from "@/types/pin";
 import {
@@ -184,6 +185,7 @@ type IncomingSocketMessage = {
   voiceDuration?: number | null;
   mediaWidth?: number | null;
   mediaHeight?: number | null;
+  albumId?: string | null;
   fileSize?: number | null;
   voiceListens?: Array<{ userId?: string }>;
   createdAt?: string | Date;
@@ -495,6 +497,7 @@ function normalizeIncomingMessage(
     voiceDuration: positiveNumber(raw?.voiceDuration),
     mediaWidth: positiveNumber(raw?.mediaWidth),
     mediaHeight: positiveNumber(raw?.mediaHeight),
+    albumId: typeof raw?.albumId === "string" ? raw.albumId : undefined,
     fileSize: positiveNumber(raw?.fileSize),
     voiceListenedBy: raw?.voiceListens
       ?.map((listen) => listen?.userId)
@@ -639,6 +642,8 @@ export default function ChatPageDetails() {
   const [sendNotice, setSendNotice] = useState<string | null>(null);
   const [replyToMessage, setReplyToMessage] = useState<Message | null>(null);
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
+  /** Вибрані, але ще не відправлені фото (відкрите вікно перегляду). */
+  const [imageDraft, setImageDraft] = useState<File[] | null>(null);
   const [isParticipantsDrawerOpen, setIsParticipantsDrawerOpen] =
     useState(false);
   const [onlineCount, setOnlineCount] = useState(0);
@@ -789,6 +794,8 @@ export default function ChatPageDetails() {
   const params = useParams<{ roomId: string }>();
   const router = useRouter();
   const routeRoomId = params?.roomId;
+  // в другом чате выбранные фото не остаются
+  useEffect(() => setImageDraft(null), [routeRoomId]);
   const roomId =
     routeRoomId === GLOBAL_ROOM_SLUG
       ? GLOBAL_ROOM_ID
@@ -3118,7 +3125,7 @@ export default function ChatPageDetails() {
     (message: Message) => {
       if (!isMessageFromCurrentUser(message, user)) return;
       if (isOptimisticMessageId(message.id)) return;
-      if (message.type && message.type !== "TEXT") return;
+      if (message.type && message.type !== "TEXT" && message.type !== "IMAGE") return;
       setEditingMessage(message);
       setReplyToMessage(null);
       focusChatComposer();
@@ -3191,7 +3198,7 @@ export default function ChatPageDetails() {
   );
 
   const handleDeleteMessage = useCallback(
-    (message: Message) => {
+    (message: Message, album?: Message[]) => {
       if (!effectiveSocketRoomId) {
         return;
       }
@@ -3220,7 +3227,10 @@ export default function ChatPageDetails() {
         return;
       }
 
-      socket.emit("deleteMessage", { messageId: message.id });
+      // Альбом із підписом - одне повідомлення для людини: видаляється цілком.
+      for (const item of album?.length ? album : [message]) {
+        socket.emit("deleteMessage", { messageId: item.id });
+      }
     },
     [canModerateMessages, effectiveSocketRoomId, handleDismissUnsent, t, user],
   );
@@ -3791,11 +3801,19 @@ export default function ChatPageDetails() {
         if (!queued.length) return;
       }
 
-      const replyToId = replyToMessage?.id ?? null;
-      if (replyToMessage) setReplyToMessage(null);
+      // Фото не відправляються одразу: спершу вікно перегляду з підписом (там же ставиться відповідь).
+      const images = queued.filter((item) => item.kind === "image").map((item) => item.file);
+      if (images.length) {
+        setImageDraft((prev) => [...(prev ?? []), ...images].slice(0, MAX_FILES_PER_PICK));
+      }
+      const others = queued.filter((item) => item.kind !== "image");
+      if (!others.length) return;
+
+      const replyToId = !images.length ? (replyToMessage?.id ?? null) : null;
+      if (replyToId) setReplyToMessage(null);
       // Усі файли одразу з'являються в чаті з прогресом і вантажаться паралельно.
       await Promise.all(
-        queued.map(({ kind, file }, index) =>
+        others.map(({ kind, file }, index) =>
           enqueueUpload({
             kind,
             file,
@@ -3805,6 +3823,28 @@ export default function ChatPageDetails() {
       );
     },
     [enqueueUpload, replyToMessage, t],
+  );
+
+  /** Відправлення з вікна перегляду: одне фото - одне повідомлення з підписом, кілька - альбом зі спільним підписом. */
+  const handleSendImages = useCallback(
+    (files: File[], caption: string) => {
+      setImageDraft(null);
+      const replyToId = replyToMessage?.id ?? null;
+      if (replyToMessage) setReplyToMessage(null);
+      const albumId = files.length > 1 ? `album-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` : undefined;
+      let previous: Promise<unknown> | undefined;
+      files.forEach((file, index) => {
+        previous = enqueueUpload({
+          kind: "image",
+          file,
+          albumId,
+          after: previous,
+          caption: index === 0 ? caption || undefined : undefined,
+          replyToId: index === 0 ? replyToId : null,
+        });
+      });
+    },
+    [enqueueUpload, replyToMessage],
   );
 
   const handleSendImage = useCallback(
@@ -4211,6 +4251,9 @@ export default function ChatPageDetails() {
         </div>
 
         {!authError ? <SheepPlayer /> : null}
+        {imageDraft ? (
+          <ImageSendSheet files={imageDraft} onFilesChange={setImageDraft} onClose={() => setImageDraft(null)} onSend={handleSendImages} />
+        ) : null}
 
         <ChatMessageSearch
           open={isMessageSearchOpen}

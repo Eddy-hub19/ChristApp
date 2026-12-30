@@ -1455,6 +1455,15 @@
     "recentDividerLabel": "Recent",
     "scrollToLatest": "To latest",
     "scrollToLatestAria": "Scroll to latest messages",
+    "imageSend": {
+      "title": "{count, plural, one {Send photo} other {Send # photos}}",
+      "caption": "Add a caption…",
+      "send": "Send",
+      "add": "Add photos",
+      "remove": "Remove this photo",
+      "close": "Close",
+      "select": "Show photo {index}"
+    },
     "likeSheepAria": "Reactions to your messages: {count}",
     "typingVoiceStatus": "{name} is recording a voice message",
     "typingTextStatus": "{name} is typing",

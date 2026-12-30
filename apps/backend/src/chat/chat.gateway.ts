@@ -81,6 +81,7 @@ type NewChatMessageInput = {
   mediaWidth?: number | null;
   mediaHeight?: number | null;
   fileSize?: number | null;
+  albumId?: string | null;
   createdAt: Date;
   senderId: string;
   sender: {
@@ -3065,6 +3066,7 @@ export class ChatGateway
       mediaWidth: message.mediaWidth ?? undefined,
       mediaHeight: message.mediaHeight ?? undefined,
       fileSize: message.fileSize ?? undefined,
+      albumId: message.albumId ?? undefined,
       username: message.sender.nickname || message.sender.username,
       handle: message.sender.username,
       bubbleStyle: message.sender.bubbleStyle ?? 'default',
