@@ -10,6 +10,13 @@ export const CHANNEL_LIMITS = {
   reportsPerHour: 10,
   uploadsPerHour: 60,
   pageSize: 15,
+  sectionsPerChannel: 12,
+  collectionsPerChannel: 50,
+  tracksPerCollection: 100,
+  pollOptions: 10,
+  commentsPer10Min: 20,
+  commentPageSize: 30,
+  savedPageSize: 50,
 } as const;
 
 export const ROLES = ['OWNER', 'ADMIN', 'SUBSCRIBER'] as const;
@@ -33,7 +40,7 @@ export type UploadKind = keyof typeof UPLOAD_KINDS;
 export const isUploadKind = (v: unknown): v is UploadKind => typeof v === 'string' && Object.hasOwn(UPLOAD_KINDS, v);
 
 const USERNAME_RE = /^[a-z][a-z0-9_]{3,31}$/;
-const RESERVED = new Set(['admin', 'christapp', 'support', 'channel', 'channels', 'create', 'search', 'official', 'join', 'moderator', 'media', 'posts', 'uploads', 'views']);
+const RESERVED = new Set(['admin', 'christapp', 'support', 'channel', 'channels', 'create', 'search', 'official', 'join', 'moderator', 'media', 'posts', 'uploads', 'views', 'saved', 'public']);
 
 export function parseUsername(v: unknown): string {
   const name = typeof v === 'string' ? v.trim().toLowerCase().replace(/^@/, '') : '';
@@ -53,3 +60,43 @@ export function parseAccent(v: unknown): string {
 }
 
 export const parseAccess = (v: unknown): 'PUBLIC' | 'SUBSCRIBERS' => (v === 'SUBSCRIBERS' ? 'SUBSCRIBERS' : 'PUBLIC');
+
+export const SLIDER_SIZES = ['small', 'medium', 'large'] as const;
+export const BACKGROUND_TYPES = ['default', 'image', 'color', 'gradient'] as const;
+
+export type ChannelDesign = {
+  background: (typeof BACKGROUND_TYPES)[number];
+  /** Однотонный фон - первый цвет, градиент - два или три. */
+  colors: string[];
+  angle: number;
+  /** Затемнение картинки, %. */
+  dim: number;
+  /** Непрозрачность карточек, %. */
+  cardOpacity: number;
+  /** Второй цвет градиентного акцента; null - акцент однотонный. */
+  accent2: string | null;
+  imageAssetId: string | null;
+};
+
+const clamp = (v: unknown, min: number, max: number, fallback: number) =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
+
+/** Оформление из запроса или из БД: всё непонятное заменяется стандартным. */
+export function parseDesign(raw: unknown): ChannelDesign {
+  const v = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const colors = (Array.isArray(v.colors) ? v.colors : []).slice(0, 3).map(parseAccent);
+  const background = BACKGROUND_TYPES.find((type) => type === v.background) ?? 'default';
+  if ((background === 'color' && !colors.length) || (background === 'gradient' && colors.length < 2)) {
+    throw new BadRequestException('design_invalid');
+  }
+  return {
+    background,
+    colors,
+    angle: clamp(v.angle, 0, 360, 160),
+    dim: clamp(v.dim, 0, 80, 40),
+    // ниже 40% текст на карточках перестаёт читаться
+    cardOpacity: clamp(v.cardOpacity, 40, 100, 86),
+    accent2: v.accent2 ? parseAccent(v.accent2) : null,
+    imageAssetId: typeof v.imageAssetId === 'string' ? v.imageAssetId : null,
+  };
+}

@@ -226,8 +226,6 @@ export default function BibleReader({
 
   const [isSelectorOpen, setIsSelectorOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  /** Глава, выпавшая в «Открой Писание»: ссылкой на неё делятся с отдельной карточкой. */
-  const [randomPick, setRandomPick] = useState<string | null>(null);
   const tShare = useTranslations("share.button");
   const [activeActionsVerseKey, setActiveActionsVerseKey] = useState<
     string | null
@@ -1780,10 +1778,7 @@ export default function BibleReader({
               <div className={styles.modalBody}>
                 <BibleRandomizer
                   books={books}
-                  onOpen={(...args) => {
-                    setRandomPick(`${args[0]}-${args[1]}`);
-                    openFromSearch(...args);
-                  }}
+                  onOpen={openFromSearch}
                 />
               </div>
             )}
@@ -1916,14 +1911,6 @@ export default function BibleReader({
         <h3 className={styles.chapterHeading}>
           <span className={styles.chapterHeadingBook}>{currentBook!.name}</span>
           <span className={styles.chapterHeadingChapter}>{currentChapter}</span>
-          <ShareButton
-            path={
-              randomPick === `${currentBook!.id}-${currentChapter}`
-                ? sharePaths.randomChapter(currentBook!.id, currentChapter, translation)
-                : sharePaths.chapter(currentBook!.id, currentChapter, translation)
-            }
-            title={`${currentBook!.name} ${currentChapter}`}
-          />
         </h3>
         {memomizedVerses.map((v: any) => (
           <Verse

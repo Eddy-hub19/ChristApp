@@ -832,8 +832,8 @@
   font-size: 11px;
   color: var(--hall-text);
   background: rgba(9, 8, 12, 0.75);
-  backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 .manualPreviewCard {
@@ -1497,8 +1497,8 @@
   border-radius: 999px;
   color: var(--hall-text);
   background: rgba(9, 8, 12, 0.45);
-  backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
   opacity: 0.7;
   cursor: pointer;
   pointer-events: auto;
@@ -2621,8 +2621,8 @@
   inset: 0;
   z-index: 1;
   background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 .centerPlayAnchor {

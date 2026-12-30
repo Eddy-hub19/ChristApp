@@ -1,5 +1,82 @@
 {
   "channels": {
+    "design": "Оформление",
+    "background": "Фон страницы",
+    "backgrounds": {
+      "default": "Стандартный Christ App",
+      "image": "Своё изображение",
+      "color": "Однотонный цвет",
+      "gradient": "Градиент"
+    },
+    "color": "Цвет",
+    "addColor": "Добавить цвет",
+    "angle": "Направление",
+    "backgroundImage": "Изображение фона",
+    "dim": "Затемнение",
+    "cardOpacity": "Непрозрачность карточек",
+    "accentGradient": "Градиентный акцент",
+    "resetDesign": "Сбросить оформление",
+    "preview": "Предварительный просмотр",
+    "previewText": "Так будут выглядеть карточки",
+    "manage": "Управление каналом",
+    "home": "Главная",
+    "sections": "Разделы",
+    "section": "Раздел",
+    "noSection": "Только в общей ленте",
+    "sectionName": "Название раздела",
+    "addSection": "Добавить раздел",
+    "sectionsHint": "Все публикации остаются на «Главной». Скрытый раздел не виден подписчикам.",
+    "toggleVisibility": "Показать или скрыть",
+    "hidden": "Скрыт",
+    "suggested": {
+      "music": "Музыка",
+      "sermons": "Проповеди",
+      "podcasts": "Подкасты",
+      "thoughts": "Мысли",
+      "verses": "Стихи",
+      "updates": "Обновления"
+    },
+    "sliderAuto": "Листать автоматически",
+    "sliderSize": "Размер карточек",
+    "sizes": {
+      "small": "Маленькие",
+      "medium": "Средние",
+      "large": "Крупные"
+    },
+    "wideCard": "Широкий баннер",
+    "collections": "Коллекции",
+    "newCollection": "Новая коллекция",
+    "editCollection": "Изменить коллекцию",
+    "deleteCollection": "Удалить коллекцию",
+    "confirmDeleteCollection": "Удалить коллекцию? Публикации и аудио останутся.",
+    "noCollections": "Коллекций пока нет",
+    "playAll": "Слушать всё",
+    "tracksCount": "{count, plural, one {# запись} few {# записи} other {# записей}}",
+    "addTracks": "Добавить записи",
+    "noTracks": "Сначала опубликуйте аудио в канале",
+    "comments": "Комментарии",
+    "allowComments": "Разрешить комментарии",
+    "channelComments": "Комментарии в канале",
+    "commentPlaceholder": "Ваш комментарий",
+    "send": "Отправить",
+    "reply": "Ответить",
+    "moreComments": "Показать ещё",
+    "confirmDeleteComment": "Удалить комментарий?",
+    "subscribeToComment": "Подпишитесь, чтобы комментировать",
+    "poll": "Опрос",
+    "addPoll": "Добавить опрос",
+    "pollQuestion": "Вопрос",
+    "pollOption": "Вариант {n}",
+    "addOption": "+ Вариант",
+    "pollMultiple": "Можно выбрать несколько",
+    "pollLocked": "Уже есть голоса: варианты изменить нельзя.",
+    "vote": "Голосовать",
+    "voters": "{count, plural, one {# участник} few {# участника} other {# участников}}",
+    "subscribeToVote": "подпишитесь, чтобы голосовать",
+    "saved": "Избранное",
+    "save_post": "В избранное",
+    "unsave": "Убрать из избранного",
+    "noSaved": "Здесь появятся сохранённые публикации",
     "rules": {
       "link": "Правила использования каналов",
       "title": "Правила каналов",
@@ -91,6 +168,20 @@
       "SUBSCRIBER": "Подписчик"
     },
     "errors": {
+      "design_invalid": "Проверьте настройки оформления",
+      "section_invalid": "Проверьте название раздела",
+      "sections_limit": "Слишком много разделов",
+      "collection_invalid": "Проверьте название и описание",
+      "collections_limit": "Слишком много коллекций",
+      "tracks_limit": "Слишком много записей",
+      "collection_not_found": "Коллекция не найдена",
+      "comments_off": "Комментарии отключены",
+      "comment_invalid": "Введите комментарий до 1000 символов",
+      "comment_not_found": "Комментарий не найден",
+      "too_many_comments": "Слишком часто, подождите немного",
+      "subscribers_only": "Только для подписчиков",
+      "poll_invalid": "Опросу нужен вопрос и минимум два варианта",
+      "poll_locked": "Голоса уже есть: варианты изменить нельзя",
       "failed": "Не получилось. Попробуйте ещё раз.",
       "channel_not_found": "Канал не найден",
       "channel_forbidden": "Нет прав для этого действия",
@@ -415,7 +506,9 @@
     "subtitle": "Так вы ничего не пропустите: всё важное придёт сразу.",
     "itemMessages": "Личные сообщения",
     "itemGame": "Приглашения в «Отару»",
-    "yes": "Да, подключить"
+    "yes": "Да, подключить",
+    "no": "Нет",
+    "close": "Закрыть"
   },
   "snow": {
     "title": "Снег",
@@ -973,7 +1066,6 @@
   "profile": {
     "creatorBadge": "Создатель Christ App",
     "editProfile": "Редактировать профиль",
-    "online": "Онлайн",
     "supportTitle": "Поддержка",
     "supportText": "Вопросы, баги или идеи — пишите в Telegram",
     "iconCredits": {
@@ -7479,6 +7571,10 @@
     "home": "К чатам"
   },
   "share": {
+    "channel": {
+      "kicker": "Канал Christ App",
+      "fallback": "Канал «{title}» в Christ App"
+    },
     "cards": {
       "home": {
         "kicker": "Сообщество",

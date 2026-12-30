@@ -1,5 +1,82 @@
 {
   "channels": {
+    "design": "Оформлення",
+    "background": "Тло сторінки",
+    "backgrounds": {
+      "default": "Стандартне Christ App",
+      "image": "Власне зображення",
+      "color": "Однотонний колір",
+      "gradient": "Градієнт"
+    },
+    "color": "Колір",
+    "addColor": "Додати колір",
+    "angle": "Напрямок",
+    "backgroundImage": "Зображення тла",
+    "dim": "Затемнення",
+    "cardOpacity": "Непрозорість карток",
+    "accentGradient": "Градієнтний акцент",
+    "resetDesign": "Скинути оформлення",
+    "preview": "Попередній перегляд",
+    "previewText": "Так виглядатимуть картки",
+    "manage": "Керування каналом",
+    "home": "Головна",
+    "sections": "Розділи",
+    "section": "Розділ",
+    "noSection": "Лише в загальній стрічці",
+    "sectionName": "Назва розділу",
+    "addSection": "Додати розділ",
+    "sectionsHint": "Усі публікації залишаються на «Головній». Прихований розділ не видно підписникам.",
+    "toggleVisibility": "Показати або приховати",
+    "hidden": "Прихований",
+    "suggested": {
+      "music": "Музика",
+      "sermons": "Проповіді",
+      "podcasts": "Подкасти",
+      "thoughts": "Думки",
+      "verses": "Вірші",
+      "updates": "Оновлення"
+    },
+    "sliderAuto": "Гортати автоматично",
+    "sliderSize": "Розмір карток",
+    "sizes": {
+      "small": "Маленькі",
+      "medium": "Середні",
+      "large": "Великі"
+    },
+    "wideCard": "Широкий банер",
+    "collections": "Колекції",
+    "newCollection": "Нова колекція",
+    "editCollection": "Змінити колекцію",
+    "deleteCollection": "Видалити колекцію",
+    "confirmDeleteCollection": "Видалити колекцію? Публікації та аудіо залишаться.",
+    "noCollections": "Колекцій поки немає",
+    "playAll": "Слухати все",
+    "tracksCount": "{count, plural, one {# запис} few {# записи} other {# записів}}",
+    "addTracks": "Додати записи",
+    "noTracks": "Спочатку опублікуйте аудіо в каналі",
+    "comments": "Коментарі",
+    "allowComments": "Дозволити коментарі",
+    "channelComments": "Коментарі в каналі",
+    "commentPlaceholder": "Ваш коментар",
+    "send": "Надіслати",
+    "reply": "Відповісти",
+    "moreComments": "Показати ще",
+    "confirmDeleteComment": "Видалити коментар?",
+    "subscribeToComment": "Підпишіться, щоб коментувати",
+    "poll": "Опитування",
+    "addPoll": "Додати опитування",
+    "pollQuestion": "Запитання",
+    "pollOption": "Варіант {n}",
+    "addOption": "+ Варіант",
+    "pollMultiple": "Можна вибрати кілька",
+    "pollLocked": "Уже є голоси: варіанти змінити не можна.",
+    "vote": "Голосувати",
+    "voters": "{count, plural, one {# учасник} few {# учасники} other {# учасників}}",
+    "subscribeToVote": "підпишіться, щоб голосувати",
+    "saved": "Обране",
+    "save_post": "В обране",
+    "unsave": "Прибрати з обраного",
+    "noSaved": "Тут з’являться збережені публікації",
     "rules": {
       "link": "Правила користування каналами",
       "title": "Правила каналів",
@@ -91,6 +168,20 @@
       "SUBSCRIBER": "Підписник"
     },
     "errors": {
+      "design_invalid": "Перевірте налаштування оформлення",
+      "section_invalid": "Перевірте назву розділу",
+      "sections_limit": "Забагато розділів",
+      "collection_invalid": "Перевірте назву та опис",
+      "collections_limit": "Забагато колекцій",
+      "tracks_limit": "Забагато записів",
+      "collection_not_found": "Колекцію не знайдено",
+      "comments_off": "Коментарі вимкнено",
+      "comment_invalid": "Введіть коментар до 1000 символів",
+      "comment_not_found": "Коментар не знайдено",
+      "too_many_comments": "Занадто часто, трохи зачекайте",
+      "subscribers_only": "Лише для підписників",
+      "poll_invalid": "Опитуванню потрібне запитання та щонайменше два варіанти",
+      "poll_locked": "Голоси вже є: варіанти змінити не можна",
       "failed": "Не вдалося. Спробуйте ще раз.",
       "channel_not_found": "Канал не знайдено",
       "channel_forbidden": "Немає прав для цієї дії",
@@ -415,7 +506,9 @@
     "subtitle": "Так ви нічого не пропустите: усе важливе прийде одразу.",
     "itemMessages": "Особисті повідомлення",
     "itemGame": "Запрошення в «Отару»",
-    "yes": "Так, підключити"
+    "yes": "Так, підключити",
+    "no": "Ні",
+    "close": "Закрити"
   },
   "snow": {
     "title": "Сніг",
@@ -973,7 +1066,6 @@
   "profile": {
     "creatorBadge": "Творець Christ App",
     "editProfile": "Редагувати профіль",
-    "online": "Онлайн",
     "supportTitle": "Підтримка",
     "supportText": "Питання, баги чи ідеї — пишіть у Telegram",
     "iconCredits": {
@@ -7479,6 +7571,10 @@
     "home": "До чатів"
   },
   "share": {
+    "channel": {
+      "kicker": "Канал Christ App",
+      "fallback": "Канал «{title}» у Christ App"
+    },
     "cards": {
       "home": {
         "kicker": "Спільнота",

@@ -57,7 +57,7 @@ export const STATIC_CARDS = {
 } as const satisfies Record<string, CardStyle>;
 
 export type StaticKind = keyof typeof STATIC_CARDS;
-export const DYNAMIC_KINDS = ["book", "chapter", "verse", "random", "person", "person-result", "movie", "flock-arena"] as const;
+export const DYNAMIC_KINDS = ["book", "chapter", "verse", "random", "person", "person-result", "movie", "flock-arena", "channel"] as const;
 export type DynamicKind = (typeof DYNAMIC_KINDS)[number];
 
 export type ShareRef = { kind: StaticKind; key?: undefined } | { kind: DynamicKind; key: string };

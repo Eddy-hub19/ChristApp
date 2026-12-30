@@ -1,5 +1,82 @@
 {
   "channels": {
+    "design": "Appearance",
+    "background": "Page background",
+    "backgrounds": {
+      "default": "Christ App default",
+      "image": "Custom image",
+      "color": "Solid color",
+      "gradient": "Gradient"
+    },
+    "color": "Color",
+    "addColor": "Add color",
+    "angle": "Direction",
+    "backgroundImage": "Background image",
+    "dim": "Dimming",
+    "cardOpacity": "Card opacity",
+    "accentGradient": "Gradient accent",
+    "resetDesign": "Reset appearance",
+    "preview": "Preview",
+    "previewText": "This is how cards will look",
+    "manage": "Manage channel",
+    "home": "Home",
+    "sections": "Sections",
+    "section": "Section",
+    "noSection": "Main feed only",
+    "sectionName": "Section name",
+    "addSection": "Add section",
+    "sectionsHint": "All posts stay on Home. A hidden section is not shown to subscribers.",
+    "toggleVisibility": "Show or hide",
+    "hidden": "Hidden",
+    "suggested": {
+      "music": "Music",
+      "sermons": "Sermons",
+      "podcasts": "Podcasts",
+      "thoughts": "Thoughts",
+      "verses": "Verses",
+      "updates": "Updates"
+    },
+    "sliderAuto": "Auto-advance",
+    "sliderSize": "Card size",
+    "sizes": {
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    },
+    "wideCard": "Wide banner",
+    "collections": "Collections",
+    "newCollection": "New collection",
+    "editCollection": "Edit collection",
+    "deleteCollection": "Delete collection",
+    "confirmDeleteCollection": "Delete the collection? Posts and audio stay.",
+    "noCollections": "No collections yet",
+    "playAll": "Play all",
+    "tracksCount": "{count, plural, one {# track} other {# tracks}}",
+    "addTracks": "Add tracks",
+    "noTracks": "Publish audio in the channel first",
+    "comments": "Comments",
+    "allowComments": "Allow comments",
+    "channelComments": "Comments in this channel",
+    "commentPlaceholder": "Your comment",
+    "send": "Send",
+    "reply": "Reply",
+    "moreComments": "Show more",
+    "confirmDeleteComment": "Delete the comment?",
+    "subscribeToComment": "Subscribe to comment",
+    "poll": "Poll",
+    "addPoll": "Add a poll",
+    "pollQuestion": "Question",
+    "pollOption": "Option {n}",
+    "addOption": "+ Option",
+    "pollMultiple": "Multiple choice",
+    "pollLocked": "There are votes already: options cannot be changed.",
+    "vote": "Vote",
+    "voters": "{count, plural, one {# voter} other {# voters}}",
+    "subscribeToVote": "subscribe to vote",
+    "saved": "Saved",
+    "save_post": "Save post",
+    "unsave": "Remove from saved",
+    "noSaved": "Saved posts will appear here",
     "rules": {
       "link": "Channel rules",
       "title": "Channel rules",
@@ -91,6 +168,20 @@
       "SUBSCRIBER": "Subscriber"
     },
     "errors": {
+      "design_invalid": "Check the appearance settings",
+      "section_invalid": "Check the section name",
+      "sections_limit": "Too many sections",
+      "collection_invalid": "Check the title and description",
+      "collections_limit": "Too many collections",
+      "tracks_limit": "Too many tracks",
+      "collection_not_found": "Collection not found",
+      "comments_off": "Comments are off",
+      "comment_invalid": "Enter up to 1000 characters",
+      "comment_not_found": "Comment not found",
+      "too_many_comments": "Too many comments, wait a little",
+      "subscribers_only": "Subscribers only",
+      "poll_invalid": "A poll needs a question and at least two options",
+      "poll_locked": "Options cannot change after voting",
       "failed": "Something went wrong. Try again.",
       "channel_not_found": "Channel not found",
       "channel_forbidden": "You are not allowed to do this",
@@ -415,7 +506,9 @@
     "subtitle": "So you never miss a thing: everything important arrives instantly.",
     "itemMessages": "Direct messages",
     "itemGame": "Invites to the Flock game",
-    "yes": "Yes, turn on"
+    "yes": "Yes, turn on",
+    "no": "No",
+    "close": "Close"
   },
   "snow": {
     "title": "Snow",
@@ -973,7 +1066,6 @@
   "profile": {
     "creatorBadge": "Creator of Christ App",
     "editProfile": "Edit profile",
-    "online": "Online",
     "supportTitle": "Support",
     "supportText": "Questions, bugs or ideas — message me on Telegram",
     "iconCredits": {
@@ -7479,6 +7571,10 @@
     "home": "Go to chats"
   },
   "share": {
+    "channel": {
+      "kicker": "Christ App channel",
+      "fallback": "{title} channel on Christ App"
+    },
     "cards": {
       "home": {
         "kicker": "Community",

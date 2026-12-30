@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { Readable } from 'stream';
 import type { ReadableStream } from 'stream/web';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
+import { ChannelExtrasService } from './channel-extras.service';
 import { ChannelMediaService } from './channel-media.service';
 import { ChannelsService } from './channels.service';
 
@@ -46,12 +47,24 @@ export class ChannelMediaController {
   }
 }
 
+/** Данные для предпросмотра ссылки: без входа, только открытые каналы. */
+@Controller('channels/public')
+export class ChannelPublicController {
+  constructor(private readonly extras: ChannelExtrasService) {}
+
+  @Get(':username')
+  card(@Param('username') username: string) {
+    return this.extras.publicCard(username);
+  }
+}
+
 @UseGuards(JwtAuthGuard)
 @Controller('channels')
 export class ChannelsController {
   constructor(
     private readonly channels: ChannelsService,
     private readonly media: ChannelMediaService,
+    private readonly extras: ChannelExtrasService,
   ) {}
 
   @Get()
@@ -99,6 +112,66 @@ export class ChannelsController {
     return this.channels.react(postId, me(req), body.emoji);
   }
 
+  @Get('saved')
+  saved(@Req() req: Request) {
+    return this.extras.saved(me(req));
+  }
+
+  @Post('posts/:postId/save')
+  save(@Req() req: Request, @Param('postId') postId: string, @Body() body: Json) {
+    return this.extras.save(postId, me(req), body.saved);
+  }
+
+  @Post('posts/:postId/vote')
+  vote(@Req() req: Request, @Param('postId') postId: string, @Body() body: Json) {
+    return this.extras.vote(postId, me(req), body.options);
+  }
+
+  @Get('posts/:postId/comments')
+  comments(@Req() req: Request, @Param('postId') postId: string, @Query('cursor') cursor?: string) {
+    return this.extras.comments(postId, me(req), cursor);
+  }
+
+  @Post('posts/:postId/comments')
+  comment(@Req() req: Request, @Param('postId') postId: string, @Body() body: Json) {
+    return this.extras.addComment(postId, me(req), body);
+  }
+
+  @Delete('comments/:commentId')
+  deleteComment(@Req() req: Request, @Param('commentId') commentId: string) {
+    return this.extras.deleteComment(commentId, me(req));
+  }
+
+  @Put(':ref/sections')
+  sections(@Req() req: Request, @Param('ref') ref: string, @Body() body: Json) {
+    return this.extras.saveSections(ref, me(req), body.sections);
+  }
+
+  @Get(':ref/tracks')
+  tracks(@Req() req: Request, @Param('ref') ref: string) {
+    return this.extras.tracks(ref, me(req));
+  }
+
+  @Get(':ref/collections')
+  collections(@Req() req: Request, @Param('ref') ref: string, @Query('invite') invite?: string) {
+    return this.extras.collections(ref, me(req), invite);
+  }
+
+  @Post(':ref/collections')
+  createCollection(@Req() req: Request, @Param('ref') ref: string, @Body() body: Json) {
+    return this.extras.saveCollection(ref, me(req), body);
+  }
+
+  @Patch(':ref/collections/:id')
+  updateCollection(@Req() req: Request, @Param('ref') ref: string, @Param('id') id: string, @Body() body: Json) {
+    return this.extras.saveCollection(ref, me(req), body, id);
+  }
+
+  @Delete(':ref/collections/:id')
+  deleteCollection(@Req() req: Request, @Param('ref') ref: string, @Param('id') id: string) {
+    return this.extras.deleteCollection(ref, me(req), id);
+  }
+
   @Get(':ref')
   get(@Req() req: Request, @Param('ref') ref: string, @Query('invite') invite?: string) {
     return this.channels.get(ref, me(req), invite);
@@ -115,8 +188,8 @@ export class ChannelsController {
   }
 
   @Get(':ref/posts')
-  feed(@Req() req: Request, @Param('ref') ref: string, @Query('cursor') cursor?: string, @Query('invite') invite?: string, @Query('post') post?: string) {
-    return this.channels.feed(ref, me(req), cursor, invite, post);
+  feed(@Req() req: Request, @Param('ref') ref: string, @Query('cursor') cursor?: string, @Query('invite') invite?: string, @Query('post') post?: string, @Query('section') section?: string) {
+    return this.channels.feed(ref, me(req), cursor, invite, post, section);
   }
 
   @Post(':ref/posts')

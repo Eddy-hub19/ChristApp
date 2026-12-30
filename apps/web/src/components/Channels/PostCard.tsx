@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Eye, Flag, Lock, Music, Pause, Pencil, Pin, PinOff, Play, SmilePlus, Trash2 } from "lucide-react";
+import { Bookmark, Eye, Flag, Lock, MessageCircle, Music, Pause, Pencil, Pin, PinOff, Play, SmilePlus, Trash2 } from "lucide-react";
 import ShareButton from "@/components/ShareButton/ShareButton";
 import { channelKeys, channelsFetch, mediaUrl, REACTIONS, type Attachment, type ChannelPost } from "@/lib/channels/api";
 import { useChannelAudio } from "@/lib/channels/hooks";
+import Comments from "./Comments";
+import PollBlock from "./Poll";
 import s from "./Channels.module.scss";
 
 type Props = {
@@ -12,21 +14,29 @@ type Props = {
   channelTitle: string;
   username: string;
   staff: boolean;
-  onEdit: () => void;
-  onReport: () => void;
+  channelId: string;
+  /** Подписан ли читающий: голосовать и комментировать могут только подписчики. */
+  member: boolean;
+  onEdit?: () => void;
+  onReport?: () => void;
   onSeen: (postId: string) => void;
 };
 
 const duration = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
-export default function PostCard({ post, channelTitle, username, staff, onEdit, onReport, onSeen }: Props) {
+export default function PostCard({ post, channelTitle, username, channelId, member, staff, onEdit, onReport, onSeen }: Props) {
   const t = useTranslations("channels");
   const locale = useLocale();
   const queryClient = useQueryClient();
   const audio = useChannelAudio();
   const ref = useRef<HTMLElement>(null);
   const [picking, setPicking] = useState(false);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["channels", "posts"] });
+  const [talking, setTalking] = useState(false);
+  const save = useMutation({
+    mutationFn: () => channelsFetch(`/posts/${post.id}/save`, "POST", { saved: !post.saved }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: channelKeys.all }),
+  });
+  const refresh = () => Promise.all([["channels", "posts"], channelKeys.saved].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   const react = useMutation({ mutationFn: (emoji: string) => channelsFetch(`/posts/${post.id}/reactions`, "POST", { emoji }), onSettled: refresh });
   const pin = useMutation({ mutationFn: () => channelsFetch(`/posts/${post.id}/pin`, "POST", { pinned: !post.pinned }), onSettled: refresh });
   const remove = useMutation({ mutationFn: () => channelsFetch(`/posts/${post.id}`, "DELETE"), onSettled: () => queryClient.invalidateQueries({ queryKey: channelKeys.all }) });
@@ -50,7 +60,7 @@ export default function PostCard({ post, channelTitle, username, staff, onEdit, 
 
   const images = post.attachments.filter((a) => a.type === "image");
   const tracks = post.attachments.filter((a) => a.type === "audio");
-  const trackOf = (a: Attachment) => ({ id: a.assetId, audioUrl: mediaUrl(a.url)!, title: a.title || channelTitle, artist: a.artist || channelTitle, cover: mediaUrl(a.coverUrl) });
+  const trackOf = (a: Attachment) => ({ id: a.assetId, audioUrl: mediaUrl(a.url)!, title: a.title || channelTitle, artist: a.artist || channelTitle, cover: mediaUrl(a.coverUrl), roomId: `channel:${channelId}` });
 
   return (
     <article ref={ref} className={s.post} id={`post-${post.id}`}>
@@ -72,11 +82,11 @@ export default function PostCard({ post, channelTitle, username, staff, onEdit, 
               <Trash2 size={15} aria-hidden />
             </button>
           </>
-        ) : (
+        ) : onReport ? (
           <button type="button" className={s.iconButton} onClick={onReport} aria-label={t("report")}>
             <Flag size={15} aria-hidden />
           </button>
-        )}
+        ) : null}
       </header>
 
       {post.locked ? (
@@ -119,6 +129,7 @@ export default function PostCard({ post, channelTitle, username, staff, onEdit, 
             );
           })}
           {post.text ? <p className={s.postText}>{post.text}</p> : null}
+          {post.poll ? <PollBlock postId={post.id} poll={post.poll} member={member} /> : null}
         </>
       )}
 
@@ -151,12 +162,21 @@ export default function PostCard({ post, channelTitle, username, staff, onEdit, 
             ) : null}
           </span>
         ) : null}
+        {!post.locked && post.comments !== null ? (
+          <button type="button" className={s.reaction} onClick={() => setTalking((v) => !v)} aria-expanded={talking} aria-label={t("comments")}>
+            <MessageCircle size={14} aria-hidden /> {post.comments}
+          </button>
+        ) : null}
         <span className={s.spacer} />
+        <button type="button" className={s.iconButton} onClick={() => save.mutate()} aria-pressed={post.saved} aria-label={post.saved ? t("unsave") : t("save_post")}>
+          <Bookmark size={16} aria-hidden fill={post.saved ? "currentColor" : "none"} />
+        </button>
         <span className={s.views}>
           <Eye size={14} aria-hidden /> {post.views}
         </span>
         <ShareButton path={`/channels/${username}?post=${post.id}`} title={channelTitle} />
       </footer>
+      {talking && post.comments !== null ? <Comments postId={post.id} member={member} /> : null}
     </article>
   );
 }

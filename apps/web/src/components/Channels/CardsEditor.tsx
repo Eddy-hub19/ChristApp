@@ -9,7 +9,7 @@ import Uploader from "./Uploader";
 import s from "./Channels.module.scss";
 
 const MAX_CARDS = 12;
-const EMPTY: ChannelCard = { title: "", description: "", text: "", postId: null, imageUrl: null, audioUrl: null, audioTitle: "", imageAssetId: null, audioAssetId: null };
+const EMPTY: ChannelCard = { title: "", description: "", text: "", postId: null, imageUrl: null, audioUrl: null, audioTitle: "", imageAssetId: null, audioAssetId: null, wide: false };
 
 /** Карточки верхнего слайдера: добавить, изменить, переставить, удалить, выключить слайдер целиком. */
 export default function CardsEditor({ channel, posts, onClose }: { channel: Channel; posts: ChannelPost[]; onClose: () => void }) {
@@ -18,6 +18,8 @@ export default function CardsEditor({ channel, posts, onClose }: { channel: Chan
   const queryClient = useQueryClient();
   const [cards, setCards] = useState(() => channel.cards.map((c, i) => ({ ...c, key: c.id ?? String(i) })));
   const [enabled, setEnabled] = useState(channel.sliderEnabled);
+  const [size, setSize] = useState(channel.sliderSize);
+  const [auto, setAuto] = useState(channel.sliderAuto);
 
   const patch = (key: string, data: Partial<ChannelCard>) => setCards((prev) => prev.map((c) => (c.key === key ? { ...c, ...data } : c)));
   const move = (index: number, step: 1 | -1) =>
@@ -30,9 +32,9 @@ export default function CardsEditor({ channel, posts, onClose }: { channel: Chan
   const save = useMutation({
     mutationFn: async () => {
       await channelsFetch(`/${channel.id}/cards`, "PUT", {
-        cards: cards.map(({ title, description, text, postId, imageAssetId, audioAssetId, audioTitle }) => ({ title, description, text, postId, imageAssetId, audioAssetId, audioTitle })),
+        cards: cards.map(({ title, description, text, postId, imageAssetId, audioAssetId, audioTitle, wide }) => ({ title, description, text, postId, imageAssetId, audioAssetId, audioTitle, wide })),
       });
-      if (enabled !== channel.sliderEnabled) await channelsFetch(`/${channel.id}`, "PATCH", { sliderEnabled: enabled });
+      await channelsFetch(`/${channel.id}`, "PATCH", { sliderEnabled: enabled, sliderSize: size, sliderAuto: auto });
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: channelKeys.all });
@@ -57,6 +59,18 @@ export default function CardsEditor({ channel, posts, onClose }: { channel: Chan
           <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           <span>{t("sliderEnabled")}</span>
         </label>
+        <label className={s.check}>
+          <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
+          <span>{t("sliderAuto")}</span>
+        </label>
+        <label className={s.field}>
+          <span>{t("sliderSize")}</span>
+          <select className={s.input} value={size} onChange={(e) => setSize(e.target.value as typeof size)}>
+            <option value="small">{t("sizes.small")}</option>
+            <option value="medium">{t("sizes.medium")}</option>
+            <option value="large">{t("sizes.large")}</option>
+          </select>
+        </label>
         {cards.map((card, index) => (
           <fieldset key={card.key} className={s.cardEdit}>
             <div className={s.cardEditTools}>
@@ -71,6 +85,10 @@ export default function CardsEditor({ channel, posts, onClose }: { channel: Chan
                 <Trash2 size={16} aria-hidden />
               </button>
             </div>
+            <label className={s.check}>
+              <input type="checkbox" checked={card.wide} onChange={(e) => patch(card.key, { wide: e.target.checked })} />
+              <span>{t("wideCard")}</span>
+            </label>
             <input className={s.input} placeholder={t("cardTitle")} maxLength={120} value={card.title} onChange={(e) => patch(card.key, { title: e.target.value })} />
             <input className={s.input} placeholder={t("description")} maxLength={300} value={card.description} onChange={(e) => patch(card.key, { description: e.target.value })} />
             <textarea className={s.input} placeholder={t("text")} rows={2} maxLength={2000} value={card.text} onChange={(e) => patch(card.key, { text: e.target.value })} />
