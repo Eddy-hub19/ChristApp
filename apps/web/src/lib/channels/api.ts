@@ -128,7 +128,6 @@ export async function uploadToChannel(
     kind: options.kind,
     access: options.access ?? "PUBLIC",
     purpose: options.purpose,
-    rightsConfirmed: true,
   });
   if (file.size > ticket.maxBytes) throw new ChannelError("file_too_large", 400);
   const form = new FormData();

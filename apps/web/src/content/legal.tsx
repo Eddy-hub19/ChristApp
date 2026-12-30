@@ -319,7 +319,7 @@ export const termsOfService: LegalDocument = {
   description:
     "The terms that apply when you use Christ App: accounts, community rules, your content and moderation.",
   effectiveDate: "November 11, 2026",
-  lastUpdated: "November 18, 2026",
+  lastUpdated: "December 30, 2026",
   intro: (
     <>
       Christ App is an app for chatting, reading the Bible, taking notes, and
@@ -355,6 +355,21 @@ export const termsOfService: LegalDocument = {
           type: "p",
           content:
             "You retain the rights to the messages, images, and notes you create. You give Christ App permission to store your content and display it to people who have access to it through the feature you use. This permission applies only as needed to provide that feature.",
+        },
+      ],
+    },
+    {
+      heading: "Channels",
+      blocks: [
+        {
+          type: "p",
+          content:
+            "The author of a post and the channel owner are responsible for everything published in a channel. By publishing text, images or audio you confirm that you have the right to do so and do not infringe anyone’s copyright or personal rights.",
+        },
+        {
+          type: "p",
+          content:
+            "The community rules above apply to channels. Channels and posts can be reported, content that breaks the rules may be removed, and access to channels may be restricted.",
         },
       ],
     },

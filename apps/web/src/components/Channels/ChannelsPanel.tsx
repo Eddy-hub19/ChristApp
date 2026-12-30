@@ -6,6 +6,7 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { channelKeys, channelsFetch, mediaUrl, type ChannelSummary } from "@/lib/channels/api";
 import { useMyChannels } from "@/lib/channels/hooks";
 import ChannelForm from "./ChannelForm";
+import ChannelRules from "./ChannelRules";
 import s from "./Channels.module.scss";
 
 /** Вкладка «Каналы» в мессенджере: свои и подписки, поиск публичных, создание. */
@@ -68,6 +69,7 @@ export default function ChannelsPanel() {
           </li>
         ))}
       </ul>
+      <ChannelRules />
       {creating ? (
         <ChannelForm
           onClose={() => setCreating(false)}

@@ -18,7 +18,6 @@ export default function CardsEditor({ channel, posts, onClose }: { channel: Chan
   const queryClient = useQueryClient();
   const [cards, setCards] = useState(() => channel.cards.map((c, i) => ({ ...c, key: c.id ?? String(i) })));
   const [enabled, setEnabled] = useState(channel.sliderEnabled);
-  const [rights, setRights] = useState(false);
 
   const patch = (key: string, data: Partial<ChannelCard>) => setCards((prev) => prev.map((c) => (c.key === key ? { ...c, ...data } : c)));
   const move = (index: number, step: 1 | -1) =>
@@ -58,10 +57,6 @@ export default function CardsEditor({ channel, posts, onClose }: { channel: Chan
           <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           <span>{t("sliderEnabled")}</span>
         </label>
-        <label className={s.check}>
-          <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} />
-          <span>{t("rights")}</span>
-        </label>
         {cards.map((card, index) => (
           <fieldset key={card.key} className={s.cardEdit}>
             <div className={s.cardEditTools}>
@@ -92,7 +87,6 @@ export default function CardsEditor({ channel, posts, onClose }: { channel: Chan
               kind="image"
               purpose={channel.isPublic ? "decor" : undefined}
               label={t("image")}
-              disabled={!rights}
               preview={card.imageUrl?.startsWith("blob:") ? card.imageUrl : mediaUrl(card.imageUrl)}
               onDone={(u, _f, localUrl) => patch(card.key, { imageAssetId: u.assetId, imageUrl: localUrl })}
               onClear={() => patch(card.key, { imageAssetId: null, imageUrl: null })}
@@ -102,7 +96,6 @@ export default function CardsEditor({ channel, posts, onClose }: { channel: Chan
               kind="audio"
               purpose={channel.isPublic ? "decor" : undefined}
               label={card.audioAssetId ? t("audioAdded") : t("audio")}
-              disabled={!rights}
               onDone={(u, file) => patch(card.key, { audioAssetId: u.assetId, audioTitle: card.audioTitle || file.name.replace(/\.[^.]+$/, "") })}
             />
             {card.audioAssetId ? (
