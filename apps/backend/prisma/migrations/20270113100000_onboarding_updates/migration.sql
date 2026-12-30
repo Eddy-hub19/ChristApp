@@ -1,0 +1,3 @@
+ALTER TABLE "OnboardingState"
+    ADD COLUMN "updateStep" INTEGER NOT NULL DEFAULT 0,
+    ADD COLUMN "updateVersion" INTEGER NOT NULL DEFAULT 0;

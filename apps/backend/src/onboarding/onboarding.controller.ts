@@ -4,7 +4,7 @@ import { JwtAuthGuard } from 'src/auth/jwt.guard';
 import { OnboardingService } from './onboarding.service';
 import { type OnboardingAction } from './onboarding.logic';
 
-const TYPES = new Set(['welcome_done', 'skip', 'tour_step', 'tour_done', 'hint_seen', 'legacy_offer_shown', 'replay', 'hints_reset']);
+const TYPES = new Set(['position', 'update_position', 'updates_seen', 'welcome_done', 'skip', 'tour_step', 'tour_done', 'hint_seen', 'legacy_offer_shown', 'replay', 'hints_reset']);
 
 @Controller('onboarding')
 @UseGuards(JwtAuthGuard)
@@ -21,7 +21,7 @@ export class OnboardingController {
   }
 
   @Patch()
-  act(@Req() req: Request, @Body() body: { type?: unknown; step?: unknown; id?: unknown }) {
+  act(@Req() req: Request, @Body() body: { type?: unknown; version?: unknown; step?: unknown; id?: unknown }) {
     if (typeof body?.type !== 'string' || !TYPES.has(body.type)) throw new BadRequestException({ code: 'invalid_action' });
     return this.onboarding.act(this.uid(req), body as OnboardingAction);
   }

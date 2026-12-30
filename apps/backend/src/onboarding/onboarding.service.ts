@@ -2,13 +2,15 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { ONBOARDING_CONFIG } from './onboarding.config';
-import { onboardingFlags, planAction, type OnboardingAction, type OnboardingRow } from './onboarding.logic';
+import { onboardingFlags, pendingUpdates, planAction, type OnboardingAction, type OnboardingRow } from './onboarding.logic';
 
 const SELECT = {
   kind: true,
   welcomeDoneAt: true,
   skippedAt: true,
   tourStep: true,
+  updateStep: true,
+  updateVersion: true,
   tourDoneAt: true,
   hintsSeen: true,
   version: true,
@@ -24,6 +26,7 @@ export function onboardingView(row: OnboardingRow) {
       welcomeDone: row.welcomeDoneAt !== null,
       skipped: row.skippedAt !== null,
       tourStep: row.tourStep,
+      updateStep: row.updateVersion === ONBOARDING_CONFIG.tutorialVersion ? row.updateStep ?? 0 : 0,
       tourDone: row.tourDoneAt !== null,
       hintsSeen: row.hintsSeen,
       version: row.version,
@@ -34,6 +37,7 @@ export function onboardingView(row: OnboardingRow) {
       rewardRubies: ONBOARDING_CONFIG.rewardRubies,
       tutorialVersion: ONBOARDING_CONFIG.tutorialVersion,
       tourSteps: ONBOARDING_CONFIG.tourSteps,
+      updates: pendingUpdates(row),
     },
   };
 }
@@ -62,6 +66,14 @@ export class OnboardingService {
     const patch = planAction(row, action, new Date());
     if (patch === null) throw new BadRequestException({ code: 'invalid_action' });
     if (Object.keys(patch).length === 0) return onboardingView(row);
+    // Запоздавший переход не должен снова открыть уже завершённый тур.
+    if (action.type === 'position') {
+      await this.prisma.onboardingState.updateMany({
+        where: { userId, kind: 'new', tourDoneAt: null, skippedAt: null },
+        data: patch,
+      });
+      return this.get(userId);
+    }
     const next = await this.prisma.onboardingState.update({ where: { userId }, data: patch, select: SELECT });
     return onboardingView(next);
   }
