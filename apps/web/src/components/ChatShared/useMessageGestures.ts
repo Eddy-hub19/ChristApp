@@ -40,6 +40,11 @@ function vibrate(ms: number) {
 const DEFAULT_INTERACTIVE_SELECTOR =
   "button, a, input, textarea, select, audio, video, iframe, [data-bubble-control]";
 
+/** Картки на весь пузир (канал): тап відкриває саму картку, а довгий тап і правий клік - меню повідомлення. */
+function isMenuThrough(target: EventTarget | null): boolean {
+  return target instanceof Element && Boolean(target.closest("[data-bubble-menu]"));
+}
+
 /** Тут палець сам тягне горизонтально (повзунки, перемотка голосового): свайп-відповідь не стартуємо. */
 const NO_SWIPE_SELECTOR = "input, textarea, select, [data-no-swipe]";
 
@@ -133,7 +138,7 @@ export function useMessageGestures<T extends HTMLElement>({
     const el = elementRef.current;
     if (el) el.style.transition = "none";
     clearTimer();
-    if (interactive) return;
+    if (interactive && !isMenuThrough(event.target)) return;
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
       if (modeRef.current !== "pending") return;
@@ -194,7 +199,7 @@ export function useMessageGestures<T extends HTMLElement>({
   const onTouchCancel = () => finishTouch(false);
 
   const onContextMenu = (event: MouseEvent<T>) => {
-    if (isInteractiveTarget(event.target)) return;
+    if (isInteractiveTarget(event.target) && !isMenuThrough(event.target)) return;
     event.preventDefault();
     // Android після довгого тапу шле ще й contextmenu — меню вже відкрите.
     if (Date.now() - lastMenuAtRef.current < 800) return;
