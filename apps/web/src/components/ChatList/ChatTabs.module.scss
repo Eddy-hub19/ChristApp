@@ -54,9 +54,15 @@
 
 .features {
   display: flex;
-  gap: 8px;
+  flex-shrink: 0;
+  gap: 10px;
   overflow-x: auto;
-  padding: 12px 12px 2px;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 12px;
+  -webkit-overflow-scrolling: touch;
+  // запас снизу и сверху, чтобы приподнятая карточка и её тень не обрезались
+  padding: 14px 12px 10px;
   scrollbar-width: none;
 
   &::-webkit-scrollbar {
@@ -65,37 +71,77 @@
 }
 
 .feature {
-  display: flex;
-  flex: 0 0 64px;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  color: var(--foreground);
-  text-decoration: none;
-}
-
-.featureIcon {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 16px;
+  position: relative;
+  flex: 0 0 150px;
+  height: 95px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #1c2240;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
   color: #fff;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.22);
-  transition: transform 0.15s;
+  text-decoration: none;
+  scroll-snap-align: start;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+
+  // затемнение снизу, чтобы название читалось на любой обложке
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.45) 38%, rgba(0, 0, 0, 0) 68%);
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  &:active {
+    transform: scale(0.96);
+  }
 }
 
-.feature:active .featureIcon {
-  transform: scale(0.93);
+.featureCover {
+  object-fit: cover;
+  user-select: none;
+  transition: transform 0.35s ease;
+}
+
+@media (hover: hover) {
+  .feature:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 9px 18px rgba(0, 0, 0, 0.32);
+  }
+
+  .feature:hover .featureCover {
+    transform: scale(1.07);
+  }
+
+  .feature:hover:active {
+    transform: scale(0.96);
+  }
 }
 
 .featureName {
-  max-width: 100%;
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  left: 10px;
+  z-index: 2;
   overflow: hidden;
   font-family: var(--ui-font);
-  font-size: 11px;
-  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
   text-overflow: ellipsis;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
   white-space: nowrap;
 }
 
@@ -119,10 +165,6 @@
     background: rgba(232, 189, 112, 0.22);
   }
 
-  .feature {
-    color: var(--v2-text);
-  }
-
   .tab {
     color: color-mix(in srgb, var(--v2-text) 66%, transparent);
 
@@ -133,7 +175,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .thumb {
+  .thumb,
+  .feature,
+  .featureCover {
     transition: none;
   }
 }

@@ -313,7 +313,6 @@ export class ChannelsService {
   async signUpload(ref: string, userId: string, body: Body) {
     const { channel } = await this.requireRole(ref, userId, ['OWNER', 'ADMIN']);
     this.assertMayWrite(userId);
-    if (body.rightsConfirmed !== true) throw new BadRequestException('rights_required');
     if (!isUploadKind(body.kind)) throw new BadRequestException('kind_invalid');
     // оформление канала всегда открыто: его видно в поиске и на приглашении
     const decor = body.kind === 'avatar' || body.kind === 'cover' || body.purpose === 'decor';
@@ -415,7 +414,6 @@ export class ChannelsService {
   async createPost(ref: string, userId: string, body: Body) {
     const { channel } = await this.requireRole(ref, userId, ['OWNER', 'ADMIN']);
     this.assertMayWrite(userId);
-    if (body.rightsConfirmed !== true) throw new BadRequestException('rights_required');
     const today = await this.prisma.channelPost.count({ where: { channelId: channel.id, createdAt: { gt: new Date(Date.now() - 86_400_000) } } });
     if (today >= CHANNEL_LIMITS.postsPerDay) throw new HttpException('posts_limit', HttpStatus.TOO_MANY_REQUESTS);
     const text = parseText(body.text, 8000, 'text_invalid');

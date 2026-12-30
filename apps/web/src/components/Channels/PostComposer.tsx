@@ -18,7 +18,6 @@ export default function PostComposer({ channel, post, onClose }: { channel: stri
   const queryClient = useQueryClient();
   const [text, setText] = useState(post?.text ?? "");
   const [access, setAccess] = useState<ChannelAccess>(post?.access ?? "PUBLIC");
-  const [rights, setRights] = useState(false);
   const [items, setItems] = useState<Draft[]>(() => (post?.attachments ?? []).map((a) => ({ ...a, preview: mediaUrl(a.url), coverPreview: mediaUrl(a.coverUrl) })));
 
   const patch = (assetId: string, data: Partial<Draft>) => setItems((prev) => prev.map((a) => (a.assetId === assetId ? { ...a, ...data } : a)));
@@ -28,7 +27,6 @@ export default function PostComposer({ channel, post, onClose }: { channel: stri
       const body = {
         text,
         access,
-        rightsConfirmed: rights,
         attachments: items.map(({ type, assetId, coverAssetId, title, artist, description }) => ({ type, assetId, coverAssetId, title, artist, description })),
       };
       return post ? channelsFetch(`/posts/${post.id}`, "PATCH", body) : channelsFetch(`/${channel}/posts`, "POST", body);
@@ -49,7 +47,7 @@ export default function PostComposer({ channel, post, onClose }: { channel: stri
       title={post ? t("editPost") : t("newPost")}
       onClose={onClose}
       footer={
-        <button type="button" className={s.primary} disabled={(!text.trim() && !items.length) || (!post && !rights) || save.isPending} onClick={() => save.mutate()}>
+        <button type="button" className={s.primary} disabled={(!text.trim() && !items.length) || save.isPending} onClick={() => save.mutate()}>
           {post ? t("save") : t("publish")}
         </button>
       }
@@ -62,10 +60,6 @@ export default function PostComposer({ channel, post, onClose }: { channel: stri
             <option value="PUBLIC">{t("accessPublic")}</option>
             <option value="SUBSCRIBERS">{t("accessSubscribers")}</option>
           </select>
-        </label>
-        <label className={s.check}>
-          <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} />
-          <span>{t("rights")}</span>
         </label>
 
         {items.map((item) => (
@@ -91,7 +85,6 @@ export default function PostComposer({ channel, post, onClose }: { channel: stri
                   kind="image"
                   access={access}
                   label={t("trackCover")}
-                  disabled={!rights}
                   preview={item.coverPreview}
                   onDone={(u, _f, localUrl) => patch(item.assetId, { coverAssetId: u.assetId, coverPreview: localUrl })}
                   onClear={() => patch(item.assetId, { coverAssetId: null, coverPreview: undefined })}
@@ -101,8 +94,8 @@ export default function PostComposer({ channel, post, onClose }: { channel: stri
           </fieldset>
         ))}
 
-        <Uploader channel={channel} kind="image" access={access} multiple label={t("addImages")} disabled={!rights} onDone={(u, _f, localUrl) => add("image", u.assetId, { preview: localUrl })} />
-        <Uploader channel={channel} kind="audio" access={access} label={t("addAudio")} disabled={!rights} onDone={(u, file) => add("audio", u.assetId, { title: file.name.replace(/\.[^.]+$/, "").slice(0, 160) })} />
+        <Uploader channel={channel} kind="image" access={access} multiple label={t("addImages")} onDone={(u, _f, localUrl) => add("image", u.assetId, { preview: localUrl })} />
+        <Uploader channel={channel} kind="audio" access={access} label={t("addAudio")} onDone={(u, file) => add("audio", u.assetId, { title: file.name.replace(/\.[^.]+$/, "").slice(0, 160) })} />
         {save.isError ? <p className={s.error} role="alert">{errorText(save.error)}</p> : null}
       </div>
     </Sheet>

@@ -1,5 +1,13 @@
 {
   "channels": {
+    "rules": {
+      "link": "Channel rules",
+      "title": "Channel rules",
+      "responsibility": "The author of a post and the channel owner are responsible for everything published in the channel.",
+      "rights": "By publishing text, images or audio you confirm that you have the right to do so and do not infringe anyone’s copyright or personal rights.",
+      "forbidden": "Threats, harassment, discrimination, spam, fraud and sharing someone else’s personal information without permission are prohibited.",
+      "moderation": "Channels and posts can be reported. Content that breaks these rules may be removed and access to channels may be restricted."
+    },
     "create": "Create channel",
     "createShort": "Create",
     "searchPlaceholder": "Search public channels",
@@ -22,7 +30,6 @@
     "avatar": "Avatar",
     "cover": "Cover",
     "imagesLater": "You can add an avatar and a cover in settings after creating.",
-    "rights": "I confirm I have the right to publish this content",
     "uploading": "Uploading {percent}%",
     "remove": "Remove",
     "subscribe": "Subscribe",
@@ -95,7 +102,6 @@
       "cards_limit": "Up to 12 cards",
       "posts_limit": "Daily post limit reached",
       "post_empty": "Add text or a file",
-      "rights_required": "Confirm your rights to the content",
       "file_too_large": "File is too large (images up to 10 MB, audio up to 80 MB)",
       "format_invalid": "Unsupported format",
       "upload_failed": "Upload failed",

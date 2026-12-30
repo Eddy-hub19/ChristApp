@@ -5,6 +5,7 @@ import Sheet from "@/components/Cinema/Sheet";
 import { channelKeys, channelsFetch, mediaUrl, type Channel } from "@/lib/channels/api";
 import { useChannelError } from "@/lib/channels/hooks";
 import Uploader from "./Uploader";
+import ChannelRules from "./ChannelRules";
 import s from "./Channels.module.scss";
 
 const ACCENTS = ["#8b6cf0", "#4f8fe0", "#3aa6a0", "#5caf5c", "#e2a53a", "#e0655a", "#d06aa8", "#8a7a66"];
@@ -19,7 +20,6 @@ export default function ChannelForm({ channel, onClose, onSaved }: { channel?: C
   const [description, setDescription] = useState(channel?.description ?? "");
   const [accent, setAccent] = useState(channel?.accent ?? ACCENTS[0]);
   const [isPublic, setPublic] = useState(channel?.isPublic ?? true);
-  const [rights, setRights] = useState(false);
   const [images, setImages] = useState<{ avatar?: string | null; cover?: string | null }>({});
   const [previews, setPreviews] = useState({ avatar: mediaUrl(channel?.avatarUrl), cover: mediaUrl(channel?.coverUrl) });
 
@@ -86,17 +86,12 @@ export default function ChannelForm({ channel, onClose, onSaved }: { channel?: C
         </label>
         {channel ? (
           <>
-            <label className={s.check}>
-              <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} />
-              <span>{t("rights")}</span>
-            </label>
             {(["avatar", "cover"] as const).map((kind) => (
               <Uploader
                 key={kind}
                 channel={channel.id}
                 kind={kind}
                 label={t(kind)}
-                disabled={!rights}
                 preview={previews[kind]}
                 onDone={(uploaded, _file, localUrl) => {
                   setImages((prev) => ({ ...prev, [kind]: uploaded.assetId }));
@@ -112,6 +107,7 @@ export default function ChannelForm({ channel, onClose, onSaved }: { channel?: C
         ) : (
           <p className={s.hint}>{t("imagesLater")}</p>
         )}
+        <ChannelRules />
         {save.isError ? <p className={s.error} role="alert">{errorText(save.error)}</p> : null}
       </div>
     </Sheet>
