@@ -1491,9 +1491,27 @@ model ChannelPost {
   poll        ChannelPoll?
   saves       ChannelPostSave[]
   collected   ChannelCollectionItem[]
+  song        ChannelSong?
 
   @@index([channelId, createdAt])
   @@index([channelId, sectionId, createdAt])
+}
+
+/// Песня в публикации: аудио и фото - обычные вложения публикации. `sections` разбирает `parseSong`:
+/// секции → строки → аккорды с позицией в тексте строки.
+model ChannelSong {
+  postId        String      @id
+  title         String      @db.VarChar(160)
+  artist        String      @default("") @db.VarChar(160)
+  authors       String      @default("") @db.VarChar(240)
+  album         String      @default("") @db.VarChar(160)
+  songKey       String      @default("") @db.VarChar(4)
+  bpm           Int?
+  timeSignature String      @default("") @db.VarChar(8)
+  capo          Int?
+  sections      Json        @default("[]")
+  searchText    String      @default("")
+  post          ChannelPost @relation(fields: [postId], references: [id], onDelete: Cascade)
 }
 
 /// Вложение публикации. Новый тип контента (видео, документ) - новое значение `type`.
