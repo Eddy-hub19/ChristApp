@@ -125,6 +125,44 @@ const ICONS: Record<NewsIcon, () => ReactNode> = {
         <path d="M5 26c3 2 6-2 11 0s8-2 11 0" fill="none" stroke="#6fd0e0" strokeWidth="2" />
       </>,
     ),
+  helper: () =>
+    svg(
+      <>
+        <circle cx="10" cy="22" r="6" fill="#f3e7cf" stroke={EDGE} strokeWidth="1.4" />
+        <circle cx="18" cy="21" r="7" fill="#f3e7cf" stroke={EDGE} strokeWidth="1.4" />
+        <circle cx="21" cy="16" r="7" fill="#c99f7c" stroke={EDGE} strokeWidth="1.6" />
+        <ellipse cx="20" cy="10" rx="11" ry="3.4" fill={GOLD} stroke={EDGE} strokeWidth="1.4" />
+        <path d="M14 10c0-7 12-7 12 0z" fill={GOLD} stroke={EDGE} strokeWidth="1.4" />
+        <circle cx="19" cy="16" r="1.3" fill="#1d1612" />
+        <circle cx="24" cy="16" r="1.3" fill="#1d1612" />
+        <path d="M15 22h12l-6 6z" fill="#5fae4b" stroke="#2f5a2a" strokeWidth="1.2" />
+      </>,
+    ),
+  eagle: () =>
+    svg(
+      <>
+        <path d="M2 9c7-1 11 3 14 8 3-5 7-9 14-8-2 2-3 3-3 5-2 0-3 1-3 3-3 0-5 2-8 8-3-6-5-8-8-8 0-2-1-3-3-3 0-2-1-3-3-5z" fill="#8a5a2b" stroke={EDGE} strokeWidth="1.6" />
+        <circle cx="16" cy="14" r="4.2" fill="#f6e7bd" stroke={EDGE} strokeWidth="1.4" />
+        <path d="M16 15l3 2-3 2z" fill={GOLD} stroke={EDGE} strokeWidth="1" />
+        <circle cx="15" cy="13" r="1.1" fill="#2a1a1c" />
+      </>,
+    ),
+  armor: () =>
+    svg(
+      <>
+        <path d="M16 3l11 4v9c0 7-5 11-11 13C10 27 5 23 5 16V7z" fill="#8e9aa6" stroke={EDGE} strokeWidth="1.8" />
+        <circle cx="12" cy="13" r="3.6" fill="#f3efe4" />
+        <circle cx="19" cy="13" r="3.6" fill="#f3efe4" />
+        <circle cx="16" cy="18" r="4.4" fill="#f3efe4" />
+      </>,
+    ),
+  tree: () =>
+    svg(
+      <>
+        <path d="M14 20h4v9h-4z" fill="#8a5a2b" stroke={EDGE} strokeWidth="1.4" />
+        <path d="M16 2l9 11h-4l6 9H5l6-9H7z" fill="#5fae4b" stroke="#2f5a2a" strokeWidth="1.6" />
+      </>,
+    ),
   parrot: () =>
     svg(
       <>

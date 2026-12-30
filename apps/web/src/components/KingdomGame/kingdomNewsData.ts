@@ -2,7 +2,7 @@
  * «Что нового» в Королевстве. Для нового обновления ДОПИШИТЕ запись в конец `KINGDOM_NEWS`
  * (version - целое, больше предыдущей). Текст - пара слов на язык, без деталей.
  */
-export type NewsIcon = "garden" | "plots" | "clock" | "bug" | "fire" | "chat" | "storage" | "bag" | "boat" | "chest" | "speed" | "bell" | "skin" | "parrot";
+export type NewsIcon = "garden" | "plots" | "clock" | "bug" | "fire" | "chat" | "storage" | "bag" | "boat" | "chest" | "speed" | "bell" | "skin" | "parrot" | "helper" | "eagle" | "armor" | "tree";
 export type NewsLang = "ua" | "ru" | "en";
 
 export interface NewsItem {
@@ -31,6 +31,20 @@ export const KINGDOM_NEWS: NewsEntry[] = [
       { icon: "bug", text: { ua: "Режим тестувальника та баг-репорти", ru: "Режим тестировщика и баг-репорты", en: "Tester mode and bug reports" } },
       { icon: "fire", text: { ua: "Нові звуки плавильні та шахти", ru: "Новые звуки плавильни и шахты", en: "New smelter and mine sounds" } },
       { icon: "chat", text: { ua: "Чат без затримок", ru: "Чат без задержек", en: "Instant chat" } },
+    ],
+  },
+  {
+    version: 2,
+    date: "2026-12-30",
+    items: [
+      { icon: "helper", text: { ua: "Помічник Тимко та його хатинка", ru: "Помощник Тимка и его домик", en: "Timmy the helper and his house" } },
+      { icon: "chat", text: { ua: "Швидкі фрази та конструктор", ru: "Быстрые фразы и конструктор", en: "Quick phrases and a builder" } },
+      { icon: "bell", text: { ua: "Повідомлення напарника на екрані", ru: "Сообщения напарника на экране", en: "Partner messages on screen" } },
+      { icon: "armor", text: { ua: "Вовняні обладунки з вовків", ru: "Доспехи из волчьей шерсти", en: "Wolf wool armor" } },
+      { icon: "storage", text: { ua: "Оплата з наплічника та складу", ru: "Оплата из рюкзака и склада", en: "Pay with backpack and storage" } },
+      { icon: "bag", text: { ua: "Вантаж видно над овечкою", ru: "Груз виден над овечкой", en: "See your load above the sheep" } },
+      { icon: "eagle", text: { ua: "Чесніший орел", ru: "Более честный орёл", en: "A fairer eagle" } },
+      { icon: "tree", text: { ua: "Дерева й камені ростуть у нових місцях", ru: "Деревья и камни растут в новых местах", en: "Trees and rocks regrow elsewhere" } },
     ],
   },
 ];
