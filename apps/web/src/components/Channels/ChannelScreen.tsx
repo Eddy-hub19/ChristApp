@@ -279,6 +279,7 @@ export default function ChannelScreen({ username }: { username: string }) {
                 post={post}
                 channelId={channel.id}
                 owner={channel.role === "OWNER"}
+                invite={channel.isPublic ? null : channel.inviteToken}
                 channelTitle={channel.title}
                 username={channel.username}
                 member={Boolean(channel.role)}

@@ -92,6 +92,8 @@
     "cardLabel": "Канал Christ App",
     "cardUnavailable": "Канал недоступен",
     "cardUnavailableHint": "Возможно, он закрытый или удалён.",
+    "openPost": "Открыть публикацию",
+    "postUnavailable": "Публикация удалена или недоступна",
     "openChannel": "Открыть канал",
     "shareTo": "Кому отправить?",
     "shareLoading": "Загружаем чаты…",

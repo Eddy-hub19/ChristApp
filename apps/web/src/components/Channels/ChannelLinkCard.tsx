@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { Lock } from "lucide-react";
 import { Link } from "@/i18n/navigation";
-import { ChannelError, channelsFetch, mediaUrl, type Channel } from "@/lib/channels/api";
+import { ChannelError, channelsFetch, mediaUrl, type Channel, type ChannelPost } from "@/lib/channels/api";
 import s from "./ChannelLinkCard.module.scss";
 
 export type ChannelLink = { username: string; search: string };
@@ -33,6 +33,22 @@ function useLinkedChannel({ username, search }: ChannelLink) {
   });
 }
 
+/** Пересланная публикация: доступ проверяет сервер так же, как в самой ленте. */
+function useLinkedPost({ username, search }: ChannelLink) {
+  const params = new URLSearchParams(search);
+  const postId = params.get("post");
+  const invite = params.get("invite");
+  const query = useQuery({
+    queryKey: ["channels", "card-post", username, postId ?? "", invite ?? ""],
+    queryFn: () =>
+      channelsFetch<{ posts: ChannelPost[] }>(`/${username}/posts?post=${encodeURIComponent(postId!)}${invite ? `&invite=${encodeURIComponent(invite)}` : ""}`),
+    enabled: Boolean(postId),
+    staleTime: 60_000,
+    retry: false,
+  });
+  return { postId, post: query.data?.posts[0], missing: query.isError || query.data?.posts.length === 0 };
+}
+
 /** Подпись «Поделиться каналом» - это только название: под карточкой оно было бы повтором. Свой текст остаётся. */
 export function HideChannelTitle({ link, text, children }: { link: ChannelLink; text: string; children: React.ReactNode }) {
   const { data } = useLinkedChannel(link);
@@ -52,7 +68,11 @@ function fallbackCover(channel: Channel) {
 export default function ChannelLinkCard({ username, search }: ChannelLink) {
   const t = useTranslations("channels");
   const { data, isPending } = useLinkedChannel({ username, search });
-  const cover = mediaUrl(data?.coverUrl);
+  const { postId, post, missing } = useLinkedPost({ username, search });
+  const image = post?.attachments.find((a) => a.type === "image");
+  const track = post?.attachments.find((a) => a.type === "audio");
+  // у публикации с картинкой вместо обложки канала - она сама
+  const cover = mediaUrl(image?.url ?? track?.coverUrl ?? data?.coverUrl);
   const avatar = mediaUrl(data?.avatarUrl);
 
   return (
@@ -97,7 +117,18 @@ export default function ChannelLinkCard({ username, search }: ChannelLink) {
             <span className={s.meta}>
               @{data.username} · {t("subscribersCount", { count: data.subscribers })}
             </span>
-            {data.description ? <span className={s.description}>{data.description}</span> : null}
+            {postId ? (
+              <>
+                {track ? <span className={s.track}>♪ {track.title || t("audio")}</span> : null}
+                {post?.locked || missing ? (
+                  <span className={s.description}>{t(missing ? "postUnavailable" : "lockedPost")}</span>
+                ) : post?.text || post?.poll ? (
+                  <span className={`${s.description} ${s.postText}`}>{post.text || post.poll?.question}</span>
+                ) : null}
+              </>
+            ) : data.description ? (
+              <span className={s.description}>{data.description}</span>
+            ) : null}
           </>
         ) : isPending ? (
           <>
@@ -110,7 +141,7 @@ export default function ChannelLinkCard({ username, search }: ChannelLink) {
             <span className={s.description}>{t("cardUnavailableHint")}</span>
           </>
         )}
-        <span className={s.button}>{t("openChannel")}</span>
+        <span className={s.button}>{t(postId ? "openPost" : "openChannel")}</span>
       </span>
     </Link>
   );

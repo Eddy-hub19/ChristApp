@@ -13,15 +13,16 @@ import { shareUrl } from "@/lib/share/links";
 import s from "./Channels.module.scss";
 
 type Props = { path: string; title: string };
+type ButtonProps = Props & { className?: string; iconSize?: number };
 
-/** «Поделиться» каналом: отправка другу или в группу внутри приложения, ниже - обычная ссылка наружу. */
-export default function ChannelShare({ path, title }: Props) {
+/** «Поделиться» каналом или его публикацией: отправка другу или в группу внутри приложения, ниже - обычная ссылка наружу. */
+export default function ChannelShare({ path, title, className = s.round, iconSize = 18 }: ButtonProps) {
   const t = useTranslations("channels");
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={s.round} onClick={() => setOpen(true)} aria-label={t("shareAction")} title={t("shareAction")}>
-        <Share2 size={18} aria-hidden />
+      <button type="button" className={className} onClick={() => setOpen(true)} aria-label={t("shareAction")} title={t("shareAction")}>
+        <Share2 size={iconSize} aria-hidden />
       </button>
       {open ? (
         <Sheet open title={t("shareTo")} onClose={() => setOpen(false)}>

@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Eye, Flag, Lock, MessageCircle, Music, Pause, Pencil, Pin, PinOff, Play, SmilePlus, Trash2, Users } from "lucide-react";
-import ShareButton from "@/components/ShareButton/ShareButton";
 import { channelKeys, channelsFetch, mediaUrl, REACTIONS, type Attachment, type ChannelPost } from "@/lib/channels/api";
 import { useChannelAudio } from "@/lib/channels/hooks";
 import Comments from "./Comments";
+import ChannelShare from "./ChannelShare";
 import PollBlock from "./Poll";
 import ReactorsSheet from "./ReactorsSheet";
 import s from "./Channels.module.scss";
@@ -17,6 +17,8 @@ type Props = {
   staff: boolean;
   /** Владелец канала видит, кто поставил реакции. */
   owner?: boolean;
+  /** Приглашение закрытого канала: с ним пересланную публикацию откроют и не подписанные. */
+  invite?: string | null;
   channelId: string;
   /** Подписан ли читающий: голосовать и комментировать могут только подписчики. */
   member: boolean;
@@ -27,7 +29,7 @@ type Props = {
 
 const duration = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
-export default function PostCard({ post, channelTitle, username, channelId, member, staff, owner, onEdit, onReport, onSeen }: Props) {
+export default function PostCard({ post, channelTitle, username, channelId, member, staff, owner, invite, onEdit, onReport, onSeen }: Props) {
   const t = useTranslations("channels");
   const locale = useLocale();
   const queryClient = useQueryClient();
@@ -183,7 +185,7 @@ export default function PostCard({ post, channelTitle, username, channelId, memb
         <span className={s.views}>
           <Eye size={14} aria-hidden /> {post.views}
         </span>
-        <ShareButton path={`/channels/${username}?post=${post.id}`} title={channelTitle} />
+        <ChannelShare path={`/channels/${username}?post=${post.id}${invite ? `&invite=${invite}` : ""}`} title={channelTitle} className={s.iconButton} iconSize={16} />
       </footer>
       {talking && post.comments !== null ? <Comments postId={post.id} member={member} /> : null}
       {showReactors ? <ReactorsSheet postId={post.id} onClose={() => setShowReactors(false)} /> : null}
