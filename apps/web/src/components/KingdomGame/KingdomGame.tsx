@@ -74,6 +74,8 @@ import type { IsleHud } from "./kingdomWorld";
 import KingdomTesterPanel from "./KingdomTesterPanel";
 import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, readHudHidden, readHudLabels, storeGraphics, storeHudHidden, storeHudLabels, type GraphicsMode } from "./kingdomGraphics";
 import KingdomPortrait from "./KingdomPortrait";
+import KingdomChatNotes from "./KingdomChatNotes";
+import { loadChatNotify, pushNote, storeChatNotify, type ChatNote } from "./kingdomNotify";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
 import { MountainSound, playMountainAt } from "./kingdomMountainSound";
@@ -588,6 +590,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [bagOpen, setBagOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  // открытый чат сам показывает сообщения: всплывшие не должны вернуться после закрытия
+  useEffect(() => { if (chatOpen) setChatNotes([]); }, [chatOpen]);
   const [chatText, setChatText] = useState("");
   /** Показ набора текста: 0 выключено, 1 точки (по умолчанию), 2 живой текст (передаём черновик партнёру). */
   const typingSent = useRef(false);
@@ -710,6 +714,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const autoJoined = useRef(false);
 
   const say = useCallback((text: string) => setToast({ text, id: ++toastId.current }), []);
+  const [chatNotes, setChatNotes] = useState<ChatNote[]>([]);
+  const [notesOn, setNotesOn] = useState(true);
+  useEffect(() => setNotesOn(loadChatNotify()), []);
+  const noteDone = useCallback((id: number) => setChatNotes((list) => list.filter((n) => n.id !== id)), []);
   // надпись на руинах: подсказка остаётся на экране, пока её не закроют (или не пройдёт время)
   const [inscription, setInscription] = useState<{ text: string; title: string; id: number } | null>(null);
   useEffect(() => {
@@ -961,6 +969,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           if (w.replay) setNewBlock(null); // в повторе главы объявлять нечего
           const world = new KingdomWorld(w, performance.now());
           world.onNote = onNote;
+          world.onChatIn = (slot, text) => {
+            const who = world.players[slot];
+            setChatNotes((list) => pushNote(list, { id: ++toastId.current, name: who?.name ?? "", skin: who?.skin ?? 0, text }));
+          };
           world.onSfx = (n) => {
             playSfx(n);
             padSfx(n);
@@ -2386,6 +2398,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       hints={tut.progress.hints}
       hintsLabel={TUT.hints[lang]}
       onHints={tut.setHints}
+      chatNotes={notesOn}
+      onChatNotes={(on) => { setNotesOn(on); storeChatNotify(on); if (!on) setChatNotes([]); }}
       canTest={canTest}
       initialTab={initialTab}
       tester={tester}
@@ -2827,6 +2841,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             {tut.view && !tut.view.replay ? <span className={styles.taskSub}>🎓 {tut.view.tutorial.title[lang]} · {tut.view.index + 1}/{tut.view.total}</span> : null}
           </div>}
           <div ref={setFeed} className={styles.feed} />
+          {notesOn && !chatOpen ? <KingdomChatNotes notes={chatNotes} onDone={noteDone} feed={feed} /> : null}
           <KingdomIsleHud info={hud.isle} story={isleStory} parrot={hud.parrotOn} onParrot={parrotQuip} onTask={(id) => clientRef.current?.stormTask(id)} />
           {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : hud.boss.type === 5 ? "hud.boss.diamond" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t(hud.boss.type === 5 ? "hud.boss.crystalBarrier" : "hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
           {screen === "world" && !soloMode && partnerShown ? (

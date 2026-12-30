@@ -1518,6 +1518,8 @@ export class KingdomWorld {
   chat: { slot: number; text: string }[] = [];
   /** Сколько сообщений пришло всего (растёт всегда, в отличие от длины обрезаемого журнала): по нему HUD перерисовывает чат. */
   chatTotal = 0;
+  /** Пришло новое сообщение напарника (для всплывающего уведомления). */
+  onChatIn?: (slot: number, text: string) => void;
   bubbles = new Map<number, { text: string; until: number }>();
   /** Набор текста: 1 точки, 2 живой текст; когда началось/последний раз обновилось (мс клиента). Только в памяти. */
   typing = new Map<number, { mode: number; text: string; since: number; until: number }>();
@@ -3620,7 +3622,10 @@ export class KingdomWorld {
           const dup = !!prev && prev.slot === slot && prev.text === text && now - prev.at < 1000;
           this.lastIn = { slot, text, at: now };
           this.chatOther++;
-          if (!dup) this.onSfx?.("chatIn");
+          if (!dup) {
+            this.onSfx?.("chatIn");
+            this.onChatIn?.(slot, text);
+          }
         }
         break;
       }

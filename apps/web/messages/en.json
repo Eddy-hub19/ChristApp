@@ -6757,6 +6757,7 @@
         "2": "Typing indicator: live text (your partner sees your draft)"
       },
       "send": "Send",
+      "notes": "Message notifications",
       "unread": "Unread: {n}"
     },
     "graphics": {
