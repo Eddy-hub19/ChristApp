@@ -49,6 +49,7 @@ import { SHIP_CODES,
   CART_MAX_LEVEL,
   CHEST,
   cartCapOf,
+  cartPace,
   cartPositionClear,
   cartPusherPoint,
   moveCart,
@@ -257,6 +258,10 @@ interface CartView {
   roll: number;
   moving: boolean;
   localDriver: boolean;
+  /** Предсказанная скорость своей тележки, пикс/с. */
+  v: number;
+  /** Сглаженная фактическая скорость для рисунка (покачивание стихает при остановке). */
+  pace: number;
 }
 
 /** Состояние экспедиции главы 10 (зеркало сервера ExView). */
@@ -2547,7 +2552,7 @@ export class KingdomWorld {
   private applyCartPose(pose: CartPose, st: number): CartView {
     const [x, y, degrees, moving] = pose;
     const ang = degrees * Math.PI / 180;
-    const cart = this.cart ??= { x, y, ang, sang: ang, pose, track: new Track(), cargo: "", level: 1, roll: 0, moving: false, localDriver: false };
+    const cart = this.cart ??= { x, y, ang, sang: ang, pose, track: new Track(), cargo: "", level: 1, roll: 0, moving: false, localDriver: false, v: 0, pace: 0 };
     cart.pose = pose;
     cart.track.push(st, x, y, moving === 1);
     return cart;
@@ -4868,22 +4873,30 @@ export class KingdomWorld {
       if (!cart.localDriver || Math.hypot(tx - cart.x, ty - cart.y) > SNAP_DIST ||
         !cartPositionClear(this.walk, this.sites, cart.x, cart.y)) {
         [cart.x, cart.y, cart.ang] = [tx, ty, serverAng];
+        cart.v = 0;
       }
-      if (!me.stunned && me.hp > 0 && this.inputPw > 0) {
-        const speed = this.speed * CART.speedMul * this.inputPw * dt;
+      const able = !me.stunned && me.hp > 0;
+      const live = able && this.inputPw > 0;
+      if (!able) cart.v = 0;
+      const [step, v] = cartPace(cart.v, live ? this.speed * CART.speedMul * this.inputPw : 0, dt);
+      cart.v = able ? v : 0;
+      if (able && step > 0) {
+        const ang = live ? this.inputAng : cart.ang;
         const { x, y } = cart;
-        [cart.x, cart.y] = moveCart(this.walk, this.sites, cart.x, cart.y,
-          cart.x + Math.cos(this.inputAng) * speed, cart.y + Math.sin(this.inputAng) * speed);
+        [cart.x, cart.y] = moveCart(this.walk, this.sites, cart.x, cart.y, cart.x + Math.cos(ang) * step, cart.y + Math.sin(ang) * step);
         if (cart.x !== x || cart.y !== y) cart.ang = Math.atan2(cart.y - y, cart.x - x);
+        else cart.v = 0;
       } else {
         cart.ang = serverAng;
       }
       const error = Math.hypot(tx - cart.x, ty - cart.y);
-      if (!this.inputPw || me.stunned || error > PULL_DIST) {
+      // пока катимся по инерции или сервер ещё в пути, не тянем назад: колёса не должны дёргаться
+      if (error > PULL_DIST || !able || (!live && cart.v === 0 && !cart.pose[3])) {
         const k = 1 - Math.exp(-dt * 9);
         [cart.x, cart.y] = moveCart(this.walk, this.sites, cart.x, cart.y, cart.x + (tx - cart.x) * k, cart.y + (ty - cart.y) * k);
       }
     } else {
+      cart.v = 0;
       cart.track.at(rt);
       this.follow(cart, cart.track.rx, cart.track.ry, dt);
       cart.ang = serverAng;
@@ -4893,6 +4906,7 @@ export class KingdomWorld {
     cart.sang += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 14);
     const distance = Math.hypot(cart.x - oldX, cart.y - oldY);
     cart.moving = distance > dt * 3;
+    if (dt > 0 && distance < 40) cart.pace += (distance / dt - cart.pace) * Math.min(1, dt * 12);
     if (cart.moving && distance < 40) cart.roll = (cart.roll + distance / 13) % (Math.PI * 2);
   }
 

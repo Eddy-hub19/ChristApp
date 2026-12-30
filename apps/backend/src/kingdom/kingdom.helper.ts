@@ -13,7 +13,8 @@ const STORAGE_SITE = 1;
 
 export const HELPER = {
   /** Медленнее игрока, маленький рюкзак и долгий замах: помогает, но не играет вместо игрока. */
-  speedMul: 0.7,
+  /** Пикс/с; от скорости ходьбы игрока не зависит. */
+  speed: 84,
   bag: 6,
   swingMul: 2.5,
   hp: 20,
@@ -490,7 +491,7 @@ export class KingdomHelper {
       this.path = path;
     }
     this.status = 'walk';
-    let step = KINGDOM.player.speed * HELPER.speedMul * (dt / 1000);
+    let step = HELPER.speed * (dt / 1000);
     while (step > 0 && this.path.length) {
       const next = this.path[0];
       const d = dist(this, next);

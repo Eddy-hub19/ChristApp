@@ -26,7 +26,8 @@ export const MUSIC = { barMs: 2400, tunes: 3, joinRange: 700 } as const;
 export const CARPET = {
   durationMs: 60_000,
   cooldownMs: 180_000,
-  speedMul: 2,
+  /** Пикс/с; от скорости ходьбы не зависит. */
+  speed: 240,
   inviteMs: 20_000,
   riseMs: 1500,
   near: 170,

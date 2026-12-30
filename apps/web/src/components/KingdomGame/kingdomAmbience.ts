@@ -50,7 +50,7 @@ interface Slot { next: number; placement?: Placement; voice?: Voice; pending?: b
 interface Shape { rate: [number, number]; lowpass: number; trim: [number, number]; fade: number }
 
 /** Скорость тележки, при которой колёса звучат «на полную» (пикс/с: базовая скорость овечки x множитель тележки). */
-export const CART_FULL_SPEED = 170;
+export const CART_FULL_SPEED = 158;
 
 /**
  * Звук тележки по скорости: медленно - тише, ниже и реже, быстро - чуть громче, выше и чаще. Всегда мягко:

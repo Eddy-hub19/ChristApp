@@ -18,7 +18,8 @@ export const KINGDOM = {
   keepaliveMs: 2000,
 
   player: {
-    speed: 120,
+    /** Ходьба пешком. Зеркало: PLAYER_SPEED на клиенте. */
+    speed: 144,
     /** Ввід без оновлення довше за стільки мс вважається покинутим (вкладку згорнули): овечка зупиняється. Клієнт шле keepalive частіше. */
     inputTimeoutMs: 1500,
     radius: 18,
@@ -1095,7 +1096,11 @@ export const BOATS = {
   holdRange: 600,
 } as const;
 export const CART = {
-  speedMul: 1.4,
+  /** Тележка чуть быстрее пешехода: её польза - вместимость. */
+  speedMul: 1.1,
+  /** Разгон и торможение, пикс/с². */
+  accel: 360,
+  brake: 640,
   cap: 30,
   cost: { w: 20, i: 5 },
   millLevel: 2,
