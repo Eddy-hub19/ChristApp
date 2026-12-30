@@ -25,6 +25,7 @@ import { useAfterFirstPaint } from "@/hooks/useAfterFirstPaint";
 import { fetchCurrentUser } from "@/lib/authSession";
 import { useAdminAccess } from "@/lib/queries/adminAccess";
 import AppUpdates from "@/components/AppUpdates/AppUpdates";
+import FeedbackButton from "@/components/Feedback/FeedbackButton";
 import { Link } from "@/i18n/navigation";
 import styles from "@/components/ChatList/ChatList.module.scss";
 import HiddenChatsGroup from "@/components/ChatList/HiddenChatsGroup";
@@ -996,6 +997,7 @@ const ChatList = ({
             <h2 className={styles.brandTitle}>ChristApp</h2>
           </div>
           <div className={styles.headerActions}>
+            <FeedbackButton className={styles.musicButton} />
             <Link
               href="/music"
               className={styles.musicButton}

@@ -13,6 +13,7 @@ import { useAfterFirstPaint } from "@/hooks/useAfterFirstPaint";
 import { useOnboardingBusy } from "@/components/Onboarding/onboardingBus";
 import UpdateIcon from "@/components/AppUpdates/UpdateIcon";
 import { APP_WHATS_NEW, APP_WHATS_NEW_TEXT, DEFAULT_ICON, MIGRATION_DATE, latestAppVersion, type AppWhatsNewLang } from "./appWhatsNewData";
+import { requestFeedbackPrompt } from "@/lib/feedback";
 import { markUpdatesOpened } from "@/components/AppUpdates/appUpdatesState";
 import styles from "./AppWhatsNew.module.scss";
 
@@ -87,6 +88,7 @@ export default function AppWhatsNew() {
       /* приватный режим */
     }
     setClosed(true);
+    requestFeedbackPrompt(latest);
   };
 
   return (

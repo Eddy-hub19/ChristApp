@@ -28,6 +28,8 @@ type SheetProps = {
   pinned?: ReactNode;
   /** Дотик-перетягування по тілу (на touch-пристроях це й є прокрутка) — напр. закрити клавіатуру. */
   onBodyTouchMove?: () => void;
+  /** Свои размеры и фон листа. */
+  className?: string;
 };
 
 /** Нижній лист на телефоні, діалог по центру на планшеті/десктопі. */
@@ -41,6 +43,7 @@ export default function Sheet({
   fullscreenOnMobile = false,
   pinned,
   onBodyTouchMove,
+  className = "",
 }: SheetProps) {
   const isPhone = useMediaQuery(PHONE_QUERY);
   const pinOnTop = fullscreenOnMobile && isPhone;
@@ -69,7 +72,7 @@ export default function Sheet({
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className={`${styles.sheet} ${tone === "hall" ? styles.sheetHall : ""} ${fullscreenOnMobile ? styles.sheetFullMobile : ""}`}
+            className={`${styles.sheet} ${tone === "hall" ? styles.sheetHall : ""} ${fullscreenOnMobile ? styles.sheetFullMobile : ""} ${className}`}
             initial={{ y: 40, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 40, opacity: 0 }}
