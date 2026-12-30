@@ -1,3 +1,4 @@
+import { sharedActivity } from 'src/activity/shared-activity.registry';
 import { restrictions } from 'src/restrictions/restriction-registry';
 import { FlockInviteLimiter, isFlockInviteContent } from './flock-invite-limit';
 import { JwtService } from '@nestjs/jwt';
@@ -351,6 +352,7 @@ export class ChatGateway
    * Клієнти, що перепідключились у фоні, онлайн не стають — тільки ті, у кого застосунок видно.
    */
   onModuleInit() {
+    sharedActivity.register('chat-game', () => this.gameActivity.groups());
     presence.reset();
     this.unsubscribePresence = presence.onChange((change) =>
       this.publishPresenceChange(change),

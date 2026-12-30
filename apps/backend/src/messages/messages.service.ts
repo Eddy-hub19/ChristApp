@@ -1098,7 +1098,8 @@ export class MessagesService {
       trimmed.startsWith(VOICE_META_PREFIX) &&
       trimmed.endsWith(VOICE_META_SUFFIX)
     ) {
-      return 'Голосовое сообщение';
+      // метку отдаём как есть: клиент подписывает голосовое на языке интерфейса
+      return trimmed;
     }
 
     return stripLegacyReplyPrefix(rawContent).replace(/\s+/g, ' ').trim();

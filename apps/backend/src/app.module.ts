@@ -1,3 +1,4 @@
+import { ActivityModule } from './activity/activity.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
@@ -55,6 +56,7 @@ import { LopukhinParserModule } from './parser/lopukhin/lopukhin-parser.module';
     CommentaryModule,
     StickersModule,
     MemorizeModule,
+    ActivityModule,
   ],
   controllers: [AppController],
   providers: [AppService],

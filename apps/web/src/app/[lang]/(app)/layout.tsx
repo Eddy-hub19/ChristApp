@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import FeatureTracker from "@/components/FeatureTracker/FeatureTracker";
 import DesignBackdrop from "@/components/DesignBackdrop/DesignBackdrop";
 import AppBackground from "@/components/ChatBackground/ChatBackground";
 import AppStatusGate from "@/components/AppStatusGate/AppStatusGate";
@@ -60,6 +61,7 @@ export default function AppShellLayout({
         <PwaRegistration />
         <PwaInstallPrompt />
         <PushAutoSync />
+        <FeatureTracker />
         <AppWhatsNew />
         <PresenceSocket>
           <CinemaProvider>

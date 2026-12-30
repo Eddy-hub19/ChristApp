@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/features";
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { fetchMemorizeOverview, memorizeQueryKey } from "@/lib/memorize/api";
@@ -235,6 +236,11 @@ export default function BibleReader({
   const [highlightStorageEpoch, setHighlightStorageEpoch] = useState(0);
   const [modalStep, setModalStep] = useState<ModalStep>("testament");
   const [quizOpen, setQuizOpen] = useState(false);
+  useEffect(() => {
+    if (quizOpen) trackFeature("quiz");
+    else if (modalStep === "memorize") trackFeature("memorize");
+    else if (modalStep === "random") trackFeature("wheel");
+  }, [quizOpen, modalStep]);
   /** На телефоні під час читання нижній навбар прихований (у вікні вибору книги/пошуку він знову видимий). На ПК навбар лишається. Лампочку теми лишаємо. */
   const isMobileLayout = useMediaQuery("(max-width: 767px)");
   useFullscreenMode(isMobileLayout && !isSelectorOpen, { keepThemeToggle: true });

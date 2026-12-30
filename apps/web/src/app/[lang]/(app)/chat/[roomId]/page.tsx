@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/lib/features";
 import ChatWindow from "@/components/ChatWindow/ChatWindow";
 import styles from "./chatRoom.module.scss";
 import MessageInput from "@/components/MessageInput/MessageInput";
@@ -941,6 +942,9 @@ export default function ChatPageDetails() {
     effectiveSocketRoomId,
     openGameId,
   );
+  useEffect(() => {
+    if (openGameId) trackFeature(openGameId);
+  }, [openGameId]);
   const gameActivityByRoom = useGameActivityFeed(activitySocket, user?.id);
   const userActivities = useUserActivities(activitySocket);
   useEffect(() => {

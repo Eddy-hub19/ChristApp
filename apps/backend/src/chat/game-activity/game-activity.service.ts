@@ -156,6 +156,16 @@ export class GameActivityService {
     return [...rooms];
   }
 
+  /** Кто сейчас в одной игре одного чата (для «Частых»). */
+  groups(): { users: string[] }[] {
+    const rooms = new Map<string, Set<string>>();
+    for (const entry of this.bySocket.values()) {
+      const key = `${entry.roomId}:${entry.game}`;
+      rooms.set(key, (rooms.get(key) ?? new Set()).add(entry.user.id));
+    }
+    return [...rooms.values()].map((users) => ({ users: [...users] }));
+  }
+
   /** Активності кімнати: одна на людину (береться найсвіжіша). `joinable` рахується тут, на сервері. */
   snapshot(roomId: string): PublicActivity[] {
     const perUser = new Map<string, Entry>();

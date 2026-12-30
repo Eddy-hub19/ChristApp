@@ -7,6 +7,9 @@ datasource db {
 }
 
 model User {
+  featureUsage   FeatureUsage[]
+  sharedActivity SharedActivity[] @relation("SharedActivityUser")
+  sharedWithMe   SharedActivity[] @relation("SharedActivityPeer")
   id                String             @id @default(uuid())
   adminRole         AdminRoleAssignment?
   restrictions      UserRestriction[]
@@ -1378,4 +1381,30 @@ model MessageReport {
 
   @@unique([messageId, reporterId])
   @@index([status, createdAt])
+}
+
+/// Сколько раз за сутки человек открывал функцию приложения (для ленты «Частые»).
+model FeatureUsage {
+  userId  String
+  day     DateTime @db.Date
+  feature String   @db.VarChar(32)
+  visits  Int      @default(1)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day, feature])
+}
+
+/// Совместные занятия по дням: по строке на каждое направление пары. `kind` = 'invite' - принятое приглашение.
+model SharedActivity {
+  userId  String
+  peerId  String
+  kind    String   @db.VarChar(24)
+  day     DateTime @db.Date
+  minutes Int      @default(0)
+  user    User     @relation("SharedActivityUser", fields: [userId], references: [id], onDelete: Cascade)
+  peer    User     @relation("SharedActivityPeer", fields: [peerId], references: [id], onDelete: Cascade)
+
+  @@id([userId, peerId, kind, day])
+  @@index([userId, day])
+  @@index([peerId])
 }

@@ -1,3 +1,4 @@
+import { sharedActivity } from 'src/activity/shared-activity.registry';
 import { KingdomDiagnostics } from './kingdom.diagnostics';
 import { PRODUCTION_CAMPAIGN, chapterDefOf, endForSaved, publishedEnd, type CampaignRegistry } from './kingdom.campaign';
 import { DEFAULT_PRICES } from './economy/economy';
@@ -164,6 +165,13 @@ export class KingdomManager {
   }
 
   /** Кто сейчас играет (наблюдатели не считаются). */
+  /** Кто сейчас играет в одном королевстве (для «Частых»). */
+  sharedGroups(): { users: string[] }[] {
+    const rooms = new Map<Live, string[]>();
+    for (const { live, uid } of this.byConn.values()) rooms.set(live, [...(rooms.get(live) ?? []), uid]);
+    return [...rooms.values()].map((users) => ({ users }));
+  }
+
   playerIds(): string[] {
     return [...new Set([...this.byConn.values()].map((v) => v.uid))];
   }
@@ -249,6 +257,7 @@ export class KingdomManager {
         await this.d.store.setGuest(row.id, uid);
         const fresh = await this.d.store.find(row.id);
         if (fresh && fresh.guestId !== uid) return { ok: false, error: 'full' };
+        sharedActivity.invite(row.ownerId, uid);
       }
       const slot = live.room.addPlayer(uid, name, skin);
       if (slot < 0) return { ok: false, error: 'full' };
