@@ -191,10 +191,6 @@ export default function DesignBackgroundSettings({ onClose }: { onClose: () => v
       <div className={styles.grid} role="radiogroup" aria-label={t("title")}>
         {DESIGN_BACKGROUNDS.map((id) => card(id))}
       </div>
-      <h3 className={styles.sectionTitle}>{t("gradientsTitle")}</h3>
-      <div className={styles.grid} role="radiogroup" aria-label={t("gradientsTitle")}>
-        {GRADIENT_BACKGROUNDS.map((id) => card(id))}
-      </div>
       {SHOW_SCENE_BACKGROUNDS ? (
         <>
           <h3 className={styles.sectionTitle}>{t("scenesTitle")}</h3>
