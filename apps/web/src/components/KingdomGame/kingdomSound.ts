@@ -147,6 +147,11 @@ function load(e: Engine, file: string) {
   return cached;
 }
 
+/** Запись для слоёв, которые сами управляют источником (петли погоды): тот же кеш и та же отмена загрузки, что у остальных звуков. */
+export function loadClip(file: string): Promise<AudioBuffer | null> {
+  return engine ? load(engine, file) : Promise.resolve(null);
+}
+
 export interface Voice {
   mix(volume: number, pan: number): void;
   /** fade - постоянная времени затухания, с (по умолчанию 0.045: быстрый обрыв; для долгих звуков больше). */

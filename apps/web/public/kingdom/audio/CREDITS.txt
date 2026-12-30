@@ -24,6 +24,18 @@ effects/hammer.mp3 — Kastenfrosch — https://freesound.org/people/Kastenfrosc
 effects/cart.mp3 — Breviceps — https://freesound.org/people/Breviceps/sounds/456814/ (CC0)
 effects/fish.mp3 — kylecutsfilms — https://freesound.org/people/kylecutsfilms/sounds/443380/ (CC0)
 
+Weather (all CC0; taken from the Freesound HQ previews, cut, mono, filtered, level adjusted, looped or faded)
+
+weather/rain-light.mp3 — idomusics — https://freesound.org/people/idomusics/sounds/518863/ (CC0)
+weather/rain-heavy.mp3 — CHallSmith — https://freesound.org/people/CHallSmith/sounds/870823/ (CC0)
+weather/rain-leaves.mp3 — Damascus8 — https://freesound.org/people/Damascus8/sounds/671244/ (CC0)
+weather/rain-roof.mp3 — mmorgaine — https://freesound.org/people/mmorgaine/sounds/333509/ (CC0)
+weather/wind-gusts.mp3 — nickmaysoundmusic — https://freesound.org/people/nickmaysoundmusic/sounds/523376/ (CC0)
+weather/thunder1.mp3 — Fission9 — https://freesound.org/people/Fission9/sounds/581125/ (CC0)
+weather/thunder2.mp3 — xUMR — https://freesound.org/people/xUMR/sounds/486557/ (CC0)
+weather/thunder3, thunder4.mp3 — richwise — https://freesound.org/people/richwise/sounds/361401/ (CC0)
+weather/splash1-4.mp3 — patchytherat — https://freesound.org/people/patchytherat/sounds/531566/ (CC0)
+
 Intro (Barnabas story)
 intro/music.mp3, intro/creak.mp3 — original material synthesized by apps/web/scripts/generate-intro-audio.mjs for this project; no third-party samples.
 voice/intro/*.mp3 — narration supplied by the project owner.

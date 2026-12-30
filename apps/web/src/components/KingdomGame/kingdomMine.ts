@@ -143,7 +143,7 @@ function closedDoors(world: KingdomWorld, def: InteriorDef): Rect[] {
 }
 
 /** Лужи и места, где капает с потолка: x, y, радиусы. */
-const DRIPS: readonly (readonly [number, number, number, number])[] = [
+export const DRIPS: readonly (readonly [number, number, number, number])[] = [
   [4330, 520, 18, 7],
   [4560, 395, 14, 6],
   [4780, 485, 20, 8],

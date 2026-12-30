@@ -41,6 +41,9 @@ function nearLine(x: number, y: number, line: readonly XY[], r: number): boolean
 
 // ---------------------------------------------------------------------------------------------- земля острова
 
+/** Лужи у входа в шахту: x, y, радиусы. */
+export const ENTRANCE_PUDDLES = [[2778, 1888, 20, 9], [2846, 1900, 14, 6], [2810, 1912, 12, 5]] as const;
+
 /** Земля горного острова: щебень, пятна камня, лужи, тропы с галькой, рельсы со шпалами, настил, следы колёс. Вызывается из `islandSprite` внутри обрезки по острову. */
 export function mountainGround(g: CanvasRenderingContext2D, r: () => number) {
   const R = TERRITORIES[MOUNTAIN.territory].rect;
@@ -73,7 +76,7 @@ export function mountainGround(g: CanvasRenderingContext2D, r: () => number) {
     g.stroke();
   }
   // лужи у входа (капает с породы)
-  for (const [wx, wy, rx, ry] of [[2778, 1888, 20, 9], [2846, 1900, 14, 6], [2810, 1912, 12, 5]] as const) {
+  for (const [wx, wy, rx, ry] of ENTRANCE_PUDDLES) {
     const [x, y] = pt(wx, wy);
     g.fillStyle = "rgba(40,52,64,0.55)";
     g.beginPath();

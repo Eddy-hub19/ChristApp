@@ -24,7 +24,7 @@ export function spatialMix(p: Point, source: Point, range: number) {
     pan: clamp(((source.x - p.x) - (source.y - p.y)) * ISO_X / Math.max(100, d), -1, 1) };
 }
 
-function forestNear(w: KingdomWorld, p: Point): Point | undefined {
+export function forestNear(w: KingdomWorld, p: Point): Point | undefined {
   let nearest: Point | undefined, best = 650;
   const nodes = w.map.nodes;
   for (let i = 0; i < nodes.length; i++) {
