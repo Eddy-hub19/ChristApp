@@ -257,6 +257,25 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "sparkle", ua: "Новий профіль", ru: "Новый профиль", en: "New profile" },
     ],
   },
+  {
+    version: 31,
+    date: "2026-12-31",
+    items: [
+      { icon: "list", ua: "Канали з публікаціями, коментарями та опитуваннями", ru: "Каналы с публикациями, комментариями и опросами", en: "Channels with posts, comments and polls" },
+      { icon: "music", ua: "Пісні з акордами в каналах", ru: "Песни с аккордами в каналах", en: "Songs with chords in channels" },
+      { icon: "headphones", ua: "Режим музиканта і вкладка «Пісні»", ru: "Режим музыканта и вкладка «Песни»", en: "Musician mode and a Songs tab" },
+      { icon: "linkplay", ua: "Пересилання каналів і публікацій у чати", ru: "Пересылка каналов и публикаций в чаты", en: "Share channels and posts to chats" },
+      { icon: "bubbles", ua: "Вкладки чатів і «Часті»", ru: "Вкладки чатов и «Частые»", en: "Chat tabs and “Frequent”" },
+      { icon: "sticker", ua: "Фото з підписами та альбоми", ru: "Фото с подписями и альбомы", en: "Photo captions and albums" },
+      { icon: "gear", ua: "Приховування чатів", ru: "Скрытие чатов", en: "Hide chats" },
+      { icon: "smile", ua: "Овечка реакцій у шапці чату", ru: "Овечка реакций в шапке чата", en: "Reaction sheep in the chat header" },
+      { icon: "playlist", ua: "Плеєр згортається в овечку", ru: "Плеер сворачивается в овечку", en: "Player folds into a sheep" },
+      { icon: "sparkle", ua: "Нове знайомство із застосунком", ru: "Новое знакомство с приложением", en: "New app introduction" },
+      { icon: "globe", ua: "Гарні картки посилань", ru: "Красивые карточки ссылок", en: "Nicer link cards" },
+      { icon: "crystal", ua: "VIP: живі ефекти фону", ru: "VIP: живые эффекты фона", en: "VIP: live background effects" },
+      { icon: "castle", ua: "Королівство: швидша овечка і звуки погоди", ru: "Королевство: овечка быстрее и звуки погоды", en: "Kingdom: faster sheep and weather sounds" },
+    ],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */
