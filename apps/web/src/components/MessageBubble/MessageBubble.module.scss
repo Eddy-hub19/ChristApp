@@ -620,6 +620,15 @@ html[data-theme="dark"] .senderCompact {
 }
 
 /* Альбом: 2 колонки; непарне останнє фото займає весь рядок. */
+/* Общая подпись альбома: тот же вид, что у подписи одиночного фото. */
+.albumCaption {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .albumGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 /** Спільне тіло multipart для /messages/image та /messages/file. */
 export class ImageUploadDto {
@@ -13,6 +13,11 @@ export class ImageUploadDto {
   /** Підпис до фото. */
   @IsString()
   @IsOptional()
-  @MaxLength(1000)
+  @MaxLength(2000)
   caption?: string;
+
+  /** Фото одного відправлення збираються в альбом. */
+  @IsOptional()
+  @Matches(/^[\w-]{8,64}$/)
+  albumId?: string;
 }

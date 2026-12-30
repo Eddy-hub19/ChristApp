@@ -412,9 +412,12 @@ function MessageBubble({
     !gameInvite &&
     !kingdomInvite &&
     isEmojiOnly(message.content);
+  /** Подпись альбома хранится у одного из его фото. */
+  const albumCaptioned = albumMessages?.find((member) => member.content?.trim());
+  const albumCaption = albumCaptioned?.content.trim();
   const isBareMedia =
     message.type === "VIDEO_NOTE" ||
-    (message.type === "IMAGE" && !message.content?.trim()) ||
+    (message.type === "IMAGE" && !message.content?.trim() && !albumCaption) ||
     isEmojiMessage;
   const bareClass = stickerPayload || isBareMedia ? styles.stickerBubble : "";
   const bubble = isOwnMessage
@@ -434,7 +437,7 @@ function MessageBubble({
     !gameInvite &&
     !kingdomInvite &&
     !parseVoiceMessageUrl(message.content);
-  const canEditThisMessage = Boolean(isOwnMessage && onEdit && isPlainText);
+  const canEditThisMessage = Boolean(isOwnMessage && onEdit && (isPlainText || message.type === "IMAGE"));
   const copyText = isPlainText ? stripLegacyReplyPrefix(message.content).trim() : "";
   const bookFileName = message.type === "FILE" ? message.content?.trim() ?? "" : "";
   const bookFormat = message.fileUrl && isBookFileName(bookFileName) ? bookFormatFromName(bookFileName) : null;
@@ -469,7 +472,7 @@ function MessageBubble({
   const closeMenu = useCallback(() => setMenuRect(null), []);
 
   const handleDeleteClick = () => onDelete?.(message);
-  const handleEditClick = () => onEdit?.(message);
+  const handleEditClick = () => onEdit?.(albumCaptioned ?? message);
 
   const handleAvatarClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
@@ -635,6 +638,9 @@ function MessageBubble({
                     />
                   ))}
                 </div>
+              ) : null}
+              {albumMessages && albumMessages.length > 1 ? (
+                albumCaption ? <p className={styles.albumCaption}>{albumCaption}</p> : null
               ) : (
               <ChatImage
                 src={imgUrl}

@@ -1,6 +1,5 @@
 "use client";
 
-import LikeSheep from "./LikeSheep";
 import ImageViewer, { type ViewerImage } from "@/components/ImageViewer/ImageViewer";
 import PendingUploadBubble from "@/components/PendingUploadBubble/PendingUploadBubble";
 import type { PendingUpload } from "@/hooks/useChatUploads";
@@ -58,7 +57,8 @@ type ChatWindowProps = {
   resolveAvatarUrl?: (senderId: string) => string | undefined;
   onAvatarClick?: (message: Message) => void;
   onReplyMessage?: (message: Message) => void;
-  onDeleteMessage?: (message: Message) => void;
+  /** `album` - усі фото альбому, якщо видаляють його. */
+  onDeleteMessage?: (message: Message, album?: Message[]) => void;
   onEditMessage?: (message: Message) => void;
   /** Закрепление в меню сообщения (нет обработчика - пункта нет, например в Киношке). */
   onTogglePin?: (message: Message, pin: boolean) => void;
@@ -68,9 +68,6 @@ type ChatWindowProps = {
   reportable?: boolean;
   /** Прокрутка до повідомлення (наприклад, з прев'ю відповіді). */
   jumpToMessageRef?: MutableRefObject<((messageId: string) => void) | null>;
-  /** Сколько моих сообщений получили реакцию (овечки справа снизу) и обработчик клика по сердечку. */
-  likeAlertCount?: number;
-  onOpenLikeAlert?: () => void;
   /** Медіа, що ще вантажиться або не відправилось (прогрес, скасування, повтор). */
   pendingUploads?: PendingUpload[];
   onCancelUpload?: (localId: string) => void;
@@ -162,8 +159,6 @@ function ChatWindow({
   hideOwnSenderName = false,
   senderNameMode = "inline",
   jumpToMessageRef,
-  likeAlertCount = 0,
-  onOpenLikeAlert,
   pendingUploads,
   onCancelUpload,
   onRetryUpload,
@@ -238,8 +233,20 @@ function ChatWindow({
       }
       current = [];
     };
+    // альбомы, отправленные одним действием, собираются по albumId; старые фото - по соседству и без подписи
+    const sent = new Map<string, Message[]>();
+    for (const m of messages) {
+      if (m.type !== "IMAGE" || !m.fileUrl || !m.albumId) continue;
+      const key = `${m.senderId}:${m.albumId}`;
+      sent.set(key, [...(sent.get(key) ?? []), m]);
+    }
+    for (const group of sent.values()) {
+      if (group.length < 2) continue;
+      byLeader.set(group[0].id, group);
+      group.slice(1).forEach((m) => hidden.add(m.id));
+    }
     const groupable = (m: Message) =>
-      m.type === "IMAGE" && Boolean(m.fileUrl) && !m.replyTo && !m.content?.trim();
+      m.type === "IMAGE" && Boolean(m.fileUrl) && !m.albumId && !m.replyTo && !m.content?.trim();
     for (const message of messages) {
       const last = current[current.length - 1];
       const joins =
@@ -590,7 +597,9 @@ function ChatWindow({
         .map((m) => ({
           id: m.id,
           src: m.fileUrl as string,
-          caption: m.content?.trim() || undefined,
+          caption:
+            m.content?.trim() ||
+            (m.albumId ? messages.find((o) => o.albumId === m.albumId && o.senderId === m.senderId && o.content?.trim())?.content.trim() : undefined),
           fileName: `photo-${m.id.slice(0, 8)}.jpg`,
         })),
     [messages],
@@ -795,7 +804,11 @@ function ChatWindow({
             onPlayGameInvite={onJoinGame ? handlePlayGameInvite : undefined}
             onReply={onReplyMessage}
             onReplyPreviewClick={navigateToReferencedMessage}
-            onDelete={onDeleteMessage}
+            onDelete={
+              onDeleteMessage
+                ? (target: Message) => onDeleteMessage(target, albumByLeaderId.get(target.id)?.filter((m) => m.albumId))
+                : undefined
+            }
             onEdit={onEditMessage}
             onTogglePin={onTogglePin}
             isPinned={pinnedMessageIds?.has(message.id)}
@@ -804,7 +817,9 @@ function ChatWindow({
             reportable={reportable}
             showReadReceipt={Boolean(
               readReceiptUsers.length ||
-              (readReceiptMessageId && readReceiptMessageId === message.id),
+              (readReceiptMessageId &&
+                (readReceiptMessageId === message.id ||
+                  Boolean(albumByLeaderId.get(message.id)?.some((m) => m.id === readReceiptMessageId)))),
             )}
             readReceiptUsers={readReceiptUsers}
             readReceiptAvatarSrc={readReceiptAvatarSrc}
@@ -885,10 +900,6 @@ function ChatWindow({
           onIndexChange={(next) => setViewerImageId(galleryImages[next]?.id ?? null)}
           onClose={() => setViewerImageId(null)}
         />
-      ) : null}
-
-      {onOpenLikeAlert ? (
-        <LikeSheep count={likeAlertCount} raised={showScrollDown} label={t("likeSheepAria", { count: likeAlertCount })} onOpen={onOpenLikeAlert} />
       ) : null}
 
       {showScrollDown ? (

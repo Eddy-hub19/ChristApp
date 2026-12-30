@@ -192,6 +192,7 @@ export class MessagesService {
           content?: string;
           mediaWidth?: number;
           mediaHeight?: number;
+          albumId?: string;
         }
       | {
           roomId: string;
@@ -233,6 +234,7 @@ export class MessagesService {
       mediaWidth: type === 'IMAGE' ? (params.mediaWidth ?? null) : null,
       mediaHeight: type === 'IMAGE' ? (params.mediaHeight ?? null) : null,
       fileSize: type === 'FILE' ? (params.fileSize ?? null) : null,
+      albumId: type === 'IMAGE' ? (params.albumId ?? null) : null,
       replyToId: params.replyToId ?? null,
       clientMessageId: params.clientMessageId ?? null,
       senderId,
@@ -420,7 +422,8 @@ export class MessagesService {
     const rows = await this.prisma.message.findMany({
       where: {
         roomId,
-        type: 'TEXT',
+        // У фото content - це підпис.
+        type: { in: ['TEXT', 'IMAGE'] },
         content: { contains: q, mode: 'insensitive' },
         ...(before ? { createdAt: { lt: before.createdAt } } : {}),
       },
@@ -618,7 +621,8 @@ export class MessagesService {
       return { ok: false, reason: 'not-owner' };
     }
 
-    if (existingMessage.type !== MessageType.TEXT) {
+    // Текст або підпис до фото.
+    if (existingMessage.type !== MessageType.TEXT && existingMessage.type !== MessageType.IMAGE) {
       return { ok: false, reason: 'invalid-content' };
     }
 

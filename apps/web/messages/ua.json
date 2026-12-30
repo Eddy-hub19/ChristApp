@@ -1455,6 +1455,16 @@
     "recentDividerLabel": "Нещодавні",
     "scrollToLatest": "До нових",
     "scrollToLatestAria": "Прокрутити до нових повідомлень",
+    "imageSend": {
+      "title": "{count, plural, one {Надіслати фото} few {Надіслати # фото} many {Надіслати # фото} other {Надіслати # фото}}",
+      "caption": "Додати підпис…",
+      "send": "Надіслати",
+      "add": "Додати фото",
+      "remove": "Прибрати це фото",
+      "close": "Закрити",
+      "select": "Показати фото {index}"
+    },
+    "reactionSheep": "Овечка реакцій",
     "likeSheepAria": "Реакції на ваші повідомлення: {count}",
     "typingVoiceStatus": "{name} записує голосове",
     "typingTextStatus": "{name} друкує",

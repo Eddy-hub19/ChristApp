@@ -47,6 +47,8 @@ import {
 import { chatMessagePreview } from "@/lib/chatMessagePreview";
 import { onIncomingMessage } from "@/lib/chatIncomingSound";
 import PinnedBar from "@/components/ChatShared/PinnedBar";
+import ImageSendSheet from "@/components/ImageSendSheet/ImageSendSheet";
+import LikeSheep from "@/components/ChatWindow/LikeSheep";
 import SheepPlayer from "@/components/SheepPlayer/SheepPlayer";
 import type { RoomPin } from "@/types/pin";
 import {
@@ -184,6 +186,7 @@ type IncomingSocketMessage = {
   voiceDuration?: number | null;
   mediaWidth?: number | null;
   mediaHeight?: number | null;
+  albumId?: string | null;
   fileSize?: number | null;
   voiceListens?: Array<{ userId?: string }>;
   createdAt?: string | Date;
@@ -495,6 +498,7 @@ function normalizeIncomingMessage(
     voiceDuration: positiveNumber(raw?.voiceDuration),
     mediaWidth: positiveNumber(raw?.mediaWidth),
     mediaHeight: positiveNumber(raw?.mediaHeight),
+    albumId: typeof raw?.albumId === "string" ? raw.albumId : undefined,
     fileSize: positiveNumber(raw?.fileSize),
     voiceListenedBy: raw?.voiceListens
       ?.map((listen) => listen?.userId)
@@ -575,6 +579,8 @@ function findDirectRoomByUserId(
   return rooms.find((room) => room.title === dmTitle);
 }
 
+const REACTION_SHEEP_KEY = "christapp:chat:reactionSheep";
+
 export default function ChatPageDetails() {
   const t = useTranslations("chat");
   const tCollection = useTranslations("profileCollection");
@@ -639,6 +645,8 @@ export default function ChatPageDetails() {
   const [sendNotice, setSendNotice] = useState<string | null>(null);
   const [replyToMessage, setReplyToMessage] = useState<Message | null>(null);
   const [editingMessage, setEditingMessage] = useState<Message | null>(null);
+  /** Вибрані, але ще не відправлені фото (відкрите вікно перегляду). */
+  const [imageDraft, setImageDraft] = useState<File[] | null>(null);
   const [isParticipantsDrawerOpen, setIsParticipantsDrawerOpen] =
     useState(false);
   const [onlineCount, setOnlineCount] = useState(0);
@@ -705,7 +713,7 @@ export default function ChatPageDetails() {
   const [gamePingMs, setGamePingMs] = useState<number | null>(null);
   const [socketAuthEpoch, setSocketAuthEpoch] = useState(0);
   const userIdRef = useRef<string | undefined>(undefined);
-  /** Мои сообщения, на которые поставили реакцию, пока я не посмотрел (старые первыми): «лайк-овечки» справа снизу. */
+  /** Мои сообщения, на которые поставили реакцию, пока я не посмотрел (старые первыми): «лайк-овечка» в шапке чата. */
   const [likeAlerts, setLikeAlerts] = useState<string[]>([]);
   /** Собеседник в личном чате: от его RoomReadState строится отметка «Переглянуто». */
   const directChatTargetUserIdRef = useRef<string | undefined>(undefined);
@@ -789,6 +797,8 @@ export default function ChatPageDetails() {
   const params = useParams<{ roomId: string }>();
   const router = useRouter();
   const routeRoomId = params?.roomId;
+  // в другом чате выбранные фото не остаются
+  useEffect(() => setImageDraft(null), [routeRoomId]);
   const roomId =
     routeRoomId === GLOBAL_ROOM_SLUG
       ? GLOBAL_ROOM_ID
@@ -3118,7 +3128,7 @@ export default function ChatPageDetails() {
     (message: Message) => {
       if (!isMessageFromCurrentUser(message, user)) return;
       if (isOptimisticMessageId(message.id)) return;
-      if (message.type && message.type !== "TEXT") return;
+      if (message.type && message.type !== "TEXT" && message.type !== "IMAGE") return;
       setEditingMessage(message);
       setReplyToMessage(null);
       focusChatComposer();
@@ -3191,7 +3201,7 @@ export default function ChatPageDetails() {
   );
 
   const handleDeleteMessage = useCallback(
-    (message: Message) => {
+    (message: Message, album?: Message[]) => {
       if (!effectiveSocketRoomId) {
         return;
       }
@@ -3220,7 +3230,10 @@ export default function ChatPageDetails() {
         return;
       }
 
-      socket.emit("deleteMessage", { messageId: message.id });
+      // Альбом із підписом - одне повідомлення для людини: видаляється цілком.
+      for (const item of album?.length ? album : [message]) {
+        socket.emit("deleteMessage", { messageId: item.id });
+      }
     },
     [canModerateMessages, effectiveSocketRoomId, handleDismissUnsent, t, user],
   );
@@ -3791,11 +3804,19 @@ export default function ChatPageDetails() {
         if (!queued.length) return;
       }
 
-      const replyToId = replyToMessage?.id ?? null;
-      if (replyToMessage) setReplyToMessage(null);
+      // Фото не відправляються одразу: спершу вікно перегляду з підписом (там же ставиться відповідь).
+      const images = queued.filter((item) => item.kind === "image").map((item) => item.file);
+      if (images.length) {
+        setImageDraft((prev) => [...(prev ?? []), ...images].slice(0, MAX_FILES_PER_PICK));
+      }
+      const others = queued.filter((item) => item.kind !== "image");
+      if (!others.length) return;
+
+      const replyToId = !images.length ? (replyToMessage?.id ?? null) : null;
+      if (replyToId) setReplyToMessage(null);
       // Усі файли одразу з'являються в чаті з прогресом і вантажаться паралельно.
       await Promise.all(
-        queued.map(({ kind, file }, index) =>
+        others.map(({ kind, file }, index) =>
           enqueueUpload({
             kind,
             file,
@@ -3805,6 +3826,28 @@ export default function ChatPageDetails() {
       );
     },
     [enqueueUpload, replyToMessage, t],
+  );
+
+  /** Відправлення з вікна перегляду: одне фото - одне повідомлення з підписом, кілька - альбом зі спільним підписом. */
+  const handleSendImages = useCallback(
+    (files: File[], caption: string) => {
+      setImageDraft(null);
+      const replyToId = replyToMessage?.id ?? null;
+      if (replyToMessage) setReplyToMessage(null);
+      const albumId = files.length > 1 ? `album-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}` : undefined;
+      let previous: Promise<unknown> | undefined;
+      files.forEach((file, index) => {
+        previous = enqueueUpload({
+          kind: "image",
+          file,
+          albumId,
+          after: previous,
+          caption: index === 0 ? caption || undefined : undefined,
+          replyToId: index === 0 ? replyToId : null,
+        });
+      });
+    },
+    [enqueueUpload, replyToMessage],
   );
 
   const handleSendImage = useCallback(
@@ -3897,6 +3940,27 @@ export default function ChatPageDetails() {
     };
   }, [isChatMenuOpen]);
   const [isMessageSearchOpen, setIsMessageSearchOpen] = useState(false);
+  /* «Овечка реакций» прячется только из шапки: реакции и список непросмотренных копятся как раньше. */
+  const [isReactionSheepOn, setIsReactionSheepOn] = useState(() => {
+    try {
+      return window.localStorage.getItem(REACTION_SHEEP_KEY) !== "0";
+    } catch {
+      return true; // сервер или недоступное хранилище
+    }
+  });
+  const toggleReactionSheep = () => {
+    const next = !isReactionSheepOn;
+    setIsReactionSheepOn(next);
+    try {
+      window.localStorage.setItem(REACTION_SHEEP_KEY, next ? "1" : "0");
+    } catch {
+      /* выбор действует до перезагрузки */
+    }
+  };
+  const reactionSheep =
+    isReactionSheepOn && likeAlerts.length > 0 ? (
+      <LikeSheep count={likeAlerts.length} label={t("likeSheepAria", { count: likeAlerts.length })} onOpen={openNextLike} />
+    ) : null;
   const chatMenu = chatBgKey ? (
     <div className={styles.gameMenuWrap}>
       <button
@@ -3949,6 +4013,16 @@ export default function ChatPageDetails() {
             }}
           >
             <span>{tChatBg("roomTitle")}</span>
+          </button>
+          <button
+            type="button"
+            className={styles.gameMenuItem}
+            role="menuitemcheckbox"
+            aria-checked={isReactionSheepOn}
+            onClick={toggleReactionSheep}
+          >
+            <span>{t("reactionSheep")}</span>
+            <span className={styles.menuSwitch} aria-hidden />
           </button>
         </div>
       ) : null}
@@ -4019,8 +4093,6 @@ export default function ChatPageDetails() {
         useCompactSenderNamesInGlobal ? "compact-above" : "inline"
       }
       jumpToMessageRef={jumpToMessageRef}
-      likeAlertCount={likeAlerts.length}
-      onOpenLikeAlert={openNextLike}
     />
   );
 
@@ -4092,6 +4164,7 @@ export default function ChatPageDetails() {
               </div>
               {roomId === GLOBAL_ROOM_ID ? (
                 <div className={styles.headerActions}>
+                  {reactionSheep}
                   <GlobalGamesMenu
                     onOpenGuessSolo={handleOpenGuess}
                     wrapClassName={styles.gameMenuWrap}
@@ -4122,6 +4195,7 @@ export default function ChatPageDetails() {
               ) : null}
               {directChatTargetUser ? (
                 <div className={styles.headerActions}>
+                  {reactionSheep}
                   <div className={styles.gameMenuWrap}>
                     <button
                       type="button"
@@ -4203,14 +4277,20 @@ export default function ChatPageDetails() {
                   {chatMenu}
                 </div>
               ) : null}
-              {roomId !== GLOBAL_ROOM_ID && !directChatTargetUser && chatMenu ? (
-                <div className={styles.headerActions}>{chatMenu}</div>
+              {roomId !== GLOBAL_ROOM_ID && !directChatTargetUser && (chatMenu || reactionSheep) ? (
+                <div className={styles.headerActions}>
+                  {reactionSheep}
+                  {chatMenu}
+                </div>
               ) : null}
             </div>
           </div>
         </div>
 
         {!authError ? <SheepPlayer /> : null}
+        {imageDraft ? (
+          <ImageSendSheet files={imageDraft} onFilesChange={setImageDraft} onClose={() => setImageDraft(null)} onSend={handleSendImages} />
+        ) : null}
 
         <ChatMessageSearch
           open={isMessageSearchOpen}
