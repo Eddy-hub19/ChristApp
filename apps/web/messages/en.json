@@ -6758,6 +6758,7 @@
       },
       "send": "Send",
       "notes": "Message notifications",
+      "quick": "Quick phrases",
       "unread": "Unread: {n}"
     },
     "graphics": {

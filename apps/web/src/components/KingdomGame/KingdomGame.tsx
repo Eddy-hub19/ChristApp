@@ -58,7 +58,6 @@ import { padSfx, pollPad } from "./gamepad/manager";
 import { padLabel, useConsole, useInputMode, useKingdomPad, type PadApi, type RadialItem } from "./gamepad/useKingdomPad";
 import RadialMenu from "./gamepad/RadialMenu";
 import PauseMenu, { type PauseExtra } from "./gamepad/PauseMenu";
-import padMenus from "./gamepad/PadMenus.module.scss";
 import { FunActions, FunMenu, funHud, hasFunItems, type FunHud } from "./KingdomFunUi";
 import { KingdomMusic } from "./kingdomMusic";
 import KingdomLobbySettings, { type SettingsTab } from "./KingdomLobbySettings";
@@ -75,6 +74,7 @@ import KingdomTesterPanel from "./KingdomTesterPanel";
 import { diagnosticsEnabled, GraphicsClock, KingdomTraffic, QUALITY, readGraphics, readHudHidden, readHudLabels, storeGraphics, storeHudHidden, storeHudLabels, type GraphicsMode } from "./kingdomGraphics";
 import KingdomPortrait from "./KingdomPortrait";
 import KingdomChatNotes from "./KingdomChatNotes";
+import KingdomQuickTalk from "./KingdomQuickTalk";
 import { loadChatNotify, pushNote, storeChatNotify, type ChatNote } from "./kingdomNotify";
 import { playBeastAt, playSfxAt } from "./kingdomBeastSound";
 import { CampSound, playCampAt } from "./kingdomCampSound";
@@ -593,6 +593,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   // открытый чат сам показывает сообщения: всплывшие не должны вернуться после закрытия
   useEffect(() => { if (chatOpen) setChatNotes([]); }, [chatOpen]);
   const [chatText, setChatText] = useState("");
+  /** Быстрые фразы: null - как удобнее устройству (с геймпада открыты сразу). */
+  const [talk, setTalk] = useState<boolean | null>(null);
   /** Показ набора текста: 0 выключено, 1 точки (по умолчанию), 2 живой текст (передаём черновик партнёру). */
   const typingSent = useRef(false);
   const typingAt = useRef(0);
@@ -703,6 +705,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const { context: padContext, radial: padRadial } = useKingdomPad(padApi);
   const padMode = useInputMode() === "pad";
   const consoleMode = useConsole();
+  const talkOpen = talk ?? (padMode || consoleMode);
   const [pause, setPause] = useState<"main" | SettingsTab | null>(null);
   const [questFocus, setQuestFocus] = useState(false);
   const joyRef = useRef<{ id: number; bx: number; by: number } | null>(null);
@@ -3324,7 +3327,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       </div>
 
       {chatOpen ? (
-        <div className={styles.chat} style={kb > 0 ? { bottom: kb } : undefined} role="dialog" aria-label={t("chat.title")} onPointerDown={(e) => e.stopPropagation()}>
+        <div className={`${styles.chat} ${talkOpen ? styles.chatTalk : ""}`} style={kb > 0 ? { bottom: kb } : undefined} role="dialog" aria-label={t("chat.title")} onPointerDown={(e) => e.stopPropagation()}>
           <div className={styles.chatHead}>
             <b>{t("chat.title")}</b>
             <button type="button" aria-label={t("chat.close")} onClick={() => { setChatOpen(false); }}>
@@ -3340,16 +3343,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             ))}
             <div ref={chatEnd} />
           </div>
-          {padMode || consoleMode ? (
-            // печатать с геймпада нечем: готовые фразы
-            <div className={padMenus.phrases}>
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <button key={n} type="button" onClick={() => sendPhrase(t(`pad.phrases.p${n}`))}>
-                  {t(`pad.phrases.p${n}`)}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          {talkOpen ? <KingdomQuickTalk lang={lang} onSend={sendPhrase} onClose={() => setChatOpen(false)} /> : null}
           <form
             className={styles.chatForm}
             onSubmit={(e) => {
@@ -3368,6 +3362,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               onChange={(e) => setChatText(e.target.value)}
               onKeyDown={(e) => { e.stopPropagation(); if (e.key === "Escape") setChatOpen(false); }}
             />
+            <button type="button" aria-label={t("chat.quick")} title={t("chat.quick")} aria-pressed={talkOpen} onClick={() => setTalk(!talkOpen)}>
+              💡
+            </button>
             {/* нажатие не забирает фокус у поля: клавиатура на телефоне остаётся открытой */}
             <button type="submit" disabled={!chatText.trim()} aria-label={t("chat.send")} onMouseDown={(e) => e.preventDefault()}>
               ➤
