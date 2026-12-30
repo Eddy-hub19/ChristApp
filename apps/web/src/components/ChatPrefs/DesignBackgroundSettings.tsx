@@ -22,6 +22,7 @@ import {
   setBgBrightness,
   DESIGN_BACKGROUNDS,
   GRADIENT_BACKGROUNDS,
+  LIVE_BACKGROUNDS,
   SCENE_BACKGROUNDS,
   getDesignBackground,
   setDesignBackground,
@@ -190,6 +191,10 @@ export default function DesignBackgroundSettings({ onClose }: { onClose: () => v
       </div>
       <div className={styles.grid} role="radiogroup" aria-label={t("title")}>
         {DESIGN_BACKGROUNDS.map((id) => card(id))}
+      </div>
+      <h3 className={styles.sectionTitle}>{t("liveTitle")}</h3>
+      <div className={styles.grid} role="radiogroup" aria-label={t("liveTitle")}>
+        {LIVE_BACKGROUNDS.map((id) => card(id))}
       </div>
       {SHOW_SCENE_BACKGROUNDS ? (
         <>
