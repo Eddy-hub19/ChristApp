@@ -18,14 +18,6 @@
   color: var(--foreground);
 }
 
-.cardCollapsed {
-  align-self: flex-start;
-  min-height: 40px;
-  padding: 4px 6px;
-  gap: 4px;
-  border-radius: 999px;
-}
-
 .main {
   display: flex;
   align-items: center;
@@ -186,6 +178,58 @@
   white-space: nowrap;
   font-size: 14px;
   font-weight: 600;
+}
+
+/* --- только овечка: круглый значок вместо карточки и полоски --- */
+.round {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--line-soft) 70%, var(--accent) 22%);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface-elevated) 94%, var(--accent-soft) 6%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: var(--foreground);
+  cursor: pointer;
+  animation: sheepPop 0.24s ease-out;
+
+  &:active {
+    transform: scale(0.93);
+  }
+}
+
+.roundInline {
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin: 0 0 6px;
+}
+
+.roundFloating {
+  position: fixed;
+  z-index: 140;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  bottom: calc(12px + 80px + 8px + env(safe-area-inset-bottom, 0px));
+
+  /* на широком экране - там же, где овечка стояла в полоске */
+  @media (min-width: 768px) {
+    left: calc(50% - min(280px, 50vw - 16px));
+  }
+}
+
+@keyframes sheepPop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .round {
+    animation: none;
+  }
 }
 
 /* --- овечка --- */

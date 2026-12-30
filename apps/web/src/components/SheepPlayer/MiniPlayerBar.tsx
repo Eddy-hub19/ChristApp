@@ -8,6 +8,7 @@ import { usePathname } from "@/i18n/navigation";
 import { isFullscreenPath } from "@/lib/fullscreenRoutes";
 import { usePlayer } from "@/providers/playerContext";
 import SheepFigure from "./SheepFigure";
+import { useSheepOnly } from "./useSheepOnly";
 import SheepPlayerSheet, { sheepStateOf } from "./SheepPlayerSheet";
 import styles from "./SheepPlayer.module.scss";
 
@@ -23,6 +24,7 @@ export default function MiniPlayerBar() {
   const pathname = (usePathname() ?? "").replace(/\/+$/, "");
   const overlay = useTabBarOverlayOptional();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheepOnly, setSheepOnly] = useSheepOnly();
 
   const track = p.currentTrack;
   if (!track) return null;
@@ -30,11 +32,24 @@ export default function MiniPlayerBar() {
   // На экране «Музыка» плеером служит сама карточка эфира.
   if (isChatRoomPath(pathname) || pathname.startsWith("/music") || isFullscreenPath(pathname) || overlay?.fullscreenActive) return null;
 
+  const state = sheepStateOf(p.isPlaying, p.isLoading);
+
+  // только овечка: музыка играет, на экране - круглый значок на месте полоски
+  if (sheepOnly) {
+    return (
+      <button type="button" className={`${styles.round} ${styles.roundFloating}`} onClick={() => setSheepOnly(false)} aria-label={t("expand")} aria-expanded={false}>
+        <SheepFigure state={state} size={38} />
+      </button>
+    );
+  }
+
   return (
     <>
       <div className={styles.mini} role="region" aria-label={t("miniRegion")}>
+        <button type="button" className={styles.figureBtn} onClick={() => setSheepOnly(true)} aria-label={t("collapse")} aria-expanded>
+          <SheepFigure state={state} size={28} />
+        </button>
         <button type="button" className={styles.miniMain} onClick={() => setSheetOpen(true)} aria-label={`${t("open")}: ${track.title}`}>
-          <SheepFigure state={sheepStateOf(p.isPlaying, p.isLoading)} size={28} />
           <span className={styles.miniTitle}>{track.title}</span>
         </button>
         <button
