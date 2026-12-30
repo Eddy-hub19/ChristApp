@@ -175,6 +175,8 @@
     "unpin": "Unpin",
     "edited": "edited",
     "lockedPost": "Subscribe to see this post",
+    "reactors": "Who reacted",
+    "reactorsEmpty": "No reactions yet.",
     "react": "React",
     "subscribersCount": "{count, plural, one {# subscriber} other {# subscribers}}",
     "roles": {

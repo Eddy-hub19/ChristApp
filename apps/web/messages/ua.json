@@ -175,6 +175,8 @@
     "unpin": "Відкріпити",
     "edited": "змінено",
     "lockedPost": "Підпишіться, щоб побачити цю публікацію",
+    "reactors": "Хто відреагував",
+    "reactorsEmpty": "Реакцій поки немає.",
     "react": "Реакція",
     "subscribersCount": "{count, plural, one {# підписник} few {# підписники} other {# підписників}}",
     "roles": {

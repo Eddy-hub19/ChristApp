@@ -175,6 +175,8 @@
     "unpin": "Открепить",
     "edited": "изменено",
     "lockedPost": "Подпишитесь, чтобы увидеть эту публикацию",
+    "reactors": "Кто отреагировал",
+    "reactorsEmpty": "Реакций пока нет.",
     "react": "Реакция",
     "subscribersCount": "{count, plural, one {# подписчик} few {# подписчика} other {# подписчиков}}",
     "roles": {
