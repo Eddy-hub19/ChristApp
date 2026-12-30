@@ -1,16 +1,84 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Bookmark, Lock, Plus, Search } from "lucide-react";
 import { Link, useRouter } from "@/i18n/navigation";
-import { channelKeys, channelsFetch, mediaUrl, type ChannelSummary } from "@/lib/channels/api";
+import { channelKeys, channelsFetch, mediaUrl, type ChannelExplore, type ChannelSummary } from "@/lib/channels/api";
 import { useMyChannels } from "@/lib/channels/hooks";
 import ChannelForm from "./ChannelForm";
-import ChannelRules from "./ChannelRules";
 import SavedPosts from "./SavedPosts";
 import s from "./Channels.module.scss";
 
-/** Вкладка «Каналы» в мессенджере: свои и подписки, поиск публичных, создание. */
+function ChannelRows({ channels }: { channels: ChannelSummary[] }) {
+  const t = useTranslations("channels");
+  return (
+    <ul className={s.channelList}>
+      {channels.map((c) => (
+        <li key={c.id}>
+          <Link href={`/channels/${c.username}`} className={s.channelRow} style={{ "--channel": c.accent } as React.CSSProperties} prefetch={false}>
+            <span className={s.channelAvatar}>
+              {c.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={mediaUrl(c.avatarUrl)} alt="" loading="lazy" />
+              ) : (
+                c.title.slice(0, 1).toUpperCase()
+              )}
+            </span>
+            <span className={s.channelInfo}>
+              <strong>
+                {c.title} {c.isPublic ? null : <Lock size={12} aria-label={t("private")} />}
+              </strong>
+              <small>{c.description || `@${c.username}`}</small>
+              <small>{t("subscribersCount", { count: c.subscribers })}</small>
+            </span>
+            {c.unread ? <span className={s.unread} aria-label={t("newPosts")} /> : null}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Рекомендуемое и все открытые каналы приложения. */
+function Explore() {
+  const t = useTranslations("channels");
+  const explore = useInfiniteQuery({
+    queryKey: channelKeys.explore,
+    queryFn: ({ pageParam }) => channelsFetch<ChannelExplore>(`/explore?page=${pageParam}`),
+    initialPageParam: 1,
+    getNextPageParam: (last) => last.nextPage,
+    staleTime: 60_000,
+  });
+  const recommended = explore.data?.pages[0]?.recommended ?? [];
+  // новый канал может сдвинуть страницы: одинаковые строки не повторяем
+  const all = [...new Map(explore.data?.pages.flatMap((p) => p.channels).map((c) => [c.id, c])).values()];
+
+  return (
+    <>
+      {recommended.length ? (
+        <>
+          <h3 className={s.listTitle}>{t("recommended")}</h3>
+          <ChannelRows channels={recommended} />
+        </>
+      ) : null}
+      {all.length ? (
+        <>
+          <h3 className={s.listTitle}>{t("allChannels")}</h3>
+          <ChannelRows channels={all} />
+        </>
+      ) : null}
+      {explore.isLoading ? <p className={s.hint}>{t("loading")}</p> : null}
+      {explore.isError ? <p className={s.error}>{t("errors.failed")}</p> : null}
+      {explore.hasNextPage ? (
+        <button type="button" className={s.secondary} onClick={() => void explore.fetchNextPage()} disabled={explore.isFetchingNextPage}>
+          {t("showMore")}
+        </button>
+      ) : null}
+    </>
+  );
+}
+
+/** Вкладка «Каналы» в мессенджере: свои и подписки, рекомендуемое, все открытые, поиск, создание. */
 export default function ChannelsPanel() {
   const t = useTranslations("channels");
   const router = useRouter();
@@ -54,33 +122,11 @@ export default function ChannelsPanel() {
           {(searching ? found : mine).isLoading ? <p className={s.hint}>{t("loading")}</p> : null}
           {(searching ? found : mine).isError ? <p className={s.error}>{t("errors.failed")}</p> : null}
           {!(searching ? found : mine).isLoading && !list.length ? <p className={s.empty}>{searching ? t("nothingFound") : t("empty")}</p> : null}
-          <ul className={s.channelList}>
-            {list.map((c) => (
-              <li key={c.id}>
-                <Link href={`/channels/${c.username}`} className={s.channelRow} style={{ "--channel": c.accent } as React.CSSProperties} prefetch={false}>
-                  <span className={s.channelAvatar}>
-                    {c.avatarUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={mediaUrl(c.avatarUrl)} alt="" loading="lazy" />
-                    ) : (
-                      c.title.slice(0, 1).toUpperCase()
-                    )}
-                  </span>
-                  <span className={s.channelInfo}>
-                    <strong>
-                      {c.title} {c.isPublic ? null : <Lock size={12} aria-label={t("private")} />}
-                    </strong>
-                    <small>{c.description || `@${c.username}`}</small>
-                    <small>{t("subscribersCount", { count: c.subscribers })}</small>
-                  </span>
-                  {c.unread ? <span className={s.unread} aria-label={t("newPosts")} /> : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {!searching && list.length ? <h3 className={s.listTitle}>{t("myChannels")}</h3> : null}
+          <ChannelRows channels={list} />
+          {searching ? null : <Explore />}
         </>
       )}
-      <ChannelRules />
       {creating ? (
         <ChannelForm
           onClose={() => setCreating(false)}

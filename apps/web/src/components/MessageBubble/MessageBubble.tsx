@@ -18,6 +18,7 @@ import {
 import { useTranslations } from "next-intl";
 import { useHydrated } from "@/hooks/useHydrated";
 import { getInitials } from "@/lib/utils";
+import ChannelLinkCard, { parseChannelLink } from "@/components/Channels/ChannelLinkCard";
 import styles from "@/components/MessageBubble/MessageBubble.module.scss";
 import { BUBBLE_STYLES_WITH_CHARACTER, DEFAULT_BUBBLE_STYLE, type BubbleStyleId } from "@/lib/bubbleStyles";
 import sharedStyles from "@/components/ChatShared/ChatShared.module.scss";
@@ -186,6 +187,9 @@ function extractYoutubeEmbedUrl(url: string): string | null {
 }
 
 function LinkPreviewCard({ href }: { href: string }) {
+  const channelLink = parseChannelLink(href);
+  if (channelLink) return <ChannelLinkCard {...channelLink} />;
+
   let hostname = href;
   try {
     hostname = new URL(href).hostname.replace(/^www\./, "");

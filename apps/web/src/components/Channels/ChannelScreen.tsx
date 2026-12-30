@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Bell, BellOff, EyeOff, Flag, Images, LayoutList, Link2, Lock, Palette, PenSquare, Settings, Trash2, Users } from "lucide-react";
-import ShareButton from "@/components/ShareButton/ShareButton";
 import { useAuth } from "@/hooks/useAuth";
 import { forgetPostLoginPath, rememberPostLoginPath } from "@/lib/postLoginRedirect";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -14,6 +13,7 @@ import { useChannelError, useMyChannels } from "@/lib/channels/hooks";
 import { usePlayer } from "@/providers/playerContext";
 import { backdropOf, channelVars } from "@/lib/channels/design";
 import CardsEditor from "./CardsEditor";
+import ChannelShare from "./ChannelShare";
 import ChannelMenu, { type MenuItem } from "./ChannelMenu";
 import Collections from "./Collections";
 import DesignEditor from "./DesignEditor";
@@ -222,7 +222,7 @@ export default function ChannelScreen({ username }: { username: string }) {
             </button>
           ) : null}
           {channel.isPublic || channel.inviteToken ? (
-            <ShareButton path={channel.isPublic ? `/channels/${channel.username}` : `/channels/${channel.username}?invite=${channel.inviteToken}`} title={channel.title} />
+            <ChannelShare path={channel.isPublic ? `/channels/${channel.username}` : `/channels/${channel.username}?invite=${channel.inviteToken}`} title={channel.title} />
           ) : null}
           <span className={s.spacer} />
           {staff ? (

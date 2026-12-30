@@ -158,6 +158,12 @@
   list-style: none;
 }
 
+.listTitle {
+  margin: 8px 4px 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .channelRow {
   display: flex;
   align-items: center;
@@ -344,7 +350,9 @@
   padding: 6px;
   border: 1px solid var(--edge);
   border-radius: 16px;
+  /* цвет темы, но без прозрачности: под меню идут картинки слайдера */
   background: var(--surface-elevated);
+  background: rgb(from var(--surface-elevated) r g b / 1);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
 
   button {
@@ -987,7 +995,13 @@
 }
 
 .reaction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 36px;
   min-height: 28px;
+  white-space: nowrap;
   padding: 2px 9px;
   border: 1px solid var(--edge);
   border-radius: 999px;
@@ -1226,4 +1240,35 @@
   padding-left: 18px;
   font-size: 14px;
   line-height: 1.45;
+}
+
+/* --- поделиться каналом --- */
+.shareList {
+  display: flex;
+  max-height: 46dvh;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+
+  button {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* карточка канала в сообщении чата: цвета наследуются от пузыря */
+.linkCard {
+  --channel: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 200px;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 14px;
+  color: inherit;
+  text-decoration: none;
 }

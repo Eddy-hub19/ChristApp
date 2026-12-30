@@ -19,6 +19,8 @@ export type ChannelSummary = {
   unread: boolean;
 };
 
+export type ChannelExplore = { recommended: ChannelSummary[]; channels: ChannelSummary[]; nextPage: number | null };
+
 export type ChannelCard = {
   id?: string;
   title: string;
@@ -128,6 +130,7 @@ export const isStaff = (role: ChannelRole | undefined) => role === "OWNER" || ro
 export const channelKeys = {
   all: ["channels"] as const,
   mine: ["channels", "mine"] as const,
+  explore: ["channels", "explore"] as const,
   search: (q: string) => ["channels", "search", q] as const,
   one: (ref: string) => ["channels", "one", ref] as const,
   posts: (ref: string, post?: string, section?: string) => ["channels", "posts", ref, post ?? "", section ?? ""] as const,
