@@ -22,7 +22,8 @@ describe("KingdomWorld", () => {
     }), 0);
     w.setInput(0, 1);
     w.update(100);
-    expect(w.cart!.x).toBeCloseTo(start[0] + 120 * CART.speedMul / 10);
+    // разгон с места: за 100 мс телега проходит accel * t² / 2
+    expect(w.cart!.x).toBeCloseTo(start[0] + CART.accel * 0.1 ** 2 / 2);
     expect(w.players[1].x).toBe(w.cart!.x);
 
     const parked = start[0] + 22;
