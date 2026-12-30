@@ -31,6 +31,7 @@ import {
   deleteKingdom,
   fetchKingdomList,
   fetchKingdomSkins,
+  selectKingdomSkin,
   kingdomInviteUrl,
   leaveKingdom,
   parseKingdomCode,
@@ -694,6 +695,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     if (advReached) setAdvNews(pendingNews(loadNewsSeen(ADVANCED_NEWS_KEY), ADVANCED_NEWS));
   }, [advReached]);
   const skinRef = useRef(0);
+  const skinSave = useRef(Promise.resolve());
+
   // --- обучение: в тестовом королевстве прогресс живёт только в памяти ---
   const lang = langOf(locale);
   const tut = useTutorial(!testMode, lang, SITES);
@@ -724,6 +727,23 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const autoJoined = useRef(false);
 
   const say = useCallback((text: string) => setToast({ text, id: ++toastId.current }), []);
+  const chooseSkin = useCallback((id: number) => {
+    // Последовательная запись при быстром переключении в лобби.
+    skinSave.current = skinSave.current.then(async () => {
+      try {
+        const { selected } = await selectKingdomSkin(id);
+        setSkin(selected);
+        setSkins((ids) => ids.includes(selected) ? ids : [...ids, selected]);
+      } catch {
+        say(t("error.skin"));
+      }
+      clientRef.current?.refreshPerks();
+    });
+  }, [say, t]);
+  useEffect(() => {
+    if (shopOpen && !testMode) clientRef.current?.refreshPerks();
+  }, [shopOpen, testMode]);
+
   const [chatNotes, setChatNotes] = useState<ChatNote[]>([]);
   const [notesOn, setNotesOn] = useState(true);
   useEffect(() => setNotesOn(loadChatNotify()), []);
@@ -745,15 +765,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     skinRef.current = skin;
   }, [skin]);
 
-  // лобби: облики и своё королевство (без побочных эффектов на экономику «Отары»)
+  // При возврате в лобби обновляем доступные облики и выбор профиля.
   useEffect(() => {
+    if (screen !== "lobby") return;
     let cancelled = false;
-    void Promise.allSettled([fetchKingdomSkins(), fetchKingdomList()]).then(([s, m]) => {
+    const pending = skinSave.current;
+    void Promise.allSettled([pending.then(fetchKingdomSkins), fetchKingdomList()]).then(([s, m]) => {
       if (cancelled) return;
-      if (s.status === "fulfilled") {
+      if (s.status === "fulfilled" && pending === skinSave.current) {
         setSkins(s.value.skins.length ? s.value.skins : [0]);
-        // по умолчанию зелёная овечка (облик 4); другую можно выбрать в лобби
-        setSkin(s.value.skins.includes(4) ? 4 : s.value.skins.includes(s.value.selected) ? s.value.selected : (s.value.skins[0] ?? 0));
+        setSkin(s.value.selected);
       }
       if (m.status === "fulfilled") setList(m.value);
       setLoaded(true);
@@ -761,7 +782,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [screen]);
   const reloadList = useCallback(() => {
     void fetchKingdomList().then(setList).catch(() => undefined);
   }, []);
@@ -978,6 +999,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           applyCampaign(w.campaign);
           if (w.replay) setNewBlock(null); // в повторе главы объявлять нечего
           const world = new KingdomWorld(w, performance.now());
+          if (!testModeRef.current && world.me) setSkin(world.me.skin);
           world.onNote = onNote;
           world.onHelperNote = (kind) => say(t(`helper.note.${kind}`));
           world.onChatIn = (slot, text) => {
@@ -1042,7 +1064,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
           }
         },
         onVoice: (m) => voice.onSignal(m),
-        onPerks: (m) => worldRef.current?.applyPerks(m),
+        onPerks: (m) => {
+          worldRef.current?.applyPerks(m);
+          if (!testModeRef.current) setSkin(m.skin);
+        },
         onSnapshot: (s: SnapshotMsg) => worldRef.current?.applySnapshot(s, performance.now()),
         onPartner: (m) => {
           const w = worldRef.current;
@@ -1162,7 +1187,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         },
       });
       clientRef.current = c;
-      action(c);
+      await skinSave.current;
+      if (clientRef.current === c) action(c);
     },
     [onNote, enqueueDialog, applyCampaign, refreshWallet, reloadList, reloadTester, say, t, traffic],
   );
@@ -1173,19 +1199,19 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     // первое королевство начинается с «Главы 0»; тем, кто уже играл, она не навязывается
     if (tutRef.current.introPending() && !list?.rooms.some((r) => r.chapter > 1)) {
       afterTraining.current = { mode, name: name.trim() };
-      void startClient((c) => c.training(skinRef.current));
+      void startClient((c) => c.training());
       return;
     }
     // новое королевство всегда начинается с вступления, даже если «Глава 0» уже позади
     setIntroFilm("created");
     setInvitePrompt(mode === "coop");
-    void startClient((c) => c.create(skinRef.current, mode, name.trim()));
+    void startClient((c) => c.create(mode, name.trim()));
   };
   const resume = (code: string) => {
     setInvitePrompt(false);
-    void startClient((c) => c.open(code, skinRef.current));
+    void startClient((c) => c.open(code));
   };
-  const join = useCallback((code: string) => void startClient((c) => c.join(code, skinRef.current)), [startClient]);
+  const join = useCallback((code: string) => void startClient((c) => c.join(code)), [startClient]);
 
   // приглашение по ссылке: входим сразу, как только загрузились облики
   useEffect(() => {
@@ -1224,7 +1250,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       clientRef.current = null;
       worldRef.current = null;
       setScreen("world");
-      void startClient((c) => c.replay(chapter, skinRef.current));
+      void startClient((c) => c.replay(chapter));
     },
     [startClient],
   );
@@ -1268,7 +1294,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     setTraining(false);
     clientRef.current?.trainingDone();
     setInvitePrompt(next.mode === "coop");
-    void startClient((c) => c.create(skinRef.current, next.mode, next.name));
+    void startClient((c) => c.create(next.mode, next.name));
   }, [training, introOver, phase, startClient]);
 
   useEffect(() => {
@@ -2451,7 +2477,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         tagline={t("tagline")}
         skins={skins}
         skin={skin}
-        onSkin={setSkin}
+        onSkin={chooseSkin}
         listTitle={t("lobby.yourKingdoms")}
         count={list ? `${list.rooms.length}/${list.limit}` : ""}
         cards={list?.rooms.map(card)}
@@ -2493,7 +2519,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               <div className={styles.skinRow} role="radiogroup" aria-label={t("chooseSheep")}>
                 {/* VIP-наряды в ряд не выводим: их выбирают в магазине; надетый остаётся, чтобы было видно выбор. */}
                 {skins.filter((id) => !isVipSkin(id) || id === skin).map((id) => (
-                  <button key={id} type="button" role="radio" aria-checked={id === skin} aria-label={isVipSkin(id) ? t(`shop.skinName.${id}`) : undefined} title={isVipSkin(id) ? t(`shop.skinName.${id}`) : undefined} className={`${styles.skin} ${id === skin ? styles.skinOn : ""}`} onClick={() => setSkin(id)}>
+                  <button key={id} type="button" role="radio" aria-checked={id === skin} aria-label={isVipSkin(id) ? t(`shop.skinName.${id}`) : undefined} title={isVipSkin(id) ? t(`shop.skinName.${id}`) : undefined} className={`${styles.skin} ${id === skin ? styles.skinOn : ""}`} onClick={() => chooseSkin(id)}>
                     <SkinPreview skinId={id} size={40} />
                   </button>
                 ))}
@@ -3401,7 +3427,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
       {shopOpen && !testMode ? (
         <KingdomShop
-          skin={worldRef.current?.me?.skin ?? skin}
+          skin={skin}
           onClose={() => setShopOpen(false)}
           onWallet={refreshWallet}
           wingsOn={hud.wings.show}
@@ -3409,8 +3435,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           parrotOn={hud.parrotOn}
           onParrot={(on) => clientRef.current?.parrotWear(on)}
           onChanged={(sk) => {
-            if (sk !== undefined) setSkin(sk);
-            clientRef.current?.refreshPerks(sk ?? worldRef.current?.me?.skin);
+            if (sk !== undefined) chooseSkin(sk);
+            else clientRef.current?.refreshPerks();
           }}
         />
       ) : null}

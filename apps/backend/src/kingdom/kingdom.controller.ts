@@ -115,7 +115,7 @@ export class KingdomController {
     const [ownedSkins, isVip, selected] = await Promise.all([
       this.rubies.ownedSkins(userId),
       this.shop.isVip(userId),
-      this.rubies.selectedSkinOf(userId),
+      this.rubies.storedSkinOf(userId),
     ]);
     const owned = new Set(ownedSkins);
     const perks = await this.shop.perks(userId);
@@ -128,7 +128,18 @@ export class KingdomController {
     if (isVip) skins.push(...VIP_SKINS);
     if (await this.shop.ownsDiamondSkin(userId)) skins.push(SECRET.skin);
     skins.push(...perks.oceanSkins);
-    return { skins, selected: skins.includes(selected) ? selected : (skins[0] ?? 0) };
+    return { skins, selected: skins.includes(selected) ? selected : 0 };
+  }
+
+  @Post('skins')
+  async selectSkin(@Req() req: Request, @Body() body: { skin?: unknown }) {
+    const userId = this.uid(req);
+    const skin = body?.skin;
+    if (typeof skin !== 'number' || !(await this.shop.canUseSkin(userId, skin))) {
+      throw new BadRequestException('invalid_skin');
+    }
+    await this.rubies.rememberSelectedSkin(userId, skin);
+    return { selected: skin };
   }
 
   /** Магазин королевства: баланс, уровень скорости, телосложения, скины (платные - как в «Отаре»), VIP-скины при isVip. */
