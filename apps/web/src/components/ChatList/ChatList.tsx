@@ -27,7 +27,8 @@ import { useAdminAccess } from "@/lib/queries/adminAccess";
 import AppUpdates from "@/components/AppUpdates/AppUpdates";
 import { Link } from "@/i18n/navigation";
 import styles from "@/components/ChatList/ChatList.module.scss";
-import PersonalChatsGroup from "@/components/ChatList/PersonalChatsGroup";
+import HiddenChatsGroup from "@/components/ChatList/HiddenChatsGroup";
+import { useHiddenChats } from "@/hooks/useHiddenChats";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
 import FlockResumeBanner from "@/components/FlockMiniGame/FlockResumeBanner";
 import AnnouncementBanner from "@/components/AnnouncementBanner/AnnouncementBanner";
@@ -196,7 +197,21 @@ const ChatList = ({
     setTab(next);
     saveChatTab(next);
   }, []);
-  const list = useMemo(() => chatsForTab(items, tab, frequentPeople), [items, tab, frequentPeople]);
+  const { hidden, setHidden, failed: hideFailed } = useHiddenChats(authUser?.id);
+  const tabList = useMemo(() => chatsForTab(items, tab, frequentPeople), [items, tab, frequentPeople]);
+  // скрытые уходят из «Личных» и «Частых»; каналы и карточки игр и разделов не трогаем
+  const list = useMemo(() => (tab === "channels" ? tabList : tabList.filter((chat) => !hidden.has(chat.id))), [tabList, tab, hidden]);
+  const hiddenList = useMemo(() => chatsForTab(items, "personal", NO_PEOPLE).filter((chat) => hidden.has(chat.id)), [items, hidden]);
+  const hiddenUnread = hiddenList.reduce((sum, chat) => sum + (typeof chat.unread === "number" ? chat.unread : chat.unread ? 1 : 0), 0);
+  /** Режим выбора нескольких чатов для скрытия; null - выключен. */
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  useEffect(() => setSelected(null), [tab]);
+  const toggleSelected = (id: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const channelsUnread = Boolean(useMyChannels().data?.some((c) => c.unread));
   const unreadTabs = useMemo<ChatTab[]>(
     () => [
@@ -267,14 +282,15 @@ const ChatList = ({
     if (!normalizedSearch) {
       return list;
     }
-    return list.filter((chat) => {
+    // поиск находит и скрытые переписки
+    return tabList.filter((chat) => {
       const title = toRenderText(chat.title).toLowerCase();
       const preview = toRenderText(chat.preview).toLowerCase();
       return (
         title.includes(normalizedSearch) || preview.includes(normalizedSearch)
       );
     });
-  }, [list, normalizedSearch]);
+  }, [list, tabList, normalizedSearch]);
 
   useEffect(() => {
     // сервер опрашиваем только пока открыт выбор собеседника, а не при любом поиске по списку чатов
@@ -530,256 +546,41 @@ const ChatList = ({
     closeUserPicker();
   };
 
-  return (
-    <section className={styles.chatListSection}>
-      {isUserPickerOpen && (
-        <div className={styles.userPickerOverlay} onClick={closeUserPicker}>
-          <section
-            className={styles.userPicker}
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("userPickerAria")}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className={styles.userPickerHeader}>
-              <div>
-                <h3 className={styles.userPickerTitle}>
-                  {t("userPickerTitle")}
-                </h3>
-                <p className={styles.userPickerSubtitle}>
-                  {t("userPickerSubtitle")}
-                </p>
-              </div>
-              <button
-                type="button"
-                className={styles.userPickerCloseButton}
-                onClick={closeUserPicker}
-                aria-label={t("close")}
-              >
-                ✕
-              </button>
-            </div>
+  /** Скрыть можно любую личную переписку: не общий чат, не служебные строки и не ещё не начатый разговор. */
+  const canHide = (chat: ChatListItem) =>
+    chat.id !== GLOBAL_ROOM_ID && chat.id !== SHARE_WITH_JESUS_CHAT_ID && !chat.onOpen && chat.kind !== "channel" && Boolean(chat.href);
 
-            {renderSearchField("chat-user-picker-search", true)}
-
-            <ul className={styles.userPickerList}>
-              {filteredCandidates.map((candidate) => {
-                const pickerAvatarSrc = resolvePublicAvatarUrl(
-                  candidate.avatarUrl,
-                );
-
-                return (
-                  <li key={candidate.id} className={styles.userPickerListItem}>
-                    <button
-                      type="button"
-                      className={styles.userPickerItem}
-                      onClick={() => handleSelectCandidate(candidate.id)}
-                    >
-                      <span
-                        className={
-                          candidate.isOnline
-                            ? `${styles.userPickerAvatarWrap} ${styles.userPickerAvatarWrapOnline}`
-                            : styles.userPickerAvatarWrap
-                        }
-                      >
-                        <AvatarWithFallback
-                          src={pickerAvatarSrc}
-                          initials={getInitials(candidate.username)}
-                          colorSeed={candidate.id}
-                          width={40}
-                          height={40}
-                          imageClassName={styles.userPickerAvatarImg}
-                          fallbackClassName={styles.userPickerAvatar}
-                          fallbackTag="span"
-                        />
-                        {candidate.isOnline ? (
-                          <span
-                            className={styles.userPickerOnlineDot}
-                            aria-hidden
-                          />
-                        ) : null}
-                      </span>
-
-                      <span className={styles.userPickerInfo}>
-                        <span className={styles.userPickerNameRow}>
-                          <span className={styles.userPickerName}>
-                            {candidate.username}
-                          </span>
-                        </span>
-                        <span className={styles.userPickerHandle}>
-                          @{candidate.handle}
-                        </span>
-                      </span>
-
-                      <span
-                        className={
-                          candidate.hasDirectChat
-                            ? styles.userPickerBadgeExisting
-                            : styles.userPickerBadgeNew
-                        }
-                      >
-                        {candidate.hasDirectChat
-                          ? t("badgeExistingChat")
-                          : t("badgeNew")}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-
-              {filteredCandidates.length === 0 && (
-                <li className={styles.userPickerEmpty}>
-                  {chatCandidates.length === 0
-                    ? t("userPickerNoUsers")
-                    : t("userPickerNoMatch")}
-                </li>
-              )}
-            </ul>
-          </section>
-        </div>
-      )}
-
-      <div className={styles.chatListWrapper}>
-        {/* Плашка «Вы VIP» (components/VipBadge) пока скрыта: не нужна. */}
-        <div className={styles.header} data-weather-ignore>
-          <div className={styles.titleGroup}>
-            <span className={styles.logoWrap}>
-              <Image
-                src="/christ-app-sheep-logo.svg"
-                alt=""
-                width={44}
-                height={44}
-                className={styles.sheepLogo}
-                aria-hidden
-              />
-              <span className={styles.santaHat} aria-hidden />
-            </span>
-            <h2 className={styles.brandTitle}>ChristApp</h2>
-          </div>
-          <div className={styles.headerActions}>
-            <Link
-              href="/music"
-              className={styles.musicButton}
-              aria-label={t("musicAria")}
-              title={t("musicTitle")}
-              prefetch={false}
-            >
-              <Headphones size={20} strokeWidth={2.1} aria-hidden />
-            </Link>
-            {showAdminButton ? (
-              <Link
-                href="/admin"
-                className={styles.adminButton}
-                aria-label={t("adminDashboardAria")}
-                title={t("adminDashboardTitle")}
-                prefetch={false}
-              >
-                <ShieldCheck size={20} strokeWidth={2.1} aria-hidden />
-              </Link>
-            ) : null}
-            <AppUpdates buttonClassName={styles.updatesButton} />
-            <button
-              className={styles.newChatButton}
-              onClick={openUserPicker}
-              type="button"
-              data-onboard="chat-new"
-              aria-label={t("newChatAria")}
-              title={t("newChatTitle")}
-            >
-              <Image
-                src="/icon-newChat.svg"
-                alt={t("newChatImageAlt")}
-                width={24}
-                height={24}
-                className={styles.newChatIcon}
-              />
-            </button>
-          </div>
-        </div>
-        {/* Поиск по списку чатов временно скрыт: чтобы вернуть, поставьте SHOW_CHAT_LIST_SEARCH = true. */}
-        {SHOW_CHAT_LIST_SEARCH ? (
-          <div className={styles.searchBar}>
-            {renderSearchField("chat-list-search")}
-          </div>
-        ) : null}
-
-        <AnnouncementBanner />
-
-        <FlockResumeBanner />
-
-        {!normalizedSearch ? (
-          <div className={styles.promoGrid}>
-            {posterCard(poster, "left")}
-            {isPoster(rightCard) ? (
-              posterCard(rightCard, "right")
-            ) : (
-              <Link
-                href={rightCard.href}
-                className={`${styles.promoCard} ${styles.promoSection}`}
-                data-promo-section={rightCard.id}
-                style={{ backgroundImage: `url("${rightCard.banner}")` }}
-                key={rightCard.id}
-              >
-                <span className={styles.promoArt} aria-hidden>
-                  <SectionIcon id={rightCard.id} />
-                </span>
-                <span className={styles.promoTitle}>{t(`promo.${rightCard.titleKey}`)}</span>
-                <span className={styles.promoText}>{t(`promo.${rightCard.textKey}`)}</span>
-              </Link>
-            )}
-          </div>
-        ) : null}
-
-        <ChatTabs tab={tab} onSelect={selectTab} unread={unreadTabs} />
-
-        {tab === "frequent" ? <FrequentFeatures ids={frequentFeatures} /> : null}
-
-        {tab === "channels" ? <ChannelsPanel /> : null}
-
-        <PersonalChatsGroup count={list.length} enabled={tab === "personal" && !isLoading && !normalizedSearch && list.length > 0}>
-          <ul key={tab} hidden={tab === "channels"} id={tab === "channels" ? undefined : "chat-tab-panel"} role="tabpanel" aria-labelledby={`chat-tab-${tab}`} className={styles.chatList}>
-            {isLoading
-              ? Array.from({ length: 6 }, (_, index) => (
-                  <li
-                    key={`chat-skeleton-${index}`}
-                    className={styles.chatItemSkeleton}
-                    aria-hidden
-                  >
-                    <span className={styles.chatItemSkeletonAvatar} />
-                    <div className={styles.chatItemSkeletonBody}>
-                      <span className={styles.chatItemSkeletonTitle} />
-                      <span className={styles.chatItemSkeletonPreview} />
-                    </div>
-                  </li>
-                ))
-              : null}
-
-            {!isLoading && filteredChatList.length === 0 && normalizedSearch ? (
-              <li className={styles.chatListNoResults}>{t("listNoResults")}</li>
-            ) : null}
-
-            {!isLoading && filteredChatList.length === 0 && !normalizedSearch ? (
-              <li className={styles.chatListNoResults}>{t(`tabs.empty.${tab}`)}</li>
-            ) : null}
-
-            {!isLoading &&
-              filteredChatList.map((chat, index) => (
-                <Fragment key={chat.id}>
-                  <li
+  const renderChat = (chat: ChatListItem) => (
+    <li
                     key={chat.id}
                     className={styles.chatItem}
                     data-chat-item-id={chat.id}
                     data-has-chat-menu={
-                      Boolean(chat.deletable && onDeleteChat) ? "" : undefined
+                      canHide(chat) ? "" : undefined
                     }
                     data-menu-open={openMenuId === chat.id ? "" : undefined}
+                    data-selecting={selected && canHide(chat) && !hidden.has(chat.id) ? "" : undefined}
+                    onContextMenu={(event) => {
+                      if (!canHide(chat) || selected) return;
+                      event.preventDefault();
+                      setOpenMenuId(chat.id);
+                    }}
                     data-swipe-open={
-                      Boolean(chat.deletable && onDeleteChat) &&
+                      canHide(chat) &&
                       (swipeOpenChatId === chat.id || openMenuId === chat.id)
                         ? ""
                         : undefined
                     }
                   >
+                    {selected && canHide(chat) && !hidden.has(chat.id) ? (
+                      <button
+                        type="button"
+                        className={styles.chatSelect}
+                        aria-pressed={selected.has(chat.id)}
+                        aria-label={toRenderText(chat.title)}
+                        onClick={() => toggleSelected(chat.id)}
+                      />
+                    ) : null}
                     {(() => {
                       const unreadCount =
                         typeof chat.unread === "number"
@@ -788,7 +589,7 @@ const ChatList = ({
                             ? 1
                             : 0;
                       const isCompactPreviewRow = chat.id !== GLOBAL_ROOM_ID;
-                      const showMenu = Boolean(chat.deletable && onDeleteChat);
+                      const showMenu = canHide(chat) && !selected;
                       const menuOpen = openMenuId === chat.id;
                       const closeSwipeOnMainTap = (
                         event: MouseEvent<HTMLAnchorElement | HTMLDivElement>,
@@ -1007,6 +808,37 @@ const ChatList = ({
                                         <button
                                           type="button"
                                           role="menuitem"
+                                          className={`${styles.chatItemMenuItem} ${styles.chatItemMenuPlain}`}
+                                          onClick={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            setOpenMenuId(null);
+                                            setSwipeOpenChatId(null);
+                                            setHidden([chat.id], !hidden.has(chat.id));
+                                          }}
+                                        >
+                                          {t(hidden.has(chat.id) ? "hiddenChats.restore" : "hiddenChats.hide")}
+                                        </button>
+                                        {!hidden.has(chat.id) ? (
+                                          <button
+                                            type="button"
+                                            role="menuitem"
+                                            className={`${styles.chatItemMenuItem} ${styles.chatItemMenuPlain}`}
+                                            onClick={(event) => {
+                                              event.preventDefault();
+                                              event.stopPropagation();
+                                              setOpenMenuId(null);
+                                              setSwipeOpenChatId(null);
+                                              setSelected(new Set([chat.id]));
+                                            }}
+                                          >
+                                            {t("hiddenChats.selectMany")}
+                                          </button>
+                                        ) : null}
+                                        {chat.deletable && onDeleteChat ? (
+                                        <button
+                                          type="button"
+                                          role="menuitem"
                                           className={styles.chatItemMenuItem}
                                           onClick={(event) => {
                                             event.preventDefault();
@@ -1023,6 +855,7 @@ const ChatList = ({
                                         >
                                           {t("deleteChat")}
                                         </button>
+                                        ) : null}
                                       </div>
                                     ) : null}
                                   </div>
@@ -1034,6 +867,282 @@ const ChatList = ({
                       );
                     })()}
                   </li>
+  );
+
+  return (
+    <section className={styles.chatListSection}>
+      {isUserPickerOpen && (
+        <div className={styles.userPickerOverlay} onClick={closeUserPicker}>
+          <section
+            className={styles.userPicker}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("userPickerAria")}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className={styles.userPickerHeader}>
+              <div>
+                <h3 className={styles.userPickerTitle}>
+                  {t("userPickerTitle")}
+                </h3>
+                <p className={styles.userPickerSubtitle}>
+                  {t("userPickerSubtitle")}
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.userPickerCloseButton}
+                onClick={closeUserPicker}
+                aria-label={t("close")}
+              >
+                ✕
+              </button>
+            </div>
+
+            {renderSearchField("chat-user-picker-search", true)}
+
+            <ul className={styles.userPickerList}>
+              {filteredCandidates.map((candidate) => {
+                const pickerAvatarSrc = resolvePublicAvatarUrl(
+                  candidate.avatarUrl,
+                );
+
+                return (
+                  <li key={candidate.id} className={styles.userPickerListItem}>
+                    <button
+                      type="button"
+                      className={styles.userPickerItem}
+                      onClick={() => handleSelectCandidate(candidate.id)}
+                    >
+                      <span
+                        className={
+                          candidate.isOnline
+                            ? `${styles.userPickerAvatarWrap} ${styles.userPickerAvatarWrapOnline}`
+                            : styles.userPickerAvatarWrap
+                        }
+                      >
+                        <AvatarWithFallback
+                          src={pickerAvatarSrc}
+                          initials={getInitials(candidate.username)}
+                          colorSeed={candidate.id}
+                          width={40}
+                          height={40}
+                          imageClassName={styles.userPickerAvatarImg}
+                          fallbackClassName={styles.userPickerAvatar}
+                          fallbackTag="span"
+                        />
+                        {candidate.isOnline ? (
+                          <span
+                            className={styles.userPickerOnlineDot}
+                            aria-hidden
+                          />
+                        ) : null}
+                      </span>
+
+                      <span className={styles.userPickerInfo}>
+                        <span className={styles.userPickerNameRow}>
+                          <span className={styles.userPickerName}>
+                            {candidate.username}
+                          </span>
+                        </span>
+                        <span className={styles.userPickerHandle}>
+                          @{candidate.handle}
+                        </span>
+                      </span>
+
+                      <span
+                        className={
+                          candidate.hasDirectChat
+                            ? styles.userPickerBadgeExisting
+                            : styles.userPickerBadgeNew
+                        }
+                      >
+                        {candidate.hasDirectChat
+                          ? t("badgeExistingChat")
+                          : t("badgeNew")}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+
+              {filteredCandidates.length === 0 && (
+                <li className={styles.userPickerEmpty}>
+                  {chatCandidates.length === 0
+                    ? t("userPickerNoUsers")
+                    : t("userPickerNoMatch")}
+                </li>
+              )}
+            </ul>
+          </section>
+        </div>
+      )}
+
+      <div className={styles.chatListWrapper}>
+        {/* Плашка «Вы VIP» (components/VipBadge) пока скрыта: не нужна. */}
+        <div className={styles.header} data-weather-ignore>
+          <div className={styles.titleGroup}>
+            <span className={styles.logoWrap}>
+              <Image
+                src="/christ-app-sheep-logo.svg"
+                alt=""
+                width={44}
+                height={44}
+                className={styles.sheepLogo}
+                aria-hidden
+              />
+              <span className={styles.santaHat} aria-hidden />
+            </span>
+            <h2 className={styles.brandTitle}>ChristApp</h2>
+          </div>
+          <div className={styles.headerActions}>
+            <Link
+              href="/music"
+              className={styles.musicButton}
+              aria-label={t("musicAria")}
+              title={t("musicTitle")}
+              prefetch={false}
+            >
+              <Headphones size={20} strokeWidth={2.1} aria-hidden />
+            </Link>
+            {showAdminButton ? (
+              <Link
+                href="/admin"
+                className={styles.adminButton}
+                aria-label={t("adminDashboardAria")}
+                title={t("adminDashboardTitle")}
+                prefetch={false}
+              >
+                <ShieldCheck size={20} strokeWidth={2.1} aria-hidden />
+              </Link>
+            ) : null}
+            <AppUpdates buttonClassName={styles.updatesButton} />
+            <button
+              className={styles.newChatButton}
+              onClick={openUserPicker}
+              type="button"
+              data-onboard="chat-new"
+              aria-label={t("newChatAria")}
+              title={t("newChatTitle")}
+            >
+              <Image
+                src="/icon-newChat.svg"
+                alt={t("newChatImageAlt")}
+                width={24}
+                height={24}
+                className={styles.newChatIcon}
+              />
+            </button>
+          </div>
+        </div>
+        {/* Поиск по списку чатов временно скрыт: чтобы вернуть, поставьте SHOW_CHAT_LIST_SEARCH = true. */}
+        {SHOW_CHAT_LIST_SEARCH ? (
+          <div className={styles.searchBar}>
+            {renderSearchField("chat-list-search")}
+          </div>
+        ) : null}
+
+        <AnnouncementBanner />
+
+        <FlockResumeBanner />
+
+        {!normalizedSearch ? (
+          <div className={styles.promoGrid}>
+            {posterCard(poster, "left")}
+            {isPoster(rightCard) ? (
+              posterCard(rightCard, "right")
+            ) : (
+              <Link
+                href={rightCard.href}
+                className={`${styles.promoCard} ${styles.promoSection}`}
+                data-promo-section={rightCard.id}
+                style={{ backgroundImage: `url("${rightCard.banner}")` }}
+                key={rightCard.id}
+              >
+                <span className={styles.promoArt} aria-hidden>
+                  <SectionIcon id={rightCard.id} />
+                </span>
+                <span className={styles.promoTitle}>{t(`promo.${rightCard.titleKey}`)}</span>
+                <span className={styles.promoText}>{t(`promo.${rightCard.textKey}`)}</span>
+              </Link>
+            )}
+          </div>
+        ) : null}
+
+        <ChatTabs tab={tab} onSelect={selectTab} unread={unreadTabs} />
+
+        {tab === "frequent" ? <FrequentFeatures ids={frequentFeatures} /> : null}
+
+        {tab === "channels" ? <ChannelsPanel /> : null}
+
+        {selected ? (
+          <div className={styles.selectBar} role="toolbar">
+            <span>{t("hiddenChats.selected", { count: selected.size })}</span>
+            <button type="button" onClick={() => setSelected(new Set(filteredChatList.filter(canHide).map((chat) => chat.id)))}>
+              {t("hiddenChats.selectAll")}
+            </button>
+            <button
+              type="button"
+              className={styles.selectBarMain}
+              disabled={!selected.size}
+              onClick={() => {
+                setHidden([...selected], true);
+                setSelected(null);
+              }}
+            >
+              {t("hiddenChats.hideSelected")}
+            </button>
+            <button type="button" onClick={() => setSelected(null)}>
+              {t("hiddenChats.cancel")}
+            </button>
+          </div>
+        ) : null}
+
+        {hideFailed ? (
+          <p className={styles.hiddenError} role="alert">
+            {t("hiddenChats.failed")}
+          </p>
+        ) : null}
+
+        {tab === "personal" && !isLoading && !normalizedSearch && hiddenList.length > 0 ? (
+          <HiddenChatsGroup count={hiddenList.length} unread={hiddenUnread}>
+            <ul className={styles.chatList}>
+              {hiddenList.map((chat) => (
+                <Fragment key={chat.id}>{renderChat(chat)}</Fragment>
+              ))}
+            </ul>
+          </HiddenChatsGroup>
+        ) : null}
+
+          <ul key={tab} hidden={tab === "channels"} id={tab === "channels" ? undefined : "chat-tab-panel"} role="tabpanel" aria-labelledby={`chat-tab-${tab}`} className={styles.chatList}>
+            {isLoading
+              ? Array.from({ length: 6 }, (_, index) => (
+                  <li
+                    key={`chat-skeleton-${index}`}
+                    className={styles.chatItemSkeleton}
+                    aria-hidden
+                  >
+                    <span className={styles.chatItemSkeletonAvatar} />
+                    <div className={styles.chatItemSkeletonBody}>
+                      <span className={styles.chatItemSkeletonTitle} />
+                      <span className={styles.chatItemSkeletonPreview} />
+                    </div>
+                  </li>
+                ))
+              : null}
+
+            {!isLoading && filteredChatList.length === 0 && normalizedSearch ? (
+              <li className={styles.chatListNoResults}>{t("listNoResults")}</li>
+            ) : null}
+
+            {!isLoading && filteredChatList.length === 0 && !normalizedSearch ? (
+              <li className={styles.chatListNoResults}>{t(`tabs.empty.${tab}`)}</li>
+            ) : null}
+
+            {!isLoading &&
+              filteredChatList.map((chat, index) => (
+                <Fragment key={chat.id}>
+                  {renderChat(chat)}
                   {recentSplitIndex !== null && index === recentSplitIndex - 1 ? (
                     <li
                       key="recent-divider"
@@ -1050,7 +1159,6 @@ const ChatList = ({
                 </Fragment>
               ))}
           </ul>
-        </PersonalChatsGroup>
       </div>
     </section>
   );

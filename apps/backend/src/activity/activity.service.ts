@@ -127,10 +127,11 @@ export class ActivityService implements OnModuleInit, OnModuleDestroy {
 
   async frequent(userId: string) {
     const since = new Date(Date.now() - FREQUENT.windowDays * 86_400_000);
-    const [visits, shared, chats] = await Promise.all([
+    const [visits, shared, chats, me] = await Promise.all([
       this.prisma.featureUsage.findMany({ where: { userId, day: { gte: since } } }),
       this.prisma.sharedActivity.findMany({ where: { userId, day: { gte: since } } }),
       this.chatDays(userId),
+      this.prisma.user.findUnique({ where: { id: userId }, select: { hiddenChatIds: true } }),
     ]);
     const visitDays: VisitDay[] = visits.map((v) => ({ feature: v.feature, visits: v.visits, ageDays: ageDays(v.day) }));
     const sharedDays: SharedDay[] = shared.map((s) => ({
@@ -139,7 +140,12 @@ export class ActivityService implements OnModuleInit, OnModuleDestroy {
       minutes: s.minutes,
       ageDays: ageDays(s.day),
     }));
-    const ids = rankPeople(chats, sharedDays);
+    // скрытые собеседники в «Частые» не попадают: на их место встают следующие по рейтингу
+    const hidden = new Set(me?.hiddenChatIds ?? []);
+    const ids = rankPeople(
+      chats.filter((c) => !hidden.has(c.userId)),
+      sharedDays.filter((s) => !hidden.has(s.userId)),
+    );
     const users = await this.prisma.user.findMany({
       where: { id: { in: ids } },
       select: { id: true, username: true, nickname: true, avatarUrl: true },

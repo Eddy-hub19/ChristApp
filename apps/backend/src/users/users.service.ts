@@ -515,4 +515,21 @@ export class UsersService {
 
     return this.getAvatarLikeState(targetUserId, likerUserId);
   }
+
+  async hiddenChats(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { hiddenChatIds: true } });
+    return { ids: user?.hiddenChatIds ?? [] };
+  }
+
+  /** Только список скрытых: сами переписки, участие в комнатах и уведомления не меняются. */
+  async setHiddenChats(userId: string, ids: string[], hidden: boolean) {
+    const current = new Set((await this.hiddenChats(userId)).ids);
+    for (const id of ids) {
+      if (hidden) current.add(id);
+      else current.delete(id);
+    }
+    const next = [...current].slice(-500);
+    await this.prisma.user.update({ where: { id: userId }, data: { hiddenChatIds: next } });
+    return { ids: next };
+  }
 }
