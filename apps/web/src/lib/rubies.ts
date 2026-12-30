@@ -29,12 +29,12 @@ export const NEW_SPECIAL_SKIN_IDS: readonly number[] = [48, 49, 53, 54, 55];
 /** Безкоштовні скіни рядами лобі: 6 овечок і 6 вовків (старі 8, 9 і нові 37-40). Явний список. */
 export const FREE_SKIN_ROWS: readonly (readonly number[])[] = [
   [0, 1, 2, 3, 4, 5],
-  /* базовые цвета: 6 красная, 7 чёрная, 10 коричневая, 11 оранжевая */
-  [6, 7, 10, 11],
+  /* базовые цвета: 7 чёрная, 10 коричневая, 11 оранжевая */
+  [7, 10, 11],
   [8, 9, 37, 38, 39, 40],
 ];
-/** Зняті скіни (зараз таких немає); дзеркало REMOVED_SKINS на сервері. */
-export const REMOVED_SKIN_IDS: readonly number[] = [];
+/** Прибрані з гри скіни (6 - червона овечка); дзеркало REMOVED_SKINS на сервері. */
+export const REMOVED_SKIN_IDS: readonly number[] = [6];
 export const FREE_SKIN_IDS: readonly number[] = FREE_SKIN_ROWS.flat();
 /** Безкоштовні вовки, схованi з вибору лобі (дзеркало LOBBY_HIDDEN_SKINS на сервері): лише боти й «Замки». Лишаються в FREE_SKIN_IDS, щоб не вважатись платними. */
 export const LOBBY_HIDDEN_SKIN_IDS: readonly number[] = [8, 9, 37, 38, 39, 40];

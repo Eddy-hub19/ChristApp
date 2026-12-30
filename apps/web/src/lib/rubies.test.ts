@@ -39,8 +39,8 @@ describe("скіни: платні 12..17, преміум 18..23 і особли
     // номер 36 - зарезервований скін «Вожака», нові вовки йдуть після нього (37-40); 47 - службовий скін «Лавового чудовиська»
     expect(SKINS).toHaveLength(TOTAL_SKINS); // у межах нумерації й 3 зарезервовані скіни «Вожака» по картах (50-52)
     expect(PAID_SKIN_IDS).toEqual([12, 13, 14, 15, 16, 17, 34, 35]);
-    expect([...FREE_SKIN_IDS].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 37, 38, 39, 40]);
-    expect(FREE_SKIN_ROWS.map((r) => r.length)).toEqual([6, 4, 6]);
+    expect([...FREE_SKIN_IDS].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 37, 38, 39, 40]);
+    expect(FREE_SKIN_ROWS.map((r) => r.length)).toEqual([6, 3, 6]);
     expect(isPaidSkin(36)).toBe(false);
     expect(isPaidSkin(FREE_SKINS - 1)).toBe(false);
     expect(isPaidSkin(FREE_SKINS)).toBe(true);

@@ -1969,10 +1969,10 @@ export const FREE_SKINS = FLOCK_CONFIG.rubies.freeSkins;
  * Порядок = розкладка лобі: 6 овечок (0-5), ряд вовків (8, 9 і нові 37-40).
  */
 export const FREE_SKIN_IDS: readonly number[] = [
-  0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 8, 9, 37, 38, 39, 40,
+  0, 1, 2, 3, 4, 5, 7, 10, 11, 8, 9, 37, 38, 39, 40,
 ];
-/** Зняті скіни (зараз таких немає: 6, 7, 10, 11 повернуто як базові кольори). Дзеркало для клієнта - REMOVED_SKIN_IDS у frontend/src/lib/rubies.ts. */
-export const REMOVED_SKINS: readonly number[] = [];
+/** Прибрані з гри скіни: 6 - червона овечка (номер і спрайт лишаються, щоб не зсувати нумерацію). Дзеркало для клієнта - REMOVED_SKIN_IDS у frontend/src/lib/rubies.ts. */
+export const REMOVED_SKINS: readonly number[] = [6];
 export const isRemovedSkin = (id: number) => REMOVED_SKINS.includes(id);
 export const isFreeSkin = (id: number) => FREE_SKIN_IDS.includes(id);
 /**
@@ -1988,7 +1988,7 @@ export const isLobbyHiddenSkin = (id: number) => LOBBY_HIDDEN_SKINS.includes(id)
 export const TEAM_SHEEP = 1;
 export const TEAM_WOLF = 2;
 export const TEAM_FREE_SKINS: Record<number, readonly number[]> = {
-  [TEAM_SHEEP]: [0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 14, 15, 17, 34, 35],
+  [TEAM_SHEEP]: [0, 1, 2, 3, 4, 5, 7, 10, 11, 12, 14, 15, 17, 34, 35],
   [TEAM_WOLF]: [8, 9, 37, 38, 39, 40],
 };
 /** Радіус огляду в «Замках» (однаковий для всіх, не залежить від маси). */
