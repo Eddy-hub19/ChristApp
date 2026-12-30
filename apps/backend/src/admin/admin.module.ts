@@ -36,6 +36,8 @@ import { InfraController } from './infra/infra.controller';
 import { AdminErrorsController, ClientErrorsController } from './errors.controller';
 import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { AdminKingdomEconomyController } from './admin-kingdom-economy.controller';
+import { FeedbackModule } from 'src/feedback/feedback.module';
+import { AdminFeedbackController } from './admin-feedback.controller';
 import { AdminKingdomBugsController } from './admin-kingdom-bugs.controller';
 import { AdminKingdomTestersController } from './admin-kingdom-testers.controller';
 import { PromoController } from './promo.controller';
@@ -53,8 +55,9 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     WatchPartyModule,
     AnnouncementsModule,
     ChannelsModule,
+    FeedbackModule,
   ],
-  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomEconomyController, AdminErrorsController, ClientErrorsController, InfraController, AdminGamesController, AdminFlagsController, AppStatusController, AdminBroadcastsController, AdminCommunityController, MessageReportController, AdminContentController],
+  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomEconomyController, AdminErrorsController, ClientErrorsController, InfraController, AdminGamesController, AdminFlagsController, AppStatusController, AdminBroadcastsController, AdminCommunityController, MessageReportController, AdminContentController, AdminFeedbackController],
   providers: [
     ServerMetricsService,
     DbLatencyService,

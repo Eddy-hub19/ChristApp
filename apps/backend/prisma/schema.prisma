@@ -8,6 +8,10 @@ datasource db {
 
 model User {
   ownedChannels      Channel[]
+  feedbacks          Feedback[]
+  feedbackFiles      FeedbackAttachment[]
+  /// Версия обновления, после которой уже предлагали оставить отзыв.
+  feedbackPromptSeen Int                  @default(0)
   channelMemberships ChannelMember[]
   featureUsage   FeatureUsage[]
   sharedActivity SharedActivity[] @relation("SharedActivityUser")
@@ -1687,4 +1691,62 @@ model ChannelReport {
 
   @@unique([channelId, postId, reporterId])
   @@index([status, createdAt])
+}
+
+/// Отзыв пользователя разработчику. `clientId` - ключ повторной отправки того же черновика.
+model Feedback {
+  id            String               @id @default(uuid())
+  userId        String
+  clientId      String               @db.VarChar(64)
+  rating        Int?
+  section       String               @default("") @db.VarChar(16)
+  updateVersion Int?
+  appVersion    String               @default("") @db.VarChar(40)
+  locale        String               @default("ru") @db.VarChar(2)
+  createdAt     DateTime             @default(now())
+  readAt        DateTime?
+  archivedAt    DateTime?
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items         FeedbackItem[]
+  attachments   FeedbackAttachment[]
+
+  @@unique([userId, clientId])
+  @@index([userId, createdAt])
+  @@index([archivedAt, createdAt])
+}
+
+/// Один пункт отзыва. `note` видит только админка, `reply` - ещё и автор.
+model FeedbackItem {
+  id         String    @id @default(uuid())
+  feedbackId String
+  category   String    @db.VarChar(8)
+  position   Int       @default(0)
+  text       String    @db.VarChar(1000)
+  status     String    @default("new") @db.VarChar(12)
+  priority   String    @default("none") @db.VarChar(8)
+  note       String    @default("") @db.VarChar(2000)
+  reply      String    @default("") @db.VarChar(2000)
+  repliedAt  DateTime?
+  notifiedAt DateTime?
+  feedback   Feedback  @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+
+  @@index([feedbackId])
+  @@index([status, category])
+}
+
+/// Скриншот к отзыву: в Cloudinary как `authenticated`, отдаётся только через сервер.
+model FeedbackAttachment {
+  id         String    @id @default(uuid())
+  userId     String
+  feedbackId String?
+  category   String    @default("") @db.VarChar(8)
+  publicId   String    @unique
+  ready      Boolean   @default(false)
+  format     String    @default("") @db.VarChar(12)
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  feedback   Feedback? @relation(fields: [feedbackId], references: [id], onDelete: Cascade)
+
+  @@index([feedbackId])
+  @@index([userId, createdAt])
 }

@@ -1043,6 +1043,23 @@ export class PushService implements OnModuleDestroy {
     );
   }
 
+  /** Личное уведомление автору отзыва (по кнопке администратора). */
+  async sendFeedbackPush(userId: string, input: { title: string; body: string; targetUrl: string; itemId: string }) {
+    if (!this.isConfigured) return;
+    const subs = await this.prisma.pushSubscription.findMany({
+      where: { userId },
+      select: { id: true, userId: true, endpoint: true, p256dh: true, auth: true },
+    });
+    const createdAt = new Date().toISOString();
+    await mapWithConcurrency(subs, CHAT_PUSH_CONCURRENCY, (sub) =>
+      this.sendToSubscription(
+        sub,
+        { title: input.title, body: input.body, targetUrl: input.targetUrl, roomId: 'feedback', senderId: 'system', createdAt, messageId: `feedback-${input.itemId}` },
+        'broadcast',
+      ),
+    );
+  }
+
   async countBroadcastRecipients(userIds?: string[]) {
     const rows = await this.prisma.pushSubscription.findMany({
       ...(userIds ? { where: { userId: { in: userIds } } } : {}),

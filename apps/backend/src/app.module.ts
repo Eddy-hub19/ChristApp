@@ -1,5 +1,6 @@
 import { ChannelsModule } from './channels/channels.module';
 import { ActivityModule } from './activity/activity.module';
+import { FeedbackModule } from './feedback/feedback.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
@@ -58,6 +59,7 @@ import { LopukhinParserModule } from './parser/lopukhin/lopukhin-parser.module';
     StickersModule,
     MemorizeModule,
     ActivityModule,
+    FeedbackModule,
     ChannelsModule,
   ],
   controllers: [AppController],

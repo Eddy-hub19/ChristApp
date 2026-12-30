@@ -23,6 +23,8 @@ export const PERMISSIONS = [
   'system.manage',
   'audit.view',
   'settings.manage',
+  'feedback.view',
+  'feedback.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -39,7 +41,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly Permission[]> = {
   admin: PERMISSIONS.filter((p) => p !== 'roles.manage' && p !== 'users.delete'),
   moderator: withAccess('dashboard.view', 'users.view', 'users.moderate', 'content.manage', 'chat.moderate'),
   game_master: withAccess('dashboard.view', 'users.view', 'economy.view', 'economy.manage', 'games.view', 'games.manage', 'promo.view', 'promo.manage'),
-  support: withAccess('dashboard.view', 'users.view', 'users.moderate', 'economy.view'),
+  support: withAccess('dashboard.view', 'users.view', 'users.moderate', 'economy.view', 'feedback.view', 'feedback.manage'),
   developer: withAccess('dashboard.view', 'system.view', 'system.manage', 'games.view', 'audit.view'),
   analyst: withAccess('dashboard.view', 'analytics.view', 'games.view', 'economy.view'),
   tester: withAccess('games.view'),

@@ -10,12 +10,13 @@ import { AdminHubController } from '../admin-hub.controller';
 import { AdminKingdomBugsController } from '../admin-kingdom-bugs.controller';
 import { AdminKingdomEconomyController } from '../admin-kingdom-economy.controller';
 import { AdminKingdomTestersController } from '../admin-kingdom-testers.controller';
+import { AdminFeedbackController } from '../admin-feedback.controller';
 import { AdminAccessService } from './admin-access.service';
 import { adminRoles } from './role-registry';
 import { ADMIN_ROLES, PERMISSIONS, ROLE_PERMISSIONS } from './permissions';
 import { PERMISSION_KEY } from './require-permission.decorator';
 
-const WHOLE = [AdminController, AdminHubController, AdminKingdomBugsController, AdminKingdomEconomyController, AdminKingdomTestersController, BethlehemAdminController, LopukhinParserController];
+const WHOLE = [AdminController, AdminHubController, AdminKingdomBugsController, AdminKingdomEconomyController, AdminKingdomTestersController, BethlehemAdminController, LopukhinParserController, AdminFeedbackController];
 
 function handlers(c: { prototype: object }) {
   return Object.getOwnPropertyNames(c.prototype)
