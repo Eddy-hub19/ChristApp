@@ -20,6 +20,8 @@ model User {
   email             String             @unique
   /// * Уникальный @username (латиница, нижний регистр).
   username          String             @unique
+  /// Переписки, убранные из основного списка: id собеседника или комнаты.
+  hiddenChatIds String[] @default([])
   /// null для аккаунтов, созданных через Google, пока пользователь не задал пароль.
   password          String?
   createdAt         DateTime           @default(now())

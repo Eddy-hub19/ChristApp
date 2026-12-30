@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "hiddenChatIds" TEXT[] DEFAULT ARRAY[]::TEXT[];

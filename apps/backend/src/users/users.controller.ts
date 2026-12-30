@@ -21,6 +21,7 @@ import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 import { JwtAuthGuard } from 'src/auth/jwt.guard';
 import { AllowWithoutNickname } from 'src/auth/allow-without-nickname.decorator';
 import { uploadErrorMessage } from 'src/common/upload-error-message';
+import { HiddenChatsDto } from './dto/hidden-chats.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UsersService } from './users.service';
 import { ChatGateway } from 'src/chat/chat.gateway';
@@ -36,6 +37,19 @@ export class UsersController {
     private readonly cloudinaryService: CloudinaryService,
     private readonly chatGateway: ChatGateway,
   ) {}
+
+  @UseGuards(JwtAuthGuard)
+  @Get('me/hidden-chats')
+  hiddenChats(@Req() req: { user: { id: string } }) {
+    return this.usersService.hiddenChats(req.user.id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  @Post('me/hidden-chats')
+  setHiddenChats(@Req() req: { user: { id: string } }, @Body() body: HiddenChatsDto) {
+    return this.usersService.setHiddenChats(req.user.id, body.ids, body.hidden);
+  }
 
   @UseGuards(JwtAuthGuard)
   @AllowWithoutNickname()
