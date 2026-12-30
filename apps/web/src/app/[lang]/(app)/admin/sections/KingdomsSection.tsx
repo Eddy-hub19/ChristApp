@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { Check, Copy, Search, Trophy } from "lucide-react";
+import { Check, Copy, Eye, Search, Trophy } from "lucide-react";
+import { Link } from "@/i18n/navigation";
+import { useAdminAccess } from "@/lib/queries/adminAccess";
 import { hubFetch, qs, type KingdomRow, type KingdomStats, type Paged } from "@/lib/queries/adminHubQueries";
 import { BarList, Badge, Card, Drawer, Pager, Person, QueryState, Stat, ago, cx, shortDate, useDebounced, DataTable } from "../hub/ui";
 import s from "../hub/hub.module.scss";
@@ -15,6 +17,13 @@ const CHAPTERS = Array.from({ length: 31 }, (_, i) => i + 1);
 export default function KingdomsSection() {
   const t = useTranslations("adminHub");
   const lang = useLocale();
+  const canObserve = useAdminAccess().can("games.manage");
+  const observeLink = (code: string) => (
+    <Link className={cx(s.btn, s.btnSm)} href={`/admin/observe/${code}`} onClick={(e) => e.stopPropagation()}>
+      <Eye size={12} aria-hidden />
+      {t("king.observe")}
+    </Link>
+  );
   const [search, setSearch] = useState("");
   const [chapter, setChapter] = useState("");
   const [mode, setMode] = useState("");
@@ -91,7 +100,7 @@ export default function KingdomsSection() {
                 <thead>
                   <tr>
                     <th>{t("king.name")}</th><th>{t("king.owner")}</th><th>{t("king.mode")}</th><th className={s.num}>{t("king.chapterShort")}</th>
-                    <th className={s.num}>{t("king.residents")}</th><th className={s.num}>{t("king.buildings")}</th><th>{t("king.created")}</th><th>{t("king.activity")}</th>
+                    <th className={s.num}>{t("king.residents")}</th><th className={s.num}>{t("king.buildings")}</th><th>{t("king.created")}</th><th>{t("king.activity")}</th>{canObserve ? <th aria-label={t("king.observe")} /> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -110,6 +119,7 @@ export default function KingdomsSection() {
                       <td className={s.num}>{k.buildings}</td>
                       <td className={s.muted}>{shortDate(k.createdAt, lang)}</td>
                       <td>{k.live ? <Badge tone="ok"><span className={s.dot} />{t("king.a.live")}</Badge> : <span className={cx(s.muted, s.small)}>{ago(k.updatedAt, lang, "")}</span>}</td>
+                      {canObserve ? <td>{observeLink(k.id)}</td> : null}
                     </tr>
                   ))}
                 </tbody>
@@ -132,6 +142,7 @@ export default function KingdomsSection() {
               <Badge tone={open.mode === "solo" ? undefined : "accent"}>{open.mode === "solo" ? t("king.solo") : t("king.coop")}</Badge>
               {open.live ? <Badge tone="ok"><span className={s.dot} />{t("king.a.live")}</Badge> : null}
               {open.campaignDone ? <Badge tone="warn"><Trophy size={11} aria-hidden />{t("king.done")}</Badge> : null}
+              {canObserve ? observeLink(open.id) : null}
             </div>
             <dl className={s.kv}>
               <dt>{t("king.code")}</dt>

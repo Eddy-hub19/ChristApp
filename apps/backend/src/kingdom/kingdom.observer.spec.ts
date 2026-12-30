@@ -15,7 +15,7 @@ function make() {
   return { store, sent, m };
 }
 
-const watch = (m: KingdomManager, code: string) => m.enter('cz', 'ADMIN', 'Админ', 0, { action: 'join', code, admin: true });
+const watch = (m: KingdomManager, code: string) => m.observe('cz', code);
 
 describe('KingdomManager: администратор-наблюдатель', () => {
   beforeEach(() => jest.useFakeTimers());
@@ -30,7 +30,7 @@ describe('KingdomManager: администратор-наблюдатель', ()
 
     const w: any = await watch(m, code);
     expect(w.ok).toBe(true);
-    expect(w.welcome).toMatchObject({ spectator: 1, you: 2 });
+    expect(w.welcome).toMatchObject({ spectator: 1, you: -1, chat: [] });
     expect(store.rows.get(code)!.guestId).toBe('B');
     expect(sent.filter((x) => x.to !== 'cz')).toEqual([]);
 
@@ -41,7 +41,7 @@ describe('KingdomManager: администратор-наблюдатель', ()
     await m.dispose();
   });
 
-  it('не занимает гостевое место, а при входе гостя перезаходит', async () => {
+  it('не занимает гостевое место, а вход гостя видит как обычное подключение', async () => {
     const { m, store, sent } = make();
     const a: any = await m.enter('ca', 'A', 'A', 0, { action: 'create', mode: 'coop' });
     const code = a.welcome.code as string;
@@ -51,8 +51,7 @@ describe('KingdomManager: администратор-наблюдатель', ()
 
     const b: any = await m.enter('cb', 'B', 'B', 0, { action: 'join', code });
     expect(b.welcome.you).toBe(1);
-    expect(sent.filter((x) => x.to === 'cz').map((x) => x.ev)).toContain('rs');
-    expect(sent.some((x) => x.to === 'cz' && x.ev === 'pj')).toBe(false);
+    expect(sent.some((x) => x.to === 'cz' && x.ev === 'pj')).toBe(true);
     await m.dispose();
   });
 

@@ -305,6 +305,7 @@
   "issued": "Issued"
  },
  "king": {
+  "observe": "Join as observer",
   "title": "Kingdoms",
   "total": "Total",
   "live": "Live (15 min)",

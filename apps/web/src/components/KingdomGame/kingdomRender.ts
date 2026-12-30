@@ -180,6 +180,14 @@ export class KingdomRenderer {
   private baseZoom = 1;
   private readonly shipCam = new ShipCamera();
   private cam = { sx: 0, sy: 0, init: false };
+  /** Свободная камера наблюдателя (координаты экранной плоскости). Задана - камера ни за кем не следует. */
+  freeCam: { sx: number; sy: number; zoom: number } | null = null;
+
+  /** Текущий масштаб «экранная плоскость → css-пиксели». */
+  get scale(): number {
+    return this.zoom;
+  }
+
   /** Кадр режима обучения (null - обычная камера). Задаётся перед `draw`. */
   lesson: LessonShot | null = null;
   private lessonLast: LessonShot | null = null;
@@ -497,7 +505,14 @@ export class KingdomRenderer {
     this.lastDraw = now;
     // камера: плавно за своєю овечкою
     const me = world.me;
-    if (me) {
+    const free = this.freeCam;
+    if (free) {
+      this.zoneWas = -1;
+      this.zoom = this.baseZoom * free.zoom;
+      this.cam.sx = free.sx;
+      this.cam.sy = free.sy;
+      this.cam.init = true;
+    } else if (me) {
       // камера следует за визуальной (предсказанной и сглаженной) позицией своей овечки, не за серверными координатами
       // «показать на карте»: камера на несколько секунд смотрит на напарника
       const look = world.lookTarget(now);
