@@ -284,7 +284,7 @@ export class KingdomHelper {
       if (!this.goal) {
         // больше взять нечего: отнести то, что есть
         if (this.bag.length) this.goal = { kind: 'deposit' };
-        else this.status = 'noTarget';
+        else this.idleOut();
         return;
       }
     }
@@ -364,10 +364,16 @@ export class KingdomHelper {
     return best;
   }
 
+  /** Работу продолжать нечем: сообщаем один раз, пока ничего не изменилось. */
+  private idleOut() {
+    if (this.status !== 'noTarget') this.h.emit('Hn', 'none');
+    this.status = 'noTarget';
+  }
+
   /** Отнести рюкзак на склад; сколько не влезло - остаётся в рюкзаке. */
   private deliver(dt: number) {
     if (!this.h.siteBuilt(STORAGE_SITE)) {
-      this.status = 'noTarget';
+      this.idleOut();
       return;
     }
     this.goal = { kind: 'deposit' };
@@ -407,7 +413,7 @@ export class KingdomHelper {
       if (site !== null) this.goal = { kind: this.bag.length ? 'give' : 'take', site };
       else if (this.bag.length) return this.deliver(dt);
       else {
-        this.status = 'noTarget';
+        this.idleOut();
         return;
       }
     }

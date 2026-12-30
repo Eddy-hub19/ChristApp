@@ -6777,6 +6777,7 @@
         "down": "Recovering"
       },
       "note": {
+        "none": "Timmy has nothing to work with",
         "moved": "Timmy moved in: walk up and give him a job",
         "done": "Timmy finished the job",
         "full": "Timmy: storage is full",
