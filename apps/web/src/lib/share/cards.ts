@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createTranslator } from "next-intl";
 import { PEOPLE, personById } from "@/content/biblePeople/catalog";
+import { getBackendInternalHttpBase } from "@/lib/apiBase";
 import { loadPerson } from "@/content/biblePeople/load";
 import { bookDisplayName, canonicalChapterCount } from "@/lib/bibleBooks";
 import { defaultTranslationForLang, isAllowedTranslation } from "@/lib/bibleTranslations";
@@ -25,6 +26,8 @@ export type Card = CardStyle & {
   kicker: string;
   heading: string;
   sub?: string;
+  /** Своя картинка фоном вместо `art` (обложка канала); не загрузилась - остаётся `art`. */
+  artUrl?: string;
   /** Крупная цитата (стих). */
   quote?: string;
   /** Картинка справа: файл из public/og или внешний постер. */
@@ -264,6 +267,44 @@ async function movieCard(lang: ShareLang, key: string, budgetMs: number): Promis
   return null;
 }
 
+type PublicChannel = { username: string; title: string; description: string; coverUrl: string | null };
+
+/** Обложка с Cloudinary в размере карточки и в JPEG (webp и heic рисовальщик не читает). */
+const cardCover = (url: string) =>
+  url.startsWith("https://res.cloudinary.com/") ? url.replace("/image/upload/", "/image/upload/c_fill,g_auto,w_1200,h_630,f_jpg,q_80/") : undefined;
+
+/**
+ * Карточка открытого канала. Закрытый канал сервер не отдаёт, и вместо него показывается общая карточка.
+ * Ответ не кешируем: канал, ставший приватным, перестаёт раскрываться сразу.
+ */
+async function channelCard(lang: ShareLang, key: string, budgetMs: number): Promise<Card | null> {
+  if (!/^[a-z][a-z0-9_]{3,31}$/.test(key)) return null;
+  const channel = await within(
+    fetch(`${getBackendInternalHttpBase()}/channels/public/${key}`, { cache: "no-store" })
+      .then((res) => (res.ok ? (res.json() as Promise<PublicChannel>) : null))
+      .catch(() => null),
+    budgetMs,
+  );
+  if (!channel) return null;
+  const t = translator(lang);
+  const description = channel.description ? clip(channel.description, 200) : t("channel.fallback", { title: channel.title });
+  const artUrl = channel.coverUrl ? cardCover(channel.coverUrl) : undefined;
+  return {
+    art: "chat",
+    layout: artUrl ? "cover" : "band",
+    bg: "#0b1736",
+    accent: "#8fd0ff",
+    ref: { kind: "channel", key },
+    lang,
+    title: channel.title,
+    description,
+    kicker: t("channel.kicker"),
+    heading: clip(channel.title, 60),
+    sub: description,
+    artUrl,
+  };
+}
+
 /** `null` - такого контента нет (или источник недоступен): страница покажет карточку раздела, картинка ответит 404. */
 export async function resolveCard(lang: ShareLang, ref: { kind: string; key?: string }, budgetMs = METADATA_BUDGET_MS): Promise<Card | null> {
   const { kind, key } = ref;
@@ -271,6 +312,7 @@ export async function resolveCard(lang: ShareLang, ref: { kind: string; key?: st
   if (!isDynamicKind(kind) || !key) return null;
   if (kind === "person" || kind === "person-result") return personCard(lang, kind, key);
   if (kind === "movie") return movieCard(lang, key, budgetMs);
+  if (kind === "channel") return channelCard(lang, key, budgetMs);
   if (kind === "flock-arena") {
     if (!/^[1-9]\d{0,2}$/.test(key) || Number(key) > MAX_ARENA) return null;
     const t = translator(lang);
@@ -282,7 +324,7 @@ export async function resolveCard(lang: ShareLang, ref: { kind: string; key?: st
 
 /** Раздел, чью карточку показываем, когда конкретный контент не нашёлся. */
 export const fallbackKind = (kind: string) =>
-  kind === "movie" ? "movies" : kind === "flock-arena" ? "flock" : kind.startsWith("person") ? "bible-people" : "bible";
+  kind === "movie" ? "movies" : kind === "channel" ? "chat" : kind === "flock-arena" ? "flock" : kind.startsWith("person") ? "bible-people" : "bible";
 
 export function cardVersion(card: Card): string {
   return createHash("sha1").update(JSON.stringify([RENDER_VERSION, card])).digest("hex").slice(0, 12);

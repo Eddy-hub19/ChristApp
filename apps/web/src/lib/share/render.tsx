@@ -50,16 +50,18 @@ const quoteSize = (s: string) => (s.length <= 90 ? 52 : s.length <= 170 ? 44 : s
 
 /** Рисует карточку 1200×630. Постер с внешнего сайта не загрузился - карточка выйдет без него (`complete: false`). */
 export async function renderCard(card: Card): Promise<{ jpeg: Buffer; complete: boolean }> {
-  const [art, logo, regular, bold, serif] = await Promise.all([
+  const [localArt, logo, regular, bold, serif] = await Promise.all([
     local(`art/${card.art}.jpg`),
     local("art/logo.png"),
     asset("fonts/NotoSans-Regular.ttf"),
     asset("fonts/NotoSans-Bold.ttf"),
     asset("fonts/NotoSerif-Regular.ttf"),
   ]);
+  const cover = card.artUrl ? await remote(card.artUrl) : null;
+  const art = cover ?? localArt;
   let side: string | null = null;
   if (card.side) side = "url" in card.side ? await remote(card.side.url) : await local(card.side.file).catch(() => null);
-  const complete = !card.side || side !== null || "file" in card.side;
+  const complete = (!card.artUrl || cover !== null) && (!card.side || side !== null || "file" in card.side);
 
   const poster = card.side?.shape === "poster";
   const textWidth = card.quote ? 1040 : side ? (poster ? 690 : 660) : 900;
