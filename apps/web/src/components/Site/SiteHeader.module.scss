@@ -3,8 +3,8 @@
   top: 0;
   z-index: 20;
   background: rgba(246, 247, 242, 0.78);
-  backdrop-filter: saturate(160%) blur(16px);
   -webkit-backdrop-filter: saturate(160%) blur(16px);
+  backdrop-filter: saturate(160%) blur(16px);
   border-bottom: 1px solid var(--site-line);
 }
 

@@ -150,8 +150,8 @@
   background: color-mix(in srgb, var(--br-bg) 92%, transparent);
   border: 1px solid color-mix(in srgb, var(--br-fg) 16%, transparent);
   box-shadow: 0 4px 18px rgb(0 0 0 / 0.22);
-  backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   z-index: 3;
 }
 
