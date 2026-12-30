@@ -47,6 +47,7 @@ import {
 import { chatMessagePreview } from "@/lib/chatMessagePreview";
 import { onIncomingMessage } from "@/lib/chatIncomingSound";
 import PinnedBar from "@/components/ChatShared/PinnedBar";
+import LikeSheep from "@/components/ChatWindow/LikeSheep";
 import SheepPlayer from "@/components/SheepPlayer/SheepPlayer";
 import type { RoomPin } from "@/types/pin";
 import {
@@ -575,6 +576,8 @@ function findDirectRoomByUserId(
   return rooms.find((room) => room.title === dmTitle);
 }
 
+const REACTION_SHEEP_KEY = "christapp:chat:reactionSheep";
+
 export default function ChatPageDetails() {
   const t = useTranslations("chat");
   const tCollection = useTranslations("profileCollection");
@@ -705,7 +708,7 @@ export default function ChatPageDetails() {
   const [gamePingMs, setGamePingMs] = useState<number | null>(null);
   const [socketAuthEpoch, setSocketAuthEpoch] = useState(0);
   const userIdRef = useRef<string | undefined>(undefined);
-  /** Мои сообщения, на которые поставили реакцию, пока я не посмотрел (старые первыми): «лайк-овечки» справа снизу. */
+  /** Мои сообщения, на которые поставили реакцию, пока я не посмотрел (старые первыми): «лайк-овечка» в шапке чата. */
   const [likeAlerts, setLikeAlerts] = useState<string[]>([]);
   /** Собеседник в личном чате: от его RoomReadState строится отметка «Переглянуто». */
   const directChatTargetUserIdRef = useRef<string | undefined>(undefined);
@@ -3897,6 +3900,27 @@ export default function ChatPageDetails() {
     };
   }, [isChatMenuOpen]);
   const [isMessageSearchOpen, setIsMessageSearchOpen] = useState(false);
+  /* «Овечка реакций» прячется только из шапки: реакции и список непросмотренных копятся как раньше. */
+  const [isReactionSheepOn, setIsReactionSheepOn] = useState(() => {
+    try {
+      return window.localStorage.getItem(REACTION_SHEEP_KEY) !== "0";
+    } catch {
+      return true; // сервер или недоступное хранилище
+    }
+  });
+  const toggleReactionSheep = () => {
+    const next = !isReactionSheepOn;
+    setIsReactionSheepOn(next);
+    try {
+      window.localStorage.setItem(REACTION_SHEEP_KEY, next ? "1" : "0");
+    } catch {
+      /* выбор действует до перезагрузки */
+    }
+  };
+  const reactionSheep =
+    isReactionSheepOn && likeAlerts.length > 0 ? (
+      <LikeSheep count={likeAlerts.length} label={t("likeSheepAria", { count: likeAlerts.length })} onOpen={openNextLike} />
+    ) : null;
   const chatMenu = chatBgKey ? (
     <div className={styles.gameMenuWrap}>
       <button
@@ -3949,6 +3973,16 @@ export default function ChatPageDetails() {
             }}
           >
             <span>{tChatBg("roomTitle")}</span>
+          </button>
+          <button
+            type="button"
+            className={styles.gameMenuItem}
+            role="menuitemcheckbox"
+            aria-checked={isReactionSheepOn}
+            onClick={toggleReactionSheep}
+          >
+            <span>{t("reactionSheep")}</span>
+            <span className={styles.menuSwitch} aria-hidden />
           </button>
         </div>
       ) : null}
@@ -4019,8 +4053,6 @@ export default function ChatPageDetails() {
         useCompactSenderNamesInGlobal ? "compact-above" : "inline"
       }
       jumpToMessageRef={jumpToMessageRef}
-      likeAlertCount={likeAlerts.length}
-      onOpenLikeAlert={openNextLike}
     />
   );
 
@@ -4092,6 +4124,7 @@ export default function ChatPageDetails() {
               </div>
               {roomId === GLOBAL_ROOM_ID ? (
                 <div className={styles.headerActions}>
+                  {reactionSheep}
                   <GlobalGamesMenu
                     onOpenGuessSolo={handleOpenGuess}
                     wrapClassName={styles.gameMenuWrap}
@@ -4122,6 +4155,7 @@ export default function ChatPageDetails() {
               ) : null}
               {directChatTargetUser ? (
                 <div className={styles.headerActions}>
+                  {reactionSheep}
                   <div className={styles.gameMenuWrap}>
                     <button
                       type="button"
@@ -4203,8 +4237,11 @@ export default function ChatPageDetails() {
                   {chatMenu}
                 </div>
               ) : null}
-              {roomId !== GLOBAL_ROOM_ID && !directChatTargetUser && chatMenu ? (
-                <div className={styles.headerActions}>{chatMenu}</div>
+              {roomId !== GLOBAL_ROOM_ID && !directChatTargetUser && (chatMenu || reactionSheep) ? (
+                <div className={styles.headerActions}>
+                  {reactionSheep}
+                  {chatMenu}
+                </div>
               ) : null}
             </div>
           </div>

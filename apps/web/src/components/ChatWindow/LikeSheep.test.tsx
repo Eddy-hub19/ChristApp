@@ -8,7 +8,7 @@ import LikeSheep from "./LikeSheep";
 
 let host: HTMLDivElement;
 let root: Root;
-const show = (count: number) => act(() => root.render(<LikeSheep count={count} raised={false} label="x" onOpen={() => {}} />));
+const show = (count: number) => act(() => root.render(<LikeSheep count={count} label="x" onOpen={() => {}} />));
 const imgs = () => host.querySelectorAll('[data-testid="like-sheep-img"]');
 
 beforeEach(() => {

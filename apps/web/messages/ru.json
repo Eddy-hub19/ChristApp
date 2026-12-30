@@ -1455,6 +1455,7 @@
     "recentDividerLabel": "Недавние",
     "scrollToLatest": "К новым",
     "scrollToLatestAria": "Прокрутить к новым сообщениям",
+    "reactionSheep": "Овечка реакций",
     "likeSheepAria": "Реакции на ваши сообщения: {count}",
     "typingVoiceStatus": "{name} записывает голосовое",
     "typingTextStatus": "{name} печатает",
