@@ -1,0 +1,72 @@
+/* Овечка в шапке чата: того же размера, что соседние круглые кнопки. */
+.likeSheep {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  animation: appear 0.22s ease-out;
+
+  /* зона нажатия чуть больше видимой */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -4px -3px;
+  }
+}
+
+.likeSheepImg {
+  width: 32px;
+  height: auto;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.3));
+  pointer-events: none;
+}
+
+.likeHeart {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: #ff4d6d;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.25;
+  box-shadow: 0 4px 10px -4px rgba(255, 77, 109, 0.7);
+}
+
+.likeCount {
+  display: inline-block;
+  font-size: 9px;
+  animation: pulse 0.3s ease-out;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .likeSheep,
+  .likeCount {
+    animation: none;
+  }
+}

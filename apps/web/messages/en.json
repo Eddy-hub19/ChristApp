@@ -1464,6 +1464,7 @@
       "close": "Close",
       "select": "Show photo {index}"
     },
+    "reactionSheep": "Reaction sheep",
     "likeSheepAria": "Reactions to your messages: {count}",
     "typingVoiceStatus": "{name} is recording a voice message",
     "typingTextStatus": "{name} is typing",

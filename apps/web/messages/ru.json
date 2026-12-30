@@ -1464,6 +1464,7 @@
       "close": "Закрыть",
       "select": "Показать фото {index}"
     },
+    "reactionSheep": "Овечка реакций",
     "likeSheepAria": "Реакции на ваши сообщения: {count}",
     "typingVoiceStatus": "{name} записывает голосовое",
     "typingTextStatus": "{name} печатает",

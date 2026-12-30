@@ -221,6 +221,11 @@
   }
 }
 
+.rowLock {
+  flex: none;
+  color: var(--text-muted);
+}
+
 .unread {
   width: 10px;
   height: 10px;

@@ -25,13 +25,12 @@ function ChannelRows({ channels }: { channels: ChannelSummary[] }) {
               )}
             </span>
             <span className={s.channelInfo}>
-              <strong>
-                {c.title} {c.isPublic ? null : <Lock size={12} aria-label={t("private")} />}
-              </strong>
+              <strong>{c.title}</strong>
               <small>{c.description || `@${c.username}`}</small>
               <small>{t("subscribersCount", { count: c.subscribers })}</small>
             </span>
             {c.unread ? <span className={s.unread} aria-label={t("newPosts")} /> : null}
+            {c.isPublic ? null : <Lock size={16} className={s.rowLock} aria-label={t("private")} />}
           </Link>
         </li>
       ))}
