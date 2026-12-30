@@ -26,6 +26,9 @@ interface Props {
   onHudLabels: (on: boolean) => void;
   hudHidden: boolean;
   onHudHidden: (on: boolean) => void;
+  /** Всплывающие сообщения напарника. */
+  chatNotes: boolean;
+  onChatNotes: (on: boolean) => void;
   hints: boolean;
   hintsLabel: string;
   onHints: (on: boolean) => void;
@@ -103,6 +106,7 @@ export default function KingdomLobbySettings(p: Props) {
           <Switch label={t("hud.hideAll")} on={p.hudHidden} onClick={() => p.onHudHidden(!p.hudHidden)} />
           {p.hudHidden ? <small>{t("hud.hideAllNote")}</small> : null}
           <Switch label={p.hintsLabel} on={p.hints} onClick={() => p.onHints(!p.hints)} />
+          <Switch label={t("chat.notes")} on={p.chatNotes} onClick={() => p.onChatNotes(!p.chatNotes)} />
         </>
       ) : null}
       {active === "control" ? (

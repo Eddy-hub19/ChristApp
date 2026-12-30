@@ -5,8 +5,14 @@
 export const BIRDS = {
   /** Первая птица после входа и средняя пауза между следующими, мс. */
   firstMs: 6_000,
-  everyMs: 3_200,
-  max: 6,
+  /** Средняя пауза между стайками; сама пауза гуляет от половины до полутора средних. */
+  everyMs: 14_000,
+  /** Птиц в стайке: от 1 до стольких. */
+  group: 3,
+  /** Одновременно в небе, не больше. */
+  max: 3,
+  /** Ночью стайки реже во столько раз и только по одной. */
+  nightMul: 3,
   lifeMs: 17_000,
   /** С какого расстояния до игрока птицы появляются, ед. */
   from: 650,
@@ -59,8 +65,8 @@ export class Flocks {
   private nextId = 1;
   private nextAt = 0;
 
-  /** Пора ли новой птице: вылетает по одной, со случайной стороны, мимо одного из игроков. */
-  step(T: number, players: readonly { x: number; y: number }[]): Bird[] {
+  /** Пора ли новой стайке: вылетает со случайной стороны мимо одного из игроков; соседи по стайке держатся рядом, но петляют по-своему. */
+  step(T: number, players: readonly { x: number; y: number }[], night = false): Bird[] {
     this.list = this.list.filter((b) => T - b.born < BIRDS.lifeMs);
     this.drops = this.drops.filter((d) => T - d.born < BIRDS.dropMs);
     if (!players.length) {
@@ -69,25 +75,33 @@ export class Flocks {
     }
     this.nextAt ||= T + BIRDS.firstMs;
     if (T < this.nextAt) return [];
-    const id = this.nextId;
-    this.nextAt = T + BIRDS.everyMs * (0.4 + noise(id) * 1.2);
-    if (this.list.length >= BIRDS.max) return [];
-    const at = players[Math.floor(noise(id + 0.1) * players.length)];
-    const side = noise(id + 0.25) * Math.PI * 2;
+    const seed = this.nextId;
+    this.nextAt = T + BIRDS.everyMs * (0.5 + noise(seed)) * (night ? BIRDS.nightMul : 1);
+    const want = night ? 1 : 1 + Math.floor(noise(seed + 0.9) * BIRDS.group);
+    const count = Math.min(want, BIRDS.max - this.list.length);
+    if (count <= 0) return [];
+    const at = players[Math.floor(noise(seed + 0.1) * players.length)];
+    const side = noise(seed + 0.25) * Math.PI * 2;
     // пролетают не точно над головой, а кто где
-    const miss = (noise(id + 0.75) - 0.5) * 520;
-    const course = side + Math.PI + (noise(id + 0.4) - 0.5) * 0.5;
-    const speed = BIRDS.speed + noise(id + 0.6) * BIRDS.spread;
-    const bird: Bird = {
-      id: this.nextId++,
-      x: Math.round(at.x + Math.cos(side) * BIRDS.from - Math.sin(side) * miss),
-      y: Math.round(at.y + Math.sin(side) * BIRDS.from + Math.cos(side) * miss),
-      vx: Math.round(Math.cos(course) * speed),
-      vy: Math.round(Math.sin(course) * speed),
-      born: T,
-    };
-    this.list.push(bird);
-    return [bird];
+    const miss = (noise(seed + 0.75) - 0.5) * 520;
+    const course = side + Math.PI + (noise(seed + 0.4) - 0.5) * 0.5;
+    const speed = BIRDS.speed + noise(seed + 0.6) * BIRDS.spread;
+    const born: Bird[] = [];
+    for (let k = 0; k < count; k++) {
+      // клином: каждая следующая чуть сзади и сбоку
+      const lane = miss + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 55;
+      const far = BIRDS.from + k * 45;
+      born.push({
+        id: this.nextId++,
+        x: Math.round(at.x + Math.cos(side) * far - Math.sin(side) * lane),
+        y: Math.round(at.y + Math.sin(side) * far + Math.cos(side) * lane),
+        vx: Math.round(Math.cos(course) * speed),
+        vy: Math.round(Math.sin(course) * speed),
+        born: T,
+      });
+    }
+    this.list.push(...born);
+    return born;
   }
 
   remove(id: number) {
@@ -112,6 +126,17 @@ export const EAGLE = {
   radius: 28,
   hp: 2,
   grabRange: 90,
+  /** Овечку игрока поднимает на `liftMs` и отпускает: ещё `fallMs` она падает и ударяется о землю. */
+  liftMs: 2_400,
+  fallMs: 900,
+  /** Удар о землю отнимает такую долю максимального здоровья. */
+  fallShare: 0.5,
+  /** Какая доля груза высыпается при ударе. */
+  spillShare: 0.5,
+  /** Одну и ту же овечку орёл не трогает столько мс после нападения. */
+  playerCooldownMs: 360_000,
+  /** Вокруг построенного замка орёл не нападает, ед. */
+  castleSafe: 320,
 } as const;
 
 export const EAGLE_IN = 0;

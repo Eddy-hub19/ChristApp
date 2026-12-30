@@ -116,6 +116,7 @@ describe('Chapter 30 underground temple', () => {
     room.step(tick);
     expect(a.hp).toBe(10 - TEMPLE.trapDmg);
     at(room, 'a', { x: 6650, y: 1075 });
+    a.invulnUntil = 0; // окно после шипов прошло
     room['fallFromTempleBridge'](a, 6652, 1075, room.time);
     at(room, 'a', { x: 6750, y: 1051 });
     expect(room['fallFromTempleBridge'](a, 6750, 1049, room.time)).toBe(true);
@@ -226,7 +227,10 @@ describe('Ancient Guardian and campaign completion', () => {
     expect(a.hp).toBe(10);
     expect(b.hp).toBe(7);
 
-    for (const p of [a, b]) room['hurtPlayer'](p, 20, room.time, p.x, p.y);
+    for (const p of [a, b]) {
+      p.invulnUntil = 0;
+      room['hurtPlayer'](p, 20, room.time, p.x, p.y);
+    }
     room.step(tick);
     expect(room.beast).toBeNull();
     expect(room.cave.filter((m) => m.slot === -3)).toHaveLength(0);

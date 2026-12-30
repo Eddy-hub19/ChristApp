@@ -121,12 +121,14 @@ export function drawFeathers(c: CanvasRenderingContext2D, f: FeatherView, X: num
     c.save();
     c.globalAlpha = 1 - k * k;
     c.font = `800 ${Math.max(13, 15 * z)}px system-ui, sans-serif`;
-    c.textAlign = "center";
+    c.textAlign = "right";
     c.lineWidth = 3;
     c.strokeStyle = "rgba(20,30,20,0.7)";
     c.fillStyle = "#ffe08a";
-    c.strokeText("+2 🏹", X, Y - (36 + 28 * k) * z);
-    c.fillText("+2 🏹", X, Y - (36 + 28 * k) * z);
+    const ty = Y - (36 + 28 * k) * z;
+    c.strokeText("+2", X, ty);
+    c.fillText("+2", X, ty);
+    drawArrowIcon(c, X + 12 * z, ty - 5 * z, z);
     c.restore();
     return;
   }
@@ -190,9 +192,11 @@ export function drawEagle(c: CanvasRenderingContext2D, e: EagleView, X: number, 
     : e.st === EAGLE_DOWN ? 72 * (1 - Math.min(1, age / 900) ** 2)
     : 78) * z;
   c.save();
-  c.fillStyle = "rgba(20,30,20,0.3)";
+  // тень на земле: при пикировании растёт и темнеет - видно, куда ударит
+  const near = e.st === EAGLE_DIVE ? Math.min(1, age / 2400) : 0;
+  c.fillStyle = `rgba(20,30,20,${0.3 + 0.2 * near})`;
   c.beginPath();
-  c.ellipse(X, Y, 30 * z, 11 * z, 0, 0, Math.PI * 2);
+  c.ellipse(X, Y, (30 + 18 * near) * z, (11 + 7 * near) * z, 0, 0, Math.PI * 2);
   c.fill();
   if (e.st === EAGLE_DIVE) {
     const beat = 1 + Math.sin(now / 130) * 0.12;
@@ -285,5 +289,53 @@ export function drawEagle(c: CanvasRenderingContext2D, e: EagleView, X: number, 
     c.stroke();
   }
   wing(-flap * 26 - 6, "#4e3019");
+  c.restore();
+}
+
+/** Находка на земле: мягкое кольцо и значок вещи; без значка - клочок волчьей шерсти. */
+export function drawLoot(c: CanvasRenderingContext2D, id: number, icon: CanvasImageSource | null, X: number, Y: number, z: number, now: number) {
+  c.save();
+  c.translate(X, Y);
+  c.scale(z, z);
+  const pulse = 1 + Math.sin(now / 280 + id) * 0.1;
+  c.strokeStyle = "rgba(235,230,220,0.85)";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.ellipse(0, 0, 14 * pulse, 7 * pulse, 0, 0, Math.PI * 2);
+  c.stroke();
+  if (icon) c.drawImage(icon, -10, -12, 20, 16);
+  else for (const [dx, dy, r, color] of [[-5, -2, 4.5, "#8b857c"], [4, -1, 5, "#a7a096"], [0, -6, 4, "#bdb7ac"]] as const) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(dx, dy, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+}
+
+/** Маленькая стрела для значка «+2» (рисунок вместо эмодзи). */
+function drawArrowIcon(c: CanvasRenderingContext2D, x: number, y: number, z: number) {
+  c.save();
+  c.translate(x, y);
+  c.scale(z, z);
+  c.rotate(-Math.PI / 4);
+  c.strokeStyle = "#8a5a2b";
+  c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(-8, 0);
+  c.lineTo(6, 0);
+  c.stroke();
+  c.fillStyle = "#cfd6de";
+  c.beginPath();
+  c.moveTo(10, 0);
+  c.lineTo(4, -3.5);
+  c.lineTo(4, 3.5);
+  c.fill();
+  c.fillStyle = "#f4efe2";
+  c.beginPath();
+  c.moveTo(-5, 0);
+  c.lineTo(-10, -3.5);
+  c.lineTo(-10, 3.5);
+  c.fill();
   c.restore();
 }

@@ -44,7 +44,8 @@ export default function KingdomCampPanel({ world, campId, onAct, onClose }: Prop
   const sitting = !!me?.sit;
   const stateKey = camp.lit ? "lit" : fuel > 0 ? "unlit" : "nofuel";
   const fuelFull = fuel + CAMP.fuelPerWoodMs > CAMP.fuelMaxMs + 1;
-  const have = (codes: readonly string[]) => codes.reduce((n, c) => n + store(c), 0);
+  const funds = world.funds();
+  const have = (codes: readonly string[]) => codes.reduce((n, c) => n + (funds[c] ?? 0), 0);
   const emojiOf = (codes: readonly string[]) => RES_EMOJI[codes[0]] ?? "";
   const dishes = [...camp.ready].reduce<Record<string, number>>((m, c) => ({ ...m, [c]: (m[c] ?? 0) + 1 }), {});
 

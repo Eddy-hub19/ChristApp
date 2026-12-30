@@ -1,5 +1,8 @@
 "use client";
 
+import KingdomHelper from "./KingdomHelperPanel";
+import { FORGE_SITE } from "./kingdomHelper";
+import CostChips from "./KingdomCost";
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { X } from "lucide-react";
@@ -10,6 +13,7 @@ import {
   ADVANCED_CHAPTER,
   BAG_BONUS,
   NECKBELL,
+  ARMOR,
   toolMaxLevel,
   REST_COOLDOWN_MS,
   SITES,
@@ -74,12 +78,13 @@ import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentNam
 import { arcBig, arcOf, subLabel } from "./campaign/campaignArcs";
 import styles from "./KingdomPanel.module.scss";
 
-export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕", H: "🌿", Y: "🩹", D: "🧪", K: "🧰", G: "🪙", B: "🥇", P: "📐", F: "🔩", R: "🪢", S: "⛵" };
+export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕", H: "🌿", Y: "🩹", D: "🧪", K: "🧰", G: "🪙", B: "🥇", P: "📐", F: "🔩", R: "🪢", S: "⛵", W: "🐺" };
 const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
 /** Значение характеристики инструмента на уровне `lvl` (меч: урон, топор/кирка: % ускорения, рюкзак: + к вместимости). */
 const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
 
 interface Props {
+  onHelper?: (order: string, amount: number) => void;
   /** Надеть/снять шейный колокольчик. */
   onNeckBell?: (on: boolean) => void;
   world: KingdomWorld;
@@ -93,7 +98,7 @@ interface Props {
 }
 
 /** Мелкая контекстная панель здания (без интерьеров): склад, отдых в доме, кузница, улучшение. Состояние читаем из мира 4 раза в секунду. */
-export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClose, onNeckBell }: Props) {
+export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClose, onNeckBell, onHelper }: Props) {
   const t = useTranslations("kingdom");
   const locale = useLocale();
   const [nowMs, setNowMs] = useState(0);
@@ -116,15 +121,18 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
   const def = SITES[site];
   const st = world.sites[site];
   if (!def || !st) return null;
+  const bag = (c: string) => world.carriedOf(c) ?? 0;
+  const kept = (c: string) => world.reachStore()[c] ?? 0;
+  const funds = world.funds();
   // Великая ратуша: у площадки - оплата со склада, после постройки - вкладки (обзор, казна, дипломатия, торговля)
   if (def.type === "townhall") return st.built || (STORE_BUILT.includes(def.type) && def.chapter <= world.chapter) ? <KingdomTownhall world={world} site={site} onUse={onUse} onTrade={onTrade} emoji={RES_EMOJI} onClose={onClose} /> : null;
   // плавильня и здания бухты: у площадки - оплата со склада одним действием
   const bayType = def.type === "bigpier" || def.type === "shipyard" || def.type === "shipstore";
-  if ((def.type === "smelter" || bayType) && !st.built) {
+  if (!st.built) {
     if (def.chapter > world.chapter) return null;
-    const costs = world.storeCostOf(site);
+    const costs = world.remainingCost(site);
     const ok = world.canPayStoreBuild(site);
-    const k = bayType ? `bay.${def.type}` : "smelter";
+    const k = bayType ? `bay.${def.type}` : def.type === "smelter" ? "smelter" : "finish";
     return (
       <div className={`${styles.panel} ${styles.panelWide}`} role="dialog" aria-label={t(`buildings.${def.type}`)} onPointerDown={(e) => e.stopPropagation()}>
         <div className={styles.head}>
@@ -134,16 +142,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
           </button>
         </div>
         <p className={styles.line}>{t(`${k}.buildInfo`)}</p>
-        <span className={styles.costs}>
-          {costs.map(([c, n]) => {
-            const have = world.store[c] ?? 0;
-            return (
-              <span key={c} className={`${styles.cost} ${have >= n ? styles.costOk : styles.costLack}`}>
-                {RES_EMOJI[c]} {t(`res.${c}`)} {have}/{n}
-              </span>
-            );
-          })}
-        </span>
+        <CostChips costs={costs} emoji={RES_EMOJI} bag={bag} store={kept} name={(c) => t(`res.${c}`)} />
         <button type="button" className={styles.primary} disabled={!ok} onClick={() => onUse(site, "H")}>
           {t(`${k}.build`)}
         </button>
@@ -157,18 +156,9 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
   // у огорода своё улучшение внутри панели (уровень, грядки, цена), общий блок ему не нужен
   const canUpgrade = world.chapter > def.chapter && st.level < siteMaxLevel(def.type, world.chapter) && def.type !== "market" && def.type !== "garden";
 
-  const costRow = (costs: [string, number][]) => (
-    <span className={styles.costs}>
-      {costs.map(([c, n]) => {
-        const ok = (world.store[c] ?? 0) >= n;
-        return (
-          <span key={c} className={`${styles.cost} ${ok ? styles.costOk : styles.costLack}`}>
-            {RES_EMOJI[c]} {world.store[c] ?? 0}/{n}
-          </span>
-        );
-      })}
-    </span>
-  );
+  const costRow = (costs: [string, number][]) => <CostChips costs={costs} emoji={RES_EMOJI} bag={bag} store={kept} />;
+  // верфь берёт сырьё только со склада: бригада работает там
+  const stockRow = (costs: [string, number][]) => <CostChips costs={costs} emoji={RES_EMOJI} bag={() => 0} store={(c) => world.store[c as StoreCode] ?? 0} />;
 
   const storage = () => {
     const list = storeResOf(world.chapter);
@@ -415,7 +405,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
 
   const garden = () => {
     const toolCost = (k: string) => Object.entries(GARDEN.tools[k]).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
-    const afford = (cs: [string, number][]) => cs.every(([c, n]) => (world.store[c] ?? 0) >= n);
+    const afford = (cs: [string, number][]) => cs.every(([c, n]) => (funds[c] ?? 0) >= n);
     const fmt = (cs: [string, number][]) => cs.map(([c, n]) => `${n} ${RES_EMOJI[c]}`).join(" ");
     const seeds = world.carriedOf("e") ?? 0;
     const water = world.carriedOf("q") ?? 0;
@@ -518,7 +508,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
 
   const barracks = () => {
     const costs = Object.entries(GUARD_COST).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
-    const afford = costs.every(([c, n]) => (world.store[c] ?? 0) >= n);
+    const afford = costs.every(([c, n]) => (funds[c] ?? 0) >= n);
     const full = world.guards.length >= GUARD_MAX;
     const noRoom = world.population >= world.popCap;
     const down = world.structHp[site] === 0;
@@ -559,7 +549,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
   const dock = () => {
     const rodCost = Object.entries(ROD.cost).map(([c, n]) => [c, solo ? scaled(n, true) : n] as [string, number]);
     const boatCost = Object.entries(BOAT.cost).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
-    const afford = (cs: [string, number][]) => cs.every(([c, n]) => (world.store[c] ?? 0) >= n);
+    const afford = (cs: [string, number][]) => cs.every(([c, n]) => (funds[c] ?? 0) >= n);
     const fmt = (cs: [string, number][]) => cs.map(([c, n]) => `${n} ${RES_EMOJI[c]}`).join(" ");
     // потерянная лодка: пустая и не у причала (сервер проверяет сам)
     const lost = world.boats.some((b) => !world.players.some((q) => q && q.boat > 0 && q.boatId === b.id) && !b.back && !BOAT_BERTHS.some((br) => Math.hypot(br.x - b.x, br.y - b.y) <= 70));
@@ -649,6 +639,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
       { id: 1, emoji: "🛡️", name: t("panel.shieldName"), desc: t("panel.shieldDesc"), cost: SHIELD.cost, owned: !!me?.hasShield },
       { id: 2, emoji: "➶", name: t("panel.arrowsName"), desc: t("panel.arrowsDesc"), cost: BOW.arrowCost, owned: false },
       { id: 3, emoji: RES_EMOJI[POT_CODE], name: `${t("panel.potName")} · ×${world.store[POT_CODE] ?? 0}`, desc: t("panel.potDesc"), cost: CAMP.potCost, owned: false },
+      { id: 6, emoji: "🧥", name: t("panel.armorName"), desc: t("panel.armorDesc"), cost: ARMOR.cost, owned: !!me?.hasArmor },
     ];
     return (
       <>
@@ -659,7 +650,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
         <ul className={styles.rows}>
           {items.map((it) => {
             const costs = Object.entries(it.cost).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
-            const ok = costs.every(([c, n]) => (world.store[c] ?? 0) >= n);
+            const ok = costs.every(([c, n]) => (funds[c] ?? 0) >= n);
             return (
               <li key={it.id} className={`${styles.row} ${styles.toolRow}`}>
                 <span className={styles.rowName}>
@@ -796,7 +787,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
         <ul className={styles.rows}>
           {MEDICINES.map((m) => {
             const need = Object.entries(m.inputs).map(([c, n]) => [c, n * qty] as [string, number]);
-            const have = need.every(([c, n]) => (world.store[c] ?? 0) >= n);
+            const have = need.every(([c, n]) => (funds[c] ?? 0) >= n);
             const queuedKind = a.q.reduce((sum, [r, n]) => (r === m.id ? sum + n : sum), 0);
             const limit = queued + qty > APOTHECARY.queueMax || a.d[m.id] + queuedKind + qty > APOTHECARY.readyMax;
             return (
@@ -877,7 +868,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
     const bagFree = world.cap - world.carried;
     const storeFree = world.storeCap - world.stored;
     const need: [string, number][] = [[GOLD.code, SMELTER.ore * qty], ["w", SMELTER.fuel * qty]];
-    const have = need.every(([c, n]) => (world.store[c] ?? 0) >= n);
+    const have = need.every(([c, n]) => (funds[c] ?? 0) >= n);
     const limit = sm.q + qty > SMELTER.queueMax || sm.d + sm.q + qty > SMELTER.readyMax;
     return (
       <>
@@ -1000,7 +991,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
                   <span className={styles.toolHint}>
                     {t(`bay.yard.in.${r.id}`)} · {t("bay.yard.time", { s: Math.round(r.ms / 1000 / rate) })}
                   </span>
-                  {costRow(need)}
+                  {stockRow(need)}
                 </span>
                 <button type="button" className={styles.small} disabled={!have || limit} title={!have ? t("bay.yard.lack") : limit ? t("bay.yard.full") : undefined} onClick={() => onUse(site, "Yo", r.id, qty)}>
                   {t("bay.yard.make", { n: qty })}
@@ -1183,7 +1174,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
         <span className={styles.line}>⛵ {t("panel.boatLevel", { n: world.boatLvl, max: BOAT.levels.length })} · {t("panel.boatSpeed", { n: Math.round((BOAT.levels[world.boatLvl - 1].speedMul - 1) * 100) })}</span>
         {next ? (
           <>
-            <button type="button" className={styles.small} disabled={!cost.every(([c, n]) => (world.store[c] ?? 0) >= n)} onClick={() => onUse(site, "Bu", world.boatLvl + 1)}>
+            <button type="button" className={styles.small} disabled={!cost.every(([c, n]) => (funds[c] ?? 0) >= n)} onClick={() => onUse(site, "Bu", world.boatLvl + 1)}>
               {t("panel.boatUpgrade", { n: Math.round((next.speedMul - 1) * 100) })}
             </button>
             {costRow(cost)}
@@ -1201,7 +1192,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
         const top = toolMaxLevel(k, world.chapter);
         const costs = lvl < top ? toolCost(k, lvl, solo) : [];
         const stat = (l: number) => (k === "bag" ? BAG_BONUS[l] ?? 0 : toolStat(i, l));
-        const ok = costs.length > 0 && costs.every(([c, n]) => (world.store[c] ?? 0) >= n);
+        const ok = costs.length > 0 && costs.every(([c, n]) => (funds[c] ?? 0) >= n);
         return (
           <li key={k} className={`${styles.row} ${styles.toolRow}`}>
             <span className={styles.rowName}>
@@ -1249,12 +1240,12 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
         const cost = Object.entries(CART.cost);
         const chestCost = Object.entries(CHEST.cost);
         const bellCost = Object.entries(NECKBELL.cost).map(([c, n]) => [c, scaled(n, solo)] as [string, number]);
-        const chestState = chestCraftState(world.chests.length, world.store, storeResOf(world.chapter).some((r) => r.code === "i"));
+        const chestState = chestCraftState(world.chests.length, funds, storeResOf(world.chapter).some((r) => r.code === "i"));
         return (
           <>
             <p className={styles.line}>{t("panel.stock", { n: st.stock })} · {t("panel.sawmillInfo")}</p>
             <div className={styles.cartCargo}>
-              <button type="button" className={styles.small} disabled={world.me?.hasTorch || !torchCost.every(([code, n]) => (world.store[code] ?? 0) >= n)} onClick={() => onUse(site, "m", 4)}>
+              <button type="button" className={styles.small} disabled={world.me?.hasTorch || !torchCost.every(([code, n]) => (funds[code] ?? 0) >= n)} onClick={() => onUse(site, "m", 4)}>
                 <span aria-hidden>🔥</span> {t(world.me?.hasTorch ? "torch.owned" : "torch.craft")}
               </button>
               {costRow(torchCost)}
@@ -1263,7 +1254,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
               <p className={styles.line}>{t("cart.built")}</p>
             ) : (
               <div className={styles.cartCargo}>
-                <button type="button" className={styles.small} disabled={st.level < CART.millLevel || cost.some(([code, n]) => (world.store[code] ?? 0) < n)} onClick={() => onUse(site, "C")}>
+                <button type="button" className={styles.small} disabled={st.level < CART.millLevel || cost.some(([code, n]) => (funds[code] ?? 0) < n)} onClick={() => onUse(site, "C")}>
                   {t("cart.build")}
                 </button>
                 {costRow(cost)}
@@ -1286,7 +1277,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
                   </button>
                 ) : (
                   <>
-                    <button type="button" className={styles.small} disabled={!bellCost.every(([c, n]) => (world.store[c] ?? 0) >= n)} onClick={() => onUse(site, "m", 5)}>
+                    <button type="button" className={styles.small} disabled={!bellCost.every(([c, n]) => (funds[c] ?? 0) >= n)} onClick={() => onUse(site, "m", 5)}>
                       🔔 {t("signal.craft")}
                     </button>
                     {costRow(bellCost)}
@@ -1328,13 +1319,13 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
   };
 
   const costs = canUpgrade ? (upgradeCost(def, st.level + 1, solo) as [string, number][]) : [];
-  const upOk = costs.length > 0 && costs.every(([c, n]) => (world.store[c as StoreCode] ?? 0) >= n);
+  const upOk = costs.length > 0 && costs.every(([c, n]) => (funds[c] ?? 0) >= n);
 
   return (
     <div className={`${styles.panel} ${def.type === "storage" || def.type === "apothecary" || def.type === "smelter" || def.type === "shipyard" || def.type === "shipstore" ? styles.panelWide : ""}`} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.head}>
         <b>{name}</b>
-        {def.type === "armory" || def.type === "apothecary" || def.type === "smelter" || def.type === "shipyard" || def.type === "shipstore" || def.type === "bigpier" ? null : <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>}
+        {def.type === "helperhouse" || def.type === "armory" || def.type === "apothecary" || def.type === "smelter" || def.type === "shipyard" || def.type === "shipstore" || def.type === "bigpier" ? null : <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>}
         <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
           <X size={16} />
         </button>
@@ -1349,6 +1340,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
       {def.type === "shipstore" ? shipstore() : null}
       {def.type === "bigpier" ? bigpier() : null}
       {def.type === "well" ? well() : null}
+      {def.type === "helperhouse" && world.helper ? <KingdomHelper helper={world.helper} forge={!!world.sites[FORGE_SITE]?.built} onOrder={(order, amount) => onHelper?.(order, amount)} /> : null}
       {def.type === "garden" ? garden() : null}
       {def.type === "dock" ? dock() : null}
       {def.type === "market" ? market() : null}

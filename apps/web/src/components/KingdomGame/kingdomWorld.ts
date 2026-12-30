@@ -1,5 +1,6 @@
 import { isleGoal } from "./kingdomIsleGoal";
-import { BIRD_FALL_MS, BIRD_LIFE_MS, EAGLE_CARRY, eaglePos, type EagleView, FEATHER_LIFE_MS, FEATHER_PICK_MS, type BirdView, type FeatherView } from "./kingdomBirds";
+import { HELPER_NEAR, HELPER_SITE, helperFrom, type HelperView } from "./kingdomHelper";
+import { BIRD_FALL_MS, BIRD_LIFE_MS, EAGLE_CARRY, EAGLE_DIVE, eaglePos, type EagleView, FEATHER_LIFE_MS, FEATHER_PICK_MS, type BirdView, type FeatherView } from "./kingdomBirds";
 import { STORM_REACH, STORM_SPOTS } from "./kingdomStorm";
 import { type WeatherRow } from "./kingdomWeather";
 import { MS } from "./campaign/block2";
@@ -160,6 +161,7 @@ import { SHIP_CODES,
   deckToWorld,
   worldToDeck,
   shipDeckRects,
+  storeLinkedAt,
 } from "./kingdomMap";
 
 export { SOLID_RADIUS };
@@ -396,6 +398,10 @@ export interface WelcomeMsg {
   tq?: number;
   guardianFx?: (string | number)[][];
   armory?: [number, number, number];
+  /** Что лежит на земле: [id, x, y, код]. */
+  loot?: [number, number, number, string][];
+  /** Строка помощника (см. `helperFrom`). */
+  helper?: (string | number)[];
   /** VIP-крылья: статус, надеты ли, остаток полёта и перезарядки (мс). */
   wings?: { vip: boolean; on: boolean; fly: number; cd: number };
   code: string;
@@ -407,6 +413,8 @@ export interface WelcomeMsg {
   swings?: [number, number, number, number][];
   fun?: { acts: number[][]; swing: number[][]; carpet?: number[]; cd: number[]; own: number[]; premium?: boolean[] };
   nodes: [number, number][];
+  /** Узлы, чьё место назначил сервер: [индекс, x, y]. */
+  mv?: [number, number, number][];
   sites: { id: number; have: Partial<Record<string, number>>; built: boolean; level?: number; stock?: number }[];
   /** [w, s, f, i, kills, boss, a, p, b, deposit, trade, grown]: счётчики для целей глав. */
   stats?: number[];
@@ -516,7 +524,18 @@ export interface SnapshotMsg {
 /** Сколько мс показываем индикатор без новых обновлений (сервер гасит через 3.5 с). */
 export const TYPING_MS = 3000;
 
+/** Высота овечки в когтях и в падении (единицы экрана до зума). Под орлом, который сам набирает высоту. */
+export function airLift(p: Pick<PlayerView, "air">, now: number): number {
+  const a = p.air;
+  if (!a) return 0;
+  if (!a.fall) return 8 + 40 * Math.min(1, Math.max(0, now - a.at) / 1500);
+  const k = Math.min(1, Math.max(0, now - a.at) / a.ms);
+  return a.from * (1 - k * k);
+}
+
 export interface PlayerView {
+  /** Орёл поднял (`fall: false`) или уронил овечку; `from` - высота, с которой падает. */
+  air?: { at: number; ms: number; fall: boolean; from: number };
   slot: number;
   name: string;
   skin: number;
@@ -550,6 +569,8 @@ export interface PlayerView {
   boat: number;
   cart: number;
   stunned: boolean;
+  /** Только что получила урон: мигает, новые удары не проходят. */
+  invuln: boolean;
   /** Фаза кроку для покачування. */
   phase: number;
   /** Змах мечем: коли і куди (світовий кут). */
@@ -579,6 +600,8 @@ export interface PlayerView {
   /** Костёр, у которого сидит овечка (id), 0 - не сидит. */
   hasTorch: boolean;
   hasBell?: boolean;
+  /** Доспех из волчьей шерсти. */
+  hasArmor?: boolean;
   parrot?: boolean;
   bellOn?: boolean;
   torch: boolean;
@@ -1010,6 +1033,7 @@ export class KingdomWorld {
   birds = new Map<number, BirdView>();
   eagle: EagleView | null = null;
   feathers = new Map<number, FeatherView>();
+  loot = new Map<number, { x: number; y: number; code: string }>();
   /** Автодобыча: сервер подтверждает через строку игрока; локальное значение главнее секунду после переключения. */
   autoAt = -1e9;
   cart?: CartView;
@@ -1036,6 +1060,8 @@ export class KingdomWorld {
   restAt = -1e9;
   /** Вузол -> до якого моменту тремтить (удар). */
   shake = new Map<number, number>();
+  /** Узел -> когда вырос на новом месте (плавное появление). */
+  sprouted = new Map<number, number>();
   you: number;
   chapter: number;
   cap: number;
@@ -1495,6 +1521,16 @@ export class KingdomWorld {
   chat: { slot: number; text: string }[] = [];
   /** Сколько сообщений пришло всего (растёт всегда, в отличие от длины обрезаемого журнала): по нему HUD перерисовывает чат. */
   chatTotal = 0;
+  /** Помощник королевства; виден, когда построен его домик. */
+  helper: HelperView | null = null;
+  onHelperNote?: (kind: string) => void;
+  /** Помощник стоит рядом с моей овечкой. */
+  helperNear(): boolean {
+    const me = this.me;
+    return !!me && !!this.helper && !!this.sites[HELPER_SITE]?.built && Math.hypot(this.helper.x - me.x, this.helper.y - me.y) < HELPER_NEAR;
+  }
+  /** Пришло новое сообщение напарника (для всплывающего уведомления). */
+  onChatIn?: (slot: number, text: string) => void;
   bubbles = new Map<number, { text: string; until: number }>();
   /** Набор текста: 1 точки, 2 живой текст; когда началось/последний раз обновилось (мс клиента). Только в памяти. */
   typing = new Map<number, { mode: number; text: string; since: number; until: number }>();
@@ -1536,6 +1572,8 @@ export class KingdomWorld {
     this.mushSpots = mushroomSpots(this.map.nodes);
     this.herbSpots = herbSpots(this.map.nodes);
     this.res = this.map.nodes.map((n) => nodeMax(n.kind));
+    // после трав и грибов: они считаются по исходной карте, как на сервере
+    for (const [i, x, y] of w.mv ?? []) this.moveNode(i, x, y);
     for (const [i, left] of w.nodes) if (i >= 0 && i < this.res.length) this.res[i] = left;
     this.sites = SITES.map(() => ({ have: {}, built: false, level: 1, stock: 0, builtAt: 0 }));
     this.siteAt.clear();
@@ -1650,6 +1688,8 @@ export class KingdomWorld {
     this.setCarpet(w.fun?.carpet, now);
     this.carpetReadyAt = now + (w.fun?.cd[this.you] ?? 0);
     this.armory = w.armory ? [w.armory[0] | 0, w.armory[1] | 0, w.armory[2] | 0] : [0, 0, 0];
+    this.loot = new Map((w.loot ?? []).map(([id, x, y, code]) => [id, { x, y, code }]));
+    this.helper = w.helper ? helperFrom(w.helper, null, now) : null;
   }
 
   private setStats(a: number[]) {
@@ -2045,9 +2085,33 @@ export class KingdomWorld {
     return siteCostCodes(SITES[id], this.solo);
   }
 
-  /** Достаточно ли на складе для постройки со склада (ратуша). */
+  /** Склад, которым сейчас можно платить: на морских островах он недоступен. */
+  reachStore(): Partial<Record<string, number>> {
+    const p = this.me;
+    return p && this.myZone < 0 && !storeLinkedAt(p.x, p.y) ? {} : this.store;
+  }
+
+  /** Всё, чем может платить своя овечка: рюкзак и склад вместе. */
+  funds(): Record<string, number> {
+    const all: Record<string, number> = { ...(this.reachStore() as Record<string, number>) };
+    for (const c of this.me?.carry ?? "") all[c] = (all[c] ?? 0) + 1;
+    return all;
+  }
+
+  canPay(costs: readonly (readonly [string, number])[]): boolean {
+    const all = this.funds();
+    return costs.every(([c, n]) => (all[c] ?? 0) >= n);
+  }
+
+  /** Чего ещё не хватает площадке: у построек со склада - вся цена, у обычной - то, что не занесли руками. */
+  remainingCost(id: number): [string, number][] {
+    if (STORE_BUILT.includes(SITES[id].type)) return this.storeCostOf(id);
+    const have = this.sites[id].have as Partial<Record<string, number>>;
+    return this.costOf(id).map(([c, n]) => [c, Math.max(0, n - (have[c] ?? 0))] as [string, number]).filter(([, n]) => n > 0);
+  }
+
   canPayStoreBuild(id: number): boolean {
-    return this.storeCostOf(id).every(([c, n]) => (this.store[c] ?? 0) >= n);
+    return this.canPay(this.remainingCost(id));
   }
 
   /** Путешественник стоит у ратуши, пока ратуша построена и сюжетный флаг наступил. */
@@ -2074,7 +2138,7 @@ export class KingdomWorld {
     let p = this.players[slot];
     if (!p) {
       p = {
-        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, templeArmor: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, hasTorch: false, torch: false, torchVisible: false, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, deck: false, lv: 0, lu: 0, slv: 0, slu: 0, dtrack: new Track(), hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, phase: slot * 2,
+        slot, name, skin, body, online, x: 0, y: 0, boat: 0, cart: 0, tx: 0, ty: 0, srvStill: true, track: new Track(), swingAt: -1e9, swingAng: 0, armed: true, armedAt: -1e9, boatId: 0, weapon: 0, guard: false, templeArmor: false, hasBow: false, hasShield: false, arrows: 0, auto: true, drawAt: -1e9, shotAt: -1e9, blockAt: -1e9, sit: 0, hasTorch: false, torch: false, torchVisible: false, wings: false, flying: false, flyAt: -1e9, landAt: -1e9, workAt: -1e9, workStart: -1e9, workPeriod: 520, workKind: 0, workX: 0, workY: 0, deck: false, lv: 0, lu: 0, slv: 0, slu: 0, dtrack: new Track(), hp: MAX_HP, ang: 0, moving: false, carry: "", stunned: false, invuln: false, phase: slot * 2,
       };
       this.players[slot] = p;
     }
@@ -2188,6 +2252,8 @@ export class KingdomWorld {
     p.hasBell = (stance & 4096) !== 0;
     p.bellOn = (stance & 8192) !== 0;
     p.parrot = (stance & 16384) !== 0;
+    p.invuln = (stance & 32768) !== 0;
+    p.hasArmor = (stance & 65536) !== 0;
     if (slot !== this.you || this.lastNow - this.autoAt > 1000) p.auto = (stance & 16) === 0;
     p.arrows = Number(r[14] ?? 0);
     const benchSeat = Number(r[15] ?? 0);
@@ -2421,7 +2487,7 @@ export class KingdomWorld {
     const seated = p.sit <= -SWING_SIT;
     const free = !!near && !this.players.some(q => q?.online && q.sit === -(SWING_SIT + near.id));
     const owned = hasFun(p.own ?? 0, "swing");
-    return { near: near?.id ?? 0, seated, free, amp: p.amp ?? 1, owned, build: owned && !p.sit && this.swings.length < SWING.max && (this.store.w ?? 0) >= SWING.cost, placement: this.swingPlacement };
+    return { near: near?.id ?? 0, seated, free, amp: p.amp ?? 1, owned, build: owned && !p.sit && this.swings.length < SWING.max && this.canPay([["w", SWING.cost]]), placement: this.swingPlacement };
   }
 
   benchActions() {
@@ -2431,7 +2497,7 @@ export class KingdomWorld {
     const seated = p.sit < 0 && p.sit > -SWING_SIT;
     const free = !!near && !this.players.some(q => q?.online && q.sit === -near.id);
     const unlocked = this.sites[SITES.findIndex(s => s.type === "sawmill")]?.built ?? false;
-    const build = unlocked && !p.sit && this.benches.length < BENCH.max && (this.store.w ?? 0) >= BENCH.cost;
+    const build = unlocked && !p.sit && this.benches.length < BENCH.max && this.canPay([["w", BENCH.cost]]);
     return { near: near?.id ?? 0, seated, free, unlocked, build, placement: this.benchPlacement };
   }
 
@@ -2459,7 +2525,7 @@ export class KingdomWorld {
   /** Можно ли построить костёр: хватает ресурсов на складе и не достигнут предел. */
   campBuildState(): "ok" | "poor" | "cap" {
     if (this.camps.length >= CAMP.max) return "cap";
-    for (const [c, n] of Object.entries(CAMP.cost)) if ((this.store[c] ?? 0) < n) return "poor";
+    if (!this.canPay(Object.entries(CAMP.cost))) return "poor";
     return "ok";
   }
 
@@ -2845,6 +2911,15 @@ export class KingdomWorld {
     });
   }
 
+  /** Ресурс переехал: заменяем узел целиком (исходную карту помнят травы и грибы). */
+  private moveNode(i: number, x: number, y: number): boolean {
+    const n = this.map.nodes[i];
+    if (!n) return false;
+    this.map.nodes[i] = { ...n, x, y, cleared: false };
+    this.shake.delete(i);
+    return true;
+  }
+
   private nodePos(i: number) {
     return this.map.nodes[i];
   }
@@ -3047,9 +3122,43 @@ export class KingdomWorld {
         else if (tool) this.onSfxAt?.(sfx, n.x, n.y);
         break;
       }
-      case "n":
-        this.res[e[1] as number] = e[2] as number;
+      case "Hs":
+        this.helper = helperFrom(e.slice(1) as (string | number)[], this.helper, now);
         break;
+      case "Hg": {
+        const [, idx, left] = e as number[];
+        const n = this.nodePos(idx);
+        if (!n) return;
+        this.res[idx] = left;
+        this.shake.set(idx, now + 260);
+        const code = RES_OF_KIND[n.kind];
+        for (let k = 0; k < 3; k++) this.pushFx({ kind: "chip", x: n.x, y: n.y, vx: (Math.random() - 0.5) * 110, vy: (Math.random() - 0.5) * 110, born: now, life: 520, code, n: k });
+        if (this.helper) this.pushFx({ kind: "fly", x: n.x, y: n.y, x2: this.helper.x, y2: this.helper.y, vx: 0, vy: 0, born: now, life: 320, code });
+        if (n.kind === "tree" || n.kind === "rock" || n.kind === "ore") this.onSfxAt?.(n.kind === "tree" ? "chop" : "mine", n.x, n.y);
+        break;
+      }
+      case "Hd": {
+        const [, id, code] = e as [string, number, string];
+        const st = this.sites[id];
+        if (st) st.have[code as ResCode] = (st.have[code as ResCode] ?? 0) + 1;
+        if (this.helper && SITES[id]) this.pushFx({ kind: "fly", x: this.helper.x, y: this.helper.y, x2: SITES[id].x, y2: SITES[id].y, vx: 0, vy: 0, born: now, life: 380, code });
+        break;
+      }
+      case "Hk": {
+        const w = this.wolves.get(e[1] as number);
+        if (w) w.hp = e[2] as number;
+        break;
+      }
+      case "Hn":
+        if (e[1] === "done" && this.helper) this.helper.happyUntil = now + 4000;
+        this.onHelperNote?.(String(e[1]));
+        break;
+      case "n": {
+        const [, idx, left, x, y] = e as number[];
+        if (x !== undefined && y !== undefined && this.moveNode(idx, x, y)) this.sprouted.set(idx, now);
+        this.res[idx] = left;
+        break;
+      }
       case "d": {
         const [, slot, id, code] = e as [string, number, number, string];
         const st = this.sites[id];
@@ -3071,6 +3180,7 @@ export class KingdomWorld {
           st.builtAt = now;
           if (id === DOCK_SITE || id === BIGPIER_SITE) this.walk = this.walkFor(this.gateOpen);
         }
+        if (id === HELPER_SITE) this.onHelperNote?.("moved");
         if (SITES[id]) {
           this.pushFx({ kind: "ring", x: SITES[id].x, y: SITES[id].y, vx: 0, vy: 0, born: now, life: 900 });
           for (let k = 0; k < 10; k++) {
@@ -3326,11 +3436,25 @@ export class KingdomWorld {
         this.rod = true;
         this.onNote?.({ kind: "rod" });
         break;
+      case "Ep": {
+        const [slot, phase, ms] = e.slice(1) as number[];
+        const p = this.players[slot];
+        if (!p) break;
+        if (phase === 1) p.air = { at: now, ms, fall: false, from: 0 };
+        else if (phase === 2) p.air = { at: now, ms, fall: true, from: airLift(p, now) };
+        else {
+          p.air = undefined;
+          this.pushFx({ kind: "ring", x: p.x, y: p.y, vx: 0, vy: 0, born: now, life: 500 });
+        }
+        break;
+      }
       case "Eg": {
         const [id, st, x, y, vx, vy, lamb] = e.slice(1) as number[];
         const was = this.eagle?.id === id ? this.eagle : null;
         this.eagle = { id, st, x, y, vx, vy, born: now, lamb: lamb > 0 };
         if (!was) this.onNote?.({ kind: "eagle" });
+        // крик: при появлении и перед самым ударом, чтобы успеть отойти или поднять щит
+        if (!was || st === EAGLE_DIVE) this.onSfx?.("eagle");
         const r = st === EAGLE_CARRY ? this.residents.find((q) => q.id === lamb) : undefined;
         if (r) {
           r.st = RES_TAKEN;
@@ -3341,6 +3465,13 @@ export class KingdomWorld {
         }
         break;
       }
+      case "Wd":
+        this.loot.set(e[1] as number, { x: e[2] as number, y: e[3] as number, code: String(e[4]) });
+        break;
+      case "Wt":
+        this.loot.delete(e[1] as number);
+        if (e[2] === this.you) this.onSfx?.("fruit");
+        break;
       case "Pt":
         this.birds.set(e[1] as number, { id: e[1] as number, x: e[2] as number, y: e[3] as number, vx: e[4] as number, vy: e[5] as number, born: now, hitAt: 0 });
         break;
@@ -3535,7 +3666,10 @@ export class KingdomWorld {
           const dup = !!prev && prev.slot === slot && prev.text === text && now - prev.at < 1000;
           this.lastIn = { slot, text, at: now };
           this.chatOther++;
-          if (!dup) this.onSfx?.("chatIn");
+          if (!dup) {
+            this.onSfx?.("chatIn");
+            this.onChatIn?.(slot, text);
+          }
         }
         break;
       }
@@ -4369,8 +4503,13 @@ export class KingdomWorld {
       const dy = p.y - SITES[i].y;
       const d = Math.hypot(dx, dy) || 1;
       if (d < R) {
-        p.x = SITES[i].x + (dx / d) * R;
-        p.y = SITES[i].y + (dy / d) * R;
+        const x = SITES[i].x + (dx / d) * R;
+        const y = SITES[i].y + (dy / d) * R;
+        // за край территории не выталкиваем (как сервер): оттуда moveWithin не выпустит
+        if (insideRects(x, y, this.walk)) {
+          p.x = x;
+          p.y = y;
+        }
       }
     }
   }
@@ -4841,7 +4980,9 @@ export class KingdomWorld {
    */
   /** Здание можно открыть (панель): построено, либо это площадка, строящаяся со склада и уже открытая главой. */
   siteUsable(i: number): boolean {
-    return this.sites[i].built || (STORE_BUILT.includes(SITES[i].type) && SITES[i].chapter <= this.chapter);
+    if (this.sites[i].built) return true;
+    // площадку можно достроить из панели, когда уже есть склад (до него платить нечем, кроме рюкзака)
+    return SITES[i].chapter <= this.chapter && (STORE_BUILT.includes(SITES[i].type) || !!this.sites[SITES.findIndex((s) => s.type === "storage")]?.built);
   }
 
   nearSite(): number {

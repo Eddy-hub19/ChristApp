@@ -211,10 +211,14 @@ describe('щит', () => {
     r.setGuard('a', true);
     const w = mkWolf(r, 730, 1200);
     // 10 укусов спереди: проходит 30% (3 половинки)
-    for (let i = 0; i < 10; i++) (r as any).bite(w, p, r.time);
+    for (let i = 0; i < 10; i++) {
+      p.invulnUntil = 0; // каждый укус - отдельный, не в окне неуязвимости
+      (r as any).bite(w, p, r.time);
+    }
     expect(p.hp).toBe(10 - 3);
     // сзади - без блокировки
     p.hp = 10;
+    p.invulnUntil = 0;
     w.x = 670;
     (r as any).bite(w, p, r.time);
     expect(p.hp).toBe(9);
@@ -239,6 +243,7 @@ describe('щит', () => {
     const w = mkWolf(r, 730, 1200, 'alpha');
     for (let i = 0; i < 4; i++) {
       const before = p.hp;
+      p.invulnUntil = 0;
       (r as any).bite(w, p, r.time, 2);
       expect(before - p.hp).toBeGreaterThanOrEqual(1);
     }

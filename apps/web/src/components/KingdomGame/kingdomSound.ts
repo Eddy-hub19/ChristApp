@@ -1,11 +1,11 @@
 import { GEAR_GAP, GEAR_SFX, playGear, type GearSfx } from "./kingdomGearSound";
 
-export type Sfx = GearSfx | "forge" | "chop" | "mine" | "fruit" | "build" | "sword" | "hurt" | "wolf" | "birth" | "rescue" | "chapter" | "tap" | "chatIn" | "chatOut" | "emote" | "buy" | "drop" | "sheathe";
+export type Sfx = GearSfx | "forge" | "chop" | "mine" | "fruit" | "build" | "sword" | "hurt" | "wolf" | "birth" | "rescue" | "chapter" | "tap" | "chatIn" | "chatOut" | "emote" | "buy" | "drop" | "sheathe" | "eagle";
 
 const KEY = "kingdom.sound";
 const last: Partial<Record<Sfx, number>> = {};
 /** Минимальная пауза между одинаковыми звуками, мс: частые события не превращаются в кашу. */
-const GAP: Record<Sfx, number> = { ...GEAR_GAP, forge: 250, chop: 140, mine: 140, fruit: 120, build: 300, sword: 120, hurt: 250, wolf: 3000, birth: 600, rescue: 600, chapter: 1000, tap: 60, chatIn: 400, chatOut: 200, emote: 200, buy: 300, drop: 150, sheathe: 200 };
+const GAP: Record<Sfx, number> = { ...GEAR_GAP, forge: 250, chop: 140, mine: 140, fruit: 120, build: 300, sword: 120, hurt: 250, wolf: 3000, birth: 600, rescue: 600, chapter: 1000, tap: 60, chatIn: 400, chatOut: 200, emote: 200, buy: 300, drop: 150, sheathe: 200, eagle: 900 };
 
 export interface SoundSettings {
   master: number;
@@ -251,6 +251,25 @@ export function playSfx(name: Sfx, now = Date.now()) {
   last[name] = now;
   if (GEAR_SFX.includes(name)) {
     playSynth((c, out) => playGear(name as GearSfx, c, out), 1, 0, name === "townhall" ? 2 : 0.75, true);
+    return;
+  }
+  if (name === "eagle") {
+    // резкий орлиный крик: два нисходящих свиста
+    playSynth((c, out) => {
+      for (const [at, from, to] of [[0, 2600, 1700], [0.34, 2900, 1500]] as const) {
+        const t0 = c.currentTime + at;
+        const osc = c.createOscillator(), g = c.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(from, t0);
+        osc.frequency.exponentialRampToValueAtTime(to, t0 + 0.28);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
+        osc.connect(g).connect(out);
+        osc.start(t0);
+        osc.stop(t0 + 0.32);
+      }
+    }, 1, 0, 1, true);
     return;
   }
   if (name === "forge") {

@@ -475,6 +475,14 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (code !== 'ok') c.emit('ue', { c: code });
   }
 
+  /** Поручение помощнику: [поручение, сколько доставить (0 - без ограничения)]. */
+  @SubscribeMessage('hl')
+  helper(@ConnectedSocket() c: KingdomSocket, @MessageBody() body: unknown) {
+    const [order, amount] = Array.isArray(body) ? body : [body];
+    const code = this.of(c).helper(c.id, order, amount);
+    if (code !== 'ok') c.emit('ue', { c: code });
+  }
+
   /** Переносной сундук: поднять, поставить, положить, забрать. */
   @SubscribeMessage('cb')
   chest(@ConnectedSocket() c: KingdomSocket, @MessageBody() action: unknown) {

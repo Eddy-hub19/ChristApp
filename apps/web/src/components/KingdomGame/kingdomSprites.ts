@@ -246,10 +246,24 @@ export function resIcon(code: string): Sprite {
     g.strokeStyle = "rgba(50,60,70,0.4)";
     g.stroke();
   } else if (code === "f") {
-    g.fillStyle = "#e8b04a";
-    g.beginPath();
-    g.ellipse(10, 8, 7, 5, 0, 0, Math.PI * 2);
-    g.fill();
+    // сноп пшеницы: три колоса с зёрнами
+    g.strokeStyle = "#a9791f";
+    g.lineWidth = 1.2;
+    g.lineCap = "round";
+    for (const [tip, lean] of [[5, -0.35], [10, 0], [15, 0.35]] as const) {
+      g.beginPath();
+      g.moveTo(10, 15);
+      g.lineTo(tip, 5);
+      g.stroke();
+      g.fillStyle = "#f0c14b";
+      for (const [dx, dy, a] of [[0, -2.5, 0], [-1.6, 0, -0.6], [1.6, 0, 0.6], [-1.6, 2.6, -0.6], [1.6, 2.6, 0.6]] as const) {
+        g.beginPath();
+        g.ellipse(tip + dx, 5 + dy, 1.1, 2, a + lean, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    g.fillStyle = "#c2452f";
+    g.fillRect(7.5, 11.5, 5, 1.6);
   } else if (code === "i") {
     g.fillStyle = "#6c7a8c";
     g.beginPath();
@@ -309,6 +323,13 @@ export function resIcon(code: string): Sprite {
       g.moveTo(x - 1.2, 9);
       g.lineTo(x + 1.2, 5.6);
       g.stroke();
+    }
+  } else if (code === "W") {
+    for (const [x, y, r, color] of [[7, 10, 4.6, "#8b857c"], [13, 10, 4.6, "#a7a096"], [10, 6, 4.4, "#bdb7ac"]] as const) {
+      g.fillStyle = color;
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
     }
   } else if (code === "c") {
     g.fillStyle = "#6fd6f0";
@@ -2809,4 +2830,63 @@ export function drawTownhallLive(c: CanvasRenderingContext2D, X: number, Y: numb
   flag(TH_TOP.x + 1, TH_TOP.y - TH.pole + 1, 1, 34, 19, 0);
   flag(-TH.a - TH.o, -TH.h + 3 - 24, -1, 22, 12, 1.7);
   flag(TH.a + TH.o, -TH.h + 3 - 24, 1, 22, 12, 3.1);
+}
+
+/** Домик помощника: маленькая бревенчатая избушка с соломенной крышей, поленницей и вывеской-рюкзаком. */
+export function helperHouseSprite(): Sprite {
+  const { cv, g } = make(128, 120);
+  const cx = 60;
+  const by = 100;
+  shadow(g, cx + 4, by, 52, 15);
+  const poly = (fill: string, points: [number, number][]) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.fill();
+  };
+  // стены из брёвен
+  poly("#b9824a", [[cx - 36, by - 12], [cx + 8, by + 4], [cx + 8, by - 34], [cx - 36, by - 50]]);
+  poly("#8f5f33", [[cx + 8, by + 4], [cx + 38, by - 12], [cx + 38, by - 50], [cx + 8, by - 34]]);
+  g.strokeStyle = "rgba(70,40,18,0.55)";
+  g.lineWidth = 1.4;
+  for (let i = 1; i < 5; i++) {
+    g.beginPath();
+    g.moveTo(cx - 36, by - 12 - i * 7.6);
+    g.lineTo(cx + 8, by + 4 - i * 7.6);
+    g.lineTo(cx + 38, by - 12 - i * 7.6);
+    g.stroke();
+  }
+  // дверь и окно
+  poly("#4d2f19", [[cx - 22, by - 7], [cx - 8, by - 2], [cx - 8, by - 26], [cx - 22, by - 31]]);
+  poly("#ffd77a", [[cx + 17, by - 20], [cx + 29, by - 26], [cx + 29, by - 39], [cx + 17, by - 33]]);
+  // соломенная крыша
+  poly("#dcb04c", [[cx - 44, by - 46], [cx + 10, by - 28], [cx - 8, by - 76], [cx - 40, by - 84]]);
+  poly("#b98d31", [[cx + 10, by - 28], [cx + 46, by - 48], [cx + 26, by - 92], [cx - 8, by - 76]]);
+  poly("#eac463", [[cx - 40, by - 84], [cx - 8, by - 76], [cx + 26, by - 92], [cx - 6, by - 100]]);
+  g.strokeStyle = "rgba(120,84,24,0.6)";
+  for (let i = 0; i < 6; i++) {
+    g.beginPath();
+    g.moveTo(cx - 38 + i * 8, by - 82 + i * 2);
+    g.lineTo(cx - 40 + i * 9.6, by - 45 + i * 3.2);
+    g.stroke();
+  }
+  // поленница
+  for (const [x, y] of [[48, -8], [58, -13], [53, -19]] as const) {
+    g.fillStyle = "#7a4f2a";
+    g.beginPath();
+    g.ellipse(cx + x - 6, by + y, 6, 5.5, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#e5c08a";
+    g.beginPath();
+    g.ellipse(cx + x - 6, by + y, 3.4, 3, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  // вывеска: рюкзак
+  g.fillStyle = "#f3e3bb";
+  g.fillRect(cx - 36, by - 40, 12, 13);
+  g.fillStyle = "#2f7d4f";
+  g.fillRect(cx - 34, by - 37, 8, 8);
+  g.fillRect(cx - 32.5, by - 39, 5, 3);
+  return { cv, ax: cx, ay: by - 6, k: 1 / SS };
 }

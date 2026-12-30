@@ -303,6 +303,11 @@ export class KingdomClient {
   }
 
   /** Телега: строка (seat/drive/swap/pack) или ["put"|"take", код ("*" - всё), сколько]. "take" - со 2-го уровня; всё проверяет сервер. */
+  /** Поручение помощнику; `amount` - сколько доставить, 0 - без ограничения. */
+  helper(order: string, amount: number) {
+    if (this.socket.connected && this.joined) this.socket.emit("hl", [order, amount]);
+  }
+
   cart(action: "seat" | "drive" | "swap" | "pack" | ["put" | "take", string, number?]) {
     if (this.socket.connected && this.joined) this.socket.emit("ct", action);
   }

@@ -4694,6 +4694,7 @@
       "description": "A two-player co-op: build a kingdom of sheep together with a friend."
     },
     "buildings": {
+      "helperhouse": "Helper's house",
       "house": "House",
       "storage": "Storage",
       "sawmill": "Sawmill",
@@ -6236,7 +6237,8 @@
       "P": "Planks",
       "F": "Iron Brackets",
       "R": "Rope",
-      "S": "Sailcloth"
+      "S": "Sailcloth",
+      "W": "Wolf wool"
     },
     "tool": {
       "sword": "Sword",
@@ -6485,7 +6487,7 @@
       "level": "Level {n}",
       "upgrade": "Upgrade",
       "upgradeTo": "Upgrade to level {n}",
-      "fromStorage": "Paid from the shared storage",
+      "fromStorage": "Your backpack first, the rest from storage",
       "maxLevel": "Max",
       "stock": "Ready to collect: {n}",
       "sawmillInfo": "Makes wood",
@@ -6620,6 +6622,7 @@
       "boatReturnHint": "Free: sends empty boats left far away back to the dock.",
       "boatNoLost": "No lost boats",
       "potName": "Cauldron",
+      "armorName": "Wolf wool armor", "armorDesc": "Absorbs a third of all damage",
       "potDesc": "Placed on a campfire for boiling",
       "pp_job9": "Shipwright"
     },
@@ -6669,6 +6672,7 @@
       "stock": "In storage ×{n}",
       "full": "Queue limit"
     },
+    "finish": {"buildInfo": "Finish at once: your backpack first, the rest from storage.", "build": "Finish building", "buildReady": "Everything is there: ready to finish.", "buildNeed": "Not enough in your backpack and storage."},
     "smelter": {
       "buildInfo": "A stone furnace for smelting gold ore into ingots. Build it once with resources from the shared storage.",
       "build": "Build the Smelter",
@@ -6742,6 +6746,45 @@
       "clue21": "Red flags and tiled roofs rise above the water: this is the Chicken Kingdom.",
       "clue22": "Grey columns and arches wrapped in ivy rise above the water: these are the ruins of a vanished civilization."
     },
+    "helper": {
+      "name": "Timmy",
+      "task": "Order",
+      "state": "State",
+      "progress": "Delivered",
+      "bag": "Backpack",
+      "empty": "empty",
+      "howMuch": "How much to bring (∞ = until you stop)",
+      "order": {
+        "follow": "Follow me",
+        "stay": "Stay here",
+        "wood": "Gather wood",
+        "stone": "Gather stone",
+        "food": "Gather food",
+        "iron": "Mine iron",
+        "haul": "Haul to storage",
+        "build": "Help build",
+        "guard": "Guard me",
+        "home": "Go home"
+      },
+      "status": {
+        "rest": "Resting",
+        "idle": "Waiting",
+        "walk": "Walking",
+        "work": "Working",
+        "full": "Storage is full",
+        "noTarget": "Nothing to do",
+        "stuck": "Can't get there",
+        "down": "Recovering"
+      },
+      "note": {
+        "none": "Timmy has nothing to work with",
+        "moved": "Timmy moved in: walk up and give him a job",
+        "done": "Timmy finished the job",
+        "full": "Timmy: storage is full",
+        "stuck": "Timmy can't get there",
+        "down": "Wolves roughed Timmy up, he went home"
+      }
+    },
     "chat": {
       "open": "Chat",
       "title": "Chat",
@@ -6754,6 +6797,8 @@
         "2": "Typing indicator: live text (your partner sees your draft)"
       },
       "send": "Send",
+      "notes": "Message notifications",
+      "quick": "Quick phrases",
       "unread": "Unread: {n}"
     },
     "graphics": {

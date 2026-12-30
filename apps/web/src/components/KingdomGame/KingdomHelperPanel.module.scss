@@ -1,0 +1,71 @@
+.helper {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #fff;
+  font: 600 12.5px/1.3 system-ui, sans-serif;
+
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 10px;
+    margin: 0;
+  }
+
+  dt {
+    color: #b9c7c2;
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  button {
+    min-height: 32px;
+    padding: 5px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 9px;
+    background: #303e43;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  button[aria-pressed="true"] {
+    border-color: #ffd24a;
+    background: #5a4a1c;
+  }
+
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.line {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+
+  b {
+    color: #ffd24a;
+    font-size: 14px;
+  }
+}
+
+.caption {
+  margin: 0;
+  color: #b9c7c2;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.orders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}

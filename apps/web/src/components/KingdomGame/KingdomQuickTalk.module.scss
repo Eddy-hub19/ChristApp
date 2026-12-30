@@ -1,0 +1,64 @@
+.talk {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  gap: 4px;
+  padding: 0 8px 4px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 170px;
+  gap: 5px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.chips,
+.phrases {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+
+  button {
+    min-height: 28px;
+    padding: 4px 9px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 9px;
+    background: #303e43;
+    color: #fff;
+    font: 600 12px/1.2 system-ui, sans-serif;
+    cursor: pointer;
+  }
+
+  button[aria-pressed="true"] {
+    border-color: #ffd24a;
+    background: #5a4a1c;
+  }
+}
+
+.send {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid #ffd24a;
+  border-radius: 10px;
+  background: #223038;
+  color: #fff;
+  font: 600 12.5px/1.25 system-ui, sans-serif;
+  text-align: left;
+  cursor: pointer;
+
+  b {
+    flex: none;
+    color: #ffd24a;
+  }
+}

@@ -295,7 +295,7 @@ export default function KingdomTownhall({ world, site, onUse, onTrade, emoji, on
         <p className={styles.line}>{t("townhall.buildInfo")}</p>
         <span className={styles.costs}>
           {costs.map(([c, n]) => {
-            const have = world.store[c] ?? 0;
+            const have = world.funds()[c] ?? 0;
             return (
               <span key={c} className={`${styles.cost} ${have >= n ? styles.costOk : styles.costLack}`}>
                 {emoji[c]} {t(`res.${c}`)} {have}/{n}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KingdomWorld, type WelcomeMsg } from "./kingdomWorld";
+import { airLift, KingdomWorld, type WelcomeMsg } from "./kingdomWorld";
 import { INTERIORS, MINE_ENTRANCE, interiorAt, APOTHECARY_SITE, CART, MEDICINES, SITES, SPAWN, USE_ENTER, USE_EXIT, USE_SLACK, reachOf } from "./kingdomMap";
 
 const welcome = (over: Partial<WelcomeMsg> = {}): WelcomeMsg => ({
@@ -42,9 +42,34 @@ describe("KingdomWorld", () => {
     expect(w.cart!.cargo).toBe("wii");
   });
 
+  it("орёл: событие `Ep` поднимает овечку и опускает её на землю", () => {
+    const w = new KingdomWorld(welcome({}), 0);
+    const p = w.players[0]!;
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["Ep", 0, 1, 2400]] } as never, 100);
+    expect(airLift(p, 1700)).toBe(48);
+    w.applySnapshot({ t: 2, p: [], w: [], e: [["Ep", 0, 2, 700]] } as never, 2500);
+    expect(airLift(p, 2500)).toBe(48);
+    expect(airLift(p, 3200)).toBe(0);
+    w.applySnapshot({ t: 3, p: [], w: [], e: [["Ep", 0, 0, 0]] } as never, 3300);
+    expect(p.air).toBeUndefined();
+  });
+
+  it("ресурсы стоят там, где их назначил сервер: welcome `mv` и событие `n` с координатами", () => {
+    const base = new KingdomWorld(welcome({}), 0).map.base;
+    const w = new KingdomWorld(welcome({ mv: [[base, 700, 300]] }), 0);
+    expect(w.map.nodes[base]).toMatchObject({ x: 700, y: 300, cleared: false });
+    expect(w.nodeAlive(base)).toBe(true);
+    w.applySnapshot({ t: 1, p: [], w: [], e: [["n", 0, 5, 640, 360]] } as never, 100);
+    expect(w.map.nodes[0]).toMatchObject({ x: 640, y: 360 });
+    expect(w.sprouted.has(0)).toBe(true);
+    // без координат (кусты, фрукты) узел остаётся на месте
+    w.applySnapshot({ t: 2, p: [], w: [], e: [["n", 1, 5]] } as never, 200);
+    expect(w.sprouted.has(1)).toBe(false);
+  });
+
   it("welcome: карта по seed + изменения узлов и площадок (wood -> w)", () => {
     const w = new KingdomWorld(welcome({ nodes: [[3, 2]] }), 0);
-    expect(w.map.nodes.length).toBe(249);
+    expect(w.map.base).toBe(249);
     expect(w.res[3]).toBe(2);
     expect(w.sites[0].have.w).toBe(2);
   });
@@ -651,5 +676,44 @@ describe("chapter 30 client state", () => {
     expect(w.ancientCrown).toBe(true);
     expect(w.templeReserve).toBe(120);
     expect(w.chapter).toBe(31);
+  });
+});
+
+describe("KingdomWorld: урон и неуязвимость", () => {
+  const row = (stunned: number, stance: number) => [0, SPAWN.x, SPAWN.y, 0, 0, 1, "", stunned, 1, 9, 0, 0, 0, stance];
+
+  it("бит 32768 включает мигание только у своей овечки из строки", () => {
+    const w = new KingdomWorld(welcome(), 0);
+    w.applySnapshot({ t: 1, p: [row(0, 32768)], w: [] } as never, 100);
+    expect(w.me!.invuln).toBe(true);
+    expect(w.players[1].invuln).toBe(false);
+    w.applySnapshot({ t: 2, p: [row(0, 0)], w: [] } as never, 200);
+    expect(w.me!.invuln).toBe(false);
+  });
+
+  it("удерживаемый стик двигает овечку сразу после оглушения", () => {
+    const w = new KingdomWorld(welcome(), 0);
+    w.setInput(0, 1);
+    w.applySnapshot({ t: 1, p: [row(1, 32768)], w: [] } as never, 100);
+    w.update(116);
+    const x = w.me!.x;
+    w.update(132);
+    expect(w.me!.x).toBe(x);
+    w.applySnapshot({ t: 2, p: [row(0, 32768)], w: [] } as never, 340);
+    w.update(356);
+    w.update(372);
+    expect(w.me!.x).toBeGreaterThan(x);
+  });
+});
+
+describe("KingdomWorld: общий счёт «рюкзак + склад»", () => {
+  const rows = [[0, SPAWN.x, SPAWN.y, 0, 0, 1, "ww", 0], [1, SPAWN.x + 50, SPAWN.y, 0, 0, 1, "wwwww", 0]];
+
+  it("складывает свой рюкзак и склад, чужой рюкзак не считает; на морском острове - только рюкзак", () => {
+    const w = new KingdomWorld(welcome({ store: { w: 3 }, snap: rows } as Partial<WelcomeMsg>), 0);
+    expect(w.funds().w).toBe(5);
+    expect(w.canPay([["w", 6]])).toBe(false);
+    [w.me!.x, w.me!.y] = [3820, 1680];
+    expect(w.funds().w).toBe(2);
   });
 });

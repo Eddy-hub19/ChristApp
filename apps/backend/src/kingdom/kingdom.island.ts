@@ -30,7 +30,7 @@ export function herbSpots(nodes: readonly MapNode[]): { x: number; y: number }[]
   const out: { x: number; y: number }[] = [];
   const ok = (x: number, y: number): boolean => {
     if (x < 80 || x > 1520 || y < 80 || y > 1520) return false;
-    for (const s of SITES) if (s.territory === 0 && Math.hypot(s.x - x, s.y - y) < (s.type === 'townhall' ? TOWNHALL_CLEAR : 120)) return false;
+    for (const s of SITES) if (s.type !== 'helperhouse' && s.territory === 0 && Math.hypot(s.x - x, s.y - y) < (s.type === 'townhall' ? TOWNHALL_CLEAR : 120)) return false;
     for (const s of MOVED_SITE_SPOTS) if (Math.hypot(s.x - x, s.y - y) < 120) return false;
     for (let i = 0; i < GARDEN.beds; i++) {
       const b = bedPos(i);

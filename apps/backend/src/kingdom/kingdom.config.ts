@@ -40,7 +40,10 @@ export const KINGDOM = {
     swingArc: 2.1,
     /** Скільки одиниць падає з рюкзака після укусу вовка. */
     biteLoss: 3,
-    biteStunMs: 1200,
+    /** Отталкивание от удара: столько мс овечка не слушается. Должно быть заметно короче паузы между укусами любого врага. */
+    biteStunMs: 250,
+    /** Неуязвимость после полученного урона (считается от удара, оглушение входит в неё). */
+    invulnMs: 700,
     /** Здоров'я в половинках сердець (5 сердець = 10): кожне зіткнення з вовком віднімає biteDamage. */
     maxHp: 10,
     biteDamage: 1,
@@ -103,7 +106,7 @@ export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory' | 'apothecary' | 'smelter' | 'townhall' | 'bigpier' | 'shipyard' | 'shipstore';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory' | 'apothecary' | 'smelter' | 'townhall' | 'bigpier' | 'shipyard' | 'shipstore' | 'helperhouse';
 
 export interface SiteDef {
   id: number;
@@ -159,6 +162,8 @@ export const SITES: readonly SiteDef[] = [
   { id: 21, type: 'bigpier', x: -230, y: 2420, cost: { wood: 100, stone: 60 }, chapter: 33, territory: 13 },
   { id: 22, type: 'shipyard', x: -610, y: 2250, cost: { wood: 160, stone: 100, iron: 30 }, chapter: 33, territory: 13 },
   { id: 23, type: 'shipstore', x: -120, y: 2200, cost: { wood: 60, stone: 40 }, chapter: 33, territory: 13 },
+  /** Домик помощника: открывается перед главой 26, где нужно накопить сотни ресурсов. */
+  { id: 24, type: 'helperhouse', x: 600, y: 1270, cost: { wood: 40, stone: 30 }, chapter: 25, territory: 0 },
 ];
 export const BIGPIER_SITE = 21;
 export const SHIPYARD_SITE = 22;
@@ -185,7 +190,7 @@ export const ADVANCED_CHAPTER = 31;
 export const STORAGE_BASE_MAX_LEVEL = 5;
 /** Огород улучшается до 4 уровня: каждый уровень добавляет грядки (см. `GARDEN_LEVELS`). */
 export const GARDEN_MAX_LEVEL = 4;
-export const maxLevelOf = (type: BuildingType): number => (type === 'garden' ? GARDEN_MAX_LEVEL : type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' || type === 'smelter' || type === 'bigpier' || type === 'shipyard' || type === 'shipstore' ? 1 : MAX_LEVEL);
+export const maxLevelOf = (type: BuildingType): number => (type === 'garden' ? GARDEN_MAX_LEVEL : type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' || type === 'smelter' || type === 'bigpier' || type === 'shipyard' || type === 'shipstore' || type === 'helperhouse' ? 1 : MAX_LEVEL);
 
 /** Цена уровней склада 4 и 5 (уровни 2-3 считаются по общей формуле, как раньше). */
 const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
@@ -935,6 +940,8 @@ export const STORE_RES: Record<string, { unlockChapter: number }> = {
   F: { unlockChapter: 34 },
   R: { unlockChapter: 34 },
   S: { unlockChapter: 34 },
+  /** Волчья шерсть: падает с волков, из неё куют доспех. */
+  W: { unlockChapter: 1 },
 };
 export const WATER_CODE = 'q';
 
@@ -945,7 +952,7 @@ export const STORAGE_BAG_LEVELS = 3;
 
 /** Категории склада (показ): код -> категория. Неизвестные новые коды попадают в «редкие». */
 export type StoreCategory = 'build' | 'food' | 'plants' | 'animal' | 'rare' | 'medicine' | 'metal';
-export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build', H: 'plants', Y: 'medicine', D: 'medicine', K: 'medicine', G: 'metal', B: 'metal', M: 'rare' };
+export const STORE_CATEGORY: Record<string, StoreCategory> = { w: 'build', s: 'build', i: 'build', f: 'food', a: 'food', p: 'food', b: 'food', h: 'plants', r: 'food', c: 'rare', q: 'food', k: 'food', o: 'food', g: 'rare', u: 'food', e: 'plants', v: 'food', t: 'food', d: 'food', l: 'animal', n: 'build', j: 'food', m: 'food', x: 'food', z: 'build', H: 'plants', Y: 'medicine', D: 'medicine', K: 'medicine', G: 'metal', B: 'metal', M: 'rare', W: 'animal' };
 
 /** Інструменти (кузня): індекс у `tools`. Ціна рівня L (1..3) - `cost[L-1]`, у кодах ресурсів; у соло через `scaled`. */
 export type ToolCost = Partial<Record<'w' | 's' | 'f' | 'i', number>>;
@@ -975,6 +982,7 @@ export const BOSS = { hp: 24, speed: 58, radius: 36, biteRange: 46, escorts: 2 }
 
 /** Радіус «твердості» збудованої будівлі: овечки не заходять ближче (клієнт рахує так само). */
 export const SOLID_RADIUS: Record<BuildingType, number> = {
+  helperhouse: 56,
   house: 64,
   storage: 72,
   sawmill: 70,
@@ -1155,6 +1163,12 @@ export const ROD = { cost: { w: 4 } as Record<string, number> } as const;
 /** Лук, стрелы и щит (куются в кузнице за ресурсы склада). Снаряжение личное, у каждого игрока своё. */
 export const GEAR_BOW = 1;
 export const GEAR_SHIELD = 2;
+/** Доспех из волчьей шерсти (биты 4 и 8 - факел и колокольчик). */
+export const GEAR_ARMOR = 16;
+/** Доспех гасит треть урона: долг копится, как у щита. */
+export const ARMOR = { cost: { W: 8, i: 6 } as Record<string, number>, block: 1 / 3 } as const;
+/** Клочок шерсти с волка: лежит на земле, подбирается шагом; с вожака и босса их несколько. */
+export const WOLF_WOOL = { code: 'W', perWolf: 1, perBoss: 3, pickRadius: 40, dropMs: 60_000, max: 30 } as const;
 export const BOW = {
   cost: { w: 15, l: 5 } as Record<string, number>,
   /** Партия стрел: уходит на склад (код `ARROW_CODE`); из склада игрок берёт стрелы в колчан. */

@@ -2094,6 +2094,12 @@ $grass: #5fae4b;
   max-height: min(60%, 280px);
 }
 
+// с быстрыми фразами окну нужно больше высоты
+.chat.chatTalk {
+  height: auto;
+  max-height: min(82%, 460px);
+}
+
 .chatForm {
   display: flex;
   align-items: center;
